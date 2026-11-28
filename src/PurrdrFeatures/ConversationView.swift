@@ -44,6 +44,7 @@ public struct ConversationView: View {
 
     public var body: some View {
         content
+            .appPageTopEdge()
             .modifier(ConversationNavigationTitle(model: model))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -68,7 +69,8 @@ public struct ConversationView: View {
             .navigationDestination(item: $openedRoute) { [model] route in
                 DelegationDestination(route: route, conversation: model)
             }
-            .environment(\.agentImages, AgentImageContext(loads: model.agentFiles, scope: { [model] in model.fileAccessScope }))
+            .environment(\.agentImages, AgentImageContext(
+                loads: model.agentFiles, scope: { [model] in model.fileAccessScope }, isAnchored: { [model] in model.hasFileAccessAnchor }))
             .environment(\.delegationContext, DelegationContext(
                 workflowModel: { [model] in model.workflowModel(for: $0) },
                 canOpen: { [model] in model.canOpen($0) }
@@ -146,7 +148,8 @@ public struct ConversationView: View {
                     show: { viewerItem = $0 }
                 ))
                 .environment(\.inlineSlashNames, model.inlineSlashNames)
-                .environment(\.agentImages, AgentImageContext(loads: model.agentFiles, scope: { [model] in model.fileAccessScope }))
+                .environment(\.agentImages, AgentImageContext(
+                    loads: model.agentFiles, scope: { [model] in model.fileAccessScope }, isAnchored: { [model] in model.hasFileAccessAnchor }))
                 .environment(\.delegationContext, DelegationContext(
                     workflowModel: { [model] in model.workflowModel(for: $0) },
                     canOpen: { [model] in model.canOpen($0) }
@@ -474,6 +477,7 @@ extension ConversationModel.Banner {
         case .readFailed: "Couldn’t update the conversation. Retrying…"
         case .ambiguous: "More than one saved chat matches this one, so none is shown."
         case .compressed: "Codex shortened this chat, so it can’t be shown here. Open the chat on the host to see it."
+        case .tooLarge: "This chat is too long to show here. Open it on the host to see it."
         }
     }
 
@@ -484,6 +488,7 @@ extension ConversationModel.Banner {
         case .readFailed: "arrow.clockwise"
         case .ambiguous: "questionmark.folder"
         case .compressed: "archivebox"
+        case .tooLarge: "doc.text.magnifyingglass"
         }
     }
 }
@@ -588,7 +593,7 @@ struct AgentMessageView: View {
 
 /// 每輪開頭的頭像與名稱(#351)。
 struct AgentTurnHeader: Equatable {
-    var kind: AgentKind
+    var kind: AgentID
     var name: String
 }
 

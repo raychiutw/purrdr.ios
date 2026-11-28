@@ -37,6 +37,7 @@ public actor MemberSession {
     private let deviceID: @Sendable () -> String?
     private let diagnostics: MemberDiagnostics
     private let supportsSignInOnly: Bool
+    private let hostServicePolicy: HostServiceAddress.Policy
     private var accessToken: (token: String, expiresAt: Date)?
     private var renewal: Task<Member, any Error>?
 
@@ -48,8 +49,9 @@ public actor MemberSession {
     public init(
         transport: any BackendTransport, tokenStore: any TokenStore, now: @escaping @Sendable () -> Date = { Date() },
         deviceID: @escaping @Sendable () -> String? = { nil }, diagnostics: @escaping MemberDiagnostics = { _ in },
-        supportsSignInOnly: Bool = false
+        supportsSignInOnly: Bool = false, hostServicePolicy: HostServiceAddress.Policy = .current
     ) {
+        self.hostServicePolicy = hostServicePolicy
         self.supportsSignInOnly = supportsSignInOnly
         self.transport = transport
         self.tokenStore = tokenStore
@@ -168,7 +170,7 @@ public actor MemberSession {
     public func syncHosts(_ changes: [HostSyncChange]) async throws -> HostSyncSnapshot {
         let body = try JSONEncoder().encode(Wire.HostSyncRequest(changes: changes.map(Wire.HostChange.init)))
         let response = try await authorized(BackendRequest(method: "POST", path: "/v1/members/me/hosts/sync", body: body))
-        return try Wire.decode(Wire.HostSyncResponse.self, from: response).domain()
+        return try Wire.decode(Wire.HostSyncResponse.self, from: response).domain(policy: hostServicePolicy)
     }
 
     // MARK: - 推播配對(#29)
@@ -185,13 +187,51 @@ public actor MemberSession {
     /// 需要有效訂閱(否則 403 `subscription_required`)。
     public func registerPushPairing(
         keyHash: String, deviceToken: String, environment: PushEnvironment, device: PushDeviceIdentity,
-        kinds: Set<PushKind>? = nil
+        kinds: Set<PushKind>? = nil, profile: PushHostProfile? = nil
     ) async throws {
         let body = try JSONEncoder().encode(Wire.PushPairingRegistration(
             keyHash: keyHash, platform: "apns", deviceToken: deviceToken, environment: environment.rawValue,
             deviceId: device.id.backendValue, deviceName: device.name, model: device.model.rawValue,
-            kinds: kinds.map(PushKind.wireValues)))
+            kinds: kinds.map(PushKind.wireValues), name: profile?.name, icon: profile?.icon.map(Wire.PushIcon.init)))
         _ = try await authorized(BackendRequest(method: "POST", path: "/v1/members/me/push-pairings", body: body))
+    }
+
+    /// 後台的通知種類清單(`GET /v1/push-kinds`,ADR-0016;依 `order`、不含停用的)。需要會員登入。
+    /// 舊後台沒有這個 API(404)時丟 `.backend`,呼叫端退回內建備援;單一項目讀不懂就略過,不整份失敗。
+    public func pushKinds() async throws -> PushKindCatalog {
+        let response = try await authorized(BackendRequest(method: "GET", path: "/v1/push-kinds"))
+        let body = try Wire.decode(Wire.PushKindsEnvelope.self, from: response)
+        return PushKindCatalog(definitions: body.kinds.compactMap { $0.value?.domain() }, source: .backend)
+    }
+
+    /// 這支裝置的推播配對與各組收哪些種類(`GET /v1/members/me/push-pairings?deviceId=`);配對的種類以後台為準。
+    public func pushPairings(deviceID: PushDeviceID) async throws -> [PushPairingRecord] {
+        let response = try await authorized(BackendRequest(
+            method: "GET", path: "/v1/members/me/push-pairings", query: [URLQueryItem(name: "deviceId", value: deviceID.backendValue)]))
+        return try Wire.decode(Wire.PushPairingsEnvelope.self, from: response).pairings.compactMap { $0.value?.domain() }
+    }
+
+    /// 改一組配對要收的種類(`PATCH /v1/members/me/push-pairings/{keyHash}`)。未知或已停用的種類回 400,不是自己的配對回 404 `pairing_not_found`。
+    @discardableResult
+    public func updatePushPairing(keyHash: String, kinds: Set<PushKind>) async throws -> PushPairingRecord {
+        let body = try JSONEncoder().encode(Wire.PushPairingUpdate(kinds: PushKind.wireValues(kinds)))
+        let response = try await authorized(BackendRequest(method: "PATCH", path: "/v1/members/me/push-pairings/\(keyHash)", body: body))
+        guard let pairing = try Wire.decode(Wire.PushPairingEnvelope.self, from: response).pairing.value?.domain() else {
+            throw BackendError.invalidResponse
+        }
+        return pairing
+    }
+
+    /// 改一組配對的主機名稱與圖示(`PATCH`,ADR-0016):`name` 沒有就不帶(不清掉);`icon` 一律帶,沒有圖示送 `null` 清掉。
+    /// 欄位已由 `PushHostProfile` 整理成後台接受的格式。不是自己的配對回 404 `pairing_not_found`。
+    @discardableResult
+    public func updatePushPairing(keyHash: String, profile: PushHostProfile) async throws -> PushPairingRecord {
+        let body = try JSONEncoder().encode(Wire.PushPairingProfileUpdate(name: profile.name, icon: profile.icon.map(Wire.PushIcon.init)))
+        let response = try await authorized(BackendRequest(method: "PATCH", path: "/v1/members/me/push-pairings/\(keyHash)", body: body))
+        guard let pairing = try Wire.decode(Wire.PushPairingEnvelope.self, from: response).pairing.value?.domain() else {
+            throw BackendError.invalidResponse
+        }
+        return pairing
     }
 
     /// 撤銷推播配對(只撤銷自己的;不存在也算成功)。
@@ -219,6 +259,17 @@ public actor MemberSession {
     /// 遠端關閉裝置：撤銷它在所有主機的配對(不需要訂閱，到期也能關掉遺失的手機)。沒有配對丟 404 `device_not_found`。
     public func revokePushDevice(_ deviceID: String) async throws {
         _ = try await authorized(BackendRequest(method: "DELETE", path: "/v1/members/me/push-devices/\(deviceID)"))
+    }
+
+    // MARK: - 今日推播用量(#677)
+
+    /// 今日推播上限、已送則數與下次歸零時間(需要會員登入,不需要訂閱)。
+    /// 後台把它併在會員快照(`GET /v1/members/me` 的 `member.pushUsage`,purrdr.server#37),沒有另開 API;舊後台沒有這個欄位時回 `nil`。
+    public func pushUsage() async throws -> PushDailyUsage? {
+        let response = try await authorized(BackendRequest(method: "GET", path: "/v1/members/me"))
+        let body = try Wire.decode(Wire.MemberEnvelope.self, from: response).member
+        remember(body)
+        return try body.pushUsage?.domain()
     }
 
     // MARK: - 登入中的裝置(#409)
@@ -423,6 +474,8 @@ private enum Wire {
     struct MemberBody: Codable {
         var id: String
         var identities: [Identity]
+        /// 今日推播用量(後台 purrdr.server#37 起;舊後台沒有)。
+        var pushUsage: PushUsageBody?
 
         struct Identity: Codable {
             var provider: String
@@ -546,7 +599,7 @@ private enum Wire {
             try container.encode(modifiedAt, forKey: .modifiedAt)
         }
 
-        func domain() throws -> SyncedHost {
+        func domain(policy: HostServiceAddress.Policy) throws -> SyncedHost {
             let method: HostConfiguration.ConnectionMethod
             switch connectionMethod {
             case "openssh": method = .openSSH
@@ -555,8 +608,12 @@ private enum Wire {
             default: throw BackendError.invalidResponse
             }
             // HTTPS 主機的主機服務位址以 address＋port 為唯一來源(#250)。
-            let hostService = method.usesHostService ? HostServiceAddress(host: address, port: port) : nil
-            if method.usesHostService, hostService == nil { throw BackendError.invalidResponse }
+            // 位址合法但被規則擋下(Release 的 http／loopback,#696)時留空,`SyncedHost.applied(to:)` 回 `nil` 就不套用,
+            // 其他主機照常同步;連合法都不是才是壞回應。
+            let hostService = method.usesHostService ? HostServiceAddress(host: address, port: port, policy: policy) : nil
+            if method.usesHostService, hostService == nil {
+                guard HostServiceAddress(host: address, port: port, policy: .allowsLocalTesting) != nil else { throw BackendError.invalidResponse }
+            }
             guard let id = UUID(uuidString: id), let modifiedAt = Wire.date(modifiedAt) else { throw BackendError.invalidResponse }
             return SyncedHost(
                 id: id, name: name, endpoint: SSHEndpoint(host: address, port: port, username: username), connectionMethod: method,
@@ -569,9 +626,9 @@ private enum Wire {
         var hosts: [HostBody]
         var deletedHostIds: [String]
 
-        func domain() throws -> HostSyncSnapshot {
+        func domain(policy: HostServiceAddress.Policy) throws -> HostSyncSnapshot {
             HostSyncSnapshot(
-                hosts: try hosts.map { try $0.domain() },
+                hosts: try hosts.map { try $0.domain(policy: policy) },
                 deletedHostIDs: try deletedHostIds.map { text in
                     guard let id = UUID(uuidString: text) else { throw BackendError.invalidResponse }
                     return id
@@ -593,6 +650,99 @@ private enum Wire {
         var deviceName: String
         var model: String
         var kinds: [String]?
+        var name: String?
+        var icon: PushIcon?
+    }
+
+    struct PushIcon: Codable {
+        var symbol: String
+        var color: String
+
+        init(_ icon: PushHostIcon) {
+            symbol = icon.symbol
+            color = icon.color
+        }
+
+        /// 不合格式的圖示讀成沒有(後台日後放寬格式也不讓整組壞掉)。
+        var domain: PushHostIcon? { PushHostIcon(symbol: symbol, color: color) }
+    }
+
+    /// 只改名稱與圖示的 PATCH body:`name` 沒有就不送,`icon` 沒有就送 `null`(清掉)。
+    struct PushPairingProfileUpdate: Encodable {
+        var name: String?
+        var icon: PushIcon?
+
+        enum CodingKeys: String, CodingKey { case name, icon }
+
+        func encode(to encoder: any Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encodeIfPresent(name, forKey: .name)
+            if let icon { try container.encode(icon, forKey: .icon) } else { try container.encodeNil(forKey: .icon) }
+        }
+    }
+
+    /// 陣列裡讀不懂的項目略過(向前相容:後台新增欄位或新形狀不能讓整份清單失敗)。
+    struct Lossy<Value: Decodable>: Decodable {
+        var value: Value?
+
+        init(from decoder: any Decoder) throws {
+            value = try? Value(from: decoder)
+        }
+    }
+
+    struct PushKindsEnvelope: Decodable {
+        var kinds: [Lossy<PushKindBody>]
+    }
+
+    struct PushKindBody: Decodable {
+        var code: String
+        var name: [String: String]?
+        var description: [String: String]?
+        var defaultOn: Bool?
+        var transports: [String]?
+        var minServiceVersion: String?
+        var minPluginVersion: String?
+        var order: Double?
+
+        func domain() -> PushKindDefinition? {
+            guard !code.isEmpty else { return nil }
+            func text(_ value: [String: String]?, fallback: String) -> PushLocalizedText {
+                PushLocalizedText(english: value?["en"] ?? fallback, traditionalChinese: value?["zh-Hant"])
+            }
+            let parsed = (transports ?? []).compactMap { PushTransport(rawValue: $0.lowercased()) }
+            return PushKindDefinition(
+                kind: PushKind(code), name: text(name, fallback: code), description: text(description, fallback: ""),
+                defaultOn: defaultOn ?? false,
+                // 沒給或空陣列是不限;給了但都不認得是兩種連線都用不了。
+                transports: (transports ?? []).isEmpty ? nil : Set(parsed),
+                minServiceVersion: minServiceVersion.flatMap(HostServiceVersion.init),
+                minPluginVersion: minPluginVersion.flatMap(HostServiceVersion.init),
+                order: order.map { Int(max(0, min($0, 1_000_000))) } ?? Int.max)
+        }
+    }
+
+    struct PushPairingsEnvelope: Decodable {
+        var pairings: [Lossy<PushPairingBody>]
+    }
+
+    struct PushPairingEnvelope: Decodable {
+        var pairing: Lossy<PushPairingBody>
+    }
+
+    struct PushPairingBody: Decodable {
+        var keyHash: String
+        var name: String?
+        var icon: PushIcon?
+        var kinds: [String]?
+
+        /// 沒有 `kinds` 的項目讀不懂(不能當成「什麼都不收」),略過。
+        func domain() -> PushPairingRecord? {
+            kinds.map { PushPairingRecord(keyHash: keyHash, name: name, icon: icon?.domain, kinds: Set($0.map { PushKind($0) })) }
+        }
+    }
+
+    struct PushPairingUpdate: Encodable {
+        var kinds: [String]
     }
 
     struct PushDevices: Decodable {
@@ -603,11 +753,21 @@ private enum Wire {
         var device: PushDeviceBody
     }
 
+    struct PushDeviceHostBody: Decodable {
+        var keyHash: String
+        var name: String?
+        var icon: PushIcon?
+
+        func domain() -> PushDeviceHost { PushDeviceHost(id: keyHash, name: name, icon: icon?.domain) }
+    }
+
     struct PushDeviceBody: Decodable {
         var deviceId: String
         var name: String?
         var model: String?
         var hostCount: Int
+        /// 開了通知的主機(purrdr.server#45);舊後台沒有這個欄位。
+        var hosts: [Lossy<PushDeviceHostBody>]?
         /// epoch 毫秒。
         var lastRegisteredAt: Double
         var current: Bool
@@ -615,7 +775,20 @@ private enum Wire {
         func domain() throws -> PushDevice {
             PushDevice(
                 id: deviceId, name: name, model: model.flatMap(PushDeviceModel.init(rawValue:)), hostCount: hostCount,
+                hosts: (hosts ?? []).compactMap { $0.value?.domain() },
                 lastRegisteredAt: Date(timeIntervalSince1970: lastRegisteredAt / 1000), isCurrent: current)
+        }
+    }
+
+    struct PushUsageBody: Codable {
+        var limit: Int
+        var sent: Int
+        /// ISO 8601(UTC)。
+        var resetsAt: String
+
+        func domain() throws -> PushDailyUsage {
+            guard let reset = Wire.date(resetsAt) else { throw BackendError.invalidResponse }
+            return PushDailyUsage(limit: limit, sent: sent, resetsAt: reset)
         }
     }
 

@@ -46,7 +46,7 @@ public struct AgentListView: View {
     /// 建立某台主機上某個 Pane 的終端機 model(標題)。由 composition root 提供。
     private let makeTerminal: (@MainActor (ChatRoute, String) -> PaneTerminalModel)?
     /// 列表顯示時預先把前幾個聊天的快取讀進記憶體層,點進去時第一幀就有內容。
-    private let prefetchConversations: (@MainActor ([ChatRoute]) async -> Void)?
+    private let prefetchConversations: (@MainActor ([ChatRoute], Bool) async -> Void)?
     /// 所在視窗的導覽狀態(#31)。有的話：列是 split view 的選取(對話顯示在對話欄)、套用側欄的 workspace 篩選;
     /// 沒有的話列表自己推入對話。
     private let window: TopNavigationModel?
@@ -66,7 +66,7 @@ public struct AgentListView: View {
         topBar: ChatTopBarActions,
         chatDestination: @escaping (ChatRoute) -> AnyView = { _ in AnyView(EmptyView()) },
         pushesChats: Bool = false,
-        prefetchConversations: (@MainActor ([ChatRoute]) async -> Void)? = nil,
+        prefetchConversations: (@MainActor ([ChatRoute], Bool) async -> Void)? = nil,
         conversation: @escaping @MainActor (_ route: ChatRoute, _ sessionID: String?) -> ConversationModel,
         terminal: (@MainActor (_ route: ChatRoute, _ title: String) -> PaneTerminalModel)? = nil
     ) {
@@ -83,6 +83,11 @@ public struct AgentListView: View {
 
     private static let prefetchCount = 8
 
+    private struct PrefetchKey: Equatable {
+        var routes: [ChatRoute]
+        var active: Bool
+    }
+
     /// 即時更新在前景時執行;主機新增、刪除或編輯後重來。
     private struct RunKey: Equatable {
         var active: Bool
@@ -94,12 +99,6 @@ public struct AgentListView: View {
         Group {
             if let window {
                 content
-                    // 版面圖選的 Agent、點了的推播通知、新開始的對話：交給視窗的選取，在對話欄打開。
-                    .onChange(of: model.openedChat, initial: true) { _, route in
-                        guard let route else { return }
-                        model.openedChat = nil
-                        window.selectedChat = route
-                    }
                     // 對話欄打開與換掉的聊天各記一次開啟時間;開在旁邊的不算未讀(行為規格 F2.6)。
                     .onChange(of: window.selectedChat, initial: true) { old, new in
                         window.reportVisibleChat(new, to: model)
@@ -107,9 +106,6 @@ public struct AgentListView: View {
             } else {
                 content
                     .navigationDestination(for: ChatRoute.self) { route in
-                        conversationScreen(route)
-                    }
-                    .navigationDestination(item: $model.openedChat) { route in
                         conversationScreen(route)
                     }
             }
@@ -188,9 +184,9 @@ public struct AgentListView: View {
                     { @MainActor paneID, title in make(ChatRoute(host: route.host, paneID: paneID), title) }
                 },
                 layoutSnapshot: { [model] in model.snapshot(for: route.host) },
-                openLayoutTarget: { [model] target in
+                openLayoutTarget: { target in
                     switch target {
-                    case .chat(let paneID), .terminal(let paneID): model.openedChat = ChatRoute(host: route.host, paneID: paneID)
+                    case .chat(let paneID), .terminal(let paneID): window?.openChat(ChatRoute(host: route.host, paneID: paneID))
                     }
                 })
             .environment(\.usageHost, route.host)
@@ -246,6 +242,9 @@ public struct AgentListView: View {
                 Button("Try Again") { model.retry() }
                     .accessibilityIdentifier("agentList.retry")
             }
+            .reportsErrorDisplay(
+                fingerprint: message.hashValue, descriptor: model.allFailedDescriptor ?? ErrorDescriptor(category: "HostUpdates", code: "failed"),
+                area: "AgentList")
         case .empty:
             ContentUnavailableView(
                 "No Agents",
@@ -331,7 +330,10 @@ public struct AgentListView: View {
         .onAppear { model.rememberRowCount(of: sections) }
         .onChange(of: MergedAgentListModel.rowCount(of: sections)) { model.rememberRowCount(of: sections) }
         // 預先載入畫面上前幾列聊天的快取(列表順序變了才重做;已在記憶體的不會再讀 SQLite)。
-        .task(id: prefetchRoutes) { await prefetchConversations?(prefetchRoutes) }
+        // 進背景不預讀(#492):前景才讀主機;切到背景時 task 被取消。
+        .task(id: PrefetchKey(routes: prefetchRoutes, active: scenePhase == .active)) {
+            await prefetchConversations?(prefetchRoutes, scenePhase == .active)
+        }
         .overlay {
             if searchHasNoMatch(sections) {
                 ContentUnavailableView.search(text: model.query)
@@ -346,7 +348,7 @@ public struct AgentListView: View {
             chatDestination: chatDestination) { host, target in
             // 版面圖選的 Pane:Agent 開對話，終端機方塊開它的 Pane 終端機(兩者都以 pane 指定，見 `conversationScreen`)。
             switch target {
-            case .chat(let paneID), .terminal(let paneID): model.openedChat = ChatRoute(host: host, paneID: paneID)
+            case .chat(let paneID), .terminal(let paneID): window?.openChat(ChatRoute(host: host, paneID: paneID))
             }
         }
         // Command-F(#31):視窗的導覽狀態要求搜尋欄取得焦點(#391)。
@@ -388,6 +390,9 @@ public struct AgentListView: View {
                         .font(.footnote)
                         .foregroundStyle(.secondaryText)
                         .accessibilityIdentifier("agentList.error.\(failure.host.storedValue)")
+                        .reportsErrorDisplay(
+                            fingerprint: failure.text.hashValue, descriptor: failure.descriptor ?? ErrorDescriptor(category: "HostUpdates", code: "failed"),
+                            area: "AgentListConnection")
                 }
                 Button("Try Again", systemImage: "arrow.clockwise") { model.retry() }
                     .font(.footnote)
@@ -564,7 +569,7 @@ struct ConversationScreen: View {
             usageSection?.disappeared()
             return
         }
-        if usageSection == nil, let usageContext, let usageHost, let agent = PlanUsageAgent(agentKind: model.agentKind) {
+        if usageSection == nil, let usageContext, let usageHost, let agent = AgentID.planUsageAgent(agentKind: model.agentKind) {
             let section = usageContext.section(usageHost, [agent], false)
             section.activeGroup = model.modelName.flatMap(PlanUsage.Group.init(modelName:))
             // 這台主機沒有啟用這個 Agent 的用量(#477):當作沒有來源。

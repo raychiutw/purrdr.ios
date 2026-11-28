@@ -1084,6 +1084,17 @@
         }
       }
     },
+    "A reminder when an agent has been waiting for you for a while." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 等你一陣子了,再提醒一次。"
+          }
+        }
+      }
+    },
     "AWS key" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1370,6 +1381,17 @@
         }
       }
     },
+    "After you sign in, a small helper on your host tells you when an agent needs you. Chat and the terminal work without it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登入後，主機上的小幫手會在 Agent 需要你時通知你。不裝也能聊天、開終端機。"
+          }
+        }
+      }
+    },
     "After you sign in, you go straight to Account." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1579,6 +1601,29 @@
         }
       }
     },
+    "An agent finished a long task." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 完成了一項長時間的工作。"
+          }
+        }
+      },
+      "comment" : "「長時間工作完成」推播內文(後台 APNs payload 的 loc-key)"
+    },
+    "An agent finished its work." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 做完了。"
+          }
+        }
+      }
+    },
     "An agent finished." : {
       "comment" : "「完成」推播內文(後台 APNs payload 的 loc-key)",
       "extractionState" : "manual",
@@ -1610,6 +1655,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Agent 仍在等你。"
+          }
+        }
+      }
+    },
+    "An agent is waiting for your answer or approval." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 在等你回答或核准。"
           }
         }
       }
@@ -1656,6 +1712,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "有 Agent 需要你。"
+          }
+        }
+      }
+    },
+    "An agent seems to have stopped making progress." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 好像沒有進展了。"
           }
         }
       }
@@ -3721,6 +3788,17 @@
         }
       }
     },
+    "Couldn’t find the home folder on the host. Type the folder’s location instead." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到主機上的家目錄。請改為輸入資料夾的位置。"
+          }
+        }
+      }
+    },
     "Couldn’t find this host. Check the address, and that Tailscale is on for this device." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4436,6 +4514,18 @@
         }
       }
     },
+    "Daily notification limit reached" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已達今日通知上限"
+          }
+        }
+      },
+      "comment" : "每日通知上限通知標題(後台 APNs payload 的 title-loc-key)"
+    },
     "Dark" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4762,17 +4852,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "完成"
-          }
-        }
-      }
-    },
-    "Done for Now" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "完成,之後再說"
           }
         }
       }
@@ -5910,6 +5989,18 @@
         }
       }
     },
+    "Host back online" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機已恢復連線"
+          }
+        }
+      },
+      "comment" : "「主機已恢復」推播標題(後台 APNs payload 的 title)"
+    },
     "Host name or IP" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5920,6 +6011,18 @@
           }
         }
       }
+    },
+    "Host offline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機離線"
+          }
+        }
+      },
+      "comment" : "「主機離線」推播標題(後台 APNs payload 的 title)"
     },
     "Host service" : {
       "comment" : "主機服務推播標題(後台 APNs payload 的 title-loc-key)",
@@ -7002,17 +7105,6 @@
         }
       }
     },
-    "Locked. Needs Purrdr Plus" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已鎖定。需要 Purrdr Plus"
-          }
-        }
-      }
-    },
     "Log" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7427,6 +7519,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "需要主機服務 %@ 以上"
+          }
+        }
+      }
+    },
+    "Needs host service %@ or later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要主機服務 %@ 以上。"
+          }
+        }
+      }
+    },
+    "Needs notification helper %@ or later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要通知幫手 %@ 以上。"
+          }
+        }
+      }
+    },
+    "Needs the host service (HTTPS connection)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要主機服務(HTTPS 連線)。"
           }
         }
       }
@@ -8256,28 +8381,6 @@
         }
       }
     },
-    "Notifications need Purrdr Plus." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "通知需要 Purrdr Plus。"
-          }
-        }
-      }
-    },
-    "Notifications need Purrdr Plus. You chose to activate it later, so this step is skipped for now." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "通知需要 Purrdr Plus。你剛才選了稍後再開通,所以這一步先略過。"
-          }
-        }
-      }
-    },
     "Notifications show only the workspace name, never what the agent said. On Windows hosts, notifications may be delayed." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8718,17 +8821,6 @@
         }
       }
     },
-    "Opens Purrdr Plus." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟 Purrdr Plus。"
-          }
-        }
-      }
-    },
     "Opens options to edit, reorder, or delete." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9043,7 +9135,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pane 終端機"
+            "value" : "終端機"
           }
         }
       }
@@ -9344,6 +9436,18 @@
           }
         }
       }
+    },
+    "Plan usage" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "方案用量"
+          }
+        }
+      },
+      "comment" : "「方案用量快用完」推播標題(後台 APNs payload 的 title-loc-key)"
     },
     "Plan usage isn’t available for this agent." : {
       "extractionState" : "manual",
@@ -9664,6 +9768,17 @@
         }
       }
     },
+    "Purrdr can’t open this folder on the host. Choose another one." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 無法開啟主機上的這個資料夾。請選別的資料夾。"
+          }
+        }
+      }
+    },
     "Purrdr can’t safely change Antigravity’s settings on this host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9938,6 +10053,30 @@
           }
         }
       }
+    },
+    "Queue paused in %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 的預約送出已暫停。"
+          }
+        }
+      },
+      "comment" : "「預約送出被暫停」推播內文(後台 APNs payload 的 loc-key,%@ 是 Tab 名稱)"
+    },
+    "Queue paused." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "預約送出已暫停。"
+          }
+        }
+      },
+      "comment" : "「預約送出被暫停」推播內文(沒有 Tab 名稱時;後台 APNs payload 的 loc-key)"
     },
     "Queued message %lld: %@" : {
       "extractionState" : "manual",
@@ -10555,6 +10694,17 @@
         }
       }
     },
+    "Resets at %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 歸零"
+          }
+        }
+      }
+    },
     "Restore Purchases" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10837,17 +10987,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "搜尋 Tab、Workspace、主機"
-          }
-        }
-      }
-    },
-    "See Purrdr Plus" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "查看 Purrdr Plus"
           }
         }
       }
@@ -11369,13 +11508,13 @@
         }
       }
     },
-    "Show Usage & Details" : {
+    "Show Usage & Context" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "顯示用量與詳細資料"
+            "value" : "顯示用量與 Context"
           }
         }
       }
@@ -11805,6 +11944,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登出會停止這支裝置的通知並暫停主機同步。主機與聊天仍可使用,不需要會員。"
+          }
+        }
+      }
+    },
+    "Signing out turns off notifications for this device. Hosts and chats keep working — they don’t need a member account." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登出會停止這支裝置的通知。主機與聊天仍可使用,不需要會員。"
           }
         }
       }
@@ -12746,6 +12896,17 @@
         }
       }
     },
+    "The address needs to be https." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位址要是 https。"
+          }
+        }
+      }
+    },
     "The agent didn’t pick up the message. It may be stuck on a prompt; check the terminal, then try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13604,6 +13765,39 @@
         }
       }
     },
+    "This address answered, but it isn’t Purrdr. Check the Port. On that computer, run purrdr status to see it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個位址有回應，但不是 Purrdr。請檢查 Port。在那台主機上執行 purrdr status 就能看到。"
+          }
+        }
+      }
+    },
+    "This address didn’t answer. Check the address and Port. On that computer, run purrdr status to see them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個位址沒有回應。請檢查位址和 Port。在那台主機上執行 purrdr status 就能看到。"
+          }
+        }
+      }
+    },
+    "This address isn’t a Purrdr host service. Check the address and Port." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個位址不是 Purrdr 主機服務。請檢查位址和 Port。"
+          }
+        }
+      }
+    },
     "This agent doesn’t support changing the model from Purrdr. Change it in its terminal." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13688,6 +13882,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個聊天還沒有回報 Context。"
+          }
+        }
+      }
+    },
+    "This chat is too long to show here. Open it on the host to see it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個聊天太長，這裡無法顯示。請在主機上開啟查看。"
           }
         }
       }
@@ -14782,6 +14987,39 @@
         }
       }
     },
+    "Today %lld of %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日 %1$lld／%2$lld 則"
+          }
+        }
+      }
+    },
+    "Today’s limit reached" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日已達上限"
+          }
+        }
+      }
+    },
+    "Today’s notifications are used up, including test notifications. Try again tomorrow." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天的通知次數已用完(含測試通知),請明天再試。"
+          }
+        }
+      }
+    },
     "Todos" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15277,6 +15515,17 @@
         }
       }
     },
+    "Unnamed Host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未命名的主機"
+          }
+        }
+      }
+    },
     "Unpin" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15453,6 +15702,17 @@
         }
       }
     },
+    "Update the Purrdr host service on the host to choose folders here. For now, type the folder’s location." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新主機上的 Purrdr 主機服務後,就能在這裡選資料夾。目前請先輸入資料夾的位置。"
+          }
+        }
+      }
+    },
     "Update the Purrdr host service to resume past chats. Run this on the computer:" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15530,6 +15790,17 @@
         }
       }
     },
+    "Updates to the host service on this host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機上的主機服務有更新。"
+          }
+        }
+      }
+    },
     "Updating herdr on %@…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15592,17 +15863,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用量與 Context"
-          }
-        }
-      }
-    },
-    "Usage & Details" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用量與詳細資料"
           }
         }
       }
@@ -15915,13 +16175,13 @@
         }
       }
     },
-    "Want notifications? Join Purrdr Plus" : {
+    "Want notifications? Sign in" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "想收到通知？加入 Purrdr Plus"
+            "value" : "想收到通知？先登入"
           }
         }
       }
@@ -16168,17 +16428,6 @@
         }
       }
     },
-    "With Purrdr Plus, a small helper on your host tells you when an agent needs you. Chat and the terminal work without it." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "訂閱 Purrdr Plus 後，主機上的小幫手會在 Agent 需要你時通知你。不裝也能聊天、開終端機。"
-          }
-        }
-      }
-    },
     "Work without a member account or subscription." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16363,6 +16612,18 @@
         }
       }
     },
+    "You've reached today's limit of %@ notifications. They'll resume at 00:00 UTC." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你今天已收到 %@ 則通知的上限。台灣時間早上 8:00(UTC 0:00)起恢復。"
+          }
+        }
+      },
+      "comment" : "每日通知上限通知內文(後台 APNs payload 的 loc-key,%@ 是上限數字;後台以 UTC 0:00 歸零)"
+    },
     "You: %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16373,6 +16634,18 @@
           }
         }
       }
+    },
+    "Your %@ plan usage reached %@%%." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 %@ 方案用量已達 %@%%。"
+          }
+        }
+      },
+      "comment" : "「方案用量快用完」推播內文(後台 APNs payload 的 loc-key,第一個 %@ 是 Agent 名稱、第二個是門檻百分比)"
     },
     "Your Comment · Line %lld" : {
       "extractionState" : "manual",
@@ -16439,6 +16712,30 @@
           }
         }
       }
+    },
+    "Your computer appears to be offline." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的主機似乎已離線。"
+          }
+        }
+      },
+      "comment" : "「主機離線」推播內文(後台 APNs payload 的 loc-key)"
+    },
+    "Your computer is back online." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的主機已恢復連線。"
+          }
+        }
+      },
+      "comment" : "「主機已恢復」推播內文(後台 APNs payload 的 loc-key)"
     },
     "Your file %@" : {
       "extractionState" : "manual",
@@ -16634,6 +16931,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你已付款，但無法連上 Purrdr 來開啟 Purrdr Plus。下次在連網狀態下開啟 Purrdr 時會自動完成。"
+          }
+        }
+      }
+    },
+    "You’ve reached today’s limit for notification setups. Try again tomorrow." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天開啟通知的次數已達上限，請明天再試。"
           }
         }
       }
@@ -16974,28 +17282,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "年"
-          }
-        }
-      }
-    },
-    "“May Be Stuck” and “Still Waiting for You” need host service %@ or later." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「可能卡住」「仍在等你」需要主機服務 %@ 以上。"
-          }
-        }
-      }
-    },
-    "“May Be Stuck” and “Still Waiting for You” need the host service (HTTPS connection)." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「可能卡住」「仍在等你」需要主機服務(HTTPS 連線)。"
           }
         }
       }

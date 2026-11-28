@@ -24,11 +24,6 @@ struct AgentStringGuardTests {
 
     /// 寫在 Swift 字串裡的 shell 腳本中,以 Agent 種類分流的 case 分支(連同理由)。新增前先確認腳本真的需要分流。
     static let allowedShellCases: [(file: String, literal: String, reason: String)] = [
-        ("TranscriptCommand.swift", "claude", "對話紀錄腳本依種類分流找檔;種類值由呼叫端以參數傳入"),
-        ("TranscriptCommand.swift", "codex", "同上"),
-        ("TranscriptCommand.swift", "grok", "同上"),
-        ("TranscriptCommand.swift", "agy", "同上"),
-        ("TranscriptCommand.swift", "pi", "同上"),
         ("SSHSessionHistory.swift", "claude", "session 清單腳本依種類找資料夾(參數是 `resumeKind` 的正式名稱)"),
         ("SSHSessionHistory.swift", "codex", "同上"),
     ]
@@ -153,6 +148,18 @@ struct AgentStringGuardTests {
         """
         let hits = Self.violations(inSource: source).map { "\($0.line):\($0.literal)" }
         #expect(hits.sorted() == ["1:claude", "10:antigravity", "2:codex", "4:agy", "4:grok"].sorted(), "\(hits)")
+    }
+
+    @Test("AgentKind 已退場:程式碼不再出現(註解與文件不算)")
+    func agentKindIsRetired() throws {
+        let pattern = try Regex("\\bAgentKind\\b")
+        for file in Self.sourceFiles where file.lastPathComponent != "HostServiceProtocol.swift" {
+            let source = try String(contentsOf: file, encoding: .utf8)
+            for (index, line) in source.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
+                let code = line.components(separatedBy: "//").first ?? ""
+                #expect(code.firstMatch(of: pattern) == nil, "\(file.lastPathComponent):\(index + 1) 還在用 AgentKind,改用 AgentID")
+            }
+        }
     }
 
     @Test("舊的 AgentKindName 已刪除")

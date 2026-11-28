@@ -29,6 +29,15 @@ enum DemoTranscripts {
                 : TranscriptCommand.locate(sessionID: sessionID, projectFolder: ClaudeTranscript.projectFolder(forCWD: cwd))
         }
 
+        /// 聊天開啟時一個指令定位並讀最後一個視窗的指令(#656;與 app 開啟時送出的相同)。
+        /// 限額依網路類型而不同(#656),所以每一種網路的指令都認。
+        var openCommands: [String] {
+            let location = TranscriptLocation(locator: isAntigravity ? .antigravity : .claude, reference: .id(sessionID), cwd: cwd)
+            return TranscriptReadLimits.demoVariants.map { TranscriptCommand.open(location, lines: $0.openLines, maxBytes: $0.maxBytes) }
+        }
+
+        func isOpenCommand(_ command: String) -> Bool { openCommands.contains(command) }
+
         /// 列表預覽請求的一項(與 app 送出的相同)。
         var previewEntry: TranscriptCommand.PreviewEntry {
             isAntigravity
@@ -53,6 +62,12 @@ enum DemoTranscripts {
             let size = session.data.count
             if command == session.locateCommand {
                 return Data("\(session.path)\n\(size)\n".utf8)
+            }
+            if session.isOpenCommand(command) {
+                // 定位的輸出、分隔行,再接視窗的輸出(同 `TranscriptCommand.open`)。
+                let window = Array(session.lines.suffix(TranscriptReader.openingLines))
+                let start = size - window.reduce(0) { $0 + $1.utf8.count + 1 }
+                return Data("\(session.path)\n\(size)\n\(TranscriptCommand.openMarker)\n\(start) \(size)\n".utf8) + records(window)
             }
             if let lineLimit = windowLineLimit(command, path: session.path, end: size) {
                 // 視窗起點是最後 N 行之前的 byte 數(行數超過 N 時不是 0)。
@@ -92,7 +107,7 @@ enum DemoTranscripts {
 
     /// 是否為對話畫面定位某個 Demo session 對話紀錄的指令(對話畫面讀對話紀錄的第一步)。
     static func isLocate(_ command: String) -> Bool {
-        (sessions + [DemoAntigravity.session]).contains { command == $0.locateCommand }
+        (sessions + [DemoAntigravity.session]).contains { command == $0.locateCommand || $0.isOpenCommand(command) }
     }
 
     /// 分段追趕：累計不超過 `limit` 的完整行;第一行就超過時只有那一行(與主機腳本相同;Demo 的行都比上限小，不必截短)。
@@ -348,7 +363,7 @@ enum DemoTranscripts {
         ]
     }
 
-    /// 大量輸出(`-demoLargeOutput`,#130):agent 一口氣讀了 160 份記錄檔，一次寫出 321 行、超過 64 KiB
+    /// 大量輸出(`-demoLargeOutputOnPrompt`,#130):agent 一口氣讀了 160 份記錄檔，一次寫出 321 行、超過 64 KiB
     /// (超過開啟時「落後太多」的門檻，也比開啟視窗的 300 行多)。最後一則是收尾的文字。
     /// `run` 區分同一個對話裡的多次大量輸出(每次的行 id 不同)。
     static func largeOutput(run: Int = 0, at date: Date) -> [String] {
@@ -436,8 +451,10 @@ enum DemoTranscripts {
     /// Demo 的對話都很短，byte 上限不會截到。
     private static func windowLineLimit(_ command: String, path: String, end: Int) -> Int? {
         if command == TranscriptCommand.window(path: path, end: end, lines: 300) { return 300 }
-        let lines = TranscriptReader.openingLines
-        if command == TranscriptCommand.window(path: path, end: end, lines: lines, maxBytes: TranscriptReader.openingMaxBytes) { return lines }
+        for limits in TranscriptReadLimits.demoVariants
+        where command == TranscriptCommand.window(path: path, end: end, lines: limits.openLines, maxBytes: limits.maxBytes) {
+            return limits.openLines
+        }
         return nil
     }
 
@@ -552,5 +569,12 @@ enum DemoTranscripts {
         object["message"] = ["role": "user", "content": [["type": "tool_result", "tool_use_id": id, "content": text, "is_error": false]]]
         if let toolUseResult { object["toolUseResult"] = toolUseResult }
         return line(object)
+    }
+}
+
+extension TranscriptReadLimits {
+    /// Demo 主機認得的各種網路的限額(app 依目前網路送出其中一種)。
+    static var demoVariants: [TranscriptReadLimits] {
+        [nil, .wifi, .cellular, .other].map { limits(for: $0) }
     }
 }

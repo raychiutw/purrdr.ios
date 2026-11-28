@@ -93,6 +93,7 @@ struct AddHostGuideView: View {
             .padding(.top, 8)
             .frame(maxWidth: .infinity)
         }
+            .appScrollTopEdge()
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) { bottomPanel }
         .navigationTitle("Add Host")
@@ -272,6 +273,13 @@ struct AddHostGuideView: View {
         DisclosureGroup(isExpanded: $manualExpanded) {
             VStack(spacing: 12) {
                 pairField(.pairAddress, label: "Host address", text: $model.pairAddress, prompt: "studio.tail1234.ts.net")
+                if model.pairAddressNeedsHTTPS {
+                    Text("The address needs to be https.")
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("addHostGuide.addressNeedsHTTPS")
+                }
                 pairField(.pairPort, label: "Port", text: $model.pairPort, prompt: "443", numeric: true)
                 pairField(.pairingCode, label: "Pairing Code", text: $model.pairingCode, prompt: "K7QM-2XPA", uppercase: true)
             }
@@ -542,27 +550,30 @@ struct AddHostGuideView: View {
         }
     }
 
-    /// 最後一頁:有 Plus 給這台主機的通知開關,沒有就一行加入提示;SSH 主機另提主機服務。都不擋完成。
+    /// 最後一頁:登入了給這台主機的通知開關,沒登入就一行登入提示;SSH 主機另提主機服務。都不擋完成。
     @ViewBuilder
     private var finishedContent: some View {
         VStack(alignment: .leading, spacing: 12) {
             switch model.notificationOffer {
             case .toggle?:
                 if let host = model.savedHost, let push = hostPush(host.id) {
-                    List { HostPushRow(push: push, pair: { _ in }) }
-                        .scrollDisabled(true)
-                        .frame(height: 76)
-                        .clipShape(.rect(cornerRadius: 18))
+                    // 不用 List(它沒有自適應內容的高度):一般卡片列,隨字級長高(#727)。
+                    HostPushRow(push: push, pair: { _ in })
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                        .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
+                        .background(AppSurface.groupedRow, in: .rect(cornerRadius: 18))
+                        .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("guide.notifications")
                 }
-            case .joinPlus?:
+            case .signIn?:
                 Button {
-                    if let url = URL(string: "purrdr://plus") { openURL(url) }
+                    if let url = URL(string: "purrdr://settings") { openURL(url) }
                 } label: {
-                    Label("Want notifications? Join Purrdr Plus", systemImage: "bell.badge")
+                    Label("Want notifications? Sign in", systemImage: "bell.badge")
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .accessibilityIdentifier("guide.joinPlus")
+                .accessibilityIdentifier("guide.signIn")
             case nil:
                 EmptyView()
             }
@@ -729,7 +740,10 @@ struct AddHostGuideView: View {
         case .failed, .needsUpdate, .restartServerRequired:
             primary("Try Again", id: "guide.retry", enabled: true) { Task { await model.testConnection() } }
         default:
-            primary("Connecting…", id: "guide.connecting", enabled: false) {}
+            // 連線中不放停用的主要按鈕(#726):畫面中間已有進度,底部只留可以按的「取消」。
+            Button("Cancel") { back() }
+                .buttonStyle(.glass)
+                .accessibilityIdentifier("guide.connectingCancel")
         }
     }
 

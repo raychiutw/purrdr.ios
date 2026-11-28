@@ -6,8 +6,6 @@ import SwiftUI
 struct HostOverviewView: View {
     let hosts: HostsModel
     let overview: HostOverview
-    let plus: SubscriptionModel?
-    let openPlus: () -> Void
     let statusCache: HostStatusCache
     let actionError: DisplayedError?
     /// 移除主機的確認狀態與動作;確認對話框掛在「Remove Host」按鈕上,讓它錨定在觸發的按鈕(#625)。
@@ -30,7 +28,7 @@ struct HostOverviewView: View {
             Group {
                 HostStatusRow(overview: overview, retry: retry, pair: pair, update: { if let hostID { openRoute(.edit(hostID)) } })
                 if overview.showsUsage, let usage {
-                    UsageSectionContainer(host: overview.host, agents: PlanUsageAgent.allCases, context: usage, scopedTitle: false, detectsInstallation: true)
+                    UsageSectionContainer(host: overview.host, agents: AgentHostCapabilities.planUsageAgents, context: usage, scopedTitle: false, detectsInstallation: true)
                         .id(UsageSectionIdentity(host: overview.host, enabled: hosts.enabledAgents(on: overview.host)))
                 }
                 if overview.showsHostService, let hostID, let models = statusCache.models(for: hostID, hosts: hosts) {
@@ -181,35 +179,12 @@ struct HostOverviewView: View {
         .accessibilityIdentifier("hosts.agents")
     }
 
-    /// 通知(#405):有 Plus 才能進去開關;沒有 Plus 顯示鎖定與原因,點了開付費牆,不誤導成已開啟。
-    @ViewBuilder
+    /// 通知(#405、#675):登入會員就能進去開關,不再要求 Purrdr Plus。
     private func notificationsRow(_ push: HostPush) -> some View {
-        if plus?.isPlusActive == true || push.support == .needsPairing {
-            NavigationLink(value: HostRoute.notifications) {
-                HostRowLabel(title: "Notifications", detail: notificationDetail(push))
-            }
-            .accessibilityIdentifier("hosts.notifications")
-        } else {
-            Button(action: openPlus) {
-                // 設計稿第 28 組:標題下一行寫原因,鎖頭在列的最右邊。
-                HStack {
-                    HostRowLabel(title: "Notifications", subtitle: "Needs Purrdr Plus")
-                    Spacer(minLength: 8)
-                    Image(systemName: "lock.fill")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondaryText)
-                }
-            }
-            .foregroundStyle(.primary)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("Notifications"))
-            .accessibilityValue(Text("Locked. Needs Purrdr Plus"))
-            .accessibilityHint(Text("Opens Purrdr Plus."))
-            .accessibilityAddTraits(.isButton)
-            .accessibilityIdentifier("hosts.tool.notifications.locked")
-            // 剛開 app 時還沒讀過訂閱:讀一次(沒登入不連網路)。
-            .task { await plus?.refresh() }
+        NavigationLink(value: HostRoute.notifications) {
+            HostRowLabel(title: "Notifications", detail: notificationDetail(push))
         }
+        .accessibilityIdentifier("hosts.notifications")
     }
 
     private var showsNotifications: Bool {
@@ -241,7 +216,7 @@ struct HostOverviewView: View {
         case .needsHostService: Text("Update Host Service")
         case .supported:
             switch push.model.state {
-            case .on: Text(verbatim: PushKinds.summary(push.model.kinds, installsViaHostService: push.installsViaHostService))
+            case .on: Text(verbatim: PushKinds.summary(push))
             case .checking, .confirming, .turningOn: Text("Setting Up…")
             case .off, .turningOff: Text("Off")
             }
@@ -297,12 +272,14 @@ struct HostOverviewView: View {
     }
 }
 
-/// 「通知種類」的摘要文字(「需要你、完成」)。
+/// 「通知種類」的摘要文字(「需要你、完成」);名稱用後台清單給的。
+@MainActor
 enum PushKinds {
-    static func summary(_ kinds: Set<PushKind>, installsViaHostService: Bool) -> String {
-        let titles = PushKind.choices(installsViaHostService: installsViaHostService)
-            .filter { kinds.contains($0) }
-            .map { String(localized: $0.title) }
+    static func summary(_ push: HostPush) -> String {
+        let context = PushKindContext(installsViaHostService: push.installsViaHostService, hostServiceVersion: push.hostServiceVersion)
+        let titles = push.model.kindChoices(context: context)
+            .filter { push.model.kinds.contains($0.kind) }
+            .map(\.title)
         return ListFormatter.localizedString(byJoining: titles)
     }
 }

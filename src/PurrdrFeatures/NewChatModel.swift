@@ -20,19 +20,19 @@ public final class FolderPickerModel {
     /// 一開始要列的資料夾(`nil` = 家目錄)。
     public let startPath: String?
 
-    private let folders: NewChatFolders
+    private let folders: any NewChatFolderBrowsing
     /// 正在讀或上次讀失敗的資料夾(重試讀它)。
     private var requested: String?
     /// 家目錄(從家目錄開始時第一次列出的資料夾):麵包屑以「~」代表。
     private var home: String?
 
-    public init(folders: NewChatFolders, start: String?) {
+    public init(folders: any NewChatFolderBrowsing, start: String?) {
         self.folders = folders
         startPath = start
         requested = start
     }
 
-    private init(folders: NewChatFolders, start: String, home: String?) {
+    private init(folders: any NewChatFolderBrowsing, start: String, home: String?) {
         self.folders = folders
         startPath = start
         requested = start
@@ -100,8 +100,14 @@ public final class FolderPickerModel {
             String(localized: "This folder isn’t on the host, or you can’t open it.")
         case NewChatFolderError.unexpectedResponse:
             String(localized: "The host didn’t answer with a list of folders.")
-        case NewChatFolderError.failed:
+        case NewChatFolderError.failed, DirectoryListError.unreadable:
             String(localized: "Couldn’t read this folder on the host.")
+        case DirectoryListError.notFound:
+            String(localized: "This folder isn’t on the host, or you can’t open it.")
+        case DirectoryListError.notAllowed:
+            String(localized: "Purrdr can’t open this folder on the host. Choose another one.")
+        case NewChatFolderError.homeUnavailable:
+            String(localized: "Couldn’t find the home folder on the host. Type the folder’s location instead.")
         default:
             HostErrorText.message(for: error)
         }
@@ -171,7 +177,7 @@ public final class NewChatModel {
     public private(set) var sessions: SessionsState = .idle
 
     private let launcher: NewChatLauncher
-    private let folders: NewChatFolders
+    private let folders: any NewChatFolderBrowsing
     /// 讀過的續接支援(整個表單只問一次)。
     private var resumeSupport: ResumeSupport?
 
@@ -179,13 +185,14 @@ public final class NewChatModel {
     public let availableAgents: [AgentID]
 
     public init(
-        launcher: NewChatLauncher, folders: NewChatFolders,
+        launcher: NewChatLauncher, folders: any NewChatFolderBrowsing,
         agents: [AgentID] = HostAgentSettings.newChatAgents(enabled: HostAgentSettings.previouslyShownUsage),
         supportsExistingWorkspaces: Bool = true
     ) {
         self.supportsExistingWorkspaces = supportsExistingWorkspaces
         self.launcher = launcher
         self.folders = folders
+        canBrowseFolders = folders.canBrowse
         availableAgents = agents
         agent = agents.first ?? .claude
     }
@@ -294,12 +301,24 @@ public final class NewChatModel {
         }
     }
 
-    /// 能不能在主機上瀏覽資料夾(HTTPS 主機不能，要輸入完整路徑)。
-    public var canBrowseFolders: Bool { folders.canBrowse }
+    /// 能不能在主機上瀏覽資料夾:SSH 一開始就可以;HTTPS 要主機服務 0.12.0 以上,`loadAccess()` 查過才開(之前與不夠新時要輸入完整路徑)。
+    public private(set) var canBrowseFolders: Bool
+    /// HTTPS 主機的主機服務太舊、不能瀏覽資料夾:畫面說明要更新主機服務(#731)。
+    public private(set) var folderBrowsingNeedsUpdate = false
 
     /// 讀這支裝置是否唯讀(HTTPS 主機握手時回報)。
     public func loadAccess() async {
         readOnlyReason = await launcher.isReadOnlyDevice() ? HostErrorText.message(for: HostServiceError.readOnlyDevice) : nil
+        switch await folders.browsingAvailability() {
+        case .available:
+            canBrowseFolders = true
+            folderBrowsingNeedsUpdate = false
+        case .hostServiceUpdateRequired:
+            canBrowseFolders = false
+            folderBrowsingNeedsUpdate = true
+        case .unknown:
+            canBrowseFolders = false
+        }
     }
 
     /// 資料夾瀏覽，從表單目前的資料夾開始(空白 = 家目錄)。
@@ -352,7 +371,10 @@ public final class NewChatModel {
             String(localized: "There’s no such folder on the host. Check the location, or choose a folder on the host.")
         case NewChatFolderError.absolutePathRequired:
             String(localized: "Type the folder’s location on the host, like /Users/you/project. This host can’t show a folder list.")
-        case NewChatFolderError.unexpectedResponse, NewChatFolderError.failed:
+        case DirectoryListError.notFound:
+            String(localized: "There’s no such folder on the host. Check the location, or choose a folder on the host.")
+        case NewChatFolderError.unexpectedResponse, NewChatFolderError.failed, NewChatFolderError.homeUnavailable,
+            DirectoryListError.notAllowed, DirectoryListError.unreadable:
             FolderPickerModel.message(for: error)
         case TranscriptReadError.absent:
             String(localized: "That chat’s record is no longer on the host, so it can’t be resumed. Pick another chat, or start a new one.")

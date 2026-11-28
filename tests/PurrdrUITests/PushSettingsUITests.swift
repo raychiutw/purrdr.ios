@@ -15,7 +15,7 @@ final class PushSettingsUITests: XCTestCase {
     /// 還沒配對的 HTTPS 主機(#295):點通知列開與主機頁相同的配對;配對存好回到帳號頁，開關就能點。
     @MainActor
     func testUnpairedHTTPSHostRowOpensPairing() {
-        let app = XCUIApplication.launchUITesting(flags: ["-uiTestingPlusMember", "-seedUnpairedHTTPSHost", "-selectDemo"])
+        let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember, .seedUnpairedHTTPSHost, .selectDemo])
         app.openAccountSheet()
 
         app.openAccountNotifications()
@@ -39,6 +39,41 @@ final class PushSettingsUITests: XCTestCase {
 
         XCTAssertTrue(https.waitUntilExists(timeout: 10), "沒有回到通知頁的通知列")
         XCTAssertTrue(https.wait(timeout: 10) { $0.isEnabled }, "配對後開關仍不能點")
+    }
+
+    /// 通知種類照後台的清單畫(ADR-0016、#705):名稱與說明來自後台,「每日上限已達」可以開關,
+    /// 只給 HTTPS 的種類在 SSH 主機上停用並說明原因。
+    @MainActor
+    func testKindSwitchesFollowBackendCatalog() {
+        let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember, .seedHost, .selectDemo])
+        app.openAccountSheet()
+        app.openAccountNotifications()
+
+        let toggle = app.switches["account.push.\(Self.seededHost)"]
+        XCTAssertTrue(toggle.waitUntilExists(timeout: 10), "沒有主機的通知開關")
+        toggle.tap()
+        let install = app.alerts.buttons["settings.push.install"].firstMatch
+        XCTAssertTrue(install.waitUntilExists(timeout: 10), "沒有先確認安裝外掛")
+        install.tap()
+        toggle.expectValue("Notifications On")
+
+        app.element("account.push.\(Self.seededHost).kinds").tap()
+        let daily = app.switches["account.push.\(Self.seededHost).kind.daily_limit_reached"]
+        XCTAssertTrue(daily.waitUntilExists(timeout: 10), "清單裡的「每日上限已達」沒有開關")
+        XCTAssertTrue(daily.isEnabled)
+        // 新配對預設收清單預設開、這台主機能用的種類
+        daily.expectValue("1")
+        let queue = app.switches["account.push.\(Self.seededHost).kind.queue_paused"]
+        XCTAssertTrue(queue.waitUntilExists(timeout: 5), "只給 HTTPS 的種類沒有列出")
+        XCTAssertFalse(queue.isEnabled, "SSH 主機不該能開只給 HTTPS 的種類")
+        XCTAssertTrue(app.element("account.push.\(Self.seededHost).kind.queue_paused.reason").exists, "停用的種類沒有說明原因")
+
+        // 列有多行文字:列本身的中心點到的是說明文字、不會切換。點列裡真正的開關元素(不用座標)。
+        let control = daily.switches.firstMatch
+        XCTAssertTrue(control.exists, "種類開關的列裡沒有開關元素")
+        control.tap()
+        daily.expectValue("0")
+        XCTAssertTrue(app.switches["account.push.\(Self.seededHost).kind.blocked"].isEnabled)
     }
 
     // MARK: - 輔助

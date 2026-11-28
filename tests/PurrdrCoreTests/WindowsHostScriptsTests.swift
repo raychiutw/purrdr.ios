@@ -11,9 +11,9 @@ import Testing
 struct WindowsHostScriptsTests {
     /// 唯讀腳本的 stub(手寫的預期值):從 stdin 一行一行讀到結束標記才執行，不等 EOF。
     /// stdin 以原始 handle 建 `FileStream` 讀(#77:經 sshd 時 console stream 讀超過約 128 KiB 會卡住);取不到 handle 時退回 console stream。
-    /// 自我時限(#92):30 秒內沒讀到結束標記就 exit 124,讀到後腳本本體另有 120 秒。
+    /// 自我時限(#92):30 秒內沒讀到結束標記就 exit 124,讀到後腳本本體另有 120 秒;EOF 前沒讀到結束標記 exit 74(#735)。
     static let stub = PowerShell.encodedCommand(
-        #"$ProgressPreference='SilentlyContinue';$purrdrSeconds=30;$purrdrLimit=[hashtable]::Synchronized(@{At=[DateTime]::UtcNow.AddSeconds($purrdrSeconds);Files=@()});$purrdrState=[Management.Automation.Runspaces.InitialSessionState]::Create();$purrdrState.LanguageMode='FullLanguage';$purrdrSpace=[runspacefactory]::CreateRunspace($purrdrState);$purrdrSpace.Open();$purrdrSpace.SessionStateProxy.SetVariable('limit',$purrdrLimit);$purrdrWatch=[PowerShell]::Create();$purrdrWatch.Runspace=$purrdrSpace;[void]$purrdrWatch.AddScript('while([DateTime]::UtcNow -lt $limit.At){[Threading.Thread]::Sleep(200)};foreach($file in $limit.Files){try{[IO.File]::Delete($file)}catch{}};[Environment]::Exit(124)').BeginInvoke();$stdin=[Console]::OpenStandardInput();try{$stdin=New-Object IO.FileStream($stdin.GetType().GetField('_handle',[Reflection.BindingFlags]'NonPublic,Instance').GetValue($stdin),[IO.FileAccess]::Read,1,$false)}catch{};$s=New-Object IO.StreamReader($stdin,(New-Object Text.UTF8Encoding $false));$b=New-Object Text.StringBuilder;while(($l=$s.ReadLine()) -ne $null -and $l -ne '#purrdr-end-of-script'){[void]$b.AppendLine($l)};$purrdrLimit.At=[DateTime]::UtcNow.AddSeconds(120);iex $b.ToString()"#)
+        #"$ProgressPreference='SilentlyContinue';$purrdrSeconds=30;$purrdrLimit=[hashtable]::Synchronized(@{At=[DateTime]::UtcNow.AddSeconds($purrdrSeconds);Files=@()});$purrdrState=[Management.Automation.Runspaces.InitialSessionState]::Create();$purrdrState.LanguageMode='FullLanguage';$purrdrSpace=[runspacefactory]::CreateRunspace($purrdrState);$purrdrSpace.Open();$purrdrSpace.SessionStateProxy.SetVariable('limit',$purrdrLimit);$purrdrWatch=[PowerShell]::Create();$purrdrWatch.Runspace=$purrdrSpace;[void]$purrdrWatch.AddScript('while([DateTime]::UtcNow -lt $limit.At){[Threading.Thread]::Sleep(200)};foreach($file in $limit.Files){try{[IO.File]::Delete($file)}catch{}};[Environment]::Exit(124)').BeginInvoke();$stdin=[Console]::OpenStandardInput();try{$stdin=New-Object IO.FileStream($stdin.GetType().GetField('_handle',[Reflection.BindingFlags]'NonPublic,Instance').GetValue($stdin),[IO.FileAccess]::Read,1,$false)}catch{};$s=New-Object IO.StreamReader($stdin,(New-Object Text.UTF8Encoding $false));$b=New-Object Text.StringBuilder;$done=$false;while(($l=$s.ReadLine()) -ne $null){if($l -eq '#purrdr-end-of-script'){$done=$true;break};[void]$b.AppendLine($l)};if(-not $done){exit 74};$purrdrLimit.At=[DateTime]::UtcNow.AddSeconds(120);iex $b.ToString()"#)
 
     static let path = #"C:\Users\demo\.claude\projects\C--work\abc.jsonl"#
 
@@ -82,6 +82,40 @@ struct WindowsHostScriptsTests {
         await session?.close()
     }
 
+    /// #660:點進聊天的合併指令在 Windows 有 PowerShell 版,輸出與 POSIX 相同、由同一個解析器吃。
+    @Test("點進聊天:Windows 經 stdin 送合併的 PowerShell 腳本(不再 unsupported),輸出與 POSIX 同格式、同一個解析器吃")
+    func openTranscriptOverStdin() async throws {
+        let host = FakeHost()
+        let output = "C:\\Users\\demo\\.claude\\projects\\C--work\\abc.jsonl\n303\n\(TranscriptCommand.openMarker)\n43 303\n"
+            + "237\t{\"type\":\"assistant\",\"n\":2,\"image\":\"\"}\n21\t{\"type\":\"user\",\"n\":3}\n"
+        await host.expect(Self.stub, reply: FakeReply(stdout: Data(output.utf8)))
+        let location = TranscriptLocation(locator: .claude, reference: .id("abc"), cwd: #"C:\work"#)
+
+        let opening = try await SSHHostConnection(channel: WindowsHostChannel(host)).openTranscript(location, lines: 300, maxBytes: 512 << 10)
+
+        #expect(opening.file == TranscriptFile(path: Self.path, size: 303))
+        #expect(opening.chunk == TranscriptChunk(start: 43, end: 303, lines: [#"{"type":"assistant","n":2,"image":""}"#, #"{"type":"user","n":3}"#]))
+        #expect(await host.executions.count == 1)
+        let stdin = try #require(await host.executions.first?.stdinText)
+        #expect(stdin.contains("\n$a=@('abc','C--work','300','524288')\n"))
+        #expect(stdin.contains("PWrite \"\(TranscriptCommand.openMarker)`n\""), "定位與視窗之間印同樣的分隔行")
+        #expect(stdin.contains("PRunBlock {"), "錯誤統一由 PRunBlock 轉成同 POSIX 的 exit code")
+        #expect(stdin.contains("function PStrip"), "圖片 base64 在主機上剝掉")
+        #expect(stdin.hasSuffix("\n#purrdr-end-of-script\n"))
+        #expect(!stdin.contains("awk"), "POSIX 腳本不能送到 Windows")
+    }
+
+    @Test("點進聊天:Windows 的 exit 3 照樣是 absent")
+    func openTranscriptAbsent() async {
+        let host = FakeHost()
+        await host.expect(Self.stub, reply: FakeReply(exitCode: 3))
+        let location = TranscriptLocation(locator: .claude, reference: .id("abc"), cwd: #"C:\work"#)
+
+        await #expect(throws: TranscriptReadError.absent) {
+            _ = try await SSHHostConnection(channel: WindowsHostChannel(host)).openTranscript(location, lines: 300, maxBytes: 0)
+        }
+    }
+
     @Test("Claude 的定位：exit 3(還沒有檔案)照樣是 absent")
     func claudeLocateAbsent() async {
         let host = FakeHost()
@@ -144,7 +178,7 @@ struct WindowsHostScriptsTests {
         let channel = WindowsHostChannel(host)
 
         #expect(try await HostFolders(channel: channel).list().entries.map(\.name) == ["work"])
-        #expect(try await NewChatFolders(channel: channel).list("~").folders == ["work"])
+        #expect(try await SSHNewChatFolders(channel: channel).list("~").folders == ["work"])
         #expect(await host.executions.map(\.stdinText).allSatisfy { $0.hasSuffix("#purrdr-end-of-script\n") })
         #expect(await host.executions.first?.stdinText.contains("\n$a=@('')\n") == true)
         #expect(await host.executions.last?.stdinText.contains("\n$a=@('~')\n") == true)

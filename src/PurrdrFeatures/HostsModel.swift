@@ -86,6 +86,7 @@ public final class HostsModel {
             icons = Dictionary(hosts.map { ($0.id, hostIcons.icon(for: $0.id) ?? .default) }, uniquingKeysWith: { first, _ in first })
             // 通知的副標題要顯示主機名稱(#431):名稱對應表由推播服務寫到 App Group。
             pushService?.updateHostNames(Dictionary(hosts.map { ($0.id.uuidString, $0.name) }, uniquingKeysWith: { first, _ in first }))
+            publishPushProfiles()
         }
     }
     /// 所有主機合併的 Agent 列表。
@@ -163,9 +164,13 @@ public final class HostsModel {
     private let pushService: PushService?
     /// 帳號頁「通知裝置」(#266);沒有推播時是 `nil`。
     public let pushDevices: PushDevicesModel?
+    /// 「通知」頁的今日推播用量(#677)。
+    public let pushUsage: PushUsageModel?
     /// 送出圖片的手機副本(泡泡顯示用;所有主機共用，檔名不重複)。
     private let attachmentStore: any AttachmentStore
     private let diagnostics: DiagnosticLog
+    /// 診斷事件(#688):網路切換、回前景的重撥決策等記進可分享的診斷檔;組合根設定,沒設定就不記。
+    public var diagnosticEvents: DiagnosticEvents = .discarding
     /// 等待(HTTPS 偵測 Agent 的重試間隔);測試注入。
     private let sleep: Sleep
     /// 各清單骨架的列數(上次的數量,#496)。
@@ -228,6 +233,7 @@ public final class HostsModel {
         self.hostConsent = hostConsent
         self.pushService = pushService
         pushDevices = pushService.map(PushDevicesModel.init(service:))
+        pushUsage = pushService.map(PushUsageModel.init(service:))
         self.tailscaleCheck = tailscaleCheck ?? TailscaleCheckModel()
         self.attachmentStore = attachmentStore
         self.diagnostics = diagnostics
@@ -300,11 +306,13 @@ public final class HostsModel {
     /// 選取中主機的主機主題(#23;DESIGN.md:選取中主機決定套用誰的主題)。每台主機各自一份、同意以主機為單位記住;
     /// 換選取中主機就換成那台的(讀過的主題留著，切回來不必等下一次輪詢)。
     public var hostTheme: HostThemeModel { member(for: selection).hostTheme }
+    /// 選取中主機有沒有主機主題(HTTPS 主機沒有,#730):沒有就不套用也不輪詢。
+    var offersHostTheme: Bool { member(for: selection).offersMachineSettings }
     /// 選取中主機的「You should know」註記(設定頁撤掉修改用，#23)。每台主機各自一份，寫回的同意以主機為單位記住。
     public var youShouldKnow: YouShouldKnowModel { member(for: selection).youShouldKnow }
 
     /// 方案用量的來源：Demo 主機是本機假資料(不耗 token 與傳輸);SSH 主機經主機通道;HTTPS 主機經主機服務(0.12.0 起)。
-    func planUsageSource(_ host: HostSelection, _ agent: PlanUsageAgent) -> PlanUsageSource? {
+    func planUsageSource(_ host: HostSelection, _ agent: AgentID) -> PlanUsageSource? {
         let channel: any HostChannel
         let cost: PlanUsageQueryCost
         let hostID: String
@@ -316,7 +324,7 @@ public final class HostsModel {
             guard let configuration = hosts.first(where: { $0.id == id }) else { return nil }
             if usesHostService(configuration) {
                 // HTTPS 主機經主機服務讀(0.12.0 起,#392);還沒配對或不是真的主機服務連線(UI 測試)沒有來源。
-                guard agent.supportsHostService, !unpairedHostIDs.contains(id), !configuration.needsReconfirmation,
+                guard AgentHostCapabilities.resolve(agent, over: .https).planUsage, !unpairedHostIDs.contains(id), !configuration.needsReconfirmation,
                     let connection = httpsAdapter.capabilities(for: configuration).hostServiceConnection.value
                 else { return nil }
                 return .hostService(
@@ -326,7 +334,7 @@ public final class HostsModel {
             (channel, cost, hostID, files) = (member.channel, .transfer, id.uuidString, member.hostFiles)
         }
         return agentHostServices.planUsage(
-            for: agent.agentID,
+            for: agent,
             ssh: AgentHostServices.SSHContext(
                 channel: channel, files: files, cost: cost, hostID: hostID, consent: host == .demo ? demoConsent : hostConsent))
     }
@@ -423,11 +431,10 @@ public final class HostsModel {
             }
     }
 
-    /// 新對話開始後：重讀列表，開那台主機上新 workspace 的 root pane 的聊天(行為規格 F3.2 第 5 步)。
-    public func openStartedChat(_ workspace: CreatedWorkspace, on host: HostSelection) async {
-        let list = agentList
-        await list.load()
-        list.openedChat = ChatRoute(host: host, paneID: workspace.rootPaneID)
+    /// 新對話開始後：重讀列表，回傳那台主機上新 workspace 的 root pane 的聊天(行為規格 F3.2 第 5 步),由呼叫端交給導覽 model 開啟。
+    public func startedChat(_ workspace: CreatedWorkspace, on host: HostSelection) async -> ChatRoute {
+        await agentList.load()
+        return ChatRoute(host: host, paneID: workspace.rootPaneID)
     }
 
     /// 某台主機的對話快取(key 加上主機身分)。
@@ -435,11 +442,38 @@ public final class HostsModel {
         HostScopedConversationCache(base: conversationCache, scope: selection.storedValue)
     }
 
+    /// 背景預讀(#663):連上主機後把列表前幾個聊天讀進快取。行動網路不預讀、前景正在看的主機不預讀。
+    @ObservationIgnored private var conversationPrefetcher: ConversationPrefetcher?
+
     /// 把這些聊天的快取讀進記憶體層(Agent 列表顯示時呼叫),打開時同步還原。
-    public func prefetchConversations(_ routes: [ChatRoute]) async {
+    /// `readsTranscripts`(列表在前景時):再把還沒有新快取的聊天從主機讀進來(`ConversationPrefetcher`,數量與網路有上限)。
+    public func prefetchConversations(_ routes: [ChatRoute], readsTranscripts: Bool = false) async {
         for route in routes where !Task.isCancelled {
             _ = await conversationCache(for: route.host).load(chatKey: route.paneID)
         }
+        guard readsTranscripts, !Task.isCancelled else { return }
+        let prefetcher = conversationPrefetcher ?? ConversationPrefetcher(
+            isCellular: { [weak self] in self?.trafficMeter?.currentNetwork == .cellular },
+            isBlocked: { [weak self] route in self?.agentList.visibleChats.contains { $0.host == route.host } ?? true },
+            read: { [weak self] candidate in await self?.prefetchTranscript(candidate) ?? false })
+        conversationPrefetcher = prefetcher
+        let candidates = routes.compactMap { route -> ConversationPrefetcher.Candidate? in
+            guard let agent = members[route.host]?.list.updates.snapshot?.agents.first(where: { $0.paneID == route.paneID }),
+                  let target = agent.transcriptTarget else { return nil }
+            return ConversationPrefetcher.Candidate(route: route, target: target, signature: "\(target.sessionKey)|\(agent.status)")
+        }
+        await prefetcher.prefetch(candidates)
+    }
+
+    /// 點進聊天與背景預讀的讀取限額(#656):依這支裝置目前的網路類型(與流量計量同一個來源);還不知道時用保守值。
+    package func transcriptReadLimits() -> TranscriptReadLimits {
+        TranscriptReadLimits.limits(for: trafficMeter?.currentNetwork)
+    }
+
+    private func prefetchTranscript(_ candidate: ConversationPrefetcher.Candidate) async -> Bool {
+        guard let member = members[candidate.route.host] else { return false }
+        return await ConversationPrefetcher.read(
+            candidate, reader: member.transcripts, cache: conversationCache(for: candidate.route.host), limits: transcriptReadLimits())
     }
 
     public var rows: [HostRow] {
@@ -515,6 +549,13 @@ public final class HostsModel {
         icons[id] ?? .default
     }
 
+    /// 把每台主機的名稱與圖示交給推播服務,同步到後台的推播配對(ADR-0016、#706)。
+    private func publishPushProfiles() {
+        pushService?.updateHostProfiles(Dictionary(
+            hosts.map { ($0.id.uuidString, PushHostProfile(name: $0.name, icon: icons[$0.id] ?? .default)) },
+            uniquingKeysWith: { first, _ in first }))
+    }
+
     /// 選取中主機的圖示(主機鈕用)。
     public var selectionIcon: HostIcon { icon(of: selection) }
 
@@ -523,7 +564,10 @@ public final class HostsModel {
         let changed = icons[id] != icon && hosts.contains { $0.id == id }
         hostIcons.setIcon(icon, for: id)
         icons[id] = icon
-        if changed { changeRecorder?.hostSaved(id) }
+        if changed {
+            changeRecorder?.hostSaved(id)
+            publishPushProfiles()
+        }
         rebuildMembers()
     }
 
@@ -712,6 +756,7 @@ public final class HostsModel {
         hosts.removeAll { $0.id == id }
         let dropping = [sshAdapter.drop(id), httpsAdapter.drop(id)]
         members[.host(id)] = nil
+        conversationPrefetcher?.forget(host: .host(id))
         preferences.removeAll(for: .host(id))
         hostIcons.setIcon(nil, for: id)
         try? FileManager.default.removeItem(at: AgentFileLoads.defaultDownloadDirectory.appending(path: id.uuidString, directoryHint: .isDirectory))
@@ -728,18 +773,31 @@ public final class HostsModel {
         hosts.first { $0.id == id }.map(HostShareLink.url(for:))
     }
 
-    /// 點了推播通知：開配對主機上該 Agent 的聊天;主機服務通知回傳要開編輯頁的主機。所有主機都在同一個列表，所以不改選取中主機。
+    /// 點了推播通知(純函式,不改畫面狀態)：轉成配對主機上該 Agent 的聊天目的地;主機服務通知回傳要開編輯頁的主機。所有主機都在同一個列表，所以不改選取中主機。
     /// 不認得的配對(主機已移除)不動。
     @discardableResult
     public func open(_ route: PushRoute, pairings: any PushPairingStore) -> PushDestination? {
         if route.event == PushRoute.testEvent { return nil }
+        // 每日上限是會員層級(不分主機),配對已不認得也要能開帳號頁。
+        if route.event == PushRoute.dailyLimitEvent { return .accountNotifications }
+        // 方案用量是帳號層級的資料來源選擇,配對不認得也能開頁(Agent 認不得就不預選)。
+        if route.event == PushRoute.usageAlertEvent {
+            let agent = route.agent.map { AgentID(herdrName: $0.lowercased()) }
+            if case .other = agent { return .planUsage(agent: nil) }
+            return .planUsage(agent: agent)
+        }
         guard let hostID = pairings.host(forKeyHash: route.keyHash), let id = UUID(uuidString: hostID),
               hosts.contains(where: { $0.id == id }) else { return nil }
-        if route.event != nil { return .hostEditor(id) }
+        if let event = route.event {
+            switch event {
+            case PushRoute.hostOfflineEvent, PushRoute.hostRecoveredEvent: return .hostPage(id)
+            case _ where event.hasPrefix(PushRoute.hostServiceEventPrefix): return .hostEditor(id)
+            // 不認得的 event(後台新增、這版 app 還不懂):只開 app。
+            default: return nil
+            }
+        }
         guard let paneID = route.paneID else { return nil }
-        let chat = ChatRoute(host: .host(id), paneID: paneID)
-        agentList.openedChat = chat
-        return .chat(chat)
+        return .chat(ChatRoute(host: .host(id), paneID: paneID))
     }
 
     /// 啟動時：這支裝置被別支關閉了就把「通知」區塊改回關閉，之後才補註冊(APNs token 換了、舊版 app 的配對)。
@@ -754,11 +812,11 @@ public final class HostsModel {
         return open(route, pairings: pushService.store)
     }
 
-    /// 引導最後一頁判斷有沒有 Purrdr Plus 用的檢查(同推播開關:重讀後台後的結果)。沒有推播服務就當沒有。
-    var guidePlusCheck: @MainActor () async -> Bool {
+    /// 引導最後一頁判斷有沒有登入用的檢查(同推播開關)。沒有推播服務就當沒登入。
+    var guideSignedInCheck: @MainActor () async -> Bool {
         { [pushService] in
             guard let pushService else { return false }
-            return await pushService.isPlusActive()
+            return await pushService.isSignedIn()
         }
     }
 
@@ -800,13 +858,21 @@ public final class HostsModel {
     public func networkPathChanged(_ signature: String) -> Task<Void, Never>? {
         defer { networkPath = signature }
         // 沒有網路時列表立刻顯示離線，不等連線逾時(#221)。
-        agentList.isNetworkAvailable = !simulatesNoNetwork && signature.hasPrefix("satisfied")
+        agentList.isNetworkAvailable = signature.hasPrefix("satisfied")
         guard let previous = networkPath, previous != signature else { return nil }
+        // 網路恢復(#691):重送離線時沒撤銷成功的推播配對。
+        if signature.hasPrefix("satisfied"), !previous.hasPrefix("satisfied"), let pushService {
+            Task {
+                await pushService.retryPendingRevocations()
+                await pushService.syncHostProfiles()
+            }
+        }
         let demoChannel = demoChannel
         let disconnectors = sshAdapter.disconnectors() + httpsAdapter.disconnectors() + [{ await demoChannel.disconnect() }]
         let channelCount = sshAdapter.liveChannels.count
         // 診斷(#133):實機斷線時分辨是不是網路切換丟掉了連線。
         diagnostics.error("Network path changed (\(previous) → \(signature)): dropping \(channelCount) host connection(s)")
+        diagnosticEvents.record(.networkChanged(droppedConnections: channelCount, detail: "\(previous) → \(signature)"))
         let agentList = agentList
         return Task {
             for disconnect in disconnectors { await disconnect() }
@@ -828,6 +894,7 @@ public final class HostsModel {
         let decision = ForegroundReconnectPolicy.decision(backgroundSeconds: backgroundSeconds)
         // 診斷(#133、#550):實機量測回前景的重連走哪條路。
         diagnostics.error(ForegroundReconnectPolicy.logLine(backgroundSeconds: backgroundSeconds, decision: decision))
+        diagnosticEvents.record(.foregroundDecision(backgroundSeconds: Int(backgroundSeconds), redial: decision == .redial))
         guard decision == .redial else { return }
         let disconnectors = sshAdapter.disconnectors() + httpsAdapter.disconnectors()
         let prewarmers = sshAdapter.prewarmers() + httpsAdapter.prewarmers()
@@ -840,10 +907,6 @@ public final class HostsModel {
 
     private var networkPath: String?
 
-    /// UI 測試情境：裝置一直沒有網路(`-demoNoNetwork`,#221)。
-    public var simulatesNoNetwork = false {
-        didSet { if simulatesNoNetwork { agentList.isNetworkAvailable = false } }
-    }
     private var backgroundSince: Date?
 
     // MARK: - 內部
@@ -929,7 +992,7 @@ public final class HostsModel {
             members[host].map { member in
                 MergedAgentListModel.Source(
                     host: host, name: name(of: host), icon: icon(of: host), list: member.list, actions: member.actions,
-                    notes: member.youShouldKnow, needsReconfirmation: needsReconfirmation(host))
+                    notes: member.offersMachineSettings ? member.youShouldKnow : nil, needsReconfirmation: needsReconfirmation(host))
             }
         }
         agentList.isAwaitingFirstHost = hosts.isEmpty && !demoEntered
@@ -1041,6 +1104,12 @@ public enum PushDestination: Equatable, Sendable {
     case chat(ChatRoute)
     /// 要開這台主機的編輯頁(主機服務通知);由畫面開主機 sheet。
     case hostEditor(UUID)
+    /// 每日通知上限通知(#675):開帳號頁(「通知」區塊有今日用量);由畫面開帳號 sheet。
+    case accountNotifications
+    /// 方案用量快用完(#707):開方案用量頁,`agent` 有值就預選它。
+    case planUsage(agent: AgentID?)
+    /// 主機離線／已恢復(#707):開那台主機的主機頁(主機 tab 推入該主機)。
+    case hostPage(UUID)
 }
 
 /// 一台主機的推播開關(帳號頁「通知」區塊的一列)。
@@ -1104,9 +1173,9 @@ extension PushService {
 /// 一台主機的主機設定(#274):在主機頁下方，作用在那台主機。
 @MainActor
 public struct HostSettings: Equatable {
-    public let hostTheme: HostThemeModel
-    public let youShouldKnow: YouShouldKnowModel
-    public let codexLauncher: CodexLauncherModel
+    public let hostTheme: HostThemeModel?
+    public let youShouldKnow: YouShouldKnowModel?
+    public let codexLauncher: CodexLauncherModel?
 
     public nonisolated static func == (lhs: HostSettings, rhs: HostSettings) -> Bool {
         lhs.hostTheme === rhs.hostTheme && lhs.youShouldKnow === rhs.youShouldKnow && lhs.codexLauncher === rhs.codexLauncher

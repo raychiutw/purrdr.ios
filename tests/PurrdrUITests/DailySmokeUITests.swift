@@ -23,7 +23,7 @@ final class DailySmokeUITests: XCTestCase {
     /// 帶 `-demoNeedsYouLater`:打開第一個聊天 3 秒後 notes 變成需要你(weather-app 一開始就需要你,不觸發橫幅)。
     @MainActor
     func testListAndChat() {
-        let app = XCUIApplication.launchUITesting(flags: ["-uiTestingSimulatedVideo", "-demoNeedsYouLater"])
+        let app = XCUIApplication.launchUITesting(flags: [.uiTestingSimulatedVideo, .uiTestingLargeImageClipboard, .demoNeedsYouLater])
         let ledger = app.element("spaces.tab.demo/w1:t1")
 
         // 放在第一步(開任何聊天之前):`-demoNeedsYouLater` 要開聊天 3 秒後才多一個需要你,所以現在只有 weather-app。
@@ -118,11 +118,29 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.element("composer.attachment.0").waitUntilGone(timeout: 5), "移除後附件卡還在")
             app.dismissKeyboard()
         }
+        step("貼上大照片(#687)") {
+            // `-uiTestingLargeImageClipboard`:剪貼簿是 12MP 的 JPEG 原始資料;貼上後畫面不卡、加成附件卡。
+            let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+            app.element("composer.attach").tap()
+            XCTAssertTrue(app.element("attach.paste").waitUntilExists(timeout: 5), "附加面板沒有「貼上」")
+            app.element("attach.paste").tap()
+            for label in ["Allow Paste", "允許貼上"] where springboard.buttons[label].waitUntilExists(timeout: 2) {
+                springboard.buttons[label].tap()
+            }
+            XCTAssertTrue(app.element("composer.attachment.0").waitUntilExists(timeout: 20), "貼上大照片沒有加成附件卡")
+            app.element("composer.attachment.remove.0").tap()
+            XCTAssertTrue(app.element("composer.attachment.0").waitUntilGone(timeout: 5), "移除後附件卡還在")
+            app.dismissKeyboard()
+        }
         step("用量環與「⋯」→ 權限模式") {
             XCTAssertTrue(app.conversationBar.waitUntilExists(timeout: 10), "沒有聊天頂列")
             app.buttons["conversation.usage"].firstMatch.tap()
             XCTAssertTrue(app.element("conversation.panel").waitUntilExists(timeout: 5), "點用量環沒有開出面板")
             XCTAssertTrue(app.element("usage.sheet.context").waitUntilExists(timeout: 5), "面板沒有 Context 卡片")
+            for removed in ["panel.model", "panel.permissionMode", "panel.todos", "panel.backgroundAgents"] {
+                XCTAssertFalse(app.element(removed).exists, "面板只放用量與 Context,不該有 \(removed)(#712)")
+            }
+            XCTAssertFalse(app.buttons["Accept Edits"].firstMatch.exists, "面板不該有權限模式")
             app.buttons["panel.close"].tap()
             XCTAssertTrue(app.element("conversation.panel").waitUntilGone(timeout: 5), "面板沒有關閉")
             app.conversationMoreItem("menu.permissionMode").tap()
@@ -188,13 +206,18 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.staticTexts["Check how the widget refreshes"].waitUntilExists(timeout: 10), "沒有 subagent 卡")
             let subagentCard = app.element("conversation.subagent").firstMatch
             XCTAssertTrue(subagentCard.waitUntilExistsAndSettled(timeout: 5), "沒有 subagent 卡片")
+            // 問題卡是列表的一列(#680),列表從底部開啟時 subagent 卡可能在「需要你」橫幅底下:先捲到不被蓋住再點。
+            XCTAssertTrue(app.revealInConversation(subagentCard), "subagent 卡被橫幅蓋住,捲不出來")
             subagentCard.tap()
             XCTAssertTrue(app.element("conversation.subagent.result").waitUntilExists(timeout: 5), "點卡片沒有展開結果")
         }
         step("回答 Bash 權限") {
             let card = app.element("prompt.card")
             XCTAssertTrue(card.waitUntilExists(timeout: 10), "沒有提示卡")
-            app.element("prompt.option.1").tap()
+            // 問題卡在對話列表裡(#680),展開結果後要捲到選項看得到才點。
+            let option = app.element("prompt.option.1")
+            XCTAssertTrue(app.revealInConversation(option), "捲不到問題卡的選項")
+            option.tap()
             XCTAssertTrue(app.element("prompt.answered").waitUntilExists(timeout: 10), "沒有顯示已回答")
         }
     }
@@ -204,7 +227,7 @@ final class DailySmokeUITests: XCTestCase {
     @MainActor
     func testTabsAndSignedOutAccount() {
         // `-uiTestingNoMember`:沒登入,Apple／Google 按鈕直接登入假後台;登入頁查無會員(404 member_not_found),加入頁照舊新建(#453)。
-        let app = XCUIApplication.launchUITesting(flags: ["-uiTestingNoMember"])
+        let app = XCUIApplication.launchUITesting(flags: [.uiTestingNoMember])
 
         step("沒有「⋯」選單,右上依 tab 不同") {
             XCTAssertTrue(app.buttons["toolbar.newChat"].firstMatch.waitUntilExists(timeout: 10), "聊天 tab 沒有新增聊天")
@@ -296,7 +319,7 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertFalse(app.element("account.join.paywall").exists, "查無會員不該直接進加入流程")
             app.alerts["No Member Found"].buttons["member.notFound.join"].firstMatch.tap()
         }
-        step("加入會員:略過 Plus,通知鎖定,完成頁是會員已建立") {
+        step("加入會員:略過 Plus,通知照常可開,完成頁是會員已建立") {
             // 上一步按了「加入」已在加入第 1 步(不再回選擇頁)。
             XCTAssertTrue(app.buttons["member.signIn.apple"].waitUntilExists(timeout: 5), "加入第 1 步沒有 Apple 註冊鈕")
             XCTAssertEqual(app.staticTexts["member.entry.step"].label, "Step 1 of 4")
@@ -309,9 +332,12 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.buttons["member.signIn.cancel"].exists, "第 2 步起左上應是關閉")
             app.buttons["account.join.secondary"].tap()
 
-            XCTAssertTrue(app.element("account.join.notificationsLocked").waitUntilExists(timeout: 5), "略過 Plus 後通知沒有鎖定")
+            // 通知不需要 Plus(#675):略過 Plus 後通知頁照常可用,不鎖定、不再要求開通 Plus。
+            XCTAssertTrue(app.element("account.join.notifications").waitUntilExists(timeout: 5), "略過 Plus 後沒有可用的通知頁")
+            XCTAssertFalse(app.element("account.join.notificationsLocked").exists, "略過 Plus 後通知不該鎖定")
             XCTAssertEqual(app.staticTexts["member.entry.step"].label, "Step 3 of 4")
-            XCTAssertTrue(app.buttons["account.join.primary"].label.contains("Activate Purrdr Plus"))
+            XCTAssertTrue(app.buttons["account.join.primary"].label.contains("Continue"))
+            XCTAssertFalse(app.staticTexts["Notifications need Purrdr Plus. You chose to activate it later, so this step is skipped for now."].exists)
             app.buttons["account.join.secondary"].tap()
 
             XCTAssertTrue(app.element("account.join.doneCreated").waitUntilExists(timeout: 5), "略過 Plus 的完成頁不是「會員已建立」")
@@ -328,7 +354,7 @@ final class DailySmokeUITests: XCTestCase {
     /// Purrdr Plus 會員：帳號頁、通知、通知裝置。
     @MainActor
     func testPlusMemberAccount() {
-        let app = XCUIApplication.launchUITesting(flags: ["-uiTestingPlusMember", "-seedHost"])
+        let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember, .seedHost])
         step("主機 tab 的通知有 Plus 時不鎖定,可進入開關頁") {
             app.openHostsTab()
             let row = app.overviewRow("hosts.notifications")
@@ -356,10 +382,69 @@ final class DailySmokeUITests: XCTestCase {
         }
     }
 
+    /// 模擬上架版(Purrdr Plus 編譯開關關閉,#678):帳號頁有登入、通知與設定,沒有 Plus 卡、付費牆入口與主機同步;
+    /// 通知頁看得到今日上限;新增主機引導最後一頁照常有通知開關。
+    @MainActor
+    func testStoreBuildAccount() {
+        let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusOff, .uiTestingMember])
+        step("帳號頁沒有 Plus 卡與主機同步,仍有通知與設定") {
+            app.openAccountSheet()
+            let notifications = app.element("account.notifications")
+            XCTAssertTrue(app.scrollSheet("sheet.account", to: notifications, search: .both, timeout: 10), "上架版帳號頁沒有通知列")
+            XCTAssertTrue(app.element("member.pushDevices").exists || app.scrollSheet("sheet.account", to: app.element("member.pushDevices"), search: .both, timeout: 5), "上架版帳號頁沒有通知裝置")
+            XCTAssertFalse(app.element("account.plusCard").exists, "上架版不該有 Plus 卡")
+            XCTAssertFalse(app.element("account.plusCard.status").exists, "上架版不該有 Plus 卡")
+            XCTAssertFalse(app.buttons["account.plusCard.primary"].exists, "上架版不該有開通 Plus 的按鈕")
+            XCTAssertFalse(app.element("account.locked.hostSync").exists, "上架版不該有鎖定的主機同步列")
+            XCTAssertFalse(app.switches["settings.hostSync"].exists, "上架版不該有主機同步開關")
+            XCTAssertFalse(app.element("account.locked.notifications").exists, "通知只需登入,不該鎖定")
+        }
+        step("通知頁看得到今日上限") {
+            let notifications = app.element("account.notifications")
+            XCTAssertTrue(app.scrollSheet("sheet.account", to: notifications, search: .both, timeout: 10))
+            notifications.tap()
+            XCTAssertTrue(app.element("account.notifications.page").waitUntilExists(timeout: 10), "沒有進到通知頁")
+            let summary = app.descendants(matching: .any)["account.push.usage"].firstMatch
+            XCTAssertTrue(summary.waitUntilExists(timeout: 10), "通知頁沒有今日上限")
+            XCTAssertTrue(summary.label.contains("23") && summary.label.contains("100"), "今日上限列內容不對:\(summary.label)")
+        }
+        step("通知頁沒有付費牆,關閉帳號回到 tab bar") {
+            XCTAssertFalse(app.element("plus.benefits").exists, "上架版不該有付費牆")
+            app.buttons["BackButton"].firstMatch.tap()
+            app.closeAccountSheet()
+            XCTAssertTrue(app.tabBars.firstMatch.waitUntilExists(timeout: 5), "關閉後 tab bar 沒有回來")
+        }
+        step("新增主機引導最後一頁照常有通知開關") {
+            app.openHostsTab()
+            let add = app.buttons["hosts.add"]
+            XCTAssertTrue(add.waitUntilExists(timeout: 5))
+            add.tap()
+            app.buttons["guide.option.ssh"].tapWhenReady()
+            app.buttons["guide.option.macOS"].tapWhenReady()
+            app.buttons["guide.option.tailscale"].tapWhenReady()
+            app.buttons["guide.next"].tapWhenReady()
+            let address = app.textFields["guide.field.address"]
+            XCTAssertTrue(address.waitUntilExists(timeout: 5))
+            address.tap()
+            address.typeEnglish("studio-mac")
+            let username = app.textFields["guide.field.username"]
+            username.tap()
+            username.typeEnglish("ray")
+            app.buttons["guide.next"].tapWhenReady()
+            let save = app.buttons["guide.save"]
+            XCTAssertTrue(save.waitUntilExists(timeout: 15), "沒有通過連線測試")
+            save.tap()
+            XCTAssertTrue(app.buttons["guide.done"].waitUntilExists(timeout: 5))
+            XCTAssertTrue(app.element("guide.notifications").waitUntilExists(timeout: 10), "上架版最後一頁沒有通知開關")
+            XCTAssertFalse(app.element("guide.signIn").exists, "已登入不該要求登入")
+            app.buttons["guide.done"].tap()
+        }
+    }
+
     /// 數據用量;最後(會改選取中主機)接兩個主機值(#390):在檔案 tab 換「選取中主機」不改聊天 tab 的「目前主機」篩選。
     @MainActor
     func testDataUsageThenFilesHostMenuDoesNotChangeChatFilter() {
-        let app = XCUIApplication.launchUITesting(flags: ["-seedHost", "-seedUnreachableHost", "-seedDataUsage"])
+        let app = XCUIApplication.launchUITesting(flags: [.seedHost, .seedUnreachableHost, .seedDataUsage])
         step("主機 tab 總頁:狀態、用量區、這台主機的入口(#392)") {
             app.openHostsTab()
             // 兩台主機同時存在時選取中的不一定是 Studio Mac(連不上的 Build Box 沒有用量):明確選 Studio Mac。
@@ -367,11 +452,9 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 10), "沒有連線狀態")
             XCTAssertTrue(app.element("usage.enable.claudeCode").waitUntilExists(timeout: 10), "主機 tab 的用量區沒有「啟用用量顯示」(#389)")
             XCTAssertTrue(app.element("usage.row.codex.fiveHour").waitUntilExists(timeout: 10), "主機 tab 的用量區沒有 Codex 5 小時")
-            // 沒登入就沒有 Plus(#405):通知鎖定並寫出原因,不是可開關的列。
-            let locked = app.overviewRow("hosts.tool.notifications.locked")
-            XCTAssertTrue(locked.exists, "沒有 Plus 時主機 tab 的通知沒有鎖定")
-            XCTAssertTrue((locked.value as? String)?.contains("Needs Purrdr Plus") == true, "鎖定的通知沒有說明需要 Purrdr Plus:\(String(describing: locked.value))")
-            XCTAssertFalse(app.buttons["hosts.notifications"].exists, "沒有 Plus 不該能進通知開關")
+            // 沒有 Plus 也能進通知(#675):不再鎖定。
+            XCTAssertFalse(app.buttons["hosts.tool.notifications.locked"].exists, "通知不再需要 Plus,不該鎖定")
+            XCTAssertTrue(app.overviewRow("hosts.notifications").exists, "沒有 Plus 時主機 tab 的通知也要能進入")
             XCTAssertTrue(app.overviewRow("hosts.tool.loginShell").exists, "總頁沒有登入 Shell")
         }
         step("主機的 Agent 設定:關掉 Codex 後用量區不再列、新增聊天不再出現 Codex(#477)") {
@@ -417,7 +500,7 @@ final class DailySmokeUITests: XCTestCase {
     /// 取消後體驗範例主機;可從主機 tab 移除,也可從新增主機引導再啟用(#394)。
     @MainActor
     func testWelcomeNoHostsGuideAndDemo() {
-        let app = XCUIApplication.launchUITesting(flags: ["-uiTestingNoHosts", "-showWelcome"])
+        let app = XCUIApplication.launchUITesting(flags: [.uiTestingNoHosts, .showWelcome])
         step("歡迎頁試用 Demo") {
             XCTAssertTrue(app.descendants(matching: .any)["sheet.welcome"].waitUntilExists(timeout: 10), "沒有歡迎頁")
             // 準備事項的主機包含 Windows(#26 已支援、#35)。

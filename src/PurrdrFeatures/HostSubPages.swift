@@ -4,13 +4,11 @@ import SwiftUI
 
 /// 通知頁(主機 tab 的子頁,#392):這台主機的通知開關與要收的種類。
 ///
-/// 還沒配對的 HTTPS 主機說明要先配對;沒登入開登入、沒有 Purrdr Plus 開付費牆。
+/// 還沒配對的 HTTPS 主機說明要先配對;沒登入開登入。
 struct HostNotificationsPage: View {
     let hosts: HostsModel
     let host: HostSelection
-    let signedIn: Bool
     let openAccount: () -> Void
-    let openPlus: () -> Void
     let pair: (UUID) -> Void
 
     private var push: HostPush? { hosts.hostPushes.first { $0.host == host } }
@@ -47,7 +45,10 @@ struct HostNotificationsPage: View {
         .hostPushConfirmation(push.map { [$0] } ?? [])
         .task {
             // 只查已開啟的主機:未開啟的不為了顯示裝置數另開連線。
-            if let push, push.support == .supported, push.model.state == .on { await push.model.refreshStatus() }
+            if let push, push.support == .supported, push.model.state == .on {
+                await push.model.refreshKindSettings()
+                await push.model.refreshStatus()
+            }
         }
     }
 
@@ -124,30 +125,8 @@ struct HostNotificationsPage: View {
     // MARK: - 種類
 
     private func kindsSection(_ push: HostPush) -> some View {
-        let model = push.model
-        return Section {
-            ForEach(PushKind.choices(installsViaHostService: push.installsViaHostService), id: \.self) { kind in
-                Toggle(
-                    isOn: Binding(
-                        get: { model.kinds.contains(kind) },
-                        set: { isOn in Task { await model.setKind(kind, isOn: isOn) } })
-                ) {
-                    Text(kind.title)
-                }
-                // 最後一個種類不能關:要不收通知就關閉這台主機。主機服務太舊送不出的種類不能開(已開的仍可關)。
-                .disabled(model.isUpdatingKinds || model.kinds == [kind] || needsUpdate(kind, push))
-                .accessibilityIdentifier("account.push.\(push.host.storedValue).kind.\(kind.rawValue)")
-            }
-            if let version = outdatedObserverVersion(push) {
-                Label("“May Be Stuck” and “Still Waiting for You” need host service \(version) or later.", systemImage: "exclamationmark.triangle")
-                    // errorLabel:exempt 需求提示,不是失敗
-                    .font(.footnote)
-                    .foregroundStyle(.secondaryText)
-            } else if !push.installsViaHostService {
-                Text("“May Be Stuck” and “Still Waiting for You” need the host service (HTTPS connection).")
-                    .font(.footnote)
-                    .foregroundStyle(.secondaryText)
-            }
+        Section {
+            PushKindToggles(push: push)
         } header: {
             Text("Notification Types")
                 .foregroundStyle(.secondaryText)
@@ -157,31 +136,12 @@ struct HostNotificationsPage: View {
         }
     }
 
-    private func needsUpdate(_ kind: PushKind, _ push: HostPush) -> Bool {
-        !push.model.kinds.contains(kind) && kind.needsHostServiceUpdate(installed: push.hostServiceVersion)
-    }
-
-    private func outdatedObserverVersion(_ push: HostPush) -> String? {
-        guard push.installsViaHostService, PushKind.stuck.needsHostServiceUpdate(installed: push.hostServiceVersion) else { return nil }
-        return HostServiceFeature.agentObserver.minimumVersion.description
-    }
-
     // MARK: - 問題
 
     @ViewBuilder
     private func problemRow(_ problem: PushModel.Problem, _ push: HostPush) -> some View {
-        if case .needsSubscription = problem, !signedIn {
-            // 沒登入:先登入(帳號頁沒登入時直接是登入頁)。
-            VStack(alignment: .leading, spacing: 8) {
-                Label("Sign in to use notifications.", systemImage: "person.crop.circle")
-                Button("Sign In", action: openAccount)
-                    .listAction()
-                    .accessibilityIdentifier("hosts.notifications.signIn")
-            }
-            .accessibilityIdentifier("settings.push.problem")
-        } else {
-            PushProblemRow(problem: problem, model: push.model, openPlus: openPlus)
-        }
+        // 沒登入:先登入(帳號頁沒登入時直接是登入頁)。
+        PushProblemRow(problem: problem, model: push.model, openAccount: openAccount)
     }
 }
 
@@ -195,13 +155,13 @@ struct HostSettingsPage: View {
     var body: some View {
         List {
             Group {
-                HostThemeSettingsSection(model: settings.hostTheme)
-                YouShouldKnowSettingsSection(model: settings.youShouldKnow)
-                CodexLauncherSection(model: settings.codexLauncher)
+                if let theme = settings.hostTheme { HostThemeSettingsSection(model: theme) }
+                if let notes = settings.youShouldKnow { YouShouldKnowSettingsSection(model: notes) }
+                if let launcher = settings.codexLauncher { CodexLauncherSection(model: launcher) }
                 Section {
                     // 用量擷取的啟用與還原(經同意修改主機上 Claude Code 的 status line 設定,可完整還原)。
                     NavigationLink {
-                        PlanUsageScreen(model: hosts.screens.planUsage(host: .host(hostID), agent: .claudeCode))
+                        PlanUsageScreen(model: hosts.screens.planUsage(host: .host(hostID), agent: .claude))
                     } label: {
                         HostRowLabel(title: "Usage Capture")
                     }
@@ -267,7 +227,7 @@ struct HostAgentSettingsPage: View {
                     ForEach(model.rows) { row in
                         Toggle(isOn: Binding(get: { row.isEnabled }, set: { model.setEnabled(row.agent, $0) })) {
                             HStack(spacing: 12) {
-                                AgentKindAvatar(kind: AgentKind(rawKind: row.agent.canonicalName))
+                                AgentKindAvatar(kind: AgentID(herdrName: row.agent.canonicalName))
                                     .accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(verbatim: row.name)

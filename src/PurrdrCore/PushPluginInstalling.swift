@@ -58,9 +58,9 @@ extension PushPluginInstalling {
     public func updatePluginIfNeeded() async throws -> Bool { false }
 }
 
-/// app 認得的推播外掛版本(purrdr.host 0.13.0 發行的 0.2.1);外掛有新版時隨 app 遞增。
+/// app 認得的推播外掛版本(purrdr.host 0.16.0 發行的 0.3.0);外掛有新版時隨 app 遞增。
 public enum PushPluginRelease {
-    public static let latestKnownVersion = HostServiceVersion(0, 2, 1)
+    public static let latestKnownVersion = HostServiceVersion(0, 3, 0)
 }
 
 /// 「傳送測試通知」(#328)送出失敗的原因。SSH(app 經主機送)與 HTTPS(主機服務的 `push.test`)共用，畫面說明只對這個型別。
@@ -69,6 +69,8 @@ public enum PushTestNotificationError: Error, Equatable {
     case notPaired
     /// 後台 403 `subscription_required`:需要 Purrdr Plus。
     case subscriptionRequired
+    /// 後台 429 `daily_limit_reached`:今天的測試通知次數用完了(#675;推播不再要 Plus，改以每日上限防濫用)。
+    case dailyLimitReached
     /// 後台 429 `rate_limited`:每組配對每 60 秒 10 次(與狀態推播共用)。
     case rateLimited
     /// 後台 502 `apns_failed`:Apple 推播服務拒絕。
@@ -88,6 +90,7 @@ public enum PushTestNotificationError: Error, Equatable {
         case "pairing_not_found", "pairing_revoked": self = .notPaired
         case "subscription_required": self = .subscriptionRequired
         case "rate_limited": self = .rateLimited
+        case PushKind.dailyLimitReachedCode: self = .dailyLimitReached
         case "apns_failed": self = .apnsFailed
         default: return nil
         }

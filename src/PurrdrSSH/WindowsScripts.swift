@@ -2,7 +2,7 @@ import Foundation
 import PurrdrCore
 
 /// Windows 主機的 PowerShell 腳本(行為規格 §11.2):與 POSIX 版本(`TranscriptCommand`、`HostUploadCommand`、
-/// `HostFolderCommand`、`NewChatFolders`)**輸出格式與 exit code 相同**,client 的解析不分主機。
+/// `HostFolderCommand`、`SSHNewChatFolders`)**輸出格式與 exit code 相同**,client 的解析不分主機。
 ///
 /// 通則：
 /// - 參數放在開頭的 `$a=@('…',…)`(PowerShell 引號),不拼進腳本本體。
@@ -50,41 +50,42 @@ enum WindowsScripts {
         function PProbe([string]$f){$d=[IO.Path]::GetDirectoryName($f);if(-not [IO.Directory]::Exists($d)){PFail 3};if(-not [IO.File]::Exists($f)){try{[void][IO.Directory]::GetFileSystemEntries($d)}catch{PFail 4};PFail 3};try{$h=POpen $f;$z=$h.Length;$h.Close()}catch{PFail 5};$z}
         function PHead2([string]$f){$h=POpen $f;$n=0;$k=0;$c=New-Object byte[] 65536;$m=New-Object IO.MemoryStream;while($k -lt 2){$r=$h.Read($c,0,$c.Length);if($r -le 0){break};$e=$r;for($x=0;$x -lt $r;$x++){if($c[$x] -eq 10){$k++;if($k -eq 2){$e=$x+1;break}}};$m.Write($c,0,$e)};$h.Close();$m.ToArray()}
         function PHome([string]$v,[string]$d){if($v){$v}else{Join-Path $env:USERPROFILE $d}}
-        function PClaude([string]$i,[string]$p){Join-Path (Join-Path (Join-Path (PHome $env:CLAUDE_CONFIG_DIR '.claude') 'projects') $p) "$i.jsonl"}
         function PList([string]$d,[switch]$Dir,[int]$Depth=-1){try{if($Depth -ge 0){@(Get-ChildItem -LiteralPath $d -Force -Recurse -Depth $Depth -File)}elseif($Dir){@(Get-ChildItem -LiteralPath $d -Force -Directory)}else{@(Get-ChildItem -LiteralPath $d -Force -Recurse -File)}}catch{PFail 4}}
-        function PGrok([string]$i){$h=Join-Path (PHome $env:GROK_HOME '.grok') 'sessions';if(-not [IO.Directory]::Exists($h)){PFail 3};$g=@(PList $h -Dir|%{PList $_.FullName -Dir}|?{$_.Name -ceq $i});if($g.Count -eq 0){PFail 3};if($g.Count -gt 1){PFail 6};Join-Path $g[0].FullName 'updates.jsonl'}
-        function PAntigravity([string]$i){Join-Path $env:USERPROFILE ".gemini\antigravity-cli\brain\$i\.system_generated\logs\transcript.jsonl"}
-        function PPiJournal([string]$i){$c=$env:PI_CONFIG_DIR;if(-not $c){$c='.omp'};$r=Join-Path $env:USERPROFILE $c;$ds=@($env:PI_CODING_AGENT_SESSION_DIR,(Join-Path (PHome $env:PI_CODING_AGENT_DIR '.pi\agent') 'sessions'),(Join-Path $r 'agent\sessions'),(Join-Path $r 'agent\profiles'));if($env:XDG_DATA_HOME){$ds+=Join-Path $env:XDG_DATA_HOME 'omp'};$g=@($ds|?{$_ -and [IO.Directory]::Exists($_)}|%{PList $_ -Depth 3}|?{$_.Name -ceq "$i.jsonl" -or $_.Name.EndsWith("_$i.jsonl",[StringComparison]::Ordinal)}|%{$_.FullName}|Sort-Object -Unique);if($g.Count -eq 0){PFail 3};if($g.Count -gt 1){PFail 6};$g[0]}
-        function PCodex([string]$i){$h=PHome $env:CODEX_HOME '.codex';$g=@();$z=$false;foreach($n in 'sessions','archived_sessions'){$d=Join-Path $h $n;if([IO.Directory]::Exists($d)){foreach($e in (PList $d)){$m=$e.Name;if($m.StartsWith('rollout-',[StringComparison]::Ordinal)){if($m.EndsWith("-$i.jsonl",[StringComparison]::Ordinal) -or ($m -cmatch "-$i`_[^\\]*\.jsonl$")){$g+=$e.FullName}elseif($m.EndsWith("-$i.jsonl.zst",[StringComparison]::Ordinal) -or ($m -cmatch "-$i`_[^\\]*\.jsonl\.zst$")){$z=$true}}}}};$g=@($g|Sort-Object -Unique);if($g.Count -eq 0){if($z){PFail 7};PFail 3};if($g.Count -gt 1){PFail 6};$g[0]}
-        function PFind([string]$t,[string]$i,[string]$p){switch -CaseSensitive($t){'claude'{PClaude $i $p}'grok'{PGrok $i}'agy'{PAntigravity $i}'pi'{PPiJournal $i}'codex'{PCodex $i}default{$i}}}
+        @LOCATORFUNCTIONS@
+        function PFind([string]$t,[string]$i,[string]$p){switch -CaseSensitive($t){@FINDBRANCHES@default{$i}}}
         function PRunBlock([scriptblock]$k){try{& $k}catch{$o.Flush();exit (PCode $_)};$o.Flush()}
         """#
+        .replacingOccurrences(of: "@LOCATORFUNCTIONS@", with: TranscriptLocator.all.compactMap(\.powershellFunction).joined(separator: "\n"))
+        .replacingOccurrences(of: "@FINDBRANCHES@", with: TranscriptLocator.all.compactMap { locator in locator.powershellFindCall.map { "'\(locator.name)'{\($0)}" } }.joined())
 
     static func transcript(_ body: String, arguments values: [String]) -> String {
         [prelude, arguments(values), transcriptFunctions, body].joined(separator: "\n")
     }
 
     /// Claude Code:預期路徑不在時，在所有專案資料夾找同名檔(worktree)。參數:session id、資料夾名。
-    static let claudeLocate = #"""
-        PRunBlock {
+    static let claudeLocate = "PRunBlock {\n" + claudeLocateBody + "\n}"
+
+    /// `claudeLocate` 的本體(設好 `$f`、`$z`;`open` 共用)。
+    static let claudeLocateBody = #"""
         $c=Join-Path (PHome $env:CLAUDE_CONFIG_DIR '.claude') 'projects'
         $f=PClaude $a[0] $a[1]
         if(-not [IO.File]::Exists($f) -and [IO.Directory]::Exists($c)){$g=@(PList $c -Dir|%{Join-Path $_.FullName "$($a[0]).jsonl"}|?{[IO.File]::Exists($_)});if($g.Count -gt 0){$f=$g[0]}}
         PWrite "$f`n"
         $z=PProbe $f
         PWrite "$z`n"
-        }
         """#
 
     /// 其他 agent:印路徑與大小;`header` 時再印檔案前兩行(原樣)。參數:session id 或路徑。
     static func locate(type: String, header: Bool) -> String {
+        "PRunBlock {\n" + locateBody(type: type, header: header) + "\n}"
+    }
+
+    static func locateBody(type: String, header: Bool) -> String {
         """
-        PRunBlock {
         $f=PFind \(PowerShell.quote(type)) $a[0] ''
         $z=PProbe $f
         PWrite "$f`n$z`n"
         \(header ? "$x=PHead2 $f;$o.Write($x,0,$x.Length)" : "")
-        }
         """
     }
 
@@ -93,6 +94,10 @@ enum WindowsScripts {
         PRunBlock {
         $f=$a[0];$e=[long]$a[1];$n=[int]$a[2];$c=[long]$a[3];$g=$false
         if($a.Count -gt 4 -and [long]$a[4] -gt 0){$c=[long]$a[4];$g=$true}
+        """# + "\n" + windowBody + "\n}"
+
+    /// 視窗本體:`$f` 檔案、`$e` 終點、`$n` 行數、`$c` 區塊大小、`$g` 為真時不放大區塊都設好之後(`window` 與 `open` 共用)。
+    static let windowBody = #"""
         try{$h=POpen $f}catch{PFail 5}
         while($true){
         $s=[Math]::Max([long]0,$e-$c);$st=New-Object Collections.Generic.List[long];$z=[long]0
@@ -104,7 +109,21 @@ enum WindowsScripts {
         PWrite "$x $y`n"
         if($y -gt $x){$b=PRead $h $x ($y-$x);PLines $b 0 $b.Length}
         $h.Close()
-        }
+        """#
+
+    /// 點進聊天(#660,輸出同 `TranscriptCommand.openScript`):定位(路徑、大小、要檢查 header 時再接檔案前兩行)、一行 `openMarker`、
+    /// 視窗輸出(「起點 終點」與每行)。視窗終點是定位時量到的大小;maxBytes 大於 0 時只取終點往前那麼多 bytes 內完整的行(不放大區塊)。
+    /// 參數:session id 或路徑、Claude 的資料夾名(沒有給空字串)、行數、maxBytes。exit code 同 POSIX(3、4、5、6、7)。
+    static func open(_ locator: TranscriptLocator) -> String {
+        let locate = locator.usesProjectFolder ? claudeLocateBody : locateBody(type: locator.lookupName, header: locator.readsHeader)
+        return "PRunBlock {\n" + locate + "\n" + openWindowSetup + "\n" + windowBody + "\n}"
+    }
+
+    /// 定位之後、視窗之前:印分隔行(內容同 `TranscriptCommand.openMarker`,`WindowsHostScriptsTests` 守門),視窗終點取定位量到的大小。
+    static let openWindowSetup = #"""
+        PWrite "purrdr-window`n"
+        $e=$z;$n=[int]$a[2];$c=[long]$a[3];$g=$true
+        if($c -le 0){$c=4194304;$g=$false}
         """#
 
     /// 追蹤：印目前大小;比游標大且落差 ≤ 上限時，再印游標之後完整的行。參數：路徑、游標、上限。
@@ -140,6 +159,7 @@ enum WindowsScripts {
         PIdle
         $handle=$null
         try{
+        if($request.StartsWith('open ')){PWrite "error 127`n";$o.Flush();continue}
         $fields=$request.Split([char]' ',4);$cursor=[long]$fields[0];$knownStamp=$fields[1];$knownAnchor=$fields[2];$file=$fields[3]
         if(-not [IO.File]::Exists($file)){PWrite "error 3`n"}
         else{
@@ -182,14 +202,14 @@ enum WindowsScripts {
         PWrite "$marker@ $key $range $version`n"
         if($range -ceq 'appended'){$bytes=PRead $handle $knownSize ($size-$knownSize);PWrite ((($u.GetString($bytes) -split "`n")|%{PStrip $_}) -join "`n");PWrite "`n"}
         elseif($range -ceq 'whole'){
-        if('pi','pipath','codex' -ccontains $kind){PWrite "$marker! $key`n";$header=PHead2 $file;PWrite ((($u.GetString($header) -split "`n")|%{PStrip $_}) -join "`n");PWrite "`n$marker $key`n"}
+        if(@HEADERKINDS@ -ccontains $kind){PWrite "$marker! $key`n";$header=PHead2 $file;PWrite ((($u.GetString($header) -split "`n")|%{PStrip $_}) -join "`n");PWrite "`n$marker $key`n"}
         $start=[Math]::Max([long]0,$size-48000);$bytes=PRead $handle $start ($size-$start)
         PWrite ((($u.GetString($bytes) -split "`n")|%{PStrip $_}) -join "`n");PWrite "`n"
         }
         }catch{}finally{if($handle){$handle.Close()}}
         }
         $o.Flush()
-        """#
+        """#.replacingOccurrences(of: "@HEADERKINDS@", with: TranscriptLocator.all.filter(\.readsHeader).map { "'\($0.name)'" }.joined(separator: ","))
 
     /// 找 subagent:`<session>\subagents\agent-*.meta.json` 中含呼叫 id 的，印路徑與內容(去掉 `\n`)。參數:session 資料夾、呼叫 id。
     static let findSubagent = #"""

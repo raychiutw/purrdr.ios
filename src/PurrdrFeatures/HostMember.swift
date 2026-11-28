@@ -30,7 +30,7 @@ struct HostMemberEnvironment {
     var skeletonRowCounts: any SkeletonRowCountStore = InMemorySkeletonRowCountStore()
     var usageDisplay = UsageDisplaySetting()
     /// 方案用量的來源(依主機連線方式選,連線方式的分派在 adapter,不在成員)。
-    var planUsageSource: @MainActor (HostSelection, PlanUsageAgent) -> PlanUsageSource? = { _, _ in nil }
+    var planUsageSource: @MainActor (HostSelection, AgentID) -> PlanUsageSource? = { _, _ in nil }
     /// 主機上有哪些 Agent(SSH 看設定資料夾、HTTPS 看快照;連不上丟錯誤)。
     var detectAgents: @MainActor (UUID) async throws -> Set<AgentID> = { _ in [] }
     var setEnabledAgents: @MainActor (Set<AgentID>, UUID) -> Void = { _, _ in }
@@ -82,6 +82,8 @@ package final class HostMember {
     /// 這台主機的能力組(adapter 交出,含每項沒有的原因)。
     let capabilities: HostCapabilities
     let environment: HostMemberEnvironment
+    /// 這台主機提供主機主題、You should know、Codex 啟動器(#730;HTTPS 主機沒有主機通道,不提供)。
+    var offersMachineSettings: Bool { capabilities.machineSettings.value != nil }
     /// 主機頁的 Codex 啟動器(#274):每台主機一份,成員重建(主機設定改了、刪除)時一起丟掉。
     var codexLauncher: CodexLauncherModel?
 

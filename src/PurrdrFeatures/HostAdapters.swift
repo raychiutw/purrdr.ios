@@ -48,14 +48,19 @@ struct HostCapabilities {
     var files: any HostFileFetching
     var uploads: any HostUploading
     var git: any GitChangesReading
-    /// 新增聊天的資料夾建議:SSH 經通道列資料夾,HTTPS 沒有通道、只收完整路徑(#287)。
-    var folders: NewChatFolders
+    /// 新增聊天的資料夾建議:SSH 經通道列資料夾,HTTPS 經主機服務(0.12.0 起,#731);都沒有時只收完整路徑(#287)。
+    var folders: any NewChatFolderBrowsing
     /// Claude status line 的 session 狀態;讀不到時 context 退回對話紀錄算法。
     var sessionStatus: any ClaudeSessionStatusReading
     var antigravityStatus: HostCapability<any ClaudeSessionStatusReading>
     var sendWhenDone: HostCapability<any SendWhenDoneHosting>
+    /// Claude 的 slash 清單來源(#733):SSH 與 Demo 掃主機上的 `~/.claude` 與專案,HTTPS 讀主機服務的 `slash.list`(0.17.0 起,更舊的退回內建清單)。
+    var slashDiscovery: HostCapability<any SlashDiscovering>
     var pushInstaller: HostCapability<HostPushInstallerMaker>
     var pushTestSender: HostCapability<HostPushTestSenderMaker>
+    /// 要經主機通道才做得到的主機設定:主機主題、You should know、Codex 啟動器(#730)。
+    /// HTTPS 主機沒有通道,這三項不提供(畫面不顯示入口,聊天也沒有註記)。
+    var machineSettings: HostCapability<Void>
     /// 經主機服務讀方案用量(0.12.0 起)用的連線;SSH 主機走 `channel`。
     var hostServiceConnection: HostCapability<HTTPSHostConnection>
     /// 這台主機寫入主機的同意紀錄(Demo 與真主機分開)。
@@ -175,21 +180,25 @@ enum ChannelCapabilities {
     ) -> HostCapabilities {
         let hostFiles = HostFiles.longRunning(channel: channel, diagnostics: DiagnosticLog.systemNotice(category: "host-files"))
         let connection = SSHHostConnection(
-            channel: channel, herdr: herdr, followDiagnostics: DiagnosticLog.systemNotice(category: "transcript-follow"), timings: timings)
+            channel: channel, herdr: herdr, followDiagnostics: DiagnosticLog.systemNotice(category: "transcript-follow"), timings: timings,
+            opensViaFollowChannel: true)
         return HostCapabilities(
             connection: connection, channel: channel, hostFiles: hostFiles,
             files: files ?? SSHHostFileFetcher(channel: channel, diagnostics: DiagnosticLog.systemNotice(category: "host-file-fetch")),
             uploads: SSHHostUploader(channel: channel), git: SSHGitChanges(channel: channel),
-            folders: NewChatFolders(channel: channel),
+            folders: SSHNewChatFolders(channel: channel),
             sessionStatus: ClaudePlanUsageHost(channel: channel, files: hostFiles),
             antigravityStatus: .available(AntigravityPlanUsageHost(channel: channel, files: hostFiles)),
             // Send When Done 要主機服務的 Agent 觀察者(#305)。
             sendWhenDone: .unavailable(.notOfferedByConnectionMethod),
+            slashDiscovery: AgentHostCapabilities.resolve(.claude, over: .ssh).slashDiscovery
+                ? .available(ClaudeSlashDiscovery(channel: channel)) : .unavailable(.notOfferedByConnectionMethod),
             pushInstaller: .available { $0.sshInstaller(channel: channel, herdr: herdr) },
             pushTestSender: hostName.map { name in
                 // Windows 也有 PowerShell 版,所以不分作業系統。
                 .available { SSHPushTestSender(service: $0, channel: channel, hostName: name) }
             } ?? .unavailable(.demoHost),
+            machineSettings: .available(()),
             hostServiceConnection: .unavailable(.notOfferedByConnectionMethod), consent: consent)
     }
 }
@@ -321,6 +330,8 @@ final class HTTPSHostAdapter: HostAdapter {
         if let connection = connections[configuration.id] { return connection }
         let connection = environment.hostService.connection(for: configuration, address: address)
         environment.traffic.wire(connection, hostID: configuration.id)
+        // 關鍵請求的耗時(#689):出口建立連線時讀,與 SSH 連線相同。
+        (connection as? HTTPSHostConnection)?.attachTimings(environment.operationTimings())
         connections[configuration.id] = connection
         return connection
     }
@@ -336,17 +347,23 @@ final class HTTPSHostAdapter: HostAdapter {
             // 主機取檔、上傳、git 與 session 狀態走同一條主機服務連線(#227、#310、#388);UI 測試的替身連線沒有。
             files: (connection as? any HostFileFetching) ?? UnsupportedHostFileFetcher(),
             uploads: (connection as? any HostUploading) ?? SSHHostUploader(channel: channel),
-            git: (connection as? any GitChangesReading) ?? UnsupportedGitChanges(), folders: .absolutePathsOnly,
+            git: (connection as? any GitChangesReading) ?? UnsupportedGitChanges(),
+            // 資料夾瀏覽走主機服務(0.12.0 起,#731);沒有時只收完整路徑。
+            folders: (connection as? any DirectoryBrowsing).map { HostServiceNewChatFolders(browser: $0) } ?? AbsolutePathNewChatFolders(),
             sessionStatus: (connection as? any ClaudeSessionStatusReading) ?? UnavailableSessionStatus(),
             // Antigravity 的包裝經 SSH 寫入,主機服務沒有(#448)。
             antigravityStatus: .unavailable(.notOfferedByConnectionMethod),
             sendWhenDone: (connection as? any SendWhenDoneHosting).map { .available($0) } ?? .unavailable(.connectionLacksSupport),
+            slashDiscovery: AgentHostCapabilities.resolve(.claude, over: .https).slashDiscovery
+                ? ((connection as? any SlashDiscovering).map { .available($0) } ?? .unavailable(.connectionLacksSupport))
+                : .unavailable(.notOfferedByConnectionMethod),
             pushInstaller: (connection as? any PushPluginInstallerProviding)?.pushPluginInstallers().map { make in
                 .available { $0.installer(make) }
             } ?? .unavailable(.connectionLacksSupport),
             pushTestSender: https.map { https in
                 .available { HostServicePushTestSender(service: $0, connection: https, hostName: name) }
             } ?? .unavailable(.connectionLacksSupport),
+            machineSettings: .unavailable(.notOfferedByConnectionMethod),
             hostServiceConnection: https.map { .available($0) } ?? .unavailable(.connectionLacksSupport),
             consent: environment.consent)
     }

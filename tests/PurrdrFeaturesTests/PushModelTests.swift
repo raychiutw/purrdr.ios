@@ -35,14 +35,14 @@ struct PushModelTests {
     }
 
     func service(
-        plusActive: Bool = true, store: (any PushPairingStore)? = nil, deviceID: PushDeviceID = Self.deviceID
+        signedIn: Bool = true, store: (any PushPairingStore)? = nil, deviceID: PushDeviceID = Self.deviceID
     ) -> PushService {
         PushService(
             session: MemberSession(transport: URLSessionBackendTransport(baseURL: backend.baseURL, session: backend.urlSession), tokenStore: tokens),
             platform: platform, store: store ?? self.store,
             device: PushDeviceIdentity(id: deviceID, name: "iPhone", model: .iPhone),
             configuration: PushConfiguration(endpoint: Self.endpoint, environment: .production, pluginSource: "raychiutw/purrdr.host/host-plugin"),
-            isPlusActive: { plusActive })
+            isSignedIn: { signedIn })
     }
 
     func model(
@@ -138,14 +138,26 @@ struct PushModelTests {
         #expect(platform.authorizationRequests == 0)
     }
 
-    @Test("沒有 Purrdr Plus:提示訂閱，不請求權限、不碰主機")
-    func needsSubscription() async throws {
-        let model = model(service(plusActive: false))
+    @Test("沒有 Purrdr Plus 也能開通知(#675):照常請求權限並進入確認")
+    func worksWithoutPlus() async throws {
+        // 這個 service 只知道「有沒有登入」;會員沒有 Plus(後台訂閱為空)也一樣能開。
+        let model = model(service())
+
+        await model.requestOn()
+
+        #expect(model.problem == nil)
+        #expect(model.state == .confirming(user: NSUserName()))
+        #expect(platform.authorizationRequests == 1)
+    }
+
+    @Test("沒登入:提示先登入，不請求權限、不碰主機")
+    func needsSignIn() async throws {
+        let model = model(service(signedIn: false))
 
         await model.requestOn()
 
         #expect(model.state == .off)
-        #expect(model.problem == .needsSubscription)
+        #expect(model.problem == .needsSignIn)
         #expect(platform.authorizationRequests == 0)
         #expect(try FakeHerdrPluginCLI.calls(on: host).isEmpty)
     }
@@ -176,17 +188,18 @@ struct PushModelTests {
         #expect(detail.text == "no aps-environment entitlement")
     }
 
-    @Test("後台說沒有有效訂閱(403):提示訂閱，主機不動")
-    func backendRequiresSubscription() async throws {
+    @Test("後台回 429 daily_limit_reached:說明今天的次數用完，主機不動")
+    func backendDailyLimit() async throws {
         backend.on("POST", "/v1/members/me/push-pairings",
-            .json(403, #"{"error":{"code":"subscription_required","message":"This needs an active Purrdr Plus subscription."}}"#))
+            .json(429, #"{"error":{"code":"daily_limit_reached","message":"Daily limit reached."}}"#))
         let before = try FakeHerdrPluginCLI.snapshot(of: host)
         let model = model(service())
 
         await turnOn(model)
 
         #expect(model.state == .off)
-        #expect(model.problem == .needsSubscription)
+        guard case .failed(let detail)? = model.problem else { Issue.record("沒有說明"); return }
+        #expect(detail.text.contains("today"), "說明今天的次數用完")
         #expect(try FakeHerdrPluginCLI.snapshot(of: host) == before)
         #expect(store.keyHash(forHost: "studio") == nil)
     }
@@ -592,7 +605,7 @@ struct PushModelTests {
                 return PushDeviceIdentity(id: Self.deviceID, name: "iPhone", model: .iPhone)
             },
             configuration: PushConfiguration(endpoint: Self.endpoint, environment: .production, pluginSource: "raychiutw/purrdr.host/host-plugin"),
-            isPlusActive: { true })
+            isSignedIn: { true })
         let model = model(service, installer: pluginHost.installer(deviceID: Self.deviceID))
 
         await model.requestOn()
@@ -784,7 +797,7 @@ struct PushModelTests {
 
         await service.refreshAtLaunch()
 
-        #expect(backend.requests(to: "/v1/members/me/push-pairings").isEmpty)
+        #expect(backend.requests(to: "/v1/members/me/push-pairings").filter { $0.method == "POST" }.isEmpty)
         #expect(store.pairings.isEmpty)
         #expect(push.state == .off)
     }
@@ -939,7 +952,7 @@ struct PushModelTests {
 
         #expect(model.kinds == [.blocked, .done, .stuck, .reminder])
         let requests = backend.requests(to: "/v1/members/me/push-pairings")
-        #expect(requests.last?.json?["kinds"] as? [String] == ["blocked", "done", "stuck", "reminder"])
+        #expect(requests.last?.json?["kinds"] as? [String] == ["blocked", "done", "reminder", "stuck"])
         let reopened = self.model(service(), installer: FakePushPluginHost().installer(deviceID: Self.deviceID))
         #expect(reopened.kinds == [.blocked, .done, .stuck, .reminder])
     }
@@ -977,10 +990,10 @@ struct PushRouteTests {
         model.load()
         model.select(.demo)
 
-        model.open(PushRoute(keyHash: "abc", paneID: "w2:p1"), pairings: pairings)
+        let destination = model.open(PushRoute(keyHash: "abc", paneID: "w2:p1"), pairings: pairings)
 
         #expect(model.selection == .demo)
-        #expect(model.agentList.openedChat == ChatRoute(host: .host(HostsModelTests.studio.id), paneID: "w2:p1"))
+        #expect(destination == .chat(ChatRoute(host: .host(HostsModelTests.studio.id), paneID: "w2:p1")))
     }
 
     @Test("同一則通知(request id)只處理一次(冷啟動會收到兩次)")
@@ -1034,7 +1047,6 @@ struct PushRouteTests {
         let destination = model.open(PushRoute(keyHash: "abc", paneID: nil, event: event), pairings: pairings)
 
         #expect(destination == .hostEditor(HostsModelTests.studio.id))
-        #expect(model.agentList.openedChat == nil)
         #expect(model.selection == .demo)
     }
 
@@ -1047,6 +1059,33 @@ struct PushRouteTests {
             PushRoute(keyHash: "nope", paneID: nil, event: "host_service_updated"), pairings: InMemoryPushPairingStore())
 
         #expect(destination == nil)
+    }
+
+    @Test("每日上限通知的 payload:根層 pairing 與 event=daily_limit_reached,沒有 category、pane")
+    func parsesDailyLimitNotification() {
+        let userInfo: [AnyHashable: Any] = [
+            "aps": ["alert": ["title-loc-key": "Daily notification limit reached",
+                              "loc-key": "You've reached today's limit of %@ notifications. They'll resume at 00:00 UTC.", "loc-args": ["100"]]],
+            "pairing": "abc", "event": "daily_limit_reached",
+        ]
+
+        #expect(PushRoute(userInfo: userInfo) == PushRoute(keyHash: "abc", paneID: nil, event: "daily_limit_reached"))
+    }
+
+    @Test("點每日上限通知:開帳號頁的通知區塊,不開主機編輯頁(配對已不認得也一樣,上限是會員層級)")
+    func dailyLimitOpensAccountNotifications() {
+        let store = MemoryHostStore()
+        store.hosts = [HostsModelTests.studio]
+        let pairings = InMemoryPushPairingStore()
+        pairings.setKeyHash("abc", forHost: HostsModelTests.studio.id.uuidString)
+        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(FakeHost(), FakeHost()).make)
+        model.load()
+
+        let known = model.open(PushRoute(keyHash: "abc", paneID: nil, event: "daily_limit_reached"), pairings: pairings)
+        let unknown = model.open(PushRoute(keyHash: "nope", paneID: nil, event: "daily_limit_reached"), pairings: InMemoryPushPairingStore())
+
+        #expect(known == .accountNotifications)
+        #expect(unknown == .accountNotifications)
     }
 
     @Test("測試通知的 payload:根層 pairing 與 event=test,沒有 pane")
@@ -1072,7 +1111,6 @@ struct PushRouteTests {
         let destination = model.open(PushRoute(keyHash: "abc", paneID: nil, event: "test"), pairings: pairings)
 
         #expect(destination == nil)
-        #expect(model.agentList.openedChat == nil)
         #expect(model.selection == .demo)
     }
 
@@ -1080,13 +1118,15 @@ struct PushRouteTests {
     func testNotificationFailuresAreExplainedSeparately() {
         let errors: [PushTestNotificationError] = [
             .notPaired, .subscriptionRequired, .rateLimited, .apnsFailed, .curlMissing,
-            .backendUnreachable("curl: (7)"), .backendRejected(statusCode: 500), .failed("x"),
+            .backendUnreachable("curl: (7)"), .backendRejected(statusCode: 500), .failed("x"), .dailyLimitReached,
         ]
         let messages = errors.map { PushModel.describeTestFailure($0) }
 
         #expect(messages.allSatisfy { !$0.isEmpty && !$0.contains("curl: (7)") })
         #expect(Set(messages.prefix(5)).count == 5, "前五種各有專屬說明")
         #expect(messages[1].contains("Plus"))
+        #expect(messages[8].contains("used up") && messages[8].contains("including test notifications"), "每日上限(#675)說明今天的通知次數已用完,含測試通知")
+        #expect(messages[8] != messages[2], "每日上限與每分鐘上限說明不同")
     }
 
     @Test("Agent 通知仍回傳開了哪個聊天")
@@ -1101,28 +1141,6 @@ struct PushRouteTests {
         let destination = model.open(PushRoute(keyHash: "abc", paneID: "w2:p1"), pairings: pairings)
 
         #expect(destination == .chat(ChatRoute(host: .host(HostsModelTests.studio.id), paneID: "w2:p1")))
-    }
-
-    @Test("「主機服務」種類只給 HTTPS 主機選(SSH 主機沒有主機服務)")
-    func hostServiceKindOnlyForHTTPSHosts() {
-        #expect(PushKind.choices(installsViaHostService: false) == [.blocked, .done])
-        #expect(PushKind.choices(installsViaHostService: true).contains(.hostService))
-    }
-
-    @Test("「可能卡住」「仍在等你」由主機服務的 Agent 觀察者偵測：只給 HTTPS 主機選(#311)")
-    func stuckAndReminderOnlyForHTTPSHosts() {
-        #expect(PushKind.choices(installsViaHostService: false) == [.blocked, .done])
-        #expect(PushKind.choices(installsViaHostService: true) == [.blocked, .done, .stuck, .reminder, .hostService])
-    }
-
-    @Test("「可能卡住」「仍在等你」要主機服務 0.7.0;版本未知時不擋(#311)")
-    func stuckAndReminderNeedHostService070() {
-        #expect(PushKind.stuck.needsHostServiceUpdate(installedVersion: "0.6.0"))
-        #expect(PushKind.reminder.needsHostServiceUpdate(installedVersion: "0.6.2"))
-        #expect(!PushKind.stuck.needsHostServiceUpdate(installedVersion: "0.7.0"))
-        #expect(!PushKind.reminder.needsHostServiceUpdate(installedVersion: nil))
-        #expect(!PushKind.blocked.needsHostServiceUpdate(installedVersion: "0.6.0"))
-        #expect(!PushKind.hostService.needsHostServiceUpdate(installedVersion: "0.6.0"))
     }
 
     @Test("點「可能卡住」「仍在等你」通知：依根層 pairing 與 pane 開那個聊天(#311)",
@@ -1153,10 +1171,10 @@ struct PushRouteTests {
         let model = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), makeChannel: ChannelFactory(FakeHost()).make)
         model.load()
 
-        model.open(PushRoute(keyHash: "nope", paneID: "w2:p1"), pairings: InMemoryPushPairingStore())
+        let destination = model.open(PushRoute(keyHash: "nope", paneID: "w2:p1"), pairings: InMemoryPushPairingStore())
 
+        #expect(destination == nil)
         #expect(model.selection == .demo)
-        #expect(model.agentList.openedChat == nil)
     }
 }
 

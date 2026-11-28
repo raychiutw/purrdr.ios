@@ -2,6 +2,7 @@ import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrFeatures
+import PurrdrTestSupport
 import Testing
 
 @MainActor
@@ -70,6 +71,18 @@ struct TopNavigationModelTests {
         #expect(model.sheet == .plus)
     }
 
+    @Test("Plus 關閉(#676):purrdr://plus 不動作、不改任何狀態,也不當成已處理")
+    func plusDeepLinkIsIgnoredWhenPlusIsOff() throws {
+        let model = TopNavigationModel()
+        model.offersPlus = false
+        model.sheet = .member
+
+        let handled = model.open(try #require(URL(string: "purrdr://plus")))
+
+        #expect(!handled)
+        #expect(model.sheet == .member)
+    }
+
     @Test("UI 測試連結 purrdr://testing-content-size 換字級，只在開啟測試連結時生效")
     func testingContentSizeLinkChangesCategoryOnlyWhenAllowed() throws {
         let category = "UICTContentSizeCategoryAccessibilityXXXL"
@@ -104,6 +117,53 @@ struct TopNavigationModelTests {
         #expect(model.testingAppearance == nil)
     }
 
+    @Test("UI 測試連結 purrdr://testing-chat 直接開聊天,只在開啟測試連結時生效;正式 app 不認得、不改任何狀態")
+    func testingChatLinkOpensChatOnlyWhenAllowed() throws {
+        let link = try #require(URL(string: "purrdr://testing-chat?host=demo&pane=w1:p1"))
+        let model = TopNavigationModel()
+        model.tab = .files
+        model.sheet = .member
+
+        #expect(!model.open(link))
+        #expect(model.selectedChat == nil)
+        #expect(model.tab == .files)
+        #expect(model.sheet == .member)
+
+        model.allowsTestingLinks = true
+        #expect(model.open(link))
+        #expect(model.selectedChat == ChatRoute(host: .demo, paneID: "w1:p1"))
+        #expect(model.tab == .chats)
+        #expect(model.sheet == nil)
+    }
+
+    @Test("UI 測試連結 purrdr://testing-chat 缺 pane 或主機看不懂:不開聊天、不當成已處理;窄視窗放進路徑")
+    func testingChatLinkRejectsIncompleteLinks() throws {
+        let model = TopNavigationModel()
+        model.allowsTestingLinks = true
+        model.pushesChatsOnPath = true
+
+        #expect(!model.open(try #require(URL(string: "purrdr://testing-chat?host=demo"))))
+        #expect(!model.open(try #require(URL(string: "purrdr://testing-chat?host=not-a-host&pane=w1:p1"))))
+        #expect(!model.open(try #require(URL(string: "purrdr://testing-chat?pane=w1:p1"))))
+        #expect(model.selectedChat == nil)
+
+        #expect(model.open(try #require(URL(string: "purrdr://testing-chat?host=demo&pane=w2:p1"))))
+        #expect(model.chatsPath == [.chat(ChatRoute(host: .demo, paneID: "w2:p1"))])
+    }
+
+    @Test("App 鎖定中收到 purrdr://testing-chat 延到解鎖後才開聊天")
+    func lockedTestingChatLinkWaitsForUnlock() async throws {
+        let lock = AppLock(authenticator: AppLockTests.ScriptedAuthenticator([.success]), defaults: AppLockTests.defaults(enabled: true))
+        let model = TopNavigationModel(appLock: lock)
+        model.allowsTestingLinks = true
+
+        model.openExternal(try #require(URL(string: "purrdr://testing-chat?host=demo&pane=w1:p1")))
+        #expect(model.selectedChat == nil, "鎖定中不該導航")
+
+        await lock.unlock()
+        #expect(model.selectedChat == ChatRoute(host: .demo, paneID: "w1:p1"))
+    }
+
     @Test("主機分享連結(掃 QR code 或點連結)選主機 tab,並帶著要匯入的連結")
     func hostLinkOpensHostsForImport() throws {
         let model = TopNavigationModel()
@@ -127,6 +187,70 @@ struct TopNavigationModelTests {
 
         #expect(model.tab == .hosts)
         #expect(model.pendingHostEditor == hostID)
+    }
+
+    @Test("點聊天類通知(#668):不在聊天 tab 也切回聊天 tab、收起 sheet")
+    func chatNotificationSelectsChatsTab() {
+        let model = TopNavigationModel()
+        model.tab = .files
+        model.sheet = .member
+
+        model.openPushDestination(.chat(ChatRoute(host: .demo, paneID: "w1:p1")))
+
+        #expect(model.tab == .chats)
+        #expect(model.sheet == nil)
+    }
+
+    @Test("點測試通知(沒有目的地)不換 tab,只收起 sheet(#668)")
+    func testNotificationKeepsTab() {
+        let model = TopNavigationModel()
+        model.tab = .files
+        model.sheet = .member
+
+        model.openPushDestination(nil)
+
+        #expect(model.tab == .files)
+        #expect(model.sheet == nil)
+    }
+
+    @Test("點每日上限通知:收起 sheet 後開帳號頁,不換 tab")
+    func dailyLimitNotificationOpensAccount() {
+        let model = TopNavigationModel()
+        model.tab = .files
+        model.openPushDestination(.accountNotifications)
+        #expect(model.tab == .files)
+        #expect(model.sheet == .member)
+        #expect(model.pendingHostEditor == nil)
+    }
+
+    @Test("點主機離線／已恢復通知(#707):切到主機 tab 並開那台主機的頁面")
+    func hostPageNotification() {
+        let model = TopNavigationModel()
+        let id = UUID()
+        model.sheet = .member
+        model.openPushDestination(.hostPage(id))
+        #expect(model.tab == .hosts)
+        #expect(model.pendingHostEditor == id)
+        #expect(model.sheet == nil)
+    }
+
+    @Test("點方案用量通知(#707):開方案用量 sheet 並記下 Agent,不換 tab")
+    func planUsageNotification() {
+        let model = TopNavigationModel()
+        model.tab = .files
+        model.openPushDestination(.planUsage(agent: .codex))
+        #expect(model.tab == .files)
+        #expect(model.sheet == .planUsage)
+        #expect(model.planUsageAgent == .codex)
+    }
+
+    @Test("點主機服務通知走主機編輯頁(#668 不變)")
+    func hostServiceNotificationViaDestination() {
+        let model = TopNavigationModel()
+        let id = UUID()
+        model.openPushDestination(.hostEditor(id))
+        #expect(model.tab == .hosts)
+        #expect(model.pendingHostEditor == id)
     }
 
     @Test(
@@ -153,5 +277,113 @@ struct TopNavigationModelTests {
         #expect(list.visibleChats == [chat])
         window.reportVisibleChat(nil, to: list)
         #expect(list.visibleChats.isEmpty, "重複回報不能讓離開後仍算開著")
+    }
+
+    // MARK: - 導覽動作(#685)
+
+    private static let chatA = ChatRoute(host: .demo, paneID: "w1:p1")
+    private static let chatB = ChatRoute(host: .demo, paneID: "w2:p1")
+
+    @Test("窄視窗開聊天:放進路徑,路徑上最後一個聊天就是選取的聊天")
+    func openChatPushesOntoPath() {
+        let model = TopNavigationModel()
+        model.pushesChatsOnPath = true
+
+        model.openChat(Self.chatA)
+        #expect(model.chatsPath == [.chat(Self.chatA)])
+
+        model.openChat(Self.chatB)
+        #expect(model.chatsPath == [.chat(Self.chatA)], "已有聊天在路徑上換聊天不動路徑")
+        #expect(model.selectedChat == Self.chatB)
+    }
+
+    @Test("窄視窗返回:路徑退一層,選取清成 nil")
+    func backClearsSelection() {
+        let model = TopNavigationModel()
+        model.pushesChatsOnPath = true
+        model.openChat(Self.chatA)
+
+        model.back()
+
+        #expect(model.chatsPath.isEmpty)
+        #expect(model.selectedChat == nil)
+    }
+
+    @Test("系統返回手勢(直接改路徑)也清掉選取")
+    func systemPopClearsSelection() {
+        let model = TopNavigationModel()
+        model.pushesChatsOnPath = true
+        model.openChat(Self.chatA)
+
+        model.chatsPath = []
+
+        #expect(model.selectedChat == nil)
+    }
+
+    @Test("寬視窗開聊天只改選取,不動路徑;返回清掉選取")
+    func wideWindowKeepsPathEmpty() {
+        let model = TopNavigationModel()
+
+        model.openChat(Self.chatA)
+        #expect(model.selectedChat == Self.chatA)
+        #expect(model.chatsPath.isEmpty)
+
+        model.back()
+        #expect(model.selectedChat == nil)
+    }
+
+    @Test("視窗由寬變窄:已選的聊天補進路徑")
+    func narrowingAddsSelectedChatToPath() {
+        let model = TopNavigationModel()
+        model.openChat(Self.chatA)
+
+        model.pushesChatsOnPath = true
+
+        #expect(model.chatsPath == [.chat(Self.chatA)])
+    }
+
+    @Test("推播的聊天目的地:切回聊天 tab 並選取該聊天(路徑跟著)")
+    func pushChatSelectsChat() {
+        let model = TopNavigationModel()
+        model.pushesChatsOnPath = true
+        model.tab = .traffic
+
+        model.openPushDestination(.chat(Self.chatA))
+
+        #expect(model.tab == .chats)
+        #expect(model.selectedChat == Self.chatA)
+        #expect(model.chatsPath == [.chat(Self.chatA)])
+    }
+
+    @Test("App 鎖定中收到的外部網址延到解鎖後才開,只留最後一個")
+    func lockedExternalURLsWaitAndKeepLast() async {
+        let lock = AppLock(authenticator: AppLockTests.ScriptedAuthenticator([.success]), defaults: AppLockTests.defaults(enabled: true))
+        let model = TopNavigationModel(appLock: lock)
+
+        model.openExternal(URL(string: "purrdr://plus")!)
+        model.openExternal(URL(string: "purrdr://settings")!)
+        #expect(model.sheet == nil, "鎖定中不該導航")
+
+        await lock.unlock()
+        #expect(model.sheet == .member)
+    }
+
+    @Test("App 鎖定中點推播:解鎖後才收起 sheet、執行導航;沒鎖定立即執行")
+    func lockedPushWaitsForUnlock() async {
+        let lock = AppLock(authenticator: AppLockTests.ScriptedAuthenticator([.success]), defaults: AppLockTests.defaults(enabled: true))
+        let model = TopNavigationModel(appLock: lock)
+        let hosts = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), makeChannel: ChannelFactory(FakeHost()).make)
+        model.sheet = .member
+
+        model.openPush(PushRoute(keyHash: "abc", paneID: "w1:p1"), hosts: hosts)
+        #expect(model.sheet == .member)
+
+        await lock.unlock()
+        #expect(model.sheet == nil)
+
+        let open = TopNavigationModel()
+        open.sheet = .member
+        open.openPush(PushRoute(keyHash: "abc", paneID: "w1:p1"), hosts: hosts)
+        #expect(open.sheet == nil)
     }
 }

@@ -243,12 +243,34 @@ extension XCUIApplication {
 
     /// 以 UI 測試模式啟動並進入某個 Demo 主機 Agent 的聊天。
     @MainActor
-    static func launchUITestingConversation(paneID: String, host: String = "demo", flags: [String] = [],
-                                            contentSize: String? = nil,
+    static func launchUITestingConversation(paneID: String, host: String = "demo", flags: [LaunchFlag] = [],
+                                            contentSize: String? = nil, viaLink: Bool = false,
                                             file: StaticString = #filePath, line: UInt = #line) -> XCUIApplication {
         let app = launchUITesting(flags: flags, contentSize: contentSize)
-        app.openConversation(paneID: paneID, host: host, file: file, line: line)
+        if viaLink {
+            app.openConversationByLink(paneID: paneID, host: host, file: file, line: line)
+        } else {
+            app.openConversation(paneID: paneID, host: host, file: file, line: line)
+        }
         return app
+    }
+
+    /// 以測試連結 `purrdr://testing-chat` 直接開到聊天(#723),不點列表。只有 `-uiTesting` 才認得這個連結。
+    /// 連結在 app 啟動完成(列表出現)後才送;開出聊天標題列才算就緒,沒開出就失敗(不重送、不固定等待)。
+    /// 日常組的 `DailySmokeUITests` 仍走 `openConversation` 真的點聊天列。
+    @MainActor
+    func openConversationByLink(paneID: String, host: String = "demo", file: StaticString = #filePath, line: UInt = #line) {
+        var components = URLComponents()
+        components.scheme = "purrdr"
+        components.host = "testing-chat"
+        components.queryItems = [URLQueryItem(name: "host", value: host), URLQueryItem(name: "pane", value: paneID)]
+        guard let url = components.url else { return XCTFail("組不出測試連結", file: file, line: line) }
+        // 連結要等列表上有這一列(不點它)才送:Agent 列表讀到之前聊天頁找不到它。
+        XCTAssertTrue(reveal(element(chatRowID(paneID, host: host))), "連結送出前列表上沒有 \(host) 主機的 Agent \(paneID)", file: file, line: line)
+        // 不用 `XCUIApplication.open(_:)`:它會重新啟動 app(測試輸出出現第二次 Launch),連結在冷啟動、列表還沒讀到 Agent 時就到,
+        // 聊天頁找不到該 Agent 只顯示警告。系統的 open 送給執行中的 app(`onOpenURL`),不重啟、不彈確認。
+        XCUIDevice.shared.system.open(url)
+        XCTAssertTrue(conversationBar.waitUntilExistsAndSettled(timeout: 15), "測試連結沒有開出聊天畫面", file: file, line: line)
     }
 
     /// 開帳號 sheet(點右上角帳號鈕;AX 字級在溢出選單裡)並等 `sheet.account` 出現。
@@ -352,17 +374,21 @@ extension XCUIApplication {
         guard list.waitUntilExists(timeout: timeout) else { return false }
         _ = target.waitUntilExists(timeout: 3)
         for attempt in 0..<16 {
-            let visible = visibleConversationRange(of: list)
-            if target.exists, target.isHittable, target.frame.minY >= visible.lowerBound, target.frame.maxY <= visible.upperBound {
+            // 每一輪:畫面樹取一次(列表、導覽列、遮蓋元素的位置),目標取一次(存在與位置);
+            // 不再逐項跨行程查 exists／frame(#720)。可點擊只在位置已經在範圍內時才問。
+            let layout = ConversationLayout(app: self, fallbackList: list)
+            let visible = layout.visibleRange
+            let targetFrame = (try? target.snapshot())?.frame
+            if let frame = targetFrame, frame.minY >= visible.lowerBound, frame.maxY <= visible.upperBound, target.isHittable {
                 return true
             }
             // 還沒排出來(LazyVStack 只排可見附近的列):先往下(較新的訊息)找幾次，再往上找(#251)。
-            let isBelow = target.exists ? target.frame.midY > (visible.lowerBound + visible.upperBound) / 2 : attempt < 8
+            let isBelow = targetFrame.map { $0.midY > (visible.lowerBound + visible.upperBound) / 2 } ?? (attempt < 8)
             // 在看得到的範圍裡拖，不從蓋在對話上的卡片開始。
             let height = visible.upperBound - visible.lowerBound
             let origin = coordinate(withNormalizedOffset: .zero)
             func point(_ fraction: CGFloat) -> XCUICoordinate {
-                origin.withOffset(CGVector(dx: list.frame.midX, dy: visible.lowerBound + height * fraction))
+                origin.withOffset(CGVector(dx: layout.listMidX, dy: visible.lowerBound + height * fraction))
             }
             let start = point(isBelow ? 0.8 : 0.2)
             let end = point(isBelow ? 0.3 : 0.7)
@@ -371,18 +397,56 @@ extension XCUIApplication {
         }
         return target.exists && target.isHittable
     }
+}
 
-    /// 對話真正看得到的範圍：導覽列下緣到輸入列上方的元素(建議卡、註記、停止列、輸入框)之間。
-    /// 捲動視圖本身一路延伸到輸入列與導覽列底下，只看它的 frame 會點到蓋在上面的卡片(#251)。
+extension XCUIApplication {
+    /// 對話真正看得到的範圍(一次畫面樹取樣,見 `ConversationLayout`)。
     @MainActor
     func visibleConversationRange(of list: XCUIElement) -> ClosedRange<CGFloat> {
-        let top = max(list.frame.minY, navigationBars.firstMatch.frame.maxY)
-        let covers = ["conversation.suggestion", "youShouldKnow.note", "youShouldKnow.compact", "stopBar.stop", "composer.text"]
-            .map { element($0) }
-            .filter(\.exists)
-            .map { $0.frame.minY - 8 }
-        let bottom = min(list.frame.maxY, covers.min() ?? list.frame.maxY)
-        return top...max(top, bottom)
+        ConversationLayout(app: self, fallbackList: list).visibleRange
+    }
+}
+
+/// 對話畫面一次畫面樹取樣的結果(#720):對話真正看得到的範圍是導覽列下緣到輸入列上方的元素
+/// (建議卡、註記、停止列、輸入框)之間。捲動視圖本身一路延伸到輸入列與導覽列底下，
+/// 只看它的 frame 會點到蓋在上面的卡片(#251)。整棵畫面樹只取一次 snapshot，位置在測試端計算。
+struct ConversationLayout {
+    static let coverIdentifiers = ["conversation.suggestion", "youShouldKnow.note", "youShouldKnow.compact", "stopBar.stop", "composer.text"]
+    /// 蓋在對話頂端的元素(跨聊天「需要你」橫幅在導覽列下面,#530):列表內容在它底下捲過,點到會變成點橫幅(換去別的聊天)。
+    static let topCoverIdentifiers = ["needsYou.banner"]
+
+    let visibleRange: ClosedRange<CGFloat>
+    let listMidX: CGFloat
+
+    /// 取一次畫面樹；取不到(畫面正在轉場)時退回只查列表本身。
+    @MainActor
+    init(app: XCUIApplication, fallbackList: XCUIElement) {
+        guard let tree = try? app.snapshot() else {
+            let frame = fallbackList.frame
+            visibleRange = frame.minY...max(frame.minY, frame.maxY)
+            listMidX = frame.midX
+            return
+        }
+        var listFrame: CGRect?
+        var navigationBarMaxY: CGFloat?
+        var topCoverMaxY: CGFloat?
+        var coverTops: [CGFloat] = []
+        var seen = Set<String>()
+        func walk(_ node: any XCUIElementSnapshot) {
+            let id = node.identifier
+            if id == "conversation.list", node.elementType == .collectionView, listFrame == nil { listFrame = node.frame }
+            if node.elementType == .navigationBar, navigationBarMaxY == nil { navigationBarMaxY = node.frame.maxY }
+            if Self.topCoverIdentifiers.contains(id), topCoverMaxY == nil { topCoverMaxY = node.frame.maxY + 8 }
+            // 與 `element(id).exists` 一樣，同一個識別碼取第一個。
+            if Self.coverIdentifiers.contains(id), seen.insert(id).inserted { coverTops.append(node.frame.minY - 8) }
+            node.children.forEach(walk)
+        }
+        walk(tree)
+        let list = listFrame ?? fallbackList.frame
+        let top = max(list.minY, navigationBarMaxY ?? list.minY, topCoverMaxY ?? list.minY)
+        let bottom = min(list.maxY, coverTops.min() ?? list.maxY)
+        visibleRange = top...max(top, bottom)
+        listMidX = list.midX
     }
 }
 

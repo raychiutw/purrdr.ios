@@ -18,6 +18,8 @@ final class FakeHostService: Sendable {
     enum AgentsReply: Sendable {
         /// `server.agents-list-result.json` 的內容。
         case example
+        /// 舊版主機服務(0.17.0 以前):範例內容去掉 `tabs`、`panes`、`layouts`。
+        case withoutTabs
         /// 範例內容，但換掉某些 Pane 的狀態(pane id → 狀態)。
         case statuses([String: String])
         /// 錯誤訊息(`code` 是協定的錯誤碼)。
@@ -94,6 +96,10 @@ final class FakeHostService: Sendable {
         var homeDirectory: String?
         /// `agent.prompt` 成功時回報的 `delivery`。
         var promptDelivery: String?
+        /// `agent.prompt` 成功時回報的 `submit_confirmed`(0.17.0;`nil` 是不回,像舊版主機服務)。
+        var promptSubmitConfirmed: Bool?
+        /// `agent.prompt` 成功時回報的 `enter_sent`(0.17.0;`nil` 是不回)。
+        var promptEnterSent: Bool?
         /// 有值時 `agent.prompt` 以 `herdr_error` 失敗，帶這個 herdr 錯誤碼。
         var promptHerdrError: String?
         /// `welcome` 回報的主機服務版本;`nil` 是範例的值。
@@ -373,6 +379,8 @@ final class FakeHostService: Sendable {
         case "agents.list":
             switch settings.agentsReply {
             case .example: return [.text(Self.example("server.agents-list-result.json", requestID: requestID))]
+            case .withoutTabs:
+                return [.text(Self.example("server.agents-list-result.json", requestID: requestID, removing: ["tabs", "panes", "layouts"]))]
             case .statuses(let statuses): return [.text(Self.agents(requestID: requestID, statuses: statuses))]
             case .error(let code, let text, let herdrCode): return [.text(Self.error(requestID, code, message: text, herdrCode: herdrCode))]
             case .silent: return []
@@ -430,7 +438,7 @@ final class FakeHostService: Sendable {
             object["request_id"] = requestID
             return [.text(Self.json(object))]
         case "usage.codex", "usage.claude", "usage.session_context", "claude_usage.status", "claude_usage.install",
-            "claude_usage.remove", "directory.list":
+            "claude_usage.remove", "directory.list", "slash.list":
             if ["claude_usage.install", "claude_usage.remove"].contains(type),
                let token = Self.token(authorization), settings.readOnlyTokens.contains(token) {
                 return [.text(Self.error(requestID, "read_only_device"))]
@@ -476,7 +484,11 @@ final class FakeHostService: Sendable {
                 return [.text(Self.error(requestID, "herdr_error", message: herdrCode, herdrCode: herdrCode))]
             }
             var result: [String: Any] = ["type": type + ".result", "request_id": requestID as Any]
-            if type == "agent.prompt" { result["delivery"] = settings.promptDelivery }
+            if type == "agent.prompt" {
+                result["delivery"] = settings.promptDelivery
+                result["submit_confirmed"] = settings.promptSubmitConfirmed
+                result["enter_sent"] = settings.promptEnterSent
+            }
             return [.text(Self.json(result))]
         case "workspace.create", "workspace.rename", "tab.rename", "tab.create", "tab.close", "workspace.close", "worktree.create", "agent.start":
             // tab.create／tab.close 與 agent.start 的 launch_pending 是 0.15.0 起(版本沒設定視為最新)。
@@ -741,10 +753,11 @@ final class FakeHostService: Sendable {
         .appending(path: "vendor/purrdr-host/protocol/examples")
 
     /// 協定範例，換上這次的請求識別碼。
-    private static func example(_ name: String, requestID: String?, changing changes: [String: Any] = [:]) -> String {
+    private static func example(_ name: String, requestID: String?, changing changes: [String: Any] = [:], removing removed: [String] = []) -> String {
         let data = (try? Data(contentsOf: examplesDirectory.appending(path: name))) ?? Data()
         var object = (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
         object.merge(changes) { _, changed in changed }
+        for key in removed { object[key] = nil }
         object["request_id"] = requestID
         return json(object)
     }

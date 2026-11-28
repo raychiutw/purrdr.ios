@@ -11,7 +11,7 @@ final class AddHostGuideUITests: XCTestCase {
     /// 未配對的 HTTPS 主機(兩者互不影響)。每段結束都回到沒有 sheet 的 Agent 列表(HTTPS 段最後停在主機 tab)。
     @MainActor
     func testAddHostFlows() {
-        let app = XCUIApplication.launchUITesting(flags: ["-uiTestingPairingScan", "-seedUnpairedHTTPSHost"])
+        let app = XCUIApplication.launchUITesting(flags: [.uiTestingPairingScan, .seedUnpairedHTTPSHost])
 
         // 捷徑:同步來、這支裝置還沒配對的主機標示要配對，點它直接到配對頁;配對儲存後標示消失。
         step("未配對的 HTTPS 主機直接到配對") {
@@ -160,6 +160,27 @@ final class AddHostGuideUITests: XCTestCase {
         }
     }
 
+    /// #726:深色模式、XXXL 字級下,停用的主要按鈕(還沒填主機與帳號的「Next」)仍在畫面上有完整高度與文字(不是空的黑色長條);
+    /// 連線中的面板沒有停用按鈕由單元測試 `DisabledProminentButtonTests` 守門(Demo 的連線太快,UI 測試停不在連線中)。
+    /// 顏色對比無法用 frame 量測,實機視覺另看。
+    @MainActor
+    func testDisabledPrimaryStaysVisibleInDarkAtXXXL() {
+        let app = XCUIApplication.launchUITesting(
+            arguments: ["-AppleInterfaceStyle", "Dark"], contentSize: "UICTContentSizeCategoryXXXL")
+        openGuide(app)
+        app.buttons["guide.option.ssh"].tap()
+        app.buttons["guide.option.macOS"].tapWhenReady()
+        app.buttons["guide.option.tailscale"].tapWhenReady()
+        app.buttons["guide.next"].tapWhenReady()
+        XCTAssertTrue(app.textFields["guide.field.address"].waitUntilExists(timeout: 5))
+        let next = app.buttons["guide.next"]
+        XCTAssertTrue(next.exists)
+        XCTAssertFalse(next.isEnabled, "還沒填主機與帳號,按鈕應停用")
+        XCTAssertFalse(next.label.isEmpty, "停用的按鈕沒有文字")
+        XCTAssertGreaterThanOrEqual(next.frame.height, 44)
+        XCTAssertFalse(app.buttons["guide.connecting"].exists)
+    }
+
     /// 無障礙稽核(預設與 AX5):選項頁、開啟 SSH 頁、填主機頁。
     @MainActor
     func testAccessibilityAudit() throws {
@@ -182,6 +203,41 @@ final class AddHostGuideUITests: XCTestCase {
     @MainActor
     private func step(_ name: String, _ body: () -> Void) {
         XCTContext.runActivity(named: name) { _ in body() }
+    }
+
+    /// #727:最後一頁的通知開關列照內容長高,預設、XXXL、AX5 字級下開關都完整落在卡片內、可點(系統開關,觸控目標由系統保證)。
+    @MainActor
+    func testNotificationRowFitsCardAtLargeText() {
+        for size in [nil, "UICTContentSizeCategoryXXXL", "UICTContentSizeCategoryAccessibilityXXXL"] {
+            let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember], contentSize: size)
+            let label = size ?? "預設"
+            openGuide(app)
+            app.buttons["guide.option.ssh"].tapWhenReady()
+            app.buttons["guide.option.macOS"].tapWhenReady()
+            app.buttons["guide.option.tailscale"].tapWhenReady()
+            app.buttons["guide.next"].tapWhenReady()
+            let address = app.textFields["guide.field.address"]
+            XCTAssertTrue(address.waitUntilExists(timeout: 5))
+            address.tap()
+            address.typeEnglish("studio-mac")
+            let username = app.textFields["guide.field.username"]
+            username.tap()
+            username.typeEnglish("ray")
+            app.buttons["guide.next"].tapWhenReady()
+            let save = app.buttons["guide.save"]
+            XCTAssertTrue(save.waitUntilExists(timeout: 15), "\(label):沒有通過連線測試")
+            save.tap()
+            let card = app.element("guide.notifications")
+            XCTAssertTrue(card.waitUntilExists(timeout: 10), "\(label):沒有通知開關")
+            let toggle = app.switches.matching(NSPredicate(format: "identifier BEGINSWITH 'account.push.'")).firstMatch
+            XCTAssertTrue(toggle.waitUntilExists(timeout: 5), "\(label):沒有開關")
+            let c = card.frame, t = toggle.frame
+            print("MEASURE \(label) card=\(c) toggle=\(t)")
+            XCTAssertGreaterThanOrEqual(t.minY, c.minY - 0.5, "\(label):開關上緣超出卡片 card=\(c) toggle=\(t)")
+            XCTAssertLessThanOrEqual(t.maxY, c.maxY + 0.5, "\(label):開關下緣超出卡片(被截斷) card=\(c) toggle=\(t)")
+            XCTAssertTrue(toggle.isHittable, "\(label):開關點不到")
+            app.terminate()
+        }
     }
 
     @MainActor
