@@ -427,7 +427,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.54.1;
+				MARKETING_VERSION = 0.55.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.raychiu.purrdr;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -467,7 +467,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.54.1;
+				MARKETING_VERSION = 0.55.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.raychiu.purrdr;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -485,7 +485,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 0.54.1;
+				MARKETING_VERSION = 0.55.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.raychiu.purrdr.uitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -502,7 +502,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 0.54.1;
+				MARKETING_VERSION = 0.55.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.raychiu.purrdr.uitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -527,7 +527,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.54.1;
+				MARKETING_VERSION = 0.55.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.raychiu.purrdr.notification-service;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -553,7 +553,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.54.1;
+				MARKETING_VERSION = 0.55.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.raychiu.purrdr.notification-service;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
