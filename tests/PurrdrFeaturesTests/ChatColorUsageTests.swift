@@ -42,7 +42,7 @@ struct ChatColorUsageTests {
     /// 錯誤圖示只在 `ErrorLabel`、subagent 狀態圖示(只有圖示、念狀態名)與用量條的偏高警示三角(#389,不是錯誤,依級距上色)。
     @Test("錯誤訊息不自組 Label,一律用 ErrorLabel")
     func errorsUseErrorLabel() {
-        let allowed: Set<String> = ["ErrorLabel.swift", "DelegationViews.swift", "UsageSectionView.swift"]
+        let allowed: Set<String> = ["ErrorLabel.swift", "DelegationViews.swift"]
         let found = SourceScan.find([#""exclamationmark.triangle.fill""#], in: Self.features(), excluding: allowed)
         #expect(found.isEmpty, "改用 ErrorLabel:\n\(SourceScan.report(found))")
     }

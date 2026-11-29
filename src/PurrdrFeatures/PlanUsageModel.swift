@@ -588,6 +588,26 @@ public struct PlanUsageRow: Equatable, Sendable, Identifiable {
     public var id: ID { ID(group: group, period: period) }
 }
 
+extension PlanUsage.Period.Kind {
+    /// 圓環卡的排列順序(#743)。
+    fileprivate var displayRank: Int {
+        switch self {
+        case .fiveHour: 0
+        case .week: 1
+        }
+    }
+}
+
+extension PlanUsage.Group {
+    fileprivate var displayRank: Int {
+        switch self {
+        case .general: 0
+        case .gemini: 1
+        case .thirdParty: 2
+        }
+    }
+}
+
 /// 依已用比例分的三級:70% 起偏高、85% 起將用完(同 context 的級距,DESIGN.md「低飽和用量色」)。
 public enum PlanUsageLevel: Equatable, Sendable { case ample, low, depleted }
 
@@ -606,7 +626,7 @@ public enum PlanUsagePresentation {
             let wanted = [activeGroup, usage.activeGroup].compactMap { $0 }.first(where: groups.contains) ?? groups[0]
             periods = periods.filter { $0.group == wanted }
         }
-        return periods.compactMap { period in
+        let rows = periods.compactMap { period -> PlanUsageRow? in
             guard period.resetsAt.map({ $0 > now }) ?? true else { return nil }
             let used = PlanUsage.Period.clamped(period.usedPercentage)
             let remaining = 100 - used
@@ -615,6 +635,8 @@ public enum PlanUsagePresentation {
                 period: period.kind, group: period.group, percent: Int(shown.rounded()), fraction: shown / 100, resetsAt: period.resetsAt,
                 level: level(used: used))
         }
+        // 順序固定(#743):群組依 Gemini、第三方,同一群組裡 5 小時在前、7 天在後;來源回報的順序不影響。
+        return rows.sorted { ($0.group.displayRank, $0.period.displayRank) < ($1.group.displayRank, $1.period.displayRank) }
     }
 
     /// 超過這麼久沒有新的擷取，就註明「截至」。

@@ -120,12 +120,6 @@ public struct TopNavigationView: View {
                                     pushDevices: hosts.pushDevices, hostSync: hostSync, canRename: true))
                             }))
                     }
-                case .planUsage:
-                    // 點「方案用量快用完」通知(#707):方案用量頁,有指名 Agent 就預選。
-                    NavigationStack {
-                        PlanUsageScreen(model: hosts.screens.planUsage(agent: navigation.planUsageAgent))
-                            .toolbar { SheetCloseToolbar(identifier: "planUsage.close") }
-                    }
                 case .welcome:
                     WelcomeView {
                         // 開啟 Demo 模式(#741):只剩範例主機,回到列表。

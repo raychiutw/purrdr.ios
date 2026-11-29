@@ -21,6 +21,8 @@ struct HostOverviewView: View {
     let openRoute: (HostRoute) -> Void
 
     @Environment(\.usageSections) private var usage
+    /// 用量區的下拉重新查詢(#743):整頁的 `.refreshable` 轉給用量區的 model。
+    @State private var usageRefresh = UsageRefreshHandle()
 
     private var hostID: UUID? {
         if case .host(let id) = overview.host { return id }
@@ -56,6 +58,7 @@ struct HostOverviewView: View {
         .refreshable {
             if let hostID { await statusCache.models(for: hostID, hosts: hosts)?.refresh() }
             await hosts.refreshOverviewFacts()
+            await usageRefresh.refresh()
         }
         .task {
             await hosts.checkHostServiceVersions()
@@ -70,11 +73,8 @@ struct HostOverviewView: View {
             HostStatusRow(overview: overview, retry: retry, pair: pair, update: { if let hostID { openRoute(.connectionSettings(hostID)) } })
         case .usage:
             if let usage {
-                UsageSectionContainer(
-                    host: overview.host, agents: AgentHostCapabilities.planUsageAgents, context: usage, scopedTitle: false,
-                    detectsInstallation: true, showsCapturePage: overview.isSaved
-                )
-                .id(UsageSectionIdentity(host: overview.host, enabled: hosts.enabledAgents(on: overview.host)))
+                HostUsageSection(model: usage.planUsage(overview.host, nil), refresh: usageRefresh)
+                    .id(UsageSectionIdentity(host: overview.host, enabled: hosts.enabledAgents(on: overview.host)))
             }
         case .notifications:
             if HostAccountRequirement.needsSignIn(.notifications, phase: member.phase) || pushState != nil {
