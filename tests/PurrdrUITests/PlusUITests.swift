@@ -111,7 +111,7 @@ final class PlusUITests: XCTestCase {
 
         XCTAssertTrue(app.buttons["plus.manage"].waitUntilExists(timeout: 15), "沒有管理訂閱")
         XCTAssertTrue(app.staticTexts["plus.summary"].exists)
-        for feature in ["notifications", "hostSync", "devices"] {
+        for feature in ["notifications", "devices"] {
             let row = app.descendants(matching: .any)["plus.feature.\(feature)"].firstMatch
             app.scrollIntoView(row, search: .down)
             XCTAssertTrue(row.exists, "沒有 \(feature) 功能列")

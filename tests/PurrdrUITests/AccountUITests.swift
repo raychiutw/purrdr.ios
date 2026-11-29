@@ -1,6 +1,6 @@
 import XCTest
 
-/// 帳號頁(#246、#409):右上角帳號鈕、Purrdr Plus 卡、未開通時通知與同步鎖住。
+/// 帳號頁(#246、#409):右上角帳號鈕、Purrdr Plus 卡、主機同步與通知不在帳號頁。
 /// 預設未加入會員;`-uiTestingMember`／`-uiTestingPlusMember`／`-uiTestingLinkMerge` 以假後台的會員啟動。
 final class AccountUITests: XCTestCase {
     override func setUp() {
@@ -10,12 +10,12 @@ final class AccountUITests: XCTestCase {
     /// 已加入會員、未開通(`-uiTestingLinkMerge`:假後台的會員與 `-uiTestingMember` 相同,只多了連結 Google 時發現已屬另一個會員;
     /// 同一次啟動由上而下,原本 5 個測試合併):
     /// 顯示會員 email 與登入方式;刪除會員(#322)按鈕寫「Delete Member」不帶刪節號、按下仍先跳確認(取消);
-    /// 登出(#412)先說明會停止這支裝置的通知、確認後才登出(取消);已登入、未開通時通知與同步鎖定:列仍可點,
-    /// 說明原因與下一步,沒有開關(#409),說明裡的連結開付費牆;返回後 Plus 卡主按鈕開通,點了推入付費牆;
+    /// 登出(#412)先說明會停止這支裝置的通知、確認後才登出(取消);帳號頁沒有主機同步與通知的列或開關(#742);
+    /// Plus 卡主按鈕開通,點了推入付費牆;
     /// 最後(合併後登入方式多了 Google,所以放最後)返回帳號頁、推入「登入方式」(#410),新增 Google 發現已屬另一個會員:
     /// 出合併確認頁、兩邊摘要都在,確認後合併、回到登入方式有兩種。
     @MainActor
-    func testMemberDeleteSignOutLockedFeaturesActivationFromPaywallAndLinkMerge() {
+    func testMemberDeleteSignOutActivationFromPaywallAndLinkMerge() {
         let app = XCUIApplication.launchUITesting(flags: [.uiTestingLinkMerge])
         app.openAccountSheet()
 
@@ -49,23 +49,15 @@ final class AccountUITests: XCTestCase {
         XCTAssertTrue(signOutSheet.waitUntilGone(timeout: 5), "取消後登出說明沒有收起")
         XCTAssertTrue(signOut.exists, "取消後仍在帳號頁")
 
-        let locked = app.element("account.locked.hostSync")
-        XCTAssertTrue(app.scrollSheet("sheet.account", to: locked, search: .both, timeout: 10), "沒有鎖定的主機同步列")
-        XCTAssertTrue((locked.value as? String)?.contains("Needs Purrdr Plus") == true, "鎖定列沒有寫需要 Purrdr Plus:\(String(describing: locked.value))")
+        // 主機同步與通知都不在帳號頁(#742):沒有鎖定列、開關或說明。
+        XCTAssertFalse(app.element("account.locked.hostSync").exists, "帳號頁不該有主機同步鎖定列")
         XCTAssertFalse(app.element("account.locked.notifications").exists, "通知不再需要 Plus(#675),不該鎖定")
         XCTAssertFalse(app.element("account.notifications").exists, "通知只在主機 tab 的主機首頁設定(#742),帳號頁不該有通知列")
         XCTAssertFalse(app.switches["account.push.demo"].exists, "帳號頁不該有通知開關")
-        XCTAssertFalse(app.switches["settings.hostSync"].exists, "未開通不該有主機同步開關")
+        XCTAssertFalse(app.switches["settings.hostSync"].exists, "帳號頁不該有主機同步開關")
 
-        locked.tap()
-        XCTAssertTrue(app.alerts.firstMatch.waitUntilExists(timeout: 5), "點鎖定列沒有說明")
-        XCTAssertTrue(app.alerts.firstMatch.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Activate it from'")).firstMatch.exists)
-        app.buttons["account.locked.openPlus"].firstMatch.tap()
-        XCTAssertTrue(app.element("plus.benefits").waitUntilExists(timeout: 10), "說明裡的「Purrdr Plus」沒有開付費牆")
-
-        // 返回帳號頁,Plus 卡主按鈕開通,點了推入付費牆(#409)。
-        app.buttons["BackButton"].firstMatch.tap()
-        XCTAssertTrue(app.scrollSheet("sheet.account", to: action, search: .both, timeout: 10), "返回後沒有回到帳號頁的開通按鈕")
+        // Plus 卡主按鈕開通,點了推入付費牆(#409)。
+        XCTAssertTrue(app.scrollSheet("sheet.account", to: action, search: .both, timeout: 10), "帳號頁沒有開通按鈕")
         // 帳號頁少了通知列(#742)後頁面變短:捲回最上面再點,避免按鈕停在導覽列邊緣。
         for _ in 0..<3 { app.element("sheet.account").swipeDown() }
         XCTAssertTrue(action.waitUntilHittable(timeout: 5), "開通按鈕點不到")

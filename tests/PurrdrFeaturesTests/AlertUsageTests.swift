@@ -108,8 +108,6 @@ struct AlertUsageTests {
     @Test("有其他動作的 alert 取消鈕用「Not Now」,不用「OK」")
     func cancelButtonsAreNotOK() throws {
         let plus = try SourceScan.file("PlusView.swift")
-        let member = try SourceScan.file("MemberView.swift")
         #expect(plus.contains(#"Button("Not Now", role: .cancel)"#), "要先登入的 alert")
-        #expect(member.contains(#"Button("Not Now", role: .cancel)"#), "鎖定提示")
     }
 }

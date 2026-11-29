@@ -151,7 +151,7 @@ struct HostsModelAgentSettingsTests {
         #expect(model.hosts.first?.enabledAgents == [.claude])
     }
 
-    @Test("方案用量頁的 Agent 清單只列這台主機啟用的(#477)")
+    @Test("主機首頁用量區的 Agent 清單只列這台主機啟用的(#477)")
     func planUsageListsOnlyEnabledAgents() {
         let host = Self.host(enabled: [.codex])
         let (model, _) = Self.model(host)

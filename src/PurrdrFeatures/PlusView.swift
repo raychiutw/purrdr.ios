@@ -173,9 +173,7 @@ public struct PlusView: View {
             Text(showsStatus ? "Your Plus Includes" : "Purrdr Plus Includes")
         } footer: {
             Group {
-                if showsStatus {
-                    Text("Private keys, passwords, and pairing tokens are never uploaded. Sync only carries names, addresses, and connection methods.")
-                } else {
+                if !showsStatus {
                     Text("Chat, terminal, and the Demo host don’t need a subscription.")
                 }
             }

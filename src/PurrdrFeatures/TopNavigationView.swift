@@ -50,6 +50,7 @@ public struct TopNavigationView: View {
         // 冷啟動時 `onOpenURL` 早於任何 `.task`:測試連結的開關要在建立 model 時就設好,不能等環境值的 `.task` 才同步(#723)。
         navigation.allowsTestingLinks = allowsTestingLinks
         navigation.offersPlus = plus != nil
+        navigation.observeDemoExit(of: hosts)
         _navigation = State(initialValue: navigation)
         _actions = State(initialValue: RootActions(navigation: navigation, hosts: hosts))
         _badge = State(initialValue: NeedsYouBadge(merged: hosts.agentList))
@@ -85,7 +86,7 @@ public struct TopNavigationView: View {
                 set: { if $0 == nil, navigation.sheet == .member { navigation.sheet = nil } }
             )) { _ in
                 // 帳號與設定頁(#246、#503)自帶 NavigationStack 與左上角 X;設定併在第一層。
-                MemberView(model: member, plus: plus, pushes: hosts.hostPushes, pushDevices: hosts.pushDevices, hostSync: hostSync,
+                MemberView(model: member, plus: plus, pushes: hosts.hostPushes, pushDevices: hosts.pushDevices,
                     hosts: hosts,
                     settings: AccountSettings(
                         model: settings, openWelcome: { navigation.showWelcome() }, appLock: appLock,
@@ -111,13 +112,11 @@ public struct TopNavigationView: View {
                         PlusSheet(model: plus, member: member, features: PlusFeatureLinks(
                             status: PlusFeatureStatus(
                                 notifyingHostCount: hosts.hostPushes.notifyingHostNames.count,
-                                isHostSyncOn: hostSync?.isEnabled ?? false,
                                 deviceCount: hosts.pushDevices.flatMap { $0.hasLoaded ? $0.devices.count : nil }),
                             // 功能列往右推入對應的頁面(#619),不換成帳號 sheet。
                             destination: { feature in
                                 AnyView(PlusFeatureDestination(
-                                    feature: feature, member: member, plus: plus,
-                                    pushDevices: hosts.pushDevices, hostSync: hostSync, canRename: true))
+                                    feature: feature, pushDevices: hosts.pushDevices, canRename: true))
                             }))
                     }
                 case .welcome:

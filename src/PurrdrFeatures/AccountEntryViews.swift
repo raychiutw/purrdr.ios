@@ -18,9 +18,6 @@ struct AccountEntryStack<Root: View>: View {
     let model: MemberModel
     @Binding var entry: AccountEntryFlow
     let plus: SubscriptionModel?
-    let pushes: [HostPush]
-    let hostSync: HostSyncModel?
-    let hostCount: Int
     /// 關閉整個 modal(第 2 步起左上的 X)。
     let onClose: () -> Void
     @ViewBuilder let root: Root
@@ -90,8 +87,7 @@ struct AccountEntryStack<Root: View>: View {
         case .joinStep(let step):
             if let plus {
                 JoinFlowPages(
-                    model: model, entry: $entry, step: step, plus: plus, pushes: pushes, hostSync: hostSync,
-                    hostCount: hostCount, signedInMember: signedInMember)
+                    model: model, entry: $entry, step: step, plus: plus, signedInMember: signedInMember)
                     .entryPageChrome(title: "Join as a Member", entry: entry, page: page, onClose: onClose)
                     // 會員已建立,不回到上一步;要離開用左上的關閉。
                     .navigationBarBackButtonHidden()
@@ -225,16 +221,13 @@ private struct AccountAuthPage: View {
 
 // MARK: - 加入流程(第 2 步起)
 
-/// 加入會員第 2~4 步與完成頁(#408,設計稿第 26 組)。第 2 步起左上是「關閉」(會員已建立,之後在帳號頁繼續)。
+/// 加入會員第 2~3 步與完成頁(#408,設計稿第 26 組)。第 2 步起左上是「關閉」(會員已建立,之後在帳號頁繼續)。
 struct JoinFlowPages: View {
     let model: MemberModel
     @Binding var entry: AccountEntryFlow
     /// 這一頁是哪一步(每一步各自推入一頁,不看流程目前走到哪)。
     let step: AccountJoinFlow.Step
     let plus: SubscriptionModel
-    let pushes: [HostPush]
-    let hostSync: HostSyncModel?
-    let hostCount: Int
     let signedInMember: Member?
 
     @State private var selectedPlanID: String?
@@ -243,7 +236,6 @@ struct JoinFlowPages: View {
             switch step {
             case .createMember, .activatePlus: paywallPage
             case .turnOnNotifications: notificationsPage
-            case .syncHosts: syncPage
             case .finished: donePage
             }
         }
@@ -365,7 +357,7 @@ struct JoinFlowPages: View {
             Section {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Turn On Notifications").font(.title2.bold())
-                    Text("Get notified when an agent needs you or finishes. Turn it on per host. You can change it later in the Hosts tab.")
+                    Text("Get notified when an agent needs you or finishes. It’s set up per host.")
                         .font(.subheadline)
                         .foregroundStyle(.secondaryText)
                 }
@@ -373,76 +365,19 @@ struct JoinFlowPages: View {
                 .listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 4, trailing: 4))
             }
             Section {
-                if pushes.isEmpty {
-                    ContentUnavailableView(
-                        "No Hosts Yet", systemImage: "desktopcomputer",
-                        description: Text("Add one in the Hosts tab, then turn on notifications there."))
-                        .listRowBackground(Color.clear)
-                        .accessibilityIdentifier("account.join.noHosts")
+                Label {
+                    Text("Open the Hosts tab and turn on notifications for each host there.")
+                } icon: {
+                    Image(systemName: "bell.badge")
                 }
-                ForEach(pushes) { push in
-                    HostPushRow(push: push, pair: { _ in })
-                }
-            } footer: {
-                Text("Turning on a host installs a notification helper on it. You can remove it completely.")
-                    .foregroundStyle(.secondaryText)
+                .accessibilityIdentifier("account.join.notificationsHint")
             }
         }
         .appSheetList()
         .accessibilityIdentifier("account.join.notifications")
-        .hostPushConfirmation(pushes)
         .safeAreaBar(edge: .bottom) {
             VStack(spacing: 2) {
                 primaryButton("Continue") { entry.advance() }
-                    .accessibilityIdentifier("account.join.primary")
-                Button("Skip") { entry.advance() }
-                    .frame(minHeight: 44)
-                    .accessibilityIdentifier("account.join.secondary")
-            }
-            .padding(.horizontal)
-            .padding(.bottom, 8)
-        }
-    }
-
-    // MARK: 第 4 步:同步主機
-
-    private var syncPage: some View {
-        List {
-            Section {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Sync Host List").font(.title2.bold())
-                    Text("See the same hosts on every iPhone, iPad, and Android device where you’re signed in to this member account.")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondaryText)
-                }
-                .listRowBackground(Color.clear)
-                .listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 4, trailing: 4))
-            }
-            Section {
-                if let hostSync {
-                    Toggle(isOn: Binding(get: { hostSync.isEnabled }, set: { on in Task { await hostSync.setEnabled(on) } })) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Sync Host List")
-                            Text("\(hostCount) hosts")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondaryText)
-                        }
-                    }
-                    .accessibilityIdentifier("account.join.sync")
-                    if case .failed(let message) = hostSync.status {
-                        Text(verbatim: message).foregroundStyle(.secondaryText)
-                    }
-                }
-            } footer: {
-                Text("Only names, addresses, and connection methods sync. Keys, passwords, and pairing tokens always stay on this device.")
-                    .foregroundStyle(.secondaryText)
-            }
-        }
-        .appSheetList()
-        .accessibilityIdentifier("account.join.syncPage")
-        .safeAreaBar(edge: .bottom) {
-            VStack(spacing: 2) {
-                primaryButton("Finish Setup") { entry.advance() }
                     .accessibilityIdentifier("account.join.primary")
                 Button("Skip") { entry.advance() }
                     .frame(minHeight: 44)
@@ -457,7 +392,6 @@ struct JoinFlowPages: View {
 
     private var donePage: some View {
         let created = entry.join.completion == .memberCreated
-        let notifying = pushes.notifyingHostNames
         return ScrollView {
             VStack(spacing: 10) {
                 Image(systemName: "checkmark.circle")
@@ -469,15 +403,9 @@ struct JoinFlowPages: View {
                     .font(.title2.bold())
                 VStack(spacing: 4) {
                     if created {
-                        Text("You can activate Purrdr Plus later in Account. Notifications and host sync need it.")
+                        Text("You can activate Purrdr Plus later in Account.")
                     } else {
                         Text("Purrdr Plus is on.")
-                        if !notifying.isEmpty {
-                            Text("Notifications are on for \(notifying.formatted(.list(type: .and))).")
-                        }
-                        if hostSync?.isEnabled == true {
-                            Text("Your host list syncs to your other devices.")
-                        }
                     }
                 }
                 .font(.subheadline)

@@ -79,7 +79,7 @@ public enum HostManagementError: Error, Equatable {
 ///
 /// - 所有主機的 Agent 合併在同一個列表(`agentList`):每台主機各自一條主機通道、各自的 herdr client、
 ///   列表、列操作、草稿與推播開關(`HostMember`);一台連不上不影響其他台。
-/// - 選取中主機只決定新聊天開在哪裡、列表排序與哪些列標示主機名、套用誰的主題(#23)、推播設定讀哪台、方案用量畫面預設查哪台;
+/// - 選取中主機只決定新聊天開在哪裡、列表排序與哪些列標示主機名、套用誰的主題(#23)、推播設定讀哪台;
 ///   切換不關閉、不重建任何連線。
 /// - Demo 主機只在沒有已存主機、或使用者選了它時出現在列表。
 /// - 選取存在本機(`HostSelectionStore`),重新啟動後選回同一台;存的主機已刪除時選第一台，沒有主機就選 Demo 主機。
@@ -122,9 +122,9 @@ public final class HostsModel {
     private var offlineQueues: [HostSelection: OfflineQueue] = [:]
     private let selectionStore: any HostSelectionStore
     private let currentHostStore: any CurrentHostStore
-    /// 方案用量畫面上次選的主機與 Agent。
+    /// 用量區上次選的 Agent(用量區固定是那台主機)。
     let planUsageSelection: any PlanUsageSelectionStore
-    /// 用量的「已用／剩餘」全域設定(#389):用量區、方案用量頁、context 與設定共用同一份。
+    /// 用量的「已用／剩餘」全域設定(#389):主機首頁用量區、context 與設定共用同一份。
     public let usageDisplay: UsageDisplaySetting
     /// 登入 Shell、檔案上次選的電腦(#245)。
     let hostPickerStore: any HostPickerStore
@@ -880,6 +880,13 @@ public final class HostsModel {
         Task { for disconnect in disconnectors { await disconnect() } }
     }
 
+    private var demoExitObservers: [@MainActor () -> Void] = []
+
+    /// 註冊 Demo 結束時的回呼(每個視窗的導覽狀態一個;結束 Demo 的任何路徑都會呼叫,含 Demo 中儲存自己的主機)。
+    public func addDemoExitObserver(_ observer: @escaping @MainActor () -> Void) {
+        demoExitObservers.append(observer)
+    }
+
     /// 結束 Demo 模式:範例資料清掉(聊天、送出的訊息、離線佇列),真實主機回來並還原進入前的選取。
     @discardableResult
     public func exitDemoMode() -> DemoExitDestination {
@@ -893,6 +900,7 @@ public final class HostsModel {
         if let current = restored?.currentHost, agentList.hostLabel(of: current) != nil { agentList.currentHost = current }
         // 結束後補上 Demo 期間沒做的推播註冊。
         Task { await refreshPushRegistrations() }
+        for observer in demoExitObservers { observer() }
         return demoExitDestination
     }
 

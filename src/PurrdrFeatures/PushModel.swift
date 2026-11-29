@@ -1025,7 +1025,7 @@ public struct PushRoute: Equatable, Sendable {
     public static let testEvent = "test"
     /// 每日通知上限通知(#675)的 `event`:會員層級、不屬於哪個 Agent,開帳號頁。
     public static let dailyLimitEvent = PushKind.dailyLimitReachedCode
-    /// 方案用量快用完(#707):根層 `agent` 指出哪個 Agent,開方案用量頁。
+    /// 方案用量快用完(#707):根層 `agent` 指出哪個 Agent,開那台主機的主機首頁(用量圓環卡在用量區)。
     public static let usageAlertEvent = "usage_alert"
     /// 主機離線／已恢復(#707,只有 HTTPS 主機):開那台主機的主機頁。
     public static let hostOfflineEvent = "host_offline"

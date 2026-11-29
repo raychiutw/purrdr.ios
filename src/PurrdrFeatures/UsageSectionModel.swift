@@ -4,7 +4,7 @@ import PurrdrAgentFeatures
 import PurrdrCore
 
 /// 「已用／剩餘」全域設定(#389、#393):同時套用到 5 小時、7 天與 context,跨重啟保存,預設已用(#420)。
-/// 存在 `PlanUsageModel.Display.storageKey`(設定 tab 與方案用量頁讀寫同一個 key);整個 app 共用一份(`HostsModel.usageDisplay`),
+/// 存在 `PlanUsageModel.Display.storageKey`(設定與主機首頁用量區讀寫同一個 key);整個 app 共用一份(`HostsModel.usageDisplay`),
 /// 設定 tab 改了這份也跟著變,所以用量區與 context 立即更新。`defaults` 為 `nil` 時只在記憶體(測試)。
 @MainActor
 @Observable
