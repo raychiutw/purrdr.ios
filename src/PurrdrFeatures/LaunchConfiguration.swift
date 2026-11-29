@@ -90,6 +90,9 @@ public struct LaunchConfiguration: Equatable, Sendable {
     public let recentPhotos: RecentPhotos
     public let showsDemoCompanions: Bool
     public let selectsDemo: Bool
+    /// 啟動時就在 Demo 模式(#741):`-selectDemo` 一定在(可同時種真實主機,測退出落點);沒有種主機、也沒帶
+    /// `-uiTestingNoHosts` 時預設在(多數 UI 測試靠範例主機);其餘是已存主機的情境、不在 Demo。
+    public let startsInDemoMode: Bool
     public let hostServiceIsOutdated: Bool
     public let hasNoHosts: Bool
     public let seedsDataUsage: Bool
@@ -144,6 +147,7 @@ public struct LaunchConfiguration: Equatable, Sendable {
         selectsDemo = has(.selectDemo)
         hostServiceIsOutdated = has(.demoOutdatedHostService)
         hasNoHosts = has(.uiTestingNoHosts)
+        startsInDemoMode = has(.selectDemo) || (!has(.uiTestingNoHosts) && seeded.isEmpty)
         seedsDataUsage = has(.seedDataUsage)
         undoSendCountdown = has(.uiTestingUndoSend)
         showsWelcome = has(.showWelcome)

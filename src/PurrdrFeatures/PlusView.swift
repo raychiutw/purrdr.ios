@@ -173,9 +173,7 @@ public struct PlusView: View {
             Text(showsStatus ? "Your Plus Includes" : "Purrdr Plus Includes")
         } footer: {
             Group {
-                if showsStatus {
-                    Text("Private keys, passwords, and pairing tokens are never uploaded. Sync only carries names, addresses, and connection methods.")
-                } else {
+                if !showsStatus {
                     Text("Chat, terminal, and the Demo host don’t need a subscription.")
                 }
             }
@@ -187,14 +185,14 @@ public struct PlusView: View {
     @ViewBuilder
     private func featureRow(_ feature: PlusFeature, showsStatus: Bool) -> some View {
         let value = showsStatus ? features?.status.value(for: feature) : nil
-        if showsStatus, features != nil {
-            // 往右 push 對應的頁面(#619);列尾的 > 由 NavigationLink 給。
+        if showsStatus, features != nil, feature.isInteractive {
+            // 往右 push 對應的頁面(#619);列尾的 > 由 NavigationLink 給。通知與主機同步沒有頁面(在主機 tab 設定,#742),只是說明。
             NavigationLink(value: feature) {
-                PlusFeatureRow(symbol: feature.symbol, title: feature.title, detail: feature.detail, value: value)
+                PlusFeatureRow(symbol: feature.symbol, title: feature.title, detail: feature.detail(subscribed: showsStatus), value: value)
             }
             .accessibilityIdentifier("plus.feature.\(feature.rawValue)")
         } else {
-            PlusFeatureRow(symbol: feature.symbol, title: feature.title, detail: feature.detail, value: value)
+            PlusFeatureRow(symbol: feature.symbol, title: feature.title, detail: feature.detail(subscribed: showsStatus), value: value)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier(feature == .notifications && !showsStatus ? "plus.benefits" : "plus.feature.\(feature.rawValue)")
         }

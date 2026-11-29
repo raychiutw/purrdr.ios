@@ -6,29 +6,52 @@ import Testing
 @Suite("導覽入口的數字徽章")
 struct NavigationBadgeUsageTests {
     /// 徽章：自訂的 `…Badge(` 元件或 SwiftUI 的 `.badge(`。
-    static func isBadge(_ line: Substring) -> Bool {
-        line.contains(/[A-Za-z]Badge\(/) || line.contains(".badge(")
+    static func badges(in slice: SourceSlice) -> [SourceMatch] {
+        slice.matches { tokens, index in
+            guard index + 1 < tokens.count, tokens[index + 1].text == "(" else { return false }
+            let token = tokens[index]
+            if token.kind == .identifier, token.text.count > "Badge".count, token.text.hasSuffix("Badge") { return true }
+            return token.text == "badge" && index > 0 && tokens[index - 1].text == "."
+        }
+    }
+
+    /// `ToolbarItem(…) { … }`／`ToolbarItemGroup(…) { … }` 整個呼叫(含內容閉包)。
+    static func toolbarItems(in file: SourceFile) -> [SourceSlice] {
+        (file.matches("ToolbarItem(") + file.matches("ToolbarItemGroup(")).compactMap { match in
+            let open = match.range.upperBound - 1
+            guard let close = SourceScanner.closer(of: open, in: file.tokens) else { return nil }
+            let end = SourceScanner.skipClosures(from: close + 1, in: file.tokens)
+            return SourceSlice(file: file.name, tokens: Array(file.tokens[match.range.lowerBound ..< end]))
+        }
     }
 
     @Test("工具列項目(含「完成」)裡沒有數字徽章")
-    func toolbarItemsHaveNoBadge() throws {
-        let featuresFolder = URL(filePath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appending(path: "src/PurrdrFeatures")
-        let enumerator = try #require(FileManager.default.enumerator(at: featuresFolder, includingPropertiesForKeys: nil))
-        var violations: [String] = []
-        var scannedFileCount = 0
-        for case let fileURL as URL in enumerator where fileURL.pathExtension == "swift" {
-            scannedFileCount += 1
-            let lines = try String(contentsOf: fileURL, encoding: .utf8).split(separator: "\n", omittingEmptySubsequences: false)
-            for (index, line) in lines.enumerated() where line.contains("ToolbarItem(") || line.contains("ToolbarItemGroup(") {
-                let following = lines[index..<min(index + 12, lines.count)]
-                if following.contains(where: Self.isBadge) {
-                    violations.append("\(fileURL.lastPathComponent):\(index + 1)")
-                }
+    func toolbarItemsHaveNoBadge() {
+        let files = SourceScan.files(.features)
+        #expect(files.count > 10, "找不到 src/PurrdrFeatures 的原始碼")
+        let items = files.flatMap(Self.toolbarItems(in:))
+        #expect(items.count > 10, "找不到工具列項目(掃描規則壞了?)")
+        let violations = items.flatMap(Self.badges(in:))
+        #expect(violations.isEmpty, "工具列項目裡有數字徽章:\n\(SourceScan.report(violations))")
+    }
+
+    @Test("掃描:工具列項目內的 Badge 元件與 .badge 修飾會被抓到,工具列外的不算")
+    func badgeDetection() {
+        let file = SourceFile(name: "S.swift", text: """
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("Done") { go() }
+                    .overlay { CountBadge(count: 3) }
             }
+            ToolbarItemGroup(placement: .bottomBar) {
+                Image(systemName: "x").badge(2)
+            }
+            ToolbarItem(placement: .cancellationAction) { Text("ok") }
         }
-        #expect(scannedFileCount > 10, "找不到 src/PurrdrFeatures 的原始碼")
-        #expect(violations.isEmpty, "工具列項目裡有數字徽章:\n\(violations.joined(separator: "\n"))")
+        List { Row().badge(1) }
+        """)
+        let items = Self.toolbarItems(in: file)
+        #expect(items.count == 3)
+        #expect(items.map { Self.badges(in: $0).count } == [1, 0, 1])
     }
 }

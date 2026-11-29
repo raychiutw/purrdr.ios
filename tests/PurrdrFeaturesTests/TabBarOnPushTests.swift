@@ -22,7 +22,7 @@ struct TabBarOnPushTests {
     @Test("主機 tab:只有登入 Shell 隱藏")
     func hostsPath() {
         #expect([HostRoute.loginShell].hidesTabBar)
-        #expect(![HostRoute.notifications, .add, .edit(UUID())].hidesTabBar)
+        #expect(![HostRoute.share(UUID()), .add, .connectionSettings(UUID())].hidesTabBar)
     }
 
     static let featuresFolder = URL(filePath: #filePath)

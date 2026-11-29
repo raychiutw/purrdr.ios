@@ -24,10 +24,10 @@ struct UsageRingStateTests {
 
     @Test("載入用系統 ProgressView,不自畫動畫")
     func usesSystemProgressView() throws {
-        let text = try GlassLevelUsageTests.source("ConversationUsageViews.swift")
-        #expect(text.contains("ProgressView()"))
-        for banned in [".repeatForever", "TimelineView", "Canvas", "withAnimation(.linear"] {
-            #expect(!text.contains(banned), "用量環載入不要自畫動畫:\(banned)")
+        let views = try SourceScan.file("ConversationUsageViews.swift")
+        #expect(views.contains("ProgressView()"))
+        for banned in [".repeatForever", "*TimelineView*", "*Canvas*", "withAnimation(.linear"] {
+            #expect(!views.contains(banned), "用量環載入不要自畫動畫:\(banned)")
         }
     }
 }

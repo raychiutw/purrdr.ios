@@ -191,7 +191,8 @@ public final class HostSyncModel: HostChangeRecorder {
     /// 同步一次(開啟時):上傳這支裝置還沒上傳的修改與刪除，再把後台的結果併回來。
     /// 同步中又被要求同步時，做完這次再做一次。
     public func sync() async {
-        guard isEnabled else { return }
+        // Demo 模式中不同步(#741):範例資料不上傳,也不套用別台裝置的修改。
+        guard isEnabled, !hosts.isDemoMode else { return }
         guard !isSyncing else {
             syncAgain = true
             return

@@ -49,11 +49,8 @@ public struct ConversationHeader: Equatable, Sendable {
         progress.contextPercent.map { "\($0)%" }
     }
 
-    /// 系統標題(#476、#618):Tab 名稱;還沒讀到 snapshot 時退回 Workspace 名稱。
+    /// 聊天的 accessibility 標題與 iPad 視窗標題(#476、#739:畫面頂端不顯示):Tab 名稱;還沒讀到 snapshot 時退回 Workspace 名稱。
     public var capsuleName: String { tabName.isEmpty ? title : tabName }
-
-    /// 系統副標題(#618,使用者定案):只有狀態文字(離線是「Reconnecting…」);不含主機名稱、圓點與權限模式。
-    public var subtitle: String { status.title }
 
     package init(agent: Agent?, title: String, status: AgentStatus?, isOffline: Bool, hostName: String?, progress: AgentProgress = AgentProgress(), tabName: String = "") {
         self.tabName = tabName
@@ -70,19 +67,6 @@ public struct ConversationHeader: Equatable, Sendable {
             }
         }
         segments = hostName.flatMap { $0.isEmpty ? nil : [$0] } ?? []
-    }
-}
-
-extension ConversationHeader.Status {
-    public var title: String {
-        switch self {
-        case .offline: String(localized: "Reconnecting…")
-        // 與列表共用 Agent 狀態的狀態字。
-        case .working: String(localized: AgentStatus.working.title)
-        case .needsYou: String(localized: AgentStatus.blocked.title)
-        case .done: String(localized: AgentStatus.done.title)
-        case .online: String(localized: "Online")
-        }
     }
 }
 

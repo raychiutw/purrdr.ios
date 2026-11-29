@@ -6,17 +6,6 @@
       "shouldTranslate" : false,
       "localizations" : {}
     },
-    "%@ Pull down to try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 下拉即可重試。"
-          }
-        }
-      }
-    },
     "%@ Tap the switch to try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24,17 +13,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 點開關重試。"
-          }
-        }
-      }
-    },
-    "%@ can’t show plan usage. Choose another host." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 無法顯示方案用量。請改選別台主機。"
           }
         }
       }
@@ -1039,6 +1017,17 @@
         }
       }
     },
+    "A host needs a name." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機需要一個名稱。"
+          }
+        }
+      }
+    },
     "A host service update is available." : {
       "comment" : "主機服務推播內文：有新版(後台 APNs payload 的 loc-key)",
       "extractionState" : "manual",
@@ -1260,17 +1249,6 @@
         }
       }
     },
-    "Add Your Own Host" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新增你自己的主機"
-          }
-        }
-      }
-    },
     "Add a host to browse its files." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1293,24 +1271,13 @@
         }
       }
     },
-    "Add one in the Hosts tab, then turn on notifications there." : {
+    "Add the host where your agents run, and they show up here." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "到「主機」分頁加入一台，再到那裡開啟通知。"
-          }
-        }
-      }
-    },
-    "Add the host where your agents run, and they show up here. Or look around with sample conversations first." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新增 Agent 所在的主機，它們就會出現在這裡。也可以先用範例對話逛逛。"
+            "value" : "新增 Agent 所在的主機，它們就會出現在這裡。"
           }
         }
       }
@@ -1355,6 +1322,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在這一行寫評論。"
+          }
+        }
+      }
+    },
+    "Advanced" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "進階"
           }
         }
       }
@@ -2453,17 +2431,6 @@
         }
       }
     },
-    "Can’t check Plus right now" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "暫時無法確認 Plus"
-          }
-        }
-      }
-    },
     "Can’t check your subscription" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2728,17 +2695,6 @@
         }
       }
     },
-    "Check and Show" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "檢查並顯示"
-          }
-        }
-      }
-    },
     "Check that the address is the one the outside world uses, and that your router lets connections reach that computer." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2801,17 +2757,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在檢查主機…"
-          }
-        }
-      }
-    },
-    "Checking your account" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在確認帳號"
           }
         }
       }
@@ -3101,10 +3046,6 @@
           }
         }
       }
-    },
-    "Codex" : {
-      "extractionState" : "manual",
-      "shouldTranslate" : false
     },
     "Codex Launcher" : {
       "extractionState" : "manual",
@@ -3403,6 +3344,17 @@
         }
       }
     },
+    "Connection Settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連線設定"
+          }
+        }
+      }
+    },
     "Content truncated at 20,000 characters" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3432,28 +3384,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Context %lld%%"
-          }
-        }
-      }
-    },
-    "Context %lld%% left" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Context %lld%% 剩餘"
-          }
-        }
-      }
-    },
-    "Context %lld%% used" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Context %lld%% 已用"
           }
         }
       }
@@ -3696,17 +3626,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法變更這台主機要送的通知:%@"
-          }
-        }
-      }
-    },
-    "Couldn’t check %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法查詢 %@"
           }
         }
       }
@@ -4559,17 +4478,6 @@
         }
       }
     },
-    "Data from %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@的資料"
-          }
-        }
-      }
-    },
     "Day" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4687,6 +4595,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "範例主機"
+          }
+        }
+      }
+    },
+    "Demo Mode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demo 模式"
           }
         }
       }
@@ -5010,17 +4929,6 @@
         }
       }
     },
-    "Edit Host" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "編輯主機"
-          }
-        }
-      }
-    },
     "Edited" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5065,17 +4973,6 @@
         }
       }
     },
-    "Enable Usage Display" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "啟用用量顯示"
-          }
-        }
-      }
-    },
     "End" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5083,6 +4980,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "End"
+          }
+        }
+      }
+    },
+    "End Demo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "結束 Demo"
+          }
+        }
+      }
+    },
+    "End Demo Mode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "結束 Demo 模式"
+          }
+        }
+      }
+    },
+    "End Demo Mode?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "結束 Demo 模式？"
           }
         }
       }
@@ -5219,17 +5149,6 @@
         }
       }
     },
-    "Explains what to do next." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "說明接下來要做什麼。"
-          }
-        }
-      }
-    },
     "Extra High" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5358,17 +5277,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "指紋"
-          }
-        }
-      }
-    },
-    "Finish Setup" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "完成設定"
           }
         }
       }
@@ -5626,13 +5534,13 @@
         }
       }
     },
-    "Get notified when an agent needs you or finishes. Turn it on per host. You can change it later in the Hosts tab." : {
+    "Get notified when an agent needs you or finishes. It’s set up per host." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agent 需要你或做完時通知你。逐台主機開啟,之後可在主機 tab 修改。"
+            "value" : "Agent 需要你或做完時通知你。要逐台主機設定。"
           }
         }
       }
@@ -5934,6 +5842,17 @@
         }
       }
     },
+    "Host Notifications" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機通知"
+          }
+        }
+      }
+    },
     "Host Service" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6210,6 +6129,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "如何安裝主機服務"
+          }
+        }
+      }
+    },
+    "How to Update the Host Service" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "怎麼更新主機服務"
           }
         }
       }
@@ -6665,6 +6595,17 @@
         }
       }
     },
+    "Keep Looking" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "繼續看範例"
+          }
+        }
+      }
+    },
     "Keep at least one sign-in method." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6793,17 +6734,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "上次使用 %1$@ · %2$@"
-          }
-        }
-      }
-    },
-    "Later" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "稍後"
           }
         }
       }
@@ -7094,17 +7024,6 @@
         }
       }
     },
-    "Locked. %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已鎖定。%@"
-          }
-        }
-      }
-    },
     "Log" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7123,6 +7042,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登入 Shell"
+          }
+        }
+      }
+    },
+    "Look around with sample hosts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用範例主機逛一逛"
           }
         }
       }
@@ -7710,17 +7640,6 @@
         }
       }
     },
-    "No Agents are turned on" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "還沒有開啟任何 Agent"
-          }
-        }
-      }
-    },
     "No Agents are turned on for this host. Open the Hosts tab, then Agent, to turn one on." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7981,17 +7900,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "尚未開通"
-          }
-        }
-      }
-    },
-    "Not Available" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法取得"
           }
         }
       }
@@ -8348,17 +8256,6 @@
         }
       }
     },
-    "Notifications are on for %@." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已開啟 %@ 的通知。"
-          }
-        }
-      }
-    },
     "Notifications can be turned on after this device pairs with the host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8689,17 +8586,6 @@
         }
       }
     },
-    "Only names, addresses, and connection methods sync. Keys, passwords, and pairing tokens always stay on this device." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "只同步名稱、位址與連線方式。金鑰、密碼與配對權杖永遠留在這支裝置。"
-          }
-        }
-      }
-    },
     "Only the file mode or an empty file changed." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8799,13 +8685,13 @@
         }
       }
     },
-    "Open the Hosts tab, then Agent, to turn one on." : {
+    "Open the Hosts tab and turn on notifications for each host there." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "到「主機」分頁的「Agent」開啟。"
+            "value" : "到「主機」分頁，逐台主機開啟通知。"
           }
         }
       }
@@ -9393,28 +9279,6 @@
         }
       }
     },
-    "Plan Usage (Last Data · %@)" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用量(最後讀到的資料 · %@)"
-          }
-        }
-      }
-    },
-    "Plan Usage Options" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "方案用量選項"
-          }
-        }
-      }
-    },
     "Plan Usage · %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9422,17 +9286,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用量 · %@"
-          }
-        }
-      }
-    },
-    "Plan Usage · %@ · %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用量 · %@ · %@"
           }
         }
       }
@@ -9460,17 +9313,6 @@
         }
       }
     },
-    "Plan usage isn’t available for this connection method" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這種連線方式不支援方案用量"
-          }
-        }
-      }
-    },
     "Plan usage needs host service %@ or later. Update the host service on the host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9478,17 +9320,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要看用量,請先把主機服務更新到 %@ 以上。更新方式在主機上操作。"
-          }
-        }
-      }
-    },
-    "Plus Features" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Plus 功能"
           }
         }
       }
@@ -9592,17 +9423,6 @@
         }
       }
     },
-    "Private keys, passwords, and pairing tokens are never uploaded. Sync only carries names, addresses, and connection methods." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "私鑰、密碼與配對權杖永不上傳；同步只帶名稱、位址與連線方式。"
-          }
-        }
-      }
-    },
     "Project" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9691,17 +9511,6 @@
         }
       }
     },
-    "Purrdr Plus Is On" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已開通 Purrdr Plus"
-          }
-        }
-      }
-    },
     "Purrdr Plus belongs to your Purrdr member account. Sign in, and your purchase is added automatically." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9742,17 +9551,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr Plus 現在屬於這個會員。付款方式與續訂日不變。"
-          }
-        }
-      }
-    },
-    "Purrdr adds a small helper to each host you turn on. When an agent needs you, this device gets a notification. Notifications show only the workspace name, never what the agent said. On Windows hosts, notifications may be delayed." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Purrdr 會在你開啟的每台主機加裝一個小幫手。Agent 需要你時，這支裝置會收到通知。通知只顯示 Workspace 名稱，絕不包含 Agent 說的內容。Windows 主機的通知可能會延遲。"
           }
         }
       }
@@ -9973,17 +9771,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 會先測試連線，再儲存主機。"
-          }
-        }
-      }
-    },
-    "Purrdr updates Claude Code’s notes file on this host when you act on a note. Undo puts back what Purrdr changed and asks again next time." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "對註記採取動作時，Purrdr 會更新這台主機上 Claude Code 的註記檔。復原會還原 Purrdr 改過的內容，下次會再詢問。"
           }
         }
       }
@@ -10386,17 +10173,6 @@
         }
       }
     },
-    "Remove Demo Host" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "移除範例主機"
-          }
-        }
-      }
-    },
     "Remove Host" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10408,17 +10184,6 @@
         }
       }
     },
-    "Remove Host…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "移除主機…"
-          }
-        }
-      }
-    },
     "Remove Image %lld" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10426,17 +10191,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "移除第 %lld 張圖片"
-          }
-        }
-      }
-    },
-    "Remove the Demo Host?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要移除範例主機嗎？"
           }
         }
       }
@@ -10859,17 +10613,6 @@
         }
       }
     },
-    "Running high" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用量偏高"
-          }
-        }
-      }
-    },
     "Running…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10987,17 +10730,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "搜尋 Tab、Workspace、主機"
-          }
-        }
-      }
-    },
-    "See the same hosts on every iPhone, iPad, and Android device where you’re signed in to this member account." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在你登入同一個會員的 iPhone、iPad 與 Android 上看到同樣的主機。"
           }
         }
       }
@@ -11266,17 +10998,6 @@
         }
       }
     },
-    "Setting Up…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "設定中…"
-          }
-        }
-      }
-    },
     "Setting up notifications…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11284,17 +11005,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在設定通知…"
-          }
-        }
-      }
-    },
-    "Settings for This Host" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台主機的設定"
           }
         }
       }
@@ -11772,17 +11482,6 @@
         }
       }
     },
-    "Sign in required" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "需要登入"
-          }
-        }
-      }
-    },
     "Sign in to the host with a password or key." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11801,6 +11500,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登入後才能使用通知。"
+          }
+        }
+      }
+    },
+    "Sign in to your account to get notifications from this host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登入帳號後，才能收到這台主機的通知。"
+          }
+        }
+      }
+    },
+    "Sign in to your account to sync your hosts to your other devices." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登入帳號後，才能把主機同步到你的其他裝置。"
           }
         }
       }
@@ -11889,6 +11610,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登入方式"
+          }
+        }
+      }
+    },
+    "Sign-In Required" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要登入帳號"
           }
         }
       }
@@ -12021,6 +11753,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "發生錯誤，請再試一次。"
+          }
+        }
+      }
+    },
+    "Start Demo Mode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟 Demo 模式"
+          }
+        }
+      }
+    },
+    "Start Demo Mode?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟 Demo 模式？"
           }
         }
       }
@@ -12300,28 +12054,6 @@
         }
       }
     },
-    "Subscription belongs to another member" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "訂閱屬於另一個會員"
-          }
-        }
-      }
-    },
-    "Subscription ended" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "訂閱已結束"
-          }
-        }
-      }
-    },
     "Suggestion" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12355,17 +12087,6 @@
         }
       }
     },
-    "Sync Host List" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "同步主機名單"
-          }
-        }
-      }
-    },
     "Sync Hosts" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12377,13 +12098,24 @@
         }
       }
     },
-    "Sync your host list between your iPhone and iPad" : {
+    "Sync your hosts between your devices" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 iPhone 與 iPad 之間同步主機清單"
+            "value" : "在你的裝置之間同步主機"
+          }
+        }
+      }
+    },
+    "Sync your hosts between your devices. Turn it on in the Hosts tab." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在你的裝置之間同步主機。到「主機」分頁開啟。"
           }
         }
       }
@@ -13094,17 +12826,6 @@
         }
       }
     },
-    "The demo conversations disappear from the list. You can bring them back anytime from Add Host or Welcome in Settings." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "範例對話會從列表消失。之後可以在「新增主機」或設定的歡迎頁再加回來。"
-          }
-        }
-      }
-    },
     "The demo host can’t send notifications." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13468,6 +13189,28 @@
         }
       }
     },
+    "The sample conversations go away, and you’re back to the start." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "範例對話會收起來，回到一開始的導覽頁。"
+          }
+        }
+      }
+    },
+    "The sample conversations go away, and you’re back to your hosts." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "範例對話會收起來，回到你的主機。"
+          }
+        }
+      }
+    },
     "The sign-in didn’t go through. Try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13589,17 +13332,6 @@
         }
       }
     },
-    "These features write settings on the host. Each can be fully put back." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這些功能會寫入主機上的設定,都可以完整還原。"
-          }
-        }
-      }
-    },
     "Thinking" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13717,17 +13449,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個資料夾是空的"
-          }
-        }
-      }
-    },
-    "This Host" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台主機"
           }
         }
       }
@@ -15064,6 +14785,17 @@
         }
       }
     },
+    "Tools" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "工具"
+          }
+        }
+      }
+    },
     "Total" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15163,17 +14895,6 @@
         }
       }
     },
-    "Try the Demo" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "體驗範例主機"
-          }
-        }
-      }
-    },
     "Turn Off Antigravity Plan Usage" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15240,17 +14961,6 @@
         }
       }
     },
-    "Turn On All" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "全部開啟"
-          }
-        }
-      }
-    },
     "Turn On Flashlight" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15284,24 +14994,24 @@
         }
       }
     },
-    "Turn on notifications and host sync now? You can change them later." : {
+    "Turn On Usage Display" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要現在開啟通知和主機同步嗎？之後也可以在這裡開關。"
+            "value" : "開啟用量顯示"
           }
         }
       }
     },
-    "Turned-on Agents show their usage and can start new chats on this host." : {
+    "Turned-on Agents show their usage and can start new chats on this host. When you add a host, Purrdr finds the Agents on it. You can also turn on one it didn’t find." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "開啟的 Agent 才會顯示用量，也才能在這台主機新增聊天。"
+            "value" : "開啟的 Agent 會顯示用量，也能在這台主機開新聊天。新增主機時，Purrdr 會找出主機上的 Agent；沒找到的也可以自己打開。"
           }
         }
       }
@@ -15313,17 +15023,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在關閉通知…"
-          }
-        }
-      }
-    },
-    "Turning on a host installs a notification helper on it. You can remove it completely." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟時會在主機上安裝通知幫手(可完整移除)。"
           }
         }
       }
@@ -15691,17 +15390,6 @@
         }
       }
     },
-    "Update the Host Service on %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更新 %@ 的主機服務"
-          }
-        }
-      }
-    },
     "Update the Purrdr host service on the host to choose folders here. For now, type the folder’s location." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15867,17 +15555,6 @@
         }
       }
     },
-    "Usage Capture" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用量擷取"
-          }
-        }
-      }
-    },
     "Usage Display" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15885,6 +15562,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用量顯示"
+          }
+        }
+      }
+    },
+    "Usage Options" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用量選項"
           }
         }
       }
@@ -16017,17 +15705,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要用行動網路傳送嗎?"
-          }
-        }
-      }
-    },
-    "Use this host’s colors in chats and the terminal." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "聊天與終端機改用這台主機的配色。"
           }
         }
       }
@@ -16285,17 +15962,6 @@
         }
       }
     },
-    "When you add a host, Purrdr finds the Agents on it. You can also turn on one it didn’t find." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新增主機時會自動偵測主機上的 Agent；偵測不到的也可以手動開啟。"
-          }
-        }
-      }
-    },
     "When you’re away from home, Tailscale is the easiest way to connect." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16516,17 +16182,13 @@
         }
       }
     },
-    "You Should Know" : {
-      "extractionState" : "manual",
-      "shouldTranslate" : false
-    },
-    "You can activate Purrdr Plus later in Account. Notifications and host sync need it." : {
+    "You can activate Purrdr Plus later in Account." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "之後可以在帳號頁開通 Purrdr Plus,開通後才能收通知、同步主機清單。"
+            "value" : "之後可以在帳號開通 Purrdr Plus。"
           }
         }
       }
@@ -16748,17 +16410,6 @@
         }
       }
     },
-    "Your host list syncs to your other devices." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "主機清單會同步到你的其他裝置。"
-          }
-        }
-      }
-    },
     "Your hosts’ names, addresses, accounts, and icons sync to your other devices through your Purrdr member account. Passwords and keys never leave this device. Requires Purrdr Plus." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16913,6 +16564,28 @@
         }
       }
     },
+    "You’ll see sample hosts and conversations. Nothing connects to your hosts." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你會看到範例主機和範例對話，不會連到你的主機。"
+          }
+        }
+      }
+    },
+    "You’ll see sample hosts and conversations. Nothing connects to your hosts. Your hosts are put away until you end Demo Mode." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你會看到範例主機和範例對話，不會連到你的主機。你的主機會先收起來，結束後就回來。"
+          }
+        }
+      }
+    },
     "You’re connected" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16920,6 +16593,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "連上了"
+          }
+        }
+      }
+    },
+    "You’re looking at sample data. Asks before ending." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在看的是範例資料。結束前會先確認。"
           }
         }
       }

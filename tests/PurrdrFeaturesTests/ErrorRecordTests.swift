@@ -127,7 +127,7 @@ struct DisplayedErrorTests {
 struct ErrorLabelCallSiteTests {
     @Test("ErrorLabel 的每個呼叫都帶 error:")
     func everyCallCarriesError() throws {
-        let enumerator = try #require(FileManager.default.enumerator(at: AlertUsageTests.featuresFolder, includingPropertiesForKeys: nil))
+        let enumerator = try #require(FileManager.default.enumerator(at: SourceScan.Target.features.folder, includingPropertiesForKeys: nil))
         var violations: [String] = []
         var calls = 0
         for case let url as URL in enumerator where url.pathExtension == "swift" && url.lastPathComponent != "ErrorLabel.swift" {
@@ -156,7 +156,7 @@ struct ErrorLabelCallSiteTests {
 
     @Test("說明文字反查機制已移除")
     func registryIsGone() throws {
-        let agentFeatures = AlertUsageTests.featuresFolder.deletingLastPathComponent().appendingPathComponent("PurrdrAgentFeatures")
+        let agentFeatures = SourceScan.Target.features.folder.deletingLastPathComponent().appendingPathComponent("PurrdrAgentFeatures")
         let enumerator = try #require(FileManager.default.enumerator(at: agentFeatures, includingPropertiesForKeys: nil))
         for case let url as URL in enumerator where url.pathExtension == "swift" {
             #expect(!(try String(contentsOf: url, encoding: .utf8)).contains("ErrorMessageRegistry"), "\(url.lastPathComponent)")

@@ -13,9 +13,16 @@ extension HTTPSHostConnection {
         }
     }
 
+    /// 標準期限內執行並記耗時(#713;名稱 `https.request <method>`,沒接出口時只執行)。
+    private func timed<T: Sendable>(_ method: String, _ body: @escaping @Sendable () async throws -> T) async throws -> T {
+        try await OperationTimer.measure("https.request \(method)", sink: timingSink.current) {
+            try await withDeadline(HostCommandDeadline.standard, body)
+        }
+    }
+
     public func sendKeys(paneID: String, keys: [String], expecting: SendExpectation) async throws {
         let expectedSession = await checkedExpectation(expecting).session
-        try await withDeadline(HostCommandDeadline.standard) {
+        try await timed("pane.send_keys") {
             let reply = try await self.send(
                 on: self.liveSession(),
                 { .paneSendKeys(.init(requestId: $0, paneId: paneID, keys: keys, expectedSession: expectedSession)) },
@@ -26,7 +33,7 @@ extension HTTPSHostConnection {
 
     public func sendText(paneID: String, text: String, expecting: SendExpectation) async throws {
         let expectedSession = await checkedExpectation(expecting).session
-        try await withDeadline(HostCommandDeadline.standard) {
+        try await timed("pane.send_text") {
             let reply = try await self.send(
                 on: self.liveSession(),
                 { .paneSendText(.init(requestId: $0, paneId: paneID, text: text, expectedSession: expectedSession)) },
@@ -38,7 +45,7 @@ extension HTTPSHostConnection {
     public func readPaneScreen(paneID: String, lines: Int, format: PaneReadFormat) async throws -> String {
         try await requireHostService(.paneRead)
         let wireFormat: HostServiceProtocol.PaneReadFormat? = format == .ansi ? .ansi : nil
-        return try await withDeadline(HostCommandDeadline.standard) {
+        return try await timed("pane.read") {
             let reply = try await self.send(
                 on: self.liveSession(),
                 { .paneRead(.init(requestId: $0, paneId: paneID, source: .visible, format: wireFormat, lines: lines)) },
@@ -60,10 +67,13 @@ extension HTTPSHostConnection {
         guard TranscriptReader.isValidPath(path), end >= 0, lines > 0 else { throw TranscriptReadError.invalidReference }
         let installed = maxBytes > 0 ? ((try? await hostServiceVersion()) ?? nil) : nil
         let limit: Int? = HostServiceFeature.transcriptWindowMaxBytes.isAvailable(onHostServiceVersion: installed) ? maxBytes : nil
-        let result = try await withDeadline(HostCommandDeadline.maximumRead) {
-            let reply = try await self.send { .transcriptWindow(.init(requestId: $0, path: path, end: end, lines: lines, maxBytes: limit)) }
-            guard case .transcriptWindowResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
-            return result
+        // 重新連線後路徑要重新定位才讀得到。
+        let result = try await relocatingIfNeeded(path: path) {
+            try await withDeadline(HostCommandDeadline.maximumRead) {
+                let reply = try await self.send { .transcriptWindow(.init(requestId: $0, path: path, end: end, lines: lines, maxBytes: limit)) }
+                guard case .transcriptWindowResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
+                return result
+            }
         }
         guard result.start <= result.end, result.end <= end else { throw TranscriptReadError.changed }
         // 回應範圍與每行原始長度加總不合 → 讀取中檔案變了，重試(與 SSH 腳本輸出的檢查相同)。
@@ -190,7 +200,7 @@ extension HTTPSHostConnection {
     }
 
     /// 記耗時的請求:與 SSH 相同(`SSHHostConnection.timedMethods`);快照輪詢這類頻繁的讀取不記。
-    static let timedMethods: Set<String> = ["workspace.create", "tab.create", "agent.start", "agent.get", "agent.prompt", "tab.close", "workspace.close"]
+    static let timedMethods: Set<String> = ["workspace.create", "tab.create", "agent.start", "agent.get", "agent.prompt", "pane.send_keys", "pane.send_text", "pane.read", "tab.close", "workspace.close"]
 
     private static func milliseconds(_ duration: Duration) -> Int {
         Int(duration.components.seconds * 1000 + duration.components.attoseconds / 1_000_000_000_000_000)
@@ -203,7 +213,10 @@ extension HTTPSHostConnection {
         // 主機服務(#173 起)落後超過上限時從游標分段送出，與 SSH 的分段接著讀相同;行從推送累積的緩衝回答，不必依上限放寬期限。
         let answer: TailAnswer
         do {
-            answer = try await withDeadline(HostCommandDeadline.standard) { try await self.tail(path: path, from: cursor, limit: limit) }
+            // 重新連線後路徑要重新定位才讀得到。
+            answer = try await relocatingIfNeeded(path: path) {
+                try await withDeadline(HostCommandDeadline.standard) { try await self.tail(path: path, from: cursor, limit: limit) }
+            }
         } catch TranscriptReadError.replaced(let size) {
             // 主機服務回報檔案被換掉：與 SSH 的「變小」同樣是真正的斷層。
             return TranscriptTailRead(tail: .shrank(size: size), size: size)

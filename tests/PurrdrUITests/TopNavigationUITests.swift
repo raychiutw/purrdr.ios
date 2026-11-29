@@ -59,8 +59,8 @@ final class TopNavigationUITests: XCTestCase {
 
             row.tap()
             XCTAssertTrue(app.conversationBar.waitUntilExists(timeout: 10), "點段落裡的列沒有開聊天")
-            // 標題是 Tab 名稱(不是 workspace 名稱),以副標題的「需要你」狀態確認開到的是 weather-app。
-            XCTAssertTrue(app.conversationSubtitle(containing: "Needs You").waitUntilExists(timeout: 10), "開到別的聊天")
+            // 聊天頂端沒有標題(#739):以「需要你」的提問卡確認開到的是 weather-app。
+            XCTAssertTrue(app.element("prompt.card").waitUntilExists(timeout: 10), "開到別的聊天")
         }
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.reveal(app.element(ledgerID)), "從「需要你」段落開聊天再返回後沒有回到列表")

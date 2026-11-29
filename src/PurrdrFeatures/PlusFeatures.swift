@@ -24,19 +24,25 @@ enum PlusFeature: String, CaseIterable, Identifiable {
         }
     }
 
-    var detail: LocalizedStringKey {
+    /// 說明文字;已訂閱的主機同步多一句去哪開啟。
+    func detail(subscribed: Bool) -> LocalizedStringKey {
         switch self {
         case .notifications: "Get notified when an agent needs you, finishes, or may be stuck"
-        case .hostSync: "Sync your host list between your iPhone and iPad"
+        case .hostSync:
+            subscribed
+                ? "Sync your hosts between your devices. Turn it on in the Hosts tab."
+                : "Sync your hosts between your devices"
         case .devices: "Rename or turn off the devices that get notifications"
         }
     }
+
+    /// 只有通知裝置能點進去;通知與主機同步只是說明(開關在主機分頁的主機首頁)。
+    var isInteractive: Bool { self == .devices }
 }
 
-/// 功能列尾的目前狀態,取自通知開啟的主機數、主機同步開關與通知裝置數。
+/// 功能列尾的目前狀態,取自通知開啟的主機數與通知裝置數。
 struct PlusFeatureStatus: Equatable {
     var notifyingHostCount: Int
-    var isHostSyncOn: Bool
     /// 還沒讀到清單時是 `nil`。
     var deviceCount: Int?
 
@@ -45,7 +51,7 @@ struct PlusFeatureStatus: Equatable {
         case .notifications:
             notifyingHostCount == 0 ? String(localized: "Off") : String(localized: "\(notifyingHostCount) hosts")
         case .hostSync:
-            isHostSyncOn ? String(localized: "On") : String(localized: "Off")
+            nil
         case .devices:
             deviceCount.map { String(localized: "\($0) devices") }
         }
@@ -61,39 +67,16 @@ struct PlusFeatureLinks {
     var destination: (PlusFeature) -> AnyView
 }
 
-/// Plus 功能列推入的頁面:通知(逐台主機開關)、主機同步、通知裝置。帳號頁與從頂層開的付費牆共用。
+/// Plus 功能列推入的頁面:通知裝置。帳號頁與從頂層開的付費牆共用。
+/// 通知列只顯示狀態、不推頁(通知在主機 tab 的主機首頁設定,#742),所以只有通知裝置有目的頁。
 struct PlusFeatureDestination: View {
     let feature: PlusFeature
-    let member: MemberModel
-    let plus: SubscriptionModel?
-    let pushes: [HostPush]
     let pushDevices: PushDevicesModel?
-    let hostSync: HostSyncModel?
-    let hosts: HostsModel?
     let canRename: Bool
 
     var body: some View {
-        switch feature {
-        case .notifications:
-            // 已在付費牆上,所以通知頁裡「需要 Plus」的入口不另外開。
-            AccountNotificationsView(pushes: pushes, hosts: hosts)
-        case .hostSync:
-            if let hostSync {
-                List {
-                    Section {
-                        HostSyncRows(model: hostSync, plus: plus, member: member)
-                    } footer: {
-                        Text(HostSyncRows.footer).foregroundStyle(.secondaryText)
-                    }
-                }
-                .appSheetList()
-                .accessibilityIdentifier("plus.hostSync.page")
-                .navigationTitle("Host Sync")
-            }
-        case .devices:
-            if let pushDevices {
-                PushDevicesView(model: pushDevices, canRename: canRename)
-            }
+        if feature == .devices, let pushDevices {
+            PushDevicesView(model: pushDevices, canRename: canRename)
         }
     }
 }

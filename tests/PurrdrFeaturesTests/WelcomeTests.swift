@@ -1,6 +1,9 @@
 import Foundation
+import PurrdrAgentFeatures
 import PurrdrFeatures
 import PurrdrTestSupport
+import Observation
+import Synchronization
 import Testing
 
 /// 第一次開啟的歡迎頁(#34;HIG Onboarding:短、可跳過，跳過後不再出現但在設定找得到)。
@@ -46,18 +49,80 @@ struct WelcomeTests {
         #expect(navigation.sheet == .welcome)
     }
 
-    @Test("歡迎頁的「Try the Demo」走 enterDemo():空列表(尚未進入 Demo)下也進得去,並收起 sheet")
-    func tryDemoEntersDemo() {
+    @Test("歡迎頁的「開啟 Demo 模式」:空列表下也進得去,收起 sheet、回聊天 tab 的列表")
+    func startDemoModeFromWelcome() {
         let hosts = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
-        hosts.demoEntered = false
         let navigation = TopNavigationModel()
+        navigation.tab = .hosts
         navigation.sheet = .welcome
 
-        navigation.welcomeTryDemo(hosts: hosts)
+        navigation.startDemoMode(hosts: hosts)
 
-        #expect(hosts.demoEntered)
+        #expect(hosts.isDemoMode)
         #expect(navigation.sheet == nil)
         #expect(navigation.tab == .chats)
+    }
+
+    @Test("結束 Demo 模式:沒有已存主機回首次導覽頁,有已存主機回聊天列表(收起 sheet)")
+    func endDemoModeDestination() {
+        let empty = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
+        let navigation = TopNavigationModel()
+        navigation.startDemoMode(hosts: empty)
+        navigation.tab = .files
+        navigation.sheet = .member
+
+        navigation.endDemoMode(hosts: empty)
+
+        #expect(!empty.isDemoMode)
+        #expect(navigation.sheet == .welcome)
+        #expect(navigation.tab == .chats)
+
+        let store = MemoryHostStore()
+        store.hosts = [HostsModelTests.studio]
+        let saved = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
+        saved.load()
+        navigation.startDemoMode(hosts: saved)
+        navigation.tab = .hosts
+        navigation.sheet = .member
+
+        navigation.endDemoMode(hosts: saved)
+
+        #expect(navigation.sheet == nil)
+        #expect(navigation.tab == .chats)
+        #expect(navigation.chatsPath.isEmpty)
+    }
+
+    @Test("Demo 中儲存自己的主機:結束 Demo 也清掉範例聊天的選取與路徑(與退出膠囊同一條出口)")
+    func savingHostInDemoClearsChatSelection() {
+        let hosts = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
+        let navigation = TopNavigationModel()
+        navigation.observeDemoExit(of: hosts)
+        navigation.startDemoMode(hosts: hosts)
+        navigation.selectedChat = ChatRoute(host: .demo, paneID: "w1:p1")
+
+        hosts.didSave(HostsModelTests.studio)
+
+        #expect(!hosts.isDemoMode)
+        #expect(navigation.selectedChat == nil)
+        #expect(navigation.chatsPath.isEmpty)
+    }
+
+    @Test("重複註冊 Demo 結束回呼不累積,註冊也不改被觀察的狀態(View.init 每次重算都會呼叫)")
+    func demoExitObserverDoesNotAccumulateOrInvalidate() {
+        let hosts = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
+        let navigation = TopNavigationModel()
+        let invalidations = Mutex(0)
+        withObservationTracking { _ = hosts.hosts; _ = hosts.isDemoMode; _ = hosts.demoExitDestination; _ = hosts.demoExitObserverCount } onChange: { invalidations.withLock { $0 += 1 } }
+
+        for _ in 0..<50 { navigation.observeDemoExit(of: hosts) }
+
+        #expect(hosts.demoExitObserverCount == 1)
+        #expect(invalidations.withLock { $0 } == 0)
+        var other: TopNavigationModel? = TopNavigationModel()
+        other?.observeDemoExit(of: hosts)
+        #expect(hosts.demoExitObserverCount == 2)
+        other = nil
+        #expect(hosts.demoExitObserverCount == 1)
     }
 
     @Test("歡迎頁的「新增主機」收起歡迎頁、選主機 tab 並直接進新增主機引導")

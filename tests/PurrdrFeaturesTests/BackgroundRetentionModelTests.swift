@@ -88,6 +88,7 @@ struct BackgroundRetentionModelTests {
         })
         let model = HostsModel(store: MemoryHostStore(), demoChannel: host, makeChannel: { _, _, _ in FakeHost() })
         model.load()
+        model.enterDemoMode()
         await model.agentList.load()
         let executionsBefore = await host.executions.count
         let rowsBefore = model.agentList.sections.flatMap(\.rows).map(\.id)

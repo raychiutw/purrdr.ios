@@ -357,6 +357,7 @@ struct OfflineQueueTests {
         let model = HostsModel(
             store: MemoryHostStore(), demoChannel: demo, offlineQueues: InMemoryOfflineQueueStore(), makeChannel: ChannelFactory().make)
         model.load()
+        model.enterDemoMode()
         let queue = model.offlineQueue(for: .demo)
         queue.enqueue(OutgoingPrompt(
             text: "重連後補送", paneID: ConversationModelTests.paneID, expectedSession: ConversationModelTests.sessionID,
@@ -380,6 +381,7 @@ struct OfflineQueueTests {
         let model = HostsModel(
             store: MemoryHostStore(), demoChannel: demo, offlineQueues: InMemoryOfflineQueueStore(), makeChannel: ChannelFactory().make)
         model.load()
+        model.enterDemoMode()
         let queue = model.offlineQueue(for: .demo)
         queue.enqueue(OutgoingPrompt(
             text: "不能送到別的對話", paneID: ConversationModelTests.paneID, expectedSession: ConversationModelTests.sessionID,
@@ -397,6 +399,7 @@ struct OfflineQueueTests {
     func conversationsShareHostQueue() {
         let model = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
         model.load()
+        model.enterDemoMode()
         let chat = model.member(for: .demo).conversation(ChatRoute(host: .demo, paneID: "w1:p1"), sessionID: nil)
 
         #expect(chat.offlineQueue === model.offlineQueue(for: .demo))

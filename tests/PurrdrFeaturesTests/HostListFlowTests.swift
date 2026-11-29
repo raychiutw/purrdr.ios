@@ -14,7 +14,7 @@ struct HostListFlowTests {
 
         flow.showDetails(of: Self.studioID)
 
-        #expect(flow.path == [.edit(Self.studioID)])
+        #expect(flow.path == [.connectionSettings(Self.studioID)])
     }
 
     @Test("從通知開主機編輯頁(#293):換掉原本推入的畫面，只留那台主機的編輯器")
@@ -24,7 +24,17 @@ struct HostListFlowTests {
 
         flow.openEditor(of: Self.studioID)
 
-        #expect(flow.path == [.edit(Self.studioID)])
+        #expect(flow.path == [.connectionSettings(Self.studioID)])
+    }
+
+    @Test("新增主機引導最後一頁點「Pair This Host First」:換成那台主機的配對引導")
+    func pairingFromGuideReplacesPath() {
+        let flow = HostListFlow()
+        flow.path = [.add]
+
+        flow.openPairing(of: Self.studioID)
+
+        #expect(flow.path == [.pairGuide(Self.studioID)])
     }
 
     @Test("刪除先跳確認：要求刪除不會刪，確認後才刪那台並收起確認")

@@ -7,9 +7,9 @@ import Testing
 struct NewChatPageIdentifierTests {
     @Test("newChat.page 在 appGroupedList 之前")
     func identifierComesBeforeGroupedList() throws {
-        let text = try GlassLevelUsageTests.source("NewChatView.swift")
-        let identifier = try #require(text.range(of: #".accessibilityIdentifier("newChat.page")"#))
-        let list = try #require(text.range(of: ".appGroupedList()"))
-        #expect(identifier.lowerBound < list.lowerBound, "identifier 要在 appGroupedList() 之前,否則頂端淡模糊會繼承它")
+        let view = try SourceScan.file("NewChatView.swift")
+        let identifier = try #require(view.matches(#".accessibilityIdentifier("newChat.page")"#).first)
+        let list = try #require(view.matches(".appGroupedList()").first)
+        #expect(identifier.range.lowerBound < list.range.lowerBound, "identifier 要在 appGroupedList() 之前,否則頂端淡模糊會繼承它")
     }
 }

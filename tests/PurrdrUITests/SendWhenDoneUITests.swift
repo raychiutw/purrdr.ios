@@ -63,8 +63,8 @@ final class SendWhenDoneUITests: XCTestCase {
         let reordered = NSPredicate(format: "label CONTAINS 'second message'")
         XCTAssertTrue(items.element(boundBy: 0).wait(for: reordered, timeout: 10), "等待的條件沒有成立")
         XCTAssertTrue(queuedTexts(in: app)[1].contains("first message"), "順序沒有對調:\(queuedTexts(in: app))")
-        // 聊天返回後,主機頁(ⓘ)下方的已配對裝置(#291;UI 測試替身:這支 iPhone 與另一支唯讀的 iPad):
-        // 滑動別支裝置「撤銷」→ 確認後從列表消失;這支裝置沒有撤銷動作,滑動是「移除主機」。
+        // 聊天返回後,主機首頁主機服務區裡展開的已配對裝置(#291、#742;UI 測試替身:這支 iPhone 與另一支唯讀的 iPad):
+        // 滑動別支裝置「撤銷」→ 確認後從列表消失;這支裝置沒有撤銷動作,也沒有移除主機。
         app.navigationBars.buttons.element(boundBy: 0).tap()
         openPairedDevices(app)
 
@@ -87,27 +87,19 @@ final class SendWhenDoneUITests: XCTestCase {
 
         XCTAssertTrue(otherDevice.waitUntilGone(timeout: 10), "撤銷後還在列表")
 
-        // 「這支裝置」滑動是「移除主機」:在那一列上跳出移除主機的確認(撤銷自己沿用移除主機流程)。
+        // 移除主機只剩首頁最底的一個入口(#742):這支裝置那一列滑動沒有「移除主機」。
         XCTAssertTrue(app.scrollIntoView(thisDevice, timeout: 10), "撤銷後找不到這支裝置")
         thisDevice.swipeLeft()
-        let remove = app.buttons["pairedDevices.removeHost"]
-        XCTAssertTrue(remove.waitUntilExists(timeout: 5), "這支裝置沒有移除主機")
-        remove.tap()
-        let removeConfirm = app.buttons["hosts.delete.confirm"].firstMatch
-        XCTAssertTrue(removeConfirm.waitUntilExists(timeout: 5), "沒有移除主機的確認")
-        // 系統的確認對話框錨定在那一列,沒有 Cancel 鈕:點外面(系統的收起區域)取消,不移除、留在這一頁。
-        app.otherElements["PopoverDismissRegion"].firstMatch.tap()
-        XCTAssertTrue(removeConfirm.waitUntilGone(timeout: 5), "取消後確認沒有收起")
-        XCTAssertTrue(thisDevice.exists, "取消後離開了已配對裝置頁")
+        XCTAssertFalse(app.buttons["pairedDevices.removeHost"].waitUntilExists(timeout: 2), "已配對裝置不該再有移除主機")
     }
+
     @MainActor
     private func openPairedDevices(_ app: XCUIApplication) {
         app.openHostsTab()
-        // 已配對裝置在主機 tab 總頁的主機服務區塊下,點進去是「已配對裝置」子頁(#392)。
-        let link = app.buttons["hosts.pairedDevices"].firstMatch
-        XCTAssertTrue(app.scrollIntoView(link, timeout: 10), "主機 tab 沒有已配對裝置")
+        // 已配對裝置在主機首頁「主機服務」區裡,展開才列出(#742,不開子頁)。
+        let link = app.element("hosts.pairedDevices")
+        XCTAssertTrue(app.scrollIntoView(link, search: .down, limit: 12, timeout: 10), "主機 tab 沒有已配對裝置")
         link.tap()
-        XCTAssertTrue(app.element("hosts.pairedDevices.page").waitUntilExists(timeout: 5), "沒有開啟已配對裝置")
     }
 
 }

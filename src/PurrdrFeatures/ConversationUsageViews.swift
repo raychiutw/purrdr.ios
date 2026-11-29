@@ -55,7 +55,7 @@ struct UsageRingView: View {
     }
 }
 
-/// 用量內容(#513):「這個聊天」的 Context、「方案用量 · 主機名」的目前工作階段與每週、更新時間。
+/// 用量內容(#513、#743):「這個聊天」的 Context(進度條卡片)、「方案用量 · 主機名」的用量圓環卡(`UsageRingCard`,一個週期一張)、更新時間。
 /// 輸出系統 `Section`(標題、列、註腳都是系統的,#627),放進面板的 `List`;進度條自畫(系統不能指定軌道色)。
 /// 不含 NavigationStack、關閉與重新整理(由面板的 toolbar 放),面板(`ConversationPanelView`)用。
 struct UsageContentView: View {
@@ -126,14 +126,13 @@ struct UsageContentView: View {
     private func entryContent(_ entry: UsageSectionModel.Entry, section: UsageSectionModel) -> some View {
         switch entry.state {
         case .rows:
+            // 方案用量一律是圓環卡(#743),與主機頁用量區同一個元件;週期順序固定。
             ForEach(entry.rows) { row in
-                let source: UsageSummary.Source = row.period == .week ? .weekly : .currentSession
-                UsageCard(
-                    title: Text(verbatim: source.name),
-                    value: display == .used ? Text("\(row.percent)% used") : Text("\(row.percent)% left"),
-                    fraction: row.fraction, tint: AnyShapeStyle(AccessibleColors.planUsage(row.level).color),
-                    detail: row.resetsAt.map { Text("Resets \($0, format: PlanUsageRingView.resetFormat($0))") },
-                    identifier: "usage.sheet.\(row.period.accessibilityKey)")
+                UsageRingCard(
+                    content: UsageRingCardContent(
+                        agentName: entry.agent.planUsageName, agentKey: entry.agent.planUsageKey, row: row, display: display)
+                )
+                .accessibilityIdentifier("usage.sheet.\(row.period.accessibilityKey)")
             }
         case .loading:
             note(Text("Loading plan usage…"), identifier: "usage.sheet.loading")

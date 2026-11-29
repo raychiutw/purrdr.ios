@@ -20,6 +20,8 @@ struct HostMemberEnvironment {
     var trafficMeter: @MainActor () -> TrafficMeter? = { nil }
     /// 新增聊天／續接的步驟耗時(#635)。
     var operationTimings: @MainActor () -> OperationTimingSink? = { nil }
+    /// 診斷事件的入口(讀對話失敗、作答結果;Console 與操作記錄)。
+    var diagnosticEvents: @MainActor () -> DiagnosticEvents = { .discarding }
     var undoSendSeconds: @MainActor () -> Int = { 0 }
     var publicModelCatalog: (any PublicModelCatalogFetching)?
     var reviewPrompt: @MainActor () -> ReviewPrompt? = { nil }
@@ -82,6 +84,8 @@ package final class HostMember {
     /// 這台主機的能力組(adapter 交出,含每項沒有的原因)。
     let capabilities: HostCapabilities
     let environment: HostMemberEnvironment
+    /// 這台主機的狀態(配對、版本、唯讀;#669):由主機清單建立、存檔重建成員時沿用同一份。
+    let state: HostState
     /// 這台主機提供主機主題、You should know、Codex 啟動器(#730;HTTPS 主機沒有主機通道,不提供)。
     var offersMachineSettings: Bool { capabilities.machineSettings.value != nil }
     /// 主機頁的 Codex 啟動器(#274):每台主機一份,成員重建(主機設定改了、刪除)時一起丟掉。
@@ -90,9 +94,10 @@ package final class HostMember {
     /// 成員只依能力組建立畫面 model(#563):不看連線方式。
     init(
         host: HostSelection, hostID: String, capabilities: HostCapabilities, preferences: any ChatPreferencesStore, push pushService: PushService?,
-        environment: HostMemberEnvironment = .inert
+        environment: HostMemberEnvironment = .inert, state: HostState = HostState()
     ) {
         self.host = host
+        self.state = state
         self.environment = environment
         let channel = capabilities.channel
         self.channel = channel

@@ -73,6 +73,20 @@ app 端行為(升級時,#414):
 
 **回滾**:D1 migration 不能 down。出問題時 `npx wrangler d1 time-travel restore purrdr --bookmark=<3B.1 的 bookmark>`,再 `npx wrangler rollback` 退回上一版 Worker;還原會丟掉套用後新登入與新訂閱,要在新版 app 發版前決定。新版 app 發出後不能只退後台(舊版 app 讀不了新契約)。
 
+## 3C. 0.55.0 上線順序(#704、#710;ADR-0016、ADR-0017)
+
+0.55.0 的通知種類由後台清單決定(`GET /v1/push-kinds`),主機服務與外掛要送新欄位,所以**預定順序**是:**後台 → 主機服務與外掛 → app**。後台先上,舊版 app 才不會遇到新契約;app 最後發,新版才讀得到種類清單與新事件。遷移與部署由使用者本人執行,app 端不對線上後台做任何寫入。以下驗證指令都不含金鑰:`<存取權杖>` 是登入後的會員存取權杖,自己從登入回應取得,不要寫進文件或留言。
+
+**實際發生的順序(如實記錄,不是預定順序):** 0.55.0 的 app 比後台與主機服務**先**上了 TestFlight。使用者 2026-11-29 回報後台與主機服務現已上線;這份清單的作者無法獨立驗證(沒有後台與主機的存取權),所以下面第 1、2 步的「使用者回報」欄只是轉述,**不是驗證結果**。在後台與主機服務上線之前,TestFlight 上的 0.55.0 讀不到種類清單、主機服務與外掛的新事件也送不出來,那段期間的行為沒有人驗過。之後發版要照預定順序,先確認前一步驗證通過再做下一步。
+
+| # | 步驟 | 驗證方式 | 誰做 | 狀態 |
+|---|---|---|---|---|
+| 3C.1 | **後台**:套用 0.55.0 的 D1 migration(`npx wrangler d1 migrations apply purrdr --remote`,先記下 `npx wrangler d1 time-travel info purrdr` 的 bookmark 供回滾)再 `npx wrangler deploy`(`raychiutw/purrdr.server`) | `npx wrangler d1 migrations list purrdr --remote` 列出的都已套用;`curl -s -H 'Authorization: Bearer <存取權杖>' https://purrdr-backend.lean-lean.workers.dev/v1/push-kinds` 回 200,JSON 的 `kinds` 含 `blocked`、`done`、`queue_paused`、`daily_limit_reached`,每項有 `name`、`description`、`transports`、`minServiceVersion`、`order`;不帶權杖回 401 | 使用者 | 使用者 2026-11-29 回報已上線(未獨立驗證) |
+| 3C.2 | **主機服務與外掛**:purrdr.host 的主機服務 0.16.0 起支援新種類(發行時已到 0.17.0,目前最新是 0.18.0);主機外掛 0.3.0(完成帶工作秒數、方案用量 80%/95% 推播)。在每台測試主機更新主機服務(`purrdr-host-service update`),外掛由 app 的通知開關重新安裝 | 主機服務:`gh release view host-service-v0.17.0 --repo raychiutw/purrdr.host` 與 `gh release list --repo raychiutw/purrdr.host --limit 3` 確認 Release 存在且標 Latest;app 主機清單列顯示的主機服務版本不低於 0.16.0(沒有更新提示)。外掛:`curl -s https://raw.githubusercontent.com/raychiutw/purrdr.host/master/host-plugin/herdr-plugin.toml \| grep '^version'` 印 `version = "0.3.0"`(來源版本);主機上實際裝的版本以 app 通知頁該主機的種類是否可開(外掛太舊會停用並說明)判斷 | 使用者 | 使用者 2026-11-29 回報已上線(未獨立驗證) |
+| 3C.3 | **app**:0.55.0(遞增版本號與 CHANGELOG 的發版 PR,合併進 `master` 觸發 TestFlight) | TestFlight 內部測試登入後,主機 tab 首頁(0.55.1 起;0.55.0 在帳號頁「通知」)的「主機通知」→「Notification Types」列出後台清單的全部種類(名稱與說明來自後台);SSH 主機上只給 HTTPS 的種類(`queue_paused`)停用並顯示原因;「通知裝置」頁列出這支裝置。UI 日常組 `DailySmokeUITests.testPlusMemberAccount` 以假後台涵蓋同一條路徑(#710) | 使用者 | 已上 TestFlight(順序早於 3C.1、3C.2,見上) |
+
+**回滾**:後台照 3B 的回滾(`d1 time-travel restore` 與 `wrangler rollback`)。app 已發出後不要只退後台(舊版 app 讀不了新契約)。主機服務與外掛的回滾方式在 purrdr.host 的說明,這裡沒有驗證過。
+
 ## 3A. 主機服務發行(#198)
 
 主機服務與它的 Release workflow 已搬到公開 repo `raychiutw/purrdr.host`(`host-service-release.yml`,GitHub environment `release`);以下步驟都在那個 repo 做。目前 macOS 執行檔只以 Developer ID 簽章、**不公證**(environment `release` 沒有 App Store Connect API key 時只簽章)。
@@ -100,7 +114,7 @@ app 端行為(升級時,#414):
 | # | 步驟 | 誰做 | 狀態 |
 |---|---|---|---|
 | 5.1 | 依 `review-notes.md`「送審前的前提」逐項確認(後台、商品、通知網址、網站、信箱) | 主 session | ⬜ |
-| 5.2 | 以送審 build 在模擬器手動走一遍 Demo,核對 `review-notes.md` 的 Demo 描述(#36 驗收條件) | 主 session | ⬜ |
+| 5.2 | 以送審 build 在模擬器手動走一遍 Demo,核對 `review-notes.md` 的 Demo 描述(#36 驗收條件)。Demo 入口只有兩處(#741):導覽頁的文字連結「Start Demo Mode」、帳號與設定「General」第一列的「Demo Mode」開關;進去後每個 tab 都有「Demo Mode · End Demo」膠囊,iPhone 與 iPad 都要看過膠囊位置(浮動 tab 膠囊上方) | 主 session | ⬜ |
 | 5.3 | Sandbox 帳號在 TestFlight build 實測：登入、試用購買、恢復購買、兌換 Offer Code、刪除會員 | 主 session | ⬜ |
 | 5.4 | 版本頁勾選兩個訂閱商品一起送審，提交(**目前 Purrdr Plus 編譯開關在 Release 是關閉的,第一版不附訂閱商品,略過 5.3 的購買項目與本列**) | 主 session | ⬜ |
 | 5.5 | **Purrdr Plus 編譯開關(#676)**:`PURRDR_PLUS_ENABLED`(app target 的 build setting,經 Info.plist `PurrdrPlusEnabled` 進 app)Release = NO、Debug = YES;`scripts/plus-enabled.sh Release` 要印出 `NO`(CI 守門:`.github/workflows/ci.yml` 的 `plus-flag` job,Release 若不是 NO 就失敗;上架版畫面由 `DailySmokeUITests.testStoreBuildAccount` 以 `-uiTestingPlusOff` 模擬驗收)。**目前狀態:關閉**,TestFlight 與 App Store 是同一個 Release build | 本 repo | ✅ |

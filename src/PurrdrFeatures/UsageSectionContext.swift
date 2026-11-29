@@ -1,0 +1,48 @@
+import PurrdrAgentFeatures
+import PurrdrCore
+import SwiftUI
+
+/// 用量區的環境(#389):面板與主機 tab 取得用量區 model 與「啟用用量顯示」導向的同意流程。
+/// 由 `TopNavigationView` 依 `HostsModel` 設定;沒設定(預覽)時不顯示用量區。
+struct UsageSectionContext {
+    var display: UsageDisplaySetting
+    var section: @MainActor (HostSelection, [AgentID], Bool) -> UsageSectionModel
+    var planUsage: @MainActor (HostSelection, AgentID?) -> PlanUsageModel
+}
+
+extension EnvironmentValues {
+    @Entry var usageSections: UsageSectionContext?
+    /// 對話所在的主機(面板的用量區用)。
+    @Entry var usageHost: HostSelection?
+}
+
+extension UsageSectionContext {
+    init(hosts: HostsModel) {
+        self.init(
+            display: hosts.usageDisplay,
+            section: { hosts.member(for: $0).usageSection(agents: $1, detectsInstallation: $2) },
+            planUsage: { hosts.screens.planUsage(host: $0, agent: $1) })
+    }
+}
+
+extension AgentID {
+    /// 用量條上的短名稱(Claude · 5 小時)。
+    package var planUsageShortName: String {
+        AgentHostCapabilities.planUsageAgents.contains(self) ? planUsageCopy.shortName : planUsageName
+    }
+
+    /// 聊天 Agent 種類(herdr 回報的 `kind`)對應的用量 Agent;沒有方案用量的種類不顯示用量區。
+    static func planUsageAgent(agentKind: String?) -> AgentID? {
+        let agent = agentKind.map(AgentID.init(herdrName:))
+        return agent.flatMap { AgentHostCapabilities.planUsageAgents.contains($0) ? $0 : nil }
+    }
+}
+
+extension PlanUsage.Period.Kind {
+    var accessibilityKey: String {
+        switch self {
+        case .fiveHour: "fiveHour"
+        case .week: "week"
+        }
+    }
+}

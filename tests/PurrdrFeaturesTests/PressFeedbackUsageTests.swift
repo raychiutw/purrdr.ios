@@ -12,12 +12,9 @@ struct PressFeedbackUsageTests {
 
     @Test("盤點的畫面用共用按壓樣式，不留沒有按壓態的 .plain", arguments: inventoriedFiles)
     func inventoriedScreenUsesPressableStyle(fileName: String) throws {
-        let fileURL = URL(filePath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appending(path: "src/PurrdrFeatures/\(fileName)")
-        let source = try String(contentsOf: fileURL, encoding: .utf8)
-        #expect(!source.contains(".buttonStyle(.plain)"), "\(fileName) 還有 .buttonStyle(.plain)")
-        #expect(source.contains(".buttonStyle(.pressable"), "\(fileName) 沒有套用共用按壓樣式")
+        let file = try SourceScan.file(fileName)
+        #expect(!file.contains(".buttonStyle(.plain)"), "\(fileName) 還有 .buttonStyle(.plain)")
+        #expect(file.contains(".buttonStyle(.pressable*"), "\(fileName) 沒有套用共用按壓樣式")
     }
 
     /// 只用系統按壓樣式的畫面：Spaces 群組標頭是 List 的系統按鈕樣式，大標題下的檢視切換是分段控制(#244)。
@@ -25,10 +22,6 @@ struct PressFeedbackUsageTests {
 
     @Test("用系統按壓樣式的畫面也不留沒有按壓態的 .plain", arguments: systemStyledFiles)
     func systemStyledScreenHasNoPlainButton(fileName: String) throws {
-        let fileURL = URL(filePath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appending(path: "src/PurrdrFeatures/\(fileName)")
-        let source = try String(contentsOf: fileURL, encoding: .utf8)
-        #expect(!source.contains(".buttonStyle(.plain)"), "\(fileName) 還有 .buttonStyle(.plain)")
+        #expect(!(try SourceScan.file(fileName)).contains(".buttonStyle(.plain)"), "\(fileName) 還有 .buttonStyle(.plain)")
     }
 }

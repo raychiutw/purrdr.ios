@@ -95,7 +95,7 @@ public struct SSHHostConnection: HostConnection {
     }
 
     /// 記耗時的 herdr 請求：新增聊天／續接與關閉會用到的(#635)。
-    static let timedMethods: Set<String> = ["workspace.create", "tab.create", "agent.start", "agent.get", "agent.prompt", "tab.close", "workspace.close"]
+    static let timedMethods: Set<String> = ["workspace.create", "tab.create", "agent.start", "agent.get", "agent.prompt", "pane.send_keys", "pane.send_text", "pane.read", "tab.close", "workspace.close"]
 
     private struct MethodEnvelope: Decodable { var method: String? }
 

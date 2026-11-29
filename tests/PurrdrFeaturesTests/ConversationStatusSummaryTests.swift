@@ -97,7 +97,6 @@ struct ConversationStatusSummaryTests {
         let summary = Self.summary(progress: progress)
 
         #expect(summary.header.progressText == "62%")
-        #expect(!summary.header.subtitle.contains("Todo"))
         #expect(summary.sheet.progress.todos.count == 2)
     }
 
@@ -119,12 +118,13 @@ struct ConversationStatusSummaryTests {
         #expect(working.working?.runningBackgroundAgents == 1)
     }
 
-    @Test("離線：沒有離線橫幅(背景自動重連)，頂列狀態是離線;斷線前在工作也不帶說明")
-    func offlineHasNoBanner() {
+    @Test("離線:橫幅是重新連線中(頂端沒有副標題,#739),頂列狀態是離線;連線正常沒有橫幅")
+    func offlineShowsReconnectingBanner() {
         let summary = Self.summary(isOffline: true, banner: .offline)
 
         #expect(summary.header.status == .offline)
-        #expect(summary.banner == nil)
+        #expect(summary.banner == .reconnecting)
+        #expect(Self.summary(isOffline: false).banner == nil)
     }
 
     @Test("離線＋對話紀錄問題：顯示對話紀錄橫幅")
@@ -134,9 +134,9 @@ struct ConversationStatusSummaryTests {
         #expect(summary.banner == .transcript(.readFailed))
     }
 
-    @Test("離線＋唯讀：顯示唯讀橫幅")
-    func offlineStillShowsReadOnlyBanner() {
-        #expect(Self.summary(isOffline: true, banner: .offline, isReadOnly: true).banner == .readOnly)
+    @Test("離線＋唯讀：重新連線優先(連上之後才談唯讀)")
+    func offlineBeatsReadOnlyBanner() {
+        #expect(Self.summary(isOffline: true, banner: .offline, isReadOnly: true).banner == .reconnecting)
     }
 
     @Test("對話紀錄讀取問題用同一條橫幅")

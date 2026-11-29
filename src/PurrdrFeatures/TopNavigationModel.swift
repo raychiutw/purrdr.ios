@@ -48,8 +48,6 @@ public final class TopNavigationModel {
     public var pendingHostImport: URL?
     /// 等著開編輯頁的主機(點了主機服務通知,#293)。主機 tab 出現時推入它的編輯器，之後清掉。
     public var pendingHostEditor: UUID?
-    /// 點了方案用量通知(#707)時預選的 Agent;`planUsage` sheet 開著時有意義。
-    public var planUsageAgent: AgentID?
     /// 等著開新增主機引導(Agent 列表沒有主機時的「新增主機」,#332)。主機 tab 出現時推入，之後清掉。
     public var pendingAddHost = false
 
@@ -206,11 +204,37 @@ public final class TopNavigationModel {
         sheet = .welcome
     }
 
-    /// 歡迎頁的「Try the Demo」:進入 Demo 主機(空列表時才看得到)並回到聊天 tab。
-    public func welcomeTryDemo(hosts: HostsModel) {
-        hosts.enterDemo()
-        tab = .chats
+    /// 開啟 Demo 模式(歡迎頁的「Start Demo Mode」、帳號與設定的開關確認後):只剩範例主機,回到聊天列表。
+    public func startDemoMode(hosts: HostsModel) {
+        hosts.enterDemoMode()
+        resetChats()
         sheet = nil
+    }
+
+    /// 結束 Demo 模式(確認後):有已存主機回聊天列表,沒有回首次導覽頁。
+    public func endDemoMode(hosts: HostsModel) {
+        switch hosts.exitDemoMode() {
+        case .chats:
+            resetChats()
+            sheet = nil
+        case .welcome:
+            resetChats()
+            showWelcome()
+        }
+    }
+
+    /// 結束 Demo 的所有路徑(退出膠囊、帳號開關、Demo 中儲存自己的主機)都要清聊天選取與路徑:
+    /// 訂閱主機的結束事件,不依賴呼叫端記得走 `endDemoMode`。
+    public func observeDemoExit(of hosts: HostsModel) {
+        hosts.addDemoExitObserver(owner: self) { [weak self] in self?.resetChats() }
+    }
+
+    /// 回到聊天 tab 的列表(關掉範例或真實主機的聊天,選取清掉)。
+    private func resetChats() {
+        tab = .chats
+        chatsPath = []
+        selectedChat = nil
+        isNewChatOpen = false
     }
 
     /// 歡迎頁的「新增主機」:收起歡迎頁、選主機 tab 並直接進新增主機引導(#332:各入口都走引導)。
@@ -243,9 +267,6 @@ public final class TopNavigationModel {
         case .hostEditor(let id): openHostEditor(id)
         case .accountNotifications: sheet = .member
         case .hostPage(let id): openHostEditor(id)
-        case .planUsage(let agent):
-            planUsageAgent = agent
-            sheet = .planUsage
         case nil: break
         }
     }
@@ -359,8 +380,6 @@ public enum TopLevelSheet: String, Identifiable, Sendable {
     case member
     /// Purrdr Plus 的付費牆與訂閱摘要(#28)。
     case plus
-    /// 方案用量頁(點「方案用量快用完」推播,#707)。
-    case planUsage
     /// 第一次開啟的歡迎頁(#34)。
     case welcome
 

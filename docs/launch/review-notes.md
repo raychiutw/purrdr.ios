@@ -13,7 +13,7 @@ App Store Connect → 版本 → App 審查資訊 →「備註」(上限 4,000 �
 Purrdr is a client for herdr, an open-source tool that runs AI coding agents (such as Claude Code and Codex) on the user's own computer. The app connects directly to that computer over SSH (Tailscale SSH or OpenSSH), or over HTTPS inside the user's Tailscale network through the free, open-source Purrdr host service the user installs on that computer (https://raychiutw.github.io/purrdr/host-service/), to read agent conversations, answer agent questions, and open a terminal. It needs the user's own computer running herdr, so we built a Demo host into the app for review. The Demo host is simulated entirely inside the app: it connects to nothing, and the same Demo ships in the release build.
 
 HOW TO OPEN THE DEMO
-On first launch a Welcome screen appears. Tap "Try the Demo". (If you dismissed it: ⋯ > Settings > Show Welcome, or pick "Demo" in the host menu at the top of the list.) With no hosts added, the Demo host is selected automatically.
+On first launch a Welcome screen appears. Tap "Start Demo Mode" (the text link under "Add Host"). If you dismissed it: tap the account button at the top right, then turn on "Demo Mode" (the first row under General), or tap "Show Welcome" there. While Demo Mode is on, only the sample hosts are shown, and a "Demo Mode · End Demo" button floats above the tab bar on every tab; tap it and confirm to leave Demo Mode (the same switch in the account screen also ends it).
 
 WHAT YOU CAN TRY ON THE DEMO HOST
 1. Agent list: the Demo host has three workspaces. "weather-app" (Claude Code) needs you, "notes" (Codex) is working, "ledger" (Claude Code) is done.
@@ -24,7 +24,7 @@ WHAT YOU CAN TRY ON THE DEMO HOST
 6. Shell commands: in "ledger", send "!git status"; the chat shows the command and a sample output block.
 7. Live work: open "notes" to see the Codex agent writing in real time; stopping it (Esc) makes it done.
 8. Terminal: in a chat, tap the terminal button to open a terminal (an echo shell, prompt "demo@purrdr"). ⋯ > Login Shell and ⋯ > Files also work on the Demo host.
-9. Several computers: the same list also shows two simulated sample hosts. "Studio Mac" has the same sample agents, labeled with its name; "Build Box" is always offline, so the bottom of the list shows "Build Box: …" with Try Again. They are part of the Demo, not saved hosts: they are not listed in ⋯ > Hosts and disappear once you add your own host.
+9. Several computers: the same list also shows two simulated sample hosts. "Studio Mac" has the same sample agents, labeled with its name; "Build Box" is always offline, so the bottom of the list shows "Build Box: …" with Try Again. They are part of Demo Mode, not saved hosts: they are not listed as your hosts, and they go away when you end Demo Mode.
 Things the Demo host cannot do, by design: start new chats or create workspaces (it shows "The Demo host can't start new chats. Add your own host to try this."), and send notifications.
 
 WHY A REAL HOST IS NEEDED
@@ -33,7 +33,7 @@ Everything except the Demo talks to the user's own computer over SSH or the host
 PURRDR PLUS (AUTO-RENEWABLE SUBSCRIPTION)
 Purrdr Plus adds notifications when an agent needs you and host-list sync between devices. Chat, the terminal, and the Demo are free and never require an account or subscription.
 To test: ⋯ > Purrdr Plus. Tap "Sign In to Subscribe" and use Sign in with Apple (Google sign-in is also offered) with your sandbox Apple Account; a member account is created on the spot. Then choose Monthly (US$4.99) or Yearly (US$39.99), each with a 2-week free trial. "Restore Purchases" and "Redeem Code" are on the same screen. Terms of Use (Apple standard EULA) and the Privacy Policy are linked at the bottom of the paywall.
-After subscribing, the subscription status appears on the Purrdr Plus and ⋯ > Member screens. The notification toggle (⋯ > Settings) needs a real host, because it installs a small plugin on that computer; on the Demo host it explains "Choose your own host first. The demo host can't send notifications."
+After subscribing, the subscription status appears on the Purrdr Plus and ⋯ > Member screens. The notification toggle (Hosts tab > host notifications) needs a real host, because it installs a small plugin on that host; on the Demo host it explains "Choose your own host first. The demo host can't send notifications."
 Account deletion: ⋯ > Member > Delete Member
 
 Contact: lean.lean@gmail.com
@@ -43,11 +43,12 @@ Contact: lean.lean@gmail.com
 
 | 備註內容 | 依據(送審前逐項確認) |
 |---|---|
-| 第一次開啟出現歡迎頁，有「Try the Demo」 | `WelcomeView`(`welcome.demo`)、`TopNavigationModel.launched(welcome:)`;UI 測試 `DailySmokeUITests.testWelcomeNoHostsGuideAndDemo` |
-| 設定頁「Show Welcome」可再看 | `SettingsView`(`settings.welcome`) |
-| 沒有主機時自動選 Demo | `HostsModel.validSelection`(沒有已存主機回 `.demo`)、`rebuildMembers` |
+| 第一次開啟出現歡迎頁，「Add Host」是主按鈕、下面有文字連結「Start Demo Mode」 | `WelcomeView`(`welcome.addHost`、`welcome.demo`)、`TopNavigationModel.launched(welcome:)`;UI 測試 `DailySmokeUITests.testWelcomeNoHostsGuideAndDemo`、`DemoModeUITests` |
+| 帳號與設定「General」第一列「Demo Mode」開關(開啟前確認;Demo 中保持開啟,關閉要確認);「Show Welcome」可再看 | `DemoModeSettingsSection`(`settings.demoMode`)、`SettingsView`(`settings.welcome`);`DemoModeUITests.testAccountSwitchAsksBeforeStartingAndEnding` |
+| Demo Mode 中只有範例主機,每個 tab 都有「Demo Mode · End Demo」膠囊(浮動 tab 膠囊上方),確認後結束;沒有已存主機時結束回導覽頁 | `HostsModel.isDemoMode`、`DemoExitAccessory`(`demo.exit`,系統 `tabViewBottomAccessory`)、`TopNavigationModel.endDemoMode`;`DemoModeTests`、`DemoModeUITests` |
+| 沒有已存主機時不會自動出現範例主機(空狀態只有「Add Host」) | `HostsModel.hasNoHostToShow`、`AgentListView`;`DemoEntryScanTests` |
 | 三個 workspace:weather-app 需要你、notes 工作中(Codex)、ledger 完成 | `AGENTS.md`「Demo 主機」;`src/PurrdrDemo/DemoAnswers.swift` 開頭說明;截圖 01 |
-| 示範主機:Studio Mac(同樣的範例 Agent、列標示主機名)與一律連不上的 Build Box(列表下方「Build Box: …」與 Try Again);不在主機清單，新增自己的主機後消失 | `PurrdrApp.demoCompanions`、`HostsModel`(`DemoCompanionHost`、`rebuildMembers`)、`DemoUnreachableChannel`;`HostsModelTests.demoShowsCompanionHosts`、`MultiHostUITests.testDemoShowsCompanionHosts`;截圖 09 |
+| 示範主機:Studio Mac(同樣的範例 Agent、列標示主機名)與一律連不上的 Build Box(列表下方「Build Box: …」與 Try Again);不在主機清單，結束 Demo Mode 後消失 | `HostsModel(demoCompanions:)`、`HostsModel`(`DemoCompanionHost`、`rebuildMembers`)、`DemoUnreachableChannel`;`HostsModelTests.demoShowsCompanionHosts`、`MultiHostUITests.testDemoShowsCompanionHosts`;截圖 09 |
 | weather-app 的 Bash 權限提示「Do you want to proceed?」,回答後完成 | `DemoAnswers`(`w2:p1` `.bashPermission`);截圖 02 |
 | 送任何訊息會收到「這是 Demo 主機」的固定回覆 | `DemoTranscripts.reply(to:number:at:)` |
 | subagent 卡「Check how the widget refreshes」 | `DemoTranscripts`(`subagentMeta`);截圖 03 |
@@ -56,7 +57,7 @@ Contact: lean.lean@gmail.com
 | `!git status` 顯示 shell 區塊 | `DemoTranscripts.reply`(`!` 開頭);截圖 07 |
 | notes 即時預覽，Esc 停止後完成 | `DemoAnswers`(`w3:p1`);`AGENTS.md` |
 | 終端機(回顯 shell、`demo@purrdr`)、Login Shell、Files | 截圖 08;`DemoFolders` |
-| Demo 不能開新聊天／建 workspace、不能推播 | `NewChatModel`(「The Demo host can’t start new chats…」)、`DemoHost.unsupportedMessage`、`HostPushSection`(`HostPushSupport.demoHost`:「The demo host can’t send notifications.」) |
+| Demo 不能開新聊天／建 workspace、不能推播 | `NewChatModel`(「The Demo host can’t start new chats…」)、`DemoHost.unsupportedMessage`、`HostPushRow`(`HostPushSupport.demoHost`:「The demo host can’t send notifications.」) |
 | 訂閱要先登入;Sign in with Apple 與 Google | `PlusView`(`Sign In to Subscribe`)、`MemberView` |
 | 價格、試用 | `src/App/Purrdr.storekit`、`subscriptions.md`(`StoreKitConfigurationTests` 檢查) |
 | 付費牆底部有使用條款與隱私權政策 | `PlusView`(`plus.terms`、`plus.privacy`),`PurrdrLinks` |

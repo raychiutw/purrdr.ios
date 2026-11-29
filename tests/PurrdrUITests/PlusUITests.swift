@@ -72,6 +72,13 @@ final class PlusUITests: XCTestCase {
         app.scrollIntoView(benefits, search: .up)
         XCTAssertTrue(benefits.waitUntilExists(timeout: 15), "沒有每期內容(\(size))")
         XCTAssertTrue(benefits.label.contains("agent needs you"), benefits.label)
+        // 主機同步是 Plus 的付費功能,付費牆要如實列出(App Store 3.1.2);只是說明,不是按鈕或開關。
+        let hostSync = app.descendants(matching: .any)["plus.feature.hostSync"].firstMatch
+        app.scrollIntoView(hostSync, search: .down)
+        XCTAssertTrue(hostSync.exists, "付費牆沒有主機同步說明(\(size))")
+        XCTAssertTrue(hostSync.label.contains("Sync your hosts between your devices"), hostSync.label)
+        XCTAssertFalse(hostSync.label.contains("Turn it on"), "未訂閱不該說到主機分頁開啟:\(hostSync.label)")
+        XCTAssertFalse(hostSync.buttons.firstMatch.exists || app.switches["plus.feature.hostSync"].exists, "主機同步說明列不該可操作(\(size))")
 
         let monthly = app.descendants(matching: .any)[Self.monthly].firstMatch
         app.scrollIntoView(monthly, search: .down)
@@ -103,11 +110,10 @@ final class PlusUITests: XCTestCase {
     }
 
     /// 已訂閱(#323):方案區塊有「管理訂閱」,「你的 Plus 包含」逐項帶目前狀態,點了到帳號頁;不再只有一張卡片。
-    /// 通知列尾是 Off 必須在開通知之前驗,所以通知頁的測試通知放在推入通知頁之後(`-uiTestingPushTestFails` 只改測試通知的結果):
-    /// 測試通知的結果直接寫在列下方、不彈 alert(#625、#626),失敗是紅色三角說明(成功的說明文字由 PushModelTests 守)。
+    /// 通知列只顯示狀態(通知在主機 tab 的主機首頁設定,#742):點了不推頁。測試通知的頁內結果在 `PushSettingsUITests`。
     @MainActor
-    func testSubscribedPageListsFeaturesWithStatusAndTestNotificationResultIsInline() {
-        let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember, .seedHost, .uiTestingPushTestFails])
+    func testSubscribedPageListsFeaturesWithStatus() {
+        let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember, .seedHost])
         openPlus(in: app)
 
         XCTAssertTrue(app.buttons["plus.manage"].waitUntilExists(timeout: 15), "沒有管理訂閱")
@@ -119,6 +125,13 @@ final class PlusUITests: XCTestCase {
         }
         let notifications = app.descendants(matching: .any)["plus.feature.notifications"].firstMatch
         XCTAssertTrue(notifications.label.contains("Off"), "還沒開通知時列尾該是關閉:\(notifications.label)")
+        // 主機同步是純說明列:已訂閱說明到主機分頁開啟,沒有列尾狀態,點了不推入任何頁面、也沒有開關。
+        let hostSync = app.descendants(matching: .any)["plus.feature.hostSync"].firstMatch
+        XCTAssertTrue(hostSync.label.contains("Turn it on in the Hosts tab"), "已訂閱的主機同步說明不對:\(hostSync.label)")
+        XCTAssertFalse(app.switches["settings.hostSync"].exists || app.switches["hosts.sync"].exists, "Plus 頁不該有主機同步開關")
+        hostSync.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["plus.list"].firstMatch.waitUntilExists(timeout: 2), "點主機同步說明列不該離開 Plus 頁")
+        XCTAssertFalse(app.descendants(matching: .any)["sheet.account"].firstMatch.exists, "點主機同步說明列不該開帳號 sheet")
         // 直接開 Plus 頁(沒先開過帳號頁)列尾也要有通知裝置數:頁面自己讀清單。
         let devices = app.descendants(matching: .any)["plus.feature.devices"].firstMatch
         let devicesCount = NSPredicate(format: "label CONTAINS 'device'")
@@ -131,28 +144,12 @@ final class PlusUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["plus.redeem"].firstMatch.exists, "已訂閱不該有兌換代碼")
         XCTAssertTrue(app.scrollIntoView(notifications, search: .up, limit: 8), "捲不回通知功能列")
 
+        // 通知在主機 tab 的主機首頁設定(#742):Plus 頁的通知列只顯示狀態,點了不推入任何頁面,也沒有帳號頁的通知開關。
         notifications.tap()
-        // 往右 push 對應的頁面(#619),不換成帳號 sheet。
-        XCTAssertTrue(app.descendants(matching: .any)["account.notifications.page"].firstMatch.waitUntilExists(timeout: 10), "點功能列沒有推入通知頁")
+        XCTAssertFalse(app.descendants(matching: .any)["account.notifications.page"].firstMatch.waitUntilExists(timeout: 2), "通知列不該再推入通知頁")
+        XCTAssertFalse(app.switches["account.push.\(PushSettingsUITests.seededHost)"].exists, "Plus 頁不該有主機通知開關")
         XCTAssertFalse(app.descendants(matching: .any)["sheet.account"].firstMatch.exists, "點功能列不該換成帳號 sheet")
-        XCTAssertTrue(app.buttons["BackButton"].firstMatch.exists, "左上沒有返回鈕")
 
-        // 通知頁:開 Studio Mac 的開關(先確認安裝外掛),傳送測試通知,結果在頁內、不彈 alert。
-        let toggle = app.switches["account.push.\(PushSettingsUITests.seededHost)"]
-        XCTAssertTrue(toggle.waitUntilExists(timeout: 10), "沒有主機的通知開關")
-        toggle.tap()
-        let install = app.alerts.buttons["settings.push.install"].firstMatch
-        XCTAssertTrue(install.waitUntilExists(timeout: 10), "沒有先確認安裝外掛")
-        install.tap()
-        toggle.expectValue("Notifications On")
-        let test = app.buttons["account.push.\(PushSettingsUITests.seededHost).test"].firstMatch
-        XCTAssertTrue(test.waitUntilExists(timeout: 10), "開啟後沒有「Send Test Notification」")
-        test.tap()
-        let result = app.descendants(matching: .any)["account.push.\(PushSettingsUITests.seededHost).test.result"].firstMatch
-        XCTAssertTrue(result.waitUntilExists(timeout: 10), "測試通知沒有頁內結果")
-        XCTAssertFalse(app.alerts.firstMatch.exists, "測試通知結果不該彈 alert")
-
-        app.buttons["BackButton"].firstMatch.tap()
         let devices2 = app.descendants(matching: .any)["plus.feature.devices"].firstMatch
         XCTAssertTrue(app.scrollIntoView(devices2, search: .down, limit: 8), "返回後沒有回到 Plus 頁")
         devices2.tap()

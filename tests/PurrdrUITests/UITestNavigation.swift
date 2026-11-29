@@ -113,6 +113,23 @@ extension XCUIElement {
         tap()
     }
 
+    /// 把開關切到指定值(`"1"`／`"0"`):等開關出現、可點且位置穩定後,點開關本身(內層的 UISwitch),
+    /// 再等 value 真的改變;點完 value 沒變(轉場收尾、列在資料重整時被重建而吞掉這一點),
+    /// 以 value 為準再點,最多 `attempts` 次。已經是目標值就不點(不會把剛切好的又切回去)。
+    @MainActor
+    func setSwitch(to value: String, attempts: Int = 3, timeout: TimeInterval = 5) -> Bool {
+        guard waitUntilExistsAndSettled(timeout: timeout) else { return false }
+        for _ in 0..<attempts {
+            if (self.value as? String) == value { return true }
+            _ = waitUntilHittable(timeout: timeout)
+            waitUntilFrameStops()
+            let inner = switches.firstMatch
+            (inner.exists ? inner : self).tap()
+            if waitForValue(value, timeout: 2) { return true }
+        }
+        return (self.value as? String) == value
+    }
+
     /// 等 accessibility label 變成指定值。
     @MainActor
     func waitForLabel(_ label: String, timeout: TimeInterval) -> Bool {
@@ -220,13 +237,8 @@ extension XCUIApplication {
         scrollIntoView(target, in: element(sheetIdentifier), search: search, limit: limit, timeout: timeout)
     }
 
-    /// 聊天頂列右上的用量環(#618:標題是系統導覽列標題,沒有識別碼;以這顆鈕當「聊天畫面已出現」的錨點)。
+    /// 聊天頂列右上的用量環(#739:聊天頂端沒有標題;以這顆鈕當「聊天畫面已出現」的錨點)。
     var conversationBar: XCUIElement { buttons["conversation.usage"].firstMatch }
-
-    /// 聊天頂列的系統副標題(只有狀態文字):導覽列裡含指定文字的靜態文字。
-    func conversationSubtitle(containing text: String) -> XCUIElement {
-        navigationBars.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
-    }
 
     /// 從聊天列表(Spaces)點開某台主機某個 Agent 的聊天(Tab 列 `spaces.tab.<主機身分>/<tab>`,見 `chatRowID`;Demo 主機身分是 `demo`)。
     /// Tab 有多個 Pane(Demo 的 `w3`)時先開版面圖、再點 Agent 方塊。
@@ -278,15 +290,6 @@ extension XCUIApplication {
     func openAccountSheet(file: StaticString = #filePath, line: UInt = #line) {
         openAccount(file: file, line: line)
         XCTAssertTrue(element("sheet.account").waitUntilExists(timeout: 10), "沒有開出帳號頁", file: file, line: line)
-    }
-
-    /// 帳號頁捲到「Notifications」列並點開子頁(逐台主機的通知開關在那裡,#463)。
-    @MainActor
-    func openAccountNotifications(file: StaticString = #filePath, line: UInt = #line) {
-        let link = element("account.notifications")
-        XCTAssertTrue(scrollSheet("sheet.account", to: link, search: .down, timeout: 10), "帳號頁沒有通知入口", file: file, line: line)
-        link.tap()
-        XCTAssertTrue(element("account.notifications.page").waitUntilExists(timeout: 10), "沒有進到通知子頁", file: file, line: line)
     }
 
     /// 收起軟體鍵盤：點對話的空白處(輸入列沒有收起鍵盤鈕,#382),等鍵盤消失。沒有鍵盤時立刻返回
@@ -476,6 +479,17 @@ extension XCUIApplication {
     }
 
     /// 等終端機的標題或狀態含指定文字。
+    /// Demo 模式中,浮動 tab 膠囊上方的「Demo 模式 · 結束 Demo」膠囊(#741)。
+    var demoExitCapsule: XCUIElement { descendants(matching: .any)["demo.exit"].firstMatch }
+
+    /// 點結束膠囊並在確認對話框按「End Demo Mode」(#741)。
+    @MainActor
+    func endDemoMode(file: StaticString = #filePath, line: UInt = #line) {
+        demoExitCapsule.tapWhenReady(file: file, line: line)
+        XCTAssertTrue(alerts.firstMatch.waitUntilExists(timeout: 5), "結束 Demo 沒有先確認", file: file, line: line)
+        alerts.buttons["demo.exit.confirm"].firstMatch.tapWhenReady(file: file, line: line)
+    }
+
     @MainActor
     func waitForTerminalHeader(containing text: String, timeout: TimeInterval) -> Bool {
         UITestWait.until(timeout: timeout) { terminalHeader.contains(text) }

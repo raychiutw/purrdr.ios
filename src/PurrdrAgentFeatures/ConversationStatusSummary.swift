@@ -32,6 +32,8 @@ public struct ConversationStatusSummary: Equatable {
     public enum Banner: Equatable {
         /// 對話紀錄讀取問題(權限、失敗、不明確、被壓縮)。
         case transcript(ConversationModel.Banner)
+        /// 離線,背景自動重連(#739:頂端沒有副標題,這是離線唯一的視覺提示)。
+        case reconnecting
         /// 這支裝置是唯讀。
         case readOnly
         /// 主機服務版本不足，說明已是畫面文字。
@@ -42,7 +44,7 @@ public struct ConversationStatusSummary: Equatable {
     /// 工作中膠囊;不需要時是 `nil`。
     public var working: Working?
     public var sheet: Sheet
-    /// 目前橫幅，優先順序:對話紀錄 > 唯讀 > 主機服務版本。離線不顯示橫幅(#540):背景自動重連，頂列第二行說「重新連線中…」。
+    /// 目前橫幅，優先順序:對話紀錄 > 重新連線 > 唯讀 > 主機服務版本。離線與重新連線(#739):頂端沒有副標題，這裡說「Reconnecting…」;連線正常沒有。
     public var banner: Banner?
 
     public init(
@@ -60,6 +62,8 @@ public struct ConversationStatusSummary: Equatable {
         }
         if let banner, banner != .offline {
             self.banner = .transcript(banner)
+        } else if isOffline {
+            self.banner = .reconnecting
         } else if isReadOnly {
             self.banner = .readOnly
         } else if let hostServiceUpdateMessage {

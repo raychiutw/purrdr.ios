@@ -189,8 +189,8 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(open.waitUntilExists(timeout: 20), "別的聊天變成需要你後沒有橫幅")
             XCTAssertTrue(open.label.hasPrefix("notes"), "橫幅沒有寫出 notes:\(open.label)")
             open.tap()
-            let subtitle = app.conversationSubtitle(containing: "Needs You")
-            XCTAssertTrue(subtitle.waitUntilExists(timeout: 10), "點橫幅後沒有換成需要你的 notes 聊天(標題在這條流程裡是 Tab 名稱,看副標題的狀態)")
+            // 聊天頂端沒有標題(#739):橫幅已寫出 notes,這裡確認聊天畫面出現。
+            XCTAssertTrue(app.conversationBar.waitUntilExists(timeout: 10), "點橫幅後沒有開出 notes 聊天")
             XCTAssertTrue(app.element("needsYou.banner").waitUntilGone(timeout: 5), "已經在那個聊天,橫幅該消失")
         }
         step("返回後列表最上面有「需要你」段落") {
@@ -246,9 +246,10 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.buttons["files.row.ledger"].firstMatch.waitUntilExists(timeout: 10), "返回沒有回到第一層")
             app.openHostsTab()
             XCTAssertTrue(app.buttons["toolbar.account"].firstMatch.exists, "主機 tab 沒有帳號鈕")
-            // 沒有已存主機時主機 tab 是範例主機:只有範例狀態、登入 Shell 與「移除範例主機」(#392、#434)。
+            // Demo 模式中主機 tab 是範例主機:只有範例狀態與登入 Shell,沒有「移除範例主機」;結束只靠退出膠囊(#392、#434、#741)。
             XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 10), "主機 tab 沒有連線狀態")
-            XCTAssertTrue(app.buttons["hosts.demo.remove"].exists, "範例主機沒有「移除範例主機」")
+            XCTAssertFalse(app.buttons["hosts.demo.remove"].exists, "範例主機不該再有「移除範例主機」")
+            XCTAssertFalse(app.buttons["hosts.demo.addOwn"].exists, "範例主機頁不該有新增主機的入口")
             // 刻意偏離設計稿(#434):範例主機保留「登入 Shell」,App Review 用它開 Demo 的模擬終端機。
             XCTAssertTrue(app.overviewRow("hosts.tool.loginShell").exists, "範例主機沒有保留登入 Shell")
             app.openTab(.traffic)
@@ -319,15 +320,15 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertFalse(app.element("account.join.paywall").exists, "查無會員不該直接進加入流程")
             app.alerts["No Member Found"].buttons["member.notFound.join"].firstMatch.tap()
         }
-        step("加入會員:略過 Plus,通知照常可開,完成頁是會員已建立") {
+        step("加入會員:略過 Plus,第 3 步只說明到主機分頁開通知,完成頁是會員已建立") {
             // 上一步按了「加入」已在加入第 1 步(不再回選擇頁)。
             XCTAssertTrue(app.buttons["member.signIn.apple"].waitUntilExists(timeout: 5), "加入第 1 步沒有 Apple 註冊鈕")
-            XCTAssertEqual(app.staticTexts["member.entry.step"].label, "Step 1 of 4")
+            XCTAssertEqual(app.staticTexts["member.entry.step"].label, "Step 1 of 3")
             XCTAssertTrue(app.buttons["BackButton"].firstMatch.exists, "第 1 步左上應是系統返回")
             app.buttons["member.signIn.apple"].tap()
 
             XCTAssertTrue(app.element("account.join.paywall").waitUntilExists(timeout: 10), "建立會員後沒有進開通 Plus")
-            XCTAssertEqual(app.staticTexts["member.entry.step"].label, "Step 2 of 4")
+            XCTAssertEqual(app.staticTexts["member.entry.step"].label, "Step 2 of 3")
             XCTAssertFalse(app.buttons["BackButton"].firstMatch.isHittable, "第 2 步起左上不是返回")
             XCTAssertTrue(app.buttons["member.signIn.cancel"].exists, "第 2 步起左上應是關閉")
             app.buttons["account.join.secondary"].tap()
@@ -335,7 +336,10 @@ final class DailySmokeUITests: XCTestCase {
             // 通知不需要 Plus(#675):略過 Plus 後通知頁照常可用,不鎖定、不再要求開通 Plus。
             XCTAssertTrue(app.element("account.join.notifications").waitUntilExists(timeout: 5), "略過 Plus 後沒有可用的通知頁")
             XCTAssertFalse(app.element("account.join.notificationsLocked").exists, "略過 Plus 後通知不該鎖定")
-            XCTAssertEqual(app.staticTexts["member.entry.step"].label, "Step 3 of 4")
+            XCTAssertTrue(app.element("account.join.notificationsHint").exists, "第 3 步應說明到主機分頁開通知")
+            XCTAssertTrue(app.staticTexts["Open the Hosts tab and turn on notifications for each host there."].exists)
+            XCTAssertEqual(app.switches.count, 0, "加入流程不再逐台畫主機通知開關")
+            XCTAssertEqual(app.staticTexts["member.entry.step"].label, "Step 3 of 3")
             XCTAssertTrue(app.buttons["account.join.primary"].label.contains("Continue"))
             XCTAssertFalse(app.staticTexts["Notifications need Purrdr Plus. You chose to activate it later, so this step is skipped for now."].exists)
             app.buttons["account.join.secondary"].tap()
@@ -355,20 +359,17 @@ final class DailySmokeUITests: XCTestCase {
     @MainActor
     func testPlusMemberAccount() {
         let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember, .seedHost])
-        step("主機 tab 的通知有 Plus 時不鎖定,可進入開關頁") {
+        step("主機 tab 的通知開關在首頁(#742),有 Plus 時不鎖定") {
             app.openHostsTab()
-            let row = app.overviewRow("hosts.notifications")
-            XCTAssertTrue(row.exists, "有 Plus 時主機 tab 沒有可進入的通知")
+            let toggle = app.switches["hosts.notifications.toggle"]
+            XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 10, timeout: 10), "有 Plus 時主機首頁沒有通知開關")
             XCTAssertFalse(app.buttons["hosts.tool.notifications.locked"].exists, "有 Plus 不該鎖定通知")
-            row.tap()
-            XCTAssertTrue(app.element("hosts.notifications.page").waitUntilExists(timeout: 10), "沒有進到通知開關頁")
         }
         step("帳號頁與通知裝置") {
-            back(app)
-            // 返回後頁面仍捲在下面,頂列已收合(標題列與頭像淡出、不能點):捲回頂端才點得到帳號鈕。
+            // 首頁捲在下面,頂列已收合(標題列與頭像淡出、不能點):捲回頂端才點得到帳號鈕。
             let account = app.buttons["toolbar.account"].firstMatch
-            for _ in 0..<5 where !account.isHittable { app.element("sheet.hosts").swipeDown() }
-            XCTAssertTrue(account.isHittable, "回到主機總頁後頂列沒有展開")
+            for _ in 0..<8 where !account.isHittable { app.element("sheet.hosts").swipeDown() }
+            XCTAssertTrue(account.isHittable, "回到主機首頁後頂列沒有展開")
             app.openAccountSheet()
             let card = app.element("account.plusCard.status")
             XCTAssertTrue(card.waitUntilExists(timeout: 10), "帳號頁沒有 Plus 卡")
@@ -380,39 +381,57 @@ final class DailySmokeUITests: XCTestCase {
                 .matching(NSPredicate(format: "identifier BEGINSWITH 'account.pushDevice.' AND label CONTAINS 'Studio iPad'")).firstMatch
             XCTAssertTrue(device.waitUntilExists(timeout: 10), "通知裝置子頁沒有 Studio iPad")
         }
+        step("帳號頁沒有主機通知;回主機首頁開通知,種類清單依後台、只給 HTTPS 的種類停用並說明(#710、#742)") {
+            back(app)
+            XCTAssertFalse(app.element("account.notifications").exists, "帳號頁不該有通知列")
+            app.closeAccountSheet()
+            app.openHostsTab()
+            let host = PushSettingsUITests.seededHost
+            let toggle = app.switches["hosts.notifications.toggle"]
+            XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 10, timeout: 10), "主機首頁沒有通知開關")
+            toggle.tapSwitchControl()
+            let install = app.alerts.buttons["settings.push.install"].firstMatch
+            XCTAssertTrue(install.waitUntilExists(timeout: 10), "沒有先確認安裝外掛")
+            install.tap()
+            toggle.expectValue("Notifications On")
+            let kinds = app.element("hosts.notifications.kinds")
+            XCTAssertTrue(app.scrollIntoView(kinds, search: .down, limit: 6, timeout: 5), "開啟後沒有通知種類")
+            kinds.tap()
+            let daily = app.switches["hosts.push.\(host).kind.daily_limit_reached"]
+            XCTAssertTrue(app.scrollIntoView(daily, search: .down, limit: 6, timeout: 10), "後台清單的「每日上限已達」沒有開關")
+            XCTAssertTrue(daily.isEnabled)
+            let queue = app.switches["hosts.push.\(host).kind.queue_paused"]
+            XCTAssertTrue(app.scrollIntoView(queue, search: .down, limit: 4, timeout: 5), "只給 HTTPS 的種類沒有列出")
+            XCTAssertFalse(queue.isEnabled, "SSH 主機不該能開只給 HTTPS 的種類")
+            XCTAssertTrue(app.element("hosts.push.\(host).kind.queue_paused.reason").exists, "停用的種類沒有說明原因")
+        }
     }
 
-    /// 模擬上架版(Purrdr Plus 編譯開關關閉,#678):帳號頁有登入、通知與設定,沒有 Plus 卡、付費牆入口與主機同步;
-    /// 通知頁看得到今日上限;新增主機引導最後一頁照常有通知開關。
+    /// 模擬上架版(Purrdr Plus 編譯開關關閉,#678):帳號頁有登入與設定,沒有 Plus 卡、付費牆入口與主機同步,也沒有主機通知(#742);
+    /// 主機首頁的通知區看得到今日上限、沒有主機同步;新增主機引導最後一頁照常有通知開關。
     @MainActor
     func testStoreBuildAccount() {
-        let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusOff, .uiTestingMember])
-        step("帳號頁沒有 Plus 卡與主機同步,仍有通知與設定") {
+        let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusOff, .uiTestingMember, .seedHost])
+        step("帳號頁沒有 Plus 卡與主機同步,也沒有通知列,仍有通知裝置與設定") {
             app.openAccountSheet()
-            let notifications = app.element("account.notifications")
-            XCTAssertTrue(app.scrollSheet("sheet.account", to: notifications, search: .both, timeout: 10), "上架版帳號頁沒有通知列")
             XCTAssertTrue(app.element("member.pushDevices").exists || app.scrollSheet("sheet.account", to: app.element("member.pushDevices"), search: .both, timeout: 5), "上架版帳號頁沒有通知裝置")
+            XCTAssertFalse(app.element("account.notifications").exists, "帳號頁不該有通知列(通知在主機首頁)")
             XCTAssertFalse(app.element("account.plusCard").exists, "上架版不該有 Plus 卡")
             XCTAssertFalse(app.element("account.plusCard.status").exists, "上架版不該有 Plus 卡")
             XCTAssertFalse(app.buttons["account.plusCard.primary"].exists, "上架版不該有開通 Plus 的按鈕")
             XCTAssertFalse(app.element("account.locked.hostSync").exists, "上架版不該有鎖定的主機同步列")
             XCTAssertFalse(app.switches["settings.hostSync"].exists, "上架版不該有主機同步開關")
             XCTAssertFalse(app.element("account.locked.notifications").exists, "通知只需登入,不該鎖定")
-        }
-        step("通知頁看得到今日上限") {
-            let notifications = app.element("account.notifications")
-            XCTAssertTrue(app.scrollSheet("sheet.account", to: notifications, search: .both, timeout: 10))
-            notifications.tap()
-            XCTAssertTrue(app.element("account.notifications.page").waitUntilExists(timeout: 10), "沒有進到通知頁")
-            let summary = app.descendants(matching: .any)["account.push.usage"].firstMatch
-            XCTAssertTrue(summary.waitUntilExists(timeout: 10), "通知頁沒有今日上限")
-            XCTAssertTrue(summary.label.contains("23") && summary.label.contains("100"), "今日上限列內容不對:\(summary.label)")
-        }
-        step("通知頁沒有付費牆,關閉帳號回到 tab bar") {
-            XCTAssertFalse(app.element("plus.benefits").exists, "上架版不該有付費牆")
-            app.buttons["BackButton"].firstMatch.tap()
             app.closeAccountSheet()
             XCTAssertTrue(app.tabBars.firstMatch.waitUntilExists(timeout: 5), "關閉後 tab bar 沒有回來")
+        }
+        step("主機首頁的通知區看得到今日上限,沒有主機同步與付費牆") {
+            app.openHostsTab()
+            let summary = app.descendants(matching: .any)["hosts.push.usage"].firstMatch
+            XCTAssertTrue(app.scrollIntoView(summary, search: .down, limit: 10, timeout: 10), "主機首頁沒有今日上限")
+            XCTAssertTrue(summary.label.contains("23") && summary.label.contains("100"), "今日上限列內容不對:\(summary.label)")
+            XCTAssertFalse(app.element("hosts.sync").exists || app.element("hosts.sync.signIn").exists, "上架版主機首頁不該有主機同步")
+            XCTAssertFalse(app.element("plus.benefits").exists, "上架版不該有付費牆")
         }
         step("新增主機引導最後一頁照常有通知開關") {
             app.openHostsTab()
@@ -450,27 +469,43 @@ final class DailySmokeUITests: XCTestCase {
             // 兩台主機同時存在時選取中的不一定是 Studio Mac(連不上的 Build Box 沒有用量):明確選 Studio Mac。
             app.selectHostOnHostsTab("Studio Mac")
             XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 10), "沒有連線狀態")
-            XCTAssertTrue(app.element("usage.enable.claudeCode").waitUntilExists(timeout: 10), "主機 tab 的用量區沒有「啟用用量顯示」(#389)")
-            XCTAssertTrue(app.element("usage.row.codex.fiveHour").waitUntilExists(timeout: 10), "主機 tab 的用量區沒有 Codex 5 小時")
-            // 沒有 Plus 也能進通知(#675):不再鎖定。
+            // 用量(#743):用量區直接是圓環卡,沒有單獨的用量頁;多個 Agent 時在用量區切換,預設 Claude Code(還沒開啟用量顯示)。
+            XCTAssertTrue(app.element("usage.enable.claudeCode").waitUntilExists(timeout: 10), "主機 tab 的用量區沒有「開啟用量顯示」(#389)")
+            XCTAssertFalse(app.buttons["usage.capture.claudeCode"].exists, "首頁還有單獨用量頁的入口(#743)")
+            XCTAssertTrue(app.element("usage.agent").exists, "有多個 Agent 時用量區沒有 Agent 選擇")
+            app.buttons["Codex"].firstMatch.tap()
+            let codexCard = app.element("usage.card.codex.fiveHour")
+            XCTAssertTrue(app.scrollIntoView(codexCard, search: .both, limit: 10, timeout: 10), "主機 tab 的用量區沒有 Codex 5 小時圓環卡")
+            XCTAssertTrue(codexCard.label.contains("Resets"), "圓環卡沒有重置時間:\(codexCard.label)")
+            // 沒有 Plus 也能用通知(#675):不再鎖定;沒登入帳號時通知區是「需要登入帳號」(#742)。
             XCTAssertFalse(app.buttons["hosts.tool.notifications.locked"].exists, "通知不再需要 Plus,不該鎖定")
-            XCTAssertTrue(app.overviewRow("hosts.notifications").exists, "沒有 Plus 時主機 tab 的通知也要能進入")
-            XCTAssertTrue(app.overviewRow("hosts.tool.loginShell").exists, "總頁沒有登入 Shell")
+            XCTAssertTrue(app.scrollIntoView(app.buttons["hosts.notifications.signIn"], search: .down, limit: 10, timeout: 5), "沒登入時通知區沒有「需要登入帳號」")
+            XCTAssertTrue(app.overviewRow("hosts.tool.loginShell").exists, "首頁沒有登入 Shell")
         }
-        step("主機的 Agent 設定:關掉 Codex 後用量區不再列、新增聊天不再出現 Codex(#477)") {
-            let row = app.overviewRow("hosts.agents")
-            XCTAssertTrue(row.exists, "這台主機沒有「Agent」列")
-            row.tap()
-            XCTAssertTrue(app.element("hosts.agents.page").waitUntilExists(timeout: 10), "沒有開出 Agent 設定頁")
+        step("主機的 Agent 設定在首頁:關掉 Codex 後用量區不再列、新增聊天不再出現 Codex(#477、#742)") {
             let codex = app.switches["hosts.agents.codex"]
-            XCTAssertTrue(codex.waitUntilExists(timeout: 5), "Agent 設定頁沒有 Codex 開關")
+            XCTAssertTrue(app.scrollIntoView(codex, search: .both, limit: 10, timeout: 5), "首頁沒有 Codex 開關")
+            XCTAssertTrue(codex.waitUntilExistsAndSettled(timeout: 5), "Codex 開關沒有穩定")
             XCTAssertEqual(codex.value as? String, "1", "既有主機升級後應預設開啟目前顯示用量的 Codex")
-            codex.switches.firstMatch.tap()
-            XCTAssertTrue(codex.wait(for: NSPredicate(format: "value == '0'"), timeout: 5), "Codex 開關沒有關掉")
-            app.navigationBars.buttons.element(boundBy: 0).tap()
-            XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 10), "沒有回到主機總頁\n\(app.debugDescription)")
-            XCTAssertTrue(app.element("usage.enable.claudeCode").waitUntilExists(timeout: 10), "Claude 用量被一起關掉了")
-            XCTAssertFalse(app.element("usage.row.codex.fiveHour").waitUntilExists(timeout: 2), "關掉 Codex 後用量區還列著它")
+            // 等開關位置穩定再點,並以 value 確認真的關掉(#716)。
+            XCTAssertTrue(codex.setSwitch(to: "0"), "Codex 開關沒有關掉")
+            XCTAssertTrue(app.scrollIntoView(app.element("usage.enable.claudeCode"), search: .up, limit: 12, timeout: 5), "Claude 用量被一起關掉了")
+            XCTAssertFalse(app.element("usage.card.codex.fiveHour").waitUntilExists(timeout: 2), "關掉 Codex 後用量區還列著它")
+            // Demo 主機偵測得到 Antigravity,所以選擇裡還有 Claude Code 與它;關掉的 Codex 不在選擇裡。
+            XCTAssertTrue(app.buttons["Codex"].waitUntilGone(timeout: 5), "關掉 Codex 後 Agent 選擇還列著它")
+        }
+        step("主機首頁(#742):進階展開、連線設定是第 2 階、移除主機只有最底一個入口") {
+            let advanced = app.element("hosts.advanced")
+            XCTAssertTrue(app.scrollIntoView(advanced, search: .down, limit: 12, timeout: 5), "首頁沒有進階")
+            advanced.tap()
+            XCTAssertTrue(app.scrollIntoView(app.buttons["hostEditor.icon.board"], search: .down, limit: 8, timeout: 5), "進階展開後沒有圖示")
+            let connection = app.buttons["hosts.connection"]
+            XCTAssertTrue(app.scrollIntoView(connection, search: .up, limit: 8, timeout: 5), "首頁沒有連線設定")
+            connection.tap()
+            XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilExists(timeout: 5), "沒有開出連線設定")
+            XCTAssertFalse(app.textFields["hostEditor.name"].exists, "連線設定不該有名稱欄")
+            back(app)
+            XCTAssertTrue(app.scrollIntoView(app.buttons["hosts.delete"], search: .down, limit: 14, timeout: 5), "首頁最底沒有移除主機")
         }
         step("數據用量摘要") {
             app.openTab(.traffic)
@@ -496,56 +531,67 @@ final class DailySmokeUITests: XCTestCase {
         }
     }
 
-    /// 第一次開啟(歡迎頁,沒有主機):歡迎頁試用 Demo → 移除範例主機回到空狀態 → 空狀態的「新增主機」開引導,
-    /// 取消後體驗範例主機;可從主機 tab 移除,也可從新增主機引導再啟用(#394)。
+    /// 第一次開啟(歡迎頁,沒有主機):導覽頁的「開啟 Demo 模式」進 Demo → 每個 tab 都有退出膠囊 → 確認後回導覽頁 →
+    /// 聊天空狀態、新增主機引導沒有 Demo 入口 → 帳號與設定的開關開啟再關閉(#741)。
     @MainActor
     func testWelcomeNoHostsGuideAndDemo() {
         let app = XCUIApplication.launchUITesting(flags: [.uiTestingNoHosts, .showWelcome])
-        step("歡迎頁試用 Demo") {
+        step("導覽頁:新增主機是主按鈕,Demo 是文字連結") {
             XCTAssertTrue(app.descendants(matching: .any)["sheet.welcome"].waitUntilExists(timeout: 10), "沒有歡迎頁")
             // 準備事項的主機包含 Windows(#26 已支援、#35)。
             let host = app.descendants(matching: .any)["welcome.requirement.host"].firstMatch
             XCTAssertTrue(host.waitUntilExists(timeout: 5), "沒有主機的準備事項")
             XCTAssertTrue(host.label.contains("Windows"), "沒提到 Windows:\(host.label)")
             XCTAssertTrue(host.label.contains("Linux"), host.label)
+            XCTAssertTrue(app.buttons["welcome.addHost"].exists, "導覽頁沒有「Add Host」主按鈕")
+            XCTAssertEqual(app.buttons["welcome.demo"].label, "Start Demo Mode")
             app.buttons["welcome.demo"].tap()
             XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "沒有回到列表")
         }
-        step("移除範例主機回到空狀態") {
-            app.openTab(.hosts)
-            app.buttons["hosts.demo.remove"].tapWhenReady()
-            app.buttons["hosts.demo.remove.confirm"].firstMatch.tapWhenReady()
-            XCTAssertTrue(app.element("hosts.noHost").waitUntilExists(timeout: 5), "移除後主機 tab 沒有回到沒有主機的空狀態")
-            app.openTab(.chats)
-            XCTAssertTrue(app.descendants(matching: .any)["agentList.noHosts"].waitUntilExists(timeout: 5), "移除後沒有回到空狀態")
+        step("每個 tab 都有結束 Demo 的膠囊;主機 tab 沒有「移除範例主機」") {
+            for tab in [AppTab.chats, .files, .hosts, .traffic] {
+                app.openTab(tab)
+                XCTAssertTrue(app.demoExitCapsule.waitUntilExists(timeout: 10), "\(tab.rawValue) 沒有結束 Demo 的膠囊")
+            }
+            XCTAssertFalse(app.buttons["hosts.demo.remove"].exists, "不該再有「移除範例主機」")
         }
-        step("空狀態開新增主機引導") {
-            XCTAssertTrue(app.descendants(matching: .any)["agentList.noHosts"].waitUntilExists(timeout: 10), "沒有沒有主機的空狀態")
+        step("退出先確認,取消不退出;確認後沒有主機,回導覽頁") {
+            app.openTab(.chats)
+            app.demoExitCapsule.tapWhenReady()
+            XCTAssertTrue(app.alerts.firstMatch.waitUntilExists(timeout: 5), "結束 Demo 沒有先確認")
+            app.alerts.buttons.matching(NSPredicate(format: "label == 'Keep Looking'")).firstMatch.tap()
+            XCTAssertTrue(app.demoExitCapsule.exists, "取消後不該退出")
+            app.endDemoMode()
+            XCTAssertTrue(app.descendants(matching: .any)["sheet.welcome"].waitUntilExists(timeout: 10), "沒有主機時退出沒有回導覽頁")
+            XCTAssertTrue(app.demoExitCapsule.waitUntilGone(timeout: 5), "退出後膠囊還在")
+            app.buttons["sheet.close"].firstMatch.tapWhenReady()
+        }
+        step("空狀態與新增主機引導沒有 Demo 入口") {
+            app.openTab(.chats)
+            XCTAssertTrue(app.descendants(matching: .any)["agentList.noHosts"].waitUntilExists(timeout: 10), "退出後沒有回到空狀態")
+            XCTAssertFalse(app.buttons["agentList.tryDemo"].exists, "空狀態不該有 Demo 入口")
             app.buttons["agentList.addHost"].tap()
             XCTAssertTrue(app.buttons["guide.option.ssh"].waitUntilExists(timeout: 5), "沒有開出新增主機引導")
+            XCTAssertFalse(app.buttons["guide.tryDemo"].exists, "新增主機引導不該有 Demo 入口")
             app.navigationBars.buttons.element(boundBy: 0).tap()  // 左上系統返回鈕離開引導,沒有另外的 Cancel(#622)
-            // 引導開在主機 tab 裡：取消後回到主機清單，再回聊天 tab 看到空狀態。
             XCTAssertTrue(app.buttons["hosts.add"].waitUntilExists(timeout: 5), "沒有回到主機清單")
-            app.openTab(.chats)
-            XCTAssertTrue(app.descendants(matching: .any)["agentList.noHosts"].waitUntilExists(timeout: 5), "沒有回到空狀態")
+            XCTAssertTrue(app.element("hosts.noHost").exists, "沒有已存主機時主機 tab 不該自動出現範例主機")
         }
-        step("試用 Demo") {
-            app.buttons["agentList.tryDemo"].tapWhenReady()
-            XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "沒有列出 Demo 的 Agent")
-        }
-        step("移除範例主機回到空狀態") {
-            app.openTab(.hosts)
-            app.buttons["hosts.demo.remove"].tapWhenReady()
-            app.buttons["hosts.demo.remove.confirm"].firstMatch.tapWhenReady()
-            XCTAssertTrue(app.element("hosts.noHost").waitUntilExists(timeout: 5), "移除後主機 tab 沒有回到沒有主機的空狀態")
-            app.openTab(.chats)
-            XCTAssertTrue(app.descendants(matching: .any)["agentList.noHosts"].waitUntilExists(timeout: 5), "移除後沒有回到空狀態")
-        }
-        step("新增主機引導第一頁可以體驗範例主機") {
-            app.openTab(.hosts)
-            app.buttons["hosts.add"].tapWhenReady()
-            app.buttons["guide.tryDemo"].tapWhenReady()
-            XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "沒有列出範例主機的 Agent")
+        step("帳號與設定的 Demo 模式開關:開啟要確認,Demo 中保持開啟,關閉要確認") {
+            app.openSettingsSheet()
+            let toggle = app.switches["settings.demoMode"]
+            XCTAssertTrue(toggle.waitUntilExists(timeout: 5), "帳號與設定沒有 Demo 模式開關")
+            toggle.expectValue("0")
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()  // 點開關本體(列的右側)
+            app.alerts.buttons["settings.demoMode.start"].firstMatch.tapWhenReady()
+            XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "開啟後沒有範例對話")
+            app.openSettingsSheet()
+            let on = app.switches["settings.demoMode"]
+            XCTAssertTrue(on.waitUntilExists(timeout: 5))
+            on.expectValue("1")
+            on.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+            app.alerts.buttons["settings.demoMode.end"].firstMatch.tapWhenReady()
+            XCTAssertTrue(app.descendants(matching: .any)["sheet.welcome"].waitUntilExists(timeout: 10), "從帳號頁關閉後沒有回導覽頁")
         }
     }
 }

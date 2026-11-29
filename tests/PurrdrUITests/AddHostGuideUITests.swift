@@ -83,7 +83,7 @@ final class AddHostGuideUITests: XCTestCase {
             app.buttons["guide.done"].tap()
 
             app.openHostsTab()
-            XCTAssertTrue(app.overviewRow("hosts.edit").exists, "主機 tab 沒有新增的主機")
+            XCTAssertTrue(app.overviewRow("hosts.connection").exists, "主機 tab 沒有新增的主機")
             app.selectHostOnHostsTab("Demo")  // 選回 Demo,下一段從乾淨的狀態開始
         }
 

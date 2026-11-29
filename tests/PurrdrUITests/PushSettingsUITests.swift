@@ -1,8 +1,8 @@
 import XCTest
 
-/// 帳號頁的「通知」區塊(#29、#246;#263 起每台主機一個開關)。UI 測試不連網路：`-uiTestingPlusMember` 以假後台的已開通會員啟動，
+/// 主機通知(#29、#246;#742 起只在主機 tab 的主機首頁,帳號與設定裡沒有)。UI 測試不連網路：`-uiTestingPlusMember` 以假後台的已開通會員啟動，
 /// 通知權限當作已允許;`-seedHost` 的主機以 Demo 主機回應，外掛安裝只在記憶體。
-/// 測試通知的頁內結果併在 `PlusUITests`(旗標 `-uiTestingPushTestFails`)。
+/// 測試通知成功的結果在 `HostMenuUITests`,旗標 `-uiTestingPushTestFails` 的失敗結果在這裡。
 final class PushSettingsUITests: XCTestCase {
     static let seededHost = "5EED0000-0000-4000-8000-000000000001"
     static let unreachableHost = "5EED0000-0000-4000-8000-000000000002"
@@ -12,70 +12,59 @@ final class PushSettingsUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    /// 還沒配對的 HTTPS 主機(#295):點通知列開與主機頁相同的配對;配對存好回到帳號頁，開關就能點。
-    @MainActor
-    func testUnpairedHTTPSHostRowOpensPairing() {
-        let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember, .seedUnpairedHTTPSHost, .selectDemo])
-        app.openAccountSheet()
-
-        app.openAccountNotifications()
-        let https = app.switches["account.push.\(Self.httpsHost)"]
-        XCTAssertTrue(https.waitUntilExists(timeout: 10), "沒有 HTTPS 主機的通知列")
-        XCTAssertFalse(https.isEnabled)
-        app.element("account.push.\(Self.httpsHost).status").tap()
-
-        // 直接到引導的配對那一步:位址已帶入，輸入配對碼、測試通過後加入。
-        XCTAssertTrue(app.textFields["guide.field.pairAddress"].waitUntilExists(timeout: 5), "沒有開配對")
-        let code = app.textFields["guide.field.pairingCode"]
-        code.tap()
-        code.typeEnglish("K7QM-2XPA")
-        app.buttons["guide.next"].tap()
-        let save = app.buttons["guide.save"]
-        XCTAssertTrue(save.waitUntilExists(timeout: 15), "沒有連上")
-        save.tap()
-        let done = app.buttons["guide.done"]
-        XCTAssertTrue(done.waitUntilExists(timeout: 5))
-        done.tap()
-
-        XCTAssertTrue(https.waitUntilExists(timeout: 10), "沒有回到通知頁的通知列")
-        XCTAssertTrue(https.wait(timeout: 10) { $0.isEnabled }, "配對後開關仍不能點")
-    }
-
     /// 通知種類照後台的清單畫(ADR-0016、#705):名稱與說明來自後台,「每日上限已達」可以開關,
-    /// 只給 HTTPS 的種類在 SSH 主機上停用並說明原因。
+    /// 只給 HTTPS 的種類在 SSH 主機上停用並說明原因。種類在首頁「主機通知」區展開,不開子頁。
     @MainActor
     func testKindSwitchesFollowBackendCatalog() {
-        let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember, .seedHost, .selectDemo])
-        app.openAccountSheet()
-        app.openAccountNotifications()
+        let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember, .seedHost])
+        app.openHostsTab()
 
-        let toggle = app.switches["account.push.\(Self.seededHost)"]
-        XCTAssertTrue(toggle.waitUntilExists(timeout: 10), "沒有主機的通知開關")
-        toggle.tap()
+        let toggle = app.switches["hosts.notifications.toggle"]
+        XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 10, timeout: 10), "首頁沒有主機通知開關")
+        toggle.tapSwitchControl()
         let install = app.alerts.buttons["settings.push.install"].firstMatch
         XCTAssertTrue(install.waitUntilExists(timeout: 10), "沒有先確認安裝外掛")
         install.tap()
         toggle.expectValue("Notifications On")
 
-        app.element("account.push.\(Self.seededHost).kinds").tap()
-        let daily = app.switches["account.push.\(Self.seededHost).kind.daily_limit_reached"]
-        XCTAssertTrue(daily.waitUntilExists(timeout: 10), "清單裡的「每日上限已達」沒有開關")
+        let kinds = app.element("hosts.notifications.kinds")
+        XCTAssertTrue(app.scrollIntoView(kinds, search: .down, limit: 6, timeout: 5), "開啟後沒有通知種類")
+        kinds.tap()
+        let daily = app.switches["hosts.push.\(Self.seededHost).kind.daily_limit_reached"]
+        XCTAssertTrue(app.scrollIntoView(daily, search: .down, limit: 6, timeout: 10), "清單裡的「每日上限已達」沒有開關")
         XCTAssertTrue(daily.isEnabled)
         // 新配對預設收清單預設開、這台主機能用的種類
         daily.expectValue("1")
-        let queue = app.switches["account.push.\(Self.seededHost).kind.queue_paused"]
-        XCTAssertTrue(queue.waitUntilExists(timeout: 5), "只給 HTTPS 的種類沒有列出")
+        let queue = app.switches["hosts.push.\(Self.seededHost).kind.queue_paused"]
+        XCTAssertTrue(app.scrollIntoView(queue, search: .down, limit: 4, timeout: 5), "只給 HTTPS 的種類沒有列出")
         XCTAssertFalse(queue.isEnabled, "SSH 主機不該能開只給 HTTPS 的種類")
-        XCTAssertTrue(app.element("account.push.\(Self.seededHost).kind.queue_paused.reason").exists, "停用的種類沒有說明原因")
+        XCTAssertTrue(app.element("hosts.push.\(Self.seededHost).kind.queue_paused.reason").exists, "停用的種類沒有說明原因")
 
         // 列有多行文字:列本身的中心點到的是說明文字、不會切換。點列裡真正的開關元素(不用座標)。
         let control = daily.switches.firstMatch
         XCTAssertTrue(control.exists, "種類開關的列裡沒有開關元素")
         control.tap()
         daily.expectValue("0")
-        XCTAssertTrue(app.switches["account.push.\(Self.seededHost).kind.blocked"].isEnabled)
+        XCTAssertTrue(app.switches["hosts.push.\(Self.seededHost).kind.blocked"].isEnabled)
     }
 
-    // MARK: - 輔助
+    /// 測試通知失敗時,原因顯示在首頁的列上,不彈 alert。
+    @MainActor
+    func testTestNotificationFailureShowsOnHome() {
+        let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember, .seedHost, .uiTestingPushTestFails])
+        app.openHostsTab()
+        let toggle = app.switches["hosts.notifications.toggle"]
+        XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 10, timeout: 10), "首頁沒有主機通知開關")
+        toggle.tapSwitchControl()
+        let install = app.alerts.buttons["settings.push.install"].firstMatch
+        XCTAssertTrue(install.waitUntilExists(timeout: 10), "沒有先確認安裝外掛")
+        install.tap()
+        toggle.expectValue("Notifications On")
 
+        let test = app.buttons["hosts.push.\(Self.seededHost).test"].firstMatch
+        XCTAssertTrue(app.scrollIntoView(test, search: .down, limit: 6, timeout: 10), "開啟後沒有「Send Test Notification」")
+        test.tap()
+        XCTAssertTrue(app.element("hosts.push.\(Self.seededHost).test.result").waitUntilExists(timeout: 10), "測試通知沒有頁內結果")
+        XCTAssertFalse(app.alerts.firstMatch.exists, "測試通知結果不該彈 alert")
+    }
 }

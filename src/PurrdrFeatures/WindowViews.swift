@@ -96,6 +96,7 @@ public struct PaneWindowView: View {
                     description: Text("This window’s host was removed from this device.")
                 )
                 .navigationTitle(window.title)
+                .hidesCollapsedTitle()
             }
             }
             .appNavigationBackground()

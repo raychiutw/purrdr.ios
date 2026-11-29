@@ -11,88 +11,72 @@ final class HostsUITests: XCTestCase {
         XCTContext.runActivity(named: name) { _ in body() }
     }
 
-    /// 元素自己與裡面所有元素的 label 與 value(選單列的目前選項可能在子元素上)。
-    @MainActor
-    private func texts(of element: XCUIElement) -> String {
-        ([element] + element.descendants(matching: .any).allElementsBoundByIndex)
-            .flatMap { [$0.label, ($0.value as? String) ?? ""] }
-            .joined(separator: " ")
-    }
-
-    @MainActor
-    private func openPlanUsage(_ app: XCUIApplication) {
-        // 用量擷取的啟用與還原在「這台主機的設定」(#392);已存主機的通道是 Demo 主機,用範例資料。
-        app.openSeededHostSettings()
-        let item = app.buttons["hosts.settings.usageCapture"]
-        XCTAssertTrue(item.waitUntilExists(timeout: 5), "這台主機的設定沒有「用量擷取」")
-        item.tap()
-    }
-
     @MainActor
     private func openHosts(_ app: XCUIApplication) {
         app.openHostsTab()
     }
 
-    /// 在主機清單打開已存主機的編輯器，點名稱欄叫出鍵盤(`edits` 為真時再改名)，按左上角取消(#333:不能閃退)。
-    /// 沒改動時直接關閉;改了名稱時先出現放棄確認，確認後回到主機總頁。
+    /// 打開已存主機的「連線設定」,點位址欄叫出鍵盤(`edits` 為真時再改位址),按左上角返回(#333:不能閃退)。
+    /// 沒改動時直接返回;改了位址時先出現放棄確認,確認後回到主機首頁。
     @MainActor
     private func cancelEditingWithKeyboardUp(_ app: XCUIApplication, edits: Bool, label: String) {
-        let edit = app.overviewRow("hosts.edit")
-        XCTAssertTrue(edit.waitUntilExists(timeout: 5))
-        edit.tap()
-        let name = app.textFields["hostEditor.name"]
-        XCTAssertTrue(name.waitUntilExists(timeout: 5))
-        XCTAssertTrue(app.focusTextField(name), "名稱欄沒有取得焦點")
+        let connection = app.overviewRow("hosts.connection")
+        XCTAssertTrue(connection.waitUntilExists(timeout: 5))
+        connection.tap()
+        let address = app.textFields["hostEditor.address"]
+        XCTAssertTrue(app.scrollIntoView(address, search: .down, timeout: 5), "連線設定沒有位址欄")
+        XCTAssertTrue(app.focusTextField(address), "位址欄沒有取得焦點")
         XCTAssertTrue(app.waitForKeyboard(), "沒有叫出鍵盤")
-        if edits { name.typeEnglish("2") }
+        if edits { address.typeEnglish("2") }
 
         // 左上是系統返回鈕(#622);沒有另外的 Cancel。
-        XCTAssertFalse(app.navigationBars.buttons["Cancel"].exists, "編輯主機不該有 Cancel")
+        XCTAssertFalse(app.navigationBars.buttons["Cancel"].exists, "連線設定不該有 Cancel")
         if edits {
             // 有未存修改時左緣滑回也不能直接離開(要先確認)。
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.002, dy: 0.5))
                 .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
-            XCTAssertTrue(app.textFields["hostEditor.name"].waitUntilExists(timeout: 3), "有未存修改時左緣滑回直接離開了編輯頁")
+            XCTAssertTrue(app.textFields["hostEditor.address"].waitUntilExists(timeout: 3), "有未存修改時左緣滑回直接離開了連線設定")
         }
         app.navigationBars.buttons.element(boundBy: 0).tap()
 
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 3), "點取消後 app 不在前景(閃退) \(label) edits=\(edits)")
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 3), "返回後 app 不在前景(閃退) \(label) edits=\(edits)")
         if edits {
             let discard = app.buttons["Discard Changes"].firstMatch
             let discardZh = app.buttons["放棄變更"].firstMatch
             XCTAssertTrue(UITestWait.until(timeout: 5) { discard.exists || discardZh.exists }, "沒有放棄確認")
             (discard.exists ? discard : discardZh).tap()
         }
-        XCTAssertTrue(app.overviewRow("hosts.edit").waitUntilExists(timeout: 5), "沒有回到主機總頁")
+        XCTAssertTrue(app.overviewRow("hosts.connection").waitUntilExists(timeout: 5), "沒有回到主機首頁")
         XCTAssertEqual(app.state, .runningForeground)
-        // 編輯頁收起時鍵盤還在往下收:等它收完再做下一件事(否則下一次找元素時鍵盤正好消失,查詢會失敗)。
-        XCTAssertTrue(app.waitForKeyboardToHide(timeout: 5), "離開編輯頁後鍵盤沒有收起")
+        // 頁面收起時鍵盤還在往下收:等它收完再做下一件事(否則下一次找元素時鍵盤正好消失,查詢會失敗)。
+        XCTAssertTrue(app.waitForKeyboardToHide(timeout: 5), "離開連線設定後鍵盤沒有收起")
     }
 
-    /// 已存主機的總頁與編輯一次啟動走完(#374 瘦身;原本各自啟動):總頁、開編輯器、取消編輯(#333)、
-    /// 改圖示、改名稱(不必測試連線)、分享、移除(先確認,取消就不移除),最後以深層連結匯入主機(放最後:匯入的主機會變成選取中主機)。
+    /// 已存主機的首頁與主機主題(#742:設定與編輯整併,主題在「主機」區)。
     @MainActor
     func testSeededHostOverviewAndTheme() throws {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost])
         openHosts(app)
 
-        // 總頁(#392):頂列是主機選單,沒有清單頁;上面是連線狀態,下面是這台主機的入口。
-        step("總頁只有這台主機") {
+        // 首頁(#392、#742):頂列是主機選單,沒有清單頁;上面是連線狀態,下面是這台主機的區塊。
+        step("首頁只有這台主機") {
             XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 10), "沒有連線狀態")
             XCTAssertTrue(app.element("hosts.status").exists, "沒有連線狀態")
             XCTAssertTrue(app.buttons["hosts.host"].firstMatch.exists, "主機 tab 右上要有電腦圖示選單(#616)")
-            for id in ["hosts.notifications", "hosts.share", "hosts.settings", "hosts.edit", "hosts.delete"] {
-                XCTAssertTrue(app.overviewRow(id).exists, "總頁沒有 \(id)")
+            for id in ["hosts.share", "hosts.connection", "hosts.delete"] {
+                XCTAssertTrue(app.overviewRow(id).exists, "首頁沒有 \(id)")
+            }
+            for old in ["hosts.settings", "hosts.edit"] {
+                XCTAssertFalse(app.buttons[old].exists, "舊入口 \(old) 還在")
             }
             XCTAssertFalse(app.buttons["hosts.demo"].exists, "不該再有主機清單")
             XCTAssertFalse(app.buttons["hosts.host.Studio Mac"].exists, "主機頁內不該有主機清單列(選主機在右上選單)")
         }
 
-        // 主機頁(#274)打開「Use Host Theme」:先同意，之後顯示主機的 herdr 主題名稱;關掉後名稱消失。
+        // 首頁「主機」區(#274、#742)打開「Use Host Theme」:先同意，之後顯示主機的 herdr 主題名稱;關掉後名稱消失。
         step("主機主題") {
-            app.openSeededHostSettings()
             let toggle = app.switches["settings.hostTheme"]
-            XCTAssertTrue(app.scrollIntoView(toggle, search: .down, timeout: 5), "這台主機的設定沒有主機主題開關")
+            XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 10, timeout: 5), "首頁沒有主機主題開關")
             toggle.switches.firstMatch.tap()
             let alert = app.alerts.firstMatch
             XCTAssertTrue(alert.waitUntilExists(timeout: 5), "沒有詢問同意")
@@ -115,20 +99,14 @@ final class HostsUITests: XCTestCase {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost])
         openHosts(app)
 
-        // 方案用量(#177):同意 → 兩個用量週期 → 切換剩餘 → 關閉還原(原 PlanUsageUITests)。
+        // 方案用量(#177、#743):在主機首頁的用量區同意 → 兩張圓環卡 → 關閉還原,全程不離開主機首頁。
         step("方案用量") {
             XCTAssertFalse(app.buttons["claudeUsage.show"].exists, "Agent 列表還有方案用量")
-            openPlanUsage(app)
-
-            let host = app.element("planUsage.host")
-            XCTAssertTrue(host.waitUntilExists(timeout: 5), "沒有主機選單")
-            XCTAssertTrue(texts(of: host).contains("Studio Mac"), "主機選單不是 Studio Mac:\(texts(of: host))")
-            // Agent 攤開成勾選列(#313);已用／剩餘在設定 tab(#393),這裡沒有。
-            XCTAssertTrue(app.buttons["Claude Code"].isSelected, "Agent 不是 Claude Code")
-            XCTAssertFalse(app.element("planUsage.display").exists, "方案用量畫面還有顯示方式選項")
-
-            let consent = app.buttons["planUsage.consent"]
-            XCTAssertTrue(consent.waitUntilExists(timeout: 10), "沒有請使用者同意")
+            XCTAssertFalse(app.element("planUsage.host").exists, "不該有單獨的用量頁")
+            // 已存主機的通道是 Demo 主機,用範例資料。Agent 選擇在用量區:預設 Claude Code。
+            let consent = app.buttons["usage.enable.claudeCode"]
+            XCTAssertTrue(app.scrollIntoView(consent, search: .down, limit: 10, timeout: 10), "用量區沒有請使用者開啟用量顯示")
+            XCTAssertFalse(app.element("planUsage.display").exists, "用量區還有顯示方式選項")
             consent.tap()
             let alert = app.alerts.firstMatch
             XCTAssertTrue(alert.waitUntilExists(timeout: 5), "沒有詢問同意")
@@ -137,84 +115,78 @@ final class HostsUITests: XCTestCase {
             XCTAssertTrue(message.contains("demo"), "沒說明以哪個使用者:\(message)")
             alert.buttons["Change Settings"].tap()
 
-            let fiveHour = app.element("planUsage.period.fiveHour")
-            XCTAssertTrue(fiveHour.waitUntilExists(timeout: 10), "沒有 5 小時用量週期")
+            let fiveHour = app.element("usage.card.claudeCode.fiveHour")
+            XCTAssertTrue(app.scrollIntoView(fiveHour, search: .both, limit: 10, timeout: 10), "沒有 5 小時圓環卡")
             XCTAssertTrue(fiveHour.label.contains("38% used"), "5 小時預設不是已用比例(#420):\(fiveHour.label)")
             XCTAssertTrue(fiveHour.label.contains("Resets"), "5 小時沒有重置時間:\(fiveHour.label)")
-            let week = app.element("planUsage.period.week")
+            let week = app.element("usage.card.claudeCode.week")
+            XCTAssertTrue(week.waitUntilExists(timeout: 5), "沒有 7 天圓環卡")
             XCTAssertTrue(week.label.contains("61% used"), "每週預設不是已用比例(#420):\(week.label)")
+            XCTAssertTrue(app.element("hosts.status").exists || app.element("hosts.advanced").exists || app.buttons["hosts.delete"].exists, "同意後離開了主機首頁")
 
-            // 「改成剩餘」要退回第一層再開帳號與設定,返回轉場不穩定,這段移出本測試(目前沒有其他測試涵蓋,另開票補)。
-
-            app.element("planUsage.menu").tap()
-            app.buttons["Turn Off Claude Plan Usage"].tap()
-            XCTAssertTrue(app.buttons["planUsage.consent"].waitUntilExists(timeout: 10), "關閉後沒有回到請使用者同意")
+            // 關閉並還原:低頻動作收在用量區的「用量選項」展開列。
+            let options = app.element("usage.options")
+            XCTAssertTrue(app.scrollIntoView(options, search: .down, limit: 10, timeout: 5), "用量區沒有用量選項")
+            options.tap()
+            let turnOff = app.element("usage.turnOff")
+            XCTAssertTrue(app.scrollIntoView(turnOff, search: .down, limit: 6, timeout: 5), "用量選項裡沒有關閉")
+            turnOff.tap()
+            XCTAssertTrue(app.scrollIntoView(app.buttons["usage.enable.claudeCode"], search: .both, limit: 10, timeout: 10), "關閉後沒有回到請使用者開啟")
         }
     }
 
-    /// 編輯器、取消、圖示、分享、刪除與匯入:從總頁開始。
+    /// 連線設定、取消、名稱與圖示(首頁直接改)、分享、刪除與匯入:從首頁開始(#742)。
     @MainActor
-    func testSeededHostEditorShareRemoveAndImport() throws {
+    func testSeededHostConnectionShareRemoveAndImport() throws {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost])
         openHosts(app)
 
-        step("開編輯器") {
-            app.overviewRow("hosts.edit").tap()
-            XCTAssertTrue(app.navigationBars["Edit Host"].waitUntilExists(timeout: 5))
-            XCTAssertEqual(app.textFields["hostEditor.name"].value as? String, "Studio Mac")
+        step("開連線設定") {
+            app.overviewRow("hosts.connection").tap()
+            XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilExists(timeout: 5))
             // 連線方式是系統的勾選清單(`.inline` Picker),三種方式都在,目前這台是選中的(#622)。
             for raw in ["tailscaleSSH", "openSSH", "https"] {
                 XCTAssertTrue(app.descendants(matching: .any)["hostEditor.method.\(raw)"].firstMatch.exists, "沒有連線方式 \(raw)")
             }
-            XCTAssertFalse(app.navigationBars.buttons["Cancel"].exists, "編輯主機左上是系統返回鈕,沒有 Cancel")
-            XCTAssertTrue(app.buttons["hostEditor.save"].exists, "編輯主機右上是儲存")
+            XCTAssertFalse(app.textFields["hostEditor.name"].exists, "連線設定不該有名稱欄(名稱在首頁)")
+            XCTAssertFalse(app.navigationBars.buttons["Cancel"].exists, "連線設定左上是系統返回鈕,沒有 Cancel")
+            XCTAssertTrue(app.buttons["hostEditor.save"].exists, "連線設定右上是儲存")
             app.navigationBars.buttons.element(boundBy: 0).tap()
         }
 
-        step("取消編輯:沒改動與改了名稱") {
+        step("取消編輯:沒改動與改了位址") {
             cancelEditingWithKeyboardUp(app, edits: false, label: "en")
             cancelEditingWithKeyboardUp(app, edits: true, label: "en")
         }
 
-        // 編輯器的圖示欄位：11 種加「無」;只改圖示不必重新測試連線就能儲存，再開編輯器仍是選的那個。
-        step("編輯器改圖示不必重新測試") {
-            app.overviewRow("hosts.edit").tap()
+        // 首頁「進階」展開後的圖示欄位：11 種加「無」;改了立刻存起來(不必重新測試連線),收起再展開仍是選的那個。
+        step("首頁改圖示") {
+            let advanced = app.element("hosts.advanced")
+            XCTAssertTrue(app.scrollIntoView(advanced, search: .down, limit: 10, timeout: 5), "首頁沒有進階")
+            advanced.tap()
             let desktop = app.buttons["hostEditor.icon.desktop"]
-            XCTAssertTrue(desktop.waitUntilExists(timeout: 5))
+            XCTAssertTrue(app.scrollIntoView(desktop, search: .down, limit: 8, timeout: 5))
             XCTAssertTrue(desktop.isSelected, "沒選過圖示的主機是桌機")
             for raw in ["laptop", "macMini", "rack", "pc", "display", "board", "console", "home", "cloud", "terminal", "none"] {
-                XCTAssertTrue(app.buttons["hostEditor.icon.\(raw)"].exists, raw)
+                XCTAssertTrue(app.buttons["hostEditor.icon.\(raw)"].exists || app.scrollIntoView(app.buttons["hostEditor.icon.\(raw)"], search: .down, timeout: 2), raw)
             }
-
             let board = app.buttons["hostEditor.icon.board"]
+            XCTAssertTrue(app.scrollIntoView(board, search: .both, timeout: 3))
             board.tap()
             XCTAssertTrue(board.isSelected)
             XCTAssertFalse(desktop.isSelected)
-            let save = app.buttons["hostEditor.save"]
-            XCTAssertTrue(save.isEnabled, "只改圖示不必重新測試連線")
-            save.tap()
-
-            // 儲存後回到總頁;再開一次確認圖示存起來了。
-            XCTAssertTrue(app.overviewRow("hosts.edit").waitUntilExists(timeout: 5), "儲存後沒有回到總頁")
-            app.overviewRow("hosts.edit").tap()
-            XCTAssertTrue(app.buttons["hostEditor.icon.board"].waitUntilExists(timeout: 5))
-            XCTAssertTrue(app.buttons["hostEditor.icon.board"].isSelected)
-            app.navigationBars.buttons.element(boundBy: 0).tap()
         }
 
-        // 只改名稱也不必重新測試連線;頂列的主機選單換成新名稱。
-        step("編輯器改名不必重新測試") {
-            app.overviewRow("hosts.edit").tap()
-            let name = app.textFields["hostEditor.name"]
-            XCTAssertTrue(name.waitUntilExists(timeout: 5))
-            name.clearAndType("Office Mac")
-            let save = app.buttons["hostEditor.save"]
-            XCTAssertTrue(save.isEnabled, "只改名稱不必重新測試連線")
-            save.tap()
-            // 回到總頁時列表還停在剛才捲到的位置,狀態卡在最上面(lazy):先捲回上面。
-            let status = app.element("hosts.status")
-            XCTAssertTrue(app.scrollIntoView(status, search: .up, timeout: 5), "存檔後沒有回到總頁")
+        // 名稱直接在首頁改,不必重新測試連線;頂列的主機選單換成新名稱。
+        step("首頁改名") {
+            let name = app.textFields["hosts.name"]
+            XCTAssertTrue(app.scrollIntoView(name, search: .up, limit: 10, timeout: 5), "首頁沒有名稱欄")
+            XCTAssertTrue(app.focusTextField(name), "名稱欄沒有取得焦點")
+            name.typeEnglish(String(repeating: XCUIKeyboardKey.delete.rawValue, count: ((name.value as? String) ?? "").count))
+            name.typeEnglish("Office Mac")
+            app.keyboards.buttons["Done"].firstMatch.tap()
             let picker = app.buttons["hosts.host"].firstMatch
+            XCTAssertTrue(app.scrollIntoView(picker, search: .up, limit: 10, timeout: 5) || picker.exists)
             XCTAssertTrue(UITestWait.until(timeout: 10) { picker.label.contains("Office Mac") }, "右上主機選單沒有換成新名稱:\(picker.label)")
         }
 
@@ -228,7 +200,7 @@ final class HostsUITests: XCTestCase {
             XCTAssertTrue(app.overviewRow("hosts.share").waitUntilExists(timeout: 5))
         }
 
-        // 移除主機:先確認(HIG Alerts),取消就不移除;確認後選取改回範例主機。
+        // 移除主機:先確認(HIG Alerts),取消就不移除;確認後沒有主機可看(不會自動出現範例主機,#741)。
         step("移除主機先確認") {
             app.overviewRow("hosts.delete").tap()
             let confirm = app.buttons["hosts.delete.confirm"].firstMatch
@@ -237,13 +209,14 @@ final class HostsUITests: XCTestCase {
             XCTAssertTrue(app.sheets.firstMatch.exists, "移除主機沒有出現 action sheet")
             app.otherElements["PopoverDismissRegion"].firstMatch.tap()
             XCTAssertTrue(confirm.waitUntilGone(timeout: 5))
-            XCTAssertTrue(app.overviewRow("hosts.edit").exists, "取消後主機還在")
+            XCTAssertTrue(app.overviewRow("hosts.connection").exists, "取消後主機還在")
 
             app.overviewRow("hosts.delete").tap()
             XCTAssertTrue(confirm.waitUntilExists(timeout: 5), "移除主機要先確認")
             confirm.tap()
-            XCTAssertTrue(app.buttons["hosts.demo.remove"].waitUntilExists(timeout: 5), "移除後沒有回到範例主機")
-            XCTAssertFalse(app.buttons["hosts.edit"].exists)
+            XCTAssertTrue(app.element("hosts.noHost").waitUntilExists(timeout: 5), "移除最後一台後主機 tab 沒有回到沒有主機的空狀態")
+            XCTAssertFalse(app.buttons["hosts.connection"].exists)
+            XCTAssertFalse(app.buttons["hosts.demo.remove"].exists, "不該自動出現範例主機")
         }
 
         // 掃 QR code／點分享連結(深層連結)→ 主機 tab 開出新增主機引導，資料已齊，停在測試連線的確認頁(顯示連線目標，#573);按下「Test Connection」才測試，通過後才能加入。

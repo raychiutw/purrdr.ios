@@ -83,6 +83,9 @@ final class FakeHostService: Sendable {
         var transcriptReplies: [String: String] = [:]
         /// 依序先回的對話紀錄回應(用完改回 `transcriptReplies`):訊息種類 → JSON 物件(不含 `request_id`)。
         var queuedTranscriptReplies: [String: [String]] = [:]
+        /// 照主機服務的規則：`transcript.window`／`transcript.follow` 只接受這條連線 `transcript.locate` 過的路徑，
+        /// 否則回 `transcript_not_allowed`(重新連線後要重新定位)。
+        var enforcesLocatedPaths = false
         /// 主機取檔訊息(`file.stat`／`file.read`)的回應：訊息種類 → 依序回的 JSON 物件(不含 `request_id`)。
         var fileReplies: [String: [String]] = [:]
         /// 已配對裝置訊息(`devices.list`／`devices.revoke`)的回應：訊息種類 → 依序回的 JSON 物件(不含 `request_id`)。
@@ -192,6 +195,8 @@ final class FakeHostService: Sendable {
     private let state: Mutex<(log: Log, settings: Settings, sockets: [any Channel], streams: [EventStream])>
     /// 等 app 關閉才送出的 `terminal.closed`(以串流識別碼為 key)。
     private let pendingTerminalClosings = Mutex<[String: String]>([:])
+    /// 每條連線定位過的對話紀錄路徑(`enforcesLocatedPaths`)。
+    private let locatedPaths = Mutex<[ObjectIdentifier: Set<String>]>([:])
     /// 進行中的上傳(以 upload_id 為 key)。
     private let pendingUploads = Mutex<[String: PendingUpload]>([:])
 
@@ -335,6 +340,8 @@ final class FakeHostService: Sendable {
             }
             return state.sockets
         }
+        // 斷線的連線定位過的路徑跟著失效(新連線的 Channel 可能重用同一個記憶體位址)。
+        locatedPaths.withLock { $0 = [:] }
         for socket in sockets { try? await socket.close() }
     }
 
@@ -402,6 +409,11 @@ final class FakeHostService: Sendable {
             state.withLock { $0.streams.removeAll { $0.socket === socket && $0.streamID == streamID } }
             return [.text(Self.json(["type": "events.unsubscribe.result", "request_id": requestID as Any]))]
         case let transcript where transcript.hasPrefix("transcript."):
+            let connection = ObjectIdentifier(socket)
+            if settings.enforcesLocatedPaths, transcript == "transcript.window" || transcript == "transcript.follow",
+               let path = message["path"] as? String, !(locatedPaths.withLock { $0[connection]?.contains(path) ?? false }) {
+                return [.text(Self.error(requestID, "transcript_not_allowed"))]
+            }
             let queued = state.withLock { state -> String? in
                 guard let queue = state.settings.queuedTranscriptReplies[transcript], let first = queue.first else { return nil }
                 state.settings.queuedTranscriptReplies[transcript] = Array(queue.dropFirst())
@@ -413,6 +425,9 @@ final class FakeHostService: Sendable {
             }
             object["request_id"] = requestID
             if let streamID = message["stream_id"] { object["stream_id"] = streamID }
+            if transcript == "transcript.locate", let path = object["path"] as? String {
+                locatedPaths.withLock { _ = $0[connection, default: []].insert(path) }
+            }
             return [.text(Self.json(object))]
         case "file.stat", "file.read":
             // 依序取用;只剩一則時一直回它。

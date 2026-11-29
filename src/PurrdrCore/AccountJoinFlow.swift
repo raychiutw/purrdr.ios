@@ -1,4 +1,4 @@
-/// 加入會員的步驟流程(#407、規格 #402):建立會員 → 開通 Plus(可略過) → 開啟通知(逐台主機) → 同步主機 → 完成。
+/// 加入會員的步驟流程(#407、規格 #402):建立會員 → 開通 Plus(可略過) → 開啟通知(說明到主機分頁逐台開) → 完成(主機同步不在帳號,#742)。
 ///
 /// 只有「加入」走這個流程;「登入」直接進帳號頁。
 public struct AccountJoinFlow: Equatable, Sendable {
@@ -6,7 +6,6 @@ public struct AccountJoinFlow: Equatable, Sendable {
         case createMember
         case activatePlus
         case turnOnNotifications
-        case syncHosts
         case finished
     }
 
@@ -36,19 +35,16 @@ public struct AccountJoinFlow: Equatable, Sendable {
         return skippedPlus ? .memberCreated : .plusReady
     }
 
-    /// 進度列上看得到的步驟;略過 Plus 後沒有同步步驟。
+    /// 進度列上看得到的步驟。
     public var visibleSteps: [Step] {
-        skippedPlus
-            ? [.createMember, .activatePlus, .turnOnNotifications]
-            : [.createMember, .activatePlus, .turnOnNotifications, .syncHosts]
+        [.createMember, .activatePlus, .turnOnNotifications]
     }
 
     public mutating func advance() {
         switch step {
         case .createMember: step = .activatePlus
         case .activatePlus: step = .turnOnNotifications
-        case .turnOnNotifications: step = skippedPlus ? .finished : .syncHosts
-        case .syncHosts: step = .finished
+        case .turnOnNotifications: step = .finished
         case .finished: break
         }
     }
@@ -60,7 +56,7 @@ public struct AccountJoinFlow: Equatable, Sendable {
         step = .turnOnNotifications
     }
 
-    /// 略過後又在通知步驟開通了 Plus:同步步驟回來(通知本來就不需要 Plus,#675)。
+    /// 略過後又在通知步驟開通了 Plus:完成頁改成 Plus 已就緒。
     public mutating func plusActivated() {
         skippedPlus = false
     }

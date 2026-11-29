@@ -13,12 +13,6 @@ import SwiftUI
 /// 欄位一律沒有預設值,adapter 漏給任何一項都會編譯失敗。`AppAssembly` 只負責把這組依賴接成畫面 model,
 /// 不再有「if uiTesting」分支;app 入口(`PurrdrApp`)只做連接。
 struct LaunchEnvironment {
-    /// 示範主機是否在啟動時算已進入(正式沿用上次選擇並記下變更,UI 測試每次重來、不記錄)。
-    struct DemoEntry {
-        var initial: Bool
-        var didChange: (@MainActor (Bool) -> Void)?
-    }
-
     /// UI 測試與畫面用的開關,以環境值注入畫面。
     struct ViewFlags {
         var allowsTestingLinks: Bool
@@ -56,7 +50,8 @@ struct LaunchEnvironment {
     var push: PushParts
     /// 主機清單的依賴(要推播服務,所以是工廠)。
     var makeHosts: @MainActor (PushService) -> HostsDependencies
-    var demoEntry: DemoEntry
+    /// 啟動時是否已在 Demo 模式(#741):正式一律否(app 重新啟動回到非 Demo,不記錄);UI 測試依旗標。
+    var startsInDemoMode: Bool
     var trafficStore: any TrafficStore
     /// 流量計量建好後的種子資料(UI 測試);正式沒有。
     var seedTraffic: (@MainActor (TrafficMeter) -> Void)?

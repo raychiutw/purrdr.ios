@@ -54,6 +54,7 @@ struct FolderBrowserView: View {
                 .appPageContentWidth()
                 .background(AppSurface.groupedPage)
                 .navigationTitle(Text(verbatim: model.title))
+                .hidesCollapsedTitle()
                 #if os(iOS)
                 .navigationBarTitleDisplayMode(.large)
                 #endif
