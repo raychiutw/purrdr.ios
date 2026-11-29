@@ -33,7 +33,7 @@ final class AddHostGuideUITests: XCTestCase {
             app.openHostsTab()
             XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 5))
             XCTAssertTrue(app.staticTexts["Not Paired on This Device"].waitUntilGone(timeout: 5), "配對後不應該再標示")
-            app.selectHostOnHostsTab("Demo")
+            // #741 後有已存主機就不在 Demo 模式,主機選單沒有 Demo;配對的 Studio HTTPS 本來就是選取中主機,不必再選。
         }
 
         step("Tailscale SSH 路徑存成主機") {
@@ -84,7 +84,7 @@ final class AddHostGuideUITests: XCTestCase {
 
             app.openHostsTab()
             XCTAssertTrue(app.overviewRow("hosts.connection").exists, "主機 tab 沒有新增的主機")
-            app.selectHostOnHostsTab("Demo")  // 選回 Demo,下一段從乾淨的狀態開始
+            app.selectHostOnHostsTab("Studio HTTPS")  // 選回原本的主機(#741 後主機選單沒有 Demo),下一段從乾淨的狀態開始
         }
 
         // 原生 SSH(#342):開啟 SSH → 在哪裡連 → 主機與帳號 → 密碼 → 測試連線並加入;密碼路徑不出現「key」。
