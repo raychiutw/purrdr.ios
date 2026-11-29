@@ -64,31 +64,47 @@ final class DemoModeUITests: XCTestCase {
     func testAccountSwitchAsksBeforeStartingAndEnding() {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost], contentSize: Self.xxxl)
         app.openSettingsSheet()
-        let toggle = app.switches["settings.demoMode"]
-        XCTAssertTrue(app.scrollIntoView(toggle, in: app.element("account.signedOut")), "帳號與設定「一般」區沒有 Demo 模式開關")
+        let toggle = revealDemoSwitch(in: app)
         toggle.expectValue("0")
-        toggle.tap()
+        Self.flip(toggle)
         XCTAssertTrue(app.alerts.firstMatch.waitUntilExists(timeout: 5), "開啟 Demo 沒有先確認")
         XCTAssertTrue(
             app.alerts.firstMatch.staticTexts.matching(NSPredicate(format: "label CONTAINS 'put away'")).firstMatch.exists,
             "有真實主機時沒有說主機會先收起來")
         app.alerts.buttons.matching(NSPredicate(format: "label == 'Cancel'")).firstMatch.tap()
         toggle.expectValue("0")
-        toggle.tap()
+        Self.flip(toggle)
         app.alerts.buttons["settings.demoMode.start"].firstMatch.tapWhenReady()
         XCTAssertTrue(app.demoExitCapsule.waitUntilExists(timeout: 10), "確認後沒有進入 Demo")
 
         app.openSettingsSheet()
-        let on = app.switches["settings.demoMode"]
-        XCTAssertTrue(app.scrollIntoView(on, in: app.element("account.signedOut")), "Demo 中帳號頁沒有開關")
+        let on = revealDemoSwitch(in: app)
         on.expectValue("1")
-        on.tap()
+        Self.flip(on)
         app.alerts.buttons.matching(NSPredicate(format: "label == 'Keep Looking'")).firstMatch.tap()
         on.expectValue("1")
-        on.tap()
+        Self.flip(on)
         app.alerts.buttons["settings.demoMode.end"].firstMatch.tapWhenReady()
         XCTAssertTrue(app.demoExitCapsule.waitUntilGone(timeout: 10), "確認後沒有退出 Demo")
         XCTAssertTrue(app.reveal(app.element("spaces.tab.\(Self.seededHost)/w1:t1")), "有真實主機:退出後沒有回到聊天列表")
+    }
+
+    /// 點開關本體(列的右側):XXXL 時列變高,點元素中心會落在文字上。
+    @MainActor
+    private static func flip(_ toggle: XCUIElement) {
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+    }
+
+    /// 帳號與設定(沒登入)是 lazy List:把開關捲到畫面中段再回傳(貼著畫面底邊的點擊會落在系統手勢區)。
+    @MainActor
+    private func revealDemoSwitch(in app: XCUIApplication) -> XCUIElement {
+        let toggle = app.switches["settings.demoMode"]
+        let sheet = app.element("account.signedOut")
+        XCTAssertTrue(app.scrollIntoView(toggle, in: sheet), "帳號與設定「一般」區沒有 Demo 模式開關")
+        let screen = app.windows.firstMatch.frame
+        for _ in 0..<4 where toggle.frame.maxY > screen.height * 0.8 { sheet.swipeUp() }
+        XCTAssertLessThan(toggle.frame.maxY, screen.height * 0.9, "開關沒有捲到畫面中")
+        return toggle
     }
 
     /// 沒有 Demo 入口:聊天空狀態、新增主機引導;沒進 Demo 就沒有結束膠囊。

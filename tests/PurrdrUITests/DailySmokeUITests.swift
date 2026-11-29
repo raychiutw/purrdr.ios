@@ -568,14 +568,14 @@ final class DailySmokeUITests: XCTestCase {
             let toggle = app.switches["settings.demoMode"]
             XCTAssertTrue(toggle.waitUntilExists(timeout: 5), "帳號與設定沒有 Demo 模式開關")
             toggle.expectValue("0")
-            toggle.tap()
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()  // 點開關本體(列的右側)
             app.alerts.buttons["settings.demoMode.start"].firstMatch.tapWhenReady()
             XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "開啟後沒有範例對話")
             app.openSettingsSheet()
             let on = app.switches["settings.demoMode"]
             XCTAssertTrue(on.waitUntilExists(timeout: 5))
             on.expectValue("1")
-            on.tap()
+            on.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
             app.alerts.buttons["settings.demoMode.end"].firstMatch.tapWhenReady()
             XCTAssertTrue(app.descendants(matching: .any)["sheet.welcome"].waitUntilExists(timeout: 10), "從帳號頁關閉後沒有回導覽頁")
         }

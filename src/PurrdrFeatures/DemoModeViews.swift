@@ -30,24 +30,24 @@ struct DemoModeSettingsSection: View {
                 }
             }
             .accessibilityIdentifier("settings.demoMode")
+            .alert(
+                confirming == .start ? "Start Demo Mode?" : "End Demo Mode?",
+                isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } })
+            ) {
+                if confirming == .start {
+                    Button("Start Demo Mode") { demo.start() }
+                        .accessibilityIdentifier("settings.demoMode.start")
+                } else {
+                    Button("End Demo Mode", role: .destructive) { demo.end() }
+                        .accessibilityIdentifier("settings.demoMode.end")
+                }
+                Button(confirming == .start ? "Cancel" : "Keep Looking", role: .cancel) {}
+            } message: {
+                Text(DemoModeText.message(confirming == .end, hasSavedHosts: !demo.hosts.hosts.isEmpty))
+            }
         } header: {
             Text("General")
                 .foregroundStyle(.secondaryText)
-        }
-        .alert(
-            confirming == .start ? "Start Demo Mode?" : "End Demo Mode?",
-            isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } })
-        ) {
-            if confirming == .start {
-                Button("Start Demo Mode") { demo.start() }
-                    .accessibilityIdentifier("settings.demoMode.start")
-            } else {
-                Button("End Demo Mode", role: .destructive) { demo.end() }
-                    .accessibilityIdentifier("settings.demoMode.end")
-            }
-            Button(confirming == .start ? "Cancel" : "Keep Looking", role: .cancel) {}
-        } message: {
-            Text(DemoModeText.message(confirming == .end, hasSavedHosts: !demo.hosts.hosts.isEmpty))
         }
     }
 }

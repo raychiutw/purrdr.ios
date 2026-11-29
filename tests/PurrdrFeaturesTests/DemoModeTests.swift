@@ -124,6 +124,22 @@ struct DemoModeTests {
         #expect(currents.load() == .host(Self.studio.id))
     }
 
+    @Test("Demo 模式中新增自己的主機:結束 Demo 模式,新主機立刻出現並被選取")
+    func savingAHostEndsDemoMode() {
+        let store = MemoryHostStore()
+        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(FakeHost()).make)
+        model.load()
+        model.enterDemoMode()
+
+        store.hosts = [Self.studio]
+        model.didSave(Self.studio)
+
+        #expect(!model.isDemoMode)
+        #expect(model.selection == .host(Self.studio.id))
+        #expect(model.hostPushes.map(\.host) == [.host(Self.studio.id)])
+        #expect(Self.visibleHosts(model) == [.host(Self.studio.id)])
+    }
+
     @Test("重複開啟不丟掉進入前的選取")
     func enteringTwiceKeepsOriginalSelection() {
         let model = Self.model(saved: [Self.studio, Self.https], selection: .host(Self.https.id))

@@ -1260,17 +1260,6 @@
         }
       }
     },
-    "Add Your Own Host" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新增你自己的主機"
-          }
-        }
-      }
-    },
     "Add a host to browse its files." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1304,13 +1293,13 @@
         }
       }
     },
-    "Add the host where your agents run, and they show up here. Or look around with sample conversations first." : {
+    "Add the host where your agents run, and they show up here." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新增 Agent 所在的主機，它們就會出現在這裡。也可以先用範例對話逛逛。"
+            "value" : "新增 Agent 所在的主機，它們就會出現在這裡。"
           }
         }
       }
@@ -4691,6 +4680,17 @@
         }
       }
     },
+    "Demo Mode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demo 模式"
+          }
+        }
+      }
+    },
     "Desktop" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5083,6 +5083,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "End"
+          }
+        }
+      }
+    },
+    "End Demo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "結束 Demo"
+          }
+        }
+      }
+    },
+    "End Demo Mode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "結束 Demo 模式"
+          }
+        }
+      }
+    },
+    "End Demo Mode?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "結束 Demo 模式？"
           }
         }
       }
@@ -6665,6 +6698,17 @@
         }
       }
     },
+    "Keep Looking" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "繼續看範例"
+          }
+        }
+      }
+    },
     "Keep at least one sign-in method." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7123,6 +7167,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登入 Shell"
+          }
+        }
+      }
+    },
+    "Look around with sample hosts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用範例主機逛一逛"
           }
         }
       }
@@ -10386,17 +10441,6 @@
         }
       }
     },
-    "Remove Demo Host" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "移除範例主機"
-          }
-        }
-      }
-    },
     "Remove Host" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10426,17 +10470,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "移除第 %lld 張圖片"
-          }
-        }
-      }
-    },
-    "Remove the Demo Host?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要移除範例主機嗎？"
           }
         }
       }
@@ -12025,6 +12058,28 @@
         }
       }
     },
+    "Start Demo Mode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟 Demo 模式"
+          }
+        }
+      }
+    },
+    "Start Demo Mode?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟 Demo 模式？"
+          }
+        }
+      }
+    },
     "Start Free Trial" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13094,17 +13149,6 @@
         }
       }
     },
-    "The demo conversations disappear from the list. You can bring them back anytime from Add Host or Welcome in Settings." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "範例對話會從列表消失。之後可以在「新增主機」或設定的歡迎頁再加回來。"
-          }
-        }
-      }
-    },
     "The demo host can’t send notifications." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13464,6 +13508,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "主機上的題目已變更，回答沒有送出。請確認題目後再試一次。"
+          }
+        }
+      }
+    },
+    "The sample conversations go away, and you’re back to the start." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "範例對話會收起來，回到一開始的導覽頁。"
+          }
+        }
+      }
+    },
+    "The sample conversations go away, and you’re back to your hosts." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "範例對話會收起來，回到你的主機。"
           }
         }
       }
@@ -15159,17 +15225,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重試 %@"
-          }
-        }
-      }
-    },
-    "Try the Demo" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "體驗範例主機"
           }
         }
       }
@@ -16913,6 +16968,28 @@
         }
       }
     },
+    "You’ll see sample hosts and conversations. Nothing connects to your hosts." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你會看到範例主機和範例對話，不會連到你的主機。"
+          }
+        }
+      }
+    },
+    "You’ll see sample hosts and conversations. Nothing connects to your hosts. Your hosts are put away until you end Demo Mode." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你會看到範例主機和範例對話，不會連到你的主機。你的主機會先收起來，結束後就回來。"
+          }
+        }
+      }
+    },
     "You’re connected" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16920,6 +16997,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "連上了"
+          }
+        }
+      }
+    },
+    "You’re looking at sample data. Asks before ending." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在看的是範例資料。結束前會先確認。"
           }
         }
       }

@@ -644,6 +644,8 @@ public final class HostsModel {
 
     /// 新增或編輯主機並儲存後：重讀清單並選取它。設定改了，那台主機的連線一律關閉重建。
     public func didSave(_ host: HostConfiguration) {
+        // Demo 模式中新增自己的主機:結束 Demo 模式,新主機才看得到(Demo 中真實主機一律隱藏,#741)。
+        if isDemoMode { exitDemoMode() }
         let isNewHost = !hosts.contains { $0.id == host.id }
         changeRecorder?.hostSaved(host.id)
         hosts = (try? sortedHosts()) ?? hosts
