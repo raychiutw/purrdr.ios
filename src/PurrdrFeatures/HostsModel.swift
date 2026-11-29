@@ -140,10 +140,8 @@ public final class HostsModel {
     private var readOnlyHostIDs: Set<UUID> = []
     /// 主機服務的更新提示(#198)。
     private let hostServiceUpdates: HostServiceUpdates
-    /// HTTPS 主機回報的主機服務版本(`checkHostServiceVersions` 讀到的)。
     /// 模型目錄的第二層(公開目錄);`nil`(UI 測試)不連網路。
     private let publicModelCatalog: (any PublicModelCatalogFetching)?
-    private var hostServiceVersions: [UUID: String] = [:]
     /// 最新的主機服務版本(`checkHostServiceVersions` 從 `hostServiceUpdates.releases` 取得;取不到是 `nil`,#362)。
     private var latestHostServiceVersion: String?
     /// 使用者關閉了更新提示的版本(從 `hostServiceUpdates` 的存放處讀出，observable)。
@@ -410,7 +408,7 @@ public final class HostsModel {
         if let readOnly = try? await connection.isReadOnlyDevice() {
             if readOnly { readOnlyHostIDs.insert(host.id) } else { readOnlyHostIDs.remove(host.id) }
         }
-        if let version = try? await connection.hostServiceVersion() { hostServiceVersions[host.id] = version }
+        if let version = try? await connection.hostServiceVersion() { ensureState(for: host.id).setHostServiceVersion(version) }
     }
 
     /// 沒有任何主機可看(沒有已存主機、也還沒進入範例主機):檔案與主機 tab 顯示空狀態。
@@ -420,8 +418,8 @@ public final class HostsModel {
     /// 也是新增聊天能不能選既有 Workspace 的條件。HTTPS 主機要主機服務 0.15.0 起(`tab.create`);
     /// 已知版本不足時不提供,還不知道版本(還沒連上)時先提供,送出時版本不足會說明要更新主機服務。
     public func supportsNewChatInWorkspace(_ host: HostSelection) -> Bool {
-        guard usesHostService(host), case .host(let id) = host, let installed = hostServiceVersions[id] else { return true }
-        return HostServiceFeature.tabCreate.isAvailable(onHostServiceVersion: installed)
+        guard usesHostService(host), case .host(let id) = host else { return true }
+        return state(for: id).supports(.tabCreate)
     }
 
     /// 已啟用的範例主機(#394)加上符合條件的已存主機(主機挑選鈕與方案用量的主機選單)。
@@ -484,8 +482,8 @@ public final class HostsModel {
             return HostRow(
                 id: host.id, title: host.name, subtitle: subtitle, session: host.ssh?.herdr.session,
                 isSelected: selection == .host(host.id), icon: icon(for: host.id), needsPairing: !state(for: host.id).isPaired, needsReconfirmation: host.needsReconfirmation,
-                hostServiceVersion: hostServiceVersions[host.id], hostServiceUpdate: update,
-                hostServiceUpdateCommands: update.flatMap { _ in hostServiceVersions[host.id].map(HostServiceUpdates.commands(installed:)) })
+                hostServiceVersion: state(for: host.id).hostServiceVersion, hostServiceUpdate: update,
+                hostServiceUpdateCommands: update.flatMap { _ in state(for: host.id).hostServiceVersion.map(HostServiceUpdates.commands(installed:)) })
         }
     }
 
@@ -500,7 +498,7 @@ public final class HostsModel {
         // 與讀主機版本同時查：GitHub 慢或被擋時不拖住主機版本(推播區塊也靠它判斷功能)。
         async let latest = hostServiceUpdates.releases.latestVersion()
         for (id, connection) in targets {
-            if let version = try? await connection.hostServiceVersion() { hostServiceVersions[id] = version }
+            if let version = try? await connection.hostServiceVersion() { ensureState(for: id).setHostServiceVersion(version) }
         }
         if let latest = await latest { latestHostServiceVersion = latest }
     }
@@ -519,7 +517,7 @@ public final class HostsModel {
     }
 
     private func hostServiceUpdate(for id: UUID) -> String? {
-        guard let installed = hostServiceVersions[id],
+        guard let installed = state(for: id).hostServiceVersion,
             let offered = HostServiceUpdates.offeredVersion(installed: installed, latest: latestHostServiceVersion),
             dismissedHostServiceUpdates[id] != offered
         else { return nil }
@@ -762,7 +760,6 @@ public final class HostsModel {
         hostIcons.setIcon(nil, for: id)
         try? FileManager.default.removeItem(at: AgentFileLoads.defaultDownloadDirectory.appending(path: id.uuidString, directoryHint: .isDirectory))
         hostStates[id] = nil
-        hostServiceVersions[id] = nil
         dismissedHostServiceUpdates[id] = nil
         hostServiceUpdates.store.setDismissedVersion(nil, for: id)
         if selection == .host(id) { select(validSelection(nil)) } else { rebuildMembers() }
@@ -962,8 +959,8 @@ public final class HostsModel {
         guard !configuration.needsReconfirmation else { return .unsupported }
         guard members[host]?.push.isAvailable == true else { return .unsupported }
         // 版本還不知道(還沒連上)時先當可開：開啟時主機服務太舊會說明要更新。
-        guard usesHostService(configuration), let installed = hostServiceVersions[id],
-              !HostServiceFeature.pushPlugin.isAvailable(onHostServiceVersion: installed)
+        let hostState = state(for: id)
+        guard usesHostService(configuration), let installed = hostState.hostServiceVersion, !hostState.supports(.pushPlugin)
         else { return .supported }
         return .needsHostService(
             version: HostServiceFeature.pushPlugin.minimumVersion.description, update: HostServiceUpdates.commands(installed: installed))
@@ -971,7 +968,7 @@ public final class HostsModel {
 
     private func hostServiceVersion(of host: HostSelection) -> HostServiceVersion? {
         guard case .host(let id) = host else { return nil }
-        return hostServiceVersions[id].flatMap(HostServiceVersion.init)
+        return state(for: id).parsedHostServiceVersion
     }
 
     private func usesHostService(_ host: HostSelection) -> Bool {

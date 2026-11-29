@@ -11,7 +11,27 @@ package final class HostState {
     /// 這支裝置有沒有這台主機的裝置權杖(只有 HTTPS 主機會是 `false`)。預設已配對:SSH 與 Demo 主機沒有配對這回事。
     package private(set) var isPaired = true
 
+    /// 主機回報的主機服務版本(HTTPS 主機連上後讀到;還沒讀到、SSH 與 Demo 主機是 `nil`)。
+    package private(set) var hostServiceVersion: String?
+
     package init() {}
+
+    package func setHostServiceVersion(_ version: String?) {
+        hostServiceVersion = version
+    }
+
+    /// 解析過的主機服務版本;看不懂的字串是 `nil`。
+    package var parsedHostServiceVersion: HostServiceVersion? {
+        hostServiceVersion.flatMap(HostServiceVersion.init)
+    }
+
+    /// 這台主機的主機服務夠不夠新、能用這項功能:依版本判斷功能的唯一入口(門檻只登記在
+    /// `HostServiceFeature.minimumVersion`)。還不知道版本(還沒連上、SSH 與 Demo 主機)時先當可用,
+    /// 送出時版本不足會說明要更新主機服務。
+    package func supports(_ feature: HostServiceFeature) -> Bool {
+        guard let installed = hostServiceVersion else { return true }
+        return feature.isAvailable(onHostServiceVersion: installed)
+    }
 
     package func setPaired(_ paired: Bool) {
         isPaired = paired
