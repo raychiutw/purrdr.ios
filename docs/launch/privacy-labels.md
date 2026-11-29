@@ -58,7 +58,7 @@ App Store Connect → App → App 隱私權。每題附依據(程式位置)。�
 
 `src/App/Purrdr/PrivacyInfo.xcprivacy`(#36 新增，app 的 buildable folder 自動打包):`NSPrivacyTracking = false`、
 `NSPrivacyCollectedDataTypes` 與上表相同(五種、連結到使用者、不追蹤、用途 App 功能)、required reason API 只有
-`NSPrivacyAccessedAPICategoryUserDefaults`(`CA92.1`:只讀寫這個 App 自己的資料;我們的程式沒有用到檔案時間戳、開機時間、磁碟空間、鍵盤清單這幾類 API)。
+`NSPrivacyAccessedAPICategoryUserDefaults`(`CA92.1`:只讀寫這個 App 自己的資料)。**這句話在 0.55.1 稽核時發現不完整**:程式也用了開機時間與檔案時間戳 API,見文末「0.55.1 送審前稽核」。
 相依的 swift-nio／swift-crypto／SwiftTerm 若用到 required reason API,第一次上傳 TestFlight 後 Apple 會寄 ITMS-91053 信，依信補上。
 
 ## 0.55.0 更新(#709;ADR-0016、ADR-0017)
@@ -66,3 +66,18 @@ App Store Connect → App → App 隱私權。每題附依據(程式位置)。�
 - **App Store Connect 要做的事**:第 2 題與第 3 題的類型與勾選**都不變**(仍是電子郵件、使用者 ID、裝置 ID、購買記錄、其他使用者內容;都連結到使用者、用途 App 功能、不追蹤)。若 App Store Connect 的欄位有自由說明，補上「推播主機的電腦名稱與圖示、通知種類、主機在線狀態」。Privacy Manifest(`PrivacyInfo.xcprivacy`)的類型清單也不變。
 - **需人工確認的判斷**:把「主機在線狀態」與「當日已送推播則數」歸入「其他使用者內容」是保守作法(也可能被視為「使用資料 → 產品互動」)。若使用者或審查認為該改申報「產品互動」，再加一列(用途 App 功能、連結到使用者、不追蹤)，並同步 Privacy Manifest。
 - 推播從 0.55.0 起不需要 Plus,所以「蒐集」不再只限訂閱者:登入會員、開通知就會有以上資料。隱私權政策網頁已同步(生效日期 2026-11-28)。
+
+## 0.55.1 送審前稽核(2026-11-29)
+
+對照 0.55.0–0.55.1 的實際行為(CHANGELOG、`src/`、`PrivacyInfo.xcprivacy`)。詳細結論與待辦見 `submission-0-55-1.md`。
+
+- **類型與勾選仍不變**(電子郵件、使用者 ID、裝置 ID、購買記錄、其他使用者內容;都連結到使用者、用途 App 功能、不追蹤)。0.55.0 補的「電腦名稱與圖示、通知種類、在線狀態、當日推播則數」已在上表與第 2 題說明。
+- **上架版(Purrdr Plus 關閉)的差異**:上架版沒有訂閱與主機同步畫面(`PlusAvailability.assemble` 關閉時 `plus`、`hostSync` 為 `nil`),所以這個版本實際只會蒐集:電子郵件與使用者 ID(登入)、裝置 ID(推播)、其他使用者內容(推播主機的名稱與圖示、通知種類、在線狀態、當日推播則數)。**購買記錄與主機同步內容在這個版本不會送出**。⚠️ 需要決定:(a) 照原樣全部申報(建議:日後開 Plus 不必再改標籤,多申報不會被拒);(b) 這版先拿掉「購買記錄」,開 Plus 時再加回並同步 Privacy Manifest。
+- **診斷記錄不算「蒐集」**:閃退、MetricKit 報告、卡頓、「操作記錄」(顯示給使用者的錯誤與連線事件)只存在本機檔案 `hitch-log.jsonl`、上限約 1 MB、不備份,由使用者自己選擇「Share Diagnostic Log」才離開裝置(`DiagnosticLogFile`、`HitchLogSection`);沒有任何程式把它上傳(`grep` 沒有上傳路徑)。Apple 的判斷基準是「資料傳出裝置、且我們或夥伴能保存」,所以**不申報「診斷」類型**。MetricKit 的報告是系統在下次啟動交給 app 的,同樣沒有轉送。**日後若加自動上傳,就要改申報「診斷 → 當機資料、效能資料」**。
+- **只在本機或使用者自己的電腦之間**:HTTPS 主機的裝置權杖(Keychain)、App 鎖(系統驗證,只得成敗)、流量計量(30 天,本機)、通知用的主機名稱對應表(App Group,不含金鑰與位址)、QR code 掃描(相機,本機處理)。都不算蒐集。
+- **隱私權政策已補**(`docs/site/purrdr/privacy/`):診斷記錄、HTTPS 主機與裝置權杖、App 鎖、流量計量、App Group 對應表、QR 掃描;第 4、6 節標明目前版本不提供訂閱與主機同步;刪除會員的路徑改成帳號鈕;生效日期暫填 2026-11-29(**發佈到網站那天要再核對**)。
+- **Privacy Manifest 缺口(⚠️ 需要程式變更,這次只動文件、沒改)**:稽核程式碼用到的 required reason API,`PrivacyInfo.xcprivacy` 目前只宣告 UserDefaults `CA92.1`,漏了:
+  1. **System boot time**(`NSPrivacyAccessedAPICategorySystemBootTime`,理由 `35F9.1`:量測 app 內事件之間經過的時間):`ProcessInfo.processInfo.systemUptime`(`ChatListView.swift`)與 `DispatchTime.now().uptimeNanoseconds`(`ChatListView.swift`、`ChatHitchMonitor.swift`)。
+  2. **File timestamp**(`NSPrivacyAccessedAPICategoryFileTimestamp`,理由 `C617.1`:讀寫 app 自己容器內檔案的時間戳):`AttachmentStore.swift` 的 `contentModificationDateKey` 與 `setAttributes([.modificationDate: …])`。
+  3. **UserDefaults 的 App Group**(同一個類別加理由 `1C8F.1`:存取同一個 App Group 的資料):app 與 Notification Service Extension 共用 `group.com.raychiu.purrdr` 的主機名稱對應表(`UserDefaultsPushHostNames`)。**Notification Service Extension 目前沒有自己的 `PrivacyInfo.xcprivacy`**,它讀 App Group 的 UserDefaults,也要有(`CA92.1` 或 `1C8F.1`)。
+  沒有找到:磁碟空間(`volumeAvailableCapacity`、`systemFreeSize`)、啟用中的鍵盤(`activeInputModes`)。缺少宣告不一定擋審,但 Apple 可能在上傳後寄 ITMS-91053 警告信;建議在送審前以一個小 PR 補上。
