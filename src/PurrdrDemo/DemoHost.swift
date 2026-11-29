@@ -110,12 +110,40 @@ public actor DemoHost: HostChannel {
         self.tailscaleCheck = tailscaleCheck
         self.now = now
         self.sleep = sleep
+        let initial = Self.initialState(scenario)
+        state = initial.state
+        appended = initial.appended
+    }
+
+    /// 這個情境一開始的記憶體狀態。
+    private static func initialState(_ scenario: Scenario) -> (state: DemoSnapshot.State, appended: [String: [String]]) {
+        var state = DemoSnapshot.State()
+        var appended: [String: [String]] = [:]
         state.includesAntigravity = scenario == .antigravity
         var startsWithLongChat = scenario == .largeOutputOnPrompt
         if case .toolBurst = scenario { startsWithLongChat = true }
         if startsWithLongChat {
             appended[DemoTranscripts.ledger.sessionID] = DemoTranscripts.longChat(at: Date(timeIntervalSince1970: 1_794_819_660))
         }
+        return (state, appended)
+    }
+
+    /// 結束 Demo 模式時(#741):送出的訊息、對 workspace 的改動、答過的問題、上傳與同意都清掉,下次開啟是全新的範例。
+    public func resetSession() {
+        let initial = Self.initialState(scenario)
+        appended = initial.appended
+        state = initial.state
+        prompts = 0
+        largeOutputAt = nil
+        largeOutputWritten = false
+        answers = DemoAnswers()
+        files = DemoFiles()
+        folders = DemoFolders()
+        pushPluginInstalled = false
+        needsYouLaterScheduled = false
+        needsYouLaterFired = false
+        isOffline = false
+        offlineScheduled = false
     }
 
     public func execute(_ command: String) async throws -> any ExecSession {

@@ -488,6 +488,17 @@ extension XCUIApplication {
     }
 
     /// 等終端機的標題或狀態含指定文字。
+    /// Demo 模式中,浮動 tab 膠囊上方的「Demo 模式 · 結束 Demo」膠囊(#741)。
+    var demoExitCapsule: XCUIElement { descendants(matching: .any)["demo.exit"].firstMatch }
+
+    /// 點結束膠囊並在確認對話框按「End Demo Mode」(#741)。
+    @MainActor
+    func endDemoMode(file: StaticString = #filePath, line: UInt = #line) {
+        demoExitCapsule.tapWhenReady(file: file, line: line)
+        XCTAssertTrue(alerts.firstMatch.waitUntilExists(timeout: 5), "結束 Demo 沒有先確認", file: file, line: line)
+        alerts.buttons["demo.exit.confirm"].firstMatch.tapWhenReady(file: file, line: line)
+    }
+
     @MainActor
     func waitForTerminalHeader(containing text: String, timeout: TimeInterval) -> Bool {
         UITestWait.until(timeout: timeout) { terminalHeader.contains(text) }

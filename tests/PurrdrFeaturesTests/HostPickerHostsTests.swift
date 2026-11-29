@@ -24,12 +24,12 @@ struct HostPickerHostsTests {
         return model
     }
 
-    @Test("登入 Shell 與檔案只列支援的主機：Demo 與 SSH 主機，不列 HTTPS 主機")
+    @Test("登入 Shell 與檔案只列支援的主機：SSH 主機，不列 HTTPS 主機(Demo 模式外也不列範例主機)")
     func shellToolsListOnlySupportedHosts() {
         let model = Self.model()
 
         for scope in HostPickerScope.allCases {
-            #expect(model.screens.hostPicker(for: scope).options.map(\.name) == ["Demo", "Studio"])
+            #expect(model.screens.hostPicker(for: scope).options.map(\.name) == ["Studio"])
         }
     }
 
@@ -41,22 +41,26 @@ struct HostPickerHostsTests {
         #expect(model.anyHostSupportsShell)
     }
 
-    @Test("新增聊天列出所有主機(Demo 在前，其餘依名稱排序，與主機清單一致)")
+    @Test("新增聊天列出所有主機(依名稱排序，與主機清單一致;Demo 模式外不列範例主機)")
     func newChatListsEveryHost() {
         let model = Self.model()
 
-        #expect(model.screens.newChatHostPicker().options.map(\.name) == ["Demo", "Box", "Studio"])
+        #expect(model.screens.newChatHostPicker().options.map(\.name) == ["Box", "Studio"])
     }
 
     @Test("登入 Shell 換電腦不改選取中主機，下次打開選回同一台")
     func pickingKeepsSelectedHost() {
-        let model = Self.model()
+        let garage = HostConfiguration(name: "Garage", endpoint: SSHEndpoint(host: "garage-mac", username: "ray"))
+        let store = MemoryHostStore()
+        store.hosts = [Self.ssh, garage]
+        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
+        model.load()
         model.select(.host(Self.ssh.id))
 
-        model.screens.hostPicker(for: .loginShell).select(.demo)
+        model.screens.hostPicker(for: .loginShell).select(.host(garage.id))
 
         #expect(model.selection == .host(Self.ssh.id))
-        #expect(model.screens.hostPicker(for: .loginShell).selection == .demo)
+        #expect(model.screens.hostPicker(for: .loginShell).selection == .host(garage.id))
         #expect(model.screens.hostPicker(for: .files).selection == .host(Self.ssh.id))
     }
 

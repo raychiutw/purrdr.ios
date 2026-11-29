@@ -13,6 +13,8 @@ struct AccountSettings {
     let openWelcome: () -> Void
     /// App 鎖(#284);`nil` 時不顯示。
     let appLock: AppLock?
+    /// Demo 模式開關(#741);`nil` 時不顯示。
+    var demo: DemoModeActions?
 }
 
 /// 設定的各個段落(#274、#393、#503):外觀、用量顯示、鍵盤與觸覺、送出可撤回、App 鎖(#284)、支援、關於。
@@ -22,15 +24,22 @@ struct SettingsSections: View {
     @Bindable var model: SettingsModel
     let openWelcome: () -> Void
     let appLock: AppLock?
+    let demo: DemoModeActions?
 
     init(_ settings: AccountSettings) {
         self.model = settings.model
         self.openWelcome = settings.openWelcome
         self.appLock = settings.appLock
+        self.demo = settings.demo
     }
 
     var body: some View {
         Group {
+            // 「一般」第一列:Demo 模式(#741)。
+            if let demo {
+                DemoModeSettingsSection(demo: demo)
+            }
+
             Section {
                 Picker("Appearance", selection: $model.appearance) {
                     Text("Automatic").tag(AppearancePreference.automatic)

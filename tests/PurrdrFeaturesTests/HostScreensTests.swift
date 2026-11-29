@@ -23,11 +23,11 @@ struct HostScreensTests {
         #expect(!options.contains(.host(Self.https.id)))
     }
 
-    @Test("新增聊天的主機挑選:Demo 加所有已存主機都列;指定的主機優先,沒有就用選取中主機")
+    @Test("新增聊天的主機挑選:所有已存主機都列(Demo 模式外不列範例主機);指定的主機優先,沒有就用選取中主機")
     func newChatPickerListsEveryHost() {
         let model = Self.model()
         let picker = model.screens.newChatHostPicker()
-        #expect(Set(picker.options.map(\.id)) == [.demo, .host(Self.ssh.id), .host(Self.https.id)])
+        #expect(Set(picker.options.map(\.id)) == [.host(Self.ssh.id), .host(Self.https.id)])
         #expect(model.screens.newChatHostPicker(preferring: .host(Self.https.id)).selection == .host(Self.https.id))
         #expect(model.screens.newChatHostPicker(preferring: .host(Self.ssh.id)).selection == .host(Self.ssh.id))
     }

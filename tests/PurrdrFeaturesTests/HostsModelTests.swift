@@ -13,13 +13,14 @@ struct HostsModelTests {
         name: "Studio", endpoint: SSHEndpoint(host: "studio-mac", username: "demo"),
         herdr: HerdrInstallation(session: "work"), operatingSystem: .macOS, hostKeyPin: pin)
 
-    @Test("沒有主機時選 Demo 主機，Agent 列表讀 Demo 的資料")
+    @Test("Demo 模式中選 Demo 主機，Agent 列表讀 Demo 的資料")
     func noHostsUsesDemo() async {
         let demo = FakeHost()
         await demo.expect(HerdrCommand.bridge(), reply: .recorded("session.snapshot.ndjson"))
         let model = HostsModel(store: MemoryHostStore(), demoChannel: demo, makeChannel: ChannelFactory().make)
 
         model.load()
+        model.enterDemoMode()
         await model.agentList.load()
 
         #expect(model.selection == .demo)
@@ -303,6 +304,7 @@ struct HostsModelTests {
             store: store, demoChannel: demo, demoCompanions: companions, makeChannel: ChannelFactory(FakeHost()).make)
 
         model.load()
+        model.enterDemoMode()
         await model.agentList.load()
 
         #expect(model.selection == .demo)
@@ -313,6 +315,8 @@ struct HostsModelTests {
         let window = PaneWindow(kind: .chat, host: .host(companions[0].id), paneID: "w1:p1", sessionID: nil, title: "ledger")
         #expect(window.route(hostIDs: model.listedHostIDs) != nil, "示範主機的聊天在新視窗開不起來")
 
+        // 結束 Demo 模式後新增主機:範例主機與示範主機都收起來。
+        model.exitDemoMode()
         store.hosts = [Self.studio]
         model.didSave(Self.studio)
         #expect(model.agentList.sources.map(\.name) == ["Studio"])
@@ -347,7 +351,7 @@ struct HostsModelTests {
         model.load()
 
         let flags = { (options: [HostOption]) in options.map { [$0.id: $0.needsReconfirmation] } }
-        let expected = [[HostSelection.demo: false], [.host(Self.studio.id): false], [.host(flagged.id): true]]
+        let expected = [[HostSelection.host(Self.studio.id): false], [.host(flagged.id): true]]
         #expect(flags(model.screens.selectedHostPicker().options) == expected)
         #expect(flags(model.screens.newChatHostPicker().options) == expected)
         #expect(flags(model.screens.planUsage().hosts) == expected)
@@ -355,7 +359,7 @@ struct HostsModelTests {
         #expect(model.agentList.hostFilterOptions.filter(\.needsReconfirmation).map(\.id) == [.host(flagged.id)])
     }
 
-    @Test("方案用量畫面：主機選單列出 Demo 與所有已存主機，預設選取中主機，記住上次選擇")
+    @Test("方案用量畫面：主機選單列出所有已存主機(Demo 模式外不列範例主機)，預設選取中主機，記住上次選擇")
     func planUsageListsAllHosts() {
         let store = MemoryHostStore()
         store.hosts = [Self.studio, Self.httpsStudio]
@@ -363,13 +367,13 @@ struct HostsModelTests {
         model.load()
 
         let usage = model.screens.planUsage()
-        #expect(usage.hosts.map(\.id) == [.demo, .host(Self.studio.id), .host(Self.httpsStudio.id)])
-        #expect(usage.hosts.map(\.name) == ["Demo", "Studio", "Studio HTTPS"])
+        #expect(usage.hosts.map(\.id) == [.host(Self.studio.id), .host(Self.httpsStudio.id)])
+        #expect(usage.hosts.map(\.name) == ["Studio", "Studio HTTPS"])
         #expect(usage.host == model.selection)
 
-        usage.select(host: .demo)
+        usage.select(host: .host(Self.httpsStudio.id))
         usage.disappeared()
-        #expect(model.screens.planUsage().host == .demo)
+        #expect(model.screens.planUsage().host == .host(Self.httpsStudio.id))
     }
 
     @Test("方案用量的查詢成本：Demo 主機不耗 token 與傳輸，SSH 主機需要傳輸;HTTPS 主機不支援、不連線")
