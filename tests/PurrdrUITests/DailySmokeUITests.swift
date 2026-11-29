@@ -380,6 +380,26 @@ final class DailySmokeUITests: XCTestCase {
                 .matching(NSPredicate(format: "identifier BEGINSWITH 'account.pushDevice.' AND label CONTAINS 'Studio iPad'")).firstMatch
             XCTAssertTrue(device.waitUntilExists(timeout: 10), "通知裝置子頁沒有 Studio iPad")
         }
+        step("通知頁:主機列、種類清單依後台、只給 HTTPS 的種類停用並說明(#710)") {
+            back(app)
+            app.openAccountNotifications()
+            let host = PushSettingsUITests.seededHost
+            let toggle = app.switches["account.push.\(host)"]
+            XCTAssertTrue(toggle.waitUntilExists(timeout: 10), "通知頁沒有已存主機的列")
+            toggle.tap()
+            let install = app.alerts.buttons["settings.push.install"].firstMatch
+            XCTAssertTrue(install.waitUntilExists(timeout: 10), "沒有先確認安裝外掛")
+            install.tap()
+            toggle.expectValue("Notifications On")
+            app.element("account.push.\(host).kinds").tap()
+            let daily = app.switches["account.push.\(host).kind.daily_limit_reached"]
+            XCTAssertTrue(daily.waitUntilExists(timeout: 10), "後台清單的「每日上限已達」沒有開關")
+            XCTAssertTrue(daily.isEnabled)
+            let queue = app.switches["account.push.\(host).kind.queue_paused"]
+            XCTAssertTrue(queue.waitUntilExists(timeout: 5), "只給 HTTPS 的種類沒有列出")
+            XCTAssertFalse(queue.isEnabled, "SSH 主機不該能開只給 HTTPS 的種類")
+            XCTAssertTrue(app.element("account.push.\(host).kind.queue_paused.reason").exists, "停用的種類沒有說明原因")
+        }
     }
 
     /// 模擬上架版(Purrdr Plus 編譯開關關閉,#678):帳號頁有登入、通知與設定,沒有 Plus 卡、付費牆入口與主機同步;
