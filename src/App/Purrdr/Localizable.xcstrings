@@ -1271,17 +1271,6 @@
         }
       }
     },
-    "Add one in the Hosts tab, then turn on notifications there." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "到「主機」分頁加入一台，再到那裡開啟通知。"
-          }
-        }
-      }
-    },
     "Add the host where your agents run, and they show up here." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2442,17 +2431,6 @@
         }
       }
     },
-    "Can’t check Plus right now" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "暫時無法確認 Plus"
-          }
-        }
-      }
-    },
     "Can’t check your subscription" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2779,17 +2757,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在檢查主機…"
-          }
-        }
-      }
-    },
-    "Checking your account" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在確認帳號"
           }
         }
       }
@@ -5182,17 +5149,6 @@
         }
       }
     },
-    "Explains what to do next." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "說明接下來要做什麼。"
-          }
-        }
-      }
-    },
     "Extra High" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5321,17 +5277,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "指紋"
-          }
-        }
-      }
-    },
-    "Finish Setup" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "完成設定"
           }
         }
       }
@@ -5589,13 +5534,13 @@
         }
       }
     },
-    "Get notified when an agent needs you or finishes. Turn it on per host. You can change it later in the Hosts tab." : {
+    "Get notified when an agent needs you or finishes. It’s set up per host." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agent 需要你或做完時通知你。逐台主機開啟,之後可在主機 tab 修改。"
+            "value" : "Agent 需要你或做完時通知你。要逐台主機設定。"
           }
         }
       }
@@ -6793,17 +6738,6 @@
         }
       }
     },
-    "Later" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "稍後"
-          }
-        }
-      }
-    },
     "Latest Version" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7086,17 +7020,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已鎖定"
-          }
-        }
-      }
-    },
-    "Locked. %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已鎖定。%@"
           }
         }
       }
@@ -8333,17 +8256,6 @@
         }
       }
     },
-    "Notifications are on for %@." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已開啟 %@ 的通知。"
-          }
-        }
-      }
-    },
     "Notifications can be turned on after this device pairs with the host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8674,17 +8586,6 @@
         }
       }
     },
-    "Only names, addresses, and connection methods sync. Keys, passwords, and pairing tokens always stay on this device." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "只同步名稱、位址與連線方式。金鑰、密碼與配對權杖永遠留在這支裝置。"
-          }
-        }
-      }
-    },
     "Only the file mode or an empty file changed." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8780,6 +8681,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在新視窗打開"
+          }
+        }
+      }
+    },
+    "Open the Hosts tab and turn on notifications for each host there." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "到「主機」分頁，逐台主機開啟通知。"
           }
         }
       }
@@ -9412,17 +9324,6 @@
         }
       }
     },
-    "Plus Features" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Plus 功能"
-          }
-        }
-      }
-    },
     "Plus gives you notifications and host sync. Chat and terminal aren’t affected." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9522,17 +9423,6 @@
         }
       }
     },
-    "Private keys, passwords, and pairing tokens are never uploaded. Sync only carries names, addresses, and connection methods." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "私鑰、密碼與配對權杖永不上傳；同步只帶名稱、位址與連線方式。"
-          }
-        }
-      }
-    },
     "Project" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9617,17 +9507,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr Plus 包含"
-          }
-        }
-      }
-    },
-    "Purrdr Plus Is On" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已開通 Purrdr Plus"
           }
         }
       }
@@ -10855,17 +10734,6 @@
         }
       }
     },
-    "See the same hosts on every iPhone, iPad, and Android device where you’re signed in to this member account." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在你登入同一個會員的 iPhone、iPad 與 Android 上看到同樣的主機。"
-          }
-        }
-      }
-    },
     "Select a Chat" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11614,17 +11482,6 @@
         }
       }
     },
-    "Sign in required" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "需要登入"
-          }
-        }
-      }
-    },
     "Sign in to the host with a password or key." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12197,28 +12054,6 @@
         }
       }
     },
-    "Subscription belongs to another member" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "訂閱屬於另一個會員"
-          }
-        }
-      }
-    },
-    "Subscription ended" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "訂閱已結束"
-          }
-        }
-      }
-    },
     "Suggestion" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12252,17 +12087,6 @@
         }
       }
     },
-    "Sync Host List" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "同步主機名單"
-          }
-        }
-      }
-    },
     "Sync Hosts" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12270,17 +12094,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "同步主機"
-          }
-        }
-      }
-    },
-    "Sync your host list between your iPhone and iPad" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 iPhone 與 iPad 之間同步主機清單"
           }
         }
       }
@@ -15126,17 +14939,6 @@
         }
       }
     },
-    "Turn On All" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "全部開啟"
-          }
-        }
-      }
-    },
     "Turn On Flashlight" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15181,17 +14983,6 @@
         }
       }
     },
-    "Turn on host sync now? You can change it later. Notifications are turned on per host in the Hosts tab." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "現在要開啟主機同步嗎？之後可以再改。通知要到「主機」分頁，逐台主機開啟。"
-          }
-        }
-      }
-    },
     "Turned-on Agents show their usage and can start new chats on this host. When you add a host, Purrdr finds the Agents on it. You can also turn on one it didn’t find." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15210,17 +15001,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在關閉通知…"
-          }
-        }
-      }
-    },
-    "Turning on a host installs a notification helper on it. You can remove it completely." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟時會在主機上安裝通知幫手(可完整移除)。"
           }
         }
       }
@@ -16380,13 +16160,13 @@
         }
       }
     },
-    "You can activate Purrdr Plus later in Account. Notifications and host sync need it." : {
+    "You can activate Purrdr Plus later in Account." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "之後可以在帳號頁開通 Purrdr Plus,開通後才能收通知、同步主機清單。"
+            "value" : "之後可以在帳號開通 Purrdr Plus。"
           }
         }
       }
@@ -16604,17 +16384,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你送出的檔案 %@"
-          }
-        }
-      }
-    },
-    "Your host list syncs to your other devices." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "主機清單會同步到你的其他裝置。"
           }
         }
       }
