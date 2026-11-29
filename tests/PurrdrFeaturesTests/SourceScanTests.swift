@@ -137,9 +137,12 @@ struct SourceScanTests {
             .accessibilityIdentifier("x")
             .confirmationDialog("B") {}
         Foo.bar(1).baz.confirmationDialog("C") {}
+        Button { go() } label: { Image("x") }
+            .disabled(true)
+            .confirmationDialog("D") {}
         """)
         let roots = source.matches(".confirmationDialog").map { source.all.chainRoot(of: $0) }
-        #expect(roots == ["VStack", "Button", "Foo"])
+        #expect(roots == ["VStack", "Button", "Foo", "Button"])
     }
 
     @Test("自訂條件命中:前面不是識別字的 .green")

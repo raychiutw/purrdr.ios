@@ -117,6 +117,9 @@ struct SourceSlice {
                 cursor = open
             case ".":
                 cursor -= 1
+            case ":":  // 帶標籤的尾隨閉包 `Button { … } label: { … }`
+                guard cursor >= 3, tokens[cursor - 2].kind == .identifier, tokens[cursor - 3].text == "}" else { return nil }
+                cursor -= 2
             default:
                 guard previous.kind == .identifier else { return nil }
                 if cursor >= 2, tokens[cursor - 2].text == "." { cursor -= 2; continue }
