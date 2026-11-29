@@ -100,6 +100,9 @@ extension View {
             tabViewBottomAccessory(isEnabled: isEnabled) { DemoExitAccessory(ask: ask) }
         } else if isEnabled {
             // iOS 26.0 沒有 `isEnabled` 版本:開啟時才掛上。
+            // 已知取捨:開關 Demo 時這個分支會換掉 TabView 的 view identity(各 tab 的 @State 重建)。
+            // 改成永遠掛同一個 modifier、內容為空,不確定 26.0 是否會留下空膠囊,沒有 26.0 實機或模擬器可驗證,所以不改;
+            // 開關 Demo 本來就會 resetChats 並換主機範圍,影響有限。
             tabViewBottomAccessory { DemoExitAccessory(ask: ask) }
         } else {
             self
