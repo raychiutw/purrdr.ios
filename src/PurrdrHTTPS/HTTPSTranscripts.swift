@@ -7,7 +7,22 @@ extension HTTPSHostConnection {
     func locateResult(_ session: HostServiceProtocol.SessionReference, header: Bool) async throws -> HostServiceProtocol.TranscriptLocateResult {
         let reply = try await send { .transcriptLocate(.init(requestId: $0, session: session, header: header)) }
         guard case .transcriptLocateResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
+        transcriptSessions[result.path] = session
         return result
+    }
+
+    /// 主機服務只讓這條連線定位過的路徑被讀(`transcript_not_allowed` → `invalidReference`)。app 從背景回來重新連線後，
+    /// 聊天拿著舊連線定位到的路徑接著讀會被拒：以當初定位它的 session 重新定位、再做一次。
+    /// 重新定位找到的是別的檔(session 換了檔)時丟 `absent`,聊天放掉檔案、下一輪重新定位。
+    func relocatingIfNeeded<T>(path: String, _ operation: () async throws -> T) async throws -> T {
+        do {
+            return try await operation()
+        } catch TranscriptReadError.invalidReference {
+            guard let session = transcriptSessions[path] else { throw TranscriptReadError.invalidReference }
+            let relocated = try await withDeadline(HostCommandDeadline.standard) { try await self.locateResult(session, header: false) }
+            guard relocated.path == path else { throw TranscriptReadError.absent }
+            return try await operation()
+        }
     }
 
     /// 游標之後的完整行與檔案大小。追蹤中且游標在已收到的範圍內時不經網路;否則(第一次、換了游標、
@@ -102,9 +117,12 @@ extension HTTPSHostConnection {
             let messages = await session.openStream(streamID)
             opened = (session, streamID)
             // 落後超過上限時主機服務分段送出(#173,每則最多 limit bytes、超大單行截短);舊版主機服務改以 too_far_behind 結束。
-            let reply = try await withDeadline(HostCommandDeadline.standard) {
-                try await self.send(on: session) {
-                    .transcriptFollow(.init(requestId: $0, streamId: streamID, path: path, from: cursor, limit: TranscriptReader.catchUpLimit))
+            // 重新連線後路徑要重新定位才讀得到。
+            let reply = try await relocatingIfNeeded(path: path) {
+                try await withDeadline(HostCommandDeadline.standard) {
+                    try await self.send(on: session) {
+                        .transcriptFollow(.init(requestId: $0, streamId: streamID, path: path, from: cursor, limit: TranscriptReader.catchUpLimit))
+                    }
                 }
             }
             guard case .transcriptFollowResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
