@@ -1,0 +1,609 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PROTOTYPE · 主機 tab 選單階層重整</title>
+<!--
+  PROTOTYPE(用完即丟):主機 tab 選單階層重整。
+  問題:「設定主機」與「編輯主機」兩條重複路徑、階層太多、常用的沒排在上面。
+  盤點來源:src/PurrdrFeatures/ 的 HostsTab / HostOverviewView / HostSubPages / HostEditorView / HostServiceSection / HostThemeViews / CodexLauncherSection / UsageSectionView / PlanUsageView(2026-11-29 讀碼)。
+  單一檔案、無相依、無儲存。網址 hash 可直接帶狀態:#v=cur|A|B|C&p=root>cfg>conn&dark=1&xxxl=1&u=1
+  「常用度」是依功能性質推論,沒有使用數據。
+-->
+<style>
+:root{
+  --bg:#f2f2f7;--card:#fff;--label:#000;--sec:#6c6c70;--sep:#c6c6c8;--blue:#007aff;--red:#ff3b30;--green:#34c759;--fill:#e9e9ee;
+  --page:#e8e8ec;--panel:#fff;--panelsep:#d8d8dc;--ink:#1c1c1e;--mut:#6c6c70;
+  --fs:17px;
+}
+:root[data-dark="1"]{
+  --bg:#000;--card:#1c1c1e;--label:#fff;--sec:#98989f;--sep:#38383a;--blue:#0a84ff;--red:#ff453a;--green:#30d158;--fill:#2c2c2e;
+  --page:#111113;--panel:#1c1c1e;--panelsep:#38383a;--ink:#f2f2f7;--mut:#98989f;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:14px/1.45 -apple-system,"PingFang TC","Noto Sans TC",system-ui,sans-serif}
+header.top{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--panelsep);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+header.top h1{font-size:15px;margin:0 8px 0 0}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button,.ctl button{font:inherit;border:1px solid var(--panelsep);background:var(--panel);color:var(--ink);padding:6px 12px;border-radius:999px;cursor:pointer}
+.tabs button[aria-pressed=true],.ctl button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.ctl{margin-left:auto;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.tagline{width:100%;color:var(--mut);font-size:13px}
+main{display:flex;gap:20px;padding:16px;align-items:flex-start;flex-wrap:wrap;justify-content:center}
+aside{flex:1 1 380px;max-width:560px;min-width:300px;background:var(--panel);border:1px solid var(--panelsep);border-radius:12px;overflow:hidden}
+.ptabs{display:flex;border-bottom:1px solid var(--panelsep)}
+.ptabs button{flex:1;font:inherit;border:0;background:none;color:var(--mut);padding:10px;cursor:pointer;border-bottom:2px solid transparent}
+.ptabs button[aria-selected=true]{color:var(--blue);border-color:var(--blue);font-weight:600}
+.pbody{padding:12px 14px;max-height:calc(100vh - 190px);overflow:auto}
+.depthbar{padding:10px 14px;border-bottom:1px solid var(--panelsep);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.depthchip{font-weight:700;padding:2px 10px;border-radius:999px;background:var(--green);color:#fff}
+.depthchip.warn{background:var(--red)}
+.crumb{color:var(--mut);font-size:13px}
+.node{display:flex;gap:6px;align-items:baseline;padding:4px 6px;border-radius:8px;cursor:pointer}
+.node:hover{background:var(--fill)}
+.node.cur{background:color-mix(in srgb,var(--blue) 16%,transparent)}
+.node.nonav{cursor:default;opacity:.85}
+.nd{font-size:11px;font-weight:700;border-radius:4px;padding:0 5px;background:var(--fill);color:var(--mut);flex:none}
+.nd.d3{background:#ff9f0a;color:#000}.nd.d4{background:var(--red);color:#fff}
+.nk{font-size:11px;border-radius:4px;padding:0 5px;flex:none}
+.nk.set{background:#e5f0ff;color:#0a58c4}.nk.act{background:#ffe8d6;color:#a14a00}.nk.info{background:#e8f6ea;color:#1f7a34}
+:root[data-dark="1"] .nk.set{background:#10305c;color:#9cc7ff}:root[data-dark="1"] .nk.act{background:#4a2a0c;color:#ffc999}:root[data-dark="1"] .nk.info{background:#12381c;color:#95e0a6}
+.en{display:block;font-size:12px;color:var(--mut)}
+.flag{font-size:11px;border-radius:4px;padding:0 5px;background:var(--red);color:#fff;flex:none}
+.flag.y{background:#ff9f0a;color:#000}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{border-bottom:1px solid var(--panelsep);padding:5px 6px;text-align:left;vertical-align:top}
+th{position:sticky;top:0;background:var(--panel)}
+.pbody h3{margin:14px 0 6px;font-size:14px}.pbody h3:first-child{margin-top:0}
+.pbody li{margin:3px 0}
+.note{font-size:12px;color:var(--mut)}
+.rec{background:color-mix(in srgb,var(--green) 18%,transparent);border-radius:8px;padding:8px 10px;margin:8px 0}
+
+/* ---------- iPhone ---------- */
+.phonewrap{flex:0 0 auto}
+.phone{width:390px;height:800px;border-radius:52px;background:var(--bg);border:10px solid #111;box-shadow:0 10px 40px #0004;position:relative;overflow:hidden;font-size:var(--fs);color:var(--label);display:flex;flex-direction:column}
+.status{height:46px;flex:none;display:flex;justify-content:space-between;align-items:flex-end;padding:0 28px 6px;font-size:15px;font-weight:600}
+.nav{flex:none;padding:0 16px;display:flex;align-items:center;min-height:44px;position:relative}
+.nav .back{color:var(--blue);display:flex;align-items:center;gap:2px;cursor:pointer;font-size:1em;max-width:36%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav .t{position:absolute;left:0;right:0;text-align:center;font-weight:600;pointer-events:none;padding:0 90px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.nav .right{margin-left:auto;display:flex;gap:10px;z-index:1}
+.circ{width:34px;height:34px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-size:18px;border:1px solid var(--sep);cursor:pointer;color:var(--label)}
+.large{font-size:1.9em;font-weight:700;padding:2px 16px 6px;flex:none}
+.scroll{flex:1;overflow:auto;padding-bottom:20px}
+.sec{margin:14px 16px 0}
+.sh{font-size:.78em;color:var(--sec);text-transform:uppercase;letter-spacing:.02em;padding:0 16px 6px;display:flex;justify-content:space-between}
+.sf{font-size:.78em;color:var(--sec);padding:6px 16px 0}
+.group{background:var(--card);border-radius:14px;overflow:hidden}
+.row{display:flex;align-items:center;gap:10px;padding:11px 16px;min-height:44px;border-bottom:.5px solid var(--sep);position:relative}
+.row:last-child{border-bottom:0}
+.row.nav1{cursor:pointer}.row.nav1:active{background:var(--fill)}
+.row .l{flex:1;min-width:0}
+.row .v{color:var(--sec);text-align:right;max-width:55%}
+.chev{color:var(--sep);font-size:.85em;flex:none}
+.row.btn{justify-content:center;color:var(--blue);cursor:pointer}
+.row.btn.danger{color:var(--red)}
+.row.dim{color:var(--sec)}
+.row .sub{display:block;color:var(--sec);font-size:.8em}
+.sw{width:51px;height:31px;border-radius:999px;background:var(--fill);position:relative;flex:none;cursor:pointer;border:1px solid var(--sep);transition:.15s}
+.sw::after{content:"";position:absolute;top:1px;left:1px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transition:.15s}
+.sw[aria-checked=true]{background:var(--green);border-color:var(--green)}
+.sw[aria-checked=true]::after{left:21px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--green);flex:none}.dot.bad{background:var(--red)}
+.badge{background:var(--red);color:#fff;border-radius:999px;font-size:.75em;padding:0 8px;flex:none}
+.seg{display:flex;background:var(--fill);border-radius:9px;padding:2px;margin:8px 16px;gap:2px}
+.seg span{flex:1;text-align:center;padding:5px 2px;border-radius:7px;font-size:.85em;cursor:pointer}
+.seg span.on{background:var(--card);box-shadow:0 1px 3px #0003;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:10px 16px}
+.chips span{padding:6px 12px;border-radius:999px;background:var(--fill);font-size:.85em;cursor:pointer}
+.chips span.on{background:var(--blue);color:#fff}
+.bar{height:6px;border-radius:3px;background:var(--fill);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--blue)}
+input.f{font:inherit;color:var(--label);background:none;border:0;text-align:right;width:55%;outline:0}
+.para{padding:11px 16px;color:var(--sec);font-size:.9em}
+.qr{width:160px;height:160px;margin:16px auto;background:repeating-conic-gradient(var(--label) 0 25%,var(--card) 0 50%) 0 0/20px 20px;border:8px solid var(--card);border-radius:8px}
+.term{background:#000;color:#9f9;font:12px/1.5 ui-monospace,monospace;padding:12px;border-radius:12px;margin:16px;min-height:220px}
+.disc>.row{cursor:pointer}.disc .rot{transition:.15s;display:inline-block}.disc.open .rot{transform:rotate(90deg)}
+.disc .inner{display:none;padding-left:14px;background:color-mix(in srgb,var(--fill) 50%,transparent)}.disc.open .inner{display:block}
+.u{font-size:.62em;border-radius:4px;padding:0 5px;flex:none;font-weight:700}
+.u3{background:#d6f5dd;color:#146c2e}.u2{background:#fff0c2;color:#7a5a00}.u1{background:#e5e5ea;color:#555}
+:root[data-dark="1"] .u3{background:#12381c;color:#95e0a6}:root[data-dark="1"] .u2{background:#4a3a08;color:#ffe08a}:root[data-dark="1"] .u1{background:#2c2c2e;color:#aaa}
+.tabbar{flex:none;height:78px;border-top:.5px solid var(--sep);background:var(--card);display:flex;justify-content:space-around;padding-top:8px;font-size:11px;color:var(--sec)}
+.tabbar div{text-align:center}.tabbar .on{color:var(--blue)}.tabbar b{display:block;font-size:20px;font-weight:400}
+.overlay{position:absolute;inset:0;background:#0006;display:grid;place-items:center;z-index:9}
+.alert{width:270px;background:var(--card);border-radius:14px;text-align:center;overflow:hidden}
+.alert h4{margin:16px 16px 4px;font-size:1em}.alert p{margin:0 16px 14px;font-size:.8em;color:var(--sec)}
+.alert .b{border-top:.5px solid var(--sep);padding:11px;color:var(--blue);cursor:pointer}.alert .b.d{color:var(--red);font-weight:600}
+.toast{position:absolute;left:20px;right:20px;bottom:90px;background:#000c;color:#fff;border-radius:12px;padding:10px 14px;font-size:.8em;z-index:8}
+.legend{font-size:12px;color:var(--mut);margin-top:8px;max-width:390px}
+@media(max-width:480px){.phone{width:100%;max-width:390px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>主機 tab 選單階層重整 <span class="note">PROTOTYPE</span></h1>
+  <div class="tabs" id="vtabs"></div>
+  <div class="ctl">
+    <button id="bu" aria-pressed="false" title="依功能性質推論,不是使用數據">顯示常用度(推論)</button>
+    <button id="bd" aria-pressed="false">深色</button>
+    <button id="bx" aria-pressed="false">XXXL 字級</button>
+  </div>
+  <div class="tagline" id="tagline"></div>
+</header>
+<main>
+  <aside>
+    <div class="depthbar"><span class="depthchip" id="dchip">第 1 階</span><span class="crumb" id="crumb"></span></div>
+    <div class="ptabs" id="ptabs"></div>
+    <div class="pbody" id="pbody"></div>
+  </aside>
+  <div class="phonewrap">
+    <div class="phone" id="phone"></div>
+    <div class="legend">階數從主機 tab 算起:主機 tab 首頁是第 1 階。「常用度」標籤是依功能性質推論,沒有使用數據。可點畫面上的列推進各層,也可點左側樹狀圖直接跳。</div>
+  </div>
+</main>
+
+<script>
+/* ============================================================
+   資料:每個方案是一張畫面表(screens)。階數 = 目前導覽堆疊長度,
+   樹狀圖由 parent 欄位推出,所以畫面與樹永遠一致。
+   kind: set 設定 / act 操作 / info 資訊
+   row.u: 常用度推論 3 高 / 2 中 / 1 低
+   ============================================================ */
+const H = (extra={})=>({t:'hosts',...extra});
+const STATUS = {t:'status',u:3};
+const USAGE_ROWS = (to)=>[{t:'bar',l:'Claude Code · 5 小時',v:'42%',p:42,to,u:3},{t:'bar',l:'Codex · 每週',v:'18%',p:18,to,u:2}];
+
+/* ---------- 現況 ---------- */
+const CUR = {
+ name:'現況', tag:'現況:首頁 1 個長頁 + 10 個子頁,「這台主機的設定」與「編輯主機」並列,最深 3 階。',
+ screens:{
+  root:{title:'主機',kind:'info',enter:'底部「主機」tab',sections:[
+   {rows:[H()]},
+   {rows:[STATUS]},
+   {h:'用量',rows:USAGE_ROWS('usage')},
+   {h:'主機服務',rows:[{t:'info',l:'版本',v:'0.14.0'},{t:'info',l:'最新版本',v:'0.14.1'},{t:'toggle',l:'自動更新',on:true},{t:'btn',l:'立即更新',toast:'已送出更新(原型不會真的更新)'}]},
+   {rows:[{t:'nav',l:'更新「Studio Mac」的主機服務',to:'hsUpdate',u:1}]},
+   {rows:[{t:'nav',l:'已配對裝置',v:'3',to:'paired',u:1}]},
+   {h:'這台主機',rows:[
+     {t:'nav',l:'Agent',v:'Claude Code、Codex',to:'agents',u:3},
+     {t:'nav',l:'通知',v:'開',to:'notif',u:3},
+     {t:'nav',l:'登入 Shell',to:'shell',u:2},
+     {t:'nav',l:'分享…',to:'share',u:2},
+     {t:'nav',l:'這台主機的設定',to:'settings',u:1},
+     {t:'nav',l:'編輯主機',to:'edit',u:1}]},
+   {rows:[{t:'btn',l:'移除主機',danger:1,dialog:'rm',u:1}]},
+  ]},
+  usage:{title:'Claude Code 用量',parent:'root',kind:'set',enter:'首頁›用量列',sections:[
+   {h:'目前用量',rows:[{t:'info',l:'5 小時',v:'42%'},{t:'info',l:'7 天',v:'31%'},{t:'info',l:'重設時間',v:'今天 18:20'}]},
+   {h:'用量擷取',rows:[{t:'btn',l:'檢查並顯示',toast:'會修改主機上 Claude Code 的設定,可完整還原'}],f:'Claude Code 執行時才會回報用量。右上「⋯」可更新用量腳本。'}]},
+  hsUpdate:{title:'更新主機服務',parent:'root',kind:'act',enter:'首頁›「更新…主機服務」(有新版才出現)',sections:[
+   {h:'在主機上做這 2 步',rows:[{t:'para',v:'1. 在主機打開終端機。'},{t:'btn',l:'拷貝更新指令',toast:'已拷貝'},{t:'para',v:'2. 貼上並按 Return,等它跑完。'}]}]},
+  paired:{title:'已配對裝置',parent:'root',kind:'act',enter:'首頁›已配對裝置',sections:[
+   {rows:[{t:'info',l:'這支 iPhone(此裝置)'},{t:'info',l:'iPad'},{t:'info',l:'MacBook Air'}],f:'左滑撤銷別支裝置。'},
+   {rows:[{t:'btn',l:'移除這台主機',danger:1,dialog:'rm'}]}]},
+  agents:{title:'Agent',parent:'root',kind:'set',enter:'首頁›這台主機›Agent',sections:[
+   {rows:[{t:'toggle',l:'Claude Code',sub:'在主機上找到',on:true},{t:'toggle',l:'Codex',sub:'在主機上找到',on:true},{t:'toggle',l:'Gemini CLI',sub:'沒找到',on:false}],f:'打開的 Agent 會顯示用量,也能在這台主機開新聊天。'}]},
+  notif:{title:'通知',parent:'root',kind:'set',enter:'首頁›這台主機›通知',sections:[
+   {rows:[{t:'toggle',l:'這台主機的通知',on:true}],f:'通知只顯示 Workspace 名稱,不顯示 Agent 說了什麼。'},
+   {h:'通知種類',rows:[{t:'toggle',l:'需要你',on:true},{t:'toggle',l:'完成',on:true},{t:'toggle',l:'可能卡住',on:false}]},
+   {rows:[{t:'btn',l:'傳送測試通知',toast:'已送出測試通知'}]}]},
+  shell:{title:'登入 Shell',parent:'root',kind:'act',enter:'首頁›這台主機›登入 Shell',sections:[{rows:[{t:'term'}]}]},
+  share:{title:'分享',parent:'root',kind:'act',enter:'首頁›這台主機›分享…',sections:[{rows:[{t:'qr'},{t:'btn',l:'拷貝連結',toast:'已拷貝'}]}]},
+  settings:{title:'這台主機的設定',parent:'root',kind:'set',enter:'首頁›這台主機›這台主機的設定',sections:[
+   {h:'外觀',rows:[{t:'toggle',l:'使用主機的顏色',on:false}],f:'聊天與終端機使用這台主機的顏色。'},
+   {h:'You Should Know',rows:[{t:'btn',l:'還原 Purrdr 對筆記的修改',toast:'已還原'}]},
+   {h:'Codex',rows:[{t:'toggle',l:'Codex 啟動器',on:false}],f:'尚未測試。'},
+   {rows:[{t:'nav',l:'用量擷取',to:'usage',u:1}],f:'這些功能會修改主機上的設定,都能完整還原。'}]},
+  edit:{title:'編輯主機',parent:'root',kind:'set',enter:'首頁›這台主機›編輯主機',sections:[
+   {h:'主機',rows:[{t:'field',l:'名稱',v:'Studio Mac'}]},
+   {h:'圖示',rows:[{t:'chips',o:['桌機','筆電','Mac mini','機架','雲'],on:0}]},
+   {h:'連線',rows:[{t:'seg',o:['Tailscale SSH','SSH','HTTPS'],on:0}]},
+   {h:'連線細節',rows:[{t:'field',l:'位址',v:'studio.tail1234.ts.net'},{t:'field',l:'Port',v:'22'},{t:'field',l:'帳號',v:'ray'}]},
+   {h:'登入',rows:[{t:'nav',l:'公開金鑰',to:'pubkey',u:1}]},
+   {rows:[{t:'disc',l:'詳細資訊',rows:[{t:'info',l:'主機指紋',v:'SHA256:7Qm…aX2'},{t:'field',l:'herdr 路徑',v:'自動'},{t:'field',l:'Session',v:''}]}]},
+   {rows:[{t:'btn',l:'測試連線',toast:'已連線 · herdr 0.9.6 · macOS'}],f:'Purrdr 會先測試連線才儲存。'}]},
+  pubkey:{title:'公開金鑰',parent:'edit',kind:'info',enter:'編輯主機›登入›公開金鑰',sections:[{rows:[{t:'para',v:'ssh-ed25519 AAAAC3Nz…'},{t:'btn',l:'拷貝',toast:'已拷貝'}]}]},
+  add:{title:'新增主機',parent:'root',kind:'act',enter:'頂列右上「＋」',sections:[{rows:[{t:'para',v:'一頁問一件事的引導(選連線方式 → 在主機做準備 → 連線測試 → 通知)。此原型不展開。'}]}]},
+ },
+ extra:[
+  {id:'rm',title:'移除主機(確認對話框)',parent:'root',kind:'act',enter:'首頁最底「移除主機」',dialog:1,flags:[['y','刪除 2 條路徑']]},
+  {id:'rm2',title:'移除主機(同一個對話框)',parent:'paired',kind:'act',enter:'已配對裝置›移除這台主機',dialog:1,flags:[['','重複路徑']]},
+  {id:'usage_alias',title:'用量擷取(與「Claude Code 用量」同一頁)',parent:'settings',to:'usage',kind:'set',enter:'這台主機的設定›用量擷取',flags:[['','重複路徑'],['','第 3 階']]},
+ ],
+ flags:{settings:[['','與「編輯主機」並列'],['y','設定散在 3 處']],edit:[['','與「這台主機的設定」重複']],pubkey:[['','藏太深 · 第 3 階']],agents:[['y','設定卻放在設定頁外']],notif:[['y','設定卻放在設定頁外']],hsUpdate:[['y','主機服務更新 3 處']],paired:[['y','常用度低卻佔首頁一列']]},
+ problems:[
+  ['重複','「這台主機的設定」(外觀、You Should Know、Codex、用量擷取)與「編輯主機」(名稱、圖示、連線)是兩個並列入口,使用者要改東西得先猜屬於哪一個;Agent、通知同樣是設定,卻直接放在外面。'],
+  ['重複','「用量擷取」有 2 條路:首頁›用量›Claude Code 用量(第 2 階),以及這台主機的設定›用量擷取(第 3 階)——同一頁。'],
+  ['重複','移除主機有 2 條路:首頁最底、已配對裝置›移除這台主機。'],
+  ['重複','主機服務更新分在 3 處:首頁「主機服務」區(版本、自動更新、立即更新)、獨立的「更新…主機服務」列與說明頁、編輯頁狀態列的「更新 herdr」。'],
+  ['過深','公開金鑰:編輯主機›登入›公開金鑰,第 3 階(只有 SSH 用得到、頻率很低,可以接受,但目前放法讓人以為是常用設定)。'],
+  ['過深','用量擷取:這台主機的設定›用量擷取,第 3 階,而且是 Claude 專屬、卻藏在泛用「設定」底下。'],
+  ['藏太深','主機指紋、herdr 路徑與 Session:編輯主機頁內「詳細資訊」展開(頁內第 3 層互動)。這是進階資訊,收起是對的,但需要時很難知道要來這裡。'],
+  ['藏太深','Codex 啟動器與 You Should Know 還原:這台主機的設定,Agent 頁看不到它們與對應 Agent 的關係。'],
+  ['排序','「這台主機」區塊 6 列沒有分組:最常用的通知、Agent 夾在中間,低頻的「這台主機的設定」「編輯主機」排在最後卻是同一層級的大入口。'],
+  ['排序','首頁中段是「主機服務」區(版本、最新版本、自動更新、立即更新),低頻資訊佔了首頁最顯眼的位置,把常用的通知與 Agent 擠到下面。'],
+  ['混雜','登入 Shell、分享是「操作」,Agent、通知是「設定」,全部混在同一個「這台主機」區塊。'],
+ ]
+};
+
+/* ---------- 方案 A:收斂成「首頁 + 主機設定」 ---------- */
+const A = {
+ name:'方案 A', tag:'A「一個設定頁」:常用的留在首頁,設定與編輯整併成唯一一頁「主機設定」,連線細節再往下一階。最深 3 階。',
+ screens:{
+  root:{title:'主機',kind:'info',enter:'底部「主機」tab',sections:[
+   {rows:[H()]},
+   {rows:[STATUS]},
+   {h:'用量',rows:USAGE_ROWS('usage')},
+   {h:'常用',rows:[
+     {t:'nav',l:'通知',v:'開',to:'notif',u:3},
+     {t:'nav',l:'Agent',v:'Claude Code、Codex',to:'agents',u:3},
+     {t:'nav',l:'登入 Shell',to:'shell',u:2},
+     {t:'nav',l:'分享…',to:'share',u:2}]},
+   {h:'這台主機',rows:[
+     {t:'nav',l:'主機服務',v:'有新版',badge:1,to:'svc',u:1},
+     {t:'nav',l:'主機設定',to:'cfg',u:1}]},
+  ]},
+  usage:{title:'Claude Code 用量',parent:'root',kind:'set',enter:'首頁›用量列',sections:[
+   {h:'目前用量',rows:[{t:'info',l:'5 小時',v:'42%'},{t:'info',l:'7 天',v:'31%'},{t:'info',l:'重設時間',v:'今天 18:20'}]},
+   {h:'用量擷取',rows:[{t:'toggle',l:'顯示 Claude Code 用量',on:true},{t:'btn',l:'更新用量腳本',toast:'已更新'}],f:'會修改主機上 Claude Code 的設定,關掉就完整還原。這是用量擷取唯一的入口。'}]},
+  notif:{title:'通知',parent:'root',kind:'set',enter:'首頁›常用›通知',sections:[
+   {rows:[{t:'toggle',l:'這台主機的通知',on:true,u:3}],f:'通知只顯示 Workspace 名稱,不顯示 Agent 說了什麼。'},
+   {h:'通知種類',rows:[{t:'toggle',l:'需要你',on:true},{t:'toggle',l:'完成',on:true},{t:'toggle',l:'可能卡住',on:false}]},
+   {rows:[{t:'btn',l:'傳送測試通知',toast:'已送出測試通知'}]}]},
+  agents:{title:'Agent',parent:'root',kind:'set',enter:'首頁›常用›Agent',sections:[
+   {rows:[{t:'toggle',l:'Claude Code',sub:'在主機上找到',on:true},{t:'toggle',l:'Codex',sub:'在主機上找到',on:true},{t:'toggle',l:'Gemini CLI',sub:'沒找到',on:false}],f:'打開的 Agent 會顯示用量,也能在這台主機開新聊天。'}]},
+  shell:{title:'登入 Shell',parent:'root',kind:'act',enter:'首頁›常用›登入 Shell',sections:[{rows:[{t:'term'}]}]},
+  share:{title:'分享',parent:'root',kind:'act',enter:'首頁›常用›分享…',sections:[{rows:[{t:'qr'},{t:'btn',l:'拷貝連結',toast:'已拷貝'}]}]},
+  svc:{title:'主機服務',parent:'root',kind:'set',enter:'首頁›這台主機›主機服務',sections:[
+   {rows:[{t:'info',l:'版本',v:'0.14.0'},{t:'info',l:'最新版本',v:'0.14.1'},{t:'nav',l:'怎麼更新',v:'有新版',badge:1,to:'svcUpdate',u:2},{t:'toggle',l:'自動更新',on:true}]},
+   {h:'已配對裝置',rows:[{t:'info',l:'這支 iPhone(此裝置)'},{t:'info',l:'iPad'},{t:'info',l:'MacBook Air'}],f:'左滑撤銷別支裝置。'}]},
+  svcUpdate:{title:'更新主機服務',parent:'svc',kind:'act',enter:'主機服務›怎麼更新',sections:[
+   {h:'在主機上做這 2 步',rows:[{t:'para',v:'1. 在主機打開終端機。'},{t:'btn',l:'拷貝更新指令',toast:'已拷貝'},{t:'para',v:'2. 貼上並按 Return,等它跑完。'}]}]},
+  cfg:{title:'主機設定',parent:'root',kind:'set',enter:'首頁›這台主機›主機設定(整併「設定」與「編輯」)',sections:[
+   {h:'名稱與圖示',rows:[{t:'field',l:'名稱',v:'Studio Mac',u:2},{t:'chips',o:['桌機','筆電','Mac mini','機架','雲'],on:0}]},
+   {h:'連線',rows:[{t:'nav',l:'連線設定',v:'Tailscale SSH · studio',to:'conn',u:1}]},
+   {h:'外觀與 Agent 輔助',rows:[
+     {t:'toggle',l:'使用主機的顏色',on:false},
+     {t:'toggle',l:'Codex 啟動器',sub:'尚未測試',on:false},
+     {t:'btn',l:'還原 Purrdr 對筆記的修改',toast:'已還原'}],f:'這些功能會修改主機上的設定,都能完整還原。'},
+   {rows:[{t:'btn',l:'移除主機',danger:1,dialog:'rm',u:1}],f:'只從 Purrdr 移除,主機本身與上面的 Agent 不受影響。'}]},
+  conn:{title:'連線設定',parent:'cfg',kind:'set',enter:'主機設定›連線設定',sections:[
+   {h:'連線方式',rows:[{t:'seg',o:['Tailscale SSH','SSH','HTTPS'],on:0}]},
+   {h:'位址',rows:[{t:'field',l:'位址',v:'studio.tail1234.ts.net'},{t:'field',l:'Port',v:'22'},{t:'field',l:'帳號',v:'ray'}]},
+   {rows:[{t:'btn',l:'測試連線',toast:'已連線 · herdr 0.9.6 · macOS'}]},
+   {rows:[{t:'disc',l:'進階',rows:[{t:'info',l:'主機指紋',v:'SHA256:7Qm…aX2'},{t:'field',l:'herdr 路徑',v:'自動'},{t:'field',l:'Session',v:''},{t:'btn',l:'拷貝這台裝置的公開金鑰',toast:'已拷貝'}]}]}]},
+ },
+ extra:[{id:'rm',title:'移除主機(確認對話框)',parent:'cfg',kind:'act',enter:'主機設定最底「移除主機」',dialog:1}],
+ flags:{},
+ pros:['只動入口、不大改每頁內容,對應現有 model(HostEditorModel 拆成名稱圖示與連線兩段)。','設定與編輯只剩一個入口「主機設定」;用量擷取、移除主機各只剩 1 條路。','常用的通知、Agent、登入 Shell、分享集中在首頁、排在前面。'],
+ cons:['首頁仍有 2 組列(常用、這台主機),比較長。','連線細節要 3 階(首頁›主機設定›連線設定),不過是低頻。','主機服務更新說明到第 3 階(只有有新版才出現)。']
+};
+
+/* ---------- 方案 B:全部攤平,最多 2 階 ---------- */
+const B = {
+ name:'方案 B', tag:'B「攤平首頁」:開關直接放在首頁(通知、Agent、外觀…),只有真的要「進去」的才開子頁。最深 2 階。',
+ screens:{
+  root:{title:'主機',kind:'info',enter:'底部「主機」tab',sections:[
+   {rows:[H()]},
+   {rows:[STATUS]},
+   {h:'用量',rows:USAGE_ROWS('usage')},
+   {h:'通知',rows:[
+     {t:'toggle',l:'這台主機的通知',on:true,u:3},
+     {t:'disc',l:'通知種類',u:2,rows:[{t:'toggle',l:'需要你',on:true},{t:'toggle',l:'完成',on:true},{t:'toggle',l:'可能卡住',on:false}]},
+     {t:'btn',l:'傳送測試通知',toast:'已送出測試通知',u:1}],f:'通知只顯示 Workspace 名稱,不顯示 Agent 說了什麼。'},
+   {h:'Agent',rows:[{t:'toggle',l:'Claude Code',sub:'在主機上找到',on:true,u:3},{t:'toggle',l:'Codex',sub:'在主機上找到',on:true,u:3},{t:'toggle',l:'Gemini CLI',sub:'沒找到',on:false,u:1}]},
+   {h:'工具',rows:[{t:'nav',l:'登入 Shell',to:'shell',u:2},{t:'nav',l:'分享…',to:'share',u:2}]},
+   {h:'主機服務',rows:[
+     {t:'info',l:'版本',v:'0.14.0 · 有新版'},
+     {t:'nav',l:'怎麼更新',v:'0.14.1',badge:1,to:'svcUpdate',u:1},
+     {t:'toggle',l:'自動更新',on:true,u:1},
+     {t:'disc',l:'已配對裝置(3)',u:1,rows:[{t:'info',l:'這支 iPhone(此裝置)'},{t:'info',l:'iPad'},{t:'info',l:'MacBook Air'}]}]},
+   {h:'主機',rows:[
+     {t:'field',l:'名稱',v:'Studio Mac',u:1},
+     {t:'nav',l:'連線設定',v:'Tailscale SSH',to:'conn',u:1},
+     {t:'toggle',l:'使用主機的顏色',on:false,u:1},
+     {t:'disc',l:'進階',u:1,rows:[{t:'chips',o:['桌機','筆電','Mac mini','機架','雲'],on:0},{t:'toggle',l:'Codex 啟動器(尚未測試)',on:false},{t:'btn',l:'還原 Purrdr 對筆記的修改',toast:'已還原'}]}]},
+   {rows:[{t:'btn',l:'移除主機',danger:1,dialog:'rm',u:1}]},
+  ]},
+  usage:{title:'Claude Code 用量',parent:'root',kind:'set',enter:'首頁›用量列',sections:[
+   {h:'目前用量',rows:[{t:'info',l:'5 小時',v:'42%'},{t:'info',l:'7 天',v:'31%'}]},
+   {h:'用量擷取',rows:[{t:'toggle',l:'顯示 Claude Code 用量',on:true},{t:'btn',l:'更新用量腳本',toast:'已更新'}],f:'會修改主機上 Claude Code 的設定,關掉就完整還原。'}]},
+  shell:{title:'登入 Shell',parent:'root',kind:'act',enter:'首頁›工具›登入 Shell',sections:[{rows:[{t:'term'}]}]},
+  share:{title:'分享',parent:'root',kind:'act',enter:'首頁›工具›分享…',sections:[{rows:[{t:'qr'},{t:'btn',l:'拷貝連結',toast:'已拷貝'}]}]},
+  svcUpdate:{title:'更新主機服務',parent:'root',kind:'act',enter:'首頁›主機服務›怎麼更新',sections:[
+   {h:'在主機上做這 2 步',rows:[{t:'para',v:'1. 在主機打開終端機。'},{t:'btn',l:'拷貝更新指令',toast:'已拷貝'},{t:'para',v:'2. 貼上並按 Return,等它跑完。'}]}]},
+  conn:{title:'連線設定',parent:'root',kind:'set',enter:'首頁›主機›連線設定',sections:[
+   {h:'連線方式',rows:[{t:'seg',o:['Tailscale SSH','SSH','HTTPS'],on:0}]},
+   {h:'位址',rows:[{t:'field',l:'位址',v:'studio.tail1234.ts.net'},{t:'field',l:'Port',v:'22'},{t:'field',l:'帳號',v:'ray'}]},
+   {rows:[{t:'btn',l:'測試連線',toast:'已連線 · herdr 0.9.6 · macOS'}]},
+   {rows:[{t:'disc',l:'進階',rows:[{t:'info',l:'主機指紋',v:'SHA256:7Qm…aX2'},{t:'field',l:'herdr 路徑',v:'自動'},{t:'field',l:'Session',v:''},{t:'btn',l:'拷貝這台裝置的公開金鑰',toast:'已拷貝'}]}]}]},
+ },
+ extra:[{id:'rm',title:'移除主機(確認對話框)',parent:'root',kind:'act',enter:'首頁最底「移除主機」',dialog:1}],
+ flags:{},
+ pros:['階層最少(最深 2 階),一頁看完、開關一次點完,不用進進出出。','沒有「設定」vs「編輯」的概念,名稱就在「主機」區塊直接改。','高頻(通知、Agent)與用量全在第一屏附近。'],
+ cons:['首頁很長(十個區塊),XXXL 字級下要捲很久;靠「進階」收起來緩解。','開關多的頁面,對不熟悉技術的人可能壓力大;低頻與危險項目離常用項目很近。','與 iOS 設定 app 的「一個設定頁」習慣不同,首頁同時是儀表板與設定。']
+};
+
+/* ---------- 方案 C:以 Agent 為中心 + 「管理」 ---------- */
+const C = {
+ name:'方案 C', tag:'C「Agent 為中心」:用量與 Agent 設定併成一組,每個 Agent 一頁;其餘主機本身的事(名稱、連線、主機服務、分享、移除)收進一個「管理這台主機」。最深 3 階。',
+ screens:{
+  root:{title:'主機',kind:'info',enter:'底部「主機」tab',sections:[
+   {rows:[H()]},
+   {rows:[STATUS]},
+   {h:'Agent',rows:[
+     {t:'bar',l:'Claude Code · 5 小時',v:'42%',p:42,to:'agentClaude',u:3},
+     {t:'bar',l:'Codex · 每週',v:'18%',p:18,to:'agentCodex',u:3},
+     {t:'nav',l:'Gemini CLI',v:'未啟用',to:'agentGemini',u:1}]},
+   {h:'常用',rows:[
+     {t:'nav',l:'通知',v:'開',to:'notif',u:3},
+     {t:'nav',l:'登入 Shell',to:'shell',u:2}]},
+   {rows:[{t:'nav',l:'管理這台主機',v:'有新版主機服務',badge:1,to:'manage',u:1}]},
+  ]},
+  agentClaude:{title:'Claude Code',parent:'root',kind:'set',enter:'首頁›Agent›Claude Code',sections:[
+   {rows:[{t:'toggle',l:'在這台主機使用',on:true,u:3}],f:'打開才會顯示用量,也能開新聊天。'},
+   {h:'用量',rows:[{t:'info',l:'5 小時',v:'42%'},{t:'info',l:'7 天',v:'31%'},{t:'toggle',l:'顯示用量',sub:'會修改主機上 Claude Code 的設定,可完整還原',on:true},{t:'btn',l:'更新用量腳本',toast:'已更新'}]},
+   {h:'You Should Know',rows:[{t:'btn',l:'還原 Purrdr 對筆記的修改',toast:'已還原'}]}]},
+  agentCodex:{title:'Codex',parent:'root',kind:'set',enter:'首頁›Agent›Codex',sections:[
+   {rows:[{t:'toggle',l:'在這台主機使用',on:true}]},
+   {h:'用量',rows:[{t:'info',l:'每週',v:'18%'},{t:'info',l:'重設時間',v:'週五 09:00'}]},
+   {h:'啟動器',rows:[{t:'toggle',l:'Codex 啟動器',on:false}],f:'尚未測試。讓每個 Codex 聊天正確顯示。關掉就完整還原。'}]},
+  agentGemini:{title:'Gemini CLI',parent:'root',kind:'set',enter:'首頁›Agent›Gemini CLI',sections:[
+   {rows:[{t:'toggle',l:'在這台主機使用',on:false}],f:'在主機上沒找到。你也可以手動打開。'}]},
+  notif:{title:'通知',parent:'root',kind:'set',enter:'首頁›常用›通知',sections:[
+   {rows:[{t:'toggle',l:'這台主機的通知',on:true}],f:'通知只顯示 Workspace 名稱,不顯示 Agent 說了什麼。'},
+   {h:'通知種類',rows:[{t:'toggle',l:'需要你',on:true},{t:'toggle',l:'完成',on:true},{t:'toggle',l:'可能卡住',on:false}]},
+   {rows:[{t:'btn',l:'傳送測試通知',toast:'已送出測試通知'}]}]},
+  shell:{title:'登入 Shell',parent:'root',kind:'act',enter:'首頁›常用›登入 Shell',sections:[{rows:[{t:'term'}]}]},
+  manage:{title:'管理這台主機',parent:'root',kind:'set',enter:'首頁最底「管理這台主機」(整併「設定」與「編輯」)',sections:[
+   {h:'主機',rows:[{t:'field',l:'名稱',v:'Studio Mac',u:2},{t:'chips',o:['桌機','筆電','Mac mini','機架','雲'],on:0},{t:'toggle',l:'使用主機的顏色',on:false}]},
+   {h:'連線與服務',rows:[
+     {t:'nav',l:'連線設定',v:'Tailscale SSH',to:'conn',u:1},
+     {t:'nav',l:'主機服務與裝置',v:'有新版',badge:1,to:'svc',u:1}]},
+   {rows:[{t:'nav',l:'分享…',to:'share',u:2}]},
+   {rows:[{t:'btn',l:'移除主機',danger:1,dialog:'rm',u:1}],f:'只從 Purrdr 移除,主機本身與上面的 Agent 不受影響。'}]},
+  conn:{title:'連線設定',parent:'manage',kind:'set',enter:'管理›連線設定',sections:[
+   {h:'連線方式',rows:[{t:'seg',o:['Tailscale SSH','SSH','HTTPS'],on:0}]},
+   {h:'位址',rows:[{t:'field',l:'位址',v:'studio.tail1234.ts.net'},{t:'field',l:'Port',v:'22'},{t:'field',l:'帳號',v:'ray'}]},
+   {rows:[{t:'btn',l:'測試連線',toast:'已連線 · herdr 0.9.6 · macOS'}]},
+   {rows:[{t:'disc',l:'進階',rows:[{t:'info',l:'主機指紋',v:'SHA256:7Qm…aX2'},{t:'field',l:'herdr 路徑',v:'自動'},{t:'field',l:'Session',v:''},{t:'btn',l:'拷貝這台裝置的公開金鑰',toast:'已拷貝'}]}]}]},
+  svc:{title:'主機服務與裝置',parent:'manage',kind:'set',enter:'管理›主機服務與裝置',sections:[
+   {rows:[{t:'info',l:'版本',v:'0.14.0'},{t:'info',l:'最新版本',v:'0.14.1'},{t:'toggle',l:'自動更新',on:true},{t:'disc',l:'怎麼手動更新',rows:[{t:'para',v:'1. 在主機打開終端機。'},{t:'btn',l:'拷貝更新指令',toast:'已拷貝'},{t:'para',v:'2. 貼上並按 Return。'}]}]},
+   {h:'已配對裝置',rows:[{t:'info',l:'這支 iPhone(此裝置)'},{t:'info',l:'iPad'},{t:'info',l:'MacBook Air'}],f:'左滑撤銷別支裝置。'}]},
+  share:{title:'分享',parent:'manage',kind:'act',enter:'管理›分享…',sections:[{rows:[{t:'qr'},{t:'btn',l:'拷貝連結',toast:'已拷貝'}]}]},
+ },
+ extra:[{id:'rm',title:'移除主機(確認對話框)',parent:'manage',kind:'act',enter:'管理最底「移除主機」',dialog:1}],
+ flags:{},
+ pros:['設定跟著 Agent 走:用量擷取、Codex 啟動器、You Should Know 各在對應 Agent 頁,不再混成泛用「設定」。','首頁最短,第一屏只有狀態、Agent、通知、登入 Shell。','主機本身的低頻事全收在「管理」,危險動作在最底。'],
+ cons:['Agent 頁是新增的一組畫面,工作量最大(要重切 HostSettingsPage 與 HostAgentSettingsPage)。','分享在「管理」裡,比現況多一階;連線設定、主機服務到第 3 階。','「Agent」列同時是用量與入口,語意比 A、B 複雜。']
+};
+
+/* ---------- 對照表:[功能, 舊路徑, 舊階, 新路徑, 新階] ---------- */
+const MAP = {
+ A:[
+  ['連線狀態、重試、配對碼','首頁(狀態列)',1,'首頁(狀態列)',1],
+  ['用量(Claude/Codex)','首頁›用量列',1,'首頁›用量列',1],
+  ['用量擷取開關','設定›用量擷取(3)/用量›Claude Code 用量(2)',3,'首頁›用量›Claude Code 用量(唯一入口)',2],
+  ['通知','首頁›這台主機›通知',2,'首頁›常用›通知',2],
+  ['Agent 開關','首頁›這台主機›Agent',2,'首頁›常用›Agent',2],
+  ['登入 Shell','首頁›這台主機›登入 Shell',2,'首頁›常用›登入 Shell',2],
+  ['分享','首頁›這台主機›分享…',2,'首頁›常用›分享…',2],
+  ['主機服務版本、自動更新','首頁「主機服務」區',1,'首頁›主機服務',2],
+  ['更新主機服務說明','首頁›更新…主機服務',2,'首頁›主機服務›怎麼更新',3],
+  ['已配對裝置','首頁›已配對裝置',2,'首頁›主機服務(頁內列表)',2],
+  ['名稱、圖示','首頁›編輯主機',2,'首頁›主機設定',2],
+  ['連線方式、位址、登入、配對碼','首頁›編輯主機',2,'首頁›主機設定›連線設定',3],
+  ['主機指紋、herdr 路徑、Session','編輯›詳細資訊(展開)',2,'連線設定›進階(展開)',3],
+  ['公開金鑰','編輯›登入›公開金鑰',3,'連線設定›進階(展開)',3],
+  ['測試連線','編輯主機',2,'主機設定›連線設定',3],
+  ['外觀(主機顏色)','首頁›這台主機的設定',2,'首頁›主機設定',2],
+  ['Codex 啟動器','首頁›這台主機的設定',2,'首頁›主機設定',2],
+  ['You Should Know 還原','首頁›這台主機的設定',2,'首頁›主機設定',2],
+  ['移除主機','首頁最底 / 已配對裝置›移除',1,'主機設定最底(唯一入口)',2],
+  ['新增主機','頂列「＋」',2,'頂列「＋」(不變)',2],
+  ['切換主機','首頁主機清單',1,'首頁主機清單(不變)',1],
+ ],
+ B:[
+  ['連線狀態','首頁',1,'首頁',1],
+  ['用量','首頁›用量列',1,'首頁›用量列',1],
+  ['用量擷取開關','設定›用量擷取(3)',3,'首頁›用量›Claude Code 用量(唯一入口)',2],
+  ['通知(開關、種類、測試)','首頁›通知(子頁)',2,'首頁「通知」區(直接開關)',1],
+  ['Agent 開關','首頁›Agent(子頁)',2,'首頁「Agent」區(直接開關)',1],
+  ['登入 Shell、分享','首頁›這台主機',2,'首頁›工具',2],
+  ['主機服務版本、自動更新','首頁「主機服務」區',1,'首頁「主機服務」區',1],
+  ['更新主機服務說明','首頁›更新…主機服務',2,'首頁›主機服務›怎麼更新',2],
+  ['已配對裝置','首頁›已配對裝置',2,'首頁›主機服務›已配對裝置(展開)',1],
+  ['名稱','首頁›編輯主機',2,'首頁›主機›名稱(直接改)',1],
+  ['圖示','首頁›編輯主機',2,'首頁›主機›進階(展開)',1],
+  ['連線方式、位址、登入、配對碼','首頁›編輯主機',2,'首頁›主機›連線設定',2],
+  ['主機指紋、herdr 路徑、公開金鑰','編輯›詳細資訊 / 登入›公開金鑰',3,'連線設定›進階(展開)',2],
+  ['測試連線','編輯主機',2,'連線設定',2],
+  ['外觀','設定頁',2,'首頁›主機›使用主機的顏色(直接開關)',1],
+  ['Codex 啟動器、You Should Know','設定頁',2,'首頁›主機›進階(展開)',1],
+  ['移除主機','首頁最底 / 已配對裝置›移除',1,'首頁最底(唯一入口)',1],
+ ],
+ C:[
+  ['連線狀態','首頁',1,'首頁',1],
+  ['用量','首頁›用量列',1,'首頁›Agent 列(含用量條)',1],
+  ['用量擷取開關','設定›用量擷取(3)',3,'首頁›Agent›Claude Code',2],
+  ['Agent 開關','首頁›Agent',2,'首頁›Agent›各 Agent 頁',2],
+  ['Codex 啟動器','首頁›這台主機的設定',2,'首頁›Agent›Codex',2],
+  ['You Should Know 還原','首頁›這台主機的設定',2,'首頁›Agent›Claude Code',2],
+  ['通知','首頁›這台主機›通知',2,'首頁›常用›通知',2],
+  ['登入 Shell','首頁›這台主機›登入 Shell',2,'首頁›常用›登入 Shell',2],
+  ['分享','首頁›這台主機›分享…',2,'首頁›管理›分享…',3],
+  ['名稱、圖示、外觀','首頁›編輯主機 / 設定',2,'首頁›管理',2],
+  ['連線方式、位址、登入、配對碼','首頁›編輯主機',2,'首頁›管理›連線設定',3],
+  ['主機指紋、herdr 路徑、公開金鑰','編輯›詳細資訊 / 登入›公開金鑰',3,'連線設定›進階(展開)',3],
+  ['主機服務、自動更新、更新說明','首頁區 + 更新列 + 說明頁(3 處)',2,'首頁›管理›主機服務與裝置(1 處)',3],
+  ['已配對裝置','首頁›已配對裝置',2,'主機服務與裝置(頁內列表)',3],
+  ['移除主機','首頁最底 / 已配對裝置›移除',1,'管理最底(唯一入口)',2],
+ ]
+};
+const V = {cur:CUR,A,B,C};
+const ORDER = ['cur','A','B','C'];
+
+/* ---------- 狀態 ---------- */
+const S = {v:'cur', stack:['root'], dark:false, xxxl:false, u:false, ptab:'tree', open:{}, tog:{}, dialog:null, toast:null, seg:{}, chip:{}};
+const el = id=>document.getElementById(id);
+const esc = s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function parseHash(){
+  const h = new URLSearchParams(location.hash.slice(1));
+  if(h.get('v') && V[h.get('v')]) S.v = h.get('v');
+  if(h.get('p')) S.stack = h.get('p').split('>').filter(id=>V[S.v].screens[id]);
+  if(!S.stack.length) S.stack=['root'];
+  S.dark = h.get('dark')==='1'; S.xxxl = h.get('xxxl')==='1'; S.u = h.get('u')==='1';
+  if(h.get('pt')) S.ptab = h.get('pt');
+}
+function writeHash(){
+  const h = new URLSearchParams({v:S.v,p:S.stack.join('>'),pt:S.ptab});
+  if(S.dark) h.set('dark','1'); if(S.xxxl) h.set('xxxl','1'); if(S.u) h.set('u','1');
+  history.replaceState(null,'','#'+h.toString());
+}
+
+/* ---------- 畫面渲染 ---------- */
+function rowHTML(r, key){
+  const u = (S.u && r.u) ? `<span class="u u${r.u}">${['','低','中','高'][r.u]}</span>` : '';
+  const k = key;
+  switch(r.t){
+   case 'hosts': return `<div class="row"><span class="l">Studio Mac</span><span style="color:var(--blue)">✓</span></div><div class="row"><span class="l">Build Box</span></div>`;
+   case 'status': return `<div class="row"><span class="dot"></span><span class="l">線上<span class="sub">herdr 0.9.6 · macOS</span></span>${u}</div>`;
+   case 'bar': return `<div class="row nav1" data-to="${r.to}"><span class="l">${esc(r.l)}<span class="bar"><i style="width:${r.p}%"></i></span></span><span class="v">${esc(r.v)}</span>${u}<span class="chev">›</span></div>`;
+   case 'nav': return `<div class="row nav1" data-to="${r.to}"><span class="l">${esc(r.l)}</span>${r.badge?'<span class="badge">1</span>':''}${r.v?`<span class="v">${esc(r.v)}</span>`:''}${u}<span class="chev">›</span></div>`;
+   case 'toggle': { const on = k in S.tog ? S.tog[k] : !!r.on;
+     return `<div class="row"><span class="l">${esc(r.l)}${r.sub?`<span class="sub">${esc(r.sub)}</span>`:''}</span>${u}<span class="sw" role="switch" aria-checked="${on}" data-tog="${esc(k)}"></span></div>`; }
+   case 'btn': return `<div class="row btn ${r.danger?'danger':''}" data-btn='${esc(JSON.stringify({d:r.dialog||'',t:r.toast||''}))}'>${esc(r.l)}${u}</div>`;
+   case 'info': return `<div class="row"><span class="l">${esc(r.l)}</span>${r.v?`<span class="v">${esc(r.v)}</span>`:''}${u}</div>`;
+   case 'field': return `<div class="row"><span class="l">${esc(r.l)}</span><input class="f" value="${esc(r.v)}" aria-label="${esc(r.l)}">${u}</div>`;
+   case 'para': return `<div class="para">${esc(r.v)}</div>`;
+   case 'seg': { const on = k in S.seg ? S.seg[k] : (r.on||0);
+     return `<div class="seg">${r.o.map((o,i)=>`<span class="${i===on?'on':''}" data-seg="${esc(k)}" data-i="${i}">${esc(o)}</span>`).join('')}</div>`; }
+   case 'chips': { const on = k in S.chip ? S.chip[k] : (r.on||0);
+     return `<div class="chips">${r.o.map((o,i)=>`<span class="${i===on?'on':''}" data-chip="${esc(k)}" data-i="${i}">${esc(o)}</span>`).join('')}</div>`; }
+   case 'qr': return `<div class="qr" role="img" aria-label="QR code"></div>`;
+   case 'term': return `<div class="term">ray@studio ~ % herdr --version<br>herdr 0.9.6<br>ray@studio ~ % <span style="background:#9f9;color:#000"> </span></div>`;
+   case 'disc': { const open = !!S.open[k];
+     return `<div class="disc ${open?'open':''}"><div class="row" data-disc="${esc(k)}"><span class="l">${esc(r.l)}</span>${u}<span class="chev rot">›</span></div><div class="inner">${r.rows.map((x,i)=>rowHTML(x,k+'/'+i)).join('')}</div></div>`; }
+  }
+  return '';
+}
+function render(){
+  const root = document.documentElement;
+  root.dataset.dark = S.dark?'1':'0';
+  root.style.setProperty('--fs', S.xxxl?'23px':'17px');
+  const v = V[S.v]; const id = S.stack[S.stack.length-1]; const sc = v.screens[id];
+  const isRoot = S.stack.length===1;
+  const parentTitle = isRoot ? '' : v.screens[S.stack[S.stack.length-2]].title;
+  let body = '';
+  sc.sections.forEach((sec,si)=>{
+    body += `<div class="sec">${sec.h?`<div class="sh"><span>${esc(sec.h)}</span></div>`:''}<div class="group">${sec.rows.map((r,ri)=>rowHTML(r,`${S.v}:${id}:${si}.${ri}`)).join('')}</div>${sec.f?`<div class="sf">${esc(sec.f)}</div>`:''}</div>`;
+  });
+  el('phone').innerHTML = `
+   <div class="status"><span>9:41</span><span>5G ▮▮▮</span></div>
+   <div class="nav">${isRoot?'':`<span class="back" id="back">‹ ${parentTitle.length>5?'返回':esc(parentTitle)}</span><span class="t">${esc(sc.title)}</span>`}
+     ${isRoot?`<span class="right"><span class="circ" data-add title="新增主機">＋</span><span class="circ" title="帳號">R</span></span>`:''}</div>
+   ${isRoot?`<div class="large" data-testid="title">${esc(sc.title)}</div>`:''}
+   <div class="scroll" id="scroll">${body}</div>
+   ${isRoot?`<div class="tabbar"><div><b>💬</b>聊天</div><div><b>📁</b>檔案</div><div><b>📊</b>流量</div><div class="on"><b>🖥</b>主機</div></div>`:''}
+   ${S.dialog?`<div class="overlay" id="ov"><div class="alert"><h4>移除「Studio Mac」?</h4><p>只會從 Purrdr 移除這台主機。主機本身和上面的 Agent 不受影響。</p><div class="b d" data-ok>移除主機</div><div class="b" data-cancel>取消</div></div></div>`:''}
+   ${S.toast?`<div class="toast">${esc(S.toast)}</div>`:''}`;
+  // 階數
+  const depth = S.stack.length;
+  el('dchip').textContent = `第 ${depth} 階`;
+  el('dchip').className = 'depthchip'+(depth>3?' warn':'');
+  el('crumb').textContent = S.stack.map(i=>v.screens[i].title).join(' › ');
+  // 方案切換
+  el('vtabs').innerHTML = ORDER.map(k=>`<button data-v="${k}" aria-pressed="${k===S.v}">${V[k].name}</button>`).join('');
+  el('tagline').textContent = v.tag;
+  el('bu').setAttribute('aria-pressed',S.u); el('bd').setAttribute('aria-pressed',S.dark); el('bx').setAttribute('aria-pressed',S.xxxl);
+  renderPanel();
+  writeHash();
+}
+
+/* ---------- 樹狀圖 / 對照表 / 說明 ---------- */
+function nodes(v){
+  // 回傳 [{id,title,kind,enter,parent,to,dialog,flags,depth}] 依樹序
+  const list = [];
+  const all = Object.entries(v.screens).map(([id,s])=>({id,title:s.title,kind:s.kind,enter:s.enter,parent:s.parent||null,flags:(v.flags||{})[id]||[]}));
+  (v.extra||[]).forEach(e=>all.push({...e,flags:e.flags||[]}));
+  function walk(pid,d){
+    all.filter(n=>n.parent===pid).forEach(n=>{ list.push({...n,depth:d}); walk(n.id,d+1); });
+  }
+  const rootN = all.find(n=>n.id==='root'); list.push({...rootN,depth:1}); walk('root',2);
+  return list;
+}
+function stackFor(n,v){
+  const chain=[]; let cur=n;
+  const byId = Object.fromEntries(nodes(v).map(x=>[x.id,x]));
+  // alias 使用 to 作為最後一個畫面
+  const last = n.to||n.id;
+  let p = n.parent; const up=[];
+  while(p){ up.unshift(p); p = byId[p] && byId[p].parent; }
+  return [...up, last].filter(id=>v.screens[id]);
+}
+function renderPanel(){
+  const v=V[S.v];
+  const tabs = [['tree','樹狀圖'],['map',S.v==='cur'?'問題清單':'舊→新對照'],['note',S.v==='cur'?'怎麼讀':'優缺點']];
+  el('ptabs').innerHTML = tabs.map(([k,n])=>`<button role="tab" data-pt="${k}" aria-selected="${S.ptab===k}">${n}</button>`).join('');
+  const body = el('pbody');
+  const cur = S.stack[S.stack.length-1];
+  if(S.ptab==='tree'){
+    const ns = nodes(v);
+    const maxD = Math.max(...ns.map(n=>n.depth));
+    let h = `<p class="note">每列:階數 · 設定/操作 · 名稱,下方是進入方式。點一列直接跳過去。最深 <b>${maxD}</b> 階,共 ${ns.length} 個節點。</p>`;
+    h += ns.map(n=>{
+      const dcls = n.depth>=4?'d4':n.depth===3?'d3':'';
+      const kind = {set:'設定',act:'操作',info:'資訊'}[n.kind]||'';
+      const nonav = n.dialog;
+      const isCur = !nonav && (n.to?false:n.id===cur) && S.stack.length===n.depth;
+      return `<div class="node ${isCur?'cur':''} ${nonav?'nonav':''}" style="margin-left:${(n.depth-1)*16}px" ${nonav?'':`data-node="${n.id}"`}>
+        <span class="nd ${dcls}">${n.depth}</span><span class="nk ${n.kind}">${kind}</span>
+        <span><b>${esc(n.title)}</b>${n.dialog?' <span class="note">(對話框)</span>':''}${n.flags.map(f=>`<span class="flag ${f[0]}">${esc(f[1])}</span>`).join(' ')}<span class="en">${esc(n.enter||'')}</span></span></div>`;
+    }).join('');
+    body.innerHTML = h;
+  } else if(S.ptab==='map'){
+    if(S.v==='cur'){
+      body.innerHTML = `<p class="note">讀碼盤點(HostOverviewView、HostSubPages、HostEditorView…)找出的問題。</p>`+
+        ['重複','過深','藏太深','排序','混雜'].map(cat=>`<h3>${cat}</h3><ul>${v.problems.filter(p=>p[0]===cat).map(p=>`<li>${esc(p[1])}</li>`).join('')}</ul>`).join('');
+    } else {
+      body.innerHTML = `<p class="note">「階」從主機 tab 首頁(第 1 階)算起。</p><table><tr><th>功能</th><th>舊路徑</th><th>舊</th><th>新路徑</th><th>新</th></tr>${MAP[S.v].map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${r[2]}</td><td>${esc(r[3])}</td><td>${r[4]}</td></tr>`).join('')}</table>`;
+    }
+  } else {
+    if(S.v==='cur'){
+      body.innerHTML = `<h3>現況怎麼讀</h3><ul><li>首頁是一個長 List:狀態、用量、主機服務、這台主機(6 列)、移除。</li><li>10 個子頁從首頁直接推入;「設定」的用量擷取是第 3 階,編輯的公開金鑰是第 3 階。</li><li>紅標 = 重複路徑,橘標 = 排序或散落問題。</li><li>Files(檔案)與聊天歸檔不在主機 tab,這份盤點不含;歸檔只出現在聊天畫面。</li></ul>`;
+    } else {
+      const rec = S.v==='A'?'<div class="rec"><b>推薦:方案 A。</b>改動最小、設定與編輯整併成唯一入口,又沒有 B 的長頁問題。建議再借 C 的一個點:把 Claude/Codex 專屬設定逐步搬進 Agent 頁(第二階段)。</div>':'';
+      body.innerHTML = rec+`<h3>優點</h3><ul>${v.pros.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><h3>缺點</h3><ul>${v.cons.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><p class="note">排序原則:依功能性質推論常用度(連線狀態與通知、Agent、新增聊天最常用;改名、主機服務、host key、移除最少)。畫面右上「顯示常用度」可疊上標籤。</p>`;
+    }
+  }
+}
+
+/* ---------- 事件 ---------- */
+let toastT;
+function toast(t){ S.toast=t; clearTimeout(toastT); toastT=setTimeout(()=>{S.toast=null;render()},1800); }
+document.addEventListener('click',e=>{
+  const t = e.target.closest('[data-to],[data-tog],[data-btn],[data-disc],[data-seg],[data-chip],#back,[data-add],[data-v],[data-pt],[data-node],[data-ok],[data-cancel],#bu,#bd,#bx');
+  if(!t) return;
+  const v=V[S.v];
+  if(t.dataset.to){ S.stack.push(t.dataset.to); render(); const sc=el('scroll'); if(sc) sc.scrollTop=0; }
+  else if(t.dataset.tog){ const k=t.dataset.tog; const cur = k in S.tog ? S.tog[k] : t.getAttribute('aria-checked')==='true'; S.tog[k]=!cur; render(); }
+  else if(t.dataset.btn){ const b=JSON.parse(t.dataset.btn); if(b.d){ S.dialog=b.d; render(); } else { toast(b.t||'完成'); render(); } }
+  else if(t.dataset.disc){ S.open[t.dataset.disc]=!S.open[t.dataset.disc]; render(); }
+  else if(t.dataset.seg){ S.seg[t.dataset.seg]=+t.dataset.i; render(); }
+  else if(t.dataset.chip){ S.chip[t.dataset.chip]=+t.dataset.i; render(); }
+  else if(t.id==='back'){ S.stack.pop(); render(); }
+  else if(t.dataset.add!==undefined){ if(v.screens.add){ S.stack.push('add'); render(); } else { toast('新增主機:引導流程,此原型不展開(各方案不變)'); render(); } }
+  else if(t.dataset.v){ S.v=t.dataset.v; S.stack=['root']; S.dialog=null; render(); }
+  else if(t.dataset.pt){ S.ptab=t.dataset.pt; render(); }
+  else if(t.dataset.node){ const n = nodes(v).find(x=>x.id===t.dataset.node); S.stack = stackFor(n,v); render(); }
+  else if(t.dataset.ok!==undefined){ S.dialog=null; toast('已移除(原型不會真的移除)'); render(); }
+  else if(t.dataset.cancel!==undefined){ S.dialog=null; render(); }
+  else if(t.id==='bu'){ S.u=!S.u; render(); }
+  else if(t.id==='bd'){ S.dark=!S.dark; render(); }
+  else if(t.id==='bx'){ S.xxxl=!S.xxxl; render(); }
+});
+parseHash(); render();
+</script>
+</body>
+</html>
