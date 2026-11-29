@@ -558,7 +558,7 @@ final class ConversationUITests: XCTestCase {
     }
 
 
-    /// #219:聊天時斷網(對話載入完成 1 秒後所有主機指令立刻失敗)。頂列第二行顯示「重新連線中…」、不顯示離線橫幅(#540)，畫面仍可操作：能捲動、能返回列表。
+    /// #219:聊天時斷網(對話載入完成 1 秒後所有主機指令立刻失敗)。對話上方的橫幅顯示「Reconnecting…」(#739 起頂端沒有標題與副標題，離線改由橫幅說明；背景自動重連，沒有按鈕)，畫面仍可操作：能捲動、能返回列表。
     /// 其餘情境(打字中、工作中的 Codex、「需要你」、指令卡到期限)在 model 測試驗資料面
     /// (`ConversationHeaderTests`、`ConversationModelTests`、`ConversationDeadlineTests`)。
     @MainActor
@@ -568,9 +568,9 @@ final class ConversationUITests: XCTestCase {
         let message = app.descendants(matching: .any).matching(NSPredicate(
             format: "identifier IN %@", ["conversation.user", "conversation.agent", "conversation.toolRun"])).firstMatch
         XCTAssertTrue(message.waitUntilExists(timeout: 10), "對話沒有載入完成")
-        let reconnecting = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Reconnecting…")).firstMatch
-        XCTAssertTrue(reconnecting.waitUntilExists(timeout: 60), "斷網後頂列沒有顯示重新連線中")
-        XCTAssertFalse(app.descendants(matching: .any)["conversation.banner"].firstMatch.exists, "斷網不該出現離線橫幅")
+        let banner = app.descendants(matching: .any)["conversation.banner"].firstMatch
+        XCTAssertTrue(banner.waitUntilExists(timeout: 60), "斷網後對話上方沒有顯示重新連線橫幅")
+        XCTAssertTrue(banner.label.contains("Reconnecting…") || app.staticTexts["Reconnecting…"].exists, "橫幅不是重新連線中:\(banner.label)")
         XCTAssertFalse(app.buttons["conversation.retry"].exists, "斷網不該出現「再試一次」")
 
         let list = app.conversationList
