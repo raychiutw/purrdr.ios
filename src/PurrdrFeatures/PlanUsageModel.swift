@@ -181,6 +181,10 @@ public enum PlanUsageFailure: Error, Equatable, Sendable {
         case CodexPlanUsageError.notSignedIn: .codexNotSignedIn
         case CodexPlanUsageError.unreadableResponse: .codexUnreadableResponse
         case CodexPlanUsageError.requestFailed(let message): .codexRequestFailed(message)
+        // HTTPS 主機服務回的同一組錯誤(`usage.codex`):主機連得上，不是連線錯誤。
+        case PlanUsageError.codexNotFound: .codexNotFound
+        case PlanUsageError.codexNotSignedIn: .codexNotSignedIn
+        case PlanUsageError.codexFailed(let message): .codexRequestFailed(message)
         case HostCommandError.deadlineExceeded where agent == .codex: .codexTimedOut
         default: .connection(DisplayedError(error: error))
         }
@@ -453,9 +457,9 @@ public final class PlanUsageModel {
 
     private static func text(for error: any Error, agent: AgentID) -> String {
         switch error {
-        case ClaudeUsageError.settingsNotJSON:
+        case ClaudeUsageError.settingsNotJSON, PlanUsageError.claudeSettingsNotJSON:
             String(localized: "Claude Code’s settings on this host are damaged, so Purrdr left them unchanged. Fix them there and try again.")
-        case ClaudeUsageError.claudeNotFound:
+        case ClaudeUsageError.claudeNotFound, PlanUsageError.claudeNotFound:
             String(localized: "Claude Code isn’t set up on this host. Set it up there first.")
         case AntigravityUsageError.settingsNotJSON:
             String(localized: "Antigravity’s settings on this host are damaged, so Purrdr left them unchanged. Fix them there and try again.")
@@ -465,7 +469,7 @@ public final class PlanUsageModel {
             String(localized: "Antigravity plan usage isn’t available on Windows hosts yet.")
         case HostFilesError.changedSinceRead:
             agent.planUsageCopy.settingsChangedMessage()
-        case HostWriteError.unusableFile, HostFilesError.tooLarge:
+        case HostWriteError.unusableFile, HostFilesError.tooLarge, PlanUsageError.hostWriteFailed:
             agent.planUsageCopy.unsafeToChangeMessage()
         default:
             String(localized: "Couldn’t update the host: \(error.localizedDescription)")

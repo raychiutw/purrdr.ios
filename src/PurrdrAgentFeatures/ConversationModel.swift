@@ -517,7 +517,9 @@ public final class ConversationModel {
     private let clock: ConversationClock
     /// 點進聊天的步驟計時(#659);`nil` 時不量。
     private let timings: OperationTimingSink?
-    private let diagnosticEvents: DiagnosticEvents?
+    let diagnosticEvents: DiagnosticEvents?
+    /// 上一次記進診斷的讀取失敗原因(同一個原因重試時不重記)。
+    private var lastReadFailure: ErrorDescriptor?
     /// 點進聊天(model 建立)的時間,算到第一次顯示可讀訊息。
     private let openedAt = ContinuousClock.now
     @ObservationIgnored private var openTiming = OpenTimingState()
@@ -1166,7 +1168,13 @@ public final class ConversationModel {
             banner = .tooLarge
             if items.isEmpty { phase = .ready }
         default:
-            // 保留畫面上的內容，下次輪詢重試;永不退回從 byte 0 追蹤。
+            // 保留畫面上的內容，下次輪詢重試;永不退回從 byte 0 追蹤。原因只記種類(橫幅不說原因，診斷靠這筆)。
+            // 重試期間同一個原因只記一次(每 2 秒一輪，不洗掉診斷檔)。
+            let cause = ErrorDescriptor(error)
+            if banner != .readFailed || cause != lastReadFailure {
+                diagnosticEvents?.record(.conversationRead(error: "\(cause.category).\(cause.code)"))
+            }
+            lastReadFailure = cause
             banner = .readFailed
             if items.isEmpty { phase = .ready }
         }
