@@ -57,6 +57,11 @@ final class HostListFlow {
         path = [.connectionSettings(id)]
     }
 
+    /// 引導最後一頁的「Pair This Host First」:換成那台主機的配對引導。
+    func openPairing(of id: UUID) {
+        path = [.pairGuide(id)]
+    }
+
     /// 等確認的刪除;有值時顯示確認對話框。
     var pendingDeletion: HostDeletionRequest?
 

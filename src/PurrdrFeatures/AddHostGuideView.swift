@@ -10,19 +10,23 @@ struct AddHostGuideScreen: View {
     let onAdded: (HostConfiguration) -> Void
     /// 這台主機的推播開關(最後一頁用)。
     let hostPush: (UUID) -> HostPush?
+    /// 最後一頁的開關還沒配對時點「Pair This Host First」:開這台主機的配對引導。
+    let onPair: (UUID) -> Void
 
     init(
         make: () -> AddHostGuideModel, onSaved: @escaping (HostConfiguration) -> Void,
-        onAdded: @escaping (HostConfiguration) -> Void = { _ in }, hostPush: @escaping (UUID) -> HostPush? = { _ in nil }
+        onAdded: @escaping (HostConfiguration) -> Void = { _ in }, hostPush: @escaping (UUID) -> HostPush? = { _ in nil },
+        onPair: @escaping (UUID) -> Void = { _ in }
     ) {
         _model = State(initialValue: make())
         self.onAdded = onAdded
         self.hostPush = hostPush
+        self.onPair = onPair
         self.onSaved = onSaved
     }
 
     var body: some View {
-        AddHostGuideView(model: model, onSaved: onSaved, onAdded: onAdded, hostPush: hostPush)
+        AddHostGuideView(model: model, onSaved: onSaved, onAdded: onAdded, hostPush: hostPush, onPair: onPair)
             // 第一頁離開畫面(系統返回鈕或左緣滑回)就是取消整個引導;疊上第二頁時第一頁只是被蓋住,不取消。
             .onDisappear { if model.pages.count == 1 { model.cancel() } }
     }
@@ -39,6 +43,7 @@ struct AddHostGuideView: View {
     /// 這個引導接不了的路徑(目前是原生 SSH 與 HTTPS):換成主機編輯頁。
     var onAdded: (HostConfiguration) -> Void = { _ in }
     var hostPush: (UUID) -> HostPush? = { _ in nil }
+    var onPair: (UUID) -> Void = { _ in }
     @Environment(\.openURL) private var openURL
     @State private var expandedHelp: AddHostGuideModel.Field?
     @State private var showOtherWays = false
@@ -103,7 +108,7 @@ struct AddHostGuideView: View {
         #endif
         .navigationDestination(isPresented: nextPagePresented) {
             AddHostGuideView(
-                model: model, page: page + 1, onSaved: onSaved, onAdded: onAdded, hostPush: hostPush)
+                model: model, page: page + 1, onSaved: onSaved, onAdded: onAdded, hostPush: hostPush, onPair: onPair)
         }
         // 進到測試連線那頁就開始測;失敗後按「再試一次」。
         .task(id: step) {
@@ -553,7 +558,7 @@ struct AddHostGuideView: View {
             case .toggle?:
                 if let host = model.savedHost, let push = hostPush(host.id) {
                     // 不用 List(它沒有自適應內容的高度):一般卡片列,隨字級長高(#727)。
-                    HostPushRow(push: push, pair: { _ in })
+                    HostPushRow(push: push, pair: onPair)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 12)
                         .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)

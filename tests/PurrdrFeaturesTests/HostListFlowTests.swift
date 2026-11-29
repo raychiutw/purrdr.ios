@@ -27,6 +27,16 @@ struct HostListFlowTests {
         #expect(flow.path == [.connectionSettings(Self.studioID)])
     }
 
+    @Test("新增主機引導最後一頁點「Pair This Host First」:換成那台主機的配對引導")
+    func pairingFromGuideReplacesPath() {
+        let flow = HostListFlow()
+        flow.path = [.add]
+
+        flow.openPairing(of: Self.studioID)
+
+        #expect(flow.path == [.pairGuide(Self.studioID)])
+    }
+
     @Test("刪除先跳確認：要求刪除不會刪，確認後才刪那台並收起確認")
     func deletionWaitsForConfirmation() async throws {
         let flow = HostListFlow()

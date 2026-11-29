@@ -90,13 +90,13 @@ struct HostsTab: View {
                     finish()  // 主機在存好時已登記(onAdded)
                 } onAdded: { hosts.didSave($0) } hostPush: { id in
                     hosts.hostPushes.first { $0.host == .host(id) }
-                }
+                } onPair: { flow.openPairing(of: $0) }
             case .importGuide(let url):
                 AddHostGuideScreen(make: { (try? hosts.screens.makeImportGuide(url)) ?? hosts.screens.makeAddHostGuide() }) { _ in
                     finish()
                 } onAdded: { hosts.didSave($0) } hostPush: { id in
                     hosts.hostPushes.first { $0.host == .host(id) }
-                }
+                } onPair: { flow.openPairing(of: $0) }
             case .pairGuide(let id):
                 AddHostGuideScreen(
                     make: {
@@ -106,7 +106,7 @@ struct HostsTab: View {
                     finish()
                 } onAdded: { hosts.didSave($0) } hostPush: { id in
                     hosts.hostPushes.first { $0.host == .host(id) }
-                }
+                } onPair: { flow.openPairing(of: $0) }
             case .connectionSettings:
                 // 連線設定(第 2 階):連線方式、位址、登入、配對碼與測試連線;名稱與圖示在首頁改。
                 HostEditorView(
