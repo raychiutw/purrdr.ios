@@ -2,9 +2,12 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 
-/// 主機頁(ⓘ)的主機服務區塊(#290):版本、最新版本、立即更新、自動更新、上次結果;唯讀裝置停用並在註腳說明。
-struct HostServiceSection: View {
+/// 主機首頁的主機服務區塊(#290、#742):版本、最新版本、立即更新、怎麼更新、自動更新、上次結果與已配對裝置(`extra`);唯讀裝置停用並在註腳說明。
+/// 主機服務的版本、更新與裝置都在這一個區塊,不分散在首頁各處。
+struct HostServiceSection<Extra: View>: View {
     let model: HostServiceStatusModel
+    /// 「怎麼更新」連結(有新版時)與已配對裝置,放在自動更新之後。
+    @ViewBuilder var extra: Extra
 
     var body: some View {
         Section {
@@ -33,6 +36,7 @@ struct HostServiceSection: View {
                     .listAction()
                     .accessibilityIdentifier("hostStatus.hostService.retry")
             }
+            extra
         } header: {
             Text("Host Service")
                 .foregroundStyle(.secondaryText)

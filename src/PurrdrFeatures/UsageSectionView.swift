@@ -46,6 +46,8 @@ struct UsageSectionView: View {
     let host: HostSelection
     /// 面板:標題帶 Agent 與主機名;主機 tab:標題只有「用量」。
     let scopedTitle: Bool
+    /// 主機首頁(#742):區塊最後多一列「Claude Code 用量」,推進用量與用量擷取的頁面(用量擷取唯一的入口)。
+    var showsCapturePage = false
     @Environment(\.usageSections) private var context
     @Environment(\.scenePhase) private var scenePhase
 
@@ -59,6 +61,14 @@ struct UsageSectionView: View {
             } else {
                 ForEach(visibleEntries) { entry in
                     entryContent(entry)
+                }
+                if showsCapturePage, let context, model.agents.contains(.claude) {
+                    NavigationLink {
+                        PlanUsageScreen(model: context.planUsage(host, .claude))
+                    } label: {
+                        Text("Claude Code Usage")
+                    }
+                    .accessibilityIdentifier("usage.capture.claudeCode")
                 }
             }
         } header: {
@@ -145,17 +155,19 @@ struct UsageSectionContainer: View {
     let host: HostSelection
     let scopedTitle: Bool
     let activeGroup: PlanUsage.Group?
+    let showsCapturePage: Bool
     @State private var model: UsageSectionModel
 
     /// - Parameter activeGroup: 聊天目前模型所屬的用量群組(面板用;主機 tab 不傳,用來源回報的)。
     /// - Parameter detectsInstallation: 主機 tab 只列主機上偵測到的 Agent(Antigravity,#465)。
     init(
         host: HostSelection, agents: [AgentID], context: UsageSectionContext, scopedTitle: Bool, activeGroup: PlanUsage.Group? = nil,
-        detectsInstallation: Bool = false
+        detectsInstallation: Bool = false, showsCapturePage: Bool = false
     ) {
         self.host = host
         self.scopedTitle = scopedTitle
         self.activeGroup = activeGroup
+        self.showsCapturePage = showsCapturePage
         let model = context.section(host, agents, detectsInstallation)
         model.activeGroup = activeGroup
         _model = State(wrappedValue: model)
@@ -164,7 +176,7 @@ struct UsageSectionContainer: View {
     var body: some View {
         // 這台主機沒有啟用這個 Agent(#477):不查也不顯示整區。
         if !model.agents.isEmpty {
-            UsageSectionView(model: model, host: host, scopedTitle: scopedTitle)
+            UsageSectionView(model: model, host: host, scopedTitle: scopedTitle, showsCapturePage: showsCapturePage)
                 .onChange(of: activeGroup) { _, group in model.activeGroup = group }
         }
     }

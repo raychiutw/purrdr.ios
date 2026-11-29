@@ -187,8 +187,8 @@ public struct PlusView: View {
     @ViewBuilder
     private func featureRow(_ feature: PlusFeature, showsStatus: Bool) -> some View {
         let value = showsStatus ? features?.status.value(for: feature) : nil
-        if showsStatus, features != nil {
-            // 往右 push 對應的頁面(#619);列尾的 > 由 NavigationLink 給。
+        if showsStatus, features != nil, feature != .notifications {
+            // 往右 push 對應的頁面(#619);列尾的 > 由 NavigationLink 給。通知沒有頁面(在主機 tab 設定,#742),只顯示狀態。
             NavigationLink(value: feature) {
                 PlusFeatureRow(symbol: feature.symbol, title: feature.title, detail: feature.detail, value: value)
             }

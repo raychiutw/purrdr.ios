@@ -53,8 +53,8 @@ final class AccountUITests: XCTestCase {
         XCTAssertTrue(app.scrollSheet("sheet.account", to: locked, search: .both, timeout: 10), "沒有鎖定的主機同步列")
         XCTAssertTrue((locked.value as? String)?.contains("Needs Purrdr Plus") == true, "鎖定列沒有寫需要 Purrdr Plus:\(String(describing: locked.value))")
         XCTAssertFalse(app.element("account.locked.notifications").exists, "通知不再需要 Plus(#675),不該鎖定")
-        XCTAssertTrue(app.element("account.notifications").exists, "沒有可進入的通知列")
-        XCTAssertFalse(app.switches["account.push.demo"].exists, "未開通不該有通知開關")
+        XCTAssertFalse(app.element("account.notifications").exists, "通知只在主機 tab 的主機首頁設定(#742),帳號頁不該有通知列")
+        XCTAssertFalse(app.switches["account.push.demo"].exists, "帳號頁不該有通知開關")
         XCTAssertFalse(app.switches["settings.hostSync"].exists, "未開通不該有主機同步開關")
 
         locked.tap()
@@ -66,6 +66,9 @@ final class AccountUITests: XCTestCase {
         // 返回帳號頁,Plus 卡主按鈕開通,點了推入付費牆(#409)。
         app.buttons["BackButton"].firstMatch.tap()
         XCTAssertTrue(app.scrollSheet("sheet.account", to: action, search: .both, timeout: 10), "返回後沒有回到帳號頁的開通按鈕")
+        // 帳號頁少了通知列(#742)後頁面變短:捲回最上面再點,避免按鈕停在導覽列邊緣。
+        for _ in 0..<3 { app.element("sheet.account").swipeDown() }
+        XCTAssertTrue(action.waitUntilHittable(timeout: 5), "開通按鈕點不到")
         action.tap()
         XCTAssertTrue(app.element("plus.benefits").waitUntilExists(timeout: 10), "沒有推入付費牆")
 

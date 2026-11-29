@@ -2,52 +2,7 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 
-/// 帳號頁的「通知」區塊(#263,spec #261 原型 A):每台主機一列，開關只管那台。
-///
-/// 打開時才請求通知權限，確認後建立這支裝置的推播配對(外掛還沒裝才安裝);關閉只移除這支裝置的配對，
-/// 最後一支裝置關閉才移除外掛(#264)。不能開的主機寫出原因。
-struct HostPushSection: View {
-    let pushes: [HostPush]
-    /// 今日推播用量(#677);讀不到時是 `nil`,不顯示這一列。
-    var usage: PushDailyUsage?
-    /// 還沒配對的 HTTPS 主機：開那台主機的配對(#295)。
-    var pair: (UUID) -> Void = { _ in }
-
-    var body: some View {
-        Section {
-            if let usage { PushUsageRow(usage: usage) }
-            ForEach(pushes) { push in
-                HostPushRow(push: push, pair: pair)
-                if push.support == .supported, push.model.state == .on {
-                    HostPushKindsRow(push: push)
-                }
-                if push.model.canSendTestNotification, push.supportsTestNotification {
-                    HostPushTestRow(push: push)
-                }
-                if case .needsHostService(_, let update) = push.support {
-                    HostServicePushUpdateRow(update: update)
-                }
-                if push.support == .supported, let problem = push.model.problem, problem.needsOwnRow {
-                    PushProblemRow(problem: problem, model: push.model)
-                }
-            }
-        } header: {
-            Text("Notifications")
-                .foregroundStyle(.secondaryText)
-        } footer: {
-            Text("Purrdr adds a small helper to each host you turn on. When an agent needs you, this device gets a notification. Notifications show only the workspace name, never what the agent said. On Windows hosts, notifications may be delayed.")
-                .foregroundStyle(.secondaryText)
-        }
-        .task {
-            // 種類清單與配對以後台為準(#705):有開著通知的主機時讀一次(所有主機共用同一份)。
-            if let push = pushes.first(where: { $0.support == .supported && $0.model.state == .on }) {
-                await push.model.refreshKindSettings()
-            }
-        }
-    }
-}
-
-/// 一台主機的通知列：圖示、名稱、狀態與開關。VoiceOver 念「主機名稱，通知已開啟／未開啟」。
+/// 一台主機的通知列(只有新增主機引導最後一頁與加入會員流程用;主機通知的開關在主機首頁,#742):圖示、名稱、狀態與開關。VoiceOver 念「主機名稱，通知已開啟／未開啟」。
 ///
 /// 還沒配對的 HTTPS 主機(#295,原型 B):開關照樣顯示但停用，副標是「先配對這台主機」按鈕(系統 `.borderless` 按鈕),點它開配對。
 struct HostPushRow: View {
@@ -180,17 +135,17 @@ struct HostPushTestRow: View {
                 }
             }
             .disabled(model.testNotification == .sending)
-            .accessibilityIdentifier("account.push.\(push.host.storedValue).test")
+            .accessibilityIdentifier("hosts.push.\(push.host.storedValue).test")
             switch model.testNotification {
             case .sent:
                 Label("Sent. It should arrive on this device in a moment.", systemImage: "checkmark.circle.fill")
                     .font(.footnote)
                     .foregroundStyle(.secondaryText)
-                    .accessibilityIdentifier("account.push.\(push.host.storedValue).test.result")
+                    .accessibilityIdentifier("hosts.push.\(push.host.storedValue).test.result")
             case .failed(let shown):
                 ErrorLabel(shown.text, area: "PushTest", error: shown.descriptor)
                     .font(.footnote)
-                    .accessibilityIdentifier("account.push.\(push.host.storedValue).test.result")
+                    .accessibilityIdentifier("hosts.push.\(push.host.storedValue).test.result")
             case .idle, .sending:
                 EmptyView()
             }
@@ -198,22 +153,7 @@ struct HostPushTestRow: View {
     }
 }
 
-/// 開著通知的主機可展開選要收的種類(#292);種類照後台的清單畫(#705),後台加了種類就多一列。
-private struct HostPushKindsRow: View {
-    let push: HostPush
-    @State private var isExpanded = false
-
-    var body: some View {
-        DisclosureGroup(isExpanded: $isExpanded) {
-            PushKindToggles(push: push)
-        } label: {
-            Text("Notification Types")
-                .accessibilityIdentifier("account.push.\(push.host.storedValue).kinds")
-        }
-    }
-}
-
-/// 一台主機的通知種類開關(帳號頁與主機通知頁共用):名稱與說明用後台給的(依手機語言);
+/// 一台主機的通知種類開關(主機首頁的通知區):名稱與說明用後台給的(依手機語言);
 /// 這台主機不能開的種類(要裝主機服務、主機服務或外掛太舊)停用並說明原因,已開著的仍可關。最後一個種類不能關。
 struct PushKindToggles: View {
     let push: HostPush
@@ -239,12 +179,12 @@ struct PushKindToggles: View {
                         reason
                             .font(.footnote)
                             .foregroundStyle(.secondaryText)
-                            .accessibilityIdentifier("account.push.\(push.host.storedValue).kind.\(choice.kind.rawValue).reason")
+                            .accessibilityIdentifier("hosts.push.\(push.host.storedValue).kind.\(choice.kind.rawValue).reason")
                     }
                 }
             }
             .disabled(model.isUpdatingKinds || (isOn && model.kinds == [choice.kind]) || (!isOn && !choice.availability.isAvailable))
-            .accessibilityIdentifier("account.push.\(push.host.storedValue).kind.\(choice.kind.rawValue)")
+            .accessibilityIdentifier("hosts.push.\(push.host.storedValue).kind.\(choice.kind.rawValue)")
         }
     }
 
@@ -332,7 +272,7 @@ struct HostServicePushUpdateRow: View {
             command(String(localized: "macOS and Linux"), update.posix)
             command(String(localized: "Windows (PowerShell)"), update.windows)
         }
-        .accessibilityIdentifier("account.push.hostServiceUpdate")
+        .accessibilityIdentifier("hosts.push.hostServiceUpdate")
     }
 
     private func command(_ title: String, _ command: String) -> some View {
@@ -406,14 +346,14 @@ struct PushUsageRow: View {
         HStack(alignment: .firstTextBaseline) {
             Text(verbatim: text.summary)
                 .foregroundStyle(usage.isLimitReached ? Color.orange : Color.primary)
-                .accessibilityIdentifier("account.push.usage.summary")
+                .accessibilityIdentifier("hosts.push.usage.summary")
             Spacer()
             Text(verbatim: text.resetNote)
                 .font(.subheadline)
                 .foregroundStyle(.secondaryText)
-                .accessibilityIdentifier("account.push.usage.reset")
+                .accessibilityIdentifier("hosts.push.usage.reset")
         }
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("account.push.usage")
+        .accessibilityIdentifier("hosts.push.usage")
     }
 }

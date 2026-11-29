@@ -112,8 +112,8 @@ public struct TopNavigationView: View {
                             // 功能列往右推入對應的頁面(#619),不換成帳號 sheet。
                             destination: { feature in
                                 AnyView(PlusFeatureDestination(
-                                    feature: feature, member: member, plus: plus, pushes: hosts.hostPushes,
-                                    pushDevices: hosts.pushDevices, hostSync: hostSync, hosts: hosts, canRename: true))
+                                    feature: feature, member: member, plus: plus,
+                                    pushDevices: hosts.pushDevices, hostSync: hostSync, canRename: true))
                             }))
                     }
                 case .planUsage:
@@ -278,7 +278,7 @@ public struct TopNavigationView: View {
     /// 4 個 tab。徽章數字在小 View `RootTabs` 讀(#581)。
     private var tabs: some View {
         RootTabs(
-            navigation: navigation, hosts: hosts, member: member, plus: plus, badge: badge,
+            navigation: navigation, hosts: hosts, member: member, plus: plus, hostSync: hostSync, badge: badge,
             chats: chatsRoot.selectedHostTheme(hosts).tint(ProminentFillStyle()))
     }
 }
@@ -290,6 +290,7 @@ private struct RootTabs<Chats: View>: View {
     let hosts: HostsModel
     let member: MemberModel
     let plus: SubscriptionModel?
+    let hostSync: HostSyncModel?
     let badge: NeedsYouBadge
     let chats: Chats
 
@@ -309,10 +310,10 @@ private struct RootTabs<Chats: View>: View {
             }
             Tab("Hosts", systemImage: "desktopcomputer", value: TopLevelTab.hosts) {
                 HostsTab(
-                    hosts: hosts, member: member, plus: plus, importURL: $navigation.pendingHostImport,
+                    hosts: hosts, member: member, plus: plus, hostSync: hostSync, importURL: $navigation.pendingHostImport,
                     editHostID: $navigation.pendingHostEditor, addHost: $navigation.pendingAddHost,
                     openAccount: { navigation.sheet = .member }, openAddHost: { navigation.openAddHost() },
-                    openPlus: { navigation.sheet = .plus }, didEnterDemo: { navigation.tab = .chats })
+                    didEnterDemo: { navigation.tab = .chats })
                     .tint(ProminentFillStyle())
             }
             Tab("Traffic", systemImage: "arrow.up.arrow.down.circle.fill", value: TopLevelTab.traffic) {

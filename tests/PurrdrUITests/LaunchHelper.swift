@@ -281,7 +281,7 @@ extension XCUIApplication {
         XCTAssertTrue(buttons["member.signIn.apple"].firstMatch.waitUntilExists(timeout: 10), "沒有登入頁", file: file, line: line)
     }
 
-    /// 主機 tab 總頁的一列(`hosts.edit`、`hosts.share`…):清單是 lazy 的,先捲到看得到再回傳。
+    /// 主機 tab 首頁的一列(`hosts.connection`、`hosts.share`…):清單是 lazy 的,先捲到看得到再回傳。
     @MainActor
     func overviewRow(_ identifier: String) -> XCUIElement {
         let row = buttons[identifier].firstMatch
@@ -299,17 +299,6 @@ extension XCUIApplication {
         let item = buttons[name].firstMatch
         XCTAssertTrue(item.waitUntilExists(timeout: 5), "主機選單沒有 \(name)", file: file, line: line)
         item.tap()
-    }
-
-    /// 開已存主機(`-seedHost` 的 Studio Mac,啟動時就是選取中主機)的「這台主機的設定」頁(#392):
-    /// 主機主題、You should know、Codex 啟動器在這裡。
-    @MainActor
-    func openSeededHostSettings(file: StaticString = #filePath, line: UInt = #line) {
-        openHostsTab(file: file, line: line)
-        let settings = overviewRow("hosts.settings")
-        XCTAssertTrue(settings.waitUntilExists(timeout: 10), "主機 tab 沒有「這台主機的設定」", file: file, line: line)
-        settings.tap()
-        XCTAssertTrue(element("hosts.settings.page").waitUntilExists(timeout: 10), "沒有開出這台主機的設定", file: file, line: line)
     }
 
     /// 開帳號頁:點右上角的帳號鈕(每個 tab 都有;AX 字級時系統把它收進工具列的溢出選單,#268)。

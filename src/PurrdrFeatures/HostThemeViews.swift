@@ -72,17 +72,19 @@ private struct HostThemePolling: ViewModifier {
     }
 }
 
-/// 設定頁的「主機主題」區(#23)。開關打開時先說明會在主機上寫什麼、以哪個使用者，確認才寫入。
-struct HostThemeSettingsSection: View {
+/// 主機首頁「主機」區的外觀列(#23、#742):「使用主機的顏色」開關。開關打開時先說明會在主機上寫什麼、以哪個使用者，確認才寫入。
+/// `isReadOnly`:唯讀裝置不能在主機上寫東西,開關停用並說明。
+struct HostThemeRows: View {
     let model: HostThemeModel
+    var isReadOnly = false
 
     var body: some View {
-        Section {
+        Group {
             Toggle("Use Host Theme", isOn: Binding(
                 get: { model.state == .on || model.state == .installing || model.isConfirming },
                 set: { on in Task { on ? await model.requestTheme() : await model.turnOff() } }
             ))
-            .disabled(model.isBusy)
+            .disabled(model.isBusy || isReadOnly)
             .accessibilityIdentifier("settings.hostTheme")
             if model.state == .on, let theme = model.theme {
                 LabeledContent("herdr Theme") { Text(verbatim: theme.name) }
@@ -93,12 +95,6 @@ struct HostThemeSettingsSection: View {
                     .font(.footnote)
                     .foregroundStyle(.secondaryText)
             }
-        } header: {
-            Text("Appearance")
-                .foregroundStyle(.secondaryText)
-        } footer: {
-            Text("Use this host’s colors in chats and the terminal.")
-                .foregroundStyle(.secondaryText)
         }
         .alert("Use Host Theme?", isPresented: Binding(get: { model.isConfirming }, set: { _ in })) {
             Button("Cancel", role: .cancel) { model.cancelConsent() }
@@ -124,26 +120,19 @@ extension HostThemeModel {
     var isBusy: Bool { state == .checking || state == .installing || state == .turningOff }
 }
 
-/// 設定頁的「You should know」區(#23):已同意寫回時提供撤掉 Purrdr 的修改。
-struct YouShouldKnowSettingsSection: View {
+/// 主機首頁「進階」裡的 You Should Know 還原列(#742):Purrdr 改過 Claude Code 的筆記檔才有。
+struct YouShouldKnowRows: View {
     let model: YouShouldKnowModel
+    var isReadOnly = false
 
     var body: some View {
         if model.isGranted {
-            Section {
-                Button("Undo Purrdr’s Changes to Notes", systemImage: "arrow.uturn.backward") {
-                    Task { await model.undoChanges() }
-                }
-                .listAction()
-                .disabled(model.isWorking)
-                .accessibilityIdentifier("settings.youShouldKnow.undo")
-            } header: {
-                Text("You Should Know")
-                    .foregroundStyle(.secondaryText)
-            } footer: {
-                Text("Purrdr updates Claude Code’s notes file on this host when you act on a note. Undo puts back what Purrdr changed and asks again next time.")
-                    .foregroundStyle(.secondaryText)
+            Button("Undo Purrdr’s Changes to Notes", systemImage: "arrow.uturn.backward") {
+                Task { await model.undoChanges() }
             }
+            .listAction()
+            .disabled(model.isWorking || isReadOnly)
+            .accessibilityIdentifier("settings.youShouldKnow.undo")
         }
     }
 }

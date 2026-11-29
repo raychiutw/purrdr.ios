@@ -5,13 +5,14 @@ import SwiftUI
 /// 主機 tab(#392、DESIGN.md「主機 tab」):目前選取那台主機的總頁。
 ///
 /// 頂列中間是主機切換選單(多台主機的管理入口,不另做清單頁)、右上新增主機與帳號。
-/// 總頁的連線狀態、用量、主機服務、通知、登入 Shell、分享、主機設定、編輯與移除都在這一頁;
-/// 新增、編輯、分享與各子頁在同一個 `NavigationStack` 內 push,不疊 sheet。
+/// 首頁(#742,方案 B)是一頁長 List:連線狀態、用量、主機通知、Agent、工具、主機服務、主機(名稱、連線設定、外觀、進階)、主機同步與移除都在這一頁;
+/// 新增主機引導與子頁(登入 Shell、分享、連線設定、更新說明、用量擷取)在同一個 `NavigationStack` 內 push,不疊 sheet,最深 2 階。
 struct HostsTab: View {
     let hosts: HostsModel
     let member: MemberModel
-    /// 通知要有 Purrdr Plus(#405):沒有時通知列鎖定、點了開付費牆。
+    /// 主機同步要有 Purrdr Plus(#742):首頁的主機同步列用它判斷;Plus 關閉的版本是 `nil`。
     let plus: SubscriptionModel?
+    let hostSync: HostSyncModel?
     /// 等著匯入的主機分享連結(深層連結帶進來的);開啟後清掉。
     @Binding var importURL: URL?
     /// 等著開編輯頁的主機(點了主機服務通知);開啟後清掉。
@@ -20,7 +21,6 @@ struct HostsTab: View {
     @Binding var addHost: Bool
     let openAccount: () -> Void
     let openAddHost: () -> Void
-    let openPlus: () -> Void
     /// 點「範例主機」後回聊天 tab(範例的對話在那裡)。
     let didEnterDemo: () -> Void
 
@@ -43,13 +43,6 @@ struct HostsTab: View {
                 .navigationDestination(for: HostRoute.self) { destination($0) }
         }
         .tabBarHidden(for: flow.path)
-        .onAppear {
-            // 已配對裝置「這支裝置」那列:確認在那一列上問過了(#625),確認後回總頁移除(#291)。
-            statusCache.removeHost = { id, name in
-                flow.path.removeAll()
-                confirmDeletion(HostDeletionRequest(id: id, name: name))
-            }
-        }
         .onAppear(perform: openPendingImport)
         .onChange(of: importURL) { openPendingImport() }
         .onAppear(perform: openPendingEditor)
@@ -77,8 +70,10 @@ struct HostsTab: View {
         if let overview = hosts.overview {
             HostOverviewView(
                 hosts: hosts, overview: overview, statusCache: statusCache, actionError: actionError,
+                member: member, plus: plus, hostSync: hostSync,
                 flow: flow, confirmRemoval: confirmDeletion,
-                confirmingRemoveDemo: $confirmingRemoveDemo, confirmRemoveDemo: { hosts.removeDemo() }, openAddHost: { flow.path.append(.add) },
+                confirmingRemoveDemo: $confirmingRemoveDemo, confirmRemoveDemo: { hosts.removeDemo() }, openAccount: openAccount,
+                openAddHost: { flow.path.append(.add) },
                 openRoute: { flow.path.append($0) })
                 // 換主機就重新建立(用量區與主機服務各自的 model 屬於那台主機)。
                 .id(overview.host)
@@ -121,10 +116,11 @@ struct HostsTab: View {
                 } onAdded: { hosts.didSave($0) } hostPush: { id in
                     hosts.hostPushes.first { $0.host == .host(id) }
                 }
-            case .edit:
-                // 編輯主機:名稱、圖示、連線方式與測試連線(主機主題等設定在「這台主機的設定」)。
+            case .connectionSettings:
+                // 連線設定(第 2 階):連線方式、位址、登入、配對碼與測試連線;名稱與圖示在首頁改。
                 HostEditorView(
-                    model: hosts.screens.makeEditor(editing: route.hostID.flatMap { id in hosts.hosts.first { $0.id == id } })
+                    model: hosts.screens.makeEditor(editing: route.hostID.flatMap { id in hosts.hosts.first { $0.id == id } }),
+                    showsIdentity: false
                 ) { host in
                     hosts.didSave(host)
                     finish()
@@ -147,27 +143,6 @@ struct HostsTab: View {
                     HostShareView(name: host.name, link: link)
                         .appPageContentWidth()
                 }
-            case .notifications:
-                HostNotificationsPage(
-                    hosts: hosts, host: hosts.selection, openAccount: openAccount,
-                    pair: { flow.path.append(.pairGuide($0)) })
-                    .appPageContentWidth()
-            case .hostSettings(let id):
-                if let settings = hosts.member(for: .host(id)).settings() {
-                    HostSettingsPage(
-                        hosts: hosts, hostID: id, settings: settings, isReadOnly: hosts.overview?.status == .readOnly)
-                        .appPageContentWidth()
-                }
-            case .agents(let id):
-                if let model = hosts.member(for: .host(id)).agentSettings() {
-                    HostAgentSettingsPage(hosts: hosts, hostID: id, model: model)
-                        .appPageContentWidth()
-                }
-            case .pairedDevices(let id):
-                if let devices = statusCache.models(for: id, hosts: hosts)?.pairedDevices {
-                    HostPairedDevicesPage(model: devices)
-                        .appPageContentWidth()
-                }
             case .loginShell:
                 LoginShellTool(hosts: hosts)
             case .importFailed:
@@ -179,11 +154,6 @@ struct HostsTab: View {
         }
         // 主機編輯器的「測試連線」也可能遇到 check mode。
         .tailscaleCheckPrompt(hosts.tailscaleCheck)
-    }
-
-    private var signedIn: Bool {
-        if case .signedIn = member.phase { return true }
-        return false
     }
 
     // MARK: - 移除
@@ -236,19 +206,16 @@ private struct LoginShellTool: View {
     }
 }
 
-/// 每台主機一份的主機服務與已配對裝置 model(總頁與「已配對裝置」子頁共用同一份,下拉重新整理才讀得到同樣的資料)。
+/// 每台主機一份的主機服務與已配對裝置 model(首頁的主機服務區共用同一份,下拉重新整理才讀得到同樣的資料)。
 @MainActor
 final class HostStatusCache {
     private var cache: [UUID: HostStatusModels] = [:]
-    /// 開移除主機的確認(主機 id 與名稱);由主機 tab 設定。
-    var removeHost: (UUID, String) -> Void = { _, _ in }
-
     /// 已配對 HTTPS 主機才有。
     func models(for id: UUID, hosts: HostsModel) -> HostStatusModels? {
         if let existing = cache[id] { return existing }
         guard let connection = hosts.hostStatusConnection(for: id), let host = hosts.hosts.first(where: { $0.id == id }) else { return nil }
         let name = host.name
-        let models = HostStatusModels(connection: connection, hostName: name, removeHost: { [weak self] in self?.removeHost(id, name) })
+        let models = HostStatusModels(connection: connection, hostName: name)
         cache[id] = models
         return models
     }

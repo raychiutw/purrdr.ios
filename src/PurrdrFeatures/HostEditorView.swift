@@ -2,7 +2,7 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 
-/// 新增／編輯主機(行為規格 F1.2、§8.2、§8.3;HIG 檢核 20.3)。
+/// 新增主機,或已存主機的「連線設定」(行為規格 F1.2、§8.2、§8.3;HIG 檢核 20.3;#742)。
 ///
 /// 儲存前必須通過連線測試;第一次連線以 alert 確認 host key 指紋;herdr 過舊時確認後更新。
 /// OpenSSH 主機可用這支裝置的金鑰(三步在同一頁)、匯入的私鑰或密碼登入。
@@ -20,12 +20,15 @@ struct HostEditorView: View {
     let onSaved: (HostConfiguration) -> Void
     /// 只改了圖示就儲存：主機設定沒變，不必重新連線。
     let onIconSaved: () -> Void
+    /// 名稱與圖示在表單最上面(新增與匯入用);已存主機的「連線設定」頁不顯示(名稱與圖示在主機首頁改,#742)。
+    let showsIdentity: Bool
 
     init(
-        model: HostEditorModel,
+        model: HostEditorModel, showsIdentity: Bool = true,
         onSaved: @escaping (HostConfiguration) -> Void, onIconSaved: @escaping () -> Void
     ) {
         _model = State(initialValue: model)
+        self.showsIdentity = showsIdentity
         // 有自訂 herdr 設定的主機一打開就看得到。
         _showsAdvanced = State(initialValue: model.detailsExpandedInitially)
         self.onSaved = onSaved
@@ -45,18 +48,20 @@ struct HostEditorView: View {
 
     private var form: some View {
         Form {
-            Section {
-                field("Name", text: $model.name, prompt: "Studio Mac", identifier: "name", focus: .name)
-            } header: {
-                Text("Host")
-                    .foregroundStyle(.secondaryText)
-            }
+            if showsIdentity {
+                Section {
+                    field("Name", text: $model.name, prompt: "Studio Mac", identifier: "name", focus: .name)
+                } header: {
+                    Text("Host")
+                        .foregroundStyle(.secondaryText)
+                }
 
-            Section {
-                HostIconGrid(selection: $model.icon)
-            } header: {
-                Text("Icon")
-                    .foregroundStyle(.secondaryText)
+                Section {
+                    HostIconGrid(selection: $model.icon)
+                } header: {
+                    Text("Icon")
+                        .foregroundStyle(.secondaryText)
+                }
             }
 
             connectionMethodSection
@@ -99,7 +104,7 @@ struct HostEditorView: View {
         .sheet(isPresented: $scanning) {
             PairingCodeScannerView(source: scanSource) { model.applyScannedCode($0) }
         }
-        .navigationTitle(model.isEditing ? "Edit Host" : "Add Host")
+        .navigationTitle(model.isEditing ? "Connection Settings" : "Add Host")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif

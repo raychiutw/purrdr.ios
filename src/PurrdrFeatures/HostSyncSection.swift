@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 帳號頁「Plus 功能」區裡的「主機同步」列(#30、#463):開關與狀態、沒有 Purrdr Plus 時的訂閱入口。
+/// 「主機同步」列(#30、#463;帳號頁「Plus 功能」區與主機首頁共用,#742):開關與狀態、沒有 Purrdr Plus 時的訂閱入口。
 /// 說明同步什麼、不同步什麼的文字放在 `HostSyncRows.footer`,由「Plus 功能」區當 footer。
 struct HostSyncRows: View {
     static let footer: LocalizedStringKey =
@@ -9,10 +9,12 @@ struct HostSyncRows: View {
     let model: HostSyncModel
     let plus: SubscriptionModel?
     let member: MemberModel
+    /// UI 測試識別碼的前綴:帳號頁是 `settings.hostSync`,主機首頁(#742)是 `hosts.sync`,兩邊同時在畫面階層裡時不撞名。
+    var idPrefix = "settings.hostSync"
 
     var body: some View {
         Toggle("Sync Hosts", isOn: Binding(get: { model.isEnabled }, set: { enabled in Task { await model.setEnabled(enabled) } }))
-            .accessibilityIdentifier("settings.hostSync")
+            .accessibilityIdentifier(idPrefix)
         statusRow
     }
 
@@ -23,10 +25,10 @@ struct HostSyncRows: View {
             EmptyView()
         case .syncing:
             LabeledContent("Status") { Text("Syncing…") }
-                .accessibilityIdentifier("settings.hostSync.status")
+                .accessibilityIdentifier(idPrefix + ".status")
         case .upToDate(let date):
             LabeledContent("Last Synced") { Text(date, style: .relative) }
-                .accessibilityIdentifier("settings.hostSync.status")
+                .accessibilityIdentifier(idPrefix + ".status")
         case .needsPlus:
             if let plus {
                 NavigationLink {
@@ -34,10 +36,10 @@ struct HostSyncRows: View {
                 } label: {
                     Label("Host sync needs Purrdr Plus", systemImage: "arrow.triangle.2.circlepath")
                 }
-                .accessibilityIdentifier("settings.hostSync.plus")
+                .accessibilityIdentifier(idPrefix + ".plus")
             } else {
                 Text("Host sync needs Purrdr Plus")
-                    .accessibilityIdentifier("settings.hostSync.plus")
+                    .accessibilityIdentifier(idPrefix + ".plus")
             }
         case .failed(let message):
             VStack(alignment: .leading, spacing: 4) {
@@ -45,9 +47,9 @@ struct HostSyncRows: View {
                     .foregroundStyle(.secondaryText)
                 Button("Try Again") { Task { await model.sync() } }
                     .listAction()
-                    .accessibilityIdentifier("settings.hostSync.retry")
+                    .accessibilityIdentifier(idPrefix + ".retry")
             }
-            .accessibilityIdentifier("settings.hostSync.problem")
+            .accessibilityIdentifier(idPrefix + ".problem")
         }
     }
 }
