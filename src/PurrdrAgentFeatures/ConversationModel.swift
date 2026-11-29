@@ -480,6 +480,9 @@ public final class ConversationModel {
     public var showsBackgroundAgentsSheet = false
     /// 停止中最多等多久，之後當成仍在工作。
     public nonisolated static let stopTimeout: Duration = .seconds(10)
+    /// 「已停止」結果停多久後自動收起。UI 測試啟動時由 composition root 拉長(#740):
+    /// 主執行緒被佔住時,取快照的檢查要等它,等到回來 2 秒早已過、結果已收起,測試就看不到。
+    public static var stoppedResultDuration: Duration = .seconds(2)
 
     // MARK: 回答「需要你」(F8)
 
@@ -1302,8 +1305,9 @@ public final class ConversationModel {
         stoppedCollapseTask = nil
         stopPhase = phase
         guard phase == .stopped else { return }
+        let duration = Self.stoppedResultDuration
         stoppedCollapseTask = Task { [weak self, sleep] in
-            do { try await sleep(.seconds(2)) } catch { return }
+            do { try await sleep(duration) } catch { return }
             guard let self, !Task.isCancelled, self.stopPhase == .stopped else { return }
             self.stopPhase = nil
         }
