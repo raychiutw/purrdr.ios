@@ -67,10 +67,13 @@ extension HTTPSHostConnection {
         guard TranscriptReader.isValidPath(path), end >= 0, lines > 0 else { throw TranscriptReadError.invalidReference }
         let installed = maxBytes > 0 ? ((try? await hostServiceVersion()) ?? nil) : nil
         let limit: Int? = HostServiceFeature.transcriptWindowMaxBytes.isAvailable(onHostServiceVersion: installed) ? maxBytes : nil
-        let result = try await withDeadline(HostCommandDeadline.maximumRead) {
-            let reply = try await self.send { .transcriptWindow(.init(requestId: $0, path: path, end: end, lines: lines, maxBytes: limit)) }
-            guard case .transcriptWindowResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
-            return result
+        // 重新連線後路徑要重新定位才讀得到。
+        let result = try await relocatingIfNeeded(path: path) {
+            try await withDeadline(HostCommandDeadline.maximumRead) {
+                let reply = try await self.send { .transcriptWindow(.init(requestId: $0, path: path, end: end, lines: lines, maxBytes: limit)) }
+                guard case .transcriptWindowResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
+                return result
+            }
         }
         guard result.start <= result.end, result.end <= end else { throw TranscriptReadError.changed }
         // 回應範圍與每行原始長度加總不合 → 讀取中檔案變了，重試(與 SSH 腳本輸出的檢查相同)。
@@ -210,7 +213,10 @@ extension HTTPSHostConnection {
         // 主機服務(#173 起)落後超過上限時從游標分段送出，與 SSH 的分段接著讀相同;行從推送累積的緩衝回答，不必依上限放寬期限。
         let answer: TailAnswer
         do {
-            answer = try await withDeadline(HostCommandDeadline.standard) { try await self.tail(path: path, from: cursor, limit: limit) }
+            // 重新連線後路徑要重新定位才讀得到。
+            answer = try await relocatingIfNeeded(path: path) {
+                try await withDeadline(HostCommandDeadline.standard) { try await self.tail(path: path, from: cursor, limit: limit) }
+            }
         } catch TranscriptReadError.replaced(let size) {
             // 主機服務回報檔案被換掉：與 SSH 的「變小」同樣是真正的斷層。
             return TranscriptTailRead(tail: .shrank(size: size), size: size)

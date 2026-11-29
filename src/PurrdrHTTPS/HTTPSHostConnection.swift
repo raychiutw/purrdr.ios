@@ -37,6 +37,9 @@ public actor HTTPSHostConnection: HostConnection {
     var transcriptStreams: [String: TranscriptStream] = [:]
     /// 列表預覽定位到的對話紀錄(主機服務只認得這條連線定位過的;連線結束時清空)。
     var previewLocations: [TranscriptLocation: PreviewLocation] = [:]
+    /// 聊天定位到的對話紀錄是哪個 session(路徑 → session)。跨連線保留：重新連線後主機服務不認得舊連線定位的路徑，
+    /// 以它重新定位(`relocatingIfNeeded`)。
+    var transcriptSessions: [String: HostServiceProtocol.SessionReference] = [:]
 
     /// 被拒的權杖與原因(同一個權杖不再撥號)。
     private struct RejectedToken {
