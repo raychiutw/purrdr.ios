@@ -10,17 +10,17 @@
   --bg:#F2F2F7; --surface:#FFFFFF; --surface2:#E9E9EE; --fg:#000; --muted:#636366; --sep:rgba(60,60,67,.18);
   --accent:#0B7A5C; --onAccent:#fff; --red:#D70015; --link:#0B7A5C; --tint:rgba(11,122,92,.12);
   --glass:rgba(255,255,255,.72); --glassEdge:rgba(255,255,255,.9);
-  --page:#DCDCE2; --pill:#1C1C1E; --pillFg:#fff; --scrim:rgba(0,0,0,.35);
+  --alertbg:rgba(250,250,252,.94);--page:#DCDCE2; --pill:#1C1C1E; --pillFg:#fff; --scrim:rgba(0,0,0,.35);
   --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#1C1C1E; --surface:#2C2C2E; --surface2:#3A3A3C; --fg:#fff; --muted:#AEAEB2; --sep:rgba(84,84,88,.55);
   --accent:#3CCF9E; --onAccent:#000; --red:#FF8A82; --link:#3CCF9E; --tint:rgba(60,207,158,.16);
-  --glass:rgba(44,44,46,.72); --glassEdge:rgba(255,255,255,.12); --page:#111113; --pill:#F2F2F7; --pillFg:#000; color-scheme:dark}}
+  --alertbg:rgba(44,44,46,.96);--glass:rgba(44,44,46,.72); --glassEdge:rgba(255,255,255,.12); --page:#111113; --pill:#F2F2F7; --pillFg:#000; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#1C1C1E; --surface:#2C2C2E; --surface2:#3A3A3C; --fg:#fff; --muted:#AEAEB2; --sep:rgba(84,84,88,.55);
   --accent:#3CCF9E; --onAccent:#000; --red:#FF8A82; --link:#3CCF9E; --tint:rgba(60,207,158,.16);
-  --glass:rgba(44,44,46,.72); --glassEdge:rgba(255,255,255,.12); --page:#111113; --pill:#F2F2F7; --pillFg:#000; color-scheme:dark}
+  --alertbg:rgba(44,44,46,.96);--glass:rgba(44,44,46,.72); --glassEdge:rgba(255,255,255,.12); --page:#111113; --pill:#F2F2F7; --pillFg:#000; color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--fg);font-family:var(--font);font-size:15px;padding:0 16px 40px}
 button{font-family:inherit;color:inherit}
@@ -71,22 +71,25 @@ button{font-family:inherit;color:inherit}
 .btn.sec{background:var(--surface2);color:var(--fg)}
 .btn.txt{background:none;color:var(--link);font-weight:500;min-height:44px}
 .btn.destr{background:var(--surface);color:var(--red)}
-.tabs{flex:none;display:flex;justify-content:space-around;padding:6px 8px 22px;background:var(--glass);backdrop-filter:blur(20px);border-top:.5px solid var(--sep)}
-.tab{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.62em;color:var(--muted);min-width:64px;cursor:pointer;min-height:44px}
-.tab svg{width:26px;height:26px}.tab[aria-selected="true"]{color:var(--accent)}
+.dock{position:absolute;left:14px;right:14px;bottom:14px;z-index:5;display:flex;flex-direction:column;gap:10px;pointer-events:none}
+.dock>*{pointer-events:auto}
+.tabs{display:flex;justify-content:space-around;padding:6px 8px;border-radius:999px;background:var(--glass);border:1px solid var(--glassEdge);backdrop-filter:blur(24px) saturate(1.6);box-shadow:0 6px 24px rgba(0,0,0,.2)}
+.tab{border-radius:999px;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.62em;color:var(--muted);min-width:64px;cursor:pointer;min-height:44px}
+.tab svg{width:26px;height:26px}.tab[aria-selected="true"]{color:var(--accent);background:var(--tint)}
 /* demo markers */
 .bannerA{margin:6px 16px 8px;padding:6px 6px 6px 14px;border-radius:14px;background:var(--tint);display:flex;align-items:center;gap:8px;font-size:.82em}
 .bannerA span{flex:1;line-height:1.3}
 .bannerA button{border:0;border-radius:999px;background:var(--surface);min-height:36px;padding:0 14px;font-weight:600;color:var(--red);cursor:pointer;font-size:1em}
 .capsB{border:0;border-radius:999px;background:var(--accent);color:var(--onAccent);min-height:36px;padding:0 6px 0 14px;font-weight:700;font-size:.82em;cursor:pointer;display:flex;gap:4px;align-items:center}
 .capsB u{width:26px;height:26px;border-radius:13px;background:rgba(255,255,255,.28);display:grid;place-items:center;text-decoration:none}
-.accC{position:absolute;left:12px;right:12px;bottom:6px;z-index:5;border-radius:999px;background:var(--glass);border:1px solid var(--glassEdge);backdrop-filter:blur(24px) saturate(1.6);box-shadow:0 4px 16px rgba(0,0,0,.18);display:flex;align-items:center;gap:8px;padding:6px 6px 6px 16px;font-size:.82em}
+.accC{border-radius:999px;background:var(--glass);border:1px solid var(--glassEdge);backdrop-filter:blur(24px) saturate(1.6);box-shadow:0 4px 16px rgba(0,0,0,.18);display:flex;align-items:center;gap:8px;padding:6px 6px 6px 16px;font-size:.82em}
 .accC span{flex:1;line-height:1.25}.accC b{display:block}.accC small{color:var(--muted)}
 .accC button{border:0;border-radius:999px;background:var(--red);color:#fff;min-height:40px;padding:0 16px;font-weight:600;cursor:pointer;font-size:1em}
 :root[data-theme="dark"] .accC button{color:#000}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .accC button{color:#000}}
 /* sheets / lists */
 .sheet{position:absolute;inset:44px 0 0 0;z-index:20;background:var(--bg);border-radius:28px 28px 0 0;display:flex;flex-direction:column;box-shadow:0 -6px 30px rgba(0,0,0,.3);overflow:hidden}
+.sheet.short{inset:290px 0 0 0}
 .sheet header{flex:none;display:flex;align-items:center;padding:10px 12px;min-height:56px}
 .sheet header h2{flex:1;text-align:center;margin:0;font-size:1em}
 .sheet header .x{width:44px;height:44px;border-radius:22px;border:0;background:var(--surface2);cursor:pointer;font-size:1.1em}
@@ -108,8 +111,8 @@ button{font-family:inherit;color:inherit}
 .icn{width:30px;height:30px;border-radius:8px;background:var(--surface2);display:grid;place-items:center;flex:none;font-size:.8em}
 .scrim{position:absolute;inset:0;z-index:40;background:var(--scrim);display:flex;align-items:center;justify-content:center;padding:28px}
 .scrim.bottom{align-items:flex-end;padding:12px 12px 24px}
-.alert{background:var(--glass);backdrop-filter:blur(30px) saturate(1.6);border:1px solid var(--glassEdge);border-radius:26px;width:100%;overflow:hidden;text-align:center}
-:root:not([data-theme="dark"]) .alert{background:rgba(250,250,252,.92)}
+.alert{background:var(--alertbg);backdrop-filter:blur(30px) saturate(1.6);border:1px solid var(--glassEdge);border-radius:26px;width:100%;overflow:hidden;text-align:center}
+
 .alert .m{padding:20px 20px 14px}.alert .m b{display:block;font-size:1em;margin-bottom:6px}.alert .m p{margin:0;font-size:.82em;line-height:1.4;color:var(--muted)}
 .alert button{display:block;width:100%;border:0;border-top:.5px solid var(--sep);background:none;min-height:50px;font-size:1em;color:var(--link);cursor:pointer;font-weight:500}
 .alert button.d{color:var(--red);font-weight:600}
@@ -205,20 +208,20 @@ function welcomeSheet(){
 /* ---- 帳號 sheet (畫面 2) ---- */
 function accountSheet(){
   const v=S.v[2];
-  const sw=`<button class="sw" role="switch" aria-checked="${S.demo}" aria-label="Demo 模式" data-a="${S.demo?'exitNow':'askEnter'}"></button>`;
+  const sw=`<button class="sw" role="switch" aria-checked="${S.demo}" aria-label="Demo 模式" data-a="${S.demo?'askExit':'askEnter'}"></button>`;
   const demoFoot=`<div class="foot">用範例主機和範例對話逛一逛。${S.real?'你的主機會先收起來,關掉後就回來。':''}</div>`;
   let top='',general='',bottom='';
   if(S.demo&&v==='C') top=`<div class="grp2" style="margin-top:6px"><button class="li red" data-a="askExit"><span class="grow">正在 Demo 模式　結束 Demo 模式</span></button></div>`;
   if(v==='A') general=`<div class="li"><span class="grow">Demo 模式<small>${S.demo?'開啟中':'用範例主機逛一逛'}</small></span>${sw}</div>`;
   if(v==='B') bottom=`<div class="grp2" style="margin-top:18px"><button class="li" data-a="sub"><span class="grow">Demo 模式</span><span class="val">${S.demo?'開':'關'}</span><span class="chev">›</span></button></div>${demoFoot}`;
   const helpC=v==='C'?(S.demo?'':`<button class="li" data-a="askEnter"><span class="icn">▶</span><span class="grow">試用範例主機<small>用範例對話逛一逛</small></span><span class="chev">›</span></button>`):'';
-  if(S.sub) return `<div class="sheet"><header><button class="x" data-a="back" aria-label="返回">‹</button><h2>Demo 模式</h2><span class="sp"></span></header><div class="body">
+  if(S.sub) return `<div class="sheet short"><header><button class="x" data-a="back" aria-label="返回">‹</button><h2>Demo 模式</h2><span class="sp"></span></header><div class="body">
     <div class="big">${ic('chat')}<h2>${S.demo?'Demo 模式開啟中':'先看看 Purrdr 怎麼用'}</h2><p>用範例主機和範例對話逛一逛,不會連到你的主機。${S.real?'你的主機會先收起來,結束後就回來。':''}</p>
     ${S.demo?`<button class="btn destr" style="width:100%" data-a="askExit">結束 Demo 模式</button>`:`<button class="btn" style="width:100%" data-a="askEnter">開啟 Demo 模式</button>`}</div></div></div>`;
-  return `<div class="sheet"><header><button class="x" data-a="closeSheet" aria-label="關閉">✕</button><h2>帳號</h2><span class="sp"></span></header><div class="body">
+  return `<div class="sheet short"><header><button class="x" data-a="closeSheet" aria-label="關閉">✕</button><h2>帳號</h2><span class="sp"></span></header><div class="body">
    ${top}
    <div class="grp2" style="margin-top:6px"><button class="li"><span class="icn">${ic('person').replace('<svg','<svg width="18" height="18"')}</span><span class="grow">登入 Purrdr 帳號<small>換手機也找得回設定</small></span><span class="chev">›</span></button></div>
-   <div class="grph">一般</div><div class="grp2"><button class="li"><span class="grow">Purrdr Plus</span><span class="chev">›</span></button><button class="li"><span class="grow">通知</span><span class="chev">›</span></button><button class="li"><span class="grow">外觀</span><span class="val">跟隨系統</span><span class="chev">›</span></button><button class="li"><span class="grow">App 鎖</span><span class="val">關</span><span class="chev">›</span></button>${general}</div>
+   <div class="grph">一般</div><div class="grp2">${general}<button class="li"><span class="grow">Purrdr Plus</span><span class="chev">›</span></button><button class="li"><span class="grow">通知</span><span class="chev">›</span></button><button class="li"><span class="grow">外觀</span><span class="val">跟隨系統</span><span class="chev">›</span></button><button class="li"><span class="grow">App 鎖</span><span class="val">關</span><span class="chev">›</span></button></div>
    ${v==='A'?demoFoot:''}
    <div class="grph">說明</div><div class="grp2">${helpC}<button class="li"><span class="grow">再看一次歡迎頁</span><span class="chev">›</span></button><button class="li"><span class="grow">給 Purrdr 評分</span><span class="chev">›</span></button></div>
    ${bottom}</div></div>`;
@@ -241,7 +244,7 @@ function render(){
   if(!S.theme)document.documentElement.removeAttribute('data-theme');
   const ph=$('#phone');ph.className='phone'+(S.xxxl?' xxxl':'');
   const sheet=S.sheet==='welcome'?welcomeSheet():S.sheet==='account'?accountSheet():'';
-  ph.innerHTML=`<div class="sb"><span>9:41</span><span>●●● 5G</span></div><div class="view">${tabContent()}${S.demo&&S.v[3]==='C'?'<div style="height:64px"></div>':''}</div>${accessory()}${tabBar()}${sheet}${dialog()}${S.toast?`<div class="toast">${S.toast}</div>`:''}`;
+  ph.innerHTML=`<div class="sb"><span>9:41</span><span>●●● 5G</span></div><div class="view">${tabContent()}<div style="height:calc(${S.demo&&S.v[3]==='C'?190:120}px*var(--scale))"></div></div><div class="dock">${accessory()}${tabBar()}</div>${sheet}${dialog()}${S.toast?`<div class="toast">${S.toast}</div>`:''}`;
   renderCtl();renderNotes();
   $('#state').textContent=JSON.stringify({畫面:SCR[S.scr],方案:S.v[S.scr],demo:S.demo,真實主機:S.real,Demo中真實主機:'全部隱藏(已決定)',退出後:S.real?'聊天列表':S.exitTo==='welcome'?'導覽頁':'空狀態',sheet:S.sheet,dialog:S.dialog,tab:S.tab},null,1);
 }
@@ -251,36 +254,36 @@ function renderCtl(){
   const vs=['A','B','C'].map(k=>seg('方案 '+k,S.v[S.scr]===k,'v:'+k)).join('');
   $('#ctl').innerHTML=`<div class="grp"><b>畫面</b>${sc}</div><div class="grp"><b>方案</b>${vs}</div>
   <div class="grp"><b>外觀</b>${seg('跟隨系統',!S.theme,'th:')}${seg('亮',S.theme==='light','th:light')}${seg('暗',S.theme==='dark','th:dark')}${seg('字級 XXXL',S.xxxl,'xxxl')}</div>
-  <div class="grp"><b>情境</b>${seg('有真實主機',S.real,'real')}${seg('沒主機時退出→導覽頁',S.exitTo==='welcome','exitTo')}${seg('重設',false,'reset')}</div>`;
+  <div class="grp"><b>情境</b>${(S.scr==='1'?`<button class="seg" disabled style="opacity:.45" title="首次導覽頁只在沒有任何主機時出現">有真實主機(畫面 1 不適用)</button>`:seg('有真實主機',S.real,'real'))}${seg('沒主機時退出→導覽頁',S.exitTo==='welcome','exitTo')}${seg('重設',false,'reset')}</div>`;
 }
 /* ---------- 說明文字 ---------- */
 const N={
 1:{A:['次要文字連結(現況改名)','「新增主機」是唯一的主按鈕,「開啟 Demo 模式」是下面的 borderless 文字鈕。','主要路徑清楚;跟現在的歡迎頁與空狀態寫法一致,改動最小;App Review 看得到。','入口不太醒目,第一次開 app 的人可能沒注意。'],
  B:['兩個同層級的選擇列','用一個列表問「你想怎麼開始?」:「新增我的主機」「先看範例」,各一行白話說明。','兩條路平等、說明最清楚,最不會錯過;不熟技術的人好選。','「新增主機」不再是唯一主按鈕,弱化了主流程;跟 App 其他頁的「一個主按鈕」慣例不同。'],
  C:['導覽頁只留「新增主機」,Demo 在右上角','導覽列右側一個文字按鈕「Demo」,底下一行說明「到帳號頁開啟 Demo 模式」。','主流程最乾淨,Demo 完全不搶戲;符合「其餘不顯示範例」的精神。','最難發現;「Demo」兩個字對不熟悉的人不夠白話;App Review 要多找一步。']},
-2:{A:['一般區裡的開關列','在「一般」區加一列「Demo 模式」開關,下面一行說明。開啟前跳確認,關閉立刻生效。','最直覺、最像系統設定;一眼看到目前開或關;切換最快。','開關暗示「可以隨手開關」,但開啟會收起真實主機,需要確認來補;說明文字只能很短。'],
+2:{A:['一般區裡的開關列','在「一般」區第一列放「Demo 模式」開關,下面一行說明。開啟前跳確認;Demo 中開關保持開啟,要關閉時跳出「結束 Demo 模式?」確認,確認後立即退出。','最直覺、最像系統設定;一眼看到目前開或關;切換最快。','開關暗示「可以隨手開關」,但開啟會收起真實主機,需要確認來補;說明文字只能很短。'],
  B:['獨立區塊 + 子頁','帳號底部一列「Demo 模式 · 關」,點進去是說明加一顆大按鈕「開啟 Demo 模式」。','有地方好好說明(收起主機、可隨時結束);按鈕有明確動詞,不會誤觸。','多一層點擊;狀態要點進去才看得到以外的細節;對只想關掉的人慢。'],
  C:['動作列 + 開啟後置頂紅色退出列','「說明」區放一列「試用範例主機」(動作,不是開關)。Demo 中,帳號頁最上面多一列紅色「結束 Demo 模式」。','動詞語意正確(它是「進入」不是「設定」);Demo 中帳號頁本身就是退出路,不會找不到。','跟使用者「增加一個切換」的字面說法不同(是按鈕不是開關);同一列開啟前後兩種樣子。']},
 3:{A:['頂端橫幅(自畫)','每個 tab 的頂列下方一條淡綠橫幅「Demo 模式」加「結束 Demo」按鈕。','最醒目、文字寫得清楚;不熟悉的人不會誤以為是真資料。','橫幅是自畫元件,不是系統控制項;佔去一列高度,字級 XXXL 時橫幅會變很高。'],
  B:['頂列膠囊「Demo ✕」','頂列最左邊一顆實心膠囊「Demo 模式 ✕」,點了確認後退出。','不佔額外高度;一直在頂列、跟每頁的頂列一致。','「✕」意思不明確(是關閉這頁?);膠囊較小,較容易被忽略;也是自畫元件。'],
- C:['底部附屬列(系統 tab bar accessory)','tab bar 上方一條玻璃列「Demo 模式」加紅色「結束 Demo」,像音樂 app 的迷你播放列;用系統的 `tabViewBottomAccessory`。','系統控制項,每個 tab 都在、不佔頂列;紅色動作就在拇指旁;不隨捲動消失。','XXXL 字級時列變高,要看實機;iPad 側欄排版要另外確認;使用者習慣上它通常是「播放」而非「警示」。']}
+ C:['底部附屬列(系統 tab bar accessory)','浮動的 tab 膠囊正上方,獨立一顆玻璃膠囊「Demo 模式 · 結束 Demo」(不跟 tab 膠囊黏在一起),像音樂 app 的迷你播放列;每個 tab 都在、不隨捲動消失。','系統控制項,每個 tab 都在、不佔頂列;紅色動作就在拇指旁;不隨捲動消失。','XXXL 字級時膠囊變高,要看實機;iPad 側欄排版要另外確認;使用者習慣上它通常是「播放」而非「警示」。']}
 };
-const pick={1:'A',2:'C',3:'C'};
+const pick={1:'A',2:'A',3:'C'};
 function renderNotes(){
   const n=N[S.scr][S.v[S.scr]],k=S.v[S.scr];
   let extra='';
-  if(S.scr==='1') extra=`<div class="card"><h3>已決定</h3><p>Demo 入口只有兩處:這個首次導覽頁、帳號與設定的「Demo 模式」。一般聊天空狀態(關掉導覽頁後)只有「新增主機」,不放入口、不顯示範例主機;主機 tab 也沒有。</p></div>`;
+  if(S.scr==='1') extra=`<div class="card"><h3>「有真實主機」不適用</h3><p>首次導覽頁只在剛裝好、沒有任何主機時出現,所以這個畫面會自動關掉「有真實主機」。要看有真實主機的情況請到畫面 2、3。</p></div><div class="card"><h3>已決定</h3><p>Demo 入口只有兩處:這個首次導覽頁、帳號與設定的「Demo 模式」。一般聊天空狀態(關掉導覽頁後)只有「新增主機」,不放入口、不顯示範例主機;主機 tab 也沒有。</p></div>`;
   if(S.scr==='2') extra=`<div class="card"><h3>確認與真實主機</h3><p>開啟前確認「會先收起你的主機」只有有真實主機時才需要說;關閉時<b>真實主機一律回來</b>(切換不刪任何東西)。畫面右上「有真實主機」可預覽兩種文字。</p></div>`;
   if(S.scr==='3') extra=`<div class="card"><h3>已決定與退出後去哪</h3><ul><li><b>已決定:</b>Demo 中只有範例主機,真實主機與它們的聊天全部隱藏;退出後回來。畫面右上「有真實主機」可預覽兩種。</li><li>有真實主機:退出後回聊天列表。</li><li>沒有真實主機:回導覽頁(建議,剛看完範例最需要「新增主機」)或回空狀態,用「沒主機時退出→導覽頁」切換預覽。</li><li>全 app 一致:所有 tab、iPad 版面都看得到同一個退出入口,帳號頁的 Demo 模式也能關。</li></ul></div>`;
   $('#notes').innerHTML=`<h1>Demo 模式調整</h1><p class="kicker">畫面 ${S.scr}「${SCR[S.scr]}」· 方案 ${k}${k===pick[S.scr]?'<span class="rec">我的推薦</span>':''}</p>
   <div class="card"><h2>${n[0]}</h2><p>${n[1]}</p><ul><li class="pro">優點:${n[2]}</li><li class="con">缺點:${n[3]}</li></ul></div>${extra}
-  <div class="card"><h3>推薦組合</h3><p>導覽頁 A(次要連結)+ 帳號 C(動作列,Demo 中置頂退出列)+ 退出路 C(系統底部附屬列)。系統控制項優先、入口與退出路都在使用者拇指範圍內,(Demo 中真實主機全部隱藏為已決定事項)。若一定要「開關」樣式,帳號改選 A(但保留開啟前確認)。</p></div>`;
+  <div class="card"><h3>已選定組合</h3><p>導覽頁 A(次要文字連結)+ 帳號 A(「一般」區開關列,開啟前確認;Demo 中開關保持開啟,關閉立即跳出結束確認)+ 退出路 C(浮動 tab 膠囊正上方一顆獨立的「Demo 模式 · 結束 Demo」膠囊,每個 tab 都在、不隨捲動消失)。Demo 中真實主機全部隱藏,退出後回來。</p></div>`;
 }
 /* ---------- 事件 ---------- */
-function enterNow(){S.demo=true;S.dialog=null;S.sheet=null;S.sub=false;S.tab='chats';toast('已進入 Demo 模式')}
+function enterNow(){S.demo=true;S.dialog=null;if(S.sheet!=='account')S.sheet=null;S.sub=false;S.tab='chats';toast('已進入 Demo 模式')}
 function exitNow(){S.demo=false;S.dialog=null;S.sub=false;S.tab='chats';
-  if(S.sheet==='account'&&S.scr==='3')S.sheet=null;
-  if(S.sheet!=='account'){S.sheet=(!S.real&&S.exitTo==='welcome')?'welcome':null}
+  if(!S.real&&S.exitTo==='welcome')S.sheet='welcome';
+  else if(S.scr==='3')S.sheet=null;
   toast(S.real?'已結束 Demo 模式,回到你的主機':'已結束 Demo 模式')}
 let tt;function toast(m){S.toast=m;clearTimeout(tt);tt=setTimeout(()=>{S.toast='';render()},1800)}
 document.addEventListener('click',e=>{
@@ -289,7 +292,7 @@ document.addEventListener('click',e=>{
   const [a,arg]=el.dataset.a.split(/:(.*)/s);
   ({
    scr:()=>{S.scr=arg;setup()},v:()=>{S.v[S.scr]=arg;setup()},th:()=>{S.theme=arg||null},xxxl:()=>{S.xxxl=!S.xxxl},
-   real:()=>{S.real=!S.real},
+   real:()=>{if(S.scr!=='1')S.real=!S.real},
    exitTo:()=>{S.exitTo=S.exitTo==='welcome'?'empty':'welcome'},reset:()=>{setup()},
    tab:()=>{S.tab=arg},account:()=>{S.sheet='account'},closeSheet:()=>{S.sheet=null;S.sub=false},sub:()=>{S.sub=true},back:()=>{S.sub=false},
    askEnter:()=>{S.dialog='enter'},askExit:()=>{S.dialog='exit'},cancel:()=>{S.dialog=null},enterNow,exitNow,toast:()=>{toast(arg)}
