@@ -189,8 +189,8 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(open.waitUntilExists(timeout: 20), "別的聊天變成需要你後沒有橫幅")
             XCTAssertTrue(open.label.hasPrefix("notes"), "橫幅沒有寫出 notes:\(open.label)")
             open.tap()
-            let subtitle = app.conversationSubtitle(containing: "Needs You")
-            XCTAssertTrue(subtitle.waitUntilExists(timeout: 10), "點橫幅後沒有換成需要你的 notes 聊天(標題在這條流程裡是 Tab 名稱,看副標題的狀態)")
+            // 聊天頂端沒有標題(#739):橫幅已寫出 notes,這裡確認聊天畫面出現。
+            XCTAssertTrue(app.conversationBar.waitUntilExists(timeout: 10), "點橫幅後沒有開出 notes 聊天")
             XCTAssertTrue(app.element("needsYou.banner").waitUntilGone(timeout: 5), "已經在那個聊天,橫幅該消失")
         }
         step("返回後列表最上面有「需要你」段落") {

@@ -67,54 +67,18 @@ enum ConversationListContentBuilder {
     }
 }
 
-/// 聊天標題:Tab 名稱與「主機 · 狀態」放在工具列 principal,以共用的系統玻璃(`floatingGlass`)成為膠囊(principal 項目沒有系統工具列膠囊)(使用者 2026-11-26 改決定，
-/// 取代 #618 的純系統標題);只有外觀、不能點。仍設 `navigationTitle`,給返回鈕與視窗標題用。
-/// 自己讀狀態摘要，變化只重畫這個修飾，不波及列表。
+/// 聊天畫面頂端沒有標題(#739,取代 #714 的標題膠囊與 #618 的副標題):不顯示 Tab 名稱與狀態,頂端只剩返回鈕與右上膠囊。
+/// 仍設 `navigationTitle`(Tab 名稱),VoiceOver 進入畫面、iPad 視窗標題與下一頁的返回鈕讀得到;離線與重新連線由對話上方的橫幅說明。
 struct ConversationNavigationTitle: ViewModifier {
     let model: ConversationModel
     @Environment(\.paneWindowTitle) private var paneWindowTitle
-    /// 右側 [用量環｜⋯] 膠囊加邊距所佔的寬度;左側返回鈕比它窄。
-    /// 標題膠囊的最大寬度 = 畫面寬 - 2 × 這個值,讓它在兩側等寬的空間裡:principal 項目超過左右工具列留下的對稱空間時,
-    /// UIKit 會把它擠向較窄的一側(貼著返回鈕,#714);不超過就維持正中。
-    /// 右側膠囊的用量環與「⋯」隨字級變大(XXXL 實測右側群組約 130pt,加上與標題之間的間距要約 150pt),所以預留跟著字級放大;
-    /// 放大後最大寬度會縮小,另設下限讓標題一定看得到。
-    @ScaledMetric(relativeTo: .body) private var trailingReserve: CGFloat = 130
-    private static let minimumCapsuleWidth: CGFloat = 100
-    @State private var containerWidth: CGFloat = 0
-
-    private var capsuleMaxWidth: CGFloat? {
-        containerWidth > 0 ? max(Self.minimumCapsuleWidth, containerWidth - 2 * trailingReserve) : nil
-    }
 
     private var title: String { paneWindowTitle ?? ConversationTitle.display(model) }
 
     func body(content: Content) -> some View {
         content
             .navigationTitle(title)
-            #if os(iOS)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { containerWidth = $0 }
-            .toolbar {
-                ToolbarItem(placement: .principal) {
-                    VStack(spacing: 0) {
-                        Text(verbatim: title)
-                            .font(.headline)
-                            .lineLimit(1)
-                        Text(verbatim: model.statusSummary.header.subtitle)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 4)
-                    .frame(maxWidth: capsuleMaxWidth)
-                    .floatingGlass(in: .capsule)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("conversation.title")
-                }
-                .sharedBackgroundVisibility(.hidden)
-            }
-            #endif
+            .hidesNavigationTitle()
     }
 }
 

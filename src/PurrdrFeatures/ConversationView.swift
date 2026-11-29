@@ -454,6 +454,7 @@ extension ConversationStatusSummary.Banner {
     var text: Text {
         switch self {
         case .transcript(let banner): Text(banner.text)
+        case .reconnecting: Text("Reconnecting…")
         case .readOnly: Text("This device is paired read-only, so it can’t send anything to this host.")
         case .hostServiceUpdateRequired(let message): Text(verbatim: message)
         }
@@ -462,6 +463,7 @@ extension ConversationStatusSummary.Banner {
     var symbol: String {
         switch self {
         case .transcript(let banner): banner.symbol
+        case .reconnecting: "arrow.triangle.2.circlepath"
         case .readOnly: "lock"
         case .hostServiceUpdateRequired: "arrow.down.circle"
         }

@@ -14,7 +14,6 @@ final class ConversationHeaderUITests: XCTestCase {
 
         let working = app.element("conversation.working")
         XCTAssertTrue(working.waitUntilExists(timeout: 10), "工作中沒有指示")
-        XCTAssertTrue(app.conversationSubtitle(containing: "Working").waitUntilExists(timeout: 5), "副標題沒有工作中")
         XCTAssertFalse(app.element("conversation.stop").exists, "標題列不該再有停止")
         XCTAssertTrue(app.element("composer.send").exists, "送出鈕應該維持原樣")
 

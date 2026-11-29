@@ -5,29 +5,15 @@ import Testing
 
 @testable import PurrdrFeatures
 
-/// 聊天標題膠囊(#476):系統標題(Tab 名稱)與副標題(狀態);內容由 model 產生(#618)。
+/// 聊天的標題文字(#476、#739):畫面頂端不顯示,只給 VoiceOver 與 iPad 視窗標題;內容由 model 產生。
 @MainActor
-@Suite("聊天標題膠囊")
-struct ConversationTitleCapsuleTests {
+@Suite("聊天標題文字")
+struct ConversationTitleTextTests {
     @Test("名稱是 Tab 名稱;沒有 Tab 名稱(還沒讀到 snapshot)退回 Workspace 名稱")
     func capsuleName() {
         #expect(ConversationHeader(title: "ledger", status: .online, segments: [], tabName: "整理帳本").capsuleName == "整理帳本")
         #expect(ConversationHeader(title: "ledger", status: .online, segments: []).capsuleName == "ledger")
         #expect(ConversationHeader(title: "ledger", status: .online, segments: [], tabName: "").capsuleName == "ledger")
-    }
-
-    @Test("副標題只有狀態文字,不含主機名稱(#618 使用者定案:標題 = Tab 名稱,副標題 = 狀態)")
-    func subtitle() {
-        #expect(ConversationHeader(title: "ledger", status: .working, segments: ["Studio Mac"]).subtitle == "Working")
-        #expect(ConversationHeader(title: "t", status: .offline, segments: []).subtitle == "Reconnecting…")
-        #expect(ConversationHeader(title: "t", status: .online, segments: ["Studio Mac", "Build Box"]).subtitle == "Online")
-        #expect(ConversationHeader(title: "t", status: .done, segments: [""]).subtitle == "Done")
-    }
-
-    @Test("副標題不帶權限模式(權限模式在「⋯」與面板裡)")
-    func subtitleHasNoPermissionMode() {
-        let header = ConversationHeader(title: "t", status: .working, segments: ["Studio Mac"])
-        #expect(!header.subtitle.contains("Plan"))
     }
 
     @Test("poll 後標題帶 snapshot 的 Tab 名稱:預設數字名稱是「Tab N」(N 是在 workspace 裡的順序)")
