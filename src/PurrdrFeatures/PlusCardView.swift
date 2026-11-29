@@ -147,60 +147,7 @@ struct PlusCardView: View {
     }
 }
 
-/// 沒有 Plus 時鎖定的功能列(通知、主機同步):列仍可點,說明鎖定原因與下一步;文字用 `secondaryText`(對比 ≥ 4.5:1),不用降低不透明度。
-struct LockedFeatureRow: View {
-    let symbol: String
-    let title: LocalizedStringKey
-    let reason: FeatureLockReason
-    let identifier: String
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: symbol)
-                    .frame(width: 28)
-                    .foregroundStyle(.secondaryText)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                    Text(reason.shortText)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondaryText)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                // 設計稿第 27 組:鎖頭在列的最右邊。
-                Image(systemName: "lock.fill")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondaryText)
-                    .accessibilityHidden(true)
-            }
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
-        }
-        .foregroundStyle(.primary)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(title))
-        .accessibilityValue(Text("Locked. \(reason.shortText)"))
-        .accessibilityHint(Text("Explains what to do next."))
-        .accessibilityAddTraits(.isButton)
-        .accessibilityIdentifier(identifier)
-    }
-}
-
 extension FeatureLockReason {
-    /// 鎖定列的一行說明。
-    var shortText: String {
-        switch self {
-        case .checkingAccount: String(localized: "Checking your account")
-        case .signInRequired: String(localized: "Sign in required")
-        case .plusRequired: String(localized: "Needs Purrdr Plus")
-        case .subscriptionOwnedByAnotherMember: String(localized: "Subscription belongs to another member")
-        case .subscriptionEnded: String(localized: "Subscription ended")
-        case .temporarilyUnreachable: String(localized: "Can’t check Plus right now")
-        }
-    }
-
     /// 點鎖定列後的完整說明與下一步。
     var explanation: String {
         switch self {

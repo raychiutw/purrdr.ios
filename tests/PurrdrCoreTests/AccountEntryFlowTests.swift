@@ -26,7 +26,7 @@ struct AccountEntryFlowTests {
         #expect(flow.screen == .choose)
     }
 
-    @Test("選加入進建立會員(1 / 4)，按鈕用註冊的說法")
+    @Test("選加入進建立會員(1 / 3)，按鈕用註冊的說法")
     func joinBranch() {
         var flow = AccountEntryFlow()
         flow.chooseJoin()
@@ -34,7 +34,7 @@ struct AccountEntryFlowTests {
         #expect(flow.join.step == .createMember)
         #expect(flow.leadingAction == .back)
         #expect(flow.title == .join)
-        #expect(flow.stepIndicator == AccountStepIndicator(current: 1, total: 4))
+        #expect(flow.stepIndicator == AccountStepIndicator(current: 1, total: 3))
         #expect(flow.signInCopy == .signUp)
     }
 
@@ -68,7 +68,7 @@ struct AccountEntryFlowTests {
         #expect(flow.leadingAction == .close, "第 2 步起左上是關閉")
     }
 
-    @Test("加入後新建會員：前進到開通 Plus(2 / 4)，左上關閉")
+    @Test("加入後新建會員：前進到開通 Plus(2 / 3)，左上關閉")
     func joinCreatesMemberAdvancesToPlus() {
         var flow = AccountEntryFlow()
         flow.chooseJoin()
@@ -76,7 +76,7 @@ struct AccountEntryFlowTests {
         #expect(flow.screen == .join)
         #expect(flow.join.step == .activatePlus)
         #expect(flow.leadingAction == .close)
-        #expect(flow.stepIndicator == AccountStepIndicator(current: 2, total: 4))
+        #expect(flow.stepIndicator == AccountStepIndicator(current: 2, total: 3))
     }
 
     @Test("加入時那個 email 已經是會員：直接登入那個會員，進帳號頁")
@@ -88,17 +88,17 @@ struct AccountEntryFlowTests {
         #expect(flow.joinedExistingMember)
     }
 
-    @Test("略過 Plus：通知不鎖(#675)、仍標 3 / 4，完成頁是「會員已建立」")
+    @Test("略過 Plus：通知不鎖(#675)、標 3 / 3，完成頁是「會員已建立」")
     func skipPlusBranch() {
         var flow = AccountEntryFlow()
         flow.chooseJoin()
         flow.signedIn(memberCreated: true)
         flow.skipPlus()
         #expect(flow.join.step == .turnOnNotifications)
-        #expect(flow.stepIndicator == AccountStepIndicator(current: 3, total: 4), "略過 Plus 仍標 3 / 4(設計稿)")
+        #expect(flow.stepIndicator == AccountStepIndicator(current: 3, total: 3), "略過 Plus 也標 3 / 3")
 
         flow.advance()
-        #expect(flow.join.step == .finished, "略過 Plus 跳過同步")
+        #expect(flow.join.step == .finished, "通知步驟後直接完成")
         #expect(flow.join.completion == .memberCreated)
     }
 
@@ -109,7 +109,6 @@ struct AccountEntryFlowTests {
         flow.signedIn(memberCreated: true)
         flow.advance()
         flow.advance()
-        flow.advance()
         #expect(flow.join.step == .finished)
         #expect(flow.join.completion == .plusReady)
         #expect(flow.stepIndicator == nil, "完成頁不標步驟")
@@ -117,7 +116,7 @@ struct AccountEntryFlowTests {
         #expect(flow.screen == .account)
     }
 
-    @Test("略過後在通知步驟開通 Plus：解鎖通知，同步步驟回來")
+    @Test("略過後在通知步驟開通 Plus：完成頁是 Plus 已就緒")
     func activatingPlusAfterSkip() {
         var flow = AccountEntryFlow()
         flow.chooseJoin()
@@ -125,7 +124,8 @@ struct AccountEntryFlowTests {
         flow.skipPlus()
         flow.plusActivated()
         flow.advance()
-        #expect(flow.join.step == .syncHosts)
+        #expect(flow.join.step == .finished)
+        #expect(flow.join.completion == .plusReady)
     }
 
     @Test("登出後從頭開始")

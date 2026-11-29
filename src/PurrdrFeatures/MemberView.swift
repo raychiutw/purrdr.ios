@@ -15,7 +15,6 @@ public struct MemberView: View {
     /// 會員名下收通知的裝置(「通知裝置」區塊)。
     let pushDevices: PushDevicesModel?
     /// 主機同步(步驟四)。
-    let hostSync: HostSyncModel?
     /// 還沒配對的 HTTPS 主機在通知列開配對(#295;與主機頁同一個編輯器)。
     let hosts: HostsModel?
     /// 設定(#503):外觀、App 鎖等併在第一層;`nil` 時不顯示。
@@ -26,24 +25,23 @@ public struct MemberView: View {
 
     init(
         model: MemberModel, plus: SubscriptionModel? = nil, pushes: [HostPush] = [], pushDevices: PushDevicesModel? = nil,
-        hostSync: HostSyncModel? = nil, hosts: HostsModel? = nil, settings: AccountSettings? = nil
+        hosts: HostsModel? = nil, settings: AccountSettings? = nil
     ) {
         self.settings = settings
         self.model = model
         self.plus = plus
         self.pushes = pushes
         self.pushDevices = pushDevices
-        self.hostSync = hostSync
         self.hosts = hosts
     }
 
     public var body: some View {
         AccountEntryStack(
-            model: model, entry: $entry, plus: plus, hostSync: hostSync, hostCount: hosts?.hosts.count ?? 0,
+            model: model, entry: $entry, plus: plus,
             onClose: { dismiss() }
         ) {
             MemberContent(
-                model: model, plus: plus, pushes: pushes, pushDevices: pushDevices, hostSync: hostSync, hosts: hosts,
+                model: model, plus: plus, pushes: pushes, pushDevices: pushDevices, hosts: hosts,
                 settings: settings, entry: $entry
             )
             // 滿版 modal(#623):根頁左上一律是 X;沒登入的選擇頁沿用既有識別碼。
@@ -64,21 +62,19 @@ public struct MemberContent: View {
     let plus: SubscriptionModel?
     let pushes: [HostPush]
     let pushDevices: PushDevicesModel?
-    let hostSync: HostSyncModel?
     let hosts: HostsModel?
     let settings: AccountSettings?
     @Binding var entry: AccountEntryFlow
 
     init(
         model: MemberModel, plus: SubscriptionModel? = nil, pushes: [HostPush] = [], pushDevices: PushDevicesModel? = nil,
-        hostSync: HostSyncModel? = nil, hosts: HostsModel? = nil, settings: AccountSettings? = nil, entry: Binding<AccountEntryFlow>
+        hosts: HostsModel? = nil, settings: AccountSettings? = nil, entry: Binding<AccountEntryFlow>
     ) {
         self.settings = settings
         self.model = model
         self.plus = plus
         self.pushes = pushes
         self.pushDevices = pushDevices
-        self.hostSync = hostSync
         self.hosts = hosts
         self._entry = entry
     }
@@ -130,7 +126,7 @@ public struct MemberContent: View {
                 .appGroupedList()
             }
         } else {
-            AccountView(model: model, plus: plus, pushes: pushes, pushDevices: pushDevices, hostSync: hostSync, hosts: hosts, settings: settings)
+            AccountView(model: model, plus: plus, pushes: pushes, pushDevices: pushDevices, hosts: hosts, settings: settings)
         }
     }
 
@@ -148,7 +144,7 @@ struct SignInSheet: View {
 
     var body: some View {
         AccountEntryStack(
-            model: model, entry: $entry, plus: nil, hostSync: nil, hostCount: 0, onClose: { dismiss() }
+            model: model, entry: $entry, plus: nil, onClose: { dismiss() }
         ) {
             ChoosePage(settings: nil)
                 .navigationTitle("Account")
@@ -294,7 +290,6 @@ struct AccountView: View {
     let plus: SubscriptionModel?
     let pushes: [HostPush]
     let pushDevices: PushDevicesModel?
-    let hostSync: HostSyncModel?
     let hosts: HostsModel?
     let settings: AccountSettings?
     @State private var confirmingDeletion = false
@@ -306,9 +301,6 @@ struct AccountView: View {
     @State private var continuedDeletion = false
     @State private var showingPlus = false
     @State private var managingSubscription = false
-    @State private var offeringFeatureSetup = false
-    /// 點了鎖定的功能列:說明原因與下一步。
-    @State private var lockedFeature: AccountFeature?
 
     private var signedInMember: Member? {
         if case .signedIn(let member) = model.phase { return member }
@@ -325,17 +317,12 @@ struct AccountView: View {
         PlusFeatureLinks(
             status: PlusFeatureStatus(
                 notifyingHostCount: notifyingHostNames.count,
-                isHostSyncOn: hostSync?.isEnabled ?? false,
                 deviceCount: pushDevices.flatMap { $0.hasLoaded ? $0.devices.count : nil }),
             destination: { feature in
                 AnyView(PlusFeatureDestination(
-                    feature: feature, member: model, plus: plus, pushDevices: pushDevices,
-                    hostSync: hostSync, canRename: account.hasPlus))
+                    feature: feature, pushDevices: pushDevices,
+                    canRename: account.hasPlus))
             })
-    }
-
-    private var progress: AccountSetupProgress? {
-        plus.map { AccountSetupProgress(member: model, plus: $0, isNotificationsOn: !notifyingHostNames.isEmpty, hostSync: hostSync) }
     }
 
     var body: some View {
@@ -376,7 +363,6 @@ struct AccountView: View {
                     }
                 }
                 plusSection(plus: plus)
-                featureSections(plus: plus)
             }
             if signedInMember != nil, let pushDevices {
                 // 訂閱到期也顯示：仍可遠端關閉遺失的裝置。
@@ -448,11 +434,10 @@ struct AccountView: View {
                 PlusView(model: plus, member: model, features: plusFeatures)
             }
         }
-        .onChange(of: progress) { previous, current in
-            // 只有從這裡進付費牆開通才問;開帳號頁時讀回訂閱不算剛開通。
-            guard showingPlus, let previous, let current, current.offersFeatureSetup(after: previous) else { return }
+        .onChange(of: account.hasPlus) { previous, current in
+            // 只有從這裡進付費牆開通才收起付費牆回帳號頁;開帳號頁時讀回訂閱不算剛開通。
+            guard showingPlus, !previous, current else { return }
             showingPlus = false
-            offeringFeatureSetup = true
         }
         .task(id: signedInMember?.id) {
             await plus?.refresh()
@@ -466,34 +451,6 @@ struct AccountView: View {
             Text(notice.message)
         }
         .reportsErrorDisplay(plus?.notice?.displayedError, area: "MemberView")
-        .alert(
-            Text(verbatim: lockReason?.shortText ?? ""), isPresented: lockedPresented, presenting: lockReason
-        ) { reason in
-            switch reason {
-            case .plusRequired, .subscriptionEnded:
-                Button("Purrdr Plus") { showingPlus = true }
-                    .accessibilityIdentifier("account.locked.openPlus")
-            default:
-                EmptyView()
-            }
-            switch reason {
-            case .plusRequired, .subscriptionEnded:
-                Button("Not Now", role: .cancel) {}
-                    .accessibilityIdentifier("account.locked.ok")
-            default:
-                Button("OK", role: .cancel) {}
-                    .accessibilityIdentifier("account.locked.ok")
-            }
-        } message: { reason in
-            Text(verbatim: reason.explanation)
-        }
-        .alert("Purrdr Plus Is On", isPresented: $offeringFeatureSetup) {
-            Button("Later", role: .cancel) {}
-            Button("Turn On All") { turnOnAll() }
-                .accessibilityIdentifier("account.turnOnAll")
-        } message: {
-            Text("Turn on host sync now? You can change it later. Notifications are turned on per host in the Hosts tab.")
-        }
         .navigationDestination(isPresented: $showingDeletionSubscription) {
             if let deletionSubscription {
                 DeletionSubscriptionView(
@@ -543,15 +500,6 @@ struct AccountView: View {
             set: { if !$0 { plus?.notice = nil } })
     }
 
-    private var lockReason: FeatureLockReason? {
-        guard let lockedFeature, case .locked(let reason) = account.availability(of: lockedFeature) else { return nil }
-        return reason
-    }
-
-    private var lockedPresented: Binding<Bool> {
-        Binding(get: { lockedFeature != nil && lockReason != nil }, set: { if !$0 { lockedFeature = nil } })
-    }
-
     private func plusSection(plus: SubscriptionModel) -> some View {
         Section {
             PlusCardView(
@@ -566,41 +514,6 @@ struct AccountView: View {
         }
     }
 
-    /// 「Plus 功能」區(設計稿第 27 組):主機同步。通知在主機 tab 的主機首頁設定(#742),帳號頁只留「通知裝置」。
-    /// 有 Plus:主機同步是開關;沒有:鎖定列(文字對比 ≥ 4.5:1,列仍可點並說明原因)。
-    @ViewBuilder
-    private func featureSections(plus: SubscriptionModel) -> some View {
-        if account.hasPlus {
-            Section {
-                if let hostSync {
-                    HostSyncRows(model: hostSync, plus: plus, member: model)
-                }
-            } header: {
-                Text("Plus Features")
-                    .foregroundStyle(.secondaryText)
-            } footer: {
-                if hostSync != nil {
-                    Text(HostSyncRows.footer)
-                        .foregroundStyle(.secondaryText)
-                }
-            }
-        } else if signedInMember != nil {
-            Section {
-                lockedRow(.hostSync, symbol: "arrow.triangle.2.circlepath", title: "Host Sync", identifier: "account.locked.hostSync")
-            } header: {
-                Text("Plus Features")
-                    .foregroundStyle(.secondaryText)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private func lockedRow(_ feature: AccountFeature, symbol: String, title: LocalizedStringKey, identifier: String) -> some View {
-        if case .locked(let reason) = account.availability(of: feature) {
-            LockedFeatureRow(symbol: symbol, title: title, reason: reason, identifier: identifier) { lockedFeature = feature }
-        }
-    }
-
     private func perform(_ button: PlusCard.Button, plus: SubscriptionModel) {
         switch button {
         case .activatePlus, .renew: showingPlus = true
@@ -609,23 +522,6 @@ struct AccountView: View {
         case .updatePaymentMethod: managingSubscription = true
         case .retry: Task { await plus.refresh() }
         }
-    }
-
-    /// 開通後的「全部開啟」:主機同步直接開。通知在主機 tab 的主機首頁各台開(#742),這裡不處理。
-    private func turnOnAll() {
-        Task { await hostSync?.setEnabled(true) }
-    }
-}
-
-extension AccountSetupProgress {
-    /// 由會員、訂閱、通知(至少一台主機開啟)與主機同步的目前狀態組成(#246、#263);帳號頁用它判斷剛開通時要不要問「全部開啟」。
-    @MainActor
-    init(member: MemberModel, plus: SubscriptionModel, isNotificationsOn: Bool, hostSync: HostSyncModel?) {
-        let isMember = if case .signedIn = member.phase { true } else { false }
-        self.init(
-            account: AccountState(authentication: isMember ? .signedIn : .signedOut, plus: PlusStatus(subscription: plus.subscription)),
-            isNotificationsOn: isNotificationsOn,
-            isHostSyncOn: hostSync?.isEnabled == true)
     }
 }
 

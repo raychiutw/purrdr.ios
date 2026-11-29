@@ -23,7 +23,7 @@ struct GlassLevelUsageTests {
         // 新增聊天(#621)已是 push 的頁面,不是 sheet,不在這裡。
         // 只在 sheet 裡出現的畫面(聊天選單 sheet、歡迎頁、帳號與 Plus、新 worktree、主機信任)一律如此。
         for name in ["ModelCapsule.swift", "ConversationMenuSheets.swift", "WelcomeView.swift", "HostTrustView.swift", "PlusView.swift",
-                     "PlusFeatures.swift", "AccountEntryViews.swift", "WorkspaceActionsViews.swift"] {
+                     "AccountEntryViews.swift", "WorkspaceActionsViews.swift"] {
             let file = try SourceScan.file(name)
             #expect(!file.contains(".appGroupedList()"), "\(name) 的 sheet 清單改用 appSheetList()")
             #expect(file.contains(".appSheetList()"), "\(name) 找不到 appSheetList()")

@@ -323,12 +323,12 @@ final class DailySmokeUITests: XCTestCase {
         step("加入會員:略過 Plus,第 3 步只說明到主機分頁開通知,完成頁是會員已建立") {
             // 上一步按了「加入」已在加入第 1 步(不再回選擇頁)。
             XCTAssertTrue(app.buttons["member.signIn.apple"].waitUntilExists(timeout: 5), "加入第 1 步沒有 Apple 註冊鈕")
-            XCTAssertEqual(app.staticTexts["member.entry.step"].label, "Step 1 of 4")
+            XCTAssertEqual(app.staticTexts["member.entry.step"].label, "Step 1 of 3")
             XCTAssertTrue(app.buttons["BackButton"].firstMatch.exists, "第 1 步左上應是系統返回")
             app.buttons["member.signIn.apple"].tap()
 
             XCTAssertTrue(app.element("account.join.paywall").waitUntilExists(timeout: 10), "建立會員後沒有進開通 Plus")
-            XCTAssertEqual(app.staticTexts["member.entry.step"].label, "Step 2 of 4")
+            XCTAssertEqual(app.staticTexts["member.entry.step"].label, "Step 2 of 3")
             XCTAssertFalse(app.buttons["BackButton"].firstMatch.isHittable, "第 2 步起左上不是返回")
             XCTAssertTrue(app.buttons["member.signIn.cancel"].exists, "第 2 步起左上應是關閉")
             app.buttons["account.join.secondary"].tap()
@@ -339,7 +339,7 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.element("account.join.notificationsHint").exists, "第 3 步應說明到主機分頁開通知")
             XCTAssertTrue(app.staticTexts["Open the Hosts tab and turn on notifications for each host there."].exists)
             XCTAssertEqual(app.switches.count, 0, "加入流程不再逐台畫主機通知開關")
-            XCTAssertEqual(app.staticTexts["member.entry.step"].label, "Step 3 of 4")
+            XCTAssertEqual(app.staticTexts["member.entry.step"].label, "Step 3 of 3")
             XCTAssertTrue(app.buttons["account.join.primary"].label.contains("Continue"))
             XCTAssertFalse(app.staticTexts["Notifications need Purrdr Plus. You chose to activate it later, so this step is skipped for now."].exists)
             app.buttons["account.join.secondary"].tap()

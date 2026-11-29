@@ -74,8 +74,8 @@ public struct AccountEntryFlow: Equatable, Sendable {
     /// 加入流程的「n / m」;完成頁與其他畫面沒有。
     public var stepIndicator: AccountStepIndicator? {
         guard screen == .join, join.step != .finished else { return nil }
-        // 設計稿(第 26 組)略過 Plus 時也標「3 / 4」。
-        let steps: [AccountJoinFlow.Step] = [.createMember, .activatePlus, .turnOnNotifications, .syncHosts]
+        // 主機同步不在帳號(#742),加入流程只有 3 步。
+        let steps: [AccountJoinFlow.Step] = [.createMember, .activatePlus, .turnOnNotifications]
         guard let index = steps.firstIndex(of: join.step) else { return nil }
         return AccountStepIndicator(current: index + 1, total: steps.count)
     }
@@ -99,10 +99,10 @@ public struct AccountEntryFlow: Equatable, Sendable {
         case .signIn:
             return [.signIn]
         case .join:
-            let order: [AccountJoinFlow.Step] = [.activatePlus, .turnOnNotifications, .syncHosts, .finished]
+            let order: [AccountJoinFlow.Step] = [.activatePlus, .turnOnNotifications, .finished]
             var pages: [Page] = [.join]
             for step in order {
-                // 略過 Plus 或略過同步時,沒走過的步驟不在堆疊裡。
+                // 沒走過的步驟不在堆疊裡。
                 guard join.step != .createMember, reached(step) else { continue }
                 pages.append(.joinStep(step))
             }
@@ -112,11 +112,9 @@ public struct AccountEntryFlow: Equatable, Sendable {
 
     /// 這一步是否已走到(或剛好在)目前的步驟。
     private func reached(_ step: AccountJoinFlow.Step) -> Bool {
-        let sequence: [AccountJoinFlow.Step] = [.createMember, .activatePlus, .turnOnNotifications, .syncHosts, .finished]
+        let sequence: [AccountJoinFlow.Step] = [.createMember, .activatePlus, .turnOnNotifications, .finished]
         guard let target = sequence.firstIndex(of: step), let current = sequence.firstIndex(of: join.step) else { return false }
-        guard target <= current else { return false }
-        // 略過 Plus 就沒有同步步驟(通知步驟直接到完成)。
-        return !(step == .syncHosts && join.skippedPlus)
+        return target <= current
     }
 
     /// 系統堆疊改變(使用者點「<」或從左緣滑回,或在選擇頁點了一列)後回寫成流程狀態。

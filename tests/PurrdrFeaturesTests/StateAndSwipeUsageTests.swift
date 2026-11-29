@@ -50,9 +50,9 @@ struct StateAndSwipeUsageTests {
 
     // MARK: - 空狀態與載入
 
-    @Test("空狀態用系統 ContentUnavailableView:通知裝置、流量沒資料、帳號通知沒有主機、新增聊天沒有 Agent")
+    @Test("空狀態用系統 ContentUnavailableView:通知裝置、流量沒資料、新增聊天沒有 Agent")
     func emptyStatesUseContentUnavailableView() throws {
-        for name in ["PushDevicesSection.swift", "DataUsageView.swift", "AccountEntryViews.swift", "NewChatView.swift"] {
+        for name in ["PushDevicesSection.swift", "DataUsageView.swift", "NewChatView.swift"] {
             #expect(try SourceScan.file(name).contains("ContentUnavailableView"), "\(name) 的空狀態不是系統空狀態")
         }
         let push = try SourceScan.file("PushDevicesSection.swift")

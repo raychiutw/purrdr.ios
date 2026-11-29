@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// 「主機同步」列(#30、#463;帳號頁「Plus 功能」區與主機首頁共用,#742):開關與狀態、沒有 Purrdr Plus 時的訂閱入口。
-/// 說明同步什麼、不同步什麼的文字放在 `HostSyncRows.footer`,由「Plus 功能」區當 footer。
+/// 說明同步什麼、不同步什麼的文字放在 `HostSyncRows.footer`,由主機首頁的主機同步區當 footer(帳號頁已沒有主機同步,#742)。
 struct HostSyncRows: View {
     static let footer: LocalizedStringKey =
         "Your hosts’ names, addresses, accounts, and icons sync to your other devices through your Purrdr member account. Passwords and keys never leave this device. Requires Purrdr Plus."
@@ -9,8 +9,8 @@ struct HostSyncRows: View {
     let model: HostSyncModel
     let plus: SubscriptionModel?
     let member: MemberModel
-    /// UI 測試識別碼的前綴:帳號頁是 `settings.hostSync`,主機首頁(#742)是 `hosts.sync`,兩邊同時在畫面階層裡時不撞名。
-    var idPrefix = "settings.hostSync"
+    /// UI 測試識別碼的前綴:目前只有主機首頁(#742)用,是 `hosts.sync`。
+    var idPrefix = "hosts.sync"
 
     var body: some View {
         Toggle("Sync Hosts", isOn: Binding(get: { model.isEnabled }, set: { enabled in Task { await model.setEnabled(enabled) } }))

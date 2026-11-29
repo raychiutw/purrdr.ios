@@ -1,7 +1,7 @@
 import PurrdrCore
 import Testing
 
-/// 加入會員流程(#407、規格 #402):建立會員 → 開通 Plus(可略過) → 開啟通知 → 同步主機 → 完成。
+/// 加入會員流程(#407、規格 #402):建立會員 → 開通 Plus(可略過) → 開啟通知 → 完成。
 @Suite("加入會員流程")
 struct AccountJoinFlowTests {
     @Test("從建立會員開始，依序前進到完成")
@@ -13,8 +13,6 @@ struct AccountJoinFlowTests {
         #expect(flow.step == .activatePlus)
         flow.advance()
         #expect(flow.step == .turnOnNotifications)
-        flow.advance()
-        #expect(flow.step == .syncHosts)
         flow.advance()
         #expect(flow.step == .finished)
         #expect(flow.completion == .plusReady)
@@ -34,7 +32,7 @@ struct AccountJoinFlowTests {
         #expect(flow.leadingAction == .close)
     }
 
-    @Test("略過 Plus：通知步驟照常可開(通知不需要 Plus,#675),跳過同步，完成頁是「會員已建立」")
+    @Test("略過 Plus：通知步驟照常可開(通知不需要 Plus,#675),完成頁是「會員已建立」")
     func skippingPlus() {
         var flow = AccountJoinFlow()
         flow.advance()
@@ -42,24 +40,23 @@ struct AccountJoinFlowTests {
 
         #expect(flow.step == .turnOnNotifications)
         #expect(flow.skippedPlus)
-        #expect(!flow.visibleSteps.contains(.syncHosts))
 
         flow.advance()
-        #expect(flow.step == .finished, "略過後通知步驟直接收尾，不進同步")
+        #expect(flow.step == .finished, "略過後通知步驟直接收尾")
         #expect(flow.completion == .memberCreated)
     }
 
-    @Test("有 Plus 的流程：通知步驟不鎖，四步都可見，完成頁是 Plus 已就緒")
+    @Test("有 Plus 的流程：通知步驟不鎖，三步都可見，完成頁是 Plus 已就緒")
     func withPlus() {
         var flow = AccountJoinFlow()
         flow.advance()
         flow.advance()
 
         #expect(!flow.skippedPlus)
-        #expect(flow.visibleSteps == [.createMember, .activatePlus, .turnOnNotifications, .syncHosts])
+        #expect(flow.visibleSteps == [.createMember, .activatePlus, .turnOnNotifications])
     }
 
-    @Test("略過後在通知步驟開通 Plus：回到有 Plus 的流程，通知解鎖並保留同步步驟")
+    @Test("略過後在通知步驟開通 Plus：回到有 Plus 的流程，完成頁改成 Plus 已就緒")
     func activatingAfterSkip() {
         var flow = AccountJoinFlow()
         flow.advance()
@@ -69,7 +66,8 @@ struct AccountJoinFlowTests {
         #expect(!flow.skippedPlus)
         #expect(flow.step == .turnOnNotifications)
         flow.advance()
-        #expect(flow.step == .syncHosts)
+        #expect(flow.step == .finished)
+        #expect(flow.completion == .plusReady)
     }
 
     @Test("只有在開通 Plus 那一步才能略過")

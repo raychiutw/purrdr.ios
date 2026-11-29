@@ -335,7 +335,7 @@ extension HostOverview {
 // MARK: - 主機同步
 
 /// 主機同步區(帳號功能,#30、#742):開關在首頁;沒登入帳號時顯示「需要登入帳號」,沒有 Purrdr Plus 時說明並開付費牆。
-/// 說明同步什麼、不同步什麼的文字與帳號頁共用 `HostSyncRows.footer`。
+/// 說明同步什麼、不同步什麼的文字是 `HostSyncRows.footer`。
 struct HostSyncHomeSection: View {
     let model: HostSyncModel
     let plus: SubscriptionModel
@@ -352,7 +352,7 @@ struct HostSyncHomeSection: View {
                     title: "Sign-In Required", message: "Sign in to your account to sync your hosts to your other devices.",
                     identifier: "hosts.sync.signIn", signIn: openAccount)
             } else if hasPlus {
-                HostSyncRows(model: model, plus: plus, member: member, idPrefix: "hosts.sync")
+                HostSyncRows(model: model, plus: plus, member: member)
             } else {
                 NavigationLink {
                     PlusView(model: plus, member: member)
