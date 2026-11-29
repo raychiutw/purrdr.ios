@@ -136,8 +136,6 @@ public final class HostsModel {
     private var icons: [UUID: HostIcon] = [:]
     /// 每台已存主機一份的狀態(配對,#669);成員建立時交給 `HostMember`,存檔重建成員時沿用,刪除主機才丟掉。
     private var hostStates: [UUID: HostState] = [:]
-    /// 以唯讀權杖配對的 HTTPS 主機(`refreshOverviewFacts` 讀到的,#392)。
-    private var readOnlyHostIDs: Set<UUID> = []
     /// 主機服務的更新提示(#198)。
     private let hostServiceUpdates: HostServiceUpdates
     /// 模型目錄的第二層(公開目錄);`nil`(UI 測試)不連網路。
@@ -373,7 +371,7 @@ public final class HostsModel {
             case .loaded:
                 if let herdrVersion, Self.isTooOld(herdr: herdrVersion) {
                     status = .herdrTooOld(version: herdrVersion)
-                } else if let id, readOnlyHostIDs.contains(id) {
+                } else if let id, state(for: id).readOnly.isReadOnly {
                     status = .readOnly
                 } else {
                     status = .online
@@ -409,7 +407,7 @@ public final class HostsModel {
             let connection = hostStatusConnection(for: host.id)
         else { return }
         if let readOnly = try? await connection.isReadOnlyDevice() {
-            if readOnly { readOnlyHostIDs.insert(host.id) } else { readOnlyHostIDs.remove(host.id) }
+            ensureState(for: host.id).readOnly.replace(isReadOnly: readOnly)
         }
         if let version = try? await connection.hostServiceVersion() { ensureState(for: host.id).setHostServiceVersion(version) }
     }
@@ -1006,6 +1004,7 @@ public final class HostsModel {
     /// 依列表上的主機重建成員;已有的成員沿用(連線、列、草稿不重建)。
     private func rebuildMembers() {
         let wanted = listedHosts
+        for host in hosts { _ = ensureState(for: host.id) }
         members = members.filter { wanted.contains($0.key) }
         for host in wanted where members[host] == nil { members[host] = makeMember(host) }
         let sources = wanted.compactMap { host in
@@ -1064,7 +1063,7 @@ public final class HostsModel {
             : adapter(for: configuration).capabilities(for: configuration)
         return HostMember(
             host: host, hostID: configuration.id.uuidString, capabilities: capabilities,
-            preferences: preferences.store(for: host), push: pushService, environment: memberEnvironment, state: ensureState(for: configuration.id))
+            preferences: preferences.store(for: host), push: pushService, environment: memberEnvironment, state: state(for: configuration.id))
     }
 
     /// 連線方式 → adapter:全 app 唯一依連線方式分派的地方。

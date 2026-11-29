@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import PurrdrAgentFeatures
 import PurrdrCore
 
 /// 一台主機的狀態(#669):這支裝置有沒有配對、主機服務版本、關閉的更新提示、唯讀。
@@ -16,6 +17,9 @@ package final class HostState {
 
     /// 使用者關閉了更新提示的版本(存在這支裝置,`HostServiceUpdates.store`;有更新的 Release 時再提示)。
     package private(set) var dismissedUpdate: String?
+
+    /// 這支裝置是否配對成唯讀:聊天與主機總頁共用這一份,任一處偵測到唯讀兩邊都切換。
+    package let readOnly = ReadOnlyDeviceTracker()
 
     package init() {}
 
