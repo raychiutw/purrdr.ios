@@ -13,9 +13,16 @@ extension HTTPSHostConnection {
         }
     }
 
+    /// 標準期限內執行並記耗時(#713;名稱 `https.request <method>`,沒接出口時只執行)。
+    private func timed<T: Sendable>(_ method: String, _ body: @escaping @Sendable () async throws -> T) async throws -> T {
+        try await OperationTimer.measure("https.request \(method)", sink: timingSink.current) {
+            try await withDeadline(HostCommandDeadline.standard, body)
+        }
+    }
+
     public func sendKeys(paneID: String, keys: [String], expecting: SendExpectation) async throws {
         let expectedSession = await checkedExpectation(expecting).session
-        try await withDeadline(HostCommandDeadline.standard) {
+        try await timed("pane.send_keys") {
             let reply = try await self.send(
                 on: self.liveSession(),
                 { .paneSendKeys(.init(requestId: $0, paneId: paneID, keys: keys, expectedSession: expectedSession)) },
@@ -26,7 +33,7 @@ extension HTTPSHostConnection {
 
     public func sendText(paneID: String, text: String, expecting: SendExpectation) async throws {
         let expectedSession = await checkedExpectation(expecting).session
-        try await withDeadline(HostCommandDeadline.standard) {
+        try await timed("pane.send_text") {
             let reply = try await self.send(
                 on: self.liveSession(),
                 { .paneSendText(.init(requestId: $0, paneId: paneID, text: text, expectedSession: expectedSession)) },
@@ -38,7 +45,7 @@ extension HTTPSHostConnection {
     public func readPaneScreen(paneID: String, lines: Int, format: PaneReadFormat) async throws -> String {
         try await requireHostService(.paneRead)
         let wireFormat: HostServiceProtocol.PaneReadFormat? = format == .ansi ? .ansi : nil
-        return try await withDeadline(HostCommandDeadline.standard) {
+        return try await timed("pane.read") {
             let reply = try await self.send(
                 on: self.liveSession(),
                 { .paneRead(.init(requestId: $0, paneId: paneID, source: .visible, format: wireFormat, lines: lines)) },
@@ -190,7 +197,7 @@ extension HTTPSHostConnection {
     }
 
     /// 記耗時的請求:與 SSH 相同(`SSHHostConnection.timedMethods`);快照輪詢這類頻繁的讀取不記。
-    static let timedMethods: Set<String> = ["workspace.create", "tab.create", "agent.start", "agent.get", "agent.prompt", "tab.close", "workspace.close"]
+    static let timedMethods: Set<String> = ["workspace.create", "tab.create", "agent.start", "agent.get", "agent.prompt", "pane.send_keys", "pane.send_text", "pane.read", "tab.close", "workspace.close"]
 
     private static func milliseconds(_ duration: Duration) -> Int {
         Int(duration.components.seconds * 1000 + duration.components.attoseconds / 1_000_000_000_000_000)

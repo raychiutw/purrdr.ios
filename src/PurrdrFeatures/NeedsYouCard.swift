@@ -50,6 +50,13 @@ struct NeedsYouCard: View {
             if let notice = model.answerNotice {
                 noticeBanner(notice)
             }
+            // 還沒確認送達前只顯示「送出中」,不顯示「你選了」(#713)。
+            if model.answerInFlight != nil {
+                Text("Sending…")
+                    .font(.footnote)
+                    .foregroundStyle(.secondaryText)
+                    .accessibilityIdentifier("prompt.sending")
+            }
             if prompt.detailsOffscreen {
                 Label("The start of this prompt is off screen. Check the terminal for the details.", systemImage: "terminal")
                     .font(.footnote)

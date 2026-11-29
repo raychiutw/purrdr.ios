@@ -153,4 +153,23 @@ struct HTTPSDiagnosticEventsTests {
         #expect(recorded.first?.failed == false)
         await connection.disconnect()
     }
+
+    @Test("作答用的 pane.send_keys、pane.send_text 與讀畫面的 pane.read 記耗時(#713)", .timeLimit(.minutes(1)))
+    func timesPaneInputAndRead() async throws {
+        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.7.0", paneScreens: ["w1:p6": "screen"]))
+        defer { Task { await service.stop() } }
+        let timings = Mutex<[OperationTiming]>([])
+        let connection = Self.connection(to: service, recorder: Recorder())
+        let client = HerdrClient(connection: connection)
+        connection.attachTimings { timing in timings.withLock { $0.append(timing) } }
+
+        try await client.sendKeys(paneID: "w1:p6", keys: ["1"])
+        try await client.sendText(paneID: "w1:p6", text: "hi")
+        _ = try await client.readPane(paneID: "w1:p6")
+
+        let recorded = timings.withLock { $0 }
+        #expect(recorded.map(\.name) == ["https.request pane.send_keys", "https.request pane.send_text", "https.request pane.read"])
+        #expect(recorded.allSatisfy { !$0.failed })
+        await connection.disconnect()
+    }
 }

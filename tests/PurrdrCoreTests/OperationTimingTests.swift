@@ -64,6 +64,27 @@ struct OperationTimingTests {
         #expect(collector.names == ["ssh.open tab.close", "ssh.request tab.close"])
     }
 
+    @Test("SSH:作答用的 pane.send_keys、pane.send_text 與讀畫面的 pane.read 也記耗時(#713)")
+    func sshRecordsPaneInputAndRead() async throws {
+        let host = FakeHost()
+        let ok = Data(#"{"id":"purrdr:pane.send_keys","result":{"type":"ok"}}"#.utf8 + [0x0A])
+        await host.expect(Self.bridge, reply: FakeReply(stdout: ok, trigger: .afterStdinLine))
+        await host.expect(Self.bridge, reply: FakeReply(stdout: ok, trigger: .afterStdinLine))
+        await host.expect(Self.bridge, reply: .recorded("pane.read.visible.ndjson"))
+        let collector = TimingCollector()
+        let client = HerdrClient(connection: SSHHostConnection(channel: host, timings: collector.sink))
+
+        try await client.sendKeys(paneID: "w1:p6", keys: ["1"])
+        try await client.sendText(paneID: "w1:p6", text: "hi")
+        _ = try await client.readPane(paneID: "w1:p6")
+
+        #expect(collector.names == [
+            "ssh.open pane.send_keys", "ssh.request pane.send_keys",
+            "ssh.open pane.send_text", "ssh.request pane.send_text",
+            "ssh.open pane.read", "ssh.request pane.read",
+        ])
+    }
+
     @Test("SSH:對話紀錄的定位與視窗讀取記下開通道與整個指令的耗時(#659);追蹤用的讀取不記")
     func sshRecordsTranscriptLocateAndWindow() async throws {
         let host = FakeHost()
