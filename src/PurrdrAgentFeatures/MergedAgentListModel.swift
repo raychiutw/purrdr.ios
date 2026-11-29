@@ -121,10 +121,8 @@ public final class MergedAgentListModel {
     public var currentHostDidChange: (@MainActor (HostSelection?) -> Void)?
     /// 目前主機是某台主機時，把它設成選取中主機(主機清單接上)。
     public var selectHost: (@MainActor (HostSelection) -> Void)?
-    /// 沒有主機時等著第一台主機(#332):由 `HostsModel` 依「沒有已存主機、也還沒試用 Demo」設定。
+    /// 沒有主機時等著第一台主機(#332):由 `HostsModel` 依「沒有已存主機、也不在 Demo 模式」設定。
     public var isAwaitingFirstHost = false
-    /// 空狀態的「試用 Demo」:由 `HostsModel` 接上。
-    public var enterDemo: (@MainActor () -> Void)?
 
     /// 篩選選單的主機項目(依列表的主機順序)。
     public var hostFilterOptions: [HostOption] {

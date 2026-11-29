@@ -1,0 +1,121 @@
+import XCTest
+
+/// Demo 模式(#741),XXXL 字級。入口只有首次導覽頁與帳號與設定的開關;Demo 中只有範例主機;
+/// 每個 tab 都有結束膠囊(浮動 tab 膠囊上方);結束先確認,有真實主機回聊天列表、沒有回首次導覽頁。
+/// 主流程在 `DailySmokeUITests.testWelcomeNoHostsGuideAndDemo`(預設字級),這裡驗大字級與有真實主機的分支。
+final class DemoModeUITests: XCTestCase {
+    static let xxxl = "UICTContentSizeCategoryXXXL"
+    static let seededHost = "5EED0000-0000-4000-8000-000000000001"
+
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    /// 導覽頁(沒有任何設定):「新增主機」是主按鈕、「開啟 Demo 模式」是下面的文字連結;點入後聊天列表只有範例,
+    /// 每個 tab 的結束膠囊看得到、點得到(在 tab 膠囊上方);退出確認後沒有主機回導覽頁。
+    @MainActor
+    func testWelcomeLinkEntersDemoAndExitReturnsToWelcome() {
+        let app = XCUIApplication.launchUITesting(flags: [.uiTestingNoHosts, .showWelcome], contentSize: Self.xxxl)
+        let add = app.buttons["welcome.addHost"]
+        let demo = app.buttons["welcome.demo"]
+        XCTAssertTrue(app.scrollIntoView(add, search: .down, timeout: 10), "導覽頁沒有「Add Host」")
+        XCTAssertTrue(app.scrollIntoView(demo, search: .down, timeout: 10), "導覽頁沒有「Start Demo Mode」")
+        XCTAssertLessThan(add.frame.minY, demo.frame.minY, "Demo 連結應在新增主機下面")
+        demo.tap()
+
+        XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "進入 Demo 後聊天列表沒有範例")
+        for tab in [AppTab.chats, .files, .hosts, .traffic] {
+            app.openTab(tab)
+            let capsule = app.demoExitCapsule
+            XCTAssertTrue(capsule.waitUntilExists(timeout: 10), "\(tab.rawValue) 沒有結束膠囊")
+            XCTAssertTrue(capsule.isHittable, "\(tab.rawValue) 的結束膠囊點不到")
+            let tabBar = app.tabBars.firstMatch
+            if tabBar.exists {
+                XCTAssertLessThanOrEqual(capsule.frame.maxY, tabBar.frame.minY + 1, "\(tab.rawValue) 的結束膠囊沒有在 tab 膠囊上方")
+            }
+        }
+
+        app.openTab(.chats)
+        app.endDemoMode()
+        XCTAssertTrue(app.descendants(matching: .any)["sheet.welcome"].waitUntilExists(timeout: 10), "沒有主機時退出沒有回導覽頁")
+        XCTAssertTrue(app.demoExitCapsule.waitUntilGone(timeout: 5), "退出後膠囊還在")
+    }
+
+    /// 有真實主機時進 Demo:真實主機與它們的聊天全部隱藏;結束後回聊天列表,真實主機回來、範例收起來。
+    @MainActor
+    func testExitWithRealHostReturnsToChatsAndBringsHostsBack() {
+        let app = XCUIApplication.launchUITesting(flags: [.seedHost, .selectDemo], contentSize: Self.xxxl)
+        XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "Demo 模式中沒有範例對話")
+        XCTAssertFalse(app.element("spaces.tab.\(Self.seededHost)/w1:t1").exists, "Demo 模式中真實主機的聊天不該出現")
+        app.openTab(.hosts)
+        XCTAssertFalse(app.buttons["hosts.edit"].exists, "Demo 模式中不該有真實主機的管理入口")
+        XCTAssertTrue(app.demoExitCapsule.waitUntilExists(timeout: 10))
+
+        app.endDemoMode()
+
+        XCTAssertTrue(app.demoExitCapsule.waitUntilGone(timeout: 10), "退出後膠囊還在")
+        XCTAssertTrue(app.reveal(app.element("spaces.tab.\(Self.seededHost)/w1:t1")), "有真實主機:退出後沒有回到聊天列表的真實主機")
+        XCTAssertFalse(app.element("spaces.tab.demo/w1:t1").exists, "退出後範例對話還在")
+        XCTAssertFalse(app.descendants(matching: .any)["sheet.welcome"].exists, "有真實主機不該回導覽頁")
+    }
+
+    /// 帳號與設定的開關:開啟要先確認(取消不開、有真實主機時說主機會先收起來);Demo 中開關保持開啟,點它要確認才關(取消維持 Demo)。
+    @MainActor
+    func testAccountSwitchAsksBeforeStartingAndEnding() {
+        let app = XCUIApplication.launchUITesting(flags: [.seedHost], contentSize: Self.xxxl)
+        app.openSettingsSheet()
+        let toggle = revealDemoSwitch(in: app)
+        toggle.expectValue("0")
+        Self.flip(toggle)
+        XCTAssertTrue(app.alerts.firstMatch.waitUntilExists(timeout: 5), "開啟 Demo 沒有先確認")
+        XCTAssertTrue(
+            app.alerts.firstMatch.staticTexts.matching(NSPredicate(format: "label CONTAINS 'put away'")).firstMatch.exists,
+            "有真實主機時沒有說主機會先收起來")
+        app.alerts.buttons.matching(NSPredicate(format: "label == 'Cancel'")).firstMatch.tap()
+        toggle.expectValue("0")
+        Self.flip(toggle)
+        app.alerts.buttons["settings.demoMode.start"].firstMatch.tapWhenReady()
+        XCTAssertTrue(app.demoExitCapsule.waitUntilExists(timeout: 10), "確認後沒有進入 Demo")
+
+        app.openSettingsSheet()
+        let on = revealDemoSwitch(in: app)
+        on.expectValue("1")
+        Self.flip(on)
+        app.alerts.buttons.matching(NSPredicate(format: "label == 'Keep Looking'")).firstMatch.tap()
+        on.expectValue("1")
+        Self.flip(on)
+        app.alerts.buttons["settings.demoMode.end"].firstMatch.tapWhenReady()
+        XCTAssertTrue(app.demoExitCapsule.waitUntilGone(timeout: 10), "確認後沒有退出 Demo")
+        XCTAssertTrue(app.reveal(app.element("spaces.tab.\(Self.seededHost)/w1:t1")), "有真實主機:退出後沒有回到聊天列表")
+    }
+
+    /// 點開關本體(列的右側):XXXL 時列變高,點元素中心會落在文字上。
+    @MainActor
+    private static func flip(_ toggle: XCUIElement) {
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+    }
+
+    /// 帳號與設定(沒登入)是 lazy List:把開關捲到畫面中段再回傳(貼著畫面底邊的點擊會落在系統手勢區)。
+    @MainActor
+    private func revealDemoSwitch(in app: XCUIApplication) -> XCUIElement {
+        let toggle = app.switches["settings.demoMode"]
+        let sheet = app.element("account.signedOut")
+        XCTAssertTrue(app.scrollIntoView(toggle, in: sheet), "帳號與設定「一般」區沒有 Demo 模式開關")
+        let screen = app.windows.firstMatch.frame
+        for _ in 0..<4 where toggle.frame.maxY > screen.height * 0.8 { sheet.swipeUp() }
+        XCTAssertLessThan(toggle.frame.maxY, screen.height * 0.9, "開關沒有捲到畫面中")
+        return toggle
+    }
+
+    /// 沒有 Demo 入口:聊天空狀態、新增主機引導;沒進 Demo 就沒有結束膠囊。
+    @MainActor
+    func testNoLegacyDemoEntryPoints() {
+        let app = XCUIApplication.launchUITesting(flags: [.uiTestingNoHosts], contentSize: Self.xxxl)
+        XCTAssertTrue(app.descendants(matching: .any)["agentList.noHosts"].waitUntilExists(timeout: 10), "沒有主機時不是空狀態")
+        XCTAssertFalse(app.buttons["agentList.tryDemo"].exists, "聊天空狀態不該有 Demo 入口")
+        XCTAssertFalse(app.demoExitCapsule.exists, "沒進 Demo 不該有結束膠囊")
+        app.buttons["agentList.addHost"].tap()
+        XCTAssertTrue(app.buttons["guide.option.ssh"].waitUntilExists(timeout: 5), "沒有開出新增主機引導")
+        XCTAssertFalse(app.buttons["guide.tryDemo"].exists, "新增主機引導不該有 Demo 入口")
+    }
+}

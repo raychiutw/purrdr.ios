@@ -17,10 +17,7 @@ struct HostOverviewView: View {
     /// 移除主機的確認狀態與動作;確認對話框掛在「Remove Host」按鈕上,讓它錨定在觸發的按鈕(#625)。
     let flow: HostListFlow
     let confirmRemoval: (HostDeletionRequest) -> Void
-    @Binding var confirmingRemoveDemo: Bool
-    let confirmRemoveDemo: () -> Void
     let openAccount: () -> Void
-    let openAddHost: () -> Void
     let openRoute: (HostRoute) -> Void
 
     @Environment(\.usageSections) private var usage
@@ -107,10 +104,6 @@ struct HostOverviewView: View {
             }
         case .remove:
             if let hostID { removeSection(hostID) }
-        case .demoAdd:
-            demoAddSection
-        case .demoRemove:
-            demoRemoveSection
         }
     }
 
@@ -188,39 +181,6 @@ struct HostOverviewView: View {
                     Button("Cancel", role: .cancel) { flow.cancelDeletion() }
                 } message: { _ in
                     Text("This only removes the host from Purrdr. The host itself and the agents on it aren’t affected. Anything Purrdr added for this device on the host is put back.")
-                }
-        }
-    }
-
-    // MARK: - 範例主機
-
-    private var demoAddSection: some View {
-        Section {
-            Button {
-                openAddHost()
-            } label: {
-                HostRowLabel(title: "Add Your Own Host")
-            }
-            .listAction()
-            .accessibilityIdentifier("hosts.demo.addOwn")
-        } header: {
-            Text("This Host")
-                .foregroundStyle(.secondaryText)
-        }
-    }
-
-    private var demoRemoveSection: some View {
-        Section {
-            Button("Remove Demo Host", role: .destructive) { confirmingRemoveDemo = true }
-                .destructiveListAction()
-                .frame(maxWidth: .infinity)
-                .accessibilityIdentifier("hosts.demo.remove")
-                .confirmationDialog("Remove the Demo Host?", isPresented: $confirmingRemoveDemo, titleVisibility: .visible) {
-                    Button("Remove Demo Host", role: .destructive, action: confirmRemoveDemo)
-                        .accessibilityIdentifier("hosts.demo.remove.confirm")
-                    Button("Cancel", role: .cancel) {}
-                } message: {
-                    Text("The demo conversations disappear from the list. You can bring them back anytime from Add Host or Welcome in Settings.")
                 }
         }
     }

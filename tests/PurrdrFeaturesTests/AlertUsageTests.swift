@@ -19,6 +19,8 @@ struct AlertUsageTests {
         "MemberView.swift": 4,  // 訂閱結果、鎖定提示、Plus 已開啟、刪除會員、重新命名
         "WorkspaceActionsViews.swift": 2,  // 重新命名(輸入文字)、關閉失敗
         "CodexLauncherSection.swift": 1,  // Codex 啟動器同意
+        "DemoModeViews.swift": 1,  // 開啟與結束 Demo 模式的確認(開啟會收起真實主機,#741)
+        "TopNavigationView.swift": 1,  // 結束 Demo 模式的確認(退出膠囊,#741)
     ]
 
     @Test("每個檔案的 alert 數量不超過登記的上限")

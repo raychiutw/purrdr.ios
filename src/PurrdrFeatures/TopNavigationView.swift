@@ -87,7 +87,11 @@ public struct TopNavigationView: View {
                 // 帳號與設定頁(#246、#503)自帶 NavigationStack 與左上角 X;設定併在第一層。
                 MemberView(model: member, plus: plus, pushes: hosts.hostPushes, pushDevices: hosts.pushDevices, hostSync: hostSync,
                     hosts: hosts,
-                    settings: AccountSettings(model: settings, openWelcome: { navigation.showWelcome() }, appLock: appLock))
+                    settings: AccountSettings(
+                        model: settings, openWelcome: { navigation.showWelcome() }, appLock: appLock,
+                        demo: DemoModeActions(
+                            hosts: hosts, start: { navigation.startDemoMode(hosts: hosts) },
+                            end: { endDemoMode() })))
                     // 通知區塊依主機服務版本判斷 HTTPS 主機能不能開。
                     .task { await hosts.checkHostServiceVersions() }
                     // 滿版帳號頁是 modal:底下被蓋住的頁面(含頂列帳號鈕)不給 VoiceOver 讀(#623)。XCUITest 的 accessibility tree
@@ -124,8 +128,8 @@ public struct TopNavigationView: View {
                     }
                 case .welcome:
                     WelcomeView {
-                        // 進入 Demo 主機(空列表也進得去)並回到列表。
-                        navigation.welcomeTryDemo(hosts: hosts)
+                        // 開啟 Demo 模式(#741):只剩範例主機,回到列表。
+                        navigation.startDemoMode(hosts: hosts)
                     } addHost: {
                         navigation.welcomeAddHost()
                     } rate: {
@@ -275,10 +279,16 @@ public struct TopNavigationView: View {
         .appNavigationBackground()
     }
 
+    /// 結束 Demo 模式(#741):回到聊天列表或首次導覽頁,補上 Demo 期間沒做的主機同步。
+    private func endDemoMode() {
+        navigation.endDemoMode(hosts: hosts)
+        Task { await hostSync?.sync() }
+    }
+
     /// 4 個 tab。徽章數字在小 View `RootTabs` 讀(#581)。
     private var tabs: some View {
         RootTabs(
-            navigation: navigation, hosts: hosts, member: member, plus: plus, hostSync: hostSync, badge: badge,
+            navigation: navigation, hosts: hosts, member: member, plus: plus, hostSync: hostSync, badge: badge, endDemo: { endDemoMode() },
             chats: chatsRoot.selectedHostTheme(hosts).tint(ProminentFillStyle()))
     }
 }
@@ -292,7 +302,11 @@ private struct RootTabs<Chats: View>: View {
     let plus: SubscriptionModel?
     let hostSync: HostSyncModel?
     let badge: NeedsYouBadge
+    /// 結束 Demo 模式(確認後)。
+    let endDemo: () -> Void
     let chats: Chats
+
+    @State private var confirmingEndDemo = false
 
     var body: some View {
         @Bindable var navigation = navigation
@@ -312,14 +326,22 @@ private struct RootTabs<Chats: View>: View {
                 HostsTab(
                     hosts: hosts, member: member, plus: plus, hostSync: hostSync, importURL: $navigation.pendingHostImport,
                     editHostID: $navigation.pendingHostEditor, addHost: $navigation.pendingAddHost,
-                    openAccount: { navigation.sheet = .member }, openAddHost: { navigation.openAddHost() },
-                    didEnterDemo: { navigation.tab = .chats })
+                    openAccount: { navigation.sheet = .member }, openAddHost: { navigation.openAddHost() })
                     .tint(ProminentFillStyle())
             }
             Tab("Traffic", systemImage: "arrow.up.arrow.down.circle.fill", value: TopLevelTab.traffic) {
                 TrafficTab(hosts: hosts, member: member, openAccount: { navigation.sheet = .member })
                     .tint(ProminentFillStyle())
             }
+        }
+        // Demo 模式(#741):浮動 tab 膠囊正上方獨立一顆「Demo 模式 · 結束 Demo」(系統 tab bar accessory),每個 tab 都在。
+        .demoExitAccessory(isEnabled: hosts.isDemoMode) { confirmingEndDemo = true }
+        .alert("End Demo Mode?", isPresented: $confirmingEndDemo) {
+            Button("End Demo Mode", role: .destructive, action: endDemo)
+                .accessibilityIdentifier("demo.exit.confirm")
+            Button("Keep Looking", role: .cancel) {}
+        } message: {
+            Text(DemoModeText.message(true, hasSavedHosts: !hosts.hosts.isEmpty))
         }
         .task { badge.start() }
     }

@@ -46,18 +46,47 @@ struct WelcomeTests {
         #expect(navigation.sheet == .welcome)
     }
 
-    @Test("歡迎頁的「Try the Demo」走 enterDemo():空列表(尚未進入 Demo)下也進得去,並收起 sheet")
-    func tryDemoEntersDemo() {
+    @Test("歡迎頁的「開啟 Demo 模式」:空列表下也進得去,收起 sheet、回聊天 tab 的列表")
+    func startDemoModeFromWelcome() {
         let hosts = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
-        hosts.demoEntered = false
         let navigation = TopNavigationModel()
+        navigation.tab = .hosts
         navigation.sheet = .welcome
 
-        navigation.welcomeTryDemo(hosts: hosts)
+        navigation.startDemoMode(hosts: hosts)
 
-        #expect(hosts.demoEntered)
+        #expect(hosts.isDemoMode)
         #expect(navigation.sheet == nil)
         #expect(navigation.tab == .chats)
+    }
+
+    @Test("結束 Demo 模式:沒有已存主機回首次導覽頁,有已存主機回聊天列表(收起 sheet)")
+    func endDemoModeDestination() {
+        let empty = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
+        let navigation = TopNavigationModel()
+        navigation.startDemoMode(hosts: empty)
+        navigation.tab = .files
+        navigation.sheet = .member
+
+        navigation.endDemoMode(hosts: empty)
+
+        #expect(!empty.isDemoMode)
+        #expect(navigation.sheet == .welcome)
+        #expect(navigation.tab == .chats)
+
+        let store = MemoryHostStore()
+        store.hosts = [HostsModelTests.studio]
+        let saved = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
+        saved.load()
+        navigation.startDemoMode(hosts: saved)
+        navigation.tab = .hosts
+        navigation.sheet = .member
+
+        navigation.endDemoMode(hosts: saved)
+
+        #expect(navigation.sheet == nil)
+        #expect(navigation.tab == .chats)
+        #expect(navigation.chatsPath.isEmpty)
     }
 
     @Test("歡迎頁的「新增主機」收起歡迎頁、選主機 tab 並直接進新增主機引導")

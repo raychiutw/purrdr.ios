@@ -114,7 +114,7 @@ app 端行為(升級時,#414):
 | # | 步驟 | 誰做 | 狀態 |
 |---|---|---|---|
 | 5.1 | 依 `review-notes.md`「送審前的前提」逐項確認(後台、商品、通知網址、網站、信箱) | 主 session | ⬜ |
-| 5.2 | 以送審 build 在模擬器手動走一遍 Demo,核對 `review-notes.md` 的 Demo 描述(#36 驗收條件) | 主 session | ⬜ |
+| 5.2 | 以送審 build 在模擬器手動走一遍 Demo,核對 `review-notes.md` 的 Demo 描述(#36 驗收條件)。Demo 入口只有兩處(#741):導覽頁的文字連結「Start Demo Mode」、帳號與設定「General」第一列的「Demo Mode」開關;進去後每個 tab 都有「Demo Mode · End Demo」膠囊,iPhone 與 iPad 都要看過膠囊位置(浮動 tab 膠囊上方) | 主 session | ⬜ |
 | 5.3 | Sandbox 帳號在 TestFlight build 實測：登入、試用購買、恢復購買、兌換 Offer Code、刪除會員 | 主 session | ⬜ |
 | 5.4 | 版本頁勾選兩個訂閱商品一起送審，提交(**目前 Purrdr Plus 編譯開關在 Release 是關閉的,第一版不附訂閱商品,略過 5.3 的購買項目與本列**) | 主 session | ⬜ |
 | 5.5 | **Purrdr Plus 編譯開關(#676)**:`PURRDR_PLUS_ENABLED`(app target 的 build setting,經 Info.plist `PurrdrPlusEnabled` 進 app)Release = NO、Debug = YES;`scripts/plus-enabled.sh Release` 要印出 `NO`(CI 守門:`.github/workflows/ci.yml` 的 `plus-flag` job,Release 若不是 NO 就失敗;上架版畫面由 `DailySmokeUITests.testStoreBuildAccount` 以 `-uiTestingPlusOff` 模擬驗收)。**目前狀態:關閉**,TestFlight 與 App Store 是同一個 Release build | 本 repo | ✅ |

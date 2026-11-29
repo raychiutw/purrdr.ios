@@ -4,8 +4,6 @@ import PurrdrCore
 /// 主機首頁的區塊(#742,方案 B「攤平首頁」):由上到下依常用度排列。
 enum HostHomeSection: Equatable {
     case status, usage, notifications, agents, tools, hostService, host, sync, remove
-    /// 範例主機:「加入自己的主機」與移除範例主機。
-    case demoAdd, demoRemove
 }
 
 /// 主機 tab 從首頁算起的頁面(#742):最深 2 階。
@@ -44,7 +42,7 @@ enum HostHomeLayout {
         if overview.showsUsage { result.append(.usage) }
         if overview.status == .demo {
             if overview.showsLoginShell { result.append(.tools) }
-            return result + [.demoAdd, .demoRemove]
+            return result
         }
         if reachableForNotifications(overview.status) { result.append(.notifications) }
         if showsAgents(overview) { result.append(.agents) }

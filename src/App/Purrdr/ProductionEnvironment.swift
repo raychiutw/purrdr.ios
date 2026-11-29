@@ -43,7 +43,8 @@ enum ProductionEnvironment {
             diagnostics: MemberLog.events(diagnosticEvents),
             // 後台 `createMember: false`(purrdr.server#34 已上線):登入頁查無會員不新建,改問要不要加入(#434、#453)。
             supportsSignInOnly: true)
-        let demoKey = "demoHostEnabled"
+        // 舊版把「已進入範例主機」記在這裡;Demo 模式不持久化(#741),清掉殘留。
+        UserDefaults.standard.removeObject(forKey: "demoHostEnabled")
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
         return LaunchEnvironment(
             disablesAnimations: false,
@@ -83,7 +84,8 @@ enum ProductionEnvironment {
                         offlineQueues: ProtectedOfflineQueueStore.system(),
                         // 主機寫入的同意(Claude 方案用量等):真主機存在 UserDefaults;Demo 主機的只在記憶體。
                         hostConsent: UserDefaultsHostWriteConsentStore(), demoConsent: InMemoryHostWriteConsentStore()),
-                    demo: HostsDemo(channel: demo, files: DemoHostFileFetcher(), companions: DemoCompanions.make(demo)),
+                    demo: HostsDemo(
+                        channel: demo, files: DemoHostFileFetcher(), companions: DemoCompanions.make(demo), reset: { await demo.resetSession() }),
                     connectivity: HostsConnectivity(
                         credentials: credentials,
                         // 裝置名稱只帶裝置種類(同公鑰註解),顯示在主機的裝置列表。
@@ -106,9 +108,8 @@ enum ProductionEnvironment {
                         publicModelCatalog: URLSessionPublicModelCatalog(),
                         diagnostics: .system(category: "hosts"), sleep: Sleeping.task))
             },
-            // 正式啟動沿用上次的選擇(#394:啟用後才出現在主機選單,移除後不再出現)。
-            demoEntry: LaunchEnvironment.DemoEntry(
-                initial: UserDefaults.standard.bool(forKey: demoKey), didChange: { UserDefaults.standard.set($0, forKey: demoKey) }),
+            // 正式啟動一律在非 Demo 模式(#741):避免把範例當真資料。
+            startsInDemoMode: false,
             // 流量計量(#353):存在 Application Support(只在這支裝置)。
             trafficStore: FileTrafficStore(url: URL.applicationSupportDirectory.appending(path: "traffic-usage.json")),
             seedTraffic: nil,

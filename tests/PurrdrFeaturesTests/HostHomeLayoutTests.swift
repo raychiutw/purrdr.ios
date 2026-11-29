@@ -53,10 +53,10 @@ struct HostHomeLayoutTests {
         #expect(sections.contains(.remove))
     }
 
-    @Test("範例主機:只有狀態、用量、登入 Shell、加入自己的主機與移除範例")
+    @Test("範例主機(Demo 模式的退出在別處,#741):只有狀態、用量與登入 Shell")
     func demoHost() {
         let demo = Self.overview(status: .demo, connection: nil, canShare: false, isSaved: false)
-        #expect(HostHomeLayout.sections(for: demo) == [.status, .usage, .tools, .demoAdd, .demoRemove])
+        #expect(HostHomeLayout.sections(for: demo) == [.status, .usage, .tools])
     }
 
     @Test("最深 2 階:首頁是第 1 階,所有子頁都是第 2 階")

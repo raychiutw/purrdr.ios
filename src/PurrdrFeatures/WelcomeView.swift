@@ -1,19 +1,20 @@
 import SwiftUI
 
 /// 第一次開啟的歡迎頁(#34;HIG Onboarding、檢核 20.14):一頁、可以直接關掉，說明要準備什麼，
-/// 並讓人先用 Demo 主機體驗。不教系統操作、不放授權條款;設定頁可以再打開。
+/// 並讓人先用範例主機體驗。不教系統操作、不放授權條款;設定頁可以再打開。
 ///
-/// 只有一個 prominent 按鈕(「Try the Demo」);「Add Host」換成主機 sheet;「Rate Purrdr」開 App Store 撰寫評論頁(#37 故事 46)。
+/// 只有一個 prominent 按鈕(「Add Host」,換成主機 sheet);下面一個文字連結「Start Demo Mode」開 Demo 模式(#741,
+/// Demo 的入口只有這裡與帳號與設定的開關);「Rate Purrdr」開 App Store 撰寫評論頁(#37 故事 46)。
 public struct WelcomeView: View {
-    let tryDemo: () -> Void
+    let startDemo: () -> Void
     let addHost: () -> Void
     let rate: () -> Void
     let done: () -> Void
 
     public init(
-        tryDemo: @escaping () -> Void, addHost: @escaping () -> Void, rate: @escaping () -> Void, done: @escaping () -> Void
+        startDemo: @escaping () -> Void, addHost: @escaping () -> Void, rate: @escaping () -> Void, done: @escaping () -> Void
     ) {
-        self.tryDemo = tryDemo
+        self.startDemo = startDemo
         self.addHost = addHost
         self.rate = rate
         self.done = done
@@ -44,13 +45,14 @@ public struct WelcomeView: View {
                 }
 
                 Section {
-                    Button("Try the Demo", action: tryDemo)
+                    Button("Add Host", action: addHost)
                         .filledProminentButtonStyle()
                         .frame(maxWidth: .infinity)
-                        .accessibilityIdentifier("welcome.demo")
-                    Button("Add Host", systemImage: "plus", action: addHost)
-                        .listAction()
                         .accessibilityIdentifier("welcome.addHost")
+                    Button("Start Demo Mode", action: startDemo)
+                        .buttonStyle(.borderless)  // listAction:exempt 文字連結,不是動作列
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("welcome.demo")
                 }
 
                 Section {

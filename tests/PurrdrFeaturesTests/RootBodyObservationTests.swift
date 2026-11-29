@@ -29,6 +29,7 @@ struct RootBodyObservationTests {
         }
         let model = HostsModel(store: MemoryHostStore(), demoChannel: host, makeChannel: { _, _, _ in FakeHost() })
         model.load()
+        model.enterDemoMode()
         await model.agentList.load()
         return model
     }

@@ -21,13 +21,10 @@ struct HostsTab: View {
     @Binding var addHost: Bool
     let openAccount: () -> Void
     let openAddHost: () -> Void
-    /// 點「範例主機」後回聊天 tab(範例的對話在那裡)。
-    let didEnterDemo: () -> Void
 
     @State private var flow = HostListFlow()
     @State private var statusCache = HostStatusCache()
     @State private var actionError: DisplayedError?
-    @State private var confirmingRemoveDemo = false
 
     /// 存好或完成引導後回到總頁。
     private func finish() {
@@ -72,8 +69,7 @@ struct HostsTab: View {
                 hosts: hosts, overview: overview, statusCache: statusCache, actionError: actionError,
                 member: member, plus: plus, hostSync: hostSync,
                 flow: flow, confirmRemoval: confirmDeletion,
-                confirmingRemoveDemo: $confirmingRemoveDemo, confirmRemoveDemo: { hosts.removeDemo() }, openAccount: openAccount,
-                openAddHost: { flow.path.append(.add) },
+                openAccount: openAccount,
                 openRoute: { flow.path.append($0) })
                 // 換主機就重新建立(用量區與主機服務各自的 model 屬於那台主機)。
                 .id(overview.host)
@@ -94,11 +90,6 @@ struct HostsTab: View {
                     finish()  // 主機在存好時已登記(onAdded)
                 } onAdded: { hosts.didSave($0) } hostPush: { id in
                     hosts.hostPushes.first { $0.host == .host(id) }
-                } onTryDemo: {
-                    // 範例主機入口(#394):啟用後回到總頁,tab 切到聊天。
-                    hosts.enterDemo()
-                    flow.path = []
-                    didEnterDemo()
                 }
             case .importGuide(let url):
                 AddHostGuideScreen(make: { (try? hosts.screens.makeImportGuide(url)) ?? hosts.screens.makeAddHostGuide() }) { _ in

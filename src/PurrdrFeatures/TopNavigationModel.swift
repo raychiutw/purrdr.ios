@@ -206,11 +206,31 @@ public final class TopNavigationModel {
         sheet = .welcome
     }
 
-    /// 歡迎頁的「Try the Demo」:進入 Demo 主機(空列表時才看得到)並回到聊天 tab。
-    public func welcomeTryDemo(hosts: HostsModel) {
-        hosts.enterDemo()
-        tab = .chats
+    /// 開啟 Demo 模式(歡迎頁的「Start Demo Mode」、帳號與設定的開關確認後):只剩範例主機,回到聊天列表。
+    public func startDemoMode(hosts: HostsModel) {
+        hosts.enterDemoMode()
+        resetChats()
         sheet = nil
+    }
+
+    /// 結束 Demo 模式(確認後):有已存主機回聊天列表,沒有回首次導覽頁。
+    public func endDemoMode(hosts: HostsModel) {
+        switch hosts.exitDemoMode() {
+        case .chats:
+            resetChats()
+            sheet = nil
+        case .welcome:
+            resetChats()
+            showWelcome()
+        }
+    }
+
+    /// 回到聊天 tab 的列表(關掉範例或真實主機的聊天,選取清掉)。
+    private func resetChats() {
+        tab = .chats
+        chatsPath = []
+        selectedChat = nil
+        isNewChatOpen = false
     }
 
     /// 歡迎頁的「新增主機」:收起歡迎頁、選主機 tab 並直接進新增主機引導(#332:各入口都走引導)。

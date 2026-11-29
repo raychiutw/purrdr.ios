@@ -56,7 +56,6 @@ struct HostOverviewTests {
     @Test("沒有任何主機也沒有範例主機時沒有總頁")
     func noHostHasNoOverview() {
         let model = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
-        model.demoEntered = false
         model.load()
         #expect(model.overview == nil)
     }
@@ -65,6 +64,7 @@ struct HostOverviewTests {
     func demoHost() {
         let model = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
         model.load()
+        model.enterDemoMode()
         let overview = model.overview
         #expect(overview?.status == .demo)
         #expect(overview?.showsUsage == false)
