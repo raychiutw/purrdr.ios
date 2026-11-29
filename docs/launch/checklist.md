@@ -39,7 +39,7 @@
 | 2.2 | GitHub environment `testflight`,部署分支限定 `master` | 主 session | ✅ |
 | 2.3 | environment 變數 `APPLE_TEAM_ID` = `8Z6WVFJ574`;secret `ASC_KEY_ID`、`ASC_ISSUER_ID`、`ASC_PRIVATE_KEY`(`.p8` 全文;與 my-money.ios 相同) | 主 session | ✅ |
 | 2.4 | 發版前遞增 `MARKETING_VERSION`(專案 6 處:app、Notification Service Extension、UI 測試 × Debug/Release;每次上傳都要比上一版大) | 主 session | ⬜ |
-| 2.5 | 第一次上傳後：確認 Apple 沒寄 ITMS-91053(privacy manifest 缺 required reason API)等警告信;有就補 `src/App/Purrdr/PrivacyInfo.xcprivacy` | 主 session | ⬜ |
+| 2.5 | 第一次上傳後：確認 Apple 沒寄 ITMS-91053(privacy manifest 缺 required reason API)等警告信;有就補 `src/App/Purrdr/PrivacyInfo.xcprivacy`(0.55.2 已補開機時間 35F9.1、檔案時間戳 C617.1、UserDefaults CA92.1／1C8F.1,extension 有自己的 `PrivacyInfo.xcprivacy`;`PrivacyManifestTests` 掃 `src/` 守門,**新增用到這類 API 的程式要同步宣告**) | 主 session | ⬜ |
 | 2.6 | TestFlight 內部群組「內部測試」,開啟自動分發，加入測試者 | 主 session | ✅ |
 | 2.7 | 驗收:TestFlight 能從 CI 收到 build(`wait-for-testflight.rb` 回報 ready for internal testing) | 主 session | ⬜ |
 

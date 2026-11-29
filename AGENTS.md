@@ -165,6 +165,8 @@ App／Notification Service Extension → NotificationContent
 - **清單動作列顏色**(#638、#639,DESIGN 色彩段落):List 內一般動作 Button 加 `.listAction()`、破壞性加 `.destructiveListAction()`(`ListActionStyle.swift`),不讓 List 的 tint 把整頁染成主色;不能點的狀態文字不用主色。原始碼守門 `ListActionColorUsageTests`(`ListButtonScanner`)、`StatusTextColorUsageTests`;例外在按鈕那行寫 `// listAction:exempt <原因>`。
 - **聊天列表的列高**(spec #480、本次卡頓修正):列用估計高度先排、cell 再自適應補實際高度;沒量過的列若都用固定 60pt,長對話(XXXL 字級一列上千 pt)在程式驅動的大幅跳動時要逐列自適應並補償位移(實機卡頓記錄:大卡頓都在 scroll=idle、同時 `fits` > 10)。量過的列高(列 id + 列寬 + 字級類別)存在核心的 `ChatListHeightCache`(`ChatListHeightStore` 包給 cell 與 controller 共用):排版估計(`sizeForItemAt`)用已知高度、沒量過的用同種列平均;還沒顯示的 sizing cell 量過就直接用(已顯示的 cell 一律重量,展開與圖片載入才量得到),`apply` 時內容變了的列作廢、列寬或字級改了全部作廢。程式捲動(`settleOffset`):距離超過 3 個畫面高不動畫(動畫途中 UIKit 要為經過的每一列自適應),直接跳並在同一輪排版內重算對準最底(`ChatListLayoutMath.maximumSettlePasses`);跟隨最新時內容變高(位移沒變、沒有 `scrollViewDidScroll`)由 `contentSize` 觀察補一次 `.layout` 排程貼底。診斷用 `ChatListSizingProbe`(自適應次數與毫秒、位移補償)。測試:`ChatListHeightCacheTests`、`tests/PurrdrIOSTests` 的 `ChatSelfSizingTests`(XXXL、長 Markdown/程式碼/表格,量跳到最新、跟隨追加、一次湊進、往上補讀;**列表量測要把 scenePhase 設成 active**,否則 flush 不執行)。
 
+- **Privacy Manifest 的 required reason API**(0.55.2):app(`src/App/Purrdr/PrivacyInfo.xcprivacy`)宣告 SystemBootTime 35F9.1(`systemUptime`／`uptimeNanoseconds` 量相對時間)、FileTimestamp C617.1(App 容器內檔案)、UserDefaults CA92.1 與 1C8F.1(App Group);Notification Service Extension 有自己的 `PrivacyInfo.xcprivacy`(只有 1C8F.1)。`PrivacyManifestTests`(`swift test`)掃 `src/` 的對應 token 守門,**新增用到這類 API 的程式要同步宣告並更新測試的 token 清單**。
+
 ## 在地化
 
 - 英文是開發語言(key 就是英文原文),另有繁體中文(台灣用語，詞彙依 `GLOSSARY.md`;Agent、Workspace、Tab、Pane、session 保留英文)。
