@@ -1,13 +1,14 @@
 import PurrdrCore
 import SwiftUI
 
-/// 設定頁的「Codex 啟動器」區段(行為規格 §4.2,ADR-0002:每台主機個別同意、說明改什麼與以哪個使用者、可完整移除)。
-/// 【未實測】說明文字照實標示。
-struct CodexLauncherSection: View {
+/// 主機首頁「進階」裡的「Codex 啟動器」列(行為規格 §4.2,ADR-0002:每台主機個別同意、說明改什麼與以哪個使用者、可完整移除;#742)。
+/// 【未實測】說明文字照實標示。唯讀裝置不能在主機上寫東西,開關停用。
+struct CodexLauncherRows: View {
     let model: CodexLauncherModel
+    var isReadOnly = false
 
     var body: some View {
-        Section {
+        Group {
             Toggle(isOn: Binding(
                 get: { model.isOn },
                 set: { on in Task { on ? await model.request() : await model.turnOff() } }
@@ -20,18 +21,15 @@ struct CodexLauncherSection: View {
                     }
                 }
             }
-            .disabled(isBusy)
+            .disabled(isBusy || isReadOnly)
             .accessibilityIdentifier("settings.codexLauncher")
             if let message = model.message {
                 ErrorLabel(message.text, area: "CodexLauncher", error: message.descriptor)
                     .font(.footnote)
                     .accessibilityIdentifier("settings.codexLauncher.message")
             }
-        } header: {
-            Text("Codex")
-                .foregroundStyle(.secondaryText)
-        } footer: {
             Text("Untested. Adds a small Codex launcher on the selected host so each Codex chat shows up correctly. Turning it off removes everything Purrdr added.")
+                .font(.footnote)
                 .foregroundStyle(.secondaryText)
         }
         .alert("Install Codex Launcher?", isPresented: Binding(get: { isConfirming }, set: { _ in })) {

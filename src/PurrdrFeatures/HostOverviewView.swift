@@ -2,15 +2,22 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 
-/// 主機 tab 的單台主機總頁內容(#392):連線狀態、用量、主機服務、這台主機的入口、移除。
+/// 主機 tab 的單台主機首頁(#392、#742,方案 B「攤平首頁」):一頁長 List,區塊由上到下依常用度
+/// (連線狀態、用量、主機通知、Agent、工具、主機服務、主機、主機同步、移除主機)。順序與出現與否由 `HostHomeLayout` 決定。
+/// 最深 2 階:常用的開關直接在首頁,低頻的收進展開列;只有登入 Shell、分享、連線設定、更新說明與用量擷取是第 2 階的子頁。
 struct HostOverviewView: View {
     let hosts: HostsModel
     let overview: HostOverview
     let statusCache: HostStatusCache
     let actionError: DisplayedError?
+    let member: MemberModel
+    /// Purrdr Plus 關閉的版本(#678)沒有訂閱模型,也就沒有主機同步。
+    let plus: SubscriptionModel?
+    let hostSync: HostSyncModel?
     /// 移除主機的確認狀態與動作;確認對話框掛在「Remove Host」按鈕上,讓它錨定在觸發的按鈕(#625)。
     let flow: HostListFlow
     let confirmRemoval: (HostDeletionRequest) -> Void
+    let openAccount: () -> Void
     let openRoute: (HostRoute) -> Void
 
     @Environment(\.usageSections) private var usage
@@ -20,40 +27,15 @@ struct HostOverviewView: View {
         return nil
     }
 
+    private var isReadOnly: Bool { overview.status == .readOnly }
+
+    private var hasSync: Bool { hostSync != nil && plus != nil }
+
     var body: some View {
         List {
             Group {
-                HostStatusRow(overview: overview, retry: retry, pair: pair, update: { if let hostID { openRoute(.edit(hostID)) } })
-                if overview.showsUsage, let usage {
-                    UsageSectionContainer(host: overview.host, agents: AgentHostCapabilities.planUsageAgents, context: usage, scopedTitle: false, detectsInstallation: true)
-                        .id(UsageSectionIdentity(host: overview.host, enabled: hosts.enabledAgents(on: overview.host)))
-                }
-                if overview.showsHostService, let hostID, let models = statusCache.models(for: hostID, hosts: hosts) {
-                    hostService(hostID, models)
-                }
-                if overview.status == .demo {
-                    demoSections
-                } else {
-                    thisHostSection
-                    if let hostID {
-                        Section {
-                            Button("Remove Host", role: .destructive) { flow.requestDeletion(of: hostID, name: overview.name) }
-                                .destructiveListAction()
-                                .frame(maxWidth: .infinity)
-                                .accessibilityIdentifier("hosts.delete")
-                                .confirmationDialog(
-                                    Text("Remove “\(flow.pendingDeletion?.name ?? "")” from This Device?"),
-                                    isPresented: Binding { flow.pendingDeletion != nil } set: { if !$0 { flow.cancelDeletion() } },
-                                    titleVisibility: .visible, presenting: flow.pendingDeletion
-                                ) { request in
-                                    Button("Remove Host", role: .destructive) { confirmRemoval(request) }
-                                        .accessibilityIdentifier("hosts.delete.confirm")
-                                    Button("Cancel", role: .cancel) { flow.cancelDeletion() }
-                                } message: { _ in
-                                    Text("This only removes the host from Purrdr. The host itself and the agents on it aren’t affected. Anything Purrdr added for this device on the host is put back.")
-                                }
-                        }
-                    }
+                ForEach(HostHomeLayout.sections(for: overview, hasSync: hasSync), id: \.self) { section in
+                    sectionView(section)
                 }
                 if let message = actionError ?? hosts.loadError {
                     Section {
@@ -67,7 +49,10 @@ struct HostOverviewView: View {
             .listRowBackground(AppSurface.groupedRow)
         }
         .appGroupedList()
+        .scrollDismissesKeyboard(.immediately)
         .accessibilityIdentifier("sheet.hosts")
+        // 開某台主機的通知前確認(安裝外掛);對話框在整頁上,不在區塊裡。
+        .hostPushConfirmation(pushState.map { [$0] } ?? [])
         .refreshable {
             if let hostID { await statusCache.models(for: hostID, hosts: hosts)?.refresh() }
             await hosts.refreshOverviewFacts()
@@ -78,47 +63,60 @@ struct HostOverviewView: View {
         }
     }
 
-    // MARK: - 主機服務(已配對的 HTTPS 主機)
-
     @ViewBuilder
-    private func hostService(_ id: UUID, _ models: HostStatusModels) -> some View {
-        if let service = models.hostService {
-            HostServiceSection(model: service)
-        }
-        // 有新版時:說明怎麼在主機上更新(#198;太舊不能從 app 管理的主機只有這個入口,能管理的也可以照指令自己更新)。
-        if let row = hosts.rows.first(where: { $0.id == id }), row.hostServiceUpdate != nil, row.hostServiceUpdateCommands != nil {
-            Section {
-                NavigationLink(value: HostRoute.hostServiceUpdate(id)) {
-                    Label("Update the Host Service on \(row.title)", systemImage: "arrow.up.circle")
-                }
-                .accessibilityIdentifier("hosts.update.\(id.uuidString)")
+    private func sectionView(_ section: HostHomeSection) -> some View {
+        switch section {
+        case .status:
+            HostStatusRow(overview: overview, retry: retry, pair: pair, update: { if let hostID { openRoute(.connectionSettings(hostID)) } })
+        case .usage:
+            if let usage {
+                UsageSectionContainer(
+                    host: overview.host, agents: AgentHostCapabilities.planUsageAgents, context: usage, scopedTitle: false,
+                    detectsInstallation: true, showsCapturePage: overview.isSaved
+                )
+                .id(UsageSectionIdentity(host: overview.host, enabled: hosts.enabledAgents(on: overview.host)))
             }
-        }
-        if let devices = models.pairedDevices {
-            Section {
-                NavigationLink(value: HostRoute.pairedDevices(id)) {
-                    LabeledContent("Paired Devices") {
-                        if case .loaded(let records) = devices.state { Text("\(records.count)") }
-                    }
-                }
-                .task { await devices.load() }
-                .accessibilityIdentifier("hosts.pairedDevices")
+        case .notifications:
+            if HostAccountRequirement.needsSignIn(.notifications, phase: member.phase) || pushState != nil {
+                HostNotificationsSection(
+                    hosts: hosts, host: overview.host, phase: member.phase, openAccount: openAccount,
+                    pair: { openRoute(.pairGuide($0)) })
             }
+        case .agents:
+            if let hostID, let model = hosts.member(for: .host(hostID)).agentSettings() {
+                HostAgentsSection(model: model)
+            }
+        case .tools:
+            toolsSection
+        case .hostService:
+            if let hostID, let models = statusCache.models(for: hostID, hosts: hosts) {
+                hostService(hostID, models)
+            }
+        case .host:
+            if let hostID {
+                HostIdentitySection(
+                    hosts: hosts, hostID: hostID, overview: overview, settings: hosts.member(for: .host(hostID)).settings(),
+                    isReadOnly: isReadOnly, openConnectionSettings: { openRoute(.connectionSettings(hostID)) })
+            }
+        case .sync:
+            if let hostSync, let plus {
+                HostSyncHomeSection(model: hostSync, plus: plus, member: member, hasPlus: hasPlus(plus), openAccount: openAccount)
+            }
+        case .remove:
+            if let hostID { removeSection(hostID) }
         }
     }
 
-    // MARK: - 這台主機
+    private func hasPlus(_ plus: SubscriptionModel) -> Bool {
+        AccountState(authentication: member.phase.isSignedIn ? .signedIn : .signedOut, plus: plus.plusStatus).hasPlus
+    }
 
     private var pushState: HostPush? { hosts.hostPushes.first { $0.host == overview.host } }
 
-    private var thisHostSection: some View {
+    // MARK: - 工具(登入 Shell、分享)
+
+    private var toolsSection: some View {
         Section {
-            if let hostID, showsSettings {
-                agentsRow(hostID)
-            }
-            if showsNotifications, let push = pushState {
-                notificationsRow(push)
-            }
             if overview.showsLoginShell {
                 if case .offline = overview.status {
                     HostRowLabel(title: "Login Shell", subtitle: "Available once connected")
@@ -133,108 +131,57 @@ struct HostOverviewView: View {
                     .accessibilityIdentifier("hosts.tool.loginShell")
                 }
             }
-            if let hostID, showsShare {
+            if let hostID, HostHomeLayout.showsShare(overview) {
                 NavigationLink(value: HostRoute.share(hostID)) {
                     HostRowLabel(title: "Share…")
                 }
                 .accessibilityIdentifier("hosts.share")
             }
-            if let hostID, showsSettings {
-                if overview.status == .readOnly {
-                    HostRowLabel(title: "Settings for This Host", subtitle: "Read-only devices can’t change this")
-                        .foregroundStyle(.secondaryText)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityAddTraits(.isStaticText)
-                        .accessibilityIdentifier("hosts.settings.readOnly")
-                } else {
-                    NavigationLink(value: HostRoute.hostSettings(hostID)) {
-                        HostRowLabel(title: "Settings for This Host")
-                    }
-                    .accessibilityIdentifier("hosts.settings")
-                }
-            }
-            if let hostID {
-                NavigationLink(value: HostRoute.edit(hostID)) {
-                    HostRowLabel(title: "Edit Host")
-                }
-                .accessibilityIdentifier("hosts.edit")
-            }
         } header: {
-            Text("This Host")
+            Text("Tools")
                 .foregroundStyle(.secondaryText)
         }
     }
 
-    /// 「Agent」列(#477):右側是啟用的 Agent,點進去逐一開關。
-    private func agentsRow(_ id: UUID) -> some View {
-        let names = HostAgentSettingsModel.enabledNames(of: hosts.enabledAgents(on: .host(id)))
-        return NavigationLink(value: HostRoute.agents(id)) {
-            HostRowLabel(
-                title: "Agent",
-                detail: names.isEmpty ? Text("None") : Text(verbatim: names.joined(separator: ", ")))
-        }
-        .accessibilityIdentifier("hosts.agents")
-    }
-
-    /// 通知(#405、#675):登入會員就能進去開關,不再要求 Purrdr Plus。
-    private func notificationsRow(_ push: HostPush) -> some View {
-        NavigationLink(value: HostRoute.notifications) {
-            HostRowLabel(title: "Notifications", detail: notificationDetail(push))
-        }
-        .accessibilityIdentifier("hosts.notifications")
-    }
-
-    private var showsNotifications: Bool {
-        switch overview.status {
-        case .demo, .needsPairing, .needsReconfirmation, .herdrTooOld: false
-        case .connecting, .online, .readOnly, .offline: true
-        }
-    }
-
-    private var showsShare: Bool {
-        switch overview.status {
-        case .demo, .needsPairing, .needsReconfirmation, .herdrTooOld: false
-        case .connecting, .online, .readOnly, .offline: overview.canShare
-        }
-    }
-
-    private var showsSettings: Bool {
-        switch overview.status {
-        case .demo, .needsPairing, .needsReconfirmation, .herdrTooOld, .offline: false
-        case .connecting, .online, .readOnly: overview.hasHostSettings
-        }
-    }
-
-    /// 通知列右側:開著顯示收的種類(「需要你、完成」),否則說明為什麼不能開。
-    private func notificationDetail(_ push: HostPush) -> Text {
-        switch push.support {
-        case .needsPairing: Text("Pair This Host First")
-        case .demoHost, .unsupported: Text("Not Available")
-        case .needsHostService: Text("Update Host Service")
-        case .supported:
-            switch push.model.state {
-            case .on: Text(verbatim: PushKinds.summary(push))
-            case .checking, .confirming, .turningOn: Text("Setting Up…")
-            case .off, .turningOff: Text("Off")
-            }
-        }
-    }
-
-    // MARK: - 範例主機
+    // MARK: - 主機服務(已配對的 HTTPS 主機):版本、更新、已配對裝置都在這一區
 
     @ViewBuilder
-    private var demoSections: some View {
-        Section {
-            // 設計稿(#392)範例主機沒有登入 Shell;刻意保留:App Review 要能開 Demo 的模擬終端機(#434,App 內建、不連真電腦)。
-            if overview.showsLoginShell {
-                NavigationLink(value: HostRoute.loginShell) {
-                    HostRowLabel(title: "Login Shell")
+    private func hostService(_ id: UUID, _ models: HostStatusModels) -> some View {
+        if let service = models.hostService {
+            HostServiceSection(model: service) {
+                // 有新版時:說明怎麼在主機上更新(#198;太舊不能從 app 管理的主機只有這個入口,能管理的也可以照指令自己更新)。
+                if let row = hosts.rows.first(where: { $0.id == id }), row.hostServiceUpdate != nil, row.hostServiceUpdateCommands != nil {
+                    NavigationLink(value: HostRoute.hostServiceUpdate(id)) {
+                        Label("How to Update the Host Service", systemImage: "arrow.up.circle")
+                    }
+                    .accessibilityIdentifier("hosts.update.\(id.uuidString)")
                 }
-                .accessibilityIdentifier("hosts.tool.loginShell")
+                if let devices = models.pairedDevices {
+                    PairedDevicesDisclosure(model: devices)
+                }
             }
-        } header: {
-            Text("This Host")
-                .foregroundStyle(.secondaryText)
+        }
+    }
+
+    // MARK: - 移除主機
+
+    private func removeSection(_ hostID: UUID) -> some View {
+        Section {
+            Button("Remove Host", role: .destructive) { flow.requestDeletion(of: hostID, name: overview.name) }
+                .destructiveListAction()
+                .frame(maxWidth: .infinity)
+                .accessibilityIdentifier("hosts.delete")
+                .confirmationDialog(
+                    Text("Remove “\(flow.pendingDeletion?.name ?? "")” from This Device?"),
+                    isPresented: Binding { flow.pendingDeletion != nil } set: { if !$0 { flow.cancelDeletion() } },
+                    titleVisibility: .visible, presenting: flow.pendingDeletion
+                ) { request in
+                    Button("Remove Host", role: .destructive) { confirmRemoval(request) }
+                        .accessibilityIdentifier("hosts.delete.confirm")
+                    Button("Cancel", role: .cancel) { flow.cancelDeletion() }
+                } message: { _ in
+                    Text("This only removes the host from Purrdr. The host itself and the agents on it aren’t affected. Anything Purrdr added for this device on the host is put back.")
+                }
         }
     }
 
@@ -249,15 +196,28 @@ struct HostOverviewView: View {
     }
 }
 
-/// 「通知種類」的摘要文字(「需要你、完成」);名稱用後台清單給的。
-@MainActor
-enum PushKinds {
-    static func summary(_ push: HostPush) -> String {
-        let context = PushKindContext(installsViaHostService: push.installsViaHostService, hostServiceVersion: push.hostServiceVersion)
-        let titles = push.model.kindChoices(context: context)
-            .filter { push.model.kinds.contains($0.kind) }
-            .map(\.title)
-        return ListFormatter.localizedString(byJoining: titles)
+/// 「已配對裝置」展開列(主機服務區裡,#291、#742):展開才列出裝置,標題帶台數。
+struct PairedDevicesDisclosure: View {
+    let model: PairedDevicesModel
+    @State private var isExpanded = false
+
+    var body: some View {
+        DisclosureGroup(isExpanded: $isExpanded) {
+            PairedDevicesRows(model: model)
+        } label: {
+            LabeledContent("Paired Devices") {
+                if case .loaded(let records) = model.state { Text("\(records.count)") }
+            }
+            .accessibilityIdentifier("hosts.pairedDevices")
+        }
+        .task { await model.load() }
+    }
+}
+
+extension MemberModel.Phase {
+    var isSignedIn: Bool {
+        if case .signedIn = self { return true }
+        return false
     }
 }
 

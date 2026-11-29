@@ -61,22 +61,20 @@ struct PlusFeatureLinks {
     var destination: (PlusFeature) -> AnyView
 }
 
-/// Plus 功能列推入的頁面:通知(逐台主機開關)、主機同步、通知裝置。帳號頁與從頂層開的付費牆共用。
+/// Plus 功能列推入的頁面:主機同步、通知裝置。帳號頁與從頂層開的付費牆共用。
+/// 通知列只顯示狀態、不推頁:通知在主機 tab 的主機首頁設定(#742)。
 struct PlusFeatureDestination: View {
     let feature: PlusFeature
     let member: MemberModel
     let plus: SubscriptionModel?
-    let pushes: [HostPush]
     let pushDevices: PushDevicesModel?
     let hostSync: HostSyncModel?
-    let hosts: HostsModel?
     let canRename: Bool
 
     var body: some View {
         switch feature {
         case .notifications:
-            // 已在付費牆上,所以通知頁裡「需要 Plus」的入口不另外開。
-            AccountNotificationsView(pushes: pushes, hosts: hosts)
+            EmptyView()
         case .hostSync:
             if let hostSync {
                 List {

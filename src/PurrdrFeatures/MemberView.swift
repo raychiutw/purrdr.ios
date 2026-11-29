@@ -305,8 +305,6 @@ struct AccountView: View {
     /// 在訂閱說明頁選了「繼續刪除會員」:等頁面退回帳號頁後才跳確認(同時退頁與跳 alert 會被 SwiftUI 吞掉)。
     @State private var continuedDeletion = false
     @State private var showingPlus = false
-    /// 程式要開通知頁時用(「全部開啟」、Purrdr Plus 頁點通知);點列本身走 NavigationLink。
-    @State private var showingNotifications = false
     @State private var managingSubscription = false
     @State private var offeringFeatureSetup = false
     /// 點了鎖定的功能列:說明原因與下一步。
@@ -331,8 +329,8 @@ struct AccountView: View {
                 deviceCount: pushDevices.flatMap { $0.hasLoaded ? $0.devices.count : nil }),
             destination: { feature in
                 AnyView(PlusFeatureDestination(
-                    feature: feature, member: model, plus: plus, pushes: pushes, pushDevices: pushDevices,
-                    hostSync: hostSync, hosts: hosts, canRename: account.hasPlus))
+                    feature: feature, member: model, plus: plus, pushDevices: pushDevices,
+                    hostSync: hostSync, canRename: account.hasPlus))
             })
     }
 
@@ -379,11 +377,6 @@ struct AccountView: View {
                 }
                 plusSection(plus: plus)
                 featureSections(plus: plus)
-            } else if signedInMember != nil {
-                // Purrdr Plus 關閉(#676):沒有 Plus 卡與功能區,通知照常(只要登入)。
-                Section {
-                    notificationsLink
-                }
             }
             if signedInMember != nil, let pushDevices {
                 // 訂閱到期也顯示：仍可遠端關閉遺失的裝置。
@@ -450,7 +443,6 @@ struct AccountView: View {
         .appGroupedList()
         .accessibilityIdentifier("sheet.account")
         .disabled(model.isWorking)
-        .navigationDestination(isPresented: $showingNotifications) { notificationsPage }
         .navigationDestination(isPresented: $showingPlus) {
             if let plus {
                 PlusView(model: plus, member: model, features: plusFeatures)
@@ -500,7 +492,7 @@ struct AccountView: View {
             Button("Turn On All") { turnOnAll() }
                 .accessibilityIdentifier("account.turnOnAll")
         } message: {
-            Text("Turn on notifications and host sync now? You can change them later.")
+            Text("Turn on host sync now? You can change it later. Notifications are turned on per host in the Hosts tab.")
         }
         .navigationDestination(isPresented: $showingDeletionSubscription) {
             if let deletionSubscription {
@@ -574,24 +566,8 @@ struct AccountView: View {
         }
     }
 
-    private var notificationsPage: some View {
-        AccountNotificationsView(pushes: pushes, hosts: hosts)
-    }
-
-    /// 通知列(#675:登入就能用,不要求 Plus)。
-    private var notificationsLink: some View {
-        NavigationLink {
-            notificationsPage
-        } label: {
-            LabeledContent("Notifications") {
-                Text(verbatim: plusFeatures.status.value(for: .notifications) ?? "")
-            }
-        }
-        .accessibilityIdentifier("account.notifications")
-    }
-
-    /// 「Plus 功能」區(設計稿第 27 組):主機同步與通知併在同一區。
-    /// 有 Plus:主機同步是開關、通知推入逐台主機的開關頁;沒有:鎖定列(文字對比 ≥ 4.5:1,列仍可點並說明原因)。
+    /// 「Plus 功能」區(設計稿第 27 組):主機同步。通知在主機 tab 的主機首頁設定(#742),帳號頁只留「通知裝置」。
+    /// 有 Plus:主機同步是開關;沒有:鎖定列(文字對比 ≥ 4.5:1,列仍可點並說明原因)。
     @ViewBuilder
     private func featureSections(plus: SubscriptionModel) -> some View {
         if account.hasPlus {
@@ -599,7 +575,6 @@ struct AccountView: View {
                 if let hostSync {
                     HostSyncRows(model: hostSync, plus: plus, member: model)
                 }
-                notificationsLink
             } header: {
                 Text("Plus Features")
                     .foregroundStyle(.secondaryText)
@@ -612,7 +587,6 @@ struct AccountView: View {
         } else if signedInMember != nil {
             Section {
                 lockedRow(.hostSync, symbol: "arrow.triangle.2.circlepath", title: "Host Sync", identifier: "account.locked.hostSync")
-                notificationsLink
             } header: {
                 Text("Plus Features")
                     .foregroundStyle(.secondaryText)
@@ -637,20 +611,9 @@ struct AccountView: View {
         }
     }
 
-    /// 開通後的「全部開啟」:同步直接開;只有一台能開通知的主機時直接開(仍經安裝確認),否則捲到「通知」讓使用者挑。
+    /// 開通後的「全部開啟」:主機同步直接開。通知在主機 tab 的主機首頁各台開(#742),這裡不處理。
     private func turnOnAll() {
         Task { await hostSync?.setEnabled(true) }
-        let supported = pushes.filter { $0.support == .supported }
-        if supported.count == 1, let only = supported.first {
-            // 確認對話框在通知頁上:先推入頁面,等轉場結束再請求。
-            showingNotifications = true
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(600))
-                await only.model.requestOn()
-            }
-        } else {
-            showingNotifications = true
-        }
     }
 }
 

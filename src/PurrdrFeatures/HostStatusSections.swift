@@ -8,10 +8,10 @@ final class HostStatusModels {
     let hostService: HostServiceStatusModel?
     let pairedDevices: PairedDevicesModel?
 
-    /// - Parameter removeHost: 已配對裝置「這支裝置」那列開移除主機的確認。
-    init(connection: any HostConnection, hostName: String = "", removeHost: (@MainActor () -> Void)?) {
+    /// 移除主機只剩首頁最底的入口(#742),已配對裝置不再帶移除動作。
+    init(connection: any HostConnection, hostName: String = "") {
         hostService = (connection as? any HostConnection & HostServiceManaging).map { HostServiceStatusModel(connection: $0) }
-        pairedDevices = (connection as? any PairedDevicesManaging).map { PairedDevicesModel(host: $0, hostName: hostName, removeHost: removeHost) }
+        pairedDevices = (connection as? any PairedDevicesManaging).map { PairedDevicesModel(host: $0, hostName: hostName) }
     }
 
     /// 下拉重新整理:兩個都重讀。
