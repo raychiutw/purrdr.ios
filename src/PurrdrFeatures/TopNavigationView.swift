@@ -50,7 +50,6 @@ public struct TopNavigationView: View {
         // 冷啟動時 `onOpenURL` 早於任何 `.task`:測試連結的開關要在建立 model 時就設好,不能等環境值的 `.task` 才同步(#723)。
         navigation.allowsTestingLinks = allowsTestingLinks
         navigation.offersPlus = plus != nil
-        navigation.observeDemoExit(of: hosts)
         _navigation = State(initialValue: navigation)
         _actions = State(initialValue: RootActions(navigation: navigation, hosts: hosts))
         _badge = State(initialValue: NeedsYouBadge(merged: hosts.agentList))
@@ -134,6 +133,7 @@ public struct TopNavigationView: View {
                 }
             }
             // 第一次開啟 app:開出歡迎頁(#34)。
+            .task { navigation.observeDemoExit(of: hosts) }
             .task { if let welcome { navigation.launched(welcome: welcome) } }
             .onAppear { MainWindowRegistry.shared.navigation = navigation }
             // 冷啟動與從背景回來的深層連結都會走到這裡。

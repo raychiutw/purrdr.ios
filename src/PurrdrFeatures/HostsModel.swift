@@ -880,12 +880,24 @@ public final class HostsModel {
         Task { for disconnect in disconnectors { await disconnect() } }
     }
 
-    private var demoExitObservers: [@MainActor () -> Void] = []
+    /// 不是畫面要觀察的狀態:放進 `@Observable` 追蹤會讓註冊動作觸發 SwiftUI 重算。
+    @ObservationIgnored
+    private var demoExitObservers: [ObjectIdentifier: DemoExitObserver] = [:]
+
+    private struct DemoExitObserver {
+        weak var owner: AnyObject?
+        let action: @MainActor () -> Void
+    }
 
     /// 註冊 Demo 結束時的回呼(每個視窗的導覽狀態一個;結束 Demo 的任何路徑都會呼叫,含 Demo 中儲存自己的主機)。
-    public func addDemoExitObserver(_ observer: @escaping @MainActor () -> Void) {
-        demoExitObservers.append(observer)
+    /// 以 `owner` 身分去重(同一個 owner 再註冊是取代),owner 釋放後自動清掉,所以重複呼叫不會累積。
+    public func addDemoExitObserver(owner: AnyObject, _ action: @escaping @MainActor () -> Void) {
+        demoExitObservers = demoExitObservers.filter { $0.value.owner != nil }
+        demoExitObservers[ObjectIdentifier(owner)] = DemoExitObserver(owner: owner, action: action)
     }
+
+    /// 目前還活著的 Demo 結束回呼數(測試用)。
+    package var demoExitObserverCount: Int { demoExitObservers.values.filter { $0.owner != nil }.count }
 
     /// 結束 Demo 模式:範例資料清掉(聊天、送出的訊息、離線佇列),真實主機回來並還原進入前的選取。
     @discardableResult
@@ -900,7 +912,7 @@ public final class HostsModel {
         if let current = restored?.currentHost, agentList.hostLabel(of: current) != nil { agentList.currentHost = current }
         // 結束後補上 Demo 期間沒做的推播註冊。
         Task { await refreshPushRegistrations() }
-        for observer in demoExitObservers { observer() }
+        for observer in demoExitObservers.values where observer.owner != nil { observer.action() }
         return demoExitDestination
     }
 

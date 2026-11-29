@@ -2,6 +2,8 @@ import Foundation
 import PurrdrAgentFeatures
 import PurrdrFeatures
 import PurrdrTestSupport
+import Observation
+import Synchronization
 import Testing
 
 /// 第一次開啟的歡迎頁(#34;HIG Onboarding:短、可跳過，跳過後不再出現但在設定找得到)。
@@ -103,6 +105,24 @@ struct WelcomeTests {
         #expect(!hosts.isDemoMode)
         #expect(navigation.selectedChat == nil)
         #expect(navigation.chatsPath.isEmpty)
+    }
+
+    @Test("重複註冊 Demo 結束回呼不累積,註冊也不改被觀察的狀態(View.init 每次重算都會呼叫)")
+    func demoExitObserverDoesNotAccumulateOrInvalidate() {
+        let hosts = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
+        let navigation = TopNavigationModel()
+        let invalidations = Mutex(0)
+        withObservationTracking { _ = hosts.hosts; _ = hosts.isDemoMode; _ = hosts.demoExitDestination; _ = hosts.demoExitObserverCount } onChange: { invalidations.withLock { $0 += 1 } }
+
+        for _ in 0..<50 { navigation.observeDemoExit(of: hosts) }
+
+        #expect(hosts.demoExitObserverCount == 1)
+        #expect(invalidations.withLock { $0 } == 0)
+        var other: TopNavigationModel? = TopNavigationModel()
+        other?.observeDemoExit(of: hosts)
+        #expect(hosts.demoExitObserverCount == 2)
+        other = nil
+        #expect(hosts.demoExitObserverCount == 1)
     }
 
     @Test("歡迎頁的「新增主機」收起歡迎頁、選主機 tab 並直接進新增主機引導")
