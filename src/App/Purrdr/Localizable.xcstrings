@@ -6,17 +6,6 @@
       "shouldTranslate" : false,
       "localizations" : {}
     },
-    "%@ Pull down to try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 下拉即可重試。"
-          }
-        }
-      }
-    },
     "%@ Tap the switch to try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24,17 +13,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 點開關重試。"
-          }
-        }
-      }
-    },
-    "%@ can’t show plan usage. Choose another host." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 無法顯示方案用量。請改選別台主機。"
           }
         }
       }
@@ -2739,17 +2717,6 @@
         }
       }
     },
-    "Check and Show" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "檢查並顯示"
-          }
-        }
-      }
-    },
     "Check that the address is the one the outside world uses, and that your router lets connections reach that computer." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2900,17 +2867,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請先選擇你自己的主機。範例主機無法傳送通知。"
-          }
-        }
-      }
-    },
-    "Claude Code Usage" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude Code 用量"
           }
         }
       }
@@ -3465,28 +3421,6 @@
         }
       }
     },
-    "Context %lld%% left" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Context %lld%% 剩餘"
-          }
-        }
-      }
-    },
-    "Context %lld%% used" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Context %lld%% 已用"
-          }
-        }
-      }
-    },
     "Continue" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3725,17 +3659,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法變更這台主機要送的通知:%@"
-          }
-        }
-      }
-    },
-    "Couldn’t check %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法查詢 %@"
           }
         }
       }
@@ -4588,17 +4511,6 @@
         }
       }
     },
-    "Data from %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@的資料"
-          }
-        }
-      }
-    },
     "Day" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5090,17 +5002,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "投入程度"
-          }
-        }
-      }
-    },
-    "Enable Usage Display" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "啟用用量顯示"
           }
         }
       }
@@ -7816,17 +7717,6 @@
         }
       }
     },
-    "No Agents are turned on" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "還沒有開啟任何 Agent"
-          }
-        }
-      }
-    },
     "No Agents are turned on for this host. Open the Hosts tab, then Agent, to turn one on." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8894,17 +8784,6 @@
         }
       }
     },
-    "Open the Hosts tab, then Agent, to turn one on." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "到「主機」分頁的「Agent」開啟。"
-          }
-        }
-      }
-    },
     "Opening files isn’t available for this host yet." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9488,28 +9367,6 @@
         }
       }
     },
-    "Plan Usage (Last Data · %@)" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用量(最後讀到的資料 · %@)"
-          }
-        }
-      }
-    },
-    "Plan Usage Options" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "方案用量選項"
-          }
-        }
-      }
-    },
     "Plan Usage · %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9517,17 +9374,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用量 · %@"
-          }
-        }
-      }
-    },
-    "Plan Usage · %@ · %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用量 · %@ · %@"
           }
         }
       }
@@ -9551,17 +9397,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個 Agent 沒有方案用量。"
-          }
-        }
-      }
-    },
-    "Plan usage isn’t available for this connection method" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這種連線方式不支援方案用量"
           }
         }
       }
@@ -10895,17 +10730,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "執行中"
-          }
-        }
-      }
-    },
-    "Running high" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用量偏高"
           }
         }
       }
@@ -15346,6 +15170,17 @@
         }
       }
     },
+    "Turn On Usage Display" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟用量顯示"
+          }
+        }
+      }
+    },
     "Turn on host sync now? You can change it later. Notifications are turned on per host in the Hosts tab." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15925,6 +15760,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用量顯示"
+          }
+        }
+      }
+    },
+    "Usage Options" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用量選項"
           }
         }
       }

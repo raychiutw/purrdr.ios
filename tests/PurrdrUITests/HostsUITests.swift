@@ -11,23 +11,6 @@ final class HostsUITests: XCTestCase {
         XCTContext.runActivity(named: name) { _ in body() }
     }
 
-    /// 元素自己與裡面所有元素的 label 與 value(選單列的目前選項可能在子元素上)。
-    @MainActor
-    private func texts(of element: XCUIElement) -> String {
-        ([element] + element.descendants(matching: .any).allElementsBoundByIndex)
-            .flatMap { [$0.label, ($0.value as? String) ?? ""] }
-            .joined(separator: " ")
-    }
-
-    @MainActor
-    private func openPlanUsage(_ app: XCUIApplication) {
-        // 用量擷取的啟用與還原只有一個入口:主機首頁›用量›Claude Code 用量(#742);已存主機的通道是 Demo 主機,用範例資料。
-        app.openHostsTab()
-        let item = app.buttons["usage.capture.claudeCode"]
-        XCTAssertTrue(app.scrollIntoView(item, search: .down, limit: 10, timeout: 5), "首頁的用量區沒有「Claude Code 用量」")
-        item.tap()
-    }
-
     @MainActor
     private func openHosts(_ app: XCUIApplication) {
         app.openHostsTab()
@@ -116,20 +99,14 @@ final class HostsUITests: XCTestCase {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost])
         openHosts(app)
 
-        // 方案用量(#177):同意 → 兩個用量週期 → 切換剩餘 → 關閉還原(原 PlanUsageUITests)。
+        // 方案用量(#177、#743):在主機首頁的用量區同意 → 兩張圓環卡 → 關閉還原,全程不離開主機首頁。
         step("方案用量") {
             XCTAssertFalse(app.buttons["claudeUsage.show"].exists, "Agent 列表還有方案用量")
-            openPlanUsage(app)
-
-            let host = app.element("planUsage.host")
-            XCTAssertTrue(host.waitUntilExists(timeout: 5), "沒有主機選單")
-            XCTAssertTrue(texts(of: host).contains("Studio Mac"), "主機選單不是 Studio Mac:\(texts(of: host))")
-            // Agent 攤開成勾選列(#313);已用／剩餘在設定 tab(#393),這裡沒有。
-            XCTAssertTrue(app.buttons["Claude Code"].isSelected, "Agent 不是 Claude Code")
-            XCTAssertFalse(app.element("planUsage.display").exists, "方案用量畫面還有顯示方式選項")
-
-            let consent = app.buttons["planUsage.consent"]
-            XCTAssertTrue(consent.waitUntilExists(timeout: 10), "沒有請使用者同意")
+            XCTAssertFalse(app.element("planUsage.host").exists, "不該有單獨的用量頁")
+            // 已存主機的通道是 Demo 主機,用範例資料。Agent 選擇在用量區:預設 Claude Code。
+            let consent = app.buttons["usage.enable.claudeCode"]
+            XCTAssertTrue(app.scrollIntoView(consent, search: .down, limit: 10, timeout: 10), "用量區沒有請使用者開啟用量顯示")
+            XCTAssertFalse(app.element("planUsage.display").exists, "用量區還有顯示方式選項")
             consent.tap()
             let alert = app.alerts.firstMatch
             XCTAssertTrue(alert.waitUntilExists(timeout: 5), "沒有詢問同意")
@@ -138,18 +115,23 @@ final class HostsUITests: XCTestCase {
             XCTAssertTrue(message.contains("demo"), "沒說明以哪個使用者:\(message)")
             alert.buttons["Change Settings"].tap()
 
-            let fiveHour = app.element("planUsage.period.fiveHour")
-            XCTAssertTrue(fiveHour.waitUntilExists(timeout: 10), "沒有 5 小時用量週期")
+            let fiveHour = app.element("usage.card.claudeCode.fiveHour")
+            XCTAssertTrue(app.scrollIntoView(fiveHour, search: .both, limit: 10, timeout: 10), "沒有 5 小時圓環卡")
             XCTAssertTrue(fiveHour.label.contains("38% used"), "5 小時預設不是已用比例(#420):\(fiveHour.label)")
             XCTAssertTrue(fiveHour.label.contains("Resets"), "5 小時沒有重置時間:\(fiveHour.label)")
-            let week = app.element("planUsage.period.week")
+            let week = app.element("usage.card.claudeCode.week")
+            XCTAssertTrue(week.waitUntilExists(timeout: 5), "沒有 7 天圓環卡")
             XCTAssertTrue(week.label.contains("61% used"), "每週預設不是已用比例(#420):\(week.label)")
+            XCTAssertTrue(app.element("hosts.status").exists || app.element("hosts.advanced").exists || app.buttons["hosts.delete"].exists, "同意後離開了主機首頁")
 
-            // 「改成剩餘」要退回第一層再開帳號與設定,返回轉場不穩定,這段移出本測試(目前沒有其他測試涵蓋,另開票補)。
-
-            app.element("planUsage.menu").tap()
-            app.buttons["Turn Off Claude Plan Usage"].tap()
-            XCTAssertTrue(app.buttons["planUsage.consent"].waitUntilExists(timeout: 10), "關閉後沒有回到請使用者同意")
+            // 關閉並還原:低頻動作收在用量區的「用量選項」展開列。
+            let options = app.element("usage.options")
+            XCTAssertTrue(app.scrollIntoView(options, search: .down, limit: 10, timeout: 5), "用量區沒有用量選項")
+            options.tap()
+            let turnOff = app.element("usage.turnOff")
+            XCTAssertTrue(app.scrollIntoView(turnOff, search: .down, limit: 6, timeout: 5), "用量選項裡沒有關閉")
+            turnOff.tap()
+            XCTAssertTrue(app.scrollIntoView(app.buttons["usage.enable.claudeCode"], search: .both, limit: 10, timeout: 10), "關閉後沒有回到請使用者開啟")
         }
     }
 

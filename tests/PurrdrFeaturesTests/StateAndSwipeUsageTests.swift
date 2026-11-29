@@ -50,9 +50,9 @@ struct StateAndSwipeUsageTests {
 
     // MARK: - 空狀態與載入
 
-    @Test("空狀態用系統 ContentUnavailableView:通知裝置、流量沒資料、帳號通知沒有主機、新增聊天沒有 Agent、方案用量說明")
+    @Test("空狀態用系統 ContentUnavailableView:通知裝置、流量沒資料、帳號通知沒有主機、新增聊天沒有 Agent")
     func emptyStatesUseContentUnavailableView() throws {
-        for name in ["PushDevicesSection.swift", "DataUsageView.swift", "AccountEntryViews.swift", "NewChatView.swift", "PlanUsageView.swift"] {
+        for name in ["PushDevicesSection.swift", "DataUsageView.swift", "AccountEntryViews.swift", "NewChatView.swift"] {
             #expect(try SourceScan.file(name).contains("ContentUnavailableView"), "\(name) 的空狀態不是系統空狀態")
         }
         let push = try SourceScan.file("PushDevicesSection.swift")
@@ -60,9 +60,6 @@ struct StateAndSwipeUsageTests {
         #expect(push.all.chainRoot(of: empty) == "ContentUnavailableView", "通知裝置的空狀態識別碼要掛在系統空狀態上")
         let usage = try SourceScan.file("DataUsageView.swift")
         #expect(!usage.contains(#""*Nothing is counted yet*""#), "流量沒資料不再只寫在註腳")
-        let planUsage = try SourceScan.file("PlanUsageView.swift")
-        let message = try #require(planUsage.declaration("struct", "PlanUsageMessage"))
-        #expect(message.contains("ContentUnavailableView"), "PlanUsageMessage 不要自己畫圖示加文字")
     }
 
     @Test("整頁第一次載入用骨架,不是整頁轉圈:裝置清單、Git 變更")
@@ -124,8 +121,8 @@ struct StateAndSwipeUsageTests {
     @Test("原本自拼的錯誤列已換成 ErrorLabel")
     func formerInlineErrorsAreErrorLabels() throws {
         let expected = [
-            "CodexLauncherSection.swift", "PermissionModeSection.swift", "UsageSectionView.swift", "HostPushSection.swift",
-            "PlanUsageView.swift", "PushDevicesSection.swift", "HostOverviewView.swift",
+            "CodexLauncherSection.swift", "PermissionModeSection.swift", "HostUsageSection.swift", "HostPushSection.swift",
+            "PushDevicesSection.swift", "HostOverviewView.swift",
         ]
         for name in expected {
             #expect(try SourceScan.file(name).contains("ErrorLabel("), "\(name) 的頁內錯誤不是 ErrorLabel")

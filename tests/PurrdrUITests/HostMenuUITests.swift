@@ -145,16 +145,45 @@ final class HostMenuUITests: XCTestCase {
         }
     }
 
-    /// 用量擷取只有一個入口:首頁›用量›Claude Code 用量(第 2 階)。
+    /// 用量(#743),XXXL:主機首頁的用量區直接是圓環卡(週期與重置時間不被截斷),沒有單獨的「用量」頁與入口;
+    /// 有多個 Agent 時在原處切換;開啟用量顯示就地完成,同意後仍在主機首頁、圓環卡原地出現。
     @MainActor
-    func testUsageCaptureHasOneEntryAtXXXL() {
+    func testUsageRingCardsInPlaceAtXXXL() {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost], contentSize: Self.xxxl)
         app.openHostsTab()
-        let capture = app.buttons["usage.capture.claudeCode"]
-        XCTAssertTrue(app.scrollIntoView(capture, search: .down, limit: 10, timeout: 5), "用量區沒有「Claude Code 用量」")
+        let enable = app.buttons["usage.enable.claudeCode"]
+        XCTAssertTrue(app.scrollIntoView(enable, search: .down, limit: 10, timeout: 5), "用量區沒有「開啟用量顯示」")
+        XCTAssertFalse(app.buttons["usage.capture.claudeCode"].exists, "首頁還有單獨用量頁的入口")
         XCTAssertFalse(app.buttons["hosts.settings.usageCapture"].exists, "舊的用量擷取入口還在")
-        capture.tap()
-        XCTAssertTrue(app.element("planUsage.host").waitUntilExists(timeout: 5), "沒有開出用量擷取頁")
+
+        step("多個 Agent:Agent 選擇在用量區,切到 Codex 就是它的圓環卡") {
+            XCTAssertTrue(app.element("usage.agent").exists, "有多個 Agent 時用量區沒有 Agent 選擇")
+            app.buttons["Codex"].firstMatch.tap()
+            let card = app.element("usage.card.codex.fiveHour")
+            XCTAssertTrue(app.scrollIntoView(card, search: .both, limit: 10, timeout: 10), "Codex 沒有 5 小時圓環卡")
+            XCTAssertTrue(card.label.hasPrefix("Codex, 5 Hours, "), "圓環卡的 VoiceOver 句子不對:\(card.label)")
+            XCTAssertTrue(card.label.contains("used"), "圓環卡沒有寫已用:\(card.label)")
+            XCTAssertTrue(card.label.contains("Resets"), "圓環卡沒有重置時間:\(card.label)")
+            XCTAssertLessThanOrEqual(card.frame.maxX, app.frame.maxX, "XXXL 時圓環卡超出螢幕")
+            XCTAssertGreaterThanOrEqual(card.frame.minX, app.frame.minX, "XXXL 時圓環卡超出螢幕")
+            XCTAssertTrue(app.element("usage.card.codex.week").waitUntilExists(timeout: 5), "Codex 沒有 7 天圓環卡")
+            XCTAssertLessThan(card.frame.minY, app.element("usage.card.codex.week").frame.minY, "5 小時要排在 7 天前面")
+        }
+
+        step("開啟用量顯示:就地同意,仍在主機首頁,圓環卡原地出現") {
+            app.buttons["Claude Code"].firstMatch.tap()
+            XCTAssertTrue(app.scrollIntoView(enable, search: .both, limit: 10, timeout: 10), "切回 Claude Code 沒有「開啟用量顯示」")
+            enable.tap()
+            let alert = app.alerts.firstMatch
+            XCTAssertTrue(alert.waitUntilExists(timeout: 5), "沒有詢問同意")
+            alert.buttons["Change Settings"].tap()
+            let card = app.element("usage.card.claudeCode.fiveHour")
+            XCTAssertTrue(app.scrollIntoView(card, search: .both, limit: 10, timeout: 10), "同意後沒有 Claude Code 的圓環卡")
+            XCTAssertTrue(card.label.contains("38% used"), "5 小時預設不是已用比例:\(card.label)")
+            XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 5) || app.buttons["hosts.delete"].exists || app.element("hosts.advanced").exists,
+                          "同意後離開了主機首頁")
+            XCTAssertFalse(app.navigationBars["Plan Usage"].exists, "同意後被帶到單獨的用量頁")
+        }
     }
 
     /// 帳號與設定沒有主機通知的開關、種類與測試通知,只留帳號層級的「通知裝置」。

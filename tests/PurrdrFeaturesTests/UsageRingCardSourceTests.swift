@@ -1,0 +1,59 @@
+import Foundation
+import Testing
+
+/// 用量圓環卡(#743)的原始碼守門:單獨的「用量」頁與到它的導覽已消失,主機頁用量區與聊天面板共用同一個圓環卡。
+@Suite("用量圓環卡用法")
+struct UsageRingCardSourceTests {
+    /// 已移除的畫面型別與識別碼:任何檔案都不該再宣告或引用。
+    static let removed = [
+        "PlanUsageView", "PlanUsageScreen", "PlanUsageRingView", "UsageSectionView", "UsageSectionContainer", "UsageBarRow",
+        "usageCapture",
+    ]
+
+    @Test("單獨的用量頁、頁面導覽與舊的用量條已消失")
+    func standaloneUsagePageIsGone() {
+        let files = SourceScan.files(.features)
+        #expect(files.count > 50)
+        for file in files {
+            for name in Self.removed {
+                #expect(!file.contains(name), "\(file.name) 還有 \(name)")
+            }
+            #expect(!file.contains(#""usage.capture.claudeCode""#), "\(file.name) 還有用量頁入口")
+            #expect(!file.contains(#""Claude Code Usage""#), "\(file.name) 還有「Claude Code 用量」入口")
+            #expect(!file.contains(#""planUsage.host""#), "\(file.name) 還有用量頁的主機選單")
+        }
+        #expect(!files.contains { $0.name == "PlanUsageView.swift" })
+    }
+
+    @Test("沒有任何 sheet 或推入的頁面是方案用量頁")
+    func noUsageDestination() throws {
+        let navigation = try SourceScan.file("TopNavigationModel.swift")
+        #expect(!navigation.contains("planUsage"), "導覽還有方案用量頁")
+        // 主機首頁推進去的頁面只有 HostRoute 的幾種,沒有任何一種是用量。
+        let route = try #require(try SourceScan.file("HostListFlow.swift").declaration("enum", "HostRoute"))
+        #expect(!route.contains("*sage*"), "HostRoute 還有用量頁")
+        let overview = try SourceScan.file("HostOverviewView.swift")
+        #expect(!overview.contains("*sage*Screen"), "主機首頁還有用量頁")
+    }
+
+    @Test("主機頁用量區與聊天面板都用同一個圓環卡")
+    func bothSurfacesUseRingCard() throws {
+        #expect(try SourceScan.file("HostUsageSection.swift").contains("UsageRingCard("))
+        #expect(try SourceScan.file("ConversationUsageViews.swift").contains("UsageRingCard("))
+    }
+
+    @Test("主機頁用量區在原處開啟用量顯示:不導向其他頁")
+    func enablesInPlace() throws {
+        let section = try SourceScan.file("HostUsageSection.swift")
+        #expect(!section.contains("NavigationLink"))
+        #expect(section.contains("requestConsent"))
+        #expect(section.contains(#""usage.enable.\(model.agent.planUsageKey)""#))
+    }
+
+    @Test("圓環卡不截斷:文字可折行,寬度有上限(iPad 不拉成超寬)")
+    func cardLayoutRules() throws {
+        let card = try #require(try SourceScan.file("UsageRingCard.swift").declaration("struct", "UsageRingCard"))
+        #expect(!card.contains(".lineLimit("), "圓環卡文字不要設行數上限")
+        #expect(card.contains(".frame(maxWidth:"))
+    }
+}

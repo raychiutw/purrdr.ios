@@ -466,8 +466,14 @@ final class DailySmokeUITests: XCTestCase {
             // 兩台主機同時存在時選取中的不一定是 Studio Mac(連不上的 Build Box 沒有用量):明確選 Studio Mac。
             app.selectHostOnHostsTab("Studio Mac")
             XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 10), "沒有連線狀態")
-            XCTAssertTrue(app.element("usage.enable.claudeCode").waitUntilExists(timeout: 10), "主機 tab 的用量區沒有「啟用用量顯示」(#389)")
-            XCTAssertTrue(app.element("usage.row.codex.fiveHour").waitUntilExists(timeout: 10), "主機 tab 的用量區沒有 Codex 5 小時")
+            // 用量(#743):用量區直接是圓環卡,沒有單獨的用量頁;多個 Agent 時在用量區切換,預設 Claude Code(還沒開啟用量顯示)。
+            XCTAssertTrue(app.element("usage.enable.claudeCode").waitUntilExists(timeout: 10), "主機 tab 的用量區沒有「開啟用量顯示」(#389)")
+            XCTAssertFalse(app.buttons["usage.capture.claudeCode"].exists, "首頁還有單獨用量頁的入口(#743)")
+            XCTAssertTrue(app.element("usage.agent").exists, "有多個 Agent 時用量區沒有 Agent 選擇")
+            app.buttons["Codex"].firstMatch.tap()
+            let codexCard = app.element("usage.card.codex.fiveHour")
+            XCTAssertTrue(app.scrollIntoView(codexCard, search: .both, limit: 10, timeout: 10), "主機 tab 的用量區沒有 Codex 5 小時圓環卡")
+            XCTAssertTrue(codexCard.label.contains("Resets"), "圓環卡沒有重置時間:\(codexCard.label)")
             // 沒有 Plus 也能用通知(#675):不再鎖定;沒登入帳號時通知區是「需要登入帳號」(#742)。
             XCTAssertFalse(app.buttons["hosts.tool.notifications.locked"].exists, "通知不再需要 Plus,不該鎖定")
             XCTAssertTrue(app.scrollIntoView(app.buttons["hosts.notifications.signIn"], search: .down, limit: 10, timeout: 5), "沒登入時通知區沒有「需要登入帳號」")
@@ -481,7 +487,9 @@ final class DailySmokeUITests: XCTestCase {
             // 等開關位置穩定再點,並以 value 確認真的關掉(#716)。
             XCTAssertTrue(codex.setSwitch(to: "0"), "Codex 開關沒有關掉")
             XCTAssertTrue(app.scrollIntoView(app.element("usage.enable.claudeCode"), search: .up, limit: 12, timeout: 5), "Claude 用量被一起關掉了")
-            XCTAssertFalse(app.element("usage.row.codex.fiveHour").waitUntilExists(timeout: 2), "關掉 Codex 後用量區還列著它")
+            XCTAssertFalse(app.element("usage.card.codex.fiveHour").waitUntilExists(timeout: 2), "關掉 Codex 後用量區還列著它")
+            // Demo 主機偵測得到 Antigravity,所以選擇裡還有 Claude Code 與它;關掉的 Codex 不在選擇裡。
+            XCTAssertTrue(app.buttons["Codex"].waitUntilGone(timeout: 5), "關掉 Codex 後 Agent 選擇還列著它")
         }
         step("主機首頁(#742):進階展開、連線設定是第 2 階、移除主機只有最底一個入口") {
             let advanced = app.element("hosts.advanced")

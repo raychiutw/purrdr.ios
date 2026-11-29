@@ -38,20 +38,21 @@ struct PushRouteEventTests {
         #expect(model.open(route, pairings: pairings) == .chat(ChatRoute(host: .host(HostsModelTests.studio.id), paneID: "w1:p1")))
     }
 
-    @Test("方案用量快用完:開方案用量頁並帶 Agent;配對不認得也能開")
-    func usageAlertOpensPlanUsage() {
+    @Test("方案用量快用完(#743):開那台主機的主機頁,用量圓環卡在首頁;配對不認得時退到選取中的已存主機")
+    func usageAlertOpensHostPage() {
         let (model, pairings) = makeModel()
         let userInfo: [AnyHashable: Any] = ["pairing": Self.paired, "event": "usage_alert", "agent": "claude", "threshold": 80]
         let route = PushRoute(userInfo: userInfo)!
         #expect(route.agent == "claude")
-        #expect(model.open(route, pairings: pairings) == .planUsage(agent: .claude))
-        #expect(model.open(route, pairings: InMemoryPushPairingStore()) == .planUsage(agent: .claude))
+        #expect(model.open(route, pairings: pairings) == .hostPage(HostsModelTests.studio.id))
+        // 配對不認得:選取中主機是已存主機時開它的頁,否則只開 app。
+        #expect(model.open(route, pairings: InMemoryPushPairingStore()) == (model.selection == .host(HostsModelTests.studio.id) ? .hostPage(HostsModelTests.studio.id) : nil))
     }
 
-    @Test("方案用量快用完:Agent 缺少時開頁但不指定 Agent")
+    @Test("方案用量快用完:Agent 缺少時照樣開主機頁")
     func usageAlertWithoutAgent() {
         let (model, pairings) = makeModel()
-        #expect(model.open(PushRoute(keyHash: Self.paired, paneID: nil, event: "usage_alert"), pairings: pairings) == .planUsage(agent: nil))
+        #expect(model.open(PushRoute(keyHash: Self.paired, paneID: nil, event: "usage_alert"), pairings: pairings) == .hostPage(HostsModelTests.studio.id))
     }
 
     @Test("主機離線與已恢復:開那台主機的主機頁", arguments: ["host_offline", "host_recovered"])

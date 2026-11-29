@@ -803,11 +803,14 @@ public final class HostsModel {
         if route.event == PushRoute.testEvent { return nil }
         // 每日上限是會員層級(不分主機),配對已不認得也要能開帳號頁。
         if route.event == PushRoute.dailyLimitEvent { return .accountNotifications }
-        // 方案用量是帳號層級的資料來源選擇,配對不認得也能開頁(Agent 認不得就不預選)。
+        // 方案用量(#743 起沒有單獨的用量頁):開那台主機的主機頁,用量圓環卡就在首頁的用量區。
+        // 配對不認得(主機已移除)時退到選取中的已存主機;都沒有就只開 app。
         if route.event == PushRoute.usageAlertEvent {
-            let agent = route.agent.map { AgentID(herdrName: $0.lowercased()) }
-            if case .other = agent { return .planUsage(agent: nil) }
-            return .planUsage(agent: agent)
+            if let hostID = pairings.host(forKeyHash: route.keyHash), let id = UUID(uuidString: hostID), hosts.contains(where: { $0.id == id }) {
+                return .hostPage(id)
+            }
+            if case .host(let id) = selection, hosts.contains(where: { $0.id == id }) { return .hostPage(id) }
+            return nil
         }
         guard let hostID = pairings.host(forKeyHash: route.keyHash), let id = UUID(uuidString: hostID),
               hosts.contains(where: { $0.id == id }) else { return nil }
@@ -1181,8 +1184,6 @@ public enum PushDestination: Equatable, Sendable {
     case hostEditor(UUID)
     /// 每日通知上限通知(#675):開帳號頁(「通知」區塊有今日用量);由畫面開帳號 sheet。
     case accountNotifications
-    /// 方案用量快用完(#707):開方案用量頁,`agent` 有值就預選它。
-    case planUsage(agent: AgentID?)
     /// 主機離線／已恢復(#707):開那台主機的主機頁(主機 tab 推入該主機)。
     case hostPage(UUID)
 }

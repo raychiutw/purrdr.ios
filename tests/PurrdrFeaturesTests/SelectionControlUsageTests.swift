@@ -7,8 +7,7 @@ import Testing
 struct SelectionControlUsageTests {
     /// 每個檔案可以有幾個不是 `.inline` 的 Picker(例外)。
     static let nonInlinePickerAllowance = [
-        // 方案用量的主機選擇、左上角的主機篩選(主機數量沒有上限)。
-        "PlanUsageView.swift": 1,
+        // 左上角的主機篩選(主機數量沒有上限)。
         "TopNavigationView.swift": 1,
     ]
     /// 可以把 Picker 放在選單裡的檔案：主機篩選與主機挑選鈕,以及左上角 Agents／Spaces 切換鈕的長按選單(#391,SpacesListView)。
@@ -52,6 +51,5 @@ struct SelectionControlUsageTests {
         #expect(check("A.swift", "Menu {\n Picker(\"x\", selection: $s) { }.pickerStyle(.inline)\n}") == 1)
         #expect(check("HostPickerViews.swift", "Menu {\n Picker(\"x\", selection: $s) { }.pickerStyle(.inline)\n}") == 0)
         #expect(check("A.swift", "hostPicker(x)\nlet photosPicker = 1") == 0)
-        #expect(check("PlanUsageView.swift", "Picker(\"x\", selection: $s) { }") == 0)
     }
 }
