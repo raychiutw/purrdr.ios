@@ -225,9 +225,14 @@ public final class TopNavigationModel {
 
     /// 結束 Demo 的所有路徑(退出膠囊、帳號開關、Demo 中儲存自己的主機)都要清聊天選取與路徑:
     /// 訂閱主機的結束事件,不依賴呼叫端記得走 `endDemoMode`。
+    /// 在 view 的 `.task` 註冊(不可放 init:init 會隨 body 重跑);重複呼叫只註冊一次。
     public func observeDemoExit(of hosts: HostsModel) {
+        guard !observesDemoExit else { return }
+        observesDemoExit = true
         hosts.addDemoExitObserver { [weak self] in self?.resetChats() }
     }
+
+    @ObservationIgnored private var observesDemoExit = false
 
     /// 回到聊天 tab 的列表(關掉範例或真實主機的聊天,選取清掉)。
     private func resetChats() {

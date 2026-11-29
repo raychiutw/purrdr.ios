@@ -105,6 +105,19 @@ struct WelcomeTests {
         #expect(navigation.chatsPath.isEmpty)
     }
 
+    @Test("註冊結束 Demo 的觀察者不會讓正在追蹤 HostsModel 的畫面失效(否則在 body 註冊會無限重繪、卡死主執行緒)")
+    func registeringDemoExitObserverDoesNotInvalidateObservers() {
+        let hosts = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
+        let invalidations = Counter()
+        withObservationTracking {
+            hosts.addDemoExitObserver {}
+        } onChange: {
+            invalidations.value += 1
+        }
+        hosts.addDemoExitObserver {}
+        #expect(invalidations.value == 0)
+    }
+
     @Test("歡迎頁的「新增主機」收起歡迎頁、選主機 tab 並直接進新增主機引導")
     func addHostOpensHosts() {
         let navigation = TopNavigationModel()
@@ -117,3 +130,5 @@ struct WelcomeTests {
         #expect(navigation.pendingAddHost)
     }
 }
+
+private final class Counter: @unchecked Sendable { var value = 0 }

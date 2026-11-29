@@ -880,7 +880,8 @@ public final class HostsModel {
         Task { for disconnect in disconnectors { await disconnect() } }
     }
 
-    private var demoExitObservers: [@MainActor () -> Void] = []
+    /// 不參與觀察:在 view 的 body/init 內註冊時,寫入若被追蹤會讓畫面失效而無限重繪。
+    @ObservationIgnored private var demoExitObservers: [@MainActor () -> Void] = []
 
     /// 註冊 Demo 結束時的回呼(每個視窗的導覽狀態一個;結束 Demo 的任何路徑都會呼叫,含 Demo 中儲存自己的主機)。
     public func addDemoExitObserver(_ observer: @escaping @MainActor () -> Void) {
