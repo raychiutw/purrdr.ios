@@ -134,20 +134,14 @@ public final class HostsModel {
     private let hostIcons: any HostIconStore
     /// 已存主機的圖示(從 `hostIcons` 讀出)。是 observable 狀態：改了圖示，依賴它的畫面(主機清單、主機鈕)重新計算。
     private var icons: [UUID: HostIcon] = [:]
-    /// 這支裝置還沒有裝置權杖的 HTTPS 主機(主機清單標示要配對)。
-    private var unpairedHostIDs: Set<UUID> = []
-    /// 以唯讀權杖配對的 HTTPS 主機(`refreshOverviewFacts` 讀到的,#392)。
-    private var readOnlyHostIDs: Set<UUID> = []
+    /// 每台已存主機一份的狀態(配對,#669);成員建立時交給 `HostMember`,存檔重建成員時沿用,刪除主機才丟掉。
+    private var hostStates: [UUID: HostState] = [:]
     /// 主機服務的更新提示(#198)。
     private let hostServiceUpdates: HostServiceUpdates
-    /// HTTPS 主機回報的主機服務版本(`checkHostServiceVersions` 讀到的)。
     /// 模型目錄的第二層(公開目錄);`nil`(UI 測試)不連網路。
     private let publicModelCatalog: (any PublicModelCatalogFetching)?
-    private var hostServiceVersions: [UUID: String] = [:]
     /// 最新的主機服務版本(`checkHostServiceVersions` 從 `hostServiceUpdates.releases` 取得;取不到是 `nil`,#362)。
     private var latestHostServiceVersion: String?
-    /// 使用者關閉了更新提示的版本(從 `hostServiceUpdates` 的存放處讀出，observable)。
-    private var dismissedHostServiceUpdates: [UUID: String] = [:]
     /// 三種連線方式的 adapter(#563):能力組、連線重用、流量計量與刪除收尾都在這裡。
     private var sshAdapter: SSHHostAdapter!
     private var httpsAdapter: HTTPSHostAdapter!
@@ -225,7 +219,12 @@ public final class HostsModel {
         self.credentials = credentials
         self.hostService = hostService
         self.hostServiceUpdates = hostServiceUpdates
-        dismissedHostServiceUpdates = hostServiceUpdates.store.dismissedVersions()
+        // 使用者關閉過的更新提示(存在這支裝置):先讀進各主機的狀態。
+        hostStates = hostServiceUpdates.store.dismissedVersions().mapValues { version in
+            let state = HostState()
+            state.dismissUpdate(version)
+            return state
+        }
         self.conversationCache = conversationCache
         self.preferences = preferences
         self.hostIcons = hostIcons
@@ -324,7 +323,7 @@ public final class HostsModel {
             guard let configuration = hosts.first(where: { $0.id == id }) else { return nil }
             if usesHostService(configuration) {
                 // HTTPS 主機經主機服務讀(0.12.0 起,#392);還沒配對或不是真的主機服務連線(UI 測試)沒有來源。
-                guard AgentHostCapabilities.resolve(agent, over: .https).planUsage, !unpairedHostIDs.contains(id), !configuration.needsReconfirmation,
+                guard AgentHostCapabilities.resolve(agent, over: .https).planUsage, canConnect(configuration),
                     let connection = httpsAdapter.capabilities(for: configuration).hostServiceConnection.value
                 else { return nil }
                 return .hostService(
@@ -363,7 +362,7 @@ public final class HostsModel {
             status = .demo
         } else if configuration?.needsReconfirmation == true {
             status = .needsReconfirmation
-        } else if let id, unpairedHostIDs.contains(id) {
+        } else if let id, !state(for: id).isPaired {
             status = .needsPairing
         } else {
             switch list?.phase ?? .loading {
@@ -372,14 +371,15 @@ public final class HostsModel {
             case .loaded:
                 if let herdrVersion, Self.isTooOld(herdr: herdrVersion) {
                     status = .herdrTooOld(version: herdrVersion)
-                } else if let id, readOnlyHostIDs.contains(id) {
+                } else if let id, state(for: id).readOnly.isReadOnly {
                     status = .readOnly
                 } else {
                     status = .online
                 }
             }
         }
-        let pairedHostService = usesHostService && status != .needsPairing && status != .needsReconfirmation
+        let isReady = status != .needsPairing && status != .needsReconfirmation
+        let pairedHostService = usesHostService && isReady
         let hasUsageSource: Bool = switch status {
         case .demo, .needsPairing, .needsReconfirmation, .herdrTooOld: false
         case .connecting, .online, .readOnly, .offline: true
@@ -388,8 +388,8 @@ public final class HostsModel {
             host: selected, name: name(of: selected), icon: icon(of: selected), status: status, connection: method,
             herdrVersion: herdrVersion, address: configuration.flatMap { usesHostService ? adapter(for: $0).addressDescription(of: $0) : nil },
             showsUsage: hasUsageSource, showsHostService: pairedHostService,
-            showsLoginShell: (configuration?.supportsLoginShell ?? true) && status != .needsPairing && status != .needsReconfirmation,
-            canShare: configuration != nil, hasHostSettings: configuration != nil && status != .needsPairing && status != .needsReconfirmation,
+            showsLoginShell: (configuration?.supportsLoginShell ?? true) && isReady,
+            canShare: configuration != nil, hasHostSettings: configuration != nil && isReady,
             isSaved: configuration != nil)
     }
 
@@ -403,13 +403,13 @@ public final class HostsModel {
     public func refreshOverviewFacts() async {
         // 主機 tab 出現時(列表多半已讀到快照),補上還沒設定過的主機的 Agent 設定(#477)。
         for host in hosts where host.enabledAgents == nil { await initializeAgentSettings(for: host.id, isNewHost: false) }
-        guard let host = selectedHost, usesHostService(host), !unpairedHostIDs.contains(host.id), !host.needsReconfirmation,
+        guard let host = selectedHost, usesHostService(host), canConnect(host),
             let connection = hostStatusConnection(for: host.id)
         else { return }
         if let readOnly = try? await connection.isReadOnlyDevice() {
-            if readOnly { readOnlyHostIDs.insert(host.id) } else { readOnlyHostIDs.remove(host.id) }
+            ensureState(for: host.id).readOnly.replace(isReadOnly: readOnly)
         }
-        if let version = try? await connection.hostServiceVersion() { hostServiceVersions[host.id] = version }
+        if let version = try? await connection.hostServiceVersion() { ensureState(for: host.id).setHostServiceVersion(version) }
     }
 
     /// 沒有任何主機可看(沒有已存主機、也還沒進入範例主機):檔案與主機 tab 顯示空狀態。
@@ -419,8 +419,8 @@ public final class HostsModel {
     /// 也是新增聊天能不能選既有 Workspace 的條件。HTTPS 主機要主機服務 0.15.0 起(`tab.create`);
     /// 已知版本不足時不提供,還不知道版本(還沒連上)時先提供,送出時版本不足會說明要更新主機服務。
     public func supportsNewChatInWorkspace(_ host: HostSelection) -> Bool {
-        guard usesHostService(host), case .host(let id) = host, let installed = hostServiceVersions[id] else { return true }
-        return HostServiceFeature.tabCreate.isAvailable(onHostServiceVersion: installed)
+        guard usesHostService(host), case .host(let id) = host else { return true }
+        return state(for: id).supports(.tabCreate)
     }
 
     /// 已啟用的範例主機(#394)加上符合條件的已存主機(主機挑選鈕與方案用量的主機選單)。
@@ -482,9 +482,9 @@ public final class HostsModel {
             let subtitle = adapter(for: host).addressDescription(of: host)
             return HostRow(
                 id: host.id, title: host.name, subtitle: subtitle, session: host.ssh?.herdr.session,
-                isSelected: selection == .host(host.id), icon: icon(for: host.id), needsPairing: unpairedHostIDs.contains(host.id), needsReconfirmation: host.needsReconfirmation,
-                hostServiceVersion: hostServiceVersions[host.id], hostServiceUpdate: update,
-                hostServiceUpdateCommands: update.flatMap { _ in hostServiceVersions[host.id].map(HostServiceUpdates.commands(installed:)) })
+                isSelected: selection == .host(host.id), icon: icon(for: host.id), needsPairing: !state(for: host.id).isPaired, needsReconfirmation: host.needsReconfirmation,
+                hostServiceVersion: state(for: host.id).hostServiceVersion, hostServiceUpdate: update,
+                hostServiceUpdateCommands: update.flatMap { _ in state(for: host.id).hostServiceVersion.map(HostServiceUpdates.commands(installed:)) })
         }
     }
 
@@ -492,35 +492,35 @@ public final class HostsModel {
     /// 沒有已配對的 HTTPS 主機時不查最新版本。最新版本這次取不到時沿用上次取到的。
     public func checkHostServiceVersions() async {
         let targets = hosts.compactMap { host -> (UUID, any HostConnection)? in
-            guard !unpairedHostIDs.contains(host.id), !host.needsReconfirmation, let connection = httpsAdapter.connection(for: host) else { return nil }
+            guard canConnect(host), let connection = httpsAdapter.connection(for: host) else { return nil }
             return (host.id, connection)
         }
         guard !targets.isEmpty else { return }
         // 與讀主機版本同時查：GitHub 慢或被擋時不拖住主機版本(推播區塊也靠它判斷功能)。
         async let latest = hostServiceUpdates.releases.latestVersion()
         for (id, connection) in targets {
-            if let version = try? await connection.hostServiceVersion() { hostServiceVersions[id] = version }
+            if let version = try? await connection.hostServiceVersion() { ensureState(for: id).setHostServiceVersion(version) }
         }
         if let latest = await latest { latestHostServiceVersion = latest }
     }
 
     /// 主機編輯頁的主機服務與已配對裝置區塊(#290、#291)用的連線：已配對的 HTTPS 主機才有。
     public func hostStatusConnection(for id: UUID) -> (any HostConnection)? {
-        guard let host = hosts.first(where: { $0.id == id }), !unpairedHostIDs.contains(id), !host.needsReconfirmation else { return nil }
+        guard let host = hosts.first(where: { $0.id == id }), canConnect(host) else { return nil }
         return httpsAdapter.connection(for: host)
     }
 
     /// 不再提示這台主機更新到目前提示的版本(有更新的 Release 時再提示)。
     public func dismissHostServiceUpdate(for id: UUID) {
         guard let offered = hostServiceUpdate(for: id) else { return }
-        dismissedHostServiceUpdates[id] = offered
+        ensureState(for: id).dismissUpdate(offered)
         hostServiceUpdates.store.setDismissedVersion(offered, for: id)
     }
 
     private func hostServiceUpdate(for id: UUID) -> String? {
-        guard let installed = hostServiceVersions[id],
+        guard let installed = state(for: id).hostServiceVersion,
             let offered = HostServiceUpdates.offeredVersion(installed: installed, latest: latestHostServiceVersion),
-            dismissedHostServiceUpdates[id] != offered
+            state(for: id).dismissedUpdate != offered
         else { return nil }
         return offered
     }
@@ -760,8 +760,7 @@ public final class HostsModel {
         preferences.removeAll(for: .host(id))
         hostIcons.setIcon(nil, for: id)
         try? FileManager.default.removeItem(at: AgentFileLoads.defaultDownloadDirectory.appending(path: id.uuidString, directoryHint: .isDirectory))
-        hostServiceVersions[id] = nil
-        dismissedHostServiceUpdates[id] = nil
+        hostStates[id] = nil
         hostServiceUpdates.store.setDismissedVersion(nil, for: id)
         if selection == .host(id) { select(validSelection(nil)) } else { rebuildMembers() }
         await conversationCache.removeAll(chatKeyPrefix: HostScopedConversationCache.prefix(scope: HostSelection.host(id).storedValue))
@@ -914,9 +913,28 @@ public final class HostsModel {
     /// 重算哪些 HTTPS 主機在這支裝置沒有裝置權杖(讀 Keychain,所以不在每次畫列表時做)。
     private func refreshPairing() {
         let tokens = hostService.tokens
-        unpairedHostIDs = Set(hosts.filter { host in
-            adapter(for: host).traits.usesHostService && (try? tokens.deviceToken(for: host.id)) == nil
-        }.map(\.id))
+        for host in hosts {
+            let unpaired = adapter(for: host).traits.usesHostService && (try? tokens.deviceToken(for: host.id)) == nil
+            ensureState(for: host.id).setPaired(!unpaired)
+        }
+    }
+
+    /// 這台主機的狀態;還沒建立(不是已存主機、或還沒讀進清單)時是預設值:已配對、沒有版本、沒有唯讀。
+    private func state(for id: UUID) -> HostState {
+        hostStates[id] ?? HostState()
+    }
+
+    /// 取得(沒有就建立)這台已存主機的狀態。只在改狀態與建成員時呼叫,不在畫面計算裡。
+    private func ensureState(for id: UUID) -> HostState {
+        if let existing = hostStates[id] { return existing }
+        let created = HostState()
+        hostStates[id] = created
+        return created
+    }
+
+    /// 「已配對、不需重新確認」:能用這台主機的連線讀取狀態與用量的唯一判斷(#669)。
+    private func canConnect(_ host: HostConfiguration) -> Bool {
+        state(for: host.id).isPaired && !host.needsReconfirmation
     }
 
     private func sortedHosts() throws -> [HostConfiguration] {
@@ -929,7 +947,7 @@ public final class HostsModel {
         case .host(let id)? where hosts.contains(where: { $0.id == id }): return .host(id)
         default:
             // 還沒配對的 HTTPS 主機連不上，有其他主機時不預設選它。
-            let preferred = hosts.first { !unpairedHostIDs.contains($0.id) } ?? hosts.first
+            let preferred = hosts.first { state(for: $0.id).isPaired } ?? hosts.first
             return preferred.map { .host($0.id) } ?? .demo
         }
     }
@@ -937,12 +955,12 @@ public final class HostsModel {
     private func pushSupport(of host: HostSelection) -> HostPushSupport {
         guard case .host(let id) = host, let configuration = hosts.first(where: { $0.id == id }) else { return .demoHost }
         // 沒有裝置權杖連不上主機服務：先說明要配對(#295),配對後才看得到能不能裝。
-        guard !unpairedHostIDs.contains(id) else { return .needsPairing }
+        guard state(for: id).isPaired else { return .needsPairing }
         guard !configuration.needsReconfirmation else { return .unsupported }
         guard members[host]?.push.isAvailable == true else { return .unsupported }
         // 版本還不知道(還沒連上)時先當可開：開啟時主機服務太舊會說明要更新。
-        guard usesHostService(configuration), let installed = hostServiceVersions[id],
-              !HostServiceFeature.pushPlugin.isAvailable(onHostServiceVersion: installed)
+        let hostState = state(for: id)
+        guard usesHostService(configuration), let installed = hostState.hostServiceVersion, !hostState.supports(.pushPlugin)
         else { return .supported }
         return .needsHostService(
             version: HostServiceFeature.pushPlugin.minimumVersion.description, update: HostServiceUpdates.commands(installed: installed))
@@ -950,7 +968,7 @@ public final class HostsModel {
 
     private func hostServiceVersion(of host: HostSelection) -> HostServiceVersion? {
         guard case .host(let id) = host else { return nil }
-        return hostServiceVersions[id].flatMap(HostServiceVersion.init)
+        return state(for: id).parsedHostServiceVersion
     }
 
     private func usesHostService(_ host: HostSelection) -> Bool {
@@ -986,6 +1004,7 @@ public final class HostsModel {
     /// 依列表上的主機重建成員;已有的成員沿用(連線、列、草稿不重建)。
     private func rebuildMembers() {
         let wanted = listedHosts
+        for host in hosts { _ = ensureState(for: host.id) }
         members = members.filter { wanted.contains($0.key) }
         for host in wanted where members[host] == nil { members[host] = makeMember(host) }
         let sources = wanted.compactMap { host in
@@ -1044,7 +1063,7 @@ public final class HostsModel {
             : adapter(for: configuration).capabilities(for: configuration)
         return HostMember(
             host: host, hostID: configuration.id.uuidString, capabilities: capabilities,
-            preferences: preferences.store(for: host), push: pushService, environment: memberEnvironment)
+            preferences: preferences.store(for: host), push: pushService, environment: memberEnvironment, state: state(for: configuration.id))
     }
 
     /// 連線方式 → adapter:全 app 唯一依連線方式分派的地方。

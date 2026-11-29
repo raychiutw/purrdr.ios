@@ -310,7 +310,8 @@ public final class ConversationModel {
     /// 這支裝置配對成唯讀(HTTPS):不能送 prompt、回答或中斷。
     public var isReadOnly: Bool { readOnlyState.isReadOnly }
     /// 唯讀的唯一切換入口:輪詢、回答被拒、送出被拒都經 `readOnlyState.observe(_:)`。
-    private var readOnlyState = ReadOnlyDeviceState()
+    /// 與主機總頁共用同一份(`HostState`,#669);沒有注入時是這個聊天自己的。
+    private let readOnlyState: ReadOnlyDeviceTracker
 
     // MARK: 附件(F7、#286、#474;邏輯在 `ComposerAttachments`,#562)
 
@@ -729,8 +730,10 @@ public final class ConversationModel {
         sendStages: SendStages = SendStages(),
         links: HostLinks = HostLinks(),
         modelCatalog: (any ModelCatalogProviding)? = nil,
-        sleep: @escaping Sleep = Sleeping.task
+        sleep: @escaping Sleep = Sleeping.task,
+        readOnlyDevice: ReadOnlyDeviceTracker = ReadOnlyDeviceTracker()
     ) {
+        self.readOnlyState = readOnlyDevice
         self.modelCatalogProvider = modelCatalog
         self.updates = updates
         composerAttachments = ComposerAttachments(dependencies: images, drafts: drafts, chatKey: paneID)
