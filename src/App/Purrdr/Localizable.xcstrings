@@ -12098,6 +12098,28 @@
         }
       }
     },
+    "Sync your hosts between your devices" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在你的裝置之間同步主機"
+          }
+        }
+      }
+    },
+    "Sync your hosts between your devices. Turn it on in the Hosts tab." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在你的裝置之間同步主機。到「主機」分頁開啟。"
+          }
+        }
+      }
+    },
     "Syncing…" : {
       "extractionState" : "manual",
       "localizations" : {

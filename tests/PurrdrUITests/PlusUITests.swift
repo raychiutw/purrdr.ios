@@ -72,6 +72,13 @@ final class PlusUITests: XCTestCase {
         app.scrollIntoView(benefits, search: .up)
         XCTAssertTrue(benefits.waitUntilExists(timeout: 15), "沒有每期內容(\(size))")
         XCTAssertTrue(benefits.label.contains("agent needs you"), benefits.label)
+        // 主機同步是 Plus 的付費功能,付費牆要如實列出(App Store 3.1.2);只是說明,不是按鈕或開關。
+        let hostSync = app.descendants(matching: .any)["plus.feature.hostSync"].firstMatch
+        app.scrollIntoView(hostSync, search: .down)
+        XCTAssertTrue(hostSync.exists, "付費牆沒有主機同步說明(\(size))")
+        XCTAssertTrue(hostSync.label.contains("Sync your hosts between your devices"), hostSync.label)
+        XCTAssertFalse(hostSync.label.contains("Turn it on"), "未訂閱不該說到主機分頁開啟:\(hostSync.label)")
+        XCTAssertFalse(hostSync.buttons.firstMatch.exists || app.switches["plus.feature.hostSync"].exists, "主機同步說明列不該可操作(\(size))")
 
         let monthly = app.descendants(matching: .any)[Self.monthly].firstMatch
         app.scrollIntoView(monthly, search: .down)
@@ -111,13 +118,20 @@ final class PlusUITests: XCTestCase {
 
         XCTAssertTrue(app.buttons["plus.manage"].waitUntilExists(timeout: 15), "沒有管理訂閱")
         XCTAssertTrue(app.staticTexts["plus.summary"].exists)
-        for feature in ["notifications", "devices"] {
+        for feature in ["notifications", "hostSync", "devices"] {
             let row = app.descendants(matching: .any)["plus.feature.\(feature)"].firstMatch
             app.scrollIntoView(row, search: .down)
             XCTAssertTrue(row.exists, "沒有 \(feature) 功能列")
         }
         let notifications = app.descendants(matching: .any)["plus.feature.notifications"].firstMatch
         XCTAssertTrue(notifications.label.contains("Off"), "還沒開通知時列尾該是關閉:\(notifications.label)")
+        // 主機同步是純說明列:已訂閱說明到主機分頁開啟,沒有列尾狀態,點了不推入任何頁面、也沒有開關。
+        let hostSync = app.descendants(matching: .any)["plus.feature.hostSync"].firstMatch
+        XCTAssertTrue(hostSync.label.contains("Turn it on in the Hosts tab"), "已訂閱的主機同步說明不對:\(hostSync.label)")
+        XCTAssertFalse(app.switches["settings.hostSync"].exists || app.switches["hosts.sync"].exists, "Plus 頁不該有主機同步開關")
+        hostSync.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["plus.list"].firstMatch.waitUntilExists(timeout: 2), "點主機同步說明列不該離開 Plus 頁")
+        XCTAssertFalse(app.descendants(matching: .any)["sheet.account"].firstMatch.exists, "點主機同步說明列不該開帳號 sheet")
         // 直接開 Plus 頁(沒先開過帳號頁)列尾也要有通知裝置數:頁面自己讀清單。
         let devices = app.descendants(matching: .any)["plus.feature.devices"].firstMatch
         let devicesCount = NSPredicate(format: "label CONTAINS 'device'")
