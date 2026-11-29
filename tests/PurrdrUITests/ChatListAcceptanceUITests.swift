@@ -7,6 +7,8 @@ final class ChatListAcceptanceUITests: XCTestCase {
     /// 大字級讓對話超出一個畫面。不用 AX5:AX5 時「You should know」卡與輸入列佔掉約 625pt,
     /// 可見的訊息區只剩約 130pt,圖片列根本滑不進畫面(測的是列高穩定,不是 AX5 的版面)。
     private static let largeText = "UICTContentSizeCategoryXXXL"
+    /// 這段 Demo 對話只有四則訊息:#739 移除標題後多了版面,XXXL 一個畫面就放得下、捲不動,圖片列捲出畫面要用 AX 字級(Accessibility L)才超出一個畫面。
+    private static let accessibilityText = "UICTContentSizeCategoryAccessibilityL"
     /// 最後一則文字框與列底緣的差(座標四捨五入與文字行距)。
     private static let landingTolerance: CGFloat = 4
 
@@ -59,11 +61,11 @@ final class ChatListAcceptanceUITests: XCTestCase {
 
     // MARK: - 3. 圖片捲出再捲回,列高不變
 
-    /// 大字級讓對話超出一個畫面;使用者送出的圖片縮圖與所在訊息捲出畫面再捲回,高度與寬度要一樣。
+    /// AX 字級讓對話超出一個畫面;使用者送出的圖片縮圖與所在訊息捲出畫面再捲回,高度與寬度要一樣。
     @MainActor
     func testImageRowHeightIsStableAfterScrollingAwayAndBack() {
         let app = XCUIApplication.launchUITestingConversation(
-            paneID: "w1:p1", flags: [.demoSentImages], contentSize: Self.largeText)
+            paneID: "w1:p1", flags: [.demoSentImages], contentSize: Self.accessibilityText)
         let list = app.conversationList
         XCTAssertTrue(list.waitUntilExists(timeout: 10), "對話沒有開啟")
         let thumbnail = app.element("conversation.sentImage.thumbnail")
@@ -77,8 +79,14 @@ final class ChatListAcceptanceUITests: XCTestCase {
         // 往下捲到縮圖整個離開可見範圍。
         var gone = false
         for _ in 0..<8 where !gone {
-            list.swipeUp()
-            let range = app.visibleConversationRange(of: list)
+            // 畫面幾乎被這一列蓋滿:`swipeUp()` 從列表中央起手會落在圖片列上不捲動,改用 press-drag(與 revealInConversation 相同)。
+            var range = app.visibleConversationRange(of: list)
+            let height = range.upperBound - range.lowerBound
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let x = list.frame.minX + 20  // 訊息泡泡在右側,從左緣空白處起手
+            origin.withOffset(CGVector(dx: x, dy: range.lowerBound + height * 0.85))
+                .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: x, dy: range.lowerBound + height * 0.15)))
+            range = app.visibleConversationRange(of: list)
             gone = !thumbnail.exists || thumbnail.frame.maxY < range.lowerBound || thumbnail.frame.minY > range.upperBound
         }
         XCTAssertTrue(gone, "縮圖一直沒有捲出畫面(測試資料不夠長)")
