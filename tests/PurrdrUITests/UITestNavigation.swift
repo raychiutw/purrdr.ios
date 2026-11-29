@@ -113,6 +113,23 @@ extension XCUIElement {
         tap()
     }
 
+    /// 把開關切到指定值(`"1"`／`"0"`):等開關出現、可點且位置穩定後,點開關本身(內層的 UISwitch),
+    /// 再等 value 真的改變;點完 value 沒變(轉場收尾、列在資料重整時被重建而吞掉這一點),
+    /// 以 value 為準再點,最多 `attempts` 次。已經是目標值就不點(不會把剛切好的又切回去)。
+    @MainActor
+    func setSwitch(to value: String, attempts: Int = 3, timeout: TimeInterval = 5) -> Bool {
+        guard waitUntilExistsAndSettled(timeout: timeout) else { return false }
+        for _ in 0..<attempts {
+            if (self.value as? String) == value { return true }
+            _ = waitUntilHittable(timeout: timeout)
+            waitUntilFrameStops()
+            let inner = switches.firstMatch
+            (inner.exists ? inner : self).tap()
+            if waitForValue(value, timeout: 2) { return true }
+        }
+        return (self.value as? String) == value
+    }
+
     /// 等 accessibility label 變成指定值。
     @MainActor
     func waitForLabel(_ label: String, timeout: TimeInterval) -> Bool {
