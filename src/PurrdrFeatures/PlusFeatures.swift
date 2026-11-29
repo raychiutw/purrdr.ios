@@ -3,6 +3,7 @@ import SwiftUI
 /// Purrdr Plus 包含的功能(#323):已訂閱頁逐項列出,點了到帳號頁對應設定。
 enum PlusFeature: String, CaseIterable, Identifiable {
     case notifications
+    case hostSync
     case devices
 
     var id: String { rawValue }
@@ -10,6 +11,7 @@ enum PlusFeature: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .notifications: "bell.badge"
+        case .hostSync: "arrow.triangle.2.circlepath"
         case .devices: "iphone"
         }
     }
@@ -17,16 +19,25 @@ enum PlusFeature: String, CaseIterable, Identifiable {
     var title: LocalizedStringKey {
         switch self {
         case .notifications: "Notifications"
+        case .hostSync: "Host Sync"
         case .devices: "Notification Devices"
         }
     }
 
-    var detail: LocalizedStringKey {
+    /// 說明文字;已訂閱的主機同步多一句去哪開啟。
+    func detail(subscribed: Bool) -> LocalizedStringKey {
         switch self {
         case .notifications: "Get notified when an agent needs you, finishes, or may be stuck"
+        case .hostSync:
+            subscribed
+                ? "Sync your hosts between your devices. Turn it on in the Hosts tab."
+                : "Sync your hosts between your devices"
         case .devices: "Rename or turn off the devices that get notifications"
         }
     }
+
+    /// 只有通知裝置能點進去;通知與主機同步只是說明(開關在主機分頁的主機首頁)。
+    var isInteractive: Bool { self == .devices }
 }
 
 /// 功能列尾的目前狀態,取自通知開啟的主機數與通知裝置數。
@@ -39,6 +50,8 @@ struct PlusFeatureStatus: Equatable {
         switch feature {
         case .notifications:
             notifyingHostCount == 0 ? String(localized: "Off") : String(localized: "\(notifyingHostCount) hosts")
+        case .hostSync:
+            nil
         case .devices:
             deviceCount.map { String(localized: "\($0) devices") }
         }
