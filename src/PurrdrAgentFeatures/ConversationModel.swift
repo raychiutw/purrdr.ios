@@ -513,6 +513,7 @@ public final class ConversationModel {
     private let clock: ConversationClock
     /// 點進聊天的步驟計時(#659);`nil` 時不量。
     private let timings: OperationTimingSink?
+    private let diagnosticEvents: DiagnosticEvents?
     /// 點進聊天(model 建立)的時間,算到第一次顯示可讀訊息。
     private let openedAt = ContinuousClock.now
     @ObservationIgnored private var openTiming = OpenTimingState()
@@ -689,6 +690,8 @@ public final class ConversationModel {
         public var awayStart: (@MainActor () -> Date?)?
         /// 點進聊天的步驟計時(#659);`nil` 時不量。
         public var operationTimings: OperationTimingSink?
+        /// 作答結果的診斷事件(#713):只記種類與代碼;`nil` 時不記。
+        public var diagnosticEvents: DiagnosticEvents?
         /// 點進聊天的讀取限額(#656):每次讀取當下問,由平台注入的網路類型決定;沒給時用保守值。
         public var readLimits: @MainActor () -> TranscriptReadLimits
 
@@ -698,8 +701,10 @@ public final class ConversationModel {
             agentSessionStatusReaders: [AgentID: any ClaudeSessionStatusReading] = [:],
             onTranscriptSkips: (@Sendable (TranscriptDialect, TranscriptSkips) -> Void)? = nil,
             onPromptDelivered: (@MainActor () -> Void)? = nil, awayStart: (@MainActor () -> Date?)? = nil,
-            operationTimings: OperationTimingSink? = nil, readLimits: @escaping @MainActor () -> TranscriptReadLimits = { .conservative }
+            operationTimings: OperationTimingSink? = nil, readLimits: @escaping @MainActor () -> TranscriptReadLimits = { .conservative },
+            diagnosticEvents: DiagnosticEvents? = nil
         ) {
+            self.diagnosticEvents = diagnosticEvents
             self.youShouldKnow = youShouldKnow
             self.agentFiles = agentFiles
             self.gitChanges = gitChanges
@@ -735,6 +740,7 @@ public final class ConversationModel {
         self.knownSessionID = knownSessionID
         self.knownTarget = knownTarget
         self.timings = links.operationTimings
+        self.diagnosticEvents = links.diagnosticEvents
         self.clock = clock
         feed = TranscriptFeed(
             reader: transcripts, cache: cache, chatKey: paneID, knownSessionID: knownSessionID, clock: clock,
@@ -1519,23 +1525,42 @@ public final class ConversationModel {
         if notice == .needsAnswer { notice = nil }
         haptics.play(.selection)
         let expectation = SendExpectation(session: boundSessionID ?? knownSessionID)
-        let result: AnswerFlow.SendResult
-        do {
+        let client = client
+        let paneID = paneID
+        let outcome = await Self.sendRacingDeadline(sleep: sleep) {
             for input in inputs {
                 switch input {
                 case .keys(let keys): try await client.sendKeys(paneID: paneID, keys: keys, expecting: expectation)
                 case .text(let text): try await client.sendText(paneID: paneID, text: text, expecting: expectation)
                 }
             }
-            result = .sent(lastEntryID: entries.last?.id, at: clock.now())
-        } catch {
-            switch error as? HostServiceError {
-            case .paneChanged?: result = .paneChanged
-            case .readOnlyDevice?: result = .readOnlyDevice
-            default: result = .failed
+        }
+        let follow: AnswerFlow.Follow
+        switch outcome {
+        case .timedOut:
+            // 重新連線時送出卡住(#713):不等連線層放棄,先說明可能沒送到、解鎖讓使用者重試。
+            guard let timedOut = mutateAnswerFlow({ $0.sendTimedOut(answer) }) else { return }
+            recordAnswer("send_timed_out")
+            follow = timedOut
+        case .sent, .failed:
+            let result: AnswerFlow.SendResult
+            if case .failed(let error) = outcome {
+                switch error as? HostServiceError {
+                case .paneChanged?: result = .paneChanged
+                case .readOnlyDevice?: result = .readOnlyDevice
+                default: result = .failed
+                }
+            } else {
+                result = .sent(lastEntryID: entries.last?.id, at: clock.now())
+            }
+            follow = mutateAnswerFlow { $0.finish(answer, result: result) }
+            switch result {
+            case .failed: recordAnswer("send_failed")
+            case .paneChanged: recordAnswer("question_changed")
+            case .readOnlyDevice: recordAnswer("read_only")
+            case .sent: break
             }
         }
-        let follow = mutateAnswerFlow { $0.finish(answer, result: result) }
         if let haptic = follow.haptic { haptics.play(haptic) }
         // 卡片改顯示唯讀說明,不另外提示。
         if follow.marksReadOnly { readOnlyState.observe(.answerRejected) }
@@ -1554,6 +1579,35 @@ public final class ConversationModel {
                 await self.poll()
             }
         }
+    }
+
+    /// 送出作答的按鍵,與 `AnswerFlow.sendDeadline` 競速(#713):先到的算數;逾時後送出的工作取消,
+    /// 但不等它結束(通道重撥中的請求不一定馬上放手)。
+    private static func sendRacingDeadline(
+        sleep: @escaping Sleep, _ work: @escaping @Sendable () async throws -> Void
+    ) async -> AnswerSendOutcome {
+        let race = AnswerSendRace()
+        return await withCheckedContinuation { continuation in
+            race.install(continuation)
+            let send = Task {
+                do {
+                    try await work()
+                    race.finish(.sent)
+                } catch {
+                    race.finish(.failed(error))
+                }
+            }
+            let timer = Task {
+                do { try await sleep(AnswerFlow.sendDeadline) } catch { return }
+                if race.finish(.timedOut) { send.cancel() }
+            }
+            race.onFinish { timer.cancel() }
+        }
+    }
+
+    /// 作答結果寫進操作記錄(#713):只有固定代碼。
+    private func recordAnswer(_ code: String, reason: String? = nil) {
+        diagnosticEvents?.record(.answer(code: code, reason: reason))
     }
 
     public func dismissAnswerNotice() { mutateAnswerFlow { $0.dismissNotice() } }
@@ -1641,6 +1695,11 @@ public final class ConversationModel {
     }
 
     private func apply(_ outcome: AnswerFlow.Outcome) {
+        switch outcome.result {
+        case .delivered(let evidence)?: recordAnswer("delivered", reason: evidence)
+        case .mayNotHaveArrived?: recordAnswer("may_not_have_arrived")
+        case nil: break
+        }
         if outcome.agentBlocked { agentStatus = .blocked }
         if let haptic = outcome.haptic { haptics.play(haptic) }
         // Agent 不再等回答:「請先回答」的提示收掉(只清這一種)。
@@ -2442,4 +2501,46 @@ extension ConversationModel: AgentControlSwitchingHost {
         }
         return false
     }
+}
+
+/// 作答送出與期限競速的單次結算(#713):第一個 `finish` 算數,之後的忽略。
+private final class AnswerSendRace: @unchecked Sendable {
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<AnswerSendOutcome, Never>?
+    private var done = false
+    private var finishers: [@Sendable () -> Void] = []
+
+    func install(_ continuation: CheckedContinuation<AnswerSendOutcome, Never>) {
+        lock.withLock { self.continuation = continuation }
+    }
+
+    func onFinish(_ action: @escaping @Sendable () -> Void) {
+        let runNow = lock.withLock { () -> Bool in
+            if done { return true }
+            finishers.append(action)
+            return false
+        }
+        if runNow { action() }
+    }
+
+    /// 回傳這次是不是第一個結算的。
+    @discardableResult
+    func finish(_ outcome: AnswerSendOutcome) -> Bool {
+        let (first, continuation, actions) = lock.withLock { () -> (Bool, CheckedContinuation<AnswerSendOutcome, Never>?, [@Sendable () -> Void]) in
+            guard !done else { return (false, nil, []) }
+            done = true
+            defer { self.continuation = nil; finishers = [] }
+            return (true, self.continuation, finishers)
+        }
+        guard first else { return false }
+        continuation?.resume(returning: outcome)
+        for action in actions { action() }
+        return true
+    }
+}
+
+private enum AnswerSendOutcome: Sendable {
+    case sent
+    case failed(any Error)
+    case timedOut
 }

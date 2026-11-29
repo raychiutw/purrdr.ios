@@ -48,6 +48,8 @@ public enum DiagnosticEvent: Sendable, Equatable {
     case foregroundDecision(backgroundSeconds: Int, redial: Bool)
     /// 會員流程結果碼(`code` 是固定代碼,`detail` 是後台回傳的動態內容)。
     case member(code: String, detail: String?)
+    /// 作答「需要你」的結果(#713):`code` 與 `reason` 都是固定代碼,不含題目、選項或文字。
+    case answer(code: String, reason: String?)
 
     /// Console 的 category(Console.app 以 subsystem `com.raychiu.purrdr` 篩選)。
     public var consoleCategory: String {
@@ -55,13 +57,14 @@ public enum DiagnosticEvent: Sendable, Equatable {
         case .connected(_, _, let transport), .dialFailed(_, _, _, _, let transport), .dropped(_, _, _, _, _, let transport): transport.rawValue
         case .networkChanged, .foregroundDecision: "hosts"
         case .member: "member"
+        case .answer: "answer"
         }
     }
 
     public var host: String? {
         switch self {
         case .connected(let host, _, _), .dialFailed(let host, _, _, _, _), .dropped(let host, _, _, _, _, _): host
-        case .networkChanged, .foregroundDecision, .member: nil
+        case .networkChanged, .foregroundDecision, .member, .answer: nil
         }
     }
 
@@ -74,13 +77,14 @@ public enum DiagnosticEvent: Sendable, Equatable {
         case .networkChanged(let count, _): "Network path changed: dropping \(count) host connection(s)"
         case .foregroundDecision(let seconds, let redial): "foreground after \(seconds)s: \(redial ? "redial" : "reuse")"
         case .member(let code, _): code
+        case .answer(let code, let reason): reason.map { "answer \(code): \($0)" } ?? "answer \(code)"
         }
     }
 
     /// 動態內容(Console 以 private 記錄)。
     public var consoleDetail: String? {
         switch self {
-        case .connected, .foregroundDecision: nil
+        case .connected, .foregroundDecision, .answer: nil
         case .dialFailed(_, _, _, let detail, _): detail
         case .dropped(_, _, _, _, let detail, _): detail
         case .networkChanged(_, let detail): detail
@@ -212,6 +216,8 @@ public final class DiagnosticEvents: Sendable {
             return DiagnosticEventRecord(at: at, category: category, code: "foreground", reason: redial ? "redial" : "reuse", value: seconds)
         case .member(let code, _):
             return DiagnosticEventRecord(at: at, category: category, code: code)
+        case .answer(let code, let reason):
+            return DiagnosticEventRecord(at: at, category: category, code: code, reason: reason)
         }
     }
 

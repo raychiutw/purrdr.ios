@@ -48,6 +48,8 @@ public struct AnswerFlow: Sendable, Equatable {
 
     /// 回答期限:max(12 秒, 3 × 輪詢間隔)(blocked 時每 2 秒輪詢;慢輪詢下好答案曾被判逾時,R-Q05)。
     public static let deadline: TimeInterval = max(12, 3 * 2)
+    /// 按鍵送出的期限(#713):通道重撥時送出會卡住,連線層要 20 秒才放棄;超過這個時間就先說明、讓使用者重試。
+    public static let sendDeadline: Duration = .seconds(8)
     /// 送達後下一題常緊接著出現:這些延遲後各多看一次(R-Q09)。
     public static let followUpPolls: [Duration] = [.milliseconds(400), .milliseconds(800)]
 
@@ -85,8 +87,17 @@ public struct AnswerFlow: Sendable, Equatable {
         public var promptGone = false
         /// 自訂回答因題目變了而結束,輸入框要換成這段文字。
         public var draft: String?
+        /// 作答結果(#713,診斷記錄用):判定已送達的依據,或期限到了仍在。
+        public var result: Result?
 
-        public init(agentBlocked: Bool = false, haptic: HapticFeedback? = nil, promptGone: Bool = false, draft: String? = nil) {
+        public enum Result: Sendable, Equatable {
+            /// 已送達;依據:`working`(Agent 進入工作中)、`prompt_changed`(畫面換成別的提示)、`prompt_gone`(畫面上已沒有提示)。
+            case delivered(evidence: String)
+            case mayNotHaveArrived
+        }
+
+        public init(agentBlocked: Bool = false, haptic: HapticFeedback? = nil, promptGone: Bool = false, draft: String? = nil, result: Result? = nil) {
+            self.result = result
             self.agentBlocked = agentBlocked
             self.haptic = haptic
             self.promptGone = promptGone
@@ -162,6 +173,7 @@ public struct AnswerFlow: Sendable, Equatable {
             if observation.isBlocked, prompt == nil, !isWithinStaleWindow { prompt = .unrecognized }
             if prompt != nil { outcome.agentBlocked = true }
             outcome.haptic = checkDeadline(observation.now)
+            if outcome.haptic != nil { outcome.result = .mayNotHaveArrived }
             return outcome
         }
         let parsed = parsedScreen
@@ -199,8 +211,10 @@ public struct AnswerFlow: Sendable, Equatable {
                 }
                 clearInFlight()
                 outcome.haptic = .success
+                outcome.result = .delivered(evidence: observation.isWorking ? "working" : next == nil ? "prompt_gone" : "prompt_changed")
             } else {
                 outcome.haptic = checkDeadline(observation.now)
+                if outcome.haptic != nil { outcome.result = .mayNotHaveArrived }
             }
         }
         if next?.signature != prompt?.signature || (next == nil) != (prompt == nil) { prompt = next }
@@ -287,6 +301,15 @@ public struct AnswerFlow: Sendable, Equatable {
             self.rereadsScreen = rereadsScreen
             self.followUpPolls = followUpPolls
         }
+    }
+
+    /// 按鍵送出卡住超過期限(連線還在重撥):解鎖並說明可能沒送到,讓使用者重試(#713)。
+    /// 已經送完或結算過就不處理。
+    public mutating func sendTimedOut(_ answer: PromptAnswer) -> Follow? {
+        guard inFlight == answer, sent == nil else { return nil }
+        clearInFlight()
+        notice = .mayNotHaveArrived
+        return Follow(haptic: .error)
     }
 
     public mutating func finish(_ answer: PromptAnswer, result: SendResult) -> Follow {
