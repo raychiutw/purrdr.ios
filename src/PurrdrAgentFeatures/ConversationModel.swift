@@ -1597,26 +1597,19 @@ public final class ConversationModel {
     }
 
     /// 送出作答的按鍵,與 `AnswerFlow.sendDeadline` 競速(#713):先到的算數;逾時後送出的工作取消,
-    /// 但不等它結束(通道重撥中的請求不一定馬上放手)。
+    /// 但不等它結束(通道重撥中的請求不一定馬上放手)。競速本身用核心的 `HostCommandDeadline.run`。
     private static func sendRacingDeadline(
         sleep: @escaping Sleep, _ work: @escaping @Sendable () async throws -> Void
     ) async -> AnswerSendOutcome {
-        let race = AnswerSendRace()
-        return await withCheckedContinuation { continuation in
-            race.install(continuation)
-            let send = Task {
-                do {
-                    try await work()
-                    race.finish(.sent)
-                } catch {
-                    race.finish(.failed(error))
-                }
-            }
-            let timer = Task {
-                do { try await sleep(AnswerFlow.sendDeadline) } catch { return }
-                if race.finish(.timedOut) { send.cancel() }
-            }
-            race.onFinish { timer.cancel() }
+        do {
+            try await HostCommandDeadline.run(
+                AnswerFlow.sendDeadline, sleep: sleep,
+                open: {}, close: { _ in }, body: { _ in try await work() })
+            return .sent
+        } catch HostCommandError.deadlineExceeded {
+            return .timedOut
+        } catch {
+            return .failed(error)
         }
     }
 
@@ -2515,42 +2508,6 @@ extension ConversationModel: AgentControlSwitchingHost {
             break
         }
         return false
-    }
-}
-
-/// 作答送出與期限競速的單次結算(#713):第一個 `finish` 算數,之後的忽略。
-private final class AnswerSendRace: @unchecked Sendable {
-    private let lock = NSLock()
-    private var continuation: CheckedContinuation<AnswerSendOutcome, Never>?
-    private var done = false
-    private var finishers: [@Sendable () -> Void] = []
-
-    func install(_ continuation: CheckedContinuation<AnswerSendOutcome, Never>) {
-        lock.withLock { self.continuation = continuation }
-    }
-
-    func onFinish(_ action: @escaping @Sendable () -> Void) {
-        let runNow = lock.withLock { () -> Bool in
-            if done { return true }
-            finishers.append(action)
-            return false
-        }
-        if runNow { action() }
-    }
-
-    /// 回傳這次是不是第一個結算的。
-    @discardableResult
-    func finish(_ outcome: AnswerSendOutcome) -> Bool {
-        let (first, continuation, actions) = lock.withLock { () -> (Bool, CheckedContinuation<AnswerSendOutcome, Never>?, [@Sendable () -> Void]) in
-            guard !done else { return (false, nil, []) }
-            done = true
-            defer { self.continuation = nil; finishers = [] }
-            return (true, self.continuation, finishers)
-        }
-        guard first else { return false }
-        continuation?.resume(returning: outcome)
-        for action in actions { action() }
-        return true
     }
 }
 
