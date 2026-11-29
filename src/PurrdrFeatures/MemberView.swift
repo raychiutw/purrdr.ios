@@ -39,7 +39,7 @@ public struct MemberView: View {
 
     public var body: some View {
         AccountEntryStack(
-            model: model, entry: $entry, plus: plus, pushes: pushes, hostSync: hostSync, hostCount: hosts?.hosts.count ?? 0,
+            model: model, entry: $entry, plus: plus, hostSync: hostSync, hostCount: hosts?.hosts.count ?? 0,
             onClose: { dismiss() }
         ) {
             MemberContent(
@@ -148,7 +148,7 @@ struct SignInSheet: View {
 
     var body: some View {
         AccountEntryStack(
-            model: model, entry: $entry, plus: nil, pushes: [], hostSync: nil, hostCount: 0, onClose: { dismiss() }
+            model: model, entry: $entry, plus: nil, hostSync: nil, hostCount: 0, onClose: { dismiss() }
         ) {
             ChoosePage(settings: nil)
                 .navigationTitle("Account")

@@ -18,7 +18,6 @@ struct AccountEntryStack<Root: View>: View {
     let model: MemberModel
     @Binding var entry: AccountEntryFlow
     let plus: SubscriptionModel?
-    let pushes: [HostPush]
     let hostSync: HostSyncModel?
     let hostCount: Int
     /// 關閉整個 modal(第 2 步起左上的 X)。
@@ -90,7 +89,7 @@ struct AccountEntryStack<Root: View>: View {
         case .joinStep(let step):
             if let plus {
                 JoinFlowPages(
-                    model: model, entry: $entry, step: step, plus: plus, pushes: pushes, hostSync: hostSync,
+                    model: model, entry: $entry, step: step, plus: plus, hostSync: hostSync,
                     hostCount: hostCount, signedInMember: signedInMember)
                     .entryPageChrome(title: "Join as a Member", entry: entry, page: page, onClose: onClose)
                     // 會員已建立,不回到上一步;要離開用左上的關閉。
@@ -232,7 +231,6 @@ struct JoinFlowPages: View {
     /// 這一頁是哪一步(每一步各自推入一頁,不看流程目前走到哪)。
     let step: AccountJoinFlow.Step
     let plus: SubscriptionModel
-    let pushes: [HostPush]
     let hostSync: HostSyncModel?
     let hostCount: Int
     let signedInMember: Member?
@@ -365,7 +363,7 @@ struct JoinFlowPages: View {
             Section {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Turn On Notifications").font(.title2.bold())
-                    Text("Get notified when an agent needs you or finishes. Turn it on per host. You can change it later in the Hosts tab.")
+                    Text("Get notified when an agent needs you or finishes. It’s set up per host.")
                         .font(.subheadline)
                         .foregroundStyle(.secondaryText)
                 }
@@ -373,24 +371,16 @@ struct JoinFlowPages: View {
                 .listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 4, trailing: 4))
             }
             Section {
-                if pushes.isEmpty {
-                    ContentUnavailableView(
-                        "No Hosts Yet", systemImage: "desktopcomputer",
-                        description: Text("Add one in the Hosts tab, then turn on notifications there."))
-                        .listRowBackground(Color.clear)
-                        .accessibilityIdentifier("account.join.noHosts")
+                Label {
+                    Text("Open the Hosts tab and turn on notifications for each host there.")
+                } icon: {
+                    Image(systemName: "bell.badge")
                 }
-                ForEach(pushes) { push in
-                    HostPushRow(push: push, pair: { _ in })
-                }
-            } footer: {
-                Text("Turning on a host installs a notification helper on it. You can remove it completely.")
-                    .foregroundStyle(.secondaryText)
+                .accessibilityIdentifier("account.join.notificationsHint")
             }
         }
         .appSheetList()
         .accessibilityIdentifier("account.join.notifications")
-        .hostPushConfirmation(pushes)
         .safeAreaBar(edge: .bottom) {
             VStack(spacing: 2) {
                 primaryButton("Continue") { entry.advance() }
@@ -457,7 +447,6 @@ struct JoinFlowPages: View {
 
     private var donePage: some View {
         let created = entry.join.completion == .memberCreated
-        let notifying = pushes.notifyingHostNames
         return ScrollView {
             VStack(spacing: 10) {
                 Image(systemName: "checkmark.circle")
@@ -472,9 +461,6 @@ struct JoinFlowPages: View {
                         Text("You can activate Purrdr Plus later in Account. Notifications and host sync need it.")
                     } else {
                         Text("Purrdr Plus is on.")
-                        if !notifying.isEmpty {
-                            Text("Notifications are on for \(notifying.formatted(.list(type: .and))).")
-                        }
                         if hostSync?.isEnabled == true {
                             Text("Your host list syncs to your other devices.")
                         }
