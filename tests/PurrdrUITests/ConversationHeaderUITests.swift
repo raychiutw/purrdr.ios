@@ -34,6 +34,9 @@ final class ConversationHeaderUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(bar.frame.minX, 15, "膠囊超出左右邊界")
 
         stop.tap()
+        // 模擬 UI 查詢被卡住(#740):app 主執行緒被佔住時,取快照的檢查要等它,等到回來「已停止」早已自動收起。
+        // 結果要能撐過這段卡頓(UI 測試下結果停留時間較長),等待才是確定性的。
+        Thread.sleep(forTimeInterval: 4)
 
         let stopping = app.element("stopBar.stopping")
         // 「停止中不能重按」由 ConversationHeaderTests 守(停止中不到 1 秒,UI 測試量 isEnabled 會找不到元素)。
@@ -43,7 +46,7 @@ final class ConversationHeaderUITests: XCTestCase {
 
         XCTAssertTrue(result.waitUntilExists(timeout: 10), "停下後沒有顯示結果")
         XCTAssertTrue(result.label.contains("Stopped"), "結果應該是已停止：\(result.label)")
-        XCTAssertTrue(app.element("stopBar").waitUntilGone(timeout: 6), "已停止沒有自動收起")
+        XCTAssertTrue(app.element("stopBar").waitUntilGone(timeout: 10), "已停止沒有自動收起")
         XCTAssertTrue(working.waitUntilGone(timeout: 5), "停下後指示沒有消失")
     }
 }

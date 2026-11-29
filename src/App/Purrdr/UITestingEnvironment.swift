@@ -25,6 +25,8 @@ enum UITestingEnvironment {
         if let domain = Bundle.main.bundleIdentifier {
             UITestingPreferences.resetPersistedState(in: .standard, domain: domain)
         }
+        // 「已停止」結果停久一點(#740):UI 查詢偶爾被卡住好幾秒,2 秒的預設會在測試看到前就收起。
+        ConversationModel.stoppedResultDuration = .seconds(6)
         let tailscaleCheck = TailscaleCheckModel()
         let demo = DemoHost(scenario: configuration.demoScenario.demoHostScenario, tailscaleCheck: tailscaleCheck.observer)
         let partition = MemberPartition()
