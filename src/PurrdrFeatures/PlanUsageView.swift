@@ -52,6 +52,7 @@ public struct PlanUsageView: View {
         }
         .appGroupedList()
         .navigationTitle("Plan Usage")
+        .hidesCollapsedTitle()
         .refreshable { await model.refresh() }
         .toolbar { options }
         .alert(consentAlertTitle, isPresented: confirming) {

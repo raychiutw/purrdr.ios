@@ -392,6 +392,7 @@ private struct DataUsageHostPage: View {
         .monospacedDigit()
         .accessibilityIdentifier("dataUsage.hostDetail")
         .navigationTitle(row?.isDeleted == true ? String(localized: "Deleted Host") : (row?.name ?? ""))
+        .hidesCollapsedTitle()
     }
 }
 

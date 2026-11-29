@@ -71,6 +71,7 @@ private struct TopBarPageModifier: ViewModifier {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.automatic)
             #endif
+            .hidesCollapsedTitle(keepsSidebarTitle: true)
             .toolbar { TopBarToolbar(content: content) }
             .modifier(TopBarSearchModifier(search: content.search))
     }

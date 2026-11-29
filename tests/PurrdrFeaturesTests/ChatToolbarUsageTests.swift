@@ -16,16 +16,12 @@ struct ChatToolbarUsageTests {
         }
     }
 
-    @Test("聊天標題是系統工具列的玻璃膠囊(principal＋共用 floatingGlass),不自畫膠囊、狀態點與權限盾牌")
-    func titleIsSystemGlassCapsule() throws {
-        // 使用者 2026-11-26 改決定(推翻 #618 的純系統標題):標題要膠囊風格,只有外觀、不能點。
+    @Test("聊天畫面頂端沒有標題(#739):沒有自畫膠囊、狀態點與權限盾牌")
+    func conversationHasNoTitle() throws {
+        // 使用者 2026-11-29 決定:聊天畫面頂端不要標題(推翻 2026-11-26 的標題膠囊);頁面不留小標題的細節在 PageTitleUsageTests。
         let title = try SourceScan.file("ConversationListContentBuilder.swift")
-        #expect(title.contains("placement: .principal"), "標題放在工具列 principal")
-        #expect(title.contains(".floatingGlass(in: .capsule)"), "膠囊用共用的系統玻璃(principal 沒有系統工具列膠囊)")
-        #expect(title.contains(".navigationTitle("), "仍設系統標題(返回鈕、視窗標題用)")
-        for pattern in ["Capsule()", ".glassEffect(", "Button {", "Button("] {
-            #expect(!title.contains(pattern), "標題膠囊不自畫、不能點(\(pattern))")
-        }
+        #expect(!title.contains("placement: .principal"), "標題不放在工具列 principal")
+        #expect(title.contains(".navigationTitle("), "仍設標題文字(VoiceOver、視窗標題、返回鈕用)")
         for file in SourceScan.files(.features) {
             #expect(!file.contains("*ConversationTitleView*"), "\(file.name) 不該再有舊的自畫標題膠囊")
             #expect(!file.contains("*titleCapsuleHeight*"), "\(file.name) 不該有標題膠囊尺寸")

@@ -179,6 +179,7 @@ public struct NewChatView: View {
             .accessibilityIdentifier("newChat.page")
             .appGroupedList()
             .navigationTitle("New Chat")
+            .hidesCollapsedTitle()
             #if os(iOS)
             .navigationBarTitleDisplayMode(.large)
             .navigationBarBackButtonHidden(interceptsBack)
@@ -445,6 +446,7 @@ struct FolderPickerView: View {
         content
             .appPageContentWidth()
             .navigationTitle(title)
+            .hidesCollapsedTitle()
             #if os(iOS)
             .navigationBarTitleDisplayMode(.large)
             #endif

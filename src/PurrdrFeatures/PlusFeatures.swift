@@ -89,6 +89,7 @@ struct PlusFeatureDestination: View {
                 .appSheetList()
                 .accessibilityIdentifier("plus.hostSync.page")
                 .navigationTitle("Host Sync")
+                .hidesCollapsedTitle()
             }
         case .devices:
             if let pushDevices {

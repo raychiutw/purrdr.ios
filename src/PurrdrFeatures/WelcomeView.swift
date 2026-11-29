@@ -62,6 +62,7 @@ public struct WelcomeView: View {
             .appSheetList()
             .accessibilityIdentifier("sheet.welcome")
             .navigationTitle("Welcome")
+            .hidesCollapsedTitle()
             .toolbar { SheetCloseToolbar(action: done) }
         }
     }

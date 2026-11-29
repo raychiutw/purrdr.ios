@@ -20,6 +20,7 @@ struct SpacesLayoutPage: View {
             if popsOnChoose { dismiss() }
         }
         .navigationTitle(workspaceLabel)
+        .hidesCollapsedTitle()
         .accessibilityIdentifier("layout.page")
     }
 }
