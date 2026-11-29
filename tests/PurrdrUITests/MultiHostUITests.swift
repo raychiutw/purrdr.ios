@@ -1,9 +1,10 @@
 import XCTest
 
-/// 多主機合併成同一個 Agent 列表(#39)。UI 測試的已存主機通道都是 Demo 主機;`-seedUnreachableHost` 的主機一律連不上。
+/// 多主機合併成同一個 Agent 列表(#39)。Demo 模式的示範主機(`-demoCompanions`):「Studio Mac」的通道是 Demo 主機,
+/// 「Build Box」一律連不上。Demo 模式中真實主機一律隱藏(#741),所以多主機合併在示範主機上演出。
 final class MultiHostUITests: XCTestCase {
-    static let studio = "5EED0000-0000-4000-8000-000000000001"
-    static let buildBox = "5EED0000-0000-4000-8000-000000000002"
+    static let studio = "DE300000-0000-4000-8000-000000000001"
+    static let buildBox = "DE300000-0000-4000-8000-000000000002"
 
     override func setUp() {
         continueAfterFailure = false
@@ -13,7 +14,7 @@ final class MultiHostUITests: XCTestCase {
     /// 左上角篩選某一台時只剩那台的列，其他台的錯誤行也收起來，選回所有主機就回來。
     @MainActor
     func testUnreachableHostKeepsOtherHostsRowsAndSamePaneOnTwoHostsAreSeparateChats() {
-        let app = XCUIApplication.launchUITesting(flags: [.seedHost, .seedUnreachableHost, .selectDemo])
+        let app = XCUIApplication.launchUITesting(flags: [.demoCompanions])
 
         // 兩台主機有相同的 pane id:各自一列(「需要你」的 w2:p1 在最上面;列表是 lazy,畫面外的列不在 accessibility tree);
         // 開非選取中主機(選取中是 Demo)的聊天,開出的聊天有「需要你」的提問卡。

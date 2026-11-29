@@ -41,8 +41,8 @@ final class AgentListUITests: XCTestCase {
         }, "往下滑後大標題沒有收合 frame=\(title.frame) 展開時=\(expandedTitleMinY)")
         XCTAssertTrue(app.buttons["toolbar.account"].firstMatch.exists, "往下滑後頭像不見了")
 
-        list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3))
-            .press(forDuration: 0.1, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)))
+        // 往下滑回頂端(Demo 模式的結束膠囊與 tab 膠囊疊在列表底部,拖到畫面最下面會落在它們上,所以用輕掃,#741)。
+        for _ in 0..<4 where !title.exists { list.swipeDown() }
         XCTAssertTrue(title.waitUntilExists(timeout: 5), "回到頂端後大標題沒有回來")
     }
     // AX 字級下 tab bar 與帳號可達由 SignInUITests.testAccessibilitySizeThenDefaultSizeSignInButtonsTabBarAndNeedsYouSection 守。

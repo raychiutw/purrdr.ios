@@ -53,11 +53,17 @@ public struct HostsDemo {
     public var channel: any HostChannel
     public var files: any HostFileFetching
     public var companions: [DemoCompanionHost]
+    /// 結束 Demo 模式時清掉 Demo 主機的記憶體狀態(送出的訊息、改動)。
+    public var reset: (@Sendable () async -> Void)?
 
-    public init(channel: any HostChannel, files: any HostFileFetching, companions: [DemoCompanionHost]) {
+    public init(
+        channel: any HostChannel, files: any HostFileFetching, companions: [DemoCompanionHost],
+        reset: (@Sendable () async -> Void)? = nil
+    ) {
         self.channel = channel
         self.files = files
         self.companions = companions
+        self.reset = reset
     }
 }
 
@@ -126,7 +132,7 @@ extension HostsModel {
         let services = dependencies.services
         self.init(
             store: stores.hosts, demoChannel: dependencies.demo.channel, demoFiles: dependencies.demo.files,
-            demoCompanions: dependencies.demo.companions, conversationCache: stores.conversationCache,
+            demoCompanions: dependencies.demo.companions, demoReset: dependencies.demo.reset, conversationCache: stores.conversationCache,
             preferences: stores.chatPreferences, hostIcons: stores.hostIcons, selectionStore: stores.selection,
             currentHost: stores.currentHost, planUsageSelection: stores.planUsageSelection, usageDisplay: stores.usageDisplay,
             hostPicker: stores.hostPicker, demoConsent: stores.demoConsent, hostConsent: stores.hostConsent,

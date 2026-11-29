@@ -59,8 +59,7 @@ enum AppAssembly {
         if let sender = environment.push.testSender { push.testNotifications = sender }
 
         let hosts = HostsModel(environment.makeHosts(push))
-        hosts.demoEntered = environment.demoEntry.initial
-        hosts.demoEnteredDidChange = environment.demoEntry.didChange
+        if environment.startsInDemoMode { hosts.enterDemoMode() }
         hosts.haptics = SystemHaptics()
         hosts.diagnosticEvents = environment.diagnosticEvents
         let trafficMeter = TrafficMeter(store: environment.trafficStore, launchGate: launchGate)

@@ -85,8 +85,8 @@ enum UITestingEnvironment {
             // 推播(#29):不請求權限、不註冊 APNs、配對只在記憶體;假後台的會員把通知權限當作已允許。
             push: pushParts,
             makeHosts: { push in hosts(configuration, demo: demo, tailscaleCheck: tailscaleCheck, push: push) },
-            // UI 測試預設直接列 Demo,`-uiTestingNoHosts` 才看空狀態(#332);不留紀錄。
-            demoEntry: LaunchEnvironment.DemoEntry(initial: !configuration.hasNoHosts, didChange: nil),
+            // UI 測試預設就在 Demo 模式;有種主機、`-uiTestingNoHosts` 時不在,`-selectDemo` 強制在(#741;規則在 `LaunchConfiguration`)。
+            startsInDemoMode: configuration.startsInDemoMode,
             trafficStore: InMemoryTrafficStore(days: configuration.seedsDataUsage ? seededTrafficDays() : []),
             seedTraffic: seedTraffic,
             // 只在記憶體計數、不叫出系統的評分對話框(會擋住後面的操作)。
@@ -129,8 +129,8 @@ enum UITestingEnvironment {
                 hostConsent: InMemoryHostWriteConsentStore(), demoConsent: InMemoryHostWriteConsentStore()),
             demo: HostsDemo(
                 channel: demo, files: DemoHostFileFetcher(),
-                // 示範主機在 UI 測試要明確開啟(`-demoCompanions`),其他測試的列表才不會多出它們的列。
-                companions: configuration.showsDemoCompanions ? DemoCompanions.make(demo) : []),
+                // 示範主機在 UI 測試要明確開啟(`-demoCompanions`),其他測試的列表才不會多出它們的列(正式的 Demo 模式一律有)。
+                companions: configuration.showsDemoCompanions ? DemoCompanions.make(demo) : [], reset: { await demo.resetSession() }),
             connectivity: HostsConnectivity(
                 credentials: credentials,
                 // HTTPS 主機:配對不連網路,連線是 Demo 主機。`-demoOutdatedHostService`:主機服務是舊版(更新提示,#198)。

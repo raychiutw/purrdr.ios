@@ -228,7 +228,7 @@ final class HostsUITests: XCTestCase {
             XCTAssertTrue(app.overviewRow("hosts.share").waitUntilExists(timeout: 5))
         }
 
-        // 移除主機:先確認(HIG Alerts),取消就不移除;確認後選取改回範例主機。
+        // 移除主機:先確認(HIG Alerts),取消就不移除;確認後沒有主機可看(不會自動出現範例主機,#741)。
         step("移除主機先確認") {
             app.overviewRow("hosts.delete").tap()
             let confirm = app.buttons["hosts.delete.confirm"].firstMatch
@@ -242,8 +242,9 @@ final class HostsUITests: XCTestCase {
             app.overviewRow("hosts.delete").tap()
             XCTAssertTrue(confirm.waitUntilExists(timeout: 5), "移除主機要先確認")
             confirm.tap()
-            XCTAssertTrue(app.buttons["hosts.demo.remove"].waitUntilExists(timeout: 5), "移除後沒有回到範例主機")
+            XCTAssertTrue(app.element("hosts.noHost").waitUntilExists(timeout: 5), "移除最後一台後主機 tab 沒有回到沒有主機的空狀態")
             XCTAssertFalse(app.buttons["hosts.edit"].exists)
+            XCTAssertFalse(app.buttons["hosts.demo.remove"].exists, "不該自動出現範例主機")
         }
 
         // 掃 QR code／點分享連結(深層連結)→ 主機 tab 開出新增主機引導，資料已齊，停在測試連線的確認頁(顯示連線目標，#573);按下「Test Connection」才測試，通過後才能加入。

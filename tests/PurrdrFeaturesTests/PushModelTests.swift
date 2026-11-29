@@ -447,11 +447,16 @@ struct PushModelTests {
             hostService: HostServiceAccess(tokens: InMemoryDeviceTokenStore(tokens: [https.id: "token-saved"])), push: service(),
             makeChannel: ChannelsByAddress([:]).make)
         hosts.load()
-        hosts.select(.demo)
+
+        let realSupport = Dictionary(uniqueKeysWithValues: hosts.hostPushes.map { ($0.name, $0.support) })
+        #expect(realSupport["Studio"] == .supported)
+        #expect(realSupport["Box"] == .supported)
+        #expect(realSupport["Demo"] == nil, "Demo 模式外不列範例主機")
+
+        hosts.enterDemoMode()
 
         let supportByName = Dictionary(uniqueKeysWithValues: hosts.hostPushes.map { ($0.name, $0.support) })
-        #expect(supportByName["Studio"] == .supported)
-        #expect(supportByName["Box"] == .supported)
+        #expect(supportByName["Studio"] == nil, "Demo 模式中真實主機不列")
         #expect(supportByName["Demo"] == .demoHost)
         #expect(supportByName["Studio Mac"] == .demoHost)
         #expect(hosts.hostPushes.first { $0.name == "Studio Mac" }?.icon == .macMini)

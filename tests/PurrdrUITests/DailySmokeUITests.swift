@@ -246,9 +246,10 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.buttons["files.row.ledger"].firstMatch.waitUntilExists(timeout: 10), "返回沒有回到第一層")
             app.openHostsTab()
             XCTAssertTrue(app.buttons["toolbar.account"].firstMatch.exists, "主機 tab 沒有帳號鈕")
-            // 沒有已存主機時主機 tab 是範例主機:只有範例狀態、登入 Shell 與「移除範例主機」(#392、#434)。
+            // Demo 模式中主機 tab 是範例主機:只有範例狀態與登入 Shell,沒有「移除範例主機」;結束只靠退出膠囊(#392、#434、#741)。
             XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 10), "主機 tab 沒有連線狀態")
-            XCTAssertTrue(app.buttons["hosts.demo.remove"].exists, "範例主機沒有「移除範例主機」")
+            XCTAssertFalse(app.buttons["hosts.demo.remove"].exists, "範例主機不該再有「移除範例主機」")
+            XCTAssertFalse(app.buttons["hosts.demo.addOwn"].exists, "範例主機頁不該有新增主機的入口")
             // 刻意偏離設計稿(#434):範例主機保留「登入 Shell」,App Review 用它開 Demo 的模擬終端機。
             XCTAssertTrue(app.overviewRow("hosts.tool.loginShell").exists, "範例主機沒有保留登入 Shell")
             app.openTab(.traffic)
@@ -516,56 +517,67 @@ final class DailySmokeUITests: XCTestCase {
         }
     }
 
-    /// 第一次開啟(歡迎頁,沒有主機):歡迎頁試用 Demo → 移除範例主機回到空狀態 → 空狀態的「新增主機」開引導,
-    /// 取消後體驗範例主機;可從主機 tab 移除,也可從新增主機引導再啟用(#394)。
+    /// 第一次開啟(歡迎頁,沒有主機):導覽頁的「開啟 Demo 模式」進 Demo → 每個 tab 都有退出膠囊 → 確認後回導覽頁 →
+    /// 聊天空狀態、新增主機引導沒有 Demo 入口 → 帳號與設定的開關開啟再關閉(#741)。
     @MainActor
     func testWelcomeNoHostsGuideAndDemo() {
         let app = XCUIApplication.launchUITesting(flags: [.uiTestingNoHosts, .showWelcome])
-        step("歡迎頁試用 Demo") {
+        step("導覽頁:新增主機是主按鈕,Demo 是文字連結") {
             XCTAssertTrue(app.descendants(matching: .any)["sheet.welcome"].waitUntilExists(timeout: 10), "沒有歡迎頁")
             // 準備事項的主機包含 Windows(#26 已支援、#35)。
             let host = app.descendants(matching: .any)["welcome.requirement.host"].firstMatch
             XCTAssertTrue(host.waitUntilExists(timeout: 5), "沒有主機的準備事項")
             XCTAssertTrue(host.label.contains("Windows"), "沒提到 Windows:\(host.label)")
             XCTAssertTrue(host.label.contains("Linux"), host.label)
+            XCTAssertTrue(app.buttons["welcome.addHost"].exists, "導覽頁沒有「Add Host」主按鈕")
+            XCTAssertEqual(app.buttons["welcome.demo"].label, "Start Demo Mode")
             app.buttons["welcome.demo"].tap()
             XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "沒有回到列表")
         }
-        step("移除範例主機回到空狀態") {
-            app.openTab(.hosts)
-            app.buttons["hosts.demo.remove"].tapWhenReady()
-            app.buttons["hosts.demo.remove.confirm"].firstMatch.tapWhenReady()
-            XCTAssertTrue(app.element("hosts.noHost").waitUntilExists(timeout: 5), "移除後主機 tab 沒有回到沒有主機的空狀態")
-            app.openTab(.chats)
-            XCTAssertTrue(app.descendants(matching: .any)["agentList.noHosts"].waitUntilExists(timeout: 5), "移除後沒有回到空狀態")
+        step("每個 tab 都有結束 Demo 的膠囊;主機 tab 沒有「移除範例主機」") {
+            for tab in [AppTab.chats, .files, .hosts, .traffic] {
+                app.openTab(tab)
+                XCTAssertTrue(app.demoExitCapsule.waitUntilExists(timeout: 10), "\(tab.rawValue) 沒有結束 Demo 的膠囊")
+            }
+            XCTAssertFalse(app.buttons["hosts.demo.remove"].exists, "不該再有「移除範例主機」")
         }
-        step("空狀態開新增主機引導") {
-            XCTAssertTrue(app.descendants(matching: .any)["agentList.noHosts"].waitUntilExists(timeout: 10), "沒有沒有主機的空狀態")
+        step("退出先確認,取消不退出;確認後沒有主機,回導覽頁") {
+            app.openTab(.chats)
+            app.demoExitCapsule.tapWhenReady()
+            XCTAssertTrue(app.alerts.firstMatch.waitUntilExists(timeout: 5), "結束 Demo 沒有先確認")
+            app.alerts.buttons.matching(NSPredicate(format: "label == 'Keep Looking'")).firstMatch.tap()
+            XCTAssertTrue(app.demoExitCapsule.exists, "取消後不該退出")
+            app.endDemoMode()
+            XCTAssertTrue(app.descendants(matching: .any)["sheet.welcome"].waitUntilExists(timeout: 10), "沒有主機時退出沒有回導覽頁")
+            XCTAssertTrue(app.demoExitCapsule.waitUntilGone(timeout: 5), "退出後膠囊還在")
+            app.buttons["sheet.close"].firstMatch.tapWhenReady()
+        }
+        step("空狀態與新增主機引導沒有 Demo 入口") {
+            app.openTab(.chats)
+            XCTAssertTrue(app.descendants(matching: .any)["agentList.noHosts"].waitUntilExists(timeout: 10), "退出後沒有回到空狀態")
+            XCTAssertFalse(app.buttons["agentList.tryDemo"].exists, "空狀態不該有 Demo 入口")
             app.buttons["agentList.addHost"].tap()
             XCTAssertTrue(app.buttons["guide.option.ssh"].waitUntilExists(timeout: 5), "沒有開出新增主機引導")
+            XCTAssertFalse(app.buttons["guide.tryDemo"].exists, "新增主機引導不該有 Demo 入口")
             app.navigationBars.buttons.element(boundBy: 0).tap()  // 左上系統返回鈕離開引導,沒有另外的 Cancel(#622)
-            // 引導開在主機 tab 裡：取消後回到主機清單，再回聊天 tab 看到空狀態。
             XCTAssertTrue(app.buttons["hosts.add"].waitUntilExists(timeout: 5), "沒有回到主機清單")
-            app.openTab(.chats)
-            XCTAssertTrue(app.descendants(matching: .any)["agentList.noHosts"].waitUntilExists(timeout: 5), "沒有回到空狀態")
+            XCTAssertTrue(app.element("hosts.noHost").exists, "沒有已存主機時主機 tab 不該自動出現範例主機")
         }
-        step("試用 Demo") {
-            app.buttons["agentList.tryDemo"].tapWhenReady()
-            XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "沒有列出 Demo 的 Agent")
-        }
-        step("移除範例主機回到空狀態") {
-            app.openTab(.hosts)
-            app.buttons["hosts.demo.remove"].tapWhenReady()
-            app.buttons["hosts.demo.remove.confirm"].firstMatch.tapWhenReady()
-            XCTAssertTrue(app.element("hosts.noHost").waitUntilExists(timeout: 5), "移除後主機 tab 沒有回到沒有主機的空狀態")
-            app.openTab(.chats)
-            XCTAssertTrue(app.descendants(matching: .any)["agentList.noHosts"].waitUntilExists(timeout: 5), "移除後沒有回到空狀態")
-        }
-        step("新增主機引導第一頁可以體驗範例主機") {
-            app.openTab(.hosts)
-            app.buttons["hosts.add"].tapWhenReady()
-            app.buttons["guide.tryDemo"].tapWhenReady()
-            XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "沒有列出範例主機的 Agent")
+        step("帳號與設定的 Demo 模式開關:開啟要確認,Demo 中保持開啟,關閉要確認") {
+            app.openSettingsSheet()
+            let toggle = app.switches["settings.demoMode"]
+            XCTAssertTrue(toggle.waitUntilExists(timeout: 5), "帳號與設定沒有 Demo 模式開關")
+            toggle.expectValue("0")
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()  // 點開關本體(列的右側)
+            app.alerts.buttons["settings.demoMode.start"].firstMatch.tapWhenReady()
+            XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "開啟後沒有範例對話")
+            app.openSettingsSheet()
+            let on = app.switches["settings.demoMode"]
+            XCTAssertTrue(on.waitUntilExists(timeout: 5))
+            on.expectValue("1")
+            on.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+            app.alerts.buttons["settings.demoMode.end"].firstMatch.tapWhenReady()
+            XCTAssertTrue(app.descendants(matching: .any)["sheet.welcome"].waitUntilExists(timeout: 10), "從帳號頁關閉後沒有回導覽頁")
         }
     }
 }

@@ -61,6 +61,14 @@ public struct DemoCompanionHost: Sendable {
     }
 }
 
+/// 結束 Demo 模式後要回到哪裡。
+public enum DemoExitDestination: Equatable, Sendable {
+    /// 有已存主機:聊天列表。
+    case chats
+    /// 沒有已存主機:首次導覽頁。
+    case welcome
+}
+
 /// 管理主機時的錯誤。
 public enum HostManagementError: Error, Equatable {
     case emptyName
@@ -125,6 +133,8 @@ public final class HostsModel {
     private let demoFiles: any HostFileFetching
     /// Demo 的示範主機(#34)。
     private let demoCompanions: [DemoCompanionHost]
+    /// 結束 Demo 模式時清掉 Demo 主機自己的記憶體狀態(composition root 給;Features 不 import Demo)。
+    private let demoReset: (@Sendable () async -> Void)?
     let makeChannel: @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
     let credentials: HostCredentials
     /// HTTPS 主機的裝置權杖、連線配對與主機連線(ADR-0010)。
@@ -182,7 +192,7 @@ public final class HostsModel {
     ///   - makeChannel: 依端點、host key pin 與憑證來源建立主機通道(憑證在撥號時才讀)。
     package init(
         store: any HostStore, demoChannel: any HostChannel, demoFiles: any HostFileFetching = UnsupportedHostFileFetcher(),
-        demoCompanions: [DemoCompanionHost] = [],
+        demoCompanions: [DemoCompanionHost] = [], demoReset: (@Sendable () async -> Void)? = nil,
         conversationCache: any ConversationCache = InMemoryConversationCache(),
         preferences: any HostChatPreferencesStore = InMemoryHostChatPreferencesStore(),
         hostIcons: any HostIconStore = InMemoryHostIconStore(),
@@ -215,6 +225,7 @@ public final class HostsModel {
         self.demoChannel = demoChannel
         self.demoFiles = demoFiles
         self.demoCompanions = demoCompanions
+        self.demoReset = demoReset
         self.makeChannel = makeChannel
         self.credentials = credentials
         self.hostService = hostService
@@ -274,8 +285,11 @@ public final class HostsModel {
             agentHostServices: agentHostServices)
         rebuildMembers()
         agentList.selectHost = { [weak self] host in self?.select(host) }
-        agentList.enterDemo = { [weak self] in self?.enterDemo() }
-        agentList.currentHostDidChange = { [weak self] host in self?.currentHostStore.save(host) }
+        // Demo 模式中的目前主機不存:結束後要還原成進入前的(#741)。
+        agentList.currentHostDidChange = { [weak self] host in
+            guard let self, !isDemoMode else { return }
+            currentHostStore.save(host)
+        }
     }
 
     /// 成員建立畫面 model 時向清單問事情的入口(#564)。
@@ -414,7 +428,7 @@ public final class HostsModel {
     }
 
     /// 沒有任何主機可看(沒有已存主機、也還沒進入範例主機):檔案與主機 tab 顯示空狀態。
-    public var hasNoHostToShow: Bool { hosts.isEmpty && !demoEntered }
+    public var hasNoHostToShow: Bool { hosts.isEmpty && !isDemoMode }
 
     /// 這台主機能不能在既有 Workspace 新增聊天(Workspace 標題選單的「在此新增聊天」)。
     /// 也是新增聊天能不能選既有 Workspace 的條件。HTTPS 主機要主機服務 0.15.0 起(`tab.create`);
@@ -426,10 +440,11 @@ public final class HostsModel {
 
     /// 已啟用的範例主機(#394)加上符合條件的已存主機(主機挑選鈕與方案用量的主機選單)。
     func hostOptions(_ isIncluded: (HostConfiguration) -> Bool) -> [HostOption] {
-        (demoEntered ? [HostOption(id: .demo, name: name(of: .demo))] : [])
-            + hosts.filter(isIncluded).map {
-                HostOption(id: .host($0.id), name: $0.name, icon: icon(for: $0.id), needsReconfirmation: $0.needsReconfirmation)
-            }
+        // Demo 模式只有範例主機;真實主機全部隱藏(#741)。
+        if isDemoMode { return [HostOption(id: .demo, name: name(of: .demo))] }
+        return hosts.filter(isIncluded).map {
+            HostOption(id: .host($0.id), name: $0.name, icon: icon(for: $0.id), needsReconfirmation: $0.needsReconfirmation)
+        }
     }
 
     /// 新對話開始後：重讀列表，回傳那台主機上新 workspace 的 root pane 的聊天(行為規格 F3.2 第 5 步),由呼叫端交給導覽 model 開啟。
@@ -528,7 +543,7 @@ public final class HostsModel {
 
     /// 列表上的主機 id:已存主機，加上 Demo 出現時的示範主機(#34)。新視窗以它判斷主機還在不在。
     public var listedHostIDs: [UUID] {
-        hosts.map(\.id) + (members[.demo] == nil ? [] : demoCompanions.map(\.id))
+        isDemoMode ? demoCompanions.map(\.id) : hosts.map(\.id)
     }
 
     /// 選取中的主機(Demo 時為 `nil`)。
@@ -617,6 +632,12 @@ public final class HostsModel {
     /// 不關閉、不重建任何連線(#39)。
     public func select(_ selection: HostSelection) {
         if case .host(let id) = selection, !hosts.contains(where: { $0.id == id }) { return }
+        // Demo 模式中只能是範例主機,也不存進本機(結束後要還原)。
+        if isDemoMode {
+            self.selection = .demo
+            rebuildMembers()
+            return
+        }
         self.selection = selection
         selectionStore.save(selection)
         rebuildMembers()
@@ -624,6 +645,8 @@ public final class HostsModel {
 
     /// 新增或編輯主機並儲存後：重讀清單並選取它。設定改了，那台主機的連線一律關閉重建。
     public func didSave(_ host: HostConfiguration) {
+        // Demo 模式中新增自己的主機:結束 Demo 模式,新主機才看得到(Demo 中真實主機一律隱藏,#741)。
+        if isDemoMode { exitDemoMode() }
         let isNewHost = !hosts.contains { $0.id == host.id }
         changeRecorder?.hostSaved(host.id)
         hosts = (try? sortedHosts()) ?? hosts
@@ -802,6 +825,8 @@ public final class HostsModel {
 
     /// 啟動時：這支裝置被別支關閉了就把「通知」區塊改回關閉，之後才補註冊(APNs token 換了、舊版 app 的配對)。
     public func refreshPushRegistrations() async {
+        // Demo 模式不註冊推播(#741);結束後補做。
+        guard !isDemoMode else { return }
         await pushService?.refreshAtLaunch()
     }
 
@@ -825,28 +850,59 @@ public final class HostsModel {
         { [trafficMeter] id in trafficMeter?.recorder(for: id.uuidString) ?? { _, _ in } }
     }
 
-    /// 沒有已存主機時，列表要不要直接列出 Demo(#332)。預設 true(測試與預覽);app 正式啟動設 false，
-    /// 這時沒有主機就顯示空狀態，按「試用 Demo」或在主機清單選 Demo 才進入。
-    public var demoEntered = true {
-        didSet {
-            agentList.isAwaitingFirstHost = hosts.isEmpty && !demoEntered
-            if oldValue != demoEntered { demoEnteredDidChange?(demoEntered) }
+    // MARK: - Demo 模式(#741)
+
+    /// Demo 模式:全域的開／關。開啟時只有範例主機(Demo 主機與示範主機),真實主機與它們的聊天全部隱藏、
+    /// 不連線、不註冊推播、不同步;不持久化,app 重新啟動一律回到非 Demo。入口只有首次導覽頁與帳號與設定的開關。
+    public private(set) var isDemoMode = false {
+        didSet { agentList.isAwaitingFirstHost = hosts.isEmpty && !isDemoMode }
+    }
+
+    /// 進入 Demo 模式前的選取中主機與目前主機;結束時還原。
+    private var preDemoState: (selection: HostSelection, currentHost: HostSelection?)?
+
+    /// 現在結束 Demo 模式會回到哪裡:有已存主機回聊天列表,沒有回首次導覽頁。
+    public var demoExitDestination: DemoExitDestination { hosts.isEmpty ? .welcome : .chats }
+
+    /// 開啟 Demo 模式:真實主機收起來(關掉它們的連線),列表只剩範例主機。
+    public func enterDemoMode() {
+        guard !isDemoMode else { return }
+        preDemoState = (selection, agentList.currentHost)
+        isDemoMode = true
+        // 不存進本機:Demo 中的選取與目前主機結束後要還原成原本的。
+        agentList.currentHost = nil
+        selection = .demo
+        rebuildMembers()
+        let disconnectors = sshAdapter.disconnectors() + httpsAdapter.disconnectors()
+        Task { for disconnect in disconnectors { await disconnect() } }
+    }
+
+    /// 結束 Demo 模式:範例資料清掉(聊天、送出的訊息、離線佇列),真實主機回來並還原進入前的選取。
+    @discardableResult
+    public func exitDemoMode() -> DemoExitDestination {
+        guard isDemoMode else { return demoExitDestination }
+        isDemoMode = false
+        let restored = preDemoState
+        preDemoState = nil
+        discardDemoData()
+        selection = validSelection(restored?.selection ?? selectionStore.load())
+        rebuildMembers()
+        if let current = restored?.currentHost, agentList.hostLabel(of: current) != nil { agentList.currentHost = current }
+        // 結束後補上 Demo 期間沒做的推播註冊。
+        Task { await refreshPushRegistrations() }
+        return demoExitDestination
+    }
+
+    /// 範例主機的聊天、離線佇列與 Demo 主機自己的記憶體狀態不留到下一次 Demo。
+    private func discardDemoData() {
+        let demoHosts: [HostSelection] = [.demo] + demoCompanions.map { .host($0.id) }
+        for host in demoHosts {
+            members[host] = nil
+            offlineQueues[host] = nil
+            offlineQueueStore.save([], host: host.storedValue)
         }
-    }
-
-    /// 範例主機啟用或移除時通知(app 記下來,重開後保持)。
-    public var demoEnteredDidChange: (@MainActor (Bool) -> Void)?
-
-    /// 移除範例主機(主機 tab 的「移除範例主機」):不再列入各主機選單;選取中的是它就回到已存主機。
-    public func removeDemo() {
-        demoEntered = false
-        if selection == .demo { select(validSelection(nil)) } else { rebuildMembers() }
-    }
-
-    /// 進入 Demo 主機。
-    public func enterDemo() {
-        demoEntered = true
-        select(.demo)
+        guard let reset = demoReset else { return }
+        Task { await reset() }
     }
 
     // MARK: - 連線韌性(行為規格 §7.4、§7.5)
@@ -944,7 +1000,7 @@ public final class HostsModel {
 
     private func validSelection(_ stored: HostSelection?) -> HostSelection {
         switch stored {
-        case .demo?: return .demo
+        case _ where isDemoMode: return .demo
         case .host(let id)? where hosts.contains(where: { $0.id == id }): return .host(id)
         default:
             // 還沒配對的 HTTPS 主機連不上，有其他主機時不預設選它。
@@ -992,9 +1048,8 @@ public final class HostsModel {
 
     /// 列表上的主機：所有已存主機(依名稱);Demo 主機與它的示範主機(#34)只在沒有已存主機或選了 Demo 時。
     private var listedHosts: [HostSelection] {
-        var wanted: [HostSelection] = hosts.map { .host($0.id) }
-        if hosts.isEmpty || selection == .demo { wanted.insert(contentsOf: [.demo] + demoCompanions.map { .host($0.id) }, at: 0) }
-        return wanted
+        if isDemoMode { return [.demo] + demoCompanions.map { .host($0.id) } }
+        return hosts.map { .host($0.id) }
     }
 
     private func needsReconfirmation(_ host: HostSelection) -> Bool {
@@ -1015,7 +1070,7 @@ public final class HostsModel {
                     notes: member.offersMachineSettings ? member.youShouldKnow : nil, needsReconfirmation: needsReconfirmation(host))
             }
         }
-        agentList.isAwaitingFirstHost = hosts.isEmpty && !demoEntered
+        agentList.isAwaitingFirstHost = hosts.isEmpty && !isDemoMode
         agentList.update(sources: sources, selected: selection)
     }
 

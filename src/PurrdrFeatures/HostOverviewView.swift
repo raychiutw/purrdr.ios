@@ -11,9 +11,6 @@ struct HostOverviewView: View {
     /// 移除主機的確認狀態與動作;確認對話框掛在「Remove Host」按鈕上,讓它錨定在觸發的按鈕(#625)。
     let flow: HostListFlow
     let confirmRemoval: (HostDeletionRequest) -> Void
-    @Binding var confirmingRemoveDemo: Bool
-    let confirmRemoveDemo: () -> Void
-    let openAddHost: () -> Void
     let openRoute: (HostRoute) -> Void
 
     @Environment(\.usageSections) private var usage
@@ -228,13 +225,6 @@ struct HostOverviewView: View {
     @ViewBuilder
     private var demoSections: some View {
         Section {
-            Button {
-                openAddHost()
-            } label: {
-                HostRowLabel(title: "Add Your Own Host")
-            }
-            .listAction()
-            .accessibilityIdentifier("hosts.demo.addOwn")
             // 設計稿(#392)範例主機沒有登入 Shell;刻意保留:App Review 要能開 Demo 的模擬終端機(#434,App 內建、不連真電腦)。
             if overview.showsLoginShell {
                 NavigationLink(value: HostRoute.loginShell) {
@@ -245,19 +235,6 @@ struct HostOverviewView: View {
         } header: {
             Text("This Host")
                 .foregroundStyle(.secondaryText)
-        }
-        Section {
-            Button("Remove Demo Host", role: .destructive) { confirmingRemoveDemo = true }
-                .destructiveListAction()
-                .frame(maxWidth: .infinity)
-                .accessibilityIdentifier("hosts.demo.remove")
-                .confirmationDialog("Remove the Demo Host?", isPresented: $confirmingRemoveDemo, titleVisibility: .visible) {
-                    Button("Remove Demo Host", role: .destructive, action: confirmRemoveDemo)
-                        .accessibilityIdentifier("hosts.demo.remove.confirm")
-                    Button("Cancel", role: .cancel) {}
-                } message: {
-                    Text("The demo conversations disappear from the list. You can bring them back anytime from Add Host or Welcome in Settings.")
-                }
         }
     }
 
