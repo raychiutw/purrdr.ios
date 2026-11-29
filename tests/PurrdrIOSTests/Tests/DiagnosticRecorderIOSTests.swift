@@ -149,22 +149,31 @@ struct DiagnosticRecorderIOSTests {
         return times.sorted()
     }
 
+    /// 單次量測的 mean 會被偶發的系統尖峰(排程、GC、模擬器背景工作)拉高,關著與開著各量一次再比,偶爾誤判。
+    /// 改成關／開交錯各量三輪(環境變慢時兩邊一起慢),每輪用去掉最慢 5% 的平均與 p95,再各取三輪的中位數比較;
+    /// 門檻不變:只有「開著」穩定地比「關著」慢才算變差。
     @Test("記錄器開著時掃描的每步 layout 耗時不明顯變差(數字印在輸出)")
     func recorderOverheadIsSmall() async throws {
-        func summary(_ times: [Double]) -> (mean: Double, p50: Double, p95: Double) {
-            (times.reduce(0, +) / Double(times.count), times[times.count / 2], times[times.count * 95 / 100])
+        struct Summary { var mean: Double; var p50: Double; var p95: Double }
+        func summary(_ times: [Double]) -> Summary {
+            let kept = times.prefix(max(1, times.count * 95 / 100))  // times 由小到大,去掉最慢 5%
+            return Summary(mean: kept.reduce(0, +) / Double(kept.count), p50: times[times.count / 2], p95: times[times.count * 95 / 100])
         }
+        func median(_ values: [Double]) -> Double { values.sorted()[values.count / 2] }
         let sink = CollectingHitchSink()
         let recorder = Self.recorder(sink)
-        let baselineA = summary(try await Self.sweepStepTimes(recorder: nil))
-        let on = summary(try await Self.sweepStepTimes(recorder: recorder))
-        let baselineB = summary(try await Self.sweepStepTimes(recorder: nil))
-        print("HITCHOVERHEAD off1 mean=\(baselineA.mean) p50=\(baselineA.p50) p95=\(baselineA.p95)")
-        print("HITCHOVERHEAD on   mean=\(on.mean) p50=\(on.p50) p95=\(on.p95)")
-        print("HITCHOVERHEAD off2 mean=\(baselineB.mean) p50=\(baselineB.p50) p95=\(baselineB.p95)")
-        let baseline = max(baselineA.mean, baselineB.mean)
-        #expect(on.mean <= baseline * 1.25 + 0.2, "開著 mean \(on.mean) ms 對照 \(baseline) ms")
-        #expect(on.p95 <= max(baselineA.p95, baselineB.p95) * 1.25 + 0.5)
+        var off: [Summary] = []
+        var on: [Summary] = []
+        for round in 1...3 {
+            off.append(summary(try await Self.sweepStepTimes(recorder: nil)))
+            on.append(summary(try await Self.sweepStepTimes(recorder: recorder)))
+            print("HITCHOVERHEAD round\(round) off mean=\(off.last!.mean) p50=\(off.last!.p50) p95=\(off.last!.p95)")
+            print("HITCHOVERHEAD round\(round) on  mean=\(on.last!.mean) p50=\(on.last!.p50) p95=\(on.last!.p95)")
+        }
+        let offMean = median(off.map(\.mean)), onMean = median(on.map(\.mean))
+        let offP95 = median(off.map(\.p95)), onP95 = median(on.map(\.p95))
+        #expect(onMean <= offMean * 1.25 + 0.2, "開著 mean \(onMean) ms 對照 \(offMean) ms")
+        #expect(onP95 <= offP95 * 1.25 + 0.5, "開著 p95 \(onP95) ms 對照 \(offP95) ms")
     }
 }
 #endif
