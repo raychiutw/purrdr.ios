@@ -4,7 +4,10 @@
   Privacy manifest(#36)。內容與 App Store 隱私標籤、隱私權政策一致，依據見 docs/launch/privacy-labels.md;
   改了資料處理要三處一起改。
   只有會員登入(Purrdr Plus)後才會蒐集下列資料，全部用於 App 功能、連結到會員、不用於追蹤。
-  Required reason API:只有 UserDefaults(CA92.1:只讀寫這個 App 自己的資料)。
+  Required reason API(`PrivacyManifestTests` 守門;新增用到這類 API 的程式要同步宣告):
+  - SystemBootTime 35F9.1:`systemUptime`／`uptimeNanoseconds` 只用來量相對時間(捲動批次間隔、效能診斷)。
+  - FileTimestamp C617.1:只讀寫 App 容器內的檔案(附件、診斷紀錄)的時間與大小。
+  - UserDefaults CA92.1(App 自己的資料)與 1C8F.1(App Group `group.com.raychiu.purrdr`,與推播 extension 共用主機名稱對應表)。
 -->
 <plist version="1.0">
 <dict>
@@ -83,6 +86,23 @@
 			<key>NSPrivacyAccessedAPITypeReasons</key>
 			<array>
 				<string>CA92.1</string>
+				<string>1C8F.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategorySystemBootTime</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>35F9.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>C617.1</string>
 			</array>
 		</dict>
 	</array>

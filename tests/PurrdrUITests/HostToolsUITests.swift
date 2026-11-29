@@ -27,7 +27,10 @@ final class HostToolsUITests: XCTestCase {
     /// 登入 Shell 先開在選取中主機;標題列可換主機，不改選取中主機;下次打開選回同一台，檔案各記各的;最後檔案頁走兩層與麵包屑(同一次啟動,原本 3 個測試合併)。
     @MainActor
     func testLoginShellOpensOnSelectedHostPicksHostAndRemembersItThenFilesBrowseFolders() {
-        let app = XCUIApplication.launchUITesting(flags: [.seedHost, .seedUnpairedHTTPSHost, .uiTestingSimulatedFileUpload])
+        let app = XCUIApplication.launchUITesting(flags: [.seedHost, .seedUnreachableHost, .seedUnpairedHTTPSHost, .uiTestingSimulatedFileUpload])
+        // 兩台已存主機時預設選取依名稱排第一的 Build Box(連不上):先把選取中主機設成 Studio Mac。
+        app.openHostsTab()
+        app.selectHostOnHostsTab("Studio Mac")
         openMenuItem("menu.loginShell", in: app)
 
         // 已存主機的通道是 Demo 主機,回顯 shell(範例主機自己的入口見 testDemoHostKeepsLoginShell):
@@ -47,16 +50,16 @@ final class HostToolsUITests: XCTestCase {
         XCTAssertTrue(picker.waitUntilExists(timeout: 10), "登入 Shell 沒有主機挑選鈕")
         XCTAssertTrue(picker.label.contains("Studio Mac"), "預設不是選取中主機:\(picker.label)")
         picker.tap()
-        XCTAssertTrue(app.buttons["Demo"].firstMatch.waitUntilExists(timeout: 5), "主機選單沒有 Demo")
+        XCTAssertTrue(app.buttons["Build Box"].firstMatch.waitUntilExists(timeout: 5), "主機選單沒有 Build Box")
         XCTAssertFalse(app.buttons["Studio HTTPS"].exists, "HTTPS 主機不支援登入 Shell,不該列出")
-        app.buttons["Demo"].firstMatch.tap()
+        app.buttons["Build Box"].firstMatch.tap()
 
-        XCTAssertTrue(app.waitForTerminalHeader(containing: "Demo", timeout: 10), "沒有換到 Demo:\(app.terminalHeader)")
+        XCTAssertTrue(app.waitForTerminalHeader(containing: "Build Box", timeout: 10), "沒有換到 Build Box:\(app.terminalHeader)")
         app.navigationBars.buttons.element(boundBy: 0).tap()
 
         openMenuItem("menu.loginShell", in: app)
         XCTAssertTrue(app.buttons["loginShell.host"].firstMatch.waitUntilExists(timeout: 10))
-        XCTAssertTrue(app.buttons["loginShell.host"].firstMatch.label.contains("Demo"), "沒有記住上次選的主機")
+        XCTAssertTrue(app.buttons["loginShell.host"].firstMatch.label.contains("Build Box"), "沒有記住上次選的主機")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.tabBars.firstMatch.waitUntilExists(timeout: 5), "離開登入 Shell 後 tab bar 沒有回來")
 

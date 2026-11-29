@@ -223,15 +223,21 @@ public final class TopNavigationModel {
         }
     }
 
-    /// 結束 Demo 的所有路徑(退出膠囊、帳號開關、Demo 中儲存自己的主機)都要清聊天選取與路徑:
+    /// 結束 Demo 的所有路徑(退出膠囊、帳號開關、Demo 中儲存自己的主機)都要清聊天選取與路徑(不換 tab,見下):
     /// 訂閱主機的結束事件,不依賴呼叫端記得走 `endDemoMode`。
     public func observeDemoExit(of hosts: HostsModel) {
-        hosts.addDemoExitObserver(owner: self) { [weak self] in self?.resetChats() }
+        // 只清聊天選取與路徑,不換 tab:Demo 中在新增主機引導存了自己的主機時,使用者還在引導最後一頁(通知開關、完成鈕)。
+        // 要回聊天列表的出口(退出膠囊、帳號開關)由 `endDemoMode` 自己換 tab。
+        hosts.addDemoExitObserver(owner: self) { [weak self] in self?.clearChatSelection() }
     }
 
     /// 回到聊天 tab 的列表(關掉範例或真實主機的聊天,選取清掉)。
     private func resetChats() {
         tab = .chats
+        clearChatSelection()
+    }
+
+    private func clearChatSelection() {
         chatsPath = []
         selectedChat = nil
         isNewChatOpen = false

@@ -25,7 +25,10 @@ final class SettingsUITests: XCTestCase {
         app.waitForAccountSheet(timeout: 15)
         XCTAssertFalse(app.switches["settings.hostTheme"].exists, "主機主題應在主機頁")
         XCTAssertFalse(app.switches["settings.codexLauncher"].exists, "Codex 啟動器應在主機頁")
-        XCTAssertTrue(app.staticTexts["Automatic follows your device’s Light or Dark setting."].firstMatch.waitUntilExists(timeout: 5))
+        // #741 起最上面多了 Demo 模式區段,外觀的說明在畫面外(列表是 lazy,不在 accessibility tree),先捲到位。
+        let appearanceNote = app.staticTexts["Automatic follows your device’s Light or Dark setting."].firstMatch
+        app.scrollIntoView(appearanceNote, search: .down)
+        XCTAssertTrue(appearanceNote.waitUntilExists(timeout: 5))
         func expectHeaders(_ headers: [String]) {
             for header in headers {
                 let text = app.staticTexts[header].firstMatch
@@ -106,7 +109,10 @@ final class SettingsUITests: XCTestCase {
         XCTAssertTrue(app.chatListReady.waitUntilExists(timeout: 10), "沒有看到列表")
         openSettings(in: app)
         XCTAssertTrue(app.navigationBars["帳號"].waitUntilExists(timeout: 5), "帳號與設定頁標題不是繁體中文")
-        XCTAssertTrue(app.staticTexts["用量顯示"].waitUntilExists(timeout: 5), "設定沒有「用量顯示」")
+        // #741 起最上面多了 Demo 模式區段,「用量顯示」在畫面外(lazy 列表),先捲到位。
+        let usageDisplay = app.staticTexts["用量顯示"]
+        app.scrollIntoView(usageDisplay, search: .down)
+        XCTAssertTrue(usageDisplay.waitUntilExists(timeout: 5), "設定沒有「用量顯示」")
         // Codex 區在上面，評分列要捲動才出現。
         let rate = app.buttons["為 Purrdr 評分"]
         app.scrollIntoView(rate, search: .down)

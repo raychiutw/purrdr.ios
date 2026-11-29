@@ -1,6 +1,7 @@
 # App Store 中繼資料(#36)
 
 App Store Connect → App → App Store 頁(各語言)。字數以字元計，限制依 App Store Connect 的欄位上限;字數都以 Python `len()` 實際算過。
+**2026-11-29 起對照 0.55.1(第一版不附訂閱商品,Purrdr Plus 編譯開關 Release = NO)**:描述不再提訂閱,改寫成免費的通知;重新核對見 `submission-0-55-1.md`。
 
 共通設定：
 
@@ -70,12 +71,10 @@ WORKS WITH YOUR SETUP
 macOS and Linux hosts, plus Windows hosts over OpenSSH. Works with Claude Code, Codex, and other agents running in herdr 0.9.5 or later.
 
 TRY IT FIRST
-No host yet? The built-in Demo host has sample conversations, so you can try every screen before connecting your own computer.
+No host yet? The built-in Demo Mode has sample hosts and conversations, so you can try every screen before connecting your own computer.
 
-PURRDR PLUS (OPTIONAL)
-• A notification when an agent needs you
-• Your host list synced across your iPhone and iPad
-Monthly or yearly subscription, each with a 2-week free trial for new subscribers. Payment is charged to your Apple Account. Subscriptions renew automatically unless canceled at least 24 hours before the end of the current period; manage or cancel them in Settings › Apple Account › Subscriptions.
+NOTIFICATIONS (OPTIONAL, FREE)
+Get a notification when an agent needs you or finishes. Sign in with Apple or Google to turn it on for each host. Chat, the terminal, and Demo Mode never need an account.
 
 Privacy Policy: https://raychiutw.github.io/purrdr/privacy/
 Terms of Use: https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
@@ -132,12 +131,10 @@ Purrdr 經 Tailscale SSH 或 OpenSSH 直接連到你的電腦。對話、終端�
 支援 macOS 與 Linux 主機，以及經 OpenSSH 連線的 Windows 主機。相容在 herdr 0.9.5 以上執行的 Claude Code、Codex 等 Agent。
 
 先試再說
-還沒有主機?內建的 Demo 主機有範例對話，接上自己的電腦前就能試遍每個畫面。
+還沒有主機?內建的 Demo 模式有範例主機與範例對話，接上自己的電腦前就能試遍每個畫面。
 
-Purrdr Plus(選用)
-• Agent 需要你時推播通知
-• 在 iPhone 與 iPad 之間同步主機清單
-月繳或年繳，新訂閱者各有 2 週免費試用。費用由你的 Apple 帳號支付;除非在目前期間結束前至少 24 小時取消，訂閱會自動續訂。可在「設定 › Apple 帳號 › 訂閱」管理或取消。
+通知(選用，免費)
+Agent 需要你或完成時收到通知。用 Sign in with Apple 或 Google 登入後，可以逐台主機開啟。聊天、終端機與 Demo 模式不需要帳號。
 
 隱私權政策:https://raychiutw.github.io/purrdr/privacy/
 使用條款:https://www.apple.com/legal/internet-services/itunes/dev/stdeula/
@@ -147,12 +144,62 @@ Purrdr 是獨立開發的 App,與 herdr、Anthropic、OpenAI、Tailscale 沒有�
 
 ---
 
-## 截圖
+## What's New(0.55.1)
 
-截圖在模擬器以 Demo 主機手動拍(#374 起 UI 測試不再拍截圖),建議 11 張(檔名數字是建議順序):
-列表與 workspace 卡片、需要你、subagent、slash 選單、`/model`、`/effort`、`!` 指令、終端機、多主機(一台連不上)、推播設定、歡迎頁。
-App Store 需要 6.9 吋 iPhone 與 13 吋 iPad 各一組(其他尺寸可由這兩組縮放),要以對應的模擬器各跑一次。
+App Store Connect → 版本 → 「此版本的新功能」(上限 4,000 字元)。**第一次上架的版本 App Store Connect 可能不顯示這個欄位**(首版不需要);若有就貼。白話、每則一行,不寫內部實作與 issue 編號。內容整理自 `CHANGELOG.md` 的 0.55.0–0.55.1(自上次送審以來沒有更早的送審版本,所以只列最近兩版與主要功能)。
+
+### English (U.S.)
+
+```
+• New Demo Mode: look around with sample hosts from the welcome screen or Account & Settings, with an End Demo button on every tab.
+• The Hosts tab is now a single page: connection status, usage, notifications, agents, login shell, and sharing, all in one place.
+• Turn on notifications per host from the Hosts tab, choose the kinds you want, and see the computer's name on each notification. There is a daily limit.
+• Usage now appears as a ring card, the same on the host page and in chat.
+• Chats open faster: recent messages show first, and older ones load as you scroll up.
+• Claude Code question cards now scroll with the chat and no longer sit above the keyboard.
+• Hosts connected through the host service gain tab and pane management, "/" commands, and folder browsing for new chats.
+• The chat screen no longer has a title bar.
+• Fixes: answering a question no longer gets stuck without a message; chats on HTTPS hosts recover after coming back from the background; a host without Codex no longer shows a false connection error.
+```
+
+### 繁體中文
+
+```
+• 新增 Demo 模式:從導覽頁或「帳號與設定」開啟,用範例主機看過每個畫面;每個分頁都有「結束 Demo」鈕。
+• 主機分頁整理成一頁:連線狀態、用量、通知、Agent、登入 Shell 與分享都在首頁。
+• 通知改在主機分頁逐台開啟,可選要收的種類,通知上會顯示電腦名稱;每天有次數上限。
+• 用量改成統一的圓環卡,主機首頁與聊天一樣。
+• 開啟聊天更快:先顯示最近的訊息,往上捲再補讀更早的內容。
+• Claude Code 的問題卡改成跟著聊天一起捲動,不再擋在鍵盤上方。
+• 透過主機服務連線的主機補上 Tab 與 Pane 管理、「/」指令與新增聊天時瀏覽資料夾。
+• 聊天畫面頂端不再有標題。
+• 修正:回答問題卡卡住時會說明原因;HTTPS 主機的聊天從背景回來後會恢復;主機沒裝 Codex 時不再誤報連不上。
+```
+
+## 截圖(1.12)
+
+截圖在模擬器以 **Demo 模式**手動拍(#374 起 UI 測試不再拍截圖;模擬器一律用「iPhone 17」會是 6.3 吋,**要用 6.9 吋機型與 13 吋 iPad 的模擬器各拍一組**,不要自己縮放)。
+需要的尺寸(Universal app,兩組都必填;其他尺寸由這兩組縮放;**上傳時以 App Store Connect 欄位提示的尺寸為準**):
+
+| 裝置 | 尺寸(像素) | 張數 |
+|---|---|---|
+| iPhone 6.9 吋 | 1320 × 2868(也接受 1290 × 2796) | 1–10 張,每個語言(English、繁中)各一組 |
+| iPad 13 吋 | 2064 × 2752(也接受 2048 × 2732) | 1–10 張,每個語言各一組 |
+
+建議畫面(依 0.55.1 的 UI,Demo 模式;順序即上架順序,前三張最重要):
+
+1. 聊天列表:三個範例 Agent,有「需要你」區段(第一張)。
+2. weather-app 的權限提問卡(「Do you want to proceed?」)。
+3. ledger 的對話:subagent 卡與回覆,右上角用量環。
+4. 點用量環開出的用量與 Context 面板。
+5. 輸入「/」的指令選單(或 `/model` 的選擇器)。
+6. Pane 終端機(聊天「⋯」→「Pane Terminal」)。
+7. 主機分頁首頁(範例主機:連線狀態與工具)。
+8. 聊天列表的多主機狀態(Studio Mac 與離線的 Build Box,列表下方「Build Box: …」)。
+9. 導覽頁(Welcome:準備事項、Add Host、Start Demo Mode)。
+10. (選填,要真實主機並登入帳號)主機首頁的「Host Notifications」通知設定;Demo 模式的主機首頁沒有這一區,只能在真實主機上拍。
+iPad:同一組畫面,聊天分頁在寬視窗是三欄(列表、對話、面板),至少拍一張三欄;拍完檢查 Demo 結束膠囊沒有擋到內容(膠囊在浮動 tab 膠囊上方,**拍截圖時它會入鏡**,不想入鏡的畫面可改拍導覽頁)。
 
 ## 審查用的訂閱截圖
 
-每個訂閱商品送審時要附一張付費牆截圖(App Store Connect → 訂閱 → 審查資訊)。用 `PlusUITests` 打開的付費牆即可(UI 測試的替身商品與正式商品的名稱、價格、試用相同)。
+**第一版不附訂閱商品,略過。**日後開放 Purrdr Plus(checklist 5.6)時,每個訂閱商品送審要附一張付費牆截圖(App Store Connect → 訂閱 → 審查資訊);用 `PlusUITests` 打開的付費牆即可(UI 測試的替身商品與正式商品的名稱、價格、試用相同)。

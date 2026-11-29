@@ -107,6 +107,20 @@ struct WelcomeTests {
         #expect(navigation.chatsPath.isEmpty)
     }
 
+    @Test("Demo 中在新增主機引導存了自己的主機:留在主機 tab,不被拉回聊天(引導最後一頁還要用)")
+    func savingHostInDemoKeepsHostsTab() {
+        let hosts = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
+        let navigation = TopNavigationModel()
+        navigation.observeDemoExit(of: hosts)
+        navigation.startDemoMode(hosts: hosts)
+        navigation.tab = .hosts
+
+        hosts.didSave(HostsModelTests.studio)
+
+        #expect(!hosts.isDemoMode)
+        #expect(navigation.tab == .hosts)
+    }
+
     @Test("重複註冊 Demo 結束回呼不累積,註冊也不改被觀察的狀態(View.init 每次重算都會呼叫)")
     func demoExitObserverDoesNotAccumulateOrInvalidate() {
         let hosts = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), makeChannel: ChannelFactory().make)

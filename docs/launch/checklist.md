@@ -1,7 +1,7 @@
 # 上架前人工步驟(#36)
 
 「誰做」:**主 session** = 有帳號權限的人／agent(Apple Developer、App Store Connect、GitHub、Cloudflare);**本 repo** = 已在 repo 內完成的程式與文件。
-狀態:✅ 完成、⬜ 待做、⚠️ 需要決定。最後更新:2026-11-19。
+狀態:✅ 完成、⬜ 待做、⚠️ 需要決定。最後更新:2026-11-29(新增「0.55.1 送審」小節,見 `submission-0-55-1.md`)。
 
 後台金鑰與網址的細項見 `raychiutw/purrdr.server` 的 `README.md`「上線前要填的東西」;訂閱見 `subscriptions.md`;中繼資料見 `app-store-metadata.md`。
 
@@ -39,7 +39,7 @@
 | 2.2 | GitHub environment `testflight`,部署分支限定 `master` | 主 session | ✅ |
 | 2.3 | environment 變數 `APPLE_TEAM_ID` = `8Z6WVFJ574`;secret `ASC_KEY_ID`、`ASC_ISSUER_ID`、`ASC_PRIVATE_KEY`(`.p8` 全文;與 my-money.ios 相同) | 主 session | ✅ |
 | 2.4 | 發版前遞增 `MARKETING_VERSION`(專案 6 處:app、Notification Service Extension、UI 測試 × Debug/Release;每次上傳都要比上一版大) | 主 session | ⬜ |
-| 2.5 | 第一次上傳後：確認 Apple 沒寄 ITMS-91053(privacy manifest 缺 required reason API)等警告信;有就補 `src/App/Purrdr/PrivacyInfo.xcprivacy` | 主 session | ⬜ |
+| 2.5 | 第一次上傳後：確認 Apple 沒寄 ITMS-91053(privacy manifest 缺 required reason API)等警告信;有就補 `src/App/Purrdr/PrivacyInfo.xcprivacy`(0.55.2 已補開機時間 35F9.1、檔案時間戳 C617.1、UserDefaults CA92.1／1C8F.1,extension 有自己的 `PrivacyInfo.xcprivacy`;`PrivacyManifestTests` 掃 `src/` 守門,**新增用到這類 API 的程式要同步宣告**) | 主 session | ⬜ |
 | 2.6 | TestFlight 內部群組「內部測試」,開啟自動分發，加入測試者 | 主 session | ✅ |
 | 2.7 | 驗收:TestFlight 能從 CI 收到 build(`wait-for-testflight.rb` 回報 ready for internal testing) | 主 session | ⬜ |
 
@@ -87,6 +87,20 @@ app 端行為(升級時,#414):
 
 **回滾**:後台照 3B 的回滾(`d1 time-travel restore` 與 `wrangler rollback`)。app 已發出後不要只退後台(舊版 app 讀不了新契約)。主機服務與外掛的回滾方式在 purrdr.host 的說明,這裡沒有驗證過。
 
+## 3D. 0.55.1 送審(第一版,不附訂閱商品)
+
+詳細稽核、依據與使用者要做的清單在 `submission-0-55-1.md`。這裡只列順序;送審本身要使用者同意才送。
+
+| # | 步驟 | 誰做 | 狀態 |
+|---|---|---|---|
+| 3D.1 | 決定:要送的 build、Privacy Manifest 補不補、「購買記錄」申報、年齡分級兩題、供應地區(`submission-0-55-1.md` 第八節) | 使用者 | ⬜ |
+| 3D.2 | (建議)補 `PrivacyInfo.xcprivacy` 缺口(開機時間 `35F9.1`、檔案時間戳 `C617.1`、App Group `1C8F.1`;Notification Service Extension 補一份),合併後以新 build 送審 | 本 repo(小 PR,需同意) | ⬜ |
+| 3D.3 | 同步 `docs/site/purrdr/` 到網站(4.5)、核對生效日期(4.4) | 使用者同意後由主 session | ⬜ |
+| 3D.4 | 模擬器實走 Demo、對照 `review-notes.md`、拍截圖(5.2、1.12) | 使用者 | ⬜ |
+| 3D.5 | ASC 填完:App 資訊(1.9)、App 隱私(1.11)、年齡分級(1.10)、中繼資料與截圖(1.12)、審查資訊(1.13)、選 build、確認沒有勾訂閱(5.4 略過) | 使用者 | ⬜ |
+| 3D.6 | 看有沒有 ITMS-91053(2.5)、真機驗通知分組(1.20) | 使用者 | ⬜ |
+| 3D.7 | **使用者同意後**提交審查 | 使用者 | ⬜ |
+
 ## 3A. 主機服務發行(#198)
 
 主機服務與它的 Release workflow 已搬到公開 repo `raychiutw/purrdr.host`(`host-service-release.yml`,GitHub environment `release`);以下步驟都在那個 repo 做。目前 macOS 執行檔只以 Developer ID 簽章、**不公證**(environment `release` 沒有 App Store Connect API key 時只簽章)。
@@ -106,8 +120,8 @@ app 端行為(升級時,#414):
 | 4.1 | 網頁草稿 `docs/site/purrdr/`(首頁、`privacy/`、`support/`、`style.css`),純靜態、無外部資源 | 本 repo | ✅ |
 | 4.2 | 把 `REPLACE_ME@example.com`(隱私權政策、支援頁、`review-notes.md`)換成正式聯絡信箱 | 主 session | ✅ lean.lean@gmail.com |
 | 4.3 | 複製到 `raychiutw/raychiutw.github.io` 的 `purrdr/` 資料夾並發佈;確認 `https://raychiutw.github.io/purrdr/privacy/` 與 `/support/` 打得開(app 的 `PurrdrLinks` 已指向這兩個網址) | 主 session | ✅ 已上線 https://raychiutw.github.io/purrdr/ |
-| 4.5 | 本 repo 的 `docs/site/purrdr/` 改過後要再同步到網站(2026-11-16:支援頁改成不支援有 passphrase 的私鑰;`style.css` 已與網站上 Prettier 格式化的版本一致;2026-11-18:新增 `host-service/` 主機服務安裝說明，app 的 `PurrdrLinks.hostServiceGuide` 指向它;2026-11-19:主機端搬到 `raychiutw/purrdr.host`,安裝指令與 Releases 連結、隱私權政策與支援頁的外掛來源改指向它，macOS 版改寫成「以 Developer ID 簽章」(目前不公證)) | 主 session | ⬜(2026-11-21:隱私權政策第 5 節補「傳送測試通知時電腦名稱只用在通知標題、不保存」,隱私標籤不變,見 `privacy-labels.md`) |
-| 4.4 | 隱私權政策的生效日期改成實際發佈日(0.55.0:#709 暫填 2026-11-28,發佈 0.55.0 時依實際日期調整) | 主 session | ⬜ |
+| 4.5 | 本 repo 的 `docs/site/purrdr/` 改過後要再同步到網站(2026-11-29:隱私權政策補診斷記錄、HTTPS 主機、App 鎖、流量計量等,支援頁的選單路徑與通知不再要 Plus,**送審前要同步,要使用者同意**;2026-11-16:支援頁改成不支援有 passphrase 的私鑰;`style.css` 已與網站上 Prettier 格式化的版本一致;2026-11-18:新增 `host-service/` 主機服務安裝說明，app 的 `PurrdrLinks.hostServiceGuide` 指向它;2026-11-19:主機端搬到 `raychiutw/purrdr.host`,安裝指令與 Releases 連結、隱私權政策與支援頁的外掛來源改指向它，macOS 版改寫成「以 Developer ID 簽章」(目前不公證)) | 主 session | ⬜(2026-11-21:隱私權政策第 5 節補「傳送測試通知時電腦名稱只用在通知標題、不保存」,隱私標籤不變,見 `privacy-labels.md`) |
+| 4.4 | 隱私權政策的生效日期改成實際發佈日(2026-11-29 暫填,0.55.1 稽核補了診斷記錄、HTTPS 主機、App 鎖等說明;**發佈到網站那天要再核對**) | 主 session | ⬜ |
 
 ## 5. 送審
 
