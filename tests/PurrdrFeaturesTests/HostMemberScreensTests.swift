@@ -1,6 +1,6 @@
 #if os(macOS)
 import Foundation
-import PurrdrAgentFeatures
+@testable import PurrdrAgentFeatures
 import PurrdrCore
 @testable import PurrdrFeatures
 import PurrdrTestSupport
@@ -34,6 +34,20 @@ struct HostMemberScreensTests {
         let model = member.conversation(ChatRoute(host: .host(Self.host.id), paneID: "w1:p1"), sessionID: "s-1")
         #expect(model.paneID == "w1:p1")
         #expect(model.header.segments.contains("Studio Mac"), "\(model.header.segments)")
+    }
+
+    @Test("對話 model:診斷事件接到環境的入口(讀取失敗與作答結果才記得進裝置紀錄)")
+    func conversationRecordsDiagnosticEvents() {
+        let events = DiagnosticEvents(sink: nil, isEnabled: { false }, console: { _ in })
+        let adapter = HostAdaptersTests().environment()
+        let capabilities = SSHHostAdapter(environment: adapter).capabilities(for: Self.host)
+        var environment = HostMemberEnvironment.inert
+        environment.diagnosticEvents = { events }
+        let member = HostMember(
+            host: .host(Self.host.id), hostID: Self.host.id.uuidString, capabilities: capabilities,
+            preferences: InMemoryChatPreferencesStore(), push: nil, environment: environment)
+        let model = member.conversation(ChatRoute(host: .host(Self.host.id), paneID: "w1:p1"), sessionID: "s-1")
+        #expect(model.diagnosticEvents === events)
     }
 
     @Test("對話 model:草稿存在這台主機的成員上,新增聊天留下的草稿開聊天時就在輸入框")

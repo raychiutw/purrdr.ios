@@ -255,6 +255,7 @@ public final class HostsModel {
             attachmentStore: attachmentStore,
             trafficMeter: { [weak self] in self?.trafficMeter },
             operationTimings: { [weak self] in self?.operationTimings },
+            diagnosticEvents: { [weak self] in self?.diagnosticEvents ?? .discarding },
             undoSendSeconds: { [weak self] in self?.undoSendSeconds() ?? 0 },
             publicModelCatalog: publicModelCatalog,
             reviewPrompt: { [weak self] in self?.reviewPrompt },
