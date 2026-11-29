@@ -128,7 +128,7 @@ button{font-family:inherit;color:inherit}
 "use strict";
 /* ---------- 狀態 ---------- */
 const S={scr:'1',v:{1:'A',2:'A',3:'C'},theme:null,xxxl:false,
-  real:false,iso:true,emptyLink:true,exitTo:'welcome',
+  real:false,exitTo:'welcome',
   demo:false,tab:'chats',sheet:null,sub:false,dialog:null,toast:''};
 const $=s=>document.querySelector(s);
 const SCR={1:'首次導覽頁',2:'帳號與設定',3:'Demo 中的退出路'};
@@ -146,7 +146,7 @@ const DEMO=[['ledger','Claude Code 做完了','範例主機','d',0],['weather-ap
 const REAL=[['api-server','Claude Code 做完了','Mac mini','d'],['blog','Codex 工作中…','Mac mini','w']];
 function rows(){
   let r=[];
-  if(S.real&&(!S.demo||!S.iso)) r=r.concat(REAL.map(x=>({n:x[0],m:x[1],h:x[2],s:x[3],tag:0})));
+  if(S.real&&!S.demo) r=r.concat(REAL.map(x=>({n:x[0],m:x[1],h:x[2],s:x[3],tag:0})));
   if(S.demo) r=r.concat(DEMO.map(x=>({n:x[0],m:x[1],h:x[2],s:x[3],tag:1})));
   return r;
 }
@@ -166,7 +166,7 @@ function chatsView(){
   if(!r.length){
     return topBar('聊天')+`<div class="empty">${ic('host')}<h2>還沒有主機</h2><p>新增主機後,你的 Agent 會出現在這裡。</p>
       <button class="btn" data-a="toast:進入「新增主機」引導">新增主機</button>
-      ${S.emptyLink?`<div><button class="btn txt" data-a="askEnter">開啟 Demo 模式</button></div>`:''}</div>`;
+</div>`;
   }
   return topBar('聊天')+r.map(x=>`<div class="row"><div class="av">${x.n[0].toUpperCase()}<i class="${x.s}"></i></div>
     <div class="tx"><b>${x.n}${x.tag?'<span class="chip">範例</span>':''}</b><small>${x.m}</small><small>${x.h}</small></div></div>`).join('');
@@ -174,7 +174,7 @@ function chatsView(){
 function stubView(t,txt){return topBar(t)+`<div class="stub">${S.demo?'(範例內容)<br>':''}${txt}</div>`}
 function hostsView(){
   const l=[];
-  if(S.real&&(!S.demo||!S.iso)) l.push(`<button class="li"><span class="icn">M</span><span class="grow">Mac mini<small>已連線</small></span><span class="chev">›</span></button>`);
+  if(S.real&&!S.demo) l.push(`<button class="li"><span class="icn">M</span><span class="grow">Mac mini<small>已連線</small></span><span class="chev">›</span></button>`);
   if(S.demo) l.push(`<button class="li"><span class="icn">D</span><span class="grow">範例主機<small>範例資料</small></span><span class="chip">範例</span></button>`);
   return topBar('主機')+(l.length?`<div style="padding:0 16px"><div class="grp2">${l.join('')}</div></div>`:`<div class="stub">還沒有主機</div>`);
 }
@@ -243,7 +243,7 @@ function render(){
   const sheet=S.sheet==='welcome'?welcomeSheet():S.sheet==='account'?accountSheet():'';
   ph.innerHTML=`<div class="sb"><span>9:41</span><span>●●● 5G</span></div><div class="view">${tabContent()}${S.demo&&S.v[3]==='C'?'<div style="height:64px"></div>':''}</div>${accessory()}${tabBar()}${sheet}${dialog()}${S.toast?`<div class="toast">${S.toast}</div>`:''}`;
   renderCtl();renderNotes();
-  $('#state').textContent=JSON.stringify({畫面:SCR[S.scr],方案:S.v[S.scr],demo:S.demo,真實主機:S.real,Demo中真實主機:S.iso?'隱藏(隔離)':'並存',空狀態入口:S.emptyLink,退出後:S.real?'聊天列表':S.exitTo==='welcome'?'導覽頁':'空狀態',sheet:S.sheet,dialog:S.dialog,tab:S.tab},null,1);
+  $('#state').textContent=JSON.stringify({畫面:SCR[S.scr],方案:S.v[S.scr],demo:S.demo,真實主機:S.real,Demo中真實主機:'全部隱藏(已決定)',退出後:S.real?'聊天列表':S.exitTo==='welcome'?'導覽頁':'空狀態',sheet:S.sheet,dialog:S.dialog,tab:S.tab},null,1);
 }
 function seg(label,pressed,act){return `<button class="seg" aria-pressed="${pressed}" data-a="${act}">${label}</button>`}
 function renderCtl(){
@@ -251,7 +251,7 @@ function renderCtl(){
   const vs=['A','B','C'].map(k=>seg('方案 '+k,S.v[S.scr]===k,'v:'+k)).join('');
   $('#ctl').innerHTML=`<div class="grp"><b>畫面</b>${sc}</div><div class="grp"><b>方案</b>${vs}</div>
   <div class="grp"><b>外觀</b>${seg('跟隨系統',!S.theme,'th:')}${seg('亮',S.theme==='light','th:light')}${seg('暗',S.theme==='dark','th:dark')}${seg('字級 XXXL',S.xxxl,'xxxl')}</div>
-  <div class="grp"><b>情境</b>${seg('有真實主機',S.real,'real')}${seg('Demo 中隔離真實主機',S.iso,'iso')}${seg('空狀態放入口',S.emptyLink,'emptyLink')}${seg('沒主機時退出→導覽頁',S.exitTo==='welcome','exitTo')}${seg('重設',false,'reset')}</div>`;
+  <div class="grp"><b>情境</b>${seg('有真實主機',S.real,'real')}${seg('沒主機時退出→導覽頁',S.exitTo==='welcome','exitTo')}${seg('重設',false,'reset')}</div>`;
 }
 /* ---------- 說明文字 ---------- */
 const N={
@@ -269,12 +269,12 @@ const pick={1:'A',2:'C',3:'C'};
 function renderNotes(){
   const n=N[S.scr][S.v[S.scr]],k=S.v[S.scr];
   let extra='';
-  if(S.scr==='1') extra=`<div class="card"><h3>空狀態要不要入口?</h3><p>目前預覽「${S.emptyLink?'有':'沒有'}」。意見:<b>建議放一個文字連結(不是主按鈕、不列示範主機)</b>。理由:歡迎頁只出現一次,關掉後如果空狀態沒有入口,使用者只能自己找到帳號頁;空狀態仍只有「新增主機」一顆主按鈕,Demo 資料也不出現在列表裡,符合「其餘不顯示範例主機」。若堅持完全乾淨,至少在空狀態說明加一句「想先看看?帳號 → Demo 模式」。</p></div>`;
+  if(S.scr==='1') extra=`<div class="card"><h3>已決定</h3><p>Demo 入口只有兩處:這個首次導覽頁、帳號與設定的「Demo 模式」。一般聊天空狀態(關掉導覽頁後)只有「新增主機」,不放入口、不顯示範例主機;主機 tab 也沒有。</p></div>`;
   if(S.scr==='2') extra=`<div class="card"><h3>確認與真實主機</h3><p>開啟前確認「會先收起你的主機」只有有真實主機時才需要說;關閉時<b>真實主機一律回來</b>(切換不刪任何東西)。畫面右上「有真實主機」可預覽兩種文字。</p></div>`;
-  if(S.scr==='3') extra=`<div class="card"><h3>退出後去哪、真實主機怎麼辦</h3><ul><li>沒有真實主機:回導覽頁(預覽用「沒主機時退出→導覽頁」切換,另一種是空狀態)。建議導覽頁,因為剛看完範例,最需要的是「新增主機」。</li><li>有真實主機:回聊天列表。</li><li><b>隔離(建議)</b>:Demo 中隱藏真實主機與它們的聊天,只有範例;結束後回來。避免範例混進真實對話、誤送 prompt、截圖外洩。</li><li>並存(可預覽):真實聊天與範例聊天混排,範例列標「範例」。好處是不必切換,壞處是容易搞混,且「結束」的意義變模糊。</li><li>全 app 一致:所有 tab、iPad 版面、帳號頁都看得到同一個退出入口;帳號頁另外有切換。</li></ul></div>`;
+  if(S.scr==='3') extra=`<div class="card"><h3>已決定與退出後去哪</h3><ul><li><b>已決定:</b>Demo 中只有範例主機,真實主機與它們的聊天全部隱藏;退出後回來。畫面右上「有真實主機」可預覽兩種。</li><li>有真實主機:退出後回聊天列表。</li><li>沒有真實主機:回導覽頁(建議,剛看完範例最需要「新增主機」)或回空狀態,用「沒主機時退出→導覽頁」切換預覽。</li><li>全 app 一致:所有 tab、iPad 版面都看得到同一個退出入口,帳號頁的 Demo 模式也能關。</li></ul></div>`;
   $('#notes').innerHTML=`<h1>Demo 模式調整</h1><p class="kicker">畫面 ${S.scr}「${SCR[S.scr]}」· 方案 ${k}${k===pick[S.scr]?'<span class="rec">我的推薦</span>':''}</p>
   <div class="card"><h2>${n[0]}</h2><p>${n[1]}</p><ul><li class="pro">優點:${n[2]}</li><li class="con">缺點:${n[3]}</li></ul></div>${extra}
-  <div class="card"><h3>推薦組合</h3><p>導覽頁 A(次要連結)+ 帳號 C(動作列,Demo 中置頂退出列)+ 退出路 C(系統底部附屬列)。系統控制項優先、入口與退出路都在使用者拇指範圍內,且 Demo 中真實主機隔離。若一定要「開關」樣式,帳號改選 A(但保留開啟前確認)。</p></div>`;
+  <div class="card"><h3>推薦組合</h3><p>導覽頁 A(次要連結)+ 帳號 C(動作列,Demo 中置頂退出列)+ 退出路 C(系統底部附屬列)。系統控制項優先、入口與退出路都在使用者拇指範圍內,(Demo 中真實主機全部隱藏為已決定事項)。若一定要「開關」樣式,帳號改選 A(但保留開啟前確認)。</p></div>`;
 }
 /* ---------- 事件 ---------- */
 function enterNow(){S.demo=true;S.dialog=null;S.sheet=null;S.sub=false;S.tab='chats';toast('已進入 Demo 模式')}
@@ -289,7 +289,7 @@ document.addEventListener('click',e=>{
   const [a,arg]=el.dataset.a.split(/:(.*)/s);
   ({
    scr:()=>{S.scr=arg;setup()},v:()=>{S.v[S.scr]=arg;setup()},th:()=>{S.theme=arg||null},xxxl:()=>{S.xxxl=!S.xxxl},
-   real:()=>{S.real=!S.real},iso:()=>{S.iso=!S.iso},emptyLink:()=>{S.emptyLink=!S.emptyLink},
+   real:()=>{S.real=!S.real},
    exitTo:()=>{S.exitTo=S.exitTo==='welcome'?'empty':'welcome'},reset:()=>{setup()},
    tab:()=>{S.tab=arg},account:()=>{S.sheet='account'},closeSheet:()=>{S.sheet=null;S.sub=false},sub:()=>{S.sub=true},back:()=>{S.sub=false},
    askEnter:()=>{S.dialog='enter'},askExit:()=>{S.dialog='exit'},cancel:()=>{S.dialog=null},enterNow,exitNow,toast:()=>{toast(arg)}
