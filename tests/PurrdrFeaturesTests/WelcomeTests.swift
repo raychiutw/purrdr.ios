@@ -1,4 +1,5 @@
 import Foundation
+import PurrdrAgentFeatures
 import PurrdrFeatures
 import PurrdrTestSupport
 import Testing
@@ -86,6 +87,21 @@ struct WelcomeTests {
 
         #expect(navigation.sheet == nil)
         #expect(navigation.tab == .chats)
+        #expect(navigation.chatsPath.isEmpty)
+    }
+
+    @Test("Demo 中儲存自己的主機:結束 Demo 也清掉範例聊天的選取與路徑(與退出膠囊同一條出口)")
+    func savingHostInDemoClearsChatSelection() {
+        let hosts = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
+        let navigation = TopNavigationModel()
+        navigation.observeDemoExit(of: hosts)
+        navigation.startDemoMode(hosts: hosts)
+        navigation.selectedChat = ChatRoute(host: .demo, paneID: "w1:p1")
+
+        hosts.didSave(HostsModelTests.studio)
+
+        #expect(!hosts.isDemoMode)
+        #expect(navigation.selectedChat == nil)
         #expect(navigation.chatsPath.isEmpty)
     }
 

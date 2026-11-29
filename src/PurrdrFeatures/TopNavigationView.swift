@@ -50,6 +50,7 @@ public struct TopNavigationView: View {
         // 冷啟動時 `onOpenURL` 早於任何 `.task`:測試連結的開關要在建立 model 時就設好,不能等環境值的 `.task` 才同步(#723)。
         navigation.allowsTestingLinks = allowsTestingLinks
         navigation.offersPlus = plus != nil
+        navigation.observeDemoExit(of: hosts)
         _navigation = State(initialValue: navigation)
         _actions = State(initialValue: RootActions(navigation: navigation, hosts: hosts))
         _badge = State(initialValue: NeedsYouBadge(merged: hosts.agentList))

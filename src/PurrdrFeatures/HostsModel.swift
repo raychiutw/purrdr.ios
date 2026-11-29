@@ -880,6 +880,13 @@ public final class HostsModel {
         Task { for disconnect in disconnectors { await disconnect() } }
     }
 
+    private var demoExitObservers: [@MainActor () -> Void] = []
+
+    /// 註冊 Demo 結束時的回呼(每個視窗的導覽狀態一個;結束 Demo 的任何路徑都會呼叫,含 Demo 中儲存自己的主機)。
+    public func addDemoExitObserver(_ observer: @escaping @MainActor () -> Void) {
+        demoExitObservers.append(observer)
+    }
+
     /// 結束 Demo 模式:範例資料清掉(聊天、送出的訊息、離線佇列),真實主機回來並還原進入前的選取。
     @discardableResult
     public func exitDemoMode() -> DemoExitDestination {
@@ -893,6 +900,7 @@ public final class HostsModel {
         if let current = restored?.currentHost, agentList.hostLabel(of: current) != nil { agentList.currentHost = current }
         // 結束後補上 Demo 期間沒做的推播註冊。
         Task { await refreshPushRegistrations() }
+        for observer in demoExitObservers { observer() }
         return demoExitDestination
     }
 
