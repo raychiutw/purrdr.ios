@@ -155,6 +155,48 @@ struct TranscriptFeedTests {
         #expect(setup.feed.messages.count <= limit + 100)
     }
 
+    @Test("修剪有遲滯:跟隨最新時每段只進一則,修剪次數遠少於段數,且列身分不變")
+    func trimmingHasHysteresis() async throws {
+        let limit = TranscriptFeed.followingMessageLimit
+        let setup = await Self.setup()
+        let target = Self.target()
+        _ = await setup.feed.bind(to: target)
+        _ = await setup.feed.read(target)
+        setup.feed.isFollowingLatest = true
+        var timeline = ConversationTimeline()
+        _ = timeline.append(setup.feed.messages)
+        let baseline = setup.recorder.deltas.count
+        let appends = limit / 2 + 300
+        // 先灌到剛好上限,再逐則新增(每段一則)。
+        let fill = max(0, limit - setup.feed.messages.count)
+        var position = Self.size
+        func line(_ index: Int) -> TranscriptChunk {
+            let text = ConversationCatchUpTests.userLine(900_000 + index, bytes: 30)
+            let chunk = TranscriptChunk(start: position, end: position + text.utf8.count + 1, lines: [text])
+            position += text.utf8.count + 1
+            return chunk
+        }
+        for index in 0..<(fill + appends) { await setup.feed.append(line(index)) }
+
+        var trims = 0
+        for delta in setup.recorder.deltas.dropFirst(baseline) {
+            guard case .append(let added, let dropped) = delta.timeline else { continue }
+            let before = timeline.items.map(\.id)
+            _ = timeline.append(added)
+            if let dropped {
+                trims += 1
+                let tail = timeline.items.map(\.id)
+                _ = timeline.dropOldest(messageCount: dropped)
+                // 修剪後留下的列身分沿用(是修剪前列身分的後綴)。
+                let after = timeline.items.map(\.id)
+                #expect(Array(tail.suffix(after.count)) == after)
+            }
+            _ = before
+        }
+        #expect(trims <= 10, "修剪了 \(trims) 次")
+        #expect(setup.feed.messages.count <= limit)
+    }
+
     @Test("換 session:過期的讀取在來源內部丟掉，不交出增量也不寫入")
     func supersededReadIsDropped() async throws {
         let setup = await Self.setup()

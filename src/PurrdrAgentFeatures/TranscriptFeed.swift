@@ -493,12 +493,15 @@ package final class TranscriptFeed {
 
     /// 跟隨尾端時訊息超過上限：丟掉往上翻的舊頁，再整段丟掉最舊的(至少留最後一段),視窗起點移到留下的第一段開頭，
     /// 之後往上翻可以讀回來(#130)。回傳丟掉的訊息數(沒修剪是 `nil`)。
+    /// 遲滯:超過上限才修剪,但一次修到這個目標(上限減一成),下一次修剪要再進來這麼多則,不會每段新內容都整份重建(#671)。
+    package static let trimTarget = followingMessageLimit - followingMessageLimit / 5
+
     private func trimIfFollowing() -> Int? {
         guard isFollowingLatest, olderMessages.count + recent.count > Self.followingMessageLimit, let first = segments.first else { return nil }
         var droppedMessageCount = olderMessages.count
         olderMessages = []
         var start = first.start
-        while recent.count > Self.followingMessageLimit, segments.count > 1 {
+        while recent.count > Self.trimTarget, segments.count > 1 {
             let droppedSegment = segments.removeFirst()
             recent.removeFirst(droppedSegment.count)
             droppedMessageCount += droppedSegment.count
