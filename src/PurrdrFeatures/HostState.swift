@@ -14,7 +14,14 @@ package final class HostState {
     /// 主機回報的主機服務版本(HTTPS 主機連上後讀到;還沒讀到、SSH 與 Demo 主機是 `nil`)。
     package private(set) var hostServiceVersion: String?
 
+    /// 使用者關閉了更新提示的版本(存在這支裝置,`HostServiceUpdates.store`;有更新的 Release 時再提示)。
+    package private(set) var dismissedUpdate: String?
+
     package init() {}
+
+    package func dismissUpdate(_ offered: String?) {
+        dismissedUpdate = offered
+    }
 
     package func setHostServiceVersion(_ version: String?) {
         hostServiceVersion = version

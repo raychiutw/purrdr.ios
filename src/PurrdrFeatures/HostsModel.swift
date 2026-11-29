@@ -144,8 +144,6 @@ public final class HostsModel {
     private let publicModelCatalog: (any PublicModelCatalogFetching)?
     /// 最新的主機服務版本(`checkHostServiceVersions` 從 `hostServiceUpdates.releases` 取得;取不到是 `nil`,#362)。
     private var latestHostServiceVersion: String?
-    /// 使用者關閉了更新提示的版本(從 `hostServiceUpdates` 的存放處讀出，observable)。
-    private var dismissedHostServiceUpdates: [UUID: String] = [:]
     /// 三種連線方式的 adapter(#563):能力組、連線重用、流量計量與刪除收尾都在這裡。
     private var sshAdapter: SSHHostAdapter!
     private var httpsAdapter: HTTPSHostAdapter!
@@ -223,7 +221,12 @@ public final class HostsModel {
         self.credentials = credentials
         self.hostService = hostService
         self.hostServiceUpdates = hostServiceUpdates
-        dismissedHostServiceUpdates = hostServiceUpdates.store.dismissedVersions()
+        // 使用者關閉過的更新提示(存在這支裝置):先讀進各主機的狀態。
+        hostStates = hostServiceUpdates.store.dismissedVersions().mapValues { version in
+            let state = HostState()
+            state.dismissUpdate(version)
+            return state
+        }
         self.conversationCache = conversationCache
         self.preferences = preferences
         self.hostIcons = hostIcons
@@ -512,14 +515,14 @@ public final class HostsModel {
     /// 不再提示這台主機更新到目前提示的版本(有更新的 Release 時再提示)。
     public func dismissHostServiceUpdate(for id: UUID) {
         guard let offered = hostServiceUpdate(for: id) else { return }
-        dismissedHostServiceUpdates[id] = offered
+        ensureState(for: id).dismissUpdate(offered)
         hostServiceUpdates.store.setDismissedVersion(offered, for: id)
     }
 
     private func hostServiceUpdate(for id: UUID) -> String? {
         guard let installed = state(for: id).hostServiceVersion,
             let offered = HostServiceUpdates.offeredVersion(installed: installed, latest: latestHostServiceVersion),
-            dismissedHostServiceUpdates[id] != offered
+            state(for: id).dismissedUpdate != offered
         else { return nil }
         return offered
     }
@@ -760,7 +763,6 @@ public final class HostsModel {
         hostIcons.setIcon(nil, for: id)
         try? FileManager.default.removeItem(at: AgentFileLoads.defaultDownloadDirectory.appending(path: id.uuidString, directoryHint: .isDirectory))
         hostStates[id] = nil
-        dismissedHostServiceUpdates[id] = nil
         hostServiceUpdates.store.setDismissedVersion(nil, for: id)
         if selection == .host(id) { select(validSelection(nil)) } else { rebuildMembers() }
         await conversationCache.removeAll(chatKeyPrefix: HostScopedConversationCache.prefix(scope: HostSelection.host(id).storedValue))
