@@ -9,16 +9,16 @@ import Testing
 struct ListActionColorUsageTests {
     /// 已自己指定樣式的按鈕(主要動作、純圖示、自訂樣式)不吃 List 的 tint,不需要 `.listAction()`。
     /// `.buttonStyle(.plain)` 與 `.borderless` **不算**自己指定樣式(#639):前者包 `HostRowLabel` 的動作列顏色沒人檢查過,
-    /// 後者在 List 裡仍吃 tint;這兩種要套 `.listAction()`,或在按鈕修飾鏈上寫 `// listAction:exempt <原因>`。
+    /// 後者在 List 裡仍吃 tint;這兩種要套 `.listAction()`,或在按鈕修飾鏈上寫 `// listAction:exempt <原因>`(註解,不是 token,由 `ListButton.hasComment` 找)。
     static let styledMarkers = [
-        "listAction()", "filledProminentButtonStyle()", "listAction:exempt",
-        ".buttonStyle(.bordered)", ".buttonStyle(.bordered).", ".buttonStyle(.borderedProminent)", ".buttonStyle(.glass)",
-        ".buttonStyle(.glassProminent)", ".buttonStyle(.pressable", ".buttonStyle(ComposerCircleButtonStyle", ".buttonStyle(HeaderPressStyle",
+        "listAction()", "filledProminentButtonStyle()",
+        ".buttonStyle(.bordered)", ".buttonStyle(.borderedProminent)", ".buttonStyle(.glass)",
+        ".buttonStyle(.glassProminent)", ".buttonStyle(.pressable*", ".buttonStyle(ComposerCircleButtonStyle", ".buttonStyle(HeaderPressStyle",
         ".buttonStyle(NeutralDisabledSendButtonStyle", ".buttonStyle(TerminalKeyButtonStyle",
     ]
 
     static func isStyled(_ button: ListButton) -> Bool {
-        styledMarkers.contains { button.text.contains($0) }
+        styledMarkers.contains { button.text.contains($0) } || button.hasComment(containing: "listAction:exempt")
     }
 
     static let redLiterals = [".foregroundStyle(.red)", "Color.red", ".tint(.red)", "foregroundColor(.red)"]
@@ -26,8 +26,8 @@ struct ListActionColorUsageTests {
     // MARK: - 一般動作列
 
     @Test("清單內的一般動作 Button 都套 listAction(自動掃描)")
-    func actionRowsUseListAction() throws {
-        let buttons = try ListButtonScanner.listButtons()
+    func actionRowsUseListAction() {
+        let buttons = ListButtonScanner.listButtons()
         #expect(buttons.count > 20, "掃描器找不到清單內的 Button(掃描規則壞了?)")
         let violations = buttons.filter { !$0.isDestructive && !$0.isCancel && !Self.isStyled($0) }.map(\.location)
         #expect(violations.isEmpty, "清單動作列要加 .listAction()(或指定樣式、或寫 // listAction:exempt 原因):\n\(violations.joined(separator: "\n"))")
@@ -35,12 +35,17 @@ struct ListActionColorUsageTests {
 
     @Test("帳號與設定頁的一般 Button 都套 listAction")
     func settingsButtonsUseListAction() throws {
-        let settings = try #require(try ListButtonScanner.sourceFiles().first { $0.name == "SettingsView.swift" })
+        let settings = try SourceScan.file("SettingsView.swift")
+        let buttons = settings.matches("Button(").filter { !($0.range.lowerBound > 0 && settings.tokens[$0.range.lowerBound - 1].text == ".") }
+        #expect(!buttons.isEmpty, "SettingsView.swift 找不到 Button(掃描規則壞了?)")
         var violations: [String] = []
-        for (index, line) in settings.lines.enumerated() where line.contains("Button(") && !line.contains("role:") {
-            let window = settings.lines[index ... min(settings.lines.count - 1, index + 12)]
-            if !window.contains(where: { $0.contains(".listAction()") }) {
-                violations.append("SettingsView.swift:\(index + 1)")
+        for match in buttons {
+            let close = try #require(SourceScanner.closer(of: match.range.upperBound - 1, in: settings.tokens))
+            let arguments = SourceSlice(file: settings.name, tokens: Array(settings.tokens[match.range.upperBound - 1 ... close]))
+            if arguments.contains("role:") { continue }
+            let window = settings.tokens[match.range.lowerBound...].prefix { $0.line <= match.line + 12 }
+            if !SourceSlice(file: settings.name, tokens: Array(window)).contains(".listAction()") {
+                violations.append(match.location)
             }
         }
         #expect(violations.isEmpty, "設定頁的動作 Button 要加 .listAction():\n\(violations.joined(separator: "\n"))")
@@ -49,8 +54,8 @@ struct ListActionColorUsageTests {
     // MARK: - 破壞性動作列(#639)
 
     @Test("清單內的破壞性 Button 用 destructiveListAction:文字與圖示同為 destructiveText,不套 listAction、不寫死紅色")
-    func destructiveRowsUseDestructiveListAction() throws {
-        let destructive = try ListButtonScanner.listButtons().filter(\.isDestructive)
+    func destructiveRowsUseDestructiveListAction() {
+        let destructive = ListButtonScanner.listButtons().filter(\.isDestructive)
         #expect(destructive.count >= 5, "掃描器找不到清單內的破壞性 Button")
         var violations: [String] = []
         for button in destructive {
@@ -69,18 +74,16 @@ struct ListActionColorUsageTests {
 
     @Test("destructiveListAction 的實作:文字與圖示都是 destructiveText")
     func destructiveStyleColorsTitleAndIcon() throws {
-        let file = try #require(try ListButtonScanner.sourceFiles().first { $0.name == "ListActionStyle.swift" })
-        let source = file.lines.joined(separator: "\n")
-        let style = try #require(source.range(of: "struct DestructiveListActionLabelStyle"))
-        let body = String(source[style.lowerBound...])
-        #expect(body.contains("configuration.title.foregroundStyle(Color.destructiveText)"))
-        #expect(body.contains("configuration.icon.foregroundStyle(Color.destructiveText)"))
+        let file = try SourceScan.file("ListActionStyle.swift")
+        let style = try #require(file.declaration("struct", "DestructiveListActionLabelStyle"))
+        #expect(style.contains("configuration.title.foregroundStyle(Color.destructiveText)"))
+        #expect(style.contains("configuration.icon.foregroundStyle(Color.destructiveText)"))
     }
 
     // MARK: - 掃描器本身(mutation:規則被破壞時守門要轉紅)
 
     private static func scan(_ source: String) -> [ListButton] {
-        ListButtonScanner.scan(name: "Synthetic.swift", lines: source.components(separatedBy: "\n"))
+        ListButtonScanner.scan(SourceFile(name: "Synthetic.swift", text: source))
     }
 
     @Test("掃描器:清單內沒套 listAction 的 Button 會被認為違規,套了就過")
@@ -134,6 +137,25 @@ struct ListActionColorUsageTests {
         #expect(borderless.allSatisfy { !Self.isStyled($0) })
     }
 
+    @Test("掃描器:行尾的 // listAction:exempt 註解讓按鈕通過,註解不在按鈕範圍內就不算")
+    func exemptCommentsAreHonoured() {
+        let exempt = Self.scan("""
+        List {
+            Button("Open") { open() } // listAction:exempt 系統樣式
+        }
+        """)
+        #expect(exempt.count == 1 && Self.isStyled(exempt[0]))
+        let elsewhere = Self.scan("""
+        List {
+            // listAction:exempt 寫在別處
+            Row()
+            Button("Open") { open() }
+            Row()
+        }
+        """)
+        #expect(elsewhere.count == 1 && !Self.isStyled(elsewhere[0]))
+    }
+
     @Test("掃描器:選單、swipe、對話框裡的 Button 由系統畫,不算清單列")
     func scannerSkipsSystemDrawnContainers() {
         let buttons = Self.scan("""
@@ -142,6 +164,9 @@ struct ListActionColorUsageTests {
                 Menu {
                     Button("A") { a() }
                 }
+                Menu("M", content: {
+                    Button("A2") { a() }
+                })
                 Row()
                     .swipeActions {
                         Button("B") { b() }
@@ -153,6 +178,12 @@ struct ListActionColorUsageTests {
         }
         .alert("T", isPresented: $p) {
             Button("D", role: .destructive) { d() }
+        }
+        .confirmationDialog(
+            "Title",
+            isPresented: $q
+        ) {
+            Button("D2") { d() }
         }
         Button("Outside") { e() }
         """)
