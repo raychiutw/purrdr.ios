@@ -279,7 +279,7 @@ struct HostIdentitySection: View {
                         Text("Read-only devices can’t change this")
                             .font(.footnote)
                             .foregroundStyle(.secondaryText)
-                            .accessibilityIdentifier("hosts.settings.readOnly")
+                            .accessibilityIdentifier("hosts.readOnly")
                     }
                 }
             } label: {
