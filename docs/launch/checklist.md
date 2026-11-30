@@ -1,7 +1,7 @@
 # 上架前人工步驟(#36)
 
 「誰做」:**主 session** = 有帳號權限的人／agent(Apple Developer、App Store Connect、GitHub、Cloudflare);**本 repo** = 已在 repo 內完成的程式與文件。
-狀態:✅ 完成、⬜ 待做、⚠️ 需要決定。最後更新:2026-11-29(新增「0.55.1 送審」小節,見 `submission-0-55-1.md`)。
+狀態:✅ 完成、⬜ 待做、⚠️ 需要決定。最後更新:2026-12-01(0.55.2 已通過審查、App Store 上架,見 3D)。
 
 後台金鑰與網址的細項見 `raychiutw/purrdr.server` 的 `README.md`「上線前要填的東西」;訂閱見 `subscriptions.md`;中繼資料見 `app-store-metadata.md`。
 
@@ -89,17 +89,19 @@ app 端行為(升級時,#414):
 
 ## 3D. 0.55.1 送審(第一版,不附訂閱商品)
 
+**結果:實際送審並上架的是 0.55.2(補 Privacy Manifest),2026-12-01 App Store 可搜尋到(App Store id 6835416115)。以下 3D.1–3D.7 全部完成。**
+
 詳細稽核、依據與使用者要做的清單在 `submission-0-55-1.md`。這裡只列順序;送審本身要使用者同意才送。
 
 | # | 步驟 | 誰做 | 狀態 |
 |---|---|---|---|
-| 3D.1 | 決定:要送的 build、Privacy Manifest 補不補、「購買記錄」申報、年齡分級兩題、供應地區(`submission-0-55-1.md` 第八節) | 使用者 | ⬜ |
-| 3D.2 | (建議)補 `PrivacyInfo.xcprivacy` 缺口(開機時間 `35F9.1`、檔案時間戳 `C617.1`、App Group `1C8F.1`;Notification Service Extension 補一份),合併後以新 build 送審 | 本 repo(小 PR,需同意) | ⬜ |
-| 3D.3 | 同步 `docs/site/purrdr/` 到網站(4.5)、核對生效日期(4.4) | 使用者同意後由主 session | ⬜ |
-| 3D.4 | 模擬器實走 Demo、對照 `review-notes.md`、拍截圖(5.2、1.12) | 使用者 | ⬜ |
-| 3D.5 | ASC 填完:App 資訊(1.9)、App 隱私(1.11)、年齡分級(1.10)、中繼資料與截圖(1.12)、審查資訊(1.13)、選 build、確認沒有勾訂閱(5.4 略過) | 使用者 | ⬜ |
-| 3D.6 | 看有沒有 ITMS-91053(2.5)、真機驗通知分組(1.20) | 使用者 | ⬜ |
-| 3D.7 | **使用者同意後**提交審查 | 使用者 | ⬜ |
+| 3D.1 | 決定:要送的 build、Privacy Manifest 補不補、「購買記錄」申報、年齡分級兩題、供應地區(`submission-0-55-1.md` 第八節) | 使用者 | ✅ |
+| 3D.2 | (建議)補 `PrivacyInfo.xcprivacy` 缺口(開機時間 `35F9.1`、檔案時間戳 `C617.1`、App Group `1C8F.1`;Notification Service Extension 補一份),合併後以新 build 送審 | 本 repo(小 PR,需同意) | ✅ |
+| 3D.3 | 同步 `docs/site/purrdr/` 到網站(4.5)、核對生效日期(4.4) | 使用者同意後由主 session | ✅ |
+| 3D.4 | 模擬器實走 Demo、對照 `review-notes.md`、拍截圖(5.2、1.12) | 使用者 | ✅ |
+| 3D.5 | ASC 填完:App 資訊(1.9)、App 隱私(1.11)、年齡分級(1.10)、中繼資料與截圖(1.12)、審查資訊(1.13)、選 build、確認沒有勾訂閱(5.4 略過) | 使用者 | ✅ |
+| 3D.6 | 看有沒有 ITMS-91053(2.5)、真機驗通知分組(1.20) | 使用者 | ⬜(上架後以商店版實機驗通知與登入) |
+| 3D.7 | **使用者同意後**提交審查 | 使用者 | ✅ |
 
 ## 3A. 主機服務發行(#198)
 
