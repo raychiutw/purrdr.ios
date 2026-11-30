@@ -1,5 +1,7 @@
 # 主機端零安裝：只靠 SSH 加 herdr 內建指令
 
+狀態:由 ADR-0018 取代(2026-12-01 決定，尚未實作;切換前現行程式仍照本文)。
+
 app 不需要自己的後端，也不在主機上安裝任何常駐程式。所有操作都透過 SSH 在主機上執行 herdr 內建的指令(包括 0.9.1 起內建的 `herdr remote-api-bridge`),以及讀取 agent 的對話紀錄檔。連線方式支援 Tailscale SSH(作者的 Mac 刻意只接受這種方式)與 OpenSSH(例如 Windows 主機);主機作業系統涵蓋 macOS、Linux、Windows。最低支援 herdr 0.9.5,不為更舊的版本做相容處理。
 
 ## 例外

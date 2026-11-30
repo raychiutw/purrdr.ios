@@ -35,3 +35,11 @@
 
 實機卡頓記錄(0.51.x、XXXL):大卡頓(≥ 100 ms)全在 `scroll=idle`,其中 9 成同時有 10 次以上的 cell 自適應。固定的 60pt 估計讓每次追加內容、程式跳動都得逐列自適應並補償位移。決定:量過的列高存起來當估計與已知高度(`ChatListHeightCache`),程式捲動很遠就直接跳並在同一輪排版內對準最底,不再動畫跨過整段沒量過的列。細節與守門測試見 AGENTS.md「聊天列表的列高」。
 
+## 更新(2026-12-01):列表與文字重做
+
+已決定，尚未實作。仍是 `UICollectionView`，不回 SwiftUI lazy stack。
+
+- 連續文字併成一個 `UITextView`，在列表上直接跨段選取，選單含「拷貝為 Markdown」;列內容不再一律用 `UIHostingConfiguration`。捲動中先用 `UILabel`、停下換 `UITextView` 的做法先做原型，有位移或手勢衝突就直接用 `UITextView`。
+- 能事先算的高度先算;非同步內容(圖表、圖片)當場換上，靠補償維持位置。驗收是往上閱讀時錨與其上方內容位移 0，被換的那列可往下長高。
+- 不能只把 `shouldInvalidateLayout` 在高度改變時一律回 `true`:實測會讓最大字級的問題卡 UI 測試 0/3(master 3/3);限定在沒有跟隨最新時才通過。實測只在 iOS 27 模擬器，iOS 26 與實機未驗。
+- 第一版含上色、數學、Mermaid、HTML(ADR-0021)與影片。
