@@ -62,6 +62,11 @@ struct MarkdownTextSegmentView: UIViewRepresentable {
     }
 }
 
+extension UIColor {
+    /// app 的主色(ADR-0011),UIKit 版的 `Color.appAccent`。
+    static var appAccent: UIColor { UIColor(Color.accentColor) }
+}
+
 /// 不可編輯、可選取、不自己捲動;內距歸零(#766 原型的 tuned 設定),TextKit 2。
 /// VoiceOver 依段落朗讀:每段一個元素,段內的連結與主機路徑各自一個可點的元素。
 final class MarkdownSegmentTextView: UITextView {
@@ -78,9 +83,9 @@ final class MarkdownSegmentTextView: UITextView {
     private var cachedElements: [Any]?
     private var elementsWidth: CGFloat = 0
 
-    /// 輸入元件的 tint 是系統文字色(#647)。
+    /// 不是輸入元件:連結色與拷貝的選取範圍跟著 tint,用 app 主色,不跟主機主題。
     override var tintColor: UIColor! {
-        get { UIColor.label }
+        get { UIColor.appAccent }
         set { super.tintColor = newValue }
     }
 
