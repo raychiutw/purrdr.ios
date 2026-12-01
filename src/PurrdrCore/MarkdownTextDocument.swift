@@ -9,7 +9,24 @@ public enum MarkdownSegment: Sendable, Equatable {
 extension Markdown {
     /// 把區塊分成文字段與各自顯示的區塊。
     public static func segments(_ blocks: [MarkdownBlock]) -> [MarkdownSegment] {
-        []
+        var segments: [MarkdownSegment] = []
+        var pendingText: [MarkdownBlock] = []
+        func flushText() {
+            guard !pendingText.isEmpty else { return }
+            segments.append(.text(pendingText))
+            pendingText = []
+        }
+        for block in blocks {
+            switch block {
+            case .paragraph, .heading, .list:
+                pendingText.append(block)
+            case .quote, .rule, .code, .table:
+                flushText()
+                segments.append(.block(block))
+            }
+        }
+        flushText()
+        return segments
     }
 }
 
@@ -56,16 +73,167 @@ public struct MarkdownTextDocument: Sendable, Equatable {
         public var kind: ParagraphKind
         /// VoiceOver 念的文字。
         public var accessibilityText: String
+        /// 選取從內容開頭之前開始時,拷貝要加上的 Markdown 記號(`## `、`- `、`3. `)。
+        var markdownPrefix: String
     }
+
+    /// 段內換行:文字元件以 `\n` 分段落樣式,段內的換行要用不分段的 U+2028。
+    static let lineSeparator: Character = "\u{2028}"
 
     public private(set) var text = ""
     public private(set) var runs: [Run] = []
     public private(set) var paragraphs: [Paragraph] = []
+    private var length = 0
 
-    public init(blocks: [MarkdownBlock]) {}
+    public init(blocks: [MarkdownBlock]) {
+        for block in blocks {
+            switch block {
+            case .paragraph(let inlines):
+                appendParagraph(inlines, kind: .paragraph, marker: nil, markdownPrefix: "")
+            case .heading(let level, let inlines):
+                appendParagraph(inlines, kind: .heading(level: level), marker: nil, markdownPrefix: String(repeating: "#", count: max(1, level)) + " ")
+            case .list(let ordered, let start, let items):
+                for (index, item) in items.enumerated() {
+                    let marker = ordered ? "\(start + index)." : "•"
+                    appendParagraph(
+                        item, kind: .listItem(continuesList: index < items.count - 1), marker: marker,
+                        markdownPrefix: ordered ? "\(start + index). " : "- ")
+                }
+            case .quote, .rule, .code, .table:
+                continue
+            }
+        }
+    }
+
+    private mutating func appendText(_ piece: String) {
+        text += piece
+        length += piece.utf16.count
+    }
+
+    private mutating func appendParagraph(_ inlines: [MarkdownInline], kind: ParagraphKind, marker: String?, markdownPrefix: String) {
+        if !paragraphs.isEmpty { appendText("\n") }
+        let start = length
+        if let marker { appendText(marker + "\t") }
+        let contentStart = length
+        appendInlines(inlines, style: [], target: nil)
+        let paragraphText = String(text.utf16.dropFirst(start)) ?? ""
+        let spoken = paragraphText.replacingOccurrences(of: "\t", with: " ").replacingOccurrences(of: String(Self.lineSeparator), with: "\n")
+        paragraphs.append(Paragraph(range: start..<length, contentStart: contentStart, kind: kind, accessibilityText: spoken, markdownPrefix: markdownPrefix))
+    }
+
+    private mutating func appendInlines(_ inlines: [MarkdownInline], style: Style, target: Target?) {
+        for inline in inlines {
+            switch inline {
+            case .text(let content):
+                appendRun(content.replacingOccurrences(of: "\n", with: String(Self.lineSeparator)), style: style, target: target)
+            case .code(let content):
+                appendRun(content, style: style.union(.code), target: target)
+            case .strong(let children):
+                appendInlines(children, style: style.union(.strong), target: target)
+            case .emphasis(let children):
+                appendInlines(children, style: style.union(.emphasis), target: target)
+            case .link(let children, let url):
+                appendInlines(children, style: style, target: .link(url))
+            case .hostPath(let children, let path):
+                appendInlines(children, style: style, target: .hostPath(path))
+            }
+        }
+    }
+
+    private mutating func appendRun(_ content: String, style: Style, target: Target?) {
+        guard !content.isEmpty else { return }
+        let start = length
+        appendText(content)
+        if let last = runs.last, last.range.upperBound == start, last.style == style, last.target == target {
+            runs[runs.count - 1].range = last.range.lowerBound..<length
+        } else {
+            runs.append(Run(range: start..<length, style: style, target: target))
+        }
+    }
+
+    // MARK: - 拷貝為 Markdown
 
     /// 選取範圍轉回 Markdown(「拷貝為 Markdown」)。
     public func markdown(in range: Range<Int>) -> String {
-        ""
+        var output = ""
+        var previous: Paragraph?
+        for paragraph in paragraphs where paragraph.range.overlaps(range) || (paragraph.range.isEmpty && range.contains(paragraph.range.lowerBound)) {
+            let content = inlineMarkdown(in: max(range.lowerBound, paragraph.contentStart)..<min(range.upperBound, paragraph.range.upperBound))
+            guard !content.isEmpty else { continue }
+            if let previous {
+                output += previous.kind == .listItem(continuesList: true) ? "\n" : "\n\n"
+            }
+            if range.lowerBound <= paragraph.contentStart { output += paragraph.markdownPrefix }
+            output += content
+            previous = paragraph
+        }
+        return output
+    }
+
+    private struct Piece {
+        var text: String
+        var style: Style
+        var target: Target?
+    }
+
+    private func inlineMarkdown(in range: Range<Int>) -> String {
+        guard !range.isEmpty else { return "" }
+        let pieces = runs.compactMap { run -> Piece? in
+            let clipped = run.range.clamped(to: range)
+            guard !clipped.isEmpty else { return nil }
+            let piece = substring(clipped).replacingOccurrences(of: String(Self.lineSeparator), with: "\n")
+            return Piece(text: piece, style: run.style, target: run.target)
+        }
+        var output = ""
+        var index = 0
+        while index < pieces.count {
+            let target = pieces[index].target
+            var inner = ""
+            while index < pieces.count, pieces[index].target == target {
+                inner += Self.emphasized(pieces[index])
+                index += 1
+            }
+            if case .link(let url) = target {
+                output += "[\(inner)](\(url))"
+            } else {
+                output += inner
+            }
+        }
+        return output
+    }
+
+    private func substring(_ range: Range<Int>) -> String {
+        let utf16 = text.utf16
+        let start = utf16.index(utf16.startIndex, offsetBy: range.lowerBound)
+        let end = utf16.index(start, offsetBy: range.count)
+        return String(utf16[start..<end]) ?? ""
+    }
+
+    /// 行內記號包住文字;前後空白留在記號外,`** b**` 不是合法的粗體。
+    private static func emphasized(_ piece: Piece) -> String {
+        var core = piece.text
+        if piece.style.contains(.code) {
+            let fence = String(repeating: "`", count: longestBacktickRun(in: core) + 1)
+            let padding = core.hasPrefix("`") || core.hasSuffix("`") ? " " : ""
+            core = fence + padding + core + padding + fence
+        }
+        let marker = (piece.style.contains(.strong) ? "**" : "") + (piece.style.contains(.emphasis) ? "*" : "")
+        guard !marker.isEmpty else { return core }
+        let leading = core.prefix(while: \.isWhitespace)
+        let afterLeading = core.dropFirst(leading.count)
+        let trailingCount = afterLeading.reversed().prefix(while: \.isWhitespace).count
+        let body = afterLeading.dropLast(trailingCount)
+        guard !body.isEmpty else { return core }
+        return String(leading) + marker + String(body) + marker + String(afterLeading.suffix(trailingCount))
+    }
+
+    private static func longestBacktickRun(in text: String) -> Int {
+        var longest = 0
+        var current = 0
+        for character in text {
+            current = character == "`" ? current + 1 : 0
+            longest = max(longest, current)
+        }
+        return longest
     }
 }
