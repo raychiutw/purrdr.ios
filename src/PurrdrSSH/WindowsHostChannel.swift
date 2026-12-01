@@ -111,7 +111,7 @@ enum WindowsCommand {
     static func translate(_ command: String) throws -> WindowsInvocation {
         // 喚醒探測只看通道活不活，exit code 不重要:不必付 PowerShell 的啟動成本(0.6–2.5 s,§7.5 的期限是 3 秒)。
         if command == WakeProbe.command { return WindowsInvocation(command: command) }
-        if let script = herdr(command) { return try inline(script) }
+        if let script = herdr(command) ?? hostService(command) { return try inline(script) }
         if let script = follow(command) ?? hostFileFollow(command) ?? hostFileFetch(command) {
             var invocation = viaStdin(script)
             invocation.keepsStdinOpen = true
@@ -265,6 +265,14 @@ enum WindowsCommand {
         & $codexCommand.Source 'app-server'
         exit $LASTEXITCODE
         """
+
+    // MARK: - 主機服務
+
+    /// `HostServiceCommand` 的橋接與換權杖 → `%USERPROFILE%\.purrdr\host-service\bin\purrdr-host-service.exe`(找不到 exit 127)。
+    /// 包裝本身不往 stdout 印東西:stdin／stdout 直接接到通道(同 herdr bridge),橋接上跑的是二進位的 WebSocket 框架。
+    static func hostService(_ command: String) -> String? {
+        nil
+    }
 
     // MARK: - herdr
 

@@ -79,10 +79,11 @@ let package = Package(
             path: "src/PurrdrSSH",
             swiftSettings: strictSettings
         ),
-        // HTTPS 連線方式(ADR-0010):主機服務的主機連線與連線配對。可攜，限制同核心;TLS 由系統的 URLSession 處理。
+        // 主機服務的主機連線與連線配對(ADR-0010、ADR-0018)。可攜，限制同核心;TLS 由系統的 URLSession 處理。
+        // 傳輸 seam 的 adapter:HTTPS(WSS)與 SSH 橋接(exec 的 stdio 上跑 WebSocket;升級驗證用 swift-crypto 的 SHA-1)。
         .target(
             name: "PurrdrHTTPS",
-            dependencies: ["PurrdrCore"],
+            dependencies: ["PurrdrCore", .product(name: "Crypto", package: "swift-crypto")],
             path: "src/PurrdrHTTPS",
             swiftSettings: strictSettings
         ),

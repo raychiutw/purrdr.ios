@@ -10,9 +10,8 @@ import Synchronization
 /// - 型別化操作直接對應主機服務訊息(`HTTPSTypedOperations.swift`);協定沒有對應的操作丟 `HostServiceError.unsupported`。
 /// - Pane 終端機是同一條 WSS 上的串流(`openPaneTerminal`)。
 public actor HTTPSHostConnection: HostConnection {
-    private let address: HostServiceAddress
-    private let deviceToken: @Sendable () throws -> String?
-    private let transport: any WebSocketConnecting
+    private let deviceToken: @Sendable () async throws -> String?
+    private let transport: any HostServiceTransport
     /// 流量計量(#353):WebSocket 收送的訊息位元組;建立後才接上也算。
     private let trafficSink: TrafficSink
     private let appVersion: String?
@@ -58,11 +57,22 @@ public actor HTTPSHostConnection: HostConnection {
         heartbeat: HostServiceHeartbeat = .standard, quickHeartbeat: HostServiceHeartbeat = .quick, sleep: @escaping Sleep = Sleeping.task,
         traffic: TrafficRecording? = nil, diagnostics: HTTPSConnectionDiagnostics? = nil
     ) {
+        self.init(
+            transport: WebSocketHostServiceTransport(address: address, connecting: transport), deviceToken: { try deviceToken() },
+            appVersion: appVersion, heartbeat: heartbeat, quickHeartbeat: quickHeartbeat, sleep: sleep, traffic: traffic, diagnostics: diagnostics)
+    }
+
+    /// 經任一傳輸 adapter 連主機服務(ADR-0018):HTTPS 或 SSH 橋接，上面的協定相同。
+    /// - Parameter deviceToken: 撥號時才取;SSH 主機可在這裡先換權杖(`SSHHostServiceDeviceToken`)。`nil` 表示還沒配對。
+    public init(
+        transport: any HostServiceTransport, deviceToken: @escaping @Sendable () async throws -> String?, appVersion: String? = nil,
+        heartbeat: HostServiceHeartbeat = .standard, quickHeartbeat: HostServiceHeartbeat = .quick, sleep: @escaping Sleep = Sleeping.task,
+        traffic: TrafficRecording? = nil, diagnostics: HTTPSConnectionDiagnostics? = nil
+    ) {
         self.diagnostics = diagnostics
         trafficSink = TrafficSink(traffic)
-        self.address = address
         self.deviceToken = deviceToken
-        self.transport = MeteredWebSocketTransport(base: transport, sink: trafficSink)
+        self.transport = MeteredHostServiceTransport(base: transport, sink: trafficSink)
         self.appVersion = appVersion
         self.heartbeat = heartbeat
         self.quickHeartbeat = quickHeartbeat
@@ -314,7 +324,10 @@ public actor HTTPSHostConnection: HostConnection {
     func liveSession() async throws -> HostServiceSession {
         if let session, await session.isOpen { return session }
         if let connecting { return try await connecting.value }
-        guard let token = try deviceToken() else { throw HostServiceError.notPaired }
+        guard let token = try await deviceToken() else { throw HostServiceError.notPaired }
+        // 取權杖可能要等(SSH 換權杖):期間別的呼叫可能已經連上或在撥號。
+        if let session, await session.isOpen { return session }
+        if let connecting { return try await connecting.value }
         if let rejection, rejection.deviceToken == token { throw rejection.error }
         let opening = Task { try await self.open(deviceToken: token) }
         connecting = opening
@@ -354,7 +367,7 @@ public actor HTTPSHostConnection: HostConnection {
     }
 
     private func dialAndHandshake(deviceToken token: String) async throws -> HostServiceSession {
-        let socket = try await transport.connect(to: address.webSocketURL, bearerToken: token)
+        let socket = try await transport.open(bearerToken: token)
         let opened = HostServiceSession(socket: socket, deviceToken: token, heartbeat: currentHeartbeat, sleep: sleep)
         await opened.start()
         let appVersion = appVersion

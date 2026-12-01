@@ -1,6 +1,29 @@
 import Foundation
 import PurrdrCore
 
+/// 到主機服務的傳輸 seam(ADR-0018):帶裝置權杖開一條已完成 WebSocket 升級的訊息通道。
+///
+/// 上面的協定(`hello`、請求、串流、心跳、權杖被拒)由 `HTTPSHostConnection` 處理，與連線方式無關;
+/// adapter 只決定位元組怎麼到主機服務:HTTPS(`WebSocketHostServiceTransport`)、SSH 橋接(`SSHBridgeHostServiceTransport`)。
+public protocol HostServiceTransport: Sendable {
+    func open(bearerToken: String) async throws -> any WebSocketSession
+}
+
+/// HTTPS adapter:經 WSS 連到主機服務的位址(Tailscale Serve)。
+public struct WebSocketHostServiceTransport: HostServiceTransport {
+    private let address: HostServiceAddress
+    private let connecting: any WebSocketConnecting
+
+    public init(address: HostServiceAddress, connecting: any WebSocketConnecting = URLSessionHostServiceTransport()) {
+        self.address = address
+        self.connecting = connecting
+    }
+
+    public func open(bearerToken: String) async throws -> any WebSocketSession {
+        try await connecting.connect(to: address.webSocketURL, bearerToken: bearerToken)
+    }
+}
+
 /// 開一條到主機服務的 WebSocket(WSS)。正式實作 `URLSessionHostServiceTransport`(系統 TLS、公共 CA,不 pin)。
 public protocol WebSocketConnecting: Sendable {
     /// 帶 `Authorization: Bearer <裝置權杖>` 連到 `url`。握手失敗可能要到第一次收送才知道。
