@@ -41,6 +41,7 @@ struct ThirdPartyLicensesView: View {
                     .accessibilityIdentifier("licenses.error")
             }
         }
+        .appGroupedList()
         .navigationTitle("Third-Party Licenses")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -69,6 +70,7 @@ private struct ThirdPartyLicenseDetailView: View {
                     .accessibilityIdentifier("licenses.text.\(entry.package.id)")
             }
         }
+        .appGroupedList()
         .navigationTitle(entry.package.name)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
