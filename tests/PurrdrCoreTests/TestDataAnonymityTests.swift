@@ -13,6 +13,11 @@ struct TestDataAnonymityTests {
     /// email 的網域只能是保留網域(RFC 2606);`aes256-gcm@openssh.com` 是加密演算法名稱,不是信箱。
     static let allowedEmailDomains: Set<String> = ["example.com", "example.org", "example.net", "openssh.com"]
 
+    /// 原樣收錄、不能改動的第三方檔案(連同理由);內含的是上游作者的公開聯絡信箱,不是測試資料。
+    static let allowedVendoredFiles: [(path: String, reason: String)] = [
+        ("src/PurrdrFeatures/Resources/highlightjs/highlight.min.js", "highlight.js 原樣收錄的壓縮檔(見 SOURCE.md),含上游作者信箱"),
+    ]
+
     // swiftlint:disable:next force_try
     static let tailnetPattern = try! NSRegularExpression(pattern: #"([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*)\.ts\.net\b"#)
     // swiftlint:disable:next force_try
@@ -49,6 +54,8 @@ struct TestDataAnonymityTests {
                 guard (try? file.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true,
                       let data = try? Data(contentsOf: file), let text = String(data: data, encoding: .utf8) else { continue }
                 scanned += 1
+                let relativePath = file.path.replacingOccurrences(of: root.path + "/", with: "")
+                if Self.allowedVendoredFiles.contains(where: { $0.path == relativePath }) { continue }
                 let hits = Self.violations(in: text)
                 if !hits.isEmpty {
                     violations.append("\(file.path.replacingOccurrences(of: root.path + "/", with: "")): \(Set(hits).sorted())")

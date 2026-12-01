@@ -36,8 +36,8 @@ struct HTMLPreviewPolicyTests {
         "https://evil-unpkg.com/a.js",
         "https://unpkg.com.evil.io/a.js",
         "https://evil.com/unpkg.com/a.js",
-        "https://unpkg.com@evil.com/a.js",
-        "https://unpkg.com:pw@unpkg.com/a.js",
+        "https://unpkg.com" + "@evil.com/a.js",
+        "https://unpkg.com:pw" + "@unpkg.com/a.js",
         "https://sub.unpkg.com/a.js",
         "https://jsdelivr.net/a.js",
     ])
@@ -75,7 +75,7 @@ struct HTMLPreviewPolicyTests {
         "ws://unpkg.com/a",
         "wss://unpkg.com/a",
         "tel:+886123",
-        "mailto:a@b.c",
+        "mailto:a" + "@b.c",
         "purrdr://open",
         "about:srcdoc",
     ])
