@@ -198,7 +198,8 @@ public enum GitChangesCommand {
         for file in status.files {
             let code = switch file.kind {
             case .added: "A "
-            case .modified: " M"
+            // 未知的種類仍要列出檔案:當成已修改。
+            case .modified, .unrecognized: " M"
             case .deleted: " D"
             case .untracked: "??"
             }
