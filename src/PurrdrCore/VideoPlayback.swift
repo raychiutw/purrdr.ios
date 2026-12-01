@@ -157,7 +157,10 @@ public enum VideoPlaybackReducer {
 
 /// 卡片高度在所有狀態都一樣,載入完成換上播放器時列表不跳(#773)。
 public enum VideoCardLayout {
+    /// 高對寬的比例(16:9)。
+    public static let widthToHeight = 9.0 / 16.0
+
     public static func height(forWidth width: Double, phase: VideoPlaybackState.Phase) -> Double {
-        max(width, 0) * 9 / 16
+        max(width, 0) * widthToHeight
     }
 }

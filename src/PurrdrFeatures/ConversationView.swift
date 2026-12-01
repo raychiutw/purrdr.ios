@@ -532,6 +532,8 @@ struct ConversationItemView: View {
             ShellRunView(run: run)
         case .agentFile(let card) where card.file.isImageFromAgent:
             AgentImageCardView(card: card)
+        case .agentFile(let card) where VideoContainer.isPlayable(fileExtension: card.file.fileExtension):
+            VideoAttachmentView(card: card)
         case .agentFile(let card):
             AgentFileCardView(card: card)
         }
