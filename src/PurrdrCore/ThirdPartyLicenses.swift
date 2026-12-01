@@ -95,7 +95,8 @@ public struct ThirdPartyManifest: Equatable, Sendable {
 
     /// `identities` 之中沒被清單涵蓋的(排序後)。
     public func uncoveredPins(_ identities: [String]) -> [String] {
-        []
+        let covered = coveredPinIdentities
+        return Set(identities).subtracting(covered).sorted()
     }
 }
 
@@ -103,12 +104,41 @@ public struct ThirdPartyManifest: Equatable, Sendable {
 public enum SwiftPMPins {
     /// `Package.resolved`(v1 的 `package`、v2/v3 的 `identity`)裡每個 pin 的識別字。
     public static func identities(inResolved data: Data) throws -> [String] {
-        []
+        struct Pin: Decodable {
+            let identity: String?
+            let package: String?
+            let repositoryURL: String?
+        }
+        struct Pins: Decodable {
+            let pins: [Pin]
+        }
+        struct Resolved: Decodable {
+            let pins: [Pin]?
+            let object: Pins?
+        }
+        let resolved = try JSONDecoder().decode(Resolved.self, from: data)
+        return (resolved.pins ?? resolved.object?.pins ?? []).compactMap { pin in
+            if let identity = pin.identity { return identity.lowercased() }
+            // v1 沒有 identity:用網址最後一段(`package` 是顯示名稱,不可靠)。
+            return pin.repositoryURL.flatMap(identity(fromURL:))
+        }
+    }
+
+    private static func identity(fromURL url: String) -> String? {
+        guard let last = url.split(separator: "/").last else { return nil }
+        let name = last.hasSuffix(".git") ? String(last.dropLast(4)) : String(last)
+        return name.isEmpty ? nil : name.lowercased()
     }
 
     /// `Package.swift` 裡 `.package(url:` 宣告的直接相依識別字(網址最後一段、去掉 `.git`、小寫)。
     public static func declaredIdentities(inPackageSwift source: String) -> [String] {
-        []
+        source.split(separator: "\n").compactMap { line in
+            let code = line.trimmingCharacters(in: .whitespaces)
+            guard code.hasPrefix(".package(url:") else { return nil }
+            let parts = code.split(separator: "\"", omittingEmptySubsequences: false)
+            guard parts.count > 1 else { return nil }
+            return identity(fromURL: String(parts[1]))
+        }
     }
 }
 
