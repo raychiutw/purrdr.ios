@@ -8,7 +8,7 @@
 - 每個 repo 開 `integration/release-0.56`:票從整合分支開 feature branch,完成後合回整合分支;全部完成後由整合分支發一個 PR 進 `master`。
 - 順序:後台 → 主機服務 → app。新主機服務要能服務 0.55.x。
 - 切換前 `master` 與整合分支都不升版號(三個 repo 都靠版號或特定檔案變動才發行);合進整合分支前 CI 要全過。
-- 0.55.x 的修正走 `master` 或 `release/0.55`(從當時的發行 tag 分出，要用時才開)。動工前先讓 iOS 與主機服務的發行 workflow 接受 `release/*` 並試跑到上傳前一步。iOS 目前寫死只有 `master` 能上傳。
+- 0.55.x 的修正照常走 `master` 發行;整合分支定期 merge `master`。不另開 `release/*` 發行(原規劃的 #764 已取消)。
 - 放行條件:往上閱讀時手指拖曳位移 0、問題卡最大字級 3/3、真主機服務加假 herdr 端到端全過、0.55.x 連新主機服務可用、Claude 與 Antigravity 各以真 TUI 驗過、使用者實機同意。
 
 ## 修訂(2026-12-01)
