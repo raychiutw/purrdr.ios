@@ -1392,6 +1392,17 @@
         }
       }
     },
+    "Agent Didn’t Start" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 沒有啟動"
+          }
+        }
+      }
+    },
     "Agent Ended" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7816,6 +7827,17 @@
         }
       }
     },
+    "No agent is running in this pane. Use the terminal to see what happened." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個 Pane 裡沒有正在執行的 Agent，請用終端機查看發生了什麼事。"
+          }
+        }
+      }
+    },
     "No agents on %@." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12778,6 +12800,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Agent 已換到別的資料夾"
+          }
+        }
+      }
+    },
+    "The agent quit before it was ready. Try again, or check the host’s terminal." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 還沒準備好就結束了。請再試一次，或到主機的終端機查看。"
+          }
+        }
+      }
+    },
+    "The agent quit before it was ready. Try again, or check the host’s terminal. It shows:\n%@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 還沒準備好就結束了。請再試一次，或到主機的終端機查看。畫面顯示：\n%@"
           }
         }
       }
