@@ -117,7 +117,15 @@ private struct BlockView: View {
         case .rule:
             Divider()
         case .code(let language, let text):
+            #if canImport(UIKit)
+            if MermaidRender.isMermaid(language: language) {
+                MermaidBlockView(source: text)
+            } else {
+                CodeBlockView(language: language, code: text)
+            }
+            #else
             CodeBlockView(language: language, code: text)
+            #endif
         case .table(let table):
             TableView(table: table)
         }

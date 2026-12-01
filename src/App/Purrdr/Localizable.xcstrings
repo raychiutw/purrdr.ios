@@ -3762,6 +3762,17 @@
         }
       }
     },
+    "Couldn’t draw this diagram." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法畫出這張圖表。"
+          }
+        }
+      }
+    },
     "Couldn’t find the home folder on the host. Type the folder’s location instead." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4742,6 +4753,17 @@
         }
       }
     },
+    "Diagram" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圖表"
+          }
+        }
+      }
+    },
     "Diff Too Large" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4969,6 +4991,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "從主機下載檔案並顯示預覽。"
+          }
+        }
+      }
+    },
+    "Drawing the diagram took too long." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "畫圖表花太久，已停止。"
           }
         }
       }
@@ -8846,6 +8879,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟對話。"
+          }
+        }
+      }
+    },
+    "Opens the diagram larger." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放大顯示圖表。"
           }
         }
       }
@@ -12969,6 +13013,39 @@
         }
       }
     },
+    "The diagram has a mistake:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圖表內容有誤："
+          }
+        }
+      }
+    },
+    "The diagram is empty." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圖表沒有內容。"
+          }
+        }
+      }
+    },
+    "The diagram is too large to draw." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圖表太大，無法畫出。"
+          }
+        }
+      }
+    },
     "The herdr path runs a different program. Check the herdr path." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14418,6 +14495,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這把金鑰不完整或已損壞。請重新貼上整個檔案。"
+          }
+        }
+      }
+    },
+    "This kind of diagram isn’t supported." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不支援這種圖表。"
           }
         }
       }
