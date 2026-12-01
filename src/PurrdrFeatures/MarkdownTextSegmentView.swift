@@ -74,6 +74,7 @@ final class MarkdownSegmentTextView: UITextView {
     }
     private var shownDocument: MarkdownTextDocument?
     private var shownCategory: UIContentSizeCategory?
+    private var shownStyle: UIUserInterfaceStyle?
     private var cachedElements: [Any]?
     private var elementsWidth: CGFloat = 0
 
@@ -87,14 +88,20 @@ final class MarkdownSegmentTextView: UITextView {
         isAccessibilityElement = false
         setContentHuggingPriority(.defaultLow, for: .horizontal)
         setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        // 數學式附件是依外觀烘焙的圖,深淺色切換要重排。
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: MarkdownSegmentTextView, _: UITraitCollection) in
+            if let document = view.shownDocument, let category = view.shownCategory { view.show(document, category: category) }
+        }
     }
 
     func show(_ document: MarkdownTextDocument, category: UIContentSizeCategory) {
-        guard document != shownDocument || category != shownCategory else { return }
+        let style = traitCollection.userInterfaceStyle
+        guard document != shownDocument || category != shownCategory || (document.containsMath && style != shownStyle) else { return }
         shownDocument = document
         shownCategory = category
-        attributedText = MarkdownTextAttributes.attributedString(
-            for: document, traits: UITraitCollection(preferredContentSizeCategory: category))
+        shownStyle = style
+        let traits = UITraitCollection(traitsFrom: [traitCollection, UITraitCollection(preferredContentSizeCategory: category)])
+        attributedText = MarkdownTextAttributes.attributedString(for: document, traits: traits)
         cachedElements = nil
     }
 
@@ -181,6 +188,7 @@ enum MarkdownTextAttributes {
         var url: URL
     }
 
+    @MainActor
     static func attributedString(for document: MarkdownTextDocument, traits: UITraitCollection) -> NSAttributedString {
         let bodyFont = UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits)
         let result = NSMutableAttributedString(
@@ -227,6 +235,11 @@ enum MarkdownTextAttributes {
             if let url = run.target.flatMap(url(for:)) {
                 result.addAttributes([.link: url, .underlineStyle: NSUnderlineStyle.single.rawValue], range: range)
             }
+            if case .math(let latex, let display)? = run.target,
+               let attachment = MathAttachment.make(latex: latex, display: display, font: baseFont, color: .label, traits: traits) {
+                result.addAttributes(
+                    [.attachment: attachment, .purrdrMathSource: MathTypesetting.source(latex: latex, display: display)], range: range)
+            }
         }
         return result
     }
@@ -256,6 +269,7 @@ enum MarkdownTextAttributes {
         switch target {
         case .link(let address): URL(string: address)
         case .hostPath(let path): HostPathMention.linkURL(for: path)
+        case .math: nil
         }
     }
 

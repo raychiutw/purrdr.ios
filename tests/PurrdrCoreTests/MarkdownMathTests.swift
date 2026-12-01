@@ -54,6 +54,8 @@ struct MarkdownMathTests {
         #expect(document.runs.contains(.init(range: 2..<3, style: [], target: .math(latex: "a_b", display: false))))
         #expect(document.markdown(in: 0..<document.text.utf16.count) == "設 $a_b$ 為 **粗**")
         #expect(document.paragraphs[0].accessibilityText == "設 a_b 為 粗")
+        #expect(document.containsMath)
+        #expect(!MarkdownTextDocument(blocks: Markdown.parse("沒有")).containsMath)
     }
 
     @Test("連續文字:區塊數學式拷貝回兩個錢字號")

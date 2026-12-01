@@ -92,6 +92,8 @@ public struct MarkdownTextDocument: Sendable, Equatable {
     public private(set) var text = ""
     public private(set) var runs: [Run] = []
     public private(set) var paragraphs: [Paragraph] = []
+    /// 有換成附件的數學式(外觀變了要重排圖片)。
+    public var containsMath: Bool { runs.contains { $0.target?.isMath == true } }
     private var length = 0
     /// 排不了版的數學式(LaTeX):文字裡留原始碼,不換成附件。
     private var unsupportedMath: Set<String> = []

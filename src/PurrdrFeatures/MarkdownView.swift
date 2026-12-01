@@ -63,7 +63,7 @@ struct MarkdownView: View {
                 switch segment {
                 case .text(let textBlocks):
                     MarkdownTextSegmentView(
-                        document: MarkdownTextDocument(blocks: textBlocks),
+                        document: MarkdownTextDocument(blocks: textBlocks, mathFailure: MathTypesetting.failureReason),
                         authorPrefix: index == 0 ? authorPrefix : nil,
                         accessibilityIdentifier: paragraphIdentifier)
                 case .block(let block):
@@ -136,12 +136,27 @@ private struct ParagraphView: View {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
                     switch group {
-                    case .inlines(let items): InlineText(items)
+                    case .inlines(let items): ParagraphText(inlines: items)
                     case .displayMath(let latex): MathBlockView(latex: latex)
                     }
                 }
             }
         }
+    }
+}
+
+/// 段落裡的一段文字:iOS 用合併文字元件(行內數學式在裡面換成附件),其他平台照舊。
+private struct ParagraphText: View {
+    let inlines: [MarkdownInline]
+
+    var body: some View {
+        #if canImport(UIKit)
+        MarkdownTextSegmentView(
+            document: MarkdownTextDocument(blocks: [.paragraph(inlines)], mathFailure: MathTypesetting.failureReason),
+            authorPrefix: nil, accessibilityIdentifier: nil)
+        #else
+        InlineText(inlines)
+        #endif
     }
 }
 
