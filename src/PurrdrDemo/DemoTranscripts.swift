@@ -165,6 +165,8 @@ enum DemoTranscripts {
             assistantText("d3m0-l-13", "2026-11-16T09:00:30.000Z", """
             Done. The export now writes **date, amount, note**, and notes with commas are quoted.
 
+            All 7 tests pass, including the new `testQuotesCommas`.
+
             | Column | Type | Example |
             |:--|:--|--:|
             | date | `String` | 2026-11-16 |
