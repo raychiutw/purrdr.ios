@@ -175,12 +175,50 @@ struct HostFilesTests {
         #expect(try DirectorySnapshot(of: host.home).entries.keys.sorted() == ["keep.json"])
     }
 
-    @Test("指令超過 126 KiB(sshd 單一參數上限):不送出")
-    func refusesTooLargeCommand() async throws {
-        await #expect(throws: HostFilesError.tooLarge) {
+    @Test("單一內容編碼後就超過 126 KiB:丟「內容太大」,不送出")
+    func refusesTooLargeContent() async throws {
+        await #expect(throws: HostFilesError.contentTooLarge) {
             try await files.apply([.write(".purrdr/feature/big", Data(count: 100 * 1024), expecting: .anything)])
         }
         #expect(host.commands.isEmpty)
+    }
+
+    @Test("多個檔案合計超過上限:依序分批都寫成功,使用者檔案(帶 compare-and-swap)最後寫")
+    func batchesChangesOverTheLimit() async throws {
+        try write("old\n", to: "user.json")
+        let version = try await files.read(["user.json"])["user.json"]
+        guard case .file(_, let current)? = version else { Issue.record("讀不到 user.json"); return }
+        let big = Data(repeating: 0x61, count: 60 * 1024)
+
+        try await files.apply([
+            .write(".purrdr/feature/a", big, expecting: .anything),
+            .write(".purrdr/feature/b", big, expecting: .anything),
+            .write("user.json", big, expecting: .version(current)),
+        ])
+
+        #expect(host.commands.count == 3 + 1, "讀一次、寫三批")
+        #expect(try Data(contentsOf: host.url(".purrdr/feature/a")) == big)
+        #expect(try Data(contentsOf: host.url(".purrdr/feature/b")) == big)
+        #expect(try Data(contentsOf: host.url("user.json")) == big)
+        #expect(host.commands.last?.contains("user.json") == true)
+        #expect(host.commands.dropFirst().dropLast().allSatisfy { !$0.contains("user.json") })
+    }
+
+    @Test("分批時使用者檔案的 compare-and-swap 仍有效:前面的批次寫了,使用者檔案被改過就不寫")
+    func batchedUserFileStillGuarded() async throws {
+        try write("old\n", to: "user.json")
+        guard case .file(_, let version)? = try await files.read(["user.json"])["user.json"] else { Issue.record("讀不到"); return }
+        try write("edited\n", to: "user.json")
+        let big = Data(repeating: 0x61, count: 60 * 1024)
+
+        await #expect(throws: HostFilesError.changedSinceRead("user.json")) {
+            try await files.apply([
+                .write(".purrdr/feature/a", big, expecting: .anything),
+                .write(".purrdr/feature/b", big, expecting: .anything),
+                .write("user.json", Data("new\n".utf8), expecting: .version(version)),
+            ])
+        }
+        #expect(try contents("user.json") == "edited\n")
     }
 
     @Test("寫入可執行檔")

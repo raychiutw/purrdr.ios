@@ -1826,6 +1826,17 @@
         }
       }
     },
+    "Antigravity’s settings on this host are too large, so Purrdr won’t change them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機上 Antigravity 的設定檔太大,Purrdr 不會修改。"
+          }
+        }
+      }
+    },
     "Anywhere, with Tailscale" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2900,6 +2911,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機上 Claude Code 的設定損壞了，Purrdr 沒有更動。請在那台主機修正後再試一次。"
+          }
+        }
+      }
+    },
+    "Claude Code’s settings on this host are too large, so Purrdr won’t change them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機上 Claude Code 的設定檔太大,Purrdr 不會修改。"
           }
         }
       }
@@ -13119,6 +13141,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "金鑰只留在這支裝置，不會離開。照上面的步驟讓這支裝置登入。"
+          }
+        }
+      }
+    },
+    "The notes file on this host is too large, so Purrdr won’t change it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機上的註記檔太大,Purrdr 不會修改。"
           }
         }
       }

@@ -45,7 +45,7 @@ public struct ReversibleHostWrite: Sendable {
         var userChanges: [HostFileChange] = []
         for path in feature.userFiles {
             guard let contents = plan.userFiles[path] else { continue }
-            journal.entries.append(.init(path: path.relative, original: inspection.original(of: path), installed: contents))
+            journal.entries.append(.installing(path: path.relative, original: inspection.original(of: path), contents: contents))
             userChanges.append(.write(path, contents, executable: plan.executableUserFiles.contains(path),
                                       expecting: try Self.expectation(for: inspection.read[path], at: path)))
         }
@@ -82,7 +82,7 @@ public struct ReversibleHostWrite: Sendable {
             let path = HostPath(entry.path)
             switch inspection.read[path] ?? .missing {
             case .file(let current, let version):
-                let target = current == entry.installed ? entry.original : try merge(path, current, entry.original)
+                let target = entry.matchesInstalled(current) ? entry.original : try merge(path, current, entry.original)
                 if let target {
                     if target != current { changes.append(.write(path, target, expecting: .version(version))) }
                 } else {

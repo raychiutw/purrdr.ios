@@ -145,6 +145,8 @@ public final class YouShouldKnowModel {
             String(localized: "This note changed on the host. Showing the latest one.")
         case YouShouldKnowError.storeNotFound, YouShouldKnowError.invalidStore, HostWriteError.unusableFile, HostFilesError.tooLarge:
             String(localized: "Purrdr can’t safely update the notes file on this host.")
+        case HostFilesError.contentTooLarge:
+            String(localized: "The notes file on this host is too large, so Purrdr won’t change it.")
         case HostFilesError.changedSinceRead:
             String(localized: "Claude Code was updating the notes at the same time. Nothing was changed; try again.")
         default:

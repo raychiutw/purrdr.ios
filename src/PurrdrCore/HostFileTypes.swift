@@ -101,6 +101,8 @@ public enum HostFilesError: Error, Equatable {
     case invalidPath(String)
     /// 指令(含 base64 內容)超過 sshd 單一參數的上限(行為規格 §3.2)。
     case tooLarge
+    /// 單一檔案的內容編碼後就超過指令上限，分批也送不出去(畫面說「設定檔太大」,不是「不安全」)。
+    case contentTooLarge
     /// 讀取之後檔案被改過(或預期不存在卻存在):整批都沒寫。
     case changedSinceRead(HostPath)
     /// 要寫的檔案所在的資料夾不存在(只有 `.purrdr/` 底下會自動建立;其他地方要同一批先 `makeDirectory`)。

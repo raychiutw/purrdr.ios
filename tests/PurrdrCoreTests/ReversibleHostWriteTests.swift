@@ -125,5 +125,112 @@ struct ReversibleHostWriteTests {
         #expect(try contents(".toolrc") == "edited meanwhile\n")
         #expect(!FileManager.default.fileExists(atPath: host.url(".purrdr").path))
     }
+
+    // MARK: 安裝紀錄格式(#790)
+
+    private func journalData() throws -> Data { try Data(contentsOf: host.url(".purrdr/toy/journal.json")) }
+
+    private func journalObject() throws -> [String: Any] {
+        try JSONSerialization.jsonObject(with: journalData()) as? [String: Any] ?? [:]
+    }
+
+    @Test("新格式:紀錄只記安裝後內容的 SHA-256,不存完整內容")
+    func journalStoresDigestOnly() async throws {
+        try write("original\n", to: ".toolrc")
+        try await installToy()
+
+        let entry = try #require((try journalObject()["entries"] as? [[String: Any]])?.first)
+        #expect(entry["installed"] == nil)
+        // 獨立算出的 SHA-256(shasum),不是用被測的程式算。
+        let installed = try Data(contentsOf: host.url(".toolrc"))
+        let expected = try shasum(installed)
+        #expect(entry["installedDigest"] as? String == expected)
+    }
+
+    @Test("新格式還原:與安裝後相同 → 換回安裝前;使用者改過 → 交給 merge")
+    func restoreByDigest() async throws {
+        try write("original\n", to: ".toolrc")
+        try await installToy()
+        let before = try DirectorySnapshot(of: host.home)
+        try await toy.restore { _, _, _ in Issue.record("內容相同不該呼叫 merge"); return Data() }
+        #expect(try contents(".toolrc") == "original\n")
+        _ = before
+
+        try await installToy()
+        try write("original\nsource ~/.purrdr/toy/hook.sh\nexport A=1\n", to: ".toolrc")
+        try await toy.restore { _, current, original in
+            #expect(original == Data("original\n".utf8))
+            return Data(String(decoding: current, as: UTF8.self).split(separator: "\n").filter { !$0.contains(".purrdr") }.joined(separator: "\n").utf8) + Data("\n".utf8)
+        }
+        #expect(try contents(".toolrc") == "original\nexport A=1\n")
+    }
+
+    private func writeLegacyJournal(installed: String, original: String?) throws {
+        let entry = HostWriteJournal.Entry(path: ".toolrc", original: original.map { Data($0.utf8) }, installed: Data(installed.utf8))
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        try write(String(decoding: encoder.encode(HostWriteJournal(entries: [entry])), as: UTF8.self), to: ".purrdr/toy/journal.json")
+        let raw = try journalObject()
+        #expect((raw["entries"] as? [[String: Any]])?.first?["installed"] != nil, "手寫的舊格式要有 installed")
+    }
+
+    @Test("舊格式紀錄(含完整 installed):仍可還原,內容相同時換回安裝前")
+    func legacyJournalRestores() async throws {
+        try write("original\nsource ~/.purrdr/toy/hook.sh\n", to: ".toolrc")
+        try writeLegacyJournal(installed: "original\nsource ~/.purrdr/toy/hook.sh\n", original: "original\n")
+        #expect(try await toy.inspect().isInstalled)
+
+        try await toy.restore { _, _, _ in Issue.record("內容相同不該呼叫 merge"); return Data() }
+
+        #expect(try contents(".toolrc") == "original\n")
+        #expect(!FileManager.default.fileExists(atPath: host.url(".purrdr").path))
+    }
+
+    @Test("舊格式紀錄:安裝後使用者又改過 → 交給 merge")
+    func legacyJournalMergesUserChanges() async throws {
+        try write("original\nsource ~/.purrdr/toy/hook.sh\nexport A=1\n", to: ".toolrc")
+        try writeLegacyJournal(installed: "original\nsource ~/.purrdr/toy/hook.sh\n", original: "original\n")
+
+        try await toy.restore { _, current, original in
+            #expect(original == Data("original\n".utf8))
+            return Data("original\nexport A=1\n".utf8)
+        }
+
+        #expect(try contents(".toolrc") == "original\nexport A=1\n")
+    }
+
+    @Test("內容與雜湊都在的紀錄:以內容為準")
+    func contentWinsOverDigest() {
+        let entry = HostWriteJournal.Entry(path: "a", original: nil, installed: Data("x".utf8))
+        var both = entry
+        both.installedDigest = "0000"
+        #expect(both.matchesInstalled(Data("x".utf8)))
+        #expect(!both.matchesInstalled(Data("y".utf8)))
+    }
+
+    @Test("原本的內容太大(編碼後單一內容超過指令上限):丟「內容太大」,主機完全不變")
+    func hugeOriginalIsRefusedWithoutChanges() async throws {
+        try write(String(repeating: "a", count: 100 * 1024) + "\n", to: ".toolrc")
+        let before = try DirectorySnapshot(of: host.home)
+
+        await #expect(throws: HostFilesError.contentTooLarge) { try await installToy() }
+
+        #expect(try DirectorySnapshot(of: host.home) == before)
+    }
+
+    private func shasum(_ data: Data) throws -> String {
+        let url = host.home.appendingPathComponent("digest-input.tmp")
+        try data.write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/shasum")
+        process.arguments = ["-a", "256", url.path]
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        try process.run()
+        process.waitUntilExit()
+        let out = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        return String(out.split(separator: " ")[0])
+    }
 }
 #endif
