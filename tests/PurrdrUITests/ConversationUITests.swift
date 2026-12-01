@@ -20,7 +20,7 @@ final class ConversationUITests: XCTestCase {
     /// 閱讀(共用啟動的 ledger):使用者泡泡、skill、工具串摘要、表格與程式碼(#351:不超出視窗寬度)、
     /// 只有 http(s) 連結可點(R-V03)、程式碼複製鈕(≥44pt)與每輪開頭的 Agent 頭像與名稱。
     /// 最後才點開工具串(會改版面),再接送出訊息(輸入框空白時送出鈕停用、送出後回音與回覆)。
-    /// 原本 6 個測試合併(#374),再併入頂列膠囊、輸入框對齊、訊息單一元素與送出。
+    /// 原本 6 個測試合併(#374),再併入頂列膠囊、輸入框對齊、訊息依段落朗讀與跨段拷貝為 Markdown(#768)、送出。
     @MainActor
     func testConversationHeaderComposerMessagesRenderingAndSending() {
         let app = XCUIApplication.launchUITesting()
@@ -82,11 +82,10 @@ final class ConversationUITests: XCTestCase {
         XCTAssertTrue(user.label.hasPrefix("Your message"), user.label)
         XCTAssertTrue(user.label.contains("Tidy up the CSV export"), user.label)
         XCTAssertTrue(user.label.hasSuffix("PM") || user.label.hasSuffix("AM"), "沒有念時間:\(user.label)")
-        // 純文字的那則(有程式碼區塊或表格的訊息是容器，程式碼與表格各自可操作)。
-        let agentMessage = app.descendants(matching: .any).matching(identifier: "conversation.agent")
-            .matching(NSPredicate(format: "label CONTAINS %@", "start by running the export tests")).firstMatch
+        // Agent 訊息依段落朗讀(#768):每段一個元素,第一段開頭念「Agent」,程式碼與表格各自可操作。
+        let agentMessage = agentParagraph(containing: "start by running the export tests", in: app)
         XCTAssertTrue(agentMessage.waitUntilExists(timeout: 10), "沒有那則 agent 訊息")
-        XCTAssertEqual(agentMessage.elementType, .staticText, "agent 訊息不是單一元素:\(agentMessage.debugDescription)")
+        XCTAssertEqual(agentMessage.elementType, .staticText, "agent 段落不是單一元素:\(agentMessage.debugDescription)")
         XCTAssertTrue(agentMessage.label.hasPrefix("Agent"), agentMessage.label)
         XCTAssertGreaterThan(agentMessage.label.count, 20, "agent 訊息沒有念出內容:\(agentMessage.label)")
 
@@ -130,6 +129,8 @@ final class ConversationUITests: XCTestCase {
         }
         summary.tap()
         XCTAssertTrue(app.staticTexts["Edit"].waitUntilExists(timeout: 5), "展開後沒有看到每個呼叫")
+
+        selectAcrossParagraphsAndCopyAsMarkdown(in: app)
 
         // 送出(接在閱讀之後,不讀閱讀段留下的狀態;原本 3 個測試合併,#374):輸入框清空、回音出現,
         // agent 收下後對話紀錄接上回覆、回音消失;送出後立刻收起鍵盤(#329)。
@@ -354,6 +355,49 @@ final class ConversationUITests: XCTestCase {
     }
 
     // MARK: - 輸入列與鍵盤(F6)
+
+    /// Agent 訊息裡含某段文字的段落元素(#768 起每段一個元素)。
+    @MainActor
+    private func agentParagraph(containing text: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: "conversation.agent")
+            .matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+
+    /// 連續文字併成一個文字元件(#768):兩段各自朗讀;長按後全選,選取跨兩段,「拷貝為 Markdown」保留粗體與行內 code。
+    /// 以貼進輸入框驗證剪貼簿(測試程式直接讀剪貼簿會跳出貼上權限),驗完清空草稿,後面的送出照舊。
+    @MainActor
+    private func selectAcrossParagraphsAndCopyAsMarkdown(in app: XCUIApplication) {
+        let first = agentParagraph(containing: "The export now writes", in: app)
+        let second = agentParagraph(containing: "All 7 tests pass", in: app)
+        XCTAssertTrue(app.revealInConversation(first), "沒有第一段")
+        XCTAssertTrue(second.waitUntilExists(timeout: 5), "第二段不是自己的元素")
+        XCTAssertTrue(first.label.hasPrefix("Agent"), "第一段開頭沒有念 Agent:\(first.label)")
+        XCTAssertFalse(second.label.hasPrefix("Agent"), "第二段不該再念 Agent:\(second.label)")
+        XCTAssertFalse(first.label.contains("All 7 tests pass"), "兩段併成一個元素:\(first.label)")
+        XCTAssertLessThan(first.frame.maxY, second.frame.minY + 1, "第二段沒有排在第一段下方")
+
+        first.press(forDuration: 1.0)
+        let selectAll = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Select All")).firstMatch
+        XCTAssertTrue(selectAll.waitUntilExists(timeout: 5), "長按文字沒有出現選取選單")
+        selectAll.tap()
+        let copyMarkdown = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Copy as Markdown")).firstMatch
+        XCTAssertTrue(copyMarkdown.waitUntilExists(timeout: 5), "選單沒有「Copy as Markdown」")
+        copyMarkdown.tap()
+
+        let text = app.element("composer.text")
+        text.tap()
+        XCTAssertTrue(app.waitForKeyboard(), "鍵盤沒有叫出來")
+        text.press(forDuration: 1.0)
+        let paste = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Paste")).firstMatch
+        XCTAssertTrue(paste.waitUntilExists(timeout: 5), "輸入框沒有「Paste」")
+        paste.tap()
+        text.expectValue(containing: "writes **date, amount, note**, and notes", timeout: 5)
+        text.expectValue(containing: "the new `testQuotesCommas`.", timeout: 5)
+        let pasted = text.value as? String ?? ""
+        XCTAssertTrue(pasted.contains("quoted.\n\nAll 7 tests pass"), "兩段之間不是空一行:\(pasted)")
+        clearDraft(text)
+        app.dismissKeyboard()
+    }
 
     /// 清空輸入框的草稿(聚焦後連按刪除)。
     @MainActor
