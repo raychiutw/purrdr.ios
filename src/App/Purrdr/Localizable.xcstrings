@@ -4345,6 +4345,17 @@
         }
       }
     },
+    "Couldn’t typeset this formula: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法排版這個數學式:%@"
+          }
+        }
+      }
+    },
     "Couldn’t update the conversation. Retrying…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5024,6 +5035,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "投入程度"
+          }
+        }
+      }
+    },
+    "Empty formula" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空的數學式"
           }
         }
       }

@@ -40,7 +40,7 @@ struct MarkdownView: View {
                 switch item {
                 case .hostPath: true
                 case .strong(let children), .emphasis(let children), .link(let children, _): inline(children)
-                case .text, .code: false
+                case .text, .code, .math: false
                 }
             }
         }
@@ -63,7 +63,7 @@ struct MarkdownView: View {
                 switch segment {
                 case .text(let textBlocks):
                     MarkdownTextSegmentView(
-                        document: MarkdownTextDocument(blocks: textBlocks),
+                        document: MarkdownTextDocument(blocks: textBlocks, mathFailure: MathTypesetting.failureReason),
                         authorPrefix: index == 0 ? authorPrefix : nil,
                         accessibilityIdentifier: paragraphIdentifier)
                 case .block(let block):
@@ -86,7 +86,7 @@ private struct BlockView: View {
     var body: some View {
         switch block {
         case .paragraph(let inlines):
-            InlineText(inlines)
+            ParagraphView(inlines: inlines)
         case .heading(let level, let inlines):
             InlineText(inlines)
                 .font(level <= 1 ? .title2.bold() : level == 2 ? .title3.bold() : .headline)
@@ -124,6 +124,42 @@ private struct BlockView: View {
     }
 }
 
+/// 段落:區塊數學式(#770)獨立成一塊,其餘文字照舊。
+private struct ParagraphView: View {
+    let inlines: [MarkdownInline]
+
+    var body: some View {
+        let groups = Markdown.groupingDisplayMath(inlines)
+        if groups.count == 1, case .inlines(let only) = groups[0] {
+            InlineText(only)
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
+                    switch group {
+                    case .inlines(let items): ParagraphText(inlines: items)
+                    case .displayMath(let latex): MathBlockView(latex: latex)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// 段落裡的一段文字:iOS 用合併文字元件(行內數學式在裡面換成附件),其他平台照舊。
+private struct ParagraphText: View {
+    let inlines: [MarkdownInline]
+
+    var body: some View {
+        #if canImport(UIKit)
+        MarkdownTextSegmentView(
+            document: MarkdownTextDocument(blocks: [.paragraph(inlines)], mathFailure: MathTypesetting.failureReason),
+            authorPrefix: nil, accessibilityIdentifier: nil)
+        #else
+        InlineText(inlines)
+        #endif
+    }
+}
+
 /// 行內文字：連結只會是 http(s)(解析時已過濾)與主機路徑(#229);行內 code 用等寬字加中性淡底(#351;原型的 `.md code`)。
 struct InlineText: View {
     let inlines: [MarkdownInline]
@@ -146,6 +182,11 @@ struct InlineText: View {
             case .text(let text):
                 var run = AttributedString(text)
                 run.inlinePresentationIntent = intent(bold: bold, italic: italic)
+                result += run
+            case .math(let latex, let display):
+                // 暫以原始碼顯示;合併文字元件(#768)換上 MathAttachment。
+                var run = AttributedString(display ? "$$\(latex)$$" : "$\(latex)$")
+                run.inlinePresentationIntent = intent(bold: bold, italic: italic).union(.code)
                 result += run
             case .code(let code):
                 var run = AttributedString(code)
