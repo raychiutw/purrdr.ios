@@ -30,6 +30,8 @@ public final class ConversationModel {
         case missingSession
         /// 這種 agent 沒有可讀的對話紀錄。
         case unsupported
+        /// pane 沒有 agent 種類:agent 沒有啟動或一啟動就結束(#745)。
+        case agentNotStarted
         /// 這個 pane 已經沒有 agent。
         case agentGone
         case ready
@@ -1023,6 +1025,12 @@ public final class ConversationModel {
             await refreshLivePreview()
             // 背景 agents 窗格只有支援 subagent 的方言(Claude)有。
             if agentDialect?.supportsSubagents == true { await readAgentsPaneIfNeeded() }
+        }
+        guard !agent.kind.isEmpty else {
+            clearSuggestion()
+            unbind()
+            phase = .agentNotStarted
+            return
         }
         guard agentDialect != nil else {
             await readScreens()

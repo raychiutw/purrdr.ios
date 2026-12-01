@@ -425,6 +425,13 @@ public struct ConversationView: View {
             } description: {
                 Text("This agent’s chat can’t be shown yet. Use the terminal to see it.")
             }
+        case .agentNotStarted:
+            ContentUnavailableView {
+                Label("Agent Didn’t Start", systemImage: "exclamationmark.bubble")
+            } description: {
+                Text("No agent is running in this pane. Use the terminal to see what happened.")
+            }
+            .accessibilityIdentifier("conversation.agentNotStarted")
         case .agentGone:
             ContentUnavailableView {
                 Label("Agent Ended", systemImage: "xmark.bubble")

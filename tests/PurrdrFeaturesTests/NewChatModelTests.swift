@@ -272,6 +272,21 @@ struct NewChatModelTests {
         #expect(model.error == String(localized: "The Demo host can’t start new chats. Add your own host to try this."))
     }
 
+    @Test("Agent 還沒就緒就結束(#745):說明沒有啟動、可重試，附上主機畫面的最後 6 行")
+    func agentExitedMessageShowsTheScreenTail() {
+        let screen = (1...10).map { "line \($0)" }.joined(separator: "\n")
+
+        let message = NewChatModel.message(for: NewChatLaunchError.agentExited(screen: screen))
+
+        #expect(message == "The agent quit before it was ready. Try again, or check the host’s terminal. It shows:\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10")
+    }
+
+    @Test("Agent 還沒就緒就結束但讀不到畫面：只說明沒有啟動、可重試")
+    func agentExitedWithoutScreen() {
+        #expect(NewChatModel.message(for: NewChatLaunchError.agentExited(screen: ""))
+            == "The agent quit before it was ready. Try again, or check the host’s terminal.")
+    }
+
     @Test("其他 herdr 錯誤保留原文")
     func otherHerdrErrorKeepsMessage() async {
         let host = FakeHost()

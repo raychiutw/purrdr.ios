@@ -138,6 +138,12 @@ public struct NewChatStarted: Sendable, Equatable {
     }
 }
 
+/// 新對話啟動失敗(#745)。
+public enum NewChatLaunchError: Error, Equatable, Sendable {
+    /// agent 還沒就緒就結束、pane 回到 shell;`screen` 是 pane 上看得到的內容(去掉結尾空白)。
+    case agentExited(screen: String)
+}
+
 /// 開始新對話(行為規格 F3.2):在主機上解析資料夾 → 建立 workspace → 在它的 root pane 啟動 agent → 送出第一則訊息(#272)。
 ///
 /// 重試語意：啟動失敗後再按一次，若資料夾相同就沿用上次建立的 workspace、只重跑啟動;資料夾換了先盡力關掉上次的
@@ -153,6 +159,8 @@ public actor NewChatLauncher {
     /// `launch_pending` 後輪詢就緒:500ms 一次、最多 40 次(約 20 秒)。
     static let pollInterval: Duration = .milliseconds(500)
     static let pollAttempts = 40
+    /// 前景連續幾次是 shell 才算 agent 已結束:剛送出啟動指令的瞬間前景也可能還是 shell。
+    static let shellPollsToExit = 2
 
     private let client: HerdrClient
     private let folders: any NewChatFolderBrowsing
@@ -255,11 +263,19 @@ public actor NewChatLauncher {
         }
         let outcome = try await step(prefix, "startAgent") { try await startAgent(request, name: name, in: workspace) }
         // agent 已經啟動(不論是否就緒):不再是「建了卻沒啟動」的殘留,重試不該關掉或重建它。
+        let created = pending
         pending = nil
         var ready = outcome == .ready
         // HTTPS 主機服務已在主機端等過 agent 就緒(`launch_pending` 是等完的結果),不再輪詢 `agent.get`(那是 herdr 0.9.5 socket 的做法)。
         if outcome == .launchPending, try await client.hostServiceVersion() == nil {
-            ready = try await step(prefix, "waitReady") { try await waitUntilInteractive(workspace.rootPaneID) }
+            switch try await step(prefix, "waitReady", { try await waitUntilInteractive(workspace.rootPaneID) }) {
+            case .ready: ready = true
+            case .notReady: ready = false
+            case .exited:
+                // 啟動失敗：建了一半的 Workspace／Tab 留著，重試沿用、放棄時關掉。
+                pending = created
+                throw NewChatLaunchError.agentExited(screen: await screenAfterExit(workspace.rootPaneID))
+            }
         }
         let message = request.message.trimmingCharacters(in: .whitespacesAndNewlines)
         guard ready, !message.isEmpty else { return NewChatStarted(workspace: workspace, sentMessage: false) }
@@ -312,23 +328,43 @@ public actor NewChatLauncher {
         case notReady
     }
 
+    /// `waitUntilInteractive` 的結果。
+    private enum LaunchWait {
+        case ready
+        /// `blocked`、逾時或輪詢出錯:agent 已經啟動,訊息留給聊天輸入框。
+        case notReady
+        /// agent 還沒就緒就結束,pane 回到 shell(#745)。
+        case exited
+    }
+
     /// `agent.start` 回 `launch_pending` 後,每 500ms 以 `agent.get` 輪詢最多約 20 秒(herdr 0.9.5 的 socket 一律立刻回 pending)。
-    /// 就緒回 `true`;`blocked`(停在資料夾信任等)、逾時或輪詢出錯回 `false`——agent 已經啟動,
-    /// 輪詢失敗不是啟動失敗,訊息留給聊天輸入框。取消照常丟出。
-    private func waitUntilInteractive(_ paneID: String) async throws -> Bool {
+    /// herdr 已找不到這個 agent,或前景連續回到 shell,判定 agent 已結束。取消照常丟出。
+    private func waitUntilInteractive(_ paneID: String) async throws -> LaunchWait {
+        var shellPolls = 0
         for _ in 0..<Self.pollAttempts {
             do {
                 try await sleep(Self.pollInterval)
                 let state = try await client.agentLaunchState(target: paneID)
-                if state.isReady { return true }
-                if state.isBlocked { return false }
+                if state.isReady { return .ready }
+                if state.isBlocked { return .notReady }
+                shellPolls = state.shellInForeground == true ? shellPolls + 1 : 0
+                if shellPolls >= Self.shellPollsToExit { return .exited }
             } catch is CancellationError {
                 throw CancellationError()
+            } catch HerdrError.herdr(code: "agent_not_found", _) {
+                return .exited
             } catch {
-                return false
+                return .notReady
             }
         }
-        return false
+        return .notReady
+    }
+
+    /// agent 結束後 pane 上的內容(去掉結尾空白),讓使用者看到原因;讀不到時是空字串。
+    private func screenAfterExit(_ paneID: String) async -> String {
+        var screen = (try? await client.readPane(paneID: paneID)) ?? ""
+        while let last = screen.last, last.isWhitespace { screen.removeLast() }
+        return screen
     }
 
     /// 啟動 agent;回傳啟動結果(停在啟動問題時不是 `.ready`)。

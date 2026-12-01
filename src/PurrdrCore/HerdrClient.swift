@@ -332,9 +332,26 @@ package struct HerdrWireClient: Sendable {
 
     package func agentLaunchState(target: String) async throws -> AgentLaunchState {
         let result = try await request(method: "agent.get", params: AgentGetParams(target: target), as: AgentGetResult.self)
-        return AgentLaunchState(
+        var state = AgentLaunchState(
             status: result.agent?.agentStatus.flatMap(AgentStatus.init(rawValue:)), launchPending: result.agent?.launchPending == true,
             interactiveReady: result.agent?.interactiveReady)
+        // agent 結束後 herdr 仍可能回 launch_pending(#745):還在啟動時才多看一次前景行程。
+        if !state.isReady, !state.isBlocked {
+            state.shellInForeground = try? await shellInForeground(paneID: target)
+        }
+        return state
+    }
+
+    /// `pane.process_info`:前景行程群組就是 shell 自己,代表 pane 回到提示字元。
+    /// Windows 的回報不可靠(PowerShell 跑 .ps1 shim 時 agent 還在,前景仍是 shell),回 `nil`。
+    private func shellInForeground(paneID: String) async throws -> Bool? {
+        let result = try await request(method: "pane.process_info", params: PaneProcessInfoParams(paneID: paneID), as: PaneProcessInfoResult.self)
+        let info = result.processInfo
+        let isWindows = info.foregroundProcesses.contains { process in
+            process.name.lowercased().hasSuffix(".exe") || HostPathSyntax.isWindowsDrivePath(process.argv0 ?? "")
+        }
+        guard !isWindows, let shellPID = info.shellPID, let foregroundGroup = info.foregroundProcessGroupID else { return nil }
+        return foregroundGroup == shellPID
     }
 
     package func listSessions(cwd: String, agent: String) async throws -> [ResumableSession] {
@@ -699,6 +716,43 @@ private struct PaneReadParams: Encodable {
     }
 }
 
+private struct PaneProcessInfoParams: Encodable {
+    var paneID: String
+
+    enum CodingKeys: String, CodingKey { case paneID = "pane_id" }
+}
+
+/// `pane.process_info` 的成功回應;只讀判斷前景是不是 shell 需要的欄位。
+private struct PaneProcessInfoResult: Decodable {
+    var processInfo: Info
+
+    struct Info: Decodable {
+        var shellPID: Int?
+        var foregroundProcessGroupID: Int?
+        var foregroundProcesses: [ForegroundProcess]
+
+        enum CodingKeys: String, CodingKey {
+            case shellPID = "shell_pid"
+            case foregroundProcessGroupID = "foreground_process_group_id"
+            case foregroundProcesses = "foreground_processes"
+        }
+
+        init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            shellPID = try container.decodeIfPresent(Int.self, forKey: .shellPID)
+            foregroundProcessGroupID = try container.decodeIfPresent(Int.self, forKey: .foregroundProcessGroupID)
+            foregroundProcesses = try container.decodeIfPresent([ForegroundProcess].self, forKey: .foregroundProcesses) ?? []
+        }
+    }
+
+    struct ForegroundProcess: Decodable {
+        var name: String
+        var argv0: String?
+    }
+
+    enum CodingKeys: String, CodingKey { case processInfo = "process_info" }
+}
+
 private struct PaneReadResult: Decodable {
     struct Read: Decodable {
         var text: String
@@ -713,6 +767,8 @@ public struct AgentLaunchState: Sendable, Equatable {
     public var status: AgentStatus?
     public var launchPending: Bool
     public var interactiveReady: Bool?
+    /// pane 的前景回到 shell(`pane.process_info`,#745);沒讀、讀不到或看不出來時是 `nil`。
+    public var shellInForeground: Bool? = nil
 
     /// 可以收 prompt:`launch_pending` 結束,或 herdr 明說可互動。
     public var isReady: Bool { interactiveReady == true || !launchPending }
