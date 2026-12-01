@@ -5732,6 +5732,17 @@
         }
       }
     },
+    "HTML Preview" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HTML 預覽"
+          }
+        }
+      }
+    },
     "HTTPS" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8641,6 +8652,17 @@
         }
       }
     },
+    "Only jsDelivr, cdnjs, unpkg and Google Fonts can be reached. They can still see your IP address and the paths requested." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只連得到 jsDelivr、cdnjs、unpkg 和 Google Fonts。這些網站仍看得到你的 IP 和請求的路徑。"
+          }
+        }
+      }
+    },
     "Only the file mode or an empty file changed." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9408,6 +9430,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Port"
+          }
+        }
+      }
+    },
+    "Preview" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "預覽"
           }
         }
       }
