@@ -9,10 +9,16 @@ import AppKit
 /// agent 文字的 markdown(行為規格 F5.10)。全寬、內容層、不用 Liquid Glass。
 struct MarkdownView: View {
     let blocks: [MarkdownBlock]
+    /// iOS 第一段文字 VoiceOver 開頭念的作者(「Agent:」,#768 起依段落朗讀)。
+    var authorPrefix: String?
+    /// iOS 每段文字的 accessibility identifier。
+    var paragraphIdentifier: String?
 
     /// 解析結果由呼叫端給(對話列表用時間軸的快取,同一則文字只解析一次)。
-    init(blocks: [MarkdownBlock]) {
+    init(blocks: [MarkdownBlock], authorPrefix: String? = nil, paragraphIdentifier: String? = nil) {
         self.blocks = blocks
+        self.authorPrefix = authorPrefix
+        self.paragraphIdentifier = paragraphIdentifier
     }
 
     /// 有程式碼區塊或表格(含引言裡的)。
@@ -51,9 +57,24 @@ struct MarkdownView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            #if canImport(UIKit)
+            // 連續文字併成一個 UITextView(#768):跨段選取、拷貝為 Markdown;程式碼、表格、引用、水平線照舊。
+            ForEach(Array(Markdown.segments(blocks).enumerated()), id: \.offset) { index, segment in
+                switch segment {
+                case .text(let textBlocks):
+                    MarkdownTextSegmentView(
+                        document: MarkdownTextDocument(blocks: textBlocks),
+                        authorPrefix: index == 0 ? authorPrefix : nil,
+                        accessibilityIdentifier: paragraphIdentifier)
+                case .block(let block):
+                    BlockView(block: block)
+                }
+            }
+            #else
             ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
                 BlockView(block: block)
             }
+            #endif
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
