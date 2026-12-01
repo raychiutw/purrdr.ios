@@ -218,6 +218,23 @@ struct ReversibleHostWriteTests {
         #expect(try DirectorySnapshot(of: host.home) == before)
     }
 
+    @Test("分批安裝時使用者檔案那批被拒絕:不留下安裝紀錄(不會誤判成已安裝)")
+    func batchedInstallFailureLeavesNoJournal() async throws {
+        let big = String(repeating: "a", count: 40 * 1024) + "\n"
+        try write(big, to: ".toolrc")
+
+        await #expect(throws: HostFilesError.changedSinceRead(Self.rc)) {
+            try await toy.install { inspection in
+                try write("edited meanwhile\n", to: ".toolrc")
+                return HostWritePlan(userFiles: [Self.rc: Data((big + big).utf8)], ownFiles: [:])
+            }
+        }
+
+        #expect(try contents(".toolrc") == "edited meanwhile\n")
+        #expect(!FileManager.default.fileExists(atPath: host.url(".purrdr").path))
+        #expect(try await !toy.inspect().isInstalled)
+    }
+
     private func shasum(_ data: Data) throws -> String {
         let url = host.home.appendingPathComponent("digest-input.tmp")
         try data.write(to: url)
