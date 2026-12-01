@@ -236,6 +236,7 @@ struct CodeBlockView: View {
     @State private var copied: String?
     /// 上色結果;只在 `code` 沒變時採用,串流中內容變了就先顯示原文,字型不變所以版面不跳動。
     @State private var highlighted: HighlightedCode?
+    @State private var isPreviewing = false
 
     private struct HighlightedCode {
         var code: String
@@ -254,6 +255,14 @@ struct CodeBlockView: View {
                     .font(.caption)
                     .foregroundStyle(.secondaryText)
                 Spacer()
+                #if canImport(UIKit)
+                if HTMLPreviewEligibility.canPreview(language: language, code: code) {
+                    Button("Preview") { isPreviewing = true }
+                        .font(.caption)
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("conversation.code.preview")
+                }
+                #endif
                 // 空的區塊不提供複製：複製空字串會清空剪貼簿(R-V04)。
                 if !code.isEmpty {
                     Button {
@@ -296,6 +305,9 @@ struct CodeBlockView: View {
         .background(.fill.quaternary, in: ContentFrame.shape)
         .clipShape(ContentFrame.shape)
         .overlay(ContentFrame.shape.strokeBorder(.separator))
+        #if canImport(UIKit)
+        .fullScreenCover(isPresented: $isPreviewing) { HTMLPreviewSheet(html: code) }
+        #endif
     }
 
     private struct HighlightRequest: Equatable {
