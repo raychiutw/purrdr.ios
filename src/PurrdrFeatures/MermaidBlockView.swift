@@ -1,4 +1,5 @@
 #if canImport(UIKit)
+import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 import UIKit
@@ -124,9 +125,25 @@ struct MermaidBlockView: View {
         .accessibilityIdentifier("conversation.mermaid")
     }
 
+    /// 只記失敗的種類碼,不帶 pele 的說明原文。
+    private static func descriptor(_ failure: MermaidFailure) -> ErrorDescriptor {
+        let code = switch failure {
+        case .empty: "empty"
+        case .tooLarge: "tooLarge"
+        case .timedOut: "timedOut"
+        case .syntax: "syntax"
+        case .unsupportedDiagram: "unsupportedDiagram"
+        case .limitExceeded: "limitExceeded"
+        case .engineError: "engineError"
+        case .engineUnavailable: "engineUnavailable"
+        case .undrawable: "undrawable"
+        }
+        return ErrorDescriptor(category: "MermaidFailure", code: code)
+    }
+
     private func failureView(_ failure: MermaidFailure) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label(Self.reason(failure), systemImage: "exclamationmark.triangle")
+            ErrorLabel(Self.reason(failure), area: "MermaidBlockView", error: Self.descriptor(failure))
                 .font(.footnote)
                 .foregroundStyle(.secondaryText)
                 .accessibilityIdentifier("conversation.mermaid.failure")
