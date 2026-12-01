@@ -65,7 +65,7 @@ private struct BlockView: View {
     var body: some View {
         switch block {
         case .paragraph(let inlines):
-            InlineText(inlines)
+            ParagraphView(inlines: inlines)
         case .heading(let level, let inlines):
             InlineText(inlines)
                 .font(level <= 1 ? .title2.bold() : level == 2 ? .title3.bold() : .headline)
@@ -99,6 +99,27 @@ private struct BlockView: View {
             CodeBlockView(language: language, code: text)
         case .table(let table):
             TableView(table: table)
+        }
+    }
+}
+
+/// 段落:區塊數學式(#770)獨立成一塊,其餘文字照舊。
+private struct ParagraphView: View {
+    let inlines: [MarkdownInline]
+
+    var body: some View {
+        let groups = Markdown.groupingDisplayMath(inlines)
+        if groups.count == 1, case .inlines(let only) = groups[0] {
+            InlineText(only)
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
+                    switch group {
+                    case .inlines(let items): InlineText(items)
+                    case .displayMath(let latex): MathBlockView(latex: latex)
+                    }
+                }
+            }
         }
     }
 }

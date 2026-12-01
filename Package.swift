@@ -43,6 +43,8 @@ let package = Package(
         // - 1.19 起帶 build-tool plugin(SwiftTermBuildInfoPlugin):命令列 xcodebuild 要加 `-skipPackagePluginValidation`。
         // 本機與 CI 的步驟見 AGENTS.md「常用指令」。
         .package(url: "https://github.com/migueldeicaza/SwiftTerm.git", exact: "1.19.0"),
+        // 聊天內的數學式排版(#770;MIT,Core Text 原生,附帶約 6 MB 數學字型,使用者 2026-12-01 同意)。固定最新穩定版 1.7.3。
+        .package(url: "https://github.com/mgriebling/SwiftMath.git", exact: "1.7.3"),
     ],
     targets: [
         // 推播通知補主機名稱的規則與 App Group 對應表(#431):不依賴任何東西。Notification Service Extension 只連結它
@@ -104,6 +106,7 @@ let package = Package(
             dependencies: [
                 "PurrdrAgentFeatures", "PurrdrCore", "PurrdrNotificationContent", "PurrdrSSH", "PurrdrHTTPS",
                 .product(name: "SwiftTerm", package: "SwiftTerm"),
+                .product(name: "SwiftMath", package: "SwiftMath"),
             ],
             path: "src/PurrdrFeatures",
             swiftSettings: strictSettings

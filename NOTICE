@@ -1,0 +1,8 @@
+Purrdr 使用的第三方元件授權聲明
+
+SwiftMath 1.7.3
+  來源:https://github.com/mgriebling/SwiftMath
+  授權:MIT License,Copyright (c) 2023 Computer Inspirations
+  用途:聊天內數學式排版(#770)。
+  附帶的數學字型各有授權(隨套件內 mathFonts.bundle 的 LICENSE、OFL.txt、GUST-FONT-LICENSE.txt 提供):
+  Latin Modern Math、TeX Gyre Termes Math、XITS Math、Fira Math、Noto Sans Math 等。
