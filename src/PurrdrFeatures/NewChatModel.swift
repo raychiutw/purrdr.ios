@@ -365,6 +365,13 @@ public final class NewChatModel {
         return trimmed.isEmpty ? nil : trimmed
     }
 
+    /// 啟動失敗時附上的畫面行數：錯誤訊息通常在最後幾行，表單放不下整個畫面。
+    private static let exitedScreenLines = 6
+
+    private static func lastLines(of screen: String) -> String {
+        screen.split(separator: "\n", omittingEmptySubsequences: false).suffix(exitedScreenLines).joined(separator: "\n")
+    }
+
     package static func message(for error: any Error) -> String {
         switch error {
         case NewChatFolderError.notFound, HerdrError.herdr(code: "folder_not_found", _):
@@ -380,6 +387,10 @@ public final class NewChatModel {
             String(localized: "That chat’s record is no longer on the host, so it can’t be resumed. Pick another chat, or start a new one.")
         case HerdrError.herdr(code: "workspace_not_found", _):
             String(localized: "That Workspace was closed on the host. Choose another one, or start a new Workspace.")
+        case NewChatLaunchError.agentExited(let screen) where screen.isEmpty:
+            String(localized: "The agent quit before it was ready. Try again, or check the host’s terminal.")
+        case NewChatLaunchError.agentExited(let screen):
+            String(localized: "The agent quit before it was ready. Try again, or check the host’s terminal. It shows:\n\(Self.lastLines(of: screen))")
         case HerdrError.herdr(code: "demo_unsupported", _):
             String(localized: "The Demo host can’t start new chats. Add your own host to try this.")
         case HerdrError.herdr(_, let message):

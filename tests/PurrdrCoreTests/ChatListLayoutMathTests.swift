@@ -13,20 +13,66 @@ struct ChatListLayoutMathTests {
         #expect(adjustment == 100)
     }
 
-    @Test("閱讀中，可見範圍內或下方的列變高，位移不變")
-    func rowInsideOrBelowVisibleRangeGrowsWhileReading() {
+    @Test("閱讀中，頂緣看得到的列(可見範圍內或下方)變高，往下長，位移不變")
+    func rowWithVisibleTopGrowsDownwardWhileReading() {
         let inside = ChatListLayoutMath.offsetAdjustment(
             rowMinY: 520, oldHeight: 60, newHeight: 160, visibleTop: 500,
             contentHeight: 2000, visibleHeight: 600, isFollowingLatest: false)
-        let straddlingTop = ChatListLayoutMath.offsetAdjustment(
-            rowMinY: 480, oldHeight: 60, newHeight: 160, visibleTop: 500,
+        let topAtVisibleTop = ChatListLayoutMath.offsetAdjustment(
+            rowMinY: 500, oldHeight: 60, newHeight: 160, visibleTop: 500,
             contentHeight: 2000, visibleHeight: 600, isFollowingLatest: false)
         let below = ChatListLayoutMath.offsetAdjustment(
             rowMinY: 1500, oldHeight: 60, newHeight: 160, visibleTop: 500,
             contentHeight: 2000, visibleHeight: 600, isFollowingLatest: false)
         #expect(inside == 0)
-        #expect(straddlingTop == 0)
+        #expect(topAtVisibleTop == 0)
         #expect(below == 0)
+    }
+
+    @Test("閱讀中，跨過可見頂緣的列(往上捲時剛進畫面、第一次量到)變高或變矮，補上差值，正在讀的內容不動")
+    func rowStraddlingVisibleTopChangesWhileReading() {
+        let grows = ChatListLayoutMath.offsetAdjustment(
+            rowMinY: 480, oldHeight: 60, newHeight: 160, visibleTop: 500,
+            contentHeight: 2000, visibleHeight: 600, isFollowingLatest: false)
+        let shrinks = ChatListLayoutMath.offsetAdjustment(
+            rowMinY: 300, oldHeight: 400, newHeight: 250, visibleTop: 500,
+            contentHeight: 2000, visibleHeight: 600, isFollowingLatest: false)
+        #expect(grows == 100)
+        #expect(shrinks == -150)
+    }
+
+    @Test("閱讀中列高改變一律要 layout 重算並補位移;跟隨最新時照系統原本的判斷(最大字級問題卡,ADR-0014)")
+    func invalidatesOnHeightChangeOnlyWhileReading() {
+        #expect(ChatListLayoutMath.invalidatesForSelfSizing(
+            oldHeight: 60, newHeight: 160, isFollowingLatest: false, systemDecision: false))
+        #expect(!ChatListLayoutMath.invalidatesForSelfSizing(
+            oldHeight: 60, newHeight: 160, isFollowingLatest: true, systemDecision: false))
+        #expect(ChatListLayoutMath.invalidatesForSelfSizing(
+            oldHeight: 60, newHeight: 160, isFollowingLatest: true, systemDecision: true))
+        #expect(!ChatListLayoutMath.invalidatesForSelfSizing(
+            oldHeight: 60, newHeight: 60, isFollowingLatest: false, systemDecision: false))
+    }
+
+    @Test("閱讀的錨:頂緣看得到的第一列;跨過可見頂緣的列不算(它可能往上長)")
+    func readingAnchorIsFirstRowWithVisibleTop() {
+        let rows: [ChatListLayoutMath.RowFrame] = [
+            .init(id: "above", minY: 0, maxY: 400),
+            .init(id: "straddling", minY: 400, maxY: 560),
+            .init(id: "first", minY: 572, maxY: 700),
+            .init(id: "second", minY: 712, maxY: 900),
+        ]
+        #expect(ChatListLayoutMath.readingAnchor(in: rows.shuffled(), visibleTop: 500)?.id == "first")
+        #expect(ChatListLayoutMath.readingAnchor(in: rows, visibleTop: 400)?.id == "straddling")
+    }
+
+    @Test("閱讀的錨:一列比畫面還高、沒有頂緣看得到的列時,用跨過可見頂緣的那一列")
+    func readingAnchorFallsBackToStraddlingRow() {
+        let rows: [ChatListLayoutMath.RowFrame] = [
+            .init(id: "above", minY: 0, maxY: 400),
+            .init(id: "tall", minY: 412, maxY: 3000),
+        ]
+        #expect(ChatListLayoutMath.readingAnchor(in: rows, visibleTop: 500, visibleBottom: 1100)?.id == "tall")
+        #expect(ChatListLayoutMath.readingAnchor(in: [], visibleTop: 500) == nil)
     }
 
     @Test("閱讀中，上方的列變矮，位移減去差值")

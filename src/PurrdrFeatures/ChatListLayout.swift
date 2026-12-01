@@ -49,7 +49,7 @@ final class ChatListSizingProbe {
 /// 聊天列表的單欄 layout(ADR-0014):全寬自適應高度的列，內容比畫面矮時貼著底部。
 /// 列高在量到實際高度(preferred attributes)的同一次排版內補 contentOffset,位移的算法在 `ChatListLayoutMath`。
 final class ChatListLayout: UICollectionViewFlowLayout {
-    /// 跟隨最新時任何一列變高都保持底部不動;閱讀中只補可見範圍上方的變化。
+    /// 跟隨最新時任何一列變高都保持底部不動;閱讀中只補頂緣在可見頂端上方的列(#765)。
     var isFollowingLatest = true
     var probe: ChatListSizingProbe?
 
@@ -107,6 +107,16 @@ final class ChatListLayout: UICollectionViewFlowLayout {
     }
 
     // MARK: - 列高改變時同一次排版補位置
+
+    override func shouldInvalidateLayout(
+        forPreferredLayoutAttributes preferredAttributes: UICollectionViewLayoutAttributes,
+        withOriginalAttributes originalAttributes: UICollectionViewLayoutAttributes
+    ) -> Bool {
+        let systemDecision = super.shouldInvalidateLayout(forPreferredLayoutAttributes: preferredAttributes, withOriginalAttributes: originalAttributes)
+        return ChatListLayoutMath.invalidatesForSelfSizing(
+            oldHeight: Double(originalAttributes.frame.height), newHeight: Double(preferredAttributes.frame.height),
+            isFollowingLatest: isFollowingLatest, systemDecision: systemDecision)
+    }
 
     override func invalidationContext(
         forPreferredLayoutAttributes preferredAttributes: UICollectionViewLayoutAttributes,
