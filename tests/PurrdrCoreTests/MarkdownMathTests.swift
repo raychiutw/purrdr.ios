@@ -46,21 +46,22 @@ struct MarkdownMathTests {
         #expect(Markdown.inlines("**看 $x^2$**") == [.strong([.text("看 "), .math(latex: "x^2", display: false)])])
     }
 
-    @Test("連續文字:數學式是一段帶目標的原始碼文字,拷貝為 Markdown 原樣帶出")
-    func textDocumentKeepsMathSource() {
+    @Test("連續文字:數學式是一個附件字元,拷貝為 Markdown 帶回原始碼,朗讀念 LaTeX")
+    func textDocumentUsesAttachmentCharacter() {
         let document = MarkdownTextDocument(blocks: Markdown.parse("設 $a_b$ 為 **粗**"))
 
-        #expect(document.text == "設 $a_b$ 為 粗")
-        #expect(document.runs.contains(.init(range: 2..<7, style: [], target: .math(latex: "a_b", display: false))))
+        #expect(document.text == "設 \u{FFFC} 為 粗")
+        #expect(document.runs.contains(.init(range: 2..<3, style: [], target: .math(latex: "a_b", display: false))))
         #expect(document.markdown(in: 0..<document.text.utf16.count) == "設 $a_b$ 為 **粗**")
+        #expect(document.paragraphs[0].accessibilityText == "設 a_b 為 粗")
     }
 
-    @Test("連續文字:區塊數學式的原始碼用兩個錢字號")
+    @Test("連續文字:區塊數學式拷貝回兩個錢字號")
     func textDocumentDisplaySource() {
         let document = MarkdownTextDocument(blocks: Markdown.parse(#"\[x+1\]"#))
 
-        #expect(document.text == "$$x+1$$")
-        #expect(document.runs == [.init(range: 0..<7, style: [], target: .math(latex: "x+1", display: true))])
+        #expect(document.runs == [.init(range: 0..<1, style: [], target: .math(latex: "x+1", display: true))])
+        #expect(document.markdown(in: 0..<1) == "$$x+1$$")
     }
 
     @Test("相鄰的兩個數學式不併成一段")
@@ -68,6 +69,27 @@ struct MarkdownMathTests {
         let document = MarkdownTextDocument(blocks: Markdown.parse(#"\(x\)\(x\)"#))
 
         #expect(document.runs.count == 2)
+        #expect(document.text == "\u{FFFC}\u{FFFC}")
+    }
+
+    @Test("排版不了的數學式留成程式碼樣式的原始碼,其他照常")
+    func unsupportedMathFallsBackToSource() {
+        let document = MarkdownTextDocument(
+            blocks: Markdown.parse("$bad$ 與 $ok$"), mathFailure: { $0 == "bad" ? "unknown" : nil })
+
+        #expect(document.text == "$bad$ 與 \u{FFFC}")
+        #expect(document.runs.first == .init(range: 0..<5, style: [.code], target: nil))
+        #expect(document.runs.last?.target == .math(latex: "ok", display: false))
+    }
+
+    @Test("段落含區塊數學式就整段各自顯示,行內數學式仍併在文字裡")
+    func segmentsSplitOnDisplayMath() {
+        let blocks = Markdown.parse("前\n\n$$\nx\n$$\n\n後 $y$")
+        #expect(Markdown.segments(blocks) == [
+            .text([.paragraph([.text("前")])]),
+            .block(.paragraph([.math(latex: "x", display: true)])),
+            .text([.paragraph([.text("後 "), .math(latex: "y", display: false)])]),
+        ])
     }
 }
 

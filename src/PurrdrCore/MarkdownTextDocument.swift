@@ -91,7 +91,8 @@ public struct MarkdownTextDocument: Sendable, Equatable {
     public private(set) var paragraphs: [Paragraph] = []
     private var length = 0
 
-    public init(blocks: [MarkdownBlock]) {
+    /// `mathFailure`:排不了版的數學式回傳原因,文字裡改留原始碼(預設全都排得了)。
+    public init(blocks: [MarkdownBlock], mathFailure: @escaping (String) -> String? = { _ in nil }) {
         for block in blocks {
             switch block {
             case .paragraph(let inlines):
