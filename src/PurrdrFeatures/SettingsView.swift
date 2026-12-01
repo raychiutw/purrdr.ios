@@ -137,6 +137,8 @@ struct SettingsSections: View {
                 Button("Privacy Policy", systemImage: "hand.raised") { model.openPrivacyPolicy() }
                     .listAction()
                     .accessibilityIdentifier("settings.privacy")
+                NavigationLink("Third-Party Licenses") { ThirdPartyLicensesView() }
+                    .accessibilityIdentifier("settings.licenses")
             } header: {
                 Text("About")
                     .foregroundStyle(.secondaryText)
