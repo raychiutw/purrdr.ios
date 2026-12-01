@@ -50,6 +50,10 @@ struct PurrdrApp: App {
     var body: some Scene {
         // 主視窗(三欄)。iPad 可以開好幾個，每個視窗有自己的導覽狀態;主機與 Agent 列表共用。
         WindowGroup(id: PurrdrCommands.mainWindowID) {
+            // PROTOTYPE #766:帶 PURRDR_PROTOTYPE_766 啟動時換成原型畫面(可丟,不進整合分支)。
+            if let prototype766Mode = Prototype766Mode(environment: ProcessInfo.processInfo.environment) {
+                Prototype766Screen(mode: prototype766Mode)
+            } else {
             // 主機清單在第一個 frame 之後於背景讀 Keychain(#590);讀完前顯示系統進度指示,不顯示「沒有主機」。
             Group {
                 if hosts.isLoaded {                    TopNavigationView(
@@ -77,6 +81,7 @@ struct PurrdrApp: App {
             .environment(\.allowsTestingLinks, root.viewFlags.allowsTestingLinks)
             .environment(\.usesTestingSignIn, root.viewFlags.usesTestingSignIn)
             .environment(\.tracksReadingDrift, root.viewFlags.tracksReadingDrift)
+            }
         }
         .commands { PurrdrCommands() }
         .onChange(of: scenePhase, initial: true) { _, phase in
