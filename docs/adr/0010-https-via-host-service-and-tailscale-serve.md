@@ -72,3 +72,16 @@
 已決定，尚未實作(ADR-0018)。主機服務不再只在選 HTTPS 時安裝:SSH 以 stdio 橋接到同一個 127.0.0.1 主機服務，走同一份協定，登入後自動換裝置權杖。主機服務仍只綁 127.0.0.1、不執行任意指令;HTTPS 的 Tailscale Serve、QR 配對與取檔規則不變。「SSH 連線方式」的取檔腳本與其例外隨舊路徑一起刪除，改由主機服務判定。「第一版不做自動更新」由 ADR-0018 的單向強制更新取代。
 
 WebSocket 壓縮(permessage-deflate)不需改協定，只需換主機端的 WebSocket 實作;動工前要實測。
+
+## 更新(2026-12-01):啟動 Agent 可帶允許清單內的參數
+
+已決定，尚未實作。SSH 路徑刪除後(ADR-0018),Antigravity 的恢復對話沒有路可走，所以 `agent.start` 改收參數，但仍不是任意參數:
+
+- 清單寫在協定 schema，依 Agent 分開，由主機服務判定;不認得的旗標整個請求拒絕。同一個旗標在不同 Agent 意義不同(`-c` 在 Claude 與 Antigravity 是接最近一次，在 Codex 是改設定)。
+- Claude:`--resume`、`--continue`、`--permission-mode`、`--model`、`--effort`。Codex:`resume <id>`(`--no-daemon` 由主機服務自動加)。Antigravity:`--conversation`、`-c`、`--model`、`--effort`、`--mode`(`accept-edits`、`auto`、`plan`)。
+- 參數以陣列傳，旗標與值分開檢查。值只收固定列舉、session 識別碼或限定字元，不能以 `-` 開頭;herdr 在 Pane 的 shell 裡執行啟動指令，所以值要視為會進 shell。
+- 永遠不收:跳過權限的旗標、`--settings`、`--mcp-config`、`--plugin-*`、`--add-dir`、系統提示、`--remote-control`、Codex 的 `-c`。
+- Claude 的略過權限只能以 `--permission-mode bypassPermissions` 帶入:app 每次確認，主機可關閉(只能在主機上改，預設允許)。
+- 恢復前先確認對話存在;唯讀裝置拒絕;稽核紀錄記旗標名稱，不記內容。
+
+Codex 啟動器也搬進主機服務，SSH、HTTPS、Windows 一致;搬之前先以登入過的真 Codex 驗證它是否仍需要。
