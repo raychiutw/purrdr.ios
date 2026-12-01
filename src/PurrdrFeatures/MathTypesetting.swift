@@ -1,3 +1,4 @@
+import Foundation
 import SwiftMath
 
 /// 數學式排版前的檢查(#770):SwiftMath 認不得的式子回傳原因,畫面改顯示原始碼。
