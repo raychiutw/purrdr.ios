@@ -99,10 +99,13 @@ private final class MermaidJSWorker: @unchecked Sendable {
     }
 
     func render(_ source: String, timeout: Duration) async -> MermaidEngineReply {
-        await withCheckedContinuation { continuation in
+        let started = ContinuousClock.now
+        return await withCheckedContinuation { continuation in
             let once = ResumeOnce()
             queue.async {
-                let reply = self.evaluate(source)
+                // 計時器在負載高時可能晚於腳本結束才觸發;超過上限才完成的一律算逾時。
+                let evaluated = self.evaluate(source)
+                let reply = ContinuousClock.now - started >= timeout ? MermaidEngineReply.timedOut : evaluated
                 if once.claim() { continuation.resume(returning: reply) }
             }
             DispatchQueue.global().asyncAfter(deadline: .now() + Self.seconds(timeout)) {
