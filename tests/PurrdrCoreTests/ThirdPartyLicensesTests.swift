@@ -149,4 +149,88 @@ struct ThirdPartyLicensesTests {
         #expect(highlight.license == "BSD-3-Clause")
         #expect(highlight.resources == ["highlightjs"])
     }
+
+    // MARK: SwiftPM 相依
+
+    @Test("清單解析 pins 與排除的 pin")
+    func parsesPinsAndExclusions() throws {
+        let data = Data("""
+        {"packages":[{"id":"nio","name":"NIO","version":"1","license":"Apache-2.0","sourceURL":"u","licenseFile":"f","resources":[],"pins":["swift-nio"]}],
+         "excludedPins":[{"identity":"swift-argument-parser","reason":"只給命令列工具"}]}
+        """.utf8)
+        let manifest = try ThirdPartyManifest(jsonData: data)
+        #expect(manifest.packages.first?.pins == ["swift-nio"])
+        #expect(manifest.excludedPins == [ThirdPartyExcludedPin(identity: "swift-argument-parser", reason: "只給命令列工具")])
+        #expect(manifest.coveredPinIdentities == ["swift-nio", "swift-argument-parser"])
+    }
+
+    @Test("排除的 pin 沒寫理由就拒絕")
+    func rejectsExcludedPinWithoutReason() {
+        let data = Data("""
+        {"packages":[],"excludedPins":[{"identity":"swift-argument-parser","reason":" "}]}
+        """.utf8)
+        #expect(throws: ThirdPartyManifestError.emptyField(id: "swift-argument-parser", field: "excludedPins.reason")) {
+            try ThirdPartyManifest(jsonData: data)
+        }
+    }
+
+    @Test("沒被涵蓋的 pin 會被列出")
+    func reportsUncoveredPins() throws {
+        let manifest = try ThirdPartyManifest(jsonData: Data("""
+        {"packages":[{"id":"nio","name":"NIO","version":"1","license":"Apache-2.0","sourceURL":"u","licenseFile":"f","resources":[],"pins":["swift-nio"]}],
+         "excludedPins":[{"identity":"swift-argument-parser","reason":"r"}]}
+        """.utf8))
+        #expect(manifest.uncoveredPins(["swift-nio", "swift-crypto", "swift-argument-parser", "swift-atomics"]) == ["swift-atomics", "swift-crypto"])
+    }
+
+    @Test("Package.resolved 的 v3 與 v1 格式都讀得出識別字")
+    func parsesResolvedFormats() throws {
+        let v3 = Data(#"{"pins":[{"identity":"swift-nio","location":"x"},{"identity":"swiftterm","location":"y"}],"version":3}"#.utf8)
+        let v1 = Data(#"{"object":{"pins":[{"package":"SwiftNIO","repositoryURL":"https://github.com/apple/swift-nio.git"}]},"version":1}"#.utf8)
+        #expect(try SwiftPMPins.identities(inResolved: v3) == ["swift-nio", "swiftterm"])
+        #expect(try SwiftPMPins.identities(inResolved: v1) == ["swift-nio"])
+    }
+
+    @Test("Package.swift 的直接相依識別字")
+    func parsesDeclaredDependencies() {
+        let source = """
+        dependencies: [
+            .package(url: "https://github.com/apple/swift-nio.git", from: "2.80.0"),
+            // .package(url: "https://github.com/example/commented.git", from: "1.0.0"),
+            .package(url: "https://github.com/migueldeicaza/SwiftTerm.git", exact: "1.19.0"),
+            .package(path: "../local"),
+        ]
+        """
+        #expect(SwiftPMPins.declaredIdentities(inPackageSwift: source) == ["swift-nio", "swiftterm"])
+    }
+
+    @Test("守門:Package.swift 宣告的每個相依都登記在清單上")
+    func everyDeclaredDependencyIsListed() throws {
+        let source = try String(contentsOf: Self.repoRoot.appending(path: "Package.swift"), encoding: .utf8)
+        let declared = SwiftPMPins.declaredIdentities(inPackageSwift: source)
+        #expect(declared.contains("swift-nio"), "解析不到 Package.swift 的相依")
+        let missing = try Self.repoManifest().uncoveredPins(declared)
+        #expect(missing.isEmpty, "Package.swift 新增的相依 \(missing) 沒登記在 licenses.json(pins 欄位,或 excludedPins 附理由)")
+    }
+
+    @Test("守門:Package.resolved 的每個 pin 都登記在清單上(找得到檔案時)")
+    func everyResolvedPinIsListed() throws {
+        let candidates = [
+            Self.repoRoot.appending(path: "Package.resolved"),
+            Self.repoRoot.appending(path: "src/App/Purrdr.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"),
+        ]
+        let manifest = try Self.repoManifest()
+        for file in candidates where FileManager.default.fileExists(atPath: file.path) {
+            let pins = try SwiftPMPins.identities(inResolved: Data(contentsOf: file))
+            #expect(!pins.isEmpty, "\(file.lastPathComponent) 讀不到任何 pin")
+            let missing = manifest.uncoveredPins(pins)
+            #expect(missing.isEmpty, "\(file.path) 的 pin \(missing) 沒登記在 licenses.json(pins 欄位,或 excludedPins 附理由)")
+        }
+    }
+
+    @Test("守門:同一個 pin 不重複登記")
+    func pinsAreUnique() throws {
+        let pins = try Self.repoManifest().packages.flatMap(\.pins)
+        #expect(Set(pins).count == pins.count)
+    }
 }

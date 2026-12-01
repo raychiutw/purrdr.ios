@@ -12,6 +12,35 @@ public struct ThirdPartyPackage: Codable, Equatable, Sendable, Identifiable {
     public let licenseFile: String
     /// 包進 app 的 `Resources/` 子資料夾(相對於 `Resources/`);由 SwiftPM 解析的套件沒有資源就留空。
     public let resources: [String]
+    /// 這筆涵蓋的 SwiftPM 套件識別字(`Package.resolved` 的 `identity`,小寫);不是 SwiftPM 相依就留空。
+    public let pins: [String]
+
+    private enum CodingKeys: String, CodingKey {
+        case id, name, version, license, sourceURL, licenseFile, resources, pins
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        version = try container.decode(String.self, forKey: .version)
+        license = try container.decode(String.self, forKey: .license)
+        sourceURL = try container.decode(String.self, forKey: .sourceURL)
+        licenseFile = try container.decode(String.self, forKey: .licenseFile)
+        resources = try container.decode([String].self, forKey: .resources)
+        pins = try container.decodeIfPresent([String].self, forKey: .pins) ?? []
+    }
+}
+
+/// 明確排除的 SwiftPM 套件:解析得到、但不會編進 app(例如只給命令列工具用的相依)。
+public struct ThirdPartyExcludedPin: Codable, Equatable, Sendable {
+    public let identity: String
+    public let reason: String
+
+    public init(identity: String, reason: String) {
+        self.identity = identity
+        self.reason = reason
+    }
 }
 
 /// 清單或授權檔有問題。
@@ -26,9 +55,12 @@ public enum ThirdPartyManifestError: Error, Equatable {
 /// 解析並驗證後的清單。
 public struct ThirdPartyManifest: Equatable, Sendable {
     public let packages: [ThirdPartyPackage]
+    /// 明確排除的 SwiftPM 套件(要寫理由)。
+    public let excludedPins: [ThirdPartyExcludedPin]
 
     private struct Document: Decodable {
         let packages: [ThirdPartyPackage]
+        let excludedPins: [ThirdPartyExcludedPin]?
     }
 
     /// 解析 `licenses.json`;id 重複或必填欄位是空字串就丟錯。
@@ -49,7 +81,34 @@ public struct ThirdPartyManifest: Equatable, Sendable {
                 throw ThirdPartyManifestError.duplicateID(package.id)
             }
         }
+        for excluded in document.excludedPins ?? [] where excluded.identity.isEmpty || excluded.reason.trimmingCharacters(in: .whitespaces).isEmpty {
+            throw ThirdPartyManifestError.emptyField(id: excluded.identity, field: "excludedPins.reason")
+        }
         packages = document.packages
+        excludedPins = document.excludedPins ?? []
+    }
+
+    /// 清單涵蓋的 SwiftPM 識別字(登記的加上明確排除的)。
+    public var coveredPinIdentities: Set<String> {
+        Set(packages.flatMap(\.pins)).union(excludedPins.map(\.identity))
+    }
+
+    /// `identities` 之中沒被清單涵蓋的(排序後)。
+    public func uncoveredPins(_ identities: [String]) -> [String] {
+        []
+    }
+}
+
+/// 讀 SwiftPM 的相依資訊,給守門測試用。
+public enum SwiftPMPins {
+    /// `Package.resolved`(v1 的 `package`、v2/v3 的 `identity`)裡每個 pin 的識別字。
+    public static func identities(inResolved data: Data) throws -> [String] {
+        []
+    }
+
+    /// `Package.swift` 裡 `.package(url:` 宣告的直接相依識別字(網址最後一段、去掉 `.git`、小寫)。
+    public static func declaredIdentities(inPackageSwift source: String) -> [String] {
+        []
     }
 }
 
