@@ -18,6 +18,9 @@ extension Markdown {
         }
         for block in blocks {
             switch block {
+            case .paragraph(let inlines) where inlines.contains(where: \.isDisplayMath):
+                flushText()
+                segments.append(.block(block))
             case .paragraph, .heading, .list:
                 pendingText.append(block)
             case .quote, .rule, .code, .table:
@@ -90,9 +93,15 @@ public struct MarkdownTextDocument: Sendable, Equatable {
     public private(set) var runs: [Run] = []
     public private(set) var paragraphs: [Paragraph] = []
     private var length = 0
+    /// 排不了版的數學式(LaTeX):文字裡留原始碼,不換成附件。
+    private var unsupportedMath: Set<String> = []
+
+    /// 數學式在文字裡是一個附件字元,畫面層換成排好的圖。
+    static let attachmentCharacter = "\u{FFFC}"
 
     /// `mathFailure`:排不了版的數學式回傳原因,文字裡改留原始碼(預設全都排得了)。
-    public init(blocks: [MarkdownBlock], mathFailure: @escaping (String) -> String? = { _ in nil }) {
+    public init(blocks: [MarkdownBlock], mathFailure: (String) -> String? = { _ in nil }) {
+        unsupportedMath = Set(Self.mathSources(in: blocks).filter { mathFailure($0) != nil })
         for block in blocks {
             switch block {
             case .paragraph(let inlines):
@@ -124,7 +133,7 @@ public struct MarkdownTextDocument: Sendable, Equatable {
         let contentStart = length
         appendInlines(inlines, style: [], target: nil)
         let paragraphText = String(text.utf16.dropFirst(start)) ?? ""
-        let spoken = paragraphText.replacingOccurrences(of: "\t", with: " ").replacingOccurrences(of: String(Self.lineSeparator), with: "\n")
+        let spoken = spokenText(paragraphText, paragraphStart: start)
         paragraphs.append(Paragraph(range: start..<length, contentStart: contentStart, kind: kind, accessibilityText: spoken, markdownPrefix: markdownPrefix))
     }
 
@@ -144,9 +153,54 @@ public struct MarkdownTextDocument: Sendable, Equatable {
             case .hostPath(let children, let path):
                 appendInlines(children, style: style, target: .hostPath(path))
             case .math(let latex, let display):
-                appendRun(display ? "$$" + latex + "$$" : "$" + latex + "$", style: style, target: .math(latex: latex, display: display))
+                if unsupportedMath.contains(latex) {
+                    appendRun(Self.mathSource(latex: latex, display: display), style: style.union(.code), target: target)
+                } else {
+                    appendRun(Self.attachmentCharacter, style: style, target: .math(latex: latex, display: display))
+                }
             }
         }
+    }
+
+    static func mathSource(latex: String, display: Bool) -> String {
+        display ? "$$" + latex + "$$" : "$" + latex + "$"
+    }
+
+    /// 區塊裡所有數學式的 LaTeX(含粗體、連結裡的)。
+    private static func mathSources(in blocks: [MarkdownBlock]) -> [String] {
+        func collect(_ inlines: [MarkdownInline]) -> [String] {
+            inlines.flatMap { inline -> [String] in
+                switch inline {
+                case .math(let latex, _): [latex]
+                case .strong(let children), .emphasis(let children), .link(let children, _), .hostPath(let children, _): collect(children)
+                case .text, .code: []
+                }
+            }
+        }
+        return blocks.flatMap { block -> [String] in
+            switch block {
+            case .paragraph(let inlines), .heading(_, let inlines): collect(inlines)
+            case .list(_, _, let items): items.flatMap(collect)
+            case .quote, .rule, .code, .table: []
+            }
+        }
+    }
+
+    /// VoiceOver 念的段落文字:附件字元念成 LaTeX,tab 與段內換行還原。
+    private func spokenText(_ paragraphText: String, paragraphStart: Int) -> String {
+        var latexes = runs.filter { $0.range.lowerBound >= paragraphStart }.compactMap { run -> String? in
+            if case .math(let latex, _)? = run.target { return latex }
+            return nil
+        }[...]
+        var spoken = ""
+        for character in paragraphText {
+            if String(character) == Self.attachmentCharacter, let latex = latexes.popFirst() {
+                spoken += latex
+            } else {
+                spoken.append(character)
+            }
+        }
+        return spoken.replacingOccurrences(of: "\t", with: " ").replacingOccurrences(of: String(Self.lineSeparator), with: "\n")
     }
 
     private mutating func appendRun(_ content: String, style: Style, target: Target?) {
@@ -190,7 +244,12 @@ public struct MarkdownTextDocument: Sendable, Equatable {
         let pieces = runs.compactMap { run -> Piece? in
             let clipped = run.range.clamped(to: range)
             guard !clipped.isEmpty else { return nil }
-            let piece = substring(clipped).replacingOccurrences(of: String(Self.lineSeparator), with: "\n")
+            let piece: String
+            if case .math(let latex, let display)? = run.target {
+                piece = Self.mathSource(latex: latex, display: display)
+            } else {
+                piece = substring(clipped).replacingOccurrences(of: String(Self.lineSeparator), with: "\n")
+            }
             return Piece(text: piece, style: run.style, target: run.target)
         }
         var output = ""
@@ -289,5 +348,13 @@ private extension String {
 
     func trimmingLeadingWhitespace() -> String {
         String(drop(while: \.isWhitespace))
+    }
+}
+
+extension MarkdownInline {
+    /// 段落最外層的區塊數學式。
+    var isDisplayMath: Bool {
+        if case .math(_, true) = self { return true }
+        return false
     }
 }
