@@ -22,6 +22,8 @@ public indirect enum MarkdownInline: Sendable, Equatable {
     case link(text: [MarkdownInline], url: String)
     /// 主機路徑(#229):點了在 app 內以檔案卡片的開啟流程處理，不交給系統。
     case hostPath(text: [MarkdownInline], path: String)
+    /// 數學式(#770):`latex` 不含分隔符號;`display` 是獨立成行的區塊式。
+    case math(latex: String, display: Bool)
 }
 
 /// GFM 表格。每一列的格數與標題相同(短列補齊、多的格併回最後一格)。
@@ -71,7 +73,7 @@ public enum Markdown {
                 return [.strong(markingHostPaths(children))]
             case .emphasis(let children):
                 return [.emphasis(markingHostPaths(children))]
-            case .link, .hostPath:
+            case .link, .hostPath, .math:
                 return [inline]
             }
         }
@@ -314,6 +316,12 @@ private struct InlineParser {
         var index = start
         while index < end {
             let character = characters[index]
+            if character == "$" || character == "\\", let (latex, display, next) = mathSpan(at: index, end: end) {
+                flush()
+                result.append(.math(latex: latex, display: display))
+                index = next
+                continue
+            }
             if character == "\\", index + 1 < end, characters[index + 1].isPunctuation || characters[index + 1].isSymbol {
                 text.append(characters[index + 1])
                 index += 2
@@ -364,6 +372,18 @@ private struct InlineParser {
         }
         flush()
         return merged(result)
+    }
+
+    /// 四種數學式分隔符號比強調與跳脫先試,內容才不會被當成 Markdown。
+    private func mathSpan(at index: Int, end: Int) -> (latex: String, display: Bool, next: Int)? {
+        guard let span = MathSpanDetector.leadingSpan(in: String(characters[index..<end])) else { return nil }
+        var consumedUnits = 0
+        var next = index
+        while consumedUnits < span.range.upperBound, next < end {
+            consumedUnits += String(characters[next]).utf16.count
+            next += 1
+        }
+        return (span.latex, span.kind == .display, next)
     }
 
     private func merged(_ inlines: [MarkdownInline]) -> [MarkdownInline] {

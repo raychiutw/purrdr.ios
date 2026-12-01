@@ -20,6 +20,7 @@ struct AgentStringGuardTests {
     /// 字面值剛好是 Agent 名稱、但不是 Agent 種類的少數地方(連同理由)。新增前先確認真的不是 Agent 種類。
     static let allowedLines: [(file: String, literal: String, reason: String)] = [
         ("WindowsErrorText.swift", "amp", "XML 實體 `&amp;`,不是 amp 這個 Agent"),
+        ("MermaidSVGParser.swift", "amp", "SVG 的 XML 實體 `&amp;`,不是 amp 這個 Agent"),
     ]
 
     /// 寫在 Swift 字串裡的 shell 腳本中,以 Agent 種類分流的 case 分支(連同理由)。新增前先確認腳本真的需要分流。

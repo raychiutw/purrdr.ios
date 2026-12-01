@@ -532,14 +532,16 @@ struct ConversationItemView: View {
             ShellRunView(run: run)
         case .agentFile(let card) where card.file.isImageFromAgent:
             AgentImageCardView(card: card)
+        case .agentFile(let card) where VideoContainer.isPlayable(fileExtension: card.file.fileExtension):
+            VideoAttachmentView(card: card)
         case .agentFile(let card):
             AgentFileCardView(card: card)
         }
     }
 }
 
-/// agent 的訊息。VoiceOver:一則訊息一個元素，開頭念「Agent」(HIG 20.5,#35)。
-/// 有程式碼區塊或表格時改成容器：程式碼要能單獨橫捲、複製，表格要能逐格讀，不併成一長串。
+/// agent 的訊息。iOS 的 VoiceOver 依段落朗讀(#768,取代 #35 的一則一個元素):第一段開頭念「Agent」,
+/// 程式碼要能單獨橫捲、複製，表格要能逐格讀。
 ///
 /// 文字中的主機路徑可點(#229):在 app 內沿用檔案卡片的開啟流程(圖片看大圖、其他用 QuickLook),不交給系統;點之前不讀檔。
 struct AgentMessageView: View {
@@ -553,18 +555,12 @@ struct AgentMessageView: View {
     @State private var viewer: ImageViewerItem?
 
     var body: some View {
-        let markdown = MarkdownView(blocks: markdownBlocks?.blocks(text) ?? Markdown.parse(text.markdown))
+        let blocks = markdownBlocks?.blocks(text) ?? Markdown.parse(text.markdown)
         VStack(alignment: .leading, spacing: 6) {
             if let turnHeader {
                 AgentTurnHeaderView(header: turnHeader, date: text.date)
             }
-            markdown
-                .accessibilityElement(children: markdown.hasStructuredBlocks || markdown.hasHostPaths ? .contain : .combine)
-                .accessibilityLabel { label in
-                    Text("Agent:")
-                    label
-                }
-                .accessibilityIdentifier("conversation.agent")
+            messageBody(blocks)
             if let openedPath {
                 HostPathOpenStatus(path: openedPath, loads: context.loads) {
                     context.loads?.cancelOpen(openedPath)
@@ -580,6 +576,25 @@ struct AgentMessageView: View {
         // 列在 UICollectionView 的 cell 裡沒有可靠的呈現者:交給對話畫面(其他畫面照舊自己呈現)。
         .presentedQuickLook($previewFile)
         .presentedImageViewer(item: $viewer)
+    }
+
+    /// iOS 依段落朗讀(#768):每段是自己的元素,第一段開頭念「Agent:」;其他平台照舊一則一個元素。
+    @ViewBuilder
+    private func messageBody(_ blocks: [MarkdownBlock]) -> some View {
+        #if canImport(UIKit)
+        MarkdownView(blocks: blocks, authorPrefix: String(localized: "Agent:"), paragraphIdentifier: "conversation.agent")
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("conversation.agent.message")
+        #else
+        let markdown = MarkdownView(blocks: blocks)
+        markdown
+            .accessibilityElement(children: markdown.hasStructuredBlocks || markdown.hasHostPaths ? .contain : .combine)
+            .accessibilityLabel { label in
+                Text("Agent:")
+                label
+            }
+            .accessibilityIdentifier("conversation.agent")
+        #endif
     }
 
     private func open(_ path: String) {

@@ -3575,6 +3575,17 @@
         }
       }
     },
+    "Copy as Markdown" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拷貝為 Markdown"
+          }
+        }
+      }
+    },
     "Copy to Clipboard?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3648,6 +3659,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "讀不到變更"
+          }
+        }
+      }
+    },
+    "Couldn’t Load Licenses" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法載入授權"
           }
         }
       }
@@ -3740,6 +3762,17 @@
         }
       }
     },
+    "Couldn’t draw this diagram." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法畫出這張圖表。"
+          }
+        }
+      }
+    },
     "Couldn’t find the home folder on the host. Type the folder’s location instead." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3791,6 +3824,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法載入圖片。"
+          }
+        }
+      }
+    },
+    "Couldn’t load the video." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法載入影片。"
           }
         }
       }
@@ -4290,6 +4334,17 @@
         }
       }
     },
+    "Couldn’t typeset this formula: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法排版這個數學式:%@"
+          }
+        }
+      }
+    },
     "Couldn’t update herdr. Try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4709,6 +4764,17 @@
         }
       }
     },
+    "Diagram" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圖表"
+          }
+        }
+      }
+    },
     "Diff Too Large" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4940,6 +5006,17 @@
         }
       }
     },
+    "Drawing the diagram took too long." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "畫圖表花太久，已停止。"
+          }
+        }
+      }
+    },
     "Drop to Attach" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5002,6 +5079,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "投入程度"
+          }
+        }
+      }
+    },
+    "Empty formula" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "空的數學式"
           }
         }
       }
@@ -5717,6 +5805,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "了解"
+          }
+        }
+      }
+    },
+    "HTML Preview" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HTML 預覽"
           }
         }
       }
@@ -6881,6 +6980,17 @@
         }
       }
     },
+    "License" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "授權"
+          }
+        }
+      }
+    },
     "Light" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7031,6 +7141,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在讀取用量⋯"
+          }
+        }
+      }
+    },
+    "Loading video…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在載入影片…"
           }
         }
       }
@@ -8630,6 +8751,17 @@
         }
       }
     },
+    "Only jsDelivr, cdnjs, unpkg and Google Fonts can be reached. They can still see your IP address and the paths requested." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只連得到 jsDelivr、cdnjs、unpkg 和 Google Fonts。這些網站仍看得到你的 IP 和請求的路徑。"
+          }
+        }
+      }
+    },
     "Only the file mode or an empty file changed." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8791,6 +8923,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟對話。"
+          }
+        }
+      }
+    },
+    "Opens the diagram larger." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "放大顯示圖表。"
           }
         }
       }
@@ -9368,6 +9511,17 @@
         }
       }
     },
+    "Play video" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播放影片"
+          }
+        }
+      }
+    },
     "Plus gives you notifications and host sync. Chat and terminal aren’t affected." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9397,6 +9551,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Port"
+          }
+        }
+      }
+    },
+    "Preview" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "預覽"
           }
         }
       }
@@ -11801,6 +11966,17 @@
         }
       }
     },
+    "Source" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "來源"
+          }
+        }
+      }
+    },
     "Start Demo Mode" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12903,6 +13079,39 @@
         }
       }
     },
+    "The diagram has a mistake:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圖表內容有誤："
+          }
+        }
+      }
+    },
+    "The diagram is empty." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圖表沒有內容。"
+          }
+        }
+      }
+    },
+    "The diagram is too large to draw." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圖表太大，無法畫出。"
+          }
+        }
+      }
+    },
     "The herdr path runs a different program. Check the herdr path." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13416,6 +13625,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "思考"
+          }
+        }
+      }
+    },
+    "Third-Party Licenses" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第三方授權"
           }
         }
       }
@@ -14345,6 +14565,17 @@
         }
       }
     },
+    "This kind of diagram isn’t supported." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不支援這種圖表。"
+          }
+        }
+      }
+    },
     "This kind of key isn’t supported. Use this device’s key instead." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14649,6 +14880,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個 Tab 的 Pane 配置"
+          }
+        }
+      }
+    },
+    "This video format can’t be played here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這種影片格式無法在這裡播放。"
+          }
+        }
+      }
+    },
+    "This video is no longer on the computer." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支影片已不在主機上。"
           }
         }
       }
@@ -15881,6 +16134,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "影片"
+          }
+        }
+      }
+    },
+    "Video is too large to play here (%@). Open it on the computer." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "影片太大,無法在這裡播放(%@)。請在主機上開啟。"
+          }
+        }
+      }
+    },
+    "Video playback isn’t available for this host yet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機還不能播放影片。"
+          }
+        }
+      }
+    },
+    "Video: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "影片:%@"
           }
         }
       }

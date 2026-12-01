@@ -9,10 +9,16 @@ import AppKit
 /// agent 文字的 markdown(行為規格 F5.10)。全寬、內容層、不用 Liquid Glass。
 struct MarkdownView: View {
     let blocks: [MarkdownBlock]
+    /// iOS 第一段文字 VoiceOver 開頭念的作者(「Agent:」,#768 起依段落朗讀)。
+    var authorPrefix: String?
+    /// iOS 每段文字的 accessibility identifier。
+    var paragraphIdentifier: String?
 
     /// 解析結果由呼叫端給(對話列表用時間軸的快取,同一則文字只解析一次)。
-    init(blocks: [MarkdownBlock]) {
+    init(blocks: [MarkdownBlock], authorPrefix: String? = nil, paragraphIdentifier: String? = nil) {
         self.blocks = blocks
+        self.authorPrefix = authorPrefix
+        self.paragraphIdentifier = paragraphIdentifier
     }
 
     /// 有程式碼區塊或表格(含引言裡的)。
@@ -34,7 +40,7 @@ struct MarkdownView: View {
                 switch item {
                 case .hostPath: true
                 case .strong(let children), .emphasis(let children), .link(let children, _): inline(children)
-                case .text, .code: false
+                case .text, .code, .math: false
                 }
             }
         }
@@ -51,9 +57,24 @@ struct MarkdownView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            #if canImport(UIKit)
+            // 連續文字併成一個 UITextView(#768):跨段選取、拷貝為 Markdown;程式碼、表格、引用、水平線照舊。
+            ForEach(Array(Markdown.segments(blocks).enumerated()), id: \.offset) { index, segment in
+                switch segment {
+                case .text(let textBlocks):
+                    MarkdownTextSegmentView(
+                        document: MarkdownTextDocument(blocks: textBlocks, mathFailure: MathTypesetting.failureReason),
+                        authorPrefix: index == 0 ? authorPrefix : nil,
+                        accessibilityIdentifier: paragraphIdentifier)
+                case .block(let block):
+                    BlockView(block: block)
+                }
+            }
+            #else
             ForEach(Array(blocks.enumerated()), id: \.offset) { _, block in
                 BlockView(block: block)
             }
+            #endif
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -65,7 +86,7 @@ private struct BlockView: View {
     var body: some View {
         switch block {
         case .paragraph(let inlines):
-            InlineText(inlines)
+            ParagraphView(inlines: inlines)
         case .heading(let level, let inlines):
             InlineText(inlines)
                 .font(level <= 1 ? .title2.bold() : level == 2 ? .title3.bold() : .headline)
@@ -96,10 +117,54 @@ private struct BlockView: View {
         case .rule:
             Divider()
         case .code(let language, let text):
+            #if canImport(UIKit)
+            if MermaidRender.isMermaid(language: language) {
+                MermaidBlockView(source: text)
+            } else {
+                CodeBlockView(language: language, code: text)
+            }
+            #else
             CodeBlockView(language: language, code: text)
+            #endif
         case .table(let table):
             TableView(table: table)
         }
+    }
+}
+
+/// 段落:區塊數學式(#770)獨立成一塊,其餘文字照舊。
+private struct ParagraphView: View {
+    let inlines: [MarkdownInline]
+
+    var body: some View {
+        let groups = Markdown.groupingDisplayMath(inlines)
+        if groups.count == 1, case .inlines(let only) = groups[0] {
+            InlineText(only)
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
+                    switch group {
+                    case .inlines(let items): ParagraphText(inlines: items)
+                    case .displayMath(let latex): MathBlockView(latex: latex)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// 段落裡的一段文字:iOS 用合併文字元件(行內數學式在裡面換成附件),其他平台照舊。
+private struct ParagraphText: View {
+    let inlines: [MarkdownInline]
+
+    var body: some View {
+        #if canImport(UIKit)
+        MarkdownTextSegmentView(
+            document: MarkdownTextDocument(blocks: [.paragraph(inlines)], mathFailure: MathTypesetting.failureReason),
+            authorPrefix: nil, accessibilityIdentifier: nil)
+        #else
+        InlineText(inlines)
+        #endif
     }
 }
 
@@ -125,6 +190,11 @@ struct InlineText: View {
             case .text(let text):
                 var run = AttributedString(text)
                 run.inlinePresentationIntent = intent(bold: bold, italic: italic)
+                result += run
+            case .math(let latex, let display):
+                // 暫以原始碼顯示;合併文字元件(#768)換上 MathAttachment。
+                var run = AttributedString(display ? "$$\(latex)$$" : "$\(latex)$")
+                run.inlinePresentationIntent = intent(bold: bold, italic: italic).union(.code)
                 result += run
             case .code(let code):
                 var run = AttributedString(code)
@@ -164,6 +234,19 @@ struct CodeBlockView: View {
     let language: String?
     let code: String
     @State private var copied: String?
+    /// 上色結果;只在 `code` 沒變時採用,串流中內容變了就先顯示原文,字型不變所以版面不跳動。
+    @State private var highlighted: HighlightedCode?
+    @State private var isPreviewing = false
+
+    private struct HighlightedCode {
+        var code: String
+        var text: AttributedString
+    }
+
+    private var displayText: AttributedString {
+        if let highlighted, highlighted.code == code { return highlighted.text }
+        return AttributedString(code)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -172,6 +255,14 @@ struct CodeBlockView: View {
                     .font(.caption)
                     .foregroundStyle(.secondaryText)
                 Spacer()
+                #if canImport(UIKit)
+                if HTMLPreviewEligibility.canPreview(language: language, code: code) {
+                    Button("Preview") { isPreviewing = true }
+                        .font(.caption)
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("conversation.code.preview")
+                }
+                #endif
                 // 空的區塊不提供複製：複製空字串會清空剪貼簿(R-V04)。
                 if !code.isEmpty {
                     Button {
@@ -195,17 +286,43 @@ struct CodeBlockView: View {
             .padding(.leading, 12)
             Divider()
             ScrollView(.horizontal) {
-                Text(code)
+                Text(displayText)
                     .font(.callout.monospaced())
                     .fixedSize(horizontal: true, vertical: false)
                     .textSelection(.enabled)
                     .padding(12)
             }
             .accessibilityIdentifier("conversation.code")
+            .task(id: HighlightRequest(language: language, code: code)) {
+                let outcome = await CodeHighlighter.shared.highlight(language: language, code: code)
+                guard case .highlighted(let segments) = outcome else {
+                    highlighted = nil
+                    return
+                }
+                highlighted = HighlightedCode(code: code, text: Self.attributed(segments))
+            }
         }
         .background(.fill.quaternary, in: ContentFrame.shape)
         .clipShape(ContentFrame.shape)
         .overlay(ContentFrame.shape.strokeBorder(.separator))
+        #if canImport(UIKit)
+        .fullScreenCover(isPresented: $isPreviewing) { HTMLPreviewSheet(html: code) }
+        #endif
+    }
+
+    private struct HighlightRequest: Equatable {
+        var language: String?
+        var code: String
+    }
+
+    private static func attributed(_ segments: [CodeHighlightSegment]) -> AttributedString {
+        var result = AttributedString()
+        for segment in segments {
+            var run = AttributedString(segment.text)
+            if let kind = segment.kind { run.foregroundColor = CodeSyntaxPalette.color(for: kind) }
+            result += run
+        }
+        return result
     }
 
     /// 複製的程式碼去掉結尾換行、CRLF 轉 LF。
@@ -234,6 +351,7 @@ struct TableView: View {
                             .padding(.vertical, 7)
                             .frame(maxWidth: .infinity, alignment: frameAlignment(column))
                             .background(.fill.quaternary)
+                            .accessibilityAddTraits(.isHeader)
                             .gridColumnAlignment(alignment(column))
                     }
                 }

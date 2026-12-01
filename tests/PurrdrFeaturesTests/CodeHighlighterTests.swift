@@ -1,0 +1,65 @@
+import Foundation
+import PurrdrCore
+@testable import PurrdrFeatures
+import Testing
+
+/// 程式碼上色的 JavaScriptCore 執行與配色(#769);JavaScriptCore 只在 Apple 平台,CI 的 macOS 跑。
+@Suite("程式碼上色畫面層")
+struct CodeHighlighterTests {
+    @Test("每個種類的顏色深淺色與增加對比都達標(4.5:1／7:1)")
+    func paletteIsReadable() {
+        for kind in CodeSyntaxPalette.allKinds {
+            AccessibleColorsTests.expectReadable(CodeSyntaxPalette.palette(for: kind))
+        }
+    }
+
+    @Test("Swift 程式碼上色,拼回來與原文相同")
+    func highlightsSwift() async {
+        let source = "let answer = 42 // 好"
+        let outcome = await CodeHighlighter.shared.highlight(language: "swift", code: source)
+        guard case .highlighted(let segments) = outcome else {
+            Issue.record("沒有上色:\(outcome)")
+            return
+        }
+        #expect(segments.map(\.text).joined() == source)
+        #expect(segments.contains { $0.kind == .keyword && $0.text == "let" })
+        #expect(segments.contains { $0.kind == .number && $0.text == "42" })
+        #expect(segments.contains { $0.kind == .comment })
+    }
+
+    @Test("語言別名(js、py)也認得")
+    func resolvesAliases() async {
+        let outcome = await CodeHighlighter.shared.highlight(language: "js", code: "const a = 1")
+        guard case .highlighted(let segments) = outcome else {
+            Issue.record("沒有上色:\(outcome)")
+            return
+        }
+        #expect(segments.contains { $0.kind == .keyword && $0.text == "const" })
+    }
+
+    @Test("認不得的語言與沒有語言都顯示原文")
+    func unknownLanguageStaysPlain() async {
+        let unknown = await CodeHighlighter.shared.highlight(language: "no-such-language", code: "x")
+        #expect(unknown == .plain(.unsupportedLanguage))
+        let none = await CodeHighlighter.shared.highlight(language: nil, code: "x")
+        #expect(none == .plain(.noLanguage))
+    }
+
+    @Test("太長的程式碼不上色")
+    func tooLargeStaysPlain() async {
+        let huge = String(repeating: "a", count: CodeHighlight.maxCharacters + 1)
+        let outcome = await CodeHighlighter.shared.highlight(language: "swift", code: huge)
+        #expect(outcome == .plain(.tooLarge))
+    }
+
+    @Test("含 HTML 特殊字元與尖括號的程式碼還原正確")
+    func preservesSpecialCharacters() async {
+        let source = "if a < b && c > d { print(\"<b>&amp;</b>\") }"
+        let outcome = await CodeHighlighter.shared.highlight(language: "swift", code: source)
+        guard case .highlighted(let segments) = outcome else {
+            Issue.record("沒有上色:\(outcome)")
+            return
+        }
+        #expect(segments.map(\.text).joined() == source)
+    }
+}

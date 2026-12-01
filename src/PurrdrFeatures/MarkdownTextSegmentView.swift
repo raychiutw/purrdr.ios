@@ -1,0 +1,324 @@
+#if canImport(UIKit)
+import PurrdrCore
+import SwiftUI
+import UIKit
+
+/// 一段連續文字(段落、標題、清單)併成一個 `UITextView`(#768,ADR-0014 更新 2026-12-01):可以跨段選取,選單多「拷貝為 Markdown」。
+/// 分段與 Markdown 對應在核心的 `MarkdownTextDocument`,這裡只把它套到 UIKit。
+struct MarkdownTextSegmentView: UIViewRepresentable {
+    let document: MarkdownTextDocument
+    /// 第一段 VoiceOver 開頭念的作者(「Agent:」);其他段不念。
+    var authorPrefix: String?
+    var accessibilityIdentifier: String?
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> MarkdownSegmentTextView {
+        // iOS 16 起預設就是 TextKit 2;不碰 `layoutManager`,免得退回 TextKit 1。
+        let view = MarkdownSegmentTextView(frame: .zero, textContainer: nil)
+        view.configureForReading()
+        view.delegate = context.coordinator
+        return view
+    }
+
+    func updateUIView(_ view: MarkdownSegmentTextView, context: Context) {
+        let openURL = context.environment.openURL
+        context.coordinator.document = document
+        context.coordinator.openURL = openURL
+        view.openURL = openURL
+        view.authorPrefix = authorPrefix
+        view.paragraphIdentifier = accessibilityIdentifier
+        let category = UIContentSizeCategory(context.environment.dynamicTypeSize)
+        view.show(document, category: category)
+    }
+
+    /// 只依寬度回答高度:同一寬度與字級一定得到同一高度,列表的位移補償才不會被文字元件的探問擾動。
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: MarkdownSegmentTextView, context: Context) -> CGSize? {
+        let width = proposal.width ?? UIView.layoutFittingExpandedSize.width
+        let fitted = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
+        return CGSize(width: proposal.width ?? ceil(fitted.width), height: ceil(fitted.height))
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, UITextViewDelegate {
+        var document: MarkdownTextDocument?
+        var openURL: OpenURLAction?
+
+        func textView(_ textView: UITextView, primaryActionFor textItem: UITextItem, defaultAction: UIAction) -> UIAction? {
+            guard case .link(let url) = textItem.content else { return defaultAction }
+            // 交給 SwiftUI 的 openURL:主機路徑由 `AgentMessageView` 在 app 內開,其他照系統。
+            guard let openURL else { return defaultAction }
+            return UIAction { _ in openURL(url) }
+        }
+
+        func textView(_ textView: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
+            guard let document, range.length > 0 else { return UIMenu(children: suggestedActions) }
+            let selection = range.location..<(range.location + range.length)
+            let copyMarkdown = UIAction(title: String(localized: "Copy as Markdown"), image: UIImage(systemName: "doc.text")) { _ in
+                Clipboard.copy(document.markdown(in: selection))
+            }
+            return UIMenu(children: suggestedActions + [copyMarkdown])
+        }
+    }
+}
+
+/// 不可編輯、可選取、不自己捲動;內距歸零(#766 原型的 tuned 設定),TextKit 2。
+/// VoiceOver 依段落朗讀:每段一個元素,段內的連結與主機路徑各自一個可點的元素。
+final class MarkdownSegmentTextView: UITextView {
+    var openURL: OpenURLAction?
+    var authorPrefix: String? {
+        didSet { if oldValue != authorPrefix { cachedElements = nil } }
+    }
+    var paragraphIdentifier: String? {
+        didSet { if oldValue != paragraphIdentifier { cachedElements = nil } }
+    }
+    private var shownDocument: MarkdownTextDocument?
+    private var shownCategory: UIContentSizeCategory?
+    private var shownStyle: UIUserInterfaceStyle?
+    private var cachedElements: [Any]?
+    private var elementsWidth: CGFloat = 0
+
+    /// 輸入元件的 tint 是系統文字色(#647)。
+    override var tintColor: UIColor! {
+        get { UIColor.label }
+        set { super.tintColor = newValue }
+    }
+
+    func configureForReading() {
+        isEditable = false
+        isSelectable = true
+        isScrollEnabled = false
+        backgroundColor = .clear
+        textContainerInset = .zero
+        textContainer.lineFragmentPadding = 0
+        isAccessibilityElement = false
+        setContentHuggingPriority(.defaultLow, for: .horizontal)
+        setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        // 數學式附件是依外觀烘焙的圖,深淺色切換要重排。
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: MarkdownSegmentTextView, _: UITraitCollection) in
+            if let document = view.shownDocument, let category = view.shownCategory { view.show(document, category: category) }
+        }
+    }
+
+    func show(_ document: MarkdownTextDocument, category: UIContentSizeCategory) {
+        let style = traitCollection.userInterfaceStyle
+        guard document != shownDocument || category != shownCategory || (document.containsMath && style != shownStyle) else { return }
+        shownDocument = document
+        shownCategory = category
+        shownStyle = style
+        let traits = traitCollection.modifyingTraits { $0.preferredContentSizeCategory = category }
+        attributedText = MarkdownTextAttributes.attributedString(for: document, traits: traits)
+        cachedElements = nil
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if bounds.width != elementsWidth { cachedElements = nil }
+    }
+
+    override var accessibilityElements: [Any]? {
+        get {
+            if let cachedElements { return cachedElements }
+            let elements = makeAccessibilityElements()
+            cachedElements = elements
+            elementsWidth = bounds.width
+            return elements
+        }
+        set { cachedElements = newValue }
+    }
+
+    private func makeAccessibilityElements() -> [Any] {
+        guard let document = shownDocument else { return [] }
+        var elements: [Any] = []
+        for (index, paragraph) in document.paragraphs.enumerated() {
+            let element = UIAccessibilityElement(accessibilityContainer: self)
+            if index == 0, let authorPrefix {
+                element.accessibilityLabel = "\(authorPrefix) \(paragraph.accessibilityText)"
+            } else {
+                element.accessibilityLabel = paragraph.accessibilityText
+            }
+            element.accessibilityTraits = paragraph.kind.isHeading ? [.staticText, .header] : .staticText
+            element.accessibilityIdentifier = paragraphIdentifier
+            element.accessibilityFrameInContainerSpace = rect(for: paragraph.range)
+            elements.append(element)
+            for link in MarkdownTextAttributes.links(in: paragraph, of: document) {
+                let linkElement = MarkdownLinkAccessibilityElement(accessibilityContainer: self)
+                linkElement.accessibilityLabel = link.label
+                linkElement.accessibilityTraits = .link
+                linkElement.accessibilityFrameInContainerSpace = rect(for: link.range)
+                linkElement.activate = { [weak self] in self?.openURL?(link.url) }
+                elements.append(linkElement)
+            }
+        }
+        return elements
+    }
+
+    /// 範圍在這個視圖座標中的外框(多行時是各行的聯集)。
+    private func rect(for range: Range<Int>) -> CGRect {
+        guard let start = position(from: beginningOfDocument, offset: range.lowerBound),
+              let end = position(from: start, offset: range.count),
+              let spannedRange = textRange(from: start, to: end) else { return .zero }
+        let rects = selectionRects(for: spannedRange).map(\.rect).filter { !$0.isEmpty }
+        return rects.dropFirst().reduce(rects.first ?? .zero) { $0.union($1) }
+    }
+}
+
+/// VoiceOver 點兩下或 UI 測試點擊連結元素時開啟。
+final class MarkdownLinkAccessibilityElement: UIAccessibilityElement {
+    var activate: @MainActor () -> Void = {}
+
+    override func accessibilityActivate() -> Bool {
+        activate()
+        return true
+    }
+}
+
+extension MarkdownTextDocument.ParagraphKind {
+    var isHeading: Bool {
+        if case .heading = self { return true }
+        return false
+    }
+}
+
+/// `MarkdownTextDocument` 轉成 `NSAttributedString`:字型與段距照原本 SwiftUI 版(`MarkdownView`)。
+enum MarkdownTextAttributes {
+    /// 區塊之間 10pt、同一清單的項目之間 4pt(原本的 VStack 間距)。
+    static let blockSpacing: CGFloat = 10
+    static let listItemSpacing: CGFloat = 4
+    /// 清單記號與內容的間距(原本的 HStack 間距)。
+    static let markerSpacing: CGFloat = 6
+
+    struct Link {
+        var range: Range<Int>
+        var label: String
+        var url: URL
+    }
+
+    @MainActor
+    static func attributedString(for document: MarkdownTextDocument, traits: UITraitCollection) -> NSAttributedString {
+        let bodyFont = UIFont.preferredFont(forTextStyle: .body, compatibleWith: traits)
+        let result = NSMutableAttributedString(
+            string: document.text, attributes: [.font: bodyFont, .foregroundColor: UIColor.label])
+        let listIndents = listIndents(for: document, font: bodyFont)
+
+        for (index, paragraph) in document.paragraphs.enumerated() {
+            let style = NSMutableParagraphStyle()
+            style.lineBreakStrategy = .standard
+            let paragraphFont: UIFont
+            switch paragraph.kind {
+            case .heading(let level):
+                paragraphFont = headingFont(level: level, traits: traits)
+                style.paragraphSpacing = blockSpacing
+            case .listItem(let continuesList):
+                paragraphFont = bodyFont
+                let indent = listIndents[index] ?? 0
+                style.tabStops = [NSTextTab(textAlignment: .natural, location: indent)]
+                style.defaultTabInterval = indent
+                style.headIndent = indent
+                style.paragraphSpacing = continuesList ? listItemSpacing : blockSpacing
+            case .paragraph:
+                paragraphFont = bodyFont
+                style.paragraphSpacing = blockSpacing
+            }
+            // 段尾換行一起套,段距才算在這一段。
+            let styledUpperBound = min(paragraph.range.upperBound + 1, document.text.utf16.count)
+            let paragraphRange = NSRange(location: paragraph.range.lowerBound, length: styledUpperBound - paragraph.range.lowerBound)
+            result.addAttributes([.paragraphStyle: style, .font: paragraphFont], range: paragraphRange)
+            if paragraph.contentStart > paragraph.range.lowerBound {
+                result.addAttribute(
+                    .foregroundColor, value: UIColor(Color.secondaryText),
+                    range: NSRange(location: paragraph.range.lowerBound, length: paragraph.contentStart - paragraph.range.lowerBound))
+            }
+        }
+
+        for run in document.runs {
+            let range = NSRange(location: run.range.lowerBound, length: run.range.count)
+            let baseFont = result.attribute(.font, at: run.range.lowerBound, effectiveRange: nil) as? UIFont ?? bodyFont
+            result.addAttribute(.font, value: font(baseFont, style: run.style), range: range)
+            if run.style.contains(.code) {
+                result.addAttribute(.backgroundColor, value: UIColor.label.withAlphaComponent(0.08), range: range)
+            }
+            if let url = run.target.flatMap(url(for:)) {
+                result.addAttributes([.link: url, .underlineStyle: NSUnderlineStyle.single.rawValue], range: range)
+            }
+            if case .math(let latex, let display)? = run.target,
+               let attachment = MathAttachment.make(latex: latex, display: display, font: baseFont, color: .label, traits: traits) {
+                result.addAttributes(
+                    [.attachment: attachment, .purrdrMathSource: MathTypesetting.source(latex: latex, display: display)], range: range)
+            }
+        }
+        return result
+    }
+
+    /// 段落裡可點的範圍(同一目標相鄰的樣式片段合成一個)。
+    static func links(in paragraph: MarkdownTextDocument.Paragraph, of document: MarkdownTextDocument) -> [Link] {
+        var links: [Link] = []
+        var lastTarget: MarkdownTextDocument.Target?
+        for run in document.runs where paragraph.range.contains(run.range.lowerBound) {
+            guard let target = run.target, let url = url(for: target) else {
+                lastTarget = nil
+                continue
+            }
+            let label = substring(document.text, run.range)
+            if lastTarget == target, let last = links.last, last.range.upperBound == run.range.lowerBound {
+                links[links.count - 1].range = last.range.lowerBound..<run.range.upperBound
+                links[links.count - 1].label += label
+            } else {
+                links.append(Link(range: run.range, label: label, url: url))
+            }
+            lastTarget = target
+        }
+        return links
+    }
+
+    private static func url(for target: MarkdownTextDocument.Target) -> URL? {
+        switch target {
+        case .link(let address): URL(string: address)
+        case .hostPath(let path): HostPathMention.linkURL(for: path)
+        case .math: nil
+        }
+    }
+
+    private static func substring(_ text: String, _ range: Range<Int>) -> String {
+        (text as NSString).substring(with: NSRange(location: range.lowerBound, length: range.count))
+    }
+
+    private static func headingFont(level: Int, traits: UITraitCollection) -> UIFont {
+        let textStyle: UIFont.TextStyle = level <= 1 ? .title2 : level == 2 ? .title3 : .headline
+        let font = UIFont.preferredFont(forTextStyle: textStyle, compatibleWith: traits)
+        guard level <= 2, let bold = font.fontDescriptor.withSymbolicTraits(.traitBold) else { return font }
+        return UIFont(descriptor: bold, size: font.pointSize)
+    }
+
+    private static func font(_ base: UIFont, style: MarkdownTextDocument.Style) -> UIFont {
+        var traits = base.fontDescriptor.symbolicTraits
+        if style.contains(.strong) { traits.insert(.traitBold) }
+        if style.contains(.emphasis) { traits.insert(.traitItalic) }
+        if style.contains(.code) {
+            let weight: UIFont.Weight = traits.contains(.traitBold) ? .bold : .regular
+            return UIFont.monospacedSystemFont(ofSize: base.pointSize, weight: weight)
+        }
+        guard traits != base.fontDescriptor.symbolicTraits, let descriptor = base.fontDescriptor.withSymbolicTraits(traits) else { return base }
+        return UIFont(descriptor: descriptor, size: base.pointSize)
+    }
+
+    /// 同一個清單的項目用同一個縮排(最寬的記號加間距),內容才對齊。
+    private static func listIndents(for document: MarkdownTextDocument, font: UIFont) -> [Int: CGFloat] {
+        var indents: [Int: CGFloat] = [:]
+        var currentList: [Int] = []
+        var widestMarker: CGFloat = 0
+        for (index, paragraph) in document.paragraphs.enumerated() {
+            guard case .listItem(let continuesList) = paragraph.kind else { continue }
+            let marker = substring(document.text, paragraph.range.lowerBound..<max(paragraph.range.lowerBound, paragraph.contentStart - 1))
+            widestMarker = max(widestMarker, ceil((marker as NSString).size(withAttributes: [.font: font]).width))
+            currentList.append(index)
+            if !continuesList {
+                for item in currentList { indents[item] = widestMarker + markerSpacing }
+                currentList = []
+                widestMarker = 0
+            }
+        }
+        return indents
+    }
+}
+#endif
