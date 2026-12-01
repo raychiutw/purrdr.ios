@@ -18,13 +18,13 @@ public enum ChatListLayoutMath {
             let scrollableAfter = max(0, contentHeight + heightChange - visibleHeight)
             return scrollableAfter - scrollableBefore
         }
-        return rowMinY + oldHeight <= visibleTop ? heightChange : 0
+        return rowMinY < visibleTop ? heightChange : 0
     }
 
     /// 列量到實際高度時要不要讓 layout 重算並補位移:閱讀中高度變了一律要;跟隨最新時照系統判斷
     /// (一律重算會讓最大字級的問題卡點不到選項,ADR-0014)。
     public static func invalidatesForSelfSizing(oldHeight: Double, newHeight: Double, isFollowingLatest: Bool, systemDecision: Bool) -> Bool {
-        systemDecision
+        systemDecision || (!isFollowingLatest && newHeight != oldHeight)
     }
 
     /// 一列在內容座標的上下緣。
@@ -43,7 +43,8 @@ public enum ChatListLayoutMath {
     /// 閱讀的錨(維持位置、量位移用):頂緣在可見範圍內的第一列;沒有時(一列比畫面高)用跨過可見頂緣的那一列。
     /// 跨過頂緣的列量到實際高度時往上長,不能當錨。
     public static func readingAnchor(in rows: [RowFrame], visibleTop: Double, visibleBottom: Double = .infinity) -> RowFrame? {
-        nil
+        let visibleRows = rows.filter { $0.maxY > visibleTop && $0.minY < visibleBottom }.sorted { $0.minY < $1.minY }
+        return visibleRows.first { $0.minY >= visibleTop } ?? visibleRows.first
     }
 
     /// 內容比可見範圍矮時，整份內容往下推多少，讓內容貼著底部(短對話貼著輸入列)。
