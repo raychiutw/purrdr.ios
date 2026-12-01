@@ -14,9 +14,9 @@ struct HTMLPreviewWebViewTests {
             addedHandlerNames.append(name)
             super.add(scriptMessageHandler, name: name)
         }
-        override func addScriptMessageHandler(_ scriptMessageHandler: any WKScriptMessageHandler, contentWorld world: WKContentWorld, name: String) {
+        override func add(_ scriptMessageHandler: any WKScriptMessageHandler, contentWorld world: WKContentWorld, name: String) {
             addedHandlerNames.append(name)
-            super.addScriptMessageHandler(scriptMessageHandler, contentWorld: world, name: name)
+            super.add(scriptMessageHandler, contentWorld: world, name: name)
         }
         override func addScriptMessageHandler(_ scriptMessageHandlerWithReply: any WKScriptMessageHandlerWithReply, contentWorld: WKContentWorld, name: String) {
             addedHandlerNames.append(name)

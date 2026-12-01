@@ -100,7 +100,7 @@ final class MarkdownSegmentTextView: UITextView {
         shownDocument = document
         shownCategory = category
         shownStyle = style
-        let traits = UITraitCollection(traitsFrom: [traitCollection, UITraitCollection(preferredContentSizeCategory: category)])
+        let traits = traitCollection.modifyingTraits { $0.preferredContentSizeCategory = category }
         attributedText = MarkdownTextAttributes.attributedString(for: document, traits: traits)
         cachedElements = nil
     }
