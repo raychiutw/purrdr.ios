@@ -286,6 +286,14 @@ struct MermaidSVGParserTests {
             firstWeight: 0.75,
             .token("bg", fallback: .rgba(MermaidRGBA(hex: 0xFFFFFF)))
         ), opacity: 1))
+
+        // 只有第二個顏色帶比例時，第一個占其餘的比例。
+        let secondWeighted = try MermaidDrawing.parse(svg: Self.svg(
+            "<rect width=\"1\" height=\"1\" fill=\"color-mix(in srgb, #000, #fff 25%)\"/>"
+        ))
+        #expect(Self.shapes(secondWeighted).first?.fill == .color(.mix(
+            .rgba(MermaidRGBA(hex: 0x000000)), firstWeight: 0.75, .rgba(MermaidRGBA(hex: 0xFFFFFF))
+        ), opacity: 1))
     }
 
     @Test("none 與 transparent 都不畫;漸層等 url() 填色無法畫就回報")
@@ -338,6 +346,24 @@ struct MermaidSVGParserTests {
         #expect(stacked.map(\.origin) == [MermaidPoint(0, 10), MermaidPoint(0, 30)])
         #expect(stacked.map { $0.spans.map(\.text) } == [["one"], ["<two>"]])
         #expect(stacked[1].spans.first?.isMonospaced == true)
+    }
+
+    @Test("只給 y 的 tspan 另起一行，x 沿用上一行")
+    func tspanWithOnlyYStartsLineAtPreviousX() throws {
+        let drawing = try MermaidDrawing.parse(svg: Self.svg(
+            "<text x=\"5\" y=\"0\"><tspan y=\"10\">a</tspan><tspan y=\"30\">b</tspan></text>"
+        ))
+        let text = try #require(Self.texts(drawing).first)
+        #expect(text.lines.map(\.origin) == [MermaidPoint(5, 10), MermaidPoint(5, 30)])
+    }
+
+    @Test("巢狀群組的不透明度相乘")
+    func multipliesNestedGroupOpacity() throws {
+        let drawing = try MermaidDrawing.parse(svg: Self.svg(
+            "<g opacity=\"0.5\"><g style=\"opacity:0.5\"><rect width=\"1\" height=\"1\" fill=\"#fff\"/></g></g>"
+        ))
+        let shape = try #require(Self.shapes(drawing).first)
+        #expect(shape.fill == .color(.rgba(MermaidRGBA(hex: 0xFFFFFF)), opacity: 0.25))
     }
 
     // MARK: - 變形
