@@ -107,7 +107,8 @@ let package = Package(
             ],
             path: "src/PurrdrFeatures",
             // highlight.js(BSD-3-Clause)原樣放在 Resources/highlightjs,版本與來源見該資料夾的 SOURCE.md。
-            resources: [.copy("Resources/highlightjs")],
+            // 第三方清單 Resources/ThirdParty/licenses.json 是 NOTICE 與設定頁授權頁的唯一來源(#802);新增資源資料夾要在這裡加 .copy,並登記到清單。
+            resources: [.copy("Resources/highlightjs"), .copy("Resources/ThirdParty")],
             swiftSettings: strictSettings
         ),
         // 假主機與錄製回應：核心與畫面 model 的測試共用(Seam 1)。

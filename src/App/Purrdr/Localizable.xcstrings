@@ -3652,6 +3652,17 @@
         }
       }
     },
+    "Couldn’t Load Licenses" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法載入授權"
+          }
+        }
+      }
+    },
     "Couldn’t change which notifications this host sends: %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6877,6 +6888,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "層級"
+          }
+        }
+      }
+    },
+    "License" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "授權"
           }
         }
       }
@@ -11801,6 +11823,17 @@
         }
       }
     },
+    "Source" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "來源"
+          }
+        }
+      }
+    },
     "Start Demo Mode" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13416,6 +13449,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "思考"
+          }
+        }
+      }
+    },
+    "Third-Party Licenses" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第三方授權"
           }
         }
       }

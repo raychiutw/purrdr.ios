@@ -1,0 +1,13 @@
+{
+  "packages": [
+    {
+      "id": "highlightjs",
+      "name": "highlight.js",
+      "version": "11.12.0",
+      "license": "BSD-3-Clause",
+      "sourceURL": "https://github.com/highlightjs/highlight.js",
+      "licenseFile": "highlightjs/LICENSE",
+      "resources": ["highlightjs"]
+    }
+  ]
+}
