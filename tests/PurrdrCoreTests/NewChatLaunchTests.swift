@@ -202,6 +202,23 @@ struct NewChatLaunchTests {
         return FakeReply(stdout: Data(line.utf8) + [0x0A], trigger: .afterStdinLine)
     }
 
+    /// 實測 herdr 0.9.5 的 `pane.process_info`:前景行程群組等於 shell 的 pid 時,pane 回到 shell 提示字元。
+    static func processInfo(shellPID: Int = 4100, foregroundPID: Int, name: String, argv0: String, pane: String = "w4:p1") -> FakeReply {
+        let line = #"""
+        {"id":"purrdr:pane.process_info","result":{"type":"pane_process_info","process_info":{"pane_id":"\#(pane)","shell_pid":\#(shellPID),\#
+        "foreground_process_group_id":\#(foregroundPID),"foreground_processes":[{"pid":\#(foregroundPID),"name":"\#(name)","argv0":"\#(argv0)"}]}}}
+        """#
+        return FakeReply(stdout: Data(line.utf8) + [0x0A], trigger: .afterStdinLine)
+    }
+
+    /// 前景是 agent(還在啟動)。
+    static let agentInForeground = processInfo(foregroundPID: 4242, name: "codex", argv0: "codex")
+    /// 前景回到 shell(agent 已結束)。
+    static let shellInForeground = processInfo(foregroundPID: 4100, name: "zsh", argv0: "-zsh")
+
+    /// #745:alias 讓 `--no-daemon` 重複,Codex 一啟動就結束,pane 回到 shell。
+    static let codexExitedScreen = "❯ codex --no-daemon\nerror: the argument '--no-daemon' cannot be used multiple times\n\nFor more information, try '--help'.\n❯ \n\n\n"
+
     static func startedWithPending(_ host: FakeHost) async {
         let (command, reply) = folder("~/ledger", resolvesTo: "/Users/demo/ledger")
         await host.expect(command, reply: reply)
@@ -215,6 +232,7 @@ struct NewChatLaunchTests {
         let sleeper = RecordingSleeper(fires: { $0 < .seconds(1) })
         await Self.startedWithPending(host)
         await host.expect(Self.bridge, reply: Self.agentGet(status: "unknown", launchPending: true, ready: false))
+        await host.expect(Self.bridge, reply: Self.agentInForeground)
         await host.expect(Self.bridge, reply: Self.agentGet(status: "idle", launchPending: nil, ready: true))
         await host.expect(Self.bridge, reply: PromptReplies.prompted())
 
@@ -257,7 +275,10 @@ struct NewChatLaunchTests {
         let host = FakeHost()
         let sleeper = RecordingSleeper(fires: { $0 < .seconds(1) })
         await Self.startedWithPending(host)
-        for _ in 0..<40 { await host.expect(Self.bridge, reply: Self.agentGet(status: "unknown", launchPending: true, ready: false)) }
+        for _ in 0..<40 {
+            await host.expect(Self.bridge, reply: Self.agentGet(status: "unknown", launchPending: true, ready: false))
+            await host.expect(Self.bridge, reply: Self.agentInForeground)
+        }
 
         let started = try await Self.launcher(host, sleeper: sleeper).start(NewChatRequest(folder: "~/ledger", agent: .claude, message: "Hi"))
 
@@ -268,18 +289,135 @@ struct NewChatLaunchTests {
         #expect(await sleeper.requested.filter { $0 == .milliseconds(500) }.count == 40)
     }
 
-    @Test("輪詢時 agent.get 的錯誤:agent 已經啟動,不當成啟動失敗(不丟錯誤、訊息留輸入框),重試也不多建 Workspace")
+    @Test("輪詢時 agent.get 的其他錯誤:agent 已經啟動,不當成啟動失敗(不丟錯誤、訊息留輸入框),重試也不多建 Workspace")
     func pollingErrorsDoNotFailTheStart() async throws {
         let host = FakeHost()
         let launcher = Self.launcher(host)
         await Self.startedWithPending(host)
-        await host.expect(Self.bridge, reply: Self.error("agent.get", code: "agent_not_found"))
+        await host.expect(Self.bridge, reply: Self.error("agent.get", code: "internal_error"))
 
         let started = try await launcher.start(NewChatRequest(folder: "~/ledger", agent: .claude, message: "Hi"))
 
         #expect(started == NewChatStarted(workspace: CreatedWorkspace(workspaceID: "w4", rootPaneID: "w4:p1"), sentMessage: false))
         #expect(await host.executions.allSatisfy { !$0.stdinText.contains("agent.prompt") })
         #expect(await host.executions.filter { $0.stdinText.contains("workspace.create") }.count == 1)
+    }
+
+    /// 實測本機 herdr 0.9.5(Windows):啟動指令一結束,`agent.get` 就回 `agent_not_found`。
+    @Test("輪詢時 agent.get 回 agent_not_found(agent 已結束):不等滿 20 秒,丟啟動失敗並附 pane 畫面;放棄時關掉建了一半的 Workspace")
+    func agentNotFoundWhilePendingFailsTheStart() async throws {
+        let host = FakeHost()
+        let launcher = Self.launcher(host)
+        await Self.startedWithPending(host)
+        await host.expect(Self.bridge, reply: Self.error("agent.get", code: "agent_not_found", message: "agent target w4:p1 not found"))
+        await host.expect(Self.bridge, reply: PaneScreens.read(text: Self.codexExitedScreen))
+
+        await #expect(throws: NewChatLaunchError.agentExited(
+            screen: "❯ codex --no-daemon\nerror: the argument '--no-daemon' cannot be used multiple times\n\nFor more information, try '--help'.\n❯"
+        )) {
+            try await launcher.start(NewChatRequest(folder: "~/ledger", agent: .codex, message: "Hi"))
+        }
+
+        let stdin = await host.executions.map(\.stdinText)
+        #expect(stdin.filter { $0.contains("agent.get") }.count == 1)
+        #expect(stdin.allSatisfy { !$0.contains("agent.prompt") })
+        #expect(stdin.last?.contains(#""method":"pane.read""#) == true)
+
+        await host.expect(Self.bridge, reply: FakeReply(stdout: Data(#"{"id":"purrdr:workspace.close","result":{"type":"ok"}}"#.utf8) + [0x0A], trigger: .afterStdinLine))
+        await launcher.discardUnstarted()
+        #expect(await host.executions.last?.stdinText == #"{"id":"purrdr:workspace.close","method":"workspace.close","params":{"workspace_id":"w4"}}"# + "\n")
+    }
+
+    @Test("啟動失敗後再按一次：沿用同一個 Workspace,只重跑 agent.start")
+    func retryAfterAgentExitedReusesTheWorkspace() async throws {
+        let host = FakeHost()
+        let launcher = Self.launcher(host)
+        await Self.startedWithPending(host)
+        await host.expect(Self.bridge, reply: Self.error("agent.get", code: "agent_not_found"))
+        await host.expect(Self.bridge, reply: PaneScreens.read(text: Self.codexExitedScreen))
+        await #expect(throws: NewChatLaunchError.self) { try await launcher.start(NewChatRequest(folder: "~/ledger", agent: .codex)) }
+
+        let (command, reply) = Self.folder("~/ledger", resolvesTo: "/Users/demo/ledger")
+        await host.expect(command, reply: reply)
+        await host.expect(Self.bridge, reply: Self.agentStarted(kind: "codex"))
+        let started = try await launcher.start(NewChatRequest(folder: "~/ledger", agent: .codex))
+
+        #expect(started.workspace == CreatedWorkspace(workspaceID: "w4", rootPaneID: "w4:p1"))
+        #expect(await host.executions.filter { $0.stdinText.contains("workspace.create") }.count == 1)
+    }
+
+    /// herdr#4649 的 alias 在 macOS 上:Codex 結束後 herdr 仍回 `launch_pending: true`,只有前景行程看得出回到 shell。
+    @Test("launch_pending 期間 pane 的前景連續兩次回到 shell:判定啟動失敗，附 pane 畫面")
+    func shellInForegroundWhilePendingFailsTheStart() async throws {
+        let host = FakeHost()
+        await Self.startedWithPending(host)
+        for _ in 0..<2 {
+            await host.expect(Self.bridge, reply: Self.agentGet(status: "unknown", launchPending: true, ready: false))
+            await host.expect(Self.bridge, reply: Self.shellInForeground)
+        }
+        await host.expect(Self.bridge, reply: PaneScreens.read(text: Self.codexExitedScreen))
+
+        await #expect(throws: NewChatLaunchError.self) {
+            try await Self.launcher(host).start(NewChatRequest(folder: "~/ledger", agent: .codex, message: "Hi"))
+        }
+
+        let stdin = await host.executions.map(\.stdinText)
+        #expect(stdin.filter { $0.contains("agent.get") }.count == 2)
+        #expect(stdin.filter { $0.contains(#""method":"pane.process_info","params":{"pane_id":"w4:p1"}"#) }.count == 2)
+        #expect(stdin.allSatisfy { !$0.contains("agent.prompt") })
+    }
+
+    @Test("前景只有一次是 shell(啟動指令剛送出、agent 還沒接手):繼續輪詢，就緒後照常送第一則訊息")
+    func shellInForegroundOnceKeepsPolling() async throws {
+        let host = FakeHost()
+        await Self.startedWithPending(host)
+        await host.expect(Self.bridge, reply: Self.agentGet(status: "unknown", launchPending: true, ready: false))
+        await host.expect(Self.bridge, reply: Self.shellInForeground)
+        await host.expect(Self.bridge, reply: Self.agentGet(status: "unknown", launchPending: true, ready: false))
+        await host.expect(Self.bridge, reply: Self.agentInForeground)
+        await host.expect(Self.bridge, reply: Self.agentGet(status: "unknown", launchPending: true, ready: false))
+        await host.expect(Self.bridge, reply: Self.shellInForeground)
+        await host.expect(Self.bridge, reply: Self.agentGet(status: "idle", launchPending: nil, ready: true))
+        await host.expect(Self.bridge, reply: PromptReplies.prompted())
+
+        let started = try await Self.launcher(host).start(NewChatRequest(folder: "~/ledger", agent: .codex, message: "Hi"))
+
+        #expect(started.sentMessage)
+    }
+
+    /// 實測本機 herdr 0.9.5(Windows):PowerShell 以 `& codex` 跑 .ps1 shim 時,agent 還在跑,前景也一直回報 powershell.exe。
+    @Test("Windows 主機的前景行程看不出 agent 是否結束：不據此判定失敗")
+    func windowsShellInForegroundIsNotAFailure() async throws {
+        let host = FakeHost()
+        let windowsShell = Self.processInfo(
+            shellPID: 43568, foregroundPID: 43568, name: "powershell.exe", argv0: #"C:\\WINDOWS\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"#)
+        await Self.startedWithPending(host)
+        for _ in 0..<3 {
+            await host.expect(Self.bridge, reply: Self.agentGet(status: "unknown", launchPending: true, ready: false))
+            await host.expect(Self.bridge, reply: windowsShell)
+        }
+        await host.expect(Self.bridge, reply: Self.agentGet(status: "idle", launchPending: nil, ready: true))
+        await host.expect(Self.bridge, reply: PromptReplies.prompted())
+
+        let started = try await Self.launcher(host).start(NewChatRequest(folder: "~/ledger", agent: .codex, message: "Hi"))
+
+        #expect(started.sentMessage)
+    }
+
+    @Test("讀不到前景行程(pane.process_info 失敗):不判定失敗，照常輪詢")
+    func processInfoErrorKeepsPolling() async throws {
+        let host = FakeHost()
+        await Self.startedWithPending(host)
+        for _ in 0..<2 {
+            await host.expect(Self.bridge, reply: Self.agentGet(status: "unknown", launchPending: true, ready: false))
+            await host.expect(Self.bridge, reply: Self.error("pane.process_info", code: "unknown_method"))
+        }
+        await host.expect(Self.bridge, reply: Self.agentGet(status: "idle", launchPending: nil, ready: true))
+        await host.expect(Self.bridge, reply: PromptReplies.prompted())
+
+        let started = try await Self.launcher(host).start(NewChatRequest(folder: "~/ledger", agent: .codex, message: "Hi"))
+
+        #expect(started.sentMessage)
     }
 
     @Test("agent.prompt 回 agent_blocked:不丟錯誤，訊息留給聊天輸入框")

@@ -177,6 +177,18 @@ struct ConversationModelTests {
         #expect(await setup.host.shellCommands.isEmpty)
     }
 
+    /// #745:啟動失敗的 pane 在 herdr 上沒有 agent 種類,不是「不支援的 agent」。
+    @Test("沒有 agent 種類的 pane:顯示 agent 沒有啟動，不顯示不支援")
+    func paneWithoutAgentKindIsNotStarted() async throws {
+        let setup = try Self.setup()
+        await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot { $0.removeValue(forKey: "agent") })
+
+        await setup.model.poll()
+
+        #expect(setup.model.phase == .agentNotStarted)
+        #expect(await setup.host.shellCommands.isEmpty)
+    }
+
     /// R-I01、F5.1 第 4 點:herdr 會回收 pane id;新的 session 是另一個聊天，舊對話與游標都丟掉。
     @Test("Session 改變：丟掉舊對話與游標，改讀新 session 的對話紀錄")
     func sessionChangeReplacesConversation() async throws {

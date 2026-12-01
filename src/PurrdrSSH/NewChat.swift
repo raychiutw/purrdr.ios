@@ -138,6 +138,12 @@ public struct NewChatStarted: Sendable, Equatable {
     }
 }
 
+/// 新對話啟動失敗(#745)。
+public enum NewChatLaunchError: Error, Equatable, Sendable {
+    /// agent 還沒就緒就結束、pane 回到 shell;`screen` 是 pane 上看得到的內容(去掉結尾空白)。
+    case agentExited(screen: String)
+}
+
 /// 開始新對話(行為規格 F3.2):在主機上解析資料夾 → 建立 workspace → 在它的 root pane 啟動 agent → 送出第一則訊息(#272)。
 ///
 /// 重試語意：啟動失敗後再按一次，若資料夾相同就沿用上次建立的 workspace、只重跑啟動;資料夾換了先盡力關掉上次的
