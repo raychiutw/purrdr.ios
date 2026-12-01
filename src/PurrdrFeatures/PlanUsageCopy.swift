@@ -20,6 +20,7 @@ package struct PlanUsageCopy: Sendable {
     package var noDataDetail: @Sendable (_ hostName: String) -> LocalizedStringKey
     package var settingsChangedMessage: @Sendable () -> String
     package var unsafeToChangeMessage: @Sendable () -> String
+    package var settingsTooLargeMessage: @Sendable () -> String
     /// 圓環下方的說明:來源說明加上(有的話)最後回報的時間。
     package var footnote: @Sendable (_ asOf: Date?) -> Text
 
@@ -36,6 +37,7 @@ package struct PlanUsageCopy: Sendable {
         noDataDetail: { "Use Claude Code once on \($0), then pull down to refresh." },
         settingsChangedMessage: { String(localized: "Claude Code’s settings changed while Purrdr was updating them. Nothing was changed; try again.") },
         unsafeToChangeMessage: { String(localized: "Purrdr can’t safely change Claude Code’s settings on this host.") },
+        settingsTooLargeMessage: { String(localized: "Claude Code’s settings on this host are too large, so Purrdr won’t change them.") },
         footnote: { asOf in
             if let asOf {
                 Text("As of \(asOf, format: .dateTime.hour().minute()), when Claude Code last reported on this host.")
@@ -70,6 +72,7 @@ package struct PlanUsageCopy: Sendable {
         noDataDetail: { "Use Antigravity once on \($0), then pull down to refresh." },
         settingsChangedMessage: { String(localized: "Antigravity’s settings changed while Purrdr was updating them. Nothing was changed; try again.") },
         unsafeToChangeMessage: { String(localized: "Purrdr can’t safely change Antigravity’s settings on this host.") },
+        settingsTooLargeMessage: { String(localized: "Antigravity’s settings on this host are too large, so Purrdr won’t change them.") },
         footnote: { asOf in
             if let asOf {
                 Text("As of \(asOf, format: .dateTime.hour().minute()), when Antigravity last reported on this host.")

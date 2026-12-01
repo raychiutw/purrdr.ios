@@ -75,6 +75,34 @@ public struct HostFiles: Sendable {
     /// 所以讀的人不會看到寫一半的檔案;覆寫既有檔案時保留它的權限。
     public func apply(_ changes: [HostFileChange]) async throws {
         try changes.forEach { try $0.validate() }
+        // 指令超過長度上限時依序分批(維持原順序:自己的檔案先、使用者檔案最後),每批各自帶 compare-and-swap 條件。
+        for batch in try Self.batches(of: changes) {
+            try await applyBatch(batch)
+        }
+    }
+
+    /// 依序湊成每批指令都不超過上限的分組;單一變更就超過上限丟 `contentTooLarge`。
+    static func batches(of changes: [HostFileChange], limit: Int = HostFileScript.maximumCommandLength) throws -> [[HostFileChange]] {
+        func fits(_ batch: [HostFileChange]) -> Bool {
+            HostFileScript.command(HostFileScript.apply, arguments: batch.flatMap(\.scriptArguments)).utf8.count <= limit
+        }
+        var result: [[HostFileChange]] = []
+        var current: [HostFileChange] = []
+        for change in changes {
+            if fits(current + [change]) {
+                current.append(change)
+                continue
+            }
+            guard !current.isEmpty else { throw HostFilesError.contentTooLarge }
+            result.append(current)
+            guard fits([change]) else { throw HostFilesError.contentTooLarge }
+            current = [change]
+        }
+        if !current.isEmpty { result.append(current) }
+        return result
+    }
+
+    private func applyBatch(_ changes: [HostFileChange]) async throws {
         let result = try await run(HostFileScript.apply, arguments: changes.flatMap(\.scriptArguments))
         let detail = String(decoding: result.stdout, as: UTF8.self).split(separator: "\n").first.map(String.init) ?? ""
         switch result.exitCode {

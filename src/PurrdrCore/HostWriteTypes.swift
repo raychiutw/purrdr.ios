@@ -1,4 +1,5 @@
 // 可還原主機寫入的領域型別(功能、安裝紀錄、計畫、錯誤);經主機通道執行的 `ReversibleHostWrite` 在 PurrdrSSH。
+import Crypto
 import Foundation
 
 /// 一個會寫入主機的功能(ADR-0002):它會修改哪些使用者檔案，自己的檔案放在 `~/.purrdr/<id>/`。
@@ -42,13 +43,37 @@ public struct HostWriteJournal: Codable, Equatable, Sendable {
         public var path: String
         /// 安裝前的內容;`nil` 表示原本不存在。
         public var original: Data?
-        /// 安裝寫入的內容。
-        public var installed: Data
+        /// 安裝寫入的內容(舊格式的紀錄才有;新格式只記 `installedDigest`,避免大設定檔讓紀錄超過指令長度上限)。
+        public var installed: Data?
+        /// 安裝寫入內容的 SHA-256(小寫 hex)。與主機服務(purrdr.host)共用格式。
+        public var installedDigest: String?
 
+        /// 舊格式:帶完整的安裝後內容。
         public init(path: String, original: Data?, installed: Data) {
             self.path = path
             self.original = original
             self.installed = installed
+            installedDigest = nil
+        }
+
+        /// 新格式:只記安裝後內容的雜湊。
+        public init(path: String, original: Data?, installedDigest: String) {
+            self.path = path
+            self.original = original
+            installed = nil
+            self.installedDigest = installedDigest
+        }
+
+        /// 安裝時使用:記下 `contents` 的雜湊,不存內容。
+        public static func installing(path: String, original: Data?, contents: Data) -> Entry {
+            Entry(path: path, original: original, installedDigest: HostWriteDigest.hex(of: contents))
+        }
+
+        /// 目前內容是不是安裝寫入的樣子:有完整內容就逐位元組比對(兩者都在時以內容為準),否則比 SHA-256。
+        public func matchesInstalled(_ current: Data) -> Bool {
+            if let installed { return current == installed }
+            if let installedDigest { return HostWriteDigest.hex(of: current) == installedDigest }
+            return false
         }
     }
 
@@ -117,4 +142,11 @@ public enum HostWriteError: Error, Equatable {
     case unusableFile(HostPath)
     /// 安裝紀錄壞了，無法得知原本的內容。
     case unreadableJournal(HostPath)
+}
+
+/// 安裝紀錄用的雜湊(SHA-256,小寫 hex)。
+package enum HostWriteDigest {
+    package static func hex(of data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
 }

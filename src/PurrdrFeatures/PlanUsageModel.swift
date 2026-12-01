@@ -469,6 +469,8 @@ public final class PlanUsageModel {
             String(localized: "Antigravity plan usage isn’t available on Windows hosts yet.")
         case HostFilesError.changedSinceRead:
             agent.planUsageCopy.settingsChangedMessage()
+        case HostFilesError.contentTooLarge:
+            agent.planUsageCopy.settingsTooLargeMessage()
         case HostWriteError.unusableFile, HostFilesError.tooLarge, PlanUsageError.hostWriteFailed:
             agent.planUsageCopy.unsafeToChangeMessage()
         default:

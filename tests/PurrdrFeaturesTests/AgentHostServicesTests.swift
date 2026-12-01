@@ -125,6 +125,7 @@ struct AgentHostServicesTests {
                 #expect(copy.consentMessage("u").contains(agent.planUsageName), "\(agent.canonicalName)")
                 #expect(copy.settingsChangedMessage().contains(agent.planUsageName))
                 #expect(copy.unsafeToChangeMessage().contains(agent.planUsageName))
+                #expect(copy.settingsTooLargeMessage().contains(agent.planUsageName))
             }
         }
         #expect(AgentID.claude.planUsageShortName == "Claude")

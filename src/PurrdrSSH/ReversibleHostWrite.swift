@@ -45,7 +45,7 @@ public struct ReversibleHostWrite: Sendable {
         var userChanges: [HostFileChange] = []
         for path in feature.userFiles {
             guard let contents = plan.userFiles[path] else { continue }
-            journal.entries.append(.init(path: path.relative, original: inspection.original(of: path), installed: contents))
+            journal.entries.append(.installing(path: path.relative, original: inspection.original(of: path), contents: contents))
             userChanges.append(.write(path, contents, executable: plan.executableUserFiles.contains(path),
                                       expecting: try Self.expectation(for: inspection.read[path], at: path)))
         }
@@ -68,7 +68,21 @@ public struct ReversibleHostWrite: Sendable {
         }
         journal.createdDirectories = created.isEmpty ? nil : created
         // 先寫自己的檔案，使用者檔案最後寫：中途失敗時使用者檔案還沒動。
-        try await files.apply([.write(feature.journalPath, try Self.encode(journal), expecting: .anything)] + ownChanges + directoryChanges + userChanges)
+        let changes = [.write(feature.journalPath, try Self.encode(journal), expecting: .anything)] + ownChanges + directoryChanges + userChanges
+        do {
+            try await files.apply(changes)
+        } catch let error as HostFilesError {
+            // 分批送出時，前面的批次(安裝紀錄與自己的檔案)可能已經寫了、使用者檔案那批才被拒絕:
+            // 沒有改到使用者檔案時把這次寫的紀錄與自己的檔案收掉，不留下「已安裝」的假象。
+            // 只有一批時是整批 compare-and-swap，什麼都沒寫，不需要收。
+            if inspection.journal == nil, (try? HostFiles.batches(of: changes).count) ?? 0 > 1 {
+                switch error {
+                case .changedSinceRead, .missingDirectory: try? await files.apply([.removeDirectory(feature.directory)])
+                default: break
+                }
+            }
+            throw error
+        }
     }
 
     /// 還原。沒有安裝紀錄時什麼都不做。
@@ -82,7 +96,7 @@ public struct ReversibleHostWrite: Sendable {
             let path = HostPath(entry.path)
             switch inspection.read[path] ?? .missing {
             case .file(let current, let version):
-                let target = current == entry.installed ? entry.original : try merge(path, current, entry.original)
+                let target = entry.matchesInstalled(current) ? entry.original : try merge(path, current, entry.original)
                 if let target {
                     if target != current { changes.append(.write(path, target, expecting: .version(version))) }
                 } else {

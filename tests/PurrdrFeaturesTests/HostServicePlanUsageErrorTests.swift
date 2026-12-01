@@ -47,4 +47,13 @@ struct HostServicePlanUsageErrorTests {
         #expect(PlanUsageModel.describe(PlanUsageError.hostWriteFailed("journal is damaged"), agent: .claude).text
             == AgentID.claude.planUsageCopy.unsafeToChangeMessage())
     }
+
+    @Test("設定檔太大:Claude 與 Antigravity 都說「太大,不會修改」,不是「不安全」", arguments: [
+        (AgentID.claude, "Claude Code’s settings on this host are too large, so Purrdr won’t change them."),
+        (AgentID.agy, "Antigravity’s settings on this host are too large, so Purrdr won’t change them."),
+    ])
+    func settingsTooLarge(agent: AgentID, expected: String) {
+        #expect(PlanUsageModel.describe(HostFilesError.contentTooLarge, agent: agent).text == expected)
+        #expect(PlanUsageModel.describe(HostFilesError.contentTooLarge, agent: agent).text != agent.planUsageCopy.unsafeToChangeMessage())
+    }
 }

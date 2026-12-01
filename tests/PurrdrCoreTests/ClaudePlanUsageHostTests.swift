@@ -74,6 +74,21 @@ struct ClaudePlanUsageHostTests {
         #expect(after == before.entries, "還原後不同:\n\(snapshot)\n---\n\(before)")
     }
 
+    @Test("設定檔很大(約 52 KB,許多 permissions 規則的真實使用者):仍能安裝並還原")
+    func installsWithLargeSettings() async throws {
+        let rules = (0..<1500).map { "\"Bash(git log --oneline -n \($0))\"" }.joined(separator: ",\n    ")
+        let large = "{\n  \"model\": \"opus\",\n  \"permissions\": { \"allow\": [\n    \(rules)\n  ] }\n}\n"
+        #expect(large.utf8.count > 50_000)
+        try write(large, to: ".claude/settings.json")
+        let before = try DirectorySnapshot(of: host.home)
+
+        try await usage.install()
+        #expect(try await usage.inspect().isInstalled)
+        try await usage.restore()
+
+        #expect(try DirectorySnapshot(of: host.home).entries == before.entries)
+    }
+
     @Test("安裝：status line 換成包裝腳本，其他設定與 status line 的其他欄位保留")
     func installWrapsStatusLine() async throws {
         try setUpClaudeHome()
