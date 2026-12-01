@@ -1,5 +1,8 @@
 import PurrdrCore
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 extension View {
     /// 填色底的主要按鈕(`.borderedProminent`):底是主色填色、字是主色上的字色(有主機主題時用主題填色與白字)。
@@ -90,3 +93,10 @@ extension Color {
     /// 承載文字的主色(跟著 tint 與主機主題;#329):AttributedString 的指令著色拿不到 `.tint` 樣式，用它取代直接寫 accentColor。
     static var commandText: Color { .accentColor }
 }
+
+#if canImport(UIKit)
+extension UIColor {
+    /// app 的主色(ADR-0011),UIKit 版的 `Color.appAccent`。
+    static var appAccent: UIColor { UIColor(Color.accentColor) }
+}
+#endif
