@@ -9,6 +9,12 @@ extension MermaidDrawing {
         var converter = MermaidSVGConverter()
         return try converter.convert(root: root)
     }
+
+    /// 只讀根元素的顯示大小(WebKit 快照用，不檢查內容)。
+    static func declaredSize(svg: String) throws(MermaidSVGError) -> MermaidSize {
+        var reader = MermaidXMLReader(source: svg)
+        return try MermaidSVGConverter.frame(of: reader.readDocument()).size
+    }
 }
 
 // MARK: - XML
@@ -247,21 +253,22 @@ struct MermaidSVGConverter {
     private var commands: [MermaidDrawCommand] = []
 
     mutating func convert(root: MermaidXMLElement) throws(MermaidSVGError) -> MermaidDrawing {
-        let viewBoxNumbers = root.attributes["viewBox"].map(Self.numberList) ?? []
+        let frame = try Self.frame(of: root)
+        let rootStyle = try style(of: root, inheriting: MermaidInheritedStyle())
+        try convertChildren(of: root, style: rootStyle.inherited, transform: .identity)
+        return MermaidDrawing(size: frame.size, viewBox: frame.viewBox, commands: commands)
+    }
+
+    /// 根元素的顯示大小與 viewBox;只有一邊時用 viewBox 補。
+    static func frame(of root: MermaidXMLElement) throws(MermaidSVGError) -> (size: MermaidSize, viewBox: MermaidRect) {
+        let viewBoxNumbers = root.attributes["viewBox"].map(numberList) ?? []
         let viewBox: MermaidRect? = viewBoxNumbers.count == 4
             ? MermaidRect(x: viewBoxNumbers[0], y: viewBoxNumbers[1], width: viewBoxNumbers[2], height: viewBoxNumbers[3])
             : nil
-        let width = root.attributes["width"].flatMap(Self.length) ?? viewBox?.width
-        let height = root.attributes["height"].flatMap(Self.length) ?? viewBox?.height
+        let width = root.attributes["width"].flatMap(length) ?? viewBox?.width
+        let height = root.attributes["height"].flatMap(length) ?? viewBox?.height
         guard let width, let height else { throw .missingSize }
-
-        let rootStyle = try style(of: root, inheriting: MermaidInheritedStyle())
-        try convertChildren(of: root, style: rootStyle.inherited, transform: .identity)
-        return MermaidDrawing(
-            size: MermaidSize(width: width, height: height),
-            viewBox: viewBox ?? MermaidRect(x: 0, y: 0, width: width, height: height),
-            commands: commands
-        )
+        return (MermaidSize(width: width, height: height), viewBox ?? MermaidRect(x: 0, y: 0, width: width, height: height))
     }
 
     private mutating func convertChildren(

@@ -36,7 +36,20 @@ public enum MermaidEngineReply: Sendable, Equatable {
 
     /// 解讀包裝函式回傳的 JSON:`{"svg":...}` 或 `{"error":...,"code":...}`。
     public init(json: String) {
-        self = .unavailable
+        struct Payload: Decodable {
+            var svg: String?
+            var error: String?
+            var code: String?
+        }
+        guard let payload = try? JSONDecoder().decode(Payload.self, from: Data(json.utf8)) else {
+            self = .rejected(code: nil, message: "unreadable reply")
+            return
+        }
+        if let svg = payload.svg {
+            self = .rendered(svg: svg)
+        } else {
+            self = .rejected(code: payload.code, message: payload.error ?? "empty reply")
+        }
     }
 }
 
@@ -57,23 +70,50 @@ public enum MermaidRender {
 
     /// 程式碼區塊的語言標記是 `mermaid`。
     public static func isMermaid(language: String?) -> Bool {
-        false
+        language?.trimmingCharacters(in: .whitespaces).lowercased() == "mermaid"
     }
 
     /// 不必執行 pele 就知道畫不出來的情況。
     public static func precheck(_ source: String) -> MermaidFailure? {
-        nil
+        if source.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .empty }
+        if source.count > maxCharacters { return .tooLarge(limit: maxCharacters) }
+        return nil
     }
 
     /// pele 回覆 → 繪製結果。
     public static func outcome(for reply: MermaidEngineReply) -> MermaidRenderOutcome {
-        .failed(.engineUnavailable)
+        switch reply {
+        case .rendered(let svg):
+            do {
+                return .drawing(try MermaidDrawing.parse(svg: svg))
+            } catch .requiresWebFallback {
+                do {
+                    return .webSnapshot(svg: svg, size: try MermaidDrawing.declaredSize(svg: svg))
+                } catch {
+                    return .failed(.undrawable(error))
+                }
+            } catch {
+                return .failed(.undrawable(error))
+            }
+        case .rejected(let code, let message):
+            switch code {
+            case "syntax", "semantic": return .failed(.syntax(message))
+            case "unsupported-diagram": return .failed(.unsupportedDiagram)
+            case "limit": return .failed(.limitExceeded)
+            default: return .failed(.engineError(message))
+            }
+        case .timedOut:
+            return .failed(.timedOut)
+        case .unavailable:
+            return .failed(.engineUnavailable)
+        }
     }
 }
 
 /// 原始碼 → 繪製結果的快取(有上限，先進先出);列被重用時能同步拿到結果，高度不跳。
 public final class MermaidOutcomeCache: Sendable {
     public let limit: Int
+    private let storage = Mutex<(outcomes: [String: MermaidRenderOutcome], order: [String])>(([:], []))
 
     /// 建立快取。
     public init(limit: Int) {
@@ -82,16 +122,35 @@ public final class MermaidOutcomeCache: Sendable {
 
     /// 已算過的結果。
     public func outcome(for source: String) -> MermaidRenderOutcome? {
-        nil
+        storage.withLock { $0.outcomes[source] }
     }
 
     /// 存入結果。
-    public func store(_ outcome: MermaidRenderOutcome, for source: String) {}
+    public func store(_ outcome: MermaidRenderOutcome, for source: String) {
+        storage.withLock { state in
+            if state.outcomes.updateValue(outcome, forKey: source) == nil {
+                state.order.append(source)
+            }
+            while state.order.count > limit {
+                state.outcomes[state.order.removeFirst()] = nil
+            }
+        }
+    }
 }
 
 extension MermaidPalette {
     /// WebKit 快照用的 CSS 變數宣告(`--pele-名稱:顏色;`,依名稱排序)。
     public var cssVariables: String {
-        ""
+        tokens.sorted { $0.key < $1.key }.map { name, color in
+            "--pele-\(name):\(Self.cssColor(color));"
+        }.joined()
+    }
+
+    private static func cssColor(_ color: MermaidRGBA) -> String {
+        let channels = [color.red, color.green, color.blue].map { Int(($0 * 255).rounded()) }
+        if color.alpha >= 1 {
+            return "#" + channels.map { String(format: "%02x", $0) }.joined()
+        }
+        return "rgba(\(channels[0]),\(channels[1]),\(channels[2]),\(color.alpha))"
     }
 }

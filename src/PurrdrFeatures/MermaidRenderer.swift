@@ -1,11 +1,15 @@
-#if canImport(UIKit)
+#if canImport(CoreText)
 import CoreGraphics
 import CoreText
+import Foundation
 import PurrdrCore
+#if canImport(UIKit)
 import UIKit
+#endif
 
 /// 把 Mermaid 繪製指令畫成 Core Graphics(#771):解析與色票代換都在 PurrdrCore,這裡只套用結果。
 public enum MermaidRenderer {
+    #if canImport(UIKit)
     /// 依外觀與「增加對比」取得色票;`background` 是圖所在的底色。
     public static func palette(for traits: UITraitCollection, background: UIColor? = nil) -> MermaidPalette {
         let appearance: MermaidAppearance = traits.userInterfaceStyle == .dark ? .dark : .light
@@ -31,14 +35,16 @@ public enum MermaidRenderer {
             draw(drawing, palette: palette, in: rendererContext.cgContext)
         }
     }
+    #endif
 
-    /// 畫到 UIKit 座標系(y 向下)的 context,範圍是 `drawing.size`。
-    public static func draw(_ drawing: MermaidDrawing, palette: MermaidPalette, in context: CGContext) {
+    /// 畫到 y 向下的 context;`size` 是目標大小(預設為圖的顯示大小),圖依比例縮放填滿。
+    public static func draw(_ drawing: MermaidDrawing, palette: MermaidPalette, in context: CGContext, size: CGSize? = nil) {
         let viewBox = drawing.viewBox
         guard viewBox.width > 0, viewBox.height > 0 else { return }
+        let target = size ?? CGSize(width: drawing.size.width, height: drawing.size.height)
         context.saveGState()
         defer { context.restoreGState() }
-        context.scaleBy(x: drawing.size.width / viewBox.width, y: drawing.size.height / viewBox.height)
+        context.scaleBy(x: target.width / viewBox.width, y: target.height / viewBox.height)
         context.translateBy(x: -viewBox.x, y: -viewBox.y)
         for command in drawing.commands {
             switch command {
@@ -121,17 +127,11 @@ public enum MermaidRenderer {
     }
 
     private static func attributes(_ span: MermaidTextSpan, palette: MermaidPalette) -> [NSAttributedString.Key: Any] {
-        let weight: UIFont.Weight = span.isBold ? .bold : .regular
-        var font = span.isMonospaced
-            ? UIFont.monospacedSystemFont(ofSize: span.fontSize, weight: weight)
-            : UIFont.systemFont(ofSize: span.fontSize, weight: weight)
-        if span.isItalic, let italic = font.fontDescriptor.withSymbolicTraits(font.fontDescriptor.symbolicTraits.union(.traitItalic)) {
-            font = UIFont(descriptor: italic, size: span.fontSize)
-        }
-        // 直接交給 CTLineDraw,顏色用 Core Text 的鍵與 CGColor。
+        // 與 pele 量字寬的 measurer 同一套字型。
+        let color = palette.resolve(span.fill) ?? MermaidRGBA(red: 0, green: 0, blue: 0, alpha: 0)
         var attributes: [NSAttributedString.Key: Any] = [
-            NSAttributedString.Key(kCTFontAttributeName as String): font as CTFont,
-            NSAttributedString.Key(kCTForegroundColorAttributeName as String): cgColor(palette.resolve(span.fill) ?? MermaidRGBA(red: 0, green: 0, blue: 0, alpha: 0)),
+            NSAttributedString.Key(kCTFontAttributeName as String): MermaidFonts.font(size: span.fontSize, style: span.textStyle),
+            NSAttributedString.Key(kCTForegroundColorAttributeName as String): cgColor(color),
         ]
         if span.isUnderlined {
             attributes[NSAttributedString.Key(kCTUnderlineStyleAttributeName as String)] = NSNumber(value: CTUnderlineStyle.single.rawValue)
