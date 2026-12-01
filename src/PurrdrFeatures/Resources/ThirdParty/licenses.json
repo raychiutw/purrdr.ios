@@ -7,7 +7,27 @@
       "license": "BSD-3-Clause",
       "sourceURL": "https://github.com/highlightjs/highlight.js",
       "licenseFile": "highlightjs/LICENSE",
-      "resources": ["highlightjs"]
+      "resources": [
+        "highlightjs"
+      ]
+    },
+    {
+      "id": "swiftmath",
+      "name": "SwiftMath",
+      "version": "1.7.3",
+      "license": "MIT",
+      "sourceURL": "https://github.com/mgriebling/SwiftMath",
+      "licenseFile": "ThirdParty/swiftmath.LICENSE",
+      "resources": []
+    },
+    {
+      "id": "swiftmath-fonts",
+      "name": "SwiftMath math fonts (Latin Modern Math, TeX Gyre Termes Math, XITS Math, Fira Math, Noto Sans Math)",
+      "version": "1.7.3",
+      "license": "OFL-1.1 / GUST Font License",
+      "sourceURL": "https://github.com/mgriebling/SwiftMath/tree/1.7.3/Sources/SwiftMath/mathFonts.bundle",
+      "licenseFile": "ThirdParty/swiftmath-fonts.LICENSE",
+      "resources": []
     }
   ]
 }
