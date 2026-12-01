@@ -78,6 +78,12 @@ final class MarkdownSegmentTextView: UITextView {
     private var cachedElements: [Any]?
     private var elementsWidth: CGFloat = 0
 
+    /// 輸入元件的 tint 是系統文字色(#647)。
+    override var tintColor: UIColor! {
+        get { UIColor.label }
+        set { super.tintColor = newValue }
+    }
+
     func configureForReading() {
         isEditable = false
         isSelectable = true
