@@ -78,9 +78,9 @@ final class MarkdownSegmentTextView: UITextView {
     private var cachedElements: [Any]?
     private var elementsWidth: CGFloat = 0
 
-    /// 輸入元件的 tint 是系統文字色(#647)。
+    /// 不是輸入元件:連結色與拷貝的選取範圍跟著 tint,用 app 主色,不跟主機主題。
     override var tintColor: UIColor! {
-        get { UIColor.label }
+        get { UIColor.appAccent }
         set { super.tintColor = newValue }
     }
 
