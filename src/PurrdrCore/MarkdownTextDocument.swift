@@ -245,3 +245,48 @@ public struct MarkdownTextDocument: Sendable, Equatable {
         return longest
     }
 }
+
+/// 段落行內內容依區塊數學式分組(#770)。
+public enum MarkdownInlineGroup: Sendable, Equatable {
+    case inlines([MarkdownInline])
+    case displayMath(String)
+}
+
+extension Markdown {
+    /// 把段落的行內內容在區塊數學式處切開。
+    public static func groupingDisplayMath(_ inlines: [MarkdownInline]) -> [MarkdownInlineGroup] {
+        var groups: [MarkdownInlineGroup] = []
+        var pending: [MarkdownInline] = []
+        var hasDisplay = false
+        func flush(isLast: Bool) {
+            if hasDisplay {
+                if case .text(let text)? = pending.last, !isLast { pending[pending.count - 1] = .text(text.trimmingTrailingWhitespace()) }
+                if case .text(let text)? = pending.first, groups.last != nil { pending[0] = .text(text.trimmingLeadingWhitespace()) }
+            }
+            pending.removeAll { $0 == .text("") }
+            if !pending.isEmpty { groups.append(.inlines(pending)) }
+            pending = []
+        }
+        for inline in inlines {
+            if case .math(let latex, true) = inline {
+                hasDisplay = true
+                flush(isLast: false)
+                groups.append(.displayMath(latex))
+            } else {
+                pending.append(inline)
+            }
+        }
+        flush(isLast: true)
+        return hasDisplay ? groups : [.inlines(inlines)]
+    }
+}
+
+private extension String {
+    func trimmingTrailingWhitespace() -> String {
+        String(reversed().drop(while: \.isWhitespace).reversed())
+    }
+
+    func trimmingLeadingWhitespace() -> String {
+        String(drop(while: \.isWhitespace))
+    }
+}

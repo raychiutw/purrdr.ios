@@ -70,3 +70,36 @@ struct MarkdownMathTests {
         #expect(document.runs.count == 2)
     }
 }
+
+/// 段落裡的區塊數學式獨立成一塊(#770):畫面才能把它放在自己的一行。
+@Suite("Markdown 區塊數學式分組")
+struct MarkdownDisplayMathGroupingTests {
+    @Test("沒有區塊數學式就是一組行內")
+    func noDisplayMath() {
+        let inlines: [MarkdownInline] = [.text("設 "), .math(latex: "x", display: false), .text(" 為")]
+        #expect(Markdown.groupingDisplayMath(inlines) == [.inlines(inlines)])
+    }
+
+    @Test("區塊數學式把前後文字分開,中間只剩換行的文字丟掉")
+    func displayMathSplitsText() {
+        let inlines: [MarkdownInline] = [
+            .text("前文\n"), .math(latex: "a", display: true), .text("\n中間\n"), .math(latex: "b", display: true), .text("\n"),
+        ]
+        #expect(Markdown.groupingDisplayMath(inlines) == [
+            .inlines([.text("前文")]), .displayMath("a"), .inlines([.text("中間")]), .displayMath("b"),
+        ])
+    }
+
+    @Test("整段只有區塊數學式")
+    func onlyDisplayMath() {
+        #expect(Markdown.groupingDisplayMath([.math(latex: "x", display: true)]) == [.displayMath("x")])
+    }
+
+    @Test("行內數學式留在文字組裡")
+    func inlineMathStays() {
+        let inlines: [MarkdownInline] = [.math(latex: "i", display: false), .text(" 與"), .math(latex: "d", display: true)]
+        #expect(Markdown.groupingDisplayMath(inlines) == [
+            .inlines([.math(latex: "i", display: false), .text(" 與")]), .displayMath("d"),
+        ])
+    }
+}
