@@ -164,6 +164,18 @@ struct CodeBlockView: View {
     let language: String?
     let code: String
     @State private var copied: String?
+    /// 上色結果;只在 `code` 沒變時採用,串流中內容變了就先顯示原文,字型不變所以版面不跳動。
+    @State private var highlighted: HighlightedCode?
+
+    private struct HighlightedCode {
+        var code: String
+        var text: AttributedString
+    }
+
+    private var displayText: AttributedString {
+        if let highlighted, highlighted.code == code { return highlighted.text }
+        return AttributedString(code)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -195,17 +207,40 @@ struct CodeBlockView: View {
             .padding(.leading, 12)
             Divider()
             ScrollView(.horizontal) {
-                Text(code)
+                Text(displayText)
                     .font(.callout.monospaced())
                     .fixedSize(horizontal: true, vertical: false)
                     .textSelection(.enabled)
                     .padding(12)
             }
             .accessibilityIdentifier("conversation.code")
+            .task(id: HighlightRequest(language: language, code: code)) {
+                let outcome = await CodeHighlighter.shared.highlight(language: language, code: code)
+                guard case .highlighted(let segments) = outcome else {
+                    highlighted = nil
+                    return
+                }
+                highlighted = HighlightedCode(code: code, text: Self.attributed(segments))
+            }
         }
         .background(.fill.quaternary, in: ContentFrame.shape)
         .clipShape(ContentFrame.shape)
         .overlay(ContentFrame.shape.strokeBorder(.separator))
+    }
+
+    private struct HighlightRequest: Equatable {
+        var language: String?
+        var code: String
+    }
+
+    private static func attributed(_ segments: [CodeHighlightSegment]) -> AttributedString {
+        var result = AttributedString()
+        for segment in segments {
+            var run = AttributedString(segment.text)
+            if let kind = segment.kind { run.foregroundColor = CodeSyntaxPalette.color(for: kind) }
+            result += run
+        }
+        return result
     }
 
     /// 複製的程式碼去掉結尾換行、CRLF 轉 LF。
@@ -234,6 +269,7 @@ struct TableView: View {
                             .padding(.vertical, 7)
                             .frame(maxWidth: .infinity, alignment: frameAlignment(column))
                             .background(.fill.quaternary)
+                            .accessibilityAddTraits(.isHeader)
                             .gridColumnAlignment(alignment(column))
                     }
                 }
