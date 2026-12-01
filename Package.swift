@@ -106,6 +106,8 @@ let package = Package(
                 .product(name: "SwiftTerm", package: "SwiftTerm"),
             ],
             path: "src/PurrdrFeatures",
+            // highlight.js(BSD-3-Clause)原樣放在 Resources/highlightjs,版本與來源見該資料夾的 SOURCE.md。
+            resources: [.copy("Resources/highlightjs")],
             swiftSettings: strictSettings
         ),
         // 假主機與錄製回應：核心與畫面 model 的測試共用(Seam 1)。
