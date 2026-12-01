@@ -45,6 +45,11 @@ public struct MarkdownTextDocument: Sendable, Equatable {
         case link(String)
         case hostPath(String)
         case math(latex: String, display: Bool)
+
+        var isMath: Bool {
+            if case .math = self { return true }
+            return false
+        }
     }
 
     public struct Run: Sendable, Equatable {
@@ -137,8 +142,8 @@ public struct MarkdownTextDocument: Sendable, Equatable {
                 appendInlines(children, style: style, target: .link(url))
             case .hostPath(let children, let path):
                 appendInlines(children, style: style, target: .hostPath(path))
-            case .math:
-                break
+            case .math(let latex, let display):
+                appendRun(display ? "$$" + latex + "$$" : "$" + latex + "$", style: style, target: .math(latex: latex, display: display))
             }
         }
     }
@@ -147,7 +152,7 @@ public struct MarkdownTextDocument: Sendable, Equatable {
         guard !content.isEmpty else { return }
         let start = length
         appendText(content)
-        if let last = runs.last, last.range.upperBound == start, last.style == style, last.target == target {
+        if let last = runs.last, last.range.upperBound == start, last.style == style, last.target == target, target?.isMath != true {
             runs[runs.count - 1].range = last.range.lowerBound..<length
         } else {
             runs.append(Run(range: start..<length, style: style, target: target))

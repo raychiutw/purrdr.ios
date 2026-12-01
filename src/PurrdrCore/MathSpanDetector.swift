@@ -125,6 +125,15 @@ public enum MathSpanDetector {
         return index + openLength
     }
 
+    /// 從文字開頭起算的數學式(不處理程式碼與圍欄),給行內解析器試探。
+    public static func leadingSpan(in text: String) -> MathSpan? {
+        let units = Array(text.utf16)
+        guard let first = units.first else { return nil }
+        if first == backslash { return bracketSpan(units, at: 0) }
+        if first == dollar { return dollarSpan(units, at: 0) }
+        return nil
+    }
+
     private static func makeSpan(_ units: [UInt16], range: Range<Int>, contentRange: Range<Int>, kind: MathSpan.Kind)
         -> MathSpan? {
         let latex = String(decoding: units[contentRange], as: UTF16.self)

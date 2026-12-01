@@ -316,6 +316,12 @@ private struct InlineParser {
         var index = start
         while index < end {
             let character = characters[index]
+            if character == "$" || character == "\\", let (latex, display, next) = mathSpan(at: index, end: end) {
+                flush()
+                result.append(.math(latex: latex, display: display))
+                index = next
+                continue
+            }
             if character == "\\", index + 1 < end, characters[index + 1].isPunctuation || characters[index + 1].isSymbol {
                 text.append(characters[index + 1])
                 index += 2
@@ -366,6 +372,18 @@ private struct InlineParser {
         }
         flush()
         return merged(result)
+    }
+
+    /// 四種數學式分隔符號比強調與跳脫先試,內容才不會被當成 Markdown。
+    private func mathSpan(at index: Int, end: Int) -> (latex: String, display: Bool, next: Int)? {
+        guard let span = MathSpanDetector.leadingSpan(in: String(characters[index..<end])) else { return nil }
+        var consumedUnits = 0
+        var next = index
+        while consumedUnits < span.range.upperBound, next < end {
+            consumedUnits += String(characters[next]).utf16.count
+            next += 1
+        }
+        return (span.latex, span.kind == .display, next)
     }
 
     private func merged(_ inlines: [MarkdownInline]) -> [MarkdownInline] {
