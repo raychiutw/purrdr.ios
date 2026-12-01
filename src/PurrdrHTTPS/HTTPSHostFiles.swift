@@ -45,7 +45,7 @@ extension HTTPSHostConnection: HostFileFetching {
 
     static func unavailableStatus(_ status: HostServiceProtocol.FileStatus, size: Int?) -> HostFileStatus {
         switch status {
-        case .file, .unreadable: .unreadable
+        case .file, .unreadable, .unrecognized: .unreadable
         case .missing: .missing
         case .notRegularFile: .notRegularFile
         case .denied: .denied

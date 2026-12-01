@@ -428,6 +428,11 @@ public actor HTTPSHostConnection: HostConnection {
         // 用量與資料夾瀏覽(0.12.0):`HTTPSHostUsage.swift` 依操作直接對應;其他操作收到就是看不懂。
         case .codexNotFound, .codexNotSignedIn, .codexFailed, .claudeNotFound, .claudeSettingsNotJson, .hostWriteFailed,
             .directoryNotFound, .directoryNotAllowed, .directoryUnreadable: HostServiceError.unexpectedResponse
+        // 0.18 新增、這個版本還沒對應操作的碼:當成讀不懂的回應。
+        case .claudeCliNotFound, .claudeNotSignedIn, .claudeUsageFailed, .antigravityNotFound, .antigravitySettingsNotJson, .antigravityUnsupported,
+            .agentArgumentNotAllowed, .bypassPermissionsDisabled, .requestInterrupted, .journalDisabled: HostServiceError.unexpectedResponse
+        // 較新的主機服務才有的碼:保留主機的原文，不丟掉。
+        case .unrecognized: HerdrError.herdr(code: message.herdrCode ?? "unrecognized", message: message.message)
         }
     }
 
@@ -508,6 +513,8 @@ enum PaneTerminalStreamEvent {
             case .closed: return .closed(TerminalCloseReason(herdr: closed.reason))
             case .disconnected: return .disconnected
             case .failed: return .failed(exitCode: Int32(clamping: closed.exitCode ?? 1), message: closed.message ?? "")
+            // 不認得的結束原因:終端機已經結束，當成關閉。
+            case .unrecognized: return .closed(TerminalCloseReason(herdr: closed.reason))
             }
         default:
             return nil

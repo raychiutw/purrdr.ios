@@ -136,6 +136,8 @@ struct ChangeKindBadge: View {
         case .added: "A"
         case .deleted: "D"
         case .untracked: "U"
+        // 未知的種類:仍列出檔案，標成已修改。
+        case .unrecognized: "M"
         }
     }
 
@@ -145,6 +147,7 @@ struct ChangeKindBadge: View {
         case .added: String(localized: "Added")
         case .deleted: String(localized: "Deleted")
         case .untracked: String(localized: "Untracked")
+        case .unrecognized: String(localized: "Modified")
         }
     }
 }
@@ -277,7 +280,7 @@ struct ChangesFileView: View {
         switch reason {
         case .binary: "Binary File"
         case .tooLarge: "Diff Too Large"
-        case .excluded: "Not Shown"
+        case .excluded, .unrecognized: "Not Shown"
         }
     }
 
@@ -286,6 +289,7 @@ struct ChangesFileView: View {
         case .binary: "This file isn’t text, so there’s no diff to show."
         case .tooLarge: "This diff is too large to show on this device."
         case .excluded: "Files that may hold credentials aren’t read."
+        case .unrecognized: "This version of Purrdr can’t show this diff."
         }
     }
 }

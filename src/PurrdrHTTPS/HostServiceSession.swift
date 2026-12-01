@@ -492,6 +492,8 @@ extension HostServiceProtocol.ServerMessage {
              .queueAddResult,
              .queueRemoveResult,
              .queueReorderResult,
+             .usageAntigravityResult, .antigravityUsageStatusResult, .antigravityUsageInstallResult, .antigravityUsageRemoveResult,
+             .requestAccepted, .journalReadResult, .journalStatusResult, .journalSetRetentionResult, .journalClearResult,
              // 不屬於任何串流的推送：`deliver` 交給 `queue.changed` 的觀察者(Send When Done,#305)。
              .queueChanged: nil
         }
@@ -563,6 +565,15 @@ extension HostServiceProtocol.ServerMessage {
         case .claudeUsageStatusResult(let message): message.requestId
         case .claudeUsageInstallResult(let message): message.requestId
         case .claudeUsageRemoveResult(let message): message.requestId
+        case .usageAntigravityResult(let message): message.requestId
+        case .antigravityUsageStatusResult(let message): message.requestId
+        case .antigravityUsageInstallResult(let message): message.requestId
+        case .antigravityUsageRemoveResult(let message): message.requestId
+        case .requestAccepted(let message): message.requestId
+        case .journalReadResult(let message): message.requestId
+        case .journalStatusResult(let message): message.requestId
+        case .journalSetRetentionResult(let message): message.requestId
+        case .journalClearResult(let message): message.requestId
         // `queue.changed` 是這條連線的廣播，不對應請求也不屬於串流。
         case .transcriptUpdate, .subscribedEvent, .eventsEnded, .paneTerminalFrame, .paneTerminalClosed, .queueChanged: nil
         }
