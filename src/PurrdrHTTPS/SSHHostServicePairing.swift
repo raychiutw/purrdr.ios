@@ -9,18 +9,50 @@ public struct SSHHostServicePairing: Sendable {
         self.execute = execute
     }
 
-    /// `deviceName` 顯示在主機的裝置列表。
+    /// `deviceName` 顯示在主機的裝置列表;名稱經 stdin 傳，不經 shell 引號。
     public func pair(deviceName: String, readOnly: Bool = false) async throws -> PairedDevice {
-        throw HostServiceError.unsupported("ssh-pair")
+        let request = try JSONEncoder().encode(
+            HostServiceProtocol.SshPairRequest(deviceName: deviceName, readOnly: readOnly ? true : nil))
+        let session = try await execute(HostServiceCommand.sshPair)
+        var stdout = Data()
+        var stderr = Data()
+        var exitCode: Int32?
+        do {
+            try await session.write(request)
+            await session.closeStdin()
+            for try await output in session.output {
+                switch output {
+                case .stdout(let data): stdout.append(data)
+                case .stderr(let data): stderr.append(data)
+                case .exit(let code, _): exitCode = code
+                }
+            }
+        } catch {
+            await session.close()
+            throw error
+        }
+        await session.close()
+        if let paired = try? JSONDecoder().decode(HostServiceProtocol.PairResponse.self, from: stdout) {
+            return PairedDevice(deviceID: paired.deviceId, deviceToken: paired.deviceToken, readOnly: paired.readOnly)
+        }
+        if let message = try? JSONDecoder().decode(HostServiceProtocol.ServerMessage.self, from: stdout),
+           case .errorMessage(let error) = message {
+            throw HTTPSHostConnection.error(for: error)
+        }
+        if exitCode == 0 || exitCode == nil { throw HostServiceError.unexpectedResponse }
+        throw BridgedWebSocket.exitError(exitCode, stderr: String(decoding: stderr, as: UTF8.self))
     }
 }
 
 /// SSH 主機的裝置權杖：權杖庫(iOS 是 Keychain)沒有就經 SSH 換一個存起來。同時要權杖只換一次。
+///
+/// 權杖被拒(撤銷)後不自動重換:撤銷是使用者的決定，重新配對由上層明確觸發。
 public actor SSHHostServiceDeviceToken {
     private let host: UUID
     private let store: any DeviceTokenStore
     private let pairing: SSHHostServicePairing
     private let deviceName: String
+    private var pairingInFlight: Task<String, any Error>?
 
     public init(host: UUID, store: any DeviceTokenStore, pairing: SSHHostServicePairing, deviceName: String) {
         self.host = host
@@ -30,6 +62,13 @@ public actor SSHHostServiceDeviceToken {
     }
 
     public func token() async throws -> String {
-        throw HostServiceError.notPaired
+        if let stored = try store.deviceToken(for: host) { return stored }
+        if let pairingInFlight { return try await pairingInFlight.value }
+        let pairing = Task { [pairing, deviceName] in try await pairing.pair(deviceName: deviceName).deviceToken }
+        pairingInFlight = pairing
+        defer { pairingInFlight = nil }
+        let token = try await pairing.value
+        try store.setDeviceToken(token, for: host)
+        return token
     }
 }

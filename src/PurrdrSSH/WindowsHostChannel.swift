@@ -271,7 +271,17 @@ enum WindowsCommand {
     /// `HostServiceCommand` 的橋接與換權杖 → `%USERPROFILE%\.purrdr\host-service\bin\purrdr-host-service.exe`(找不到 exit 127)。
     /// 包裝本身不往 stdout 印東西:stdin／stdout 直接接到通道(同 herdr bridge),橋接上跑的是二進位的 WebSocket 框架。
     static func hostService(_ command: String) -> String? {
-        nil
+        guard let subcommand = HostServiceCommand.subcommands.first(where: { HostServiceCommand.invocation($0) == command }) else {
+            return nil
+        }
+        let executable = HostServiceCommand.executable.replacingOccurrences(of: "/", with: "\\") + ".exe"
+        return """
+            $ProgressPreference='SilentlyContinue'
+            $h=Join-Path $env:USERPROFILE \(PowerShell.quote(executable))
+            if(-not(Test-Path -LiteralPath $h)){[Console]::Error.Write("purrdr-host-service: command not found`n");exit \(HostServiceCommand.notFoundExitCode)}
+            & $h \(PowerShell.quote(subcommand))
+            exit $LASTEXITCODE
+            """
     }
 
     // MARK: - herdr

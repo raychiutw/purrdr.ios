@@ -19,7 +19,8 @@ public struct SSHBridgeHostServiceTransport: HostServiceTransport {
     }
 
     public func open(bearerToken: String) async throws -> any WebSocketSession {
-        throw HostServiceError.unsupported("ssh bridge")
+        let bridge = try await execute(HostServiceCommand.bridge)
+        return try await BridgedWebSocket.upgrade(over: bridge, bearerToken: bearerToken, timeout: upgradeTimeout, sleep: sleep)
     }
 }
 
