@@ -1,0 +1,152 @@
+import Foundation
+import PurrdrCore
+import Testing
+
+/// 第三方授權清單(#802):清單格式、NOTICE 產生、授權頁讀取,以及「清單 vs NOTICE」「資源 vs 清單」兩個守門。
+@Suite("第三方授權")
+struct ThirdPartyLicensesTests {
+    static let repoRoot = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    static let resourcesRoot = repoRoot.appending(path: "src/PurrdrFeatures/Resources")
+    static let manifestFile = resourcesRoot.appending(path: ThirdPartyLicenseCatalog.manifestPath)
+    static let noticeFile = repoRoot.appending(path: "NOTICE")
+
+    static func json(_ packages: String) -> Data { Data("{\"packages\":[\(packages)]}".utf8) }
+
+    static func package(id: String = "alpha", resources: String = "[]", licenseFile: String = "alpha/LICENSE") -> String {
+        "{\"id\":\"\(id)\",\"name\":\"Alpha\",\"version\":\"1.2.3\",\"license\":\"MIT\",\"sourceURL\":\"https://example.com/alpha\","
+            + "\"licenseFile\":\"\(licenseFile)\",\"resources\":\(resources)}"
+    }
+
+    static func repoManifest() throws -> ThirdPartyManifest {
+        try ThirdPartyManifest(jsonData: Data(contentsOf: manifestFile))
+    }
+
+    static func repoLicenseText(_ package: ThirdPartyPackage) -> String {
+        (try? String(contentsOf: resourcesRoot.appending(path: package.licenseFile), encoding: .utf8)) ?? ""
+    }
+
+    // MARK: 清單格式
+
+    @Test("清單解析出每個欄位")
+    func parsesFields() throws {
+        let manifest = try ThirdPartyManifest(jsonData: Self.json(Self.package(resources: "[\"alpha\"]")))
+        let alpha = try #require(manifest.packages.first)
+        #expect(manifest.packages.count == 1)
+        #expect(alpha.id == "alpha")
+        #expect(alpha.name == "Alpha")
+        #expect(alpha.version == "1.2.3")
+        #expect(alpha.license == "MIT")
+        #expect(alpha.sourceURL == "https://example.com/alpha")
+        #expect(alpha.licenseFile == "alpha/LICENSE")
+        #expect(alpha.resources == ["alpha"])
+    }
+
+    @Test("id 重複就拒絕")
+    func rejectsDuplicateIDs() {
+        let data = Self.json(Self.package() + "," + Self.package())
+        #expect(throws: ThirdPartyManifestError.duplicateID("alpha")) { try ThirdPartyManifest(jsonData: data) }
+    }
+
+    @Test("必填欄位是空字串就拒絕")
+    func rejectsEmptyField() {
+        let data = Self.json(Self.package(licenseFile: ""))
+        #expect(throws: ThirdPartyManifestError.emptyField(id: "alpha", field: "licenseFile")) { try ThirdPartyManifest(jsonData: data) }
+    }
+
+    @Test("不是清單格式就拒絕")
+    func rejectsMalformedJSON() {
+        #expect(throws: ThirdPartyManifestError.malformed) { try ThirdPartyManifest(jsonData: Data("nope".utf8)) }
+    }
+
+    // MARK: NOTICE 產生
+
+    @Test("NOTICE 含每個套件的名稱、版本、授權、網址與授權全文")
+    func noticeListsEveryPackage() throws {
+        let manifest = try ThirdPartyManifest(jsonData: Self.json(Self.package() + "," + Self.package(id: "beta")))
+        let notice = ThirdPartyNotice.render(packages: manifest.packages) { "TEXT-OF-\($0.id)" }
+        #expect(notice.contains("Alpha 1.2.3"))
+        #expect(notice.contains("MIT"))
+        #expect(notice.contains("https://example.com/alpha"))
+        #expect(notice.contains("TEXT-OF-alpha"))
+        #expect(notice.contains("TEXT-OF-beta"))
+        #expect(notice.hasSuffix("\n"))
+    }
+
+    @Test("NOTICE 依清單順序、同樣輸入同樣輸出")
+    func noticeIsDeterministic() throws {
+        let manifest = try ThirdPartyManifest(jsonData: Self.json(Self.package(id: "b") + "," + Self.package(id: "a")))
+        let first = ThirdPartyNotice.render(packages: manifest.packages) { "TEXT-\($0.id)" }
+        let second = ThirdPartyNotice.render(packages: manifest.packages) { "TEXT-\($0.id)" }
+        #expect(first == second)
+        let positionOfB = try #require(first.range(of: "TEXT-b"))
+        let positionOfA = try #require(first.range(of: "TEXT-a"))
+        #expect(positionOfB.lowerBound < positionOfA.lowerBound)
+    }
+
+    // MARK: 授權頁讀取
+
+    @Test("授權頁讀出每個套件與授權全文")
+    func catalogLoadsEntries() throws {
+        let files: [String: Data] = [
+            ThirdPartyLicenseCatalog.manifestPath: Self.json(Self.package()),
+            "alpha/LICENSE": Data("MIT TEXT".utf8),
+        ]
+        let entries = try ThirdPartyLicenseCatalog.load { files[$0] }
+        #expect(entries.map(\.package.id) == ["alpha"])
+        #expect(entries.first?.text == "MIT TEXT")
+    }
+
+    @Test("授權全文讀不到就丟錯,不顯示空白授權")
+    func catalogFailsWhenLicenseMissing() {
+        let files: [String: Data] = [ThirdPartyLicenseCatalog.manifestPath: Self.json(Self.package())]
+        #expect(throws: ThirdPartyManifestError.licenseFileMissing(id: "alpha", path: "alpha/LICENSE")) {
+            try ThirdPartyLicenseCatalog.load { files[$0] }
+        }
+    }
+
+    @Test("清單檔讀不到就丟錯")
+    func catalogFailsWhenManifestMissing() {
+        #expect(throws: ThirdPartyManifestError.manifestMissing) { try ThirdPartyLicenseCatalog.load { _ in nil } }
+    }
+
+    // MARK: 守門:真實的 repo
+
+    @Test("守門:NOTICE 與清單產生的內容一致(UPDATE_NOTICE=1 重新產生)")
+    func noticeMatchesManifest() throws {
+        let manifest = try Self.repoManifest()
+        let expected = ThirdPartyNotice.render(packages: manifest.packages, licenseText: Self.repoLicenseText)
+        if ProcessInfo.processInfo.environment["UPDATE_NOTICE"] == "1" {
+            try expected.write(to: Self.noticeFile, atomically: true, encoding: .utf8)
+        }
+        let actual = try String(contentsOf: Self.noticeFile, encoding: .utf8)
+        #expect(actual == expected, "NOTICE 與清單不一致:改完 licenses.json 或授權檔後,執行 UPDATE_NOTICE=1 swift test --filter ThirdPartyLicensesTests 重新產生")
+    }
+
+    @Test("守門:清單裡的授權檔與資源資料夾都存在,且授權全文不是空的")
+    func manifestPointsAtExistingFiles() throws {
+        for package in try Self.repoManifest().packages {
+            #expect(!Self.repoLicenseText(package).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, "\(package.id) 的授權檔 \(package.licenseFile) 不存在或是空的")
+            for resource in package.resources {
+                #expect(FileManager.default.fileExists(atPath: Self.resourcesRoot.appending(path: resource).path), "\(package.id) 登記的資源 \(resource) 不存在")
+            }
+        }
+    }
+
+    @Test("守門:每個包進 app 的資源資料夾都登記在清單上")
+    func everyBundledResourceIsListed() throws {
+        let claimed = Set(try Self.repoManifest().packages.flatMap(\.resources))
+        let entries = try FileManager.default.contentsOfDirectory(at: Self.resourcesRoot, includingPropertiesForKeys: nil)
+        let bundled = entries.map(\.lastPathComponent).filter { $0 != "ThirdParty" && !$0.hasPrefix(".") }
+        #expect(!bundled.isEmpty)
+        for name in bundled {
+            #expect(claimed.contains(name), "Resources/\(name) 沒有登記在 licenses.json:漏列第三方資源(登記方式見 AGENTS.md「第三方授權」)")
+        }
+    }
+
+    @Test("清單登記了 highlight.js")
+    func listsHighlightJS() throws {
+        let highlight = try #require(try Self.repoManifest().packages.first { $0.id == "highlightjs" })
+        #expect(highlight.license == "BSD-3-Clause")
+        #expect(highlight.resources == ["highlightjs"])
+    }
+}
