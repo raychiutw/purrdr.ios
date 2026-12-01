@@ -15,9 +15,16 @@ public enum ClaudeTranscriptParser {
         let date = (object["timestamp"] as? String).flatMap(parseDate)
         switch object["type"] as? String {
         case "assistant":
-            let parts = assistantParts(object)
+            var parts = assistantParts(object)
+            if isNoResponseRequested(object, parts: parts) { return [] }
+            var role = TranscriptMessage.Role.assistant
+            if object["isApiErrorMessage"] as? Bool == true {
+                // API 錯誤、用量上限是 Claude 的說明，不是 Agent 的回覆:原文留著，改成系統註記。
+                parts = parts.map { if case .text(let text) = $0 { .note(text) } else { $0 } }
+                role = .system
+            }
             guard !parts.isEmpty else { return [] }
-            return [TranscriptMessage(id: id, role: .assistant, date: date, isSidechain: isSidechain, parts: parts)]
+            return [TranscriptMessage(id: id, role: role, date: date, isSidechain: isSidechain, parts: parts)]
         case "user":
             let parts = isHarness(object) ? harnessParts(object) : userParts(object)
             guard !parts.isEmpty else { return [] }
@@ -32,6 +39,13 @@ public enum ClaudeTranscriptParser {
     }
 
     // MARK: - assistant
+
+    /// `<synthetic>` 模型寫的「No response requested.」:沒有內容，不顯示。
+    private static func isNoResponseRequested(_ object: [String: Any], parts: [TranscriptPart]) -> Bool {
+        guard (object["message"] as? [String: Any])?["model"] as? String == "<synthetic>",
+              parts.count == 1, case .text(let text) = parts[0] else { return false }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines) == "No response requested."
+    }
 
     private static func assistantParts(_ object: [String: Any]) -> [TranscriptPart] {
         let message = object["message"] as? [String: Any]
@@ -156,6 +170,9 @@ public enum ClaudeTranscriptParser {
     /// 使用者文字 → 片段:本地指令輸出成為系統註記，其餘清理後成為文字。
     static func userTextParts(_ raw: String) -> [TranscriptPart] {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        // 中斷是 Claude 寫成 `user` 行的固定文字(有無 `interruptedMessageId` 都一樣);只認整段相符，使用者打的句子照常顯示。
+        if trimmed == "[Request interrupted by user]" { return [.interruption(.stopped)] }
+        if trimmed == "[Request interrupted by user for tool use]" { return [.interruption(.toolNotRun)] }
         for tag in ["local-command-stdout", "local-command-stderr"] {
             if let inner = wholeElement(tag, in: trimmed) {
                 let note = stripANSI(inner).replacingOccurrences(of: "`", with: "")
@@ -403,7 +420,7 @@ extension TranscriptPart {
     /// 不是使用者打的內容(系統註記、skill、任務通知、hand-back):整則訊息都是這些時角色是 system。
     var isNoteOrSkill: Bool {
         switch self {
-        case .note, .skill, .taskNotification, .handBack, .shellOutput: true
+        case .note, .interruption, .skill, .taskNotification, .handBack, .shellOutput: true
         default: false
         }
     }

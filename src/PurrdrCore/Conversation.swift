@@ -398,8 +398,9 @@ public enum Conversation {
                 case .note(let text):
                     close()
                     items.append(.note(SystemNote(id: partID, text: text)))
-                case .interruption:
-                    break
+                case .interruption(let kind):
+                    close()
+                    items.append(.note(SystemNote(id: partID, text: "", interruption: kind)))
                 case .images(let count):
                     images += count
                 case .shellInput(let command):
