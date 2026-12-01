@@ -68,13 +68,14 @@ public struct ReversibleHostWrite: Sendable {
         }
         journal.createdDirectories = created.isEmpty ? nil : created
         // 先寫自己的檔案，使用者檔案最後寫：中途失敗時使用者檔案還沒動。
+        let changes = [.write(feature.journalPath, try Self.encode(journal), expecting: .anything)] + ownChanges + directoryChanges + userChanges
         do {
-            try await files.apply([.write(feature.journalPath, try Self.encode(journal), expecting: .anything)] + ownChanges + directoryChanges + userChanges)
+            try await files.apply(changes)
         } catch let error as HostFilesError {
             // 分批送出時，前面的批次(安裝紀錄與自己的檔案)可能已經寫了、使用者檔案那批才被拒絕:
             // 沒有改到使用者檔案時把這次寫的紀錄與自己的檔案收掉，不留下「已安裝」的假象。
-            // 使用者檔案只有一個時不會部分寫入(單一檔案就是單一批)。
-            if inspection.journal == nil, userChanges.count <= 1 {
+            // 只有一批時是整批 compare-and-swap，什麼都沒寫，不需要收。
+            if inspection.journal == nil, (try? HostFiles.batches(of: changes).count) ?? 0 > 1 {
                 switch error {
                 case .changedSinceRead, .missingDirectory: try? await files.apply([.removeDirectory(feature.directory)])
                 default: break
