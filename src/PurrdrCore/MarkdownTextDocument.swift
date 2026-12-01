@@ -44,6 +44,7 @@ public struct MarkdownTextDocument: Sendable, Equatable {
     public enum Target: Sendable, Equatable {
         case link(String)
         case hostPath(String)
+        case math(latex: String, display: Bool)
     }
 
     public struct Run: Sendable, Equatable {
@@ -136,6 +137,8 @@ public struct MarkdownTextDocument: Sendable, Equatable {
                 appendInlines(children, style: style, target: .link(url))
             case .hostPath(let children, let path):
                 appendInlines(children, style: style, target: .hostPath(path))
+            case .math:
+                break
             }
         }
     }

@@ -22,6 +22,8 @@ public indirect enum MarkdownInline: Sendable, Equatable {
     case link(text: [MarkdownInline], url: String)
     /// 主機路徑(#229):點了在 app 內以檔案卡片的開啟流程處理，不交給系統。
     case hostPath(text: [MarkdownInline], path: String)
+    /// 數學式(#770):`latex` 不含分隔符號;`display` 是獨立成行的區塊式。
+    case math(latex: String, display: Bool)
 }
 
 /// GFM 表格。每一列的格數與標題相同(短列補齊、多的格併回最後一格)。
@@ -71,7 +73,7 @@ public enum Markdown {
                 return [.strong(markingHostPaths(children))]
             case .emphasis(let children):
                 return [.emphasis(markingHostPaths(children))]
-            case .link, .hostPath:
+            case .link, .hostPath, .math:
                 return [inline]
             }
         }

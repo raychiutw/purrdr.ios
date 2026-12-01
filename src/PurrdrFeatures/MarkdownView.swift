@@ -34,7 +34,7 @@ struct MarkdownView: View {
                 switch item {
                 case .hostPath: true
                 case .strong(let children), .emphasis(let children), .link(let children, _): inline(children)
-                case .text, .code: false
+                case .text, .code, .math: false
                 }
             }
         }
@@ -125,6 +125,11 @@ struct InlineText: View {
             case .text(let text):
                 var run = AttributedString(text)
                 run.inlinePresentationIntent = intent(bold: bold, italic: italic)
+                result += run
+            case .math(let latex, let display):
+                // 暫以原始碼顯示;合併文字元件(#768)換上 MathAttachment。
+                var run = AttributedString(display ? "$$\(latex)$$" : "$\(latex)$")
+                run.inlinePresentationIntent = intent(bold: bold, italic: italic).union(.code)
                 result += run
             case .code(let code):
                 var run = AttributedString(code)
