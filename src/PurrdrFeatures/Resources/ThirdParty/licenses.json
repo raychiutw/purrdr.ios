@@ -12,6 +12,17 @@
       ]
     },
     {
+      "id": "pele",
+      "name": "pele",
+      "version": "1.13.0",
+      "license": "MIT",
+      "sourceURL": "https://github.com/obsidianmd/pele",
+      "licenseFile": "pele/LICENSE",
+      "resources": [
+        "pele"
+      ]
+    },
+    {
       "id": "swiftmath",
       "name": "SwiftMath",
       "version": "1.7.3",

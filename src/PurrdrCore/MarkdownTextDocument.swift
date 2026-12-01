@@ -322,7 +322,7 @@ extension Markdown {
         var hasDisplay = false
         func flush(isLast: Bool) {
             if hasDisplay {
-                if case .text(let text)? = pending.last, !isLast { pending[pending.count - 1] = .text(text.trimmingTrailingWhitespace()) }
+                if case .text(let text)? = pending.last, !isLast { pending[pending.count - 1] = .text(text.droppingTrailingWhitespace()) }
                 if case .text(let text)? = pending.first, groups.last != nil { pending[0] = .text(text.trimmingLeadingWhitespace()) }
             }
             pending.removeAll { $0 == .text("") }
@@ -344,7 +344,7 @@ extension Markdown {
 }
 
 private extension String {
-    func trimmingTrailingWhitespace() -> String {
+    func droppingTrailingWhitespace() -> String {
         String(reversed().drop(while: \.isWhitespace).reversed())
     }
 

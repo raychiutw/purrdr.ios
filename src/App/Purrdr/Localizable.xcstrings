@@ -4334,6 +4334,17 @@
         }
       }
     },
+    "Couldn’t typeset this formula: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法排版這個數學式:%@"
+          }
+        }
+      }
+    },
     "Couldn’t update herdr. Try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4363,17 +4374,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法更新通知裝置，請再試一次。"
-          }
-        }
-      }
-    },
-    "Couldn’t typeset this formula: %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法排版這個數學式:%@"
           }
         }
       }
