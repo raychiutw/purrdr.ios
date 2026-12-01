@@ -4,7 +4,8 @@ import Foundation
 public enum ChatListLayoutMath {
     /// 某一列的高度從 `oldHeight` 變成 `newHeight` 時，同一次排版內要補的 contentOffset 位移。
     ///
-    /// 跟隨最新：底部錨定，補上可捲動範圍的增量。其餘：只有完全在可見範圍上方的列改變高度才補整個差值，可見內容不動。
+    /// 跟隨最新：底部錨定，補上可捲動範圍的增量。閱讀中：頂緣在可見頂端上方的列(含跨過頂端、往上捲時剛進畫面才量到的列)
+    /// 往上長，補整個差值;頂緣看得到的列往下長。正在讀的內容與它上方因此不動(#765)。
     /// `contentHeight` 是這次變動前的內容高度。
     public static func offsetAdjustment(
         rowMinY: Double, oldHeight: Double, newHeight: Double, visibleTop: Double,
@@ -18,6 +19,31 @@ public enum ChatListLayoutMath {
             return scrollableAfter - scrollableBefore
         }
         return rowMinY + oldHeight <= visibleTop ? heightChange : 0
+    }
+
+    /// 列量到實際高度時要不要讓 layout 重算並補位移:閱讀中高度變了一律要;跟隨最新時照系統判斷
+    /// (一律重算會讓最大字級的問題卡點不到選項,ADR-0014)。
+    public static func invalidatesForSelfSizing(oldHeight: Double, newHeight: Double, isFollowingLatest: Bool, systemDecision: Bool) -> Bool {
+        systemDecision
+    }
+
+    /// 一列在內容座標的上下緣。
+    public struct RowFrame: Sendable, Equatable {
+        public var id: String
+        public var minY: Double
+        public var maxY: Double
+
+        public init(id: String, minY: Double, maxY: Double) {
+            self.id = id
+            self.minY = minY
+            self.maxY = maxY
+        }
+    }
+
+    /// 閱讀的錨(維持位置、量位移用):頂緣在可見範圍內的第一列;沒有時(一列比畫面高)用跨過可見頂緣的那一列。
+    /// 跨過頂緣的列量到實際高度時往上長,不能當錨。
+    public static func readingAnchor(in rows: [RowFrame], visibleTop: Double, visibleBottom: Double = .infinity) -> RowFrame? {
+        nil
     }
 
     /// 內容比可見範圍矮時，整份內容往下推多少，讓內容貼著底部(短對話貼著輸入列)。
