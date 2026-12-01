@@ -135,10 +135,25 @@ struct MarkdownTextDocumentTests {
         #expect(document.markdown(in: 2..<4) == "**b** ")
     }
 
+    @Test("相鄰同樣式的片段合成一段:拷貝不會出現 `****`")
+    func adjacentRunsWithSameStyleMerge() {
+        let document = MarkdownTextDocument(blocks: [.paragraph([.strong([.text("a")]), .strong([.text("b")]), .text("c"), .text("d")])])
+
+        #expect(document.runs == [.init(range: 0..<2, style: [.strong], target: nil), .init(range: 2..<4, style: [], target: nil)])
+        #expect(document.markdown(in: 0..<4) == "**ab**cd")
+    }
+
     @Test("只選到段落之間的換行:沒有內容")
     func selectingOnlySeparatorIsEmpty() {
         let document = MarkdownTextDocument(blocks: Markdown.parse("one\n\ntwo"))
 
         #expect(document.markdown(in: 3..<4) == "")
+    }
+
+    @Test("只選到清單記號:沒有內容,也不輸出記號")
+    func selectingOnlyListMarkerIsEmpty() {
+        let document = MarkdownTextDocument(blocks: Markdown.parse("- alpha\n- beta"))
+        // 「•\talpha\n•\tbeta」:選第一項的「alpha」加第二項的「•\t」
+        #expect(document.markdown(in: 2..<10) == "- alpha")
     }
 }
