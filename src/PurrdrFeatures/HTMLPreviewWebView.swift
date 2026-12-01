@@ -66,7 +66,8 @@ public final class HTMLPreviewWebView {
         webView.stopLoading()
         webView.navigationDelegate = nil
         webView.configuration.userContentController.removeAllContentRuleLists()
-        webView.loadHTMLString("", baseURL: nil)
+        // 載入過內容才換成空白頁停掉腳本;沒載入過的 WKWebView 不該因此有 url(about:blank)。
+        if webView.url != nil { webView.loadHTMLString("", baseURL: nil) }
         webView.removeFromSuperview()
     }
 }
