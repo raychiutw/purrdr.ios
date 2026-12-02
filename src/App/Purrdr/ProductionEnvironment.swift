@@ -88,7 +88,8 @@ enum ProductionEnvironment {
                         hostConsent: UserDefaultsHostWriteConsentStore(), demoConsent: InMemoryHostWriteConsentStore(),
                         replicaStore: FileConversationReplicaStore(root: replicaRoot)),
                     demo: HostsDemo(
-                        channel: demo, files: DemoHostFileFetcher(), companions: DemoCompanions.make(demo), reset: { await demo.resetSession() }),
+                        channel: demo, files: DemoHostFileFetcher(), companions: DemoCompanions.make(demo), reset: { await demo.resetSession() },
+                        hostService: DemoHostServiceTransport(host: demo)),
                     connectivity: HostsConnectivity(
                         credentials: credentials,
                         // 裝置名稱只帶裝置種類(同公鑰註解),顯示在主機的裝置列表。

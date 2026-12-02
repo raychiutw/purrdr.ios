@@ -52,12 +52,15 @@ public struct DemoCompanionHost: Sendable {
     public var name: String
     public var icon: HostIcon
     public var channel: any HostChannel
+    /// 說主機服務協定的傳輸(#775);`nil` 時只走通道。
+    public var hostService: (any HostServiceTransport)?
 
-    public init(id: UUID, name: String, icon: HostIcon, channel: any HostChannel) {
+    public init(id: UUID, name: String, icon: HostIcon, channel: any HostChannel, hostService: (any HostServiceTransport)? = nil) {
         self.id = id
         self.name = name
         self.icon = icon
         self.channel = channel
+        self.hostService = hostService
     }
 }
 
@@ -215,6 +218,7 @@ public final class HostsModel {
     package init(
         store: any HostStore, demoChannel: any HostChannel, demoFiles: any HostFileFetching = UnsupportedHostFileFetcher(),
         demoCompanions: [DemoCompanionHost] = [], demoReset: (@Sendable () async -> Void)? = nil,
+        demoHostService: (any HostServiceTransport)? = nil,
         conversationCache: any ConversationCache = InMemoryConversationCache(),
         replicaStore: any ConversationReplicaStore = InMemoryConversationReplicaStore(),
         preferences: any HostChatPreferencesStore = InMemoryHostChatPreferencesStore(),
@@ -280,7 +284,7 @@ public final class HostsModel {
             consent: hostConsent, operationTimings: { [weak self] in self?.operationTimings })
         connections = HostConnectionManager(
             environment: environment, demoChannel: demoChannel, demoFiles: demoFiles, demoConsent: demoConsent, agentList: agentList,
-            pushService: pushService, diagnostics: diagnostics)
+            pushService: pushService, diagnostics: diagnostics, demoHostService: demoHostService)
         self.offlineQueues.client = { [weak self] host in self?.member(for: host).client }
         memberEnvironment = HostMemberEnvironment(
             roster: roster, offlineQueues: self.offlineQueues, agentList: agentList,
@@ -1139,7 +1143,7 @@ public final class HostsModel {
     private func makeMemberConnections(_ host: HostSelection) -> HostMember {
         if case .host(let id) = host, let companion = companion(id) {
             return HostMember(
-                host: host, hostID: Self.demoID, capabilities: connections.demo.companionCapabilities(channel: companion.channel),
+                host: host, hostID: Self.demoID, capabilities: connections.demo.companionCapabilities(channel: companion.channel, hostService: companion.hostService),
                 preferences: preferences.store(for: host), push: pushService, environment: memberEnvironment)
         }
         let configuration: HostConfiguration? = switch host {
