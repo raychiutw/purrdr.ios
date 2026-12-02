@@ -229,10 +229,13 @@ struct HostsModelTests {
         store.hosts = [Self.studio]
         let real = FakeHost()
         let service = FakeHostConnection()
+        let bridge = HerdrCommand.bridge(HerdrInstallation(session: "work"))
         await real.expect(SSHNewChatFolders.command(for: "~/ledger"), reply: FakeReply(stdout: SSHNewChatFolders.output(path: "/Users/demo/ledger", folders: [])))
         let created = #"{"id":"purrdr:workspace.create","result":{"type":"workspace_created","workspace":{"workspace_id":"w4","number":4,"label":"ledger","focused":false,"pane_count":1,"tab_count":1,"active_tab_id":"w4:t1","agent_status":"unknown"},"root_pane":{"pane_id":"w4:p1","terminal_id":"t","workspace_id":"w4","tab_id":"w4:t1","focused":false,"agent_status":"unknown","revision":0}}}"#
-        await service.expect(.workspaceCreate, wire: Data(created.utf8) + [0x0A])
-        await service.expect(.agentStart, wire: Data(#"{"id":"purrdr:agent.start","result":{"type":"agent_started"}}"#.utf8) + [0x0A])
+        // 建立 workspace 與啟動 agent 仍走舊路徑(#754 只搬列表、事件與狀態;聊天送出才經主機服務)。
+        await real.expect(bridge, reply: FakeReply(stdout: Data(created.utf8) + [0x0A], trigger: .afterStdinLine))
+        await real.expect(
+            bridge, reply: FakeReply(stdout: Data(#"{"id":"purrdr:agent.start","result":{"type":"agent_started"}}"#.utf8) + [0x0A], trigger: .afterStdinLine))
         await service.expect(
             .agentPrompt, wire: Data(#"{"id":"purrdr:agent.prompt","result":{"type":"agent_prompted","delivery":"submitted"}}"#.utf8) + [0x0A])
         await service.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson"))
@@ -244,7 +247,8 @@ struct HostsModelTests {
         let newChat = model.member(for: model.selection).newChat()
         newChat.folder = "~/ledger"
         newChat.message = "Fix the CSV quoting"
-        let workspace = try #require(await newChat.start())
+        let started = await newChat.start()
+        let workspace = try #require(started, "failure: \(String(describing: newChat.failure?.text))")
         let chat = await model.startedChat(workspace, on: model.selection)
 
         #expect(chat == ChatRoute(host: .host(Self.studio.id), paneID: "w4:p1"))
