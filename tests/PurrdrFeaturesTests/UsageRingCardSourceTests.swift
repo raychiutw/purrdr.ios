@@ -29,9 +29,10 @@ struct UsageRingCardSourceTests {
     func noUsageDestination() throws {
         let navigation = try SourceScan.file("TopNavigationModel.swift")
         #expect(!navigation.contains("planUsage"), "導覽還有方案用量頁")
-        // 主機首頁推進去的頁面只有 HostRoute 的幾種,沒有任何一種是用量。
+        // 主機首頁推進去的頁面只有 HostRoute 的幾種;唯一的用量頁是 #794(ADR-0023)要求的「所有主機用量」,不分主機的方案用量頁仍不存在。
         let route = try #require(try SourceScan.file("HostListFlow.swift").declaration("enum", "HostRoute"))
-        #expect(!route.contains("*sage*"), "HostRoute 還有用量頁")
+        let usageCases = route.matches("*sage*").map { route.tokens[$0.range.lowerBound].text }
+        #expect(usageCases == ["allUsage"], "HostRoute 除了所有主機用量頁,還有別的用量頁")
         let overview = try SourceScan.file("HostOverviewView.swift")
         #expect(!overview.contains("*sage*Screen"), "主機首頁還有用量頁")
     }
