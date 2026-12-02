@@ -79,9 +79,9 @@ struct AgentHostServicesTests {
         var rows: [Row] = []
         for connection in AgentHostConnectionKind.allCases {
             let ssh = connection != .https
-            rows.append(Row(agent: .claude, connection: connection, expected: caps(true, true, true, true, false, resume: listed)))
+            rows.append(Row(agent: .claude, connection: connection, expected: caps(true, ssh, true, true, false, resume: listed)))
             rows.append(Row(agent: .codex, connection: connection, expected: caps(true, false, false, false, ssh, resume: listed)))
-            rows.append(Row(agent: .agy, connection: connection, expected: caps(ssh, ssh, ssh, false, false, resume: ssh ? flagOnly : .none)))
+            rows.append(Row(agent: .agy, connection: connection, expected: caps(true, true, ssh, false, false, resume: ssh ? flagOnly : .none)))
             for other in [AgentID.grok, .gemini, .other("x")] {
                 rows.append(Row(agent: other, connection: connection, expected: .none))
             }

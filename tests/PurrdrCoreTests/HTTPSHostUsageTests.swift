@@ -134,6 +134,62 @@ struct HTTPSHostUsageTests {
         #expect(service.messages(ofType: "usage.antigravity").isEmpty)
     }
 
+    @Test("Claude 方案用量的新錯誤碼各換成專屬錯誤", arguments: [
+        ("claude_cli_not_found", PlanUsageError.claudeCLINotFound),
+        ("claude_not_signed_in", .claudeNotSignedIn),
+        ("claude_usage_failed", .claudeUsageFailed("failed")),
+    ])
+    func claudeUsageErrors(code: String, expected: PlanUsageError) async throws {
+        let service = try await Self.start(["usage.claude": [Self.errorReply(code)]], version: "0.19.0")
+        defer { Task { await service.stop() } }
+        let connection = Self.connection(service)
+
+        await #expect(throws: expected) { try await connection.claudeUsage() }
+    }
+
+    @Test("Antigravity 包裝的狀態、安裝、還原各送對應訊息")
+    func antigravityUsageSetup() async throws {
+        let service = try await Self.start(version: "0.19.0")
+        defer { Task { await service.stop() } }
+        let connection = Self.connection(service)
+
+        let status = try await connection.antigravityUsageStatus()
+        let installed = try await connection.installAntigravityUsage()
+        let removed = try await connection.removeAntigravityUsage()
+
+        #expect(status == AntigravityUsageSetupStatus(wrapperActive: true, antigravityFound: true, supported: true))
+        #expect(installed.wrapperActive)
+        #expect(removed.antigravityFound)
+        for type in ["antigravity_usage.status", "antigravity_usage.install", "antigravity_usage.remove"] {
+            #expect(service.messages(ofType: type).count == 1, "\(type)")
+        }
+    }
+
+    @Test("Antigravity 安裝的錯誤碼各換成專屬錯誤", arguments: [
+        ("antigravity_not_found", PlanUsageError.antigravityNotFound),
+        ("antigravity_settings_not_json", .antigravitySettingsNotJSON),
+        ("antigravity_unsupported", .antigravityUnsupported),
+        ("host_write_failed", .hostWriteFailed("failed")),
+    ])
+    func antigravityInstallErrors(code: String, expected: PlanUsageError) async throws {
+        let service = try await Self.start(["antigravity_usage.install": [Self.errorReply(code)]], version: "0.19.0")
+        defer { Task { await service.stop() } }
+        let connection = Self.connection(service)
+
+        await #expect(throws: expected) { try await connection.installAntigravityUsage() }
+    }
+
+    @Test("唯讀裝置:Antigravity 包裝的狀態可讀,安裝與還原被拒")
+    func readOnlyDeviceCannotInstallAntigravity() async throws {
+        let service = try await Self.start(version: "0.19.0", readOnly: true)
+        defer { Task { await service.stop() } }
+        let connection = Self.connection(service)
+
+        _ = try await connection.antigravityUsageStatus()
+        await #expect(throws: HostServiceError.readOnlyDevice) { try await connection.installAntigravityUsage() }
+        await #expect(throws: HostServiceError.readOnlyDevice) { try await connection.removeAntigravityUsage() }
+    }
+
     // MARK: - session context
 
     @Test("session context:送 session_ids,回各 session 的用量")

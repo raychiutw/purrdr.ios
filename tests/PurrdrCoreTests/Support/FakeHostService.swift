@@ -452,9 +452,9 @@ final class FakeHostService: Sendable {
             }
             object["request_id"] = requestID
             return [.text(Self.json(object))]
-        case "usage.codex", "usage.claude", "usage.antigravity", "usage.session_context", "claude_usage.status", "claude_usage.install",
+        case "usage.codex", "usage.claude", "usage.antigravity", "antigravity_usage.status", "antigravity_usage.install", "antigravity_usage.remove", "usage.session_context", "claude_usage.status", "claude_usage.install",
             "claude_usage.remove", "directory.list", "slash.list":
-            if ["claude_usage.install", "claude_usage.remove"].contains(type),
+            if ["claude_usage.install", "claude_usage.remove", "antigravity_usage.install", "antigravity_usage.remove"].contains(type),
                let token = Self.token(authorization), settings.readOnlyTokens.contains(token) {
                 return [.text(Self.error(requestID, "read_only_device"))]
             }
