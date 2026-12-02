@@ -246,6 +246,38 @@ struct SSHBridgeWebSocketTests {
         await socket.close()
     }
 
+    @Test("等訊息的 receive 被取消就以 CancellationError 返回，之後到的訊息交給下一個 receive")
+    func receiveHonorsCancellation() async throws {
+        let peer = Peer()
+        let (socket, _) = try await Self.open(peer)
+
+        let waiting = Task { try await socket.receive() }
+        try await Task.sleep(for: .milliseconds(50))
+        waiting.cancel()
+        let outcome = await waiting.result
+        peer.send(opcode: 0x1, Data("after".utf8))
+        let next = try await socket.receive()
+        await socket.close()
+
+        #expect(throws: CancellationError.self) { try outcome.get() }
+        #expect(next == .text("after"))
+    }
+
+    @Test("已取消的 Task 呼叫 receive 立刻以 CancellationError 返回")
+    func receiveWhenAlreadyCancelled() async throws {
+        let peer = Peer()
+        let (socket, _) = try await Self.open(peer)
+
+        let waiting = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await socket.receive()
+        }
+        let outcome = await waiting.result
+        await socket.close()
+
+        #expect(throws: CancellationError.self) { try outcome.get() }
+    }
+
     @Test("close 關掉 exec(橋接跟著結束)")
     func closeClosesExec() async throws {
         let peer = Peer()

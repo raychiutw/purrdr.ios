@@ -4,9 +4,14 @@ import PurrdrCore
 /// SSH 登入後換裝置權杖(ADR-0018):exec `purrdr-host-service ssh-pair`,不必掃 QR code。唯讀與撤銷規則與 HTTPS 配對相同。
 public struct SSHHostServicePairing: Sendable {
     private let execute: SSHBridgeHostServiceTransport.Execute
+    private let timeout: Duration
+    private let sleep: Sleep
 
-    public init(execute: @escaping SSHBridgeHostServiceTransport.Execute) {
+    /// - Parameter timeout: 等 `ssh-pair` 結果的上限;到了以 `HostServiceBridgeError.pairingTimedOut` 失敗。
+    public init(execute: @escaping SSHBridgeHostServiceTransport.Execute, timeout: Duration = .seconds(15), sleep: @escaping Sleep = Sleeping.task) {
         self.execute = execute
+        self.timeout = timeout
+        self.sleep = sleep
     }
 
     /// `deviceName` 顯示在主機的裝置列表;名稱經 stdin 傳，不經 shell 引號。
@@ -14,6 +19,27 @@ public struct SSHHostServicePairing: Sendable {
         let request = try JSONEncoder().encode(
             HostServiceProtocol.SshPairRequest(deviceName: deviceName, readOnly: readOnly ? true : nil))
         let session = try await execute(HostServiceCommand.sshPair)
+        let (timeout, sleep) = (timeout, sleep)
+        return try await withThrowingTaskGroup(of: PairedDevice.self) { group in
+            group.addTask { try await Self.exchange(request, over: session) }
+            group.addTask {
+                try await sleep(timeout)
+                throw HostServiceBridgeError.pairingTimedOut
+            }
+            do {
+                guard let paired = try await group.next() else { throw HostServiceError.unexpectedResponse }
+                group.cancelAll()
+                return paired
+            } catch {
+                group.cancelAll()
+                // 卡住的 ssh-pair:關掉 exec,讀取端才會結束。
+                await session.close()
+                throw error
+            }
+        }
+    }
+
+    private static func exchange(_ request: Data, over session: any ExecSession) async throws -> PairedDevice {
         var stdout = Data()
         var stderr = Data()
         var exitCode: Int32?
