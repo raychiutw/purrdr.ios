@@ -107,6 +107,8 @@ final class FakeHostService: Sendable {
         var promptHerdrError: String?
         /// `welcome` 回報的主機服務版本;`nil` 是範例的值。
         var hostServiceVersion: String?
+        /// `welcome` 的 `features`;`nil` 是不帶(像舊版主機服務,沒有任何功能)。
+        var features: [String]?
         /// `welcome` 回報的 `host_id`;`nil` 是不帶(範例沒有,像舊版主機)。
         var hostID: String?
         /// `workspace.create` 以 `invalid_message` 拒絕的資料夾(主機上不存在)。
@@ -385,6 +387,7 @@ final class FakeHostService: Sendable {
             if let version = settings.hostServiceVersion { changing["host_service_version"] = version }
             if let hostID = settings.hostID { changing["host_id"] = hostID }
             if let home = settings.homeDirectory { changing["home_directory"] = home }
+            if let features = settings.features { changing["features"] = features }
             return [.text(Self.example("server.welcome.json", requestID: requestID, changing: changing))]
         case "agents.list":
             switch settings.agentsReply {
@@ -456,8 +459,9 @@ final class FakeHostService: Sendable {
             object["request_id"] = requestID
             return [.text(Self.json(object))]
         case "usage.codex", "usage.claude", "usage.session_context", "claude_usage.status", "claude_usage.install",
-            "claude_usage.remove", "directory.list", "slash.list":
-            if ["claude_usage.install", "claude_usage.remove"].contains(type),
+            "claude_usage.remove", "directory.list", "slash.list", "herdr_theme.read", "theme_reference.status",
+            "theme_reference.install", "theme_reference.remove":
+            if ["claude_usage.install", "claude_usage.remove", "theme_reference.install", "theme_reference.remove"].contains(type),
                let token = Self.token(authorization), settings.readOnlyTokens.contains(token) {
                 return [.text(Self.error(requestID, "read_only_device"))]
             }
