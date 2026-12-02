@@ -12,6 +12,8 @@ public struct HostServiceAccess {
     public let pairing: HostServicePairing
     /// 顯示在主機裝置列表的名稱。
     public let deviceName: String
+    /// SSH 主機的聊天經橋接走主機服務(#755);預設不開(測試與 Demo 的通道沒有主機服務)。
+    public var routesSSHChat = false
     /// 依位址與權杖來源建立主機連線(權杖在撥號時才讀)。
     public let makeConnection: @MainActor (HostServiceAddress, @escaping @Sendable () throws -> String?) -> any HostConnection
 
@@ -111,11 +113,13 @@ extension HostServiceAccess {
     /// 正式 app:權杖存 Keychain,連線經 `URLSession`(系統 TLS)。
     /// - Parameter diagnostics: 連線診斷(#689):Console category `https`;沒有就不記。
     public static func system(deviceName: String, appVersion: String?, diagnostics: DiagnosticEvents? = nil) -> HostServiceAccess {
-        HostServiceAccess(tokens: KeychainDeviceTokenStore(), deviceName: deviceName) { address, token in
+        var access = HostServiceAccess(tokens: KeychainDeviceTokenStore(), deviceName: deviceName) { address, token in
             HTTPSHostConnection(
                 address: address, deviceToken: token, appVersion: appVersion,
                 diagnostics: diagnostics.map { HTTPSConnectionLog.events($0, host: address.hostName) })
         }
+        access.routesSSHChat = true
+        return access
     }
 
     /// UI 測試：不連網路、權杖只在記憶體。配對碼 `K7QM-2XPA` 換得權杖、`R3AD-0NLY` 換得唯讀權杖、`OLD0-CODE` 過期、其他不對;

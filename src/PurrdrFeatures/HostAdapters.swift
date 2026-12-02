@@ -209,6 +209,8 @@ enum ChannelCapabilities {
 final class SSHHostAdapter: HostAdapter {
     private let environment: HostAdapterEnvironment
     private var channels: [UUID: any HostChannel] = [:]
+    /// 聊天走的主機服務連線(SSH 橋接),每台主機一條。
+    private var chatConnections: [UUID: HTTPSHostConnection] = [:]
 
     init(environment: HostAdapterEnvironment) { self.environment = environment }
 
@@ -221,9 +223,27 @@ final class SSHHostAdapter: HostAdapter {
 
     func capabilities(for configuration: HostConfiguration) -> HostCapabilities {
         guard let settings = configuration.ssh else { return Self.blocked(configuration, consent: environment.consent) }
-        return ChannelCapabilities.make(
-            channel: channel(for: configuration, settings: settings), herdr: settings.herdr, hostName: configuration.name,
+        let channel = channel(for: configuration, settings: settings)
+        var capabilities = ChannelCapabilities.make(
+            channel: channel, herdr: settings.herdr, hostName: configuration.name,
             consent: environment.consent, timings: environment.operationTimings())
+        if environment.hostService.routesSSHChat {
+            capabilities.connection = ChatRoutedHostConnection(
+                base: capabilities.connection, chat: chatConnection(for: configuration, channel: channel))
+        }
+        return capabilities
+    }
+
+    private func chatConnection(for host: HostConfiguration, channel: any HostChannel) -> HTTPSHostConnection {
+        if let connection = chatConnections[host.id] { return connection }
+        let execute: SSHBridgeHostServiceTransport.Execute = { try await channel.execute($0) }
+        let deviceToken = SSHHostServiceDeviceToken(
+            host: host.id, store: environment.hostService.tokens, pairing: SSHHostServicePairing(execute: execute),
+            deviceName: environment.hostService.deviceName)
+        let connection = HTTPSHostConnection(transport: SSHBridgeHostServiceTransport(execute: execute), deviceToken: { try await deviceToken.token() })
+        environment.traffic.wire(connection, hostID: host.id)
+        chatConnections[host.id] = connection
+        return connection
     }
 
     /// 還沒重新確認的主機(#572):不開任何連線。
@@ -250,12 +270,17 @@ final class SSHHostAdapter: HostAdapter {
 
     @discardableResult
     func drop(_ id: UUID) -> Task<Void, Never>? {
+        let chat = chatConnections.removeValue(forKey: id)
         guard let channel = channels.removeValue(forKey: id) else { return nil }
-        return Task { await channel.disconnect() }
+        return Task {
+            await chat?.disconnect()
+            await channel.disconnect()
+        }
     }
 
     func disconnectors() -> [@Sendable () async -> Void] {
         channels.values.map { channel in { await channel.disconnect() } }
+            + chatConnections.values.map { chat in { await chat.disconnect() } }
     }
 
     func prewarmers() -> [@Sendable () async -> Void] {
