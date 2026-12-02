@@ -115,7 +115,7 @@ struct HostServiceInstallerTests {
 
     @Test("安裝:stdout 前面有別的輸出時,取最後一個 JSON 物件")
     func installReadsLastJSONLine() async throws {
-        let host = Host { _ in Reply(stdout: "downloading...\n" + Self.installSucceeded) }
+        let host = Host { _ in Reply(stdout: "downloading...\n{\"progress\":50}\n" + Self.installSucceeded) }
 
         let installation = try await Self.installer(host).install(consent: Self.fullConsent)
 
