@@ -19,6 +19,27 @@ public struct SSHHostServicePairing: Sendable {
         let request = try JSONEncoder().encode(
             HostServiceProtocol.SshPairRequest(deviceName: deviceName, readOnly: readOnly ? true : nil))
         let session = try await execute(HostServiceCommand.sshPair)
+        let (timeout, sleep) = (timeout, sleep)
+        return try await withThrowingTaskGroup(of: PairedDevice.self) { group in
+            group.addTask { try await Self.exchange(request, over: session) }
+            group.addTask {
+                try await sleep(timeout)
+                throw HostServiceBridgeError.pairingTimedOut
+            }
+            do {
+                guard let paired = try await group.next() else { throw HostServiceError.unexpectedResponse }
+                group.cancelAll()
+                return paired
+            } catch {
+                group.cancelAll()
+                // 卡住的 ssh-pair:關掉 exec,讀取端才會結束。
+                await session.close()
+                throw error
+            }
+        }
+    }
+
+    private static func exchange(_ request: Data, over session: any ExecSession) async throws -> PairedDevice {
         var stdout = Data()
         var stderr = Data()
         var exitCode: Int32?

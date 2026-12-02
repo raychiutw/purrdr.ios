@@ -22,7 +22,7 @@ actor BridgedWebSocket: WebSocketSession {
     private var upgradeWaiter: CheckedContinuation<Void, any Error>?
     /// 還沒交出去的訊息與等訊息的呼叫端。
     private var inbox: [WebSocketMessage] = []
-    private var receivers: [CheckedContinuation<WebSocketMessage, any Error>] = []
+    private var receivers: [(id: UUID, continuation: CheckedContinuation<WebSocketMessage, any Error>)] = []
     private var pongWaiters: [CheckedContinuation<Void, any Error>] = []
     /// 分段訊息(continuation)組到一半的內容。
     private var fragments: Data?
@@ -80,7 +80,21 @@ actor BridgedWebSocket: WebSocketSession {
     func receive() async throws -> WebSocketMessage {
         if !inbox.isEmpty { return inbox.removeFirst() }
         if case .ended = phase { return .closed(code: nil) }
-        return try await withCheckedThrowingContinuation { receivers.append($0) }
+        let receiverID = UUID()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                if Task.isCancelled { return continuation.resume(throwing: CancellationError()) }
+                receivers.append((receiverID, continuation))
+            }
+        } onCancel: {
+            Task { await self.cancelReceive(receiverID) }
+        }
+    }
+
+    /// 取消的 receive 不再等，之後到的訊息留給下一個 receive。
+    private func cancelReceive(_ receiverID: UUID) {
+        guard let index = receivers.firstIndex(where: { $0.id == receiverID }) else { return }
+        receivers.remove(at: index).continuation.resume(throwing: CancellationError())
     }
 
     func sendPing() async throws {
@@ -206,7 +220,7 @@ actor BridgedWebSocket: WebSocketSession {
         if receivers.isEmpty {
             inbox.append(message)
         } else {
-            receivers.removeFirst().resume(returning: message)
+            receivers.removeFirst().continuation.resume(returning: message)
         }
     }
 
@@ -215,7 +229,7 @@ actor BridgedWebSocket: WebSocketSession {
         phase = .ended
         let waiting = receivers
         receivers = []
-        for receiver in waiting { receiver.resume(returning: .closed(code: nil)) }
+        for receiver in waiting { receiver.continuation.resume(returning: .closed(code: nil)) }
         let pongs = pongWaiters
         pongWaiters = []
         for waiter in pongs { waiter.resume(throwing: HostServiceError.connectionLost) }
