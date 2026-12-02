@@ -7,6 +7,12 @@ public struct ConversationReplica: Sendable, Equatable, Codable {
         public var id: String
         public var seq: Int
         public var message: String
+
+        public init(id: String, seq: Int, message: String) {
+            self.id = id
+            self.seq = seq
+            self.message = message
+        }
     }
 
     /// 某個列寬與字級下量過的列高。

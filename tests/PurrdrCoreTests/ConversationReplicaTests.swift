@@ -160,7 +160,7 @@ struct ConversationReplicaTests {
     func persistentMismatchThrows() async throws {
         let reader = ScriptedReader([
             result(journal: "J2", events: [event(9, "x")]),
-            result(journal: "J2", events: [event(9, "x")])
+            result(host: "H9", journal: "J3", events: [event(1, "y")])
         ])
         let store = MemoryStore()
         store.save(ConversationReplica(hostId: "H1", journalId: "J1", lastSeq: 1, entries: [.init(id: "a", seq: 1, message: message("a"))]), scope: "host-a", chatKey: "c1")
