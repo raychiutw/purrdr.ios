@@ -50,14 +50,14 @@ public struct SSHPushTestNotifier: Sendable {
         switch result.exitCode {
         case 0:
             let output = result.stdoutText.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard let status = Int(output) else { throw PushTestNotificationError.failed(output) }
+            guard let status = Int(output) else { throw PushTestNotificationError.unexpectedOutput(output) }
             if (200..<300).contains(status) { return }
             throw PushTestNotificationError(statusCode: status)
         case 66: throw PushTestNotificationError.notPaired
         case 69: throw PushTestNotificationError.curlMissing
         case 70: throw PushTestNotificationError.backendUnreachable(stderr)
         case 124: throw HostCommandError.deadlineExceeded
-        default: throw PushTestNotificationError.failed(stderr)
+        default: throw PushTestNotificationError.scriptFailed(exitCode: Int(result.exitCode), stderr: stderr)
         }
     }
 

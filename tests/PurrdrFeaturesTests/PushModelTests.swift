@@ -4,6 +4,7 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrFeatures
 import PurrdrTestSupport
+import Synchronization
 import Testing
 
 /// 推播開關(行為規格 F14、ADR-0004):權限只在打開時請求、要有 Purrdr Plus、經 SSH 安裝外掛並建立推播配對，
@@ -720,6 +721,33 @@ struct PushModelTests {
         #expect(!message.text.isEmpty)
     }
 
+    @Test("測試通知：失敗時底層原因記進診斷事件，畫面訊息不變(#815)")
+    func testNotificationFailureIsRecordedInDiagnostics() async throws {
+        platform.status = .authorized
+        backend.on("POST", "/v1/members/me/push-pairings", .json(201, #"{"registered":true}"#))
+        let service = service()
+        service.testNotifications = TestSender(failure: HostCommandError.deadlineExceeded, sent: Recorder())
+        let model = model(service)
+        let recordedEvents = Mutex<[DiagnosticEvent]>([])
+        let events = DiagnosticEvents(sink: nil, isEnabled: { false }, console: { event in recordedEvents.withLock { $0.append(event) } })
+        model.diagnosticEvents = events
+        await turnOn(model)
+
+        await model.sendTestNotification()
+        await events.flush()
+
+        guard case .pushTest(let reason, _, _)? = recordedEvents.withLock({ $0.first }) else {
+            Issue.record("預期記下 pushTest 事件")
+            return
+        }
+        #expect(reason == "deadline_exceeded")
+        guard case .failed(let message) = model.testNotification else {
+            Issue.record("預期失敗,實際 \(model.testNotification)")
+            return
+        }
+        #expect(message.text == PushModel.describeTestFailure(HostCommandError.deadlineExceeded))
+    }
+
     struct InternalDetail: Error, LocalizedError {
         var errorDescription: String? { "SQLITE_CONSTRAINT: foreign key mismatch at 0x7fff" }
     }
@@ -755,7 +783,7 @@ struct PushModelTests {
         platform.status = .authorized
         backend.on("POST", "/v1/members/me/push-pairings", .json(201, #"{"registered":true}"#), .json(201, #"{"registered":true}"#))
 
-        await service().refreshRegistrations()
+        await service().reconcile()
 
         let hashes = backend.requests(to: "/v1/members/me/push-pairings").compactMap { $0.json?["keyHash"] as? String }
         #expect(Set(hashes) == [Self.studioHash, Self.linuxHash])
@@ -769,7 +797,7 @@ struct PushModelTests {
         store.setRegisteredToken(Self.tokenHex, forKeyHash: Self.studioHash)
         platform.status = .authorized
 
-        await service().refreshRegistrations()
+        await service().reconcile()
 
         #expect(backend.requests(to: "/v1/members/me/push-pairings").isEmpty)
         #expect(platform.authorizationRequests == 0)
@@ -784,7 +812,7 @@ struct PushModelTests {
             "POST", "/v1/members/me/push-pairings",
             .json(201, #"{"registered":true}"#), .json(500, #"{"error":{"code":"internal","message":"x"}}"#))
 
-        await service().refreshRegistrations()
+        await service().reconcile()
 
         let firstHash = try #require(backend.requests(to: "/v1/members/me/push-pairings").first?.json?["keyHash"] as? String)
         #expect(store.registeredTokens == [firstHash: Self.tokenHex])
@@ -836,7 +864,7 @@ struct PushModelTests {
 
     @Test("沒有任何配對時啟動不取 token、不請求權限")
     func noPairingsAtLaunch() async {
-        await service().refreshRegistrations()
+        await service().reconcile()
 
         #expect(platform.tokenRequests == 0)
         #expect(platform.authorizationRequests == 0)
@@ -918,7 +946,7 @@ struct PushModelTests {
         backend.on("POST", "/v1/members/me/push-pairings", .json(201, #"{"registered":true}"#))
 
         let model = model(service(), installer: FakePushPluginHost().installer(deviceID: Self.deviceID))
-        await service().refreshRegistrations()
+        await service().reconcile()
 
         #expect(model.kinds == [.blocked])
         let request = try #require(backend.requests(to: "/v1/members/me/push-pairings").first)
@@ -933,7 +961,7 @@ struct PushModelTests {
         platform.status = .authorized
         backend.on("POST", "/v1/members/me/push-pairings", .json(201, #"{"registered":true}"#))
 
-        await service().refreshRegistrations()
+        await service().reconcile()
 
         let request = try #require(backend.requests(to: "/v1/members/me/push-pairings").first)
         #expect(request.json?["kinds"] as? [String] == ["blocked", "done"])

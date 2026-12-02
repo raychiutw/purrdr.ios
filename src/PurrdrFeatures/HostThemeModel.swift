@@ -15,7 +15,7 @@ public final class HostThemeModel {
     public enum State: Equatable {
         case off
         case checking
-        case confirming(user: String)
+        case confirming(user: String?)
         case installing
         case on
         case turningOff
@@ -33,13 +33,13 @@ public final class HostThemeModel {
     /// 上次讀到的 `config.toml` 版本(下次讀取沒變就不傳內容)。
     @ObservationIgnored private var configVersion: HostFileVersion?
 
-    private let host: HostThemeHost
+    private let host: any HostThemeProviding
     private let hostID: String
     private let consent: any HostWriteConsentStore
     private let sleep: Sleep
     private var feature: String { HostThemeHost.feature.id }
 
-    public init(host: HostThemeHost, hostID: String, consent: any HostWriteConsentStore,
+    public init(host: any HostThemeProviding, hostID: String, consent: any HostWriteConsentStore,
                 sleep: @escaping Sleep = Sleeping.task) {
         self.host = host
         self.hostID = hostID
