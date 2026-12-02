@@ -58,6 +58,23 @@ struct ConversationOfflineReadingTests {
         #expect(setup.model.searchResults.map(\.messageID) == ["m1"])
     }
 
+    @Test("點搜尋命中:清掉搜尋、要求捲到那一列並標示;找不到的訊息不動")
+    func revealRequestsScrollAndHighlight() async throws {
+        let setup = try Self.offlineSetup([("m1", "Fixed the Login bug"), ("m2", "other")])
+        await Self.pollOffline(setup)
+        setup.model.searchQuery = "login"
+
+        setup.model.reveal(messageID: "m1")
+
+        #expect(setup.model.searchQuery.isEmpty)
+        let request = try #require(setup.model.revealRequest)
+        #expect(setup.model.highlightedRowID == request.rowID)
+        #expect(setup.model.items.contains { $0.id.hasPrefix("m1") })
+
+        setup.model.reveal(messageID: "nope")
+        #expect(setup.model.revealRequest == request)
+    }
+
     @Test("連上後清掉離線時間")
     func reconnectClearsUpdatedAt() async throws {
         let setup = try Self.offlineSetup([("m1", "第一則")])

@@ -8,12 +8,12 @@ struct ConversationSearchField: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .modifier(ConversationSearchable(text: $model.searchQuery))
             .overlay {
                 if !model.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    ConversationSearchResults(matches: model.searchResults, query: model.searchQuery)
+                    ConversationSearchResults(matches: model.searchResults, query: model.searchQuery) { model.reveal(messageID: $0) }
                 }
             }
+            .modifier(ConversationSearchable(text: $model.searchQuery))
             .onChange(of: model.searchQuery) { _, _ in model.prepareSearch() }
     }
 }
@@ -33,18 +33,43 @@ private struct ConversationSearchable: ViewModifier {
 private struct ConversationSearchResults: View {
     let matches: [ConversationSearch.Match]
     let query: String
+    let onSelect: (String) -> Void
+    @Environment(\.dismissSearch) private var dismissSearch
 
     var body: some View {
         List(matches) { match in
-            Text(verbatim: match.snippet)
-                .font(.callout)
-                .lineLimit(3)
+            Button {
+                onSelect(match.messageID)
+                dismissSearch()
+            } label: {
+                Text(verbatim: match.snippet)
+                    .font(.callout)
+                    .lineLimit(3)
+                    .multilineTextAlignment(.leading)
+            }
+                .buttonStyle(.plain)
         }
             .accessibilityIdentifier("conversation.searchResults")
             .overlay {
                 if matches.isEmpty {
                     ContentUnavailableView.search(text: query)
                 }
+            }
+    }
+}
+
+/// 搜尋命中後短暫標示那一列(讀 model 的 `highlightedRowID`,變了只重畫標示)。
+struct SearchHighlight: ViewModifier {
+    let model: ConversationModel
+    let rowID: String
+
+    func body(content: Content) -> some View {
+        let isHighlighted = model.highlightedRowID == rowID
+        content
+            .background {
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(Color.accentColor.opacity(isHighlighted ? 0.18 : 0))
+                    .animation(.easeOut(duration: 0.3), value: isHighlighted)
             }
     }
 }

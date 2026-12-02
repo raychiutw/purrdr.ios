@@ -96,6 +96,9 @@ public struct ConversationView: View {
             .modifier(AgentRequestsRunning(requests: model.agentRequests))
             .modifier(ConversationAnnouncement(model: model))
             .modifier(ConversationSearchField(model: model))
+            .onChange(of: model.revealRequest) { _, request in
+                if let request { listHandle.reveal(rowID: request.rowID) }
+            }
     }
 
     private var content: some View {
@@ -237,6 +240,7 @@ public struct ConversationView: View {
             case .item(let item):
                 ConversationItemView(item: item, turnHeader: turnHeader)
                     .environment(\.expansionRowID, row.id)
+                    .modifier(SearchHighlight(model: model, rowID: row.id))
             case .echo(let echo):
                 EchoBubbleView(echo: echo) {
                     Task { await model.retry(echoID: echo.id) }

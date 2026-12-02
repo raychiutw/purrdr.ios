@@ -88,6 +88,35 @@ public final class ConversationModel {
     public var searchQuery = ""
     /// 目前搜尋文字的命中訊息(依對話順序)。
     public var searchResults: [ConversationSearch.Match] { ConversationSearch.matches(query: searchQuery, in: searchableMessages) }
+
+    /// 搜尋命中後要捲到的列;每次都帶新的 `token`,畫面據此捲動。
+    public struct RevealRequest: Equatable, Sendable {
+        public var rowID: String
+        public var token: Int
+    }
+
+    public private(set) var revealRequest: RevealRequest?
+    /// 搜尋命中後短暫標示的列。
+    public private(set) var highlightedRowID: String?
+    /// 標示持續多久。
+    public static let highlightDuration: Duration = .seconds(2)
+    @ObservationIgnored private var revealCount = 0
+    @ObservationIgnored private var highlightTask: Task<Void, Never>?
+
+    /// 點了搜尋命中的訊息:收起搜尋結果、捲到那一列並短暫標示。
+    public func reveal(messageID: String) {
+        searchQuery = ""
+        guard let rowID = timeline.rowID(forMessageID: messageID) else { return }
+        revealCount += 1
+        revealRequest = RevealRequest(rowID: rowID, token: revealCount)
+        highlightedRowID = rowID
+        highlightTask?.cancel()
+        highlightTask = Task { [weak self, sleep] in
+            try? await sleep(Self.highlightDuration)
+            guard !Task.isCancelled else { return }
+            self?.highlightedRowID = nil
+        }
+    }
     public private(set) var banner: Banner?
     public private(set) var older: Older = .reachedStart
     /// 導覽列標題;永不顯示 `w1` 這類 id(R-V10)。

@@ -56,11 +56,14 @@ struct ChatListContent: Equatable {
 final class ChatListHandle {
     var jumpToLatestAction: (() -> Void)?
     var inputBarArrangedAction: (() -> Void)?
+    var revealAction: ((String) -> Void)?
     /// 列表最近量到的可見高度(畫面在空狀態與列表之間切換時補報)。
     var visibleHeight: Double?
 
     func jumpToLatest() { jumpToLatestAction?() }
     func inputBarArranged() { inputBarArrangedAction?() }
+    /// 捲到指定列(搜尋命中)。
+    func reveal(rowID: String) { revealAction?(rowID) }
 }
 
 #if os(iOS)
@@ -100,6 +103,7 @@ struct ChatListView: UIViewControllerRepresentable {
         controller.tracksReadingDrift = tracksReadingDrift
         handle.jumpToLatestAction = { [weak controller] in controller?.jumpToLatest() }
         handle.inputBarArrangedAction = { [weak controller] in controller?.inputBarArranged() }
+        handle.revealAction = { [weak controller] in controller?.reveal(rowID: $0) }
         model.onTimelineUpdate = { [weak controller] update in controller?.receive(update) }
         return controller
     }
@@ -501,6 +505,13 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     /// 「跳到最新」鈕。下拉重新整理後不跳:由決策者依 `.refreshed` 維持原位。
     func jumpToLatest() {
         decider.receive(.jumpToLatest(lastRowID: content.ids.last ?? ""))
+        reportFollowing()
+        scheduleFlush(after: 0)
+    }
+
+    /// 搜尋命中:捲到那一列,並停止跟隨最新。
+    func reveal(rowID: String) {
+        decider.receive(.revealRow(id: rowID))
         reportFollowing()
         scheduleFlush(after: 0)
     }
