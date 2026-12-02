@@ -65,6 +65,131 @@ struct HTTPSHostUsageTests {
         await #expect(throws: expected) { try await connection.codexUsage() }
     }
 
+    // MARK: - 方案用量走 API(0.19.0,ADR-0023)
+
+    @Test("手動重新整理:Claude 與 Codex 帶 refresh:true;自動查詢不帶欄位", arguments: ["usage.claude", "usage.codex"])
+    func manualRefreshSendsRefresh(type: String) async throws {
+        let service = try await Self.start(version: "0.19.0")
+        defer { Task { await service.stop() } }
+        let connection = Self.connection(service)
+
+        if type == "usage.claude" {
+            _ = try await connection.claudeUsage()
+            _ = try await connection.claudeUsage(refresh: true)
+        } else {
+            _ = try await connection.codexUsage()
+            _ = try await connection.codexUsage(refresh: true)
+        }
+
+        let sent = service.messages(ofType: type)
+        #expect(sent.count == 2)
+        #expect(sent[0]["refresh"] == nil)
+        #expect(sent[1]["refresh"] as? Bool == true)
+    }
+
+    @Test("0.19.0 以前的主機不認得 refresh:手動重新整理也不送這個欄位")
+    func oldHostGetsNoRefreshField() async throws {
+        let service = try await Self.start(version: "0.18.2")
+        defer { Task { await service.stop() } }
+
+        _ = try await Self.connection(service).claudeUsage(refresh: true)
+
+        #expect(try #require(service.messages(ofType: "usage.claude").first)["refresh"] == nil)
+    }
+
+    @Test("Claude 方案用量帶帳號與 stale")
+    func claudeUsageAccountAndStale() async throws {
+        let reply = #"{"type":"usage.claude.result","installed":true,"captured_at":"2026-12-01T03:00:00Z","periods":[{"kind":"week","used_percentage":41.0}],"account_email":"user@example.com","account_workspace":"Example Team","stale":true}"#
+        let service = try await Self.start(["usage.claude": [reply]], version: "0.19.0")
+        defer { Task { await service.stop() } }
+
+        let usage = try await Self.connection(service).claudeUsage()
+
+        #expect(usage.accountEmail == "user@example.com")
+        #expect(usage.accountWorkspace == "Example Team")
+        #expect(usage.stale == true)
+    }
+
+    @Test("Antigravity 方案用量:送 usage.antigravity,回四個週期的群組")
+    func antigravityUsage() async throws {
+        let service = try await Self.start(version: "0.19.0")
+        defer { Task { await service.stop() } }
+
+        let usage = try await Self.connection(service).antigravityUsage()
+
+        #expect(usage.periods.map(\.group) == [.gemini, .gemini, .thirdParty])
+        #expect(usage.model == "Gemini 4 Argon (Medium)")
+        #expect(service.messages(ofType: "usage.antigravity").count == 1)
+    }
+
+    @Test("Antigravity 方案用量需要主機服務 0.19.0")
+    func antigravityUsageNeedsNewHost() async throws {
+        let service = try await Self.start(version: "0.18.2")
+        defer { Task { await service.stop() } }
+        let connection = Self.connection(service)
+
+        await #expect(throws: HostServiceError.hostServiceUpdateRequired(.planUsageAPI, installedVersion: "0.18.2")) {
+            try await connection.antigravityUsage()
+        }
+        #expect(service.messages(ofType: "usage.antigravity").isEmpty)
+    }
+
+    @Test("Claude 方案用量的新錯誤碼各換成專屬錯誤", arguments: [
+        ("claude_cli_not_found", PlanUsageError.claudeCLINotFound),
+        ("claude_not_signed_in", .claudeNotSignedIn),
+        ("claude_usage_failed", .claudeUsageFailed("failed")),
+    ])
+    func claudeUsageErrors(code: String, expected: PlanUsageError) async throws {
+        let service = try await Self.start(["usage.claude": [Self.errorReply(code)]], version: "0.19.0")
+        defer { Task { await service.stop() } }
+        let connection = Self.connection(service)
+
+        await #expect(throws: expected) { try await connection.claudeUsage() }
+    }
+
+    @Test("Antigravity 包裝的狀態、安裝、還原各送對應訊息")
+    func antigravityUsageSetup() async throws {
+        let service = try await Self.start(version: "0.19.0")
+        defer { Task { await service.stop() } }
+        let connection = Self.connection(service)
+
+        let status = try await connection.antigravityUsageStatus()
+        let installed = try await connection.installAntigravityUsage()
+        let removed = try await connection.removeAntigravityUsage()
+
+        #expect(status == AntigravityUsageSetupStatus(wrapperActive: true, antigravityFound: true, supported: true))
+        #expect(installed.wrapperActive)
+        #expect(removed.antigravityFound)
+        for type in ["antigravity_usage.status", "antigravity_usage.install", "antigravity_usage.remove"] {
+            #expect(service.messages(ofType: type).count == 1, "\(type)")
+        }
+    }
+
+    @Test("Antigravity 安裝的錯誤碼各換成專屬錯誤", arguments: [
+        ("antigravity_not_found", PlanUsageError.antigravityNotFound),
+        ("antigravity_settings_not_json", .antigravitySettingsNotJSON),
+        ("antigravity_unsupported", .antigravityUnsupported),
+        ("host_write_failed", .hostWriteFailed("failed")),
+    ])
+    func antigravityInstallErrors(code: String, expected: PlanUsageError) async throws {
+        let service = try await Self.start(["antigravity_usage.install": [Self.errorReply(code)]], version: "0.19.0")
+        defer { Task { await service.stop() } }
+        let connection = Self.connection(service)
+
+        await #expect(throws: expected) { try await connection.installAntigravityUsage() }
+    }
+
+    @Test("唯讀裝置:Antigravity 包裝的狀態可讀,安裝與還原被拒")
+    func readOnlyDeviceCannotInstallAntigravity() async throws {
+        let service = try await Self.start(version: "0.19.0", readOnly: true)
+        defer { Task { await service.stop() } }
+        let connection = Self.connection(service)
+
+        _ = try await connection.antigravityUsageStatus()
+        await #expect(throws: HostServiceError.readOnlyDevice) { try await connection.installAntigravityUsage() }
+        await #expect(throws: HostServiceError.readOnlyDevice) { try await connection.removeAntigravityUsage() }
+    }
+
     // MARK: - session context
 
     @Test("session context:送 session_ids,回各 session 的用量")

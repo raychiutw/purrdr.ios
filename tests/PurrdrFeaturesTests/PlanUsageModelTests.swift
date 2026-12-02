@@ -184,6 +184,22 @@ struct PlanUsageModelTests {
         #expect(model.rows.count == 2)
     }
 
+    @Test("打開用一般讀取、下拉用手動讀取(主機服務一律查,不受 5 分鐘限制)")
+    func pullToRefreshReadsManually() async {
+        let reads = ReadLog()
+        let source = PlanUsageSource(
+            cost: .transfer, readManually: { await reads.record("manual") }, read: { await reads.record("auto") })
+        let model = PlanUsageModel(
+            hosts: Self.bothHosts, fallback: Self.mac, store: InMemoryPlanUsageSelectionStore(), now: { Self.now },
+            sleep: StepSleeper().sleep, defaults: Self.remainingDefaults()) { _, _ in source }
+
+        model.appeared()
+        await model.untilIdle()
+        await model.refresh()
+
+        #expect(await reads.entries == ["auto", "manual"])
+    }
+
     @Test("下拉重新整理：再查一次，拿到最新數字")
     func pullToRefreshQueriesAgain() async throws {
         grantClaudeUsage()
@@ -626,6 +642,16 @@ actor StepSleeper {
 }
 #endif
 
+/// 記下方案用量來源被哪種方式讀過。
+actor ReadLog {
+    private(set) var entries: [String] = []
+
+    func record(_ kind: String) -> PlanUsage? {
+        entries.append(kind)
+        return nil
+    }
+}
+
 /// 方案用量的顯示規則(純函式，不需要主機;沿用原本 Claude 用量的規則)。
 @Suite("方案用量顯示")
 struct PlanUsagePresentationTests {
@@ -656,6 +682,18 @@ struct PlanUsagePresentationTests {
     func hidesPeriodsPastReset() {
         let rows = PlanUsagePresentation.rows(for: Self.usage(fiveHourResets: 1_738_399_000), showing: .remaining, now: Self.now)
         #expect(rows.map(\.period) == [.week])
+    }
+
+    @Test("showsReset:已過重置時間的週期照列、標已重置、比例歸零")
+    func marksPeriodsPastReset() {
+        let usage = Self.usage(fiveHourUsed: 80, fiveHourResets: 1_738_399_000)
+
+        let rows = PlanUsagePresentation.rows(for: usage, showing: .used, now: Self.now, showsReset: true)
+
+        #expect(rows.map(\.period) == [.fiveHour, .week])
+        #expect(rows[0].hasReset)
+        #expect(rows[0].percent == 0)
+        #expect(!rows[1].hasReset)
     }
 
     @Test("擷取超過 10 分鐘才註明「截至」")
