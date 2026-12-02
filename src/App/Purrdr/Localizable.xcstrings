@@ -18366,6 +18366,237 @@
           }
         }
       }
+    },
+    "Event Log" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "事件日誌"
+          }
+        }
+      }
+    },
+    "Space Used" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已使用空間"
+          }
+        }
+      }
+    },
+    "%@ of %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@／%2$@"
+          }
+        }
+      }
+    },
+    "Keep For" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存期限"
+          }
+        }
+      }
+    },
+    "90 Days" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "90 天"
+          }
+        }
+      }
+    },
+    "Forever" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "永久"
+          }
+        }
+      }
+    },
+    "Clear Event Log…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除事件日誌…"
+          }
+        }
+      }
+    },
+    "Claude Code Hook" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code hook"
+          }
+        }
+      }
+    },
+    "This device is paired read-only, so it can’t change the event log or the Claude Code hook." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台裝置以唯讀方式配對，所以不能更改事件日誌或 Claude Code hook。"
+          }
+        }
+      }
+    },
+    "Clear the Event Log?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要清除事件日誌嗎？"
+          }
+        }
+      }
+    },
+    "Turn Off the Event Log?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要關閉事件日誌嗎？"
+          }
+        }
+      }
+    },
+    "Turn Off the Claude Code Hook?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要關閉 Claude Code hook 嗎？"
+          }
+        }
+      }
+    },
+    "Everything the host saved in the event log is deleted. Your agents aren’t affected." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機保存在事件日誌裡的內容會全部刪除。你的 Agent 不受影響。"
+          }
+        }
+      }
+    },
+    "The host stops saving the event log and deletes what it saved. Your agents aren’t affected." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機會停止保存事件日誌，並刪除已保存的內容。你的 Agent 不受影響。"
+          }
+        }
+      }
+    },
+    "Purrdr stops getting live replies and approval requests from Claude Code. Your own Claude Code settings aren’t changed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 不再收到 Claude Code 的即時回覆與核准請求。你自己的 Claude Code 設定不會被更動。"
+          }
+        }
+      }
+    },
+    "Clear Event Log" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除事件日誌"
+          }
+        }
+      }
+    },
+    "Turn Off Event Log" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉事件日誌"
+          }
+        }
+      }
+    },
+    "Turn Off Hook" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉 hook"
+          }
+        }
+      }
+    },
+    "The event log is turned off." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "事件日誌已關閉。"
+          }
+        }
+      }
+    },
+    "Claude Code isn’t set up on this host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機沒有設定 Claude Code。"
+          }
+        }
+      }
+    },
+    "Claude Code’s settings file couldn’t be changed. Check it on the host, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法修改 Claude Code 的設定檔。請到主機上檢查後再試一次。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

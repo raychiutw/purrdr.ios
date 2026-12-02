@@ -104,6 +104,12 @@ public struct ConversationTimeline: Sendable {
         return rebuild(from: allMessages.filter { seen.insert($0.id).inserted }, cause: .refreshed, prepending: false)
     }
 
+    /// 以新的訊息序列取代全部,原因依內容推斷(串流中的更正:原地更新、沿用列身分,不是「整份重新整理」)。
+    public mutating func replaceAll(_ allMessages: [TranscriptMessage]) -> Update {
+        var seenIDs = Set<String>()
+        return rebuild(from: allMessages.filter { seenIDs.insert($0.id).inserted }, cause: nil, prepending: false)
+    }
+
     /// 捨棄最舊的 `messageCount` 則訊息;留下的列沿用身分。
     public mutating func dropOldest(messageCount: Int) -> Update {
         rebuild(from: Array(messages.dropFirst(max(0, messageCount))), cause: .refreshed, prepending: false)
@@ -156,7 +162,7 @@ public struct ConversationTimeline: Sendable {
 
     // MARK: - 內部
 
-    private mutating func rebuild(from newMessages: [TranscriptMessage], cause: Cause, prepending: Bool) -> Update {
+    private mutating func rebuild(from newMessages: [TranscriptMessage], cause: Cause?, prepending: Bool) -> Update {
         messages = newMessages
         knownMessageIDs = Set(newMessages.map(\.id))
         builtMessageCount += newMessages.count

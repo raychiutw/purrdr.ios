@@ -357,6 +357,9 @@ final class UITestingHostServiceState: Sendable {
 
     private let state: Mutex<(installed: String, autoUpdate: Bool)>
     private let revokedDevices = Mutex<Set<String>>([])
+    /// 事件日誌的保存期限、用量與 hook 狀態(#784):預設保存 30 天、用了 12 MB、hook 已裝。
+    let eventLog = Mutex<(journal: JournalState, hookActive: Bool)>(
+        (JournalState(retention: .days30, usedBytes: 12_582_912, capacityBytes: 2_147_483_648), true))
 
     init(installedVersion: String) {
         state = Mutex((installedVersion, true))
@@ -412,5 +415,40 @@ extension UITestingHostServiceConnection: PairedDevicesManaging {
     func revokePairedDevice(_ id: String) async throws {
         if try await isReadOnlyDevice() { throw HostServiceError.readOnlyDevice }
         hostService.revoke(id)
+    }
+}
+
+/// UI 測試的事件日誌與 hook 管理(#784):記憶體裡的狀態;唯讀權杖的寫入被拒。
+extension UITestingHostServiceConnection: HostLogManaging {
+    func journalState() async throws -> JournalState {
+        hostService.eventLog.withLock { $0.journal }
+    }
+
+    func setJournalRetention(_ retention: JournalRetention) async throws -> JournalState {
+        try await requireWritable()
+        return hostService.eventLog.withLock {
+            $0.journal.retention = retention
+            if retention == .off { $0.journal.usedBytes = 0 }
+            return $0.journal
+        }
+    }
+
+    func clearJournal() async throws -> JournalState {
+        try await requireWritable()
+        return try hostService.eventLog.withLock {
+            guard $0.journal.retention != .off else { throw HostLogError.journalDisabled }
+            $0.journal.usedBytes = 32
+            return $0.journal
+        }
+    }
+
+    func claudeHooksState() async throws -> ClaudeHooksState {
+        ClaudeHooksState(isActive: hostService.eventLog.withLock { $0.hookActive }, claudeFound: true)
+    }
+
+    func removeClaudeHooks() async throws -> ClaudeHooksState {
+        try await requireWritable()
+        hostService.eventLog.withLock { $0.hookActive = false }
+        return ClaudeHooksState(isActive: false, claudeFound: true)
     }
 }
