@@ -10,4 +10,27 @@ public struct ServiceRoutedHostConnection: ForwardingHostConnection {
         base = legacy
         self.hostService = hostService
     }
+
+    public func readSnapshot() async throws -> HostSnapshot { try await hostService.readSnapshot() }
+
+    public func herdrVersion() async throws -> String { try await hostService.herdrVersion() }
+
+    public func subscribeToEvents(_ subscriptions: [EventSubscription]) async throws -> AsyncThrowingStream<HerdrEvent, any Error> {
+        try await hostService.subscribeToEvents(subscriptions)
+    }
+
+    public func beginQuickDisconnectDetection() async {
+        await base.beginQuickDisconnectDetection()
+        await hostService.beginQuickDisconnectDetection()
+    }
+
+    public func endQuickDisconnectDetection() async {
+        await base.endQuickDisconnectDetection()
+        await hostService.endQuickDisconnectDetection()
+    }
+
+    public func disconnect() async {
+        await base.disconnect()
+        await hostService.disconnect()
+    }
 }

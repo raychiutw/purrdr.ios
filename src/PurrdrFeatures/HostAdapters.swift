@@ -173,17 +173,19 @@ enum ChannelCapabilities {
     ///   - files: 主機取檔;`nil` 時經 `channel` 跑 SSH 的取檔腳本。
     ///   - herdr: 具名 session 與安裝位置;Demo 與還沒設定的主機用預設。
     ///   - hostName: 有值才提供測試通知(Demo 主機沒有真的外掛)。
+    ///   - routing: 把舊路徑連線包成改走主機服務的連線(SSH 主機,#754)。
     @MainActor
     static func make(
         channel: any HostChannel, herdr: HerdrInstallation, files: (any HostFileFetching)? = nil, hostName: String?,
-        consent: any HostWriteConsentStore, timings: OperationTimingSink? = nil
+        consent: any HostWriteConsentStore, timings: OperationTimingSink? = nil,
+        routing: ((any HostConnection) -> any HostConnection)? = nil
     ) -> HostCapabilities {
         let hostFiles = HostFiles.longRunning(channel: channel, diagnostics: DiagnosticLog.systemNotice(category: "host-files"))
         let connection = SSHHostConnection(
             channel: channel, herdr: herdr, followDiagnostics: DiagnosticLog.systemNotice(category: "transcript-follow"), timings: timings,
             opensViaFollowChannel: true)
         return HostCapabilities(
-            connection: connection, channel: channel, hostFiles: hostFiles,
+            connection: routing?(connection) ?? connection, channel: channel, hostFiles: hostFiles,
             files: files ?? SSHHostFileFetcher(channel: channel, diagnostics: DiagnosticLog.systemNotice(category: "host-file-fetch")),
             uploads: SSHHostUploader(channel: channel), git: SSHGitChanges(channel: channel),
             folders: SSHNewChatFolders(channel: channel),
@@ -209,6 +211,8 @@ enum ChannelCapabilities {
 final class SSHHostAdapter: HostAdapter {
     private let environment: HostAdapterEnvironment
     private var channels: [UUID: any HostChannel] = [:]
+    /// 列表、事件與主機狀態用的主機服務連線(經 SSH 橋接),每台主機一條,隨通道一起丟掉。
+    private var hostServiceConnections: [UUID: HTTPSHostConnection] = [:]
 
     init(environment: HostAdapterEnvironment) { self.environment = environment }
 
@@ -221,9 +225,27 @@ final class SSHHostAdapter: HostAdapter {
 
     func capabilities(for configuration: HostConfiguration) -> HostCapabilities {
         guard let settings = configuration.ssh else { return Self.blocked(configuration, consent: environment.consent) }
+        let channel = channel(for: configuration, settings: settings)
+        let hostService = hostServiceConnection(for: configuration, channel: channel)
         return ChannelCapabilities.make(
-            channel: channel(for: configuration, settings: settings), herdr: settings.herdr, hostName: configuration.name,
-            consent: environment.consent, timings: environment.operationTimings())
+            channel: channel, herdr: settings.herdr, hostName: configuration.name,
+            consent: environment.consent, timings: environment.operationTimings()
+        ) { ServiceRoutedHostConnection(legacy: $0, hostService: hostService) }
+    }
+
+    /// 經 SSH 橋接連主機服務;權杖由 `ssh-pair` 換取、存 Keychain(ADR-0018)。
+    private func hostServiceConnection(for host: HostConfiguration, channel: any HostChannel) -> HTTPSHostConnection {
+        if let connection = hostServiceConnections[host.id] { return connection }
+        let execute: SSHBridgeHostServiceTransport.Execute = { try await channel.execute($0) }
+        let token = SSHHostServiceDeviceToken(
+            host: host.id, store: environment.hostService.tokens, pairing: SSHHostServicePairing(execute: execute),
+            deviceName: environment.hostService.deviceName)
+        let connection = HTTPSHostConnection(
+            transport: SSHBridgeHostServiceTransport(execute: execute), deviceToken: { try await token.token() })
+        environment.traffic.wire(connection, hostID: host.id)
+        connection.attachTimings(environment.operationTimings())
+        hostServiceConnections[host.id] = connection
+        return connection
     }
 
     /// 還沒重新確認的主機(#572):不開任何連線。
@@ -251,11 +273,16 @@ final class SSHHostAdapter: HostAdapter {
     @discardableResult
     func drop(_ id: UUID) -> Task<Void, Never>? {
         guard let channel = channels.removeValue(forKey: id) else { return nil }
-        return Task { await channel.disconnect() }
+        let hostService = hostServiceConnections.removeValue(forKey: id)
+        return Task {
+            await hostService?.disconnect()
+            await channel.disconnect()
+        }
     }
 
     func disconnectors() -> [@Sendable () async -> Void] {
         channels.values.map { channel in { await channel.disconnect() } }
+            + hostServiceConnections.values.map { connection in { await connection.disconnect() } }
     }
 
     func prewarmers() -> [@Sendable () async -> Void] {
