@@ -447,7 +447,7 @@ public actor HTTPSHostConnection: HostConnection {
             .directoryNotFound, .directoryNotAllowed, .directoryUnreadable: HostServiceError.unexpectedResponse
         // 0.18 新增、這個版本還沒對應操作的碼:當成讀不懂的回應。
         case .claudeCliNotFound, .claudeNotSignedIn, .claudeUsageFailed, .antigravityNotFound, .antigravitySettingsNotJson, .antigravityUnsupported,
-            .requestInterrupted, .journalDisabled, .agentRequestUnknown: HostServiceError.unexpectedResponse
+            .requestInterrupted, .journalDisabled, .agentRequestUnknown, .agentRequestTerminalOnly: HostServiceError.unexpectedResponse
         // 啟動 Agent(#795):清單外的參數、主機關閉了略過權限。
         case .agentArgumentNotAllowed: HostServiceError.agentArgumentNotAllowed
         case .bypassPermissionsDisabled: HostServiceError.bypassPermissionsDisabled
