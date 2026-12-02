@@ -67,21 +67,67 @@ public struct PushRoundResult: Sendable, Equatable {
 
 /// 推播對帳器:期望狀態進、請求出;沒送成的下一輪自然再算出來。
 public enum PushReconciler {
+    /// 撤銷最前(並讓被撤銷的配對這輪不註冊),接著註冊或補名,最後活動權杖。
     public static func plan(desired: PushDesiredState, observed: PushObservedState) -> [PushRequest] {
-        []
+        var requests: [PushRequest] = []
+        var revoked: Set<String> = []
+        for keyHash in desired.revocations where revoked.insert(keyHash).inserted {
+            requests.append(.revoke(keyHash: keyHash))
+        }
+        if let deviceToken = desired.deviceToken {
+            for pairing in desired.pairings where !revoked.contains(pairing.keyHash) {
+                guard observed.registeredTokens[pairing.keyHash] == deviceToken else {
+                    requests.append(.register(
+                        keyHash: pairing.keyHash, deviceToken: deviceToken, kinds: pairing.kinds, profile: pairing.profile.flatMap { $0.isEmpty ? nil : $0 }))
+                    continue
+                }
+                guard let profile = pairing.profile, !profile.isEmpty else { continue }
+                if let known = observed.backendProfiles[pairing.keyHash], profile.matches(name: known.name, icon: known.icon) { continue }
+                requests.append(.updateProfile(keyHash: pairing.keyHash, profile: profile))
+            }
+        }
+        if let activityToken = desired.activityToken, observed.registeredActivityToken != activityToken {
+            requests.append(.registerActivityToken(activityToken))
+        }
+        return requests
     }
 
     /// 依序送出 `plan` 的請求。單一失敗不擋其他請求;登入失效就停。
     public static func run(
         desired: PushDesiredState, observed: PushObservedState, send: (PushRequest) async throws -> Void
     ) async -> PushRoundResult {
-        PushRoundResult(applied: [], failed: [], signedOut: false)
+        var result = PushRoundResult(applied: [], failed: [], signedOut: false)
+        for request in plan(desired: desired, observed: observed) {
+            do {
+                try await send(request)
+                result.applied.append(request)
+            } catch BackendError.signedOut {
+                result.signedOut = true
+                return result
+            } catch {
+                result.failed.append(request)
+            }
+        }
+        return result
     }
 }
 
 extension PushObservedState {
     /// 請求送成功後的已知狀態。
     public func applying(_ request: PushRequest) -> PushObservedState {
-        self
+        var next = self
+        switch request {
+        case .register(let keyHash, let deviceToken, _, let profile):
+            next.registeredTokens[keyHash] = deviceToken
+            if let profile { next.backendProfiles[keyHash] = profile }
+        case .updateProfile(let keyHash, let profile):
+            next.backendProfiles[keyHash] = profile
+        case .revoke(let keyHash):
+            next.registeredTokens[keyHash] = nil
+            next.backendProfiles[keyHash] = nil
+        case .registerActivityToken(let token):
+            next.registeredActivityToken = token
+        }
+        return next
     }
 }
