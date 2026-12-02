@@ -211,6 +211,7 @@ public final class HostsModel {
     package init(
         store: any HostStore, demoChannel: any HostChannel, demoFiles: any HostFileFetching = UnsupportedHostFileFetcher(),
         demoCompanions: [DemoCompanionHost] = [], demoReset: (@Sendable () async -> Void)? = nil,
+        demoHostService: (any HostServiceTransport)? = nil,
         conversationCache: any ConversationCache = InMemoryConversationCache(),
         preferences: any HostChatPreferencesStore = InMemoryHostChatPreferencesStore(),
         hostIcons: any HostIconStore = InMemoryHostIconStore(),
@@ -274,7 +275,7 @@ public final class HostsModel {
             consent: hostConsent, operationTimings: { [weak self] in self?.operationTimings })
         connections = HostConnectionManager(
             environment: environment, demoChannel: demoChannel, demoFiles: demoFiles, demoConsent: demoConsent, agentList: agentList,
-            pushService: pushService, diagnostics: diagnostics)
+            pushService: pushService, diagnostics: diagnostics, demoHostService: demoHostService)
         self.offlineQueues.client = { [weak self] host in self?.member(for: host).client }
         memberEnvironment = HostMemberEnvironment(
             roster: roster, offlineQueues: self.offlineQueues, agentList: agentList,

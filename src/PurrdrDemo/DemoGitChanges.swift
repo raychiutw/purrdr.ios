@@ -81,7 +81,7 @@ enum DemoGitChanges {
         }
     }
 
-    private static func isInRepository(_ cwd: String) -> Bool {
+    static func isInRepository(_ cwd: String) -> Bool {
         cwd == repository || cwd.hasPrefix(repository + "/")
     }
 }

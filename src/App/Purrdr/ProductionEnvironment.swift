@@ -85,7 +85,8 @@ enum ProductionEnvironment {
                         // 主機寫入的同意(Claude 方案用量等):真主機存在 UserDefaults;Demo 主機的只在記憶體。
                         hostConsent: UserDefaultsHostWriteConsentStore(), demoConsent: InMemoryHostWriteConsentStore()),
                     demo: HostsDemo(
-                        channel: demo, files: DemoHostFileFetcher(), companions: DemoCompanions.make(demo), reset: { await demo.resetSession() }),
+                        channel: demo, files: DemoHostFileFetcher(), companions: DemoCompanions.make(demo), reset: { await demo.resetSession() },
+                        hostService: DemoHostServiceTransport(host: demo)),
                     connectivity: HostsConnectivity(
                         credentials: credentials,
                         // 裝置名稱只帶裝置種類(同公鑰註解),顯示在主機的裝置列表。

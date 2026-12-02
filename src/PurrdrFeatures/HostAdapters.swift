@@ -473,19 +473,40 @@ final class DemoHostAdapter {
     private let demoChannel: any HostChannel
     private let demoFiles: any HostFileFetching
     private let consent: any HostWriteConsentStore
+    /// Demo 主機的主機服務傳輸(#775);`nil`(測試、舊組合)時 Demo 只走通道。
+    private let hostServiceTransport: (any HostServiceTransport)?
+    private var hostServiceConnection: HTTPSHostConnection?
 
-    init(channel: any HostChannel, files: any HostFileFetching, consent: any HostWriteConsentStore) {
+    init(
+        channel: any HostChannel, files: any HostFileFetching, consent: any HostWriteConsentStore,
+        hostServiceTransport: (any HostServiceTransport)? = nil
+    ) {
         demoChannel = channel
         demoFiles = files
         self.consent = consent
+        self.hostServiceTransport = hostServiceTransport
     }
 
     var channel: any HostChannel { demoChannel }
 
     /// Demo 主機:自己的取檔,沒有真的測試通知。
     func demoHostCapabilities() -> HostCapabilities {
-        ChannelCapabilities.make(channel: demoChannel, herdr: HerdrInstallation(), files: demoFiles, hostName: nil, consent: consent)
-            .markingDemo()
+        guard let hostServiceTransport else {
+            return ChannelCapabilities.make(channel: demoChannel, herdr: HerdrInstallation(), files: demoFiles, hostName: nil, consent: consent)
+                .markingDemo()
+        }
+        let connection = hostServiceConnection ?? HTTPSHostConnection(transport: hostServiceTransport, deviceToken: { "demo-device-token" })
+        hostServiceConnection = connection
+        // 列表、事件、聊天、Pane 終端機、取檔與 git 經主機服務協定;上傳與主題仍走 Demo 通道。
+        let hostFiles = HostFiles.longRunning(channel: demoChannel, diagnostics: DiagnosticLog.systemNotice(category: "host-files"))
+        let backed = HostServiceBackedCapabilities(
+            files: connection, uploads: SSHHostUploader(channel: demoChannel), git: connection,
+            theme: HostThemeHost(channel: demoChannel, files: hostFiles))
+        return ChannelCapabilities.make(
+            channel: demoChannel, herdr: HerdrInstallation(), hostName: nil, consent: consent,
+            routing: { ChatRoutedHostConnection(base: ServiceRoutedHostConnection(legacy: $0, hostService: connection), chat: connection) },
+            hostService: backed
+        ).markingDemo()
     }
 
     /// 示範主機(Studio Mac、Build Box):各自的通道。

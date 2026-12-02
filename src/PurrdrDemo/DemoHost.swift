@@ -228,6 +228,25 @@ public actor DemoHost: HostChannel {
         ])
     }
 
+    /// 主機服務傳輸(#775)連線前的檢查:Tailscale check 驗證、斷網情境。
+    func ensureReachable() async throws {
+        try await passTailscaleCheck()
+        try await failIfOffline()
+    }
+
+    /// 主機服務傳輸(#775)讀對話紀錄:帶上送出 prompt 後接上的行，並套用情境(`sessionID` 有值表示正在定位那個 session)。
+    func transcriptSessions(locating sessionID: String? = nil) async throws -> [DemoTranscripts.Session] {
+        try await ensureReachable()
+        if sessionID != nil {
+            scheduleOfflineIfDue()
+            scheduleNeedsYouLaterIfDue()
+            if scenario == .transcriptPending { try await Task.sleep(for: .seconds(60 * 60)) }
+        }
+        writeLargeOutputIfDue(startsTimer: sessionID == DemoTranscripts.ledger.sessionID)
+        if needsYouLaterFired, case .needsYouWithStatusBanner = scenario { throw TranscriptReadError.unreadable }
+        return transcripts.map { $0.appending(appended[$0.sessionID] ?? []) }
+    }
+
     /// `herdr plugin list／install／uninstall`:Demo 只認推播外掛。
     private func herdrPluginResponse(to command: String) -> Data? {
         if command.contains(" plugin list --plugin ") {
@@ -444,10 +463,15 @@ public actor DemoHost: HostChannel {
     }
 
     private func writeLargeOutputIfDue(_ command: String) {
+        let ledger = DemoTranscripts.ledger
+        writeLargeOutputIfDue(startsTimer: command == ledger.locateCommand || ledger.isOpenCommand(command))
+    }
+
+    /// `startsTimer`:這次讀取是在定位 ledger(第一次定位才排定時間)。
+    private func writeLargeOutputIfDue(startsTimer: Bool) {
         guard !largeOutputWritten, let delay = burstDelay else { return }
         let ledger = DemoTranscripts.ledger
-        if largeOutputAt == nil,
-           command == ledger.locateCommand || ledger.isOpenCommand(command) {
+        if largeOutputAt == nil, startsTimer {
             largeOutputAt = now() + delay
             return
         }

@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrCore
 import PurrdrHTTPS
+import PurrdrSSH
 
 /// Demo 的主機服務傳輸 adapter(#775):對 app 說主機服務協定，不連網。
 ///
@@ -13,7 +14,8 @@ public struct DemoHostServiceTransport: HostServiceTransport {
     }
 
     public func open(bearerToken: String) async throws -> any WebSocketSession {
-        DemoHostServiceSession(host: host)
+        try await host.ensureReachable()
+        return DemoHostServiceSession(host: host)
     }
 }
 
@@ -21,16 +23,26 @@ public struct DemoHostServiceTransport: HostServiceTransport {
 actor DemoHostServiceSession: WebSocketSession {
     private static let hostServiceVersion = "0.19.0"
     private static let homeDirectory = "/Users/demo"
+    /// 追蹤對話紀錄的檢查間隔(主機服務是檔案變動就推送)。
+    private static let followInterval: Duration = .milliseconds(150)
 
     private let host: DemoHost
     private nonisolated let inbox: AsyncStream<WebSocketMessage>
     private let outbox: AsyncStream<WebSocketMessage>.Continuation
     private var eventStreams: [String: EventStream] = [:]
+    private var transcriptFollows: [String: Task<Void, Never>] = [:]
+    private var terminals: [String: Terminal] = [:]
     private var isClosed = false
 
     /// 開著的事件訂閱:herdr 的訂閱通道與轉送它的工作。
     private struct EventStream {
         var bridge: any ExecSession
+        var forwarding: Task<Void, Never>
+    }
+
+    /// 開著的 Pane 終端機(串流識別碼是開啟請求的識別碼):Demo 的 shell 與轉送它輸出的工作。
+    private struct Terminal {
+        var control: any ExecSession
         var forwarding: Task<Void, Never>
     }
 
@@ -61,7 +73,14 @@ actor DemoHostServiceSession: WebSocketSession {
             stream.forwarding.cancel()
             await stream.bridge.close()
         }
+        for follow in transcriptFollows.values { follow.cancel() }
+        for terminal in terminals.values {
+            terminal.forwarding.cancel()
+            await terminal.control.close()
+        }
         eventStreams = [:]
+        transcriptFollows = [:]
+        terminals = [:]
         outbox.yield(.closed(code: 1000))
         outbox.finish()
     }
@@ -89,10 +108,51 @@ actor DemoHostServiceSession: WebSocketSession {
             await answer(request.requestId, method: "agent.prompt", params: ["target": request.paneId, "text": request.text]) { _ in
                 .agentPromptResult(.init(requestId: request.requestId))
             }
+        case .paneRead(let request):
+            let format = request.format == .ansi ? "ansi" : "text"
+            await answer(request.requestId, method: "pane.read", params: ["pane_id": request.paneId, "format": format]) { result in
+                guard let text = (result["read"] as? [String: Any])?["text"] as? String else { return nil }
+                return .paneReadResult(.init(requestId: request.requestId, text: text, screen: text, truncated: false))
+            }
         case .eventsSubscribe(let request):
             await subscribe(request)
         case .eventsUnsubscribe(let request):
             await unsubscribe(request)
+        case .transcriptLocate(let request):
+            await locate(request)
+        case .transcriptWindow(let request):
+            await window(request)
+        case .transcriptFollow(let request):
+            await follow(request)
+        case .transcriptUnfollow(let request):
+            transcriptFollows.removeValue(forKey: request.streamId)?.cancel()
+            reply(.transcriptUnfollowResult(.init(requestId: request.requestId)))
+        case .transcriptPreviews(let request):
+            await previews(request)
+        case .transcriptSubagent(let request):
+            await subagent(request)
+        case .transcriptWorkflow(let request):
+            await workflow(request)
+        case .transcriptDelegation(let request):
+            await delegation(request)
+        case .paneTerminalOpen(let request):
+            await openTerminal(request)
+        case .paneTerminalInput(let request):
+            await writeToTerminal(request.streamId, ["type": "terminal.input", "bytes": request.bytes])
+        case .paneTerminalResize(let request):
+            await writeToTerminal(request.streamId, ["type": "terminal.resize", "cols": request.columns, "rows": request.rows])
+        case .paneTerminalScroll(let request):
+            await writeToTerminal(request.streamId, ["type": "terminal.scroll", "direction": request.direction.rawValue, "lines": request.lines])
+        case .paneTerminalClose(let request):
+            await closeTerminal(request.streamId)
+        case .fileStat(let request):
+            await fileStat(request)
+        case .fileRead(let request):
+            await fileRead(request)
+        case .gitStatus(let request):
+            gitStatus(request)
+        case .gitDiff(let request):
+            gitDiff(request)
         default:
             replyUnsupported(requestID: Self.requestID(of: message))
         }
@@ -120,7 +180,7 @@ actor DemoHostServiceSession: WebSocketSession {
             }
             reply(message)
         } catch {
-            reply(.errorMessage(.init(requestId: requestID, code: .herdrUnavailable, message: "demo host unavailable")))
+            await fail(requestID, error)
         }
     }
 
@@ -134,6 +194,22 @@ actor DemoHostServiceSession: WebSocketSession {
             return (try? JSONSerialization.jsonObject(with: line)) as? [String: Any] ?? [:]
         }
         return [:]
+    }
+
+    /// 斷網與連線中斷:關掉這條連線(app 會看到斷線);其他錯誤照實回報。
+    private func fail(_ requestID: String?, _ error: any Error) async {
+        switch error {
+        case is CancellationError:
+            return
+        case is SSHConnectionError:
+            await close()
+        case TranscriptReadError.unreadable:
+            reply(.errorMessage(.init(requestId: requestID, code: .transcriptUnreadable, message: "transcript unreadable")))
+        case is TranscriptReadError:
+            reply(.errorMessage(.init(requestId: requestID, code: .transcriptAbsent, message: "transcript not found")))
+        default:
+            reply(.errorMessage(.init(requestId: requestID, code: .herdrUnavailable, message: "demo host unavailable")))
+        }
     }
 
     // MARK: - 事件
@@ -163,12 +239,12 @@ actor DemoHostServiceSession: WebSocketSession {
                         await self?.forward(data, streamID: streamID, wanted: wanted)
                     }
                 } catch {
-                    await self?.endStream(streamID)
+                    await self?.fail(nil, SSHConnectionError.connectionLost)
                 }
             }
             eventStreams[streamID] = EventStream(bridge: bridge, forwarding: forwarding)
         } catch {
-            reply(.errorMessage(.init(requestId: request.requestId, code: .herdrUnavailable, message: "demo host unavailable")))
+            await fail(request.requestId, error)
         }
     }
 
@@ -186,16 +262,302 @@ actor DemoHostServiceSession: WebSocketSession {
         reply(.subscribedEvent(.init(streamId: streamID, event: name, paneId: paneID)))
     }
 
-    private func endStream(_ streamID: String) {
-        eventStreams[streamID] = nil
-    }
-
     private func unsubscribe(_ request: HostServiceProtocol.EventsUnsubscribe) async {
         if let stream = eventStreams.removeValue(forKey: request.streamId) {
             stream.forwarding.cancel()
             await stream.bridge.close()
         }
         reply(.eventsUnsubscribeResult(.init(requestId: request.requestId)))
+    }
+
+    // MARK: - 對話紀錄
+
+    private func lines(ofPath path: String, in sessions: [DemoTranscripts.Session]) -> [String]? {
+        if let session = sessions.first(where: { $0.path == path }) { return session.lines }
+        return DemoTranscripts.sideFiles.first { $0.path == path }?.lines
+    }
+
+    private static func byteCount(_ lines: some Sequence<String>) -> Int {
+        lines.reduce(0) { $0 + $1.utf8.count + 1 }
+    }
+
+    private static func records(_ lines: some Sequence<String>) -> [HostServiceProtocol.TranscriptRecord] {
+        lines.map { .init(length: $0.utf8.count, text: $0) }
+    }
+
+    private func locate(_ request: HostServiceProtocol.TranscriptLocate) async {
+        do {
+            let sessions = try await host.transcriptSessions(locating: request.session.value)
+            guard let session = sessions.first(where: { $0.sessionID == request.session.value }) else { throw TranscriptReadError.absent }
+            reply(.transcriptLocateResult(.init(requestId: request.requestId, path: session.path, size: session.data.count)))
+        } catch {
+            await fail(request.requestId, error)
+        }
+    }
+
+    private func window(_ request: HostServiceProtocol.TranscriptWindow) async {
+        do {
+            let sessions = try await host.transcriptSessions()
+            guard let fileLines = lines(ofPath: request.path, in: sessions) else { throw TranscriptReadError.absent }
+            var prefixBytes = 0
+            var prefixCount = 0
+            for line in fileLines {
+                let size = line.utf8.count + 1
+                if prefixBytes + size > request.end { break }
+                prefixBytes += size
+                prefixCount += 1
+            }
+            var selected: [String] = []
+            var selectedBytes = 0
+            for line in fileLines.prefix(prefixCount).reversed() {
+                let size = line.utf8.count + 1
+                if selected.count >= request.lines { break }
+                if let maxBytes = request.maxBytes, maxBytes > 0, selectedBytes + size > maxBytes { break }
+                selected.insert(line, at: 0)
+                selectedBytes += size
+            }
+            reply(.transcriptWindowResult(.init(
+                requestId: request.requestId, start: prefixBytes - selectedBytes, end: prefixBytes, records: Self.records(selected))))
+        } catch {
+            await fail(request.requestId, error)
+        }
+    }
+
+    /// `cursor` 之後的完整行，累計不超過 `limit` bytes(第一行就超過時只有那一行)。游標不在行首回 `nil`。
+    private static func linesAfter(_ cursor: Int, in lines: [String], limit: Int) -> [String]? {
+        var offset = 0
+        var index = 0
+        while offset < cursor, index < lines.count {
+            offset += lines[index].utf8.count + 1
+            index += 1
+        }
+        guard offset == cursor else { return nil }
+        var taken: [String] = []
+        var total = 0
+        for line in lines[index...] {
+            total += line.utf8.count + 1
+            if total > limit, !taken.isEmpty { break }
+            taken.append(line)
+        }
+        return taken
+    }
+
+    private func follow(_ request: HostServiceProtocol.TranscriptFollow) async {
+        do {
+            let sessions = try await host.transcriptSessions()
+            guard let fileLines = lines(ofPath: request.path, in: sessions) else { throw TranscriptReadError.absent }
+            let size = Self.byteCount(fileLines)
+            guard request.from <= size, let first = Self.linesAfter(request.from, in: fileLines, limit: request.limit) else {
+                return reply(.transcriptFollowResult(.init(
+                    requestId: request.requestId, streamId: request.streamId, size: size, start: request.from, records: [],
+                    ended: request.from > size ? .shrank : .replaced)))
+            }
+            reply(.transcriptFollowResult(.init(
+                requestId: request.requestId, streamId: request.streamId, size: size, start: request.from, records: Self.records(first))))
+            let sentEnd = request.from + Self.byteCount(first)
+            transcriptFollows[request.streamId]?.cancel()
+            transcriptFollows[request.streamId] = Task { [weak self] in
+                await self?.pushUpdates(streamID: request.streamId, path: request.path, from: sentEnd, limit: request.limit)
+            }
+        } catch {
+            await fail(request.requestId, error)
+        }
+    }
+
+    /// 追蹤中:檔案長出新的完整行就推送(`transcript.update`)。
+    private func pushUpdates(streamID: String, path: String, from start: Int, limit: Int) async {
+        var cursor = start
+        while !Task.isCancelled {
+            do {
+                let sessions = try await host.transcriptSessions()
+                guard let fileLines = lines(ofPath: path, in: sessions) else {
+                    return reply(.transcriptUpdate(.init(streamId: streamID, size: cursor, start: cursor, records: [], ended: .absent)))
+                }
+                let size = Self.byteCount(fileLines)
+                if size > cursor, let added = Self.linesAfter(cursor, in: fileLines, limit: limit), !added.isEmpty {
+                    reply(.transcriptUpdate(.init(streamId: streamID, size: size, start: cursor, records: Self.records(added))))
+                    cursor += Self.byteCount(added)
+                    continue
+                }
+                try await Task.sleep(for: Self.followInterval)
+            } catch {
+                await fail(nil, error)
+                return
+            }
+        }
+    }
+
+    private func previews(_ request: HostServiceProtocol.TranscriptPreviews) async {
+        do {
+            let sessions = try await host.transcriptSessions()
+            let previews = request.entries.compactMap { entry -> HostServiceProtocol.TranscriptPreview? in
+                guard let fileLines = lines(ofPath: entry.path, in: sessions) else { return nil }
+                let version = "demo:\(Self.byteCount(fileLines))"
+                if entry.knownVersion == version {
+                    return .init(key: entry.key, change: .unchanged, version: version, records: [])
+                }
+                return .init(key: entry.key, change: .whole, version: version, records: Self.records(fileLines))
+            }
+            reply(.transcriptPreviewsResult(.init(requestId: request.requestId, previews: previews)))
+        } catch {
+            await fail(request.requestId, error)
+        }
+    }
+
+    private func subagent(_ request: HostServiceProtocol.TranscriptSubagent) async {
+        do {
+            _ = try await host.transcriptSessions()
+            guard request.path == DemoTranscripts.weather.path, request.callId == DemoTranscripts.subagentCall else {
+                throw TranscriptReadError.absent
+            }
+            reply(.transcriptSubagentResult(.init(
+                requestId: request.requestId, path: "\(DemoTranscripts.weatherFolder)/subagents/agent-\(DemoTranscripts.subagentID).jsonl")))
+        } catch {
+            await fail(request.requestId, error)
+        }
+    }
+
+    private func workflow(_ request: HostServiceProtocol.TranscriptWorkflow) async {
+        do {
+            _ = try await host.transcriptSessions()
+            guard request.path == DemoTranscripts.weather.path, request.runId == DemoTranscripts.workflowRun else {
+                throw TranscriptReadError.absent
+            }
+            let checksum = String(DemoTranscripts.journalChecksum.dropFirst("journal ".count))
+            let content = request.knownChecksum == checksum ? nil : DemoTranscripts.journal.joined(separator: "\n") + "\n"
+            reply(.transcriptWorkflowResult(.init(requestId: request.requestId, kind: .journal, checksum: checksum, content: content)))
+        } catch {
+            await fail(request.requestId, error)
+        }
+    }
+
+    private func delegation(_ request: HostServiceProtocol.TranscriptDelegation) async {
+        do {
+            let sessions = try await host.transcriptSessions()
+            guard let sideLines = DemoTranscripts.sideFiles.first(where: { $0.path == request.path })?.lines
+                ?? lines(ofPath: request.path, in: sessions) else { throw TranscriptReadError.absent }
+            let checksum = "demo:\(Self.byteCount(sideLines))"
+            let records = request.knownChecksum == checksum ? nil : Self.records(sideLines)
+            reply(.transcriptDelegationResult(.init(requestId: request.requestId, checksum: checksum, records: records)))
+        } catch {
+            await fail(request.requestId, error)
+        }
+    }
+
+    // MARK: - Pane 終端機
+
+    private func openTerminal(_ request: HostServiceProtocol.PaneTerminalOpen) async {
+        do {
+            let command = HerdrCommand.terminalSessionControl(
+                target: request.target, columns: request.columns, rows: request.rows, takeover: request.takeover ?? false)
+            let control = try await host.execute(command)
+            let streamID = request.requestId
+            reply(.paneTerminalOpenResult(.init(requestId: request.requestId, streamId: streamID, readOnly: false)))
+            let forwarding = Task { [weak self] in
+                do {
+                    for try await output in control.output {
+                        guard case .stdout(let data) = output else { continue }
+                        await self?.forwardTerminal(data, streamID: streamID)
+                    }
+                } catch {
+                    await self?.fail(nil, SSHConnectionError.connectionLost)
+                }
+            }
+            terminals[streamID] = Terminal(control: control, forwarding: forwarding)
+        } catch {
+            await fail(request.requestId, error)
+        }
+    }
+
+    /// herdr 的 `terminal.frame`／`terminal.closed` 行轉成協定的 Pane 終端機訊息。
+    private func forwardTerminal(_ data: Data, streamID: String) {
+        for line in data.split(separator: 0x0A) {
+            guard let object = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any],
+                  let type = object["type"] as? String else { continue }
+            switch type {
+            case "terminal.frame":
+                reply(.paneTerminalFrame(.init(
+                    streamId: streamID, seq: object["seq"] as? Int ?? 0, width: object["width"] as? Int ?? 0,
+                    height: object["height"] as? Int ?? 0, full: object["full"] as? Bool ?? false, bytes: object["bytes"] as? String ?? "")))
+            case "terminal.closed":
+                reply(.paneTerminalClosed(.init(streamId: streamID, ending: .closed, reason: object["reason"] as? String)))
+                terminals[streamID]?.forwarding.cancel()
+                terminals[streamID] = nil
+            default:
+                continue
+            }
+        }
+    }
+
+    private func writeToTerminal(_ streamID: String, _ message: [String: Any]) async {
+        guard let terminal = terminals[streamID], let data = try? JSONSerialization.data(withJSONObject: message) else { return }
+        try? await terminal.control.write(data + [0x0A])
+    }
+
+    private func closeTerminal(_ streamID: String) async {
+        await writeToTerminal(streamID, ["type": "terminal.release"])
+        guard let terminal = terminals.removeValue(forKey: streamID) else { return }
+        terminal.forwarding.cancel()
+        await terminal.control.close()
+    }
+
+    // MARK: - 檔案、git
+
+    private func fileStat(_ request: HostServiceProtocol.FileStat) async {
+        do {
+            try await host.ensureReachable()
+            let status = try await DemoHostFileFetcher().status(of: HostFileTarget(path: request.path, root: nil))
+            let (wire, version, size) = Self.wire(status)
+            reply(.fileStatResult(.init(requestId: request.requestId, status: wire, version: version, size: size)))
+        } catch {
+            await fail(request.requestId, error)
+        }
+    }
+
+    private func fileRead(_ request: HostServiceProtocol.FileRead) async {
+        let target = HostFileTarget(path: request.path, root: nil)
+        do {
+            let data = try await DemoHostFileFetcher().read(
+                target, version: HostFileVersion(checksum: request.version), offset: request.offset, length: request.length)
+            reply(.fileReadResult(.init(
+                requestId: request.requestId, status: .file, size: DemoHostFileFetcher.size(at: request.path),
+                offset: request.offset, bytes: data.base64EncodedString())))
+        } catch HostFileFetchError.changed {
+            reply(.errorMessage(.init(requestId: request.requestId, code: .fileChanged, message: "file changed")))
+        } catch HostFileFetchError.unavailable(let status) {
+            reply(.fileReadResult(.init(requestId: request.requestId, status: Self.wire(status).status, size: Self.wire(status).size)))
+        } catch {
+            await fail(request.requestId, error)
+        }
+    }
+
+    private static func wire(_ status: HostFileStatus) -> (status: HostServiceProtocol.FileStatus, version: String?, size: Int?) {
+        switch status {
+        case .file(let version, let size): (.file, version.checksum, size)
+        case .missing: (.missing, nil, nil)
+        case .notRegularFile: (.notRegularFile, nil, nil)
+        case .unreadable: (.unreadable, nil, nil)
+        case .denied: (.denied, nil, nil)
+        case .tooLarge(let size): (.tooLarge, nil, size)
+        }
+    }
+
+    private func gitStatus(_ request: HostServiceProtocol.GitStatus) {
+        guard DemoGitChanges.isInRepository(request.cwd) else {
+            return reply(.errorMessage(.init(requestId: request.requestId, code: .notGitRepository, message: "not a git repository")))
+        }
+        let files = DemoGitChanges.status.files.map { HostServiceProtocol.GitFileChange(path: $0.path, change: $0.kind) }
+        reply(.gitStatusResult(.init(requestId: request.requestId, branch: DemoGitChanges.status.branch, files: files)))
+    }
+
+    private func gitDiff(_ request: HostServiceProtocol.GitDiff) {
+        guard DemoGitChanges.isInRepository(request.cwd) else {
+            return reply(.errorMessage(.init(requestId: request.requestId, code: .notGitRepository, message: "not a git repository")))
+        }
+        let files = DemoGitChanges.status.files
+            .filter { request.path == nil || $0.path == request.path }
+            .map { HostServiceProtocol.GitFileDiff(path: $0.path, change: $0.kind, diff: DemoGitChanges.diffs[$0.path] ?? "") }
+        reply(.gitDiffResult(.init(requestId: request.requestId, files: files, truncated: false)))
     }
 
     // MARK: - 回覆
