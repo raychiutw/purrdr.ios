@@ -3,16 +3,16 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrSSH
 
-/// 成員建立畫面 model 時要向主機清單問的事(#564):名稱、啟用的 Agent、對話快取、離線佇列等都是清單或全 app 共用的狀態,
-/// 以閉包交給成員,成員不持有 `HostsModel`。
+/// 成員建立畫面 model 時用的清單與全 app 共用狀態(#564、#759):主機清單的事直接問名冊物件,
+/// 剩下的閉包只讀全 app 共用的設定;成員不持有 `HostsModel`,也不回頭問清單。
 @MainActor
 struct HostMemberEnvironment {
-    /// 主機的顯示名稱(Demo 主機是「Demo」)。
-    var hostName: @MainActor (HostSelection) -> String = { _ in "" }
-    /// 這台主機啟用的 Agent(#477)。
-    var enabledAgents: @MainActor (HostSelection) -> Set<AgentID> = { _ in Set(HostAgentSettings.configurable) }
-    /// 這個 id 還是不是已存主機(`hostSettings`、`agentSettings` 只給已存主機)。
-    var isSavedHost: @MainActor (UUID) -> Bool = { _ in false }
+    /// 主機名冊:名稱、啟用的 Agent(#477)、是不是已存主機。
+    var roster: HostRoster
+    /// 各主機的離線佇列(#301)。
+    var offlineQueues: HostOfflineQueues
+    /// 所有主機合併的列表(離開期間摘要要它的上次離開時間)。
+    var agentList: MergedAgentListModel
     /// 所有主機共用的對話快取存放處(成員加上主機身分才存取)。
     var conversationCache: any ConversationCache = InMemoryConversationCache()
     var haptics: @MainActor () -> any Haptics = { SilentHaptics() }
@@ -25,23 +25,16 @@ struct HostMemberEnvironment {
     var undoSendSeconds: @MainActor () -> Int = { 0 }
     var publicModelCatalog: (any PublicModelCatalogFetching)?
     var reviewPrompt: @MainActor () -> ReviewPrompt? = { nil }
-    var awayStart: @MainActor (ChatRoute) -> Date? = { _ in nil }
-    var offlineQueue: @MainActor (HostSelection) -> OfflineQueue
-    /// 這台主機能不能在既有 Workspace 新增聊天。
-    var supportsNewChatInWorkspace: @MainActor (HostSelection) -> Bool = { _ in true }
     var skeletonRowCounts: any SkeletonRowCountStore = InMemorySkeletonRowCountStore()
     var usageDisplay = UsageDisplaySetting()
-    /// 方案用量的來源(依主機連線方式選,連線方式的分派在 adapter,不在成員)。
-    var planUsageSource: @MainActor (HostSelection, AgentID) -> PlanUsageSource? = { _, _ in nil }
-    /// 主機上有哪些 Agent(SSH 看設定資料夾、HTTPS 看快照;連不上丟錯誤)。
-    var detectAgents: @MainActor (UUID) async throws -> Set<AgentID> = { _ in [] }
-    var setEnabledAgents: @MainActor (Set<AgentID>, UUID) -> Void = { _, _ in }
     var hostConsent: any HostWriteConsentStore = InMemoryHostWriteConsentStore()
     var agentHostServices = AgentHostServices()
 
-    /// 沒有接上主機清單的成員(測試只看能力組時用):畫面 model 工廠回傳的內容沒有意義。
+    /// 沒有接上主機清單的成員(測試只看能力組時用):名冊是空的,畫面 model 工廠回傳的內容沒有意義。
     static var inert: HostMemberEnvironment {
-        HostMemberEnvironment(offlineQueue: { OfflineQueue(host: $0.storedValue, store: InMemoryOfflineQueueStore()) { _, _ in .notSent(.rejected("")) } })
+        HostMemberEnvironment(
+            roster: HostRoster(store: EphemeralHostStore(), hostIcons: InMemoryHostIconStore(), companions: []),
+            offlineQueues: HostOfflineQueues(store: InMemoryOfflineQueueStore()), agentList: MergedAgentListModel())
     }
 }
 
@@ -84,6 +77,8 @@ package final class HostMember {
     /// 這台主機的能力組(adapter 交出,含每項沒有的原因)。
     let capabilities: HostCapabilities
     let environment: HostMemberEnvironment
+    /// 這台主機的連線方式性質(經不經主機服務、怎麼偵測 Agent):由建立成員的一側依 adapter 交進來。
+    let traits: HostAdapterTraits
     /// 這台主機的狀態(配對、版本、唯讀;#669):由主機清單建立、存檔重建成員時沿用同一份。
     let state: HostState
     /// 這台主機提供主機主題、You should know、Codex 啟動器(#730;HTTPS 主機沒有主機通道,不提供)。
@@ -94,10 +89,11 @@ package final class HostMember {
     /// 成員只依能力組建立畫面 model(#563):不看連線方式。
     init(
         host: HostSelection, hostID: String, capabilities: HostCapabilities, preferences: any ChatPreferencesStore, push pushService: PushService?,
-        environment: HostMemberEnvironment = .inert, state: HostState = HostState()
+        environment: HostMemberEnvironment = .inert, state: HostState = HostState(), traits: HostAdapterTraits = .ssh
     ) {
         self.host = host
         self.state = state
+        self.traits = traits
         self.environment = environment
         let channel = capabilities.channel
         self.channel = channel
