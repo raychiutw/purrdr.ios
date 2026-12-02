@@ -7,7 +7,7 @@ import Testing
 @Suite("HTTPS 主機的用量與資料夾瀏覽")
 struct HTTPSHostUsageTests {
     private static func start(
-        _ replies: [String: [String]] = [:], version: String = "0.12.0", readOnly: Bool = false, home: String? = nil
+        _ replies: [String: [String]] = [:], version: String = FakeHostService.currentVersion, readOnly: Bool = false, home: String? = nil
     ) async throws -> FakeHostService {
         var settings = FakeHostService.Settings(hostServiceVersion: version)
         settings.usageReplies = replies

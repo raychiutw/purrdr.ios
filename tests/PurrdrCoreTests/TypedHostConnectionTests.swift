@@ -125,7 +125,7 @@ struct TypedHostConnectionTests {
 
     @Test("HTTPS 送出時 session 已換:丟 paneChanged(什麼都沒送出)")
     func httpsSendKeysPaneChanged() async throws {
-        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.7.0", paneSessions: ["w1:p6": "another"]))
+        let service = try await FakeHostService.start(.init(hostServiceVersion: FakeHostService.currentVersion, paneSessions: ["w1:p6": "another"]))
         defer { Task { await service.stop() } }
 
         await #expect(throws: HostServiceError.paneChanged) {
@@ -136,7 +136,7 @@ struct TypedHostConnectionTests {
     @Test("HTTPS 讀畫面:pane.read visible;ansi 帶 format;主機服務太舊要求更新")
     func httpsReadPane() async throws {
         let service = try await FakeHostService.start(.init(
-            hostServiceVersion: "0.7.0", paneScreens: ["w1:p6": "plain"], ansiPaneScreens: ["w1:p6": "\u{1B}[2mansi"]))
+            hostServiceVersion: FakeHostService.currentVersion, paneScreens: ["w1:p6": "plain"], ansiPaneScreens: ["w1:p6": "\u{1B}[2mansi"]))
         defer { Task { await service.stop() } }
         let connection = Self.connection(to: service)
 

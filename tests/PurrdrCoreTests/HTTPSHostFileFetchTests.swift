@@ -11,7 +11,7 @@ struct HTTPSHostFileFetchTests {
     static let target = HostFileTarget(path: path, root: "/Users/demo/Projects/garden-journal")
     static let version = HostFileVersion(checksum: "9f86d081")
 
-    private static func start(_ replies: [String: [String]], hostServiceVersion: String = "0.4.0") async throws -> FakeHostService {
+    private static func start(_ replies: [String: [String]], hostServiceVersion: String = FakeHostService.currentVersion) async throws -> FakeHostService {
         try await FakeHostService.start(.init(fileReplies: replies, hostServiceVersion: hostServiceVersion))
     }
 
@@ -153,7 +153,7 @@ struct HTTPSHostFileFetchTests {
             [
                 "file.stat": [#"{"type":"file.stat.result","status":"file","version":"9f86d081","size":5}"#],
                 "file.read": [#"{"type":"file.read.result","status":"file","offset":0,"bytes":"aGVsbG8="}"#],
-            ], hostServiceVersion: "0.13.0")
+            ], hostServiceVersion: FakeHostService.currentVersion)
         defer { Task { await service.stop() } }
         let connection = Self.connection(service)
 
@@ -167,7 +167,7 @@ struct HTTPSHostFileFetchTests {
     @Test("一般取檔不受影響：0.12.0 的主機服務仍可讀 Agent 的檔案(#430)")
     func regularFetchStillWorksBeforeUserUploadFeature() async throws {
         let service = try await Self.start(
-            ["file.stat": [#"{"type":"file.stat.result","status":"file","version":"9f86d081","size":5}"#]], hostServiceVersion: "0.12.0")
+            ["file.stat": [#"{"type":"file.stat.result","status":"file","version":"9f86d081","size":5}"#]], hostServiceVersion: FakeHostService.currentVersion)
         defer { Task { await service.stop() } }
 
         #expect(try await Self.connection(service).status(of: Self.target) == .file(version: Self.version, size: 5))

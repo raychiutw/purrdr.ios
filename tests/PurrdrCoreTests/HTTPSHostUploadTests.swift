@@ -9,7 +9,7 @@ struct HTTPSHostUploadTests {
     static let name = HostUploadName("mh1a2b3c-k9x2m4p7-report.pdf")!
 
     private static func start(
-        hostServiceVersion: String = "0.7.0", readOnly: Bool = false, uploadedPath: String? = nil
+        hostServiceVersion: String = FakeHostService.currentVersion, readOnly: Bool = false, uploadedPath: String? = nil
     ) async throws -> FakeHostService {
         var settings = FakeHostService.Settings(hostServiceVersion: hostServiceVersion, uploadedPath: uploadedPath)
         if readOnly { settings.readOnlyTokens = ["token-ok"] }
@@ -92,7 +92,7 @@ struct HTTPSHostUploadTests {
     @Test("主機服務回 upload_too_large:錯誤種類是 tooLarge")
     func hostRejectsTooLarge() async throws {
         // 主機端的上限比 app 小(例如之後調整):以主機的回應為準。
-        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.7.0", uploadStartError: "upload_too_large"))
+        let service = try await FakeHostService.start(.init(hostServiceVersion: FakeHostService.currentVersion, uploadStartError: "upload_too_large"))
         defer { Task { await service.stop() } }
 
         await #expect(throws: HostUploadError.tooLarge) {

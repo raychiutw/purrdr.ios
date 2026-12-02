@@ -14,6 +14,9 @@ import Synchronization
 /// 權杖無效或已撤銷時送 `error` 後以 close code 4401 關閉;每個訊息都重新驗證(`revoke(_:)` 立即生效)。
 /// 回應內容來自 `vendor/purrdr-host/protocol/examples/`(兩端共用的範例，從 purrdr.host 同步)。
 final class FakeHostService: Sendable {
+    /// 預設回報的主機服務版本:要不低於 app 要求的最低版本(`HostServiceRequirement.minimumVersion`),否則 HTTPS 功能一律被擋。
+    static let currentVersion = "0.20.0"
+
     /// `agents.list` 的回應方式。
     enum AgentsReply: Sendable {
         /// `server.agents-list-result.json` 的內容。
@@ -105,7 +108,7 @@ final class FakeHostService: Sendable {
         var promptEnterSent: Bool?
         /// 有值時 `agent.prompt` 以 `herdr_error` 失敗，帶這個 herdr 錯誤碼。
         var promptHerdrError: String?
-        /// `welcome` 回報的主機服務版本;`nil` 是範例的值。
+        /// `welcome` 回報的主機服務版本;`nil` 是 `currentVersion`。
         var hostServiceVersion: String?
         /// `welcome` 回報的 `host_id`;`nil` 是不帶(範例沒有,像舊版主機)。
         var hostID: String?
@@ -384,7 +387,7 @@ final class FakeHostService: Sendable {
             }
             let readOnly = Self.token(authorization).map(settings.readOnlyTokens.contains) ?? false
             var changing: [String: Any] = ["read_only": readOnly]
-            if let version = settings.hostServiceVersion { changing["host_service_version"] = version }
+            changing["host_service_version"] = settings.hostServiceVersion ?? Self.currentVersion
             if let hostID = settings.hostID { changing["host_id"] = hostID }
             if let home = settings.homeDirectory { changing["home_directory"] = home }
             return [.text(Self.example("server.welcome.json", requestID: requestID, changing: changing))]

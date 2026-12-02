@@ -85,18 +85,18 @@ struct HostServiceUpdateTests {
         #expect(Self.updates(model) == ["A Older": "0.10.0"])
     }
 
-    @Test("通知區塊：主機服務比 0.6.0 舊的 HTTPS 主機要更新(附依版本的更新指令),0.6.0 起與 SSH 主機可開")
+    @Test("通知區塊：主機服務比 0.19.0 舊的 HTTPS 主機要更新(附依版本的更新指令),0.19.0 起與 SSH 主機可開")
     func pushNeedsHostServiceWithPushMessages() async {
         let (store, tokens) = Self.hosts()
-        let connections = await Self.connections(reporting: ["0.5.0", "0.6.0", "0.7.0"])
+        let connections = await Self.connections(reporting: ["0.18.0", "0.19.0", "0.20.0"])
         let model = Self.model(
-            latest: "0.7.0", store: store, tokens: tokens, connections: connections, dismissals: InMemoryHostServiceUpdateStore())
+            latest: "0.20.0", store: store, tokens: tokens, connections: connections, dismissals: InMemoryHostServiceUpdateStore())
         model.load()
 
         await model.checkHostServiceVersions()
 
         let supportByName = Dictionary(uniqueKeysWithValues: model.hostPushes.map { ($0.name, $0.support) })
-        #expect(supportByName["A Older"] == .needsHostService(version: "0.6.0", update: HostServiceUpdates.commands(installed: "0.5.0")))
+        #expect(supportByName["A Older"] == .needsHostService(version: "0.19.0", update: HostServiceUpdates.commands(installed: "0.18.0")))
         #expect(supportByName["B Same"] == .supported)
         #expect(supportByName["C Newer"] == .supported)
         #expect(supportByName["D SSH"] == .supported)
@@ -106,9 +106,9 @@ struct HostServiceUpdateTests {
     func pushNeedsPairingUntilPaired() async throws {
         let (store, _) = Self.hosts()
         let tokens = InMemoryDeviceTokenStore()
-        let connections = await Self.connections(reporting: ["0.5.0", "0.6.0", "0.7.0"])
+        let connections = await Self.connections(reporting: ["0.18.0", "0.19.0", "0.20.0"])
         let model = Self.model(
-            latest: "0.7.0", store: store, tokens: tokens, connections: connections, dismissals: InMemoryHostServiceUpdateStore())
+            latest: "0.20.0", store: store, tokens: tokens, connections: connections, dismissals: InMemoryHostServiceUpdateStore())
         model.load()
         await model.checkHostServiceVersions()
 
@@ -118,7 +118,7 @@ struct HostServiceUpdateTests {
         #expect(before["D SSH"] == .supported)
 
         // 在這支裝置配對(與主機頁的編輯器相同：先存權杖再存主機);存檔後主機連線重建，依序是 A、B。
-        connections.connections = await Self.connections(reporting: ["0.5.0", "0.6.0"]).connections
+        connections.connections = await Self.connections(reporting: ["0.18.0", "0.19.0"]).connections
         for name in ["A Older", "B Same"] {
             let host = try #require(store.hosts.first { $0.name == name })
             try tokens.setDeviceToken("token-\(name)", for: host.id)
@@ -127,7 +127,7 @@ struct HostServiceUpdateTests {
         await model.checkHostServiceVersions()
 
         let after = Dictionary(uniqueKeysWithValues: model.hostPushes.map { ($0.name, $0.support) })
-        #expect(after["A Older"] == .needsHostService(version: "0.6.0", update: HostServiceUpdates.commands(installed: "0.5.0")))
+        #expect(after["A Older"] == .needsHostService(version: "0.19.0", update: HostServiceUpdates.commands(installed: "0.18.0")))
         #expect(after["B Same"] == .supported)
     }
 

@@ -131,7 +131,7 @@ struct TypedCallerMigration2Tests {
 
     @Test("HTTPS 建立 workspace:回 workspace 與 root pane,沒有 root tab id(呼叫端略過 tab 命名)")
     func httpsCreateWorkspaceHasNoRootTab() async throws {
-        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.15.0"))
+        let service = try await FakeHostService.start(.init(hostServiceVersion: FakeHostService.currentVersion))
         defer { Task { await service.stop() } }
 
         let created = try await Self.connection(to: service).createWorkspace(cwd: "/Users/demo/p", label: nil)
@@ -141,7 +141,7 @@ struct TypedCallerMigration2Tests {
 
     @Test("HTTPS 送 prompt:等待帶 working／blocked;比對 session 在主機會比對時帶")
     func httpsPromptWaitAndExpectation() async throws {
-        let service = try await FakeHostService.start(.init(promptDelivery: "written_to_pty", hostServiceVersion: "0.7.0", paneSessions: ["w1:p1": "s-1"]))
+        let service = try await FakeHostService.start(.init(promptDelivery: "written_to_pty", hostServiceVersion: FakeHostService.currentVersion, paneSessions: ["w1:p1": "s-1"]))
         defer { Task { await service.stop() } }
 
         let reply = try await Self.connection(to: service).sendPrompt(
@@ -159,7 +159,7 @@ struct TypedCallerMigration2Tests {
 
     @Test("HTTPS 續接清單:未知的 agent 種類在送出前丟 unsupported;已知種類換成 Date 與摘要")
     func httpsListSessions() async throws {
-        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.15.0"))
+        let service = try await FakeHostService.start(.init(hostServiceVersion: FakeHostService.currentVersion))
         defer { Task { await service.stop() } }
         let connection = Self.connection(to: service)
 

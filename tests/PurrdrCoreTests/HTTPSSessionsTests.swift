@@ -19,7 +19,7 @@ struct HTTPSSessionsTests {
 
     @Test("列 session:送 sessions.list(cwd、agent_kind),結果有 id、修改時間與摘要")
     func listsSessions() async throws {
-        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.7.0"))
+        let service = try await FakeHostService.start(.init(hostServiceVersion: FakeHostService.currentVersion))
         defer { Task { await service.stop() } }
 
         let sessions = try await Self.client(to: service).listSessions(cwd: "/Users/demo/ledger", agent: "claude")
@@ -35,7 +35,7 @@ struct HTTPSSessionsTests {
 
     @Test("資料夾沒有過去的 session:回空清單")
     func emptyList() async throws {
-        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.7.0"))
+        let service = try await FakeHostService.start(.init(hostServiceVersion: FakeHostService.currentVersion))
         defer { Task { await service.stop() } }
 
         #expect(try await Self.client(to: service).listSessions(cwd: "/empty", agent: "codex").isEmpty)
@@ -54,7 +54,7 @@ struct HTTPSSessionsTests {
 
     @Test("續接啟動:agent.start 帶 resume_session;沒續接時不帶")
     func startAgentResumes() async throws {
-        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.7.0"))
+        let service = try await FakeHostService.start(.init(hostServiceVersion: FakeHostService.currentVersion))
         defer { Task { await service.stop() } }
         let client = Self.client(to: service)
 
@@ -68,7 +68,7 @@ struct HTTPSSessionsTests {
 
     @Test("唯讀裝置也能列 session(sessions.list 不是寫入類),續接啟動被拒")
     func readOnlyDevice() async throws {
-        let service = try await FakeHostService.start(.init(readOnlyTokens: ["token-ok"], hostServiceVersion: "0.7.0"))
+        let service = try await FakeHostService.start(.init(readOnlyTokens: ["token-ok"], hostServiceVersion: FakeHostService.currentVersion))
         defer { Task { await service.stop() } }
         let client = Self.client(to: service)
 

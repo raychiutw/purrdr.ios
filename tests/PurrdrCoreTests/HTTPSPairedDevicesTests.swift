@@ -8,7 +8,7 @@ import Testing
 struct HTTPSPairedDevicesTests {
     static let listReply = #"{"type":"devices.list.result","devices":[{"device_id":"3f9a1c0e7b2d4a58","name":"Ray 的 iPhone","read_only":false,"paired_at":"2026-11-01T08:30:00Z","current":true},{"device_id":"a07c55e19d3b6f21","name":"Ray 的 iPad","read_only":true,"paired_at":"2026-11-10T12:00:05Z","current":false}]}"#
 
-    private static func start(_ replies: [String: [String]], hostServiceVersion: String = "0.7.0") async throws -> FakeHostService {
+    private static func start(_ replies: [String: [String]], hostServiceVersion: String = FakeHostService.currentVersion) async throws -> FakeHostService {
         try await FakeHostService.start(.init(deviceReplies: replies, hostServiceVersion: hostServiceVersion))
     }
 

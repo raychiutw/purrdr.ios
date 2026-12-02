@@ -26,7 +26,7 @@ struct NewChatResumeTests {
     @Test("選了資料夾後讀清單:新到舊、預設選「新的聊天」,sessions.list 帶資料夾與 agent 種類")
     func listsSessions() async throws {
         let connection = FakeHostConnection()
-        await connection.setHostServiceVersion("0.7.0")
+        await connection.setHostServiceVersion("0.19.0")
         await connection.expect(.sessionsList, wire: Self.sessionsReply)
         let model = Self.model(connection)
         model.folder = " /Users/demo/ledger "
@@ -47,7 +47,7 @@ struct NewChatResumeTests {
     @Test("換 agent 或資料夾:選擇回到「新的聊天」;Grok 這類不能續接的 agent 不讀清單")
     func resetsChoiceAndSkipsUnsupportedAgents() async {
         let connection = FakeHostConnection()
-        await connection.setHostServiceVersion("0.7.0")
+        await connection.setHostServiceVersion("0.19.0")
         await connection.expect(.sessionsList, wire: Self.sessionsReply)
         let model = Self.model(connection)
         model.folder = "/Users/demo/ledger"
@@ -102,7 +102,7 @@ struct NewChatResumeTests {
         guard case .failed = model.sessions else { Issue.record("sessions: \(model.sessions)"); return }
 
         await connection.setHostServiceVersionFailure(nil)
-        await connection.setHostServiceVersion("0.7.0")
+        await connection.setHostServiceVersion("0.19.0")
         await model.refreshSessions()
 
         guard case .loaded(let sessions) = model.sessions else { Issue.record("sessions: \(model.sessions)"); return }
@@ -112,7 +112,7 @@ struct NewChatResumeTests {
     @Test("續接的 session 對話紀錄已不在主機上(transcript_absent):說明這份記錄找不到,不是通用錯誤")
     func absentTranscriptHasOwnMessage() async {
         let connection = FakeHostConnection()
-        await connection.setHostServiceVersion("0.7.0")
+        await connection.setHostServiceVersion("0.19.0")
         await connection.expect(.workspaceCreate, wire: Self.created)
         await connection.stub(.agentStart, failure: TranscriptReadError.absent)
         let model = Self.model(connection)
@@ -128,7 +128,7 @@ struct NewChatResumeTests {
     @Test("續接時第一則訊息可以留空;全新的聊天仍要訊息")
     func resumeAllowsEmptyMessage() async {
         let connection = FakeHostConnection()
-        await connection.setHostServiceVersion("0.7.0")
+        await connection.setHostServiceVersion("0.19.0")
         let model = Self.model(connection)
         model.folder = "/Users/demo/ledger"
         #expect(!model.canStart)
@@ -144,7 +144,7 @@ struct NewChatResumeTests {
     @Test("續接開始:agent.start 帶 resume_session、訊息留空就不送 agent.prompt")
     func startsResumedChat() async throws {
         let connection = FakeHostConnection()
-        await connection.setHostServiceVersion("0.7.0")
+        await connection.setHostServiceVersion("0.19.0")
         await connection.expect(.workspaceCreate, wire: Self.created)
         await connection.expect(.agentStart, wire: Self.agentStarted)
         let model = Self.model(connection)
@@ -164,7 +164,7 @@ struct NewChatResumeTests {
     @Test("全新的聊天開始:agent.start 不帶 resume_session")
     func newChatDoesNotResume() async throws {
         let connection = FakeHostConnection()
-        await connection.setHostServiceVersion("0.7.0")
+        await connection.setHostServiceVersion("0.19.0")
         await connection.expect(.workspaceCreate, wire: Self.created)
         await connection.expect(.agentStart, wire: Self.agentStarted)
         await connection.expect(.agentPrompt, wire: Self.line(#"{"id":"purrdr:agent.prompt","result":{"type":"agent_prompted","delivery":"submitted"}}"#))

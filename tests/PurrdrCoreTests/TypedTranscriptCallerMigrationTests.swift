@@ -43,7 +43,7 @@ struct TypedTranscriptCallerMigrationTests {
             transcriptReplies: [
                 "transcript.delegation": #"{"type":"transcript.delegation.result","checksum":"d1","records":[{"length":13,"text":"{\"uuid\":\"a3\"}"}]}"#,
                 "transcript.workflow": #"{"type":"transcript.workflow.result","kind":"journal","checksum":"c1"}"#,
-            ], hostServiceVersion: "0.7.0"))
+            ], hostServiceVersion: FakeHostService.currentVersion))
         defer { Task { await service.stop() } }
         let connection = HTTPSHostConnection(address: service.address, deviceToken: { "token-ok" }, appVersion: "9.9.9")
 

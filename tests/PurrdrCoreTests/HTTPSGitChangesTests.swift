@@ -8,7 +8,7 @@ import Testing
 struct HTTPSGitChangesTests {
     static let cwd = "/Users/demo/Projects/garden-journal"
 
-    private static func start(_ replies: [String: [String]], hostServiceVersion: String = "0.7.0") async throws -> FakeHostService {
+    private static func start(_ replies: [String: [String]], hostServiceVersion: String = FakeHostService.currentVersion) async throws -> FakeHostService {
         try await FakeHostService.start(.init(gitReplies: replies, hostServiceVersion: hostServiceVersion))
     }
 

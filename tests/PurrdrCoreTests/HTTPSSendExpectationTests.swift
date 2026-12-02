@@ -24,7 +24,7 @@ struct HTTPSSendExpectationTests {
 
     @Test("主機服務 0.7.0:prompt 帶 expected_session,session 相同照送")
     func promptCarriesExpectedSession() async throws {
-        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.7.0"))
+        let service = try await FakeHostService.start(.init(hostServiceVersion: FakeHostService.currentVersion))
         defer { Task { await service.stop() } }
 
         let outcome = await PromptDelivery(client: HerdrClient(connection: Self.connection(to: service)))
@@ -39,7 +39,7 @@ struct HTTPSSendExpectationTests {
 
     @Test("session 已換：主機服務回 pane_changed,送出結果是 paneChanged(什麼都沒送出)")
     func changedSessionIsPaneChanged() async throws {
-        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.7.0", paneSessions: [Self.paneID: "another-session"]))
+        let service = try await FakeHostService.start(.init(hostServiceVersion: FakeHostService.currentVersion, paneSessions: [Self.paneID: "another-session"]))
         defer { Task { await service.stop() } }
         let client = HerdrClient(connection: Self.connection(to: service))
 
