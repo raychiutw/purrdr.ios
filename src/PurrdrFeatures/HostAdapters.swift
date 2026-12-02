@@ -63,6 +63,8 @@ struct HostCapabilities {
     var machineSettings: HostCapability<Void>
     /// 經主機服務讀方案用量(0.12.0 起)用的連線;SSH 主機走 `channel`。
     var hostServiceConnection: HostCapability<HTTPSHostConnection>
+    /// 主機主題(#757):SSH 與 HTTPS 都經主機服務(`herdr_theme`);Demo 讀寫自己的通道。
+    var hostTheme: HostCapability<any HostThemeProviding>
     /// 這台主機寫入主機的同意紀錄(Demo 與真主機分開)。
     var consent: any HostWriteConsentStore
 }
@@ -173,6 +175,17 @@ struct HostServiceBackedCapabilities {
     var files: any HostFileFetching
     var uploads: any HostUploading
     var git: any GitChangesReading
+    var theme: any HostThemeProviding
+}
+
+/// 取不到主機服務連線(UI 測試的替身連線)時沒有主機主題:讀寫都回報不支援。
+struct UnavailableHostTheme: HostThemeProviding {
+    func inspect() async throws -> HostThemeInspection { throw HostServiceError.unsupported("herdr_theme") }
+    func install() async throws { throw HostServiceError.unsupported("herdr_theme") }
+    func restore() async throws { throw HostServiceError.unsupported("herdr_theme") }
+    func readTheme(ifChangedFrom known: HostFileVersion?) async throws -> HostFileUpdate<HostTheme> {
+        throw HostServiceError.unsupported("herdr_theme")
+    }
 }
 
 enum ChannelCapabilities {
@@ -212,7 +225,8 @@ enum ChannelCapabilities {
                 .available { SSHPushTestSender(service: $0, channel: channel, hostName: name) }
             } ?? .unavailable(.demoHost),
             machineSettings: .available(()),
-            hostServiceConnection: .unavailable(.notOfferedByConnectionMethod), consent: consent)
+            hostServiceConnection: .unavailable(.notOfferedByConnectionMethod),
+            hostTheme: .available(hostService?.theme ?? HostThemeHost(channel: channel, files: hostFiles)), consent: consent)
     }
 }
 
@@ -244,7 +258,8 @@ final class SSHHostAdapter: HostAdapter {
             routing: {
                 ChatRoutedHostConnection(base: ServiceRoutedHostConnection(legacy: $0, hostService: hostService), chat: hostService)
             },
-            hostService: HostServiceBackedCapabilities(files: hostService, uploads: hostService, git: hostService))
+            hostService: HostServiceBackedCapabilities(
+                files: hostService, uploads: hostService, git: hostService, theme: HostServiceTheme(connection: hostService)))
     }
 
     /// 經 SSH 橋接連主機服務;權杖由 `ssh-pair` 換取、存 Keychain(ADR-0018)。
@@ -406,6 +421,8 @@ final class HTTPSHostAdapter: HostAdapter {
             } ?? .unavailable(.connectionLacksSupport),
             machineSettings: .unavailable(.notOfferedByConnectionMethod),
             hostServiceConnection: https.map { .available($0) } ?? .unavailable(.connectionLacksSupport),
+            // 主機主題經主機服務(#757);HTTPS 沒有通道,其餘主機設定仍不提供。
+            hostTheme: https.map { .available(HostServiceTheme(connection: $0)) } ?? .unavailable(.connectionLacksSupport),
             consent: environment.consent)
     }
 

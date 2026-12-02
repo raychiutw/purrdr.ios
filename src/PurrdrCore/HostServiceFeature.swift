@@ -53,6 +53,8 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case agentsListLayout
     /// Claude 的 slash 清單 `slash.list`(raychiutw/purrdr.host#106,0.17.0;使用者層與 plugin,不含內建與專案層)。
     case slashList
+    /// herdr 主題 `herdr_theme.read` 與主題參考檔 `theme_reference.*`(raychiutw/purrdr.host#155,0.19.0;以 `welcome.features` 的 `herdr_theme` 判斷)。
+    case herdrTheme
 
     /// 有這個功能的第一個主機服務版本。
     public var minimumVersion: HostServiceVersion {
@@ -82,6 +84,7 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
         case .tabClose: HostServiceVersion(0, 15, 0)
         case .agentsListLayout: HostServiceVersion(0, 17, 0)
         case .slashList: HostServiceVersion(0, 17, 0)
+        case .herdrTheme: HostServiceVersion(0, 19, 0)
         }
     }
 

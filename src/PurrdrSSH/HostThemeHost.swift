@@ -1,18 +1,6 @@
 import Foundation
 import PurrdrCore
 
-/// 同意前的檢查結果。
-public struct HostThemeInspection: Equatable, Sendable {
-    /// 會以這個主機使用者寫入參考檔。
-    public var user: String
-    public var isInstalled: Bool
-
-    public init(user: String, isInstalled: Bool) {
-        self.user = user
-        self.isInstalled = isInstalled
-    }
-}
-
 /// 主機主題的主機端(#23;ADR-0002 的寫入例外)。
 ///
 /// - 讀：主機 herdr 的 `~/.config/herdr/config.toml`(herdr 文件的 Linux／macOS 路徑)的 `[theme]`。只讀，不改它。
@@ -23,7 +11,8 @@ public struct HostThemeInspection: Equatable, Sendable {
 /// 的 `%APPDATA%` 不支援)。兩個位置在同一次往返一起讀，依主機回報的家目錄(`HostFileRead.isWindows`)選一個。
 ///
 /// 不讀 herdrchat 的主題檔(#2 Out of Scope)。
-public struct HostThemeHost: Sendable {
+/// SSH 與 HTTPS 主機的主題已改走主機服務(`HostServiceTheme`,#757);這條經通道的路徑只剩 Demo 主機用。
+public struct HostThemeHost: HostThemeProviding {
     public static let configPath: HostPath = ".config/herdr/config.toml"
     /// Windows 的 herdr 設定(`%APPDATA%\herdr\config.toml`)。
     public static let windowsConfigPath: HostPath = "AppData/Roaming/herdr/config.toml"
