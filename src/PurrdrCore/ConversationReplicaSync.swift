@@ -47,7 +47,8 @@ public struct ConversationReplicaSync: Sendable {
         while true {
             let result = try await reader.readJournal(path: path, position: replica?.position)
             switch ConversationReplica.merge(replica, with: result, connectedHostId: hostId) {
-            case .updated(let merged, _):
+            case .updated(var merged, _):
+                merged.markUpdated(at: now())
                 replica = merged
                 store.save(merged, scope: scope, chatKey: chatKey)
                 if !result.more { return merged }

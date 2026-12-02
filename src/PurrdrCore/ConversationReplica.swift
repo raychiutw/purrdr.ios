@@ -109,7 +109,7 @@ public struct ConversationReplica: Sendable, Equatable, Codable {
 
     /// 記下最後一次成功同步的時間。
     public mutating func markUpdated(at date: Date) {
-        _ = date
+        updatedAt = date
     }
 
     /// 記下量到的列高;列寬或字級換了就丟掉舊的,只留這個。
