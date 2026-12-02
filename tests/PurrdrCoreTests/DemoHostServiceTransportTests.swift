@@ -482,4 +482,184 @@ struct DemoHostServiceTransportTests {
         #expect(added.lines.contains { $0.contains("ping") })
         #expect(added.lines.contains { $0.contains("This is the demo host") })
     }
+
+    // MARK: - 協定訊息本身(存活變異體補強)
+
+    /// 直接說協定的測試客戶端:一則請求、讀下一則訊息。
+    private struct RawService {
+        let session: any WebSocketSession
+
+        static func open() async throws -> RawService {
+            let session = try await DemoHostServiceTransport(host: DemoHost(sleep: { _ in })).open(bearerToken: "demo-device-token")
+            let service = RawService(session: session)
+            _ = try await service.call(["type": "hello", "request_id": "r0", "protocol_version": HostServiceProtocol.version])
+            return service
+        }
+
+        func call(_ message: [String: Any]) async throws -> [String: Any] {
+            try await session.send(String(decoding: try JSONSerialization.data(withJSONObject: message), as: UTF8.self))
+            return try await next()
+        }
+
+        func next() async throws -> [String: Any] {
+            guard case .text(let text) = try await session.receive() else { return [:] }
+            return (try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any]) ?? [:]
+        }
+
+        /// 期限內收到的下一則訊息的類型;沒有則 `nil`。
+        func nextTypeWithin(_ limit: Duration) async -> String? {
+            await withTaskGroup(of: String?.self) { group in
+                group.addTask { (try? await self.next())?["type"] as? String }
+                group.addTask {
+                    try? await Task.sleep(for: limit)
+                    return nil
+                }
+                let first = await group.next() ?? nil
+                group.cancelAll()
+                return first
+            }
+        }
+
+        func locate(_ sessionID: String) async throws -> (path: String, size: Int) {
+            let reply = try await call([
+                "type": "transcript.locate", "request_id": "r1", "session": ["kind": "id", "value": sessionID], "header": false,
+            ])
+            return (reply["path"] as? String ?? "", reply["size"] as? Int ?? -1)
+        }
+    }
+
+    @Test("追蹤的起點超過檔案大小:主機回追蹤結束(變短)")
+    func followBeyondFileSizeEnds() async throws {
+        let service = try await RawService.open()
+        let file = try await service.locate(Self.ledgerSessionID)
+
+        let reply = try await service.call([
+            "type": "transcript.follow", "request_id": "r2", "stream_id": "s1", "path": file.path, "from": file.size + 100, "limit": 65536,
+        ])
+
+        #expect(reply["type"] as? String == "transcript.follow.result")
+        #expect(reply["ended"] as? String == "shrank")
+    }
+
+    @Test("追蹤的每則回應受 limit 限制:落後的行分段推送")
+    func followSplitsBacklogByLimit() async throws {
+        let service = try await RawService.open()
+        let file = try await service.locate(Self.ledgerSessionID)
+
+        let reply = try await service.call([
+            "type": "transcript.follow", "request_id": "r2", "stream_id": "s1", "path": file.path, "from": 0, "limit": 1,
+        ])
+        let update = try await service.next()
+
+        let firstRecords = reply["records"] as? [[String: Any]] ?? []
+        let nextRecords = update["records"] as? [[String: Any]] ?? []
+        #expect(firstRecords.count == 1)
+        #expect(update["type"] as? String == "transcript.update")
+        #expect(nextRecords.count == 1)
+        #expect(update["start"] as? Int == (firstRecords.first?["length"] as? Int ?? -1) + 1)
+    }
+
+    @Test("上傳的分塊位移不對:回錯誤")
+    func uploadChunkWithWrongOffsetIsRejected() async throws {
+        let service = try await RawService.open()
+        let started = try await service.call(["type": "file.upload.start", "request_id": "r1", "size": 10])
+        let uploadID = started["upload_id"] as? String ?? ""
+
+        let reply = try await service.call([
+            "type": "file.upload.chunk", "request_id": "r2", "upload_id": uploadID, "offset": 5,
+            "bytes": Data(count: 5).base64EncodedString(),
+        ])
+
+        #expect(reply["type"] as? String == "error")
+    }
+
+    @Test("workflow 與委派:已知 checksum 相同時主機不帶內容")
+    func workflowAndDelegationOmitKnownContentOnTheWire() async throws {
+        let service = try await RawService.open()
+        let parent = DemoTranscripts.weather.path
+        let workflow = try await service.call([
+            "type": "transcript.workflow", "request_id": "r1", "path": parent, "run_id": DemoTranscripts.workflowRun,
+        ])
+        let checksum = workflow["checksum"] as? String ?? ""
+        let subagent = try await service.call([
+            "type": "transcript.subagent", "request_id": "r2", "path": parent, "call_id": DemoTranscripts.subagentCall,
+        ])
+        let subagentPath = subagent["path"] as? String ?? ""
+        let delegation = try await service.call([
+            "type": "transcript.delegation", "request_id": "r3", "path": subagentPath, "call_id": DemoTranscripts.subagentCall,
+        ])
+
+        let knownWorkflow = try await service.call([
+            "type": "transcript.workflow", "request_id": "r4", "path": parent, "run_id": DemoTranscripts.workflowRun,
+            "known_checksum": checksum,
+        ])
+        let knownDelegation = try await service.call([
+            "type": "transcript.delegation", "request_id": "r5", "path": subagentPath, "call_id": DemoTranscripts.subagentCall,
+            "known_checksum": delegation["checksum"] as? String ?? "",
+        ])
+
+        #expect(workflow["content"] != nil)
+        #expect(delegation["records"] != nil)
+        #expect(knownWorkflow["content"] == nil)
+        #expect(knownDelegation["records"] == nil)
+    }
+
+    @Test("subagent 的 call id 不對:找不到")
+    func subagentWithWrongCallIDIsAbsent() async throws {
+        let connection = makeConnection()
+
+        await #expect(throws: (any Error).self) {
+            _ = try await connection.locateSubagent(sessionFolder: DemoTranscripts.weatherFolder, callID: "toolu_wrong")
+        }
+    }
+
+    @Test("事件訂閱只收訂閱的 pane:別的 pane 的變化不送")
+    func eventSubscriptionFiltersByPane() async throws {
+        let connection = makeConnection()
+        var events = try await connection.subscribeToEvents([.agentStatusChanged(paneID: "w3:p1")]).makeAsyncIterator()
+        _ = try await events.next()
+
+        try await connection.sendKeys(paneID: "w2:p1", keys: ["1"], expecting: .none)
+        try await connection.sendKeys(paneID: "w3:p1", keys: ["esc"], expecting: .none)
+        let received = try await events.next()
+
+        #expect(received == .event(name: "pane.agent_status_changed", paneID: "w3:p1"))
+    }
+
+    @Test("超過取檔上限的檔案回報太大")
+    func oversizedFileIsReportedTooLarge() async throws {
+        let connection = makeConnection()
+
+        let status = try await connection.status(of: HostFileTarget(path: DemoHostFileFetcher.historyPath, root: nil))
+
+        #expect(status == .tooLarge(size: DemoHostFileFetcher.historySize))
+    }
+
+    @Test("pane.read 的 ansi 格式帶 SGR,text 格式不帶")
+    func paneReadHonorsAnsiFormat() async throws {
+        let connection = makeConnection()
+
+        let ansi = try await connection.readPaneScreen(paneID: "w1:p1", lines: 40, format: .ansi)
+        let text = try await connection.readPaneScreen(paneID: "w1:p1", lines: 40, format: .text)
+
+        #expect(ansi.contains("\u{1B}[2m"))
+        #expect(text.contains("\u{1B}[") == false)
+    }
+
+    @Test("取消追蹤後不再推送新的行")
+    func unfollowStopsUpdates() async throws {
+        let service = try await RawService.open()
+        let file = try await service.locate(Self.ledgerSessionID)
+        _ = try await service.call([
+            "type": "transcript.follow", "request_id": "r2", "stream_id": "s1", "path": file.path, "from": file.size, "limit": 65536,
+        ])
+        let unfollowed = try await service.call(["type": "transcript.unfollow", "request_id": "r3", "stream_id": "s1"])
+
+        let prompted = try await service.call(["type": "agent.prompt", "request_id": "r4", "pane_id": "w1:p1", "text": "after unfollow"])
+        let pushed = await service.nextTypeWithin(.milliseconds(800))
+
+        #expect(unfollowed["type"] as? String == "transcript.unfollow.result")
+        #expect(prompted["type"] as? String == "agent.prompt.result")
+        #expect(pushed == nil)
+    }
 }

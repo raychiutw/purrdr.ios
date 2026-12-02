@@ -426,7 +426,7 @@ actor DemoHostServiceSession: WebSocketSession {
             let sessions = try await host.transcriptSessions()
             guard let fileLines = lines(ofPath: request.path, in: sessions) else { throw TranscriptReadError.absent }
             let size = Self.byteCount(fileLines)
-            guard request.from <= size, let first = Self.linesAfter(request.from, in: fileLines, limit: request.limit) else {
+            guard let first = Self.linesAfter(request.from, in: fileLines, limit: request.limit) else {
                 return reply(.transcriptFollowResult(.init(
                     requestId: request.requestId, streamId: request.streamId, size: size, start: request.from, records: [],
                     ended: request.from > size ? .shrank : .replaced)))
