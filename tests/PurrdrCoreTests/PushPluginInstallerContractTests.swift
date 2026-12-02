@@ -193,7 +193,7 @@ struct HostServicePushPluginTestHost: PushPluginTestHost {
     let connection: HTTPSHostConnection
 
     init() async throws {
-        service = try await FakeHostService.start(.init(hostServiceVersion: "0.6.0"))
+        service = try await FakeHostService.start(.init(hostServiceVersion: FakeHostService.currentVersion))
         connection = HTTPSHostConnection(address: service.address, deviceToken: { "token-ok" })
     }
 

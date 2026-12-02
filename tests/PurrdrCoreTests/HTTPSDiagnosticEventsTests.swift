@@ -156,7 +156,7 @@ struct HTTPSDiagnosticEventsTests {
 
     @Test("作答用的 pane.send_keys、pane.send_text 與讀畫面的 pane.read 記耗時(#713)", .timeLimit(.minutes(1)))
     func timesPaneInputAndRead() async throws {
-        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.7.0", paneScreens: ["w1:p6": "screen"]))
+        let service = try await FakeHostService.start(.init(hostServiceVersion: FakeHostService.currentVersion, paneScreens: ["w1:p6": "screen"]))
         defer { Task { await service.stop() } }
         let timings = Mutex<[OperationTiming]>([])
         let connection = Self.connection(to: service, recorder: Recorder())

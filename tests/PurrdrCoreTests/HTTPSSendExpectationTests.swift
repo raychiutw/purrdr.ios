@@ -53,18 +53,6 @@ struct HTTPSSendExpectationTests {
         }
     }
 
-    @Test("主機服務比 0.7.0 舊或版本未知：不帶 expected_session(舊版不認得)", arguments: ["0.6.0", nil] as [String?])
-    func olderHostServiceSkipsExpectation(version: String?) async throws {
-        let service = try await FakeHostService.start(.init(hostServiceVersion: version))
-        defer { Task { await service.stop() } }
-
-        let outcome = await PromptDelivery(client: HerdrClient(connection: Self.connection(to: service)))
-            .send("hi", to: Self.agent, expectedSession: Self.session)
-
-        #expect(try Self.lastMessage(service)["expected_session"] == nil)
-        #expect(outcome == .delivered)
-    }
-
     @Test("SSH 主機(沒有主機服務):herdr 請求不帶比對欄位，由 app 送前重讀 snapshot 比對")
     func sshRequestsCarryNoExpectation() async throws {
         let connection = FakeHostConnection()

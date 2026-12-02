@@ -104,9 +104,9 @@ struct TypedHostConnectionTests {
         #expect(try Self.sent(service, type: "agents.list")["type"] as? String == "agents.list")
     }
 
-    @Test("HTTPS 送鍵與送文字:帶 pane_id 與 expected_session(主機服務 0.7.0 起)")
+    @Test("HTTPS 送鍵與送文字:帶 pane_id 與 expected_session")
     func httpsSendKeysAndText() async throws {
-        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.7.0"))
+        let service = try await FakeHostService.start(.init(hostServiceVersion: FakeHostService.currentVersion))
         defer { Task { await service.stop() } }
         let connection = Self.connection(to: service)
         let expecting = SendExpectation(session: "00000000-0000-0000-0000-000000000001")

@@ -87,16 +87,6 @@ struct HTTPSHostUsageTests {
         #expect(sent[1]["refresh"] as? Bool == true)
     }
 
-    @Test("0.19.0 以前的主機不認得 refresh:手動重新整理也不送這個欄位")
-    func oldHostGetsNoRefreshField() async throws {
-        let service = try await Self.start(version: "0.18.2")
-        defer { Task { await service.stop() } }
-
-        _ = try await Self.connection(service).claudeUsage(refresh: true)
-
-        #expect(try #require(service.messages(ofType: "usage.claude").first)["refresh"] == nil)
-    }
-
     @Test("Claude 方案用量帶帳號與 stale")
     func claudeUsageAccountAndStale() async throws {
         let reply = #"{"type":"usage.claude.result","installed":true,"captured_at":"2026-12-01T03:00:00Z","periods":[{"kind":"week","used_percentage":41.0}],"account_email":"user@example.com","account_workspace":"Example Team","stale":true}"#
@@ -309,9 +299,9 @@ struct HTTPSHostUsageTests {
         #expect(try await Self.connection(service).homeDirectory() == "/Users/demo")
     }
 
-    @Test("workspace.create 資料夾不存在:0.12.0 的 directory_not_found 也是 folder_not_found")
+    @Test("workspace.create 資料夾不存在:directory_not_found 也是 folder_not_found")
     func createWorkspaceInMissingFolder() async throws {
-        var settings = FakeHostService.Settings(hostServiceVersion: "0.12.0")
+        var settings = FakeHostService.Settings(hostServiceVersion: FakeHostService.currentVersion)
         settings.missingFolders = ["/Users/demo/gone"]
         let service = try await FakeHostService.start(settings)
         defer { Task { await service.stop() } }
