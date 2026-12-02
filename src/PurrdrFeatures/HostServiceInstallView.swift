@@ -1,4 +1,5 @@
 import PurrdrCore
+import PurrdrHTTPS
 import SwiftUI
 
 /// 加入主機時的檢查、同意、代裝畫面(#778):列出會改什麼,同意一次就裝好;失敗與不能安裝都說明原因,進階資訊收起。
@@ -23,6 +24,9 @@ struct HostServiceInstallView: View {
                 Section {
                     Text("Nothing was changed on this computer. Purrdr needs the helper to connect.")
                         .accessibilityIdentifier("hostServiceInstall.declined")
+                    Button("Try Again") { Task { await model.check() } }
+                        .listAction()
+                        .accessibilityIdentifier("hostServiceInstall.declinedRetry")
                 }
             case .failed(let failure):
                 failed(failure)
@@ -135,5 +139,20 @@ struct HostServiceInstallView: View {
         case .downloadFailed: "Couldn’t download the helper. Check this computer’s internet connection."
         case .other: "Something went wrong while setting up this computer."
         }
+    }
+}
+
+/// 主機首頁開的安裝或更新頁:持有 model,父畫面重算也不會重建。
+struct HostServiceInstallScreen: View {
+    @State private var model: HostServiceInstallModel
+    let finish: () -> Void
+
+    init(installer: HostServiceInstaller, finish: @escaping () -> Void) {
+        _model = State(initialValue: HostServiceInstallModel(installer: installer))
+        self.finish = finish
+    }
+
+    var body: some View {
+        HostServiceInstallView(model: model, finish: finish)
     }
 }

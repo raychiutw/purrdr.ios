@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrHTTPS
 import SwiftUI
 
 /// 主機 tab(#392、DESIGN.md「主機 tab」):目前選取那台主機的總頁。
@@ -128,6 +129,11 @@ struct HostsTab: View {
                         flow.path.removeLast()
                     }
                     .appPageContentWidth()
+                }
+            case .hostServiceInstall(let id):
+                if let installer = hosts.hosts.first(where: { $0.id == id }).flatMap({ hosts.hostServiceInstaller(for: $0) }) {
+                    HostServiceInstallScreen(installer: installer) { flow.path.removeLast() }
+                        .appPageContentWidth()
                 }
             case .share(let id):
                 if let host = hosts.hosts.first(where: { $0.id == id }), let link = hosts.shareLink(for: id) {

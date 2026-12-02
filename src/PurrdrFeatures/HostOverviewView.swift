@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrHTTPS
 import SwiftUI
 
 /// 主機 tab 的單台主機首頁(#392、#742,方案 B「攤平首頁」):一頁長 List,區塊由上到下依常用度
@@ -156,10 +157,24 @@ struct HostOverviewView: View {
                     }
                     .accessibilityIdentifier("hosts.update.\(id.uuidString)")
                 }
+                // 沒裝、太舊或連不上時(不再退回舊腳本):同一個檢查、同意、安裝流程(#778)。
+                if needsInstall(service.content), hosts.hosts.first(where: { $0.id == id }).flatMap({ hosts.hostServiceInstaller(for: $0) }) != nil {
+                    NavigationLink(value: HostRoute.hostServiceInstall(id)) {
+                        Label("Install or Update the Host Service", systemImage: "arrow.down.circle")
+                    }
+                    .accessibilityIdentifier("hosts.install.\(id.uuidString)")
+                }
                 if let devices = models.pairedDevices {
                     PairedDevicesDisclosure(model: devices)
                 }
             }
+        }
+    }
+
+    private func needsInstall(_ content: HostServiceStatusModel.Content) -> Bool {
+        switch content {
+        case .needsNewerHostService, .failed: true
+        default: false
         }
     }
 

@@ -250,6 +250,13 @@ final class SSHHostAdapter: HostAdapter {
             hostServiceConnection: hostService)
     }
 
+    /// 這台 SSH 主機的主機服務安裝器(檢查、代裝、還原都走這條通道);其他連線方式沒有。
+    func hostServiceInstaller(for configuration: HostConfiguration) -> HostServiceInstaller? {
+        guard let settings = configuration.ssh else { return nil }
+        let channel = channel(for: configuration, settings: settings)
+        return HostServiceInstaller(execute: { try await channel.execute($0) })
+    }
+
     /// 經 SSH 橋接連主機服務;權杖由 `ssh-pair` 換取、存 Keychain(ADR-0018)。
     private func hostServiceConnection(for host: HostConfiguration, channel: any HostChannel) -> HTTPSHostConnection {
         if let connection = hostServiceConnections[host.id] { return connection }

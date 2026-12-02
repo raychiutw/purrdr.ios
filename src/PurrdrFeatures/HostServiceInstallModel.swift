@@ -31,21 +31,32 @@ public final class HostServiceInstallModel {
     public private(set) var isUpdate = false
 
     @ObservationIgnored private let installer: HostServiceInstaller
+    @ObservationIgnored private let minimum: HostServiceVersion
 
-    public init(installer: HostServiceInstaller) {
+    /// - Parameter minimum: 主機服務要夠新才算可用;預設是 app 要求的最高版本(`HostServiceFeature.highestRequiredVersion`)。
+    public init(installer: HostServiceInstaller, minimum: HostServiceVersion = HostServiceFeature.highestRequiredVersion) {
         self.installer = installer
+        self.minimum = minimum
+    }
+
+    /// 主機服務已可用(本來就有夠新的,或剛裝好):引導可以往下。
+    public var isReady: Bool {
+        switch phase {
+        case .alreadyInstalled, .installed: true
+        default: false
+        }
     }
 
     /// 檢查主機有沒有主機服務。沒裝、或比 `minimum` 舊(版本看不懂也算)就到同意畫面,不退回舊的 SSH 腳本(#752)。
     /// 失敗(連不上、逾時)停在 `.failed`,可再呼叫一次重試。
-    public func check(minimum: HostServiceVersion? = nil) async {
+    public func check() async {
         phase = .checking
         isUpdate = false
         do {
             switch try await installer.check() {
             case .installed(let version):
                 let installedVersion = version.flatMap { HostServiceVersion($0) }
-                if let minimum, installedVersion.map({ $0 < minimum }) ?? true {
+                if installedVersion.map({ $0 < minimum }) ?? true {
                     isUpdate = true
                     phase = .needsConsent
                 } else {
