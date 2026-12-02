@@ -63,6 +63,9 @@ struct UsageContentView: View {
     let section: UsageSectionModel?
     let display: PlanUsageModel.Display
 
+    @Environment(\.openAllUsage) private var openAllUsage
+    @Environment(\.dismiss) private var dismiss
+
     private var hostName: String { section?.hostName ?? "" }
 
     var body: some View {
@@ -83,6 +86,23 @@ struct UsageContentView: View {
                             .accessibilityIdentifier("usage.sheet.stale")
                     }
                 }
+            }
+        }
+        allHostsEntry
+    }
+
+    @ViewBuilder
+    private var allHostsEntry: some View {
+        if let openAllUsage {
+            Section {
+                Button {
+                    dismiss()
+                    openAllUsage()
+                } label: {
+                    Text("Usage on All Hosts").frame(minHeight: 44)
+                }
+                .listAction()
+                .accessibilityIdentifier("usage.sheet.allHosts")
             }
         }
     }

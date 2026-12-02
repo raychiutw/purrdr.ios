@@ -17,7 +17,7 @@ public struct HostUsageReading: Equatable, Sendable {
 }
 
 /// 跨主機合併後的一個帳號的用量(ADR-0023)。
-public struct AccountUsage: Equatable, Sendable {
+public struct AccountUsage: Equatable, Sendable, Identifiable {
     public var agent: AgentID
     public var account: PlanUsage.Account?
     public var usage: PlanUsage
@@ -25,6 +25,12 @@ public struct AccountUsage: Equatable, Sendable {
     public var hostIDs: [String]
     /// 顯示的是上次的值:來源主機連不上,或查詢失敗。
     public var isLastKnown: Bool
+
+    /// 同一個帳號固定同一個 id;沒有 email 的以主機區分。
+    public var id: String {
+        let identity = account?.email?.lowercased() ?? hostIDs.joined(separator: ",")
+        return "\(agent)|\(identity)|\(account?.workspace ?? "")"
+    }
 }
 
 /// 帳號與設定的跨主機用量:同一個帳號只列一次,不同帳號各列、不加總。

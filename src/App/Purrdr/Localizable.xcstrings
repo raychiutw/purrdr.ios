@@ -17634,6 +17634,61 @@
       "extractionState" : "manual",
       "shouldTranslate" : false,
       "localizations" : {}
+    },
+    "Usage on All Hosts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有主機的用量"
+          }
+        }
+      }
+    },
+    "No plan usage yet. Pull down to check again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還沒有方案用量。往下拉再查一次。"
+          }
+        }
+      }
+    },
+    "On %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 %@"
+          }
+        }
+      }
+    },
+    "Show Email Addresses" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示電子郵件"
+          }
+        }
+      }
+    },
+    "Email addresses stay on this device. The same account on several hosts is shown once." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "電子郵件只留在這支裝置上。同一個帳號在多台主機上只列一次。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
