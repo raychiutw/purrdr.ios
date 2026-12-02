@@ -3,6 +3,7 @@ import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
 @testable import PurrdrFeatures
+import PurrdrHTTPS
 import PurrdrTestSupport
 import Testing
 
@@ -72,9 +73,10 @@ struct HostAdaptersTests {
     @Test("成員:HTTPS 主機的設定頁只有主題(經主機服務,#757),沒有 You should know、Codex 啟動器;聊天沒有註記;SSH 都有(#730)")
     func memberHidesMachineSettingsOverHTTPS() {
         func member(_ host: HostConfiguration, _ caps: HostCapabilities) -> HostMember {
-            let environment = HostMemberEnvironment(
-                isSavedHost: { _ in true },
-                offlineQueue: { OfflineQueue(host: $0.storedValue, store: InMemoryOfflineQueueStore()) { _, _ in .notSent(.rejected("")) } })
+            var environment = HostMemberEnvironment.inert
+            let roster = HostRoster(store: EphemeralHostStore(hosts: [host]), hostIcons: InMemoryHostIconStore(), companions: [])
+            try? roster.reload()
+            environment.roster = roster
             return HostMember(
                 host: .host(host.id), hostID: host.id.uuidString, capabilities: caps, preferences: InMemoryChatPreferencesStore(),
                 push: nil, environment: environment)
