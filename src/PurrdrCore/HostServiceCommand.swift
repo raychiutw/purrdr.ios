@@ -18,6 +18,10 @@ public enum HostServiceCommand {
     /// 參數錯誤(舊版主機服務不認得這個子命令)。
     public static let usageExitCode: Int32 = 2
 
+    public static let version = invocation("version")
+    public static let uninstall = invocation("uninstall")
+    public static let install = "x"
+
     package static let subcommands = ["bridge", "ssh-pair"]
 
     package static func invocation(_ subcommand: String) -> String {
