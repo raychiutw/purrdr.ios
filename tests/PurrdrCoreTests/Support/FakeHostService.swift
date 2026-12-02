@@ -113,6 +113,8 @@ final class FakeHostService: Sendable {
         var missingFolders: Set<String> = []
         /// 結構操作(`workspace.*`、`worktree.create`、`agent.start`)以 `herdr_error` 失敗：訊息種類 → herdr 錯誤碼。
         var structureHerdrErrors: [String: String] = [:]
+        /// 有值時 `agent.start` 以這個錯誤碼失敗(例如 `agent_argument_not_allowed`、`bypass_permissions_disabled`、`transcript_absent`)。
+        var agentStartErrorCode: String?
         /// `agent.start.result` 的 `launch_pending`(0.15.0 起;更舊的版本不帶這個欄位)。
         var agentLaunchPending = false
         /// `host_service.status` 回的範例檔(#290)。
@@ -455,9 +457,9 @@ final class FakeHostService: Sendable {
             }
             object["request_id"] = requestID
             return [.text(Self.json(object))]
-        case "usage.codex", "usage.claude", "usage.session_context", "claude_usage.status", "claude_usage.install",
+        case "usage.codex", "usage.claude", "usage.antigravity", "antigravity_usage.status", "antigravity_usage.install", "antigravity_usage.remove", "usage.session_context", "claude_usage.status", "claude_usage.install",
             "claude_usage.remove", "directory.list", "slash.list":
-            if ["claude_usage.install", "claude_usage.remove"].contains(type),
+            if ["claude_usage.install", "claude_usage.remove", "antigravity_usage.install", "antigravity_usage.remove"].contains(type),
                let token = Self.token(authorization), settings.readOnlyTokens.contains(token) {
                 return [.text(Self.error(requestID, "read_only_device"))]
             }
@@ -528,6 +530,7 @@ final class FakeHostService: Sendable {
                 return [.text(Self.error(requestID, "herdr_error", message: herdrCode, herdrCode: herdrCode))]
             }
             if type == "agent.start" {
+                if let code = settings.agentStartErrorCode { return [.text(Self.error(requestID, code))] }
                 if isBefore0150 {
                     // 舊版主機服務的結果沒有 launch_pending。
                     var object = (try? JSONSerialization.jsonObject(with: Data(Self.example("server.agent-start-result.json", requestID: requestID).utf8)) as? [String: Any]) ?? [:]

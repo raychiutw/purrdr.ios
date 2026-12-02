@@ -25,7 +25,7 @@ struct UsageRingCard: View {
             Text(row.period.name)
                 .font(.headline)
                 .multilineTextAlignment(.center)
-            if let resetsAt = row.resetsAt {
+            if let resetsAt = row.resetsAt, !row.hasReset {
                 Text("Resets \(resetsAt, format: UsageRingCardContent.resetFormat(resetsAt))")
                     .font(.subheadline)
                     .foregroundStyle(.secondaryText)
@@ -39,14 +39,14 @@ struct UsageRingCard: View {
         .accessibilityLabel(Text(verbatim: content.accessibilityText))
     }
 
-    private var ring: some View {
-        ZStack {
-            Circle()
-                .stroke(AccessibleColors.usageTrack, lineWidth: lineWidth)
-            Circle()
-                .trim(from: 0, to: min(max(row.fraction, 0), 1))
-                .stroke(AccessibleColors.planUsage(row.level).color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                .rotationEffect(.degrees(-90))
+    /// 中央:百分比與已用或剩餘;重置時間已過的只寫「已重置」。
+    @ViewBuilder
+    private var centerText: some View {
+        if row.hasReset {
+            Text("Reset")
+                .font(.title2.bold())
+                .minimumScaleFactor(0.5)
+        } else {
             VStack(spacing: 0) {
                 Text(verbatim: "\(row.percent)%")
                     .font(.largeTitle.bold().monospacedDigit())
@@ -55,7 +55,19 @@ struct UsageRingCard: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondaryText)
             }
-            .padding(lineWidth + 4)
+        }
+    }
+
+    private var ring: some View {
+        ZStack {
+            Circle()
+                .stroke(AccessibleColors.usageTrack, lineWidth: lineWidth)
+            Circle()
+                .trim(from: 0, to: min(max(row.fraction, 0), 1))
+                .stroke(AccessibleColors.planUsage(row.level).color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            centerText
+                .padding(lineWidth + 4)
         }
         // 最大字級時圓環比列還寬就縮到列寬(保持正圓),文字不被切。
         .frame(maxWidth: diameter)

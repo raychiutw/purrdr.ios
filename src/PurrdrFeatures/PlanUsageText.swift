@@ -18,6 +18,14 @@ extension PlanUsageFailure {
             String(localized: "Codex didn’t answer in time.")
         case .codexRequestFailed(let message):
             String(localized: "Codex couldn’t get plan usage: \(message)")
+        case .claudeNotFound:
+            String(localized: "This host can’t find Claude Code. Install Claude Code there first.")
+        case .claudeNotSignedIn:
+            String(localized: "Claude Code isn’t signed in with a Claude plan on this host, so there’s no plan usage to show.")
+        case .claudeRequestFailed(let message):
+            String(localized: "Claude Code couldn’t get plan usage: \(message)")
+        case .claudeHostServiceUpdateRequired:
+            String(localized: "Update the host service on this host to see Claude plan usage. The update also puts back any Claude Code settings an older Purrdr changed.")
         case .connection(let shown):
             shown.text
         }

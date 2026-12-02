@@ -198,7 +198,8 @@ enum ChannelCapabilities {
     static func make(
         channel: any HostChannel, herdr: HerdrInstallation, files: (any HostFileFetching)? = nil, hostName: String?,
         consent: any HostWriteConsentStore, timings: OperationTimingSink? = nil,
-        routing: ((any HostConnection) -> any HostConnection)? = nil, hostService: HostServiceBackedCapabilities? = nil
+        routing: ((any HostConnection) -> any HostConnection)? = nil, hostService: HostServiceBackedCapabilities? = nil,
+        hostServiceConnection: HTTPSHostConnection? = nil
     ) -> HostCapabilities {
         let hostFiles = HostFiles.longRunning(channel: channel, diagnostics: DiagnosticLog.systemNotice(category: "host-files"))
         let connection = SSHHostConnection(
@@ -225,7 +226,7 @@ enum ChannelCapabilities {
                 .available { SSHPushTestSender(service: $0, channel: channel, hostName: name) }
             } ?? .unavailable(.demoHost),
             machineSettings: .available(()),
-            hostServiceConnection: .unavailable(.notOfferedByConnectionMethod),
+            hostServiceConnection: hostServiceConnection.map { .available($0) } ?? .unavailable(.notOfferedByConnectionMethod),
             hostTheme: .available(hostService?.theme ?? HostThemeHost(channel: channel, files: hostFiles)), consent: consent)
     }
 }
@@ -259,7 +260,8 @@ final class SSHHostAdapter: HostAdapter {
                 ChatRoutedHostConnection(base: ServiceRoutedHostConnection(legacy: $0, hostService: hostService), chat: hostService)
             },
             hostService: HostServiceBackedCapabilities(
-                files: hostService, uploads: hostService, git: hostService, theme: HostServiceTheme(connection: hostService)))
+                files: hostService, uploads: hostService, git: hostService, theme: HostServiceTheme(connection: hostService)),
+            hostServiceConnection: hostService)
     }
 
     /// 經 SSH 橋接連主機服務;權杖由 `ssh-pair` 換取、存 Keychain(ADR-0018)。

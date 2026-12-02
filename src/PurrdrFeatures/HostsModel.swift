@@ -346,30 +346,22 @@ public final class HostsModel {
 
     /// 方案用量的來源：Demo 主機是本機假資料(不耗 token 與傳輸);SSH 主機經主機通道;HTTPS 主機經主機服務(0.12.0 起)。
     func planUsageSource(_ host: HostSelection, _ agent: AgentID) -> PlanUsageSource? {
-        let channel: any HostChannel
-        let cost: PlanUsageQueryCost
-        let hostID: String
-        var files: HostFiles?
         switch host {
         case .demo:
-            (channel, cost, hostID) = (demoChannel, .free, Self.demoID)
+            return agentHostServices.planUsage(
+                for: agent,
+                ssh: AgentHostServices.SSHContext(
+                    channel: demoChannel, files: nil, cost: .free, hostID: Self.demoID, consent: demoConsent))
         case .host(let id):
-            guard let configuration = hosts.first(where: { $0.id == id }) else { return nil }
-            if usesHostService(configuration) {
-                // HTTPS 主機經主機服務讀(0.12.0 起,#392);還沒配對或不是真的主機服務連線(UI 測試)沒有來源。
-                guard AgentHostCapabilities.resolve(agent, over: .https).planUsage, canConnect(configuration),
-                    let connection = httpsAdapter.capabilities(for: configuration).hostServiceConnection.value
-                else { return nil }
-                return .hostService(
-                    connection, agent: agent, hostID: id.uuidString, hostName: configuration.name, consent: hostConsent)
-            }
-            let member = member(for: host)
-            (channel, cost, hostID, files) = (member.channel, .transfer, id.uuidString, member.hostFiles)
+            // 真的主機(HTTPS 與 SSH 橋接)一律經主機服務讀(ADR-0023);主機服務沒裝、太舊或連不上就顯示錯誤,不退回舊的 SSH 腳本。
+            // 還沒配對或不是真的主機服務連線(UI 測試)沒有來源。
+            guard let configuration = hosts.first(where: { $0.id == id }),
+                AgentHostCapabilities.resolve(agent, over: .https).planUsage, canConnect(configuration),
+                let connection = adapter(for: configuration).capabilities(for: configuration).hostServiceConnection.value
+            else { return nil }
+            return .hostService(
+                connection, agent: agent, hostID: id.uuidString, hostName: configuration.name, consent: hostConsent)
         }
-        return agentHostServices.planUsage(
-            for: agent,
-            ssh: AgentHostServices.SSHContext(
-                channel: channel, files: files, cost: cost, hostID: hostID, consent: host == .demo ? demoConsent : hostConsent))
     }
 
     /// 「⋯」選單要不要有登入 Shell 與檔案：有任何一台支援就有(挑選鈕能選;HTTPS 主機沒有，ADR-0010)。

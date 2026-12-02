@@ -30,19 +30,20 @@ enum HerdrMethod: String {
 }
 
 extension HerdrMethod {
-    /// agent.start 的啟動參數換成主機服務的權限模式(主機服務不收任意參數：只認得 Claude Code 的權限模式)。
-    /// 設定檔的啟動參數(Codex 的 `--no-daemon`,#400)主機服務不收,也不能因它拒絕整個啟動;依那個種類的設定檔整組略過
-    /// (只略過前綴那一組,使用者自己帶的同名參數不在其內),等主機服務支援再送。其他參數丟 `unsupported(method)`。
-    static func permissionMode(kind: String, arguments original: [String], method: String) throws -> HostServiceProtocol.ClaudePermissionMode? {
+    /// agent.start 的啟動參數換成主機服務的欄位:開頭的 `--permission-mode <值>` 是 `permission_mode`,其餘照順序放 `args`(是否允許由主機服務判定,#795)。
+    /// 設定檔的啟動參數(Codex 的 `--no-daemon`,#400)由主機服務自己加,先整組略過(只略過前綴那一組,使用者自己帶的同名參數不在其內)。
+    static func startFields(
+        kind: String, arguments original: [String], method: String
+    ) throws -> (mode: HostServiceProtocol.ClaudePermissionMode?, args: [String]) {
         let launchArguments = AgentCatalog.profile(forHerdrName: kind).session.launchArguments
         var arguments = original
         if !launchArguments.isEmpty, arguments.starts(with: launchArguments) { arguments.removeFirst(launchArguments.count) }
-        switch arguments {
-        case []: return nil
-        case let args where args.count == 2 && args[0] == "--permission-mode":
-            guard let mode = HostServiceProtocol.ClaudePermissionMode(rawValue: args[1]) else { throw HostServiceError.unsupported(method) }
-            return mode
-        default: throw HostServiceError.unsupported(method)
+        var mode: HostServiceProtocol.ClaudePermissionMode?
+        if arguments.count >= 2, arguments[0] == "--permission-mode" {
+            guard let parsed = HostServiceProtocol.ClaudePermissionMode(rawValue: arguments[1]) else { throw HostServiceError.unsupported(method) }
+            mode = parsed
+            arguments.removeFirst(2)
         }
+        return (mode, arguments)
     }
 }

@@ -12,6 +12,18 @@ public enum PlanUsageError: Error, Equatable, Sendable {
     case claudeNotFound
     /// Claude 的 settings.json 不是合法的 JSON 物件,沒有改動檔案(`claude_settings_not_json`)。
     case claudeSettingsNotJSON
+    /// 主機上找不到 `claude`(`claude_cli_not_found`,0.56.0 起;更舊的 app 收到 `claude_not_found`)。
+    case claudeCLINotFound
+    /// Claude Code 沒以 claude.ai 方案登入(`claude_not_signed_in`;API key 與第三方供應商沒有方案用量)。
+    case claudeNotSignedIn
+    /// `get_usage` 失敗、沒回應或回應看不懂(`claude_usage_failed`;訊息是主機服務給的原因)。
+    case claudeUsageFailed(String)
+    /// Antigravity 的設定資料夾不存在,無法安裝包裝(`antigravity_not_found`)。
+    case antigravityNotFound
+    /// Antigravity 的 settings.json 不是合法的 JSON 物件,沒有改動檔案(`antigravity_settings_not_json`)。
+    case antigravitySettingsNotJSON
+    /// 這個平台還不能安裝 Antigravity 的包裝(`antigravity_unsupported`,目前是 Windows)。
+    case antigravityUnsupported
     /// 用量擷取的檔案無法安全修改:安裝紀錄壞了、設定檔讀不到或讀取後被改過(`host_write_failed`;訊息是原因)。
     case hostWriteFailed(String)
 }

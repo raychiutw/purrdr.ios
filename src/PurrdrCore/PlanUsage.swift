@@ -24,6 +24,26 @@ public struct PlanUsage: Equatable, Sendable {
 
         /// 比例夾在 0～100。
         public static func clamped(_ percentage: Double) -> Double { min(max(percentage, 0), 100) }
+
+        /// 重置時間已過:這個週期的值是舊的,畫面標「已重置」,不當成現在的用量。沒有重置時間的不算。
+        public func hasReset(at now: Date) -> Bool { resetsAt.map { $0 <= now } ?? false }
+    }
+
+    /// 查詢時登入的帳號(只給裝置比對同一個帳號,不寫入記錄、不送後台)。
+    public struct Account: Equatable, Sendable {
+        public var email: String?
+        public var workspace: String?
+
+        public init(email: String?, workspace: String?) {
+            self.email = email
+            self.workspace = workspace
+        }
+
+        /// 同一個帳號才合併:email(不分大小寫)與工作區都相同;沒有 email 認不出來,不合併。
+        public func isSameAccount(as other: Account) -> Bool {
+            guard let email, let otherEmail = other.email, !email.isEmpty else { return false }
+            return email.lowercased() == otherEmail.lowercased() && workspace == other.workspace
+        }
     }
 
     /// 用量依哪個維度分群組:一般(整個方案共用)、Antigravity 的 Gemini 模型與第三方模型。
@@ -43,11 +63,81 @@ public struct PlanUsage: Equatable, Sendable {
     public var capturedAt: Date
     /// 來源回報的目前模型所屬群組(Antigravity 的 statusline 有目前模型);沒有時是 `nil`。
     public var activeGroup: Group?
+    /// 這次查詢失敗,顯示的是同一帳號上次成功的值與時間。
+    public var isStale: Bool
+    /// 查詢時登入的帳號;來源沒有回報時是 `nil`。
+    public var account: Account?
 
-    public init(periods: [Period], capturedAt: Date, activeGroup: Group? = nil) {
+    public init(periods: [Period], capturedAt: Date, activeGroup: Group? = nil, isStale: Bool = false, account: Account? = nil) {
         self.periods = periods
         self.capturedAt = capturedAt
         self.activeGroup = activeGroup
+        self.isStale = isStale
+        self.account = account
+    }
+}
+
+extension PlanUsage {
+    /// Claude 的 `usage.claude` 結果;沒有任何週期是沒有資料(`nil`)。
+    public init?(claudeResult result: HostServiceProtocol.UsageClaudeResult, now: Date) {
+        self.init(
+            hostServicePeriods: result.periods, capturedAt: result.capturedAt, now: now, isStale: result.stale == true,
+            email: result.accountEmail, workspace: result.accountWorkspace)
+    }
+
+    /// Codex 的 `usage.codex` 結果;沒有任何週期是沒有資料(`nil`)。
+    public init?(codexResult result: HostServiceProtocol.UsageCodexResult, now: Date) {
+        self.init(
+            hostServicePeriods: result.periods, capturedAt: result.capturedAt, now: now, isStale: result.stale == true,
+            email: result.accountEmail, workspace: result.accountWorkspace)
+    }
+
+    /// Antigravity 的 `usage.antigravity` 結果;沒有任何週期是沒有資料(`nil`)。不認得的群組或週期種類略過。
+    public init?(antigravityResult result: HostServiceProtocol.UsageAntigravityResult, now: Date) {
+        let periods: [Period] = result.periods.compactMap { period in
+            guard let kind = period.kind.planUsageKind else { return nil }
+            let group: Group
+            switch period.group {
+            case .gemini: group = .gemini
+            case .thirdParty: group = .thirdParty
+            case .unrecognized: return nil
+            }
+            return Period(kind: kind, group: group, usedPercentage: period.usedPercentage, resetsAt: period.resetsAt.flatMap(Self.date(from:)))
+        }
+        guard !periods.isEmpty else { return nil }
+        self.init(
+            periods: periods, capturedAt: result.capturedAt.flatMap(Self.date(from:)) ?? now,
+            activeGroup: result.model.flatMap(Group.init(modelName:)))
+    }
+
+    private init?(
+        hostServicePeriods periods: [HostServiceProtocol.PlanUsagePeriod], capturedAt: String?, now: Date, isStale: Bool,
+        email: String?, workspace: String?
+    ) {
+        let known: [Period] = periods.compactMap { period in
+            period.kind.planUsageKind.map {
+                Period(kind: $0, usedPercentage: period.usedPercentage, resetsAt: period.resetsAt.flatMap(Self.date(from:)))
+            }
+        }
+        guard !known.isEmpty else { return nil }
+        self.init(
+            periods: known, capturedAt: capturedAt.flatMap(Self.date(from:)) ?? now, isStale: isStale,
+            account: (email != nil || workspace != nil) ? Account(email: email, workspace: workspace) : nil)
+    }
+
+    private static func date(from text: String) -> Date? {
+        (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(text)) ?? (try? Date.ISO8601FormatStyle().parse(text))
+    }
+}
+
+extension HostServiceProtocol.PlanUsagePeriodKind {
+    /// 不認得的種類(較新版本才有)是 `nil`,不當成別的週期。
+    fileprivate var planUsageKind: PlanUsage.Period.Kind? {
+        switch self {
+        case .fiveHour: .fiveHour
+        case .week: .week
+        case .unrecognized: nil
+        }
     }
 }
 

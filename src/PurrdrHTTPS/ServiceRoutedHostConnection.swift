@@ -21,6 +21,11 @@ public struct ServiceRoutedHostConnection: ForwardingHostConnection {
         try await hostService.subscribeToEvents(subscriptions)
     }
 
+    /// Pane 終端機走主機服務(#756);主機服務缺失或太舊時丟錯誤，不退回 SSH 的終端機指令。
+    public func openPaneTerminal(target: String, columns: Int, rows: Int, takeover: Bool) async throws -> PaneTerminalConnection {
+        try await hostService.openPaneTerminal(target: target, columns: columns, rows: rows, takeover: takeover)
+    }
+
     public func beginQuickDisconnectDetection() async {
         await base.beginQuickDisconnectDetection()
         await hostService.beginQuickDisconnectDetection()

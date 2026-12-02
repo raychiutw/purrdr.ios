@@ -28,6 +28,7 @@ public struct NewChatView: View {
     }
 
     @State private var confirmingLeave = false
+    @State private var confirmingPermission = false
 
     /// 有輸入或正在開始時系統返回鈕換成會確認的「<」(同時關掉左緣滑動返回)。
     private var interceptsBack: Bool { model.hasUnsentInput || model.isStarting }
@@ -107,6 +108,10 @@ public struct NewChatView: View {
 
                 sessionsSection
 
+                if model.supportsPermissionMode {
+                    permissionSection
+                }
+
                 Section {
                     if model.selectedWorkspace == nil {
                         TextField("Workspace Name", text: $model.workspaceName, prompt: Text("Optional"))
@@ -155,7 +160,7 @@ public struct NewChatView: View {
                 }
 
                 Section {
-                    Button(action: start) {
+                    Button(action: tapStart) {
                         Group {
                             if model.isStarting {
                                 ProgressView()
@@ -170,6 +175,15 @@ public struct NewChatView: View {
                     .filledProminentButtonStyle()
                     .disabled(!model.canStart)
                     .accessibilityIdentifier("newChat.start")
+                    .confirmationDialog(
+                        model.permissionMode == .bypassPermissions ? "Skip permission checks?" : "Start in Auto mode?",
+                        isPresented: $confirmingPermission, titleVisibility: .visible
+                    ) {
+                        Button("Start") { start(confirmedPermission: true) }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        if let message = model.permissionConfirmationMessage { Text(message) }
+                    }
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                 }
@@ -251,6 +265,23 @@ public struct NewChatView: View {
         }
     }
 
+    /// Claude Code 的權限模式;預設「沿用主機設定」。
+    private var permissionSection: some View {
+        Section {
+            Picker("Permissions", selection: $model.permissionMode) {
+                Text("Use Host Setting").tag(ClaudePermissionMode.agentDefault)
+                Text("Ask Every Time").tag(ClaudePermissionMode.manual)
+                Text("Accept Edits").tag(ClaudePermissionMode.acceptEdits)
+                Text("Plan").tag(ClaudePermissionMode.plan)
+                Text("Auto").tag(ClaudePermissionMode.auto)
+                Text("Skip Permission Checks").tag(ClaudePermissionMode.bypassPermissions)
+            }
+            .accessibilityIdentifier("newChat.permissionMode")
+        } header: {
+            Text("Permissions").foregroundStyle(.secondaryText)
+        }
+    }
+
     /// 一份清單(#309,選定版 C):第一列「新的聊天」,下面是這個資料夾過去的 session;勾號只有一個。
     @ViewBuilder
     private var sessionsSection: some View {
@@ -297,6 +328,11 @@ public struct NewChatView: View {
                     Label("New Chat", systemImage: "plus")
                         .tag(NewChatModel.Choice.new)
                         .accessibilityIdentifier("newChat.session.new")
+                    if model.canContinueLast {
+                        Label("Continue Latest Chat", systemImage: "arrow.uturn.forward")
+                            .tag(NewChatModel.Choice.continueLast)
+                            .accessibilityIdentifier("newChat.session.continueLast")
+                    }
                     ForEach(sessions) { session in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(verbatim: session.summary ?? String(session.id.prefix(8)))
@@ -325,9 +361,14 @@ public struct NewChatView: View {
         return "\(resume) · \(modified.formatted(.relative(presentation: .named)))"
     }
 
-    private func start() {
+    /// 略過權限與自動模式每次開始前都先確認;其他模式直接開始。
+    private func tapStart() {
+        if model.permissionConfirmation == nil { start(confirmedPermission: false) } else { confirmingPermission = true }
+    }
+
+    private func start(confirmedPermission: Bool) {
         Task {
-            if let created = await model.start() { onStarted(created, model.unsentMessage) }
+            if let created = await model.start(confirmedPermission: confirmedPermission) { onStarted(created, model.unsentMessage) }
         }
     }
 }
