@@ -249,8 +249,7 @@ struct TrafficGuardTests {
             .merging(["w1:pD", "w1:pE", "w1:pF", "w1:pG", "w1:pH"].map { ($0, "idle") }) { first, _ in first }
         let service = try await FakeHostService.start(.init(
             agentsReply: .statuses(statuses), transcriptReplies: Self.httpsTranscriptReplies,
-            paneScreens: [Self.chatPane: "❯ 
-"]))
+            paneScreens: [Self.chatPane: "❯ \n"]))
         defer { Task { await service.stop() } }
         let clock = SimulatedClock()
         let connection = HTTPSHostConnection(address: service.address, deviceToken: { "token-ok" })
@@ -316,10 +315,8 @@ struct TrafficGuardTests {
         #expect(counts["agents.list", default: 0] <= 35, "快照：連上與訂閱對帳 2 + 每個狀態事件 1(23);實測 26")
         #expect(counts["events.subscribe", default: 0] <= 2)
         #expect(counts["transcript.follow", default: 0] <= 2, "對話紀錄由主機服務推送，只開一次追蹤")
-        #expect(received.count <= 40, "app 送出的訊息：實測 31(快照 26 + 連線、訂閱、對話紀錄定位／視窗／追蹤各一),聊天畫面的輪詢不送
-\(breakdown)")
-        #expect(bytes <= Self.httpsHourBudget, "位元組 \(bytes)
-\(breakdown)")
+        #expect(received.count <= 40, "app 送出的訊息：實測 31(快照 26 + 連線、訂閱、對話紀錄定位／視窗／追蹤各一),聊天畫面的輪詢不送\n\(breakdown)")
+        #expect(bytes <= Self.httpsHourBudget, "位元組 \(bytes)\n\(breakdown)")
     }
 
     /// HTTPS 一小時的位元組上限：本機實測 315,545 B 約 1.3 倍再取整(推送的新增內容約 0.21 MB、`agents.list` 回應、心跳)。
@@ -383,8 +380,7 @@ struct TrafficGuardTests {
     /// 印出各種類的次數與估算位元組(CI 紀錄裡看得到，更新研究報告用)。
     /// 各訊息種類的次數與位元組(依位元組由大到小),斷言失敗時附在訊息裡。
     static func breakdown(counts: [String: Int], bytes: [String: Int]) -> String {
-        bytes.sorted { $0.value > $1.value }.map { "\($0.key): \(counts[$0.key] ?? 0) 次 \($0.value) B" }.joined(separator: "
-")
+        bytes.sorted { $0.value > $1.value }.map { "\($0.key): \(counts[$0.key] ?? 0) 次 \($0.value) B" }.joined(separator: "\n")
     }
 
     static func report(_ name: String, counts: [String: Int], bytes: [String: Int]) {
