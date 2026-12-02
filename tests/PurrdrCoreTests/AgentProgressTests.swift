@@ -154,7 +154,7 @@ struct AgentProgressTests {
     @Test("合併：較新的讀取沒帶待辦時沿用舊的，有就覆蓋")
     func mergingKeepsOlderValues() {
         let older = AgentProgress.latest(in: [Self.todoWrite([("A", "pending")]), Self.claudeAssistant(input: 20_000)], dialect: .claude)
-        let newer = AgentProgress.latest(in: [Self.claudeAssistant(input: 100_000)], dialect: .claude)
+        let newer = AgentProgress.latest(in: [Self.claudeAssistant(model: "claude-opus-4-5", input: 100_000)], dialect: .claude)
         let merged = newer.merging(over: older)
         #expect(merged.contextPercent == 50)
         #expect(merged.todoTotal == 1)
