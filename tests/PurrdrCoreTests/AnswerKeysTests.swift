@@ -27,7 +27,6 @@ struct AnswerKeysTests {
         let option = Self.option(2)
         #expect(AnswerKeys.keys(for: .option(option), agentKind: kind) == nil)
         #expect(AnswerKeys.keys(for: .option(Self.option(nil, keys: ["down", "enter"])), agentKind: kind) == nil)
-        #expect(AnswerKeys.keys(for: .continueMultiSelect, agentKind: kind) == nil)
         #expect(AnswerKeys.keys(for: .closePicker, agentKind: kind) == nil)
         #expect(AnswerKeys.keys(for: .generic(.confirm), agentKind: kind) == nil)
         #expect(AnswerKeys.keys(for: .generic(.escape), agentKind: kind) == nil)
@@ -46,9 +45,10 @@ struct AnswerKeysTests {
         #expect(AnswerKeys.keys(for: .option(Self.option(9)), agentKind: "claude") == ["9"])
     }
 
-    @Test("多選列只送數字(切換勾選),即使是要 Enter 的 agent")
-    func checkboxRowsSendDigitOnly() {
-        #expect(AnswerKeys.keys(for: .option(Self.option(2, checked: false)), agentKind: "codex") == ["2"])
+    @Test("勾選列不送任何按鍵(提問改由提問卡回答,#807),即使是 Claude 或 Codex")
+    func checkboxRowsSendNothing() {
+        #expect(AnswerKeys.keys(for: .option(Self.option(2, checked: false)), agentKind: "codex") == nil)
+        #expect(AnswerKeys.keys(for: .option(Self.option(2, checked: true)), agentKind: "claude") == nil)
     }
 
     @Test("選項帶自己的按鍵(資料夾信任)時照送，不加數字")
@@ -63,9 +63,8 @@ struct AnswerKeysTests {
         #expect(AnswerKeys.keys(for: .option(Self.option(nil)), agentKind: "claude") == nil)
     }
 
-    @Test("多選的「繼續」送 right;關閉選擇器送 esc;通用鈕")
+    @Test("關閉選擇器送 esc;通用鈕")
     func otherAnswers() {
-        #expect(AnswerKeys.keys(for: .continueMultiSelect, agentKind: "claude") == ["right"])
         #expect(AnswerKeys.keys(for: .closePicker, agentKind: "codex") == ["esc"])
         #expect(AnswerKeys.keys(for: .generic(.confirm), agentKind: "claude") == ["enter"])
         #expect(AnswerKeys.keys(for: .generic(.one), agentKind: "claude") == ["1", "enter"])
@@ -73,53 +72,27 @@ struct AnswerKeysTests {
         #expect(AnswerKeys.keys(for: .generic(.escape), agentKind: "claude") == ["esc"])
     }
 
-    // MARK: - 「Type something.」自訂回答(#120)
+    // MARK: - 提問形狀的選單(#807):改由提問卡回答,不送按鍵
 
-    static let askQuestion = BlockedPromptParser.parse(screen: PaneScreens.text("claude-ask-question"), agentKind: "claude")
-
-    @Test("Claude 選單最後一個編號選項「Type something.」是自訂回答")
-    func typeSomethingIsRecognized() throws {
-        let prompt = try #require(Self.askQuestion)
-        #expect(prompt.typedAnswerOption(agentKind: "claude") == prompt.options[3])
+    static func screen(_ name: String) -> BlockedPrompt? {
+        BlockedPromptParser.parse(screen: PaneScreens.text(name), agentKind: "claude")
     }
 
-    @Test("不是 Claude、多選的「Type something」、不在最後一列的同名選項都不算自訂回答")
-    func typeSomethingOnlyForClaudeLastOption() throws {
-        let prompt = try #require(Self.askQuestion)
-        #expect(prompt.typedAnswerOption(agentKind: "codex") == nil)
-        let multi = try #require(BlockedPromptParser.parse(screen: PaneScreens.text("claude-ask-multiselect"), agentKind: "claude"))
-        #expect(multi.typedAnswerOption(agentKind: "claude") == nil)
-        var moved = prompt
-        moved.options.swapAt(2, 3)
-        #expect(moved.typedAnswerOption(agentKind: "claude") == nil)
+    @Test("「Type something.」與「Chat about this」列不送按鍵;同一張選單的普通選項也算提問形狀")
+    func questionRowsSendNothing() throws {
+        let prompt = try #require(Self.screen("claude-ask-question"))
+        #expect(AnswerKeys.keys(for: .option(prompt.options[3]), agentKind: "claude") == nil)
+        let single = try #require(Self.screen("claude-ask-single"))
+        #expect(AnswerKeys.keys(for: .option(try #require(single.chatOption)), agentKind: "claude") == nil)
     }
 
-    @Test("「Type something.」不再只送數字(數字只會把那一列變成文字輸入)")
-    func typeSomethingOptionAloneSendsNothing() throws {
-        let option = try #require(Self.askQuestion?.options[3])
-        #expect(AnswerKeys.keys(for: .option(option), agentKind: "claude") == nil)
-    }
-
-    @Test("自訂回答：數字 → 文字(send_text)→ enter")
-    func typedAnswerInputs() throws {
-        let option = try #require(Self.askQuestion?.options[3])
-        #expect(AnswerKeys.inputs(for: .typed(option, text: "綠色 green"), agentKind: "claude") == [
-            .keys(["4"]), .text("綠色 green"), .keys(["enter"]),
-        ])
-    }
-
-    @Test("自訂回答：換行換成空格、去掉頭尾空白(行內輸入的換行會提早送出，剩下的字落到下一題)")
-    func typedAnswerFlattensNewlines() throws {
-        let option = try #require(Self.askQuestion?.options[3])
-        #expect(AnswerKeys.inputs(for: .typed(option, text: " teal\nwith  stripes\r\n"), agentKind: "claude") == [
-            .keys(["4"]), .text("teal with  stripes"), .keys(["enter"]),
-        ])
-    }
-
-    @Test("自訂回答：空白文字不送")
-    func blankTypedAnswerSendsNothing() throws {
-        let option = try #require(Self.askQuestion?.options[3])
-        #expect(AnswerKeys.inputs(for: .typed(option, text: "  \n"), agentKind: "claude") == nil)
+    @Test("提問形狀:ask-question、ask-single、多選是;權限、檢閱畫面不是", arguments: [
+        ("claude-ask-question", true), ("claude-ask-single", true), ("claude-ask-multiselect", true),
+        ("claude-bash", false), ("claude-ask-review", false),
+    ])
+    func questionShapedDetection(screen: String, expected: Bool) throws {
+        let prompt = try #require(Self.screen(screen))
+        #expect(prompt.isQuestionShaped == expected)
     }
 
     @Test("一般回答的輸入就是它的按鍵")

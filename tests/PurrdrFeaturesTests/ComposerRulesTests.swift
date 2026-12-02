@@ -175,12 +175,10 @@ struct ComposerRulesTests {
 
     // MARK: - 提示文字(#382)
 
-    @Test("有待回答的「需要你」卡片時，提示改成「或告訴 Agent 怎麼做」;自訂回答優先")
+    @Test("有待回答的「需要你」卡片時，提示改成「或告訴 Agent 怎麼做」")
     func placeholderKinds() {
-        #expect(ComposerPlaceholderKind.choose(hasTypedAnswer: false, hasPendingPrompt: false) == .message)
-        #expect(ComposerPlaceholderKind.choose(hasTypedAnswer: false, hasPendingPrompt: true) == .tellAgent)
-        #expect(ComposerPlaceholderKind.choose(hasTypedAnswer: true, hasPendingPrompt: true) == .typedAnswer)
-        #expect(ComposerPlaceholderKind.choose(hasTypedAnswer: true, hasPendingPrompt: false) == .typedAnswer)
+        #expect(ComposerPlaceholderKind.choose(hasPendingPrompt: false) == .message)
+        #expect(ComposerPlaceholderKind.choose(hasPendingPrompt: true) == .tellAgent)
     }
 
     // MARK: - 附件可用性(#382)
