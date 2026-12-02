@@ -34,6 +34,18 @@ struct ServiceRoutedHostConnectionTests {
         return Fixture(routed: routed, sshServer: server, sshChannel: channel)
     }
 
+    @Test("主機 ID 經橋接從主機服務的 welcome 取得，不碰舊路徑(#780)")
+    func hostServiceIDViaHostService() async throws {
+        let service = try await FakeHostService.start(.init(hostID: "3f9a1c7e5b2d4a8f9c0e1b2a3d4c5e6f"))
+        defer { Task { await service.stop() } }
+        let fixture = try await Self.makeFixture(service: service)
+
+        let hostID = try await fixture.routed.hostServiceID()
+        await fixture.finish()
+
+        #expect(hostID == "3f9a1c7e5b2d4a8f9c0e1b2a3d4c5e6f")
+    }
+
     @Test("Agent 列表經橋接取得，不碰舊路徑")
     func snapshotViaHostService() async throws {
         let service = try await FakeHostService.start()

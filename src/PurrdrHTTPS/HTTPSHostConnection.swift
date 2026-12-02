@@ -105,6 +105,10 @@ public actor HTTPSHostConnection: HostConnection {
         try await hostServiceInfo().hostServiceVersion
     }
 
+    public func hostServiceID() async throws -> String? {
+        try await hostServiceInfo().hostId
+    }
+
     /// 主機服務 0.7.0 起在送出前比對(`HostServiceFeature.sendExpectations`);更舊的不認得這些欄位，不帶。
     /// 連不上時回 `false`:接著的送出自己會回報連線錯誤。
     public func checksSendExpectations() async -> Bool {

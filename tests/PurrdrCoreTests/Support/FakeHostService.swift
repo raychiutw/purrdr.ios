@@ -107,6 +107,8 @@ final class FakeHostService: Sendable {
         var promptHerdrError: String?
         /// `welcome` 回報的主機服務版本;`nil` 是範例的值。
         var hostServiceVersion: String?
+        /// `welcome` 回報的 `host_id`;`nil` 是不帶(範例沒有,像舊版主機)。
+        var hostID: String?
         /// `workspace.create` 以 `invalid_message` 拒絕的資料夾(主機上不存在)。
         var missingFolders: Set<String> = []
         /// 結構操作(`workspace.*`、`worktree.create`、`agent.start`)以 `herdr_error` 失敗：訊息種類 → herdr 錯誤碼。
@@ -381,6 +383,7 @@ final class FakeHostService: Sendable {
             let readOnly = Self.token(authorization).map(settings.readOnlyTokens.contains) ?? false
             var changing: [String: Any] = ["read_only": readOnly]
             if let version = settings.hostServiceVersion { changing["host_service_version"] = version }
+            if let hostID = settings.hostID { changing["host_id"] = hostID }
             if let home = settings.homeDirectory { changing["home_directory"] = home }
             return [.text(Self.example("server.welcome.json", requestID: requestID, changing: changing))]
         case "agents.list":

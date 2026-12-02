@@ -15,6 +15,8 @@ public struct ServiceRoutedHostConnection: ForwardingHostConnection {
 
     public func herdrVersion() async throws -> String { try await hostService.herdrVersion() }
 
+    public func hostServiceID() async throws -> String? { try await hostService.hostServiceID() }
+
     public func subscribeToEvents(_ subscriptions: [EventSubscription]) async throws -> AsyncThrowingStream<HerdrEvent, any Error> {
         try await hostService.subscribeToEvents(subscriptions)
     }
