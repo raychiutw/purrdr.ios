@@ -103,6 +103,12 @@ class FakeHerdrTerminal(unittest.TestCase):
         echoed = [base64.b64decode(line["bytes"]).decode() for line in lines if line["type"] == "terminal.frame"]
         self.assertTrue(any("echo-e2e" in text for text in echoed), echoed)
 
+    def test_base64_bytes_input_is_echoed_as_a_frame(self):
+        encoded = base64.b64encode("bytes-e2e".encode()).decode()
+        _, lines = self.run_cli([json.dumps({"type": "terminal.input", "bytes": encoded}), json.dumps({"type": "terminal.release"})])
+        echoed = [base64.b64decode(line["bytes"]).decode() for line in lines if line["type"] == "terminal.frame"]
+        self.assertTrue(any("bytes-e2e" in text for text in echoed), echoed)
+
 
 if __name__ == "__main__":
     unittest.main()

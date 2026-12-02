@@ -159,7 +159,9 @@ def terminal(arguments):
             break
         if message.get("type") == "terminal.input":
             seq += 1
-            out.write(json.dumps(frame(seq, columns, rows, message.get("text", ""), False), ensure_ascii=False) + "\n")
+            # herdr 的 control 輸入是 base64 的 bytes(主機服務原樣轉送);舊版錄製用 text。
+            typed = base64.b64decode(message["bytes"]).decode() if "bytes" in message else message.get("text", "")
+            out.write(json.dumps(frame(seq, columns, rows, typed, False), ensure_ascii=False) + "\n")
             out.flush()
     out.write(json.dumps({"type": "terminal.closed", "reason": "detached"}) + "\n")
     out.flush()
