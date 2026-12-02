@@ -443,7 +443,8 @@ public actor HTTPSHostConnection: HostConnection {
             .directoryNotFound, .directoryNotAllowed, .directoryUnreadable: HostServiceError.unexpectedResponse
         // 0.18 新增、這個版本還沒對應操作的碼:當成讀不懂的回應。
         case .claudeCliNotFound, .claudeNotSignedIn, .claudeUsageFailed, .antigravityNotFound, .antigravitySettingsNotJson, .antigravityUnsupported,
-            .agentArgumentNotAllowed, .bypassPermissionsDisabled, .requestInterrupted, .journalDisabled: HostServiceError.unexpectedResponse
+            .agentArgumentNotAllowed, .bypassPermissionsDisabled, .requestInterrupted, .journalDisabled,
+            .agentRequestUnknown: HostServiceError.unexpectedResponse
         // 較新的主機服務才有的碼:保留主機的原文，不丟掉。
         case .unrecognized: HerdrError.herdr(code: message.herdrCode ?? "unrecognized", message: message.message)
         }

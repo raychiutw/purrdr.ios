@@ -455,6 +455,8 @@ extension HostServiceProtocol.ServerMessage {
         case .transcriptUpdate(let message): message.streamId
         case .paneTerminalFrame(let message): message.streamId
         case .paneTerminalClosed(let message): message.streamId
+        case .agentRequestOpened(let message): message.streamId
+        case .agentRequestClosed(let message): message.streamId
         case .welcome, .agentsListResult, .paneSendKeysResult, .transcriptLocateResult, .transcriptWindowResult, .transcriptFollowResult,
              .transcriptUnfollowResult, .paneSendTextResult, .agentPromptResult, .eventsSubscribeResult, .eventsUnsubscribeResult,
              .paneTerminalOpenResult, .fileStatResult, .fileReadResult, .errorMessage,
@@ -493,6 +495,8 @@ extension HostServiceProtocol.ServerMessage {
              .queueRemoveResult,
              .queueReorderResult,
              .usageAntigravityResult, .antigravityUsageStatusResult, .antigravityUsageInstallResult, .antigravityUsageRemoveResult,
+             .claudeHooksStatusResult, .claudeHooksInstallResult, .claudeHooksRemoveResult,
+             .agentRequestsSubscribeResult, .agentRequestsUnsubscribeResult, .permissionAnswerResult,
              .requestAccepted, .journalReadResult, .journalStatusResult, .journalSetRetentionResult, .journalClearResult,
              // 不屬於任何串流的推送：`deliver` 交給 `queue.changed` 的觀察者(Send When Done,#305)。
              .queueChanged: nil
@@ -574,8 +578,15 @@ extension HostServiceProtocol.ServerMessage {
         case .journalStatusResult(let message): message.requestId
         case .journalSetRetentionResult(let message): message.requestId
         case .journalClearResult(let message): message.requestId
-        // `queue.changed` 是這條連線的廣播，不對應請求也不屬於串流。
-        case .transcriptUpdate, .subscribedEvent, .eventsEnded, .paneTerminalFrame, .paneTerminalClosed, .queueChanged: nil
+        case .claudeHooksStatusResult(let message): message.requestId
+        case .claudeHooksInstallResult(let message): message.requestId
+        case .claudeHooksRemoveResult(let message): message.requestId
+        case .agentRequestsSubscribeResult(let message): message.requestId
+        case .agentRequestsUnsubscribeResult(let message): message.requestId
+        case .permissionAnswerResult(let message): message.requestId
+        // `queue.changed` 是這條連線的廣播，不對應請求也不屬於串流;Agent 請求的推送屬於串流、沒有請求。
+        case .transcriptUpdate, .subscribedEvent, .eventsEnded, .paneTerminalFrame, .paneTerminalClosed, .queueChanged,
+             .agentRequestOpened, .agentRequestClosed: nil
         }
     }
 }
