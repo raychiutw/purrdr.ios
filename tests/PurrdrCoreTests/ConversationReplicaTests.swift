@@ -111,6 +111,19 @@ struct ConversationReplicaTests {
         #expect(replica.entries.map(\.id) == ["n1", "n2"])
     }
 
+    @Test("日誌 ID 不同但序號剛好接得上:仍不接到舊副本,重抓")
+    func journalIdMismatchWithContiguousSequenceRefetches() async throws {
+        let store = MemoryStore()
+        _ = try await sync(ScriptedReader([result(events: [event(1, "a"), event(2, "b")])]), store: store).sync(path: "/t", chatKey: "c1")
+        let reader = ScriptedReader([
+            result(journal: "J2", events: [event(3, "x")]),
+            result(journal: "J2", events: [event(1, "n1"), event(2, "n2"), event(3, "x")])
+        ])
+        let replica = try await sync(reader, store: store).sync(path: "/t", chatKey: "c1")
+        #expect(reader.positions[1] == nil)
+        #expect(replica.entries.map(\.id) == ["n1", "n2", "x"])
+    }
+
     @Test("主機 ID 與副本不同:不帶舊位置,直接重抓")
     func hostIdMismatchDropsReplicaBeforeReading() async throws {
         let store = MemoryStore()
@@ -233,8 +246,11 @@ struct FileConversationReplicaStoreTests {
     func inconsistentReplicaIsDiscarded() throws {
         let root = temporaryDirectory()
         let store = FileConversationReplicaStore(root: root)
-        let broken = ConversationReplica(hostId: "H1", journalId: "J1", lastSeq: 0, entries: [.init(id: "a", seq: 1, message: message("a"))])
-        store.save(broken, scope: "host-a", chatKey: "c1")
+        store.save(sampleReplica(), scope: "host-a", chatKey: "c1")
+        let file = try #require(jsonFiles(under: root).first)
+        let tampered = try String(contentsOf: file, encoding: .utf8).replacingOccurrences(of: "\"lastSeq\":1", with: "\"lastSeq\":0")
+        #expect(tampered.contains("\"lastSeq\":0"))
+        try Data(tampered.utf8).write(to: file)
         #expect(store.load(scope: "host-a", chatKey: "c1") == nil)
     }
 
