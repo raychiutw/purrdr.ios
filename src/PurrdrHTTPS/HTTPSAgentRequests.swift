@@ -82,6 +82,13 @@ extension HTTPSHostConnection: AgentRequestHosting {
         }
     }
 
+    public func answerQuestion(
+        agentRequestID: String, action: HostServiceProtocol.QuestionAction,
+        answers: [HostServiceProtocol.QuestionAnswerItem], note: String?
+    ) async throws -> HostServiceProtocol.QuestionAnswerResult {
+        throw HostServiceError.unexpectedResponse
+    }
+
     private func unsubscribeAgentRequests(_ streamID: String, on session: HostServiceSession) async {
         guard await session.closeStream(streamID) else { return }
         _ = try? await session.request { .agentRequestsUnsubscribe(.init(requestId: $0, streamId: streamID)) }

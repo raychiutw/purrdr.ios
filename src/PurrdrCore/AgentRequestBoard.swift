@@ -28,12 +28,19 @@ public protocol AgentRequestHosting: Sendable {
     func isReadOnlyDevice() async throws -> Bool
     func subscribeToAgentRequests() async throws -> AsyncThrowingStream<AgentRequestUpdate, any Error>
     func answerPermission(agentRequestID: String, choice: PermissionChoice) async throws
+    /// 回答提問(`question.answer`)。請求已結束丟 `AgentRequestError.gone`;結果以對話紀錄為準。
+    func answerQuestion(
+        agentRequestID: String, action: HostServiceProtocol.QuestionAction,
+        answers: [HostServiceProtocol.QuestionAnswerItem], note: String?
+    ) async throws -> HostServiceProtocol.QuestionAnswerResult
 }
 
 /// 請求結束後卡片的結果。
 public enum AgentRequestResolution: Sendable, Equatable {
     case answered
     case answeredOnTerminal
+    /// 提問在這支裝置送出後,對話紀錄顯示實際答案與送出的不同(別處先答)。
+    case answeredElsewhere(actual: [HostServiceProtocol.QuestionActualAnswer])
     case timedOut
     case gone
     case unconfirmed
@@ -41,7 +48,7 @@ public enum AgentRequestResolution: Sendable, Equatable {
     /// 結束後要退回看畫面、送按鍵處理(已回答的不用)。
     public var fallsBackToScreen: Bool {
         switch self {
-        case .answered, .answeredOnTerminal: false
+        case .answered, .answeredOnTerminal, .answeredElsewhere: false
         case .timedOut, .gone, .unconfirmed: true
         }
     }

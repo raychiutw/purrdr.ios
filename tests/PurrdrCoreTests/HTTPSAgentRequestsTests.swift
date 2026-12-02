@@ -13,9 +13,10 @@ struct HTTPSAgentRequestsTests {
     """
 
     private static func start(
-        features: [String]? = ["agent_requests"], readOnly: Bool = false, pending: String = pendingJSON, answerError: String? = nil
+        features: [String]? = ["agent_requests"], readOnly: Bool = false, pending: String = pendingJSON, answerError: String? = nil,
+        questionResult: String = #"{"outcome":"adopted"}"#
     ) -> (connection: HTTPSHostConnection, socket: RequestSocket) {
-        let socket = RequestSocket(features: features, readOnly: readOnly, pending: pending, answerError: answerError)
+        let socket = RequestSocket(features: features, readOnly: readOnly, pending: pending, answerError: answerError, questionResult: questionResult)
         return (HTTPSHostConnection(transport: socket, deviceToken: { "token-ok" }), socket)
     }
 
@@ -49,15 +50,77 @@ struct HTTPSAgentRequestsTests {
         #expect(closed == .closed(id: "a2", outcome: .answeredOnTerminal))
     }
 
-    @Test("訂閱只要 permission:不帶 kinds(舊主機也認得)")
-    func subscribeAsksOnlyForPermission() async throws {
+    @Test("主機有 agent_questions:訂閱帶 kinds permission 與 question")
+    func subscribeAsksForQuestionsWhenSupported() async throws {
+        let (connection, socket) = Self.start(features: ["agent_requests", "agent_questions"])
+
+        _ = try await connection.subscribeToAgentRequests()
+
+        let sent = try #require(socket.messages(ofType: "agent_requests.subscribe").first)
+        #expect(sent["kinds"] as? [String] == ["permission", "question"])
+        #expect((sent["stream_id"] as? String)?.isEmpty == false)
+    }
+
+    @Test("主機沒有 agent_questions:不帶 kinds(舊主機也認得)")
+    func subscribeWithoutQuestionSupportOmitsKinds() async throws {
         let (connection, socket) = Self.start()
 
         _ = try await connection.subscribeToAgentRequests()
 
         let sent = try #require(socket.messages(ofType: "agent_requests.subscribe").first)
         #expect(sent["kinds"] == nil)
-        #expect((sent["stream_id"] as? String)?.isEmpty == false)
+    }
+
+    @Test("回答提問:整組答案依協定送 question.answer,結果帶回採用")
+    func answerQuestionSendsAnswersAndReturnsOutcome() async throws {
+        let (connection, socket) = Self.start(questionResult: #"{"outcome":"adopted"}"#)
+
+        let result = try await connection.answerQuestion(
+            agentRequestID: "q1", action: .answer,
+            answers: [.init(selected: ["Apple", "Cherry"], text: "dragon fruit"), .init(selected: ["Tea"])], note: nil)
+
+        let sent = try #require(socket.messages(ofType: "question.answer").first)
+        #expect(sent["agent_request_id"] as? String == "q1")
+        #expect(sent["action"] as? String == "answer")
+        let answers = try #require(sent["answers"] as? [[String: Any]])
+        #expect(answers.count == 2)
+        #expect(answers[0]["selected"] as? [String] == ["Apple", "Cherry"])
+        #expect(answers[0]["text"] as? String == "dragon fruit")
+        #expect(answers[1]["selected"] as? [String] == ["Tea"])
+        #expect(sent["note"] == nil)
+        #expect(result.outcome == .adopted)
+    }
+
+    @Test("回答提問:先討論帶說明;答案在電腦上被別處答掉時帶回實際答案;未確認帶殘留輸入")
+    func answerQuestionDiscussAndOutcomes() async throws {
+        let (discussConnection, discussSocket) = Self.start(questionResult: #"{"outcome":"adopted"}"#)
+        _ = try await discussConnection.answerQuestion(agentRequestID: "q1", action: .discuss, answers: [.init(selected: ["Apple"])], note: "先聊聊")
+        let sent = try #require(discussSocket.messages(ofType: "question.answer").first)
+        #expect(sent["action"] as? String == "discuss")
+        #expect(sent["note"] as? String == "先聊聊")
+
+        let (elsewhereConnection, _) = Self.start(
+            questionResult: #"{"outcome":"answered_elsewhere","actual_answers":[{"question":"Which fruits?","answer":"Banana"}]}"#)
+        let elsewhere = try await elsewhereConnection.answerQuestion(agentRequestID: "q1", action: .answer, answers: [], note: nil)
+        #expect(elsewhere.outcome == .answeredElsewhere)
+        #expect(elsewhere.actualAnswers == [.init(question: "Which fruits?", answer: "Banana")])
+
+        let (leftoverConnection, _) = Self.start(questionResult: #"{"outcome":"unconfirmed","leftover_input":true}"#)
+        let leftover = try await leftoverConnection.answerQuestion(agentRequestID: "q1", action: .cancel, answers: [], note: nil)
+        #expect(leftover.outcome == .unconfirmed)
+        #expect(leftover.leftoverInput == true)
+    }
+
+    @Test("回答提問時請求已結束(agent_request_unknown):丟 gone;唯讀裝置:丟 readOnlyDevice")
+    func answerQuestionErrors() async throws {
+        let (goneConnection, _) = Self.start(answerError: "agent_request_unknown")
+        await #expect(throws: AgentRequestError.gone) {
+            _ = try await goneConnection.answerQuestion(agentRequestID: "q1", action: .answer, answers: [], note: nil)
+        }
+        let (readOnlyConnection, _) = Self.start(answerError: "read_only_device")
+        await #expect(throws: HostServiceError.readOnlyDevice) {
+            _ = try await readOnlyConnection.answerQuestion(agentRequestID: "q1", action: .answer, answers: [], note: nil)
+        }
     }
 
     @Test("主機服務沒宣告 agent_requests:丟需要更新,不送訂閱(不退回 SSH)")
@@ -141,11 +204,13 @@ private final class RequestSocket: HostServiceTransport, WebSocketSession {
     private let readOnly: Bool
     private let pending: String
     private let answerError: String?
+    private let questionResult: String
     private let recorded = Mutex<[String]>([])
     private let streamID = Mutex<String?>(nil)
     private let mailbox = RequestMailbox()
 
-    init(features: [String]?, readOnly: Bool, pending: String, answerError: String?) {
+    init(features: [String]?, readOnly: Bool, pending: String, answerError: String?, questionResult: String) {
+        self.questionResult = questionResult
         self.features = features
         self.readOnly = readOnly
         self.pending = pending
@@ -189,6 +254,15 @@ private final class RequestSocket: HostServiceTransport, WebSocketSession {
                 reply = ["type": "error", "code": answerError, "message": "x"]
             } else {
                 reply = ["type": "permission.answer.result", "agent_request_id": message["agent_request_id"] as? String ?? ""]
+            }
+        case "question.answer":
+            if let answerError {
+                reply = ["type": "error", "code": answerError, "message": "x"]
+            } else {
+                var result = try JSONSerialization.jsonObject(with: Data(questionResult.utf8)) as? [String: Any] ?? [:]
+                result["type"] = "question.answer.result"
+                result["agent_request_id"] = message["agent_request_id"] as? String ?? ""
+                reply = result
             }
         default:
             return

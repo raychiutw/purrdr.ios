@@ -25,11 +25,17 @@ public final class AgentRequestsModel {
     public private(set) var isLive = false
 
     @ObservationIgnored private let host: any AgentRequestHosting
+    @ObservationIgnored private let draftStore: (any QuestionDraftStoring)?
     @ObservationIgnored private var isRunning = false
 
-    public init(host: any AgentRequestHosting) {
+    public init(host: any AgentRequestHosting, draftStore: (any QuestionDraftStoring)? = nil) {
         self.host = host
+        self.draftStore = draftStore
     }
+
+    public var supportsQuestions: Bool { false }
+
+    public func blocksMessageSending(paneID: String) -> Bool { false }
 
     public var availability: AgentRequestAvailability {
         AgentRequestAvailability.resolve(features: features, isReadOnly: isReadOnly, isOnline: isOnline)
@@ -82,6 +88,25 @@ public final class AgentRequestsModel {
             if Self.isConnectionProblem(error) { isOnline = false }
             return .failed
         }
+    }
+
+    /// 提問送出後的結果。
+    public enum QuestionOutcome: Equatable, Sendable {
+        case adopted
+        case answeredElsewhere([HostServiceProtocol.QuestionActualAnswer])
+        case gone
+        case unconfirmed(leftoverInput: Bool)
+        case blocked(AgentRequestAvailability)
+        case ended
+        case terminalOnly
+        case failed
+    }
+
+    public func answerQuestion(
+        _ action: HostServiceProtocol.QuestionAction, answers: [HostServiceProtocol.QuestionAnswerItem] = [], note: String? = nil,
+        forRequest requestID: String
+    ) async -> QuestionOutcome {
+        .failed
     }
 
     /// 收掉已結束的卡。

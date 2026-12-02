@@ -152,6 +152,7 @@ struct PermissionApprovalCard: View {
         switch resolution {
         case .answered: String(localized: "Answered.")
         case .answeredOnTerminal: String(localized: "Already answered on the host.")
+        case .answeredElsewhere: String(localized: "Already answered on the host.")
         case .timedOut: String(localized: "Timed out. Answer on the screen below instead.")
         case .gone: String(localized: "The agent isn’t waiting for this anymore.")
         case .unconfirmed: String(localized: "Couldn’t confirm the answer. Check the terminal.")

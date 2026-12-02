@@ -16,9 +16,29 @@ struct AgentRequestsModelTests {
         let answerError: Mutex<(any Error)?>
         let answers = Mutex<[(id: String, choice: PermissionChoice)]>([])
         let subscriptions = Mutex<Int>(0)
+        let questionAnswers = Mutex<[SentQuestionAnswer]>([])
+        let questionOutcome: HostServiceProtocol.QuestionOutcome
+        let actualAnswers: [HostServiceProtocol.QuestionActualAnswer]?
+        let leftoverInput: Bool?
+        let questionError: (any Error)?
         private let continuation = Mutex<AsyncThrowingStream<AgentRequestUpdate, any Error>.Continuation?>(nil)
 
-        init(features: [String] = ["agent_requests"], readOnly: Bool = false, subscribeError: (any Error)? = nil, answerError: (any Error)? = nil) {
+        struct SentQuestionAnswer: Equatable {
+            let id: String
+            let action: HostServiceProtocol.QuestionAction
+            let answers: [HostServiceProtocol.QuestionAnswerItem]
+            let note: String?
+        }
+
+        init(
+            features: [String] = ["agent_requests", "agent_questions"], readOnly: Bool = false, subscribeError: (any Error)? = nil, answerError: (any Error)? = nil,
+            questionOutcome: HostServiceProtocol.QuestionOutcome = .adopted, actualAnswers: [HostServiceProtocol.QuestionActualAnswer]? = nil,
+            leftoverInput: Bool? = nil, questionError: (any Error)? = nil
+        ) {
+            self.questionOutcome = questionOutcome
+            self.actualAnswers = actualAnswers
+            self.leftoverInput = leftoverInput
+            self.questionError = questionError
             self.features = features
             self.readOnly = readOnly
             self.subscribeError = subscribeError
@@ -42,6 +62,15 @@ struct AgentRequestsModelTests {
         func answerPermission(agentRequestID: String, choice: PermissionChoice) async throws {
             answers.withLock { $0.append((agentRequestID, choice)) }
             if let error = answerError.withLock({ $0 }) { throw error }
+        }
+
+        func answerQuestion(
+            agentRequestID: String, action: HostServiceProtocol.QuestionAction,
+            answers: [HostServiceProtocol.QuestionAnswerItem], note: String?
+        ) async throws -> HostServiceProtocol.QuestionAnswerResult {
+            questionAnswers.withLock { $0.append(.init(id: agentRequestID, action: action, answers: answers, note: note)) }
+            if let questionError { throw questionError }
+            return .init(requestId: "r", agentRequestId: agentRequestID, outcome: questionOutcome, actualAnswers: actualAnswers, leftoverInput: leftoverInput)
         }
 
         func push(_ update: AgentRequestUpdate) { continuation.withLock { $0 }?.yield(update) }
@@ -259,5 +288,228 @@ struct AgentRequestsModelTests {
         #expect(slept.withLock { $0 } >= 1)
         #expect(model.card(forPane: "w1:p6")?.resolution == .gone)
         running.cancel()
+    }
+
+    // MARK: 提問卡(#807)
+
+    private static func question(_ id: String, pane: String = "w1:p6", terminalOnly: Bool? = nil) -> HostServiceProtocol.AgentRequest {
+        HostServiceProtocol.AgentRequest(
+            agentRequestId: id, kind: .question, paneId: pane, sessionId: "s", openedAt: 1,
+            question: .init(
+                questions: [.init(question: "Q", options: [.init(label: "甲"), .init(label: "乙")], multiSelect: false)],
+                terminalOnly: terminalOnly))
+    }
+
+    private final class MemoryDraftStore: QuestionDraftStoring {
+        let drafts = Mutex<[String: QuestionAnswerSession]>([:])
+        func load(requestID: String) -> QuestionAnswerSession? { drafts.withLock { $0[requestID] } }
+        func save(_ session: QuestionAnswerSession, requestID: String) { drafts.withLock { $0[requestID] = session } }
+        func delete(requestID: String) { drafts.withLock { $0[requestID] = nil } }
+    }
+
+    private static let chosenA = [HostServiceProtocol.QuestionAnswerItem(selected: ["甲"])]
+
+    @Test("提問:送出整組答案,採用後卡片標成已回答")
+    func questionAdoptedMarksAnswered() async {
+        let host = FakeHost()
+        let model = AgentRequestsModel(host: host)
+        let observing = await Self.startObserving(model, host: host, pending: [Self.question("q1")])
+
+        let outcome = await model.answerQuestion(.answer, answers: Self.chosenA, forRequest: "q1")
+
+        #expect(outcome == .adopted)
+        #expect(host.questionAnswers.withLock { $0 } == [.init(id: "q1", action: .answer, answers: Self.chosenA, note: nil)])
+        #expect(model.card(forPane: "w1:p6")?.resolution == .answered)
+        observing.cancel()
+    }
+
+    @Test("提問:先討論帶說明、取消提問不帶答案")
+    func questionDiscussAndCancelAreForwarded() async {
+        let host = FakeHost()
+        let model = AgentRequestsModel(host: host)
+        let observing = await Self.startObserving(model, host: host, pending: [Self.question("q1"), Self.question("q2", pane: "w1:p7")])
+
+        _ = await model.answerQuestion(.discuss, answers: Self.chosenA, note: "先聊聊", forRequest: "q1")
+        _ = await model.answerQuestion(.cancel, forRequest: "q2")
+
+        #expect(host.questionAnswers.withLock { $0 } == [
+            .init(id: "q1", action: .discuss, answers: Self.chosenA, note: "先聊聊"),
+            .init(id: "q2", action: .cancel, answers: [], note: nil),
+        ])
+        observing.cancel()
+    }
+
+    @Test("提問:已在電腦上被別處答掉,卡片顯示實際答案,之後的結束通知不蓋掉它")
+    func questionAnsweredElsewhereKeepsActualAnswers() async {
+        let actual = [HostServiceProtocol.QuestionActualAnswer(question: "Q", answer: "乙")]
+        let host = FakeHost(questionOutcome: .answeredElsewhere, actualAnswers: actual)
+        let model = AgentRequestsModel(host: host)
+        let observing = await Self.startObserving(model, host: host, pending: [Self.question("q1")])
+
+        let outcome = await model.answerQuestion(.answer, answers: Self.chosenA, forRequest: "q1")
+        host.push(.closed(id: "q1", outcome: .answered))
+        try? await Task.sleep(for: .milliseconds(100))
+
+        #expect(outcome == .answeredElsewhere(actual))
+        #expect(model.card(forPane: "w1:p6")?.resolution == .answeredElsewhere(actual: actual))
+        observing.cancel()
+    }
+
+    @Test("提問:題目已不在(gone)或還沒確認(unconfirmed):卡片退回看畫面,不自動重送")
+    func questionGoneAndUnconfirmedFallBackWithoutResend() async {
+        let goneHost = FakeHost(questionOutcome: .gone)
+        let goneModel = AgentRequestsModel(host: goneHost)
+        let goneObserving = await Self.startObserving(goneModel, host: goneHost, pending: [Self.question("q1")])
+        let unconfirmedHost = FakeHost(questionOutcome: .unconfirmed, leftoverInput: true)
+        let unconfirmedModel = AgentRequestsModel(host: unconfirmedHost)
+        let unconfirmedObserving = await Self.startObserving(unconfirmedModel, host: unconfirmedHost, pending: [Self.question("q1")])
+
+        let goneOutcome = await goneModel.answerQuestion(.answer, answers: Self.chosenA, forRequest: "q1")
+        let unconfirmedOutcome = await unconfirmedModel.answerQuestion(.answer, answers: Self.chosenA, forRequest: "q1")
+        _ = await unconfirmedModel.answerQuestion(.answer, answers: Self.chosenA, forRequest: "q1")
+
+        #expect(goneOutcome == .gone)
+        #expect(goneModel.card(forPane: "w1:p6")?.resolution == .gone)
+        #expect(unconfirmedOutcome == .unconfirmed(leftoverInput: true))
+        #expect(unconfirmedModel.card(forPane: "w1:p6")?.resolution == .unconfirmed)
+        #expect(unconfirmedHost.questionAnswers.withLock { $0.count } == 1)
+        goneObserving.cancel()
+        unconfirmedObserving.cancel()
+    }
+
+    @Test("提問:唯讀與離線不能送、也不排隊;只能到終端機回答的題目不送")
+    func questionBlockedWhenReadOnlyOfflineOrTerminalOnly() async {
+        let readOnlyHost = FakeHost(readOnly: true)
+        let readOnlyModel = AgentRequestsModel(host: readOnlyHost)
+        let readOnlyObserving = await Self.startObserving(readOnlyModel, host: readOnlyHost, pending: [Self.question("q1")])
+        let terminalHost = FakeHost()
+        let terminalModel = AgentRequestsModel(host: terminalHost)
+        let terminalObserving = await Self.startObserving(terminalModel, host: terminalHost, pending: [Self.question("q1", terminalOnly: true)])
+
+        let readOnlyOutcome = await readOnlyModel.answerQuestion(.answer, answers: Self.chosenA, forRequest: "q1")
+        let terminalOutcome = await terminalModel.answerQuestion(.answer, answers: Self.chosenA, forRequest: "q1")
+        terminalHost.end(throwing: HostServiceError.connectionLost)
+        await terminalObserving.value
+        let offlineOutcome = await terminalModel.answerQuestion(.cancel, forRequest: "q1")
+
+        #expect(readOnlyOutcome == .blocked(.readOnly))
+        #expect(terminalOutcome == .terminalOnly)
+        #expect(offlineOutcome == .blocked(.offline))
+        #expect(readOnlyHost.questionAnswers.withLock { $0.isEmpty })
+        #expect(terminalHost.questionAnswers.withLock { $0.isEmpty })
+        readOnlyObserving.cancel()
+    }
+
+    @Test("提問:送出時請求已結束 → ended;被拒唯讀 → 之後都是唯讀;斷線 → 離線且卡片仍在等")
+    func questionSendErrorsMapToOutcomes() async {
+        let goneHost = FakeHost(questionError: AgentRequestError.gone)
+        let goneModel = AgentRequestsModel(host: goneHost)
+        let goneObserving = await Self.startObserving(goneModel, host: goneHost, pending: [Self.question("q1")])
+        let readOnlyHost = FakeHost(questionError: HostServiceError.readOnlyDevice)
+        let readOnlyModel = AgentRequestsModel(host: readOnlyHost)
+        let readOnlyObserving = await Self.startObserving(readOnlyModel, host: readOnlyHost, pending: [Self.question("q1")])
+        let lostHost = FakeHost(questionError: HostServiceError.connectionLost)
+        let lostModel = AgentRequestsModel(host: lostHost)
+        let lostObserving = await Self.startObserving(lostModel, host: lostHost, pending: [Self.question("q1")])
+
+        let goneOutcome = await goneModel.answerQuestion(.answer, answers: Self.chosenA, forRequest: "q1")
+        let readOnlyOutcome = await readOnlyModel.answerQuestion(.answer, answers: Self.chosenA, forRequest: "q1")
+        let lostOutcome = await lostModel.answerQuestion(.answer, answers: Self.chosenA, forRequest: "q1")
+
+        #expect(goneOutcome == .ended)
+        #expect(readOnlyOutcome == .failed)
+        #expect(lostOutcome == .failed)
+        #expect(goneModel.card(forPane: "w1:p6")?.isAwaiting == false)
+        #expect(readOnlyModel.isReadOnly)
+        #expect(!lostModel.isOnline)
+        #expect(lostModel.card(forPane: "w1:p6")?.isAwaiting == true)
+        goneObserving.cancel()
+        readOnlyObserving.cancel()
+        lostObserving.cancel()
+    }
+
+    @Test("沒有這張卡或不是提問:不送出")
+    func answerQuestionWithoutQuestionCardSendsNothing() async {
+        let host = FakeHost()
+        let model = AgentRequestsModel(host: host)
+        let observing = await Self.startObserving(model, host: host, pending: [Self.permission("p1")])
+
+        let missing = await model.answerQuestion(.answer, answers: Self.chosenA, forRequest: "nope")
+        let notAQuestion = await model.answerQuestion(.answer, answers: Self.chosenA, forRequest: "p1")
+
+        #expect(missing == .ended)
+        #expect(notAQuestion == .ended)
+        #expect(host.questionAnswers.withLock { $0.isEmpty })
+        observing.cancel()
+    }
+
+    @Test("提問期間不能送一般訊息;結束後可以;權限卡不影響")
+    func pendingQuestionBlocksMessageSending() async {
+        let host = FakeHost()
+        let model = AgentRequestsModel(host: host)
+        let observing = await Self.startObserving(model, host: host, pending: [Self.question("q1"), Self.permission("p1", pane: "w1:p7")])
+
+        #expect(model.blocksMessageSending(paneID: "w1:p6"))
+        #expect(!model.blocksMessageSending(paneID: "w1:p7"))
+        #expect(!model.blocksMessageSending(paneID: "w9:p9"))
+
+        host.push(.closed(id: "q1", outcome: .answeredOnTerminal))
+        await Self.waitWhile { model.blocksMessageSending(paneID: "w1:p6") }
+
+        #expect(!model.blocksMessageSending(paneID: "w1:p6"))
+        observing.cancel()
+    }
+
+    @Test("草稿:提問還在等就留著;被 TUI 先答、自己送出、逾時就刪")
+    func draftsAreDeletedWhenQuestionEnds() async {
+        let store = MemoryDraftStore()
+        let draft = QuestionAnswerSession(content: Self.question("a").question!)
+        for id in ["a", "b", "c", "d"] { store.save(draft, requestID: id) }
+        let host = FakeHost()
+        let model = AgentRequestsModel(host: host, draftStore: store)
+        let pending = [
+            Self.question("a", pane: "w1:p1"), Self.question("b", pane: "w1:p2"),
+            Self.question("c", pane: "w1:p3"), Self.question("d", pane: "w1:p4"),
+        ]
+        let observing = await Self.startObserving(model, host: host, pending: pending)
+        #expect(Set(store.drafts.withLock { $0.keys }) == ["a", "b", "c", "d"])
+
+        host.push(.closed(id: "b", outcome: .answeredOnTerminal))
+        host.push(.closed(id: "c", outcome: .timedOut))
+        _ = await model.answerQuestion(.answer, answers: Self.chosenA, forRequest: "d")
+        await Self.waitWhile { store.drafts.withLock { $0.count } > 1 }
+
+        #expect(Set(store.drafts.withLock { $0.keys }) == ["a"])
+        observing.cancel()
+    }
+
+    @Test("snapshot 裡沒有的提問,草稿也刪(重連後對帳)")
+    func staleSnapshotDeletesDraft() async {
+        let store = MemoryDraftStore()
+        store.save(QuestionAnswerSession(content: Self.question("a").question!), requestID: "a")
+        let host = FakeHost()
+        let model = AgentRequestsModel(host: host, draftStore: store)
+        let observing = await Self.startObserving(model, host: host, pending: [Self.question("a")])
+
+        host.push(.snapshot([]))
+        await Self.waitWhile { store.drafts.withLock { !$0.isEmpty } }
+
+        #expect(store.drafts.withLock { $0.isEmpty })
+        observing.cancel()
+    }
+
+    @Test("主機沒宣告 agent_questions:不支援提問(畫面顯示到終端機回答)")
+    func questionSupportFollowsCapability() async {
+        let withHost = FakeHost()
+        let withModel = AgentRequestsModel(host: withHost)
+        let withObserving = await Self.startObserving(withModel, host: withHost)
+        let withoutHost = FakeHost(features: ["agent_requests"])
+        let withoutModel = AgentRequestsModel(host: withoutHost)
+        let withoutObserving = await Self.startObserving(withoutModel, host: withoutHost)
+
+        #expect(withModel.supportsQuestions)
+        #expect(!withoutModel.supportsQuestions)
+        withObserving.cancel()
+        withoutObserving.cancel()
     }
 }
