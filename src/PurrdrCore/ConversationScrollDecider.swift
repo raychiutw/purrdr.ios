@@ -110,8 +110,9 @@ public struct ConversationScrollDecider: Sendable, Equatable {
         case .jumpToLatest(let lastRowID):
             pendingJumpRowID = lastRowID
             isFollowingLatest = true
-        case .revealRow:
-            break
+        case .revealRow(let rowID):
+            pendingJumpRowID = rowID
+            isFollowingLatest = false
         case .openedWithContent:
             hasPendingOpen = true
         case .contentApplied(let anchorRowID):

@@ -39,7 +39,10 @@ public struct ConversationTimeline: Sendable {
 
     /// 某則訊息對應的第一列的 id(搜尋命中後捲到它);沒有這則訊息的列時是 `nil`。
     public func rowID(forMessageID messageID: String) -> String? {
-        nil
+        rows.first { row in
+            guard let itemID = row.item?.id else { return false }
+            return itemID == messageID || itemID.hasPrefix(messageID + ":")
+        }?.id
     }
 
     /// 目前的項目(只含對話紀錄的項目,依序)。
