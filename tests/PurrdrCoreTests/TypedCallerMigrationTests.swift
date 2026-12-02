@@ -1,58 +1,108 @@
 import Foundation
 import PurrdrCore
+import PurrdrHTTPS
 import PurrdrTestSupport
 import Testing
 
-/// 型別化主機連線 2/3(#595):上層用的 `HerdrClient`／`TranscriptReader` 經連線的型別化操作，
-/// 不再自己組 herdr 請求行或對話紀錄腳本的位元組。這裡的連線只設定型別化的值、沒有任何 herdr 回放,
-/// 走舊路徑就會因為「沒預期的請求」而失敗。
-@Suite("上層呼叫端改用型別化操作")
+/// 上層用的 `HerdrClient`／`TranscriptReader` 經主機連線的型別化操作(#595),換成記憶體傳輸(#776):
+/// 連線是真的 `HTTPSHostConnection`,主機端是 `InMemoryHostService`,斷言看主機收到的協定訊息。
+@Suite("上層呼叫端改用型別化操作", .timeLimit(.minutes(1)))
 struct TypedCallerMigrationTests {
     static let sessionID = "00000000-0000-0000-0000-000000000001"
     static let path = "/Users/demo/.claude/projects/-Users-demo-p/00000000-0000-0000-0000-000000000001.jsonl"
 
-    @Test("HerdrClient 讀 snapshot 經 readSnapshot")
-    func snapshot() async throws {
-        let connection = FakeHostConnection()
-        let expected = HostSnapshot(version: "9.9.9", workspaces: [], agents: [])
-        await connection.stub(snapshot: expected)
-        let snapshot = try await HerdrClient(connection: connection).snapshot()
-        #expect(snapshot == expected)
-        #expect(await connection.typedCalls == ["readSnapshot"])
+    private static func connection(over service: InMemoryHostService) -> HTTPSHostConnection {
+        HTTPSHostConnection(transport: service, deviceToken: { "token-ok" }, appVersion: "9.9.9")
     }
 
-    @Test("HerdrClient 送鍵與送文字經型別化操作")
+    @Test("HerdrClient 讀 snapshot 經 agents.list")
+    func snapshot() async throws {
+        let service = InMemoryHostService { message in
+            guard case .agentsList(let request) = message else { return [] }
+            return [.agentsListResult(.init(requestId: request.requestId, workspaces: [], agents: []))]
+        }
+
+        let snapshot = try await HerdrClient(connection: Self.connection(over: service)).snapshot()
+
+        #expect(snapshot.agents.isEmpty)
+        #expect(snapshot.workspaces.isEmpty)
+        #expect(service.requests.count == 1)
+        guard case .agentsList = service.requests[0] else {
+            Issue.record("預期送出 agents.list,實際是 \(service.requests[0])")
+            return
+        }
+    }
+
+    @Test("HerdrClient 送鍵與送文字帶 pane_id 與 expected_session")
     func sends() async throws {
-        let connection = FakeHostConnection()
-        let ok = Data(#"{"id":"x","result":{"type":"ok"}}"#.utf8)
-        await connection.expect(.sendKeys, wire: ok)
-        await connection.expect(.sendText, wire: ok)
-        let client = HerdrClient(connection: connection)
+        let service = InMemoryHostService { message in
+            switch message {
+            case .paneSendKeys(let request): [.paneSendKeysResult(.init(requestId: request.requestId))]
+            case .paneSendText(let request): [.paneSendTextResult(.init(requestId: request.requestId))]
+            default: []
+            }
+        }
+        let client = HerdrClient(connection: Self.connection(over: service))
+
         try await client.sendKeys(paneID: "w1:p1", keys: ["enter"], expecting: SendExpectation(session: "s1"))
         try await client.sendText(paneID: "w1:p1", text: "hi")
-        #expect(await connection.typedCalls == ["sendKeys w1:p1 enter", "sendText w1:p1 hi"])
-        #expect(await connection.requests.count == 2)
+
+        #expect(service.requests.count == 2)
+        guard case .paneSendKeys(let keys) = service.requests[0], case .paneSendText(let text) = service.requests[1] else {
+            Issue.record("預期依序送出 pane.send_keys、pane.send_text,實際是 \(service.requests)")
+            return
+        }
+        #expect(keys.paneId == "w1:p1")
+        #expect(keys.keys == ["enter"])
+        #expect(keys.expectedSession == "s1")
+        #expect(text.paneId == "w1:p1")
+        #expect(text.text == "hi")
     }
 
-    @Test("HerdrClient 讀畫面經 readPaneScreen")
+    @Test("HerdrClient 讀畫面:ansi 格式與行數交給主機,回傳主機給的畫面")
     func readPane() async throws {
-        let connection = FakeHostConnection()
-        await connection.stub(paneScreen: "hello")
-        let screen = try await HerdrClient(connection: connection).readPane(paneID: "w1:p1", lines: 20, format: .ansi)
+        let service = InMemoryHostService { message in
+            guard case .paneRead(let request) = message else { return [] }
+            return [.paneReadResult(.init(requestId: request.requestId, text: "hello", screen: "hello", truncated: false))]
+        }
+
+        let screen = try await HerdrClient(connection: Self.connection(over: service)).readPane(paneID: "w1:p1", lines: 20, format: .ansi)
+
         #expect(screen == "hello")
-        #expect(await connection.typedCalls == ["readPaneScreen w1:p1 20 ansi"])
+        guard case .paneRead(let request) = service.requests.first else {
+            Issue.record("預期送出 pane.read")
+            return
+        }
+        #expect(request.paneId == "w1:p1")
+        #expect(request.format == .ansi)
+        #expect(request.lines == 20)
     }
 
-    @Test("TranscriptReader 定位與讀視窗經型別化操作")
+    @Test("TranscriptReader 定位與讀視窗經 transcript.locate 與 transcript.window")
     func transcripts() async throws {
-        let connection = FakeHostConnection()
-        await connection.stub(transcriptFile: TranscriptFile(path: Self.path, size: 10))
-        await connection.stub(transcriptChunk: TranscriptChunk(start: 0, end: 10, lines: ["{}"]))
-        let reader = TranscriptReader(connection: connection)
+        let service = InMemoryHostService { message in
+            switch message {
+            case .transcriptLocate(let request):
+                [.transcriptLocateResult(.init(requestId: request.requestId, path: Self.path, size: 3))]
+            case .transcriptWindow(let request):
+                [.transcriptWindowResult(.init(requestId: request.requestId, start: 0, end: 3, records: [.init(length: 3, text: "{}")]))]
+            default: []
+            }
+        }
+        let reader = TranscriptReader(connection: Self.connection(over: service))
+
         let file = try await reader.locate(sessionID: Self.sessionID, cwd: "/Users/demo/p")
-        let chunk = try await reader.window(path: file.path, endingAt: 10, lines: 5, maxBytes: 64)
-        #expect(file.size == 10)
+        let chunk = try await reader.window(path: file.path, endingAt: 3, lines: 5, maxBytes: 64)
+
+        #expect(file == TranscriptFile(path: Self.path, size: 3))
         #expect(chunk.lines == ["{}"])
-        #expect(await connection.typedCalls == ["locateTranscript", "readTranscriptWindow \(Self.path) 10 5 64"])
+        guard case .transcriptWindow(let window) = service.requests.last else {
+            Issue.record("預期最後送出 transcript.window")
+            return
+        }
+        #expect(window.path == Self.path)
+        #expect(window.end == 3)
+        #expect(window.lines == 5)
+        #expect(window.maxBytes == 64)
     }
 }
