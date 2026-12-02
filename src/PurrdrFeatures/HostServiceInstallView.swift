@@ -70,7 +70,7 @@ struct HostServiceInstallView: View {
             }
             if model.workingAgents > 0 {
                 Section {
-                    Label(
+                    Label( // errorLabel:exempt 更新前的提醒,不是失敗
                         "Agents working now: \(model.workingAgents). Updating restarts the host service and may interrupt them.",
                         systemImage: "exclamationmark.triangle"
                     )
@@ -156,7 +156,7 @@ struct HostServiceInstallScreen: View {
     @State private var model: HostServiceInstallModel
     let finish: () -> Void
 
-    init(installer: HostServiceInstaller, workingAgentCount: @escaping @Sendable () async -> Int = { 0 }, finish: @escaping () -> Void) {
+    init(installer: HostServiceInstaller, workingAgentCount: @escaping @Sendable () async -> Int = HostServiceInstallModel.noWorkingAgents, finish: @escaping () -> Void) {
         _model = State(initialValue: HostServiceInstallModel(installer: installer, workingAgentCount: workingAgentCount))
         self.finish = finish
     }

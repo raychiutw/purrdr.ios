@@ -209,6 +209,7 @@ private struct QuestionPageView: View {
         if isCustomOpen {
             TextField("Type your answer", text: customBinding, axis: .vertical)
                 .lineLimit(2...8)
+                .inputFieldTint()
                 .padding(10)
                 .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: NeedsYouCard.optionCornerRadius))
                 .accessibilityIdentifier("question.customInput")
@@ -439,10 +440,23 @@ private struct QuestionDockContent: View {
             }
             .frame(maxWidth: .infinity, minHeight: 44)
         }
-        .buttonStyle(.bordered)
-        .tint(isProminent ? Color.accentColor : Color.secondary)
+        .modifier(DockButtonStyle(isProminent: isProminent))
         .disabled(!isEnabled || model.isSending)
         .accessibilityIdentifier("question.\(id)")
+    }
+}
+
+/// 提問動作列的按鈕樣式:主要動作用主色填色,其餘是灰色外框。
+private struct DockButtonStyle: ViewModifier {
+    let isProminent: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if isProminent {
+            content.filledProminentButtonStyle()
+        } else {
+            content.buttonStyle(.bordered).tint(Color.secondary)
+        }
     }
 }
 
