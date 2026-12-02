@@ -180,6 +180,9 @@ struct HostOverviewView: View {
                 }
             }
         }
+        if let eventLog = models.eventLog {
+            HostLogSection(model: eventLog)
+        }
     }
 
     // MARK: - 移除主機
