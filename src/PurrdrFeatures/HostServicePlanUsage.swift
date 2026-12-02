@@ -48,10 +48,9 @@ extension PlanUsageSource {
         }
     }
 
-    /// 主機服務 0.19.0 起 Claude 直接走 API;更舊的主機沒有安裝過包裝(`installed` 為 false)就沒有用量,請使用者更新主機服務。
+    /// Claude 直接走 API(主機服務 0.19.0 起);更舊的主機不讀舊包裝,請使用者更新主機服務。
     private static func readClaudeUsage(_ connection: HTTPSHostConnection, refresh: Bool, now: Date) async throws -> PlanUsage? {
-        let result = try await connection.claudeUsage(refresh: refresh)
-        if !result.installed { try await connection.requireHostService(.planUsageAPI) }
-        return PlanUsage(claudeResult: result, now: now)
+        try await connection.requireHostService(.planUsageAPI)
+        return PlanUsage(claudeResult: try await connection.claudeUsage(refresh: refresh), now: now)
     }
 }

@@ -14,9 +14,9 @@ struct AgentProgressTests {
         return #"{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"TodoWrite","input":{"todos":[\#(todos)]}}]},"uuid":"a2"}"#
     }
 
-    @Test("Claude:context 是最後一筆 usage 的 token 數佔 200k 的百分比")
+    @Test("Claude:context 是最後一筆 usage 的 token 數佔模型目錄上限(opus-4-5 是 200k)的百分比")
     func claudeContextPercent() {
-        let progress = AgentProgress.latest(in: [Self.claudeAssistant(input: 10, cacheRead: 100_000, cacheCreation: 40_000)], dialect: .claude)
+        let progress = AgentProgress.latest(in: [Self.claudeAssistant(model: "claude-opus-4-5", input: 10, cacheRead: 100_000, cacheCreation: 40_000)], dialect: .claude)
         #expect(progress.contextPercent == 70)
         #expect(progress.contextLevel == .warning)
     }
@@ -30,7 +30,7 @@ struct AgentProgressTests {
 
     @Test("context 的已用 token 數與上限(用量 sheet 的「21 萬／100 萬」)")
     func contextTokenCounts() {
-        let standard = AgentProgress.latest(in: [Self.claudeAssistant(input: 10, cacheRead: 100_000, cacheCreation: 40_000)], dialect: .claude)
+        let standard = AgentProgress.latest(in: [Self.claudeAssistant(model: "claude-opus-4-5", input: 10, cacheRead: 100_000, cacheCreation: 40_000)], dialect: .claude)
         #expect(standard.contextTokens == 140_010)
         #expect(standard.contextLimit == 200_000)
         let million = AgentProgress.latest(in: [Self.claudeAssistant(model: "claude-opus-4-7[1m]", input: 100_000)], dialect: .claude)
@@ -50,19 +50,29 @@ struct AgentProgressTests {
         #expect(progress.contextPercent == 30)
     }
 
-    @Test("Claude:剛好 200k 仍是 200k 視窗")
-    func claudeExactlyTwoHundredK() {
+    @Test("Claude:同一模型有 200k 與 1M 兩種、token 數分不出來時不猜:沒有上限與百分比,只剩 token 數")
+    func claudeAmbiguousWindowShowsTokensOnly() {
         let progress = AgentProgress.latest(in: [Self.claudeAssistant(input: 0, cacheRead: 200_000)], dialect: .claude)
-        #expect(progress.contextPercent == 100)
+        #expect(progress.contextTokens == 200_000)
+        #expect(progress.contextLimit == nil)
+        #expect(progress.contextPercent == nil)
     }
 
-    @Test("Claude:判定為 1M 後，之後降到 200k 以下(壓縮)仍以 1M 計")
-    func claudeOneMillionIsSticky() {
+    @Test("Claude:模型目錄沒有的模型只給 token 數")
+    func claudeUnknownModelShowsTokensOnly() {
+        let progress = AgentProgress.latest(in: [Self.claudeAssistant(model: "claude-future-9", input: 0, cacheRead: 50_000)], dialect: .claude)
+        #expect(progress.contextTokens == 50_000)
+        #expect(progress.contextPercent == nil)
+    }
+
+    @Test("Claude:判定為 1M 後壓縮降到 200k 以下又分不出來:不沿用先前的猜測,只剩 token 數")
+    func claudeAmbiguousAfterCompactionHasNoPercent() {
         let progress = AgentProgress.latest(in: [
             Self.claudeAssistant(input: 0, cacheRead: 250_000),
             Self.claudeAssistant(input: 0, cacheRead: 100_000),
         ], dialect: .claude)
-        #expect(progress.contextPercent == 10)
+        #expect(progress.contextTokens == 100_000)
+        #expect(progress.contextPercent == nil)
     }
 
     @Test("Claude:/model 註記帶 [1m] 時上限是 1M")
@@ -78,7 +88,7 @@ struct AgentProgressTests {
             Self.claudeAssistant(input: 0, cacheRead: 100_000),
             Self.sidechain(Self.claudeAssistant(model: "claude-haiku-4-5", input: 0, cacheRead: 20_000)),
         ], dialect: .claude)
-        #expect(progress.contextPercent == 50)
+        #expect(progress.contextTokens == 100_000)
     }
 
     @Test("Claude:sidechain 的 TodoWrite 不蓋掉主對話的待辦")
@@ -105,7 +115,7 @@ struct AgentProgressTests {
         #expect(AgentProgress(contextPercent: 69).contextLevel == .normal)
         #expect(AgentProgress(contextPercent: 70).contextLevel == .warning)
         #expect(AgentProgress(contextPercent: 85).contextLevel == .critical)
-        let over = AgentProgress.latest(in: [Self.claudeAssistant(input: 1_200_000)], dialect: .claude)
+        let over = AgentProgress.latest(in: [Self.claudeAssistant(model: "claude-opus-5", input: 1_200_000)], dialect: .claude)
         #expect(over.contextPercent == 100)
     }
 
