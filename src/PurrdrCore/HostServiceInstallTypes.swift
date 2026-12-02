@@ -10,8 +10,9 @@ public enum HostServiceInstallChange: Sendable, Hashable, CaseIterable {
 
 /// 使用者對全部改動項目的同意。沒有它就不能呼叫安裝。
 public struct HostServiceInstallConsent: Sendable, Equatable {
+    /// 使用者看過並同意了哪些項目;少任何一項都不算同意。
     public init?(acknowledging changes: some Collection<HostServiceInstallChange>) {
-        _ = changes
+        guard Set(changes) == Set(HostServiceInstallChange.allCases) else { return nil }
     }
 }
 
