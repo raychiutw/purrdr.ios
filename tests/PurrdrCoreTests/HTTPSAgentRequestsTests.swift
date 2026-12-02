@@ -1,0 +1,221 @@
+import Foundation
+import PurrdrCore
+import PurrdrHTTPS
+import Synchronization
+import Testing
+
+/// 手機核准的連線層(host#129):訂閱請求、回答權限。以腳本化的內存主機服務驗證。
+@Suite("HTTPS Agent 請求與手機核准", .timeLimit(.minutes(1)))
+struct HTTPSAgentRequestsTests {
+    private static let pendingJSON = """
+    {"agent_request_id":"a1","kind":"permission","pane_id":"w1:p6","session_id":"s","opened_at":1,\
+    "permission":{"tool_name":"Bash","tool_input_json":"{}","options":[{"index":0,"suggestion_json":"{}"}]}}
+    """
+
+    private static func start(
+        features: [String]? = ["agent_requests"], readOnly: Bool = false, pending: String = pendingJSON, answerError: String? = nil
+    ) -> (connection: HTTPSHostConnection, socket: RequestSocket) {
+        let socket = RequestSocket(features: features, readOnly: readOnly, pending: pending, answerError: answerError)
+        return (HTTPSHostConnection(transport: socket, deviceToken: { "token-ok" }), socket)
+    }
+
+    private static func next(_ iterator: inout AsyncThrowingStream<AgentRequestUpdate, any Error>.AsyncIterator) async throws -> AgentRequestUpdate {
+        let update = try await iterator.next()
+        return try #require(update)
+    }
+
+    @Test("訂閱:第一項是目前待答的請求,之後是推送的開啟與結束")
+    func subscribeYieldsSnapshotThenPushes() async throws {
+        let (connection, socket) = Self.start()
+        var updates = try await connection.subscribeToAgentRequests().makeAsyncIterator()
+
+        guard case .snapshot(let pending) = try await Self.next(&updates) else {
+            Issue.record("第一項不是 snapshot")
+            return
+        }
+        #expect(pending.map(\.agentRequestId) == ["a1"])
+        #expect(pending.first?.permission?.toolName == "Bash")
+
+        let secondRequest = Self.pendingJSON.replacingOccurrences(of: "a1", with: "a2")
+        await socket.push("{\"type\":\"agent_request.opened\",\"agent_request\":\(secondRequest)}")
+        guard case .opened(let opened) = try await Self.next(&updates) else {
+            Issue.record("不是 opened")
+            return
+        }
+        #expect(opened.agentRequestId == "a2")
+
+        await socket.push(#"{"type":"agent_request.closed","agent_request_id":"a2","outcome":"answered_on_terminal"}"#)
+        let closed = try await Self.next(&updates)
+        #expect(closed == .closed(id: "a2", outcome: .answeredOnTerminal))
+    }
+
+    @Test("訂閱只要 permission:不帶 kinds(舊主機也認得)")
+    func subscribeAsksOnlyForPermission() async throws {
+        let (connection, socket) = Self.start()
+
+        _ = try await connection.subscribeToAgentRequests()
+
+        let sent = try #require(socket.messages(ofType: "agent_requests.subscribe").first)
+        #expect(sent["kinds"] == nil)
+        #expect((sent["stream_id"] as? String)?.isEmpty == false)
+    }
+
+    @Test("主機服務沒宣告 agent_requests:丟需要更新,不送訂閱(不退回 SSH)")
+    func subscribeWithoutCapabilityRequiresUpdate() async throws {
+        let (connection, socket) = Self.start(features: nil)
+
+        await #expect(throws: HostServiceError.hostServiceUpdateRequired(.agentRequests, installedVersion: "0.19.0")) {
+            _ = try await connection.subscribeToAgentRequests()
+        }
+        #expect(socket.messages(ofType: "agent_requests.subscribe").isEmpty)
+    }
+
+    @Test("不再讀時關閉訂閱")
+    func cancellingUnsubscribes() async throws {
+        let (connection, socket) = Self.start()
+        let reader = Task {
+            var updates = try await connection.subscribeToAgentRequests().makeAsyncIterator()
+            _ = try await updates.next()
+            try await Task.sleep(for: .seconds(30))
+        }
+        for _ in 0..<100 where socket.messages(ofType: "agent_requests.subscribe").isEmpty {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        try await Task.sleep(for: .milliseconds(200))
+
+        reader.cancel()
+        for _ in 0..<100 where socket.messages(ofType: "agent_requests.unsubscribe").isEmpty {
+            try await Task.sleep(for: .milliseconds(50))
+        }
+
+        #expect(socket.messages(ofType: "agent_requests.unsubscribe").count == 1)
+    }
+
+    @Test("回答:允許一次、拒絕、Claude 的選項各送對應的 permission.answer", arguments: [
+        (PermissionChoice.allowOnce, "allow_once", nil as Int?),
+        (.deny, "deny", nil),
+        (.option(2), "claude_option", 2),
+    ])
+    func answerSendsDecision(choice: PermissionChoice, decision: String, optionIndex: Int?) async throws {
+        let (connection, socket) = Self.start()
+
+        try await connection.answerPermission(agentRequestID: "a1", choice: choice)
+
+        let sent = try #require(socket.messages(ofType: "permission.answer").first)
+        #expect(sent["agent_request_id"] as? String == "a1")
+        #expect(sent["decision"] as? String == decision)
+        #expect(sent["option_index"] as? Int == optionIndex)
+    }
+
+    @Test("回答時請求已結束(agent_request_unknown):丟 gone")
+    func answerAfterClosedIsGone() async throws {
+        let (connection, _) = Self.start(answerError: "agent_request_unknown")
+
+        await #expect(throws: AgentRequestError.gone) {
+            try await connection.answerPermission(agentRequestID: "a1", choice: .allowOnce)
+        }
+    }
+
+    @Test("唯讀裝置回答被拒:丟 readOnlyDevice")
+    func answerReadOnlyRejected() async throws {
+        let (connection, _) = Self.start(answerError: "read_only_device")
+
+        await #expect(throws: HostServiceError.readOnlyDevice) {
+            try await connection.answerPermission(agentRequestID: "a1", choice: .deny)
+        }
+    }
+
+    @Test("hostFeatures 回報 welcome.features;舊版沒有就是空")
+    func hostFeaturesReportsWelcome() async throws {
+        let (withFeatures, _) = Self.start(features: ["agent_requests", "agent_questions"])
+        let (without, _) = Self.start(features: nil)
+
+        #expect(try await withFeatures.hostFeatures() == ["agent_requests", "agent_questions"])
+        #expect(try await without.hostFeatures() == [])
+    }
+}
+
+/// 照協定回應的內存主機服務:`hello` 回 welcome、訂閱回待答清單、回答回成功或指定錯誤;`push` 送出主機主動推送(補上訂閱的 stream_id)。
+private final class RequestSocket: HostServiceTransport, WebSocketSession {
+    private let features: [String]?
+    private let readOnly: Bool
+    private let pending: String
+    private let answerError: String?
+    private let recorded = Mutex<[String]>([])
+    private let streamID = Mutex<String?>(nil)
+    private let mailbox = RequestMailbox()
+
+    init(features: [String]?, readOnly: Bool, pending: String, answerError: String?) {
+        self.features = features
+        self.readOnly = readOnly
+        self.pending = pending
+        self.answerError = answerError
+    }
+
+    func messages(ofType type: String) -> [[String: Any]] {
+        recorded.withLock { $0 }.compactMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
+            .filter { $0["type"] as? String == type }
+    }
+
+    func push(_ json: String) async {
+        guard var object = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any] else { return }
+        object["stream_id"] = streamID.withLock { $0 }
+        if let data = try? JSONSerialization.data(withJSONObject: object) { await mailbox.put(String(decoding: data, as: UTF8.self)) }
+    }
+
+    func open(bearerToken: String) async throws -> any WebSocketSession { self }
+
+    func send(_ text: String) async throws {
+        recorded.withLock { $0.append(text) }
+        let message = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any] ?? [:]
+        guard let type = message["type"] as? String, let requestID = message["request_id"] as? String else { return }
+        var reply: [String: Any]
+        switch type {
+        case "hello":
+            reply = [
+                "type": "welcome", "protocol_version": HostServiceProtocol.version, "host_service_version": "0.19.0",
+                "herdr": ["version": "0.9.5", "protocol": 22, "capabilities": [String]()] as [String: Any], "read_only": readOnly,
+            ]
+            if let features { reply["features"] = features }
+        case "agent_requests.subscribe":
+            let stream = message["stream_id"] as? String ?? ""
+            streamID.withLock { $0 = stream }
+            let list = try JSONSerialization.jsonObject(with: Data("[\(pending)]".utf8))
+            reply = ["type": "agent_requests.subscribe.result", "stream_id": stream, "pending": list]
+        case "agent_requests.unsubscribe":
+            reply = ["type": "agent_requests.unsubscribe.result", "stream_id": message["stream_id"] as? String ?? ""]
+        case "permission.answer":
+            if let answerError {
+                reply = ["type": "error", "code": answerError, "message": "x"]
+            } else {
+                reply = ["type": "permission.answer.result", "agent_request_id": message["agent_request_id"] as? String ?? ""]
+            }
+        default:
+            return
+        }
+        reply["request_id"] = requestID
+        await mailbox.put(String(decoding: try JSONSerialization.data(withJSONObject: reply), as: UTF8.self))
+    }
+
+    func receive() async throws -> WebSocketMessage { .text(await mailbox.take()) }
+    func sendPing() async throws {}
+    func close() async {}
+}
+
+private actor RequestMailbox {
+    private var queued: [String] = []
+    private var waiting: [CheckedContinuation<String, Never>] = []
+
+    func put(_ text: String) {
+        if waiting.isEmpty {
+            queued.append(text)
+        } else {
+            waiting.removeFirst().resume(returning: text)
+        }
+    }
+
+    func take() async -> String {
+        if !queued.isEmpty { return queued.removeFirst() }
+        return await withCheckedContinuation { waiting.append($0) }
+    }
+}
