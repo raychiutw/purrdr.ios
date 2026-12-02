@@ -166,7 +166,10 @@ struct HostOverviewView: View {
                     .accessibilityIdentifier("hosts.update.\(id.uuidString)")
                 }
                 // 沒裝、太舊或連不上時(不再退回舊腳本):同一個檢查、同意、安裝流程(#778)。
-                if needsInstall(service.content), hosts.hosts.first(where: { $0.id == id }).flatMap({ hosts.hostServiceInstaller(for: $0) }) != nil {
+                if HostHomeLayout.offersHostServiceInstall(
+                    content: service.content,
+                    hasInstaller: hosts.hosts.first(where: { $0.id == id }).flatMap({ hosts.hostServiceInstaller(for: $0) }) != nil)
+                {
                     NavigationLink(value: HostRoute.hostServiceInstall(id)) {
                         Label("Install or Update the Host Service", systemImage: "arrow.down.circle")
                     }
@@ -176,13 +179,6 @@ struct HostOverviewView: View {
                     PairedDevicesDisclosure(model: devices)
                 }
             }
-        }
-    }
-
-    private func needsInstall(_ content: HostServiceStatusModel.Content) -> Bool {
-        switch content {
-        case .needsNewerHostService, .failed: true
-        default: false
         }
     }
 

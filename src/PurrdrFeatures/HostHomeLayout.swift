@@ -35,6 +35,15 @@ enum HostAccountRequirement {
 }
 
 enum HostHomeLayout {
+    /// 「安裝或更新主機服務」入口(#778):有安裝器(SSH 主機)且主機服務太舊或讀不到時才有。
+    static func offersHostServiceInstall(content: HostServiceStatusModel.Content, hasInstaller: Bool) -> Bool {
+        guard hasInstaller else { return false }
+        switch content {
+        case .needsNewerHostService, .failed: return true
+        case .loading, .loaded, .notInstalledCopy: return false
+        }
+    }
+
     /// 依這台主機的狀態決定首頁有哪些區塊(順序固定,由常用到低頻,移除主機在最底)。
     /// 連線方式、唯讀、主機服務版本不足的項目可見性沿用既有規則(`HostOverview`、`HostState.supports`),不在這裡新增判斷。
     static func sections(for overview: HostOverview, hasSync: Bool = false) -> [HostHomeSection] {
