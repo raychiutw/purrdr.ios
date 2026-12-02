@@ -14,18 +14,22 @@ public struct HostServiceAccess {
     public let deviceName: String
     /// 依位址與權杖來源建立主機連線(權杖在撥號時才讀)。
     public let makeConnection: @MainActor (HostServiceAddress, @escaping @Sendable () throws -> String?) -> any HostConnection
+    /// 取代 SSH 主機經橋接連主機服務的連線(測試替身用);`nil` 用真的 SSH 橋接。
+    public let makeBridgeConnection: (@MainActor (HostConfiguration, any HostChannel) -> any HostConnection)?
 
     public init(
         tokens: any DeviceTokenStore = InMemoryDeviceTokenStore(), pairing: HostServicePairing = HostServicePairing(),
         deviceName: String = "iPhone",
         makeConnection: @escaping @MainActor (HostServiceAddress, @escaping @Sendable () throws -> String?) -> any HostConnection = {
             HTTPSHostConnection(address: $0, deviceToken: $1)
-        }
+        },
+        makeBridgeConnection: (@MainActor (HostConfiguration, any HostChannel) -> any HostConnection)? = nil
     ) {
         self.tokens = tokens
         self.pairing = pairing
         self.deviceName = deviceName
         self.makeConnection = makeConnection
+        self.makeBridgeConnection = makeBridgeConnection
     }
 
     /// 不等待地請主機服務撤銷這個權杖(失敗也不影響：主機離線時可在主機上撤銷)。

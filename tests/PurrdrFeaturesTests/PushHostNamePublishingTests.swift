@@ -121,7 +121,7 @@ final class RecordingHostNames: PushHostNameSharing, @unchecked Sendable {
     func load() -> [String: String] { saved }
 }
 
-private final class QuietPushPlatform: PushPlatform {
+final class QuietPushPlatform: PushPlatform {
     func authorization() async -> PushAuthorization { .notDetermined }
     func requestAuthorization() async -> Bool { false }
     func deviceToken() async throws -> Data { throw CancellationError() }
