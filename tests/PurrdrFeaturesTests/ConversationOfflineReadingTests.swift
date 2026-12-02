@@ -8,7 +8,7 @@ import Testing
 @MainActor
 @Suite("離線閱讀與搜尋", .timeLimit(.minutes(1)))
 struct ConversationOfflineReadingTests {
-    private static let syncedAt = Date(timeIntervalSince1970: 1_700_000_000)
+    private nonisolated static let syncedAt = Date(timeIntervalSince1970: 1_700_000_000)
 
     private static func offline(_ messages: [(String, String)]) -> @Sendable () -> OfflineConversation? {
         let rows = messages.map { TranscriptMessage(id: $0.0, role: .assistant, date: nil, parts: [.text($0.1)]) }
