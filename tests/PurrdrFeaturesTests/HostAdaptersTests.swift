@@ -3,6 +3,7 @@ import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
 @testable import PurrdrFeatures
+import PurrdrHTTPS
 import PurrdrTestSupport
 import Testing
 
@@ -24,14 +25,14 @@ struct HostAdaptersTests {
             recordOperatingSystem: { _, _ in }, consent: InMemoryHostWriteConsentStore())
     }
 
-    @Test("SSH 主機:有推播外掛、測試通知、Antigravity 狀態;沒有 Send When Done 與主機服務連線")
+    @Test("SSH 主機:有推播外掛、測試通知、Antigravity 狀態與經橋接的主機服務連線(#754);沒有 Send When Done")
     func sshOffersChannelCapabilities() {
         let caps = SSHHostAdapter(environment: environment()).capabilities(for: Self.sshHost)
         #expect(caps.pushInstaller.value != nil)
         #expect(caps.pushTestSender.value != nil)
         #expect(caps.antigravityStatus.value != nil)
         #expect(caps.sendWhenDone.gap == .notOfferedByConnectionMethod)
-        #expect(caps.hostServiceConnection.gap == .notOfferedByConnectionMethod)
+        #expect(caps.hostServiceConnection.value != nil)
     }
 
     @Test("HTTPS 主機:有 Send When Done、主機服務連線與測試通知;沒有 Antigravity 狀態")
@@ -64,14 +65,18 @@ struct HostAdaptersTests {
         #expect(demo.companionCapabilities(channel: FakeHost()).machineSettings.value != nil)
         #expect(https.machineSettings.gap == .notOfferedByConnectionMethod)
         #expect(httpsPlain.machineSettings.gap == .notOfferedByConnectionMethod)
+        #expect(https.hostTheme.value != nil)
+        #expect(httpsPlain.hostTheme.gap == .connectionLacksSupport)
+        #expect(ssh.hostTheme.value is HostServiceTheme)
     }
 
-    @Test("成員:HTTPS 主機的設定頁沒有主題、You should know、Codex 啟動器;聊天沒有註記;SSH 都有(#730)")
+    @Test("成員:HTTPS 主機的設定頁只有主題(經主機服務,#757),沒有 You should know、Codex 啟動器;聊天沒有註記;SSH 都有(#730)")
     func memberHidesMachineSettingsOverHTTPS() {
         func member(_ host: HostConfiguration, _ caps: HostCapabilities) -> HostMember {
-            let environment = HostMemberEnvironment(
-                isSavedHost: { _ in true },
-                offlineQueue: { OfflineQueue(host: $0.storedValue, store: InMemoryOfflineQueueStore()) { _, _ in .notSent(.rejected("")) } })
+            var environment = HostMemberEnvironment.inert
+            let roster = HostRoster(store: EphemeralHostStore(hosts: [host]), hostIcons: InMemoryHostIconStore(), companions: [])
+            try? roster.reload()
+            environment.roster = roster
             return HostMember(
                 host: .host(host.id), hostID: host.id.uuidString, capabilities: caps, preferences: InMemoryChatPreferencesStore(),
                 push: nil, environment: environment)
@@ -79,7 +84,7 @@ struct HostAdaptersTests {
         let https = member(Self.httpsHost, HTTPSHostAdapter(environment: environment()).capabilities(for: Self.httpsHost))
         let httpsSettings = https.settings()
         #expect(httpsSettings != nil, "用量擷取仍在設定頁")
-        #expect(httpsSettings?.hostTheme == nil)
+        #expect(httpsSettings?.hostTheme != nil, "主機主題經主機服務,HTTPS 也有")
         #expect(httpsSettings?.youShouldKnow == nil)
         #expect(httpsSettings?.codexLauncher == nil)
         #expect(!https.offersMachineSettings)

@@ -111,7 +111,7 @@ enum WindowsCommand {
     static func translate(_ command: String) throws -> WindowsInvocation {
         // 喚醒探測只看通道活不活，exit code 不重要:不必付 PowerShell 的啟動成本(0.6–2.5 s,§7.5 的期限是 3 秒)。
         if command == WakeProbe.command { return WindowsInvocation(command: command) }
-        if let script = herdr(command) ?? hostService(command) { return try inline(script) }
+        if let script = herdr(command) ?? hostService(command) ?? hostServiceInstall(command) { return try inline(script) }
         if let script = follow(command) ?? hostFileFollow(command) ?? hostFileFetch(command) {
             var invocation = viaStdin(script)
             invocation.keepsStdinOpen = true
@@ -281,6 +281,16 @@ enum WindowsCommand {
             if(-not(Test-Path -LiteralPath $h)){[Console]::Error.Write("purrdr-host-service: command not found`n");exit \(HostServiceCommand.notFoundExitCode)}
             & $h \(PowerShell.quote(subcommand))
             exit $LASTEXITCODE
+            """
+    }
+
+    /// `HostServiceCommand.install` → 一行安裝腳本 `install.ps1`(不詢問、`--json`、略過 Tailscale)。腳本失敗是 throw:接住後寫到 stderr、以非零結束。
+    static func hostServiceInstall(_ command: String) -> String? {
+        guard command == HostServiceCommand.install else { return nil }
+        return """
+            $ProgressPreference='SilentlyContinue'
+            try{& ([scriptblock]::Create((irm \(PowerShell.quote(HostServiceCommand.windowsInstallScriptURL))))) \(HostServiceCommand.installArguments)}catch{[Console]::Error.Write("$($_.Exception.Message)`n");exit 1}
+            exit 0
             """
     }
 

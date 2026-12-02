@@ -248,6 +248,10 @@ public enum HostServiceError: Error, Equatable, Sendable {
     case queueFull
     /// 要刪除或重排的訊息已不在佇列裡(已送出或被別支裝置刪掉)。
     case queueItemUnknown
+    /// 啟動 Agent 的參數不在主機服務的允許清單(`agent_argument_not_allowed`);沒有啟動。
+    case agentArgumentNotAllowed
+    /// 主機關閉了 Claude 的略過權限(`bypass_permissions_disabled`);沒有啟動。只能在主機上重新開啟。
+    case bypassPermissionsDisabled
 
     /// 要重新配對才能再連(權杖無效或已撤銷);不自動重連。
     public var requiresPairing: Bool {

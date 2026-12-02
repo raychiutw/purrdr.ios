@@ -53,6 +53,26 @@ struct AddHostGuideView: View {
     @FocusState private var focus: AddHostGuideModel.Field?
 
     var body: some View {
+        if step == .hostService, let install = model.hostServiceInstall {
+            hostServicePage(install)
+        } else {
+            guidePage
+        }
+    }
+
+    /// 主機服務那一頁(#778):檢查、同意、代裝;裝好或本來就有才繼續到完成頁。
+    private func hostServicePage(_ install: HostServiceInstallModel) -> some View {
+        HostServiceInstallView(model: install) { model.completeHostService() }
+            #if os(iOS)
+            .navigationBarBackButtonHidden(true)
+            #endif
+            .navigationDestination(isPresented: nextPagePresented) {
+                AddHostGuideView(
+                    model: model, page: page + 1, onSaved: onSaved, onAdded: onAdded, hostPush: hostPush, onPair: onPair)
+            }
+    }
+
+    private var guidePage: some View {
         ScrollViewReader { scroller in
             scrollContent
                 // 展開「Enter It Manually」後欄位會落在底部面板底下點不到:捲到配對頁最下面(面板上緣)。
@@ -190,6 +210,7 @@ struct AddHostGuideView: View {
         case .keySetup: "key"
         case .details: "text.cursor"
         case .test: "antenna.radiowaves.left.and.right"
+        case .hostService: "arrow.down.circle"
         case .finished: "checkmark.circle.fill"
         }
     }
@@ -209,6 +230,7 @@ struct AddHostGuideView: View {
         case .credential: model.authentication == .importedKey ? "Paste your private key" : "Type your password"
         case .keySetup: "Let this device in"
         case .test: testTitle
+        case .hostService: "Set Up This Host"
         case .finished: "You’re connected"
         }
     }
@@ -264,7 +286,7 @@ struct AddHostGuideView: View {
             testContent
         case .finished:
             finishedContent
-        case .kind, .system, .sshMethod, .location, .login:
+        case .kind, .system, .sshMethod, .location, .login, .hostService:
             EmptyView()
         }
     }
@@ -699,6 +721,8 @@ struct AddHostGuideView: View {
             }
         case .test:
             testPanel
+        case .hostService:
+            EmptyView()
         case .finished:
             primary("Done", id: "guide.done", enabled: true) {
                 if let host = model.savedHost { onSaved(host) }

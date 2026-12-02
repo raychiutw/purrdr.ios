@@ -244,7 +244,7 @@ struct PushDevicesModelTests {
         backend.on("POST", "/v1/members/me/push-pairings", .json(201, #"{"registered":true}"#))
         let service = service()
 
-        await service.refreshRegistrations()
+        await service.reconcile()
 
         let request = backend.requests(to: "/v1/members/me/push-pairings").first
         #expect(request?.json?["deviceId"] as? String == Self.thisDevice)

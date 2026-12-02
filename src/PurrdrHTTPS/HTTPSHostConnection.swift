@@ -105,6 +105,10 @@ public actor HTTPSHostConnection: HostConnection {
         try await hostServiceInfo().hostServiceVersion
     }
 
+    public func hostServiceID() async throws -> String? {
+        try await hostServiceInfo().hostId
+    }
+
     /// 主機服務 0.7.0 起在送出前比對(`HostServiceFeature.sendExpectations`);更舊的不認得這些欄位，不帶。
     /// 連不上時回 `false`:接著的送出自己會回報連線錯誤。
     public func checksSendExpectations() async -> Bool {
@@ -443,7 +447,10 @@ public actor HTTPSHostConnection: HostConnection {
             .directoryNotFound, .directoryNotAllowed, .directoryUnreadable: HostServiceError.unexpectedResponse
         // 0.18 新增、這個版本還沒對應操作的碼:當成讀不懂的回應。
         case .claudeCliNotFound, .claudeNotSignedIn, .claudeUsageFailed, .antigravityNotFound, .antigravitySettingsNotJson, .antigravityUnsupported,
-            .agentArgumentNotAllowed, .bypassPermissionsDisabled, .requestInterrupted, .journalDisabled: HostServiceError.unexpectedResponse
+            .requestInterrupted, .journalDisabled, .agentRequestUnknown: HostServiceError.unexpectedResponse
+        // 啟動 Agent(#795):清單外的參數、主機關閉了略過權限。
+        case .agentArgumentNotAllowed: HostServiceError.agentArgumentNotAllowed
+        case .bypassPermissionsDisabled: HostServiceError.bypassPermissionsDisabled
         // 較新的主機服務才有的碼:保留主機的原文，不丟掉。
         case .unrecognized: HerdrError.herdr(code: message.herdrCode ?? "unrecognized", message: message.message)
         }

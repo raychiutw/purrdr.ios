@@ -18,7 +18,18 @@ public enum HostServiceCommand {
     /// 參數錯誤(舊版主機服務不認得這個子命令)。
     public static let usageExitCode: Int32 = 2
 
-    package static let subcommands = ["bridge", "ssh-pair"]
+    /// `purrdr-host-service version`:已安裝的版本(唯讀)。
+    public static let version = invocation("version")
+    /// `purrdr-host-service uninstall`:照安裝紀錄完整還原。
+    public static let uninstall = invocation("uninstall")
+    /// 一行安裝腳本(不詢問、`--json`、略過 Tailscale)。只有使用者同意之後才能執行(`HostServiceInstaller.install(consent:)`)。
+    public static let install = "curl -fsSL \(installScriptURL) | sh -s -- --yes --json --no-tailscale"
+
+    package static let installScriptURL = "https://github.com/raychiutw/purrdr.host/releases/latest/download/install.sh"
+    package static let windowsInstallScriptURL = "https://github.com/raychiutw/purrdr.host/releases/latest/download/install.ps1"
+    package static let installArguments = "--yes --json --no-tailscale"
+
+    package static let subcommands = ["bridge", "ssh-pair", "version", "uninstall"]
 
     package static func invocation(_ subcommand: String) -> String {
         "\"$HOME\"/'\(executable)' \(subcommand)"

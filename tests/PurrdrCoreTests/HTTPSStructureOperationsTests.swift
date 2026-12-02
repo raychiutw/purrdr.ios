@@ -303,33 +303,30 @@ struct HTTPSStructureOperationsTests {
         #expect(sent["permission_mode"] == nil)
     }
 
-    /// 只略過設定檔(Codex)啟動參數那一組,不是依名稱濾掉:別種 Agent 帶同名參數、或使用者自己多帶一個,都不能被吞掉。
-    @Test("--no-daemon 只在設定檔有這組啟動參數的種類(Codex)才略過;Claude 帶它是不支援、Codex 多帶的同名參數也不吞")
+    /// 只略過設定檔(Codex)啟動參數那一組,不是依名稱濾掉:別種 Agent 帶同名參數、或使用者自己多帶一個,都照送給主機服務判定(#795)。
+    @Test("--no-daemon 只在設定檔有這組啟動參數的種類(Codex)才略過;其餘照送 args、由主機服務判定")
     func noDaemonIsSkippedOnlyForProfileLaunchArguments() async throws {
-        let service = try await Self.start()
+        let service = try await Self.start(.init(hostServiceVersion: "0.19.0"))
         defer { Task { await service.stop() } }
 
-        await #expect(throws: HostServiceError.unsupported("agent.start")) {
-            try await Self.client(to: service).startAgent(
-                name: "ledger", kind: "claude", paneID: "w1:p1", arguments: ["--no-daemon"], timeout: .seconds(60))
-        }
-        await #expect(throws: HostServiceError.unsupported("agent.start")) {
-            try await Self.client(to: service).startAgent(
-                name: "ledger", kind: "codex", paneID: "w1:p1", arguments: ["--no-daemon", "--no-daemon"], timeout: .seconds(60))
-        }
-        #expect(!service.log.messages.contains { $0.contains("agent.start") })
+        try await Self.client(to: service).startAgent(
+            name: "ledger", kind: "claude", paneID: "w1:p1", arguments: ["--no-daemon"], timeout: .seconds(60))
+        #expect(try Self.sent(service, type: "agent.start")["args"] as? [String] == ["--no-daemon"])
+
+        try await Self.client(to: service).startAgent(
+            name: "ledger", kind: "codex", paneID: "w1:p1", arguments: ["--no-daemon", "--no-daemon"], timeout: .seconds(60))
+        #expect(try Self.sent(service, type: "agent.start")["args"] as? [String] == ["--no-daemon"])
     }
 
-    @Test("協定不接受的 Agent 參數：不送出，錯誤種類是 unsupported")
-    func startAgentWithArbitraryArguments() async throws {
-        let service = try await Self.start()
+    @Test("清單外的 Agent 參數:app 不自己擋,照送 args、由主機服務以 agent_argument_not_allowed 拒絕")
+    func startAgentLeavesArgumentAllowListToHost() async throws {
+        let service = try await Self.start(.init(hostServiceVersion: "0.19.0"))
         defer { Task { await service.stop() } }
 
-        await #expect(throws: HostServiceError.unsupported("agent.start")) {
-            try await Self.client(to: service).startAgent(
-                name: "ledger", kind: "claude", paneID: "w1:p1", arguments: ["--dangerously-skip-permissions"], timeout: .seconds(60))
-        }
-        #expect(!service.log.messages.contains { $0.contains("agent.start") })
+        try await Self.client(to: service).startAgent(
+            name: "ledger", kind: "claude", paneID: "w1:p1", arguments: ["--dangerously-skip-permissions"], timeout: .seconds(60))
+
+        #expect(try Self.sent(service, type: "agent.start")["args"] as? [String] == ["--dangerously-skip-permissions"])
     }
 
     @Test("主機服務版本不足：不送出，回「需要更新主機服務」的專屬錯誤")

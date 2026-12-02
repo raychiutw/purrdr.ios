@@ -329,7 +329,7 @@ struct MemberPartitionTests {
         #expect(pending.keyHashes == [Self.keyHashA])
 
         backend.on("DELETE", "/v1/members/me/push-pairings/\(Self.keyHashA)", .json(200, #"{"revoked":true}"#))
-        await push.retryPendingRevocations()
+        await push.reconcile()
         #expect(pending.keyHashes.isEmpty)
     }
 

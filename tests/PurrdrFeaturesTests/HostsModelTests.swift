@@ -28,14 +28,16 @@ struct HostsModelTests {
         #expect(await demo.unmetExpectations.isEmpty)
     }
 
-    @Test("有已存的主機時，Agent 列表經 SSH 讀那台主機(帶 pin、herdr session)")
+    @Test("有已存的主機時，Agent 列表經那台主機的主機服務(SSH 橋接,#754)讀;通道帶 pin")
     func savedHostDrivesAgentList() async throws {
         let store = MemoryHostStore()
         store.hosts = [Self.studio]
         let real = FakeHost()
-        await real.expect(HerdrCommand.bridge(HerdrInstallation(session: "work")), reply: .recorded("session.snapshot.ndjson"))
+        let service = FakeHostConnection()
+        await service.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson"))
         let factory = ChannelFactory(real)
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: factory.make)
+        let model = HostsModel(
+            store: store, demoChannel: FakeHost(), hostService: BridgesByAddress(["studio-mac": service]).access(), makeChannel: factory.make)
 
         model.load()
         await model.agentList.load()
@@ -44,6 +46,8 @@ struct HostsModelTests {
         #expect(factory.endpoints == [Self.studio].compactMap(\.ssh?.endpoint))
         #expect(factory.pins == [Self.pin])
         #expect(model.agentList.sections.flatMap(\.rows).count == 3)
+        #expect(await service.unmetExpectations.isEmpty)
+        #expect(await real.executions.isEmpty, "列表不再經通道送 herdr 指令")
     }
 
     @Test("冷啟動的背景載入:載入前 isLoaded 為 false(畫面顯示進度指示),讀完才套用主機並選取(#590)")
@@ -61,26 +65,27 @@ struct HostsModelTests {
         #expect(model.selection == .host(Self.studio.id))
     }
 
-    @Test("Windows 主機(連線測試偵測到的 OS):Agent 列表的 herdr 指令換成 PowerShell -EncodedCommand(#26)")
-    func windowsHostUsesPowerShell() async throws {
+    @Test("Windows 主機(連線測試偵測到的 OS):Agent 列表經主機服務讀(#754),不再對通道送 herdr 的 PowerShell 指令")
+    func windowsHostListsViaHostService() async throws {
         var pc = Self.studio
         pc.operatingSystem = .windows
         let store = MemoryHostStore()
         store.hosts = [pc]
         let real = FakeHost()
-        await real.expect(
-            PowerShell.encodedCommand(HostEditorModelTests.windowsHerdrScript("'--session' 'work' 'remote-api-bridge'")),
-            reply: .recorded("session.snapshot.ndjson"))
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(real).make)
+        let service = FakeHostConnection()
+        await service.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson"))
+        let model = HostsModel(
+            store: store, demoChannel: FakeHost(), hostService: BridgesByAddress(["studio-mac": service]).access(),
+            makeChannel: ChannelFactory(real).make)
 
         model.load()
         await model.agentList.load()
 
         #expect(model.agentList.sections.flatMap(\.rows).count == 3)
-        #expect(await real.unmetExpectations.isEmpty)
+        #expect(await real.executions.isEmpty)
     }
 
-    @Test("作業系統未知的主機(主機同步帶來的新主機):先偵測，偵測到 Windows 就不送 POSIX 指令，並記住 OS(#26)")
+    @Test("作業系統未知的主機(主機同步帶來的新主機):通道的第一個指令(橋接)之前先偵測，偵測到 Windows 就記住 OS(#26)")
     func unknownOperatingSystemIsDetectedBeforeCommands() async throws {
         var synced = Self.studio
         synced.operatingSystem = nil
@@ -88,15 +93,11 @@ struct HostsModelTests {
         store.hosts = [synced]
         let real = FakeHost()
         await real.expect(HerdrCommand.operatingSystem, reply: FakeReply(stdout: Data("MINGW64_NT-10.0-19045\n".utf8)))
-        await real.expect(
-            PowerShell.encodedCommand(HostEditorModelTests.windowsHerdrScript("'--session' 'work' 'remote-api-bridge'")),
-            reply: .recorded("session.snapshot.ndjson"))
         let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(real).make)
 
         model.load()
         await model.agentList.load()
 
-        #expect(model.agentList.sections.flatMap(\.rows).count == 3)
         #expect(await real.unmetExpectations.isEmpty)
         #expect(store.hosts.first?.operatingSystem == .windows, "偵測結果存起來，下次不必再偵測")
         #expect(model.hosts.first?.operatingSystem == .windows)
@@ -110,7 +111,6 @@ struct HostsModelTests {
         store.hosts = [synced]
         let real = FakeHost()
         await real.expect(HerdrCommand.operatingSystem, reply: FakeReply(stdout: Data("Linux\n".utf8)))
-        await real.expect(HerdrCommand.bridge(HerdrInstallation(session: "work")), reply: .recorded("session.snapshot.ndjson"))
         let log = RecordingDiagnosticLog()
         let model = HostsModel(store: store, demoChannel: FakeHost(), diagnostics: log.log, makeChannel: ChannelFactory(real).make)
         model.load()
@@ -124,7 +124,7 @@ struct HostsModelTests {
         #expect(log.messages.first?.contains("operating system") == true, "\(log.messages)")
     }
 
-    @Test("作業系統未知、偵測到 macOS／Linux:之後照常送 POSIX 指令(#26)")
+    @Test("作業系統未知、偵測到 macOS／Linux:記住 OS,之後照常送 POSIX 指令(#26)")
     func unknownOperatingSystemDetectsPosix() async throws {
         var synced = Self.studio
         synced.operatingSystem = nil
@@ -132,13 +132,11 @@ struct HostsModelTests {
         store.hosts = [synced]
         let real = FakeHost()
         await real.expect(HerdrCommand.operatingSystem, reply: FakeReply(stdout: Data("Linux\n".utf8)))
-        await real.expect(HerdrCommand.bridge(HerdrInstallation(session: "work")), reply: .recorded("session.snapshot.ndjson"))
         let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(real).make)
 
         model.load()
         await model.agentList.load()
 
-        #expect(model.agentList.sections.flatMap(\.rows).count == 3)
         #expect(await real.unmetExpectations.isEmpty)
         #expect(store.hosts.first?.operatingSystem == .linux)
     }
@@ -230,25 +228,33 @@ struct HostsModelTests {
         let store = MemoryHostStore()
         store.hosts = [Self.studio]
         let real = FakeHost()
+        let service = FakeHostConnection()
         let bridge = HerdrCommand.bridge(HerdrInstallation(session: "work"))
         await real.expect(SSHNewChatFolders.command(for: "~/ledger"), reply: FakeReply(stdout: SSHNewChatFolders.output(path: "/Users/demo/ledger", folders: [])))
         let created = #"{"id":"purrdr:workspace.create","result":{"type":"workspace_created","workspace":{"workspace_id":"w4","number":4,"label":"ledger","focused":false,"pane_count":1,"tab_count":1,"active_tab_id":"w4:t1","agent_status":"unknown"},"root_pane":{"pane_id":"w4:p1","terminal_id":"t","workspace_id":"w4","tab_id":"w4:t1","focused":false,"agent_status":"unknown","revision":0}}}"#
+        // 建立 workspace 與啟動 agent 仍走舊路徑(#754 只搬列表、事件與狀態;聊天送出才經主機服務)。
         await real.expect(bridge, reply: FakeReply(stdout: Data(created.utf8) + [0x0A], trigger: .afterStdinLine))
-        await real.expect(bridge, reply: FakeReply(stdout: Data(#"{"id":"purrdr:agent.start","result":{"type":"agent_started"}}"#.utf8) + [0x0A], trigger: .afterStdinLine))
-        await real.expect(bridge, reply: FakeReply(stdout: Data(#"{"id":"purrdr:agent.prompt","result":{"type":"agent_prompted","delivery":"submitted"}}"#.utf8) + [0x0A], trigger: .afterStdinLine))
-        await real.expect(bridge, reply: .recorded("session.snapshot.ndjson"))
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(real).make)
+        await real.expect(
+            bridge, reply: FakeReply(stdout: Data(#"{"id":"purrdr:agent.start","result":{"type":"agent_started"}}"#.utf8) + [0x0A], trigger: .afterStdinLine))
+        await service.expect(
+            .agentPrompt, wire: Data(#"{"id":"purrdr:agent.prompt","result":{"type":"agent_prompted","delivery":"submitted"}}"#.utf8) + [0x0A])
+        await service.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson"))
+        let model = HostsModel(
+            store: store, demoChannel: FakeHost(), hostService: BridgesByAddress(["studio-mac": service]).access(),
+            makeChannel: ChannelFactory(real).make)
         model.load()
 
         let newChat = model.member(for: model.selection).newChat()
         newChat.folder = "~/ledger"
         newChat.message = "Fix the CSV quoting"
-        let workspace = try #require(await newChat.start())
+        let started = await newChat.start()
+        let workspace = try #require(started, "failure: \(String(describing: newChat.failure?.text))")
         let chat = await model.startedChat(workspace, on: model.selection)
 
         #expect(chat == ChatRoute(host: .host(Self.studio.id), paneID: "w4:p1"))
         #expect(model.agentList.list(for: .host(Self.studio.id))?.phase == .loaded)
         #expect(await real.unmetExpectations.isEmpty)
+        #expect(await service.unmetExpectations.isEmpty)
     }
 
     @Test("主機清單依名稱排序，每列顯示名稱、user@host:port,設了具名 session 就附註(#37 故事 24)")

@@ -290,8 +290,8 @@ public final class PushService {
     private var hostProfiles: [String: PushHostProfile] = [:]
     /// 配對雜湊 → 後台目前記的名稱與圖示(啟動讀配對清單得到;補傳成功後更新)。沒有紀錄的視為不知道,會補傳。
     private var backendProfiles: [String: PushHostProfile] = [:]
-    private var profileSyncRunning = false
-    private var profileSyncQueued = false
+    private var reconcileRunning = false
+    private var reconcileQueued = false
     /// 啟動的補傳做過了:之後的改名與換圖示才即時同步(之前的由啟動一併處理,免得每次都重送一遍)。
     private var profilesReconciled = false
 
@@ -301,7 +301,7 @@ public final class PushService {
     public func updateHostProfiles(_ profiles: [String: PushHostProfile]) -> Task<Void, Never>? {
         hostProfiles = profiles
         guard profilesReconciled, !store.pairings.isEmpty else { return nil }
-        return Task { await syncHostProfiles() }
+        return Task { await reconcile() }
     }
 
     /// 新配對註冊時帶的名稱與圖示;都沒有時回 `nil`。
@@ -319,32 +319,6 @@ public final class PushService {
         for record in records {
             backendProfiles[record.keyHash] = PushHostProfile(name: record.name, icon: record.icon)
         }
-    }
-
-    /// 把每組已向後台註冊的配對的名稱與圖示補到後台(只送後台沒有或不一樣的)。同時只跑一輪,期間的要求併成再跑一輪。
-    /// 失敗(離線、後台錯誤)略過、留到下次;登入失效就停。
-    public func syncHostProfiles() async {
-        guard !profileSyncRunning else {
-            profileSyncQueued = true
-            return
-        }
-        profileSyncRunning = true
-        defer { profileSyncRunning = false }
-        repeat {
-            profileSyncQueued = false
-            for (hostID, keyHash) in store.pairings.sorted(by: { $0.value < $1.value }) where store.registeredTokens[keyHash] != nil {
-                guard let desired = profile(forHost: hostID) else { continue }
-                if let known = backendProfiles[keyHash], desired.matches(name: known.name, icon: known.icon) { continue }
-                do {
-                    try await session.updatePushPairing(keyHash: keyHash, profile: desired)
-                    backendProfiles[keyHash] = desired
-                } catch BackendError.signedOut {
-                    return
-                } catch {
-                    continue
-                }
-            }
-        } while profileSyncQueued
     }
 
     /// 第一個 frame 之後才寫對應表(#590);沒設閘就立刻寫。
@@ -393,13 +367,15 @@ public final class PushService {
 
     /// 啟動時：先判斷這支裝置是否已被遠端關閉，判斷得了才補註冊(避免把被撤銷的配對註冊回來)。
     public func refreshAtLaunch() async {
-        await retryPendingRevocations()
-        guard await reconcileRemoteRevocation() else { return }
-        await refreshRegistrations()
+        guard await reconcileRemoteRevocation() else {
+            await reconcile(scope: .revocationsOnly)
+            return
+        }
+        await reconcile(scope: .withoutNames)
         await settings.load()
-        // 升級後第一次啟動與之前沒補成的改名:把名稱與圖示補到後台(只送後台沒有或不一樣的)。
+        // 升級後第一次啟動與之前沒補成的改名:讀到後台的名稱後,只補後台沒有或不一樣的。
         profilesReconciled = true
-        await syncHostProfiles()
+        await reconcile()
     }
 
     /// 通知設定的種類或配對有變(讀到後台的配對):各主機的開關重讀本機紀錄。
@@ -421,38 +397,77 @@ public final class PushService {
         }
     }
 
-    /// 重送待撤銷清單(#691):啟動與網路恢復時呼叫;成功才移除,失敗留著等下一次。登入已失效就先停(重新登入後再送)。
-    public func retryPendingRevocations() async {
-        for keyHash in pendingRevocations.keyHashes {
-            do {
-                try await session.revokePushPairing(keyHash: keyHash)
-                pendingRevocations.remove(keyHash)
-            } catch BackendError.signedOut {
-                return
-            } catch {
-                continue
-            }
-        }
+    /// 一輪對帳的範圍。
+    enum ReconcileScope {
+        case everything
+        /// 還沒讀到後台記的名稱(啟動第一輪):註冊照做,不補名。
+        case withoutNames
+        /// 還判斷不了這支裝置有沒有被遠端關閉:只撤銷。
+        case revocationsOnly
     }
 
-    /// 對還沒以目前 token 帶裝置 id 註冊過的配對(token 輪替、舊版 app)向後台註冊，逐組記錄成功與否。
-    /// 主機上的配對檔只有密鑰，不必改。失敗的下次再試。
-    public func refreshRegistrations() async {
-        guard !store.pairings.isEmpty, let device = try? device(), await platform.authorization() == .authorized,
-              let token = try? await platform.deviceToken() else { return }
-        let hex = Self.hex(token)
-        for keyHash in store.pairings.values.sorted() where store.registeredTokens[keyHash] != hex {
-            do {
-                // 沒記過種類(舊版 app 開的)不帶，後台保留原本的偏好。
-                let profile = store.host(forKeyHash: keyHash).flatMap { profile(forHost: $0) }
-                try await session.registerPushPairing(
-                    keyHash: keyHash, deviceToken: hex, environment: configuration.environment, device: device,
-                    kinds: store.kinds(forKeyHash: keyHash), profile: profile)
-                store.setRegisteredToken(hex, forKeyHash: keyHash)
-                if let profile { noteBackendProfile(profile, forKeyHash: keyHash) }
-            } catch {
-                continue
+    /// 一輪對帳(#760):待撤銷、註冊(權杖輪替、舊版 app)與補名一起算成請求送出。失敗的下一輪自然補上
+    /// (啟動、網路恢復、改名時呼叫);同時只跑一輪,期間的要求併成再跑一輪;登入失效就停。
+    public func reconcile() async {
+        await reconcile(scope: .everything)
+    }
+
+    func reconcile(scope: ReconcileScope) async {
+        guard !reconcileRunning else {
+            reconcileQueued = true
+            return
+        }
+        reconcileRunning = true
+        defer { reconcileRunning = false }
+        repeat {
+            reconcileQueued = false
+            guard await runReconcileRound(scope: scope) else { return }
+        } while reconcileQueued
+    }
+
+    /// - Returns: `false` 表示登入已失效。
+    private func runReconcileRound(scope: ReconcileScope) async -> Bool {
+        let pairings = store.pairings.sorted { $0.value < $1.value }.map {
+            PushDesiredPairing(keyHash: $0.value, kinds: store.kinds(forKeyHash: $0.value), profile: profile(forHost: $0.key))
+        }
+        var deviceTokenHex: String?
+        if scope != .revocationsOnly, !pairings.isEmpty, (try? device()) != nil, await platform.authorization() == .authorized,
+           let token = try? await platform.deviceToken() {
+            deviceTokenHex = Self.hex(token)
+        }
+        var knownProfiles = backendProfiles
+        if scope == .withoutNames {
+            for pairing in pairings {
+                knownProfiles[pairing.keyHash] = pairing.profile
             }
+        }
+        let desired = PushDesiredState(deviceToken: deviceTokenHex, pairings: pairings, revocations: pendingRevocations.keyHashes)
+        let observed = PushObservedState(registeredTokens: store.registeredTokens, backendProfiles: knownProfiles)
+        let result = await PushReconciler.run(desired: desired, observed: observed) { request in
+            try await self.send(request)
+        }
+        return !result.signedOut
+    }
+
+    /// 送出一個請求,成功才記下結果。
+    private func send(_ request: PushRequest) async throws {
+        switch request {
+        case .register(let keyHash, let deviceToken, let kinds, let profile):
+            let identity = try device()
+            try await session.registerPushPairing(
+                keyHash: keyHash, deviceToken: deviceToken, environment: configuration.environment, device: identity,
+                kinds: kinds, profile: profile)
+            store.setRegisteredToken(deviceToken, forKeyHash: keyHash)
+            if let profile { noteBackendProfile(profile, forKeyHash: keyHash) }
+        case .updateProfile(let keyHash, let profile):
+            try await session.updatePushPairing(keyHash: keyHash, profile: profile)
+            backendProfiles[keyHash] = profile
+        case .revoke(let keyHash):
+            try await session.revokePushPairing(keyHash: keyHash)
+            pendingRevocations.remove(keyHash)
+        case .registerActivityToken:
+            // 活動權杖的來源(ActivityKit)隨 #763 接上;目前沒有期望值,不會走到這裡。
+            break
         }
     }
 

@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrHTTPS
 import SwiftUI
 
 /// 主機 tab(#392、DESIGN.md「主機 tab」):目前選取那台主機的總頁。
@@ -19,6 +20,8 @@ struct HostsTab: View {
     @Binding var editHostID: UUID?
     /// 要直接開新增主機引導(Agent 列表空狀態的「新增主機」);開啟後清掉。
     @Binding var addHost: Bool
+    /// 要直接開所有主機用量頁(點了方案用量通知或聊天面板的入口);開啟後清掉。
+    @Binding var openAllUsage: Bool
     let openAccount: () -> Void
     let openAddHost: () -> Void
 
@@ -46,6 +49,8 @@ struct HostsTab: View {
         .onChange(of: editHostID) { openPendingEditor() }
         .onAppear(perform: openPendingAdd)
         .onChange(of: addHost) { openPendingAdd() }
+        .onAppear(perform: openPendingAllUsage)
+        .onChange(of: openAllUsage) { openPendingAllUsage() }
     }
 
     private var topBarContent: TopBarContent {
@@ -129,6 +134,11 @@ struct HostsTab: View {
                     }
                     .appPageContentWidth()
                 }
+            case .hostServiceInstall(let id):
+                if let installer = hosts.hosts.first(where: { $0.id == id }).flatMap({ hosts.hostServiceInstaller(for: $0) }) {
+                    HostServiceInstallScreen(installer: installer) { flow.path.removeLast() }
+                        .appPageContentWidth()
+                }
             case .share(let id):
                 if let host = hosts.hosts.first(where: { $0.id == id }), let link = hosts.shareLink(for: id) {
                     HostShareView(name: host.name, link: link)
@@ -136,6 +146,8 @@ struct HostsTab: View {
                 }
             case .loginShell:
                 LoginShellTool(hosts: hosts)
+            case .allUsage:
+                CrossHostUsageView(model: hosts.screens.crossHostUsage(), display: hosts.usageDisplay)
             case .importFailed:
                 ContentUnavailableView(
                     "Can’t Add This Host", systemImage: "qrcode",
@@ -173,6 +185,12 @@ struct HostsTab: View {
         guard addHost else { return }
         addHost = false
         flow.path = [.add]
+    }
+
+    private func openPendingAllUsage() {
+        guard openAllUsage else { return }
+        openAllUsage = false
+        flow.path = [.allUsage]
     }
 
     private func openPendingEditor() {

@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrHTTPS
 import PurrdrSSH
 
 /// 引導裡「在電腦上做一件事」的一步:一句話，可帶可拷貝的指令或連結。文字已依 app 語言翻譯。
@@ -54,6 +55,8 @@ public final class AddHostGuideModel {
         case keySetup
         /// 測試連線(含第一次連線的信任確認)。
         case test
+        /// 存好 SSH 主機後:檢查主機服務,沒裝或太舊就徵求同意代裝(ADR-0018、#778)。
+        case hostService
         case finished
     }
 
@@ -152,6 +155,8 @@ public final class AddHostGuideModel {
     public var username = ""
     /// 儲存完成的主機。
     public private(set) var savedHost: HostConfiguration?
+    /// 主機服務那一頁的檢查、同意、代裝(存好 SSH 主機且有接上安裝器時才有)。
+    public private(set) var hostServiceInstall: HostServiceInstallModel?
     /// 最後一頁的通知選項(`loadNotificationOffer()` 之後才有)。
     public private(set) var notificationOffer: NotificationOffer?
     public var phase: HostConnectionPhase { flow.phase }
@@ -171,6 +176,7 @@ public final class AddHostGuideModel {
     /// 匯入的原生 SSH 連結:選完電腦種類直接到登入方式。
     @ObservationIgnored private var continuesAtLogin = false
     @ObservationIgnored private var history: [Step] = []
+    @ObservationIgnored private var makeHostServiceInstaller: (@MainActor (HostConfiguration) -> HostServiceInstaller?)?
     /// 儲存時 `history` 會清空,完成頁之前疊著的頁留在這裡給 `pages`。
     @ObservationIgnored private var archivedPages: [Step] = []
 
@@ -255,6 +261,11 @@ public final class AddHostGuideModel {
         flow.traffic = provider
     }
 
+    /// 接上主機服務安裝器:存好 SSH 主機後多一頁檢查與徵求安裝同意。沒接(Demo、測試)就照舊直接完成。
+    package func attachHostServiceInstaller(_ make: @escaping @MainActor (HostConfiguration) -> HostServiceInstaller?) {
+        makeHostServiceInstaller = make
+    }
+
     private func load(_ address: HostServiceAddress) {
         pairAddress = address.hostName
         pairPort = String(address.port)
@@ -267,7 +278,10 @@ public final class AddHostGuideModel {
     /// 畫面上疊著的頁(#622:每一步是一頁 push,系統返回鈕對應 `back()`):從第一頁到目前這一步。
     /// 儲存後到完成頁時,前面的頁照舊留著(完成頁沒有上一步,返回鈕隱藏)。
     public var pages: [Step] {
-        step == .finished ? archivedPages + [.finished] : history + [step]
+        switch step {
+        case .finished, .hostService: archivedPages + [step]
+        default: history + [step]
+        }
     }
 
     /// 目前第幾步、共幾步(VoiceOver 與進度點)。
@@ -581,8 +595,20 @@ public final class AddHostGuideModel {
         savedHost = host
         archivedPages = history + [step]
         history.removeAll()
-        step = .finished
+        if host.ssh != nil, let installer = makeHostServiceInstaller?(host) {
+            hostServiceInstall = HostServiceInstallModel(installer: installer)
+            step = .hostService
+        } else {
+            step = .finished
+        }
         return host
+    }
+
+    /// 主機服務那一頁完成(本來就有夠新的,或剛裝好):到完成頁。還沒可用就不動。
+    public func completeHostService() {
+        guard step == .hostService, hostServiceInstall?.isReady == true else { return }
+        archivedPages.append(.hostService)
+        step = .finished
     }
 
     // MARK: - 失敗提醒與最後一頁
@@ -617,7 +643,7 @@ public final class AddHostGuideModel {
 
     /// 最後一頁:用 SSH 連的主機,提示可以再裝主機服務(做完再送、卡住提醒)。
     public var suggestsHostService: Bool {
-        step == .finished && savedHost?.ssh != nil
+        step == .finished && savedHost?.ssh != nil && hostServiceInstall == nil
     }
 
     // MARK: - 內部

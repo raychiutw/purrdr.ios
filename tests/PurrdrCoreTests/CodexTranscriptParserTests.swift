@@ -127,4 +127,11 @@ struct CodexTranscriptParserTests {
         #expect(!CodexTranscriptParser.headerMatches(Self.lines[0], expectedID: "0000c0de-0000-4000-8000-000000000002"))
         #expect(!CodexTranscriptParser.headerMatches(Self.lines[1], expectedID: "0000c0de-0000-4000-8000-000000000001"))
     }
+
+    @Test("<turn_aborted> 中斷標記是 harness 文字,不顯示(host #153)")
+    func turnAbortedMarkerIsHidden() {
+        let line = Self.line("response_item", ["type": "message", "role": "user", "content": [
+            ["type": "input_text", "text": "<turn_aborted>\nThe user interrupted the previous turn on purpose.\n</turn_aborted>"]]])
+        #expect(TranscriptDialect.codex.messages(in: line).isEmpty)
+    }
 }

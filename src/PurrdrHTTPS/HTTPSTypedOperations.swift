@@ -147,13 +147,14 @@ extension HTTPSHostConnection {
     }
 
     public func startAgent(_ request: AgentStartRequest) async throws -> Bool {
-        // 主機服務只收 Claude Code 的權限模式:其他參數在送出前丟 `unsupported`。
-        let mode = try HerdrMethod.permissionMode(kind: request.kind, arguments: request.arguments, method: HerdrMethod.agentStart.rawValue)
+        let fields = try HerdrMethod.startFields(kind: request.kind, arguments: request.arguments, method: HerdrMethod.agentStart.rawValue)
+        // 0.19.0 以前的主機服務不認得 `args`:送出前說明要更新,不讓它回看不懂的錯誤。
+        if !fields.args.isEmpty { try await requireHostService(.agentStartArguments) }
         let timeoutMs = Self.milliseconds(request.timeout)
         let reply = try await perform(.agentStart, deadline: HerdrClient.startDeadline(timeout: request.timeout)) {
             .agentStart(.init(
-                requestId: $0, paneId: request.paneID, name: request.name, kind: request.kind, permissionMode: mode,
-                resumeSession: request.resumeSession, timeoutMs: timeoutMs))
+                requestId: $0, paneId: request.paneID, name: request.name, kind: request.kind, permissionMode: fields.mode,
+                args: fields.args.isEmpty ? nil : fields.args, resumeSession: request.resumeSession, timeoutMs: timeoutMs))
         }
         guard case .agentStartResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
         return !result.launchPending

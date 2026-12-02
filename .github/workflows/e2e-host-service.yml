@@ -1,0 +1,113 @@
+name: E2E 主機服務
+
+# 端到端(#777):app 的連線程式碼對真的主機服務執行檔跑，背後是假 herdr(scripts/e2e/fake-herdr.py)。
+# 版本策略見 docs/e2e-real-host-service.md:PR 對固定版本(必過)，每日與手動對主機端主線(只回報，不擋 PR)。
+on:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 21 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fake-herdr:
+    name: 假 herdr 自測
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: 假 herdr 的測試
+        run: python3 -I scripts/e2e/test_fake_herdr.py
+
+  # 固定版本:vendor/purrdr-host/VERSION 記的 host_service_version,取主機端 Release 的預編譯執行檔。
+  pinned:
+    name: 端到端(固定版本主機服務)
+    if: github.event_name != 'schedule'
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: 取固定版本的主機服務
+        id: binary
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$(sed -n 's/^host_service_version=//p' vendor/purrdr-host/VERSION)"
+          case "$(uname -m)" in
+            arm64) target="aarch64-apple-darwin" ;;
+            *) target="x86_64-apple-darwin" ;;
+          esac
+          asset="purrdr-host-service-$target.tar.gz"
+          mkdir -p "$RUNNER_TEMP/host"
+          gh release download "host-service-v$version" -R raychiutw/purrdr.host -p "$asset" -p SHA256SUMS -D "$RUNNER_TEMP/host"
+          (cd "$RUNNER_TEMP/host" && grep " $asset\$" SHA256SUMS | shasum -a 256 -c -)
+          tar -xzf "$RUNNER_TEMP/host/$asset" -C "$RUNNER_TEMP/host"
+          binary="$RUNNER_TEMP/host/purrdr-host-service"
+          chmod +x "$binary"
+          "$binary" --version
+          test "$("$binary" --version)" = "purrdr-host-service $version"
+          echo "path=$binary" >> "$GITHUB_OUTPUT"
+
+      # SwiftTerm(1.12 起)帶 Shaders.metal,測試 target 連結 PurrdrFeatures 要先有 Metal Toolchain(同 ci.yml)。
+      - name: 安裝 Metal Toolchain
+        run: |
+          if xcodebuild -showComponent MetalToolchain | grep -q 'Status: installed'; then
+            echo "Metal Toolchain 已安裝，略過下載"
+          else
+            xcodebuild -downloadComponent MetalToolchain
+          fi
+
+      - name: 端到端測試
+        env:
+          PURRDR_REQUIRE_HOST_SERVICE: "1"
+          PURRDR_HOST_SERVICE_BINARY: ${{ steps.binary.outputs.path }}
+        run: swift test --filter RealHostServiceEndToEndTests
+
+  # 主機端主線:master 即時建置。不擋 PR(主線可能暫時領先 app 的同步副本);失敗代表該跑 scripts/sync-purrdr-host.sh 了。
+  mainline:
+    name: 端到端(主機端主線，只回報)
+    if: github.event_name != 'pull_request'
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: 取主機端主線
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          repository: raychiutw/purrdr.host
+          path: purrdr.host
+
+      - name: 建置主線的主機服務
+        id: binary
+        run: |
+          set -euo pipefail
+          (cd purrdr.host/host-service && cargo build --release --bin purrdr-host-service)
+          binary="$PWD/purrdr.host/host-service/target/release/purrdr-host-service"
+          version="$("$binary" --version | awk '{print $2}')"
+          echo "path=$binary" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: 安裝 Metal Toolchain
+        run: |
+          if xcodebuild -showComponent MetalToolchain | grep -q 'Status: installed'; then
+            echo "Metal Toolchain 已安裝，略過下載"
+          else
+            xcodebuild -downloadComponent MetalToolchain
+          fi
+
+      - name: 端到端測試
+        env:
+          PURRDR_REQUIRE_HOST_SERVICE: "1"
+          PURRDR_HOST_SERVICE_BINARY: ${{ steps.binary.outputs.path }}
+          PURRDR_EXPECTED_HOST_SERVICE_VERSION: ${{ steps.binary.outputs.version }}
+        run: swift test --filter RealHostServiceEndToEndTests
