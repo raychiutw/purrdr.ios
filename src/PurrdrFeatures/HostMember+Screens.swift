@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrHTTPS
 import PurrdrSSH
 
 /// 一台主機的畫面 model 工廠(#564):畫面 model 作用在哪台主機,就向那台主機的成員要。
@@ -9,6 +10,12 @@ extension HostMember {
     /// 這台主機的對話快取(key 加上主機身分)。
     var conversationCache: any ConversationCache {
         HostScopedConversationCache(base: environment.conversationCache, scope: host.storedValue)
+    }
+
+    /// 這台主機的對話副本同步器(#761):經主機服務讀事件日誌、斷線回來只補差異。連線方式沒有主機服務或主機沒回報主機 ID 時是 `nil`。
+    package func conversationReplicaSync() async -> ConversationReplicaSync? {
+        guard let service = capabilities.hostServiceConnection.value else { return nil }
+        return try? await service.replicaSync(store: environment.replicaStore, scope: host.storedValue)
     }
 
     /// 這個 Pane 的終端機 model(標題)。
