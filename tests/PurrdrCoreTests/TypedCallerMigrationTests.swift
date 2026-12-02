@@ -85,7 +85,7 @@ struct TypedCallerMigrationTests {
             case .transcriptLocate(let request):
                 [.transcriptLocateResult(.init(requestId: request.requestId, path: Self.path, size: 3))]
             case .transcriptWindow(let request):
-                [.transcriptWindowResult(.init(requestId: request.requestId, start: 0, end: 3, records: [.init(length: 3, text: "{}")]))]
+                [.transcriptWindowResult(.init(requestId: request.requestId, start: 0, end: 3, records: [.init(length: 2, text: "{}")]))]
             default: []
             }
         }

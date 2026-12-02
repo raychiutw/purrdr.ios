@@ -35,7 +35,7 @@ struct TypedTranscriptCallerMigrationTests {
 
     @Test("HTTPS 直接回型別化的委派與 workflow(checksum 相同沒有內容)")
     func httpsTypedDelegationAndWorkflow() async throws {
-        let service = InMemoryHostService(hostServiceVersion: "0.7.0") { message in
+        let service = InMemoryHostService { message in
             switch message {
             case .transcriptDelegation(let request):
                 [.transcriptDelegationResult(.init(

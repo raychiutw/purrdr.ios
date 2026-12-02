@@ -13,13 +13,21 @@ struct InMemoryHostServiceTests {
 
     @Test("握手自動回 welcome，帶設定的主機服務版本與唯讀旗標")
     func handshakeReportsConfiguredVersion() async throws {
-        let service = InMemoryHostService(hostServiceVersion: "0.12.0", readOnly: true)
+        let service = InMemoryHostService(hostServiceVersion: "0.19.1", readOnly: true)
 
         let welcome = try await Self.connection(over: service).hostServiceInfo()
 
-        #expect(welcome.hostServiceVersion == "0.12.0")
+        #expect(welcome.hostServiceVersion == "0.19.1")
         #expect(welcome.readOnly)
         #expect(service.openCount == 1)
+    }
+
+    @Test("預設回報同步進來的主機服務版本,不低於 0.19.0")
+    func defaultVersionIsTheSyncedHostServiceVersion() async throws {
+        let welcome = try await Self.connection(over: InMemoryHostService()).hostServiceInfo()
+
+        let version = try #require(HostServiceVersion(welcome.hostServiceVersion))
+        #expect(version >= HostServiceVersion(0, 19, 0))
     }
 
     @Test("handler 的回應依 request_id 回到呼叫端;requests 不含握手")
