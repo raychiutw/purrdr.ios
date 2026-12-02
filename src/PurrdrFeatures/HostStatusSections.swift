@@ -2,21 +2,24 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 
-/// 主機 tab 總頁的主機服務(#290)與已配對裝置(#291)model(spec #281;只有已配對的 HTTPS 主機)。
+/// 主機 tab 總頁的主機服務(#290)、已配對裝置(#291)與事件日誌(#784)model(spec #281;只有已配對的 HTTPS 主機)。
 @MainActor
 final class HostStatusModels {
     let hostService: HostServiceStatusModel?
     let pairedDevices: PairedDevicesModel?
+    let eventLog: HostLogSettingsModel?
 
     /// 移除主機只剩首頁最底的入口(#742),已配對裝置不再帶移除動作。
     init(connection: any HostConnection, hostName: String = "") {
         hostService = (connection as? any HostConnection & HostServiceManaging).map { HostServiceStatusModel(connection: $0) }
         pairedDevices = (connection as? any PairedDevicesManaging).map { PairedDevicesModel(host: $0, hostName: hostName) }
+        eventLog = (connection as? any HostConnection & HostLogManaging).map { HostLogSettingsModel(connection: $0) }
     }
 
     /// 下拉重新整理:兩個都重讀。
     func refresh() async {
         await hostService?.refresh()
         await pairedDevices?.load()
+        await eventLog?.refresh()
     }
 }
