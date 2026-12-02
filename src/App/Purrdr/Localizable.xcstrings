@@ -6573,6 +6573,28 @@
         }
       }
     },
+    "Interrupted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已中斷"
+          }
+        }
+      }
+    },
+    "Interrupted. The tool did not run." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已中斷，工具沒有執行"
+          }
+        }
+      }
+    },
     "Interrupts the agent’s current turn. Touch and hold for Force Quit." : {
       "extractionState" : "manual",
       "localizations" : {

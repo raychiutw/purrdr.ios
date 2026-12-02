@@ -129,7 +129,7 @@ public final class OfflineQueue {
 
     /// 收到一份 Agent 列表(主機更新來源或聊天自己讀的快照):有排隊中的訊息就比對、補送。同時只跑一次。
     public func receive(_ snapshot: HostSnapshot) {
-        guard reconciling == nil, entries.contains(where: { $0.problem == nil }) else { return }
+        guard reconciling == nil, entries.contains(where: { $0.problem == nil || $0.problem == .needsAnswer }) else { return }
         reconciling = Task { [weak self] in
             await self?.reconcile(with: snapshot)
             self?.reconciling = nil
@@ -146,6 +146,8 @@ public final class OfflineQueue {
         let current = now()
         // 逐則比對;但同一個 pane 前一則補送時沒送到，後面的也不送(順序不能亂)。
         var stoppedPanes: [String: QueuedPrompt.Problem] = [:]
+        // 這一輪才標的不重判:快照可能比補送時讀到的舊。
+        let pendingIDs = Set(entries.filter { $0.problem == nil }.map(\.id))
         for entry in entries where entry.problem == nil {
             let problem: QueuedPrompt.Problem?
             if let stopped = stoppedPanes[entry.paneID] {
@@ -167,6 +169,21 @@ public final class OfflineQueue {
             }
             save()
         }
+        releaseNeedsAnswerMarks(for: snapshot, excluding: pendingIDs)
+    }
+
+    /// 標了「在等你回答」的，Agent 已不再等(別台回答了)就改標「這則沒送出」;不補送。Agent 不在列表上時不動。
+    private func releaseNeedsAnswerMarks(for snapshot: HostSnapshot, excluding recentIDs: Set<QueuedPrompt.ID>) {
+        var changed = false
+        for index in entries.indices where entries[index].problem == .needsAnswer && !recentIDs.contains(entries[index].id) {
+            guard let agent = snapshot.agents.first(where: { $0.paneID == entries[index].paneID }) else { continue }
+            let isWaiting = agent.status == .blocked || (agent.inputPending && agent.status != .working)
+            if !isWaiting {
+                entries[index].problem = .notDelivered
+                changed = true
+            }
+        }
+        if changed { save() }
     }
 
     /// pane 還在同一個 Workspace,session 沒換(Agent 還沒回報 session 時不擋，與送出時的確認相同)。

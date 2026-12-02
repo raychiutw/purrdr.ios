@@ -51,6 +51,8 @@ final class TestSSHServer: Sendable {
         case runLocally
         /// 收下 exec 請求卻永遠不回覆(want-reply 沒有回應):模擬開 channel 卡住。
         case neverReply
+        /// 像 `purrdr-host-service bridge --port <埠>`:stdin／stdout 接到本機 127.0.0.1 的 TCP 埠,任一側關閉就結束(exit 0)。
+        case relay(port: Int)
     }
 
     /// 接受哪種登入。
@@ -370,12 +372,16 @@ private final class ServerSessionHandler: ChannelDuplexHandler {
     private var ptyIndex: Int?
     private var process: Process?
     private var processInput: FileHandle?
+    /// `.relay` 的 TCP 連線(連上前收到的 stdin 先暫存)。
+    private var relayTarget: (any Channel)?
+    private var relayPending: [ByteBuffer] = []
 
     private enum Mode {
         case idle
         case echoFirstLine
         case pty
         case process
+        case relay
         case done
     }
 
@@ -425,6 +431,7 @@ private final class ServerSessionHandler: ChannelDuplexHandler {
         case let event as ChannelEvent where event == .inputClosed:
             try? processInput?.close()
             processInput = nil
+            relayTarget?.close(promise: nil)
         default:
             context.fireUserInboundEventTriggered(event)
         }
@@ -454,6 +461,12 @@ private final class ServerSessionHandler: ChannelDuplexHandler {
             }
         case .process:
             processInput?.write(bytes)
+        case .relay:
+            if let relayTarget {
+                relayTarget.writeAndFlush(buffer, promise: nil)
+            } else {
+                relayPending.append(buffer)
+            }
         case .idle, .done:
             break
         }
@@ -461,6 +474,7 @@ private final class ServerSessionHandler: ChannelDuplexHandler {
 
     func channelInactive(context: ChannelHandlerContext) {
         if let process, process.isRunning { process.terminate() }
+        relayTarget?.close(promise: nil)
         context.fireChannelInactive()
     }
 
@@ -489,7 +503,35 @@ private final class ServerSessionHandler: ChannelDuplexHandler {
             startProcess(command, channel: context.channel)
         case .neverReply:
             break
+        case .relay(let port):
+            mode = .relay
+            startRelay(port: port, context: context)
         }
+    }
+
+    /// 同一個 event loop 上連 TCP,兩邊互搬位元組;TCP 關閉時以 exit 0 結束 SSH channel。
+    private func startRelay(port: Int, context: ChannelHandlerContext) {
+        let session = context.channel
+        let bound = NIOLoopBound(self, eventLoop: context.eventLoop)
+        ClientBootstrap(group: context.eventLoop)
+            .channelInitializer { tcp in
+                tcp.eventLoop.makeCompletedFuture { try tcp.pipeline.syncOperations.addHandler(RelayBackHandler(session: session)) }
+            }
+            .connect(host: "127.0.0.1", port: port)
+            .whenComplete { result in
+                let handler = bound.value
+                switch result {
+                case .success(let tcp):
+                    handler.relayTarget = tcp
+                    for buffer in handler.relayPending { tcp.write(buffer, promise: nil) }
+                    handler.relayPending = []
+                    tcp.flush()
+                case .failure:
+                    session.triggerUserOutboundEvent(SSHChannelRequestEvent.ExitStatus(exitStatus: 1)).whenComplete { _ in
+                        session.close(promise: nil)
+                    }
+                }
+            }
     }
 
     private func startProcess(_ command: String, channel: any Channel) {
@@ -536,5 +578,29 @@ private final class ServerSessionHandler: ChannelDuplexHandler {
     private func exit(_ code: Int32, context: ChannelHandlerContext) {
         context.triggerUserOutboundEvent(SSHChannelRequestEvent.ExitStatus(exitStatus: Int(code)), promise: nil)
         context.close(promise: nil)
+    }
+}
+
+/// `.relay` 的 TCP 端:收到的位元組寫回 SSH channel 的 stdout。
+private final class RelayBackHandler: ChannelInboundHandler {
+    typealias InboundIn = ByteBuffer
+
+    private let session: any Channel
+
+    init(session: any Channel) {
+        self.session = session
+    }
+
+    func channelRead(context: ChannelHandlerContext, data: NIOAny) {
+        let buffer = unwrapInboundIn(data)
+        session.writeAndFlush(SSHChannelData(type: .channel, data: .byteBuffer(buffer)), promise: nil)
+    }
+
+    func channelInactive(context: ChannelHandlerContext) {
+        let session = session
+        session.triggerUserOutboundEvent(SSHChannelRequestEvent.ExitStatus(exitStatus: 0)).whenComplete { _ in
+            session.close(promise: nil)
+        }
+        context.fireChannelInactive()
     }
 }

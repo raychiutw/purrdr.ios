@@ -189,7 +189,7 @@ struct ClaudeTranscriptParserTests {
         #expect(metadata.effort == "medium")
     }
 
-    /// R-I15、#80:API 錯誤、限流是 `<synthetic>` 模型的 assistant 行,照常顯示但永不設定 header 模型或 context。
+    /// R-I15、#80:API 錯誤、限流是 `<synthetic>` 模型的 assistant 行,保留原文但永不設定 header 模型或 context;#811 起顯示成系統註記。
     @Test("Header 中繼資料:<synthetic> 與 isApiErrorMessage 的行不設定模型與 context")
     func syntheticLinesDoNotSetMetadata() {
         let synthetic = Fixtures.transcriptLine(27) { line in
@@ -202,7 +202,7 @@ struct ClaudeTranscriptParserTests {
         let metadata = TranscriptMetadata.latest(in: Array(Fixtures.transcriptLines()[0...21]) + [synthetic])
 
         #expect(metadata.model == "claude-sonnet-5-5")
-        #expect(Self.items([synthetic]).map(Self.describe) == ["agent: CSV 匯出整理好了 ✅,欄位順"])
+        #expect(Self.items([synthetic]).map(Self.describe) == ["note: CSV 匯出整理好了 ✅,欄位順序改成 **日期、金"])
     }
 
     /// F5.7:最後一則 assistant 之後的 `/model` 本地指令輸出優先;之後的 assistant 行再蓋回來。
