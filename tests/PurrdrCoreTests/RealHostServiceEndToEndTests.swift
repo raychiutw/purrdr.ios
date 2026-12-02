@@ -5,7 +5,7 @@ import Testing
 
 /// 端到端(#777):app 的 HTTPS 連線程式碼對**真的主機服務執行檔**跑，背後是假 herdr(`scripts/e2e/fake-herdr.py`)。
 /// 主機服務的來源與版本策略見 `docs/e2e-real-host-service.md`。沒有 `PURRDR_HOST_SERVICE_BINARY` 時略過。
-@Suite("端到端:真主機服務加假 herdr", .serialized)
+@Suite("端到端:真主機服務加假 herdr", .serialized, .timeLimit(.minutes(3)))
 struct RealHostServiceEndToEndTests {
     private static let paneID = "w1:p6"
 

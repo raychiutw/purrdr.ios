@@ -54,8 +54,13 @@ class World:
                     "focused_pane_id": pane["pane_id"],
                     "panes": [{"pane_id": pane["pane_id"], "focused": True, "rect": {"x": 0, "y": 0, "width": 164, "height": 32}}],
                     "splits": []} for tab, pane in zip(tabs, panes)]
+        # agents 是 herdr 另外列出的 agent 清單:主機服務靠它比對對話紀錄的 session,app 的 Agent 列表也讀它。
+        agents = [{key: pane[key] for key in ("terminal_id", "agent", "terminal_title", "terminal_title_stripped", "agent_status",
+                                               "agent_session", "workspace_id", "tab_id", "pane_id", "focused", "cwd", "foreground_cwd", "revision")}
+                  for pane in panes]
         return {"version": VERSION, "protocol": PROTOCOL, "focused_workspace_id": "w1", "focused_tab_id": tabs[0]["tab_id"],
-                "focused_pane_id": panes[0]["pane_id"], "workspaces": workspaces, "tabs": tabs, "panes": panes, "layouts": layouts}
+                "focused_pane_id": panes[0]["pane_id"], "workspaces": workspaces, "tabs": tabs, "panes": panes, "layouts": layouts,
+                "agents": agents}
 
     def push(self, pane_id, new_status):
         self.status[pane_id] = new_status
