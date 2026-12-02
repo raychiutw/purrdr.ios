@@ -134,6 +134,7 @@ package final class HostMember {
             downloadDirectory: AgentFileLoads.defaultDownloadDirectory.appending(path: hostID, directoryHint: .isDirectory))
         youShouldKnow = YouShouldKnowModel(
             host: YouShouldKnowHost(channel: channel, files: hostFiles), hostID: hostID, consent: capabilities.consent)
-        hostTheme = HostThemeModel(host: HostThemeHost(channel: channel, files: hostFiles), hostID: hostID, consent: capabilities.consent)
+        hostTheme = HostThemeModel(
+            host: capabilities.hostTheme.value ?? UnavailableHostTheme(), hostID: hostID, consent: capabilities.consent)
     }
 }

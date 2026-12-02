@@ -128,5 +128,46 @@ struct HostThemeModelTests {
         first.cancel()
         second.cancel()
     }
+
+    @Test("主機服務提供主題(不回報使用者):確認時沒有使用者名稱;讀到 unchanged 沿用主題;讀取失敗保留目前主題")
+    func hostServiceProvider() async {
+        let provider = ScriptedThemeProvider()
+        let model = HostThemeModel(host: provider, hostID: "svc", consent: consent, sleep: { _ in })
+
+        await model.requestTheme()
+        #expect(model.state == .confirming(user: nil))
+        await model.confirm()
+        #expect(model.state == .on)
+        #expect(model.theme?.name == "dracula")
+
+        await model.refresh()
+        #expect(await provider.knownVersions == [nil, HostFileVersion(checksum: "v1")])
+        #expect(model.theme?.name == "dracula")
+
+        await provider.failReads()
+        await model.refresh()
+        #expect(model.theme?.name == "dracula")
+    }
+}
+
+/// 第一次讀回 dracula(版本 v1),之後版本沒變回 unchanged;`failReads()` 後讀取丟錯。
+private actor ScriptedThemeProvider: HostThemeProviding {
+    private(set) var knownVersions: [HostFileVersion?] = []
+    private var failing = false
+
+    func failReads() { failing = true }
+
+    func inspect() async throws -> HostThemeInspection { HostThemeInspection(user: nil, isInstalled: false) }
+    func install() async throws {}
+    func restore() async throws {}
+
+    func readTheme(ifChangedFrom known: HostFileVersion?) async throws -> HostFileUpdate<HostTheme> {
+        knownVersions.append(known)
+        if failing { throw HostServiceError.herdrUnavailable }
+        guard known == nil else { return .unchanged }
+        return .changed(HostTheme(config: HerdrThemeConfig(toml: "[theme]
+name = \"dracula\"
+")), version: HostFileVersion(checksum: "v1"))
+    }
 }
 #endif

@@ -57,6 +57,8 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case planUsageAPI
     /// 啟動 Agent 帶允許清單內的參數 `agent.start` 的 `args`(raychiutw/purrdr.host#148,0.19.0):恢復 Antigravity 對話、略過權限保護。
     case agentStartArguments
+    /// herdr 主題 `herdr_theme.read` 與主題參考檔 `theme_reference.*`(raychiutw/purrdr.host#155,0.19.0;以 `welcome.features` 的 `herdr_theme` 判斷)。
+    case herdrTheme
 
     /// 有這個功能的第一個主機服務版本。
     public var minimumVersion: HostServiceVersion {
@@ -88,6 +90,7 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
         case .slashList: HostServiceVersion(0, 17, 0)
         case .planUsageAPI: HostServiceVersion(0, 19, 0)
         case .agentStartArguments: HostServiceVersion(0, 19, 0)
+        case .herdrTheme: HostServiceVersion(0, 19, 0)
         }
     }
 

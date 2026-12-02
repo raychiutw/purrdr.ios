@@ -109,7 +109,10 @@ extension HostMember {
     /// 不是已存主機時是 `nil`;這台主機沒有的項目(HTTPS 沒有通道,#730)在 `HostSettings` 裡是 `nil`,畫面不顯示。
     package func settings() -> HostSettings? {
         guard case .host(let id) = host, environment.isSavedHost(id) else { return nil }
-        guard offersMachineSettings else { return HostSettings(hostTheme: nil, youShouldKnow: nil, codexLauncher: nil) }
+        // 主機主題走主機服務,HTTPS 主機也有(#757);其餘項目要主機通道。
+        guard offersMachineSettings else {
+            return HostSettings(hostTheme: capabilities.hostTheme.value == nil ? nil : hostTheme, youShouldKnow: nil, codexLauncher: nil)
+        }
         // 畫面每次重繪都會呼叫：已有就不再寫回，否則改了被觀察的狀態會無限重繪。
         if let codexLauncher {
             return HostSettings(hostTheme: hostTheme, youShouldKnow: youShouldKnow, codexLauncher: codexLauncher)

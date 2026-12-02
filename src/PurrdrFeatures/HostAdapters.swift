@@ -63,6 +63,8 @@ struct HostCapabilities {
     var machineSettings: HostCapability<Void>
     /// 經主機服務讀方案用量(0.12.0 起)用的連線;SSH 主機走 `channel`。
     var hostServiceConnection: HostCapability<HTTPSHostConnection>
+    /// 主機主題(#757):SSH 與 HTTPS 都經主機服務(`herdr_theme`);Demo 讀寫自己的通道。
+    var hostTheme: HostCapability<any HostThemeProviding>
     /// 這台主機寫入主機的同意紀錄(Demo 與真主機分開)。
     var consent: any HostWriteConsentStore
 }
@@ -168,11 +170,22 @@ extension HostAdapter {
 
 // MARK: - 以通道為基礎的能力組(SSH 與 Demo 共用)
 
-/// 經主機服務(SSH 橋接)提供的取檔、上傳、git(#757);SSH 能力組以它優先、舊腳本退回。
+/// 經主機服務(SSH 橋接)提供的取檔、上傳、git(#757);SSH 能力組有它就只走它(#752 決議:不退回 SSH 腳本)。
 struct HostServiceBackedCapabilities {
     var files: any HostFileFetching
     var uploads: any HostUploading
     var git: any GitChangesReading
+    var theme: any HostThemeProviding
+}
+
+/// 取不到主機服務連線(UI 測試的替身連線)時沒有主機主題:讀寫都回報不支援。
+struct UnavailableHostTheme: HostThemeProviding {
+    func inspect() async throws -> HostThemeInspection { throw HostServiceError.unsupported("herdr_theme") }
+    func install() async throws { throw HostServiceError.unsupported("herdr_theme") }
+    func restore() async throws { throw HostServiceError.unsupported("herdr_theme") }
+    func readTheme(ifChangedFrom known: HostFileVersion?) async throws -> HostFileUpdate<HostTheme> {
+        throw HostServiceError.unsupported("herdr_theme")
+    }
 }
 
 enum ChannelCapabilities {
@@ -192,14 +205,14 @@ enum ChannelCapabilities {
         let connection = SSHHostConnection(
             channel: channel, herdr: herdr, followDiagnostics: DiagnosticLog.systemNotice(category: "transcript-follow"), timings: timings,
             opensViaFollowChannel: true)
-        let legacyFiles = files ?? SSHHostFileFetcher(channel: channel, diagnostics: DiagnosticLog.systemNotice(category: "host-file-fetch"))
-        let legacyUploads = SSHHostUploader(channel: channel)
-        let legacyGit = SSHGitChanges(channel: channel)
+        // 有主機服務(SSH 橋接)時只走主機服務,不退回舊腳本(#752 決議);沒有(Demo、還沒設定)才用通道。
+        let fileFetcher: any HostFileFetching = hostService?.files
+            ?? files ?? SSHHostFileFetcher(channel: channel, diagnostics: DiagnosticLog.systemNotice(category: "host-file-fetch"))
+        let uploader: any HostUploading = hostService?.uploads ?? SSHHostUploader(channel: channel)
+        let gitReader: any GitChangesReading = hostService?.git ?? SSHGitChanges(channel: channel)
         return HostCapabilities(
             connection: routing?(connection) ?? connection, channel: channel, hostFiles: hostFiles,
-            files: hostService.map { HostServiceFirstFiles(hostService: $0.files, legacy: legacyFiles) } ?? legacyFiles,
-            uploads: hostService.map { HostServiceFirstUploads(hostService: $0.uploads, legacy: legacyUploads) } ?? legacyUploads,
-            git: hostService.map { HostServiceFirstGit(hostService: $0.git, legacy: legacyGit) } ?? legacyGit,
+            files: fileFetcher, uploads: uploader, git: gitReader,
             folders: SSHNewChatFolders(channel: channel),
             sessionStatus: ClaudePlanUsageHost(channel: channel, files: hostFiles),
             antigravityStatus: .available(AntigravityPlanUsageHost(channel: channel, files: hostFiles)),
@@ -214,7 +227,7 @@ enum ChannelCapabilities {
             } ?? .unavailable(.demoHost),
             machineSettings: .available(()),
             hostServiceConnection: hostServiceConnection.map { .available($0) } ?? .unavailable(.notOfferedByConnectionMethod),
-            consent: consent)
+            hostTheme: .available(hostService?.theme ?? HostThemeHost(channel: channel, files: hostFiles)), consent: consent)
     }
 }
 
@@ -246,7 +259,8 @@ final class SSHHostAdapter: HostAdapter {
             routing: {
                 ChatRoutedHostConnection(base: ServiceRoutedHostConnection(legacy: $0, hostService: hostService), chat: hostService)
             },
-            hostService: HostServiceBackedCapabilities(files: hostService, uploads: hostService, git: hostService),
+            hostService: HostServiceBackedCapabilities(
+                files: hostService, uploads: hostService, git: hostService, theme: HostServiceTheme(connection: hostService)),
             hostServiceConnection: hostService)
     }
 
@@ -409,6 +423,8 @@ final class HTTPSHostAdapter: HostAdapter {
             } ?? .unavailable(.connectionLacksSupport),
             machineSettings: .unavailable(.notOfferedByConnectionMethod),
             hostServiceConnection: https.map { .available($0) } ?? .unavailable(.connectionLacksSupport),
+            // 主機主題經主機服務(#757);HTTPS 沒有通道,其餘主機設定仍不提供。
+            hostTheme: https.map { .available(HostServiceTheme(connection: $0)) } ?? .unavailable(.connectionLacksSupport),
             consent: environment.consent)
     }
 

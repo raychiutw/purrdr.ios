@@ -64,9 +64,12 @@ struct HostAdaptersTests {
         #expect(demo.companionCapabilities(channel: FakeHost()).machineSettings.value != nil)
         #expect(https.machineSettings.gap == .notOfferedByConnectionMethod)
         #expect(httpsPlain.machineSettings.gap == .notOfferedByConnectionMethod)
+        #expect(https.hostTheme.value != nil)
+        #expect(httpsPlain.hostTheme.gap == .connectionLacksSupport)
+        #expect(ssh.hostTheme.value is HostServiceTheme)
     }
 
-    @Test("成員:HTTPS 主機的設定頁沒有主題、You should know、Codex 啟動器;聊天沒有註記;SSH 都有(#730)")
+    @Test("成員:HTTPS 主機的設定頁只有主題(經主機服務,#757),沒有 You should know、Codex 啟動器;聊天沒有註記;SSH 都有(#730)")
     func memberHidesMachineSettingsOverHTTPS() {
         func member(_ host: HostConfiguration, _ caps: HostCapabilities) -> HostMember {
             let environment = HostMemberEnvironment(
@@ -79,7 +82,7 @@ struct HostAdaptersTests {
         let https = member(Self.httpsHost, HTTPSHostAdapter(environment: environment()).capabilities(for: Self.httpsHost))
         let httpsSettings = https.settings()
         #expect(httpsSettings != nil, "用量擷取仍在設定頁")
-        #expect(httpsSettings?.hostTheme == nil)
+        #expect(httpsSettings?.hostTheme != nil, "主機主題經主機服務,HTTPS 也有")
         #expect(httpsSettings?.youShouldKnow == nil)
         #expect(httpsSettings?.codexLauncher == nil)
         #expect(!https.offersMachineSettings)
