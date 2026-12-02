@@ -57,6 +57,12 @@ class FakeHerdrServer(unittest.TestCase):
         self.assertEqual(panes["w1:p6"]["agent_status"], "idle")
         self.assertEqual(panes["w1:pB"]["agent"], "claude")
 
+    def test_snapshot_agents_carry_the_session_the_service_matches_transcripts_with(self):
+        reply = Connection(self.socket_path).request("session.snapshot")
+        agents = {agent["pane_id"]: agent for agent in reply["result"]["snapshot"]["agents"]}
+        self.assertEqual(agents["w1:p6"]["agent_session"]["value"], "00000000-0000-0000-0000-000000000001")
+        self.assertEqual(agents["w1:p6"]["agent"], "claude")
+
     def test_send_text_changes_the_screen_and_status_and_pushes_an_event(self):
         subscriber = Connection(self.socket_path)
         started = subscriber.request(
