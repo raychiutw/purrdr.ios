@@ -27,7 +27,9 @@ struct CrossHostUsageView: View {
         }
         .appGroupedList()
         .navigationTitle("Usage on All Hosts")
+        #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
+        #endif
         .refreshable { await model.refresh() }
         .task { await model.load() }
         .accessibilityIdentifier("crossHostUsage")

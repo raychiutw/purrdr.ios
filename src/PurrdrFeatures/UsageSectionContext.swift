@@ -15,7 +15,14 @@ extension EnvironmentValues {
     /// 對話所在的主機(面板的用量區用)。
     @Entry var usageHost: HostSelection?
     /// 開所有主機用量頁(聊天面板的入口);沒有任何用量來源時是 `nil`,入口不出現。
-    @Entry var openAllUsage: (() -> Void)?
+    @Entry var openAllUsage: OpenAllUsageAction?
+}
+
+/// 開所有主機用量頁的動作;包成型別，環境值不直接存 closure。
+struct OpenAllUsageAction {
+    let open: @MainActor () -> Void
+
+    @MainActor func callAsFunction() { open() }
 }
 
 extension UsageSectionContext {

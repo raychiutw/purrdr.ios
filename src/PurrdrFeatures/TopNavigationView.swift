@@ -67,9 +67,9 @@ public struct TopNavigationView: View {
     }
 
     /// 聊天面板的「所有主機用量」入口;沒有任何用量來源時沒有。
-    private var openAllUsageAction: (() -> Void)? {
+    private var openAllUsageAction: OpenAllUsageAction? {
         guard hosts.hasAnyPlanUsageSource else { return nil }
-        return { [navigation] in navigation.openAllUsage() }
+        return OpenAllUsageAction { [navigation] in navigation.openAllUsage() }
     }
 
     public var body: some View {
