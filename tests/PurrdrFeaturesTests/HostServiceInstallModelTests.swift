@@ -49,7 +49,7 @@ struct HostServiceInstallModelTests {
 
     nonisolated static let installSucceeded = "{\"ok\":true,\"https_address\":null,\"warnings\":[],\"bridge_executable\":\"/bin/x\"}\n"
 
-    static func model(_ host: Host, minimum: HostServiceVersion = HostServiceFeature.highestRequiredVersion) -> HostServiceInstallModel {
+    static func model(_ host: Host, minimum: HostServiceVersion = HostServiceRequirement.minimumVersion) -> HostServiceInstallModel {
         HostServiceInstallModel(installer: HostServiceInstaller(execute: { host.execute($0) }), minimum: minimum)
     }
 
@@ -156,7 +156,7 @@ struct HostServiceInstallModelTests {
 
     @Test("版本夠新就不問;預設門檻是 app 要求的最高版本")
     func currentEnoughSkipsConsent() async {
-        let required = HostServiceFeature.highestRequiredVersion
+        let required = HostServiceRequirement.minimumVersion
         let host = Host { _ in Answer(stdout: "installed: \(required)\n") }
         let model = Self.model(host)
 
@@ -164,5 +164,78 @@ struct HostServiceInstallModelTests {
 
         #expect(model.phase == .alreadyInstalled(version: required.description))
         #expect(!model.isUpdate)
+    }
+
+    @Test("主機較新(0.30.0)仍可用,不問")
+    func newerHostIsAlreadyInstalled() async {
+        let host = Host { _ in Answer(stdout: "installed: 0.30.0\n") }
+        let model = Self.model(host)
+
+        await model.check()
+
+        #expect(model.phase == .alreadyInstalled(version: "0.30.0"))
+        #expect(!model.isUpdate)
+    }
+
+    @Test("拒絕後主機沒有任何寫入,使用者可自行再開同意畫面")
+    func declinedCanBeReopenedManually() async {
+        let host = Host { _ in Answer(stdout: "installed: 0.12.0\n") }
+        let model = Self.model(host)
+        await model.check()
+        model.decline()
+        #expect(model.phase == .declined)
+
+        await model.check()
+
+        #expect(model.phase == .needsConsent)
+        #expect(model.isUpdate)
+        #expect(host.commands.count == 2)
+    }
+
+    @Test("更新時回報正在工作的 Agent 數,同意畫面據此告知")
+    func updateReportsWorkingAgents() async {
+        let host = Host { _ in Answer(stdout: "installed: 0.12.0\n") }
+        let model = HostServiceInstallModel(installer: HostServiceInstaller(execute: { host.execute($0) }), workingAgentCount: { 3 })
+
+        await model.check()
+
+        #expect(model.phase == .needsConsent)
+        #expect(model.workingAgents == 3)
+    }
+
+    @Test("第一次安裝(主機服務還沒裝)不查 Agent")
+    func freshInstallDoesNotCountAgents() async {
+        let host = Host { _ in Answer(stderr: "command not found", exitCode: 127) }
+        let model = HostServiceInstallModel(installer: HostServiceInstaller(execute: { host.execute($0) }), workingAgentCount: { 5 })
+
+        await model.check()
+
+        #expect(model.workingAgents == 0)
+    }
+
+    @Test("已是夠新的主機服務不查 Agent")
+    func upToDateDoesNotCountAgents() async {
+        let host = Host { _ in Answer(stdout: "installed: 0.19.0\n") }
+        let model = HostServiceInstallModel(installer: HostServiceInstaller(execute: { host.execute($0) }), workingAgentCount: { 5 })
+
+        await model.check()
+
+        #expect(model.workingAgents == 0)
+    }
+
+    @Test("有 Agent 在工作也照樣更新(只告知,不延後)")
+    func workingAgentsDoNotBlockUpdate() async {
+        let host = Host { command in
+            command == HostServiceCommand.install ? Answer(stdout: Self.installSucceeded) : Answer(stdout: "installed: 0.12.0\n")
+        }
+        let model = HostServiceInstallModel(installer: HostServiceInstaller(execute: { host.execute($0) }), workingAgentCount: { 2 })
+        await model.check()
+
+        await model.agree()
+
+        guard case .installed = model.phase else {
+            Issue.record("expected installed, got \(model.phase)")
+            return
+        }
     }
 }

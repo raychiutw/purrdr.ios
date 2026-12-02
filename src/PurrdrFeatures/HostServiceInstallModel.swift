@@ -29,14 +29,18 @@ public final class HostServiceInstallModel {
     public private(set) var phase: Phase = .checking
     /// 同意畫面是更新(主機服務已裝但太舊):重跑同一個安裝就是更新,已配對的裝置保留。
     public private(set) var isUpdate = false
+    /// 更新前主機上正在工作的 Agent 數:大於 0 時同意畫面要先告知。
+    public private(set) var workingAgents = 0
 
     @ObservationIgnored private let installer: HostServiceInstaller
     @ObservationIgnored private let minimum: HostServiceVersion
+    @ObservationIgnored private let workingAgentCount: @Sendable () async -> Int
 
     /// - Parameter minimum: 主機服務要夠新才算可用;預設是 app 要求的最高版本(`HostServiceFeature.highestRequiredVersion`)。
-    public init(installer: HostServiceInstaller, minimum: HostServiceVersion = HostServiceFeature.highestRequiredVersion) {
+    public init(installer: HostServiceInstaller, minimum: HostServiceVersion = HostServiceFeature.highestRequiredVersion, workingAgentCount: @escaping @Sendable () async -> Int = { 0 }) {
         self.installer = installer
         self.minimum = minimum
+        self.workingAgentCount = workingAgentCount
     }
 
     /// 主機服務已可用(本來就有夠新的,或剛裝好):引導可以往下。
