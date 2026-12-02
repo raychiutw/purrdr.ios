@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrHTTPS
 import PurrdrSSH
 
 /// 連線管理(#759):三種連線方式的 adapter、連線方式分派,以及網路變化與回前景的連線韌性(行為規格 §7.4、§7.5)。
@@ -22,11 +23,11 @@ final class HostConnectionManager {
     init(
         environment: HostAdapterEnvironment, demoChannel: any HostChannel, demoFiles: any HostFileFetching = UnsupportedHostFileFetcher(),
         demoConsent: any HostWriteConsentStore = InMemoryHostWriteConsentStore(), agentList: MergedAgentListModel,
-        pushService: PushService?, diagnostics: DiagnosticLog
+        pushService: PushService?, diagnostics: DiagnosticLog, demoHostService: (any HostServiceTransport)? = nil
     ) {
         ssh = SSHHostAdapter(environment: environment)
         https = HTTPSHostAdapter(environment: environment)
-        demo = DemoHostAdapter(channel: demoChannel, files: demoFiles, consent: demoConsent)
+        demo = DemoHostAdapter(channel: demoChannel, files: demoFiles, consent: demoConsent, hostServiceTransport: demoHostService)
         self.demoChannel = demoChannel
         self.agentList = agentList
         self.pushService = pushService

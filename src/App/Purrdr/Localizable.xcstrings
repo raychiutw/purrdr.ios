@@ -1557,6 +1557,23 @@
         }
       }
     },
+    "Agents working now: %lld. Updating restarts the host service and may interrupt them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agents working now: %lld. Updating restarts the host service and may interrupt them."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前有 %lld 個 Agent 正在工作。更新會重新啟動主機服務，可能中斷它們。"
+          }
+        }
+      }
+    },
     "Agree and Install" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2915,13 +2932,13 @@
         }
       }
     },
-    "Checking This Computer…" : {
+    "Checking This Host…" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在檢查這台電腦…"
+            "value" : "正在檢查這台主機…"
           }
         }
       }
@@ -3977,7 +3994,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "無法下載小幫手。請檢查這台電腦的網路連線。"
+            "value" : "無法下載小幫手。請檢查這台主機的網路連線。"
           }
         }
       }
@@ -4395,7 +4412,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "無法在這台電腦上儲存檔案。請檢查剩餘空間與權限。"
+            "value" : "無法在這台主機上儲存檔案。請檢查剩餘空間與權限。"
           }
         }
       }
@@ -6898,7 +6915,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "登入這台電腦時會自己啟動。"
+            "value" : "登入這台主機時會自己啟動。"
           }
         }
       }
@@ -7107,7 +7124,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在這台電腦上保存一份只有你看得到的對話。"
+            "value" : "在這台主機上保存一份只有你看得到的對話。"
           }
         }
       }
@@ -8658,7 +8675,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台電腦沒有任何改動。Purrdr 需要小幫手才能連線。"
+            "value" : "這台主機沒有任何改動。Purrdr 需要小幫手才能連線。"
           }
         }
       }
@@ -10441,7 +10458,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Purrdr 會在這台電腦上設定："
+            "value" : "Purrdr 會在這台主機上設定："
           }
         }
       }
@@ -11647,13 +11664,13 @@
         }
       }
     },
-    "Set Up This Computer" : {
+    "Set Up This Host" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "設定這台電腦"
+            "value" : "設定這台主機"
           }
         }
       }
@@ -12456,7 +12473,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "設定這台電腦時發生問題。"
+            "value" : "設定這台主機時發生問題。"
           }
         }
       }
@@ -14526,7 +14543,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台電腦無法執行 Purrdr 小幫手。"
+            "value" : "這台主機無法執行 Purrdr 小幫手。"
           }
         }
       }
@@ -14548,7 +14565,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台電腦已準備好。"
+            "value" : "這台主機已準備好。"
           }
         }
       }

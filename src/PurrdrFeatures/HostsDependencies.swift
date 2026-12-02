@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrHTTPS
 import PurrdrSSH
 
 // 主機清單 model 的依賴,收成有名字的四個群組(#565、spec #555)。
@@ -59,15 +60,18 @@ public struct HostsDemo {
     public var companions: [DemoCompanionHost]
     /// 結束 Demo 模式時清掉 Demo 主機的記憶體狀態(送出的訊息、改動)。
     public var reset: (@Sendable () async -> Void)?
+    /// Demo 主機說主機服務協定的傳輸(#775);`nil` 時 Demo 只走通道。
+    public var hostService: (any HostServiceTransport)?
 
     public init(
         channel: any HostChannel, files: any HostFileFetching, companions: [DemoCompanionHost],
-        reset: (@Sendable () async -> Void)? = nil
+        reset: (@Sendable () async -> Void)? = nil, hostService: (any HostServiceTransport)? = nil
     ) {
         self.channel = channel
         self.files = files
         self.companions = companions
         self.reset = reset
+        self.hostService = hostService
     }
 }
 
@@ -136,8 +140,9 @@ extension HostsModel {
         let services = dependencies.services
         self.init(
             store: stores.hosts, demoChannel: dependencies.demo.channel, demoFiles: dependencies.demo.files,
-            demoCompanions: dependencies.demo.companions, demoReset: dependencies.demo.reset, conversationCache: stores.conversationCache,
-            replicaStore: stores.replicaStore, preferences: stores.chatPreferences, hostIcons: stores.hostIcons, selectionStore: stores.selection,
+            demoCompanions: dependencies.demo.companions, demoReset: dependencies.demo.reset, demoHostService: dependencies.demo.hostService,
+            conversationCache: stores.conversationCache, replicaStore: stores.replicaStore,
+            preferences: stores.chatPreferences, hostIcons: stores.hostIcons, selectionStore: stores.selection,
             currentHost: stores.currentHost, planUsageSelection: stores.planUsageSelection, usageDisplay: stores.usageDisplay,
             hostPicker: stores.hostPicker, demoConsent: stores.demoConsent, hostConsent: stores.hostConsent,
             credentials: connectivity.credentials, hostService: connectivity.hostService,

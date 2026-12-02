@@ -88,7 +88,8 @@ enum ProductionEnvironment {
                         hostConsent: UserDefaultsHostWriteConsentStore(), demoConsent: InMemoryHostWriteConsentStore(),
                         replicaStore: FileConversationReplicaStore(root: replicaRoot)),
                     demo: HostsDemo(
-                        channel: demo, files: DemoHostFileFetcher(), companions: DemoCompanions.make(demo), reset: { await demo.resetSession() }),
+                        channel: demo, files: DemoHostFileFetcher(), companions: DemoCompanions.make(demo), reset: { await demo.resetSession() },
+                        hostService: DemoHostServiceTransport(host: demo)),
                     connectivity: HostsConnectivity(
                         credentials: credentials,
                         // 裝置名稱只帶裝置種類(同公鑰註解),顯示在主機的裝置列表。
@@ -97,7 +98,9 @@ enum ProductionEnvironment {
                             appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
                             diagnostics: diagnosticEvents),
                         // 最新的主機服務版本從 purrdr.host 的 GitHub Release 取得,主機服務發版時 app 不用改版號(#362)。
-                        hostServiceUpdates: HostServiceUpdates(releases: GitHubHostServiceReleases(), store: UserDefaultsHostServiceUpdateStore()),
+                        hostServiceUpdates: HostServiceUpdates(
+                            releases: GitHubHostServiceReleases(), store: UserDefaultsHostServiceUpdateStore(),
+                            upgradePrompts: HostServiceUpgradePrompts(store: UserDefaultsHostServiceUpgradePromptStore())),
                         tailscaleCheck: tailscaleCheck,
                         makeChannel: { endpoint, pin, credential in
                             SSHHostChannel(

@@ -99,7 +99,7 @@ struct UsageContentView: View {
                     dismiss()
                     openAllUsage()
                 } label: {
-                    Text("Usage on All Hosts").frame(minHeight: 44)
+                    Text("Usage on All Hosts")
                 }
                 .listAction()
                 .accessibilityIdentifier("usage.sheet.allHosts")
@@ -140,7 +140,7 @@ struct UsageContentView: View {
         if let section {
             if section.isUnsupported {
                 note(
-                    Text("Plan usage needs host service \(HostServiceFeature.planUsage.minimumVersion.description) or later. Update the host service on the host."),
+                    Text("Plan usage needs host service \(HostServiceRequirement.minimumVersion.description) or later. Update the host service on the host."),
                     identifier: "usage.sheet.unsupported")
             } else {
                 ForEach(section.entries) { entry in

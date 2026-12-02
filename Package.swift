@@ -1,7 +1,7 @@
 // swift-tools-version: 6.2
 // 依賴方向由 target 宣告強制(#89):
 //   App → Features → AgentFeatures → Core
-//   App → Features → SSH → Core;App → Demo → SSH
+//   App → Features → SSH → Core;App → Demo → SSH、HTTPS(Demo 走主機服務協定,#775)
 //   App → Features → HTTPS → Core
 // - 可攜核心(PurrdrCore、PurrdrSSH、PurrdrHTTPS、PurrdrDemo)不依賴任何 Apple 專屬 framework(ADR-0006),
 //   `PortableCoreImportTests` 把關(CI 的 Android 交叉編譯已拿掉，見 ADR-0006 的更新)。
@@ -90,7 +90,7 @@ let package = Package(
         // Demo 主機：不連網路的主機通道實作。App Review 與 UI 測試都靠它，所以 Release 也會帶。
         .target(
             name: "PurrdrDemo",
-            dependencies: ["PurrdrCore", "PurrdrSSH"],
+            dependencies: ["PurrdrCore", "PurrdrSSH", "PurrdrHTTPS"],
             path: "src/PurrdrDemo",
             swiftSettings: strictSettings
         ),

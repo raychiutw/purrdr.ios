@@ -152,6 +152,11 @@ extension HostMember {
     func planUsageSource(for agent: AgentID) -> PlanUsageSource? {
         switch host {
         case .demo:
+            // Demo 一樣經主機服務協定讀用量(#775);沒有傳輸的組合才讀 Demo 通道。
+            if let connection = capabilities.hostServiceConnection.value {
+                return .hostService(
+                    connection, agent: agent, hostID: HostsModel.demoID, hostName: "Demo", consent: capabilities.consent)
+            }
             return environment.agentHostServices.planUsage(
                 for: agent,
                 ssh: AgentHostServices.SSHContext(

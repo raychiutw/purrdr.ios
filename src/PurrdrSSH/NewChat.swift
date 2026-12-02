@@ -213,13 +213,13 @@ public actor NewChatLauncher {
     /// 連不上主機時丟錯誤,呼叫端說明並讓使用者重試。
     public func resumeSupport() async throws -> ResumeSupport {
         let version = try await client.hostServiceVersion()
-        return HostServiceFeature.sessionResume.isAvailable(onHostServiceVersion: version) ? .available : .updateRequired(installed: version)
+        return HostServiceRequirement.isSatisfied(by: version) ? .available : .updateRequired(installed: version)
     }
 
     /// 主機收不收啟動參數(Antigravity 恢復對話要用,#795):要主機服務 0.19.0 起,沒有主機服務(舊的 SSH 路徑)不退回、同樣說明要更新;連不上時丟錯誤。
     public func startArgumentsSupport() async throws -> ResumeSupport {
         let version = try await client.hostServiceVersion()
-        return HostServiceFeature.agentStartArguments.isAvailable(onHostServiceVersion: version) ? .available : .updateRequired(installed: version)
+        return HostServiceRequirement.isSatisfied(by: version) ? .available : .updateRequired(installed: version)
     }
 
     /// `folder` 過去的 session(新到舊;`~` 先在主機上解析)。只在 `resumeSupport() == .available` 時呼叫。

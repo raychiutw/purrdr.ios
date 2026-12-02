@@ -17,8 +17,9 @@ struct HostPushPagesUsageTests {
         #expect(!editor.contains("*navigationBarBackButtonHidden*"), "編輯主機的返回鈕由系統(或 DiscardChangesGuard)負責")
         let guide = try SourceScan.file("AddHostGuideView.swift")
         #expect(
-            guide.count("navigationBarBackButtonHidden") == 1 && guide.contains("navigationBarBackButtonHidden(step == .finished)"),
-            "引導只有完成頁(主機已存好,沒有上一步)可以隱藏返回鈕")
+            guide.count("navigationBarBackButtonHidden") == 2 && guide.contains("navigationBarBackButtonHidden(step == .finished)")
+                && guide.contains("navigationBarBackButtonHidden(true)"),
+            "引導只有主機已存好、沒有上一步的頁可以隱藏返回鈕:完成頁,以及存好後的主機服務頁(#778)")
     }
 
     @Test("編輯主機有未存修改時離開先確認:用 discardChangesGuard")

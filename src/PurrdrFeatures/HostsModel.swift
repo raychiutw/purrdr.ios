@@ -52,12 +52,15 @@ public struct DemoCompanionHost: Sendable {
     public var name: String
     public var icon: HostIcon
     public var channel: any HostChannel
+    /// 說主機服務協定的傳輸(#775);`nil` 時只走通道。
+    public var hostService: (any HostServiceTransport)?
 
-    public init(id: UUID, name: String, icon: HostIcon, channel: any HostChannel) {
+    public init(id: UUID, name: String, icon: HostIcon, channel: any HostChannel, hostService: (any HostServiceTransport)? = nil) {
         self.id = id
         self.name = name
         self.icon = icon
         self.channel = channel
+        self.hostService = hostService
     }
 }
 
@@ -215,6 +218,7 @@ public final class HostsModel {
     package init(
         store: any HostStore, demoChannel: any HostChannel, demoFiles: any HostFileFetching = UnsupportedHostFileFetcher(),
         demoCompanions: [DemoCompanionHost] = [], demoReset: (@Sendable () async -> Void)? = nil,
+        demoHostService: (any HostServiceTransport)? = nil,
         conversationCache: any ConversationCache = InMemoryConversationCache(),
         replicaStore: any ConversationReplicaStore = InMemoryConversationReplicaStore(),
         preferences: any HostChatPreferencesStore = InMemoryHostChatPreferencesStore(),
@@ -280,7 +284,7 @@ public final class HostsModel {
             consent: hostConsent, operationTimings: { [weak self] in self?.operationTimings })
         connections = HostConnectionManager(
             environment: environment, demoChannel: demoChannel, demoFiles: demoFiles, demoConsent: demoConsent, agentList: agentList,
-            pushService: pushService, diagnostics: diagnostics)
+            pushService: pushService, diagnostics: diagnostics, demoHostService: demoHostService)
         self.offlineQueues.client = { [weak self] host in self?.member(for: host).client }
         memberEnvironment = HostMemberEnvironment(
             roster: roster, offlineQueues: self.offlineQueues, agentList: agentList,
@@ -529,6 +533,21 @@ public final class HostsModel {
         return connections.https.connection(for: host)
     }
 
+    /// 這台舊主機要不要自動跳出更新詢問(#779):只問一次,之後使用者從主機首頁自行再開。
+    public func shouldAutoPromptHostServiceUpgrade(for id: UUID, needsUpgrade: Bool) -> Bool {
+        hostServiceUpdates.upgradePrompts.shouldAutoPrompt(host: id, needsUpgrade: needsUpgrade)
+    }
+
+    /// 記下這台主機已問過更新(不論使用者怎麼回答)。
+    public func markHostServiceUpgradePrompted(_ id: UUID) {
+        hostServiceUpdates.upgradePrompts.markPrompted(id)
+    }
+
+    /// 這台主機目前正在工作的 Agent 數(用已讀到的列表,不多送請求);更新前同意畫面先告知。
+    public func workingAgentCount(on id: UUID) -> Int {
+        HostServiceUpgradeNotice.workingAgentCount(in: member(for: .host(id)).list.snapshot?.agents ?? [])
+    }
+
     /// 不再提示這台主機更新到目前提示的版本(有更新的 Release 時再提示)。
     public func dismissHostServiceUpdate(for id: UUID) {
         guard let offered = hostServiceUpdate(for: id) else { return }
@@ -773,6 +792,7 @@ public final class HostsModel {
         try? FileManager.default.removeItem(at: AgentFileLoads.defaultDownloadDirectory.appending(path: id.uuidString, directoryHint: .isDirectory))
         hostStates[id] = nil
         hostServiceUpdates.store.setDismissedVersion(nil, for: id)
+        hostServiceUpdates.upgradePrompts.forget(id)
         if selection == .host(id) { select(validSelection(nil)) } else { rebuildMembers() }
         await conversationCache.removeAll(chatKeyPrefix: HostScopedConversationCache.prefix(scope: HostSelection.host(id).storedValue))
         replicaStore.removeAll(scope: HostSelection.host(id).storedValue)
@@ -854,7 +874,7 @@ public final class HostsModel {
 
     /// 主機服務的安裝器(只有 SSH 主機;HTTPS 與 Demo 主機沒有)。引導與主機首頁的「安裝或更新主機服務」共用。
     func hostServiceInstaller(for configuration: HostConfiguration) -> HostServiceInstaller? {
-        sshAdapter.hostServiceInstaller(for: configuration)
+        connections.ssh.hostServiceInstaller(for: configuration)
     }
 
     /// 主機的分享連結(QR code 內容)。不含任何祕密。
@@ -1065,7 +1085,7 @@ public final class HostsModel {
         guard usesHostService(configuration), let installed = hostState.hostServiceVersion, !hostState.supports(.pushPlugin)
         else { return .supported }
         return .needsHostService(
-            version: HostServiceFeature.pushPlugin.minimumVersion.description, update: HostServiceUpdates.commands(installed: installed))
+            version: HostServiceRequirement.minimumVersion.description, update: HostServiceUpdates.commands(installed: installed))
     }
 
     private func hostServiceVersion(of host: HostSelection) -> HostServiceVersion? {
@@ -1139,7 +1159,7 @@ public final class HostsModel {
     private func makeMemberConnections(_ host: HostSelection) -> HostMember {
         if case .host(let id) = host, let companion = companion(id) {
             return HostMember(
-                host: host, hostID: Self.demoID, capabilities: connections.demo.companionCapabilities(channel: companion.channel),
+                host: host, hostID: Self.demoID, capabilities: connections.demo.companionCapabilities(channel: companion.channel, hostService: companion.hostService),
                 preferences: preferences.store(for: host), push: pushService, environment: memberEnvironment)
         }
         let configuration: HostConfiguration? = switch host {
@@ -1236,10 +1256,10 @@ public struct HostPush: Identifiable {
 
     public var id: HostSelection { host }
 
-    /// 這台主機能不能送測試通知:HTTPS 主機要主機服務 0.11.0 以上(版本還不知道就先不提供)。
+    /// 這台主機能不能送測試通知:HTTPS 主機要主機服務夠新(版本還不知道就先不提供)。
     public var supportsTestNotification: Bool {
         guard installsViaHostService else { return true }
-        return hostServiceVersion.map { $0 >= HostServiceFeature.pushTest.minimumVersion } ?? false
+        return hostServiceVersion.map { $0 >= HostServiceRequirement.minimumVersion } ?? false
     }
 }
 

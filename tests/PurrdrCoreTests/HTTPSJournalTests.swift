@@ -78,6 +78,15 @@ struct HTTPSJournalTests {
         #expect(sync == nil)
     }
 
+    @Test("回了別種訊息:丟 unexpectedResponse,不當成空的日誌")
+    func wrongReplyTypeThrows() async throws {
+        let (connection, _) = Self.start([#"{"type":"queue.list.result","queues":[]}"#])
+
+        await #expect(throws: HostServiceError.unexpectedResponse) {
+            try await connection.readJournal(path: "/t.jsonl", position: nil)
+        }
+    }
+
     @Test("日誌已關閉:讀取丟錯,不當成空對話")
     func disabledJournalThrows() async throws {
         let (connection, _) = Self.start([#"{"type":"error","code":"journal_disabled","message":"off"}"#])

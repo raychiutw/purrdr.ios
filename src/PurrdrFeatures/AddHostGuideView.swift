@@ -230,7 +230,7 @@ struct AddHostGuideView: View {
         case .credential: model.authentication == .importedKey ? "Paste your private key" : "Type your password"
         case .keySetup: "Let this device in"
         case .test: testTitle
-        case .hostService: "Set Up This Computer"
+        case .hostService: "Set Up This Host"
         case .finished: "You’re connected"
         }
     }

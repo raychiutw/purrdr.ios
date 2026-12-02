@@ -59,7 +59,7 @@ public struct HostServicePushPluginInstaller: PushPluginInstalling {
 
     private func requirePush() async throws {
         let installed = try await connection.hostServiceVersion()
-        guard HostServiceFeature.pushPlugin.isAvailable(onHostServiceVersion: installed) else {
+        guard HostServiceRequirement.isSatisfied(by: installed) else {
             throw PushPluginError.hostServiceOutdated(installed: installed ?? "")
         }
     }

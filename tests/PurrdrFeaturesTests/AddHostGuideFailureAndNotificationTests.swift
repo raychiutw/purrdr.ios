@@ -156,6 +156,7 @@ struct AddHostGuideFailureAndNotificationTests {
             store: MemoryHostStore(), demoChannel: FakeHost(), push: HostServiceUpdateTests.pushService(),
             makeChannel: ChannelFactory(await HostEditorModelTests.healthyHost()).make)
         let model = hosts.screens.makeAddHostGuide()
+        model.attachHostServiceInstaller { _ in nil }  // 這題只看最後一頁的通知判斷,略過主機服務那一頁(#778)
         model.choose(.ssh)
         model.choose(.macOS)
         model.choose(.tailscale)

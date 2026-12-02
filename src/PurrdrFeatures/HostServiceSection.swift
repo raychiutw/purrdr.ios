@@ -146,7 +146,7 @@ struct HostServiceSection<Extra: View>: View {
     }
 
     private func needsNewerText(_ installedVersion: String?) -> String {
-        let required = HostServiceFeature.hostServiceManagement.minimumVersion.description
+        let required = HostServiceRequirement.minimumVersion.description
         if let installedVersion {
             return String(localized: "Managing the host service from Purrdr needs host service \(required) or later (this host has \(installedVersion)). Update it on the host.")
         }

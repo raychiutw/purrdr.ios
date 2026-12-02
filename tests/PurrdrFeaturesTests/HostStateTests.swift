@@ -34,20 +34,12 @@ struct HostStateTests {
         for feature in HostServiceFeature.allCases { #expect(state.supports(feature), "\(feature)") }
     }
 
-    @Test("supports:依 minimumVersion 的門檻,剛好等於門檻可用、低一版不可用")
-    func supportsFollowsMinimumVersion() {
+    @Test("supports:全部功能共用單一最低版本,剛好等於可用、低一版不可用、較新可用")
+    func supportsFollowsSingleMinimum() {
         let state = HostState()
-        for feature in HostServiceFeature.allCases {
-            let minimum = feature.minimumVersion
-            state.setHostServiceVersion(minimum.description)
-            #expect(state.supports(feature), "\(feature) @ \(minimum)")
-            let below: HostServiceVersion? =
-                minimum.patch > 0 ? HostServiceVersion(minimum.major, minimum.minor, minimum.patch - 1)
-                : minimum.minor > 0 ? HostServiceVersion(minimum.major, minimum.minor - 1, 999) : nil
-            if let below {
-                state.setHostServiceVersion(below.description)
-                #expect(!state.supports(feature), "\(feature) @ \(below)")
-            }
+        for (version, expected) in [("0.19.0", true), ("0.18.9", false), ("0.30.0", true), ("1.0.0", true)] {
+            state.setHostServiceVersion(version)
+            for feature in HostServiceFeature.allCases { #expect(state.supports(feature) == expected, "\(feature) @ \(version)") }
         }
     }
 
