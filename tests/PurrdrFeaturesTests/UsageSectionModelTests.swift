@@ -302,3 +302,26 @@ final class CallCounter: @unchecked Sendable {
         return value
     }
 }
+
+/// 進聊天(用量區出現)用一般讀取、照主機的節流;下拉才手動(一律查)。
+@MainActor
+@Suite("用量區的讀取方式")
+struct UsageSectionReadKindTests {
+    @Test("出現時一般讀取,下拉手動讀取")
+    func appearedReadsAutomaticallyAndPullReadsManually() async {
+        let reads = ReadLog()
+        let source = PlanUsageSource(
+            cost: .transfer, readManually: { await reads.record("manual") }, read: { await reads.record("auto") })
+        let model = UsageSectionModel(
+            hostName: "Ray PC", agents: [.claude], display: UsageDisplaySetting(), now: Date.init,
+            sleep: { _ in try await Task.sleep(for: .seconds(3600)) }
+        ) { _ in source }
+
+        model.appeared()
+        await model.untilIdle()
+        await model.refresh()
+        model.disappeared()
+
+        #expect(await reads.entries == ["auto", "manual"])
+    }
+}

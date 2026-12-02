@@ -336,7 +336,20 @@ private struct RootTabs<Chats: View>: View {
         } message: {
             Text(DemoModeText.message(true, hasSavedHosts: !hosts.hosts.isEmpty))
         }
+        .alert("Merge into one host?", isPresented: mergePrompt, presenting: hosts.pendingMerge) { _ in
+            Button("Merge") { Task { try? await hosts.confirmPendingMerge() } }
+                .accessibilityIdentifier("hosts.merge.confirm")
+            Button("Keep Separate", role: .cancel) { try? hosts.declinePendingMerge() }
+                .accessibilityIdentifier("hosts.merge.decline")
+        } message: { pending in
+            Text("“\(pending.addedName)” and “\(pending.keptName)” look like the same computer. Merge them to use either connection from one host?")
+        }
         .task { badge.start() }
+    }
+
+    /// 有等使用者決定的合併時顯示;關閉提示(點外面)不代表決定，所以不清掉。
+    private var mergePrompt: Binding<Bool> {
+        Binding(get: { hosts.pendingMerge != nil }, set: { _ in })
     }
 }
 
