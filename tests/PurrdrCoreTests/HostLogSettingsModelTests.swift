@@ -163,9 +163,11 @@ struct HostLogSettingsModelTests {
         await model.chooseRetention(.off)
 
         model.cancelConfirmation()
-        await model.confirm()
 
         #expect(model.pendingConfirmation == nil)
+
+        await model.confirm()
+
         #expect(recorder.calls.isEmpty)
     }
 
