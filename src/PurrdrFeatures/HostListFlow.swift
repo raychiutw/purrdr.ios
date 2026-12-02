@@ -19,6 +19,8 @@ enum HostRoute: Hashable {
     case pairGuide(UUID)
     /// 工具區的登入 Shell(第 2 階)。
     case loginShell
+    /// 所有主機用量頁(#794)。
+    case allUsage
 
     /// 這個路由推進去的頁面種類(階數規則見 `HostPageKind.depth`)。
     var page: HostPageKind {
@@ -28,6 +30,7 @@ enum HostRoute: Hashable {
         case .share: .share
         case .hostServiceUpdate, .hostServiceInstall: .hostServiceUpdate
         case .loginShell: .loginShell
+        case .allUsage: .allUsage
         case .importFailed: .importFailed
         }
     }

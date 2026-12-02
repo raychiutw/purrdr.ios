@@ -238,7 +238,7 @@ final class SSHHostAdapter: HostAdapter {
     private let environment: HostAdapterEnvironment
     private var channels: [UUID: any HostChannel] = [:]
     /// 列表、事件與主機狀態用的主機服務連線(經 SSH 橋接),每台主機一條,隨通道一起丟掉。
-    private var hostServiceConnections: [UUID: HTTPSHostConnection] = [:]
+    private var hostServiceConnections: [UUID: any HostConnection] = [:]
 
     init(environment: HostAdapterEnvironment) { self.environment = environment }
 
@@ -252,16 +252,20 @@ final class SSHHostAdapter: HostAdapter {
     func capabilities(for configuration: HostConfiguration) -> HostCapabilities {
         guard let settings = configuration.ssh else { return Self.blocked(configuration, consent: environment.consent) }
         let channel = channel(for: configuration, settings: settings)
-        let hostService = hostServiceConnection(for: configuration, channel: channel)
+        let service = hostServiceConnection(for: configuration, channel: channel)
+        let https = service as? HTTPSHostConnection
         return ChannelCapabilities.make(
             channel: channel, herdr: settings.herdr, hostName: configuration.name,
             consent: environment.consent, timings: environment.operationTimings(),
             routing: {
-                ChatRoutedHostConnection(base: ServiceRoutedHostConnection(legacy: $0, hostService: hostService), chat: hostService)
+                ChatRoutedHostConnection(base: ServiceRoutedHostConnection(legacy: $0, hostService: service), chat: service)
             },
             hostService: HostServiceBackedCapabilities(
-                files: hostService, uploads: hostService, git: hostService, theme: HostServiceTheme(connection: hostService)),
-            hostServiceConnection: hostService)
+                files: (service as? any HostFileFetching) ?? UnsupportedHostFileFetcher(),
+                uploads: (service as? any HostUploading) ?? SSHHostUploader(channel: channel),
+                git: (service as? any GitChangesReading) ?? UnsupportedGitChanges(),
+                theme: (service as? any HostThemeProviding) ?? https.map { HostServiceTheme(connection: $0) } ?? UnavailableHostTheme()),
+            hostServiceConnection: https)
     }
 
     /// 這台 SSH 主機的主機服務安裝器(檢查、代裝、還原都走這條通道);其他連線方式沒有。
@@ -272,8 +276,13 @@ final class SSHHostAdapter: HostAdapter {
     }
 
     /// 經 SSH 橋接連主機服務;權杖由 `ssh-pair` 換取、存 Keychain(ADR-0018)。
-    private func hostServiceConnection(for host: HostConfiguration, channel: any HostChannel) -> HTTPSHostConnection {
+    private func hostServiceConnection(for host: HostConfiguration, channel: any HostChannel) -> any HostConnection {
         if let connection = hostServiceConnections[host.id] { return connection }
+        if let makeBridgeConnection = environment.hostService.makeBridgeConnection {
+            let replaced = makeBridgeConnection(host, channel)
+            hostServiceConnections[host.id] = replaced
+            return replaced
+        }
         let execute: SSHBridgeHostServiceTransport.Execute = { try await channel.execute($0) }
         let token = SSHHostServiceDeviceToken(
             host: host.id, store: environment.hostService.tokens, pairing: SSHHostServicePairing(execute: execute),
