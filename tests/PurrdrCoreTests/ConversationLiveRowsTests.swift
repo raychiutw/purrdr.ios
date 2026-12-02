@@ -76,6 +76,26 @@ struct ConversationLiveRowsTests {
         #expect(update.increment.operations.isEmpty)
     }
 
+    @Test("讀回來的副本即使有重複 id(壞掉的檔):也只有一列,以後面的內容為準")
+    func duplicateIdsInLoadedReplicaCollapse() throws {
+        var rows = ConversationLiveRows()
+        let json = """
+        {"hostId":"H1","journalId":"J1","lastSeq":2,"entries":[
+        {"id":"a","seq":1,"message":\(try Self.quoted(Self.message("a", text: "舊")))},
+        {"id":"a","seq":2,"message":\(try Self.quoted(Self.message("a", text: "新")))}]}
+        """
+        let replica = try JSONDecoder().decode(ConversationReplica.self, from: Data(json.utf8))
+
+        let applied = rows.apply(replica)
+        let update = try #require(applied)
+
+        #expect(update.messages.map(\.id) == ["a"])
+    }
+
+    static func quoted(_ text: String) throws -> String {
+        String(decoding: try JSONEncoder().encode(text), as: UTF8.self)
+    }
+
     @Test("新訊息接在後面:只插入新的,舊列不動也不重畫")
     func newMessageAppendsOnly() throws {
         var rows = ConversationLiveRows()
