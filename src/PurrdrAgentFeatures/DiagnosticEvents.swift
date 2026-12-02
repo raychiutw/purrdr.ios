@@ -52,6 +52,8 @@ public enum DiagnosticEvent: Sendable, Equatable {
     case answer(code: String, reason: String?)
     /// 讀對話紀錄失敗、聊天顯示「無法更新對話」:`error` 只是錯誤種類(`類別.代碼`,不含關聯值、路徑或內容)。
     case conversationRead(error: String)
+    /// 測試通知失敗(#815):`reason` 是固定代碼(通道錯誤附型別與種類),`value` 是 exit code、HTTP 狀態碼或耗時秒數;`detail` 只給 Console。
+    case pushTest(reason: String, value: Int?, detail: String?)
 
     /// Console 的 category(Console.app 以 subsystem `com.raychiu.purrdr` 篩選)。
     public var consoleCategory: String {
@@ -61,13 +63,14 @@ public enum DiagnosticEvent: Sendable, Equatable {
         case .member: "member"
         case .answer: "answer"
         case .conversationRead: "conversation"
+        case .pushTest: "push"
         }
     }
 
     public var host: String? {
         switch self {
         case .connected(let host, _, _), .dialFailed(let host, _, _, _, _), .dropped(let host, _, _, _, _, _): host
-        case .networkChanged, .foregroundDecision, .member, .answer, .conversationRead: nil
+        case .networkChanged, .foregroundDecision, .member, .answer, .conversationRead, .pushTest: nil
         }
     }
 
@@ -82,6 +85,7 @@ public enum DiagnosticEvent: Sendable, Equatable {
         case .member(let code, _): code
         case .answer(let code, let reason): reason.map { "answer \(code): \($0)" } ?? "answer \(code)"
         case .conversationRead(let error): "read failed: \(error)"
+        case .pushTest(let reason, let value, _): value.map { "test notification failed: \(reason) (\($0))" } ?? "test notification failed: \(reason)"
         }
     }
 
@@ -93,6 +97,7 @@ public enum DiagnosticEvent: Sendable, Equatable {
         case .dropped(_, _, _, _, let detail, _): detail
         case .networkChanged(_, let detail): detail
         case .member(_, let detail): detail
+        case .pushTest(_, _, let detail): detail
         }
     }
 
@@ -224,6 +229,8 @@ public final class DiagnosticEvents: Sendable {
             return DiagnosticEventRecord(at: at, category: category, code: code, reason: reason)
         case .conversationRead(let error):
             return DiagnosticEventRecord(at: at, category: category, code: "read_failed", reason: error)
+        case .pushTest(let reason, let value, _):
+            return DiagnosticEventRecord(at: at, category: category, code: "push_test_failed", reason: reason, value: value)
         }
     }
 

@@ -3,6 +3,7 @@ import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
 @testable import PurrdrFeatures
+import PurrdrHTTPS
 import PurrdrTestSupport
 import Testing
 
@@ -24,14 +25,14 @@ struct HostAdaptersTests {
             recordOperatingSystem: { _, _ in }, consent: InMemoryHostWriteConsentStore())
     }
 
-    @Test("SSH 主機:有推播外掛、測試通知、Antigravity 狀態;沒有 Send When Done 與主機服務連線")
+    @Test("SSH 主機:有推播外掛、測試通知、Antigravity 狀態與經橋接的主機服務連線(#754);沒有 Send When Done")
     func sshOffersChannelCapabilities() {
         let caps = SSHHostAdapter(environment: environment()).capabilities(for: Self.sshHost)
         #expect(caps.pushInstaller.value != nil)
         #expect(caps.pushTestSender.value != nil)
         #expect(caps.antigravityStatus.value != nil)
         #expect(caps.sendWhenDone.gap == .notOfferedByConnectionMethod)
-        #expect(caps.hostServiceConnection.gap == .notOfferedByConnectionMethod)
+        #expect(caps.hostServiceConnection.value != nil)
     }
 
     @Test("HTTPS 主機:有 Send When Done、主機服務連線與測試通知;沒有 Antigravity 狀態")

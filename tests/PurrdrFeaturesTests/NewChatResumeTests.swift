@@ -62,8 +62,8 @@ struct NewChatResumeTests {
         #expect(await connection.unmetExpectations.isEmpty)
     }
 
-    @Test("SSH 主機(沒有主機服務,#535):照樣讀清單,不提主機服務")
-    func sshListsSessions() async throws {
+    @Test("主機服務沒裝或讀不到版本(SSH 也一樣,#752 決議不退回 SSH):不送 sessions.list,提示安裝或更新")
+    func missingHostServiceDoesNotFallBack() async throws {
         let connection = FakeHostConnection()
         await connection.expect(.sessionsList, wire: Self.sessionsReply)
         let model = Self.model(connection)
@@ -71,9 +71,9 @@ struct NewChatResumeTests {
 
         await model.refreshSessions()
 
-        guard case .loaded(let sessions) = model.sessions else { Issue.record("sessions: \(model.sessions)"); return }
-        #expect(sessions.count == 2)
-        #expect(await connection.unmetExpectations.isEmpty)
+        #expect(model.sessions == .updateRequired(HostServiceUpdates.commands(installed: "0.0.0")))
+        #expect(await connection.requests.isEmpty)
+        #expect(await connection.unmetExpectations == ["sessions.list"])
     }
 
     @Test("主機服務版本太舊:附依已安裝版本的更新指令,不送 sessions.list")

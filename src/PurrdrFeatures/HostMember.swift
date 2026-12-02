@@ -116,6 +116,7 @@ package final class HostMember {
         ) {
             preferences.load().muted
         }
+        push.diagnosticEvents = environment.diagnosticEvents()
         self.push = push
         // 連上這台主機(建立成員)時,推播開著就檢查外掛版本(#432;有頻率上限，失敗不打擾)。
         if push.state == .on { Task { await push.updatePluginIfNeeded() } }
