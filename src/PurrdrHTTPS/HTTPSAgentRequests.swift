@@ -15,11 +15,12 @@ extension HTTPSHostConnection: AgentRequestHosting {
         }
         let session = try await liveSession()
         let streamID = await session.makeStreamID()
+        let kinds: [HostServiceProtocol.AgentRequestKind]? = welcome.features?.contains("agent_questions") == true ? [.permission, .question] : nil
         let messages = await session.openStream(streamID)
         let pending: [HostServiceProtocol.AgentRequest]
         do {
             let reply = try await withDeadline(HostCommandDeadline.standard) {
-                try await self.send(on: session) { .agentRequestsSubscribe(.init(requestId: $0, streamId: streamID)) }
+                try await self.send(on: session) { .agentRequestsSubscribe(.init(requestId: $0, streamId: streamID, kinds: kinds)) }
             }
             guard case .agentRequestsSubscribeResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
             pending = result.pending
@@ -82,11 +83,25 @@ extension HTTPSHostConnection: AgentRequestHosting {
         }
     }
 
+    /// 回答提問。請求已結束丟 `AgentRequestError.gone`;唯讀裝置丟 `HostServiceError.readOnlyDevice`。
     public func answerQuestion(
         agentRequestID: String, action: HostServiceProtocol.QuestionAction,
         answers: [HostServiceProtocol.QuestionAnswerItem], note: String?
     ) async throws -> HostServiceProtocol.QuestionAnswerResult {
-        throw HostServiceError.unexpectedResponse
+        let reply = try await withDeadline(HostCommandDeadline.standard) {
+            try await self.sendKeepingErrors {
+                .questionAnswer(.init(requestId: $0, agentRequestId: agentRequestID, action: action, answers: answers, note: note))
+            }
+        }
+        switch reply {
+        case .questionAnswerResult(let result):
+            return result
+        case .errorMessage(let message):
+            if message.code == .agentRequestUnknown { throw AgentRequestError.gone }
+            throw Self.error(for: message)
+        default:
+            throw HostServiceError.unexpectedResponse
+        }
     }
 
     private func unsubscribeAgentRequests(_ streamID: String, on session: HostServiceSession) async {

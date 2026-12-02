@@ -69,6 +69,11 @@ public struct AgentRequestCard: Sendable, Equatable, Identifiable {
     public var request: HostServiceProtocol.AgentRequest
     public var resolution: AgentRequestResolution?
     public var id: String { request.agentRequestId }
+
+    public init(request: HostServiceProtocol.AgentRequest, resolution: AgentRequestResolution? = nil) {
+        self.request = request
+        self.resolution = resolution
+    }
     public var isAwaiting: Bool { resolution == nil }
 }
 
@@ -109,6 +114,8 @@ public struct AgentRequestBoard: Sendable, Equatable {
             open(request)
         case .closed(let id, let outcome):
             guard let index = cards.firstIndex(where: { $0.id == id }) else { return }
+            // 提問在這支裝置送出後已拿到實際答案,之後的結束通知不蓋掉它。
+            if case .answeredElsewhere = cards[index].resolution { return }
             cards[index].resolution = AgentRequestResolution(outcome: outcome)
         }
         trimResolved()
@@ -118,6 +125,12 @@ public struct AgentRequestBoard: Sendable, Equatable {
     public mutating func markAnswered(_ id: String) {
         guard let index = cards.firstIndex(where: { $0.id == id }), cards[index].isAwaiting else { return }
         cards[index].resolution = .answered
+    }
+
+    /// 這支裝置送出提問後拿到的結果(只在還在等時採用)。
+    public mutating func markResolved(_ id: String, as resolution: AgentRequestResolution) {
+        guard let index = cards.firstIndex(where: { $0.id == id }), cards[index].isAwaiting else { return }
+        cards[index].resolution = resolution
     }
 
     public mutating func dismiss(_ id: String) {

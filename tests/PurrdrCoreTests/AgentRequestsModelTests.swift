@@ -305,6 +305,7 @@ struct AgentRequestsModelTests {
         func load(requestID: String) -> QuestionAnswerSession? { drafts.withLock { $0[requestID] } }
         func save(_ session: QuestionAnswerSession, requestID: String) { drafts.withLock { $0[requestID] = session } }
         func delete(requestID: String) { drafts.withLock { $0[requestID] = nil } }
+        func storedRequestIDs() -> [String] { drafts.withLock { Array($0.keys) } }
     }
 
     private static let chosenA = [HostServiceProtocol.QuestionAnswerItem(selected: ["甲"])]
@@ -494,6 +495,45 @@ struct AgentRequestsModelTests {
         host.push(.snapshot([]))
         await Self.waitWhile { store.drafts.withLock { !$0.isEmpty } }
 
+        #expect(store.drafts.withLock { $0.isEmpty })
+        observing.cancel()
+    }
+
+    @Test("上次留下、請求已不存在的草稿:第一份清單套用後就清掉")
+    func orphanDraftsAreRemovedOnFirstSnapshot() async {
+        let store = MemoryDraftStore()
+        let content = Self.question("x").question!
+        store.save(QuestionAnswerSession(content: content), requestID: "old")
+        store.save(QuestionAnswerSession(content: content), requestID: "a")
+        let host = FakeHost()
+        let model = AgentRequestsModel(host: host, draftStore: store)
+
+        let observing = await Self.startObserving(model, host: host, pending: [Self.question("a")])
+
+        #expect(Set(store.drafts.withLock { $0.keys }) == ["a"])
+        observing.cancel()
+    }
+
+    @Test("草稿:存了再還原(重開還在);題目形狀變了就從頭來;已結束的提問不再存")
+    func draftRestoresOnlyWhenShapeMatches() async {
+        let store = MemoryDraftStore()
+        let host = FakeHost()
+        let model = AgentRequestsModel(host: host, draftStore: store)
+        let observing = await Self.startObserving(model, host: host, pending: [Self.question("a")])
+        let card = model.board.cards[0]
+        var session = model.draft(for: card)!
+        session.tapOption(1)
+        model.saveDraft(session, forRequest: "a")
+
+        #expect(model.draft(for: card) == session)
+        let changed = HostServiceProtocol.AgentRequest(
+            agentRequestId: "a", kind: .question, paneId: "w1:p6", sessionId: "s", openedAt: 1,
+            question: .init(questions: [.init(question: "Q", options: [.init(label: "只有一個")], multiSelect: false)]))
+        #expect(model.draft(for: AgentRequestCard(request: changed, resolution: nil))?.answerItems() == [.init()])
+
+        host.push(.closed(id: "a", outcome: .answeredOnTerminal))
+        await Self.waitWhile { model.board.cards[0].isAwaiting }
+        model.saveDraft(session, forRequest: "a")
         #expect(store.drafts.withLock { $0.isEmpty })
         observing.cancel()
     }

@@ -33,9 +33,26 @@ public final class AgentRequestsModel {
         self.draftStore = draftStore
     }
 
-    public var supportsQuestions: Bool { false }
+    /// 主機服務能收發提問(`agent_questions`);沒有就只能到終端機回答。
+    public var supportsQuestions: Bool { features?.contains("agent_questions") == true }
 
-    public func blocksMessageSending(paneID: String) -> Bool { false }
+    /// 這個 Pane 有等待中的提問時,不能送一般訊息(輸入框被提問卡取代)。
+    public func blocksMessageSending(paneID: String) -> Bool {
+        availability != .unsupported
+            && board.cards.contains { $0.request.paneId == paneID && $0.isAwaiting && $0.request.kind == .question }
+    }
+
+    /// 這張提問卡的作答草稿:有存而且和題目對得上就還原,否則從頭開始。
+    public func draft(for card: AgentRequestCard) -> QuestionAnswerSession? {
+        guard let content = card.request.question else { return nil }
+        if let stored = draftStore?.load(requestID: card.id), stored.isCompatible(with: content) { return stored }
+        return QuestionAnswerSession(content: content)
+    }
+
+    public func saveDraft(_ session: QuestionAnswerSession, forRequest requestID: String) {
+        guard board.cards.contains(where: { $0.id == requestID && $0.isAwaiting }) else { return }
+        draftStore?.save(session, requestID: requestID)
+    }
 
     public var availability: AgentRequestAvailability {
         AgentRequestAvailability.resolve(features: features, isReadOnly: isReadOnly, isOnline: isOnline)
@@ -106,7 +123,39 @@ public final class AgentRequestsModel {
         _ action: HostServiceProtocol.QuestionAction, answers: [HostServiceProtocol.QuestionAnswerItem] = [], note: String? = nil,
         forRequest requestID: String
     ) async -> QuestionOutcome {
-        .failed
+        guard let card = board.cards.first(where: { $0.id == requestID }), card.isAwaiting, let question = card.request.question else { return .ended }
+        let current = availability
+        guard current == .canAnswer else { return .blocked(current) }
+        if question.terminalOnly == true { return .terminalOnly }
+        do {
+            let result = try await host.answerQuestion(agentRequestID: requestID, action: action, answers: answers, note: note)
+            defer { pruneDrafts() }
+            switch result.outcome {
+            case .adopted:
+                board.markAnswered(requestID)
+                return .adopted
+            case .answeredElsewhere:
+                let actual = result.actualAnswers ?? []
+                board.markResolved(requestID, as: .answeredElsewhere(actual: actual))
+                return .answeredElsewhere(actual)
+            case .gone:
+                board.apply(.closed(id: requestID, outcome: .gone))
+                return .gone
+            case .unconfirmed, .unrecognized:
+                board.apply(.closed(id: requestID, outcome: .unconfirmed))
+                return .unconfirmed(leftoverInput: result.leftoverInput == true)
+            }
+        } catch AgentRequestError.gone {
+            board.apply(.closed(id: requestID, outcome: .gone))
+            pruneDrafts()
+            return .ended
+        } catch HostServiceError.readOnlyDevice {
+            isReadOnly = true
+            return .failed
+        } catch {
+            if Self.isConnectionProblem(error) { isOnline = false }
+            return .failed
+        }
     }
 
     /// 收掉已結束的卡。
@@ -125,6 +174,7 @@ public final class AgentRequestsModel {
             isOnline = true
             for try await update in updates {
                 board.apply(update)
+                pruneDrafts()
                 if case .snapshot = update {
                     isLive = true
                     wasLive = true
@@ -138,6 +188,15 @@ public final class AgentRequestsModel {
             isLive = false
         }
         return wasLive
+    }
+
+    /// 草稿只留給還在等的提問;結束的、對帳後不見的都刪。
+    private func pruneDrafts() {
+        guard let draftStore else { return }
+        let awaitingIDs = Set(board.cards.filter(\.isAwaiting).map(\.id))
+        for requestID in draftStore.storedRequestIDs() where !awaitingIDs.contains(requestID) {
+            draftStore.delete(requestID: requestID)
+        }
     }
 
     private static func isConnectionProblem(_ error: any Error) -> Bool {
