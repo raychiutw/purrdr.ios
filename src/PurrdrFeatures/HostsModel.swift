@@ -105,12 +105,12 @@ public enum HostManagementError: Error, Equatable {
 @Observable
 public final class HostsModel {
     public private(set) var selection: HostSelection = .demo
-    public private(set) var hosts: [HostConfiguration] = [] {
-        // 主機清單變了就重讀圖示(新增、同步來的主機可能已有存過的圖示)。
-        didSet {
-            icons = Dictionary(hosts.map { ($0.id, hostIcons.icon(for: $0.id) ?? .default) }, uniquingKeysWith: { first, _ in first })
+    public private(set) var hosts: [HostConfiguration] {
+        get { roster.hosts }
+        set {
+            roster.replace(newValue)
             // 通知的副標題要顯示主機名稱(#431):名稱對應表由推播服務寫到 App Group。
-            pushService?.updateHostNames(Dictionary(hosts.map { ($0.id.uuidString, $0.name) }, uniquingKeysWith: { first, _ in first }))
+            pushService?.updateHostNames(Dictionary(newValue.map { ($0.id.uuidString, $0.name) }, uniquingKeysWith: { first, _ in first }))
             publishPushProfiles()
         }
     }
@@ -135,10 +135,11 @@ public final class HostsModel {
     /// 送出可撤回的秒數(#300),每次送出時讀;預設讀本機偏好(設定頁改的那一個)。
     @ObservationIgnored public var undoSendSeconds: @MainActor () -> Int = { UndoSendSettings.seconds(in: .standard) }
 
-    let store: any HostStore
-    /// 離線佇列存放處(#301);每台主機一份佇列，同一台的聊天共用。
-    private let offlineQueueStore: any OfflineQueueStore
-    private var offlineQueues: [HostSelection: OfflineQueue] = [:]
+    /// 主機名冊(#759):已存主機的清單、名稱、圖示與 Agent 設定;成員直接向它查。
+    let roster: HostRoster
+    var store: any HostStore { roster.store }
+    /// 各主機的離線佇列(#301)。
+    private let offlineQueues: HostOfflineQueues
     private let selectionStore: any HostSelectionStore
     private let currentHostStore: any CurrentHostStore
     /// 用量區上次選的 Agent(用量區固定是那台主機)。
@@ -161,8 +162,6 @@ public final class HostsModel {
     private let conversationCache: any ConversationCache
     private let preferences: any HostChatPreferencesStore
     private let hostIcons: any HostIconStore
-    /// 已存主機的圖示(從 `hostIcons` 讀出)。是 observable 狀態：改了圖示，依賴它的畫面(主機清單、主機鈕)重新計算。
-    private var icons: [UUID: HostIcon] = [:]
     /// 每台已存主機一份的狀態(配對,#669);成員建立時交給 `HostMember`,存檔重建成員時沿用,刪除主機才丟掉。
     private var hostStates: [UUID: HostState] = [:]
     /// 主機服務的更新提示(#198)。
@@ -171,10 +170,8 @@ public final class HostsModel {
     private let publicModelCatalog: (any PublicModelCatalogFetching)?
     /// 最新的主機服務版本(`checkHostServiceVersions` 從 `hostServiceUpdates.releases` 取得;取不到是 `nil`,#362)。
     private var latestHostServiceVersion: String?
-    /// 三種連線方式的 adapter(#563):能力組、連線重用、流量計量與刪除收尾都在這裡。
-    private var sshAdapter: SSHHostAdapter!
-    private var httpsAdapter: HTTPSHostAdapter!
-    private var demoAdapter: DemoHostAdapter!
+    /// 連線管理(#759):三種連線方式的 adapter(#563)、網路變化與回前景。
+    private var connections: HostConnectionManager!
     /// 列表上每台主機的連線與 model(以主機身分)。
     private var members: [HostSelection: HostMember] = [:]
     /// 依 Agent 種類接上主機能力的對照表(#443)。
@@ -193,7 +190,9 @@ public final class HostsModel {
     private let attachmentStore: any AttachmentStore
     private let diagnostics: DiagnosticLog
     /// 診斷事件(#688):網路切換、回前景的重撥決策等記進可分享的診斷檔;組合根設定,沒設定就不記。
-    public var diagnosticEvents: DiagnosticEvents = .discarding
+    public var diagnosticEvents: DiagnosticEvents = .discarding {
+        didSet { connections?.diagnosticEvents = diagnosticEvents }
+    }
     /// 等待(HTTPS 偵測 Agent 的重試間隔);測試注入。
     private let sleep: Sleep
     /// 各清單骨架的列數(上次的數量,#496)。
@@ -232,7 +231,7 @@ public final class HostsModel {
         publicModelCatalog: (any PublicModelCatalogFetching)? = nil, sleep: @escaping Sleep = Sleeping.task,
         makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
     ) {
-        self.store = store
+        roster = HostRoster(store: store, hostIcons: hostIcons, companions: demoCompanions)
         self.sleep = sleep
         self.skeletonRowCounts = skeletonRowCounts
         agentList = MergedAgentListModel(skeletonRowCounts: skeletonRowCounts)
@@ -267,19 +266,18 @@ public final class HostsModel {
         self.attachmentStore = attachmentStore
         self.diagnostics = diagnostics
         self.publicModelCatalog = publicModelCatalog
-        offlineQueueStore = offlineQueues
+        self.offlineQueues = HostOfflineQueues(store: offlineQueues)
         let environment = HostAdapterEnvironment(
             makeChannel: makeChannel, credentials: credentials, hostService: hostService, pushService: pushService,
             traffic: HostTrafficWiring(meter: { [weak self] in self?.trafficMeter }), diagnostics: diagnostics,
             recordOperatingSystem: { [weak self] operatingSystem, id in self?.recordOperatingSystem(operatingSystem, for: id) },
             consent: hostConsent, operationTimings: { [weak self] in self?.operationTimings })
-        sshAdapter = SSHHostAdapter(environment: environment)
-        httpsAdapter = HTTPSHostAdapter(environment: environment)
-        demoAdapter = DemoHostAdapter(channel: demoChannel, files: demoFiles, consent: demoConsent)
+        connections = HostConnectionManager(
+            environment: environment, demoChannel: demoChannel, demoFiles: demoFiles, demoConsent: demoConsent, agentList: agentList,
+            pushService: pushService, diagnostics: diagnostics)
+        self.offlineQueues.client = { [weak self] host in self?.member(for: host).client }
         memberEnvironment = HostMemberEnvironment(
-            hostName: { [weak self] in self?.name(of: $0) ?? "" },
-            enabledAgents: { [weak self] in self?.enabledAgents(on: $0) ?? Set(HostAgentSettings.configurable) },
-            isSavedHost: { [weak self] id in self?.hosts.contains { $0.id == id } ?? false },
+            roster: roster, offlineQueues: self.offlineQueues, agentList: agentList,
             conversationCache: conversationCache,
             haptics: { [weak self] in self?.haptics ?? SilentHaptics() },
             attachmentStore: attachmentStore,
@@ -289,17 +287,8 @@ public final class HostsModel {
             undoSendSeconds: { [weak self] in self?.undoSendSeconds() ?? 0 },
             publicModelCatalog: publicModelCatalog,
             reviewPrompt: { [weak self] in self?.reviewPrompt },
-            awayStart: { [weak self] route in self?.agentList.awayStart(for: route) },
-            offlineQueue: { [weak self] host in
-                guard let self else { return OfflineQueue(host: host.storedValue, store: InMemoryOfflineQueueStore()) { _, _ in .notSent(.rejected("")) } }
-                return offlineQueue(for: host)
-            },
-            supportsNewChatInWorkspace: { [weak self] in self?.supportsNewChatInWorkspace($0) ?? true },
             skeletonRowCounts: skeletonRowCounts,
             usageDisplay: usageDisplay,
-            planUsageSource: { [weak self] host, agent in self?.planUsageSource(host, agent) },
-            detectAgents: { [weak self] id in try await self?.detectAgents(on: id) ?? [] },
-            setEnabledAgents: { [weak self] agents, id in self?.setEnabledAgents(agents, for: id) },
             hostConsent: hostConsent,
             agentHostServices: agentHostServices)
         rebuildMembers()
@@ -344,24 +333,9 @@ public final class HostsModel {
     /// 選取中主機的「You should know」註記(設定頁撤掉修改用，#23)。每台主機各自一份，寫回的同意以主機為單位記住。
     public var youShouldKnow: YouShouldKnowModel { member(for: selection).youShouldKnow }
 
-    /// 方案用量的來源：Demo 主機是本機假資料(不耗 token 與傳輸);SSH 主機經主機通道;HTTPS 主機經主機服務(0.12.0 起)。
+    /// 方案用量的來源(成員依自己的連線與狀態決定,見 `HostMember.planUsageSource(for:)`)。
     func planUsageSource(_ host: HostSelection, _ agent: AgentID) -> PlanUsageSource? {
-        switch host {
-        case .demo:
-            return agentHostServices.planUsage(
-                for: agent,
-                ssh: AgentHostServices.SSHContext(
-                    channel: demoChannel, files: nil, cost: .free, hostID: Self.demoID, consent: demoConsent))
-        case .host(let id):
-            // 真的主機(HTTPS 與 SSH 橋接)一律經主機服務讀(ADR-0023);主機服務沒裝、太舊或連不上就顯示錯誤,不退回舊的 SSH 腳本。
-            // 還沒配對或不是真的主機服務連線(UI 測試)沒有來源。
-            guard let configuration = hosts.first(where: { $0.id == id }),
-                AgentHostCapabilities.resolve(agent, over: .https).planUsage, canConnect(configuration),
-                let connection = adapter(for: configuration).capabilities(for: configuration).hostServiceConnection.value
-            else { return nil }
-            return .hostService(
-                connection, agent: agent, hostID: id.uuidString, hostName: configuration.name, consent: hostConsent)
-        }
+        member(for: host).planUsageSource(for: agent)
     }
 
     /// 「⋯」選單要不要有登入 Shell 與檔案：有任何一台支援就有(挑選鈕能選;HTTPS 主機沒有，ADR-0010)。
@@ -445,8 +419,7 @@ public final class HostsModel {
     /// 也是新增聊天能不能選既有 Workspace 的條件。HTTPS 主機要主機服務 0.15.0 起(`tab.create`);
     /// 已知版本不足時不提供,還不知道版本(還沒連上)時先提供,送出時版本不足會說明要更新主機服務。
     public func supportsNewChatInWorkspace(_ host: HostSelection) -> Bool {
-        guard usesHostService(host), case .host(let id) = host else { return true }
-        return state(for: id).supports(.tabCreate)
+        member(for: host).supportsNewChatInWorkspace
     }
 
     /// 已啟用的範例主機(#394)加上符合條件的已存主機(主機挑選鈕與方案用量的主機選單)。
@@ -520,7 +493,7 @@ public final class HostsModel {
     public func checkHostServiceVersions() async {
         await refreshHostServiceIDs()
         let targets = hosts.compactMap { host -> (UUID, any HostConnection)? in
-            guard canConnect(host), let connection = httpsAdapter.connection(for: host) else { return nil }
+            guard canConnect(host), let connection = connections.https.connection(for: host) else { return nil }
             return (host.id, connection)
         }
         guard !targets.isEmpty else { return }
@@ -535,7 +508,7 @@ public final class HostsModel {
     /// 主機編輯頁的主機服務與已配對裝置區塊(#290、#291)用的連線：已配對的 HTTPS 主機才有。
     public func hostStatusConnection(for id: UUID) -> (any HostConnection)? {
         guard let host = hosts.first(where: { $0.id == id }), canConnect(host) else { return nil }
-        return httpsAdapter.connection(for: host)
+        return connections.https.connection(for: host)
     }
 
     /// 不再提示這台主機更新到目前提示的版本(有更新的 Release 時再提示)。
@@ -566,21 +539,18 @@ public final class HostsModel {
 
     /// 主機的顯示名稱(Demo 主機是「Demo」)。
     public func name(of host: HostSelection) -> String {
-        switch host {
-        case .demo: String(localized: "Demo")
-        case .host(let id): hosts.first { $0.id == id }?.name ?? companion(id)?.name ?? ""
-        }
+        roster.name(of: host)
     }
 
     /// 主機的圖示;沒選過是預設圖示。
     public func icon(for id: UUID) -> HostIcon {
-        icons[id] ?? .default
+        roster.icon(for: id)
     }
 
     /// 把每台主機的名稱與圖示交給推播服務,同步到後台的推播配對(ADR-0016、#706)。
     private func publishPushProfiles() {
         pushService?.updateHostProfiles(Dictionary(
-            hosts.map { ($0.id.uuidString, PushHostProfile(name: $0.name, icon: icons[$0.id] ?? .default)) },
+            hosts.map { ($0.id.uuidString, PushHostProfile(name: $0.name, icon: roster.icon(for: $0.id))) },
             uniquingKeysWith: { first, _ in first }))
     }
 
@@ -589,9 +559,7 @@ public final class HostsModel {
 
     /// 替主機選圖示：列表與主機鈕立刻改用它;改了已存主機的圖示時記成修改(主機同步上傳，#243)。
     public func setIcon(_ icon: HostIcon, for id: UUID) {
-        let changed = icons[id] != icon && hosts.contains { $0.id == id }
-        hostIcons.setIcon(icon, for: id)
-        icons[id] = icon
+        let changed = roster.setIcon(icon, for: id)
         if changed {
             changeRecorder?.hostSaved(id)
             publishPushProfiles()
@@ -684,30 +652,19 @@ public final class HostsModel {
 
     /// 這台主機啟用的 Agent(`HostAgentSettings`):還沒設定過的主機沿用升級前的行為;範例主機全開。
     public func enabledAgents(on host: HostSelection) -> Set<AgentID> {
-        switch host {
-        case .demo: Set(HostAgentSettings.configurable)
-        case .host(let id): HostAgentSettings.effective(hosts.first { $0.id == id }?.enabledAgents)
-        }
+        roster.enabledAgents(on: host)
     }
 
     /// 存這台主機啟用的 Agent。只存在這支裝置:不算主機的修改(不同步),也不重建連線。
     public func setEnabledAgents(_ agents: Set<AgentID>, for id: UUID) {
-        guard var host = hosts.first(where: { $0.id == id }), host.enabledAgents != agents else { return }
-        host.enabledAgents = agents
-        guard (try? store.save(host)) != nil else { return }
-        hosts = (try? sortedHosts()) ?? hosts
+        roster.setEnabledAgents(agents, for: id)
+        // 名冊已重讀;名稱與圖示沒變,推播側不必更新。
     }
 
-    /// 主機上有哪些 Agent:SSH 看設定資料夾(唯讀);HTTPS 看 herdr 快照裡出現過的種類。連不上時丟出錯誤。
+    /// 主機上有哪些 Agent;連不上時丟出錯誤(見 `HostMember.detectAgents()`)。
     func detectAgents(on id: UUID) async throws -> Set<AgentID> {
-        guard let host = hosts.first(where: { $0.id == id }) else { return [] }
-        let member = member(for: .host(id))
-        if case .snapshot = adapter(for: host).traits.agentDetection {
-            // 不為了偵測另外讀快照(會搶走列表自己的讀取):列表讀到之後才有,還沒有就稍後再試。
-            guard let snapshot = member.list.snapshot else { throw HostAgentDetectionError.unavailable }
-            return Set(snapshot.agents.map { AgentID(herdrName: $0.kind) })
-        }
-        return try await HostAgentDetector(files: HostFiles(channel: member.channel)).installedAgents()
+        guard roster.isSaved(id) else { return [] }
+        return try await member(for: .host(id)).detectAgents()
     }
 
     /// 還沒設定過的主機補上 Agent 設定:新增的以偵測結果預先打開,既有的(舊版 app 存的)沿用目前顯示用量的 Agent 再加偵測結果。
@@ -788,10 +745,9 @@ public final class HostsModel {
         }
         hostConsent.revokeAll(host: id.uuidString)
         // 刪除主機也清掉它的離線佇列(#301)。
-        offlineQueues[.host(id)] = nil
-        offlineQueueStore.save([], host: HostSelection.host(id).storedValue)
+        offlineQueues.discard(.host(id))
         hosts.removeAll { $0.id == id }
-        let dropping = [sshAdapter.drop(id), httpsAdapter.drop(id)]
+        let dropping = connections.drop(id)
         members[.host(id)] = nil
         conversationPrefetcher?.forget(host: .host(id))
         preferences.removeAll(for: .host(id))
@@ -962,8 +918,7 @@ public final class HostsModel {
         agentList.currentHost = nil
         selection = .demo
         rebuildMembers()
-        let disconnectors = sshAdapter.disconnectors() + httpsAdapter.disconnectors()
-        Task { for disconnect in disconnectors { await disconnect() } }
+        connections.disconnectRealHosts()
     }
 
     /// 不是畫面要觀察的狀態:放進 `@Observable` 追蹤會讓註冊動作觸發 SwiftUI 重算。
@@ -1007,72 +962,29 @@ public final class HostsModel {
         let demoHosts: [HostSelection] = [.demo] + demoCompanions.map { .host($0.id) }
         for host in demoHosts {
             members[host] = nil
-            offlineQueues[host] = nil
-            offlineQueueStore.save([], host: host.storedValue)
+            offlineQueues.discard(host)
         }
         guard let reset = demoReset else { return }
         Task { await reset() }
     }
 
-    // MARK: - 連線韌性(行為規格 §7.4、§7.5)
+    // MARK: - 連線韌性(行為規格 §7.4、§7.5;實作在 `HostConnectionManager`)
 
-    /// 網路路徑改變(狀態 + 可用介面類型組成的字串):丟棄所有主機的連線，下一個指令在新路由上撥號;
-    /// 每台主機的列表立刻重連。第一次回報只記錄。被丟棄連線上的 Pane 終端機以「連線中斷」結束(不自動重連)。
+    /// 網路路徑改變:丟棄所有主機的連線並讓列表重連;第一次回報只記錄。
     /// - Returns: 丟棄連線並重連的 task(沒有要重設時是 `nil`);呼叫端不必等它，測試用來對齊。
     @discardableResult
     public func networkPathChanged(_ signature: String) -> Task<Void, Never>? {
-        defer { networkPath = signature }
-        // 沒有網路時列表立刻顯示離線，不等連線逾時(#221)。
-        agentList.isNetworkAvailable = signature.hasPrefix("satisfied")
-        guard let previous = networkPath, previous != signature else { return nil }
-        // 網路恢復(#691):重送離線時沒撤銷成功的推播配對。
-        if signature.hasPrefix("satisfied"), !previous.hasPrefix("satisfied"), let pushService {
-            Task {
-                await pushService.retryPendingRevocations()
-                await pushService.syncHostProfiles()
-            }
-        }
-        let demoChannel = demoChannel
-        let disconnectors = sshAdapter.disconnectors() + httpsAdapter.disconnectors() + [{ await demoChannel.disconnect() }]
-        let channelCount = sshAdapter.liveChannels.count
-        // 診斷(#133):實機斷線時分辨是不是網路切換丟掉了連線。
-        diagnostics.error("Network path changed (\(previous) → \(signature)): dropping \(channelCount) host connection(s)")
-        diagnosticEvents.record(.networkChanged(droppedConnections: channelCount, detail: "\(previous) → \(signature)"))
-        let agentList = agentList
-        return Task {
-            for disconnect in disconnectors { await disconnect() }
-            agentList.retryNow()
-        }
+        connections.networkPathChanged(signature)
     }
 
     public func sceneDidEnterBackground(at date: Date) {
-        backgroundSince = date
+        connections.sceneDidEnterBackground(at: date)
     }
 
-    /// 回到前景(#550):背景超過保留時間(`BackgroundRetention`)就當連線已被 iOS 關掉,直接丟棄重撥——
-    /// 不跑喚醒探測(等探測逾時比重撥慢);列表沿用最後的快照,立刻對每台主機預先撥號,不等第一個畫面請求。
-    /// 沒超過就沿用現有連線。
+    /// 回到前景(#550):背景超過保留時間就丟棄重撥,沒超過沿用現有連線。
     public func sceneDidBecomeActive(at date: Date) async {
-        guard let since = backgroundSince else { return }
-        backgroundSince = nil
-        let backgroundSeconds = date.timeIntervalSince(since)
-        let decision = ForegroundReconnectPolicy.decision(backgroundSeconds: backgroundSeconds)
-        // 診斷(#133、#550):實機量測回前景的重連走哪條路。
-        diagnostics.error(ForegroundReconnectPolicy.logLine(backgroundSeconds: backgroundSeconds, decision: decision))
-        diagnosticEvents.record(.foregroundDecision(backgroundSeconds: Int(backgroundSeconds), redial: decision == .redial))
-        guard decision == .redial else { return }
-        let disconnectors = sshAdapter.disconnectors() + httpsAdapter.disconnectors()
-        let prewarmers = sshAdapter.prewarmers() + httpsAdapter.prewarmers()
-        for disconnect in disconnectors { await disconnect() }
-        agentList.reconnectAfterForeground()
-        await withTaskGroup(of: Void.self) { group in
-            for prewarm in prewarmers { group.addTask { await prewarm() } }
-        }
+        await connections.sceneDidBecomeActive(at: date)
     }
-
-    private var networkPath: String?
-
-    private var backgroundSince: Date?
 
     // MARK: - 內部
 
@@ -1104,7 +1016,7 @@ public final class HostsModel {
     }
 
     private func sortedHosts() throws -> [HostConfiguration] {
-        try store.loadHosts().sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        try roster.sortedHosts()
     }
 
     private func validSelection(_ stored: HostSelection?) -> HostSelection {
@@ -1147,12 +1059,11 @@ public final class HostsModel {
     }
 
     private func icon(of host: HostSelection) -> HostIcon {
-        guard case .host(let id) = host else { return .default }
-        return companion(id)?.icon ?? icon(for: id)
+        roster.icon(of: host)
     }
 
     private func companion(_ id: UUID) -> DemoCompanionHost? {
-        demoCompanions.first { $0.id == id }
+        roster.companion(id)
     }
 
     /// 列表上的主機：所有已存主機(依名稱);Demo 主機與它的示範主機(#34)只在沒有已存主機或選了 Demo 時。
@@ -1185,13 +1096,7 @@ public final class HostsModel {
 
     /// 某台主機的離線佇列(#301):第一次用到時從本機讀回。補送前以新鮮的快照確認 Agent 目前的狀態。
     public func offlineQueue(for host: HostSelection) -> OfflineQueue {
-        if let queue = offlineQueues[host] { return queue }
-        let queue = OfflineQueue(host: host.storedValue, store: offlineQueueStore) { [weak self] text, destination in
-            guard let client = self?.member(for: host).client else { return .notSent(.rejected("")) }
-            return await SafeSend(client: client).send(text, to: destination)
-        }
-        offlineQueues[host] = queue
-        return queue
+        offlineQueues.queue(for: host)
     }
 
     /// 某台主機的成員;不在列表上時(例如剛刪除的主機還開著的畫面)暫時建一個不保留的。
@@ -1210,7 +1115,7 @@ public final class HostsModel {
     private func makeMemberConnections(_ host: HostSelection) -> HostMember {
         if case .host(let id) = host, let companion = companion(id) {
             return HostMember(
-                host: host, hostID: Self.demoID, capabilities: demoAdapter.companionCapabilities(channel: companion.channel),
+                host: host, hostID: Self.demoID, capabilities: connections.demo.companionCapabilities(channel: companion.channel),
                 preferences: preferences.store(for: host), push: pushService, environment: memberEnvironment)
         }
         let configuration: HostConfiguration? = switch host {
@@ -1219,7 +1124,7 @@ public final class HostsModel {
         }
         guard let configuration else {
             return HostMember(
-                host: host, hostID: Self.demoID, capabilities: demoAdapter.demoHostCapabilities(),
+                host: host, hostID: Self.demoID, capabilities: connections.demo.demoHostCapabilities(),
                 preferences: preferences.store(for: host), push: pushService, environment: memberEnvironment)
         }
         // 同步改了位址或 host key、使用者還沒重新確認:不開任何連線(#572)。
@@ -1228,15 +1133,13 @@ public final class HostsModel {
             : adapter(for: configuration).capabilities(for: configuration)
         return HostMember(
             host: host, hostID: configuration.id.uuidString, capabilities: capabilities,
-            preferences: preferences.store(for: host), push: pushService, environment: memberEnvironment, state: state(for: configuration.id))
+            preferences: preferences.store(for: host), push: pushService, environment: memberEnvironment, state: state(for: configuration.id),
+            traits: adapter(for: configuration).traits)
     }
 
     /// 連線方式 → adapter:全 app 唯一依連線方式分派的地方。
     private func adapter(for configuration: HostConfiguration) -> any HostAdapter {
-        switch configuration.connection {
-        case .https: httpsAdapter
-        case .tailscaleSSH, .openSSH: sshAdapter
-        }
+        connections.adapter(for: configuration)
     }
 
     /// 存下偵測到的作業系統。不是使用者的修改，不通知主機同步(作業系統也不同步);連線不重建。
@@ -1252,8 +1155,7 @@ public final class HostsModel {
     }
 
     private func dropChannel(of id: UUID) {
-        sshAdapter.drop(id)
-        httpsAdapter.drop(id)
+        connections.drop(id)
     }
 }
 
