@@ -854,7 +854,7 @@ public final class HostsModel {
 
     /// 主機服務的安裝器(只有 SSH 主機;HTTPS 與 Demo 主機沒有)。引導與主機首頁的「安裝或更新主機服務」共用。
     func hostServiceInstaller(for configuration: HostConfiguration) -> HostServiceInstaller? {
-        sshAdapter.hostServiceInstaller(for: configuration)
+        connections.ssh.hostServiceInstaller(for: configuration)
     }
 
     /// 主機的分享連結(QR code 內容)。不含任何祕密。
