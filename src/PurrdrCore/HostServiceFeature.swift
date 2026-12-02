@@ -61,4 +61,8 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case herdrTheme
     /// Agent 請求與手機核准 `agent_requests.subscribe`、`permission.answer`(raychiutw/purrdr.host#129,0.19.0;以 `welcome.features` 的 `agent_requests` 判斷)。
     case agentRequests
+    /// 事件日誌的狀態、保存期限與清除 `journal.status`／`set_retention`／`clear`(raychiutw/purrdr.host#138)。
+    case eventJournal
+    /// Claude Code hook 的狀態與單獨還原 `claude_hooks.status`／`remove`(raychiutw/purrdr.host#128)。
+    case claudeHooks
 }
