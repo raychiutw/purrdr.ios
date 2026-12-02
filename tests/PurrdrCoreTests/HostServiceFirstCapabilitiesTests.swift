@@ -3,7 +3,7 @@ import PurrdrCore
 import PurrdrHTTPS
 import Testing
 
-/// SSH 主機的取檔、上傳、git 先走主機服務(#757);主機服務不可用時退回舊的 SSH 腳本。
+/// SSH 主機的取檔、上傳、git 先走主機服務(#757);主機服務不可用時照實回報錯誤(不退回 SSH 腳本)。
 @Suite("SSH 主機的取檔、上傳、git:主機服務優先")
 struct HostServiceFirstCapabilitiesTests {
     private actor Calls {
@@ -75,22 +75,19 @@ struct HostServiceFirstCapabilitiesTests {
     }
 
     @Test(
-        "主機服務還沒裝、太舊或沒配對：退回舊路徑，之後也不再試主機服務(版本字串不會混用)",
+        "主機服務還沒裝、太舊或沒配對：照實回報錯誤，不退回舊路徑(#752 決議)",
         arguments: [
             HostFileFetchError.unsupported as any Error, HostServiceBridgeError.notInstalled, HostServiceBridgeError.updateRequired,
             HostServiceError.notPaired,
         ])
-    func filesFallBackAndStayFallenBack(failure: any Error) async throws {
+    func filesSurfaceErrors(failure: any Error) async throws {
         let calls = Calls()
         let files = HostServiceFirstFiles(
             hostService: FakeFiles(name: "service", calls: calls, failure: failure), legacy: FakeFiles(name: "legacy", calls: calls))
 
-        let status = try await files.status(of: Self.target)
-        let chunk = try await files.read(Self.target, version: HostFileVersion(checksum: "legacy"), offset: 0, length: 3)
-
-        #expect(status == .file(version: HostFileVersion(checksum: "legacy"), size: 3))
-        #expect(chunk == Data("legacy".utf8))
-        #expect(await calls.names == ["service.status", "legacy.status", "legacy.read"])
+        await #expect(throws: (any Error).self) { try await files.status(of: Self.target) }
+        await #expect(throws: (any Error).self) { try await files.read(Self.target, version: HostFileVersion(checksum: "x"), offset: 0, length: 3) }
+        #expect(await calls.names == ["service.status", "service.read"])
     }
 
     @Test("主機服務明確拒絕(權杖撤銷):照實回報，不退回舊路徑")
@@ -104,37 +101,25 @@ struct HostServiceFirstCapabilitiesTests {
         #expect(await calls.names == ["service.status"])
     }
 
-    @Test("上傳：主機服務可用走主機服務，沒有時退回舊路徑")
-    func uploads() async throws {
+    @Test("上傳：主機服務沒有時照實回報錯誤，不退回舊路徑")
+    func uploadsSurfaceErrors() async throws {
         let calls = Calls()
-        let available = HostServiceFirstUploads(
-            hostService: FakeUploads(name: "service", calls: calls), legacy: FakeUploads(name: "legacy", calls: calls))
         let missing = HostServiceFirstUploads(
             hostService: FakeUploads(name: "service", calls: calls, failure: HostServiceBridgeError.notInstalled),
             legacy: FakeUploads(name: "legacy", calls: calls))
 
-        let viaService = try await available.upload(Data([1]), named: Self.uploadName)
-        let viaLegacy = try await missing.upload(Data([1]), named: Self.uploadName)
-
-        #expect(viaService.hasSuffix("/service"))
-        #expect(viaLegacy.hasSuffix("/legacy"))
-        #expect(await calls.names == ["service.upload", "service.upload", "legacy.upload"])
+        await #expect(throws: HostServiceBridgeError.notInstalled) { try await missing.upload(Data([1]), named: Self.uploadName) }
+        #expect(await calls.names == ["service.upload"])
     }
 
-    @Test("git 變更頁：主機服務可用走主機服務(清單加 diff)，沒有時整頁退回舊路徑")
-    func gitChanges() async throws {
+    @Test("git 變更頁：主機服務太舊時照實回報錯誤，不退回舊路徑")
+    func gitChangesSurfaceErrors() async throws {
         let calls = Calls()
-        let available = HostServiceFirstGit(
-            hostService: FakeGit(name: "service", calls: calls), legacy: FakeGit(name: "legacy", calls: calls))
+        let outdated = HostServiceError.hostServiceUpdateRequired(.gitChanges, installedVersion: "0.6.0")
         let missing = HostServiceFirstGit(
-            hostService: FakeGit(name: "service", calls: calls, failure: HostServiceError.hostServiceUpdateRequired(.gitChanges, installedVersion: "0.6.0")),
-            legacy: FakeGit(name: "legacy", calls: calls))
+            hostService: FakeGit(name: "service", calls: calls, failure: outdated), legacy: FakeGit(name: "legacy", calls: calls))
 
-        let viaService = try await available.gitChanges(cwd: "/repo")
-        let viaLegacy = try await missing.gitChanges(cwd: "/repo")
-
-        #expect(viaService.status.branch == "service")
-        #expect(viaLegacy.status.branch == "legacy")
-        #expect(await calls.names == ["service.status", "service.diff", "service.status", "legacy.status", "legacy.diff"])
+        await #expect(throws: outdated) { try await missing.gitChanges(cwd: "/repo") }
+        #expect(await calls.names == ["service.status"])
     }
 }
