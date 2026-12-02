@@ -37,6 +37,11 @@ public struct ConversationTimeline: Sendable {
         }
     }
 
+    /// 某則訊息對應的第一列的 id(搜尋命中後捲到它);沒有這則訊息的列時是 `nil`。
+    public func rowID(forMessageID messageID: String) -> String? {
+        nil
+    }
+
     /// 目前的項目(只含對話紀錄的項目,依序)。
     public var items: [ConversationItem] { builder.items.values }
     /// 目前的列(對話紀錄的項目加上還沒確認的回音),依序。列的 `id` 分配後不變。
