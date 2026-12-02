@@ -83,36 +83,34 @@ struct ChatRoutedHostConnectionTests {
         #expect(await fixture.ssh.typedCalls.isEmpty)
     }
 
-    @Test("主機還沒裝主機服務或太舊時，聊天暫時沿用 SSH", arguments: [HostServiceBridgeError.notInstalled, .updateRequired])
-    func fallsBackToSSHWhenServiceUnavailable(unavailable: HostServiceBridgeError) async throws {
+    @Test("主機還沒裝主機服務或太舊時，錯誤照丟，不改走 SSH", arguments: [HostServiceBridgeError.notInstalled, .updateRequired])
+    func unavailableServiceSurfacesError(unavailable: HostServiceBridgeError) async {
         let fixture = Fixture()
         await fixture.service.stub(.sendText, failure: unavailable)
         await fixture.service.stub(.paneRead, failure: unavailable)
         await fixture.ssh.stub(.sendText)
         await fixture.ssh.stub(.paneRead, "ssh screen")
 
-        try await fixture.routed.sendText(paneID: "w1:p1", text: "hi", expecting: .none)
-        let screen = try await fixture.routed.readPaneScreen(paneID: "w1:p1", lines: 40, format: .text)
+        await #expect(throws: unavailable) { try await fixture.routed.sendText(paneID: "w1:p1", text: "hi", expecting: .none) }
+        await #expect(throws: unavailable) { try await fixture.routed.readPaneScreen(paneID: "w1:p1", lines: 40, format: .text) }
 
-        #expect(screen == "ssh screen")
-        #expect(await fixture.ssh.typedCalls == ["sendText w1:p1 hi", "readPaneScreen w1:p1 40 text"])
+        #expect(await fixture.ssh.typedCalls.isEmpty)
     }
 
-    @Test("追蹤時主機服務不可用而還沒有事件，改追蹤 SSH")
-    func followFallsBackToSSH() async throws {
-        let unavailable = ScriptedFollowConnection { .init { $0.finish(throwing: HostServiceBridgeError.notInstalled) } }
-        let viaSSH = ScriptedFollowConnection { .init { $0.yield(.replaced(size: 9)); $0.finish() } }
-        let routed = ChatRoutedHostConnection(base: viaSSH, chat: unavailable)
+    @Test("追蹤時主機服務不可用，錯誤照丟，不改追蹤 SSH", arguments: [HostServiceBridgeError.notInstalled, .updateRequired])
+    func followSurfacesUnavailableError(unavailable: HostServiceBridgeError) async {
+        let viaService = ScriptedFollowConnection { .init { $0.finish(throwing: unavailable) } }
+        let fixture = Fixture()
+        let routed = ChatRoutedHostConnection(base: fixture.ssh, chat: viaService)
 
-        var events: [TranscriptFollowEvent] = []
-        for try await event in await routed.followTranscript(path: "/t.jsonl", from: 5, pace: TranscriptFollowPace(interval: .seconds(1))) {
-            events.append(event)
+        await #expect(throws: unavailable) {
+            for try await _ in await routed.followTranscript(path: "/t.jsonl", from: 5, pace: TranscriptFollowPace(interval: .seconds(1))) {}
         }
 
-        #expect(events == [.replaced(size: 9)])
+        #expect(await fixture.ssh.transcriptFollowOpenings.isEmpty)
     }
 
-    @Test("追蹤已送出事件後才失敗，錯誤原樣丟出，不改追蹤 SSH")
+    @Test("追蹤已送出事件後才失敗，錯誤照丟，不改追蹤 SSH")
     func followErrorAfterEventsIsNotRetried() async throws {
         let failing = ScriptedFollowConnection {
             .init { $0.yield(.replaced(size: 1)); $0.finish(throwing: HostServiceBridgeError.notInstalled) }
