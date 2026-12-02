@@ -6,7 +6,7 @@ import PurrdrTestSupport
 import Testing
 
 /// 主機主題跟著選取中主機(#23 × #39;DESIGN.md:選取中主機決定套用誰的主題)。
-/// 兩台主機都已同意主機主題，各自的 herdr 主題不同;主機是本機 `/bin/sh` + 各自的暫存家目錄。
+/// 兩台主機都已同意主機主題，各自的 herdr 主題不同;主題經各自的主機服務連線讀(#757)。
 @MainActor
 @Suite("主機主題跟著選取中主機")
 struct HostThemeSelectionTests {
@@ -16,26 +16,20 @@ struct HostThemeSelectionTests {
     static let lab = HostConfiguration(
         name: "Lab", endpoint: SSHEndpoint(host: "lab", username: "demo"), operatingSystem: .linux, hostKeyPin: pin)
 
-    let shells: [String: LocalShellHost]
     let model: HostsModel
 
     init() throws {
-        let studioShell = try LocalShellHost.temporary()
-        _ = try studioShell.write(Data("[theme]\nname = \"dracula\"\n".utf8), to: ".config/herdr/config.toml")
-        let labShell = try LocalShellHost.temporary()
-        _ = try labShell.write(Data("[theme]\nname = \"nord\"\n".utf8), to: ".config/herdr/config.toml")
-        let shells = ["studio": studioShell, "lab": labShell]
-        self.shells = shells
+        let bridges = BridgesByAddress([
+            "studio": ThemedHostConnection(themeName: "dracula"), "lab": ThemedHostConnection(themeName: "nord"),
+        ])
 
         let store = MemoryHostStore()
         store.hosts = [Self.studio, Self.lab]
         let consent = InMemoryHostWriteConsentStore()
         consent.grant(HostThemeHost.feature.id, host: Self.studio.id.uuidString)
         consent.grant(HostThemeHost.feature.id, host: Self.lab.id.uuidString)
-        model = HostsModel(store: store, demoChannel: FakeHost(), hostConsent: consent) { endpoint, _, _ in
-            if let shell = shells[endpoint.host] { return shell }
-            return FakeHost()
-        }
+        model = HostsModel(
+            store: store, demoChannel: FakeHost(), hostConsent: consent, hostService: bridges.access(), makeChannel: bridges.make)
         model.load()
     }
 
@@ -63,6 +57,22 @@ struct HostThemeSelectionTests {
         model.select(.demo)
         #expect(model.hostTheme.state == .off)
         #expect(model.hostTheme.theme == nil)
+    }
+}
+
+/// 主機服務連線的替身:主題讀回固定的 herdr 主題名稱(其餘操作沒有 stub,用到就失敗)。
+private struct ThemedHostConnection: ForwardingHostConnection, HostThemeProviding {
+    let base: any HostConnection = FakeHostConnection()
+    let themeName: String
+
+    func inspect() async throws -> HostThemeInspection { HostThemeInspection(user: nil, isInstalled: true) }
+    func install() async throws {}
+    func restore() async throws {}
+
+    func readTheme(ifChangedFrom known: HostFileVersion?) async throws -> HostFileUpdate<HostTheme> {
+        guard known == nil else { return .unchanged }
+        return .changed(
+            HostTheme(config: HerdrThemeConfig(toml: "[theme]\nname = \"\(themeName)\"\n")), version: HostFileVersion(checksum: themeName))
     }
 }
 #endif
