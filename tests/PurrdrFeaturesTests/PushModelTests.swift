@@ -755,7 +755,7 @@ struct PushModelTests {
         platform.status = .authorized
         backend.on("POST", "/v1/members/me/push-pairings", .json(201, #"{"registered":true}"#), .json(201, #"{"registered":true}"#))
 
-        await service().refreshRegistrations()
+        await service().reconcile()
 
         let hashes = backend.requests(to: "/v1/members/me/push-pairings").compactMap { $0.json?["keyHash"] as? String }
         #expect(Set(hashes) == [Self.studioHash, Self.linuxHash])
@@ -769,7 +769,7 @@ struct PushModelTests {
         store.setRegisteredToken(Self.tokenHex, forKeyHash: Self.studioHash)
         platform.status = .authorized
 
-        await service().refreshRegistrations()
+        await service().reconcile()
 
         #expect(backend.requests(to: "/v1/members/me/push-pairings").isEmpty)
         #expect(platform.authorizationRequests == 0)
@@ -784,7 +784,7 @@ struct PushModelTests {
             "POST", "/v1/members/me/push-pairings",
             .json(201, #"{"registered":true}"#), .json(500, #"{"error":{"code":"internal","message":"x"}}"#))
 
-        await service().refreshRegistrations()
+        await service().reconcile()
 
         let firstHash = try #require(backend.requests(to: "/v1/members/me/push-pairings").first?.json?["keyHash"] as? String)
         #expect(store.registeredTokens == [firstHash: Self.tokenHex])
@@ -836,7 +836,7 @@ struct PushModelTests {
 
     @Test("沒有任何配對時啟動不取 token、不請求權限")
     func noPairingsAtLaunch() async {
-        await service().refreshRegistrations()
+        await service().reconcile()
 
         #expect(platform.tokenRequests == 0)
         #expect(platform.authorizationRequests == 0)
@@ -918,7 +918,7 @@ struct PushModelTests {
         backend.on("POST", "/v1/members/me/push-pairings", .json(201, #"{"registered":true}"#))
 
         let model = model(service(), installer: FakePushPluginHost().installer(deviceID: Self.deviceID))
-        await service().refreshRegistrations()
+        await service().reconcile()
 
         #expect(model.kinds == [.blocked])
         let request = try #require(backend.requests(to: "/v1/members/me/push-pairings").first)
@@ -933,7 +933,7 @@ struct PushModelTests {
         platform.status = .authorized
         backend.on("POST", "/v1/members/me/push-pairings", .json(201, #"{"registered":true}"#))
 
-        await service().refreshRegistrations()
+        await service().reconcile()
 
         let request = try #require(backend.requests(to: "/v1/members/me/push-pairings").first)
         #expect(request.json?["kinds"] as? [String] == ["blocked", "done"])
