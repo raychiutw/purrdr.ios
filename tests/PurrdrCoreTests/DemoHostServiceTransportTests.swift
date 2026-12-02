@@ -480,6 +480,6 @@ struct DemoHostServiceTransportTests {
 
         #expect(after.size > file.size)
         #expect(added.lines.contains { $0.contains("ping") })
-        #expect(added.lines.contains { $0.contains("Demo") })
+        #expect(added.lines.contains { $0.contains("This is the demo host") })
     }
 }
