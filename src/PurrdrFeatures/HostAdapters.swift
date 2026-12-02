@@ -168,6 +168,13 @@ extension HostAdapter {
 
 // MARK: - 以通道為基礎的能力組(SSH 與 Demo 共用)
 
+/// 經主機服務(SSH 橋接)提供的取檔、上傳、git(#757);SSH 能力組以它優先、舊腳本退回。
+struct HostServiceBackedCapabilities {
+    var files: any HostFileFetching
+    var uploads: any HostUploading
+    var git: any GitChangesReading
+}
+
 enum ChannelCapabilities {
     /// - Parameters:
     ///   - files: 主機取檔;`nil` 時經 `channel` 跑 SSH 的取檔腳本。
@@ -178,16 +185,20 @@ enum ChannelCapabilities {
     static func make(
         channel: any HostChannel, herdr: HerdrInstallation, files: (any HostFileFetching)? = nil, hostName: String?,
         consent: any HostWriteConsentStore, timings: OperationTimingSink? = nil,
-        routing: ((any HostConnection) -> any HostConnection)? = nil
+        routing: ((any HostConnection) -> any HostConnection)? = nil, hostService: HostServiceBackedCapabilities? = nil
     ) -> HostCapabilities {
         let hostFiles = HostFiles.longRunning(channel: channel, diagnostics: DiagnosticLog.systemNotice(category: "host-files"))
         let connection = SSHHostConnection(
             channel: channel, herdr: herdr, followDiagnostics: DiagnosticLog.systemNotice(category: "transcript-follow"), timings: timings,
             opensViaFollowChannel: true)
+        let legacyFiles = files ?? SSHHostFileFetcher(channel: channel, diagnostics: DiagnosticLog.systemNotice(category: "host-file-fetch"))
+        let legacyUploads = SSHHostUploader(channel: channel)
+        let legacyGit = SSHGitChanges(channel: channel)
         return HostCapabilities(
             connection: routing?(connection) ?? connection, channel: channel, hostFiles: hostFiles,
-            files: files ?? SSHHostFileFetcher(channel: channel, diagnostics: DiagnosticLog.systemNotice(category: "host-file-fetch")),
-            uploads: SSHHostUploader(channel: channel), git: SSHGitChanges(channel: channel),
+            files: hostService.map { HostServiceFirstFiles(hostService: $0.files, legacy: legacyFiles) } ?? legacyFiles,
+            uploads: hostService.map { HostServiceFirstUploads(hostService: $0.uploads, legacy: legacyUploads) } ?? legacyUploads,
+            git: hostService.map { HostServiceFirstGit(hostService: $0.git, legacy: legacyGit) } ?? legacyGit,
             folders: SSHNewChatFolders(channel: channel),
             sessionStatus: ClaudePlanUsageHost(channel: channel, files: hostFiles),
             antigravityStatus: .available(AntigravityPlanUsageHost(channel: channel, files: hostFiles)),
@@ -229,8 +240,9 @@ final class SSHHostAdapter: HostAdapter {
         let hostService = hostServiceConnection(for: configuration, channel: channel)
         return ChannelCapabilities.make(
             channel: channel, herdr: settings.herdr, hostName: configuration.name,
-            consent: environment.consent, timings: environment.operationTimings()
-        ) { ServiceRoutedHostConnection(legacy: $0, hostService: hostService) }
+            consent: environment.consent, timings: environment.operationTimings(),
+            routing: { ServiceRoutedHostConnection(legacy: $0, hostService: hostService) },
+            hostService: HostServiceBackedCapabilities(files: hostService, uploads: hostService, git: hostService))
     }
 
     /// 經 SSH 橋接連主機服務;權杖由 `ssh-pair` 換取、存 Keychain(ADR-0018)。
