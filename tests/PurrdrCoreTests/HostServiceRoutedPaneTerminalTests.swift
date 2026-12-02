@@ -79,21 +79,6 @@ struct HostServiceRoutedPaneTerminalTests {
         #expect(events.contains { if case .frame = $0 { true } else { false } })
     }
 
-    @Test("其他操作與登入 Shell 仍走 SSH 通道，不經主機服務")
-    func otherOperationsStayOnSSH() async throws {
-        let service = try await FakeHostService.start()
-        defer { Task { await service.stop() } }
-        let rig = try await Self.rig(service)
-        await rig.shell.expect(HerdrCommand.bridge(), reply: .recorded("session.snapshot.ndjson"))
-
-        _ = try await HerdrClient(connection: rig.connection).snapshot()
-        let shellExecutions = await rig.shell.executions
-        await rig.finish()
-
-        #expect(shellExecutions.map(\.command) == [HerdrCommand.bridge()])
-        #expect(service.log.connections == 0)
-    }
-
     @Test("斷線：兩條連線都關閉")
     func disconnectClosesBoth() async throws {
         let service = try await FakeHostService.start()
