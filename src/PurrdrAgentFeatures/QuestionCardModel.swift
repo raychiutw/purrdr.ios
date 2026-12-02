@@ -15,17 +15,83 @@ public final class QuestionCardModel {
     public private(set) var isSending = false
     public private(set) var failure: Failure?
 
-    init(session: QuestionAnswerSession) {
+    @ObservationIgnored private let requestID: String
+    @ObservationIgnored private weak var requests: AgentRequestsModel?
+
+    init(session: QuestionAnswerSession, requestID: String, requests: AgentRequestsModel) {
         self.session = session
+        self.requestID = requestID
+        self.requests = requests
     }
 
-    public var canEdit: Bool { true }
-    public var canSend: Bool { true }
-    public var offersDiscuss: Bool { true }
+    /// 還在等、不是唯讀、這題能在手機答、沒在送出:可以改草稿(離線也行)。
+    public var canEdit: Bool {
+        guard !isSending, let requests, requests.isAwaitingAnswerableQuestion(requestID) else { return false }
+        return requests.availability == .canAnswer || requests.availability == .offline
+    }
 
-    public func tapOption(_ option: Int) async {}
-    public func setCustomText(_ text: String) {}
-    public func send() async {}
-    public func discuss(note: String?) async {}
-    public func cancel() async {}
+    public var canSend: Bool { canEdit && requests?.availability == .canAnswer }
+
+    /// 這個 Agent 有沒有「先討論」。
+    public var offersDiscuss: Bool { requests?.question(forRequest: requestID)?.discussAvailable != false }
+
+    public func tapOption(_ option: Int) async {
+        guard canEdit else { return }
+        let advance = session.tapOption(option)
+        persist()
+        if advance == .submit { await send() }
+    }
+
+    public func setCustomText(_ text: String) {
+        guard canEdit else { return }
+        session.setCustomText(text, of: session.step)
+        persist()
+    }
+
+    public func next() {
+        guard canEdit else { return }
+        session.next()
+        persist()
+    }
+
+    public func back() {
+        guard canEdit else { return }
+        session.back()
+        persist()
+    }
+
+    public func jump(to step: Int) {
+        guard canEdit else { return }
+        session.jump(to: step)
+        persist()
+    }
+
+    /// 整組送出;沒答完不送。
+    public func send() async {
+        guard canSend, session.canSendAnswer else { return }
+        await submit(.answer, answers: session.answerItems(), note: nil)
+    }
+
+    public func discuss(note: String?) async {
+        guard canSend, offersDiscuss else { return }
+        await submit(.discuss, answers: session.discussItems(), note: note)
+    }
+
+    public func cancel() async {
+        guard canSend else { return }
+        await submit(.cancel, answers: [], note: nil)
+    }
+
+    private func submit(_ action: HostServiceProtocol.QuestionAction, answers: [HostServiceProtocol.QuestionAnswerItem], note: String?) async {
+        guard let requests else { return }
+        isSending = true
+        failure = nil
+        let outcome = await requests.answerQuestion(action, answers: answers, note: note, forRequest: requestID)
+        isSending = false
+        if outcome == .failed { failure = .sendFailed }
+    }
+
+    private func persist() {
+        requests?.saveDraft(session, forRequest: requestID)
+    }
 }

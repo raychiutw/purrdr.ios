@@ -1150,6 +1150,39 @@
         }
       }
     },
+    "Answer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回答"
+          }
+        }
+      }
+    },
+    "Answer this in the terminal." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請到終端機回答。"
+          }
+        }
+      }
+    },
+    "Answered" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已答"
+          }
+        }
+      }
+    },
     "Answered." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2448,6 +2481,17 @@
         }
       }
     },
+    "Can be combined with your selections" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可與勾選並存"
+          }
+        }
+      }
+    },
     "Cancel" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2477,6 +2521,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "取消自訂回答"
+          }
+        }
+      }
+    },
+    "Cancel Question" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "取消提問"
           }
         }
       }
@@ -2987,6 +3042,17 @@
         }
       }
     },
+    "Choose any" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可複選"
+          }
+        }
+      }
+    },
     "Choose Folder" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3027,6 +3093,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "先選連線方式，再填連線資料。"
+          }
+        }
+      }
+    },
+    "Choose one" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "單選"
           }
         }
       }
@@ -4538,6 +4615,17 @@
         }
       }
     },
+    "Couldn’t send. Your answers are kept. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有送出，答案還留著，可以再試一次。"
+          }
+        }
+      }
+    },
     "Couldn’t send: %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5107,6 +5195,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要放棄這台主機的變更嗎?"
+          }
+        }
+      }
+    },
+    "Discuss First" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先討論"
           }
         }
       }
@@ -6086,6 +6185,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "了解"
+          }
+        }
+      }
+    },
+    "Hide Preview" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收起預覽"
           }
         }
       }
@@ -8460,6 +8570,28 @@
         }
       }
     },
+    "Not answered" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未回答"
+          }
+        }
+      }
+    },
+    "Not answered yet: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還沒回答：第 %@ 題"
+          }
+        }
+      }
+    },
     "Not Available on This Host" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10507,6 +10639,39 @@
         }
       }
     },
+    "Question" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提問"
+          }
+        }
+      }
+    },
+    "Question %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %lld 題"
+          }
+        }
+      }
+    },
+    "Question %lld of %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %1$lld 題，共 %2$lld 題"
+          }
+        }
+      }
+    },
     "Queue paused in %@." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11213,6 +11378,28 @@
         }
       }
     },
+    "Review" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "檢閱"
+          }
+        }
+      }
+    },
+    "Review your answers" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送出前確認全部答案"
+          }
+        }
+      }
+    },
     "Revoke" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11308,6 +11495,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "執行中…"
+          }
+        }
+      }
+    },
+    "Show Preview" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示預覽"
           }
         }
       }
@@ -15605,6 +15803,17 @@
         }
       }
     },
+    "Timed out. Answer in the terminal instead." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已逾時，請改到終端機回答。"
+          }
+        }
+      }
+    },
     "Timed out. Answer on the screen below instead." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17211,6 +17420,17 @@
         }
       }
     },
+    "Write your own" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自行輸入"
+          }
+        }
+      }
+    },
     "Writing…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17370,6 +17590,17 @@
         }
       },
       "comment" : "「方案用量快用完」推播內文(後台 APNs payload 的 loc-key,第一個 %@ 是 Agent 名稱、第二個是門檻百分比)"
+    },
+    "Your answer was used." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已採用你的回答。"
+          }
+        }
+      }
     },
     "Your Comment · Line %lld" : {
       "extractionState" : "manual",
@@ -17688,6 +17919,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "目前離線，連上後才能回答。"
+          }
+        }
+      }
+    },
+    "You’re offline. Your answers are kept; reconnect to send." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前離線，答案先留著，連上後再送出。"
           }
         }
       }

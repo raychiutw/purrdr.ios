@@ -119,9 +119,10 @@ struct QuestionCardModelTests {
     @Test("離線:草稿可以改、不能送、也不排隊")
     func offlineCanEditButNotSend() async {
         let host = AgentRequestsModelTests.FakeHost()
-        let (_, card, observing) = await Self.makeReady(host: host, pending: [Self.question("q1", multi: true)])
+        let (model, card, observing) = await Self.makeReady(host: host, pending: [Self.question("q1", multi: true)])
         host.end(throwing: HostServiceError.connectionLost)
         await observing.value
+        defer { withExtendedLifetime(model) {} }
 
         await card.tapOption(0)
         await card.send()

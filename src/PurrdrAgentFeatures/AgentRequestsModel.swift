@@ -26,6 +26,7 @@ public final class AgentRequestsModel {
 
     @ObservationIgnored private let host: any AgentRequestHosting
     @ObservationIgnored private let draftStore: (any QuestionDraftStoring)?
+    @ObservationIgnored private var cardModels: [String: QuestionCardModel] = [:]
     @ObservationIgnored private var isRunning = false
 
     public init(host: any AgentRequestHosting, draftStore: (any QuestionDraftStoring)? = nil) {
@@ -38,8 +39,12 @@ public final class AgentRequestsModel {
 
     /// 這個 Pane 有等待中的提問時,不能送一般訊息(輸入框被提問卡取代)。
     public func blocksMessageSending(paneID: String) -> Bool {
-        availability != .unsupported
-            && board.cards.contains { $0.request.paneId == paneID && $0.isAwaiting && $0.request.kind == .question }
+        availability != .unsupported && awaitingQuestionCard(forPane: paneID) != nil
+    }
+
+    /// 這個 Pane 等著回答的提問(同一個 Pane 有好幾個時,一次一張,先到的先答)。
+    public func awaitingQuestionCard(forPane paneID: String) -> AgentRequestCard? {
+        board.cards.first { $0.request.paneId == paneID && $0.isAwaiting && $0.request.kind == .question }
     }
 
     /// 這張提問卡的作答草稿:有存而且和題目對得上就還原,否則從頭開始。
@@ -49,9 +54,23 @@ public final class AgentRequestsModel {
         return QuestionAnswerSession(content: content)
     }
 
+    /// 這張提問卡的互動 model;同一張卡一直拿到同一個(畫面重建不掉狀態)。
     public func questionCardModel(forRequest requestID: String) -> QuestionCardModel? {
+        if let existing = cardModels[requestID] { return existing }
         guard let card = board.cards.first(where: { $0.id == requestID }), let session = draft(for: card) else { return nil }
-        return QuestionCardModel(session: session)
+        let created = QuestionCardModel(session: session, requestID: requestID, requests: self)
+        cardModels[requestID] = created
+        return created
+    }
+
+    func question(forRequest requestID: String) -> HostServiceProtocol.QuestionContent? {
+        board.cards.first { $0.id == requestID }?.request.question
+    }
+
+    /// 還在等、而且能在手機上答(不是只能到終端機)。
+    func isAwaitingAnswerableQuestion(_ requestID: String) -> Bool {
+        guard let card = board.cards.first(where: { $0.id == requestID }), card.isAwaiting, let content = card.request.question else { return false }
+        return content.terminalOnly != true
     }
 
     public func saveDraft(_ session: QuestionAnswerSession, forRequest requestID: String) {
@@ -197,8 +216,9 @@ public final class AgentRequestsModel {
 
     /// 草稿只留給還在等的提問;結束的、對帳後不見的都刪。
     private func pruneDrafts() {
-        guard let draftStore else { return }
         let awaitingIDs = Set(board.cards.filter(\.isAwaiting).map(\.id))
+        cardModels = cardModels.filter { awaitingIDs.contains($0.key) }
+        guard let draftStore else { return }
         for requestID in draftStore.storedRequestIDs() where !awaitingIDs.contains(requestID) {
             draftStore.delete(requestID: requestID)
         }

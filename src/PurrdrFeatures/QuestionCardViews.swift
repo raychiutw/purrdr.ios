@@ -1,0 +1,450 @@
+import PurrdrAgentFeatures
+import PurrdrCore
+import SwiftUI
+
+/// 提問卡(#807):題目與選項在對話列表裡隨訊息捲動;頁籤與動作固定在底部(`QuestionDock`),取代輸入框。
+/// 只看請求內容與能力,不看是哪種 Agent。
+struct QuestionCard: View {
+    let requests: AgentRequestsModel
+    let card: AgentRequestCard
+
+    var body: some View {
+        if let content = card.request.question {
+            AgentRequestCardFrame(title: title, symbolName: "questionmark.circle.fill", identifier: "question.card") {
+                if card.isAwaiting {
+                    awaiting(content)
+                } else if let resolution = card.resolution {
+                    QuestionResolutionView(resolution: resolution)
+                }
+            }
+        }
+    }
+
+    private var title: String {
+        card.isAwaiting ? String(localized: "Question") : String(localized: "Answer")
+    }
+
+    @ViewBuilder
+    private func awaiting(_ content: HostServiceProtocol.QuestionContent) -> some View {
+        if content.terminalOnly == true || !requests.supportsQuestions {
+            QuestionTerminalOnlyView(content: content)
+        } else if let model = requests.questionCardModel(forRequest: card.id) {
+            QuestionStepView(model: model)
+        }
+    }
+}
+
+/// 只能到終端機回答:照常顯示在問什麼,不給作答動作。
+private struct QuestionTerminalOnlyView: View {
+    let content: HostServiceProtocol.QuestionContent
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(content.questions.indices, id: \.self) { index in
+                Text(verbatim: content.questions[index].question)
+                    .font(.body)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Text("Answer this in the terminal.")
+                .font(.subheadline)
+                .foregroundStyle(.secondaryText)
+                .accessibilityIdentifier("question.terminalOnly")
+        }
+    }
+}
+
+/// 提問結束後的結果:自己送出被採用、已在主機上回答(顯示實際答案)、沒送出或還沒確認。
+private struct QuestionResolutionView: View {
+    let resolution: AgentRequestResolution
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(verbatim: Self.text(for: resolution))
+                .font(.subheadline)
+                .foregroundStyle(.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+            if case .answeredElsewhere(let actual) = resolution {
+                ForEach(actual.indices, id: \.self) { index in
+                    Text(verbatim: "\(actual[index].question)：\(actual[index].answer)")
+                        .font(.callout)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .accessibilityIdentifier("question.resolution")
+    }
+
+    static func text(for resolution: AgentRequestResolution) -> String {
+        switch resolution {
+        case .answered: String(localized: "Your answer was used.")
+        case .answeredOnTerminal, .answeredElsewhere: String(localized: "Already answered on the host.")
+        case .timedOut: String(localized: "Timed out. Answer in the terminal instead.")
+        case .gone: String(localized: "The agent isn’t waiting for this anymore.")
+        case .unconfirmed: String(localized: "Couldn’t confirm the answer. Check the terminal.")
+        }
+    }
+}
+
+/// 目前這一步:一題的選項,或檢閱頁。
+private struct QuestionStepView: View {
+    let model: QuestionCardModel
+
+    var body: some View {
+        let session = model.session
+        VStack(alignment: .leading, spacing: 10) {
+            if session.isReview {
+                QuestionReviewView(model: model)
+            } else {
+                QuestionPageView(model: model, index: session.step)
+                    .id(session.step)
+            }
+        }
+        .disabled(!model.canEdit)
+    }
+}
+
+private struct QuestionPageView: View {
+    let model: QuestionCardModel
+    let index: Int
+    @State private var expandedPreviews: Set<Int> = []
+    @State private var isCustomOpen = false
+
+    private var question: HostServiceProtocol.Question { model.session.questions[index] }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            header
+            Text(verbatim: question.question)
+                .font(.body.weight(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(question.options.indices, id: \.self) { option in
+                optionRow(option)
+            }
+            customEntry
+        }
+        .onAppear { isCustomOpen = !model.session.customText(of: index).isEmpty }
+    }
+
+    private var header: some View {
+        let total = model.session.questions.count
+        let kind = question.multiSelect ? String(localized: "Choose any") : String(localized: "Choose one")
+        let position = String(localized: "Question \(index + 1) of \(total)")
+        return Text(verbatim: "\(position) · \(kind)")
+            .font(.footnote)
+            .foregroundStyle(.secondaryText)
+            .accessibilityLabel(Text(verbatim: "\(position), \(kind)"))
+    }
+
+    @ViewBuilder
+    private func optionRow(_ option: Int) -> some View {
+        let item = question.options[option]
+        let isSelected = model.session.isSelected(option: option, in: index)
+        VStack(alignment: .leading, spacing: 6) {
+            Button {
+                Task { await model.tapOption(option) }
+            } label: {
+                QuestionOptionLabel(title: item.label, detail: item.description, isSelected: isSelected)
+            }
+            .buttonStyle(.pressableRow(cornerRadius: NeedsYouCard.optionCornerRadius))
+            .accessibilityValue(isSelected ? Text("Selected") : Text(verbatim: ""))
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+            .accessibilityIdentifier("question.option.\(option)")
+            if let preview = item.preview, !preview.isEmpty {
+                previewToggle(option, preview: preview)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func previewToggle(_ option: Int, preview: String) -> some View {
+        let isExpanded = expandedPreviews.contains(option)
+        Button(isExpanded ? LocalizedStringKey("Hide Preview") : LocalizedStringKey("Show Preview")) {
+            if isExpanded {
+                expandedPreviews.remove(option)
+            } else {
+                expandedPreviews.insert(option)
+            }
+        }
+        .font(.footnote)
+        .padding(.leading, 14)
+        if isExpanded {
+            ScrollView(.horizontal) {
+                Text(verbatim: preview)
+                    .font(.callout.monospaced())
+                    .fixedSize()
+                    .textSelection(.enabled)
+                    .padding(8)
+            }
+            .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 8))
+            .accessibilityIdentifier("question.preview.\(option)")
+        }
+    }
+
+    @ViewBuilder
+    private var customEntry: some View {
+        let hasText = !model.session.customText(of: index).isEmpty
+        Button {
+            isCustomOpen.toggle()
+        } label: {
+            QuestionOptionLabel(
+                title: String(localized: "Write your own"),
+                detail: question.multiSelect ? String(localized: "Can be combined with your selections") : nil,
+                isSelected: isCustomOpen && hasText)
+        }
+        .buttonStyle(.pressableRow(cornerRadius: NeedsYouCard.optionCornerRadius))
+        .accessibilityIdentifier("question.custom")
+        if isCustomOpen {
+            TextField("Type your answer", text: customBinding, axis: .vertical)
+                .lineLimit(2...8)
+                .padding(10)
+                .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: NeedsYouCard.optionCornerRadius))
+                .accessibilityIdentifier("question.customInput")
+        }
+    }
+
+    private var customBinding: Binding<String> {
+        Binding(
+            get: { model.session.customText(of: index) },
+            set: { model.setCustomText($0) })
+    }
+}
+
+/// 選項列:標籤、完整說明、列尾打勾。
+private struct QuestionOptionLabel: View {
+    let title: String
+    let detail: String?
+    let isSelected: Bool
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: title)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let detail, !detail.isEmpty {
+                    Text(verbatim: detail)
+                        .font(.footnote)
+                        .foregroundStyle(.secondaryText)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Image(systemName: "checkmark")
+                .opacity(isSelected ? 1 : 0)
+                .frame(width: NeedsYouCard.accessorySize, height: NeedsYouCard.accessorySize)
+                .accessibilityHidden(true)
+        }
+        .foregroundStyle(Color.primary)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+        .frame(maxWidth: .infinity, minHeight: NeedsYouCard.optionHeight, alignment: .leading)
+        .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: NeedsYouCard.optionCornerRadius))
+        .contentShape(.rect)
+    }
+}
+
+/// 檢閱頁:每題的答案一行,沒答的標出來;沒答完的警告在底部動作區。
+private struct QuestionReviewView: View {
+    let model: QuestionCardModel
+
+    var body: some View {
+        let session = model.session
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Review your answers")
+                .font(.body.weight(.semibold))
+            ForEach(session.questions.indices, id: \.self) { index in
+                Button {
+                    model.jump(to: index)
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: session.questions[index].question)
+                            .font(.footnote)
+                            .foregroundStyle(.secondaryText)
+                            .multilineTextAlignment(.leading)
+                        Text(verbatim: answerText(session.answerParts(of: index)))
+                            .multilineTextAlignment(.leading)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(Color.primary)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 11)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: NeedsYouCard.optionCornerRadius))
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.pressableRow(cornerRadius: NeedsYouCard.optionCornerRadius))
+                .accessibilityIdentifier("question.review.\(index)")
+            }
+        }
+    }
+
+    private func answerText(_ parts: [String]) -> String {
+        parts.isEmpty ? String(localized: "Not answered") : parts.joined(separator: ", ")
+    }
+}
+
+/// 底部固定區:頁籤與動作,取代輸入框(聊天草稿留在 model 裡,答完回來還在)。
+struct QuestionDock: View {
+    let requests: AgentRequestsModel
+    let card: AgentRequestCard
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let model = requests.questionCardModel(forRequest: card.id), card.request.question?.terminalOnly != true {
+                QuestionDockContent(requests: requests, model: model, isLarge: dynamicTypeSize.isAccessibilitySize)
+            } else {
+                Text("Answer this in the terminal.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondaryText)
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.bar)
+        .accessibilityIdentifier("question.dock")
+    }
+}
+
+private struct QuestionDockContent: View {
+    let requests: AgentRequestsModel
+    let model: QuestionCardModel
+    let isLarge: Bool
+
+    var body: some View {
+        let session = model.session
+        VStack(alignment: .leading, spacing: 8) {
+            notice
+            if session.hasReview {
+                tabs
+            }
+            if isLarge {
+                VStack(spacing: 8) { actions }
+            } else {
+                HStack(spacing: 8) { actions }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var notice: some View {
+        let session = model.session
+        if requests.availability == .offline {
+            dockNote(String(localized: "You’re offline. Your answers are kept; reconnect to send."))
+        } else if model.failure == .sendFailed {
+            dockNote(String(localized: "Couldn’t send. Your answers are kept. Try again."))
+        } else if session.isReview, !session.canSendAnswer {
+            let numbers = session.unansweredNumbers.map(String.init).joined(separator: ", ")
+            dockNote(String(localized: "Not answered yet: \(numbers)"))
+        }
+    }
+
+    private func dockNote(_ text: String) -> some View {
+        Text(verbatim: text)
+            .font(.footnote)
+            .foregroundStyle(.secondaryText)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var tabs: some View {
+        let session = model.session
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(0..<session.stepCount, id: \.self) { step in
+                    tab(step)
+                }
+            }
+        }
+        .accessibilityIdentifier("question.tabs")
+    }
+
+    private func tab(_ step: Int) -> some View {
+        let session = model.session
+        let isReviewTab = step == session.questions.count
+        let isAnswered = !isReviewTab && session.isAnswered(step)
+        let title = isReviewTab ? String(localized: "Review") : "\(step + 1)"
+        return Button {
+            model.jump(to: step)
+        } label: {
+            HStack(spacing: 4) {
+                Text(verbatim: title)
+                if isAnswered {
+                    Image(systemName: "checkmark").font(.caption.weight(.bold))
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .frame(minWidth: 44, minHeight: 44)
+            .background(session.step == step ? AnyShapeStyle(.fill.secondary) : AnyShapeStyle(.fill.tertiary), in: Capsule())
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Color.primary)
+        .disabled(!model.canEdit)
+        .accessibilityLabel(isReviewTab ? Text("Review") : Text("Question \(step + 1)"))
+        .accessibilityValue(isAnswered ? Text("Answered") : Text(verbatim: ""))
+        .accessibilityAddTraits(session.step == step ? .isSelected : [])
+        .accessibilityIdentifier("question.tab.\(step)")
+    }
+
+    @ViewBuilder
+    private var actions: some View {
+        let session = model.session
+        if session.isReview || session.showsSendButton {
+            dockButton(String(localized: "Send"), id: "send", isProminent: true, isEnabled: model.canSend && session.canSendAnswer) {
+                await model.send()
+            }
+        } else if session.hasReview {
+            dockButton(String(localized: "Continue"), id: "continue", isProminent: true, isEnabled: model.canEdit && session.canContinue) {
+                model.next()
+            }
+        }
+        if model.offersDiscuss {
+            dockButton(String(localized: "Discuss First"), id: "discuss", isProminent: false, isEnabled: model.canSend) {
+                await model.discuss(note: nil)
+            }
+        }
+        dockButton(
+            model.offersDiscuss ? String(localized: "Cancel Question") : String(localized: "Skip"),
+            id: "cancel", isProminent: false, isEnabled: model.canSend
+        ) {
+            await model.cancel()
+        }
+    }
+
+    private func dockButton(_ title: String, id: String, isProminent: Bool, isEnabled: Bool, action: @escaping () async -> Void) -> some View {
+        Button {
+            Task { await action() }
+        } label: {
+            HStack(spacing: 6) {
+                Text(verbatim: title)
+                if model.isSending, isProminent {
+                    ProgressView().controlSize(.small)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 44)
+        }
+        .buttonStyle(.bordered)
+        .tint(isProminent ? Color.accentColor : Color.secondary)
+        .disabled(!isEnabled || model.isSending)
+        .accessibilityIdentifier("question.\(id)")
+    }
+}
+
+/// 對話底部:有提問在等就換成提問的頁籤與動作(取代輸入框),否則是輸入列。
+struct ConversationBottomBar: View {
+    @Bindable var model: ConversationModel
+    var conversationHeight: ConversationVisibleHeight
+
+    var body: some View {
+        if let requests = model.agentRequests, requests.blocksMessageSending(paneID: model.paneID),
+            let card = requests.awaitingQuestionCard(forPane: model.paneID)
+        {
+            QuestionDock(requests: requests, card: card)
+        } else {
+            ComposerBar(model: model, conversationHeight: conversationHeight)
+        }
+    }
+}
