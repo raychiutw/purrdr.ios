@@ -334,6 +334,17 @@ struct HTTPSHostConnectionTests {
         #expect(try await Self.connection(to: service).hostServiceVersion() == "0.0.9")
     }
 
+    @Test("連線回報主機 ID(welcome 的 host_id,#780);舊版主機沒有就是 nil")
+    func reportsHostServiceID() async throws {
+        let withID = try await FakeHostService.start(.init(hostID: "3f9a1c7e5b2d4a8f9c0e1b2a3d4c5e6f"))
+        defer { Task { await withID.stop() } }
+        let legacy = try await FakeHostService.start(.init())
+        defer { Task { await legacy.stop() } }
+
+        #expect(try await Self.connection(to: withID).hostServiceID() == "3f9a1c7e5b2d4a8f9c0e1b2a3d4c5e6f")
+        #expect(try await Self.connection(to: legacy).hostServiceID() == nil)
+    }
+
     @Test("主機服務版本不足：回「需要更新主機服務」的專屬錯誤，帶功能與已安裝的版本")
     func olderHostServiceRequiresUpdate() async throws {
         let service = try await FakeHostService.start(.init(hostServiceVersion: "0.3.0"))
