@@ -82,6 +82,23 @@ struct PaneScreenRoundTests {
         #expect(reader.formats == [.text, .text])
     }
 
+    @Test("pane 已不存在(pane_not_found):同一輪不再為其他需求重試,下一輪才再讀")
+    func paneNotFoundIsCachedForTheRound() async {
+        let reader = Reader()
+        reader.failures = [HerdrError.herdr(code: "pane_not_found", message: "pane_not_found")]
+        let round = PaneScreenRound(read: { try await reader.read($0) })
+        let first = await round.screen(for: .prompt)
+        let second = await round.screen(for: .panel)
+        let third = await round.screen(for: .livePreview)
+        #expect(first == nil)
+        #expect(second == nil)
+        #expect(third == nil)
+        #expect(reader.formats == [.text])
+        round.begin()
+        #expect(await round.screen(for: .prompt) == reader.text)
+        #expect(reader.formats == [.text, .text])
+    }
+
     @Test("主機服務太舊:記下說明,讀得到就拿掉")
     func updateRequiredIsReported() async {
         let reader = Reader()
