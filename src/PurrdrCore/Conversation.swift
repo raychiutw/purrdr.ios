@@ -115,10 +115,13 @@ public struct AgentFileCard: Sendable, Equatable {
 public struct SystemNote: Sendable, Equatable {
     public var id: String
     public var text: String
+    /// 中斷註記(#811):畫面依種類顯示在地化文字，`text` 為空。
+    public var interruption: InterruptionKind?
 
-    public init(id: String, text: String) {
+    public init(id: String, text: String, interruption: InterruptionKind? = nil) {
         self.id = id
         self.text = text
+        self.interruption = interruption
     }
 }
 
@@ -395,6 +398,9 @@ public enum Conversation {
                 case .note(let text):
                     close()
                     items.append(.note(SystemNote(id: partID, text: text)))
+                case .interruption(let kind):
+                    close()
+                    items.append(.note(SystemNote(id: partID, text: "", interruption: kind)))
                 case .images(let count):
                     images += count
                 case .shellInput(let command):

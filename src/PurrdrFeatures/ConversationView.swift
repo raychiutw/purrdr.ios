@@ -509,6 +509,13 @@ struct ConversationItemView: View {
     /// 這則是每輪第一則 Agent 文字時帶頭像與名稱(#351)。
     var turnHeader: AgentTurnHeader?
 
+    private static func interruptionText(_ kind: InterruptionKind) -> Text {
+        switch kind {
+        case .stopped: Text("Interrupted")
+        case .toolNotRun: Text("Interrupted. The tool did not run.")
+        }
+    }
+
     var body: some View {
         switch item {
         case .user(let bubble):
@@ -522,8 +529,13 @@ struct ConversationItemView: View {
             CapsuleNote(text: Text("Loaded skill: \(Text(verbatim: skill.name).foregroundStyle(.tint))"), symbol: "book.closed")
                 .accessibilityIdentifier("conversation.skill")
         case .note(let note):
-            CapsuleNote(text: note.text, symbol: "info.circle")
-                .accessibilityIdentifier("conversation.note")
+            if let kind = note.interruption {
+                CapsuleNote(text: Self.interruptionText(kind), symbol: "stop.circle")
+                    .accessibilityIdentifier("conversation.interruption")
+            } else {
+                CapsuleNote(text: note.text, symbol: "info.circle")
+                    .accessibilityIdentifier("conversation.note")
+            }
         case .subagent(let card):
             SubagentCardView(card: card)
         case .workflow(let card):
