@@ -9,7 +9,7 @@ import Testing
 @Suite("SSH 主機的 Pane 終端機走主機服務", .timeLimit(.minutes(1)))
 struct HostServiceRoutedPaneTerminalTests {
     private struct Rig {
-        var connection: HostServiceRoutedConnection
+        var connection: ServiceRoutedHostConnection
         var shell: FakeHost
         var server: TestSSHServer
         var bridgeChannel: SSHHostChannel
@@ -30,7 +30,7 @@ struct HostServiceRoutedPaneTerminalTests {
         let shell = FakeHost()
         let service = HTTPSHostConnection(
             transport: SSHBridgeHostServiceTransport(execute: { try await bridgeChannel.execute($0) }), deviceToken: { token })
-        let connection = HostServiceRoutedConnection(base: SSHHostConnection(channel: shell), service: service)
+        let connection = ServiceRoutedHostConnection(legacy: SSHHostConnection(channel: shell), hostService: service)
         return Rig(connection: connection, shell: shell, server: server, bridgeChannel: bridgeChannel)
     }
 
@@ -117,7 +117,7 @@ struct HostServiceRoutedPaneTerminalTests {
         let shell = FakeHost()
         let service = HTTPSHostConnection(
             transport: SSHBridgeHostServiceTransport(execute: { try await bridgeChannel.execute($0) }), deviceToken: { "token-ok" })
-        let connection = HostServiceRoutedConnection(base: SSHHostConnection(channel: shell), service: service)
+        let connection = ServiceRoutedHostConnection(legacy: SSHHostConnection(channel: shell), hostService: service)
 
         await #expect(throws: HostServiceBridgeError.notInstalled) {
             _ = try await PaneTerminalClient(connection: connection).control(target: "w1:p1", columns: 40, rows: 12)
