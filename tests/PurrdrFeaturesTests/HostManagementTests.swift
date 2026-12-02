@@ -15,12 +15,14 @@ struct HostManagementTests {
 
     static func model(
         hosts: [HostConfiguration], selection: any HostSelectionStore = InMemoryHostSelectionStore(),
-        cache: any ConversationCache = InMemoryConversationCache(), channels: ChannelFactory
+        cache: any ConversationCache = InMemoryConversationCache(),
+        replicaStore: any ConversationReplicaStore = InMemoryConversationReplicaStore(), channels: ChannelFactory
     ) -> (HostsModel, MemoryHostStore) {
         let store = MemoryHostStore()
         store.hosts = hosts
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(), conversationCache: cache, selectionStore: selection, makeChannel: channels.make)
+            store: store, demoChannel: FakeHost(), conversationCache: cache, replicaStore: replicaStore, selectionStore: selection,
+            makeChannel: channels.make)
         return (model, store)
     }
 
@@ -107,6 +109,21 @@ struct HostManagementTests {
         #expect(await model.conversationCache(for: .host(Self.linux.id)).load(chatKey: "w1:p1") == cached, "刪了別台主機的快取")
         #expect(model.selection == .host(Self.linux.id))
         #expect(selection.load() == .host(Self.linux.id))
+    }
+
+    @Test("刪除主機:一併刪除它的對話副本,別台主機的副本不動(#761)")
+    func deleteRemovesTheHostsReplicas() async throws {
+        let replicas = InMemoryConversationReplicaStore()
+        let (model, _) = Self.model(hosts: [Self.studio, Self.linux], replicaStore: replicas, channels: ChannelFactory(FakeHost(), FakeHost()))
+        model.load()
+        let replica = ConversationReplica(hostId: "H1", journalId: "J1")
+        replicas.save(replica, scope: HostSelection.host(Self.studio.id).storedValue, chatKey: "w1:p1")
+        replicas.save(replica, scope: HostSelection.host(Self.linux.id).storedValue, chatKey: "w1:p1")
+
+        try await model.delete(Self.studio.id)
+
+        #expect(replicas.load(scope: HostSelection.host(Self.studio.id).storedValue, chatKey: "w1:p1") == nil)
+        #expect(replicas.load(scope: HostSelection.host(Self.linux.id).storedValue, chatKey: "w1:p1") == replica)
     }
 
     @Test("刪除用密碼加入過公鑰的主機：另開連線拿掉這支裝置加入的那一行(ADR-0002 還原)")

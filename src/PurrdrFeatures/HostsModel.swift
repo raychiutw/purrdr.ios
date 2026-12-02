@@ -165,6 +165,8 @@ public final class HostsModel {
     /// HTTPS 主機的裝置權杖、連線配對與主機連線(ADR-0010)。
     let hostService: HostServiceAccess
     private let conversationCache: any ConversationCache
+    /// 對話副本的存放處(依主機分開,刪除主機時清掉)。
+    private let replicaStore: any ConversationReplicaStore
     private let preferences: any HostChatPreferencesStore
     private let hostIcons: any HostIconStore
     /// 每台已存主機一份的狀態(配對,#669);成員建立時交給 `HostMember`,存檔重建成員時沿用,刪除主機才丟掉。
@@ -218,6 +220,7 @@ public final class HostsModel {
         demoCompanions: [DemoCompanionHost] = [], demoReset: (@Sendable () async -> Void)? = nil,
         demoHostService: (any HostServiceTransport)? = nil,
         conversationCache: any ConversationCache = InMemoryConversationCache(),
+        replicaStore: any ConversationReplicaStore = InMemoryConversationReplicaStore(),
         preferences: any HostChatPreferencesStore = InMemoryHostChatPreferencesStore(),
         hostIcons: any HostIconStore = InMemoryHostIconStore(),
         selectionStore: any HostSelectionStore = InMemoryHostSelectionStore(),
@@ -261,6 +264,7 @@ public final class HostsModel {
             return state
         }
         self.conversationCache = conversationCache
+        self.replicaStore = replicaStore
         self.preferences = preferences
         self.hostIcons = hostIcons
         self.demoConsent = demoConsent
@@ -284,7 +288,7 @@ public final class HostsModel {
         self.offlineQueues.client = { [weak self] host in self?.member(for: host).client }
         memberEnvironment = HostMemberEnvironment(
             roster: roster, offlineQueues: self.offlineQueues, agentList: agentList,
-            conversationCache: conversationCache,
+            conversationCache: conversationCache, replicaStore: replicaStore,
             haptics: { [weak self] in self?.haptics ?? SilentHaptics() },
             attachmentStore: attachmentStore,
             trafficMeter: { [weak self] in self?.trafficMeter },
@@ -775,6 +779,7 @@ public final class HostsModel {
         hostServiceUpdates.store.setDismissedVersion(nil, for: id)
         if selection == .host(id) { select(validSelection(nil)) } else { rebuildMembers() }
         await conversationCache.removeAll(chatKeyPrefix: HostScopedConversationCache.prefix(scope: HostSelection.host(id).storedValue))
+        replicaStore.removeAll(scope: HostSelection.host(id).storedValue)
         for task in dropping { await task?.value }
     }
 
@@ -849,6 +854,11 @@ public final class HostsModel {
         if hostIcons.icon(for: keptID) == nil, let icon = hostIcons.icon(for: retiredID) { hostIcons.setIcon(icon, for: keptID) }
         let keyFeature = AuthorizedKeyInstaller.feature.id
         if hostConsent.isGranted(keyFeature, host: retiredID.uuidString) { hostConsent.grant(keyFeature, host: keptID.uuidString) }
+    }
+
+    /// 主機服務的安裝器(只有 SSH 主機;HTTPS 與 Demo 主機沒有)。引導與主機首頁的「安裝或更新主機服務」共用。
+    func hostServiceInstaller(for configuration: HostConfiguration) -> HostServiceInstaller? {
+        connections.ssh.hostServiceInstaller(for: configuration)
     }
 
     /// 主機的分享連結(QR code 內容)。不含任何祕密。

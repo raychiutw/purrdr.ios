@@ -86,6 +86,7 @@ public struct HostScreens {
             store: hosts.store, credentials: hosts.credentials, hostService: hosts.hostService, isSignedIn: hosts.guideSignedInCheck,
             makeChannel: hosts.makeChannel)
         guide.attachTraffic(hosts.trafficProvider)
+        guide.attachHostServiceInstaller { [hosts] in hosts.hostServiceInstaller(for: $0) }
         return guide
     }
 
@@ -95,6 +96,7 @@ public struct HostScreens {
             store: hosts.store, credentials: hosts.credentials, hostService: hosts.hostService, isSignedIn: hosts.guideSignedInCheck,
             makeChannel: hosts.makeChannel, shortcut: .importLink(url))
         guide.attachTraffic(hosts.trafficProvider)
+        guide.attachHostServiceInstaller { [hosts] in hosts.hostServiceInstaller(for: $0) }
         return guide
     }
 
