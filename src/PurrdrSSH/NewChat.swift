@@ -23,7 +23,13 @@ public enum ClaudePermissionMode: String, CaseIterable, Sendable {
     }
 
     /// 這個模式開始前要確認什麼;不需要確認時是 `nil`。
-    public var confirmation: Confirmation? { nil }
+    public var confirmation: Confirmation? {
+        switch self {
+        case .bypassPermissions: .neverAsks
+        case .auto: .classifierDecides
+        case .agentDefault, .manual, .acceptEdits, .plan: nil
+        }
+    }
 }
 
 /// 新聊天放在哪裡(#537)。
@@ -91,7 +97,7 @@ public struct NewChatRequest: Sendable, Equatable {
         let session = AgentCatalog.profile(for: agent).session
         var arguments = session.launchArguments
         if let flag = session.permissionModeFlag, permissionMode != .agentDefault { arguments += [flag, permissionMode.rawValue] }
-        else if let flag = session.resumeConversationFlag, let resumeSession { arguments += [flag, resumeSession] }
+        if let flag = session.resumeConversationFlag, let resumeSession { arguments += [flag, resumeSession] }
         else if let flag = session.continueFlag, continuesLastSession { arguments += [flag] }
         return arguments
     }
@@ -206,8 +212,14 @@ public actor NewChatLauncher {
     /// 主機服務版本不足才不能,畫面據此說明並附更新指令。
     /// 連不上主機時丟錯誤,呼叫端說明並讓使用者重試。
     public func resumeSupport() async throws -> ResumeSupport {
-        guard let version = try await client.hostServiceVersion() else { return .available }
+        let version = try await client.hostServiceVersion()
         return HostServiceFeature.sessionResume.isAvailable(onHostServiceVersion: version) ? .available : .updateRequired(installed: version)
+    }
+
+    /// 主機收不收啟動參數(Antigravity 恢復對話要用,#795):要主機服務 0.19.0 起,沒有主機服務(舊的 SSH 路徑)不退回、同樣說明要更新;連不上時丟錯誤。
+    public func startArgumentsSupport() async throws -> ResumeSupport {
+        let version = try await client.hostServiceVersion()
+        return HostServiceFeature.agentStartArguments.isAvailable(onHostServiceVersion: version) ? .available : .updateRequired(installed: version)
     }
 
     /// `folder` 過去的 session(新到舊;`~` 先在主機上解析)。只在 `resumeSupport() == .available` 時呼叫。

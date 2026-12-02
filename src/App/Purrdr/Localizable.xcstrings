@@ -1084,6 +1084,28 @@
         }
       }
     },
+    "Ask Every Time" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每次詢問"
+          }
+        }
+      }
+    },
+    "Auto mode lets Claude decide when to ask you. It may still run some commands without asking." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動模式由 Claude 判斷要不要問你，有些指令可能不會問就執行。"
+          }
+        }
+      }
+    },
     "AWS key" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3439,6 +3461,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "繼續刪除會員"
+          }
+        }
+      }
+    },
+    "Continue Latest Chat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接續最近一次對話"
           }
         }
       }
@@ -9400,6 +9433,17 @@
         }
       }
     },
+    "Permissions" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "權限"
+          }
+        }
+      }
+    },
     "Photo %lld" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10855,6 +10899,28 @@
         }
       }
     },
+    "Skip Permission Checks" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "略過權限確認"
+          }
+        }
+      }
+    },
+    "Skip permission checks?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "略過權限確認?"
+          }
+        }
+      }
+    },
     "SSH" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11999,6 +12065,17 @@
         }
       }
     },
+    "Start" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開始"
+          }
+        }
+      }
+    },
     "Start Demo Mode" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12028,6 +12105,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開始免費試用"
+          }
+        }
+      }
+    },
+    "Start in Auto mode?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用自動模式開始?"
           }
         }
       }
@@ -12760,6 +12848,17 @@
         }
       }
     },
+    "The agent won’t ask before it edits files or runs commands. Only use this in a folder you trust." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 不會再詢問，就會直接修改檔案、執行指令。只在你信任的資料夾使用。"
+          }
+        }
+      }
+    },
     "The App Store couldn’t renew. Update your payment method by %@, or Plus will stop." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12789,6 +12888,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "範例主機無法開始新對話。請新增你自己的主機再試。"
+          }
+        }
+      }
+    },
+    "The host doesn’t allow that start option, so nothing was started. Start the chat without it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機不允許這個啟動選項，所以沒有開始。不帶它再開始一次。"
           }
         }
       }
@@ -13768,6 +13878,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個資料夾是空的"
+          }
+        }
+      }
+    },
+    "This host turned off skipping permission checks, so nothing was started. Pick another permission mode. Only someone at the host can turn it back on." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機關閉了略過權限確認，所以沒有開始。請選別的權限模式;只有在主機上才能重新開啟。"
           }
         }
       }
@@ -15980,6 +16101,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在 %@ 用一次 Claude Code,再下拉重新整理。"
+          }
+        }
+      }
+    },
+    "Use Host Setting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沿用主機設定"
           }
         }
       }

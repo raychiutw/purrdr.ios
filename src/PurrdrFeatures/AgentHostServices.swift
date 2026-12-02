@@ -76,9 +76,9 @@ package struct AgentHostCapabilities: Equatable, Sendable {
     package struct Resume: Equatable, Sendable {
         /// 能列出資料夾過去的 session 讓使用者挑(`resumeKind`,主機服務與 SSH 都有)。
         package var listsSessions: Bool
-        /// 開新聊天時能帶一個 session 恢復:主機服務的 `resume_session`、SSH 的續接參數,或設定檔的恢復旗標(只有 SSH 送得出去)。
+        /// 開新聊天時能帶一個 session 恢復:主機服務的 `resume_session`、SSH 的續接參數,或設定檔的恢復旗標(SSH 的啟動參數、HTTPS 的 `args`)。
         package var resumesSession: Bool
-        /// 能接續最近一次(設定檔的接續旗標,只有 SSH 送得出去)。
+        /// 能接續最近一次(設定檔的接續旗標,兩種連線都送得出去)。
         package var continuesLast: Bool
 
         package init(listsSessions: Bool, resumesSession: Bool, continuesLast: Bool) {
@@ -112,18 +112,18 @@ package struct AgentHostCapabilities: Equatable, Sendable {
 
     package static func resolve(_ agent: AgentID, over connection: AgentHostConnectionKind) -> AgentHostCapabilities {
         var capabilities = hostCapabilities(agent, overSSH: connection != .https)
-        capabilities.resume = resume(agent, overSSH: connection != .https)
+        capabilities.resume = resume(agent)
         return capabilities
     }
 
-    /// 恢復 session:取自設定檔的 session 組。主機服務(HTTPS)只收 `resume_session`,不收任意啟動參數,所以旗標式恢復只有 SSH。
-    private static func resume(_ agent: AgentID, overSSH: Bool) -> Resume {
+    /// 恢復 session:取自設定檔的 session 組。旗標式恢復(Antigravity)SSH 走啟動參數、HTTPS 走 `agent.start` 的 `args`(主機服務 0.19.0 起,#795)。
+    private static func resume(_ agent: AgentID) -> Resume {
         let session = AgentCatalog.profile(for: agent).session
         let listed = session.resumeKind != nil
         return Resume(
             listsSessions: listed,
-            resumesSession: listed || (session.resumeConversationFlag != nil && overSSH),
-            continuesLast: session.continueFlag != nil && overSSH)
+            resumesSession: listed || session.resumeConversationFlag != nil,
+            continuesLast: session.continueFlag != nil)
     }
 
     private static func hostCapabilities(_ agent: AgentID, overSSH: Bool) -> AgentHostCapabilities {

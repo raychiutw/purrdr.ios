@@ -73,7 +73,7 @@ struct AgentHostServicesTests {
             AgentHostCapabilities(
                 planUsage: usage, planUsageWritesHost: writes, sessionStatus: status, slashDiscovery: slash, launcher: launcher, resume: resume)
         }
-        // 恢復 session:Claude Code、Codex 由主機服務／續接參數列出並恢復;Antigravity 只有旗標(SSH 才送得出去,HTTPS 主機服務不收任意參數)。
+        // 恢復 session:Claude Code、Codex 由主機服務／續接參數列出並恢復;Antigravity 只有旗標,兩種連線都送得出去(HTTPS 走 agent.start 的 args,#795)。
         let listed = AgentHostCapabilities.Resume(listsSessions: true, resumesSession: true, continuesLast: false)
         let flagOnly = AgentHostCapabilities.Resume(listsSessions: false, resumesSession: true, continuesLast: true)
         var rows: [Row] = []
@@ -81,7 +81,7 @@ struct AgentHostServicesTests {
             let ssh = connection != .https
             rows.append(Row(agent: .claude, connection: connection, expected: caps(true, true, true, true, false, resume: listed)))
             rows.append(Row(agent: .codex, connection: connection, expected: caps(true, false, false, false, ssh, resume: listed)))
-            rows.append(Row(agent: .agy, connection: connection, expected: caps(ssh, ssh, ssh, false, false, resume: ssh ? flagOnly : .none)))
+            rows.append(Row(agent: .agy, connection: connection, expected: caps(ssh, ssh, ssh, false, false, resume: flagOnly)))
             for other in [AgentID.grok, .gemini, .other("x")] {
                 rows.append(Row(agent: other, connection: connection, expected: .none))
             }
@@ -110,10 +110,9 @@ struct AgentHostServicesTests {
         let session = AgentCatalog.profile(for: agent).session
         #expect(resume.listsSessions == (session.resumeKind != nil))
         #expect(resume.listsSessions == agent.supportsResume)
-        // 旗標式恢復只走 SSH 的啟動參數;沒有旗標的種類沒有。
-        let flagsUsable = connection != .https
-        #expect(resume.resumesSession == (session.resumeKind != nil || (session.resumeConversationFlag != nil && flagsUsable)))
-        #expect(resume.continuesLast == (session.continueFlag != nil && flagsUsable))
+        // 旗標式恢復兩種連線都能送(SSH 的啟動參數、HTTPS 的 args);沒有旗標的種類沒有。
+        #expect(resume.resumesSession == (session.resumeKind != nil || session.resumeConversationFlag != nil))
+        #expect(resume.continuesLast == (session.continueFlag != nil))
     }
 
     @Test("方案用量說明文字:每個有方案用量的 Agent 一份,產品名稱與設定檔一致")

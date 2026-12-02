@@ -110,7 +110,7 @@ extension SessionDialect {
         name: "grok", verification: .unverified(documentedFor: "Grok 1.0.52"), startsNewChat: true, titleRule: .grokTerminalTitle
     )
     /// Antigravity:能開新聊天(`--kind agy`);恢復用啟動旗標 `--conversation <id>`、接續最近一次用 `-c`(agy 1.5.14 `--help`)。
-    /// 主機服務還不能列出 agy 的過去 session(`resumeKind` 為 `nil`,要 purrdr.host 擴充 `sessions.list`),所以畫面還沒有「從清單選」的恢復。
+    /// 主機服務還不能列出 agy 的過去 session(`resumeKind` 為 `nil`;`agy conversations list` 能否列出舊對話尚未在有裝 agy 的主機確認),所以畫面退回「接續最近一次」。
     static let antigravity = SessionDialect(
         name: "antigravity", verification: .verified(agentVersion: "Antigravity CLI 1.5.14"), startsNewChat: true,
         resumeConversationFlag: "--conversation", continueFlag: "-c"
