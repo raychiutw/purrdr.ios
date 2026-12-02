@@ -101,6 +101,22 @@ struct QuestionCardModelTests {
         observingAgain.cancel()
     }
 
+    @Test("送出中鎖住:同時按兩次只送一次")
+    func sendingLocksAgainstDoubleSend() async {
+        let host = AgentRequestsModelTests.FakeHost(questionDelay: .milliseconds(150))
+        let (model, card, observing) = await Self.makeReady(host: host, pending: [Self.question("q1", multi: true)])
+        await card.tapOption(0)
+
+        let first = Task { await card.send() }
+        let second = Task { await card.send() }
+        await first.value
+        await second.value
+
+        #expect(host.questionAnswers.withLock { $0.count } == 1)
+        observing.cancel()
+        withExtendedLifetime(model) {}
+    }
+
     @Test("唯讀:不能改也不能送")
     func readOnlyCannotEditOrSend() async {
         let host = AgentRequestsModelTests.FakeHost(readOnly: true)

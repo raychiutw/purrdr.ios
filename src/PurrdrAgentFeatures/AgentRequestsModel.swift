@@ -39,7 +39,7 @@ public final class AgentRequestsModel {
 
     /// 這個 Pane 有等待中的提問時,不能送一般訊息(輸入框被提問卡取代)。
     public func blocksMessageSending(paneID: String) -> Bool {
-        availability != .unsupported && awaitingQuestionCard(forPane: paneID) != nil
+        awaitingQuestionCard(forPane: paneID) != nil
     }
 
     /// 這個 Pane 等著回答的提問(同一個 Pane 有好幾個時,一次一張,先到的先答)。
