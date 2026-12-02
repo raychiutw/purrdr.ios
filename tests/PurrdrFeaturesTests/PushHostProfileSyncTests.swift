@@ -128,11 +128,11 @@ struct PushHostProfileSyncTests {
 
         // 網路恢復:再試一次,這次成功。
         backend.on("PATCH", Self.patchPath, Self.patched)
-        await service.syncHostProfiles()
+        await service.reconcile()
         #expect(backend.requests(to: Self.patchPath).count == 2)
 
         // 已送到:再同步不重送。
-        await service.syncHostProfiles()
+        await service.reconcile()
         #expect(backend.requests(to: Self.patchPath).count == 2)
     }
 
