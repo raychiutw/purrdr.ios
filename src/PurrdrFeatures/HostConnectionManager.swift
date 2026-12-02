@@ -65,8 +65,7 @@ final class HostConnectionManager {
         // 網路恢復(#691):重送離線時沒撤銷成功的推播配對。
         if signature.hasPrefix("satisfied"), !previous.hasPrefix("satisfied"), let pushService {
             Task {
-                await pushService.retryPendingRevocations()
-                await pushService.syncHostProfiles()
+                await pushService.reconcile()
             }
         }
         let demoChannel = demoChannel

@@ -128,4 +128,28 @@ struct PushReconcilerTests {
         #expect(observed.registeredTokens["k1"] == nil)
         #expect(observed.backendProfiles["k1"] == nil)
     }
+
+    @MainActor
+    @Test("送出的閉包可以改 MainActor 的狀態")
+    func sendClosureMayTouchMainActorState() async {
+        var sent: [PushRequest] = []
+        let desired = PushDesiredState(deviceToken: nil, revocations: ["k1"])
+        _ = await PushReconciler.run(desired: desired, observed: PushObservedState()) { request in
+            sent.append(request)
+        }
+        #expect(sent == [.revoke(keyHash: "k1")])
+    }
+
+    @Test("登入失效後不再送任何請求(包含後面的註冊與活動權杖)")
+    func signedOutSendsNothingAfterwards() async {
+        let desired = PushDesiredState(
+            deviceToken: "aa", pairings: [PushDesiredPairing(keyHash: "k1")], revocations: ["k8", "k9"], activityToken: "act1")
+        let sent = Mutex<[PushRequest]>([])
+        let result = await PushReconciler.run(desired: desired, observed: PushObservedState()) { request in
+            sent.withLock { $0.append(request) }
+            throw BackendError.signedOut
+        }
+        #expect(sent.withLock { $0.count } == 1)
+        #expect(result.failed.isEmpty)
+    }
 }

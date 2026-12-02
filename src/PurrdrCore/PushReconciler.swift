@@ -92,8 +92,8 @@ public enum PushReconciler {
         return requests
     }
 
-    /// 依序送出 `plan` 的請求。單一失敗不擋其他請求;登入失效就停。
-    public static func run(
+    /// 依序送出 `plan` 的請求。單一失敗不擋其他請求;登入失效就停。在呼叫端的 actor 上執行,`send` 可以是 MainActor 的閉包。
+    nonisolated(nonsending) public static func run(
         desired: PushDesiredState, observed: PushObservedState, send: (PushRequest) async throws -> Void
     ) async -> PushRoundResult {
         var result = PushRoundResult(applied: [], failed: [], signedOut: false)
