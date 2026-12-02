@@ -69,6 +69,23 @@ public enum DemoExitDestination: Equatable, Sendable {
     case welcome
 }
 
+/// 同一台主機用兩種連線方式各加了一次、等使用者決定要不要合併(#780)。
+public struct PendingHostMerge: Equatable, Sendable {
+    /// 留下的既有主機。
+    public var keptID: UUID
+    public var keptName: String
+    /// 新加、合併後會消失的主機。
+    public var addedID: UUID
+    public var addedName: String
+
+    public init(keptID: UUID, keptName: String, addedID: UUID, addedName: String) {
+        self.keptID = keptID
+        self.keptName = keptName
+        self.addedID = addedID
+        self.addedName = addedName
+    }
+}
+
 /// 管理主機時的錯誤。
 public enum HostManagementError: Error, Equatable {
     case emptyName
@@ -97,6 +114,8 @@ public final class HostsModel {
             publishPushProfiles()
         }
     }
+    /// 等使用者確認的合併(#780):畫面問「要合併嗎」,確認才合併，不自動合併。
+    public private(set) var pendingMerge: PendingHostMerge?
     /// 所有主機合併的 Agent 列表。
     public let agentList: MergedAgentListModel
     /// 讀不到已存主機時的說明。
@@ -507,6 +526,7 @@ public final class HostsModel {
     /// 讀每台已配對 HTTPS 主機的主機服務版本(主機清單出現時;已連線的主機不多花一個請求)與最新版本。連不上的略過;
     /// 沒有已配對的 HTTPS 主機時不查最新版本。最新版本這次取不到時沿用上次取到的。
     public func checkHostServiceVersions() async {
+        await refreshHostServiceIDs()
         let targets = hosts.compactMap { host -> (UUID, any HostConnection)? in
             guard canConnect(host), let connection = httpsAdapter.connection(for: host) else { return nil }
             return (host.id, connection)
@@ -758,7 +778,8 @@ public final class HostsModel {
         if reselect { select(validSelection(selection)) } else { rebuildMembers() }
     }
 
-    private func remove(_ id: UUID) async throws {
+    /// - Parameter cleansUpHost: `false` 時不動主機上的東西(不撤銷推播配對、不還原裝置金鑰):合併時被併入的主機，主機上的設定還在用。
+    private func remove(_ id: UUID, cleansUpHost: Bool = true) async throws {
         let removed = hosts.first { $0.id == id }
         // 刪配對要再連一次主機：祕密刪掉前先讀出來，給刪配對用的連線。
         let secret = try? credentials.secrets.secret(for: id)
@@ -767,7 +788,7 @@ public final class HostsModel {
         try hostService.tokens.setDeviceToken(nil, for: id)
         try store.delete(id)
         // 還沒重新確認的主機不再連線:不對它(可能是被改掉的位址)送出密碼、私鑰或權杖(#572);其餘由該連線方式的 adapter 收尾。
-        if let removed, !removed.needsReconfirmation {
+        if cleansUpHost, let removed, !removed.needsReconfirmation {
             adapter(for: removed).cleanUpAfterRemoval(
                 HostRemoval(
                     configuration: removed, secret: secret, deviceToken: deviceToken,
@@ -789,6 +810,79 @@ public final class HostsModel {
         if selection == .host(id) { select(validSelection(nil)) } else { rebuildMembers() }
         await conversationCache.removeAll(chatKeyPrefix: HostScopedConversationCache.prefix(scope: HostSelection.host(id).storedValue))
         for task in dropping { await task?.value }
+    }
+
+    // MARK: - 同一台主機合併(#780、ADR-0018 主機 ID)
+
+    /// 連線回報了主機 ID:存起來，並看有沒有另一台主機是同一台(連線方式不同)——有就等使用者確認，不自動合併。
+    public func learnHostServiceID(_ hostServiceID: String, for id: UUID) throws {
+        guard var host = hosts.first(where: { $0.id == id }), host.hostServiceID != hostServiceID else { return }
+        host.hostServiceID = hostServiceID
+        try store.save(host)
+        hosts = (try? sortedHosts()) ?? hosts
+        guard pendingMerge == nil, let kept = HostMerge.candidate(for: host, among: hosts) else { return }
+        pendingMerge = PendingHostMerge(keptID: kept.id, keptName: kept.name, addedID: host.id, addedName: host.name)
+    }
+
+    /// 向還不知道主機 ID 的主機讀它(經主機服務;連不上或舊版主機沒有就略過)。
+    public func refreshHostServiceIDs() async {
+        for host in hosts where host.hostServiceID == nil && canConnect(host) {
+            guard let member = members[.host(host.id)],
+                let hostServiceID = try? await member.capabilities.connection.hostServiceID()
+            else { continue }
+            try? learnHostServiceID(hostServiceID, for: host.id)
+        }
+    }
+
+    /// 使用者確認合併:新加的主機併進既有主機，祕密、裝置權杖、推播配對與圖示歸到既有主機(既有主機自己有的不蓋掉)，再刪掉新加的。
+    public func confirmPendingMerge() async throws {
+        guard let pending = pendingMerge else { return }
+        pendingMerge = nil
+        guard let kept = hosts.first(where: { $0.id == pending.keptID }), let added = hosts.first(where: { $0.id == pending.addedID }) else { return }
+        let merged = HostMerge.merged(kept, with: added)
+        try moveSettings(from: added.id, to: kept.id)
+        try store.save(merged.host)
+        hosts = (try? sortedHosts()) ?? hosts
+        dropChannel(of: kept.id)
+        members[.host(kept.id)] = nil
+        if selection == .host(added.id) { select(.host(kept.id)) }
+        try await remove(added.id, cleansUpHost: false)
+        changeRecorder?.hostSaved(kept.id)
+        changeRecorder?.hostDeleted(added.id)
+    }
+
+    /// 使用者選擇不合併(例如複製的虛擬機):兩台都留著，新加的標記為不再詢問。
+    public func declinePendingMerge() throws {
+        guard let pending = pendingMerge else { return }
+        pendingMerge = nil
+        guard let added = hosts.first(where: { $0.id == pending.addedID }) else { return }
+        try store.save(HostMerge.declined(added))
+        hosts = (try? sortedHosts()) ?? hosts
+    }
+
+    /// 把被併入主機的祕密、裝置權杖、推播配對、圖示與寫入同意搬到留下的主機;留下的主機已有的不蓋掉。
+    private func moveSettings(from retiredID: UUID, to keptID: UUID) throws {
+        if try credentials.secrets.secret(for: keptID) == nil, let secret = try credentials.secrets.secret(for: retiredID) {
+            try credentials.secrets.setSecret(secret, for: keptID)
+        }
+        if try hostService.tokens.deviceToken(for: keptID) == nil, let token = try hostService.tokens.deviceToken(for: retiredID) {
+            try hostService.tokens.setDeviceToken(token, for: keptID)
+            try hostService.tokens.setDeviceToken(nil, for: retiredID)
+        }
+        if let store = pushService?.store, let keyHash = store.keyHash(forHost: retiredID.uuidString),
+            store.keyHash(forHost: keptID.uuidString) == nil
+        {
+            // 清掉舊對應會一併清掉註冊紀錄與種類:先讀出來再寫回。
+            let registeredToken = store.registeredTokens[keyHash]
+            let kinds = store.kinds(forKeyHash: keyHash)
+            store.setKeyHash(nil, forHost: retiredID.uuidString)
+            store.setKeyHash(keyHash, forHost: keptID.uuidString)
+            store.setRegisteredToken(registeredToken, forKeyHash: keyHash)
+            store.setKinds(kinds, forKeyHash: keyHash)
+        }
+        if hostIcons.icon(for: keptID) == nil, let icon = hostIcons.icon(for: retiredID) { hostIcons.setIcon(icon, for: keptID) }
+        let keyFeature = AuthorizedKeyInstaller.feature.id
+        if hostConsent.isGranted(keyFeature, host: retiredID.uuidString) { hostConsent.grant(keyFeature, host: keptID.uuidString) }
     }
 
     /// 主機的分享連結(QR code 內容)。不含任何祕密。

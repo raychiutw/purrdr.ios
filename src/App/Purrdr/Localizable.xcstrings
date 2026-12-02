@@ -6793,6 +6793,17 @@
         }
       }
     },
+    "Keep Separate" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分開保留"
+          }
+        }
+      }
+    },
     "Key" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7416,6 +7427,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "兩邊都有有效訂閱的會員無法合併,請先取消其中一個。"
+          }
+        }
+      }
+    },
+    "Merge" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合併"
+          }
+        }
+      }
+    },
+    "Merge into one host?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要合併成同一台主機嗎？"
           }
         }
       }
@@ -17362,6 +17395,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "年"
+          }
+        }
+      }
+    },
+    "“%@” and “%@” look like the same computer. Merge them to use either connection from one host?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」和「%@」看起來是同一台電腦。要合併成一台主機，用兩種連線方式都能連嗎？"
           }
         }
       }

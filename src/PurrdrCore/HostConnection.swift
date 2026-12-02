@@ -26,6 +26,9 @@ public protocol HostConnection: Sendable {
     /// 主機上 Purrdr 主機服務的版本(畫面據此提示更新，#198);沒有主機服務的連線方式(SSH)是 `nil`。
     func hostServiceVersion() async throws -> String?
 
+    /// 主機服務的主機 ID(`welcome.host_id`,#780):app 用它認出同一台主機;舊版主機沒有就是 `nil`。
+    func hostServiceID() async throws -> String?
+
     /// 主機會不會在送出前比對 `SendExpectation`(#304)。`false` 時 herdr 請求不帶比對欄位(SSH 主機、舊版主機服務)。
     func checksSendExpectations() async -> Bool
 
@@ -150,6 +153,8 @@ extension HostConnection {
 
     public func hostServiceVersion() async throws -> String? { nil }
 
+    public func hostServiceID() async throws -> String? { nil }
+
     /// herdr 不認得比對欄位：SSH 主機的對象由送出前重讀的 snapshot 確認。
     public func checksSendExpectations() async -> Bool { false }
 }
@@ -170,6 +175,7 @@ extension ForwardingHostConnection {
     public func disconnect() async { await base.disconnect() }
     public func isReadOnlyDevice() async throws -> Bool { try await base.isReadOnlyDevice() }
     public func hostServiceVersion() async throws -> String? { try await base.hostServiceVersion() }
+    public func hostServiceID() async throws -> String? { try await base.hostServiceID() }
     public func checksSendExpectations() async -> Bool { await base.checksSendExpectations() }
     public func beginQuickDisconnectDetection() async { await base.beginQuickDisconnectDetection() }
     public func endQuickDisconnectDetection() async { await base.endQuickDisconnectDetection() }
