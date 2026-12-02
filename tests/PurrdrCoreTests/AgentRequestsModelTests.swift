@@ -548,11 +548,13 @@ struct AgentRequestsModelTests {
         let first = Self.question("q1")
         var second = Self.question("q2")
         second.sessionId = "abcdef0123456789"
-        let observing = await Self.startObserving(model, host: host, pending: [first, second, Self.permission("p1", pane: "w1:p6")])
+        let otherPane = Self.question("q3", pane: "w1:p7")
+        let observing = await Self.startObserving(model, host: host, pending: [first, second, otherPane, Self.permission("p1", pane: "w1:p6")])
 
         #expect(model.awaitingQuestionCard(forPane: "w1:p6")?.id == "q1")
         #expect(model.questionQueuePosition(ofRequest: "q1") == .init(index: 1, total: 2, source: "s"))
         #expect(model.questionQueuePosition(ofRequest: "q2") == .init(index: 2, total: 2, source: "abcdef01"))
+        #expect(model.questionQueuePosition(ofRequest: "q3") == .init(index: 1, total: 1, source: "s"))
         #expect(model.questionQueuePosition(ofRequest: "p1") == nil)
         #expect(model.questionQueuePosition(ofRequest: "nope") == nil)
 

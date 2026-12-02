@@ -86,6 +86,16 @@ struct AnswerKeysTests {
         #expect(AnswerKeys.keys(for: .option(try #require(single.chatOption)), agentKind: "claude") == nil)
     }
 
+    @Test("只有「Chat about this」的選單也算提問形狀(沒有勾選列與 Type something 時)")
+    func chatOptionAloneIsQuestionShaped() {
+        let chat = PromptOption(number: 2, label: PromptOption.chatAboutThisLabel)
+        let prompt = BlockedPrompt(kind: .menu, question: "Q", options: [PromptOption(number: 1, label: "Blue"), chat])
+
+        #expect(prompt.isQuestionShaped)
+        #expect(AnswerKeys.keys(for: .option(chat), agentKind: "claude") == nil)
+        #expect(AnswerKeys.keys(for: .option(prompt.options[0]), agentKind: "claude") == ["1"])
+    }
+
     @Test("提問形狀:ask-question、ask-single、多選是;權限、檢閱畫面不是", arguments: [
         ("claude-ask-question", true), ("claude-ask-single", true), ("claude-ask-multiselect", true),
         ("claude-bash", false), ("claude-ask-review", false),

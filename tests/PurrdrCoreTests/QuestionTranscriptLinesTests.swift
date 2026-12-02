@@ -47,6 +47,13 @@ struct QuestionTranscriptLinesTests {
         #expect(lines == [.init(question: "Which fruits?", outcome: .cancelled), .init(question: "Which drink?", outcome: .cancelled)])
     }
 
+    @Test("取消提問:結果只有「不想繼續」一句話也算取消")
+    func doesNotWantToProceedAloneIsCancelled() {
+        let lines = QuestionTranscriptLines.lines(for: Self.call(result: "The user doesn't want to proceed with this tool use."))
+
+        #expect(lines?.map(\.outcome) == [.cancelled, .cancelled])
+    }
+
     @Test("先討論:每題標先討論")
     func clarifyIsDiscussed() {
         let result = "The user wants to clarify these questions.\n    This means they may have additional information."
