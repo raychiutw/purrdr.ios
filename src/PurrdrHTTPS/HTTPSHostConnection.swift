@@ -401,7 +401,7 @@ public actor HTTPSHostConnection: HostConnection {
     }
 
     /// 連線結束：權杖被拒就記下(之後同一個權杖不再撥號)。
-    private func noteEnding(_ error: any Error, of ended: HostServiceSession) {
+    func noteEnding(_ error: any Error, of ended: HostServiceSession) {
         if let rejected = error as? HostServiceError, rejected.requiresPairing {
             rejection = RejectedToken(deviceToken: ended.deviceToken, error: rejected)
         }

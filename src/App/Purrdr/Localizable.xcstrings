@@ -1106,6 +1106,72 @@
         }
       }
     },
+    "Allow Once" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允許一次"
+          }
+        }
+      }
+    },
+    "Allow “%@”?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要允許「%@」嗎？"
+          }
+        }
+      }
+    },
+    "Already answered on the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已在主機上回答。"
+          }
+        }
+      }
+    },
+    "Always allow %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "永遠允許 %@"
+          }
+        }
+      }
+    },
+    "Answered." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已回答。"
+          }
+        }
+      }
+    },
+    "Approval" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "核准"
+          }
+        }
+      }
+    },
     "AWS key" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3773,6 +3839,17 @@
         }
       }
     },
+    "Couldn’t confirm the answer. Check the terminal." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法確認回答的結果，請到終端機確認。"
+          }
+        }
+      }
+    },
     "Couldn’t Finish" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4870,6 +4947,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Demo 模式"
+          }
+        }
+      }
+    },
+    "Deny" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拒絕"
           }
         }
       }
@@ -9279,6 +9367,17 @@
         }
       }
     },
+    "Option %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選項 %lld"
+          }
+        }
+      }
+    },
     "Optional" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12747,6 +12846,17 @@
         }
       }
     },
+    "Switch to %@ mode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切換為 %@ 模式"
+          }
+        }
+      }
+    },
     "Sync Hosts" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13163,6 +13273,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個訂閱已經屬於另一個會員。"
+          }
+        }
+      }
+    },
+    "The agent isn’t waiting for this anymore." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 已不再等這個回答。"
           }
         }
       }
@@ -15467,6 +15588,17 @@
         }
       }
     },
+    "Timed out. Answer on the screen below instead." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已逾時，請改用下方的畫面回答。"
+          }
+        }
+      }
+    },
     "To" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17528,6 +17660,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "現在看的是範例資料。結束前會先確認。"
+          }
+        }
+      }
+    },
+    "You’re offline. Reconnect to answer." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前離線，連上後才能回答。"
           }
         }
       }

@@ -38,8 +38,23 @@ public enum AgentRequestResolution: Sendable, Equatable {
     case gone
     case unconfirmed
 
-    /// 結束後要退回看畫面、送按鍵處理。
-    public var fallsBackToScreen: Bool { false }
+    /// 結束後要退回看畫面、送按鍵處理(已回答的不用)。
+    public var fallsBackToScreen: Bool {
+        switch self {
+        case .answered, .answeredOnTerminal: false
+        case .timedOut, .gone, .unconfirmed: true
+        }
+    }
+
+    init(outcome: HostServiceProtocol.AgentRequestOutcome) {
+        switch outcome {
+        case .answered: self = .answered
+        case .answeredOnTerminal: self = .answeredOnTerminal
+        case .timedOut: self = .timedOut
+        case .unconfirmed: self = .unconfirmed
+        case .gone, .unrecognized: self = .gone
+        }
+    }
 }
 
 /// 一張請求卡:請求本身與結束後的結果(還在等是 `nil`)。
@@ -58,22 +73,78 @@ public enum AgentRequestAvailability: Sendable, Equatable {
     /// 主機服務沒宣告 `agent_requests`:不顯示卡片。
     case unsupported
 
-    public static func resolve(features: [String]?, isReadOnly: Bool, isOnline: Bool) -> AgentRequestAvailability { .canAnswer }
+    /// 只看主機服務的能力、唯讀與連線,不看 Agent 種類。
+    public static func resolve(features: [String]?, isReadOnly: Bool, isOnline: Bool) -> AgentRequestAvailability {
+        guard features?.contains("agent_requests") == true else { return .unsupported }
+        if !isOnline { return .offline }
+        return isReadOnly ? .readOnly : .canAnswer
+    }
 }
 
 /// 一台主機目前的請求卡(純狀態)。
 public struct AgentRequestBoard: Sendable, Equatable {
     public private(set) var cards: [AgentRequestCard] = []
 
+    /// 已結束的卡最多留幾張(其餘最舊的丟掉)。
+    private static let resolvedLimit = 20
+
     public init() {}
 
-    public mutating func apply(_ update: AgentRequestUpdate) {}
+    public mutating func apply(_ update: AgentRequestUpdate) {
+        switch update {
+        case .snapshot(let pending):
+            let pendingIDs = Set(pending.map(\.agentRequestId))
+            for index in cards.indices where cards[index].isAwaiting && !pendingIDs.contains(cards[index].id) {
+                cards[index].resolution = .gone
+            }
+            for request in pending { open(request) }
+        case .opened(let request):
+            open(request)
+        case .closed(let id, let outcome):
+            guard let index = cards.firstIndex(where: { $0.id == id }) else { return }
+            cards[index].resolution = AgentRequestResolution(outcome: outcome)
+        }
+        trimResolved()
+    }
 
-    public mutating func markAnswered(_ id: String) {}
+    /// 這支裝置自己答了。主機之後的結束通知以主機為準。
+    public mutating func markAnswered(_ id: String) {
+        guard let index = cards.firstIndex(where: { $0.id == id }), cards[index].isAwaiting else { return }
+        cards[index].resolution = .answered
+    }
 
-    public mutating func dismiss(_ id: String) {}
+    public mutating func dismiss(_ id: String) {
+        cards.removeAll { $0.id == id }
+    }
 
-    public func card(forPane paneID: String) -> AgentRequestCard? { nil }
+    /// 這個 Pane 最新的一張卡。
+    public func card(forPane paneID: String) -> AgentRequestCard? {
+        cards.last { $0.request.paneId == paneID }
+    }
 
-    public func suppressesScreenPrompt(paneID: String) -> Bool { false }
+    /// 卡片還在等時,畫面讀出的核准提示不重複顯示;結束後(逾時)讓畫面接手。
+    public func suppressesScreenPrompt(paneID: String) -> Bool {
+        card(forPane: paneID)?.isAwaiting == true
+    }
+
+    private mutating func open(_ request: HostServiceProtocol.AgentRequest) {
+        if let index = cards.firstIndex(where: { $0.id == request.agentRequestId }) {
+            if cards[index].isAwaiting { cards[index].request = request }
+            return
+        }
+        // 同一個 Pane 有新請求,舊的已結束卡就沒必要留著。
+        cards.removeAll { $0.request.paneId == request.paneId && !$0.isAwaiting }
+        cards.append(AgentRequestCard(request: request, resolution: nil))
+    }
+
+    private mutating func trimResolved() {
+        let resolvedCount = cards.count { !$0.isAwaiting }
+        guard resolvedCount > Self.resolvedLimit else { return }
+        var toDrop = resolvedCount - Self.resolvedLimit
+        cards.removeAll { card in
+            guard toDrop > 0, !card.isAwaiting else { return false }
+            toDrop -= 1
+            return true
+        }
+    }
 }

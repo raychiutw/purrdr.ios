@@ -82,6 +82,7 @@ extension HostMember {
             // 模型目錄(#385):主機快取 → 公開目錄 → 內建對照表。
             modelCatalog: ModelCatalogResolver(host: SSHModelCatalogReader(channel: channel), publicCatalog: environment.publicModelCatalog),
             readOnlyDevice: state.readOnly)
+        model.agentRequests = agentRequests
         return model
     }
 
