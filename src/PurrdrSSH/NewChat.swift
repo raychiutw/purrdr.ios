@@ -13,6 +13,17 @@ public enum ClaudePermissionMode: String, CaseIterable, Sendable {
     case plan
     case auto
     case bypassPermissions
+
+    /// 開始前要使用者確認的種類(每次都問，不記住)。
+    public enum Confirmation: Sendable, Equatable {
+        /// 完全不再詢問。
+        case neverAsks
+        /// 由 Claude 的自動模式判斷要不要問。
+        case classifierDecides
+    }
+
+    /// 這個模式開始前要確認什麼;不需要確認時是 `nil`。
+    public var confirmation: Confirmation? { nil }
 }
 
 /// 新聊天放在哪裡(#537)。
