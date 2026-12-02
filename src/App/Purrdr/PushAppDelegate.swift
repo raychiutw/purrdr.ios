@@ -1,4 +1,5 @@
 import PurrdrFeatures
+import PurrdrNotificationContent
 import UIKit
 import UserNotifications
 
@@ -23,12 +24,15 @@ final class PushAppDelegate: NSObject, UIApplicationDelegate, UNUserNotification
         Self.platform.didFailToRegister(error)
     }
 
-    /// app 在前景時，新的「需要你」只出現在 Agent 列表，不跳系統通知(HIG 檢核清單)。
+    /// app 在前景時，新的「需要你」只出現在 Agent 列表，不跳系統通知(HIG 檢核清單);測試通知照常顯示(#815)。
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping @Sendable (UNNotificationPresentationOptions) -> Void
     ) {
-        completionHandler([])
+        switch PushForegroundPresentation(userInfo: notification.request.content.userInfo) {
+        case .hidden: completionHandler([])
+        case .bannerSoundList: completionHandler([.banner, .sound, .list])
+        }
     }
 
     /// 點通知：開該 Agent 的聊天。
