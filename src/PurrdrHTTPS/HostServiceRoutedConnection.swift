@@ -6,8 +6,18 @@ public struct HostServiceRoutedConnection: ForwardingHostConnection {
     public let base: any HostConnection
     private let service: any HostConnection
 
+    /// - Parameter service: 經 SSH 橋接連到主機服務的連線(撥號在第一次開終端機時)。
     public init(base: any HostConnection, service: any HostConnection) {
         self.base = base
         self.service = service
+    }
+
+    public func openPaneTerminal(target: String, columns: Int, rows: Int, takeover: Bool) async throws -> PaneTerminalConnection {
+        try await service.openPaneTerminal(target: target, columns: columns, rows: rows, takeover: takeover)
+    }
+
+    public func disconnect() async {
+        await service.disconnect()
+        await base.disconnect()
     }
 }

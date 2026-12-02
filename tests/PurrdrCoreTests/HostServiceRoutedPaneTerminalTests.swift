@@ -108,4 +108,24 @@ struct HostServiceRoutedPaneTerminalTests {
 
         #expect(events.last == .disconnected)
     }
+
+    @Test("主機服務沒裝、太舊或連不上：丟出錯誤，不退回 SSH 的終端機指令")
+    func missingHostServiceDoesNotFallBackToSSH() async throws {
+        let server = try await TestSSHServer.start { _ in .reply(stderr: "sh: purrdr-host-service: not found", exitCode: 127) }
+        defer { server.stop() }
+        let bridgeChannel = SSHHostChannel(endpoint: server.endpoint, hostKeyPin: server.fingerprint)
+        let shell = FakeHost()
+        let service = HTTPSHostConnection(
+            transport: SSHBridgeHostServiceTransport(execute: { try await bridgeChannel.execute($0) }), deviceToken: { "token-ok" })
+        let connection = HostServiceRoutedConnection(base: SSHHostConnection(channel: shell), service: service)
+
+        await #expect(throws: HostServiceBridgeError.notInstalled) {
+            _ = try await PaneTerminalClient(connection: connection).control(target: "w1:p1", columns: 40, rows: 12)
+        }
+        let shellExecutions = await shell.executions
+        await connection.disconnect()
+        await bridgeChannel.disconnect()
+
+        #expect(shellExecutions.isEmpty)
+    }
 }

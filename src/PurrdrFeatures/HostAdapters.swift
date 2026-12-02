@@ -176,12 +176,16 @@ enum ChannelCapabilities {
     @MainActor
     static func make(
         channel: any HostChannel, herdr: HerdrInstallation, files: (any HostFileFetching)? = nil, hostName: String?,
-        consent: any HostWriteConsentStore, timings: OperationTimingSink? = nil
+        consent: any HostWriteConsentStore, timings: OperationTimingSink? = nil,
+        hostServiceTerminal: (any HostConnection)? = nil
     ) -> HostCapabilities {
         let hostFiles = HostFiles.longRunning(channel: channel, diagnostics: DiagnosticLog.systemNotice(category: "host-files"))
-        let connection = SSHHostConnection(
+        let sshConnection = SSHHostConnection(
             channel: channel, herdr: herdr, followDiagnostics: DiagnosticLog.systemNotice(category: "transcript-follow"), timings: timings,
             opensViaFollowChannel: true)
+        // SSH 主機的 Pane 終端機走主機服務(#756);Demo 與還沒確認的主機沒有。
+        var connection: any HostConnection = sshConnection
+        if let hostServiceTerminal { connection = HostServiceRoutedConnection(base: sshConnection, service: hostServiceTerminal) }
         return HostCapabilities(
             connection: connection, channel: channel, hostFiles: hostFiles,
             files: files ?? SSHHostFileFetcher(channel: channel, diagnostics: DiagnosticLog.systemNotice(category: "host-file-fetch")),
@@ -221,9 +225,20 @@ final class SSHHostAdapter: HostAdapter {
 
     func capabilities(for configuration: HostConfiguration) -> HostCapabilities {
         guard let settings = configuration.ssh else { return Self.blocked(configuration, consent: environment.consent) }
+        let channel = channel(for: configuration, settings: settings)
         return ChannelCapabilities.make(
-            channel: channel(for: configuration, settings: settings), herdr: settings.herdr, hostName: configuration.name,
-            consent: environment.consent, timings: environment.operationTimings())
+            channel: channel, herdr: settings.herdr, hostName: configuration.name,
+            consent: environment.consent, timings: environment.operationTimings(),
+            hostServiceTerminal: hostServiceConnection(over: channel, hostID: configuration.id))
+    }
+
+    /// 經 SSH 橋接連到主機服務的連線;裝置權杖沒有就經 `ssh-pair` 換一個存起來(#756)。
+    private func hostServiceConnection(over channel: any HostChannel, hostID: UUID) -> any HostConnection {
+        let execute: SSHBridgeHostServiceTransport.Execute = { try await channel.execute($0) }
+        let token = SSHHostServiceDeviceToken(
+            host: hostID, store: environment.hostService.tokens, pairing: SSHHostServicePairing(execute: execute),
+            deviceName: environment.hostService.deviceName)
+        return HTTPSHostConnection(transport: SSHBridgeHostServiceTransport(execute: execute), deviceToken: { try await token.token() })
     }
 
     /// 還沒重新確認的主機(#572):不開任何連線。
