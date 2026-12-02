@@ -61,7 +61,7 @@ struct PendingPushRevocationTests {
         let service = service()
         pending().add(Self.hash)
 
-        await service.retryPendingRevocations()
+        await service.reconcile()
 
         #expect(pending().keyHashes == [Self.hash])
     }
@@ -75,7 +75,7 @@ struct PendingPushRevocationTests {
         pending().add(Self.hash)
         pending().add(Self.otherHash)
 
-        await service.retryPendingRevocations()
+        await service.reconcile()
 
         #expect(pending().keyHashes == [Self.hash])
     }

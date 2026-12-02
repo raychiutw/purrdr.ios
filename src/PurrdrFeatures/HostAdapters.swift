@@ -312,8 +312,11 @@ final class SSHHostAdapter: HostAdapter {
     }
 
     func disconnectors() -> [@Sendable () async -> Void] {
-        channels.values.map { channel in { await channel.disconnect() } }
-            + hostServiceConnections.values.map { connection in { await connection.disconnect() } }
+        let channelDisconnectors: [@Sendable () async -> Void] = channels.values.map { channel in { await channel.disconnect() } }
+        let serviceDisconnectors: [@Sendable () async -> Void] = hostServiceConnections.values.map { connection in
+            { await connection.disconnect() }
+        }
+        return channelDisconnectors + serviceDisconnectors
     }
 
     func prewarmers() -> [@Sendable () async -> Void] {
