@@ -75,6 +75,14 @@ struct HostOverviewView: View {
             if let usage {
                 HostUsageSection(model: usage.planUsage(overview.host, nil), refresh: usageRefresh)
                     .id(UsageSectionIdentity(host: overview.host, enabled: hosts.enabledAgents(on: overview.host)))
+                if hosts.hasAnyPlanUsageSource {
+                    Section {
+                        NavigationLink(value: HostRoute.allUsage) {
+                            HostRowLabel(title: "Usage on All Hosts")
+                        }
+                        .accessibilityIdentifier("hosts.allUsage")
+                    }
+                }
             }
         case .notifications:
             if HostAccountRequirement.needsSignIn(.notifications, phase: member.phase) || pushState != nil {

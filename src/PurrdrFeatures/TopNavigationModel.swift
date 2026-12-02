@@ -48,6 +48,8 @@ public final class TopNavigationModel {
     public var pendingHostImport: URL?
     /// 等著開編輯頁的主機(點了主機服務通知,#293)。主機 tab 出現時推入它的編輯器，之後清掉。
     public var pendingHostEditor: UUID?
+    /// 要開所有主機用量頁(點了方案用量通知或聊天面板的入口);主機 tab 開啟後清掉。
+    public var pendingAllUsage = false
     /// 等著開新增主機引導(Agent 列表沒有主機時的「新增主機」,#332)。主機 tab 出現時推入，之後清掉。
     public var pendingAddHost = false
 
@@ -262,6 +264,13 @@ public final class TopNavigationModel {
         sheet = nil
     }
 
+    /// 開所有主機用量頁:切到主機 tab。
+    public func openAllUsage() {
+        pendingAllUsage = true
+        tab = .hosts
+        sheet = nil
+    }
+
     /// 點了通知(#668):收起 sheet;聊天類通知(已開出聊天)一律切回聊天 tab,不論目前在哪個 tab;
     /// 主機服務通知開那台主機的編輯頁;每日上限通知開帳號頁(不換 tab);測試通知(`nil`)只收起 sheet、不換 tab。
     public func openPushDestination(_ destination: PushDestination?) {
@@ -273,6 +282,7 @@ public final class TopNavigationModel {
         case .hostEditor(let id): openHostEditor(id)
         case .accountNotifications: sheet = .member
         case .hostPage(let id): openHostEditor(id)
+        case .allUsage: openAllUsage()
         case nil: break
         }
     }
