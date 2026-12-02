@@ -7228,6 +7228,17 @@
         }
       }
     },
+    "Last updated %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最後更新 %@"
+          }
+        }
+      }
+    },
     "Latest Version" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11407,6 +11418,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "搜尋"
+          }
+        }
+      }
+    },
+    "Search Conversation" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜尋對話"
           }
         }
       }

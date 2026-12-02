@@ -95,6 +95,7 @@ public struct ConversationView: View {
             // 手機核准(#762):訂閱這台主機的 Agent 請求。
             .modifier(AgentRequestsRunning(requests: model.agentRequests))
             .modifier(ConversationAnnouncement(model: model))
+            .modifier(ConversationSearchField(model: model))
     }
 
     private var content: some View {

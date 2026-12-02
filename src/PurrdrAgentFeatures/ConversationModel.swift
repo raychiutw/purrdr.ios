@@ -80,6 +80,14 @@ public final class ConversationModel {
     public private(set) var items: [ConversationItem] = []
     /// 畫面上是快取的內容(離線)。
     public private(set) var isOffline = false
+    /// 離線時畫面上副本的最後更新時間(舊副本沒有時間就是 `nil`)。
+    public private(set) var offlineUpdatedAt: Date?
+    /// 搜尋的範圍:日誌或離線副本載入的訊息。
+    public private(set) var searchableMessages: [TranscriptMessage] = []
+    /// 搜尋欄的文字;空白時畫面不顯示搜尋結果。
+    public var searchQuery = ""
+    /// 目前搜尋文字的命中訊息(依對話順序)。
+    public var searchResults: [ConversationSearch.Match] { ConversationSearch.matches(query: searchQuery, in: searchableMessages) }
     public private(set) var banner: Banner?
     public private(set) var older: Older = .reachedStart
     /// 導覽列標題;永不顯示 `w1` 這類 id(R-V10)。
@@ -594,6 +602,8 @@ public final class ConversationModel {
     @ObservationIgnored private var pollDue: WakeSignal?
     /// 跟著主機事件日誌即時更新(#762);沒有日誌時是 `nil`。接手後時間軸以日誌為準。
     @ObservationIgnored private var journal: JournalLiveFeed?
+    /// 從手機上的對話副本讀(離線閱讀與搜尋,#781);沒有副本存放處時是 `nil`。
+    private let offlineConversation: (@Sendable () -> OfflineConversation?)?
     /// `run()` 期間對話紀錄追蹤的節奏(內部輪詢的連線方式用);不在 `run()` 裡時沒有，`poll()` 自己讀尾端。
     private var followPace: TranscriptFollowPace? {
         get { feed.followPace }
@@ -714,6 +724,8 @@ public final class ConversationModel {
         public var readLimits: @MainActor () -> TranscriptReadLimits
         /// 這台主機的事件日誌同步器(#762);沒有(舊主機、沒有主機服務)時聊天維持對話紀錄追蹤。
         public var journalSync: (@Sendable () async -> ConversationReplicaSync?)?
+        /// 讀這個聊天在手機上的對話副本(離線閱讀與搜尋,#781)。
+        public var offlineConversation: (@Sendable () -> OfflineConversation?)?
 
         public init(
             youShouldKnow: YouShouldKnowModel? = nil, agentFiles: AgentFileLoads? = nil,
@@ -722,8 +734,10 @@ public final class ConversationModel {
             onTranscriptSkips: (@Sendable (TranscriptDialect, TranscriptSkips) -> Void)? = nil,
             onPromptDelivered: (@MainActor () -> Void)? = nil, awayStart: (@MainActor () -> Date?)? = nil,
             operationTimings: OperationTimingSink? = nil, readLimits: @escaping @MainActor () -> TranscriptReadLimits = { .conservative },
-            diagnosticEvents: DiagnosticEvents? = nil, journalSync: (@Sendable () async -> ConversationReplicaSync?)? = nil
+            diagnosticEvents: DiagnosticEvents? = nil, journalSync: (@Sendable () async -> ConversationReplicaSync?)? = nil,
+            offlineConversation: (@Sendable () -> OfflineConversation?)? = nil
         ) {
+            self.offlineConversation = offlineConversation
             self.journalSync = journalSync
             self.diagnosticEvents = diagnosticEvents
             self.youShouldKnow = youShouldKnow
@@ -763,6 +777,7 @@ public final class ConversationModel {
         self.knownSessionID = knownSessionID
         self.knownTarget = knownTarget
         self.timings = links.operationTimings
+        offlineConversation = links.offlineConversation
         self.diagnosticEvents = links.diagnosticEvents
         self.clock = clock
         feed = TranscriptFeed(
@@ -1015,6 +1030,7 @@ public final class ConversationModel {
             }
         }
         isOffline = false
+        offlineUpdatedAt = nil
         if banner == .offline { banner = nil }
         // 重連後的 Agent 列表交給離線佇列比對、補送(#301;主機更新來源讀到的也會交給它)。
         offlineQueue?.receive(snapshot)
@@ -1145,6 +1161,7 @@ public final class ConversationModel {
     /// 日誌的新內容換成時間軸上的列:尾端新增就接在後面,更正與修剪整份換上(列身分不變)。
     private func applyJournal(_ update: ConversationLiveUpdate, isInitial: Bool) {
         feedRevision &+= 1
+        searchableMessages = update.messages
         if older != .reachedStart { older = .reachedStart }
         switch update.timelineInput(isInitial: isInitial) {
         case .append(let added): applyTimeline(timeline.append(added))
@@ -1282,8 +1299,26 @@ public final class ConversationModel {
         clearSuggestion()
         banner = .offline
         updateWorkingSince()
+        showReplicaWhileOffline()
         if items.isEmpty { _ = await feed.showCachedWhileOffline() }
         if phase == .loading { phase = .ready }
+    }
+
+    /// 離線:標示副本的最後更新時間;畫面空著時以副本的訊息當內容(#781)。
+    private func showReplicaWhileOffline() {
+        guard let offline = offlineConversation?() else { return }
+        offlineUpdatedAt = offline.updatedAt
+        guard !offline.messages.isEmpty else { return }
+        searchableMessages = offline.messages
+        guard items.isEmpty else { return }
+        feedRevision &+= 1
+        applyTimeline(timeline.replaceAll(offline.messages))
+    }
+
+    /// 開始搜尋:日誌還沒載入訊息時(例如剛開啟)先用副本。
+    public func prepareSearch() {
+        guard searchableMessages.isEmpty, let offline = offlineConversation?() else { return }
+        searchableMessages = offline.messages
     }
 
     // MARK: - 在場回報
