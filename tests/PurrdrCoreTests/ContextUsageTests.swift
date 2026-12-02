@@ -56,6 +56,6 @@ struct ContextUsageTests {
     }
 
     private static func assistant(cacheRead: Int) -> String {
-        #"{"type":"assistant","message":{"role":"assistant","model":"claude-opus-4-7","content":[{"type":"text","text":"ok"}],"usage":{"input_tokens":0,"cache_read_input_tokens":\#(cacheRead),"cache_creation_input_tokens":0}},"uuid":"a1"}"#
+        #"{"type":"assistant","message":{"role":"assistant","model":"claude-opus-4-5","content":[{"type":"text","text":"ok"}],"usage":{"input_tokens":0,"cache_read_input_tokens":\#(cacheRead),"cache_creation_input_tokens":0}},"uuid":"a1"}"#
     }
 }
