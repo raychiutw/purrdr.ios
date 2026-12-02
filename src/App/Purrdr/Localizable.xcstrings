@@ -1106,6 +1106,72 @@
         }
       }
     },
+    "Allow Once" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允許一次"
+          }
+        }
+      }
+    },
+    "Allow “%@”?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要允許「%@」嗎？"
+          }
+        }
+      }
+    },
+    "Already answered on the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已在主機上回答。"
+          }
+        }
+      }
+    },
+    "Always allow %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "永遠允許 %@"
+          }
+        }
+      }
+    },
+    "Answered." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已回答。"
+          }
+        }
+      }
+    },
+    "Approval" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "核准"
+          }
+        }
+      }
+    },
     "AWS key" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1487,6 +1553,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你在各台主機的 herdr 啟動的 Agent 會出現在這裡。"
+          }
+        }
+      }
+    },
+    "Agents working now: %lld. Updating restarts the host service and may interrupt them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agents working now: %lld. Updating restarts the host service and may interrupt them."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前有 %lld 個 Agent 正在工作。更新會重新啟動主機服務，可能中斷它們。"
           }
         }
       }
@@ -2849,13 +2932,13 @@
         }
       }
     },
-    "Checking This Computer…" : {
+    "Checking This Host…" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "正在檢查這台電腦…"
+            "value" : "正在檢查這台主機…"
           }
         }
       }
@@ -3773,6 +3856,17 @@
         }
       }
     },
+    "Couldn’t confirm the answer. Check the terminal." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法確認回答的結果，請到終端機確認。"
+          }
+        }
+      }
+    },
     "Couldn’t Finish" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3900,7 +3994,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "無法下載小幫手。請檢查這台電腦的網路連線。"
+            "value" : "無法下載小幫手。請檢查這台主機的網路連線。"
           }
         }
       }
@@ -4318,7 +4412,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "無法在這台電腦上儲存檔案。請檢查剩餘空間與權限。"
+            "value" : "無法在這台主機上儲存檔案。請檢查剩餘空間與權限。"
           }
         }
       }
@@ -4870,6 +4964,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Demo 模式"
+          }
+        }
+      }
+    },
+    "Deny" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拒絕"
           }
         }
       }
@@ -6810,7 +6915,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "登入這台電腦時會自己啟動。"
+            "value" : "登入這台主機時會自己啟動。"
           }
         }
       }
@@ -7019,7 +7124,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在這台電腦上保存一份只有你看得到的對話。"
+            "value" : "在這台主機上保存一份只有你看得到的對話。"
           }
         }
       }
@@ -8570,7 +8675,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台電腦沒有任何改動。Purrdr 需要小幫手才能連線。"
+            "value" : "這台主機沒有任何改動。Purrdr 需要小幫手才能連線。"
           }
         }
       }
@@ -9275,6 +9380,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "操作記錄"
+          }
+        }
+      }
+    },
+    "Option %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選項 %lld"
           }
         }
       }
@@ -10342,7 +10458,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Purrdr 會在這台電腦上設定："
+            "value" : "Purrdr 會在這台主機上設定："
           }
         }
       }
@@ -11548,13 +11664,13 @@
         }
       }
     },
-    "Set Up This Computer" : {
+    "Set Up This Host" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "設定這台電腦"
+            "value" : "設定這台主機"
           }
         }
       }
@@ -12357,7 +12473,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "設定這台電腦時發生問題。"
+            "value" : "設定這台主機時發生問題。"
           }
         }
       }
@@ -12743,6 +12859,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "支援"
+          }
+        }
+      }
+    },
+    "Switch to %@ mode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切換為 %@ 模式"
           }
         }
       }
@@ -13163,6 +13290,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個訂閱已經屬於另一個會員。"
+          }
+        }
+      }
+    },
+    "The agent isn’t waiting for this anymore." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 已不再等這個回答。"
           }
         }
       }
@@ -14405,7 +14543,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台電腦無法執行 Purrdr 小幫手。"
+            "value" : "這台主機無法執行 Purrdr 小幫手。"
           }
         }
       }
@@ -14427,7 +14565,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台電腦已準備好。"
+            "value" : "這台主機已準備好。"
           }
         }
       }
@@ -15463,6 +15601,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "波浪號"
+          }
+        }
+      }
+    },
+    "Timed out. Answer on the screen below instead." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已逾時，請改用下方的畫面回答。"
           }
         }
       }
@@ -17528,6 +17677,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "現在看的是範例資料。結束前會先確認。"
+          }
+        }
+      }
+    },
+    "You’re offline. Reconnect to answer." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前離線，連上後才能回答。"
           }
         }
       }

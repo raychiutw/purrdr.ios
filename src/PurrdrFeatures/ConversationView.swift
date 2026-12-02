@@ -92,6 +92,8 @@ public struct ConversationView: View {
                 guard scenePhase == .active else { return }
                 await model.sendWhenDone?.run()
             }
+            // 手機核准(#762):訂閱這台主機的 Agent 請求。
+            .modifier(AgentRequestsRunning(requests: model.agentRequests))
             .modifier(ConversationAnnouncement(model: model))
     }
 

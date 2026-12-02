@@ -59,7 +59,7 @@ struct AddHostGuideHostServiceTests {
 
     @Test("主機本來就有夠新的主機服務:直接可以完成")
     func existingHostServiceCompletes() async throws {
-        let required = HostServiceFeature.highestRequiredVersion
+        let required = HostServiceRequirement.minimumVersion
         let host = Host { _ in Answer(stdout: "installed: \(required)\n") }
         let (model, _) = try await Self.savedGuide(host: host)
 

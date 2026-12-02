@@ -1,0 +1,173 @@
+import PurrdrAgentFeatures
+import PurrdrCore
+import SwiftUI
+
+/// Agent 請求卡的共用外框(#762):權限核准卡與之後的提問卡(#807)都用它;標題在上,內容與動作由呼叫端放。
+struct AgentRequestCardFrame<Content: View>: View {
+    let title: String
+    let symbolName: String
+    let identifier: String
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label {
+                Text(verbatim: title)
+                    .font(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: symbolName)
+                    .foregroundStyle(AgentStatus.blocked.tone.style)
+            }
+            .accessibilityElement(children: .combine)
+            content
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .floatingGlass(in: RoundedRectangle(cornerRadius: NeedsYouCard.cornerRadius))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(identifier)
+    }
+}
+
+/// 請求卡上的一個動作(一列一個,和「需要你」卡的選項同尺寸)。
+struct AgentRequestActionRow: View {
+    let title: String
+    let isSending: Bool
+    let isDisabled: Bool
+    let identifier: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Text(verbatim: title)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                if isSending {
+                    ProgressView().controlSize(.small)
+                }
+            }
+            .foregroundStyle(Color.primary)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 11)
+            .frame(maxWidth: .infinity, minHeight: NeedsYouCard.optionHeight, alignment: .leading)
+            .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: NeedsYouCard.optionCornerRadius))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.pressableRow(cornerRadius: NeedsYouCard.optionCornerRadius))
+        .disabled(isDisabled)
+        .accessibilityValue(isSending ? Text("Sending") : Text(verbatim: ""))
+        .accessibilityIdentifier(identifier)
+    }
+}
+
+/// 一則說明文字(結束後的結果、離線提示)。
+private struct AgentRequestNote: View {
+    let text: String
+    let identifier: String
+
+    var body: some View {
+        Text(verbatim: text)
+            .font(.subheadline)
+            .foregroundStyle(.secondaryText)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier(identifier)
+    }
+}
+
+/// 手機核准卡:要批准的是什麼、允許一次、拒絕與 Claude 的選項。只看請求內容與能力,不看是哪種 Agent。
+struct PermissionApprovalCard: View {
+    let model: AgentRequestsModel
+    let card: AgentRequestCard
+    @State private var sendingChoice: PermissionChoice?
+
+    var body: some View {
+        if let permission = card.request.permission {
+            AgentRequestCardFrame(title: title(permission), symbolName: "exclamationmark.circle.fill", identifier: "approval.card") {
+                details(permission)
+                if card.isAwaiting {
+                    actions(permission)
+                } else if let resolution = card.resolution {
+                    AgentRequestNote(text: Self.text(for: resolution), identifier: "approval.resolution")
+                }
+            }
+        }
+    }
+
+    private func title(_ permission: HostServiceProtocol.PermissionContent) -> String {
+        guard card.isAwaiting else { return String(localized: "Approval") }
+        return String(localized: "Allow “\(permission.toolName)”?")
+    }
+
+    @ViewBuilder
+    private func details(_ permission: HostServiceProtocol.PermissionContent) -> some View {
+        let preview = ApprovalText.inputPreview(permission.toolInputJson)
+        if !preview.isEmpty {
+            ScrollView(.horizontal) {
+                Text(verbatim: preview)
+                    .font(.callout.monospaced())
+                    .fixedSize()
+                    .textSelection(.enabled)
+                    .padding(8)
+            }
+            .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 8))
+            .accessibilityIdentifier("approval.input")
+        }
+    }
+
+    @ViewBuilder
+    private func actions(_ permission: HostServiceProtocol.PermissionContent) -> some View {
+        let availability = model.availability
+        switch availability {
+        case .offline:
+            AgentRequestNote(text: String(localized: "You’re offline. Reconnect to answer."), identifier: "approval.offline")
+        case .readOnly, .unsupported:
+            // 唯讀的說明只在頂部橫幅(同一資訊只出現一處);沒有答的動作。
+            EmptyView()
+        case .canAnswer:
+            VStack(spacing: NeedsYouCard.optionSpacing) {
+                row(String(localized: "Allow Once"), choice: .allowOnce, identifier: "approval.allowOnce")
+                row(String(localized: "Deny"), choice: .deny, identifier: "approval.deny")
+                ForEach(permission.options, id: \.index) { option in
+                    row(ApprovalText.optionTitle(option), choice: .option(option.index), identifier: "approval.option.\(option.index)")
+                }
+            }
+        }
+    }
+
+    private func row(_ title: String, choice: PermissionChoice, identifier: String) -> some View {
+        AgentRequestActionRow(title: title, isSending: sendingChoice == choice, isDisabled: sendingChoice != nil, identifier: identifier) {
+            Task {
+                sendingChoice = choice
+                _ = await model.answer(choice, forPane: card.request.paneId)
+                sendingChoice = nil
+            }
+        }
+    }
+
+    /// 結束後的說明。逾時、不再等與無法確認時請使用者看畫面或終端機(不自動重送)。
+    static func text(for resolution: AgentRequestResolution) -> String {
+        switch resolution {
+        case .answered: String(localized: "Answered.")
+        case .answeredOnTerminal: String(localized: "Already answered on the host.")
+        case .timedOut: String(localized: "Timed out. Answer on the screen below instead.")
+        case .gone: String(localized: "The agent isn’t waiting for this anymore.")
+        case .unconfirmed: String(localized: "Couldn’t confirm the answer. Check the terminal.")
+        }
+    }
+}
+
+/// 前景時訂閱這台主機的 Agent 請求(`run` 本身防重複:同一台主機只有一條訂閱)。
+struct AgentRequestsRunning: ViewModifier {
+    let requests: AgentRequestsModel?
+    @Environment(\.scenePhase) private var scenePhase
+
+    func body(content: Content) -> some View {
+        content.task(id: scenePhase == .active) {
+            guard scenePhase == .active else { return }
+            await requests?.run()
+        }
+    }
+}

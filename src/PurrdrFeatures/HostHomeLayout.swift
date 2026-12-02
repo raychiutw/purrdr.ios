@@ -35,6 +35,12 @@ enum HostAccountRequirement {
 }
 
 enum HostHomeLayout {
+    /// 確定主機服務太舊(不含讀不到):舊主機各問一次的自動詢問只在這時觸發(#779)。
+    static func needsHostServiceUpgrade(content: HostServiceStatusModel.Content) -> Bool {
+        if case .needsNewerHostService = content { return true }
+        return false
+    }
+
     /// 「安裝或更新主機服務」入口(#778):有安裝器(SSH 主機)且主機服務太舊或讀不到時才有。
     static func offersHostServiceInstall(content: HostServiceStatusModel.Content, hasInstaller: Bool) -> Bool {
         guard hasInstaller else { return false }

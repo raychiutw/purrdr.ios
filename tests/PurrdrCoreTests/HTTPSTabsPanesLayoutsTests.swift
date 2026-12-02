@@ -66,9 +66,4 @@ struct HTTPSTabsPanesLayoutsTests {
         #expect(snapshot.panes.isEmpty)
         #expect(snapshot.layouts == nil)
     }
-
-    @Test("Tab 版面功能的門檻是主機服務 0.17.0")
-    func featureGate() {
-        #expect(HostServiceFeature.agentsListLayout.minimumVersion == HostServiceVersion(0, 17, 0))
-    }
 }

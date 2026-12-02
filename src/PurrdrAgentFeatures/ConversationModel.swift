@@ -511,6 +511,12 @@ public final class ConversationModel {
     }
 
     public let paneID: String
+    /// 這台主機的 Agent 請求(手機核准,#762);沒有主機服務的連線方式是 `nil`。建立後由主機成員交進來。
+    @ObservationIgnored public var agentRequests: AgentRequestsModel?
+    /// 這個聊天(Pane)等待中或剛結束的核准卡。
+    public var approvalCard: AgentRequestCard? { agentRequests?.card(forPane: paneID) }
+    /// 核准卡還在等時,畫面讀出的核准提示隱藏(同一件事不出兩張卡)。
+    public var hidesScreenPrompt: Bool { agentRequests?.suppressesScreenPrompt(paneID: paneID) == true }
     /// 不是選取中主機時的主機名(標題列第一段);選取中主機為 `nil`。每次算標題列時才問，
     /// 換選取中主機或主機改名後，已開啟的聊天也跟著更新(#31)。
     private let hostName: @MainActor () -> String?

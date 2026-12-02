@@ -50,11 +50,11 @@ extension PushKindCatalog {
                 PushKindDefinition(
                     kind: .stuck, name: text(String(localized: "May Be Stuck")),
                     description: text(String(localized: "An agent seems to have stopped making progress.")),
-                    defaultOn: false, transports: [.https], minServiceVersion: HostServiceFeature.agentObserver.minimumVersion, order: 30),
+                    defaultOn: false, transports: [.https], minServiceVersion: HostServiceRequirement.minimumVersion, order: 30),
                 PushKindDefinition(
                     kind: .reminder, name: text(String(localized: "Still Waiting for You")),
                     description: text(String(localized: "A reminder when an agent has been waiting for you for a while.")),
-                    defaultOn: false, transports: [.https], minServiceVersion: HostServiceFeature.agentObserver.minimumVersion, order: 40),
+                    defaultOn: false, transports: [.https], minServiceVersion: HostServiceRequirement.minimumVersion, order: 40),
                 PushKindDefinition(
                     kind: .hostService, name: text(String(localized: "Host Service")),
                     description: text(String(localized: "Updates to the host service on this host.")),

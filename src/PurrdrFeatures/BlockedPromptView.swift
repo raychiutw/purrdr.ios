@@ -12,7 +12,11 @@ struct BlockedPromptView: View {
             if let answered = model.lastAnswer {
                 AnsweredPromptView(answered: answered)
             }
-            if model.prompt != nil {
+            // 手機核准卡(#762):主機服務推來的請求;卡片還在等時,畫面讀出的核准提示不重複顯示。
+            if let requests = model.agentRequests, let card = model.approvalCard {
+                PermissionApprovalCard(model: requests, card: card)
+            }
+            if model.prompt != nil, !model.hidesScreenPrompt {
                 NeedsYouCard(model: model)
             }
         }
