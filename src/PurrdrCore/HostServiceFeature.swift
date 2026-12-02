@@ -53,6 +53,8 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case agentsListLayout
     /// Claude 的 slash 清單 `slash.list`(raychiutw/purrdr.host#106,0.17.0;使用者層與 plugin,不含內建與專案層)。
     case slashList
+    /// 方案用量走 API(raychiutw/purrdr.host#141、#142,ADR-0023):`usage.claude`／`usage.codex` 的 `refresh`、帳號與 `stale`,以及 `usage.antigravity`;Claude 不再需要安裝包裝。
+    case planUsageAPI
 
     /// 有這個功能的第一個主機服務版本。
     public var minimumVersion: HostServiceVersion {
@@ -82,6 +84,7 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
         case .tabClose: HostServiceVersion(0, 15, 0)
         case .agentsListLayout: HostServiceVersion(0, 17, 0)
         case .slashList: HostServiceVersion(0, 17, 0)
+        case .planUsageAPI: HostServiceVersion(0, 19, 0)
         }
     }
 

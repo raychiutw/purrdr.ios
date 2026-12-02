@@ -129,15 +129,16 @@ package struct AgentHostCapabilities: Equatable, Sendable {
     private static func hostCapabilities(_ agent: AgentID, overSSH: Bool) -> AgentHostCapabilities {
         switch agent {
         case .claude:
+            // Claude 的方案用量:HTTPS 走 API(不改設定,ADR-0023),SSH 仍裝包裝。
             return AgentHostCapabilities(
-                planUsage: true, planUsageWritesHost: true, sessionStatus: true, slashDiscovery: true, launcher: false)
+                planUsage: true, planUsageWritesHost: overSSH, sessionStatus: true, slashDiscovery: true, launcher: false)
         case .codex:
             return AgentHostCapabilities(
                 planUsage: true, planUsageWritesHost: false, sessionStatus: false, slashDiscovery: false, launcher: overSSH)
         case .agy:
-            // Antigravity 的 statusline 包裝只有 SSH(#448)。
+            // Antigravity 的額度讀 statusline 包裝:SSH 自己裝,HTTPS 由主機服務 0.19.0 起代裝(ADR-0023);session 狀態只有 SSH。
             return AgentHostCapabilities(
-                planUsage: overSSH, planUsageWritesHost: overSSH, sessionStatus: overSSH, slashDiscovery: false, launcher: false)
+                planUsage: true, planUsageWritesHost: true, sessionStatus: overSSH, slashDiscovery: false, launcher: false)
         default:
             return .none
         }

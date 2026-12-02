@@ -160,6 +160,17 @@
         }
       }
     },
+    "%@ tokens used" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已用 %@ Token"
+          }
+        }
+      }
+    },
     "%@ was added." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2860,6 +2871,17 @@
         }
       }
     },
+    "Claude Code couldn’t get plan usage: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code 查不到方案用量：%@"
+          }
+        }
+      }
+    },
     "Claude Code hasn’t reported plan usage yet" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2878,6 +2900,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機還沒設定 Claude Code。請先在那台主機設定。"
+          }
+        }
+      }
+    },
+    "Claude Code isn’t signed in with a Claude plan on this host, so there’s no plan usage to show." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機上的 Claude Code 沒有用 Claude 方案登入，所以沒有方案用量可以顯示。"
           }
         }
       }
@@ -4132,6 +4165,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法讀取這台主機的狀態。"
+          }
+        }
+      }
+    },
+    "Couldn’t refresh just now. Showing the last result." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剛剛沒有更新成功，顯示的是上一次的結果。"
           }
         }
       }
@@ -10646,6 +10690,17 @@
         }
       }
     },
+    "Reset" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已重置"
+          }
+        }
+      }
+    },
     "Reset Statistics" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13772,6 +13827,17 @@
         }
       }
     },
+    "This host can’t find Claude Code. Install Claude Code there first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機找不到 Claude Code。請先在那台主機安裝。"
+          }
+        }
+      }
+    },
     "This Host’s Identity Changed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15749,6 +15815,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請更新主機服務"
+          }
+        }
+      }
+    },
+    "Update the host service on this host to see Claude plan usage. The update also puts back any Claude Code settings an older Purrdr changed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請更新這台主機上的主機服務，才看得到 Claude 方案用量。更新也會把舊版 Purrdr 改過的 Claude Code 設定還原。"
           }
         }
       }
