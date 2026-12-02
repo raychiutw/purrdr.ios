@@ -20,10 +20,38 @@ public enum ReplicaSyncError: Error, Equatable {
 
 /// 斷線回來只補差異:用副本的位置續讀,對不上就丟掉重抓。
 public struct ConversationReplicaSync: Sendable {
-    public init(reader: any JournalReading, store: any ConversationReplicaStore, scope: String, hostId: String) {}
+    private let reader: any JournalReading
+    private let store: any ConversationReplicaStore
+    private let scope: String
+    private let hostId: String
+
+    public init(reader: any JournalReading, store: any ConversationReplicaStore, scope: String, hostId: String) {
+        self.reader = reader
+        self.store = store
+        self.scope = scope
+        self.hostId = hostId
+    }
 
     @discardableResult
     public func sync(path: String, chatKey: String) async throws -> ConversationReplica {
-        throw ReplicaSyncError.inconsistent
+        var replica = store.load(scope: scope, chatKey: chatKey)
+        if let stored = replica, stored.hostId != hostId {
+            replica = nil
+        }
+        var hasRefetched = false
+        while true {
+            let result = try await reader.readJournal(path: path, position: replica?.position)
+            switch ConversationReplica.merge(replica, with: result, connectedHostId: hostId) {
+            case .updated(let merged, _):
+                replica = merged
+                store.save(merged, scope: scope, chatKey: chatKey)
+                if !result.more { return merged }
+            case .refetch:
+                store.remove(scope: scope, chatKey: chatKey)
+                guard !hasRefetched else { throw ReplicaSyncError.inconsistent }
+                hasRefetched = true
+                replica = nil
+            }
+        }
     }
 }
