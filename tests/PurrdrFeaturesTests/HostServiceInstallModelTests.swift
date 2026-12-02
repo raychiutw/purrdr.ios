@@ -47,7 +47,7 @@ struct HostServiceInstallModelTests {
         func close() async {}
     }
 
-    static let installSucceeded = "{\"ok\":true,\"https_address\":null,\"warnings\":[],\"bridge_executable\":\"/bin/x\"}\n"
+    nonisolated static let installSucceeded = "{\"ok\":true,\"https_address\":null,\"warnings\":[],\"bridge_executable\":\"/bin/x\"}\n"
 
     static func model(_ host: Host) -> HostServiceInstallModel {
         HostServiceInstallModel(installer: HostServiceInstaller(execute: { host.execute($0) }))
@@ -141,5 +141,19 @@ struct HostServiceInstallModelTests {
 
         #expect(model.phase == .removed)
         #expect(host.commands == [HostServiceCommand.uninstall])
+    }
+
+    @Test("主機服務太舊:不退回舊腳本,到同意畫面更新;夠新就不問")
+    func tooOldGoesToConsent() async {
+        let host = Host { _ in Answer(stdout: "installed: 0.10.0\n") }
+        let model = Self.model(host)
+
+        await model.check(minimum: HostServiceVersion(0, 19, 0))
+        #expect(model.phase == .needsConsent)
+        #expect(model.isUpdate)
+
+        await model.check(minimum: HostServiceVersion(0, 10, 0))
+        #expect(model.phase == .alreadyInstalled(version: "0.10.0"))
+        #expect(!model.isUpdate)
     }
 }

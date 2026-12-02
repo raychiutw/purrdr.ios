@@ -27,6 +27,8 @@ public final class HostServiceInstallModel {
     /// 同意畫面逐項列出的改動。
     public let changes = HostServiceInstallChange.allCases
     public private(set) var phase: Phase = .checking
+    /// 同意畫面是更新(主機服務已裝但太舊):重跑同一個安裝就是更新,已配對的裝置保留。
+    public private(set) var isUpdate = false
 
     @ObservationIgnored private let installer: HostServiceInstaller
 
@@ -34,12 +36,21 @@ public final class HostServiceInstallModel {
         self.installer = installer
     }
 
-    /// 檢查主機有沒有主機服務。失敗(連不上、逾時)停在 `.failed`,可再呼叫一次重試。
-    public func check() async {
+    /// 檢查主機有沒有主機服務。沒裝、或比 `minimum` 舊(版本看不懂也算)就到同意畫面,不退回舊的 SSH 腳本(#752)。
+    /// 失敗(連不上、逾時)停在 `.failed`,可再呼叫一次重試。
+    public func check(minimum: HostServiceVersion? = nil) async {
         phase = .checking
+        isUpdate = false
         do {
             switch try await installer.check() {
-            case .installed(let version): phase = .alreadyInstalled(version: version)
+            case .installed(let version):
+                let installedVersion = version.flatMap { HostServiceVersion($0) }
+                if let minimum, installedVersion.map({ $0 < minimum }) ?? true {
+                    isUpdate = true
+                    phase = .needsConsent
+                } else {
+                    phase = .alreadyInstalled(version: version)
+                }
             case .notInstalled: phase = .needsConsent
             }
         } catch {
