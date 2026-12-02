@@ -52,12 +52,15 @@ public struct DemoCompanionHost: Sendable {
     public var name: String
     public var icon: HostIcon
     public var channel: any HostChannel
+    /// 說主機服務協定的傳輸(#775);`nil` 時只走通道。
+    public var hostService: (any HostServiceTransport)?
 
-    public init(id: UUID, name: String, icon: HostIcon, channel: any HostChannel) {
+    public init(id: UUID, name: String, icon: HostIcon, channel: any HostChannel, hostService: (any HostServiceTransport)? = nil) {
         self.id = id
         self.name = name
         self.icon = icon
         self.channel = channel
+        self.hostService = hostService
     }
 }
 
@@ -1130,7 +1133,7 @@ public final class HostsModel {
     private func makeMemberConnections(_ host: HostSelection) -> HostMember {
         if case .host(let id) = host, let companion = companion(id) {
             return HostMember(
-                host: host, hostID: Self.demoID, capabilities: connections.demo.companionCapabilities(channel: companion.channel),
+                host: host, hostID: Self.demoID, capabilities: connections.demo.companionCapabilities(channel: companion.channel, hostService: companion.hostService),
                 preferences: preferences.store(for: host), push: pushService, environment: memberEnvironment)
         }
         let configuration: HostConfiguration? = switch host {

@@ -506,21 +506,27 @@ final class DemoHostAdapter {
         }
         let connection = hostServiceConnection ?? HTTPSHostConnection(transport: hostServiceTransport, deviceToken: { "demo-device-token" })
         hostServiceConnection = connection
-        // 列表、事件、聊天、Pane 終端機、取檔與 git 經主機服務協定;上傳與主題仍走 Demo 通道。
-        let hostFiles = HostFiles.longRunning(channel: demoChannel, diagnostics: DiagnosticLog.systemNotice(category: "host-files"))
-        let backed = HostServiceBackedCapabilities(
-            files: connection, uploads: SSHHostUploader(channel: demoChannel), git: connection,
-            theme: HostThemeHost(channel: demoChannel, files: hostFiles))
-        return ChannelCapabilities.make(
-            channel: demoChannel, herdr: HerdrInstallation(), hostName: nil, consent: consent,
-            routing: { ChatRoutedHostConnection(base: ServiceRoutedHostConnection(legacy: $0, hostService: connection), chat: connection) },
-            hostService: backed
-        ).markingDemo()
+        return viaHostService(channel: demoChannel, connection: connection)
     }
 
-    /// 示範主機(Studio Mac、Build Box):各自的通道。
-    func companionCapabilities(channel: any HostChannel) -> HostCapabilities {
-        ChannelCapabilities.make(channel: channel, herdr: HerdrInstallation(), hostName: nil, consent: consent).markingDemo()
+    /// 示範主機(Studio Mac、Build Box):各自的通道;有主機服務傳輸時一樣經協定。
+    func companionCapabilities(channel: any HostChannel, hostService: (any HostServiceTransport)? = nil) -> HostCapabilities {
+        guard let hostService else {
+            return ChannelCapabilities.make(channel: channel, herdr: HerdrInstallation(), hostName: nil, consent: consent).markingDemo()
+        }
+        return viaHostService(channel: channel, connection: HTTPSHostConnection(transport: hostService, deviceToken: { "demo-device-token" }))
+    }
+
+    /// 列表、事件、聊天、Pane 終端機、取檔、上傳、git、主題與 session 狀態都經主機服務協定(#775);通道只留登入 Shell 等 SSH 專屬功能。
+    private func viaHostService(channel: any HostChannel, connection: HTTPSHostConnection) -> HostCapabilities {
+        let backed = HostServiceBackedCapabilities(
+            files: connection, uploads: connection, git: connection, theme: HostServiceTheme(connection: connection))
+        var capabilities = ChannelCapabilities.make(
+            channel: channel, herdr: HerdrInstallation(), hostName: nil, consent: consent,
+            routing: { ChatRoutedHostConnection(base: ServiceRoutedHostConnection(legacy: $0, hostService: connection), chat: connection) },
+            hostService: backed, hostServiceConnection: connection)
+        capabilities.sessionStatus = connection
+        return capabilities.markingDemo()
     }
 }
 
@@ -529,7 +535,7 @@ extension HostCapabilities {
     fileprivate func markingDemo() -> HostCapabilities {
         var copy = self
         copy.sendWhenDone = .unavailable(.demoHost)
-        copy.hostServiceConnection = .unavailable(.demoHost)
+        if case .unavailable = copy.hostServiceConnection { copy.hostServiceConnection = .unavailable(.demoHost) }
         return copy
     }
 }

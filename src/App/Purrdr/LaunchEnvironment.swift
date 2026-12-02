@@ -80,10 +80,12 @@ struct LaunchEnvironment {
 enum DemoCompanions {
     static func make(_ demo: DemoHost) -> [DemoCompanionHost] {
         [
-            DemoCompanionHost(id: UUID(uuidString: "DE300000-0000-4000-8000-000000000001")!, name: "Studio Mac", icon: .macMini, channel: demo),
+            DemoCompanionHost(
+                id: UUID(uuidString: "DE300000-0000-4000-8000-000000000001")!, name: "Studio Mac", icon: .macMini, channel: demo,
+                hostService: DemoHostServiceTransport(host: demo)),
             DemoCompanionHost(
                 id: UUID(uuidString: "DE300000-0000-4000-8000-000000000002")!, name: "Build Box", icon: .rack,
-                channel: DemoUnreachableChannel()),
+                channel: DemoUnreachableChannel(), hostService: DemoUnreachableHostServiceTransport()),
         ]
     }
 }

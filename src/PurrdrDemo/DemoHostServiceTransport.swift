@@ -32,7 +32,15 @@ actor DemoHostServiceSession: WebSocketSession {
     private var eventStreams: [String: EventStream] = [:]
     private var transcriptFollows: [String: Task<Void, Never>] = [:]
     private var terminals: [String: Terminal] = [:]
+    private var uploads: [String: Upload] = [:]
     private var isClosed = false
+
+    /// 進行中的上傳(內容不保存，收滿才回路徑)。
+    private struct Upload {
+        var size: Int
+        var fileExtension: String?
+        var received: Int
+    }
 
     /// 開著的事件訂閱:herdr 的訂閱通道與轉送它的工作。
     private struct EventStream {
@@ -153,6 +161,77 @@ actor DemoHostServiceSession: WebSocketSession {
             gitStatus(request)
         case .gitDiff(let request):
             gitDiff(request)
+        case .usageClaude(let request):
+            await serve(request.requestId) {
+                .usageClaudeResult(.init(
+                    requestId: request.requestId, installed: true, capturedAt: Self.timestamp(-60),
+                    periods: [.init(kind: .fiveHour, usedPercentage: 38, resetsAt: Self.timestamp(2 * 3600 + 13 * 60)),
+                              .init(kind: .week, usedPercentage: 61, resetsAt: Self.timestamp(3 * 86400))]))
+            }
+        case .usageCodex(let request):
+            await serve(request.requestId) {
+                .usageCodexResult(.init(
+                    requestId: request.requestId, capturedAt: Self.timestamp(-60),
+                    periods: [.init(kind: .fiveHour, usedPercentage: 24, resetsAt: Self.timestamp(3 * 3600 + 40 * 60)),
+                              .init(kind: .week, usedPercentage: 47, resetsAt: Self.timestamp(5 * 86400))]))
+            }
+        case .usageAntigravity(let request):
+            await serve(request.requestId) {
+                let isInstalled = await host.protocolState.antigravityUsageInstalled
+                return .usageAntigravityResult(.init(
+                    requestId: request.requestId, wrapperActive: isInstalled, antigravityFound: true,
+                    capturedAt: isInstalled ? Self.timestamp(-60) : nil, periods: isInstalled ? Self.antigravityPeriods : [],
+                    model: isInstalled ? "Gemini 4 Neon (Medium)" : nil))
+            }
+        case .antigravityUsageStatus(let request):
+            await serve(request.requestId) {
+                let isInstalled = await host.protocolState.antigravityUsageInstalled
+                return .antigravityUsageStatusResult(.init(
+                    requestId: request.requestId, wrapperActive: isInstalled, antigravityFound: true, supported: true))
+            }
+        case .antigravityUsageInstall(let request):
+            await serve(request.requestId) {
+                await host.updateProtocolState { $0.antigravityUsageInstalled = true }
+                return .antigravityUsageInstallResult(.init(
+                    requestId: request.requestId, wrapperActive: true, antigravityFound: true, supported: true))
+            }
+        case .antigravityUsageRemove(let request):
+            await serve(request.requestId) {
+                await host.updateProtocolState { $0.antigravityUsageInstalled = false }
+                return .antigravityUsageRemoveResult(.init(
+                    requestId: request.requestId, wrapperActive: false, antigravityFound: true, supported: true))
+            }
+        case .usageSessionContext(let request):
+            await serve(request.requestId) {
+                await host.waitForUsageReadIfDelayed()
+                return .usageSessionContextResult(.init(requestId: request.requestId, sessions: []))
+            }
+        case .herdrThemeRead(let request):
+            await serve(request.requestId) {
+                let isUnchanged = request.knownVersion == Self.themeVersion
+                return .herdrThemeReadResult(.init(
+                    requestId: request.requestId, state: .theme, unchanged: isUnchanged, version: Self.themeVersion,
+                    toml: isUnchanged ? nil : DemoFiles.sampleHerdrConfig))
+            }
+        case .themeReferenceStatus(let request):
+            await serve(request.requestId) {
+                let isInstalled = await host.protocolState.themeReferenceInstalled
+                return .themeReferenceStatusResult(.init(requestId: request.requestId, installed: isInstalled))
+            }
+        case .themeReferenceInstall(let request):
+            await serve(request.requestId) {
+                await host.updateProtocolState { $0.themeReferenceInstalled = true }
+                return .themeReferenceInstallResult(.init(requestId: request.requestId, installed: true))
+            }
+        case .themeReferenceRemove(let request):
+            await serve(request.requestId) {
+                await host.updateProtocolState { $0.themeReferenceInstalled = false }
+                return .themeReferenceRemoveResult(.init(requestId: request.requestId, installed: false))
+            }
+        case .fileUploadStart(let request):
+            await startUpload(request)
+        case .fileUploadChunk(let request):
+            await receiveUploadChunk(request)
         default:
             replyUnsupported(requestID: Self.requestID(of: message))
         }
@@ -162,7 +241,7 @@ actor DemoHostServiceSession: WebSocketSession {
         HostServiceProtocol.Welcome(
             requestId: hello.requestId, protocolVersion: HostServiceProtocol.version, hostServiceVersion: hostServiceVersion,
             herdr: .init(version: "0.9.5", protocol: 22, capabilities: []), readOnly: false, homeDirectory: homeDirectory,
-            hostId: "demo-host", features: [])
+            hostId: "demo-host", features: ["herdr_theme"])
     }
 
     /// 對 `DemoHost` 的 herdr 通道送一個請求，結果交給 `makeReply`;herdr 回錯誤時照實轉成協定錯誤。
@@ -558,6 +637,59 @@ actor DemoHostServiceSession: WebSocketSession {
             .filter { request.path == nil || $0.path == request.path }
             .map { HostServiceProtocol.GitFileDiff(path: $0.path, change: $0.kind, diff: DemoGitChanges.diffs[$0.path] ?? "") }
         reply(.gitDiffResult(.init(requestId: request.requestId, files: files, truncated: false)))
+    }
+
+    // MARK: - 用量、主題、上傳
+
+    private static let themeVersion = "demo-theme-1"
+
+    private static let antigravityPeriods: [HostServiceProtocol.AntigravityUsagePeriod] = [
+        .init(group: .gemini, kind: .fiveHour, usedPercentage: 9, resetsAt: timestamp(2 * 3600 + 13 * 60)),
+        .init(group: .gemini, kind: .week, usedPercentage: 3, resetsAt: timestamp(4 * 86400)),
+        .init(group: .thirdParty, kind: .fiveHour, usedPercentage: 40, resetsAt: timestamp(3 * 3600)),
+        .init(group: .thirdParty, kind: .week, usedPercentage: 62, resetsAt: timestamp(2 * 86400)),
+    ]
+
+    private static func timestamp(_ offsetSeconds: Int) -> String {
+        Date(timeIntervalSinceNow: TimeInterval(offsetSeconds)).formatted(.iso8601)
+    }
+
+    /// 先確認連得到主機，再回 `makeReply` 的結果。
+    private func serve(_ requestID: String, _ makeReply: () async throws -> HostServiceProtocol.ServerMessage) async {
+        do {
+            try await host.ensureReachable()
+            reply(try await makeReply())
+        } catch {
+            await fail(requestID, error)
+        }
+    }
+
+    private func startUpload(_ request: HostServiceProtocol.FileUploadStart) async {
+        await serve(request.requestId) {
+            await host.updateProtocolState { $0.uploads += 1 }
+            let uploadID = "demo-upload-\(await host.protocolState.uploads)"
+            uploads[uploadID] = Upload(size: request.size, fileExtension: request.extension, received: 0)
+            return .fileUploadStartResult(.init(requestId: request.requestId, uploadId: uploadID))
+        }
+    }
+
+    private func receiveUploadChunk(_ request: HostServiceProtocol.FileUploadChunk) async {
+        await serve(request.requestId) {
+            guard var upload = uploads[request.uploadId], upload.received == request.offset,
+                  let chunk = Data(base64Encoded: request.bytes) else {
+                return .errorMessage(.init(requestId: request.requestId, code: .invalidMessage, message: "invalid upload chunk"))
+            }
+            upload.received += chunk.count
+            uploads[request.uploadId] = upload
+            guard upload.received == upload.size else {
+                return .fileUploadChunkResult(.init(requestId: request.requestId, uploadId: request.uploadId, received: upload.received))
+            }
+            uploads[request.uploadId] = nil
+            let suffix = upload.fileExtension.map { "." + $0 } ?? ""
+            return .fileUploadChunkResult(.init(
+                requestId: request.requestId, uploadId: request.uploadId, received: upload.received,
+                path: "\(DemoHost.uploadFolder)/\(request.uploadId)\(suffix)"))
+        }
     }
 
     // MARK: - 回覆

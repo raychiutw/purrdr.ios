@@ -144,6 +144,7 @@ public actor DemoHost: HostChannel {
         needsYouLaterFired = false
         isOffline = false
         offlineScheduled = false
+        protocolState = ProtocolState()
     }
 
     public func execute(_ command: String) async throws -> any ExecSession {
@@ -226,6 +227,25 @@ public actor DemoHost: HostChannel {
             .stderr(Data("sh: \(program): command not found\n".utf8)),
             .exit(code: 127),
         ])
+    }
+
+    /// 主機服務傳輸(#775)的記憶體狀態:Antigravity 用量包裝、主題參考檔是否已裝上，與已開始的上傳數。
+    struct ProtocolState {
+        var antigravityUsageInstalled = false
+        var themeReferenceInstalled = false
+        var uploads = 0
+    }
+
+    private(set) var protocolState = ProtocolState()
+
+    func updateProtocolState(_ change: (inout ProtocolState) -> Void) {
+        change(&protocolState)
+    }
+
+    /// 用量讀取延遲情境(#644):等 `usageReadDelay` 才回應;其他情境立刻回。
+    func waitForUsageReadIfDelayed() async {
+        guard scenario == .usageReadDelayed else { return }
+        try? await Task.sleep(for: Self.usageReadDelay)
     }
 
     /// 主機服務傳輸(#775)連線前的檢查:Tailscale check 驗證、斷網情境。
