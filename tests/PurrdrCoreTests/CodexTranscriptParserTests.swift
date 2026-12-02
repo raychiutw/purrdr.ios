@@ -131,9 +131,7 @@ struct CodexTranscriptParserTests {
     @Test("<turn_aborted> 中斷標記是 harness 文字,不顯示(host #153)")
     func turnAbortedMarkerIsHidden() {
         let line = Self.line("response_item", ["type": "message", "role": "user", "content": [
-            ["type": "input_text", "text": "<turn_aborted>
-The user interrupted the previous turn on purpose.
-</turn_aborted>"]]])
+            ["type": "input_text", "text": "<turn_aborted>\nThe user interrupted the previous turn on purpose.\n</turn_aborted>"]]])
         #expect(TranscriptDialect.codex.messages(in: line).isEmpty)
     }
 }

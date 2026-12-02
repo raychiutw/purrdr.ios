@@ -165,9 +165,7 @@ private actor ScriptedThemeProvider: HostThemeProviding {
         knownVersions.append(known)
         if failing { throw HostServiceError.herdrUnavailable }
         guard known == nil else { return .unchanged }
-        return .changed(HostTheme(config: HerdrThemeConfig(toml: "[theme]
-name = \"dracula\"
-")), version: HostFileVersion(checksum: "v1"))
+        return .changed(HostTheme(config: HerdrThemeConfig(toml: "[theme]\nname = \"dracula\"\n")), version: HostFileVersion(checksum: "v1"))
     }
 }
 #endif
