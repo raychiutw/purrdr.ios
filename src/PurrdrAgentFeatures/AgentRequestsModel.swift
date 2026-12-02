@@ -49,6 +49,11 @@ public final class AgentRequestsModel {
         return QuestionAnswerSession(content: content)
     }
 
+    public func questionCardModel(forRequest requestID: String) -> QuestionCardModel? {
+        guard let card = board.cards.first(where: { $0.id == requestID }), let session = draft(for: card) else { return nil }
+        return QuestionCardModel(session: session)
+    }
+
     public func saveDraft(_ session: QuestionAnswerSession, forRequest requestID: String) {
         guard board.cards.contains(where: { $0.id == requestID && $0.isAwaiting }) else { return }
         draftStore?.save(session, requestID: requestID)

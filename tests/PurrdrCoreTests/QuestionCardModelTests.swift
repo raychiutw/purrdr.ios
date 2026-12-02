@@ -1,0 +1,184 @@
+import Foundation
+import PurrdrAgentFeatures
+import PurrdrCore
+import Synchronization
+import Testing
+
+/// 提問卡的互動 model(#807):點選項、自行輸入、送出鎖、唯讀與離線、草稿隨改隨存。
+@MainActor
+@Suite("提問卡 model", .timeLimit(.minutes(1)))
+struct QuestionCardModelTests {
+    private final class MemoryDraftStore: QuestionDraftStoring {
+        let drafts = Mutex<[String: QuestionAnswerSession]>([:])
+        func load(requestID: String) -> QuestionAnswerSession? { drafts.withLock { $0[requestID] } }
+        func save(_ session: QuestionAnswerSession, requestID: String) { drafts.withLock { $0[requestID] = session } }
+        func delete(requestID: String) { drafts.withLock { $0[requestID] = nil } }
+        func storedRequestIDs() -> [String] { drafts.withLock { Array($0.keys) } }
+    }
+
+    private static func question(
+        _ id: String, multi: Bool = false, questionCount: Int = 1, discussAvailable: Bool? = nil
+    ) -> HostServiceProtocol.AgentRequest {
+        let questions = (1...questionCount).map { number in
+            HostServiceProtocol.Question(question: "Q\(number)", options: [.init(label: "甲"), .init(label: "乙")], multiSelect: multi)
+        }
+        return HostServiceProtocol.AgentRequest(
+            agentRequestId: id, kind: .question, paneId: "w1:p6", sessionId: "s", openedAt: 1,
+            question: .init(questions: questions, discussAvailable: discussAvailable))
+    }
+
+    private static func waitWhile(_ condition: @MainActor () -> Bool) async {
+        for _ in 0..<500 where condition() {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
+    /// 已訂閱、第一份清單已套用的 model。
+    private static func makeReady(
+        host: AgentRequestsModelTests.FakeHost, pending: [HostServiceProtocol.AgentRequest], store: MemoryDraftStore = MemoryDraftStore()
+    ) async -> (model: AgentRequestsModel, card: QuestionCardModel, observing: Task<Void, Never>) {
+        let model = AgentRequestsModel(host: host, draftStore: store)
+        let observing = Task { await model.observe() }
+        await waitWhile { host.subscriptions.withLock({ $0 }) == 0 }
+        host.push(.snapshot(pending))
+        await waitWhile { !model.isLive }
+        let card = model.questionCardModel(forRequest: pending[0].agentRequestId)!
+        return (model, card, observing)
+    }
+
+    @Test("單題單選:點了就送出整組答案")
+    func singleQuestionTapSubmits() async {
+        let host = AgentRequestsModelTests.FakeHost()
+        let (model, card, observing) = await Self.makeReady(host: host, pending: [Self.question("q1")])
+
+        await card.tapOption(1)
+
+        #expect(host.questionAnswers.withLock { $0.map(\.answers) } == [[.init(selected: ["乙"])]])
+        #expect(model.board.cards[0].resolution == .answered)
+        observing.cancel()
+    }
+
+    @Test("多題:點選項只前進,不送;最後在檢閱頁按送出才送")
+    func multiQuestionSendsFromReview() async {
+        let host = AgentRequestsModelTests.FakeHost()
+        let (_, card, observing) = await Self.makeReady(host: host, pending: [Self.question("q1", questionCount: 2)])
+
+        await card.tapOption(0)
+        await card.tapOption(1)
+        #expect(host.questionAnswers.withLock { $0.isEmpty })
+        #expect(card.session.isReview)
+
+        await card.send()
+
+        #expect(host.questionAnswers.withLock { $0.map(\.answers) } == [[.init(selected: ["甲"]), .init(selected: ["乙"])]])
+        observing.cancel()
+    }
+
+    @Test("沒答完不送(檢閱頁的送出按了也沒有動作)")
+    func sendIgnoredWhenUnanswered() async {
+        let host = AgentRequestsModelTests.FakeHost()
+        let (_, card, observing) = await Self.makeReady(host: host, pending: [Self.question("q1", multi: true)])
+
+        await card.send()
+
+        #expect(host.questionAnswers.withLock { $0.isEmpty })
+        observing.cancel()
+    }
+
+    @Test("每次改動都存草稿;重新建立 model(模擬 app 重開)後還原")
+    func editsAreSavedAsDraft() async {
+        let host = AgentRequestsModelTests.FakeHost()
+        let store = MemoryDraftStore()
+        let (_, card, observing) = await Self.makeReady(host: host, pending: [Self.question("q1", multi: true)], store: store)
+
+        await card.tapOption(1)
+        card.setCustomText("備註")
+
+        #expect(store.drafts.withLock { $0["q1"] }?.answerItems() == [.init(selected: ["乙"], text: "備註")])
+        let (_, reopened, observingAgain) = await Self.makeReady(host: AgentRequestsModelTests.FakeHost(), pending: [Self.question("q1", multi: true)], store: store)
+        #expect(reopened.session.answerItems() == [.init(selected: ["乙"], text: "備註")])
+        observing.cancel()
+        observingAgain.cancel()
+    }
+
+    @Test("唯讀:不能改也不能送")
+    func readOnlyCannotEditOrSend() async {
+        let host = AgentRequestsModelTests.FakeHost(readOnly: true)
+        let (_, card, observing) = await Self.makeReady(host: host, pending: [Self.question("q1", multi: true)])
+
+        await card.tapOption(0)
+        card.setCustomText("x")
+        await card.send()
+
+        #expect(!card.canEdit)
+        #expect(card.session.answerItems() == [.init()])
+        #expect(host.questionAnswers.withLock { $0.isEmpty })
+        observing.cancel()
+    }
+
+    @Test("離線:草稿可以改、不能送、也不排隊")
+    func offlineCanEditButNotSend() async {
+        let host = AgentRequestsModelTests.FakeHost()
+        let (_, card, observing) = await Self.makeReady(host: host, pending: [Self.question("q1", multi: true)])
+        host.end(throwing: HostServiceError.connectionLost)
+        await observing.value
+
+        await card.tapOption(0)
+        await card.send()
+
+        #expect(card.canEdit)
+        #expect(!card.canSend)
+        #expect(card.session.isSelected(option: 0, in: 0))
+        #expect(host.questionAnswers.withLock { $0.isEmpty })
+    }
+
+    @Test("送出失敗:留著草稿與錯誤,不自動重送;使用者再按才送")
+    func failedSendKeepsDraftAndDoesNotResend() async {
+        let host = AgentRequestsModelTests.FakeHost(questionError: HostServiceError.unexpectedResponse)
+        let (_, card, observing) = await Self.makeReady(host: host, pending: [Self.question("q1")])
+
+        await card.tapOption(0)
+
+        #expect(card.failure == .sendFailed)
+        #expect(!card.isSending)
+        #expect(host.questionAnswers.withLock { $0.count } == 1)
+        #expect(card.session.isSelected(option: 0, in: 0))
+        observing.cancel()
+    }
+
+    @Test("先討論帶已選與說明;取消提問不帶答案;沒有 discuss 能力時先討論不送")
+    func discussAndCancelActions() async {
+        let host = AgentRequestsModelTests.FakeHost()
+        let (_, card, observing) = await Self.makeReady(host: host, pending: [Self.question("q1", multi: true)])
+        await card.tapOption(0)
+
+        await card.discuss(note: "先聊聊")
+
+        #expect(host.questionAnswers.withLock { $0.first?.action } == .discuss)
+        #expect(host.questionAnswers.withLock { $0.first?.note } == "先聊聊")
+        #expect(host.questionAnswers.withLock { $0.first?.answers } == [.init(selected: ["甲"])])
+
+        let cancelHost = AgentRequestsModelTests.FakeHost()
+        let (_, cancelCard, cancelObserving) = await Self.makeReady(host: cancelHost, pending: [Self.question("q2", discussAvailable: false)])
+        #expect(!cancelCard.offersDiscuss)
+        await cancelCard.discuss(note: nil)
+        #expect(cancelHost.questionAnswers.withLock { $0.isEmpty })
+        await cancelCard.cancel()
+        #expect(cancelHost.questionAnswers.withLock { $0.first?.action } == .cancel)
+        #expect(cancelHost.questionAnswers.withLock { $0.first?.answers } == [])
+        observing.cancel()
+        cancelObserving.cancel()
+    }
+
+    @Test("同一張卡拿到同一個 model(狀態不因畫面重建而掉)")
+    func sameRequestSameModel() async {
+        let host = AgentRequestsModelTests.FakeHost()
+        let (model, card, observing) = await Self.makeReady(host: host, pending: [Self.question("q1", multi: true)])
+
+        await card.tapOption(0)
+
+        #expect(model.questionCardModel(forRequest: "q1") === card)
+        #expect(model.questionCardModel(forRequest: "nope") == nil)
+        observing.cancel()
+    }
+}
