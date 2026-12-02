@@ -154,6 +154,10 @@ package enum HostErrorText {
             String(localized: "The Send When Done queue is full (20 messages). Wait for some to send or delete one.")
         case .queueItemUnknown:
             String(localized: "That message already left the queue. Refreshing the list.")
+        case .agentArgumentNotAllowed:
+            String(localized: "The host doesn’t allow that start option, so nothing was started. Start the chat without it.")
+        case .bypassPermissionsDisabled:
+            String(localized: "This host turned off skipping permission checks, so nothing was started. Pick another permission mode. Only someone at the host can turn it back on.")
         }
     }
 

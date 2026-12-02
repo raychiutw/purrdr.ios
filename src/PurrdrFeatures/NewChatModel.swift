@@ -126,8 +126,14 @@ public final class NewChatModel {
     public var workspaceName = ""
     public var tabName = ""
     public var agent: AgentID = .claude {
-        didSet { if agent != oldValue { choice = .new } }
+        didSet {
+            guard agent != oldValue else { return }
+            choice = .new
+            permissionMode = .agentDefault
+        }
     }
+    /// Claude Code 的權限模式(只有 Claude 看得到這個選擇);預設沿用主機上的設定。
+    public var permissionMode: ClaudePermissionMode = .agentDefault
     /// agent 就緒後送出的第一則訊息。
     public var message = ""
     /// agent 停在啟動問題時沒送出的第一則訊息(開聊天時放進輸入框)。
@@ -144,6 +150,8 @@ public final class NewChatModel {
     public enum Choice: Hashable, Sendable {
         case new
         case resume(String)
+        /// 接續最近一次對話:列不出過去的對話時的退路(Antigravity)。
+        case continueLast
     }
 
     /// 這個資料夾過去的 session 清單狀態。
@@ -159,6 +167,8 @@ public final class NewChatModel {
     }
 
     public var choice: Choice = .new
+    /// 這個 Agent 在這台主機能接續最近一次對話(`refreshSessions()` 判斷)。
+    public private(set) var canContinueLast = false
 
     /// 放在哪裡(#537):新的 Workspace(預設)或既有的。
     public enum Placement: Hashable, Sendable {
@@ -242,10 +252,30 @@ public final class NewChatModel {
 
     private var trimmedMessage: String { message.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    /// 選了續接。
+    /// 選了續接(挑過去的對話,或接續最近一次)。
     public var isResuming: Bool {
-        if case .resume = choice { return true }
-        return false
+        switch choice {
+        case .new: false
+        case .resume, .continueLast: true
+        }
+    }
+
+    /// 只有 Claude Code 有權限模式。
+    public var supportsPermissionMode: Bool { AgentCatalog.profile(for: agent).session.permissionModeFlag != nil }
+
+    /// 目前的權限模式開始前要不要先確認;每次都問,不記住。
+    public var permissionConfirmation: ClaudePermissionMode.Confirmation? { supportsPermissionMode ? permissionMode.confirmation : nil }
+
+    /// 確認視窗的文字:略過權限說 Agent 不會再詢問,自動模式另外說明。
+    public var permissionConfirmationMessage: String? {
+        switch permissionConfirmation {
+        case .neverAsks:
+            String(localized: "The agent won’t ask before it edits files or runs commands. Only use this in a folder you trust.")
+        case .classifierDecides:
+            String(localized: "Auto mode lets Claude decide when to ask you. It may still run some commands without asking.")
+        case nil:
+            nil
+        }
     }
 
     /// 續接時第一則訊息可以留空;全新的聊天一定要有。
@@ -259,8 +289,14 @@ public final class NewChatModel {
     /// 讀這個資料夾過去的 session(#309)。換了資料夾或 agent 時選擇回到「新的聊天」。
     public func refreshSessions() async {
         choice = .new
-        guard agent.supportsResume, !trimmedFolder.isEmpty else {
+        canContinueLast = false
+        let flagOnly = AgentCatalog.profile(for: agent).session
+        guard agent.supportsResume || flagOnly.continueFlag != nil, !trimmedFolder.isEmpty else {
             sessions = .idle
+            return
+        }
+        if !agent.supportsResume {
+            await refreshFlagOnlyResume()
             return
         }
         let folder = trimmedFolder
@@ -301,6 +337,28 @@ public final class NewChatModel {
         }
     }
 
+    /// 列不出過去對話的 Agent(Antigravity):只問主機收不收啟動參數;收就提供「接續最近一次」,不收附更新指令。
+    private func refreshFlagOnlyResume() async {
+        let agent = agent
+        let folder = trimmedFolder
+        do {
+            let support = try await launcher.startArgumentsSupport()
+            guard folder == trimmedFolder, agent == self.agent else { return }
+            switch support {
+            case .available:
+                canContinueLast = true
+                sessions = .loaded([])
+            case .updateRequired(let installed):
+                sessions = .updateRequired(HostServiceUpdates.commands(installed: installed ?? "0.0.0"))
+            }
+        } catch is CancellationError {
+            return
+        } catch {
+            guard folder == trimmedFolder, agent == self.agent else { return }
+            sessions = .failed(DisplayedError(Self.message(for: error), error: error))
+        }
+    }
+
     /// 能不能在主機上瀏覽資料夾:SSH 一開始就可以;HTTPS 要主機服務 0.12.0 以上,`loadAccess()` 查過才開(之前與不夠新時要輸入完整路徑)。
     public private(set) var canBrowseFolders: Bool
     /// HTTPS 主機的主機服務太舊、不能瀏覽資料夾:畫面說明要更新主機服務(#731)。
@@ -333,13 +391,21 @@ public final class NewChatModel {
     }
 
     /// 開始。成功回傳新 workspace(聊天開在它的 root pane);失敗時原因放在 `error`。
-    public func start() async -> CreatedWorkspace? {
+    /// 權限模式要確認時,畫面先問過使用者再以 `confirmedPermission: true` 呼叫;沒確認就不開始。
+    public func start(confirmedPermission: Bool = false) async -> CreatedWorkspace? {
         guard canStart else { return nil }
+        guard permissionConfirmation == nil || confirmedPermission else { return nil }
         var resumeSession: String?
-        if case .resume(let id) = choice { resumeSession = id }
+        var continuesLast = false
+        switch choice {
+        case .new: break
+        case .resume(let id): resumeSession = id
+        case .continueLast: continuesLast = true
+        }
         let request = NewChatRequest(
             folder: trimmedFolder, label: selectedWorkspace == nil ? Self.optional(workspaceName) : nil, tabLabel: Self.optional(tabName), agent: agent,
-            message: trimmedMessage, resumeSession: resumeSession, target: selectedWorkspace.map { .existingWorkspace(id: $0.id) } ?? .newWorkspace)
+            permissionMode: supportsPermissionMode ? permissionMode : .agentDefault,
+            message: trimmedMessage, resumeSession: resumeSession, continuesLastSession: continuesLast, target: selectedWorkspace.map { .existingWorkspace(id: $0.id) } ?? .newWorkspace)
         isStarting = true
         failure = nil
         unsentMessage = nil
