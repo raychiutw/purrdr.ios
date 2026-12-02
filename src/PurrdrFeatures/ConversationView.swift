@@ -95,6 +95,10 @@ public struct ConversationView: View {
             // 手機核准(#762):訂閱這台主機的 Agent 請求。
             .modifier(AgentRequestsRunning(requests: model.agentRequests))
             .modifier(ConversationAnnouncement(model: model))
+            .modifier(ConversationSearchField(model: model))
+            .onChange(of: model.revealRequest) { _, request in
+                if let request { listHandle.reveal(rowID: request.rowID) }
+            }
     }
 
     private var content: some View {
@@ -236,6 +240,7 @@ public struct ConversationView: View {
             case .item(let item):
                 ConversationItemView(item: item, turnHeader: turnHeader)
                     .environment(\.expansionRowID, row.id)
+                    .modifier(SearchHighlight(model: model, rowID: row.id))
             case .echo(let echo):
                 EchoBubbleView(echo: echo) {
                     Task { await model.retry(echoID: echo.id) }

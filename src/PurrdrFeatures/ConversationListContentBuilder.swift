@@ -123,7 +123,7 @@ struct ConversationBannerView: View {
 
     var body: some View {
         if let kind = model.statusSummary.banner {
-            HStack {
+            VStack(spacing: 2) {
                 Label {
                     kind.text
                 } icon: {
@@ -131,6 +131,12 @@ struct ConversationBannerView: View {
                 }
                     .font(.footnote)
                     .foregroundStyle(.secondaryText)
+                if model.isOffline, let updatedAt = model.offlineUpdatedAt {
+                    Text("Last updated \(updatedAt, format: .dateTime.month().day().hour().minute())")
+                        .font(.caption)
+                        .foregroundStyle(.secondaryText)
+                        .accessibilityIdentifier("conversation.lastUpdated")
+                }
             }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)

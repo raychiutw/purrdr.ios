@@ -48,6 +48,12 @@ extension HostMember {
         if capabilities.hostServiceConnection.value != nil {
             journalSync = { [self] in await conversationReplicaSync() }
         }
+        // 離線時讀手機上的對話副本(#781)。
+        let replicaStore = environment.replicaStore
+        let paneID = route.paneID
+        let offlineConversation: @Sendable () -> OfflineConversation? = {
+            OfflineConversation.read(store: replicaStore, scope: host.storedValue, chatKey: paneID, limit: CachedConversation.maxMessages)
+        }
         let model = ConversationModel(
             client: client, transcripts: transcripts, paneID: route.paneID, knownSessionID: sessionID,
             // 列表已有這個 pane 的對話目標:找對話檔與讀主機狀態並行(#661)。
@@ -84,7 +90,7 @@ extension HostMember {
                 readLimits: { TranscriptReadLimits.limits(for: environment.trafficMeter()?.currentNetwork) },
                 // 讀對話失敗的原因與作答結果記進診斷(#713;橫幅本身不說原因)。
                 diagnosticEvents: environment.diagnosticEvents(),
-                journalSync: journalSync),
+                journalSync: journalSync, offlineConversation: offlineConversation),
             // 模型目錄(#385):主機快取 → 公開目錄 → 內建對照表。
             modelCatalog: ModelCatalogResolver(host: SSHModelCatalogReader(channel: channel), publicCatalog: environment.publicModelCatalog),
             readOnlyDevice: state.readOnly)
