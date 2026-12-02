@@ -66,10 +66,17 @@ public struct TopNavigationView: View {
         self.notifications = notifications
     }
 
+    /// 聊天面板的「所有主機用量」入口;沒有任何用量來源時沒有。
+    private var openAllUsageAction: OpenAllUsageAction? {
+        guard hosts.hasAnyPlanUsageSource else { return nil }
+        return OpenAllUsageAction { [navigation] in navigation.openAllUsage() }
+    }
+
     public var body: some View {
         @Bindable var navigation = navigation
         tabs
             .environment(\.usageSections, UsageSectionContext(hosts: hosts))
+            .environment(\.openAllUsage, openAllUsageAction)
             // 對話頂部的跨聊天「需要你」橫幅(#530):點了把目前的聊天換成那個聊天。
             .registersAsMainWindow()
             // `openWindow` 是環境值、只能在 View 裡取得:進畫面時交給 `RootActions`,之後閉包不必隨 body 重建。
@@ -318,7 +325,7 @@ private struct RootTabs<Chats: View>: View {
             Tab("Hosts", systemImage: "desktopcomputer", value: TopLevelTab.hosts) {
                 HostsTab(
                     hosts: hosts, member: member, plus: plus, hostSync: hostSync, importURL: $navigation.pendingHostImport,
-                    editHostID: $navigation.pendingHostEditor, addHost: $navigation.pendingAddHost,
+                    editHostID: $navigation.pendingHostEditor, addHost: $navigation.pendingAddHost, openAllUsage: $navigation.pendingAllUsage,
                     openAccount: { navigation.sheet = .member }, openAddHost: { navigation.openAddHost() })
                     .tint(ProminentFillStyle())
             }

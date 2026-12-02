@@ -17,9 +17,11 @@ struct HostOverviewTests {
     static func sshModel(loading: Bool = true) async -> HostsModel {
         let store = MemoryHostStore()
         store.hosts = [studio]
-        let real = FakeHost()
-        if loading { await real.expect(HerdrCommand.bridge(HerdrInstallation(session: "work")), reply: .recorded("session.snapshot.ndjson")) }
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(real).make)
+        let service = FakeHostConnection()
+        if loading { await service.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson")) }
+        let model = HostsModel(
+            store: store, demoChannel: FakeHost(), hostService: BridgesByAddress(["studio-mac": service]).access(),
+            makeChannel: ChannelFactory(FakeHost()).make)
         model.load()
         return model
     }

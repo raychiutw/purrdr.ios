@@ -144,6 +144,8 @@ public final class HostsModel {
     private let currentHostStore: any CurrentHostStore
     /// 用量區上次選的 Agent(用量區固定是那台主機)。
     let planUsageSelection: any PlanUsageSelectionStore
+    /// 所有主機用量最後讀到的值(連不上時顯示上次的值)。
+    let crossHostUsageCache = CrossHostUsageCache()
     /// 用量的「已用／剩餘」全域設定(#389):主機首頁用量區、context 與設定共用同一份。
     public let usageDisplay: UsageDisplaySetting
     /// 登入 Shell、檔案上次選的電腦(#245)。
@@ -336,6 +338,18 @@ public final class HostsModel {
     var offersHostTheme: Bool { member(for: selection).offersMachineSettings }
     /// 選取中主機的「You should know」註記(設定頁撤掉修改用，#23)。每台主機各自一份，寫回的同意以主機為單位記住。
     public var youShouldKnow: YouShouldKnowModel { member(for: selection).youShouldKnow }
+
+    /// 有任何一台主機的任何 Agent 有方案用量來源(Demo 一律有範例):所有主機用量的入口只在這時出現。
+    var hasAnyPlanUsageSource: Bool {
+        isDemoMode || hostOptions { _ in true }.contains { option in
+            AgentHostCapabilities.planUsageAgents.contains { hasListedPlanUsageSource(option.id, $0) }
+        }
+    }
+
+    /// 這台主機啟用這種 Agent 的用量顯示、而且有來源。
+    func hasListedPlanUsageSource(_ host: HostSelection, _ agent: AgentID) -> Bool {
+        HostAgentSettings.showsUsage(of: agent, enabled: enabledAgents(on: host)) && planUsageSource(host, agent) != nil
+    }
 
     /// 方案用量的來源(成員依自己的連線與狀態決定,見 `HostMember.planUsageSource(for:)`)。
     func planUsageSource(_ host: HostSelection, _ agent: AgentID) -> PlanUsageSource? {
@@ -838,6 +852,11 @@ public final class HostsModel {
         if hostConsent.isGranted(keyFeature, host: retiredID.uuidString) { hostConsent.grant(keyFeature, host: keptID.uuidString) }
     }
 
+    /// 主機服務的安裝器(只有 SSH 主機;HTTPS 與 Demo 主機沒有)。引導與主機首頁的「安裝或更新主機服務」共用。
+    func hostServiceInstaller(for configuration: HostConfiguration) -> HostServiceInstaller? {
+        sshAdapter.hostServiceInstaller(for: configuration)
+    }
+
     /// 主機的分享連結(QR code 內容)。不含任何祕密。
     public func shareLink(for id: UUID) -> URL? {
         hosts.first { $0.id == id }.map(HostShareLink.url(for:))
@@ -850,13 +869,13 @@ public final class HostsModel {
         if route.event == PushRoute.testEvent { return nil }
         // 每日上限是會員層級(不分主機),配對已不認得也要能開帳號頁。
         if route.event == PushRoute.dailyLimitEvent { return .accountNotifications }
-        // 方案用量(#743 起沒有單獨的用量頁):開那台主機的主機頁,用量圓環卡就在首頁的用量區。
+        // 方案用量(#794):開所有主機用量頁(同一帳號在多台主機合併成一列)。
         // 配對不認得(主機已移除)時退到選取中的已存主機;都沒有就只開 app。
         if route.event == PushRoute.usageAlertEvent {
             if let hostID = pairings.host(forKeyHash: route.keyHash), let id = UUID(uuidString: hostID), hosts.contains(where: { $0.id == id }) {
-                return .hostPage(id)
+                return .allUsage
             }
-            if case .host(let id) = selection, hosts.contains(where: { $0.id == id }) { return .hostPage(id) }
+            if case .host(let id) = selection, hosts.contains(where: { $0.id == id }) { return .allUsage }
             return nil
         }
         guard let hostID = pairings.host(forKeyHash: route.keyHash), let id = UUID(uuidString: hostID),
@@ -1199,6 +1218,8 @@ public enum PushDestination: Equatable, Sendable {
     case accountNotifications
     /// 主機離線／已恢復(#707):開那台主機的主機頁(主機 tab 推入該主機)。
     case hostPage(UUID)
+    /// 方案用量通知(#794):開所有主機用量頁。
+    case allUsage
 }
 
 /// 一台主機的推播開關(帳號頁「通知」區塊的一列)。

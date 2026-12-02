@@ -31,6 +31,24 @@ public struct HostScreens {
         }
     }
 
+    /// 所有主機用量頁的 model(#794,ADR-0023):同一個帳號在多台主機合併成一列;Demo 模式用範例讀數。
+    public func crossHostUsage() -> CrossHostUsageModel {
+        let hosts = hosts
+        if hosts.isDemoMode {
+            return CrossHostUsageModel(
+                hosts: [], agents: AgentHostCapabilities.planUsageAgents, hasSource: { _, _ in false }, read: { _, _, _ in nil },
+                cache: hosts.crossHostUsageCache, samples: CrossHostUsageModel.demoSamples(now: Date()))
+        }
+        return CrossHostUsageModel(
+            hosts: hosts.hostOptions { _ in true }, agents: AgentHostCapabilities.planUsageAgents,
+            hasSource: { host, agent in hosts.hasListedPlanUsageSource(host, agent) },
+            read: { host, agent, manually in
+                guard let source = hosts.planUsageSource(host, agent) else { return nil }
+                return try await source.reader(manually: manually)()
+            },
+            cache: hosts.crossHostUsageCache)
+    }
+
     /// 登入 Shell、檔案的主機挑選鈕(#245):只列支援的主機(HTTPS 主機沒有，ADR-0010),預設上次選的電腦或選取中主機。
     public func hostPicker(for scope: HostPickerScope) -> HostPickerModel {
         let options = hosts.hostOptions { $0.supportsLoginShell }
@@ -68,6 +86,7 @@ public struct HostScreens {
             store: hosts.store, credentials: hosts.credentials, hostService: hosts.hostService, isSignedIn: hosts.guideSignedInCheck,
             makeChannel: hosts.makeChannel)
         guide.attachTraffic(hosts.trafficProvider)
+        guide.attachHostServiceInstaller { [hosts] in hosts.hostServiceInstaller(for: $0) }
         return guide
     }
 
@@ -77,6 +96,7 @@ public struct HostScreens {
             store: hosts.store, credentials: hosts.credentials, hostService: hosts.hostService, isSignedIn: hosts.guideSignedInCheck,
             makeChannel: hosts.makeChannel, shortcut: .importLink(url))
         guide.attachTraffic(hosts.trafficProvider)
+        guide.attachHostServiceInstaller { [hosts] in hosts.hostServiceInstaller(for: $0) }
         return guide
     }
 
