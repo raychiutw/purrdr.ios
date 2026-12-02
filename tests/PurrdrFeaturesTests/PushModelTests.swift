@@ -4,6 +4,7 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrFeatures
 import PurrdrTestSupport
+import Synchronization
 import Testing
 
 /// 推播開關(行為規格 F14、ADR-0004):權限只在打開時請求、要有 Purrdr Plus、經 SSH 安裝外掛並建立推播配對，
@@ -718,6 +719,33 @@ struct PushModelTests {
             return
         }
         #expect(!message.text.isEmpty)
+    }
+
+    @Test("測試通知：失敗時底層原因記進診斷事件，畫面訊息不變(#815)")
+    func testNotificationFailureIsRecordedInDiagnostics() async throws {
+        platform.status = .authorized
+        backend.on("POST", "/v1/members/me/push-pairings", .json(201, #"{"registered":true}"#))
+        let service = service()
+        service.testNotifications = TestSender(failure: HostCommandError.deadlineExceeded, sent: Recorder())
+        let model = model(service)
+        let recordedEvents = Mutex<[DiagnosticEvent]>([])
+        let events = DiagnosticEvents(sink: nil, isEnabled: { false }, console: { event in recordedEvents.withLock { $0.append(event) } })
+        model.diagnosticEvents = events
+        await turnOn(model)
+
+        await model.sendTestNotification()
+        await events.flush()
+
+        guard case .pushTest(let reason, _, _)? = recordedEvents.withLock({ $0.first }) else {
+            Issue.record("預期記下 pushTest 事件")
+            return
+        }
+        #expect(reason == "deadline_exceeded")
+        guard case .failed(let message) = model.testNotification else {
+            Issue.record("預期失敗,實際 \(model.testNotification)")
+            return
+        }
+        #expect(message.text == PushModel.describeTestFailure(HostCommandError.deadlineExceeded))
     }
 
     struct InternalDetail: Error, LocalizedError {
