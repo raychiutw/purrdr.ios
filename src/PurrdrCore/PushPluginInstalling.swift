@@ -81,6 +81,10 @@ public enum PushTestNotificationError: Error, Equatable {
     case backendUnreachable(String)
     /// 後台回了其他錯誤;附 HTTP 狀態碼。
     case backendRejected(statusCode: Int)
+    /// 主機上的腳本以非預期的 exit code 結束(SSH);附 exit code 與 stderr。
+    case scriptFailed(exitCode: Int, stderr: String)
+    /// 腳本 exit 0,但輸出不是 HTTP 狀態碼(SSH);附輸出原文。
+    case unexpectedOutput(String)
     /// 其他原因。
     case failed(String)
 

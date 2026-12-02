@@ -692,6 +692,9 @@ public final class PushModel {
 
     private var testNotificationSender: (any PushTestNotificationSending)? { service?.testNotifications ?? testSender }
 
+    /// 測試通知失敗的底層原因記到這裡(#815;畫面訊息不變)。
+    public var diagnosticEvents: DiagnosticEvents = .discarding
+
     /// 通知開著、而且有送出管道時才能送測試通知。
     public var canSendTestNotification: Bool {
         state == .on && hostID != nil && testNotificationSender != nil
@@ -707,10 +710,12 @@ public final class PushModel {
         guard canSendTestNotification, testNotification != .sending,
               let sender = testNotificationSender, let hostID else { return }
         testNotification = .sending
+        let startedAt = ContinuousClock.now
         do {
             try await sender.sendTest(hostID: hostID)
             testNotification = .sent
         } catch PushTestNotificationError.notPaired {
+            diagnosticEvents.record(PushTestFailureDiagnostic.event(for: PushTestNotificationError.notPaired, elapsed: ContinuousClock.now - startedAt))
             // 主機上已沒有有效配對(被刪、後台已撤銷):與改靜音遇到 notPaired 相同，這台回到未開啟並撤銷後台配對，使用者重新開啟。
             testNotification = .failed(DisplayedError(
                 Self.describeTestFailure(PushTestNotificationError.notPaired), error: PushTestNotificationError.notPaired))
@@ -721,6 +726,7 @@ public final class PushModel {
             state = .off
             problem = nil
         } catch {
+            diagnosticEvents.record(PushTestFailureDiagnostic.event(for: error, elapsed: ContinuousClock.now - startedAt))
             testNotification = .failed(DisplayedError(Self.describeTestFailure(error), error: error))
         }
     }
@@ -1022,7 +1028,7 @@ public struct PushRoute: Equatable, Sendable {
     /// 主機服務事件(#293,如 `host_service_updated`);有值時開那台主機的編輯頁，不開聊天(`test` 與 `daily_limit_reached` 例外,見上)。
     public var event: String?
     /// 帳號頁「傳送測試通知」(#328)的 `event`:只開 app,不開任何畫面。
-    public static let testEvent = "test"
+    public static let testEvent = PushForegroundPresentation.testEvent
     /// 每日通知上限通知(#675)的 `event`:會員層級、不屬於哪個 Agent,開帳號頁。
     public static let dailyLimitEvent = PushKind.dailyLimitReachedCode
     /// 方案用量快用完(#707):根層 `agent` 指出哪個 Agent,開那台主機的主機首頁(用量圓環卡在用量區)。
