@@ -11,17 +11,26 @@ public struct PlanUsageSource: Sendable {
     public var hostWrite: PlanUsageHostWrite?
     /// 主機上有沒有裝這個 Agent(唯讀偵測,#465);`nil` 表示一律當作有。主機 tab 的用量區只列偵測到的。
     public var installed: (@Sendable () async throws -> Bool)?
-    /// 查一次;Agent 還沒回報過時是 `nil`。
+    /// 查一次;Agent 還沒回報過時是 `nil`。打開、進聊天與面板出現時用它:主機服務同一來源 5 分鐘最多查一次(ADR-0023)。
     public var read: @Sendable () async throws -> PlanUsage?
+    /// 使用者手動重新整理(下拉)時查,一律查、不受 5 分鐘限制;`nil` 時與 `read` 相同。
+    public var readManually: (@Sendable () async throws -> PlanUsage?)?
 
     public init(
         cost: PlanUsageQueryCost, hostWrite: PlanUsageHostWrite? = nil, installed: (@Sendable () async throws -> Bool)? = nil,
+        readManually: (@Sendable () async throws -> PlanUsage?)? = nil,
         read: @escaping @Sendable () async throws -> PlanUsage?
     ) {
         self.cost = cost
         self.hostWrite = hostWrite
         self.installed = installed
+        self.readManually = readManually
         self.read = read
+    }
+
+    /// 手動重新整理用的讀取;沒有專屬的就用一般的。
+    func reader(manually: Bool) -> @Sendable () async throws -> PlanUsage? {
+        manually ? (readManually ?? read) : read
     }
 }
 
@@ -164,6 +173,14 @@ public enum PlanUsageFailure: Error, Equatable, Sendable {
     case codexUnreadableResponse
     /// app-server 沒有在主機指令期限內回應。
     case codexTimedOut
+    /// 主機上找不到 `claude`。
+    case claudeNotFound
+    /// Claude Code 沒以 claude.ai 方案登入(API key 或第三方供應商沒有方案用量)。
+    case claudeNotSignedIn
+    /// `get_usage` 失敗(帶主機服務給的原因)。
+    case claudeRequestFailed(String)
+    /// 主機服務太舊(0.19.0 前)沒有 Claude 的方案用量 API;更新後也會把舊版 Purrdr 改過的 Claude Code 設定還原。
+    case claudeHostServiceUpdateRequired
     /// app-server 回報查詢失敗(帶它的說明)。
     case codexRequestFailed(String)
     /// 主機連線的錯誤(已是 `HostErrorText` 的說明)。
@@ -185,6 +202,12 @@ public enum PlanUsageFailure: Error, Equatable, Sendable {
         case PlanUsageError.codexNotFound: .codexNotFound
         case PlanUsageError.codexNotSignedIn: .codexNotSignedIn
         case PlanUsageError.codexFailed(let message): .codexRequestFailed(message)
+        // Claude 的 `get_usage`(主機服務 0.19.0 起,ADR-0023)。
+        case PlanUsageError.claudeCLINotFound: .claudeNotFound
+        case PlanUsageError.claudeNotSignedIn: .claudeNotSignedIn
+        case PlanUsageError.claudeUsageFailed(let message): .claudeRequestFailed(message)
+        case HostServiceError.hostServiceUpdateRequired(let feature, _) where feature == .planUsageAPI && agent == .claude:
+            .claudeHostServiceUpdateRequired
         case HostCommandError.deadlineExceeded where agent == .codex: .codexTimedOut
         default: .connection(DisplayedError(error: error))
         }
@@ -295,7 +318,7 @@ public final class PlanUsageModel {
     /// 要顯示的用量週期(已過重置時間的不顯示)。
     public var rows: [PlanUsageRow] {
         guard case .loaded(let usage) = state else { return [] }
-        return PlanUsagePresentation.rows(for: usage, showing: display, now: now(), allGroups: true)
+        return PlanUsagePresentation.rows(for: usage, showing: display, now: now(), allGroups: true, showsReset: true)
     }
 
     /// 詳細面板依模型群組分列(Claude、Codex 只有一個 `.general`)。
@@ -461,11 +484,11 @@ public final class PlanUsageModel {
             String(localized: "Claude Code’s settings on this host are damaged, so Purrdr left them unchanged. Fix them there and try again.")
         case ClaudeUsageError.claudeNotFound, PlanUsageError.claudeNotFound:
             String(localized: "Claude Code isn’t set up on this host. Set it up there first.")
-        case AntigravityUsageError.settingsNotJSON:
+        case AntigravityUsageError.settingsNotJSON, PlanUsageError.antigravitySettingsNotJSON:
             String(localized: "Antigravity’s settings on this host are damaged, so Purrdr left them unchanged. Fix them there and try again.")
-        case AntigravityUsageError.antigravityNotFound:
+        case AntigravityUsageError.antigravityNotFound, PlanUsageError.antigravityNotFound:
             String(localized: "Antigravity isn’t set up on this host. Set it up there first.")
-        case AntigravityUsageError.windowsUnsupported:
+        case AntigravityUsageError.windowsUnsupported, PlanUsageError.antigravityUnsupported:
             String(localized: "Antigravity plan usage isn’t available on Windows hosts yet.")
         case HostFilesError.changedSinceRead:
             agent.planUsageCopy.settingsChangedMessage()
@@ -511,7 +534,7 @@ public final class PlanUsageModel {
             while !Task.isCancelled {
                 do { try await sleep(Self.automaticRefreshInterval) } catch { return }
                 guard !Task.isCancelled else { return }
-                await self?.refresh()
+                await self?.refresh(manually: false)
             }
         }
     }
@@ -523,13 +546,17 @@ public final class PlanUsageModel {
         automaticRefresh = nil
     }
 
-    /// 下拉重新整理：查詢進行中時等它，不另外送出;同意、確認、安裝、還原中不查。
+    /// 下拉重新整理(手動，一律查):查詢進行中時等它，不另外送出;同意、確認、安裝、還原中不查。
     public func refresh() async {
+        await refresh(manually: true)
+    }
+
+    private func refresh(manually: Bool) async {
         switch state {
         case .checking, .confirming, .installing, .turningOff: return
         default: break
         }
-        if query == nil { startQuery() }
+        if query == nil { startQuery(manually: manually) }
         await untilIdle()
     }
 
@@ -538,7 +565,7 @@ public final class PlanUsageModel {
         await query?.value
     }
 
-    private func startQuery() {
+    private func startQuery(manually: Bool = false) {
         guard let source = source(host, agent) else {
             state = .unsupportedConnection
             return
@@ -550,7 +577,7 @@ public final class PlanUsageModel {
         query = Task { [weak self] in
             let outcome: Result<PlanUsage?, any Error>
             do {
-                outcome = .success(try await source.read())
+                outcome = .success(try await source.reader(manually: manually)())
             } catch {
                 outcome = .failure(error)
             }
@@ -583,6 +610,8 @@ public struct PlanUsageRow: Equatable, Sendable, Identifiable {
     public var resetsAt: Date?
     /// 圓環與進度條顏色的分級(依已用比例,與顯示已用或剩餘無關)。
     public var level: PlanUsageLevel
+    /// 重置時間已過:這份用量是舊的,畫面標「已重置」,不顯示成現在的比例(ADR-0023)。
+    public var hasReset = false
 
     /// 到門檻(已用 70% 起)就加警示三角,不只靠顏色(#389)。
     public var showsWarning: Bool { level != .ample }
@@ -618,9 +647,10 @@ public enum PlanUsagePresentation {
     /// - Parameters:
     ///   - allGroups: 詳細面板:所有模型群組都列;標題與主機 tab 只列目前模型的群組。
     ///   - activeGroup: 目前模型所屬群組(聊天的模型),優先於來源回報的;都沒有時列第一個群組,兩組不混在一起。
+    ///   - showsReset: 重置時間已過的週期照列、標「已重置」(`hasReset`);`false` 時不列。
     public static func rows(
         for usage: PlanUsage, showing display: PlanUsageModel.Display, now: Date, allGroups: Bool = false,
-        activeGroup: PlanUsage.Group? = nil
+        activeGroup: PlanUsage.Group? = nil, showsReset: Bool = false
     ) -> [PlanUsageRow] {
         var periods = usage.periods
         let groups = periods.reduce(into: [PlanUsage.Group]()) { if !$0.contains($1.group) { $0.append($1.group) } }
@@ -629,7 +659,11 @@ public enum PlanUsagePresentation {
             periods = periods.filter { $0.group == wanted }
         }
         let rows = periods.compactMap { period -> PlanUsageRow? in
-            guard period.resetsAt.map({ $0 > now }) ?? true else { return nil }
+            if period.hasReset(at: now) {
+                guard showsReset else { return nil }
+                return PlanUsageRow(
+                    period: period.kind, group: period.group, percent: 0, fraction: 0, resetsAt: period.resetsAt, level: .ample, hasReset: true)
+            }
             let used = PlanUsage.Period.clamped(period.usedPercentage)
             let remaining = 100 - used
             let shown = display == .remaining ? remaining : used

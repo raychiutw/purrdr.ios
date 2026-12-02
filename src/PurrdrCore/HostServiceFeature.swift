@@ -53,6 +53,8 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case agentsListLayout
     /// Claude 的 slash 清單 `slash.list`(raychiutw/purrdr.host#106,0.17.0;使用者層與 plugin,不含內建與專案層)。
     case slashList
+    /// 方案用量走 API(raychiutw/purrdr.host#141、#142,ADR-0023):`usage.claude`／`usage.codex` 的 `refresh`、帳號與 `stale`,以及 `usage.antigravity`;Claude 不再需要安裝包裝。
+    case planUsageAPI
     /// 啟動 Agent 帶允許清單內的參數 `agent.start` 的 `args`(raychiutw/purrdr.host#148,0.19.0):恢復 Antigravity 對話、略過權限保護。
     case agentStartArguments
 
@@ -84,6 +86,7 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
         case .tabClose: HostServiceVersion(0, 15, 0)
         case .agentsListLayout: HostServiceVersion(0, 17, 0)
         case .slashList: HostServiceVersion(0, 17, 0)
+        case .planUsageAPI: HostServiceVersion(0, 19, 0)
         case .agentStartArguments: HostServiceVersion(0, 19, 0)
         }
     }

@@ -75,8 +75,14 @@ struct UsageContentView: View {
             if section == nil { Text("Plan Usage") } else { Text("Plan Usage · \(hostName)") }
         } footer: {
             if let captured = section?.lastCapturedAt {
-                Text("Updated \(captured, format: .relative(presentation: .named))")
-                    .accessibilityIdentifier("usage.sheet.updated")
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Updated \(captured, format: .relative(presentation: .named))")
+                        .accessibilityIdentifier("usage.sheet.updated")
+                    if section?.isShowingLastKnownData == true {
+                        Text("Couldn’t refresh just now. Showing the last result.")
+                            .accessibilityIdentifier("usage.sheet.stale")
+                    }
+                }
             }
         }
     }
@@ -92,6 +98,10 @@ struct UsageContentView: View {
                 title: Text("Context"), value: display == .used ? Text("\(shown)% used") : Text("\(shown)% left"),
                 fraction: Double(shown) / 100, tint: progress.contextLevel.tint, detail: contextDetail,
                 identifier: "usage.sheet.context")
+        } else if let usage = model.contextUsage, !usage.hasLimit {
+            // 查不到上限:只顯示 token 數,不猜百分比(ADR-0023)。
+            note(
+                Text("\(usage.tokens.formatted(.number.notation(.compactName))) tokens used"), identifier: "usage.sheet.context.tokens")
         } else {
             note(Text("This chat hasn’t reported context yet."), identifier: "usage.sheet.context.empty")
         }

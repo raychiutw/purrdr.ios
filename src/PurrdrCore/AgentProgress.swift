@@ -27,16 +27,13 @@ public struct AgentProgress: Sendable, Equatable {
     private var tokens: Int?
     private var model: String?
     private var window: Int?
-    /// 讀到超過 200k 的 token 數就確定是 1M 視窗；之後壓縮降回 200k 以下也維持。
-    private var sawOneMillionWindow = false
-
     /// 這次解析時讀到的 context token 數(沒讀到是 `nil`)。
     public var contextTokens: Int? { tokens }
 
-    /// context 視窗上限(token 數):紀錄帶的上限優先,否則依模型與是否看過超過 200k 判斷;還沒有 token 數也沒有上限時是 `nil`。
+    /// context 視窗上限(token 數):紀錄帶的上限優先,否則查模型目錄(`ContextWindowCatalog`);查不到或分不出來是 `nil`(不猜)。
     public var contextLimit: Int? {
         guard tokens != nil || window != nil else { return nil }
-        return window ?? (sawOneMillionWindow ? Self.oneMillionWindow : Self.contextWindow(forModel: model))
+        return window ?? ContextWindowCatalog.limit(forModel: model, tokens: tokens ?? 0)
     }
 
     public var todoDone: Int { todos.filter { $0.status == .completed }.count }
@@ -69,17 +66,8 @@ public struct AgentProgress: Sendable, Equatable {
         guard let object = ClaudeTranscriptParser.jsonObject(line) else { return }
         dialect.updateProgress(&self, object: object, line: line)
         if let tokens {
-            if tokens > Self.standardWindow { sawOneMillionWindow = true }
-            contextPercent = min(100, max(0, Int((Double(tokens) * 100 / Double(contextLimit ?? Self.standardWindow)).rounded())))
+            contextPercent = contextLimit.map { min(100, max(0, Int((Double(tokens) * 100 / Double($0)).rounded()))) }
         }
-    }
-
-    private static let standardWindow = 200_000
-    private static let oneMillionWindow = 1_000_000
-
-    /// 沒有 status line 資料時的退回算法(#387):模型帶 `[1m]` 用 1M，否則 200k(超過 200k 由呼叫端改判 1M)。
-    private static func contextWindow(forModel model: String?) -> Int {
-        (model?.lowercased().contains("[1m]") ?? false) ? oneMillionWindow : standardWindow
     }
 
     mutating func updateClaude(_ object: [String: Any], line: String) {
