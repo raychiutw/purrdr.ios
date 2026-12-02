@@ -18,14 +18,20 @@ struct HostMemberScreensTests {
     ) -> HostMember {
         let adapter = HostAdaptersTests().environment()
         let capabilities = SSHHostAdapter(environment: adapter).capabilities(for: host)
+        var named = host
+        named.name = "Studio Mac"
+        named.enabledAgents = enabled
+        let roster = HostRoster(
+            store: EphemeralHostStore(hosts: savedHost ? [named] : []), hostIcons: InMemoryHostIconStore(), companions: [])
+        try? roster.reload()
         var environment = HostMemberEnvironment.inert
-        environment.hostName = { _ in "Studio Mac" }
-        environment.enabledAgents = { _ in enabled }
-        environment.isSavedHost = { _ in savedHost }
-        environment.supportsNewChatInWorkspace = { _ in supportsExistingWorkspaces }
+        environment.roster = roster
+        let state = HostState()
+        if !supportsExistingWorkspaces { state.setHostServiceVersion("0.1.0") }
         return HostMember(
             host: .host(host.id), hostID: host.id.uuidString, capabilities: capabilities,
-            preferences: InMemoryChatPreferencesStore(), push: nil, environment: environment)
+            preferences: InMemoryChatPreferencesStore(), push: nil, environment: environment, state: state,
+            traits: supportsExistingWorkspaces ? .ssh : .hostService)
     }
 
     @Test("對話 model:綁定這個 pane,標題列主機名取自環境(聊天所在主機)")
