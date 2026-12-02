@@ -49,8 +49,8 @@ struct HostServiceInstallModelTests {
 
     nonisolated static let installSucceeded = "{\"ok\":true,\"https_address\":null,\"warnings\":[],\"bridge_executable\":\"/bin/x\"}\n"
 
-    static func model(_ host: Host) -> HostServiceInstallModel {
-        HostServiceInstallModel(installer: HostServiceInstaller(execute: { host.execute($0) }))
+    static func model(_ host: Host, minimum: HostServiceVersion = HostServiceFeature.highestRequiredVersion) -> HostServiceInstallModel {
+        HostServiceInstallModel(installer: HostServiceInstaller(execute: { host.execute($0) }), minimum: minimum)
     }
 
     @Test("沒裝主機服務:停在同意畫面,列出四項改動,主機只收到唯讀檢查")
@@ -143,17 +143,26 @@ struct HostServiceInstallModelTests {
         #expect(host.commands == [HostServiceCommand.uninstall])
     }
 
-    @Test("主機服務太舊:不退回舊腳本,到同意畫面更新;夠新就不問")
+    @Test("主機服務太舊(比 app 要求的最低版本舊):不退回舊腳本,到同意畫面更新")
     func tooOldGoesToConsent() async {
         let host = Host { _ in Answer(stdout: "installed: 0.10.0\n") }
         let model = Self.model(host)
 
-        await model.check(minimum: HostServiceVersion(0, 19, 0))
+        await model.check()
+
         #expect(model.phase == .needsConsent)
         #expect(model.isUpdate)
+    }
 
-        await model.check(minimum: HostServiceVersion(0, 10, 0))
-        #expect(model.phase == .alreadyInstalled(version: "0.10.0"))
+    @Test("版本夠新就不問;預設門檻是 app 要求的最高版本")
+    func currentEnoughSkipsConsent() async {
+        let required = HostServiceFeature.highestRequiredVersion
+        let host = Host { _ in Answer(stdout: "installed: \(required)\n") }
+        let model = Self.model(host)
+
+        await model.check()
+
+        #expect(model.phase == .alreadyInstalled(version: required.description))
         #expect(!model.isUpdate)
     }
 }

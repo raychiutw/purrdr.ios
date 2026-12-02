@@ -58,6 +58,9 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     /// 啟動 Agent 帶允許清單內的參數 `agent.start` 的 `args`(raychiutw/purrdr.host#148,0.19.0):恢復 Antigravity 對話、略過權限保護。
     case agentStartArguments
 
+    /// app 要求的主機服務最低版本:所有功能門檻的最大值。
+    public static var highestRequiredVersion: HostServiceVersion { allCases.map(\.minimumVersion).max() ?? HostServiceVersion(0, 0, 0) }
+
     /// 有這個功能的第一個主機服務版本。
     public var minimumVersion: HostServiceVersion {
         switch self {
