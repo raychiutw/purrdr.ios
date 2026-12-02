@@ -102,16 +102,25 @@ struct RealHostServiceEndToEndTests {
             let terminal = try await connection.openPaneTerminal(target: Self.paneID, columns: 40, rows: 12, takeover: false)
             var events = terminal.events.makeAsyncIterator()
 
-            guard case .frame(let first)? = await events.next() else { return Issue.record("第一個事件不是 frame") }
+            guard case .frame(let first)? = await events.next() else {
+                Issue.record("第一個事件不是 frame")
+                return
+            }
             #expect(first.full)
             #expect(first.columns == 40 && first.rows == 12)
 
             try await terminal.send(bytes: Data("echo-e2e".utf8))
-            guard case .frame(let echoed)? = await events.next() else { return Issue.record("輸入後沒有 frame") }
+            guard case .frame(let echoed)? = await events.next() else {
+                Issue.record("輸入後沒有 frame")
+                return
+            }
             #expect(String(decoding: echoed.bytes, as: UTF8.self).contains("echo-e2e"))
 
             await terminal.release()
-            guard case .closed(let reason)? = await events.next() else { return Issue.record("release 後沒有 closed") }
+            guard case .closed(let reason)? = await events.next() else {
+                Issue.record("release 後沒有 closed")
+                return
+            }
             #expect(reason == .detached)
         }
     }

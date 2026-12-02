@@ -111,28 +111,15 @@ final class RealHostService: @unchecked Sendable {
         try? FileManager.default.removeItem(at: stateDirectory.appendingPathComponent("running.json"))
         try process.run()
         service = process
+        // running.json 在主機服務開始聽之後才寫，讀得到就代表接受連線。
         try Self.waitFor("主機服務的 running.json") { runningPort() != nil }
         port = runningPort() ?? requestedPort
-        try Self.waitFor("主機服務接受連線") { canConnect() }
     }
 
     private func runningPort() -> Int? {
         guard let data = try? Data(contentsOf: stateDirectory.appendingPathComponent("running.json")),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
         return json["port"] as? Int
-    }
-
-    private func canConnect() -> Bool {
-        let probe = socket(AF_INET, SOCK_STREAM, 0)
-        defer { close(probe) }
-        var address = sockaddr_in()
-        address.sin_family = sa_family_t(AF_INET)
-        address.sin_port = in_port_t(UInt16(port).bigEndian)
-        address.sin_addr.s_addr = inet_addr("127.0.0.1")
-        let result = withUnsafePointer(to: &address) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(probe, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
-        }
-        return result == 0
     }
 
     /// 結束主機服務(模擬主機重啟或斷線)並以同一個埠、同一個狀態資料夾再啟動:已配對的權杖仍有效。
