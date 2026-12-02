@@ -241,7 +241,9 @@ final class SSHHostAdapter: HostAdapter {
         return ChannelCapabilities.make(
             channel: channel, herdr: settings.herdr, hostName: configuration.name,
             consent: environment.consent, timings: environment.operationTimings(),
-            routing: { ServiceRoutedHostConnection(legacy: $0, hostService: hostService) },
+            routing: {
+                ChatRoutedHostConnection(base: ServiceRoutedHostConnection(legacy: $0, hostService: hostService), chat: hostService)
+            },
             hostService: HostServiceBackedCapabilities(files: hostService, uploads: hostService, git: hostService))
     }
 
