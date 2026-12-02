@@ -234,15 +234,25 @@ struct TopNavigationModelTests {
         #expect(model.sheet == nil)
     }
 
-    @Test("點方案用量通知(#707、#743):沒有單獨的用量頁,切到主機 tab 開那台主機的頁面(用量圓環卡在首頁)")
-    func planUsageNotificationOpensHostPage() {
+    @Test("點方案用量通知(#794):切到主機 tab 並開所有主機用量頁")
+    func planUsageNotificationOpensAllUsage() {
         let model = TopNavigationModel()
-        let id = UUID()
         model.tab = .files
-        model.openPushDestination(.hostPage(id))
+        model.sheet = .member
+        model.openPushDestination(.allUsage)
         #expect(model.tab == .hosts)
-        #expect(model.pendingHostEditor == id)
+        #expect(model.pendingAllUsage)
+        #expect(model.pendingHostEditor == nil)
         #expect(model.sheet == nil)
+    }
+
+    @Test("聊天面板的「所有主機用量」入口:切到主機 tab 並開用量頁")
+    func openAllUsageFromChat() {
+        let model = TopNavigationModel()
+        model.tab = .chats
+        model.openAllUsage()
+        #expect(model.tab == .hosts)
+        #expect(model.pendingAllUsage)
     }
 
     @Test("點主機服務通知走主機編輯頁(#668 不變)")

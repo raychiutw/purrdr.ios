@@ -1194,6 +1194,8 @@ public enum PushDestination: Equatable, Sendable {
     case accountNotifications
     /// 主機離線／已恢復(#707):開那台主機的主機頁(主機 tab 推入該主機)。
     case hostPage(UUID)
+    /// 方案用量通知(#794):開所有主機用量頁。
+    case allUsage
 }
 
 /// 一台主機的推播開關(帳號頁「通知」區塊的一列)。
