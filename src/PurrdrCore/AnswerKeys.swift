@@ -27,14 +27,10 @@ public struct PromptOption: Sendable, Equatable, Hashable, Identifiable {
 /// 使用者對提示的一個回答。
 public enum PromptAnswer: Sendable, Equatable, Hashable {
     case option(PromptOption)
-    /// 多選的「繼續」:移到下一題或檢閱畫面。
-    case continueMultiSelect
     /// 關閉 Codex 的 `@` 檔案選擇器。
     case closePicker
     /// 沒解析到選項時的通用鈕。
     case generic(GenericAnswer)
-    /// Claude 選單的「Type something.」加上使用者打的文字(#120)。
-    case typed(PromptOption, text: String)
 }
 
 /// 回答時依序送給 pane 的一段輸入。
@@ -46,33 +42,30 @@ public enum AnswerInput: Sendable, Equatable {
 }
 
 extension BlockedPrompt {
-    /// Claude 選單最後一個編號選項「Type something.」(AskUserQuestion 的自訂回答,#120);沒有為 `nil`。
-    ///
-    /// 它的數字不是回答：Claude 收到後把那一列變成行內文字輸入，之後的按鍵都被當成文字。多選的勾選列「Type something」不算。
-    public func typedAnswerOption(agentKind: String) -> PromptOption? {
-        let candidates = options.filter { !$0.isChatAboutThis }
-        guard kind == .menu, let last = candidates.last(where: { $0.number != nil }), last == candidates.last,
-              last.opensTextEntry(agentKind: agentKind) else { return nil }
-        return last
-    }
-
     /// AskUserQuestion 最後的「Chat about this」(不回答、直接聊);沒有為 `nil`。
     public var chatOption: PromptOption? {
         guard kind == .menu else { return nil }
         return options.last { $0.isChatAboutThis && $0.number != nil }
     }
+
+    /// 提問形狀的提示(勾選列、「Type something.」、「Chat about this」):手機改由提問卡回答(#807),
+    /// 畫面上的這類選單只告知到終端機回答,不送任何按鍵。
+    public var isQuestionShaped: Bool {
+        kind == .menu && (isMultiSelect || chatOption != nil || options.contains { $0.isTypeSomething })
+    }
 }
 
 extension PromptOption {
     public static let chatAboutThisLabel = "Chat about this"
+    public static let typeSomethingLabel = "Type something."
 
     public var isChatAboutThis: Bool { checked == nil && label == Self.chatAboutThisLabel }
 
-    /// 輸入組宣告的「Type something.」列(不是勾選列);只有設定檔有宣告的 agent 才有。
-    func opensTextEntry(agentKind: String) -> Bool {
-        guard let label = AgentCatalog.profile(forHerdrName: agentKind).input.answers?.typedAnswerLabel else { return false }
-        return checked == nil && keys == nil && self.label == label
-    }
+    /// 提問選單的自訂回答列(畫面上的「Type something.」)。
+    var isTypeSomething: Bool { checked == nil && keys == nil && label == Self.typeSomethingLabel }
+
+    /// 提問選單才有的列(勾選、自訂回答、聊聊):不能用按鍵回答。
+    var isQuestionRow: Bool { checked != nil || isTypeSomething || isChatAboutThis }
 }
 
 /// 沒解析到選項時的通用鈕(行為規格 F8)。
@@ -92,16 +85,13 @@ public enum AnswerKeys {
         switch answer {
         case .option(let option):
             if let keys = option.keys { return keys }
-            // 只送數字會把那一列變成文字輸入，不是回答(#120):改走 `.typed`。
-            if option.opensTextEntry(agentKind: agentKind) { return nil }
+            // 提問選單的列(勾選、自訂回答、聊聊)改由提問卡回答(#807),不送按鍵。
+            if option.isQuestionRow { return nil }
             // 只有 1–9 能用一個按鍵輸入:「10」會先選 1,接著的「0」(與 Enter)又送出一個雜訊 turn(R-Q04)。
             guard let number = option.number, (1...9).contains(number) else { return nil }
             let digit = String(number)
-            // 勾選列：數字只切換勾選;多一個 Enter 會多勾一列或送出。
-            if option.checked != nil || dialect.digitAnswer == .digitAlone { return [digit] }
+            if dialect.digitAnswer == .digitAlone { return [digit] }
             return [digit, "enter"]
-        case .continueMultiSelect:
-            return ["right"]
         case .closePicker:
             return ["esc"]
         case .generic(.confirm):
@@ -112,23 +102,11 @@ public enum AnswerKeys {
             return ["2", "enter"]
         case .generic(.escape):
             return ["esc"]
-        case .typed:
-            return nil
         }
     }
 
     /// `answer` 要依序送的輸入;`nil` = 不能從手機回答。
-    ///
-    /// 自訂回答(#120):選項的數字(進入文字輸入)→ `send_text` 文字 → `enter`(真實主機驗證過的序列)。
     public static func inputs(for answer: PromptAnswer, agentKind: String) -> [AnswerInput]? {
-        guard case .typed(let option, let text) = answer else {
-            return keys(for: answer, agentKind: agentKind).map { [.keys($0)] }
-        }
-        // 行內輸入裡的換行等於 Enter:會用半段文字回答，剩下的字落到下一題。
-        let line = text.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces)
-        guard let dialect = AgentCatalog.profile(forHerdrName: agentKind).input.answers, dialect.isVerified,
-              option.opensTextEntry(agentKind: agentKind), let number = option.number, (1...9).contains(number),
-              !line.isEmpty else { return nil }
-        return [.keys([String(number)]), .text(line), .keys(["enter"])]
+        keys(for: answer, agentKind: agentKind).map { [.keys($0)] }
     }
 }

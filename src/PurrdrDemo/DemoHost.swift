@@ -551,7 +551,6 @@ public actor DemoHost: HostChannel {
             if !wasStopping && answers.stopping.contains(paneID) { scheduleStop(paneID: paneID) }
             return DemoSnapshot.ok(id: id)
         case "pane.send_text":
-            answers.receivedText(params["text"] as? String ?? "", paneID: paneID)
             return DemoSnapshot.ok(id: id)
         default:
             return nil

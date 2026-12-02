@@ -2514,17 +2514,6 @@
         }
       }
     },
-    "Cancel Custom Answer" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "取消自訂回答"
-          }
-        }
-      }
-    },
     "Cancel Question" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8665,17 +8654,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這支裝置尚未配對"
-          }
-        }
-      }
-    },
-    "Not Selected" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未選取"
           }
         }
       }
@@ -16309,17 +16287,6 @@
         }
       }
     },
-    "Type your answer in the message field." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在下方訊息框輸入你的回答。"
-          }
-        }
-      }
-    },
     "Type your password" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17697,17 +17664,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你在那台主機上的帳號"
-          }
-        }
-      }
-    },
-    "Your answer will be sent to the agent." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "送出的內容會當成回答交給 Agent。"
           }
         }
       }

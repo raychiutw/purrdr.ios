@@ -150,12 +150,9 @@ public enum ComposerForm: Sendable, Equatable {
 /// 輸入框提示文字的種類(#382):有待回答的「需要你」卡片時提示可以直接告訴 Agent 怎麼做。
 public enum ComposerPlaceholderKind: Sendable, Equatable {
     case message
-    /// 自訂回答(#120)。
-    case typedAnswer
     case tellAgent
 
-    public static func choose(hasTypedAnswer: Bool, hasPendingPrompt: Bool) -> ComposerPlaceholderKind {
-        if hasTypedAnswer { return .typedAnswer }
+    public static func choose(hasPendingPrompt: Bool) -> ComposerPlaceholderKind {
         return hasPendingPrompt ? .tellAgent : .message
     }
 }

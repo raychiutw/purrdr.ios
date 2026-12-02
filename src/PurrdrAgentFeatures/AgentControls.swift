@@ -241,17 +241,15 @@ public struct AgentControls: Sendable, Equatable {
     public struct ChooseModelInputs: Sendable, Equatable {
         public var hasTarget: Bool
         public var isSending: Bool
-        public var hasTypedAnswer: Bool
         public var hasPanel: Bool
         public var isChoosingModel: Bool
 
         public init(
-            hasTarget: Bool = true, isSending: Bool = false, hasTypedAnswer: Bool = false, hasPanel: Bool = false,
+            hasTarget: Bool = true, isSending: Bool = false, hasPanel: Bool = false,
             isChoosingModel: Bool = false
         ) {
             self.hasTarget = hasTarget
             self.isSending = isSending
-            self.hasTypedAnswer = hasTypedAnswer
             self.hasPanel = hasPanel
             self.isChoosingModel = isChoosingModel
         }
@@ -261,7 +259,7 @@ public struct AgentControls: Sendable, Equatable {
     /// 非唯讀與離線。工作中時 `/model` 會排進佇列,所以不開放。
     public func canChooseModel(_ chat: ChooseModelInputs) -> Bool {
         dialect.canChooseModel && chat.hasTarget && !link.isReadOnly && !link.isOffline && !chat.isSending
-            && !chat.hasTypedAnswer && !link.hasPrompt && !chat.hasPanel && link.agentStatus != .working
+            && !link.hasPrompt && !chat.hasPanel && link.agentStatus != .working
             && link.agentStatus != .blocked && !chat.isChoosingModel
     }
 
