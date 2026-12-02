@@ -14,7 +14,15 @@ public struct ConversationLiveUpdate: Sendable, Equatable {
     }
 
     /// `isInitial`:時間軸上的內容來自別的來源(例如對話紀錄追蹤),第一次一定整份換上。
-    public func timelineInput(isInitial: Bool) -> TimelineInput { .replaceAll(messages) }
+    public func timelineInput(isInitial: Bool) -> TimelineInput {
+        guard !isInitial, increment.reconfiguredIDs.isEmpty, increment.operations.count == 1,
+              case .insert(let insertedIDs, let afterID) = increment.operations[0], !insertedIDs.isEmpty,
+              messages.suffix(insertedIDs.count).map(\.id) == insertedIDs
+        else { return .replaceAll(messages) }
+        let previousIndex = messages.count - insertedIDs.count - 1
+        guard afterID == (previousIndex >= 0 ? messages[previousIndex].id : nil) else { return .replaceAll(messages) }
+        return .append(Array(messages.suffix(insertedIDs.count)))
+    }
 }
 
 /// 事件日誌副本換成聊天列(串流即時部分,#762):同 id 只有一列,更正就地取代、列身分不變。
@@ -35,6 +43,7 @@ public struct ConversationLiveRows: Sendable, Equatable {
             guard let message = JournalMessageDecoder.decode(entry.message), seenIDs.insert(message.id).inserted else { continue }
             decoded.append(message)
         }
+        if decoded.count > limit { decoded = Array(decoded.suffix(limit)) }
         guard decoded != messages else { return nil }
         var previousByID: [String: TranscriptMessage] = [:]
         for message in messages {
@@ -67,8 +76,9 @@ public struct ConversationJournalFollower: Sendable {
         let sync = sync
         let path = path
         let chatKey = chatKey
+        let limit = limit
         let following = Task {
-            var rows = ConversationLiveRows()
+            var rows = ConversationLiveRows(limit: limit)
             do {
                 let initial = try await sync.sync(path: path, chatKey: chatKey)
                 if let update = rows.apply(initial) { continuation.yield(update) }

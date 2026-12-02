@@ -106,7 +106,8 @@ public struct ConversationTimeline: Sendable {
 
     /// 以新的訊息序列取代全部,原因依內容推斷(串流中的更正:原地更新、沿用列身分,不是「整份重新整理」)。
     public mutating func replaceAll(_ allMessages: [TranscriptMessage]) -> Update {
-        Update(cause: .agentReply, changes: [])
+        var seenIDs = Set<String>()
+        return rebuild(from: allMessages.filter { seenIDs.insert($0.id).inserted }, cause: nil, prepending: false)
     }
 
     /// 捨棄最舊的 `messageCount` 則訊息;留下的列沿用身分。
@@ -161,7 +162,7 @@ public struct ConversationTimeline: Sendable {
 
     // MARK: - 內部
 
-    private mutating func rebuild(from newMessages: [TranscriptMessage], cause: Cause, prepending: Bool) -> Update {
+    private mutating func rebuild(from newMessages: [TranscriptMessage], cause: Cause?, prepending: Bool) -> Update {
         messages = newMessages
         knownMessageIDs = Set(newMessages.map(\.id))
         builtMessageCount += newMessages.count

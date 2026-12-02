@@ -24,10 +24,45 @@ package final class JournalLiveFeed {
     }
 
     /// 開始跟隨 `path`;已經在跟隨同一個路徑就什麼都不做。
-    package func start(path: String) {}
+    package func start(path: String) {
+        guard path != self.path || task == nil else { return }
+        stop()
+        self.path = path
+        generation += 1
+        let startedGeneration = generation
+        let (triggers, continuation) = AsyncStream<Void>.makeStream()
+        trigger = continuation
+        let syncProvider = syncProvider
+        let chatKey = chatKey
+        let limit = limit
+        task = Task { [weak self] in
+            guard let sync = await syncProvider() else { return }
+            let follower = ConversationJournalFollower(sync: sync, path: path, chatKey: chatKey, limit: limit)
+            var isFirst = true
+            do {
+                for try await update in follower.updates(triggers: triggers) {
+                    guard let self, self.generation == startedGeneration else { return }
+                    self.isActive = true
+                    self.onUpdate?(update, isFirst)
+                    isFirst = false
+                }
+            } catch {}
+            if let self, self.generation == startedGeneration { self.isActive = false }
+        }
+    }
 
-    package func stop() {}
+    package func stop() {
+        generation += 1
+        task?.cancel()
+        task = nil
+        trigger?.finish()
+        trigger = nil
+        path = nil
+        isActive = false
+    }
 
     /// 對話紀錄有新內容:續讀日誌。
-    package func nudge() {}
+    package func nudge() {
+        trigger?.yield()
+    }
 }
