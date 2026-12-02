@@ -276,6 +276,9 @@ public struct NewChatView: View {
                 Text("Auto").tag(ClaudePermissionMode.auto)
                 Text("Skip Permission Checks").tag(ClaudePermissionMode.bypassPermissions)
             }
+            // 選項攤開成勾選列(#313)。
+            .pickerStyle(.inline)
+            .labelsHidden()
             .accessibilityIdentifier("newChat.permissionMode")
         } header: {
             Text("Permissions").foregroundStyle(.secondaryText)
