@@ -1,0 +1,82 @@
+import Foundation
+import Observation
+import PurrdrCore
+import PurrdrHTTPS
+
+/// 加入主機時的「檢查、同意、代裝」(ADR-0018、#778):沒裝主機服務就列出會改什麼，同意一次才安裝;失敗有原因，可還原。
+///
+/// 同意前只送唯讀的檢查指令,不寫主機。
+@MainActor
+@Observable
+public final class HostServiceInstallModel {
+    public enum Phase: Equatable, Sendable {
+        case checking
+        /// 已有主機服務,不用安裝。
+        case alreadyInstalled(version: String?)
+        /// 沒裝:畫面列出 `changes` 等使用者同意。
+        case needsConsent
+        case installing
+        case installed(HostServiceInstallation)
+        case failed(HostServiceInstallFailure)
+        /// 使用者不同意:主機沒有任何改動,這台主機不能加入。
+        case declined
+        case removing
+        case removed
+    }
+
+    /// 同意畫面逐項列出的改動。
+    public let changes = HostServiceInstallChange.allCases
+    public private(set) var phase: Phase = .checking
+
+    @ObservationIgnored private let installer: HostServiceInstaller
+
+    public init(installer: HostServiceInstaller) {
+        self.installer = installer
+    }
+
+    /// 檢查主機有沒有主機服務。失敗(連不上、逾時)停在 `.failed`,可再呼叫一次重試。
+    public func check() async {
+        phase = .checking
+        do {
+            switch try await installer.check() {
+            case .installed(let version): phase = .alreadyInstalled(version: version)
+            case .notInstalled: phase = .needsConsent
+            }
+        } catch {
+            phase = .failed(Self.failure(from: error))
+        }
+    }
+
+    /// 使用者按下「同意並安裝」。只有同意畫面顯示中(`.needsConsent`)才會動作;失敗後重試要先 `check()` 回到同意畫面。
+    public func agree() async {
+        guard phase == .needsConsent else { return }
+        guard let consent = HostServiceInstallConsent(acknowledging: changes) else { return }
+        phase = .installing
+        do {
+            phase = .installed(try await installer.install(consent: consent))
+        } catch {
+            phase = .failed(Self.failure(from: error))
+        }
+    }
+
+    /// 使用者不同意:什麼都不寫。
+    public func decline() {
+        guard phase == .needsConsent else { return }
+        phase = .declined
+    }
+
+    /// 還原:移除主機服務,主機回到安裝前。
+    public func restore() async {
+        phase = .removing
+        do {
+            try await installer.uninstall()
+            phase = .removed
+        } catch {
+            phase = .failed(Self.failure(from: error))
+        }
+    }
+
+    private static func failure(from error: any Error) -> HostServiceInstallFailure {
+        (error as? HostServiceInstallFailure) ?? HostServiceInstallFailure(problem: .other, detail: String(describing: error))
+    }
+}

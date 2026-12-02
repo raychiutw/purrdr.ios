@@ -17370,6 +17370,270 @@
       "extractionState" : "manual",
       "shouldTranslate" : false,
       "localizations" : {}
+    },
+    "Checking This Computer…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在檢查這台電腦…"
+          }
+        }
+      }
+    },
+    "Installing…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在安裝…"
+          }
+        }
+      }
+    },
+    "Removing…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在移除…"
+          }
+        }
+      }
+    },
+    "Nothing was changed on this computer. Purrdr needs the helper to connect." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台電腦沒有任何改動。Purrdr 需要小幫手才能連線。"
+          }
+        }
+      }
+    },
+    "Set Up This Computer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定這台電腦"
+          }
+        }
+      }
+    },
+    "Purrdr will set up this computer:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 會在這台電腦上設定："
+          }
+        }
+      }
+    },
+    "You can remove everything later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "之後可以全部移除。"
+          }
+        }
+      }
+    },
+    "Agree and Install" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同意並安裝"
+          }
+        }
+      }
+    },
+    "This computer is ready." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台電腦已準備好。"
+          }
+        }
+      }
+    },
+    "Purrdr helper" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 小幫手"
+          }
+        }
+      }
+    },
+    "A small app that lets your phone talk to your agents." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讓手機和 Agent 溝通的小程式。"
+          }
+        }
+      }
+    },
+    "Start automatically" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動啟動"
+          }
+        }
+      }
+    },
+    "It starts by itself when you sign in to this computer." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登入這台電腦時會自己啟動。"
+          }
+        }
+      }
+    },
+    "Agent approvals" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 核准"
+          }
+        }
+      }
+    },
+    "Lets you approve Claude Code on your phone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讓你在手機上核准 Claude Code。"
+          }
+        }
+      }
+    },
+    "Chat history" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "聊天紀錄"
+          }
+        }
+      }
+    },
+    "Keeps a private copy of conversations on this computer." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在這台電腦上保存一份只有你看得到的對話。"
+          }
+        }
+      }
+    },
+    "Your approval is needed first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要你先同意。"
+          }
+        }
+      }
+    },
+    "Couldn’t make the helper start automatically." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法讓小幫手自動啟動。"
+          }
+        }
+      }
+    },
+    "Another app is using the helper’s address." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他程式正在使用小幫手的位址。"
+          }
+        }
+      }
+    },
+    "Couldn’t save files on this computer. Check its free space and permissions." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法在這台電腦上儲存檔案。請檢查剩餘空間與權限。"
+          }
+        }
+      }
+    },
+    "This computer can’t run the Purrdr helper." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台電腦無法執行 Purrdr 小幫手。"
+          }
+        }
+      }
+    },
+    "Couldn’t download the helper. Check this computer’s internet connection." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法下載小幫手。請檢查這台電腦的網路連線。"
+          }
+        }
+      }
+    },
+    "Something went wrong while setting up this computer." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定這台電腦時發生問題。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
