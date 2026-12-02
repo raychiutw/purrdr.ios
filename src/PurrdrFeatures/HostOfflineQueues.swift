@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrSSH
 
 /// 各主機的離線佇列(#301、#759):每台主機一份,同一台的聊天共用;第一次用到時從本機讀回。
 @MainActor

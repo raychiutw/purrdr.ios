@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrSSH
 
 /// 連線管理(#759):三種連線方式的 adapter、連線方式分派,以及網路變化與回前景的連線韌性(行為規格 §7.4、§7.5)。
 /// 主機清單不在這裡(`HostRoster`),成員與畫面 model 由 `HostsModel` 組合。

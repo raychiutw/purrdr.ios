@@ -42,12 +42,6 @@ package final class HostRoster {
         hosts = newHosts
     }
 
-    /// 就地修改某台已存主機的欄位(例如偵測到的作業系統)。
-    func update(_ id: UUID, _ change: (inout HostConfiguration) -> Void) {
-        guard let index = hosts.firstIndex(where: { $0.id == id }) else { return }
-        change(&hosts[index])
-    }
-
     package func configuration(for id: UUID) -> HostConfiguration? {
         hosts.first { $0.id == id }
     }
