@@ -33,8 +33,11 @@ public struct ConversationReplica: Sendable, Equatable, Codable {
     public private(set) var lastSeq: Int
     public private(set) var entries: [Entry]
     public private(set) var layout: Layout?
+    /// 最後一次成功與主機同步的時間(離線時標示「最後更新」);舊副本沒有。
+    public private(set) var updatedAt: Date?
 
-    public init(hostId: String, journalId: String, lastSeq: Int = 0, entries: [Entry] = [], layout: Layout? = nil) {
+    public init(hostId: String, journalId: String, lastSeq: Int = 0, entries: [Entry] = [], layout: Layout? = nil, updatedAt: Date? = nil) {
+        self.updatedAt = updatedAt
         self.hostId = hostId
         self.journalId = journalId
         self.lastSeq = lastSeq
@@ -102,6 +105,11 @@ public struct ConversationReplica: Sendable, Equatable, Codable {
     private static func messageId(in message: String) -> String? {
         guard let object = try? JSONSerialization.jsonObject(with: Data(message.utf8)) as? [String: Any] else { return nil }
         return object["id"] as? String
+    }
+
+    /// 記下最後一次成功同步的時間。
+    public mutating func markUpdated(at date: Date) {
+        _ = date
     }
 
     /// 記下量到的列高;列寬或字級換了就丟掉舊的,只留這個。

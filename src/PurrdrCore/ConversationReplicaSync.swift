@@ -24,8 +24,13 @@ public struct ConversationReplicaSync: Sendable {
     private let store: any ConversationReplicaStore
     private let scope: String
     private let hostId: String
+    private let now: @Sendable () -> Date
 
-    public init(reader: any JournalReading, store: any ConversationReplicaStore, scope: String, hostId: String) {
+    public init(
+        reader: any JournalReading, store: any ConversationReplicaStore, scope: String, hostId: String,
+        now: @escaping @Sendable () -> Date = Date.init
+    ) {
+        self.now = now
         self.reader = reader
         self.store = store
         self.scope = scope
