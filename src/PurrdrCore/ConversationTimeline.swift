@@ -104,6 +104,11 @@ public struct ConversationTimeline: Sendable {
         return rebuild(from: allMessages.filter { seen.insert($0.id).inserted }, cause: .refreshed, prepending: false)
     }
 
+    /// 以新的訊息序列取代全部,原因依內容推斷(串流中的更正:原地更新、沿用列身分,不是「整份重新整理」)。
+    public mutating func replaceAll(_ allMessages: [TranscriptMessage]) -> Update {
+        Update(cause: .agentReply, changes: [])
+    }
+
     /// 捨棄最舊的 `messageCount` 則訊息;留下的列沿用身分。
     public mutating func dropOldest(messageCount: Int) -> Update {
         rebuild(from: Array(messages.dropFirst(max(0, messageCount))), cause: .refreshed, prepending: false)
