@@ -59,6 +59,10 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case agentStartArguments
     /// herdr 主題 `herdr_theme.read` 與主題參考檔 `theme_reference.*`(raychiutw/purrdr.host#155,0.19.0;以 `welcome.features` 的 `herdr_theme` 判斷)。
     case herdrTheme
+    /// 事件日誌的狀態、保存期限與清除 `journal.status`／`set_retention`／`clear`(raychiutw/purrdr.host#138,0.19.0)。
+    case eventJournal
+    /// Claude Code hook 的狀態與單獨還原 `claude_hooks.status`／`remove`(raychiutw/purrdr.host#128,0.19.0)。
+    case claudeHooks
 
     /// app 要求的主機服務最低版本:所有功能門檻的最大值。
     public static var highestRequiredVersion: HostServiceVersion { allCases.map(\.minimumVersion).max() ?? HostServiceVersion(0, 0, 0) }
@@ -94,6 +98,8 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
         case .planUsageAPI: HostServiceVersion(0, 19, 0)
         case .agentStartArguments: HostServiceVersion(0, 19, 0)
         case .herdrTheme: HostServiceVersion(0, 19, 0)
+        case .eventJournal: HostServiceVersion(0, 19, 0)
+        case .claudeHooks: HostServiceVersion(0, 19, 0)
         }
     }
 
