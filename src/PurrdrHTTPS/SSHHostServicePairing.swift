@@ -4,9 +4,14 @@ import PurrdrCore
 /// SSH 登入後換裝置權杖(ADR-0018):exec `purrdr-host-service ssh-pair`,不必掃 QR code。唯讀與撤銷規則與 HTTPS 配對相同。
 public struct SSHHostServicePairing: Sendable {
     private let execute: SSHBridgeHostServiceTransport.Execute
+    private let timeout: Duration
+    private let sleep: Sleep
 
-    public init(execute: @escaping SSHBridgeHostServiceTransport.Execute) {
+    /// - Parameter timeout: 等 `ssh-pair` 結果的上限;到了以 `HostServiceBridgeError.pairingTimedOut` 失敗。
+    public init(execute: @escaping SSHBridgeHostServiceTransport.Execute, timeout: Duration = .seconds(15), sleep: @escaping Sleep = Sleeping.task) {
         self.execute = execute
+        self.timeout = timeout
+        self.sleep = sleep
     }
 
     /// `deviceName` 顯示在主機的裝置列表;名稱經 stdin 傳，不經 shell 引號。

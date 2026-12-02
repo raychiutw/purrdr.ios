@@ -125,6 +125,48 @@ struct SSHHostServicePairingTests {
         #expect(executions.commands.count == 1)
     }
 
+    @Test("ssh-pair 在期限內沒有結果：以 pairingTimedOut 失敗、關掉 exec,期限是注入的時間")
+    func pairingTimesOut() async throws {
+        let exec = ScriptedExecSession()
+        let waited = Mutex<[Duration]>([])
+        let pairing = SSHHostServicePairing(
+            execute: { _ in exec }, timeout: .seconds(7), sleep: { duration in waited.withLock { $0.append(duration) } })
+
+        await #expect(throws: HostServiceBridgeError.pairingTimedOut) { _ = try await pairing.pair(deviceName: "iPhone") }
+
+        #expect(waited.withLock { $0 } == [.seconds(7)])
+        #expect(exec.closed)
+    }
+
+    @Test("換權杖逾時：不存半套的權杖，下一次重新換")
+    func timeoutLeavesNoToken() async throws {
+        let host = UUID()
+        let store = InMemoryDeviceTokenStore()
+        let silent = ScriptedExecSession()
+        let answering = ScriptedExecSession()
+        let executions = Executions([silent, answering])
+        let expired = Mutex(true)
+        let tokens = SSHHostServiceDeviceToken(
+            host: host, store: store,
+            pairing: SSHHostServicePairing(
+                execute: { try executions.execute($0) }, timeout: .seconds(15),
+                // 第一次立刻逾時;之後的期限不會到。
+                sleep: { _ in
+                    if expired.withLock({ state in defer { state = false }; return state }) { return }
+                    try await Task.sleep(for: .seconds(3_600))
+                }),
+            deviceName: "iPhone")
+
+        await #expect(throws: HostServiceBridgeError.pairingTimedOut) { _ = try await tokens.token() }
+        #expect(try store.deviceToken(for: host) == nil)
+        async let answered = Self.answer(answering, stdout: #"{"device_id":"dev-2","device_token":"tok-2","read_only":false}"#)
+        let token = try await tokens.token()
+        _ = await answered
+
+        #expect(token == "tok-2")
+        #expect(executions.commands.count == 2)
+    }
+
     @Test("已有權杖：不執行任何指令")
     func usesStoredToken() async throws {
         let host = UUID()
