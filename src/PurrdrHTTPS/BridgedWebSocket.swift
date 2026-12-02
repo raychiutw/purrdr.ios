@@ -52,7 +52,7 @@ actor BridgedWebSocket: WebSocketSession {
         reading = Task { await self.readUntilEnd() }
         let timer = Task {
             try? await sleep(timeout)
-            await self.finishUpgrade(.failure(HostServiceError.unreachable))
+            self.finishUpgrade(.failure(HostServiceError.unreachable))
         }
         defer { timer.cancel() }
         // 橋接可能一啟動就結束(主機服務沒在跑、沒裝):寫入失敗時以讀取端看到的結束碼為準。
