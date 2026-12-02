@@ -68,6 +68,15 @@ struct HostServiceInstallView: View {
             } footer: {
                 Text("You can remove everything later.")
             }
+            if model.workingAgents > 0 {
+                Section {
+                    Label(
+                        "Agents working now: \(model.workingAgents). Updating restarts the host service and may interrupt them.",
+                        systemImage: "exclamationmark.triangle"
+                    )
+                    .accessibilityIdentifier("hostServiceInstall.workingAgents")
+                }
+            }
             Section {
                 Button("Agree and Install") { Task { await model.agree() } }
                     .listAction()
@@ -147,8 +156,8 @@ struct HostServiceInstallScreen: View {
     @State private var model: HostServiceInstallModel
     let finish: () -> Void
 
-    init(installer: HostServiceInstaller, finish: @escaping () -> Void) {
-        _model = State(initialValue: HostServiceInstallModel(installer: installer))
+    init(installer: HostServiceInstaller, workingAgentCount: @escaping @Sendable () async -> Int = { 0 }, finish: @escaping () -> Void) {
+        _model = State(initialValue: HostServiceInstallModel(installer: installer, workingAgentCount: workingAgentCount))
         self.finish = finish
     }
 

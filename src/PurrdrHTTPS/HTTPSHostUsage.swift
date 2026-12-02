@@ -45,7 +45,7 @@ extension HTTPSHostConnection {
     /// 手動重新整理且主機服務認得 `refresh`(0.19.0 起)才送欄位;更舊的主機服務不認得多出來的欄位。
     private func supportsUsageRefresh(_ refresh: Bool) async throws -> Bool {
         guard refresh else { return false }
-        return HostServiceFeature.planUsageAPI.isAvailable(onHostServiceVersion: try await hostServiceVersion())
+        return HostServiceRequirement.isSatisfied(by: try await hostServiceVersion())
     }
 
     /// 各 Claude session 最近一次回報的 context 用量(`usage.session_context`;1–50 個 session)。

@@ -136,7 +136,9 @@ struct HostsTab: View {
                 }
             case .hostServiceInstall(let id):
                 if let installer = hosts.hosts.first(where: { $0.id == id }).flatMap({ hosts.hostServiceInstaller(for: $0) }) {
-                    HostServiceInstallScreen(installer: installer) { flow.path.removeLast() }
+                    HostServiceInstallScreen(
+                        installer: installer, workingAgentCount: { @MainActor in hosts.workingAgentCount(on: id) }
+                    ) { flow.path.removeLast() }
                         .appPageContentWidth()
                 }
             case .share(let id):

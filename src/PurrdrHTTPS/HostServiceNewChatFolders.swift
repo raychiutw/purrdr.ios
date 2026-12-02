@@ -15,7 +15,7 @@ public struct HostServiceNewChatFolders: NewChatFolderBrowsing {
 
     public func browsingAvailability() async -> NewChatFolderBrowsingAvailability {
         guard let version = try? await browser.hostServiceVersion() else { return .unknown }
-        return HostServiceFeature.directoryBrowsing.isAvailable(onHostServiceVersion: version)
+        return HostServiceRequirement.isSatisfied(by: version)
             ? .available : .hostServiceUpdateRequired(installedVersion: version)
     }
 

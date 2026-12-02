@@ -112,14 +112,14 @@ public actor HTTPSHostConnection: HostConnection {
     /// 主機服務 0.7.0 起在送出前比對(`HostServiceFeature.sendExpectations`);更舊的不認得這些欄位，不帶。
     /// 連不上時回 `false`:接著的送出自己會回報連線錯誤。
     public func checksSendExpectations() async -> Bool {
-        HostServiceFeature.sendExpectations.isAvailable(onHostServiceVersion: (try? await hostServiceVersion()) ?? nil)
+        HostServiceRequirement.isSatisfied(by: (try? await hostServiceVersion()) ?? nil)
     }
 
-    /// 主機服務版本不足時丟 `HostServiceError.hostServiceUpdateRequired`;門檻見 `HostServiceFeature.minimumVersion`。
+    /// 主機服務版本不足時丟 `HostServiceError.hostServiceUpdateRequired`;門檻見 `HostServiceRequirement`。
     /// 一律在送出前、`withDeadline` 外呼叫(撥號與握手各有自己的期限)。
     public func requireHostService(_ feature: HostServiceFeature) async throws {
         let installed = try await hostServiceVersion()
-        guard feature.isAvailable(onHostServiceVersion: installed) else {
+        guard HostServiceRequirement.isSatisfied(by: installed) else {
             throw HostServiceError.hostServiceUpdateRequired(feature, installedVersion: installed)
         }
     }

@@ -36,8 +36,13 @@ public final class HostServiceInstallModel {
     @ObservationIgnored private let minimum: HostServiceVersion
     @ObservationIgnored private let workingAgentCount: @Sendable () async -> Int
 
-    /// - Parameter minimum: 主機服務要夠新才算可用;預設是 app 要求的最高版本(`HostServiceFeature.highestRequiredVersion`)。
-    public init(installer: HostServiceInstaller, minimum: HostServiceVersion = HostServiceFeature.highestRequiredVersion, workingAgentCount: @escaping @Sendable () async -> Int = { 0 }) {
+    /// - Parameters:
+    ///   - minimum: 主機服務要夠新才算可用;預設是 app 要求的最低版本(`HostServiceRequirement.minimumVersion`)。
+    ///   - workingAgentCount: 更新前查主機上有幾個 Agent 在工作,同意畫面先告知(不延後更新)。
+    public init(
+        installer: HostServiceInstaller, minimum: HostServiceVersion = HostServiceRequirement.minimumVersion,
+        workingAgentCount: @escaping @Sendable () async -> Int = { 0 }
+    ) {
         self.installer = installer
         self.minimum = minimum
         self.workingAgentCount = workingAgentCount
@@ -56,12 +61,14 @@ public final class HostServiceInstallModel {
     public func check() async {
         phase = .checking
         isUpdate = false
+        workingAgents = 0
         do {
             switch try await installer.check() {
             case .installed(let version):
                 let installedVersion = version.flatMap { HostServiceVersion($0) }
                 if installedVersion.map({ $0 < minimum }) ?? true {
                     isUpdate = true
+                    workingAgents = await workingAgentCount()
                     phase = .needsConsent
                 } else {
                     phase = .alreadyInstalled(version: version)

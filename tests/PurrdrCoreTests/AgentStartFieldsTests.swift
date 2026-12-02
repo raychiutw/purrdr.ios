@@ -50,9 +50,9 @@ struct AgentStartFieldsTests {
 
     @Test("啟動參數的功能門檻是主機服務 0.19.0")
     func featureThreshold() {
-        #expect(!HostServiceFeature.agentStartArguments.isAvailable(onHostServiceVersion: "0.18.2"))
-        #expect(!HostServiceFeature.agentStartArguments.isAvailable(onHostServiceVersion: nil))
-        #expect(HostServiceFeature.agentStartArguments.isAvailable(onHostServiceVersion: "0.19.0"))
+        #expect(!HostServiceRequirement.isSatisfied(by: "0.18.2"))
+        #expect(!HostServiceRequirement.isSatisfied(by: nil))
+        #expect(HostServiceRequirement.isSatisfied(by: "0.19.0"))
     }
 
     @Test("主機的錯誤碼:參數不允許、關閉略過權限、對話不存在各有專屬錯誤")

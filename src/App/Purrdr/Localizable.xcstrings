@@ -1491,6 +1491,23 @@
         }
       }
     },
+    "Agents working now: %lld. Updating restarts the host service and may interrupt them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agents working now: %lld. Updating restarts the host service and may interrupt them."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前有 %lld 個 Agent 正在工作。更新會重新啟動主機服務，可能中斷它們。"
+          }
+        }
+      }
+    },
     "Agree and Install" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -1,10 +1,14 @@
 import Foundation
 
-/// app 要求的主機服務版本(ADR-0018):單一最低版本,取代逐項功能的門檻。
+/// app 要求的主機服務版本(ADR-0018):單一最低版本,取代逐項功能的門檻。主機較新一律可用。
 public enum HostServiceRequirement {
-    public static let minimumVersion = HostServiceVersion(0, 0, 0)
+    public static let minimumVersion = HostServiceVersion(0, 19, 0)
 
-    public static func isSatisfied(by installedVersion: String?) -> Bool { true }
+    /// 回報 `installedVersion` 的主機服務夠不夠新;沒回報或看不懂的版本算不夠。
+    public static func isSatisfied(by installedVersion: String?) -> Bool {
+        guard let installed = installedVersion.flatMap(HostServiceVersion.init) else { return false }
+        return installed >= minimumVersion
+    }
 }
 
 /// 記住哪些主機已經問過「更新主機服務」(只存在這支裝置)。
@@ -25,26 +29,55 @@ public final class InMemoryHostServiceUpgradePromptStore: HostServiceUpgradeProm
     public func setPromptedHosts(_ hosts: Set<UUID>) { self.hosts = hosts }
 }
 
+/// 存在 `UserDefaults`。
+@MainActor
+public final class UserDefaultsHostServiceUpgradePromptStore: HostServiceUpgradePromptStore {
+    private let defaults: UserDefaults
+    private let key: String
+
+    public init(defaults: UserDefaults = .standard, key: String = "hostServiceUpgradePrompted") {
+        self.defaults = defaults
+        self.key = key
+    }
+
+    public func promptedHosts() -> Set<UUID> {
+        Set((defaults.stringArray(forKey: key) ?? []).compactMap(UUID.init(uuidString:)))
+    }
+
+    public func setPromptedHosts(_ hosts: Set<UUID>) {
+        defaults.set(hosts.map(\.uuidString).sorted(), forKey: key)
+    }
+}
+
 /// 舊主機各問一次:自動詢問只發生一次,之後只能使用者自己再開。
 @MainActor
 public final class HostServiceUpgradePrompts {
-    public init(store: any HostServiceUpgradePromptStore) {}
+    private let store: any HostServiceUpgradePromptStore
 
-    public func shouldAutoPrompt(host: UUID, needsUpgrade: Bool) -> Bool { true }
-    public func markPrompted(_ host: UUID) {}
-    public func forget(_ host: UUID) {}
+    public init(store: any HostServiceUpgradePromptStore) {
+        self.store = store
+    }
+
+    /// 這台主機要不要自動跳出更新詢問:要更新、而且從沒問過。
+    public func shouldAutoPrompt(host: UUID, needsUpgrade: Bool) -> Bool {
+        needsUpgrade && !store.promptedHosts().contains(host)
+    }
+
+    /// 記下已問過(不論使用者怎麼回答)。
+    public func markPrompted(_ host: UUID) {
+        store.setPromptedHosts(store.promptedHosts().union([host]))
+    }
+
+    /// 刪除主機時忘記紀錄。
+    public func forget(_ host: UUID) {
+        store.setPromptedHosts(store.promptedHosts().subtracting([host]))
+    }
 }
 
 /// 更新前要告知的事。
 public enum HostServiceUpgradeNotice {
-    public static func workingAgentCount(in agents: [Agent]) -> Int { 0 }
-}
-
-/// 存在 `UserDefaults`。
-@MainActor
-public final class UserDefaultsHostServiceUpgradePromptStore: HostServiceUpgradePromptStore {
-    public init(defaults: UserDefaults = .standard, key: String = "hostServiceUpgradePrompted") {}
-
-    public func promptedHosts() -> Set<UUID> { [] }
-    public func setPromptedHosts(_ hosts: Set<UUID>) {}
+    /// 正在工作中的 Agent 數;更新會重啟主機服務,同意畫面先告知。
+    public static func workingAgentCount(in agents: [Agent]) -> Int {
+        agents.filter { $0.status == .working }.count
+    }
 }
