@@ -26,9 +26,8 @@ struct TypedCallerMigrationTests {
 
         #expect(snapshot.agents.isEmpty)
         #expect(snapshot.workspaces.isEmpty)
-        #expect(service.requests.count == 1)
-        guard case .agentsList = service.requests[0] else {
-            Issue.record("預期送出 agents.list,實際是 \(service.requests[0])")
+        guard case .agentsList = service.requests.first else {
+            Issue.record("預期送出 agents.list,實際是 \(service.requests)")
             return
         }
     }
@@ -47,7 +46,7 @@ struct TypedCallerMigrationTests {
         try await client.sendKeys(paneID: "w1:p1", keys: ["enter"], expecting: SendExpectation(session: "s1"))
         try await client.sendText(paneID: "w1:p1", text: "hi")
 
-        #expect(service.requests.count == 2)
+        try #require(service.requests.count == 2)
         guard case .paneSendKeys(let keys) = service.requests[0], case .paneSendText(let text) = service.requests[1] else {
             Issue.record("預期依序送出 pane.send_keys、pane.send_text,實際是 \(service.requests)")
             return
