@@ -153,6 +153,15 @@ public struct ToolCallStep: Sendable, Equatable {
     /// 工具結果;還沒有結果時為 `nil`。
     public var result: String?
     public var isError: Bool
+
+    public init(name: String, category: ToolCategory, input: String, path: String?, result: String?, isError: Bool) {
+        self.name = name
+        self.category = category
+        self.input = input
+        self.path = path
+        self.result = result
+        self.isError = isError
+    }
 }
 
 /// 工具分類(行為規格 F5.8,依工具名小寫)。

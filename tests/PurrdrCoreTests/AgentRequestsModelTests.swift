@@ -541,6 +541,29 @@ struct AgentRequestsModelTests {
         observing.cancel()
     }
 
+    @Test("同一個 Pane 有多個提問:一次一張、先到先答,標示第幾個與來源")
+    func queuedQuestionsAreAnsweredOneAtATime() async {
+        let host = FakeHost()
+        let model = AgentRequestsModel(host: host)
+        let first = Self.question("q1")
+        var second = Self.question("q2")
+        second.sessionId = "abcdef0123456789"
+        let observing = await Self.startObserving(model, host: host, pending: [first, second, Self.permission("p1", pane: "w1:p6")])
+
+        #expect(model.awaitingQuestionCard(forPane: "w1:p6")?.id == "q1")
+        #expect(model.questionQueuePosition(ofRequest: "q1") == .init(index: 1, total: 2, source: "s"))
+        #expect(model.questionQueuePosition(ofRequest: "q2") == .init(index: 2, total: 2, source: "abcdef01"))
+        #expect(model.questionQueuePosition(ofRequest: "p1") == nil)
+        #expect(model.questionQueuePosition(ofRequest: "nope") == nil)
+
+        host.push(.closed(id: "q1", outcome: .answeredOnTerminal))
+        await Self.waitWhile { model.awaitingQuestionCard(forPane: "w1:p6")?.id == "q1" }
+
+        #expect(model.awaitingQuestionCard(forPane: "w1:p6")?.id == "q2")
+        #expect(model.questionQueuePosition(ofRequest: "q2") == .init(index: 1, total: 1, source: "abcdef01"))
+        observing.cancel()
+    }
+
     @Test("主機沒宣告 agent_questions:不支援提問(畫面顯示到終端機回答)")
     func questionSupportFollowsCapability() async {
         let withHost = FakeHost()

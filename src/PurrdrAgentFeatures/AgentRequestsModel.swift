@@ -42,6 +42,22 @@ public final class AgentRequestsModel {
         awaitingQuestionCard(forPane: paneID) != nil
     }
 
+    /// 同一個 Pane 等著回答的提問排隊的位置與來源(只有一個時 total 是 1)。
+    public struct QuestionQueuePosition: Equatable, Sendable {
+        public var index: Int
+        public var total: Int
+        /// 提問來自哪個 session(識別碼前 8 碼)。
+        public var source: String
+
+        public init(index: Int, total: Int, source: String) {
+            self.index = index
+            self.total = total
+            self.source = source
+        }
+    }
+
+    public func questionQueuePosition(ofRequest requestID: String) -> QuestionQueuePosition? { nil }
+
     /// 這個 Pane 等著回答的提問(同一個 Pane 有好幾個時,一次一張,先到的先答)。
     public func awaitingQuestionCard(forPane paneID: String) -> AgentRequestCard? {
         board.cards.first { $0.request.paneId == paneID && $0.isAwaiting && $0.request.kind == .question }
