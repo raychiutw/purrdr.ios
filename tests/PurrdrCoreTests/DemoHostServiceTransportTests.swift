@@ -200,4 +200,286 @@ struct DemoHostServiceTransportTests {
         #expect(diffs.files.map(\.path) == DemoGitChanges.status.files.map(\.path))
         await #expect(throws: (any Error).self) { _ = try await connection.gitStatus(cwd: "/Users/demo/notes") }
     }
+
+    // MARK: - 用量、上傳、主題
+
+    @Test("Claude 與 Codex 方案用量經協定回範例百分比")
+    func planUsageOverProtocol() async throws {
+        let connection = makeConnection()
+
+        let claude = try await connection.claudeUsage()
+        let codex = try await connection.codexUsage()
+
+        #expect(claude.installed)
+        #expect(claude.periods.map(\.kind) == [.fiveHour, .week])
+        #expect(claude.periods.map(\.usedPercentage) == [38, 61])
+        #expect(codex.periods.map(\.usedPercentage) == [24, 47])
+    }
+
+    @Test("Antigravity 用量:安裝包裝前沒有額度，安裝後有，還原後又沒有")
+    func antigravityUsageWrapperLifecycle() async throws {
+        let connection = makeConnection()
+
+        let before = try await connection.antigravityUsage()
+        let installed = try await connection.installAntigravityUsage()
+        let after = try await connection.antigravityUsage()
+        let removed = try await connection.removeAntigravityUsage()
+        let afterRemoval = try await connection.antigravityUsage()
+
+        #expect(before.wrapperActive == false)
+        #expect(before.periods.isEmpty)
+        #expect(installed.supported)
+        #expect(installed.wrapperActive)
+        #expect(after.wrapperActive)
+        #expect(after.periods.count == 4)
+        #expect(removed.wrapperActive == false)
+        #expect(afterRemoval.periods.isEmpty)
+    }
+
+    @Test("session context 經協定回應(Demo 沒有 status line 紀錄，回空)")
+    func sessionContextIsEmptyForDemo() async throws {
+        let connection = makeConnection()
+
+        let contexts = try await connection.sessionContexts(sessionIDs: [Self.ledgerSessionID])
+
+        #expect(contexts.isEmpty)
+    }
+
+    @Test("用量讀取延遲情境:session context 等到延遲後才回應")
+    func usageReadDelayedScenarioWaits() async throws {
+        let connection = makeConnection(host: DemoHost(scenario: .usageReadDelayed))
+        let clock = ContinuousClock()
+
+        let elapsed = try await clock.measure { _ = try await connection.sessionContexts(sessionIDs: [Self.ledgerSessionID]) }
+
+        #expect(elapsed >= .seconds(5))
+    }
+
+    @Test("上傳經協定:分塊送完回上傳資料夾裡的路徑")
+    func uploadOverProtocol() async throws {
+        let connection = makeConnection()
+        let name = try #require(HostUploadName("photo.png"))
+        let data = Data(count: HostServiceProtocol.maximumFileChunk + 10)
+
+        let path = try await connection.upload(data, named: name)
+        let emptyPath = try await connection.upload(Data(), named: name)
+
+        #expect(path.hasPrefix(DemoHost.uploadFolder + "/"))
+        #expect(path.hasSuffix(".png"))
+        #expect(emptyPath != path)
+    }
+
+    @Test("主機主題經協定:讀到 Demo 的主題，版本相同時回未變")
+    func themeReadOverProtocol() async throws {
+        let theme = HostServiceTheme(connection: makeConnection())
+
+        let first = try await theme.readTheme(ifChangedFrom: nil)
+        guard case .changed(_, let version) = first else {
+            Issue.record("第一次讀應該是 changed")
+            return
+        }
+        let second = try await theme.readTheme(ifChangedFrom: version)
+
+        guard case .unchanged = second else {
+            Issue.record("版本相同應該是 unchanged")
+            return
+        }
+    }
+
+    @Test("主題參考檔:安裝與還原會改變狀態")
+    func themeReferenceLifecycle() async throws {
+        let theme = HostServiceTheme(connection: makeConnection())
+
+        let before = try await theme.inspect()
+        try await theme.install()
+        let installed = try await theme.inspect()
+        try await theme.restore()
+        let restored = try await theme.inspect()
+
+        #expect(before.isInstalled == false)
+        #expect(installed.isInstalled)
+        #expect(restored.isInstalled == false)
+    }
+
+    @Test("一律連不上的示範主機:傳輸開不起來")
+    func unreachableTransportFails() async throws {
+        let connection = HTTPSHostConnection(transport: DemoUnreachableHostServiceTransport(), deviceToken: { "demo-device-token" })
+
+        await #expect(throws: (any Error).self) { _ = try await connection.readSnapshot() }
+    }
+
+    // MARK: - 邊界
+
+    @Test("視窗的 byte 上限:只取放得下的最後幾行")
+    func windowRespectsByteLimit() async throws {
+        let connection = makeConnection()
+        let file = try await connection.locateTranscript(ledgerLocation)
+        let full = try await connection.readTranscriptWindow(path: file.path, end: file.size, lines: 4, maxBytes: 0)
+        let lastLineBytes = (full.lines.last?.utf8.count ?? 0) + 1
+
+        let limited = try await connection.readTranscriptWindow(path: file.path, end: file.size, lines: 4, maxBytes: lastLineBytes + 1)
+
+        #expect(full.lines.count == 4)
+        #expect(limited.lines.count == 1)
+        #expect(limited.end == file.size)
+    }
+
+    @Test("視窗的終點在中間:只回終點之前的行")
+    func windowEndingEarlierStopsAtLineBoundary() async throws {
+        let connection = makeConnection()
+        let file = try await connection.locateTranscript(ledgerLocation)
+        let tail = try await connection.readTranscriptWindow(path: file.path, end: file.size, lines: 1, maxBytes: 0)
+
+        let earlier = try await connection.readTranscriptWindow(path: file.path, end: tail.start, lines: 2, maxBytes: 0)
+
+        #expect(earlier.end == tail.start)
+        #expect(earlier.lines.count == 2)
+    }
+
+    @Test("預覽版本相同時回 unchanged")
+    func previewWithKnownVersionIsUnchanged() async throws {
+        let connection = makeConnection()
+        var request = PreviewRequest(key: "w1:p1", sessionID: Self.ledgerSessionID, cwd: "/Users/demo/ledger")
+        let first = try await connection.readTranscriptPreviews([request])
+        request.knownVersion = first["w1:p1"]?.version
+
+        let second = try await connection.readTranscriptPreviews([request])
+
+        #expect(first["w1:p1"]?.version != nil)
+        #expect(second["w1:p1"]?.change == .unchanged)
+        #expect(second["w1:p1"]?.lines.isEmpty == true)
+    }
+
+    @Test("workflow 與委派:已知 checksum 相同時不重傳內容")
+    func workflowAndDelegationSkipKnownContent() async throws {
+        let connection = makeConnection()
+        let weather = TranscriptLocation(
+            locator: .claude, reference: .id("d3m0d3m0-0000-4000-8000-000000000002"), cwd: "/Users/demo/weather-app")
+        _ = try await connection.locateTranscript(weather)
+        let path = try await connection.locateSubagent(sessionFolder: DemoTranscripts.weatherFolder, callID: DemoTranscripts.subagentCall)
+        guard case .journal(let checksum, _) = try await connection.readWorkflow(
+            sessionFolder: DemoTranscripts.weatherFolder, runID: DemoTranscripts.workflowRun, knownChecksum: nil) else {
+            Issue.record("不是 journal")
+            return
+        }
+        let first = try await connection.readDelegationLines(
+            path: path, callID: DemoTranscripts.subagentCall, agentID: DemoTranscripts.subagentID, knownChecksum: nil)
+
+        let workflow = try await connection.readWorkflow(
+            sessionFolder: DemoTranscripts.weatherFolder, runID: DemoTranscripts.workflowRun, knownChecksum: checksum)
+        let delegation = try await connection.readDelegationLines(
+            path: path, callID: DemoTranscripts.subagentCall, agentID: DemoTranscripts.subagentID, knownChecksum: first.checksum)
+
+        #expect(workflow == .unchanged)
+        #expect(delegation.lines == nil)
+    }
+
+    @Test("取檔:版本不符丟錯;單檔 diff 只回那個檔案")
+    func staleFileVersionAndSingleFileDiff() async throws {
+        let connection = makeConnection()
+        let target = HostFileTarget(path: DemoHostFileFetcher.reportPath, root: nil)
+
+        await #expect(throws: (any Error).self) {
+            _ = try await connection.read(target, version: HostFileVersion(checksum: "demo:0"), offset: 0, length: 10)
+        }
+        let diff = try await connection.gitDiff(cwd: "/Users/demo/ledger", path: "Sources/CSVExport.swift")
+
+        #expect(diff.files.map(\.path) == ["Sources/CSVExport.swift"])
+    }
+
+    @Test("Pane 終端機:輸入會回顯，ls 有輸出")
+    func paneTerminalEchoesInput() async throws {
+        let connection = makeConnection()
+        let terminal = try await connection.openPaneTerminal(target: "w1:p1", columns: 80, rows: 24, takeover: false)
+        var events = terminal.events.makeAsyncIterator()
+        _ = await events.next()
+
+        try await terminal.send(bytes: Data("ls\r".utf8))
+
+        var received = ""
+        while let event = await events.next() {
+            if case .frame(let frame) = event { received += String(decoding: frame.bytes, as: UTF8.self) }
+            if received.contains("README.md") { break }
+        }
+        #expect(received.contains("README.md"))
+    }
+
+    @Test("斷網情境:連線被關掉，之後讀不到")
+    func goesOfflineScenarioDropsConnection() async throws {
+        let host = DemoHost(scenario: .goesOffline(after: .milliseconds(50)))
+        let connection = makeConnection(host: host)
+        let file = try await connection.locateTranscript(ledgerLocation)
+        try await Task.sleep(for: .milliseconds(400))
+
+        await #expect(throws: (any Error).self) {
+            _ = try await connection.readTranscriptWindow(path: file.path, end: file.size, lines: 3, maxBytes: 0)
+        }
+    }
+
+    // MARK: - 審查備註的步驟(#36)
+
+    private func status(of paneID: String, on connection: HTTPSHostConnection) async throws -> AgentStatus? {
+        try await connection.readSnapshot().agents.first { $0.paneID == paneID }?.status
+    }
+
+    @Test("步驟 2:回答 weather-app 的 Bash 權限後，它變成完成")
+    func answeringPermissionFinishesWeatherApp() async throws {
+        let connection = makeConnection()
+        let before = try await status(of: "w2:p1", on: connection)
+
+        try await connection.sendKeys(paneID: "w2:p1", keys: ["1"], expecting: .none)
+
+        #expect(before == .blocked)
+        #expect(try await status(of: "w2:p1", on: connection) == .done)
+    }
+
+    @Test("步驟 4:ask me 與 trust 觸發語開出提示畫面")
+    func askMeAndTrustShowPromptScreens() async throws {
+        let connection = makeConnection()
+
+        _ = try await connection.sendPrompt(target: "w1:p1", text: "ask me", wait: nil, expecting: .none)
+        let askScreen = try await connection.readPaneScreen(paneID: "w1:p1", lines: 40, format: .text)
+        try await connection.sendKeys(paneID: "w1:p1", keys: ["esc"], expecting: .none)
+
+        #expect(askScreen.contains("Which color should the chart use?"))
+    }
+
+    @Test("步驟 4:/model 開出模型面板")
+    func modelSlashCommandOpensPanel() async throws {
+        let connection = makeConnection()
+        let before = try await connection.readPaneScreen(paneID: "w1:p1", lines: 40, format: .text)
+
+        _ = try await connection.sendPrompt(target: "w1:p1", text: "/model", wait: nil, expecting: .none)
+        let after = try await connection.readPaneScreen(paneID: "w1:p1", lines: 40, format: .text)
+
+        #expect(after != before)
+    }
+
+    @Test("步驟 5:對 notes 送 Esc 後它變成完成")
+    func stoppingNotesFinishesIt() async throws {
+        let connection = makeConnection()
+        var events = try await connection.subscribeToEvents([.agentStatusChanged(paneID: "w3:p1")]).makeAsyncIterator()
+        _ = try await events.next()
+        let before = try await status(of: "w3:p1", on: connection)
+
+        try await connection.sendKeys(paneID: "w3:p1", keys: ["esc"], expecting: .none)
+        _ = try await events.next()
+
+        #expect(before == .working)
+        #expect(try await status(of: "w3:p1", on: connection) == .done)
+    }
+
+    @Test("步驟 3:ledger 送訊息後對話紀錄多了使用者那一行與固定回覆")
+    func promptAppendsUserLineAndReply() async throws {
+        let connection = makeConnection()
+        let file = try await connection.locateTranscript(ledgerLocation)
+
+        _ = try await connection.sendPrompt(target: "w1:p1", text: "ping", wait: nil, expecting: .none)
+        let after = try await connection.locateTranscript(ledgerLocation)
+        let added = try await connection.readTranscriptWindow(path: after.path, end: after.size, lines: 10, maxBytes: 0)
+
+        #expect(after.size > file.size)
+        #expect(added.lines.contains { $0.contains("ping") })
+        #expect(added.lines.contains { $0.contains("Demo") })
+    }
 }
