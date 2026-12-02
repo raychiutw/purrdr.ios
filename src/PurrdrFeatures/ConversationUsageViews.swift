@@ -99,7 +99,7 @@ struct UsageContentView: View {
                     dismiss()
                     openAllUsage()
                 } label: {
-                    Text("Usage on All Hosts").frame(minHeight: 44)
+                    Text("Usage on All Hosts")
                 }
                 .listAction()
                 .accessibilityIdentifier("usage.sheet.allHosts")

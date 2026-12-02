@@ -11,7 +11,7 @@ struct HostServiceInstallView: View {
         List {
             switch model.phase {
             case .checking:
-                progress("Checking This Computer…")
+                progress("Checking This Host…")
             case .needsConsent:
                 consent
             case .installing:
@@ -33,7 +33,7 @@ struct HostServiceInstallView: View {
             }
         }
         .appGroupedList()
-        .navigationTitle("Set Up This Computer")
+        .navigationTitle("Set Up This Host")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
