@@ -11,6 +11,7 @@ struct QuestionCard: View {
     var body: some View {
         if let content = card.request.question {
             AgentRequestCardFrame(title: title, symbolName: "questionmark.circle.fill", identifier: "question.card") {
+                queueLabel
                 if card.isAwaiting {
                     awaiting(content)
                 } else if let resolution = card.resolution {
@@ -22,6 +23,18 @@ struct QuestionCard: View {
 
     private var title: String {
         card.isAwaiting ? String(localized: "Question") : String(localized: "Answer")
+    }
+
+    /// 同一個 Pane 有好幾個提問時:第幾個與來自哪個 session。
+    @ViewBuilder
+    private var queueLabel: some View {
+        if card.isAwaiting, let position = requests.questionQueuePosition(ofRequest: card.id), position.total > 1 {
+            let source = position.source
+            Text("Waiting \(position.index) of \(position.total) · From session \(source)")
+                .font(.footnote)
+                .foregroundStyle(.secondaryText)
+                .accessibilityIdentifier("question.queue")
+        }
     }
 
     @ViewBuilder
@@ -445,6 +458,51 @@ struct ConversationBottomBar: View {
             QuestionDock(requests: requests, card: card)
         } else {
             ComposerBar(model: model, conversationHeight: conversationHeight)
+        }
+    }
+}
+
+/// 對話紀錄裡一次提問的結果:每題一行(已回答、取消、先討論、略過)。
+struct QuestionResultLinesView: View {
+    let lines: [QuestionTranscriptLines.Line]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(lines.indices, id: \.self) { index in
+                row(lines[index])
+            }
+        }
+        .accessibilityIdentifier("conversation.questionResult")
+    }
+
+    private func row(_ line: QuestionTranscriptLines.Line) -> some View {
+        let outcome = Self.text(for: line.outcome)
+        return HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: "questionmark.bubble")
+                .font(.footnote)
+                .foregroundStyle(.secondaryText)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 1) {
+                if !line.question.isEmpty {
+                    Text(verbatim: line.question)
+                        .font(.footnote)
+                        .foregroundStyle(.secondaryText)
+                }
+                Text(verbatim: outcome)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.primary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    static func text(for outcome: QuestionTranscriptLines.Outcome) -> String {
+        switch outcome {
+        case .answered(let answer): answer
+        case .cancelled: String(localized: "Cancelled")
+        case .discussed: String(localized: "Discussed first")
+        case .skipped: String(localized: "Skipped")
         }
     }
 }

@@ -915,7 +915,9 @@ struct ToolStepView: View {
                     .foregroundStyle(Color.primary)
             }
         case .call(let call):
-            if let result = call.result, !result.isEmpty {
+            if let lines = QuestionTranscriptLines.lines(for: call) {
+                QuestionResultLinesView(lines: lines)
+            } else if let result = call.result, !result.isEmpty {
                 DisclosureGroup(isExpanded: expanded) {
                     Text(result.split(separator: "\n", omittingEmptySubsequences: false).prefix(12).joined(separator: "\n"))
                         .font(.caption.monospaced())

@@ -33,6 +33,8 @@ actor DemoHostServiceSession: WebSocketSession {
     private var transcriptFollows: [String: Task<Void, Never>] = [:]
     private var terminals: [String: Terminal] = [:]
     private var uploads: [String: Upload] = [:]
+    /// 開著的 Agent 請求訂閱(串流識別碼 → 轉送它的工作與在 `DemoAgentRequests` 的訂閱)。
+    private var requestStreams: [String: (forwarding: Task<Void, Never>, subscription: UUID)] = [:]
     private var isClosed = false
 
     /// 進行中的上傳(內容不保存，收滿才回路徑)。
@@ -86,6 +88,11 @@ actor DemoHostServiceSession: WebSocketSession {
             terminal.forwarding.cancel()
             await terminal.control.close()
         }
+        for (_, stream) in requestStreams {
+            stream.forwarding.cancel()
+            await host.agentRequests.unsubscribe(stream.subscription)
+        }
+        requestStreams = [:]
         eventStreams = [:]
         transcriptFollows = [:]
         terminals = [:]
@@ -113,6 +120,7 @@ actor DemoHostServiceSession: WebSocketSession {
                 .paneSendTextResult(.init(requestId: request.requestId))
             }
         case .agentPrompt(let request):
+            await host.agentRequests.openScenario(text: request.text, paneID: request.paneId)
             await answer(request.requestId, method: "agent.prompt", params: ["target": request.paneId, "text": request.text]) { _ in
                 .agentPromptResult(.init(requestId: request.requestId))
             }
@@ -228,6 +236,14 @@ actor DemoHostServiceSession: WebSocketSession {
                 await host.updateProtocolState { $0.themeReferenceInstalled = false }
                 return .themeReferenceRemoveResult(.init(requestId: request.requestId, installed: false))
             }
+        case .agentRequestsSubscribe(let request):
+            await subscribeToRequests(request)
+        case .agentRequestsUnsubscribe(let request):
+            await unsubscribeFromRequests(request)
+        case .permissionAnswer(let request):
+            await answerPermission(request)
+        case .questionAnswer(let request):
+            await answerQuestion(request)
         case .fileUploadStart(let request):
             await startUpload(request)
         case .fileUploadChunk(let request):
@@ -241,7 +257,7 @@ actor DemoHostServiceSession: WebSocketSession {
         HostServiceProtocol.Welcome(
             requestId: hello.requestId, protocolVersion: HostServiceProtocol.version, hostServiceVersion: hostServiceVersion,
             herdr: .init(version: "0.9.5", protocol: 22, capabilities: []), readOnly: false, homeDirectory: homeDirectory,
-            hostId: "demo-host", features: ["herdr_theme"])
+            hostId: "demo-host", features: ["herdr_theme", "agent_requests", "agent_questions"])
     }
 
     /// 對 `DemoHost` 的 herdr 通道送一個請求，結果交給 `makeReply`;herdr 回錯誤時照實轉成協定錯誤。
@@ -690,6 +706,60 @@ actor DemoHostServiceSession: WebSocketSession {
                 requestId: request.requestId, uploadId: request.uploadId, received: upload.received,
                 path: "\(DemoHost.uploadFolder)/\(request.uploadId)\(suffix)"))
         }
+    }
+
+    // MARK: - Agent 請求
+
+    private func subscribeToRequests(_ request: HostServiceProtocol.AgentRequestsSubscribe) async {
+        let (subscription, events) = await host.agentRequests.subscribe()
+        let forwarding = Task { [weak self] in
+            for await event in events {
+                await self?.forward(event, streamID: request.streamId)
+            }
+        }
+        requestStreams[request.streamId] = (forwarding, subscription)
+        reply(.agentRequestsSubscribeResult(.init(
+            requestId: request.requestId, streamId: request.streamId, pending: await host.agentRequests.pending())))
+    }
+
+    private func unsubscribeFromRequests(_ request: HostServiceProtocol.AgentRequestsUnsubscribe) async {
+        if let stream = requestStreams.removeValue(forKey: request.streamId) {
+            stream.forwarding.cancel()
+            await host.agentRequests.unsubscribe(stream.subscription)
+        }
+        reply(.agentRequestsUnsubscribeResult(.init(requestId: request.requestId, streamId: request.streamId)))
+    }
+
+    private func forward(_ event: DemoAgentRequests.Event, streamID: String) {
+        switch event {
+        case .opened(let agentRequest):
+            reply(.agentRequestOpened(.init(streamId: streamID, agentRequest: agentRequest)))
+        case .closed(let id, let outcome):
+            reply(.agentRequestClosed(.init(streamId: streamID, agentRequestId: id, outcome: outcome)))
+        }
+    }
+
+    /// 答了權限請求就照 Demo 畫面的規則回答那個 Pane 的提示(允許一次 → 1;Claude 的選項 → 2;拒絕 → 3)。
+    private func answerPermission(_ request: HostServiceProtocol.PermissionAnswer) async {
+        guard let paneID = await host.agentRequests.answerPermission(id: request.agentRequestId) else {
+            return reply(.errorMessage(.init(requestId: request.requestId, code: .agentRequestUnknown, message: "unknown agent request")))
+        }
+        let key: String
+        switch request.decision {
+        case .allowOnce: key = "1"
+        case .claudeOption: key = "2"
+        default: key = "3"
+        }
+        _ = try? await herdrRequest(method: "pane.send_keys", params: ["pane_id": paneID, "keys": [key]])
+        reply(.permissionAnswerResult(.init(requestId: request.requestId, agentRequestId: request.agentRequestId)))
+    }
+
+    private func answerQuestion(_ request: HostServiceProtocol.QuestionAnswer) async {
+        guard let result = await host.agentRequests.answerQuestion(id: request.agentRequestId, action: request.action) else {
+            return reply(.errorMessage(.init(requestId: request.requestId, code: .agentRequestUnknown, message: "unknown agent request")))
+        }
+        reply(.questionAnswerResult(.init(
+            requestId: request.requestId, agentRequestId: request.agentRequestId, outcome: result.outcome, actualAnswers: result.actualAnswers)))
     }
 
     // MARK: - 回覆

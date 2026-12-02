@@ -56,7 +56,12 @@ public final class AgentRequestsModel {
         }
     }
 
-    public func questionQueuePosition(ofRequest requestID: String) -> QuestionQueuePosition? { nil }
+    public func questionQueuePosition(ofRequest requestID: String) -> QuestionQueuePosition? {
+        guard let card = board.cards.first(where: { $0.id == requestID && $0.isAwaiting && $0.request.kind == .question }) else { return nil }
+        let queue = board.cards.filter { $0.request.paneId == card.request.paneId && $0.isAwaiting && $0.request.kind == .question }
+        guard let index = queue.firstIndex(where: { $0.id == requestID }) else { return nil }
+        return QuestionQueuePosition(index: index + 1, total: queue.count, source: String(card.request.sessionId.prefix(8)))
+    }
 
     /// 這個 Pane 等著回答的提問(同一個 Pane 有好幾個時,一次一張,先到的先答)。
     public func awaitingQuestionCard(forPane paneID: String) -> AgentRequestCard? {
