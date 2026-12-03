@@ -9,7 +9,7 @@ enum ConversationListContentBuilder {
     /// 沒有任何可顯示的內容:列表照常存在(常駐),說明文字畫在列表上面(#487)。
     /// 認不出 session(#400)時,工作中指示不蓋掉說明:沒有對話可顯示,使用者需要知道原因與解法。
     static func isEmptyState(_ model: ConversationModel) -> Bool {
-        model.phase == .missingSession
+        model.phase == .missingSession || model.phase == .needsIntegration
             || model.entries.isEmpty && model.pendingItems.isEmpty && model.prompt == nil && model.lastAnswer == nil && model.approvalCard == nil
             && model.panel == nil
             && !model.showsWorkingIndicator

@@ -26,8 +26,11 @@ public final class ConversationModel {
         case loading
         /// 有可讀對話紀錄的 agent,但還沒回報 session。
         case waitingForSession
-        /// 等了 80 秒仍沒有 session:無法分辨是哪個對話(integration 可能沒裝)。
+        /// 等了 80 秒仍沒有 session:無法分辨是哪個對話(其他原因;整合沒裝的是 `.needsIntegration`)。
         case missingSession
+        /// 沒有 session,而且這個 Agent 的 herdr 整合還沒裝好(沒裝、安裝中、失敗,或裝好但 Agent 要重開;#828):
+        /// 畫面顯示說明與安裝鈕,取代空等。`integrationStatus` 說明目前是哪一步。
+        case needsIntegration
         /// 這種 agent 沒有可讀的對話紀錄。
         case unsupported
         /// pane 沒有 agent 種類:agent 沒有啟動或一啟動就結束(#745)。
@@ -132,6 +135,8 @@ public final class ConversationModel {
     public private(set) var sessionStatus: ClaudeSessionStatus?
     /// 讀 session 狀態的來源(SSH 主機上的 session 檔、HTTPS 的 `usage.session_context`);`nil` 時只用退回算法。
     public let sessionStatusReader: (any ClaudeSessionStatusReading)?
+    /// 這台主機的 Agent 整合(#828):沒有 session 時說明原因並提供安裝。
+    public let agentIntegration: AgentIntegrationModel?
     /// 各 Agent 種類自己的 session 狀態來源(Antigravity 的 statusline 包裝,#448);沒有的種類用 `sessionStatusReader`。
     public let agentSessionStatusReaders: [AgentID: any ClaudeSessionStatusReading]
 
@@ -724,6 +729,8 @@ public final class ConversationModel {
         public var gitChanges: (any GitChangesReading)?
         public var sessionStatusReader: (any ClaudeSessionStatusReading)?
         public var agentSessionStatusReaders: [AgentID: any ClaudeSessionStatusReading]
+        /// 這台主機的 Agent 整合(#828):聊天讀不到 session 時說明並提供安裝;`nil` 時行為不變。
+        public var agentIntegration: AgentIntegrationModel?
         public var onPromptDelivered: (@MainActor () -> Void)?
         public var awayStart: (@MainActor () -> Date?)?
         /// 點進聊天的步驟計時(#659);`nil` 時不量。
@@ -739,8 +746,9 @@ public final class ConversationModel {
             agentSessionStatusReaders: [AgentID: any ClaudeSessionStatusReading] = [:],
             onPromptDelivered: (@MainActor () -> Void)? = nil, awayStart: (@MainActor () -> Date?)? = nil,
             operationTimings: OperationTimingSink? = nil, readLimits: @escaping @MainActor () -> TranscriptReadLimits = { .conservative },
-            diagnosticEvents: DiagnosticEvents? = nil
+            diagnosticEvents: DiagnosticEvents? = nil, agentIntegration: AgentIntegrationModel? = nil
         ) {
+            self.agentIntegration = agentIntegration
             self.diagnosticEvents = diagnosticEvents
             self.youShouldKnow = youShouldKnow
             self.agentFiles = agentFiles
@@ -805,6 +813,7 @@ public final class ConversationModel {
         gitChanges = links.gitChanges
         sessionStatusReader = links.sessionStatusReader
         agentSessionStatusReaders = links.agentSessionStatusReaders
+        agentIntegration = links.agentIntegration
         onPromptDelivered = links.onPromptDelivered
         awayStart = links.awayStart
         sendPipeline = SendPipeline(steps: sendStages.steps, clock: SendPipelineClock(now: clock.now, sleep: sleep))
@@ -1065,7 +1074,7 @@ public final class ConversationModel {
         guard let target = agent.transcriptTarget else {
             await readScreens()
             if isRefreshing { clearDisplay() }
-            waitForSession(agent)
+            await waitForSession(agent)
             return
         }
         waitingSince = nil
@@ -1099,12 +1108,40 @@ public final class ConversationModel {
     }
 
     /// 有 agent 但沒有 session id:等待;80 秒後變缺少。agent 在等回答時 id 要等回答後才來，計時歸零(R-I08)。
-    private func waitForSession(_ agent: Agent) {
+    /// 整合沒裝好時改顯示整合說明(#828),不空等、也不判成「無法辨識」。
+    private func waitForSession(_ agent: Agent) async {
         let now = clock.now()
         if agentStatus == .blocked || waitingSince == nil { waitingSince = now }
-        if boundSessionID == nil {
-            phase = now.timeIntervalSince(waitingSince ?? now) > 80 ? .missingSession : .waitingForSession
+        guard boundSessionID == nil else { return }
+        if await integrationBlocksSession(agent) {
+            phase = .needsIntegration
+            return
         }
+        phase = now.timeIntervalSince(waitingSince ?? now) > 80 ? .missingSession : .waitingForSession
+    }
+
+    /// 這個 Agent 的整合還沒好:讀過主機的狀態、而且沒裝、安裝中、失敗,或剛裝好等 Agent 重開。讀不到狀態時不算(維持舊行為)。
+    private func integrationBlocksSession(_ agent: Agent) async -> Bool {
+        guard let integration = agentIntegration else { return false }
+        let id = AgentID(herdrName: agent.kind)
+        guard AgentIntegrationCatalog.isInstallable(id) else { return false }
+        await integration.refreshIfNeeded()
+        switch integration.status(for: id) {
+        case .needsInstall, .installing, .installed, .failed: return true
+        case .unknown, .fine: return false
+        }
+    }
+
+    /// 聊天卡片上這個 Agent 的整合狀態(沒有接整合或沒有 Agent 時是 `nil`)。
+    public var integrationStatus: AgentIntegrationStatus? {
+        guard let integration = agentIntegration, let kind = currentAgent?.kind, !kind.isEmpty else { return nil }
+        return integration.status(for: AgentID(herdrName: kind))
+    }
+
+    /// 卡片上的「安裝」「再試一次」:還沒同意先開同意畫面(`agentIntegration.pendingConsent`),同意過直接安裝。
+    public func installIntegration() async {
+        guard let integration = agentIntegration, let kind = currentAgent?.kind, !kind.isEmpty else { return }
+        await integration.requestInstall(AgentID(herdrName: kind))
     }
 
     /// 停在 `.missingSession` 時,這種 Agent 的解法指令(Codex 的 `codex --no-daemon`,#400);其他情況與沒有解法的種類為 `nil`。

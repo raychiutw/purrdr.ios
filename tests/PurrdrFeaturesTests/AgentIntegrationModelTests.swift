@@ -156,7 +156,15 @@ final class ScriptedIntegration: AgentIntegrationProviding, @unchecked Sendable 
 
     var installed: [AgentID] { state.withLock { $0.installed } }
 
-    func status() async throws -> [AgentIntegrationEntry] { state.withLock { $0.status } }
+    private let statusFails = Mutex(false)
+
+    /// 之後讀狀態都失敗(主機服務太舊、連不上)。
+    func failStatus() { statusFails.withLock { $0 = true } }
+
+    func status() async throws -> [AgentIntegrationEntry] {
+        if statusFails.withLock({ $0 }) { throw HostServiceError.hostServiceUpdateRequired(.agentIntegration, installedVersion: nil) }
+        return state.withLock { $0.status }
+    }
 
     func install(_ agent: AgentID) async throws -> AgentIntegrationInstallOutcome {
         try state.withLock { state in
