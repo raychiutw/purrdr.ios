@@ -151,9 +151,27 @@ struct AddHostGuideView: View {
     private var toolbar: some ToolbarContent {
         // 數字鍵盤(Port)與多行私鑰沒有能收鍵盤的 return,所以鍵盤上方放「完成」(#312,同主機編輯頁)。
         ToolbarItemGroup(placement: .keyboard) {
-            Spacer()
             Button("Done") { focus = nil }
                 .accessibilityIdentifier("guide.keyboardDone")
+            Spacer()
+            keyboardAdvance
+        }
+    }
+
+    /// 鍵盤升起時底部面板收起(#812),往下一步的主要動作改放鍵盤上方,識別碼仍是 `guide.next`。
+    @ViewBuilder
+    private var keyboardAdvance: some View {
+        switch step {
+        case .pair, .details:
+            Button("Next") { focus = nil; model.advance() }
+                .disabled(!model.canAdvance)
+                .accessibilityIdentifier("guide.next")
+        case .credential, .keySetup:
+            Button("Test Connection") { focus = nil; model.advance() }
+                .disabled(!model.canAdvance)
+                .accessibilityIdentifier("guide.next")
+        default:
+            EmptyView()
         }
     }
     #endif
@@ -614,6 +632,13 @@ struct AddHostGuideView: View {
 
     @ViewBuilder
     private var bottomPanel: some View {
+        // 欄位聚焦(鍵盤升起)時收起,面板才不蓋住欄位、也不和鍵盤上的「完成」重疊(#812)。
+        if AddHostGuideModel.showsBottomPanel(editing: focus) {
+            glassPanel
+        }
+    }
+
+    private var glassPanel: some View {
         GlassEffectContainer {
             // 大字級時選項比螢幕高:放得下就照原樣,放不下改成面板內捲動。
             ViewThatFits(in: .vertical) {
@@ -661,7 +686,7 @@ struct AddHostGuideView: View {
                 } label: {
                     Text("Use What I Typed").frame(maxWidth: .infinity, minHeight: 36)
                 }
-                .buttonStyle(.glass)
+                .glassOrNeutralDisabledButtonStyle()
                 .controlSize(.large)
                 .disabled(!model.canAdvance)
                 .accessibilityIdentifier("guide.next")

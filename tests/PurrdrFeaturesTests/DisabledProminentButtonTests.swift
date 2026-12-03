@@ -49,7 +49,7 @@ struct DisabledProminentButtonTests {
         #expect(style.contains("struct DisabledProminentButtonStyle: ButtonStyle"))
         #expect(style.contains(".foregroundStyle(.secondaryText)"), "停用字色用已驗對比的次要文字色")
         #expect(style.contains("DisabledProminentFill"), "填色取自有對比測試的常數")
-        #expect(style.contains("@Environment(\.buttonBorderShape)"), "形狀要跟呼叫端的 buttonBorderShape(膠囊、圓)")
+        #expect(style.contains("@Environment(\\.buttonBorderShape)"), "形狀要跟呼叫端的 buttonBorderShape(膠囊、圓)")
     }
 
     @Test("停用的玻璃按鈕(Use What I Typed)用同一組中性停用外觀", .timeLimit(.minutes(1)))
@@ -68,5 +68,8 @@ struct DisabledProminentButtonTests {
         let guide = try Self.source("AddHostGuideView.swift")
         #expect(guide.contains("AddHostGuideModel.showsBottomPanel(editing: focus)"), "底部面板的顯示規則取自 model")
         #expect(guide.contains(".safeAreaInset(edge: .bottom) { bottomPanel }"))
+        let keyboardAdvance = try #require(guide.range(of: "private var keyboardAdvance"))
+        let body = String(guide[keyboardAdvance.upperBound...].prefix(700))
+        #expect(body.contains("guide.next"), "面板收起後,鍵盤上方要有往下一步的「Next」(識別碼沿用 guide.next,UI 測試才點得到)")
     }
 }
