@@ -29,6 +29,8 @@ public struct NewChatView: View {
 
     @State private var confirmingLeave = false
     @State private var confirmingPermission = false
+    /// 開始被 Agent 整合擋住前,使用者是否已確認權限模式(裝好整合後接著開始時沿用)。
+    @State private var lastConfirmedPermission = false
 
     /// 有輸入或正在開始時系統返回鈕換成會確認的「<」(同時關掉左緣滑動返回)。
     private var interceptsBack: Bool { model.hasUnsentInput || model.isStarting }
@@ -159,6 +161,18 @@ public struct NewChatView: View {
                     }
                 }
 
+                // Agent 整合沒裝好時先擋住(#828):說明、安裝、失敗原因;裝好後自動接著開始。
+                if model.showsIntegrationNotice {
+                    Section {
+                        AgentIntegrationCard(
+                            agentName: AgentIntegrationConsentSheet.name(of: model.agent), status: model.integrationStatus ?? .needsInstall,
+                            canInstall: model.integration?.canInstall ?? false,
+                            install: { Task { await model.installIntegration() } }, idPrefix: "newChat.integration")
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                    }
+                }
+
                 Section {
                     Button(action: tapStart) {
                         Group {
@@ -191,6 +205,11 @@ public struct NewChatView: View {
             // identifier 放在 `appGroupedList()` 之前:它疊的頂端淡模糊(#683)若在 identifier 之後,會被套上同一個 identifier,
             // UI 測試的 `newChat.page` 變成兩個,`firstMatch` 抓到 54pt 高的那條而不是捲動容器(`NewChatPageIdentifierTests`)。
             .accessibilityIdentifier("newChat.page")
+            .agentIntegrationConsent(model.integration)
+            .onChange(of: model.integrationStatus) { _, status in
+                // 在這裡同意並裝好整合後,接著開始(不需重開 Agent,#828)。
+                if case .installed = status, model.integrationBlocked { start(confirmedPermission: lastConfirmedPermission) }
+            }
             .appGroupedList()
             .navigationTitle("New Chat")
             .hidesCollapsedTitle()
@@ -370,6 +389,7 @@ public struct NewChatView: View {
     }
 
     private func start(confirmedPermission: Bool) {
+        lastConfirmedPermission = confirmedPermission
         Task {
             if let created = await model.start(confirmedPermission: confirmedPermission) { onStarted(created, model.unsentMessage) }
         }

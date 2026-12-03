@@ -88,7 +88,7 @@ extension HostMember {
             launcher: NewChatLauncher(client: client, folders: folders, timings: environment.operationTimings()), folders: folders,
             agents: HostAgentSettings.newChatAgents(enabled: environment.roster.enabledAgents(on: host)),
             // HTTPS 主機服務要 0.15.0 起才有 tab.create。
-            supportsExistingWorkspaces: supportsNewChatInWorkspace)
+            supportsExistingWorkspaces: supportsNewChatInWorkspace, integration: agentIntegrationModel())
         if let workspaceID { model.preselectWorkspace(workspaceID) }
         return model
     }

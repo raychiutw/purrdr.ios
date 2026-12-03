@@ -194,11 +194,17 @@ public final class NewChatModel {
     /// 新增聊天選單要列的 Agent:只有這台主機啟用的(#477,`HostAgentSettings`)。
     public let availableAgents: [AgentID]
 
+    /// 這台主機的 Agent 整合(#828 動線 B):按開始時整合沒裝就先問,同意並裝好才啟動 Agent。
+    public let integration: AgentIntegrationModel?
+    /// 開始被整合擋住了(還在等同意、安裝失敗、使用者按了「之後再說」):畫面說明並提供「安裝」,裝好後自動接著開始。
+    public private(set) var integrationBlocked = false
+
     public init(
         launcher: NewChatLauncher, folders: any NewChatFolderBrowsing,
         agents: [AgentID] = HostAgentSettings.newChatAgents(enabled: HostAgentSettings.previouslyShownUsage),
-        supportsExistingWorkspaces: Bool = true
+        supportsExistingWorkspaces: Bool = true, integration: AgentIntegrationModel? = nil
     ) {
+        self.integration = integration
         self.supportsExistingWorkspaces = supportsExistingWorkspaces
         self.launcher = launcher
         self.folders = folders
@@ -395,6 +401,7 @@ public final class NewChatModel {
     public func start(confirmedPermission: Bool = false) async -> CreatedWorkspace? {
         guard canStart else { return nil }
         guard permissionConfirmation == nil || confirmedPermission else { return nil }
+        guard await integrationIsReady() else { return nil }
         var resumeSession: String?
         var continuesLast = false
         switch choice {
@@ -420,6 +427,40 @@ public final class NewChatModel {
             return nil
         }
     }
+
+    /// 啟動前的 Agent 整合(#828):沒裝就先問、裝好才往下;預設先擋住(不先啟動)。
+    /// 讀不到整合狀態(主機服務太舊、連不上)或這種 Agent 沒有整合、這支裝置不能寫主機時不擋。
+    private func integrationIsReady() async -> Bool {
+        guard let integration, AgentIntegrationCatalog.isInstallable(agent), integration.canInstall else {
+            integrationBlocked = false
+            return true
+        }
+        await integration.refreshIfNeeded()
+        if integration.needsInstall(agent) {
+            // 同意過就直接安裝;還沒同意只先打開同意畫面,什麼都不寫。
+            await integration.requestInstall(agent)
+        }
+        if integration.needsInstall(agent) || integration.pendingConsent != nil || integration.status(for: agent) == .installing {
+            integrationBlocked = true
+            return false
+        }
+        integrationBlocked = false
+        return true
+    }
+
+    /// 開始被整合擋住時的「安裝」:再問一次(同意畫面或直接安裝)。裝好後畫面接著呼叫 `start`。
+    public func installIntegration() async {
+        await integration?.requestInstall(agent)
+    }
+
+    /// 要不要顯示整合說明卡:開始被擋住、而且目前選的 Agent 仍需要處理(換了 Agent 或已裝好就收起來)。
+    public var showsIntegrationNotice: Bool {
+        guard integrationBlocked, let integration else { return false }
+        return integration.needsInstall(agent) || integration.status(for: agent) == .installing
+    }
+
+    /// 這個 Agent 的整合狀態(沒有接整合時為 `nil`)。
+    public var integrationStatus: AgentIntegrationStatus? { integration?.status(for: agent) }
 
     /// 放棄新增聊天(取消或關掉畫面):主機上建了一半、agent 沒啟動的 Workspace 或 Tab 關掉，不留只有 shell 的 Tab。
     public func discardUnstarted() async {
