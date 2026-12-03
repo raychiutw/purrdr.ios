@@ -1,4 +1,4 @@
-// 由 scripts/sync-purrdr-host.sh 產生，不要手動修改。來源 https://github.com/raychiutw/purrdr.host/tree/23efc48dd73dc48f2e36cbfa98f69329456835a5/claude-usage
+// 由 scripts/sync-purrdr-host.sh 產生，不要手動修改。來源 https://github.com/raychiutw/purrdr.host/tree/61233786076d5efddd55deef8a77ac250c5b1ccf/claude-usage
 // 腳本單一來源在 purrdr.host(SSH 與 HTTPS 共用);app 安裝時原樣寫到主機，也以它判斷主機上的包裝是不是舊版。
 enum ClaudeUsageScripts {
     static let posix = #"""
