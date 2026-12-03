@@ -447,7 +447,7 @@ public actor HTTPSHostConnection: HostConnection {
             .directoryNotFound, .directoryNotAllowed, .directoryUnreadable: HostServiceError.unexpectedResponse
         // 0.18 新增、這個版本還沒對應操作的碼:當成讀不懂的回應。
         case .claudeCliNotFound, .claudeNotSignedIn, .claudeUsageFailed, .antigravityNotFound, .antigravitySettingsNotJson, .antigravityUnsupported,
-            .requestInterrupted, .journalDisabled, .agentRequestUnknown, .agentRequestTerminalOnly:
+            .requestInterrupted, .agentRequestUnknown, .agentRequestTerminalOnly:
             HostServiceError.unexpectedResponse
         // Codex 啟動器(#796):~/.local/bin/codex 是使用者自己的檔案、Windows 不支援。
         case .codexLauncherExists: CodexLauncherError.codexAlreadyThere

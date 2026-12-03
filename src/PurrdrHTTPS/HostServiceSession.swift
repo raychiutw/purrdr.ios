@@ -503,7 +503,7 @@ extension HostServiceProtocol.ServerMessage {
              .questionAnswerResult, .herdrThemeReadResult,
              .themeReferenceStatusResult, .themeReferenceInstallResult, .themeReferenceRemoveResult,
              .codexLauncherStatusResult, .codexLauncherInstallResult, .codexLauncherRemoveResult,
-             .requestAccepted, .journalReadResult, .journalStatusResult, .journalSetRetentionResult, .journalClearResult,
+             .requestAccepted,
              // 不屬於任何串流的推送：`deliver` 交給 `queue.changed` 的觀察者(Send When Done,#305)。
              .queueChanged: nil
         }
@@ -587,10 +587,6 @@ extension HostServiceProtocol.ServerMessage {
         case .antigravityUsageInstallResult(let message): message.requestId
         case .antigravityUsageRemoveResult(let message): message.requestId
         case .requestAccepted(let message): message.requestId
-        case .journalReadResult(let message): message.requestId
-        case .journalStatusResult(let message): message.requestId
-        case .journalSetRetentionResult(let message): message.requestId
-        case .journalClearResult(let message): message.requestId
         case .claudeHooksStatusResult(let message): message.requestId
         case .claudeHooksInstallResult(let message): message.requestId
         case .claudeHooksRemoveResult(let message): message.requestId
