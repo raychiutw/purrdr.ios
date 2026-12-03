@@ -489,7 +489,7 @@ public final class PlanUsageModel {
         case AntigravityUsageError.antigravityNotFound, PlanUsageError.antigravityNotFound:
             String(localized: "Antigravity isn’t set up on this host. Set it up there first.")
         case AntigravityUsageError.windowsUnsupported, PlanUsageError.antigravityUnsupported:
-            String(localized: "Antigravity plan usage isn’t available on Windows hosts yet.")
+            String(localized: "This host can’t show Antigravity plan usage.")
         case HostFilesError.changedSinceRead:
             agent.planUsageCopy.settingsChangedMessage()
         case HostFilesError.contentTooLarge:

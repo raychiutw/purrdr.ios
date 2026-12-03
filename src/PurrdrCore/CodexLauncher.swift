@@ -4,7 +4,7 @@ import Foundation
 public struct CodexLauncherInspection: Sendable, Equatable {
     /// `~/.local/bin/codex` 是 Purrdr 裝的(先前 app 用 SSH 裝的也算)。
     public var isInstalled: Bool
-    /// 這個平台可以安裝(目前 Windows 不開放)。
+    /// 主機回報這個平台可以安裝。
     public var isSupported: Bool
 
     public init(isInstalled: Bool, isSupported: Bool) {
@@ -16,7 +16,7 @@ public struct CodexLauncherInspection: Sendable, Equatable {
 public enum CodexLauncherError: Error, Equatable {
     /// `~/.local/bin/codex` 已經是使用者自己的檔案:不覆蓋。
     case codexAlreadyThere
-    /// 這個平台不能安裝(Windows)。
+    /// 主機回報不能安裝(`codex_launcher_unsupported`)。
     case unsupported
 }
 

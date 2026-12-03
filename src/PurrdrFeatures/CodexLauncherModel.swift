@@ -20,7 +20,7 @@ public final class CodexLauncherModel {
         case installing
         case on
         case removing
-        /// 這個平台不能安裝(Windows);已安裝的仍是 `on`,可以還原。
+        /// 主機回報不能安裝;已安裝的仍是 `on`,可以還原。
         case unsupported
         /// 讀不到主機狀態(主機服務太舊、連不上):不能操作,`message` 說明。
         case unavailable
@@ -112,7 +112,7 @@ public final class CodexLauncherModel {
         case CodexLauncherError.codexAlreadyThere:
             String(localized: "A Codex launcher that Purrdr didn’t add is already on this host, so Purrdr left it unchanged.")
         case CodexLauncherError.unsupported:
-            String(localized: "The Codex launcher isn’t available on Windows hosts yet.")
+            String(localized: "This host can’t use the Codex launcher.")
         default:
             HostErrorText.message(for: error)
         }

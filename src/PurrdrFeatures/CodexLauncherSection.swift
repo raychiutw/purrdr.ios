@@ -29,7 +29,7 @@ struct CodexLauncherRows: View {
                     .accessibilityIdentifier("settings.codexLauncher.message")
             }
             if model.state == .unsupported {
-                Text("The Codex launcher isn’t available on Windows hosts yet.")
+                Text("This host can’t use the Codex launcher.")
                     .font(.footnote)
                     .foregroundStyle(.secondaryText)
                     .accessibilityIdentifier("settings.codexLauncher.unsupported")
