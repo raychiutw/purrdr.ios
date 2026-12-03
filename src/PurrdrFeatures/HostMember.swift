@@ -85,7 +85,7 @@ package final class HostMember {
     let traits: HostAdapterTraits
     /// 這台主機的狀態(配對、版本、唯讀;#669):由主機清單建立、存檔重建成員時沿用同一份。
     let state: HostState
-    /// 這台主機提供主機主題、You should know、Codex 啟動器(#730;HTTPS 主機沒有主機通道,不提供)。
+    /// 這台主機提供 You should know 等要主機通道的設定(#730;HTTPS 主機沒有主機通道,不提供);主題與 Codex 啟動器走主機服務,不看這個。
     var offersMachineSettings: Bool { capabilities.machineSettings.value != nil }
     /// 主機頁的 Codex 啟動器(#274):每台主機一份,成員重建(主機設定改了、刪除)時一起丟掉。
     var codexLauncher: CodexLauncherModel?

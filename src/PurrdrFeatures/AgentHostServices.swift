@@ -44,12 +44,6 @@ package struct AgentHostServices {
     package func slashDiscovery(for agent: AgentID, channel: any HostChannel) -> (any SlashDiscovering)? {
         agent == .claude ? ClaudeSlashDiscovery(channel: channel) : nil
     }
-
-    /// 啟動器(Session 回報的主機端設定):只有 Codex。
-    @MainActor
-    package func launcher(for agent: AgentID, channel: any HostChannel, hostID: String, consent: any HostWriteConsentStore) -> CodexLauncherModel? {
-        agent == .codex ? CodexLauncherModel(host: CodexLauncherHost(channel: channel), hostID: hostID, consent: consent) : nil
-    }
 }
 
 /// 主機連線方式:能力表的第二個鍵(Demo 主機的通道是 Demo,走 SSH 的程式路徑)。
@@ -69,7 +63,7 @@ package struct AgentHostCapabilities: Equatable, Sendable {
     package var sessionStatus: Bool
     /// 在主機上發現 slash 清單。
     package var slashDiscovery: Bool
-    /// 有啟動器(Session 回報的主機端設定)。
+    /// 有啟動器(Session 回報的主機端設定;經主機服務,三種連線方式都有,#796)。
     package var launcher: Bool
 
     /// 恢復過去 session 的方式(設定檔的 session 組決定有哪些旗標,連線方式決定送不送得出去)。
@@ -134,7 +128,7 @@ package struct AgentHostCapabilities: Equatable, Sendable {
                 planUsage: true, planUsageWritesHost: overSSH, sessionStatus: true, slashDiscovery: true, launcher: false)
         case .codex:
             return AgentHostCapabilities(
-                planUsage: true, planUsageWritesHost: false, sessionStatus: false, slashDiscovery: false, launcher: overSSH)
+                planUsage: true, planUsageWritesHost: false, sessionStatus: false, slashDiscovery: false, launcher: true)
         case .agy:
             // Antigravity 的額度讀 statusline 包裝:SSH 自己裝,HTTPS 由主機服務 0.19.0 起代裝(ADR-0023);session 狀態只有 SSH。
             return AgentHostCapabilities(
