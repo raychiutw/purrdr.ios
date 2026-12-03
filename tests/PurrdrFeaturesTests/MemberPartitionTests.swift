@@ -3,6 +3,7 @@ import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrFeatures
+import PurrdrNotificationContent
 import PurrdrTestSupport
 import Testing
 
@@ -136,6 +137,30 @@ struct MemberPartitionTests {
         partition.activate("member-a")
         #expect(pushStore.keyHash(forHost: "studio") == Self.keyHashA)
         #expect(syncStore.isEnabled)
+    }
+
+    @Test("登出:即時動態結束、小工具內容清掉、後台的活動權杖移除(#763)")
+    func leavingRemovesLiveActivity() async throws {
+        let push = pushService()
+        let controller = FakeLiveActivityController()
+        let snapshot = InMemoryLiveActivitySnapshot()
+        let live = LiveActivityModel(
+            controller: controller, snapshot: snapshot, widgets: FakeWidgetReloader(), activityTokenChanged: { push.setActivityToken($0) })
+        localState.attach(push: push, hostSync: makeSync(), pushModels: { [] }, liveActivity: live)
+        localState.activate(Replies.expectedAppleMember)
+        backend.on("PUT", "/v1/members/me/live-activity-token", .empty(204))
+        backend.on("DELETE", "/v1/members/me/live-activity-token", .empty(204))
+        await live.update([LiveActivityAgent(paneID: "p1", kind: "claude", status: .blocked, hostName: nil, pairing: "k")])
+        controller.onToken?("act1")
+        await push.reconcile()
+        #expect(snapshot.load()?.isEmpty == false)
+
+        let left = await localState.leave()
+
+        #expect(left)
+        #expect(controller.endCount == 1)
+        #expect(snapshot.load() == nil)
+        #expect(backend.requests(to: "/v1/members/me/live-activity-token").map(\.method) == ["PUT", "DELETE"])
     }
 
     // MARK: - 合併(#410)

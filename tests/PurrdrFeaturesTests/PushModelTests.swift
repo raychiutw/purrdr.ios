@@ -3,6 +3,7 @@ import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrFeatures
+import PurrdrNotificationContent
 import PurrdrTestSupport
 import Synchronization
 import Testing
@@ -1027,6 +1028,21 @@ struct PushRouteTests {
 
         #expect(model.selection == .demo)
         #expect(destination == .chat(ChatRoute(host: .host(HostsModelTests.studio.id), paneID: "w2:p1")))
+    }
+
+    @Test("即時動態點開(#763):沒有推播配對的主機用 local: 識別,仍開到該 Agent 的聊天")
+    func opensActivityRowOfUnpairedHost() {
+        let store = MemoryHostStore()
+        store.hosts = [HostsModelTests.studio]
+        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(FakeHost(), FakeHost()).make)
+        model.load()
+        let local = LiveActivityRules.localPairing(hostID: HostsModelTests.studio.id.uuidString)
+
+        let destination = model.open(PushRoute(keyHash: local, paneID: "w1:p1"), pairings: InMemoryPushPairingStore())
+
+        #expect(destination == .chat(ChatRoute(host: .host(HostsModelTests.studio.id), paneID: "w1:p1")))
+        let unknown = LiveActivityRules.localPairing(hostID: "nope")
+        #expect(model.open(PushRoute(keyHash: unknown, paneID: "w1:p1"), pairings: InMemoryPushPairingStore()) == nil)
     }
 
     @Test("同一則通知(request id)只處理一次(冷啟動會收到兩次)")

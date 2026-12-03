@@ -292,6 +292,25 @@ public final class PushService {
     private var backendProfiles: [String: PushHostProfile] = [:]
     private var reconcileRunning = false
     private var reconcileQueued = false
+    /// 即時動態的活動權杖(hex,#763):`Activity.pushTokenUpdates` 給的;沒有活動是 `nil`。
+    private var activityToken: String?
+    /// 後台已記下的活動權杖(註冊成功才記)。
+    private var registeredActivityToken: String?
+
+    /// 即時動態的活動權杖有變(拿到新的、活動結束)時呼叫:和配對同一輪對帳送給後台。登入前或離線時下一輪自然補上。
+    public func setActivityToken(_ token: String?) {
+        guard token != activityToken else { return }
+        activityToken = token
+        Task { await reconcile() }
+    }
+
+    /// 登出前呼叫:不等對帳,盡力移除後台的活動權杖(失敗不擋登出;後台會跟著工作階段與配對清理)。
+    public func removeActivityToken() async {
+        activityToken = nil
+        guard registeredActivityToken != nil, let device = try? device() else { return }
+        _ = try? await session.removeLiveActivityToken(deviceID: device.id)
+        registeredActivityToken = nil
+    }
     /// 啟動的補傳做過了:之後的改名與換圖示才即時同步(之前的由啟動一併處理,免得每次都重送一遍)。
     private var profilesReconciled = false
 
@@ -441,8 +460,10 @@ public final class PushService {
                 knownProfiles[pairing.keyHash] = pairing.profile
             }
         }
-        let desired = PushDesiredState(deviceToken: deviceTokenHex, pairings: pairings, revocations: pendingRevocations.keyHashes)
-        let observed = PushObservedState(registeredTokens: store.registeredTokens, backendProfiles: knownProfiles)
+        let desired = PushDesiredState(
+            deviceToken: deviceTokenHex, pairings: pairings, revocations: pendingRevocations.keyHashes, activityToken: activityToken)
+        let observed = PushObservedState(
+            registeredTokens: store.registeredTokens, backendProfiles: knownProfiles, registeredActivityToken: registeredActivityToken)
         let result = await PushReconciler.run(desired: desired, observed: observed) { request in
             try await self.send(request)
         }
@@ -465,9 +486,14 @@ public final class PushService {
         case .revoke(let keyHash):
             try await session.revokePushPairing(keyHash: keyHash)
             pendingRevocations.remove(keyHash)
-        case .registerActivityToken:
-            // 活動權杖的來源(ActivityKit)隨 #763 接上;目前沒有期望值,不會走到這裡。
-            break
+        case .registerActivityToken(let token):
+            let identity = try device()
+            try await session.registerLiveActivityToken(deviceID: identity.id, token: token, environment: configuration.environment)
+            registeredActivityToken = token
+        case .removeActivityToken:
+            let identity = try device()
+            try await session.removeLiveActivityToken(deviceID: identity.id)
+            registeredActivityToken = nil
         }
     }
 

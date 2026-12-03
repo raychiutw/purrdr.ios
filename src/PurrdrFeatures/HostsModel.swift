@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrNotificationContent
 import PurrdrHTTPS
 import PurrdrSSH
 
@@ -893,7 +894,10 @@ public final class HostsModel {
             if case .host(let id) = selection, hosts.contains(where: { $0.id == id }) { return .allUsage }
             return nil
         }
-        guard let hostID = pairings.host(forKeyHash: route.keyHash), let id = UUID(uuidString: hostID),
+        // 即時動態與小工具(#763):沒有推播配對的主機,配對欄位是 `local:<主機 id>`。
+        let resolvedHostID = route.keyHash.hasPrefix(LiveActivityRules.localPairingPrefix)
+            ? String(route.keyHash.dropFirst(LiveActivityRules.localPairingPrefix.count)) : pairings.host(forKeyHash: route.keyHash)
+        guard let hostID = resolvedHostID, let id = UUID(uuidString: hostID),
               hosts.contains(where: { $0.id == id }) else { return nil }
         if let event = route.event {
             switch event {

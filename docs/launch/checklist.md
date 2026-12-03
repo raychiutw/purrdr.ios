@@ -31,6 +31,9 @@
 | 1.19 | 第一次含 extension 的 build 上傳前,看 testflight.yml 的「匯出的 entitlements」檢查是否通過(App 與 extension 都要有 App Group);失敗訊息會指出缺哪一個 | 使用者 | ⬜ |
 | 1.20 | 真機驗證一次:鎖定畫面與通知中心分組(同主機同 workspace 疊成一組、副標題是主機名稱、改主機名稱後新通知跟著變) | 使用者 | ⬜ |
 
+| 1.21 | 小工具與即時動態 Extension 的 App ID `com.raychiu.purrdr.widgets`(#763):匯出時雲端管理簽章用 API key 會自動註冊;若沒自動建立,手動新增並勾 App Groups = `group.com.raychiu.purrdr`;testflight.yml 的 entitlements 檢查要看到 `widgets-app-group` | 使用者 | ⬜ |
+| 1.22 | 真機＋真後台驗證一次(#763):登入後有 Agent 在忙時鎖定畫面出現即時動態(最多 5 列、需要你排最前)、App 在背景時由後台推播更新、點「需要你」那列開到核准卡、桌面小工具同步、過期的列消失、登出後即時動態與小工具清空;確認後台的 `agentId` 與 app 的 pane id 一致 | 使用者 | ⬜ |
+
 ## 2. TestFlight CI
 
 | # | 步驟 | 誰做 | 狀態 |
