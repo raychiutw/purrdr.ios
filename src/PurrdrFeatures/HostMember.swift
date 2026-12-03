@@ -15,8 +15,6 @@ struct HostMemberEnvironment {
     var agentList: MergedAgentListModel
     /// 所有主機共用的對話快取存放處(成員加上主機身分才存取)。
     var conversationCache: any ConversationCache = InMemoryConversationCache()
-    /// 對話副本存放處(事件日誌續讀,#761)。
-    var replicaStore: any ConversationReplicaStore = InMemoryConversationReplicaStore()
     var haptics: @MainActor () -> any Haptics = { SilentHaptics() }
     var attachmentStore: any AttachmentStore = FileAttachmentStore.app()
     var trafficMeter: @MainActor () -> TrafficMeter? = { nil }

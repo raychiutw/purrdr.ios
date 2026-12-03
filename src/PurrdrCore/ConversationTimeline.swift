@@ -61,6 +61,8 @@ public struct ConversationTimeline: Sendable {
 
     /// 畫面列的建構輸入(不是讀取與快取的真相:那在 `ConversationModel` 的 `recent`／`olderMessages`;這裡依 id 去重自保)。
     private var messages: [TranscriptMessage] = []
+    /// 已載入的訊息(依對話順序)。
+    public var loadedMessages: [TranscriptMessage] { messages }
     private var knownMessageIDs: Set<String> = []
     private var builder = Conversation.Builder()
     private var consumedUserIDs: Set<String> = []

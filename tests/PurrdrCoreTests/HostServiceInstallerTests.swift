@@ -51,7 +51,7 @@ struct HostServiceInstallerTests {
 
     @Test("同意畫面列出主機服務、自動啟動、hook、事件日誌")
     func planListsEveryChange() {
-        #expect(HostServiceInstallChange.allCases == [.hostService, .autostart, .agentHooks, .eventLog])
+        #expect(HostServiceInstallChange.allCases == [.hostService, .autostart, .agentHooks])
     }
 
     @Test("同意必須確認全部項目,少一項就拿不到同意")

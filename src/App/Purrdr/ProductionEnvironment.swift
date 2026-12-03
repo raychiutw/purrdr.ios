@@ -28,8 +28,6 @@ enum ProductionEnvironment {
             sink: hitchLog, isEnabled: { HitchLogSettings.isEnabled(.standard) }, ordinals: .userDefaults(.standard))
         let demo = DemoHost(scenario: configuration.demoScenario.demoHostScenario, tailscaleCheck: tailscaleCheck.observer)
         // 對話快取(#356):存在這支裝置的本機 SQLite(Caches,排除備份);前面再放一層記憶體快取(最近開過的聊天)。
-        let replicaRoot = URL.cachesDirectory.appending(path: "Purrdr", directoryHint: .isDirectory)
-        FileConversationReplicaStore.pruneOldVersions(in: replicaRoot, currentVersion: FileConversationReplicaStore.version)
         let cache: any ConversationCache = MemoryFrontedConversationCache(
             base: SQLiteConversationCache(file: URL.cachesDirectory.appending(path: "Purrdr/conversations.sqlite")))
         // 通知與主機同步的本機狀態依會員分區(#405);升級時清掉舊的全域狀態(沒綁會員,登入後依會員重新整理)。
@@ -85,8 +83,7 @@ enum ProductionEnvironment {
                         // 離線佇列存在 Keychain(僅此裝置、不進備份),App 重開仍在(#301、#575)。
                         offlineQueues: ProtectedOfflineQueueStore.system(),
                         // 主機寫入的同意(Claude 方案用量等):真主機存在 UserDefaults;Demo 主機的只在記憶體。
-                        hostConsent: UserDefaultsHostWriteConsentStore(), demoConsent: InMemoryHostWriteConsentStore(),
-                        replicaStore: FileConversationReplicaStore(root: replicaRoot)),
+                        hostConsent: UserDefaultsHostWriteConsentStore(), demoConsent: InMemoryHostWriteConsentStore()),
                     demo: HostsDemo(
                         channel: demo, files: DemoHostFileFetcher(), companions: DemoCompanions.make(demo), reset: { await demo.resetSession() },
                         hostService: DemoHostServiceTransport(host: demo)),

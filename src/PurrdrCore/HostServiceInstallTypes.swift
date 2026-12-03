@@ -5,7 +5,6 @@ public enum HostServiceInstallChange: Sendable, Hashable, CaseIterable {
     case hostService
     case autostart
     case agentHooks
-    case eventLog
 }
 
 /// 使用者對全部改動項目的同意。沒有它就不能呼叫安裝。
