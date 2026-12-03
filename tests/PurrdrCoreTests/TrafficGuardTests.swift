@@ -326,8 +326,7 @@ struct TrafficGuardTests {
         #expect(counts["events.subscribe", default: 0] <= 2)
         #expect(counts["transcript.follow", default: 0] <= 2, "對話紀錄由主機服務推送，只開一次追蹤")
         #expect(counts["transcript.previews", default: 0] == 0, "預覽改走 conversation.previews")
-        #expect(counts["conversation.previews", default: 0] <= 60, "預覽：第一次全部 1 + 狀態變了的 Agent + 有工作中的 Agent 時每 30 秒一次，實測待 CI 確認
-\(breakdown)")
+        #expect(counts["conversation.previews", default: 0] <= 60, "預覽：第一次全部 1 + 狀態變了的 Agent + 有工作中的 Agent 時每 30 秒一次，實測待 CI 確認\n\(breakdown)")
         #expect(counts["pane.read", default: 0] <= 420, "聊天輪詢讀畫面：實測 324(工作中約每 6 秒一次，#204);pane 不見時同一輪只讀一次\n\(breakdown)")
         #expect(received.count <= 650, "app 送出的訊息：實測 494(讀畫面 324、快照 146、預覽 12、定位 8、連線與訂閱等 4)\n\(breakdown)")
         #expect(bytes <= Self.httpsHourBudget, "位元組 \(bytes)\n\(breakdown)")
