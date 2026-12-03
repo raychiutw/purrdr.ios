@@ -526,6 +526,30 @@ struct HostUpdatesPeriodicResyncTests {
         #expect(await connection.requests.count == 5)
     }
 
+    @Test("定期重讀進行中又到重讀時間:不再多讀")
+    func tickDuringPeriodicReadDoesNotReadAgain() async throws {
+        let connection = FakeHostConnection()
+        await Self.connected(connection, status: "blocked")
+        await connection.expect(.snapshot, wire: Self.snapshot(status: "blocked"))
+        let ticks = ManualTicks()
+        let (updates, task) = Self.start(connection, ticks: ticks)
+        defer { task.cancel() }
+        try await waitUntil { await MainActor.run { updates.isSubscribed } }
+
+        await connection.hold("session.snapshot")
+        ticks.fire()
+        try await waitUntil { await connection.heldCount == 1 }
+        ticks.fire()
+        try await Task.sleep(for: .milliseconds(100))
+        await connection.releaseHeld()
+        try await waitUntil { await connection.requests.count == 4 }
+        await connection.expect(.snapshot, wire: Self.snapshot(status: "blocked"))
+        await connection.send(event: HostUpdatesTests.workspaceUpdated, toSubscription: 0)
+        try await waitUntil { await connection.requests.count == 5 }
+
+        #expect(await HostUpdatesTests.methods(connection).filter { $0 == "session.snapshot" }.count == 4)
+    }
+
     @Test("定期重讀失敗:照現有的退避處理")
     func periodicReadFailureBacksOff() async throws {
         let connection = FakeHostConnection()
