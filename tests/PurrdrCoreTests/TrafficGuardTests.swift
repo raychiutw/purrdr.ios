@@ -240,8 +240,14 @@ struct TrafficGuardTests {
         "transcript.window": #"{"type":"transcript.window.result","start":47950,"end":48213,"records":[{"length":118,"text":"{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"整理植物照片的標籤\"},\"uuid\":\"u1\"}"},{"length":143,"text":"{\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"image\",\"source\":{\"data\":\"\"}}]},\"uuid\":\"a1\"}"}]}"#,
         "transcript.follow": #"{"type":"transcript.follow.result","size":48213,"start":48213,"records":[]}"#,
         "transcript.unfollow": #"{"type":"transcript.unfollow.result"}"#,
+        "conversation.open": httpsConversationOpenReply,
+        "conversation.close": #"{"type":"conversation.close.result"}"#,
         "conversation.previews": httpsPreviewsReply,
     ]
+
+    /// 聊天開啟的快照:兩則主機已解析的訊息(使用者一句、Agent 一句)。
+    static let httpsConversationOpenReply =
+        #"{"type":"conversation.open.result","page":{"reset":true,"cursor":"c0","messages":["{\"id\":\"u1\",\"role\":\"user\",\"isSidechain\":false,\"parts\":[{\"type\":\"text\",\"text\":\"整理植物照片的標籤\"}]}","{\"id\":\"a1\",\"role\":\"assistant\",\"isSidechain\":false,\"parts\":[{\"type\":\"text\",\"text\":\"標籤整理好了\"}]}"]}}"#
 
     /// 列表預覽的回應:每個 Agent 一份主機算好的預覽(沒有這份，主機回 error,列表每次快照都重讀預覽)。
     static let httpsPreviewsReply: String = {
@@ -278,11 +284,11 @@ struct TrafficGuardTests {
         let settle = {
             try await Self.settle { (0, [await clock.sleepCount, service.log.messages.count, service.log.sent.count]) }
         }
-        try await waitUntil { !service.messages(ofType: "transcript.follow").isEmpty }
+        try await waitUntil { !service.messages(ofType: "conversation.open").isEmpty }
         try await settle()
-        let streamID = try #require(service.messages(ofType: "transcript.follow").last?["stream_id"] as? String)
+        let streamID = try #require(service.messages(ofType: "conversation.open").last?["stream_id"] as? String)
 
-        var position = 48213
+        var appended = 0
         var lines = Fixtures.transcriptLines().makeIterator()
         for (at, action) in Self.timeline() {
             try await Self.run(until: at, clock: clock) { try await settle() }
@@ -298,11 +304,15 @@ struct TrafficGuardTests {
             case .appendLine:
                 if lines.next() == nil { lines = Fixtures.transcriptLines().makeIterator() }
                 let line = lines.next() ?? "{}"
-                let record: [String: Any] = ["length": line.utf8.count, "text": line]
-                let update: [String: Any] = [
-                    "type": "transcript.update", "stream_id": streamID, "start": position, "size": position + line.utf8.count + 1, "records": [record],
+                appended += 1
+                let message: [String: Any] = [
+                    "id": "g\(appended)", "role": "assistant", "isSidechain": false, "parts": [["type": "text", "text": line]],
                 ]
-                position += line.utf8.count + 1
+                let messageText = String(decoding: try JSONSerialization.data(withJSONObject: message), as: UTF8.self)
+                let update: [String: Any] = [
+                    "type": "conversation.update", "stream_id": streamID,
+                    "page": ["reset": false, "cursor": "c\(appended)", "messages": [messageText]],
+                ]
                 try await service.push(String(decoding: try JSONSerialization.data(withJSONObject: update), as: UTF8.self))
             }
         }
@@ -324,7 +334,8 @@ struct TrafficGuardTests {
 
         #expect(counts["agents.list", default: 0] <= 190, "快照：連上與訂閱對帳 2 + 每個狀態事件 1(23) + 訂閱期間每 30 秒重讀 1(約 120,#810);實測 146")
         #expect(counts["events.subscribe", default: 0] <= 2)
-        #expect(counts["transcript.follow", default: 0] <= 2, "對話紀錄由主機服務推送，只開一次追蹤")
+        #expect(counts["conversation.open", default: 0] <= 2, "對話由主機服務推送，只開一次")
+        #expect(counts["transcript.follow", default: 0] == 0, "聊天改走 conversation.open，不再開 transcript.follow")
         #expect(counts["transcript.previews", default: 0] == 0, "預覽改走 conversation.previews")
         #expect(counts["conversation.previews", default: 0] <= 60, "預覽：第一次全部 1 + 狀態變了的 Agent + 有工作中的 Agent 時每 30 秒一次，實測待 CI 確認\n\(breakdown)")
         #expect(counts["pane.read", default: 0] <= 420, "聊天輪詢讀畫面：實測 324(工作中約每 6 秒一次，#204);pane 不見時同一輪只讀一次\n\(breakdown)")
