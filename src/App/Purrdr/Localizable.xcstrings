@@ -1073,6 +1073,17 @@
         }
       }
     },
+    "A new file" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新檔案"
+          }
+        }
+      }
+    },
     "A public IP or domain name of that computer" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1515,6 +1526,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "同意並安裝"
+          }
+        }
+      }
+    },
+    "Agree and Set Up" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同意並設定"
           }
         }
       }
@@ -3251,6 +3273,17 @@
         }
       }
     },
+    "Close %@ on the host, then open it again. This chat shows up when it’s back." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在主機上關掉 %@，再重新打開。重新打開後，這個聊天就會出現。"
+          }
+        }
+      }
+    },
     "Close File Picker" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3973,6 +4006,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法載入授權"
+          }
+        }
+      }
+    },
+    "Couldn’t Set Up %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法設定 %@"
           }
         }
       }
@@ -8152,6 +8196,17 @@
         }
       }
     },
+    "Needs setup to show its chats" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要設定才能顯示它的聊天"
+          }
+        }
+      }
+    },
     "Needs the host service (HTTPS connection)." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9285,6 +9340,17 @@
         }
       }
     },
+    "One line is added. Everything else stays." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只會加一行，其他內容都不動。"
+          }
+        }
+      }
+    },
     "Online" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9589,6 +9655,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "9 以後的選項無法從這裡輸入，請在終端機回答。"
+          }
+        }
+      }
+    },
+    "Or paste this on the host:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "或在主機上貼上這行指令："
           }
         }
       }
@@ -10364,6 +10441,17 @@
         }
       }
     },
+    "Purrdr can’t find herdr on this host. Install herdr first, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 在這台主機上找不到 herdr。請先安裝 herdr，再試一次。"
+          }
+        }
+      }
+    },
     "Purrdr can’t open this folder on the host. Choose another one." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10404,6 +10492,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 無法安全地更新這台主機上的註記檔。"
+          }
+        }
+      }
+    },
+    "Purrdr can’t show this chat yet. Allow Purrdr to set up %@ on the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 還無法顯示這個聊天。請允許 Purrdr 在主機上設定 %@。"
+          }
+        }
+      }
+    },
+    "Purrdr can’t show this chat yet. This device can only look, so set it up from a device that can make changes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 還無法顯示這個聊天。這支裝置只能查看，請改用可以做變更的裝置來設定。"
           }
         }
       }
@@ -10624,6 +10734,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 會以 %@ 身分在這台主機安裝一個小型通知幫手。關閉通知只會移除這支裝置；最後一支裝置關閉時才會移除幫手。"
+          }
+        }
+      }
+    },
+    "Purrdr will set up %@ on this host so its chats show up here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 會在這台主機上設定 %@，讓它的聊天顯示在這裡。"
           }
         }
       }
@@ -11917,6 +12038,28 @@
         }
       }
     },
+    "Set Up" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定"
+          }
+        }
+      }
+    },
+    "Set Up %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定 %@"
+          }
+        }
+      }
+    },
     "Set Up This Host" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11939,6 +12082,28 @@
         }
       }
     },
+    "Set up %@ now?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要現在設定 %@ 嗎？"
+          }
+        }
+      }
+    },
+    "Set up your agents now?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要現在設定你的 Agent 嗎？"
+          }
+        }
+      }
+    },
     "Set up your router first so connections from outside can reach this host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11946,6 +12111,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請先在路由器設定好，讓外面連得進這台主機。"
+          }
+        }
+      }
+    },
+    "Set up. Close %@ on the host and open it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已設定。請在主機上關掉 %@，再重新打開。"
+          }
+        }
+      }
+    },
+    "Setting up %@…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在設定 %@…"
           }
         }
       }
@@ -12760,6 +12947,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "設定這台主機時發生問題。"
+          }
+        }
+      }
+    },
+    "Something went wrong. Try again, or use the step below on the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "發生問題。請再試一次，或照下面的步驟在主機上操作。"
           }
         }
       }
@@ -13987,6 +14185,17 @@
         }
       }
     },
+    "The herdr on this host is too old. Update herdr first, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機上的 herdr 太舊。請先更新 herdr，再試一次。"
+          }
+        }
+      }
+    },
     "The herdr path runs a different program. Check the herdr path." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14082,6 +14291,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "主機沒有接受這則訊息。"
+          }
+        }
+      }
+    },
+    "The host didn’t allow the change. Try the step below on the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機不允許這項變更。請照下面的步驟在主機上操作。"
           }
         }
       }
@@ -14449,6 +14669,17 @@
         }
       }
     },
+    "Then their chats show up in Purrdr. You can also do this later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "之後它們的聊天就會顯示在 Purrdr。你也可以晚點再設定。"
+          }
+        }
+      }
+    },
     "There’s already an item named “%@” in this folder. Rename the file and try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14680,6 +14911,17 @@
         }
       }
     },
+    "This agent can’t be set up from here yet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個 Agent 還不能從這裡設定。"
+          }
+        }
+      }
+    },
     "This agent doesn’t support changing the model from Purrdr. Change it in its terminal." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14687,6 +14929,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個 Agent 沒有從 Purrdr 更換模型的功能,請到它的終端機更換。"
+          }
+        }
+      }
+    },
+    "This agent isn’t installed on the host yet. Install it first, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個 Agent 還沒安裝在主機上。請先安裝，再試一次。"
           }
         }
       }
@@ -14852,6 +15105,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這支裝置只能看,不能送出或回答。"
+          }
+        }
+      }
+    },
+    "This device can only look. Set it up from a device that can make changes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置只能查看。請改用可以做變更的裝置來設定。"
           }
         }
       }
@@ -16661,6 +16925,17 @@
         }
       }
     },
+    "Update Purrdr on the host first, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先在主機上更新 Purrdr，再試一次。"
+          }
+        }
+      }
+    },
     "Update herdr" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17332,6 +17607,17 @@
         }
       }
     },
+    "What changes on the host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上會有的變更"
+          }
+        }
+      }
+    },
     "What kind of host is it?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17614,6 +17900,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "之後可以全部移除。"
+          }
+        }
+      }
+    },
+    "You can remove it later. Other agents on this host are set up the same way without asking again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你之後可以移除。這台主機上的其他 Agent 會用同樣方式設定，不會再詢問。"
           }
         }
       }
