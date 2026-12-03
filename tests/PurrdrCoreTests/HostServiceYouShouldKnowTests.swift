@@ -24,9 +24,10 @@ struct HostServiceYouShouldKnowTests {
 
     /// 記憶體主機服務:依訊息回對應的結果(`you_should_know.*` 的版本固定,方便斷言)。
     private static func service(
-        readOnly: Bool = false, found: Bool = true, unchanged: Bool = false, agents: [(String, Bool)] = [], cache: String? = nil
+        readOnly: Bool = false, found: Bool = true, unchanged: Bool = false, agents: [(String, Bool)] = [], cache: String? = nil,
+        features: [String] = []
     ) -> InMemoryHostService {
-        InMemoryHostService(readOnly: readOnly) { message in
+        InMemoryHostService(readOnly: readOnly, features: features) { message in
             let id = message.requestID ?? ""
             switch message {
             case .youShouldKnowRead:
@@ -38,6 +39,10 @@ struct HostServiceYouShouldKnowTests {
                 return [decode(#"{"type":"you_should_know.add_known.result","request_id":"\#(id)","changed":true,"version":"\#(nextVersion)"}"#)]
             case .youShouldKnowKnewIt:
                 return [decode(#"{"type":"you_should_know.knew_it.result","request_id":"\#(id)","version":"\#(nextVersion)"}"#)]
+            case .youShouldKnowDismiss:
+                return [decode(#"{"type":"you_should_know.dismiss.result","request_id":"\#(id)","version":"\#(nextVersion)"}"#)]
+            case .youShouldKnowLearnMore:
+                return [decode(#"{"type":"you_should_know.learn_more.result","request_id":"\#(id)","version":"\#(nextVersion)"}"#)]
             case .youShouldKnowRestore:
                 return [decode(#"{"type":"you_should_know.restore.result","request_id":"\#(id)","restored":true}"#)]
             case .agentsInstalled:
@@ -111,10 +116,11 @@ struct HostServiceYouShouldKnowTests {
         #expect(sent.expectedVersion == Self.version)
     }
 
-    @Test("主機服務只有「早就知道」會改 store:略過與深入了解沒有對應訊息,不提供也不送出")
-    func onlyKnewItIsSupported() async throws {
+    @Test("舊主機服務沒有 you_should_know_actions:略過與深入了解不提供也不送出")
+    func oldHostServiceHidesDismissAndLearnMore() async throws {
         let service = Self.service()
         let host = HostServiceYouShouldKnow(connection: Self.connection(service))
+        _ = try await host.read(ifChangedFrom: nil)
 
         #expect(host.supports(.knewIt))
         #expect(!host.supports(.dismiss))
@@ -122,7 +128,33 @@ struct HostServiceYouShouldKnowTests {
         await #expect(throws: HostServiceError.unsupported("you_should_know")) {
             _ = try await host.perform(.dismiss, on: Self.note, expectedVersion: Self.version)
         }
-        #expect(service.requests.isEmpty)
+        await #expect(throws: HostServiceError.unsupported("you_should_know")) {
+            _ = try await host.perform(.learnMore, on: Self.note, expectedVersion: Self.version)
+        }
+        #expect(service.requests.count == 1, "只有 read,沒送略過或深入了解")
+    }
+
+    @Test("主機服務宣告 you_should_know_actions:讀過之後提供略過與深入了解,各送對應訊息並帶 expected_version")
+    func newHostServiceOffersDismissAndLearnMore() async throws {
+        let service = Self.service(features: ["you_should_know_actions"])
+        let host = HostServiceYouShouldKnow(connection: Self.connection(service))
+        #expect(!host.supports(.dismiss), "還沒讀過(不知道主機版本)先不提供")
+        _ = try await host.read(ifChangedFrom: nil)
+        #expect(host.supports(.dismiss))
+        #expect(host.supports(.learnMore))
+
+        #expect(try await host.perform(.dismiss, on: Self.note, expectedVersion: Self.version) == Self.nextVersion)
+        #expect(try await host.perform(.learnMore, on: Self.note, expectedVersion: Self.version) == Self.nextVersion)
+
+        guard case .youShouldKnowDismiss(let dismiss) = service.requests[1] else { Issue.record("沒送 dismiss"); return }
+        #expect(dismiss.sessionId == Self.note.sessionID)
+        #expect(dismiss.kind == "offer")
+        #expect(dismiss.line == "Tests run in parallel")
+        #expect(dismiss.shownAt == 1_763_290_000_000)
+        #expect(dismiss.expectedVersion == Self.version)
+        guard case .youShouldKnowLearnMore(let learn) = service.requests[2] else { Issue.record("沒送 learn_more"); return }
+        #expect(learn.expectedVersion == Self.version)
+        #expect(learn.line == "Tests run in parallel")
     }
 
     @Test("主機的錯誤碼對應註記的錯誤:衝突、找不到、store 壞了、註記已變", arguments: [

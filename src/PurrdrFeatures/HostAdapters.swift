@@ -50,6 +50,8 @@ struct HostCapabilities {
     var git: any GitChangesReading
     /// 新增聊天的資料夾建議:SSH 經通道列資料夾,HTTPS 經主機服務(0.12.0 起,#731);都沒有時只收完整路徑(#287)。
     var folders: any NewChatFolderBrowsing
+    /// 檔案頁的資料夾清單:SSH、HTTPS 與 Demo 都經主機服務的 `directory.list`(#783)。
+    var folderListing: HostCapability<any HostFolderListing>
     /// Claude status line 的 session 狀態;讀不到時 context 退回對話紀錄算法。
     var sessionStatus: any ClaudeSessionStatusReading
     var antigravityStatus: HostCapability<any ClaudeSessionStatusReading>
@@ -179,6 +181,11 @@ struct UnavailableHostTheme: HostThemeProviding {
 }
 
 /// 取不到主機服務連線(UI 測試的替身連線、還沒設定的主機)時沒有註記:讀寫都回報不支援。
+/// 這條連線沒有資料夾清單(還沒確認的主機、UI 測試沒給):檔案頁顯示「不支援」。
+struct UnavailableFolderListing: HostFolderListing {
+    func list(_ path: String?) async throws -> FolderListing { throw HostServiceError.unsupported("directory.list") }
+}
+
 struct UnavailableYouShouldKnow: YouShouldKnowHosting {
     func read(ifChangedFrom known: String?) async throws -> YouShouldKnowRead { throw HostServiceError.unsupported("you_should_know") }
     func supports(_ action: YouShouldKnowAction) -> Bool { false }
@@ -193,6 +200,7 @@ struct UnavailableYouShouldKnow: YouShouldKnowHosting {
 /// 連線(UI 測試的替身)沒實作時說明原因、不退回舊路徑。
 struct ServiceDerivedCapabilities {
     var folders: any NewChatFolderBrowsing
+    var folderListing: HostCapability<any HostFolderListing>
     var sessionStatus: any ClaudeSessionStatusReading
     var slashDiscovery: HostCapability<any SlashDiscovering>
     var pushInstaller: HostCapability<HostPushInstallerMaker>
@@ -203,6 +211,8 @@ struct ServiceDerivedCapabilities {
         let https = connection as? HTTPSHostConnection
         // 資料夾瀏覽走主機服務(0.12.0 起,#731);沒有時只收完整路徑。
         folders = (connection as? any DirectoryBrowsing).map { HostServiceNewChatFolders(browser: $0) } ?? AbsolutePathNewChatFolders()
+        folderListing = (connection as? any DirectoryBrowsing).map { .available(HostServiceFolderListing(browser: $0)) }
+            ?? .unavailable(.connectionLacksSupport)
         // 方案用量與 context(含 Antigravity)同一個 `usage.session_context`(#793)。
         sessionStatus = (connection as? any ClaudeSessionStatusReading) ?? UnavailableSessionStatus()
         slashDiscovery = AgentHostCapabilities.resolve(.claude, over: .https).slashDiscovery
@@ -231,9 +241,7 @@ enum ChannelCapabilities {
         hostServiceConnection: HTTPSHostConnection? = nil, serviceDerived: ServiceDerivedCapabilities? = nil
     ) -> HostCapabilities {
         let hostFiles = HostFiles.longRunning(channel: channel, diagnostics: DiagnosticLog.systemNotice(category: "host-files"))
-        let connection = SSHHostConnection(
-            channel: channel, herdr: herdr, followDiagnostics: DiagnosticLog.systemNotice(category: "transcript-follow"), timings: timings,
-            opensViaFollowChannel: true)
+        let connection = SSHHostConnection(channel: channel, herdr: herdr, timings: timings)
         // 有主機服務(SSH 橋接)時只走主機服務,不退回舊腳本(#752 決議);沒有(Demo、還沒設定)才用通道。
         let fileFetcher: any HostFileFetching = hostService?.files
             ?? files ?? SSHHostFileFetcher(channel: channel, diagnostics: DiagnosticLog.systemNotice(category: "host-file-fetch"))
@@ -245,6 +253,8 @@ enum ChannelCapabilities {
             files: fileFetcher, uploads: uploader, git: gitReader,
             // 有主機服務(SSH 橋接)時這幾項只走主機服務;沒有(Demo、還沒設定)才跑通道上的腳本(#783)。
             folders: derived?.folders ?? SSHNewChatFolders(channel: channel),
+            folderListing: derived?.folderListing
+                ?? hostServiceConnection.map { .available(HostServiceFolderListing(browser: $0)) } ?? .unavailable(.connectionLacksSupport),
             sessionStatus: derived?.sessionStatus ?? ClaudePlanUsageHost(channel: channel, files: hostFiles),
             antigravityStatus: derived != nil
                 ? .unavailable(.notOfferedByConnectionMethod) : .available(AntigravityPlanUsageHost(channel: channel, files: hostFiles)),
@@ -464,6 +474,7 @@ final class HTTPSHostAdapter: HostAdapter {
             git: (connection as? any GitChangesReading) ?? UnsupportedGitChanges(),
             // 資料夾、session 狀態、slash、推播外掛與測試通知與 SSH 橋接共用(#783);Antigravity 的 context 同一個讀法。
             folders: derived.folders,
+            folderListing: derived.folderListing,
             sessionStatus: derived.sessionStatus,
             antigravityStatus: .unavailable(.notOfferedByConnectionMethod),
             sendWhenDone: (connection as? any SendWhenDoneHosting).map { .available($0) } ?? .unavailable(.connectionLacksSupport),

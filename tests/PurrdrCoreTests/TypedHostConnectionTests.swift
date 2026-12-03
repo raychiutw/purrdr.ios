@@ -63,20 +63,16 @@ struct TypedHostConnectionTests {
         #expect(stdin.contains(#""source":"visible""#) && stdin.contains(#""lines":40"#))
     }
 
-    @Test("SSH 定位與讀視窗:解析腳本輸出成 TranscriptFile 與 TranscriptChunk")
-    func sshLocateAndWindow() async throws {
+    @Test("SSH 不讀對話紀錄(#783):定位、視窗、追蹤都丟 unsupported,不執行任何指令")
+    func sshTranscriptsAreHostServiceOnly() async throws {
         let host = FakeHost()
-        await host.expect(TranscriptCommand.locate(Self.location), reply: FakeReply(stdout: Data("\(Self.path)\n48213\n".utf8)))
-        await host.expect(
-            TranscriptCommand.window(path: Self.path, end: 140, lines: 300, chunkBytes: 4 << 20, maxBytes: 0),
-            reply: FakeReply(stdout: Data("100 130\n20\t{\"n\":1}\n8\t{\"n\":2}\n".utf8)))
         let connection = SSHHostConnection(channel: host)
 
-        let file = try await connection.locateTranscript(Self.location)
-        let chunk = try await connection.readTranscriptWindow(path: Self.path, end: 140, lines: 300, maxBytes: 0)
-
-        #expect(file == TranscriptFile(path: Self.path, size: 48213))
-        #expect(chunk == TranscriptChunk(start: 100, end: 130, lines: [#"{"n":1}"#, #"{"n":2}"#]))
+        await #expect(throws: HostServiceError.self) { _ = try await connection.locateTranscript(Self.location) }
+        await #expect(throws: HostServiceError.self) {
+            _ = try await connection.readTranscriptWindow(path: Self.path, end: 140, lines: 300, maxBytes: 0)
+        }
+        #expect(await host.executions.isEmpty)
     }
 
     // MARK: - HTTPS(直接對應主機服務訊息)
@@ -181,14 +177,13 @@ struct TypedHostConnectionTests {
         }
     }
 
-    @Test("定位對話紀錄:不安全的位置不送出(兩種連線方式一致)")
+    @Test("定位對話紀錄:不安全的位置不送出")
     func unsafeLocationIsRejected() async throws {
         let unsafe = TranscriptLocation(locator: .claude, reference: .id("../etc"), cwd: Self.cwd)
         let service = try await FakeHostService.start(.init())
         defer { Task { await service.stop() } }
 
         await #expect(throws: TranscriptReadError.invalidReference) { _ = try await Self.connection(to: service).locateTranscript(unsafe) }
-        await #expect(throws: TranscriptReadError.invalidReference) { _ = try await SSHHostConnection(channel: FakeHost()).locateTranscript(unsafe) }
     }
 
     // MARK: - FakeHostConnection

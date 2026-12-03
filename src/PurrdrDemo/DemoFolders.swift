@@ -5,7 +5,7 @@ import PurrdrSSH
 /// Demo 主機的資料夾(檔案瀏覽，行為規格 F13):家目錄 `/Users/demo` 與三個 workspace 的資料夾。
 /// 新增對話的資料夾瀏覽(`DemoNewChatFolders`)也用同一棵樹(`initialTree` 裡的資料夾)。
 ///
-/// 回應 `HostFolderCommand` 的精確指令，輸出與主機腳本相同的格式(`pwd` + `ls -lnA`)。
+/// 清單經主機服務的 `directory.list`(`DemoHostServiceTransport`);上傳仍回應 `HostFolderCommand` 的精確指令。
 /// 上傳的檔案只記名稱與大小(內容不保存),重開 app 就消失。
 struct DemoFolders {
     struct Item {
@@ -48,19 +48,11 @@ struct DemoFolders {
 
     private var folders = Self.initialTree
 
-    /// 清單指令的結果(stdout、stderr、exit code)。
-    func list(_ path: String?) -> (stdout: Data, stderr: Data, exitCode: Int32) {
-        let target = path ?? Self.home
-        guard let items = folders[target] else {
-            return (Data(), Data("sh: cd: \(target): No such file or directory\n".utf8), 66)
-        }
-        var lines = [target, "total \(items.count * 8)"]
-        for item in items {
-            let mode = item.isFolder ? "drwxr-xr-x" : "-rw-r--r--"
-            lines.append("\(mode)  1 501  20  \(item.size) Nov 16 09:41 \(item.name)")
-        }
-        return (Data((lines.joined(separator: "\n") + "\n").utf8), Data(), 0)
-    }
+    /// 資料夾的內容;不存在是 `nil`。主機服務的 `directory.list` 用。
+    func items(at path: String) -> [Item]? { folders[path] }
+
+    /// 範例項目的修改時間(2026-11-16 09:41 UTC,epoch 毫秒)。
+    static let modifiedAt = 1_794_822_060_000
 
     /// 上傳:資料夾不存在 exit 66、同名 exit 73、收到的 bytes 與傳輸大小不符 exit 75;成功時以原始大小記下檔案並回傳路徑
     /// (gzip 傳輸不解壓)。

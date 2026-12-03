@@ -25,7 +25,7 @@ enum WindowsScripts {
         function PWrite([string]$s){$b=$u.GetBytes($s);$o.Write($b,0,$b.Length)}
         """#
 
-    // MARK: - 對話紀錄(行為規格 §4.7)
+    // MARK: - 共用的讀檔與輸出函式(對話紀錄腳本已刪,#783;主機檔案、slash 探索仍用)
 
     /// 讀檔與輸出的共用函式。
     ///
@@ -51,198 +51,13 @@ enum WindowsScripts {
         function PHead2([string]$f){$h=POpen $f;$n=0;$k=0;$c=New-Object byte[] 65536;$m=New-Object IO.MemoryStream;while($k -lt 2){$r=$h.Read($c,0,$c.Length);if($r -le 0){break};$e=$r;for($x=0;$x -lt $r;$x++){if($c[$x] -eq 10){$k++;if($k -eq 2){$e=$x+1;break}}};$m.Write($c,0,$e)};$h.Close();$m.ToArray()}
         function PHome([string]$v,[string]$d){if($v){$v}else{Join-Path $env:USERPROFILE $d}}
         function PList([string]$d,[switch]$Dir,[int]$Depth=-1){try{if($Depth -ge 0){@(Get-ChildItem -LiteralPath $d -Force -Recurse -Depth $Depth -File)}elseif($Dir){@(Get-ChildItem -LiteralPath $d -Force -Directory)}else{@(Get-ChildItem -LiteralPath $d -Force -Recurse -File)}}catch{PFail 4}}
-        @LOCATORFUNCTIONS@
-        function PFind([string]$t,[string]$i,[string]$p){switch -CaseSensitive($t){@FINDBRANCHES@default{$i}}}
         function PRunBlock([scriptblock]$k){try{& $k}catch{$o.Flush();exit (PCode $_)};$o.Flush()}
         """#
-        .replacingOccurrences(of: "@LOCATORFUNCTIONS@", with: TranscriptLocator.all.compactMap(\.powershellFunction).joined(separator: "\n"))
-        .replacingOccurrences(of: "@FINDBRANCHES@", with: TranscriptLocator.all.compactMap { locator in locator.powershellFindCall.map { "'\(locator.name)'{\($0)}" } }.joined())
 
     static func transcript(_ body: String, arguments values: [String]) -> String {
         [prelude, arguments(values), transcriptFunctions, body].joined(separator: "\n")
     }
 
-    /// Claude Code:預期路徑不在時，在所有專案資料夾找同名檔(worktree)。參數:session id、資料夾名。
-    static let claudeLocate = "PRunBlock {\n" + claudeLocateBody + "\n}"
-
-    /// `claudeLocate` 的本體(設好 `$f`、`$z`;`open` 共用)。
-    static let claudeLocateBody = #"""
-        $c=Join-Path (PHome $env:CLAUDE_CONFIG_DIR '.claude') 'projects'
-        $f=PClaude $a[0] $a[1]
-        if(-not [IO.File]::Exists($f) -and [IO.Directory]::Exists($c)){$g=@(PList $c -Dir|%{Join-Path $_.FullName "$($a[0]).jsonl"}|?{[IO.File]::Exists($_)});if($g.Count -gt 0){$f=$g[0]}}
-        PWrite "$f`n"
-        $z=PProbe $f
-        PWrite "$z`n"
-        """#
-
-    /// 其他 agent:印路徑與大小;`header` 時再印檔案前兩行(原樣)。參數:session id 或路徑。
-    static func locate(type: String, header: Bool) -> String {
-        "PRunBlock {\n" + locateBody(type: type, header: header) + "\n}"
-    }
-
-    static func locateBody(type: String, header: Bool) -> String {
-        """
-        $f=PFind \(PowerShell.quote(type)) $a[0] ''
-        $z=PProbe $f
-        PWrite "$f`n$z`n"
-        \(header ? "$x=PHead2 $f;$o.Write($x,0,$x.Length)" : "")
-        """
-    }
-
-    /// 視窗：以 `end` 為終點往前取恰好 `lines` 行完整的行(演算法與 POSIX 版相同)。參數：路徑、終點、行數、區塊大小、(選用)byte 上限(#356,大於 0 時不放大區塊)。
-    static let window = #"""
-        PRunBlock {
-        $f=$a[0];$e=[long]$a[1];$n=[int]$a[2];$c=[long]$a[3];$g=$false
-        if($a.Count -gt 4 -and [long]$a[4] -gt 0){$c=[long]$a[4];$g=$true}
-        """# + "\n" + windowBody + "\n}"
-
-    /// 視窗本體:`$f` 檔案、`$e` 終點、`$n` 行數、`$c` 區塊大小、`$g` 為真時不放大區塊都設好之後(`window` 與 `open` 共用)。
-    static let windowBody = #"""
-        try{$h=POpen $f}catch{PFail 5}
-        while($true){
-        $s=[Math]::Max([long]0,$e-$c);$st=New-Object Collections.Generic.List[long];$z=[long]0
-        if($e -gt $s){$b=PRead $h $s ($e-$s);$q=0;$known=($s -eq 0);$i=0;while($i -lt $b.Length){$j=[Array]::IndexOf($b,[byte]10,$i);if($j -lt 0){break};if($known){$st.Add($q)};$known=$true;$z=$j+1;$q=$j+1;$i=$j+1}}
-        if($st.Count -lt $n -and $s -gt 0 -and -not $g){$c=$c*4;continue}
-        $k=[Math]::Max(0,$st.Count-$n);if($st.Count -gt 0){$x=$s+$st[$k]}else{$x=$s+$z};$y=$s+$z
-        break
-        }
-        PWrite "$x $y`n"
-        if($y -gt $x){$b=PRead $h $x ($y-$x);PLines $b 0 $b.Length}
-        $h.Close()
-        """#
-
-    /// 點進聊天(#660,輸出同 `TranscriptCommand.openScript`):定位(路徑、大小、要檢查 header 時再接檔案前兩行)、一行 `openMarker`、
-    /// 視窗輸出(「起點 終點」與每行)。視窗終點是定位時量到的大小;maxBytes 大於 0 時只取終點往前那麼多 bytes 內完整的行(不放大區塊)。
-    /// 參數:session id 或路徑、Claude 的資料夾名(沒有給空字串)、行數、maxBytes。exit code 同 POSIX(3、4、5、6、7)。
-    static func open(_ locator: TranscriptLocator) -> String {
-        let locate = locator.usesProjectFolder ? claudeLocateBody : locateBody(type: locator.lookupName, header: locator.readsHeader)
-        return "PRunBlock {\n" + locate + "\n" + openWindowSetup + "\n" + windowBody + "\n}"
-    }
-
-    /// 定位之後、視窗之前:印分隔行(內容同 `TranscriptCommand.openMarker`,`WindowsHostScriptsTests` 守門),視窗終點取定位量到的大小。
-    static let openWindowSetup = #"""
-        PWrite "purrdr-window`n"
-        $e=$z;$n=[int]$a[2];$c=[long]$a[3];$g=$true
-        if($c -le 0){$c=4194304;$g=$false}
-        """#
-
-    /// 追蹤：印目前大小;比游標大且落差 ≤ 上限時，再印游標之後完整的行。參數：路徑、游標、上限。
-    static let tail = #"""
-        PRunBlock {
-        $f=$a[0];$p=[long]$a[1];$m=[long]$a[2]
-        $z=PProbe $f
-        PWrite "$z`n"
-        if($z -gt $p -and ($z-$p) -le $m){$h=POpen $f;$b=PRead $h $p ($z-$p);$h.Close();PLines $b 0 $b.Length}
-        }
-        """#
-
-    /// 分段追趕(#130):印目前大小;比游標大時，再印游標之後累計不超過上限的完整行(即使後面還有)。
-    /// 上限內沒有完整行(第一行就超過上限)時，區塊加倍直到找到第一個換行，只印那一行，剝除圖片後的內容截短到上限
-    /// (與 POSIX 相同：原始長度照實印，游標照樣前進，傳輸量不超過上限)。參數：路徑、游標、上限。
-    static let catchUp = #"""
-        PRunBlock {
-        $f=$a[0];$p=[long]$a[1];$m=[long]$a[2]
-        $z=PProbe $f
-        PWrite "$z`n"
-        if($z -gt $p){$h=POpen $f;[void](PCatchUpLines $h $p $z $m);$h.Close()}
-        }
-        """#
-
-    /// 長駐追蹤(#167,輸出同 `TranscriptCommand.followScript`):stub 讀完腳本後，從同一個 reader(`$s`,原始 handle,#77)
-    /// 繼續讀請求行「游標 版本 錨點 路徑」。版本是「修改時間 ticks-大小」。每個請求把時限延到閒置秒數後(不超過總長)。
-    /// 參數(`$a`):上限、追趕上限、閒置秒數、總長秒數。`$s`、`$o` 由 stub 的開頭提供(所有腳本共用的短名)。
-    static let follow = #"""
-        $purrdrEnd=[DateTime]::UtcNow.AddSeconds([int]$a[3])
-        function PIdle{$idleUntil=[DateTime]::UtcNow.AddSeconds([int]$a[2]);if($idleUntil -gt $purrdrEnd){$idleUntil=$purrdrEnd};$purrdrLimit.At=$idleUntil}
-        PIdle
-        while(($request=$s.ReadLine()) -ne $null){
-        PIdle
-        $handle=$null
-        try{
-        if($request.StartsWith('open ')){PWrite "error 127`n";$o.Flush();continue}
-        $fields=$request.Split([char]' ',4);$cursor=[long]$fields[0];$knownStamp=$fields[1];$knownAnchor=$fields[2];$file=$fields[3]
-        if(-not [IO.File]::Exists($file)){PWrite "error 3`n"}
-        else{
-        try{$handle=POpen $file}catch{}
-        if(-not $handle){PWrite "error 5`n"}
-        else{
-        $size=$handle.Length;$stamp="$([IO.File]::GetLastWriteTimeUtc($file).Ticks)-$size"
-        if($size -lt $cursor -or ($knownAnchor -cne '-' -and (PAnchor $handle $cursor) -cne $knownAnchor)){PWrite "replaced $size`n"}
-        elseif($stamp -ceq $knownStamp){PWrite "unchanged`n"}
-        else{$limit=[long]$a[0];if(($size-$cursor) -gt $limit){$limit=[long]$a[1]};PWrite "appended $size $stamp`n";$end=$cursor;if($size -gt $cursor){$end=PCatchUpLines $handle $cursor $size $limit};PWrite "end $end $(PAnchor $handle $end)`n"}
-        }
-        }
-        }catch{PWrite "error 5`n"}finally{if($handle){$handle.Close()}}
-        $o.Flush()
-        }
-        $o.Flush()
-        exit 0
-        """#
-
-    /// 列表預覽(格式同 POSIX 的 `TranscriptCommand.previewsScript`):每個請求「標記 key」,找得到可讀的檔再印「標記@ key 範圍 版本」
-    /// (版本是「修改時間 ticks-大小 錨點」),`unchanged` 不印內容、`appended` 印已知版本之後附加的部分、`whole` 印剝除圖片後的檔尾
-    /// 48,000 bytes(Pi／OMP、Codex 先印「標記! key」與前兩行)。每個請求各自 try:一個檔不在或有歧義不影響其他。
-    /// 參數：標記，接著每個請求五個(key、種類、id 或路徑、資料夾名、已知版本或空字串)。
-    static let previews = #"""
-        $marker=$a[0]
-        for($index=1;$index+4 -lt $a.Count;$index+=5){
-        $key=$a[$index];$kind=$a[$index+1];$knownVersion=$a[$index+4]
-        PWrite "$marker $key`n"
-        $handle=$null
-        try{
-        $file=PFind $kind $a[$index+2] $a[$index+3]
-        $handle=POpen $file
-        $size=$handle.Length;$version="$([IO.File]::GetLastWriteTimeUtc($file).Ticks)-$size $(PAnchor $handle $size)";$range='whole'
-        if($knownVersion){
-        $knownStamp=$knownVersion.Split([char]' ')[0];[long]$knownSize=-1
-        if(-not [long]::TryParse($knownStamp.Substring($knownStamp.LastIndexOf('-')+1),[ref]$knownSize)){$knownSize=-1}
-        if($knownVersion -ceq $version){$range='unchanged'}
-        elseif($knownSize -ge 0 -and $knownSize -lt $size -and ($size-$knownSize) -le 48000 -and "$knownStamp $(PAnchor $handle $knownSize)" -ceq $knownVersion -and ($knownSize -eq 0 -or (PRead $handle ($knownSize-1) 1)[0] -eq 10)){$range='appended'}
-        }
-        PWrite "$marker@ $key $range $version`n"
-        if($range -ceq 'appended'){$bytes=PRead $handle $knownSize ($size-$knownSize);PWrite ((($u.GetString($bytes) -split "`n")|%{PStrip $_}) -join "`n");PWrite "`n"}
-        elseif($range -ceq 'whole'){
-        if(@HEADERKINDS@ -ccontains $kind){PWrite "$marker! $key`n";$header=PHead2 $file;PWrite ((($u.GetString($header) -split "`n")|%{PStrip $_}) -join "`n");PWrite "`n$marker $key`n"}
-        $start=[Math]::Max([long]0,$size-48000);$bytes=PRead $handle $start ($size-$start)
-        PWrite ((($u.GetString($bytes) -split "`n")|%{PStrip $_}) -join "`n");PWrite "`n"
-        }
-        }catch{}finally{if($handle){$handle.Close()}}
-        }
-        $o.Flush()
-        """#.replacingOccurrences(of: "@HEADERKINDS@", with: TranscriptLocator.all.filter(\.readsHeader).map { "'\($0.name)'" }.joined(separator: ","))
-
-    /// 找 subagent:`<session>\subagents\agent-*.meta.json` 中含呼叫 id 的，印路徑與內容(去掉 `\n`)。參數:session 資料夾、呼叫 id。
-    static let findSubagent = #"""
-        PRunBlock {
-        $d=Join-Path $a[0] 'subagents'
-        if(-not [IO.Directory]::Exists($d)){PFail 3}
-        foreach($e in @(PList $d -Depth 0|?{$_.Name -clike 'agent-*.meta.json'})){$x=[IO.File]::ReadAllText($e.FullName,$u);if($x.Contains($a[1])){PWrite "$($e.FullName)`n$($x.Replace("`n",''))`n"}}
-        }
-        """#
-
-    /// 讀 workflow 進度:先印「種類 checksum」(SHA-256 與大小);與參數 3 相同就不印內容。參數:session 資料夾、run id、上次的值。
-    static let readWorkflow = #"""
-        PRunBlock {
-        $r=Join-Path $a[0] "workflows\$($a[1]).json";$j=Join-Path $a[0] "subagents\workflows\$($a[1])\journal.jsonl"
-        if([IO.File]::Exists($r)){$k='run';$f=$r}elseif([IO.File]::Exists($j)){$k='journal';$f=$j}else{PFail 3}
-        try{$h=POpen $f;$b=PRead $h 0 $h.Length;$h.Close()}catch{PFail 5}
-        $c=-join ([Security.Cryptography.SHA256]::Create().ComputeHash($b)|%{$_.ToString('x2')})
-        PWrite "$k $c $($b.Length)`n"
-        if("$k $c $($b.Length)" -cne $a[2]){$o.Write($b,0,$b.Length)}
-        }
-        """#
-
-    /// 委派是否結束：父對話紀錄裡含任一 id 的行。先印這些行(剝圖後)的 checksum,與參數 4 相同就不印內容。
-    /// 參數：路徑、id、id、上次的值。
-    static let delegationLines = #"""
-        PRunBlock {
-        try{$h=POpen $a[0];$b=PRead $h 0 $h.Length;$h.Close()}catch{PFail 5}
-        $l=@();$i=0;while($i -lt $b.Length){$j=[Array]::IndexOf($b,[byte]10,$i);if($j -lt 0){$j=$b.Length};$x=$u.GetString($b,$i,$j-$i);if($x.Contains($a[1]) -or $x.Contains($a[2])){$l+=,@(($j-$i),$x)};$i=$j+1}
-        $c=-join ([Security.Cryptography.SHA256]::Create().ComputeHash($u.GetBytes((($l|%{(PStrip $_[1])+"`n"}) -join '')))|%{$_.ToString('x2')})
-        PWrite "$c`n"
-        if($c -cne $a[3]){foreach($x in $l){PWrite "$($x[0])`t$(PStrip $x[1])`n"}}
-        }
-        """#
 
     // MARK: - 上傳(bytes 走 stdin,ADR-0003)
 
@@ -337,21 +152,6 @@ enum WindowsScripts {
     }
 
     // MARK: - 資料夾
-
-    /// 資料夾清單：第一行是絕對路徑，接著每個項目一行，格式同 `ls -lnA`(種類、連結數、uid、gid、大小、月 日 時:分或年、名稱),
-    /// 讓 `FolderListing.parse` 不分主機。打不開 → 66。參數：路徑(空 = 家目錄)。
-    static let folderList = #"""
-        $d=$a[0];if(-not $d){$d=$env:USERPROFILE}
-        if(-not [IO.Directory]::Exists($d)){[Console]::Error.Write("cannot open $d");exit 66}
-        try{$e=@(Get-ChildItem -LiteralPath $d -Force)}catch{[Console]::Error.Write("cannot open $d");exit 66}
-        PWrite "$((Get-Item -LiteralPath $d -Force).FullName)`n"
-        $v=[Globalization.CultureInfo]::InvariantCulture;$now=Get-Date
-        foreach($x in $e){
-        if($x.Attributes -band [IO.FileAttributes]::ReparsePoint){$k='l---------';$z=0}elseif($x.PSIsContainer){$k='d---------';$z=0}else{$k='----------';$z=$x.Length}
-        $t=$x.LastWriteTime;if($t.Year -eq $now.Year -and $t -le $now.AddDays(1)){$w=$t.ToString('MMM d HH:mm',$v)}else{$w=$t.ToString('MMM d yyyy',$v)}
-        PWrite "$k 1 0 0 $z $w $($x.Name)`n"
-        }
-        """#
 
     /// 新增對話的資料夾瀏覽：第一行是絕對路徑，之後每行一個子資料夾(不含 `.` 開頭與隱藏的)。`~`、`~/…`、`~\…` 是家目錄。
     /// 不存在 → 66。參數：路徑。

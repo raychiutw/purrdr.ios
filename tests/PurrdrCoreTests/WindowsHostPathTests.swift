@@ -7,46 +7,6 @@ import Testing
 /// 驗證規則不變(絕對路徑、沒有 `..` 段、沒有換行),只是兩種寫法都認。
 @Suite("Windows 主機的路徑")
 struct WindowsHostPathTests {
-    @Test("回報的對話紀錄路徑:C:\\… 可以;有 .. 段或不是絕對路徑就不執行任何指令", arguments: [
-        (#"C:\Users\demo\.pi\agent\sessions\p\2026_abc.jsonl"#, true),
-        (#"D:/work/.pi/agent/sessions/abc.jsonl"#, true),
-        (#"C:\Users\demo\..\other\abc.jsonl"#, false),
-        (#"Users\demo\abc.jsonl"#, false),
-        (#"\\server\share\abc.jsonl"#, false),
-    ])
-    func reportedTranscriptPath(path: String, valid: Bool) async throws {
-        let host = FakeHost()
-        let reader = TranscriptReader(channel: host)
-        let target = TranscriptTarget(dialect: .antigravity, location: .path(path), sessionKey: "k")
-        await host.expect(
-            TranscriptCommand.locate(.path(path)),
-            reply: FakeReply(stdout: Data("\(path)\n42\n".utf8)))
-
-        if valid {
-            #expect(try await reader.locate(target) == TranscriptFile(path: path, size: 42))
-        } else {
-            await #expect(throws: TranscriptReadError.invalidReference) { _ = try await reader.locate(target) }
-            #expect(await host.executions.isEmpty)
-        }
-    }
-
-    @Test("Grok 與 Codex 的檔名檢查也認反斜線")
-    func grokAndCodexNames() async throws {
-        let id = "019a1b2c-3d4e-7f00-8000-000000000001"
-        let host = FakeHost()
-        let grok = #"C:\Users\demo\.grok\sessions\C--work\"# + id + #"\updates.jsonl"#
-        await host.expect(TranscriptCommand.locate(.id(.grok, id)), reply: FakeReply(stdout: Data("\(grok)\n10\n".utf8)))
-        let codex = #"C:\Users\demo\.codex\sessions\2026\11\16\rollout-2026-11-16T10-00-00-"# + id + ".jsonl"
-        let header = #"{"type":"session_meta","payload":{"id":"\#(id)"}}"#
-        await host.expect(
-            TranscriptCommand.locate(.id(.codex, id)),
-            reply: FakeReply(stdout: Data("\(codex)\n10\n\(header)\n".utf8)))
-        let reader = TranscriptReader(channel: host)
-
-        #expect(try await reader.locate(TranscriptTarget.id(.grok, id)).path == grok)
-        #expect(try await reader.locate(TranscriptTarget.id(.codex, id)).path == codex)
-    }
-
     @Test("subagent 的 session 資料夾：Windows 路徑去掉 \\subagents\\ 之後的部分")
     func sessionFolder() {
         #expect(ClaudeTranscript.sessionFolder(ofTranscript: #"C:\Users\demo\.claude\projects\C--work\abc\subagents\agent-1.jsonl"#)
@@ -73,19 +33,14 @@ struct WindowsHostPathTests {
         #expect(extracted.paths == [path])
     }
 
-    @Test("資料夾清單與上傳：Windows 的絕對路徑")
+    @Test("資料夾上傳：Windows 的絕對路徑")
     func folders() async throws {
         let host = FakeHost()
-        await host.expect(HostFolderCommand.list(#"C:\Users\demo"#), reply: FakeReply(stdout: Data(
-            "C:\\Users\\demo\nd--------- 1 0 0 0 Nov 16 09:05 Desktop\n---------- 1 0 0 12 Jan 2 2024 a b.txt\n".utf8)))
         await host.expect(
             HostFolderCommand.upload(folder: #"C:\Users\demo\Desktop"#, name: "r.pdf", size: 1),
             reply: FakeReply(stdout: Data("C:\\Users\\demo\\Desktop\\r.pdf\n".utf8)))
         let folders = HostFolders(channel: host)
 
-        let listing = try await folders.list(#"C:\Users\demo"#)
-        #expect(listing.path == #"C:\Users\demo"#)
-        #expect(listing.entries.map(\.name) == ["Desktop", "a b.txt"])
         #expect(try await folders.upload(Data([0]), named: "r.pdf", to: #"C:\Users\demo\Desktop"#) == #"C:\Users\demo\Desktop\r.pdf"#)
     }
 

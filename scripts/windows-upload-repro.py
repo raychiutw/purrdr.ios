@@ -58,16 +58,8 @@ def swift_source():
     return source
 
 
-# 內容由 `TranscriptLocator.all` 產生的腳本:不在這裡重算,直接讀 golden 檔(`TranscriptScriptGoldenTests` 保證與 app 產生的一致)。
-GOLDEN_FOLDER = os.path.join(REPO, "tests", "PurrdrTestSupport", "Fixtures", "golden-scripts")
-GOLDEN_LITERALS = {"transcriptFunctions": "windows.transcriptFunctions.ps1", "previews": "windows.previews.ps1"}
-
-
 def swift_literal(source, name):
-    """`static let <name> = #\"\"\" … \"\"\"#` 的內容(去掉縮排，與 Swift 多行字串相同);由定位規則產生的兩份腳本改讀 golden 檔。"""
-    if name in GOLDEN_LITERALS:
-        with open(os.path.join(GOLDEN_FOLDER, GOLDEN_LITERALS[name]), encoding="utf-8", newline="") as golden:
-            return golden.read()
+    """`static let <name> = #\"\"\" … \"\"\"#` 的內容(去掉縮排，與 Swift 多行字串相同)。"""
     match = re.search(r"static let " + name + r' = #"""\n(.*?)\n( *)"""#', source, re.S)
     if not match:
         sys.exit(f"Swift 原始碼找不到 `static let {name} = #\"\"\"…\"\"\"#`:寫法改了，請更新本腳本的抽取方式")

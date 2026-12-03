@@ -65,14 +65,13 @@ final class ConversationUITests: XCTestCase {
         let knewIt = app.buttons["youShouldKnow.knewIt"]
         let discuss = app.buttons["youShouldKnow.discuss"]
         let dismiss = app.buttons["youShouldKnow.dismiss"]
-        // 主機服務只有 knew_it 會改註記 store(#783):「略過」與「深入了解」主機做不到,按鈕隱藏。
-        XCTAssertFalse(learnMore.exists, "主機服務沒有深入了解,按鈕應隱藏")
-        XCTAssertFalse(dismiss.exists, "主機服務沒有略過,按鈕應隱藏")
-        for button in [knewIt, discuss] {
+        for button in [learnMore, knewIt, discuss, dismiss] {
             XCTAssertTrue(button.exists, "註記少了動作 \(button.identifier)")
             XCTAssertGreaterThanOrEqual(button.frame.height, 44, "\(button.identifier) 觸控目標不到 44pt")
         }
+        XCTAssertEqual(learnMore.frame.midY, knewIt.frame.midY, accuracy: 1, "動作沒有排成一列")
         XCTAssertEqual(knewIt.frame.midY, discuss.frame.midY, accuracy: 1, "動作沒有排成一列")
+        XCTAssertLessThan(dismiss.frame.midY, note.frame.minY, "略過不在標題列")
         XCTAssertFalse(app.element("conversation.suggestion").exists, "註記與建議卡同時出現")
 
         XCTAssertTrue(app.revealInConversation(app.element("conversation.user")), "沒有使用者泡泡")
@@ -212,7 +211,7 @@ final class ConversationUITests: XCTestCase {
     private func dismissNote(in app: XCUIApplication) {
         let note = app.element("youShouldKnow.note")
         XCTAssertTrue(note.waitUntilExists(timeout: 15), "ledger 沒有註記")
-        app.buttons["youShouldKnow.knewIt"].tap()
+        app.buttons["youShouldKnow.dismiss"].tap()
         let allow = app.alerts.firstMatch.buttons["Allow"].firstMatch
         XCTAssertTrue(allow.waitUntilExists(timeout: 5), "略過註記沒有詢問同意")
         allow.tap()

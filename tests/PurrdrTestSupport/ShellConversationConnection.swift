@@ -18,6 +18,19 @@ public struct ShellConversationConnection: ForwardingHostConnection, Conversatio
         routing = host as? RoutingHost
     }
 
+    // MARK: - 定位(主機服務的工作;這裡在家目錄的暫存資料夾裡找檔案)
+
+    public func locateTranscript(_ location: TranscriptLocation) async throws -> TranscriptFile {
+        guard let routing else { throw FakeHostConnectionError.unsupported }
+        await routing.noteLocate()
+        return try ShellTranscriptLocating.locate(location, home: routing.shell.home)
+    }
+
+    public func locateSubagent(sessionFolder: String, callID: String) async throws -> String {
+        guard routing != nil else { throw FakeHostConnectionError.unsupported }
+        return try ShellTranscriptLocating.locateSubagent(sessionFolder: sessionFolder, callID: callID)
+    }
+
     // MARK: - ConversationChannel
 
     public func openConversation(path: String, limit: Int, maxBytes: Int?, cursor: String?) async throws -> ConversationStream {
@@ -83,7 +96,7 @@ public struct ShellConversationConnection: ForwardingHostConnection, Conversatio
         var readings: [String: PreviewReading] = [:]
         await routing?.notePreviewRead(keys: requests.map(\.key))
         for request in requests {
-            guard let located = try? await base.locateTranscript(request.target.location) else { continue }
+            guard let located = try? await locateTranscript(request.target.location) else { continue }
             let file = try Self.read(located.path)
             let version = PreviewVersion("v\(file.size)")
             if request.knownVersion == version {

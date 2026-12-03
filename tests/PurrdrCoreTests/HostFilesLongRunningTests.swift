@@ -157,7 +157,20 @@ struct HostFilesLongRunningTests {
 
         #expect(output.exitCode == 124, "stderr: \(String(decoding: output.stderr, as: UTF8.self))")
         #expect(output.stdoutText.hasSuffix("missing 0\nend\n") || output.stdoutText.hasSuffix("nodir 0\nend\n"), "請求照常回應")
-        #expect(SSHTranscriptFollowerTests.processes(containing: marker).isEmpty)
+        #expect(Self.processes(containing: marker).isEmpty)
+    }
+
+    /// 主機上命令列含標記的程序(確認腳本結束後沒有殘留)。
+    static func processes(containing marker: String) -> [String] {
+        let process = Process()
+        process.executableURL = URL(filePath: "/bin/ps")
+        process.arguments = ["-A", "-o", "pid=,command="]
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        try? process.run()
+        let listing = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        process.waitUntilExit()
+        return listing.split(separator: "\n").map(String.init).filter { $0.contains(marker) }
     }
 
     @Test("用量：第二次讀帶上次的版本，沒變時沿用上次的結果")

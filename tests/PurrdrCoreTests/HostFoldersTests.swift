@@ -3,20 +3,10 @@ import PurrdrCore
 import PurrdrTestSupport
 import Testing
 
-/// 主機資料夾：清單與上傳(行為規格 F13)。腳本以 `LocalShellHost` 在暫存家目錄跑真的 `/bin/sh`;
+/// 主機資料夾：上傳(行為規格 F13;清單改走主機服務,見 `HostServiceFolderListingTests`)。腳本以 `LocalShellHost` 在暫存家目錄跑真的 `/bin/sh`;
 /// 不經主機的規則(大小、檔名)以假主機斷言「完全沒送出指令」。
 @Suite("主機資料夾")
 struct HostFoldersTests {
-    @Test("主機回應的第一行不是絕對路徑：不是資料夾清單")
-    func rejectsNonListingReply() async throws {
-        let host = FakeHost()
-        await host.expect(HostFolderCommand.list(nil), reply: FakeReply(stdout: Data("Welcome to fish!\n/Users/demo\n".utf8)))
-
-        await #expect(throws: HostFolderError.notAFolderListing) {
-            _ = try await HostFolders(channel: host).list()
-        }
-    }
-
     @Test("超過 25 MB 拒絕上傳(以原始大小判斷，壓得再小也一樣),什麼指令都不送")
     func rejectsUploadOverLimit() async throws {
         let host = FakeHost()
@@ -124,36 +114,6 @@ struct HostFolderScriptTests {
     init() throws {
         host = try LocalShellHost.temporary(feedsStdin: true)
         folders = HostFolders(channel: host)
-    }
-
-    @Test("清單：沒指定資料夾時是家目錄;含隱藏檔;資料夾在前")
-    func listsHomeWithHiddenFiles() async throws {
-        try host.write(Data("#".utf8), to: ".zshrc")
-        try host.write(Data("hello".utf8), to: "notes/read me.txt")
-
-        let listing = try await folders.list()
-
-        #expect(listing.path == home)
-        #expect(listing.entries.map(\.name) == ["notes", ".zshrc"])
-        #expect(listing.entries.first?.kind == .folder)
-    }
-
-    @Test("清單：指定的資料夾;打不開時附上主機的錯誤")
-    func listsGivenFolder() async throws {
-        try host.write(Data("hello".utf8), to: "notes/read me.txt")
-
-        let listing = try await folders.list(home + "/notes")
-        #expect(listing.path == home + "/notes")
-        #expect(listing.entries == [
-            FolderEntry(name: "read me.txt", kind: .file, size: 5, modified: listing.entries.first?.modified),
-        ])
-
-        await #expect {
-            _ = try await folders.list(home + "/missing")
-        } throws: { error in
-            guard case HostFolderError.cannotOpen(let message) = error else { return false }
-            return message.contains("missing")
-        }
     }
 
     @Test("上傳：bytes 經 stdin 寫進資料夾，回傳絕對路徑;檔名可以是 - 開頭、含空白與引號")
@@ -265,7 +225,6 @@ struct HostFolderScriptTests {
 
     @Test("腳本不含反斜線(fish 在單引號內仍處理 `\\`)")
     func scriptsHaveNoBackslash() {
-        #expect(!HostFolderCommand.list("/a b").contains("\\"))
         #expect(!HostFolderCommand.upload(folder: "/a", name: "b", size: 1).contains("\\"))
         #expect(!HostFolderCommand.upload(folder: "/a", name: "b", size: 1, encoding: .gzip, transferSize: 2).contains("\\"))
     }

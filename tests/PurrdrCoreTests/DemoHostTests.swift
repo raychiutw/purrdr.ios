@@ -1,5 +1,6 @@
 import Foundation
 import PurrdrCore
+import PurrdrHTTPS
 import PurrdrTestSupport
 @testable import PurrdrDemo
 import PurrdrSSH
@@ -388,15 +389,18 @@ struct DemoHostTests {
 
     @Test("檔案瀏覽:Demo 主機的家目錄與 workspace 資料夾;上傳後出現在清單，同名拒絕")
     func browsesAndUploadsFiles() async throws {
-        let folders = HostFolders(channel: DemoHost())
+        let demo = DemoHost()
+        let folders = HostFolders(channel: demo)
+        let listing = HostServiceFolderListing(
+            browser: HTTPSHostConnection(transport: DemoHostServiceTransport(host: demo), deviceToken: { "demo-device-token" }))
 
-        let home = try await folders.list()
+        let home = try await listing.list(nil)
         #expect(home.path == "/Users/demo")
         #expect(home.entries.map(\.name) == ["ledger", "notes", "weather-app", ".zshrc", "README.md"])
-        let ledger = try await folders.list("/Users/demo/ledger")
+        let ledger = try await listing.list("/Users/demo/ledger")
         #expect(ledger.entries.map(\.name) == ["reports", "export.csv", "ledger.py"])
         await #expect {
-            _ = try await folders.list("/Users/demo/missing")
+            _ = try await listing.list("/Users/demo/missing")
         } throws: { error in
             if case HostFolderError.cannotOpen = error { return true }
             return false
@@ -404,7 +408,7 @@ struct DemoHostTests {
 
         let path = try await folders.upload(Data("hello".utf8), named: "todo.txt", to: "/Users/demo/notes")
         #expect(path == "/Users/demo/notes/todo.txt")
-        let notes = try await folders.list("/Users/demo/notes")
+        let notes = try await listing.list("/Users/demo/notes")
         #expect(notes.entries.first { $0.name == "todo.txt" }?.size == 5)
         await #expect(throws: HostFolderError.alreadyExists) {
             _ = try await folders.upload(Data("again".utf8), named: "todo.txt", to: "/Users/demo/notes")
@@ -422,7 +426,9 @@ struct DemoHostTests {
 
         #expect(output.exitCode == 0)
         #expect(output.stdoutText == "/Users/demo/notes/build.log\n")
-        let notes = try await HostFolders(channel: host).list("/Users/demo/notes")
+        let listing = HostServiceFolderListing(
+            browser: HTTPSHostConnection(transport: DemoHostServiceTransport(host: host), deviceToken: { "demo-device-token" }))
+        let notes = try await listing.list("/Users/demo/notes")
         #expect(notes.entries.first { $0.name == "build.log" }?.size == 1_000)
     }
 

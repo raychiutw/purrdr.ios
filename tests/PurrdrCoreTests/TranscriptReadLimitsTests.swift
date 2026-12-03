@@ -26,23 +26,4 @@ struct TranscriptReadLimitsTests {
         #expect(TranscriptReadLimits.limits(for: .other) == .limits(for: .cellular))
         #expect(TranscriptReadLimits.conservative == .limits(for: .cellular))
     }
-
-    @Test("POSIX 的點進聊天指令與長駐通道的 open 請求帶限額")
-    func commandsCarryLimits() {
-        let limits = TranscriptReadLimits.limits(for: .wifi)
-        let command = TranscriptCommand.open(Self.location, lines: limits.openLines, maxBytes: limits.maxBytes)
-        #expect(command.hasSuffix("'300' '524288'"), "實際 \(command.suffix(80))")
-        let request = TranscriptCommand.openRequest(Self.location, lines: 300, maxBytes: TranscriptReadLimits.limits(for: .cellular).maxBytes)
-        #expect(request.hasPrefix("open claude 300 262144 "), "實際 \(request)")
-    }
-
-    @Test("Windows 版的點進聊天腳本收到同樣的行數與位元組參數")
-    func windowsReceivesSameArguments() throws {
-        let limits = TranscriptReadLimits.limits(for: .cellular)
-        let command = TranscriptCommand.open(Self.location, lines: limits.openLines, maxBytes: limits.maxBytes)
-        let invocation = try WindowsCommand.translate(command)
-        let script = String(decoding: try #require(invocation.stdinScript), as: UTF8.self)
-        #expect(script.contains("'300'"), "腳本沒有行數參數")
-        #expect(script.contains("'262144'"), "腳本沒有位元組參數")
-    }
 }

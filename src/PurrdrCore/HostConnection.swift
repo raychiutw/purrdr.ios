@@ -53,7 +53,7 @@ public protocol HostConnection: Sendable {
     func readTranscriptWindow(path: String, end: Int, lines: Int, maxBytes: Int) async throws -> TranscriptChunk
 
     /// 開啟聊天:定位對話紀錄並讀最後 `lines` 行(`maxBytes` 大於 0 時範圍不超過該 byte 數),#656。
-    /// 預設是「定位、再讀視窗」兩次往返;SSH 的 POSIX 主機合成一個指令(`TranscriptCommand.open`)。
+    /// 預設是「定位、再讀視窗」兩次往返;主機服務一次往返。
     func openTranscript(_ location: TranscriptLocation, lines: Int, maxBytes: Int) async throws -> TranscriptOpening
 
     // MARK: - 型別化操作:herdr 的結構與 Agent 操作(ADR-0015、#595 第二批)
@@ -274,27 +274,4 @@ public struct AgentStartRequest: Sendable, Equatable {
 
 extension HostConnection {
     public func stopFollowingTranscript(path: String) async {}
-}
-
-/// 一次對話紀錄讀取。參數已由 `TranscriptReader` 驗證過安全性。
-public enum TranscriptRequest: Sendable, Equatable {
-    /// 任一種 agent 的對話紀錄位置與大小(通用的定位請求,位置規則帶在 `TranscriptLocation`);
-    /// 位置規則要檢查 header 時多印檔案開頭。
-    case locate(TranscriptLocation)
-    /// 以 `end` 為終點的最後 `lines` 行;`maxBytes` 大於 0 時範圍不超過該 byte 數(只回範圍內完整的行，#356)。
-    /// 開啟聊天:定位加視窗合成一個指令(#656);`maxBytes` 大於 0 時範圍不超過該 byte 數。
-    case open(TranscriptLocation, lines: Int, maxBytes: Int)
-    case window(path: String, end: Int, lines: Int, chunkBytes: Int, maxBytes: Int)
-    /// 游標之後新增的完整行。
-    case tail(path: String, from: Int, limit: Int)
-    /// 從游標讀最多 `limit` bytes 的完整行，即使後面還有(即時追蹤的分段追趕，#130)。
-    case catchUp(path: String, from: Int, limit: Int)
-    /// 列表預覽：每個聊天對話紀錄的檔尾。
-    case previews(marker: String, requests: [PreviewRequest])
-    /// 呼叫 `callID` 啟動的 subagent 的 meta。
-    case findSubagent(sessionFolder: String, callID: String)
-    /// workflow 進度。
-    case readWorkflow(sessionFolder: String, runID: String, knownChecksum: String)
-    /// 父對話紀錄中指名這個委派的行。
-    case delegationLines(path: String, callID: String, agentID: String, knownChecksum: String)
 }

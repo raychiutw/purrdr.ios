@@ -1,5 +1,6 @@
 import Foundation
 import PurrdrCore
+import PurrdrHTTPS
 import PurrdrDemo
 import PurrdrSSH
 import Testing
@@ -22,7 +23,8 @@ struct DemoNewChatTests {
     func sameTreeAsFileBrowser() async throws {
         let host = DemoHost()
         let picker = SSHNewChatFolders(channel: host)
-        let files = HostFolders(channel: host)
+        let files = HostServiceFolderListing(
+            browser: HTTPSHostConnection(transport: DemoHostServiceTransport(host: host), deviceToken: { "demo-device-token" }))
 
         for path in ["/", "/Users", "/Users/demo", "/Users/demo/ledger", "/Users/demo/ledger/reports", "/Users/demo/notes"] {
             let listed = try await files.list(path).entries.filter { $0.kind == .folder }.map(\.name)

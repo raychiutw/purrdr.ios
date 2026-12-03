@@ -10,8 +10,8 @@ struct WindowsScriptRulesTests {
     @Test("腳本裡的 PowerShell 函式都以 P 開頭、名稱夠長：alias 優先於函式，`rd` 會變成 Remove-Item、`ls` 會變成 Get-ChildItem")
     func functionNamesAvoidAliases() throws {
         let scripts = [
-            WindowsScripts.prelude, WindowsScripts.transcriptFunctions, WindowsScripts.follow, WindowsScripts.receive, WindowsScripts.hostUpload,
-            WindowsScripts.folderUpload, WindowsScripts.folderList, WindowsScripts.newChatFolders,
+            WindowsScripts.prelude, WindowsScripts.transcriptFunctions, WindowsScripts.receive, WindowsScripts.hostUpload,
+            WindowsScripts.folderUpload, WindowsScripts.newChatFolders,
             WindowsScripts.hostFileFunctions, WindowsScripts.hostFileRead, WindowsScripts.hostFileFollow, WindowsScripts.hostFileApply, WindowsScripts.hostFileNewest,
             WindowsScripts.hostFileFetchScript,
             WindowsScripts.pushPairings, WindowsScripts.slashFunctions, WindowsScripts.slashDiscover,
@@ -23,19 +23,11 @@ struct WindowsScriptRulesTests {
         }
     }
 
-    @Test("追蹤腳本的 POSIX 版與 Windows 版都照 TranscriptFollowProtocol 的關鍵字回應")
-    func followScriptsUseProtocolKeywords() {
-        for keyword in TranscriptFollowProtocol.Keyword.allCases.map(\.rawValue) {
-            #expect(TranscriptCommand.followScript.contains("printf '\(keyword)"), "POSIX 版沒有 \(keyword)")
-            #expect(WindowsScripts.follow.contains("PWrite \"\(keyword)"), "Windows 版沒有 \(keyword)")
-        }
-    }
-
     @Test("同一個指令只送一次 EOF:stdin 腳本已送過 EOF,呼叫端再送一次不往下傳(實測第二次 EOF 會讓輸出提早斷掉)")
     func endOfInputOnlyOnce() async throws {
         let host = CountingHost()
 
-        let session = try await WindowsHostChannel(host).execute(HostFolderCommand.list(nil))
+        let session = try await WindowsHostChannel(host).execute(SSHNewChatFolders.command(for: "~"))
         await session.closeStdin()
         await session.closeStdin()
 

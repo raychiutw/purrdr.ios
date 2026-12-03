@@ -101,6 +101,5 @@ private struct SnapshotReplayWire: HerdrWire {
     }
 
     func herdrEvents(_ request: Data) async throws -> AsyncThrowingStream<Data, any Error> { throw FakeHostConnectionError.unsupported }
-    func readTranscript(_ request: TranscriptRequest) async throws -> Data { throw FakeHostConnectionError.unsupported }
     func checksSendExpectations() async -> Bool { false }
 }

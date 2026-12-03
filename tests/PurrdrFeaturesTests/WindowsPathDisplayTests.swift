@@ -10,26 +10,18 @@ import Testing
 @MainActor
 @Suite("Windows 主機的路徑顯示與瀏覽")
 struct WindowsPathDisplayTests {
-    static let home = """
-        C:\\Users\\demo
-        total 8
-        drwxr-xr-x  3 0  0   96 Nov 16 05:12 ledger
+    static let home = FolderListing(path: #"C:\Users\demo"#, entries: [FolderEntry(name: "ledger", kind: .folder, size: 0)])
 
-        """
-
-    static func listing(_ path: String) -> FakeReply {
-        FakeReply(stdout: Data("\(path)\ntotal 0\n".utf8))
+    static func tree() -> FolderBrowserModelTests.Tree {
+        let tree = FolderBrowserModelTests.Tree(
+            [home] + [#"C:\Users\demo\ledger"#, #"C:\Users"#, #"C:\"#].map { FolderListing(path: $0, entries: []) })
+        tree.home = #"C:\Users\demo"#
+        return tree
     }
 
     @Test("檔案瀏覽：標題是最後一段;打開子資料夾用反斜線組路徑;往上一層到磁碟機根目錄為止")
     func folderBrowser() async throws {
-        let host = FakeHost()
-        await host.expect(HostFolderCommand.list(nil), reply: FakeReply(stdout: Data(Self.home.utf8)))
-        await host.expect(HostFolderCommand.list(#"C:\Users\demo\ledger"#), reply: Self.listing(#"C:\Users\demo\ledger"#))
-        await host.expect(HostFolderCommand.list(#"C:\Users\demo"#), reply: FakeReply(stdout: Data(Self.home.utf8)))
-        await host.expect(HostFolderCommand.list(#"C:\Users"#), reply: Self.listing(#"C:\Users"#))
-        await host.expect(HostFolderCommand.list(#"C:\"#), reply: Self.listing(#"C:\"#))
-        let model = FolderBrowserModel(folders: HostFolders(channel: host), hostName: "PC")
+        let model = FolderBrowserModel(listing: Self.tree(), folders: HostFolders(channel: FakeHost()), hostName: "PC")
 
         await model.load()
         #expect(model.title == "demo")
@@ -47,11 +39,7 @@ struct WindowsPathDisplayTests {
 
     @Test("路徑麵包屑：Windows 家目錄以「~」開頭，家目錄外從磁碟機根目錄開始")
     func breadcrumbs() async throws {
-        let host = FakeHost()
-        await host.expect(HostFolderCommand.list(nil), reply: FakeReply(stdout: Data(Self.home.utf8)))
-        await host.expect(HostFolderCommand.list(#"C:\Users\demo\ledger"#), reply: Self.listing(#"C:\Users\demo\ledger"#))
-        await host.expect(HostFolderCommand.list(#"C:\Users"#), reply: Self.listing(#"C:\Users"#))
-        let model = FolderBrowserModel(folders: HostFolders(channel: host), hostName: "PC")
+        let model = FolderBrowserModel(listing: Self.tree(), folders: HostFolders(channel: FakeHost()), hostName: "PC")
 
         await model.load()
         let child = model.child(at: try #require(model.childPath(for: FolderEntry(name: "ledger", kind: .folder, size: 96))))

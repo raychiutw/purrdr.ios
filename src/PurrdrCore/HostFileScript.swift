@@ -77,7 +77,7 @@ package enum HostFileScript {
 
         """
 
-    /// 長駐的條件式讀取(#203,比照 `TranscriptCommand.follow`):一條 exec 通道服務主題、註記、用量的讀取，
+    /// 長駐的條件式讀取(#203):一條 exec 通道服務主題、註記、用量的讀取，
     /// 閒置 `idleSeconds` 或總長 `totalSeconds` 到了以 exit 124 結束。
     ///
     /// 每個請求一行「路徑 已知版本 [路徑 已知版本…]」(`followRequest`),回應同 `readIfChanged` 的輸出，最後一行 `end`。

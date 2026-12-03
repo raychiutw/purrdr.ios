@@ -46,6 +46,29 @@ struct ServiceRoutedHostConnectionTests {
         #expect(hostID == "3f9a1c7e5b2d4a8f9c0e1b2a3d4c5e6f")
     }
 
+    @Test("其餘操作(唯讀判斷、整合清單、列表預覽、subagent、workflow、委派)也經主機服務,舊路徑一個都不碰(#783)")
+    func everyOperationAvoidsLegacyPath() async throws {
+        let service = try await FakeHostService.start()
+        defer { Task { await service.stop() } }
+        let fixture = try await Self.makeFixture(service: service)
+        let routed = fixture.routed
+
+        func outcome(_ operation: () async throws -> Void) async -> Error? {
+            do { try await operation(); return nil } catch { return error }
+        }
+        let errors: [(String, Error?)] = [
+            ("isReadOnlyDevice", await outcome { _ = try await routed.isReadOnlyDevice() }),
+            ("listIntegrations", await outcome { _ = try await routed.listIntegrations() }),
+            ("previews", await outcome { _ = try await routed.readTranscriptPreviews([]) }),
+            ("subagent", await outcome { _ = try await routed.locateSubagent(sessionFolder: "/s/abc", callID: "toolu_01") }),
+            ("workflow", await outcome { _ = try await routed.readWorkflow(sessionFolder: "/s/abc", runID: "wf_1", knownChecksum: nil) }),
+            ("delegation", await outcome { _ = try await routed.readDelegationLines(path: "/s/abc.jsonl", callID: "toolu_01", agentID: "a1", knownChecksum: nil) }),
+        ]
+        await fixture.finish()
+
+        for (name, error) in errors { #expect(!(error is LegacyUsed), "\(name) 走了舊路徑") }
+    }
+
     @Test("Agent 列表經橋接取得，不碰舊路徑")
     func snapshotViaHostService() async throws {
         let service = try await FakeHostService.start()
