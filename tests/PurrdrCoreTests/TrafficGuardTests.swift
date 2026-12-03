@@ -315,13 +315,14 @@ struct TrafficGuardTests {
         #expect(counts["agents.list", default: 0] <= 35, "快照：連上與訂閱對帳 2 + 每個狀態事件 1(23);實測 26")
         #expect(counts["events.subscribe", default: 0] <= 2)
         #expect(counts["transcript.follow", default: 0] <= 2, "對話紀錄由主機服務推送，只開一次追蹤")
-        #expect(received.count <= 40, "app 送出的訊息：實測 31(快照 26 + 連線、訂閱、對話紀錄定位／視窗／追蹤各一),聊天畫面的輪詢不送\n\(breakdown)")
+        #expect(counts["pane.read", default: 0] <= 420, "聊天輪詢讀畫面：實測 324(工作中約每 6 秒一次，#204);pane 不見時同一輪只讀一次\n\(breakdown)")
+        #expect(received.count <= 500, "app 送出的訊息：實測 387(讀畫面 324、快照 26、預覽 25、定位 8、連線與訂閱等 4)\n\(breakdown)")
         #expect(bytes <= Self.httpsHourBudget, "位元組 \(bytes)\n\(breakdown)")
     }
 
-    /// HTTPS 一小時的位元組上限：本機實測 315,545 B 約 1.3 倍再取整(推送的新增內容約 0.21 MB、`agents.list` 回應、心跳)。
+    /// HTTPS 一小時的位元組上限：0.56.0 CI 實測 500,395 B 約 1.3 倍再取整(推送的對話紀錄約 0.21 MB、`agents.list` 回應、讀畫面、心跳)。
     /// 聊天改回每輪讀快照會多約 1,350 × 0.65 KB ≈ 0.9 MB。
-    static let httpsHourBudget = 410_000
+    static let httpsHourBudget = 650_000
 
     static func messageType(_ text: String) -> String? {
         (try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])?["type"] as? String
