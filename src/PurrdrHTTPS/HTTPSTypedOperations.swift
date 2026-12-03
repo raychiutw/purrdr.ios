@@ -92,7 +92,7 @@ extension HTTPSHostConnection {
     }
 
     public func reportPresence(paneID: String, model: String?, seq: UInt64) async throws {
-        throw HostServiceError.unsupported("pane.report_metadata")
+        try await reportPanePresence(paneID: paneID, model: model, seq: seq)
     }
 
     public func agentLaunchState(target: String) async throws -> AgentLaunchState {

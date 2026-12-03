@@ -52,6 +52,8 @@ struct HostCapabilities {
     var folders: any NewChatFolderBrowsing
     /// 檔案頁的資料夾清單:SSH、HTTPS 與 Demo 都經主機服務的 `directory.list`(#783)。
     var folderListing: HostCapability<any HostFolderListing>
+    /// 檔案頁上傳到資料夾:SSH、HTTPS 與 Demo 都經主機服務的 `folder.upload.*`(#783)。
+    var folderUploader: any FolderUploading
     /// Claude status line 的 session 狀態;讀不到時 context 退回對話紀錄算法。
     var sessionStatus: any ClaudeSessionStatusReading
     var antigravityStatus: HostCapability<any ClaudeSessionStatusReading>
@@ -186,6 +188,18 @@ struct UnavailableFolderListing: HostFolderListing {
     func list(_ path: String?) async throws -> FolderListing { throw HostServiceError.unsupported("directory.list") }
 }
 
+/// 這條連線不能上傳到資料夾(還沒確認的主機、UI 測試沒給):回報不支援。
+struct UnavailableFolderUploader: FolderUploading {
+    func uploadToFolder(_ upload: FolderUpload, payload: Data) async throws -> FolderUploadOutcome {
+        throw HostServiceError.unsupported("folder.upload")
+    }
+}
+
+/// 這條連線不能上傳圖片與檔案(還沒確認的主機):回報不支援。
+struct UnavailableHostUploader: HostUploading {
+    func upload(_ data: Data, named name: HostUploadName) async throws -> String { throw HostServiceError.unsupported("file.upload") }
+}
+
 struct UnavailableYouShouldKnow: YouShouldKnowHosting {
     func read(ifChangedFrom known: String?) async throws -> YouShouldKnowRead { throw HostServiceError.unsupported("you_should_know") }
     func supports(_ action: YouShouldKnowAction) -> Bool { false }
@@ -201,6 +215,7 @@ struct UnavailableYouShouldKnow: YouShouldKnowHosting {
 struct ServiceDerivedCapabilities {
     var folders: any NewChatFolderBrowsing
     var folderListing: HostCapability<any HostFolderListing>
+    var folderUploader: any FolderUploading
     var sessionStatus: any ClaudeSessionStatusReading
     var slashDiscovery: HostCapability<any SlashDiscovering>
     var pushInstaller: HostCapability<HostPushInstallerMaker>
@@ -213,6 +228,7 @@ struct ServiceDerivedCapabilities {
         folders = (connection as? any DirectoryBrowsing).map { HostServiceNewChatFolders(browser: $0) } ?? AbsolutePathNewChatFolders()
         folderListing = (connection as? any DirectoryBrowsing).map { .available(HostServiceFolderListing(browser: $0)) }
             ?? .unavailable(.connectionLacksSupport)
+        folderUploader = (connection as? any FolderUploading) ?? UnavailableFolderUploader()
         // 方案用量與 context(含 Antigravity)同一個 `usage.session_context`(#793)。
         sessionStatus = (connection as? any ClaudeSessionStatusReading) ?? UnavailableSessionStatus()
         slashDiscovery = AgentHostCapabilities.resolve(.claude, over: .https).slashDiscovery
@@ -232,29 +248,28 @@ enum ChannelCapabilities {
     ///   - files: 主機取檔;`nil` 時經 `channel` 跑 SSH 的取檔腳本。
     ///   - herdr: 具名 session 與安裝位置;Demo 與還沒設定的主機用預設。
     ///   - hostName: 有值才提供測試通知(Demo 主機沒有真的外掛)。
-    ///   - routing: 把舊路徑連線包成改走主機服務的連線(SSH 主機,#754)。
+    ///   - connection: 上層功能用的連線(SSH 主機是綁著通道生命週期的主機服務連線;還沒確認的主機是 `FailingHostConnection`)。
     @MainActor
     static func make(
-        channel: any HostChannel, herdr: HerdrInstallation, files: (any HostFileFetching)? = nil, hostName: String?,
-        consent: any HostWriteConsentStore, timings: OperationTimingSink? = nil,
-        routing: ((any HostConnection) -> any HostConnection)? = nil, hostService: HostServiceBackedCapabilities? = nil,
+        channel: any HostChannel, connection: any HostConnection, herdr: HerdrInstallation, files: (any HostFileFetching)? = nil,
+        hostName: String?, consent: any HostWriteConsentStore, hostService: HostServiceBackedCapabilities? = nil,
         hostServiceConnection: HTTPSHostConnection? = nil, serviceDerived: ServiceDerivedCapabilities? = nil
     ) -> HostCapabilities {
         let hostFiles = HostFiles.longRunning(channel: channel, diagnostics: DiagnosticLog.systemNotice(category: "host-files"))
-        let connection = SSHHostConnection(channel: channel, herdr: herdr, timings: timings)
         // 有主機服務(SSH 橋接)時只走主機服務,不退回舊腳本(#752 決議);沒有(Demo、還沒設定)才用通道。
         let fileFetcher: any HostFileFetching = hostService?.files
             ?? files ?? SSHHostFileFetcher(channel: channel, diagnostics: DiagnosticLog.systemNotice(category: "host-file-fetch"))
-        let uploader: any HostUploading = hostService?.uploads ?? SSHHostUploader(channel: channel)
+        let uploader: any HostUploading = hostService?.uploads ?? UnavailableHostUploader()
         let gitReader: any GitChangesReading = hostService?.git ?? SSHGitChanges(channel: channel)
         let derived = serviceDerived
         return HostCapabilities(
-            connection: routing?(connection) ?? connection, channel: channel, hostFiles: hostFiles,
+            connection: connection, channel: channel, hostFiles: hostFiles,
             files: fileFetcher, uploads: uploader, git: gitReader,
             // 有主機服務(SSH 橋接)時這幾項只走主機服務;沒有(Demo、還沒設定)才跑通道上的腳本(#783)。
-            folders: derived?.folders ?? SSHNewChatFolders(channel: channel),
+            folders: derived?.folders ?? AbsolutePathNewChatFolders(),
             folderListing: derived?.folderListing
                 ?? hostServiceConnection.map { .available(HostServiceFolderListing(browser: $0)) } ?? .unavailable(.connectionLacksSupport),
+            folderUploader: derived?.folderUploader ?? (hostServiceConnection.map { $0 as any FolderUploading } ?? UnavailableFolderUploader()),
             sessionStatus: derived?.sessionStatus ?? ClaudePlanUsageHost(channel: channel, files: hostFiles),
             antigravityStatus: derived != nil
                 ? .unavailable(.notOfferedByConnectionMethod) : .available(AntigravityPlanUsageHost(channel: channel, files: hostFiles)),
@@ -300,15 +315,19 @@ final class SSHHostAdapter: HostAdapter {
         let channel = channel(for: configuration, settings: settings)
         let service = hostServiceConnection(for: configuration, channel: channel)
         let https = service as? HTTPSHostConnection
+        // 上層功能一律走主機服務;通道只留 keepalive 與關閉(登入 Shell、安裝另走通道本身)。
+        let connection = ChannelBoundHostConnection(
+            hostService: service,
+            lifecycle: .init(
+                beginQuickDisconnectDetection: { await channel.beginQuickDisconnectDetection() },
+                endQuickDisconnectDetection: { await channel.endQuickDisconnectDetection() },
+                disconnect: { await channel.disconnect() }))
         return ChannelCapabilities.make(
-            channel: channel, herdr: settings.herdr, hostName: configuration.name,
-            consent: environment.consent, timings: environment.operationTimings(),
-            routing: {
-                ChatRoutedHostConnection(base: ServiceRoutedHostConnection(legacy: $0, hostService: service), chat: service)
-            },
+            channel: channel, connection: connection, herdr: settings.herdr, hostName: configuration.name,
+            consent: environment.consent,
             hostService: HostServiceBackedCapabilities(
                 files: (service as? any HostFileFetching) ?? UnsupportedHostFileFetcher(),
-                uploads: (service as? any HostUploading) ?? SSHHostUploader(channel: channel),
+                uploads: (service as? any HostUploading) ?? UnavailableHostUploader(),
                 git: (service as? any GitChangesReading) ?? UnsupportedGitChanges(),
                 theme: (service as? any HostThemeProviding) ?? https.map { HostServiceTheme(connection: $0) } ?? UnavailableHostTheme()),
             hostServiceConnection: https, serviceDerived: ServiceDerivedCapabilities(connection: service, hostName: configuration.name))
@@ -345,8 +364,8 @@ final class SSHHostAdapter: HostAdapter {
     /// 還沒重新確認的主機(#572):不開任何連線。
     static func blocked(_ configuration: HostConfiguration, consent: any HostWriteConsentStore) -> HostCapabilities {
         ChannelCapabilities.make(
-            channel: UnsupportedHostChannel(), herdr: configuration.ssh?.herdr ?? HerdrInstallation(), hostName: configuration.name,
-            consent: consent)
+            channel: UnsupportedHostChannel(), connection: FailingHostConnection(error: HostServiceError.unsupported("ssh")),
+            herdr: configuration.ssh?.herdr ?? HerdrInstallation(), hostName: configuration.name, consent: consent)
     }
 
     private func channel(for host: HostConfiguration, settings: HostConfiguration.SSHSettings) -> any HostChannel {
@@ -470,11 +489,12 @@ final class HTTPSHostAdapter: HostAdapter {
             connection: connection, channel: channel, hostFiles: hostFiles,
             // 主機取檔、上傳、git 與 session 狀態走同一條主機服務連線(#227、#310、#388);UI 測試的替身連線沒有。
             files: (connection as? any HostFileFetching) ?? UnsupportedHostFileFetcher(),
-            uploads: (connection as? any HostUploading) ?? SSHHostUploader(channel: channel),
+            uploads: (connection as? any HostUploading) ?? UnavailableHostUploader(),
             git: (connection as? any GitChangesReading) ?? UnsupportedGitChanges(),
             // 資料夾、session 狀態、slash、推播外掛與測試通知與 SSH 橋接共用(#783);Antigravity 的 context 同一個讀法。
             folders: derived.folders,
             folderListing: derived.folderListing,
+            folderUploader: derived.folderUploader,
             sessionStatus: derived.sessionStatus,
             antigravityStatus: .unavailable(.notOfferedByConnectionMethod),
             sendWhenDone: (connection as? any SendWhenDoneHosting).map { .available($0) } ?? .unavailable(.connectionLacksSupport),
@@ -550,11 +570,15 @@ final class DemoHostAdapter {
 
     var channel: any HostChannel { demoChannel }
 
+    /// 沒有主機服務傳輸的組合(測試):Demo 沒有後端,不退回 SSH 的舊路徑。
+    private static var noTransport: any HostConnection { FailingHostConnection(error: HostServiceError.unsupported("demo")) }
+
     /// Demo 主機:自己的取檔,沒有真的測試通知。
     func demoHostCapabilities() -> HostCapabilities {
         guard let hostServiceTransport else {
-            return ChannelCapabilities.make(channel: demoChannel, herdr: HerdrInstallation(), files: demoFiles, hostName: nil, consent: consent)
-                .markingDemo()
+            return ChannelCapabilities.make(
+                channel: demoChannel, connection: Self.noTransport, herdr: HerdrInstallation(), files: demoFiles, hostName: nil, consent: consent
+            ).markingDemo()
         }
         let connection = hostServiceConnection ?? HTTPSHostConnection(transport: hostServiceTransport, deviceToken: { "demo-device-token" })
         hostServiceConnection = connection
@@ -564,7 +588,9 @@ final class DemoHostAdapter {
     /// 示範主機(Studio Mac、Build Box):各自的通道;有主機服務傳輸時一樣經協定。
     func companionCapabilities(channel: any HostChannel, hostService: (any HostServiceTransport)? = nil) -> HostCapabilities {
         guard let hostService else {
-            return ChannelCapabilities.make(channel: channel, herdr: HerdrInstallation(), hostName: nil, consent: consent).markingDemo()
+            return ChannelCapabilities.make(
+                channel: channel, connection: Self.noTransport, herdr: HerdrInstallation(), hostName: nil, consent: consent
+            ).markingDemo()
         }
         return viaHostService(channel: channel, connection: HTTPSHostConnection(transport: hostService, deviceToken: { "demo-device-token" }))
     }
@@ -574,8 +600,7 @@ final class DemoHostAdapter {
         let backed = HostServiceBackedCapabilities(
             files: connection, uploads: connection, git: connection, theme: HostServiceTheme(connection: connection))
         var capabilities = ChannelCapabilities.make(
-            channel: channel, herdr: HerdrInstallation(), hostName: nil, consent: consent,
-            routing: { ChatRoutedHostConnection(base: ServiceRoutedHostConnection(legacy: $0, hostService: connection), chat: connection) },
+            channel: channel, connection: connection, herdr: HerdrInstallation(), hostName: nil, consent: consent,
             hostService: backed, hostServiceConnection: connection)
         capabilities.sessionStatus = connection
         return capabilities.markingDemo()

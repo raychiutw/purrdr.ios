@@ -22,9 +22,9 @@ extension HostMember {
         LoginShellModel(channel: channel, title: environment.roster.name(of: host))
     }
 
-    /// 這台主機的檔案瀏覽(從家目錄開始);壓得小的檔案以 gzip 傳輸，主機沒有 `gzip` 時記在這個成員上。
+    /// 這台主機的檔案瀏覽(從家目錄開始);壓得小的檔案以 gzip 傳輸。
     package func folderBrowser() -> FolderBrowserModel {
-        let folders = HostFolders(channel: channel, deflate: SystemDeflate(), gzipAvailability: gzipAvailability)
+        let folders = HostFolders(transport: capabilities.folderUploader, deflate: SystemDeflate())
         return FolderBrowserModel(
             listing: capabilities.folderListing.value ?? UnavailableFolderListing(), folders: folders,
             hostName: environment.roster.name(of: host), skeletonRowCounts: environment.skeletonRowCounts)

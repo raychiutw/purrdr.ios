@@ -181,6 +181,18 @@ struct FolderBrowserView: View {
                         .accessibilityIdentifier("files.uploadNotice")
                     }
                 }
+                if let renamed = model.renamedUpload {
+                    Section {
+                        HStack {
+                            Text("Saved as “\(renamed)” because a file with the same name was already there.")
+                            Spacer(minLength: 8)
+                            Button("Dismiss") { model.renamedUpload = nil }
+                                .listAction()
+                                .buttonStyle(.borderless)
+                        }
+                        .accessibilityIdentifier("files.renamedNotice")
+                    }
+                }
                 Section {
                     ForEach(model.visibleEntries, id: \.name) { entry in
                         FolderEntryRow(entry: entry, route: model.childPath(for: entry).map { FolderRoute(path: $0) })

@@ -172,23 +172,11 @@ public actor DemoHost: HostChannel {
         if command == CodexPlanUsageHost.command {
             return DemoCodexAppServer()
         }
-        if let upload = HostUploadCommand.parse(command) {
-            return DemoHostUploadSession(name: upload.name, size: upload.size)
-        }
         if let control = DemoPaneControl(command: command) {
             return openPane(control)
         }
         if let stdout = DemoSlash.respond(to: command) {
             return DemoFinishedSession(events: [.stdout(stdout), .exit(code: 0)])
-        }
-        if let upload = HostFolderCommand.parseUpload(command) {
-            return DemoUploadSession { [weak self] received in
-                guard let self else { return (Data(), 70) }
-                return await self.finishUpload(upload, received: received)
-            }
-        }
-        if let listing = DemoNewChatFolders.respond(to: command) {
-            return DemoFinishedSession(events: (listing.stdout.isEmpty ? [] : [.stdout(listing.stdout)]) + [.exit(code: listing.exitCode)])
         }
         if let git = DemoGitChanges.respond(to: command) {
             return DemoFinishedSession(events: (git.stdout.isEmpty ? [] : [.stdout(git.stdout)]) + [.exit(code: git.exitCode)])
@@ -426,8 +414,9 @@ public actor DemoHost: HostChannel {
     /// 檔案頁與資料夾瀏覽看到的資料夾內容(含上傳的檔案);不存在是 `nil`。
     func directoryItems(at path: String) -> [DemoFolders.Item]? { folders.items(at: path) }
 
-    private func finishUpload(_ upload: FolderUpload, received: Int) -> (stdout: Data, exitCode: Int32) {
-        folders.upload(upload, received: received)
+    /// 上傳到資料夾(`folder.upload.*`):記下檔案(內容不保存);資料夾不存在是 `nil`,同名自動改名。
+    func recordFolderUpload(folder: String, name: String, size: Int) -> FolderUploadOutcome? {
+        folders.recordUpload(folder: folder, name: name, size: size)
     }
 
     /// `agent.prompt` 的回應：閒置的 Claude Code agent 收下後，對話紀錄接上新的行;不是 `agent.prompt` 回 `nil`。
@@ -1093,48 +1082,6 @@ private actor DemoBridgeSession: ExecSession {
     func fail(_ error: any Error) {
         isFinished = true
         continuation.finish(throwing: error)
-    }
-}
-
-/// 上傳到主機(圖片與一般檔案):收 stdin 到 EOF,大小相符就回上傳資料夾的路徑(內容不保存)。大小不符(上傳中斷)時失敗。
-/// `@unchecked`:可變的 `received`、`finished` 只在 `lock` 內讀寫,其餘是 `let`。
-private final class DemoHostUploadSession: ExecSession, @unchecked Sendable {
-    let output: AsyncThrowingStream<ExecOutput, any Error>
-    private let continuation: AsyncThrowingStream<ExecOutput, any Error>.Continuation
-    private let lock = NSLock()
-    private var received = 0
-    private var finished = false
-    private let name: HostUploadName
-    private let size: Int
-
-    init(name: HostUploadName, size: Int) {
-        self.name = name
-        self.size = size
-        (output, continuation) = AsyncThrowingStream<ExecOutput, any Error>.makeStream()
-    }
-
-    func write(_ data: Data) async throws {
-        lock.withLock { received += data.count }
-    }
-
-    func closeStdin() async {
-        let (count, done) = lock.withLock {
-            defer { finished = true }
-            return (received, finished)
-        }
-        guard !done else { return }
-        if count == size {
-            continuation.yield(.stdout(Data("\(DemoHost.uploadFolder)/\(name.value)\n".utf8)))
-            continuation.yield(.exit(code: 0))
-        } else {
-            continuation.yield(.exit(code: 75))
-        }
-        continuation.finish()
-    }
-
-    func close() async {
-        lock.withLock { finished = true }
-        continuation.finish()
     }
 }
 

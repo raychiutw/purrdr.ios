@@ -14,7 +14,7 @@ public struct ShellConversationConnection: ForwardingHostConnection, Conversatio
     private let routing: RoutingHost?
 
     public init(host: any HostChannel) {
-        base = SSHHostConnection(channel: host)
+        base = FailingHostConnection(error: FakeHostConnectionError.unsupported)
         routing = host as? RoutingHost
     }
 

@@ -59,75 +59,10 @@ enum WindowsScripts {
     }
 
 
-    // MARK: - 上傳(bytes 走 stdin,ADR-0003)
-
-    /// 上傳到主機(圖片與一般檔案)到 `%TEMP%\purrdr-uploads`(與主機服務共用):與 POSIX 版相同的檢查與 exit code(64 檔名、71 建立失敗、72 讀 stdin、
-    /// 73 已存在、75 大小不符)。先寫隱藏的暫存檔，大小相同才改名(改名不覆寫);刪掉新、舊資料夾裡 7 天前的檔案，舊的 `%USERPROFILE%\.purrdr\uploads` 空了就移除。參數：檔名、大小。
-    /// `%TEMP%` 在使用者設定檔資料夾底下，繼承它的 ACL(只有本人、SYSTEM 與 Administrators);上傳資料夾是 reparse point(symlink、junction)時失敗。
-    static let hostUpload = #"""
-        $n=$a[0];$z=[long]$a[1]
-        \#(uploadLimit(transferSizeArgument: 1))
-        if($n -cnotmatch '^[A-Za-z0-9-][A-Za-z0-9.-]*$'){exit 64}
-        $d=Join-Path $env:TEMP '\#(HostServiceProtocol.uploadFolder)'
-        try{[void][IO.Directory]::CreateDirectory($d);if((Get-Item -LiteralPath $d -Force).Attributes -band [IO.FileAttributes]::ReparsePoint){exit 71}}catch{exit 71}
-        $t=Join-Path $d ('.upload.'+[Guid]::NewGuid().ToString('N'));$purrdrLimit.Files+=$t
-        $p=Join-Path $d $n
-        try{
-        try{$w=[IO.File]::Open($t,'CreateNew','Write','Delete')}catch{exit 71}
-        try{PReceive $w $z}catch{exit 72}finally{$w.Close()}
-        if((New-Object IO.FileInfo $t).Length -ne $z){exit 75}
-        if(Test-Path -LiteralPath $p){exit 73}
-        try{[IO.File]::Move($t,$p)}catch{if(Test-Path -LiteralPath $p){exit 73};exit 71}
-        $t=$null
-        $old=(Get-Date).AddDays(-7);Get-ChildItem -LiteralPath $d -Force -File|?{$_.LastWriteTime -lt $old}|Remove-Item -Force -ErrorAction SilentlyContinue
-        $legacy=Join-Path $env:USERPROFILE '.purrdr\uploads'
-        if([IO.Directory]::Exists($legacy) -and -not ((Get-Item -LiteralPath $legacy -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)){
-        Get-ChildItem -LiteralPath $legacy -Force -File|?{$_.LastWriteTime -lt $old}|Remove-Item -Force -ErrorAction SilentlyContinue
-        if(-not (Get-ChildItem -LiteralPath $legacy -Force|Select-Object -First 1)){Remove-Item -LiteralPath $legacy -Force -ErrorAction SilentlyContinue}
-        }
-        PWrite "$p`n"
-        }finally{if($t){Remove-Item -LiteralPath $t -Force -ErrorAction SilentlyContinue}}
-        """#
-
-    /// 檔案上傳到使用者選的資料夾(行為規格 F13):檔名不可為空、`.`、`..`,不可含 `/` 或 `\`(64);資料夾打不開 66。
-    /// gzip 傳輸：傳輸 bytes 先寫進第二個暫存檔(不放記憶體),大小要等於傳輸大小，再以 `GZipStream` 解壓，
-    /// 解壓後要等於原始大小，否則 75。參數：資料夾、檔名、原始大小、傳輸編碼(`identity`／`gzip`)、傳輸大小。
-    static let folderUpload = #"""
-        $n=$a[1];$z=[long]$a[2];$transferSize=[long]$a[4]
-        \#(uploadLimit(transferSizeArgument: 4))
-        if(-not $n -or $n -eq '.' -or $n -eq '..' -or $n.Contains('/') -or $n.Contains('\')){exit 64}
-        if(-not [IO.Directory]::Exists($a[0])){[Console]::Error.Write("cannot open $($a[0])");exit 66}
-        $d=(Get-Item -LiteralPath $a[0] -Force).FullName
-        $t=Join-Path $d ('.purrdr-upload.'+[Guid]::NewGuid().ToString('N'));$purrdrLimit.Files+=$t
-        $gz=$null;$transfer=$null
-        $p=Join-Path $d $n
-        try{
-        try{$w=[IO.File]::Open($t,'CreateNew','Write','Delete')}catch{exit 71}
-        try{
-        if($a[3] -ceq 'gzip'){
-        $gz="$t.gz";$purrdrLimit.Files+=$gz;try{$transfer=[IO.File]::Open($gz,'CreateNew','ReadWrite','Delete')}catch{exit 71}
-        try{PReceive $transfer $transferSize}catch{exit 72}
-        if($transfer.Length -ne $transferSize){exit 75}
-        $transfer.Position=0;try{(New-Object IO.Compression.GZipStream($transfer,[IO.Compression.CompressionMode]::Decompress)).CopyTo($w)}catch{exit 75}
-        }else{try{PReceive $w $transferSize}catch{exit 72}}
-        }finally{$w.Close();if($transfer){$transfer.Close()}}
-        if((New-Object IO.FileInfo $t).Length -ne $z){exit 75}
-        if(Test-Path -LiteralPath $p){exit 73}
-        try{[IO.File]::Move($t,$p)}catch{if(Test-Path -LiteralPath $p){exit 73};exit 71}
-        $t=$null
-        PWrite "$p`n"
-        }finally{foreach($f in @($t,$gz)){if($f){Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue}}}
-        """#
-
     /// 一次性腳本的自我時限(#92),`seconds` 秒後結束。背景 runspace 到 `$purrdrLimit.At` 就刪掉登記在
     /// `$purrdrLimit.Files` 的暫存檔(開檔要允許 `Delete` 共用)、以 124 結束整個 PowerShell;主執行緒卡在讀 stdin 也有效。
     static func limit(seconds: Int) -> String {
         limit(secondsExpression: String(seconds))
-    }
-
-    /// 上傳腳本的自我時限：隨 `$a[transferSizeArgument]`(傳輸大小)加長，同 `HostScriptTimeLimit.posixUpload`。
-    static func uploadLimit(transferSizeArgument index: Int) -> String {
-        limit(secondsExpression: "\(HostScriptTimeLimit.readSeconds)+[long]$a[\(index)]/\(HostScriptTimeLimit.uploadBytesPerSecond)")
     }
 
     private static func limit(secondsExpression: String) -> String {
@@ -140,33 +75,6 @@ enum WindowsScripts {
     /// 把 stdin 開成 `$stdin`:以 console stream 的原始 handle 建 `FileStream`(經 sshd 時直接讀 console stream,
     /// 超過約 128 KiB 就永遠不返回，#77);取不到 handle 時退回 console stream。上傳與 `WindowsCommand.stdinStub` 共用。
     static let openStdin = "$stdin=[Console]::OpenStandardInput();try{$stdin=New-Object IO.FileStream($stdin.GetType().GetField('_handle',[Reflection.BindingFlags]'NonPublic,Instance').GetValue($stdin),[IO.FileAccess]::Read,1,$false)}catch{}"
-
-    /// 從 stdin 讀**剛好**宣告的大小(或讀到 EOF 為止)寫進檔案。不等 EOF:經 Git Bash 時 EOF 可能傳不到
-    /// (`WindowsCommand.stdinStub`);連線中斷時讀到的會比宣告的少，由大小檢查擋下(75)。
-    static let receive = #"""
-        function PReceive($w,[long]$z){\#(openStdin);$c=New-Object byte[] 65536;$n=[long]0;while($n -lt $z){$r=$stdin.Read($c,0,[int][Math]::Min([long]$c.Length,$z-$n));if($r -le 0){break};$w.Write($c,0,$r);$n+=$r}}
-        """#
-
-    static func upload(_ body: String, arguments values: [String]) -> String {
-        [prelude, arguments(values), receive, body].joined(separator: "\n")
-    }
-
-    // MARK: - 資料夾
-
-    /// 新增對話的資料夾瀏覽：第一行是絕對路徑，之後每行一個子資料夾(不含 `.` 開頭與隱藏的)。`~`、`~/…`、`~\…` 是家目錄。
-    /// 不存在 → 66。參數：路徑。
-    static let newChatFolders = #"""
-        $d=$a[0]
-        if(-not $d -or $d -eq '~'){$d=$env:USERPROFILE}elseif($d.StartsWith('~/') -or $d.StartsWith('~\')){$d=Join-Path $env:USERPROFILE $d.Substring(2)}
-        if(-not [IO.Directory]::Exists($d)){exit 66}
-        try{$e=@(Get-ChildItem -LiteralPath $d -Directory)}catch{exit 66}
-        PWrite "$((Get-Item -LiteralPath $d -Force).FullName)`n"
-        foreach($x in $e){if(-not $x.Name.StartsWith('.')){PWrite "$($x.Name)`n"}}
-        """#
-
-    static func folders(_ body: String, arguments values: [String]) -> String {
-        [prelude, arguments(values), body].joined(separator: "\n")
-    }
 
     // MARK: - 主機檔案(主題、You should know、Claude 方案用量、推播配對;#68)
 
@@ -303,49 +211,6 @@ enum WindowsScripts {
         $o.Flush()
         """#
 
-    // MARK: - 過去的 session 清單(#535)
-
-    /// `SessionHistoryCommand.script` 的 PowerShell 版:同樣的參數(`種類 工作資料夾 Claude 專案資料夾名`)與輸出(每個 session 一行
-    /// 「id TAB 修改時間(epoch 秒) TAB 摘要」,新到舊、最多 50 個)。Claude 讀 `<設定目錄>\projects\<資料夾名>\*.jsonl`,Codex 讀 `sessions\` 底下
-    /// `session_meta` 的 cwd 等於工作資料夾的 `rollout-*.jsonl`(比對不分大小寫、`/` 與 `\` 視為相同);只讀每個檔案開頭 1 MiB。純 ASCII。
-    /// 沒有在真 Windows 主機實測(PowerShell 腳本只能在 Windows 執行;輸出格式由 `SSHSessionHistoryTests` 的 POSIX 版與解析測試守住)。
-    static let sessionHistory = #"""
-        function PTyped($t){if($t -isnot [string]){return};$t=([regex]::Replace($t,'\s+',' ')).Trim();if($t -eq '' -or $t.StartsWith('<') -or $t.StartsWith('[Request interrupted',[StringComparison]::Ordinal)){return};if($t.Length -gt 480){$t=$t.Substring(0,480)};$t}
-        function PSessionText([string]$k,[string]$l){try{
-        if($k -ceq 'claude'){if(-not $l.Contains('"user"')){return};$j=$l|ConvertFrom-Json;if($j.type -cne 'user' -or $j.isMeta -eq $true){return};$c=$j.message.content;if($c -is [string]){return (PTyped $c)};$x=@($c)|Select-Object -First 1;if($x.type -ceq 'text'){return (PTyped $x.text)}}
-        else{if(-not ($l.Contains('"user_message"') -or $l.Contains('"input_text"'))){return};$j=$l|ConvertFrom-Json;$p=$j.payload;if($j.type -ceq 'event_msg' -and $p.type -ceq 'user_message'){return (PTyped $p.message)};if($j.type -ceq 'response_item' -and $p.type -ceq 'message' -and $p.role -ceq 'user'){$x=@($p.content)|Where-Object{$_.type -ceq 'input_text'}|Select-Object -First 1;return (PTyped $x.text)}}
-        }catch{}}
-        function PSameFolder([string]$x,[string]$y){(($x -replace '/','\').TrimEnd('\')) -ieq (($y -replace '/','\').TrimEnd('\'))}
-        PRunBlock {
-        $k=$a[0]
-        if($k -ceq 'claude'){$d=Join-Path (Join-Path (PHome $env:CLAUDE_CONFIG_DIR '.claude') 'projects') $a[2];$pat='*.jsonl'}
-        elseif($k -ceq 'codex'){$d=Join-Path (PHome $env:CODEX_HOME '.codex') 'sessions';$pat='rollout-*.jsonl'}
-        else{PFail 64}
-        if(-not [IO.Directory]::Exists($d)){return}
-        try{if($k -ceq 'claude'){$fs=@(Get-ChildItem -LiteralPath $d -Force -File -Filter $pat)}else{$fs=@(Get-ChildItem -LiteralPath $d -Force -File -Recurse -Depth 5 -Filter $pat)}}catch{PFail 4}
-        $fs=@($fs|Where-Object{$_.Name.EndsWith('.jsonl',[StringComparison]::Ordinal)}|Sort-Object @{Expression={$_.LastWriteTimeUtc};Descending=$true},@{Expression={$_.FullName}})
-        $n=0
-        foreach($f in $fs){
-        if($n -ge 50){break}
-        $id=$null;$ok=$false;$sum=''
-        if($k -ceq 'claude'){$id=$f.BaseName;if($id -cnotmatch '^[A-Za-z0-9][A-Za-z0-9-]*$'){continue};$ok=$true}
-        try{
-        $h=POpen $f.FullName;$r=New-Object IO.StreamReader($h,$u);$bytes=0
-        while($null -ne ($l=$r.ReadLine())){
-        $bytes+=$l.Length+1;if($bytes -gt 1048576){break}
-        if($k -ceq 'codex' -and -not $ok){
-        if($l.Contains('"session_meta"')){try{$m=($l|ConvertFrom-Json).payload}catch{break};$id="$($m.id)";if($id -cnotmatch '^[A-Za-z0-9][A-Za-z0-9-]*$' -or -not (PSameFolder "$($m.cwd)" $a[1])){break};$ok=$true}
-        continue}
-        $t=PSessionText $k $l
-        if($t){$sum=$t;break}
-        }
-        $r.Close()
-        }catch{}
-        if(-not $ok){continue}
-        PWrite "$id`t$(([DateTimeOffset]$f.LastWriteTimeUtc).ToUnixTimeSeconds())`t$sum`n";$n++
-        }
-        }
-        """#
 
     // MARK: - 變更頁的唯讀 git(#310)
 

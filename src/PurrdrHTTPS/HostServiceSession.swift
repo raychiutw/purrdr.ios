@@ -482,7 +482,7 @@ extension HostServiceProtocol.ServerMessage {
              .workspaceCloseResult,
              .worktreeCreateResult,
              .agentStartResult,
-             .fileUploadStartResult,
+             .fileUploadStartResult, .folderUploadStartResult, .folderUploadChunkResult, .paneReportPresenceResult,
              .fileUploadChunkResult,
              .devicesListResult,
              .devicesRevokeResult,
@@ -564,6 +564,9 @@ extension HostServiceProtocol.ServerMessage {
         case .agentStartResult(let message): message.requestId
         case .fileUploadStartResult(let message): message.requestId
         case .fileUploadChunkResult(let message): message.requestId
+        case .folderUploadStartResult(let message): message.requestId
+        case .folderUploadChunkResult(let message): message.requestId
+        case .paneReportPresenceResult(let message): message.requestId
         case .devicesListResult(let message): message.requestId
         case .devicesRevokeResult(let message): message.requestId
         case .hostServiceStatusResult(let message): message.requestId

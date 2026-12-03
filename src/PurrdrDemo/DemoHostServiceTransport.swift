@@ -33,6 +33,7 @@ actor DemoHostServiceSession: WebSocketSession {
     private var transcriptFollows: [String: Task<Void, Never>] = [:]
     private var terminals: [String: Terminal] = [:]
     private var uploads: [String: Upload] = [:]
+    private var folderUploads: [String: FolderUploadState] = [:]
     /// 開著的 Agent 請求訂閱(串流識別碼 → 轉送它的工作與在 `DemoAgentRequests` 的訂閱)。
     private var requestStreams: [String: (forwarding: Task<Void, Never>, subscription: UUID)] = [:]
     private var isClosed = false
@@ -41,6 +42,15 @@ actor DemoHostServiceSession: WebSocketSession {
     private struct Upload {
         var size: Int
         var fileExtension: String?
+        var received: Int
+    }
+
+    /// 進行中的資料夾上傳(`folder.upload.*`):size 與 received 以傳輸 bytes 計。
+    private struct FolderUploadState {
+        var folder: String
+        var name: String
+        var size: Int
+        var transferSize: Int
         var received: Int
     }
 
@@ -343,6 +353,13 @@ actor DemoHostServiceSession: WebSocketSession {
             await startUpload(request)
         case .fileUploadChunk(let request):
             await receiveUploadChunk(request)
+        case .folderUploadStart(let request):
+            await startFolderUpload(request)
+        case .folderUploadChunk(let request):
+            await receiveFolderUploadChunk(request)
+        case .paneReportPresence(let request):
+            // 純裝飾:Demo 沒有桌機側欄,收下即可。
+            await serve(request.requestId) { .paneReportPresenceResult(.init(requestId: request.requestId)) }
         default:
             replyUnsupported(requestID: Self.requestID(of: message))
         }
@@ -359,7 +376,7 @@ actor DemoHostServiceSession: WebSocketSession {
         HostServiceProtocol.Welcome(
             requestId: hello.requestId, protocolVersion: HostServiceProtocol.version, hostServiceVersion: hostServiceVersion,
             herdr: .init(version: "0.9.5", protocol: 22, capabilities: []), readOnly: false, homeDirectory: homeDirectory,
-            hostId: "demo-host", features: ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "you_should_know_actions", "agent_integration"])
+            hostId: "demo-host", features: ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "you_should_know_actions", "agent_integration", "folder_upload", "pane_presence"])
     }
 
     /// 對 `DemoHost` 的 herdr 通道送一個請求，結果交給 `makeReply`;herdr 回錯誤時照實轉成協定錯誤。
@@ -764,6 +781,45 @@ actor DemoHostServiceSession: WebSocketSession {
             let uploadID = "demo-upload-\(await host.protocolState.uploads)"
             uploads[uploadID] = Upload(size: request.size, fileExtension: request.extension, received: 0)
             return .fileUploadStartResult(.init(requestId: request.requestId, uploadId: uploadID))
+        }
+    }
+
+    private func startFolderUpload(_ request: HostServiceProtocol.FolderUploadStart) async {
+        await serve(request.requestId) {
+            guard await host.directoryItems(at: request.folder) != nil else {
+                return .errorMessage(.init(requestId: request.requestId, code: .directoryNotFound, message: "directory not found"))
+            }
+            guard request.size <= HostServiceProtocol.maximumFileSize else {
+                return .errorMessage(.init(requestId: request.requestId, code: .uploadTooLarge, message: "too large"))
+            }
+            guard folderUploads.count < 8 else {
+                return .errorMessage(.init(requestId: request.requestId, code: .invalidMessage, message: "too many uploads"))
+            }
+            await host.updateProtocolState { $0.uploads += 1 }
+            let uploadID = "demo-folder-upload-\(await host.protocolState.uploads)"
+            folderUploads[uploadID] = FolderUploadState(
+                folder: request.folder, name: request.name, size: request.size, transferSize: request.transferSize ?? request.size, received: 0)
+            return .folderUploadStartResult(.init(requestId: request.requestId, uploadId: uploadID))
+        }
+    }
+
+    private func receiveFolderUploadChunk(_ request: HostServiceProtocol.FolderUploadChunk) async {
+        await serve(request.requestId) {
+            guard var upload = folderUploads[request.uploadId], upload.received == request.offset,
+                  let chunk = Data(base64Encoded: request.bytes) else {
+                return .errorMessage(.init(requestId: request.requestId, code: .invalidMessage, message: "invalid upload chunk"))
+            }
+            upload.received += chunk.count
+            folderUploads[request.uploadId] = upload
+            guard upload.received == upload.transferSize else {
+                return .folderUploadChunkResult(.init(requestId: request.requestId, uploadId: request.uploadId, received: upload.received))
+            }
+            folderUploads[request.uploadId] = nil
+            guard let outcome = await host.recordFolderUpload(folder: upload.folder, name: upload.name, size: upload.size) else {
+                return .errorMessage(.init(requestId: request.requestId, code: .directoryNotFound, message: "directory not found"))
+            }
+            return .folderUploadChunkResult(.init(
+                requestId: request.requestId, uploadId: request.uploadId, received: upload.received, path: outcome.path, renamed: outcome.renamed))
         }
     }
 

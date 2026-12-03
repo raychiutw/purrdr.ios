@@ -1,7 +1,8 @@
 import Foundation
 import PurrdrCore
 
-/// 儲存主機前的連線測試：主機 OS → 安裝的 herdr 版本 → herdr server ping → snapshot → agent 整合(行為規格 F1.2)。
+/// 儲存主機前的連線測試(只經 SSH,#783):主機 OS → 安裝的 herdr 版本(行為規格 F1.2)。
+/// herdr server 與 Agent 列表不再經 SSH 的 herdr bridge 讀,由主機服務回報。
 public struct HostProbe: Sendable {
     private let channel: any HostChannel
     private let herdr: HerdrInstallation
@@ -27,21 +28,8 @@ public struct HostProbe: Sendable {
         guard version.exitCode == 0, let installed = HerdrVersion(version.stdoutText) else { throw HostProbeError.notHerdr }
         guard installed >= .minimumSupported else { throw HostProbeError.herdrOutdated(installed) }
 
-        let client = HerdrClient(channel: channel, herdr: herdr)
-        do {
-            let serverText = try await client.ping()
-            guard let server = HerdrVersion(serverText), server >= .minimumSupported else {
-                throw HostProbeError.herdrOutdated(HerdrVersion(serverText) ?? installed)
-            }
-            let snapshot = try await client.snapshot()
-            let integrations = try await client.integrations().filter(\.available)
-            return HostProbeReport(
-                operatingSystem: operatingSystem, herdrVersion: server, agentCount: snapshot.agents.count, integrations: integrations)
-        } catch HerdrError.herdr(code: "server_not_running", _) {
-            throw HostProbeError.serverNotRunning
-        } catch HerdrError.herdr(_, let message) {
-            throw HostProbeError.herdr(WindowsErrorText.readable(message))
-        }
+        // 其餘(herdr server 在不在跑、Agent 列表)等主機服務裝好後由主機服務回報(#783);這裡只做 SSH 才做得到的檢查。
+        return HostProbeReport(operatingSystem: operatingSystem, herdrVersion: installed)
     }
 
     /// 更新 herdr(使用者確認後才呼叫)。

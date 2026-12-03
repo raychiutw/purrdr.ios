@@ -1,5 +1,4 @@
 import Foundation
-import PurrdrCore
 
 /// 每個操作都以 `error` 失敗的主機連線(仿「權杖被撤銷」「主機服務太舊」「唯讀裝置」這類整條連線被拒的情境);
 /// 唯讀照 `readOnly` 回報。只需要改部分操作的測試用 `ForwardingHostConnection` 包住它再覆寫。

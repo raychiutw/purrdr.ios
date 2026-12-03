@@ -119,19 +119,8 @@ enum WindowsCommand {
         }
         if command == CodexPlanUsageHost.command { return try inline(codexAppServer) }
         if let script = transcript(command) { return viaStdin(script) }
-        if let script = hostFiles(command) ?? gitChanges(command) ?? sessionHistory(command) { return viaStdin(script) }
-        if let upload = HostUploadCommand.parse(command) {
-            return try inline(WindowsScripts.upload(WindowsScripts.hostUpload, arguments: [upload.name.value, String(upload.size)]))
-        }
-        if let upload = HostFolderCommand.parseUpload(command) {
-            return try inline(WindowsScripts.upload(WindowsScripts.folderUpload, arguments: [
-                upload.folder, upload.name, String(upload.originalSize), upload.encoding.rawValue, String(upload.transferSize),
-            ]))
-        }
+        if let script = hostFiles(command) ?? gitChanges(command) { return viaStdin(script) }
         if let script = AuthorizedKeyInstaller.administratorScript(for: command) { return try inline(script) }
-        if let path = SSHNewChatFolders.requestedPath(in: command) {
-            return viaStdin(WindowsScripts.folders(WindowsScripts.newChatFolders, arguments: [path]))
-        }
         throw WindowsCommandError.unsupported(command)
     }
 
@@ -192,12 +181,6 @@ enum WindowsCommand {
     static func gitChanges(_ command: String) -> String? {
         guard let request = GitChangesCommand.arguments(in: command) else { return nil }
         return WindowsScripts.hostFiles(WindowsScripts.gitChanges, arguments: request)
-    }
-
-    /// 過去的 session 清單(`SessionHistoryCommand`,#535)→ PowerShell 版。
-    static func sessionHistory(_ command: String) -> String? {
-        guard let arguments = SessionHistoryCommand.arguments(in: command) else { return nil }
-        return WindowsScripts.transcript(WindowsScripts.sessionHistory, arguments: arguments)
     }
 
     /// `HostFileScript.follow` → PowerShell 版長駐讀取(#203)。參數：閒置與總長秒數。

@@ -682,7 +682,7 @@ public final class ConversationModel {
     @ObservationIgnored private var lastPolledStatus: AgentStatus?
     /// 卡片在 body 中取用時才建立，所以不參與觀察(避免在畫面更新中改變被觀察的狀態)。
     @ObservationIgnored private var workflowModels: [String: WorkflowModel] = [:]
-    @ObservationIgnored private var lastPresenceSeq: UInt64 = 0
+    @ObservationIgnored private var presenceSequence = PresenceSequence()
 
     // MARK: 離開期間摘要(#308)
 
@@ -1322,8 +1322,7 @@ public final class ConversationModel {
         while !Task.isCancelled {
             let nowMillis = UInt64(max(0, clock.now().timeIntervalSince1970 * 1000))
             // herdr 忽略不大於上次的 seq(即使過了 TTL):以時鐘起算並保持單調(R-H22)。
-            let seq = max(lastPresenceSeq + 1, nowMillis)
-            lastPresenceSeq = seq
+            let seq = presenceSequence.next(nowMilliseconds: nowMillis)
             let model = metadata.model.map(TranscriptMetadata.displayName(ofModel:))
             try? await client.reportPresence(paneID: paneID, model: model, seq: seq)
             do {
@@ -2429,7 +2428,7 @@ extension ConversationModel {
         case .segments: _ = feed.segments
         case .waitingSince: _ = waitingSince
         case .lastPolledStatus: _ = lastPolledStatus
-        case .lastPresenceSeq: _ = lastPresenceSeq
+        case .lastPresenceSeq: _ = presenceSequence
         case .awayLatch: _ = awayLatch
         case .backgroundedAt: _ = backgroundedAt
         case .generation: _ = feed.generation
@@ -2446,7 +2445,7 @@ extension ConversationModel {
         case .olderMessages, .segments, .generation, .dialect: feed.touchForTesting(field, message: message)
         case .waitingSince: waitingSince = now
         case .lastPolledStatus: lastPolledStatus = .working
-        case .lastPresenceSeq: lastPresenceSeq += 1
+        case .lastPresenceSeq: _ = presenceSequence.next(nowMilliseconds: 0)
         case .awayLatch: awayLatch = (now, now)
         case .backgroundedAt: backgroundedAt = now
         case .panelWatchUntil: panelWatchUntil = now

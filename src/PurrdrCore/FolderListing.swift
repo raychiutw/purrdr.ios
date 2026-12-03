@@ -74,11 +74,11 @@ public enum HostFolderError: Error, Equatable {
     case invalidName
     /// 超過每檔上限(`HostFolders.maximumUploadSize`)。
     case tooLarge
-    /// 這個資料夾已有同名項目:永不覆寫。
-    case alreadyExists
-    /// 連線在上傳途中斷了(或主機上的程序被訊號結束):主機上不會留下這個檔案。
+    /// 主機不讓 Purrdr 把檔案存進這個資料夾(系統資料夾、登入時會執行的位置等),或這個檔名不能用。
+    case notAllowed
+    /// 連線在上傳途中斷了:主機上不會留下這個檔案。
     case interrupted
-    case failed(exitCode: Int32, message: String)
+    case failed(message: String)
     /// 主機回傳的路徑不是絕對路徑或不以 `/<檔名>` 結尾。
     case unexpectedPath(String)
     case deadlineExceeded

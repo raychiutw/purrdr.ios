@@ -141,7 +141,7 @@ enum UITestingEnvironment {
                 credentials: credentials,
                 // HTTPS 主機:配對不連網路,連線是 Demo 主機。`-demoOutdatedHostService`:主機服務是舊版(更新提示,#198)。
                 hostService: .uiTesting(
-                    channel: demo,
+                    channel: demo, base: HTTPSHostConnection(transport: DemoHostServiceTransport(host: demo), deviceToken: { "demo-device-token" }),
                     hostServiceVersion: configuration.hostServiceIsOutdated ? "0.0.1" : FixedHostServiceReleases.uiTestingLatestVersion,
                     pairedHosts: seeded.contains(.pairedHTTPS) ? [pairedHTTPSHost.id] : [],
                     // 檔案頁與資料夾瀏覽的內容來自 Demo 的主機服務(#783)。
