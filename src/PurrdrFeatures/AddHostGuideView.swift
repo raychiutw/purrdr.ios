@@ -136,6 +136,7 @@ struct AddHostGuideView: View {
             if step == .test, model.phase == .editing, !model.awaitsTestConfirmation { await model.testConnection() }
             if step == .keySetup { await model.loadDeviceKey() }
             if step == .finished { await model.loadNotificationOffer() }
+            if step == .agentIntegration { await model.loadAgentIntegration() }
         }
         .sheet(isPresented: $scanning) {
             PairingCodeScannerView(source: scanSource) { model.applyScannedCode($0) }
@@ -229,6 +230,7 @@ struct AddHostGuideView: View {
         case .details: "text.cursor"
         case .test: "antenna.radiowaves.left.and.right"
         case .hostService: "arrow.down.circle"
+        case .agentIntegration: "wrench.and.screwdriver"
         case .finished: "checkmark.circle.fill"
         }
     }
@@ -249,7 +251,17 @@ struct AddHostGuideView: View {
         case .keySetup: "Let this device in"
         case .test: testTitle
         case .hostService: "Set Up This Host"
+        case .agentIntegration: integrationTitle
         case .finished: "You’re connected"
+        }
+    }
+
+    /// 「要現在安裝 Claude Code 整合嗎?」:只有一個 Agent 時點名,多個就說「你的 Agent」。
+    private var integrationTitle: LocalizedStringKey {
+        if model.integrationAgents.count == 1, let agent = model.integrationAgents.first {
+            "Set up \(AgentIntegrationConsentSheet.name(of: agent)) now?"
+        } else {
+            "Set up your agents now?"
         }
     }
 
@@ -268,6 +280,7 @@ struct AddHostGuideView: View {
         case .system: "Pick the host your agents run on."
         case .sshMethod where model.system == .windows: "It’s built into Windows. You only need to turn it on."
         case .finished: "\(model.savedHost?.name ?? "") was added."
+        case .agentIntegration: "Then their chats show up in Purrdr. You can also do this later."
         default: nil
         }
     }
@@ -304,8 +317,31 @@ struct AddHostGuideView: View {
             testContent
         case .finished:
             finishedContent
+        case .agentIntegration:
+            integrationContent
         case .kind, .system, .sshMethod, .location, .login, .hostService:
             EmptyView()
+        }
+    }
+
+    /// Agent 整合那一頁(#828 動線 A):每個已啟用而沒裝好的 Agent 一列,按「Set Up」就地安裝;每台主機同意一次。
+    @ViewBuilder
+    private var integrationContent: some View {
+        if let integration = model.agentIntegration, model.integrationChecked {
+            VStack(spacing: 12) {
+                ForEach(model.integrationAgents, id: \.self) { agent in
+                    AgentIntegrationRow(
+                        agentName: AgentIntegrationConsentSheet.name(of: agent), status: integration.status(for: agent),
+                        canInstall: integration.canInstall, install: { Task { await integration.requestInstall(agent) } }, agent: agent)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(14)
+                        .background(.fill.quaternary, in: .rect(cornerRadius: 16))
+                }
+            }
+            .agentIntegrationConsent(integration)
+        } else {
+            ProgressView()
+                .accessibilityIdentifier("guide.integration.checking")
         }
     }
 
@@ -748,6 +784,12 @@ struct AddHostGuideView: View {
             testPanel
         case .hostService:
             EmptyView()
+        case .agentIntegration:
+            if model.integrationChecked {
+                primary(
+                    model.hasPendingIntegration ? "Not Now" : "Continue", id: "guide.integration.continue", enabled: true
+                ) { model.finishAgentIntegration() }
+            }
         case .finished:
             primary("Done", id: "guide.done", enabled: true) {
                 if let host = model.savedHost { onSaved(host) }

@@ -106,6 +106,7 @@ extension LaunchConfiguration.DemoScenario {
         case .tailscaleCheck: .tailscaleCheck(completesAfter: nil)
         case .transcriptPending: .transcriptPending
         case .usageReadDelayed: .usageReadDelayed
+        case .agentIntegration: .agentIntegration
         case .largeOutputOnPrompt: .largeOutputOnPrompt
         case .toolBurst: .toolBurst(after: .seconds(10))
         case .agentFiles: .agentFiles

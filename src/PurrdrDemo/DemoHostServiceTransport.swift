@@ -264,6 +264,40 @@ actor DemoHostServiceSession: WebSocketSession {
                 await host.updateProtocolState { $0.codexLauncherInstalled = false }
                 return .codexLauncherRemoveResult(.init(requestId: request.requestId, installed: false, supported: true))
             }
+        case .agentIntegrationStatus(let request):
+            await serve(request.requestId) {
+                let missing = await host.protocolState.agentIntegrationMissing
+                let byPurrdr = await host.protocolState.agentIntegrationInstalledByPurrdr
+                let entries = ["claude", "codex"].map { Self.integration($0, missing: missing, byPurrdr: byPurrdr) }
+                return .agentIntegrationStatusResult(.init(requestId: request.requestId, integrations: entries))
+            }
+        case .agentIntegrationInstall(let request):
+            await serve(request.requestId) {
+                await host.updateProtocolState {
+                    $0.agentIntegrationMissing.remove(request.agent)
+                    $0.agentIntegrationInstalledByPurrdr.insert(request.agent)
+                }
+                let state = await host.protocolState
+                return .agentIntegrationInstallResult(.init(
+                    requestId: request.requestId,
+                    integration: Self.integration(request.agent, missing: state.agentIntegrationMissing, byPurrdr: state.agentIntegrationInstalledByPurrdr),
+                    restartRequired: true))
+            }
+        case .agentIntegrationRestore(let request):
+            await serve(request.requestId) {
+                let before = await host.protocolState
+                let wasByPurrdr = before.agentIntegrationInstalledByPurrdr.contains(request.agent)
+                if wasByPurrdr {
+                    await host.updateProtocolState {
+                        $0.agentIntegrationMissing.insert(request.agent)
+                        $0.agentIntegrationInstalledByPurrdr.remove(request.agent)
+                    }
+                }
+                let state = await host.protocolState
+                return .agentIntegrationRestoreResult(.init(
+                    requestId: request.requestId, restored: wasByPurrdr, reason: wasByPurrdr ? nil : .notInstalledByPurrdr,
+                    integration: Self.integration(request.agent, missing: state.agentIntegrationMissing, byPurrdr: state.agentIntegrationInstalledByPurrdr)))
+            }
         case .agentRequestsSubscribe(let request):
             await subscribeToRequests(request)
         case .agentRequestsUnsubscribe(let request):
@@ -314,11 +348,18 @@ actor DemoHostServiceSession: WebSocketSession {
         }
     }
 
+    private static func integration(_ agent: String, missing: Set<String>, byPurrdr: Set<String>) -> HostServiceProtocol.AgentIntegration {
+        let isMissing = missing.contains(agent)
+        return HostServiceProtocol.AgentIntegration(
+            agent: agent, state: isMissing ? .notInstalled : .current, version: isMissing ? nil : 2, latestVersion: isMissing ? nil : 2,
+            installedByPurrdr: byPurrdr.contains(agent))
+    }
+
     private static func welcome(for hello: HostServiceProtocol.Hello) -> HostServiceProtocol.Welcome {
         HostServiceProtocol.Welcome(
             requestId: hello.requestId, protocolVersion: HostServiceProtocol.version, hostServiceVersion: hostServiceVersion,
             herdr: .init(version: "0.9.5", protocol: 22, capabilities: []), readOnly: false, homeDirectory: homeDirectory,
-            hostId: "demo-host", features: ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "you_should_know_actions"])
+            hostId: "demo-host", features: ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "you_should_know_actions", "agent_integration"])
     }
 
     /// 對 `DemoHost` 的 herdr 通道送一個請求，結果交給 `makeReply`;herdr 回錯誤時照實轉成協定錯誤。

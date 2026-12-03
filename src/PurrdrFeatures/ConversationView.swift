@@ -426,6 +426,15 @@ public struct ConversationView: View {
                     Text("This chat can’t be shown yet. Update this agent’s herdr integration on the host, then open the chat again.")
                 }
             }
+        case .needsIntegration:
+            // Agent 整合還沒裝好(#828):inline 卡片說明、提供安裝,取代空等。同意畫面接在卡片上。
+            AgentIntegrationCard(
+                agentName: model.agentName, status: model.integrationStatus ?? .needsInstall,
+                canInstall: model.agentIntegration?.canInstall ?? false,
+                install: { Task { await model.installIntegration() } }
+            )
+            .padding(.horizontal, 16)
+            .agentIntegrationConsent(model.agentIntegration)
         case .unsupported:
             ContentUnavailableView {
                 Label("Chat History Isn’t Available", systemImage: "terminal")

@@ -304,6 +304,31 @@ struct DemoHostServiceTransportTests {
         #expect(elapsed >= .seconds(5))
     }
 
+    @Test("Agent 整合:標準情境都已安裝;整合情境 Claude 沒裝,快照沒有它的 session,安裝後變最新但 session 仍要重開才有")
+    func agentIntegrationScenario() async throws {
+        let standard = HostServiceAgentIntegration(connection: makeConnection())
+        #expect(try await standard.status().allSatisfy { $0.state == .current })
+
+        let connection = makeConnection(host: DemoHost(scenario: .agentIntegration))
+        let integration = HostServiceAgentIntegration(connection: connection)
+        #expect(try await integration.status().first { $0.agent == .claude }?.state == .notInstalled)
+        let before = try await connection.readSnapshot()
+        #expect(before.agents.first { $0.paneID == "w2:p1" }?.transcriptTarget == nil)
+        #expect(before.agents.first { $0.paneID == "w1:p1" }?.transcriptTarget != nil)
+
+        let outcome = try await integration.install(.claude)
+
+        #expect(outcome.entry.state == .current)
+        #expect(outcome.restartRequired)
+        #expect(try await integration.status().first { $0.agent == .claude }?.state == .current)
+        let after = try await connection.readSnapshot()
+        #expect(after.agents.first { $0.paneID == "w2:p1" }?.transcriptTarget == nil, "Agent 還在跑,要重開才有 session")
+
+        #expect(try await integration.restore(.claude))
+        #expect(try await integration.status().first { $0.agent == .claude }?.state == .notInstalled)
+        #expect(try await integration.restore(.codex) == false, "不是 Purrdr 裝的不還原")
+    }
+
     @Test("上傳經協定:分塊送完回上傳資料夾裡的路徑")
     func uploadOverProtocol() async throws {
         let connection = makeConnection()

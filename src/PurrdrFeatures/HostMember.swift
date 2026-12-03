@@ -29,6 +29,8 @@ struct HostMemberEnvironment {
     var usageDisplay = UsageDisplaySetting()
     var hostConsent: any HostWriteConsentStore = InMemoryHostWriteConsentStore()
     var agentHostServices = AgentHostServices()
+    /// 各主機的 Agent 整合同意與「之後再說」(#828)。
+    var agentIntegrationConsent: any AgentIntegrationConsentStoring = InMemoryAgentIntegrationConsent()
 
     /// 沒有接上主機清單的成員(測試只看能力組時用):名冊是空的,畫面 model 工廠回傳的內容沒有意義。
     static var inert: HostMemberEnvironment {
@@ -87,6 +89,8 @@ package final class HostMember {
     var offersMachineSettings: Bool { capabilities.machineSettings.value != nil }
     /// 主機頁的 Codex 啟動器(#274):每台主機一份,成員重建(主機設定改了、刪除)時一起丟掉。
     var codexLauncher: CodexLauncherModel?
+    /// 這台主機的 Agent 整合(#828):設定頁、新增聊天、聊天卡片共用一份,成員重建時一起丟掉。
+    var agentIntegration: AgentIntegrationModel?
 
     /// 成員只依能力組建立畫面 model(#563):不看連線方式。
     init(
