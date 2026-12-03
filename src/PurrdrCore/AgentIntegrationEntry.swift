@@ -62,6 +62,27 @@ public enum AgentIntegrationCatalog {
 
     public static func isInstallable(_ agent: AgentID) -> Bool { installable.contains(agent) }
 
+    /// 安裝會動到的檔案(照 purrdr.host 對 herdr 0.9.5 的實測;路徑在家目錄底下,Windows 也是)。同意畫面照實列出。
+    public struct TouchedFile: Sendable, Equatable {
+        public var path: String
+        /// 新增的檔案;否則是在既有檔案加一筆(使用者原有的內容原樣保留)。
+        public var isNew: Bool
+    }
+
+    public static func touchedFiles(for agent: AgentID) -> [TouchedFile] {
+        func new(_ path: String) -> TouchedFile { TouchedFile(path: path, isNew: true) }
+        func edit(_ path: String) -> TouchedFile { TouchedFile(path: path, isNew: false) }
+        return switch agent {
+        case .claude: [new("~/.claude/hooks/herdr-agent-state.sh"), edit("~/.claude/settings.json")]
+        case .codex: [new("~/.codex/herdr-agent-state.sh"), new("~/.codex/hooks.json"), edit("~/.codex/config.toml")]
+        case .grok: [new("~/.grok/hooks/herdr-agent-state.sh"), new("~/.grok/hooks/herdr.json")]
+        case .agy: [new("~/.gemini/config/hooks/herdr-agent-state.sh"), new("~/.gemini/config/hooks.json")]
+        case .pi: [new("~/.pi/agent/extensions/herdr-agent-state.ts")]
+        case .omp: [new("~/.omp/agent/extensions/herdr-omp-agent-state.ts")]
+        default: []
+        }
+    }
+
     /// 可直接拷貝到主機上執行的手動指令(安裝失敗時的退路)。
     public static func manualCommand(for agent: AgentID) -> String {
         "herdr integration install \(agent.canonicalName)"
