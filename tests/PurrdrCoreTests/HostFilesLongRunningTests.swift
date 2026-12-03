@@ -96,27 +96,6 @@ struct HostFilesLongRunningTests {
         #expect(await host.executions.map(\.command) == [HostFileScript.follow(), oneShot, oneShot])
     }
 
-    @Test("主題與註記共用同一條長駐通道")
-    func themeAndNotesShareOneChannel() async throws {
-        let host = await Self.followingHost()
-        let files = HostFiles.longRunning(channel: host)
-        let store: HostPath = ".claude/plugins/store/cc-plugin-you-should-know_builtin-0123456789ab.json"
-        let theme = Task { try await HostThemeHost(channel: host, files: files).readTheme(ifChangedFrom: HostFileVersion(checksum: "11:5")) }
-        try #require(await host.waitForStdin(ofExecution: 0) { $0.stdinText.components(separatedBy: "\n").count == 2 })
-        await host.send(stdout: Self.reply("unchanged 0\nunchanged 1\n"), toExecution: 0)
-        #expect(try await theme.value == .unchanged)
-
-        let notes = Task { try await YouShouldKnowHost(channel: host, files: files).read(store, ifChangedFrom: HostFileVersion(checksum: "33:7")) }
-        try #require(await host.waitForStdin(ofExecution: 0) { $0.stdinText.hasSuffix("\n\(store.relative) 33:7\n") })
-        await host.send(stdout: Self.reply("unchanged 0\n"), toExecution: 0)
-
-        guard case .unchanged = try await notes.value else {
-            Issue.record("註記應該是 unchanged")
-            return
-        }
-        #expect(await host.executions.count == 1)
-    }
-
     @Test("Windows 主機：stub 與 PowerShell 腳本只送一次、不送 EOF,之後同一個 stdin 只送請求行")
     func windowsUploadsScriptOnce() async throws {
         let host = await Self.followingHost(command: WindowsHostScriptsTests.stub)

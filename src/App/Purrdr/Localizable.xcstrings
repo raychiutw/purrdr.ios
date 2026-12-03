@@ -14218,17 +14218,6 @@
         }
       }
     },
-    "The notes file on this host is too large, so Purrdr won’t change it." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台主機上的註記檔太大,Purrdr 不會修改。"
-          }
-        }
-      }
-    },
     "The other member" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15880,13 +15869,13 @@
         }
       }
     },
-    "To mark notes, Purrdr updates Claude Code’s notes on this host, as %@. You can undo Purrdr’s changes in Settings." : {
+    "To mark notes, Purrdr updates Claude Code’s notes on this host. You can undo Purrdr’s changes in Settings." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "為了標記註記，Purrdr 會以 %@ 更新這台主機上 Claude Code 的註記。可以在設定中復原 Purrdr 的變更。"
+            "value" : "為了標記註記，Purrdr 會更新這台主機上 Claude Code 的註記。可以在設定中復原 Purrdr 的變更。"
           }
         }
       }

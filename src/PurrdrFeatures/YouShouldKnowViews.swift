@@ -21,19 +21,22 @@ struct YouShouldKnowNoteView: View {
                 }
                 .foregroundStyle(.secondaryText)
                 Spacer(minLength: 0)
-                Button { Task { await model.perform(.dismiss, on: note) } } label: {
-                    Image(systemName: "xmark")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.secondaryText)
-                        .frame(width: 44, height: 44)
-                        .contentShape(.rect)
+                // 主機服務沒有「只略過」的訊息(只有「早就知道」會改 store):不支援就不顯示。
+                if model.canPerform(.dismiss) {
+                    Button { Task { await model.perform(.dismiss, on: note) } } label: {
+                        Image(systemName: "xmark")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.secondaryText)
+                            .frame(width: 44, height: 44)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(model.isWorking)
+                    .accessibilityLabel(Text("Dismiss"))
+                    .accessibilityIdentifier("youShouldKnow.dismiss")
+                    .padding(.vertical, -12)
+                    .padding(.trailing, -12)
                 }
-                .buttonStyle(.borderless)
-                .disabled(model.isWorking)
-                .accessibilityLabel(Text("Dismiss"))
-                .accessibilityIdentifier("youShouldKnow.dismiss")
-                .padding(.vertical, -12)
-                .padding(.trailing, -12)
             }
             Text(verbatim: note.line)
                 .font(.subheadline)
@@ -73,9 +76,12 @@ struct YouShouldKnowNoteView: View {
         .youShouldKnowConsent(model)
     }
 
+    /// 「深入了解」要主機能把 view 換成「已解釋」;沒有就只剩「早就知道」。
+    private var offersLearnMore: Bool { note.canLearnMore && model.canPerform(.learnMore) }
+
     @ViewBuilder
     private var actions: some View {
-        if note.canLearnMore {
+        if offersLearnMore {
             learnMore
         }
         knewIt
@@ -85,12 +91,12 @@ struct YouShouldKnowNoteView: View {
     /// 放不下一列時留在外面的動作。
     @ViewBuilder
     private var primaryAction: some View {
-        if note.canLearnMore { learnMore } else { knewIt }
+        if offersLearnMore { learnMore } else { knewIt }
     }
 
     @ViewBuilder
     private var secondaryActions: some View {
-        if note.canLearnMore {
+        if offersLearnMore {
             knewIt
         }
         discuss
@@ -157,7 +163,7 @@ extension View {
             Button("Allow") { Task { await model.confirmConsent() } }
                 .accessibilityIdentifier("youShouldKnow.allow")
         } message: {
-            Text("To mark notes, Purrdr updates Claude Code’s notes on this host, as \(model.pendingConsent?.user ?? ""). You can undo Purrdr’s changes in Settings.")
+            Text("To mark notes, Purrdr updates Claude Code’s notes on this host. You can undo Purrdr’s changes in Settings.")
         }
     }
 }

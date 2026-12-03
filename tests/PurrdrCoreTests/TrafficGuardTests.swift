@@ -68,12 +68,9 @@ struct TrafficGuardTests {
         "w1:pB": ".claude/projects/-Users-demo-Projects-recipe-box/00000000-0000-0000-0000-000000000003.jsonl",
     ].merging(extraAgents.mapValues { ".claude/projects/-Users-demo-Projects-recipe-box/\($0).jsonl" }) { first, _ in first }
 
-    /// 主題、註記的主機檔案(都已同意)。
+    /// 主題的主機檔案(已同意;註記經主機服務,不在這條 SSH 流量裡,#783)。
     static func writeHostFiles(to shell: SimulatedHostFiles) {
         shell.write(Data("[theme]\nname = \"dracula\"\n".utf8), to: HostThemeHost.configPath.relative)
-        shell.write(
-            Data(#"{"sessions":[{"id":"1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed","view":{"kind":"offer","line":"Tests run in parallel","shownAt":1}}],"known":[]}"#.utf8),
-            to: YouShouldKnowHost.storeDirectory.relative + "/cc-plugin-you-should-know_builtin-0123456789ab.json")
     }
 
     /// keepalive 照 `SSHHostChannel` 的規則估算：每 `interval` 一輪，這一輪間隔內收過主機資料就跳過，否則送一次。
@@ -106,15 +103,13 @@ struct TrafficGuardTests {
             knownSessionID: nil, cache: InMemoryConversationCache(), clock: ConversationClock(now: clock.now), updates: updates,
             sleep: clock.sleep)
         let consent = InMemoryHostWriteConsentStore()
-        for feature in [HostThemeHost.feature.id, YouShouldKnowFeature.id] { consent.grant(feature, host: "mac") }
+        consent.grant(HostThemeHost.feature.id, host: "mac")
         // 主題與註記共用每台主機一條長駐讀取(#203,同 `HostMember`)。
         let files = HostFiles.longRunning(channel: host)
         let theme = HostThemeModel(host: HostThemeHost(channel: host, files: files), hostID: "mac", consent: consent, sleep: clock.sleep)
-        let notes = YouShouldKnowModel(host: YouShouldKnowHost(channel: host, files: files), hostID: "mac", consent: consent, sleep: clock.sleep)
-        // 列表、聊天、主題各一個視窗;註記由列表與聊天輸入列共用。
+        // 列表、聊天、主題各一個視窗。
         let viewers = [
             Task { await list.liveUpdates.attach() }, Task { await chat.run(sleep: clock.sleep) }, Task { await theme.liveUpdates.attach() },
-            Task { await notes.liveUpdates.attach() }, Task { await notes.liveUpdates.attach() },
         ]
         defer { viewers.forEach { $0.cancel() } }
         let settle = {
@@ -175,10 +170,9 @@ struct TrafficGuardTests {
         #expect(counts["transcript.previews", default: 0] <= Self.sshCaps.previews, "預覽")
         #expect(bytesByKind["transcript.previews", default: 0] <= Self.sshPreviewBytes, "預覽位元組：帶已知版本，沒變不傳檔尾")
         #expect(counts["transcript.catchUp", default: 0] + counts["transcript.tail", default: 0] <= 2, "尾端由追蹤送來，不另外輪詢")
-        #expect(counts["hostFiles.theme", default: 0] + counts["hostFiles.notes", default: 0] == 0, "主題與註記不再每次開一次性通道")
+        #expect(counts["hostFiles.theme", default: 0] == 0, "主題不再每次開一次性通道")
         #expect(counts["hostFiles.follow", default: 0] <= Self.sshCaps.hostFileChannels, "主機檔案：長駐通道")
         #expect(hostFileRounds["hostFiles.theme"]?.count ?? 0 <= Self.sshCaps.theme, "主題")
-        #expect((hostFileRounds["hostFiles.notes"]?.count ?? 0) + counts["hostFiles.notes.locate", default: 0] <= Self.sshCaps.notes, "註記")
         #expect(bytesByKind["hostFiles.follow", default: 0] <= Self.sshCaps.hostFileBytes, "主機檔案位元組")
         #expect(keepalives <= Self.sshCaps.keepalives, "keepalive")
         #expect(counts["transcript.locate", default: 0] + counts["transcript.open", default: 0] <= Self.sshCaps.locates, "定位：只有開聊天 1(定期更新預覽不另外問大小)")
@@ -202,9 +196,7 @@ struct TrafficGuardTests {
         previews: 180,
         // 實測 361:每 10 秒 360(長駐通道上的請求數)。
         theme: 470,
-        // 實測 362:每 10 秒 360(列表與輸入列共用一份)+ 每 10 分鐘重新定位(一次性指令)。
-        notes: 480,
-        // 主題與註記共用的長駐讀取通道(#203);腳本用真實時間，模擬的一小時跑不到時限，實測 1。
+        // 主題的長駐讀取通道(#203,註記改走主機服務,#783);腳本用真實時間，模擬的一小時跑不到時限，實測 1。
         hostFileChannels: 3,
         // 實測 157,772 B:722 輪，每輪請求行與回應約 135 B 加開銷 80 B。改回一次性讀取時實測 2,096,077 B(每次約 2.9 KB)。
         hostFileBytes: 205_000,

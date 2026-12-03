@@ -604,6 +604,9 @@ public final class HostsModel {
     /// 主機清單讀過了(畫面在這之前顯示系統進度指示,不顯示「沒有主機」的空狀態,#590)。
     public private(set) var isLoaded = false
 
+    /// 載入時替還沒有 Agent 設定的主機背景補初始化(#477)。測試要自己呼叫 `initializeAgentSettings` 時關掉,免得與它搶先寫入。
+    package var migratesAgentSettingsOnLoad = true
+
     /// 從儲存讀主機清單，選回上次選取的主機。
     public func load() {
         finishLoad(Result { try sortedHosts() })
@@ -636,7 +639,7 @@ public final class HostsModel {
         // 存的目前主機已不在列表上(刪除或同步移除)就維持所有主機。
         if let stored = currentHostStore.load(), agentList.hostLabel(of: stored) != nil { agentList.currentHost = stored }
         // 舊版 app 存的主機還沒有 Agent 設定:連得上時補初始化(#477)。
-        for host in hosts where host.enabledAgents == nil {
+        for host in hosts where host.enabledAgents == nil && migratesAgentSettingsOnLoad {
             Task { await initializeAgentSettings(for: host.id, isNewHost: false) }
         }
         isLoaded = true
@@ -669,17 +672,7 @@ public final class HostsModel {
         members[.host(host.id)] = nil
         select(.host(host.id))
         // 新增主機:偵測有哪些 Agent 並預先打開(#477);改設定的既有主機沒設定過才補初始化。
-        Task { await initializeAgentSettingsWhenReachable(for: host.id, isNewHost: isNewHost) }
-    }
-
-    /// HTTPS 主機要等列表讀到快照才偵測得到:每秒再試,最多 10 次;其他主機只試一次。
-    package func initializeAgentSettingsWhenReachable(for id: UUID, isNewHost: Bool) async {
-        let attempts = hosts.first { $0.id == id }.map { adapter(for: $0).traits.agentDetection.attempts } ?? 1
-        for attempt in 0..<attempts {
-            if attempt > 0 { try? await sleep(.seconds(1)) }
-            await initializeAgentSettings(for: id, isNewHost: isNewHost)
-            if hosts.first(where: { $0.id == id })?.enabledAgents != nil { return }
-        }
+        Task { await initializeAgentSettings(for: host.id, isNewHost: isNewHost) }
     }
 
     // MARK: - 主機的 Agent 設定(#477)
@@ -709,9 +702,6 @@ public final class HostsModel {
             // 偵測期間使用者可能已經手動設定過。
             hosts.first(where: { $0.id == id })?.enabledAgents == nil
         else { return }
-        // HTTPS 只看得到「當下有在跑的 Agent」:一個都沒看到不代表沒裝,不寫入空集合(否則新增聊天選單會全空),
-        // 維持還沒設定、沿用預設,稍後再偵測。
-        if case .snapshot = adapter(for: host).traits.agentDetection, detected.intersection(HostAgentSettings.configurable).isEmpty { return }
         setEnabledAgents(isNewHost ? HostAgentSettings.initial(detected: detected) : HostAgentSettings.migrated(detected: detected), for: id)
     }
 
@@ -1130,7 +1120,7 @@ public final class HostsModel {
             members[host].map { member in
                 MergedAgentListModel.Source(
                     host: host, name: name(of: host), icon: icon(of: host), list: member.list, actions: member.actions,
-                    notes: member.offersMachineSettings ? member.youShouldKnow : nil, needsReconfirmation: needsReconfirmation(host))
+                    notes: member.capabilities.youShouldKnow.value == nil ? nil : member.youShouldKnow, needsReconfirmation: needsReconfirmation(host))
             }
         }
         agentList.isAwaitingFirstHost = hosts.isEmpty && !isDemoMode

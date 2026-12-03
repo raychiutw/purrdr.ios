@@ -133,7 +133,7 @@ package final class HostMember {
             fetcher: capabilities.files,
             downloadDirectory: AgentFileLoads.defaultDownloadDirectory.appending(path: hostID, directoryHint: .isDirectory))
         youShouldKnow = YouShouldKnowModel(
-            host: YouShouldKnowHost(channel: channel, files: hostFiles), hostID: hostID, consent: capabilities.consent)
+            host: capabilities.youShouldKnow.value ?? UnavailableYouShouldKnow(), hostID: hostID, consent: capabilities.consent)
         hostTheme = HostThemeModel(
             host: capabilities.hostTheme.value ?? UnavailableHostTheme(), hostID: hostID, consent: capabilities.consent)
     }

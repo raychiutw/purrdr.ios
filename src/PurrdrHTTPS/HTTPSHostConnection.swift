@@ -15,6 +15,8 @@ public actor HTTPSHostConnection: HostConnection {
     /// 流量計量(#353):WebSocket 收送的訊息位元組;建立後才接上也算。
     private let trafficSink: TrafficSink
     private let appVersion: String?
+    /// 握手帶給主機服務的 app 版本(測試確認 SSH 橋接與 HTTPS 一樣有帶,#783)。
+    package var handshakeAppVersion: String? { appVersion }
     private let heartbeat: HostServiceHeartbeat
     private let quickHeartbeat: HostServiceHeartbeat
     /// 要求快速偵測斷線的次數(聊天畫面可見)。
@@ -455,6 +457,11 @@ public actor HTTPSHostConnection: HostConnection {
         // 啟動 Agent(#795):清單外的參數、主機關閉了略過權限。
         case .agentArgumentNotAllowed: HostServiceError.agentArgumentNotAllowed
         case .bypassPermissionsDisabled: HostServiceError.bypassPermissionsDisabled
+        // You Should Know(#783):`HostServiceYouShouldKnow` 直接用;其他操作收到就是看不懂。
+        case .youShouldKnowInvalidStore: YouShouldKnowError.invalidStore
+        case .youShouldKnowConflict: YouShouldKnowError.conflict
+        case .youShouldKnowNotFound: YouShouldKnowError.storeNotFound
+        case .youShouldKnowNoteChanged: YouShouldKnowError.noteChanged
         // 較新的主機服務才有的碼:保留主機的原文，不丟掉。
         case .unrecognized: HerdrError.herdr(code: message.herdrCode ?? "unrecognized", message: message.message)
         }
