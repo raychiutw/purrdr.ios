@@ -28,7 +28,9 @@ struct ConversationPrefetcherTests {
     typealias Page = HostServiceProtocol.ConversationPage
 
     static func reader(openPage: Page) -> TranscriptReader {
-        TranscriptReader(connection: TranscriptFeedChannelTests.ScriptedChannel(base: FakeHostConnection(), openPage: openPage))
+        TranscriptReader(connection: TranscriptFeedChannelTests.ScriptedChannel(
+            base: FakeHostConnection(), openPage: openPage,
+            locatedFile: TranscriptFile(path: TranscriptFeedChannelTests.path, size: 1)))
     }
 
     @Test("預讀把聊天讀進快取,之後打開聊天由快取先顯示(不再開追蹤)")

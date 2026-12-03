@@ -29,7 +29,7 @@ enum ConversationChannelSource {
     }
 
     static func channel(_ connection: FakeHostConnection, openPage: Page = openPage()) -> Channel {
-        Channel(base: connection, openPage: openPage)
+        Channel(base: connection, openPage: openPage, locatedFile: TranscriptFile(path: path, size: 1))
     }
 
     static func reader(_ channel: Channel) -> TranscriptReader {

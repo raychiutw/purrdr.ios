@@ -29,9 +29,8 @@ struct ConversationOffMainTests {
         model.onTranscriptWork = { probe.record() }
         let chat = Task { await model.run(sleep: RecordingSleeper().sleep) }
         defer { chat.cancel() }
-        try await waitUntil { await channel.openedCursors.count == 1 }
+        try await waitUntil { await MainActor.run { model.items.count == 2 } }
         let shown = model.items.count
-        #expect(shown > 0)
 
         await channel.push(ConversationChannelSource.addedPage())
         try await waitUntil { await MainActor.run { model.items.count == shown + 1 } }

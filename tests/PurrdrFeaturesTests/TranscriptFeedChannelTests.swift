@@ -36,9 +36,18 @@ struct TranscriptFeedChannelTests {
         private(set) var closedStreams: [String] = []
         private var continuation: AsyncThrowingStream<HostServiceProtocol.ConversationUpdate, any Error>.Continuation?
 
-        init(base: any HostConnection, openPage: Page) {
+        init(base: any HostConnection, openPage: Page, locatedFile: TranscriptFile? = nil) {
             self.base = base
             self.openPage = openPage
+            self.locatedFile = locatedFile
+        }
+
+        /// 有值時定位直接回它(不問底下的假連線);沒有就轉給底下。
+        var locatedFile: TranscriptFile?
+        func setLocatedFile(_ file: TranscriptFile?) { locatedFile = file }
+        func locateTranscript(_ location: TranscriptLocation) async throws -> TranscriptFile {
+            if let locatedFile { return locatedFile }
+            return try await base.locateTranscript(location)
         }
 
         private var holdsOpens = false

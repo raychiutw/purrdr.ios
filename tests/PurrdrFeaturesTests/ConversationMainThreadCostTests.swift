@@ -18,6 +18,15 @@ struct ConversationMainThreadCostTests {
         Array(R.fixture[0..<15]) + (0..<pairs).flatMap { W.toolPair($0) }
     }
 
+    /// `W.toolPair(index)` 的工具呼叫 id(游標是主機給的不透明字串,以最後一組工具步驟出現判斷追加都套用了)。
+    static func toolCallID(index: Int) -> String { "toolu_work" + String(format: "%04x", index) }
+
+    static func contains(_ snapshot: CachedConversation?, toolCallID id: String) -> Bool {
+        snapshot?.messages.contains { message in
+            message.parts.contains { if case .toolCall(let callID, _, _, _) = $0 { callID == id } else { false } }
+        } ?? false
+    }
+
     /// 記錄寫入次數與最後一次內容的快取。
     actor CountingCache: ConversationCache {
         private(set) var saves = 0
@@ -44,9 +53,9 @@ struct ConversationMainThreadCostTests {
             await connection.send(.appended(TranscriptChunk(start: cursor, end: end, lines: added)), toFollow: 0)
             cursor = end
         }
-        // 不靠固定睡眠:等到追蹤事件都套用(游標到齊)再取快照。
-        let finalCursor = cursor
-        try await waitUntil { await model.cacheSnapshot()?.cursor == finalCursor }
+        // 不靠固定睡眠:等到追蹤事件都套用(訊息數到齊;游標是主機給的不透明字串)再取快照。
+        let lastID = Self.toolCallID(index: 5_699)
+        try await waitUntil { await Self.contains(model.cacheSnapshot(), toolCallID: lastID) }
 
         let messages = try #require(model.cacheSnapshot()).messages
         #expect(messages.count > CachedConversation.maxMessages, "尾端沒有可讀訊息時應多留到可讀訊息")
@@ -70,9 +79,9 @@ struct ConversationMainThreadCostTests {
             await connection.send(.appended(TranscriptChunk(start: cursor, end: end, lines: added)), toFollow: 0)
             cursor = end
         }
-        // 等到 10 則都套用(游標到齊);節流時鐘是固定的 TestClock,所以第一次寫入後的追加一律只標記未寫入。
-        let finalCursor = cursor
-        try await waitUntil { await model.cacheSnapshot()?.cursor == finalCursor }
+        // 等到 10 組都套用(訊息數到齊);節流時鐘是固定的 TestClock,所以第一次寫入後的追加一律只標記未寫入。
+        let lastID = Self.toolCallID(index: 409)
+        try await waitUntil { await Self.contains(model.cacheSnapshot(), toolCallID: lastID) }
         #expect(await cache.saves <= savesAfterOpen + 1, "10 則追加不該各存一次")
         #expect(model.cacheIsDirty)
 
@@ -80,7 +89,7 @@ struct ConversationMainThreadCostTests {
         await chat.value
         #expect(!model.cacheIsDirty)
         let saved = try #require(await cache.last)
-        #expect(saved.cursor == cursor, "離開時要補寫最新的游標")
+        #expect(Self.contains(saved, toolCallID: lastID), "離開時要補寫最新的內容")
     }
 
     @Test("從 2000 則的快取還原(列表預載後開啟聊天時在主執行緒同步做):還原結果完整")
