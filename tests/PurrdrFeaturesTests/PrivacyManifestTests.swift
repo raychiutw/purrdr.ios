@@ -62,4 +62,14 @@ struct PrivacyManifestTests {
             #expect(declared[category]?.isEmpty == false, "extension 用到 \(category) 但沒宣告")
         }
     }
+
+    @Test("桌面小工具與即時動態 extension(#763)有自己的 manifest,宣告它讀 App Group UserDefaults(1C8F.1)")
+    func widgetExtensionDeclaresItsUsage() throws {
+        let declared = try Self.declared("src/App/PurrdrWidgets/PrivacyInfo.xcprivacy")
+        #expect(declared[Self.defaults] == ["1C8F.1"])
+        let usedByExtension = Self.used(in: "src/PurrdrNotificationContent").union(Self.used(in: "src/App/PurrdrWidgets"))
+        for category in usedByExtension {
+            #expect(declared[category]?.isEmpty == false, "小工具 extension 用到 \(category) 但沒宣告")
+        }
+    }
 }

@@ -40,6 +40,7 @@ public final class MemberLocalState {
     private var push: PushService?
     private var hostSync: HostSyncModel?
     private var pushModels: () -> [PushModel] = { [] }
+    private var liveActivity: LiveActivityModel?
 
     public init(partition: MemberPartition, session: MemberSession) {
         self.partition = partition
@@ -47,10 +48,13 @@ public final class MemberLocalState {
     }
 
     /// 接上要跟著分區重讀與清除的通知與同步(它們在 composition root 比會員 model 晚建立)。
-    public func attach(push: PushService?, hostSync: HostSyncModel?, pushModels: @escaping () -> [PushModel]) {
+    public func attach(
+        push: PushService?, hostSync: HostSyncModel?, pushModels: @escaping () -> [PushModel], liveActivity: LiveActivityModel? = nil
+    ) {
         self.push = push
         self.hostSync = hostSync
         self.pushModels = pushModels
+        self.liveActivity = liveActivity
     }
 
     /// 啟用這個會員的分區(`nil` 是登出)。換了會員時上一位的分區不留(沒有權杖可撤銷了,配對由後台依會員處理)。
@@ -61,6 +65,8 @@ public final class MemberLocalState {
         partition.activate(member?.id)
         reload()
         if member != nil {
+            // 登出後重新登入:即時動態恢復(#763)。
+            liveActivity?.resume()
             // 啟動時分區還是空的;讀到會員後,這個會員的配對才補註冊、對帳。
             Task { [push] in await push?.refreshAtLaunch() }
         }
@@ -94,6 +100,9 @@ public final class MemberLocalState {
             }
         }
         hostSync?.stop()
+        // 即時動態與小工具(#763):先移除後台的活動權杖(還有登入權杖),再結束與清掉本機內容。
+        await push?.removeActivityToken()
+        await liveActivity?.shutdown()
         // 經推播外掛移除主機上的配對並撤銷後台配對;主機連不上的留給下面直接撤銷後台。
         for model in pushModels() where model.state == .on {
             await model.turnOff()
@@ -124,6 +133,8 @@ public final class MemberLocalState {
 
     /// 登入已失效或冷啟動時沒有會員:清掉所有會員的本機分區。
     public func discardAll() {
+        // 登入已失效、沒有權杖可移除:只清本機的即時動態與小工具內容(#763)。
+        if let liveActivity { Task { await liveActivity.shutdown() } }
         push?.store.removeAllPartitions()
         hostSync?.removeAllLocalState()
         partition.activate(nil)

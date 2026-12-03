@@ -117,6 +117,9 @@ enum ProductionEnvironment {
             trafficStore: FileTrafficStore(url: URL.applicationSupportDirectory.appending(path: "traffic-usage.json")),
             seedTraffic: nil,
             // 成功送出幾次 prompt 後請求評分(#34)。
+            liveActivity: LaunchEnvironment.LiveActivityParts(
+                controller: SystemLiveActivityController(), snapshot: UserDefaultsLiveActivitySnapshot(),
+                widgets: SystemWidgetReloader()),
             reviewPrompt: ReviewPrompt(store: UserDefaultsReviewPromptStore(), appVersion: version) {
                 let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
                 guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first else { return }

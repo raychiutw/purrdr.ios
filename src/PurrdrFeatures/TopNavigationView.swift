@@ -1,5 +1,6 @@
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrNotificationContent
 import SwiftUI
 
 /// 一個視窗的頂層導覽(#37 故事 21、#31)。
@@ -144,7 +145,14 @@ public struct TopNavigationView: View {
             .task { if let welcome { navigation.launched(welcome: welcome) } }
             .onAppear { MainWindowRegistry.shared.navigation = navigation }
             // 冷啟動與從背景回來的深層連結都會走到這裡。
-            .onOpenURL { url in navigation.openExternal(url) }
+            .onOpenURL { url in
+                // 即時動態與小工具的一列(#763):和點推播同一條路由。
+                if let link = LiveActivityLink(url: url) {
+                    navigation.openPush(link.pushRoute, hosts: hosts)
+                } else {
+                    navigation.openExternal(url)
+                }
+            }
             // UI 測試:不重啟換字級(`purrdr://testing-content-size`),套到視窗讓 SwiftUI 與 UIKit 都跟著變。
             .task(id: allowsTestingLinks) { navigation.allowsTestingLinks = allowsTestingLinks }
             .onChange(of: navigation.testingContentSizeCategory) { _, category in

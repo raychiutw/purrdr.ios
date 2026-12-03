@@ -3,6 +3,7 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrDemo
 import PurrdrFeatures
+import PurrdrNotificationContent
 import PurrdrSSH
 import SwiftUI
 import UIKit
@@ -90,6 +91,8 @@ enum UITestingEnvironment {
             trafficStore: InMemoryTrafficStore(days: configuration.seedsDataUsage ? seededTrafficDays() : []),
             seedTraffic: seedTraffic,
             // 只在記憶體計數、不叫出系統的評分對話框(會擋住後面的操作)。
+            liveActivity: LaunchEnvironment.LiveActivityParts(
+                controller: NoLiveActivityController(), snapshot: InMemoryLiveActivitySnapshot(), widgets: NoWidgetReloader()),
             reviewPrompt: ReviewPrompt(store: InMemoryReviewPromptStore(), appVersion: version) {},
             // 送出可撤回(#300):預設關閉(其他測試送出不等倒數);`-uiTestingUndoSend` 開 10 秒倒數。
             undoSendSeconds: undoSendSeconds,

@@ -194,6 +194,40 @@ struct LiveActivityModelTests {
         #expect(agent.pairing == LiveActivityRules.localPairing(hostID: "11111111-1111-4111-8111-111111111111"))
     }
 
+    @Test("追蹤器的轉換:有推播配對的主機用配對雜湊,沒有的用 local:;Demo 主機略過;主機名稱帶上")
+    func trackerMapsRowsWithPairings() throws {
+        func row(_ host: HostSelection, _ pane: String) -> AgentRow {
+            AgentRow(host: host, paneID: pane, kind: "claude", title: "SECRET", subtitle: "s", preview: .none, time: nil, status: .working)
+        }
+        let other = HostSelection.host(UUID(uuidString: "22222222-2222-4222-8222-222222222222")!)
+        let agents = LiveActivityTracker.agents(
+            rows: [row(Self.studio, "p1"), row(other, "p2"), row(.demo, "p3")],
+            hostName: { $0 == Self.studio ? "書房" : nil },
+            pairings: ["11111111-1111-4111-8111-111111111111": "keyhash1"])
+        #expect(agents.map(\.paneID) == ["p1", "p2"])
+        #expect(agents[0].pairing == "keyhash1")
+        #expect(agents[0].hostName == "書房")
+        #expect(agents[1].pairing == LiveActivityRules.localPairing(hostID: "22222222-2222-4222-8222-222222222222"))
+        #expect(agents[1].hostName == nil)
+    }
+
+    @Test("小工具沒有 Agent 時的連結 purrdr://chats:只開聊天列表,收起 sheet")
+    func overviewLinkOpensChats() {
+        let navigation = TopNavigationModel()
+        navigation.tab = .hosts
+        navigation.sheet = .member
+        #expect(navigation.open(LiveActivityLink.overviewURL))
+        #expect(navigation.tab == .chats)
+        #expect(navigation.sheet == nil)
+    }
+
+    @Test("即時動態的連結(purrdr://activity)由推播路由處理,導覽模型本身不認得它")
+    func activityLinkIsHandledByPushRoute() {
+        let link = LiveActivityLink(pairing: "k1", agentID: "w1:p1", approvalId: "ap1")
+        #expect(TopNavigationModel().open(link.url) == false)
+        #expect(LiveActivityLink(url: link.url)?.pushRoute == PushRoute(keyHash: "k1", paneID: "w1:p1"))
+    }
+
     @Test("Demo 主機不進即時動態與小工具")
     func demoHostIsExcluded() {
         let row = AgentRow(

@@ -139,3 +139,8 @@ public final class LiveActivityModel {
         isShutDown = false
     }
 }
+
+extension LiveActivityLink {
+    /// 點即時動態或小工具的一列:走和點推播一樣的路由,開到那個 Agent 的聊天(「需要你」的核准卡在聊天底部)。
+    public var pushRoute: PushRoute { PushRoute(keyHash: pairing, paneID: agentID) }
+}

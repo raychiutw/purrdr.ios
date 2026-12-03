@@ -337,6 +337,10 @@ public final class TopNavigationModel {
         case "settings":
             // 設定併進帳號 sheet(#503):開帳號與設定,不換 tab。
             sheet = .member
+        case "chats":
+            // 桌面小工具沒有 Agent 時的連結(#763):只開聊天列表。
+            sheet = nil
+            tab = .chats
         case "plus":
             // 付費牆(#246):未加入會員也能從連結看方案。Plus 關閉(#676)時什麼都不做。
             guard offersPlus else { return false }

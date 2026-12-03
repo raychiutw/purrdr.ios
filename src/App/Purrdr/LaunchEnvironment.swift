@@ -40,6 +40,13 @@ struct LaunchEnvironment {
         var testSender: (any PushTestNotificationSending)?
     }
 
+    /// 即時動態與桌面小工具(#763)的系統接點:正式是 ActivityKit／WidgetKit 與 App Group,UI 測試是不做事的替身。
+    struct LiveActivityParts {
+        var controller: any LiveActivityControlling
+        var snapshot: any LiveActivitySnapshotSharing
+        var widgets: any WidgetReloading
+    }
+
     var disablesAnimations: Bool
     var memberSession: MemberSession
     var partition: MemberPartition
@@ -55,6 +62,7 @@ struct LaunchEnvironment {
     var trafficStore: any TrafficStore
     /// 流量計量建好後的種子資料(UI 測試);正式沒有。
     var seedTraffic: (@MainActor (TrafficMeter) -> Void)?
+    var liveActivity: LiveActivityParts
     var reviewPrompt: ReviewPrompt
     /// 送出可撤回的秒數;`nil` 沿用使用者的本機偏好。
     var undoSendSeconds: (@MainActor () -> Int)?

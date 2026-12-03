@@ -141,14 +141,10 @@ public enum LiveActivityRules {
     public static func localPairing(hostID: String) -> String { localPairingPrefix + hostID }
 
     /// Agent 種類代號的顯示名稱;不認得的原樣。
-    public static func agentName(_ code: String) -> String {
-        switch code {
-        case "claude": "Claude Code"
-        case "codex": "Codex"
-        case "agy": "Antigravity"
-        default: code
-        }
-    }
+    /// 小工具 extension 不能帶核心(記憶體上限),所以這裡是顯示用的對照表,不是以 Agent 名稱分流的邏輯。
+    private static let agentNames: [String: String] = ["claude": "Claude Code", "codex": "Codex", "agy": "Antigravity"]
+
+    public static func agentName(_ code: String) -> String { agentNames[code] ?? code }
 }
 
 /// 點即時動態或小工具的一列時開啟的連結:`purrdr://activity?pairing=…&id=…[&approval=…]`。
