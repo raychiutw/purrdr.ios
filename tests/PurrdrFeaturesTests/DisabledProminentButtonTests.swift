@@ -43,13 +43,13 @@ struct DisabledProminentButtonTests {
         #expect(branch.contains("DisabledProminentButtonStyle()"), "停用要用自畫的中性樣式:\(branch)")
     }
 
-    @Test("中性停用樣式:次要文字色加淡填色,形狀跟 buttonBorderShape", .timeLimit(.minutes(1)))
+    @Test("中性停用樣式:次要文字色加淡填色、膠囊形", .timeLimit(.minutes(1)))
     func neutralStyleUsesReadableTextAndFill() throws {
         let style = try Self.source("FilledProminentButtonStyle.swift")
         #expect(style.contains("struct DisabledProminentButtonStyle: ButtonStyle"))
         #expect(style.contains(".foregroundStyle(.secondaryText)"), "停用字色用已驗對比的次要文字色")
         #expect(style.contains("DisabledProminentFill"), "填色取自有對比測試的常數")
-        #expect(style.contains("@Environment(\\.buttonBorderShape)"), "形狀要跟呼叫端的 buttonBorderShape(膠囊、圓)")
+        #expect(style.contains("in: Capsule()"), "會停用的填色按鈕都是膠囊(SwiftUI 讀不到 buttonBorderShape)")
     }
 
     @Test("停用的玻璃按鈕(Use What I Typed)用同一組中性停用外觀", .timeLimit(.minutes(1)))
