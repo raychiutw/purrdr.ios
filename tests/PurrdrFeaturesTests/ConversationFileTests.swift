@@ -206,7 +206,7 @@ struct ConversationFileTests {
         let shell = try LocalShellHost.temporary()
         try shell.write(ConversationModelTests.fixture, to: ConversationModelTests.transcriptPath)
         let host = RoutingHost(shell: shell)
-        let connection = ConversationReadOnlyTests.ReadOnlyHostConnection(base: SSHHostConnection(channel: host), reportsReadOnly: true)
+        let connection = ConversationReadOnlyTests.ReadOnlyHostConnection(base: HerdrChannelConnection(channel: host), reportsReadOnly: true)
         let uploader = FakeHostUploader()
         let store = FileAttachmentStore(directory: FileManager.default.temporaryDirectory.appending(path: "purrdr-attachments-\(UUID().uuidString)"))
         let model = ConversationModel(

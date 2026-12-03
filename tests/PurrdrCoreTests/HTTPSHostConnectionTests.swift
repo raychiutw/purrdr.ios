@@ -200,10 +200,7 @@ struct HTTPSHostConnectionTests {
         }
         await #expect(throws: HostServiceError.unsupported("agent.get")) { _ = try await client.agentLaunchState(target: "w1:p6") }
         await #expect(throws: HostServiceError.unsupported("integration.list")) { _ = try await client.integrations() }
-        await #expect(throws: HostServiceError.unsupported("pane.report_metadata")) {
-            try await client.reportPresence(paneID: "w1:p6", model: nil, seq: 1)
-        }
-        #expect(!service.log.messages.contains { $0.contains("wait") || $0.contains("integration") || $0.contains("report_metadata") })
+        #expect(!service.log.messages.contains { $0.contains("wait") || $0.contains("integration") })
     }
 
     @Test("唯讀裝置:寫入類操作(schema 的 x-write)被主機服務拒絕,讀取類照常(UI 測試替身的寫入清單與它一致)")

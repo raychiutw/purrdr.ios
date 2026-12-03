@@ -5,12 +5,11 @@ import PurrdrSSH
 import PurrdrTestSupport
 import Testing
 
-/// SSH 主機的 Pane 終端機改走主機服務(#756):終端機經 SSH 橋接，其他操作與登入 Shell 仍走 SSH 通道。
+/// SSH 主機的 Pane 終端機走主機服務(#756、#783):終端機經 SSH 橋接;SSH 通道只剩登入 Shell 與橋接本身。
 @Suite("SSH 主機的 Pane 終端機走主機服務", .timeLimit(.minutes(1)))
 struct HostServiceRoutedPaneTerminalTests {
     private struct Rig {
-        var connection: ServiceRoutedHostConnection
-        var shell: FakeHost
+        var connection: ChannelBoundHostConnection
         var server: TestSSHServer
         var bridgeChannel: SSHHostChannel
 
@@ -27,11 +26,19 @@ struct HostServiceRoutedPaneTerminalTests {
             command == HostServiceCommand.bridge ? .relay(port: port) : .reply(stderr: "unexpected", exitCode: 127)
         }
         let bridgeChannel = SSHHostChannel(endpoint: server.endpoint, hostKeyPin: server.fingerprint)
-        let shell = FakeHost()
         let service = HTTPSHostConnection(
             transport: SSHBridgeHostServiceTransport(execute: { try await bridgeChannel.execute($0) }), deviceToken: { token })
-        let connection = ServiceRoutedHostConnection(legacy: SSHHostConnection(channel: shell), hostService: service)
-        return Rig(connection: connection, shell: shell, server: server, bridgeChannel: bridgeChannel)
+        let connection = Self.bound(service, bridgeChannel)
+        return Rig(connection: connection, server: server, bridgeChannel: bridgeChannel)
+    }
+
+    private static func bound(_ service: HTTPSHostConnection, _ channel: SSHHostChannel) -> ChannelBoundHostConnection {
+        ChannelBoundHostConnection(
+            hostService: service,
+            lifecycle: .init(
+                beginQuickDisconnectDetection: { await channel.beginQuickDisconnectDetection() },
+                endQuickDisconnectDetection: { await channel.endQuickDisconnectDetection() },
+                disconnect: { await channel.disconnect() }))
     }
 
     private static func collect(_ connection: PaneTerminalConnection) async -> [PaneTerminalEvent] {
@@ -40,7 +47,7 @@ struct HostServiceRoutedPaneTerminalTests {
         return events
     }
 
-    @Test("開終端機、輸入、縮放與離開都經主機服務，不對 SSH 通道執行 herdr 指令")
+    @Test("開終端機、輸入、縮放與離開都經主機服務")
     func terminalGoesThroughHostService() async throws {
         let service = try await FakeHostService.start()
         defer { Task { await service.stop() } }
@@ -51,7 +58,6 @@ struct HostServiceRoutedPaneTerminalTests {
         try await terminal.send(.resize(columns: 60, rows: 15))
         await terminal.release()
         let events = await Self.collect(terminal)
-        let shellExecutions = await rig.shell.executions
         await rig.finish()
 
         let open = try #require(service.messages(ofType: "pane.terminal.open").first)
@@ -61,7 +67,6 @@ struct HostServiceRoutedPaneTerminalTests {
         #expect(service.messages(ofType: "pane.terminal.resize").count == 1)
         #expect(service.messages(ofType: "pane.terminal.close").count == 1)
         #expect(events.contains { if case .frame = $0 { true } else { false } })
-        #expect(shellExecutions.isEmpty)
     }
 
     @Test("唯讀裝置：標示只能看，仍收得到畫面")
@@ -99,18 +104,14 @@ struct HostServiceRoutedPaneTerminalTests {
         let server = try await TestSSHServer.start { _ in .reply(stderr: "sh: purrdr-host-service: not found", exitCode: 127) }
         defer { server.stop() }
         let bridgeChannel = SSHHostChannel(endpoint: server.endpoint, hostKeyPin: server.fingerprint)
-        let shell = FakeHost()
         let service = HTTPSHostConnection(
             transport: SSHBridgeHostServiceTransport(execute: { try await bridgeChannel.execute($0) }), deviceToken: { "token-ok" })
-        let connection = ServiceRoutedHostConnection(legacy: SSHHostConnection(channel: shell), hostService: service)
+        let connection = Self.bound(service, bridgeChannel)
 
         await #expect(throws: HostServiceBridgeError.notInstalled) {
             _ = try await PaneTerminalClient(connection: connection).control(target: "w1:p1", columns: 40, rows: 12)
         }
-        let shellExecutions = await shell.executions
         await connection.disconnect()
         await bridgeChannel.disconnect()
-
-        #expect(shellExecutions.isEmpty)
     }
 }

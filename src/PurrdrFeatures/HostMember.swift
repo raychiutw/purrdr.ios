@@ -60,8 +60,6 @@ package final class HostMember {
     let youShouldKnow: YouShouldKnowModel
     /// 這台主機的主機主題(#23);選取中主機的才套用到畫面。
     let hostTheme: HostThemeModel
-    /// 這台主機有沒有 `gzip`(檔案上傳的 gzip 傳輸，#76)。
-    let gzipAvailability = HostGzipAvailability()
     /// 主題、註記、Claude 方案用量定期讀取共用的長駐通道(#203)。
     let hostFiles: HostFiles
     /// 聊天裡圖片卡片的縮圖(#225)與點開的檔案(#228),這台主機的聊天共用一份快取。

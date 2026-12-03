@@ -1,23 +1,6 @@
 import Foundation
 import PurrdrCore
 
-extension HerdrClient {
-    /// SSH 連線方式(主機通道)的捷徑。
-    public init(
-        channel: any HostChannel, herdr: HerdrInstallation = HerdrInstallation(),
-        sleep: @escaping Sleep = Sleeping.task
-    ) {
-        self.init(connection: SSHHostConnection(channel: channel, herdr: herdr, sleep: sleep))
-    }
-}
-
-extension PaneTerminalClient {
-    /// SSH 連線方式(主機通道)的捷徑。
-    public init(channel: any HostChannel, herdr: HerdrInstallation = HerdrInstallation()) {
-        self.init(connection: SSHHostConnection(channel: channel, herdr: herdr))
-    }
-}
-
 extension HostOperatingSystem {
     /// 偵測主機作業系統。
     ///

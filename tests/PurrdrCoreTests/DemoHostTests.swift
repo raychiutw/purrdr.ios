@@ -114,19 +114,13 @@ struct DemoHostTests {
         #expect(burst.count { $0.parts.contains { if case .toolResult = $0 { true } else { false } } } == 20)
     }
 
-    @Test("圖片：Demo 收下上傳(stdin 到 EOF)回傳上傳資料夾的路徑;送出帶路徑的 prompt 後對話紀錄像 Claude 一樣記成圖片")
+    @Test("圖片：Demo 主機服務收下上傳(分塊)回傳上傳資料夾的路徑;送出帶路徑的 prompt 後對話紀錄像 Claude 一樣記成圖片")
     func uploadAndImagePrompt() async throws {
         let host = DemoHost()
         let name = try #require(HostUploadName("mh1a2b3c-k9x2m4p7.jpg"))
-        let path = try await SSHHostUploader(channel: host).upload(Data(count: 200_000), named: name)
-        #expect(path == "/var/folders/zz/demo/T/purrdr-uploads-501/mh1a2b3c-k9x2m4p7.jpg")
-        // 大小不符(上傳中斷)時 Demo 也失敗。
-        let short = try await host.execute(HostUploadCommand.posix(name: name, size: 10))
-        try await short.write(Data(count: 3))
-        await short.closeStdin()
-        var exit: Int32?
-        for try await case .exit(let code, _) in short.output { exit = code }
-        #expect(exit != 0)
+        let service = HTTPSHostConnection(transport: DemoHostServiceTransport(host: host), deviceToken: { "demo-device-token" })
+        let path = try await service.upload(Data(count: 200_000), named: name)
+        #expect(path.hasPrefix("/var/folders/zz/demo/T/purrdr-uploads-501/") && path.hasSuffix(".jpg"))
 
         let client = HerdrClient(channel: host)
         let demo = DemoConversationReader(host: host)
@@ -387,12 +381,12 @@ struct DemoHostTests {
         #expect(try await demo.messages(path: agentPath).isEmpty == false)
     }
 
-    @Test("檔案瀏覽:Demo 主機的家目錄與 workspace 資料夾;上傳後出現在清單，同名拒絕")
+    @Test("檔案瀏覽:Demo 主機的家目錄與 workspace 資料夾;上傳後出現在清單，同名自動改名")
     func browsesAndUploadsFiles() async throws {
         let demo = DemoHost()
-        let folders = HostFolders(channel: demo)
-        let listing = HostServiceFolderListing(
-            browser: HTTPSHostConnection(transport: DemoHostServiceTransport(host: demo), deviceToken: { "demo-device-token" }))
+        let service = HTTPSHostConnection(transport: DemoHostServiceTransport(host: demo), deviceToken: { "demo-device-token" })
+        let folders = HostFolders(transport: service)
+        let listing = HostServiceFolderListing(browser: service)
 
         let home = try await listing.list(nil)
         #expect(home.path == "/Users/demo")
@@ -406,29 +400,25 @@ struct DemoHostTests {
             return false
         }
 
-        let path = try await folders.upload(Data("hello".utf8), named: "todo.txt", to: "/Users/demo/notes")
-        #expect(path == "/Users/demo/notes/todo.txt")
+        let uploaded = try await folders.upload(Data("hello".utf8), named: "todo.txt", to: "/Users/demo/notes")
+        #expect(uploaded == FolderUploadOutcome(path: "/Users/demo/notes/todo.txt", renamed: false))
         let notes = try await listing.list("/Users/demo/notes")
         #expect(notes.entries.first { $0.name == "todo.txt" }?.size == 5)
-        await #expect(throws: HostFolderError.alreadyExists) {
-            _ = try await folders.upload(Data("again".utf8), named: "todo.txt", to: "/Users/demo/notes")
-        }
+        let again = try await folders.upload(Data("again".utf8), named: "todo.txt", to: "/Users/demo/notes")
+        #expect(again.renamed && again.path != "/Users/demo/notes/todo.txt")
     }
 
-    @Test("檔案上傳:Demo 主機認得 gzip 傳輸的指令，收到傳輸大小的 bytes 就成功，清單顯示原始大小")
-    func acceptsGzipUploadCommand() async throws {
+    @Test("檔案上傳:Demo 主機服務認得 gzip 傳輸,收到傳輸大小的 bytes 就成功,清單顯示原始大小")
+    func acceptsGzipUpload() async throws {
         let host = DemoHost()
-        let session = try await host.execute(
-            HostFolderCommand.upload(folder: "/Users/demo/notes", name: "build.log", size: 1_000, encoding: .gzip, transferSize: 21))
-        try await session.write(Data(count: 21))
-        await session.closeStdin()
-        let output = try await session.collectOutput()
+        let service = HTTPSHostConnection(transport: DemoHostServiceTransport(host: host), deviceToken: { "demo-device-token" })
 
-        #expect(output.exitCode == 0)
-        #expect(output.stdoutText == "/Users/demo/notes/build.log\n")
-        let listing = HostServiceFolderListing(
-            browser: HTTPSHostConnection(transport: DemoHostServiceTransport(host: host), deviceToken: { "demo-device-token" }))
-        let notes = try await listing.list("/Users/demo/notes")
+        let outcome = try await service.uploadToFolder(
+            FolderUpload(folder: "/Users/demo/notes", name: "build.log", originalSize: 1_000, encoding: .gzip, transferSize: 21),
+            payload: Data(count: 21))
+
+        #expect(outcome.path == "/Users/demo/notes/build.log")
+        let notes = try await HostServiceFolderListing(browser: service).list("/Users/demo/notes")
         #expect(notes.entries.first { $0.name == "build.log" }?.size == 1_000)
     }
 

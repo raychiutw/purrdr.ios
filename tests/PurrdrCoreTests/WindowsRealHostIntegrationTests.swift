@@ -21,11 +21,11 @@ import Testing
 struct WindowsRealHostIntegrationTests {
     // MARK: - 主機偵測與 herdr
 
-    @Test("連線測試：Git Bash 的 uname 認成 Windows,herdr 指令走 PowerShell,讀到 ≥ 0.9.5 與 snapshot")
+    @Test("連線測試：Git Bash 的 uname 認成 Windows,herdr 指令走 PowerShell,讀到 ≥ 0.9.5")
     func probeOverDefaultShell() async throws {
         let channel = try await WindowsRealHost.channel()
         let report = try await HostProbe(channel: channel, herdr: HerdrInstallation()).run()
-        log("Windows:herdr \(report.herdrVersion) · \(report.operatingSystem) · \(report.agentCount) agents")
+        log("Windows:herdr \(report.herdrVersion) · \(report.operatingSystem)")
         #expect(report.operatingSystem == .windows)
         #expect(report.herdrVersion >= .minimumSupported)
         await channel.disconnect()
@@ -64,115 +64,6 @@ struct WindowsRealHostIntegrationTests {
         #expect(HerdrVersion(result.stdout) != nil)
         await ssh.disconnect()
     }
-
-    @Test("具名 session 不存在:Rust 的錯誤格式也判成伺服器沒在跑")
-    func namedSessionNotRunning() async throws {
-        let ssh = try await WindowsRealHost.channel()
-        await #expect(throws: HostProbeError.serverNotRunning) {
-            _ = try await HostProbe(channel: ssh, herdr: HerdrInstallation(session: "purrdr-nosuch")).run()
-        }
-        await ssh.disconnect()
-    }
-
-    // MARK: - Pane 終端機(只在自建 workspace)
-
-    @Test("Pane 終端機:在自建的 purrdr-test workspace 以 control 接上 shell pane、送字、收到畫面、release")
-    func paneTerminalInOwnWorkspace() async throws {
-        let ssh = try await WindowsRealHost.channel()
-        let channel = WindowsHostChannel(ssh)
-        let client = HerdrClient(channel: channel)
-        let temp = try await WindowsTemp.create(on: ssh)
-        let created = try await client.createWorkspace(cwd: temp.path, label: "purrdr-test")
-        log("建立 workspace \(created.workspaceID)、pane \(created.rootPaneID)")
-        do {
-            let connection = try await PaneTerminalClient(channel: channel).control(target: created.rootPaneID, columns: 60, rows: 12)
-            var screen = Data()
-            var sent = false
-            for await event in connection.events {
-                guard case .frame(let frame) = event else { continue }
-                screen.append(frame.bytes)
-                if !sent {
-                    sent = true
-                    try await connection.send(bytes: Data("Write-Output purrdr-$(6*7)\r".utf8))
-                }
-                if String(decoding: screen, as: UTF8.self).contains("purrdr-42") { break }
-            }
-            await connection.release()
-            #expect(String(decoding: screen, as: UTF8.self).contains("purrdr-42"))
-        } catch {
-            Issue.record("Pane 終端機失敗:\(error)")
-        }
-        // 只關自己建的那個 workspace。
-        try await client.closeWorkspace(created.workspaceID)
-        let left = try await client.snapshot().agents.filter { $0.paneID.hasPrefix(created.workspaceID + ":") }
-        #expect(left.isEmpty)
-        log("已關閉 workspace \(created.workspaceID)")
-        await temp.remove()
-        await ssh.disconnect()
-    }
-
-    @Test("上傳圖片(%USERPROFILE% 指向暫存資料夾)與檔案：300 KB(超過經 sshd 讀 console stream 會卡住的約 128 KiB)經 stdin 原樣寫入、不覆寫;資料夾清單與新增對話的資料夾")
-    func uploadsAndFolders() async throws {
-        let ssh = try await WindowsRealHost.channel()
-        let temp = try await WindowsTemp.create(on: ssh)
-        defer { Task { await temp.remove() } }
-        let home = temp.path + #"\家"#
-        try await temp.makeDirectory(home + #"\專案"#)
-        let channel = WindowsHostChannel(EnvironmentChannel(base: ssh, environment: ["USERPROFILE": home, "TEMP": home]))
-        var bytes = Data((0..<300_000).map { UInt8(truncatingIfNeeded: $0 &* 31) })
-        bytes.append(contentsOf: [0x0D, 0x0A, 0x1A, 0x00])
-
-        let name = HostUploadName("purrdr-test-1.jpg")!
-        log("上傳圖片…")
-        let path = try await SSHHostUploader(channel: channel).upload(bytes, named: name)
-        log("圖片:\(path)")
-        #expect(path == home + #"\purrdr-uploads\purrdr-test-1.jpg"#)
-        #expect(try await temp.sha256(of: path) == SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined())
-        await #expect(throws: HostUploadError.self) { _ = try await SSHHostUploader(channel: channel).upload(bytes, named: name) }
-
-        let files = HostFolders(channel: channel)
-        log("上傳檔案…")
-        let uploaded = try await files.upload(bytes, named: "報告 1.bin", to: home + #"\專案"#)
-        #expect(uploaded == home + #"\專案\報告 1.bin"#)
-        await #expect(throws: HostFolderError.alreadyExists) { _ = try await files.upload(bytes, named: "報告 1.bin", to: home + #"\專案"#) }
-        log("新增對話的資料夾…")
-        let folders = try await SSHNewChatFolders(channel: channel).list("~")
-        #expect(folders == NewChatFolderListing(path: home, folders: ["專案"]))
-        await #expect(throws: NewChatFolderError.notFound("~/nope")) { _ = try await SSHNewChatFolders(channel: channel).list("~/nope") }
-        await temp.remove()
-        await ssh.disconnect()
-    }
-
-    #if os(macOS)
-    @Test("檔案上傳以 gzip 傳輸(#79):主機以 GZipStream 解壓後 SHA-256 與原檔相同;傳輸大小或原始大小不符時 exit 75、不留檔")
-    func gzipFolderUpload() async throws {
-        let ssh = try await WindowsRealHost.channel()
-        let temp = try await WindowsTemp.create(on: ssh)
-        defer { Task { await temp.remove() } }
-        let folder = temp.path + #"\gzip"#
-        try await temp.makeDirectory(folder)
-        let channel = WindowsHostChannel(ssh)
-        let original = TestUploadData.letters(count: 300_000)
-
-        log("gzip 上傳…")
-        let path = try await HostFolders(channel: channel, deflate: StandardRawDeflate()).upload(original, named: "build.log", to: folder)
-        #expect(path == folder + #"\build.log"#)
-        #expect(try await temp.sha256(of: path) == SHA256.hash(data: original).map { String(format: "%02x", $0) }.joined())
-
-        let gzip = try StandardGzip.compress(original)
-        for (size, transferSize) in [(original.count, gzip.count + 1), (original.count + 1, gzip.count)] {
-            let session = try await channel.execute(
-                HostFolderCommand.upload(folder: folder, name: "bad.log", size: size, encoding: .gzip, transferSize: transferSize))
-            try await session.write(gzip)
-            await session.closeStdin()
-            let result = try await WindowsRealHost.collect(session)
-            log("大小不符(\(size)/\(transferSize)):exit \(result.exitCode)")
-            #expect(result.exitCode == 75)
-        }
-        await temp.remove()
-        await ssh.disconnect()
-    }
-    #endif
 
     // MARK: - 主機檔案讀寫(#68;家目錄 %USERPROFILE% 指向暫存資料夾)
 

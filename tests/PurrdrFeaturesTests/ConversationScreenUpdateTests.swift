@@ -35,7 +35,7 @@ struct ConversationScreenUpdateTests {
         let shell = try LocalShellHost.temporary()
         try shell.write(ConversationModelTests.fixture, to: ConversationModelTests.transcriptPath)
         let host = RoutingHost(shell: shell)
-        let connection = OldHostServiceConnection(base: SSHHostConnection(channel: host))
+        let connection = OldHostServiceConnection(base: HerdrChannelConnection(channel: host))
         let model = ConversationModel(
             client: HerdrClient(connection: connection), transcripts: TranscriptReader(connection: ShellConversationConnection(host: host)), paneID: ConversationModelTests.paneID,
             knownSessionID: ConversationModelTests.sessionID, cache: InMemoryConversationCache(), clock: TestClock().clock

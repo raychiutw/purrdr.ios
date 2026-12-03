@@ -172,8 +172,6 @@ struct NewChatExistingWorkspaceTests {
     func switchingBetweenKinds() async throws {
         let host = FakeHost()
         let launcher = NewChatLaunchTests.launcher(host)
-        let (ledger, ledgerReply) = NewChatLaunchTests.folder("~/ledger", resolvesTo: "/Users/demo/ledger")
-        await host.expect(ledger, reply: ledgerReply)
         await host.expect(Self.bridge, reply: NewChatLaunchTests.workspaceCreated("w4"))
         await host.expect(Self.bridge, reply: NewChatLaunchTests.error("agent.start", code: "agent_start_failed"))
         await #expect(throws: HerdrError.self) { try await launcher.start(NewChatRequest(folder: "~/ledger", agent: .claude)) }
@@ -183,7 +181,6 @@ struct NewChatExistingWorkspaceTests {
         await host.expect(Self.bridge, reply: NewChatLaunchTests.error("agent.start", code: "agent_start_failed"))
         await #expect(throws: HerdrError.self) { try await launcher.start(Self.request()) }
 
-        await host.expect(ledger, reply: ledgerReply)
         await host.expect(Self.bridge, reply: Self.ok("tab.close"))
         await host.expect(Self.bridge, reply: NewChatLaunchTests.workspaceCreated("w5"))
         await host.expect(Self.bridge, reply: NewChatLaunchTests.agentStarted(pane: "w5:p1"))

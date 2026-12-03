@@ -20,14 +20,15 @@ struct RootBodyObservationTests {
     /// 第一次讀到 `first` 的 snapshot,第二次讀到 `second`(同一個指令依序消耗)。
     /// `quiet`:第二次讀取時把這些 pane 改成閒置(列表內容變了、但「需要你」的數量不變)。
     static func model(first: [String], second: [String], quiet: [String] = []) async -> HostsModel {
-        let host = FakeHost()
+        var wires: [Data] = []
         for (blocked, idle) in [(first, [String]()), (second, quiet)] {
-            await host.expect(HerdrCommand.bridge(), reply: .recorded("session.snapshot.ndjson") { response in
+            wires.append(Fixtures.modifiedLine("session.snapshot.ndjson") { response in
                 for pane in blocked { SnapshotEdit.agent(pane, in: &response) { $0["agent_status"] = "blocked" } }
                 for pane in idle { SnapshotEdit.agent(pane, in: &response) { $0["agent_status"] = "idle" } }
             })
         }
-        let model = HostsModel(store: MemoryHostStore(), demoChannel: host, makeChannel: { _, _, _ in FakeHost() })
+        let service = await InMemoryHostService.serving(recordedSnapshots: wires)
+        let model = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), demoHostService: service, makeChannel: { _, _, _ in FakeHost() })
         model.load()
         model.enterDemoMode()
         await model.agentList.load()

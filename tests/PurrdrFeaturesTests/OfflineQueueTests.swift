@@ -407,15 +407,25 @@ struct OfflineQueueTests {
 
     // MARK: - 主機
 
+    /// 記憶體主機服務:依序回 snapshot(用完回最後一個),`agent.prompt` 回送達。
+    static func promptingService(snapshots: [Data]) async -> InMemoryHostService {
+        await InMemoryHostService.serving(recordedSnapshots: snapshots) { message in
+            guard case .agentPrompt(let request) = message else { return [] }
+            return [.agentPromptResult(.init(requestId: request.requestId, delivery: "submitted"))]
+        }
+    }
+
+    static func prompts(_ service: InMemoryHostService) -> [HostServiceProtocol.AgentPrompt] {
+        service.requests.compactMap { if case .agentPrompt(let request) = $0 { request } else { nil } }
+    }
+
     @Test("主機：主機更新來源讀到 Agent 列表就交給那台主機的離線佇列，補送前再讀一次新鮮的快照")
     func hostUpdatesDeliverQueue() async {
-        let demo = FakeHost()
-        let bridge = HerdrCommand.bridge()
-        await demo.expect(bridge, reply: .recorded("session.snapshot.ndjson"))
-        await demo.expect(bridge, reply: .recorded("session.snapshot.ndjson"))
-        await demo.expect(bridge, reply: ConversationSendTests.delivered)
+        let snapshot = Fixtures.data("session.snapshot.ndjson")
+        let service = await Self.promptingService(snapshots: [snapshot, snapshot])
         let model = HostsModel(
-            store: MemoryHostStore(), demoChannel: demo, offlineQueues: InMemoryOfflineQueueStore(), makeChannel: ChannelFactory().make)
+            store: MemoryHostStore(), demoChannel: FakeHost(), demoHostService: service, offlineQueues: InMemoryOfflineQueueStore(),
+            makeChannel: ChannelFactory().make)
         model.load()
         model.enterDemoMode()
         let queue = model.offlineQueue(for: .demo)
@@ -427,19 +437,23 @@ struct OfflineQueueTests {
         await queue.waitUntilIdle()
 
         #expect(queue.entries.isEmpty)
-        let prompts = await demo.executions.map(\.stdinText).filter { $0.contains(#""method":"agent.prompt""#) }
+        let prompts = Self.prompts(service)
         #expect(prompts.count == 1)
-        #expect(prompts.first?.contains("重連後補送") == true)
+        #expect(prompts.first?.text == "重連後補送")
     }
 
     @Test("主機：補送前重讀的新鮮快照 session 已換，不送、標成對話已變更")
     func freshSnapshotWithDifferentSessionIsNotDelivered() async {
-        let demo = FakeHost()
-        let bridge = HerdrCommand.bridge()
-        await demo.expect(bridge, reply: .recorded("session.snapshot.ndjson"))
-        await demo.expect(bridge, reply: ConversationModelTests.snapshot { $0["agent_session"] = ["source": "herdr:claude", "agent": "claude", "kind": "id", "value": "other-session"] })
+        let first = Fixtures.data("session.snapshot.ndjson")
+        let changed = Fixtures.modifiedLine("session.snapshot.ndjson") {
+            SnapshotEdit.agent(ConversationModelTests.paneID, in: &$0) {
+                $0["agent_session"] = ["source": "herdr:claude", "agent": "claude", "kind": "id", "value": "other-session"]
+            }
+        }
+        let service = await Self.promptingService(snapshots: [first, changed])
         let model = HostsModel(
-            store: MemoryHostStore(), demoChannel: demo, offlineQueues: InMemoryOfflineQueueStore(), makeChannel: ChannelFactory().make)
+            store: MemoryHostStore(), demoChannel: FakeHost(), demoHostService: service, offlineQueues: InMemoryOfflineQueueStore(),
+            makeChannel: ChannelFactory().make)
         model.load()
         model.enterDemoMode()
         let queue = model.offlineQueue(for: .demo)
@@ -451,8 +465,7 @@ struct OfflineQueueTests {
         await queue.waitUntilIdle()
 
         #expect(queue.entries.first?.problem == .conversationChanged)
-        let prompts = await demo.executions.map(\.stdinText).filter { $0.contains(#""method":"agent.prompt""#) }
-        #expect(prompts.isEmpty)
+        #expect(Self.prompts(service).isEmpty)
     }
 
     @Test("主機：同一台主機的聊天共用一份佇列")

@@ -133,7 +133,8 @@ extension HostServiceAccess {
     ///     預設與 `FixedHostServiceReleases.uiTesting` 的最新版相同(不提示更新)。
     ///   - pairedHosts: 啟動時已配對好的主機。
     public static func uiTesting(
-        channel: any HostChannel, hostServiceVersion: String = FixedHostServiceReleases.uiTestingLatestVersion, pairedHosts: [UUID] = [],
+        channel: any HostChannel, base: any HostConnection = FailingHostConnection(error: HostServiceError.unsupported("ui-testing")),
+        hostServiceVersion: String = FixedHostServiceReleases.uiTestingLatestVersion, pairedHosts: [UUID] = [],
         directory: (any DirectoryBrowsing)? = nil
     ) -> HostServiceAccess {
         let tokens = InMemoryDeviceTokenStore(tokens: Dictionary(pairedHosts.map { ($0, UITestingHostServiceConnection.token) }, uniquingKeysWith: { first, _ in first }))
@@ -142,13 +143,13 @@ extension HostServiceAccess {
             tokens: tokens, pairing: pairing, deviceName: "iPhone",
             makeConnection: { _, deviceToken in
                 UITestingHostServiceConnection(
-                    base: SSHHostConnection(channel: channel), channel: channel, deviceToken: deviceToken, directory: directory,
+                    base: base, channel: channel, deviceToken: deviceToken, directory: directory,
                     hostService: UITestingHostServiceState(installedVersion: hostServiceVersion))
             },
             // SSH 主機經橋接的主機服務也是同一個替身(#783:推播外掛安裝、資料夾、slash 都只走主機服務)。
             makeBridgeConnection: { _, hostChannel in
                 UITestingHostServiceConnection(
-                    base: SSHHostConnection(channel: hostChannel), channel: hostChannel, deviceToken: { UITestingHostServiceConnection.token },
+                    base: base, channel: hostChannel, deviceToken: { UITestingHostServiceConnection.token },
                     directory: directory,
                     hostService: UITestingHostServiceState(installedVersion: hostServiceVersion))
             })
@@ -206,7 +207,7 @@ private struct UITestingHostServiceConnection: ForwardingHostConnection {
     }
 
     /// 寫入類操作(schema 的 `x-write`)在唯讀權杖下與主機服務一樣被拒絕。
-    private func requireWritable() async throws {
+    fileprivate func requireWritable() async throws {
         if try await isReadOnlyDevice() { throw HostServiceError.readOnlyDevice }
     }
 
@@ -263,6 +264,15 @@ private struct UITestingHostServiceConnection: ForwardingHostConnection {
     func startAgent(_ request: AgentStartRequest) async throws -> Bool {
         try await requireWritable()
         return try await base.startAgent(request)
+    }
+}
+
+/// UI 測試的資料夾上傳:與主機服務一樣,唯讀權杖被拒;其餘交給底層連線(Demo 的主機服務)。
+extension UITestingHostServiceConnection: FolderUploading {
+    func uploadToFolder(_ upload: FolderUpload, payload: Data) async throws -> FolderUploadOutcome {
+        try await requireWritable()
+        guard let uploader = base as? any FolderUploading else { throw HostServiceError.unsupported("folder.upload") }
+        return try await uploader.uploadToFolder(upload, payload: payload)
     }
 }
 

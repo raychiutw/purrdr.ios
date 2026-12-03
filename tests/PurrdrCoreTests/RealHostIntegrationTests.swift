@@ -24,7 +24,7 @@ import Testing
 struct RealHostIntegrationTests {
     static let environment = ProcessInfo.processInfo.environment
 
-    @Test("經 Tailscale SSH:以必填的指紋 pin 連線,連線測試讀到 herdr ≥ 0.9.5 與 snapshot(唯讀)",
+    @Test("經 Tailscale SSH:以必填的指紋 pin 連線,連線測試讀到 herdr ≥ 0.9.5(唯讀;Agent 列表走主機服務)",
           .enabled(if: RealHostGate.sshEnabled(from: environment)))
     func tailscaleSSHHost() async throws {
         let environment = Self.environment
@@ -37,13 +37,11 @@ struct RealHostIntegrationTests {
             await cleanup.add { await channel.disconnect() }
             let report = try await HostProbe(channel: channel, herdr: herdr).run()
             #expect(report.herdrVersion >= .minimumSupported)
-            let snapshot = try await HerdrClient(channel: channel, herdr: herdr).snapshot()
-            print("herdr \(report.herdrVersion) · \(report.operatingSystem) · \(snapshot.agents.count) agents · 整合 \(report.integrations.map(\.target))")
-            #expect(snapshot.agents.count == report.agentCount)
+            print("herdr \(report.herdrVersion) · \(report.operatingSystem)")
         }
     }
 
-    @Test("本機真 herdr 經 SSH:連線測試與 snapshot 走真的 swift-nio-ssh 與 remote-api-bridge",
+    @Test("本機真 herdr 經 SSH:連線測試走真的 swift-nio-ssh",
           .enabled(if: environment["PURRDR_LOCAL_HERDR"] != nil))
     func localHerdrOverSSH() async throws {
         // `.runLocally` 會以開發者身分跑 /bin/sh,所以用 ssh-keygen 產生的暫時金鑰、只放行這把公鑰(#695)。
@@ -58,67 +56,9 @@ struct RealHostIntegrationTests {
 
         let report = try await HostProbe(channel: channel, herdr: herdr).run()
         #expect(report.herdrVersion >= .minimumSupported)
-        let snapshot = try await HerdrClient(channel: channel, herdr: herdr).snapshot()
-        print("herdr \(report.herdrVersion) · \(report.operatingSystem) · \(snapshot.agents.count) agents · 整合 \(report.integrations.map(\.target))")
-        #expect(snapshot.agents.count == report.agentCount)
+        print("herdr \(report.herdrVersion) · \(report.operatingSystem)")
         #expect(server.snapshot.connections == 1, "連線沒有重用")
         await channel.disconnect()
-    }
-
-    /// 只在主機暫存資料夾 `purrdr-test-<亂數>` 裡讀寫;結束(含中途失敗)時刪掉,所有通道一併關閉。
-    @Test("經 Tailscale SSH:長駐追蹤腳本讀到新增;斷線與停止追蹤後主機上都沒有留下追蹤腳本(#166)",
-          .enabled(if: RealHostGate.sshEnabled(from: environment)))
-    func transcriptFollowerLeavesNoProcess() async throws {
-        let endpoint = try #require(Self.endpoint(Self.environment["PURRDR_REAL_HOST"] ?? ""))
-        let pin = try #require(RealHostGate.fingerprint(from: Self.environment))
-        let helper = SSHHostChannel(endpoint: endpoint, hostKeyPin: pin)
-        let stopping = SSHHostChannel(endpoint: endpoint, hostKeyPin: pin)
-        let dropping = SSHHostChannel(endpoint: endpoint, hostKeyPin: pin)
-
-        let (whileFollowing, afterStop, afterDisconnect) = try await RealHostCleanup.run { cleanup in
-            // 後進先出:先關追蹤通道(腳本結束),再刪資料夾,最後關 helper。
-            await cleanup.add { await helper.disconnect() }
-            let folder = try await Self.run(RealHostScratch.createCommand(name: RealHostScratch.makeName()), on: helper)
-            await cleanup.add {
-                if let command = RealHostScratch.removeCommand(path: folder) { _ = try? await Self.run(command, on: helper) }
-            }
-            await cleanup.add { await stopping.disconnect() }
-            await cleanup.add { await dropping.disconnect() }
-            let file = "\(folder)/session.jsonl"
-            _ = try await Self.run("printf '%s\\n' '{\"n\":1}' > '\(file)'", on: helper)
-
-            // 呼叫端不再讀：關閉通道，腳本讀到 EOF 結束。
-            let stoppingPace = TranscriptFollowPace(interval: .seconds(3600))
-            var stoppingEvents: AsyncThrowingStream<TranscriptFollowEvent, any Error>.AsyncIterator? =
-                await SSHHostConnection(channel: stopping).followTranscript(path: file, from: 8, pace: stoppingPace).makeAsyncIterator()
-            _ = try await Self.run("printf '%s\\n' '{\"n\":2}' >> '\(file)'", on: helper)
-            stoppingPace.wake()
-            #expect(try await stoppingEvents?.next() == .appended(TranscriptChunk(start: 8, end: 16, lines: [#"{"n":2}"#])))
-            let whileFollowing = try await Self.followerProcesses(on: helper)
-            stoppingEvents = nil
-            try await Task.sleep(for: .seconds(3))
-            let afterStop = try await Self.followerProcesses(on: helper)
-            await stopping.disconnect()
-
-            // 斷線(像 app 被殺)時 sshd 關掉通道，腳本同樣結束。
-            let droppingPace = TranscriptFollowPace(interval: .seconds(3600))
-            var droppingEvents = await SSHHostConnection(channel: dropping).followTranscript(path: file, from: 16, pace: droppingPace).makeAsyncIterator()
-            _ = try await Self.run("printf '%s\\n' '{\"n\":3}' >> '\(file)'", on: helper)
-            droppingPace.wake()
-            #expect(try await droppingEvents.next() == .appended(TranscriptChunk(start: 16, end: 24, lines: [#"{"n":3}"#])))
-            await dropping.disconnect()
-            try await Task.sleep(for: .seconds(3))
-            let afterDisconnect = try await Self.followerProcesses(on: helper)
-            return (whileFollowing, afterStop, afterDisconnect)
-        }
-        #expect(whileFollowing != "", "追蹤中主機上應有腳本(確認檢查方式有效)")
-        #expect(afterStop == "", "停止追蹤後還有追蹤腳本:\(afterStop)")
-        #expect(afterDisconnect == "", "斷線後還有追蹤腳本:\(afterDisconnect)")
-    }
-
-    /// 主機上的追蹤腳本(`purrdr_anchor` 是它獨有的函式名;pattern 寫成 `[r]` 不比對到 grep 自己)。
-    static func followerProcesses(on channel: SSHHostChannel) async throws -> String {
-        try await run("ps -A -ww -o pid=,command= | grep 'purrdr_ancho[r]' || true", on: channel)
     }
 
     static func run(_ command: String, on channel: SSHHostChannel) async throws -> String {

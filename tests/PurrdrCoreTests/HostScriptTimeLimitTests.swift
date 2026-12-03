@@ -9,16 +9,10 @@ import Testing
 struct HostScriptTimeLimitTests {
     @Test("一次性的 POSIX 主機指令都帶時限;長時間串流(bridge、Pane 終端機)不帶")
     func oneShotPosixCommandsCarryTimeLimit() throws {
-        let uploadName = try #require(HostUploadName("a-1.jpg"))
         let oneShot = [
             ClaudeSlashCommand.discover(cwd: "/w", transcriptPath: nil),
             HostFileScript.command(HostFileScript.read, arguments: ["a"]),
-            HostFolderCommand.upload(folder: "/f", name: "n", size: 3),
-            SSHNewChatFolders.command(for: "~"),
-            HostUploadCommand.posix(name: uploadName, size: 3),
             GitChangesCommand.status(cwd: "/w"),
-            SessionHistoryCommand.command(kind: "claude", cwd: "/w"),
-            SessionHistoryCommand.command(kind: "codex", cwd: "/w"),
         ]
         for command in oneShot {
             #expect(command.contains(HostScriptTimeLimit.posixMarker), "\(command.prefix(120))")
@@ -57,21 +51,8 @@ struct HostScriptTimeLimitTests {
         #expect(script.contains("$purrdrLimit.At"), "Windows 取檔腳本要自己延長／收緊時限")
     }
 
-    @Test("Windows 的 stdin stub 與上傳腳本都帶時限且仍在 cmd 命令列上限內;herdr bridge 不帶(實跑見 scripts/windows-upload-repro.py --kind limit)")
-    func windowsOneShotScriptsCarryTimeLimit() throws {
-        let uploadName = try #require(HostUploadName("a-1.jpg"))
-        let folder = "C:\\Users\\someone\\Documents\\" + String(repeating: "folder name ", count: 8)
-        let commands = [
-            try WindowsCommand.translate(SessionHistoryCommand.command(kind: "codex", cwd: "C:\\w")).command,
-            try WindowsCommand.translate(HostUploadCommand.posix(name: uploadName, size: 25_000_000)).command,
-            try WindowsCommand.translate(HostFolderCommand.upload(
-                folder: folder, name: "a long file name.bin", size: 25_000_000, encoding: .gzip, transferSize: 24_000_000)).command,
-        ]
-        for command in commands {
-            let script = try #require(PowerShell.script(inEncodedCommand: command))
-            #expect(script.contains("$purrdrLimit"))
-            #expect(command.count <= WindowsCommand.commandLimit)
-        }
+    @Test("Windows 的 herdr bridge 不帶時限(長時間串流)")
+    func windowsBridgeCarriesNoTimeLimit() throws {
         let bridge = try #require(PowerShell.script(inEncodedCommand: try WindowsCommand.translate(HerdrCommand.bridge()).command))
         #expect(!bridge.contains("$purrdrLimit"))
     }

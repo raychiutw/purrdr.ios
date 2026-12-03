@@ -99,10 +99,6 @@ public struct TranscriptReader: Sendable {
         var current: any HostConnection = connection
         while true {
             if let channel = current as? any ConversationChannel { return channel }
-            if let routed = current as? any ChatRoutingConnection {
-                current = routed.chat
-                continue
-            }
             guard let forwarding = current as? any ForwardingHostConnection else { return nil }
             current = forwarding.base
         }

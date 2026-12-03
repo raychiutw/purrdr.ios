@@ -399,15 +399,8 @@ struct HTTPSStructureOperationsTests {
         let folders = AbsolutePathNewChatFolders()
 
         #expect(!folders.canBrowse)
-        #expect(SSHNewChatFolders(channel: FakeNoChannel()).canBrowse)
         await #expect(throws: HostServiceError.unsupported("folders")) {
             _ = try await folders.list(nil)
         }
     }
-}
-
-/// 只用來建 `SSHNewChatFolders` 的通道(不會被呼叫)。
-private struct FakeNoChannel: HostChannel {
-    func execute(_ command: String) async throws -> any ExecSession { throw HostServiceError.unsupported("ssh") }
-    func openPTY(_ request: PTYRequest) async throws -> any PTYSession { throw HostServiceError.unsupported("ssh") }
 }

@@ -616,12 +616,8 @@ extension HostOperatingSystem {
 }
 
 extension HostProbeReport {
-    /// 「3 agents · Agent integrations: claude, hermes」
-    var summary: String {
-        let agents = String(localized: "\(agentCount) agents")
-        guard !integrations.isEmpty else { return agents }
-        return agents + " · " + String(localized: "Integrations: \(integrations.map(\.label).joined(separator: ", "))")
-    }
+    /// 「herdr 0.9.5」:經 SSH 只看得到安裝的 herdr 版本;Agent 列表在主機服務裝好後才有。
+    var summary: String { "herdr \(herdrVersion)" }
 }
 
 extension HostEditorModel.HostServiceCheck {

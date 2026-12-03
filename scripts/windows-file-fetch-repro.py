@@ -1,6 +1,6 @@
 """Windows 主機取檔(#226)經真正 sshd 的回歸檢查：二進位完整傳輸、存取規則、快照、時限。
 
-腳本從 Swift 原始碼抽出(共用 `windows-upload-repro.py` 的抽取函式):stub 照 `WindowsCommand.viaStdin`,取檔腳本照
+腳本從 Swift 原始碼抽出(共用 `windows-stub-repro.py` 的抽取函式):stub 照 `WindowsCommand.viaStdin`,取檔腳本照
 `WindowsScripts.hostFileFetch`(prelude、參數、`fetchSettings`、transcriptFunctions、hostFileFunctions、hostFileFetchScript)。
 stdin 送完腳本與結束標記後不送 EOF,接著一行一個請求(`stat`／`read`,路徑 base64),回應以 `end` 結束(同 `HostFileFetchScript`)。
 測試檔只建在本機 %TEMP% 的自建資料夾，測完整個刪掉。
@@ -38,7 +38,7 @@ import threading
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-_spec = importlib.util.spec_from_file_location("upload_repro", os.path.join(HERE, "windows-upload-repro.py"))
+_spec = importlib.util.spec_from_file_location("stub_repro", os.path.join(HERE, "windows-stub-repro.py"))
 repro = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(repro)
 

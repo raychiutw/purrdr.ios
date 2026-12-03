@@ -5,7 +5,7 @@ import PurrdrFeatures
 import PurrdrTestSupport
 import Testing
 
-/// 檔案瀏覽的 model:清單經主機服務(`HostFolderListing`,#783),上傳經主機通道的腳本(假主機回應上傳指令)。
+/// 檔案瀏覽的 model:清單經主機服務(`HostFolderListing`,#783),上傳經主機服務(`FolderUploading`,見 `HTTPSFolderUploadTests`),這裡用記錄送出內容的替身。
 @MainActor
 @Suite("檔案瀏覽")
 struct FolderBrowserModelTests {
@@ -38,8 +38,23 @@ struct FolderBrowserModelTests {
               FolderListing(path: "/tmp", entries: [])])
     }
 
-    static func model(_ tree: Tree, host: FakeHost = FakeHost()) -> FolderBrowserModel {
-        FolderBrowserModel(listing: tree, folders: HostFolders(channel: host), hostName: "Studio Mac")
+    /// 記下收到的上傳,回傳設定好的結果(預設:放在請求的資料夾、不改名)。
+    final class Uploader: FolderUploading, @unchecked Sendable {
+        private let lock = NSLock()
+        private var sent: [(upload: FolderUpload, payload: Data)] = []
+        var outcome: FolderUploadOutcome?
+        var failure: (any Error)?
+        var uploads: [(upload: FolderUpload, payload: Data)] { lock.withLock { sent } }
+
+        func uploadToFolder(_ upload: FolderUpload, payload: Data) async throws -> FolderUploadOutcome {
+            lock.withLock { sent.append((upload, payload)) }
+            if let failure { throw failure }
+            return outcome ?? FolderUploadOutcome(path: "\(upload.folder)/\(upload.name)", renamed: false)
+        }
+    }
+
+    static func model(_ tree: Tree, uploader: Uploader = Uploader()) -> FolderBrowserModel {
+        FolderBrowserModel(listing: tree, folders: HostFolders(transport: uploader), hostName: "Studio Mac")
     }
 
     static func listed(_ model: FolderBrowserModel) -> [String] {
@@ -101,7 +116,7 @@ struct FolderBrowserModelTests {
     func skeletonRowCountFollowsLastListing() async throws {
         let store = InMemorySkeletonRowCountStore()
         store.save(5, for: .files)
-        let model = FolderBrowserModel(listing: Self.tree(), folders: HostFolders(channel: FakeHost()), hostName: "Studio Mac", skeletonRowCounts: store)
+        let model = FolderBrowserModel(listing: Self.tree(), folders: HostFolders(transport: Uploader()), hostName: "Studio Mac", skeletonRowCounts: store)
         #expect(model.phase == .loading)
         #expect(model.loadingRowCount == 5)
 
@@ -150,7 +165,7 @@ struct FolderBrowserModelTests {
                 throw HostServiceError.hostServiceUpdateRequired(.directoryListFiles, installedVersion: "0.20.0")
             }
         }
-        let model = FolderBrowserModel(listing: Old(), folders: HostFolders(channel: FakeHost()), hostName: "Studio Mac")
+        let model = FolderBrowserModel(listing: Old(), folders: HostFolders(transport: Uploader()), hostName: "Studio Mac")
 
         await model.load()
 
@@ -212,28 +227,25 @@ struct FolderBrowserModelTests {
 
     @Test("上傳到目前的資料夾，成功後重新整理清單")
     func uploadsAndReloads() async throws {
-        let host = FakeHost()
-        await host.expect(
-            HostFolderCommand.upload(folder: "/Users/demo", name: "notes.txt", size: 5),
-            reply: FakeReply(stdout: Data("/Users/demo/notes.txt\n".utf8)))
+        let uploader = Uploader()
         let tree = Self.tree()
-        let model = Self.model(tree, host: host)
+        let model = Self.model(tree, uploader: uploader)
         await model.load()
 
         await model.upload(Data("hello".utf8), named: "notes.txt")
 
-        #expect(await host.executions[0].stdin == Data("hello".utf8))
-        #expect(await host.executions[0].closedStdin)
-        #expect(await host.unmetExpectations.isEmpty)
+        let sent = try #require(uploader.uploads.first)
+        #expect(sent.upload.folder == "/Users/demo" && sent.upload.name == "notes.txt" && sent.payload == Data("hello".utf8))
         #expect(model.notice == nil)
+        #expect(model.renamedUpload == nil)
         #expect(model.uploading == nil)
         #expect(tree.requested == [nil, "/Users/demo"], "上傳完成後重新列出目前的資料夾")
     }
 
-    @Test("超過 25 MB 的檔案拒絕上傳：不讀檔、不送指令，說明上限")
+    @Test("超過 25 MB 的檔案拒絕上傳：不讀檔、不送出，說明上限")
     func rejectsLargeFileBeforeReading() async throws {
-        let host = FakeHost()
-        let model = Self.model(Self.tree(), host: host)
+        let uploader = Uploader()
+        let model = Self.model(Self.tree(), uploader: uploader)
         await model.load()
         let file = FileManager.default.temporaryDirectory.appending(path: "purrdr-big-\(UUID().uuidString).bin")
         #expect(FileManager.default.createFile(atPath: file.path, contents: nil))
@@ -245,18 +257,53 @@ struct FolderBrowserModelTests {
         await model.upload(fileAt: file)
 
         #expect(model.notice?.text == "Files over 25 MB can’t be uploaded.")
-        #expect(await host.executions.isEmpty)
+        #expect(uploader.uploads.isEmpty)
     }
 
-    @Test("同名檔案已存在：說明不會覆寫")
-    func explainsExistingName() async throws {
-        let host = FakeHost()
-        await host.expect(HostFolderCommand.upload(folder: "/Users/demo", name: ".zshrc", size: 1), reply: FakeReply(exitCode: 73))
-        let model = Self.model(Self.tree(), host: host)
+    @Test("同名檔案已存在：主機自動改名(永不覆寫),畫面記下改過的檔名並仍重新整理清單")
+    func explainsRenamedUpload() async throws {
+        let uploader = Uploader()
+        uploader.outcome = FolderUploadOutcome(path: "/Users/demo/.zshrc (1)", renamed: true)
+        let tree = Self.tree()
+        let model = Self.model(tree, uploader: uploader)
         await model.load()
 
         await model.upload(Data("x".utf8), named: ".zshrc")
 
-        #expect(model.notice?.text == "There’s already an item named “.zshrc” in this folder. Rename the file and try again.")
+        #expect(model.renamedUpload == ".zshrc (1)")
+        #expect(model.notice == nil)
+        #expect(tree.requested == [nil, "/Users/demo"])
+    }
+
+    @Test("下一次上傳會清掉上一次的「已改名」說明")
+    func renamedNoticeResetsOnNextUpload() async throws {
+        let uploader = Uploader()
+        uploader.outcome = FolderUploadOutcome(path: "/Users/demo/a (1).txt", renamed: true)
+        let model = Self.model(Self.tree(), uploader: uploader)
+        await model.load()
+        await model.upload(Data("x".utf8), named: "a.txt")
+        #expect(model.renamedUpload == "a (1).txt")
+
+        uploader.outcome = FolderUploadOutcome(path: "/Users/demo/b.txt", renamed: false)
+        await model.upload(Data("x".utf8), named: "b.txt")
+
+        #expect(model.renamedUpload == nil)
+    }
+
+    @Test("主機拒絕這個資料夾(directory_not_allowed):說明存不進去,不重新整理", arguments: [
+        (HostFolderError.notAllowed, "Purrdr can’t save files in this folder."),
+        (HostFolderError.interrupted, "The upload was interrupted. Nothing was saved on the host."),
+    ])
+    func explainsUploadFailure(error: HostFolderError, text: String) async throws {
+        let uploader = Uploader()
+        uploader.failure = error
+        let tree = Self.tree()
+        let model = Self.model(tree, uploader: uploader)
+        await model.load()
+
+        await model.upload(Data("x".utf8), named: "a.txt")
+
+        #expect(model.notice?.text == text)
+        #expect(tree.requested == [nil])
     }
 }

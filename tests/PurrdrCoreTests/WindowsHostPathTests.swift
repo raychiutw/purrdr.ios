@@ -15,41 +15,12 @@ struct WindowsHostPathTests {
             == #"C:\Users\demo\.claude\projects\C--work\abc"#)
     }
 
-    @Test("圖片上傳：主機回 C:\\…\\<資料夾>\\<檔名> 就是成功")
-    func imageUploadPath() async throws {
-        let name = HostUploadName("m3x-abc.jpg")!
-        let path = #"C:\Users\Demo User\.purrdr\uploads\m3x-abc.jpg"#
-        let host = FakeHost()
-        await host.expect(HostUploadCommand.posix(name: name, size: 3), reply: FakeReply(stdout: Data("\(path)\n".utf8)))
-
-        #expect(try await SSHHostUploader(channel: host).upload(Data([1, 2, 3]), named: name) == path)
-    }
-
     @Test("prompt 裡的 Windows 上傳路徑(使用者名稱可以有空白)認成圖片")
     func uploadedImageInPrompt() {
         let path = #"C:\Users\Demo User\.purrdr\uploads\m3x-abc.jpg"#
         let extracted = UploadedImages.extract(from: "看這張\n\n" + path)
         #expect(extracted.text == "看這張")
         #expect(extracted.paths == [path])
-    }
-
-    @Test("資料夾上傳：Windows 的絕對路徑")
-    func folders() async throws {
-        let host = FakeHost()
-        await host.expect(
-            HostFolderCommand.upload(folder: #"C:\Users\demo\Desktop"#, name: "r.pdf", size: 1),
-            reply: FakeReply(stdout: Data("C:\\Users\\demo\\Desktop\\r.pdf\n".utf8)))
-        let folders = HostFolders(channel: host)
-
-        #expect(try await folders.upload(Data([0]), named: "r.pdf", to: #"C:\Users\demo\Desktop"#) == #"C:\Users\demo\Desktop\r.pdf"#)
-    }
-
-    @Test("新增對話的資料夾：Windows 的絕對路徑")
-    func newChatFolders() async throws {
-        let host = FakeHost()
-        await host.expect(SSHNewChatFolders.command(for: "~"), reply: FakeReply(stdout: Data("C:\\Users\\demo\nwork\nDesktop\n".utf8)))
-
-        #expect(try await SSHNewChatFolders(channel: host).list("~") == NewChatFolderListing(path: #"C:\Users\demo"#, folders: ["Desktop", "work"]))
     }
 
     @Test("Claude 在 Windows 主機上的資料夾信任：以真實畫面為底，只把資料夾換成 C:\\Users\\demo\\weather-app")

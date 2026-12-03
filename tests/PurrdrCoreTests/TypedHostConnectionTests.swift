@@ -5,75 +5,13 @@ import PurrdrSSH
 import PurrdrTestSupport
 import Testing
 
-/// 型別化主機操作(ADR-0015、#594):SSH 經 herdr NDJSON 與腳本格式、HTTPS 直接對應主機服務訊息，
-/// 兩種連線方式對同一個型別化介面給出相同的值;`FakeHostConnection` 也能直接回型別化的值。
+/// 型別化主機操作(ADR-0015、#594、#783):HTTPS 直接對應主機服務訊息(SSH 主機也經橋接走同一條);`FakeHostConnection` 也能直接回型別化的值。
 @Suite("型別化主機連線操作")
 struct TypedHostConnectionTests {
-    static let bridgeCommand = HerdrClientTests.bridgeCommand
     static let sessionID = "00000000-0000-0000-0000-000000000001"
     static let cwd = "/Users/demo/Projects/garden-journal"
     static let path = "/Users/demo/.claude/projects/-Users-demo-Projects-garden-journal/\(sessionID).jsonl"
     static let location = TranscriptLocation(locator: .claude, reference: .id(sessionID), cwd: cwd)
-
-    // MARK: - SSH(錄製 fixture 與腳本輸出)
-
-    @Test("SSH 讀 snapshot:送 session.snapshot,型別化的值與 HerdrClient 解出的相同")
-    func sshSnapshot() async throws {
-        let host = FakeHost()
-        await host.expect(Self.bridgeCommand, reply: .recorded("session.snapshot.ndjson"))
-        await host.expect(Self.bridgeCommand, reply: .recorded("session.snapshot.ndjson"))
-        let connection = SSHHostConnection(channel: host)
-
-        let typed = try await connection.readSnapshot()
-        let viaClient = try await HerdrClient(connection: connection).snapshot()
-
-        #expect(typed == viaClient)
-        #expect(typed.agents.count == 3)
-        let first = try #require(await host.executions.first)
-        #expect(first.stdinText == #"{"id":"purrdr:session.snapshot","method":"session.snapshot","params":{}}"# + "\n")
-    }
-
-    @Test("SSH 送鍵與送文字:一行 pane.send_keys／pane.send_text,SSH 不帶比對欄位")
-    func sshSendKeysAndText() async throws {
-        let host = FakeHost()
-        let ok = FakeReply(stdout: Data(#"{"id":"purrdr:x","result":{"type":"ok"}}"#.utf8 + [0x0A]), trigger: .afterStdinLine)
-        await host.expect(Self.bridgeCommand, reply: ok)
-        await host.expect(Self.bridgeCommand, reply: ok)
-        let connection = SSHHostConnection(channel: host)
-
-        try await connection.sendKeys(paneID: "w1:p6", keys: ["down", "enter"], expecting: SendExpectation(session: Self.sessionID))
-        try await connection.sendText(paneID: "w1:p6", text: "hi", expecting: SendExpectation(session: Self.sessionID))
-
-        let stdin = await host.executions.compactMap(\.stdinText)
-        #expect(stdin == [
-            #"{"id":"purrdr:pane.send_keys","method":"pane.send_keys","params":{"keys":["down","enter"],"pane_id":"w1:p6"}}"# + "\n",
-            #"{"id":"purrdr:pane.send_text","method":"pane.send_text","params":{"pane_id":"w1:p6","text":"hi"}}"# + "\n",
-        ])
-    }
-
-    @Test("SSH 讀畫面:pane.read visible,回傳錄製的畫面文字")
-    func sshReadPane() async throws {
-        let host = FakeHost()
-        await host.expect(Self.bridgeCommand, reply: .recorded("pane.read.agents-pane.ndjson"))
-
-        let screen = try await SSHHostConnection(channel: host).readPaneScreen(paneID: "w1:pA", lines: 40, format: .text)
-
-        #expect(screen.contains("The CSV export change is merged"))
-        let stdin = try #require(await host.executions.first?.stdinText)
-        #expect(stdin.contains(#""source":"visible""#) && stdin.contains(#""lines":40"#))
-    }
-
-    @Test("SSH 不讀對話紀錄(#783):定位、視窗、追蹤都丟 unsupported,不執行任何指令")
-    func sshTranscriptsAreHostServiceOnly() async throws {
-        let host = FakeHost()
-        let connection = SSHHostConnection(channel: host)
-
-        await #expect(throws: HostServiceError.self) { _ = try await connection.locateTranscript(Self.location) }
-        await #expect(throws: HostServiceError.self) {
-            _ = try await connection.readTranscriptWindow(path: Self.path, end: 140, lines: 300, maxBytes: 0)
-        }
-        #expect(await host.executions.isEmpty)
-    }
 
     // MARK: - HTTPS(直接對應主機服務訊息)
 

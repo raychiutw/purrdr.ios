@@ -2,8 +2,8 @@ import Foundation
 
 /// 主機連線：上層功能(Agent 列表、對話閱讀、送 prompt、Pane 終端機)對一台主機能做的領域操作(型別化,ADR-0015)。
 ///
-/// 每種連線方式一個實作(SSH:`SSHHostConnection`、HTTPS:`HTTPSHostConnection`),上層只看這個介面，不知道背後是哪種連線方式。
-/// SSH 把操作換成 herdr 的 NDJSON 與主機腳本(`HerdrWire`)再解析;HTTPS 直接對應主機服務訊息。
+/// 每種連線方式一個實作(HTTPS 與 SSH 主機:`HTTPSHostConnection`;SSH 主機多包一層通道生命週期 `ChannelBoundHostConnection`),上層只看這個介面，不知道背後是哪種連線方式。
+/// 兩種連線方式都直接對應主機服務協定訊息(#783:SSH 不再說 herdr 的 NDJSON 或跑主機腳本)。
 /// 登入 Shell 不在這裡：它只有 SSH 提供，直接用主機通道(ADR-0010)。
 public protocol HostConnection: Sendable {
     /// 追蹤對話紀錄尾端：從 `cursor` 起有新增的完整行就送 `.appended`;接不上時送 `.replaced` 並結束。

@@ -7,7 +7,7 @@ import Foundation
 /// 兩種都變成圖片，`[Image #N]` 移除，剩下的必須剛好是使用者打的字(回音才配得上)。
 public enum UploadedImages {
     /// 主機上的上傳資料夾名稱,在系統暫存目錄底下(Unix 之後接 `-<uid>`;名稱來自協定 schema 的 `x-upload-folder`,
-    /// `HostUploadCommand` 與主機服務寫到這裡)。
+    /// 主機服務寫到這裡)。
     public static let folder = HostServiceProtocol.uploadFolder
     /// 舊版的上傳資料夾(相對家目錄,不再寫入;歷史對話紀錄與取檔還認得,保留一個版本)。
     public static let legacyFolder = ".purrdr/uploads"

@@ -73,4 +73,8 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case youShouldKnowActions
     /// Agent 整合 `agent_integration.status`／`install`／`restore`(raychiutw/purrdr.host#169、#828;以 `welcome.features` 的 `agent_integration` 判斷)。
     case agentIntegration
+    /// 上傳檔案到任意資料夾 `folder.upload.start`／`chunk`(raychiutw/purrdr.host#174;以 `welcome.features` 的 `folder_upload` 判斷)。
+    case folderUpload
+    /// 在場回報 `pane.report_presence`(raychiutw/purrdr.host#174;以 `welcome.features` 的 `pane_presence` 判斷)。
+    case panePresence
 }

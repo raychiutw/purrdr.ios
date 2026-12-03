@@ -13,7 +13,7 @@ final class TimingCollector: @unchecked Sendable {
     lazy var sink: OperationTimingSink = { [unowned self] timing in self.lock.withLock { self.items.append(timing) } }
 }
 
-/// 續接很慢(#635):新增聊天／續接的每一步與 SSH 關鍵請求的耗時，寫進診斷記錄找出慢在哪。
+/// 續接很慢(#635):新增聊天／續接的每一步的耗時，寫進診斷記錄找出慢在哪。
 @Suite("操作計時")
 struct OperationTimingTests {
     static let bridge = HerdrCommand.bridge()
@@ -25,7 +25,7 @@ struct OperationTimingTests {
         await host.expect(Self.bridge, reply: NewChatLaunchTests.agentStarted(pane: "w1:p3"))
         let collector = TimingCollector()
         let launcher = NewChatLauncher(
-            client: HerdrClient(channel: host), folders: SSHNewChatFolders(channel: host), timings: collector.sink)
+            client: HerdrClient(channel: host), folders: AbsolutePathNewChatFolders(), timings: collector.sink)
 
         _ = try await launcher.start(NewChatRequest(
             folder: "/Users/demo/ledger", agent: .claude, resumeSession: "abc-123", target: .existingWorkspace(id: "w1")))
@@ -40,7 +40,7 @@ struct OperationTimingTests {
         await host.expect(Self.bridge, reply: NewChatLaunchTests.error("tab.create", code: "workspace_not_found", message: "gone"))
         let collector = TimingCollector()
         let launcher = NewChatLauncher(
-            client: HerdrClient(channel: host), folders: SSHNewChatFolders(channel: host), timings: collector.sink)
+            client: HerdrClient(channel: host), folders: AbsolutePathNewChatFolders(), timings: collector.sink)
 
         await #expect(throws: HerdrError.self) {
             try await launcher.start(NewChatRequest(folder: "/Users/demo/ledger", agent: .claude, target: .existingWorkspace(id: "w1")))
@@ -48,40 +48,5 @@ struct OperationTimingTests {
 
         #expect(collector.names == ["newChat.createTab", "newChat.total"])
         #expect(collector.timings.allSatisfy { $0.failed })
-    }
-
-    @Test("SSH:關鍵 herdr 請求記下開通道與整個請求的耗時;每 2 秒的快照輪詢不記")
-    func sshRecordsKeyRequestsOnly() async throws {
-        let host = FakeHost()
-        await host.expect(Self.bridge, reply: .recorded("session.snapshot.ndjson"))
-        await host.expect(Self.bridge, reply: FakeReply(stdout: Data(#"{"id":"purrdr:tab.close","result":{"type":"ok"}}"#.utf8 + [0x0A]), trigger: .afterStdinLine))
-        let collector = TimingCollector()
-        let client = HerdrClient(connection: SSHHostConnection(channel: host, timings: collector.sink))
-
-        _ = try await client.snapshot()
-        try await client.closeTab("w1:t1")
-
-        #expect(collector.names == ["ssh.open tab.close", "ssh.request tab.close"])
-    }
-
-    @Test("SSH:作答用的 pane.send_keys、pane.send_text 與讀畫面的 pane.read 也記耗時(#713)")
-    func sshRecordsPaneInputAndRead() async throws {
-        let host = FakeHost()
-        let ok = Data(#"{"id":"purrdr:pane.send_keys","result":{"type":"ok"}}"#.utf8 + [0x0A])
-        await host.expect(Self.bridge, reply: FakeReply(stdout: ok, trigger: .afterStdinLine))
-        await host.expect(Self.bridge, reply: FakeReply(stdout: ok, trigger: .afterStdinLine))
-        await host.expect(Self.bridge, reply: .recorded("pane.read.visible.ndjson"))
-        let collector = TimingCollector()
-        let client = HerdrClient(connection: SSHHostConnection(channel: host, timings: collector.sink))
-
-        try await client.sendKeys(paneID: "w1:p6", keys: ["1"])
-        try await client.sendText(paneID: "w1:p6", text: "hi")
-        _ = try await client.readPane(paneID: "w1:p6")
-
-        #expect(collector.names == [
-            "ssh.open pane.send_keys", "ssh.request pane.send_keys",
-            "ssh.open pane.send_text", "ssh.request pane.send_text",
-            "ssh.open pane.read", "ssh.request pane.read",
-        ])
     }
 }

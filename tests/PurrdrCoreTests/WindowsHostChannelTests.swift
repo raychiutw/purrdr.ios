@@ -35,7 +35,7 @@ struct WindowsHostChannelTests {
         #expect(PowerShell.script(inEncodedCommand: PowerShell.encodedCommand("exit 0")) == "exit 0")
     }
 
-    @Test("stdin stub 沒讀到結束標記就 EOF:以 `stdinTruncatedExit`(74)結束，且在執行腳本(iex)之前(真主機行為由 windows-upload-repro.py 守住)")
+    @Test("stdin stub 沒讀到結束標記就 EOF:以 `stdinTruncatedExit`(74)結束，且在執行腳本(iex)之前(真主機行為由 windows-stub-repro.py 守住)")
     func stdinStubExitsOnTruncatedInput() throws {
         let script = try #require(PowerShell.script(inEncodedCommand: WindowsCommand.stdinStub))
         #expect(WindowsCommand.stdinTruncatedExit == 74)
@@ -54,12 +54,14 @@ struct WindowsHostChannelTests {
         #expect(PowerShell.quote("a\u{2019}b") == "'a\u{2019}\u{2019}b'")
     }
 
-    @Test("bridge:包成 -EncodedCommand 呼叫 herdr,stdin 原樣轉給 herdr、不送 EOF")
+    @Test("bridge:包成 -EncodedCommand 呼叫 herdr,stdin 原樣轉給 herdr、不送 EOF(主機服務的 SSH 橋接也是這條路)")
     func bridgeOverPowerShell() async throws {
         let host = FakeHost()
         await host.expect(Self.encoded(Self.herdrScript("'remote-api-bridge'")), reply: .recorded("windows/ping.powershell.ndjson"))
 
-        #expect(try await HerdrClient(channel: WindowsHostChannel(host)).ping() == "0.9.5")
+        let session = try await WindowsHostChannel(host).execute(HerdrCommand.bridge())
+        try await session.write(Data(#"{"id":"purrdr:ping","method":"ping","params":{}}"#.utf8 + [0x0A]))
+
         #expect(await host.executions.first?.stdinText == #"{"id":"purrdr:ping","method":"ping","params":{}}"# + "\n")
         #expect(await host.executions.first?.closedStdin == false)
     }

@@ -9,7 +9,7 @@ public enum HostPathSyntax {
     }
 
     /// `C:\…` 或 `C:/…`。
-    static func isWindowsDrivePath(_ path: String) -> Bool {
+    package static func isWindowsDrivePath(_ path: String) -> Bool {
         let characters = Array(path.prefix(3))
         return characters.count == 3 && characters[0].isASCII && characters[0].isLetter && characters[1] == ":"
             && (characters[2] == "\\" || characters[2] == "/")

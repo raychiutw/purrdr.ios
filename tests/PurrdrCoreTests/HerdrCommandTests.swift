@@ -1,44 +1,17 @@
 import PurrdrCore
 import Testing
 
-@Suite("主機指令建構")
+/// 主機指令建構(行為規格 §3.2)。herdr 的 wire 已由主機服務處理(#783);bridge 指令只剩 Demo 主機、
+/// Windows 方言與測試替身用,字串規則照舊守住。
+@Suite("herdr 主機指令")
 struct HerdrCommandTests {
-    static let path = #"PATH="$HOME/.local/bin:$HOME/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH""#
-
-    @Test("沒設 herdr 路徑與具名 session 時，用 PATH 裡的 herdr、預設 session")
-    func defaults() {
-        #expect(HerdrCommand.bridge() == "\(Self.path) 'herdr' remote-api-bridge")
-        #expect(HerdrInstallation(path: "", session: "").isDefault)
-    }
-
-    @Test("具名 session 以 --session 帶入每個 herdr 指令(#37 故事 23)")
-    func namedSession() {
-        let herdr = HerdrInstallation(path: "~/bin/herdr", session: "work")
-        #expect(HerdrCommand.bridge(herdr) == #"\#(Self.path) "$HOME"/'bin/herdr' --session 'work' remote-api-bridge"#)
-        #expect(HerdrCommand.version(herdr) == #"\#(Self.path) "$HOME"/'bin/herdr' --version"#)
-    }
-
-    @Test("Pane 終端機也帶具名 session")
-    func terminalUsesNamedSession() {
-        let herdr = HerdrInstallation(session: "work")
-        #expect(HerdrCommand.terminalSessionControl(target: "w1:p1", columns: 80, rows: 24, herdr: herdr)
-            == "\(Self.path) 'herdr' --session 'work' terminal session control 'w1:p1' --cols 80 --rows 24")
-    }
-
-    @Test("session 空白或 default 都是預設 session;路徑空白是 herdr")
-    func blankAndDefaultSession() {
-        #expect(HerdrInstallation(path: "  ", session: "default") == HerdrInstallation())
-        #expect(HerdrInstallation(path: "", session: " ").session == nil)
-    }
-
-    @Test("session 名稱一樣完整引號化")
-    func sessionIsQuoted() {
-        let herdr = HerdrInstallation(session: "it's")
-        #expect(HerdrCommand.bridge(herdr) == #"\#(Self.path) 'herdr' --session 'it'"'"'s' remote-api-bridge"#)
-    }
-
-    @Test("更新 herdr 用 update --handoff,讓執行中的伺服器交接到新版")
-    func update() {
-        #expect(HerdrCommand.update(HerdrInstallation()) == "\(Self.path) 'herdr' update --handoff")
+    @Test("bridge 指令前綴 PATH,herdr 路徑以單引號引起來")
+    func bridgeCommandPrefixesPathAndQuotesHerdr() {
+        #expect(HerdrCommand.bridge() ==
+            #"PATH="$HOME/.local/bin:$HOME/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH" 'herdr' remote-api-bridge"#)
+        #expect(HerdrCommand.bridge(HerdrInstallation(path: "/opt/my herdr/it's")) ==
+            #"PATH="$HOME/.local/bin:$HOME/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:$PATH" '/opt/my herdr/it'"'"'s' remote-api-bridge"#)
+        // 引號內的 `~` 不會展開(exit 127):只把開頭的 `~/` 換成家目錄。
+        #expect(HerdrCommand.bridge(HerdrInstallation(path: "~/.local/bin/herdr")).hasSuffix(#" "$HOME"/'.local/bin/herdr' remote-api-bridge"#))
     }
 }

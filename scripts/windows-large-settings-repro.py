@@ -32,7 +32,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
-_spec = importlib.util.spec_from_file_location("upload_repro", os.path.join(HERE, "windows-upload-repro.py"))
+_spec = importlib.util.spec_from_file_location("stub_repro", os.path.join(HERE, "windows-stub-repro.py"))
 repro = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(repro)
 

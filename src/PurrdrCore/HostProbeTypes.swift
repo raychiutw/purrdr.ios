@@ -62,17 +62,12 @@ public struct AgentIntegration: Sendable, Hashable {
 /// 連線測試的結果。
 public struct HostProbeReport: Sendable, Equatable {
     public var operatingSystem: HostOperatingSystem
-    /// 執行中的 herdr server 版本(UI 顯示這個，行為規格 §3.1)。
+    /// 主機上安裝的 herdr 版本(`herdr --version`;經 SSH 只看得到這個,#783)。
     public var herdrVersion: HerdrVersion
-    public var agentCount: Int
-    /// 主機上有那個 agent 指令的整合。
-    public var integrations: [AgentIntegration]
 
-    public init(operatingSystem: HostOperatingSystem, herdrVersion: HerdrVersion, agentCount: Int, integrations: [AgentIntegration]) {
+    public init(operatingSystem: HostOperatingSystem, herdrVersion: HerdrVersion) {
         self.operatingSystem = operatingSystem
         self.herdrVersion = herdrVersion
-        self.agentCount = agentCount
-        self.integrations = integrations
     }
 }
 

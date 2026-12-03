@@ -7041,17 +7041,6 @@
         }
       }
     },
-    "Integrations: %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "整合:%@"
-          }
-        }
-      }
-    },
     "Interrupted" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10496,6 +10485,17 @@
         }
       }
     },
+    "Purrdr can’t save files in this folder." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 無法把檔案存到這個資料夾。"
+          }
+        }
+      }
+    },
     "Purrdr can’t show this chat yet. Allow Purrdr to set up %@ on the host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11704,6 +11704,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "儲存"
+          }
+        }
+      }
+    },
+    "Saved as “%@” because a file with the same name was already there." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已有同名的檔案，所以存成「%@」。"
           }
         }
       }
@@ -14676,28 +14687,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "之後它們的聊天就會顯示在 Purrdr。你也可以晚點再設定。"
-          }
-        }
-      }
-    },
-    "There’s already an item named “%@” in this folder. Rename the file and try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這個資料夾已經有名為「%@」的項目。請將檔案重新命名後再試一次。"
-          }
-        }
-      }
-    },
-    "There’s already an item with this name in this folder." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這個資料夾已經有同名的項目。"
           }
         }
       }

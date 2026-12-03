@@ -5,13 +5,12 @@ import PurrdrSSH
 import PurrdrTestSupport
 import Testing
 
-/// SSH 主機的 Agent 列表、事件、主機狀態改走主機服務(ADR-0018、#754);其餘操作仍走舊路徑。
-@Suite("SSH 主機的列表、事件與狀態經主機服務", .timeLimit(.minutes(1)))
-struct ServiceRoutedHostConnectionTests {
-    struct LegacyUsed: Error, Equatable {}
+/// SSH 主機的連線(ADR-0018、#783):所有操作都是經橋接的主機服務,`ChannelBoundHostConnection` 只多接通道的生命週期。
+@Suite("SSH 主機的連線經主機服務", .timeLimit(.minutes(1)))
+struct ChannelBoundHostConnectionTests {
 
     struct Fixture {
-        var routed: ServiceRoutedHostConnection
+        var routed: ChannelBoundHostConnection
         var sshServer: TestSSHServer
         var sshChannel: SSHHostChannel
 
@@ -30,11 +29,16 @@ struct ServiceRoutedHostConnectionTests {
         let channel = SSHHostChannel(endpoint: server.endpoint, hostKeyPin: server.fingerprint)
         let hostService = HTTPSHostConnection(
             transport: SSHBridgeHostServiceTransport(execute: { try await channel.execute($0) }), deviceToken: { "token-ok" })
-        let routed = ServiceRoutedHostConnection(legacy: FailingHostConnection(error: LegacyUsed()), hostService: hostService)
+        let routed = ChannelBoundHostConnection(
+            hostService: hostService,
+            lifecycle: .init(
+                beginQuickDisconnectDetection: { await channel.beginQuickDisconnectDetection() },
+                endQuickDisconnectDetection: { await channel.endQuickDisconnectDetection() },
+                disconnect: { await channel.disconnect() }))
         return Fixture(routed: routed, sshServer: server, sshChannel: channel)
     }
 
-    @Test("主機 ID 經橋接從主機服務的 welcome 取得，不碰舊路徑(#780)")
+    @Test("主機 ID 經橋接從主機服務的 welcome 取得(#780)")
     func hostServiceIDViaHostService() async throws {
         let service = try await FakeHostService.start(.init(hostID: "3f9a1c7e5b2d4a8f9c0e1b2a3d4c5e6f"))
         defer { Task { await service.stop() } }
@@ -46,8 +50,8 @@ struct ServiceRoutedHostConnectionTests {
         #expect(hostID == "3f9a1c7e5b2d4a8f9c0e1b2a3d4c5e6f")
     }
 
-    @Test("其餘操作(唯讀判斷、整合清單、列表預覽、subagent、workflow、委派)也經主機服務,舊路徑一個都不碰(#783)")
-    func everyOperationAvoidsLegacyPath() async throws {
+    @Test("其餘操作(唯讀判斷、整合清單、列表預覽、subagent、workflow、委派)也都送到主機服務(#783)")
+    func everyOperationReachesHostService() async throws {
         let service = try await FakeHostService.start()
         defer { Task { await service.stop() } }
         let fixture = try await Self.makeFixture(service: service)
@@ -66,10 +70,11 @@ struct ServiceRoutedHostConnectionTests {
         ]
         await fixture.finish()
 
-        for (name, error) in errors { #expect(!(error is LegacyUsed), "\(name) 走了舊路徑") }
+        // 沒有舊路徑可退:成功,或主機服務自己的錯誤(假主機服務沒有這些資料),都不是連線層的失敗。
+        for (name, error) in errors { #expect(error == nil || error is HostServiceError || error is TranscriptReadError || error is HerdrError, "\(name):\(String(describing: error))") }
     }
 
-    @Test("Agent 列表經橋接取得，不碰舊路徑")
+    @Test("Agent 列表經橋接取得")
     func snapshotViaHostService() async throws {
         let service = try await FakeHostService.start()
         defer { Task { await service.stop() } }
@@ -118,16 +123,25 @@ struct ServiceRoutedHostConnectionTests {
         #expect(bridgeCommands == [HostServiceCommand.bridge, HostServiceCommand.bridge])
     }
 
-    @Test("列表與事件以外的操作仍走舊路徑")
-    func otherOperationsStayOnLegacy() async throws {
-        let service = try await FakeHostService.start()
-        defer { Task { await service.stop() } }
-        let fixture = try await Self.makeFixture(service: service)
+    @Test("通道的生命週期:快速偵測與關閉都接到 SSH 通道")
+    func lifecycleReachesChannel() async throws {
+        let counter = Counter()
+        let routed = ChannelBoundHostConnection(
+            hostService: FakeHostConnection(),
+            lifecycle: .init(
+                beginQuickDisconnectDetection: { await counter.add("begin") }, endQuickDisconnectDetection: { await counter.add("end") },
+                disconnect: { await counter.add("disconnect") }))
 
-        await #expect(throws: LegacyUsed()) {
-            try await fixture.routed.sendKeys(paneID: "w1:p6", keys: ["enter"], expecting: .none)
-        }
-        await fixture.finish()
+        await routed.beginQuickDisconnectDetection()
+        await routed.endQuickDisconnectDetection()
+        await routed.disconnect()
+
+        #expect(await counter.events == ["begin", "end", "disconnect"])
+    }
+
+    actor Counter {
+        private(set) var events: [String] = []
+        func add(_ event: String) { events.append(event) }
     }
 
     @Test("橋接失敗時丟錯誤，不退回舊路徑")
@@ -136,13 +150,15 @@ struct ServiceRoutedHostConnectionTests {
         let channel = SSHHostChannel(endpoint: server.endpoint, hostKeyPin: server.fingerprint)
         let hostService = HTTPSHostConnection(
             transport: SSHBridgeHostServiceTransport(execute: { try await channel.execute($0) }), deviceToken: { "token-ok" })
-        let routed = ServiceRoutedHostConnection(legacy: FailingHostConnection(error: LegacyUsed()), hostService: hostService)
+        let routed = ChannelBoundHostConnection(
+            hostService: hostService,
+            lifecycle: .init(beginQuickDisconnectDetection: {}, endQuickDisconnectDetection: {}, disconnect: {}))
 
         do {
             _ = try await routed.readSnapshot()
             Issue.record("應該失敗")
         } catch {
-            #expect(!(error is LegacyUsed))
+            #expect(error as? HostServiceBridgeError == .notInstalled, "主機上沒有主機服務:說明要安裝,不改走別的路")
         }
         await routed.disconnect()
         await channel.disconnect()
