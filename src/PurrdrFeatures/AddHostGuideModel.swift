@@ -87,6 +87,11 @@ public final class AddHostGuideModel {
         case outside
     }
 
+    /// 底部面板要不要顯示:欄位聚焦(鍵盤升起)時收起,不蓋住欄位(#812)。
+    public static func showsBottomPanel(editing field: Field?) -> Bool {
+        field == nil
+    }
+
     /// 要填的欄位(附「怎麼查」)。
     public enum Field: Hashable, Sendable {
         case address
