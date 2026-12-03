@@ -103,9 +103,7 @@ final class RealHostService: @unchecked Sendable {
         let handle = try FileHandle(forWritingTo: claudeTranscriptURL)
         defer { try? handle.close() }
         try handle.seekToEnd()
-        try handle.write(contentsOf: Data((lines.joined(separator: "
-") + "
-").utf8))
+        try handle.write(contentsOf: Data((lines.joined(separator: "\n") + "\n").utf8))
     }
 
     private func startFakeHerdr() async throws {

@@ -19,6 +19,8 @@ public enum PermissionChoice: Sendable, Equatable {
 /// 回答請求時主機已不在等。
 public enum AgentRequestError: Error, Equatable, Sendable {
     case gone
+    /// 題目只能在終端機回答(`agent_request_terminal_only`);請求仍在等。
+    case terminalOnly
 }
 
 /// 能收 Agent 請求、回答權限的主機服務連線。

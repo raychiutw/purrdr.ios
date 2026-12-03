@@ -105,8 +105,18 @@ curl -fsSL https://github.com/raychiutw/purrdr.host/releases/latest/download/ins
       <li>解除安裝：<code>purrdr uninstall</code>。會停止自動啟動、移除 <code>tailscale serve</code> 設定與 <code>~/.purrdr/host-service/</code>,電腦回到安裝前的狀態。</li>
     </ul>
 
+    <h2 id="upgrade-0-56">升級到 Purrdr 0.56.0</h2>
+    <p>0.56.0 起，<strong>每台主機都必須安裝主機服務</strong>,SSH 與 HTTPS 主機能用的功能一樣。SSH 只剩下「連線的通道」:App 經 SSH 連到主機服務，之後與 HTTPS 走同一套。舊版靠腳本直接操作主機的做法已移除，主機服務不夠新時 App 不會退回 SSH。</p>
+    <ol>
+      <li>在手機把 Purrdr 更新到 0.56.0。</li>
+      <li>打開 App，每台舊主機會各問你<strong>一次</strong>。畫面會寫明這台主機會改什麼:主機服務、自動啟動與 Claude Code hook。你同意後，App 會自動完成安裝，不用在電腦上照文件做。SSH 主機登入成功就完成配對，不必掃 QR code;不想設定 Tailscale 也可以安裝。</li>
+      <li>已經裝了主機服務的 HTTPS 主機，版本低於 0.19.0 時一樣會請你同意更新(0.19.0 是 0.56.0 要求的最低版本，比它新就直接可用)。更新前會告知有沒有 Agent 正在工作;更新失敗會自動退回原本的版本。</li>
+      <li>同一台電腦若用兩種連線方式各加過一次，App 會問你要不要合併成一台。</li>
+    </ol>
+    <p>不能安裝主機服務的主機(沒有權限、公司規定禁止)在 0.56.0 不能再使用，App 會說明原因。所有修改都可以還原:<code>purrdr uninstall</code> 會把電腦恢復到安裝前的狀態。想先在電腦上自己裝，照上面「安裝」一節執行即可，之後 App 會直接認得。</p>
+
     <h2>透過 HTTPS 能做什麼?</h2>
-    <p>Agent 列表、聊天、送出 prompt、回答「需要你」與 Pane 終端機都可以用。登入 Shell 與檔案目前只有 SSH 連線方式提供。</p>
+    <p>Agent 列表、聊天、送出 prompt、回答「需要你」、Pane 終端機、檔案與用量，SSH 與 HTTPS 主機都一樣(0.56.0 起)。登入 Shell 仍直接走 SSH。</p>
   </section>
 
   <section lang="en" id="en">
@@ -196,8 +206,18 @@ curl -fsSL https://github.com/raychiutw/purrdr.host/releases/latest/download/ins
       <li>Uninstall: <code>purrdr uninstall</code>. It stops the sign-in start, removes the <code>tailscale serve</code> setting and <code>~/.purrdr/host-service/</code>, and leaves the computer as it was before installing.</li>
     </ul>
 
+    <h2 id="upgrade-0-56-en">Upgrading to Purrdr 0.56.0</h2>
+    <p>From 0.56.0, <strong>every host must run the host service</strong>, and SSH and HTTPS hosts can do the same things. SSH is now just the way to reach it: the app connects to the host service over SSH and from there works the same as HTTPS. The old approach of operating the host directly with scripts has been removed, and the app does not fall back to SSH when the host service is too old.</p>
+    <ol>
+      <li>Update Purrdr to 0.56.0 on your phone.</li>
+      <li>Open the app. Each existing host asks you <strong>once</strong>. The screen says what will change on that host: the host service, automatic start, and the Claude Code hook. After you agree, the app installs everything for you; you don’t follow instructions on the computer. SSH hosts are paired as soon as login succeeds, with no QR code, and you can install without setting up Tailscale.</li>
+      <li>A host that already has the host service but below 0.19.0 asks for your approval to update too (0.19.0 is the minimum 0.56.0 needs; anything newer works as is). You are told beforehand if an agent is working, and a failed update rolls back to the previous version.</li>
+      <li>If you added the same computer once with each connection method, the app asks whether to merge them into one.</li>
+    </ol>
+    <p>A host that can’t run the host service (no permission, or company policy forbids it) can no longer be used with 0.56.0, and the app explains why. Everything can be undone: <code>purrdr uninstall</code> returns the computer to how it was before. To install it yourself first, follow “Installing” above; the app will recognize it.</p>
+
     <h2>What works over HTTPS?</h2>
-    <p>The Agent list, chats, sending prompts, answering “Needs You”, and Pane terminals all work. Login Shell and Files are currently available only with SSH.</p>
+    <p>The Agent list, chats, sending prompts, answering “Needs You”, Pane terminals, files, and usage work the same for SSH and HTTPS hosts (from 0.56.0). The login shell still goes straight over SSH.</p>
   </section>
 </main>
 <footer class="site">© 2026 Purrdr</footer>

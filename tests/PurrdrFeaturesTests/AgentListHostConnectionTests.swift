@@ -17,9 +17,8 @@ struct AgentListHostConnectionTests {
 
     @Test("以主機連線讀出 Agent 列表")
     func listsAgentsFromHostConnection() async throws {
-        let connection = FakeHostConnection()
-        await connection.expect(.snapshot, wire: Self.snapshot)
-        let model = AgentListModel(client: HerdrClient(connection: connection))
+        let service = await InMemoryHostService.serving(recordedSnapshots: [Self.snapshot])
+        let model = AgentListModel(client: HerdrClient(connection: service.connection()))
 
         await model.load()
 

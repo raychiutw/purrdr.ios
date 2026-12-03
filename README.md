@@ -9,7 +9,7 @@ Read, answer, and steer the coding agents herdr runs on your computer — from y
 - 所有 Agent 一個列表:哪個在工作、哪個做完了、哪個在等你。
 - 在聊天裡回答 Agent 的提問與權限確認，送 prompt、slash 指令與圖片。
 - 需要時開一個完整的終端機。
-- 直接連到你自己的電腦(Tailscale SSH、OpenSSH 或 HTTPS),對話不經過我們的伺服器。
+- 直接連到你自己的電腦(Tailscale SSH、OpenSSH 或 HTTPS),對話不經過我們的伺服器,也不另存對話副本。
 - 還沒有主機?內建的 Demo 主機讓你先試每個畫面。
 - Purrdr Plus(選用訂閱):Agent 需要你時推播通知，並在你的裝置之間同步主機清單。
 
@@ -22,6 +22,8 @@ Read, answer, and steer the coding agents herdr runs on your computer — from y
 3. 連線方式二選一:
    - **SSH**(Tailscale SSH 或 OpenSSH):電腦要能 SSH 進去。
    - **HTTPS**:在電腦上安裝[主機服務](https://github.com/raychiutw/purrdr.host)，再用配對碼配對。
+
+0.56.0 起每台主機都要有主機服務:加入 SSH 主機時，App 會請你同意後自動安裝。從舊版升級的步驟見[升級到 0.56.0](https://raychiutw.github.io/purrdr/host-service/#upgrade-0-56)。
 
 ## 更多資訊
 
