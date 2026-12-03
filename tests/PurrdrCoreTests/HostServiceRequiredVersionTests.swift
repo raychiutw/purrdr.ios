@@ -28,4 +28,27 @@ struct HostServiceRequiredVersionTests {
     func missingVersionIsNotSatisfied() {
         #expect(!HostServiceRequirement.isSatisfied(by: nil))
     }
+
+    @Test("必要能力:握手回報的 features 要有 conversation_channel,版本夠新也一樣")
+    func requiresConversationChannelCapability() {
+        #expect(HostServiceRequirement.requiredCapabilities.contains("conversation_channel"))
+        #expect(HostServiceRequirement.isSatisfied(by: "0.19.0", features: ["herdr_theme", "conversation_channel"]))
+        #expect(!HostServiceRequirement.isSatisfied(by: "0.19.0", features: ["herdr_theme"]))
+        #expect(!HostServiceRequirement.isSatisfied(by: "9.0.0", features: []))
+    }
+
+    @Test("沒回報 features 不算有能力;版本不夠也不可用")
+    func missingFeaturesOrOldVersionIsNotSatisfied() {
+        #expect(!HostServiceRequirement.isSatisfied(by: "0.19.0", features: nil))
+        #expect(!HostServiceRequirement.isSatisfied(by: "0.18.0", features: ["conversation_channel"]))
+        #expect(!HostServiceRequirement.isSatisfied(by: nil, features: ["conversation_channel"]))
+    }
+
+    @Test("缺能力只在握手明確回報了 features 且沒有必要能力時成立(沒回報是未知,不先擋)")
+    func lacksCapabilityOnlyWhenFeaturesAreReported() {
+        #expect(HostServiceRequirement.lacksRequiredCapability(features: ["herdr_theme"]))
+        #expect(HostServiceRequirement.lacksRequiredCapability(features: []))
+        #expect(!HostServiceRequirement.lacksRequiredCapability(features: ["conversation_channel"]))
+        #expect(!HostServiceRequirement.lacksRequiredCapability(features: nil))
+    }
 }

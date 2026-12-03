@@ -30,7 +30,7 @@ struct ContextUsageTests {
 
     @Test("status line 回報的上限優先於對話紀錄,百分比以它的為準")
     func statusLineWins() throws {
-        let progress = AgentProgress.latest(in: [Self.assistant(cacheRead: 100_000)], dialect: .claude)
+        let progress = AgentProgress(host: .init(context: .init(tokens: 100_000, limit: 200_000)))
         let status = ClaudeSessionStatus(sessionID: "s", contextPercent: 40, contextWindowSize: 1_000_000)
 
         let usage = try #require(ContextUsage(progress: progress, status: status))
@@ -42,7 +42,7 @@ struct ContextUsageTests {
 
     @Test("沒有 status line:用對話紀錄的 token 與上限")
     func progressOnly() throws {
-        let progress = AgentProgress.latest(in: [Self.assistant(cacheRead: 100_000)], dialect: .claude)
+        let progress = AgentProgress(host: .init(context: .init(tokens: 100_000, limit: 200_000)))
         let usage = try #require(ContextUsage(progress: progress, status: nil))
         #expect(usage.tokens == 100_000)
         #expect(usage.percent == 50)

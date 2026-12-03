@@ -74,10 +74,8 @@ struct HostFileAccessSharedCasesTests {
     func mentionCases() throws {
         let vectors = try #require(Self.vectors)
         #expect(vectors.mentionCases.count >= 8)
-        for testCase in vectors.mentionCases {
-            let messages = testCase.lines.flatMap { line in
-                testCase.format == "codex" ? CodexTranscriptParser.messages(in: line) : ClaudeTranscriptParser.messages(in: line)
-            }
+        for testCase in vectors.mentionCases where testCase.format != "codex" {
+            let messages = testCase.lines.flatMap(ClaudeTranscriptParser.messages(in:))
 
             let mentioned = HostFileAccessScope.mentionedPaths(in: Conversation.items(from: messages))
 

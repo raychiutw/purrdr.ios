@@ -510,37 +510,12 @@ public struct PreviewReading: Sendable, Equatable {
 }
 
 extension TranscriptReader {
-    /// 列表預覽(行為規格 §4.7、R-L01):一次往返讀所有聊天的對話紀錄;帶已知版本的沒變只回 unchanged、有附加只回附加的部分(#205)。
+    /// 列表預覽(行為規格 §4.7、R-L01):一次往返請主機算好所有聊天的預覽(`conversation.previews`);帶已知版本的沒變只回 unchanged(#205)。
     /// session id 或路徑不安全的請求略過。回傳 key → 讀取結果;沒有檔案、有歧義或 header 不符(Pi／OMP、Codex)的聊天不在結果裡。
+    /// 連線沒有聊天通道時丟需要更新主機服務。
     public func previewReadings(of requests: [PreviewRequest]) async throws -> [String: PreviewReading] {
         guard requests.contains(where: { TranscriptCommand.PreviewEntry($0) != nil }) else { return [:] }
-        if let channel = conversation { return try await channel.conversationPreviewReadings(of: requests) }
-        return Self.readings(of: requests, from: try await connection.readTranscriptPreviews(requests))
-    }
-
-    /// 每個聊天的原始預覽內容換成讀取結果(header 檢查、最後一則可讀訊息與進度);SSH 與 HTTPS 共用。
-    package static func readings(of requests: [PreviewRequest], from bodies: [String: TranscriptPreviewBody]) -> [String: PreviewReading] {
-        var readings: [String: PreviewReading] = [:]
-        for request in requests {
-            guard let body = bodies[request.key] else { continue }
-            let lines = body.lines
-            let change = body.change ?? .whole
-            // 附加與沒變沿用上次整段讀取時的 header 檢查(錨點相同才算同一個檔)。
-            if change == .whole {
-                if let headerCheck = request.target.location.locator.headerCheck {
-                    let expectedID: String? = if case .id(let id) = request.target.location.reference { id } else { nil }
-                    guard headerCheck(body.header ?? [], expectedID) else { continue }
-                }
-            }
-            // 檔尾的第一行多半被切在中間，解析時自然略過。
-            var preview = change == .unchanged ? nil : Conversation.preview(of: lines.flatMap(request.target.dialect.messages(in:)))
-            if preview != nil {
-                let progress = AgentProgress.latest(in: lines, dialect: request.target.dialect)
-                preview?.progress = progress.isEmpty ? nil : progress
-            }
-            readings[request.key] = PreviewReading(version: body.version, change: change, preview: preview)
-        }
-        return readings
+        return try await requireConversation().conversationPreviewReadings(of: requests)
     }
 }
 

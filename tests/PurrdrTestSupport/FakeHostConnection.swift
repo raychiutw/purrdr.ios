@@ -208,9 +208,16 @@ public actor FakeHostConnection: HostConnection {
     }
 
     public func locateTranscript(_ location: TranscriptLocation) async throws -> TranscriptFile {
-        try await transcriptOperation(
+        let file = try await transcriptOperation(
             .transcriptLocate, call: "locateTranscript", served: { try $0.locate(location) })
+        locatedSizes[file.path] = file.size
+        return file
     }
+
+    /// 定位到的對話紀錄大小(路徑 → 大小):`openConversation` 以它為快照的終點,不再多探測一次。
+    var locatedSizes: [String: Int] = [:]
+    /// 聊天通道這條連線讀過的行(路徑 → 行),metadata 與進度由它算(`FakeHostConnection+Conversation.swift`)。
+    var conversationLines: [String: [String]] = [:]
 
     public func readTranscriptWindow(path: String, end: Int, lines: Int, maxBytes: Int) async throws -> TranscriptChunk {
         transcriptWindowReads.append(TranscriptWindowRead(path: path, end: end, lines: lines, maxBytes: maxBytes))

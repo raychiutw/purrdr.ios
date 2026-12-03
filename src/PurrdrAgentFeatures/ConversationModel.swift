@@ -623,12 +623,6 @@ public final class ConversationModel {
     private let updates: HostUpdates?
     /// `run()` 期間下一次輪詢的等待(間隔到或被叫醒)。
     @ObservationIgnored private var pollDue: WakeSignal?
-    /// `run()` 期間對話紀錄追蹤的節奏(內部輪詢的連線方式用);不在 `run()` 裡時沒有，`poll()` 自己讀尾端。
-    private var followPace: TranscriptFollowPace? {
-        get { feed.followPace }
-        set { feed.followPace = newValue }
-    }
-
     /// 來源每交出一次事件就加一:畫面讀的路徑、session 與即時預覽(都來自來源,來源本身不被觀察)靠它重算。
     private var feedRevision = 0
     /// 目前綁定的 session(herdr 回報的 id 或路徑)。
@@ -641,9 +635,7 @@ public final class ConversationModel {
         _ = feedRevision
         return feed.path
     }
-    /// 解析時略過認不得的行(#449):交給診斷紀錄(只含種類名稱與數量);`nil` 不回報。
-    public let onTranscriptSkips: (@Sendable (TranscriptDialect, TranscriptSkips) -> Void)?
-    /// 對話紀錄的解析與重建在背景做(#498);測試用:每次背景計算開頭呼叫(在背景執行緒上)。
+    /// 聊天通道頁面的解碼在背景做(#498);測試用:每次背景計算開頭呼叫(在背景執行緒上)。
     package var onTranscriptWork: (@Sendable () -> Void)? {
         get { feed.onTranscriptWork }
         set { feed.onTranscriptWork = newValue }
@@ -732,7 +724,6 @@ public final class ConversationModel {
         public var gitChanges: (any GitChangesReading)?
         public var sessionStatusReader: (any ClaudeSessionStatusReading)?
         public var agentSessionStatusReaders: [AgentID: any ClaudeSessionStatusReading]
-        public var onTranscriptSkips: (@Sendable (TranscriptDialect, TranscriptSkips) -> Void)?
         public var onPromptDelivered: (@MainActor () -> Void)?
         public var awayStart: (@MainActor () -> Date?)?
         /// 點進聊天的步驟計時(#659);`nil` 時不量。
@@ -746,7 +737,6 @@ public final class ConversationModel {
             youShouldKnow: YouShouldKnowModel? = nil, agentFiles: AgentFileLoads? = nil,
             gitChanges: (any GitChangesReading)? = nil, sessionStatusReader: (any ClaudeSessionStatusReading)? = nil,
             agentSessionStatusReaders: [AgentID: any ClaudeSessionStatusReading] = [:],
-            onTranscriptSkips: (@Sendable (TranscriptDialect, TranscriptSkips) -> Void)? = nil,
             onPromptDelivered: (@MainActor () -> Void)? = nil, awayStart: (@MainActor () -> Date?)? = nil,
             operationTimings: OperationTimingSink? = nil, readLimits: @escaping @MainActor () -> TranscriptReadLimits = { .conservative },
             diagnosticEvents: DiagnosticEvents? = nil
@@ -757,7 +747,6 @@ public final class ConversationModel {
             self.gitChanges = gitChanges
             self.sessionStatusReader = sessionStatusReader
             self.agentSessionStatusReaders = agentSessionStatusReaders
-            self.onTranscriptSkips = onTranscriptSkips
             self.onPromptDelivered = onPromptDelivered
             self.awayStart = awayStart
             self.operationTimings = operationTimings
@@ -799,7 +788,7 @@ public final class ConversationModel {
                 if let openLines { limits.openLines = openLines }
                 if let openMaxBytes { limits.maxBytes = openMaxBytes }
                 return limits
-            }, pageLines: pageLines, timings: links.operationTimings, onSkips: links.onTranscriptSkips)
+            }, pageLines: pageLines, timings: links.operationTimings)
         self.drafts = drafts
         self.haptics = haptics
         self.hostName = hostName
@@ -816,7 +805,6 @@ public final class ConversationModel {
         gitChanges = links.gitChanges
         sessionStatusReader = links.sessionStatusReader
         agentSessionStatusReaders = links.agentSessionStatusReaders
-        onTranscriptSkips = links.onTranscriptSkips
         onPromptDelivered = links.onPromptDelivered
         awayStart = links.awayStart
         sendPipeline = SendPipeline(steps: sendStages.steps, clock: SendPipelineClock(now: clock.now, sleep: sleep))
@@ -866,7 +854,6 @@ public final class ConversationModel {
     /// 畫面變成可見(開啟聊天、回到前景;`run()` 一開始):當作重新開啟。已在追蹤時，離開期間落後太多就讀新視窗，
     /// 不逐段重播積壓(R-B08、F5.3 第 3 點);畫面還空著時先顯示快取。
     public func reopen() async {
-        feed.reopen()
         preloadSlash()
         await restoreFromCache()
     }
@@ -913,7 +900,6 @@ public final class ConversationModel {
         let runID = UUID()
         currentRunID = runID
         slash.restartRetries()
-        followPace = TranscriptFollowPace(interval: pollInterval, sleep: sleep)
         let pollDue = WakeSignal(sleep: sleep)
         self.pollDue = pollDue
         // 不讀快照時靠 keepalive／心跳發現離線：畫面可見期間縮短到最壞約 15 秒。
@@ -946,7 +932,6 @@ public final class ConversationModel {
         if isCurrentRun {
             currentRunID = nil
             feed.stopFollowing()
-            followPace = nil
             self.pollDue = nil
         }
         if isCurrentRun { slash.cancelBackgroundReload() }
@@ -999,7 +984,6 @@ public final class ConversationModel {
     private func wakeOnChanges(from updates: HostUpdates) async {
         for await agent in updates.changes(for: paneID) where agent != currentAgent {
             pollDue?.wake()
-            followPace?.wake()
         }
     }
 
@@ -1090,7 +1074,6 @@ public final class ConversationModel {
             workflowModels = [:]
             isRefreshing = true
         }
-        followPace?.interval = pollInterval
         await read(target)
         await readScreens()
     }
@@ -1137,6 +1120,7 @@ public final class ConversationModel {
             return
         case .caughtUp:
             banner = nil
+            transcriptUpdateRequiredMessage = nil
             phase = .ready
         case .failed(let error):
             showReadFailure(error)
@@ -1169,7 +1153,6 @@ public final class ConversationModel {
         if delta.older != older { older = delta.older }
         switch delta.permissionModes {
         case .none: break
-        case .lines(let lines): notePermissionModes(in: lines)
         case .metadata: noteTranscriptPermissionMode()
         case .host(let observedModes):
             for mode in observedModes { controlObservations.noteTranscript(permissionMode: mode) }
@@ -1216,6 +1199,12 @@ public final class ConversationModel {
             if isRefreshing { clearDisplay() }
             banner = .compressed
             phase = .ready
+        case HostServiceError.hostServiceUpdateRequired(let feature, let installedVersion):
+            // 主機服務太舊(沒有聊天通道):說明怎麼處理,不當一般讀取失敗而一直「重試」。
+            transcriptUpdateRequiredMessage = HostErrorText.hostServiceMessage(
+                .hostServiceUpdateRequired(feature, installedVersion: installedVersion))
+            banner = nil
+            if items.isEmpty { phase = .ready }
         case TranscriptReadError.tooLarge:
             // 檔案還在、只是太大:不清畫面上已有的內容,讀不到就說明原因(不當成一般讀取失敗而一直「重試」)。
             banner = .tooLarge
@@ -1929,6 +1918,9 @@ public final class ConversationModel {
     /// 讀得到畫面或是其他原因失敗時為 `nil`。
     public private(set) var screenUpdateRequiredMessage: String?
 
+    /// 主機服務沒有聊天通道能力、讀不了對話紀錄時的說明(決策 B,#752):畫面顯示需要更新主機服務,不退回舊讀法。讀得到就拿掉。
+    public private(set) var transcriptUpdateRequiredMessage: String?
+
     /// 向這輪的 Pane 畫面要一份(同一輪最多讀一次,#559);讀不到回 `nil`(呼叫端各自沿用上次或當成未知)。
     /// 主機服務太舊時記下說明，讀得到就拿掉。
     private func readScreen(for need: PaneScreenRound.Need) async -> String? {
@@ -2121,11 +2113,6 @@ public final class ConversationModel {
 
     private func noteTranscriptPermissionMode() {
         controlObservations.noteTranscript(permissionMode: metadata.permissionMode)
-    }
-
-    /// 一批對話紀錄行裡出現過的權限模式都記下(同一批有多次切換時,中間的模式也算看過)。
-    private func notePermissionModes(in lines: [String]) {
-        controlObservations.noteTranscript(lines: lines)
     }
 
     /// 正在切到這個模式(膠囊顯示進行中)。

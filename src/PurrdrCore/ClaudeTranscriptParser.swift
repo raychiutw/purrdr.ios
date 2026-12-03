@@ -1,6 +1,7 @@
 import Foundation
 
-/// Claude Code 對話紀錄(JSONL)的解析器(行為規格 §4.1)。
+/// Claude Code 對話紀錄(JSONL)的解析器(行為規格 §4.1)。app 不用它讀對話紀錄(ADR-0024,由主機服務解析);
+/// 只留給 Demo 主機的示範內容與測試 fixture,並提供幾個共用的小工具(`jsonObject`、`parseDate`、`stripANSI`)。
 ///
 /// 一行一個 JSON 物件;entry 層 camelCase、content block snake_case。只有 `type` 為 `user`、`assistant`
 /// 的行(加上排隊中 prompt 的 `queued_command` attachment)會產生訊息，其他 type(`api-request-blob`、

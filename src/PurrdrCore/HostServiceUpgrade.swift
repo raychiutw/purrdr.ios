@@ -9,6 +9,21 @@ public enum HostServiceRequirement {
         guard let installed = installedVersion.flatMap(HostServiceVersion.init) else { return false }
         return installed >= minimumVersion
     }
+
+    /// 握手 `features` 一定要有的能力(版本號之外的保證:0.56.0 的主機版號未定,以能力旗標判斷)。
+    public static let requiredCapabilities = ["conversation_channel"]
+
+    /// 版本夠新、且握手回報的 `features` 含全部必要能力;沒回報 `features` 算沒有。
+    public static func isSatisfied(by installedVersion: String?, features: [String]?) -> Bool {
+        guard isSatisfied(by: installedVersion), let features else { return false }
+        return requiredCapabilities.allSatisfy(features.contains)
+    }
+
+    /// 握手明確回報了 `features` 卻缺必要能力;沒回報是未知(舊於 0.19.0,由版本檢查處理),不算缺。
+    public static func lacksRequiredCapability(features: [String]?) -> Bool {
+        guard let features else { return false }
+        return !requiredCapabilities.allSatisfy(features.contains)
+    }
 }
 
 /// 記住哪些主機已經問過「更新主機服務」(只存在這支裝置)。

@@ -109,7 +109,7 @@ extension ConversationModel {
     public var statusSummary: ConversationStatusSummary {
         ConversationStatusSummary(
             header: header, banner: banner, isOffline: isOffline, isReadOnly: isReadOnly,
-            hostServiceUpdateMessage: screenUpdateRequiredMessage, workingSince: workingSince,
+            hostServiceUpdateMessage: transcriptUpdateRequiredMessage ?? screenUpdateRequiredMessage, workingSince: workingSince,
             stopPhase: stopPhase, isWritingLive: livePreview != nil, progress: progress, agentsPane: agentsPane,
             hasSendWhenDone: sendWhenDone != nil)
     }

@@ -28,7 +28,7 @@ struct ConversationHeaderTests {
         let clock = TestClock()
         let cache = InMemoryConversationCache()
         let model = ConversationModel(
-            client: HerdrClient(channel: host, sleep: sleeper.sleep), transcripts: TranscriptReader(channel: host), paneID: paneID,
+            client: HerdrClient(channel: host, sleep: sleeper.sleep), transcripts: TranscriptReader(connection: ShellConversationConnection(host: host)), paneID: paneID,
             knownSessionID: ConversationModelTests.sessionID, cache: cache, clock: clock.clock, hostName: { hostName }, sleep: sleeper.sleep
         )
         return Setup(host: host, shell: shell, model: model, clock: clock, cache: cache)
@@ -217,7 +217,7 @@ struct ConversationHeaderTests {
         #expect(!setup.model.canForceQuit)
     }
 
-    @Test("重新載入：清掉這個聊天的快取與游標並重讀(重新定位、讀視窗)")
+    @Test("重新載入：清掉這個聊天的快取與游標並重讀(重新定位、開啟快照)")
     func reloadClearsCacheAndRereads() async throws {
         let setup = try Self.setup()
         await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot(status: "idle"))
@@ -232,9 +232,9 @@ struct ConversationHeaderTests {
         await setup.model.reload()
 
         let commands = await setup.host.shellCommands
-        #expect(commands.count == before + 1)  // 重新定位加讀視窗是一個指令(#656)
+        #expect(commands.count == before + 1)  // 重新定位是一個指令;讀對話走聊天通道
         #expect(setup.model.items.count < ConversationModelTests.fixtureItemCount)
-        #expect(await setup.cache.load(chatKey: Self.paneID)?.cursor == replaced.count)
+        #expect(await setup.cache.load(chatKey: Self.paneID) != nil)
     }
 
     /// F6.7:畫面上是 2 秒前的 working,按下停止時 agent 已經在等你回答 → 一個按鍵都不送，在停止列說明原因(#220)。

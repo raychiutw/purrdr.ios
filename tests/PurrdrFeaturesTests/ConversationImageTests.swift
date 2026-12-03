@@ -248,7 +248,7 @@ struct ConversationImageTests {
         await setup.model.addImages([TestImage.png(width: 10, height: 10)])
 
         let reopened = ConversationModel(
-            client: HerdrClient(channel: setup.base.host), transcripts: TranscriptReader(channel: setup.base.host),
+            client: HerdrClient(channel: setup.base.host), transcripts: TranscriptReader(connection: ShellConversationConnection(host: setup.base.host)),
             paneID: ConversationSendTests.paneID, knownSessionID: ConversationModelTests.sessionID, cache: InMemoryConversationCache(),
             drafts: setup.base.drafts, images: ComposerAttachments.Dependencies(uploader: SSHHostUploader(channel: setup.uploads), store: setup.store)
         )

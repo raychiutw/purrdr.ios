@@ -32,8 +32,8 @@ struct ConversationSendTests {
         try shell.write(ConversationModelTests.fixture, to: ConversationModelTests.transcriptPath)
         let host = RoutingHost(shell: shell)
         let client = HerdrClient(channel: host, sleep: sleeper.sleep)
-        let model = make?(client, TranscriptReader(channel: host), drafts) ?? ConversationModel(
-            client: client, transcripts: TranscriptReader(channel: host), paneID: paneID,
+        let model = make?(client, TranscriptReader(connection: ShellConversationConnection(host: host)), drafts) ?? ConversationModel(
+            client: client, transcripts: TranscriptReader(connection: ShellConversationConnection(host: host)), paneID: paneID,
             knownSessionID: ConversationModelTests.sessionID, cache: InMemoryConversationCache(),
             clock: TestClock().clock, drafts: drafts, sleep: sleeper.sleep
         )

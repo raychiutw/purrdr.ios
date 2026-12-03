@@ -17,21 +17,21 @@ public struct SubagentRead: Sendable, Equatable {
 }
 
 extension TranscriptReader {
-    /// subagent 的路徑與父紀錄的委派訊息(ADR-0024);連線沒有聊天通道時回 `nil`，呼叫端走舊路徑。
-    public func subagent(parentTranscript path: String, callID: String, agentID: String?, knownChecksum: String?) async throws -> SubagentRead? {
+    /// subagent 的路徑與父紀錄的委派訊息(ADR-0024);連線沒有聊天通道時丟需要更新主機服務。
+    public func subagent(parentTranscript path: String, callID: String, agentID: String?, knownChecksum: String?) async throws -> SubagentRead {
         guard Self.isValidPath(path), ClaudeTranscript.isSafeDelegationID(callID),
               agentID.map(ClaudeTranscript.isSafeDelegationID) ?? true else { throw TranscriptReadError.invalidReference }
-        guard let channel = conversation else { return nil }
+        let channel = try await requireConversation()
         let result = try await channel.readConversationSubagent(path: path, callID: callID, agentID: agentID, knownChecksum: knownChecksum)
         return SubagentRead(
             path: result.subagentPath.flatMap { Self.isValidPath($0) ? $0 : nil }, checksum: result.checksum,
             messages: result.messages.map { $0.compactMap(JournalMessageDecoder.decode) })
     }
 
-    /// 離開期間的輪數與工作分鐘(由主機算);連線沒有聊天通道時回 `nil`。
-    public func awayDigest(path: String, since: Date, until: Date?) async throws -> AwayDigest? {
+    /// 離開期間的輪數與工作分鐘(由主機算);連線沒有聊天通道時丟需要更新主機服務。
+    public func awayDigest(path: String, since: Date, until: Date?) async throws -> AwayDigest {
         guard Self.isValidPath(path) else { throw TranscriptReadError.invalidReference }
-        guard let channel = conversation else { return nil }
+        let channel = try await requireConversation()
         let result = try await channel.readConversationAway(
             path: path, since: ConversationTimestamp.string(from: since), until: until.map(ConversationTimestamp.string(from:)))
         return result.digest

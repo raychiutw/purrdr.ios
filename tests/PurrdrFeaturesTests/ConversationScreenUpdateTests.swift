@@ -37,7 +37,7 @@ struct ConversationScreenUpdateTests {
         let host = RoutingHost(shell: shell)
         let connection = OldHostServiceConnection(base: SSHHostConnection(channel: host))
         let model = ConversationModel(
-            client: HerdrClient(connection: connection), transcripts: TranscriptReader(channel: host), paneID: ConversationModelTests.paneID,
+            client: HerdrClient(connection: connection), transcripts: TranscriptReader(connection: ShellConversationConnection(host: host)), paneID: ConversationModelTests.paneID,
             knownSessionID: ConversationModelTests.sessionID, cache: InMemoryConversationCache(), clock: TestClock().clock
         )
         return Setup(host: host, connection: connection, model: model)

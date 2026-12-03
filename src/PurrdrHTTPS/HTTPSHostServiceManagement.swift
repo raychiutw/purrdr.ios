@@ -36,6 +36,10 @@ extension HTTPSHostConnection: HostServiceManaging {
         return try await withDeadline(HostCommandDeadline.standard) { try await self.hostServiceVersion() }
     }
 
+    public func hostServiceFeatures() async throws -> [String]? {
+        try await hostServiceInfo().features
+    }
+
     private func sendManagement(
         _ make: @escaping @Sendable (String) -> HostServiceProtocol.ClientMessage
     ) async throws -> HostServiceProtocol.ServerMessage {

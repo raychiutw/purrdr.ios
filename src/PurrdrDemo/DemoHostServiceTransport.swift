@@ -145,6 +145,13 @@ actor DemoHostServiceSession: WebSocketSession {
             reply(.transcriptUnfollowResult(.init(requestId: request.requestId)))
         case .transcriptPreviews(let request):
             await previews(request)
+        case .conversationOpen(let request):
+            await conversationOpen(request)
+        case .conversationOlder(let request):
+            await conversationOlder(request)
+        case .conversationClose(let request):
+            transcriptFollows.removeValue(forKey: request.streamId)?.cancel()
+            reply(.conversationCloseResult(.init(requestId: request.requestId)))
         case .conversationPreviews(let request):
             await conversationPreviews(request)
         case .conversationSubagent(let request):
@@ -520,11 +527,66 @@ actor DemoHostServiceSession: WebSocketSession {
         }
     }
 
+    /// `conversation.open`:快照(或游標之後的增量),之後檔案長出新行就推送 `conversation.update`。
+    private func conversationOpen(_ request: HostServiceProtocol.ConversationOpen) async {
+        do {
+            let sessions = try await host.transcriptSessions()
+            guard let fileLines = lines(ofPath: request.path, in: sessions) else { throw TranscriptReadError.absent }
+            let page = DemoConversationWire.openPage(path: request.path, lines: fileLines, limit: request.limit, cursor: request.cursor)
+            reply(.conversationOpenResult(.init(requestId: request.requestId, streamId: request.streamId, page: page)))
+            transcriptFollows[request.streamId]?.cancel()
+            transcriptFollows[request.streamId] = Task { [weak self] in
+                await self?.pushConversationUpdates(streamID: request.streamId, path: request.path, from: fileLines.count)
+            }
+        } catch {
+            await fail(request.requestId, error)
+        }
+    }
+
+    private func conversationOlder(_ request: HostServiceProtocol.ConversationOlder) async {
+        do {
+            let sessions = try await host.transcriptSessions()
+            guard let fileLines = lines(ofPath: request.path, in: sessions) else { throw TranscriptReadError.absent }
+            guard let page = DemoConversationWire.olderPage(path: request.path, lines: fileLines, cursor: request.cursor, limit: request.limit) else {
+                throw TranscriptReadError.changed
+            }
+            reply(.conversationOlderResult(.init(requestId: request.requestId, page: page)))
+        } catch {
+            await fail(request.requestId, error)
+        }
+    }
+
+    /// 追蹤中:檔案長出新的行就推送(`conversation.update`)。
+    private func pushConversationUpdates(streamID: String, path: String, from start: Int) async {
+        var sent = start
+        while !Task.isCancelled {
+            do {
+                let sessions = try await host.transcriptSessions()
+                guard let fileLines = lines(ofPath: path, in: sessions) else {
+                    return reply(.conversationUpdate(.init(
+                        streamId: streamID, page: .init(reset: false, messages: []), ended: .absent)))
+                }
+                if fileLines.count > sent {
+                    let page = DemoConversationWire.openPage(path: path, lines: fileLines, limit: 0, cursor: "demo:\(sent)")
+                    reply(.conversationUpdate(.init(streamId: streamID, page: page)))
+                    sent = fileLines.count
+                    continue
+                }
+                try await Task.sleep(for: Self.followInterval)
+            } catch {
+                await fail(nil, error)
+                return
+            }
+        }
+    }
+
     private func conversationPreviews(_ request: HostServiceProtocol.ConversationPreviews) async {
         do {
             let sessions = try await host.transcriptSessions()
             let previews = request.entries.compactMap { entry -> HostServiceProtocol.ConversationPreview? in
-                lines(ofPath: entry.path, in: sessions).map { DemoConversationWire.preview(key: entry.key, lines: $0, knownVersion: entry.knownVersion) }
+                lines(ofPath: entry.path, in: sessions).map {
+                    DemoConversationWire.preview(key: entry.key, path: entry.path, lines: $0, knownVersion: entry.knownVersion)
+                }
             }
             reply(.conversationPreviewsResult(.init(requestId: request.requestId, previews: previews)))
         } catch {
@@ -552,7 +614,7 @@ actor DemoHostServiceSession: WebSocketSession {
             guard let fileLines = lines(ofPath: request.path, in: sessions), let since = ConversationTimestamp.date(from: request.since) else {
                 throw TranscriptReadError.absent
             }
-            let away = DemoConversationWire.away(lines: fileLines, since: since, until: request.until.flatMap(ConversationTimestamp.date(from:)))
+            let away = DemoConversationWire.away(path: request.path, lines: fileLines, since: since, until: request.until.flatMap(ConversationTimestamp.date(from:)))
             reply(.conversationAwayResult(.init(requestId: request.requestId, turns: away.turns, workMinutes: away.workMinutes)))
         } catch {
             await fail(request.requestId, error)
