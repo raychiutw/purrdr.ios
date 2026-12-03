@@ -45,6 +45,9 @@ public actor DemoHost: HostChannel {
         case usageReadDelayed
         /// Antigravity 情境(#446):列表多一個 Antigravity Agent「garden」(w4:p1),畫面狀態列是 accept-edits · Gemini 4 Neon · medium。
         case antigravity
+        /// Agent 整合沒裝(#828):`w2:p1`(weather-app)的 Claude Code 整合沒裝,所以快照沒有它的 session(聊天讀不到對話);
+        /// 經主機服務安裝後整合變成最新,但 Agent 還在跑、session 要重開才有,所以快照照舊沒有。
+        case agentIntegration
     }
 
     /// check mode 情境的驗證網址(不存在的示範網址)。
@@ -116,6 +119,7 @@ public actor DemoHost: HostChannel {
         let initial = Self.initialState(scenario)
         state = initial.state
         appended = initial.appended
+        protocolState.agentIntegrationMissing = scenario == .agentIntegration ? ["claude"] : []
     }
 
     /// 這個情境一開始的記憶體狀態。
@@ -123,6 +127,7 @@ public actor DemoHost: HostChannel {
         var state = DemoSnapshot.State()
         var appended: [String: [TranscriptMessage]] = [:]
         state.includesAntigravity = scenario == .antigravity
+        state.withheldSessions = scenario == .agentIntegration ? ["w2:p1"] : []
         var startsWithLongChat = scenario == .largeOutputOnPrompt
         if case .toolBurst = scenario { startsWithLongChat = true }
         if startsWithLongChat {
@@ -148,6 +153,7 @@ public actor DemoHost: HostChannel {
         isOffline = false
         offlineScheduled = false
         protocolState = ProtocolState()
+        protocolState.agentIntegrationMissing = scenario == .agentIntegration ? ["claude"] : []
     }
 
     public func execute(_ command: String) async throws -> any ExecSession {
@@ -216,6 +222,10 @@ public actor DemoHost: HostChannel {
         var antigravityUsageInstalled = false
         var themeReferenceInstalled = false
         var codexLauncherInstalled = false
+        /// herdr 整合還沒裝的 Agent 名稱(`agent_integration.status`;只有 `agentIntegration` 情境一開始有 claude)。
+        var agentIntegrationMissing: Set<String> = []
+        /// 由 Purrdr 裝的整合(`agent_integration.restore` 只還原這些)。
+        var agentIntegrationInstalledByPurrdr: Set<String> = []
         var youShouldKnow = DemoYouShouldKnowStore()
         var uploads = 0
     }
@@ -803,6 +813,8 @@ enum DemoSnapshot {
         var statuses: [String: String] = [:]
         /// Antigravity 情境:快照多一個 w4(garden)。
         var includesAntigravity = false
+        /// 快照不給 session 的 pane(整合沒裝的 Agent;`agentIntegration` 情境)。
+        var withheldSessions: Set<String> = []
         /// 在既有 Workspace 新增的 Tab(#537)。
         var createdTabs: [CreatedTab] = []
 
@@ -994,6 +1006,7 @@ enum DemoSnapshot {
             snapshot[key] = (snapshot[key] as? [[String: Any]])?.map { item in
                 var item = item
                 if let pane = item["pane_id"] as? String, let status = state.statuses[pane] { item["agent_status"] = status }
+                if let pane = item["pane_id"] as? String, state.withheldSessions.contains(pane) { item.removeValue(forKey: "agent_session") }
                 return item
             }
         }

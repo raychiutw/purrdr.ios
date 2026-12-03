@@ -7,6 +7,7 @@ import Foundation
 /// 新增旗標一定要有 UI 測試使用(`LaunchFlagUsageTests` 守門);沒有測試使用的旗標就不該存在。
 public enum LaunchFlag: String, CaseIterable, Sendable {
     case demoAgentFiles = "-demoAgentFiles"
+    case demoAgentIntegration = "-demoAgentIntegration"
     case demoAntigravity = "-demoAntigravity"
     case demoCompanions = "-demoCompanions"
     case demoGoesOffline = "-demoGoesOffline"
