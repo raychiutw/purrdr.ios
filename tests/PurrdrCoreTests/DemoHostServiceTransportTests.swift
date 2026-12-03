@@ -594,7 +594,7 @@ struct DemoHostServiceTransportTests {
         let service = try await RawService.open()
         let parent = DemoTranscripts.weather.path
         let workflow = try await service.call([
-            "type": "transcript.workflow", "request_id": "r1", "path": parent, "run_id": DemoTranscripts.workflowRun,
+            "type": "transcript.workflow_run", "request_id": "r1", "path": parent, "run_id": DemoTranscripts.workflowRun,
         ])
         let checksum = workflow["checksum"] as? String ?? ""
         let subagent = try await service.call([
@@ -606,7 +606,7 @@ struct DemoHostServiceTransportTests {
         ])
 
         let knownWorkflow = try await service.call([
-            "type": "transcript.workflow", "request_id": "r4", "path": parent, "run_id": DemoTranscripts.workflowRun,
+            "type": "transcript.workflow_run", "request_id": "r4", "path": parent, "run_id": DemoTranscripts.workflowRun,
             "known_checksum": checksum,
         ])
         let knownDelegation = try await service.call([
@@ -614,9 +614,9 @@ struct DemoHostServiceTransportTests {
             "known_checksum": delegation["checksum"] as? String ?? "",
         ])
 
-        #expect(workflow["content"] != nil)
+        #expect(workflow["run"] != nil || workflow["content"] != nil)
         #expect(delegation["records"] != nil)
-        #expect(knownWorkflow["content"] == nil)
+        #expect(knownWorkflow["run"] == nil && knownWorkflow["content"] == nil)
         #expect(knownDelegation["records"] == nil)
     }
 
