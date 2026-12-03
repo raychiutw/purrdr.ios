@@ -49,7 +49,7 @@ struct HostServiceInstallerTests {
 
     // MARK: - 同意
 
-    @Test("同意畫面列出主機服務、自動啟動、hook、事件日誌")
+    @Test("同意畫面列出主機服務、自動啟動、hook")
     func planListsEveryChange() {
         #expect(HostServiceInstallChange.allCases == [.hostService, .autostart, .agentHooks])
     }
@@ -57,7 +57,10 @@ struct HostServiceInstallerTests {
     @Test("同意必須確認全部項目,少一項就拿不到同意")
     func consentNeedsEveryChange() {
         #expect(HostServiceInstallConsent(acknowledging: HostServiceInstallChange.allCases) != nil)
-        #expect(HostServiceInstallConsent(acknowledging: [.hostService, .autostart, .agentHooks]) == nil)
+        for missing in HostServiceInstallChange.allCases {
+            let allButOne = HostServiceInstallChange.allCases.filter { $0 != missing }
+            #expect(HostServiceInstallConsent(acknowledging: allButOne) == nil, "少了 \(missing) 仍拿到同意")
+        }
         #expect(HostServiceInstallConsent(acknowledging: []) == nil)
     }
 
