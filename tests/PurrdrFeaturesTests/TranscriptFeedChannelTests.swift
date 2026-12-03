@@ -237,15 +237,30 @@ struct TranscriptFeedChannelTests {
         #expect(restored.feed.older == .reachedStart)
     }
 
-    @Test("主機太舊(沒有聊天通道能力):退回逐行讀法")
-    func oldHostFallsBackToTranscriptReads() async throws {
+    @Test("主機太舊(沒有聊天通道能力):讀取失敗並要求更新主機服務,不退回逐行讀法")
+    func oldHostRequiresHostServiceUpdate() async throws {
         let setup = await Self.setup(openPage: Page(reset: true, messages: []))
-        await setup.channel.setOpenError(HostServiceError.hostServiceUpdateRequired(.conversationChannel, installedVersion: "0.19.0"))
+        let updateRequired = HostServiceError.hostServiceUpdateRequired(.conversationChannel, installedVersion: "0.19.0")
+        await setup.channel.setOpenError(updateRequired)
 
         let result = await Self.opened(setup)
 
-        // 逐行讀法的視窗在這個測試裡是讀不到的:要走到 transcript.window 才算退回。
-        guard case .failed = result else { Issue.record("退回逐行讀法後讀不到視窗,要失敗"); return }
+        guard case .failed(let error) = result else { Issue.record("要失敗,不退回逐行讀法"); return }
+        #expect(error as? HostServiceError == updateRequired)
         #expect(await setup.channel.openedCursors == [nil])
+    }
+
+    @Test("連線沒有聊天通道:讀取失敗並要求更新主機服務")
+    func connectionWithoutChannelRequiresHostServiceUpdate() async throws {
+        let feed = TranscriptFeed(
+            reader: TranscriptReader(connection: FakeHostConnection()), cache: InMemoryConversationCache(), chatKey: "w1:p6",
+            knownSessionID: Self.sessionID, clock: TestClock().clock, pageLines: 200, timings: nil, onSkips: nil)
+        let target = Self.target()
+        _ = await feed.bind(to: target)
+
+        let result = await feed.read(target)
+
+        guard case .failed(let error) = result else { Issue.record("要失敗"); return }
+        #expect(error as? HostServiceError == .hostServiceUpdateRequired(.conversationChannel, installedVersion: nil))
     }
 }

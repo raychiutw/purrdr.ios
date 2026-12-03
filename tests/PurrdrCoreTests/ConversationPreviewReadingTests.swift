@@ -179,12 +179,19 @@ struct ConversationPreviewReadingTests {
         #expect(request.until == "2025-12-03T02:02:03.000Z")
     }
 
-    @Test("沒有聊天通道的連線:subagent、離開摘要回 nil 交給舊路徑")
-    func connectionWithoutChannelFallsBack() async throws {
+    @Test("沒有聊天通道的連線:預覽、subagent、離開摘要都要求更新主機服務,不退回舊讀法")
+    func connectionWithoutChannelRequiresHostServiceUpdate() async throws {
         let reader = TranscriptReader(connection: FailingHostConnection(error: TranscriptReadError.absent))
 
-        #expect(try await reader.subagent(parentTranscript: Self.path, callID: "toolu_1", agentID: nil, knownChecksum: nil) == nil)
-        #expect(try await reader.awayDigest(path: Self.path, since: Date(), until: Date()) == nil)
+        await #expect(throws: HostServiceError.hostServiceUpdateRequired(.conversationChannel, installedVersion: nil)) {
+            _ = try await reader.previewReadings(of: [Self.request()])
+        }
+        await #expect(throws: HostServiceError.hostServiceUpdateRequired(.conversationChannel, installedVersion: nil)) {
+            _ = try await reader.subagent(parentTranscript: Self.path, callID: "toolu_1", agentID: nil, knownChecksum: nil)
+        }
+        await #expect(throws: HostServiceError.hostServiceUpdateRequired(.conversationChannel, installedVersion: nil)) {
+            _ = try await reader.awayDigest(path: Self.path, since: Date(), until: Date())
+        }
     }
 
     @Test("共用案例:預覽 7 案的 text、date、is_from_user 成為預覽;離開摘要 4 案的輪數與分鐘成為 AwayDigest")

@@ -69,6 +69,29 @@ struct HostServiceStatusModelTests {
         #expect(!model.isReadOnly)
     }
 
+    @Test("版本夠新但握手 features 沒有 conversation_channel:顯示需要更新主機服務(與聊天一致)")
+    func missingConversationChannelNeedsNewerHostService() async throws {
+        let service = try await Self.start { $0.features = ["herdr_theme", "agent_requests"] }
+        defer { Task { await service.stop() } }
+        let model = Self.model(service)
+
+        await model.refresh()
+
+        #expect(model.content == .needsNewerHostService(installedVersion: "0.19.0"))
+        #expect(!model.canUpdate)
+    }
+
+    @Test("握手 features 有 conversation_channel:照常顯示狀態")
+    func conversationChannelFeatureKeepsStatusLoaded() async throws {
+        let service = try await Self.start { $0.features = ["conversation_channel"] }
+        defer { Task { await service.stop() } }
+        let model = Self.model(service)
+
+        await model.refresh()
+
+        guard case .loaded = model.content else { Issue.record("應讀到狀態"); return }
+    }
+
     @Test("立即更新：主機服務重啟成新版本後重新連線，以 welcome 的版本顯示成功")
     func updateSucceeds() async throws {
         let service = try await Self.start()
