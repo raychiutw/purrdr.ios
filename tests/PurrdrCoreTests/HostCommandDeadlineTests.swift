@@ -22,42 +22,6 @@ struct HostCommandDeadlineTests {
 
     static let stuckCommands: [StuckCommand] = [
         StuckCommand(
-            testDescription: "讀對話紀錄：定位",
-            command: TranscriptCommand.locate(sessionID: sessionID, projectFolder: ClaudeTranscript.projectFolder(forCWD: cwd)),
-            deadline: .seconds(20)
-        ) { host, sleep in
-            _ = try await TranscriptReader(channel: host, sleep: sleep).locate(sessionID: sessionID, cwd: cwd)
-        },
-        StuckCommand(
-            testDescription: "讀對話紀錄：追蹤(20 秒加上 64 KiB 的傳輸時間)",
-            command: TranscriptCommand.tail(path: transcriptPath, from: 100, limit: 64 << 10),
-            deadline: .milliseconds(22_048)
-        ) { host, sleep in
-            _ = try await TranscriptReader(channel: host, sleep: sleep).tail(path: transcriptPath, from: 100)
-        },
-        // #130:超大單行在主機端截短，傳輸量不超過這次的上限，期限依上限估算(一般的小增量不給大段讀取的期限)。
-        StuckCommand(
-            testDescription: "讀對話紀錄：分段追趕(20 秒加上 256 KiB 的傳輸時間)",
-            command: TranscriptCommand.catchUp(path: transcriptPath, from: 100, limit: 256 << 10),
-            deadline: .milliseconds(28_192)
-        ) { host, sleep in
-            _ = try await TranscriptReader(channel: host, sleep: sleep).catchUp(path: transcriptPath, from: 100)
-        },
-        StuckCommand(
-            testDescription: "讀對話紀錄：分段追趕、落後很多時的大段讀取(20 秒加上 1 MiB 的傳輸時間)",
-            command: TranscriptCommand.catchUp(path: transcriptPath, from: 100, limit: 1 << 20),
-            deadline: .milliseconds(52_768)
-        ) { host, sleep in
-            _ = try await TranscriptReader(channel: host, sleep: sleep).catchUp(path: transcriptPath, from: 100, limit: 1 << 20)
-        },
-        StuckCommand(
-            testDescription: "讀對話紀錄：視窗(4 MiB 區塊估算要 151 秒，封頂 100 秒，比主機腳本的自我時限 120 秒短)",
-            command: TranscriptCommand.window(path: transcriptPath, end: 5000, lines: 200, chunkBytes: 4 << 20),
-            deadline: .seconds(100)
-        ) { host, sleep in
-            _ = try await TranscriptReader(channel: host, sleep: sleep).window(path: transcriptPath, endingAt: 5000, lines: 200)
-        },
-        StuckCommand(
             testDescription: "新增對話的資料夾清單",
             command: SSHNewChatFolders.command(for: "~/Projects"),
             deadline: .seconds(20)
@@ -159,7 +123,7 @@ struct HostCommandDeadlineTests {
         let channel = GatedChannel(base: host)
         let sleeper = RecordingSleeper()
         let task = Task {
-            _ = try await TranscriptReader(channel: channel, sleep: sleeper.sleep).locate(sessionID: Self.sessionID, cwd: Self.cwd)
+            _ = try await SSHNewChatFolders(channel: channel, sleep: sleeper.sleep).list("~/Projects")
         }
         #expect(await channel.waitUntilWaiting())
 

@@ -147,21 +147,10 @@ actor MeteredSSHHost: HostChannel {
     // MARK: - 對話紀錄與主機檔案指令(模擬的主機檔案)
 
     private func oneShotReply(_ command: String, kind: String) throws -> Data {
-        func arguments(of script: String) -> [String]? {
-            let prefix = TranscriptCommand.command(script, arguments: [])
-            return PosixShell.unquote(String(command.dropFirst(prefix.count)))
+        if case .newest(let directory, let prefix, let suffix) = HostFileRequest(command: command) {
+            return files.newest(directory: directory, prefix: prefix, suffix: suffix)
         }
-        switch kind {
-        case "transcript.open":
-            return files.open(arguments: arguments(of: TranscriptCommand.openScript(.claude)) ?? []) ?? Data()
-        case "transcript.previews":
-            return files.previews(arguments: arguments(of: TranscriptCommand.previewsScript) ?? [])
-        default:
-            if case .newest(let directory, let prefix, let suffix) = HostFileRequest(command: command) {
-                return files.newest(directory: directory, prefix: prefix, suffix: suffix)
-            }
-            throw FakeHostError.unexpectedCommand(command)
-        }
+        throw FakeHostError.unexpectedCommand(command)
     }
 
     /// 長駐通道上的一則請求(一行)。
@@ -172,17 +161,12 @@ actor MeteredSSHHost: HostChannel {
         let isHostFiles = exchanges[index].kind == "hostFiles.follow"
         for line in data.split(separator: 0x0A) {
             let request = String(decoding: line, as: UTF8.self)
-            let reply: Data
-            if isHostFiles {
-                let paths = request.split(separator: " ").enumerated().filter { $0.offset.isMultiple(of: 2) }.map { HostPath(String($0.element)) }
-                let kind = Self.hostFileKind(paths)
-                reply = files.hostFilesReply(request: request)
-                hostFileRounds[kind, default: (0, 0)].count += 1
-                hostFileRounds[kind, default: (0, 0)].bytes += line.count + 1 + reply.count
-            } else {
-                followRounds += 1
-                reply = files.followReply(request: request)
-            }
+            guard isHostFiles else { continue }
+            let paths = request.split(separator: " ").enumerated().filter { $0.offset.isMultiple(of: 2) }.map { HostPath(String($0.element)) }
+            let kind = Self.hostFileKind(paths)
+            let reply = files.hostFilesReply(request: request)
+            hostFileRounds[kind, default: (0, 0)].count += 1
+            hostFileRounds[kind, default: (0, 0)].bytes += line.count + 1 + reply.count
             exchanges[index].received += reply.count
             await noteInbound()
             continuation.yield(.stdout(reply))
@@ -197,7 +181,6 @@ actor MeteredSSHHost: HostChannel {
 
     private static func kind(of command: String) -> String {
         if command.hasSuffix(" remote-api-bridge") { return "herdr" }
-        if command.hasPrefix(TranscriptCommand.followInvocation) { return "transcript.follow" }
         if command.hasPrefix(HostFileScript.followInvocation) { return "hostFiles.follow" }
         if let request = HostFileRequest(command: command) {
             switch request {
@@ -207,15 +190,7 @@ actor MeteredSSHHost: HostChannel {
             case .apply: return "hostFiles.apply"
             }
         }
-        let scripts: [(String, String)] = [
-            ("transcript.previews", TranscriptCommand.previewsScript),
-            ("transcript.open", TranscriptCommand.openScript(.claude)),
-            ("transcript.window", TranscriptCommand.windowScript),
-            ("transcript.catchUp", TranscriptCommand.catchUpScript),
-            ("transcript.tail", TranscriptCommand.tailScript),
-            ("transcript.locate", TranscriptCommand.claudeLocateScript),
-        ]
-        return scripts.first { command.hasPrefix(TranscriptCommand.command($0.1, arguments: [])) }?.0 ?? "transcript.other"
+        return "other"
     }
 }
 

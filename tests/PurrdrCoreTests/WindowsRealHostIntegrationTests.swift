@@ -31,7 +31,7 @@ struct WindowsRealHostIntegrationTests {
         await channel.disconnect()
     }
 
-    @Test("預設 shell 是 cmd 或 PowerShell(模擬):沒有 uname 也偵測得到 Windows,herdr 與對話紀錄指令照樣能跑",
+    @Test("預設 shell 是 cmd 或 PowerShell(模擬):沒有 uname 也偵測得到 Windows,herdr 與主機檔案指令照樣能跑",
           arguments: [DefaultShellChannel.Shell.cmd, .powershell])
     func probeWithoutUname(shell: DefaultShellChannel.Shell) async throws {
         let ssh = try await WindowsRealHost.channel()
@@ -42,9 +42,10 @@ struct WindowsRealHostIntegrationTests {
         defer { Task { await temp.remove() } }
         let path = temp.path + #"\stub.jsonl"#
         try await temp.write(Data("{\"a\":1}\n".utf8), to: path)
-        let size = try await TranscriptReader(channel: WindowsHostChannel(channel)).size(path: path)
-        log("\(shell):\(report.operatingSystem) · stdin 腳本讀到大小 \(size)")
-        #expect(size == 8)
+        let wrapped = WindowsHostChannel(channel)
+        let output = try await wrapped.collect(HostFileScript.command(HostFileScript.read, arguments: [path]), deadline: HostCommandDeadline.standard, sleep: Sleeping.task)
+        log("\(shell):\(report.operatingSystem) · stdin 腳本 exit \(output.exitCode)")
+        #expect(output.exitCode == 0)
         await temp.remove()
         await ssh.disconnect()
     }
@@ -109,105 +110,6 @@ struct WindowsRealHostIntegrationTests {
         await temp.remove()
         await ssh.disconnect()
     }
-
-    // MARK: - 對話紀錄
-
-    @Test("對話紀錄：定位(回報的路徑、Claude、Codex、Grok、Pi、Antigravity)、視窗、追蹤、列表預覽，都在暫存資料夾")
-    func transcripts() async throws {
-        let ssh = try await WindowsRealHost.channel()
-        let temp = try await WindowsTemp.create(on: ssh)
-        defer { Task { await temp.remove() } }
-        let image = String(repeating: "A", count: 200)
-        let lines = [
-            #"{"type":"user","n":1,"text":"中文 🙂"}"#,
-            #"{"type":"assistant","n":2,"image":"\#(image)"}"#,
-            #"{"type":"assistant","uuid":"a3","message":{"role":"assistant","content":[{"type":"text","text":"完成了 🙂"}]}}"#,
-        ]
-        let body = Data(lines.map { $0 + "\n" }.joined().utf8)
-        let id = "11111111-2222-3333-4444-555555555555"
-        let claudeFile = temp.path + #"\claude\projects\C--work\"# + id + ".jsonl"
-        try await temp.write(body, to: claudeFile)
-        try await temp.write(body, to: temp.path + #"\codex\sessions\2026\11\16\rollout-2026-11-16T10-00-00-"# + id + ".jsonl")
-        try await temp.write(body, to: temp.path + #"\grok\sessions\enc-cwd\"# + id + #"\updates.jsonl"#)
-        try await temp.write(body, to: temp.path + #"\pi\sessions\proj\2026_"# + id + ".jsonl")
-        try await temp.write(body, to: temp.path + #"\home\.gemini\antigravity-cli\brain\"# + id + #"\.system_generated\logs\transcript.jsonl"#)
-        let channel = WindowsHostChannel(EnvironmentChannel(base: ssh, environment: [
-            "CLAUDE_CONFIG_DIR": temp.path + #"\claude"#, "CODEX_HOME": temp.path + #"\codex"#,
-            "GROK_HOME": temp.path + #"\grok"#, "PI_CODING_AGENT_DIR": temp.path + #"\pi"#, "USERPROFILE": temp.path + #"\home"#,
-        ]))
-        let reader = TranscriptReader(channel: channel, windowChunkBytes: 16)
-
-        log("定位 Claude…")
-        let claude = try await reader.locate(sessionID: id, cwd: #"C:\work"#)
-        #expect(claude == TranscriptFile(path: claudeFile, size: body.count))
-        for target in [
-            TranscriptTarget.id(.codex, id),
-            TranscriptTarget.id(.grok, id),
-            TranscriptTarget.id(.piJournal, id),
-            TranscriptTarget.id(.antigravity, id),
-        ] {
-            do {
-                let file = try await reader.locate(target)
-                log("定位 \(target.location):\(file.path)")
-                #expect(file.size == body.count)
-            } catch TranscriptReadError.mismatch {
-                // Pi／Codex 的 header 檢查要真的 session header;這裡只驗證找得到檔、讀得到前兩行。
-                log("定位 \(target.location):找到檔案(header 不是真的 session,mismatch)")
-            }
-        }
-        await #expect(throws: TranscriptReadError.absent) {
-            _ = try await reader.locate(sessionID: "99999999-0000-0000-0000-000000000000", cwd: #"C:\work"#)
-        }
-
-        log("視窗、追蹤…")
-        let window = try await reader.window(path: claudeFile, endingAt: body.count, lines: 2)
-        #expect(window.end == body.count)
-        #expect(window.lines == [#"{"type":"assistant","n":2,"image":""}"#, lines[2]])
-        let tail = try await reader.tail(path: claudeFile, from: lines[0].utf8.count + 1)
-        #expect(tail == .appended(TranscriptChunk(
-            start: lines[0].utf8.count + 1, end: body.count, lines: [#"{"type":"assistant","n":2,"image":""}"#, lines[2]])))
-        #expect(try await reader.tail(path: claudeFile, from: body.count) == .unchanged)
-        // 分段追趕(#130):第一行就比上限大時只送那一行、內容截短到上限，游標照原始長度前進;其餘下一次接著讀。
-        let first = lines[0].utf8.count + 1
-        #expect(try await reader.catchUp(path: claudeFile, from: 0, limit: 8) == .appended(TranscriptChunk(start: 0, end: first, lines: [String(lines[0].prefix(8))])))
-        #expect(try await reader.catchUp(path: claudeFile, from: first, limit: 1 << 20) == tail)
-        #expect(try await reader.catchUp(path: claudeFile, from: body.count, limit: 1 << 20) == .unchanged)
-
-        await temp.remove()
-        await ssh.disconnect()
-    }
-
-    @Test("subagent、workflow、委派：找 meta、讀 journal(checksum 相同不重傳)、父對話紀錄中指名委派的行")
-    func delegations() async throws {
-        let ssh = try await WindowsRealHost.channel()
-        let temp = try await WindowsTemp.create(on: ssh)
-        defer { Task { await temp.remove() } }
-        let session = temp.path + #"\projects\C--work\abc"#
-        let call = "toolu_demo_01"
-        try await temp.write(Data(#"{"agentType":"general","toolUseId":"\#(call)"}"#.utf8), to: session + #"\subagents\agent-a1.meta.json"#)
-        try await temp.write(Data(#"{"agentType":"general","toolUseId":"toolu_other"}"#.utf8), to: session + #"\subagents\agent-a2.meta.json"#)
-        try await temp.write(Data("{\"n\":1}\n{\"n\":2}\n".utf8), to: session + #"\subagents\workflows\run1\journal.jsonl"#)
-        let parent = session + ".jsonl"
-        try await temp.write(Data("{\"x\":\"\(call)\"}\n{\"y\":1}\n{\"z\":\"agent-a1\"}\n".utf8), to: parent)
-        let reader = TranscriptReader(channel: WindowsHostChannel(ssh))
-
-        #expect(try await reader.locateSubagent(sessionFolder: session, callID: call) == session + #"\subagents\agent-a1.jsonl"#)
-        let workflow = try await reader.readWorkflow(sessionFolder: session, runID: "run1", knownChecksum: nil)
-        guard case .unrecognized(let checksum, let journalText) = workflow else {
-            Issue.record("不是 journal 原文:\(workflow)")
-            return
-        }
-        #expect(journalText.split(separator: "\n").map(String.init) == [#"{"n":1}"#, #"{"n":2}"#])
-        #expect(try await reader.readWorkflow(sessionFolder: session, runID: "run1", knownChecksum: checksum) == .unchanged)
-        let delegation = try await reader.delegationLines(path: parent, callID: call, agentID: "agent-a1", knownChecksum: nil)
-        #expect(delegation.lines == [#"{"x":"\#(call)"}"#, #"{"z":"agent-a1"}"#])
-        #expect(try await reader.delegationLines(path: parent, callID: call, agentID: "agent-a1", knownChecksum: delegation.checksum).lines == nil)
-        log("委派:workflow \(checksum) · 委派 \(delegation.checksum)")
-        await temp.remove()
-        await ssh.disconnect()
-    }
-
-    // MARK: - 上傳
 
     @Test("上傳圖片(%USERPROFILE% 指向暫存資料夾)與檔案：300 KB(超過經 sshd 讀 console stream 會卡住的約 128 KiB)經 stdin 原樣寫入、不覆寫;資料夾清單與新增對話的資料夾")
     func uploadsAndFolders() async throws {
