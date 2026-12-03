@@ -1,7 +1,7 @@
 import Foundation
 
-/// HTTPS 主機依主機服務版本啟用的功能(#283)。新功能在這裡加一個 case 並在 `minimumVersion` 登記門檻，
-/// 再於 `HTTPSHostConnection` 送出前呼叫 `requireHostService(_:)`;版本不足丟 `HostServiceError.hostServiceUpdateRequired`。
+/// HTTPS 主機的功能名稱(#283),用來說明是哪個功能需要更新主機服務。版本門檻只有一個(`HostServiceRequirement`),不逐項登記;
+/// `HTTPSHostConnection` 送出前呼叫 `requireHostService(_:)`,版本不足丟 `HostServiceError.hostServiceUpdateRequired`。
 public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     /// 主機取檔 `file.stat`／`file.read`(#227)。
     case fileFetch
@@ -59,47 +59,10 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case agentStartArguments
     /// herdr 主題 `herdr_theme.read` 與主題參考檔 `theme_reference.*`(raychiutw/purrdr.host#155,0.19.0;以 `welcome.features` 的 `herdr_theme` 判斷)。
     case herdrTheme
-
-    /// app 要求的主機服務最低版本:所有功能門檻的最大值。
-    public static var highestRequiredVersion: HostServiceVersion { allCases.map(\.minimumVersion).max() ?? HostServiceVersion(0, 0, 0) }
-
-    /// 有這個功能的第一個主機服務版本。
-    public var minimumVersion: HostServiceVersion {
-        switch self {
-        case .fileFetch: HostServiceVersion(0, 4, 0)
-        case .workspaceOperations: HostServiceVersion(0, 7, 0)
-        case .fileUpload: HostServiceVersion(0, 7, 0)
-        case .transcriptPreviewsAndDelegations: HostServiceVersion(0, 7, 0)
-        case .hostServiceManagement: HostServiceVersion(0, 7, 0)
-        case .pairedDevices: HostServiceVersion(0, 7, 0)
-        case .pushPlugin: HostServiceVersion(0, 6, 0)
-        case .agentObserver: HostServiceVersion(0, 7, 0)
-        case .paneRead: HostServiceVersion(0, 7, 0)
-        case .sessionResume: HostServiceVersion(0, 7, 0)
-        case .sendExpectations: HostServiceVersion(0, 7, 0)
-        case .gitChanges: HostServiceVersion(0, 7, 0)
-        case .pushTest: HostServiceVersion(0, 11, 0)
-        case .transcriptWindowMaxBytes: HostServiceVersion(0, 11, 0)
-        case .planUsage: HostServiceVersion(0, 12, 0)
-        case .sessionContext: HostServiceVersion(0, 12, 0)
-        case .claudeUsageSetup: HostServiceVersion(0, 12, 0)
-        case .directoryBrowsing: HostServiceVersion(0, 12, 0)
-        case .directPush: HostServiceVersion(0, 12, 0)
-        case .userUploadFetch: HostServiceVersion(0, 13, 0)
-        case .tabRename: HostServiceVersion(0, 13, 1)
-        case .tabCreate: HostServiceVersion(0, 15, 0)
-        case .tabClose: HostServiceVersion(0, 15, 0)
-        case .agentsListLayout: HostServiceVersion(0, 17, 0)
-        case .slashList: HostServiceVersion(0, 17, 0)
-        case .planUsageAPI: HostServiceVersion(0, 19, 0)
-        case .agentStartArguments: HostServiceVersion(0, 19, 0)
-        case .herdrTheme: HostServiceVersion(0, 19, 0)
-        }
-    }
-
-    /// 回報 `installedVersion` 的主機服務有沒有這個功能;沒回報或看不懂的版本算沒有。
-    public func isAvailable(onHostServiceVersion installedVersion: String?) -> Bool {
-        guard let installed = installedVersion.flatMap(HostServiceVersion.init) else { return false }
-        return installed >= minimumVersion
-    }
+    /// Agent 請求與手機核准 `agent_requests.subscribe`、`permission.answer`(raychiutw/purrdr.host#129,0.19.0;以 `welcome.features` 的 `agent_requests` 判斷)。
+    case agentRequests
+    /// 事件日誌的狀態、保存期限與清除 `journal.status`／`set_retention`／`clear`(raychiutw/purrdr.host#138)。
+    case eventJournal
+    /// Claude Code hook 的狀態與單獨還原 `claude_hooks.status`／`remove`(raychiutw/purrdr.host#128)。
+    case claudeHooks
 }

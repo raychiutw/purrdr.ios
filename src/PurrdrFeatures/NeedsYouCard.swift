@@ -106,12 +106,17 @@ struct NeedsYouCard: View {
     private func choices(_ prompt: BlockedPrompt) -> some View {
         switch prompt.kind {
         case .menu, .trust:
-            OptionGroup {
-                ForEach(prompt.options) { option in
-                    optionRow(option)
-                }
-                if prompt.isMultiSelect {
-                    answerRow(.continueMultiSelect, title: String(localized: "Continue"), identifier: "prompt.continue")
+            if prompt.isQuestionShaped {
+                // 提問改由提問卡回答(#807);沒有提問卡能力時只告知到終端機回答,不送按鍵。
+                Text("Answer this in the terminal.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondaryText)
+                    .accessibilityIdentifier("prompt.terminalOnly")
+            } else {
+                OptionGroup {
+                    ForEach(prompt.options) { option in
+                        optionRow(option)
+                    }
                 }
             }
             if prompt.options.contains(where: { ($0.number ?? 0) > 9 }) {
@@ -142,26 +147,16 @@ struct NeedsYouCard: View {
 
     private func optionRow(_ option: PromptOption) -> some View {
         let state = model.optionState(for: option)
-        let typesAnswer = model.isTypedAnswerOption(option)
         return Button {
-            if typesAnswer {
-                model.beginTypedAnswer(option)
-            } else {
-                Task { await model.answer(.option(option)) }
-            }
+            Task { await model.answer(.option(option)) }
         } label: {
-            OptionRowLabel(title: option.label, checked: option.checked, state: state) {
-                if typesAnswer, state != .sending {
-                    Image(systemName: model.typedAnswer == option ? "keyboard.fill" : "keyboard")
-                        .accessibilityHidden(true)
-                }
-            }
+            OptionRowLabel(title: option.label, state: state) {}
         }
         .buttonStyle(.pressableRow(cornerRadius: NeedsYouCard.optionCornerRadius))
         .disabled(state == .disabled)
-        .accessibilityLabel(optionAccessibilityLabel(option))
+        .accessibilityLabel(Text(verbatim: option.label))
         .accessibilityValue(state == .sending ? Text("Sending") : Text(verbatim: ""))
-        .accessibilityHint(optionHint(option, typesAnswer: typesAnswer))
+        .accessibilityHint(optionHint(option))
         .accessibilityIdentifier("prompt.option.\(option.id)")
     }
 
@@ -170,7 +165,7 @@ struct NeedsYouCard: View {
         return Button {
             Task { await model.answer(answer) }
         } label: {
-            OptionRowLabel(title: title, checked: nil, state: state) {}
+            OptionRowLabel(title: title, state: state) {}
         }
         .buttonStyle(.pressableRow(cornerRadius: NeedsYouCard.optionCornerRadius))
         .disabled(state == .disabled)
@@ -178,15 +173,8 @@ struct NeedsYouCard: View {
         .accessibilityIdentifier(identifier)
     }
 
-    private func optionHint(_ option: PromptOption, typesAnswer: Bool) -> Text {
-        if typesAnswer { return Text("Type your answer in the message field.") }
+    private func optionHint(_ option: PromptOption) -> Text {
         return (option.number ?? 0) > 9 ? Text("Answer this option in the terminal.") : Text(verbatim: "")
-    }
-
-    private func optionAccessibilityLabel(_ option: PromptOption) -> Text {
-        let checked = option.checked.map { $0 ? String(localized: "Selected") : String(localized: "Not Selected") }
-        let parts = [option.label, checked].compactMap { $0 }
-        return Text(verbatim: parts.joined(separator: ", "))
     }
 }
 
@@ -204,16 +192,11 @@ private struct OptionGroup<Content: View>: View {
 /// 選項列：標籤 + 固定 22×22pt 的附屬位置。送出中只在附屬位置放 small 轉圈，列高不變。
 private struct OptionRowLabel<Accessory: View>: View {
     let title: String
-    let checked: Bool?
     let state: PromptOptionState
     @ViewBuilder let accessory: Accessory
 
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
-            if let checked {
-                Image(systemName: checked ? "checkmark.square.fill" : "square")
-                    .accessibilityHidden(true)
-            }
             Text(verbatim: title)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)

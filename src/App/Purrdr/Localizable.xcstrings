@@ -1106,6 +1106,105 @@
         }
       }
     },
+    "Allow Once" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允許一次"
+          }
+        }
+      }
+    },
+    "Allow “%@”?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要允許「%@」嗎？"
+          }
+        }
+      }
+    },
+    "Already answered on the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已在主機上回答。"
+          }
+        }
+      }
+    },
+    "Always allow %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "永遠允許 %@"
+          }
+        }
+      }
+    },
+    "Answer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回答"
+          }
+        }
+      }
+    },
+    "Answer this in the terminal." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請到終端機回答。"
+          }
+        }
+      }
+    },
+    "Answered" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已答"
+          }
+        }
+      }
+    },
+    "Answered." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已回答。"
+          }
+        }
+      }
+    },
+    "Approval" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "核准"
+          }
+        }
+      }
+    },
     "AWS key" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1487,6 +1586,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你在各台主機的 herdr 啟動的 Agent 會出現在這裡。"
+          }
+        }
+      }
+    },
+    "Agents working now: %lld. Updating restarts the host service and may interrupt them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agents working now: %lld. Updating restarts the host service and may interrupt them."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前有 %lld 個 Agent 正在工作。更新會重新啟動主機服務，可能中斷它們。"
           }
         }
       }
@@ -2365,6 +2481,17 @@
         }
       }
     },
+    "Can be combined with your selections" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可與勾選並存"
+          }
+        }
+      }
+    },
     "Cancel" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2387,13 +2514,13 @@
         }
       }
     },
-    "Cancel Custom Answer" : {
+    "Cancel Question" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "取消自訂回答"
+            "value" : "取消提問"
           }
         }
       }
@@ -2416,6 +2543,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "取消下載 %@"
+          }
+        }
+      }
+    },
+    "Cancelled" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已取消"
           }
         }
       }
@@ -2904,6 +3042,17 @@
         }
       }
     },
+    "Choose any" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可複選"
+          }
+        }
+      }
+    },
     "Choose Folder" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2944,6 +3093,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "先選連線方式，再填連線資料。"
+          }
+        }
+      }
+    },
+    "Choose one" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "單選"
           }
         }
       }
@@ -3773,6 +3933,17 @@
         }
       }
     },
+    "Couldn’t confirm the answer. Check the terminal." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法確認回答的結果，請到終端機確認。"
+          }
+        }
+      }
+    },
     "Couldn’t Finish" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4444,6 +4615,17 @@
         }
       }
     },
+    "Couldn’t send. Your answers are kept. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有送出，答案還留著，可以再試一次。"
+          }
+        }
+      }
+    },
     "Couldn’t send: %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4874,6 +5056,17 @@
         }
       }
     },
+    "Deny" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拒絕"
+          }
+        }
+      }
+    },
     "Desktop" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5006,6 +5199,17 @@
         }
       }
     },
+    "Discuss First" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先討論"
+          }
+        }
+      }
+    },
     "Discuss in Chat" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5013,6 +5217,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在聊天中討論"
+          }
+        }
+      }
+    },
+    "Discussed first" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先討論"
           }
         }
       }
@@ -5981,6 +6196,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "了解"
+          }
+        }
+      }
+    },
+    "Hide Preview" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收起預覽"
           }
         }
       }
@@ -7119,6 +7345,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "上次使用 %1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "Last updated %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最後更新 %@"
           }
         }
       }
@@ -8355,6 +8592,28 @@
         }
       }
     },
+    "Not answered" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未回答"
+          }
+        }
+      }
+    },
+    "Not answered yet: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還沒回答：第 %@ 題"
+          }
+        }
+      }
+    },
     "Not Available on This Host" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8406,17 +8665,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這支裝置尚未配對"
-          }
-        }
-      }
-    },
-    "Not Selected" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未選取"
           }
         }
       }
@@ -9275,6 +9523,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "操作記錄"
+          }
+        }
+      }
+    },
+    "Option %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選項 %lld"
           }
         }
       }
@@ -10391,6 +10650,39 @@
         }
       }
     },
+    "Question" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "提問"
+          }
+        }
+      }
+    },
+    "Question %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %lld 題"
+          }
+        }
+      }
+    },
+    "Question %lld of %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %1$lld 題，共 %2$lld 題"
+          }
+        }
+      }
+    },
     "Queue paused in %@." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11097,6 +11389,28 @@
         }
       }
     },
+    "Review" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "檢閱"
+          }
+        }
+      }
+    },
+    "Review your answers" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送出前確認全部答案"
+          }
+        }
+      }
+    },
     "Revoke" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11196,6 +11510,28 @@
         }
       }
     },
+    "Show Preview" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示預覽"
+          }
+        }
+      }
+    },
+    "Skipped" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已略過"
+          }
+        }
+      }
+    },
     "SSH" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11291,6 +11627,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "搜尋"
+          }
+        }
+      }
+    },
+    "Search Conversation" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜尋對話"
           }
         }
       }
@@ -12747,6 +13094,17 @@
         }
       }
     },
+    "Switch to %@ mode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切換為 %@ 模式"
+          }
+        }
+      }
+    },
     "Sync Hosts" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13163,6 +13521,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個訂閱已經屬於另一個會員。"
+          }
+        }
+      }
+    },
+    "The agent isn’t waiting for this anymore." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 已不再等這個回答。"
           }
         }
       }
@@ -15467,6 +15836,28 @@
         }
       }
     },
+    "Timed out. Answer in the terminal instead." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已逾時，請改到終端機回答。"
+          }
+        }
+      }
+    },
+    "Timed out. Answer on the screen below instead." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已逾時，請改用下方的畫面回答。"
+          }
+        }
+      }
+    },
     "To" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15914,17 +16305,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "輸入你的回答"
-          }
-        }
-      }
-    },
-    "Type your answer in the message field." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在下方訊息框輸入你的回答。"
           }
         }
       }
@@ -16710,6 +17090,17 @@
         }
       }
     },
+    "Waiting %lld of %lld · From session %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "第 %1$lld 個提問（共 %2$lld 個）· 來自 session %3$@"
+          }
+        }
+      }
+    },
     "Waiting for Approval" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17062,6 +17453,17 @@
         }
       }
     },
+    "Write your own" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自行輸入"
+          }
+        }
+      }
+    },
     "Writing…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17222,6 +17624,17 @@
       },
       "comment" : "「方案用量快用完」推播內文(後台 APNs payload 的 loc-key,第一個 %@ 是 Agent 名稱、第二個是門檻百分比)"
     },
+    "Your answer was used." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已採用你的回答。"
+          }
+        }
+      }
+    },
     "Your Comment · Line %lld" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17273,17 +17686,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你在那台主機上的帳號"
-          }
-        }
-      }
-    },
-    "Your answer will be sent to the agent." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "送出的內容會當成回答交給 Agent。"
           }
         }
       }
@@ -17528,6 +17930,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "現在看的是範例資料。結束前會先確認。"
+          }
+        }
+      }
+    },
+    "You’re offline. Reconnect to answer." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前離線，連上後才能回答。"
+          }
+        }
+      }
+    },
+    "You’re offline. Your answers are kept; reconnect to send." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前離線，答案先留著，連上後再送出。"
           }
         }
       }
@@ -17961,6 +18385,237 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "電子郵件只留在這支裝置上。同一個帳號在多台主機上只列一次。"
+          }
+        }
+      }
+    },
+    "Event Log" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "事件日誌"
+          }
+        }
+      }
+    },
+    "Space Used" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已使用空間"
+          }
+        }
+      }
+    },
+    "%@ of %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@／%2$@"
+          }
+        }
+      }
+    },
+    "Keep For" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存期限"
+          }
+        }
+      }
+    },
+    "90 Days" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "90 天"
+          }
+        }
+      }
+    },
+    "Forever" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "永久"
+          }
+        }
+      }
+    },
+    "Clear Event Log…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除事件日誌…"
+          }
+        }
+      }
+    },
+    "Claude Code Hook" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code hook"
+          }
+        }
+      }
+    },
+    "This device is paired read-only, so it can’t change the event log or the Claude Code hook." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台裝置以唯讀方式配對，所以不能更改事件日誌或 Claude Code hook。"
+          }
+        }
+      }
+    },
+    "Clear the Event Log?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要清除事件日誌嗎？"
+          }
+        }
+      }
+    },
+    "Turn Off the Event Log?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要關閉事件日誌嗎？"
+          }
+        }
+      }
+    },
+    "Turn Off the Claude Code Hook?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要關閉 Claude Code hook 嗎？"
+          }
+        }
+      }
+    },
+    "Everything the host saved in the event log is deleted. Your agents aren’t affected." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機保存在事件日誌裡的內容會全部刪除。你的 Agent 不受影響。"
+          }
+        }
+      }
+    },
+    "The host stops saving the event log and deletes what it saved. Your agents aren’t affected." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機會停止保存事件日誌，並刪除已保存的內容。你的 Agent 不受影響。"
+          }
+        }
+      }
+    },
+    "Purrdr stops getting live replies and approval requests from Claude Code. Your own Claude Code settings aren’t changed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 不再收到 Claude Code 的即時回覆與核准請求。你自己的 Claude Code 設定不會被更動。"
+          }
+        }
+      }
+    },
+    "Clear Event Log" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除事件日誌"
+          }
+        }
+      }
+    },
+    "Turn Off Event Log" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉事件日誌"
+          }
+        }
+      }
+    },
+    "Turn Off Hook" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉 hook"
+          }
+        }
+      }
+    },
+    "The event log is turned off." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "事件日誌已關閉。"
+          }
+        }
+      }
+    },
+    "Claude Code isn’t set up on this host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機沒有設定 Claude Code。"
+          }
+        }
+      }
+    },
+    "Claude Code’s settings file couldn’t be changed. Check it on the host, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法修改 Claude Code 的設定檔。請到主機上檢查後再試一次。"
           }
         }
       }

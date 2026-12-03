@@ -5,7 +5,7 @@ import PurrdrCore
 extension HTTPSHostConnection: SendWhenDoneHosting {
     public func sendWhenDoneAvailability() async -> SendWhenDoneAvailability {
         guard let info = try? await hostServiceInfo(),
-              HostServiceFeature.agentObserver.isAvailable(onHostServiceVersion: info.hostServiceVersion)
+              HostServiceRequirement.isSatisfied(by: info.hostServiceVersion)
         else { return .needsHostService }
         return info.readOnly ? .readOnlyDevice : .available
     }

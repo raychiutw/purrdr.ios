@@ -29,14 +29,26 @@ public final class HostServiceInstallModel {
     public private(set) var phase: Phase = .checking
     /// 同意畫面是更新(主機服務已裝但太舊):重跑同一個安裝就是更新,已配對的裝置保留。
     public private(set) var isUpdate = false
+    /// 更新前主機上正在工作的 Agent 數:大於 0 時同意畫面要先告知。
+    public private(set) var workingAgents = 0
+
+    /// 沒有注入查詢時的預設:當作沒有 Agent 在工作。
+    public static let noWorkingAgents: @Sendable () async -> Int = { 0 }
 
     @ObservationIgnored private let installer: HostServiceInstaller
     @ObservationIgnored private let minimum: HostServiceVersion
+    @ObservationIgnored private let workingAgentCount: @Sendable () async -> Int
 
-    /// - Parameter minimum: 主機服務要夠新才算可用;預設是 app 要求的最高版本(`HostServiceFeature.highestRequiredVersion`)。
-    public init(installer: HostServiceInstaller, minimum: HostServiceVersion = HostServiceFeature.highestRequiredVersion) {
+    /// - Parameters:
+    ///   - minimum: 主機服務要夠新才算可用;預設是 app 要求的最低版本(`HostServiceRequirement.minimumVersion`)。
+    ///   - workingAgentCount: 更新前查主機上有幾個 Agent 在工作,同意畫面先告知(不延後更新)。
+    public init(
+        installer: HostServiceInstaller, minimum: HostServiceVersion = HostServiceRequirement.minimumVersion,
+        workingAgentCount: @escaping @Sendable () async -> Int = HostServiceInstallModel.noWorkingAgents
+    ) {
         self.installer = installer
         self.minimum = minimum
+        self.workingAgentCount = workingAgentCount
     }
 
     /// 主機服務已可用(本來就有夠新的,或剛裝好):引導可以往下。
@@ -52,12 +64,14 @@ public final class HostServiceInstallModel {
     public func check() async {
         phase = .checking
         isUpdate = false
+        workingAgents = 0
         do {
             switch try await installer.check() {
             case .installed(let version):
                 let installedVersion = version.flatMap { HostServiceVersion($0) }
                 if installedVersion.map({ $0 < minimum }) ?? true {
                     isUpdate = true
+                    workingAgents = await workingAgentCount()
                     phase = .needsConsent
                 } else {
                     phase = .alreadyInstalled(version: version)

@@ -10,7 +10,8 @@ enum ConversationListContentBuilder {
     /// 認不出 session(#400)時,工作中指示不蓋掉說明:沒有對話可顯示,使用者需要知道原因與解法。
     static func isEmptyState(_ model: ConversationModel) -> Bool {
         model.phase == .missingSession
-            || model.entries.isEmpty && model.pendingItems.isEmpty && model.prompt == nil && model.lastAnswer == nil && model.panel == nil
+            || model.entries.isEmpty && model.pendingItems.isEmpty && model.prompt == nil && model.lastAnswer == nil && model.approvalCard == nil
+            && model.panel == nil
             && !model.showsWorkingIndicator
     }
 
@@ -43,7 +44,7 @@ enum ConversationListContentBuilder {
         let turnHeader = agentTurnHeader(model)
         let pendingItems = model.pendingItems.filter { rendersPendingRow($0, model: model) }
         let noticeText = model.sendWhenDone?.notice
-        let showsPrompt = model.lastAnswer != nil || model.prompt != nil
+        let showsPrompt = model.lastAnswer != nil || model.prompt != nil || model.approvalCard != nil
         let showsWorking = model.showsWorkingIndicator && model.workingSince != nil
         let showsOlder = !isEmptyState
 
@@ -122,7 +123,7 @@ struct ConversationBannerView: View {
 
     var body: some View {
         if let kind = model.statusSummary.banner {
-            HStack {
+            VStack(spacing: 2) {
                 Label {
                     kind.text
                 } icon: {
@@ -130,6 +131,12 @@ struct ConversationBannerView: View {
                 }
                     .font(.footnote)
                     .foregroundStyle(.secondaryText)
+                if model.isOffline, let updatedAt = model.offlineUpdatedAt {
+                    Text("Last updated \(updatedAt, format: .dateTime.month().day().hour().minute())")
+                        .font(.caption)
+                        .foregroundStyle(.secondaryText)
+                        .accessibilityIdentifier("conversation.lastUpdated")
+                }
             }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)

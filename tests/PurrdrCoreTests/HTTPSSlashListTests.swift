@@ -6,7 +6,7 @@ import Testing
 /// HTTPS 主機的 slash 清單(#733、主機服務 0.17.0 的 `slash.list`):經假主機服務 WebSocket 驗證。
 @Suite("HTTPS 主機的 slash 清單")
 struct HTTPSSlashListTests {
-    private static func start(_ replies: [String: [String]] = [:], version: String = "0.17.0") async throws -> FakeHostService {
+    private static func start(_ replies: [String: [String]] = [:], version: String = "0.19.0") async throws -> FakeHostService {
         var settings = FakeHostService.Settings(hostServiceVersion: version)
         settings.usageReplies = replies
         return try await FakeHostService.start(settings)
@@ -60,9 +60,9 @@ struct HTTPSSlashListTests {
         #expect(catalog.sections.map(\.source) == [.builtIn])
     }
 
-    @Test("舊版主機服務(0.17.0 以前):不送出,退回只有內建指令且標示不完整")
+    @Test("舊版主機服務(0.19.0 以前):不送出,退回只有內建指令且標示不完整")
     func oldHostServiceFallsBackToBuiltIn() async throws {
-        let service = try await Self.start(version: "0.16.0")
+        let service = try await Self.start(version: "0.18.9")
         defer { Task { await service.stop() } }
 
         let catalog = await Self.discovery(service).catalog(cwd: nil, transcriptPath: nil)
@@ -80,12 +80,5 @@ struct HTTPSSlashListTests {
 
         #expect(!catalog.isComplete)
         #expect(catalog.sections.map(\.source) == [.builtIn])
-    }
-
-    @Test("功能門檻:slash 清單從主機服務 0.17.0 起")
-    func minimumVersion() {
-        #expect(HostServiceFeature.slashList.minimumVersion == HostServiceVersion(0, 17, 0))
-        #expect(!HostServiceFeature.slashList.isAvailable(onHostServiceVersion: "0.16.0"))
-        #expect(HostServiceFeature.slashList.isAvailable(onHostServiceVersion: "0.17.0"))
     }
 }

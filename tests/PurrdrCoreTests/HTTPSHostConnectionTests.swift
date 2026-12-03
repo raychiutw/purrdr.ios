@@ -209,7 +209,7 @@ struct HTTPSHostConnectionTests {
     @Test("唯讀裝置:寫入類操作(schema 的 x-write)被主機服務拒絕,讀取類照常(UI 測試替身的寫入清單與它一致)")
     func readOnlyDeviceRejectsExactlyTheWriteOperations() async throws {
         let service = try await FakeHostService.start(.init(
-            readOnlyTokens: ["token-ok"], hostServiceVersion: "0.15.0", paneScreens: ["w1:p6": "> hi\n"]))
+            readOnlyTokens: ["token-ok"], hostServiceVersion: FakeHostService.currentVersion, paneScreens: ["w1:p6": "> hi\n"]))
         defer { Task { await service.stop() } }
         let connection = Self.connection(to: service)
 
@@ -357,7 +357,7 @@ struct HTTPSHostConnectionTests {
 
     @Test("主機服務版本達到門檻：功能可用")
     func currentHostServiceProvidesFeature() async throws {
-        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.4.0"))
+        let service = try await FakeHostService.start(.init(hostServiceVersion: FakeHostService.currentVersion))
         defer { Task { await service.stop() } }
 
         try await Self.connection(to: service).requireHostService(.fileFetch)

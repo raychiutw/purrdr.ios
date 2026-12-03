@@ -21,6 +21,8 @@ public struct ConversationScrollDecider: Sendable, Equatable {
         case firstVisibleRowChanged(id: String?)
         /// 「跳到最新」按鈕。
         case jumpToLatest(lastRowID: String)
+        /// 搜尋命中:捲到那一列並停止跟隨最新。
+        case revealRow(id: String)
         /// 打開後第一次有內容、也量到了尺寸:停在最底。
         case openedWithContent
         /// 新內容已套用到列表;`anchorRowID` 是閱讀中時套用前畫面上第一列(跟隨最新時是 `nil`)。
@@ -108,6 +110,9 @@ public struct ConversationScrollDecider: Sendable, Equatable {
         case .jumpToLatest(let lastRowID):
             pendingJumpRowID = lastRowID
             isFollowingLatest = true
+        case .revealRow(let rowID):
+            pendingJumpRowID = rowID
+            isFollowingLatest = false
         case .openedWithContent:
             hasPendingOpen = true
         case .contentApplied(let anchorRowID):

@@ -71,6 +71,9 @@ public actor DemoHost: HostChannel {
     /// 「需要你」情境的進度。
     private var answers = DemoAnswers()
 
+    /// 手機核准與提問(`agent_requests`):各條連線共用。
+    nonisolated let agentRequests = DemoAgentRequests()
+
     /// 記憶體裡的家目錄(主機檔案讀寫，例如 Claude 方案用量的同意與還原)。
     private var files = DemoFiles()
 
@@ -548,7 +551,6 @@ public actor DemoHost: HostChannel {
             if !wasStopping && answers.stopping.contains(paneID) { scheduleStop(paneID: paneID) }
             return DemoSnapshot.ok(id: id)
         case "pane.send_text":
-            answers.receivedText(params["text"] as? String ?? "", paneID: paneID)
             return DemoSnapshot.ok(id: id)
         default:
             return nil

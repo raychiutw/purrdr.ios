@@ -4,7 +4,7 @@ import Synchronization
 
 /// 回答「需要你」的狀態機(#560):一張需要你卡片從出現到收起的生命週期,收在一個純值型別裡。
 ///
-/// 吃每輪觀察(`Observation`:Agent 狀態、畫面或讀不到、現在時間)與使用者動作(選項、自訂回答開始／取消／送出),
+/// 吃每輪觀察(`Observation`:Agent 狀態、畫面或讀不到、現在時間)與使用者動作(選項),
 /// 吐出卡片(`prompt`)、鎖定狀態(`inFlight`)、已回答卡片(`lastAnswer`)、提示(`notice`)與下一步動作
 /// (`Dispatch` 送哪些輸入、`Follow` 送完後做什麼、`Outcome` 這輪觀察的副作用)。
 /// 聊天 model 只執行動作:送按鍵、播觸覺、改輸入框、再輪詢。**不碰主機、不讀時鐘**——時間由呼叫端帶入,
@@ -15,7 +15,7 @@ import Synchronization
 ///   同一個提示超過期限 → 解鎖並提示可能沒送到(R-Q05)。
 /// - 答完後 herdr 的 blocked 可能還沒更新:畫面不是選單時,期限內不冒通用鈕(其按鍵會真的打進 Agent,#468)。
 /// - 讀不到畫面 = 未知,永不當成新提示,只看逾時。
-/// - 打自訂答案時畫面暫時看不出選單,維持原卡片與打的字。
+/// - 提問形狀的選單(勾選、自訂回答、聊聊)不送按鍵,改由提問卡回答(#807)。
 public struct AnswerFlow: Sendable, Equatable {
     // MARK: 對外狀態
 
@@ -26,8 +26,6 @@ public struct AnswerFlow: Sendable, Equatable {
     /// 最近一次已送達的回答(畫面清楚顯示選了什麼);Agent 寫出新的文字後收起(#213)。
     public private(set) var lastAnswer: AnsweredPrompt?
     public private(set) var notice: AnswerNotice?
-    /// 正在用輸入框打自訂答案的「Type something.」選項;`nil` = 一般輸入。
-    public private(set) var typed: PromptOption?
 
     /// 回答規則用的 agent 種類(還不知道 agent 時是空字串,走一般規則);由呼叫端在 agent 變動時更新。
     public var agentKind: String
@@ -42,9 +40,6 @@ public struct AnswerFlow: Sendable, Equatable {
     /// 答完後到這個時間為止,blocked 但畫面不是選單時視為過時狀態、不顯示通用鈕(#468)。
     private var staleBlockedUntil: Date?
     private var probeRequested = false
-    private var draftBeforeTyped = ""
-    /// 這次自訂回答打過字了沒有。剛進入時輸入框本來就空,打過字之後再清空才算取消(#127)。
-    private var typedHasText = false
 
     /// 回答期限:max(12 秒, 3 × 輪詢間隔)(blocked 時每 2 秒輪詢;慢輪詢下好答案曾被判逾時,R-Q05)。
     public static let deadline: TimeInterval = max(12, 3 * 2)
@@ -66,15 +61,12 @@ public struct AnswerFlow: Sendable, Equatable {
         public var isWorking: Bool
         public var hasSession: Bool
         public var now: Date
-        /// 目前輸入框的文字(自訂回答被取代而結束時,打到一半的字要留下)。
-        public var draft: String
 
-        public init(isBlocked: Bool, isWorking: Bool, hasSession: Bool, now: Date, draft: String) {
+        public init(isBlocked: Bool, isWorking: Bool, hasSession: Bool, now: Date) {
             self.isBlocked = isBlocked
             self.isWorking = isWorking
             self.hasSession = hasSession
             self.now = now
-            self.draft = draft
         }
     }
 
@@ -85,8 +77,6 @@ public struct AnswerFlow: Sendable, Equatable {
         public var haptic: HapticFeedback?
         /// Agent 不再等回答:「請先回答」的提示要收掉。
         public var promptGone = false
-        /// 自訂回答因題目變了而結束,輸入框要換成這段文字。
-        public var draft: String?
         /// 作答結果(#713,診斷記錄用):判定已送達的依據,或期限到了仍在。
         public var result: Result?
 
@@ -96,12 +86,11 @@ public struct AnswerFlow: Sendable, Equatable {
             case mayNotHaveArrived
         }
 
-        public init(agentBlocked: Bool = false, haptic: HapticFeedback? = nil, promptGone: Bool = false, draft: String? = nil, result: Result? = nil) {
+        public init(agentBlocked: Bool = false, haptic: HapticFeedback? = nil, promptGone: Bool = false, result: Result? = nil) {
             self.result = result
             self.agentBlocked = agentBlocked
             self.haptic = haptic
             self.promptGone = promptGone
-            self.draft = draft
         }
     }
 
@@ -181,10 +170,6 @@ public struct AnswerFlow: Sendable, Equatable {
             // 送出還沒返回、按鍵可能已到 Agent 而畫面重繪:維持原卡片,不換成通用鈕(#468)。
             return Outcome(agentBlocked: true)
         }
-        if observation.isBlocked, parsed == nil, typed != nil, prompt != nil {
-            // 打自訂答案時畫面暫時看不出選單(重繪中途):維持原卡片與打的字,不換成通用鈕。
-            return Outcome(agentBlocked: true)
-        }
         var next = observation.isBlocked ? (parsed ?? .unrecognized) : (parsed?.kind == .trust ? parsed : nil)
         if parsed != nil { staleBlockedUntil = nil }
         if observation.isBlocked, parsed == nil {
@@ -203,12 +188,8 @@ public struct AnswerFlow: Sendable, Equatable {
         if let answer = inFlight, let sent {
             if next == nil || next?.signature != signature {
                 // 不再 blocked = 已送達;換成別的提示 = 被取代(通常是下一題),新問題不繼承鎖。
-                if case .option(let option) = answer, option.checked != nil {
-                    // 勾選只是切換,不是最終的回答。
-                } else {
-                    lastAnswer = AnsweredPrompt(question: question, choice: Self.choiceText(answer))
-                    answeredAnchor = sent
-                }
+                lastAnswer = AnsweredPrompt(question: question, choice: Self.choiceText(answer))
+                answeredAnchor = sent
                 clearInFlight()
                 outcome.haptic = .success
                 outcome.result = .delivered(evidence: observation.isWorking ? "working" : next == nil ? "prompt_gone" : "prompt_changed")
@@ -219,8 +200,6 @@ public struct AnswerFlow: Sendable, Equatable {
         }
         if next?.signature != prompt?.signature || (next == nil) != (prompt == nil) { prompt = next }
         outcome.promptGone = next == nil
-        // 提示換了或不見了(例如在終端機回答掉):自訂回答跟著結束。
-        if let typed, !isTypedOption(typed) { outcome.draft = endTyped(keeping: observation.draft) }
         return outcome
     }
 
@@ -255,11 +234,9 @@ public struct AnswerFlow: Sendable, Equatable {
     public func canAnswer(_ answer: PromptAnswer, isReadOnly: Bool) -> Bool {
         guard !isReadOnly, inFlight == nil, let prompt, AnswerKeys.inputs(for: answer, agentKind: agentKind) != nil else { return false }
         switch answer {
-        case .option(let option): return prompt.options.contains(option)
-        case .continueMultiSelect: return prompt.isMultiSelect
+        case .option(let option): return prompt.options.contains(option) && !prompt.isQuestionShaped
         case .closePicker: return prompt.kind == .filePicker
         case .generic: return prompt.kind == .unrecognized
-        case .typed(let option, _): return prompt.typedAnswerOption(agentKind: agentKind) == option
         }
     }
 
@@ -337,112 +314,30 @@ public struct AnswerFlow: Sendable, Equatable {
 
     // MARK: 選項狀態
 
-    /// 這個選項是不是要用輸入框打字回答的「Type something.」。
-    public func isTypedOption(_ option: PromptOption) -> Bool {
-        prompt?.typedAnswerOption(agentKind: agentKind) == option
-    }
-
-    /// 這個「Type something.」現在能不能點(進入自訂回答)。已經在自訂回答時也可點(不做事),所以不看 `typed`。
-    public func canBeginTyped(_ option: PromptOption) -> Bool {
-        inFlight == nil && isTypedOption(option)
-    }
-
-    /// 這個選項的回答是否正在送出(點選的編號,或以它送出的自訂回答)。
+    /// 這個選項的回答是否正在送出。
     public func isAnswering(_ option: PromptOption) -> Bool {
-        switch inFlight {
-        case .option(let answered)?, .typed(let answered, _)?: answered == option
-        default: false
-        }
+        if case .option(let answered)? = inFlight { answered == option } else { false }
     }
 
     /// 「需要你」卡片上一個選項現在的狀態(#424)。
     public func optionState(for option: PromptOption, isReadOnly: Bool) -> PromptOptionState {
         if isAnswering(option) { return .sending }
         if inFlight != nil || isReadOnly { return .disabled }
-        let answer = PromptAnswer.option(option)
-        return isTypedOption(option) ? (canBeginTyped(option) ? .available : .disabled)
-            : (canAnswer(answer, isReadOnly: isReadOnly) ? .available : .disabled)
+        return canAnswer(.option(option), isReadOnly: isReadOnly) ? .available : .disabled
     }
 
-    /// AskUserQuestion 的問題卡(有「Type something.」或「Chat about this」);權限提示這類選單不算——Esc 會替使用者拒絕。
-    public var isQuestionCard: Bool {
-        guard let prompt else { return false }
-        return prompt.typedAnswerOption(agentKind: agentKind) != nil || prompt.chatOption != nil
-    }
-
-    // MARK: 自訂回答(Type something,#120)
-
-    /// 點「Type something.」:不送任何按鍵,改由輸入框打字;原本的草稿先收起來。回傳輸入框要換成的文字(空字串);不能開始回 `nil`。
-    public mutating func beginTyped(_ option: PromptOption, draft: String) -> String? {
-        guard canBeginTyped(option), typed == nil else { return nil }
-        typed = option
-        typedHasText = false
-        draftBeforeTyped = draft
-        return ""
-    }
-
-    /// 取消自訂回答,回到一般輸入;回傳輸入框要放回的草稿(沒在自訂回答回 `nil`)。
-    public mutating func cancelTyped() -> String? {
-        guard typed != nil else { return nil }
-        return endTyped(keeping: nil)
-    }
-
-    /// 自訂回答時輸入框改了:打過字之後清空 = 取消(#127)。回傳輸入框要放回的草稿(沒結束回 `nil`)。
-    public mutating func typedDraftChanged(_ draft: String) -> String? {
-        if !draft.isEmpty {
-            typedHasText = true
-            return nil
-        }
-        return typedHasText ? endTyped(keeping: nil) : nil
-    }
-
-    /// `keeping`:題目變了而結束時,打到一半的字留在輸入框(不蓋成原本的草稿)。
-    private mutating func endTyped(keeping: String?) -> String {
-        let restored = draftBeforeTyped
-        typed = nil
-        typedHasText = false
-        draftBeforeTyped = ""
-        if let keeping, !keeping.isEmpty {
-            return restored.isEmpty ? keeping : restored + "\n" + keeping
-        }
-        return restored
-    }
-
-    /// 送出自訂回答的第一步。
-    public enum TypedSubmission: Sendable, Equatable {
-        /// 題目已經變了:文字留在輸入框(`draft`)並提示。
-        case questionChanged(draft: String)
-        /// 結束自訂回答,輸入框換成 `draft`,接著送 `answer`(呼叫 `begin(answer:isReadOnly:)`)。
-        case send(PromptAnswer, draft: String)
-    }
-
-    public mutating func submitTyped(option: PromptOption, text: String, isReadOnly: Bool) -> TypedSubmission {
-        let answer = PromptAnswer.typed(option, text: text)
-        guard canAnswer(answer, isReadOnly: isReadOnly) else {
-            let draft = endTyped(keeping: text)
-            notice = .questionChanged
-            return .questionChanged(draft: draft)
-        }
-        return .send(answer, draft: endTyped(keeping: nil))
-    }
-
-    /// 自訂回答送不出去(題目變了或按鍵失敗)就回到自訂回答、保留打的字;回傳輸入框要換成的文字。
-    public mutating func resumeTypedAfterFailure(option: PromptOption, text: String, currentDraft: String) -> String? {
-        guard notice == .sendFailed || notice == .questionChanged, isTypedOption(option) else { return nil }
-        guard beginTyped(option, draft: currentDraft) != nil else { return nil }
-        return text
-    }
+    /// 提問形狀的選單(勾選、自訂回答、聊聊):手機改由提問卡回答,畫面只告知到終端機回答(#807)。
+    /// 權限提示這類選單不算——Esc 會替使用者拒絕。
+    public var isQuestionCard: Bool { prompt?.isQuestionShaped == true }
 
     private static func choiceText(_ answer: PromptAnswer) -> String {
         switch answer {
         case .option(let option): option.label
-        case .continueMultiSelect: String(localized: "Continue")
         case .closePicker: String(localized: "Close File Picker")
         case .generic(.confirm): String(localized: "Confirm")
         case .generic(.one): "1"
         case .generic(.two): "2"
         case .generic(.escape): String(localized: "Esc")
-        case .typed(_, let text): text
         }
     }
 }

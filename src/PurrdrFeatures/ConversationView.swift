@@ -56,7 +56,7 @@ public struct ConversationView: View {
                     NeedsYouBannerView()
                 }
             }
-            .safeAreaBar(edge: .bottom) { ComposerBar(model: model, conversationHeight: conversationHeight) }
+            .safeAreaBar(edge: .bottom) { ConversationBottomBar(model: model, conversationHeight: conversationHeight) }
             .secretCheckSheet(model.secretCheck)
             .environment(\.bubbleImages, BubbleImageContext(
                 localImage: { [model] in model.localImage(forHostPath: $0) },
@@ -92,7 +92,13 @@ public struct ConversationView: View {
                 guard scenePhase == .active else { return }
                 await model.sendWhenDone?.run()
             }
+            // 手機核准(#762):訂閱這台主機的 Agent 請求。
+            .modifier(AgentRequestsRunning(requests: model.agentRequests))
             .modifier(ConversationAnnouncement(model: model))
+            .modifier(ConversationSearchField(model: model))
+            .onChange(of: model.revealRequest) { _, request in
+                if let request { listHandle.reveal(rowID: request.rowID) }
+            }
     }
 
     private var content: some View {
@@ -234,6 +240,7 @@ public struct ConversationView: View {
             case .item(let item):
                 ConversationItemView(item: item, turnHeader: turnHeader)
                     .environment(\.expansionRowID, row.id)
+                    .modifier(SearchHighlight(model: model, rowID: row.id))
             case .echo(let echo):
                 EchoBubbleView(echo: echo) {
                     Task { await model.retry(echoID: echo.id) }
@@ -913,7 +920,9 @@ struct ToolStepView: View {
                     .foregroundStyle(Color.primary)
             }
         case .call(let call):
-            if let result = call.result, !result.isEmpty {
+            if let lines = QuestionTranscriptLines.lines(for: call) {
+                QuestionResultLinesView(lines: lines)
+            } else if let result = call.result, !result.isEmpty {
                 DisclosureGroup(isExpanded: expanded) {
                     Text(result.split(separator: "\n", omittingEmptySubsequences: false).prefix(12).joined(separator: "\n"))
                         .font(.caption.monospaced())

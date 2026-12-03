@@ -76,6 +76,8 @@ package final class HostMember {
     let antigravityStatus: (any ClaudeSessionStatusReading)?
     /// 主機上的 Send When Done 佇列(#305);只有 HTTPS 主機(主機服務)有，其他是 `nil`。
     let sendWhenDoneHost: (any SendWhenDoneHosting)?
+    /// 這台主機的 Agent 請求(手機核准,#762);只有經主機服務的連線(HTTPS 與 SSH 橋接)有，其他是 `nil`。
+    let agentRequests: AgentRequestsModel?
     /// 這台主機的能力組(adapter 交出,含每項沒有的原因)。
     let capabilities: HostCapabilities
     let environment: HostMemberEnvironment
@@ -103,6 +105,7 @@ package final class HostMember {
         uploader = capabilities.uploads
         gitChanges = capabilities.git
         sendWhenDoneHost = capabilities.sendWhenDone.value
+        agentRequests = capabilities.hostServiceConnection.value.map { AgentRequestsModel(host: $0) }
         let connection = capabilities.connection
         client = HerdrClient(connection: connection)
         transcripts = TranscriptReader(connection: connection)

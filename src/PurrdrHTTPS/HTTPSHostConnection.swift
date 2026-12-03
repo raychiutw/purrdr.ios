@@ -112,14 +112,14 @@ public actor HTTPSHostConnection: HostConnection {
     /// 主機服務 0.7.0 起在送出前比對(`HostServiceFeature.sendExpectations`);更舊的不認得這些欄位，不帶。
     /// 連不上時回 `false`:接著的送出自己會回報連線錯誤。
     public func checksSendExpectations() async -> Bool {
-        HostServiceFeature.sendExpectations.isAvailable(onHostServiceVersion: (try? await hostServiceVersion()) ?? nil)
+        HostServiceRequirement.isSatisfied(by: (try? await hostServiceVersion()) ?? nil)
     }
 
-    /// 主機服務版本不足時丟 `HostServiceError.hostServiceUpdateRequired`;門檻見 `HostServiceFeature.minimumVersion`。
+    /// 主機服務版本不足時丟 `HostServiceError.hostServiceUpdateRequired`;門檻見 `HostServiceRequirement`。
     /// 一律在送出前、`withDeadline` 外呼叫(撥號與握手各有自己的期限)。
     public func requireHostService(_ feature: HostServiceFeature) async throws {
         let installed = try await hostServiceVersion()
-        guard feature.isAvailable(onHostServiceVersion: installed) else {
+        guard HostServiceRequirement.isSatisfied(by: installed) else {
             throw HostServiceError.hostServiceUpdateRequired(feature, installedVersion: installed)
         }
     }
@@ -401,7 +401,7 @@ public actor HTTPSHostConnection: HostConnection {
     }
 
     /// 連線結束：權杖被拒就記下(之後同一個權杖不再撥號)。
-    private func noteEnding(_ error: any Error, of ended: HostServiceSession) {
+    func noteEnding(_ error: any Error, of ended: HostServiceSession) {
         if let rejected = error as? HostServiceError, rejected.requiresPairing {
             rejection = RejectedToken(deviceToken: ended.deviceToken, error: rejected)
         }
@@ -447,7 +447,7 @@ public actor HTTPSHostConnection: HostConnection {
             .directoryNotFound, .directoryNotAllowed, .directoryUnreadable: HostServiceError.unexpectedResponse
         // 0.18 新增、這個版本還沒對應操作的碼:當成讀不懂的回應。
         case .claudeCliNotFound, .claudeNotSignedIn, .claudeUsageFailed, .antigravityNotFound, .antigravitySettingsNotJson, .antigravityUnsupported,
-            .requestInterrupted, .journalDisabled, .agentRequestUnknown: HostServiceError.unexpectedResponse
+            .requestInterrupted, .journalDisabled, .agentRequestUnknown, .agentRequestTerminalOnly: HostServiceError.unexpectedResponse
         // 啟動 Agent(#795):清單外的參數、主機關閉了略過權限。
         case .agentArgumentNotAllowed: HostServiceError.agentArgumentNotAllowed
         case .bypassPermissionsDisabled: HostServiceError.bypassPermissionsDisabled

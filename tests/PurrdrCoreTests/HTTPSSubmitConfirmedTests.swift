@@ -15,6 +15,13 @@ struct HTTPSSubmitConfirmedTests {
         HTTPSHostConnection(address: service.address, deviceToken: { "token-ok" }, appVersion: "9.9.9")
     }
 
+    private static func inMemoryService(promptResult: @escaping @Sendable (String) -> HostServiceProtocol.AgentPromptResult) -> InMemoryHostService {
+        InMemoryHostService { message in
+            guard case .agentPrompt(let request) = message else { return [] }
+            return [.agentPromptResult(promptResult(request.requestId))]
+        }
+    }
+
     private static func reply(_ settings: FakeHostService.Settings) async throws -> PromptReply {
         let service = try await FakeHostService.start(settings)
         defer { Task { await service.stop() } }
@@ -45,13 +52,13 @@ struct HTTPSSubmitConfirmedTests {
 
     @Test("submit_confirmed 為 true:直接算送達,不自己等待、不補 Enter")
     func confirmedIsDelivered() async throws {
-        let connection = FakeHostConnection()
-        await connection.stub(.agentPrompt, PromptReply(writtenOnly: true, submitConfirmed: true, enterSent: true))
+        let service = Self.inMemoryService(promptResult: { .init(requestId: $0, delivery: "written_to_pty", submitConfirmed: true, enterSent: true) })
+        let connection = HTTPSHostConnection(transport: service, deviceToken: { "token-ok" }, appVersion: "9.9.9")
 
         let outcome = await PromptDelivery(client: HerdrClient(connection: connection)).send("hi", to: Self.claude)
 
         #expect(outcome == .delivered)
-        #expect(await connection.typedCalls == ["sendPrompt w1:p6 hi"])
+        #expect(service.requests.count == 1)
     }
 
     @Test("submit_confirmed 為 false:照舊規則再等一次(新鮮讀到 idle 才補 Enter),等到了就是送達")
@@ -80,8 +87,8 @@ struct HTTPSSubmitConfirmedTests {
 
     @Test("沒有 submit_confirmed 且 Codex:仍是只能靠對話紀錄確認")
     func absentCodexStaysUnconfirmed() async throws {
-        let connection = FakeHostConnection()
-        await connection.stub(.agentPrompt, PromptReply(writtenOnly: true))
+        let service = Self.inMemoryService(promptResult: { .init(requestId: $0, delivery: "written_to_pty") })
+        let connection = HTTPSHostConnection(transport: service, deviceToken: { "token-ok" }, appVersion: "9.9.9")
         let codex = Agent(paneID: Self.paneID, workspaceID: "w1", kind: "codex", status: .idle)
 
         let outcome = await PromptDelivery(client: HerdrClient(connection: connection)).send("hi", to: codex)

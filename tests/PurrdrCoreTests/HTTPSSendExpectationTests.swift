@@ -24,7 +24,7 @@ struct HTTPSSendExpectationTests {
 
     @Test("主機服務 0.7.0:prompt 帶 expected_session,session 相同照送")
     func promptCarriesExpectedSession() async throws {
-        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.7.0"))
+        let service = try await FakeHostService.start(.init(hostServiceVersion: FakeHostService.currentVersion))
         defer { Task { await service.stop() } }
 
         let outcome = await PromptDelivery(client: HerdrClient(connection: Self.connection(to: service)))
@@ -39,7 +39,7 @@ struct HTTPSSendExpectationTests {
 
     @Test("session 已換：主機服務回 pane_changed,送出結果是 paneChanged(什麼都沒送出)")
     func changedSessionIsPaneChanged() async throws {
-        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.7.0", paneSessions: [Self.paneID: "another-session"]))
+        let service = try await FakeHostService.start(.init(hostServiceVersion: FakeHostService.currentVersion, paneSessions: [Self.paneID: "another-session"]))
         defer { Task { await service.stop() } }
         let client = HerdrClient(connection: Self.connection(to: service))
 
@@ -51,18 +51,6 @@ struct HTTPSSendExpectationTests {
         await #expect(throws: HostServiceError.paneChanged) {
             try await client.prompt(target: Self.paneID, text: "hi", wait: nil, expecting: SendExpectation(session: Self.session))
         }
-    }
-
-    @Test("主機服務比 0.7.0 舊或版本未知：不帶 expected_session(舊版不認得)", arguments: ["0.6.0", nil] as [String?])
-    func olderHostServiceSkipsExpectation(version: String?) async throws {
-        let service = try await FakeHostService.start(.init(hostServiceVersion: version))
-        defer { Task { await service.stop() } }
-
-        let outcome = await PromptDelivery(client: HerdrClient(connection: Self.connection(to: service)))
-            .send("hi", to: Self.agent, expectedSession: Self.session)
-
-        #expect(try Self.lastMessage(service)["expected_session"] == nil)
-        #expect(outcome == .delivered)
     }
 
     @Test("SSH 主機(沒有主機服務):herdr 請求不帶比對欄位，由 app 送前重讀 snapshot 比對")

@@ -1,0 +1,170 @@
+import Foundation
+
+/// 主機推來的 Agent 請求變化(`agent_requests.subscribe` 的結果與推送)。
+public enum AgentRequestUpdate: Sendable, Equatable {
+    /// 訂閱當下還在等的請求。
+    case snapshot([HostServiceProtocol.AgentRequest])
+    case opened(HostServiceProtocol.AgentRequest)
+    case closed(id: String, outcome: HostServiceProtocol.AgentRequestOutcome)
+}
+
+/// 權限請求的回答選擇。
+public enum PermissionChoice: Sendable, Equatable {
+    case allowOnce
+    case deny
+    /// Claude 提供的選項(`PermissionOption.index`)。
+    case option(Int)
+}
+
+/// 回答請求時主機已不在等。
+public enum AgentRequestError: Error, Equatable, Sendable {
+    case gone
+}
+
+/// 能收 Agent 請求、回答權限的主機服務連線。
+public protocol AgentRequestHosting: Sendable {
+    /// `welcome.features`;舊版主機沒有就是空。
+    func hostFeatures() async throws -> [String]
+    func isReadOnlyDevice() async throws -> Bool
+    func subscribeToAgentRequests() async throws -> AsyncThrowingStream<AgentRequestUpdate, any Error>
+    func answerPermission(agentRequestID: String, choice: PermissionChoice) async throws
+    /// 回答提問(`question.answer`)。請求已結束丟 `AgentRequestError.gone`;結果以對話紀錄為準。
+    func answerQuestion(
+        agentRequestID: String, action: HostServiceProtocol.QuestionAction,
+        answers: [HostServiceProtocol.QuestionAnswerItem], note: String?
+    ) async throws -> HostServiceProtocol.QuestionAnswerResult
+}
+
+/// 請求結束後卡片的結果。
+public enum AgentRequestResolution: Sendable, Equatable {
+    case answered
+    case answeredOnTerminal
+    /// 提問在這支裝置送出後,對話紀錄顯示實際答案與送出的不同(別處先答)。
+    case answeredElsewhere(actual: [HostServiceProtocol.QuestionActualAnswer])
+    case timedOut
+    case gone
+    case unconfirmed
+
+    /// 結束後要退回看畫面、送按鍵處理(已回答的不用)。
+    public var fallsBackToScreen: Bool {
+        switch self {
+        case .answered, .answeredOnTerminal, .answeredElsewhere: false
+        case .timedOut, .gone, .unconfirmed: true
+        }
+    }
+
+    init(outcome: HostServiceProtocol.AgentRequestOutcome) {
+        switch outcome {
+        case .answered: self = .answered
+        case .answeredOnTerminal: self = .answeredOnTerminal
+        case .timedOut: self = .timedOut
+        case .unconfirmed: self = .unconfirmed
+        case .gone, .unrecognized: self = .gone
+        }
+    }
+}
+
+/// 一張請求卡:請求本身與結束後的結果(還在等是 `nil`)。
+public struct AgentRequestCard: Sendable, Equatable, Identifiable {
+    public var request: HostServiceProtocol.AgentRequest
+    public var resolution: AgentRequestResolution?
+    public var id: String { request.agentRequestId }
+
+    public init(request: HostServiceProtocol.AgentRequest, resolution: AgentRequestResolution? = nil) {
+        self.request = request
+        self.resolution = resolution
+    }
+    public var isAwaiting: Bool { resolution == nil }
+}
+
+/// 這支裝置能不能回答。
+public enum AgentRequestAvailability: Sendable, Equatable {
+    case canAnswer
+    case offline
+    case readOnly
+    /// 主機服務沒宣告 `agent_requests`:不顯示卡片。
+    case unsupported
+
+    /// 只看主機服務的能力、唯讀與連線,不看 Agent 種類。
+    public static func resolve(features: [String]?, isReadOnly: Bool, isOnline: Bool) -> AgentRequestAvailability {
+        guard features?.contains("agent_requests") == true else { return .unsupported }
+        if !isOnline { return .offline }
+        return isReadOnly ? .readOnly : .canAnswer
+    }
+}
+
+/// 一台主機目前的請求卡(純狀態)。
+public struct AgentRequestBoard: Sendable, Equatable {
+    public private(set) var cards: [AgentRequestCard] = []
+
+    /// 已結束的卡最多留幾張(其餘最舊的丟掉)。
+    private static let resolvedLimit = 20
+
+    public init() {}
+
+    public mutating func apply(_ update: AgentRequestUpdate) {
+        switch update {
+        case .snapshot(let pending):
+            let pendingIDs = Set(pending.map(\.agentRequestId))
+            for index in cards.indices where cards[index].isAwaiting && !pendingIDs.contains(cards[index].id) {
+                cards[index].resolution = .gone
+            }
+            for request in pending { open(request) }
+        case .opened(let request):
+            open(request)
+        case .closed(let id, let outcome):
+            guard let index = cards.firstIndex(where: { $0.id == id }) else { return }
+            // 提問在這支裝置送出後已拿到實際答案,之後的結束通知不蓋掉它。
+            if case .answeredElsewhere = cards[index].resolution { return }
+            cards[index].resolution = AgentRequestResolution(outcome: outcome)
+        }
+        trimResolved()
+    }
+
+    /// 這支裝置自己答了。主機之後的結束通知以主機為準。
+    public mutating func markAnswered(_ id: String) {
+        guard let index = cards.firstIndex(where: { $0.id == id }), cards[index].isAwaiting else { return }
+        cards[index].resolution = .answered
+    }
+
+    /// 這支裝置送出提問後拿到的結果(只在還在等時採用)。
+    public mutating func markResolved(_ id: String, as resolution: AgentRequestResolution) {
+        guard let index = cards.firstIndex(where: { $0.id == id }), cards[index].isAwaiting else { return }
+        cards[index].resolution = resolution
+    }
+
+    public mutating func dismiss(_ id: String) {
+        cards.removeAll { $0.id == id }
+    }
+
+    /// 這個 Pane 最新的一張卡。
+    public func card(forPane paneID: String) -> AgentRequestCard? {
+        cards.last { $0.request.paneId == paneID }
+    }
+
+    /// 卡片還在等時,畫面讀出的核准提示不重複顯示;結束後(逾時)讓畫面接手。
+    public func suppressesScreenPrompt(paneID: String) -> Bool {
+        card(forPane: paneID)?.isAwaiting == true
+    }
+
+    private mutating func open(_ request: HostServiceProtocol.AgentRequest) {
+        if let index = cards.firstIndex(where: { $0.id == request.agentRequestId }) {
+            if cards[index].isAwaiting { cards[index].request = request }
+            return
+        }
+        // 同一個 Pane 有新請求,舊的已結束卡就沒必要留著。
+        cards.removeAll { $0.request.paneId == request.paneId && !$0.isAwaiting }
+        cards.append(AgentRequestCard(request: request, resolution: nil))
+    }
+
+    private mutating func trimResolved() {
+        let resolvedCount = cards.count { !$0.isAwaiting }
+        guard resolvedCount > Self.resolvedLimit else { return }
+        var toDrop = resolvedCount - Self.resolvedLimit
+        cards.removeAll { card in
+            guard toDrop > 0, !card.isAwaiting else { return false }
+            toDrop -= 1
+            return true
+        }
+    }
+}

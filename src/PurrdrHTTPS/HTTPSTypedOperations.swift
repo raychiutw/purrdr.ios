@@ -66,7 +66,7 @@ extension HTTPSHostConnection {
     public func readTranscriptWindow(path: String, end: Int, lines: Int, maxBytes: Int) async throws -> TranscriptChunk {
         guard TranscriptReader.isValidPath(path), end >= 0, lines > 0 else { throw TranscriptReadError.invalidReference }
         let installed = maxBytes > 0 ? ((try? await hostServiceVersion()) ?? nil) : nil
-        let limit: Int? = HostServiceFeature.transcriptWindowMaxBytes.isAvailable(onHostServiceVersion: installed) ? maxBytes : nil
+        let limit: Int? = HostServiceRequirement.isSatisfied(by: installed) ? maxBytes : nil
         // 重新連線後路徑要重新定位才讀得到。
         let result = try await relocatingIfNeeded(path: path) {
             try await withDeadline(HostCommandDeadline.maximumRead) {

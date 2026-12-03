@@ -42,6 +42,8 @@ package final class PaneScreenRound {
 
     private var plain: String?
     private var ansi: String?
+    /// 這一輪已知 pane 不存在(`pane_not_found`):不再為其他需求重讀。
+    private var paneIsGone = false
     /// 這一輪已經送出的 `pane.read` 數(給測試與診斷)。
     package private(set) var readCount = 0
     /// 主機服務太舊讀不了畫面時的說明;讀得到、或是其他原因失敗時為 `nil`。
@@ -58,6 +60,7 @@ package final class PaneScreenRound {
     package func begin() {
         plain = nil
         ansi = nil
+        paneIsGone = false
         readCount = 0
     }
 
@@ -68,12 +71,13 @@ package final class PaneScreenRound {
     }
 
     /// 這個需求要的畫面:`.suggestion` 回含 ANSI 的原文,其他回純文字;讀不到、或建議在已讀過純文字的一輪
-    /// 都是 `nil`。
+    /// 都是 `nil`。暫時讀不到不快取(下一個需求再試),pane 不存在則這一輪不再讀。
     package func screen(for need: Need) async -> String? {
         if !need.alwaysReads, plain != nil {
             if need == .suggestion { return ansi }
             return plain
         }
+        if paneIsGone { return nil }
         do {
             let screen = try await readPane(need.format)
             readCount += 1
@@ -88,6 +92,9 @@ package final class PaneScreenRound {
             return need == .suggestion ? screen : plain
         } catch let error as HostServiceError {
             if case .hostServiceUpdateRequired = error { updateRequiredMessage = HostErrorText.hostServiceMessage(error) }
+            return nil
+        } catch HerdrError.herdr(let code, _) where code == "pane_not_found" {
+            paneIsGone = true
             return nil
         } catch {
             return nil

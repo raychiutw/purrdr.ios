@@ -9,19 +9,40 @@ import Testing
 struct RealHostServiceEndToEndTests {
     private static let paneID = "w1:p6"
 
-    /// 準備一台已配對的主機;`body` 結束後一律收掉行程與暫存資料夾。
+    /// 準備一台已配對的主機;`body` 結束後先斷線再收掉行程與暫存資料夾。
+    /// 配對與 `body` 有 40 秒時限(短於 suite 的 1 分鐘):卡在不理會取消的 await 時以錯誤結束，不拖住整個 job。
     private static func withPairedHost(
-        _ body: (RealHostService, HTTPSHostConnection) async throws -> Void
+        _ name: String = #function,
+        _ body: @escaping @Sendable (RealHostService, HTTPSHostConnection) async throws -> Void
     ) async throws {
-        let host = try RealHostService.start()
-        defer { host.shutdown() }
-        let device = try await host.pairDevice()
-        let connection = host.connection(token: device.deviceToken)
-        do { try await body(host, connection) } catch {
-            await connection.disconnect()
-            throw error
+        RealHostService.trace("測試開始:\(name)")
+        let host = try await RealHostService.start()
+        let outcome: Result<Void, any Error>
+        var connection: HTTPSHostConnection?
+        do {
+            let device = try await RealHostService.withDeadline("\(name) 配對", .seconds(20)) { try await host.pairDevice() }
+            let paired = host.connection(token: device.deviceToken)
+            connection = paired
+            try await RealHostService.withDeadline("\(name) 本體", .seconds(40)) { try await body(host, paired) }
+            outcome = .success(())
+        } catch {
+            outcome = .failure(error)
         }
-        await connection.disconnect()
+        await Self.tearDown(name, host: host, connection: connection)
+        try outcome.get()
+    }
+
+    /// 先斷線(有時限)再停服務；順序反過來會讓連線在服務消失後才收尾。
+    private static func tearDown(_ name: String, host: RealHostService, connection: HTTPSHostConnection?) async {
+        if let connection {
+            do {
+                try await RealHostService.withDeadline("\(name) 斷線", .seconds(10)) { await connection.disconnect() }
+            } catch {
+                RealHostService.trace("\(name) 斷線逾時，照樣收掉服務")
+            }
+        }
+        await host.shutdown()
+        RealHostService.trace("測試結束:\(name)")
     }
 
     /// 端到端的 workflow 設 `PURRDR_REQUIRE_HOST_SERVICE=1`:這時沒有真主機服務就紅，避免被安靜地略過。
@@ -60,17 +81,25 @@ struct RealHostServiceEndToEndTests {
 
     @Test("協定:沒配對的權杖被主機服務拒絕，要求重新配對", .enabled(if: RealHostService.isAvailable))
     func unknownTokenRequiresPairing() async throws {
-        let host = try RealHostService.start()
-        defer { host.shutdown() }
+        let name = "unknownTokenRequiresPairing"
+        RealHostService.trace("測試開始:\(name)")
+        let host = try await RealHostService.start()
         let connection = host.connection(token: "purrdr_dt_not-paired")
-        defer { Task { await connection.disconnect() } }
 
+        let readError: (any Error)?
         do {
-            _ = try await connection.readSnapshot()
-            Issue.record("沒配對的權杖不該讀得到 snapshot")
+            try await RealHostService.withDeadline("\(name) 本體", .seconds(40)) { _ = try await connection.readSnapshot() }
+            readError = nil
         } catch {
-            #expect((error as? HostServiceError)?.requiresPairing == true, "\(error)")
+            readError = error
         }
+        await Self.tearDown(name, host: host, connection: connection)
+
+        guard let readError else {
+            Issue.record("沒配對的權杖不該讀得到 snapshot")
+            return
+        }
+        #expect((readError as? HostServiceError)?.requiresPairing == true, "\(readError)")
     }
 
     // MARK: - 聊天
@@ -134,7 +163,7 @@ struct RealHostServiceEndToEndTests {
             var beforeEvents = before.makeAsyncIterator()
             #expect(try await beforeEvents.next() == .subscriptionStarted)
 
-            try host.restartService()
+            try await host.restartService()
 
             // 舊的事件串流因斷線結束(以錯誤或正常結束都算)。
             let ended: Bool

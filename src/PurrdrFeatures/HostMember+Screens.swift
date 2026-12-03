@@ -43,6 +43,17 @@ extension HostMember {
     package func conversation(_ route: ChatRoute, sessionID: String?) -> ConversationModel {
         let environment = environment
         let host = host
+        // 聊天跟著主機事件日誌即時更新(#762);沒有主機服務的連線方式沒有。
+        var journalSync: (@Sendable () async -> ConversationReplicaSync?)?
+        if capabilities.hostServiceConnection.value != nil {
+            journalSync = { [self] in await conversationReplicaSync() }
+        }
+        // 離線時讀手機上的對話副本(#781)。
+        let replicaStore = environment.replicaStore
+        let paneID = route.paneID
+        let offlineConversation: @Sendable () -> OfflineConversation? = {
+            OfflineConversation.read(store: replicaStore, scope: host.storedValue, chatKey: paneID, limit: CachedConversation.maxMessages)
+        }
         let model = ConversationModel(
             client: client, transcripts: transcripts, paneID: route.paneID, knownSessionID: sessionID,
             // 列表已有這個 pane 的對話目標:找對話檔與讀主機狀態並行(#661)。
@@ -78,10 +89,12 @@ extension HostMember {
                 // 點進聊天的讀取量依這支裝置目前的網路類型(#656);每次讀取當下才問。
                 readLimits: { TranscriptReadLimits.limits(for: environment.trafficMeter()?.currentNetwork) },
                 // 讀對話失敗的原因與作答結果記進診斷(#713;橫幅本身不說原因)。
-                diagnosticEvents: environment.diagnosticEvents()),
+                diagnosticEvents: environment.diagnosticEvents(),
+                journalSync: journalSync, offlineConversation: offlineConversation),
             // 模型目錄(#385):主機快取 → 公開目錄 → 內建對照表。
             modelCatalog: ModelCatalogResolver(host: SSHModelCatalogReader(channel: channel), publicCatalog: environment.publicModelCatalog),
             readOnlyDevice: state.readOnly)
+        model.agentRequests = agentRequests
         return model
     }
 

@@ -4,7 +4,7 @@ import PurrdrCore
 /// 主機服務的更新提示(#198):HTTPS 主機回報的主機服務版本比最新版舊時，在主機清單提示更新。
 ///
 /// 最新版在執行時從 `releases` 取得(正式 app 是 purrdr.host 的最新 GitHub Release,#362),主機服務發版時 app 不用改版號;
-/// 取不到時不提示。功能需要的最低版本另由 `HostServiceFeature.minimumVersion` 判斷，跟著 app 發行。
+/// 取不到時不提示。app 要求的最低版本另由 `HostServiceRequirement` 判斷，跟著 app 發行。
 /// 使用者關閉某台主機的提示後，同一個新版本不再提示。
 @MainActor
 public struct HostServiceUpdates {
@@ -37,11 +37,17 @@ public struct HostServiceUpdates {
 
     let releases: any HostServiceReleaseSource
     let store: any HostServiceUpdateStore
+    /// 舊主機各問一次的紀錄(#779)。
+    let upgradePrompts: HostServiceUpgradePrompts
 
     /// - Parameter releases: 最新版本的來源;預設不連網路、永遠取不到(不提示更新)。
-    public init(releases: any HostServiceReleaseSource = FixedHostServiceReleases(nil), store: any HostServiceUpdateStore) {
+    public init(
+        releases: any HostServiceReleaseSource = FixedHostServiceReleases(nil), store: any HostServiceUpdateStore,
+        upgradePrompts: HostServiceUpgradePrompts = HostServiceUpgradePrompts(store: InMemoryHostServiceUpgradePromptStore())
+    ) {
         self.releases = releases
         self.store = store
+        self.upgradePrompts = upgradePrompts
     }
 
     /// 回報 `installed` 的主機要提示更新到的版本;不用提示(已是最新、比最新版還新、版本看不懂、取不到最新版)時 `nil`。

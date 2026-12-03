@@ -275,9 +275,8 @@ struct DemoHostTests {
     }
 
     /// 聊天畫面靠訂閱事件更新快照：回答提示、觸發提示的 prompt 改了狀態，也要像 herdr 一樣送狀態事件。
-    @Test("Demo 的 agent 狀態因回答或 prompt 改變時送出狀態事件", arguments: [
+    @Test("Demo 的 agent 狀態因回答改變時送出狀態事件", arguments: [
         ("w2:p1", DemoStatusChange.answer),
-        ("w1:p1", DemoStatusChange.askMe),
     ])
     func statusChangesNotifySubscribers(paneID: String, change: DemoStatusChange) async throws {
         let host = DemoHost()
@@ -291,7 +290,6 @@ struct DemoHostTests {
 
         switch change {
         case .answer: try await client.sendKeys(paneID: paneID, keys: ["1"])
-        case .askMe: _ = try await client.prompt(target: paneID, text: "ask me", wait: nil)
         }
 
         let giveUp = Task {
@@ -542,7 +540,6 @@ struct DemoHostOfflineStartTests {
 /// 改變 Demo agent 狀態的動作。
 enum DemoStatusChange: Sendable {
     case answer
-    case askMe
 }
 
 /// 停止的等待：記下要求的時間，測試放行前一直等(不靠真時間，CI 忙時也不會提早完成)。

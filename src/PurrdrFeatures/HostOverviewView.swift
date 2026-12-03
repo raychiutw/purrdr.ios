@@ -65,6 +65,21 @@ struct HostOverviewView: View {
             await hosts.checkHostServiceVersions()
             await hosts.refreshOverviewFacts()
         }
+        .onChange(of: needsHostServiceUpgrade, initial: true) { _, needsUpgrade in
+            promptHostServiceUpgradeOnce(needsUpgrade: needsUpgrade)
+        }
+    }
+
+    private var needsHostServiceUpgrade: Bool {
+        guard let hostID, let content = statusCache.models(for: hostID, hosts: hosts)?.hostService?.content else { return false }
+        return HostHomeLayout.needsHostServiceUpgrade(content: content)
+    }
+
+    /// 既有使用者的舊主機:第一次看到太舊時自動開更新頁,之後只能從「安裝或更新主機服務」自己再開(#779)。
+    private func promptHostServiceUpgradeOnce(needsUpgrade: Bool) {
+        guard let hostID, hosts.shouldAutoPromptHostServiceUpgrade(for: hostID, needsUpgrade: needsUpgrade) else { return }
+        hosts.markHostServiceUpgradePrompted(hostID)
+        openRoute(.hostServiceInstall(hostID))
     }
 
     @ViewBuilder
@@ -179,6 +194,9 @@ struct HostOverviewView: View {
                     PairedDevicesDisclosure(model: devices)
                 }
             }
+        }
+        if let eventLog = models.eventLog {
+            HostLogSection(model: eventLog)
         }
     }
 

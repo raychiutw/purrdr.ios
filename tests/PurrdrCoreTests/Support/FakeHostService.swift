@@ -14,6 +14,9 @@ import Synchronization
 /// 權杖無效或已撤銷時送 `error` 後以 close code 4401 關閉;每個訊息都重新驗證(`revoke(_:)` 立即生效)。
 /// 回應內容來自 `vendor/purrdr-host/protocol/examples/`(兩端共用的範例，從 purrdr.host 同步)。
 final class FakeHostService: Sendable {
+    /// 預設回報的主機服務版本:要不低於 app 要求的最低版本(`HostServiceRequirement.minimumVersion`),否則 HTTPS 功能一律被擋。
+    static let currentVersion = "0.20.0"
+
     /// `agents.list` 的回應方式。
     enum AgentsReply: Sendable {
         /// `server.agents-list-result.json` 的內容。
@@ -92,7 +95,7 @@ final class FakeHostService: Sendable {
         var deviceReplies: [String: [String]] = [:]
         /// git 讀取訊息(`git.status`／`git.diff`,#310)的回應：訊息種類 → 依序回的 JSON 物件(不含 `request_id`)。
         var gitReplies: [String: [String]] = [:]
-        /// 用量與資料夾瀏覽訊息(`usage.*`、`claude_usage.*`、`directory.list`,0.12.0)依序回的 JSON 物件(不含 `request_id`):
+        /// 用量與資料夾瀏覽訊息(`usage.*`、`claude_usage.*`、`directory.list`,0.12.0;另含 `journal.*`、`claude_hooks.*`)依序回的 JSON 物件(不含 `request_id`):
         /// 訊息種類 → 回應;沒設定時回同名的範例檔(`server.<種類>-result.json`)。
         var usageReplies: [String: [String]] = [:]
         /// `welcome` 的 `home_directory`;`nil` 是範例的值。
@@ -105,7 +108,7 @@ final class FakeHostService: Sendable {
         var promptEnterSent: Bool?
         /// 有值時 `agent.prompt` 以 `herdr_error` 失敗，帶這個 herdr 錯誤碼。
         var promptHerdrError: String?
-        /// `welcome` 回報的主機服務版本;`nil` 是範例的值。
+        /// `welcome` 回報的主機服務版本;`nil` 是 `currentVersion`。
         var hostServiceVersion: String?
         /// `welcome` 回報的 `host_id`;`nil` 是不帶(範例沒有,像舊版主機)。
         var hostID: String?
@@ -384,7 +387,7 @@ final class FakeHostService: Sendable {
             }
             let readOnly = Self.token(authorization).map(settings.readOnlyTokens.contains) ?? false
             var changing: [String: Any] = ["read_only": readOnly]
-            if let version = settings.hostServiceVersion { changing["host_service_version"] = version }
+            changing["host_service_version"] = settings.hostServiceVersion ?? Self.currentVersion
             if let hostID = settings.hostID { changing["host_id"] = hostID }
             if let home = settings.homeDirectory { changing["home_directory"] = home }
             return [.text(Self.example("server.welcome.json", requestID: requestID, changing: changing))]
@@ -458,8 +461,10 @@ final class FakeHostService: Sendable {
             object["request_id"] = requestID
             return [.text(Self.json(object))]
         case "usage.codex", "usage.claude", "usage.antigravity", "antigravity_usage.status", "antigravity_usage.install", "antigravity_usage.remove", "usage.session_context", "claude_usage.status", "claude_usage.install",
-            "claude_usage.remove", "directory.list", "slash.list":
-            if ["claude_usage.install", "claude_usage.remove", "antigravity_usage.install", "antigravity_usage.remove"].contains(type),
+            "claude_usage.remove", "directory.list", "slash.list", "journal.status", "journal.set_retention", "journal.clear",
+            "claude_hooks.status", "claude_hooks.remove":
+            if ["claude_usage.install", "claude_usage.remove", "antigravity_usage.install", "antigravity_usage.remove", "journal.set_retention",
+                "journal.clear", "claude_hooks.remove"].contains(type),
                let token = Self.token(authorization), settings.readOnlyTokens.contains(token) {
                 return [.text(Self.error(requestID, "read_only_device"))]
             }

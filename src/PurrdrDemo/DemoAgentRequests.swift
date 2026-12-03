@@ -1,0 +1,146 @@
+import Foundation
+import PurrdrCore
+
+/// Demo 主機的 Agent 請求(#807、#762):權限請求與三個提問情境,走主機服務協定的 `agent_requests`。
+///
+/// - weather-app(`w2:p1`)一開始就有一個 Bash 權限請求。
+/// - 在 ledger(`w1:p1`)送出觸發語:「ask one」→ 單題單選;「ask many」→ 多題、含多選與帶預覽的選項;
+///   「ask race」→ 單題,送出時已被電腦先答(`answered_elsewhere` 與實際答案)。
+/// 範例文字是自己寫的;狀態只在記憶體。
+actor DemoAgentRequests {
+    /// 推給訂閱者的變化。
+    enum Event: Sendable, Equatable {
+        case opened(HostServiceProtocol.AgentRequest)
+        case closed(id: String, outcome: HostServiceProtocol.AgentRequestOutcome)
+    }
+
+    /// 回答提問的結果;識別碼不認得或已結束是 `nil`。
+    struct QuestionReply: Sendable, Equatable {
+        var outcome: HostServiceProtocol.QuestionOutcome
+        var actualAnswers: [HostServiceProtocol.QuestionActualAnswer]?
+    }
+
+    private struct Entry {
+        var request: HostServiceProtocol.AgentRequest
+        var isRace: Bool
+    }
+
+    static let permissionRequestID = "demo-permission-bash"
+    private static let sessionID = "d3m0d3m0-0000-4000-8000-000000000001"
+
+    private var entries: [Entry] = []
+    private var subscribers: [UUID: AsyncStream<Event>.Continuation] = [:]
+    private var openedCount = 0
+
+    init() {
+        entries = [Entry(request: Self.bashPermission(), isRace: false)]
+    }
+
+    /// 目前還在等的請求。
+    func pending() -> [HostServiceProtocol.AgentRequest] {
+        entries.map(\.request)
+    }
+
+    /// 訂閱變化;不再讀時呼叫 `unsubscribe`。
+    func subscribe() -> (id: UUID, events: AsyncStream<Event>) {
+        let id = UUID()
+        let (stream, continuation) = AsyncStream<Event>.makeStream()
+        subscribers[id] = continuation
+        return (id, stream)
+    }
+
+    func unsubscribe(_ id: UUID) {
+        subscribers.removeValue(forKey: id)?.finish()
+    }
+
+    /// 送出的 prompt 是觸發語就開一個提問;回傳是否開了。
+    @discardableResult
+    func openScenario(text: String, paneID: String) -> Bool {
+        let trigger = text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let content: HostServiceProtocol.QuestionContent
+        switch trigger {
+        case "ask one": content = Self.singleQuestion
+        case "ask many": content = Self.manyQuestions
+        case "ask race": content = Self.raceQuestion
+        default: return false
+        }
+        openedCount += 1
+        let request = HostServiceProtocol.AgentRequest(
+            agentRequestId: "demo-question-\(openedCount)", kind: .question, paneId: paneID, sessionId: Self.sessionID,
+            openedAt: Int(Date().timeIntervalSince1970), question: content)
+        entries.append(Entry(request: request, isRace: trigger == "ask race"))
+        broadcast(.opened(request))
+        return true
+    }
+
+    /// 回答權限請求;回傳它所在的 Pane,識別碼不認得(或不是權限請求)是 `nil`。
+    func answerPermission(id: String) -> String? {
+        guard let index = entries.firstIndex(where: { $0.request.agentRequestId == id && $0.request.kind == .permission }) else { return nil }
+        let paneID = entries[index].request.paneId
+        entries.remove(at: index)
+        broadcast(.closed(id: id, outcome: .answered))
+        return paneID
+    }
+
+    func answerQuestion(id: String, action: HostServiceProtocol.QuestionAction) -> QuestionReply? {
+        guard let index = entries.firstIndex(where: { $0.request.agentRequestId == id && $0.request.kind == .question }) else { return nil }
+        let entry = entries.remove(at: index)
+        guard entry.isRace, action == .answer else {
+            broadcast(.closed(id: id, outcome: .answered))
+            return QuestionReply(outcome: .adopted, actualAnswers: nil)
+        }
+        let actual = (entry.request.question?.questions ?? []).map {
+            HostServiceProtocol.QuestionActualAnswer(question: $0.question, answer: Self.raceActualAnswer)
+        }
+        broadcast(.closed(id: id, outcome: .answeredOnTerminal))
+        return QuestionReply(outcome: .answeredElsewhere, actualAnswers: actual)
+    }
+
+    private func broadcast(_ event: Event) {
+        for continuation in subscribers.values { continuation.yield(event) }
+    }
+
+    // MARK: - 範例內容
+
+    private static let raceActualAnswer = "Clear it"
+
+    private static func bashPermission() -> HostServiceProtocol.AgentRequest {
+        HostServiceProtocol.AgentRequest(
+            agentRequestId: permissionRequestID, kind: .permission, paneId: "w2:p1", sessionId: sessionID, openedAt: 1_796_169_600,
+            permission: .init(toolName: "Bash", toolInputJson: #"{"command":"swift test --filter ForecastTests"}"#, options: []))
+    }
+
+    private static let singleQuestion = HostServiceProtocol.QuestionContent(questions: [
+        .init(
+            question: "Which chart style should the monthly report use?", header: "Chart",
+            options: [
+                .init(label: "Bar", description: "Easy to compare months side by side."),
+                .init(label: "Line", description: "Shows the trend across the whole year."),
+                .init(label: "Pie", description: "Only useful for a single month’s split."),
+            ],
+            multiSelect: false)
+    ])
+
+    private static let manyQuestions = HostServiceProtocol.QuestionContent(questions: [
+        .init(
+            question: "Which color should the chart use?", header: "Color",
+            options: [.init(label: "Blue"), .init(label: "Green"), .init(label: "Orange")], multiSelect: false),
+        .init(
+            question: "Which export formats should be generated?", header: "Export",
+            options: [
+                .init(label: "CSV", description: "One row per transaction.", preview: "date,memo,amount\n2026-11-01,Rent,-1200.00"),
+                .init(label: "PDF", description: "A printable monthly statement."),
+                .init(label: "JSON", description: "For other tools.", preview: "{\n  \"date\": \"2026-11-01\",\n  \"amount\": -1200.00\n}"),
+            ],
+            multiSelect: true),
+        .init(
+            question: "How large should the chart be?", header: "Size",
+            options: [.init(label: "Small"), .init(label: "Medium"), .init(label: "Large")], multiSelect: false),
+    ])
+
+    private static let raceQuestion = HostServiceProtocol.QuestionContent(questions: [
+        .init(
+            question: "Keep the old forecast cache?", header: "Cache",
+            options: [.init(label: "Keep it"), .init(label: raceActualAnswer)], multiSelect: false)
+    ])
+}

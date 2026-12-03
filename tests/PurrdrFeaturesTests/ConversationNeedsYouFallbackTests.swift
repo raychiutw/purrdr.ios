@@ -5,7 +5,7 @@ import PurrdrTestSupport
 import Testing
 
 /// 診斷用:回答「需要你」之後卡片退回通用鈕(「Agent 正在等你。」＋確認／選 1／選 2／取消)的情形。
-/// 紅燈 = 目前行為(答完、herdr 狀態還是 blocked 但畫面已不是選單時，通用鈕冒出來)。
+/// 用權限選單(`claude-bash`):提問形狀的選單已不送按鍵(#807),按鍵作答只剩權限、信任、Codex 與 Antigravity。
 @MainActor
 @Suite("回答需要你後的通用鈕")
 struct ConversationNeedsYouFallbackTests {
@@ -16,7 +16,7 @@ struct ConversationNeedsYouFallbackTests {
     @Test("答完後狀態還是 blocked、畫面不是選單：不顯示通用鈕")
     func staleBlockedAfterAnswerDoesNotShowGenericButtons() async throws {
         let setup = try A.setup()
-        await A.expectPoll(setup, screen: "claude-ask-question")
+        await A.expectPoll(setup, screen: "claude-bash")
         await setup.model.poll()
         await setup.host.bridge.expect(A.bridge, reply: PromptReplies.keysAccepted)
         await setup.model.answer(.option(try #require(setup.model.prompt?.options.first)))
@@ -33,7 +33,7 @@ struct ConversationNeedsYouFallbackTests {
     @Test("送出進行中、輪詢讀到非選單畫面(狀態仍 blocked):卡片維持原題目，不切成通用鈕")
     func redrawDuringSendKeepsParsedPrompt() async throws {
         let setup = try A.setup()
-        await A.expectPoll(setup, screen: "claude-ask-question")
+        await A.expectPoll(setup, screen: "claude-bash")
         await setup.model.poll()
         let original = try #require(setup.model.prompt)
         await setup.host.bridge.expect(A.bridge, reply: PromptReplies.silent)  // send_keys 還沒回應
@@ -55,15 +55,15 @@ struct ConversationNeedsYouFallbackTests {
     @Test("答完後離線、重新連線、同一題畫面重現：回答的按鍵只送一次")
     func answerKeysSentOnceAcrossReconnect() async throws {
         let setup = try A.setup()
-        await A.expectPoll(setup, screen: "claude-ask-question")
+        await A.expectPoll(setup, screen: "claude-bash")
         await setup.model.poll()
         await setup.host.bridge.expect(A.bridge, reply: PromptReplies.keysAccepted)
         await setup.model.answer(.option(try #require(setup.model.prompt?.options.first)))
 
         await setup.model.poll()  // 沒有預期的回應 = 讀不到主機(離線)
-        await A.expectPoll(setup, screen: "claude-ask-question")
+        await A.expectPoll(setup, screen: "claude-bash")
         await setup.model.poll()
-        await A.expectPoll(setup, screen: "claude-ask-question")
+        await A.expectPoll(setup, screen: "claude-bash")
         await setup.model.poll()
 
         #expect(await A.keyRequests(setup) == [A.keys(["1"])])
@@ -73,7 +73,7 @@ struct ConversationNeedsYouFallbackTests {
     @Test("答完後狀態還是 blocked、之後讀不到畫面(離線)：期限內不顯示通用鈕")
     func staleBlockedThenOfflineDoesNotShowGenericButtons() async throws {
         let setup = try A.setup()
-        await A.expectPoll(setup, screen: "claude-ask-question")
+        await A.expectPoll(setup, screen: "claude-bash")
         await setup.model.poll()
         await setup.host.bridge.expect(A.bridge, reply: PromptReplies.keysAccepted)
         await setup.model.answer(.option(try #require(setup.model.prompt?.options.first)))
@@ -90,7 +90,7 @@ struct ConversationNeedsYouFallbackTests {
     @Test("送出進行中、畫面出現新題目：換成新題目")
     func newQuestionDuringSendReplacesCard() async throws {
         let setup = try A.setup()
-        await A.expectPoll(setup, screen: "claude-ask-question")
+        await A.expectPoll(setup, screen: "claude-bash")
         await setup.model.poll()
         let original = try #require(setup.model.prompt)
         await setup.host.bridge.expect(A.bridge, reply: PromptReplies.silent)

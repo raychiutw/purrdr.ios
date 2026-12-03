@@ -1,0 +1,152 @@
+import Foundation
+import PurrdrCore
+import Testing
+
+/// Agent 請求卡的狀態(#762):誰先答、逾時退回畫面、唯讀與離線不能答、只看能力不看 Agent 種類。
+@Suite("Agent 請求看板")
+struct AgentRequestBoardTests {
+    static func permission(_ id: String, pane: String = "w1:p6") -> HostServiceProtocol.AgentRequest {
+        HostServiceProtocol.AgentRequest(
+            agentRequestId: id, kind: .permission, paneId: pane, sessionId: "s", openedAt: 1,
+            permission: .init(toolName: "Bash", toolInputJson: "{}", options: []))
+    }
+
+    @Test("推來新請求:那個 Pane 出現等待中的卡")
+    func openedShowsAwaitingCard() {
+        var board = AgentRequestBoard()
+
+        board.apply(.opened(Self.permission("a", pane: "w1:p6")))
+
+        let card = board.card(forPane: "w1:p6")
+        #expect(card?.id == "a")
+        #expect(card?.isAwaiting == true)
+        #expect(board.card(forPane: "w1:p7") == nil)
+    }
+
+    @Test("訂閱當下的待答清單取代舊的;不在清單裡的等待中卡片視為已結束")
+    func snapshotReplacesPending() {
+        var board = AgentRequestBoard()
+        board.apply(.opened(Self.permission("old")))
+
+        board.apply(.snapshot([Self.permission("new", pane: "w2:p1")]))
+
+        #expect(board.card(forPane: "w2:p1")?.isAwaiting == true)
+        #expect(board.cards.first { $0.id == "old" }?.resolution == .gone)
+    }
+
+    @Test("被 TUI 先答:同一張卡更新成已在電腦上回答,不再等待", arguments: [
+        (HostServiceProtocol.AgentRequestOutcome.answeredOnTerminal, AgentRequestResolution.answeredOnTerminal),
+        (.answered, .answered),
+    ])
+    func closedUpdatesTheSameCard(outcome: HostServiceProtocol.AgentRequestOutcome, expected: AgentRequestResolution) {
+        var board = AgentRequestBoard()
+        board.apply(.opened(Self.permission("a")))
+
+        board.apply(.closed(id: "a", outcome: outcome))
+
+        #expect(board.cards.count == 1)
+        #expect(board.card(forPane: "w1:p6")?.id == "a")
+        #expect(board.card(forPane: "w1:p6")?.resolution == expected)
+        #expect(board.card(forPane: "w1:p6")?.isAwaiting == false)
+    }
+
+    @Test("逾時、Agent 不再等、無法確認:退回看畫面;已回答的不退回", arguments: [
+        (HostServiceProtocol.AgentRequestOutcome.timedOut, true),
+        (.gone, true),
+        (.unconfirmed, true),
+        (.unrecognized, true),
+        (.answered, false),
+        (.answeredOnTerminal, false),
+    ])
+    func fallbackToScreen(outcome: HostServiceProtocol.AgentRequestOutcome, expected: Bool) {
+        var board = AgentRequestBoard()
+        board.apply(.opened(Self.permission("a")))
+
+        board.apply(.closed(id: "a", outcome: outcome))
+
+        #expect(board.card(forPane: "w1:p6")?.resolution?.fallsBackToScreen == expected)
+    }
+
+    @Test("卡片還在等時蓋掉畫面讀出的核准提示;結束後(逾時)讓畫面接手")
+    func screenPromptSuppressedOnlyWhileAwaiting() {
+        var board = AgentRequestBoard()
+        board.apply(.opened(Self.permission("a")))
+        #expect(board.suppressesScreenPrompt(paneID: "w1:p6"))
+        #expect(!board.suppressesScreenPrompt(paneID: "w1:p7"))
+
+        board.apply(.closed(id: "a", outcome: .timedOut))
+
+        #expect(!board.suppressesScreenPrompt(paneID: "w1:p6"))
+    }
+
+    @Test("不認得的請求結束通知忽略")
+    func closedUnknownIsIgnored() {
+        var board = AgentRequestBoard()
+        board.apply(.opened(Self.permission("a")))
+
+        board.apply(.closed(id: "zzz", outcome: .answeredOnTerminal))
+
+        #expect(board.card(forPane: "w1:p6")?.isAwaiting == true)
+    }
+
+    @Test("自己答了就標已回答;收掉後卡片不見")
+    func markAnsweredThenDismiss() {
+        var board = AgentRequestBoard()
+        board.apply(.opened(Self.permission("a")))
+
+        board.markAnswered("a")
+        #expect(board.card(forPane: "w1:p6")?.resolution == .answered)
+
+        board.dismiss("a")
+        #expect(board.card(forPane: "w1:p6") == nil)
+    }
+
+    @Test("同一個 Pane 有新請求時,卡片是最新那張")
+    func latestCardWinsPerPane() {
+        var board = AgentRequestBoard()
+        board.apply(.opened(Self.permission("a")))
+        board.apply(.closed(id: "a", outcome: .answered))
+        board.apply(.opened(Self.permission("b")))
+
+        #expect(board.card(forPane: "w1:p6")?.id == "b")
+    }
+
+    @Test("結束通知先到、請求還沒推來也不會留下幽靈卡")
+    func closedBeforeOpenedLeavesNothing() {
+        var board = AgentRequestBoard()
+
+        board.apply(.closed(id: "a", outcome: .gone))
+
+        #expect(board.cards.isEmpty)
+    }
+}
+
+/// 能不能答只看主機服務的能力、唯讀與連線,不看 Agent 種類(#762「畫面只看能力」)。
+@Suite("Agent 請求能不能答")
+struct AgentRequestAvailabilityTests {
+    @Test("有能力、可寫入、連得上:能答")
+    func canAnswer() {
+        #expect(AgentRequestAvailability.resolve(features: ["agent_requests"], isReadOnly: false, isOnline: true) == .canAnswer)
+    }
+
+    @Test("唯讀裝置不能答")
+    func readOnlyCannotAnswer() {
+        #expect(AgentRequestAvailability.resolve(features: ["agent_requests"], isReadOnly: true, isOnline: true) == .readOnly)
+    }
+
+    @Test("離線不能答(也不排隊)")
+    func offlineCannotAnswer() {
+        #expect(AgentRequestAvailability.resolve(features: ["agent_requests"], isReadOnly: false, isOnline: false) == .offline)
+    }
+
+    @Test("主機服務沒宣告 agent_requests:不支援", arguments: [nil, [], ["herdr_theme"]] as [[String]?])
+    func missingCapabilityIsUnsupported(features: [String]?) {
+        #expect(AgentRequestAvailability.resolve(features: features, isReadOnly: false, isOnline: true) == .unsupported)
+    }
+
+    @Test("離線與唯讀同時成立時先說離線;沒有能力時一律不支援")
+    func precedence() {
+        #expect(AgentRequestAvailability.resolve(features: ["agent_requests"], isReadOnly: true, isOnline: false) == .offline)
+        #expect(AgentRequestAvailability.resolve(features: nil, isReadOnly: true, isOnline: false) == .unsupported)
+    }
+}

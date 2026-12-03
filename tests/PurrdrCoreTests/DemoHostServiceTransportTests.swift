@@ -433,15 +433,14 @@ struct DemoHostServiceTransportTests {
         #expect(try await status(of: "w2:p1", on: connection) == .done)
     }
 
-    @Test("步驟 4:ask me 與 trust 觸發語開出提示畫面")
-    func askMeAndTrustShowPromptScreens() async throws {
+    @Test("步驟 4:trust 觸發語開出資料夾信任畫面;ask me 不再開逐鍵作答的提問(#807)")
+    func trustShowsPromptScreenAndAskMeDoesNot() async throws {
         let connection = makeConnection()
 
         _ = try await connection.sendPrompt(target: "w1:p1", text: "ask me", wait: nil, expecting: .none)
         let askScreen = try await connection.readPaneScreen(paneID: "w1:p1", lines: 40, format: .text)
-        try await connection.sendKeys(paneID: "w1:p1", keys: ["esc"], expecting: .none)
 
-        #expect(askScreen.contains("Which color should the chart use?"))
+        #expect(!askScreen.contains("Which color should the chart use?"))
     }
 
     @Test("步驟 4:/model 開出模型面板")

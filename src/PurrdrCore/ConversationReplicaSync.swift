@@ -24,8 +24,13 @@ public struct ConversationReplicaSync: Sendable {
     private let store: any ConversationReplicaStore
     private let scope: String
     private let hostId: String
+    private let now: @Sendable () -> Date
 
-    public init(reader: any JournalReading, store: any ConversationReplicaStore, scope: String, hostId: String) {
+    public init(
+        reader: any JournalReading, store: any ConversationReplicaStore, scope: String, hostId: String,
+        now: @escaping @Sendable () -> Date = Date.init
+    ) {
+        self.now = now
         self.reader = reader
         self.store = store
         self.scope = scope
@@ -42,7 +47,8 @@ public struct ConversationReplicaSync: Sendable {
         while true {
             let result = try await reader.readJournal(path: path, position: replica?.position)
             switch ConversationReplica.merge(replica, with: result, connectedHostId: hostId) {
-            case .updated(let merged, _):
+            case .updated(var merged, _):
+                merged.markUpdated(at: now())
                 replica = merged
                 store.save(merged, scope: scope, chatKey: chatKey)
                 if !result.more { return merged }

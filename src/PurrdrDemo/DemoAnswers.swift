@@ -4,23 +4,18 @@ import PurrdrCore
 /// Demo 主機的「需要你」情境(行為規格 F21):各 pane 畫面上的提示、收到按鍵後的變化。
 ///
 /// - weather-app(`w2:p1`)一開始就卡在 Bash 權限提示;依 Claude 的規則只送數字(1–3)就回答掉，變成完成。
-/// - 在 ledger(`w1:p1`)輸入觸發語:「ask me」→ 兩題 AskUserQuestion(逐題數字作答)再到檢閱畫面;
-///   最後的「Type something.」照真的 Claude(#120):它的數字只把那一列變成行內文字輸入，之後的按鍵(含數字)與
-///   `pane.send_text` 都變成那一列的文字(畫面「4. <文字>」),有文字時 Enter 才算回答;Esc 離開文字輸入。
-///   「trust」→ 資料夾信任(狀態仍是完成，prompt 被 `agent_input_pending` 拒絕;游標起在「No, exit」)。
+/// - 在 ledger(`w1:p1`)輸入觸發語:「trust」→ 資料夾信任(狀態仍是完成，prompt 被 `agent_input_pending` 拒絕;游標起在「No, exit」)。
 /// - ledger 送出 `/model`:畫面開出模型面板(herdr 狀態仍是完成);方向鍵移動游標、←/→ 調整 effort、
 ///   Enter／`s` 選定游標列、Esc 關閉(#45)。數字不算(真的 Claude 會直接存成預設)。
 /// - 送出 `/effort`:effort 滑桿面板(low…max);←/→ 移動層級、Enter 確認(下次開面板從確認的層級開始)、Esc 取消(#34)。
 /// - 工作中的 Codex(`w3:p1`)畫面上有正在寫的散文(即時預覽);收到 Esc 或 ctrl+c(停止、強制結束)就變完成(#44)。
 /// - ledger 完成時輸入列帶 Claude Code 的灰色建議提示詞(#123,含 ANSI 的畫面才看得出 dim);每送出一個 prompt 換下一句，
 ///   用完就沒有建議。開面板的 slash 指令不算。
+/// 提問(AskUserQuestion)不再有逐鍵作答的畫面,改走主機服務的 `agent_requests`(見 `DemoAgentRequests`,#807)。
 /// 錯的按鍵(例如 Claude 的數字加 Enter)不算回答，方便看出規則錯了。範例文字是自己寫的。
 struct DemoAnswers {
     enum Stage: Equatable {
         case bashPermission
-        case askColor
-        case askSize
-        case askReview
         case trust
     }
 
@@ -33,10 +28,6 @@ struct DemoAnswers {
     private var efforts: [String: Int] = [:]
     /// 每個 pane 的 Ultracode 開關(`/effort` 面板確認後保留,#384)。
     private var ultracodes: [String: Bool] = [:]
-    /// 在「Type something.」那一列打字中的 pane → 已打的文字。
-    private(set) var typing: [String: String] = [:]
-    /// AskUserQuestion 每題的選項數(「Type something.」排在它們後面)。
-    private static let askOptionCount = 3
 
     /// 建議提示詞(#123):依序出現的句子(pane → 句子)。
     static let suggestions: [String: [String]] = [
@@ -84,7 +75,6 @@ struct DemoAnswers {
     @discardableResult
     mutating func receivedPrompt(_ text: String, paneID: String) -> Bool {
         switch text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-        case "ask me": stages[paneID] = .askColor
         case "trust": stages[paneID] = .trust
         case "/model":
             let current = models[paneID] ?? 1
@@ -166,20 +156,8 @@ struct DemoAnswers {
             break
         }
         guard let stage = stages[paneID] else { return }
-        if typing[paneID] != nil {
-            typeKeys(keys, paneID: paneID, stage: stage)
-            return
-        }
         switch (stage, keys) {
-        case (.askColor, [String(Self.askOptionCount + 1)]), (.askSize, [String(Self.askOptionCount + 1)]):
-            typing[paneID] = ""
         case (.bashPermission, ["1"]), (.bashPermission, ["2"]), (.bashPermission, ["3"]):
-            stages[paneID] = nil
-        case (.askColor, let keys) where keys.count == 1 && ["1", "2", "3"].contains(keys[0]):
-            stages[paneID] = .askSize
-        case (.askSize, let keys) where keys.count == 1 && ["1", "2", "3"].contains(keys[0]):
-            stages[paneID] = .askReview
-        case (.askReview, ["1"]), (.askReview, ["2"]):
             stages[paneID] = nil
         case (.trust, ["down", "enter"]), (.trust, ["enter"]):
             // 「No, exit」在 Demo 不真的結束 agent,一樣回到原狀。
@@ -189,43 +167,10 @@ struct DemoAnswers {
         }
     }
 
-    /// 收到 `pane.send_text`:只有在「Type something.」打字中才進到那一列(否則 Demo 不理會)。
-    mutating func receivedText(_ text: String, paneID: String) {
-        guard let typed = typing[paneID] else { return }
-        typing[paneID] = typed + text
-    }
-
-    /// 打字中的按鍵：Enter 在有文字時回答並進下一題，Esc 離開文字輸入，backspace 刪一個字，其他鍵(數字)變成文字。
-    private mutating func typeKeys(_ keys: [String], paneID: String, stage: Stage) {
-        for key in keys {
-            let typed = typing[paneID] ?? ""
-            switch key {
-            case "enter":
-                guard !typed.isEmpty else { continue }
-                typing[paneID] = nil
-                stages[paneID] = stage == .askColor ? .askSize : .askReview
-                return
-            case "esc":
-                typing[paneID] = nil
-                return
-            case "backspace":
-                typing[paneID] = String(typed.dropLast())
-            default:
-                if key.count == 1 { typing[paneID] = typed + key }
-            }
-        }
-    }
-
     /// `pane.read` 的畫面文字。`ansi`:建議提示詞以 SGR 2(dim)包住(同真實 Claude Code 的錄製)。
     func screen(for paneID: String, ansi: Bool = false) -> String {
         switch stages[paneID] {
         case .bashPermission: Self.bashPermission
-        case .askColor: Self.ask(header: "☐ Color  ☐ Size", question: "Which color should the chart use?",
-                                 options: ["Teal\n     Matches the app icon", "Amber\n     Easy to spot at a glance", "Slate"],
-                                 typing: typing[paneID])
-        case .askSize: Self.ask(header: "☒ Color  ☐ Size", question: "How large should the chart be?",
-                                options: ["Small", "Medium", "Large"], typing: typing[paneID])
-        case .askReview: Self.review
         case .trust: Self.trust
         case nil:
             if let panel = panels[paneID] { panel.screen }
@@ -249,47 +194,6 @@ struct DemoAnswers {
          ❯ 1. Yes
            2. Yes, and don't ask again for swift test commands in /Users/demo/weather-app
            3. No, and tell Claude what to do differently (esc)
-
-        """
-
-    /// `typing`:在「Type something.」那一列打字中(游標移到那一列;還沒打字時照樣顯示「Type something.」)。
-    private static func ask(header: String, question: String, options: [String], typing: String?) -> String {
-        let rows = options.enumerated().map { index, option in
-            (index == 0 && typing == nil ? "❯ " : "  ") + "\(index + 1). \(option)"
-        }
-        let entry = typing.map { $0.isEmpty ? "Type something." : $0 } ?? "Type something."
-        let hint = typing == nil
-            ? "Enter to select · Tab/Arrow keys to navigate · Esc to cancel"
-            : "Enter to select · Tab/Arrow keys to navigate · ctrl+g to edit · Esc to cancel"
-        return """
-            \(separator)
-             ←  \(header)  ✔ Submit  →
-
-            \(question)
-
-            \(rows.joined(separator: "\n"))
-            \(typing == nil ? "  " : "❯ ")\(options.count + 1). \(entry)
-
-            \(hint)
-
-            """
-    }
-
-    private static let review = """
-        \(separator)
-         ←  ☒ Color  ☒ Size  ✔ Submit  →
-
-        Review your answers
-
-         ● Which color should the chart use?
-           → Amber
-         ● How large should the chart be?
-           → Small
-
-        Ready to submit your answers?
-
-        ❯ 1. Submit answers
-          2. Cancel
 
         """
 

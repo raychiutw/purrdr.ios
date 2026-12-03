@@ -533,6 +533,21 @@ public final class HostsModel {
         return connections.https.connection(for: host)
     }
 
+    /// 這台舊主機要不要自動跳出更新詢問(#779):只問一次,之後使用者從主機首頁自行再開。
+    public func shouldAutoPromptHostServiceUpgrade(for id: UUID, needsUpgrade: Bool) -> Bool {
+        hostServiceUpdates.upgradePrompts.shouldAutoPrompt(host: id, needsUpgrade: needsUpgrade)
+    }
+
+    /// 記下這台主機已問過更新(不論使用者怎麼回答)。
+    public func markHostServiceUpgradePrompted(_ id: UUID) {
+        hostServiceUpdates.upgradePrompts.markPrompted(id)
+    }
+
+    /// 這台主機目前正在工作的 Agent 數(用已讀到的列表,不多送請求);更新前同意畫面先告知。
+    public func workingAgentCount(on id: UUID) -> Int {
+        HostServiceUpgradeNotice.workingAgentCount(in: member(for: .host(id)).list.snapshot?.agents ?? [])
+    }
+
     /// 不再提示這台主機更新到目前提示的版本(有更新的 Release 時再提示)。
     public func dismissHostServiceUpdate(for id: UUID) {
         guard let offered = hostServiceUpdate(for: id) else { return }
@@ -777,6 +792,7 @@ public final class HostsModel {
         try? FileManager.default.removeItem(at: AgentFileLoads.defaultDownloadDirectory.appending(path: id.uuidString, directoryHint: .isDirectory))
         hostStates[id] = nil
         hostServiceUpdates.store.setDismissedVersion(nil, for: id)
+        hostServiceUpdates.upgradePrompts.forget(id)
         if selection == .host(id) { select(validSelection(nil)) } else { rebuildMembers() }
         await conversationCache.removeAll(chatKeyPrefix: HostScopedConversationCache.prefix(scope: HostSelection.host(id).storedValue))
         replicaStore.removeAll(scope: HostSelection.host(id).storedValue)
@@ -1069,7 +1085,7 @@ public final class HostsModel {
         guard usesHostService(configuration), let installed = hostState.hostServiceVersion, !hostState.supports(.pushPlugin)
         else { return .supported }
         return .needsHostService(
-            version: HostServiceFeature.pushPlugin.minimumVersion.description, update: HostServiceUpdates.commands(installed: installed))
+            version: HostServiceRequirement.minimumVersion.description, update: HostServiceUpdates.commands(installed: installed))
     }
 
     private func hostServiceVersion(of host: HostSelection) -> HostServiceVersion? {
@@ -1240,10 +1256,10 @@ public struct HostPush: Identifiable {
 
     public var id: HostSelection { host }
 
-    /// 這台主機能不能送測試通知:HTTPS 主機要主機服務 0.11.0 以上(版本還不知道就先不提供)。
+    /// 這台主機能不能送測試通知:HTTPS 主機要主機服務夠新(版本還不知道就先不提供)。
     public var supportsTestNotification: Bool {
         guard installsViaHostService else { return true }
-        return hostServiceVersion.map { $0 >= HostServiceFeature.pushTest.minimumVersion } ?? false
+        return hostServiceVersion.map { $0 >= HostServiceRequirement.minimumVersion } ?? false
     }
 }
 
