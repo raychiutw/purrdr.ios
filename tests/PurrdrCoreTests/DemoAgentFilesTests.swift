@@ -9,10 +9,8 @@ import Testing
 @Suite("Demo 主機的檔案卡片")
 struct DemoAgentFilesTests {
     static func ledgerItems(_ host: DemoHost) async throws -> [ConversationItem] {
-        let reader = TranscriptReader(channel: host)
-        let file = try await reader.locate(sessionID: "d3m0d3m0-0000-4000-8000-000000000001", cwd: "/Users/demo/ledger")
-        let chunk = try await reader.window(path: file.path, endingAt: file.size, lines: 300)
-        return Conversation.items(from: chunk.lines.flatMap(ClaudeTranscriptParser.messages(in:)))
+        let demo = DemoConversationReader(host: host)
+        return Conversation.items(from: try await demo.messages(sessionID: "d3m0d3m0-0000-4000-8000-000000000001", cwd: "/Users/demo/ledger"))
     }
 
     static func ledgerCards() async throws -> [AgentFileCard] {

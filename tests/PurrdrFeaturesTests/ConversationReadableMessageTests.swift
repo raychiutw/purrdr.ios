@@ -136,7 +136,7 @@ struct ConversationReadableMessageTests {
     @Test("快取尾端沒有可讀訊息:視為沒有可用快取,不還原只有工具步驟的畫面")
     func toolOnlyCacheIsNotRestored() async throws {
         let cache = InMemoryConversationCache()
-        let messages = (0..<5).flatMap { W.toolPair($0) }.flatMap(ClaudeTranscriptParser.messages(in:))
+        let messages = (0..<5).flatMap { W.toolPair($0) }.flatMap(HostSideClaudeTranscript.messages(in:))
         #expect(!messages.isEmpty)
         await cache.save(
             CachedConversation(sessionID: W.sessionID, messages: messages, metadata: TranscriptMetadata(), path: W.path, cursor: 100, windowStart: 0),
@@ -152,7 +152,7 @@ struct ConversationReadableMessageTests {
     @Test("快取有可讀訊息:照常還原")
     func readableCacheIsRestored() async throws {
         let cache = InMemoryConversationCache()
-        let messages = Array(Self.fixture[0..<28]).flatMap(ClaudeTranscriptParser.messages(in:))
+        let messages = Array(Self.fixture[0..<28]).flatMap(HostSideClaudeTranscript.messages(in:))
         await cache.save(
             CachedConversation(sessionID: W.sessionID, messages: messages, metadata: TranscriptMetadata(), path: W.path, cursor: 100, windowStart: 0),
             chatKey: W.paneID)

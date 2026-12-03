@@ -77,7 +77,7 @@ public enum BlockedPromptParser {
 
     /// 依畫面方言解析(提示解析是純讀取,不受驗證狀態管制;回答按鍵由輸入組的驗證管制)。
     public static func parse(screen: String, dialect: ScreenDialect) -> BlockedPrompt? {
-        let lines = ClaudeTranscriptParser.stripANSI(screen)
+        let lines = ANSIText.strip(screen)
             .split(separator: "\n", omittingEmptySubsequences: false)
             .map { String($0).replacingOccurrences(of: "\r", with: "").replacingOccurrences(of: "\t", with: "    ") }
             .map { $0.trimmingTrailingWhitespace() }

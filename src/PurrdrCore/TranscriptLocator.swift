@@ -117,7 +117,7 @@ public struct TranscriptLocator: Sendable, Hashable {
     /// Pi／OMP 讀前檢查 header(§4.5):檔案前兩行中，第一行可能是 OMP 的 `title`,接著必須是
     /// `{"type":"session","id":"<非空>"}`;`expectedID` 不是 `nil` 時必須相等。
     package static func piJournalHeaderMatches(_ lines: [String], expectedID: String?) -> Bool {
-        var objects = lines.prefix(2).compactMap(ClaudeTranscriptParser.jsonObject)
+        var objects = lines.prefix(2).compactMap(TranscriptJSON.object)
         if objects.first?["type"] as? String == "title" { objects.removeFirst() }
         guard let header = objects.first, header["type"] as? String == "session",
               let id = header["id"] as? String, !id.isEmpty else { return false }
@@ -126,7 +126,7 @@ public struct TranscriptLocator: Sendable, Hashable {
 
     /// Codex 檔案第一行必須是 `{"type":"session_meta","payload":{"id":"<id>",…}}`(§4.2 驗證)。
     package static func codexHeaderMatches(_ line: String, expectedID: String) -> Bool {
-        guard let object = ClaudeTranscriptParser.jsonObject(line), object["type"] as? String == "session_meta",
+        guard let object = TranscriptJSON.object(line), object["type"] as? String == "session_meta",
               let payload = object["payload"] as? [String: Any] else { return false }
         return payload["id"] as? String == expectedID
     }

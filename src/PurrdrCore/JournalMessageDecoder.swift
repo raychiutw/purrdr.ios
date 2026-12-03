@@ -8,7 +8,7 @@ public enum JournalMessageDecoder {
               let id = object["id"] as? String, !id.isEmpty,
               let roleName = object["role"] as? String, let role = TranscriptMessage.Role(rawValue: roleName)
         else { return nil }
-        let date = (object["date"] as? String).flatMap(ClaudeTranscriptParser.parseDate)
+        let date = (object["date"] as? String).flatMap(TranscriptJSON.date)
         let parts = (object["parts"] as? [[String: Any]] ?? []).map(part(from:))
         return TranscriptMessage(id: id, role: role, date: date, isSidechain: object["isSidechain"] as? Bool ?? false, parts: parts)
     }

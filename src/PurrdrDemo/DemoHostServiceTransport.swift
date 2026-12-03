@@ -137,14 +137,14 @@ actor DemoHostServiceSession: WebSocketSession {
         case .transcriptLocate(let request):
             await locate(request)
         case .transcriptWindow(let request):
-            await window(request)
+            rejectRawTranscript(request.requestId)
         case .transcriptFollow(let request):
-            await follow(request)
+            rejectRawTranscript(request.requestId)
         case .transcriptUnfollow(let request):
             transcriptFollows.removeValue(forKey: request.streamId)?.cancel()
             reply(.transcriptUnfollowResult(.init(requestId: request.requestId)))
         case .transcriptPreviews(let request):
-            await previews(request)
+            rejectRawTranscript(request.requestId)
         case .conversationOpen(let request):
             await conversationOpen(request)
         case .conversationOlder(let request):
@@ -163,7 +163,7 @@ actor DemoHostServiceSession: WebSocketSession {
         case .transcriptWorkflowRun(let request):
             await workflow(request)
         case .transcriptDelegation(let request):
-            await delegation(request)
+            rejectRawTranscript(request.requestId)
         case .paneTerminalOpen(let request):
             await openTerminal(request)
         case .paneTerminalInput(let request):
@@ -395,133 +395,26 @@ actor DemoHostServiceSession: WebSocketSession {
 
     // MARK: - 對話紀錄
 
-    private func lines(ofPath path: String, in sessions: [DemoTranscripts.Session]) -> [String]? {
-        if let session = sessions.first(where: { $0.path == path }) { return session.lines }
-        return DemoTranscripts.sideFiles.first { $0.path == path }?.lines
+    /// 路徑對應的訊息:示範對話或唯讀的附屬對話(subagent、workflow 的 agent)。
+    private func messages(ofPath path: String, in sessions: [DemoTranscripts.Session]) -> [TranscriptMessage]? {
+        if let session = sessions.first(where: { $0.path == path }) { return session.messages }
+        return DemoTranscripts.sideFiles.first { $0.path == path }?.messages
     }
 
-    private static func byteCount(_ lines: some Sequence<String>) -> Int {
-        lines.reduce(0) { $0 + $1.utf8.count + 1 }
+    private func metadata(ofPath path: String, in sessions: [DemoTranscripts.Session]) -> TranscriptMetadata {
+        sessions.first { $0.path == path }?.metadata ?? TranscriptMetadata()
     }
 
-    private static func records(_ lines: some Sequence<String>) -> [HostServiceProtocol.TranscriptRecord] {
-        lines.map { .init(length: $0.utf8.count, text: $0) }
+    /// Demo 主機只扮演聊天通道(`conversation.*`):逐行讀對話紀錄的舊請求不再回應(ADR-0024)。
+    private func rejectRawTranscript(_ requestID: String) {
+        reply(.errorMessage(.init(requestId: requestID, code: .transcriptUnsupported, message: "demo host answers conversation.* only")))
     }
 
     private func locate(_ request: HostServiceProtocol.TranscriptLocate) async {
         do {
             let sessions = try await host.transcriptSessions(locating: request.session.value)
             guard let session = sessions.first(where: { $0.sessionID == request.session.value }) else { throw TranscriptReadError.absent }
-            reply(.transcriptLocateResult(.init(requestId: request.requestId, path: session.path, size: session.data.count)))
-        } catch {
-            await fail(request.requestId, error)
-        }
-    }
-
-    private func window(_ request: HostServiceProtocol.TranscriptWindow) async {
-        do {
-            let sessions = try await host.transcriptSessions()
-            guard let fileLines = lines(ofPath: request.path, in: sessions) else { throw TranscriptReadError.absent }
-            var prefixBytes = 0
-            var prefixCount = 0
-            for line in fileLines {
-                let size = line.utf8.count + 1
-                if prefixBytes + size > request.end { break }
-                prefixBytes += size
-                prefixCount += 1
-            }
-            var selected: [String] = []
-            var selectedBytes = 0
-            for line in fileLines.prefix(prefixCount).reversed() {
-                let size = line.utf8.count + 1
-                if selected.count >= request.lines { break }
-                if let maxBytes = request.maxBytes, maxBytes > 0, selectedBytes + size > maxBytes { break }
-                selected.insert(line, at: 0)
-                selectedBytes += size
-            }
-            reply(.transcriptWindowResult(.init(
-                requestId: request.requestId, start: prefixBytes - selectedBytes, end: prefixBytes, records: Self.records(selected))))
-        } catch {
-            await fail(request.requestId, error)
-        }
-    }
-
-    /// `cursor` 之後的完整行，累計不超過 `limit` bytes(第一行就超過時只有那一行)。游標不在行首回 `nil`。
-    private static func linesAfter(_ cursor: Int, in lines: [String], limit: Int) -> [String]? {
-        var offset = 0
-        var index = 0
-        while offset < cursor, index < lines.count {
-            offset += lines[index].utf8.count + 1
-            index += 1
-        }
-        guard offset == cursor else { return nil }
-        var taken: [String] = []
-        var total = 0
-        for line in lines[index...] {
-            total += line.utf8.count + 1
-            if total > limit, !taken.isEmpty { break }
-            taken.append(line)
-        }
-        return taken
-    }
-
-    private func follow(_ request: HostServiceProtocol.TranscriptFollow) async {
-        do {
-            let sessions = try await host.transcriptSessions()
-            guard let fileLines = lines(ofPath: request.path, in: sessions) else { throw TranscriptReadError.absent }
-            let size = Self.byteCount(fileLines)
-            guard let first = Self.linesAfter(request.from, in: fileLines, limit: request.limit) else {
-                return reply(.transcriptFollowResult(.init(
-                    requestId: request.requestId, streamId: request.streamId, size: size, start: request.from, records: [],
-                    ended: request.from > size ? .shrank : .replaced)))
-            }
-            reply(.transcriptFollowResult(.init(
-                requestId: request.requestId, streamId: request.streamId, size: size, start: request.from, records: Self.records(first))))
-            let sentEnd = request.from + Self.byteCount(first)
-            transcriptFollows[request.streamId]?.cancel()
-            transcriptFollows[request.streamId] = Task { [weak self] in
-                await self?.pushUpdates(streamID: request.streamId, path: request.path, from: sentEnd, limit: request.limit)
-            }
-        } catch {
-            await fail(request.requestId, error)
-        }
-    }
-
-    /// 追蹤中:檔案長出新的完整行就推送(`transcript.update`)。
-    private func pushUpdates(streamID: String, path: String, from start: Int, limit: Int) async {
-        var cursor = start
-        while !Task.isCancelled {
-            do {
-                let sessions = try await host.transcriptSessions()
-                guard let fileLines = lines(ofPath: path, in: sessions) else {
-                    return reply(.transcriptUpdate(.init(streamId: streamID, size: cursor, start: cursor, records: [], ended: .absent)))
-                }
-                let size = Self.byteCount(fileLines)
-                if size > cursor, let added = Self.linesAfter(cursor, in: fileLines, limit: limit), !added.isEmpty {
-                    reply(.transcriptUpdate(.init(streamId: streamID, size: size, start: cursor, records: Self.records(added))))
-                    cursor += Self.byteCount(added)
-                    continue
-                }
-                try await Task.sleep(for: Self.followInterval)
-            } catch {
-                await fail(nil, error)
-                return
-            }
-        }
-    }
-
-    private func previews(_ request: HostServiceProtocol.TranscriptPreviews) async {
-        do {
-            let sessions = try await host.transcriptSessions()
-            let previews = request.entries.compactMap { entry -> HostServiceProtocol.TranscriptPreview? in
-                guard let fileLines = lines(ofPath: entry.path, in: sessions) else { return nil }
-                let version = "demo:\(Self.byteCount(fileLines))"
-                if entry.knownVersion == version {
-                    return .init(key: entry.key, change: .unchanged, version: version, records: [])
-                }
-                return .init(key: entry.key, change: .whole, version: version, records: Self.records(fileLines))
-            }
-            reply(.transcriptPreviewsResult(.init(requestId: request.requestId, previews: previews)))
+            reply(.transcriptLocateResult(.init(requestId: request.requestId, path: session.path, size: session.messages.count)))
         } catch {
             await fail(request.requestId, error)
         }
@@ -531,12 +424,13 @@ actor DemoHostServiceSession: WebSocketSession {
     private func conversationOpen(_ request: HostServiceProtocol.ConversationOpen) async {
         do {
             let sessions = try await host.transcriptSessions()
-            guard let fileLines = lines(ofPath: request.path, in: sessions) else { throw TranscriptReadError.absent }
-            let page = DemoConversationWire.openPage(path: request.path, lines: fileLines, limit: request.limit, cursor: request.cursor)
+            guard let fileMessages = messages(ofPath: request.path, in: sessions) else { throw TranscriptReadError.absent }
+            let page = DemoConversationWire.openPage(
+                messages: fileMessages, metadata: metadata(ofPath: request.path, in: sessions), limit: request.limit, cursor: request.cursor)
             reply(.conversationOpenResult(.init(requestId: request.requestId, streamId: request.streamId, page: page)))
             transcriptFollows[request.streamId]?.cancel()
             transcriptFollows[request.streamId] = Task { [weak self] in
-                await self?.pushConversationUpdates(streamID: request.streamId, path: request.path, from: fileLines.count)
+                await self?.pushConversationUpdates(streamID: request.streamId, path: request.path, from: fileMessages.count)
             }
         } catch {
             await fail(request.requestId, error)
@@ -546,8 +440,8 @@ actor DemoHostServiceSession: WebSocketSession {
     private func conversationOlder(_ request: HostServiceProtocol.ConversationOlder) async {
         do {
             let sessions = try await host.transcriptSessions()
-            guard let fileLines = lines(ofPath: request.path, in: sessions) else { throw TranscriptReadError.absent }
-            guard let page = DemoConversationWire.olderPage(path: request.path, lines: fileLines, cursor: request.cursor, limit: request.limit) else {
+            guard let fileMessages = messages(ofPath: request.path, in: sessions) else { throw TranscriptReadError.absent }
+            guard let page = DemoConversationWire.olderPage(messages: fileMessages, cursor: request.cursor, limit: request.limit) else {
                 throw TranscriptReadError.changed
             }
             reply(.conversationOlderResult(.init(requestId: request.requestId, page: page)))
@@ -562,14 +456,15 @@ actor DemoHostServiceSession: WebSocketSession {
         while !Task.isCancelled {
             do {
                 let sessions = try await host.transcriptSessions()
-                guard let fileLines = lines(ofPath: path, in: sessions) else {
+                guard let fileMessages = messages(ofPath: path, in: sessions) else {
                     return reply(.conversationUpdate(.init(
                         streamId: streamID, page: .init(reset: false, messages: []), ended: .absent)))
                 }
-                if fileLines.count > sent {
-                    let page = DemoConversationWire.openPage(path: path, lines: fileLines, limit: 0, cursor: "demo:\(sent)")
+                if fileMessages.count > sent {
+                    let page = DemoConversationWire.openPage(
+                        messages: fileMessages, metadata: metadata(ofPath: path, in: sessions), limit: 0, cursor: "demo:\(sent)")
                     reply(.conversationUpdate(.init(streamId: streamID, page: page)))
-                    sent = fileLines.count
+                    sent = fileMessages.count
                     continue
                 }
                 try await Task.sleep(for: Self.followInterval)
@@ -584,8 +479,8 @@ actor DemoHostServiceSession: WebSocketSession {
         do {
             let sessions = try await host.transcriptSessions()
             let previews = request.entries.compactMap { entry -> HostServiceProtocol.ConversationPreview? in
-                lines(ofPath: entry.path, in: sessions).map {
-                    DemoConversationWire.preview(key: entry.key, path: entry.path, lines: $0, knownVersion: entry.knownVersion)
+                messages(ofPath: entry.path, in: sessions).map {
+                    DemoConversationWire.preview(key: entry.key, messages: $0, knownVersion: entry.knownVersion)
                 }
             }
             reply(.conversationPreviewsResult(.init(requestId: request.requestId, previews: previews)))
@@ -597,10 +492,10 @@ actor DemoHostServiceSession: WebSocketSession {
     private func conversationSubagent(_ request: HostServiceProtocol.ConversationSubagent) async {
         do {
             let sessions = try await host.transcriptSessions()
-            guard let parentLines = lines(ofPath: request.path, in: sessions) else { throw TranscriptReadError.absent }
-            let checksum = "demo:\(Self.byteCount(parentLines))"
+            guard let parentMessages = messages(ofPath: request.path, in: sessions) else { throw TranscriptReadError.absent }
+            let checksum = "demo:\(parentMessages.count)"
             let isDemoCall = request.path == DemoTranscripts.weather.path && request.callId == DemoTranscripts.subagentCall
-            let messages = request.knownChecksum == checksum ? nil : DemoConversationWire.delegationMessages(lines: parentLines)
+            let messages = request.knownChecksum == checksum ? nil : DemoConversationWire.delegationMessages(messages: parentMessages)
             let path = isDemoCall ? "\(DemoTranscripts.weatherFolder)/subagents/agent-\(DemoTranscripts.subagentID).jsonl" : nil
             reply(.conversationSubagentResult(.init(requestId: request.requestId, subagentPath: path, checksum: checksum, messages: messages)))
         } catch {
@@ -611,10 +506,10 @@ actor DemoHostServiceSession: WebSocketSession {
     private func conversationAway(_ request: HostServiceProtocol.ConversationAway) async {
         do {
             let sessions = try await host.transcriptSessions()
-            guard let fileLines = lines(ofPath: request.path, in: sessions), let since = ConversationTimestamp.date(from: request.since) else {
+            guard let fileMessages = messages(ofPath: request.path, in: sessions), let since = ConversationTimestamp.date(from: request.since) else {
                 throw TranscriptReadError.absent
             }
-            let away = DemoConversationWire.away(path: request.path, lines: fileLines, since: since, until: request.until.flatMap(ConversationTimestamp.date(from:)))
+            let away = DemoConversationWire.away(messages: fileMessages, since: since, until: request.until.flatMap(ConversationTimestamp.date(from:)))
             reply(.conversationAwayResult(.init(requestId: request.requestId, turns: away.turns, workMinutes: away.workMinutes)))
         } catch {
             await fail(request.requestId, error)
@@ -643,19 +538,6 @@ actor DemoHostServiceSession: WebSocketSession {
             let checksum = DemoTranscripts.workflowChecksum
             let run = request.knownChecksum == checksum ? nil : DemoTranscripts.workflowProgress
             reply(.transcriptWorkflowRunResult(.init(requestId: request.requestId, kind: .journal, checksum: checksum, run: run)))
-        } catch {
-            await fail(request.requestId, error)
-        }
-    }
-
-    private func delegation(_ request: HostServiceProtocol.TranscriptDelegation) async {
-        do {
-            let sessions = try await host.transcriptSessions()
-            guard let sideLines = DemoTranscripts.sideFiles.first(where: { $0.path == request.path })?.lines
-                ?? lines(ofPath: request.path, in: sessions) else { throw TranscriptReadError.absent }
-            let checksum = "demo:\(Self.byteCount(sideLines))"
-            let records = request.knownChecksum == checksum ? nil : Self.records(sideLines)
-            reply(.transcriptDelegationResult(.init(requestId: request.requestId, checksum: checksum, records: records)))
         } catch {
             await fail(request.requestId, error)
         }

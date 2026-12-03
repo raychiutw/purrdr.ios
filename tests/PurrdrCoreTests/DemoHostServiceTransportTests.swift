@@ -103,16 +103,21 @@ struct DemoHostServiceTransportTests {
     private let ledgerLocation = TranscriptLocation(
         locator: .claude, reference: .id("d3m0d3m0-0000-4000-8000-000000000001"), cwd: "/Users/demo/ledger")
 
-    @Test("定位 ledger 的對話紀錄後可讀最後幾行的視窗")
-    func locateAndReadWindow() async throws {
-        let connection = makeConnection()
+    @Test("定位 ledger 的對話後開啟,得到快照與游標;限量時有往前翻頁的游標")
+    func locateAndOpenConversation() async throws {
+        let demo = DemoConversationReader(host: DemoHost(sleep: { _ in }))
 
-        let file = try await connection.locateTranscript(ledgerLocation)
-        let chunk = try await connection.readTranscriptWindow(path: file.path, end: file.size, lines: 5, maxBytes: 0)
+        let file = try await demo.locate(sessionID: Self.ledgerSessionID, cwd: "/Users/demo/ledger")
+        let stream = try await demo.open(path: file.path, limit: 5)
+        await demo.connection.closeConversation(streamID: stream.streamID)
 
         #expect(file.path.hasSuffix("\(Self.ledgerSessionID).jsonl"))
-        #expect(chunk.lines.count == 5)
-        #expect(chunk.end == file.size)
+        #expect(stream.page.reset)
+        #expect(stream.page.messages.count == 5)
+        #expect(stream.page.cursor != nil)
+        #expect(stream.page.olderCursor != nil)
+        #expect(stream.page.metadata?.model == "claude-opus-5-5")
+        #expect(stream.page.progress?.context?.tokens == 19_203)
     }
 
     @Test("定位不存在的 session 回找不到")
@@ -123,31 +128,46 @@ struct DemoHostServiceTransportTests {
         await #expect(throws: (any Error).self) { _ = try await connection.locateTranscript(unknown) }
     }
 
-    @Test("追蹤對話紀錄:送出 prompt 後收到接上的行")
-    func followReceivesLinesAppendedByPrompt() async throws {
-        let connection = makeConnection()
-        let file = try await connection.locateTranscript(ledgerLocation)
-        var events = await connection.followTranscript(
-            path: file.path, from: file.size, pace: TranscriptFollowPace(interval: .seconds(1))).makeAsyncIterator()
+    @Test("追蹤對話:送出 prompt 後收到接上的訊息,游標原樣帶回時只回增量")
+    func conversationUpdatesCarryAppendedMessages() async throws {
+        let demo = DemoConversationReader(host: DemoHost(sleep: { _ in }))
+        let file = try await demo.locate(sessionID: Self.ledgerSessionID, cwd: "/Users/demo/ledger")
+        let stream = try await demo.open(path: file.path)
+        var updates = stream.updates.makeAsyncIterator()
 
-        _ = try await connection.sendPrompt(target: "w1:p1", text: "hello demo", wait: nil, expecting: .none)
+        _ = try await demo.connection.sendPrompt(target: "w1:p1", text: "hello demo", wait: nil, expecting: .none)
 
-        guard case .appended(let chunk)? = try await events.next() else {
-            Issue.record("沒有收到接上的行")
-            return
-        }
-        #expect(chunk.start == file.size)
-        #expect(chunk.lines.contains { $0.contains("hello demo") })
+        let update = try #require(try await updates.next())
+        let appended = ConversationPageDecoding.messages(in: update.page)
+        #expect(!update.page.reset)
+        #expect(appended.contains { $0.parts.contains(.text("hello demo")) })
+        let cursor = try #require(update.page.cursor)
+        await demo.connection.closeConversation(streamID: stream.streamID)
+        let resumed = try await demo.open(path: file.path, cursor: cursor)
+        await demo.connection.closeConversation(streamID: resumed.streamID)
+        #expect(!resumed.page.reset)
+        #expect(resumed.page.messages.isEmpty)
     }
 
-    @Test("列表預覽回 ledger 的對話內容")
-    func previewsReturnTranscriptLines() async throws {
-        let connection = makeConnection()
-        let request = PreviewRequest(key: "w1:p1", sessionID: Self.ledgerSessionID, cwd: "/Users/demo/ledger")
+    @Test("往前翻頁:依游標讀前一頁,到頂就沒有更早的游標")
+    func olderPagesWalkBackToTheTop() async throws {
+        let demo = DemoConversationReader(host: DemoHost(sleep: { _ in }))
+        let file = try await demo.locate(sessionID: Self.ledgerSessionID, cwd: "/Users/demo/ledger")
+        let total = DemoTranscripts.ledger.messages.count
+        let stream = try await demo.open(path: file.path, limit: 5)
+        await demo.connection.closeConversation(streamID: stream.streamID)
 
-        let bodies = try await connection.readTranscriptPreviews([request])
+        var older = try #require(stream.page.olderCursor)
+        var collected = ConversationPageDecoding.messages(in: stream.page)
+        while true {
+            let page = try await demo.connection.readOlderConversation(path: file.path, cursor: older, limit: 5, maxBytes: nil)
+            collected = ConversationPageDecoding.messages(in: page) + collected
+            guard let next = page.olderCursor else { break }
+            older = next
+        }
 
-        #expect(bodies["w1:p1"]?.lines.isEmpty == false)
+        #expect(collected.map(\.id) == DemoTranscripts.ledger.messages.map(\.id))
+        #expect(collected.count == total)
     }
 
     @Test("subagent、workflow、委派讀取回範例內容")
@@ -161,8 +181,6 @@ struct DemoHostServiceTransportTests {
             sessionFolder: DemoTranscripts.weatherFolder, callID: DemoTranscripts.subagentCall)
         let workflow = try await connection.readWorkflow(
             sessionFolder: DemoTranscripts.weatherFolder, runID: DemoTranscripts.workflowRun, knownChecksum: nil)
-        let delegation = try await connection.readDelegationLines(
-            path: subagentPath, callID: DemoTranscripts.subagentCall, agentID: DemoTranscripts.subagentID, knownChecksum: nil)
 
         #expect(subagentPath.hasSuffix("agent-\(DemoTranscripts.subagentID).jsonl"))
         guard case .run(_, let run) = workflow else {
@@ -172,7 +190,6 @@ struct DemoHostServiceTransportTests {
         #expect(run.isRunning)
         #expect(run.phases.map(\.title) == ["Check", "Review"])
         #expect(run.agents.map(\.state) == [.completed, .running, .running])
-        #expect(delegation.lines?.count == 4)
     }
 
     // MARK: - Pane、終端機
@@ -357,68 +374,26 @@ struct DemoHostServiceTransportTests {
 
     // MARK: - 邊界
 
-    @Test("視窗的 byte 上限:只取放得下的最後幾行")
-    func windowRespectsByteLimit() async throws {
+    @Test("workflow 與 subagent:已知 checksum 相同時不重傳內容")
+    func workflowAndSubagentSkipKnownContent() async throws {
         let connection = makeConnection()
-        let file = try await connection.locateTranscript(ledgerLocation)
-        let full = try await connection.readTranscriptWindow(path: file.path, end: file.size, lines: 4, maxBytes: 0)
-        let lastLineBytes = (full.lines.last?.utf8.count ?? 0) + 1
-
-        let limited = try await connection.readTranscriptWindow(path: file.path, end: file.size, lines: 4, maxBytes: lastLineBytes + 1)
-
-        #expect(full.lines.count == 4)
-        #expect(limited.lines.count == 1)
-        #expect(limited.end == file.size)
-    }
-
-    @Test("視窗的終點在中間:只回終點之前的行")
-    func windowEndingEarlierStopsAtLineBoundary() async throws {
-        let connection = makeConnection()
-        let file = try await connection.locateTranscript(ledgerLocation)
-        let tail = try await connection.readTranscriptWindow(path: file.path, end: file.size, lines: 1, maxBytes: 0)
-
-        let earlier = try await connection.readTranscriptWindow(path: file.path, end: tail.start, lines: 2, maxBytes: 0)
-
-        #expect(earlier.end == tail.start)
-        #expect(earlier.lines.count == 2)
-    }
-
-    @Test("預覽版本相同時回 unchanged")
-    func previewWithKnownVersionIsUnchanged() async throws {
-        let connection = makeConnection()
-        var request = PreviewRequest(key: "w1:p1", sessionID: Self.ledgerSessionID, cwd: "/Users/demo/ledger")
-        let first = try await connection.readTranscriptPreviews([request])
-        request.knownVersion = first["w1:p1"]?.version
-
-        let second = try await connection.readTranscriptPreviews([request])
-
-        #expect(first["w1:p1"]?.version != nil)
-        #expect(second["w1:p1"]?.change == .unchanged)
-        #expect(second["w1:p1"]?.lines.isEmpty == true)
-    }
-
-    @Test("workflow 與委派:已知 checksum 相同時不重傳內容")
-    func workflowAndDelegationSkipKnownContent() async throws {
-        let connection = makeConnection()
-        let weather = TranscriptLocation(
-            locator: .claude, reference: .id("d3m0d3m0-0000-4000-8000-000000000002"), cwd: "/Users/demo/weather-app")
-        _ = try await connection.locateTranscript(weather)
-        let path = try await connection.locateSubagent(sessionFolder: DemoTranscripts.weatherFolder, callID: DemoTranscripts.subagentCall)
+        let reader = TranscriptReader(connection: connection)
+        let first = try await reader.subagent(
+            parentTranscript: DemoTranscripts.weather.path, callID: DemoTranscripts.subagentCall, agentID: nil, knownChecksum: nil)
         guard case .run(let checksum, _) = try await connection.readWorkflow(
             sessionFolder: DemoTranscripts.weatherFolder, runID: DemoTranscripts.workflowRun, knownChecksum: nil) else {
             Issue.record("不是 run")
             return
         }
-        let first = try await connection.readDelegationLines(
-            path: path, callID: DemoTranscripts.subagentCall, agentID: DemoTranscripts.subagentID, knownChecksum: nil)
 
         let workflow = try await connection.readWorkflow(
             sessionFolder: DemoTranscripts.weatherFolder, runID: DemoTranscripts.workflowRun, knownChecksum: checksum)
-        let delegation = try await connection.readDelegationLines(
-            path: path, callID: DemoTranscripts.subagentCall, agentID: DemoTranscripts.subagentID, knownChecksum: first.checksum)
+        let again = try await reader.subagent(
+            parentTranscript: DemoTranscripts.weather.path, callID: DemoTranscripts.subagentCall, agentID: nil, knownChecksum: first.checksum)
 
+        #expect(first.messages?.isEmpty == false)
         #expect(workflow == .unchanged)
-        #expect(delegation.lines == nil)
+        #expect(again.messages == nil)
     }
 
     @Test("取檔:版本不符丟錯;單檔 diff 只回那個檔案")
@@ -515,18 +490,18 @@ struct DemoHostServiceTransportTests {
         #expect(try await status(of: "w3:p1", on: connection) == .done)
     }
 
-    @Test("步驟 3:ledger 送訊息後對話紀錄多了使用者那一行與固定回覆")
+    @Test("步驟 3:ledger 送訊息後對話多了使用者那一則與固定回覆")
     func promptAppendsUserLineAndReply() async throws {
-        let connection = makeConnection()
-        let file = try await connection.locateTranscript(ledgerLocation)
+        let demo = DemoConversationReader(host: DemoHost(sleep: { _ in }))
+        let file = try await demo.locate(sessionID: Self.ledgerSessionID, cwd: "/Users/demo/ledger")
+        let before = try await demo.messages(path: file.path)
 
-        _ = try await connection.sendPrompt(target: "w1:p1", text: "ping", wait: nil, expecting: .none)
-        let after = try await connection.locateTranscript(ledgerLocation)
-        let added = try await connection.readTranscriptWindow(path: after.path, end: after.size, lines: 10, maxBytes: 0)
+        _ = try await demo.connection.sendPrompt(target: "w1:p1", text: "ping", wait: nil, expecting: .none)
+        let added = Array(try await demo.messages(path: file.path).dropFirst(before.count))
 
-        #expect(after.size > file.size)
-        #expect(added.lines.contains { $0.contains("ping") })
-        #expect(added.lines.contains { $0.contains("This is the demo host") })
+        #expect(added.count == 2)
+        #expect(added.contains { $0.parts.contains(.text("ping")) })
+        #expect(added.contains { $0.parts.contains { if case .text(let text) = $0 { text.contains("This is the demo host") } else { false } } })
     }
 
     // MARK: - 協定訊息本身(存活變異體補強)
@@ -574,35 +549,32 @@ struct DemoHostServiceTransportTests {
         }
     }
 
-    @Test("追蹤的起點超過檔案大小:主機回追蹤結束(變短)")
-    func followBeyondFileSizeEnds() async throws {
+    @Test("游標對不上(超過訊息數):主機重送快照,不回錯誤")
+    func staleCursorGetsASnapshot() async throws {
         let service = try await RawService.open()
         let file = try await service.locate(Self.ledgerSessionID)
 
         let reply = try await service.call([
-            "type": "transcript.follow", "request_id": "r2", "stream_id": "s1", "path": file.path, "from": file.size + 100, "limit": 65536,
+            "type": "conversation.open", "request_id": "r2", "stream_id": "s1", "path": file.path, "limit": 5, "cursor": "demo:9999",
         ])
 
-        #expect(reply["type"] as? String == "transcript.follow.result")
-        #expect(reply["ended"] as? String == "shrank")
+        #expect(reply["type"] as? String == "conversation.open.result")
+        let page = reply["page"] as? [String: Any] ?? [:]
+        #expect(page["reset"] as? Bool == true)
+        #expect((page["messages"] as? [Any])?.count == 5)
     }
 
-    @Test("追蹤的每則回應受 limit 限制:落後的行分段推送")
-    func followSplitsBacklogByLimit() async throws {
+    @Test("逐行讀對話紀錄的舊請求:Demo 只扮演聊天通道,回不支援")
+    func rawTranscriptRequestsAreRejected() async throws {
         let service = try await RawService.open()
         let file = try await service.locate(Self.ledgerSessionID)
 
         let reply = try await service.call([
-            "type": "transcript.follow", "request_id": "r2", "stream_id": "s1", "path": file.path, "from": 0, "limit": 1,
+            "type": "transcript.window", "request_id": "r2", "path": file.path, "end": file.size, "lines": 5,
         ])
-        let update = try await service.next()
 
-        let firstRecords = reply["records"] as? [[String: Any]] ?? []
-        let nextRecords = update["records"] as? [[String: Any]] ?? []
-        #expect(firstRecords.count == 1)
-        #expect(update["type"] as? String == "transcript.update")
-        #expect(nextRecords.count == 1)
-        #expect(update["start"] as? Int == (firstRecords.first?["length"] as? Int ?? -1) + 1)
+        #expect(reply["type"] as? String == "error")
+        #expect(reply["code"] as? String == "transcript_unsupported")
     }
 
     @Test("上傳的分塊位移不對:回錯誤")
@@ -619,35 +591,22 @@ struct DemoHostServiceTransportTests {
         #expect(reply["type"] as? String == "error")
     }
 
-    @Test("workflow 與委派:已知 checksum 相同時主機不帶內容")
-    func workflowAndDelegationOmitKnownContentOnTheWire() async throws {
+    @Test("workflow:已知 checksum 相同時主機不帶內容")
+    func workflowOmitsKnownContentOnTheWire() async throws {
         let service = try await RawService.open()
         let parent = DemoTranscripts.weather.path
         let workflow = try await service.call([
             "type": "transcript.workflow_run", "request_id": "r1", "path": parent, "run_id": DemoTranscripts.workflowRun,
         ])
         let checksum = workflow["checksum"] as? String ?? ""
-        let subagent = try await service.call([
-            "type": "transcript.subagent", "request_id": "r2", "path": parent, "call_id": DemoTranscripts.subagentCall,
-        ])
-        let subagentPath = subagent["path"] as? String ?? ""
-        let delegation = try await service.call([
-            "type": "transcript.delegation", "request_id": "r3", "path": subagentPath, "call_id": DemoTranscripts.subagentCall,
-        ])
 
         let knownWorkflow = try await service.call([
             "type": "transcript.workflow_run", "request_id": "r4", "path": parent, "run_id": DemoTranscripts.workflowRun,
             "known_checksum": checksum,
         ])
-        let knownDelegation = try await service.call([
-            "type": "transcript.delegation", "request_id": "r5", "path": subagentPath, "call_id": DemoTranscripts.subagentCall,
-            "known_checksum": delegation["checksum"] as? String ?? "",
-        ])
 
         #expect(workflow["run"] != nil || workflow["content"] != nil)
-        #expect(delegation["records"] != nil)
         #expect(knownWorkflow["run"] == nil && knownWorkflow["content"] == nil)
-        #expect(knownDelegation["records"] == nil)
     }
 
     @Test("subagent 的 call id 不對:找不到")
@@ -692,19 +651,20 @@ struct DemoHostServiceTransportTests {
         #expect(text.contains("\u{1B}[") == false)
     }
 
-    @Test("取消追蹤後不再推送新的行")
-    func unfollowStopsUpdates() async throws {
+    @Test("關閉對話追蹤後不再推送新的訊息")
+    func closingTheConversationStopsUpdates() async throws {
         let service = try await RawService.open()
         let file = try await service.locate(Self.ledgerSessionID)
-        _ = try await service.call([
-            "type": "transcript.follow", "request_id": "r2", "stream_id": "s1", "path": file.path, "from": file.size, "limit": 65536,
+        let opened = try await service.call([
+            "type": "conversation.open", "request_id": "r2", "stream_id": "s1", "path": file.path, "limit": 1000,
         ])
-        let unfollowed = try await service.call(["type": "transcript.unfollow", "request_id": "r3", "stream_id": "s1"])
+        let closed = try await service.call(["type": "conversation.close", "request_id": "r3", "stream_id": "s1"])
 
-        let prompted = try await service.call(["type": "agent.prompt", "request_id": "r4", "pane_id": "w1:p1", "text": "after unfollow"])
+        let prompted = try await service.call(["type": "agent.prompt", "request_id": "r4", "pane_id": "w1:p1", "text": "after close"])
         let pushed = await service.nextTypeWithin(.milliseconds(800))
 
-        #expect(unfollowed["type"] as? String == "transcript.unfollow.result")
+        #expect(opened["type"] as? String == "conversation.open.result")
+        #expect(closed["type"] as? String == "conversation.close.result")
         #expect(prompted["type"] as? String == "agent.prompt.result")
         #expect(pushed == nil)
     }

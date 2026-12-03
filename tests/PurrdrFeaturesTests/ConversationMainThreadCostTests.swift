@@ -95,7 +95,7 @@ struct ConversationMainThreadCostTests {
     @Test("從 2000 則的快取還原(列表預載後開啟聊天時在主執行緒同步做):還原結果完整")
     func restoringLargeCacheIsCheap() async throws {
         let lines = Array(R.fixture[0..<15]) + (0..<950).flatMap { W.toolPair($0) }
-        let messages = lines.flatMap(ClaudeTranscriptParser.messages(in:))
+        let messages = lines.flatMap(HostSideClaudeTranscript.messages(in:))
         #expect(messages.count > 1_800)
         let cache = InMemoryConversationCache()
         await cache.save(
@@ -122,7 +122,7 @@ struct ConversationMainThreadCostTests {
             Array(R.fixture[15..<18]),
         ]
         for lines in cases {
-            let messages = lines.flatMap(ClaudeTranscriptParser.messages(in:))
+            let messages = lines.flatMap(HostSideClaudeTranscript.messages(in:))
             let expected = Conversation.items(from: messages).contains { if case .toolRun = $0 { false } else { true } }
             #expect(ConversationModel.hasReadableMessage(in: messages) == expected)
         }

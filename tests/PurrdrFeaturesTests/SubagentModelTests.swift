@@ -201,7 +201,7 @@ struct SubagentModelTests {
     static let lines = Fixtures.transcriptLines("delegation.jsonl")
 
     static func fixtureCard(_ indices: [Int]) -> SubagentCard {
-        let items = Conversation.items(from: indices.map { lines[$0] }.flatMap(ClaudeTranscriptParser.messages(in:)))
+        let items = Conversation.items(from: indices.map { lines[$0] }.flatMap(HostSideClaudeTranscript.messages(in:)))
         for case .subagent(let card) in items { return card }
         fatalError("沒有 subagent 卡")
     }

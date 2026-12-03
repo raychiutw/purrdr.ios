@@ -23,7 +23,7 @@ struct DelegationCardTests {
     static let backgroundAgent = "ad3e0000000000001"
 
     static func items(_ lines: [String]) -> [ConversationItem] {
-        Conversation.items(from: lines.flatMap(ClaudeTranscriptParser.messages(in:)))
+        Conversation.items(from: lines.flatMap(HostSideClaudeTranscript.messages(in:)))
     }
 
     static func cards(_ indices: [Int], extra: [String] = []) -> [SubagentCard] {

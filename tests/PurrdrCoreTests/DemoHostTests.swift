@@ -1,5 +1,6 @@
 import Foundation
 import PurrdrCore
+import PurrdrTestSupport
 @testable import PurrdrDemo
 import PurrdrSSH
 import Synchronization
@@ -44,46 +45,32 @@ struct DemoHostTests {
     }
 
     /// Demo 主機對真正 client 送出的精確指令回應，所以對話畫面走的是正式程式路徑(行為規格 F21)。
-    @Test("對話紀錄:Demo 的 Claude Code agent 有可讀的對話(文字、工具串、skill、表格)")
+    @Test("對話:Demo 的 Claude Code agent 有可讀的對話(文字、工具串、skill、表格)")
     func claudeAgentsHaveTranscripts() async throws {
         let host = DemoHost()
         let snapshot = try await HerdrClient(channel: host).snapshot()
-        let reader = TranscriptReader(channel: host)
+        let demo = DemoConversationReader(host: host)
 
         for agent in snapshot.agents where agent.kind == "claude" {
             let sessionID = try #require(agent.claudeSessionID)
-            let file = try await reader.locate(sessionID: sessionID, cwd: agent.cwd ?? "")
-            let chunk = try await reader.window(path: file.path, endingAt: file.size, lines: 300)
-            let items = Conversation.items(from: chunk.lines.flatMap(ClaudeTranscriptParser.messages(in:)))
+            let items = Conversation.items(from: try await demo.messages(sessionID: sessionID, cwd: agent.cwd ?? ""))
 
-            #expect(chunk.start == 0)
-            #expect(chunk.end == file.size)
             #expect(items.contains { if case .user = $0 { true } else { false } })
             #expect(items.contains { if case .toolRun = $0 { true } else { false } })
-            #expect(try await reader.tail(path: file.path, from: file.size) == .unchanged)
         }
-        let ledgerFile = try await reader.locate(sessionID: "d3m0d3m0-0000-4000-8000-000000000001", cwd: "/Users/demo/ledger")
-        let ledger = try await reader.window(path: ledgerFile.path, endingAt: ledgerFile.size, lines: 300)
-        let items = Conversation.items(from: ledger.lines.flatMap(ClaudeTranscriptParser.messages(in:)))
-        #expect(items.contains { if case .skill(let skill) = $0 { skill.name == "tdd" } else { false } })
+        let ledger = Conversation.items(from: try await demo.messages(sessionID: "d3m0d3m0-0000-4000-8000-000000000001", cwd: "/Users/demo/ledger"))
+        #expect(ledger.contains { if case .skill(let skill) = $0 { skill.name == "tdd" } else { false } })
     }
 
     // 回歸時(session 不因關閉而結束)不能永遠卡住。
-    @Test("對話紀錄一直讀不完的情境：讀對話紀錄的指令不回應，關閉後才結束", .timeLimit(.minutes(1)))
+    @Test("對話一直讀不完的情境:定位對話不回應,取消後才結束", .timeLimit(.minutes(1)))
     func pendingTranscriptScenarioNeverAnswers() async throws {
-        let session = try await DemoHost(scenario: .transcriptPending).execute(
-            TranscriptCommand.locate(
-                sessionID: "d3m0d3m0-0000-4000-8000-000000000001",
-                projectFolder: ClaudeTranscript.projectFolder(forCWD: "/Users/demo/ledger")))
-        let events = Task {
-            var events: [ExecOutput] = []
-            for try await event in session.output { events.append(event) }
-            return events
-        }
+        let demo = DemoConversationReader(host: DemoHost(scenario: .transcriptPending))
+        let locating = Task { try await demo.locate(sessionID: "d3m0d3m0-0000-4000-8000-000000000001", cwd: "/Users/demo/ledger") }
         try await Task.sleep(for: .milliseconds(50))
-        await session.close()
+        locating.cancel()
 
-        #expect(try await events.value == [])
+        await #expect(throws: (any Error).self) { _ = try await locating.value }
     }
 
     @Test("在場回報:Demo 主機接受 pane.report_metadata")
@@ -91,50 +78,39 @@ struct DemoHostTests {
         try await HerdrClient(channel: DemoHost()).reportPresence(paneID: "w1:p1", model: "Opus 5.5", seq: 1)
     }
 
-    @Test("送出 prompt:Demo 的閒置 agent 收下，對話紀錄接著出現使用者那一行與 agent 的回覆")
+    @Test("送出 prompt:Demo 的閒置 agent 收下，對話接著出現使用者那一則與 agent 的回覆")
     func promptAppendsToDemoTranscript() async throws {
         let host = DemoHost()
         let client = HerdrClient(channel: host)
-        let reader = TranscriptReader(channel: host)
-        let before = try await reader.locate(sessionID: "d3m0d3m0-0000-4000-8000-000000000001", cwd: "/Users/demo/ledger")
+        let demo = DemoConversationReader(host: host)
+        let path = try await demo.locate(sessionID: "d3m0d3m0-0000-4000-8000-000000000001", cwd: "/Users/demo/ledger").path
+        let before = try await demo.messages(path: path)
 
         let outcome = await PromptDelivery(client: client).send("Also add a header row?", to: try #require(try await client.snapshot().agents.first))
 
         #expect(outcome == .delivered)
-        guard case .appended(let chunk) = try await reader.tail(path: before.path, from: before.size) else {
-            Issue.record("對話紀錄應接上新的行")
-            return
-        }
-        let items = Conversation.items(from: chunk.lines.flatMap(ClaudeTranscriptParser.messages(in:)))
+        let items = Conversation.items(from: Array(try await demo.messages(path: path).dropFirst(before.count)))
         guard case .user(let bubble) = items.first else {
             Issue.record("第一則應是使用者訊息")
             return
         }
         #expect(bubble.text == "Also add a header row?")
         #expect(items.count == 2)
-        // 新的大小之後，游標再讀就沒有新內容;重新開啟也讀得到。
-        let after = try await reader.locate(sessionID: "d3m0d3m0-0000-4000-8000-000000000001", cwd: "/Users/demo/ledger")
-        #expect(after.size == chunk.end)
-        #expect(try await reader.tail(path: after.path, from: after.size) == .unchanged)
-        let window = try await reader.window(path: after.path, endingAt: after.size, lines: 300)
-        #expect(window.end == after.size)
     }
 
-    /// #489:工具步驟情境，ledger 一開始是長對話，定位後 agent 一次接上 20 個工具步驟(呼叫加結果各一行)。
+    /// #489:工具步驟情境，ledger 一開始是長對話，定位後 agent 一次接上 20 個工具步驟(呼叫加結果各一則)。
     @Test("工具步驟：長對話開場，定位後一次接上 20 個工具步驟")
     func toolBurstAppendsTwentyToolSteps() async throws {
-        let host = DemoHost(scenario: .toolBurst(after: .zero))
-        let reader = TranscriptReader(channel: host)
-        let before = try await reader.locate(sessionID: "d3m0d3m0-0000-4000-8000-000000000001", cwd: "/Users/demo/ledger")
-        #expect(before.size > 0)
+        let demo = DemoConversationReader(host: DemoHost(scenario: .toolBurst(after: .zero)))
+        let path = try await demo.locate(sessionID: "d3m0d3m0-0000-4000-8000-000000000001", cwd: "/Users/demo/ledger").path
 
-        guard case .appended(let chunk) = try await reader.catchUp(path: before.path, from: before.size) else {
-            Issue.record("定位後應讀到新接上的工具步驟")
-            return
-        }
-        #expect(chunk.lines.count == 40)
-        #expect(chunk.lines.filter { $0.contains("\"tool_use\"") }.count == 20)
-        #expect(try await reader.catchUp(path: before.path, from: chunk.end) == .unchanged)
+        let messages = try await demo.messages(path: path)
+
+        // 預設的 13 則、長對話 150 輪(300 則),再加上接上的 20 組呼叫與結果(40 則)。
+        #expect(messages.count == DemoTranscripts.ledger.messages.count + 300 + 40)
+        let burst = messages.suffix(40)
+        #expect(burst.count { $0.parts.contains { if case .toolCall = $0 { true } else { false } } } == 20)
+        #expect(burst.count { $0.parts.contains { if case .toolResult = $0 { true } else { false } } } == 20)
     }
 
     @Test("圖片：Demo 收下上傳(stdin 到 EOF)回傳上傳資料夾的路徑;送出帶路徑的 prompt 後對話紀錄像 Claude 一樣記成圖片")
@@ -152,14 +128,14 @@ struct DemoHostTests {
         #expect(exit != 0)
 
         let client = HerdrClient(channel: host)
-        let reader = TranscriptReader(channel: host)
-        let before = try await reader.locate(sessionID: "d3m0d3m0-0000-4000-8000-000000000001", cwd: "/Users/demo/ledger")
+        let demo = DemoConversationReader(host: host)
+        let ledgerPath = try await demo.locate(sessionID: "d3m0d3m0-0000-4000-8000-000000000001", cwd: "/Users/demo/ledger").path
+        let before = try await demo.messages(path: ledgerPath)
         let prompt = UploadedImages.prompt(text: "What is this?", paths: [path])
         _ = await PromptDelivery(client: client).send(prompt, to: try #require(try await client.snapshot().agents.first))
 
-        guard case .appended(let chunk) = try await reader.tail(path: before.path, from: before.size),
-              case .user(let bubble)? = Conversation.items(from: chunk.lines.flatMap(ClaudeTranscriptParser.messages(in:))).first else {
-            Issue.record("對話紀錄應接上使用者訊息")
+        guard case .user(let bubble)? = Conversation.items(from: Array(try await demo.messages(path: ledgerPath).dropFirst(before.count))).first else {
+            Issue.record("對話應接上使用者訊息")
             return
         }
         #expect(bubble.text == "What is this?")
@@ -167,21 +143,18 @@ struct DemoHostTests {
         #expect(bubble.imagePaths == [path])
     }
 
-    @Test("送出 `!` 指令:Demo 的 Claude 不等待就收下，對話紀錄接著出現 shell 交換(輸入行與輸出行)")
+    @Test("送出 `!` 指令:Demo 的 Claude 不等待就收下，對話接著出現 shell 交換(輸入與輸出)")
     func shellCommandAppendsShellExchange() async throws {
         let host = DemoHost()
         let client = HerdrClient(channel: host)
-        let reader = TranscriptReader(channel: host)
-        let before = try await reader.locate(sessionID: "d3m0d3m0-0000-4000-8000-000000000001", cwd: "/Users/demo/ledger")
+        let demo = DemoConversationReader(host: host)
+        let path = try await demo.locate(sessionID: "d3m0d3m0-0000-4000-8000-000000000001", cwd: "/Users/demo/ledger").path
+        let before = try await demo.messages(path: path)
 
         let outcome = await PromptDelivery(client: client).send("!ls Sources", to: try #require(try await client.snapshot().agents.first))
 
         #expect(outcome == .submittedCommand)
-        guard case .appended(let chunk) = try await reader.tail(path: before.path, from: before.size) else {
-            Issue.record("對話紀錄應接上新的行")
-            return
-        }
-        let items = Conversation.items(from: chunk.lines.flatMap(ClaudeTranscriptParser.messages(in:)))
+        let items = Conversation.items(from: Array(try await demo.messages(path: path).dropFirst(before.count)))
         guard items.count == 1, case .shell(let run) = items[0], case .recorded(let output) = run.output else {
             Issue.record("應該只有一個有輸出的 shell 區塊：\(items)")
             return
@@ -374,22 +347,20 @@ struct DemoHostTests {
     func slashCatalog() async throws {
         let host = DemoHost()
         let agent = try await HerdrClient(channel: host).snapshot().agents.first { $0.paneID == "w1:p1" }
-        let file = try await TranscriptReader(channel: host).locate(sessionID: try #require(agent?.sessionID), cwd: try #require(agent?.cwd))
-        let catalog = await ClaudeSlashDiscovery(channel: host).catalog(cwd: agent?.cwd, transcriptPath: file.path)
+        let session = try #require(DemoTranscripts.sessions.first { $0.sessionID == agent?.sessionID })
+        let catalog = await ClaudeSlashDiscovery(channel: host).catalog(cwd: agent?.cwd, transcriptPath: session.path)
         #expect(catalog.isComplete)
         #expect(catalog.sections.map(\.source) == [.builtIn, .user, .plugin("demo-kit")])
         #expect(catalog.sections.last?.commands.map(\.name) == ["demo-kit:changelog", "demo-kit:check-diff"])
         #expect(catalog.sections[1].commands.map(\.name) == ["standup", "weekly-summary"])
     }
 
-    /// 行為規格 F21:Demo 的 Claude 聊天有已完成的 subagent 與執行中的 workflow,走正式的定位與讀取指令。
-    @Test("Demo 的 subagent 與 workflow:卡片、依呼叫 id 找到的 subagent 對話紀錄、執行中的 journal 與其中 agent 的對話紀錄")
+    /// 行為規格 F21:Demo 的 Claude 聊天有已完成的 subagent 與執行中的 workflow，經聊天通道讀。
+    @Test("Demo 的 subagent 與 workflow:卡片、依呼叫 id 找到的 subagent 對話、執行中的 workflow 進度與其中 agent 的對話")
     func demoDelegations() async throws {
-        let host = DemoHost()
-        let reader = TranscriptReader(channel: host)
-        let file = try await reader.locate(sessionID: "d3m0d3m0-0000-4000-8000-000000000002", cwd: "/Users/demo/weather-app")
-        let chunk = try await reader.window(path: file.path, endingAt: file.size, lines: 300)
-        let items = Conversation.items(from: chunk.lines.flatMap(ClaudeTranscriptParser.messages(in:)))
+        let demo = DemoConversationReader()
+        let file = try await demo.locate(sessionID: "d3m0d3m0-0000-4000-8000-000000000002", cwd: "/Users/demo/weather-app")
+        let items = Conversation.items(from: try await demo.messages(path: file.path))
         let subagent = try #require(items.lazy.compactMap { item -> SubagentCard? in if case .subagent(let card) = item { card } else { nil } }.first)
         let workflow = try #require(items.lazy.compactMap { item -> WorkflowCard? in if case .workflow(let card) = item { card } else { nil } }.first)
         #expect(subagent.status == .completed)
@@ -398,23 +369,21 @@ struct DemoHostTests {
 
         let folder = ClaudeTranscript.sessionFolder(ofTranscript: file.path)
         let callID = try #require(subagent.callID)
-        let path = try await reader.locateSubagent(sessionFolder: folder, callID: callID)
-        let size = try await reader.size(path: path)
-        let subagentChunk = try await reader.window(path: path, endingAt: size, lines: 300)
-        #expect(!Conversation.items(from: subagentChunk.lines.flatMap(ClaudeTranscriptParser.messages(in:)), showSidechain: true).isEmpty)
+        let reader = TranscriptReader(connection: demo.connection)
+        let read = try await reader.subagent(parentTranscript: file.path, callID: callID, agentID: nil, knownChecksum: nil)
+        let subagentPath = try #require(read.path)
+        #expect(!Conversation.items(from: try await demo.messages(path: subagentPath), showSidechain: true).isEmpty)
 
         let runID = try #require(workflow.runID)
-        guard case .unrecognized(let checksum, let journalText) = try await reader.readWorkflow(sessionFolder: folder, runID: runID, knownChecksum: nil) else {
-            Issue.record("執行中應讀到 journal 原文")
+        guard case .run(let checksum, let run) = try await reader.readWorkflow(sessionFolder: folder, runID: runID, knownChecksum: nil) else {
+            Issue.record("執行中應讀到主機解析的進度")
             return
         }
-        #expect(journalText.split(separator: "\n").count == DemoTranscripts.journal.count)
+        #expect(run.isRunning)
         #expect(try await reader.readWorkflow(sessionFolder: folder, runID: "wf_demo01", knownChecksum: checksum) == .unchanged)
 
-        let agentID = "aw0demo0000000001"
-        let agentPath = try #require(ClaudeTranscript.workflowAgentTranscript(sessionFolder: folder, runID: "wf_demo01", agentID: agentID))
-        let agentSize = try await reader.size(path: agentPath)
-        #expect(try await reader.window(path: agentPath, endingAt: agentSize, lines: 300).lines.isEmpty == false)
+        let agentPath = try #require(ClaudeTranscript.workflowAgentTranscript(sessionFolder: folder, runID: "wf_demo01", agentID: "aw0demo0000000001"))
+        #expect(try await demo.messages(path: agentPath).isEmpty == false)
     }
 
     @Test("檔案瀏覽:Demo 主機的家目錄與 workspace 資料夾;上傳後出現在清單，同名拒絕")
@@ -502,8 +471,7 @@ struct DemoHostOfflineStartTests {
         try await Task.sleep(for: .milliseconds(100))
         _ = try await HerdrClient(channel: host).snapshot()
 
-        let reader = TranscriptReader(channel: host)
-        _ = try await reader.locate(sessionID: "d3m0d3m0-0000-4000-8000-000000000001", cwd: "/Users/demo/ledger")
+        _ = try await DemoConversationReader(host: host).locate(sessionID: "d3m0d3m0-0000-4000-8000-000000000001", cwd: "/Users/demo/ledger")
         try await Task.sleep(for: .milliseconds(100))
 
         await #expect(throws: SSHConnectionError.timedOut) { _ = try await HerdrClient(channel: host).snapshot() }

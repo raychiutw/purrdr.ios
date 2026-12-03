@@ -1,5 +1,6 @@
 import Foundation
 import PurrdrCore
+import PurrdrTestSupport
 import Testing
 
 /// #811:Claude 把中斷記成沒有任何 harness 旗標的 `user` 行;不能顯示成使用者泡泡。
@@ -28,7 +29,7 @@ struct ClaudeInterruptionNoticeTests {
         ("[Request interrupted by user for tool use]", "", .toolNotRun),
     ])
     func interruptionBecomesNote(text: String, extra: String, expected: InterruptionKind) {
-        let messages = ClaudeTranscriptParser.messages(in: Self.userLine(text, extra: extra))
+        let messages = HostSideClaudeTranscript.messages(in: Self.userLine(text, extra: extra))
         let items = Conversation.items(from: messages)
 
         #expect(messages.first?.role == .system)
@@ -40,7 +41,7 @@ struct ClaudeInterruptionNoticeTests {
     @Test("字串內容的中斷行也認得;前後空白不影響")
     func plainStringContent() {
         let line = #"{"type":"user","uuid":"u2","message":{"role":"user","content":"[Request interrupted by user]\n"}}"#
-        #expect(Self.interruptions(in: Conversation.items(from: ClaudeTranscriptParser.messages(in: line))) == [.stopped])
+        #expect(Self.interruptions(in: Conversation.items(from: HostSideClaudeTranscript.messages(in: line))) == [.stopped])
     }
 
     @Test("使用者真的打了包含這段文字的訊息,照原樣顯示成使用者泡泡", arguments: [
@@ -49,7 +50,7 @@ struct ClaudeInterruptionNoticeTests {
         "[Request interrupted by someone]",
     ])
     func typedTextStaysUserBubble(text: String) {
-        let items = Conversation.items(from: ClaudeTranscriptParser.messages(in: Self.userLine(text)))
+        let items = Conversation.items(from: HostSideClaudeTranscript.messages(in: Self.userLine(text)))
 
         #expect(items.count == 1)
         guard case .user(let bubble) = items[0] else { Issue.record("應為使用者泡泡"); return }
@@ -58,7 +59,7 @@ struct ClaudeInterruptionNoticeTests {
 
     @Test("中斷不產生列表預覽文字")
     func noPreview() {
-        let messages = ClaudeTranscriptParser.messages(in: Self.userLine("[Request interrupted by user]"))
+        let messages = HostSideClaudeTranscript.messages(in: Self.userLine("[Request interrupted by user]"))
 
         #expect(Conversation.preview(of: messages) == nil)
     }
@@ -66,7 +67,7 @@ struct ClaudeInterruptionNoticeTests {
     @Test("中斷行夾在使用者訊息之間:前後的訊息保持原樣,順序不變")
     func orderIsPreserved() {
         let lines = [Self.userLine("do it"), Self.userLine("[Request interrupted by user]"), Self.userLine("again")]
-        let items = Conversation.items(from: lines.flatMap(ClaudeTranscriptParser.messages(in:)))
+        let items = Conversation.items(from: lines.flatMap(HostSideClaudeTranscript.messages(in:)))
 
         #expect(items.count == 3)
         if case .user(let first) = items[0], case .user(let last) = items[2] {
@@ -81,21 +82,21 @@ struct ClaudeInterruptionNoticeTests {
     @Test("<synthetic> 的「No response requested.」不顯示成 Agent 回覆")
     func noResponseRequestedIsHidden() {
         let line = Self.assistantLine("No response requested.", model: "<synthetic>", isApiError: false)
-        #expect(ClaudeTranscriptParser.messages(in: line).isEmpty)
+        #expect(HostSideClaudeTranscript.messages(in: line).isEmpty)
     }
 
     @Test("<synthetic> 的其他文字、一般模型說同一句話,照常顯示")
     func otherSyntheticTextStays() {
         let other = Self.assistantLine("Done.", model: "<synthetic>", isApiError: false)
         let real = Self.assistantLine("No response requested.", model: "claude-opus-4-7", isApiError: false)
-        #expect(ClaudeTranscriptParser.messages(in: other).count == 1)
-        #expect(ClaudeTranscriptParser.messages(in: real).count == 1)
+        #expect(HostSideClaudeTranscript.messages(in: other).count == 1)
+        #expect(HostSideClaudeTranscript.messages(in: real).count == 1)
     }
 
     @Test("isApiErrorMessage 的訊息保留原文,但是系統註記,不是 Agent 文字")
     func apiErrorIsSystemNote() {
         let line = Self.assistantLine("You've hit your limit", model: "<synthetic>", isApiError: true)
-        let messages = ClaudeTranscriptParser.messages(in: line)
+        let messages = HostSideClaudeTranscript.messages(in: line)
         let items = Conversation.items(from: messages)
 
         #expect(messages.first?.role == .system)
