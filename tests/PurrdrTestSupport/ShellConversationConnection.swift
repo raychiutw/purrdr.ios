@@ -119,7 +119,8 @@ public struct ShellConversationConnection: ForwardingHostConnection, Conversatio
     ) -> HostServiceProtocol.ConversationPage {
         let messages = file.messages(from: start, to: file.size).map(ConversationMessageEncoder.encode)
         var page = HostServiceProtocol.ConversationPage(reset: reset, messages: messages, cursor: marker(file.size), olderCursor: olderCursor)
-        guard reset || !messages.isEmpty else { return page }
+        // 有新增的位元組就帶進度:權限模式行不是訊息,但進度(權限模式)仍要更新。
+        guard reset || !messages.isEmpty || start < file.size else { return page }
         page.metadata = ConversationFixturePages.metadata(lines: file.lines)
         page.progress = file.progress()
         return page

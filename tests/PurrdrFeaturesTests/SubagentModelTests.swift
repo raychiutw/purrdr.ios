@@ -33,7 +33,7 @@ struct SubagentModelTests {
     }
 
     /// 腳本化的聊天通道:subagent 結果與開啟頁由測試給,記下每次開啟的游標。
-    actor ScriptedChannel: ForwardingHostConnection, ConversationChannel {
+    actor ScriptedChannel: ForwardingHostConnection, ConversationPreviewReading {
         nonisolated let base: any HostConnection = FailingHostConnection(error: TranscriptReadError.absent)
         var subagent: SubagentResult
         var snapshot: Page
@@ -73,6 +73,8 @@ struct SubagentModelTests {
             subagentRequests += 1
             return knownChecksum == subagent.checksum ? SubagentResult(requestId: "t", subagentPath: subagent.subagentPath, checksum: subagent.checksum) : subagent
         }
+
+        func conversationPreviewReadings(of requests: [PreviewRequest]) async throws -> [String: PreviewReading] { [:] }
 
         func readConversationAway(path: String, since: String, until: String?) async throws -> HostServiceProtocol.ConversationAwayResult {
             throw FakeHostConnectionError.unsupported
