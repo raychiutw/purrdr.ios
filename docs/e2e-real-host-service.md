@@ -21,6 +21,8 @@ export PURRDR_HOST_SERVICE_BINARY=/path/to/purrdr-host-service   # 主機端 Rel
 swift test --filter RealHostServiceEndToEndTests
 ```
 
+設 `PURRDR_E2E_TRACE=/path/to/trace.log` 時，harness 會把每個測試的啟動、配對、斷線與收尾逐行寫進該檔(不經 stdout 緩衝)。CI 以 `scripts/e2e/run-with-watchdog.sh` 跑測試：建置與測試分兩步，測試 5 分鐘沒結束就傾印行程樹、`sample` 堆疊與這份紀錄後終止。harness 的每個等待都有時限(子行程逾時先 SIGTERM 再 SIGKILL)，卡住會以「等不到 …」的錯誤結束，不會拖到 job 時限。
+
 不要在本機把主機服務「安裝」起來:harness 直接以子行程啟動執行檔，用暫存資料夾，不碰使用者的家目錄、設定與服務管理。
 
 ## 主機端版本策略

@@ -31,7 +31,7 @@ jobs:
     name: 端到端(固定版本主機服務)
     if: github.event_name != 'schedule'
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
 
@@ -66,11 +66,19 @@ jobs:
             xcodebuild -downloadComponent MetalToolchain
           fi
 
+      # 建置與測試分兩步：測試卡住時才看得出是哪一段，也能只對測試設時限。
+      - name: 建置測試
+        timeout-minutes: 20
+        run: swift build --build-tests
+
+      # 看門狗:5 分鐘沒跑完就傾印行程樹、sample 堆疊與 RealHostService 的診斷紀錄，再砍掉(正常約 10 秒)。
       - name: 端到端測試
+        timeout-minutes: 8
         env:
           PURRDR_REQUIRE_HOST_SERVICE: "1"
           PURRDR_HOST_SERVICE_BINARY: ${{ steps.binary.outputs.path }}
-        run: swift test --filter RealHostServiceEndToEndTests
+          PURRDR_E2E_TRACE: ${{ runner.temp }}/e2e-trace.log
+        run: scripts/e2e/run-with-watchdog.sh 300 swift test --skip-build --disable-xctest --filter RealHostServiceEndToEndTests
 
   # 主機端主線:master 即時建置。不擋 PR(主線可能暫時領先 app 的同步副本);失敗代表該跑 scripts/sync-purrdr-host.sh 了。
   mainline:
@@ -105,9 +113,15 @@ jobs:
             xcodebuild -downloadComponent MetalToolchain
           fi
 
+      - name: 建置測試
+        timeout-minutes: 20
+        run: swift build --build-tests
+
       - name: 端到端測試
+        timeout-minutes: 8
         env:
           PURRDR_REQUIRE_HOST_SERVICE: "1"
           PURRDR_HOST_SERVICE_BINARY: ${{ steps.binary.outputs.path }}
           PURRDR_EXPECTED_HOST_SERVICE_VERSION: ${{ steps.binary.outputs.version }}
-        run: swift test --filter RealHostServiceEndToEndTests
+          PURRDR_E2E_TRACE: ${{ runner.temp }}/e2e-trace.log
+        run: scripts/e2e/run-with-watchdog.sh 300 swift test --skip-build --disable-xctest --filter RealHostServiceEndToEndTests
