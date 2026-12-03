@@ -240,7 +240,16 @@ struct TrafficGuardTests {
         "transcript.window": #"{"type":"transcript.window.result","start":47950,"end":48213,"records":[{"length":118,"text":"{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"整理植物照片的標籤\"},\"uuid\":\"u1\"}"},{"length":143,"text":"{\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"image\",\"source\":{\"data\":\"\"}}]},\"uuid\":\"a1\"}"}]}"#,
         "transcript.follow": #"{"type":"transcript.follow.result","size":48213,"start":48213,"records":[]}"#,
         "transcript.unfollow": #"{"type":"transcript.unfollow.result"}"#,
+        "transcript.previews": httpsPreviewsReply,
     ]
+
+    /// 列表預覽的回應:每個 Agent 一份整段讀取(沒有這份，主機回 error,列表每次快照都重讀預覽)。
+    static let httpsPreviewsReply: String = {
+        let panes = ["w1:p6", "w2:p1", "w1:pC", "w1:pD", "w1:pE", "w1:pF", "w1:pG", "w1:pH"]
+        let line = #"{\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"標籤整理好了\"}]},\"uuid\":\"a2\"}"#
+        let previews = panes.map { #"{"key":"\#($0)","change":"whole","version":"v1","records":[{"length":119,"text":"\#(line)"}]}"# }
+        return #"{"type":"transcript.previews.result","previews":[\#(previews.joined(separator: ","))]}"#
+    }()
 
     @Test("HTTPS:一小時(閒置、工作各半，列表與聊天同時可見)的請求數與估算位元組在上限內")
     func httpsHourStaysWithinBudget() async throws {
@@ -253,7 +262,7 @@ struct TrafficGuardTests {
         defer { Task { await service.stop() } }
         let clock = SimulatedClock()
         let connection = HTTPSHostConnection(address: service.address, deviceToken: { "token-ok" })
-        let updates = HostUpdates(client: HerdrClient(connection: connection), sleep: clock.sleep)
+        let updates = HostUpdates(client: HerdrClient(connection: connection), sleep: clock.sleep, resyncSleep: clock.sleep)
         let list = AgentListModel(updates: updates, transcripts: TranscriptReader(connection: connection))
         let chat = ConversationModel(
             client: HerdrClient(connection: connection), transcripts: TranscriptReader(connection: connection), paneID: Self.chatPane,
@@ -312,17 +321,17 @@ struct TrafficGuardTests {
         Self.report("HTTPS", counts: counts.merging(["心跳": Self.httpsHeartbeats]) { $1 }, bytes: bytesByKind)
         let breakdown = Self.breakdown(counts: counts, bytes: bytesByKind)
 
-        #expect(counts["agents.list", default: 0] <= 35, "快照：連上與訂閱對帳 2 + 每個狀態事件 1(23);實測 26")
+        #expect(counts["agents.list", default: 0] <= 190, "快照：連上與訂閱對帳 2 + 每個狀態事件 1(23) + 訂閱期間每 30 秒重讀 1(約 120,#810);實測 146")
         #expect(counts["events.subscribe", default: 0] <= 2)
         #expect(counts["transcript.follow", default: 0] <= 2, "對話紀錄由主機服務推送，只開一次追蹤")
         #expect(counts["pane.read", default: 0] <= 420, "聊天輪詢讀畫面：實測 324(工作中約每 6 秒一次，#204);pane 不見時同一輪只讀一次\n\(breakdown)")
-        #expect(received.count <= 500, "app 送出的訊息：實測 387(讀畫面 324、快照 26、預覽 25、定位 8、連線與訂閱等 4)\n\(breakdown)")
+        #expect(received.count <= 650, "app 送出的訊息：實測 494(讀畫面 324、快照 146、預覽 12、定位 8、連線與訂閱等 4)\n\(breakdown)")
         #expect(bytes <= Self.httpsHourBudget, "位元組 \(bytes)\n\(breakdown)")
     }
 
-    /// HTTPS 一小時的位元組上限：0.56.0 CI 實測 500,395 B 約 1.3 倍再取整(推送的對話紀錄約 0.21 MB、`agents.list` 回應、讀畫面、心跳)。
+    /// HTTPS 一小時的位元組上限：列表訂閱期間每 30 秒重讀(#810)後 CI 實測 998,445 B 的 1.3 倍(`agents.list` 回應約 0.6 MB、推送的對話紀錄約 0.21 MB、讀畫面、心跳)。
     /// 聊天改回每輪讀快照會多約 1,350 × 0.65 KB ≈ 0.9 MB。
-    static let httpsHourBudget = 650_000
+    static let httpsHourBudget = 1_300_000
 
     static func messageType(_ text: String) -> String? {
         (try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])?["type"] as? String

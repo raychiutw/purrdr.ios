@@ -1,4 +1,6 @@
 import Foundation
+import Observation
+import Synchronization
 import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrTestSupport
@@ -398,3 +400,169 @@ struct HostUpdatesTests {
         #expect(changed??.status == .blocked)
     }
 }
+
+/// 手動送出的定期重讀計時(#810):`fire()` 一次讓訂閱期間的等待結束一次;task 被取消時丟 `CancellationError`。
+final class ManualTicks: Sendable {
+    private let stream: AsyncStream<Void>
+    private let continuation: AsyncStream<Void>.Continuation
+
+    init() {
+        (stream, continuation) = AsyncStream<Void>.makeStream()
+    }
+
+    func fire() { continuation.yield() }
+
+    var sleep: Sleep {
+        { _ in
+            var iterator = self.stream.makeAsyncIterator()
+            guard await iterator.next() != nil, !Task.isCancelled else { throw CancellationError() }
+        }
+    }
+}
+
+final class ChangeFlag: Sendable {
+    private let changed = Mutex(false)
+    var isSet: Bool { changed.withLock { $0 } }
+    func set() { changed.withLock { $0 = true } }
+}
+
+/// 訂閱期間定期重讀(#810):漏掉狀態事件時列表不會停在舊狀態。
+@MainActor
+@Suite("主機更新來源:訂閱期間定期重讀", .timeLimit(.minutes(1)))
+struct HostUpdatesPeriodicResyncTests {
+    static func snapshot(status: String) -> Data {
+        Fixtures.modifiedLine("session.snapshot.ndjson") { SnapshotEdit.agent("w1:pB", in: &$0) { $0["agent_status"] = status } }
+    }
+
+    static func start(
+        _ connection: FakeHostConnection, ticks: ManualTicks, sleep: @escaping Sleep = RecordingSleeper { _ in true }.sleep
+    ) -> (HostUpdates, Task<Void, Never>) {
+        let updates = HostUpdates(client: HerdrClient(connection: connection), sleep: sleep, resyncSleep: ticks.sleep)
+        let task = Task { await updates.run() }
+        return (updates, task)
+    }
+
+    /// 連上並對帳完(快照、訂閱、ack 的對帳)，主機回 `status`。
+    static func connected(_ connection: FakeHostConnection, status: String) async {
+        await connection.expect(.snapshot, wire: snapshot(status: status))
+        await connection.expectSubscription(wire: HostUpdatesTests.started)
+        await connection.expect(.snapshot, wire: snapshot(status: status))
+    }
+
+    @Test("訂閱期間主機改了狀態卻沒送事件:到了重讀時間就讀到新狀態")
+    func missedEventIsRecoveredByPeriodicRead() async throws {
+        let connection = FakeHostConnection()
+        await Self.connected(connection, status: "blocked")
+        await connection.expect(.snapshot, wire: Self.snapshot(status: "idle"))
+        let ticks = ManualTicks()
+        let (updates, task) = Self.start(connection, ticks: ticks)
+        defer { task.cancel() }
+        try await waitUntil { await MainActor.run { updates.isSubscribed } }
+        #expect(updates.snapshot?.agents.first { $0.paneID == "w1:pB" }?.status == .blocked)
+
+        ticks.fire()
+
+        try await waitUntil { await MainActor.run { updates.snapshot?.agents.first { $0.paneID == "w1:pB" }?.status == .idle } }
+        #expect(await HostUpdatesTests.methods(connection) == ["session.snapshot", "events.subscribe", "session.snapshot", "session.snapshot"])
+    }
+
+    @Test("定期重讀讀到的內容沒變:不觸發重畫")
+    func unchangedPeriodicReadDoesNotInvalidate() async throws {
+        let connection = FakeHostConnection()
+        await Self.connected(connection, status: "blocked")
+        await connection.expect(.snapshot, wire: Self.snapshot(status: "blocked"))
+        let ticks = ManualTicks()
+        let (updates, task) = Self.start(connection, ticks: ticks)
+        defer { task.cancel() }
+        try await waitUntil { await MainActor.run { updates.isSubscribed } }
+        let flag = ChangeFlag()
+        withObservationTracking({ _ = updates.snapshot; _ = updates.phase }, onChange: { flag.set() })
+
+        ticks.fire()
+        try await waitUntil { await connection.requests.count == 4 }
+        await connection.expect(.snapshot, wire: Self.snapshot(status: "blocked"))
+        await connection.send(event: HostUpdatesTests.workspaceUpdated, toSubscription: 0)
+        try await waitUntil { await connection.requests.count == 5 }
+
+        #expect(!flag.isSet)
+    }
+
+    @Test("取消後不再重讀")
+    func cancellationStopsPeriodicRead() async throws {
+        let connection = FakeHostConnection()
+        await Self.connected(connection, status: "blocked")
+        await connection.expect(.snapshot, wire: Self.snapshot(status: "idle"))
+        let ticks = ManualTicks()
+        let (updates, task) = Self.start(connection, ticks: ticks)
+        try await waitUntil { await MainActor.run { updates.isSubscribed } }
+
+        task.cancel()
+        await task.value
+        ticks.fire()
+        try await Task.sleep(for: .milliseconds(200))
+
+        #expect(await connection.requests.count == 3)
+    }
+
+    @Test("讀取進行中到了重讀時間:不多讀(併進正在進行的那次)")
+    func tickDuringReadDoesNotReadAgain() async throws {
+        let connection = FakeHostConnection()
+        await Self.connected(connection, status: "blocked")
+        await HostUpdatesTests.expectSnapshots(connection, count: 3)
+        let ticks = ManualTicks()
+        let (updates, task) = Self.start(connection, ticks: ticks)
+        defer { task.cancel() }
+        try await waitUntil { await MainActor.run { updates.isSubscribed } }
+
+        await connection.hold("session.snapshot")
+        await connection.send(event: HostUpdatesTests.statusChanged(), toSubscription: 0)
+        try await waitUntil { await connection.heldCount == 1 }
+        ticks.fire()
+        try await Task.sleep(for: .milliseconds(100))
+        await connection.releaseHeld()
+        try await waitUntil { await connection.requests.count == 4 }
+        try await HostUpdatesTests.barrier(connection, before: 4)
+
+        #expect(await connection.requests.count == 5)
+    }
+
+    @Test("定期重讀進行中又到重讀時間:不再多讀")
+    func tickDuringPeriodicReadDoesNotReadAgain() async throws {
+        let connection = FakeHostConnection()
+        await Self.connected(connection, status: "blocked")
+        await connection.expect(.snapshot, wire: Self.snapshot(status: "blocked"))
+        let ticks = ManualTicks()
+        let (updates, task) = Self.start(connection, ticks: ticks)
+        defer { task.cancel() }
+        try await waitUntil { await MainActor.run { updates.isSubscribed } }
+
+        await connection.hold("session.snapshot")
+        ticks.fire()
+        try await waitUntil { await connection.heldCount == 1 }
+        ticks.fire()
+        try await Task.sleep(for: .milliseconds(100))
+        await connection.releaseHeld()
+        try await waitUntil { await connection.requests.count == 4 }
+        await connection.expect(.snapshot, wire: Self.snapshot(status: "blocked"))
+        await connection.send(event: HostUpdatesTests.workspaceUpdated, toSubscription: 0)
+        try await waitUntil { await connection.requests.count == 5 }
+
+        #expect(await HostUpdatesTests.methods(connection).filter { $0 == "session.snapshot" }.count == 4)
+    }
+
+    @Test("定期重讀失敗:照現有的退避處理")
+    func periodicReadFailureBacksOff() async throws {
+        let connection = FakeHostConnection()
+        await Self.connected(connection, status: "blocked")
+        let sleeper = RecordingSleeper { _ in false }
+        let ticks = ManualTicks()
+        let (updates, task) = Self.start(connection, ticks: ticks, sleep: sleeper.sleep)
+        defer { task.cancel() }
+        try await waitUntil { await MainActor.run { updates.isSubscribed } }
+
+        ticks.fire()
+
+        try await waitUntil { await sleeper.requested == [.seconds(1)] }
+    }
+}
+

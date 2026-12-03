@@ -17,20 +17,61 @@ extension View {
 }
 
 /// prominent 樣式的字預設是白色，深色模式白字對主色不到 4.5:1,所以字色改 `onProminentFill`。
-/// 停用時不套這組顏色(#726):強制的字色與填色不會跟著停用變淡,深色模式下停用的按鈕會變成看不見的一塊黑;
-/// 停用交給系統的外觀(填色與字一起變淡、仍看得到字)。
+/// 停用時改用自畫的中性外觀(#726、#812):系統 prominent 的停用外觀在深色玻璃上會變黑底、字看不見,
+/// 所以停用是次要文字色加淡填色(`DisabledProminentButtonStyle`)。
 private struct FilledProminentModifier: ViewModifier {
     let isGlass: Bool
     @Environment(\.isEnabled) private var isEnabled
 
     func body(content: Content) -> some View {
         if !isEnabled {
-            if isGlass { content.buttonStyle(.glassProminent) } else { content.buttonStyle(.borderedProminent) }
+            content.buttonStyle(DisabledProminentButtonStyle())
         } else if isGlass {
             content.buttonStyle(.glassProminent).tint(ProminentFillStyle()).foregroundStyle(.onProminentFill)
         } else {
             content.buttonStyle(.borderedProminent).tint(ProminentFillStyle()).foregroundStyle(.onProminentFill)
         }
+    }
+}
+
+/// 停用的填色按鈕(#812):中性淡填色加次要文字色、膠囊形;深淺色、增加對比都看得清字,不跟系統停用外觀變黑。
+struct DisabledProminentButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        DisabledProminentButtonBody(configuration: configuration)
+    }
+}
+
+private struct DisabledProminentButtonBody: View {
+    let configuration: ButtonStyleConfiguration
+    @Environment(\.colorScheme) private var colorScheme
+
+    /// 用到停用外觀的填色按鈕都是膠囊;圓形的送出鍵不走停用(以不接受點擊表示)。
+    var body: some View {
+        configuration.label
+            .foregroundStyle(.secondaryText)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 6)
+            .background(DisabledProminentFill.color(in: colorScheme), in: Capsule())
+    }
+}
+
+/// 停用時的玻璃按鈕:可用是 `.glass`,停用改中性外觀(系統 `.glass` 停用在玻璃面板上字會糊掉)。
+private struct GlassOrNeutralDisabledModifier: ViewModifier {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        if isEnabled {
+            content.buttonStyle(.glass)
+        } else {
+            content.buttonStyle(DisabledProminentButtonStyle())
+        }
+    }
+}
+
+extension View {
+    /// 玻璃按鈕,停用時改 `DisabledProminentButtonStyle`(#812)。
+    func glassOrNeutralDisabledButtonStyle() -> some View {
+        modifier(GlassOrNeutralDisabledModifier())
     }
 }
 

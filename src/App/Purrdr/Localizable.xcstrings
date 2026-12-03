@@ -2866,17 +2866,6 @@
         }
       }
     },
-    "Chat history" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "聊天紀錄"
-          }
-        }
-      }
-    },
     "Chat, Terminal, and the Demo Host" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5738,17 +5727,6 @@
         }
       }
     },
-    "Files on the host changed while Purrdr was updating them. Nothing was changed; try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Purrdr 更新期間，主機上的檔案被改動了。沒有做任何變更，請再試一次。"
-          }
-        }
-      }
-    },
     "Files over 25 MB can’t be uploaded." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7235,17 +7213,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "至少要留一種。要完全不收通知,請關閉這台主機的通知。收通知的裝置在帳號頁管理。"
-          }
-        }
-      }
-    },
-    "Keeps a private copy of conversations on this computer." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在這台主機上保存一份只有你看得到的對話。"
           }
         }
       }
@@ -10573,13 +10540,13 @@
         }
       }
     },
-    "Purrdr will add a small Codex launcher on this host, as “%@”. It changes nothing else. You can turn it off here at any time." : {
+    "Purrdr will add a small Codex launcher on this host. It changes nothing else. You can turn it off here at any time." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Purrdr 會以「%@」在這台主機加入一個小型 Codex 啟動器，不會更動其他東西。你隨時可以在這裡關閉。"
+            "value" : "Purrdr 會在這台主機加入一個小型 Codex 啟動器，不會更動其他東西。你隨時可以在這裡關閉。"
           }
         }
       }
@@ -13565,6 +13532,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "App Store 無法續訂,請更新付款方式,否則 Plus 會停止。"
+          }
+        }
+      }
+    },
+    "The Codex launcher isn’t available on Windows hosts yet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Windows 主機目前還不能使用 Codex 啟動器。"
           }
         }
       }
@@ -18389,83 +18367,6 @@
         }
       }
     },
-    "Event Log" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "事件日誌"
-          }
-        }
-      }
-    },
-    "Space Used" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已使用空間"
-          }
-        }
-      }
-    },
-    "%@ of %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@／%2$@"
-          }
-        }
-      }
-    },
-    "Keep For" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "保存期限"
-          }
-        }
-      }
-    },
-    "90 Days" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "90 天"
-          }
-        }
-      }
-    },
-    "Forever" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "永久"
-          }
-        }
-      }
-    },
-    "Clear Event Log…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "清除事件日誌…"
-          }
-        }
-      }
-    },
     "Claude Code Hook" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18473,39 +18374,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Claude Code hook"
-          }
-        }
-      }
-    },
-    "This device is paired read-only, so it can’t change the event log or the Claude Code hook." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台裝置以唯讀方式配對，所以不能更改事件日誌或 Claude Code hook。"
-          }
-        }
-      }
-    },
-    "Clear the Event Log?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要清除事件日誌嗎？"
-          }
-        }
-      }
-    },
-    "Turn Off the Event Log?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要關閉事件日誌嗎？"
           }
         }
       }
@@ -18521,28 +18389,6 @@
         }
       }
     },
-    "Everything the host saved in the event log is deleted. Your agents aren’t affected." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "主機保存在事件日誌裡的內容會全部刪除。你的 Agent 不受影響。"
-          }
-        }
-      }
-    },
-    "The host stops saving the event log and deletes what it saved. Your agents aren’t affected." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "主機會停止保存事件日誌，並刪除已保存的內容。你的 Agent 不受影響。"
-          }
-        }
-      }
-    },
     "Purrdr stops getting live replies and approval requests from Claude Code. Your own Claude Code settings aren’t changed." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18554,28 +18400,6 @@
         }
       }
     },
-    "Clear Event Log" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "清除事件日誌"
-          }
-        }
-      }
-    },
-    "Turn Off Event Log" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "關閉事件日誌"
-          }
-        }
-      }
-    },
     "Turn Off Hook" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18583,17 +18407,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "關閉 hook"
-          }
-        }
-      }
-    },
-    "The event log is turned off." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "事件日誌已關閉。"
           }
         }
       }
@@ -18616,6 +18429,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法修改 Claude Code 的設定檔。請到主機上檢查後再試一次。"
+          }
+        }
+      }
+    },
+    "This device is paired read-only, so it can’t change the Claude Code hook." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台裝置以唯讀方式配對，所以不能更改 Claude Code hook。"
           }
         }
       }

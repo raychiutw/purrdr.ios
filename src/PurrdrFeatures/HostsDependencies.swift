@@ -19,8 +19,6 @@ public struct HostsStores {
     public var chatPreferences: any HostChatPreferencesStore
     public var hostIcons: any HostIconStore
     public var conversationCache: any ConversationCache
-    /// 對話副本(事件日誌的事件、序號、列高);刪除主機時整批清掉。
-    public var replicaStore: any ConversationReplicaStore
     public var skeletonRowCounts: any SkeletonRowCountStore
     public var offlineQueues: any OfflineQueueStore
     /// 真主機的主機寫入同意。
@@ -33,10 +31,8 @@ public struct HostsStores {
         planUsageSelection: any PlanUsageSelectionStore, usageDisplay: UsageDisplaySetting, hostPicker: any HostPickerStore,
         chatPreferences: any HostChatPreferencesStore, hostIcons: any HostIconStore, conversationCache: any ConversationCache,
         skeletonRowCounts: any SkeletonRowCountStore, offlineQueues: any OfflineQueueStore,
-        hostConsent: any HostWriteConsentStore, demoConsent: any HostWriteConsentStore,
-        replicaStore: any ConversationReplicaStore = InMemoryConversationReplicaStore()
+        hostConsent: any HostWriteConsentStore, demoConsent: any HostWriteConsentStore
     ) {
-        self.replicaStore = replicaStore
         self.hosts = hosts
         self.selection = selection
         self.currentHost = currentHost
@@ -141,7 +137,7 @@ extension HostsModel {
         self.init(
             store: stores.hosts, demoChannel: dependencies.demo.channel, demoFiles: dependencies.demo.files,
             demoCompanions: dependencies.demo.companions, demoReset: dependencies.demo.reset, demoHostService: dependencies.demo.hostService,
-            conversationCache: stores.conversationCache, replicaStore: stores.replicaStore,
+            conversationCache: stores.conversationCache,
             preferences: stores.chatPreferences, hostIcons: stores.hostIcons, selectionStore: stores.selection,
             currentHost: stores.currentHost, planUsageSelection: stores.planUsageSelection, usageDisplay: stores.usageDisplay,
             hostPicker: stores.hostPicker, demoConsent: stores.demoConsent, hostConsent: stores.hostConsent,

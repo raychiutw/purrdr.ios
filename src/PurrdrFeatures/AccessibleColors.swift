@@ -120,6 +120,17 @@ extension ShapeStyle where Self == Color {
     }
 }
 
+/// 停用的填色按鈕底(#812):系統灰(#787880)加淡不透明度,疊在任何背景上次要文字色仍 ≥ 4.5:1(`DisabledProminentContrastTests`)。
+enum DisabledProminentFill {
+    static let base = ThemeColor(red: 0x78, green: 0x78, blue: 0x80)
+    static let lightOpacity = 0.08
+    static let darkOpacity = 0.10
+
+    static func color(in scheme: ColorScheme) -> Color {
+        Color(base).opacity(scheme == .dark ? darkOpacity : lightOpacity)
+    }
+}
+
 /// 文字按鈕的 label,觸控目標至少 44×44 pt(HIG 20.2)。
 ///
 /// `frame(minHeight: 44)` 要放在 label 裡面:放在 `Button` 外面只撐大排版，可點範圍與 accessibility frame

@@ -1,6 +1,6 @@
 import Foundation
 
-/// 事件日誌的訊息 JSON(格式見 protocol/claude-transcript-cases.json 的 messageFormat)換成 `TranscriptMessage`。
+/// 主機服務訊息 JSON(格式見 protocol/claude-transcript-cases.json 的 messageFormat)換成 `TranscriptMessage`;共用案例一致性測試用。
 public enum JournalMessageDecoder {
     /// 看不懂(不是物件、沒有 id 或 role)回 `nil`。認不得的片段保留原文成註記,不丟掉。
     public static func decode(_ json: String) -> TranscriptMessage? {

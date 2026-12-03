@@ -95,7 +95,7 @@ final class FakeHostService: Sendable {
         var deviceReplies: [String: [String]] = [:]
         /// git 讀取訊息(`git.status`／`git.diff`,#310)的回應：訊息種類 → 依序回的 JSON 物件(不含 `request_id`)。
         var gitReplies: [String: [String]] = [:]
-        /// 用量與資料夾瀏覽訊息(`usage.*`、`claude_usage.*`、`directory.list`,0.12.0;另含 `journal.*`、`claude_hooks.*`)依序回的 JSON 物件(不含 `request_id`):
+        /// 用量與資料夾瀏覽訊息(`usage.*`、`claude_usage.*`、`directory.list`,0.12.0;另含 `claude_hooks.*`)依序回的 JSON 物件(不含 `request_id`):
         /// 訊息種類 → 回應;沒設定時回同名的範例檔(`server.<種類>-result.json`)。
         var usageReplies: [String: [String]] = [:]
         /// `welcome` 的 `home_directory`;`nil` 是範例的值。
@@ -461,10 +461,10 @@ final class FakeHostService: Sendable {
             object["request_id"] = requestID
             return [.text(Self.json(object))]
         case "usage.codex", "usage.claude", "usage.antigravity", "antigravity_usage.status", "antigravity_usage.install", "antigravity_usage.remove", "usage.session_context", "claude_usage.status", "claude_usage.install",
-            "claude_usage.remove", "directory.list", "slash.list", "journal.status", "journal.set_retention", "journal.clear",
+            "claude_usage.remove", "directory.list", "slash.list",
             "claude_hooks.status", "claude_hooks.remove":
-            if ["claude_usage.install", "claude_usage.remove", "antigravity_usage.install", "antigravity_usage.remove", "journal.set_retention",
-                "journal.clear", "claude_hooks.remove"].contains(type),
+            if ["claude_usage.install", "claude_usage.remove", "antigravity_usage.install", "antigravity_usage.remove",
+                "claude_hooks.remove"].contains(type),
                let token = Self.token(authorization), settings.readOnlyTokens.contains(token) {
                 return [.text(Self.error(requestID, "read_only_device"))]
             }

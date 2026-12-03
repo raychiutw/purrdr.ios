@@ -175,3 +175,19 @@ struct AddHostGuideModelTests {
         #expect(model.save() == nil)
     }
 }
+
+/// 底部面板在鍵盤升起時的顯示規則(#812)。
+@Suite("新增主機引導的底部面板與鍵盤")
+struct AddHostGuideBottomPanelTests {
+    @Test("沒有欄位聚焦時顯示面板", .timeLimit(.minutes(1)))
+    func shownWhenNotEditing() {
+        #expect(AddHostGuideModel.showsBottomPanel(editing: nil))
+    }
+
+    @Test("任一欄位聚焦(鍵盤升起)時收起面板", .timeLimit(.minutes(1)), arguments: [
+        AddHostGuideModel.Field.address, .port, .username, .pairAddress, .pairPort, .pairingCode, .password, .privateKey,
+    ])
+    func hiddenWhenEditing(field: AddHostGuideModel.Field) {
+        #expect(!AddHostGuideModel.showsBottomPanel(editing: field))
+    }
+}

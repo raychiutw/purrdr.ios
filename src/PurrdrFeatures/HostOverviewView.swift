@@ -195,8 +195,8 @@ struct HostOverviewView: View {
                 }
             }
         }
-        if let eventLog = models.eventLog {
-            HostLogSection(model: eventLog)
+        if let claudeHooks = models.claudeHooks {
+            ClaudeHooksSection(model: claudeHooks)
         }
     }
 

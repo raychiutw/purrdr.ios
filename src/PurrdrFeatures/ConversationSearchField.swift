@@ -2,7 +2,7 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 
-/// 對話內搜尋(#781):搜尋欄加上命中訊息的清單;範圍是已載入的訊息(離線時是手機上的副本)。
+/// 對話內搜尋(#781):搜尋欄加上命中訊息的清單;範圍是已載入的訊息(離線時是手機上快取的內容)。
 struct ConversationSearchField: ViewModifier {
     @Bindable var model: ConversationModel
 
@@ -14,7 +14,6 @@ struct ConversationSearchField: ViewModifier {
                 }
             }
             .modifier(ConversationSearchable(text: $model.searchQuery))
-            .onChange(of: model.searchQuery) { _, _ in model.prepareSearch() }
     }
 }
 

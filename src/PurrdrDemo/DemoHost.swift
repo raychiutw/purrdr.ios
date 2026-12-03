@@ -236,6 +236,7 @@ public actor DemoHost: HostChannel {
     struct ProtocolState {
         var antigravityUsageInstalled = false
         var themeReferenceInstalled = false
+        var codexLauncherInstalled = false
         var uploads = 0
     }
 

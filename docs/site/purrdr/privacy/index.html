@@ -24,12 +24,13 @@
 
   <section lang="zh-Hant" id="zh">
     <h1>隱私權政策</h1>
-    <p class="meta">適用於 iOS／iPadOS App「Purrdr: Agent Chat」與其後台服務。生效日期:2026 年 11 月 29 日。</p>
+    <p class="meta">適用於 iOS／iPadOS App「Purrdr: Agent Chat」與其後台服務。生效日期:2026 年 12 月 3 日。</p>
 
     <div class="card">
       <p><strong>重點</strong></p>
       <ul>
-        <li>聊天、終端機與你傳給 Agent 的圖片，都是 App 經 SSH <strong>直接</strong>連到你自己的電腦，<strong>不經過我們的伺服器</strong>。</li>
+        <li>聊天、終端機與你傳給 Agent 的圖片，都是 App <strong>直接</strong>連到你自己的電腦(經你的 Tailscale 網路或 SSH),<strong>不經過我們的伺服器</strong>。</li>
+        <li>你的電腦需要安裝 Purrdr 主機服務。它只讀 Agent 原本就存在你電腦上的對話紀錄，<strong>不另外保存事件日誌或對話副本</strong>;手機只快取你看過的內容。</li>
         <li>不需要帳號就能用聊天與終端機。只有要收推播通知、或訂閱 Purrdr Plus(主機同步)時才需要登入會員。</li>
         <li>沒有廣告、沒有分析或追蹤 SDK、不跨 App 或網站追蹤你，也不販售任何資料。</li>
         <li>SSH 私鑰、密碼與 passphrase 只存在你的裝置上，永不上傳。</li>
@@ -50,18 +51,39 @@
       <li><strong>流量計量</strong>:「Traffic」分頁的資料用量(各主機、Wi-Fi 或行動網路、上傳或下載的位元組,保留 30 天)只存在這支裝置。</li>
       <li><strong>通知用的主機名稱對應表</strong>:為了在通知上顯示電腦名稱,App 把「配對雜湊 → 主機顯示名稱」存在 App Group(與 App 內的通知擴充功能共用),不含金鑰、權杖或位址。</li>
       <li><strong>診斷記錄</strong>:閃退、系統提供的當機與卡頓報告(MetricKit)、聊天捲動卡頓,以及「操作記錄」開啟時顯示給你的錯誤與連線事件,只記種類、代碼、機型、版本與耗時,不含主機名稱、位址、帳號名稱或對話內容(主機只以匿名序號表示);存在這支裝置的本機檔案、不備份、不上傳,上限約 1 MB。你可以在「帳號與設定 → 診斷記錄」自己選擇要不要分享給我們,也能整份清除。</li>
-      <li><strong>對話快取</strong>:最近的對話內容會快取在這支裝置的本機資料庫，讓你下次打開聊天時立刻看到;不會備份、不會上傳，在 App 裡刪除主機會一併清掉那台主機的快取，刪除 App 也會移除。</li>
+      <li><strong>對話快取</strong>:你看過的對話內容會快取在這支裝置的本機資料庫，讓你下次打開聊天時立刻看到，離線時也能閱讀與搜尋這份快取(畫面會標示最後更新時間)。快取只含你看過的部分，不保證完整，也沒有主機端的完整副本;離線時排隊等送出的訊息同樣只存在本機。快取不會備份、不會上傳，在 App 裡刪除主機會一併清掉那台主機的快取，刪除 App 也會移除。</li>
     </ul>
 
     <h2>2. 直接在你的裝置與你的電腦之間傳輸的資料</h2>
-    <p>App 以 SSH(Tailscale SSH 或 OpenSSH,加密連線)直接連到你設定的主機，執行 herdr 的指令並讀取對話紀錄。下列內容只在你的裝置與你的電腦之間傳輸，<strong>不經過我們的伺服器，我們也看不到</strong>:</p>
+    <p>每台主機都要安裝 Purrdr 主機服務(<code>raychiutw/purrdr.host</code>)。App 透過它連到你的電腦:HTTPS 主機經你自己的 Tailscale 網路連到主機服務;SSH 主機(Tailscale SSH 或 OpenSSH)則經加密的 SSH 連線，由主機服務轉接。主機服務在你的電腦上操作 herdr 並讀取 Agent 的對話紀錄。下列內容只在你的裝置與你的電腦之間傳輸，<strong>不經過我們的伺服器，我們也看不到</strong>:</p>
     <ul>
       <li>Agent 的對話紀錄、你送出的 prompt、slash 指令、提問的答案。</li>
       <li>終端機的輸入與輸出。</li>
       <li>你用相機拍攝或從相簿選取、要傳給 Agent 的圖片：上傳到主機的 <code>~/.purrdr/uploads/</code>。相簿使用系統的選取器，App 不需要也不會取得整個相簿的權限;相機只在你按下拍照或掃描主機配對 QR code 時使用,掃描的內容只在裝置上處理。</li>
       <li>你同意後才寫到主機上的檔案(例如推播外掛、主題參考檔、Claude 用量設定),都可以在 App 裡還原。</li>
     </ul>
-    <p>安裝了 Purrdr 主機服務(<code>raychiutw/purrdr.host</code>)的主機也可以改以 HTTPS 連線:App 經你自己的 Tailscale 網路直接連到那台電腦上的主機服務,內容同樣<strong>不經過我們的伺服器</strong>。</p>
+    <p>兩種連線方式的內容都<strong>不經過我們的伺服器</strong>。登入 Shell 與主機服務的安裝仍直接走 SSH。</p>
+
+    <h3>對話內容不另存</h3>
+    <p>主機服務直接讀 Agent 在你電腦上的對話紀錄，解析後送給手機，<strong>不另外保存事件日誌、對話副本或搜尋索引</strong>。你電腦上多出來的只有主機服務的設定與已配對裝置清單。手機只快取你看過的內容(見第 1 節)。Agent 自己刪除或改名對話紀錄時，這段對話就讀不到。</p>
+
+    <h3>主機服務在你的電腦上做什麼</h3>
+    <ul>
+      <li>安裝時會在畫面上列出要改的項目，經你一次同意才進行:安裝主機服務、設定自動啟動、設定 Claude Code hook(下一項)。都可以在 App 或電腦上完整還原;解除安裝(<code>purrdr uninstall</code>)會停止自動啟動並移除主機服務的檔案與設定。</li>
+      <li>主機服務只在電腦本機接受連線，不提供任意指令執行。已配對的裝置各有權杖,可個別撤銷或設為唯讀。</li>
+      <li>啟動後會檢查並自動更新主機服務本身(可關閉)。App 要求更新時，主機服務太舊的主機會先請你同意再更新，更新前會告知有 Agent 正在工作。</li>
+      <li>跨主機用量、Codex 啟動器與主機的 Agent 設定，都是 App 向各台主機的主機服務讀取，資料只在你的裝置與那些電腦之間。</li>
+    </ul>
+
+    <h3>Claude Code hook</h3>
+    <ul>
+      <li><strong>裝在哪</strong>:Claude Code 的設定檔(你的使用者資料夾底下 <code>.claude/settings.json</code>)。只新增與移除 Purrdr 自己的項目，不動你原有的 hook;設定檔被鎖定或不是合法格式時不安裝。</li>
+      <li><strong>做什麼</strong>:Claude Code 要你核准工具、或問你問題時，hook 把那次請求交給電腦上的主機服務(hook 程式就是主機服務的執行檔，不另外連網),讓你在手機上允許一次、拒絕或回答，電腦與手機先答先贏;沒有人回答時<strong>不會自動放行</strong>。它也讓回覆分批顯示。只對在 herdr Pane 裡跑的 Claude Code 生效，其他 session 不受影響。hook 出錯時立刻放手，Claude Code 照常運作。這些內容只在你的電腦與你的裝置之間傳輸，不經過我們的伺服器。</li>
+      <li><strong>怎麼關</strong>:主機首頁的「Claude Code hook」可單獨關閉(會先確認，唯讀裝置不能改);也可以解除安裝主機服務一併移除。關閉後 Claude Code 的核准與提問回到電腦上，手機改為看畫面。</li>
+    </ul>
+
+    <h3>聊天裡的 HTML 預覽(連網的 CDN)</h3>
+    <p>Agent 產生的 HTML 可以在聊天裡預覽。Mermaid 圖、數學式與程式碼上色都由 App 內建的程式在你的裝置上處理，<strong>不會連網下載</strong>。只有 HTML 預覽的頁面本身若引用外部套件或字型，才會從下列四個 CDN 載入:jsDelivr(<code>cdn.jsdelivr.net</code>)、cdnjs(<code>cdnjs.cloudflare.com</code>)、unpkg(<code>unpkg.com</code>)與 Google Fonts(<code>fonts.googleapis.com</code>、<code>fonts.gstatic.com</code>)。其他網址一律封鎖，也不能從預覽跳到別的網頁。載入時 CDN 會看到你的 IP 位址、請求的檔案路徑與一般的網路連線資訊(例如 User-Agent);預覽內容與對話內容不會被送出。預覽與 App 的資料隔離:不共用 cookie 與儲存空間，也不能呼叫 App 的功能。</p>
     <p>使用 Tailscale SSH 時，連線經你自己的 Tailscale 網路(tailnet)建立，受 Tailscale 的隱私權政策規範;若主機要求重新驗證，App 會以瀏覽器打開 Tailscale 的驗證頁面。</p>
 
     <h2>3. 會員(只有登入時)</h2>
@@ -113,6 +135,7 @@
     <ul>
       <li>沒有廣告，沒有第三方分析、當機回報或追蹤 SDK;不使用廣告識別碼(IDFA),不跨 App 或網站追蹤你。</li>
       <li>不販售、不出租、不分享你的資料給資料仲介。</li>
+      <li>不保存事件日誌或對話副本:沒有在你的電腦、我們的伺服器或任何第三方另存一份對話內容。</li>
       <li>診斷記錄不會自動上傳,也沒有第三方當機回報或分析服務;只有你按「分享診斷記錄」並自己選擇寄給誰時,才會離開這支裝置。</li>
       <li>「拷貝診斷資訊」只在你按下時複製到剪貼簿，內容是 App 版本、iOS 版本、裝置種類、主機數量與 herdr 版本，不含主機名稱、位址、使用者名稱或對話;要不要寄給我們由你決定。</li>
     </ul>
@@ -123,7 +146,8 @@
       <tbody>
         <tr><td>Cloudflare(Workers、D1)</td><td>代管後台與資料庫。Cloudflare 會在提供服務時處理請求的網路資訊(例如 IP 位址);後台開啟 Cloudflare 的執行紀錄(Workers Logs)用於除錯，依 Cloudflare 的設定短期保留。</td></tr>
         <tr><td>Apple</td><td>Sign in with Apple、App 內購買與訂閱通知、推播(APNs)。</td></tr>
-        <tr><td>Google</td><td>Google 登入(只有你選擇用 Google 登入時)。</td></tr>
+        <tr><td>Google</td><td>Google 登入(只有你選擇用 Google 登入時);Google Fonts(只有 HTML 預覽的頁面引用時)。</td></tr>
+        <tr><td>jsDelivr、cdnjs、unpkg</td><td>公開 CDN,只有 HTML 預覽的頁面引用其上的套件時才連線(見第 2 節)。</td></tr>
       </tbody>
     </table>
     <p>除了法律要求，我們不會把你的資料提供給其他人。</p>
@@ -151,12 +175,13 @@
 
   <section lang="en" id="en">
     <h1>Privacy Policy</h1>
-    <p class="meta">Applies to the iOS/iPadOS app “Purrdr: Agent Chat” and its backend service. Effective November 29, 2026.</p>
+    <p class="meta">Applies to the iOS/iPadOS app “Purrdr: Agent Chat” and its backend service. Effective December 3, 2026.</p>
 
     <div class="card">
       <p><strong>In short</strong></p>
       <ul>
-        <li>Chat, the terminal, and images you send to an agent go <strong>directly</strong> from the app to your own computer over SSH — <strong>never through our servers</strong>.</li>
+        <li>Chat, the terminal, and images you send to an agent go <strong>directly</strong> from the app to your own computer (over your Tailscale network or SSH) — <strong>never through our servers</strong>.</li>
+        <li>Your computer needs the Purrdr host service. It only reads the conversation logs your agent already keeps on your computer and <strong>keeps no event log or copy of your conversations</strong>; the phone only caches what you have viewed.</li>
         <li>Chat and the terminal never need an account. You only sign in to get push notifications or to subscribe to Purrdr Plus (host sync).</li>
         <li>No ads, no analytics or tracking SDKs, no tracking across apps or websites, and we never sell data.</li>
         <li>SSH private keys, passwords, and passphrases stay on your device and are never uploaded.</li>
@@ -177,18 +202,39 @@
       <li><strong>Traffic counters</strong>: the data usage shown in the Traffic tab (bytes per host, per Wi-Fi or cellular, up or down, kept for 30 days) stays only on this device.</li>
       <li><strong>Host-name map for notifications</strong>: so notifications can show the computer’s name, the app keeps a “pairing hash → host display name” map in an App Group shared with the app’s notification extension. It holds no keys, tokens, or addresses.</li>
       <li><strong>Diagnostic log</strong>: crashes, system crash and hang reports (MetricKit), chat scrolling hitches, and — when “Operation Log” is on — errors shown to you and connection events. It records only kinds, codes, device model, versions, and timings — never host names, addresses, account names, or conversation content (hosts appear only as anonymous numbers). It is a local file on this device, not backed up, not uploaded, about 1 MB at most. In Account &amp; Settings → Diagnostic Log you decide whether to share it with us, and you can clear it all.</li>
-      <li><strong>Conversation cache</strong>: recent conversation content is cached in a local database on this device so a chat appears instantly the next time you open it. It is not backed up or uploaded; removing a host in the app clears that host’s cache, and deleting the app removes it.</li>
+      <li><strong>Conversation cache</strong>: content you have viewed is cached in a local database on this device so a chat appears instantly the next time you open it. Offline you can read and search this cache (the screen shows when it was last updated). It holds only what you viewed, is not guaranteed to be complete, and there is no full copy on the host. Messages queued to send while offline also stay only on this device. The cache is not backed up or uploaded; removing a host in the app clears that host’s cache, and deleting the app removes it.</li>
     </ul>
 
     <h2>2. Data sent directly between your device and your computer</h2>
-    <p>The app connects directly to the hosts you set up over SSH (Tailscale SSH or OpenSSH, both encrypted), runs herdr commands, and reads conversation logs. The following travels only between your device and your computer — <strong>it never passes through our servers and we can’t see it</strong>:</p>
+    <p>Every host must run the Purrdr host service (<code>raychiutw/purrdr.host</code>), and the app talks to your computer through it: HTTPS hosts reach the host service over your own Tailscale network; SSH hosts (Tailscale SSH or OpenSSH) reach it through an encrypted SSH connection that relays to it. The host service operates herdr on your computer and reads your agent’s conversation logs. The following travels only between your device and your computer — <strong>it never passes through our servers and we can’t see it</strong>:</p>
     <ul>
       <li>Agent conversations, the prompts and slash commands you send, and your answers to agent questions.</li>
       <li>Terminal input and output.</li>
       <li>Photos you take or pick to send to an agent, uploaded to <code>~/.purrdr/uploads/</code> on the host. Picking uses the system photo picker, so the app never needs access to your whole library; the camera is used only when you take a photo or scan a host pairing QR code, and scanned content is processed only on the device.</li>
       <li>Files the app writes to your host only after you agree (such as the notification plugin, a theme reference file, or Claude usage settings), each of which you can undo in the app.</li>
     </ul>
-    <p>A host that runs the Purrdr host service (<code>raychiutw/purrdr.host</code>) can also be connected over HTTPS: the app talks directly, over your own Tailscale network, to the host service on that computer, and the content likewise <strong>never passes through our servers</strong>.</p>
+    <p>With either connection method the content <strong>never passes through our servers</strong>. The login shell and installing the host service still go straight over SSH.</p>
+
+    <h3>Conversations are not stored separately</h3>
+    <p>The host service reads your agent’s conversation logs on your computer and sends the parsed result to your phone. It <strong>keeps no event log, conversation copy, or search index</strong>. The only things it adds to your computer are its own settings and the list of paired devices. The phone caches only what you have viewed (see section 1). If the agent deletes or renames a conversation log, that conversation can no longer be read.</p>
+
+    <h3>What the host service does on your computer</h3>
+    <ul>
+      <li>Installation lists what it will change and goes ahead only after you agree once: installing the host service, setting it to start automatically, and setting up the Claude Code hook (next item). Everything can be fully undone from the app or on the computer; uninstalling (<code>purrdr uninstall</code>) stops auto-start and removes the host service’s files and settings.</li>
+      <li>The host service accepts connections only on the computer itself and does not run arbitrary commands. Each paired device has its own token that can be revoked individually or made read-only.</li>
+      <li>It checks for and applies updates to itself (can be turned off). When the app requires a newer version, an out-of-date host asks for your approval first, and you are told beforehand if an agent is working.</li>
+      <li>Cross-host usage, the Codex launcher, and each host’s agent settings are read by the app from each host’s host service; the data travels only between your device and those computers.</li>
+    </ul>
+
+    <h3>Claude Code hook</h3>
+    <ul>
+      <li><strong>Where it lives</strong>: Claude Code’s settings file (<code>.claude/settings.json</code> in your user folder). It adds and removes only Purrdr’s own entries and leaves your hooks alone; if the file is locked or not valid, it is not installed.</li>
+      <li><strong>What it does</strong>: when Claude Code asks you to approve a tool or asks a question, the hook hands that request to the host service on the computer (the hook program is the host service’s own executable and makes no network connections of its own) so you can allow once, deny, or answer on your phone; whichever of the computer or phone answers first wins. If nobody answers, it <strong>never approves automatically</strong>. It also lets replies appear in pieces. It only applies to Claude Code running inside a herdr pane; other sessions are unaffected. If the hook errors, it steps aside immediately and Claude Code carries on as usual. This content travels only between your computer and your device, never through our servers.</li>
+      <li><strong>How to turn it off</strong>: use “Claude Code hook” on the host’s home page (it asks first; read-only devices can’t change it), or uninstall the host service to remove it too. Once off, approvals and questions go back to the computer and the phone just shows the screen.</li>
+    </ul>
+
+    <h3>HTML previews in chat (CDNs)</h3>
+    <p>HTML an agent produces can be previewed in chat. Mermaid diagrams, math, and code highlighting are all handled by code built into the app on your device and <strong>are not downloaded from the internet</strong>. Only if the HTML preview page itself references outside libraries or fonts are they loaded, and only from these four CDNs: jsDelivr (<code>cdn.jsdelivr.net</code>), cdnjs (<code>cdnjs.cloudflare.com</code>), unpkg (<code>unpkg.com</code>), and Google Fonts (<code>fonts.googleapis.com</code>, <code>fonts.gstatic.com</code>). Every other address is blocked, and the preview cannot navigate away to other pages. When a file loads, the CDN can see your IP address, the file path requested, and ordinary connection details such as the User-Agent; the preview and conversation content are not sent. The preview is isolated from the app’s data: it shares no cookies or storage and cannot call app features.</p>
     <p>With Tailscale SSH, the connection runs over your own Tailscale network (tailnet) under Tailscale’s privacy policy. If your host asks you to re-authenticate, the app opens Tailscale’s check page in your browser.</p>
 
     <h2>3. Member account (only if you sign in)</h2>
@@ -240,6 +286,7 @@
     <ul>
       <li>No ads and no third-party analytics, crash reporting, or tracking SDKs. We don’t use the advertising identifier (IDFA) or track you across apps or websites.</li>
       <li>We don’t sell, rent, or share your data with data brokers.</li>
+      <li>We keep no event log or conversation copy: no extra copy of your conversations exists on your computer, on our servers, or with any third party.</li>
       <li>The diagnostic log is never uploaded automatically, and there is no third-party crash-reporting or analytics service; it leaves the device only if you tap “Share Diagnostic Log” and choose where to send it.</li>
       <li>“Copy Diagnostics” copies to your clipboard only when you tap it: the app version, iOS version, device type, number of hosts, and herdr version — never host names, addresses, user names, or conversations. Whether to send it to us is up to you.</li>
     </ul>
@@ -250,7 +297,8 @@
       <tbody>
         <tr><td>Cloudflare (Workers, D1)</td><td>Hosts our backend and database. Cloudflare processes network information such as IP addresses to deliver requests; our backend has Cloudflare’s execution logs (Workers Logs) on for debugging, kept briefly according to Cloudflare’s settings.</td></tr>
         <tr><td>Apple</td><td>Sign in with Apple, in-app purchases and subscription notifications, and notifications (APNs).</td></tr>
-        <tr><td>Google</td><td>Google sign-in (only if you choose it).</td></tr>
+        <tr><td>Google</td><td>Google sign-in (only if you choose it); Google Fonts (only if an HTML preview page references it).</td></tr>
+        <tr><td>jsDelivr, cdnjs, unpkg</td><td>Public CDNs, contacted only when an HTML preview page references libraries on them (see section 2).</td></tr>
       </tbody>
     </table>
     <p>We don’t give your data to anyone else unless the law requires it.</p>

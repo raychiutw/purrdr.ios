@@ -26,13 +26,19 @@ public final class InMemoryHostService: HostServiceTransport {
     }()
 
     private let hostServiceVersion: String
+    private let herdrVersion: String
     private let readOnly: Bool
+    private let features: [String]
     private let handler: Handler
     private let state = Mutex(State())
 
-    public init(hostServiceVersion: String = InMemoryHostService.currentHostServiceVersion, readOnly: Bool = false, handler: @escaping Handler = { _ in [] }) {
+    public init(hostServiceVersion: String = InMemoryHostService.currentHostServiceVersion, herdrVersion: String = "0.9.5", readOnly: Bool = false,
+        features: [String] = [], handler: @escaping Handler = { _ in [] }
+    ) {
         self.hostServiceVersion = hostServiceVersion
+        self.herdrVersion = herdrVersion
         self.readOnly = readOnly
+        self.features = features
         self.handler = handler
     }
 
@@ -67,8 +73,8 @@ public final class InMemoryHostService: HostServiceTransport {
         if case .hello(let hello) = message {
             return [.welcome(.init(
                 requestId: hello.requestId, protocolVersion: HostServiceProtocol.version, hostServiceVersion: hostServiceVersion,
-                herdr: .init(version: "0.9.5", protocol: 22, capabilities: []), readOnly: readOnly, homeDirectory: "/Users/demo",
-                hostId: "in-memory-host", features: []))]
+                herdr: .init(version: herdrVersion, protocol: 22, capabilities: []), readOnly: readOnly, homeDirectory: "/Users/demo",
+                hostId: "in-memory-host", features: features))]
         }
         return handler(message)
     }

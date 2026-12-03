@@ -347,6 +347,8 @@ private struct QuestionDockContent: View {
         let session = model.session
         if requests.availability == .offline {
             dockNote(String(localized: "You’re offline. Your answers are kept; reconnect to send."))
+        } else if model.failure == .terminalOnly {
+            dockNote(String(localized: "Answer this in the terminal."))
         } else if model.failure == .sendFailed {
             dockNote(String(localized: "Couldn’t send. Your answers are kept. Try again."))
         } else if session.isReview, !session.canSendAnswer {

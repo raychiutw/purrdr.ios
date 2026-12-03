@@ -125,7 +125,6 @@ struct HostServiceInstallView: View {
         case .hostService: "Purrdr helper"
         case .autostart: "Start automatically"
         case .agentHooks: "Agent approvals"
-        case .eventLog: "Chat history"
         }
     }
 
@@ -134,7 +133,6 @@ struct HostServiceInstallView: View {
         case .hostService: "A small app that lets your phone talk to your agents."
         case .autostart: "It starts by itself when you sign in to this computer."
         case .agentHooks: "Lets you approve Claude Code on your phone."
-        case .eventLog: "Keeps a private copy of conversations on this computer."
         }
     }
 

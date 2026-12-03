@@ -96,4 +96,43 @@ struct NewChatAntigravityAndPermissionTests {
         #expect(text == HostErrorText.message(for: HostServiceError.bypassPermissionsDisabled))
         #expect(text != HostErrorText.message(for: HostServiceError.unexpectedResponse))
     }
+
+    @Test("確認過略過權限才開始:agent.start 帶 --permission-mode bypassPermissions;沒確認什麼都不送")
+    func confirmedBypassStartsWithMode() async throws {
+        let connection = FakeHostConnection()
+        await connection.setHostServiceVersion("0.19.0")
+        await connection.expect(.workspaceCreate, wire: NewChatResumeTests.created)
+        await connection.expect(.agentStart, wire: NewChatResumeTests.agentStarted)
+        await connection.expect(.agentPrompt, wire: NewChatResumeTests.line(#"{"id":"purrdr:agent.prompt","result":{"type":"agent_prompted","delivery":"submitted"}}"#))
+        let model = Self.model(connection)
+        model.folder = "/Users/demo/ledger"
+        model.message = "hello"
+        model.permissionMode = .bypassPermissions
+
+        #expect(await model.start() == nil)
+        #expect(await connection.requests.isEmpty)
+        let workspace = await model.start(confirmedPermission: true)
+
+        #expect(workspace != nil)
+        let start = try #require(await connection.requests.dropFirst().first)
+        #expect(start.contains("--permission-mode") && start.contains("bypassPermissions"), "request: \(start)")
+    }
+
+    @Test("Antigravity 選「接續最近一次」:訊息可留空,agent.start 的 args 帶 -c")
+    func continueLatestStartsWithFlag() async throws {
+        let connection = FakeHostConnection()
+        await connection.setHostServiceVersion("0.19.0")
+        await connection.expect(.workspaceCreate, wire: NewChatResumeTests.created)
+        await connection.expect(.agentStart, wire: NewChatResumeTests.agentStarted)
+        let model = Self.model(connection)
+        model.agent = .agy
+        model.folder = "/Users/demo/ledger"
+        model.choice = .continueLast
+
+        let workspace = await model.start()
+
+        #expect(workspace != nil)
+        let start = try #require(await connection.requests.dropFirst().first)
+        #expect(start.contains(#""args":["-c"]"#), "request: \(start)")
+    }
 }

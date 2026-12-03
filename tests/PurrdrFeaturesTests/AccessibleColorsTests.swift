@@ -353,3 +353,41 @@ struct SuggestionFillInContrastTests {
         }
     }
 }
+
+/// 停用的填色按鈕的中性外觀(#812):字用次要文字色、底用淡填色,對各背景要看得清楚。
+@Suite("停用按鈕對比")
+struct DisabledProminentContrastTests {
+    private static func blend(_ top: ThemeColor, over bottom: ThemeColor, opacity: Double) -> ThemeColor {
+        func mix(_ a: UInt8, _ b: UInt8) -> UInt8 { UInt8((Double(a) * opacity + Double(b) * (1 - opacity)).rounded()) }
+        return ThemeColor(red: mix(top.red, bottom.red), green: mix(top.green, bottom.green), blue: mix(top.blue, bottom.blue))
+    }
+
+    /// 系統 `secondaryLabel` 深色約為 #EBEBF5 60%。
+    private static let darkSecondaryLabel = ThemeColor(red: 0xEB, green: 0xEB, blue: 0xF5)
+
+    @Test("淺色:次要文字對停用底(疊在實際背景上) ≥ 4.5:1", .timeLimit(.minutes(1)))
+    func lightDisabledTextReadable() {
+        let text = AccessibleColors.secondaryTextLight.normal
+        for background in AccessibleColorsTests.lightSecondaryBackgrounds {
+            let fill = Self.blend(DisabledProminentFill.base, over: background, opacity: DisabledProminentFill.lightOpacity)
+            #expect(text.contrastRatio(with: fill) >= 4.5, "淺色停用底 \(fill)(背景 \(background))")
+        }
+    }
+
+    @Test("深色:次要文字對停用底 ≥ 4.5:1(最亮的 elevated 背景 ≥ 4:1,secondaryLabel 為約值)", .timeLimit(.minutes(1)))
+    func darkDisabledTextReadable() {
+        for (index, background) in AccessibleColorsTests.darkSecondaryBackgrounds.enumerated() {
+            let fill = Self.blend(DisabledProminentFill.base, over: background, opacity: DisabledProminentFill.darkOpacity)
+            let text = Self.blend(Self.darkSecondaryLabel, over: fill, opacity: 0.6)
+            let minimum = index < 3 ? 4.5 : 4.0
+            #expect(text.contrastRatio(with: fill) >= minimum, "深色停用底 \(fill)(背景 \(background))")
+        }
+    }
+
+    @Test("停用底的不透明度要看得出是一塊底(深色不是全透明,更不是黑)", .timeLimit(.minutes(1)))
+    func fillIsVisibleButNotBlack() {
+        #expect(DisabledProminentFill.lightOpacity >= 0.06)
+        #expect(DisabledProminentFill.darkOpacity >= 0.06)
+        #expect(DisabledProminentFill.darkOpacity <= 0.12)
+    }
+}

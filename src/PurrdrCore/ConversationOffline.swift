@@ -1,24 +1,5 @@
 import Foundation
 
-/// 離線時從副本讀到的對話:訊息列與最後更新時間。
-public struct OfflineConversation: Sendable, Equatable {
-    public var messages: [TranscriptMessage]
-    public var updatedAt: Date?
-
-    public init(messages: [TranscriptMessage], updatedAt: Date?) {
-        self.messages = messages
-        self.updatedAt = updatedAt
-    }
-
-    /// 從存放處讀這個聊天的副本(只留最後 `limit` 則);沒有或壞掉回 `nil`。
-    public static func read(store: any ConversationReplicaStore, scope: String, chatKey: String, limit: Int = .max) -> OfflineConversation? {
-        guard let replica = store.load(scope: scope, chatKey: chatKey) else { return nil }
-        var rows = ConversationLiveRows(limit: limit)
-        _ = rows.apply(replica)
-        return OfflineConversation(messages: rows.messages, updatedAt: replica.updatedAt)
-    }
-}
-
 /// 在已載入的訊息裡搜尋文字(只看使用者看得到的文字與系統註記)。
 public enum ConversationSearch {
     public struct Match: Sendable, Equatable, Identifiable {

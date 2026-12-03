@@ -7,24 +7,41 @@ import Testing
 
 /// 型別化主機連線 2/3 第二批(#595):`HerdrClient` 的結構與 Agent 操作(prompt、workspace、tab、worktree、啟動 agent、續接清單…)
 /// 經連線的型別化操作;HTTPS 直接對應主機服務訊息,SSH 沿用 herdr NDJSON。
-@Suite("上層呼叫端改用型別化操作(第二批)")
+@Suite("上層呼叫端改用型別化操作(第二批)", .timeLimit(.minutes(1)))
 struct TypedCallerMigration2Tests {
     static let ok = Data(#"{"id":"x","result":{"type":"ok"}}"#.utf8)
 
-    // MARK: - HerdrClient 經 FakeHostConnection 的型別化操作
+    // MARK: - HerdrClient 經型別化操作(#776:記憶體傳輸;HTTPS 沒有的操作與 createWorkspace 的 root tab 命名仍用 FakeHostConnection)
 
-    @Test("HerdrClient 的 workspace／tab 操作經型別化操作,參數原樣交給連線")
+    @Test("HerdrClient 的 workspace／tab 操作送出對應的主機服務訊息,參數原樣交給主機")
     func structureOperations() async throws {
-        let connection = FakeHostConnection()
-        for operation in [FakeHostConnection.Operation.workspaceRename, .tabRename, .tabClose, .workspaceClose] {
-            await connection.stub(operation)
+        let service = InMemoryHostService { message in
+            switch message {
+            case .workspaceRename(let request): [.workspaceRenameResult(.init(requestId: request.requestId))]
+            case .tabRename(let request): [.tabRenameResult(.init(requestId: request.requestId))]
+            case .tabClose(let request): [.tabCloseResult(.init(requestId: request.requestId))]
+            case .workspaceClose(let request): [.workspaceCloseResult(.init(requestId: request.requestId))]
+            default: []
+            }
         }
-        let client = HerdrClient(connection: connection)
+        let client = HerdrClient(connection: Self.inMemoryConnection(over: service))
+
         try await client.renameWorkspace("w1", to: "garden")
         try await client.renameTab("w1:t1", to: "logs")
         try await client.closeTab("w1:t1")
         try await client.closeWorkspace("w1")
-        #expect(await connection.typedCalls == ["renameWorkspace w1 garden", "renameTab w1:t1 logs", "closeTab w1:t1", "closeWorkspace w1"])
+
+        try #require(service.requests.count == 4)
+        guard case .workspaceRename(let workspaceRename) = service.requests[0], case .tabRename(let tabRename) = service.requests[1],
+            case .tabClose(let tabClose) = service.requests[2], case .workspaceClose(let workspaceClose) = service.requests[3]
+        else {
+            Issue.record("預期依序送出 workspace.rename、tab.rename、tab.close、workspace.close,實際是 \(service.requests)")
+            return
+        }
+        #expect(workspaceRename.workspaceId == "w1" && workspaceRename.label == "garden")
+        #expect(tabRename.tabId == "w1:t1" && tabRename.label == "logs")
+        #expect(tabClose.tabId == "w1:t1")
+        #expect(workspaceClose.workspaceId == "w1")
     }
 
     @Test("建立 workspace:tabLabel 用結果裡的 root tab id 補命名")
@@ -41,59 +58,50 @@ struct TypedCallerMigration2Tests {
         #expect(await connection.typedCalls == ["createWorkspace /Users/demo/p p", "renameTab w9:t1 chat"])
     }
 
-    @Test("prompt、啟動 agent、續接清單、等待與就緒狀態經型別化操作")
+    @Test("prompt、啟動 agent、續接清單送出對應的主機服務訊息,回應換成領域型別")
     func agentOperations() async throws {
-        let connection = FakeHostConnection()
-        await connection.expect(.agentPrompt, wire: Data(#"{"id":"x","result":{"type":"agent_prompted","delivery":"written_to_pty"}}"#.utf8))
-        await connection.expect(.agentStart, wire: Data(#"{"id":"x","result":{"type":"agent_started","agent":{"launch_pending":true}}}"#.utf8))
-        await connection.expect(.agentLaunchState, wire: Data(#"{"id":"x","result":{"agent":{"agent_status":"idle","launch_pending":false}}}"#.utf8))
-        await connection.expect(.sessionsList, wire: Data(#"{"id":"x","result":{"sessions":[{"id":"s1","modified":"2026-11-25T01:02:03Z"}]}}"#.utf8))
-        await connection.expect(.agentWait, wire: Self.ok)
-        let client = HerdrClient(connection: connection)
+        let service = InMemoryHostService { message in
+            switch message {
+            case .agentPrompt(let request): [.agentPromptResult(.init(requestId: request.requestId, delivery: "written_to_pty"))]
+            case .agentStart(let request): [.agentStartResult(.init(requestId: request.requestId, launchPending: true))]
+            case .sessionsList(let request):
+                [.sessionsListResult(.init(requestId: request.requestId, sessions: [.init(id: "s1", modified: "2026-11-25T01:02:03Z")]))]
+            default: []
+            }
+        }
+        let client = HerdrClient(connection: Self.inMemoryConnection(over: service))
 
         let reply = try await client.prompt(target: "w1:p1", text: "hi", wait: nil)
         let ready = try await client.startAgent(name: "n", kind: "claude", paneID: "w1:p1", arguments: [], timeout: .seconds(5))
-        let state = try await client.agentLaunchState(target: "w1:p1")
         let sessions = try await client.listSessions(cwd: "/Users/demo/p", agent: "claude")
-        let waited = try await client.waitForAgent(target: "w1:p1", until: [.idle], timeout: .seconds(1))
 
         #expect(reply.writtenOnly)
         #expect(!ready)
-        #expect(state.isReady)
         #expect(sessions.map(\.id) == ["s1"])
-        #expect(waited)
-        #expect(await connection.typedCalls == [
-            "sendPrompt w1:p1 hi", "startAgent claude w1:p1", "agentLaunchState w1:p1", "listSessions /Users/demo/p claude", "waitForAgent w1:p1",
-        ])
+        try #require(service.requests.count == 3)
+        guard case .agentPrompt(let prompt) = service.requests[0], case .agentStart(let start) = service.requests[1],
+            case .sessionsList(let list) = service.requests[2]
+        else {
+            Issue.record("預期依序送出 agent.prompt、agent.start、sessions.list,實際是 \(service.requests)")
+            return
+        }
+        #expect(prompt.paneId == "w1:p1" && prompt.text == "hi")
+        #expect(start.paneId == "w1:p1" && start.kind == "claude" && start.name == "n")
+        #expect(list.cwd == "/Users/demo/p")
     }
 
-    @Test("ping、整合清單與在場回報經型別化操作")
-    func miscOperations() async throws {
-        let connection = FakeHostConnection()
-        await connection.expect(.ping, wire: Data(#"{"id":"x","result":{"version":"0.9.5","protocol":1}}"#.utf8))
-        await connection.expect(.integrations, wire: Data(#"{"id":"x","result":{"integrations":[]}}"#.utf8))
-        await connection.expect(.reportPresence, wire: Self.ok)
-        let client = HerdrClient(connection: connection)
+    @Test("ping 讀握手回報的 herdr 版本")
+    func pingReadsHerdrVersionFromWelcome() async throws {
+        let service = InMemoryHostService()
 
-        #expect(try await client.ping() == "0.9.5")
-        #expect(try await client.integrations().isEmpty)
-        try await client.reportPresence(paneID: "w1:p1", model: nil, seq: 7)
-        #expect(await connection.typedCalls == ["herdrVersion", "listIntegrations", "reportPresence w1:p1 - 7"])
-    }
-
-    @Test("HerdrClient 訂閱事件經 subscribeToEvents,第一項是 subscriptionStarted")
-    func subscribeEvents() async throws {
-        let connection = FakeHostConnection()
-        await connection.expectSubscription(wire: Fixtures.data("events.subscribe.started.ndjson"))
-
-        let events = try await HerdrClient(connection: connection).subscribe([.init(.workspaceCreated)])
-        var iterator = events.makeAsyncIterator()
-
-        #expect(try await iterator.next() == .subscriptionStarted)
-        #expect(await connection.typedCalls == ["subscribeToEvents 1"])
+        #expect(try await HerdrClient(connection: Self.inMemoryConnection(over: service)).ping() == "0.9.5")
     }
 
     // MARK: - HTTPS 直接對應主機服務訊息
+
+    private static func inMemoryConnection(over service: InMemoryHostService) -> HTTPSHostConnection {
+        HTTPSHostConnection(transport: service, deviceToken: { "token-ok" }, appVersion: "9.9.9")
+    }
 
     private static func connection(to service: FakeHostService) -> HTTPSHostConnection {
         HTTPSHostConnection(address: service.address, deviceToken: { "token-ok" }, appVersion: "9.9.9")

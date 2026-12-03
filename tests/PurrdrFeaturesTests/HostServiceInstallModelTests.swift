@@ -61,7 +61,7 @@ struct HostServiceInstallModelTests {
         await model.check()
 
         #expect(model.phase == .needsConsent)
-        #expect(model.changes == [.hostService, .autostart, .agentHooks, .eventLog])
+        #expect(model.changes == [.hostService, .autostart, .agentHooks])
         #expect(host.commands == [HostServiceCommand.version])
     }
 

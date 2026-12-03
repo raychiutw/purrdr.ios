@@ -600,15 +600,17 @@ package final class TranscriptFeed {
     }
 
     /// 連不上主機:唯讀顯示同一 session 的快取(只在快取屬於列表看到的 session 時,R-B16)。不綁定、不設游標。
-    package func showCachedWhileOffline() async -> Bool {
+    /// `display` 為 `false` 時只回傳快取(畫面上已有內容,只要最後更新時間);沒有可用的快取回 `nil`。
+    package func showCachedWhileOffline(display: Bool = true) async -> CachedConversation? {
         guard let knownSessionID, let cached = await cache.load(chatKey: chatKey), cached.matches(sessionID: knownSessionID),
             Self.isWorthRestoring(cached)
-        else { return false }
+        else { return nil }
+        guard display else { return cached }
         recent = cached.messages
         segments = [(cached.windowStart, cached.messages.count)]
         metadata = cached.metadata
         emitRebuild(permissionModes: .metadata)
-        return true
+        return cached
     }
 
     /// 丟掉這個聊天的快取(重新載入、換 session)。
@@ -684,7 +686,7 @@ package final class TranscriptFeed {
         let windowStart = first < segments.count ? segments[first].start : file.windowStart
         return CachedConversation(
             sessionID: boundSessionID, messages: Array(recent.suffix(count)), metadata: metadata, path: file.path,
-            cursor: file.follow.cursor, windowStart: windowStart, limit: limit
+            cursor: file.follow.cursor, windowStart: windowStart, limit: limit, updatedAt: clock.now()
         )
     }
 
