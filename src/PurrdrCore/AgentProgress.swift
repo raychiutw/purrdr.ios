@@ -23,6 +23,28 @@ public struct AgentProgress: Sendable, Equatable {
         self.todos = todos
     }
 
+    /// 主機算好的進度(`conversation.previews`):百分比由已用 token 與主機給的上限算,沒有上限就不猜。
+    package init(host progress: HostServiceProtocol.ConversationProgress) {
+        todos = (progress.todos ?? []).compactMap { todo in
+            todo.text.isEmpty ? nil : Todo(text: todo.text, status: Self.todoStatus(todo.status))
+        }
+        if let context = progress.context {
+            tokens = context.tokens
+            window = context.limit
+            if let limit = context.limit, limit > 0 {
+                contextPercent = min(100, max(0, Int((Double(context.tokens) * 100 / Double(limit)).rounded())))
+            }
+        }
+    }
+
+    private static func todoStatus(_ text: String) -> TodoStatus {
+        switch text {
+        case "completed": .completed
+        case "in_progress": .inProgress
+        default: .pending
+        }
+    }
+
     /// 這次解析時讀到的 token 數、模型與上限(只供下一行推算百分比，不參與比較以外的用途)。
     private var tokens: Int?
     private var model: String?

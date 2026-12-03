@@ -112,6 +112,8 @@ final class FakeHostService: Sendable {
         var hostServiceVersion: String?
         /// `welcome` 回報的 `host_id`;`nil` 是不帶(範例沒有,像舊版主機)。
         var hostID: String?
+        /// `welcome` 回報的 `features`;`nil` 是範例的值(沒有)。
+        var features: [String]?
         /// `workspace.create` 以 `invalid_message` 拒絕的資料夾(主機上不存在)。
         var missingFolders: Set<String> = []
         /// 結構操作(`workspace.*`、`worktree.create`、`agent.start`)以 `herdr_error` 失敗：訊息種類 → herdr 錯誤碼。
@@ -389,6 +391,7 @@ final class FakeHostService: Sendable {
             var changing: [String: Any] = ["read_only": readOnly]
             changing["host_service_version"] = settings.hostServiceVersion ?? Self.currentVersion
             if let hostID = settings.hostID { changing["host_id"] = hostID }
+            if let features = settings.features { changing["features"] = features }
             if let home = settings.homeDirectory { changing["home_directory"] = home }
             return [.text(Self.example("server.welcome.json", requestID: requestID, changing: changing))]
         case "agents.list":
@@ -416,7 +419,7 @@ final class FakeHostService: Sendable {
             let streamID = message["stream_id"] as? String
             state.withLock { $0.streams.removeAll { $0.socket === socket && $0.streamID == streamID } }
             return [.text(Self.json(["type": "events.unsubscribe.result", "request_id": requestID as Any]))]
-        case let transcript where transcript.hasPrefix("transcript."):
+        case let transcript where transcript.hasPrefix("transcript.") || transcript.hasPrefix("conversation."):
             let connection = ObjectIdentifier(socket)
             if settings.enforcesLocatedPaths, transcript == "transcript.window" || transcript == "transcript.follow",
                let path = message["path"] as? String, !(locatedPaths.withLock { $0[connection]?.contains(path) ?? false }) {

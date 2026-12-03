@@ -240,15 +240,16 @@ struct TrafficGuardTests {
         "transcript.window": #"{"type":"transcript.window.result","start":47950,"end":48213,"records":[{"length":118,"text":"{\"type\":\"user\",\"message\":{\"role\":\"user\",\"content\":\"整理植物照片的標籤\"},\"uuid\":\"u1\"}"},{"length":143,"text":"{\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"image\",\"source\":{\"data\":\"\"}}]},\"uuid\":\"a1\"}"}]}"#,
         "transcript.follow": #"{"type":"transcript.follow.result","size":48213,"start":48213,"records":[]}"#,
         "transcript.unfollow": #"{"type":"transcript.unfollow.result"}"#,
-        "transcript.previews": httpsPreviewsReply,
+        "conversation.previews": httpsPreviewsReply,
     ]
 
-    /// 列表預覽的回應:每個 Agent 一份整段讀取(沒有這份，主機回 error,列表每次快照都重讀預覽)。
+    /// 列表預覽的回應:每個 Agent 一份主機算好的預覽(沒有這份，主機回 error,列表每次快照都重讀預覽)。
     static let httpsPreviewsReply: String = {
         let panes = ["w1:p6", "w2:p1", "w1:pC", "w1:pD", "w1:pE", "w1:pF", "w1:pG", "w1:pH"]
-        let line = #"{\"type\":\"assistant\",\"message\":{\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"標籤整理好了\"}]},\"uuid\":\"a2\"}"#
-        let previews = panes.map { #"{"key":"\#($0)","change":"whole","version":"v1","records":[{"length":119,"text":"\#(line)"}]}"# }
-        return #"{"type":"transcript.previews.result","previews":[\#(previews.joined(separator: ","))]}"#
+        let previews = panes.map {
+            #"{"key":"\#($0)","change":"whole","version":"v1","text":"標籤整理好了","date":"2026-12-03T01:02:03.000Z","is_from_user":false}"#
+        }
+        return #"{"type":"conversation.previews.result","previews":[\#(previews.joined(separator: ","))]}"#
     }()
 
     @Test("HTTPS:一小時(閒置、工作各半，列表與聊天同時可見)的請求數與估算位元組在上限內")
@@ -257,7 +258,7 @@ struct TrafficGuardTests {
         var statuses = ["w1:p6": "idle", "w2:p1": "working", "w1:pC": "working"]
             .merging(["w1:pD", "w1:pE", "w1:pF", "w1:pG", "w1:pH"].map { ($0, "idle") }) { first, _ in first }
         let service = try await FakeHostService.start(.init(
-            agentsReply: .statuses(statuses), transcriptReplies: Self.httpsTranscriptReplies,
+            agentsReply: .statuses(statuses), transcriptReplies: Self.httpsTranscriptReplies, features: ["conversation_channel"],
             paneScreens: [Self.chatPane: "❯ \n"]))
         defer { Task { await service.stop() } }
         let clock = SimulatedClock()
@@ -324,6 +325,9 @@ struct TrafficGuardTests {
         #expect(counts["agents.list", default: 0] <= 190, "快照：連上與訂閱對帳 2 + 每個狀態事件 1(23) + 訂閱期間每 30 秒重讀 1(約 120,#810);估算 146，實測待 CI 確認")
         #expect(counts["events.subscribe", default: 0] <= 2)
         #expect(counts["transcript.follow", default: 0] <= 2, "對話紀錄由主機服務推送，只開一次追蹤")
+        #expect(counts["transcript.previews", default: 0] == 0, "預覽改走 conversation.previews")
+        #expect(counts["conversation.previews", default: 0] <= 60, "預覽：第一次全部 1 + 狀態變了的 Agent + 有工作中的 Agent 時每 30 秒一次，實測待 CI 確認
+\(breakdown)")
         #expect(counts["pane.read", default: 0] <= 420, "聊天輪詢讀畫面：實測 324(工作中約每 6 秒一次，#204);pane 不見時同一輪只讀一次\n\(breakdown)")
         #expect(received.count <= 660, "app 送出的訊息：#810 前實測 387(讀畫面 324、快照 26、預覽 25、定位 8、連線與訂閱等 4),加每 30 秒重讀約 120 次估算 507;實測待 CI 確認\n\(breakdown)")
         #expect(bytes <= Self.httpsHourBudget, "位元組 \(bytes)\n\(breakdown)")

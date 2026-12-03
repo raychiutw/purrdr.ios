@@ -4,7 +4,7 @@ import PurrdrCore
 /// SSH 主機的聊天操作改走主機服務(ADR-0018、#755):其餘操作仍走 `base`(SSH)。
 ///
 /// 主機服務沒裝、太舊或連不上時不退回 SSH:錯誤原樣丟出，由畫面提示安裝或更新(#752 決定)。
-public struct ChatRoutedHostConnection: ForwardingHostConnection {
+public struct ChatRoutedHostConnection: ChatRoutingConnection {
     public let base: any HostConnection
     /// 同一台主機的主機服務連線(SSH 橋接)。
     public let chat: any HostConnection

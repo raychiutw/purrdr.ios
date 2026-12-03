@@ -500,6 +500,7 @@ extension TranscriptReader {
     /// session id 或路徑不安全的請求略過。回傳 key → 讀取結果;沒有檔案、有歧義或 header 不符(Pi／OMP、Codex)的聊天不在結果裡。
     public func previewReadings(of requests: [PreviewRequest]) async throws -> [String: PreviewReading] {
         guard requests.contains(where: { TranscriptCommand.PreviewEntry($0) != nil }) else { return [:] }
+        if let channel = conversation { return try await channel.conversationPreviewReadings(of: requests) }
         return Self.readings(of: requests, from: try await connection.readTranscriptPreviews(requests))
     }
 
