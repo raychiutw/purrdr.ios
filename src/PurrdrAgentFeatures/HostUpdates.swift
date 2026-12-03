@@ -156,6 +156,7 @@ public final class HostUpdates {
     /// - 同時只跑一個快照讀取，期間到達的事件合併成讀完後的「再一次」(不用固定延遲去抖)。
     /// - `events_lost`:立刻重新訂閱並重讀。
     /// - Agent pane 的集合變了，或換了檢視(`subscribesToLayout`):關掉舊的、用新清單重新訂閱。
+    /// - 訂閱期間每 30 秒也重讀一次(#810):漏掉的事件不會讓列表停在舊狀態;讀取進行中不重複讀。
     /// - herdr 沒有事件訂閱(`herdrCapabilityMissing`):不算失敗，每 30 秒重讀。
     /// - 其他失敗：退避 1 秒起倍增、上限 30 秒;收到 ack 即歸零。
     /// - 使用者取消了 Tailscale 重新驗證或權杖失效：不自動重試，等「再試一次」。
@@ -279,9 +280,9 @@ public final class HostUpdates {
         isReading = true
         defer { isReading = false }
         let fresh = try await client.snapshot()
-        snapshot = fresh
+        if snapshot != fresh { snapshot = fresh }
         isRestarting = false
-        phase = .loaded
+        if phase != .loaded { phase = .loaded }
         lastLoadedAt = now()
         for id in paneWatchers.keys { paneWatchers[id]?.publish(from: fresh) }
         for reader in snapshotReaders.values { reader.yield(namedPanes) }
@@ -315,7 +316,18 @@ public final class HostUpdates {
                 continuation.finish(throwing: error)
             }
         }
-        continuation.onTermination = { _ in forward.cancel() }
+        let resync = Task { @MainActor [weak self] in
+            while let resyncSleep = self?.resyncSleep, (try? await resyncSleep(Self.pollingInterval)) != nil, !Task.isCancelled {
+                guard let self else { return }
+                if isReading { continue }
+                pendingNonLayoutEvent = true
+                continuation.yield()
+            }
+        }
+        continuation.onTermination = { _ in
+            forward.cancel()
+            resync.cancel()
+        }
         endSubscription = { continuation.finish() }
         return stream
     }
