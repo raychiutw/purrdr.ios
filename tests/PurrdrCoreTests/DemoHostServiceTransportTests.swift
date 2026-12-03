@@ -37,18 +37,18 @@ struct DemoHostServiceTransportTests {
         #expect(!preview.text.isEmpty)
         #expect(unchanged["w1:p1"]?.preview == nil)
 
-        let subagent = try #require(try await reader.subagent(
-            parentTranscript: DemoTranscripts.weather.path, callID: DemoTranscripts.subagentCall, agentID: nil, knownChecksum: nil))
+        let subagent = try await reader.subagent(
+            parentTranscript: DemoTranscripts.weather.path, callID: DemoTranscripts.subagentCall, agentID: nil, knownChecksum: nil)
         #expect(subagent.path == "\(DemoTranscripts.weatherFolder)/subagents/agent-\(DemoTranscripts.subagentID).jsonl")
         let cards = Conversation.items(from: try #require(subagent.messages)).compactMap { item -> SubagentCard? in
             if case .subagent(let card) = item { card } else { nil }
         }
         #expect(cards.contains { $0.callID == DemoTranscripts.subagentCall && $0.status == .completed })
-        let again = try #require(try await reader.subagent(
-            parentTranscript: DemoTranscripts.weather.path, callID: DemoTranscripts.subagentCall, agentID: nil, knownChecksum: subagent.checksum))
+        let again = try await reader.subagent(
+            parentTranscript: DemoTranscripts.weather.path, callID: DemoTranscripts.subagentCall, agentID: nil, knownChecksum: subagent.checksum)
         #expect(again.messages == nil)
 
-        let away = try #require(try await reader.awayDigest(path: DemoTranscripts.weather.path, since: Date(timeIntervalSince1970: 0), until: nil))
+        let away = try await reader.awayDigest(path: DemoTranscripts.weather.path, since: Date(timeIntervalSince1970: 0), until: nil)
         #expect(away.turns > 0)
     }
 

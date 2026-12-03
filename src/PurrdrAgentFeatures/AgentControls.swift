@@ -24,15 +24,6 @@ public struct AgentControlObservations: Sendable, Equatable {
         if let mode = value.flatMap({ AgentPermissionMode(transcriptValue: $0) }) { observedModes.insert(mode) }
     }
 
-    /// 一批對話紀錄行裡出現過的權限模式都記下(同一批有多次切換時,中間的模式也算看過)。
-    public mutating func noteTranscript(lines: [String]) {
-        for line in lines where line.contains("\"permissionMode\"") {
-            var scratch = TranscriptMetadata()
-            scratch.update(with: line)
-            noteTranscript(permissionMode: scratch.permissionMode)
-        }
-    }
-
     /// 畫面認出的模式:對話紀錄還沒有模式時當作目前模式(`transcriptValue` 是當時紀錄的原文,之後紀錄更新就作廢)。
     public mutating func observeScreen(mode: AgentPermissionMode, transcriptValue: String?) {
         observedModes.insert(mode)

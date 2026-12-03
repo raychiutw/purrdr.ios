@@ -15,3 +15,23 @@ extension TranscriptReader {
     /// 同 `conversationChannel`,且能讀列表預覽;沒有聊天通道時為 `nil`。
     package var conversation: (any ConversationPreviewReading)? { conversationChannel as? any ConversationPreviewReading }
 }
+
+extension TranscriptReader {
+    /// 聊天通道;連線沒有時丟需要更新主機服務,不退回舊的逐行讀法(決策 B,#752)。
+    package func requireConversationChannel() async throws -> any ConversationChannel {
+        guard let channel = conversationChannel else {
+            let installed = (try? await connection.hostServiceVersion()) ?? nil
+            throw HostServiceError.hostServiceUpdateRequired(.conversationChannel, installedVersion: installed)
+        }
+        return channel
+    }
+
+    /// 聊天通道(含預覽讀取);連線沒有時丟需要更新主機服務,不退回舊的逐行讀法(決策 B,#752)。
+    package func requireConversation() async throws -> any ConversationPreviewReading {
+        guard let channel = conversation else {
+            let installed = (try? await connection.hostServiceVersion()) ?? nil
+            throw HostServiceError.hostServiceUpdateRequired(.conversationChannel, installedVersion: installed)
+        }
+        return channel
+    }
+}

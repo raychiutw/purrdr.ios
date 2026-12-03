@@ -83,7 +83,13 @@ public final class HostServiceStatusModel {
     public func refresh() async {
         isReadOnly = (try? await connection.isReadOnlyDevice()) ?? false
         do {
-            content = .loaded(try await connection.hostServiceUpdateStatus())
+            let status = try await connection.hostServiceUpdateStatus()
+            // 版本夠新但握手沒有必要能力(聊天通道):與聊天一致,顯示需要更新主機服務。
+            if HostServiceRequirement.lacksRequiredCapability(features: try? await connection.hostServiceFeatures()) {
+                content = .needsNewerHostService(installedVersion: status.installedVersion)
+            } else {
+                content = .loaded(status)
+            }
         } catch {
             content = Self.content(for: error)
         }

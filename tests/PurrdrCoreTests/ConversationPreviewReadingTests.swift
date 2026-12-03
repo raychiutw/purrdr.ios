@@ -123,8 +123,8 @@ struct ConversationPreviewReadingTests {
         }
         let reader = TranscriptReader(connection: Self.connection(over: service))
 
-        let first = try #require(try await reader.subagent(parentTranscript: Self.path, callID: "toolu_1", agentID: nil, knownChecksum: nil))
-        let second = try #require(try await reader.subagent(parentTranscript: Self.path, callID: "toolu_1", agentID: nil, knownChecksum: "s1"))
+        let first = try await reader.subagent(parentTranscript: Self.path, callID: "toolu_1", agentID: nil, knownChecksum: nil)
+        let second = try await reader.subagent(parentTranscript: Self.path, callID: "toolu_1", agentID: nil, knownChecksum: "s1")
 
         #expect(first.path == subagentPath)
         #expect(first.checksum == "s1")
@@ -143,7 +143,7 @@ struct ConversationPreviewReadingTests {
         }
         let reader = TranscriptReader(connection: Self.connection(over: service))
 
-        let read = try #require(try await reader.subagent(parentTranscript: Self.path, callID: "toolu_1", agentID: "a1", knownChecksum: nil))
+        let read = try await reader.subagent(parentTranscript: Self.path, callID: "toolu_1", agentID: "a1", knownChecksum: nil)
 
         #expect(read.path == nil)
     }
@@ -168,7 +168,7 @@ struct ConversationPreviewReadingTests {
         let reader = TranscriptReader(connection: Self.connection(over: service))
         let since = Date(timeIntervalSince1970: 1_764_723_723)
 
-        let digest = try #require(try await reader.awayDigest(path: Self.path, since: since, until: since.addingTimeInterval(3600)))
+        let digest = try await reader.awayDigest(path: Self.path, since: since, until: since.addingTimeInterval(3600))
 
         #expect(digest == AwayDigest(turns: 3, workMinutes: 12))
         guard case .conversationAway(let request) = service.requests.first else {

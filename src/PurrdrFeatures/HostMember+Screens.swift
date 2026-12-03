@@ -60,12 +60,11 @@ extension HostMember {
                 offlineQueue: OfflineQueueStep(queue: environment.offlineQueues.queue(for: host))),
             // 註記屬於聊天所在的主機(#23)、圖片縮圖讀這台(#225)、變更頁讀這台的 git(#310)、
             // context 取自這台 status line 檔(#388;Antigravity 的包裝只有 SSH 主機,#448)、
-            // 對話紀錄認不得的行記到診斷紀錄(#449)、離開期間摘要用上次離開的時間(#308)。
+            // 離開期間摘要用上次離開的時間(#308)。
             links: ConversationModel.HostLinks(
                 youShouldKnow: offersMachineSettings ? youShouldKnow : nil, agentFiles: agentFiles, gitChanges: gitChanges,
                 sessionStatusReader: sessionStatus,
                 agentSessionStatusReaders: antigravityStatus.map { [.agy: $0] } ?? [:],
-                onTranscriptSkips: TranscriptSkipLog.shared.report,
                 onPromptDelivered: { environment.reviewPrompt()?.promptDelivered() },
                 awayStart: { environment.agentList.awayStart(for: route) },
                 operationTimings: environment.operationTimings(),
