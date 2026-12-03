@@ -1,33 +1,132 @@
 import Foundation
 import PurrdrCore
 
-/// HTTPS 的聊天通道(ADR-0024)。
+/// HTTPS 的聊天通道(ADR-0024)。游標由主機產生，原樣帶回;`conversation.close` 只關 `conversation.open` 開的串流。
 extension HTTPSHostConnection: ConversationChannel {
-    public func openConversation(path: String, limit: Int, maxBytes: Int?, cursor: String?) async throws -> ConversationStream {
-        throw HostServiceError.unsupported("conversation")
+    /// 聊天通道要主機服務回報 `conversation_channel`;更舊的要求更新。
+    private func requireConversationChannel() async throws {
+        let welcome = try await hostServiceInfo()
+        guard welcome.features?.contains("conversation_channel") == true else {
+            throw HostServiceError.hostServiceUpdateRequired(.conversationChannel, installedVersion: welcome.hostServiceVersion)
+        }
     }
 
-    public func closeConversation(streamID: String) async {}
+    public func openConversation(path: String, limit: Int, maxBytes: Int?, cursor: String?) async throws -> ConversationStream {
+        guard TranscriptReader.isValidPath(path) else { throw TranscriptReadError.invalidReference }
+        try await requireConversationChannel()
+        let session = try await liveSession()
+        let streamID = await session.makeStreamID()
+        let messages = await session.openStream(streamID)
+        let result: HostServiceProtocol.ConversationOpenResult
+        do {
+            let reply = try await relocatingIfNeeded(path: path) {
+                try await withDeadline(HostCommandDeadline.maximumRead) {
+                    try await self.send(on: session) {
+                        .conversationOpen(.init(
+                            requestId: $0, streamId: streamID, path: path, limit: Self.clampedLimit(limit),
+                            maxBytes: maxBytes.map(Self.clampedBytes), cursor: cursor))
+                    }
+                }
+            }
+            guard case .conversationOpenResult(let opened) = reply else { throw HostServiceError.unexpectedResponse }
+            result = opened
+        } catch {
+            await session.closeStream(streamID)
+            throw error
+        }
+        let (updates, continuation) = AsyncThrowingStream<HostServiceProtocol.ConversationUpdate, any Error>.makeStream()
+        if result.ended != nil {
+            await session.closeStream(streamID)
+            continuation.finish()
+        } else {
+            let forwarding = Task {
+                do {
+                    for try await case .conversationUpdate(let update) in messages {
+                        continuation.yield(update)
+                        if update.ended != nil { break }
+                    }
+                    continuation.finish()
+                } catch is CancellationError {
+                    continuation.finish()
+                } catch {
+                    continuation.finish(throwing: error)
+                }
+            }
+            continuation.onTermination = { _ in forwarding.cancel() }
+        }
+        return ConversationStream(streamID: streamID, page: result.page, ended: result.ended, updates: updates)
+    }
+
+    public func closeConversation(streamID: String) async {
+        guard let session = try? await liveSession() else { return }
+        await session.closeStream(streamID)
+        guard await session.isOpen else { return }
+        _ = try? await session.request { .conversationClose(.init(requestId: $0, streamId: streamID)) }
+    }
 
     public func readOlderConversation(path: String, cursor: String, limit: Int, maxBytes: Int?) async throws -> HostServiceProtocol.ConversationPage {
-        throw HostServiceError.unsupported("conversation")
+        guard TranscriptReader.isValidPath(path) else { throw TranscriptReadError.invalidReference }
+        try await requireConversationChannel()
+        let reply = try await relocatingIfNeeded(path: path) {
+            try await withDeadline(HostCommandDeadline.maximumRead) {
+                try await self.send {
+                    .conversationOlder(.init(
+                        requestId: $0, path: path, cursor: cursor, limit: Self.clampedLimit(limit), maxBytes: maxBytes.map(Self.clampedBytes)))
+                }
+            }
+        }
+        guard case .conversationOlderResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
+        return result.page
     }
 
     public func readConversationPreviews(_ entries: [HostServiceProtocol.TranscriptPreviewEntry]) async throws -> [HostServiceProtocol.ConversationPreview] {
-        throw HostServiceError.unsupported("conversation")
+        try await requireConversationChannel()
+        let reply = try await withDeadline(HostCommandDeadline.standard) {
+            try await self.send { .conversationPreviews(.init(requestId: $0, entries: entries)) }
+        }
+        guard case .conversationPreviewsResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
+        return result.previews
     }
 
     public func readConversationSubagent(
         path: String, callID: String, agentID: String?, knownChecksum: String?
     ) async throws -> HostServiceProtocol.ConversationSubagentResult {
-        throw HostServiceError.unsupported("conversation")
+        try await requireConversationChannel()
+        let reply = try await relocatingIfNeeded(path: path) {
+            try await withDeadline(HostCommandDeadline.standard) {
+                try await self.send {
+                    .conversationSubagent(.init(requestId: $0, path: path, callId: callID, agentId: agentID, knownChecksum: knownChecksum))
+                }
+            }
+        }
+        guard case .conversationSubagentResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
+        return result
     }
 
     public func readConversationAway(path: String, since: String, until: String?) async throws -> HostServiceProtocol.ConversationAwayResult {
-        throw HostServiceError.unsupported("conversation")
+        try await requireConversationChannel()
+        let reply = try await relocatingIfNeeded(path: path) {
+            try await withDeadline(HostCommandDeadline.standard) {
+                try await self.send { .conversationAway(.init(requestId: $0, path: path, since: since, until: until)) }
+            }
+        }
+        guard case .conversationAwayResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
+        return result
     }
 
     public func readWorkflowRun(sessionFolder: String, runID: String, knownChecksum: String?) async throws -> HostServiceProtocol.TranscriptWorkflowRunResult {
-        throw HostServiceError.unsupported("conversation")
+        try await requireConversationChannel()
+        let parent = sessionFolder + ".jsonl"
+        let reply = try await relocatingIfNeeded(path: parent) {
+            try await withDeadline(HostCommandDeadline.standard) {
+                try await self.send { .transcriptWorkflowRun(.init(requestId: $0, path: parent, runId: runID, knownChecksum: knownChecksum)) }
+            }
+        }
+        guard case .transcriptWorkflowRunResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
+        return result
     }
+
+    private static func clampedLimit(_ limit: Int) -> Int { min(max(limit, 1), ConversationLimits.maximumLimit) }
+
+    private static func clampedBytes(_ bytes: Int) -> Int { min(max(bytes, 1), ConversationLimits.maximumBytes) }
 }
