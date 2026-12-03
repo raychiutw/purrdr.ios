@@ -122,6 +122,56 @@ enum DemoAntigravity {
         ]
     }
 
+    // MARK: - 訊息(示範內容直接換成已解析的訊息,真主機由主機服務做)
+
+    /// 這是不是 Antigravity 示範對話紀錄的路徑。
+    static func isTranscript(path: String) -> Bool { path.contains("/.gemini/antigravity-cli/") }
+
+    /// Demo 自己寫的 step 行換成訊息:使用者輸入、模型回覆(思考、文字、工具呼叫)與工具輸出。
+    static func messages(in line: String) -> [TranscriptMessage] {
+        guard let data = line.data(using: .utf8), let step = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let index = step["step_index"] as? Int else { return [] }
+        let createdAt = step["created_at"] as? String
+        let id = "agy:\(createdAt ?? ""):\(index)"
+        let date = createdAt.flatMap { try? Date($0, strategy: .iso8601) }
+        switch step["type"] as? String {
+        case "USER_INPUT":
+            let content = step["content"] as? String ?? ""
+            guard let open = content.range(of: "<USER_REQUEST>\n"), let close = content.range(of: "\n</USER_REQUEST>") else { return [] }
+            return [TranscriptMessage(id: id, role: .user, date: date, parts: [.text(String(content[open.upperBound..<close.lowerBound]))])]
+        case "PLANNER_RESPONSE":
+            var parts: [TranscriptPart] = []
+            if let thinking = step["thinking"] as? String { parts.append(.thinking(thinking)) }
+            if let text = step["content"] as? String { parts.append(.text(text)) }
+            for (position, call) in (step["tool_calls"] as? [[String: Any]] ?? []).enumerated() {
+                let path = (call["args"] as? [String: Any])?["Path"] as? String
+                let unquoted = path?.trimmingCharacters(in: CharacterSet(charactersIn: "\""))
+                parts.append(.toolCall(id: "agy-\(index):\(position)", name: call["name"] as? String ?? "", input: unquoted ?? "", path: unquoted))
+            }
+            return parts.isEmpty ? [] : [TranscriptMessage(id: id, role: .assistant, date: date, parts: parts)]
+        case "GENERIC":
+            let output = (step["content"] as? String ?? "").split(separator: "\n", omittingEmptySubsequences: false)
+                .drop { $0.hasPrefix("Created At: ") || $0.hasPrefix("Completed At: ") }.joined(separator: "\n")
+            return [TranscriptMessage(id: id, role: .user, date: date, parts: [.toolResult(callID: "agy-\(index - 1):0", text: output, isError: false)])]
+        default:
+            return []
+        }
+    }
+
+    /// 示範對話的模型(`gemini-4-neon-medium`)、effort 與 context(最後一則模型回覆的輸入加快取 token)。
+    static func metadata(in lines: [String]) -> TranscriptMetadata {
+        var metadata = TranscriptMetadata()
+        for line in lines {
+            guard let data = line.data(using: .utf8), let step = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+                  step["type"] as? String == "PLANNER_RESPONSE" else { continue }
+            metadata.model = "Gemini 4 Neon"
+            metadata.effort = "medium"
+            let counts = ["input_tokens", "cache_read_tokens"].compactMap { step[$0] as? Int }
+            if !counts.isEmpty { metadata.contextTokens = counts.reduce(0, +) }
+        }
+        return metadata
+    }
+
     // MARK: - 行
 
     private static func json(_ object: [String: Any]) -> String {
