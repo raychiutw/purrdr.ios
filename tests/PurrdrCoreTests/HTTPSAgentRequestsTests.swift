@@ -179,6 +179,18 @@ struct HTTPSAgentRequestsTests {
         }
     }
 
+    @Test("只能在終端機回答(agent_request_terminal_only):權限與提問都丟 terminalOnly,不是 gone")
+    func answerTerminalOnlyThrowsTerminalOnly() async throws {
+        let (permissionConnection, _) = Self.start(answerError: "agent_request_terminal_only")
+        await #expect(throws: AgentRequestError.terminalOnly) {
+            try await permissionConnection.answerPermission(agentRequestID: "a1", choice: .allowOnce)
+        }
+        let (questionConnection, _) = Self.start(answerError: "agent_request_terminal_only")
+        await #expect(throws: AgentRequestError.terminalOnly) {
+            _ = try await questionConnection.answerQuestion(agentRequestID: "q1", action: .answer, answers: [], note: nil)
+        }
+    }
+
     @Test("唯讀裝置回答被拒:丟 readOnlyDevice")
     func answerReadOnlyRejected() async throws {
         let (connection, _) = Self.start(answerError: "read_only_device")

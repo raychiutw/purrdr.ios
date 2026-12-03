@@ -149,6 +149,18 @@ struct QuestionCardModelTests {
         #expect(host.questionAnswers.withLock { $0.isEmpty })
     }
 
+    @Test("主機回只能在終端機回答:提示請到終端機,不是送出失敗,草稿保留")
+    func terminalOnlyFromHostShowsTerminalNotice() async {
+        let host = AgentRequestsModelTests.FakeHost(questionError: AgentRequestError.terminalOnly)
+        let (_, card, observing) = await Self.makeReady(host: host, pending: [Self.question("q1")])
+
+        await card.tapOption(0)
+
+        #expect(card.failure == .terminalOnly)
+        #expect(card.session.isSelected(option: 0, in: 0))
+        observing.cancel()
+    }
+
     @Test("送出失敗:留著草稿與錯誤,不自動重送;使用者再按才送")
     func failedSendKeepsDraftAndDoesNotResend() async {
         let host = AgentRequestsModelTests.FakeHost(questionError: HostServiceError.unexpectedResponse)

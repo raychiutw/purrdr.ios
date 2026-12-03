@@ -14,6 +14,8 @@ public final class AgentRequestsModel {
         case blocked(AgentRequestAvailability)
         /// 送出時請求已結束(或根本沒有這張卡)。
         case ended
+        /// 主機說這題只能在終端機回答;請求仍在等。
+        case terminalOnly
         case failed
     }
 
