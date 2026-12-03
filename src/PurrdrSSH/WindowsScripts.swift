@@ -503,22 +503,6 @@ enum WindowsScripts {
         $o.Flush()
         """#
 
-    /// `SSHPushTestNotifier.script`:同樣的檢查、輸出與 exit code(66 沒有配對、70 連不上)。參數：配對資料夾名稱。純 ASCII。
-    static let pushTest = #"""
-        $f=PPath ('.purrdr/'+$a[0]+'/pairing')
-        if(-not [IO.File]::Exists($f)){exit 66}
-        $k=$null;$e=$null
-        foreach($l in [IO.File]::ReadAllLines($f)){if($l.StartsWith('key=')){$k=$l.Substring(4)}elseif($l.StartsWith('endpoint=')){$e=$l.Substring(9)}}
-        if(-not $k -or $k -cnotmatch '^[0-9a-f]{64}$' -or -not $e){exit 66}
-        $n='';if($a.Count -gt 1 -and $a[1]){$n=',"host_name":"'+$a[1]+'"'}
-        $c=0
-        try{$r=Invoke-WebRequest -UseBasicParsing -Uri $e -Method Post -ContentType 'application/json' -Body ('{"key":"'+$k+'","event":"test"'+$n+'}') -TimeoutSec 10;$c=[int]$r.StatusCode}
-        catch{if($_.Exception.Response){$c=[int]$_.Exception.Response.StatusCode}else{[Console]::Error.Write($_.Exception.Message);exit 70}}
-        if($c -eq 410){$cur=$null;foreach($l in [IO.File]::ReadAllLines($f)){if($l.StartsWith('key=')){$cur=$l.Substring(4)}};if($cur -ceq $k){Remove-Item -LiteralPath ([IO.Path]::GetDirectoryName($f)) -Recurse -Force -ErrorAction SilentlyContinue}}
-        PWrite "$c`\n"
-        $o.Flush()
-        """#
-
     // MARK: - 過去的 session 清單(#535)
 
     /// `SessionHistoryCommand.script` 的 PowerShell 版:同樣的參數(`種類 工作資料夾 Claude 專案資料夾名`)與輸出(每個 session 一行

@@ -1,7 +1,8 @@
 import Foundation
 import PurrdrCore
 
-/// SSH 主機的連線:Agent 列表、事件與主機狀態經主機服務(SSH 橋接),其餘操作仍走舊路徑(#754、ADR-0018)。
+/// SSH 主機的連線:Agent 列表、事件、主機狀態、workspace／tab 與啟動 Agent 經主機服務(SSH 橋接),
+/// 其餘(對話紀錄由 `ChatRoutedHostConnection` 接走)留給舊路徑(#754、#783、ADR-0018)。
 public struct ServiceRoutedHostConnection: ForwardingHostConnection {
     public let base: any HostConnection
     let hostService: any HostConnection
@@ -24,6 +25,47 @@ public struct ServiceRoutedHostConnection: ForwardingHostConnection {
     /// Pane 終端機走主機服務(#756);主機服務缺失或太舊時丟錯誤，不退回 SSH 的終端機指令。
     public func openPaneTerminal(target: String, columns: Int, rows: Int, takeover: Bool) async throws -> PaneTerminalConnection {
         try await hostService.openPaneTerminal(target: target, columns: columns, rows: rows, takeover: takeover)
+    }
+
+    /// SSH 本身沒有主機服務版本:取自橋接的主機服務,新增聊天等才走主機服務的就緒判斷與版本門檻(#783)。
+    public func hostServiceVersion() async throws -> String? { try await hostService.hostServiceVersion() }
+
+    // MARK: - workspace、tab、啟動 Agent、續接清單(#783):協定已有對應訊息,不再經 SSH 的 herdr wire
+
+    public func renameWorkspace(_ workspaceID: String, to label: String) async throws {
+        try await hostService.renameWorkspace(workspaceID, to: label)
+    }
+
+    public func renameTab(_ tabID: String, to label: String) async throws { try await hostService.renameTab(tabID, to: label) }
+
+    public func closeTab(_ tabID: String) async throws { try await hostService.closeTab(tabID) }
+
+    public func closeWorkspace(_ workspaceID: String) async throws { try await hostService.closeWorkspace(workspaceID) }
+
+    public func createWorktree(from workspaceID: String, branch: String) async throws -> CreatedWorkspace {
+        try await hostService.createWorktree(from: workspaceID, branch: branch)
+    }
+
+    public func createWorkspace(cwd: String, label: String?) async throws -> NewWorkspace {
+        try await hostService.createWorkspace(cwd: cwd, label: label)
+    }
+
+    public func createTab(in workspaceID: String, label: String?) async throws -> CreatedTab {
+        try await hostService.createTab(in: workspaceID, label: label)
+    }
+
+    public func startAgent(_ request: AgentStartRequest) async throws -> Bool { try await hostService.startAgent(request) }
+
+    public func agentLaunchState(target: String) async throws -> AgentLaunchState {
+        try await hostService.agentLaunchState(target: target)
+    }
+
+    public func listSessions(cwd: String, agent: String) async throws -> [ResumableSession] {
+        try await hostService.listSessions(cwd: cwd, agent: agent)
+    }
+
+    public func waitForAgent(target: String, until: [AgentStatus], timeout: Duration) async throws -> Bool {
+        try await hostService.waitForAgent(target: target, until: until, timeout: timeout)
     }
 
     public func beginQuickDisconnectDetection() async {

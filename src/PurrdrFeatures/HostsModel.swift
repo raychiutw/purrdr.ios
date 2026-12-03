@@ -1262,18 +1262,6 @@ public struct HostPush: Identifiable {
     }
 }
 
-/// 經 SSH 在主機上送測試通知(#328);每次才讀這支裝置的推播 id。
-struct SSHPushTestSender: PushTestNotificationSending {
-    let service: PushService
-    let channel: any HostChannel
-    let hostName: String
-
-    func sendTest(hostID: String) async throws {
-        let deviceID = try await service.device().id
-        try await SSHPushTestNotifier(channel: channel, deviceID: deviceID, hostName: hostName).send()
-    }
-}
-
 /// 經主機服務送測試通知(#328、`push.test`);每次才讀這支裝置的推播 id。
 struct HostServicePushTestSender: PushTestNotificationSending {
     let service: PushService
