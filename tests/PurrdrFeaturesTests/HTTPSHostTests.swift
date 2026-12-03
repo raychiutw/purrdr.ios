@@ -43,7 +43,7 @@ final class FakeHostServiceHTTP: HostServiceHTTPSending, @unchecked Sendable {
 final class HostServiceConnections {
     private(set) var addresses: [HostServiceAddress] = []
     private(set) var tokens: [String?] = []
-    var connections: [FakeHostConnection] = []
+    var connections: [any HostConnection] = []
 
     func access(tokens store: any DeviceTokenStore = InMemoryDeviceTokenStore(), http: FakeHostServiceHTTP = FakeHostServiceHTTP())
         -> HostServiceAccess {
@@ -54,10 +54,9 @@ final class HostServiceConnections {
         }
     }
 
-    static func healthy() async -> FakeHostConnection {
-        let connection = FakeHostConnection()
-        await connection.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson"))
-        return connection
+    /// 讀得到錄製 snapshot 的記憶體主機服務連線(#776)。
+    static func healthy() async -> any HostConnection {
+        await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")]).connection()
     }
 }
 
@@ -232,10 +231,9 @@ struct HTTPSHostEditorTests {
 
     @Test("herdr 低於 0.9.5:與 SSH 一樣顯示需要更新，不能儲存")
     func outdatedHerdrNeedsUpdate() async throws {
-        let outdated = FakeHostConnection()
         let snapshot = String(decoding: Fixtures.data("session.snapshot.ndjson"), as: UTF8.self)
             .replacingOccurrences(of: #""version":"0.9.5""#, with: #""version":"0.9.4""#)
-        await outdated.expect(.snapshot, wire: Data(snapshot.utf8))
+        let outdated = await InMemoryHostService.serving(recordedSnapshots: [Data(snapshot.utf8)]).connection()
         let connections = HostServiceConnections()
         connections.connections = [outdated]
         let model = HostEditorModel(store: MemoryHostStore(), hostService: connections.access(), makeChannel: ChannelFactory().make)
