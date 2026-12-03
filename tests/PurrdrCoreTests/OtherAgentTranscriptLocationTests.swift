@@ -135,34 +135,6 @@ struct OtherAgentTranscriptLocationTests {
 
     // MARK: - 列表預覽
 
-    /// §4.7:所有 agent 的預覽仍是一次往返;Pi／OMP 另含 header 檢查;一個請求失敗(缺席、有歧義、不符)不影響其他請求。
-    @Test("預覽：Claude、Grok、Pi 混在一次往返;header 不符或缺席的沒有預覽")
-    func previewsCoverAllReadableAgents() async throws {
-        let shell = try LocalShellHost.temporary()
-        try shell.write(Fixtures.transcript(), to: ".claude/projects/-home-demo-ledger/0000c1a0-0000-4000-8000-000000000001.jsonl")
-        try shell.write(Fixtures.otherAgentTranscript("grok/updates.jsonl"), to: ".grok/sessions/x/\(Self.grokID)/updates.jsonl")
-        try shell.write(Fixtures.otherAgentTranscript("pi/session.jsonl"), to: ".pi/agent/sessions/--home-demo-ledger--/t_\(Self.piID).jsonl")
-        let otherPi = "0000b0b0-0000-4000-8000-000000000002"
-        try shell.write(Fixtures.otherAgentTranscript("pi/session.jsonl"), to: ".pi/agent/sessions/--home-demo-ledger--/t_\(otherPi).jsonl")
-        let host = RoutingHost(shell: shell)
-        let agents = [
-            ("w1:p1", Self.agent("claude", Self.id("0000c1a0-0000-4000-8000-000000000001"))),
-            ("w2:p1", Self.agent("grok", Self.id(Self.grokID))),
-            ("w3:p1", Self.agent("pi", Self.id(Self.piID))),
-            ("w4:p1", Self.agent("pi", Self.id(otherPi))),
-            ("w5:p1", Self.agent("agy", Self.id(Self.agyID))),
-        ]
-        let requests = try agents.map { try PreviewRequest(key: $0.0, target: #require($0.1.transcriptTarget)) }
-
-        let previews = try await TranscriptReader(channel: host, marker: { "MARK-1234" }).previewReadings(of: requests).compactMapValues(\.preview)
-
-        #expect(await host.shellCommands.count == 1)
-        #expect(previews.keys.sorted() == ["w1:p1", "w2:p1", "w3:p1"])
-        #expect(previews["w2:p1"]?.text == "The total floored half cents. It now rounds in totals.ts; one test still fails on negative amounts.")
-        #expect(previews["w3:p1"]?.text == "Starting on April")
-        #expect(previews["w3:p1"]?.isFromUser == false)
-    }
-
     @Test("Pi:回報的路徑也要有 session header(不比對 id)")
     func piReportedPathNeedsHeader() async throws {
         let host = try LocalShellHost.temporary()

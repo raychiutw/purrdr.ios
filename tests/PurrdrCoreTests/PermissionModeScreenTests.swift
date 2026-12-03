@@ -197,11 +197,4 @@ struct TranscriptPermissionModeTests {
         #expect(TranscriptMetadata.latest(in: lines).permissionMode == "plan")
     }
 
-    @Test("Codex 的核准政策取 turn_context")
-    func codexApprovalPolicy() {
-        let line = #"{"type":"turn_context","payload":{"model":"gpt-5","approval_policy":"on-request"}}"#
-        var metadata = TranscriptMetadata()
-        CodexTranscriptParser.updateMetadata(&metadata, with: line)
-        #expect(metadata.approvalPolicy == "on-request")
-    }
 }

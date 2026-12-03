@@ -25,7 +25,7 @@ struct ConversationObservationIgnoredTests {
     private func makeModel() -> ConversationModel {
         let host = FakeHost()
         return ConversationModel(
-            client: HerdrClient(channel: host), transcripts: TranscriptReader(channel: host),
+            client: HerdrClient(channel: host), transcripts: TranscriptReader(connection: ShellConversationConnection(host: host)),
             paneID: ConversationModelTests.paneID, knownSessionID: ConversationModelTests.sessionID,
             cache: InMemoryConversationCache(), clock: TestClock().clock)
     }

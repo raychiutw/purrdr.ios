@@ -19,7 +19,7 @@ struct ConversationSlashTests {
         try shell.write(transcript, to: ConversationModelTests.transcriptPath)
         let host = RoutingHost(shell: shell)
         let model = ConversationModel(
-            client: HerdrClient(channel: host), transcripts: TranscriptReader(channel: host), paneID: paneID,
+            client: HerdrClient(channel: host), transcripts: TranscriptReader(connection: ShellConversationConnection(host: host)), paneID: paneID,
             knownSessionID: ConversationModelTests.sessionID, cache: InMemoryConversationCache(),
             slashDiscovery: ClaudeSlashDiscovery(channel: host, sleep: RecordingSleeper().sleep)
         )

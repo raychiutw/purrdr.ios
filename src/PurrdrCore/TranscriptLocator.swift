@@ -84,7 +84,7 @@ public struct TranscriptLocator: Sendable, Hashable {
     public static let piJournal = TranscriptLocator(
         name: "pi",
         resolver: piJournalResolver,
-        headerCheck: { header, id in PiJournalParser.headerMatches(header, expectedID: id) },
+        headerCheck: { header, id in TranscriptLocator.piJournalHeaderMatches(header, expectedID: id) },
         powershellFunction: #"function PPiJournal([string]$i){$c=$env:PI_CONFIG_DIR;if(-not $c){$c='.omp'};$r=Join-Path $env:USERPROFILE $c;$ds=@($env:PI_CODING_AGENT_SESSION_DIR,(Join-Path (PHome $env:PI_CODING_AGENT_DIR '.pi\agent') 'sessions'),(Join-Path $r 'agent\sessions'),(Join-Path $r 'agent\profiles'));if($env:XDG_DATA_HOME){$ds+=Join-Path $env:XDG_DATA_HOME 'omp'};$g=@($ds|?{$_ -and [IO.Directory]::Exists($_)}|%{PList $_ -Depth 3}|?{$_.Name -ceq "$i.jsonl" -or $_.Name.EndsWith("_$i.jsonl",[StringComparison]::Ordinal)}|%{$_.FullName}|Sort-Object -Unique);if($g.Count -eq 0){PFail 3};if($g.Count -gt 1){PFail 6};$g[0]}"#,
         powershellFindCall: "PPiJournal $i"
     )
@@ -95,7 +95,7 @@ public struct TranscriptLocator: Sendable, Hashable {
         resolver: codexResolver,
         headerCheck: { header, id in
             guard let id, let first = header.first else { return false }
-            return CodexTranscriptParser.headerMatches(first, expectedID: id)
+            return TranscriptLocator.codexHeaderMatches(first, expectedID: id)
         },
         // 路徑必須是 `-<id>(_<rolloutId>)?.jsonl`;第一行是這個 session 的 session_meta(§4.2)。
         pathCheck: { path, id in TranscriptReader.isCodexRollout(path, id: id) },
@@ -111,8 +111,25 @@ public struct TranscriptLocator: Sendable, Hashable {
     private static let reportedPathNoHeader = TranscriptLocator(name: "path", resolver: reportedPathResolver)
     private static let reportedPathWithHeader = TranscriptLocator(
         name: "pipath", lookupName: "path", resolver: reportedPathResolver,
-        headerCheck: { header, id in PiJournalParser.headerMatches(header, expectedID: id) }
+        headerCheck: { header, id in TranscriptLocator.piJournalHeaderMatches(header, expectedID: id) }
     )
+
+    /// Pi／OMP 讀前檢查 header(§4.5):檔案前兩行中，第一行可能是 OMP 的 `title`,接著必須是
+    /// `{"type":"session","id":"<非空>"}`;`expectedID` 不是 `nil` 時必須相等。
+    package static func piJournalHeaderMatches(_ lines: [String], expectedID: String?) -> Bool {
+        var objects = lines.prefix(2).compactMap(ClaudeTranscriptParser.jsonObject)
+        if objects.first?["type"] as? String == "title" { objects.removeFirst() }
+        guard let header = objects.first, header["type"] as? String == "session",
+              let id = header["id"] as? String, !id.isEmpty else { return false }
+        return expectedID.map { $0 == id } ?? true
+    }
+
+    /// Codex 檔案第一行必須是 `{"type":"session_meta","payload":{"id":"<id>",…}}`(§4.2 驗證)。
+    package static func codexHeaderMatches(_ line: String, expectedID: String) -> Bool {
+        guard let object = ClaudeTranscriptParser.jsonObject(line), object["type"] as? String == "session_meta",
+              let payload = object["payload"] as? [String: Any] else { return false }
+        return payload["id"] as? String == expectedID
+    }
 
     /// 全部的位置規則:預覽腳本、Windows 的定位腳本與要讀 header 的名單都依它產生(同樣讀 header 的種類排在一起)。
     package static let all: [TranscriptLocator] = [

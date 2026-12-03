@@ -36,7 +36,7 @@ struct ConversationAnswerTests {
         let clock = TestClock()
         let haptics = RecordingHaptics()
         let model = ConversationModel(
-            client: HerdrClient(channel: host, sleep: sleeper.sleep), transcripts: TranscriptReader(channel: host), paneID: paneID,
+            client: HerdrClient(channel: host, sleep: sleeper.sleep), transcripts: TranscriptReader(connection: ShellConversationConnection(host: host)), paneID: paneID,
             knownSessionID: ConversationModelTests.sessionID, cache: InMemoryConversationCache(), clock: clock.clock,
             haptics: haptics, links: links, modelCatalog: modelCatalog, sleep: sleeper.sleep
         )

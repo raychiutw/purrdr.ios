@@ -58,20 +58,6 @@ struct HostCommandDeadlineTests {
             _ = try await TranscriptReader(channel: host, sleep: sleep).window(path: transcriptPath, endingAt: 5000, lines: 200)
         },
         StuckCommand(
-            testDescription: "讀對話紀錄：列表預覽(2 個聊天，20 秒加上 2 × 48,000 bytes 的傳輸時間)",
-            command: TranscriptCommand.previews(marker: "m", entries: previewRequests(2).compactMap(TranscriptCommand.PreviewEntry.init)),
-            deadline: .milliseconds(23_000)
-        ) { host, sleep in
-            _ = try await TranscriptReader(channel: host, marker: { "m" }, sleep: sleep).previewReadings(of: previewRequests(2))
-        },
-        StuckCommand(
-            testDescription: "讀對話紀錄：列表預覽(100 個聊天，封頂 100 秒)",
-            command: TranscriptCommand.previews(marker: "m", entries: previewRequests(100).compactMap(TranscriptCommand.PreviewEntry.init)),
-            deadline: .seconds(100)
-        ) { host, sleep in
-            _ = try await TranscriptReader(channel: host, marker: { "m" }, sleep: sleep).previewReadings(of: previewRequests(100))
-        },
-        StuckCommand(
             testDescription: "新增對話的資料夾清單",
             command: SSHNewChatFolders.command(for: "~/Projects"),
             deadline: .seconds(20)

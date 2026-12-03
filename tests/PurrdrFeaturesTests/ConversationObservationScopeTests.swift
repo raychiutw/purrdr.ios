@@ -46,7 +46,7 @@ struct ConversationObservationScopeTests {
         let flag = ReadOnlyFlag()
         let connection = FlagConnection(base: SSHHostConnection(channel: host), flag: flag)
         let model = ConversationModel(
-            client: HerdrClient(connection: connection), transcripts: TranscriptReader(channel: host),
+            client: HerdrClient(connection: connection), transcripts: TranscriptReader(connection: ShellConversationConnection(host: host)),
             paneID: ConversationModelTests.paneID, knownSessionID: ConversationModelTests.sessionID,
             cache: InMemoryConversationCache(), clock: TestClock().clock)
         await host.bridge.expect(HerdrCommand.bridge(), reply: ConversationModelTests.snapshot { $0["agent_status"] = "idle" })

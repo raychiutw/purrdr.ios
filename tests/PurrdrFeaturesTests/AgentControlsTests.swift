@@ -92,7 +92,7 @@ struct AgentControlsTests {
         #expect(base.permissionModeOptions == [.normal, .acceptEdits, .plan])
 
         var seen = AgentControlObservations()
-        seen.noteTranscript(lines: [#"{"type":"permission-mode","permissionMode":"bypassPermissions"}"#])
+        seen.noteTranscript(permissionMode: "bypassPermissions")
         let withBypass = AgentControls(dialect: Self.claude, metadata: TranscriptMetadata(permissionMode: "default"), observations: seen)
         #expect(withBypass.permissionModeOptions == [.normal, .acceptEdits, .plan, .bypassPermissions])
 

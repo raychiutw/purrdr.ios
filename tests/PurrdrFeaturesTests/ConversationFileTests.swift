@@ -210,7 +210,7 @@ struct ConversationFileTests {
         let uploader = FakeHostUploader()
         let store = FileAttachmentStore(directory: FileManager.default.temporaryDirectory.appending(path: "purrdr-attachments-\(UUID().uuidString)"))
         let model = ConversationModel(
-            client: HerdrClient(connection: connection), transcripts: TranscriptReader(channel: host), paneID: ConversationModelTests.paneID,
+            client: HerdrClient(connection: connection), transcripts: TranscriptReader(connection: ShellConversationConnection(host: host)), paneID: ConversationModelTests.paneID,
             knownSessionID: ConversationModelTests.sessionID, cache: InMemoryConversationCache(), clock: TestClock().clock,
             images: ComposerAttachments.Dependencies(uploader: uploader, store: store, makeFileName: { _ in Self.fileName })
         )

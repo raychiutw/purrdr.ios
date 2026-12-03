@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrCore
 import PurrdrDemo
+import PurrdrHTTPS
 import PurrdrSSH
 import Testing
 
@@ -25,20 +26,23 @@ struct DemoAntigravityTests {
         #expect(AgentCatalog.profile(forHerdrName: agy.kind).id == .agy)
     }
 
-    @Test("對話紀錄用 agy 的位置規則定位,解析成對話並讀得到模型與 token")
-    func transcriptIsReadWithTheAntigravityDialect() async throws {
-        let host = DemoHost(scenario: .antigravity)
-        let reader = TranscriptReader(channel: host)
-        let file = try await reader.locate(Self.target)
+    private static func openedPage(_ host: DemoHost) async throws -> HostServiceProtocol.ConversationPage {
+        let connection = HTTPSHostConnection(transport: DemoHostServiceTransport(host: host), deviceToken: { "demo-device-token" })
+        let file = try await TranscriptReader(channel: host).locate(Self.target)
         #expect(file.path == "/Users/demo/.gemini/antigravity-cli/brain/\(Self.conversationID)/.system_generated/logs/transcript.jsonl")
+        let stream = try await connection.openConversation(path: file.path, limit: 300, maxBytes: nil, cursor: nil)
+        await connection.closeConversation(streamID: stream.streamID)
+        return stream.page
+    }
 
-        let chunk = try await reader.window(path: file.path, endingAt: file.size, lines: 300)
-        let dialect = TranscriptDialect.antigravity
-        let items = Conversation.items(from: chunk.lines.flatMap(dialect.messages(in:)))
+    @Test("對話紀錄用 agy 的位置規則定位,經聊天通道讀到已解析的對話,帶模型與 token")
+    func transcriptIsReadThroughTheConversationChannel() async throws {
+        let page = try await Self.openedPage(DemoHost(scenario: .antigravity))
+
+        let items = Conversation.items(from: ConversationPageDecoding.messages(in: page))
         #expect(items.count >= 3)
-        let metadata = dialect.latestMetadata(in: chunk.lines)
-        #expect(metadata.model == "Gemini 4 Neon" && metadata.effort == "medium")
-        #expect(metadata.contextTokens == 3600 + 5100)
+        #expect(page.metadata?.model == "Gemini 4 Neon" && page.metadata?.effort == "medium")
+        #expect(page.progress?.context?.tokens == 3600 + 5100)
     }
 
     @Test("pane 畫面有 Antigravity 的狀態列:accept-edits、Gemini 4 Neon、medium")
@@ -54,11 +58,9 @@ struct DemoAntigravityTests {
         let host = DemoHost(scenario: .antigravity)
         let client = HerdrClient(channel: host)
         _ = try await client.prompt(target: "w4:p1", text: "!ls", wait: nil)
-        let reader = TranscriptReader(channel: host)
-        let file = try await reader.locate(Self.target)
-        let chunk = try await reader.window(path: file.path, endingAt: file.size, lines: 300)
+        let page = try await Self.openedPage(host)
 
-        let items = Conversation.items(from: chunk.lines.flatMap(TranscriptDialect.antigravity.messages(in:)))
+        let items = Conversation.items(from: ConversationPageDecoding.messages(in: page))
         guard case .user(let user) = items.dropLast().last else {
             Issue.record("倒數第二項不是使用者訊息:\(items)")
             return

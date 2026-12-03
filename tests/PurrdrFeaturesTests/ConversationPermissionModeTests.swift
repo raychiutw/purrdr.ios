@@ -319,19 +319,4 @@ struct ConversationPermissionModeTests {
 
     // MARK: - Codex 只顯示核准政策(#383)
 
-    @Test("Codex:顯示核准政策,沒有權限模式與切換")
-    func codexShowsApprovalPolicyOnly() async throws {
-        let setup = try ConversationModelTests.setup(transcript: nil, knownSessionID: CodexConversationTests.sessionID)
-        try setup.shell.write(Fixtures.otherAgentTranscript("codex/rollout.jsonl"), to: CodexConversationTests.rollout)
-        try setup.shell.append(
-            Data((#"{"type":"turn_context","payload":{"model":"gpt-5.5","approval_policy":"on-request"}}"# + "\n").utf8),
-            to: CodexConversationTests.rollout)
-        await setup.host.bridge.expect(Self.bridge, reply: CodexConversationTests.snapshot())
-
-        await setup.model.poll()
-
-        #expect(setup.model.approvalPolicy == "on-request")
-        #expect(!setup.model.supportsPermissionMode)
-        #expect(!setup.model.canSwitchPermissionMode)
-    }
 }
