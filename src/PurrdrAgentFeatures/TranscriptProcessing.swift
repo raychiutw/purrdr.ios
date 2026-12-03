@@ -47,6 +47,12 @@ enum TranscriptProcessing {
         return parse(lines, dialect: dialect)
     }
 
+    /// 解碼聊天通道頁面的訊息(JSON 解析放背景);不去重,由呼叫端依 id 合併。
+    @concurrent
+    static func decodeChannelPage(_ page: HostServiceProtocol.ConversationPage) async -> [TranscriptMessage] {
+        ConversationPageDecoding.messages(in: page)
+    }
+
     private static func parse(_ lines: [String], dialect: TranscriptDialect) -> (messages: [TranscriptMessage], skips: TranscriptSkips) {
         var seen = Set<String>()
         let parsed = dialect.parse(lines)
