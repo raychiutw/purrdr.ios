@@ -14,6 +14,8 @@ public final class AgentRequestsModel {
         case blocked(AgentRequestAvailability)
         /// 送出時請求已結束(或根本沒有這張卡)。
         case ended
+        /// 主機說這題只能在終端機回答;請求仍在等。
+        case terminalOnly
         case failed
     }
 
@@ -143,6 +145,8 @@ public final class AgentRequestsModel {
         } catch AgentRequestError.gone {
             board.apply(.closed(id: card.id, outcome: .gone))
             return .ended
+        } catch AgentRequestError.terminalOnly {
+            return .terminalOnly
         } catch HostServiceError.readOnlyDevice {
             isReadOnly = true
             return .failed
@@ -194,6 +198,8 @@ public final class AgentRequestsModel {
             board.apply(.closed(id: requestID, outcome: .gone))
             pruneDrafts()
             return .ended
+        } catch AgentRequestError.terminalOnly {
+            return .terminalOnly
         } catch HostServiceError.readOnlyDevice {
             isReadOnly = true
             return .failed

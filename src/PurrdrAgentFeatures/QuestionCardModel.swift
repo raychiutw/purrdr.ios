@@ -9,6 +9,8 @@ public final class QuestionCardModel {
     /// 送出沒成功時留給畫面的提示;草稿還在,不自動重送。
     public enum Failure: Equatable, Sendable {
         case sendFailed
+        /// 主機說這題只能在終端機回答。
+        case terminalOnly
     }
 
     public private(set) var session: QuestionAnswerSession
@@ -88,7 +90,11 @@ public final class QuestionCardModel {
         failure = nil
         let outcome = await requests.answerQuestion(action, answers: answers, note: note, forRequest: requestID)
         isSending = false
-        if outcome == .failed { failure = .sendFailed }
+        switch outcome {
+        case .failed: failure = .sendFailed
+        case .terminalOnly: failure = .terminalOnly
+        default: break
+        }
     }
 
     private func persist() {

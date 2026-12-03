@@ -10,10 +10,9 @@ import Testing
 struct HostOverviewLastConnectedTests {
     @Test("讀到快照就記下時間")
     func remembersLastLoadedTime() async throws {
-        let connection = FakeHostConnection()
-        await connection.expect(.snapshot, wire: HostUpdatesTests.snapshot)
+        let service = await InMemoryHostService.serving(recordedSnapshots: [HostUpdatesTests.snapshot])
         let moment = Date(timeIntervalSince1970: 1_000)
-        let updates = HostUpdates(client: HerdrClient(connection: connection), now: { moment })
+        let updates = HostUpdates(client: HerdrClient(connection: service.connection()), now: { moment })
         #expect(updates.lastLoadedAt == nil)
 
         await updates.load()

@@ -231,6 +231,32 @@ struct AgentRequestsModelTests {
         observing.cancel()
     }
 
+    @Test("權限回答被主機回只能在終端機回答:terminalOnly,卡片仍在等、不當成已結束")
+    func answerTerminalOnlyKeepsCardAwaiting() async {
+        let host = FakeHost(answerError: AgentRequestError.terminalOnly)
+        let model = AgentRequestsModel(host: host)
+        let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
+
+        let outcome = await model.answer(.allowOnce, forPane: "w1:p6")
+
+        #expect(outcome == .terminalOnly)
+        #expect(model.card(forPane: "w1:p6")?.isAwaiting == true)
+        observing.cancel()
+    }
+
+    @Test("提問回答被主機回只能在終端機回答:terminalOnly,卡片仍在等")
+    func questionTerminalOnlyFromHostKeepsCardAwaiting() async {
+        let host = FakeHost(questionError: AgentRequestError.terminalOnly)
+        let model = AgentRequestsModel(host: host)
+        let observing = await Self.startObserving(model, host: host, pending: [Self.question("q1")])
+
+        let outcome = await model.answerQuestion(.answer, answers: Self.chosenA, forRequest: "q1")
+
+        #expect(outcome == .terminalOnly)
+        #expect(model.board.cards.first { $0.id == "q1" }?.isAwaiting == true)
+        observing.cancel()
+    }
+
     @Test("回答被主機拒絕唯讀:之後都是唯讀")
     func answerRejectedAsReadOnlyLatches() async {
         let host = FakeHost(answerError: HostServiceError.readOnlyDevice)

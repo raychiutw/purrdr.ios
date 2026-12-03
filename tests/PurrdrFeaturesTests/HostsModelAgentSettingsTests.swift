@@ -97,13 +97,12 @@ struct HostsModelAgentSettingsTests {
 
     @Test("HTTPS 主機:以列表讀到的快照裡出現過的種類偵測,不另外搶讀快照;還沒讀到就不寫")
     func httpsDetectsFromSnapshot() async {
-        let connection = FakeHostConnection()
-        await connection.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson"))
-        let model = HostOverviewTests.httpsModel(connection: connection)
+        let service = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")])
+        let model = HostOverviewTests.httpsModel(connection: service.connection())
         let id = HostOverviewTests.buildBox.id
         await model.initializeAgentSettings(for: id, isNewHost: true)
         #expect(model.hosts.first?.enabledAgents == nil, "快照還沒讀到,不該另外去讀、也不該寫入")
-        #expect(await connection.requests.isEmpty)
+        #expect(service.requests.isEmpty)
         await model.agentList.load()
         await model.initializeAgentSettings(for: id, isNewHost: true)
         #expect(model.hosts.first?.enabledAgents == [.claude])
@@ -111,11 +110,10 @@ struct HostsModelAgentSettingsTests {
 
     @Test("HTTPS 主機:快照裡當下沒有任何 Agent 時不寫入空集合,維持還沒設定(新增聊天仍有預設的 Agent)")
     func httpsEmptySnapshotDoesNotInitialize() async {
-        let connection = FakeHostConnection()
-        await connection.expect(.snapshot, wire: Fixtures.modifiedLine("session.snapshot.ndjson") {
-            SnapshotEdit.removeAgents(in: &$0)
-        })
-        let model = HostOverviewTests.httpsModel(connection: connection)
+        let service = await InMemoryHostService.serving(recordedSnapshots: [
+            Fixtures.modifiedLine("session.snapshot.ndjson") { SnapshotEdit.removeAgents(in: &$0) }
+        ])
+        let model = HostOverviewTests.httpsModel(connection: service.connection())
         let id = HostOverviewTests.buildBox.id
         await model.agentList.load()
         await model.initializeAgentSettings(for: id, isNewHost: true)
@@ -125,10 +123,11 @@ struct HostsModelAgentSettingsTests {
 
     @Test("HTTPS 偵測重試每秒一次、最多 10 次,等待用注入的 sleep(不真的等)")
     func httpsDetectionRetriesUseInjectedSleep() async {
-        let connection = FakeHostConnection()
-        await connection.expect(.snapshot, wire: Fixtures.modifiedLine("session.snapshot.ndjson") { SnapshotEdit.removeAgents(in: &$0) })
+        let service = await InMemoryHostService.serving(recordedSnapshots: [
+            Fixtures.modifiedLine("session.snapshot.ndjson") { SnapshotEdit.removeAgents(in: &$0) }
+        ])
         let sleeper = RecordingSleeper(fires: { _ in true })
-        let model = HostOverviewTests.httpsModel(connection: connection, sleep: sleeper.sleep)
+        let model = HostOverviewTests.httpsModel(connection: service.connection(), sleep: sleeper.sleep)
         await model.agentList.load()
 
         await model.initializeAgentSettingsWhenReachable(for: HostOverviewTests.buildBox.id, isNewHost: true)
@@ -139,10 +138,9 @@ struct HostsModelAgentSettingsTests {
 
     @Test("HTTPS 偵測第一次就成功:不等待")
     func httpsDetectionSucceedsWithoutSleeping() async {
-        let connection = FakeHostConnection()
-        await connection.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson"))
+        let service = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")])
         let sleeper = RecordingSleeper(fires: { _ in true })
-        let model = HostOverviewTests.httpsModel(connection: connection, sleep: sleeper.sleep)
+        let model = HostOverviewTests.httpsModel(connection: service.connection(), sleep: sleeper.sleep)
         await model.agentList.load()
 
         await model.initializeAgentSettingsWhenReachable(for: HostOverviewTests.buildBox.id, isNewHost: true)

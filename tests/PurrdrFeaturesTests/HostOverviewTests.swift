@@ -27,7 +27,7 @@ struct HostOverviewTests {
     }
 
     static func httpsModel(
-        paired: Bool = true, connection: FakeHostConnection = FakeHostConnection(), sleep: @escaping Sleep = Sleeping.task
+        paired: Bool = true, connection: any HostConnection = FakeHostConnection(), sleep: @escaping Sleep = Sleeping.task
     ) -> HostsModel {
         let store = MemoryHostStore()
         store.hosts = [buildBox]
@@ -142,9 +142,8 @@ struct HostOverviewTests {
 
     @Test("已配對的 HTTPS 主機:有主機服務區塊,沒有登入 Shell;用量區留著(主機服務 0.12.0 起支援)")
     func pairedHTTPS() async {
-        let connection = FakeHostConnection()
-        await connection.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson"))
-        let model = Self.httpsModel(connection: connection)
+        let service = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")])
+        let model = Self.httpsModel(connection: service.connection())
         await model.agentList.load()
         let overview = model.overview
         #expect(overview?.status == .online)
@@ -161,10 +160,8 @@ struct HostOverviewTests {
 
     @Test("唯讀裝置配對的 HTTPS 主機:線上·唯讀")
     func readOnlyHTTPS() async {
-        let connection = FakeHostConnection()
-        await connection.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson"))
-        await connection.setReadOnlyDevice(true)
-        let model = Self.httpsModel(connection: connection)
+        let service = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")], readOnly: true)
+        let model = Self.httpsModel(connection: service.connection())
         await model.agentList.load()
         await model.refreshOverviewFacts()
         #expect(model.overview?.status == .readOnly)
@@ -199,7 +196,6 @@ struct HostOverviewTests {
 
     @Test("herdr 低於 0.9.5:太舊,不顯示用量")
     func herdrTooOld() async {
-        let connection = FakeHostConnection()
         let old = Fixtures.modifiedLine("session.snapshot.ndjson") { line in
             var result = line["result"] as? [String: Any] ?? [:]
             var snapshot = result["snapshot"] as? [String: Any] ?? [:]
@@ -207,8 +203,8 @@ struct HostOverviewTests {
             result["snapshot"] = snapshot
             line["result"] = result
         }
-        await connection.expect(.snapshot, wire: old)
-        let model = Self.httpsModel(connection: connection)
+        let service = await InMemoryHostService.serving(recordedSnapshots: [old])
+        let model = Self.httpsModel(connection: service.connection())
         await model.agentList.load()
         #expect(model.overview?.status == .herdrTooOld(version: "0.9.3"))
         #expect(model.overview?.showsUsage == false)

@@ -92,7 +92,8 @@ struct HostConnectionFlowHTTPSFailureTests {
 
     @Test("配對成功但主機服務一直不回應 Agent 列表:期限到就失敗，說明同上")
     func snapshotStallEndsWithAddressMessage() async throws {
-        let connection = await HostServiceConnections.healthy()
+        let connection = FakeHostConnection()
+        await connection.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson"))
         await connection.hold("session.snapshot")
         let connections = HostServiceConnections()
         connections.connections = [connection]

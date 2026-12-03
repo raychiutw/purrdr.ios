@@ -47,15 +47,6 @@ struct ClaudeHooksSection: View {
         } footer: {
             footer
         }
-        .confirmationDialog(
-            Text("Turn Off the Claude Code Hook?"), isPresented: isConfirming, titleVisibility: .visible
-        ) {
-            Button("Turn Off Hook", role: .destructive) { Task { await model.confirm() } }
-                .accessibilityIdentifier("hostStatus.claudeHook.confirm")
-            Button("Cancel", role: .cancel) { model.cancelConfirmation() }
-        } message: {
-            Text("Purrdr stops getting live replies and approval requests from Claude Code. Your own Claude Code settings aren’t changed.")
-        }
     }
 
     private func hookToggle(_ state: ClaudeHooksState) -> some View {
@@ -65,6 +56,16 @@ struct ClaudeHooksSection: View {
         )
         .disabled(!model.canTurnOff)
         .accessibilityIdentifier("hostStatus.claudeHook.toggle")
+        // confirmationDialog:anchor 觸發的是開關(Toggle),對話框掛在開關上
+        .confirmationDialog(
+            Text("Turn Off the Claude Code Hook?"), isPresented: isConfirming, titleVisibility: .visible
+        ) {
+            Button("Turn Off Hook", role: .destructive) { Task { await model.confirm() } }
+                .accessibilityIdentifier("hostStatus.claudeHook.confirm")
+            Button("Cancel", role: .cancel) { model.cancelConfirmation() }
+        } message: {
+            Text("Purrdr stops getting live replies and approval requests from Claude Code. Your own Claude Code settings aren’t changed.")
+        }
     }
 
     @ViewBuilder
