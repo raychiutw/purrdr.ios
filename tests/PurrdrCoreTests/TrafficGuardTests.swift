@@ -329,9 +329,9 @@ struct TrafficGuardTests {
         #expect(bytes <= Self.httpsHourBudget, "位元組 \(bytes)\n\(breakdown)")
     }
 
-    /// HTTPS 一小時的位元組上限：0.56.0 CI 實測 500,395 B 約 1.3 倍再取整(推送的對話紀錄約 0.21 MB、`agents.list` 回應、讀畫面、心跳)。
+    /// HTTPS 一小時的位元組上限：列表訂閱期間每 30 秒重讀(#810)後估算約 0.99 MB 的 1.3 倍(`agents.list` 回應約 0.6 MB、推送的對話紀錄約 0.21 MB、讀畫面、心跳)，待 CI 實測校正。
     /// 聊天改回每輪讀快照會多約 1,350 × 0.65 KB ≈ 0.9 MB。
-    static let httpsHourBudget = 650_000
+    static let httpsHourBudget = 1_300_000
 
     static func messageType(_ text: String) -> String? {
         (try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])?["type"] as? String
