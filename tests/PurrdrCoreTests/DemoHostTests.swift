@@ -1,6 +1,6 @@
 import Foundation
 import PurrdrCore
-import PurrdrDemo
+@testable import PurrdrDemo
 import PurrdrSSH
 import Synchronization
 import Testing
