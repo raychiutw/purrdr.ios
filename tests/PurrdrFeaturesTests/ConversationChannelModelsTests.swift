@@ -8,8 +8,8 @@ import Testing
 @MainActor
 @Suite("Agent 列表與 subagent:走聊天通道", .timeLimit(.minutes(1)))
 struct ConversationChannelModelsTests {
-    static let path = "/Users/demo/.claude/projects/-Users-demo-p/00000000-0000-0000-0000-000000000001.jsonl"
-    static let features = ["conversation_channel"]
+    nonisolated static let path = "/Users/demo/.claude/projects/-Users-demo-p/00000000-0000-0000-0000-000000000001.jsonl"
+    nonisolated static let features = ["conversation_channel"]
 
     private static func snapshot() async throws -> HostSnapshot {
         let seed = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")])
@@ -90,8 +90,8 @@ struct ConversationChannelModelsTests {
         #expect(service.requests.count == requestsBefore, "不到 15 分鐘不送請求")
     }
 
-    private static let delegation = #"{"id":"m1","role":"assistant","isSidechain":false,"parts":[{"type":"delegation","kind":"subagent","callId":"toolu_1","title":"查資料"}]}"#
-    private static let notification = #"{"id":"m2","role":"user","isSidechain":false,"parts":[{"type":"taskNotification","callId":"toolu_1","taskId":"a1","status":"completed","summary":"完成"}]}"#
+    private nonisolated static let delegation = #"{"id":"m1","role":"assistant","isSidechain":false,"parts":[{"type":"delegation","kind":"subagent","callId":"toolu_1","title":"查資料"}]}"#
+    private nonisolated static let notification = #"{"id":"m2","role":"user","isSidechain":false,"parts":[{"type":"taskNotification","callId":"toolu_1","taskId":"a1","status":"completed","summary":"完成"}]}"#
 
     @Test("subagent 卡:狀態由 conversation.subagent 的父紀錄訊息判斷,checksum 帶回,不送 transcript.subagent／delegation")
     func subagentStatusComesFromChannel() async throws {
