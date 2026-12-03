@@ -34,7 +34,7 @@ private struct FilledProminentModifier: ViewModifier {
     }
 }
 
-/// 停用的填色按鈕(#812):中性淡填色加次要文字色,形狀跟呼叫端的 `buttonBorderShape`;深淺色、增加對比都看得清字,不跟系統停用外觀變黑。
+/// 停用的填色按鈕(#812):中性淡填色加次要文字色、膠囊形;深淺色、增加對比都看得清字,不跟系統停用外觀變黑。
 struct DisabledProminentButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         DisabledProminentButtonBody(configuration: configuration)
@@ -43,17 +43,15 @@ struct DisabledProminentButtonStyle: ButtonStyle {
 
 private struct DisabledProminentButtonBody: View {
     let configuration: ButtonStyleConfiguration
-    @Environment(\.buttonBorderShape) private var borderShape
     @Environment(\.colorScheme) private var colorScheme
 
+    /// 用到停用外觀的填色按鈕都是膠囊;圓形的送出鍵不走停用(以不接受點擊表示)。
     var body: some View {
-        let isCircle = borderShape == .circle
-        let shape: AnyShape = borderShape == .automatic ? AnyShape(Capsule()) : AnyShape(borderShape)
         configuration.label
             .foregroundStyle(.secondaryText)
-            .padding(.horizontal, isCircle ? 7 : 16)
-            .padding(.vertical, isCircle ? 7 : 6)
-            .background(DisabledProminentFill.color(in: colorScheme), in: shape)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 6)
+            .background(DisabledProminentFill.color(in: colorScheme), in: Capsule())
     }
 }
 

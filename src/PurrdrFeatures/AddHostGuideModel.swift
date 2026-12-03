@@ -88,7 +88,7 @@ public final class AddHostGuideModel {
     }
 
     /// 底部面板要不要顯示:欄位聚焦(鍵盤升起)時收起,不蓋住欄位(#812)。
-    public static func showsBottomPanel(editing field: Field?) -> Bool {
+    public nonisolated static func showsBottomPanel(editing field: Field?) -> Bool {
         field == nil
     }
 
