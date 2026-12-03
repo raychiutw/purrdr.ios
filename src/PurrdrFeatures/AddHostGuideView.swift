@@ -120,7 +120,7 @@ struct AddHostGuideView: View {
         .navigationSubtitle(Text("Step \(model.progress.position) of \(model.progress.total)"))
         #if os(iOS)
         // 完成頁沒有上一步(主機已存好),只有「Done」。
-        .navigationBarBackButtonHidden(step == .finished || step == .agentIntegration)
+        .navigationBarBackButtonHidden(step == .finished)
         .navigationBarTitleDisplayMode(.inline)
         #endif
         #if os(iOS)

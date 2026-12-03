@@ -28,13 +28,15 @@ struct AgentIntegrationCard: View {
                 Text("Close \(agentName) on the host, then open it again. This chat shows up when it’s back.")
                     .accessibilityIdentifier("\(idPrefix).restart")
             case .failed(let failure):
-                Label("Couldn’t Set Up \(agentName)", systemImage: "exclamationmark.triangle")
+                ErrorLabel(
+                    String(localized: "Couldn’t Set Up \(agentName)"), area: "AgentIntegration",
+                    error: ErrorDescriptor(category: "AgentIntegration", code: String(describing: failure.reason)))
                     .font(.headline)
                 Text(failure.message)
                     .accessibilityIdentifier("\(idPrefix).failure")
                 if canInstall && failure.reason != .readOnly {
                     Button("Try Again", action: install)
-                        .buttonStyle(.borderedProminent)
+                        .filledProminentButtonStyle()
                         .accessibilityIdentifier("\(idPrefix).retry")
                 }
                 AgentIntegrationManualCommand(command: failure.manualCommand, idPrefix: idPrefix)
@@ -45,7 +47,7 @@ struct AgentIntegrationCard: View {
                     Text("Purrdr can’t show this chat yet. Allow Purrdr to set up \(agentName) on the host.")
                         .accessibilityIdentifier("\(idPrefix).explanation")
                     Button("Set Up", action: install)
-                        .buttonStyle(.borderedProminent)
+                        .filledProminentButtonStyle()
                         .accessibilityIdentifier("\(idPrefix).install")
                 } else {
                     Text("Purrdr can’t show this chat yet. This device can only look, so set it up from a device that can make changes.")
@@ -135,7 +137,7 @@ struct AgentIntegrationConsentSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .appSheet(detents: [.medium, .large])
     }
 
     static func name(of agent: AgentID) -> String {
