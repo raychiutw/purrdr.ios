@@ -23,6 +23,15 @@ public struct AgentProgress: Sendable, Equatable {
         self.todos = todos
     }
 
+    /// 主機給的進度(ADR-0024):context 用主機口徑的已用與上限,上限沒有就不猜百分比;待辦狀態同對話紀錄的寫法。
+    public init(host: HostServiceProtocol.ConversationProgress) {
+        todos = (host.todos ?? []).compactMap { Self.todo(text: $0.text, status: $0.status) }
+        guard let context = host.context else { return }
+        tokens = context.tokens
+        window = context.limit
+        contextPercent = context.limit.flatMap { $0 > 0 ? min(100, max(0, Int((Double(context.tokens) * 100 / Double($0)).rounded()))) : nil }
+    }
+
     /// 這次解析時讀到的 token 數、模型與上限(只供下一行推算百分比，不參與比較以外的用途)。
     private var tokens: Int?
     private var model: String?

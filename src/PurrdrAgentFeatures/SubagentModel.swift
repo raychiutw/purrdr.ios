@@ -119,8 +119,8 @@ public final class SubagentModel {
             } else {
                 let path: String
                 switch source {
-                case .call(let parent, let callID, _):
-                    path = try await transcripts.locateSubagent(sessionFolder: ClaudeTranscript.sessionFolder(ofTranscript: parent), callID: callID)
+                case .call(let parent, let callID, let agentID):
+                    path = try await locateCall(parent: parent, callID: callID, agentID: agentID)
                 case .path(let known):
                     path = known
                 }
@@ -180,10 +180,38 @@ public final class SubagentModel {
         rebuild()
     }
 
+    /// 找 subagent 的路徑:有聊天通道時主機一次回路徑與父紀錄的委派訊息(順便更新狀態),否則走舊的 meta 讀取。
+    private func locateCall(parent: String, callID: String, agentID: String?) async throws -> String {
+        if let read = try await transcripts.subagent(parentTranscript: parent, callID: callID, agentID: agentID, knownChecksum: endChecksum) {
+            apply(read, callID: callID)
+            guard let found = read.path else { throw TranscriptReadError.absent }
+            return found
+        }
+        return try await transcripts.locateSubagent(sessionFolder: ClaudeTranscript.sessionFolder(ofTranscript: parent), callID: callID)
+    }
+
+    /// 父紀錄的委派訊息換成卡片狀態(同卡片的規則);沒變(沒有訊息)時不動。
+    private func apply(_ read: SubagentRead, callID: String) {
+        endChecksum = read.checksum
+        guard let messages = read.messages else { return }
+        for case .subagent(let card) in Conversation.items(from: messages) where card.callID == callID {
+            status = card.status
+        }
+        if status != .running { following?.cancel() }
+    }
+
     /// 在父對話紀錄找指名此呼叫／agent 的行，用和卡片相同的規則判斷狀態;內容沒變時主機只回 checksum。
     public func checkEnd() async {
         guard status == .running, case .call(let parent, let callID, let agentID) = source, !callID.isEmpty else { return }
         if case .unavailable = phase { return }
+        do {
+            if let read = try await transcripts.subagent(parentTranscript: parent, callID: callID, agentID: agentID, knownChecksum: endChecksum) {
+                apply(read, callID: callID)
+                return
+            }
+        } catch {
+            return
+        }
         guard let result = try? await transcripts.delegationLines(path: parent, callID: callID, agentID: agentID, knownChecksum: endChecksum) else { return }
         endChecksum = result.checksum
         guard let lines = result.lines else { return }

@@ -22,6 +22,36 @@ struct DemoHostServiceTransportTests {
         #expect(welcome.hostId?.isEmpty == false)
     }
 
+    @Test("聊天通道:預覽、subagent、離開摘要回示範對話紀錄算好的結果")
+    func conversationChannelAnswersDemoTranscripts() async throws {
+        let connection = makeConnection()
+        let reader = TranscriptReader(connection: connection)
+        let snapshot = try await connection.readSnapshot()
+        let target = try #require(snapshot.agents.first { $0.paneID == "w1:p1" }?.transcriptTarget)
+
+        let readings = try await reader.previewReadings(of: [PreviewRequest(key: "w1:p1", target: target)])
+        let preview = try #require(readings["w1:p1"]?.preview)
+        let known = try #require(readings["w1:p1"]?.version)
+        let unchanged = try await reader.previewReadings(of: [{ var request = PreviewRequest(key: "w1:p1", target: target); request.knownVersion = known; return request }()])
+
+        #expect(!preview.text.isEmpty)
+        #expect(unchanged["w1:p1"]?.preview == nil)
+
+        let subagent = try #require(try await reader.subagent(
+            parentTranscript: DemoTranscripts.weather.path, callID: DemoTranscripts.subagentCall, agentID: nil, knownChecksum: nil))
+        #expect(subagent.path == "\(DemoTranscripts.weatherFolder)/subagents/agent-\(DemoTranscripts.subagentID).jsonl")
+        let cards = Conversation.items(from: try #require(subagent.messages)).compactMap { item -> SubagentCard? in
+            if case .subagent(let card) = item { card } else { nil }
+        }
+        #expect(cards.contains { $0.callID == DemoTranscripts.subagentCall && $0.status == .completed })
+        let again = try #require(try await reader.subagent(
+            parentTranscript: DemoTranscripts.weather.path, callID: DemoTranscripts.subagentCall, agentID: nil, knownChecksum: subagent.checksum))
+        #expect(again.messages == nil)
+
+        let away = try #require(try await reader.awayDigest(path: DemoTranscripts.weather.path, since: Date(timeIntervalSince1970: 0), until: nil))
+        #expect(away.turns > 0)
+    }
+
     @Test("Agent 列表經協定回三個範例 workspace 與各自狀態")
     func agentListComesOverTheProtocol() async throws {
         let connection = makeConnection()
@@ -135,11 +165,13 @@ struct DemoHostServiceTransportTests {
             path: subagentPath, callID: DemoTranscripts.subagentCall, agentID: DemoTranscripts.subagentID, knownChecksum: nil)
 
         #expect(subagentPath.hasSuffix("agent-\(DemoTranscripts.subagentID).jsonl"))
-        guard case .journal(_, let journalLines) = workflow else {
-            Issue.record("不是 journal:\(workflow)")
+        guard case .run(_, let run) = workflow else {
+            Issue.record("不是主機解析的 run:\(workflow)")
             return
         }
-        #expect(journalLines.count == DemoTranscripts.journal.count)
+        #expect(run.isRunning)
+        #expect(run.phases.map(\.title) == ["Check", "Review"])
+        #expect(run.agents.map(\.state) == [.completed, .running, .running])
         #expect(delegation.lines?.count == 4)
     }
 
@@ -372,9 +404,9 @@ struct DemoHostServiceTransportTests {
             locator: .claude, reference: .id("d3m0d3m0-0000-4000-8000-000000000002"), cwd: "/Users/demo/weather-app")
         _ = try await connection.locateTranscript(weather)
         let path = try await connection.locateSubagent(sessionFolder: DemoTranscripts.weatherFolder, callID: DemoTranscripts.subagentCall)
-        guard case .journal(let checksum, _) = try await connection.readWorkflow(
+        guard case .run(let checksum, _) = try await connection.readWorkflow(
             sessionFolder: DemoTranscripts.weatherFolder, runID: DemoTranscripts.workflowRun, knownChecksum: nil) else {
-            Issue.record("不是 journal")
+            Issue.record("不是 run")
             return
         }
         let first = try await connection.readDelegationLines(
@@ -592,7 +624,7 @@ struct DemoHostServiceTransportTests {
         let service = try await RawService.open()
         let parent = DemoTranscripts.weather.path
         let workflow = try await service.call([
-            "type": "transcript.workflow", "request_id": "r1", "path": parent, "run_id": DemoTranscripts.workflowRun,
+            "type": "transcript.workflow_run", "request_id": "r1", "path": parent, "run_id": DemoTranscripts.workflowRun,
         ])
         let checksum = workflow["checksum"] as? String ?? ""
         let subagent = try await service.call([
@@ -604,7 +636,7 @@ struct DemoHostServiceTransportTests {
         ])
 
         let knownWorkflow = try await service.call([
-            "type": "transcript.workflow", "request_id": "r4", "path": parent, "run_id": DemoTranscripts.workflowRun,
+            "type": "transcript.workflow_run", "request_id": "r4", "path": parent, "run_id": DemoTranscripts.workflowRun,
             "known_checksum": checksum,
         ])
         let knownDelegation = try await service.call([
@@ -612,9 +644,9 @@ struct DemoHostServiceTransportTests {
             "known_checksum": delegation["checksum"] as? String ?? "",
         ])
 
-        #expect(workflow["content"] != nil)
+        #expect(workflow["run"] != nil || workflow["content"] != nil)
         #expect(delegation["records"] != nil)
-        #expect(knownWorkflow["content"] == nil)
+        #expect(knownWorkflow["run"] == nil && knownWorkflow["content"] == nil)
         #expect(knownDelegation["records"] == nil)
     }
 

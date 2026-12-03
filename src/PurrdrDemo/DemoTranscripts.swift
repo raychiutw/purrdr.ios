@@ -447,6 +447,21 @@ enum DemoTranscripts {
         #"{"type":"started","agentId":"aw0demo0000000003","label":"widget copy","phase":"Review"}"#,
     ]
     static let journalChecksum = "journal 2718281828 412"
+    static let workflowChecksum = "2718281828 412"
+
+    /// 主機解析 journal 後的進度(與 `journal` 的行一致)。
+    static let workflowProgress = HostServiceProtocol.WorkflowRun(
+        isRunning: true,
+        phases: [
+            .init(title: "Check", agents: [
+                .init(
+                    agentId: "aw0demo0000000001", label: "cache expiry", state: .completed,
+                    resultPreview: "Entries older than an hour are dropped on read."),
+                .init(agentId: "aw0demo0000000002", label: "offline mode", state: .running),
+            ]),
+            .init(title: "Review", agents: [.init(agentId: "aw0demo0000000003", label: "widget copy", state: .running)]),
+        ],
+        logs: [])
 
     /// subagent 定位、附屬檔案的大小與視窗、workflow journal。
     /// 開啟視窗的指令(聊天第一次的短視窗，或 Subagent 的 300 行)要讀幾行;不是視窗指令時是 `nil`。
