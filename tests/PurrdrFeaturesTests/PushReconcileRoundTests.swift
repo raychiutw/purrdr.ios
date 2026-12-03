@@ -78,5 +78,40 @@ struct PushReconcileRoundTests {
         #expect(backend.requests(to: Self.registerPath).count == 2)
         #expect(backend.requests(to: Self.staleRevokePath).count == 2)
     }
+
+    static let activityPath = "/v1/members/me/live-activity-token"
+
+    @Test("即時動態權杖(#763):和配對同一輪註冊;沒變不重送;沒有了就移除")
+    func activityTokenRegisteredAndRemovedInRound() async throws {
+        backend.on("PUT", Self.activityPath, .empty(204))
+        backend.on("DELETE", Self.activityPath, .empty(204))
+        let service = service()
+
+        service.setActivityToken("act1")
+        await service.reconcile()
+        #expect(backend.requests(to: Self.activityPath).count == 1)
+        let put = try #require(backend.requests(to: Self.activityPath).first)
+        #expect(put.method == "PUT")
+        #expect(put.json?["pushToken"] as? String == "act1")
+        #expect(put.json?["environment"] as? String == "production")
+
+        await service.reconcile()
+        #expect(backend.requests(to: Self.activityPath).count == 1)
+
+        service.setActivityToken(nil)
+        await service.reconcile()
+        #expect(backend.requests(to: Self.activityPath).map(\.method) == ["PUT", "DELETE"])
+    }
+
+    @Test("登出前移除即時動態權杖,連不上也不擋(後台會跟著工作階段清)")
+    func removeActivityTokenIsBestEffort() async {
+        backend.on("PUT", Self.activityPath, .empty(204))
+        backend.on("DELETE", Self.activityPath, .unreachable)
+        let service = service()
+        service.setActivityToken("act1")
+        await service.reconcile()
+        await service.removeActivityToken()
+        #expect(backend.requests(to: Self.activityPath).map(\.method) == ["PUT", "DELETE"])
+    }
 }
 #endif

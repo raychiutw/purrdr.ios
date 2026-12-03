@@ -55,6 +55,8 @@ public enum PushRequest: Sendable, Equatable {
     case updateProfile(keyHash: String, profile: PushHostProfile)
     case revoke(keyHash: String)
     case registerActivityToken(String)
+    /// 活動權杖沒有了(結束即時動態、登出),後台還記著:移除。
+    case removeActivityToken
 }
 
 /// 一輪對帳的結果。
@@ -88,6 +90,8 @@ public enum PushReconciler {
         }
         if let activityToken = desired.activityToken, observed.registeredActivityToken != activityToken {
             requests.append(.registerActivityToken(activityToken))
+        } else if desired.activityToken == nil, observed.registeredActivityToken != nil {
+            requests.append(.removeActivityToken)
         }
         return requests
     }
@@ -127,6 +131,8 @@ extension PushObservedState {
             next.backendProfiles[keyHash] = nil
         case .registerActivityToken(let token):
             next.registeredActivityToken = token
+        case .removeActivityToken:
+            next.registeredActivityToken = nil
         }
         return next
     }
