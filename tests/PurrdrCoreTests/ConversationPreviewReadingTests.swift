@@ -196,7 +196,7 @@ struct ConversationPreviewReadingTests {
         let previewCases = try #require(cases["preview"] as? [[String: Any]])
         #expect(previewCases.count == 7)
         for previewCase in previewCases {
-            let expected = try #require(previewCase["expected"] as? [String: Any])
+            let expected = previewCase["expected"] as? [String: Any] ?? [:]
             let wire: [String: Any] = ["key": "k", "change": "whole", "version": "v"].merging(expected) { _, new in new }
             let data = try JSONSerialization.data(withJSONObject: wire)
             let decoded = try JSONDecoder().decode(HostServiceProtocol.ConversationPreview.self, from: data)

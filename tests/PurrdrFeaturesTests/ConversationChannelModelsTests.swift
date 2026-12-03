@@ -103,7 +103,7 @@ struct ConversationChannelModelsTests {
             return [.conversationSubagentResult(.init(requestId: request.requestId, checksum: "s2", messages: [Self.delegation, Self.notification]))]
         }
         let card = try #require(
-            Conversation.items(from: DelegationMessageDecoder.messages(from: [Self.delegation])).compactMap { item -> SubagentCard? in
+            Conversation.items(from: [Self.delegation].compactMap(JournalMessageDecoder.decode)).compactMap { item -> SubagentCard? in
                 if case .subagent(let card) = item { card } else { nil }
             }.first)
         let model = SubagentModel(transcripts: TranscriptReader(connection: service.connection()), parentTranscript: Self.path, card: card)

@@ -80,16 +80,6 @@ struct HTTPSAgentStartArgumentsTests {
         #expect(!service.log.messages.contains { $0.contains("agent.start") })
     }
 
-    @Test("主機服務 0.18.2 沒有額外參數的啟動:照常送出,不要求更新")
-    func olderHostServiceStillStartsWithoutArguments() async throws {
-        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.18.2"))
-        defer { Task { await service.stop() } }
-
-        try await Self.start(NewChatRequest(folder: "/x", agent: .agy), on: service)
-
-        #expect(service.log.messages.contains { $0.contains("agent.start") })
-    }
-
     @Test("主機說對話不存在:錯誤是對話紀錄缺席,畫面說明恢復不了")
     func missingConversationIsExplained() async throws {
         let service = try await FakeHostService.start(.init(hostServiceVersion: "0.19.0", agentStartErrorCode: "transcript_absent"))

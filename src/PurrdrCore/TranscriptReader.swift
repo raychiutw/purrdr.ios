@@ -94,6 +94,20 @@ public struct TranscriptReader: Sendable {
         self.connection = connection
     }
 
+    /// 這條連線的聊天通道(HTTPS 有,SSH 沒有);包住連線的轉送層(測試、UI 測試)會剝開找。
+    package var conversationChannel: (any ConversationChannel)? {
+        var current: any HostConnection = connection
+        while true {
+            if let channel = current as? any ConversationChannel { return channel }
+            if let routed = current as? any ChatRoutingConnection {
+                current = routed.chat
+                continue
+            }
+            guard let forwarding = current as? any ForwardingHostConnection else { return nil }
+            current = forwarding.base
+        }
+    }
+
     /// 找出 Claude Code session 的對話紀錄並取得大小(含 worktree 後備)。
     ///
     /// - Throws: `TranscriptReadError.absent`(還沒有檔案，例如新 session 還沒送第一個 prompt:等待即可)、

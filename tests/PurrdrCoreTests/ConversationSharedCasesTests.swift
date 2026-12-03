@@ -105,4 +105,55 @@ struct ConversationSharedCasesTests {
         #expect(decodedRuns > 0)
         #expect(unrecognized > 0, "至少要有認不得的案例(主機帶 content 原文)")
     }
+    @Test("workflow:每個案例經 WorkflowRead 轉成 app 的 WorkflowRun(欄位逐一相同)，認不得的案例是原文")
+    func workflowCasesMapToWorkflowRead() throws {
+        var failures: [String] = []
+        for workflowCase in try Self.cases("workflow-cases.json", "cases") {
+            let name = workflowCase["name"] as? String ?? ""
+            let content = workflowCase["content"] as? String ?? ""
+            let kind: HostServiceProtocol.TranscriptWorkflowKind = workflowCase["source"] as? String == "journal" ? .journal : .run
+            guard let expected = workflowCase["run"] as? [String: Any] else {
+                let result = HostServiceProtocol.TranscriptWorkflowRunResult(requestId: "r", kind: kind, checksum: "c1", content: content)
+                if try WorkflowRead(result, knownChecksum: nil) != .unrecognized(checksum: "c1", content: content) { failures.append("raw:\(name)") }
+                continue
+            }
+            let host = try Self.roundTripped(HostServiceProtocol.WorkflowRun.self, expected).decoded
+            let result = HostServiceProtocol.TranscriptWorkflowRunResult(requestId: "r", kind: kind, checksum: "c1", run: host)
+            guard case .run(let checksum, let run) = try WorkflowRead(result, knownChecksum: nil), checksum == "c1" else {
+                failures.append("run:\(name)")
+                continue
+            }
+            let phases = expected["phases"] as? [[String: Any]] ?? []
+            let agentCounts = phases.map { ($0["agents"] as? [Any])?.count ?? 0 }
+            let titles: [String] = phases.map { $0["title"] as? String ?? "" }
+            let details: [String?] = phases.map { $0["detail"] as? String }
+            let scalarsSame = run.name == expected["name"] as? String
+                && run.summary == expected["summary"] as? String
+                && run.isRunning == expected["is_running"] as? Bool
+            let numbersSame = run.durationMs == expected["duration_ms"] as? Int
+                && run.agentCount == expected["agent_count"] as? Int
+                && run.totalTokens == expected["total_tokens"] as? Int
+            let logsSame = run.logs == (expected["logs"] as? [String] ?? [])
+            let phasesSame = run.phases.map(\.title) == titles && run.phases.map(\.detail) == details
+                && run.phases.map { $0.agents.count } == agentCounts
+            if !(scalarsSame && numbersSame && logsSame && phasesSame) { failures.append("fields:\(name)") }
+            let agents = phases.flatMap { $0["agents"] as? [[String: Any]] ?? [] }
+            let expectedStates = agents.map { $0["state"] as? String ?? "" }
+            if run.agents.map(\.state.rawValue) != expectedStates { failures.append("states:\(name)") }
+            if run.agents.map(\.activity) != agents.map({ $0["activity"] as? String }) { failures.append("activity:\(name)") }
+        }
+        #expect(failures.isEmpty, "不一致:\(failures)")
+    }
+
+    @Test("workflow:checksum 與已知的相同時是 unchanged(主機不回 run 與 content)")
+    func workflowSameChecksumIsUnchanged() throws {
+        let result = HostServiceProtocol.TranscriptWorkflowRunResult(requestId: "r", kind: .journal, checksum: "c1")
+        #expect(try WorkflowRead(result, knownChecksum: "c1") == .unchanged)
+    }
+
+    @Test("workflow:checksum 變了卻沒有 run 也沒有 content 是讀取中檔案改變")
+    func workflowEmptyChangedResultThrows() {
+        let result = HostServiceProtocol.TranscriptWorkflowRunResult(requestId: "r", kind: .journal, checksum: "c2")
+        #expect(throws: TranscriptReadError.changed) { _ = try WorkflowRead(result, knownChecksum: "c1") }
+    }
 }

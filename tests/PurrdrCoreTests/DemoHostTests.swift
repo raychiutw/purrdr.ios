@@ -430,15 +430,14 @@ struct DemoHostTests {
         #expect(!Conversation.items(from: subagentChunk.lines.flatMap(ClaudeTranscriptParser.messages(in:)), showSidechain: true).isEmpty)
 
         let runID = try #require(workflow.runID)
-        guard case .journal(let checksum, let lines) = try await reader.readWorkflow(sessionFolder: folder, runID: runID, knownChecksum: nil) else {
-            Issue.record("執行中應讀到 journal")
+        guard case .unrecognized(let checksum, let journalText) = try await reader.readWorkflow(sessionFolder: folder, runID: runID, knownChecksum: nil) else {
+            Issue.record("執行中應讀到 journal 原文")
             return
         }
-        let run = WorkflowRun.parse(journal: lines)
-        #expect(run.phases.count == 2)
+        #expect(journalText.split(separator: "\n").count == DemoTranscripts.journal.count)
         #expect(try await reader.readWorkflow(sessionFolder: folder, runID: "wf_demo01", knownChecksum: checksum) == .unchanged)
 
-        let agentID = try #require(run.agents.first?.agentID)
+        let agentID = "aw0demo0000000001"
         let agentPath = try #require(ClaudeTranscript.workflowAgentTranscript(sessionFolder: folder, runID: "wf_demo01", agentID: agentID))
         let agentSize = try await reader.size(path: agentPath)
         #expect(try await reader.window(path: agentPath, endingAt: agentSize, lines: 300).lines.isEmpty == false)

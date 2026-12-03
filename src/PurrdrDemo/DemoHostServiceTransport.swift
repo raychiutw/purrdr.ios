@@ -153,7 +153,7 @@ actor DemoHostServiceSession: WebSocketSession {
             await conversationAway(request)
         case .transcriptSubagent(let request):
             await subagent(request)
-        case .transcriptWorkflow(let request):
+        case .transcriptWorkflowRun(let request):
             await workflow(request)
         case .transcriptDelegation(let request):
             await delegation(request)
@@ -572,15 +572,15 @@ actor DemoHostServiceSession: WebSocketSession {
         }
     }
 
-    private func workflow(_ request: HostServiceProtocol.TranscriptWorkflow) async {
+    private func workflow(_ request: HostServiceProtocol.TranscriptWorkflowRun) async {
         do {
             _ = try await host.transcriptSessions()
             guard request.path == DemoTranscripts.weather.path, request.runId == DemoTranscripts.workflowRun else {
                 throw TranscriptReadError.absent
             }
-            let checksum = String(DemoTranscripts.journalChecksum.dropFirst("journal ".count))
-            let content = request.knownChecksum == checksum ? nil : DemoTranscripts.journal.joined(separator: "\n") + "\n"
-            reply(.transcriptWorkflowResult(.init(requestId: request.requestId, kind: .journal, checksum: checksum, content: content)))
+            let checksum = DemoTranscripts.workflowChecksum
+            let run = request.knownChecksum == checksum ? nil : DemoTranscripts.workflowProgress
+            reply(.transcriptWorkflowRunResult(.init(requestId: request.requestId, kind: .journal, checksum: checksum, run: run)))
         } catch {
             await fail(request.requestId, error)
         }

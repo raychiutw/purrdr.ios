@@ -322,18 +322,18 @@ struct TrafficGuardTests {
         Self.report("HTTPS", counts: counts.merging(["心跳": Self.httpsHeartbeats]) { $1 }, bytes: bytesByKind)
         let breakdown = Self.breakdown(counts: counts, bytes: bytesByKind)
 
-        #expect(counts["agents.list", default: 0] <= 190, "快照：連上與訂閱對帳 2 + 每個狀態事件 1(23) + 訂閱期間每 30 秒重讀 1(約 120,#810);估算 146，實測待 CI 確認")
+        #expect(counts["agents.list", default: 0] <= 190, "快照：連上與訂閱對帳 2 + 每個狀態事件 1(23) + 訂閱期間每 30 秒重讀 1(約 120,#810);實測 146")
         #expect(counts["events.subscribe", default: 0] <= 2)
         #expect(counts["transcript.follow", default: 0] <= 2, "對話紀錄由主機服務推送，只開一次追蹤")
         #expect(counts["transcript.previews", default: 0] == 0, "預覽改走 conversation.previews")
         #expect(counts["conversation.previews", default: 0] <= 60, "預覽：第一次全部 1 + 狀態變了的 Agent + 有工作中的 Agent 時每 30 秒一次，實測待 CI 確認
 \(breakdown)")
         #expect(counts["pane.read", default: 0] <= 420, "聊天輪詢讀畫面：實測 324(工作中約每 6 秒一次，#204);pane 不見時同一輪只讀一次\n\(breakdown)")
-        #expect(received.count <= 660, "app 送出的訊息：#810 前實測 387(讀畫面 324、快照 26、預覽 25、定位 8、連線與訂閱等 4),加每 30 秒重讀約 120 次估算 507;實測待 CI 確認\n\(breakdown)")
+        #expect(received.count <= 650, "app 送出的訊息：實測 494(讀畫面 324、快照 146、預覽 12、定位 8、連線與訂閱等 4)\n\(breakdown)")
         #expect(bytes <= Self.httpsHourBudget, "位元組 \(bytes)\n\(breakdown)")
     }
 
-    /// HTTPS 一小時的位元組上限：列表訂閱期間每 30 秒重讀(#810)後估算約 0.99 MB 的 1.3 倍(`agents.list` 回應約 0.6 MB、推送的對話紀錄約 0.21 MB、讀畫面、心跳)，待 CI 實測校正。
+    /// HTTPS 一小時的位元組上限：列表訂閱期間每 30 秒重讀(#810)後 CI 實測 998,445 B 的 1.3 倍(`agents.list` 回應約 0.6 MB、推送的對話紀錄約 0.21 MB、讀畫面、心跳)。
     /// 聊天改回每輪讀快照會多約 1,350 × 0.65 KB ≈ 0.9 MB。
     static let httpsHourBudget = 1_300_000
 

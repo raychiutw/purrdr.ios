@@ -25,7 +25,7 @@ extension TranscriptReader {
         let result = try await channel.readConversationSubagent(path: path, callID: callID, agentID: agentID, knownChecksum: knownChecksum)
         return SubagentRead(
             path: result.subagentPath.flatMap { Self.isValidPath($0) ? $0 : nil }, checksum: result.checksum,
-            messages: result.messages.map(DelegationMessageDecoder.messages(from:)))
+            messages: result.messages.map { $0.compactMap(JournalMessageDecoder.decode) })
     }
 
     /// 離開期間的輪數與工作分鐘(由主機算);連線沒有聊天通道時回 `nil`。

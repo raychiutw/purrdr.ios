@@ -12,6 +12,8 @@ package struct TranscriptDelta {
         case append([TranscriptMessage], droppedOldest: Int?)
         /// 往上補(舊頁接在最前面)。
         case prepend([TranscriptMessage])
+        /// 整份換成這串訊息但原地更新(聊天通道的增量更正了已有的訊息:列身分不變)。
+        case replace([TranscriptMessage])
     }
 
     /// 這次內容裡出現過的權限模式要怎麼記(給 Agent 控制的觀察)。
@@ -21,6 +23,8 @@ package struct TranscriptDelta {
         case lines([String])
         /// 以 metadata 的權限模式為準(從快取還原)。
         case metadata
+        /// 主機告知曾出現的權限模式(聊天通道的 progress),再加上 metadata 的目前模式。
+        case host([String])
     }
 
     package var timeline: Timeline
@@ -128,6 +132,24 @@ package final class TranscriptFeed {
     package private(set) var generation = 0
 
     private var following: ActiveFollow?
+    /// 聊天通道(ADR-0024):連線有 `conversation_channel` 才有;主機太舊(`hostServiceUpdateRequired`)時放掉,退回逐行讀法。
+    private let channel: (any ConversationChannel)?
+    private var channelUnavailable = false
+    /// 游標只放記憶體、原樣帶回、不解讀、不寫入快取檔。
+    private var channelCursor: String?
+    /// 目前載入的最前面往前翻用的游標,與開啟視窗最前面的游標(跟隨時修剪往上翻的舊頁後回到它)。
+    private var olderCursor: String?
+    private var windowOlderCursor: String?
+    private var channelFollow: ActiveChannelFollow?
+
+    private struct ActiveChannelFollow {
+        let id: UUID
+        let streamID: String
+        let channel: any ConversationChannel
+        let task: Task<Void, Never>
+    }
+
+    private var activeChannel: (any ConversationChannel)? { channelUnavailable ? nil : channel }
     /// 並行定位(#661):列表已知這個聊天的對話目標時,在讀主機狀態的同時就先找對話檔。
     private var prefetchedOpen: (target: TranscriptTarget, task: Task<TranscriptOpening, any Error>)?
     /// 對話紀錄各段依到達順序套用的鎖:解析在背景做,結果回主執行緒以增量交出。
@@ -165,6 +187,7 @@ package final class TranscriptFeed {
         self.pageLines = pageLines
         self.timings = ChatOpenTimings(sink: timings)
         self.onSkips = onSkips
+        channel = reader.conversationChannel
     }
 
     /// 對話紀錄在主機上的路徑(還沒定位或找不到檔案時是 `nil`)。
@@ -199,6 +222,7 @@ package final class TranscriptFeed {
 
     private func resetBinding(keepingDisplay: Bool) {
         stopFollowing()
+        resetChannelCursors()
         if let path = file?.path {
             let reader = reader
             Task { await reader.stopFollowing(path: path) }
@@ -218,7 +242,14 @@ package final class TranscriptFeed {
         metadata = TranscriptMetadata()
         progress = AgentProgress()
         older = .reachedStart
+        resetChannelCursors()
         emitRebuild()
+    }
+
+    private func resetChannelCursors() {
+        channelCursor = nil
+        olderCursor = nil
+        windowOlderCursor = nil
     }
 
     /// 畫面重新可見:當作重新開啟(已在追蹤時,離開期間落後太多就讀新視窗,不逐段重播積壓,R-B08)。
@@ -228,6 +259,7 @@ package final class TranscriptFeed {
 
     /// 最後一個畫面不在了:主機推送尾端的連線方式(HTTPS)停止追蹤。下次開啟從游標重新開始。
     package func stopHostFollowing() async {
+        stopChannelFollow()
         if let path = file?.path { await reader.stopFollowing(path: path) }
     }
 
@@ -258,6 +290,7 @@ package final class TranscriptFeed {
     /// 讀對話紀錄:還沒定位就定位並讀視窗;已追上就從游標接著讀;追蹤中不讀(新內容由追蹤送來,#165)。
     /// `savesCache` 為 false 時讀完不寫快取(背景預讀自己決定值不值得存,#663)。
     package func read(_ target: TranscriptTarget, savesCache: Bool = true) async -> ReadResult {
+        if let channel = activeChannel { return await readViaChannel(target, channel: channel, savesCache: savesCache) }
         let generation = generation
         let result: ReadResult
         do {
@@ -404,6 +437,7 @@ package final class TranscriptFeed {
     package func stopFollowing() {
         following?.task.cancel()
         following = nil
+        stopChannelFollow()
     }
 
     /// 套用追蹤事件：新增接在後面;接不上時重讀視窗並從新游標再追蹤。追蹤以錯誤結束時回到輪詢讀一次再開始。
@@ -540,6 +574,7 @@ package final class TranscriptFeed {
 
     /// 讀上一頁(F5.4)。失敗靜默;session 改變後才到的頁丟棄(R-B05)。
     package func loadOlder() async {
+        if let channel = activeChannel { return await loadOlderViaChannel(channel) }
         // 還沒綁定 Agent(只從快取還原、尚無方言)時解析不了舊頁:不動狀態,綁定後再讀。
         guard older == .available, dialect != nil, let file, file.windowStart > 0 else { return }
         let generation = generation
@@ -553,6 +588,224 @@ package final class TranscriptFeed {
             guard isCurrent(generation) else { return }
             older = .available
             emit(.none)
+        }
+    }
+
+    // MARK: - 聊天通道(ADR-0024、#824)
+
+    /// 通道讀法:定位對話檔後 `conversation.open` 取快照並追蹤;已在追蹤就不讀(新內容由串流送來)。
+    /// 斷線或串流結束後的下一次讀取以記憶體裡的游標重新開啟,主機游標失效時回 `reset` 快照整份換上。
+    private func readViaChannel(_ target: TranscriptTarget, channel: any ConversationChannel, savesCache: Bool) async -> ReadResult {
+        let generation = generation
+        do {
+            if channelFollow == nil || file == nil {
+                discardPrefetchedOpen()
+                let path = try await channelPath(for: target)
+                guard isCurrent(generation) else { return .superseded }
+                let limits = readLimits()
+                let cursor = channelCursor
+                let stream = try await timings.timed("conversationOpen") {
+                    try await channel.openConversation(
+                        path: path, limit: limits.openLines, maxBytes: limits.maxBytes > 0 ? limits.maxBytes : nil, cursor: cursor)
+                }
+                guard isCurrent(generation) else {
+                    await channel.closeConversation(streamID: stream.streamID)
+                    return .superseded
+                }
+                stopChannelFollow()
+                if file?.path != path { file = (path, TranscriptFollow(cursor: 0, isLive: true), 0) }
+                await applyChannelPage(stream.page, replacing: cursor == nil || stream.page.reset, generation: generation)
+                guard isCurrent(generation) else {
+                    await channel.closeConversation(streamID: stream.streamID)
+                    return .superseded
+                }
+                if stream.ended == nil { startChannelFollow(stream, channel: channel, generation: generation) }
+                try await backfillChannelUntilMessages(channel, path: path, generation: generation)
+            }
+        } catch {
+            if case HostServiceError.hostServiceUpdateRequired(.conversationChannel, _) = error {
+                channelUnavailable = true
+                return await read(target, savesCache: savesCache)
+            }
+            guard isCurrent(generation) else { return .superseded }
+            releaseFileIfGone(error)
+            if savesCache { await saveCacheIfBound(to: target) }
+            return .failed(error)
+        }
+        guard isCurrent(generation) else { return .superseded }
+        if savesCache { await saveCacheIfBound(to: target) }
+        return .caughtUp
+    }
+
+    /// 對話紀錄的路徑:已定位(含從快取還原)就沿用,否則向主機定位。
+    private func channelPath(for target: TranscriptTarget) async throws -> String {
+        if let path = file?.path { return path }
+        return try await reader.locate(target).path
+    }
+
+    private func startChannelFollow(_ stream: ConversationStream, channel: any ConversationChannel, generation: Int) {
+        let id = UUID()
+        let task = Task { await self.consumeChannelUpdates(stream.updates, generation: generation, id: id) }
+        channelFollow = ActiveChannelFollow(id: id, streamID: stream.streamID, channel: channel, task: task)
+    }
+
+    /// 停止追蹤並請主機關掉這個串流(只關 `conversation.open` 開的)。
+    private func stopChannelFollow() {
+        guard let follow = channelFollow else { return }
+        channelFollow = nil
+        follow.task.cancel()
+        let channel = follow.channel
+        let streamID = follow.streamID
+        Task { await channel.closeConversation(streamID: streamID) }
+    }
+
+    /// 套用串流送來的增量;串流結束或失敗後放掉追蹤,下次讀取重新開啟。
+    private func consumeChannelUpdates(
+        _ updates: AsyncThrowingStream<HostServiceProtocol.ConversationUpdate, any Error>, generation: Int, id: UUID
+    ) async {
+        do {
+            for try await update in updates {
+                guard isCurrent(generation), !Task.isCancelled else { break }
+                await waitWhileLeaving()
+                guard isCurrent(generation), !Task.isCancelled else { break }
+                await applyChannelPage(update.page, replacing: update.page.reset, generation: generation)
+                onEvent?(.recovered)
+                await saveCacheThrottled()
+                if update.ended != nil { break }
+                if windowIsOverGrown() {
+                    // 視窗長太大又無法修剪(往前游標只對得上快照開頭):丟掉游標,下次讀取開新快照。
+                    channelCursor = nil
+                    break
+                }
+            }
+        } catch is CancellationError {
+        } catch {
+            if isCurrent(generation) { onEvent?(.readFailed(error)) }
+        }
+        guard let follow = channelFollow, follow.id == id else { return }
+        channelFollow = nil
+        if channelCursor == nil { Task { await follow.channel.closeConversation(streamID: follow.streamID) } }
+    }
+
+    /// 跟隨最新時,追蹤累積的訊息超過上限加一個開啟視窗。
+    private func windowIsOverGrown() -> Bool {
+        isFollowingLatest && recent.count > Self.followingMessageLimit + readLimits().openLines
+    }
+
+    /// 往前一頁起點的標記:快取只需要知道前面還有沒有(游標不進快取)。
+    private func windowMarker(hasOlder: Bool) -> Int { hasOlder ? 1 : 0 }
+
+    /// 套用一頁:`replacing` 時整份換上(快照、reset),否則依 id 加入或取代。
+    private func applyChannelPage(_ page: HostServiceProtocol.ConversationPage, replacing: Bool, generation: Int) async {
+        await applyGate.run {
+            guard isCurrent(generation) else { return }
+            let decoded = await TranscriptProcessing.decodeChannelPage(page)
+            guard isCurrent(generation) else { return }
+            var snapshotPage = page
+            if replacing { snapshotPage.reset = true }
+            let modes = TranscriptDelta.PermissionModes.host(ConversationPageDecoding.observedPermissionModes(in: page))
+            if let cursor = page.cursor { channelCursor = cursor }
+            metadata = ConversationPageDecoding.metadata(applying: snapshotPage, to: metadata)
+            progress = ConversationPageDecoding.progress(applying: snapshotPage, to: progress)
+            if replacing {
+                recent = ConversationPageDecoding.merge(decoded, into: []).merged
+                olderMessages = []
+                olderCursor = page.olderCursor
+                windowOlderCursor = page.olderCursor
+                let hasOlder = olderCursor != nil
+                segments = [(windowMarker(hasOlder: hasOlder), recent.count)]
+                file?.windowStart = windowMarker(hasOlder: hasOlder)
+                older = hasOlder ? .available : .reachedStart
+                emitRebuild(permissionModes: modes)
+                return
+            }
+            let olderCount = olderMessages.count
+            let merge = ConversationPageDecoding.merge(decoded, into: olderMessages + recent)
+            olderMessages = Array(merge.merged.prefix(olderCount))
+            recent = Array(merge.merged.dropFirst(olderCount))
+            if !merge.added.isEmpty { segments.append((windowMarker(hasOlder: true), merge.added.count)) }
+            let dropped = trimScrollbackIfFollowing()
+            if merge.replacedExisting {
+                emit(.replace(olderMessages + recent), permissionModes: modes)
+            } else {
+                emit(.append(merge.added, droppedOldest: dropped), permissionModes: modes)
+            }
+        }
+    }
+
+    /// 跟隨最新且訊息超過上限:丟掉往上翻的舊頁,往前游標回到開啟視窗最前面的(視窗本身不修剪,游標對不上)。
+    private func trimScrollbackIfFollowing() -> Int? {
+        guard isFollowingLatest, !olderMessages.isEmpty, olderMessages.count + recent.count > Self.followingMessageLimit else { return nil }
+        let droppedMessageCount = olderMessages.count
+        olderMessages = []
+        olderCursor = windowOlderCursor
+        older = olderCursor != nil ? .available : .reachedStart
+        return droppedMessageCount
+    }
+
+    /// 開啟視窗沒有可讀訊息但前面還有:一頁一頁往前讀到有為止(#418 的通道版),有頁數上限。
+    private func backfillChannelUntilMessages(_ channel: any ConversationChannel, path: String, generation: Int) async throws {
+        var pages = 0
+        let limits = readLimits()
+        defer { if pages > 0, isCurrent(generation) { emitRebuild() } }
+        while !Self.hasReadableMessage(in: olderMessages + recent), older == .available, let cursor = olderCursor,
+            pages < limits.emptyWindowBackfillPages
+        {
+            pages += 1
+            let lines = min(pageLines << min(pages - 1, 4), max(pageLines, Self.maximumBackfillPageLines))
+            let page = try await timings.timed("conversationOlder#\(pages)") {
+                try await channel.readOlderConversation(
+                    path: path, cursor: cursor, limit: lines, maxBytes: limits.maxBytes > 0 ? limits.maxBytes : nil)
+            }
+            guard isCurrent(generation) else { return }
+            await prependChannelPage(page, generation: generation, intoWindow: true)
+        }
+    }
+
+    /// 往上翻一頁(`older_cursor`);沒有游標了就是到頂。失敗靜默,過期的頁丟掉。
+    private func loadOlderViaChannel(_ channel: any ConversationChannel) async {
+        guard older == .available, let path = file?.path, let cursor = olderCursor else { return }
+        let generation = generation
+        let maxBytes = readLimits().maxBytes
+        older = .loading
+        emit(.none)
+        do {
+            let page = try await channel.readOlderConversation(
+                path: path, cursor: cursor, limit: pageLines, maxBytes: maxBytes > 0 ? maxBytes : nil)
+            guard isCurrent(generation) else { return }
+            await prependChannelPage(page, generation: generation)
+        } catch {
+            guard isCurrent(generation) else { return }
+            older = .available
+            emit(.none)
+        }
+    }
+
+    /// 把往前翻的一頁接在最前面;主機回 `reset`(游標對不上)時整份換上。
+    private func prependChannelPage(_ page: HostServiceProtocol.ConversationPage, generation: Int, intoWindow: Bool = false) async {
+        if page.reset {
+            await applyChannelPage(page, replacing: true, generation: generation)
+            return
+        }
+        await applyGate.run {
+            guard isCurrent(generation) else { return }
+            let decoded = await TranscriptProcessing.decodeChannelPage(page)
+            guard isCurrent(generation) else { return }
+            let known = Set((olderMessages + recent).map(\.id))
+            let olderPage = ConversationPageDecoding.merge(decoded, into: []).merged.filter { !known.contains($0.id) }
+            let hasOlder = page.olderCursor != nil
+            if intoWindow {
+                recent = olderPage + recent
+                segments.insert((windowMarker(hasOlder: hasOlder), olderPage.count), at: 0)
+                windowOlderCursor = page.olderCursor
+            } else {
+                olderMessages = olderPage + olderMessages
+            }
+            olderCursor = page.olderCursor
+            file?.windowStart = windowMarker(hasOlder: hasOlder)
+            older = hasOlder ? .available : .reachedStart
+            if older == .available, !intoWindow, olderMessages.count >= Self.scrollbackMessageLimit { older = .scrollbackLimitReached }
+            emit(intoWindow ? .none : .prepend(olderPage))
         }
     }
 
@@ -595,7 +848,8 @@ package final class TranscriptFeed {
         recent = cached.messages
         segments = [(cached.windowStart, cached.messages.count)]
         metadata = cached.metadata
-        older = cached.windowStart > 0 ? .available : .reachedStart
+        // 聊天通道的往前游標不進快取:開啟拿到快照前不能往上翻。
+        older = cached.windowStart > 0 && activeChannel == nil ? .available : .reachedStart
         emitRebuild(permissionModes: .metadata)
     }
 

@@ -165,11 +165,13 @@ struct DemoHostServiceTransportTests {
             path: subagentPath, callID: DemoTranscripts.subagentCall, agentID: DemoTranscripts.subagentID, knownChecksum: nil)
 
         #expect(subagentPath.hasSuffix("agent-\(DemoTranscripts.subagentID).jsonl"))
-        guard case .journal(_, let journalLines) = workflow else {
-            Issue.record("不是 journal:\(workflow)")
+        guard case .run(_, let run) = workflow else {
+            Issue.record("不是主機解析的 run:\(workflow)")
             return
         }
-        #expect(journalLines.count == DemoTranscripts.journal.count)
+        #expect(run.isRunning)
+        #expect(run.phases.map(\.title) == ["Check", "Review"])
+        #expect(run.agents.map(\.state) == [.completed, .running, .running])
         #expect(delegation.lines?.count == 4)
     }
 
@@ -402,9 +404,9 @@ struct DemoHostServiceTransportTests {
             locator: .claude, reference: .id("d3m0d3m0-0000-4000-8000-000000000002"), cwd: "/Users/demo/weather-app")
         _ = try await connection.locateTranscript(weather)
         let path = try await connection.locateSubagent(sessionFolder: DemoTranscripts.weatherFolder, callID: DemoTranscripts.subagentCall)
-        guard case .journal(let checksum, _) = try await connection.readWorkflow(
+        guard case .run(let checksum, _) = try await connection.readWorkflow(
             sessionFolder: DemoTranscripts.weatherFolder, runID: DemoTranscripts.workflowRun, knownChecksum: nil) else {
-            Issue.record("不是 journal")
+            Issue.record("不是 run")
             return
         }
         let first = try await connection.readDelegationLines(

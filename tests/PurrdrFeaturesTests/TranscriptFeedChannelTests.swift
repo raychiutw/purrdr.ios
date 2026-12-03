@@ -1,0 +1,251 @@
+import Foundation
+import PurrdrAgentFeatures
+import PurrdrCore
+import PurrdrTestSupport
+import Testing
+
+/// 對話紀錄來源走聊天通道(ADR-0024、#824):open 快照、update 增量與更正、reset 整份換上、older 往前翻、
+/// 重連帶回記憶體游標、游標不進快取;主機太舊時退回逐行讀法。
+@MainActor
+@Suite("對話紀錄來源:聊天通道", .timeLimit(.minutes(1)))
+struct TranscriptFeedChannelTests {
+    typealias Page = HostServiceProtocol.ConversationPage
+
+    nonisolated static let sessionID = "00000000-0000-0000-0000-000000000001"
+    nonisolated static let path = "/Users/demo/.claude/projects/-Users-demo-Projects-garden-journal/\(sessionID).jsonl"
+
+    nonisolated static func json(_ id: String, _ role: String = "assistant", _ text: String = "text") -> String {
+        #"{"id":"\#(id)","role":"\#(role)","parts":[{"type":"text","text":"\#(text)"}]}"#
+    }
+
+    static func target() -> TranscriptTarget {
+        let dialect = TranscriptDialect.claude
+        return TranscriptTarget(
+            dialect: dialect, location: dialect.location(kind: "id", value: sessionID, cwd: "/Users/demo/Projects/garden-journal")!,
+            sessionKey: sessionID)
+    }
+
+    /// 腳本化的通道:記下每次 open／older 的參數,更新由測試推送。
+    actor ScriptedChannel: ForwardingHostConnection, ConversationChannel {
+        nonisolated let base: any HostConnection
+        var openPage: Page
+        var olderPages: [Page] = []
+        var openError: (any Error)?
+        private(set) var openedCursors: [String?] = []
+        private(set) var olderCursors: [String] = []
+        private(set) var closedStreams: [String] = []
+        private var continuation: AsyncThrowingStream<HostServiceProtocol.ConversationUpdate, any Error>.Continuation?
+
+        init(base: any HostConnection, openPage: Page) {
+            self.base = base
+            self.openPage = openPage
+        }
+
+        func setOlderPages(_ pages: [Page]) { olderPages = pages }
+        func setOpenError(_ error: (any Error)?) { openError = error }
+        func setOpenPage(_ page: Page) { openPage = page }
+
+        func push(_ page: Page) {
+            continuation?.yield(HostServiceProtocol.ConversationUpdate(streamId: "s", page: page))
+        }
+
+        func finishStream() {
+            continuation?.finish()
+            continuation = nil
+        }
+
+        func openConversation(path: String, limit: Int, maxBytes: Int?, cursor: String?) async throws -> ConversationStream {
+            openedCursors.append(cursor)
+            if let openError { throw openError }
+            let (updates, newContinuation) = AsyncThrowingStream<HostServiceProtocol.ConversationUpdate, any Error>.makeStream()
+            continuation = newContinuation
+            return ConversationStream(streamID: "s", page: openPage, ended: nil, updates: updates)
+        }
+
+        func closeConversation(streamID: String) async { closedStreams.append(streamID) }
+
+        func readOlderConversation(path: String, cursor: String, limit: Int, maxBytes: Int?) async throws -> Page {
+            olderCursors.append(cursor)
+            return olderPages.isEmpty ? Page(reset: false, messages: []) : olderPages.removeFirst()
+        }
+
+        func readConversationPreviews(_ entries: [HostServiceProtocol.TranscriptPreviewEntry]) async throws -> [HostServiceProtocol.ConversationPreview] { [] }
+        func readConversationSubagent(
+            path: String, callID: String, agentID: String?, knownChecksum: String?
+        ) async throws -> HostServiceProtocol.ConversationSubagentResult { throw FakeHostConnectionError.unsupported }
+        func readConversationAway(path: String, since: String, until: String?) async throws -> HostServiceProtocol.ConversationAwayResult {
+            throw FakeHostConnectionError.unsupported
+        }
+        func readWorkflowRun(
+            sessionFolder: String, runID: String, knownChecksum: String?
+        ) async throws -> HostServiceProtocol.TranscriptWorkflowRunResult { throw FakeHostConnectionError.unsupported }
+    }
+
+    @MainActor
+    final class Recorder {
+        var events: [TranscriptFeed.Event] = []
+        var deltas: [TranscriptDelta] { events.compactMap { if case .delta(let delta) = $0 { delta } else { nil } } }
+    }
+
+    struct Setup {
+        let feed: TranscriptFeed
+        let channel: ScriptedChannel
+        let recorder: Recorder
+        let cache: InMemoryConversationCache
+    }
+
+    static func setup(openPage: Page) async -> Setup {
+        let fake = FakeHostConnection()
+        await fake.serveTranscript(.init(
+            locate: { _ in TranscriptFile(path: path, size: 1) },
+            window: { _, _, _, _ in throw FakeHostConnectionError.unsupported },
+            tail: { _, _, _, _ in throw FakeHostConnectionError.unsupported }))
+        let channel = ScriptedChannel(base: fake, openPage: openPage)
+        let recorder = Recorder()
+        let cache = InMemoryConversationCache()
+        let feed = TranscriptFeed(
+            reader: TranscriptReader(connection: channel), cache: cache, chatKey: "w1:p6", knownSessionID: sessionID,
+            clock: TestClock().clock, readLimits: { TranscriptReadLimits(openLines: 40, maxBytes: 0, emptyWindowBackfillPages: 25) },
+            pageLines: 200, timings: nil, onSkips: nil)
+        feed.onEvent = { recorder.events.append($0) }
+        return Setup(feed: feed, channel: channel, recorder: recorder, cache: cache)
+    }
+
+    static func opened(_ setup: Setup) async -> TranscriptFeed.ReadResult {
+        let target = target()
+        _ = await setup.feed.bind(to: target)
+        return await setup.feed.read(target)
+    }
+
+    @Test("開啟:快照整份換上,metadata 與進度取自頁面,不讀逐行視窗")
+    func openHandsOverSnapshotFromPage() async throws {
+        let page = Page(
+            reset: true, messages: [Self.json("a", "user", "hi"), Self.json("b", "assistant", "yo")], cursor: "c1", olderCursor: "o1",
+            metadata: .init(model: "claude-opus-4-7", effort: "high"),
+            progress: .init(context: .init(tokens: 50_000, limit: 200_000), permissionMode: "plan", observedPermissionModes: ["normal", "plan"]))
+        let setup = await Self.setup(openPage: page)
+
+        let result = await Self.opened(setup)
+
+        #expect(result == .caughtUp)
+        let delta = try #require(setup.recorder.deltas.first)
+        guard case .rebuild(let messages) = delta.timeline else { Issue.record("要整份換上"); return }
+        #expect(messages.map(\.id) == ["a", "b"])
+        #expect(delta.older == .available)
+        #expect(delta.metadata.model == "claude-opus-4-7")
+        #expect(delta.metadata.permissionMode == "plan")
+        #expect(delta.progress.contextPercent == 25)
+        guard case .host(let modes) = delta.permissionModes else { Issue.record("權限模式要取自主機"); return }
+        #expect(modes == ["normal", "plan", "plan"])
+        #expect(await setup.channel.openedCursors == [nil])
+        setup.feed.stopFollowing()
+    }
+
+    @Test("增量:新訊息接在後面;同 id 的更正以整份原地更新交出")
+    func updatesAppendAndCorrect() async throws {
+        let setup = await Self.setup(openPage: Page(reset: true, messages: [Self.json("a", "assistant", "streaming")], cursor: "c1"))
+        _ = await Self.opened(setup)
+
+        await setup.channel.push(Page(reset: false, messages: [Self.json("b", "assistant", "next")], cursor: "c2"))
+        try await waitUntil { await MainActor.run { setup.feed.messages.count == 2 } }
+        guard case .append(let added, let dropped)? = setup.recorder.deltas.last?.timeline else { Issue.record("要新增"); return }
+        #expect(added.map(\.id) == ["b"])
+        #expect(dropped == nil)
+
+        await setup.channel.push(Page(reset: false, messages: [Self.json("b", "assistant", "next, corrected")], cursor: "c3"))
+        try await waitUntil { await MainActor.run { if case .replace? = setup.recorder.deltas.last?.timeline { true } else { false } } }
+        #expect(setup.feed.messages.count == 2)
+        guard case .replace(let all)? = setup.recorder.deltas.last?.timeline else { Issue.record("要原地更正"); return }
+        #expect(all.map(\.id) == ["a", "b"])
+        setup.feed.stopFollowing()
+    }
+
+    @Test("reset:整份換上,串流之後的增量不重複")
+    func resetReplacesEverythingWithoutDuplicates() async throws {
+        let setup = await Self.setup(openPage: Page(reset: true, messages: [Self.json("a"), Self.json("b")], cursor: "c1"))
+        _ = await Self.opened(setup)
+
+        await setup.channel.push(Page(reset: true, messages: [Self.json("b"), Self.json("c")], cursor: "c9", olderCursor: "o9"))
+        try await waitUntil { await MainActor.run { setup.feed.messages.map(\.id) == ["b", "c"] } }
+        guard case .rebuild? = setup.recorder.deltas.last?.timeline else { Issue.record("reset 要整份換上"); return }
+        #expect(setup.recorder.deltas.last?.older == .available)
+
+        await setup.channel.push(Page(reset: false, messages: [Self.json("c"), Self.json("d")], cursor: "c10"))
+        try await waitUntil { await MainActor.run { setup.feed.messages.count == 3 } }
+        #expect(setup.feed.messages.map(\.id) == ["b", "c", "d"])
+        setup.feed.stopFollowing()
+    }
+
+    @Test("往上翻:用 older_cursor 往前接,沒有游標就到頂停止")
+    func loadOlderUsesOlderCursorUntilTop() async throws {
+        let setup = await Self.setup(openPage: Page(reset: true, messages: [Self.json("c")], cursor: "c1", olderCursor: "o1"))
+        await setup.channel.setOlderPages([
+            Page(reset: false, messages: [Self.json("b")], olderCursor: "o2"),
+            Page(reset: false, messages: [Self.json("a")]),
+        ])
+        _ = await Self.opened(setup)
+
+        await setup.feed.loadOlder()
+        #expect(setup.feed.messages.map(\.id) == ["b", "c"])
+        #expect(setup.feed.older == .available)
+
+        await setup.feed.loadOlder()
+        #expect(setup.feed.messages.map(\.id) == ["a", "b", "c"])
+        #expect(setup.feed.older == .reachedStart)
+
+        await setup.feed.loadOlder()
+        #expect(await setup.channel.olderCursors == ["o1", "o2"])
+        setup.feed.stopFollowing()
+    }
+
+    @Test("重連:串流結束後的下一次讀取帶回記憶體裡最新的游標")
+    func reconnectCarriesCursor() async throws {
+        let setup = await Self.setup(openPage: Page(reset: true, messages: [Self.json("a")], cursor: "c1"))
+        let target = Self.target()
+        _ = await Self.opened(setup)
+        await setup.channel.push(Page(reset: false, messages: [Self.json("b")], cursor: "c2"))
+        try await waitUntil { await MainActor.run { setup.feed.messages.count == 2 } }
+
+        await setup.channel.finishStream()
+        await setup.channel.setOpenPage(Page(reset: false, messages: [Self.json("c")], cursor: "c3"))
+        // 串流結束要等追蹤放掉才會重新開啟:每次輪詢讀一次,直到真的重開。
+        try await waitUntil {
+            _ = await setup.feed.read(target)
+            return await setup.channel.openedCursors.count == 2
+        }
+
+        #expect(await setup.channel.openedCursors == [nil, "c2"])
+        #expect(setup.feed.messages.map(\.id) == ["a", "b", "c"])
+        setup.feed.stopFollowing()
+    }
+
+    @Test("快取:游標不寫進快取檔,從快取還原後要等開啟快照才能往上翻")
+    func cursorsNeverReachTheCache() async throws {
+        let setup = await Self.setup(openPage: Page(reset: true, messages: [Self.json("a", "user", "hi")], cursor: "secret-cursor", olderCursor: "o1"))
+        _ = await Self.opened(setup)
+
+        let snapshot = try #require(setup.feed.cacheSnapshot())
+        #expect(snapshot.cursor == 0)
+        let encoded = try String(decoding: JSONEncoder().encode(snapshot), as: UTF8.self)
+        #expect(!encoded.contains("secret-cursor"))
+        #expect(!encoded.contains("o1"))
+        setup.feed.stopFollowing()
+
+        let restored = await Self.setup(openPage: Page(reset: true, messages: [], cursor: "c"))
+        await restored.cache.save(snapshot, chatKey: "w1:p6")
+        #expect(await restored.feed.restoreFromCache())
+        #expect(restored.feed.older == .reachedStart)
+    }
+
+    @Test("主機太舊(沒有聊天通道能力):退回逐行讀法")
+    func oldHostFallsBackToTranscriptReads() async throws {
+        let setup = await Self.setup(openPage: Page(reset: true, messages: []))
+        await setup.channel.setOpenError(HostServiceError.hostServiceUpdateRequired(.conversationChannel, installedVersion: "0.19.0"))
+
+        let result = await Self.opened(setup)
+
+        // 逐行讀法的視窗在這個測試裡是讀不到的:要走到 transcript.window 才算退回。
+        guard case .failed = result else { Issue.record("退回逐行讀法後讀不到視窗,要失敗"); return }
+        #expect(await setup.channel.openedCursors == [nil])
+    }
+}

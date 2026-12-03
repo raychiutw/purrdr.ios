@@ -1171,6 +1171,9 @@ public final class ConversationModel {
         case .none: break
         case .lines(let lines): notePermissionModes(in: lines)
         case .metadata: noteTranscriptPermissionMode()
+        case .host(let observedModes):
+            for mode in observedModes { controlObservations.noteTranscript(permissionMode: mode) }
+            noteTranscriptPermissionMode()
         }
         switch delta.timeline {
         case .none:
@@ -1187,6 +1190,8 @@ public final class ConversationModel {
             }
         case .prepend(let page):
             applyTimeline(timeline.prependOlder(page))
+        case .replace(let messages):
+            applyTimeline(timeline.replaceAll(messages))
         }
     }
 
