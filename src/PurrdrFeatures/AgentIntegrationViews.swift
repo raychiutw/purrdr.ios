@@ -143,6 +143,51 @@ struct AgentIntegrationConsentSheet: View {
     }
 }
 
+/// 主機設定頁 Agent 列下方的整合列(動線 A):需要安裝時說明並給按鈕,裝好後提示重開,失敗給原因與手動指令。
+struct AgentIntegrationRow: View {
+    let agentName: String
+    let status: AgentIntegrationStatus
+    let canInstall: Bool
+    let install: () -> Void
+    let agent: AgentID
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            switch status {
+            case .installing:
+                HStack(spacing: 12) {
+                    ProgressView()
+                    Text("Setting up \(agentName)…")
+                }
+            case .installed:
+                Label("Set up. Close \(agentName) on the host and open it again.", systemImage: "checkmark.circle")
+                    .font(.footnote)
+            case .failed(let failure):
+                Text(failure.message)
+                    .font(.footnote)
+                if canInstall && failure.reason != .readOnly {
+                    Button("Try Again", action: install)
+                        .listAction()
+                }
+                AgentIntegrationManualCommand(command: failure.manualCommand, idPrefix: "hosts.agents.\(agent.canonicalName).integration")
+            case .needsInstall, .unknown, .fine:
+                Text("Needs setup to show its chats")
+                    .font(.footnote)
+                    .foregroundStyle(.secondaryText)
+                if canInstall {
+                    Button("Set Up \(agentName)", action: install)
+                        .listAction()
+                } else {
+                    Text("This device can only look. Set it up from a device that can make changes.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondaryText)
+                }
+            }
+        }
+        .accessibilityIdentifier("hosts.agents.\(agent.canonicalName).integration")
+    }
+}
+
 extension View {
     /// 等同意時顯示同意畫面(`pendingConsent` 有值)。
     func agentIntegrationConsent(_ model: AgentIntegrationModel?) -> some View {

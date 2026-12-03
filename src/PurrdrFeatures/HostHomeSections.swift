@@ -169,9 +169,14 @@ struct HostNotificationsSection: View {
 /// Agent 區:逐一開關這台主機裝了哪些 Agent(#477)。開著的才顯示用量、才能在這台主機新增聊天;Agent 列表不受影響。
 struct HostAgentsSection: View {
     @State private var model: HostAgentSettingsModel
+    /// 這台主機的 Agent 整合(#828):已偵測、已啟用而整合沒裝好的 Agent 在該列下方顯示「需要安裝」與按鈕。
+    let integration: AgentIntegrationModel?
+    let isReadOnly: Bool
 
-    init(model: @autoclosure () -> HostAgentSettingsModel) {
+    init(model: @autoclosure () -> HostAgentSettingsModel, integration: AgentIntegrationModel? = nil, isReadOnly: Bool = false) {
         _model = State(wrappedValue: model())
+        self.integration = integration
+        self.isReadOnly = isReadOnly
     }
 
     var body: some View {
@@ -192,6 +197,12 @@ struct HostAgentsSection: View {
                     }
                 }
                 .accessibilityIdentifier("hosts.agents.\(row.agent.canonicalName)")
+                if let integration, row.isEnabled, row.detection == .detected, integration.status(for: row.agent) != .fine,
+                   integration.status(for: row.agent) != .unknown {
+                    AgentIntegrationRow(
+                        agentName: row.name, status: integration.status(for: row.agent), canInstall: integration.canInstall && !isReadOnly,
+                        install: { Task { await integration.requestInstall(row.agent) } }, agent: row.agent)
+                }
             }
         } header: {
             Text("Agent")
@@ -200,7 +211,10 @@ struct HostAgentsSection: View {
             Text("Turned-on Agents show their usage and can start new chats on this host. When you add a host, Purrdr finds the Agents on it. You can also turn on one it didn’t find.")
                 .foregroundStyle(.secondaryText)
         }
-        .task { await model.load() }
+        .task {
+            await model.load()
+            await integration?.refreshIfNeeded()
+        }
     }
 
     private func detectionText(_ detection: HostAgentSettingsModel.Detection) -> Text? {
