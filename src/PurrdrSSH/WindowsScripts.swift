@@ -51,12 +51,8 @@ enum WindowsScripts {
         function PHead2([string]$f){$h=POpen $f;$n=0;$k=0;$c=New-Object byte[] 65536;$m=New-Object IO.MemoryStream;while($k -lt 2){$r=$h.Read($c,0,$c.Length);if($r -le 0){break};$e=$r;for($x=0;$x -lt $r;$x++){if($c[$x] -eq 10){$k++;if($k -eq 2){$e=$x+1;break}}};$m.Write($c,0,$e)};$h.Close();$m.ToArray()}
         function PHome([string]$v,[string]$d){if($v){$v}else{Join-Path $env:USERPROFILE $d}}
         function PList([string]$d,[switch]$Dir,[int]$Depth=-1){try{if($Depth -ge 0){@(Get-ChildItem -LiteralPath $d -Force -Recurse -Depth $Depth -File)}elseif($Dir){@(Get-ChildItem -LiteralPath $d -Force -Directory)}else{@(Get-ChildItem -LiteralPath $d -Force -Recurse -File)}}catch{PFail 4}}
-        @LOCATORFUNCTIONS@
-        function PFind([string]$t,[string]$i,[string]$p){switch -CaseSensitive($t){@FINDBRANCHES@default{$i}}}
         function PRunBlock([scriptblock]$k){try{& $k}catch{$o.Flush();exit (PCode $_)};$o.Flush()}
         """#
-        .replacingOccurrences(of: "@LOCATORFUNCTIONS@", with: TranscriptLocator.all.compactMap(\.powershellFunction).joined(separator: "\n"))
-        .replacingOccurrences(of: "@FINDBRANCHES@", with: TranscriptLocator.all.compactMap { locator in locator.powershellFindCall.map { "'\(locator.name)'{\($0)}" } }.joined())
 
     static func transcript(_ body: String, arguments values: [String]) -> String {
         [prelude, arguments(values), transcriptFunctions, body].joined(separator: "\n")

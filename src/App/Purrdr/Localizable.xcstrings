@@ -1106,105 +1106,6 @@
         }
       }
     },
-    "Allow Once" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "允許一次"
-          }
-        }
-      }
-    },
-    "Allow “%@”?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要允許「%@」嗎？"
-          }
-        }
-      }
-    },
-    "Already answered on the host." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已在主機上回答。"
-          }
-        }
-      }
-    },
-    "Always allow %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "永遠允許 %@"
-          }
-        }
-      }
-    },
-    "Answer" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "回答"
-          }
-        }
-      }
-    },
-    "Answer this in the terminal." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請到終端機回答。"
-          }
-        }
-      }
-    },
-    "Answered" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已答"
-          }
-        }
-      }
-    },
-    "Answered." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已回答。"
-          }
-        }
-      }
-    },
-    "Approval" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "核准"
-          }
-        }
-      }
-    },
     "AWS key" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1579,17 +1480,6 @@
         }
       }
     },
-    "Agents you start in herdr on your hosts appear here." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你在各台主機的 herdr 啟動的 Agent 會出現在這裡。"
-          }
-        }
-      }
-    },
     "Agents working now: %lld. Updating restarts the host service and may interrupt them." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1603,6 +1493,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "目前有 %lld 個 Agent 正在工作。更新會重新啟動主機服務，可能中斷它們。"
+          }
+        }
+      }
+    },
+    "Agents you start in herdr on your hosts appear here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你在各台主機的 herdr 啟動的 Agent 會出現在這裡。"
           }
         }
       }
@@ -1651,6 +1552,17 @@
         }
       }
     },
+    "Allow Once" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允許一次"
+          }
+        }
+      }
+    },
     "Allow camera access for Purrdr in Settings to scan the pairing QR code, or enter the address and pairing code yourself." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1658,6 +1570,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "到「設定」允許 Purrdr 使用相機即可掃描配對 QR code,或自己輸入位址與配對碼。"
+          }
+        }
+      }
+    },
+    "Allow “%@”?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要允許「%@」嗎？"
           }
         }
       }
@@ -1717,6 +1640,17 @@
         }
       }
     },
+    "Already answered on the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已在主機上回答。"
+          }
+        }
+      }
+    },
     "Already up to date (%@)." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1735,6 +1669,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Alt"
+          }
+        }
+      }
+    },
+    "Always allow %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "永遠允許 %@"
           }
         }
       }
@@ -1931,6 +1876,28 @@
         }
       }
     },
+    "Answer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回答"
+          }
+        }
+      }
+    },
+    "Answer this in the terminal." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請到終端機回答。"
+          }
+        }
+      }
+    },
     "Answer this option in the terminal." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1938,6 +1905,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個選項請在終端機回答。"
+          }
+        }
+      }
+    },
+    "Answered" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已答"
+          }
+        }
+      }
+    },
+    "Answered." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已回答。"
           }
         }
       }
@@ -1960,17 +1949,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機還沒設定 Antigravity。請先在那台主機設定。"
-          }
-        }
-      }
-    },
-    "This host can’t show Antigravity plan usage." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台主機無法顯示 Antigravity 的方案用量。"
           }
         }
       }
@@ -2114,6 +2092,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Apple 的通知服務沒有接受這則測試通知，請稍後再試。"
+          }
+        }
+      }
+    },
+    "Approval" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "核准"
           }
         }
       }
@@ -3031,17 +3020,6 @@
         }
       }
     },
-    "Choose any" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "可複選"
-          }
-        }
-      }
-    },
     "Choose Folder" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3071,6 +3049,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "模型選擇"
+          }
+        }
+      }
+    },
+    "Choose any" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可複選"
           }
         }
       }
@@ -3108,6 +3097,17 @@
         }
       }
     },
+    "Claude Code Hook" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code hook"
+          }
+        }
+      }
+    },
     "Claude Code couldn’t get plan usage: %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3126,6 +3126,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Claude Code 還沒回報方案用量"
+          }
+        }
+      }
+    },
+    "Claude Code isn’t set up on this host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機沒有設定 Claude Code。"
           }
         }
       }
@@ -3181,6 +3192,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 更新時 Claude Code 的設定被改動了。沒有做任何修改，請再試一次。"
+          }
+        }
+      }
+    },
+    "Claude Code’s settings file couldn’t be changed. Check it on the host, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法修改 Claude Code 的設定檔。請到主機上檢查後再試一次。"
           }
         }
       }
@@ -3922,17 +3944,6 @@
         }
       }
     },
-    "Couldn’t confirm the answer. Check the terminal." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法確認回答的結果，請到終端機確認。"
-          }
-        }
-      }
-    },
     "Couldn’t Finish" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4017,6 +4028,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法確認是你本人，沒有做任何更動。"
+          }
+        }
+      }
+    },
+    "Couldn’t confirm the answer. Check the terminal." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法確認回答的結果，請到終端機確認。"
           }
         }
       }
@@ -5463,6 +5485,17 @@
         }
       }
     },
+    "Email addresses stay on this device. The same account on several hosts is shown once." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "電子郵件只留在這支裝置上。同一個帳號在多台主機上只列一次。"
+          }
+        }
+      }
+    },
     "Empty formula" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6178,17 +6211,6 @@
         }
       }
     },
-    "Hide Preview" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "收起預覽"
-          }
-        }
-      }
-    },
     "HTML Preview" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6251,6 +6273,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "收起鍵盤"
+          }
+        }
+      }
+    },
+    "Hide Preview" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收起預覽"
           }
         }
       }
@@ -8482,17 +8515,6 @@
         }
       }
     },
-    "Raw Workflow Data" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Workflow 原文"
-          }
-        }
-      }
-    },
     "No longer tracking · Reload to check again" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8522,6 +8544,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有記錄輸出"
+          }
+        }
+      }
+    },
+    "No plan usage yet. Pull down to check again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還沒有方案用量。往下拉再查一次。"
           }
         }
       }
@@ -8566,28 +8599,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "尚未開通"
-          }
-        }
-      }
-    },
-    "Not answered" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "尚未回答"
-          }
-        }
-      }
-    },
-    "Not answered yet: %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "還沒回答：第 %@ 題"
           }
         }
       }
@@ -8709,6 +8720,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "還不是會員?加入會員"
+          }
+        }
+      }
+    },
+    "Not answered" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未回答"
+          }
+        }
+      }
+    },
+    "Not answered yet: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還沒回答：第 %@ 題"
           }
         }
       }
@@ -9050,6 +9083,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟"
+          }
+        }
+      }
+    },
+    "On %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 %@"
           }
         }
       }
@@ -10529,6 +10573,17 @@
         }
       }
     },
+    "Purrdr stops getting live replies and approval requests from Claude Code. Your own Claude Code settings aren’t changed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 不再收到 Claude Code 的即時回覆與核准請求。你自己的 Claude Code 設定不會被更動。"
+          }
+        }
+      }
+    },
     "Purrdr supports macOS, Linux, and Windows hosts." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10736,6 +10791,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "為 Purrdr 評分"
+          }
+        }
+      }
+    },
+    "Raw Workflow Data" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Workflow 原文"
           }
         }
       }
@@ -11488,28 +11554,6 @@
         }
       }
     },
-    "Show Preview" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "顯示預覽"
-          }
-        }
-      }
-    },
-    "Skipped" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已略過"
-          }
-        }
-      }
-    },
     "SSH" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12093,6 +12137,17 @@
         }
       }
     },
+    "Show Email Addresses" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示電子郵件"
+          }
+        }
+      }
+    },
     "Show Keyboard" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12122,6 +12177,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "顯示較少"
+          }
+        }
+      }
+    },
+    "Show Preview" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示預覽"
           }
         }
       }
@@ -12628,6 +12694,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "略過權限確認?"
+          }
+        }
+      }
+    },
+    "Skipped" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已略過"
           }
         }
       }
@@ -13503,17 +13580,6 @@
         }
       }
     },
-    "The agent isn’t waiting for this anymore." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Agent 已不再等這個回答。"
-          }
-        }
-      }
-    },
     "The Agent Moved" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13543,17 +13609,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "App Store 無法續訂,請更新付款方式,否則 Plus 會停止。"
-          }
-        }
-      }
-    },
-    "This host can’t use the Codex launcher." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台主機無法使用 Codex 啟動器。"
           }
         }
       }
@@ -13763,6 +13818,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Agent 正在工作。等它做完,再切換模式。"
+          }
+        }
+      }
+    },
+    "The agent isn’t waiting for this anymore." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 已不再等這個回答。"
           }
         }
       }
@@ -14060,17 +14126,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "主機不允許這個帳號登入。請編輯主機，檢查帳號名稱與登入方式。"
-          }
-        }
-      }
-    },
-    "The host didn’t respond with a folder listing." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "主機回應的不是資料夾清單。"
           }
         }
       }
@@ -14834,6 +14889,17 @@
         }
       }
     },
+    "This device is paired read-only, so it can’t change the Claude Code hook." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台裝置以唯讀方式配對，所以不能更改 Claude Code hook。"
+          }
+        }
+      }
+    },
     "This device is paired read-only, so it can’t change the mode." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15131,6 +15197,17 @@
         }
       }
     },
+    "This host can’t show Antigravity plan usage." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機無法顯示 Antigravity 的方案用量。"
+          }
+        }
+      }
+    },
     "This host can’t show git changes yet." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15138,6 +15215,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機目前還看不到 git 變更。"
+          }
+        }
+      }
+    },
+    "This host can’t use the Codex launcher." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機無法使用 Codex 啟動器。"
           }
         }
       }
@@ -16144,6 +16232,17 @@
         }
       }
     },
+    "Turn Off Hook" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉 hook"
+          }
+        }
+      }
+    },
     "Turn Off Notifications" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16173,6 +16272,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "關閉通知…"
+          }
+        }
+      }
+    },
+    "Turn Off the Claude Code Hook?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要關閉 Claude Code hook 嗎？"
           }
         }
       }
@@ -16789,6 +16899,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用量選項"
+          }
+        }
+      }
+    },
+    "Usage on All Hosts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有主機的用量"
           }
         }
       }
@@ -17602,17 +17723,6 @@
       },
       "comment" : "「方案用量快用完」推播內文(後台 APNs payload 的 loc-key,第一個 %@ 是 Agent 名稱、第二個是門檻百分比)"
     },
-    "Your answer was used." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已採用你的回答。"
-          }
-        }
-      }
-    },
     "Your Comment · Line %lld" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17664,6 +17774,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你在那台主機上的帳號"
+          }
+        }
+      }
+    },
+    "Your answer was used." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已採用你的回答。"
           }
         }
       }
@@ -18311,138 +18432,6 @@
       "extractionState" : "manual",
       "shouldTranslate" : false,
       "localizations" : {}
-    },
-    "Usage on All Hosts" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "所有主機的用量"
-          }
-        }
-      }
-    },
-    "No plan usage yet. Pull down to check again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "還沒有方案用量。往下拉再查一次。"
-          }
-        }
-      }
-    },
-    "On %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 %@"
-          }
-        }
-      }
-    },
-    "Show Email Addresses" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "顯示電子郵件"
-          }
-        }
-      }
-    },
-    "Email addresses stay on this device. The same account on several hosts is shown once." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "電子郵件只留在這支裝置上。同一個帳號在多台主機上只列一次。"
-          }
-        }
-      }
-    },
-    "Claude Code Hook" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Claude Code hook"
-          }
-        }
-      }
-    },
-    "Turn Off the Claude Code Hook?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要關閉 Claude Code hook 嗎？"
-          }
-        }
-      }
-    },
-    "Purrdr stops getting live replies and approval requests from Claude Code. Your own Claude Code settings aren’t changed." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Purrdr 不再收到 Claude Code 的即時回覆與核准請求。你自己的 Claude Code 設定不會被更動。"
-          }
-        }
-      }
-    },
-    "Turn Off Hook" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "關閉 hook"
-          }
-        }
-      }
-    },
-    "Claude Code isn’t set up on this host." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台主機沒有設定 Claude Code。"
-          }
-        }
-      }
-    },
-    "Claude Code’s settings file couldn’t be changed. Check it on the host, then try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法修改 Claude Code 的設定檔。請到主機上檢查後再試一次。"
-          }
-        }
-      }
-    },
-    "This device is paired read-only, so it can’t change the Claude Code hook." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台裝置以唯讀方式配對，所以不能更改 Claude Code hook。"
-          }
-        }
-      }
     }
   },
   "version" : "1.1"
