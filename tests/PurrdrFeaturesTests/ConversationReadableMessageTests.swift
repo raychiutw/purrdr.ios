@@ -103,6 +103,7 @@ struct ConversationReadableMessageTests {
         defer { chat.cancel() }
 
         #expect(await Self.windowRequests(connection) == 2, "開啟加補讀 1 頁")
+        try await waitUntil { await MainActor.run { W.hasReadableMessage(model.items) } }  // 補讀在背景完成
         #expect(W.hasReadableMessage(model.items))
         // 開啟視窗一次、補讀完一次;舊實作每補一頁各整份取代一次。
         #expect(updates.filter { $0.cause == .refreshed }.count <= 2, "實際 \(updates.map(\.cause))")
@@ -116,6 +117,7 @@ struct ConversationReadableMessageTests {
         let model = Self.model(connection)
         let chat = try await Self.open(model, connection)
         defer { chat.cancel() }
+        try await waitUntil { await MainActor.run { W.hasReadableMessage(model.items) } }  // 補讀在背景完成
         #expect(W.hasReadableMessage(model.items))
 
         var cursor = W.size
@@ -157,6 +159,7 @@ struct ConversationReadableMessageTests {
 
         await model.restoreFromCache()
 
+        try await waitUntil { await MainActor.run { W.hasReadableMessage(model.items) } }  // 補讀在背景完成
         #expect(W.hasReadableMessage(model.items))
     }
 
@@ -190,6 +193,7 @@ struct ConversationReadableMessageTests {
         let chat = try await Self.open(model, connection)
         defer { chat.cancel() }
 
+        try await waitUntil { await MainActor.run { W.hasReadableMessage(model.items) } }  // 補讀在背景完成
         #expect(W.hasReadableMessage(model.items))
         let requests = await Self.windowRequests(connection)
         #expect(requests <= 2, "window 請求 \(requests) 次")
@@ -204,6 +208,7 @@ struct ConversationReadableMessageTests {
         let first = Self.model(connection, cache: cache)
         let chat = try await Self.open(first, connection)
         chat.cancel()
+        try await waitUntil { await MainActor.run { W.hasReadableMessage(first.items) } }  // 補讀在背景完成
         #expect(W.hasReadableMessage(first.items))
 
         let second = Self.model(FakeHostConnection(), cache: cache)
@@ -223,6 +228,7 @@ struct ConversationReadableMessageTests {
         let chat = try await Self.open(model, connection)
         defer { chat.cancel() }
 
+        try await waitUntil { await MainActor.run { W.hasReadableMessage(model.items) } }  // 補讀在背景完成
         #expect(W.hasReadableMessage(model.items))
         #expect(!causes.contains(.olderLoaded), "causes \(causes)")
     }
