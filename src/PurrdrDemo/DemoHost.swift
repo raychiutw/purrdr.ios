@@ -59,7 +59,7 @@ public actor DemoHost: HostChannel {
     private let scenario: Scenario
 
     /// 送出 prompt 後各 session 接上的對話紀錄行(只在記憶體)。
-    private var appended: [String: [String]] = [:]
+    private var appended: [String: [TranscriptMessage]] = [:]
     private var prompts = 0
     /// 大量輸出情境：寫出的時間(第一次定位 ledger 後才定)與是否已寫出。
     private var largeOutputAt: ContinuousClock.Instant?
@@ -119,9 +119,9 @@ public actor DemoHost: HostChannel {
     }
 
     /// 這個情境一開始的記憶體狀態。
-    private static func initialState(_ scenario: Scenario) -> (state: DemoSnapshot.State, appended: [String: [String]]) {
+    private static func initialState(_ scenario: Scenario) -> (state: DemoSnapshot.State, appended: [String: [TranscriptMessage]]) {
         var state = DemoSnapshot.State()
-        var appended: [String: [String]] = [:]
+        var appended: [String: [TranscriptMessage]] = [:]
         state.includesAntigravity = scenario == .antigravity
         var startsWithLongChat = scenario == .largeOutputOnPrompt
         if case .toolBurst = scenario { startsWithLongChat = true }
@@ -153,11 +153,6 @@ public actor DemoHost: HostChannel {
     public func execute(_ command: String) async throws -> any ExecSession {
         try await passTailscaleCheck()
         try await failIfOffline()
-        // 對話載入完成(第一次定位對話紀錄)才開始計時斷網，不是 app 啟動(#371)。
-        if DemoTranscripts.isLocate(command) {
-            scheduleOfflineIfDue()
-            scheduleNeedsYouLaterIfDue()
-        }
         if command == HerdrCommand.bridge() {
             let bridge = DemoBridgeSession { [weak self] line in
                 guard let self else { return (Data(), false) }
@@ -178,17 +173,6 @@ public actor DemoHost: HostChannel {
             return openPane(control)
         }
         if let stdout = DemoSlash.respond(to: command) {
-            return DemoFinishedSession(events: [.stdout(stdout), .exit(code: 0)])
-        }
-        if scenario == .transcriptPending, DemoTranscripts.isLocate(command) {
-            return DemoPendingSession()
-        }
-        writeLargeOutputIfDue(command)
-        if let stdout = DemoTranscripts.respond(to: command, appended: appended, sessions: transcripts) {
-            // 狀態橫幅情境:notes 變成需要你之後,對話紀錄讀不到(exit 5),對話頂部出現狀態橫幅。
-            if needsYouLaterFired, case .needsYouWithStatusBanner = scenario {
-                return DemoFinishedSession(events: [.exit(code: TranscriptReadError.ExitCode.fileUnreadable)])
-            }
             return DemoFinishedSession(events: [.stdout(stdout), .exit(code: 0)])
         }
         if let path = HostFolderCommand.parseList(command) {
@@ -466,8 +450,8 @@ public actor DemoHost: HostChannel {
         case DemoAntigravity.paneID where scenario == .antigravity:
             prompts += 1
             let sessionID = DemoAntigravity.conversationID
-            let existing = DemoAntigravity.session.lines.count + (appended[sessionID]?.count ?? 0)
-            appended[sessionID, default: []] += DemoAntigravity.reply(to: text, number: prompts, startingAt: existing, at: Date())
+            let existing = DemoAntigravity.session.messages.count + (appended[sessionID]?.count ?? 0)
+            appended[sessionID, default: []] += DemoAntigravity.reply(to: text, startingAt: existing, at: Date())
             return DemoSnapshot.prompted(id: id, paneID: target)
         default:
             return DemoSnapshot.error(id: id, code: "agent_not_found", message: "agent not found: \(target)")
@@ -484,11 +468,6 @@ public actor DemoHost: HostChannel {
         default: return false
         }
         return paths.contains { $0.relative.contains("claude-usage/sessions/") }
-    }
-
-    private func writeLargeOutputIfDue(_ command: String) {
-        let ledger = DemoTranscripts.ledger
-        writeLargeOutputIfDue(startsTimer: command == ledger.locateCommand || ledger.isOpenCommand(command))
     }
 
     /// `startsTimer`:這次讀取是在定位 ledger(第一次定位才排定時間)。

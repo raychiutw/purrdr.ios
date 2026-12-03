@@ -10,7 +10,7 @@ struct AgentImageReferenceTests {
     static let fixture = "agent-files.jsonl"
     static let project = #"C:\Users\demo\Projects\ledger"#
 
-    static func cards(_ lines: [String], parser: (String) -> [TranscriptMessage] = ClaudeTranscriptParser.messages(in:)) -> [AgentFileReference] {
+    static func cards(_ lines: [String], parser: (String) -> [TranscriptMessage] = HostSideClaudeTranscript.messages(in:)) -> [AgentFileReference] {
         Conversation.items(from: lines.flatMap(parser)).compactMap { item in
             if case .agentFile(let card) = item { card.file } else { nil }
         }

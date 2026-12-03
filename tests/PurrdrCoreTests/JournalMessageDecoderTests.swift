@@ -1,8 +1,9 @@
 import Foundation
 import PurrdrCore
+import PurrdrTestSupport
 import Testing
 
-/// 事件日誌的訊息 JSON 換成 `TranscriptMessage`(#762):每種片段、與共用案例和現行 Swift 解析器逐則一致。
+/// 事件日誌的訊息 JSON 換成 `TranscriptMessage`(#762):每種片段、與共用案例和測試替身(`HostSideClaudeTranscript`)逐則一致。
 @Suite("事件日誌訊息解碼")
 struct JournalMessageDecoderTests {
     private static func decode(_ json: String) -> TranscriptMessage? { JournalMessageDecoder.decode(json) }
@@ -82,15 +83,15 @@ struct JournalMessageDecoderTests {
         #expect(message.parts.count == 3)
     }
 
-    @Test("共用案例:Claude 的每則期望訊息解出來和現行 Swift 解析器的結果相同(認不得的片段除外)")
-    func matchesSwiftParserOnSharedCases() throws {
+    @Test("共用案例:Claude 的每則期望訊息解出來,和測試替身扮演主機的解析結果相同(認不得的片段除外;替身與主機服務的一致性守門)")
+    func hostStandInMatchesSharedCases() throws {
         let cases = try Self.sharedCases(file: "claude-transcript-cases.json")
         var compared = 0
         for sharedCase in cases {
             let expectedMessages = sharedCase.messages
             if expectedMessages.contains(where: { $0.contains("\"unrecognized\"") }) { continue }
             let decoded = expectedMessages.compactMap(Self.decode)
-            let parsed = sharedCase.lines.flatMap(ClaudeTranscriptParser.messages(in:))
+            let parsed = sharedCase.lines.flatMap(HostSideClaudeTranscript.messages(in:))
             #expect(decoded == parsed, "案例:\(sharedCase.name)")
             #expect(decoded.count == expectedMessages.count, "有訊息沒解出來:\(sharedCase.name)")
             compared += expectedMessages.count

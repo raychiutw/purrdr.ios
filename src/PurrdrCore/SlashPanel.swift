@@ -128,7 +128,7 @@ public enum SlashPanelParser {
     /// 依畫面方言解析;方言沒有面板格式(`panel == nil`)回 `nil`。是否驗證過由呼叫端用 `readsPanels` 決定。
     public static func parse(screen: String, dialect: ScreenDialect) -> SlashPanel? {
         guard let style = dialect.panel else { return nil }
-        let lines = ClaudeTranscriptParser.stripANSI(screen)
+        let lines = ANSIText.strip(screen)
             .split(separator: "\n", omittingEmptySubsequences: false)
             .map { String($0).replacingOccurrences(of: "\r", with: "").replacingOccurrences(of: "\t", with: "    ") }
             .map { $0.trimmingTrailingWhitespace() }

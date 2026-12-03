@@ -42,11 +42,14 @@ struct OfflineQueueHostServiceTests {
         OutgoingPrompt(text: text, paneID: pane, expectedSession: session, createdAt: Date(), workspaceID: nil)
     }
 
-    /// 主機的對話紀錄裡含這段文字的行數。
+    /// 主機的對話(聊天通道)裡含這段文字的訊息數。
     private func linesContaining(_ text: String, on connection: HTTPSHostConnection) async throws -> Int {
         let file = try await connection.locateTranscript(Self.ledgerLocation)
-        let chunk = try await connection.readTranscriptWindow(path: file.path, end: file.size, lines: 400, maxBytes: 0)
-        return chunk.lines.filter { $0.contains(text) }.count
+        let stream = try await connection.openConversation(path: file.path, limit: ConversationLimits.maximumLimit, maxBytes: nil, cursor: nil)
+        await connection.closeConversation(streamID: stream.streamID)
+        return ConversationPageDecoding.messages(in: stream.page).count { message in
+            message.parts.contains { if case .text(let body) = $0 { body.contains(text) } else { false } }
+        }
     }
 
     @Test("連線恢復:排隊的訊息只送一次,重複收到列表也不重送")

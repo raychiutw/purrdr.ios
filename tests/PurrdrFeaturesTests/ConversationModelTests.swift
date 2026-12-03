@@ -16,7 +16,7 @@ struct ConversationModelTests {
     static let transcriptPath = ".claude/projects/-Users-demo-Projects-garden-journal/\(sessionID).jsonl"
     static let fixture = Fixtures.transcript()
     static let fixtureLines = Fixtures.transcriptLines()
-    /// fixture 轉成的對話項目數(見 `ClaudeTranscriptParserTests.fixtureBecomesConversationItems`)。
+    /// fixture 轉成的對話項目數(見 `ConversationItemsFromFixtureTests.fixtureBecomesConversationItems`)。
     static let fixtureItemCount = 13
 
     /// 閒置／完成的 Claude Code 在輪詢時讀的含 ANSI 畫面(#123),輸入列沒有建議提示詞(真實錄製)。

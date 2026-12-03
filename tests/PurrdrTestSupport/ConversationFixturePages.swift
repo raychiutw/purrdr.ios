@@ -6,7 +6,7 @@ import PurrdrCore
 enum ConversationFixturePages {
     static func messages(in lines: [String]) -> [TranscriptMessage] {
         var seen = Set<String>()
-        return lines.flatMap { ClaudeTranscriptParser.messages(in: $0) }.filter { seen.insert($0.id).inserted }
+        return lines.flatMap { HostSideClaudeTranscript.messages(in: $0) }.filter { seen.insert($0.id).inserted }
     }
 
     static func metadata(lines: [String]) -> HostServiceProtocol.ConversationMetadata {

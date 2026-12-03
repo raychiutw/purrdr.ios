@@ -12,7 +12,7 @@ struct AgentFileCardTests {
 
     /// 寫檔的參照(讀圖片、工具結果帶圖見 `AgentImageReferenceTests`)。
     static func fileReferences(_ lines: [String]) -> [AgentFileReference] {
-        lines.flatMap(ClaudeTranscriptParser.messages(in:)).flatMap(\.parts).compactMap { part in
+        lines.flatMap(HostSideClaudeTranscript.messages(in:)).flatMap(\.parts).compactMap { part in
             if case .agentFile(let file) = part, [.created, .edited, .overwritten].contains(file.origin) { file } else { nil }
         }
     }
@@ -74,7 +74,7 @@ struct AgentFileCardTests {
     @Test("檔案卡片排在同一個工具串之後，工具串不因卡片斷開;每張卡片的 id 每次讀都一樣")
     func cardsFollowTheirToolRun() {
         let lines = Array(Fixtures.transcriptLines(Self.fixture).prefix(12))
-        let items = Conversation.items(from: lines.flatMap(ClaudeTranscriptParser.messages(in:)))
+        let items = Conversation.items(from: lines.flatMap(HostSideClaudeTranscript.messages(in:)))
 
         let kinds = items.map { item -> String in
             switch item {
@@ -87,7 +87,7 @@ struct AgentFileCardTests {
         }
         // Write、Edit、Read×2、MCP 截圖是同一個工具串;卡片依結果順序排在它之後(圖片卡片見 #225),最後是回覆文字。
         #expect(kinds == ["user", "tools(5)", "file(created)", "file(edited)", "file(readImage)", "file(readImage)", "file(toolImage)", "agent"])
-        let again = Conversation.items(from: lines.flatMap(ClaudeTranscriptParser.messages(in:)))
+        let again = Conversation.items(from: lines.flatMap(HostSideClaudeTranscript.messages(in:)))
         #expect(items.map(\.id) == again.map(\.id))
         if case .agentFile(let card) = items[2] {
             #expect(card.date == (try? Date("2026-11-19T02:07:38.675Z", strategy: .iso8601)))

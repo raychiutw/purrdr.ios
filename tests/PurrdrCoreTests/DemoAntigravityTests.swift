@@ -28,7 +28,7 @@ struct DemoAntigravityTests {
 
     private static func openedPage(_ host: DemoHost) async throws -> HostServiceProtocol.ConversationPage {
         let connection = HTTPSHostConnection(transport: DemoHostServiceTransport(host: host), deviceToken: { "demo-device-token" })
-        let file = try await TranscriptReader(channel: host).locate(Self.target)
+        let file = try await connection.locateTranscript(Self.target.location)
         #expect(file.path == "/Users/demo/.gemini/antigravity-cli/brain/\(Self.conversationID)/.system_generated/logs/transcript.jsonl")
         let stream = try await connection.openConversation(path: file.path, limit: 300, maxBytes: nil, cursor: nil)
         await connection.closeConversation(streamID: stream.streamID)

@@ -434,7 +434,7 @@ package struct TranscriptWireReader: Sendable {
         for pair in stride(from: 0, to: lines.count - 1, by: 2) {
             let metaPath = lines[pair]
             guard metaPath.hasSuffix(".meta.json"),
-                  let meta = ClaudeTranscriptParser.jsonObject(lines[pair + 1]),
+                  let meta = TranscriptJSON.object(lines[pair + 1]),
                   meta["toolUseId"] as? String == callID else { continue }
             let transcript = String(metaPath.dropLast(".meta.json".count)) + ".jsonl"
             if TranscriptReader.isValidPath(transcript) { matches.append(transcript) }
