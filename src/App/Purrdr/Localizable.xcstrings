@@ -1964,13 +1964,13 @@
         }
       }
     },
-    "Antigravity plan usage isn’t available on Windows hosts yet." : {
+    "This host can’t show Antigravity plan usage." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Windows 主機目前還不能顯示 Antigravity 的方案用量。"
+            "value" : "這台主機無法顯示 Antigravity 的方案用量。"
           }
         }
       }
@@ -13547,13 +13547,13 @@
         }
       }
     },
-    "The Codex launcher isn’t available on Windows hosts yet." : {
+    "This host can’t use the Codex launcher." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Windows 主機目前還不能使用 Codex 啟動器。"
+            "value" : "這台主機無法使用 Codex 啟動器。"
           }
         }
       }

@@ -85,6 +85,13 @@ struct CodexLauncherModelTests {
         #expect(launcher.restoreCount == 1)
     }
 
+    @Test("主機回 unsupported 時的說明不寫死 Windows")
+    func unsupportedMessageDoesNotMentionPlatform() {
+        let text = CodexLauncherModel.describe(CodexLauncherError.unsupported).text
+        #expect(text == "This host can’t use the Codex launcher.")
+        #expect(!text.contains("Windows"))
+    }
+
     @Test("~/.local/bin/codex 是使用者自己的:安裝被拒絕,維持關閉並說明")
     func refusesExistingCodex() async {
         let launcher = FakeCodexLauncher(isInstalled: false, isSupported: true, installFailure: CodexLauncherError.codexAlreadyThere)

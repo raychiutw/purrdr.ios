@@ -22,7 +22,7 @@ public enum PlanUsageError: Error, Equatable, Sendable {
     case antigravityNotFound
     /// Antigravity 的 settings.json 不是合法的 JSON 物件,沒有改動檔案(`antigravity_settings_not_json`)。
     case antigravitySettingsNotJSON
-    /// 這個平台還不能安裝 Antigravity 的包裝(`antigravity_unsupported`,目前是 Windows)。
+    /// 這個平台還不能安裝 Antigravity 的包裝(`antigravity_unsupported`,依主機回報)。
     case antigravityUnsupported
     /// 用量擷取的檔案無法安全修改:安裝紀錄壞了、設定檔讀不到或讀取後被改過(`host_write_failed`;訊息是原因)。
     case hostWriteFailed(String)
