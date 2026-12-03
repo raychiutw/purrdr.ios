@@ -9,18 +9,30 @@ extension InMemoryHostService {
         HTTPSHostConnection(transport: self, deviceToken: { "token-ok" }, appVersion: "9.9.9")
     }
 
+    /// 每個請求都立刻回 `herdr_unavailable`(連得上但讀不到;取代「沒有 stub 就即時失敗」的空連線)。
+    public static func unreachable() -> InMemoryHostService {
+        InMemoryHostService { message in
+            [.errorMessage(.init(requestId: message.requestID, code: .herdrUnavailable, message: "unreachable"))]
+        }
+    }
+
     /// 每次 `agents.list` 依序(握手回報的 herdr 版本取第一個 snapshot 的版本)回一個 snapshot,用完後一直回最後一個(不會讓請求等不到回應)。
-    public static func serving(snapshots: [HostSnapshot], readOnly: Bool = false) -> InMemoryHostService {
+    /// 其他請求交給 `otherwise`(預設不回應)。
+    public static func serving(
+        snapshots: [HostSnapshot], readOnly: Bool = false, otherwise: @escaping Handler = { _ in [] }
+    ) -> InMemoryHostService {
         let remaining = SnapshotQueue(snapshots)
         return InMemoryHostService(herdrVersion: snapshots[0].version, readOnly: readOnly) { message in
-            guard case .agentsList(let request) = message else { return [] }
+            guard case .agentsList(let request) = message else { return otherwise(message) }
             let snapshot = remaining.next()
             return [.agentsListResult(.init(requestId: request.requestId, snapshot: snapshot))]
         }
     }
 
     /// 錄製的 herdr 回應行(`Fixtures.data(...)`)先由 SSH 解析層判讀成 snapshot,再由記憶體主機以 `agents.list` 回出(錯誤 envelope 不適用,判讀失敗直接中止)。
-    public static func serving(recordedSnapshots wires: [Data], readOnly: Bool = false) async -> InMemoryHostService {
+    public static func serving(
+        recordedSnapshots wires: [Data], readOnly: Bool = false, otherwise: @escaping Handler = { _ in [] }
+    ) async -> InMemoryHostService {
         var snapshots: [HostSnapshot] = []
         for wire in wires {
             do {
@@ -29,7 +41,7 @@ extension InMemoryHostService {
                 fatalError("錄製的 snapshot 回應無法判讀:\(error)")
             }
         }
-        return serving(snapshots: snapshots, readOnly: readOnly)
+        return serving(snapshots: snapshots, readOnly: readOnly, otherwise: otherwise)
     }
 }
 

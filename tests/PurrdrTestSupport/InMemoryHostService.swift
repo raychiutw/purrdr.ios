@@ -13,6 +13,15 @@ public final class InMemoryHostService: HostServiceTransport {
         var received: [HostServiceProtocol.ClientMessage] = []
         var openCount = 0
         var sessions: [InMemoryHostServiceSession] = []
+        var heldOperations: [String] = []
+        var heldReplies: [HeldReply] = []
+        var failures: [String: [HostServiceProtocol.ErrorMessage]] = [:]
+        var openFailure: (any Error)?
+    }
+
+    private struct HeldReply {
+        let session: InMemoryHostServiceSession
+        let replies: [HostServiceProtocol.ServerMessage]
     }
 
     /// 同步進來的主機服務版本(`vendor/purrdr-host/VERSION` 的 `host_service_version`),預設回報它,與假主機服務一致。
@@ -50,6 +59,44 @@ public final class InMemoryHostService: HostServiceTransport {
         received.filter { if case .hello = $0 { false } else { true } }
     }
 
+    /// 低於主機服務最低需求的版本(HTTPS 握手一定帶版本,「沒有版本」最貼近的情況就是太舊)。
+    public static let outdatedHostServiceVersion = "0.18.0"
+
+    /// 這個操作(wire 的 `type`,如 `pane.read`)收到的請求,依送出順序。
+    public func requests(of operation: String) -> [HostServiceProtocol.ClientMessage] {
+        requests.filter { $0.operation == operation }
+    }
+
+    /// 下一個 `operation` 請求先不回應,等 `releaseHeld()`(模擬讀取進行中)。
+    public func hold(_ operation: String) {
+        state.withLock { $0.heldOperations.append(operation) }
+    }
+
+    /// 正被擋著、還沒回應的請求數。
+    public var heldCount: Int { state.withLock { $0.heldReplies.count } }
+
+    /// 回應所有被擋著的請求。
+    public func releaseHeld() {
+        let released = state.withLock { state in
+            defer { state.heldReplies = [] }
+            return state.heldReplies
+        }
+        for held in released {
+            for reply in held.replies { held.session.deliver(reply) }
+        }
+    }
+
+    /// 下一個 `operation` 請求回 `code` 錯誤(之後恢復正常);`herdrCode` 是 `herdr_error` 帶的原碼。
+    public func fail(_ operation: String, code: HostServiceProtocol.ErrorCode, message: String = "injected", herdrCode: String? = nil) {
+        let failure = HostServiceProtocol.ErrorMessage(code: code, message: message, herdrCode: herdrCode)
+        state.withLock { $0.failures[operation, default: []].append(failure) }
+    }
+
+    /// 設了就讓之後開連線都丟這個錯(連不上主機);`nil` 回復正常。
+    public func setOpenFailure(_ failure: (any Error)?) {
+        state.withLock { $0.openFailure = failure }
+    }
+
     /// 已開啟的連線數。
     public var openCount: Int { state.withLock { $0.openCount } }
 
@@ -60,7 +107,8 @@ public final class InMemoryHostService: HostServiceTransport {
     }
 
     public func open(bearerToken: String) async throws -> any WebSocketSession {
-        let session = InMemoryHostServiceSession(respond: { [self] message in respond(to: message) })
+        if let openFailure = state.withLock({ $0.openFailure }) { throw openFailure }
+        let session = InMemoryHostServiceSession(respond: { [self] message, session in respond(to: message, from: session) })
         state.withLock {
             $0.openCount += 1
             $0.sessions.append(session)
@@ -68,7 +116,7 @@ public final class InMemoryHostService: HostServiceTransport {
         return session
     }
 
-    private func respond(to message: HostServiceProtocol.ClientMessage) -> [HostServiceProtocol.ServerMessage] {
+    private func respond(to message: HostServiceProtocol.ClientMessage, from session: InMemoryHostServiceSession) -> [HostServiceProtocol.ServerMessage] {
         state.withLock { $0.received.append(message) }
         if case .hello(let hello) = message {
             return [.welcome(.init(
@@ -76,18 +124,36 @@ public final class InMemoryHostService: HostServiceTransport {
                 herdr: .init(version: herdrVersion, protocol: 22, capabilities: []), readOnly: readOnly, homeDirectory: "/Users/demo",
                 hostId: "in-memory-host", features: features))]
         }
-        return handler(message)
+        let operation = message.operation
+        let injected = state.withLock { state -> HostServiceProtocol.ErrorMessage? in
+            guard var queue = state.failures[operation], !queue.isEmpty else { return nil }
+            let failure = queue.removeFirst()
+            state.failures[operation] = queue
+            return failure
+        }
+        if var injected {
+            injected.requestId = message.requestID
+            return [.errorMessage(injected)]
+        }
+        let replies = handler(message)
+        let isHeld = state.withLock { state -> Bool in
+            guard let index = state.heldOperations.firstIndex(of: operation) else { return false }
+            state.heldOperations.remove(at: index)
+            state.heldReplies.append(HeldReply(session: session, replies: replies))
+            return true
+        }
+        return isHeld ? [] : replies
     }
 }
 
 /// 一條記憶體連線:收協定訊息、把回應放進收件匣。
 final class InMemoryHostServiceSession: WebSocketSession {
-    private let respond: @Sendable (HostServiceProtocol.ClientMessage) -> [HostServiceProtocol.ServerMessage]
+    private let respond: @Sendable (HostServiceProtocol.ClientMessage, InMemoryHostServiceSession) -> [HostServiceProtocol.ServerMessage]
     private let inbox: AsyncStream<WebSocketMessage>
     private let outbox: AsyncStream<WebSocketMessage>.Continuation
     private let isClosed = Mutex(false)
 
-    init(respond: @escaping @Sendable (HostServiceProtocol.ClientMessage) -> [HostServiceProtocol.ServerMessage]) {
+    init(respond: @escaping @Sendable (HostServiceProtocol.ClientMessage, InMemoryHostServiceSession) -> [HostServiceProtocol.ServerMessage]) {
         self.respond = respond
         (inbox, outbox) = AsyncStream<WebSocketMessage>.makeStream()
     }
@@ -100,7 +166,7 @@ final class InMemoryHostServiceSession: WebSocketSession {
     func send(_ text: String) async throws {
         guard !isClosed.withLock({ $0 }) else { throw HostServiceError.connectionLost }
         guard let message = try? JSONDecoder().decode(HostServiceProtocol.ClientMessage.self, from: Data(text.utf8)) else { return }
-        for reply in respond(message) { deliver(reply) }
+        for reply in respond(message, self) { deliver(reply) }
     }
 
     func receive() async throws -> WebSocketMessage {
@@ -122,6 +188,12 @@ final class InMemoryHostServiceSession: WebSocketSession {
 }
 
 extension HostServiceProtocol.ClientMessage {
+    /// 訊息的操作名稱(wire 的 `type`,如 `pane.read`)。
+    public var operation: String {
+        guard let data = try? JSONEncoder().encode(self) else { return "" }
+        return ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["type"] as? String ?? ""
+    }
+
     /// 訊息的 `request_id`(握手與沒有的訊息回 `nil`)。
     public var requestID: String? {
         guard let data = try? JSONEncoder().encode(self) else { return nil }
