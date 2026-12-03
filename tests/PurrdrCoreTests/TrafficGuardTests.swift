@@ -253,7 +253,7 @@ struct TrafficGuardTests {
         defer { Task { await service.stop() } }
         let clock = SimulatedClock()
         let connection = HTTPSHostConnection(address: service.address, deviceToken: { "token-ok" })
-        let updates = HostUpdates(client: HerdrClient(connection: connection), sleep: clock.sleep)
+        let updates = HostUpdates(client: HerdrClient(connection: connection), sleep: clock.sleep, resyncSleep: clock.sleep)
         let list = AgentListModel(updates: updates, transcripts: TranscriptReader(connection: connection))
         let chat = ConversationModel(
             client: HerdrClient(connection: connection), transcripts: TranscriptReader(connection: connection), paneID: Self.chatPane,
@@ -312,11 +312,11 @@ struct TrafficGuardTests {
         Self.report("HTTPS", counts: counts.merging(["心跳": Self.httpsHeartbeats]) { $1 }, bytes: bytesByKind)
         let breakdown = Self.breakdown(counts: counts, bytes: bytesByKind)
 
-        #expect(counts["agents.list", default: 0] <= 35, "快照：連上與訂閱對帳 2 + 每個狀態事件 1(23);實測 26")
+        #expect(counts["agents.list", default: 0] <= 190, "快照：連上與訂閱對帳 2 + 每個狀態事件 1(23) + 訂閱期間每 30 秒重讀 1(約 120,#810);估算 146，實測待 CI 確認")
         #expect(counts["events.subscribe", default: 0] <= 2)
         #expect(counts["transcript.follow", default: 0] <= 2, "對話紀錄由主機服務推送，只開一次追蹤")
         #expect(counts["pane.read", default: 0] <= 420, "聊天輪詢讀畫面：實測 324(工作中約每 6 秒一次，#204);pane 不見時同一輪只讀一次\n\(breakdown)")
-        #expect(received.count <= 500, "app 送出的訊息：實測 387(讀畫面 324、快照 26、預覽 25、定位 8、連線與訂閱等 4)\n\(breakdown)")
+        #expect(received.count <= 660, "app 送出的訊息：#810 前實測 387(讀畫面 324、快照 26、預覽 25、定位 8、連線與訂閱等 4),加每 30 秒重讀約 120 次估算 507;實測待 CI 確認\n\(breakdown)")
         #expect(bytes <= Self.httpsHourBudget, "位元組 \(bytes)\n\(breakdown)")
     }
 

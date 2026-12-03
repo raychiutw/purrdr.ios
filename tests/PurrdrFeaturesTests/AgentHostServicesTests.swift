@@ -41,12 +41,6 @@ struct AgentHostServicesTests {
         #expect(services.slashDiscovery(for: .agy, channel: FakeHost()) == nil)
     }
 
-    @Test("啟動器:只有 Codex")
-    func launcher() {
-        #expect(services.launcher(for: .codex, channel: FakeHost(), hostID: "h", consent: consent) != nil)
-        #expect(services.launcher(for: .claude, channel: FakeHost(), hostID: "h", consent: consent) == nil)
-    }
-
     @Test("方案用量 Agent 與 planUsageKey 互相對應(維持舊識別碼)")
     func planUsageKeys() {
         #expect(AgentID.claude.planUsageKey == "claudeCode")
@@ -80,7 +74,7 @@ struct AgentHostServicesTests {
         for connection in AgentHostConnectionKind.allCases {
             let ssh = connection != .https
             rows.append(Row(agent: .claude, connection: connection, expected: caps(true, ssh, true, true, false, resume: listed)))
-            rows.append(Row(agent: .codex, connection: connection, expected: caps(true, false, false, false, ssh, resume: listed)))
+            rows.append(Row(agent: .codex, connection: connection, expected: caps(true, false, false, false, true, resume: listed)))
             rows.append(Row(agent: .agy, connection: connection, expected: caps(true, true, ssh, false, false, resume: flagOnly)))
             for other in [AgentID.grok, .gemini, .other("x")] {
                 rows.append(Row(agent: other, connection: connection, expected: .none))
@@ -94,14 +88,13 @@ struct AgentHostServicesTests {
         #expect(AgentHostCapabilities.resolve(row.agent, over: row.connection) == row.expected)
     }
 
-    @Test("SSH 接線與能力表一致:方案用量、slash、啟動器", arguments: rows.filter { $0.connection == .ssh })
+    @Test("SSH 接線與能力表一致:方案用量、slash", arguments: rows.filter { $0.connection == .ssh })
     func sshWiringMatchesTable(row: Row) {
         let caps = AgentHostCapabilities.resolve(row.agent, over: .ssh)
         let source = services.planUsage(for: row.agent, ssh: context)
         #expect((source != nil) == caps.planUsage)
         #expect((source?.hostWrite != nil) == caps.planUsageWritesHost)
         #expect((services.slashDiscovery(for: row.agent, channel: FakeHost()) != nil) == caps.slashDiscovery)
-        #expect((services.launcher(for: row.agent, channel: FakeHost(), hostID: "h", consent: consent) != nil) == caps.launcher)
     }
 
     @Test("恢復 session 能力:每個 Agent × 每種連線方式,與設定檔的 session 組一致", arguments: AgentID.allCases + [AgentID.other("x")], AgentHostConnectionKind.allCases)

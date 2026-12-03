@@ -236,6 +236,21 @@ actor DemoHostServiceSession: WebSocketSession {
                 await host.updateProtocolState { $0.themeReferenceInstalled = false }
                 return .themeReferenceRemoveResult(.init(requestId: request.requestId, installed: false))
             }
+        case .codexLauncherStatus(let request):
+            await serve(request.requestId) {
+                let isInstalled = await host.protocolState.codexLauncherInstalled
+                return .codexLauncherStatusResult(.init(requestId: request.requestId, installed: isInstalled, supported: true))
+            }
+        case .codexLauncherInstall(let request):
+            await serve(request.requestId) {
+                await host.updateProtocolState { $0.codexLauncherInstalled = true }
+                return .codexLauncherInstallResult(.init(requestId: request.requestId, installed: true, supported: true))
+            }
+        case .codexLauncherRemove(let request):
+            await serve(request.requestId) {
+                await host.updateProtocolState { $0.codexLauncherInstalled = false }
+                return .codexLauncherRemoveResult(.init(requestId: request.requestId, installed: false, supported: true))
+            }
         case .agentRequestsSubscribe(let request):
             await subscribeToRequests(request)
         case .agentRequestsUnsubscribe(let request):
@@ -257,7 +272,7 @@ actor DemoHostServiceSession: WebSocketSession {
         HostServiceProtocol.Welcome(
             requestId: hello.requestId, protocolVersion: HostServiceProtocol.version, hostServiceVersion: hostServiceVersion,
             herdr: .init(version: "0.9.5", protocol: 22, capabilities: []), readOnly: false, homeDirectory: homeDirectory,
-            hostId: "demo-host", features: ["herdr_theme", "agent_requests", "agent_questions"])
+            hostId: "demo-host", features: ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher"])
     }
 
     /// 對 `DemoHost` 的 herdr 通道送一個請求，結果交給 `makeReply`;herdr 回錯誤時照實轉成協定錯誤。

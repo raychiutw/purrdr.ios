@@ -109,19 +109,23 @@ extension HostMember {
     /// 不是已存主機時是 `nil`;這台主機沒有的項目(HTTPS 沒有通道,#730)在 `HostSettings` 裡是 `nil`,畫面不顯示。
     package func settings() -> HostSettings? {
         guard case .host(let id) = host, environment.roster.isSaved(id) else { return nil }
-        // 主機主題走主機服務,HTTPS 主機也有(#757);其餘項目要主機通道。
+        // 主機主題與 Codex 啟動器走主機服務,HTTPS 主機也有(#757、#796);You should know 要主機通道。
+        let launcher = codexLauncherModel()
         guard offersMachineSettings else {
-            return HostSettings(hostTheme: capabilities.hostTheme.value == nil ? nil : hostTheme, youShouldKnow: nil, codexLauncher: nil)
+            return HostSettings(
+                hostTheme: capabilities.hostTheme.value == nil ? nil : hostTheme, youShouldKnow: nil, codexLauncher: launcher)
         }
-        // 畫面每次重繪都會呼叫：已有就不再寫回，否則改了被觀察的狀態會無限重繪。
-        if let codexLauncher {
-            return HostSettings(hostTheme: hostTheme, youShouldKnow: youShouldKnow, codexLauncher: codexLauncher)
-        }
-        guard let launcher = environment.agentHostServices.launcher(for: .codex, channel: channel, hostID: id.uuidString, consent: environment.hostConsent) else {
-            return HostSettings(hostTheme: hostTheme, youShouldKnow: youShouldKnow, codexLauncher: nil)
-        }
-        codexLauncher = launcher
         return HostSettings(hostTheme: hostTheme, youShouldKnow: youShouldKnow, codexLauncher: launcher)
+    }
+
+    /// Codex 啟動器的 model:每台主機只建一次(畫面每次重繪都會呼叫,已有就不再寫回,否則改了被觀察的狀態會無限重繪)。
+    /// 沒有主機服務連線(UI 測試的替身)時沒有。
+    private func codexLauncherModel() -> CodexLauncherModel? {
+        if let codexLauncher { return codexLauncher }
+        guard let connection = capabilities.hostServiceConnection.value else { return nil }
+        let launcher = CodexLauncherModel(host: HostServiceCodexLauncher(connection: connection))
+        codexLauncher = launcher
+        return launcher
     }
 
     /// 主機頁「Agent」子頁的 model;不是已存主機(範例主機)時是 `nil`。

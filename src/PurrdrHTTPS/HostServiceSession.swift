@@ -453,11 +453,14 @@ extension HostServiceProtocol.ServerMessage {
         case .subscribedEvent(let message): message.streamId
         case .eventsEnded(let message): message.streamId
         case .transcriptUpdate(let message): message.streamId
+        case .conversationUpdate(let message): message.streamId
         case .paneTerminalFrame(let message): message.streamId
         case .paneTerminalClosed(let message): message.streamId
         case .agentRequestOpened(let message): message.streamId
         case .agentRequestClosed(let message): message.streamId
         case .welcome, .agentsListResult, .paneSendKeysResult, .transcriptLocateResult, .transcriptWindowResult, .transcriptFollowResult,
+            .transcriptWorkflowRunResult,
+            .conversationOpenResult, .conversationOlderResult, .conversationCloseResult, .conversationPreviewsResult, .conversationSubagentResult, .conversationAwayResult,
              .transcriptUnfollowResult, .paneSendTextResult, .agentPromptResult, .eventsSubscribeResult, .eventsUnsubscribeResult,
              .paneTerminalOpenResult, .fileStatResult, .fileReadResult, .errorMessage,
              .transcriptPreviewsResult,
@@ -523,6 +526,13 @@ extension HostServiceProtocol.ServerMessage {
         case .transcriptLocateResult(let message): message.requestId
         case .transcriptWindowResult(let message): message.requestId
         case .transcriptFollowResult(let message): message.requestId
+        case .transcriptWorkflowRunResult(let message): message.requestId
+        case .conversationOpenResult(let message): message.requestId
+        case .conversationOlderResult(let message): message.requestId
+        case .conversationCloseResult(let message): message.requestId
+        case .conversationPreviewsResult(let message): message.requestId
+        case .conversationSubagentResult(let message): message.requestId
+        case .conversationAwayResult(let message): message.requestId
         case .transcriptUnfollowResult(let message): message.requestId
         case .paneSendTextResult(let message): message.requestId
         case .agentPromptResult(let message): message.requestId
@@ -596,7 +606,7 @@ extension HostServiceProtocol.ServerMessage {
         case .codexLauncherInstallResult(let message): message.requestId
         case .codexLauncherRemoveResult(let message): message.requestId
         // `queue.changed` 是這條連線的廣播，不對應請求也不屬於串流;Agent 請求的推送屬於串流、沒有請求。
-        case .transcriptUpdate, .subscribedEvent, .eventsEnded, .paneTerminalFrame, .paneTerminalClosed, .queueChanged,
+        case .transcriptUpdate, .conversationUpdate, .subscribedEvent, .eventsEnded, .paneTerminalFrame, .paneTerminalClosed, .queueChanged,
              .agentRequestOpened, .agentRequestClosed: nil
         }
     }
