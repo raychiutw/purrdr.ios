@@ -32,6 +32,9 @@ public final class HostServiceInstallModel {
     /// 更新前主機上正在工作的 Agent 數:大於 0 時同意畫面要先告知。
     public private(set) var workingAgents = 0
 
+    /// 沒有注入查詢時的預設:當作沒有 Agent 在工作。
+    public static let noWorkingAgents: @Sendable () async -> Int = { 0 }
+
     @ObservationIgnored private let installer: HostServiceInstaller
     @ObservationIgnored private let minimum: HostServiceVersion
     @ObservationIgnored private let workingAgentCount: @Sendable () async -> Int
@@ -41,7 +44,7 @@ public final class HostServiceInstallModel {
     ///   - workingAgentCount: 更新前查主機上有幾個 Agent 在工作,同意畫面先告知(不延後更新)。
     public init(
         installer: HostServiceInstaller, minimum: HostServiceVersion = HostServiceRequirement.minimumVersion,
-        workingAgentCount: @escaping @Sendable () async -> Int = { 0 }
+        workingAgentCount: @escaping @Sendable () async -> Int = HostServiceInstallModel.noWorkingAgents
     ) {
         self.installer = installer
         self.minimum = minimum

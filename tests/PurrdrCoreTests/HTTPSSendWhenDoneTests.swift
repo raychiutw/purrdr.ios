@@ -9,7 +9,7 @@ struct HTTPSSendWhenDoneTests {
     static let listReply = #"{"type":"queue.list.result","queues":[{"pane_id":"w1:p1","items":[{"item_id":"q1","text":"跑一次全部測試","expected_session":"sess-1"},{"item_id":"q2","text":"再整理 commit","expected_session":"sess-1"}],"paused":"session_changed"},{"pane_id":"w2:p1","items":[]}]}"#
 
     private static func start(
-        _ replies: [String: [String]] = [:], hostServiceVersion: String = "0.7.0", readOnly: Bool = false
+        _ replies: [String: [String]] = [:], hostServiceVersion: String = FakeHostService.currentVersion, readOnly: Bool = false
     ) async throws -> FakeHostService {
         var settings = FakeHostService.Settings(deviceReplies: replies, hostServiceVersion: hostServiceVersion)
         if readOnly { settings.readOnlyTokens = ["token-ok"] }

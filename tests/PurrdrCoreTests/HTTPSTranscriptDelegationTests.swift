@@ -13,7 +13,7 @@ struct HTTPSTranscriptDelegationTests {
     static let located = #"{"type":"transcript.locate.result","path":"\#(path)","size":48213}"#
 
     private static func start(
-        _ replies: [String: String], queued: [String: [String]] = [:], hostServiceVersion: String = "0.7.0"
+        _ replies: [String: String], queued: [String: [String]] = [:], hostServiceVersion: String = FakeHostService.currentVersion
     ) async throws -> FakeHostService {
         try await FakeHostService.start(.init(transcriptReplies: replies, queuedTranscriptReplies: queued, hostServiceVersion: hostServiceVersion))
     }

@@ -140,10 +140,10 @@ struct HTTPSStructureActionsTests {
         #expect(model.member(for: .host(ssh.id)).newChat().canBrowseFolders)
     }
 
-    @Test("「在此新增聊天」與選既有 Workspace:HTTPS 主機服務 0.15.0 起提供;已知更舊的不提供;還不知道版本時先提供;SSH 提供")
+    @Test("「在此新增聊天」與選既有 Workspace:HTTPS 主機服務 0.19.0(最低版本)起提供;已知更舊的不提供;還不知道版本時先提供;SSH 提供")
     func hostsModelNewChatInWorkspaceSupport() async {
         let (store, tokens) = HostServiceUpdateTests.hosts()
-        let connections = await HostServiceUpdateTests.connections(reporting: ["0.14.0", "0.15.0", "0.16.0"])
+        let connections = await HostServiceUpdateTests.connections(reporting: ["0.18.0", "0.19.0", "0.20.0"])
         let model = HostServiceUpdateTests.model(
             latest: nil, store: store, tokens: tokens, connections: connections, dismissals: InMemoryHostServiceUpdateStore())
         model.load()

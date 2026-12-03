@@ -41,7 +41,7 @@ private struct ConversationSearchResults: View {
             Button {
                 onSelect(match.messageID)
                 dismissSearch()
-            } label: {
+            } label: { // listAction:exempt 搜尋結果列自畫文字,不是動作列
                 Text(verbatim: match.snippet)
                     .font(.callout)
                     .lineLimit(3)
@@ -49,6 +49,7 @@ private struct ConversationSearchResults: View {
             }
                 .buttonStyle(.plain)
         }
+            .appScrollTopEdge()
             .accessibilityIdentifier("conversation.searchResults")
             .overlay {
                 if matches.isEmpty {
@@ -68,7 +69,7 @@ struct SearchHighlight: ViewModifier {
         content
             .background {
                 RoundedRectangle(cornerRadius: 12)
-                    .fill(Color.accentColor.opacity(isHighlighted ? 0.18 : 0))
+                    .fill(.softAccentFill(opacity: isHighlighted ? 0.18 : 0))
                     .animation(.easeOut(duration: 0.3), value: isHighlighted)
             }
     }

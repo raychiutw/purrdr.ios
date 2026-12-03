@@ -15,7 +15,7 @@ struct HostServicePushTestTests {
 
     @Test("送出裝置 id 與清理過的電腦名稱,成功就回來")
     func sendsDeviceAndHostName() async throws {
-        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.11.0"))
+        let service = try await FakeHostService.start(.init(hostServiceVersion: FakeHostService.currentVersion))
         defer { Task { await service.stop() } }
 
         try await Self.notifier(service, hostName: "Studio\u{7}Mac").send()
@@ -27,7 +27,7 @@ struct HostServicePushTestTests {
 
     @Test("名稱是空的就不送 host_name")
     func omitsEmptyHostName() async throws {
-        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.11.0"))
+        let service = try await FakeHostService.start(.init(hostServiceVersion: FakeHostService.currentVersion))
         defer { Task { await service.stop() } }
 
         try await Self.notifier(service, hostName: " \n ").send()
@@ -54,7 +54,7 @@ struct HostServicePushTestTests {
             ("apns_failed", .apnsFailed), ("http 502", .failed("http 502")),
         ]
         for (failure, expected) in cases {
-            let service = try await FakeHostService.start(.init(hostServiceVersion: "0.11.0", pushTestFailure: failure, pushTestPaired: failure != nil))
+            let service = try await FakeHostService.start(.init(hostServiceVersion: FakeHostService.currentVersion, pushTestFailure: failure, pushTestPaired: failure != nil))
             defer { Task { await service.stop() } }
             await #expect(throws: expected) {
                 try await Self.notifier(service, hostName: "Mac").send()
@@ -64,7 +64,7 @@ struct HostServicePushTestTests {
 
     @Test("唯讀裝置被拒:readOnlyDevice")
     func readOnlyDeviceIsRejected() async throws {
-        let service = try await FakeHostService.start(.init(readOnlyTokens: ["token-ok"], hostServiceVersion: "0.11.0"))
+        let service = try await FakeHostService.start(.init(readOnlyTokens: ["token-ok"], hostServiceVersion: FakeHostService.currentVersion))
         defer { Task { await service.stop() } }
 
         await #expect(throws: HostServiceError.readOnlyDevice) {

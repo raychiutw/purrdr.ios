@@ -9,7 +9,7 @@ import Testing
 @Suite("HTTPS 主機讀 Pane 畫面")
 struct HTTPSPaneReadTests {
     /// 有 `pane.read` 的主機服務版本。
-    private static let currentVersion = "0.7.0"
+    private static let currentVersion = FakeHostService.currentVersion
     /// 錄自真實 Claude Code 的選擇題畫面(縮短)。
     private static let menuScreen = "Which storage should the cache use?\n\n❯ 1. JSON file\n  2. SQLite\n\nEnter to select · Esc to cancel\n"
 

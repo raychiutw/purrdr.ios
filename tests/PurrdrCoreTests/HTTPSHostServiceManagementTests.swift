@@ -13,7 +13,7 @@ struct HTTPSHostServiceManagementTests {
     private static func service(_ change: @escaping @Sendable (inout FakeHostService.Settings) -> Void = { _ in }) async throws
         -> FakeHostService
     {
-        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.7.0"))
+        let service = try await FakeHostService.start(.init(hostServiceVersion: FakeHostService.currentVersion))
         service.update(change)
         return service
     }
