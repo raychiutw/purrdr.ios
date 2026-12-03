@@ -93,6 +93,21 @@ final class RealHostService: @unchecked Sendable {
             to: folder.appendingPathComponent("\(Self.claudeSession).jsonl"), atomically: true, encoding: .utf8)
     }
 
+    /// 對話紀錄檔(`writeClaudeTranscript` 寫的那份)。
+    var claudeTranscriptURL: URL {
+        root.appendingPathComponent("home/.claude/projects/\(Self.claudeProjectFolder)/\(Self.claudeSession).jsonl")
+    }
+
+    /// 在對話紀錄檔尾附加完整的行(模擬 Agent 繼續寫)。
+    func appendClaudeTranscript(lines: [String]) throws {
+        let handle = try FileHandle(forWritingTo: claudeTranscriptURL)
+        defer { try? handle.close() }
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data((lines.joined(separator: "
+") + "
+").utf8))
+    }
+
     private func startFakeHerdr() async throws {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
