@@ -65,4 +65,6 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case claudeHooks
     /// Codex 啟動器 `codex_launcher.status`／`install`／`remove`(raychiutw/purrdr.host#147;以 `welcome.features` 的 `codex_launcher` 判斷)。
     case codexLauncher
+    /// 聊天通道 `conversation.*` 與 `transcript.workflow_run`(raychiutw/purrdr.host#158、#162,ADR-0024;以 `welcome.features` 的 `conversation_channel` 判斷)。
+    case conversationChannel
 }

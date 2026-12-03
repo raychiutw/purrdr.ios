@@ -123,6 +123,54 @@ struct RealHostServiceEndToEndTests {
         }
     }
 
+    // MARK: - 聊天通道(ADR-0024)
+
+    private static func transcriptPath(_ connection: HTTPSHostConnection) async throws -> String {
+        let location = TranscriptLocation(locator: .claude, reference: .id(RealHostService.claudeSession), cwd: "/Users/demo/Projects/garden-journal")
+        return try await connection.locateTranscript(location).path
+    }
+
+    @Test("聊天通道:開啟給已解析的快照與游標,送字後 Agent 寫入的新訊息以增量推送", .enabled(if: RealHostService.isAvailable))
+    func conversationSnapshotThenIncrement() async throws {
+        try await Self.withPairedHost { host, connection in
+            let path = try await Self.transcriptPath(connection)
+            let stream = try await connection.openConversation(path: path, limit: 50, maxBytes: nil, cursor: nil)
+            #expect(stream.page.reset)
+            #expect(stream.page.messages.count == 2)
+            #expect(stream.page.messages.first?.contains("整理植物照片") == true)
+            #expect(stream.page.cursor != nil)
+            #expect(stream.page.olderCursor == nil)
+
+            try await connection.sendText(paneID: Self.paneID, text: "繼續 e2e", expecting: .none)
+            try host.appendClaudeTranscript(lines: [
+                #"{"type":"user","message":{"role":"user","content":"繼續 e2e"},"uuid":"u2","timestamp":"2026-12-02T01:00:05.000Z"}"#,
+            ])
+
+            var updates = stream.updates.makeAsyncIterator()
+            let update = try #require(try await updates.next())
+            #expect(!update.page.reset)
+            #expect(update.page.messages.contains { $0.contains("繼續 e2e") })
+            await connection.closeConversation(streamID: stream.streamID)
+        }
+    }
+
+    @Test("聊天通道:往前翻頁拿到較早的訊息,到最前面時沒有 older_cursor", .enabled(if: RealHostService.isAvailable))
+    func conversationPagesBackwards() async throws {
+        try await Self.withPairedHost { _, connection in
+            let path = try await Self.transcriptPath(connection)
+            let stream = try await connection.openConversation(path: path, limit: 1, maxBytes: nil, cursor: nil)
+            #expect(stream.page.messages.count == 1)
+            let olderCursor = try #require(stream.page.olderCursor)
+
+            let older = try await connection.readOlderConversation(path: path, cursor: olderCursor, limit: 1, maxBytes: nil)
+
+            #expect(!older.reset)
+            #expect(older.messages.first?.contains("整理植物照片") == true)
+            #expect(older.olderCursor == nil)
+            await connection.closeConversation(streamID: stream.streamID)
+        }
+    }
+
     // MARK: - 終端機
 
     @Test("終端機:第一個 frame 是整張畫面，輸入回聲，release 結束", .enabled(if: RealHostService.isAvailable))
