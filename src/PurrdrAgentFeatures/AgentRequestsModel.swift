@@ -145,6 +145,8 @@ public final class AgentRequestsModel {
         } catch AgentRequestError.gone {
             board.apply(.closed(id: card.id, outcome: .gone))
             return .ended
+        } catch AgentRequestError.terminalOnly {
+            return .terminalOnly
         } catch HostServiceError.readOnlyDevice {
             isReadOnly = true
             return .failed
@@ -196,6 +198,8 @@ public final class AgentRequestsModel {
             board.apply(.closed(id: requestID, outcome: .gone))
             pruneDrafts()
             return .ended
+        } catch AgentRequestError.terminalOnly {
+            return .terminalOnly
         } catch HostServiceError.readOnlyDevice {
             isReadOnly = true
             return .failed

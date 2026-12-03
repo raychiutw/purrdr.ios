@@ -77,6 +77,7 @@ extension HTTPSHostConnection: AgentRequestHosting {
             return
         case .errorMessage(let message):
             if message.code == .agentRequestUnknown { throw AgentRequestError.gone }
+            if message.code == .agentRequestTerminalOnly { throw AgentRequestError.terminalOnly }
             throw Self.error(for: message)
         default:
             throw HostServiceError.unexpectedResponse
@@ -98,6 +99,7 @@ extension HTTPSHostConnection: AgentRequestHosting {
             return result
         case .errorMessage(let message):
             if message.code == .agentRequestUnknown { throw AgentRequestError.gone }
+            if message.code == .agentRequestTerminalOnly { throw AgentRequestError.terminalOnly }
             throw Self.error(for: message)
         default:
             throw HostServiceError.unexpectedResponse

@@ -82,6 +82,7 @@ struct PermissionApprovalCard: View {
     let model: AgentRequestsModel
     let card: AgentRequestCard
     @State private var sendingChoice: PermissionChoice?
+    @State private var isTerminalOnly = false
 
     var body: some View {
         if let permission = card.request.permission {
@@ -128,6 +129,9 @@ struct PermissionApprovalCard: View {
             EmptyView()
         case .canAnswer:
             VStack(spacing: NeedsYouCard.optionSpacing) {
+                if isTerminalOnly {
+                    AgentRequestNote(text: String(localized: "Answer this in the terminal."), identifier: "approval.terminalOnly")
+                }
                 row(String(localized: "Allow Once"), choice: .allowOnce, identifier: "approval.allowOnce")
                 row(String(localized: "Deny"), choice: .deny, identifier: "approval.deny")
                 ForEach(permission.options, id: \.index) { option in
@@ -141,7 +145,7 @@ struct PermissionApprovalCard: View {
         AgentRequestActionRow(title: title, isSending: sendingChoice == choice, isDisabled: sendingChoice != nil, identifier: identifier) {
             Task {
                 sendingChoice = choice
-                _ = await model.answer(choice, forPane: card.request.paneId)
+                isTerminalOnly = await model.answer(choice, forPane: card.request.paneId) == .terminalOnly
                 sendingChoice = nil
             }
         }

@@ -90,7 +90,11 @@ public final class QuestionCardModel {
         failure = nil
         let outcome = await requests.answerQuestion(action, answers: answers, note: note, forRequest: requestID)
         isSending = false
-        if outcome == .failed { failure = .sendFailed }
+        switch outcome {
+        case .failed: failure = .sendFailed
+        case .terminalOnly: failure = .terminalOnly
+        default: break
+        }
     }
 
     private func persist() {
