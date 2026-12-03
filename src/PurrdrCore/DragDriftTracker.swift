@@ -19,9 +19,9 @@ public struct DragDriftTracker: Sendable, Equatable {
 
     public init() {}
 
-    /// 是否該取樣:暫存樁(紅燈階段),尚未看手勢狀態。
+    /// 是否該取樣:要有觸控且拖曳手勢已辨識;新觸控剛開始時手指位移仍是上一次的殘值。
     public static func shouldSample(isTracking: Bool, isGestureActive: Bool) -> Bool {
-        isTracking
+        isTracking && isGestureActive
     }
 
     /// 拖曳中的一次取樣:錨列在畫面上的 y 與手指從按下起的位移。拉過頭(回彈)時列不跟手指等速,只清基準。
