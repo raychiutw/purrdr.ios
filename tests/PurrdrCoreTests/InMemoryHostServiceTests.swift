@@ -56,4 +56,108 @@ struct InMemoryHostServiceTests {
             try await Self.connection(over: service).sendKeys(paneID: "w1:p1", keys: ["enter"], expecting: SendExpectation(session: "s1"))
         }
     }
+
+    // MARK: - 停住、注入失敗、依操作記錄、舊版主機服務
+
+    private static let paneReadHandler: InMemoryHostService.Handler = { message in
+        guard case .paneRead(let request) = message else { return [] }
+        return [.paneReadResult(.init(requestId: request.requestId, text: "ok", screen: "ok", truncated: false))]
+    }
+
+    private static func waitUntil(_ condition: @Sendable () -> Bool) async throws {
+        let deadline = ContinuousClock.now + asyncWaitLimit
+        while !condition() {
+            guard ContinuousClock.now < deadline else { Issue.record("等不到條件成立"); return }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+    }
+
+    @Test("hold:該操作的請求被停住不回應,releaseHeld 後才回到呼叫端")
+    func heldRequestCompletesOnlyAfterRelease() async throws {
+        let service = InMemoryHostService(handler: Self.paneReadHandler)
+        let connection = Self.connection(over: service)
+        service.hold("pane.read")
+
+        let reading = Task { try await connection.readPaneScreen(paneID: "w1:p1", lines: 5, format: .text) }
+        try await Self.waitUntil { service.heldCount == 1 }
+        #expect(service.requests(of: "pane.read").count == 1)
+
+        service.releaseHeld()
+        let screen = try await reading.value
+
+        #expect(screen == "ok")
+        #expect(service.heldCount == 0)
+    }
+
+    @Test("hold 只擋下一個該操作的請求,其他操作與之後的請求照常回應")
+    func holdAppliesOnlyToNextRequestOfThatOperation() async throws {
+        let service = InMemoryHostService { message in
+            switch message {
+            case .paneRead(let request):
+                return [.paneReadResult(.init(requestId: request.requestId, text: "ok", screen: "ok", truncated: false))]
+            case .paneSendKeys(let request):
+                return [.paneSendKeysResult(.init(requestId: request.requestId))]
+            default: return []
+            }
+        }
+        let connection = Self.connection(over: service)
+        service.hold("pane.read")
+
+        try await connection.sendKeys(paneID: "w1:p1", keys: ["enter"], expecting: SendExpectation(session: "s1"))
+        #expect(service.heldCount == 0)
+
+        let held = Task { try await connection.readPaneScreen(paneID: "w1:p1", lines: 5, format: .text) }
+        try await Self.waitUntil { service.heldCount == 1 }
+        service.releaseHeld()
+        _ = try await held.value
+
+        let second = try await connection.readPaneScreen(paneID: "w1:p1", lines: 5, format: .text)
+        #expect(second == "ok")
+        #expect(service.heldCount == 0)
+    }
+
+    @Test("fail:該操作的下一個請求回指定錯誤,之後恢復正常")
+    func injectedFailureHitsOnlyTheNextRequest() async throws {
+        let service = InMemoryHostService(handler: Self.paneReadHandler)
+        let connection = Self.connection(over: service)
+        service.fail("pane.read", code: .paneChanged)
+
+        await #expect(throws: HostServiceError.paneChanged) {
+            _ = try await connection.readPaneScreen(paneID: "w1:p1", lines: 5, format: .text)
+        }
+        let recovered = try await connection.readPaneScreen(paneID: "w1:p1", lines: 5, format: .text)
+
+        #expect(recovered == "ok")
+        #expect(service.requests(of: "pane.read").count == 2)
+    }
+
+    @Test("requests(of:) 依操作名稱篩選,保留送出順序;握手不算")
+    func requestsAreRecordedPerOperation() async throws {
+        let service = InMemoryHostService(handler: Self.paneReadHandler)
+        let connection = Self.connection(over: service)
+
+        _ = try await connection.readPaneScreen(paneID: "w1:p1", lines: 5, format: .text)
+        _ = try await connection.readPaneScreen(paneID: "w1:p2", lines: 7, format: .text)
+
+        let reads = service.requests(of: "pane.read")
+        guard reads.count == 2 else { Issue.record("pane.read 請求數:\(reads.count)"); return }
+        #expect(service.requests(of: "pane.send_keys").isEmpty)
+        #expect(service.requests(of: "hello").isEmpty)
+        if case .paneRead(let first) = reads[0], case .paneRead(let second) = reads[1] {
+            #expect(first.paneId == "w1:p1")
+            #expect(second.paneId == "w1:p2")
+        } else {
+            Issue.record("請求型別不是 pane.read")
+        }
+    }
+
+    @Test("舊版主機服務:握手回報低於門檻的版本,連線仍成功")
+    func outdatedHostServiceReportsVersionBelowRequirement() async throws {
+        let service = InMemoryHostService(hostServiceVersion: InMemoryHostService.outdatedHostServiceVersion)
+
+        let version = try await Self.connection(over: service).hostServiceVersion()
+
+        #expect(version == InMemoryHostService.outdatedHostServiceVersion)
+        #expect(!HostServiceRequirement.isSatisfied(by: version))
+    }
 }

@@ -50,6 +50,24 @@ public final class InMemoryHostService: HostServiceTransport {
         received.filter { if case .hello = $0 { false } else { true } }
     }
 
+    /// 低於主機服務最低需求的版本(HTTPS 握手一定帶版本,「沒有版本」最貼近的情況就是太舊)。
+    public static let outdatedHostServiceVersion = "0.18.0"
+
+    /// 這個操作(wire 的 `type`,如 `pane.read`)收到的請求,依送出順序。
+    public func requests(of operation: String) -> [HostServiceProtocol.ClientMessage] { [] }
+
+    /// 下一個 `operation` 請求先不回應,等 `releaseHeld()`。
+    public func hold(_ operation: String) {}
+
+    /// 正被擋著、還沒回應的請求數。
+    public var heldCount: Int { 0 }
+
+    /// 回應所有被擋著的請求。
+    public func releaseHeld() {}
+
+    /// 下一個 `operation` 請求回 `code` 錯誤(之後恢復正常)。
+    public func fail(_ operation: String, code: HostServiceProtocol.ErrorCode, message: String = "injected") {}
+
     /// 已開啟的連線數。
     public var openCount: Int { state.withLock { $0.openCount } }
 
