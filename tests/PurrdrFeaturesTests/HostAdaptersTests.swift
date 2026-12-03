@@ -70,7 +70,7 @@ struct HostAdaptersTests {
         #expect(ssh.hostTheme.value is HostServiceTheme)
     }
 
-    @Test("成員:HTTPS 主機的設定頁只有主題(經主機服務,#757),沒有 You should know、Codex 啟動器;聊天沒有註記;SSH 都有(#730)")
+    @Test("成員:HTTPS 主機的設定頁有主題與 Codex 啟動器(經主機服務,#757、#796),沒有 You should know;聊天沒有註記;SSH 都有(#730)")
     func memberHidesMachineSettingsOverHTTPS() {
         func member(_ host: HostConfiguration, _ caps: HostCapabilities) -> HostMember {
             var environment = HostMemberEnvironment.inert
@@ -86,7 +86,7 @@ struct HostAdaptersTests {
         #expect(httpsSettings != nil, "用量擷取仍在設定頁")
         #expect(httpsSettings?.hostTheme != nil, "主機主題經主機服務,HTTPS 也有")
         #expect(httpsSettings?.youShouldKnow == nil)
-        #expect(httpsSettings?.codexLauncher == nil)
+        #expect(httpsSettings?.codexLauncher != nil, "Codex 啟動器經主機服務,HTTPS 也有")
         #expect(!https.offersMachineSettings)
         #expect(https.conversation(ChatRoute(host: .host(Self.httpsHost.id), paneID: "w1:p1"), sessionID: nil).youShouldKnow == nil)
 
