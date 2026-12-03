@@ -16,6 +16,11 @@ public actor RoutingHost: HostChannel {
     /// 聊天通道(`ShellConversationConnection`)讀過的預覽,每次一個 key 清單,依讀取順序。
     public private(set) var previewReads: [[String]] = []
 
+    /// 對話紀錄定位(測試替身在家目錄找檔案,算一次「主機指令」以便斷言定位次數)。
+    public func noteLocate() {
+        shellCommands.append("locate")
+    }
+
     public func notePreviewRead(keys: [String]) {
         previewReads.append(keys)
     }

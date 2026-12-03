@@ -3,7 +3,7 @@ import Foundation
 /// Claude Code 對話紀錄的位置規則(行為規格 §4.1)。
 ///
 /// 路徑是 `<設定目錄>/projects/<cwd 轉成的資料夾名>/<session id>.jsonl`;設定目錄在主機上由
-/// `${CLAUDE_CONFIG_DIR:-$HOME/.claude}` 決定(`TranscriptCommand.locate`)。
+/// `${CLAUDE_CONFIG_DIR:-$HOME/.claude}` 決定(主機服務定位對話紀錄)。
 public enum ClaudeTranscript {
     /// Claude Code 2.1.280 起的資料夾名規則(R-I11):每個不是 `[A-Za-z0-9]` 的 UTF-16 code unit 換成 `-`
     /// (emoji 是兩個 unit,所以是 `--`);結果超過 200 字時取前 200 字,加 `-` 與原 cwd 的 Java `hashCode`

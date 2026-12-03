@@ -177,14 +177,13 @@ struct TypedHostConnectionTests {
         }
     }
 
-    @Test("定位對話紀錄:不安全的位置不送出(兩種連線方式一致)")
+    @Test("定位對話紀錄:不安全的位置不送出")
     func unsafeLocationIsRejected() async throws {
         let unsafe = TranscriptLocation(locator: .claude, reference: .id("../etc"), cwd: Self.cwd)
         let service = try await FakeHostService.start(.init())
         defer { Task { await service.stop() } }
 
         await #expect(throws: TranscriptReadError.invalidReference) { _ = try await Self.connection(to: service).locateTranscript(unsafe) }
-        await #expect(throws: TranscriptReadError.invalidReference) { _ = try await SSHHostConnection(channel: FakeHost()).locateTranscript(unsafe) }
     }
 
     // MARK: - FakeHostConnection

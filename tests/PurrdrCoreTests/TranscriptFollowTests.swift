@@ -20,38 +20,6 @@ struct TranscriptFollowTests {
         TranscriptFollowPace(interval: .seconds(2), sleep: RecordingSleeper().sleep)
     }
 
-    // MARK: - SSH(內部輪詢)
-
-    @Test("SSH:有新增的完整行送 appended,範圍從游標接著")
-    func sshSendsAppendedLines() async throws {
-        let host = try LocalShellHost.temporary()
-        let path = try host.write(Self.line(Self.firstLine), to: Self.relativePath).path(percentEncoded: false)
-        let pace = Self.manualPace()
-        var events = await SSHHostConnection(channel: host).followTranscript(path: path, from: 8, pace: pace).makeAsyncIterator()
-
-        try host.append(Self.line(Self.secondLine), to: Self.relativePath)
-        pace.wake()
-        let event = try await events.next()
-
-        #expect(event == .appended(TranscriptChunk(start: 8, end: 16, lines: [Self.secondLine])))
-    }
-
-    @Test("SSH:檔案被換成較短的新檔時送 replaced(新檔大小),追蹤結束")
-    func sshSendsReplacedWhenFileShrinks() async throws {
-        let host = try LocalShellHost.temporary()
-        let path = try host.write(Self.line(Self.firstLine) + Self.line(Self.secondLine), to: Self.relativePath).path(percentEncoded: false)
-        let pace = Self.manualPace()
-        var events = await SSHHostConnection(channel: host).followTranscript(path: path, from: 16, pace: pace).makeAsyncIterator()
-
-        _ = try host.write(Self.line("{}"), to: Self.relativePath)
-        pace.wake()
-        let event = try await events.next()
-        let afterReplaced = try await events.next()
-
-        #expect(event == .replaced(size: 3))
-        #expect(afterReplaced == nil)
-    }
-
     // MARK: - HTTPS(主機服務推送)
 
     static let httpsPath = "/Users/demo/\(relativePath)"
