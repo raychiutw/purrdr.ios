@@ -107,21 +107,21 @@ struct TypedCallerMigration2Tests {
         HTTPSHostConnection(address: service.address, deviceToken: { "token-ok" }, appVersion: "9.9.9")
     }
 
-    @Test("HTTPS 沒有的操作(整合清單、在場回報、等待、就緒狀態)直接丟 unsupported,不送出")
+    @Test("HTTPS 沒有的操作(整合清單、等待、就緒狀態)直接丟 unsupported,不送出;在場回報是 pane.report_presence(主機沒宣告時要求更新)")
     func httpsUnsupportedOperations() async throws {
         let service = try await FakeHostService.start(.init(hostServiceVersion: "0.15.0"))
         defer { Task { await service.stop() } }
         let connection = Self.connection(to: service)
 
         await #expect(throws: HostServiceError.unsupported("integration.list")) { _ = try await connection.listIntegrations() }
-        await #expect(throws: HostServiceError.unsupported("pane.report_metadata")) {
+        await #expect(throws: HostServiceError.hostServiceUpdateRequired(.panePresence, installedVersion: "0.15.0")) {
             try await connection.reportPresence(paneID: "w1:p1", model: nil, seq: 1)
         }
         await #expect(throws: HostServiceError.unsupported("agent.get")) { _ = try await connection.agentLaunchState(target: "w1:p1") }
         await #expect(throws: HostServiceError.unsupported("agent.wait")) {
             _ = try await connection.waitForAgent(target: "w1:p1", until: [.idle], timeout: .seconds(1))
         }
-        #expect(!service.log.messages.contains { $0.contains("integration.list") || $0.contains("agent.get") })
+        #expect(!service.log.messages.contains { $0.contains("integration.list") || $0.contains("agent.get") || $0.contains("report_presence") })
     }
 
     @Test("HTTPS 事件訂閱:直接送出 HerdrEvent(先 subscriptionStarted,再主機推的事件),不經 herdr 事件行")

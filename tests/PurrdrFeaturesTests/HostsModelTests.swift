@@ -15,9 +15,8 @@ struct HostsModelTests {
 
     @Test("Demo 模式中選 Demo 主機，Agent 列表讀 Demo 的資料")
     func noHostsUsesDemo() async {
-        let demo = FakeHost()
-        await demo.expect(HerdrCommand.bridge(), reply: .recorded("session.snapshot.ndjson"))
-        let model = HostsModel(store: MemoryHostStore(), demoChannel: demo, makeChannel: ChannelFactory().make)
+        let service = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")])
+        let model = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), demoHostService: service, makeChannel: ChannelFactory().make)
 
         model.load()
         model.enterDemoMode()
@@ -25,7 +24,6 @@ struct HostsModelTests {
 
         #expect(model.selection == .demo)
         #expect(model.agentList.list(for: model.selection)?.phase == .loaded)
-        #expect(await demo.unmetExpectations.isEmpty)
     }
 
     @Test("有已存的主機時，Agent 列表經那台主機的主機服務(SSH 橋接,#754)讀;通道帶 pin")
@@ -286,18 +284,17 @@ struct HostsModelTests {
     @Test("Demo 也演出多主機(#34):沒有已存主機時，列表合併 Demo 與示範主機(含一台連不上);主機清單沒有它們;新增主機後消失")
     func demoShowsCompanionHosts() async throws {
         let store = MemoryHostStore()
-        let demo = FakeHost()
-        await demo.expect(HerdrCommand.bridge(), reply: .recorded("session.snapshot.ndjson"))
-        let studio = FakeHost()
-        await studio.expect(HerdrCommand.bridge(), reply: .recorded("session.snapshot.ndjson"))
+        let snapshot = Fixtures.data("session.snapshot.ndjson")
+        let demoService = await InMemoryHostService.serving(recordedSnapshots: [snapshot])
+        let studioService = await InMemoryHostService.serving(recordedSnapshots: [snapshot])
         let buildBox = FakeHost()
         await buildBox.failConnection(with: SSHConnectionError.timedOut)
         let companions = [
-            DemoCompanionHost(id: UUID(), name: "Studio Mac", icon: .macMini, channel: studio),
-            DemoCompanionHost(id: UUID(), name: "Build Box", icon: .rack, channel: buildBox),
+            DemoCompanionHost(id: UUID(), name: "Studio Mac", icon: .macMini, channel: FakeHost(), hostService: studioService),
+            DemoCompanionHost(id: UUID(), name: "Build Box", icon: .rack, channel: buildBox, hostService: InMemoryHostService.unreachable()),
         ]
         let model = HostsModel(
-            store: store, demoChannel: demo, demoCompanions: companions, makeChannel: ChannelFactory(FakeHost()).make)
+            store: store, demoChannel: FakeHost(), demoCompanions: companions, demoHostService: demoService, makeChannel: ChannelFactory(FakeHost()).make)
 
         model.load()
         model.enterDemoMode()

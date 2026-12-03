@@ -445,8 +445,8 @@ struct NewChatLaunchTests {
         // 同資料夾(以解析後的絕對路徑比較):不再建立 workspace。
         await host.expect(Self.bridge, reply: Self.error("agent.start", code: "agent_start_failed"))
         await #expect(throws: HerdrError.self) { try await launcher.start(NewChatRequest(folder: "~/ledger", agent: .claude)) }
-        #expect(await host.executions.count == 4)
-        #expect(await host.executions[3].stdinText.contains(#""pane_id":"w4:p1""#))
+        #expect(await host.executions.count == 3)
+        #expect(await host.executions[2].stdinText.contains(#""pane_id":"w4:p1""#))
 
         // 換資料夾：先關掉 w4,再建立新的。
         await host.expect(Self.bridge, reply: FakeReply(stdout: Data(#"{"id":"purrdr:workspace.close","result":{"type":"ok"}}"#.utf8) + [0x0A], trigger: .afterStdinLine))
@@ -456,8 +456,9 @@ struct NewChatLaunchTests {
 
         #expect(created == NewChatStarted(workspace: CreatedWorkspace(workspaceID: "w5", rootPaneID: "w5:p1"), sentMessage: false))
         let executions = await host.executions
-        #expect(executions[5].stdinText == #"{"id":"purrdr:workspace.close","method":"workspace.close","params":{"workspace_id":"w4"}}"# + "\n")
-        #expect(executions[6].stdinText == Self.createLine(cwd: "/Users/demo/notes"))
+        try #require(executions.count == 6)
+        #expect(executions[3].stdinText == #"{"id":"purrdr:workspace.close","method":"workspace.close","params":{"workspace_id":"w4"}}"# + "\n")
+        #expect(executions[4].stdinText == Self.createLine(cwd: "/Users/demo/notes"))
     }
 
     @Test("agent 名稱:NFKD 去掉組合符號、小寫、非英數變 -、最長 32 字(herdr 的規則);空的用 chat")

@@ -26,7 +26,9 @@ struct PanePresenceTests {
     @Test("主機沒宣告 pane_presence:不送、要求更新主機服務")
     func skipsWhenUnsupported() async throws {
         let (connection, service) = Self.make(features: [])
-        await #expect(throws: HostServiceError.self) { try await connection.reportPresence(paneID: "w1:p1", model: nil, seq: 1) }
+        await #expect(throws: HostServiceError.hostServiceUpdateRequired(.panePresence, installedVersion: InMemoryHostService.currentHostServiceVersion)) {
+            try await connection.reportPresence(paneID: "w1:p1", model: nil, seq: 1)
+        }
         #expect(service.requests(of: "pane.report_presence").isEmpty)
     }
 

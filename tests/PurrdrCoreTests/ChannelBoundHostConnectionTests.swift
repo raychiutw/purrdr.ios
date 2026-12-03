@@ -158,7 +158,7 @@ struct ChannelBoundHostConnectionTests {
             _ = try await routed.readSnapshot()
             Issue.record("應該失敗")
         } catch {
-            #expect(error is HostServiceError)
+            #expect(error as? HostServiceBridgeError == .notInstalled, "主機上沒有主機服務:說明要安裝,不改走別的路")
         }
         await routed.disconnect()
         await channel.disconnect()
