@@ -3,7 +3,7 @@ import PurrdrCore
 
 /// Windows 主機的主機通道(#26):包住真正的通道，把 app 送出的 POSIX 指令換成 PowerShell 方言。
 ///
-/// 呼叫端(`HerdrClient`、`TranscriptReader`、`SSHHostUploader`…)照常送 POSIX 指令，不知道主機是 Windows;
+/// 呼叫端(主機檔案、slash 清單、唯讀 git…)照常送 POSIX 指令，不知道主機是 Windows;
 /// 換方言集中在這一層(`WindowsCommand`)。認不得的指令丟 `WindowsCommandError.unsupported`,不會把 POSIX
 /// 腳本送到 Windows 上執行。
 ///

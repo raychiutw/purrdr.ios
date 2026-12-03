@@ -2,7 +2,7 @@ import Foundation
 
 /// 上傳到主機(#286):把 bytes 放到主機的 Purrdr 上傳資料夾，回傳主機上的絕對路徑。圖片與一般檔案共用。
 ///
-/// SSH 實作是 `PurrdrSSH.SSHHostUploader`(exec 的 stdin,ADR-0003);HTTPS 實作走主機服務的分塊上傳。
+/// 實作只有主機服務的分塊上傳(`file.upload.*`;SSH 主機經橋接,#783)。
 public protocol HostUploading: Sendable {
     func upload(_ data: Data, named name: HostUploadName) async throws -> String
     /// 分塊讀取來源上傳(影片這類大檔不整支放進記憶體),`progress` 是 0…1。被取消時丟 `CancellationError`,主機上不留這個檔案(SSH);

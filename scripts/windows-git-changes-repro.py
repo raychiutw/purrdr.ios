@@ -1,6 +1,6 @@
 """變更頁唯讀 git(#310)的 Windows 版(`WindowsScripts.gitChanges`)經真 PowerShell 的回歸檢查。
 
-腳本從 Swift 原始碼抽出(共用 `windows-upload-repro.py` 的抽取函式):stub 照 `WindowsCommand.viaStdin`,腳本本體照
+腳本從 Swift 原始碼抽出(共用 `windows-stub-repro.py` 的抽取函式):stub 照 `WindowsCommand.viaStdin`,腳本本體照
 `WindowsScripts.hostFiles(WindowsScripts.gitChanges, arguments:)`。對照組是 POSIX 腳本(`GitChangesCommand.script`,去掉時限包裝),
 在同一台主機的 Git Bash 對同一個 repo 跑:兩邊的 stdout bytes 與 exit code 必須完全相同(app 的解析器只吃這個格式)。
 測試 repo 一律建在暫存資料夾,跑完刪掉。
@@ -22,7 +22,7 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-_spec = importlib.util.spec_from_file_location("upload_repro", os.path.join(HERE, "windows-upload-repro.py"))
+_spec = importlib.util.spec_from_file_location("stub_repro", os.path.join(HERE, "windows-stub-repro.py"))
 repro = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(repro)
 

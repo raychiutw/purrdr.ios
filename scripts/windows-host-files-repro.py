@@ -1,6 +1,6 @@
 """Windows 主機檔案長駐讀取(#203)經真正 sshd 的回歸檢查與流量量測。
 
-腳本從 Swift 原始碼抽出(共用 `windows-upload-repro.py` 的抽取函式):stub 照 `WindowsCommand.viaStdin`,長駐讀取照
+腳本從 Swift 原始碼抽出(共用 `windows-stub-repro.py` 的抽取函式):stub 照 `WindowsCommand.viaStdin`,長駐讀取照
 `WindowsScripts.hostFiles(WindowsScripts.hostFileFollow, …)`,對照組(一次性條件式讀取)照 `hostFileReadIfChanged`。
 stdin 送完腳本與結束標記後不送 EOF,接著一行一個請求「路徑 已知版本 …」,回應以 `end` 行結束(內容照宣告長度跳過)。
 家目錄 `%USERPROFILE%` 在腳本開頭指到暫存資料夾，不讀寫真正的家目錄。
@@ -29,7 +29,7 @@ import threading
 import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-_spec = importlib.util.spec_from_file_location("upload_repro", os.path.join(HERE, "windows-upload-repro.py"))
+_spec = importlib.util.spec_from_file_location("stub_repro", os.path.join(HERE, "windows-stub-repro.py"))
 repro = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(repro)
 

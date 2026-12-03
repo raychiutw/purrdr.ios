@@ -35,7 +35,7 @@ struct WindowsHostChannelTests {
         #expect(PowerShell.script(inEncodedCommand: PowerShell.encodedCommand("exit 0")) == "exit 0")
     }
 
-    @Test("stdin stub 沒讀到結束標記就 EOF:以 `stdinTruncatedExit`(74)結束，且在執行腳本(iex)之前(真主機行為由 windows-upload-repro.py 守住)")
+    @Test("stdin stub 沒讀到結束標記就 EOF:以 `stdinTruncatedExit`(74)結束，且在執行腳本(iex)之前(真主機行為由 windows-stub-repro.py 守住)")
     func stdinStubExitsOnTruncatedInput() throws {
         let script = try #require(PowerShell.script(inEncodedCommand: WindowsCommand.stdinStub))
         #expect(WindowsCommand.stdinTruncatedExit == 74)
