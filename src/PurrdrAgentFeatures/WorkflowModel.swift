@@ -5,14 +5,16 @@ import PurrdrCore
 /// 一個 workflow run 的進度(行為規格 F10「Workflow 卡/畫面」、R-W03)。卡片與畫面共用同一個實例
 /// (`ConversationModel.workflowModel(for:)`),所以每個 run 同時只有一個讀取在途。
 ///
-/// - run 檔只在結束時寫入，所以執行中讀 journal;以 checksum 比對，沒變不傳內容。
-/// - 讀到寫一半的 run 檔：保留上次成功的解析**與舊 checksum**(下次會再讀)。
+/// - 解析由主機服務做(`transcript.workflow_run`);以 checksum 比對，沒變不傳內容。
+/// - 主機認不得(例如寫一半的 run 檔)：已有解析就保留上次成功的解析**與舊 checksum**(下次會再讀)，否則留下原文給畫面展開。
 /// - 結束條件:run 檔狀態不是執行中;或對話紀錄說結束 → 再讀一次就停止;或仍說執行中但 30 分鐘沒變化 →
 ///   停止追蹤並標示「不再追蹤」。
 @MainActor
 @Observable
 public final class WorkflowModel {
     public private(set) var run: WorkflowRun?
+    /// 主機認不得時的檔案原文(還沒有任何解析時才有)。
+    public private(set) var rawContent: String?
     /// 還在追蹤(會繼續輪詢)。
     public private(set) var isTracking = true
     /// 因為 30 分鐘沒變化而停止追蹤(畫面標示「不再追蹤 · 重新載入可再檢查」)。
@@ -66,17 +68,17 @@ public final class WorkflowModel {
             switch try await transcripts.readWorkflow(sessionFolder: sessionFolder, runID: runID, knownChecksum: checksum) {
             case .unchanged:
                 break
-            case .run(let newChecksum, let data):
-                // 寫一半的 JSON:保留上次的解析與舊 checksum,下次會再讀。
-                if let parsed = WorkflowRun.parse(runFile: data) {
-                    run = parsed
+            case .run(let newChecksum, let parsed):
+                run = parsed
+                rawContent = nil
+                checksum = newChecksum
+                lastChange = now
+            case .unrecognized(let newChecksum, let content):
+                if run == nil {
+                    rawContent = content
                     checksum = newChecksum
                     lastChange = now
                 }
-            case .journal(let newChecksum, let lines):
-                run = WorkflowRun.parse(journal: lines)
-                checksum = newChecksum
-                lastChange = now
             }
         } catch HostServiceError.hostServiceUpdateRequired(let feature, let installedVersion) {
             unavailableReason = HostErrorText.hostServiceMessage(.hostServiceUpdateRequired(feature, installedVersion: installedVersion))

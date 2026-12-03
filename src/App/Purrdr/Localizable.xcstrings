@@ -8482,6 +8482,17 @@
         }
       }
     },
+    "Raw Workflow Data" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Workflow 原文"
+          }
+        }
+      }
+    },
     "No longer tracking · Reload to check again" : {
       "extractionState" : "manual",
       "localizations" : {
