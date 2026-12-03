@@ -160,4 +160,33 @@ struct InMemoryHostServiceTests {
         #expect(version == InMemoryHostService.outdatedHostServiceVersion)
         #expect(!HostServiceRequirement.isSatisfied(by: version))
     }
+
+    @Test("fail 帶 herdr 原碼:呼叫端收到 HerdrError.herdr(原碼與訊息)")
+    func injectedHerdrErrorKeepsHerdrCode() async throws {
+        let service = InMemoryHostService()
+        service.fail("pane.send_keys", code: .herdrError, message: "拒絕", herdrCode: "nope")
+
+        await #expect(throws: HerdrError.herdr(code: "nope", message: "拒絕")) {
+            try await Self.connection(over: service).sendKeys(paneID: "w1:p1", keys: ["enter"], expecting: SendExpectation(session: "s1"))
+        }
+    }
+
+    @Test("setOpenFailure:連不上主機時操作丟出該錯,恢復後可連")
+    func openFailureCanBeToggled() async throws {
+        let service = InMemoryHostService()
+        service.setOpenFailure(HostServiceError.unreachable)
+
+        await #expect(throws: HostServiceError.unreachable) { try await Self.connection(over: service).hostServiceVersion() }
+
+        service.setOpenFailure(nil)
+        let version = try await Self.connection(over: service).hostServiceVersion()
+        #expect(version == InMemoryHostService.currentHostServiceVersion)
+    }
+
+    @Test("unreachable:每個請求立刻失敗,不等逾時")
+    func unreachableFailsImmediately() async {
+        let connection = Self.connection(over: InMemoryHostService.unreachable())
+
+        await #expect(throws: (any Error).self) { _ = try await connection.readSnapshot() }
+    }
 }
