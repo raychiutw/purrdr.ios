@@ -16,6 +16,8 @@ public struct HostServiceAccess {
     public let makeConnection: @MainActor (HostServiceAddress, @escaping @Sendable () throws -> String?) -> any HostConnection
     /// 取代 SSH 主機經橋接連主機服務的連線(測試替身用);`nil` 用真的 SSH 橋接。
     public let makeBridgeConnection: (@MainActor (HostConfiguration, any HostChannel) -> any HostConnection)?
+    /// app 版本:握手(`hello.app_version`)帶給主機服務,SSH 橋接與 HTTPS 一樣;沒帶的連線只收到舊版認得的錯誤碼(#783)。
+    public let appVersion: String?
 
     public init(
         tokens: any DeviceTokenStore = InMemoryDeviceTokenStore(), pairing: HostServicePairing = HostServicePairing(),
@@ -23,8 +25,10 @@ public struct HostServiceAccess {
         makeConnection: @escaping @MainActor (HostServiceAddress, @escaping @Sendable () throws -> String?) -> any HostConnection = {
             HTTPSHostConnection(address: $0, deviceToken: $1)
         },
-        makeBridgeConnection: (@MainActor (HostConfiguration, any HostChannel) -> any HostConnection)? = nil
+        makeBridgeConnection: (@MainActor (HostConfiguration, any HostChannel) -> any HostConnection)? = nil,
+        appVersion: String? = nil
     ) {
+        self.appVersion = appVersion
         self.tokens = tokens
         self.pairing = pairing
         self.deviceName = deviceName
@@ -115,11 +119,11 @@ extension HostServiceAccess {
     /// 正式 app:權杖存 Keychain,連線經 `URLSession`(系統 TLS)。
     /// - Parameter diagnostics: 連線診斷(#689):Console category `https`;沒有就不記。
     public static func system(deviceName: String, appVersion: String?, diagnostics: DiagnosticEvents? = nil) -> HostServiceAccess {
-        HostServiceAccess(tokens: KeychainDeviceTokenStore(), deviceName: deviceName) { address, token in
+        HostServiceAccess(tokens: KeychainDeviceTokenStore(), deviceName: deviceName, makeConnection: { address, token in
             HTTPSHostConnection(
                 address: address, deviceToken: token, appVersion: appVersion,
                 diagnostics: diagnostics.map { HTTPSConnectionLog.events($0, host: address.hostName) })
-        }
+        }, appVersion: appVersion)
     }
 
     /// UI 測試：不連網路、權杖只在記憶體。配對碼 `K7QM-2XPA` 換得權杖、`R3AD-0NLY` 換得唯讀權杖、`OLD0-CODE` 過期、其他不對;

@@ -294,7 +294,8 @@ final class SSHHostAdapter: HostAdapter {
             host: host.id, store: environment.hostService.tokens, pairing: SSHHostServicePairing(execute: execute),
             deviceName: environment.hostService.deviceName)
         let connection = HTTPSHostConnection(
-            transport: SSHBridgeHostServiceTransport(execute: execute), deviceToken: { try await token.token() })
+            transport: SSHBridgeHostServiceTransport(execute: execute), deviceToken: { try await token.token() },
+            appVersion: environment.hostService.appVersion)
         environment.traffic.wire(connection, hostID: host.id)
         connection.attachTimings(environment.operationTimings())
         hostServiceConnections[host.id] = connection

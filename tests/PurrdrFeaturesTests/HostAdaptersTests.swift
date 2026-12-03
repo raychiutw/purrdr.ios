@@ -35,6 +35,17 @@ struct HostAdaptersTests {
         #expect(caps.hostServiceConnection.value != nil)
     }
 
+    @Test("SSH 橋接的主機服務連線握手帶 app 版本:否則主機只回舊版認得的錯誤碼,you_should_know_conflict 會變成 internal_error(#783)")
+    func sshBridgeCarriesAppVersion() async {
+        let access = HostServiceAccess(tokens: InMemoryDeviceTokenStore(), appVersion: "7.7.7")
+        let adapter = SSHHostAdapter(environment: HostAdapterEnvironment(
+            makeChannel: { _, _, _ in FakeHost() }, credentials: HostCredentials(), hostService: access, pushService: nil,
+            traffic: HostTrafficWiring(meter: { nil }), diagnostics: .system(category: "test"),
+            recordOperatingSystem: { _, _ in }, consent: InMemoryHostWriteConsentStore()))
+        let connection = adapter.capabilities(for: Self.sshHost).hostServiceConnection.value
+        #expect(await connection?.handshakeAppVersion == "7.7.7")
+    }
+
     @Test("HTTPS 主機:有 Send When Done、主機服務連線與測試通知;沒有 Antigravity 狀態")
     func httpsOffersHostServiceCapabilities() {
         let caps = HTTPSHostAdapter(environment: environment()).capabilities(for: Self.httpsHost)

@@ -15,6 +15,8 @@ public actor HTTPSHostConnection: HostConnection {
     /// 流量計量(#353):WebSocket 收送的訊息位元組;建立後才接上也算。
     private let trafficSink: TrafficSink
     private let appVersion: String?
+    /// 握手帶給主機服務的 app 版本(測試確認 SSH 橋接與 HTTPS 一樣有帶,#783)。
+    package var handshakeAppVersion: String? { appVersion }
     private let heartbeat: HostServiceHeartbeat
     private let quickHeartbeat: HostServiceHeartbeat
     /// 要求快速偵測斷線的次數(聊天畫面可見)。

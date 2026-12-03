@@ -604,6 +604,9 @@ public final class HostsModel {
     /// 主機清單讀過了(畫面在這之前顯示系統進度指示,不顯示「沒有主機」的空狀態,#590)。
     public private(set) var isLoaded = false
 
+    /// 載入時替還沒有 Agent 設定的主機背景補初始化(#477)。測試要自己呼叫 `initializeAgentSettings` 時關掉,免得與它搶先寫入。
+    package var migratesAgentSettingsOnLoad = true
+
     /// 從儲存讀主機清單，選回上次選取的主機。
     public func load() {
         finishLoad(Result { try sortedHosts() })
@@ -636,7 +639,7 @@ public final class HostsModel {
         // 存的目前主機已不在列表上(刪除或同步移除)就維持所有主機。
         if let stored = currentHostStore.load(), agentList.hostLabel(of: stored) != nil { agentList.currentHost = stored }
         // 舊版 app 存的主機還沒有 Agent 設定:連得上時補初始化(#477)。
-        for host in hosts where host.enabledAgents == nil {
+        for host in hosts where host.enabledAgents == nil && migratesAgentSettingsOnLoad {
             Task { await initializeAgentSettings(for: host.id, isNewHost: false) }
         }
         isLoaded = true
