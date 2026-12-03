@@ -502,7 +502,8 @@ extension HostServiceProtocol.ServerMessage {
              .agentRequestsSubscribeResult, .agentRequestsUnsubscribeResult, .permissionAnswerResult,
              .questionAnswerResult, .herdrThemeReadResult,
              .youShouldKnowReadResult, .youShouldKnowAddKnownResult, .youShouldKnowRemoveKnownResult, .youShouldKnowKnewItResult,
-             .youShouldKnowRestoreResult, .agentsInstalledResult, .modelCatalogReadResult,
+             .youShouldKnowRestoreResult, .youShouldKnowDismissResult, .youShouldKnowLearnMoreResult,
+             .agentIntegrationStatusResult, .agentIntegrationInstallResult, .agentIntegrationRestoreResult, .agentsInstalledResult, .modelCatalogReadResult,
              .themeReferenceStatusResult, .themeReferenceInstallResult, .themeReferenceRemoveResult,
              .codexLauncherStatusResult, .codexLauncherInstallResult, .codexLauncherRemoveResult,
              .requestAccepted,
@@ -602,6 +603,11 @@ extension HostServiceProtocol.ServerMessage {
         case .youShouldKnowRemoveKnownResult(let message): message.requestId
         case .youShouldKnowKnewItResult(let message): message.requestId
         case .youShouldKnowRestoreResult(let message): message.requestId
+        case .youShouldKnowDismissResult(let message): message.requestId
+        case .youShouldKnowLearnMoreResult(let message): message.requestId
+        case .agentIntegrationStatusResult(let message): message.requestId
+        case .agentIntegrationInstallResult(let message): message.requestId
+        case .agentIntegrationRestoreResult(let message): message.requestId
         case .agentsInstalledResult(let message): message.requestId
         case .modelCatalogReadResult(let message): message.requestId
         case .themeReferenceStatusResult(let message): message.requestId

@@ -73,19 +73,14 @@ struct WindowsHostPathTests {
         #expect(extracted.paths == [path])
     }
 
-    @Test("資料夾清單與上傳：Windows 的絕對路徑")
+    @Test("資料夾上傳：Windows 的絕對路徑")
     func folders() async throws {
         let host = FakeHost()
-        await host.expect(HostFolderCommand.list(#"C:\Users\demo"#), reply: FakeReply(stdout: Data(
-            "C:\\Users\\demo\nd--------- 1 0 0 0 Nov 16 09:05 Desktop\n---------- 1 0 0 12 Jan 2 2024 a b.txt\n".utf8)))
         await host.expect(
             HostFolderCommand.upload(folder: #"C:\Users\demo\Desktop"#, name: "r.pdf", size: 1),
             reply: FakeReply(stdout: Data("C:\\Users\\demo\\Desktop\\r.pdf\n".utf8)))
         let folders = HostFolders(channel: host)
 
-        let listing = try await folders.list(#"C:\Users\demo"#)
-        #expect(listing.path == #"C:\Users\demo"#)
-        #expect(listing.entries.map(\.name) == ["Desktop", "a b.txt"])
         #expect(try await folders.upload(Data([0]), named: "r.pdf", to: #"C:\Users\demo\Desktop"#) == #"C:\Users\demo\Desktop\r.pdf"#)
     }
 

@@ -16,7 +16,6 @@ struct HostScriptTimeLimitTests {
             TranscriptCommand.open(TranscriptLocation(locator: .claude, reference: .id("s"), cwd: "/w"), lines: 300, maxBytes: 1 << 19),
             ClaudeSlashCommand.discover(cwd: "/w", transcriptPath: nil),
             HostFileScript.command(HostFileScript.read, arguments: ["a"]),
-            HostFolderCommand.list(nil),
             HostFolderCommand.upload(folder: "/f", name: "n", size: 3),
             SSHNewChatFolders.command(for: "~"),
             HostUploadCommand.posix(name: uploadName, size: 3),

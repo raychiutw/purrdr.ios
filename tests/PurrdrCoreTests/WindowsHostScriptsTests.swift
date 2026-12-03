@@ -170,17 +170,14 @@ struct WindowsHostScriptsTests {
         #expect(Array(stdin.prefix(2)) == [0x1F, 0x8B])
     }
 
-    @Test("資料夾清單、新增對話的資料夾：走 stdin 的唯讀腳本")
+    @Test("新增對話的資料夾：走 stdin 的唯讀腳本")
     func folderListings() async throws {
         let host = FakeHost()
-        await host.expect(Self.stub, reply: FakeReply(stdout: Data("C:\\Users\\demo\nd--------- 1 0 0 0 Nov 16 09:05 work\n".utf8)))
         await host.expect(Self.stub, reply: FakeReply(stdout: Data("C:\\Users\\demo\nwork\n".utf8)))
         let channel = WindowsHostChannel(host)
 
-        #expect(try await HostFolders(channel: channel).list().entries.map(\.name) == ["work"])
         #expect(try await SSHNewChatFolders(channel: channel).list("~").folders == ["work"])
         #expect(await host.executions.map(\.stdinText).allSatisfy { $0.hasSuffix("#purrdr-end-of-script\n") })
-        #expect(await host.executions.first?.stdinText.contains("\n$a=@('')\n") == true)
         #expect(await host.executions.last?.stdinText.contains("\n$a=@('~')\n") == true)
     }
 }

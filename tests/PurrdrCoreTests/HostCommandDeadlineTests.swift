@@ -65,13 +65,6 @@ struct HostCommandDeadlineTests {
             _ = try await SSHNewChatFolders(channel: host, sleep: sleep).list("~/Projects")
         },
         StuckCommand(
-            testDescription: "資料夾瀏覽",
-            command: HostFolderCommand.list("/Users/demo"),
-            deadline: .seconds(20)
-        ) { host, sleep in
-            _ = try await HostFolders(channel: host, sleep: sleep).list("/Users/demo")
-        },
-        StuckCommand(
             testDescription: "主機檔案讀取",
             command: HostFileScript.command(HostFileScript.read, arguments: [".purrdr/theme/README.md"]),
             deadline: .seconds(20)

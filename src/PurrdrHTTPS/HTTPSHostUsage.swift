@@ -90,12 +90,20 @@ extension HTTPSHostConnection {
 
     /// 列出主機上一個資料夾的子資料夾名稱(`directory.list`;`path` 要是絕對路徑,`~` 先以 `homeDirectory()` 換掉)。
     public func listDirectory(path: String) async throws -> HostServiceProtocol.DirectoryListResult {
+        try await listDirectory(path: path, includeFiles: false)
+    }
+
+    /// 帶 `include_files` 時結果多 `entries`;舊主機服務忽略旗標、回應沒有 `entries`,丟需要更新主機服務(不當成空資料夾)。
+    public func listDirectory(path: String, includeFiles: Bool) async throws -> HostServiceProtocol.DirectoryListResult {
         try await requireHostService(.directoryBrowsing)
         let reply = try await withDeadline(HostCommandDeadline.standard) {
-            try await self.sendKeepingErrors { .directoryList(.init(requestId: $0, path: path)) }
+            try await self.sendKeepingErrors { .directoryList(.init(requestId: $0, path: path, includeFiles: includeFiles ? true : nil)) }
         }
         if case .errorMessage(let message) = reply { throw Self.directoryError(for: message) }
         guard case .directoryListResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
+        if includeFiles, result.entries == nil {
+            throw HostServiceError.hostServiceUpdateRequired(.directoryListFiles, installedVersion: try await hostServiceVersion())
+        }
         return result
     }
 

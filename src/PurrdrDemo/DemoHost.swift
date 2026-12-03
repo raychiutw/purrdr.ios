@@ -175,11 +175,6 @@ public actor DemoHost: HostChannel {
         if let stdout = DemoSlash.respond(to: command) {
             return DemoFinishedSession(events: [.stdout(stdout), .exit(code: 0)])
         }
-        if let path = HostFolderCommand.parseList(command) {
-            let result = folders.list(path)
-            return DemoFinishedSession(events: (result.stdout.isEmpty ? [] : [.stdout(result.stdout)])
-                + (result.stderr.isEmpty ? [] : [.stderr(result.stderr)]) + [.exit(code: result.exitCode)])
-        }
         if let upload = HostFolderCommand.parseUpload(command) {
             return DemoUploadSession { [weak self] received in
                 guard let self else { return (Data(), 70) }
@@ -417,6 +412,9 @@ public actor DemoHost: HostChannel {
         guard isOffline else { return }
         throw SSHConnectionError.timedOut
     }
+
+    /// 檔案頁與資料夾瀏覽看到的資料夾內容(含上傳的檔案);不存在是 `nil`。
+    func directoryItems(at path: String) -> [DemoFolders.Item]? { folders.items(at: path) }
 
     private func finishUpload(_ upload: FolderUpload, received: Int) -> (stdout: Data, exitCode: Int32) {
         folders.upload(upload, received: received)

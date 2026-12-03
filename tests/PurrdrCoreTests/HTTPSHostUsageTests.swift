@@ -278,6 +278,42 @@ struct HTTPSHostUsageTests {
         #expect(sent["path"] as? String == "/Users/demo/Projects")
     }
 
+    @Test("資料夾瀏覽帶 include_files:送旗標、回資料夾與檔案項目(大小、修改時間、symlink 標記)")
+    func listDirectoryWithFiles() async throws {
+        let entries = #"[{"name":"src","is_directory":true,"modified_at":1767225600000},{"name":"a.md","is_directory":false,"size":2048,"modified_at":1767225601234},{"name":"cur","is_directory":true,"is_symlink":true}]"#
+        let reply = #"{"type":"directory.list.result","path":"/Users/demo/p","directories":["cur","src"],"truncated":false,"entries":\#(entries)}"#
+        let service = try await Self.start(["directory.list": [reply]])
+        defer { Task { await service.stop() } }
+
+        let listing = try await Self.connection(service).listDirectory(path: "/Users/demo/p", includeFiles: true)
+
+        #expect(try #require(service.messages(ofType: "directory.list").first)["include_files"] as? Bool == true)
+        #expect(listing.entries?.map(\.name) == ["src", "a.md", "cur"])
+        #expect(listing.entries?[1].size == 2048)
+        #expect(listing.entries?[1].modifiedAt == 1_767_225_601_234)
+        #expect(listing.entries?[2].isSymlink == true)
+    }
+
+    @Test("沒帶 include_files 時不送旗標(舊行為不變)")
+    func listDirectoryWithoutFlag() async throws {
+        let service = try await Self.start()
+        defer { Task { await service.stop() } }
+
+        _ = try await Self.connection(service).listDirectory(path: "/Users/demo/Projects")
+
+        #expect(try #require(service.messages(ofType: "directory.list").first)["include_files"] == nil)
+    }
+
+    @Test("舊主機服務忽略 include_files、回應沒有 entries:需要更新主機服務,不當成空資料夾")
+    func listDirectoryWithFilesOnOldHostService() async throws {
+        let service = try await Self.start()
+        defer { Task { await service.stop() } }
+
+        await #expect(throws: HostServiceError.hostServiceUpdateRequired(.directoryListFiles, installedVersion: FakeHostService.currentVersion)) {
+            try await Self.connection(service).listDirectory(path: "/Users/demo/Projects", includeFiles: true)
+        }
+    }
+
     @Test("資料夾瀏覽的錯誤碼各換成專屬錯誤", arguments: [
         ("directory_not_found", DirectoryListError.notFound),
         ("directory_not_allowed", .notAllowed),

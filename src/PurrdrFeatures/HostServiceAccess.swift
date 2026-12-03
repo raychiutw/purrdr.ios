@@ -133,7 +133,8 @@ extension HostServiceAccess {
     ///     預設與 `FixedHostServiceReleases.uiTesting` 的最新版相同(不提示更新)。
     ///   - pairedHosts: 啟動時已配對好的主機。
     public static func uiTesting(
-        channel: any HostChannel, hostServiceVersion: String = FixedHostServiceReleases.uiTestingLatestVersion, pairedHosts: [UUID] = []
+        channel: any HostChannel, hostServiceVersion: String = FixedHostServiceReleases.uiTestingLatestVersion, pairedHosts: [UUID] = [],
+        directory: (any DirectoryBrowsing)? = nil
     ) -> HostServiceAccess {
         let tokens = InMemoryDeviceTokenStore(tokens: Dictionary(pairedHosts.map { ($0, UITestingHostServiceConnection.token) }, uniquingKeysWith: { first, _ in first }))
         let pairing = HostServicePairing(http: UITestingHostServiceHTTP())
@@ -141,13 +142,14 @@ extension HostServiceAccess {
             tokens: tokens, pairing: pairing, deviceName: "iPhone",
             makeConnection: { _, deviceToken in
                 UITestingHostServiceConnection(
-                    base: SSHHostConnection(channel: channel), channel: channel, deviceToken: deviceToken,
+                    base: SSHHostConnection(channel: channel), channel: channel, deviceToken: deviceToken, directory: directory,
                     hostService: UITestingHostServiceState(installedVersion: hostServiceVersion))
             },
             // SSH 主機經橋接的主機服務也是同一個替身(#783:推播外掛安裝、資料夾、slash 都只走主機服務)。
             makeBridgeConnection: { _, hostChannel in
                 UITestingHostServiceConnection(
                     base: SSHHostConnection(channel: hostChannel), channel: hostChannel, deviceToken: { UITestingHostServiceConnection.token },
+                    directory: directory,
                     hostService: UITestingHostServiceState(installedVersion: hostServiceVersion))
             })
     }
@@ -189,11 +191,15 @@ private struct UITestingHostServiceConnection: ForwardingHostConnection {
     /// Demo 主機的通道：推播外掛安裝在它的記憶體裡回應(#295,配對後通知開關能點)。
     let channel: any HostChannel
     let deviceToken: @Sendable () throws -> String?
+    /// 檔案頁與資料夾瀏覽的資料夾內容(Demo 的主機服務);沒給時這條連線不能列資料夾。
+    let directory: (any DirectoryBrowsing)?
     let hostService: UITestingHostServiceState
     /// 主機端的 Send When Done 佇列(#305):在記憶體裡。
     let sendWhenDoneState = UITestingSendWhenDoneHost()
 
     func hostServiceVersion() async throws -> String? { hostService.installedVersion }
+
+    func homeDirectory() async throws -> String? { try await directory?.homeDirectory() }
 
     func isReadOnlyDevice() async throws -> Bool {
         try deviceToken() == Self.readOnlyToken
@@ -257,6 +263,18 @@ private struct UITestingHostServiceConnection: ForwardingHostConnection {
     func startAgent(_ request: AgentStartRequest) async throws -> Bool {
         try await requireWritable()
         return try await base.startAgent(request)
+    }
+}
+
+extension UITestingHostServiceConnection: DirectoryBrowsing {
+    func listDirectory(path: String) async throws -> HostServiceProtocol.DirectoryListResult {
+        guard let directory else { throw HostServiceError.unsupported("directory.list") }
+        return try await directory.listDirectory(path: path)
+    }
+
+    func listDirectory(path: String, includeFiles: Bool) async throws -> HostServiceProtocol.DirectoryListResult {
+        guard let directory else { throw HostServiceError.unsupported("directory.list") }
+        return try await directory.listDirectory(path: path, includeFiles: includeFiles)
     }
 }
 

@@ -233,14 +233,6 @@ struct WindowsRealHostIntegrationTests {
         let uploaded = try await files.upload(bytes, named: "報告 1.bin", to: home + #"\專案"#)
         #expect(uploaded == home + #"\專案\報告 1.bin"#)
         await #expect(throws: HostFolderError.alreadyExists) { _ = try await files.upload(bytes, named: "報告 1.bin", to: home + #"\專案"#) }
-        log("列資料夾…")
-        let listing = try await files.list(home + #"\專案"#)
-        log("清單:\(listing.path) · \(listing.entries.map(\.name))")
-        #expect(listing.entries == [FolderEntry(name: "報告 1.bin", kind: .file, size: Int64(bytes.count), modified: listing.entries.first?.modified)])
-        let homeListing = try await files.list()
-        #expect(homeListing.path == home)
-        #expect(homeListing.entries.contains { $0.name == "專案" && $0.kind == .folder })
-
         log("新增對話的資料夾…")
         let folders = try await SSHNewChatFolders(channel: channel).list("~")
         #expect(folders == NewChatFolderListing(path: home, folders: ["專案"]))
@@ -275,7 +267,6 @@ struct WindowsRealHostIntegrationTests {
             log("大小不符(\(size)/\(transferSize)):exit \(result.exitCode)")
             #expect(result.exitCode == 75)
         }
-        #expect(try await HostFolders(channel: channel).list(folder).entries.map(\.name) == ["build.log"])
         await temp.remove()
         await ssh.disconnect()
     }

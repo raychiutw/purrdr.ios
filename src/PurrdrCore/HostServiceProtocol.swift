@@ -74,9 +74,14 @@ extension HostServiceProtocol {
         case youShouldKnowAddKnown(YouShouldKnowAddKnown)
         case youShouldKnowRemoveKnown(YouShouldKnowRemoveKnown)
         case youShouldKnowKnewIt(YouShouldKnowKnewIt)
+        case youShouldKnowDismiss(YouShouldKnowDismiss)
+        case youShouldKnowLearnMore(YouShouldKnowLearnMore)
         case youShouldKnowRestore(YouShouldKnowRestore)
         case agentsInstalled(AgentsInstalled)
         case modelCatalogRead(ModelCatalogRead)
+        case agentIntegrationStatus(AgentIntegrationStatus)
+        case agentIntegrationInstall(AgentIntegrationInstall)
+        case agentIntegrationRestore(AgentIntegrationRestore)
         case herdrThemeRead(HerdrThemeRead)
         case themeReferenceStatus(ThemeReferenceStatus)
         case themeReferenceInstall(ThemeReferenceInstall)
@@ -173,9 +178,14 @@ extension HostServiceProtocol {
             case "you_should_know.add_known": self = .youShouldKnowAddKnown(try YouShouldKnowAddKnown(from: decoder))
             case "you_should_know.remove_known": self = .youShouldKnowRemoveKnown(try YouShouldKnowRemoveKnown(from: decoder))
             case "you_should_know.knew_it": self = .youShouldKnowKnewIt(try YouShouldKnowKnewIt(from: decoder))
+            case "you_should_know.dismiss": self = .youShouldKnowDismiss(try YouShouldKnowDismiss(from: decoder))
+            case "you_should_know.learn_more": self = .youShouldKnowLearnMore(try YouShouldKnowLearnMore(from: decoder))
             case "you_should_know.restore": self = .youShouldKnowRestore(try YouShouldKnowRestore(from: decoder))
             case "agents.installed": self = .agentsInstalled(try AgentsInstalled(from: decoder))
             case "model_catalog.read": self = .modelCatalogRead(try ModelCatalogRead(from: decoder))
+            case "agent_integration.status": self = .agentIntegrationStatus(try AgentIntegrationStatus(from: decoder))
+            case "agent_integration.install": self = .agentIntegrationInstall(try AgentIntegrationInstall(from: decoder))
+            case "agent_integration.restore": self = .agentIntegrationRestore(try AgentIntegrationRestore(from: decoder))
             case "herdr_theme.read": self = .herdrThemeRead(try HerdrThemeRead(from: decoder))
             case "theme_reference.status": self = .themeReferenceStatus(try ThemeReferenceStatus(from: decoder))
             case "theme_reference.install": self = .themeReferenceInstall(try ThemeReferenceInstall(from: decoder))
@@ -377,6 +387,12 @@ extension HostServiceProtocol {
             case .youShouldKnowKnewIt(let message):
                 try container.encode("you_should_know.knew_it", forKey: .type)
                 try message.encode(to: encoder)
+            case .youShouldKnowDismiss(let message):
+                try container.encode("you_should_know.dismiss", forKey: .type)
+                try message.encode(to: encoder)
+            case .youShouldKnowLearnMore(let message):
+                try container.encode("you_should_know.learn_more", forKey: .type)
+                try message.encode(to: encoder)
             case .youShouldKnowRestore(let message):
                 try container.encode("you_should_know.restore", forKey: .type)
                 try message.encode(to: encoder)
@@ -385,6 +401,15 @@ extension HostServiceProtocol {
                 try message.encode(to: encoder)
             case .modelCatalogRead(let message):
                 try container.encode("model_catalog.read", forKey: .type)
+                try message.encode(to: encoder)
+            case .agentIntegrationStatus(let message):
+                try container.encode("agent_integration.status", forKey: .type)
+                try message.encode(to: encoder)
+            case .agentIntegrationInstall(let message):
+                try container.encode("agent_integration.install", forKey: .type)
+                try message.encode(to: encoder)
+            case .agentIntegrationRestore(let message):
+                try container.encode("agent_integration.restore", forKey: .type)
                 try message.encode(to: encoder)
             case .herdrThemeRead(let message):
                 try container.encode("herdr_theme.read", forKey: .type)
@@ -494,7 +519,7 @@ extension HostServiceProtocol {
         /// 寫入類訊息(schema 的 `x-write`);唯讀裝置送出時被拒絕。
         public var isWrite: Bool {
             switch self {
-            case .paneSendKeys, .paneSendText, .agentPrompt, .paneTerminalInput, .paneTerminalResize, .paneTerminalScroll, .pushInstall, .pushRemove, .pushUpdateMuted, .pushTest, .claudeUsageInstall, .claudeUsageRemove, .antigravityUsageInstall, .antigravityUsageRemove, .claudeHooksInstall, .claudeHooksRemove, .youShouldKnowAddKnown, .youShouldKnowRemoveKnown, .youShouldKnowKnewIt, .youShouldKnowRestore, .themeReferenceInstall, .themeReferenceRemove, .codexLauncherInstall, .codexLauncherRemove, .permissionAnswer, .questionAnswer, .workspaceCreate, .workspaceRename, .tabRename, .tabCreate, .tabClose, .workspaceClose, .worktreeCreate, .agentStart, .fileUploadStart, .fileUploadChunk, .devicesRevoke, .hostServiceUpdate, .hostServiceSetAutoUpdate, .queueAdd, .queueRemove, .queueReorder: return true
+            case .paneSendKeys, .paneSendText, .agentPrompt, .paneTerminalInput, .paneTerminalResize, .paneTerminalScroll, .pushInstall, .pushRemove, .pushUpdateMuted, .pushTest, .claudeUsageInstall, .claudeUsageRemove, .antigravityUsageInstall, .antigravityUsageRemove, .claudeHooksInstall, .claudeHooksRemove, .youShouldKnowAddKnown, .youShouldKnowRemoveKnown, .youShouldKnowKnewIt, .youShouldKnowDismiss, .youShouldKnowLearnMore, .youShouldKnowRestore, .agentIntegrationInstall, .agentIntegrationRestore, .themeReferenceInstall, .themeReferenceRemove, .codexLauncherInstall, .codexLauncherRemove, .permissionAnswer, .questionAnswer, .workspaceCreate, .workspaceRename, .tabRename, .tabCreate, .tabClose, .workspaceClose, .worktreeCreate, .agentStart, .fileUploadStart, .fileUploadChunk, .devicesRevoke, .hostServiceUpdate, .hostServiceSetAutoUpdate, .queueAdd, .queueRemove, .queueReorder: return true
             default: return false
             }
         }
@@ -559,9 +584,14 @@ extension HostServiceProtocol {
         case youShouldKnowAddKnownResult(YouShouldKnowAddKnownResult)
         case youShouldKnowRemoveKnownResult(YouShouldKnowRemoveKnownResult)
         case youShouldKnowKnewItResult(YouShouldKnowKnewItResult)
+        case youShouldKnowDismissResult(YouShouldKnowDismissResult)
+        case youShouldKnowLearnMoreResult(YouShouldKnowLearnMoreResult)
         case youShouldKnowRestoreResult(YouShouldKnowRestoreResult)
         case agentsInstalledResult(AgentsInstalledResult)
         case modelCatalogReadResult(ModelCatalogReadResult)
+        case agentIntegrationStatusResult(AgentIntegrationStatusResult)
+        case agentIntegrationInstallResult(AgentIntegrationInstallResult)
+        case agentIntegrationRestoreResult(AgentIntegrationRestoreResult)
         case herdrThemeReadResult(HerdrThemeReadResult)
         case themeReferenceStatusResult(ThemeReferenceStatusResult)
         case themeReferenceInstallResult(ThemeReferenceInstallResult)
@@ -665,9 +695,14 @@ extension HostServiceProtocol {
             case "you_should_know.add_known.result": self = .youShouldKnowAddKnownResult(try YouShouldKnowAddKnownResult(from: decoder))
             case "you_should_know.remove_known.result": self = .youShouldKnowRemoveKnownResult(try YouShouldKnowRemoveKnownResult(from: decoder))
             case "you_should_know.knew_it.result": self = .youShouldKnowKnewItResult(try YouShouldKnowKnewItResult(from: decoder))
+            case "you_should_know.dismiss.result": self = .youShouldKnowDismissResult(try YouShouldKnowDismissResult(from: decoder))
+            case "you_should_know.learn_more.result": self = .youShouldKnowLearnMoreResult(try YouShouldKnowLearnMoreResult(from: decoder))
             case "you_should_know.restore.result": self = .youShouldKnowRestoreResult(try YouShouldKnowRestoreResult(from: decoder))
             case "agents.installed.result": self = .agentsInstalledResult(try AgentsInstalledResult(from: decoder))
             case "model_catalog.read.result": self = .modelCatalogReadResult(try ModelCatalogReadResult(from: decoder))
+            case "agent_integration.status.result": self = .agentIntegrationStatusResult(try AgentIntegrationStatusResult(from: decoder))
+            case "agent_integration.install.result": self = .agentIntegrationInstallResult(try AgentIntegrationInstallResult(from: decoder))
+            case "agent_integration.restore.result": self = .agentIntegrationRestoreResult(try AgentIntegrationRestoreResult(from: decoder))
             case "herdr_theme.read.result": self = .herdrThemeReadResult(try HerdrThemeReadResult(from: decoder))
             case "theme_reference.status.result": self = .themeReferenceStatusResult(try ThemeReferenceStatusResult(from: decoder))
             case "theme_reference.install.result": self = .themeReferenceInstallResult(try ThemeReferenceInstallResult(from: decoder))
@@ -880,6 +915,12 @@ extension HostServiceProtocol {
             case .youShouldKnowKnewItResult(let message):
                 try container.encode("you_should_know.knew_it.result", forKey: .type)
                 try message.encode(to: encoder)
+            case .youShouldKnowDismissResult(let message):
+                try container.encode("you_should_know.dismiss.result", forKey: .type)
+                try message.encode(to: encoder)
+            case .youShouldKnowLearnMoreResult(let message):
+                try container.encode("you_should_know.learn_more.result", forKey: .type)
+                try message.encode(to: encoder)
             case .youShouldKnowRestoreResult(let message):
                 try container.encode("you_should_know.restore.result", forKey: .type)
                 try message.encode(to: encoder)
@@ -888,6 +929,15 @@ extension HostServiceProtocol {
                 try message.encode(to: encoder)
             case .modelCatalogReadResult(let message):
                 try container.encode("model_catalog.read.result", forKey: .type)
+                try message.encode(to: encoder)
+            case .agentIntegrationStatusResult(let message):
+                try container.encode("agent_integration.status.result", forKey: .type)
+                try message.encode(to: encoder)
+            case .agentIntegrationInstallResult(let message):
+                try container.encode("agent_integration.install.result", forKey: .type)
+                try message.encode(to: encoder)
+            case .agentIntegrationRestoreResult(let message):
+                try container.encode("agent_integration.restore.result", forKey: .type)
                 try message.encode(to: encoder)
             case .herdrThemeReadResult(let message):
                 try container.encode("herdr_theme.read.result", forKey: .type)
@@ -1047,7 +1097,7 @@ extension HostServiceProtocol {
         public var homeDirectory: String?
         /// 主機 ID(0.56.0 起,raychiutw/purrdr.host#120):主機服務第一次啟動產生的隨機值，更新後不變，不論 HTTPS 或 SSH 都相同，app 用它認出同一台主機。不是權杖，不能拿來登入;存不了時省略，舊版主機也沒有這個欄位。
         public var hostId: String?
-        /// 主機服務支援的功能(0.56.0 起,raychiutw/purrdr.host#129):app 只在名稱出現時才用對應的新訊息。目前有 conversation_channel(0.56.0 起,raychiutw/purrdr.host#158、ADR-0024:conversation.open／update／older／close／previews／subagent／away,主機服務直接讀對話紀錄送已解析的訊息,不另存對話副本)、codex_launcher(0.56.0 起,raychiutw/purrdr.host#147:codex_launcher.*)、herdr_theme(0.56.0 起,raychiutw/purrdr.host#155:herdr_theme.read 與 theme_reference.*)、agent_requests(agent_requests.subscribe、permission.answer;Claude 的權限請求經 hook 送到裝置)與 agent_questions(0.56.0 起,raychiutw/purrdr.host#151:kind question 的請求與 question.answer;訂閱時以 kinds 要求才會收到)、workflow_parsed(0.56.0 起,raychiutw/purrdr.host#162:transcript.workflow_run 回主機解析好的 workflow 進度)。舊版主機沒有這個欄位，等於沒有任何功能。
+        /// 主機服務支援的功能(0.56.0 起,raychiutw/purrdr.host#129):app 只在名稱出現時才用對應的新訊息。目前有 conversation_channel(0.56.0 起,raychiutw/purrdr.host#158、ADR-0024:conversation.open／update／older／close／previews／subagent／away,主機服務直接讀對話紀錄送已解析的訊息,不另存對話副本)、codex_launcher(0.56.0 起,raychiutw/purrdr.host#147:codex_launcher.*)、herdr_theme(0.56.0 起,raychiutw/purrdr.host#155:herdr_theme.read 與 theme_reference.*)、agent_requests(agent_requests.subscribe、permission.answer;Claude 的權限請求經 hook 送到裝置)與 agent_questions(0.56.0 起,raychiutw/purrdr.host#151:kind question 的請求與 question.answer;訂閱時以 kinds 要求才會收到)、workflow_parsed(0.56.0 起,raychiutw/purrdr.host#162:transcript.workflow_run 回主機解析好的 workflow 進度)、agent_integration(0.56.0 起,raychiutw/purrdr.host#169:agent_integration.status／install／restore)、directory_list_files(0.56.0 起,raychiutw/purrdr.host#171:directory.list 支援 include_files 與 entries)、you_should_know_actions(0.56.0 起,raychiutw/purrdr.host#172:you_should_know.dismiss／learn_more)。舊版主機沒有這個欄位，等於沒有任何功能。
         public var features: [String]?
 
         public init(requestId: String, protocolVersion: Int, hostServiceVersion: String, herdr: HerdrServer, readOnly: Bool, homeDirectory: String? = nil, hostId: String? = nil, features: [String]? = nil) {
@@ -4057,35 +4107,42 @@ extension HostServiceProtocol {
         public var requestId: String
         /// 主機上的絕對路徑(不可含 . 或 .. 段落)。
         public var path: String
+        /// true 時回應多帶 entries(檔案與資料夾，含大小與修改時間;raychiutw/purrdr.host#171);省略或 false 與舊版相同，不回 entries、不回任何檔案名稱。舊版主機忽略這個欄位，所以 app 以回應有沒有 entries 判斷主機支不支援。
+        public var includeFiles: Bool?
 
-        public init(requestId: String, path: String) {
+        public init(requestId: String, path: String, includeFiles: Bool? = nil) {
             self.requestId = requestId
             self.path = path
+            self.includeFiles = includeFiles
         }
 
         private enum CodingKeys: String, CodingKey {
             case requestId = "request_id"
             case path
+            case includeFiles = "include_files"
         }
     }
 }
 
 extension HostServiceProtocol {
-    /// 子資料夾名稱(0.12.0 起):含隱藏(點開頭)資料夾，不分大小寫排序;指向資料夾的 symlink 以解析後的目標判斷,目標在排除清單就不列。超過 1000 筆時只回前面的，truncated 為 true。
+    /// 子資料夾名稱(0.12.0 起):含隱藏(點開頭)資料夾，不分大小寫排序;指向資料夾的 symlink 以解析後的目標判斷,目標在排除清單就不列。超過 1000 筆時只回前面的，truncated 為 true。請求帶 include_files 時另有 entries(raychiutw/purrdr.host#171):資料夾與檔案混合、不分大小寫排序(同名時以原樣比大小寫)，上限同樣 1000 筆(超過時 truncated 為 true);排除清單(x-excluded-file-locations，含 .env、.git/config、憑證)與主機服務資料夾底下的項目一律不列(檔案也一樣，路徑以解析 symlink 後的目標再比對一次)。symlink 以解析後的目標判斷:指向檔案就當檔案(size、modified_at 取目標的)，指向資料夾就當資料夾，目標不存在、讀不了或在排除清單就不列;符號連結本身不另外標示。Windows 與 POSIX 規則相同(路徑分隔符號依主機;排除清單不分大小寫)。
     public struct DirectoryListResult: Codable, Sendable, Equatable {
         public var requestId: String
         /// 原樣回傳要求的 path(不解析 symlink)。
         public var path: String
         /// 子資料夾的名稱(不含路徑)。
         public var directories: [String]
-        /// 子資料夾多於上限，directories 只含排序後的前面一段。
+        /// 項目多於上限(或資料夾大到只掃了前面一段)，directories 與 entries 只含排序後的前面一段。
         public var truncated: Bool
+        /// 請求帶 include_files 才有:資料夾與檔案(directories 仍照舊只含資料夾，舊 app 不受影響)。
+        public var entries: [DirectoryEntry]?
 
-        public init(requestId: String, path: String, directories: [String], truncated: Bool) {
+        public init(requestId: String, path: String, directories: [String], truncated: Bool, entries: [DirectoryEntry]? = nil) {
             self.requestId = requestId
             self.path = path
             self.directories = directories
             self.truncated = truncated
+            self.entries = entries
         }
 
         private enum CodingKeys: String, CodingKey {
@@ -4093,6 +4150,38 @@ extension HostServiceProtocol {
             case path
             case directories
             case truncated
+            case entries
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 資料夾裡的一個項目(raychiutw/purrdr.host#171)。
+    public struct DirectoryEntry: Codable, Sendable, Equatable {
+        /// 名稱(不含路徑)。
+        public var name: String
+        public var isDirectory: Bool
+        /// 檔案大小(bytes);資料夾省略。
+        public var size: Int?
+        /// 修改時間(epoch 毫秒);檔案系統讀不到時省略。
+        public var modifiedAt: Int?
+        /// 這個項目本身是 symlink 時為 true,否則省略;name、is_directory、size、modified_at 仍是解析後目標的值(symlink 目標不存在或在排除清單的項目不列)。
+        public var isSymlink: Bool?
+
+        public init(name: String, isDirectory: Bool, size: Int? = nil, modifiedAt: Int? = nil, isSymlink: Bool? = nil) {
+            self.name = name
+            self.isDirectory = isDirectory
+            self.size = size
+            self.modifiedAt = modifiedAt
+            self.isSymlink = isSymlink
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case name
+            case isDirectory = "is_directory"
+            case size
+            case modifiedAt = "modified_at"
+            case isSymlink = "is_symlink"
         }
     }
 }
@@ -5400,6 +5489,114 @@ extension HostServiceProtocol {
 }
 
 extension HostServiceProtocol {
+    /// 「略過」(raychiutw/purrdr.host#172;對應 app 的 YouShouldKnowAction.dismiss;需要使用者同意,app 先取得同意再送)。只把該 session 的 view 移除，不動 known 與計數器，其餘內容(未知的鍵、其他 session)原樣保留。offer 與 explained 的 view 都能略過。compare-and-swap:expected_version 不是目前的版本(或寫入前檔案被 plugin 改過)回可重試的 you_should_know_conflict;該 session 的註記已不是 kind／line／shown_at 所指那則回 you_should_know_note_changed;兩者都沒有寫入。安裝紀錄與還原同 you_should_know.add_known(view 的改動只在 plugin 沒改過 store 時隨位元組換回;不動 known，所以 added-known.json 不變)。沒有 store 回 you_should_know_not_found，line 去掉前後空白後為空回 invalid_message。
+    public struct YouShouldKnowDismiss: Codable, Sendable, Equatable {
+        public var requestId: String
+        /// 註記所屬的 Claude session 完整 id(store 的 sessions[].id)。
+        public var sessionId: String
+        /// 畫面上那則 view 的種類(offer 或 explained);列舉容許未知值，不符合該列現在的 view 就是 you_should_know_note_changed。
+        public var kind: String
+        /// 註記的句子(去掉前後空白後不可為空)，要與該列現在的 view 相同。
+        public var line: String
+        /// view 的 shownAt(epoch 毫秒);省略表示該 view 沒有 shownAt。
+        public var shownAt: Int?
+        /// app 讀到的 store 版本。
+        public var expectedVersion: String
+
+        public init(requestId: String, sessionId: String, kind: String, line: String, shownAt: Int? = nil, expectedVersion: String) {
+            self.requestId = requestId
+            self.sessionId = sessionId
+            self.kind = kind
+            self.line = line
+            self.shownAt = shownAt
+            self.expectedVersion = expectedVersion
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+            case sessionId = "session_id"
+            case kind
+            case line
+            case shownAt = "shown_at"
+            case expectedVersion = "expected_version"
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 「略過」完成。
+    public struct YouShouldKnowDismissResult: Codable, Sendable, Equatable {
+        public var requestId: String
+        /// 目前 store 的版本，下次寫入的 expected_version。
+        public var version: String
+
+        public init(requestId: String, version: String) {
+            self.requestId = requestId
+            self.version = version
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+            case version
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 「深入了解」(raychiutw/purrdr.host#172;對應 app 的 YouShouldKnowAction.learnMore;需要使用者同意,app 先取得同意再送)。只對帶說明的 offer 有效:該 session 的 view 換成 explained(kind explained、line 不變、text 取原 view 的 explanation、iteration 1、shownAt 為主機現在的 epoch 毫秒)，不動 known 與計數器。view 不是 offer、或 offer 沒有非空白的 explanation(plugin 要另開 agent 產生，主機做不到)都回 you_should_know_note_changed。compare-and-swap:expected_version 不是目前的版本(或寫入前檔案被 plugin 改過)回可重試的 you_should_know_conflict;該 session 的註記已不是 kind／line／shown_at 所指那則回 you_should_know_note_changed;兩者都沒有寫入。安裝紀錄與還原同 you_should_know.add_known(view 的改動只在 plugin 沒改過 store 時隨位元組換回;不動 known，所以 added-known.json 不變)。沒有 store 回 you_should_know_not_found，line 去掉前後空白後為空回 invalid_message。
+    public struct YouShouldKnowLearnMore: Codable, Sendable, Equatable {
+        public var requestId: String
+        /// 註記所屬的 Claude session 完整 id(store 的 sessions[].id)。
+        public var sessionId: String
+        /// 畫面上那則 view 的種類(offer 或 explained);列舉容許未知值，不符合該列現在的 view 就是 you_should_know_note_changed。
+        public var kind: String
+        /// 註記的句子(去掉前後空白後不可為空)，要與該列現在的 view 相同。
+        public var line: String
+        /// view 的 shownAt(epoch 毫秒);省略表示該 view 沒有 shownAt。
+        public var shownAt: Int?
+        /// app 讀到的 store 版本。
+        public var expectedVersion: String
+
+        public init(requestId: String, sessionId: String, kind: String, line: String, shownAt: Int? = nil, expectedVersion: String) {
+            self.requestId = requestId
+            self.sessionId = sessionId
+            self.kind = kind
+            self.line = line
+            self.shownAt = shownAt
+            self.expectedVersion = expectedVersion
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+            case sessionId = "session_id"
+            case kind
+            case line
+            case shownAt = "shown_at"
+            case expectedVersion = "expected_version"
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 「深入了解」完成。
+    public struct YouShouldKnowLearnMoreResult: Codable, Sendable, Equatable {
+        public var requestId: String
+        /// 目前 store 的版本，下次寫入的 expected_version。
+        public var version: String
+
+        public init(requestId: String, version: String) {
+            self.requestId = requestId
+            self.version = version
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+            case version
+        }
+    }
+}
+
+extension HostServiceProtocol {
     /// 還原 Purrdr 對 You Should Know store 的修改(raychiutw/purrdr.host#167;app 以 SSH 寫的與主機服務寫的都能還原,安裝紀錄同一格式)。store 仍是最後一次寫入的樣子(plugin 沒再改過)→ 換回第一次寫入前的位元組;之後 plugin 又改過 → 只把 Purrdr 加進 known 的句子(added-known.json)拿掉，其餘保留;使用者刪掉的 store 不再建立;最後移除 ~/.purrdr/you-should-know/。沒有安裝紀錄時什麼都不做(restored 為 false)。紀錄壞了回 host_write_failed。
     public struct YouShouldKnowRestore: Codable, Sendable, Equatable {
         public var requestId: String
@@ -5519,6 +5716,194 @@ extension HostServiceProtocol {
             case requestId = "request_id"
             case catalog
             case claudeCache = "claude_cache"
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 各 Agent 的 herdr 整合狀態(raychiutw/purrdr.host#169;welcome.features 有 agent_integration 才能用)。對應 herdr integration status。沒有裝 herdr 的整合時 herdr 不會回報 agent_session,app 的聊天讀不到對話(畫面卡在「正在準備」),app 先查這個再決定要不要請使用者同意安裝。唯讀，唯讀裝置也可用，不改任何檔案。與 agents.installed 分開:那個是 Agent 本身裝了沒有，這個是 herdr 的整合裝了沒有。herdr 找不到回 agent_integration_herdr_not_found;herdr 太舊沒有 integration 指令回 agent_integration_herdr_too_old。
+    public struct AgentIntegrationStatus: Codable, Sendable, Equatable {
+        public var requestId: String
+
+        public init(requestId: String) {
+            self.requestId = requestId
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// herdr 列出的每個整合的狀態。清單隨 herdr 版本增加，app 對不認得的 agent 忽略。herdr 沒有整合的 Agent(claude、codex、grok、agy、pi、omp 之中)以 state unsupported 列出。
+    public struct AgentIntegrationStatusResult: Codable, Sendable, Equatable {
+        public var requestId: String
+        public var integrations: [AgentIntegration]
+
+        public init(requestId: String, integrations: [AgentIntegration]) {
+            self.requestId = requestId
+            self.integrations = integrations
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+            case integrations
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    public struct AgentIntegration: Codable, Sendable, Equatable {
+        /// Agent 名稱，與 agents.installed 同一套(claude、codex、grok、agy、pi、omp…;herdr 的 antigravity-cli 對應 agy);herdr 列出但 Purrdr 沒有對應名稱的用 herdr 的整合名稱。
+        public var agent: String
+        public var state: AgentIntegrationState
+        /// 已安裝的整合版本(herdr 的 vN);outdated 且是沒有版本標記的舊檔(herdr 的 legacy)、或沒安裝時省略。
+        public var version: Int?
+        /// 這版 herdr 帶的整合版本;current 時等於 version,not_installed 時省略。
+        public var latestVersion: Int?
+        /// herdr 回報的整合檔路徑;在家目錄底下時是相對家目錄、以 / 分隔的路徑(Windows 也是)，否則原樣。
+        public var path: String?
+        /// 安裝紀錄顯示這個整合是 Purrdr 裝的(裝之前不存在);只有這種才能用 agent_integration.restore 還原。
+        public var installedByPurrdr: Bool
+
+        public init(agent: String, state: AgentIntegrationState, version: Int? = nil, latestVersion: Int? = nil, path: String? = nil, installedByPurrdr: Bool) {
+            self.agent = agent
+            self.state = state
+            self.version = version
+            self.latestVersion = latestVersion
+            self.path = path
+            self.installedByPurrdr = installedByPurrdr
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case agent
+            case state
+            case version
+            case latestVersion = "latest_version"
+            case path
+            case installedByPurrdr = "installed_by_purrdr"
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// current:已安裝且是最新版;outdated:已安裝但比這版 herdr 帶的舊(重裝即更新);not_installed:沒安裝;unsupported:這版 herdr 沒有這個 Agent 的整合。列舉容許未知值。
+    public enum AgentIntegrationState: String, Codable, Sendable, CaseIterable {
+        case current
+        case outdated
+        case notInstalled = "not_installed"
+        case unsupported
+        /// 不認得的值(較新版本才有)。
+        case unrecognized
+
+        public init(from decoder: any Decoder) throws {
+            let value = try decoder.singleValueContainer().decode(String.self)
+            self = AgentIntegrationState(rawValue: value) ?? .unrecognized
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 安裝某個 Agent 的 herdr 整合(raychiutw/purrdr.host#169;welcome.features 有 agent_integration 才能用;需要使用者同意,app 先取得同意再送)。對應 herdr integration install <agent>。agent 只接受 claude、codex、grok、agy、pi、omp(其他回 invalid_message)。herdr 會寫入該 Agent 設定資料夾底下的 hook 腳本，並在設定檔加入 SessionStart hook 項目(claude:~/.claude/hooks/herdr-agent-state.sh 與 ~/.claude/settings.json;codex:~/.codex/herdr-agent-state.sh、hooks.json、config.toml 的 [features] hooks = true;grok:~/.grok/hooks/;agy:~/.gemini/config/hooks/ 與 hooks.json;pi:~/.pi/agent/extensions/;omp:~/.omp/agent/extensions/;細節見 AGENTS.md)，使用者設定檔裡其他內容原樣保留。重複安裝不會再改檔案。安裝前先記下這個整合原本的狀態(~/.purrdr/agent-integration/journal.json):原本就裝了(使用者自己裝的或舊版)，agent_integration.restore 不會移除。成功回新的狀態與 restart_required true(已經在跑的 Agent 不會補送 session,要重開)。失敗回可分類的錯誤碼、沒有半套紀錄:agent_integration_herdr_not_found、agent_integration_herdr_too_old、agent_integration_agent_not_found(該 Agent 的設定資料夾不存在，先裝 Agent)、agent_integration_unsupported(herdr 沒有這個 Agent 的整合)、agent_integration_permission_denied、agent_integration_failed(message 是 herdr 輸出的安全摘要)。
+    public struct AgentIntegrationInstall: Codable, Sendable, Equatable {
+        public var requestId: String
+        /// claude、codex、grok、agy、pi 或 omp。
+        public var agent: String
+
+        public init(requestId: String, agent: String) {
+            self.requestId = requestId
+            self.agent = agent
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+            case agent
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 安裝完成。
+    public struct AgentIntegrationInstallResult: Codable, Sendable, Equatable {
+        public var requestId: String
+        /// 安裝後重新查到的狀態。
+        public var integration: AgentIntegration
+        /// 永遠是 true:已經在跑的 Agent 不會補送 session，要重開才生效。
+        public var restartRequired: Bool
+
+        public init(requestId: String, integration: AgentIntegration, restartRequired: Bool) {
+            self.requestId = requestId
+            self.integration = integration
+            self.restartRequired = restartRequired
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+            case integration
+            case restartRequired = "restart_required"
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 還原 Purrdr 裝的 herdr 整合(raychiutw/purrdr.host#169;welcome.features 有 agent_integration 才能用;需要使用者同意)。對應 herdr integration uninstall <agent>,但只還原安裝紀錄裡「裝之前不存在」的整合:沒有紀錄(不是 Purrdr 裝的)或紀錄顯示裝之前就已安裝(使用者自己裝的、舊版)時不動任何檔案，restored 為 false 並附 reason。herdr 移除整合時只拿掉它自己的 hook 項目，不動使用者其他設定(codex 的 [features] hooks = true 與空的 hooks 資料夾會留著)。還原後移除該 Agent 的安裝紀錄。錯誤碼同 agent_integration.install。
+    public struct AgentIntegrationRestore: Codable, Sendable, Equatable {
+        public var requestId: String
+        /// claude、codex、grok、agy、pi 或 omp。
+        public var agent: String
+
+        public init(requestId: String, agent: String) {
+            self.requestId = requestId
+            self.agent = agent
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+            case agent
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 還原結果。
+    public struct AgentIntegrationRestoreResult: Codable, Sendable, Equatable {
+        public var requestId: String
+        /// true:Purrdr 裝的整合已移除;false:沒有動任何檔案，原因見 reason。
+        public var restored: Bool
+        /// restored 為 false 時才有。
+        public var reason: AgentIntegrationRestoreSkipped?
+        /// 還原後(或沒動時)重新查到的狀態。
+        public var integration: AgentIntegration
+
+        public init(requestId: String, restored: Bool, reason: AgentIntegrationRestoreSkipped? = nil, integration: AgentIntegration) {
+            self.requestId = requestId
+            self.restored = restored
+            self.reason = reason
+            self.integration = integration
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+            case restored
+            case reason
+            case integration
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// not_installed_by_purrdr:安裝紀錄裡沒有這個 Agent(不是 Purrdr 裝的);user_installed:安裝紀錄顯示裝之前就已安裝，不移除(紀錄也一併清掉，之後不再當作 Purrdr 裝的);already_removed:紀錄顯示是 Purrdr 裝的，但整合已經不在了(使用者自己移除了)，沒有再執行 herdr，紀錄清掉。列舉容許未知值。
+    public enum AgentIntegrationRestoreSkipped: String, Codable, Sendable, CaseIterable {
+        case notInstalledByPurrdr = "not_installed_by_purrdr"
+        case userInstalled = "user_installed"
+        case alreadyRemoved = "already_removed"
+        /// 不認得的值(較新版本才有)。
+        case unrecognized
+
+        public init(from decoder: any Decoder) throws {
+            let value = try decoder.singleValueContainer().decode(String.self)
+            self = AgentIntegrationRestoreSkipped(rawValue: value) ?? .unrecognized
         }
     }
 }
@@ -6782,7 +7167,7 @@ extension HostServiceProtocol {
 }
 
 extension HostServiceProtocol {
-    /// 錯誤種類。WSS 收到 device_token_invalid／device_token_revoked 後，主機服務以 close code 4401 關閉連線;HTTPS 請求回 401。transcript_not_allowed:session 不是 herdr 目前回報的，或路徑不是這條連線定位過的(或其 session 資料夾 subagents/ 底下的 .jsonl);transcript_unsupported:這種 agent 的對話紀錄主機服務還讀不了;file_changed:file.read 時檔案已不是要求的版本;push_plugin_failed:herdr plugin list／install／uninstall 失敗(message 是 herdr 的輸出);push_not_paired:push.update_muted／push.test 時這支裝置在這台主機沒有推播配對(push.test 另含後台回 404／410);codex_not_found:usage.codex 找不到 codex 執行檔;codex_not_signed_in:Codex 沒以 ChatGPT 登入(或用 API key);codex_failed:codex app-server 回報失敗、沒有回應或回應看不懂(message 是原因);claude_not_found:claude_usage.install 時 Claude Code 的設定資料夾(~/.claude)不存在;claude_settings_not_json:Claude 的 settings.json 不是合法的 JSON 物件，沒有改動檔案(0.12.0 起);claude_cli_not_found:usage.claude 找不到 claude 執行檔;claude_not_signed_in:Claude Code 沒以 claude.ai 方案登入(API key、第三方供應商時方案用量不適用);claude_usage_failed:claude 的 get_usage 失敗、沒有回應或回應看不懂(message 是原因);antigravity_not_found:antigravity_usage.install 時 Antigravity 的設定資料夾(~/.gemini/antigravity-cli)不存在(0.56.0 起);antigravity_settings_not_json:Antigravity 的 settings.json 不是合法的 JSON 物件，沒有改動檔案(0.56.0 起);antigravity_unsupported:舊版保留的碼，0.56.0 起 Windows 也能安裝 Antigravity 的 status line 包裝，不會再回;host_write_failed:claude_usage.*／antigravity_usage.* 的檔案無法安全修改(安裝紀錄壞了、設定檔不是一般檔案或讀不到、讀取之後被改過;message 是原因);push_send_failed:push.test 連不上後台或後台回其他狀態碼(message 是後台的錯誤碼，例如 subscription_required、rate_limited、apns_failed;沒有錯誤碼時是 http <狀態碼> 或連線錯誤);device_unknown:devices.revoke 的 device_id 不是這台主機配對過的裝置;upload_too_large:上傳的總大小或分塊超過 x-maximum-file-size／x-maximum-file-chunk;host_service_not_installed:主機服務不是安裝好的那份，不能從 app 管理;update_in_progress:已有另一個更新在進行;update_failed:取不到最新版本、改不了設定或啟動不了更新程序(message 是原因);pane_changed:送出前比對 expected_session／expected_screen 不符，沒有送出;cwd_not_allowed:git.status／git.diff 的 cwd 不是 herdr 目前回報的 Agent 工作目錄;not_git_repository:cwd 不在 git repo 的工作目錄裡;queue_full:這個 pane 的 Send When Done 佇列已有 20 則;queue_item_unknown:queue.remove／queue.reorder 的 item_id 不在佇列裡;request_interrupted:帶 idempotency_key 的請求在主機服務重啟前沒做完，結果不明，app 先看畫面再決定要不要用新的識別碼重送(0.56.0 起);agent_argument_not_allowed:agent.start 的 args 有清單外的旗標或不合格的值(見 x-agent-start-arguments-description;message 只指出第幾個參數);bypass_permissions_disabled:主機關閉了 Claude 的略過權限(purrdr bypass-permissions deny),要求 bypassPermissions 時不啟動;transcript_too_large:transcript.window 沒給 max_bytes 時，往前讀到 16 MiB 仍湊不滿 lines 行(超大對話檔，#108;改給 max_bytes 取得上限內的部分，或減少 lines);agent_request_unknown:permission.answer 的 agent_request_id 不認得、已結束或是舊的(0.56.0 起);agent_request_terminal_only:題目只能在終端機回答(question.terminal_only 為 true)，裝置送 question.answer／permission.answer 時回它，請求仍在等(0.56.0 起);codex_launcher_exists:codex_launcher.install 時 ~/.local/bin/codex 已是使用者自己的檔案(Windows:profile 裡已有標記區塊但不是 Purrdr 寫的)，沒有覆蓋(0.56.0 起);codex_launcher_unsupported:這個平台還不能安裝 Codex 啟動器(0.56.0 起，保留給還不支援的平台;macOS、Linux、Windows 目前都支援，不會回這個碼);you_should_know_invalid_store:You Should Know 的 store 不是 JSON 物件，沒有改動檔案;you_should_know_conflict:you_should_know.add_known／remove_known 的 expected_version 不是目前的版本，或寫入前 store 被 plugin 改過，沒有寫入，app 重讀、重套再送一次即可(可重試);you_should_know_not_found:you_should_know.add_known／remove_known／knew_it 時找不到 store;you_should_know_note_changed:you_should_know.knew_it 時該 session 的註記已不是 app 畫面上那則(plugin 換了新的或已處理)，沒有寫入，app 重讀即可(不必重送);其他 transcript_* 對應行為規格 §4.7 的缺席、不可讀、有歧義、已壓縮。hello.app_version 比 0.56.0 舊或沒給的連線只收 0.55.x 認得的碼:claude_cli_not_found 送 claude_not_found;agent_argument_not_allowed、bypass_permissions_disabled 送 invalid_message;claude_not_signed_in、claude_usage_failed、antigravity_*、codex_launcher_*、request_interrupted、agent_request_unknown、you_should_know_* 送 internal_error(message 不變);agent_request_terminal_only 送 invalid_message(message 不變)。
+    /// 錯誤種類。WSS 收到 device_token_invalid／device_token_revoked 後，主機服務以 close code 4401 關閉連線;HTTPS 請求回 401。transcript_not_allowed:session 不是 herdr 目前回報的，或路徑不是這條連線定位過的(或其 session 資料夾 subagents/ 底下的 .jsonl);transcript_unsupported:這種 agent 的對話紀錄主機服務還讀不了;file_changed:file.read 時檔案已不是要求的版本;push_plugin_failed:herdr plugin list／install／uninstall 失敗(message 是 herdr 的輸出);push_not_paired:push.update_muted／push.test 時這支裝置在這台主機沒有推播配對(push.test 另含後台回 404／410);codex_not_found:usage.codex 找不到 codex 執行檔;codex_not_signed_in:Codex 沒以 ChatGPT 登入(或用 API key);codex_failed:codex app-server 回報失敗、沒有回應或回應看不懂(message 是原因);claude_not_found:claude_usage.install 時 Claude Code 的設定資料夾(~/.claude)不存在;claude_settings_not_json:Claude 的 settings.json 不是合法的 JSON 物件，沒有改動檔案(0.12.0 起);claude_cli_not_found:usage.claude 找不到 claude 執行檔;claude_not_signed_in:Claude Code 沒以 claude.ai 方案登入(API key、第三方供應商時方案用量不適用);claude_usage_failed:claude 的 get_usage 失敗、沒有回應或回應看不懂(message 是原因);antigravity_not_found:antigravity_usage.install 時 Antigravity 的設定資料夾(~/.gemini/antigravity-cli)不存在(0.56.0 起);antigravity_settings_not_json:Antigravity 的 settings.json 不是合法的 JSON 物件，沒有改動檔案(0.56.0 起);antigravity_unsupported:舊版保留的碼，0.56.0 起 Windows 也能安裝 Antigravity 的 status line 包裝，不會再回;host_write_failed:claude_usage.*／antigravity_usage.* 的檔案無法安全修改(安裝紀錄壞了、設定檔不是一般檔案或讀不到、讀取之後被改過;message 是原因);push_send_failed:push.test 連不上後台或後台回其他狀態碼(message 是後台的錯誤碼，例如 subscription_required、rate_limited、apns_failed;沒有錯誤碼時是 http <狀態碼> 或連線錯誤);device_unknown:devices.revoke 的 device_id 不是這台主機配對過的裝置;upload_too_large:上傳的總大小或分塊超過 x-maximum-file-size／x-maximum-file-chunk;host_service_not_installed:主機服務不是安裝好的那份，不能從 app 管理;update_in_progress:已有另一個更新在進行;update_failed:取不到最新版本、改不了設定或啟動不了更新程序(message 是原因);pane_changed:送出前比對 expected_session／expected_screen 不符，沒有送出;cwd_not_allowed:git.status／git.diff 的 cwd 不是 herdr 目前回報的 Agent 工作目錄;not_git_repository:cwd 不在 git repo 的工作目錄裡;queue_full:這個 pane 的 Send When Done 佇列已有 20 則;queue_item_unknown:queue.remove／queue.reorder 的 item_id 不在佇列裡;request_interrupted:帶 idempotency_key 的請求在主機服務重啟前沒做完，結果不明，app 先看畫面再決定要不要用新的識別碼重送(0.56.0 起);agent_argument_not_allowed:agent.start 的 args 有清單外的旗標或不合格的值(見 x-agent-start-arguments-description;message 只指出第幾個參數);bypass_permissions_disabled:主機關閉了 Claude 的略過權限(purrdr bypass-permissions deny),要求 bypassPermissions 時不啟動;transcript_too_large:transcript.window 沒給 max_bytes 時，往前讀到 16 MiB 仍湊不滿 lines 行(超大對話檔，#108;改給 max_bytes 取得上限內的部分，或減少 lines);agent_request_unknown:permission.answer 的 agent_request_id 不認得、已結束或是舊的(0.56.0 起);agent_request_terminal_only:題目只能在終端機回答(question.terminal_only 為 true)，裝置送 question.answer／permission.answer 時回它，請求仍在等(0.56.0 起);codex_launcher_exists:codex_launcher.install 時 ~/.local/bin/codex 已是使用者自己的檔案(Windows:profile 裡已有標記區塊但不是 Purrdr 寫的)，沒有覆蓋(0.56.0 起);codex_launcher_unsupported:這個平台還不能安裝 Codex 啟動器(0.56.0 起，保留給還不支援的平台;macOS、Linux、Windows 目前都支援，不會回這個碼);you_should_know_invalid_store:You Should Know 的 store 不是 JSON 物件，沒有改動檔案;you_should_know_conflict:you_should_know.add_known／remove_known 的 expected_version 不是目前的版本，或寫入前 store 被 plugin 改過，沒有寫入，app 重讀、重套再送一次即可(可重試);you_should_know_not_found:you_should_know.add_known／remove_known／knew_it 時找不到 store;you_should_know_note_changed:you_should_know.knew_it 時該 session 的註記已不是 app 畫面上那則(plugin 換了新的或已處理)，沒有寫入，app 重讀即可(不必重送);agent_integration_herdr_not_found:agent_integration.*(0.56.0 起，#169)時找不到 herdr 執行檔;agent_integration_herdr_too_old:herdr 沒有 integration 指令(版本太舊);agent_integration_agent_not_found:agent_integration.install 時該 Agent 的設定資料夾不存在;agent_integration_unsupported:這版 herdr 沒有這個 Agent 的整合;agent_integration_permission_denied:herdr 寫整合檔時權限不足;agent_integration_failed:其他 herdr integration 失敗(message 是輸出的安全摘要:去掉控制字元、家目錄換成 ~、最多 400 字元);其他 transcript_* 對應行為規格 §4.7 的缺席、不可讀、有歧義、已壓縮。hello.app_version 比 0.56.0 舊或沒給的連線只收 0.55.x 認得的碼:claude_cli_not_found 送 claude_not_found;agent_argument_not_allowed、bypass_permissions_disabled 送 invalid_message;claude_not_signed_in、claude_usage_failed、antigravity_*、codex_launcher_*、request_interrupted、agent_request_unknown、you_should_know_*、agent_integration_* 送 internal_error(message 不變);agent_request_terminal_only 送 invalid_message(message 不變)。
     public enum ErrorCode: String, Codable, Sendable, CaseIterable {
         case invalidMessage = "invalid_message"
         case handshakeRequired = "handshake_required"
@@ -6842,6 +7227,12 @@ extension HostServiceProtocol {
         case youShouldKnowConflict = "you_should_know_conflict"
         case youShouldKnowNotFound = "you_should_know_not_found"
         case youShouldKnowNoteChanged = "you_should_know_note_changed"
+        case agentIntegrationHerdrNotFound = "agent_integration_herdr_not_found"
+        case agentIntegrationHerdrTooOld = "agent_integration_herdr_too_old"
+        case agentIntegrationAgentNotFound = "agent_integration_agent_not_found"
+        case agentIntegrationUnsupported = "agent_integration_unsupported"
+        case agentIntegrationPermissionDenied = "agent_integration_permission_denied"
+        case agentIntegrationFailed = "agent_integration_failed"
         case internalError = "internal_error"
         /// 不認得的值(較新版本才有)。
         case unrecognized

@@ -67,4 +67,8 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case codexLauncher
     /// 聊天通道 `conversation.*` 與 `transcript.workflow_run`(raychiutw/purrdr.host#158、#162,ADR-0024;以 `welcome.features` 的 `conversation_channel` 判斷)。
     case conversationChannel
+    /// `directory.list` 帶 `include_files` 回資料夾與檔案項目(raychiutw/purrdr.host#171;以 `welcome.features` 的 `directory_list_files` 或回應有 `entries` 判斷):檔案頁。
+    case directoryListFiles
+    /// You Should Know 的「略過」「深入了解」`you_should_know.dismiss`／`learn_more`(raychiutw/purrdr.host#172;以 `welcome.features` 的 `you_should_know_actions` 判斷)。
+    case youShouldKnowActions
 }

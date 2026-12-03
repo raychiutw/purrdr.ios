@@ -30,6 +30,9 @@ public final class FolderBrowserModel {
     /// 家目錄(第一次列出的資料夾):麵包屑以「~」代表。
     private var home: String?
 
+    /// 清單經主機服務(`directory.list`,#783)。
+    private let listing: any HostFolderListing
+    /// 上傳(主機服務的上傳只收進 Purrdr 的上傳資料夾,沒有「放進指定資料夾」的訊息,所以仍經主機通道的腳本)。
     private let folders: HostFolders
     /// 每次載入加一;晚到的舊結果丟棄。
     private var generation = 0
@@ -37,8 +40,10 @@ public final class FolderBrowserModel {
     private let skeletonRowCounts: any SkeletonRowCountStore
 
     public init(
-        folders: HostFolders, hostName: String, skeletonRowCounts: any SkeletonRowCountStore = InMemorySkeletonRowCountStore()
+        listing: any HostFolderListing, folders: HostFolders, hostName: String,
+        skeletonRowCounts: any SkeletonRowCountStore = InMemorySkeletonRowCountStore()
     ) {
+        self.listing = listing
         self.folders = folders
         self.hostName = hostName
         self.skeletonRowCounts = skeletonRowCounts
@@ -46,6 +51,7 @@ public final class FolderBrowserModel {
 
     /// 從指定資料夾開始的一層(push 進來的下一層,#620):沿用主機、家目錄與骨架列數,路徑一開始就有,麵包屑不必等載入。
     private init(child path: String, of parent: FolderBrowserModel) {
+        listing = parent.listing
         folders = parent.folders
         hostName = parent.hostName
         skeletonRowCounts = parent.skeletonRowCounts
@@ -109,7 +115,7 @@ public final class FolderBrowserModel {
         if case .loaded = phase, target == path { isRefresh = true } else { isRefresh = false }
         if !isRefresh { phase = .loading; query = "" }
         do {
-            let listing = try await folders.list(target)
+            let listing = try await self.listing.list(target)
             guard self.generation == generation else { return }
             if !listing.entries.isEmpty { skeletonRowCounts.save(listing.entries.count, for: .files) }
             if target == nil, home == nil { home = listing.path }
@@ -165,8 +171,6 @@ public final class FolderBrowserModel {
 
     static func message(for error: any Error) -> String {
         switch error {
-        case HostFolderError.notAFolderListing:
-            String(localized: "The host didn’t respond with a folder listing.")
         case HostFolderError.cannotOpen(let detail):
             detail.isEmpty
                 ? String(localized: "Couldn’t open this folder.")

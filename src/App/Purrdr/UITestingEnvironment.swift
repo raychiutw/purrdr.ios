@@ -141,7 +141,9 @@ enum UITestingEnvironment {
                 hostService: .uiTesting(
                     channel: demo,
                     hostServiceVersion: configuration.hostServiceIsOutdated ? "0.0.1" : FixedHostServiceReleases.uiTestingLatestVersion,
-                    pairedHosts: seeded.contains(.pairedHTTPS) ? [pairedHTTPSHost.id] : []),
+                    pairedHosts: seeded.contains(.pairedHTTPS) ? [pairedHTTPSHost.id] : [],
+                    // 檔案頁與資料夾瀏覽的內容來自 Demo 的主機服務(#783)。
+                    directory: HTTPSHostConnection(transport: DemoHostServiceTransport(host: demo), deviceToken: { "demo-device-token" })),
                 // 最新的主機服務版本固定,不連 GitHub(#362)。
                 hostServiceUpdates: HostServiceUpdates(releases: FixedHostServiceReleases.uiTesting, store: InMemoryHostServiceUpdateStore()),
                 tailscaleCheck: tailscaleCheck,

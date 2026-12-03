@@ -140,14 +140,24 @@ struct HostsModelTests {
         #expect(store.hosts.first?.operatingSystem == .linux)
     }
 
+    /// 檔案頁的清單經 SSH 橋接的主機服務(`directory.list`,#783):家目錄 `/Users/demo` 底下什麼都沒有。
+    static func listingAccess() -> HostServiceAccess {
+        let service = InMemoryHostService { message in
+            guard case .directoryList(let request) = message else { return [] }
+            return [.directoryListResult(.init(
+                requestId: request.requestId, path: request.path, directories: [], truncated: false,
+                entries: request.includeFiles == true ? [] : nil))]
+        }
+        return HostServiceAccess(makeBridgeConnection: { _, _ in service.connection() })
+    }
+
     @Test("登入 Shell 與檔案瀏覽開在選取中主機上，標題／副標是主機名稱")
     func loginShellAndFilesUseSelectedHost() async throws {
         let store = MemoryHostStore()
         store.hosts = [Self.studio]
         let real = FakeHost()
         await real.expectPTY(PTYRequest(columns: 80, rows: 24))
-        await real.expect(HostFolderCommand.list(nil), reply: FakeReply(stdout: Data("/Users/demo\n".utf8)))
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(real).make)
+        let model = HostsModel(store: store, demoChannel: FakeHost(), hostService: Self.listingAccess(), makeChannel: ChannelFactory(real).make)
         model.load()
 
         let shell = model.member(for: model.selection).loginShell()
@@ -169,11 +179,6 @@ struct HostsModelTests {
         let real = FakeHost()
         let log = Data(String(repeating: "purrdr upload log line\n", count: 200).utf8)
         let transfer = UploadTransfer.prepare(log, named: "first.log", deflate: SystemDeflate())
-        let home = FakeReply(stdout: Data("/Users/demo\n".utf8))
-        for _ in 0..<2 {
-            await real.expect(HostFolderCommand.list(nil), reply: home)
-            await real.expect(HostFolderCommand.list("/Users/demo"), reply: home)
-        }
         await real.expect(
             HostFolderCommand.upload(folder: "/Users/demo", name: "first.log", size: log.count, encoding: .gzip, transferSize: transfer.payload.count),
             reply: FakeReply(exitCode: 69))
@@ -183,7 +188,7 @@ struct HostsModelTests {
         await real.expect(
             HostFolderCommand.upload(folder: "/Users/demo", name: "second.log", size: log.count),
             reply: FakeReply(stdout: Data("/Users/demo/second.log\n".utf8)))
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(real).make)
+        let model = HostsModel(store: store, demoChannel: FakeHost(), hostService: Self.listingAccess(), makeChannel: ChannelFactory(real).make)
         model.load()
 
         let first = model.member(for: model.selection).folderBrowser()
@@ -195,7 +200,7 @@ struct HostsModelTests {
 
         #expect(transfer.encoding == .gzip)
         #expect(await real.unmetExpectations.isEmpty)
-        #expect(await real.executions.count == 7)
+        #expect(await real.executions.count == 3, "清單經主機服務,通道上只有三次上傳")
     }
 
     @Test("檔案瀏覽上傳文字檔時以 gzip 傳輸(系統 DEFLATE)")
@@ -205,12 +210,10 @@ struct HostsModelTests {
         let real = FakeHost()
         let log = Data(String(repeating: "purrdr upload log line\n", count: 200).utf8)
         let transfer = UploadTransfer.prepare(log, named: "build.log", deflate: SystemDeflate())
-        await real.expect(HostFolderCommand.list(nil), reply: FakeReply(stdout: Data("/Users/demo\n".utf8)))
         await real.expect(
             HostFolderCommand.upload(folder: "/Users/demo", name: "build.log", size: log.count, encoding: .gzip, transferSize: transfer.payload.count),
             reply: FakeReply(stdout: Data("/Users/demo/build.log\n".utf8)))
-        await real.expect(HostFolderCommand.list("/Users/demo"), reply: FakeReply(stdout: Data("/Users/demo\n".utf8)))
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(real).make)
+        let model = HostsModel(store: store, demoChannel: FakeHost(), hostService: Self.listingAccess(), makeChannel: ChannelFactory(real).make)
         model.load()
 
         let files = model.member(for: model.selection).folderBrowser()
@@ -218,7 +221,7 @@ struct HostsModelTests {
         await files.upload(log, named: "build.log")
 
         #expect(transfer.encoding == .gzip)
-        #expect(await real.executions.dropFirst().first?.stdin == transfer.payload)
+        #expect(await real.executions.first?.stdin == transfer.payload)
         #expect(await real.unmetExpectations.isEmpty)
     }
 

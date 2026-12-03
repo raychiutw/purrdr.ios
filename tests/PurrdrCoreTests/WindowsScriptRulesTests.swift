@@ -11,7 +11,7 @@ struct WindowsScriptRulesTests {
     func functionNamesAvoidAliases() throws {
         let scripts = [
             WindowsScripts.prelude, WindowsScripts.transcriptFunctions, WindowsScripts.follow, WindowsScripts.receive, WindowsScripts.hostUpload,
-            WindowsScripts.folderUpload, WindowsScripts.folderList, WindowsScripts.newChatFolders,
+            WindowsScripts.folderUpload, WindowsScripts.newChatFolders,
             WindowsScripts.hostFileFunctions, WindowsScripts.hostFileRead, WindowsScripts.hostFileFollow, WindowsScripts.hostFileApply, WindowsScripts.hostFileNewest,
             WindowsScripts.hostFileFetchScript,
             WindowsScripts.pushPairings, WindowsScripts.slashFunctions, WindowsScripts.slashDiscover,
@@ -35,7 +35,7 @@ struct WindowsScriptRulesTests {
     func endOfInputOnlyOnce() async throws {
         let host = CountingHost()
 
-        let session = try await WindowsHostChannel(host).execute(HostFolderCommand.list(nil))
+        let session = try await WindowsHostChannel(host).execute(SSHNewChatFolders.command(for: "~"))
         await session.closeStdin()
         await session.closeStdin()
 

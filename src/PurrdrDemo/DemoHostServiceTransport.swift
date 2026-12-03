@@ -272,10 +272,22 @@ actor DemoHostServiceSession: WebSocketSession {
             await answerPermission(request)
         case .questionAnswer(let request):
             await answerQuestion(request)
+        case .directoryList(let request):
+            await serve(request.requestId) { await listDirectory(request) }
         case .youShouldKnowRead(let request):
             await serve(request.requestId) { await readYouShouldKnow(request) }
         case .youShouldKnowKnewIt(let request):
             await serve(request.requestId) { await knewIt(request) }
+        case .youShouldKnowDismiss(let request):
+            await serve(request.requestId) {
+                await changeYouShouldKnow(.dismiss, requestID: request.requestId, session: request.sessionId, kind: request.kind,
+                    line: request.line, shownAt: request.shownAt, expectedVersion: request.expectedVersion)
+            }
+        case .youShouldKnowLearnMore(let request):
+            await serve(request.requestId) {
+                await changeYouShouldKnow(.learnMore, requestID: request.requestId, session: request.sessionId, kind: request.kind,
+                    line: request.line, shownAt: request.shownAt, expectedVersion: request.expectedVersion)
+            }
         case .youShouldKnowRestore(let request):
             await serve(request.requestId) {
                 let restored = await host.protocolState.youShouldKnow.original != nil
@@ -306,7 +318,7 @@ actor DemoHostServiceSession: WebSocketSession {
         HostServiceProtocol.Welcome(
             requestId: hello.requestId, protocolVersion: HostServiceProtocol.version, hostServiceVersion: hostServiceVersion,
             herdr: .init(version: "0.9.5", protocol: 22, capabilities: []), readOnly: false, homeDirectory: homeDirectory,
-            hostId: "demo-host", features: ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel"])
+            hostId: "demo-host", features: ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "you_should_know_actions"])
     }
 
     /// 對 `DemoHost` 的 herdr 通道送一個請求，結果交給 `makeReply`;herdr 回錯誤時照實轉成協定錯誤。
@@ -787,6 +799,25 @@ actor DemoHostServiceSession: WebSocketSession {
             requestId: request.requestId, agentRequestId: request.agentRequestId, outcome: result.outcome, actualAnswers: result.actualAnswers)))
     }
 
+    // MARK: - 資料夾(檔案頁、新增聊天,#783)
+
+    private func listDirectory(_ request: HostServiceProtocol.DirectoryList) async -> HostServiceProtocol.ServerMessage {
+        var path = request.path
+        while path.count > 1, path.hasSuffix("/") { path.removeLast() }
+        guard HostPathSyntax.isAbsolute(path), let items = await host.directoryItems(at: path) else {
+            return .errorMessage(.init(requestId: request.requestId, code: .directoryNotFound, message: "directory not found"))
+        }
+        let entries = request.includeFiles == true
+            ? items.map {
+                HostServiceProtocol.DirectoryEntry(
+                    name: $0.name, isDirectory: $0.isFolder, size: $0.isFolder ? nil : $0.size, modifiedAt: DemoFolders.modifiedAt)
+            }.sorted { $0.name.lowercased() < $1.name.lowercased() }
+            : nil
+        return .directoryListResult(.init(
+            requestId: request.requestId, path: path, directories: items.filter(\.isFolder).map(\.name).sorted(), truncated: false,
+            entries: entries))
+    }
+
     // MARK: - You Should Know(#783)
 
     private func readYouShouldKnow(_ request: HostServiceProtocol.YouShouldKnowRead) async -> HostServiceProtocol.ServerMessage {
@@ -799,21 +830,34 @@ actor DemoHostServiceSession: WebSocketSession {
     }
 
     private func knewIt(_ request: HostServiceProtocol.YouShouldKnowKnewIt) async -> HostServiceProtocol.ServerMessage {
+        await changeYouShouldKnow(
+            .knewIt, requestID: request.requestId, session: request.sessionId, kind: request.kind, line: request.line,
+            shownAt: request.shownAt, expectedVersion: request.expectedVersion)
+    }
+
+    /// 早就知道、略過、深入了解:比對版本與註記,套用同一份 store 規則後寫回。
+    private func changeYouShouldKnow(
+        _ action: YouShouldKnowAction, requestID: String, session: String, kind: String, line: String, shownAt: Int?, expectedVersion: String
+    ) async -> HostServiceProtocol.ServerMessage {
         var store = await host.protocolState.youShouldKnow
         func failure(_ code: HostServiceProtocol.ErrorCode) -> HostServiceProtocol.ServerMessage {
-            .errorMessage(.init(requestId: request.requestId, code: code, message: "you should know"))
+            .errorMessage(.init(requestId: requestID, code: code, message: "you should know"))
         }
-        guard request.expectedVersion == store.version else { return failure(.youShouldKnowConflict) }
+        guard expectedVersion == store.version else { return failure(.youShouldKnowConflict) }
         guard let parsed = YouShouldKnowStore(data: Data(store.text.utf8)),
-            let current = parsed.note(forSession: request.sessionId), current.kind.rawValue == request.kind, current.line == request.line,
-            current.shownAt == request.shownAt.map(Double.init),
-            let updated = try? parsed.applying(.knewIt, to: current, now: Date())
+            let current = parsed.note(forSession: session), current.kind.rawValue == kind, current.line == line,
+            current.shownAt == shownAt.map(Double.init),
+            let updated = try? parsed.applying(action, to: current, now: Date())
         else { return failure(.youShouldKnowNoteChanged) }
         store.original = store.original ?? store.text
         store.text = String(decoding: updated, as: UTF8.self)
         store.revision += 1
         await host.updateProtocolState { $0.youShouldKnow = store }
-        return .youShouldKnowKnewItResult(.init(requestId: request.requestId, version: store.version))
+        switch action {
+        case .knewIt: return .youShouldKnowKnewItResult(.init(requestId: requestID, version: store.version))
+        case .dismiss: return .youShouldKnowDismissResult(.init(requestId: requestID, version: store.version))
+        case .learnMore: return .youShouldKnowLearnMoreResult(.init(requestId: requestID, version: store.version))
+        }
     }
 
     // MARK: - 回覆

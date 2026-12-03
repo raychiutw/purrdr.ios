@@ -338,21 +338,6 @@ enum WindowsScripts {
 
     // MARK: - 資料夾
 
-    /// 資料夾清單：第一行是絕對路徑，接著每個項目一行，格式同 `ls -lnA`(種類、連結數、uid、gid、大小、月 日 時:分或年、名稱),
-    /// 讓 `FolderListing.parse` 不分主機。打不開 → 66。參數：路徑(空 = 家目錄)。
-    static let folderList = #"""
-        $d=$a[0];if(-not $d){$d=$env:USERPROFILE}
-        if(-not [IO.Directory]::Exists($d)){[Console]::Error.Write("cannot open $d");exit 66}
-        try{$e=@(Get-ChildItem -LiteralPath $d -Force)}catch{[Console]::Error.Write("cannot open $d");exit 66}
-        PWrite "$((Get-Item -LiteralPath $d -Force).FullName)`n"
-        $v=[Globalization.CultureInfo]::InvariantCulture;$now=Get-Date
-        foreach($x in $e){
-        if($x.Attributes -band [IO.FileAttributes]::ReparsePoint){$k='l---------';$z=0}elseif($x.PSIsContainer){$k='d---------';$z=0}else{$k='----------';$z=$x.Length}
-        $t=$x.LastWriteTime;if($t.Year -eq $now.Year -and $t -le $now.AddDays(1)){$w=$t.ToString('MMM d HH:mm',$v)}else{$w=$t.ToString('MMM d yyyy',$v)}
-        PWrite "$k 1 0 0 $z $w $($x.Name)`n"
-        }
-        """#
-
     /// 新增對話的資料夾瀏覽：第一行是絕對路徑，之後每行一個子資料夾(不含 `.` 開頭與隱藏的)。`~`、`~/…`、`~\…` 是家目錄。
     /// 不存在 → 66。參數：路徑。
     static let newChatFolders = #"""

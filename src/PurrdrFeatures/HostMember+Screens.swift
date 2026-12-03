@@ -25,7 +25,9 @@ extension HostMember {
     /// 這台主機的檔案瀏覽(從家目錄開始);壓得小的檔案以 gzip 傳輸，主機沒有 `gzip` 時記在這個成員上。
     package func folderBrowser() -> FolderBrowserModel {
         let folders = HostFolders(channel: channel, deflate: SystemDeflate(), gzipAvailability: gzipAvailability)
-        return FolderBrowserModel(folders: folders, hostName: environment.roster.name(of: host), skeletonRowCounts: environment.skeletonRowCounts)
+        return FolderBrowserModel(
+            listing: capabilities.folderListing.value ?? UnavailableFolderListing(), folders: folders,
+            hostName: environment.roster.name(of: host), skeletonRowCounts: environment.skeletonRowCounts)
     }
 
     /// 把文字放進這台主機某個聊天的輸入框(草稿):新增聊天沒送出的第一則訊息(#272)。
