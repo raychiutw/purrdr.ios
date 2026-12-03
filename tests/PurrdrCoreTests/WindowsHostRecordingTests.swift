@@ -5,72 +5,13 @@ import Testing
 
 /// Windows 主機(#6 spike)錄下的 herdr 0.9.5 回應，走和 macOS 相同的解析路徑。
 ///
-/// 守的是：Windows 上 `remote-api-bridge` 與 `terminal session control` 的 wire format 與 macOS 一致，
-/// 現有的 `HerdrClient`／`PaneTerminalClient` 不必為 Windows 另寫解析。Windows 的**指令方言**
+/// 守的是：Windows 上 `terminal session control` 的 frame 與關閉原因的 wire format 與 macOS 一致，
+/// 判讀不必為 Windows 另寫(app 的 Pane 終端機現在經主機服務,#783;這裡守錄製串流的判讀)。
+/// `remote-api-bridge` 的錄製回應判讀已隨 SSH 的 herdr wire 移除。Windows 的**指令方言**
 /// (`-EncodedCommand`、作業系統偵測)不在這裡，屬於 Windows 支援票(#26)。
 /// 錄製方式與實測結論見 `docs/research/terminal-session-control-windows.md`。
 @Suite("Windows 主機的錄製回應")
 struct WindowsHostRecordingTests {
-    static let bridge = HerdrCommand.bridge()
-
-    // MARK: - remote-api-bridge
-
-    @Test("ping:Git Bash 直接呼叫與 PowerShell -EncodedCommand 包裝，回應都解出伺服器版本，而且不送 EOF", arguments: [
-        "windows/ping.ndjson", "windows/ping.powershell.ndjson",
-    ])
-    func pingFromWindowsBridge(fixture: String) async throws {
-        let host = FakeHost()
-        await host.expect(Self.bridge, reply: .recorded(fixture))
-
-        #expect(try await HerdrClient(channel: host).ping() == "0.9.5")
-        // Windows 的 bridge 在 stdin EOF 時直接放棄請求，連 ping 都不回(實測);macOS 至少還會回 ping。
-        #expect(await host.executions.first?.closedStdin == false)
-    }
-
-    @Test("Windows 上連不到 socket(Rust 錯誤格式、在地化的系統訊息)→ server_not_running,保留原文")
-    func serverNotRunningOnWindows() async throws {
-        let stderr = Fixtures.data("windows/error.server-not-running.stderr.txt")
-        let host = FakeHost()
-        await host.expect(Self.bridge, reply: FakeReply(stderr: stderr, exitCode: 1))
-
-        let error = await #expect(throws: HerdrError.self) { try await HerdrClient(channel: host).ping() }
-
-        guard case .herdr(let code, let message) = error else {
-            Issue.record("不是 herdr 錯誤:\(String(describing: error))")
-            return
-        }
-        #expect(code == "server_not_running")
-        #expect(message.contains(#"C:\\Users\\demo\\AppData\\Roaming\\herdr\\sessions\\purrdr-nosuch\\herdr.sock"#))
-        #expect(message.contains("系統找不到指定的檔案"))
-    }
-
-    @Test("JSON 無效的請求:錯誤 envelope 的碼與原文和 macOS 相同")
-    func invalidRequestEnvelope() async throws {
-        let host = FakeHost()
-        await host.expect(Self.bridge, reply: .recorded("windows/error.invalid-request.ndjson"))
-
-        await #expect(throws: HerdrError.herdr(
-            code: "invalid_request", message: "invalid request: key must be a string at line 1 column 37"
-        )) {
-            try await HerdrClient(channel: host).ping()
-        }
-    }
-
-    @Test("events.subscribe:ack 之後的 workspace_closed 事件")
-    func workspaceClosedEvent() async throws {
-        let host = FakeHost()
-        await host.expect(Self.bridge, reply: .recorded("windows/events.workspace-closed.ndjson", keepsOpen: true))
-
-        let stream = try await HerdrClient(channel: host).subscribe([.init(.workspaceClosed)])
-        var events: [HerdrEvent] = []
-        for try await event in stream {
-            events.append(event)
-            if events.count == 2 { break }
-        }
-
-        #expect(events == [.subscriptionStarted, .event(name: "workspace_closed", paneID: nil)])
-    }
-
     // MARK: - terminal session control
 
     static func connect(_ host: FakeHost) async throws -> PaneTerminalConnection {

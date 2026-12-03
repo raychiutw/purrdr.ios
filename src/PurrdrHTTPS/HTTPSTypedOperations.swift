@@ -200,7 +200,7 @@ extension HTTPSHostConnection {
         }
     }
 
-    /// 記耗時的請求:與 SSH 相同(`SSHHostConnection.timedMethods`);快照輪詢這類頻繁的讀取不記。
+    /// 記耗時的請求:只記關鍵操作;快照輪詢這類頻繁的讀取不記。
     static let timedMethods: Set<String> = ["workspace.create", "tab.create", "agent.start", "agent.get", "agent.prompt", "pane.send_keys", "pane.send_text", "pane.read", "tab.close", "workspace.close"]
 
     private static func milliseconds(_ duration: Duration) -> Int {

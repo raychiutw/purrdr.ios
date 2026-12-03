@@ -4,13 +4,16 @@ import PurrdrHTTPS
 import PurrdrTestSupport
 import Testing
 
-/// SSH 主機的 workspace／tab／啟動 Agent／續接清單改走主機服務,不再經 SSH 的 herdr wire(#783)。
+/// SSH 主機的 workspace／tab／啟動 Agent／續接清單都是主機服務的操作(#783)。
 @Suite("SSH 主機的工作區操作走主機服務", .timeLimit(.minutes(1)))
-struct ServiceRoutedOperationsTests {
+struct ChannelBoundOperationsTests {
     struct Fixture {
-        let ssh = FakeHostConnection()
         let service = FakeHostConnection()
-        var routed: ServiceRoutedHostConnection { ServiceRoutedHostConnection(legacy: ssh, hostService: service) }
+        var routed: ChannelBoundHostConnection {
+            ChannelBoundHostConnection(
+                hostService: service,
+                lifecycle: .init(beginQuickDisconnectDetection: {}, endQuickDisconnectDetection: {}, disconnect: {}))
+        }
     }
 
     @Test("重新命名、關閉、建立 workspace 與 tab 走主機服務")
@@ -36,7 +39,6 @@ struct ServiceRoutedOperationsTests {
         #expect(workspace.workspace.workspaceID == "w8")
         #expect(tab.tabID == "w1:t2")
         #expect(await fixture.service.typedCalls.count == 7)
-        #expect(await fixture.ssh.typedCalls.isEmpty)
     }
 
     @Test("啟動 Agent、續接清單、等待、啟動狀態走主機服務")
@@ -53,14 +55,12 @@ struct ServiceRoutedOperationsTests {
         #expect(try await fixture.routed.waitForAgent(target: "w1:p1", until: [.idle], timeout: .seconds(1)))
         #expect(try await fixture.routed.agentLaunchState(target: "w1:p1").isReady)
         #expect(await fixture.service.typedCalls.count == 4)
-        #expect(await fixture.ssh.typedCalls.isEmpty)
     }
 
     @Test("主機服務版本取自主機服務(SSH 本身沒有),新增聊天才會走主機服務的就緒判斷")
     func hostServiceVersionComesFromService() async throws {
         let fixture = Fixture()
         await fixture.service.setHostServiceVersion("0.19.0")
-        await fixture.ssh.setHostServiceVersion(nil)
         #expect(try await fixture.routed.hostServiceVersion() == "0.19.0")
     }
 }

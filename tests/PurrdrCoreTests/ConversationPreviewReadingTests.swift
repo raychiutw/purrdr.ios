@@ -97,19 +97,6 @@ struct ConversationPreviewReadingTests {
         #expect(reading.preview == nil)
     }
 
-    @Test("預覽:包在 ChatRoutedHostConnection 裡也找得到聊天通道(走 chat)")
-    func chatRoutedConnectionResolvesChatChannel() async throws {
-        let chatService = Self.host { request in request.entries.map { .init(key: $0.key, change: .whole, version: "v1", text: "從 chat 來") } }
-        let baseService = InMemoryHostService(features: []) { _ in [] }
-        let routed = ChatRoutedHostConnection(base: Self.connection(over: baseService), chat: Self.connection(over: chatService))
-        let reader = TranscriptReader(connection: routed)
-
-        let readings = try await reader.previewReadings(of: [Self.request()])
-
-        #expect(readings["w1:p1"]?.preview?.text == "從 chat 來")
-        #expect(!Self.previewRequests(chatService).isEmpty)
-    }
-
     @Test("subagent:回路徑與父紀錄的委派訊息(任務通知讓卡片變完成),checksum 相同時沒有訊息")
     func subagentReadReturnsPathAndDecodedMessages() async throws {
         let subagentPath = Self.folder + "/subagents/agent-1.jsonl"

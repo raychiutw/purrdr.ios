@@ -11,13 +11,10 @@ struct HostProbeTests {
         let host = FakeHost()
         await host.expect(HerdrCommand.operatingSystem, reply: FakeReply(stdout: Data("Darwin\n".utf8)))
         await host.expect(HerdrCommand.version(herdr), reply: FakeReply(stdout: Data("herdr 0.9.5\n".utf8)))
-        await host.expect(HerdrCommand.bridge(herdr), reply: .recorded("ping.ndjson"))
-        await host.expect(HerdrCommand.bridge(herdr), reply: .recorded("session.snapshot.ndjson"))
-        await host.expect(HerdrCommand.bridge(herdr), reply: .recorded("integration.list.ndjson"))
         return host
     }
 
-    @Test("偵測主機 OS、herdr 伺服器版本、Agent 數與已安裝的 agent 整合")
+    @Test("偵測主機 OS 與 herdr 版本;Agent 列表與整合清單由主機服務提供,不再經 herdr bridge")
     func reportsHostDetails() async throws {
         let host = await Self.healthyHost()
 
@@ -25,19 +22,7 @@ struct HostProbeTests {
 
         #expect(report.operatingSystem == .macOS)
         #expect(report.herdrVersion == HerdrVersion("0.9.5"))
-        #expect(report.agentCount == 3)
-        // 只列出主機上有那個 agent 指令的整合(錄製檔:claude、copilot、hermes)。
-        #expect(report.integrations == [
-            AgentIntegration(target: "claude", label: "claude", state: .current),
-            AgentIntegration(target: "copilot", label: "copilot", state: .outdated),
-            AgentIntegration(target: "hermes", label: "hermes", state: .current),
-        ])
-        let methods = await host.executions.filter { $0.command == HerdrCommand.bridge(Self.herdr) }.map(\.stdinText)
-        #expect(methods == [
-            #"{"id":"purrdr:ping","method":"ping","params":{}}"# + "\n",
-            #"{"id":"purrdr:session.snapshot","method":"session.snapshot","params":{}}"# + "\n",
-            #"{"id":"purrdr:integration.list","method":"integration.list","params":{}}"# + "\n",
-        ])
+        #expect(await host.executions.filter { $0.command == HerdrCommand.bridge(Self.herdr) }.isEmpty)
         #expect(await host.unmetExpectations.isEmpty)
     }
 
@@ -62,21 +47,6 @@ struct HostProbeTests {
             _ = try await HostProbe(channel: host, herdr: Self.herdr).run()
         }
         #expect(await host.executions.map(\.command) == [HerdrCommand.operatingSystem, HerdrCommand.version(Self.herdr)])
-    }
-
-    @Test("這個 session 沒有在跑 herdr:bridge 連不到 socket")
-    func serverNotRunning() async {
-        let herdr = HerdrInstallation(session: "work")
-        let host = FakeHost()
-        await host.expect(HerdrCommand.operatingSystem, reply: FakeReply(stdout: Data("Darwin\n".utf8)))
-        await host.expect(HerdrCommand.version(herdr), reply: FakeReply(stdout: Data("herdr 0.9.5\n".utf8)))
-        // 真實主機 herdr 0.9.5 在 session 沒有伺服器時的輸出(路徑換成假值)。
-        let stderr = #"Error: Custom { kind: NotFound, error: "failed to connect to remote Herdr API socket /Users/demo/.config/herdr/sessions/work/herdr.sock: No such file or directory (os error 2)" }"# + "\n"
-        await host.expect(HerdrCommand.bridge(herdr), reply: FakeReply(stderr: Data(stderr.utf8), exitCode: 1, trigger: .afterStdinLine))
-
-        await #expect(throws: HostProbeError.serverNotRunning) {
-            _ = try await HostProbe(channel: host, herdr: herdr).run()
-        }
     }
 
     @Test("確認後更新 herdr:macOS／Linux 執行 update --handoff,伺服器自己交接到新版")
@@ -124,9 +94,6 @@ struct HostProbeTests {
     /// 偵測到 Windows 之後的連線測試：每個 herdr 指令都包成 PowerShell。
     static func expectHealthyWindowsHerdr(on host: FakeHost) async {
         await host.expect(windowsHerdr("'--version'"), reply: FakeReply(stdout: Data("herdr 0.9.5\n".utf8)))
-        await host.expect(windowsHerdr("'remote-api-bridge'"), reply: .recorded("windows/ping.powershell.ndjson"))
-        await host.expect(windowsHerdr("'remote-api-bridge'"), reply: .recorded("session.snapshot.ndjson"))
-        await host.expect(windowsHerdr("'remote-api-bridge'"), reply: .recorded("integration.list.ndjson"))
     }
 
     @Test("Git Bash 的 uname(MINGW64_NT-…、MSYS_NT-…)認成 Windows,之後的 herdr 指令都走 PowerShell", arguments: [

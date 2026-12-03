@@ -9,7 +9,7 @@ import PurrdrTestSupport
 import Testing
 import UniformTypeIdentifiers
 
-/// 在對話畫面附加圖片並送出(行為規格 F6.5、F7;#16)。herdr 走假主機;上傳腳本在本機暫存家目錄以真的 `/bin/sh` 跑。
+/// 在對話畫面附加圖片並送出(行為規格 F6.5、F7;#16)。herdr 走假主機;上傳經假的上傳到主機(`FakeHostUploader`,上傳本身是主機服務的 `file.upload.*`,見 `HTTPSHostUploadTests`)。
 @MainActor
 @Suite("對話附加圖片")
 struct ConversationImageTests {
@@ -17,17 +17,16 @@ struct ConversationImageTests {
 
     struct Setup {
         let base: ConversationSendTests.Setup
-        let uploads: LocalShellHost
+        let uploads: FakeHostUploader
         let store: FileAttachmentStore
         var model: ConversationModel { base.model }
     }
 
-    /// 開啟並讀完一次。`uploadChannel` 預設是另一個暫存家目錄(上傳走 stdin)。
+    /// 開啟並讀完一次。`interruptAfter` 不為 nil 時上傳一律中斷。
     static func opened(
         sleeper: RecordingSleeper = RecordingSleeper(), interruptAfter: Int? = nil
     ) async throws -> Setup {
-        let uploads = try LocalShellHost.temporary(feedsStdin: true)
-        let channel: any HostChannel = interruptAfter.map { InterruptingChannel(base: uploads, failAfter: $0) } ?? uploads
+        let uploads = FakeHostUploader(failure: interruptAfter == nil ? nil : HostUploadError.interrupted)
         let store = FileAttachmentStore(directory: FileManager.default.temporaryDirectory.appending(path: "purrdr-attachments-\(UUID().uuidString)"))
         let names = NameSequence()
         let base = try await ConversationSendTests.opened(sleeper: sleeper) { client, transcripts, drafts in
@@ -35,20 +34,19 @@ struct ConversationImageTests {
                 client: client, transcripts: transcripts, paneID: ConversationSendTests.paneID,
                 knownSessionID: ConversationModelTests.sessionID, cache: InMemoryConversationCache(),
                 clock: TestClock().clock, drafts: drafts,
-                images: ComposerAttachments.Dependencies(uploader: SSHHostUploader(channel: channel), store: store, makeName: { names.next() }),
+                images: ComposerAttachments.Dependencies(uploader: uploads, store: store, makeName: { names.next() }),
                 sleep: sleeper.sleep
             )
         }
         return Setup(base: base, uploads: uploads, store: store)
     }
 
-    static func uploadedFiles(_ setup: Setup) -> [String] {
-        ((try? FileManager.default.contentsOfDirectory(atPath: setup.uploads.temporaryDirectory.appending(path: "\(HostServiceProtocol.uploadFolder)-\(getuid())").path(percentEncoded: false))) ?? []).sorted()
+    static func uploadedFiles(_ setup: Setup) async -> [String] {
+        await setup.uploads.uploads.map(\.name.value).sorted()
     }
 
     static func uploadPath(_ setup: Setup, _ name: String) -> String {
-        let temporary = setup.uploads.temporaryDirectory.path(percentEncoded: false)
-        return (temporary.hasSuffix("/") ? temporary : temporary + "/") + "\(HostServiceProtocol.uploadFolder)-\(getuid())/" + name
+        "\(FakeHostUploader.folder)/\(name)"
     }
 
     // MARK: - 加入
@@ -120,7 +118,7 @@ struct ConversationImageTests {
 
         await setup.model.send()
 
-        #expect(Self.uploadedFiles(setup) == ["img-1.jpg"])
+        #expect(await Self.uploadedFiles(setup) == ["img-1.jpg"])
         let path = Self.uploadPath(setup, "img-1.jpg")
         let requests = await ConversationSendTests.promptRequests(setup.base)
         #expect(requests.count == 1)
@@ -167,8 +165,7 @@ struct ConversationImageTests {
         #expect(setup.model.echoes.isEmpty)
         #expect(setup.model.notice == .uploadFailed)
         #expect(!setup.model.isSending)
-        await setup.uploads.waitUntilFinished()
-        #expect(Self.uploadedFiles(setup).isEmpty)
+        #expect(await Self.uploadedFiles(setup).isEmpty)
     }
 
     @Test("HTTPS 主機的主機服務太舊：不送出，草稿與圖片保留，提示更新主機服務(#288)")
@@ -199,13 +196,13 @@ struct ConversationImageTests {
         #expect(setup.model.draft == "這是什麼")
         #expect(setup.model.attachments.count == 1)
         #expect(setup.model.attachments.first?.uploadedPath == Self.uploadPath(setup, "img-1.jpg"))
-        let uploadsBefore = setup.uploads.commands.count
+        let uploadsBefore = await setup.uploads.uploads.count
 
         await setup.base.host.bridge.expect(Self.bridge, reply: ConversationSendTests.snapshot())
         await setup.base.host.bridge.expect(Self.bridge, reply: ConversationSendTests.delivered)
         await setup.model.send()
 
-        #expect(setup.uploads.commands.count == uploadsBefore)
+        #expect(await setup.uploads.uploads.count == uploadsBefore)
         #expect(setup.model.attachments.isEmpty)
     }
 
@@ -228,7 +225,7 @@ struct ConversationImageTests {
         let requests = await ConversationSendTests.promptRequests(setup.base)
         #expect(requests.count == 2)
         #expect(requests.last?.contains(#""text":"hi\n\n\#(path)""#) == true)
-        #expect(setup.uploads.commands.count == 1)
+        #expect(await setup.uploads.uploads.count == 1)
     }
 
     @Test("移除附件;送出中不能移除")
@@ -250,7 +247,7 @@ struct ConversationImageTests {
         let reopened = ConversationModel(
             client: HerdrClient(channel: setup.base.host), transcripts: TranscriptReader(connection: ShellConversationConnection(host: setup.base.host)),
             paneID: ConversationSendTests.paneID, knownSessionID: ConversationModelTests.sessionID, cache: InMemoryConversationCache(),
-            drafts: setup.base.drafts, images: ComposerAttachments.Dependencies(uploader: SSHHostUploader(channel: setup.uploads), store: setup.store)
+            drafts: setup.base.drafts, images: ComposerAttachments.Dependencies(uploader: setup.uploads, store: setup.store)
         )
 
         #expect(reopened.attachments.map(\.fileName.value) == ["img-1.jpg"])

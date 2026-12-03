@@ -2,6 +2,7 @@ import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrSSH
+import PurrdrTestSupport
 import Synchronization
 import Testing
 
@@ -29,7 +30,7 @@ struct ClaudeHooksSettingsModelTests {
     }
 
     private struct HooksConnection: ForwardingHostConnection, ClaudeHooksManaging {
-        let base: any HostConnection = SSHHostConnection(channel: NoChannel())
+        let base: any HostConnection = FailingHostConnection(error: FakeHostConnectionError.unsupported)
         let recorder: Recorder
         var readOnly = false
         var tooOld = false

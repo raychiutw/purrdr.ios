@@ -172,48 +172,30 @@ struct HostsModelTests {
         #expect(await real.unmetExpectations.isEmpty)
     }
 
-    @Test("主機沒有 gzip 時記住：再開一次檔案瀏覽，上傳直接用 identity")
-    func filesRemembersHostWithoutGzip() async throws {
-        let store = MemoryHostStore()
-        store.hosts = [Self.studio]
-        let real = FakeHost()
-        let log = Data(String(repeating: "purrdr upload log line\n", count: 200).utf8)
-        let transfer = UploadTransfer.prepare(log, named: "first.log", deflate: SystemDeflate())
-        await real.expect(
-            HostFolderCommand.upload(folder: "/Users/demo", name: "first.log", size: log.count, encoding: .gzip, transferSize: transfer.payload.count),
-            reply: FakeReply(exitCode: 69))
-        await real.expect(
-            HostFolderCommand.upload(folder: "/Users/demo", name: "first.log", size: log.count),
-            reply: FakeReply(stdout: Data("/Users/demo/first.log\n".utf8)))
-        await real.expect(
-            HostFolderCommand.upload(folder: "/Users/demo", name: "second.log", size: log.count),
-            reply: FakeReply(stdout: Data("/Users/demo/second.log\n".utf8)))
-        let model = HostsModel(store: store, demoChannel: FakeHost(), hostService: Self.listingAccess(), makeChannel: ChannelFactory(real).make)
-        model.load()
-
-        let first = model.member(for: model.selection).folderBrowser()
-        await first.load()
-        await first.upload(log, named: "first.log")
-        let second = model.member(for: model.selection).folderBrowser()
-        await second.load()
-        await second.upload(log, named: "second.log")
-
-        #expect(transfer.encoding == .gzip)
-        #expect(await real.unmetExpectations.isEmpty)
-        #expect(await real.executions.count == 3, "清單經主機服務,通道上只有三次上傳")
-    }
-
-    @Test("檔案瀏覽上傳文字檔時以 gzip 傳輸(系統 DEFLATE)")
-    func filesUploadUsesGzip() async throws {
+    @Test("檔案瀏覽上傳文字檔時以 gzip 傳輸(系統 DEFLATE),經主機服務的 folder.upload.*,通道上不執行任何指令")
+    func filesUploadUsesGzipThroughHostService() async throws {
         let store = MemoryHostStore()
         store.hosts = [Self.studio]
         let real = FakeHost()
         let log = Data(String(repeating: "purrdr upload log line\n", count: 200).utf8)
         let transfer = UploadTransfer.prepare(log, named: "build.log", deflate: SystemDeflate())
-        await real.expect(
-            HostFolderCommand.upload(folder: "/Users/demo", name: "build.log", size: log.count, encoding: .gzip, transferSize: transfer.payload.count),
-            reply: FakeReply(stdout: Data("/Users/demo/build.log\n".utf8)))
-        let model = HostsModel(store: store, demoChannel: FakeHost(), hostService: Self.listingAccess(), makeChannel: ChannelFactory(real).make)
+        let service = InMemoryHostService(features: ["folder_upload"]) { message in
+            switch message {
+            case .directoryList(let request):
+                return [.directoryListResult(.init(
+                    requestId: request.requestId, path: request.path, directories: [], truncated: false,
+                    entries: request.includeFiles == true ? [] : nil))]
+            case .folderUploadStart(let start):
+                return [.folderUploadStartResult(.init(requestId: start.requestId, uploadId: "u1"))]
+            case .folderUploadChunk(let chunk):
+                return [.folderUploadChunkResult(.init(
+                    requestId: chunk.requestId, uploadId: "u1", received: transfer.payload.count, path: "/Users/demo/build.log", renamed: false))]
+            default: return []
+            }
+        }
+        let model = HostsModel(
+            store: store, demoChannel: FakeHost(), hostService: HostServiceAccess(makeBridgeConnection: { _, _ in service.connection() }),
+            makeChannel: ChannelFactory(real).make)
         model.load()
 
         let files = model.member(for: model.selection).folderBrowser()
@@ -221,8 +203,14 @@ struct HostsModelTests {
         await files.upload(log, named: "build.log")
 
         #expect(transfer.encoding == .gzip)
-        #expect(await real.executions.first?.stdin == transfer.payload)
-        #expect(await real.unmetExpectations.isEmpty)
+        let starts = service.requests(of: "folder.upload.start")
+        guard case .folderUploadStart(let start)? = starts.first else {
+            Issue.record("沒有送出 folder.upload.start")
+            return
+        }
+        #expect(start.encoding == .gzip && start.size == log.count && start.transferSize == transfer.payload.count)
+        #expect(start.folder == "/Users/demo" && start.name == "build.log")
+        #expect(await real.executions.isEmpty)
     }
 
     @Test("新增對話開在選取中主機(帶 herdr session);開始後重讀列表並開那個 pane 的聊天")

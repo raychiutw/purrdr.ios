@@ -33,17 +33,13 @@ struct NewChatLaunchTests {
         return FakeReply(stdout: Data(line.utf8) + [0x0A], trigger: .afterStdinLine)
     }
 
-    static func folder(_ path: String, resolvesTo absolute: String) -> (String, FakeReply) {
-        (SSHNewChatFolders.command(for: path), FakeReply(stdout: SSHNewChatFolders.output(path: absolute, folders: [])))
-    }
-
     static func createLine(cwd: String, label: String? = nil) -> String {
         let labelPart = label.map { #","label":"\#($0)""# } ?? ""
         return #"{"id":"purrdr:workspace.create","method":"workspace.create","params":{"cwd":"\#(cwd)","focus":false\#(labelPart)}}"# + "\n"
     }
 
     static func launcher(_ host: FakeHost, sleeper: RecordingSleeper = RecordingSleeper(fires: { $0 < .seconds(1) })) -> NewChatLauncher {
-        NewChatLauncher(client: HerdrClient(channel: host, sleep: sleeper.sleep), folders: SSHNewChatFolders(channel: host), sleep: sleeper.sleep)
+        NewChatLauncher(client: HerdrClient(channel: host, sleep: sleeper.sleep), folders: StubNewChatFolders(), sleep: sleeper.sleep)
     }
 
     @Test("預設權限模式沿用 agent 自己的設定：不帶 --permission-mode(不會預設成完全存取)")
@@ -52,8 +48,6 @@ struct NewChatLaunchTests {
         #expect(request.permissionMode == .agentDefault)
 
         let host = FakeHost()
-        let (command, reply) = Self.folder("~/ledger", resolvesTo: "/Users/demo/ledger")
-        await host.expect(command, reply: reply)
         await host.expect(Self.bridge, reply: Self.workspaceCreated())
         await host.expect(Self.bridge, reply: Self.agentStarted())
 
@@ -61,11 +55,11 @@ struct NewChatLaunchTests {
 
         #expect(created == NewChatStarted(workspace: CreatedWorkspace(workspaceID: "w4", rootPaneID: "w4:p1"), sentMessage: false))
         let executions = await host.executions
-        #expect(executions.map(\.command) == [command, Self.bridge, Self.bridge])
+        #expect(executions.map(\.command) == [Self.bridge, Self.bridge])
         // 先解析資料夾(herdr 對不存在的資料夾會默默改用家目錄),以絕對路徑建立;focus:false 不搶桌機焦點。
-        #expect(executions[1].stdinText == Self.createLine(cwd: "/Users/demo/ledger"))
+        #expect(executions[0].stdinText == Self.createLine(cwd: "/Users/demo/ledger"))
         // agent 名稱是資料夾名的 slug;herdr 等 60 秒;沒有 args。
-        #expect(executions[2].stdinText ==
+        #expect(executions[1].stdinText ==
             #"{"id":"purrdr:agent.start","method":"agent.start","params":{"kind":"claude","name":"ledger","pane_id":"w4:p1","timeout_ms":60000}}"# + "\n")
         #expect(executions.allSatisfy { !$0.stdinText.contains("bypassPermissions") && !$0.stdinText.contains("permission-mode") })
     }
@@ -73,8 +67,6 @@ struct NewChatLaunchTests {
     @Test("填了 tab 名稱:workspace 建好後對新 tab 送 tab.rename,之後才啟動 agent;沒填時不送")
     func tabLabelRenamesNewTab() async throws {
         let host = FakeHost()
-        let (command, reply) = Self.folder("/Users/demo/ledger", resolvesTo: "/Users/demo/ledger")
-        await host.expect(command, reply: reply)
         await host.expect(Self.bridge, reply: Self.workspaceCreated())
         await host.expect(Self.bridge, reply: FakeReply(
             stdout: Data(#"{"id":"purrdr:tab.rename","result":{"type":"ok"}}"#.utf8) + [0x0A], trigger: .afterStdinLine))
@@ -84,16 +76,14 @@ struct NewChatLaunchTests {
             NewChatRequest(folder: "/Users/demo/ledger", label: "Tax", tabLabel: "Draft", agent: .claude))
 
         let executions = await host.executions
-        #expect(executions.map(\.command) == [command, Self.bridge, Self.bridge, Self.bridge])
-        #expect(executions[1].stdinText == Self.createLine(cwd: "/Users/demo/ledger", label: "Tax"))
-        #expect(executions[2].stdinText == #"{"id":"purrdr:tab.rename","method":"tab.rename","params":{"label":"Draft","tab_id":"w4:t1"}}"# + "\n")
+        #expect(executions.map(\.command) == [Self.bridge, Self.bridge, Self.bridge])
+        #expect(executions[0].stdinText == Self.createLine(cwd: "/Users/demo/ledger", label: "Tax"))
+        #expect(executions[1].stdinText == #"{"id":"purrdr:tab.rename","method":"tab.rename","params":{"label":"Draft","tab_id":"w4:t1"}}"# + "\n")
     }
 
     @Test("選了權限模式：Claude 在 args 帶 --permission-mode;名稱用自訂名稱的 slug,label 照原樣")
     func explicitPermissionModeForClaude() async throws {
         let host = FakeHost()
-        let (command, reply) = Self.folder("/Users/demo/ledger", resolvesTo: "/Users/demo/ledger")
-        await host.expect(command, reply: reply)
         await host.expect(Self.bridge, reply: Self.workspaceCreated())
         await host.expect(Self.bridge, reply: Self.agentStarted())
 
@@ -101,8 +91,8 @@ struct NewChatLaunchTests {
             NewChatRequest(folder: "/Users/demo/ledger", label: "Tax Report 2026", agent: .claude, permissionMode: .acceptEdits))
 
         let executions = await host.executions
-        #expect(executions[1].stdinText == Self.createLine(cwd: "/Users/demo/ledger", label: "Tax Report 2026"))
-        #expect(executions[2].stdinText ==
+        #expect(executions[0].stdinText == Self.createLine(cwd: "/Users/demo/ledger", label: "Tax Report 2026"))
+        #expect(executions[1].stdinText ==
             #"{"id":"purrdr:agent.start","method":"agent.start","params":{"args":["--permission-mode","acceptEdits"],"kind":"claude","name":"tax-report-2026","pane_id":"w4:p1","timeout_ms":60000}}"# + "\n")
     }
 
@@ -127,49 +117,41 @@ struct NewChatLaunchTests {
         #expect(NewChatRequest(folder: "~/x", agent: .codex, resumeSession: "abc").agentArguments == ["--no-daemon"])
 
         let host = FakeHost()
-        let (command, reply) = Self.folder("/Users/demo/ledger", resolvesTo: "/Users/demo/ledger")
-        await host.expect(command, reply: reply)
         await host.expect(Self.bridge, reply: Self.workspaceCreated())
         await host.expect(Self.bridge, reply: Self.agentStarted(kind: "agy"))
 
         _ = try await Self.launcher(host).start(NewChatRequest(
             folder: "/Users/demo/ledger", agent: .agy, resumeSession: "00000000-0000-4000-8000-000000000000"))
 
-        #expect(await host.executions[2].stdinText ==
+        #expect(await host.executions[1].stdinText ==
             #"{"id":"purrdr:agent.start","method":"agent.start","params":{"args":["--conversation","00000000-0000-4000-8000-000000000000"],"kind":"agy","name":"ledger","pane_id":"w4:p1","timeout_ms":60000}}"# + "\n")
     }
 
     @Test("權限模式只給 Claude:Codex 只帶 --no-daemon、不帶權限模式,kind 用 herdr 的名稱")
     func permissionModeOnlyForClaude() async throws {
         let host = FakeHost()
-        let (command, reply) = Self.folder("~/notes", resolvesTo: "/Users/demo/notes")
-        await host.expect(command, reply: reply)
         await host.expect(Self.bridge, reply: Self.workspaceCreated())
         await host.expect(Self.bridge, reply: Self.agentStarted(kind: "codex"))
 
         _ = try await Self.launcher(host).start(NewChatRequest(folder: "~/notes", agent: .codex, permissionMode: .bypassPermissions))
 
-        #expect(await host.executions[2].stdinText ==
+        #expect(await host.executions[1].stdinText ==
             #"{"id":"purrdr:agent.start","method":"agent.start","params":{"args":["--no-daemon"],"kind":"codex","name":"notes","pane_id":"w4:p1","timeout_ms":60000}}"# + "\n")
     }
 
     @Test("資料夾不存在：不建立 workspace")
     func missingFolderCreatesNothing() async throws {
         let host = FakeHost()
-        await host.expect(SSHNewChatFolders.command(for: "~/nope"), reply: FakeReply(exitCode: 66))
-
         await #expect(throws: NewChatFolderError.notFound("~/nope")) {
             try await Self.launcher(host).start(NewChatRequest(folder: "~/nope", agent: .claude))
         }
-        #expect(await host.executions.count == 1)
+        #expect(await host.executions.isEmpty)
     }
 
     @Test("agent_pane_busy(shell 還沒到提示字元)每 750ms 重試，最多 4 次;agent_not_ready 視為成功")
     func retriesBusyPaneThenAcceptsNotReady() async throws {
         let host = FakeHost()
         let sleeper = RecordingSleeper(fires: { $0 < .seconds(1) })
-        let (command, reply) = Self.folder("~/ledger", resolvesTo: "/Users/demo/ledger")
-        await host.expect(command, reply: reply)
         await host.expect(Self.bridge, reply: Self.workspaceCreated())
         for _ in 0..<4 { await host.expect(Self.bridge, reply: Self.error("agent.start", code: "agent_pane_busy")) }
         await host.expect(Self.bridge, reply: Self.error("agent.start", code: "agent_not_ready"))
@@ -177,7 +159,7 @@ struct NewChatLaunchTests {
         let created = try await Self.launcher(host, sleeper: sleeper).start(NewChatRequest(folder: "~/ledger", agent: .claude))
 
         #expect(created.workspace.rootPaneID == "w4:p1")
-        #expect(await host.executions.count == 7)
+        #expect(await host.executions.count == 6)
         #expect(await sleeper.requested.filter { $0 == .milliseconds(750) }.count == 4)
         // 我方期限比 herdr 的等待多 60 秒，絕不比 herdr 先放棄。
         #expect(await sleeper.requested.contains(.seconds(120)))
@@ -220,8 +202,6 @@ struct NewChatLaunchTests {
     static let codexExitedScreen = "❯ codex --no-daemon\nerror: the argument '--no-daemon' cannot be used multiple times\n\nFor more information, try '--help'.\n❯ \n\n\n"
 
     static func startedWithPending(_ host: FakeHost) async {
-        let (command, reply) = folder("~/ledger", resolvesTo: "/Users/demo/ledger")
-        await host.expect(command, reply: reply)
         await host.expect(bridge, reply: workspaceCreated())
         await host.expect(bridge, reply: agentStartedPending())
     }
@@ -337,8 +317,6 @@ struct NewChatLaunchTests {
         await host.expect(Self.bridge, reply: PaneScreens.read(text: Self.codexExitedScreen))
         await #expect(throws: NewChatLaunchError.self) { try await launcher.start(NewChatRequest(folder: "~/ledger", agent: .codex)) }
 
-        let (command, reply) = Self.folder("~/ledger", resolvesTo: "/Users/demo/ledger")
-        await host.expect(command, reply: reply)
         await host.expect(Self.bridge, reply: Self.agentStarted(kind: "codex"))
         let started = try await launcher.start(NewChatRequest(folder: "~/ledger", agent: .codex))
 
@@ -423,8 +401,6 @@ struct NewChatLaunchTests {
     @Test("agent.prompt 回 agent_blocked:不丟錯誤，訊息留給聊天輸入框")
     func promptBlockedKeepsTheMessage() async throws {
         let host = FakeHost()
-        let (command, reply) = Self.folder("~/ledger", resolvesTo: "/Users/demo/ledger")
-        await host.expect(command, reply: reply)
         await host.expect(Self.bridge, reply: Self.workspaceCreated())
         await host.expect(Self.bridge, reply: Self.agentStarted())
         await host.expect(Self.bridge, reply: Self.error("agent.prompt", code: "agent_blocked", message: "agent is blocked"))
@@ -437,8 +413,6 @@ struct NewChatLaunchTests {
     @Test("agent.prompt 回 agent_not_ready(agent 還沒就緒):不丟錯誤，訊息留給聊天輸入框")
     func promptNotReadyKeepsTheMessage() async throws {
         let host = FakeHost()
-        let (command, reply) = Self.folder("~/ledger", resolvesTo: "/Users/demo/ledger")
-        await host.expect(command, reply: reply)
         await host.expect(Self.bridge, reply: Self.workspaceCreated())
         await host.expect(Self.bridge, reply: Self.agentStarted())
         await host.expect(Self.bridge, reply: Self.error("agent.prompt", code: "agent_not_ready", message: "agent w4:p1 is not an active named agent"))
@@ -451,8 +425,6 @@ struct NewChatLaunchTests {
     @Test("agent_pane_busy 重試 4 次仍失敗：丟出錯誤")
     func busyPaneGivesUpAfterFourRetries() async throws {
         let host = FakeHost()
-        let (command, reply) = Self.folder("~/ledger", resolvesTo: "/Users/demo/ledger")
-        await host.expect(command, reply: reply)
         await host.expect(Self.bridge, reply: Self.workspaceCreated())
         for _ in 0..<5 { await host.expect(Self.bridge, reply: Self.error("agent.start", code: "agent_pane_busy")) }
 
@@ -466,22 +438,17 @@ struct NewChatLaunchTests {
     func retryReusesOrClosesTheCreatedWorkspace() async throws {
         let host = FakeHost()
         let launcher = Self.launcher(host)
-        let (ledger, ledgerReply) = Self.folder("~/ledger", resolvesTo: "/Users/demo/ledger")
-        await host.expect(ledger, reply: ledgerReply)
         await host.expect(Self.bridge, reply: Self.workspaceCreated("w4"))
         await host.expect(Self.bridge, reply: Self.error("agent.start", code: "agent_start_failed"))
         await #expect(throws: HerdrError.self) { try await launcher.start(NewChatRequest(folder: "~/ledger", agent: .claude)) }
 
         // 同資料夾(以解析後的絕對路徑比較):不再建立 workspace。
-        await host.expect(ledger, reply: ledgerReply)
         await host.expect(Self.bridge, reply: Self.error("agent.start", code: "agent_start_failed"))
         await #expect(throws: HerdrError.self) { try await launcher.start(NewChatRequest(folder: "~/ledger", agent: .claude)) }
-        #expect(await host.executions.count == 5)
-        #expect(await host.executions[4].stdinText.contains(#""pane_id":"w4:p1""#))
+        #expect(await host.executions.count == 4)
+        #expect(await host.executions[3].stdinText.contains(#""pane_id":"w4:p1""#))
 
         // 換資料夾：先關掉 w4,再建立新的。
-        let (notes, notesReply) = Self.folder("~/notes", resolvesTo: "/Users/demo/notes")
-        await host.expect(notes, reply: notesReply)
         await host.expect(Self.bridge, reply: FakeReply(stdout: Data(#"{"id":"purrdr:workspace.close","result":{"type":"ok"}}"#.utf8) + [0x0A], trigger: .afterStdinLine))
         await host.expect(Self.bridge, reply: Self.workspaceCreated("w5"))
         await host.expect(Self.bridge, reply: Self.agentStarted(pane: "w5:p1"))
@@ -489,8 +456,8 @@ struct NewChatLaunchTests {
 
         #expect(created == NewChatStarted(workspace: CreatedWorkspace(workspaceID: "w5", rootPaneID: "w5:p1"), sentMessage: false))
         let executions = await host.executions
-        #expect(executions[6].stdinText == #"{"id":"purrdr:workspace.close","method":"workspace.close","params":{"workspace_id":"w4"}}"# + "\n")
-        #expect(executions[7].stdinText == Self.createLine(cwd: "/Users/demo/notes"))
+        #expect(executions[5].stdinText == #"{"id":"purrdr:workspace.close","method":"workspace.close","params":{"workspace_id":"w4"}}"# + "\n")
+        #expect(executions[6].stdinText == Self.createLine(cwd: "/Users/demo/notes"))
     }
 
     @Test("agent 名稱:NFKD 去掉組合符號、小寫、非英數變 -、最長 32 字(herdr 的規則);空的用 chat")

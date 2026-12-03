@@ -21,7 +21,7 @@ struct WindowsPathDisplayTests {
 
     @Test("檔案瀏覽：標題是最後一段;打開子資料夾用反斜線組路徑;往上一層到磁碟機根目錄為止")
     func folderBrowser() async throws {
-        let model = FolderBrowserModel(listing: Self.tree(), folders: HostFolders(channel: FakeHost()), hostName: "PC")
+        let model = FolderBrowserModel(listing: Self.tree(), folders: HostFolders(transport: FolderBrowserModelTests.Uploader()), hostName: "PC")
 
         await model.load()
         #expect(model.title == "demo")
@@ -39,7 +39,7 @@ struct WindowsPathDisplayTests {
 
     @Test("路徑麵包屑：Windows 家目錄以「~」開頭，家目錄外從磁碟機根目錄開始")
     func breadcrumbs() async throws {
-        let model = FolderBrowserModel(listing: Self.tree(), folders: HostFolders(channel: FakeHost()), hostName: "PC")
+        let model = FolderBrowserModel(listing: Self.tree(), folders: HostFolders(transport: FolderBrowserModelTests.Uploader()), hostName: "PC")
 
         await model.load()
         let child = model.child(at: try #require(model.childPath(for: FolderEntry(name: "ledger", kind: .folder, size: 96))))
@@ -52,15 +52,13 @@ struct WindowsPathDisplayTests {
 
     @Test("新增對話的資料夾選擇：子資料夾與上一層都用 Windows 路徑")
     func folderPicker() async {
-        let host = FakeHost()
-        await host.expect(SSHNewChatFolders.command(for: ""), reply: FakeReply(stdout: SSHNewChatFolders.output(path: #"C:\Users\demo"#, folders: ["ledger"])))
-        await host.expect(
-            SSHNewChatFolders.command(for: #"C:\Users\demo\ledger"#),
-            reply: FakeReply(stdout: SSHNewChatFolders.output(path: #"C:\Users\demo\ledger"#, folders: [])))
-        await host.expect(SSHNewChatFolders.command(for: #"C:\Users\demo"#), reply: FakeReply(stdout: SSHNewChatFolders.output(path: #"C:\Users\demo"#, folders: ["ledger"])))
-        await host.expect(SSHNewChatFolders.command(for: #"C:\Users"#), reply: FakeReply(stdout: SSHNewChatFolders.output(path: #"C:\Users"#, folders: ["demo"])))
-        await host.expect(SSHNewChatFolders.command(for: #"C:\"#), reply: FakeReply(stdout: SSHNewChatFolders.output(path: #"C:\"#, folders: ["Users"])))
-        let picker = FolderPickerModel(folders: SSHNewChatFolders(channel: host), start: nil)
+        let folders = ScriptedNewChatFolders()
+        await folders.expect("", NewChatFolderListing(path: #"C:\Users\demo"#, folders: ["ledger"]))
+        await folders.expect(#"C:\Users\demo\ledger"#, NewChatFolderListing(path: #"C:\Users\demo\ledger"#, folders: []))
+        await folders.expect(#"C:\Users\demo"#, NewChatFolderListing(path: #"C:\Users\demo"#, folders: ["ledger"]))
+        await folders.expect(#"C:\Users"#, NewChatFolderListing(path: #"C:\Users"#, folders: ["demo"]))
+        await folders.expect(#"C:\"#, NewChatFolderListing(path: #"C:\"#, folders: ["Users"]))
+        let picker = FolderPickerModel(folders: folders, start: nil)
 
         await picker.load()
         await picker.open("ledger")
@@ -70,7 +68,7 @@ struct WindowsPathDisplayTests {
         await picker.goUp()
         #expect(picker.chosenPath == #"C:\"#)
         #expect(!picker.canGoUp)
-        #expect(await host.unmetExpectations.isEmpty)
+        #expect(await folders.unmetExpectations.isEmpty)
     }
 
     @Test("列表副標的資料夾：Windows 路徑取最後兩段，以反斜線連接")

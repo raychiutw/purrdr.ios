@@ -176,22 +176,4 @@ struct TypedCallerMigration2Tests {
         #expect(!sessions.isEmpty)
         #expect(sessions.allSatisfy { $0.modified != nil })
     }
-
-    // MARK: - SSH 沿用 herdr NDJSON
-
-    @Test("SSH 的型別化 prompt:一行 agent.prompt(不帶比對欄位),回應換成 PromptReply")
-    func sshPrompt() async throws {
-        let host = FakeHost()
-        let reply = FakeReply(
-            stdout: Data(#"{"id":"purrdr:agent.prompt","result":{"type":"agent_prompted","delivery":"written_to_pty"}}"#.utf8 + [0x0A]),
-            trigger: .afterStdinLine)
-        await host.expect(TypedHostConnectionTests.bridgeCommand, reply: reply)
-
-        let result = try await SSHHostConnection(channel: host).sendPrompt(
-            target: "w1:p1", text: "hi", wait: nil, expecting: SendExpectation(session: "s"))
-
-        #expect(result.writtenOnly)
-        let stdin = try #require(await host.executions.first?.stdinText)
-        #expect(stdin.contains(#""method":"agent.prompt""#) && !stdin.contains("expected_session"))
-    }
 }

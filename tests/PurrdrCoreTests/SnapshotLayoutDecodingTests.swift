@@ -6,13 +6,11 @@ import Testing
 /// Spaces 版面圖與聊天身分需要的 snapshot 欄位(行為規格 §3.5、F4)。
 @Suite("讀 snapshot:tab、pane、版面與 session")
 struct SnapshotLayoutDecodingTests {
-    static let bridge = HerdrCommand.bridge()
-
     static func snapshot(modify: ((inout [String: Any]) -> Void)? = nil) async throws -> HostSnapshot {
-        let host = FakeHost()
-        let reply: FakeReply = modify.map { .recorded("session.snapshot.ndjson", modify: $0) } ?? .recorded("session.snapshot.ndjson")
-        await host.expect(bridge, reply: reply)
-        return try await HerdrClient(channel: host).snapshot()
+        let connection = FakeHostConnection()
+        let wire = modify.map { Fixtures.modifiedLine("session.snapshot.ndjson", modify: $0) } ?? Fixtures.data("session.snapshot.ndjson")
+        await connection.expect(.snapshot, wire: wire)
+        return try await HerdrClient(connection: connection).snapshot()
     }
 
     @Test("workspace 帶作用中 tab;tab 帶順序與名稱")

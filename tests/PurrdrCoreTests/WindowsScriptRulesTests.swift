@@ -10,8 +10,7 @@ struct WindowsScriptRulesTests {
     @Test("腳本裡的 PowerShell 函式都以 P 開頭、名稱夠長：alias 優先於函式，`rd` 會變成 Remove-Item、`ls` 會變成 Get-ChildItem")
     func functionNamesAvoidAliases() throws {
         let scripts = [
-            WindowsScripts.prelude, WindowsScripts.transcriptFunctions, WindowsScripts.receive, WindowsScripts.hostUpload,
-            WindowsScripts.folderUpload, WindowsScripts.newChatFolders,
+            WindowsScripts.prelude, WindowsScripts.transcriptFunctions,
             WindowsScripts.hostFileFunctions, WindowsScripts.hostFileRead, WindowsScripts.hostFileFollow, WindowsScripts.hostFileApply, WindowsScripts.hostFileNewest,
             WindowsScripts.hostFileFetchScript,
             WindowsScripts.pushPairings, WindowsScripts.slashFunctions, WindowsScripts.slashDiscover,
@@ -27,7 +26,7 @@ struct WindowsScriptRulesTests {
     func endOfInputOnlyOnce() async throws {
         let host = CountingHost()
 
-        let session = try await WindowsHostChannel(host).execute(SSHNewChatFolders.command(for: "~"))
+        let session = try await WindowsHostChannel(host).execute(ClaudeSlashCommand.discover(cwd: "C:\\w", transcriptPath: nil))
         await session.closeStdin()
         await session.closeStdin()
 

@@ -17,15 +17,14 @@ struct NewChatAgentIntegrationTests {
             provider: provider, consent: InMemoryAgentIntegrationConsent(consented: consented ? ["host"] : []), hostKey: "host",
             isReadOnly: { readOnly })
         let model = NewChatModel(
-            launcher: NewChatLauncher(client: HerdrClient(channel: host), folders: SSHNewChatFolders(channel: host)),
-            folders: SSHNewChatFolders(channel: host), integration: integration)
+            launcher: NewChatLauncher(client: HerdrClient(channel: host), folders: StubNewChatFolders()),
+            folders: StubNewChatFolders(), integration: integration)
         model.folder = "~/ledger"
         model.message = "Fix the CSV quoting"
         return (model, integration, provider)
     }
 
     private static func expectLaunch(_ host: FakeHost) async {
-        await host.expect(SSHNewChatFolders.command(for: "~/ledger"), reply: NewChatModelTests.listing("/Users/demo/ledger", []))
         await host.expect(NewChatModelTests.bridge, reply: NewChatModelTests.reply(NewChatModelTests.created))
         await host.expect(
             NewChatModelTests.bridge,

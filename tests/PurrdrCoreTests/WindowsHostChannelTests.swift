@@ -54,12 +54,14 @@ struct WindowsHostChannelTests {
         #expect(PowerShell.quote("a\u{2019}b") == "'a\u{2019}\u{2019}b'")
     }
 
-    @Test("bridge:包成 -EncodedCommand 呼叫 herdr,stdin 原樣轉給 herdr、不送 EOF")
+    @Test("bridge:包成 -EncodedCommand 呼叫 herdr,stdin 原樣轉給 herdr、不送 EOF(主機服務的 SSH 橋接也是這條路)")
     func bridgeOverPowerShell() async throws {
         let host = FakeHost()
         await host.expect(Self.encoded(Self.herdrScript("'remote-api-bridge'")), reply: .recorded("windows/ping.powershell.ndjson"))
 
-        #expect(try await HerdrClient(channel: WindowsHostChannel(host)).ping() == "0.9.5")
+        let session = try await WindowsHostChannel(host).execute(HerdrCommand.bridge())
+        try await session.write(Data(#"{"id":"purrdr:ping","method":"ping","params":{}}"#.utf8 + [0x0A]))
+
         #expect(await host.executions.first?.stdinText == #"{"id":"purrdr:ping","method":"ping","params":{}}"# + "\n")
         #expect(await host.executions.first?.closedStdin == false)
     }
