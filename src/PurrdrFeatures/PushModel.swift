@@ -291,7 +291,10 @@ public final class PushService {
     /// 配對雜湊 → 後台目前記的名稱與圖示(啟動讀配對清單得到;補傳成功後更新)。沒有紀錄的視為不知道,會補傳。
     private var backendProfiles: [String: PushHostProfile] = [:]
     private var reconcileRunning = false
-    private var reconcileQueued = false
+    /// 一輪進行中又被要求的範圍(併成最寬的一個):這輪做完接著再跑一輪。
+    private var reconcileQueued: ReconcileScope?
+    /// 一輪進行中才呼叫的人:等到接著的那輪也做完才返回(呼叫端要的是「已對帳」,不是「已排隊」)。
+    private var reconcileWaiters: [CheckedContinuation<Void, Never>] = []
     /// 即時動態的活動權杖(hex,#763):`Activity.pushTokenUpdates` 給的;沒有活動是 `nil`。
     private var activityToken: String?
     /// 後台已記下的活動權杖(註冊成功才記)。
@@ -304,12 +307,11 @@ public final class PushService {
         Task { await reconcile() }
     }
 
-    /// 登出前呼叫:不等對帳,盡力移除後台的活動權杖(失敗不擋登出;後台會跟著工作階段與配對清理)。
+    /// 登出前呼叫:盡力移除後台的活動權杖(失敗不擋登出;後台會跟著工作階段與配對清理)。
+    /// 經對帳的單一進行輪送出:進行中的那輪(可能正在註冊這個權杖)做完才移除,另一輪也不會重送移除。
     public func removeActivityToken() async {
         activityToken = nil
-        guard registeredActivityToken != nil, let device = try? device() else { return }
-        _ = try? await session.removeLiveActivityToken(deviceID: device.id)
-        registeredActivityToken = nil
+        await reconcile(scope: .activityTokenOnly)
     }
     /// 啟動的補傳做過了:之後的改名與換圖示才即時同步(之前的由啟動一併處理,免得每次都重送一遍)。
     private var profilesReconciled = false
@@ -423,6 +425,23 @@ public final class PushService {
         case withoutNames
         /// 還判斷不了這支裝置有沒有被遠端關閉:只撤銷。
         case revocationsOnly
+        /// 登出前:只處理即時動態的活動權杖。
+        case activityTokenOnly
+
+        /// 範圍由窄到寬:併成一輪時取寬的。
+        private var breadth: Int {
+            switch self {
+            case .activityTokenOnly: 0
+            case .revocationsOnly: 1
+            case .withoutNames: 2
+            case .everything: 3
+            }
+        }
+
+        func merged(with other: ReconcileScope?) -> ReconcileScope {
+            guard let other, other.breadth > breadth else { return self }
+            return other
+        }
     }
 
     /// 一輪對帳(#760):待撤銷、註冊(權杖輪替、舊版 app)與補名一起算成請求送出。失敗的下一輪自然補上
@@ -433,19 +452,38 @@ public final class PushService {
 
     func reconcile(scope: ReconcileScope) async {
         guard !reconcileRunning else {
-            reconcileQueued = true
+            reconcileQueued = scope.merged(with: reconcileQueued)
+            await withCheckedContinuation { reconcileWaiters.append($0) }
             return
         }
         reconcileRunning = true
-        defer { reconcileRunning = false }
-        repeat {
-            reconcileQueued = false
+        defer {
+            reconcileRunning = false
+            reconcileQueued = nil
+            let waiters = reconcileWaiters
+            reconcileWaiters = []
+            for waiter in waiters { waiter.resume() }
+        }
+        var scope = scope
+        while true {
             guard await runReconcileRound(scope: scope) else { return }
-        } while reconcileQueued
+            guard let queued = reconcileQueued else { return }
+            reconcileQueued = nil
+            scope = queued
+        }
     }
 
     /// - Returns: `false` 表示登入已失效。
     private func runReconcileRound(scope: ReconcileScope) async -> Bool {
+        if scope == .activityTokenOnly {
+            let result = await PushReconciler.run(
+                desired: PushDesiredState(deviceToken: nil, activityToken: activityToken),
+                observed: PushObservedState(registeredActivityToken: registeredActivityToken)
+            ) { request in
+                try await self.send(request)
+            }
+            return !result.signedOut
+        }
         let pairings = store.pairings.sorted { $0.value < $1.value }.map {
             PushDesiredPairing(keyHash: $0.value, kinds: store.kinds(forKeyHash: $0.value), profile: profile(forHost: $0.key))
         }
