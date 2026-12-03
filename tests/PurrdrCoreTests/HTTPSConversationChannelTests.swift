@@ -227,4 +227,66 @@ struct HTTPSConversationChannelTests {
             _ = try await Self.connection(over: service).readOlderConversation(path: Self.path, cursor: "x", limit: 10, maxBytes: nil)
         }
     }
+    @Test("readWorkflow:結構化 run 轉成 app 的 WorkflowRun,checksum 原樣記下")
+    func readWorkflowReturnsRun() async throws {
+        let host = HostServiceProtocol.WorkflowRun(
+            name: "w", isRunning: true,
+            phases: [.init(title: "Check", agents: [.init(agentId: "a1", label: "links", state: .completed, activity: "WebFetch x")])], logs: ["hi"])
+        let service = InMemoryHostService(features: Self.features) { message in
+            guard case .transcriptWorkflowRun(let request) = message else { return [] }
+            return [.transcriptWorkflowRunResult(.init(requestId: request.requestId, kind: .run, checksum: "c1", run: host))]
+        }
+
+        let read = try await Self.connection(over: service).readWorkflow(sessionFolder: Self.folder, runID: "run_1", knownChecksum: nil)
+
+        guard case .run(let checksum, let run) = read else {
+            Issue.record("預期 run,實際 \(read)")
+            return
+        }
+        #expect(checksum == "c1")
+        #expect(run.name == "w")
+        #expect(run.logs == ["hi"])
+        #expect(run.agents.first?.agentID == "a1")
+        #expect(run.agents.first?.state == .completed)
+        #expect(run.agents.first?.activity == "WebFetch x")
+    }
+
+    @Test("readWorkflow:已知 checksum 原樣帶給主機;主機沒回內容就是 unchanged")
+    func readWorkflowUnchanged() async throws {
+        let service = InMemoryHostService(features: Self.features) { message in
+            guard case .transcriptWorkflowRun(let request) = message else { return [] }
+            return [.transcriptWorkflowRunResult(.init(requestId: request.requestId, kind: .journal, checksum: "c1"))]
+        }
+
+        let read = try await Self.connection(over: service).readWorkflow(sessionFolder: Self.folder, runID: "run_1", knownChecksum: "c1")
+
+        #expect(read == .unchanged)
+        guard case .transcriptWorkflowRun(let request) = service.requests.first else {
+            Issue.record("預期送出 transcript.workflow_run")
+            return
+        }
+        #expect(request.knownChecksum == "c1")
+    }
+
+    @Test("readWorkflow:主機認不得時帶原文,app 原樣交出")
+    func readWorkflowUnrecognizedReturnsRawText() async throws {
+        let service = InMemoryHostService(features: Self.features) { message in
+            guard case .transcriptWorkflowRun(let request) = message else { return [] }
+            return [.transcriptWorkflowRunResult(.init(requestId: request.requestId, kind: .run, checksum: "c9", content: "{\"status\":"))]
+        }
+
+        let read = try await Self.connection(over: service).readWorkflow(sessionFolder: Self.folder, runID: "run_1", knownChecksum: nil)
+
+        #expect(read == .unrecognized(checksum: "c9", content: "{\"status\":"))
+    }
+
+    @Test("readWorkflow:主機服務沒有聊天通道時要求更新,不送 workflow 請求")
+    func readWorkflowRequiresConversationChannel() async throws {
+        let service = InMemoryHostService(features: []) { _ in [] }
+
+        await #expect(throws: (any Error).self) {
+            _ = try await Self.connection(over: service).readWorkflow(sessionFolder: Self.folder, runID: "run_1", knownChecksum: nil)
+        }
+        #expect(service.requests.isEmpty)
+    }
 }
