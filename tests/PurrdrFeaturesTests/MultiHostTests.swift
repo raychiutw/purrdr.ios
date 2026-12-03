@@ -36,7 +36,7 @@ final class BridgesByAddress {
 
     func access() -> HostServiceAccess {
         HostServiceAccess(makeBridgeConnection: { [self] host, _ in
-            services[host.ssh?.endpoint.host ?? ""] ?? FakeHostConnection()
+            services[host.ssh?.endpoint.host ?? ""] ?? InMemoryHostService.unreachable().connection()
         })
     }
 }
@@ -66,10 +66,8 @@ struct MultiHostTests {
             makeChannel: channels.make)
     }
 
-    static func healthy() async -> FakeHostConnection {
-        let service = FakeHostConnection()
-        await service.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson"))
-        return service
+    static func healthy() async -> any HostConnection {
+        await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")]).connection()
     }
 
     static func unreachable() async -> FakeHostConnection {

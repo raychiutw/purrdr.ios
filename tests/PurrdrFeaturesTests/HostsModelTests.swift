@@ -33,11 +33,11 @@ struct HostsModelTests {
         let store = MemoryHostStore()
         store.hosts = [Self.studio]
         let real = FakeHost()
-        let service = FakeHostConnection()
-        await service.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson"))
+        let service = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")])
         let factory = ChannelFactory(real)
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(), hostService: BridgesByAddress(["studio-mac": service]).access(), makeChannel: factory.make)
+            store: store, demoChannel: FakeHost(), hostService: BridgesByAddress(["studio-mac": service.connection()]).access(),
+            makeChannel: factory.make)
 
         model.load()
         await model.agentList.load()
@@ -46,7 +46,7 @@ struct HostsModelTests {
         #expect(factory.endpoints == [Self.studio].compactMap(\.ssh?.endpoint))
         #expect(factory.pins == [Self.pin])
         #expect(model.agentList.sections.flatMap(\.rows).count == 3)
-        #expect(await service.unmetExpectations.isEmpty)
+        #expect(service.requests(of: "agents.list").count == 1)
         #expect(await real.executions.isEmpty, "列表不再經通道送 herdr 指令")
     }
 
@@ -72,10 +72,9 @@ struct HostsModelTests {
         let store = MemoryHostStore()
         store.hosts = [pc]
         let real = FakeHost()
-        let service = FakeHostConnection()
-        await service.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson"))
+        let service = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")])
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(), hostService: BridgesByAddress(["studio-mac": service]).access(),
+            store: store, demoChannel: FakeHost(), hostService: BridgesByAddress(["studio-mac": service.connection()]).access(),
             makeChannel: ChannelFactory(real).make)
 
         model.load()
@@ -228,7 +227,10 @@ struct HostsModelTests {
         let store = MemoryHostStore()
         store.hosts = [Self.studio]
         let real = FakeHost()
-        let service = FakeHostConnection()
+        let service = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")]) { message in
+            guard case .agentPrompt(let request) = message else { return [] }
+            return [.agentPromptResult(.init(requestId: request.requestId, delivery: "submitted"))]
+        }
         let bridge = HerdrCommand.bridge(HerdrInstallation(session: "work"))
         await real.expect(SSHNewChatFolders.command(for: "~/ledger"), reply: FakeReply(stdout: SSHNewChatFolders.output(path: "/Users/demo/ledger", folders: [])))
         let created = #"{"id":"purrdr:workspace.create","result":{"type":"workspace_created","workspace":{"workspace_id":"w4","number":4,"label":"ledger","focused":false,"pane_count":1,"tab_count":1,"active_tab_id":"w4:t1","agent_status":"unknown"},"root_pane":{"pane_id":"w4:p1","terminal_id":"t","workspace_id":"w4","tab_id":"w4:t1","focused":false,"agent_status":"unknown","revision":0}}}"#
@@ -236,11 +238,8 @@ struct HostsModelTests {
         await real.expect(bridge, reply: FakeReply(stdout: Data(created.utf8) + [0x0A], trigger: .afterStdinLine))
         await real.expect(
             bridge, reply: FakeReply(stdout: Data(#"{"id":"purrdr:agent.start","result":{"type":"agent_started"}}"#.utf8) + [0x0A], trigger: .afterStdinLine))
-        await service.expect(
-            .agentPrompt, wire: Data(#"{"id":"purrdr:agent.prompt","result":{"type":"agent_prompted","delivery":"submitted"}}"#.utf8) + [0x0A])
-        await service.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson"))
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(), hostService: BridgesByAddress(["studio-mac": service]).access(),
+            store: store, demoChannel: FakeHost(), hostService: BridgesByAddress(["studio-mac": service.connection()]).access(),
             makeChannel: ChannelFactory(real).make)
         model.load()
 
@@ -254,7 +253,8 @@ struct HostsModelTests {
         #expect(chat == ChatRoute(host: .host(Self.studio.id), paneID: "w4:p1"))
         #expect(model.agentList.list(for: .host(Self.studio.id))?.phase == .loaded)
         #expect(await real.unmetExpectations.isEmpty)
-        #expect(await service.unmetExpectations.isEmpty)
+        #expect(service.requests(of: "agent.prompt").count == 1)
+        #expect(!service.requests(of: "agents.list").isEmpty)
     }
 
     @Test("主機清單依名稱排序，每列顯示名稱、user@host:port,設了具名 session 就附註(#37 故事 24)")
