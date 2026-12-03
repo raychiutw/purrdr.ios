@@ -462,10 +462,13 @@ public actor HTTPSHostConnection: HostConnection {
         case .youShouldKnowConflict: YouShouldKnowError.conflict
         case .youShouldKnowNotFound: YouShouldKnowError.storeNotFound
         case .youShouldKnowNoteChanged: YouShouldKnowError.noteChanged
-        // Agent 整合(purrdr.host#169):app 還沒有對應畫面,保留主機的碼與原文。
-        case .agentIntegrationHerdrNotFound, .agentIntegrationHerdrTooOld, .agentIntegrationAgentNotFound,
-             .agentIntegrationUnsupported, .agentIntegrationPermissionDenied, .agentIntegrationFailed:
-            HerdrError.herdr(code: message.code.rawValue, message: message.message)
+        // Agent 整合(purrdr.host#169、#828):`HostServiceAgentIntegration` 直接用。
+        case .agentIntegrationHerdrNotFound: AgentIntegrationError.herdrNotFound
+        case .agentIntegrationHerdrTooOld: AgentIntegrationError.herdrTooOld
+        case .agentIntegrationAgentNotFound: AgentIntegrationError.agentNotFound
+        case .agentIntegrationUnsupported: AgentIntegrationError.unsupported
+        case .agentIntegrationPermissionDenied: AgentIntegrationError.permissionDenied
+        case .agentIntegrationFailed: AgentIntegrationError.failed(message.message)
         // 較新的主機服務才有的碼:保留主機的原文，不丟掉。
         case .unrecognized: HerdrError.herdr(code: message.herdrCode ?? "unrecognized", message: message.message)
         }
