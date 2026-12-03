@@ -8,18 +8,16 @@ import Testing
 @MainActor
 @Suite("聊天:對話紀錄太大")
 struct ConversationTooLargeTests {
-    typealias Source = TranscriptFollowViewTests
+    typealias Source = ConversationChannelSource
 
     @Test("對話紀錄太大:顯示說明橫幅,不是空白也不是一直重試的讀取失敗")
     func showsTooLargeBanner() async {
         let connection = FakeHostConnection()
         await connection.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson"))
-        await connection.serveTranscript(.init(
-            locate: { _ in TranscriptFile(path: Source.path, size: Source.size) },
-            window: { _, _, _, _ in throw TranscriptReadError.tooLarge },
-            tail: { _, _, _, _ in throw TranscriptReadError.tooLarge }))
+        let channel = Source.channel(connection)
+        await channel.setOpenError(TranscriptReadError.tooLarge)
         let model = ConversationModel(
-            client: HerdrClient(connection: connection), transcripts: TranscriptReader(connection: connection), paneID: Source.paneID,
+            client: HerdrClient(connection: connection), transcripts: Source.reader(channel), paneID: Source.paneID,
             knownSessionID: Source.sessionID, cache: InMemoryConversationCache(), clock: TestClock().clock)
 
         await model.poll()

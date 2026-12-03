@@ -75,12 +75,15 @@ struct ChatOpenTimingTests {
 
     @Test("快取命中但尾端沒有可讀訊息:記 hit 與 rejected content")
     func cacheRejectedForContent() async throws {
-        let toolOnly = AgentCatalog.profile(for: .claude).transcript!.parse((0..<3).flatMap { W.toolPair($0) })
-        #expect(!toolOnly.messages.isEmpty)
+        let toolOnly = (0..<3).map {
+            TranscriptMessage(id: "t\($0)", role: .assistant, date: nil, parts: [.toolCall(id: "c\($0)", name: "Read", input: "a.swift", path: nil)])
+        }
+        #expect(!TranscriptFeed.isWorthRestoring(CachedConversation(
+            sessionID: W.sessionID, messages: toolOnly, metadata: TranscriptMetadata(), path: W.path, cursor: 0, windowStart: 0)))
         let connection = FakeHostConnection()
         let cache = InMemoryConversationCache()
         await cache.save(CachedConversation(
-            sessionID: W.sessionID, messages: toolOnly.messages, metadata: TranscriptMetadata(), path: W.path, cursor: 0, windowStart: 0),
+            sessionID: W.sessionID, messages: toolOnly, metadata: TranscriptMetadata(), path: W.path, cursor: 0, windowStart: 0),
             chatKey: W.paneID)
         let collector = ChatOpenTimingCollector()
         let model = Self.model(connection, cache: cache, timings: collector.sink)

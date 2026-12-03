@@ -14,12 +14,13 @@ struct ConversationReadFailureDiagnosticsTests {
     func recordsReadFailureCause() async throws {
         let connection = FakeHostConnection()
         await connection.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson"))
-        await connection.serveTranscript(.init(locate: { _ in throw HostServiceError.unexpectedResponse }))
+        let channel = ConversationChannelSource.channel(connection)
+        await channel.setOpenError(HostServiceError.unexpectedResponse)
         let recorded = Mutex<[DiagnosticEvent]>([])
         let events = DiagnosticEvents(sink: nil, isEnabled: { false }, console: { event in recorded.withLock { $0.append(event) } })
         let model = ConversationModel(
-            client: HerdrClient(connection: connection), transcripts: TranscriptReader(connection: connection),
-            paneID: TranscriptFollowViewTests.paneID, knownSessionID: TranscriptFollowViewTests.sessionID,
+            client: HerdrClient(connection: connection), transcripts: ConversationChannelSource.reader(channel),
+            paneID: ConversationChannelSource.paneID, knownSessionID: ConversationChannelSource.sessionID,
             cache: InMemoryConversationCache(), clock: TestClock().clock,
             links: .init(diagnosticEvents: events))
 
@@ -37,7 +38,7 @@ struct ConversationReadFailureDiagnosticsTests {
 
         // 原因換了：再記一筆。
         await connection.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson"))
-        await connection.serveTranscript(.init(locate: { _ in throw HostServiceError.connectionLost }))
+        await channel.setOpenError(HostServiceError.connectionLost)
         await model.poll()
         await events.flush()
         #expect(recorded.withLock { $0 }.last == .conversationRead(error: "HostServiceError.connectionLost"))

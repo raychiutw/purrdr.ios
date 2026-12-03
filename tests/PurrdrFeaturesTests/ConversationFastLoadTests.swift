@@ -6,24 +6,23 @@ import PurrdrTestSupport
 import Testing
 
 /// 聊天載入(#356):本機快取先顯示、第一次只讀一小段、讀 Pane 畫面不擋第一個畫面。
-/// 網路慢用假連線的 `hold` 模擬;對話紀錄回放 `TranscriptFollowViewTests` 的 fixture。
+/// 網路慢用假連線的 `hold` 模擬;對話紀錄由 `ConversationChannelSource` 的聊天通道回放。
 @MainActor
 @Suite("聊天載入：快取先顯示、短載入、讀畫面延後")
 struct ConversationFastLoadTests {
-    typealias Source = TranscriptFollowViewTests
+    typealias Source = ConversationChannelSource
 
     static func model(
         _ connection: FakeHostConnection, cache: any ConversationCache, knownSessionID: String? = Source.sessionID
     ) -> ConversationModel {
         ConversationModel(
-            client: HerdrClient(connection: connection), transcripts: TranscriptReader(connection: connection), paneID: Source.paneID,
+            client: HerdrClient(connection: connection), transcripts: Source.reader(Source.channel(connection)), paneID: Source.paneID,
             knownSessionID: knownSessionID, cache: cache, clock: TestClock().clock)
     }
 
     static func connection(extraExpectations: Int = 0) async -> FakeHostConnection {
         let connection = FakeHostConnection()
         for _ in 0..<(1 + extraExpectations) { await connection.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson")) }
-        await Source.answering(connection)
         return connection
     }
 
@@ -45,22 +44,6 @@ struct ConversationFastLoadTests {
         let run = Task { await model.run(sleep: RecordingSleeper().sleep) }
         try await waitUntil { await connection.heldCount == 1 }
         return (model, connection, run)
-    }
-
-    // MARK: - 短載入
-
-    @Test("第一次讀最後 300 行、不超過 256 KiB(未知網路用保守值)")
-    func firstWindowIsShort() async throws {
-        let connection = await Self.connection()
-        let model = Self.model(connection, cache: InMemoryConversationCache())
-
-        await model.poll()
-
-        let windows = await connection.transcriptWindowReads
-        #expect(windows.count == 1)
-        #expect(windows.first?.lines == 300)
-        #expect(windows.first?.maxBytes == 256 << 10)
-        #expect(TranscriptReader.openingLines == 300)
     }
 
     // MARK: - 讀畫面延後

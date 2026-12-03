@@ -41,6 +41,16 @@ struct TranscriptFeedChannelTests {
             self.openPage = openPage
         }
 
+        private var holdsOpens = false
+        private var heldOpens: [CheckedContinuation<Void, Never>] = []
+        /// 之後的 open 停住,直到 `releaseOpens()`(模擬主機回應慢)。
+        func holdOpenCalls() { holdsOpens = true }
+        func releaseOpens() {
+            holdsOpens = false
+            heldOpens.forEach { $0.resume() }
+            heldOpens = []
+        }
+
         func setOlderPages(_ pages: [Page]) { olderPages = pages }
         func setOpenError(_ error: (any Error)?) { openError = error }
         func setOpenPage(_ page: Page) { openPage = page }
@@ -56,6 +66,7 @@ struct TranscriptFeedChannelTests {
 
         func openConversation(path: String, limit: Int, maxBytes: Int?, cursor: String?) async throws -> ConversationStream {
             openedCursors.append(cursor)
+            if holdsOpens { await withCheckedContinuation { heldOpens.append($0) } }
             if let openError { throw openError }
             let (updates, newContinuation) = AsyncThrowingStream<HostServiceProtocol.ConversationUpdate, any Error>.makeStream()
             continuation = newContinuation

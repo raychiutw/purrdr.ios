@@ -8,8 +8,8 @@ import Testing
 @MainActor
 @Suite("背景預讀聊天")
 struct ConversationPrefetcherTests {
-    static func candidate(_ pane: String, session: String = TranscriptFeedTests.sessionID, signature: String = "done") -> ConversationPrefetcher.Candidate {
-        .init(route: ChatRoute(host: .demo, paneID: pane), target: TranscriptFeedTests.target(session: session), signature: signature)
+    static func candidate(_ pane: String, session: String = TranscriptFeedChannelTests.sessionID, signature: String = "done") -> ConversationPrefetcher.Candidate {
+        .init(route: ChatRoute(host: .demo, paneID: pane), target: TranscriptFeedChannelTests.target(), signature: signature)
     }
 
     @MainActor final class Reads {
@@ -25,37 +25,32 @@ struct ConversationPrefetcherTests {
             read: { reads.panes.append($0.route.paneID); return true })
     }
 
+    typealias Page = HostServiceProtocol.ConversationPage
+
+    static func reader(openPage: Page) -> TranscriptReader {
+        TranscriptReader(connection: TranscriptFeedChannelTests.ScriptedChannel(base: FakeHostConnection(), openPage: openPage))
+    }
+
     @Test("預讀把聊天讀進快取,之後打開聊天由快取先顯示(不再開追蹤)")
     func prefetchWritesCache() async throws {
-        let connection = FakeHostConnection()
-        await connection.serveTranscript(.init(
-            locate: { _ in TranscriptFile(path: TranscriptFeedTests.path, size: TranscriptFeedTests.size) },
-            window: { _, _, _, _ in TranscriptChunk(start: 0, end: TranscriptFeedTests.size, lines: TranscriptFeedTests.lines) },
-            tail: { _, _, _, _ in throw FakeHostConnectionError.unsupported }))
         let cache = InMemoryConversationCache()
-        let candidate = Self.candidate("w1:p6")
+        let page = Page(reset: true, messages: [TranscriptFeedChannelTests.json("a", "user", "hi"), TranscriptFeedChannelTests.json("b")], cursor: "c1")
 
-        let ok = await ConversationPrefetcher.read(candidate, reader: TranscriptReader(connection: connection), cache: HostScopedConversationCache(base: cache, scope: "demo"))
+        let ok = await ConversationPrefetcher.read(
+            Self.candidate("w1:p6"), reader: Self.reader(openPage: page), cache: HostScopedConversationCache(base: cache, scope: "demo"))
 
         #expect(ok)
         let saved = try #require(await cache.load(chatKey: "demo/w1:p6"))
-        #expect(saved.matches(sessionID: TranscriptFeedTests.sessionID))
+        #expect(saved.matches(sessionID: TranscriptFeedChannelTests.sessionID))
         #expect(!saved.messages.isEmpty)
-        #expect(await connection.transcriptFollowOpenings.isEmpty)
     }
 
     @Test("沒有可讀訊息的尾端不寫進快取(#473)")
     func unreadableTailIsNotCached() async throws {
-        let connection = FakeHostConnection()
-        let toolOnly = Array(TranscriptFeedTests.lines.filter { $0.contains("\"tool_use\"") }.prefix(2))
-        #expect(!toolOnly.isEmpty)
-        await connection.serveTranscript(.init(
-            locate: { _ in TranscriptFile(path: TranscriptFeedTests.path, size: 10) },
-            window: { _, _, _, _ in TranscriptChunk(start: 0, end: 10, lines: toolOnly) },
-            tail: { _, _, _, _ in throw FakeHostConnectionError.unsupported }))
         let cache = InMemoryConversationCache()
 
-        _ = await ConversationPrefetcher.read(Self.candidate("w1:p6"), reader: TranscriptReader(connection: connection), cache: cache)
+        _ = await ConversationPrefetcher.read(
+            Self.candidate("w1:p6"), reader: Self.reader(openPage: Page(reset: true, messages: [], cursor: "c1")), cache: cache)
 
         #expect(await cache.load(chatKey: "w1:p6") == nil)
     }
