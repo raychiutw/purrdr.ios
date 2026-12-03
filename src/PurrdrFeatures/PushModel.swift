@@ -229,7 +229,7 @@ public struct PushConfiguration: Sendable {
 }
 
 /// 「傳送測試通知」(#328):請後端或主機對這支裝置送一則測試通知。
-/// 正式 app 由主機端送(SSH 主機:`SSHPushTestNotifier` 在主機上對後台 `POST /v1/push` 送 `event: "test"`;HTTPS 主機之後走主機服務);
+/// 正式 app 一律經主機服務的 `push.test`(SSH 主機經橋接,#783);
 /// `PushService.testNotifications` 是全域的替身(UI 測試),優先於各主機自己的送出管道(`PushModel.testSender`)。
 public protocol PushTestNotificationSending: Sendable {
     func sendTest(hostID: String) async throws
