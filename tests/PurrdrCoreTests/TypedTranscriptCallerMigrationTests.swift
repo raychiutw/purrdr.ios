@@ -35,13 +35,13 @@ struct TypedTranscriptCallerMigrationTests {
 
     @Test("HTTPS 直接回型別化的委派與 workflow(checksum 相同沒有內容)")
     func httpsTypedDelegationAndWorkflow() async throws {
-        let service = InMemoryHostService { message in
+        let service = InMemoryHostService(features: ["conversation_channel"]) { message in
             switch message {
             case .transcriptDelegation(let request):
                 [.transcriptDelegationResult(.init(
                     requestId: request.requestId, checksum: "d1", records: [.init(length: 13, text: #"{"uuid":"a3"}"#)]))]
-            case .transcriptWorkflow(let request):
-                [.transcriptWorkflowResult(.init(requestId: request.requestId, kind: .journal, checksum: "c1"))]
+            case .transcriptWorkflowRun(let request):
+                [.transcriptWorkflowRunResult(.init(requestId: request.requestId, kind: .journal, checksum: "c1"))]
             default: []
             }
         }
@@ -49,7 +49,7 @@ struct TypedTranscriptCallerMigrationTests {
 
         let delegation = try await connection.readDelegationLines(path: Self.path, callID: "toolu_1", agentID: "a1", knownChecksum: nil)
         let same = try await connection.readDelegationLines(path: Self.path, callID: "toolu_1", agentID: "a1", knownChecksum: "d1")
-        let workflow = try await connection.readWorkflow(sessionFolder: Self.folder, runID: "run_1", knownChecksum: "journal c1")
+        let workflow = try await connection.readWorkflow(sessionFolder: Self.folder, runID: "run_1", knownChecksum: "c1")
 
         #expect(delegation == DelegationRead(checksum: "d1", lines: [#"{"uuid":"a3"}"#]))
         #expect(same == DelegationRead(checksum: "d1", lines: nil))

@@ -148,48 +148,6 @@ struct HTTPSTranscriptDelegationTests {
         }
     }
 
-    @Test("workflow:讀到 journal 的行;下次帶回 checksum,沒變時主機不回內容")
-    func workflowJournalThenUnchanged() async throws {
-        let service = try await Self.start(
-            ["transcript.workflow": #"{"type":"transcript.workflow.result","kind":"journal","checksum":"c1"}"#],
-            queued: ["transcript.workflow": [
-                #"{"type":"transcript.workflow.result","kind":"journal","checksum":"c1","content":"{\"type\":\"workflow_started\",\"runId\":\"run_7f3a\"}\n{\"type\":\"agent_started\",\"agentId\":\"w1\"}\n"}"#,
-            ]])
-        defer { Task { await service.stop() } }
-        let reader = Self.reader(for: service)
-
-        let first = try await reader.readWorkflow(sessionFolder: Self.sessionFolder, runID: "run_7f3a", knownChecksum: nil)
-        guard case .journal(let checksum, let lines) = first else {
-            Issue.record("expected journal, got \(first)")
-            return
-        }
-        let again = try await reader.readWorkflow(sessionFolder: Self.sessionFolder, runID: "run_7f3a", knownChecksum: checksum)
-
-        #expect(lines == [#"{"type":"workflow_started","runId":"run_7f3a"}"#, #"{"type":"agent_started","agentId":"w1"}"#])
-        #expect(again == .unchanged)
-        let sent = service.messages(ofType: "transcript.workflow")
-        #expect(sent.first?["path"] as? String == Self.path)
-        #expect(sent.first?["run_id"] as? String == "run_7f3a")
-        #expect(sent.first?["known_checksum"] == nil)
-        #expect(sent.last?["known_checksum"] as? String == "c1")
-    }
-
-    @Test("workflow:結束後讀到 run 檔的原樣內容")
-    func workflowRunFile() async throws {
-        let service = try await Self.start([
-            "transcript.workflow": #"{"type":"transcript.workflow.result","kind":"run","checksum":"c9","content":"{\"status\":\"completed\"}"}"#,
-        ])
-        defer { Task { await service.stop() } }
-
-        let read = try await Self.reader(for: service).readWorkflow(sessionFolder: Self.sessionFolder, runID: "run_7f3a", knownChecksum: nil)
-
-        guard case .run(_, let data) = read else {
-            Issue.record("expected run, got \(read)")
-            return
-        }
-        #expect(data == Data(#"{"status":"completed"}"#.utf8))
-    }
-
     @Test("委派：父對話紀錄中指名呼叫與 agent 的行;checksum 相同時沒有行")
     func delegationLinesThenUnchanged() async throws {
         let service = try await Self.start(

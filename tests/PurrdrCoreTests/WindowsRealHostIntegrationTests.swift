@@ -203,11 +203,11 @@ struct WindowsRealHostIntegrationTests {
 
         #expect(try await reader.locateSubagent(sessionFolder: session, callID: call) == session + #"\subagents\agent-a1.jsonl"#)
         let workflow = try await reader.readWorkflow(sessionFolder: session, runID: "run1", knownChecksum: nil)
-        guard case .journal(let checksum, let lines) = workflow else {
-            Issue.record("不是 journal:\(workflow)")
+        guard case .unrecognized(let checksum, let journalText) = workflow else {
+            Issue.record("不是 journal 原文:\(workflow)")
             return
         }
-        #expect(lines == [#"{"n":1}"#, #"{"n":2}"#])
+        #expect(journalText.split(separator: "\n").map(String.init) == [#"{"n":1}"#, #"{"n":2}"#])
         #expect(try await reader.readWorkflow(sessionFolder: session, runID: "run1", knownChecksum: checksum) == .unchanged)
         let delegation = try await reader.delegationLines(path: parent, callID: call, agentID: "agent-a1", knownChecksum: nil)
         #expect(delegation.lines == [#"{"x":"\#(call)"}"#, #"{"z":"agent-a1"}"#])

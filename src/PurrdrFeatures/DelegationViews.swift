@@ -420,6 +420,16 @@ struct WorkflowScreen: View {
                         .foregroundStyle(.secondaryText)
                 }
             }
+            if model.run == nil, let rawContent = model.rawContent {
+                Section {
+                    DisclosureGroup("Raw Workflow Data") {
+                        Text(rawContent)
+                            .font(.footnote.monospaced())
+                            .textSelection(.enabled)
+                    }
+                    .accessibilityIdentifier("workflow.raw")
+                }
+            }
             if let logs = model.run?.logs, !logs.isEmpty {
                 Section {
                     Text(logs.joined(separator: "\n"))
@@ -443,7 +453,7 @@ struct WorkflowScreen: View {
                 } description: {
                     Text(reason)
                 }
-            } else if model.run == nil {
+            } else if model.run == nil, model.rawContent == nil {
                 ContentUnavailableView {
                     Label("Starting", systemImage: "hourglass")
                 } description: {
