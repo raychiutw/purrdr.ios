@@ -145,6 +145,12 @@ actor DemoHostServiceSession: WebSocketSession {
             reply(.transcriptUnfollowResult(.init(requestId: request.requestId)))
         case .transcriptPreviews(let request):
             await previews(request)
+        case .conversationPreviews(let request):
+            await conversationPreviews(request)
+        case .conversationSubagent(let request):
+            await conversationSubagent(request)
+        case .conversationAway(let request):
+            await conversationAway(request)
         case .transcriptSubagent(let request):
             await subagent(request)
         case .transcriptWorkflowRun(let request):
@@ -509,6 +515,45 @@ actor DemoHostServiceSession: WebSocketSession {
                 return .init(key: entry.key, change: .whole, version: version, records: Self.records(fileLines))
             }
             reply(.transcriptPreviewsResult(.init(requestId: request.requestId, previews: previews)))
+        } catch {
+            await fail(request.requestId, error)
+        }
+    }
+
+    private func conversationPreviews(_ request: HostServiceProtocol.ConversationPreviews) async {
+        do {
+            let sessions = try await host.transcriptSessions()
+            let previews = request.entries.compactMap { entry -> HostServiceProtocol.ConversationPreview? in
+                lines(ofPath: entry.path, in: sessions).map { DemoConversationWire.preview(key: entry.key, lines: $0, knownVersion: entry.knownVersion) }
+            }
+            reply(.conversationPreviewsResult(.init(requestId: request.requestId, previews: previews)))
+        } catch {
+            await fail(request.requestId, error)
+        }
+    }
+
+    private func conversationSubagent(_ request: HostServiceProtocol.ConversationSubagent) async {
+        do {
+            let sessions = try await host.transcriptSessions()
+            guard let parentLines = lines(ofPath: request.path, in: sessions) else { throw TranscriptReadError.absent }
+            let checksum = "demo:\(Self.byteCount(parentLines))"
+            let isDemoCall = request.path == DemoTranscripts.weather.path && request.callId == DemoTranscripts.subagentCall
+            let messages = request.knownChecksum == checksum ? nil : DemoConversationWire.delegationMessages(lines: parentLines)
+            let path = isDemoCall ? "\(DemoTranscripts.weatherFolder)/subagents/agent-\(DemoTranscripts.subagentID).jsonl" : nil
+            reply(.conversationSubagentResult(.init(requestId: request.requestId, subagentPath: path, checksum: checksum, messages: messages)))
+        } catch {
+            await fail(request.requestId, error)
+        }
+    }
+
+    private func conversationAway(_ request: HostServiceProtocol.ConversationAway) async {
+        do {
+            let sessions = try await host.transcriptSessions()
+            guard let fileLines = lines(ofPath: request.path, in: sessions), let since = ConversationTimestamp.date(from: request.since) else {
+                throw TranscriptReadError.absent
+            }
+            let away = DemoConversationWire.away(lines: fileLines, since: since, until: request.until.flatMap(ConversationTimestamp.date(from:)))
+            reply(.conversationAwayResult(.init(requestId: request.requestId, turns: away.turns, workMinutes: away.workMinutes)))
         } catch {
             await fail(request.requestId, error)
         }

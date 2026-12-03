@@ -17,12 +17,20 @@ public final class AgentListModel {
     public let updates: HostUpdates
     private let transcripts: TranscriptReader?
 
-    /// 離開期間的輪數(#308):讀這個 Agent 對話紀錄最後一小段(400 行、256 KiB),數 `openedAt` 之後的輪數。
-    /// 讀不到或沒有對話紀錄回 `nil`。
+    /// 離開期間的輪數(#308):有聊天通道時由主機算(`conversation.away`),否則讀對話紀錄最後一小段(400 行、256 KiB)自己數。
+    /// 離開不到 15 分鐘、沒有回覆、讀不到或沒有對話紀錄回 `nil`。
     public func awayTurns(paneID: String, openedAt: Date, now: Date = Date()) async -> Int? {
-        guard let transcripts, let target = snapshot?.agents.first(where: { $0.paneID == paneID })?.transcriptTarget,
-              let file = try? await transcripts.locate(target),
-              let chunk = try? await transcripts.window(
+        guard now.timeIntervalSince(openedAt) >= AwaySummary.threshold,
+              let transcripts, let target = snapshot?.agents.first(where: { $0.paneID == paneID })?.transcriptTarget,
+              let file = try? await transcripts.locate(target) else { return nil }
+        do {
+            if let digest = try await transcripts.awayDigest(path: file.path, since: openedAt, until: now) {
+                return digest.turns > 0 ? digest.turns : nil
+            }
+        } catch {
+            return nil
+        }
+        guard let chunk = try? await transcripts.window(
                   path: file.path, endingAt: file.size, lines: 400, maxBytes: 256 << 10)
         else { return nil }
         let items = Conversation.items(from: chunk.lines.flatMap(target.dialect.messages(in:)))
