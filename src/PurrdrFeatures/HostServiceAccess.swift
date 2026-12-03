@@ -137,11 +137,19 @@ extension HostServiceAccess {
     ) -> HostServiceAccess {
         let tokens = InMemoryDeviceTokenStore(tokens: Dictionary(pairedHosts.map { ($0, UITestingHostServiceConnection.token) }, uniquingKeysWith: { first, _ in first }))
         let pairing = HostServicePairing(http: UITestingHostServiceHTTP())
-        return HostServiceAccess(tokens: tokens, pairing: pairing, deviceName: "iPhone") { _, deviceToken in
-            UITestingHostServiceConnection(
-                base: SSHHostConnection(channel: channel), channel: channel, deviceToken: deviceToken,
-                hostService: UITestingHostServiceState(installedVersion: hostServiceVersion))
-        }
+        return HostServiceAccess(
+            tokens: tokens, pairing: pairing, deviceName: "iPhone",
+            makeConnection: { _, deviceToken in
+                UITestingHostServiceConnection(
+                    base: SSHHostConnection(channel: channel), channel: channel, deviceToken: deviceToken,
+                    hostService: UITestingHostServiceState(installedVersion: hostServiceVersion))
+            },
+            // SSH 主機經橋接的主機服務也是同一個替身(#783:推播外掛安裝、資料夾、slash 都只走主機服務)。
+            makeBridgeConnection: { _, hostChannel in
+                UITestingHostServiceConnection(
+                    base: SSHHostConnection(channel: hostChannel), channel: hostChannel, deviceToken: { UITestingHostServiceConnection.token },
+                    hostService: UITestingHostServiceState(installedVersion: hostServiceVersion))
+            })
     }
 }
 

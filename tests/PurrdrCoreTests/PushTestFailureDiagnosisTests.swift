@@ -10,32 +10,6 @@ struct PushTestFailureDiagnosisTests {
     static let deviceID = PushDeviceID(rawValue: "0123456789abcdef")!
     static let pairingKey = String(repeating: "ab", count: 32)
 
-    /// 讓 SSH 通知器對假主機跑一次,回傳它丟出的錯誤。
-    static func sendFailure(_ reply: FakeReply) async -> (any Error)? {
-        let host = FakeHost()
-        let command = HostFileScript.command(
-            SSHPushTestNotifier.script, arguments: ["push-\(deviceID.rawValue)", SSHPushTestNotifier.jsonStringContent("Studio")])
-        await host.expect(command, reply: reply)
-        do {
-            try await SSHPushTestNotifier(channel: host, deviceID: deviceID, hostName: "Studio").send()
-            return nil
-        } catch {
-            return error
-        }
-    }
-
-    @Test("script 非預期的 exit code:帶出 exit code 與 stderr")
-    func unexpectedExitCodeKeepsExitCodeAndStderr() async {
-        let error = await Self.sendFailure(FakeReply(stderr: Data("sed: boom".utf8), exitCode: 5))
-        #expect(error as? PushTestNotificationError == .scriptFailed(exitCode: 5, stderr: "sed: boom"))
-    }
-
-    @Test("exit 0 但輸出不是數字:標成輸出異常,帶出原文")
-    func nonNumericOutputIsUnexpectedOutput() async {
-        let error = await Self.sendFailure(FakeReply(stdout: Data("oops\n".utf8)))
-        #expect(error as? PushTestNotificationError == .unexpectedOutput("oops"))
-    }
-
     @Test("script 非預期 exit code:reason 與 exit code,stderr 在 detail")
     func scriptExitCode() {
         let diagnosis = PushTestFailureDiagnosis(

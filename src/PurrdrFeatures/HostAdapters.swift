@@ -188,6 +188,35 @@ struct UnavailableYouShouldKnow: YouShouldKnowHosting {
     func restore() async throws { throw HostServiceError.unsupported("you_should_know") }
 }
 
+/// 從主機服務連線導出的能力(HTTPS 主機與 SSH 主機經橋接的主機服務共用,#783):
+/// 資料夾、slash、session 狀態、推播外掛與測試通知都只走主機服務訊息,不跑 SSH 腳本;
+/// 連線(UI 測試的替身)沒實作時說明原因、不退回舊路徑。
+struct ServiceDerivedCapabilities {
+    var folders: any NewChatFolderBrowsing
+    var sessionStatus: any ClaudeSessionStatusReading
+    var slashDiscovery: HostCapability<any SlashDiscovering>
+    var pushInstaller: HostCapability<HostPushInstallerMaker>
+    var pushTestSender: HostCapability<HostPushTestSenderMaker>
+
+    @MainActor
+    init(connection: any HostConnection, hostName: String) {
+        let https = connection as? HTTPSHostConnection
+        // 資料夾瀏覽走主機服務(0.12.0 起,#731);沒有時只收完整路徑。
+        folders = (connection as? any DirectoryBrowsing).map { HostServiceNewChatFolders(browser: $0) } ?? AbsolutePathNewChatFolders()
+        // 方案用量與 context(含 Antigravity)同一個 `usage.session_context`(#793)。
+        sessionStatus = (connection as? any ClaudeSessionStatusReading) ?? UnavailableSessionStatus()
+        slashDiscovery = AgentHostCapabilities.resolve(.claude, over: .https).slashDiscovery
+            ? ((connection as? any SlashDiscovering).map { .available($0) } ?? .unavailable(.connectionLacksSupport))
+            : .unavailable(.notOfferedByConnectionMethod)
+        pushInstaller = (connection as? any PushPluginInstallerProviding)?.pushPluginInstallers().map { make in
+            .available { $0.installer(make) }
+        } ?? .unavailable(.connectionLacksSupport)
+        pushTestSender = https.map { https in
+            .available { HostServicePushTestSender(service: $0, connection: https, hostName: hostName) }
+        } ?? .unavailable(.connectionLacksSupport)
+    }
+}
+
 enum ChannelCapabilities {
     /// - Parameters:
     ///   - files: 主機取檔;`nil` 時經 `channel` 跑 SSH 的取檔腳本。
@@ -199,7 +228,7 @@ enum ChannelCapabilities {
         channel: any HostChannel, herdr: HerdrInstallation, files: (any HostFileFetching)? = nil, hostName: String?,
         consent: any HostWriteConsentStore, timings: OperationTimingSink? = nil,
         routing: ((any HostConnection) -> any HostConnection)? = nil, hostService: HostServiceBackedCapabilities? = nil,
-        hostServiceConnection: HTTPSHostConnection? = nil
+        hostServiceConnection: HTTPSHostConnection? = nil, serviceDerived: ServiceDerivedCapabilities? = nil
     ) -> HostCapabilities {
         let hostFiles = HostFiles.longRunning(channel: channel, diagnostics: DiagnosticLog.systemNotice(category: "host-files"))
         let connection = SSHHostConnection(
@@ -210,21 +239,22 @@ enum ChannelCapabilities {
             ?? files ?? SSHHostFileFetcher(channel: channel, diagnostics: DiagnosticLog.systemNotice(category: "host-file-fetch"))
         let uploader: any HostUploading = hostService?.uploads ?? SSHHostUploader(channel: channel)
         let gitReader: any GitChangesReading = hostService?.git ?? SSHGitChanges(channel: channel)
+        let derived = serviceDerived
         return HostCapabilities(
             connection: routing?(connection) ?? connection, channel: channel, hostFiles: hostFiles,
             files: fileFetcher, uploads: uploader, git: gitReader,
-            folders: SSHNewChatFolders(channel: channel),
-            sessionStatus: ClaudePlanUsageHost(channel: channel, files: hostFiles),
-            antigravityStatus: .available(AntigravityPlanUsageHost(channel: channel, files: hostFiles)),
+            // 有主機服務(SSH 橋接)時這幾項只走主機服務;沒有(Demo、還沒設定)才跑通道上的腳本(#783)。
+            folders: derived?.folders ?? SSHNewChatFolders(channel: channel),
+            sessionStatus: derived?.sessionStatus ?? ClaudePlanUsageHost(channel: channel, files: hostFiles),
+            antigravityStatus: derived != nil
+                ? .unavailable(.notOfferedByConnectionMethod) : .available(AntigravityPlanUsageHost(channel: channel, files: hostFiles)),
             // Send When Done 要主機服務的 Agent 觀察者(#305)。
             sendWhenDone: .unavailable(.notOfferedByConnectionMethod),
-            slashDiscovery: AgentHostCapabilities.resolve(.claude, over: .ssh).slashDiscovery
-                ? .available(ClaudeSlashDiscovery(channel: channel)) : .unavailable(.notOfferedByConnectionMethod),
-            pushInstaller: .available { $0.sshInstaller(channel: channel, herdr: herdr) },
-            pushTestSender: hostName.map { name in
-                // Windows 也有 PowerShell 版,所以不分作業系統。
-                .available { SSHPushTestSender(service: $0, channel: channel, hostName: name) }
-            } ?? .unavailable(.demoHost),
+            slashDiscovery: derived?.slashDiscovery ?? (AgentHostCapabilities.resolve(.claude, over: .ssh).slashDiscovery
+                ? .available(ClaudeSlashDiscovery(channel: channel)) : .unavailable(.notOfferedByConnectionMethod)),
+            pushInstaller: derived?.pushInstaller ?? .available { $0.sshInstaller(channel: channel, herdr: herdr) },
+            // 測試通知只經主機服務(`push.test`,#783);Demo 主機沒有真的外掛,還沒確認的主機沒有連線。
+            pushTestSender: derived?.pushTestSender ?? .unavailable(hostName == nil ? .demoHost : .connectionLacksSupport),
             machineSettings: .available(()),
             hostServiceConnection: hostServiceConnection.map { .available($0) } ?? .unavailable(.notOfferedByConnectionMethod),
             hostTheme: .available(hostService?.theme ?? HostThemeHost(channel: channel, files: hostFiles)),
@@ -271,7 +301,7 @@ final class SSHHostAdapter: HostAdapter {
                 uploads: (service as? any HostUploading) ?? SSHHostUploader(channel: channel),
                 git: (service as? any GitChangesReading) ?? UnsupportedGitChanges(),
                 theme: (service as? any HostThemeProviding) ?? https.map { HostServiceTheme(connection: $0) } ?? UnavailableHostTheme()),
-            hostServiceConnection: https)
+            hostServiceConnection: https, serviceDerived: ServiceDerivedCapabilities(connection: service, hostName: configuration.name))
     }
 
     /// 這台 SSH 主機的主機服務安裝器(檢查、代裝、還原都走這條通道);其他連線方式沒有。
@@ -425,28 +455,21 @@ final class HTTPSHostAdapter: HostAdapter {
         let channel = UnsupportedHostChannel()
         let hostFiles = HostFiles.longRunning(channel: channel, diagnostics: DiagnosticLog.systemNotice(category: "host-files"))
         let https = connection as? HTTPSHostConnection
-        let name = configuration.name
+        let derived = ServiceDerivedCapabilities(connection: connection, hostName: configuration.name)
         return HostCapabilities(
             connection: connection, channel: channel, hostFiles: hostFiles,
             // 主機取檔、上傳、git 與 session 狀態走同一條主機服務連線(#227、#310、#388);UI 測試的替身連線沒有。
             files: (connection as? any HostFileFetching) ?? UnsupportedHostFileFetcher(),
             uploads: (connection as? any HostUploading) ?? SSHHostUploader(channel: channel),
             git: (connection as? any GitChangesReading) ?? UnsupportedGitChanges(),
-            // 資料夾瀏覽走主機服務(0.12.0 起,#731);沒有時只收完整路徑。
-            folders: (connection as? any DirectoryBrowsing).map { HostServiceNewChatFolders(browser: $0) } ?? AbsolutePathNewChatFolders(),
-            sessionStatus: (connection as? any ClaudeSessionStatusReading) ?? UnavailableSessionStatus(),
-            // Antigravity 的包裝經 SSH 寫入,主機服務沒有(#448)。
+            // 資料夾、session 狀態、slash、推播外掛與測試通知與 SSH 橋接共用(#783);Antigravity 的 context 同一個讀法。
+            folders: derived.folders,
+            sessionStatus: derived.sessionStatus,
             antigravityStatus: .unavailable(.notOfferedByConnectionMethod),
             sendWhenDone: (connection as? any SendWhenDoneHosting).map { .available($0) } ?? .unavailable(.connectionLacksSupport),
-            slashDiscovery: AgentHostCapabilities.resolve(.claude, over: .https).slashDiscovery
-                ? ((connection as? any SlashDiscovering).map { .available($0) } ?? .unavailable(.connectionLacksSupport))
-                : .unavailable(.notOfferedByConnectionMethod),
-            pushInstaller: (connection as? any PushPluginInstallerProviding)?.pushPluginInstallers().map { make in
-                .available { $0.installer(make) }
-            } ?? .unavailable(.connectionLacksSupport),
-            pushTestSender: https.map { https in
-                .available { HostServicePushTestSender(service: $0, connection: https, hostName: name) }
-            } ?? .unavailable(.connectionLacksSupport),
+            slashDiscovery: derived.slashDiscovery,
+            pushInstaller: derived.pushInstaller,
+            pushTestSender: derived.pushTestSender,
             machineSettings: .unavailable(.notOfferedByConnectionMethod),
             hostServiceConnection: https.map { .available($0) } ?? .unavailable(.connectionLacksSupport),
             // 主機主題經主機服務(#757);HTTPS 沒有通道,其餘主機設定仍不提供。

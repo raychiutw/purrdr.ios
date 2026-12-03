@@ -25,12 +25,11 @@ struct HostAdaptersTests {
             recordOperatingSystem: { _, _ in }, consent: InMemoryHostWriteConsentStore())
     }
 
-    @Test("SSH 主機:有推播外掛、測試通知、Antigravity 狀態與經橋接的主機服務連線(#754);沒有 Send When Done")
+    @Test("SSH 主機:推播外掛、測試通知、資料夾、slash、session 狀態都經橋接的主機服務(#754、#783);沒有 Send When Done")
     func sshOffersChannelCapabilities() {
         let caps = SSHHostAdapter(environment: environment()).capabilities(for: Self.sshHost)
         #expect(caps.pushInstaller.value != nil)
         #expect(caps.pushTestSender.value != nil)
-        #expect(caps.antigravityStatus.value != nil)
         #expect(caps.sendWhenDone.gap == .notOfferedByConnectionMethod)
         #expect(caps.hostServiceConnection.value != nil)
     }
@@ -44,6 +43,32 @@ struct HostAdaptersTests {
             recordOperatingSystem: { _, _ in }, consent: InMemoryHostWriteConsentStore()))
         let connection = adapter.capabilities(for: Self.sshHost).hostServiceConnection.value
         #expect(await connection?.handshakeAppVersion == "7.7.7")
+    }
+
+    @Test("SSH 主機的資料夾、slash 與 session 狀態不再跑 SSH 腳本,都是橋接的主機服務連線(#783);Antigravity 與 Claude 共用同一個讀法")
+    func sshCapabilitiesUseHostService() {
+        let caps = SSHHostAdapter(environment: environment()).capabilities(for: Self.sshHost)
+        #expect(caps.folders is HostServiceNewChatFolders)
+        #expect(caps.slashDiscovery.value is HTTPSHostConnection)
+        #expect(caps.sessionStatus is HTTPSHostConnection)
+        #expect(caps.antigravityStatus.gap == .notOfferedByConnectionMethod)
+    }
+
+    @Test("SSH 主機的替身橋接連線(沒實作這些能力):每項都說明原因,不退回 SSH 腳本(#783)")
+    func sshWithPlainBridgeExplainsGaps() {
+        let environment = HostAdapterEnvironment(
+            makeChannel: { _, _, _ in FakeHost() }, credentials: HostCredentials(),
+            hostService: HostServiceAccess(
+                tokens: InMemoryDeviceTokenStore(), makeConnection: { _, _ in FakeHostConnection() },
+                makeBridgeConnection: { _, _ in FakeHostConnection() }),
+            pushService: nil, traffic: HostTrafficWiring(meter: { nil }), diagnostics: .system(category: "test"),
+            recordOperatingSystem: { _, _ in }, consent: InMemoryHostWriteConsentStore())
+        let caps = SSHHostAdapter(environment: environment).capabilities(for: Self.sshHost)
+        #expect(caps.folders is AbsolutePathNewChatFolders)
+        #expect(caps.slashDiscovery.gap == .connectionLacksSupport)
+        #expect(caps.pushInstaller.gap == .connectionLacksSupport)
+        #expect(caps.pushTestSender.gap == .connectionLacksSupport)
+        #expect(caps.sessionStatus is UnavailableSessionStatus)
     }
 
     @Test("HTTPS 主機:有 Send When Done、主機服務連線與測試通知;沒有 Antigravity 狀態")
@@ -194,15 +219,17 @@ struct HostAdaptersTests {
                 == Self.httpsHost.hostService?.description)
     }
 
-    @Test("成員的新增聊天資料夾來自能力組:HTTPS 只收完整路徑")
+    @Test("成員的新增聊天資料夾來自能力組:HTTPS 與 SSH 都經主機服務,只收完整路徑要先確認版本")
     func memberFoldersComeFromCapabilities() {
         let https = HTTPSHostAdapter(environment: environment()).capabilities(for: Self.httpsHost)
         let member = HostMember(
             host: .host(Self.httpsHost.id), hostID: Self.httpsHost.id.uuidString, capabilities: https,
             preferences: InMemoryChatPreferencesStore(), push: nil)
         #expect(member.capabilities.folders.canBrowse == false)
+        // SSH 主機的資料夾也經主機服務(#783):版本確認後才能瀏覽,與 HTTPS 同一套。
         let ssh = SSHHostAdapter(environment: environment()).capabilities(for: Self.sshHost)
-        #expect(ssh.folders.canBrowse)
+        #expect(ssh.folders.canBrowse == false)
+        #expect(ssh.folders is HostServiceNewChatFolders)
     }
 }
 #endif
