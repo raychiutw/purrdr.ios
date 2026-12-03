@@ -123,7 +123,7 @@ struct TrafficGuardTests {
                 return (inFlight, [await clock.sleepCount, await host.activity])
             }
         }
-        try await waitUntil { await host.count("transcript.open") == 1 }
+        try await waitUntil { await host.count("session.snapshot") >= 1 }
         try await settle()
 
         var lines = Fixtures.transcriptLines().makeIterator()
@@ -182,7 +182,7 @@ struct TrafficGuardTests {
         #expect(bytesByKind["hostFiles.follow", default: 0] <= Self.sshCaps.hostFileBytes, "主機檔案位元組")
         #expect(keepalives <= Self.sshCaps.keepalives, "keepalive")
         #expect(counts["transcript.locate", default: 0] + counts["transcript.open", default: 0] <= Self.sshCaps.locates, "定位：只有開聊天 1(定期更新預覽不另外問大小)")
-        #expect(counts["transcript.open", default: 0] == 1, "開聊天定位加讀視窗合成一個指令(#656)")
+        #expect(counts["transcript.open", default: 0] == 0, "SSH 沒有聊天通道(ADR-0024),不讀對話紀錄;聊天在主機服務上讀")
         #expect(counts["transcript.window", default: 0] == 0, "開聊天不另外讀視窗")
         #expect(bytes <= Self.sshHourBudget)
     }
@@ -208,8 +208,10 @@ struct TrafficGuardTests {
         hostFileChannels: 3,
         // 實測 157,772 B:722 輪，每輪請求行與回應約 135 B 加開銷 80 B。改回一次性讀取時實測 2,096,077 B(每次約 2.9 KB)。
         hostFileBytes: 205_000,
-        // 實測 0:聊天畫面可見(5 秒一輪),追蹤每 2～4 秒一輪的回應讓每一輪都跳過;上限留 10 次給閒置的空檔。
-        keepalives: 10,
+        // 實測 234(#819 前 0):聊天畫面可見(5 秒一輪)。以前對話紀錄追蹤每 2～4 秒一輪的回應讓每一輪都跳過;
+        // SSH 不再讀對話紀錄(聊天通道只在主機服務),剩下的事件與主機檔案讀取間隔較長,空檔的輪次各送一次,約 1.3 倍。
+        // 每次約 160 B,整小時約 37 KB,位元組由 `sshHourBudget` 把關。
+        keepalives: 305,
         // 實測 1:開聊天定位一次;定期更新預覽改帶已知版本(#205),不再先問大小。
         locates: 5
     )
@@ -221,7 +223,8 @@ struct TrafficGuardTests {
     /// SSH 一小時的位元組上限：估算約 2.9 MB 的 1.3 倍再取整:#205 後實測 5,731,233 B,減去一次性主機檔案約 2.1 MB、
     /// 加上長駐讀取約 0.16 MB(#203 實測 157,772 B),再減去工作中少讀的畫面約 0.89 MB(#204:1,421,832 → 535,032 B);
     /// 整批 CI 印出實測後再收緊。聊天改回每輪讀快照會多約 1,350 × 6 KB ≈ 8 MB。
-    static let sshHourBudget = 4_000_000
+    /// #819 起 SSH 不再讀對話紀錄(聊天通道只在主機服務),實測 1,118,310 B 的 1.3 倍再取整。
+    static let sshHourBudget = 1_450_000
 
     // MARK: - HTTPS
 
