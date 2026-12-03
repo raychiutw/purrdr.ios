@@ -402,22 +402,21 @@ struct HostUpdatesTests {
 }
 
 /// 手動送出的定期重讀計時(#810):`fire()` 一次讓訂閱期間的等待結束一次;task 被取消時丟 `CancellationError`。
-actor ManualTicks {
-    private var iterator: AsyncStream<Void>.AsyncIterator
+final class ManualTicks: Sendable {
+    private let stream: AsyncStream<Void>
     private let continuation: AsyncStream<Void>.Continuation
 
     init() {
-        let (stream, continuation) = AsyncStream<Void>.makeStream()
-        iterator = stream.makeAsyncIterator()
-        self.continuation = continuation
+        (stream, continuation) = AsyncStream<Void>.makeStream()
     }
 
-    nonisolated func fire() { continuation.yield() }
+    func fire() { continuation.yield() }
 
-    nonisolated var sleep: Sleep { { _ in try await self.next() } }
-
-    private func next() async throws {
-        guard await iterator.next() != nil, !Task.isCancelled else { throw CancellationError() }
+    var sleep: Sleep {
+        { _ in
+            var iterator = self.stream.makeAsyncIterator()
+            guard await iterator.next() != nil, !Task.isCancelled else { throw CancellationError() }
+        }
     }
 }
 
@@ -481,7 +480,9 @@ struct HostUpdatesPeriodicResyncTests {
 
         ticks.fire()
         try await waitUntil { await connection.requests.count == 4 }
-        try await HostUpdatesTests.barrier(connection, before: 4)
+        await connection.expect(.snapshot, wire: Self.snapshot(status: "blocked"))
+        await connection.send(event: HostUpdatesTests.workspaceUpdated, toSubscription: 0)
+        try await waitUntil { await connection.requests.count == 5 }
 
         #expect(!flag.isSet)
     }
@@ -529,7 +530,7 @@ struct HostUpdatesPeriodicResyncTests {
     func periodicReadFailureBacksOff() async throws {
         let connection = FakeHostConnection()
         await Self.connected(connection, status: "blocked")
-        let sleeper = RecordingSleeper { _ in true }
+        let sleeper = RecordingSleeper { _ in false }
         let ticks = ManualTicks()
         let (updates, task) = Self.start(connection, ticks: ticks, sleep: sleeper.sleep)
         defer { task.cancel() }
