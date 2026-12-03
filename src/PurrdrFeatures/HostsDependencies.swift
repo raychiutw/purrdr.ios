@@ -25,13 +25,16 @@ public struct HostsStores {
     public var hostConsent: any HostWriteConsentStore
     /// Demo 主機的主機寫入同意(Demo 不持久化)。
     public var demoConsent: any HostWriteConsentStore
+    /// 各主機的 Agent 整合同意與「之後再說」(#828)。
+    public var agentIntegrationConsent: any AgentIntegrationConsentStoring
 
     public init(
         hosts: any HostStore, selection: any HostSelectionStore, currentHost: any CurrentHostStore,
         planUsageSelection: any PlanUsageSelectionStore, usageDisplay: UsageDisplaySetting, hostPicker: any HostPickerStore,
         chatPreferences: any HostChatPreferencesStore, hostIcons: any HostIconStore, conversationCache: any ConversationCache,
         skeletonRowCounts: any SkeletonRowCountStore, offlineQueues: any OfflineQueueStore,
-        hostConsent: any HostWriteConsentStore, demoConsent: any HostWriteConsentStore
+        hostConsent: any HostWriteConsentStore, demoConsent: any HostWriteConsentStore,
+        agentIntegrationConsent: any AgentIntegrationConsentStoring
     ) {
         self.hosts = hosts
         self.selection = selection
@@ -46,6 +49,7 @@ public struct HostsStores {
         self.offlineQueues = offlineQueues
         self.hostConsent = hostConsent
         self.demoConsent = demoConsent
+        self.agentIntegrationConsent = agentIntegrationConsent
     }
 }
 
@@ -144,7 +148,7 @@ extension HostsModel {
             credentials: connectivity.credentials, hostService: connectivity.hostService,
             hostServiceUpdates: connectivity.hostServiceUpdates, push: services.push, tailscaleCheck: connectivity.tailscaleCheck,
             attachmentStore: services.attachmentStore, skeletonRowCounts: stores.skeletonRowCounts,
-            offlineQueues: stores.offlineQueues, diagnostics: services.diagnostics,
+            offlineQueues: stores.offlineQueues, agentIntegrationConsent: stores.agentIntegrationConsent, diagnostics: services.diagnostics,
             publicModelCatalog: services.publicModelCatalog, sleep: services.sleep, makeChannel: connectivity.makeChannel)
     }
 }

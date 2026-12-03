@@ -73,7 +73,7 @@ extension HostMember {
                 // 點進聊天的讀取量依這支裝置目前的網路類型(#656);每次讀取當下才問。
                 readLimits: { TranscriptReadLimits.limits(for: environment.trafficMeter()?.currentNetwork) },
                 // 讀對話失敗的原因與作答結果記進診斷(#713;橫幅本身不說原因)。
-                diagnosticEvents: environment.diagnosticEvents()),
+                diagnosticEvents: environment.diagnosticEvents(), agentIntegration: agentIntegrationModel()),
             // 模型目錄(#385、#783):主機快取(主機服務)→ 公開目錄 → 內建對照表。
             modelCatalog: ModelCatalogResolver(host: capabilities.modelCatalog.value, publicCatalog: environment.publicModelCatalog),
             readOnlyDevice: state.readOnly)
@@ -115,6 +115,17 @@ extension HostMember {
         return HostSettings(
             hostTheme: capabilities.hostTheme.value == nil ? nil : hostTheme,
             youShouldKnow: capabilities.youShouldKnow.value == nil ? nil : youShouldKnow, codexLauncher: launcher)
+    }
+
+    /// 這台主機的 Agent 整合 model(#828):每台主機只建一次;沒有主機服務連線(UI 測試的替身)時沒有。
+    package func agentIntegrationModel() -> AgentIntegrationModel? {
+        if let agentIntegration { return agentIntegration }
+        guard let connection = capabilities.hostServiceConnection.value else { return nil }
+        let model = AgentIntegrationModel(
+            provider: HostServiceAgentIntegration(connection: connection), consent: environment.agentIntegrationConsent,
+            hostKey: host.storedValue, isReadOnly: { [state] in state.readOnly.isReadOnly })
+        agentIntegration = model
+        return model
     }
 
     /// Codex 啟動器的 model:每台主機只建一次(畫面每次重繪都會呼叫,已有就不再寫回,否則改了被觀察的狀態會無限重繪)。

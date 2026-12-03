@@ -186,6 +186,7 @@ public final class HostsModel {
     private let demoConsent: any HostWriteConsentStore
     /// 真主機的主機寫入同意(以主機 id 為鍵);移除主機時清除。
     private let hostConsent: any HostWriteConsentStore
+    private let agentIntegrationConsent: any AgentIntegrationConsentStoring
     /// 推播(後台、權限、配對紀錄);`nil` 時沒有推播。
     private let pushService: PushService?
     /// 帳號頁「通知裝置」(#266);沒有推播時是 `nil`。
@@ -234,6 +235,7 @@ public final class HostsModel {
         attachmentStore: any AttachmentStore = FileAttachmentStore.app(),
         skeletonRowCounts: any SkeletonRowCountStore = InMemorySkeletonRowCountStore(),
         offlineQueues: any OfflineQueueStore = InMemoryOfflineQueueStore(),
+        agentIntegrationConsent: any AgentIntegrationConsentStoring = InMemoryAgentIntegrationConsent(),
         diagnostics: DiagnosticLog = .system(category: "hosts"),
         publicModelCatalog: (any PublicModelCatalogFetching)? = nil, sleep: @escaping Sleep = Sleeping.task,
         makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
@@ -266,6 +268,7 @@ public final class HostsModel {
         self.hostIcons = hostIcons
         self.demoConsent = demoConsent
         self.hostConsent = hostConsent
+        self.agentIntegrationConsent = agentIntegrationConsent
         self.pushService = pushService
         pushDevices = pushService.map(PushDevicesModel.init(service:))
         pushUsage = pushService.map(PushUsageModel.init(service:))
@@ -297,7 +300,8 @@ public final class HostsModel {
             skeletonRowCounts: skeletonRowCounts,
             usageDisplay: usageDisplay,
             hostConsent: hostConsent,
-            agentHostServices: agentHostServices)
+            agentHostServices: agentHostServices,
+            agentIntegrationConsent: agentIntegrationConsent)
         rebuildMembers()
         agentList.selectHost = { [weak self] host in self?.select(host) }
         // Demo 模式中的目前主機不存:結束後要還原成進入前的(#741)。
@@ -768,6 +772,7 @@ public final class HostsModel {
                     restoresDeviceKey: hostConsent.isGranted(AuthorizedKeyInstaller.feature.id, host: id.uuidString)))
         }
         hostConsent.revokeAll(host: id.uuidString)
+        agentIntegrationConsent.forget(hostKey: HostSelection.host(id).storedValue)
         // 刪除主機也清掉它的離線佇列(#301)。
         offlineQueues.discard(.host(id))
         hosts.removeAll { $0.id == id }

@@ -83,7 +83,9 @@ enum ProductionEnvironment {
                         // 離線佇列存在 Keychain(僅此裝置、不進備份),App 重開仍在(#301、#575)。
                         offlineQueues: ProtectedOfflineQueueStore.system(),
                         // 主機寫入的同意(Claude 方案用量等):真主機存在 UserDefaults;Demo 主機的只在記憶體。
-                        hostConsent: UserDefaultsHostWriteConsentStore(), demoConsent: InMemoryHostWriteConsentStore()),
+                        hostConsent: UserDefaultsHostWriteConsentStore(), demoConsent: InMemoryHostWriteConsentStore(),
+                        // Agent 整合的同意與「之後再說」:每台主機一次,存在這支裝置(#828)。
+                        agentIntegrationConsent: UserDefaultsAgentIntegrationConsent()),
                     demo: HostsDemo(
                         channel: demo, files: DemoHostFileFetcher(), companions: DemoCompanions.make(demo), reset: { await demo.resetSession() },
                         hostService: DemoHostServiceTransport(host: demo)),
