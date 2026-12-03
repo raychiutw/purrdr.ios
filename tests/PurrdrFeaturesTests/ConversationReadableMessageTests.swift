@@ -43,6 +43,7 @@ struct ConversationReadableMessageTests {
     static func open(_ model: ConversationModel, _ connection: FakeHostConnection) async throws -> Task<Void, Never> {
         let chat = Task { await model.run(sleep: RecordingSleeper().sleep) }
         try await waitUntil { await connection.transcriptFollowOpenings.count == 1 }
+        try await waitUntil { await MainActor.run { !model.items.isEmpty } }
         try await Task.sleep(for: .milliseconds(200))
         return chat
     }

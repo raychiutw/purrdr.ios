@@ -113,6 +113,7 @@ struct ChatOpenTimingTests {
         let model = Self.model(connection, timings: nil)
         let chat = try await R.open(model, connection)
         defer { chat.cancel() }
+        try await waitUntil { await MainActor.run { W.hasReadableMessage(model.items) } }
         #expect(W.hasReadableMessage(model.items))
     }
 }
