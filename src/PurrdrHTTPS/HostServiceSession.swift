@@ -459,6 +459,7 @@ extension HostServiceProtocol.ServerMessage {
         case .agentRequestOpened(let message): message.streamId
         case .agentRequestClosed(let message): message.streamId
         case .welcome, .agentsListResult, .paneSendKeysResult, .transcriptLocateResult, .transcriptWindowResult, .transcriptFollowResult,
+            .transcriptWorkflowRunResult,
             .conversationOpenResult, .conversationOlderResult, .conversationCloseResult, .conversationPreviewsResult, .conversationSubagentResult, .conversationAwayResult,
              .transcriptUnfollowResult, .paneSendTextResult, .agentPromptResult, .eventsSubscribeResult, .eventsUnsubscribeResult,
              .paneTerminalOpenResult, .fileStatResult, .fileReadResult, .errorMessage,
@@ -525,6 +526,7 @@ extension HostServiceProtocol.ServerMessage {
         case .transcriptLocateResult(let message): message.requestId
         case .transcriptWindowResult(let message): message.requestId
         case .transcriptFollowResult(let message): message.requestId
+        case .transcriptWorkflowRunResult(let message): message.requestId
         case .conversationOpenResult(let message): message.requestId
         case .conversationOlderResult(let message): message.requestId
         case .conversationCloseResult(let message): message.requestId

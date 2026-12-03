@@ -65,4 +65,6 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case eventJournal
     /// Claude Code hook 的狀態與單獨還原 `claude_hooks.status`／`remove`(raychiutw/purrdr.host#128)。
     case claudeHooks
+    /// Codex 啟動器 `codex_launcher.status`／`install`／`remove`(raychiutw/purrdr.host#147;以 `welcome.features` 的 `codex_launcher` 判斷)。
+    case codexLauncher
 }

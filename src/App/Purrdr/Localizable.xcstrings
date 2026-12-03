@@ -5738,17 +5738,6 @@
         }
       }
     },
-    "Files on the host changed while Purrdr was updating them. Nothing was changed; try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Purrdr 更新期間，主機上的檔案被改動了。沒有做任何變更，請再試一次。"
-          }
-        }
-      }
-    },
     "Files over 25 MB can’t be uploaded." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10573,13 +10562,13 @@
         }
       }
     },
-    "Purrdr will add a small Codex launcher on this host, as “%@”. It changes nothing else. You can turn it off here at any time." : {
+    "Purrdr will add a small Codex launcher on this host. It changes nothing else. You can turn it off here at any time." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Purrdr 會以「%@」在這台主機加入一個小型 Codex 啟動器，不會更動其他東西。你隨時可以在這裡關閉。"
+            "value" : "Purrdr 會在這台主機加入一個小型 Codex 啟動器，不會更動其他東西。你隨時可以在這裡關閉。"
           }
         }
       }
@@ -13565,6 +13554,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "App Store 無法續訂,請更新付款方式,否則 Plus 會停止。"
+          }
+        }
+      }
+    },
+    "The Codex launcher isn’t available on Windows hosts yet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Windows 主機目前還不能使用 Codex 啟動器。"
           }
         }
       }

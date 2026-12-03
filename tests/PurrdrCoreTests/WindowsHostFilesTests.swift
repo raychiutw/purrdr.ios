@@ -139,20 +139,6 @@ struct WindowsHostFilesTests {
         #expect(try await HostThemeHost(channel: host).readTheme(ifChangedFrom: nil).requireChanged().name == "nord")
     }
 
-    @Test("Codex 啟動器(Windows 做不到):檢查與安裝都丟 unsupported,不把 sh 啟動器寫到 Windows")
-    func codexLauncherUnsupportedOnWindows() async throws {
-        let host = FakeHost()
-        for _ in 0..<2 {
-            await host.expect(Self.stub, reply: FakeReply(stdout: Self.readOutput([.missingDirectory, .missing, .missing, .missingDirectory])))
-        }
-        let launcher = CodexLauncherHost(channel: WindowsHostChannel(host))
-
-        await #expect(throws: WindowsCommandError.self) { _ = try await launcher.inspect() }
-        await #expect(throws: WindowsCommandError.self) { try await launcher.install() }
-
-        #expect(await host.executions.count == 2, "只讀不寫")
-    }
-
     @Test("Claude 用量(Windows):還原時認得 Windows 的包裝指令，換回原本的 status line(使用者另外改的設定保留)")
     func claudeUsageRestoreOnWindows() async throws {
         let host = FakeHost()

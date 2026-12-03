@@ -301,6 +301,21 @@ struct DemoHostServiceTransportTests {
         #expect(restored.isInstalled == false)
     }
 
+    @Test("Codex 啟動器:示範主機宣告 codex_launcher,安裝與移除會改變狀態")
+    func codexLauncherLifecycle() async throws {
+        let launcher = HostServiceCodexLauncher(connection: makeConnection())
+
+        let before = try await launcher.inspect()
+        try await launcher.install()
+        let installed = try await launcher.inspect()
+        try await launcher.restore()
+        let restored = try await launcher.inspect()
+
+        #expect(before == CodexLauncherInspection(isInstalled: false, isSupported: true))
+        #expect(installed.isInstalled)
+        #expect(restored.isInstalled == false)
+    }
+
     @Test("一律連不上的示範主機:傳輸開不起來")
     func unreachableTransportFails() async throws {
         let connection = HTTPSHostConnection(transport: DemoUnreachableHostServiceTransport(), deviceToken: { "demo-device-token" })
