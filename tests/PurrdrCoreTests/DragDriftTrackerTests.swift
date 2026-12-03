@@ -63,4 +63,20 @@ struct DragDriftTrackerTests {
         tracker.observe(rowID: "r1", screenY: 50, fingerTranslation: 0, isOverscrolled: false)
         #expect(tracker.jumpCount == 2)
     }
+
+    @Test("新觸控開始、拖曳手勢還沒辨識(手指位移是上一次的殘值)時不取樣")
+    func doesNotSampleBeforeGestureRecognized() {
+        #expect(!DragDriftTracker.shouldSample(isTracking: true, isGestureActive: false))
+    }
+
+    @Test("手勢進行中才取樣")
+    func samplesWhileGestureActive() {
+        #expect(DragDriftTracker.shouldSample(isTracking: true, isGestureActive: true))
+    }
+
+    @Test("沒有觸控(慣性捲動)不取樣")
+    func doesNotSampleWithoutTouch() {
+        #expect(!DragDriftTracker.shouldSample(isTracking: false, isGestureActive: true))
+        #expect(!DragDriftTracker.shouldSample(isTracking: false, isGestureActive: false))
+    }
 }

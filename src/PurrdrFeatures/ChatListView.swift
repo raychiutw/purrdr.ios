@@ -747,7 +747,10 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     /// 手指按著時取樣:正在讀的列要跟著手指走(驗收用,UI 測試讀 `jumps=`)。
     private func sampleDragDrift() {
         #if DEBUG
-        guard tracksReadingDrift, collectionView != nil, collectionView.isTracking else { return }
+        guard tracksReadingDrift, collectionView != nil else { return }
+        let gestureState = collectionView.panGestureRecognizer.state
+        guard DragDriftTracker.shouldSample(
+            isTracking: collectionView.isTracking, isGestureActive: gestureState == .began || gestureState == .changed) else { return }
         let offsetY = Double(collectionView.contentOffset.y)
         let isOverscrolled = offsetY < -Double(collectionView.adjustedContentInset.top) || offsetY > bottomTarget()
         let anchor = readingAnchorRow()
