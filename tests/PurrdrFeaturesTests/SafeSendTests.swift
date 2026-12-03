@@ -11,11 +11,8 @@ struct SafeSendTests {
     static let paneID = ConversationSendExpectationTests.paneID
     static let session = ConversationSendExpectationTests.session
 
-    static func connection(status: String = "idle") async -> FakeHostConnection {
-        let connection = FakeHostConnection()
-        await connection.setChecksSendExpectations(true)
-        await connection.expect(.snapshot, wire: ConversationSendExpectationTests.snapshot(status))
-        return connection
+    static func service(status: String = "idle") async -> InMemoryHostService {
+        await InMemoryHostService.serving(recordedSnapshots: [ConversationSendExpectationTests.snapshot(status)])
     }
 
     static func destination(session: String? = session) -> SafeSend.Destination {
@@ -24,38 +21,38 @@ struct SafeSendTests {
 
     @Test("主機回對話已變更：什麼都沒送出")
     func hostPaneChanged() async {
-        let connection = await Self.connection()
-        await connection.stub(.agentPrompt, failure: HostServiceError.paneChanged)
-        let result = await SafeSend(client: HerdrClient(connection: connection)).send("hi", to: Self.destination())
+        let service = await Self.service()
+        service.fail("agent.prompt", code: .paneChanged)
+        let result = await SafeSend(client: HerdrClient(connection: service.connection())).send("hi", to: Self.destination())
         #expect(result == .notSent(.conversationChanged))
         #expect(result.sentNothing)
     }
 
     @Test("新鮮快照的 session 已換：不送出任何東西")
     func sessionChanged() async {
-        let connection = await Self.connection()
-        let result = await SafeSend(client: HerdrClient(connection: connection)).send("hi", to: Self.destination(session: "other"))
+        let service = await Self.service()
+        let result = await SafeSend(client: HerdrClient(connection: service.connection())).send("hi", to: Self.destination(session: "other"))
         #expect(result == .notSent(.conversationChanged))
-        #expect(await connection.requests.contains { $0.contains(#""method":"agent.prompt""#) } == false)
+        #expect(service.requests(of: "agent.prompt").isEmpty)
     }
 
     @Test("pane 不在快照裡：什麼都沒送出")
     func agentGone() async {
-        let connection = await Self.connection()
-        let result = await SafeSend(client: HerdrClient(connection: connection))
+        let service = await Self.service()
+        let result = await SafeSend(client: HerdrClient(connection: service.connection()))
             .send("hi", to: SafeSend.Destination(paneID: "w9:p9", expectedSession: nil))
         #expect(result == .notSent(.agentGone))
     }
 
     @Test("唯讀裝置與 herdr 拒絕：什麼都沒送出")
     func rejections() async {
-        let readOnly = await Self.connection()
-        await readOnly.stub(.agentPrompt, failure: HostServiceError.readOnlyDevice)
-        #expect(await SafeSend(client: HerdrClient(connection: readOnly)).send("hi", to: Self.destination()) == .notSent(.readOnlyDevice))
+        let readOnly = await Self.service()
+        readOnly.fail("agent.prompt", code: .readOnlyDevice)
+        #expect(await SafeSend(client: HerdrClient(connection: readOnly.connection())).send("hi", to: Self.destination()) == .notSent(.readOnlyDevice))
 
-        let rejected = await Self.connection()
-        await rejected.stub(.agentPrompt, failure: HerdrError.herdr(code: "nope", message: "拒絕"))
-        let result = await SafeSend(client: HerdrClient(connection: rejected)).send("hi", to: Self.destination())
+        let rejected = await Self.service()
+        rejected.fail("agent.prompt", code: .herdrError, message: "拒絕", herdrCode: "nope")
+        let result = await SafeSend(client: HerdrClient(connection: rejected.connection())).send("hi", to: Self.destination())
         #expect(result == .notSent(.rejected("拒絕")))
         #expect(result.sentNothing)
     }

@@ -60,9 +60,9 @@ struct HostThemeSelectionTests {
     }
 }
 
-/// 主機服務連線的替身:主題讀回固定的 herdr 主題名稱(其餘操作沒有 stub,用到就失敗)。
+/// 主機服務連線的替身:主題讀回固定的 herdr 主題名稱(其餘操作一律立刻失敗(unreachable))。
 private struct ThemedHostConnection: ForwardingHostConnection, HostThemeProviding {
-    let base: any HostConnection = FakeHostConnection()
+    let base: any HostConnection = InMemoryHostService.unreachable().connection()
     let themeName: String
 
     func inspect() async throws -> HostThemeInspection { HostThemeInspection(user: nil, isInstalled: true) }
