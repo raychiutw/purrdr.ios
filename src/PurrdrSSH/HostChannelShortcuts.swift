@@ -11,17 +11,6 @@ extension HerdrClient {
     }
 }
 
-extension TranscriptReader {
-    /// SSH 連線方式(主機通道)的捷徑。`sleep` 是指令期限的計時(測試注入)。
-    public init(
-        channel: any HostChannel, windowChunkBytes: Int = 4 << 20, marker: @escaping @Sendable () -> String = { "purrdr-" + UUID().uuidString },
-        sleep: @escaping Sleep = Sleeping.task
-    ) {
-        self.init(
-            connection: SSHHostConnection(channel: channel, sleep: sleep, previewMarker: marker, windowChunkBytes: windowChunkBytes))
-    }
-}
-
 extension PaneTerminalClient {
     /// SSH 連線方式(主機通道)的捷徑。
     public init(channel: any HostChannel, herdr: HerdrInstallation = HerdrInstallation()) {

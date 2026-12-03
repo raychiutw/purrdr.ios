@@ -241,9 +241,7 @@ enum ChannelCapabilities {
         hostServiceConnection: HTTPSHostConnection? = nil, serviceDerived: ServiceDerivedCapabilities? = nil
     ) -> HostCapabilities {
         let hostFiles = HostFiles.longRunning(channel: channel, diagnostics: DiagnosticLog.systemNotice(category: "host-files"))
-        let connection = SSHHostConnection(
-            channel: channel, herdr: herdr, followDiagnostics: DiagnosticLog.systemNotice(category: "transcript-follow"), timings: timings,
-            opensViaFollowChannel: true)
+        let connection = SSHHostConnection(channel: channel, herdr: herdr, timings: timings)
         // 有主機服務(SSH 橋接)時只走主機服務,不退回舊腳本(#752 決議);沒有(Demo、還沒設定)才用通道。
         let fileFetcher: any HostFileFetching = hostService?.files
             ?? files ?? SSHHostFileFetcher(channel: channel, diagnostics: DiagnosticLog.systemNotice(category: "host-file-fetch"))

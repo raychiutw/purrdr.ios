@@ -112,7 +112,7 @@ enum WindowsCommand {
         // 喚醒探測只看通道活不活，exit code 不重要:不必付 PowerShell 的啟動成本(0.6–2.5 s,§7.5 的期限是 3 秒)。
         if command == WakeProbe.command { return WindowsInvocation(command: command) }
         if let script = herdr(command) ?? hostService(command) ?? hostServiceInstall(command) { return try inline(script) }
-        if let script = follow(command) ?? hostFileFollow(command) ?? hostFileFetch(command) {
+        if let script = hostFileFollow(command) ?? hostFileFetch(command) {
             var invocation = viaStdin(script)
             invocation.keepsStdinOpen = true
             return invocation
@@ -152,17 +152,9 @@ enum WindowsCommand {
         WindowsInvocation(command: stdinStub, stdinScript: Data((script + "\n" + endOfScript + "\n").utf8))
     }
 
-    // MARK: - 對話紀錄
+    // MARK: - slash 探索
 
-    /// `TranscriptCommand.follow` → PowerShell 版長駐追蹤腳本(#167)。參數：上限、追趕上限、閒置與總長秒數。
-    static func follow(_ command: String) -> String? {
-        let prefix = TranscriptCommand.followInvocation
-        guard command.hasPrefix(prefix + " "), let arguments = PosixShell.unquote(String(command.dropFirst(prefix.count))),
-              arguments.count == 4 else { return nil }
-        return WindowsScripts.transcript(WindowsScripts.follow, arguments: arguments)
-    }
-
-    /// `TranscriptCommand` 的腳本 → 同樣輸出格式的 PowerShell 腳本。
+    /// slash 探索(`ClaudeSlashCommand`)的腳本 → 同樣輸出格式的 PowerShell 腳本。
     static func transcript(_ command: String) -> String? {
         for (posix, windows) in transcriptScripts {
             let prefix = TranscriptCommand.command(posix, arguments: [])
@@ -174,24 +166,11 @@ enum WindowsCommand {
     }
 
     static let transcriptScripts: [(posix: String, windows: String)] = {
-        var scripts: [(String, String)] = [
-            (TranscriptCommand.windowScript, WindowsScripts.window),
-            (TranscriptCommand.tailScript, WindowsScripts.tail),
-            (TranscriptCommand.catchUpScript, WindowsScripts.catchUp),
-            (TranscriptCommand.previewsScript, WindowsScripts.previews),
-            (TranscriptCommand.findSubagentScript, WindowsScripts.findSubagent),
-            (TranscriptCommand.readWorkflowScript, WindowsScripts.readWorkflow),
-            (TranscriptCommand.delegationLinesScript, WindowsScripts.delegationLines),
+        let scripts: [(String, String)] = [
             (ClaudeSlashCommand.discoverScript, WindowsScripts.slashDiscover),
             (ClaudeSlashCommand.manifestsScript, WindowsScripts.slashManifests),
             (ClaudeSlashCommand.scanScript, WindowsScripts.slashScan),
         ]
-        for locator in TranscriptLocator.all {
-            let windows = locator.usesProjectFolder
-                ? WindowsScripts.claudeLocate : WindowsScripts.locate(type: locator.lookupName, header: locator.readsHeader)
-            scripts.append((TranscriptCommand.locateScript(locator), windows))
-            scripts.append((TranscriptCommand.openScript(locator), WindowsScripts.open(locator)))
-        }
         return scripts
     }()
 

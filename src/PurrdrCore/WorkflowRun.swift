@@ -137,17 +137,3 @@ extension TranscriptReader {
     }
 
 }
-
-extension TranscriptWireReader {
-    /// `readWorkflow` 的腳本輸出實作。
-    package func workflow(sessionFolder: String, runID: String, knownChecksum: String?) async throws -> WorkflowRead {
-        let output = try await run(.readWorkflow(sessionFolder: sessionFolder, runID: runID, knownChecksum: knownChecksum ?? ""))
-        guard let newline = output.stdout.firstIndex(of: 0x0A) else { throw TranscriptReadError.changed }
-        let checksum = String(decoding: output.stdout[..<newline], as: UTF8.self)
-        if checksum == knownChecksum { return .unchanged }
-        let content = output.stdout[output.stdout.index(after: newline)...]
-        guard checksum.hasPrefix("run ") || checksum.hasPrefix("journal ") else { throw TranscriptReadError.changed }
-        return .unrecognized(checksum: checksum, content: String(decoding: content, as: UTF8.self))
-    }
-}
-

@@ -4,7 +4,7 @@ import Foundation
 /// 找不到是 exit 3(缺席)、資料夾不可搜尋 4、不只一個候選 6(有歧義)、只有壓縮檔 7。
 ///
 /// 位置規則以名稱為身分(`name` 同時是列表預覽腳本與 Windows 方言的定位種類)。核心的主機連線只認得這個通用的
-/// 定位請求(`TranscriptRequest.locate`),不分 Agent 種類(ADR-0013)。
+/// 定位請求(`TranscriptLocation`),不分 Agent 種類(ADR-0013)。
 public struct TranscriptLocator: Sendable, Hashable {
     /// 定位種類(預覽腳本的分支、Windows 腳本的 `PFind` 種類)。
     public let name: String
@@ -13,7 +13,6 @@ public struct TranscriptLocator: Sendable, Hashable {
     /// 由 `$i` 決定 `$f` 的 POSIX 片段(預覽與一般定位共用)。
     package let resolver: String
     /// 這種位置規則的完整定位腳本(自己處理探測與輸出);`nil` 用 `resolver` 組成通用腳本。Claude 另有 worktree 後備。
-    package let customLocateScript: String?
     /// 定位參數除了 id 還要帶 cwd 轉成的資料夾名。
     public let usesProjectFolder: Bool
     /// 找到的檔案要再檢查前幾行(header)才算這個 session(Pi／OMP、Codex);`nil` 不讀 header。
@@ -36,7 +35,7 @@ public struct TranscriptLocator: Sendable, Hashable {
     public func hash(into hasher: inout Hasher) { hasher.combine(name) }
 
     init(
-        name: String, lookupName: String? = nil, resolver: String, customLocateScript: String? = nil, usesProjectFolder: Bool = false,
+        name: String, lookupName: String? = nil, resolver: String, usesProjectFolder: Bool = false,
         headerCheck: (@Sendable (_ header: [String], _ expectedID: String?) -> Bool)? = nil,
         pathCheck: (@Sendable (_ path: String, _ id: String) -> Bool)? = nil,
         powershellFunction: String? = nil, powershellFindCall: String? = nil
@@ -44,7 +43,6 @@ public struct TranscriptLocator: Sendable, Hashable {
         self.name = name
         self.lookupName = lookupName ?? name
         self.resolver = resolver
-        self.customLocateScript = customLocateScript
         self.usesProjectFolder = usesProjectFolder
         self.headerCheck = headerCheck
         self.pathCheck = pathCheck
@@ -55,9 +53,8 @@ public struct TranscriptLocator: Sendable, Hashable {
     /// `<Claude 設定目錄>/projects/<cwd 轉成的資料夾名>/<id>.jsonl`,含 worktree 後備(§4.1)。
     public static let claude = TranscriptLocator(
         name: "claude",
-        // Claude 的定位腳本另有 worktree 後備(`TranscriptCommand.locate(sessionID:projectFolder:)`);預覽只看預期路徑。
+        // Claude 的定位腳本另有 worktree 後備;預覽只看預期路徑。
         resolver: #"f="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/$p/$i.jsonl""#,
-        customLocateScript: TranscriptCommand.claudeLocateScript,
         usesProjectFolder: true,
         powershellFunction: #"function PClaude([string]$i,[string]$p){Join-Path (Join-Path (Join-Path (PHome $env:CLAUDE_CONFIG_DIR '.claude') 'projects') $p) "$i.jsonl"}"#,
         powershellFindCall: "PClaude $i $p"

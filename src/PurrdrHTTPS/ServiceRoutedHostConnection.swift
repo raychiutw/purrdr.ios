@@ -1,8 +1,8 @@
 import Foundation
 import PurrdrCore
 
-/// SSH 主機的連線:Agent 列表、事件、主機狀態、workspace／tab 與啟動 Agent 經主機服務(SSH 橋接),
-/// 其餘(對話紀錄由 `ChatRoutedHostConnection` 接走)留給舊路徑(#754、#783、ADR-0018)。
+/// SSH 主機的連線:所有主機操作都經主機服務(SSH 橋接;對話紀錄由 `ChatRoutedHostConnection` 接走,#754、#783、ADR-0018)。
+/// `legacy`(SSH 連線)只留通道本身的生命週期:keepalive 與斷線。
 public struct ServiceRoutedHostConnection: ForwardingHostConnection {
     public let base: any HostConnection
     let hostService: any HostConnection
@@ -66,6 +66,32 @@ public struct ServiceRoutedHostConnection: ForwardingHostConnection {
 
     public func waitForAgent(target: String, until: [AgentStatus], timeout: Duration) async throws -> Bool {
         try await hostService.waitForAgent(target: target, until: until, timeout: timeout)
+    }
+
+    // MARK: - 其餘操作也走主機服務(#783):舊路徑(SSH 的 herdr wire 與主機腳本)只剩連線測試與通道本身的 keepalive
+
+    public func isReadOnlyDevice() async throws -> Bool { try await hostService.isReadOnlyDevice() }
+
+    public func checksSendExpectations() async -> Bool { await hostService.checksSendExpectations() }
+
+    public func listIntegrations() async throws -> [AgentIntegration] { try await hostService.listIntegrations() }
+
+    // `reportPresence`(「手機正在看」,F5.13)協定沒有對應訊息:仍經 SSH 的 herdr wire,留在 `legacy`。
+
+    public func readTranscriptPreviews(_ requests: [PreviewRequest]) async throws -> [String: TranscriptPreviewBody] {
+        try await hostService.readTranscriptPreviews(requests)
+    }
+
+    public func locateSubagent(sessionFolder: String, callID: String) async throws -> String {
+        try await hostService.locateSubagent(sessionFolder: sessionFolder, callID: callID)
+    }
+
+    public func readWorkflow(sessionFolder: String, runID: String, knownChecksum: String?) async throws -> WorkflowRead {
+        try await hostService.readWorkflow(sessionFolder: sessionFolder, runID: runID, knownChecksum: knownChecksum)
+    }
+
+    public func readDelegationLines(path: String, callID: String, agentID: String, knownChecksum: String?) async throws -> DelegationRead {
+        try await hostService.readDelegationLines(path: path, callID: callID, agentID: agentID, knownChecksum: knownChecksum)
     }
 
     public func beginQuickDisconnectDetection() async {

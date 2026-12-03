@@ -2,13 +2,9 @@ import Foundation
 import PurrdrCore
 
 /// SSH 的型別化主機操作(ADR-0015):把操作換成 herdr 的 NDJSON 請求與主機腳本(`HerdrWire`)，
-/// 再由 `HerdrWireClient`／`TranscriptWireReader` 解析成領域型別。HTTPS 直接對應主機服務訊息，不經這裡。
+/// 再由 `HerdrWireClient` 解析成領域型別。HTTPS 直接對應主機服務訊息，不經這裡。
 extension SSHHostConnection: HerdrWire {
     private var herdrWire: HerdrWireClient { HerdrWireClient(wire: self) }
-
-    private var transcripts: TranscriptWireReader {
-        TranscriptWireReader(wire: self, windowChunkBytes: windowChunkBytes, marker: previewMarker)
-    }
 
     public func checksSendExpectations() async -> Bool { false }
 
@@ -76,43 +72,35 @@ extension SSHHostConnection: HerdrWire {
         try await herdrWire.subscribe(subscriptions)
     }
 
-    // MARK: - 對話紀錄
+    // MARK: - 對話紀錄與預覽(#783):只經主機服務,SSH 連線不再有對話紀錄的主機腳本
 
-    public func locateTranscript(_ location: TranscriptLocation) async throws -> TranscriptFile { try await transcripts.locate(location) }
+    public func locateTranscript(_ location: TranscriptLocation) async throws -> TranscriptFile { throw Self.transcriptViaHostService }
 
     public func readTranscriptWindow(path: String, end: Int, lines: Int, maxBytes: Int) async throws -> TranscriptChunk {
-        try await transcripts.window(path: path, endingAt: end, lines: lines, maxBytes: maxBytes > 0 ? maxBytes : nil)
-    }
-
-    /// POSIX 主機一個指令定位並讀視窗(#656)。主機跑不了合併指令(Windows 方言還沒支援,#660)時退回定位加視窗。
-    public func openTranscript(_ location: TranscriptLocation, lines: Int, maxBytes: Int) async throws -> TranscriptOpening {
-        do {
-            return try await transcripts.open(location, lines: lines, maxBytes: maxBytes)
-        } catch WindowsCommandError.unsupported {
-            let file = try await locateTranscript(location)
-            let chunk = try await readTranscriptWindow(path: file.path, end: file.size, lines: lines, maxBytes: maxBytes)
-            return TranscriptOpening(file: file, chunk: chunk)
-        }
+        throw Self.transcriptViaHostService
     }
 
     public func readTranscriptTail(path: String, from cursor: Int, limit: Int, catchUp: Bool) async throws -> TranscriptTailRead {
-        try await transcripts.tail(path: path, from: cursor, limit: limit, catchUp: catchUp)
+        throw Self.transcriptViaHostService
     }
 
-    /// 列表預覽:一次往返讀所有聊天的檔尾,分隔標記用注入的產生器。
     public func readTranscriptPreviews(_ requests: [PreviewRequest]) async throws -> [String: TranscriptPreviewBody] {
-        try await transcripts.previews(requests)
+        throw Self.transcriptViaHostService
     }
 
-    public func locateSubagent(sessionFolder: String, callID: String) async throws -> String {
-        try await transcripts.locateSubagent(sessionFolder: sessionFolder, callID: callID)
-    }
+    public func locateSubagent(sessionFolder: String, callID: String) async throws -> String { throw Self.transcriptViaHostService }
 
     public func readWorkflow(sessionFolder: String, runID: String, knownChecksum: String?) async throws -> WorkflowRead {
-        try await transcripts.workflow(sessionFolder: sessionFolder, runID: runID, knownChecksum: knownChecksum)
+        throw Self.transcriptViaHostService
     }
 
     public func readDelegationLines(path: String, callID: String, agentID: String, knownChecksum: String?) async throws -> DelegationRead {
-        try await transcripts.delegationLines(path: path, callID: callID, agentID: agentID, knownChecksum: knownChecksum)
+        throw Self.transcriptViaHostService
+    }
+
+    private static var transcriptViaHostService: HostServiceError { .unsupported("conversation") }
+
+    public func followTranscript(path: String, from cursor: Int, pace: TranscriptFollowPace) async -> AsyncThrowingStream<TranscriptFollowEvent, any Error> {
+        AsyncThrowingStream { $0.finish(throwing: Self.transcriptViaHostService) }
     }
 }
