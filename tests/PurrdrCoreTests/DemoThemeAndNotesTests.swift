@@ -2,19 +2,19 @@ import Foundation
 import PurrdrCore
 import PurrdrDemo
 import PurrdrHTTPS
-import PurrdrSSH
 import PurrdrTestSupport
 import Testing
 
 /// Demo 主機的主機主題與「You should know」註記(#23;行為規格 F21:Demo 演不出來的功能先加 Demo 情境)。
 @Suite("Demo 主機：主題與註記")
 struct DemoThemeAndNotesTests {
-    @Test("Demo 的 herdr 主題是 tokyo-night;參考檔裝上後可完整移除")
+    @Test("Demo 的 herdr 主題是 tokyo-night;參考檔裝上後可完整移除(經主機服務,#783)")
     func demoTheme() async throws {
         let demo = DemoHost()
-        let theme = HostThemeHost(channel: demo)
+        let theme = HostServiceTheme(
+            connection: HTTPSHostConnection(transport: DemoHostServiceTransport(host: demo), deviceToken: { "demo-device-token" }))
         #expect(try await theme.readTheme(ifChangedFrom: nil).requireChanged().name == "tokyo-night")
-        #expect(try await theme.inspect() == HostThemeInspection(user: "demo", isInstalled: false))
+        #expect(try await theme.inspect() == HostThemeInspection(user: nil, isInstalled: false))
         try await theme.install()
         #expect(try await theme.inspect().isInstalled)
         try await theme.restore()

@@ -2,14 +2,10 @@ import Foundation
 
 /// 主機檔案指令的「主機端」:把 app 送出的指令還原成要做的事，並產生主機腳本格式的輸出。
 ///
-/// 只給 Demo 主機用(它不執行 shell,而是對真正 client 送出的精確指令回應，行為規格 F21)。
+/// 只給測試替身用(`FakeHost.serveHomeFiles`:不執行 shell,而是對真正 client 送出的精確指令回應)。
 public enum HostFileRequest: Equatable, Sendable {
     case read([HostPath])
-    /// 條件式讀取：`known` 裡版本沒變的檔案回 `unchanged`。
-    case readIfChanged([HostPath], known: [HostPath: HostFileVersion])
     case apply([HostFileChange])
-    /// 找資料夾裡檔名開頭、結尾符合的最新檔案(`HostFiles.newest`)。
-    case newest(directory: HostPath, prefix: String, suffix: String)
 
     /// 主機腳本的 exit code。
     public enum ExitCode {
@@ -21,19 +17,6 @@ public enum HostFileRequest: Equatable, Sendable {
     public init?(command: String) {
         if let arguments = Self.arguments(of: command, script: HostFileScript.read) {
             self = .read(arguments.map { HostPath($0) })
-            return
-        }
-        if let arguments = Self.arguments(of: command, script: HostFileScript.readIfChanged) {
-            guard arguments.count % 2 == 0 else { return nil }
-            let pairs = stride(from: 0, to: arguments.count, by: 2).map { (HostPath(arguments[$0]), arguments[$0 + 1]) }
-            var known: [HostPath: HostFileVersion] = [:]
-            for (path, version) in pairs where version != HostFileScript.unknownVersion { known[path] = HostFileVersion(checksum: version) }
-            self = .readIfChanged(pairs.map(\.0), known: known)
-            return
-        }
-        if let arguments = Self.arguments(of: command, script: HostFileScript.newest) {
-            guard arguments.count == 3 else { return nil }
-            self = .newest(directory: HostPath(arguments[0]), prefix: arguments[1], suffix: arguments[2])
             return
         }
         guard let arguments = Self.arguments(of: command, script: HostFileScript.apply), arguments.count % 5 == 0 else { return nil }
@@ -76,15 +59,6 @@ public enum HostFileRequest: Equatable, Sendable {
         files.enumerated().reduce(header(user: user)) { $0 + entry($1.element, index: $1.offset) }
     }
 
-    /// 條件式讀取的輸出：`files` 依請求的順序，版本與 `known` 相同的印 `unchanged`。
-    public static func readIfChangedOutput(user: String, paths: [HostPath], files: [HostFileState], known: [HostPath: HostFileVersion]) -> Data {
-        zip(paths, files).enumerated().reduce(header(user: user)) { output, item in
-            let (path, state) = item.element
-            if case .file(_, let version) = state, known[path] == version { return output + Data("unchanged \(item.offset)\n".utf8) }
-            return output + entry(state, index: item.offset)
-        }
-    }
-
     private static func header(user: String) -> Data { Data("purrdr-files 1\nuser \(user)\n".utf8) }
 
     private static func entry(_ state: HostFileState, index: Int) -> Data {
@@ -97,9 +71,6 @@ public enum HostFileRequest: Equatable, Sendable {
         case .file(let data, let version): Data("file \(index) \(version.checksum) \(data.count)\n".utf8) + data + Data("\n".utf8)
         }
     }
-
-    /// 找最新檔案的輸出;`nil` 是沒有。
-    public static func newestOutput(_ path: HostPath?) -> Data { HostFileScript.newestOutput(path) }
 
     /// 寫入因檔案被改過而拒絕時的輸出(exit code `ExitCode.changedSinceRead`)。
     public static func changedSinceReadOutput(_ path: HostPath) -> Data { Data("changed \(path.relative)\n".utf8) }

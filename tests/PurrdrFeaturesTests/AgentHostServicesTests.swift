@@ -3,44 +3,14 @@ import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrFeatures
-import PurrdrSSH
 import PurrdrTestSupport
 import Testing
 
-/// 主機能力對照表(#443):依 Agent 種類接上方案用量、slash 探索、啟動器;沒有的種類回 `nil`,畫面自然隱藏。
+/// 主機能力對照表(#443、#686):依 Agent 種類與連線方式決定方案用量、slash 探索、啟動器、恢復 session。
+/// SSH 的接線(方案用量、slash 的 SSH 腳本來源)已刪除(#783),來源一律經主機服務。
 @MainActor
-@Suite("主機能力對照表 AgentHostServices")
+@Suite("主機能力對照表 AgentHostCapabilities")
 struct AgentHostServicesTests {
-    let services = AgentHostServices()
-    let consent = InMemoryHostWriteConsentStore()
-
-    var context: AgentHostServices.SSHContext {
-        AgentHostServices.SSHContext(channel: FakeHost(), files: nil, cost: .transfer, hostID: "host-1", consent: consent)
-    }
-
-    @Test("方案用量:Claude 與 Antigravity 要經同意寫主機,Codex 不寫主機,其他種類沒有來源")
-    func planUsageSources() {
-        #expect(services.planUsage(for: .claude, ssh: context)?.hostWrite != nil)
-        #expect(services.planUsage(for: .codex, ssh: context) != nil)
-        #expect(services.planUsage(for: .codex, ssh: context)?.hostWrite == nil)
-        #expect(services.planUsage(for: .agy, ssh: context)?.hostWrite != nil)
-        #expect(services.planUsage(for: .grok, ssh: context) == nil)
-        #expect(services.planUsage(for: .other("x"), ssh: context) == nil)
-    }
-
-    @Test("方案用量:來源的費用沿用連線方式")
-    func planUsageCost() {
-        #expect(services.planUsage(for: .claude, ssh: context)?.cost == .transfer)
-        #expect(services.planUsage(for: .codex, ssh: context)?.cost == .transfer)
-    }
-
-    @Test("slash 探索:只有 Claude 在主機上發現")
-    func slashDiscovery() {
-        #expect(services.slashDiscovery(for: .claude, channel: FakeHost()) != nil)
-        #expect(services.slashDiscovery(for: .codex, channel: FakeHost()) == nil)
-        #expect(services.slashDiscovery(for: .agy, channel: FakeHost()) == nil)
-    }
-
     @Test("方案用量 Agent 與 planUsageKey 互相對應(維持舊識別碼)")
     func planUsageKeys() {
         #expect(AgentID.claude.planUsageKey == "claudeCode")
@@ -86,15 +56,6 @@ struct AgentHostServicesTests {
     @Test("能力表逐列", arguments: rows)
     func capabilityTable(row: Row) {
         #expect(AgentHostCapabilities.resolve(row.agent, over: row.connection) == row.expected)
-    }
-
-    @Test("SSH 接線與能力表一致:方案用量、slash", arguments: rows.filter { $0.connection == .ssh })
-    func sshWiringMatchesTable(row: Row) {
-        let caps = AgentHostCapabilities.resolve(row.agent, over: .ssh)
-        let source = services.planUsage(for: row.agent, ssh: context)
-        #expect((source != nil) == caps.planUsage)
-        #expect((source?.hostWrite != nil) == caps.planUsageWritesHost)
-        #expect((services.slashDiscovery(for: row.agent, channel: FakeHost()) != nil) == caps.slashDiscovery)
     }
 
     @Test("恢復 session 能力:每個 Agent × 每種連線方式,與設定檔的 session 組一致", arguments: AgentID.allCases + [AgentID.other("x")], AgentHostConnectionKind.allCases)

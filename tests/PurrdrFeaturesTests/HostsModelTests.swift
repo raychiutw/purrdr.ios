@@ -369,13 +369,13 @@ struct HostsModelTests {
         #expect(model.screens.planUsage().host == .host(Self.httpsStudio.id))
     }
 
-    @Test("方案用量的查詢成本：Demo 主機不耗 token 與傳輸，SSH 主機需要傳輸;HTTPS 主機不支援、不連線")
+    @Test("方案用量的查詢成本:SSH 主機經主機服務需要傳輸;沒有主機服務傳輸的 Demo 組合沒有來源(不跑 SSH 腳本,#783);HTTPS 主機不支援、不連線")
     func planUsageCostFollowsConnection() async {
         let store = MemoryHostStore()
         store.hosts = [Self.studio, Self.httpsStudio]
         let real = FakeHost()
         let hostConsent = InMemoryHostWriteConsentStore()
-        hostConsent.grant(ClaudePlanUsageHost.feature.id, host: Self.httpsStudio.id.uuidString)
+        hostConsent.grant("claude-usage", host: Self.httpsStudio.id.uuidString)
         let model = HostsModel(store: store, demoChannel: FakeHost(), hostConsent: hostConsent, makeChannel: ChannelFactory(real).make)
         model.load()
         let usage = model.screens.planUsage()
@@ -383,7 +383,7 @@ struct HostsModelTests {
 
         #expect(usage.cost == .transfer)
         usage.select(host: .demo)
-        #expect(usage.cost == .free)
+        #expect(usage.cost == nil)
         usage.select(host: .host(Self.httpsStudio.id))
         await usage.untilIdle()
         #expect(usage.cost == nil)
@@ -392,7 +392,7 @@ struct HostsModelTests {
         #expect(await real.executions.isEmpty)
     }
 
-    @Test("Codex 的方案用量：SSH 主機經主機通道(需要傳輸)、Demo 主機不耗 token 與傳輸;HTTPS 主機不支援")
+    @Test("Codex 的方案用量:SSH 主機經主機服務(需要傳輸);沒有主機服務傳輸的 Demo 組合沒有來源;HTTPS 主機不支援")
     func codexPlanUsageFollowsConnection() async {
         let store = MemoryHostStore()
         store.hosts = [Self.studio, Self.httpsStudio]
@@ -403,7 +403,7 @@ struct HostsModelTests {
 
         #expect(usage.cost == .transfer)
         usage.select(host: .demo)
-        #expect(usage.cost == .free)
+        #expect(usage.cost == nil)
         usage.select(host: .host(Self.httpsStudio.id))
         #expect(usage.cost == nil)
         usage.disappeared()
@@ -417,9 +417,9 @@ struct HostsModelTests {
         other.name = "Zeta"
         store.hosts = [Self.studio, other]
         let hostConsent = InMemoryHostWriteConsentStore()
-        hostConsent.grant(ClaudePlanUsageHost.feature.id, host: Self.studio.id.uuidString)
+        hostConsent.grant("claude-usage", host: Self.studio.id.uuidString)
         hostConsent.grant("theme", host: Self.studio.id.uuidString)
-        hostConsent.grant(ClaudePlanUsageHost.feature.id, host: other.id.uuidString)
+        hostConsent.grant("claude-usage", host: other.id.uuidString)
         let model = HostsModel(store: store, demoChannel: FakeHost(), hostConsent: hostConsent, makeChannel: ChannelFactory(FakeHost(), FakeHost()).make)
         model.load()
 
@@ -428,9 +428,9 @@ struct HostsModelTests {
         #expect(store.hosts.map(\.id) == [other.id])
         #expect(model.rows.map(\.id) == [other.id])
         #expect(model.selection == .host(other.id))
-        #expect(!hostConsent.isGranted(ClaudePlanUsageHost.feature.id, host: Self.studio.id.uuidString))
+        #expect(!hostConsent.isGranted("claude-usage", host: Self.studio.id.uuidString))
         #expect(!hostConsent.isGranted("theme", host: Self.studio.id.uuidString))
-        #expect(hostConsent.isGranted(ClaudePlanUsageHost.feature.id, host: other.id.uuidString))
+        #expect(hostConsent.isGranted("claude-usage", host: other.id.uuidString))
 
         try await model.delete(other.id)
         #expect(model.selection == .demo)

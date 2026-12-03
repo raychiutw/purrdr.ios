@@ -1,9 +1,8 @@
 import Foundation
 import PurrdrCore
-import PurrdrSSH
 
 /// Demo 主機的變更頁(#310):ledger 的工作目錄是 git repo,改了 CSV 匯出、加了測試、刪了一個範例檔;其他資料夾不是 repo。
-/// 回應 `GitChangesCommand` 的指令(走正式的 `SSHGitChanges`)。
+/// 由主機服務傳輸的 `git.status`／`git.diff` 回應(#783,不再回應 SSH 的 git 腳本)。
 enum DemoGitChanges {
     static let repository = "/Users/demo/ledger"
 
@@ -67,19 +66,6 @@ enum DemoGitChanges {
 
             """,
     ]
-
-    /// `GitChangesCommand` 的指令才回應;其他指令回 `nil`。
-    static func respond(to command: String) -> (stdout: Data, exitCode: Int32)? {
-        guard let request = GitChangesCommand.request(in: command) else { return nil }
-        switch request {
-        case .status(let cwd):
-            guard isInRepository(cwd) else { return (Data(), 65) }
-            return (GitChangesCommand.statusOutput(status, root: repository), 0)
-        case .diff(let cwd, let marker, let files):
-            guard isInRepository(cwd) else { return (Data(), 65) }
-            return (GitChangesCommand.diffOutput(marker: marker, diffs: files.map { diffs[$0.path] ?? "" }), 0)
-        }
-    }
 
     static func isInRepository(_ cwd: String) -> Bool {
         cwd == repository || cwd.hasPrefix(repository + "/")

@@ -10,9 +10,8 @@ struct HostScriptTimeLimitTests {
     @Test("一次性的 POSIX 主機指令都帶時限;長時間串流(bridge、Pane 終端機)不帶")
     func oneShotPosixCommandsCarryTimeLimit() throws {
         let oneShot = [
-            ClaudeSlashCommand.discover(cwd: "/w", transcriptPath: nil),
             HostFileScript.command(HostFileScript.read, arguments: ["a"]),
-            GitChangesCommand.status(cwd: "/w"),
+            HostFileScript.command(HostFileScript.apply, arguments: []),
         ]
         for command in oneShot {
             #expect(command.contains(HostScriptTimeLimit.posixMarker), "\(command.prefix(120))")
@@ -21,34 +20,6 @@ struct HostScriptTimeLimitTests {
         for command in streams {
             #expect(!command.contains(HostScriptTimeLimit.posixMarker))
         }
-    }
-
-    @Test("主機檔案的長駐讀取(#203):POSIX 與 Windows 都帶時限，閒置與總長由參數帶入")
-    func longLivedHostFileReadCarriesTimeLimit() throws {
-        let follow = HostFileScript.follow(idleSeconds: 7, totalSeconds: 90)
-        #expect(follow.contains(HostScriptTimeLimit.posixMarker + "() {"), "長駐讀取沒有包上 HostScriptTimeLimit.posix")
-        #expect(follow.hasPrefix(HostFileScript.followInvocation))
-        #expect(PosixShell.unquote(String(follow.dropFirst(HostFileScript.followInvocation.count))) == ["7", "90"])
-
-        let windows = try WindowsCommand.translate(follow)
-        #expect(windows.keepsStdinOpen)
-        let script = String(decoding: try #require(windows.stdinScript), as: UTF8.self)
-        #expect(script.contains("$a=@('7','90')"))
-        #expect(script.contains("$purrdrLimit.At"), "Windows 長駐讀取要自己延長／收緊時限")
-    }
-
-    @Test("主機取檔的長駐腳本(#225／#226):POSIX 與 Windows 都帶時限，閒置、總長與大小上限由參數帶入")
-    func longLivedHostFileFetchCarriesTimeLimit() throws {
-        let follow = HostFileFetchScript.follow(maximumSize: 1_000, idleSeconds: 7, totalSeconds: 90)
-        #expect(follow.contains(HostScriptTimeLimit.posixMarker + "() {"), "取檔腳本沒有包上 HostScriptTimeLimit.posix")
-        #expect(follow.hasPrefix(HostFileFetchScript.followInvocation))
-        #expect(PosixShell.unquote(String(follow.dropFirst(HostFileFetchScript.followInvocation.count))) == ["7", "90", "1000"])
-
-        let windows = try WindowsCommand.translate(follow)
-        #expect(windows.keepsStdinOpen)
-        let script = String(decoding: try #require(windows.stdinScript), as: UTF8.self)
-        #expect(script.contains("$a=@('7','90','1000')"))
-        #expect(script.contains("$purrdrLimit.At"), "Windows 取檔腳本要自己延長／收緊時限")
     }
 
     @Test("Windows 的 herdr bridge 不帶時限(長時間串流)")

@@ -77,16 +77,10 @@ public actor DemoHost: HostChannel {
     /// 手機核准與提問(`agent_requests`):各條連線共用。
     nonisolated let agentRequests = DemoAgentRequests()
 
-    /// 記憶體裡的家目錄(主機檔案讀寫，例如 Claude 方案用量的同意與還原)。
-    private var files = DemoFiles()
-
     /// 檔案瀏覽的資料夾(上傳只在記憶體)。
     private var folders = DemoFolders()
 
     private let tailscaleCheck: TailscaleCheckObserver?
-
-    /// 推播外掛是否已安裝(只在記憶體;帳號頁開通知的 UI 測試,#246)。
-    private var pushPluginInstalled = false
 
     /// Demo 主機的上傳資料夾(暫存目錄底下,Unix 後接 uid)。
     static let uploadFolder = "/var/folders/zz/demo/T/" + UploadedImages.folder + "-501"
@@ -145,9 +139,7 @@ public actor DemoHost: HostChannel {
         largeOutputAt = nil
         largeOutputWritten = false
         answers = DemoAnswers()
-        files = DemoFiles()
         folders = DemoFolders()
-        pushPluginInstalled = false
         needsYouLaterScheduled = false
         needsYouLaterFired = false
         isOffline = false
@@ -169,27 +161,8 @@ public actor DemoHost: HostChannel {
             bridges.append(WeakBridge(session: bridge))
             return bridge
         }
-        if command == CodexPlanUsageHost.command {
-            return DemoCodexAppServer()
-        }
         if let control = DemoPaneControl(command: command) {
             return openPane(control)
-        }
-        if let stdout = DemoSlash.respond(to: command) {
-            return DemoFinishedSession(events: [.stdout(stdout), .exit(code: 0)])
-        }
-        if let git = DemoGitChanges.respond(to: command) {
-            return DemoFinishedSession(events: (git.stdout.isEmpty ? [] : [.stdout(git.stdout)]) + [.exit(code: git.exitCode)])
-        }
-        if let request = HostFileRequest(command: command) {
-            if scenario == .usageReadDelayed, Self.readsSessionStatus(request) {
-                try? await Task.sleep(for: Self.usageReadDelay)    // 延遲後照常回應(找不到檔)
-            }
-            let result = files.handle(request, now: Date())
-            return DemoFinishedSession(events: (result.stdout.isEmpty ? [] : [.stdout(result.stdout)]) + [.exit(code: result.exitCode)])
-        }
-        if let stdout = herdrPluginResponse(to: command) {
-            return DemoFinishedSession(events: [.stdout(stdout), .exit(code: 0)])
         }
         // 連線測試(新增主機)探測的作業系統與 herdr 版本:Demo 主機是 macOS 上的 herdr 0.9.5。
         if command == HerdrCommand.operatingSystem {
@@ -216,6 +189,10 @@ public actor DemoHost: HostChannel {
         var agentIntegrationInstalledByPurrdr: Set<String> = []
         var youShouldKnow = DemoYouShouldKnowStore()
         var uploads = 0
+        /// 推播外掛是否已安裝(主頁開通知的 UI 測試,#246)。
+        var pushPluginInstalled = false
+        /// 已配對的裝置 id → 靜音清單。
+        var pushPairings: [String: [String]] = [:]
     }
 
     private(set) var protocolState = ProtocolState()
@@ -247,22 +224,6 @@ public actor DemoHost: HostChannel {
         writeLargeOutputIfDue(startsTimer: sessionID == DemoTranscripts.ledger.sessionID)
         if needsYouLaterFired, case .needsYouWithStatusBanner = scenario { throw TranscriptReadError.unreadable }
         return transcripts.map { $0.appending(appended[$0.sessionID] ?? []) }
-    }
-
-    /// `herdr plugin list／install／uninstall`:Demo 只認推播外掛。
-    private func herdrPluginResponse(to command: String) -> Data? {
-        if command.contains(" plugin list --plugin ") {
-            return Data((pushPluginInstalled ? #"[{"plugin_id":"\#(SSHPushPluginInstaller.pluginID)"}]"# : "[]").utf8)
-        }
-        if command.contains(" plugin install ") {
-            pushPluginInstalled = true
-            return Data()
-        }
-        if command.contains(" plugin uninstall ") {
-            pushPluginInstalled = false
-            return Data()
-        }
-        return nil
     }
 
     public func openPTY(_ request: PTYRequest) async throws -> any PTYSession {
@@ -457,17 +418,6 @@ public actor DemoHost: HostChannel {
     }
 
     /// 大量輸出情境：第一次定位 ledger 時定下寫出的時間;時間到了，下一個對話紀錄指令之前接上大量的行。
-    /// 讀的是 Claude status line 的 session 狀態檔(`~/.purrdr/claude-usage/sessions/<id>.json`,#644 情境用)。
-    private static func readsSessionStatus(_ request: HostFileRequest) -> Bool {
-        let paths: [HostPath]
-        switch request {
-        case .read(let read): paths = read
-        case .readIfChanged(let read, _): paths = read
-        default: return false
-        }
-        return paths.contains { $0.relative.contains("claude-usage/sessions/") }
-    }
-
     /// `startsTimer`:這次讀取是在定位 ledger(第一次定位才排定時間)。
     private func writeLargeOutputIfDue(startsTimer: Bool) {
         guard !largeOutputWritten, let delay = burstDelay else { return }

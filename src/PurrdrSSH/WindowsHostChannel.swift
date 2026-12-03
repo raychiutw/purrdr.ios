@@ -3,12 +3,12 @@ import PurrdrCore
 
 /// Windows 主機的主機通道(#26):包住真正的通道，把 app 送出的 POSIX 指令換成 PowerShell 方言。
 ///
-/// 呼叫端(主機檔案、slash 清單、唯讀 git…)照常送 POSIX 指令，不知道主機是 Windows;
+/// 呼叫端(還原公鑰的主機檔案讀寫、連線測試的 herdr 指令、主機服務的安裝與橋接)照常送 POSIX 指令，不知道主機是 Windows;
 /// 換方言集中在這一層(`WindowsCommand`)。認不得的指令丟 `WindowsCommandError.unsupported`,不會把 POSIX
 /// 腳本送到 Windows 上執行。
 ///
 /// - 一般指令：整段包成 `-EncodedCommand`(`PowerShell.encodedCommand`)。
-/// - 經 stdin 的腳本(對話紀錄、資料夾清單、主機檔案讀寫、slash 清單探索):命令列只放一個固定的小 stub,腳本經 stdin 送過去再送 EOF。
+/// - 經 stdin 的腳本(主機檔案讀寫):命令列只放一個固定的小 stub,腳本經 stdin 送過去再送 EOF。
 ///   cmd 是預設 shell 時命令列上限是 8,191 字元,UTF-16 base64 會把腳本放大約 2.7 倍,放不下這些腳本。
 /// - PTY 不帶指令(登入 Shell)時原樣交給主機：sshd 開使用者的預設 shell(行為規格 §11.1)。
 public struct WindowsHostChannel: HostChannel {
@@ -28,7 +28,7 @@ public struct WindowsHostChannel: HostChannel {
                 await session.close()
                 throw error
             }
-            if !invocation.keepsStdinOpen { await session.closeStdin() }
+            await session.closeStdin()
         }
         return session
     }
@@ -88,8 +88,6 @@ struct WindowsInvocation: Equatable {
     var command: String
     /// 經 stdin 送給 stub 的腳本(UTF-8);`nil` = 腳本已在命令列裡。
     var stdinScript: Data?
-    /// 送完腳本不送 EOF:長駐腳本接著從同一個 stdin 讀請求行。
-    var keepsStdinOpen = false
 }
 
 /// 把 app 的 POSIX 指令換成 PowerShell(行為規格 §11.2)。
@@ -112,14 +110,7 @@ enum WindowsCommand {
         // 喚醒探測只看通道活不活，exit code 不重要:不必付 PowerShell 的啟動成本(0.6–2.5 s,§7.5 的期限是 3 秒)。
         if command == WakeProbe.command { return WindowsInvocation(command: command) }
         if let script = herdr(command) ?? hostService(command) ?? hostServiceInstall(command) { return try inline(script) }
-        if let script = hostFileFollow(command) ?? hostFileFetch(command) {
-            var invocation = viaStdin(script)
-            invocation.keepsStdinOpen = true
-            return invocation
-        }
-        if command == CodexPlanUsageHost.command { return try inline(codexAppServer) }
-        if let script = transcript(command) { return viaStdin(script) }
-        if let script = hostFiles(command) ?? gitChanges(command) { return viaStdin(script) }
+        if let script = hostFiles(command) { return viaStdin(script) }
         if let script = AuthorizedKeyInstaller.administratorScript(for: command) { return try inline(script) }
         throw WindowsCommandError.unsupported(command)
     }
@@ -141,28 +132,6 @@ enum WindowsCommand {
         WindowsInvocation(command: stdinStub, stdinScript: Data((script + "\n" + endOfScript + "\n").utf8))
     }
 
-    // MARK: - slash 探索
-
-    /// slash 探索(`ClaudeSlashCommand`)的腳本 → 同樣輸出格式的 PowerShell 腳本。
-    static func transcript(_ command: String) -> String? {
-        for (posix, windows) in transcriptScripts {
-            let prefix = TranscriptCommand.command(posix, arguments: [])
-            guard command == prefix || command.hasPrefix(prefix + " "),
-                  let arguments = PosixShell.unquote(String(command.dropFirst(prefix.count))) else { continue }
-            return WindowsScripts.transcript(windows, arguments: arguments)
-        }
-        return nil
-    }
-
-    static let transcriptScripts: [(posix: String, windows: String)] = {
-        let scripts: [(String, String)] = [
-            (ClaudeSlashCommand.discoverScript, WindowsScripts.slashDiscover),
-            (ClaudeSlashCommand.manifestsScript, WindowsScripts.slashManifests),
-            (ClaudeSlashCommand.scanScript, WindowsScripts.slashScan),
-        ]
-        return scripts
-    }()
-
     // MARK: - 主機檔案
 
     /// `HostFileScript.command` 的 `/bin/sh -c '<腳本>' purrdr <參數…>` → 同樣輸出格式的 PowerShell 腳本。
@@ -177,34 +146,9 @@ enum WindowsCommand {
         return nil
     }
 
-    /// 變更頁的唯讀指令(`GitChangesCommand`,#310)→ PowerShell 版。
-    static func gitChanges(_ command: String) -> String? {
-        guard let request = GitChangesCommand.arguments(in: command) else { return nil }
-        return WindowsScripts.hostFiles(WindowsScripts.gitChanges, arguments: request)
-    }
-
-    /// `HostFileScript.follow` → PowerShell 版長駐讀取(#203)。參數：閒置與總長秒數。
-    static func hostFileFollow(_ command: String) -> String? {
-        let prefix = HostFileScript.followInvocation
-        guard command.hasPrefix(prefix + " "), let arguments = PosixShell.unquote(String(command.dropFirst(prefix.count))),
-              arguments.count == 2 else { return nil }
-        return WindowsScripts.hostFiles(WindowsScripts.hostFileFollow, arguments: arguments)
-    }
-
-    /// `HostFileFetchScript.follow` → PowerShell 版主機取檔(#226)。參數：閒置、總長秒數、大小上限。
-    static func hostFileFetch(_ command: String) -> String? {
-        let prefix = HostFileFetchScript.followInvocation
-        guard command.hasPrefix(prefix + " "), let arguments = PosixShell.unquote(String(command.dropFirst(prefix.count))),
-              arguments.count == 3 else { return nil }
-        return WindowsScripts.hostFileFetch(arguments: arguments)
-    }
-
     static let hostFileScripts: [(posix: String, windows: String)] = [
         (HostFileScript.read, WindowsScripts.hostFileRead),
-        (HostFileScript.readIfChanged, WindowsScripts.hostFileReadIfChanged),
         (HostFileScript.apply, WindowsScripts.hostFileApply),
-        (HostFileScript.newest, WindowsScripts.hostFileNewest),
-        (SSHPushPluginInstaller.otherPairingsScript, WindowsScripts.pushPairings),
     ]
 
     static func inline(_ script: String) throws -> WindowsInvocation {
@@ -212,17 +156,6 @@ enum WindowsCommand {
         guard command.count <= commandLimit else { throw WindowsCommandError.commandTooLong }
         return WindowsInvocation(command: command)
     }
-
-    // MARK: - Codex
-
-    /// `codex app-server`:PATH 上找 `codex.exe`／`codex.cmd`(找不到 exit 127),stdin／stdout 直接接到通道(同 herdr bridge)。
-    static let codexAppServer = """
-        $ProgressPreference='SilentlyContinue'
-        $codexCommand=Get-Command 'codex' -CommandType Application -ErrorAction SilentlyContinue|Select-Object -First 1
-        if(-not $codexCommand){[Console]::Error.Write("codex: command not found`n");exit 127}
-        & $codexCommand.Source 'app-server'
-        exit $LASTEXITCODE
-        """
 
     // MARK: - 主機服務
 

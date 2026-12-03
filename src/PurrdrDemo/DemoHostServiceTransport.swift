@@ -357,6 +357,35 @@ actor DemoHostServiceSession: WebSocketSession {
             await startFolderUpload(request)
         case .folderUploadChunk(let request):
             await receiveFolderUploadChunk(request)
+        case .slashList(let request):
+            await serve(request.requestId) { .slashListResult(DemoSlashList.result(requestID: request.requestId)) }
+        case .pushStatus(let request):
+            await serve(request.requestId) { await { let push = await Self.pushState(host, device: request.deviceId); return .pushStatusResult(.init(requestId: request.requestId, pluginInstalled: push.installed, paired: push.paired, otherDevices: push.others)) }() }
+        case .pushInstall(let request):
+            await serve(request.requestId) {
+                await host.updateProtocolState {
+                    $0.pushPluginInstalled = true
+                    $0.pushPairings[request.deviceId] = request.pairing.muted ?? []
+                }
+                return await { let push = await Self.pushState(host, device: request.deviceId); return .pushInstallResult(.init(requestId: request.requestId, pluginInstalled: push.installed, paired: push.paired, otherDevices: push.others)) }()
+            }
+        case .pushRemove(let request):
+            await serve(request.requestId) {
+                await host.updateProtocolState {
+                    $0.pushPairings[request.deviceId] = nil
+                    // 最後一支裝置移除時,外掛一起移除(與主機服務相同)。
+                    if $0.pushPairings.isEmpty { $0.pushPluginInstalled = false }
+                }
+                return await { let push = await Self.pushState(host, device: request.deviceId); return .pushRemoveResult(.init(requestId: request.requestId, pluginInstalled: push.installed, paired: push.paired, otherDevices: push.others)) }()
+            }
+        case .pushUpdateMuted(let request):
+            await serve(request.requestId) {
+                guard await host.protocolState.pushPairings[request.deviceId] != nil else {
+                    return .errorMessage(.init(requestId: request.requestId, code: .pushNotPaired, message: "not paired"))
+                }
+                await host.updateProtocolState { $0.pushPairings[request.deviceId] = request.muted }
+                return await { let push = await Self.pushState(host, device: request.deviceId); return .pushUpdateMutedResult(.init(requestId: request.requestId, pluginInstalled: push.installed, paired: push.paired, otherDevices: push.others)) }()
+            }
         case .paneReportPresence(let request):
             // 純裝飾:Demo 沒有桌機側欄,收下即可。
             await serve(request.requestId) { .paneReportPresenceResult(.init(requestId: request.requestId)) }
@@ -766,6 +795,12 @@ actor DemoHostServiceSession: WebSocketSession {
     }
 
     /// 先確認連得到主機，再回 `makeReply` 的結果。
+    /// 推播外掛的狀態(四種 `push.*` 結果同一個形狀):外掛裝了沒、這支裝置配對了沒、其他配對的裝置數。
+    private static func pushState(_ host: DemoHost, device: String) async -> (installed: Bool, paired: Bool, others: Int) {
+        let state = await host.protocolState
+        return (state.pushPluginInstalled, state.pushPairings[device] != nil, state.pushPairings.keys.filter { $0 != device }.count)
+    }
+
     private func serve(_ requestID: String, _ makeReply: () async throws -> HostServiceProtocol.ServerMessage) async {
         do {
             try await host.ensureReachable()

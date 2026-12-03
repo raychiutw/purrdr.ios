@@ -7,20 +7,15 @@ import PurrdrTestSupport
 import Testing
 
 /// 主機主題(#23):每台主機個別同意後寫主題參考檔、讀主機 herdr 的配色;關閉時還原。
-/// 主機是本機 `/bin/sh` + 暫存家目錄。
+/// 主機上的讀取與參考檔都經主機服務(#757、#783);這裡以 `FakeThemeHost` 扮演主機服務的 `herdr_theme`／`theme_reference.*`。
 @MainActor
 @Suite("主機主題")
 struct HostThemeModelTests {
-    let host: LocalShellHost
+    let host = FakeThemeHost(toml: "[theme]\nname = \"dracula\"\n")
     let consent = InMemoryHostWriteConsentStore()
 
-    init() throws {
-        host = try LocalShellHost.temporary()
-        _ = try host.write(Data("[theme]\nname = \"dracula\"\n".utf8), to: ".config/herdr/config.toml")
-    }
-
     func model(hostID: String = "mac") -> HostThemeModel {
-        HostThemeModel(host: HostThemeHost(channel: host), hostID: hostID, consent: consent, sleep: { _ in })
+        HostThemeModel(host: host, hostID: hostID, consent: consent, sleep: { _ in })
     }
 
     @Test("還沒同意：用 App 自己的配色，不碰主機")
@@ -29,22 +24,21 @@ struct HostThemeModelTests {
         await model.refresh()
         #expect(model.state == .off)
         #expect(model.theme == nil)
-        #expect(host.commands.isEmpty)
+        #expect(await host.calls == 0)
     }
 
     @Test("同意流程：先說明以哪個使用者寫入，確認後寫參考檔、記住同意、套用主機配色")
     func consentThenApply() async throws {
         let model = model()
-        let before = try DirectorySnapshot(of: host.home)
         await model.requestTheme()
-        #expect(model.state == .confirming(user: NSUserName()))
-        #expect(try DirectorySnapshot(of: host.home) == before)
+        #expect(model.state == .confirming(user: FakeThemeHost.user))
+        #expect(await host.installed == false)
 
         await model.confirm()
         #expect(model.state == .on)
-        #expect(consent.isGranted(HostThemeHost.feature.id, host: "mac"))
+        #expect(consent.isGranted(HostWriteFeatureID.theme, host: "mac"))
         #expect(model.theme?.name == "dracula")
-        #expect(FileManager.default.fileExists(atPath: host.url(".purrdr/theme/README.md").path))
+        #expect(await host.installed)
     }
 
     @Test("取消：主機不變、不套用")
@@ -54,67 +48,64 @@ struct HostThemeModelTests {
         model.cancelConsent()
         #expect(model.state == .off)
         #expect(model.theme == nil)
-        #expect(!consent.isGranted(HostThemeHost.feature.id, host: "mac"))
+        #expect(!consent.isGranted(HostWriteFeatureID.theme, host: "mac"))
+        #expect(await host.installed == false)
     }
 
-    @Test("關閉：移除參考檔(家目錄與同意前完全相同)、撤銷同意、回到 App 配色")
+    @Test("關閉：移除參考檔、撤銷同意、回到 App 配色")
     func turnOffRestores() async throws {
-        let before = try DirectorySnapshot(of: host.home)
         let model = model()
         await model.requestTheme()
         await model.confirm()
         await model.turnOff()
         #expect(model.state == .off)
         #expect(model.theme == nil)
-        #expect(!consent.isGranted(HostThemeHost.feature.id, host: "mac"))
-        #expect(try DirectorySnapshot(of: host.home) == before)
+        #expect(!consent.isGranted(HostWriteFeatureID.theme, host: "mac"))
+        #expect(await host.installed == false)
+        #expect(await host.restores == 1)
     }
 
     @Test("已同意的主機：啟動就讀主題;讀取失敗保留目前的主題")
     func keepsThemeWhenReadFails() async throws {
-        consent.grant(HostThemeHost.feature.id, host: "mac")
+        consent.grant(HostWriteFeatureID.theme, host: "mac")
         let model = model()
         #expect(model.state == .on)
         await model.refresh()
         #expect(model.theme?.name == "dracula")
 
-        try FileManager.default.removeItem(at: host.url(".config/herdr/config.toml"))
-        try FileManager.default.createDirectory(at: host.url(".config/herdr/config.toml"), withIntermediateDirectories: true)
+        await host.failReads()
         await model.refresh()
         #expect(model.theme?.name == "dracula")
     }
 
     @Test("主機 config 改了：下次讀取就換配色")
     func picksUpChanges() async throws {
-        consent.grant(HostThemeHost.feature.id, host: "mac")
+        consent.grant(HostWriteFeatureID.theme, host: "mac")
         let model = model()
         await model.refresh()
-        _ = try host.write(Data("[theme]\nname = \"nord\"\n".utf8), to: ".config/herdr/config.toml")
+        await host.setTOML("[theme]\nname = \"nord\"\n")
         await model.refresh()
         #expect(model.theme?.name == "nord")
     }
 
     @Test("config 沒變：之後的讀取帶已知版本(主機只回 unchanged),主題照舊")
     func laterReadsCarryKnownVersion() async throws {
-        consent.grant(HostThemeHost.feature.id, host: "mac")
+        consent.grant(HostWriteFeatureID.theme, host: "mac")
         let model = model()
         await model.refresh()
         await model.refresh()
 
-        let request = try #require(host.commands.last.flatMap(HostFileRequest.init(command:)))
-        guard case .readIfChanged(_, let known) = request else {
-            Issue.record("第二次讀沒帶已知版本:\(request)")
-            return
-        }
-        #expect(known[HostThemeHost.configPath] != nil)
+        let known = await host.knownVersions
+        #expect(known.count == 2)
+        #expect(known.last ?? nil != nil, "第二次讀沒帶已知版本")
         #expect(model.theme?.name == "dracula")
     }
 
     @Test("多個視窗同時套用同一台主機的主題：只有一個讀取迴圈")
     func windowsShareOneReader() async throws {
-        consent.grant(HostThemeHost.feature.id, host: "mac")
+        consent.grant(HostWriteFeatureID.theme, host: "mac")
         let sleeper = RecordingSleeper()
-        let model = HostThemeModel(host: HostThemeHost(channel: host), hostID: "mac", consent: consent, sleep: sleeper.sleep)
+        let model = HostThemeModel(host: host, hostID: "mac", consent: consent, sleep: sleeper.sleep)
 
         let first = Task { await model.liveUpdates.attach() }
         let second = Task { await model.liveUpdates.attach() }
@@ -124,7 +115,7 @@ struct HostThemeModelTests {
         try await Task.sleep(for: .milliseconds(50))
 
         #expect(await sleeper.requested == [.seconds(10)])
-        #expect(host.commands.count == 1)
+        #expect(await host.calls == 1)
         first.cancel()
         second.cancel()
     }
@@ -166,6 +157,37 @@ private actor ScriptedThemeProvider: HostThemeProviding {
         if failing { throw HostServiceError.herdrUnavailable }
         guard known == nil else { return .unchanged }
         return .changed(HostTheme(config: HerdrThemeConfig(toml: "[theme]\nname = \"dracula\"\n")), version: HostFileVersion(checksum: "v1"))
+    }
+}
+/// 扮演主機服務的主題:回 herdr 的設定(版本是內容)、參考檔的安裝與還原。
+actor FakeThemeHost: HostThemeProviding {
+    static let user = "demo"
+    private var toml: String
+    private var failing = false
+    private(set) var installed = false
+    private(set) var restores = 0
+    private(set) var knownVersions: [HostFileVersion?] = []
+    /// 讀主題的次數。
+    var calls: Int { knownVersions.count }
+
+    init(toml: String) { self.toml = toml }
+
+    func setTOML(_ text: String) { toml = text }
+    func failReads() { failing = true }
+
+    func inspect() async throws -> HostThemeInspection { HostThemeInspection(user: Self.user, isInstalled: installed) }
+    func install() async throws { installed = true }
+    func restore() async throws {
+        installed = false
+        restores += 1
+    }
+
+    func readTheme(ifChangedFrom known: HostFileVersion?) async throws -> HostFileUpdate<HostTheme> {
+        knownVersions.append(known)
+        if failing { throw HostServiceError.herdrUnavailable }
+        let version = HostFileVersion(checksum: String(toml.hashValue))
+        guard known != version else { return .unchanged }
+        return .changed(HostTheme(config: HerdrThemeConfig(toml: toml)), version: version)
     }
 }
 #endif

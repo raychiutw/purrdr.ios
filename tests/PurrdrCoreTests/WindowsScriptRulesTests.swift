@@ -10,13 +10,11 @@ struct WindowsScriptRulesTests {
     @Test("腳本裡的 PowerShell 函式都以 P 開頭、名稱夠長：alias 優先於函式，`rd` 會變成 Remove-Item、`ls` 會變成 Get-ChildItem")
     func functionNamesAvoidAliases() throws {
         let scripts = [
-            WindowsScripts.prelude, WindowsScripts.transcriptFunctions,
-            WindowsScripts.hostFileFunctions, WindowsScripts.hostFileRead, WindowsScripts.hostFileFollow, WindowsScripts.hostFileApply, WindowsScripts.hostFileNewest,
-            WindowsScripts.hostFileFetchScript,
-            WindowsScripts.pushPairings, WindowsScripts.slashFunctions, WindowsScripts.slashDiscover,
+            WindowsScripts.prelude, WindowsScripts.readFunctions,
+            WindowsScripts.hostFileFunctions, WindowsScripts.hostFileRead, WindowsScripts.hostFileApply,
         ]
         let names = scripts.flatMap { $0.matches(of: /function (\w+)/).map { String($0.output.1) } }
-        #expect(names.count >= 28)
+        #expect(names.count >= 10)
         for name in names {
             #expect(name.hasPrefix("P") && name.count >= 5, "\(name) 可能撞到內建 alias")
         }
@@ -26,7 +24,7 @@ struct WindowsScriptRulesTests {
     func endOfInputOnlyOnce() async throws {
         let host = CountingHost()
 
-        let session = try await WindowsHostChannel(host).execute(ClaudeSlashCommand.discover(cwd: "C:\\w", transcriptPath: nil))
+        let session = try await WindowsHostChannel(host).execute(HostFileScript.command(HostFileScript.read, arguments: [".claude/settings.json"]))
         await session.closeStdin()
         await session.closeStdin()
 

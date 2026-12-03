@@ -10,7 +10,7 @@ import Testing
 /// 通知與主機同步的本機狀態依會員分區(#405、spec #402):
 /// 新會員從未開啟開始、登出與換會員前先撤銷這支裝置的推播配對再清除分區、升級時清掉舊的全域狀態。
 ///
-/// Seam:後台是 `HTTPStub`;主機是 `LocalShellHost`(暫存家目錄,herdr 換成 `FakeHerdrPluginCLI`);通知權限是 `FakePushPlatform`。
+/// Seam:後台是 `HTTPStub`;主機是 `FakePushPluginHost`(扮演主機服務的 `push.*`);通知權限是 `FakePushPlatform`。
 @MainActor
 final class RequestCountBox: @unchecked Sendable { var value = 0 }
 
@@ -314,27 +314,25 @@ struct MemberPartitionTests {
 
     @Test("登出:主機上的配對檔也移除(PushModel 關閉),後台配對只撤銷一次")
     func signOutRemovesHostPairingToo() async throws {
-        let host = try LocalShellHost.temporary()
-        try FakeHerdrPluginCLI.install(on: host)
+        let host = FakePushPluginHost()
         backend.on("POST", "/v1/members/me/push-pairings", .json(201, #"{"registered":true}"#))
         let member = makeMemberModel()
         let push = pushService()
         localState.attach(push: push, hostSync: nil, pushModels: { [] })
         await member.restore()
         let pushModel = PushModel(
-            service: push, hostID: "studio", installer: push.sshInstaller(channel: host, herdr: HerdrInstallation()), muted: { [] })
+            service: push, hostID: "studio", installer: push.installer { host.installer(deviceID: $0) }, muted: { [] })
         await pushModel.requestOn()
         await pushModel.confirm()
         try #require(pushModel.state == .on)
-        let pairingFile = host.url(".purrdr/push-0123456789abcdef/pairing")
-        try #require(FileManager.default.fileExists(atPath: pairingFile.path))
+        try #require(host.pairing(deviceID: Self.deviceID) != nil)
         let keyHash = try #require(pairings.keyHash(forHost: "studio"))
         backend.on("DELETE", "/v1/members/me/push-pairings/\(keyHash)", .json(200, #"{"revoked":true}"#))
         localState.attach(push: push, hostSync: nil, pushModels: { [pushModel] })
 
         await member.signOut()
 
-        #expect(!FileManager.default.fileExists(atPath: pairingFile.path))
+        #expect(host.pairing(deviceID: Self.deviceID) == nil)
         #expect(pushModel.state == .off)
         #expect(backend.requests(to: "/v1/members/me/push-pairings/\(keyHash)").count == 1)
         #expect(pairings.pairings.isEmpty)

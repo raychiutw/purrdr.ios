@@ -14,15 +14,6 @@ struct HostServiceUnknownValueTests {
         HTTPSHostConnection(address: service.address, deviceToken: { "token-ok" })
     }
 
-    @Test("未知的變更種類:Demo 的 status 輸出仍列出檔案，當成已修改")
-    func unrecognizedChangeKindStaysListedInStatusOutput() throws {
-        let status = GitWorkingTreeStatus(branch: "main", files: [GitChange(path: "mystery.txt", kind: .unrecognized)])
-
-        let parsed = try GitChangesCommand.parseStatus(GitChangesCommand.statusOutput(status, root: Self.cwd))
-
-        #expect(parsed.status.files == [GitChange(path: "mystery.txt", kind: .modified)])
-    }
-
     @Test("未知的變更種類:HTTPS 的 git.status 仍列出檔案")
     func unrecognizedChangeKindStaysListedOverHTTPS() throws {
         let json = #"{"type":"git.status.result","request_id":"r1","branch":"main","files":[{"path":"a.txt","change":"conflicted"},{"path":"b.txt","change":"added"}]}"#

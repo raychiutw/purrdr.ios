@@ -29,14 +29,6 @@ struct HostCommandDeadlineTests {
             _ = try await HostFiles(channel: host, sleep: sleep).read([HostPath(".purrdr/theme/README.md")])
         },
         StuckCommand(
-            testDescription: "推播外掛：檢查是否已安裝",
-            command: HerdrCommand.pluginList(id: SSHPushPluginInstaller.pluginID, herdr: HerdrInstallation()),
-            deadline: .seconds(20)
-        ) { host, sleep in
-            let push = SSHPushPluginInstaller(channel: host, herdr: HerdrInstallation(), deviceID: PushDeviceID(rawValue: "0123456789abcdef")!, pluginSource: "owner/repo", sleep: sleep)
-            _ = try await push.pluginInstalled()
-        },
-        StuckCommand(
             testDescription: "偵測主機作業系統(探測，期限較短)",
             command: HerdrCommand.operatingSystem,
             deadline: .seconds(10)
