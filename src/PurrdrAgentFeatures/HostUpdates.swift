@@ -94,6 +94,8 @@ public final class HostUpdates {
 
     private let client: HerdrClient
     private let sleep: Sleep
+    /// 訂閱期間定期重讀快照的計時(#810);與退避的 `sleep` 分開，測試才能各自控制。
+    private let resyncSleep: Sleep
     private let now: @Sendable () -> Date
     @ObservationIgnored private var endSubscription: (() -> Void)?
     /// 等使用者按「再試一次」(`load()` 叫醒)。
@@ -113,10 +115,15 @@ public final class HostUpdates {
 
     /// - Parameters:
     ///   - sleep: 退避用的等待;測試注入假的。
+    ///   - resyncSleep: 訂閱期間每 30 秒重讀一次的計時;測試注入假的。
     ///   - now: 現在時間(連線多久了);測試注入假的。
-    public init(client: HerdrClient, sleep: @escaping Sleep = Sleeping.task, now: @escaping @Sendable () -> Date = Date.init) {
+    public init(
+        client: HerdrClient, sleep: @escaping Sleep = Sleeping.task, resyncSleep: @escaping Sleep = Sleeping.task,
+        now: @escaping @Sendable () -> Date = Date.init
+    ) {
         self.client = client
         self.sleep = sleep
+        self.resyncSleep = resyncSleep
         self.now = now
         connectingSince = now()
         retryDue = WakeSignal(sleep: sleep)
