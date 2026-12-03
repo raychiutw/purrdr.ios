@@ -57,6 +57,8 @@ public final class AddHostGuideModel {
         case test
         /// 存好 SSH 主機後:檢查主機服務,沒裝或太舊就徵求同意代裝(ADR-0018、#778)。
         case hostService
+        /// 存好、主機服務就緒後:這台主機上已啟用的 Agent 整合沒裝時,問要不要現在安裝(可跳過;#828 動線 A)。
+        case agentIntegration
         case finished
     }
 
@@ -164,6 +166,14 @@ public final class AddHostGuideModel {
     public private(set) var hostServiceInstall: HostServiceInstallModel?
     /// 最後一頁的通知選項(`loadNotificationOffer()` 之後才有)。
     public private(set) var notificationOffer: NotificationOffer?
+    /// Agent 整合那一頁(#828):存好、有接上整合來源時才有。
+    public private(set) var agentIntegration: AgentIntegrationModel?
+    /// 那一頁要問的 Agent(已啟用而整合沒裝好的);`loadAgentIntegration()` 之後才有。
+    public private(set) var integrationAgents: [AgentID] = []
+    /// `loadAgentIntegration()` 讀完了(頁面從「檢查中」換成內容)。
+    public private(set) var integrationChecked = false
+    @ObservationIgnored private var integrationEnabled: () -> Set<AgentID> = { [] }
+    @ObservationIgnored private var makeAgentIntegration: (@MainActor (HostConfiguration) -> (model: AgentIntegrationModel, enabled: () -> Set<AgentID>)?)?
     public var phase: HostConnectionPhase { flow.phase }
     /// 從外部連結直接到測試頁:先顯示位址，使用者按下才測試(`testConnection()` 之後為 `false`)。
     public private(set) var awaitsTestConfirmation = false
@@ -271,6 +281,13 @@ public final class AddHostGuideModel {
         makeHostServiceInstaller = make
     }
 
+    /// 接上 Agent 整合:存好主機(且主機服務就緒)後多一頁,問已啟用 Agent 的整合要不要現在安裝。沒接(Demo、測試)就照舊直接完成。
+    package func attachAgentIntegration(
+        _ make: @escaping @MainActor (HostConfiguration) -> (model: AgentIntegrationModel, enabled: () -> Set<AgentID>)?
+    ) {
+        makeAgentIntegration = make
+    }
+
     private func load(_ address: HostServiceAddress) {
         pairAddress = address.hostName
         pairPort = String(address.port)
@@ -284,7 +301,7 @@ public final class AddHostGuideModel {
     /// 儲存後到完成頁時,前面的頁照舊留著(完成頁沒有上一步,返回鈕隱藏)。
     public var pages: [Step] {
         switch step {
-        case .finished, .hostService: archivedPages + [step]
+        case .finished, .hostService, .agentIntegration: archivedPages + [step]
         default: history + [step]
         }
     }
@@ -604,16 +621,52 @@ public final class AddHostGuideModel {
             hostServiceInstall = HostServiceInstallModel(installer: installer)
             step = .hostService
         } else {
-            step = .finished
+            finishOrOfferIntegration()
         }
         return host
+    }
+
+    /// 存好、主機服務就緒之後:有接 Agent 整合就到那一頁,否則直接完成。
+    private func finishOrOfferIntegration() {
+        if let host = savedHost, let offer = makeAgentIntegration?(host) {
+            agentIntegration = offer.model
+            integrationEnabled = offer.enabled
+            step = .agentIntegration
+        } else {
+            step = .finished
+        }
     }
 
     /// 主機服務那一頁完成(本來就有夠新的,或剛裝好):到完成頁。還沒可用就不動。
     public func completeHostService() {
         guard step == .hostService, hostServiceInstall?.isReady == true else { return }
         archivedPages.append(.hostService)
+        finishOrOfferIntegration()
+    }
+
+    /// Agent 整合那一頁出現:讀這台主機的整合狀態,列出已啟用而沒裝好的 Agent。
+    /// 沒有要問的(都裝好、讀不到狀態、這支裝置不能寫主機)就直接到完成頁,不多一頁。
+    public func loadAgentIntegration() async {
+        guard step == .agentIntegration, let integration = agentIntegration, !integrationChecked else { return }
+        await integration.refreshIfNeeded()
+        let enabled = integrationEnabled()
+        integrationAgents = AgentIntegrationCatalog.installable.filter { enabled.contains($0) && integration.needsInstall($0) }
+        integrationChecked = true
+        if integrationAgents.isEmpty || !integration.canInstall { finishAgentIntegration() }
+    }
+
+    /// Agent 整合那一頁的最後一個按鈕:還有沒裝的就是「之後再說」(被記住),都裝好就是「繼續」。
+    public func finishAgentIntegration() {
+        guard step == .agentIntegration else { return }
+        if let integration = agentIntegration, integrationAgents.contains(where: integration.needsInstall) { integration.deferForLater() }
+        archivedPages.append(.agentIntegration)
         step = .finished
+    }
+
+    /// 那一頁還有沒裝好的 Agent(按鈕寫「之後再說」而不是「繼續」)。
+    public var hasPendingIntegration: Bool {
+        guard let integration = agentIntegration else { return false }
+        return integrationAgents.contains(where: integration.needsInstall)
     }
 
     // MARK: - 失敗提醒與最後一頁

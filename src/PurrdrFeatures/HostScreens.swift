@@ -87,6 +87,7 @@ public struct HostScreens {
             makeChannel: hosts.makeChannel)
         guide.attachTraffic(hosts.trafficProvider)
         guide.attachHostServiceInstaller { [hosts] in hosts.hostServiceInstaller(for: $0) }
+        guide.attachAgentIntegration { [hosts] in hosts.agentIntegrationOffer(for: $0) }
         return guide
     }
 
@@ -97,6 +98,7 @@ public struct HostScreens {
             makeChannel: hosts.makeChannel, shortcut: .importLink(url))
         guide.attachTraffic(hosts.trafficProvider)
         guide.attachHostServiceInstaller { [hosts] in hosts.hostServiceInstaller(for: $0) }
+        guide.attachAgentIntegration { [hosts] in hosts.agentIntegrationOffer(for: $0) }
         return guide
     }
 

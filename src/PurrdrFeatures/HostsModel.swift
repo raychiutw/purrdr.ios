@@ -864,6 +864,13 @@ public final class HostsModel {
     }
 
     /// 主機服務的安裝器(只有 SSH 主機;HTTPS 與 Demo 主機沒有)。引導與主機首頁的「安裝或更新主機服務」共用。
+    /// 新增主機引導的 Agent 整合頁(#828):存好的主機的整合 model 與它已啟用的 Agent。沒有主機服務連線時沒有這一頁。
+    func agentIntegrationOffer(for configuration: HostConfiguration) -> (model: AgentIntegrationModel, enabled: () -> Set<AgentID>)? {
+        let host = HostSelection.host(configuration.id)
+        guard let model = member(for: host).agentIntegrationModel() else { return nil }
+        return (model, { [weak self] in self?.enabledAgents(on: host) ?? [] })
+    }
+
     func hostServiceInstaller(for configuration: HostConfiguration) -> HostServiceInstaller? {
         connections.ssh.hostServiceInstaller(for: configuration)
     }
