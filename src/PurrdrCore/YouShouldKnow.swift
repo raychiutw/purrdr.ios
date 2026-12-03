@@ -19,6 +19,15 @@ public struct YouShouldKnowNote: Equatable, Sendable, Identifiable {
 
     public var id: String { sessionID }
 
+    public init(sessionID: String, kind: Kind, line: String, explanation: String? = nil, tag: String? = nil, shownAt: Double? = nil) {
+        self.sessionID = sessionID
+        self.kind = kind
+        self.line = line
+        self.explanation = explanation
+        self.tag = tag
+        self.shownAt = shownAt
+    }
+
     /// 「深入了解」只在 offer 帶有說明時提供(沒有說明時 plugin 要另開 agent 產生，app 做不到)。
     public var canLearnMore: Bool {
         kind == .offer && !(explanation ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -58,6 +67,8 @@ public enum YouShouldKnowError: Error, Equatable {
     case storeNotFound
     /// store 不是 JSON 物件，不改它。
     case invalidStore
+    /// 寫入前 store 被 plugin 改過(版本不是 app 讀到的那份),沒有寫入;可重讀、重套再送一次(`you_should_know_conflict`)。
+    case conflict
 }
 
 /// plugin 的共用 store(`~/.claude/plugins/store/cc-plugin-you-should-know_<marketplace>-<hash>.json`)。
@@ -129,16 +140,25 @@ public struct YouShouldKnowStore: @unchecked Sendable {
     }
 }
 
-/// 「You should know」註記的主機端操作。SSH 實作是 `PurrdrSSH.YouShouldKnowHost`。
+/// 讀 store 的結果(主機服務的 `you_should_know.read`):版本是主機給的不透明字串,只拿來比對與當寫入的 `expected_version`。
+public enum YouShouldKnowRead: Sendable {
+    /// 與帶去的已知版本相同,沒有附內容。
+    case unchanged
+    /// 主機上沒有 store(plugin 沒開過)。
+    case notFound
+    case store(YouShouldKnowStore, version: String)
+}
+
+/// 「You should know」註記的主機端操作(主機服務,#783;SSH 主機與 HTTPS 主機相同)。
+///
+/// 找 store、compare-and-swap 寫回、保留未知內容與還原都在主機服務;app 只帶版本。
 public protocol YouShouldKnowHosting: Sendable {
-    /// 最新的 store;plugin 沒開過時是 `nil`。
-    func locate() async throws -> HostPath?
-    /// 條件式讀 store:與 `known` 版本相同時是 `.unchanged`;檔案不見時是 `.changed(nil, …)`。
-    func read(_ path: HostPath, ifChangedFrom known: HostFileVersion?) async throws -> HostFileUpdate<YouShouldKnowStore?>
-    /// 寫回時用的主機使用者名稱(徵求同意時顯示)。
-    func user() async throws -> String
-    /// 對註記做動作，寫回 store。
-    func perform(_ action: YouShouldKnowAction, on note: YouShouldKnowNote, at path: HostPath) async throws
+    /// 條件式讀 store:與 `known` 相同時是 `.unchanged`;沒有 store 是 `.notFound`;store 不是 JSON 物件丟 `YouShouldKnowError.invalidStore`。
+    func read(ifChangedFrom known: String?) async throws -> YouShouldKnowRead
+    /// 這台主機的協定能做的動作(主機服務目前只有「早就知道」會改 store;略過與深入了解沒有對應訊息,畫面不提供)。
+    func supports(_ action: YouShouldKnowAction) -> Bool
+    /// 對註記做動作並寫回,回傳寫入後的 store 版本。`expectedVersion` 不是目前的版本時丟 `YouShouldKnowError.conflict`(沒有寫入)。
+    func perform(_ action: YouShouldKnowAction, on note: YouShouldKnowNote, expectedVersion: String) async throws -> String
     /// 撤掉 Purrdr 的修改。
     func restore() async throws
 }

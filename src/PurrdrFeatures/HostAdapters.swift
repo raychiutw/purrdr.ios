@@ -65,6 +65,12 @@ struct HostCapabilities {
     var hostServiceConnection: HostCapability<HTTPSHostConnection>
     /// 主機主題(#757):SSH 與 HTTPS 都經主機服務(`herdr_theme`);Demo 讀寫自己的通道。
     var hostTheme: HostCapability<any HostThemeProviding>
+    /// You Should Know 註記(#783):SSH 與 HTTPS 都經主機服務(`you_should_know.*`)。
+    var youShouldKnow: HostCapability<any YouShouldKnowHosting>
+    /// 主機上有哪些 Agent(#783):經主機服務(`agents.installed`)。
+    var agentDetector: HostCapability<any HostAgentDetecting>
+    /// Claude Code 的模型目錄快取(#783):經主機服務(`model_catalog.read`);沒有時解析器直接退到公開目錄。
+    var modelCatalog: HostCapability<any HostModelCatalogReading>
     /// 這台主機寫入主機的同意紀錄(Demo 與真主機分開)。
     var consent: any HostWriteConsentStore
 }
@@ -118,29 +124,13 @@ struct HostRemoval {
     var restoresDeviceKey: Bool
 }
 
-/// 主機上有哪些 Agent 的偵測方式。
-enum HostAgentDetection: Equatable, Sendable {
-    /// 看家目錄的設定資料夾(唯讀),一次就讀得到。
-    case configFolders
-    /// 看列表已讀到的 herdr 快照:要等列表讀到才有,最多重試 `attempts` 次,只看得到正在跑的 Agent。
-    case snapshot(attempts: Int)
-
-    var attempts: Int {
-        switch self {
-        case .configFolders: 1
-        case .snapshot(let attempts): attempts
-        }
-    }
-}
-
 /// 一種連線方式固定的性質:主機清單與成員問 adapter,不自己依連線方式分支。
 struct HostAdapterTraits: Equatable, Sendable {
     /// 經主機服務(裝置權杖、主機服務版本與更新、配對、唯讀裝置)。
     var usesHostService: Bool
-    var agentDetection: HostAgentDetection
 
-    static let ssh = HostAdapterTraits(usesHostService: false, agentDetection: .configFolders)
-    static let hostService = HostAdapterTraits(usesHostService: true, agentDetection: .snapshot(attempts: 10))
+    static let ssh = HostAdapterTraits(usesHostService: false)
+    static let hostService = HostAdapterTraits(usesHostService: true)
 }
 
 /// 一種連線方式的 adapter。
@@ -188,6 +178,16 @@ struct UnavailableHostTheme: HostThemeProviding {
     }
 }
 
+/// 取不到主機服務連線(UI 測試的替身連線、還沒設定的主機)時沒有註記:讀寫都回報不支援。
+struct UnavailableYouShouldKnow: YouShouldKnowHosting {
+    func read(ifChangedFrom known: String?) async throws -> YouShouldKnowRead { throw HostServiceError.unsupported("you_should_know") }
+    func supports(_ action: YouShouldKnowAction) -> Bool { false }
+    func perform(_ action: YouShouldKnowAction, on note: YouShouldKnowNote, expectedVersion: String) async throws -> String {
+        throw HostServiceError.unsupported("you_should_know")
+    }
+    func restore() async throws { throw HostServiceError.unsupported("you_should_know") }
+}
+
 enum ChannelCapabilities {
     /// - Parameters:
     ///   - files: 主機取檔;`nil` 時經 `channel` 跑 SSH 的取檔腳本。
@@ -227,7 +227,13 @@ enum ChannelCapabilities {
             } ?? .unavailable(.demoHost),
             machineSettings: .available(()),
             hostServiceConnection: hostServiceConnection.map { .available($0) } ?? .unavailable(.notOfferedByConnectionMethod),
-            hostTheme: .available(hostService?.theme ?? HostThemeHost(channel: channel, files: hostFiles)), consent: consent)
+            hostTheme: .available(hostService?.theme ?? HostThemeHost(channel: channel, files: hostFiles)),
+            youShouldKnow: hostServiceConnection.map { .available(HostServiceYouShouldKnow(connection: $0)) }
+                ?? .unavailable(.connectionLacksSupport),
+            agentDetector: hostServiceConnection.map { .available($0) } ?? .unavailable(.connectionLacksSupport),
+            modelCatalog: hostServiceConnection.map { .available(HostServiceModelCatalogReader(connection: $0)) }
+                ?? .unavailable(.connectionLacksSupport),
+            consent: consent)
     }
 }
 
@@ -444,6 +450,10 @@ final class HTTPSHostAdapter: HostAdapter {
             hostServiceConnection: https.map { .available($0) } ?? .unavailable(.connectionLacksSupport),
             // 主機主題經主機服務(#757);HTTPS 沒有通道,其餘主機設定仍不提供。
             hostTheme: https.map { .available(HostServiceTheme(connection: $0)) } ?? .unavailable(.connectionLacksSupport),
+            // 註記、Agent 偵測與模型目錄經主機服務(#783)。
+            youShouldKnow: https.map { .available(HostServiceYouShouldKnow(connection: $0)) } ?? .unavailable(.connectionLacksSupport),
+            agentDetector: https.map { .available($0) } ?? .unavailable(.connectionLacksSupport),
+            modelCatalog: https.map { .available(HostServiceModelCatalogReader(connection: $0)) } ?? .unavailable(.connectionLacksSupport),
             consent: environment.consent)
     }
 

@@ -455,6 +455,11 @@ public actor HTTPSHostConnection: HostConnection {
         // 啟動 Agent(#795):清單外的參數、主機關閉了略過權限。
         case .agentArgumentNotAllowed: HostServiceError.agentArgumentNotAllowed
         case .bypassPermissionsDisabled: HostServiceError.bypassPermissionsDisabled
+        // You Should Know(#783):`HostServiceYouShouldKnow` 直接用;其他操作收到就是看不懂。
+        case .youShouldKnowInvalidStore: YouShouldKnowError.invalidStore
+        case .youShouldKnowConflict: YouShouldKnowError.conflict
+        case .youShouldKnowNotFound: YouShouldKnowError.storeNotFound
+        case .youShouldKnowNoteChanged: YouShouldKnowError.noteChanged
         // 較新的主機服務才有的碼:保留主機的原文，不丟掉。
         case .unrecognized: HerdrError.herdr(code: message.herdrCode ?? "unrecognized", message: message.message)
         }

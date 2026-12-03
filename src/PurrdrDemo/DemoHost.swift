@@ -221,6 +221,7 @@ public actor DemoHost: HostChannel {
         var antigravityUsageInstalled = false
         var themeReferenceInstalled = false
         var codexLauncherInstalled = false
+        var youShouldKnow = DemoYouShouldKnowStore()
         var uploads = 0
     }
 

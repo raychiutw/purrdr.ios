@@ -272,6 +272,27 @@ actor DemoHostServiceSession: WebSocketSession {
             await answerPermission(request)
         case .questionAnswer(let request):
             await answerQuestion(request)
+        case .youShouldKnowRead(let request):
+            await serve(request.requestId) { await readYouShouldKnow(request) }
+        case .youShouldKnowKnewIt(let request):
+            await serve(request.requestId) { await knewIt(request) }
+        case .youShouldKnowRestore(let request):
+            await serve(request.requestId) {
+                let restored = await host.protocolState.youShouldKnow.original != nil
+                await host.updateProtocolState { $0.youShouldKnow = DemoYouShouldKnowStore() }
+                return .youShouldKnowRestoreResult(.init(requestId: request.requestId, restored: restored))
+            }
+        case .agentsInstalled(let request):
+            await serve(request.requestId) {
+                // Demo 主機三種 Agent 都「裝了」。
+                .agentsInstalledResult(.init(
+                    requestId: request.requestId, agents: ["claude", "codex", "agy"].map { .init(agent: $0, installed: true) }))
+            }
+        case .modelCatalogRead(let request):
+            await serve(request.requestId) {
+                // 沒有 Claude Code 的快取:解析器退到公開目錄與內建對照表。
+                .modelCatalogReadResult(.init(requestId: request.requestId, catalog: #"{"models":[]}"#))
+            }
         case .fileUploadStart(let request):
             await startUpload(request)
         case .fileUploadChunk(let request):
@@ -764,6 +785,35 @@ actor DemoHostServiceSession: WebSocketSession {
         }
         reply(.questionAnswerResult(.init(
             requestId: request.requestId, agentRequestId: request.agentRequestId, outcome: result.outcome, actualAnswers: result.actualAnswers)))
+    }
+
+    // MARK: - You Should Know(#783)
+
+    private func readYouShouldKnow(_ request: HostServiceProtocol.YouShouldKnowRead) async -> HostServiceProtocol.ServerMessage {
+        let store = await host.protocolState.youShouldKnow
+        if request.knownVersion == store.version {
+            return .youShouldKnowReadResult(.init(requestId: request.requestId, found: true, unchanged: true, version: store.version))
+        }
+        return .youShouldKnowReadResult(.init(
+            requestId: request.requestId, found: true, version: store.version, path: DemoFiles.youShouldKnowStore, store: store.text))
+    }
+
+    private func knewIt(_ request: HostServiceProtocol.YouShouldKnowKnewIt) async -> HostServiceProtocol.ServerMessage {
+        var store = await host.protocolState.youShouldKnow
+        func failure(_ code: HostServiceProtocol.ErrorCode) -> HostServiceProtocol.ServerMessage {
+            .errorMessage(.init(requestId: request.requestId, code: code, message: "you should know"))
+        }
+        guard request.expectedVersion == store.version else { return failure(.youShouldKnowConflict) }
+        guard let parsed = YouShouldKnowStore(data: Data(store.text.utf8)),
+            let current = parsed.note(forSession: request.sessionId), current.kind.rawValue == request.kind, current.line == request.line,
+            current.shownAt == request.shownAt.map(Double.init),
+            let updated = try? parsed.applying(.knewIt, to: current, now: Date())
+        else { return failure(.youShouldKnowNoteChanged) }
+        store.original = store.original ?? store.text
+        store.text = String(decoding: updated, as: UTF8.self)
+        store.revision += 1
+        await host.updateProtocolState { $0.youShouldKnow = store }
+        return .youShouldKnowKnewItResult(.init(requestId: request.requestId, version: store.version))
     }
 
     // MARK: - 回覆

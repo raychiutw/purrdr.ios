@@ -501,6 +501,8 @@ extension HostServiceProtocol.ServerMessage {
              .claudeHooksStatusResult, .claudeHooksInstallResult, .claudeHooksRemoveResult,
              .agentRequestsSubscribeResult, .agentRequestsUnsubscribeResult, .permissionAnswerResult,
              .questionAnswerResult, .herdrThemeReadResult,
+             .youShouldKnowReadResult, .youShouldKnowAddKnownResult, .youShouldKnowRemoveKnownResult, .youShouldKnowKnewItResult,
+             .youShouldKnowRestoreResult, .agentsInstalledResult, .modelCatalogReadResult,
              .themeReferenceStatusResult, .themeReferenceInstallResult, .themeReferenceRemoveResult,
              .codexLauncherStatusResult, .codexLauncherInstallResult, .codexLauncherRemoveResult,
              .requestAccepted,
@@ -595,6 +597,13 @@ extension HostServiceProtocol.ServerMessage {
         case .permissionAnswerResult(let message): message.requestId
         case .questionAnswerResult(let message): message.requestId
         case .herdrThemeReadResult(let message): message.requestId
+        case .youShouldKnowReadResult(let message): message.requestId
+        case .youShouldKnowAddKnownResult(let message): message.requestId
+        case .youShouldKnowRemoveKnownResult(let message): message.requestId
+        case .youShouldKnowKnewItResult(let message): message.requestId
+        case .youShouldKnowRestoreResult(let message): message.requestId
+        case .agentsInstalledResult(let message): message.requestId
+        case .modelCatalogReadResult(let message): message.requestId
         case .themeReferenceStatusResult(let message): message.requestId
         case .themeReferenceInstallResult(let message): message.requestId
         case .themeReferenceRemoveResult(let message): message.requestId

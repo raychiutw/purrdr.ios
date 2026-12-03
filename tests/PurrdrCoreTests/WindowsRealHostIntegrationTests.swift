@@ -407,15 +407,13 @@ struct WindowsRealHostIntegrationTests {
         await ssh.disconnect()
     }
 
-    @Test("主機主題與 You should know:讀 %APPDATA%\\herdr\\config.toml(指到暫存資料夾);寫參考檔、註記寫回後還原，家目錄與之前完全相同")
-    func themeAndNotes() async throws {
+    @Test("主機主題:讀 %APPDATA%\\herdr\\config.toml(指到暫存資料夾);寫參考檔後還原，家目錄與之前完全相同")
+    func theme() async throws {
         let ssh = try await WindowsRealHost.channel()
         let temp = try await WindowsTemp.create(on: ssh)
         defer { Task { await temp.remove() } }
         let home = temp.path + #"\home"#
         try await temp.write(Data("[theme]\r\nname = \"dracula\"\r\n".utf8), to: home + #"\AppData\Roaming\herdr\config.toml"#)
-        let store = ".claude/plugins/store/cc-plugin-you-should-know_builtin-0123456789ab.json"
-        try await temp.write(Data(YouShouldKnowStoreTests.sample.utf8), to: home + #"\"# + store.replacingOccurrences(of: "/", with: #"\"#))
         try await temp.write(Data("x".utf8), to: home + #"\.purrdr\push-other-device\pairing"#)
         let channel = WindowsHostChannel(EnvironmentChannel(base: ssh, environment: ["USERPROFILE": home]))
         let before = try await temp.snapshot(of: home)
@@ -426,22 +424,10 @@ struct WindowsRealHostIntegrationTests {
         try await themeHost.install()
         #expect(try await themeHost.inspect().isInstalled)
 
-        log("You should know…")
-        let ysk = YouShouldKnowHost(channel: channel)
-        let path = try #require(try await ysk.locate())
-        #expect(path == HostPath(store))
-        let note = try #require(try await ysk.read(path, ifChangedFrom: nil).requireChanged()?.note(forSession: YouShouldKnowStoreTests.sessionA))
-        try await ysk.perform(.knewIt, on: note, at: path)
-        let written = try #require(try await HostFiles(channel: channel).read([path])[path]?.contents)
-        let known = YouShouldKnowHost.known(in: written)
-        log("known:\(known)")
-        #expect(known.contains(note.line))
-
         log("推播配對清單…")
         #expect(try await SSHPushPluginInstaller(channel: channel, herdr: HerdrInstallation(), deviceID: PushDeviceID(rawValue: "this-device")!, pluginSource: "unused").otherPairings() == ["push-other-device/pairing"])
 
         log("還原…")
-        try await ysk.restore()
         try await themeHost.restore()
         let after = try await temp.snapshot(of: home)
         #expect(after == before, "還原後不同:\n\(after)\n---\n\(before)")

@@ -3,7 +3,7 @@ import Foundation
 /// 模型目錄(#385):模型清單、描述、各模型支援的 effort、「推薦」與使用量倍率徽章。
 ///
 /// 三層來源依序退回(`ModelCatalogResolver`):
-/// 1. 主機上 Claude Code 的模型目錄快取(`ModelCatalogCommand` 專用唯讀指令讀取;它不在 Agent 工作目錄下，現有取檔規則不允許)。
+/// 1. 主機上 Claude Code 的模型目錄快取(主機服務的 `model_catalog.read`;它不在 Agent 工作目錄下，取檔規則不允許)。
 /// 2. 公開模型目錄(`PublicModelCatalog.url`)。
 /// 3. 內建對照表(`ModelCatalog.builtIn`):只有名稱、描述與層級,**不含徽章**——取不到的欄位不顯示、不寫死。
 /// 解析失敗不報錯,直接退到下一層。
@@ -224,21 +224,4 @@ public struct ModelCatalogResolver: ModelCatalogProviding {
         }
         return ResolvedModelCatalog(catalog: builtIn, source: .builtIn)
     }
-}
-
-/// 專用唯讀指令:只讀 Claude Code 的模型目錄快取(`<設定資料夾>/cache/model-catalog/` 下最新的 `*-cc.json`),
-/// 不接受任何路徑參數,所以不放寬主機取檔的存取規則。沒有快取時什麼都不印、exit 0。
-public enum ModelCatalogCommand {
-    /// 快取檔的大小上限(實際約 16 KB)。
-    public static let maximumBytes = 524_288
-
-    public static func command() -> String {
-        TranscriptCommand.command(script, arguments: [])
-    }
-
-    package static let script = #"""
-        d=${CLAUDE_CONFIG_DIR:-$HOME/.claude}/cache/model-catalog
-        f=$(ls -t "$d"/*-cc.json 2>/dev/null | head -n 1)
-        if [ -n "$f" ] && [ -f "$f" ]; then head -c 524288 "$f"; fi
-        """#
 }

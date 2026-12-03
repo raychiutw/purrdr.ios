@@ -70,8 +70,23 @@ struct HostAdaptersTests {
         #expect(ssh.hostTheme.value is HostServiceTheme)
     }
 
-    @Test("成員:HTTPS 主機的設定頁有主題與 Codex 啟動器(經主機服務,#757、#796),沒有 You should know;聊天沒有註記;SSH 都有(#730)")
-    func memberHidesMachineSettingsOverHTTPS() {
+    @Test("註記、Agent 偵測、模型目錄經主機服務(#783):SSH 與 HTTPS 都有;替身連線說明原因;Demo 照常有")
+    func hostServiceBackedCapabilities() {
+        let ssh = SSHHostAdapter(environment: environment()).capabilities(for: Self.sshHost)
+        let https = HTTPSHostAdapter(environment: environment()).capabilities(for: Self.httpsHost)
+        let httpsPlain = HTTPSHostAdapter(environment: environment(connection: FakeHostConnection())).capabilities(for: Self.httpsHost)
+        for caps in [ssh, https] {
+            #expect(caps.youShouldKnow.value is HostServiceYouShouldKnow)
+            #expect(caps.agentDetector.value is HTTPSHostConnection)
+            #expect(caps.modelCatalog.value is HostServiceModelCatalogReader)
+        }
+        #expect(httpsPlain.youShouldKnow.gap == .connectionLacksSupport)
+        #expect(httpsPlain.agentDetector.gap == .connectionLacksSupport)
+        #expect(httpsPlain.modelCatalog.gap == .connectionLacksSupport)
+    }
+
+    @Test("成員:設定頁的主題、You should know 與 Codex 啟動器都經主機服務(#757、#796、#783),SSH 與 HTTPS 一樣;聊天也有註記")
+    func memberOffersHostServiceSettings() {
         func member(_ host: HostConfiguration, _ caps: HostCapabilities) -> HostMember {
             var environment = HostMemberEnvironment.inert
             let roster = HostRoster(store: EphemeralHostStore(hosts: [host]), hostIcons: InMemoryHostIconStore(), companions: [])
@@ -85,10 +100,10 @@ struct HostAdaptersTests {
         let httpsSettings = https.settings()
         #expect(httpsSettings != nil, "用量擷取仍在設定頁")
         #expect(httpsSettings?.hostTheme != nil, "主機主題經主機服務,HTTPS 也有")
-        #expect(httpsSettings?.youShouldKnow == nil)
+        #expect(httpsSettings?.youShouldKnow != nil, "註記經主機服務,HTTPS 也有")
         #expect(httpsSettings?.codexLauncher != nil, "Codex 啟動器經主機服務,HTTPS 也有")
         #expect(!https.offersMachineSettings)
-        #expect(https.conversation(ChatRoute(host: .host(Self.httpsHost.id), paneID: "w1:p1"), sessionID: nil).youShouldKnow == nil)
+        #expect(https.conversation(ChatRoute(host: .host(Self.httpsHost.id), paneID: "w1:p1"), sessionID: nil).youShouldKnow != nil)
 
         let ssh = member(Self.sshHost, SSHHostAdapter(environment: environment()).capabilities(for: Self.sshHost))
         let sshSettings = ssh.settings()
@@ -152,15 +167,12 @@ struct HostAdaptersTests {
         #expect(member.capabilities.sendWhenDone.gap == .connectionLacksSupport)
     }
 
-    @Test("連線方式固定的性質由 adapter 回答:主機服務與 Agent 偵測方式")
+    @Test("連線方式固定的性質由 adapter 回答:是否經主機服務")
     func adaptersAnswerConnectionTraits() {
         let ssh = SSHHostAdapter(environment: environment())
         let https = HTTPSHostAdapter(environment: environment())
         #expect(ssh.traits.usesHostService == false)
-        #expect(ssh.traits.agentDetection == .configFolders)
-        #expect(ssh.traits.agentDetection.attempts == 1)
         #expect(https.traits.usesHostService)
-        #expect(https.traits.agentDetection == .snapshot(attempts: 10))
     }
 
     @Test("清單列的位址:SSH 是 帳號@主機:埠,HTTPS 是主機服務位址")

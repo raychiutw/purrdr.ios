@@ -62,7 +62,7 @@ extension HostMember {
             // context 取自這台 status line 檔(#388;Antigravity 的包裝只有 SSH 主機,#448)、
             // 離開期間摘要用上次離開的時間(#308)。
             links: ConversationModel.HostLinks(
-                youShouldKnow: offersMachineSettings ? youShouldKnow : nil, agentFiles: agentFiles, gitChanges: gitChanges,
+                youShouldKnow: capabilities.youShouldKnow.value == nil ? nil : youShouldKnow, agentFiles: agentFiles, gitChanges: gitChanges,
                 sessionStatusReader: sessionStatus,
                 agentSessionStatusReaders: antigravityStatus.map { [.agy: $0] } ?? [:],
                 onPromptDelivered: { environment.reviewPrompt()?.promptDelivered() },
@@ -72,8 +72,8 @@ extension HostMember {
                 readLimits: { TranscriptReadLimits.limits(for: environment.trafficMeter()?.currentNetwork) },
                 // 讀對話失敗的原因與作答結果記進診斷(#713;橫幅本身不說原因)。
                 diagnosticEvents: environment.diagnosticEvents()),
-            // 模型目錄(#385):主機快取 → 公開目錄 → 內建對照表。
-            modelCatalog: ModelCatalogResolver(host: SSHModelCatalogReader(channel: channel), publicCatalog: environment.publicModelCatalog),
+            // 模型目錄(#385、#783):主機快取(主機服務)→ 公開目錄 → 內建對照表。
+            modelCatalog: ModelCatalogResolver(host: capabilities.modelCatalog.value, publicCatalog: environment.publicModelCatalog),
             readOnlyDevice: state.readOnly)
         model.agentRequests = agentRequests
         return model
@@ -108,13 +108,11 @@ extension HostMember {
     /// 不是已存主機時是 `nil`;這台主機沒有的項目(HTTPS 沒有通道,#730)在 `HostSettings` 裡是 `nil`,畫面不顯示。
     package func settings() -> HostSettings? {
         guard case .host(let id) = host, environment.roster.isSaved(id) else { return nil }
-        // 主機主題與 Codex 啟動器走主機服務,HTTPS 主機也有(#757、#796);You should know 要主機通道。
+        // 主機主題、You should know 與 Codex 啟動器都走主機服務(#757、#796、#783);連線沒有的項目是 `nil`,畫面不顯示。
         let launcher = codexLauncherModel()
-        guard offersMachineSettings else {
-            return HostSettings(
-                hostTheme: capabilities.hostTheme.value == nil ? nil : hostTheme, youShouldKnow: nil, codexLauncher: launcher)
-        }
-        return HostSettings(hostTheme: hostTheme, youShouldKnow: youShouldKnow, codexLauncher: launcher)
+        return HostSettings(
+            hostTheme: capabilities.hostTheme.value == nil ? nil : hostTheme,
+            youShouldKnow: capabilities.youShouldKnow.value == nil ? nil : youShouldKnow, codexLauncher: launcher)
     }
 
     /// Codex 啟動器的 model:每台主機只建一次(畫面每次重繪都會呼叫,已有就不再寫回,否則改了被觀察的狀態會無限重繪)。
@@ -168,13 +166,9 @@ extension HostMember {
         }
     }
 
-    /// 主機上有哪些 Agent:SSH 看設定資料夾(唯讀);HTTPS 看 herdr 快照裡出現過的種類。連不上時丟出錯誤。
+    /// 主機上有哪些 Agent:經主機服務唯讀偵測(`agents.installed`)。連不上時丟出錯誤,與一個都沒裝(空集合)分得出來。
     func detectAgents() async throws -> Set<AgentID> {
-        if case .snapshot = traits.agentDetection {
-            // 不為了偵測另外讀快照(會搶走列表自己的讀取):列表讀到之後才有,還沒有就稍後再試。
-            guard let snapshot = list.snapshot else { throw HostAgentDetectionError.unavailable }
-            return Set(snapshot.agents.map { AgentID(herdrName: $0.kind) })
-        }
-        return try await HostAgentDetector(files: HostFiles(channel: channel)).installedAgents()
+        guard let detector = capabilities.agentDetector.value else { throw HostAgentDetectionError.unavailable }
+        return try await detector.installedAgents()
     }
 }

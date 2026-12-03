@@ -8,28 +8,25 @@ import Testing
 @MainActor
 @Suite("You should know 註記的定期讀取")
 struct YouShouldKnowPollingTests {
-    nonisolated static let storePath: HostPath = ".claude/plugins/store/cc-plugin-you-should-know_builtin-0123456789ab.json"
     nonisolated static let store = """
         {"sessions":[{"id":"1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed","view":{"kind":"offer","line":"Tests run in parallel","shownAt":1}}],"known":[]}
         """
 
     /// 記錄每次讀 store 時帶的已知版本;版本與目前相同就回 unchanged。
     actor CountingHost: YouShouldKnowHosting {
-        private(set) var knownVersions: [HostFileVersion?] = []
-        var version = HostFileVersion(checksum: "v1:10")
+        private(set) var knownVersions: [String?] = []
+        let version = "v1"
 
         var reads: Int { knownVersions.count }
 
-        func locate() async throws -> HostPath? { YouShouldKnowPollingTests.storePath }
-
-        func read(_ path: HostPath, ifChangedFrom known: HostFileVersion?) async throws -> HostFileUpdate<YouShouldKnowStore?> {
+        func read(ifChangedFrom known: String?) async throws -> YouShouldKnowRead {
             knownVersions.append(known)
             if known == version { return .unchanged }
-            return .changed(YouShouldKnowStore(data: Data(YouShouldKnowPollingTests.store.utf8)), version: version)
+            return .store(try #require(YouShouldKnowStore(data: Data(YouShouldKnowPollingTests.store.utf8))), version: version)
         }
 
-        func user() async throws -> String { "ray" }
-        func perform(_ action: YouShouldKnowAction, on note: YouShouldKnowNote, at path: HostPath) async throws {}
+        nonisolated func supports(_ action: YouShouldKnowAction) -> Bool { true }
+        func perform(_ action: YouShouldKnowAction, on note: YouShouldKnowNote, expectedVersion: String) async throws -> String { version }
         func restore() async throws {}
     }
 
@@ -48,7 +45,7 @@ struct YouShouldKnowPollingTests {
         await model.refresh()
         await model.refresh()
 
-        #expect(await host.knownVersions == [nil, HostFileVersion(checksum: "v1:10")])
+        #expect(await host.knownVersions == [nil, "v1"])
         #expect(model.notes.map(\.line) == ["Tests run in parallel"])
     }
 
