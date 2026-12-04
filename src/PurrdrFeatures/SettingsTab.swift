@@ -163,6 +163,24 @@ struct SettingsTab: View {
                 LoginShellTool(hosts: hosts, host: selection)
             case .allUsage:
                 CrossHostUsageView(model: hosts.screens.crossHostUsage(), display: hosts.usageDisplay)
+            case .notifications(let selection):
+                HostNotificationsPage(
+                    hosts: hosts, host: selection, member: member, openAccount: openAccount,
+                    pair: { flow.path.append(.pairGuide($0)) })
+                    .navigationTitle("Notifications")
+            case .agents(let selection):
+                if let model = statusCache.agentSettings(for: selection, hosts: hosts) {
+                    HostAgentsPage(host: selection, model: model, integration: hosts.member(for: selection).agentIntegrationModel())
+                        .navigationTitle("Agent")
+                }
+            case .agent(let selection, let agent):
+                if let model = statusCache.agentSettings(for: selection, hosts: hosts) {
+                    HostAgentDetailPage(
+                        agent: agent, model: model, integration: hosts.member(for: selection).agentIntegrationModel(),
+                        claudeHooks: route.hostID.flatMap { statusCache.models(for: $0, hosts: hosts)?.claudeHooks },
+                        isReadOnly: hosts.overview(for: selection)?.status == .readOnly)
+                        .navigationTitle(Text(verbatim: model.row(for: agent)?.name ?? agent.canonicalName))
+                }
             case .importFailed:
                 ContentUnavailableView(
                     "Can’t Add This Host", systemImage: "qrcode",
@@ -311,10 +329,22 @@ private struct LoginShellTool: View {
     }
 }
 
-/// 每台主機一份的主機服務與已配對裝置 model(詳細頁的主機服務區共用同一份,下拉重新整理才讀得到同樣的資料)。
+/// 每台主機一份的主機服務與已配對裝置 model(詳細頁的主機服務區共用同一份,下拉重新整理才讀得到同樣的資料),
+/// 以及 Agent 設定 model(主機頁、Agent 列表與 Agent 詳細頁共用同一份,開關改了各頁同步)。
 @MainActor
 final class HostStatusCache {
     private var cache: [UUID: HostStatusModels] = [:]
+    private var agentSettingsCache: [UUID: HostAgentSettingsModel] = [:]
+
+    /// 已存主機才有(範例主機沒有 Agent 設定)。
+    func agentSettings(for selection: HostSelection, hosts: HostsModel) -> HostAgentSettingsModel? {
+        guard case .host(let id) = selection else { return nil }
+        if let existing = agentSettingsCache[id] { return existing }
+        guard let model = hosts.member(for: selection).agentSettings() else { return nil }
+        agentSettingsCache[id] = model
+        return model
+    }
+
     /// 已配對 HTTPS 主機才有。
     func models(for id: UUID, hosts: HostsModel) -> HostStatusModels? {
         if let existing = cache[id] { return existing }

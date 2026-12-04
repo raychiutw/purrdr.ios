@@ -54,10 +54,6 @@ struct HostOverviewView: View {
         .appGroupedList()
         .scrollDismissesKeyboard(.immediately)
         .accessibilityIdentifier("sheet.hosts")
-        // Agent 整合的同意畫面(#828):每台主機同意一次;對話框在整頁上,不在區塊裡。
-        .agentIntegrationConsent(hostID.flatMap { hosts.member(for: .host($0)).agentIntegrationModel() })
-        // 開某台主機的通知前確認(安裝外掛);對話框在整頁上,不在區塊裡。
-        .hostPushConfirmation(pushState.map { [$0] } ?? [])
         .refreshable {
             if let hostID { await statusCache.models(for: hostID, hosts: hosts)?.refresh() }
             await hosts.refreshOverviewFacts(for: overview.host)
@@ -96,14 +92,11 @@ struct HostOverviewView: View {
             }
         case .notifications:
             if HostAccountRequirement.needsSignIn(.notifications, phase: member.phase) || pushState != nil {
-                HostNotificationsSection(
-                    hosts: hosts, host: overview.host, phase: member.phase, openAccount: openAccount,
-                    pair: { openRoute(.pairGuide($0)) })
+                HostNotificationsRow(host: overview.host)
             }
         case .agents:
-            if let hostID, let model = hosts.member(for: .host(hostID)).agentSettings() {
-                HostAgentsSection(
-                    model: model, integration: hosts.member(for: .host(hostID)).agentIntegrationModel(), isReadOnly: isReadOnly)
+            if let model = statusCache.agentSettings(for: overview.host, hosts: hosts) {
+                HostAgentsRow(host: overview.host, model: model)
             }
         case .tools:
             toolsSection
@@ -189,9 +182,6 @@ struct HostOverviewView: View {
                     PairedDevicesDisclosure(model: devices)
                 }
             }
-        }
-        if let claudeHooks = models.claudeHooks {
-            ClaudeHooksSection(model: claudeHooks)
         }
     }
 

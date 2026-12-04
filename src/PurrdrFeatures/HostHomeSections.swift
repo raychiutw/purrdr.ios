@@ -37,7 +37,6 @@ struct HostNotificationsSection: View {
     let phase: MemberModel.Phase
     let openAccount: () -> Void
     let pair: (UUID) -> Void
-    @State private var showsKinds = false
 
     private var needsSignIn: Bool { HostAccountRequirement.needsSignIn(.notifications, phase: phase) }
 
@@ -52,12 +51,6 @@ struct HostNotificationsSection: View {
             } else if let push {
                 if let usage = hosts.pushUsage?.usage { PushUsageRow(usage: usage) }
                 switchRows(push)
-                if push.support == .supported, push.model.state == .on {
-                    kindsRow(push)
-                    if push.model.canSendTestNotification, push.supportsTestNotification {
-                        HostPushTestRow(push: push)
-                    }
-                }
                 if case .needsHostService(_, let update) = push.support {
                     HostServicePushUpdateRow(update: update)
                 }
@@ -71,6 +64,12 @@ struct HostNotificationsSection: View {
         } footer: {
             Text("Notifications show only the workspace name, never what the agent said. On Windows hosts, notifications may be delayed.")
                 .foregroundStyle(.secondaryText)
+        }
+        if let push, !needsSignIn, push.support == .supported, push.model.state == .on {
+            kindsSection(push)
+            if push.model.canSendTestNotification, push.supportsTestNotification {
+                Section { HostPushTestRow(push: push) }
+            }
         }
         .task {
             guard !needsSignIn else { return }
@@ -149,79 +148,18 @@ struct HostNotificationsSection: View {
         Task { if isOn { await model.requestOn() } else { await model.turnOff() } }
     }
 
-    // MARK: 種類(展開)
+    // MARK: 種類(勾選列)
 
-    private func kindsRow(_ push: HostPush) -> some View {
-        DisclosureGroup(isExpanded: $showsKinds) {
-            PushKindToggles(push: push)
-            Text("Keep at least one. To get none, turn off notifications for this host. Devices that get notifications are managed in your account.")
-                .font(.footnote)
-                .foregroundStyle(.secondaryText)
-        } label: {
-            Text("Notification Types")
-                .accessibilityIdentifier("hosts.notifications.kinds")
-        }
-    }
-}
-
-// MARK: - Agent
-
-/// Agent 區:逐一開關這台主機裝了哪些 Agent(#477)。開著的才顯示用量、才能在這台主機新增聊天;Agent 列表不受影響。
-struct HostAgentsSection: View {
-    @State private var model: HostAgentSettingsModel
-    /// 這台主機的 Agent 整合(#828):已偵測、已啟用而整合沒裝好的 Agent 在該列下方顯示「需要安裝」與按鈕。
-    let integration: AgentIntegrationModel?
-    let isReadOnly: Bool
-
-    init(model: @autoclosure () -> HostAgentSettingsModel, integration: AgentIntegrationModel? = nil, isReadOnly: Bool = false) {
-        _model = State(wrappedValue: model())
-        self.integration = integration
-        self.isReadOnly = isReadOnly
-    }
-
-    var body: some View {
+    private func kindsSection(_ push: HostPush) -> some View {
         Section {
-            ForEach(model.rows) { row in
-                Toggle(isOn: Binding(get: { row.isEnabled }, set: { model.setEnabled(row.agent, $0) })) {
-                    HStack(spacing: 12) {
-                        AgentKindAvatar(kind: AgentID(herdrName: row.agent.canonicalName))
-                            .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: row.name)
-                            if let detection = detectionText(row.detection) {
-                                detection
-                                    .font(.footnote)
-                                    .foregroundStyle(.secondaryText)
-                            }
-                        }
-                    }
-                }
-                .accessibilityIdentifier("hosts.agents.\(row.agent.canonicalName)")
-                if let integration, row.isEnabled, row.detection == .detected, integration.status(for: row.agent) != .fine,
-                   integration.status(for: row.agent) != .unknown {
-                    AgentIntegrationRow(
-                        agentName: row.name, status: integration.status(for: row.agent), canInstall: integration.canInstall && !isReadOnly,
-                        install: { Task { await integration.requestInstall(row.agent) } }, agent: row.agent)
-                }
-            }
+            PushKindToggles(push: push)
         } header: {
-            Text("Agent")
+            Text("Notification Types")
                 .foregroundStyle(.secondaryText)
+                .accessibilityIdentifier("hosts.notifications.kinds")
         } footer: {
-            Text("Turned-on Agents show their usage and can start new chats on this host. When you add a host, Purrdr finds the Agents on it. You can also turn on one it didn’t find.")
+            Text("Keep at least one. To get none, turn off notifications for this host. Devices that get notifications are managed in your account.")
                 .foregroundStyle(.secondaryText)
-        }
-        .task {
-            await model.load()
-            await integration?.refreshIfNeeded()
-        }
-    }
-
-    private func detectionText(_ detection: HostAgentSettingsModel.Detection) -> Text? {
-        switch detection {
-        case .detected: Text("Found on this host")
-        case .notDetected: Text("Not found")
-        case .checking, .unknown: nil
         }
     }
 }

@@ -46,7 +46,7 @@ struct SettingsRouteTests {
         for (name, route) in Self.samples {
             switch route.title {
             case .text(let text): #expect(!text.isEmpty, "\(name) 沒有標題")
-            case .hostName: break
+            case .hostName, .agentName: break
             }
             var cursor: SettingsRoute? = route
             var steps = 0
