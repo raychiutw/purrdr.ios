@@ -495,7 +495,9 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(codex.waitUntilExistsAndSettled(timeout: 5), "Codex 開關沒有穩定")
             XCTAssertEqual(codex.value as? String, "1", "既有主機升級後應預設開啟目前顯示用量的 Codex")
             // 等開關位置穩定再點,並以 value 確認真的關掉(#716)。
-            XCTAssertTrue(codex.setSwitch(to: "0"), "Codex 開關沒有關掉")
+            // 關掉後用量區少了 Codex 的圓環卡,版面重排可能把開關捲出畫面:捲回來再確認。
+            XCTAssertTrue(
+                codex.setSwitch(to: "0") { app.scrollIntoView(codex, search: .both, limit: 10, timeout: 5) }, "Codex 開關沒有關掉")
             XCTAssertTrue(app.scrollIntoView(app.element("usage.card.claudeCode.fiveHour"), search: .up, limit: 12, timeout: 5), "Claude 用量被一起關掉了")
             XCTAssertFalse(app.element("usage.card.codex.fiveHour").waitUntilExists(timeout: 2), "關掉 Codex 後用量區還列著它")
             // Demo 主機偵測得到 Antigravity,所以選擇裡還有 Claude Code 與它;關掉的 Codex 不在選擇裡。
