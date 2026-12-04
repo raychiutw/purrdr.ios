@@ -58,7 +58,7 @@ private struct ConversationMoreMenuItems: View, Equatable {
         if let subtitle = entry.subtitle {
             Text(verbatim: subtitle)
         }
-        Image(systemName: entry.item.symbol)
+        Image(symbolName: entry.item.symbol)
     }
 }
 
