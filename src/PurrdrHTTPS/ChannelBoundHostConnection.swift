@@ -18,7 +18,7 @@ public struct ChannelBoundHostConnection: ForwardingHostConnection {
             beginQuickDisconnectDetection: @escaping @Sendable () async -> Void,
             endQuickDisconnectDetection: @escaping @Sendable () async -> Void,
             disconnect: @escaping @Sendable () async -> Void,
-            allowTailscaleCheckRetry: @escaping @Sendable () async -> Void = {}
+            allowTailscaleCheckRetry: @escaping @Sendable () async -> Void
         ) {
             self.beginQuickDisconnectDetection = beginQuickDisconnectDetection
             self.endQuickDisconnectDetection = endQuickDisconnectDetection

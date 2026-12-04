@@ -12,7 +12,7 @@ struct ChannelBoundOperationsTests {
         var routed: ChannelBoundHostConnection {
             ChannelBoundHostConnection(
                 hostService: service,
-                lifecycle: .init(beginQuickDisconnectDetection: {}, endQuickDisconnectDetection: {}, disconnect: {}))
+                lifecycle: .init(beginQuickDisconnectDetection: {}, endQuickDisconnectDetection: {}, disconnect: {}, allowTailscaleCheckRetry: {}))
         }
     }
 
