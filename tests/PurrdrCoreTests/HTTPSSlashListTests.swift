@@ -51,6 +51,19 @@ struct HTTPSSlashListTests {
         #expect(catalog.sections[0].commands.filter { $0.name == builtIn }.count == 1)
     }
 
+    @Test("不認得的 source:略過該項目,不歸到使用者層;user 照常列出")
+    func unknownSourceIsSkippedNotFiledAsUser() async throws {
+        let reply = #"{"type":"slash.list.result","commands":[{"name":"mine","summary":"m","source":"user"},{"name":"future","summary":"f","source":"workspace"}],"disabled_plugins":[],"truncated":false}"#
+        let service = try await Self.start(["slash.list": [reply]])
+        defer { Task { await service.stop() } }
+
+        let catalog = await Self.discovery(service).catalog(cwd: nil, transcriptPath: nil)
+
+        let user = try #require(catalog.sections.first { $0.source == .user })
+        #expect(user.commands.map(\.name) == ["mine"])
+        #expect(!catalog.sections.flatMap(\.commands).contains { $0.name == "future" })
+    }
+
     @Test("主機回報清單被截斷:標示為不完整")
     func truncatedIsIncomplete() async throws {
         let reply = #"{"type":"slash.list.result","commands":[],"disabled_plugins":["x"],"truncated":true}"#

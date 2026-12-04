@@ -11,13 +11,14 @@ extension HTTPSHostConnection: SlashDiscovering {
         let builtIn = ClaudeBuiltinCommands.all.map { (source: SlashSource.builtIn, command: $0) }
         do {
             let result = try await slashList(paneID: paneID)
-            let listed = result.commands.map { entry -> (source: SlashSource, command: SlashCommand) in
+            let listed = result.commands.compactMap { entry -> (source: SlashSource, command: SlashCommand)? in
                 let source: SlashSource
                 switch entry.source {
                 case "project": source = .project
+                case "user": source = .user
                 case "plugin": source = .plugin(entry.plugin ?? "")
                 case "session": source = .session
-                default: source = .user
+                default: return nil
                 }
                 return (source, SlashCommand(name: entry.name, argumentHint: entry.argumentHint, summary: entry.summary))
             }
