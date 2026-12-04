@@ -22,7 +22,7 @@ final class HTTPSHostUITests: XCTestCase {
         // 配對碼是大寫字母(#236、HIG TF-1):欄位用全大寫鍵盤，小寫鍵入的字變成大寫;過期的配對碼說明原因、不能儲存。
         step("配對碼自動大寫，過期的配對碼說明原因") {
             openPairStep(app)
-            app.buttons["Enter It Manually"].firstMatch.tapWhenReady()
+            app.openManualPairing()
             let address = app.textFields["guide.field.pairAddress"]
             address.tapWhenReady()
             address.typeEnglish("studio.tail1234.ts.net")
@@ -143,7 +143,7 @@ final class HTTPSHostUITests: XCTestCase {
     @MainActor
     private func pairManually(_ app: XCUIApplication, code: String) {
         openPairStep(app)
-        app.buttons["Enter It Manually"].firstMatch.tapWhenReady()
+        app.openManualPairing()
         let address = app.textFields["guide.field.pairAddress"]
         address.tapWhenReady()
         address.typeEnglish("studio.tail1234.ts.net")

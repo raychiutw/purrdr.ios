@@ -20,7 +20,7 @@ final class AddHostUITests: XCTestCase {
         // 掃描畫面收起的動畫還在跑時點輸入框,焦點會被收起的 sheet 搶走:等它離開再繼續。
         XCTAssertTrue(denied.waitUntilGone(timeout: 5), "掃描畫面沒有收起")
 
-        app.buttons["Enter It Manually"].firstMatch.tapWhenReady()
+        app.openManualPairing()
         let code = app.textFields["guide.field.pairingCode"]
         XCTAssertTrue(code.waitUntilExists(timeout: 5))
         // 展開後頁面自己捲到欄位在底部面板上方(不然點到面板的「掃描」):等捲完再點。
@@ -83,7 +83,7 @@ final class AddHostUITests: XCTestCase {
         // 單行欄位按 return 跳到下一個欄位;最後一個欄位按 return 收起鍵盤(回到引導第一頁再走 HTTPS 路徑)。
         returnToGuideStart(app)
         openPairStep(app)
-        app.buttons["Enter It Manually"].firstMatch.tapWhenReady()
+        app.openManualPairing()
         let address = app.textFields["guide.field.pairAddress"]
         address.tapWhenReady()
         address.typeEnglish("studio.tail1234.ts.net\n")

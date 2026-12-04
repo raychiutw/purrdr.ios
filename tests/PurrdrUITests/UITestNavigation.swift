@@ -240,6 +240,24 @@ extension XCUIApplication {
         return UITestWait.until(timeout: timeout, isReachable)
     }
 
+    /// 新增主機引導配對頁的「Enter It Manually」展開列(#865 起引導在設定 tab 裡,上面有 tab 列,底部面板的按鈕也變高):
+    /// 頁面停在最上面時這一列在底部玻璃面板(`guide.panel`)底下,點下去落在面板上、展不開。
+    /// 以沒有慣性的拖曳把它捲到面板上方再點,並等配對位址欄出現。
+    @MainActor
+    func openManualPairing(file: StaticString = #filePath, line: UInt = #line) {
+        let row = buttons["Enter It Manually"].firstMatch
+        XCTAssertTrue(row.waitUntilExists(timeout: 5), "沒有「Enter It Manually」", file: file, line: line)
+        let panel = descendants(matching: .any)["guide.panel"].firstMatch
+        for _ in 0..<4 where panel.exists && row.frame.maxY > panel.frame.minY - 8 {
+            let overlap = row.frame.maxY - panel.frame.minY + 40
+            let start = windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -overlap)))
+        }
+        XCTAssertFalse(panel.exists && row.frame.maxY > panel.frame.minY, "「Enter It Manually」被底部面板蓋住:\(row.frame) \(panel.frame)", file: file, line: line)
+        row.tap()
+        XCTAssertTrue(textFields["guide.field.pairAddress"].waitUntilExists(timeout: 5), "「Enter It Manually」沒有展開", file: file, line: line)
+    }
+
     /// 帳號頁／設定頁等 sheet 是 lazy List:捲到元素出現。
     @MainActor
     @discardableResult
