@@ -11,7 +11,7 @@ struct ListActionColorUsageTests {
     /// `.buttonStyle(.plain)` 與 `.borderless` **不算**自己指定樣式(#639):前者包 `HostRowLabel` 的動作列顏色沒人檢查過,
     /// 後者在 List 裡仍吃 tint;這兩種要套 `.listAction()`,或在按鈕修飾鏈上寫 `// listAction:exempt <原因>`(註解,不是 token,由 `ListButton.hasComment` 找)。
     static let styledMarkers = [
-        "listAction()", "filledProminentButtonStyle()",
+        "listAction()", "filledProminentButtonStyle()", "*InlineButton(",
         ".buttonStyle(.bordered)", ".buttonStyle(.borderedProminent)", ".buttonStyle(.glass)",
         ".buttonStyle(.glassProminent)", ".buttonStyle(.pressable*", ".buttonStyle(ComposerCircleButtonStyle", ".buttonStyle(HeaderPressStyle",
         ".buttonStyle(NeutralDisabledSendButtonStyle", ".buttonStyle(TerminalKeyButtonStyle",
