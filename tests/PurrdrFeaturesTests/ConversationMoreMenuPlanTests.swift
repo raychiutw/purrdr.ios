@@ -33,13 +33,13 @@ struct ConversationMoreMenuPlanTests {
         ConversationMoreMenuPlan(input).groups.flatMap { $0 }.first { $0.item == item }
     }
 
-    @Test("三段:用量、權限、模型、做完再送;待辦、背景子 Agent;終端機、Git、版面")
+    @Test("三段:用量、權限、模型、做完再送;待辦、背景子 Agent;Git、版面(終端機在頂列,#844)")
     func threeGroups() {
         #expect(
             Self.items(Self.full()) == [
                 [.usage, .permissionMode, .model, .sendWhenDone],
                 [.todos, .backgroundAgents],
-                [.terminal, .gitChanges, .layout],
+                [.gitChanges, .layout],
             ])
     }
 
@@ -48,12 +48,12 @@ struct ConversationMoreMenuPlanTests {
         var input = Self.full()
         input.todoTotal = 0
         input.hasBackgroundAgents = false
-        #expect(Self.items(input) == [[.usage, .permissionMode, .model, .sendWhenDone], [.terminal, .gitChanges, .layout]])
+        #expect(Self.items(input) == [[.usage, .permissionMode, .model, .sendWhenDone], [.gitChanges, .layout]])
         input.todoTotal = 2
         #expect(Self.items(input)[1] == [.todos])
     }
 
-    @Test("沒有權限模式、模型、做完再送、終端機、版面時各自不列;用量與 Git 一律在")
+    @Test("沒有權限模式、模型、做完再送、版面時各自不列;用量與 Git 一律在")
     func optionalItems() {
         var input = ConversationMoreMenuPlan.Input()
         input.gitSubtitle = "Not a Git folder"
@@ -94,7 +94,7 @@ struct ConversationMoreMenuPlanTests {
             #expect(entry?.disabledReason == "Read-only device")
             #expect(entry?.subtitle == "Read-only device")
         }
-        for item in [ConversationMoreMenuPlan.Item.usage, .todos, .backgroundAgents, .terminal, .layout] {
+        for item in [ConversationMoreMenuPlan.Item.usage, .todos, .backgroundAgents, .layout] {
             #expect(Self.entry(item, input)?.isEnabled == true)
         }
     }

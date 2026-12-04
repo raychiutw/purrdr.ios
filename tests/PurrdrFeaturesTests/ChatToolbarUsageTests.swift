@@ -45,6 +45,18 @@ struct ChatToolbarUsageTests {
         #expect(list.contains("UsageRingButton("))
     }
 
+    @Test("頂列第一層有終端機按鈕(#844):順序是用量環、終端機、「⋯」,且只在能開終端機時顯示")
+    func terminalButtonOnTopBar() throws {
+        let list = try SourceScan.file("AgentListView.swift")
+        #expect(list.contains("usageRing terminalButton moreMenu"), "頂列順序要是用量環、終端機按鈕、「⋯」")
+        #expect(list.contains("PaneTerminalButton"), "頂列用共用的終端機按鈕元件")
+        let terminal = try #require(list.all.window(after: "var terminalButton", tokens: 12))
+        #expect(terminal.contains("makeTerminal != nil"), "不能開終端機時頂列不顯示這顆按鈕")
+        let menu = try SourceScan.file("ConversationMoreMenu.swift")
+        #expect(!menu.contains(#""terminal.open""#), "「⋯」選單不再列 Pane 終端機")
+        #expect(!menu.contains(#""Pane Terminal""#), "「⋯」選單不再列 Pane 終端機")
+    }
+
     @Test("面板:iPad／寬視窗 popover、iPhone sheet,左上 X")
     func panelPresentation() throws {
         let panel = try SourceScan.file("ConversationPanel.swift")

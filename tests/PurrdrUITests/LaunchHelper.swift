@@ -313,14 +313,14 @@ extension XCUIApplication {
         navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
 
-    /// 打開對話右上角的「更多」選單並回傳其中的項目(`terminal.open`、`changes.open`、`layout.show`,#381)。
+    /// 打開對話右上角的「更多」選單並回傳其中的項目(`changes.open`、`layout.show`,#381;終端機在頂列,用 `openConversationTerminal`,#844)。
     @MainActor
     func conversationMoreItem(_ identifier: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         // 系統選單分段後不帶項目的 identifier,以標題(英文)找。
         let titles = [
             "menu.usage": "Usage & Context", "menu.permissionMode": "Permission Mode", "menu.model": "Model & Effort",
             "menu.sendWhenDone": "Send When Done", "menu.todos": "Todos", "menu.backgroundAgents": "Background Agents",
-            "terminal.open": "Pane Terminal", "changes.open": "Git Changes", "layout.show": "Show Layout",
+            "changes.open": "Git Changes", "layout.show": "Show Layout",
         ]
         let item = buttons.matching(NSPredicate(format: "identifier == %@ OR label BEGINSWITH %@", identifier, (titles[identifier] ?? identifier) + ",")).firstMatch
         // 選單內容在打開當下就定了:項目依聊天讀到的狀態(Agent 種類、模型)出現,還沒讀到就收起來重開。
@@ -328,10 +328,16 @@ extension XCUIApplication {
             tapToolbarItem("conversation.more", overflowLabel: "More", file: file, line: line)
             if item.waitUntilExists(timeout: 2) { return item }
             dismissConversationMenu()
-            _ = UITestWait.until(timeout: 2) { !self.buttons["terminal.open"].firstMatch.exists && !self.buttons["changes.open"].firstMatch.exists }
+            _ = UITestWait.until(timeout: 2) { !self.buttons["changes.open"].firstMatch.exists }
         }
         XCTAssertTrue(item.exists, "「更多」選單沒有 \(identifier)", file: file, line: line)
         return item
+    }
+
+    /// 點對話頂列第一層的終端機按鈕(#844);AX 字級時系統把它收進工具列的溢出選單。
+    @MainActor
+    func openConversationTerminal(file: StaticString = #filePath, line: UInt = #line) {
+        tapToolbarItem("terminal.open", overflowLabel: "Terminal", file: file, line: line)
     }
 
     /// 往下捲過的頁面頂列會收合(收合後只剩小標題、不渲染右側的按鈕):要點頂列按鈕前先把頁面捲回最上面。

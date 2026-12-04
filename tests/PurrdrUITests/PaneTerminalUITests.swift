@@ -10,7 +10,7 @@ final class PaneTerminalUITests: XCTestCase {
     @MainActor
     private func openTerminal(_ app: XCUIApplication) -> XCUIElement {
         app.openConversation(paneID: "w1:p1")
-        app.conversationMoreItem("terminal.open").tap()
+        app.openConversationTerminal()
         let screen = app.descendants(matching: .any)["terminal.screen"].firstMatch
         XCTAssertTrue(screen.waitUntilExists(timeout: 10), "沒有打開終端機")
         return screen
