@@ -43,6 +43,17 @@ struct UsageRingCardSourceTests {
         #expect(try SourceScan.file("ConversationUsageViews.swift").contains("UsageRingCard("))
     }
 
+    @Test("Context 也是圓環卡(#873):聊天面板沒有自畫的進度條卡片")
+    func contextUsesRingCard() throws {
+        let panel = try SourceScan.file("ConversationUsageViews.swift")
+        #expect(panel.contains("UsageRingCard(context:"), "聊天面板的 Context 不是圓環卡")
+        #expect(!panel.contains("Capsule().fill"), "聊天面板還有自畫的長條")
+        #expect(!panel.contains("ProgressView(value:"), "聊天面板還有系統長條")
+        for file in SourceScan.files(.features) {
+            #expect(file.declaration("struct", "UsageCard") == nil, "\(file.name) 還有舊的進度條卡片 UsageCard")
+        }
+    }
+
     @Test("主機頁用量區在原處開啟用量顯示:不導向其他頁")
     func enablesInPlace() throws {
         let section = try SourceScan.file("HostUsageSection.swift")
