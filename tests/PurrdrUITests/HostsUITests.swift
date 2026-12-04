@@ -81,7 +81,8 @@ final class HostsUITests: XCTestCase {
             let alert = app.alerts.firstMatch
             XCTAssertTrue(alert.waitUntilExists(timeout: 5), "沒有詢問同意")
             let message = alert.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
-            XCTAssertTrue(message.contains("colors") && message.contains("demo"), "沒說明讀寫什麼、以哪個使用者:\(message)")
+            // 主機服務不回報主機上的使用者,同意說明不再帶使用者名稱(#783)。
+            XCTAssertTrue(message.contains("colors") && message.contains("note file"), "沒說明讀寫什麼:\(message)")
             alert.buttons["Use Theme"].firstMatch.tap()
 
             let name = app.element("settings.hostTheme.name")
@@ -99,29 +100,35 @@ final class HostsUITests: XCTestCase {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost])
         openHosts(app)
 
-        // 方案用量(#177、#743):在主機首頁的用量區同意 → 兩張圓環卡 → 關閉還原,全程不離開主機首頁。
+        // 方案用量(#177、#743、#793):Claude 經主機服務的 API 直接是兩張圓環卡、不必同意;
+        // 要改主機設定的是 Antigravity:在主機首頁的用量區同意 → 圓環卡 → 關閉還原,全程不離開主機首頁。
         step("方案用量") {
             XCTAssertFalse(app.buttons["claudeUsage.show"].exists, "Agent 列表還有方案用量")
             XCTAssertFalse(app.element("planUsage.host").exists, "不該有單獨的用量頁")
             // 已存主機的通道是 Demo 主機,用範例資料。Agent 選擇在用量區:預設 Claude Code。
-            let consent = app.buttons["usage.enable.claudeCode"]
-            XCTAssertTrue(app.scrollIntoView(consent, search: .down, limit: 10, timeout: 10), "用量區沒有請使用者開啟用量顯示")
-            XCTAssertFalse(app.element("planUsage.display").exists, "用量區還有顯示方式選項")
-            consent.tap()
-            let alert = app.alerts.firstMatch
-            XCTAssertTrue(alert.waitUntilExists(timeout: 5), "沒有詢問同意")
-            let message = alert.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
-            XCTAssertTrue(message.contains("Claude Code setting"), "沒說明會改什麼:\(message)")
-            XCTAssertTrue(message.contains("demo"), "沒說明以哪個使用者:\(message)")
-            alert.buttons["Change Settings"].tap()
-
             let fiveHour = app.element("usage.card.claudeCode.fiveHour")
-            XCTAssertTrue(app.scrollIntoView(fiveHour, search: .both, limit: 10, timeout: 10), "沒有 5 小時圓環卡")
+            XCTAssertTrue(app.scrollIntoView(fiveHour, search: .down, limit: 10, timeout: 10), "沒有 Claude Code 5 小時圓環卡")
+            XCTAssertFalse(app.buttons["usage.enable.claudeCode"].exists, "Claude 用量走 API,不該要求開啟用量顯示(#793)")
+            XCTAssertFalse(app.element("planUsage.display").exists, "用量區還有顯示方式選項")
             XCTAssertTrue(fiveHour.label.contains("38% used"), "5 小時預設不是已用比例(#420):\(fiveHour.label)")
             XCTAssertTrue(fiveHour.label.contains("Resets"), "5 小時沒有重置時間:\(fiveHour.label)")
             let week = app.element("usage.card.claudeCode.week")
             XCTAssertTrue(week.waitUntilExists(timeout: 5), "沒有 7 天圓環卡")
             XCTAssertTrue(week.label.contains("61% used"), "每週預設不是已用比例(#420):\(week.label)")
+
+            // Antigravity 要先同意改主機設定。
+            app.buttons["Antigravity"].firstMatch.tap()
+            let consent = app.buttons["usage.enable.antigravity"]
+            XCTAssertTrue(app.scrollIntoView(consent, search: .both, limit: 10, timeout: 10), "Antigravity 用量區沒有請使用者開啟用量顯示")
+            consent.tap()
+            let alert = app.alerts.firstMatch
+            XCTAssertTrue(alert.waitUntilExists(timeout: 5), "沒有詢問同意")
+            let message = alert.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
+            XCTAssertTrue(message.contains("Antigravity setting"), "沒說明會改什麼:\(message)")
+            alert.buttons["Change Settings"].tap()
+
+            let agy = app.element("usage.card.antigravity.gemini.fiveHour")
+            XCTAssertTrue(app.scrollIntoView(agy, search: .both, limit: 10, timeout: 10), "同意後沒有 Antigravity 圓環卡")
             XCTAssertTrue(app.element("hosts.status").exists || app.element("hosts.advanced").exists || app.buttons["hosts.delete"].exists, "同意後離開了主機首頁")
 
             // 關閉並還原:低頻動作收在用量區的「用量選項」展開列。
@@ -131,7 +138,7 @@ final class HostsUITests: XCTestCase {
             let turnOff = app.element("usage.turnOff")
             XCTAssertTrue(app.scrollIntoView(turnOff, search: .down, limit: 6, timeout: 5), "用量選項裡沒有關閉")
             turnOff.tap()
-            XCTAssertTrue(app.scrollIntoView(app.buttons["usage.enable.claudeCode"], search: .both, limit: 10, timeout: 10), "關閉後沒有回到請使用者開啟")
+            XCTAssertTrue(app.scrollIntoView(app.buttons["usage.enable.antigravity"], search: .both, limit: 10, timeout: 10), "關閉後沒有回到請使用者開啟")
         }
     }
 

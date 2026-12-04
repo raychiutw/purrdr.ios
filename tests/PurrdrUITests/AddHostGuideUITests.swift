@@ -79,6 +79,10 @@ final class AddHostGuideUITests: XCTestCase {
             let save = app.buttons["guide.save"]
             XCTAssertTrue(save.waitUntilExists(timeout: 15), "沒有通過連線測試\n\(app.debugDescription)")
             save.tap()
+            // UI 測試的每台主機都是同一台 Demo 主機(主機 ID 相同):已經有 Studio HTTPS,存檔後問要不要合併(#780)。
+            let keepSeparate = app.buttons["hosts.merge.decline"]
+            XCTAssertTrue(keepSeparate.waitUntilExists(timeout: 15), "同一台電腦以兩種連線方式加入,沒有問要不要合併(#780)")
+            keepSeparate.tap()
             app.continuePastHostServiceCheck()
             XCTAssertTrue(app.buttons["guide.done"].waitUntilExists(timeout: 5))
             app.buttons["guide.done"].tap()

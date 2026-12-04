@@ -151,8 +151,10 @@ final class HostMenuUITests: XCTestCase {
     func testUsageRingCardsInPlaceAtXXXL() {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost], contentSize: Self.xxxl)
         app.openHostsTab()
-        let enable = app.buttons["usage.enable.claudeCode"]
-        XCTAssertTrue(app.scrollIntoView(enable, search: .down, limit: 10, timeout: 5), "用量區沒有「開啟用量顯示」")
+        // Claude 經主機服務的 API 直接是圓環卡(#793),不必開啟用量顯示。
+        let claude = app.element("usage.card.claudeCode.fiveHour")
+        XCTAssertTrue(app.scrollIntoView(claude, search: .down, limit: 10, timeout: 10), "用量區沒有 Claude Code 圓環卡")
+        XCTAssertFalse(app.buttons["usage.enable.claudeCode"].exists, "Claude 用量走 API,不該要求開啟用量顯示(#793)")
         XCTAssertFalse(app.buttons["usage.capture.claudeCode"].exists, "首頁還有單獨用量頁的入口")
         XCTAssertFalse(app.buttons["hosts.settings.usageCapture"].exists, "舊的用量擷取入口還在")
 
@@ -170,16 +172,17 @@ final class HostMenuUITests: XCTestCase {
             XCTAssertLessThan(card.frame.minY, app.element("usage.card.codex.week").frame.minY, "5 小時要排在 7 天前面")
         }
 
-        step("開啟用量顯示:就地同意,仍在主機首頁,圓環卡原地出現") {
-            app.buttons["Claude Code"].firstMatch.tap()
-            XCTAssertTrue(app.scrollIntoView(enable, search: .both, limit: 10, timeout: 10), "切回 Claude Code 沒有「開啟用量顯示」")
+        step("開啟用量顯示(Antigravity 要改主機設定):就地同意,仍在主機首頁,圓環卡原地出現") {
+            app.buttons["Antigravity"].firstMatch.tap()
+            let enable = app.buttons["usage.enable.antigravity"]
+            XCTAssertTrue(app.scrollIntoView(enable, search: .both, limit: 10, timeout: 10), "切到 Antigravity 沒有「開啟用量顯示」")
             enable.tap()
             let alert = app.alerts.firstMatch
             XCTAssertTrue(alert.waitUntilExists(timeout: 5), "沒有詢問同意")
             alert.buttons["Change Settings"].tap()
-            let card = app.element("usage.card.claudeCode.fiveHour")
-            XCTAssertTrue(app.scrollIntoView(card, search: .both, limit: 10, timeout: 10), "同意後沒有 Claude Code 的圓環卡")
-            XCTAssertTrue(card.label.contains("38% used"), "5 小時預設不是已用比例:\(card.label)")
+            let card = app.element("usage.card.antigravity.gemini.fiveHour")
+            XCTAssertTrue(app.scrollIntoView(card, search: .both, limit: 10, timeout: 10), "同意後沒有 Antigravity 的圓環卡")
+            XCTAssertTrue(card.label.contains("9% used"), "5 小時預設不是已用比例:\(card.label)")
             XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 5) || app.buttons["hosts.delete"].exists || app.element("hosts.advanced").exists,
                           "同意後離開了主機首頁")
             XCTAssertFalse(app.navigationBars["Plan Usage"].exists, "同意後被帶到單獨的用量頁")
