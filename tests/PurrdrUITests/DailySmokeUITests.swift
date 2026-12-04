@@ -137,6 +137,8 @@ final class DailySmokeUITests: XCTestCase {
             app.buttons["conversation.usage"].firstMatch.tap()
             XCTAssertTrue(app.element("conversation.panel").waitUntilExists(timeout: 5), "點用量環沒有開出面板")
             XCTAssertTrue(app.element("usage.sheet.context").waitUntilExists(timeout: 5), "面板沒有 Context 卡片")
+            let contextLabel = app.element("usage.sheet.context").label
+            XCTAssertTrue(contextLabel.hasPrefix("Context, "), "Context 圓環卡的 VoiceOver 句子不對:\(contextLabel)")
             for removed in ["panel.model", "panel.permissionMode", "panel.todos", "panel.backgroundAgents"] {
                 XCTAssertFalse(app.element(removed).exists, "面板只放用量與 Context,不該有 \(removed)(#712)")
             }
