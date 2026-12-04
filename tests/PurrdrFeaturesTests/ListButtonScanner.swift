@@ -37,6 +37,8 @@ enum ListButtonScanner {
     private struct Frame {
         var opensList: Bool
         var systemDrawn: Bool
+        /// `var name: some View {` 計算屬性的名稱(#849)。
+        var propertyName: String?
     }
 
     /// `src/PurrdrFeatures` 裡清單內的 Button(包含破壞性與 cancel;呼叫端自己篩)。
@@ -44,13 +46,26 @@ enum ListButtonScanner {
         SourceScan.files(.features).flatMap(scan)
     }
 
-    /// 掃單一檔案(合成原始碼的測試也用這個)。
-    static func scan(_ file: SourceFile) -> [ListButton] {
+    /// 不在 List 內、而是寫在 `var x: some View` 計算屬性裡,且該屬性被同檔案的 List／Form／Section 內引用的 Button(#849)。
+    static func computedPropertyButtons() -> [ListButton] {
+        SourceScan.files(.features).flatMap { file in
+            let inList = Set(scan(file).map(\.line))
+            return scan(file, includingComputedProperties: true).filter { !inList.contains($0.line) }
+        }
+    }
+
+    /// 掃單一檔案(合成原始碼的測試也用這個)。`includingComputedProperties` 時,被清單引用的計算屬性裡的 Button 也算。
+    static func scan(_ file: SourceFile, includingComputedProperties: Bool = false) -> [ListButton] {
         let tokens = file.tokens
         var buttons: [ListButton] = []
+        var propertyButtons: [(name: String, button: ListButton)] = []
+        var identifiersInList: Set<String> = []
         var stack: [Frame] = []
         for index in tokens.indices {
             let token = tokens[index]
+            if includingComputedProperties, token.kind == .identifier, stack.contains(where: \.opensList) {
+                identifiersInList.insert(token.text)
+            }
             if token.kind == .punctuation, token.text == "{" {
                 stack.append(frame(opening: index, in: tokens))
             } else if token.kind == .punctuation, token.text == "}", !stack.isEmpty {
@@ -60,17 +75,32 @@ enum ListButtonScanner {
                       index == 0 || tokens[index - 1].line < token.line,
                       stack.contains(where: \.opensList), !stack.contains(where: \.systemDrawn) {
                 buttons.append(button(at: index, in: file))
+            } else if includingComputedProperties, token.kind == .identifier, token.text == "Button", index + 1 < tokens.count,
+                      tokens[index + 1].text == "(" || tokens[index + 1].text == "{",
+                      index == 0 || tokens[index - 1].line < token.line,
+                      !stack.contains(where: \.systemDrawn),
+                      let name = stack.last(where: { $0.propertyName != nil })?.propertyName {
+                propertyButtons.append((name, button(at: index, in: file)))
             }
         }
-        return buttons
+        guard includingComputedProperties else { return buttons }
+        return propertyButtons.filter { identifiersInList.contains($0.name) }.map(\.button)
     }
 
     /// 這個 `{` 屬於哪種容器:往前找呼叫名稱(略過一組小括號,或閉包引數所屬的外層呼叫)。
     private static func frame(opening brace: Int, in tokens: [SourceToken]) -> Frame {
-        guard let name = calleeName(before: brace, in: tokens) else { return Frame(opensList: false, systemDrawn: false) }
+        guard let name = calleeName(before: brace, in: tokens) else { return Frame(opensList: false, systemDrawn: false, propertyName: nil) }
         return Frame(
             opensList: listOpeners.contains(name),
-            systemDrawn: name == "Menu" || systemDrawnPrefixes.contains { name.hasPrefix($0) })
+            systemDrawn: name == "Menu" || systemDrawnPrefixes.contains { name.hasPrefix($0) },
+            propertyName: computedPropertyName(before: brace, in: tokens))
+    }
+
+    /// `var name: some View {` 的 `name`;`body` 不算(整個畫面本身)。
+    private static func computedPropertyName(before brace: Int, in tokens: [SourceToken]) -> String? {
+        guard brace >= 5, tokens[brace - 1].text == "View", tokens[brace - 2].text == "some", tokens[brace - 3].text == ":",
+              tokens[brace - 4].kind == .identifier, tokens[brace - 5].text == "var", tokens[brace - 4].text != "body" else { return nil }
+        return tokens[brace - 4].text
     }
 
     private static func calleeName(before brace: Int, in tokens: [SourceToken]) -> String? {

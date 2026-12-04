@@ -72,6 +72,14 @@ struct ListActionColorUsageTests {
         #expect(violations.isEmpty, "\n\(violations.joined(separator: "\n"))")
     }
 
+    @Test("List 外計算屬性裡的破壞性 Button(被 List 內引用)也要 destructiveListAction,Reset Statistics 不漏(#849)")
+    func destructiveButtonsInComputedPropertiesUseDestructiveListAction() {
+        let buttons = ListButtonScanner.computedPropertyButtons().filter(\.isDestructive)
+        #expect(buttons.contains { $0.file == "DataUsageView.swift" }, "掃描器找不到流量頁的 Reset Statistics(掃描規則壞了?)")
+        let violations = buttons.filter { !$0.text.contains(".destructiveListAction()") }.map(\.location)
+        #expect(violations.isEmpty, "計算屬性裡的破壞性 Button 要加 .destructiveListAction():\n\(violations.joined(separator: "\n"))")
+    }
+
     @Test("destructiveListAction 的實作:文字與圖示都是 destructiveText")
     func destructiveStyleColorsTitleAndIcon() throws {
         let file = try SourceScan.file("ListActionStyle.swift")
@@ -154,6 +162,42 @@ struct ListActionColorUsageTests {
         }
         """)
         #expect(elsewhere.count == 1 && !Self.isStyled(elsewhere[0]))
+    }
+
+    @Test("掃描器:被 List 內引用的計算屬性裡的 Button 會被找到,沒被引用或在系統容器裡的不算(#849)")
+    func scannerFindsButtonsInComputedPropertiesReferencedFromList() {
+        let source = """
+        struct V: View {
+            var body: some View {
+                List {
+                    Section {
+                        resetButton
+                    }
+                }
+            }
+
+            private var resetButton: some View {
+                Button("Reset", role: .destructive) { go() }
+                    .accessibilityIdentifier("x")
+            }
+
+            private var unrelated: some View {
+                Button("Other", role: .destructive) { go() }
+            }
+
+            private var menuOnly: some View {
+                Menu {
+                    Button("In menu", role: .destructive) { go() }
+                }
+            }
+        }
+        """
+        let file = SourceFile(name: "Synthetic.swift", text: source)
+        #expect(ListButtonScanner.scan(file).isEmpty, "既有的 scan 不包含計算屬性")
+        let found = ListButtonScanner.scan(file, includingComputedProperties: true)
+        #expect(found.count == 1)
+        #expect(found.first?.isDestructive == true)
+        #expect(found.first?.text.contains(".destructiveListAction()") == false)
     }
 
     @Test("掃描器:選單、swipe、對話框裡的 Button 由系統畫,不算清單列")
