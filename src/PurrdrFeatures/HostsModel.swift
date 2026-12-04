@@ -375,6 +375,11 @@ public final class HostsModel {
         isDemoMode ? [.demo] : hosts.map { .host($0.id) }
     }
 
+    /// 設定 tab 看得到這台主機(深層連結只開看得到的;Demo 模式中真實主機隱藏)。
+    public func canOpenInSettings(_ id: UUID) -> Bool {
+        settingsHostSelections.contains(.host(id))
+    }
+
     /// 某台主機的總覽(#392、#851):狀態與各區塊要不要出現;主機不存在或沒有主機可看時是 `nil`。
     /// 只讀取,不改選取中主機與目前主機(在設定瀏覽另一台主機用)。
     public func overview(for selected: HostSelection) -> HostOverview? {
@@ -678,7 +683,8 @@ public final class HostsModel {
     }
 
     /// 新增或編輯主機並儲存後：重讀清單並選取它。設定改了，那台主機的連線一律關閉重建。
-    public func didSave(_ host: HostConfiguration) {
+    /// `selectingHost` 為 `false` 時不改選取中主機(在設定瀏覽另一台主機時儲存連線設定)。
+    public func didSave(_ host: HostConfiguration, selectingHost: Bool = true) {
         // Demo 模式中新增自己的主機:結束 Demo 模式,新主機才看得到(Demo 中真實主機一律隱藏,#741)。
         if isDemoMode { exitDemoMode() }
         let isNewHost = !hosts.contains { $0.id == host.id }
@@ -687,7 +693,7 @@ public final class HostsModel {
         refreshPairing()
         dropChannel(of: host.id)
         members[.host(host.id)] = nil
-        select(.host(host.id))
+        if selectingHost { select(.host(host.id)) }
         // 新增主機:偵測有哪些 Agent 並預先打開(#477);改設定的既有主機沒設定過才補初始化。
         Task { await initializeAgentSettings(for: host.id, isNewHost: isNewHost) }
     }

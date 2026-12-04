@@ -32,12 +32,12 @@ final class HostNameEditModel {
             return true
         } catch {
             name = savedName
-            problem = String(localized: "A host needs a name.")
+            problem = (error as? HostNameProblem) == .blank ? String(localized: "A host needs a name.") : error.localizedDescription
             return false
         }
     }
 }
 
-private enum HostNameProblem: Error {
+private enum HostNameProblem: Error, Equatable {
     case blank
 }

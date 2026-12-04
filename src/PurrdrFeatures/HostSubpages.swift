@@ -102,13 +102,21 @@ struct HostNamePage: View {
     let hostID: UUID
     /// 按 return 儲存成功後回到主機頁。
     let close: () -> Void
+    /// 離開頁面時名稱沒存成(附原因),由主機頁顯示。
+    let onRejected: (String) -> Void
+    let onSaved: () -> Void
     @State private var model: HostNameEditModel
     @FocusState private var focused: Bool
 
-    init(hosts: HostsModel, hostID: UUID, name: String, close: @escaping () -> Void) {
+    init(
+        hosts: HostsModel, hostID: UUID, name: String, close: @escaping () -> Void,
+        onRejected: @escaping (String) -> Void = { _ in }, onSaved: @escaping () -> Void = {}
+    ) {
         self.hosts = hosts
         self.hostID = hostID
         self.close = close
+        self.onRejected = onRejected
+        self.onSaved = onSaved
         _model = State(initialValue: HostNameEditModel(name: name))
     }
 
@@ -134,13 +142,17 @@ struct HostNamePage: View {
         }
         .appGroupedList()
         .onAppear { focused = true }
-        .onDisappear { save() }
+        .onDisappear {
+            if !save(), let problem = model.problem { onRejected(problem) }
+        }
         .accessibilityIdentifier("hosts.name.page")
     }
 
     @discardableResult
     private func save() -> Bool {
-        model.commit { try hosts.rename(hostID, to: $0) }
+        let saved = model.commit { try hosts.rename(hostID, to: $0) }
+        if saved { onSaved() }
+        return saved
     }
 }
 

@@ -91,23 +91,25 @@ struct AccountEntryPage: View {
 extension View {
     /// 沒登入流程的對話框(查無會員要不要加入、帳號通知):要掛在 NavigationStack 之外或外層,
     /// 掛在會被推入頁蓋住的根頁上,推入登入頁後就不會出現。
-    func accountEntryAlerts(model: MemberModel, entry: Binding<AccountEntryFlow>) -> some View {
-        modifier(AccountEntryAlerts(model: model, entry: entry))
+    /// `isActive` 為 `false`(帳號頁不在路徑上)時不顯示,免得和付費牆等其他入口的對話框重複。
+    func accountEntryAlerts(model: MemberModel, entry: Binding<AccountEntryFlow>, isActive: Bool = true) -> some View {
+        modifier(AccountEntryAlerts(model: model, entry: entry, isActive: isActive))
     }
 }
 
 private struct AccountEntryAlerts: ViewModifier {
     let model: MemberModel
     @Binding var entry: AccountEntryFlow
+    let isActive: Bool
 
     private var noticePresented: Binding<Bool> {
-        Binding(get: { model.notice != nil }, set: { if !$0 { model.notice = nil } })
+        Binding(get: { isActive && model.notice != nil }, set: { if !$0 { model.notice = nil } })
     }
 
     func body(content: Content) -> some View {
         content
             // 登入頁查無這個帳號的會員:擋下並問要不要加入,確認才進加入流程(#434)。
-            .alert("No Member Found", isPresented: Binding(get: { model.memberNotFound }, set: { if !$0 { model.dismissMemberNotFound() } })) {
+            .alert("No Member Found", isPresented: Binding(get: { isActive && model.memberNotFound }, set: { if !$0 { model.dismissMemberNotFound() } })) {
                 Button("Join") { entry.switchToJoin() }
                     .accessibilityIdentifier("member.notFound.join")
                 Button("Cancel", role: .cancel) {}

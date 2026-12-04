@@ -321,6 +321,7 @@ public final class TopNavigationModel {
         case .settings:
             // 設定 tab(#852):帳號與 App 設定都在裡面。
             tab = .settings
+            sheet = nil
         case .showChats, .showFiles, .showTraffic, .showSettingsTab:
             if let tab = command.tab { self.tab = tab }
         case .toggleConversationPanel: toggleConversationPanel()

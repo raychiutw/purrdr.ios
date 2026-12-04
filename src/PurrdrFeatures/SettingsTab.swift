@@ -49,7 +49,7 @@ struct SettingsTab: View {
         }
         .tabBarHidden(for: flow.path)
         // 帳號的對話框(查無會員、帳號通知)掛在堆疊外層:掛在會被推入頁蓋住的頁面上就不會出現。
-        .accountEntryAlerts(model: member, entry: $entry)
+        .accountEntryAlerts(model: member, entry: $entry, isActive: flow.isOnAccount)
         .onChange(of: shownEntryPath) { _, pages in flow.showEntryPages(pages) }
         .onChange(of: flow.entryPagesOnPath) { _, pages in applyEntryPagesFromStack(pages) }
         .onChange(of: flow.isOnAccount) { _, isOnAccount in if !isOnAccount { entry.reset() } }
@@ -169,7 +169,9 @@ struct SettingsTab: View {
                     model: hosts.screens.makeEditor(editing: route.hostID.flatMap { id in hosts.hosts.first { $0.id == id } }),
                     showsIdentity: false
                 ) { host in
-                    hosts.didSave(host)
+                    // 編輯已存主機不改選取中主機(在設定瀏覽的不一定是選取中那台)。
+                    hosts.didSave(host, selectingHost: route.hostID == nil)
+                    statusCache.invalidate(host.id)
                     finish()
                 } onIconSaved: {
                     finish()
@@ -252,7 +254,11 @@ struct SettingsTab: View {
                 }
             case .hostName(let id):
                 if let overview = hosts.overview(for: .host(id)) {
-                    HostNamePage(hosts: hosts, hostID: id, name: overview.name) { flow.path.removeLast() }
+                    HostNamePage(
+                    hosts: hosts, hostID: id, name: overview.name,
+                    close: { flow.path.removeLast() },
+                    onRejected: { actionError = DisplayedError($0, category: "Settings", code: "hostName.rejected") },
+                    onSaved: { actionError = nil })
                         .navigationTitle("Name")
                 }
             case .appearance(let id):
@@ -304,6 +310,7 @@ struct SettingsTab: View {
         Task {
             do {
                 try await flow.confirmDeletion(of: request) { try await hosts.delete($0) }
+                statusCache.invalidate(request.id)
                 actionError = nil
                 finish()
             } catch {
@@ -342,13 +349,14 @@ struct SettingsTab: View {
     private func openPendingEditor() {
         guard let id = editHostID else { return }
         editHostID = nil
+        guard hosts.canOpenInSettings(id) else { return }
         flow.openEditor(of: id)
     }
 
     private func openPendingHost() {
         guard let id = openHostID else { return }
         openHostID = nil
-        guard hosts.hosts.contains(where: { $0.id == id }) else { return }
+        guard hosts.canOpenInSettings(id) else { return }
         flow.path = [.host(.host(id))]
     }
 }
@@ -574,6 +582,12 @@ final class HostStatusCache {
         guard let model = hosts.member(for: selection).agentSettings() else { return nil }
         agentSettingsCache[id] = model
         return model
+    }
+
+    /// 連線設定存了或主機刪了:丟掉那台的快取,下次用新的連線重建。
+    func invalidate(_ id: UUID) {
+        cache[id] = nil
+        agentSettingsCache[id] = nil
     }
 
     /// 已配對 HTTPS 主機才有。
