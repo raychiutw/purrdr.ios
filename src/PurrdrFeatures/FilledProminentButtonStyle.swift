@@ -29,13 +29,17 @@ private struct FilledProminentModifier: ViewModifier {
 
 /// 停用的填色按鈕(#812):中性淡填色加次要文字色、膠囊形;深淺色、增加對比都看得清字,不跟系統停用外觀變黑。
 struct DisabledProminentButtonStyle: ButtonStyle {
+    /// 最小高度;頁內按鈕用它對齊啟用時的尺寸。
+    var minHeight: CGFloat = 0
+
     func makeBody(configuration: Configuration) -> some View {
-        DisabledProminentButtonBody(configuration: configuration)
+        DisabledProminentButtonBody(configuration: configuration, minHeight: minHeight)
     }
 }
 
 private struct DisabledProminentButtonBody: View {
     let configuration: ButtonStyleConfiguration
+    let minHeight: CGFloat
     @Environment(\.colorScheme) private var colorScheme
 
     /// 用到停用外觀的填色按鈕都是膠囊;圓形的送出鍵不走停用(以不接受點擊表示)。
@@ -44,6 +48,7 @@ private struct DisabledProminentButtonBody: View {
             .foregroundStyle(.secondaryText)
             .padding(.horizontal, 16)
             .padding(.vertical, 6)
+            .frame(minHeight: minHeight)
             .background(DisabledProminentFill.color(in: colorScheme), in: Capsule())
     }
 }
