@@ -8,9 +8,9 @@ enum PushHostIconColor {
 }
 
 extension HostIcon {
-    /// 推播配對帶給後台的圖示:系統圖示代號加顏色;「無」沒有圖示(後台清掉)。
+    /// 推播配對帶給後台的圖示:系統圖示代號(`pushSymbol`)加顏色;「無」沒有圖示(後台清掉)。
     var pushIcon: PushHostIcon? {
-        symbol.flatMap { PushHostIcon(symbol: $0, color: PushHostIconColor.accent) }
+        pushSymbol.flatMap { PushHostIcon(symbol: $0, color: PushHostIconColor.accent) }
     }
 }
 

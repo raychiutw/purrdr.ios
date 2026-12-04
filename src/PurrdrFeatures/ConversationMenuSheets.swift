@@ -174,7 +174,7 @@ struct ConversationMenuSheet: View {
 extension ConversationModel {
     /// 「⋯」選單的輸入(#515):把聊天狀態換成純值,項目與副標的規則在 `ConversationMoreMenuPlan`。
     func moreMenuInput(
-        usageSummary: UsageSummary?, canOpenTerminal: Bool, canShowLayout: Bool
+        usageSummary: UsageSummary?, canShowLayout: Bool
     ) -> ConversationMoreMenuPlan.Input {
         var input = ConversationMoreMenuPlan.Input()
         input.usageSummary = usageSummary
@@ -202,7 +202,6 @@ extension ConversationModel {
             input.runningBackgroundAgents = pane.rows.filter { $0.state == .running }.count
         }
         input.isReadOnlyDevice = isReadOnly
-        input.canOpenTerminal = canOpenTerminal
         input.canShowLayout = canShowLayout
         input.gitSubtitle = gitSubtitle
         input.gitIsEnabled = gitMenu.isEnabled && canOpenChanges

@@ -180,7 +180,7 @@ final class DailySmokeUITests: XCTestCase {
             back(app)
         }
         step("終端機") {
-            app.conversationMoreItem("terminal.open").tap()
+            app.openConversationTerminal()
             XCTAssertTrue(app.descendants(matching: .any)["terminal.screen"].firstMatch.waitUntilExists(timeout: 10), "沒有打開終端機")
             back(app)
         }

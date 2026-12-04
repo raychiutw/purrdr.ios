@@ -58,17 +58,19 @@ public struct NewChatView: View {
                             .listRowBackground(Color.clear)
                             .accessibilityIdentifier("newChat.noAgents")
                     }
-                    Picker("Agent", selection: $model.agent) {
+                    Picker("Agent", selection: $model.selection) {
                         ForEach(model.availableAgents, id: \.self) { agent in
-                            Text(verbatim: AgentCatalog.profile(for: agent).presentation.displayName ?? agent.canonicalName).tag(agent)
+                            Text(verbatim: AgentCatalog.profile(for: agent).presentation.displayName ?? agent.canonicalName).tag(NewChatModel.Selection.agent(agent))
                         }
+                        // Shell 永遠在最後一列,不受主機的 Agent 開關影響(#845)。
+                        Text("Shell").tag(NewChatModel.Selection.shell)
                     }
                     // 選項攤開成勾選列(#313)。
                     .pickerStyle(.inline)
                     .labelsHidden()
                     .accessibilityIdentifier("newChat.agent")
                 } header: {
-                    Text("Agent")
+                    Text("What to Open")
                         .foregroundStyle(.secondaryText)
                 }
 
@@ -108,7 +110,9 @@ public struct NewChatView: View {
                 }
                 }
 
-                sessionsSection
+                if !model.startsShell {
+                    sessionsSection
+                }
 
                 if model.supportsPermissionMode {
                     permissionSection
@@ -134,16 +138,18 @@ public struct NewChatView: View {
                     }
                 }
 
-                Section {
-                    TextField(
-                        "First Message", text: $model.message,
-                        prompt: model.isResuming ? Text("Say what’s next…") : Text("What should the agent do?"), axis: .vertical)
-                        .inputFieldTint()
-                        .lineLimit(3...8)
-                        .accessibilityIdentifier("newChat.message")
-                } header: {
-                    Text(model.isResuming ? "Message" : "First Message")
-                        .foregroundStyle(.secondaryText)
+                if !model.startsShell {
+                    Section {
+                        TextField(
+                            "First Message", text: $model.message,
+                            prompt: model.isResuming ? Text("Say what’s next…") : Text("What should the agent do?"), axis: .vertical)
+                            .inputFieldTint()
+                            .lineLimit(3...8)
+                            .accessibilityIdentifier("newChat.message")
+                    } header: {
+                        Text(model.isResuming ? "Message" : "First Message")
+                            .foregroundStyle(.secondaryText)
+                    }
                 }
 
                 if let readOnlyReason = model.readOnlyReason {
@@ -181,7 +187,7 @@ public struct NewChatView: View {
                                     .accessibilityLabel(Text("Starting…"))
                                     .accessibilityIdentifier("newChat.starting")
                             } else {
-                                Text(model.isResuming ? "Resume" : "Start New Chat")
+                                Text(model.startsShell ? "Open Shell" : model.isResuming ? "Resume" : "Start New Chat")
                             }
                         }
                         .frame(maxWidth: .infinity, minHeight: 44)

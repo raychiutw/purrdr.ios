@@ -68,6 +68,8 @@ public protocol TerminalSessionModel: AnyObject, Observable {
     /// 實體鍵盤的 Page Up／Down 交給遠端決定(Pane 終端機);登入 Shell 在本機捲，不經 model。
     func scrollPage(_ direction: TerminalInput.ScrollDirection, rows: Int)
     func setFontSize(_ size: Double)
+    /// 清除字級偏好，回到跟隨系統文字大小的預設。
+    func resetFontSize()
 }
 
 extension TerminalSessionModel {
@@ -93,13 +95,82 @@ extension TerminalSessionModel {
     }
 }
 
-/// 字級範圍與預設(行為規格 §6.4):小於 8pt 讀不了;大於 28pt 直立 iPad 放不下 80 欄。
+/// 字級範圍與預設:小於 8pt 讀不了;大於 28pt 直立 iPad 放不下 80 欄。
+/// 預設取 `callout` text style 的點數(比聊天內文小一級);`default` 是系統預設字級下的 16pt，沒有 UIKit 時的備援。
 public enum TerminalFontSize {
     public static let range: ClosedRange<Double> = 8...28
-    public static let `default`: Double = 13
+    public static let `default`: Double = 16
 
     package static func clamped(_ size: Double) -> Double {
         min(max(size, range.lowerBound), range.upperBound)
+    }
+}
+
+/// 終端機字級偏好的本機存放處:Pane 終端機與登入 Shell 共用;`nil` 表示沒有偏好(跟隨系統)。
+@MainActor
+public protocol TerminalFontSizeStore: AnyObject {
+    func load() -> Double?
+    func save(_ size: Double?)
+}
+
+/// 只在記憶體:測試用。
+@MainActor
+public final class InMemoryTerminalFontSizeStore: TerminalFontSizeStore {
+    private var size: Double?
+
+    public init(_ size: Double? = nil) {
+        self.size = size
+    }
+
+    public func load() -> Double? { size }
+    public func save(_ size: Double?) { self.size = size }
+}
+
+/// 存在 `UserDefaults`(只在這支裝置，不同步)。
+@MainActor
+public final class UserDefaultsTerminalFontSizeStore: TerminalFontSizeStore {
+    private let defaults: UserDefaults
+    private let key: String
+
+    public init(defaults: UserDefaults = .standard, key: String = "terminalFontSize") {
+        self.defaults = defaults
+        self.key = key
+    }
+
+    public func load() -> Double? {
+        defaults.object(forKey: key) as? Double
+    }
+
+    public func save(_ size: Double?) {
+        if let size {
+            defaults.set(size, forKey: key)
+        } else {
+            defaults.removeObject(forKey: key)
+        }
+    }
+}
+
+/// 兩種終端機 model 共用的字級邏輯:偏好(每次從 store 讀)優先，沒有偏好就取 `callout` 點數，一律夾在範圍內。
+@MainActor
+package struct TerminalFontSizing {
+    private let store: any TerminalFontSizeStore
+    private let calloutFontSize: () -> Double
+
+    package init(store: any TerminalFontSizeStore, calloutFontSize: @escaping () -> Double) {
+        self.store = store
+        self.calloutFontSize = calloutFontSize
+    }
+
+    package var current: Double {
+        TerminalFontSize.clamped(store.load() ?? calloutFontSize())
+    }
+
+    package mutating func set(_ size: Double) {
+        store.save(TerminalFontSize.clamped(size))
+    }
+
+    package mutating func reset() {
+        store.save(nil)
     }
 }
 

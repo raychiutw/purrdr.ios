@@ -1,0 +1,864 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>設定分頁原型</title>
+<style>
+/* ===== 文件外框 tokens ===== */
+:root {
+  --doc-bg: #f6f6f4; --doc-surface: #ffffff; --doc-text: #1d1d1f; --doc-muted: #5f6368; --doc-border: #dcdcd8;
+  --doc-pro: #0b7a5c; --doc-con: #b3261e; --doc-warn-bg: #fff4d6; --doc-warn: #7a5200;
+  /* 手機內 tokens(淺色;DESIGN.md / ADR-0011) */
+  --page: #F2F2F7; --row: #FFFFFF; --label: #000000; --secondary: #6C6C70; --sep: rgba(60,60,67,.29);
+  --accent: #0B7A5C; --on-accent: #FFFFFF; --destructive: #D70015; --orange: #FF9500; --red-sym: #FF3B30;
+  --fill2: rgba(120,120,128,.16); --fill3: rgba(118,118,128,.12);
+  --bar: rgba(249,249,249,.78); --glass: rgba(255,255,255,.55); --glass-border: rgba(255,255,255,.8);
+  --phone-frame: #d9d9de; --sheet: #FFFFFF; --dim: rgba(0,0,0,.28); --terminal: #0d0d0d;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --doc-bg: #121214; --doc-surface: #1c1c1f; --doc-text: #ececf0; --doc-muted: #a3a3ab; --doc-border: #34343a;
+    --doc-pro: #3ccf9e; --doc-con: #ff8a82; --doc-warn-bg: #3a2f12; --doc-warn: #ffd479;
+    --page: #000000; --row: #1C1C1E; --label: #FFFFFF; --secondary: #98989F; --sep: rgba(84,84,88,.6);
+    --accent: #3CCF9E; --on-accent: #000000; --destructive: #FF8A82; --orange: #FF9F0A; --red-sym: #FF453A;
+    --fill2: rgba(120,120,128,.32); --fill3: rgba(118,118,128,.24);
+    --bar: rgba(30,30,30,.78); --glass: rgba(60,60,64,.5); --glass-border: rgba(255,255,255,.18);
+    --phone-frame: #3a3a3f; --sheet: #2C2C2E; --dim: rgba(0,0,0,.5);
+  }
+}
+:root[data-theme="dark"] {
+  --doc-bg: #121214; --doc-surface: #1c1c1f; --doc-text: #ececf0; --doc-muted: #a3a3ab; --doc-border: #34343a;
+  --doc-pro: #3ccf9e; --doc-con: #ff8a82; --doc-warn-bg: #3a2f12; --doc-warn: #ffd479;
+  --page: #000000; --row: #1C1C1E; --label: #FFFFFF; --secondary: #98989F; --sep: rgba(84,84,88,.6);
+  --accent: #3CCF9E; --on-accent: #000000; --destructive: #FF8A82; --orange: #FF9F0A; --red-sym: #FF453A;
+  --fill2: rgba(120,120,128,.32); --fill3: rgba(118,118,128,.24);
+  --bar: rgba(30,30,30,.78); --glass: rgba(60,60,64,.5); --glass-border: rgba(255,255,255,.18);
+  --phone-frame: #3a3a3f; --sheet: #2C2C2E; --dim: rgba(0,0,0,.5);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--doc-bg); color: var(--doc-text); font: 15px/1.6 -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; overflow-x: hidden; }
+main { max-width: 1280px; margin: 0 auto; padding: 24px 16px 80px; }
+h1 { font-size: 1.6rem; line-height: 1.3; margin: 0 0 6px; }
+h2 { font-size: 1.2rem; margin: 0 0 8px; }
+h3 { font-size: 1rem; margin: 16px 0 6px; }
+p { margin: 6px 0; }
+.muted { color: var(--doc-muted); }
+.banner { background: var(--doc-warn-bg); color: var(--doc-warn); border-radius: 10px; padding: 10px 14px; margin: 12px 0 18px; font-size: 14px; }
+.topbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 4px; background: var(--doc-surface); border: 1px solid var(--doc-border); border-radius: 999px; padding: 4px; }
+.seg button { border: 0; background: transparent; color: var(--doc-text); font: inherit; font-size: 14px; padding: 6px 14px; border-radius: 999px; cursor: pointer; min-height: 34px; }
+.seg button[aria-pressed="true"] { background: var(--doc-text); color: var(--doc-bg); }
+.panel { display: none; }
+.panel.on { display: block; }
+.card { background: var(--doc-surface); border: 1px solid var(--doc-border); border-radius: 14px; padding: 16px; }
+.ia-grid { display: grid; grid-template-columns: 400px 1fr; gap: 24px; align-items: start; margin-top: 14px; }
+@media (max-width: 860px) { .ia-grid { grid-template-columns: 1fr; } }
+.pros, .cons { margin: 4px 0 0; padding-left: 20px; }
+.pros li::marker { color: var(--doc-pro); }
+.cons li::marker { color: var(--doc-con); }
+.label-pro { color: var(--doc-pro); font-weight: 600; }
+.label-con { color: var(--doc-con); font-weight: 600; }
+.crumb { font-size: 14px; padding: 8px 12px; border-radius: 10px; background: var(--doc-bg); border: 1px dashed var(--doc-border); margin: 8px 0; }
+.crumb b { font-variant-numeric: tabular-nums; }
+.tree { font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; overflow-x: auto; background: var(--doc-bg); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+.ctl { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; font-size: 14px; margin: 8px 0; }
+.ctl label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.ctl button { font: inherit; font-size: 13px; border: 1px solid var(--doc-border); background: var(--doc-surface); color: var(--doc-text); border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+table.spec { width: 100%; border-collapse: collapse; font-size: 13.5px; margin: 8px 0; }
+table.spec th, table.spec td { border-bottom: 1px solid var(--doc-border); padding: 6px 8px; text-align: left; vertical-align: top; }
+table.spec th { color: var(--doc-muted); font-weight: 600; white-space: nowrap; }
+.spec-wrap { overflow-x: auto; }
+.rec { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--accent); color: var(--on-accent); margin-left: 6px; vertical-align: middle; }
+
+/* ===== 手機 ===== */
+.phone { width: min(390px, 100%); height: 780px; margin: 0 auto; border-radius: 48px; border: 10px solid var(--phone-frame); background: var(--page); position: relative; overflow: hidden; color: var(--label);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang TC", "Noto Sans TC", sans-serif; font-size: 17px; line-height: 1.29; }
+.phone.mini { height: 640px; border-width: 8px; border-radius: 40px; font-size: 15px; }
+.status { height: 44px; display: flex; justify-content: space-between; align-items: center; padding: 0 26px; font-size: 15px; font-weight: 600; position: absolute; inset: 0 0 auto 0; z-index: 5; }
+.navbar { position: absolute; top: 44px; left: 0; right: 0; height: 48px; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; z-index: 4; }
+.navbar .title { position: absolute; left: 70px; right: 70px; text-align: center; font-weight: 600; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.navbar .title small { display: block; font-size: 12px; font-weight: 400; color: var(--secondary); }
+.gbtn { min-width: 44px; height: 44px; border-radius: 22px; border: 1px solid var(--glass-border); background: var(--glass); backdrop-filter: blur(18px) saturate(160%); -webkit-backdrop-filter: blur(18px) saturate(160%);
+  display: inline-flex; align-items: center; justify-content: center; gap: 2px; padding: 0 12px 0 8px; color: var(--label); font: inherit; font-size: 17px; cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.08); max-width: 150px; }
+.gbtn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gbtn.icon { padding: 0; width: 44px; }
+.gbtn.prom { background: var(--accent); color: var(--on-accent); border-color: transparent; }
+.gbtn[disabled] { opacity: .4; }
+.scroller { position: absolute; inset: 0; overflow-y: auto; padding: 92px 0 110px; scrollbar-width: none; }
+.scroller::-webkit-scrollbar { display: none; }
+.scroller.notab { padding-bottom: 30px; }
+.bigtitle { font-size: 34px; font-weight: 700; padding: 0 20px 6px; letter-spacing: .2px; }
+.sec { margin: 0 16px 0; }
+.sec + .sec { margin-top: 22px; }
+.bigtitle + .sec { margin-top: 6px; }
+.sh { font-size: 13px; color: var(--secondary); text-transform: none; padding: 0 16px 6px; }
+.sf { font-size: 13px; color: var(--secondary); padding: 6px 16px 0; line-height: 1.35; }
+.grp { background: var(--row); border-radius: 26px; overflow: hidden; }
+.grp.clear { background: transparent; border-radius: 0; overflow: visible; }
+.row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 16px; position: relative; width: 100%; text-align: left; border: 0; background: transparent; color: inherit; font: inherit; }
+.row + .row::before, .row + .dis::before, .dis + .row::before { content: ""; position: absolute; top: 0; right: 0; left: 16px; border-top: .5px solid var(--sep); }
+.row.ic + .row::before, .row + .row.ic::before { left: 54px; }
+button.row, .row[data-to], .row[data-toast], .row[data-confirm], .row[data-check], .row[data-dis] { cursor: pointer; }
+button.row:active, .row[data-to]:active, .row[data-toast]:active, .row[data-check]:active { background: var(--fill3); }
+.row .lbl { flex: 1; min-width: 0; }
+.row .lbl .sub { display: block; font-size: 14px; color: var(--secondary); margin-top: 2px; }
+.row .val { color: var(--secondary); white-space: nowrap; max-width: 46%; overflow: hidden; text-overflow: ellipsis; }
+.row .chev { color: var(--secondary); opacity: .6; flex: none; }
+.row .lead { width: 26px; display: inline-flex; justify-content: center; color: var(--secondary); flex: none; }
+.row.act .lbl { color: var(--label); }
+.row.del .lbl, .row.del .lead { color: var(--destructive); }
+.row .ck { color: var(--accent); flex: none; }
+.sw { width: 51px; height: 31px; border-radius: 16px; background: var(--fill2); position: relative; flex: none; transition: background .2s; }
+.sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,.2); transition: left .2s; }
+.sw.on { background: var(--accent); }
+.sw.on::after { left: 22px; }
+.acct .av { width: 56px; height: 56px; border-radius: 50%; background: var(--fill2); display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 22px; flex: none; }
+.acct .lbl b { font-size: 20px; font-weight: 600; }
+.hicon { width: 30px; height: 30px; border-radius: 8px; background: var(--fill3); display: flex; align-items: center; justify-content: center; color: var(--label); flex: none; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-right: 6px; vertical-align: 1px; }
+.dot.err { background: var(--red-sym); }
+.dot.warn { background: var(--orange); }
+.statuscard { padding: 14px 16px; }
+.statuscard .t { font-weight: 600; display: flex; gap: 8px; align-items: center; }
+.statuscard .s { font-size: 14px; color: var(--secondary); margin: 2px 0 0 16px; }
+.statuscard .sbw { margin: 10px 0 0 16px; }
+.usage { display: flex; gap: 16px; align-items: center; padding: 14px 16px; }
+.usage svg { flex: none; }
+.empty { text-align: center; padding: 26px 20px 22px; }
+.empty .ei { color: var(--secondary); margin-bottom: 8px; }
+.empty .et { font-size: 20px; font-weight: 700; }
+.empty .em { color: var(--secondary); font-size: 15px; margin: 6px 0 14px; }
+.field { display: flex; align-items: center; gap: 10px; }
+.field input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--label); font: inherit; text-align: right; outline: none; caret-color: var(--label); }
+.field.full input { text-align: left; }
+.cmd { font: 13px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--fill3); border-radius: 12px; padding: 10px 12px; margin: 0 0 10px; word-break: break-all; }
+.cmdwrap { padding: 12px 16px; }
+.opt { display: flex; align-items: center; gap: 12px; width: 100%; border: 0; text-align: left; font: inherit; color: var(--label); background: var(--row); border-radius: 999px; padding: 10px 16px 10px 10px; margin-bottom: 10px; cursor: pointer; }
+.opt .oi { width: 36px; height: 36px; border-radius: 50%; background: var(--fill3); display: flex; align-items: center; justify-content: center; flex: none; }
+.opt .lbl { flex: 1; }
+.opt .lbl .sub { display: block; font-size: 13px; color: var(--secondary); }
+.opt:active { background: var(--fill2); }
+.guide-hero { text-align: center; padding: 8px 20px 18px; }
+.guide-hero .gi { width: 84px; height: 84px; border-radius: 22px; background: var(--fill3); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 14px; }
+.guide-hero h4 { font-size: 24px; margin: 0; }
+.term { background: var(--terminal); color: #d6f5e8; font: 13px/1.5 ui-monospace, Menlo, monospace; margin: 0 16px; border-radius: 14px; padding: 12px; min-height: 360px; }
+.qr { width: 180px; height: 180px; margin: 6px auto; background:
+  repeating-linear-gradient(90deg, var(--label) 0 8px, transparent 8px 16px), repeating-linear-gradient(0deg, var(--label) 0 8px, transparent 8px 20px); opacity: .85; border-radius: 6px; }
+.tabbar { position: absolute; left: 14px; right: 14px; bottom: 24px; height: 62px; border-radius: 31px; background: var(--bar); backdrop-filter: blur(20px) saturate(170%); -webkit-backdrop-filter: blur(20px) saturate(170%);
+  border: 1px solid var(--glass-border); box-shadow: 0 6px 24px rgba(0,0,0,.12); display: flex; align-items: center; justify-content: space-around; padding: 0 6px; z-index: 4; transition: transform .25s, opacity .25s; }
+.tabbar.hidden { transform: translateY(120px); opacity: 0; }
+.tab { border: 0; background: transparent; color: var(--label); font: inherit; font-size: 10.5px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 10px; border-radius: 22px; cursor: pointer; min-width: 64px; }
+.tab.sel { color: var(--accent); background: var(--fill3); }
+.homeind { position: absolute; bottom: 7px; left: 50%; width: 134px; height: 5px; margin-left: -67px; border-radius: 3px; background: var(--label); opacity: .85; z-index: 6; }
+.screen { position: absolute; inset: 0; background: var(--page); }
+.screen.push-in { animation: pushIn .32s cubic-bezier(.2,.8,.2,1); }
+.screen.pop-in { animation: popIn .32s cubic-bezier(.2,.8,.2,1); }
+@keyframes pushIn { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes popIn { from { transform: translateX(-30%); opacity: .6; } to { transform: none; opacity: 1; } }
+.overlay { position: absolute; inset: 0; background: var(--dim); z-index: 8; display: flex; align-items: flex-end; padding: 0 8px 30px; animation: fade .2s; }
+@keyframes fade { from { opacity: 0; } }
+.sheetbox { width: 100%; }
+.sheetbox .grp { border-radius: 16px; background: var(--sheet); }
+.sheetbox .stitle { text-align: center; padding: 14px 16px; font-size: 13px; color: var(--secondary); border-bottom: .5px solid var(--sep); }
+.sheetbox .stitle b { display: block; color: var(--secondary); font-size: 13px; }
+.sheetbox .sbtn { display: block; width: 100%; border: 0; background: transparent; font: inherit; font-size: 20px; padding: 16px; color: var(--accent); cursor: pointer; }
+.sheetbox .sbtn + .sbtn { border-top: .5px solid var(--sep); }
+.sheetbox .sbtn.red { color: var(--destructive); }
+.sheetbox .cancel { margin-top: 8px; font-weight: 600; }
+.toast { position: absolute; left: 50%; bottom: 104px; transform: translateX(-50%); background: var(--label); color: var(--page); font-size: 14px; padding: 8px 14px; border-radius: 999px; z-index: 9; white-space: nowrap; animation: fade .2s; }
+.placeholder { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--secondary); text-align: center; padding: 0 30px; }
+
+/* ===== 頁內按鈕 ===== */
+.b { font: inherit; border: 0; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; }
+.b.full { width: 100%; }
+.b-primary { background: var(--accent); color: var(--on-accent); font-weight: 600; border-radius: 999px; min-height: 50px; padding: 0 22px; }
+.b-secondary { background: var(--fill2); color: var(--label); font-weight: 600; border-radius: 999px; min-height: 50px; padding: 0 22px; }
+.b-secondary.red { color: var(--destructive); }
+.b-tertiary { background: transparent; color: var(--accent); min-height: 44px; padding: 0 10px; }
+.b-utility { background: var(--fill2); color: var(--label); border-radius: 999px; min-height: 30px; padding: 0 12px; font-size: 14px; }
+.b-reg { min-height: 36px; padding: 0 16px; font-size: 15px; }
+.b-busy::before { content: ""; width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+/* 方案 2:玻璃 */
+.set-2 .b-primary { background: linear-gradient(180deg, rgba(255,255,255,.28), rgba(255,255,255,0) 55%), var(--accent); box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 4px 14px rgba(0,0,0,.14); }
+.set-2 .b-secondary, .set-2 .b-utility { background: var(--glass); border: 1px solid var(--glass-border); backdrop-filter: blur(14px) saturate(160%); -webkit-backdrop-filter: blur(14px) saturate(160%); box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+.set-2 .cmdwrap, .set-2 .statuscard { background-image: radial-gradient(120% 80% at 10% 0%, rgba(11,122,92,.10), transparent 60%); }
+/* 標註 */
+.tagline { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; }
+.tag { font: 600 10.5px/1 -apple-system, sans-serif; letter-spacing: .3px; padding: 3px 7px; border-radius: 6px; color: #fff; white-space: nowrap; }
+.tag.t-primary { background: #0b7a5c; } .tag.t-secondary { background: #5856d6; } .tag.t-tertiary { background: #8e5a00; }
+.tag.t-destructive { background: #c4161c; } .tag.t-row { background: #48484a; } .tag.t-utility { background: #0a66c2; }
+.annot { position: relative; }
+.annot > .tag { position: absolute; top: -9px; right: 10px; z-index: 2; }
+.btn-screens { display: grid; grid-template-columns: repeat(4, minmax(300px, 1fr)); gap: 18px; overflow-x: auto; padding: 14px 2px 6px; }
+@media (max-width: 1320px) { .btn-screens { grid-template-columns: repeat(2, minmax(300px, 1fr)); } }
+@media (max-width: 680px) { .btn-screens { grid-template-columns: 1fr; } }
+.btn-screens figure { margin: 0; }
+.btn-screens figcaption { text-align: center; font-size: 13px; color: var(--doc-muted); margin-top: 8px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.static .overlay { position: absolute; }
+</style>
+</head>
+<body>
+<main>
+  <div class="topbar">
+    <div>
+      <h1>「主機」改「設定」與頁內按鈕：可拋棄原型</h1>
+      <p class="muted">搭配 <code>docs/research/settings-ia-and-inline-buttons.md</code>。用來挑方案，不是定稿；畫面文字、數字都是假資料。</p>
+    </div>
+    <div class="seg" role="group" aria-label="外觀">
+      <button data-theme-btn="auto" aria-pressed="true">自動</button>
+      <button data-theme-btn="light" aria-pressed="false">淺色</button>
+      <button data-theme-btn="dark" aria-pressed="false">深色</button>
+    </div>
+  </div>
+  <div class="banner">這是可拋棄的原型（throwaway）。玻璃效果只是 CSS 近似，不代表 iOS 27 實機外觀；主色依 ADR-0011（淺色 #0B7A5C／深色 #3CCF9E）。</div>
+
+  <div class="seg" role="tablist" aria-label="主題" style="margin-bottom:14px">
+    <button data-main="ia" aria-pressed="true">① 設定資訊架構</button>
+    <button data-main="btn" aria-pressed="false">② 頁內按鈕規範</button>
+  </div>
+
+  <!-- ===== IA ===== -->
+  <section class="panel on" id="panel-ia">
+    <div class="seg" role="tablist" aria-label="IA 方案">
+      <button data-scheme="A" aria-pressed="true">方案 A：iOS 設定式（推薦）</button>
+      <button data-scheme="B" aria-pressed="false">方案 B：根頁只放分類</button>
+      <button data-scheme="C" aria-pressed="false">方案 C：只補主機清單</button>
+    </div>
+    <div class="ia-grid">
+      <div>
+        <div class="phone" id="ia-phone"></div>
+      </div>
+      <div class="card">
+        <h2 id="ia-title"></h2>
+        <div class="ctl">
+          <label><input type="checkbox" id="ia-empty"> 模擬「還沒有主機、沒登入」</label>
+          <button id="ia-reset">回到設定根頁</button>
+        </div>
+        <div class="crumb">目前路徑：<span id="ia-crumb"></span></div>
+        <p class="muted" style="font-size:13.5px">試試看：點主機 → 某台主機 → Agent → Claude Code（第 4 層）；點「移除主機」看確認；點「新增主機」走引導；在「外觀」選深淺色會直接套用。返回一律左上「‹」，tab bar 每一層都保留（登入 Shell 例外）。</p>
+        <div id="ia-notes"></div>
+        <h3>共同規則（三案都套）</h3>
+        <ul style="margin:4px 0;padding-left:20px;font-size:14px">
+          <li>往下一層一律 push、列尾系統 <code>›</code>；子頁標題 = 點進來那一列的文字；左上返回寫上一頁標題。</li>
+          <li>設定值即時生效、沒有儲存鈕；要跟主機驗證的表單（連線設定、新增主機、配對）才有右上 ✓。</li>
+          <li>錯誤與狀態放在該頁第一區；清單空了原位顯示空狀態與一顆主要按鈕。</li>
+          <li>破壞性動作自成最後一區、紅字置左，先確認。</li>
+          <li>在設定裡看某台主機不改「選取中主機」。</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Buttons ===== -->
+  <section class="panel" id="panel-btn">
+    <div class="seg" role="tablist" aria-label="按鈕方案">
+      <button data-set="1" aria-pressed="true">方案 1：系統填色分層（推薦）</button>
+      <button data-set="2" aria-pressed="false">方案 2：Liquid Glass</button>
+      <button data-set="3" aria-pressed="false">方案 3：清單列優先</button>
+    </div>
+    <div class="legend" style="margin-top:12px">
+      <span class="tag t-primary">主要</span><span class="tag t-secondary">次要</span><span class="tag t-tertiary">第三</span>
+      <span class="tag t-destructive">破壞性</span><span class="tag t-row">列內動作</span><span class="tag t-utility">小工具</span>
+    </div>
+    <div id="btn-screens" class="btn-screens"></div>
+    <div class="card" style="margin-top:16px">
+      <h2 id="btn-title"></h2>
+      <div id="btn-notes"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+/* ================= 圖示 ================= */
+const P = {
+  chev: '<path d="M9 5l7 7-7 7"/>', back: '<path d="M15 5l-7 7 7 7"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', plus: '<path d="M12 5v14M5 12h14"/>',
+  desktop: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/>', laptop: '<rect x="5" y="5" width="14" height="10" rx="1.5"/><path d="M3 19h18"/>',
+  server: '<rect x="4" y="4" width="16" height="6" rx="1.5"/><rect x="4" y="14" width="16" height="6" rx="1.5"/><path d="M8 7h.01M8 17h.01"/>',
+  bell: '<path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 004 0"/>', paint: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 000 16z" fill="currentColor"/>',
+  keyboard: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8"/>', lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-1 .6-1.5 1.2-1.5 2.5M12 17h.01"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5h.01"/>',
+  copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3"/>', share: '<path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 12v7a1 1 0 001 1h12a1 1 0 001-1v-7"/>',
+  terminal: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3M12 15h5"/>', cpu: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4z"/>', folder: '<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>', chart: '<path d="M5 20V10M12 20V4M19 20v-7"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
+  play: '<path d="M8 5l11 7-11 7z"/>', up: '<circle cx="12" cy="12" r="9"/><path d="M12 16V8M8.5 11.5L12 8l3.5 3.5"/>', key: '<circle cx="8" cy="12" r="4"/><path d="M12 12h9M18 12v3M21 12v2"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/>', xmark: '<path d="M6 6l12 12M18 6L6 18"/>', excl: '<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5h.01"/>',
+  star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>', hand: '<path d="M8 13V6a1.5 1.5 0 013 0v5M11 11V4.5a1.5 1.5 0 013 0V11M14 11V6a1.5 1.5 0 013 0v7a7 7 0 01-7 7 6 6 0 01-5-3l-2.5-4a1.5 1.5 0 012.5-1.5L8 14"/>',
+  sparkles: '<path d="M12 3l1.8 4.7L18 9.5l-4.2 1.8L12 16l-1.8-4.7L6 9.5l4.2-1.8z"/>', qr: '<rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><path d="M14 14h2v2h-2zM18 18h2v2h-2z"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', person: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/>', arrow: '<path d="M4 12h14M13 6l6 6-6 6"/>'
+};
+function ic(name, size = 20, sw = 1.8) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ''}</svg>`;
+}
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+/* ================= 主題 ================= */
+const THEME_KEY = 'purrdr-proto-theme';
+function applyTheme(mode) {
+  const root = document.documentElement;
+  if (mode === 'auto') { root.removeAttribute('data-theme'); } else { root.setAttribute('data-theme', mode); }
+  document.querySelectorAll('[data-theme-btn]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeBtn === mode)));
+  try { localStorage.setItem(THEME_KEY, mode); } catch (e) { /* 私密模式 */ }
+}
+function currentTheme() { return document.documentElement.getAttribute('data-theme') || 'auto'; }
+document.querySelectorAll('[data-theme-btn]').forEach(b => b.addEventListener('click', () => { applyTheme(b.dataset.themeBtn); iaRender(); }));
+try { const saved = localStorage.getItem(THEME_KEY); if (saved) { applyTheme(saved); } } catch (e) { /* 忽略 */ }
+
+/* ================= 假資料 ================= */
+const HOSTS = [
+  { id: 'studio', name: 'Studio Mac', icon: 'desktop', tone: 'ok', sub: 'Tailscale SSH · herdr 0.9.6' },
+  { id: 'build', name: 'Build Box', icon: 'server', tone: 'err', sub: '連不上 · 上次連線 09:41' },
+  { id: 'win', name: 'Windows PC', icon: 'laptop', tone: 'warn', sub: '這支裝置還沒配對' }
+];
+const hostById = id => HOSTS.find(h => h.id === id);
+
+/* ================= 畫面定義(依方案共用) ================= */
+// 列型:account, host, nav, toggle, check, action, del, info, status, usage, empty, field, button, opt, cmd, dis, term, qr, text
+function hostRows(st, detailPrefix) {
+  return HOSTS.map(h => ({ t: 'host', h, to: detailPrefix + h.id }));
+}
+function emptyHosts(st) {
+  return { t: 'empty', icon: 'desktop', title: '還沒有主機', msg: '加入跑著 Agent 的主機，Agent 就會出現在聊天。', primary: { label: '新增主機', to: 'add1' }, tertiary: { label: '開啟 Demo 模式', toast: 'Demo 模式（原型不示範）' } };
+}
+function accountCard(st) {
+  return st.empty
+    ? { t: 'account', name: '登入或加入會員', sub: '通知與主機同步需要 Purrdr Plus', initials: '', to: 'account' }
+    : { t: 'account', name: 'Ray', sub: 'Purrdr Plus・已開通', initials: 'R', to: 'account' };
+}
+function generalSection(withHosts) {
+  return { header: '一般', rows: [
+    { t: 'nav', icon: 'bell', label: '通知', value: '2 台開啟', to: 'notifAll' },
+    { t: 'nav', icon: 'paint', label: '外觀', value: { auto: '自動', light: '淺色', dark: '深色' }[currentTheme()], to: 'appearance' },
+    { t: 'nav', icon: 'keyboard', label: '聊天與輸入', to: 'chatInput' },
+    { t: 'nav', icon: 'lock', label: 'App 鎖', value: '關閉', to: 'appLock' },
+    { t: 'toggle', key: 'demo', label: 'Demo 模式', on: false }
+  ] };
+}
+
+const SCREENS = {
+  /* ---- 根頁 ---- */
+  rootA: st => ({ title: '設定', large: true, plus: true, sections: [
+    { rows: [accountCard(st)] },
+    st.empty ? { header: '主機', rows: [emptyHosts(st)] } : { header: '主機', rows: [...hostRows(st, 'host:'), { t: 'action', icon: 'plus', label: '新增主機', to: 'add1' }] },
+    generalSection(),
+    { rows: [{ t: 'nav', icon: 'help', label: '支援', to: 'support' }, { t: 'nav', icon: 'info', label: '關於', to: 'about' }] }
+  ] }),
+  rootB: st => ({ title: '設定', large: true, sections: [
+    { rows: [accountCard(st)] },
+    { rows: [{ t: 'nav', icon: 'desktop', label: '主機', value: st.empty ? '無' : '3 台', to: 'hostList' }] },
+    generalSection(),
+    { rows: [{ t: 'nav', icon: 'help', label: '支援與關於', to: 'supportAbout' }] }
+  ] }),
+  rootC: st => ({ title: '設定', large: true, plus: true, sections: [
+    { rows: [accountCard(st)] },
+    st.empty ? { header: '主機', rows: [emptyHosts(st)] } : { header: '主機', rows: [...hostRows(st, 'flat:'), { t: 'action', icon: 'plus', label: '新增主機', to: 'add1' }] },
+    { rows: [{ t: 'nav', icon: 'gear', label: 'App 設定', to: 'appAll' }] }
+  ] }),
+  hostList: st => ({ title: '主機', plus: true, sections: st.empty
+    ? [{ rows: [emptyHosts(st)] }]
+    : [{ rows: hostRows(st, 'host:') }, { rows: [{ t: 'action', icon: 'plus', label: '新增主機', to: 'add1' }] }] }),
+
+  /* ---- 主機詳細(方案 A/B):短的分類頁 ---- */
+  host: (st, id) => {
+    const h = hostById(id);
+    const status = {
+      ok: { tone: 'ok', title: '在線', sub: 'Tailscale SSH · studio-mac · herdr 0.9.6' },
+      err: { tone: 'err', title: '連不上這台主機', sub: '連線逾時 · 上次連線 09:41', btn: { kind: 'secondary', label: '再試一次', toast: '重新連線中…' } },
+      warn: { tone: 'warn', title: '這支裝置還沒配對', sub: '這台主機從別支裝置同步來，輸入配對碼後才能用。', btn: { kind: 'primary', label: '輸入配對碼', to: 'pair' } }
+    }[h.tone];
+    const secs = [{ rows: [{ t: 'status', ...status }] }];
+    if (h.tone === 'ok') {
+      secs.push({ header: '用量', rows: [{ t: 'usage' }] });
+      secs.push({ rows: [
+        { t: 'nav', icon: 'bell', label: '通知', value: '開啟', to: 'hostNotif' },
+        { t: 'nav', icon: 'cpu', label: 'Agent', value: '2 個開啟', to: 'agents' },
+        { t: 'nav', icon: 'up', label: '主機服務', value: '0.4.2', to: 'hostService' }
+      ] });
+      secs.push({ header: '工具', rows: [
+        { t: 'nav', icon: 'terminal', label: '登入 Shell', to: 'shell' },
+        { t: 'nav', icon: 'share', label: '分享…', to: 'share' }
+      ] });
+    }
+    secs.push({ header: '主機', rows: [
+      { t: 'nav', label: '名稱', value: h.name, to: 'name' },
+      { t: 'nav', label: '連線設定', value: h.tone === 'warn' ? 'HTTPS' : 'Tailscale SSH', to: 'conn' },
+      ...(h.tone === 'ok' ? [{ t: 'nav', label: '外觀', value: '主機主題', to: 'hostLook' }, { t: 'nav', label: '進階', to: 'advanced' }] : [])
+    ] });
+    secs.push({ rows: [{ t: 'del', label: '移除主機', confirm: { title: `要從這支裝置移除「${h.name}」嗎？`, msg: '只會從 Purrdr 移除，主機本身與上面的 Agent 不受影響。', btn: '移除主機', after: 'pop' } }] });
+    return { title: h.name, sections: secs };
+  },
+
+  /* ---- 主機詳細(方案 C):沿用 #742 攤平長頁 ---- */
+  flat: (st, id) => {
+    const h = hostById(id);
+    return { title: h.name, sections: [
+      { rows: [{ t: 'status', tone: h.tone === 'ok' ? 'ok' : h.tone, title: h.tone === 'ok' ? '在線' : h.sub, sub: h.tone === 'ok' ? 'Tailscale SSH · studio-mac · herdr 0.9.6' : '', btn: h.tone === 'err' ? { kind: 'secondary', label: '再試一次', toast: '重新連線中…' } : (h.tone === 'warn' ? { kind: 'primary', label: '輸入配對碼', to: 'pair' } : null) }] },
+      { header: '用量', rows: [{ t: 'usage' }] },
+      { header: '主機通知', rows: [{ t: 'toggle', key: 'fn', label: '這台主機的通知', on: true },
+        { t: 'dis', key: 'kinds', label: '通知種類', rows: [{ t: 'toggle', key: 'fk1', label: '需要你', on: true }, { t: 'toggle', key: 'fk2', label: '完成', on: true }, { t: 'toggle', key: 'fk3', label: '錯誤', on: false }] },
+        { t: 'action', icon: 'bell', label: '傳送測試通知', toast: '已送出測試通知' }] },
+      { header: 'Agent', rows: [{ t: 'toggle', key: 'fa1', label: 'Claude Code', sub: '在這台主機找到', on: true }, { t: 'toggle', key: 'fa2', label: 'Codex', sub: '在這台主機找到', on: true }, { t: 'toggle', key: 'fa3', label: 'Gemini CLI', sub: '沒找到', on: false }] },
+      { header: '工具', rows: [{ t: 'nav', label: '登入 Shell', to: 'shell' }, { t: 'nav', label: '分享…', to: 'share' }] },
+      { header: '主機服務', rows: [{ t: 'info', label: '版本', value: '0.4.2' }, { t: 'toggle', key: 'fau', label: '自動更新', on: true },
+        { t: 'dis', key: 'paired', label: '已配對裝置', value: '2', rows: [{ t: 'info', label: 'Ray 的 iPhone', value: '這支裝置' }, { t: 'info', label: 'Ray 的 iPad', value: '昨天' }] }] },
+      { header: '主機', rows: [{ t: 'field', label: '名稱', value: h.name }, { t: 'nav', label: '連線設定', value: 'Tailscale SSH', to: 'conn' }, { t: 'toggle', key: 'fth', label: '使用主機的顏色', on: false },
+        { t: 'dis', key: 'adv', label: '進階', rows: [{ t: 'info', label: '圖示', value: '桌機' }, { t: 'toggle', key: 'fcx', label: 'Codex 啟動器', on: false }, { t: 'action', label: '還原 Purrdr 對筆記的修改', toast: '已還原' }] }] },
+      { header: '主機同步', rows: [{ t: 'toggle', key: 'fsync', label: '同步主機', on: true }], footer: '每台主機都出現同一個開關（會員層級）。' },
+      { rows: [{ t: 'del', label: '移除主機', confirm: { title: `要從這支裝置移除「${h.name}」嗎？`, msg: '只會從 Purrdr 移除，主機本身不受影響。', btn: '移除主機', after: 'pop' } }] }
+    ] };
+  },
+
+  /* ---- 主機子頁 ---- */
+  hostNotif: () => ({ title: '通知', sections: [
+    { rows: [{ t: 'toggle', key: 'hn', label: '這台主機的通知', on: true }], footer: '通知只顯示 Workspace 名稱，不含 Agent 說的內容。' },
+    { header: '通知種類', rows: [{ t: 'check', group: 'kind1', label: '需要你', on: true, multi: true }, { t: 'check', group: 'kind2', label: '完成', on: true, multi: true }, { t: 'check', group: 'kind3', label: '錯誤', on: false, multi: true }], footer: '至少留一種。' },
+    { rows: [{ t: 'action', icon: 'bell', label: '傳送測試通知', toast: '已送出測試通知' }] }
+  ] }),
+  agents: () => ({ title: 'Agent', sections: [
+    { rows: [
+      { t: 'nav', label: 'Claude Code', value: '開啟', to: 'agent:claude' },
+      { t: 'nav', label: 'Codex', value: '開啟', to: 'agent:codex' },
+      { t: 'nav', label: 'Gemini CLI', value: '關閉', to: 'agent:gemini' }
+    ], footer: '開啟的 Agent 會查用量，也能在這台主機開新聊天。' }
+  ] }),
+  agent: (st, id) => {
+    const name = { claude: 'Claude Code', codex: 'Codex', gemini: 'Gemini CLI' }[id];
+    return { title: name, sections: [
+      { rows: [{ t: 'toggle', key: 'ag-' + id, label: '在這台主機使用', on: id !== 'gemini' }, { t: 'info', label: '偵測結果', value: id === 'gemini' ? '沒找到' : '已找到 · 2.1.3' }] },
+      { header: '手機核准', rows: [{ t: 'toggle', key: 'hook-' + id, label: '在手機核准權限提示', on: false }], footer: 'ADR-0020，尚未實作；示範第 4 層也能放開關。' },
+      { header: '新聊天預設投入程度', rows: [{ t: 'check', group: 'eff-' + id, value: 'auto', label: '自動', on: true }, { t: 'check', group: 'eff-' + id, value: 'high', label: '高' }, { t: 'check', group: 'eff-' + id, value: 'med', label: '中' }] }
+    ] };
+  },
+  hostService: () => ({ title: '主機服務', sections: [
+    { rows: [{ t: 'info', label: '版本', value: '0.4.2' }, { t: 'info', label: '最新版本', value: '0.4.3' }, { t: 'toggle', key: 'au', label: '自動更新', on: true }] },
+    { rows: [{ t: 'nav', label: '怎麼更新主機服務', to: 'updateHow' }, { t: 'nav', label: '已配對裝置', value: '2', to: 'paired' }] }
+  ] }),
+  updateHow: () => ({ title: '怎麼更新主機服務', sections: [{ header: 'macOS／Linux', rows: [{ t: 'cmd', text: 'curl -fsSL https://purrdr.app/install.sh | sh' }] }] }),
+  paired: () => ({ title: '已配對裝置', sections: [
+    { rows: [{ t: 'info', label: 'Ray 的 iPhone', value: '這支裝置' }] },
+    { header: '其他裝置', rows: [{ t: 'info', label: 'Ray 的 iPad', value: '昨天' }] },
+    { rows: [{ t: 'del', label: '撤銷「Ray 的 iPad」…', confirm: { title: '要撤銷「Ray 的 iPad」嗎？', msg: '那支裝置要重新配對才能連這台主機。', btn: '撤銷' } }] }
+  ] }),
+  name: (st) => ({ title: '名稱', sections: [{ rows: [{ t: 'field', full: true, value: 'Studio Mac' }], footer: '返回或按 return 時儲存；空白會退回原名。' }] }),
+  conn: () => ({ title: '連線設定', confirm: '儲存', sections: [
+    { header: '連線方式', rows: [{ t: 'check', group: 'cm', value: 'ts', label: 'Tailscale SSH', on: true }, { t: 'check', group: 'cm', value: 'ssh', label: 'SSH' }, { t: 'check', group: 'cm', value: 'https', label: 'HTTPS' }] },
+    { rows: [{ t: 'field', label: '位址', value: 'studio-mac' }, { t: 'field', label: '帳號', value: 'ray' }] },
+    { clear: true, rows: [{ t: 'button', kind: 'primary', label: '測試連線', toast: '連線成功 · herdr 0.9.6' }] },
+    { rows: [{ t: 'dis', key: 'cdetail', label: '詳細資訊', rows: [{ t: 'info', label: '主機指紋', value: 'SHA256:9f…c2' }, { t: 'info', label: 'herdr 路徑', value: '~/.local/bin' }] }] }
+  ] }),
+  hostLook: () => ({ title: '外觀', sections: [{ rows: [{ t: 'toggle', key: 'theme', label: '使用主機的顏色', on: false }], footer: '套用主機上 herdr 的主題色。' }] }),
+  advanced: () => ({ title: '進階', sections: [
+    { header: '圖示', rows: [{ t: 'check', group: 'hicon', value: 'd', label: '桌機', on: true }, { t: 'check', group: 'hicon', value: 'l', label: '筆電' }, { t: 'check', group: 'hicon', value: 's', label: '機架' }] },
+    { header: 'Codex', rows: [{ t: 'toggle', key: 'cx', label: 'Codex 啟動器', on: false }] },
+    { header: 'You Should Know', rows: [{ t: 'action', icon: 'back', label: '還原 Purrdr 對筆記的修改', toast: '已還原' }] }
+  ] }),
+  shell: () => ({ title: '登入 Shell', hideTab: true, sections: [{ clear: true, rows: [{ t: 'term' }] }] }),
+  share: () => ({ title: '分享', sections: [{ clear: true, rows: [{ t: 'qr' }] }, { rows: [{ t: 'action', icon: 'share', label: '分享連結', toast: '系統分享選單' }] }] }),
+  pair: () => ({ title: '配對', confirm: '配對', sections: [
+    { rows: [{ t: 'field', label: '位址', value: 'win-pc.tail1234.ts.net' }, { t: 'field', label: '配對碼', value: '' }] },
+    { clear: true, rows: [{ t: 'button', kind: 'primary', label: '掃描 QR code', toast: '開啟相機（原型不示範）' }, { t: 'button', kind: 'secondary', label: '用我輸入的內容', toast: '測試連線中…' }] }
+  ] }),
+
+  /* ---- 帳號 ---- */
+  account: st => st.empty
+    ? { title: '帳號', sections: [
+        { rows: [{ t: 'nav', label: '登入', to: 'signin' }, { t: 'nav', label: '加入會員', to: 'signin' }], footer: '聊天、終端機與主機管理不需要會員。' }
+      ] }
+    : { title: '帳號', sections: [
+        { rows: [{ t: 'account', name: 'Ray', sub: 'ray@example.com', initials: 'R', noChev: true }] },
+        { rows: [{ t: 'nav', icon: 'star', label: 'Purrdr Plus', value: '已開通', to: 'plus' }, { t: 'nav', icon: 'bell', label: '通知裝置', value: '2 支', to: 'pushDevices' }] },
+        { header: '主機同步', rows: [{ t: 'toggle', key: 'sync', label: '同步主機', on: true }], footer: '在你的裝置之間同步主機（會員層級，只出現在這裡）。' },
+        { rows: [{ t: 'nav', label: '登入方式', value: 'Apple、Google', to: 'methods' }, { t: 'nav', label: '已登入裝置', value: '2 支', to: 'devices' }] },
+        { rows: [{ t: 'action', label: '登出', confirm: { title: '要登出嗎？', msg: '這支裝置的通知會關閉、主機同步暫停。主機與聊天照常。', btn: '登出' } }] },
+        { rows: [{ t: 'del', label: '刪除會員', confirm: { title: '要刪除會員嗎？', msg: '會刪除會員資料、推播配對與同步資料。', btn: '刪除會員' } }] }
+      ] },
+  signin: () => ({ title: '登入 Purrdr', sections: [{ clear: true, rows: [{ t: 'button', kind: 'primary', label: '使用 Apple 登入', toast: '系統登入（原型不示範）' }, { t: 'button', kind: 'secondary', label: '使用 Google 登入', toast: 'Google 登入（原型不示範）' }] }] }),
+  plus: () => ({ title: 'Purrdr Plus', sections: [
+    { rows: [{ t: 'info', label: '年繳方案', value: '使用中' }, { t: 'action', label: '管理訂閱', toast: '系統訂閱管理' }] },
+    { header: '你的 Plus 包含', rows: [{ t: 'info', label: '通知', value: '2 台主機' }, { t: 'info', label: '主機同步', value: '開啟' }, { t: 'nav', label: '通知裝置', value: '2 支', to: 'pushDevices' }] }
+  ] }),
+  pushDevices: () => ({ title: '通知裝置', sections: [{ rows: [{ t: 'info', label: 'Ray 的 iPhone', value: '這支裝置' }, { t: 'info', label: 'Ray 的 iPad', value: '昨天' }] }] }),
+  methods: () => ({ title: '登入方式', sections: [{ rows: [{ t: 'info', label: 'Apple', value: 'r•••@icloud.com' }, { t: 'info', label: 'Google', value: 'r•••@gmail.com' }], footer: '請至少保留一種登入方式。' }] }),
+  devices: () => ({ title: '已登入裝置', sections: [{ rows: [{ t: 'info', label: 'Ray 的 iPhone', value: '這支裝置' }, { t: 'info', label: 'Ray 的 iPad', value: '3 天前' }] }] }),
+
+  /* ---- App 設定 ---- */
+  notifAll: () => ({ title: '通知', sections: [
+    { header: '這支裝置收哪些主機的通知', rows: HOSTS.map(h => ({ t: 'nav', label: h.name, value: h.tone === 'ok' ? '開啟' : (h.tone === 'warn' ? '需要配對' : '關閉'), to: h.tone === 'ok' ? 'hostNotif' : 'host:' + h.id })) },
+    { footer: '通知裝置在「帳號」管理。', rows: [] }
+  ] }),
+  appearance: () => ({ title: '外觀', sections: [{ rows: [
+    { t: 'check', group: 'appearance', value: 'auto', label: '自動', on: currentTheme() === 'auto', theme: true },
+    { t: 'check', group: 'appearance', value: 'light', label: '淺色', on: currentTheme() === 'light', theme: true },
+    { t: 'check', group: 'appearance', value: 'dark', label: '深色', on: currentTheme() === 'dark', theme: true }
+  ], footer: '自動會跟著裝置的深淺色設定。' }] }),
+  chatInput: () => ({ title: '聊天與輸入', sections: [
+    { rows: [{ t: 'toggle', key: 'ret', label: 'Return 鍵送出', on: false }, { t: 'toggle', key: 'hap', label: '觸覺回饋', on: true }, { t: 'info', label: '送出可撤回', value: '5 秒' }] },
+    { header: '用量顯示', rows: [{ t: 'check', group: 'usage', value: 'used', label: '已用', on: true }, { t: 'check', group: 'usage', value: 'left', label: '剩餘' }] }
+  ] }),
+  appLock: () => ({ title: 'App 鎖', sections: [{ rows: [{ t: 'toggle', key: 'lock', label: '需要 Face ID', on: false }] }] }),
+  support: () => ({ title: '支援', sections: [
+    { rows: [{ t: 'action', icon: 'hand', label: '再看一次歡迎頁', toast: '開啟歡迎頁' }, { t: 'action', icon: 'star', label: '評分 Purrdr', toast: 'App Store' }, { t: 'action', icon: 'help', label: '支援', toast: '開啟支援頁' }, { t: 'action', icon: 'copy', label: '拷貝診斷資訊', toast: '已拷貝' }],
+      footer: '診斷資訊包含 app 版本、iOS 版本與主機數量，絕不包含主機名稱、位址、帳號或對話。' },
+    { header: '診斷記錄', rows: [{ t: 'toggle', key: 'oplog', label: '操作記錄', on: false }, { t: 'action', icon: 'share', label: '分享診斷記錄', toast: '系統分享選單' }, { t: 'del', label: '清除記錄', confirm: { title: '要清除診斷記錄嗎？', msg: '只存在這支裝置的記錄會刪掉。', btn: '清除記錄' } }] }
+  ] }),
+  about: () => ({ title: '關於', sections: [{ rows: [{ t: 'info', label: '版本', value: '0.56.0 (412)' }, { t: 'action', icon: 'hand', label: '隱私權政策', toast: 'Safari' }] }] }),
+  supportAbout: st => ({ title: '支援與關於', sections: [...SCREENS.support(st).sections, ...SCREENS.about(st).sections] }),
+  appAll: st => ({ title: 'App 設定', sections: [
+    ...SCREENS.appearance(st).sections.map(s => ({ ...s, header: '外觀' })),
+    ...SCREENS.chatInput(st).sections,
+    ...SCREENS.appLock(st).sections.map(s => ({ ...s, header: 'App 鎖' })),
+    ...SCREENS.support(st).sections, ...SCREENS.about(st).sections.map(s => ({ ...s, header: '關於' }))
+  ] }),
+
+  /* ---- 新增主機引導(每步 push) ---- */
+  add1: () => ({ title: '新增主機', subtitle: '第 1 步，共 4 步', sections: [{ clear: true, rows: [
+    { t: 'hero', icon: 'desktop', text: '要怎麼連到這台主機？' },
+    { t: 'opt', icon: 'sparkles', label: 'Tailscale SSH', sub: '推薦 · 不用密碼或金鑰', to: 'add2' },
+    { t: 'opt', icon: 'terminal', label: 'SSH', sub: '用帳號與密碼或金鑰登入', to: 'add2' },
+    { t: 'opt', icon: 'globe', label: 'HTTPS', sub: '裝主機服務，掃 QR code 配對', to: 'add2' }
+  ] }] }),
+  add2: () => ({ title: '新增主機', subtitle: '第 2 步，共 4 步', sections: [{ clear: true, rows: [
+    { t: 'hero', icon: 'laptop', text: '主機是哪種電腦？' },
+    { t: 'opt', icon: 'laptop', label: 'Mac', to: 'add3' }, { t: 'opt', icon: 'server', label: 'Linux', to: 'add3' }, { t: 'opt', icon: 'desktop', label: 'Windows', to: 'add3' }
+  ] }] }),
+  add3: () => ({ title: '新增主機', subtitle: '第 3 步，共 4 步', sections: [
+    { clear: true, rows: [{ t: 'hero', icon: 'terminal', text: '在主機上開啟 Tailscale SSH' }] },
+    { rows: [{ t: 'cmd', text: 'tailscale set --ssh' }] },
+    { clear: true, rows: [{ t: 'button', kind: 'primary', label: '我開好了', to: 'add4' }] }
+  ] }),
+  add4: () => ({ title: '新增主機', subtitle: '第 4 步，共 4 步', noBack: true, sections: [
+    { clear: true, rows: [{ t: 'hero', icon: 'check', text: '加好了' }] },
+    { rows: [{ t: 'toggle', key: 'newpush', label: '開啟通知', on: true }] },
+    { clear: true, rows: [{ t: 'button', kind: 'primary', label: '完成', root: true }] }
+  ] })
+};
+
+function resolve(id, st) {
+  const [base, arg] = id.split(':');
+  const fn = SCREENS[base];
+  return fn ? fn(st, arg) : { title: id, sections: [] };
+}
+
+/* ================= 方案說明 ================= */
+const SCHEME = {
+  A: { root: 'rootA', title: '方案 A：iOS 設定式', rec: true,
+    tree: '設定\n├─ 帳號卡 ›\n├─ 主機：Studio Mac ›、Build Box ›、Windows PC ›、新增主機\n│   └─ Studio Mac › 通知 ／ Agent › Claude Code ／ 主機服務 › 已配對裝置 ／ 名稱 ／ 連線設定 ／ 外觀 ／ 進階\n├─ 一般：通知 ›、外觀 ›、聊天與輸入 ›、App 鎖 ›、Demo 模式\n└─ 支援 ›、關於 ›',
+    pros: ['與 iOS「設定」App 同構：帳號在最上面、接著分組', '主機一下就到，所有主機的狀態一眼看全', '每頁都短；主機同步回到帳號頁；登入在同一個堆疊'],
+    cons: ['主機詳細頁從第 1 層變第 2 層，用量卡也退一層', '改動最大：主機首頁要拆成子頁', '主機很多時根頁會變長'] },
+  B: { root: 'rootB', title: '方案 B：根頁只放分類',
+    tree: '設定\n├─ 帳號卡 ›\n├─ 主機 ›（3 台）→ 主機清單 → Studio Mac → Agent → Claude Code（第 5 層）\n├─ 一般：通知 ›、外觀 ›、聊天與輸入 ›、App 鎖 ›、Demo 模式\n└─ 支援與關於 ›',
+    pros: ['根頁最短、最穩定，不隨主機數變長', '每一層只有一種東西，分類最乾淨'],
+    cons: ['最常用的主機多一層', '主機狀態要點進去才看得到', '最深到第 5 層'] },
+  C: { root: 'rootC', title: '方案 C：只補主機清單（改動最小）',
+    tree: '設定\n├─ 帳號卡 ›（現有帳號頁改 push）\n├─ 主機：Studio Mac ›（沿用 #742 攤平長頁＋展開列）…\n└─ App 設定 ›（現有設定區段整段搬進一頁）',
+    pros: ['大部分畫面直接沿用，風險最低', '有了主機清單，解掉「只能用選單切主機」'],
+    cons: ['主機頁仍是長頁＋展開列（進階混雜不變）', 'App 設定被藏在一列裡', '主機同步仍在每台主機重複出現'] }
+};
+
+/* ================= IA 手機引擎 ================= */
+const ia = { scheme: 'A', stack: [], toggles: {}, checks: {}, open: {}, empty: false, anim: '', overlay: null, toast: null, tabOther: null };
+const phone = document.getElementById('ia-phone');
+
+function iaReset() { ia.stack = [SCHEME[ia.scheme].root]; ia.anim = ''; ia.overlay = null; ia.tabOther = null; iaRender(); }
+function iaPush(id) { ia.stack.push(id); ia.anim = 'push-in'; iaRender(); }
+function iaPop() { if (ia.stack.length > 1) { ia.stack.pop(); ia.anim = 'pop-in'; iaRender(); } }
+function iaToast(text) { ia.toast = text; iaRender(); clearTimeout(iaToast.t); iaToast.t = setTimeout(() => { ia.toast = null; iaRender(); }, 1600); }
+
+function toggleState(key, def) { return key in ia.toggles ? ia.toggles[key] : def; }
+function checkState(row) {
+  if (row.multi) { return row.group in ia.checks ? ia.checks[row.group] : !!row.on; }
+  if (row.theme) { return currentTheme() === row.value; }
+  return row.group in ia.checks ? ia.checks[row.group] === row.value : !!row.on;
+}
+
+function renderRow(row, ctx) {
+  const chev = `<span class="chev">${ic('chev', 16, 2.4)}</span>`;
+  const lead = row.icon ? `<span class="lead">${ic(row.icon)}</span>` : '';
+  const attrs = [];
+  if (row.to) { attrs.push(`data-to="${esc(row.to)}"`); }
+  if (row.toast) { attrs.push(`data-toast="${esc(row.toast)}"`); }
+  if (row.confirm) { attrs.push(`data-confirm='${esc(JSON.stringify(row.confirm))}'`); }
+  const a = attrs.join(' ');
+  switch (row.t) {
+    case 'account':
+      return `<div class="row acct ic" ${a} role="button" tabindex="0"><span class="av">${row.initials ? esc(row.initials) : ic('person', 28)}</span><span class="lbl"><b>${esc(row.name)}</b><span class="sub">${esc(row.sub)}</span></span>${row.noChev ? '' : chev}</div>`;
+    case 'host': {
+      const h = row.h;
+      const dot = `<span class="dot ${h.tone === 'ok' ? '' : h.tone}"></span>`;
+      return `<div class="row ic" ${a} role="button" tabindex="0"><span class="hicon">${ic(h.icon, 18)}</span><span class="lbl">${esc(h.name)}<span class="sub">${dot}${esc(h.sub)}</span></span>${chev}</div>`;
+    }
+    case 'nav':
+      return `<div class="row${row.icon ? ' ic' : ''}" ${a} role="button" tabindex="0">${lead}<span class="lbl">${esc(row.label)}</span>${row.value ? `<span class="val">${esc(row.value)}</span>` : ''}${chev}</div>`;
+    case 'toggle': {
+      const on = toggleState(row.key, row.on);
+      return `<div class="row" data-toggle="${esc(row.key)}" data-default="${row.on ? 1 : 0}" role="switch" aria-checked="${on}" tabindex="0" style="cursor:pointer"><span class="lbl">${esc(row.label)}${row.sub ? `<span class="sub">${esc(row.sub)}</span>` : ''}</span><span class="sw${on ? ' on' : ''}"></span></div>`;
+    }
+    case 'check': {
+      const on = checkState(row);
+      return `<div class="row" data-check="${esc(row.group)}" data-value="${esc(row.value || '')}" data-multi="${row.multi ? 1 : 0}" data-theme-row="${row.theme ? 1 : 0}" data-default="${row.on ? 1 : 0}" role="button" tabindex="0"><span class="lbl">${esc(row.label)}</span><span class="ck">${on ? ic('check', 20, 2.6) : ''}</span></div>`;
+    }
+    case 'action':
+      return `<div class="row act${row.icon ? ' ic' : ''}" ${a} role="button" tabindex="0">${lead}<span class="lbl">${esc(row.label)}</span></div>`;
+    case 'del':
+      return `<div class="row del" ${a} role="button" tabindex="0"><span class="lbl">${esc(row.label)}</span></div>`;
+    case 'info':
+      return `<div class="row"><span class="lbl">${esc(row.label)}</span><span class="val">${esc(row.value)}</span></div>`;
+    case 'status': {
+      const icon = row.tone === 'ok' ? '<span class="dot"></span>' : `<span style="color:${row.tone === 'err' ? 'var(--red-sym)' : 'var(--orange)'};display:inline-flex">${ic('excl', 16, 2.2)}</span>`;
+      let btn = '';
+      if (row.btn) {
+        const ba = row.btn.to ? `data-to="${esc(row.btn.to)}"` : `data-toast="${esc(row.btn.toast)}"`;
+        btn = `<button class="b b-${row.btn.kind} b-reg" ${ba}>${esc(row.btn.label)}</button>`;
+      }
+      return `<div class="statuscard"><div class="t">${icon}${esc(row.title)}</div>${row.sub ? `<div class="s">${esc(row.sub)}</div>` : ''}${btn ? `<div class="sbw">${btn}</div>` : ''}</div>`;
+    }
+    case 'usage':
+      return `<div class="usage"><svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="26" fill="none" stroke="var(--fill2)" stroke-width="7"/><circle cx="32" cy="32" r="26" fill="none" stroke="var(--accent)" stroke-width="7" stroke-linecap="round" stroke-dasharray="${0.42 * 163.4} 163.4" transform="rotate(-90 32 32)"/><text x="32" y="36" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor">42%</text></svg><div><b>5 小時</b><div style="color:var(--secondary);font-size:14px">已用 · 14:00 重設</div></div></div>`;
+    case 'empty': {
+      const p = row.primary; const tt = row.tertiary;
+      return `<div class="empty"><div class="ei">${ic(row.icon, 44, 1.5)}</div><div class="et">${esc(row.title)}</div><div class="em">${esc(row.msg)}</div>
+        <button class="b b-primary" ${p.to ? `data-to="${esc(p.to)}"` : ''}>${esc(p.label)}</button>
+        ${tt ? `<div><button class="b b-tertiary" data-toast="${esc(tt.toast)}">${esc(tt.label)}</button></div>` : ''}</div>`;
+    }
+    case 'field':
+      return `<div class="row field${row.full ? ' full' : ''}">${row.label ? `<span>${esc(row.label)}</span>` : ''}<input value="${esc(row.value)}" placeholder="${row.label === '配對碼' ? '6 位數' : ''}" aria-label="${esc(row.label || '名稱')}"></div>`;
+    case 'button':
+      return `<div style="padding:4px 0"><button class="b b-${row.kind} full" ${row.to ? `data-to="${esc(row.to)}"` : ''} ${row.toast ? `data-toast="${esc(row.toast)}"` : ''} ${row.root ? 'data-root="1"' : ''}>${esc(row.label)}</button></div>`;
+    case 'opt':
+      return `<button class="opt" data-to="${esc(row.to)}"><span class="oi">${ic(row.icon, 18)}</span><span class="lbl">${esc(row.label)}${row.sub ? `<span class="sub">${esc(row.sub)}</span>` : ''}</span>${ic('chev', 16, 2.4)}</button>`;
+    case 'hero':
+      return `<div class="guide-hero"><div class="gi">${ic(row.icon, 40, 1.6)}</div><h4>${esc(row.text)}</h4></div>`;
+    case 'cmd':
+      return `<div class="cmdwrap"><div class="cmd">${esc(row.text)}</div><div style="display:flex;gap:8px"><button class="b b-utility" data-toast="已拷貝">${ic('copy', 15)}拷貝</button><button class="b b-utility" data-toast="系統分享選單">${ic('share', 15)}分享到主機</button></div></div>`;
+    case 'dis': {
+      const open = !!ia.open[row.key];
+      const inner = open ? row.rows.map(r => renderRow(r, ctx)).join('') : '';
+      return `<div class="row" data-dis="${esc(row.key)}" role="button" tabindex="0" aria-expanded="${open}"><span class="lbl">${esc(row.label)}</span>${row.value ? `<span class="val">${esc(row.value)}</span>` : ''}<span class="chev" style="transform:rotate(${open ? 90 : 0}deg);transition:transform .2s;color:var(--accent);opacity:1">${ic('chev', 16, 2.4)}</span></div>${inner}`;
+    }
+    case 'term':
+      return `<div class="term">ray@studio-mac ~ %<br>ray@studio-mac ~ % ls<br>projects  notes  bin<br>ray@studio-mac ~ % ▍</div>`;
+    case 'qr':
+      return `<div class="qr" role="img" aria-label="QR code"></div>`;
+    default:
+      return '';
+  }
+}
+
+function renderSections(def) {
+  return def.sections.map(sec => {
+    const rows = sec.rows.map(r => renderRow(r)).join('');
+    return `<div class="sec">${sec.header ? `<div class="sh">${esc(sec.header)}</div>` : ''}${rows ? `<div class="grp${sec.clear ? ' clear' : ''}">${rows}</div>` : ''}${sec.footer ? `<div class="sf">${esc(sec.footer)}</div>` : ''}</div>`;
+  }).join('');
+}
+
+function iaRender() {
+  if (!ia.stack.length) { ia.stack = [SCHEME[ia.scheme].root]; }
+  const id = ia.stack[ia.stack.length - 1];
+  const def = resolve(id, ia);
+  const prev = ia.stack.length > 1 ? resolve(ia.stack[ia.stack.length - 2], ia) : null;
+  const backBtn = prev && !def.noBack ? `<button class="gbtn" data-back="1" aria-label="返回 ${esc(prev.title)}">${ic('back', 20, 2.4)}<span>${esc(prev.title)}</span></button>` : '<span></span>';
+  let right = '<span></span>';
+  if (def.confirm) { right = `<button class="gbtn icon prom" data-save="1" aria-label="${esc(def.confirm)}">${ic('check', 20, 2.6)}</button>`; }
+  else if (def.plus) { right = `<button class="gbtn icon" data-to="add1" aria-label="新增主機">${ic('plus', 20, 2.2)}</button>`; }
+  const navTitle = def.large ? '' : `<div class="title">${esc(def.title)}${def.subtitle ? `<small>${esc(def.subtitle)}</small>` : ''}</div>`;
+  const tabs = [['chat', '聊天'], ['folder', '檔案'], ['chart', '流量'], ['gear', '設定']];
+  const tabbar = `<nav class="tabbar${def.hideTab ? ' hidden' : ''}">${tabs.map(([icn, name]) => `<button class="tab${(ia.tabOther ? ia.tabOther === name : name === '設定') ? ' sel' : ''}" data-tab="${name}">${ic(icn, 22)}<span>${name}</span></button>`).join('')}</nav>`;
+  let body;
+  if (ia.tabOther) {
+    body = `<div class="screen"><div class="placeholder">${ic('info', 36, 1.5)}<p><b>${esc(ia.tabOther)}</b> 分頁不在這個原型範圍。<br>回到「設定」時，原本的路徑還在（tab 保留各自的導覽狀態）。</p></div></div>`;
+  } else {
+    body = `<div class="screen ${ia.anim}"><div class="scroller${def.hideTab ? ' notab' : ''}">${def.large ? `<div class="bigtitle">${esc(def.title)}</div>` : ''}${renderSections(def)}</div>
+      <div class="navbar">${backBtn}${navTitle}${right}</div></div>`;
+  }
+  let overlay = '';
+  if (ia.overlay) {
+    const c = ia.overlay;
+    overlay = `<div class="overlay" data-dismiss="1"><div class="sheetbox"><div class="grp"><div class="stitle"><b>${esc(c.title)}</b>${esc(c.msg || '')}</div><button class="sbtn red" data-confirm-ok="1">${esc(c.btn)}</button></div><div class="grp cancel"><button class="sbtn cancel" data-dismiss="1">取消</button></div></div></div>`;
+  }
+  phone.innerHTML = `<div class="status"><span>9:41</span><span>●●● 100%</span></div>${body}${tabbar}${overlay}${ia.toast ? `<div class="toast">${esc(ia.toast)}</div>` : ''}<div class="homeind"></div>`;
+  ia.anim = '';
+  // 外框說明
+  const sc = SCHEME[ia.scheme];
+  document.getElementById('ia-title').innerHTML = esc(sc.title) + (sc.rec ? '<span class="rec">推薦</span>' : '');
+  const titles = ia.stack.map(s => resolve(s, ia).title);
+  document.getElementById('ia-crumb').innerHTML = `${titles.map(esc).join(' › ')}（<b>第 ${ia.stack.length} 層</b>）`;
+  document.getElementById('ia-notes').innerHTML = `<div class="tree">${esc(sc.tree)}</div><p class="label-pro">優點</p><ul class="pros">${sc.pros.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p class="label-con">缺點</p><ul class="cons">${sc.cons.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+}
+
+phone.addEventListener('click', e => {
+  const t = e.target.closest('[data-back],[data-to],[data-toast],[data-confirm],[data-toggle],[data-check],[data-dis],[data-tab],[data-save],[data-dismiss],[data-confirm-ok],[data-root]');
+  if (!t || (t.tagName === 'INPUT')) { return; }
+  if (t.dataset.confirmOk) {
+    const c = ia.overlay; ia.overlay = null;
+    if (c && c.after === 'pop') { iaPop(); iaToast('已移除（原型）'); } else { iaToast('已完成（原型）'); }
+    return;
+  }
+  if (t.dataset.dismiss !== undefined && (e.target === t || t.classList.contains('cancel'))) { ia.overlay = null; iaRender(); return; }
+  if (t.dataset.tab) { ia.tabOther = t.dataset.tab === '設定' ? null : t.dataset.tab; iaRender(); return; }
+  if (t.dataset.back) { iaPop(); return; }
+  if (t.dataset.save) { iaPop(); iaToast('已儲存'); return; }
+  if (t.dataset.root) { ia.stack = [ia.stack[0]]; ia.anim = 'pop-in'; iaRender(); iaToast('已加入主機（原型）'); return; }
+  if (t.dataset.to) { iaPush(t.dataset.to); return; }
+  if (t.dataset.toast) { iaToast(t.dataset.toast); return; }
+  if (t.dataset.confirm) { ia.overlay = JSON.parse(t.dataset.confirm); iaRender(); return; }
+  if (t.dataset.toggle) { const k = t.dataset.toggle; ia.toggles[k] = !toggleState(k, t.dataset.default === '1'); iaRender(); return; }
+  if (t.dataset.dis) { ia.open[t.dataset.dis] = !ia.open[t.dataset.dis]; iaRender(); return; }
+  if (t.dataset.check) {
+    const g = t.dataset.check;
+    if (t.dataset.themeRow === '1') { applyTheme(t.dataset.value); iaRender(); return; }
+    if (t.dataset.multi === '1') { ia.checks[g] = !(g in ia.checks ? ia.checks[g] : t.dataset.default === '1'); } else { ia.checks[g] = t.dataset.value; }
+    iaRender();
+  }
+});
+phone.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role="button"],[role="switch"]')) { e.preventDefault(); e.target.click(); } });
+
+document.querySelectorAll('[data-scheme]').forEach(b => b.addEventListener('click', () => {
+  ia.scheme = b.dataset.scheme;
+  document.querySelectorAll('[data-scheme]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  iaReset();
+}));
+document.getElementById('ia-empty').addEventListener('change', e => { ia.empty = e.target.checked; iaReset(); });
+document.getElementById('ia-reset').addEventListener('click', iaReset);
+
+/* ================= 主題切換(上層) ================= */
+document.querySelectorAll('[data-main]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-main]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  document.getElementById('panel-ia').classList.toggle('on', b.dataset.main === 'ia');
+  document.getElementById('panel-btn').classList.toggle('on', b.dataset.main === 'btn');
+}));
+
+/* ================= 按鈕方案 ================= */
+const SET = {
+  1: { title: '方案 1：系統填色分層', rec: true,
+    spec: [
+      ['主要', 'filledProminent、capsule、.large；獨立頁與底部列滿寬，狀態卡內內容寬；一頁最多一顆'],
+      ['次要', '.bordered capsule、灰底＋主要標籤色字，與主要同尺寸'],
+      ['第三', '無框文字（.borderless），主色'],
+      ['破壞性', '清單內：最後一區紅字列、置左；獨立畫面：灰底紅字；一律先確認'],
+      ['列內動作', '.listAction()：主要標籤色文字＋次要色圖示'],
+      ['小工具', '.bordered .small capsule、tint primary（拷貝、分享）'],
+      ['進行中', '按鈕內轉圈＋改字（「測試中…」），不另放停用鈕']
+    ],
+    pros: ['直接對應 HIG〈Buttons〉：prominent 給最可能的動作、其他用較不突出的樣式且同尺寸', '畫面上只有一塊主色，符合 ADR-0011 與 #638', '全部是系統樣式，按壓態、停用、大字級都由系統處理'],
+    cons: ['灰底次要鈕在深色模式下存在感較弱', '要把 23 處 filled 與 12 處 bordered 收進共用修飾'] },
+  2: { title: '方案 2：Liquid Glass',
+    spec: [
+      ['主要', '.glassProminent capsule .large'], ['次要', '.glass capsule 同尺寸'], ['第三', '無框文字'],
+      ['破壞性', '清單內紅字列；獨立畫面 .glass 紅字'], ['列內動作', '.listAction()'], ['小工具', '.glass .small']
+    ],
+    pros: ['跟 iOS 26／27 浮動控制同一個語言', '新增主機引導的玻璃面板本來就這樣，可沿用'],
+    cons: ['DESIGN.md「Liquid Glass」節規定內容層不用玻璃；清單與卡片上的玻璃鈕違反', '玻璃在淺色、白底卡片上對比與辨識度不穩定', 'HIG〈Buttons〉提醒按鈕字色不要跟內容層背景相近'] },
+  3: { title: '方案 3：清單列優先',
+    spec: [
+      ['主要', '只在底部 safeAreaBar 或右上 ✓；清單內沒有填色鈕（空狀態是唯一例外）'], ['次要', '動作列（.listAction()）'], ['第三', '無框文字'],
+      ['破壞性', '紅字列'], ['列內動作', '.listAction()'], ['小工具', '動作列「拷貝指令」']
+    ],
+    pros: ['最像 iOS「設定」App，畫面最安靜', '幾乎不用自己決定按鈕大小與形狀'],
+    cons: ['狀態卡的關鍵動作（輸入配對碼、再試一次）變成一般列，辨識度下降；HostEditorView 的註解記錄過「一般文字看不出是按鈕」', '表單的「測試連線」要移到底部列或工具列，與 ✓ 儲存搶位置'] }
+};
+
+function tagged(kind, label, html) { return `<div class="annot"><span class="tag t-${kind}">${label}</span>${html}</div>`; }
+function btn(set, kind, label, opts = {}) {
+  const full = opts.full ? ' full' : '';
+  const reg = opts.reg ? ' b-reg' : '';
+  if (kind === 'primary') { return `<button class="b b-primary${full}${reg}${opts.busy ? ' b-busy' : ''}">${esc(label)}</button>`; }
+  if (kind === 'secondary') { return `<button class="b b-secondary${full}${reg}${opts.red ? ' red' : ''}">${esc(label)}</button>`; }
+  if (kind === 'tertiary') { return `<button class="b b-tertiary">${esc(label)}</button>`; }
+  if (kind === 'utility') { return `<button class="b b-utility">${opts.icon ? ic(opts.icon, 15) : ''}${esc(label)}</button>`; }
+  return '';
+}
+function miniPhone(inner, opts = {}) {
+  return `<div class="phone mini static"><div class="status"><span>9:41</span><span>100%</span></div>
+    <div class="screen"><div class="scroller notab" style="padding-top:${opts.large ? 92 : 92}px">${opts.large ? `<div class="bigtitle">${esc(opts.title)}</div>` : ''}${inner}</div>
+    <div class="navbar">${opts.back ? `<button class="gbtn">${ic('back', 20, 2.4)}<span>${esc(opts.back)}</span></button>` : '<span></span>'}${opts.large ? '' : `<div class="title">${esc(opts.title)}</div>`}${opts.confirm ? `<button class="gbtn icon prom">${ic('check', 20, 2.6)}</button>` : '<span></span>'}</div></div>
+    ${opts.overlay || ''}<div class="homeind"></div></div>`;
+}
+function sec(rows, header, clear, footer) {
+  return `<div class="sec">${header ? `<div class="sh">${esc(header)}</div>` : ''}<div class="grp${clear ? ' clear' : ''}">${rows}</div>${footer ? `<div class="sf">${esc(footer)}</div>` : ''}</div>`;
+}
+const R = {
+  nav: (l, v) => `<div class="row"><span class="lbl">${esc(l)}</span>${v ? `<span class="val">${esc(v)}</span>` : ''}<span class="chev">${ic('chev', 16, 2.4)}</span></div>`,
+  act: (l, icon) => `<div class="row act${icon ? ' ic' : ''}">${icon ? `<span class="lead">${ic(icon)}</span>` : ''}<span class="lbl">${esc(l)}</span></div>`,
+  del: l => `<div class="row del"><span class="lbl">${esc(l)}</span></div>`,
+  info: (l, v) => `<div class="row"><span class="lbl">${esc(l)}</span><span class="val">${esc(v)}</span></div>`,
+  field: (l, v) => `<div class="row field"><span>${esc(l)}</span><input value="${esc(v)}" aria-label="${esc(l)}"></div>`,
+  chk: (l, on) => `<div class="row"><span class="lbl">${esc(l)}</span><span class="ck">${on ? ic('check', 20, 2.6) : ''}</span></div>`
+};
+
+function screenHost(set) {
+  const pairAction = set === 3
+    ? tagged('row', '列內動作', `<div class="row act" style="padding-left:32px"><span class="lbl" style="color:var(--accent)">輸入配對碼</span><span class="chev">${ic('chev', 16, 2.4)}</span></div>`)
+    : tagged('primary', '主要', `<div style="margin:10px 0 0 16px">${btn(set, 'primary', '輸入配對碼', { reg: true })}</div>`);
+  const retry = set === 3
+    ? tagged('row', '列內動作', `<div class="row act" style="padding-left:32px"><span class="lbl">再試一次</span></div>`)
+    : tagged('secondary', '次要', `<div style="margin:10px 0 0 16px">${btn(set, 'secondary', '再試一次', { reg: true })}</div>`);
+  const status1 = `<div class="statuscard"><div class="t"><span style="color:var(--orange);display:inline-flex">${ic('excl', 16, 2.2)}</span>這支裝置還沒配對</div><div class="s">輸入配對碼後才能用。</div>${set === 3 ? '' : pairAction}</div>${set === 3 ? pairAction : ''}`;
+  const status2 = `<div class="statuscard"><div class="t"><span style="color:var(--red-sym);display:inline-flex">${ic('excl', 16, 2.2)}</span>連不上這台主機</div><div class="s">連線逾時 · 上次 09:41</div>${set === 3 ? '' : retry}</div>${set === 3 ? retry : ''}`;
+  const cmd = set === 3
+    ? `<div class="cmdwrap"><div class="cmd" style="margin:0">curl -fsSL purrdr.app/install.sh | sh</div></div>${tagged('row', '列內動作', R.act('拷貝指令', 'copy'))}`
+    : `<div class="cmdwrap"><div class="cmd">curl -fsSL purrdr.app/install.sh | sh</div>${tagged('utility', '小工具', `<div style="display:flex;gap:8px">${btn(set, 'utility', '拷貝', { icon: 'copy' })}${btn(set, 'utility', '分享到主機', { icon: 'share' })}</div>`)}</div>`;
+  const inner = sec(status1) + sec(status2) +
+    sec(R.nav('通知', '開啟') + tagged('row', '列內動作', R.act('傳送測試通知', 'bell')), null) +
+    sec(cmd, '更新主機服務') +
+    sec(tagged('destructive', '破壞性', R.del('移除主機')));
+  return miniPhone(inner, { title: 'Windows PC', back: '設定' });
+}
+function screenEmpty(set) {
+  const inner = `<div class="sec"><div class="grp"><div class="empty"><div class="ei">${ic('desktop', 44, 1.5)}</div><div class="et">還沒有主機</div><div class="em">加入跑著 Agent 的主機，Agent 就會出現在聊天。</div>
+      ${tagged('primary', '主要', btn(set, 'primary', '新增主機', { reg: false }))}
+      <div style="margin-top:6px">${tagged('tertiary', '第三', btn(set, 'tertiary', '開啟 Demo 模式'))}</div></div></div></div>
+    <div class="sec"><div class="grp"><div class="empty" style="padding-top:18px"><div class="ei">${ic('folder', 36, 1.5)}</div><div class="et" style="font-size:17px">讀不到檔案</div><div class="em">主機沒有回應。</div>
+      ${set === 3 ? tagged('tertiary', '第三', btn(set, 'tertiary', '再試一次')) : tagged('secondary', '次要', btn(set, 'secondary', '再試一次', { reg: true }))}</div></div></div>`;
+  return miniPhone(inner, { title: '設定', large: true });
+}
+function screenDelete(set) {
+  const body = sec(R.info('年繳方案', '還會扣款') + R.info('到期日', '2027/3/1'), '你還有訂閱', false, '刪除會員不會取消 Apple 的訂閱，請先取消。') +
+    (set === 3
+      ? sec(tagged('row', '列內動作', R.act('管理訂閱', 'star'))) + sec(tagged('destructive', '破壞性', R.del('繼續刪除會員')))
+      : `<div class="sec">${tagged('secondary', '次要', btn(set, 'secondary', '管理訂閱', { full: true }))}<div style="height:12px"></div>${tagged('destructive', '破壞性（獨立畫面）', btn(set, 'secondary', '繼續刪除會員', { full: true, red: true }))}</div>`);
+  const overlay = `<div class="overlay"><div class="sheetbox"><div class="grp"><div class="stitle"><b>要刪除會員嗎？</b>會刪除會員資料、推播配對與同步資料。</div>${tagged('destructive', '破壞性（確認）', '<button class="sbtn red">刪除會員</button>')}</div><div class="grp cancel"><button class="sbtn cancel">取消</button></div></div></div>`;
+  return miniPhone(body, { title: '刪除會員', back: '帳號', overlay });
+}
+function screenForm(set) {
+  const test = set === 3
+    ? tagged('row', '列內動作', `<div class="row act"><span class="lbl" style="color:var(--accent)">測試連線</span></div>`)
+    : tagged('primary', '主要', btn(set, 'primary', '測試連線', { full: true }));
+  const busy = set === 3
+    ? `<div class="row act"><span class="lbl" style="color:var(--secondary)">測試中…</span><span class="b-busy" style="display:inline-flex"></span></div>`
+    : btn(set, 'primary', '測試中…', { full: true, busy: true });
+  const inner = sec(R.chk('Tailscale SSH', true) + R.chk('SSH') + R.chk('HTTPS'), '連線方式') +
+    sec(R.field('位址', 'studio-mac') + R.field('帳號', 'ray')) +
+    (set === 3 ? sec(test) + sec(busy, '進行中', false) : `<div class="sec">${test}<div class="sf" style="padding:10px 0 6px">進行中：</div>${busy}</div>`);
+  return miniPhone(inner, { title: '連線設定', back: 'Studio Mac', confirm: true });
+}
+
+function renderButtons(setId) {
+  const set = Number(setId);
+  const box = document.getElementById('btn-screens');
+  box.className = 'btn-screens set-' + set;
+  box.innerHTML = [
+    [screenHost(set), '主機詳細頁：狀態卡動作、列內動作、拷貝、移除'],
+    [screenEmpty(set), '空狀態：建立（主要）與重試（次要）'],
+    [screenDelete(set), '確認刪除：獨立畫面＋確認選單'],
+    [screenForm(set), '表單送出：右上 ✓ 儲存＋頁內「測試連線」']
+  ].map(([html, cap]) => `<figure>${html}<figcaption>${esc(cap)}</figcaption></figure>`).join('');
+  const s = SET[set];
+  document.getElementById('btn-title').innerHTML = esc(s.title) + (s.rec ? '<span class="rec">推薦</span>' : '');
+  document.getElementById('btn-notes').innerHTML = `<div class="spec-wrap"><table class="spec"><tbody>${s.spec.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table></div>
+    <p class="label-pro">優點</p><ul class="pros">${s.pros.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p class="label-con">缺點</p><ul class="cons">${s.cons.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+    <p class="muted" style="font-size:13px">HIG〈Buttons〉：「Keep the number of prominent buttons to one or two per view」「Use style — not size — to visually distinguish the preferred choice」「a primary button uses an app’s accent color, whereas a destructive button uses the system red color」。</p>`;
+}
+document.querySelectorAll('[data-set]').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-set]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  renderButtons(b.dataset.set);
+}));
+
+iaReset();
+renderButtons(1);
+</script>
+</body>
+</html>

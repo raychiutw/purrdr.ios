@@ -3,6 +3,9 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrHTTPS
 import PurrdrSSH
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// 一台主機的畫面 model 工廠(#564):畫面 model 作用在哪台主機,就向那台主機的成員要。
 /// 清單或全 app 共用的狀態經 `environment` 取得。
@@ -14,12 +17,16 @@ extension HostMember {
 
     /// 這個 Pane 的終端機 model(標題)。
     package func terminal(paneID: String, title: String) -> PaneTerminalModel {
-        PaneTerminalModel(client: terminals, paneID: paneID, title: title)
+        PaneTerminalModel(
+            client: terminals, paneID: paneID, title: title, fontSizeStore: UserDefaultsTerminalFontSizeStore(),
+            calloutFontSize: TerminalFontSize.calloutPoints)
     }
 
     /// 這台主機的登入 Shell(標題是主機名稱;Demo 主機是回顯的 shell)。
     package func loginShell() -> LoginShellModel {
-        LoginShellModel(channel: channel, title: environment.roster.name(of: host))
+        LoginShellModel(
+            channel: channel, title: environment.roster.name(of: host), fontSizeStore: UserDefaultsTerminalFontSizeStore(),
+            calloutFontSize: TerminalFontSize.calloutPoints)
     }
 
     /// 這台主機的檔案瀏覽(從家目錄開始);壓得小的檔案以 gzip 傳輸。
@@ -175,5 +182,16 @@ extension HostMember {
     func detectAgents() async throws -> Set<AgentID> {
         guard let detector = capabilities.agentDetector.value else { throw HostAgentDetectionError.unavailable }
         return try await detector.installedAgents()
+    }
+}
+
+extension TerminalFontSize {
+    /// `callout` text style 在目前 Dynamic Type 下的點數(比聊天內文小一級):終端機沒有偏好時的預設字級。
+    static func calloutPoints() -> Double {
+        #if canImport(UIKit)
+        Double(UIFont.preferredFont(forTextStyle: .callout).pointSize)
+        #else
+        TerminalFontSize.default
+        #endif
     }
 }
