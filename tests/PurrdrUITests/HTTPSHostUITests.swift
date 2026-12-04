@@ -96,6 +96,11 @@ final class HTTPSHostUITests: XCTestCase {
             XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 5), "主機詳細頁沒有連線狀態")
             XCTAssertFalse(app.buttons["hosts.tool.loginShell"].exists, "HTTPS 主機沒有登入 Shell")
 
+            let service = app.element("hosts.hostService")
+            XCTAssertTrue(app.scrollIntoView(service, timeout: 10), "主機頁沒有主機服務")
+            service.tap()
+            XCTAssertTrue(app.element("hosts.hostService.page").waitUntilExists(timeout: 5), "沒有開出主機服務頁")
+
             let updates = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "hosts.update."))
             _ = updates.firstMatch.waitUntilExists(timeout: 10)
             XCTAssertTrue(app.scrollIntoView(updates.firstMatch, timeout: 5), "主機 tab 沒有更新提示")
@@ -110,7 +115,7 @@ final class HTTPSHostUITests: XCTestCase {
             XCTAssertTrue(dismiss.waitUntilExists(timeout: 5))
             dismiss.tap()
 
-            XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 5), "沒有回到主機詳細頁")
+            XCTAssertTrue(app.element("hosts.hostService.page").waitUntilExists(timeout: 5), "沒有回到主機服務頁")
             XCTAssertTrue(UITestWait.until(timeout: 5) { updates.count == before - 1 }, "關閉後那台仍有更新提示(\(before) → \(updates.count))")
         }
     }

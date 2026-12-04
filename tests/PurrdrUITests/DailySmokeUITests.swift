@@ -510,11 +510,12 @@ final class DailySmokeUITests: XCTestCase {
             // Demo 主機偵測得到 Antigravity,所以選擇裡還有 Claude Code 與它;關掉的 Codex 不在選擇裡。
             XCTAssertTrue(app.buttons["Codex"].waitUntilGone(timeout: 5), "關掉 Codex 後 Agent 選擇還列著它")
         }
-        step("主機首頁(#742):進階展開、連線設定是第 2 階、移除主機只有最底一個入口") {
-            let advanced = app.element("hosts.advanced")
-            XCTAssertTrue(app.scrollIntoView(advanced, search: .down, limit: 12, timeout: 5), "首頁沒有進階")
-            advanced.tap()
-            XCTAssertTrue(app.scrollIntoView(app.buttons["hostEditor.icon.board"], search: .down, limit: 8, timeout: 5), "進階展開後沒有圖示")
+        step("主機頁(#855):外觀是子頁、連線設定是第 2 階、移除主機只有最底一個入口") {
+            let appearance = app.element("hosts.appearance")
+            XCTAssertTrue(app.scrollIntoView(appearance, search: .down, limit: 12, timeout: 5), "主機頁沒有外觀")
+            appearance.tap()
+            XCTAssertTrue(app.scrollIntoView(app.buttons["hostEditor.icon.board"], search: .down, limit: 8, timeout: 5), "外觀頁沒有圖示")
+            back(app)
             let connection = app.buttons["hosts.connection"]
             XCTAssertTrue(app.scrollIntoView(connection, search: .up, limit: 8, timeout: 5), "首頁沒有連線設定")
             connection.tap()

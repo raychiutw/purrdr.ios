@@ -5,7 +5,7 @@ import SwiftUI
 
 /// 設定 tab 的單台主機詳細頁(#392、#742、#851):一頁長 List,區塊由上到下依常用度
 /// (連線狀態、用量、主機通知、Agent、工具、主機服務、主機、主機同步、移除主機)。順序與出現與否由 `HostHomeLayout` 決定。
-/// 拆成短分類頁與解除層數上限由後續票處理。
+/// 主機服務、名稱、外觀、進階都是子頁(#855),沒有展開列。
 struct HostOverviewView: View {
     let hosts: HostsModel
     let overview: HostOverview
@@ -101,14 +101,14 @@ struct HostOverviewView: View {
         case .tools:
             toolsSection
         case .hostService:
-            if let hostID, let models = statusCache.models(for: hostID, hosts: hosts) {
-                hostService(hostID, models)
+            if let hostID, let service = statusCache.models(for: hostID, hosts: hosts)?.hostService {
+                HostServiceRow(hostID: hostID, model: service)
             }
         case .host:
             if let hostID {
                 HostIdentitySection(
-                    hosts: hosts, hostID: hostID, overview: overview, settings: hosts.member(for: .host(hostID)).settings(),
-                    isReadOnly: isReadOnly, openConnectionSettings: { openRoute(.connectionSettings(hostID)) })
+                    overview: overview, hostID: hostID,
+                    showsAdvanced: HostHomeLayout.showsAdvanced(overview, settings: hosts.member(for: .host(hostID)).settings()))
             }
         case .sync:
             if let hostSync, let plus {
@@ -155,43 +155,13 @@ struct HostOverviewView: View {
         }
     }
 
-    // MARK: - 主機服務(已配對的 HTTPS 主機):版本、更新、已配對裝置都在這一區
-
-    @ViewBuilder
-    private func hostService(_ id: UUID, _ models: HostStatusModels) -> some View {
-        if let service = models.hostService {
-            HostServiceSection(model: service) {
-                // 有新版時:說明怎麼在主機上更新(#198;太舊不能從 app 管理的主機只有這個入口,能管理的也可以照指令自己更新)。
-                if let row = hosts.rows.first(where: { $0.id == id }), row.hostServiceUpdate != nil, row.hostServiceUpdateCommands != nil {
-                    NavigationLink(value: SettingsRoute.hostServiceUpdate(id)) {
-                        Label("How to Update the Host Service", systemImage: "arrow.up.circle")
-                    }
-                    .accessibilityIdentifier("hosts.update.\(id.uuidString)")
-                }
-                // 沒裝、太舊或連不上時(不再退回舊腳本):同一個檢查、同意、安裝流程(#778)。
-                if HostHomeLayout.offersHostServiceInstall(
-                    content: service.content,
-                    hasInstaller: hosts.hosts.first(where: { $0.id == id }).flatMap({ hosts.hostServiceInstaller(for: $0) }) != nil)
-                {
-                    NavigationLink(value: SettingsRoute.hostServiceInstall(id)) {
-                        Label("Install or Update the Host Service", systemImage: "arrow.down.circle")
-                    }
-                    .accessibilityIdentifier("hosts.install.\(id.uuidString)")
-                }
-                if let devices = models.pairedDevices {
-                    PairedDevicesDisclosure(model: devices)
-                }
-            }
-        }
-    }
-
     // MARK: - 移除主機
 
     private func removeSection(_ hostID: UUID) -> some View {
         Section {
             Button("Remove Host", role: .destructive) { flow.requestDeletion(of: hostID, name: overview.name) }
                 .destructiveListAction()
-                .frame(maxWidth: .infinity)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("hosts.delete")
                 .confirmationDialog(
                     Text("Remove “\(flow.pendingDeletion?.name ?? "")” from This Device?"),
@@ -215,24 +185,6 @@ struct HostOverviewView: View {
 
     private func pair() {
         if let hostID { openRoute(.pairGuide(hostID)) }
-    }
-}
-
-/// 「已配對裝置」展開列(主機服務區裡,#291、#742):展開才列出裝置,標題帶台數。
-struct PairedDevicesDisclosure: View {
-    let model: PairedDevicesModel
-    @State private var isExpanded = false
-
-    var body: some View {
-        DisclosureGroup(isExpanded: $isExpanded) {
-            PairedDevicesRows(model: model)
-        } label: {
-            LabeledContent("Paired Devices") {
-                if case .loaded(let records) = model.state { Text("\(records.count)") }
-            }
-            .accessibilityIdentifier("hosts.pairedDevices")
-        }
-        .task { await model.load() }
     }
 }
 

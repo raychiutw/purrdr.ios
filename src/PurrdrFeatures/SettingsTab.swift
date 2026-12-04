@@ -181,6 +181,35 @@ struct SettingsTab: View {
                         isReadOnly: hosts.overview(for: selection)?.status == .readOnly)
                         .navigationTitle(Text(verbatim: model.row(for: agent)?.name ?? agent.canonicalName))
                 }
+            case .hostService(let id):
+                if let models = statusCache.models(for: id, hosts: hosts) {
+                    HostServicePage(hosts: hosts, hostID: id, models: models)
+                        .navigationTitle("Host Service")
+                }
+            case .pairedDevices(let id):
+                if let devices = statusCache.models(for: id, hosts: hosts)?.pairedDevices {
+                    PairedDevicesPage(model: devices)
+                        .navigationTitle("Paired Devices")
+                }
+            case .hostName(let id):
+                if let overview = hosts.overview(for: .host(id)) {
+                    HostNamePage(hosts: hosts, hostID: id, name: overview.name) { flow.path.removeLast() }
+                        .navigationTitle("Name")
+                }
+            case .appearance(let id):
+                if let overview = hosts.overview(for: .host(id)) {
+                    let settings = hosts.member(for: .host(id)).settings()
+                    HostAppearancePage(
+                        hosts: hosts, hostID: id, settings: settings,
+                        canChangeHostSettings: HostHomeLayout.showsAdvanced(overview, settings: settings),
+                        isReadOnly: overview.status == .readOnly)
+                        .navigationTitle("Appearance")
+                }
+            case .advanced(let id):
+                if let overview = hosts.overview(for: .host(id)) {
+                    HostAdvancedPage(settings: hosts.member(for: .host(id)).settings(), isReadOnly: overview.status == .readOnly)
+                        .navigationTitle("Advanced")
+                }
             case .importFailed:
                 ContentUnavailableView(
                     "Can’t Add This Host", systemImage: "qrcode",
