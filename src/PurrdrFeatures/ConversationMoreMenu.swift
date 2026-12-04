@@ -59,7 +59,7 @@ private struct ConversationMoreMenuItems: View, Equatable {
         if let subtitle = entry.subtitle {
             Text(verbatim: subtitle)
         }
-        Image(systemName: entry.item.symbol)
+        Image(symbolName: entry.item.symbol)
     }
 }
 
@@ -86,7 +86,7 @@ extension ConversationMoreMenuPlan.Item {
         case .sendWhenDone: "hourglass"
         case .todos: "checklist"
         case .backgroundAgents: "person.2"
-        case .terminal: "apple.terminal"
+        case .terminal: TerminalSymbol.name
         case .gitChanges: "arrow.triangle.branch"
         case .layout: "rectangle.split.2x2"
         }

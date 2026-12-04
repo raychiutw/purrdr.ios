@@ -57,7 +57,7 @@ public enum HostIcon: String, CaseIterable, Codable, Sendable {
         case .console: "gamecontroller"
         case .home: "house"
         case .cloud: "cloud"
-        case .terminal: "apple.terminal"
+        case .terminal: TerminalSymbol.name
         case .noIcon: nil
         }
     }

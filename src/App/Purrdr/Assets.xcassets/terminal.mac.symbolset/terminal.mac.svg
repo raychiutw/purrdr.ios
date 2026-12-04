@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--Generator: custom, SF Symbols template v5.0-->
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="3300" height="2200">
+ <g id="Notes">
+  <rect height="2200" id="artboard" style="fill:white;opacity:1" width="3300" x="0" y="0"/>
+  <text style="stroke:none;fill:black;font-family:sans-serif;font-size:13;font-weight:bold;" transform="matrix(1 0 0 1 263 322)">terminal.mac</text>
+ </g>
+ <g id="Guides">
+  <g id="H-reference" style="fill:#27AAE1;stroke:none;" transform="matrix(1 0 0 1 339 696)">
+   <path d="M0.993654 0L3.63775 0L29.3281-67.1323L30.0303-67.1323L30.0303-70.459L28.1982-70.459L0.993654 0ZM11.6885-24.4799L46.9815-24.4799L46.2793-26.7285L12.4043-26.7285ZM55.6709 0L58.3149 0L30.0303-70.459L29.4756-70.459L29.4756-67.1323Z"/>
+  </g>
+  <line id="Baseline-S" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="696" y2="696"/>
+  <line id="Capline-S" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="625.541" y2="625.541"/>
+ </g>
+ <g id="Symbols">
+   <g id="Ultralight-S" transform="matrix(1 0 0 1 0 0)">
+    <path class="multicolor-0:tintColor hierarchical-0:primary monochrome-0:primary" fill-rule="evenodd" d="M564.000,624.000 L636.000,624.000 A12.000,12.000 0 0 1 648.000,636.000 L648.000,686.000 A12.000,12.000 0 0 1 636.000,698.000 L564.000,698.000 A12.000,12.000 0 0 1 552.000,686.000 L552.000,636.000 A12.000,12.000 0 0 1 564.000,624.000 Z M564.000,626.000 L636.000,626.000 A10.000,10.000 0 0 1 646.000,636.000 L646.000,686.000 A10.000,10.000 0 0 1 636.000,696.000 L564.000,696.000 A10.000,10.000 0 0 1 554.000,686.000 L554.000,636.000 A10.000,10.000 0 0 1 564.000,626.000 Z M553.500,637.000 L646.500,637.000 L646.500,639.000 L553.500,639.000 Z"/>
+    <path class="multicolor-1:tintColor hierarchical-1:secondary monochrome-1:primary" d="M572.324,657.237 L583.520,667.500 L572.324,677.763 L573.676,679.237 L586.480,667.500 L573.676,655.763 Z M592.000,676.500 L620.000,676.500 L620.000,678.500 L592.000,678.500 Z"/>
+   </g>
+   <g id="Regular-S" transform="matrix(1 0 0 1 0 0)">
+    <path class="multicolor-0:tintColor hierarchical-0:primary monochrome-0:primary" fill-rule="evenodd" d="M1464.000,624.000 L1536.000,624.000 A12.000,12.000 0 0 1 1548.000,636.000 L1548.000,686.000 A12.000,12.000 0 0 1 1536.000,698.000 L1464.000,698.000 A12.000,12.000 0 0 1 1452.000,686.000 L1452.000,636.000 A12.000,12.000 0 0 1 1464.000,624.000 Z M1464.000,629.000 L1536.000,629.000 A7.000,7.000 0 0 1 1543.000,636.000 L1543.000,686.000 A7.000,7.000 0 0 1 1536.000,693.000 L1464.000,693.000 A7.000,7.000 0 0 1 1457.000,686.000 L1457.000,636.000 A7.000,7.000 0 0 1 1464.000,629.000 Z M1456.500,640.000 L1543.500,640.000 L1543.500,645.000 L1456.500,645.000 Z"/>
+    <path class="multicolor-1:tintColor hierarchical-1:secondary monochrome-1:primary" d="M1471.311,659.843 L1481.300,669.000 L1471.311,678.157 L1474.689,681.843 L1488.700,669.000 L1474.689,656.157 Z M1492.000,675.000 L1520.000,675.000 L1520.000,680.000 L1492.000,680.000 Z"/>
+   </g>
+   <g id="Black-S" transform="matrix(1 0 0 1 0 0)">
+    <path class="multicolor-0:tintColor hierarchical-0:primary monochrome-0:primary" fill-rule="evenodd" d="M2364.000,624.000 L2436.000,624.000 A12.000,12.000 0 0 1 2448.000,636.000 L2448.000,686.000 A12.000,12.000 0 0 1 2436.000,698.000 L2364.000,698.000 A12.000,12.000 0 0 1 2352.000,686.000 L2352.000,636.000 A12.000,12.000 0 0 1 2364.000,624.000 Z M2364.000,632.000 L2436.000,632.000 A4.000,4.000 0 0 1 2440.000,636.000 L2440.000,686.000 A4.000,4.000 0 0 1 2436.000,690.000 L2364.000,690.000 A4.000,4.000 0 0 1 2360.000,686.000 L2360.000,636.000 A4.000,4.000 0 0 1 2364.000,632.000 Z M2359.500,642.000 L2440.500,642.000 L2440.500,650.000 L2359.500,650.000 Z"/>
+    <path class="multicolor-1:tintColor hierarchical-1:secondary monochrome-1:primary" d="M2370.297,661.949 L2379.080,670.000 L2370.297,678.051 L2375.703,683.949 L2390.920,670.000 L2375.703,656.051 Z M2392.000,673.000 L2420.000,673.000 L2420.000,681.000 L2392.000,681.000 Z"/>
+   </g>
+ </g>
+ <g id="Margins">
+   <line id="left-margin-Ultralight-S" x1="550" x2="550" y1="600" y2="720" style="fill:none;stroke:#00AEEF;stroke-width:0.5"/>
+   <line id="right-margin-Ultralight-S" x1="650" x2="650" y1="600" y2="720" style="fill:none;stroke:#00AEEF;stroke-width:0.5"/>
+   <line id="left-margin-Regular-S" x1="1450" x2="1450" y1="600" y2="720" style="fill:none;stroke:#00AEEF;stroke-width:0.5"/>
+   <line id="right-margin-Regular-S" x1="1550" x2="1550" y1="600" y2="720" style="fill:none;stroke:#00AEEF;stroke-width:0.5"/>
+   <line id="left-margin-Black-S" x1="2350" x2="2350" y1="600" y2="720" style="fill:none;stroke:#00AEEF;stroke-width:0.5"/>
+   <line id="right-margin-Black-S" x1="2450" x2="2450" y1="600" y2="720" style="fill:none;stroke:#00AEEF;stroke-width:0.5"/>
+ </g>
+</svg>

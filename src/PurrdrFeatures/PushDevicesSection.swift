@@ -244,7 +244,7 @@ private struct PushDeviceHostRow: View {
                 Text("Unnamed Host")
             }
         } icon: {
-            Image(systemName: host.icon?.symbol ?? "desktopcomputer")
+            Image(symbolName: host.icon?.symbol ?? "desktopcomputer")
                 .foregroundStyle(.tint)
         }
         .font(.subheadline)
