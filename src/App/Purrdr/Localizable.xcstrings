@@ -19125,6 +19125,28 @@
           }
         }
       }
+    },
+    "Open Shell" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟 Shell"
+          }
+        }
+      }
+    },
+    "What to Open" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要開什麼"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
