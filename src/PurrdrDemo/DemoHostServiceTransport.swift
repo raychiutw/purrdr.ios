@@ -362,7 +362,7 @@ actor DemoHostServiceSession: WebSocketSession {
         case .folderUploadChunk(let request):
             await receiveFolderUploadChunk(request)
         case .slashList(let request):
-            await serve(request.requestId) { .slashListResult(DemoSlashList.result(requestID: request.requestId)) }
+            await serve(request.requestId) { .slashListResult(DemoSlashList.result(requestID: request.requestId, paneID: request.paneId)) }
         case .pushStatus(let request):
             await serve(request.requestId) { await { let push = await Self.pushState(host, device: request.deviceId); return .pushStatusResult(.init(requestId: request.requestId, pluginInstalled: push.installed, paired: push.paired, otherDevices: push.others)) }() }
         case .pushInstall(let request):
@@ -429,6 +429,12 @@ actor DemoHostServiceSession: WebSocketSession {
         case .paneReportPresence(let request):
             // 純裝飾:Demo 沒有桌機側欄,收下即可。
             await serve(request.requestId) { .paneReportPresenceResult(.init(requestId: request.requestId)) }
+        case .authorizedKeyRestore(let request):
+            // Demo 沒有真的 authorized_keys:直接回已還原。
+            await serve(request.requestId) { .authorizedKeyRestoreResult(.init(requestId: request.requestId, restored: true)) }
+        case .deviceRevokeSelf(let request):
+            // Demo 沒有真的權杖:收下即可。
+            await serve(request.requestId) { .deviceRevokeSelfResult(.init(requestId: request.requestId, deviceId: "demo-device")) }
         default:
             replyUnsupported(requestID: Self.requestID(of: message))
         }
@@ -445,7 +451,7 @@ actor DemoHostServiceSession: WebSocketSession {
         HostServiceProtocol.Welcome(
             requestId: hello.requestId, protocolVersion: HostServiceProtocol.version, hostServiceVersion: hostServiceVersion,
             herdr: .init(version: "0.9.5", protocol: 22, capabilities: []), readOnly: false, homeDirectory: homeDirectory,
-            hostId: "demo-host", features: ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "you_should_know_actions", "agent_integration", "folder_upload", "pane_presence"])
+            hostId: "demo-host", features: ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "you_should_know_actions", "agent_integration", "folder_upload", "pane_presence", "slash_list_context", "authorized_key_restore", "device_revoke_self"])
     }
 
     /// 對 `DemoHost` 的 herdr 通道送一個請求，結果交給 `makeReply`;herdr 回錯誤時照實轉成協定錯誤。

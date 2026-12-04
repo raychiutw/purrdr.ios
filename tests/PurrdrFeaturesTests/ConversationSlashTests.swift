@@ -35,7 +35,7 @@ struct ConversationSlashTests {
             "wait-what", "writing-for-agents",
         ]
 
-        func catalog(cwd: String?, transcriptPath: String?) async -> SlashCatalog {
+        func catalog(cwd: String?, transcriptPath: String?, paneID: String?) async -> SlashCatalog {
             let builtIn = ClaudeBuiltinCommands.all.map { (source: SlashSource.builtIn, command: $0) }
             let plugin = Self.mattpocockDeclared.map {
                 (source: SlashSource.plugin("mattpocock-skills"), command: SlashCommand(name: "mattpocock-skills:" + $0, summary: $0))

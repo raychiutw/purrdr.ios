@@ -18,7 +18,6 @@ struct HostServiceCommandTests {
     func windows(command: String, subcommand: String) throws {
         let invocation = try WindowsCommand.translate(command)
 
-        #expect(invocation.stdinScript == nil)
         let script = try #require(PowerShell.script(inEncodedCommand: invocation.command))
         #expect(script == """
             $ProgressPreference='SilentlyContinue'

@@ -77,4 +77,10 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case folderUpload
     /// 在場回報 `pane.report_presence`(raychiutw/purrdr.host#174;以 `welcome.features` 的 `pane_presence` 判斷)。
     case panePresence
+    /// `slash.list` 帶 `pane_id` 多回專案層與 session 層的指令(raychiutw/purrdr.host#176;以 `welcome.features` 的 `slash_list_context` 判斷)。
+    case slashListContext
+    /// 還原舊版 app 加進 authorized_keys 的公鑰 `authorized_key.restore`(raychiutw/purrdr.host#177;以 `welcome.features` 的 `authorized_key_restore` 判斷)。
+    case authorizedKeyRestore
+    /// 裝置撤銷自己的權杖 `device.revoke_self`(raychiutw/purrdr.host#182;以 `welcome.features` 的 `device_revoke_self` 判斷)。
+    case deviceRevokeSelf
 }

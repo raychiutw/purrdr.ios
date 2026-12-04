@@ -20,7 +20,7 @@ struct AlertUsageTests {
         "WorkspaceActionsViews.swift": 2,  // 重新命名(輸入文字)、關閉失敗
         "CodexLauncherSection.swift": 1,  // Codex 啟動器同意
         "DemoModeViews.swift": 1,  // 開啟與結束 Demo 模式的確認(開啟會收起真實主機,#741)
-        "TopNavigationView.swift": 2,  // 結束 Demo 模式的確認(退出膠囊,#741)、同一台主機要不要合併(要使用者決定,#780)
+        "TopNavigationView.swift": 3,  // 結束 Demo 模式的確認(退出膠囊,#741)、同一台主機要不要合併(要使用者決定,#780)、刪除主機後公鑰還留在主機上(主機已刪,沒有頁面可放說明;附拷貝清除指令,#869)
     ]
 
     @Test("每個檔案的 alert 數量不超過登記的上限")
