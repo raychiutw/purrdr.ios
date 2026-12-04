@@ -34,7 +34,6 @@ final class HostMenuUITests: XCTestCase {
             ("Agent 列", app.element("hosts.agents")),
             ("登入 Shell", app.buttons["hosts.tool.loginShell"]),
             ("分享", app.buttons["hosts.share"]),
-            ("主機服務", app.element("hosts.hostService")),
             ("名稱", app.element("hosts.nameRow")),
             ("連線設定", app.buttons["hosts.connection"]),
             ("外觀", app.element("hosts.appearance")),
@@ -44,6 +43,8 @@ final class HostMenuUITests: XCTestCase {
         for gone in ["hosts.settings", "hosts.edit", "hosts.settings.page"] {
             XCTAssertFalse(app.element(gone).exists, "舊入口 \(gone) 還在")
         }
+        // 主機服務子頁的入口只給 HTTPS 主機(`HostOverview.showsHostService`);這台是 SSH 主機。
+        XCTAssertFalse(app.element("hosts.hostService").exists, "SSH 主機不該有主機服務列")
     }
 
     /// 通知與 Agent 的開關在首頁就能切換:開通知(先確認安裝)、展開種類、傳測試通知;關掉 Codex 後用量區不再列它。
@@ -143,7 +144,9 @@ final class HostMenuUITests: XCTestCase {
             XCTAssertFalse(app.buttons["hostEditor.icon.board"].exists, "連線設定不該有圖示")
             XCTAssertTrue(app.buttons["hostEditor.save"].exists, "連線設定右上是儲存")
             app.navigationBars.buttons.element(boundBy: 0).tap()
-            XCTAssertTrue(app.buttons["hosts.add"].waitUntilExists(timeout: 5) || app.element("hosts.status").waitUntilExists(timeout: 5), "沒有回到首頁")
+            // 回到主機頁:捲動位置停在連線設定那一列(最上面的連線狀態不在畫面上,lazy 清單查不到)。
+            XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilGone(timeout: 5), "沒有離開連線設定")
+            XCTAssertTrue(connection.waitUntilExists(timeout: 5), "沒有回到主機頁")
         }
 
         step("移除主機:只有最底一個入口,要先確認") {
