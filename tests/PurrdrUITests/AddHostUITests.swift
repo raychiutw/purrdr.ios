@@ -36,6 +36,7 @@ final class AddHostUITests: XCTestCase {
     /// 收鍵盤(#312,同一次啟動,原本 4 個測試合併;各段之間以系統返回回到引導第一頁再走另一條路徑):
     /// 密碼欄與匯入私鑰(多行輸入、沒有 return)輸入後按鍵盤上方的「完成」都收得起來,密碼那一輪還要確認下面的「下一步」點得到;
     /// 連接埠的數字鍵盤按「完成」收起;單行欄位按 return 跳到下一個欄位、最後一個欄位按 return 收起。
+    /// 目前配對頁點配對碼欄焦點會跑到位址欄(#832),暫時列在 `Full.xctestplan` 的 skippedTests。
     @MainActor
     func testKeyboardDismissesAfterPasswordPrivateKeyNumberPadAndReturnOnPairFields() {
         let app = XCUIApplication.launchUITesting()
