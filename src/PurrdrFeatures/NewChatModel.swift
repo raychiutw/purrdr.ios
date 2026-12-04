@@ -286,7 +286,7 @@ public final class NewChatModel {
     /// 選了續接(挑過去的對話,或接續最近一次)。
     public var isResuming: Bool {
         if startsShell { return false }
-        switch choice {
+        return switch choice {
         case .new: false
         case .resume, .continueLast: true
         }
