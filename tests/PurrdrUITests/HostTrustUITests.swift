@@ -10,7 +10,7 @@ final class HostTrustUITests: XCTestCase {
     @MainActor
     func testTrustPromptHasCloseAndConfirmAndWorks() throws {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost, .uiTestingHostKeyPrompt])
-        app.openHostsTab()
+        app.openHostDetail()
         app.overviewRow("hosts.connection").tap()
         XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilExists(timeout: 5))
 

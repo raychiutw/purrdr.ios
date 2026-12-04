@@ -1,23 +1,9 @@
 import Foundation
 import PurrdrCore
 
-/// 主機首頁的區塊(#742,方案 B「攤平首頁」):由上到下依常用度排列。
+/// 主機詳細頁的區塊(#742、#851):由上到下依常用度排列。
 enum HostHomeSection: Equatable {
     case status, usage, notifications, agents, tools, hostService, host, sync, remove
-}
-
-/// 主機 tab 從首頁算起的頁面(#742):最深 2 階。
-enum HostPageKind: CaseIterable {
-    case home, addGuide, connectionSettings, share, hostServiceUpdate, loginShell, importFailed, allUsage
-
-    /// 從主機 tab 首頁算起的階數(首頁 = 第 1 階):首頁以外的頁面都是從首頁推進去的第 2 階,不再往下。
-    /// 新增頁面要在這裡表態;低頻或進階的內容用首頁的展開(Disclosure),不開第 3 階。
-    var depth: Int {
-        switch self {
-        case .home: 1
-        case .addGuide, .connectionSettings, .share, .hostServiceUpdate, .loginShell, .importFailed, .allUsage: 2
-        }
-    }
 }
 
 /// 帳號層級的功能:沒登入帳號時,主機首頁在對應的列顯示「需要登入帳號」。

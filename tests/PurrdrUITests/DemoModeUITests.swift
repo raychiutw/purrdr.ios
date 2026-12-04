@@ -24,7 +24,7 @@ final class DemoModeUITests: XCTestCase {
         demo.tap()
 
         XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "進入 Demo 後聊天列表沒有範例")
-        for tab in [AppTab.chats, .files, .hosts, .traffic] {
+        for tab in [AppTab.chats, .files, .traffic, .settings] {
             app.openTab(tab)
             let capsule = app.demoExitCapsule
             XCTAssertTrue(capsule.waitUntilExists(timeout: 10), "\(tab.rawValue) 沒有結束膠囊")
@@ -47,7 +47,7 @@ final class DemoModeUITests: XCTestCase {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost, .selectDemo], contentSize: Self.xxxl)
         XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "Demo 模式中沒有範例對話")
         XCTAssertFalse(app.element("spaces.tab.\(Self.seededHost)/w1:t1").exists, "Demo 模式中真實主機的聊天不該出現")
-        app.openTab(.hosts)
+        app.openTab(.settings)
         XCTAssertFalse(app.buttons["hosts.edit"].exists, "Demo 模式中不該有真實主機的管理入口")
         XCTAssertTrue(app.demoExitCapsule.waitUntilExists(timeout: 10))
 

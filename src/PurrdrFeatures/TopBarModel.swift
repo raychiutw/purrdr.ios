@@ -28,15 +28,15 @@ extension TopLevelTab {
         switch self {
         case .chats: TopBarSpec(plus: .newChat, hasHostScope: true, hasSearch: true)
         case .files: TopBarSpec(plus: .upload, hasHostScope: true, hasSearch: true)
-        case .hosts: TopBarSpec(plus: .addHost, hasHostScope: true, hasSearch: false)
         case .traffic: TopBarSpec(plus: nil, hasHostScope: true, hasSearch: false)
+        case .settings: TopBarSpec(plus: .addHost, hasHostScope: false, hasSearch: false)
         }
     }
 }
 
 /// 帳號頭像掛在哪裡(#520、spec #517):頭像要在視窗右上角。
 /// 寬視窗的聊天 tab 是兩欄,右上角屬於最右邊那欄(對話欄)的工具列,列表頂列不放;窄視窗收成一疊,回到列表頂列右側(同 iPhone)。
-/// 檔案、主機、流量只有一欄,頂列本身跨滿視窗,寬窄都在頂列。
+/// 檔案、流量、設定只有一欄,頂列本身跨滿視窗,寬窄都在頂列。
 public enum AccountButtonPlacement: Equatable, Sendable {
     /// 共用頂列(`TopBarContent.account`)。
     case topBar

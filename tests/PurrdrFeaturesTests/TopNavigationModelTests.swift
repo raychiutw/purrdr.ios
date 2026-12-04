@@ -20,9 +20,36 @@ struct TopNavigationModelTests {
         #expect(model.tab == .files)
     }
 
-    @Test("頂層有 4 個 tab:聊天、檔案、主機、流量(設定併進帳號,#503),預設停在聊天")
+    @Test("深層連結 purrdr://settings/host/<id>:切到設定 tab,帶著要開的主機(#851)")
+    func settingsHostDeepLink() throws {
+        let model = TopNavigationModel()
+        model.tab = .files
+        model.sheet = .plus
+        let id = UUID()
+
+        let handled = model.open(try #require(URL(string: "purrdr://settings/host/\(id.uuidString)")))
+
+        #expect(handled)
+        #expect(model.tab == .settings)
+        #expect(model.pendingSettingsHost == id)
+        #expect(model.sheet == nil)
+    }
+
+    @Test("purrdr://settings/host/ 後面不是主機 id:不認得,不改畫面", arguments: ["purrdr://settings/host/not-a-uuid", "purrdr://settings/host", "purrdr://settings/other/x"])
+    func settingsHostDeepLinkRejectsBadID(link: String) throws {
+        let model = TopNavigationModel()
+        model.tab = .files
+
+        let handled = model.open(try #require(URL(string: link)))
+
+        #expect(!handled)
+        #expect(model.tab == .files)
+        #expect(model.pendingSettingsHost == nil)
+    }
+
+    @Test("頂層有 4 個 tab:聊天、檔案、流量、設定(#848),預設停在聊天")
     func fourTabsStartOnChats() {
-        #expect(TopLevelTab.allCases == [.chats, .files, .hosts, .traffic])
+        #expect(TopLevelTab.allCases == [.chats, .files, .traffic, .settings])
         #expect(TopNavigationModel().tab == .chats)
     }
 
@@ -53,11 +80,11 @@ struct TopNavigationModelTests {
         #expect(model.newChatPreselection == nil)
     }
 
-    @Test("新增主機…:切到主機 tab 並直接進新增主機引導")
+    @Test("新增主機…:切到設定 tab 並直接進新增主機引導")
     func addHostSelectsHostsTab() {
         let model = TopNavigationModel()
         model.openAddHost()
-        #expect(model.tab == .hosts)
+        #expect(model.tab == .settings)
         #expect(model.pendingAddHost)
     }
 
@@ -164,7 +191,7 @@ struct TopNavigationModelTests {
         #expect(model.selectedChat == ChatRoute(host: .demo, paneID: "w1:p1"))
     }
 
-    @Test("主機分享連結(掃 QR code 或點連結)選主機 tab,並帶著要匯入的連結")
+    @Test("主機分享連結(掃 QR code 或點連結)選設定 tab,並帶著要匯入的連結")
     func hostLinkOpensHostsForImport() throws {
         let model = TopNavigationModel()
         model.tab = .files
@@ -173,11 +200,11 @@ struct TopNavigationModelTests {
         let handled = model.open(link)
 
         #expect(handled)
-        #expect(model.tab == .hosts)
+        #expect(model.tab == .settings)
         #expect(model.pendingHostImport == link)
     }
 
-    @Test("點主機服務通知(#293):選主機 tab,帶著要開編輯頁的主機")
+    @Test("點主機服務通知(#293):選設定 tab,帶著要開編輯頁的主機")
     func hostServiceNotificationOpensHostEditor() {
         let model = TopNavigationModel()
         model.tab = .files
@@ -185,7 +212,7 @@ struct TopNavigationModelTests {
 
         model.openHostEditor(hostID)
 
-        #expect(model.tab == .hosts)
+        #expect(model.tab == .settings)
         #expect(model.pendingHostEditor == hostID)
     }
 
@@ -223,35 +250,35 @@ struct TopNavigationModelTests {
         #expect(model.pendingHostEditor == nil)
     }
 
-    @Test("點主機離線／已恢復通知(#707):切到主機 tab 並開那台主機的頁面")
+    @Test("點主機離線／已恢復通知(#707):切到設定 tab 並開那台主機的頁面")
     func hostPageNotification() {
         let model = TopNavigationModel()
         let id = UUID()
         model.sheet = .member
         model.openPushDestination(.hostPage(id))
-        #expect(model.tab == .hosts)
+        #expect(model.tab == .settings)
         #expect(model.pendingHostEditor == id)
         #expect(model.sheet == nil)
     }
 
-    @Test("點方案用量通知(#794):切到主機 tab 並開所有主機用量頁")
+    @Test("點方案用量通知(#794):切到設定 tab 並開所有主機用量頁")
     func planUsageNotificationOpensAllUsage() {
         let model = TopNavigationModel()
         model.tab = .files
         model.sheet = .member
         model.openPushDestination(.allUsage)
-        #expect(model.tab == .hosts)
+        #expect(model.tab == .settings)
         #expect(model.pendingAllUsage)
         #expect(model.pendingHostEditor == nil)
         #expect(model.sheet == nil)
     }
 
-    @Test("聊天面板的「所有主機用量」入口:切到主機 tab 並開用量頁")
+    @Test("聊天面板的「所有主機用量」入口:切到設定 tab 並開用量頁")
     func openAllUsageFromChat() {
         let model = TopNavigationModel()
         model.tab = .chats
         model.openAllUsage()
-        #expect(model.tab == .hosts)
+        #expect(model.tab == .settings)
         #expect(model.pendingAllUsage)
     }
 
@@ -260,7 +287,7 @@ struct TopNavigationModelTests {
         let model = TopNavigationModel()
         let id = UUID()
         model.openPushDestination(.hostEditor(id))
-        #expect(model.tab == .hosts)
+        #expect(model.tab == .settings)
         #expect(model.pendingHostEditor == id)
     }
 
@@ -270,12 +297,12 @@ struct TopNavigationModelTests {
     )
     func unknownLinkKeepsCurrentSheet(link: String) throws {
         let model = TopNavigationModel()
-        model.tab = .hosts
+        model.tab = .settings
 
         let handled = model.open(try #require(URL(string: link)))
 
         #expect(!handled)
-        #expect(model.tab == .hosts)
+        #expect(model.tab == .settings)
     }
 
     @Test("同一個聊天重複回報只計一次,離開後不留在「開著」(#641:列表堆疊重建會再觸發一次 initial)")

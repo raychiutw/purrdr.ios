@@ -51,12 +51,12 @@ struct HostMenuUsageTests {
         #expect(sections.contains(#""hosts.sync.signIn""#))
     }
 
-    @Test("主機首頁沒有往第 3 階推的連結:只推進 HostRoute 或單層的用量擷取頁")
+    @Test("主機首頁沒有往第 3 階推的連結:只推進 SettingsRoute 或單層的用量擷取頁")
     func homeHasNoDeepLinks() throws {
         let overview = try SourceScan.file("HostOverviewView.swift")
-        #expect(!overview.contains("HostRoute.notifications"))
-        #expect(!overview.contains("HostRoute.agents"))
-        #expect(!overview.contains("HostRoute.hostSettings"))
-        #expect(!overview.contains("HostRoute.pairedDevices"))
+        #expect(!overview.contains("SettingsRoute.notifications"))
+        #expect(!overview.contains("SettingsRoute.agents"))
+        #expect(!overview.contains("SettingsRoute.hostSettings"))
+        #expect(!overview.contains("SettingsRoute.pairedDevices"))
     }
 }

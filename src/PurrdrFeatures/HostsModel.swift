@@ -367,11 +367,25 @@ public final class HostsModel {
         return host.supportsLoginShell
     }
 
-    /// 主機 tab 的單台主機總頁(#392):選取中主機的狀態與各區塊要不要出現;沒有主機可看時是 `nil`。
-    public var overview: HostOverview? {
+    /// 選取中主機的總覽(沒有主機可看時是 `nil`)。
+    public var overview: HostOverview? { overview(for: selection) }
+
+    /// 設定根頁的主機清單(#851):Demo 模式只有範例主機,否則是已存的主機(依名稱排序)。
+    public var settingsHostSelections: [HostSelection] {
+        isDemoMode ? [.demo] : hosts.map { .host($0.id) }
+    }
+
+    /// 某台主機的總覽(#392、#851):狀態與各區塊要不要出現;主機不存在或沒有主機可看時是 `nil`。
+    /// 只讀取,不改選取中主機與目前主機(在設定瀏覽另一台主機用)。
+    public func overview(for selected: HostSelection) -> HostOverview? {
         if hasNoHostToShow { return nil }
-        let selected = selection
-        let configuration = selectedHost
+        let configuration: HostConfiguration?
+        if case .host(let hostID) = selected {
+            guard let found = hosts.first(where: { $0.id == hostID }) else { return nil }
+            configuration = found
+        } else {
+            configuration = nil
+        }
         let list = agentList.list(for: selected)
         let herdrVersion = list?.snapshot?.version
         let id = configuration?.id
@@ -419,11 +433,13 @@ public final class HostsModel {
         return parsed < .minimumSupported
     }
 
-    /// 讀選取中 HTTPS 主機的唯讀狀態與主機服務版本(主機 tab 出現時);連不上的略過。
-    public func refreshOverviewFacts() async {
-        // 主機 tab 出現時(列表多半已讀到快照),補上還沒設定過的主機的 Agent 設定(#477)。
+    /// 讀某台 HTTPS 主機(預設選取中主機)的唯讀狀態與主機服務版本(主機詳細頁出現時);連不上的略過。
+    public func refreshOverviewFacts(for target: HostSelection? = nil) async {
+        // 設定 tab 出現時(列表多半已讀到快照),補上還沒設定過的主機的 Agent 設定(#477)。
         for host in hosts where host.enabledAgents == nil { await initializeAgentSettings(for: host.id, isNewHost: false) }
-        guard let host = selectedHost, usesHostService(host), canConnect(host),
+        let targetHost: HostConfiguration?
+        if case .host(let targetID) = target ?? selection { targetHost = hosts.first { $0.id == targetID } } else { targetHost = nil }
+        guard let host = targetHost, usesHostService(host), canConnect(host),
             let connection = hostStatusConnection(for: host.id)
         else { return }
         if let readOnly = try? await connection.isReadOnlyDevice() {

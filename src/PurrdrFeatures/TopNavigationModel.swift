@@ -5,7 +5,7 @@ import PurrdrCore
 
 /// 一個視窗的導覽狀態(#37 故事 21、#31):Agent 列表之上以 sheet 開啟的畫面、兩欄的選取、鍵盤快捷鍵。
 ///
-/// 頂層是 4 個 tab(聊天、檔案、主機、流量,#376;設定併進帳號 sheet,#503);帳號、新增聊天、付費牆與歡迎頁是 sheet,一次只開一個。
+/// 頂層是 4 個 tab(聊天、檔案、流量、設定,#376、#848);帳號、付費牆與歡迎頁是 sheet,一次只開一個。
 /// iPad 多視窗時每個視窗各一份(由 `TopNavigationView` 持有);主機清單與選取中主機(`HostsModel`)是全 app 共用的。
 /// 聊天 tab 導覽堆疊的目的地(#641):整個堆疊只註冊這一個型別的 `navigationDestination(for:)`。
 package enum ChatsDestination: Hashable {
@@ -44,14 +44,16 @@ public final class TopNavigationModel {
     }
     /// 新增聊天要預先選好的位置(Spaces 的「在此新增聊天」,#537);新增聊天沒開著時為 `nil`。
     public var newChatPreselection: NewChatPreselection?
-    /// 等著匯入的主機分享連結(`purrdr://host?d=…`)或主機配對連結(`purrdr://pair?…`)。主機 tab 出現時帶入新增主機編輯器，之後清掉。
+    /// 等著匯入的主機分享連結(`purrdr://host?d=…`)或主機配對連結(`purrdr://pair?…`)。設定 tab 出現時帶入新增主機編輯器，之後清掉。
     public var pendingHostImport: URL?
-    /// 等著開編輯頁的主機(點了主機服務通知,#293)。主機 tab 出現時推入它的編輯器，之後清掉。
+    /// 等著開編輯頁的主機(點了主機服務通知,#293)。設定 tab 出現時推入它的編輯器，之後清掉。
     public var pendingHostEditor: UUID?
-    /// 要開所有主機用量頁(點了方案用量通知或聊天面板的入口);主機 tab 開啟後清掉。
+    /// 要開所有主機用量頁(點了方案用量通知或聊天面板的入口);設定 tab 開啟後清掉。
     public var pendingAllUsage = false
-    /// 等著開新增主機引導(Agent 列表沒有主機時的「新增主機」,#332)。主機 tab 出現時推入，之後清掉。
+    /// 等著開新增主機引導(Agent 列表沒有主機時的「新增主機」,#332)。設定 tab 出現時推入，之後清掉。
     public var pendingAddHost = false
+    /// 等著開詳細頁的主機(`purrdr://settings/host/<id>`,#851)。設定 tab 出現時推入，之後清掉。
+    public var pendingSettingsHost: UUID?
 
     /// 對話欄顯示的 Agent(主機 + pane id,#39)。iPhone 與窄視窗時是推入的對話。
     public var selectedChat: ChatRoute? {
@@ -245,29 +247,29 @@ public final class TopNavigationModel {
         isNewChatOpen = false
     }
 
-    /// 歡迎頁的「新增主機」:收起歡迎頁、選主機 tab 並直接進新增主機引導(#332:各入口都走引導)。
+    /// 歡迎頁的「新增主機」:收起歡迎頁、選設定 tab 並直接進新增主機引導(#332:各入口都走引導)。
     public func welcomeAddHost() {
         openAddHost()
     }
 
-    /// 主機選單的「新增主機…」、Agent 列表空狀態的「新增主機」:選主機 tab 並直接進新增主機引導。
+    /// 主機選單的「新增主機…」、Agent 列表空狀態的「新增主機」:選設定 tab 並直接進新增主機引導。
     public func openAddHost() {
         pendingAddHost = true
-        tab = .hosts
+        tab = .settings
         sheet = nil
     }
 
-    /// 點了主機服務通知：選主機 tab 並推入那台主機的編輯頁(主機服務區塊在那裡)。
+    /// 點了主機服務通知：選設定 tab 並推入那台主機的編輯頁(主機服務區塊在那裡)。
     public func openHostEditor(_ id: UUID) {
         pendingHostEditor = id
-        tab = .hosts
+        tab = .settings
         sheet = nil
     }
 
-    /// 開所有主機用量頁:切到主機 tab。
+    /// 開所有主機用量頁:切到設定 tab。
     public func openAllUsage() {
         pendingAllUsage = true
-        tab = .hosts
+        tab = .settings
         sheet = nil
     }
 
@@ -310,7 +312,7 @@ public final class TopNavigationModel {
         case .settings:
             // 設定併進帳號 sheet(#503)。
             sheet = .member
-        case .showChats, .showFiles, .showHosts, .showTraffic:
+        case .showChats, .showFiles, .showTraffic, .showSettingsTab:
             if let tab = command.tab { self.tab = tab }
         case .toggleConversationPanel: toggleConversationPanel()
         case .openInNewWindow:
@@ -335,8 +337,16 @@ public final class TopNavigationModel {
         guard url.scheme?.lowercased() == Self.urlScheme else { return false }
         switch url.host()?.lowercased() {
         case "settings":
-            // 設定併進帳號 sheet(#503):開帳號與設定,不換 tab。
-            sheet = .member
+            // `purrdr://settings/host/<id>`:切到設定 tab 開那台主機的詳細頁(#851)。
+            // `purrdr://settings` 仍開帳號與設定 sheet,不換 tab;帳號搬進設定 tab 後再改。
+            if url.pathComponents.count > 1 {
+                guard let hostID = Self.settingsHostID(in: url) else { return false }
+                pendingSettingsHost = hostID
+                sheet = nil
+                tab = .settings
+            } else {
+                sheet = .member
+            }
         case "chats":
             // 桌面小工具沒有 Agent 時的連結(#763):只開聊天列表。
             sheet = nil
@@ -368,23 +378,30 @@ public final class TopNavigationModel {
             openChat(ChatRoute(host: host, paneID: paneID))
         case "host", "pair":
             // 系統相機掃 QR code(主機分享連結，或主機配對指令的 `purrdr://pair?…`)或點連結都會走到這裡;
-            // 內容在主機 tab 裡解析與說明。
+            // 內容在設定 tab 裡解析與說明。
             pendingHostImport = url
             sheet = nil
-            tab = .hosts
+            tab = .settings
         default:
             return false
         }
         return true
     }
 
+    /// `purrdr://settings/host/<id>` 的主機 id;格式不符是 `nil`。
+    private static func settingsHostID(in url: URL) -> UUID? {
+        let components = url.pathComponents.filter { $0 != "/" }
+        guard components.count == 2, components[0] == "host" else { return nil }
+        return UUID(uuidString: components[1])
+    }
+
     /// app 註冊的 URL scheme(app 的 Info.plist `CFBundleURLTypes` 要一致)。
     public static let urlScheme = "purrdr"
 }
 
-/// 頂層 tab(#376、#503):聊天、檔案、主機、流量。
+/// 頂層 tab(#376、#848):聊天、檔案、流量、設定。
 public enum TopLevelTab: String, CaseIterable, Identifiable, Hashable, Sendable {
-    case chats, files, hosts, traffic
+    case chats, files, traffic, settings
 
     public var id: String { rawValue }
 

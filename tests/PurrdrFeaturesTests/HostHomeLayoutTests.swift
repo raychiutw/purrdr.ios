@@ -59,26 +59,6 @@ struct HostHomeLayoutTests {
         #expect(HostHomeLayout.sections(for: demo) == [.status, .usage, .tools])
     }
 
-    @Test("最深 2 階:首頁是第 1 階,所有子頁都是第 2 階")
-    func deepestPageIsSecondLevel() {
-        #expect(HostPageKind.home.depth == 1)
-        #expect(HostPageKind.allCases.map(\.depth).max() == 2)
-        for kind in HostPageKind.allCases where kind != .home {
-            #expect(kind.depth == 2, "\(kind) 不是第 2 階")
-        }
-    }
-
-    @Test("每個路由都對應一種頁面,連線設定是第 2 階")
-    func routesMapToPages() {
-        let id = UUID()
-        #expect(HostRoute.connectionSettings(id).page == .connectionSettings)
-        #expect(HostRoute.loginShell.page == .loginShell)
-        #expect(HostRoute.share(id).page == .share)
-        #expect(HostRoute.hostServiceUpdate(id).page == .hostServiceUpdate)
-        #expect(HostRoute.add.page == .addGuide)
-        #expect(HostRoute.connectionSettings(id).page.depth == 2)
-    }
-
     @Test("通知與主機同步:只有明確沒登入才要求登入帳號(讀取中、已登入都不要求)")
     func accountRequirement() {
         for feature in [HostAccountFeature.notifications, .hostSync] {

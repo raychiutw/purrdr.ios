@@ -1,6 +1,6 @@
 import XCTest
 
-/// 主機 tab 的單台主機總頁與主機編輯(UI 測試只用 Demo 主機，不連網路);新增主機的流程在 `AddHostGuideUITests`。
+/// 設定 tab 的主機清單、單台主機詳細頁與主機編輯(UI 測試只用 Demo 主機，不連網路);新增主機的流程在 `AddHostGuideUITests`。
 final class HostsUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -13,7 +13,7 @@ final class HostsUITests: XCTestCase {
 
     @MainActor
     private func openHosts(_ app: XCUIApplication) {
-        app.openHostsTab()
+        app.openHostDetail()
     }
 
     /// 打開已存主機的「連線設定」,點位址欄叫出鍵盤(`edits` 為真時再改位址),按左上角返回(#333:不能閃退)。
@@ -58,11 +58,11 @@ final class HostsUITests: XCTestCase {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost])
         openHosts(app)
 
-        // 首頁(#392、#742):頂列是主機選單,沒有清單頁;上面是連線狀態,下面是這台主機的區塊。
-        step("首頁只有這台主機") {
+        // 主機詳細頁(#392、#742、#851):設定 tab 點主機清單的一列進來;上面是連線狀態,下面是這台主機的區塊。
+        step("詳細頁只有這台主機") {
             XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 10), "沒有連線狀態")
-            XCTAssertTrue(app.element("hosts.status").exists, "沒有連線狀態")
-            XCTAssertTrue(app.buttons["hosts.host"].firstMatch.exists, "主機 tab 右上要有電腦圖示選單(#616)")
+            XCTAssertTrue(app.navigationBars["Studio Mac"].exists, "詳細頁的標題不是主機名稱")
+            XCTAssertFalse(app.buttons["hosts.host"].firstMatch.exists, "設定 tab 沒有電腦圖示選單(#851)")
             for id in ["hosts.share", "hosts.connection", "hosts.delete"] {
                 XCTAssertTrue(app.overviewRow(id).exists, "首頁沒有 \(id)")
             }
@@ -70,7 +70,7 @@ final class HostsUITests: XCTestCase {
                 XCTAssertFalse(app.buttons[old].exists, "舊入口 \(old) 還在")
             }
             XCTAssertFalse(app.buttons["hosts.demo"].exists, "不該再有主機清單")
-            XCTAssertFalse(app.buttons["hosts.host.Studio Mac"].exists, "主機頁內不該有主機清單列(選主機在右上選單)")
+            XCTAssertFalse(app.buttons["hosts.host.Studio Mac"].exists, "主機詳細頁內不該有主機清單列")
         }
 
         // 首頁「主機」區(#274、#742)打開「Use Host Theme」:先同意，之後顯示主機的 herdr 主題名稱;關掉後名稱消失。
@@ -192,9 +192,7 @@ final class HostsUITests: XCTestCase {
             name.typeEnglish(String(repeating: XCUIKeyboardKey.delete.rawValue, count: ((name.value as? String) ?? "").count))
             name.typeEnglish("Office Mac")
             app.keyboards.buttons["Done"].firstMatch.tap()
-            let picker = app.buttons["hosts.host"].firstMatch
-            XCTAssertTrue(app.scrollIntoView(picker, search: .up, limit: 10, timeout: 5) || picker.exists)
-            XCTAssertTrue(UITestWait.until(timeout: 10) { picker.label.contains("Office Mac") }, "右上主機選單沒有換成新名稱:\(picker.label)")
+            XCTAssertTrue(app.navigationBars["Office Mac"].waitUntilExists(timeout: 10), "詳細頁的標題沒有換成新名稱")
         }
 
         // 分享:在同一個 NavigationStack push,顯示 QR code 與分享連結。
@@ -226,7 +224,7 @@ final class HostsUITests: XCTestCase {
             XCTAssertFalse(app.buttons["hosts.demo.remove"].exists, "不該自動出現範例主機")
         }
 
-        // 掃 QR code／點分享連結(深層連結)→ 主機 tab 開出新增主機引導，資料已齊，停在測試連線的確認頁(顯示連線目標，#573);按下「Test Connection」才測試，通過後才能加入。
+        // 掃 QR code／點分享連結(深層連結)→ 設定 tab 開出新增主機引導，資料已齊，停在測試連線的確認頁(顯示連線目標，#573);按下「Test Connection」才測試，通過後才能加入。
         step("分享連結開引導停在確認頁，按下才測試") {
             XCTAssertTrue(app.tabBars.firstMatch.waitUntilExists(timeout: 10))
             // HostShareLink:name Studio Mac、host studio-mac、port 22、user demo。
@@ -246,13 +244,59 @@ final class HostsUITests: XCTestCase {
             save.tap()
             app.continuePastHostServiceCheck()
             app.buttons["guide.done"].tapWhenReady()
-            app.openHostsTab()
-            // 匯入的主機成為選取中主機:右上電腦圖示選單的標籤是「Host: 主機名」(#616)。
-            let picker = app.buttons["hosts.host"].firstMatch
-            XCTAssertTrue(picker.waitUntilExists(timeout: 5), "主機 tab 右上沒有電腦圖示選單")
-            let selected = UITestWait.until(timeout: 10) { picker.label.contains("Studio Mac") }
-            XCTAssertTrue(selected, "匯入的主機不是選取中主機:\(picker.label)")
+            // 匯入的主機出現在設定根頁的主機清單。
+            app.openSettingsTab()
+            XCTAssertTrue(app.settingsHostRow("Studio Mac").waitUntilExists(timeout: 10), "設定根頁沒有匯入的主機")
         }
+    }
+
+    /// 設定 tab(#851):根頁列出所有主機,點一列推入詳細頁(標題是主機名稱)、返回回到根頁;沒有頭像與電腦圖示選單。
+    @MainActor
+    func testSettingsRootListsHostsAndPushesDetail() {
+        let app = XCUIApplication.launchUITesting(flags: [.seedHost, .seedUnreachableHost])
+        app.openSettingsTab()
+
+        XCTAssertTrue(app.topBarTitle("Settings").waitUntilExists(timeout: 10), "設定根頁沒有大標題")
+        XCTAssertTrue(app.settingsHostRow("Studio Mac").waitUntilExists(timeout: 10), "根頁沒有 Studio Mac")
+        XCTAssertTrue(app.settingsHostRow("Build Box").exists, "根頁沒有 Build Box")
+        XCTAssertTrue(app.buttons["settings.addHostRow"].exists, "主機清單最後沒有「新增主機」列")
+        XCTAssertFalse(app.buttons["toolbar.account"].exists, "設定 tab 不放帳號鈕")
+        XCTAssertFalse(app.buttons["hosts.host"].exists, "設定 tab 不放電腦圖示主機選單")
+
+        app.settingsHostRow("Studio Mac").tap()
+        XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 10), "沒有推入主機詳細頁")
+        XCTAssertTrue(app.navigationBars["Studio Mac"].exists, "詳細頁的標題不是主機名稱")
+        XCTAssertTrue(app.tabBars.firstMatch.exists, "詳細頁沒有保留 tab bar")
+
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.buttons["hosts.add"].waitUntilExists(timeout: 5), "返回後沒有回到設定根頁")
+        XCTAssertTrue(app.settingsHostRow("Build Box").exists)
+    }
+
+    /// 在設定瀏覽另一台主機不改選取中主機:檔案 tab 的主機選單標籤不變(#851)。
+    @MainActor
+    func testBrowsingHostInSettingsKeepsSelectedHost() {
+        let app = XCUIApplication.launchUITesting(flags: [.seedHost, .seedUnreachableHost])
+        app.selectHostOnFilesTab("Studio Mac")
+        let picker = app.buttons["files.host"].firstMatch
+        XCTAssertTrue(picker.waitForLabel(containing: "Studio Mac", timeout: 5), "檔案 tab 沒有選到 Studio Mac")
+
+        app.openHostDetail("Build Box")
+        app.openTab(.files)
+
+        XCTAssertTrue(app.buttons["files.host"].firstMatch.waitForLabel(containing: "Studio Mac", timeout: 5), "在設定看 Build Box 改到了選取中主機")
+    }
+
+    /// `purrdr://settings/host/<id>` 切到設定 tab 並直接開那台主機的詳細頁(#851)。
+    @MainActor
+    func testSettingsHostDeepLinkOpensDetail() {
+        let app = XCUIApplication.launchUITesting(flags: [.seedHost])
+        XCTAssertTrue(app.chatListReady.waitUntilExists(timeout: 15))
+
+        app.open(URL(string: "purrdr://settings/host/\(PushSettingsUITests.seededHost)")!)
+
+        XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 10), "深層連結沒有開到主機詳細頁")
+        XCTAssertTrue(app.navigationBars["Studio Mac"].exists, "詳細頁的標題不是主機名稱")
     }
 
 }

@@ -68,8 +68,8 @@ final class TopNavigationUITests: XCTestCase {
         let tabs: [(name: String, open: () -> Void, title: String, control: String)] = [
             ("聊天", { app.openTab(.chats) }, "Chats", "toolbar.newChat"),
             ("檔案", { app.openTab(.files) }, "Files", "files.upload"),
-            ("主機", { app.openHostsTab() }, "Hosts", "hosts.add"),
             ("流量", { app.openTab(.traffic) }, "Traffic", "dataUsage.host"),
+            ("設定", { app.openSettingsTab() }, "Settings", "hosts.add"),
         ]
         var titleFrames: [(name: String, frame: CGRect)] = []
         var accountFrames: [(name: String, frame: CGRect)] = []
@@ -81,9 +81,16 @@ final class TopNavigationUITests: XCTestCase {
             XCTAssertTrue(title.waitUntilExists(timeout: 10), "\(tab.name) tab 沒有大標題")
             XCTAssertEqual(title.label, tab.title, "\(tab.name) tab 的大標題不是 tab 名稱")
             let account = app.buttons["toolbar.account"].firstMatch
-            XCTAssertTrue(account.waitUntilExists(timeout: 5), "\(tab.name) tab 沒有帳號鈕")
             let control = app.descendants(matching: .any)[tab.control].firstMatch
             XCTAssertTrue(control.waitUntilExists(timeout: 5), "\(tab.name) tab 沒有右側控制項(\(tab.control))")
+            if tab.title == "Settings" {
+                // 設定 tab 沒有頭像鈕,也沒有電腦圖示選單(#851)。
+                XCTAssertFalse(account.exists, "設定 tab 不放帳號鈕")
+                XCTAssertFalse(app.buttons["hosts.host"].exists, "設定 tab 不放主機選單")
+                titleFrames.append((tab.name, title.frame))
+                continue
+            }
+            XCTAssertTrue(account.waitUntilExists(timeout: 5), "\(tab.name) tab 沒有帳號鈕")
             XCTAssertLessThan(control.frame.maxX, account.frame.minX, "\(tab.name) tab 的右側控制項和帳號鈕重疊")
             // 帳號圓圈與同列的系統工具列鈕一樣高(#615:都是系統玻璃鈕,不自加尺寸;XCUI 的 frame 只報內容 36pt)。
             if tab.title == "Chats" {

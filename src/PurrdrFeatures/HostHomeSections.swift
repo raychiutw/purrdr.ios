@@ -277,7 +277,7 @@ struct HostIdentitySection: View {
                     .foregroundStyle(.secondaryText)
                     .accessibilityIdentifier("hosts.name.problem")
             }
-            NavigationLink(value: HostRoute.connectionSettings(hostID)) {
+            NavigationLink(value: SettingsRoute.connectionSettings(hostID)) {
                 HostRowLabel(title: "Connection Settings", detail: Text(verbatim: overview.connectionMethodTitle))
             }
             .accessibilityIdentifier("hosts.connection")

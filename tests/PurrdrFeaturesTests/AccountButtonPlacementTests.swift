@@ -16,7 +16,7 @@ struct AccountButtonPlacementTests {
 
     @Test("檔案、主機、流量只有一欄:頂列本身就跨滿視窗,寬窄都在頂列")
     func singleColumnTabsAlwaysUseTopBar() {
-        for tab in [TopLevelTab.files, .hosts, .traffic] {
+        for tab in [TopLevelTab.files, .settings, .traffic] {
             #expect(AccountButtonPlacement.host(for: tab, isWideWindow: true) == .topBar)
             #expect(AccountButtonPlacement.host(for: tab, isWideWindow: false) == .topBar)
         }

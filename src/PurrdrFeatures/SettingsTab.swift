@@ -3,15 +3,14 @@ import PurrdrCore
 import PurrdrHTTPS
 import SwiftUI
 
-/// 主機 tab(#392、DESIGN.md「主機 tab」):目前選取那台主機的總頁。
+/// 設定 tab(#851、ADR-0025):根頁依序是主機清單(每台一列,含狀態)與「所有主機用量」;帳號與一般設定在後續票加入。
 ///
-/// 頂列中間是主機切換選單(多台主機的管理入口,不另做清單頁)、右上新增主機與帳號。
-/// 首頁(#742,方案 B)是一頁長 List:連線狀態、用量、主機通知、Agent、工具、主機服務、主機(名稱、連線設定、外觀、進階)、主機同步與移除都在這一頁;
-/// 新增主機引導與子頁(登入 Shell、分享、連線設定、更新說明、用量擷取)在同一個 `NavigationStack` 內 push,不疊 sheet,最深 2 階。
-struct HostsTab: View {
+/// 頂列只有大標題「設定」與右上「＋」(新增主機),沒有電腦圖示選單。點主機推入它的詳細頁(第 2 層,標題是主機名稱);
+/// 在設定瀏覽主機不改選取中主機與目前主機。新增主機引導與子頁在同一個 `NavigationStack` 內 push,不疊 sheet。
+struct SettingsTab: View {
     let hosts: HostsModel
     let member: MemberModel
-    /// 主機同步要有 Purrdr Plus(#742):首頁的主機同步列用它判斷;Plus 關閉的版本是 `nil`。
+    /// 主機同步要有 Purrdr Plus(#742):主機詳細頁的主機同步列用它判斷;Plus 關閉的版本是 `nil`。
     let plus: SubscriptionModel?
     let hostSync: HostSyncModel?
     /// 等著匯入的主機分享連結(深層連結帶進來的);開啟後清掉。
@@ -22,14 +21,15 @@ struct HostsTab: View {
     @Binding var addHost: Bool
     /// 要直接開所有主機用量頁(點了方案用量通知或聊天面板的入口);開啟後清掉。
     @Binding var openAllUsage: Bool
+    /// 要直接開某台主機的詳細頁(`purrdr://settings/host/<id>`);開啟後清掉。
+    @Binding var openHostID: UUID?
     let openAccount: () -> Void
-    let openAddHost: () -> Void
 
-    @State private var flow = HostListFlow()
+    @State private var flow = SettingsFlow()
     @State private var statusCache = HostStatusCache()
     @State private var actionError: DisplayedError?
 
-    /// 存好或完成引導後回到總頁。
+    /// 存好或完成引導後回到根頁。
     private func finish() {
         flow.path = []
     }
@@ -37,10 +37,9 @@ struct HostsTab: View {
     var body: some View {
         NavigationStack(path: $flow.path) {
             content
-                // 共用頂列(#500、#616):大標題「主機」,右側 [電腦圖示｜＋] 與頭像。電腦圖示選單選看哪一台主機(與檔案 tab 同一個選單,
-                // 最下面「新增主機…」);選到需要重新確認的主機(#572)直接開編輯頁。沒有搜尋,往下滑收成置中小標題。
+                // 共用頂列(#500、#616):大標題「設定」,右上只有「＋」(新增主機);沒有電腦圖示選單與頭像。
                 .topBarPage(topBarContent)
-                .navigationDestination(for: HostRoute.self) { destination($0) }
+                .navigationDestination(for: SettingsRoute.self) { destination($0) }
         }
         .tabBarHidden(for: flow.path)
         .onAppear(perform: openPendingImport)
@@ -51,25 +50,39 @@ struct HostsTab: View {
         .onChange(of: addHost) { openPendingAdd() }
         .onAppear(perform: openPendingAllUsage)
         .onChange(of: openAllUsage) { openPendingAllUsage() }
+        .onAppear(perform: openPendingHost)
+        .onChange(of: openHostID) { openPendingHost() }
     }
 
     private var topBarContent: TopBarContent {
-        let picker = hosts.screens.selectedHostPicker()
-        return TopBarContent(
-            tab: .hosts, title: "Hosts",
-            hostScope: .selected(hostName: hosts.overview?.name),
-            hostMenu: AnyView(
-                HostSelectionMenu(
-                    model: picker, addHost: { flow.path.append(.add) },
-                    reconfirm: { flow.openEditor(of: $0) })),
-            hostIdentifier: "hosts.host",
-            plus: AnyView(TopBarPlusButton(title: "Add Host", identifier: "hosts.add") { flow.path.append(.add) }),
-            account: AnyView(TopBarAccountButton(member: member, action: openAccount)))
+        TopBarContent(
+            tab: .settings, title: "Settings",
+            plus: AnyView(TopBarPlusButton(title: "Add Host", identifier: "hosts.add") { flow.path.append(.addHost) }))
     }
 
     @ViewBuilder
     private var content: some View {
-        if let overview = hosts.overview {
+        if hosts.settingsHostSelections.isEmpty {
+            ContentUnavailableView {
+                Label("No Hosts", systemImage: "desktopcomputer")
+            } description: {
+                Text("Add a host to see its status, usage, and settings here.")
+            } actions: {
+                Button("Add Host") { flow.path.append(.addHost) }
+                    .primaryInlineButton()
+                    .accessibilityIdentifier("settings.addHost")
+            }
+            .accessibilityIdentifier("hosts.noHost")
+        } else {
+            SettingsRootView(hosts: hosts, flow: flow, actionError: actionError)
+        }
+    }
+
+    // MARK: - 主機詳細頁
+
+    @ViewBuilder
+    private func hostDetail(_ selection: HostSelection) -> some View {
+        if let overview = hosts.overview(for: selection) {
             HostOverviewView(
                 hosts: hosts, overview: overview, statusCache: statusCache, actionError: actionError,
                 member: member, plus: plus, hostSync: hostSync,
@@ -78,19 +91,19 @@ struct HostsTab: View {
                 openRoute: { flow.path.append($0) })
                 // 換主機就重新建立(用量區與主機服務各自的 model 屬於那台主機)。
                 .id(overview.host)
-        } else {
-            TabUnavailableView(
-                title: "No Hosts", systemImage: "desktopcomputer",
-                message: "Add a host to see its status, usage, and settings here.", identifier: "hosts.noHost")
+                .appPageContentWidth()
+                .navigationTitle(overview.name)
         }
     }
 
     // MARK: - 導覽目的地
 
-    private func destination(_ route: HostRoute) -> some View {
+    private func destination(_ route: SettingsRoute) -> some View {
         Group {
             switch route {
-            case .add:
+            case .host(let selection):
+                hostDetail(selection)
+            case .addHost:
                 AddHostGuideScreen(make: hosts.screens.makeAddHostGuide) { _ in
                     finish()  // 主機在存好時已登記(onAdded)
                 } onAdded: { hosts.didSave($0) } hostPush: { id in
@@ -113,7 +126,7 @@ struct HostsTab: View {
                     hosts.hostPushes.first { $0.host == .host(id) }
                 } onPair: { flow.openPairing(of: $0) }
             case .connectionSettings:
-                // 連線設定(第 2 階):連線方式、位址、登入、配對碼與測試連線;名稱與圖示在首頁改。
+                // 連線設定:連線方式、位址、登入、配對碼與測試連線;名稱與圖示在詳細頁改。
                 HostEditorView(
                     model: hosts.screens.makeEditor(editing: route.hostID.flatMap { id in hosts.hosts.first { $0.id == id } }),
                     showsIdentity: false
@@ -146,8 +159,8 @@ struct HostsTab: View {
                     HostShareView(name: host.name, link: link)
                         .appPageContentWidth()
                 }
-            case .loginShell:
-                LoginShellTool(hosts: hosts)
+            case .loginShell(let selection):
+                LoginShellTool(hosts: hosts, host: selection)
             case .allUsage:
                 CrossHostUsageView(model: hosts.screens.crossHostUsage(), display: hosts.usageDisplay)
             case .importFailed:
@@ -168,6 +181,7 @@ struct HostsTab: View {
             do {
                 try await flow.confirmDeletion(of: request) { try await hosts.delete($0) }
                 actionError = nil
+                finish()
             } catch {
                 actionError = DisplayedError(
                     String(localized: "Couldn’t remove this host from this device. \(error.localizedDescription)"), error: error)
@@ -186,7 +200,7 @@ struct HostsTab: View {
     private func openPendingAdd() {
         guard addHost else { return }
         addHost = false
-        flow.path = [.add]
+        flow.path = [.addHost]
     }
 
     private func openPendingAllUsage() {
@@ -200,16 +214,96 @@ struct HostsTab: View {
         editHostID = nil
         flow.openEditor(of: id)
     }
+
+    private func openPendingHost() {
+        guard let id = openHostID else { return }
+        openHostID = nil
+        guard hosts.hosts.contains(where: { $0.id == id }) else { return }
+        flow.path = [.host(.host(id))]
+    }
 }
 
-/// 進畫面才建立登入 Shell 的主機挑選鈕(換主機掛斷舊 shell、在新主機開新的)。
+/// 設定根頁:主機清單(每台一列,最後一列「新增主機」)與「所有主機用量」。
+private struct SettingsRootView: View {
+    let hosts: HostsModel
+    let flow: SettingsFlow
+    let actionError: DisplayedError?
+
+    @Environment(\.usageSections) private var usage
+
+    var body: some View {
+        List {
+            Group {
+                Section {
+                    ForEach(hosts.settingsHostSelections, id: \.self) { selection in
+                        if let overview = hosts.overview(for: selection) {
+                            NavigationLink(value: SettingsRoute.host(selection)) {
+                                SettingsHostRow(overview: overview)
+                            }
+                            .accessibilityIdentifier("settings.host.\(overview.name)")
+                        }
+                    }
+                    Button { flow.path.append(.addHost) } label: {
+                        Label("Add Host", systemImage: "plus.circle")
+                    }
+                    .listAction()
+                    .accessibilityIdentifier("settings.addHostRow")
+                } header: {
+                    Text("Hosts")
+                        .foregroundStyle(.secondaryText)
+                }
+                if usage != nil, hosts.hasAnyPlanUsageSource {
+                    Section {
+                        NavigationLink(value: SettingsRoute.allUsage) {
+                            HostRowLabel(title: "Usage on All Hosts")
+                        }
+                        .accessibilityIdentifier("hosts.allUsage")
+                    }
+                }
+                if let message = actionError ?? hosts.loadError {
+                    Section {
+                        ErrorLabel(message.text, area: "Settings", error: message.descriptor)
+                            .font(.footnote)
+                            .accessibilityIdentifier("hosts.error")
+                    }
+                }
+            }
+            .listRowBackground(AppSurface.groupedRow)
+        }
+        .appGroupedList()
+        .accessibilityIdentifier("settings.root")
+    }
+}
+
+/// 主機清單的一列:圖示、名稱、狀態圓點與一行副標。
+private struct SettingsHostRow: View {
+    let overview: HostOverview
+
+    var body: some View {
+        HStack(spacing: 12) {
+            HostIconBadge(overview.icon)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: overview.name)
+                HStack(spacing: 6) {
+                    HostStatusIndicator(status: overview.status)
+                    overview.status.titleText
+                        .font(.footnote)
+                        .foregroundStyle(.secondaryText)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// 進畫面才建立登入 Shell 的主機挑選鈕(換主機掛斷舊 shell、在新主機開新的);預設選進來的那台主機。
 private struct LoginShellTool: View {
     let hosts: HostsModel
     @State private var picker: HostPickerModel
 
-    init(hosts: HostsModel) {
+    init(hosts: HostsModel, host: HostSelection) {
         self.hosts = hosts
-        _picker = State(wrappedValue: hosts.screens.hostPicker(for: .loginShell))
+        _picker = State(wrappedValue: hosts.screens.hostPicker(for: .loginShell, preferring: host))
     }
 
     var body: some View {
@@ -217,7 +311,7 @@ private struct LoginShellTool: View {
     }
 }
 
-/// 每台主機一份的主機服務與已配對裝置 model(首頁的主機服務區共用同一份,下拉重新整理才讀得到同樣的資料)。
+/// 每台主機一份的主機服務與已配對裝置 model(詳細頁的主機服務區共用同一份,下拉重新整理才讀得到同樣的資料)。
 @MainActor
 final class HostStatusCache {
     private var cache: [UUID: HostStatusModels] = [:]

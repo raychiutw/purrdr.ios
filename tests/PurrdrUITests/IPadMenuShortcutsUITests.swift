@@ -25,8 +25,8 @@ final class IPadMenuShortcutsUITests: XCTestCase {
         app.typeKey("i", modifierFlags: [.command, .option])
         XCTAssertTrue(UITestWait.until(timeout: 5) { !app.element("conversation.panel").exists }, "再按一次沒有收起面板")
 
-        // Command-2、3、4、1:切到檔案、主機、流量、聊天。
-        for (key, label) in [("2", "Files"), ("3", "Hosts"), ("4", "Traffic"), ("1", "Chats")] {
+        // Command-2、3、4、1:切到檔案、流量、設定、聊天。
+        for (key, label) in [("2", "Files"), ("3", "Traffic"), ("4", "Settings"), ("1", "Chats")] {
             app.typeKey(key, modifierFlags: .command)
             // iPad 寬視窗的 tab bar 是浮動工具列,不在 `tabBars` 底下(同 `openTab`)。
             let tab = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", label)).firstMatch

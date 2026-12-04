@@ -50,9 +50,9 @@ public struct HostScreens {
     }
 
     /// 登入 Shell、檔案的主機挑選鈕(#245):只列支援的主機(HTTPS 主機沒有，ADR-0010),預設上次選的電腦或選取中主機。
-    public func hostPicker(for scope: HostPickerScope) -> HostPickerModel {
+    public func hostPicker(for scope: HostPickerScope, preferring: HostSelection? = nil) -> HostPickerModel {
         let options = hosts.hostOptions { $0.supportsLoginShell }
-        return .remembering(scope, options: options, fallback: hosts.selection, store: hosts.hostPickerStore)
+        return .remembering(scope, options: options, fallback: hosts.selection, store: hosts.hostPickerStore, preferring: preferring)
     }
 
     /// 檔案與主機 tab 頂列的主機選單(#390):只改選取中主機、不列「所有主機」,在那裡換主機不動聊天列表的篩選。

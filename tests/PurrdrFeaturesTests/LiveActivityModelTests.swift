@@ -214,7 +214,7 @@ struct LiveActivityModelTests {
     @Test("小工具沒有 Agent 時的連結 purrdr://chats:只開聊天列表,收起 sheet")
     func overviewLinkOpensChats() {
         let navigation = TopNavigationModel()
-        navigation.tab = .hosts
+        navigation.tab = .settings
         navigation.sheet = .member
         #expect(navigation.open(LiveActivityLink.overviewURL))
         #expect(navigation.tab == .chats)

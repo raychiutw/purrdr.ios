@@ -2,44 +2,53 @@ import Foundation
 @testable import PurrdrFeatures
 import Testing
 
-/// 主機清單的 ⓘ 與刪除確認(#235;HIG 盤點 2.1、2.2)。
+/// 設定 tab 的導覽與刪除確認(#235、#851;HIG 盤點 2.1、2.2)。
 @MainActor
-@Suite("主機清單的 ⓘ 與刪除確認")
-struct HostListFlowTests {
+@Suite("設定 tab 的導覽與刪除確認")
+struct SettingsFlowTests {
     static let studioID = UUID(uuidString: "6F1C2B3A-0000-4000-8000-000000000001")!
 
-    @Test("點 ⓘ 開那台主機的編輯器")
-    func infoButtonOpensEditor() {
-        let flow = HostListFlow()
+    @Test("點主機清單的一列:推入那台主機的詳細頁,瀏覽中的主機是它")
+    func openingHostPushesDetail() {
+        let flow = SettingsFlow()
 
-        flow.showDetails(of: Self.studioID)
+        flow.openHost(.host(Self.studioID))
 
-        #expect(flow.path == [.connectionSettings(Self.studioID)])
+        #expect(flow.path == [.host(.host(Self.studioID))])
+        #expect(flow.browsingHost == .host(Self.studioID))
     }
 
-    @Test("從通知開主機編輯頁(#293):換掉原本推入的畫面，只留那台主機的編輯器")
+    @Test("沒有推入主機頁時沒有瀏覽中的主機")
+    func noBrowsingHostAtRoot() {
+        let flow = SettingsFlow()
+        #expect(flow.browsingHost == nil)
+        flow.path = [.addHost]
+        #expect(flow.browsingHost == nil)
+    }
+
+    @Test("從通知開主機編輯頁(#293):換掉原本推入的畫面，留那台主機的詳細頁與它的連線設定")
     func openingEditorFromNotificationReplacesPath() {
-        let flow = HostListFlow()
-        flow.path = [.add]
+        let flow = SettingsFlow()
+        flow.path = [.addHost]
 
         flow.openEditor(of: Self.studioID)
 
-        #expect(flow.path == [.connectionSettings(Self.studioID)])
+        #expect(flow.path == [.host(.host(Self.studioID)), .connectionSettings(Self.studioID)])
     }
 
     @Test("新增主機引導最後一頁點「Pair This Host First」:換成那台主機的配對引導")
     func pairingFromGuideReplacesPath() {
-        let flow = HostListFlow()
-        flow.path = [.add]
+        let flow = SettingsFlow()
+        flow.path = [.addHost]
 
         flow.openPairing(of: Self.studioID)
 
-        #expect(flow.path == [.pairGuide(Self.studioID)])
+        #expect(flow.path == [.host(.host(Self.studioID)), .pairGuide(Self.studioID)])
     }
 
     @Test("刪除先跳確認：要求刪除不會刪，確認後才刪那台並收起確認")
     func deletionWaitsForConfirmation() async throws {
-        let flow = HostListFlow()
+        let flow = SettingsFlow()
         var deleted: [UUID] = []
 
         flow.requestDeletion(of: Self.studioID, name: "Studio Mac")
@@ -56,7 +65,7 @@ struct HostListFlowTests {
 
     @Test("按下確認時系統先收起對話框(清掉等確認的刪除):仍刪掉按下時那台")
     func confirmingAfterDialogDismissedStillDeletes() async throws {
-        let flow = HostListFlow()
+        let flow = SettingsFlow()
         var deleted: [UUID] = []
         flow.requestDeletion(of: Self.studioID, name: "Studio Mac")
         let request = try #require(flow.pendingDeletion)
@@ -70,7 +79,7 @@ struct HostListFlowTests {
 
     @Test("取消刪除：收起確認，不留等確認的刪除")
     func cancelKeepsHost() {
-        let flow = HostListFlow()
+        let flow = SettingsFlow()
         flow.requestDeletion(of: Self.studioID, name: "Studio Mac")
 
         flow.cancelDeletion()

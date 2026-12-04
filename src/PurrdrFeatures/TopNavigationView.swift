@@ -330,15 +330,15 @@ private struct RootTabs<Chats: View>: View {
                 FilesTab(hosts: hosts, member: member, openAccount: { navigation.sheet = .member }, addHost: { navigation.openAddHost() })
                     .tint(ProminentFillStyle())
             }
-            Tab("Hosts", systemImage: "desktopcomputer", value: TopLevelTab.hosts) {
-                HostsTab(
-                    hosts: hosts, member: member, plus: plus, hostSync: hostSync, importURL: $navigation.pendingHostImport,
-                    editHostID: $navigation.pendingHostEditor, addHost: $navigation.pendingAddHost, openAllUsage: $navigation.pendingAllUsage,
-                    openAccount: { navigation.sheet = .member }, openAddHost: { navigation.openAddHost() })
-                    .tint(ProminentFillStyle())
-            }
             Tab("Traffic", systemImage: "arrow.up.arrow.down.circle.fill", value: TopLevelTab.traffic) {
                 TrafficTab(hosts: hosts, member: member, openAccount: { navigation.sheet = .member })
+                    .tint(ProminentFillStyle())
+            }
+            Tab("Settings", systemImage: "gearshape.fill", value: TopLevelTab.settings) {
+                SettingsTab(
+                    hosts: hosts, member: member, plus: plus, hostSync: hostSync, importURL: $navigation.pendingHostImport,
+                    editHostID: $navigation.pendingHostEditor, addHost: $navigation.pendingAddHost, openAllUsage: $navigation.pendingAllUsage,
+                    openHostID: $navigation.pendingSettingsHost, openAccount: { navigation.sheet = .member })
                     .tint(ProminentFillStyle())
             }
         }

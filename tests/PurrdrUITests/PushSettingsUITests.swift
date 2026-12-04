@@ -17,7 +17,7 @@ final class PushSettingsUITests: XCTestCase {
     @MainActor
     func testKindSwitchesFollowBackendCatalog() {
         let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember, .seedHost])
-        app.openHostsTab()
+        app.openHostDetail()
 
         let toggle = app.switches["hosts.notifications.toggle"]
         XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 10, timeout: 10), "首頁沒有主機通知開關")
@@ -52,7 +52,7 @@ final class PushSettingsUITests: XCTestCase {
     @MainActor
     func testTestNotificationFailureShowsOnHome() {
         let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember, .seedHost, .uiTestingPushTestFails])
-        app.openHostsTab()
+        app.openHostDetail()
         let toggle = app.switches["hosts.notifications.toggle"]
         XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 10, timeout: 10), "首頁沒有主機通知開關")
         toggle.tapSwitchControl()

@@ -126,7 +126,7 @@ final class AddHostUITests: XCTestCase {
     private func openGuide(_ app: XCUIApplication) {
         // 已經在引導第一頁(例如上一段剛返回)就不用再開。
         if app.buttons["guide.option.macOS"].isHittable { return }
-        app.openHostsTab()
+        app.openSettingsTab()
         let add = app.buttons["hosts.add"]
         XCTAssertTrue(add.waitUntilExists(timeout: 5))
         add.tap()
