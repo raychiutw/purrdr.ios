@@ -624,7 +624,7 @@ struct TerminalScreen: UIViewRepresentable {
     final class Coordinator: NSObject, TerminalViewDelegate, UIGestureRecognizerDelegate {
         let model: any TerminalSessionModel
         var appliedTheme: TerminalTheme?
-        private var stepper = TerminalScrollStepper(fontSize: 13)
+        private var stepper = TerminalScrollStepper(rowHeight: TerminalTypography.cellHeight(fontSize: 13))
         private var lastTranslationY = 0.0
         private var momentum: TerminalScrollMomentum?
         private weak var momentumView: PurrdrTerminalView?
@@ -676,7 +676,7 @@ struct TerminalScreen: UIViewRepresentable {
             switch gesture.state {
             case .began:
                 stopMomentum()
-                stepper = TerminalScrollStepper(fontSize: model.fontSize)
+                stepper = TerminalScrollStepper(rowHeight: TerminalTypography.cellHeight(fontSize: model.fontSize))
                 lastTranslationY = 0
             case .changed:
                 let translationY = gesture.translation(in: view).y

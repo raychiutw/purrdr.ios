@@ -111,6 +111,10 @@ struct TypographyMetricsTests {
         #expect(font.leading == 0)
         #expect(TerminalTypography.cellHeight(for: font) == 20)
         #expect(TerminalTypography.font(size: 16, bold: true).fontDescriptor.symbolicTraits.contains(.traitMonoSpace))
+        // 捲動一列的位移用這個值(#879);SwiftTerm 的 `lineSpacing` 維持 1.0,格子高不另乘倍數。
+        #expect(TerminalTypography.cellHeight(fontSize: 8) == 10)
+        #expect(TerminalTypography.cellHeight(fontSize: 16) == 20)
+        #expect(TerminalTypography.cellHeight(fontSize: 28) == 34)
     }
 
     // MARK: - 量測

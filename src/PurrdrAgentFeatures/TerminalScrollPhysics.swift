@@ -1,9 +1,8 @@
 import Foundation
 
-/// 手指位移換算成捲動列數:步距取 max(字級 x 1.15, 18pt),依手指速度放大,換方向時累加器歸零。
+/// 手指位移換算成捲動列數:一列的位移 = 終端機實際的格子高(#879,由畫面以 `TerminalTypography.cellHeight` 帶入),
+/// 依手指速度放大,換方向時累加器歸零。
 package struct TerminalScrollStepper: Sendable {
-    package static let minimumRowHeight = 18.0
-    package static let fontSizeFactor = 1.15
     package static let accelerationStartSpeed = 500.0
     package static let accelerationSpan = 500.0
     package static let maxMultiplier = 4.0
@@ -11,12 +10,9 @@ package struct TerminalScrollStepper: Sendable {
     private let rowHeight: Double
     private var accumulatedRows = 0.0
 
-    package init(fontSize: Double) {
-        rowHeight = Self.rowHeight(fontSize: fontSize)
-    }
-
-    package static func rowHeight(fontSize: Double) -> Double {
-        max(fontSize * fontSizeFactor, minimumRowHeight)
+    /// `rowHeight`:終端機一列的實際高度(pt);小於 1 時當 1,避免除以零。
+    package init(rowHeight: Double) {
+        self.rowHeight = max(rowHeight, 1)
     }
 
     /// 速度(pt/s,取絕對值)對應的列數倍率:低速 1 倍,之後線性放大,上限 `maxMultiplier`。
