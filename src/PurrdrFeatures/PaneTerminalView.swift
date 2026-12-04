@@ -621,7 +621,7 @@ struct TerminalScreen: UIViewRepresentable {
     final class Coordinator: NSObject, TerminalViewDelegate, UIGestureRecognizerDelegate {
         let model: any TerminalSessionModel
         var appliedTheme: TerminalTheme?
-        private var pinchStartSize: Double = 0
+        private let pinchZoom: TerminalPinchZoom
         private var scrolledRows = 0
 
         let clipboardRequests: ClipboardWriteRequests
@@ -629,6 +629,7 @@ struct TerminalScreen: UIViewRepresentable {
         init(model: any TerminalSessionModel, clipboardRequests: ClipboardWriteRequests) {
             self.model = model
             self.clipboardRequests = clipboardRequests
+            pinchZoom = TerminalPinchZoom(model: model)
         }
 
         func install(on view: PurrdrTerminalView) {
@@ -673,11 +674,23 @@ struct TerminalScreen: UIViewRepresentable {
             }
         }
 
+        /// 過程中只縮放畫面(不改字級、不重算欄列);放開才一次套用字級(SwiftTerm #272)。
         @objc func pinch(_ gesture: UIPinchGestureRecognizer) {
+            let container = gesture.view?.superview
             switch gesture.state {
-            case .began: pinchStartSize = model.fontSize
-            case .changed, .ended: model.setFontSize((pinchStartSize * gesture.scale).rounded())
-            default: break
+            case .began:
+                pinchZoom.begin()
+            case .changed:
+                let visualScale = CGFloat(pinchZoom.update(scale: Double(gesture.scale)))
+                container?.layer.transform = CATransform3DMakeScale(visualScale, visualScale, 1)
+            case .ended:
+                container?.layer.transform = CATransform3DIdentity
+                pinchZoom.end(scale: Double(gesture.scale))
+            case .cancelled, .failed:
+                container?.layer.transform = CATransform3DIdentity
+                pinchZoom.cancel()
+            default:
+                break
             }
         }
 
