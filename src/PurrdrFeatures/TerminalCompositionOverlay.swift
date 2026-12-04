@@ -7,7 +7,7 @@ final class TerminalCompositionOverlay: UIView {
     private(set) var markedText = ""
     /// 輸入法目前選取的組字段(UTF-16);有長度時畫粗底線。
     private var selectedRange = NSRange(location: 0, length: 0)
-    private var font = UIFont.monospacedSystemFont(ofSize: 13, weight: .regular)
+    private var font = TerminalTypography.font(size: 13)
     private var textColor = UIColor.white
     private var cellWidth: CGFloat = 8
 

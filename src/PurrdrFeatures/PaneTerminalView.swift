@@ -617,7 +617,7 @@ struct TerminalScreen: UIViewRepresentable {
     }
 
     static func font(_ size: Double, bold: Bool = false) -> UIFont {
-        UIFont.monospacedSystemFont(ofSize: size, weight: bold ? .semibold : .regular)
+        TerminalTypography.font(size: size, bold: bold)
     }
 
     @MainActor
