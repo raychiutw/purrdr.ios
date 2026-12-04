@@ -82,9 +82,12 @@ struct TypographyMetricsTests {
 
     // MARK: - Agent 訊息(UITextView)
 
-    @Test("Agent 訊息內文的每一行都等於 body 行距;繁中、英文與混排相同", arguments: Size.allCases)
+    @Test("Agent 訊息內文的行高等於 body 行距;繁中、英文與混排相同", arguments: Size.allCases)
     func markdownParagraphLinesMatchBody(size: Size) {
-        let advance = UIFont.purrdr(.body, compatibleWith: size.traits).lineAdvance
+        let font = UIFont.purrdr(.body, compatibleWith: size.traits)
+        let advance = font.lineAdvance
+        // AX5 的 body leading 是負值(-1.2):第一行仍佔完整的 `lineHeight`,第二行起才是 lineAdvance。
+        let firstLine = max(font.lineHeight, advance)
         let samples = [
             "The quick brown fox jumps over the lazy dog again and again until the line wraps several times.",
             "敏捷的棕色狐狸跳過懶惰的狗，一次又一次，直到這一段文字換行好幾次為止，看看每一行的高度。",
@@ -93,8 +96,9 @@ struct TypographyMetricsTests {
         for sample in samples {
             let heights = markdownLineHeights(sample, size: size)
             #expect(heights.count >= 2, "要換行才量得到行距:\(sample)")
-            for height in heights {
-                #expect(Self.near(height, advance), "\(size) \(sample.prefix(8)):\(heights) ≠ \(advance)")
+            for (index, height) in heights.enumerated() {
+                let expected = index == 0 ? firstLine : advance
+                #expect(Self.near(height, expected), "\(size) \(sample.prefix(8)):\(heights) ≠ \(expected)")
             }
         }
     }
