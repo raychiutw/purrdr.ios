@@ -336,7 +336,22 @@ private struct RootTabs<Chats: View>: View {
         } message: { pending in
             Text("“\(pending.addedName)” and “\(pending.keptName)” look like the same computer. Merge them to use either connection from one host?")
         }
+        .alert("Key left on the host", isPresented: leftBehindPrompt, presenting: hosts.deviceKeyLeftBehind) { leftBehind in
+            Button("Copy Command") {
+                Clipboard.copy(leftBehind.command)
+                hosts.dismissDeviceKeyLeftBehind()
+            }
+            .accessibilityIdentifier("hosts.deviceKeyLeftBehind.copy")
+            Button("OK", role: .cancel) { hosts.dismissDeviceKeyLeftBehind() }
+        } message: { leftBehind in
+            Text("This device’s key may still be on “\(leftBehind.hostName)”. To remove it yourself, copy the command and run it in a terminal on that host (as administrator on Windows).")
+        }
         .task { badge.start() }
+    }
+
+    /// 刪除主機後公鑰還留在主機上時顯示;任何關閉方式都算看過。
+    private var leftBehindPrompt: Binding<Bool> {
+        Binding(get: { hosts.deviceKeyLeftBehind != nil }, set: { if !$0 { hosts.dismissDeviceKeyLeftBehind() } })
     }
 
     /// 有等使用者決定的合併時顯示;關閉提示(點外面)不代表決定，所以不清掉。

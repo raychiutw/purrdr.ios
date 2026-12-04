@@ -110,34 +110,91 @@ struct HostManagementTests {
         #expect(selection.load() == .host(Self.linux.id))
     }
 
-    @Test("刪除用密碼加入過公鑰的主機：另開連線拿掉這支裝置加入的那一行(ADR-0002 還原)")
-    func deleteRestoresInstalledDeviceKey() async throws {
-        let deviceKey = EphemeralDeviceKey(comment: "purrdr@iPhone")
-        let otherKeys = Data("ssh-ed25519 AAAAother laptop\n".utf8)
+    /// 刪除主機的測試環境:主機服務(橋接)的假傳輸依 `reply` 回應 `authorized_key.restore`。
+    private static func deletionRig(
+        system: HostOperatingSystem, reply: @escaping @Sendable (HostServiceProtocol.AuthorizedKeyRestore) -> HostServiceProtocol.ServerMessage
+    ) -> (model: HostsModel, host: HostConfiguration, service: InMemoryHostService, consent: InMemoryHostWriteConsentStore, target: FakeHost, key: EphemeralDeviceKey) {
         let target = FakeHost()
-        await target.serveHomeFiles([".ssh/authorized_keys": otherKeys], directories: [".ssh"])
-        try await AuthorizedKeyInstaller(channel: target).install(try deviceKey.publicKey())
         let office = HostConfiguration(
-            name: "Office", endpoint: SSHEndpoint(host: "office", username: "demo"), openSSH: .deviceKey, operatingSystem: .linux)
+            name: "Office", endpoint: SSHEndpoint(host: "office", username: "demo"), openSSH: .deviceKey, operatingSystem: system)
         let consent = InMemoryHostWriteConsentStore()
-        consent.grant(AuthorizedKeyInstaller.feature.id, host: office.id.uuidString)
+        consent.grant(HostWriteFeatureID.authorizedKey, host: office.id.uuidString)
         let store = MemoryHostStore()
         store.hosts = [office]
+        let deviceKey = EphemeralDeviceKey(comment: "purrdr@iPhone")
+        let service = InMemoryHostService(features: ["authorized_key_restore"]) { message in
+            guard case .authorizedKeyRestore(let request) = message else { return [] }
+            return [reply(request)]
+        }
+        let access = HostServiceAccess(
+            tokens: InMemoryDeviceTokenStore(tokens: [office.id: "test-token"]), makeBridgeConnection: { _, _ in service.connection() })
         let model = HostsModel(
             store: store, demoChannel: FakeHost(), hostConsent: consent, credentials: HostCredentials(deviceKey: deviceKey),
-            makeChannel: ChannelFactory(target, target).make)
+            hostService: access, makeChannel: ChannelFactory(target, target).make)
         model.load()
+        return (model, office, service, consent, target, deviceKey)
+    }
 
-        try await model.delete(office.id)
+    @Test("刪除用密碼加入過公鑰的主機：經主機服務送出 authorized_key.restore,帶這支裝置的公鑰,不跑 SSH 腳本(#869)")
+    func deleteSendsAuthorizedKeyRestore() async throws {
+        let rig = Self.deletionRig(system: .linux) { .authorizedKeyRestoreResult(.init(requestId: $0.requestId, restored: true)) }
 
-        await LoginShellModelTests.eventually { await target.homeFiles == [".ssh/authorized_keys": otherKeys] }
-        #expect(await target.homeFiles == [".ssh/authorized_keys": otherKeys])
+        try await rig.model.delete(rig.host.id)
+        try await waitUntil { !rig.service.requests(of: "authorized_key.restore").isEmpty }
+
+        let sent = try #require(rig.service.requests(of: "authorized_key.restore").first)
+        guard case .authorizedKeyRestore(let request) = sent else { throw CancellationError() }
+        #expect(request.publicKey == (try rig.key.publicKey()).openSSH)
+        #expect(!rig.consent.isGranted(HostWriteFeatureID.authorizedKey, host: rig.host.id.uuidString))
+        #expect(await rig.target.executions.allSatisfy { !$0.command.contains("authorized_keys") })
+    }
+
+    @Test("Windows 管理員那份還沒處理：提示公鑰還留在主機上,附管理員檔案的清除指令")
+    func deleteReportsPendingAdministratorsKey() async throws {
+        let rig = Self.deletionRig(system: .windows) {
+            .authorizedKeyRestoreResult(.init(requestId: $0.requestId, restored: true, administratorsPending: true))
+        }
+
+        try await rig.model.delete(rig.host.id)
+        try await waitUntil { await MainActor.run { rig.model.deviceKeyLeftBehind != nil } }
+
+        let leftBehind = try #require(rig.model.deviceKeyLeftBehind)
+        #expect(leftBehind.hostName == "Office")
+        #expect(leftBehind.command == AuthorizedKeyCommand.command(removing: try rig.key.publicKey(), on: .windowsAdministrator))
+
+        rig.model.dismissDeviceKeyLeftBehind()
+        #expect(rig.model.deviceKeyLeftBehind == nil)
+    }
+
+    @Test("還原失敗(主機寫入失敗)：提示公鑰還留在主機上,附清除指令")
+    func deleteReportsFailedRestore() async throws {
+        let rig = Self.deletionRig(system: .linux) {
+            .errorMessage(.init(requestId: $0.requestId, code: .hostWriteFailed, message: "journal broken"))
+        }
+
+        try await rig.model.delete(rig.host.id)
+        try await waitUntil { await MainActor.run { rig.model.deviceKeyLeftBehind != nil } }
+
+        let leftBehind = try #require(rig.model.deviceKeyLeftBehind)
+        #expect(leftBehind.command == AuthorizedKeyCommand.command(removing: try rig.key.publicKey(), on: .macOSAndLinux))
+    }
+
+    @Test("已還原、或不是 app 加的公鑰：不打擾使用者")
+    func deleteWithHarmlessOutcomesStaysQuiet() async throws {
+        let rig = Self.deletionRig(system: .linux) {
+            .authorizedKeyRestoreResult(.init(requestId: $0.requestId, restored: false, reason: .notInstalledByPurrdr))
+        }
+
+        try await rig.model.delete(rig.host.id)
+        try await waitUntil { !rig.service.requests(of: "authorized_key.restore").isEmpty }
+        for _ in 0..<20 { await Task.yield() }
+
+        #expect(rig.model.deviceKeyLeftBehind == nil)
     }
 
     @Test("刪除沒同意加入公鑰的主機：不另開連線改 authorized_keys")
     func deleteWithoutKeyConsentLeavesHostAlone() async throws {
         let target = FakeHost()
-        await target.serveHomeFiles()
         let factory = ChannelFactory(target, target)
         let office = HostConfiguration(
             name: "Office", endpoint: SSHEndpoint(host: "office", username: "demo"), openSSH: .deviceKey, operatingSystem: .linux)

@@ -22,13 +22,6 @@ struct HostCommandDeadlineTests {
 
     static let stuckCommands: [StuckCommand] = [
         StuckCommand(
-            testDescription: "主機檔案讀取",
-            command: HostFileScript.command(HostFileScript.read, arguments: [".purrdr/theme/README.md"]),
-            deadline: .seconds(20)
-        ) { host, sleep in
-            _ = try await HostFiles(channel: host, sleep: sleep).read([HostPath(".purrdr/theme/README.md")])
-        },
-        StuckCommand(
             testDescription: "偵測主機作業系統(探測，期限較短)",
             command: HerdrCommand.operatingSystem,
             deadline: .seconds(10)

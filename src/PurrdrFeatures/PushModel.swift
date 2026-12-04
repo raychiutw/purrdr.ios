@@ -592,13 +592,15 @@ public final class PushService {
 
     /// 移除主機時：不等待地刪掉那台主機上的配對並撤銷(行為規格 F14)。刪完配對後呼叫 `afterRemoving`(例如關閉為此另開的連線)。
     /// `installer` 是 `nil`(連不上主機服務)時只撤銷後台配對。
+    /// 回傳的 task 在配對刪完、後台撤銷後結束(呼叫端要排在它之後做事時等它)。
+    @discardableResult
     public func forget(
         hostID: String, installer: (any PushPluginInstalling)?,
         afterRemoving: @escaping @Sendable () async -> Void = PushService.nothingAfterRemoving
-    ) {
-        guard let keyHash = store.keyHash(forHost: hostID) else { return }
+    ) -> Task<Void, Never>? {
+        guard let keyHash = store.keyHash(forHost: hostID) else { return nil }
         store.setKeyHash(nil, forHost: hostID)
-        Task {
+        return Task {
             try? await installer?.remove()
             await afterRemoving()
             await revoke(keyHash: keyHash)

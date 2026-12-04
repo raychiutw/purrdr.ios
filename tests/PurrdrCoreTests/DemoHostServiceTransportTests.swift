@@ -779,4 +779,16 @@ struct DemoHostServiceSlashListTests {
         let result = try await connection.slashList()
         #expect(result.disabledPlugins == ["old-kit"])
     }
+
+    @Test("帶 pane id:另有專案層與 session 層的指令,讓 UI 看得到來源")
+    func slashListWithPaneFromDemo() async throws {
+        let connection = HTTPSHostConnection(
+            transport: DemoHostServiceTransport(host: DemoHost(sleep: { _ in })), deviceToken: { "demo-device-token" })
+
+        let catalog = await connection.catalog(cwd: "/Users/demo/ledger", transcriptPath: nil, paneID: "w1:p1")
+
+        #expect(catalog.sections.map(\.source) == [.builtIn, .project, .user, .plugin("demo-kit"), .session])
+        #expect(catalog.sections[1].commands.map(\.name) == ["ship-checklist"])
+        #expect(catalog.sections[4].commands.map(\.name) == ["fewer-permission-prompts"])
+    }
 }

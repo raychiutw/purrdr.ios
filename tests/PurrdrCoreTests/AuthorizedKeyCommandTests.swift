@@ -53,4 +53,18 @@ struct AuthorizedKeyCommandTests {
         let chinese = SSHPublicKey(openSSH: "ecdsa-sha2-nistp256 AAAAE2VjZHNh 我的手機")
         #expect(AuthorizedKeyCommand.command(adding: chinese, on: .macOSAndLinux).contains("echo 'ecdsa-sha2-nistp256 AAAAE2VjZHNh 我的手機' >>"))
     }
+
+    @Test("移除:macOS 與 Linux 備份後依公鑰本體濾掉那一行")
+    func removingPosix() {
+        #expect(AuthorizedKeyCommand.command(removing: key, on: .macOSAndLinux)
+            == "cp ~/.ssh/authorized_keys ~/.ssh/authorized_keys.bak && grep -vF -- 'AAAAE2VjZHNh' ~/.ssh/authorized_keys.bak > ~/.ssh/authorized_keys")
+    }
+
+    @Test("移除:Windows 使用者與管理員各自的檔案,只留下不含這支公鑰的行")
+    func removingWindows() {
+        #expect(AuthorizedKeyCommand.command(removing: key, on: .windows)
+            == #"$f = "$env:USERPROFILE\.ssh\authorized_keys"; (Get-Content $f) | Where-Object { $_ -notlike '*AAAAE2VjZHNh*' } | Set-Content $f"#)
+        #expect(AuthorizedKeyCommand.command(removing: key, on: .windowsAdministrator)
+            == #"$f = "$env:ProgramData\ssh\administrators_authorized_keys"; (Get-Content $f) | Where-Object { $_ -notlike '*AAAAE2VjZHNh*' } | Set-Content $f"#)
+    }
 }

@@ -6,8 +6,6 @@ import Foundation
 package enum HostScriptTimeLimit {
     /// 唯讀腳本的整體時限(秒)。比 app 端最長的讀取期限寬，app 先逾時，主機只負責收尾。
     package static let readSeconds = 120
-    /// Windows stdin stub 等完整腳本(結束標記)的時限(秒)。
-    package static let stdinScriptSeconds = 30
     /// 逾時的 exit code(同 GNU `timeout`)。
     package static let exitCode = 124
     /// 帶時限的 POSIX 腳本都有這個函式名稱(守門測試用)。
