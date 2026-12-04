@@ -89,8 +89,8 @@ struct AccountEntryPage: View {
 }
 
 extension View {
-    /// 沒登入流程的對話框(查無會員要不要加入、帳號通知):要掛在 NavigationStack 之外或外層,
-    /// 掛在會被推入頁蓋住的根頁上,推入登入頁後就不會出現。
+    /// 沒登入流程的對話框(查無會員要不要加入、帳號通知)與登入結果:要掛在 NavigationStack 之外或外層,
+    /// 掛在會被推入頁蓋住的根頁上,推入登入頁後對話框不會出現、登入結果也收不到(流程停在原步驟)。
     /// `isActive` 為 `false`(帳號頁不在路徑上)時不顯示,免得和付費牆等其他入口的對話框重複。
     func accountEntryAlerts(model: MemberModel, entry: Binding<AccountEntryFlow>, isActive: Bool = true) -> some View {
         modifier(AccountEntryAlerts(model: model, entry: entry, isActive: isActive))
@@ -108,6 +108,14 @@ private struct AccountEntryAlerts: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            // 登入結果決定下一頁:登入進帳號頁、加入進步驟(#408)。
+            .onChange(of: model.lastSignIn) { _, event in
+                guard isActive, let event else { return }
+                entry.signedIn(memberCreated: event.memberCreated)
+            }
+            .onChange(of: model.phase) { _, phase in
+                if phase == .signedOut { entry.reset() }
+            }
             // 登入頁查無這個帳號的會員:擋下並問要不要加入,確認才進加入流程(#434)。
             .alert("No Member Found", isPresented: Binding(get: { isActive && model.memberNotFound }, set: { if !$0 { model.dismissMemberNotFound() } })) {
                 Button("Join") { entry.switchToJoin() }

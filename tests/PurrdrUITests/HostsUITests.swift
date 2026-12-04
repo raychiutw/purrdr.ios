@@ -73,10 +73,13 @@ final class HostsUITests: XCTestCase {
             XCTAssertFalse(app.buttons["hosts.host.Studio Mac"].exists, "主機詳細頁內不該有主機清單列")
         }
 
-        // 首頁「主機」區(#274、#742)打開「Use Host Theme」:先同意，之後顯示主機的 herdr 主題名稱;關掉後名稱消失。
+        // 主機的「外觀」子頁(#274、#855)打開「Use Host Theme」:先同意，之後顯示主機的 herdr 主題名稱;關掉後名稱消失。
         step("主機主題") {
+            let appearance = app.element("hosts.appearance")
+            XCTAssertTrue(app.scrollIntoView(appearance, search: .down, limit: 10, timeout: 5), "主機頁沒有外觀")
+            appearance.tap()
             let toggle = app.switches["settings.hostTheme"]
-            XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 10, timeout: 5), "首頁沒有主機主題開關")
+            XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 10, timeout: 5), "外觀頁沒有主機主題開關")
             toggle.switches.firstMatch.tap()
             let alert = app.alerts.firstMatch
             XCTAssertTrue(alert.waitUntilExists(timeout: 5), "沒有詢問同意")

@@ -30,21 +30,26 @@ final class ConversationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["youShouldKnow.summary"].exists, "列表不該有註記卡")
         app.openConversation(paneID: "w1:p1", host: "demo")
 
-        // 頂列右上只有用量環與「⋯」(#617):沒有 Inspector 開關鈕,兩顆並排(系統合成一顆膠囊)。
+        // 頂列右上是 [用量環｜終端機｜⋯](#617、#844):沒有 Inspector 開關鈕,三顆依序並排(系統合成一顆膠囊)。
         let ring = app.buttons["conversation.usage"].firstMatch
+        let terminal = app.buttons["terminal.open"].firstMatch
         let more = app.buttons["conversation.more"].firstMatch
         XCTAssertTrue(ring.waitUntilExists(timeout: 15), "沒有用量環")
+        XCTAssertTrue(terminal.waitUntilExists(timeout: 5), "頂列沒有終端機按鈕(#844)")
         XCTAssertTrue(more.exists, "沒有「⋯」")
         XCTAssertFalse(app.buttons["conversation.inspectorToggle"].exists, "不該有 Inspector 開關鈕")
-        XCTAssertLessThanOrEqual(ring.frame.maxX, more.frame.minX + 1, "用量環應該在「⋯」左邊並排")
-        // 同一個 ToolbarItemGroup 由系統合成一顆膠囊:兩顆同高、垂直置中對齊,間距是膠囊內的間距(不是兩個獨立工具列項目的距離)。
+        XCTAssertLessThanOrEqual(ring.frame.maxX, terminal.frame.minX + 1, "用量環應該在終端機按鈕左邊並排")
+        XCTAssertLessThanOrEqual(terminal.frame.maxX, more.frame.minX + 1, "終端機按鈕應該在「⋯」左邊並排")
+        // 同一個 ToolbarItemGroup 由系統合成一顆膠囊:三顆同高、垂直置中對齊,相鄰間距是膠囊內的間距(不是兩個獨立工具列項目的距離)。
         // XCUITest 看不到合成後的玻璃形狀,以 frame 關係佐證。
-        XCTAssertEqual(ring.frame.midY, more.frame.midY, accuracy: 2, "用量環與「⋯」垂直沒有對齊")
-        XCTAssertEqual(ring.frame.height, more.frame.height, accuracy: 4, "用量環與「⋯」不同高")
-        XCTAssertLessThanOrEqual(more.frame.minX - ring.frame.maxX, 24, "用量環與「⋯」間距太大,不像同一顆膠囊")
+        for (left, right, name) in [(ring, terminal, "用量環與終端機"), (terminal, more, "終端機與「⋯」")] {
+            XCTAssertEqual(left.frame.midY, right.frame.midY, accuracy: 2, "\(name)垂直沒有對齊")
+            XCTAssertEqual(left.frame.height, right.frame.height, accuracy: 4, "\(name)不同高")
+            XCTAssertLessThanOrEqual(right.frame.minX - left.frame.maxX, 24, "\(name)間距太大,不像同一顆膠囊")
+        }
         let back = app.navigationBars.buttons.element(boundBy: 0)
         if back.exists, back.frame.maxX < ring.frame.minX {
-            XCTAssertGreaterThan(ring.frame.minX - back.frame.maxX, more.frame.minX - ring.frame.maxX, "用量環離返回鈕比離「⋯」還近")
+            XCTAssertGreaterThan(ring.frame.minX - back.frame.maxX, terminal.frame.minX - ring.frame.maxX, "用量環離返回鈕比離終端機按鈕還近")
         }
 
         // 輸入卡片離左右邊緣 12pt(比訊息的 16pt 各寬 4pt,#512);輸入框浮在內容上，不貼齊螢幕邊緣。

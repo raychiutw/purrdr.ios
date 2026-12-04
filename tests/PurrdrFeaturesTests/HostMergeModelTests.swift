@@ -9,7 +9,7 @@ import Testing
 @MainActor
 @Suite("主機合併(HostsModel)")
 struct HostMergeModelTests {
-    static let sharedHostID = "3f9a1c7e5b2d4a8f9c0e1b2a3d4c5e6f"
+    nonisolated static let sharedHostID = "3f9a1c7e5b2d4a8f9c0e1b2a3d4c5e6f"
     static let claude = AgentID(herdrName: "claude")
 
     final class Recorder: HostChangeRecorder {
@@ -142,5 +142,31 @@ struct HostMergeModelTests {
         #expect(store.hosts.first { $0.id == https.id }?.keepSeparate == true)
         try model.learnHostServiceID(Self.sharedHostID, for: https.id)
         #expect(model.pendingMerge == nil)
+    }
+
+    private struct IdentifiedConnection: ForwardingHostConnection {
+        let base: any HostConnection = FakeHostConnection()
+        func hostServiceID() async throws -> String? { HostMergeModelTests.sharedHostID }
+    }
+
+    @Test("存好新主機就自己讀主機 ID 並詢問合併，不靠哪個畫面出現")
+    func savingAHostAsksToMergeWithoutAnyScreen() async throws {
+        var known = ssh
+        known.hostServiceID = Self.sharedHostID
+        store.hosts = [known]
+        let model = HostsModel(
+            store: store, demoChannel: FakeHost(),
+            hostService: HostServiceAccess(
+                tokens: InMemoryDeviceTokenStore(tokens: [https.id: "token"]), makeConnection: { _, _ in IdentifiedConnection() }),
+            makeChannel: ChannelFactory().make)
+        model.migratesAgentSettingsOnLoad = false
+        model.load()
+
+        try store.save(https)
+        model.didSave(https)
+
+        try await waitUntil { await model.pendingMerge != nil }
+        #expect(model.pendingMerge?.keptID == known.id)
+        #expect(model.pendingMerge?.addedID == https.id)
     }
 }

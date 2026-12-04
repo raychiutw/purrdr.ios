@@ -31,6 +31,8 @@ public final class PaneTerminalModel: TerminalSessionModel {
     public var fontSize: Double { fontSizing.current }
     /// 一次性的提示(例如貼上太大)。
     public var notice: DisplayedError?
+    /// 按鍵、貼上的次數:畫面看到它變了就停掉放手後的慣性捲動,打字回到最新後不再被慣性捲回去。
+    public private(set) var inputSerial = 0
     public let paneID: String
     public let title: String
 
@@ -306,6 +308,7 @@ public final class PaneTerminalModel: TerminalSessionModel {
     public func type(_ data: Data) {
         guard isInteractive else { return }
         clearPendingScrolls()
+        inputSerial += 1
         if !modifiers.isEmpty, let text = String(data: data, encoding: .utf8), text.count == 1, let character = text.first {
             press(.character(character))
             return
@@ -317,6 +320,7 @@ public final class PaneTerminalModel: TerminalSessionModel {
     public func press(_ key: TerminalKey, adding extraModifiers: TerminalModifiers, applicationCursor: Bool) {
         guard isInteractive else { return }
         clearPendingScrolls()
+        inputSerial += 1
         outbox?.yield(.bytes(modifiers.release(encoding: key, adding: extraModifiers, applicationCursor: applicationCursor)))
     }
 
@@ -333,6 +337,7 @@ public final class PaneTerminalModel: TerminalSessionModel {
     public func paste(_ text: String) {
         guard isInteractive, !text.isEmpty else { return }
         clearPendingScrolls()
+        inputSerial += 1
         let body = Data(text.utf8)
         guard body.count <= Self.maxPasteBytes else {
             notice = DisplayedError(String(localized: "This paste is too large to send to the terminal."), category: "Terminal", code: "pasteTooLarge")

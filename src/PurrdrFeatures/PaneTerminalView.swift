@@ -629,6 +629,8 @@ struct TerminalScreen: UIViewRepresentable {
         private var momentum: TerminalScrollMomentum?
         private weak var momentumView: PurrdrTerminalView?
         private var momentumLocation = CGPoint.zero
+        /// 慣性開始時的輸入序號:之後有按鍵或貼上(回到最新)就停掉慣性,不再把畫面捲回去。
+        private var momentumInputSerial = 0
         private var lastTickTimestamp: CFTimeInterval?
         private var displayLink: CADisplayLink?
         private var tapToStopRecognizer: UITapGestureRecognizer?
@@ -710,13 +712,14 @@ struct TerminalScreen: UIViewRepresentable {
             momentumView = view
             momentumLocation = location
             lastTickTimestamp = nil
+            momentumInputSerial = model.inputSerial
             let link = CADisplayLink(target: self, selector: #selector(momentumTick(_:)))
             link.add(to: .main, forMode: .common)
             displayLink = link
         }
 
         @objc private func momentumTick(_ link: CADisplayLink) {
-            guard var current = momentum, let view = momentumView else {
+            guard var current = momentum, let view = momentumView, model.inputSerial == momentumInputSerial else {
                 stopMomentum()
                 return
             }
