@@ -13,7 +13,7 @@ struct PlusCardView: View {
     let manage: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: InlineButtonSpacing.betweenButtons) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     if titleIsWarning {

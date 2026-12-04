@@ -26,6 +26,12 @@ enum InlineButtonSize: Sendable {
     var hitOutset: CGFloat { (hitTarget - height) / 2 }
 }
 
+/// 頁內按鈕的間距(spec #862):並列的按鈕 12pt;文字按鈕與相鄰的無邊框元件(說明文字、連結)至少 24pt。
+enum InlineButtonSpacing {
+    static let betweenButtons: CGFloat = 12
+    static let textToPlain: CGFloat = 24
+}
+
 extension AccessibleColors {
     /// 文字按鈕(次要)的主色字:對深色四層背景與淺色頁面、卡片都 ≥ 4.5:1;增加對比用更深／更亮的值。
     static let inlineButtonText = ContrastPalette(
@@ -163,7 +169,8 @@ private struct InlineButtonModifier: ViewModifier {
             content.controlSize(.large).buttonSizing(.flexible).frame(minWidth: size.minWidth)
         case .compact:
             content.controlSize(.regular).buttonSizing(.fitted).font(.subheadline)
-                .contentShape(.interaction, Rectangle().inset(by: -size.hitOutset))
+                .frame(minWidth: size.hitTarget, minHeight: size.hitTarget)
+                .contentShape(.interaction, Rectangle())
         }
     }
 }

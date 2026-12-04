@@ -417,6 +417,7 @@ public struct ConversationView: View {
                             .accessibilityIdentifier("conversation.missingSession.command")
                         Button("Copy", systemImage: "document.on.document") { Clipboard.copy(command) }
                             .secondaryInlineButton(size: .compact)
+                            .padding(.top, InlineButtonSpacing.textToPlain - 12)
                             .accessibilityLabel(Text("Copy \(command)"))
                             .accessibilityIdentifier("conversation.missingSession.copy")
                     }

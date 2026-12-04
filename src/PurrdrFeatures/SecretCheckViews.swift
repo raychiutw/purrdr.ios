@@ -66,7 +66,7 @@ struct SecretCheckSheet: View {
         }
         .appSheetList()
         .safeAreaBar(edge: .bottom) {
-            VStack(spacing: 10) {
+            VStack(spacing: InlineButtonSpacing.betweenButtons) {
                 Button {
                     check.returnToEditing()
                 } label: {
