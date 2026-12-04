@@ -55,15 +55,15 @@ Tailscale SSH 的規則要求連線端定期在瀏覽器重新登入 Tailscale(T
 _避免_:二次驗證、2FA、re-auth
 
 **主機服務**(Host service):
-HTTPS 連線方式在主機上執行的 Purrdr 常駐程式;只聽本機，直接連 herdr 的本機 socket,只提供 herdr 相關操作，不能執行任意指令。畫面稱「主機服務」(英文 Host Service),在主機首頁的「主機服務」區顯示版本、更新與已配對裝置。
+每台主機都要裝的 Purrdr 常駐程式(HTTPS 直接連,SSH 經主機橋接);只聽本機，直接連 herdr 的本機 socket,只提供 herdr 相關操作，不能執行任意指令。畫面稱「主機服務」(英文 Host Service),在主機首頁的「主機服務」區顯示版本、更新與已配對裝置。
 _避免_:Purrdr 連線助理(舊畫面名稱)、Daemon、Agent、Server、主機外掛(主機外掛是推播用的另一個元件)
 
 **主機橋接**(Host bridge):
-以 SSH 連線時，在主機上把 SSH 通道接到主機服務的那一段;接上之後與 HTTPS 連線方式沒有差別(ADR-0018,尚未實作)。
+以 SSH 連線時，在主機上把 SSH 通道接到主機服務的那一段;接上之後與 HTTPS 連線方式沒有差別(ADR-0018)。
 _避免_:Relay、中繼、Tunnel、Proxy
 
 **主機 ID**(Host ID):
-主機服務給自己的固定識別碼，用來認出「同一台主機」，不論用哪種連線方式。不是憑證(ADR-0018,尚未實作)。
+主機服務給自己的固定識別碼，用來認出「同一台主機」，不論用哪種連線方式。不是憑證(ADR-0018)。
 _避免_:主機身分(那是 SSH 的主機身分確認)、裝置權杖
 
 **HTTPS 埠**(HTTPS port):
@@ -131,15 +131,15 @@ _避免_:新程式碼與文件不再使用這個詞
 _避免_:新程式碼與文件不再使用這個詞
 
 **Agent hook**(Agent hook):
-裝在 Agent 設定裡、在特定時刻通知主機服務的掛勾;只對 herdr Pane 內的 session 生效(ADR-0020,尚未實作)。
+裝在 Agent 設定裡、在特定時刻通知主機服務的掛勾;只對 herdr Pane 內的 session 生效(ADR-0020)。
 _避免_:主機外掛(那是 herdr 的 plugin)、Watcher
 
 **手機核准**(Phone approval):
-在裝置上回答 Agent 的權限請求，與主機上的 TUI 先答先贏;沒有人回答不會自動放行(ADR-0020,尚未實作)。
+在裝置上回答 Agent 的權限請求，與主機上的 TUI 先答先贏;沒有人回答不會自動放行(ADR-0020)。
 _避免_:自動核准、授權
 
 **提問**(Question):
-Agent 停下來請使用者選擇或填寫的一組題目，可能有多題、可單選或多選。回答與主機上的 TUI 先答先贏，以對話紀錄的結果為準(ADR-0020,尚未實作)。
+Agent 停下來請使用者選擇或填寫的一組題目，可能有多題、可單選或多選。回答與主機上的 TUI 先答先贏，以對話紀錄的結果為準(ADR-0020)。
 _避免_:問題(和故障混淆)、手機核准(專指權限請求)
 
 **提問卡**(Question card):
@@ -228,7 +228,7 @@ _避免_:視窗(那是 iPad 的 app 視窗)、Window
 _避免_:用量條(舊的進度條呈現已移除)、額度卡
 
 **用量頁**(Usage page):
-設定根頁裡跨主機看方案用量的頁面:依 Agent 分段，同一個帳號在多台主機只列一次，不同帳號各自列出、不加總(ADR-0023,尚未實作)。
+設定根頁裡跨主機看方案用量的頁面:依 Agent 分段，同一個帳號在多台主機只列一次，不同帳號各自列出、不加總(ADR-0023)。
 _避免_:用量子頁、Limits、額度頁
 
 **用量環**(Usage ring,#513):
@@ -284,7 +284,7 @@ _避免_:Crash log、錯誤報告、卡頓記錄(只指其中一種時才用)
 _避免_:命令列、Console、Terminal(單獨使用時分不出是 Pane 終端機還是登入 Shell)
 
 **登入 Shell**(Login shell):
-直接在主機上開的一般 shell,背後沒有 herdr Pane;入口在主機首頁的「工具」區(只有 SSH 主機)。尺寸本來就配合手機,不影響主機上任何 Pane。與 Pane 終端機的差別:Pane 終端機看的是 herdr 管理的 Agent 或 shell Pane,登入 Shell 是這支手機自己開的一條 shell。
+直接在主機上開的一般 shell,背後沒有 herdr Pane;入口在主機詳細頁的「工具」區(只有 SSH 主機)。尺寸本來就配合手機,不影響主機上任何 Pane。與 Pane 終端機的差別:Pane 終端機看的是 herdr 管理的 Agent 或 shell Pane,登入 Shell 是這支手機自己開的一條 shell。
 _避免_:Raw SSH、Console、Pane 終端機(那是接到 herdr Pane 的)
 
 **輸入元件**(Terminal input view):
@@ -340,7 +340,7 @@ _避免_:主機狀態（太籠統）、Uptime、Online status
 _避免_:通知類型、通知分類、Category（那是 iOS 通知的動作類別）
 
 **推播外掛安裝**(Push plugin installer):
-App 對「一支裝置 × 一台主機」的推播主機端操作：查狀態、安裝(寫推播配對，必要時裝主機外掛)、移除(刪這支裝置的配對，最後一支時移除 Purrdr 裝的外掛)。SSH 主機以 `herdr plugin install` 實作;HTTPS 主機由主機服務代為執行。
+App 對「一支裝置 × 一台主機」的推播主機端操作：查狀態、安裝(寫推播配對，必要時裝主機外掛)、移除(刪這支裝置的配對，最後一支時移除 Purrdr 裝的外掛)。由主機服務代為執行(SSH 主機經主機橋接)。
 _避免_:Push host、推播主機
 
 **通知裝置**(Push device):
