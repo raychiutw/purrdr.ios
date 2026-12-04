@@ -58,6 +58,7 @@ struct GeneralNotificationsPage: View {
             }
         }
         .navigationTitle("Notifications")
+        .hidesCollapsedTitle()
     }
 }
 
@@ -113,6 +114,7 @@ struct AppearanceSettingsPage: View {
             }
         }
         .navigationTitle("Appearance")
+        .hidesCollapsedTitle()
     }
 }
 
@@ -163,6 +165,7 @@ struct ChatAndInputSettingsPage: View {
             }
         }
         .navigationTitle("Chat and Input")
+        .hidesCollapsedTitle()
     }
 }
 
@@ -175,6 +178,7 @@ struct AppLockSettingsPage: View {
             AppLockSettingsSection(lock: lock)
         }
         .navigationTitle("App Lock")
+        .hidesCollapsedTitle()
         // 使用者可能剛到系統設定加上或移除裝置密碼。
         .task { lock.refreshAvailability() }
     }
@@ -189,6 +193,7 @@ struct DemoModeSettingsPage: View {
             DemoModeSettingsSection(demo: demo)
         }
         .navigationTitle("Demo Mode")
+        .hidesCollapsedTitle()
     }
 }
 
@@ -226,6 +231,7 @@ struct SupportSettingsPage: View {
             }
         }
         .navigationTitle("Support")
+        .hidesCollapsedTitle()
     }
 }
 
@@ -246,5 +252,6 @@ struct AboutSettingsPage: View {
             }
         }
         .navigationTitle("About")
+        .hidesCollapsedTitle()
     }
 }

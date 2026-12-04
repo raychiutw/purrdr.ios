@@ -33,13 +33,8 @@ enum InlineButtonSpacing {
 }
 
 extension AccessibleColors {
-    /// 文字按鈕(次要)的主色字:對深色四層背景與淺色頁面、卡片都 ≥ 4.5:1;增加對比用更深／更亮的值。
-    static let inlineButtonText = ContrastPalette(
-        light: ThemeColor(red: 0x0B, green: 0x7A, blue: 0x5C),
-        dark: ThemeColor(red: 0x3C, green: 0xCF, blue: 0x9E),
-        lightHighContrast: ThemeColor(red: 0x07, green: 0x5C, blue: 0x45),
-        darkHighContrast: ThemeColor(red: 0x7F, green: 0xE3, blue: 0xC1)
-    )
+    /// 文字按鈕(次要)的主色字:沿用主色四階(綠色只用主色,ADR-0011),對各背景都 ≥ 4.5:1。
+    static let inlineButtonText = planUsageAmple
 
     /// 文字按鈕(警告)的紅字。
     static let destructiveButtonText = ContrastPalette(
@@ -80,23 +75,6 @@ extension ContrastPalette {
 
 /// 頁內按鈕外觀的純規則(可單元測試)。
 enum InlineButtonAppearance {
-    private static let lightBackgrounds = [
-        ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF), ThemeColor(red: 0xF2, green: 0xF2, blue: 0xF7),
-        ThemeColor(red: 0xEF, green: 0xEF, blue: 0xF0),
-    ]
-    private static let lightHighContrastBackgrounds = [
-        ThemeColor(red: 0xFF, green: 0xFF, blue: 0xFF), ThemeColor(red: 0xEB, green: 0xEB, blue: 0xF0),
-        ThemeColor(red: 0xEF, green: 0xEF, blue: 0xF0),
-    ]
-    private static let darkBackgrounds = [
-        ThemeColor(red: 0x00, green: 0x00, blue: 0x00), ThemeColor(red: 0x1C, green: 0x1C, blue: 0x1E),
-        ThemeColor(red: 0x2C, green: 0x2C, blue: 0x2E), ThemeColor(red: 0x3A, green: 0x3A, blue: 0x3C),
-    ]
-    private static let darkHighContrastBackgrounds = [
-        ThemeColor(red: 0x00, green: 0x00, blue: 0x00), ThemeColor(red: 0x24, green: 0x24, blue: 0x26),
-        ThemeColor(red: 0x36, green: 0x36, blue: 0x38), ThemeColor(red: 0x44, green: 0x44, blue: 0x46),
-    ]
-
     /// 文字按鈕的字色;實心回 `nil`。主機主題色對各背景不到 4.5:1 就退回預設主色。
     static func textColor(kind: InlineButtonKind, isDark: Bool, highContrast: Bool, hostTint: ThemeColor?) -> ThemeColor? {
         switch kind {
@@ -112,12 +90,7 @@ enum InlineButtonAppearance {
     }
 
     private static func isReadable(_ color: ThemeColor, isDark: Bool, highContrast: Bool) -> Bool {
-        let backgrounds = switch (isDark, highContrast) {
-        case (false, false): lightBackgrounds
-        case (true, false): darkBackgrounds
-        case (false, true): lightHighContrastBackgrounds
-        case (true, true): darkHighContrastBackgrounds
-        }
+        let backgrounds = ContrastBackdrops.backgrounds(isDark: isDark, highContrast: highContrast)
         return backgrounds.allSatisfy { color.contrastRatio(with: $0) >= 4.5 }
     }
 }
@@ -148,7 +121,7 @@ private struct InlineButtonModifier: ViewModifier {
                 ? AnyShapeStyle(AccessibleColors.destructiveButtonFill.color) : AnyShapeStyle(ProminentFillStyle())
             let onFill: AnyShapeStyle = isDestructive
                 ? AnyShapeStyle(AccessibleColors.onDestructiveButtonFill.color) : AnyShapeStyle(OnProminentFillStyle())
-            sized(content.buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(fill).foregroundStyle(onFill))
+            sized(content.solidCapsuleButton(fill: fill, onFill: onFill))
         } else {
             sized(content.buttonStyle(DisabledProminentButtonStyle(minHeight: size.height)))
         }
@@ -158,7 +131,7 @@ private struct InlineButtonModifier: ViewModifier {
         let hostTint = hostTheme?.app(ThemeAppearance(colorScheme)).tint
         let resolved = InlineButtonAppearance.textColor(
             kind: kind, isDark: colorScheme == .dark, highContrast: contrast == .increased, hostTint: hostTint)
-        let tint = resolved.map(Color.init) ?? Color.accentColor
+        let tint = resolved.map(Color.init) ?? Color.appAccent
         return sized(content.buttonStyle(.borderless).tint(tint))
     }
 

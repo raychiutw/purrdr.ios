@@ -131,6 +131,7 @@ struct SettingsTab: View {
                 .id(overview.host)
                 .appPageContentWidth()
                 .navigationTitle(overview.name)
+                .hidesCollapsedTitle()
         }
     }
 
@@ -229,10 +230,12 @@ struct SettingsTab: View {
                     hosts: hosts, host: selection, member: member, openAccount: { flow.requestSignIn() },
                     pair: { flow.path.append(.pairGuide($0)) })
                     .navigationTitle("Notifications")
+                    .hidesCollapsedTitle()
             case .agents(let selection):
                 if let model = statusCache.agentSettings(for: selection, hosts: hosts) {
                     HostAgentsPage(host: selection, model: model, integration: hosts.member(for: selection).agentIntegrationModel())
                         .navigationTitle("Agent")
+                        .hidesCollapsedTitle()
                 }
             case .agent(let selection, let agent):
                 if let model = statusCache.agentSettings(for: selection, hosts: hosts) {
@@ -241,16 +244,19 @@ struct SettingsTab: View {
                         claudeHooks: route.hostID.flatMap { statusCache.models(for: $0, hosts: hosts)?.claudeHooks },
                         isReadOnly: hosts.overview(for: selection)?.status == .readOnly)
                         .navigationTitle(Text(verbatim: model.row(for: agent)?.name ?? agent.canonicalName))
+                        .hidesCollapsedTitle()
                 }
             case .hostService(let id):
                 if let models = statusCache.models(for: id, hosts: hosts) {
                     HostServicePage(hosts: hosts, hostID: id, models: models)
                         .navigationTitle("Host Service")
+                        .hidesCollapsedTitle()
                 }
             case .pairedDevices(let id):
                 if let devices = statusCache.models(for: id, hosts: hosts)?.pairedDevices {
                     PairedDevicesPage(model: devices)
                         .navigationTitle("Paired Devices")
+                        .hidesCollapsedTitle()
                 }
             case .hostName(let id):
                 if let overview = hosts.overview(for: .host(id)) {
@@ -260,6 +266,7 @@ struct SettingsTab: View {
                     onRejected: { actionError = DisplayedError($0, category: "Settings", code: "hostName.rejected") },
                     onSaved: { actionError = nil })
                         .navigationTitle("Name")
+                        .hidesCollapsedTitle()
                 }
             case .appearance(let id):
                 if let overview = hosts.overview(for: .host(id)) {
@@ -269,11 +276,13 @@ struct SettingsTab: View {
                         canChangeHostSettings: HostHomeLayout.showsAdvanced(overview, settings: settings),
                         isReadOnly: overview.status == .readOnly)
                         .navigationTitle("Appearance")
+                        .hidesCollapsedTitle()
                 }
             case .advanced(let id):
                 if let overview = hosts.overview(for: .host(id)) {
                     HostAdvancedPage(settings: hosts.member(for: .host(id)).settings(), isReadOnly: overview.status == .readOnly)
                         .navigationTitle("Advanced")
+                        .hidesCollapsedTitle()
                 }
             case .generalNotifications:
                 GeneralNotificationsPage(hosts: hosts, member: member, flow: flow)
