@@ -39,14 +39,15 @@ struct AddHostGuideHTTPSTests {
     }
 
     static func atInstall(_ model: AddHostGuideModel, system: HostOperatingSystem = .macOS) {
+        model.choose(system)
         model.choose(.https)
         model.advance()
-        model.choose(system)
     }
 
-    @Test("選 HTTPS:先準備 Tailscale(App Store 與電腦下載頁，可分享)、再選系統、裝主機服務、配對")
+    @Test("選 HTTPS:先選系統與連線方式、準備 Tailscale(App Store 與電腦下載頁，可分享)、裝主機服務、配對")
     func httpsStepsInOrder() async throws {
         let model = try await Self.rig().model
+        model.choose(.macOS)
         model.choose(.https)
         #expect(model.step == .tailscale)
         let links = model.tailscaleInstructions.compactMap(\.link)
@@ -54,8 +55,6 @@ struct AddHostGuideHTTPSTests {
         #expect(links.contains(AddHostGuideModel.tailscaleDownload))
         #expect(model.canAdvance)
         model.advance()
-        #expect(model.step == .system)
-        model.choose(.macOS)
         #expect(model.step == .install)
         model.advance()
         #expect(model.step == .pair)

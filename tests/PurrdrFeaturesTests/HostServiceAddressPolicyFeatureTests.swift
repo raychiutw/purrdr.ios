@@ -23,9 +23,9 @@ struct HostServiceAddressPolicyFeatureTests {
     static func guide(policy: HostServiceAddress.Policy) -> AddHostGuideModel {
         let model = AddHostGuideModel(store: MemoryHostStore(), hostService: HostServiceConnections().access(), makeChannel: ChannelFactory().make)
         model.addressPolicy = policy
+        model.choose(.macOS)
         model.choose(.https)
         model.advance()
-        model.choose(.macOS)
         model.advance()
         model.pairAddress = "127.0.0.1"
         model.pairPort = "47820"
