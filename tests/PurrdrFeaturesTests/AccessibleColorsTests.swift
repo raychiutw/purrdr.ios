@@ -392,7 +392,7 @@ struct DisabledProminentContrastTests {
     }
 }
 
-/// 頁內按鈕的字色對其底色(#849、spec #848):淡底是 tint 以固定不透明度疊在頁面／卡片／浮起層上,字色對疊色後的底 ≥ 4.5:1。
+/// 頁內按鈕的實心對比(#849、#863);文字按鈕的字色對比在 `InlineButtonTextColorTests`。
 /// 主要按鈕(主色實心＋`onAccent`)的對比由 `AccentColorTests.onAccentContrast` 守門。
 @Suite("頁內按鈕對比")
 struct InlineButtonColorsTests {
@@ -401,32 +401,6 @@ struct InlineButtonColorsTests {
     /// 深色的頁面、卡片與浮起層(#000000／#1C1C1E／#2C2C2E;增加對比 #000000／#242426／#363638)。
     static let darkBackgrounds = Array(AccessibleColorsTests.darkSecondaryBackgrounds.prefix(3))
     static let darkHighContrastBackgrounds = Array(AccessibleColorsTests.darkHighContrastBackgrounds.prefix(3))
-
-    static func expectSoftButtonReadable(text: ContrastPalette, fill: ContrastPalette, lightOpacity: Double, darkOpacity: Double) {
-        let cases: [(String, ThemeColor, ThemeColor, [ThemeColor], Double)] = [
-            ("淺色", text.light, fill.light, lightBackgrounds, lightOpacity),
-            ("深色", text.dark, fill.dark, darkBackgrounds, darkOpacity),
-            ("淺色高對比", text.lightHighContrast, fill.lightHighContrast, lightHighContrastBackgrounds, lightOpacity),
-            ("深色高對比", text.darkHighContrast, fill.darkHighContrast, darkHighContrastBackgrounds, darkOpacity),
-        ]
-        for (name, textColor, fillColor, backgrounds, opacity) in cases {
-            for background in backgrounds {
-                let softFill = SuggestionFillInContrastTests.composite(fillColor, over: background, opacity: opacity)
-                let ratio = textColor.contrastRatio(with: softFill)
-                #expect(ratio >= 4.5, "\(name) 字 \(textColor) 對淡底 \(softFill)(疊在 \(background))只有 \(ratio)")
-            }
-        }
-    }
-
-    @Test("次要按鈕:主色淡底上的字(淺色 #075C45、深色主色)≥ 4.5:1,不透明度淺色 12%、深色 16%")
-    func secondaryButtonContrast() {
-        #expect(AccessibleColors.secondaryButtonText.light == ThemeColor(red: 0x07, green: 0x5C, blue: 0x45))
-        #expect(InlineButtonFill.softAccentOpacity(isDark: false) == 0.12)
-        #expect(InlineButtonFill.softAccentOpacity(isDark: true) == 0.16)
-        Self.expectSoftButtonReadable(
-            text: AccessibleColors.secondaryButtonText, fill: AccessibleColors.planUsageAmple,
-            lightOpacity: 0.12, darkOpacity: 0.16)
-    }
 
     @Test("破壞性按鈕:紅色實心的字(淺色白字、深色黑字)對底色 ≥ 4.5:1")
     func destructiveSolidContrast() {
@@ -441,16 +415,5 @@ struct InlineButtonColorsTests {
             let ratio = textColor.contrastRatio(with: fillColor)
             #expect(ratio >= 4.5, "\(name) \(textColor) 對 \(fillColor) 只有 \(ratio)")
         }
-    }
-
-    @Test("破壞性次要按鈕:紅色淡底上的字(淺色 #9C0010、深色 #FF8A82)≥ 4.5:1,不透明度淺色 10%、深色 16%")
-    func destructiveSoftContrast() {
-        #expect(AccessibleColors.destructiveButtonSoftText.light == ThemeColor(red: 0x9C, green: 0x00, blue: 0x10))
-        #expect(AccessibleColors.destructiveButtonSoftText.dark == ThemeColor(red: 0xFF, green: 0x8A, blue: 0x82))
-        #expect(InlineButtonFill.softDestructiveOpacity(isDark: false) == 0.10)
-        #expect(InlineButtonFill.softDestructiveOpacity(isDark: true) == 0.16)
-        Self.expectSoftButtonReadable(
-            text: AccessibleColors.destructiveButtonSoftText, fill: AccessibleColors.destructiveButtonFill,
-            lightOpacity: 0.10, darkOpacity: 0.16)
     }
 }
