@@ -69,7 +69,7 @@ struct SettingsTab: View {
                 Text("Add a host to see its status, usage, and settings here.")
             } actions: {
                 Button("Add Host") { flow.path.append(.addHost) }
-                    .filledProminentButtonStyle()
+                    .primaryInlineButton()
                     .accessibilityIdentifier("settings.addHost")
             }
             .accessibilityIdentifier("hosts.noHost")
