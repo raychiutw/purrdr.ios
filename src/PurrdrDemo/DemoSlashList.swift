@@ -10,7 +10,7 @@ enum DemoSlashList {
         var commands: [HostServiceProtocol.SlashCommandEntry] = []
         if paneID != nil {
             commands.append(
-                .init(name: "release-notes", argumentHint: "[version]", summary: "Draft release notes for this project", source: "project"))
+                .init(name: "ship-checklist", argumentHint: "[version]", summary: "Run this project's pre-release checklist", source: "project"))
         }
         commands.append(.init(name: "standup", summary: "Summarize yesterday's work for standup", source: "user"))
         commands.append(.init(name: "weekly-summary", summary: "Summarize this week's commits", source: "user"))

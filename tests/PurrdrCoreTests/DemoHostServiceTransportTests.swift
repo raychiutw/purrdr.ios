@@ -788,7 +788,7 @@ struct DemoHostServiceSlashListTests {
         let catalog = await connection.catalog(cwd: "/Users/demo/ledger", transcriptPath: nil, paneID: "w1:p1")
 
         #expect(catalog.sections.map(\.source) == [.builtIn, .project, .user, .plugin("demo-kit"), .session])
-        #expect(catalog.sections[1].commands.map(\.name) == ["release-notes"])
+        #expect(catalog.sections[1].commands.map(\.name) == ["ship-checklist"])
         #expect(catalog.sections[4].commands.map(\.name) == ["fewer-permission-prompts"])
     }
 }
