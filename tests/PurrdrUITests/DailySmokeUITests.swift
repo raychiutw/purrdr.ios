@@ -442,8 +442,8 @@ final class DailySmokeUITests: XCTestCase {
             let add = app.buttons["hosts.add"]
             XCTAssertTrue(add.waitUntilExists(timeout: 5))
             add.tap()
-            app.buttons["guide.option.ssh"].tapWhenReady()
             app.buttons["guide.option.macOS"].tapWhenReady()
+            app.buttons["guide.option.ssh"].tapWhenReady()
             app.buttons["guide.option.tailscale"].tapWhenReady()
             app.buttons["guide.next"].tapWhenReady()
             let address = app.textFields["guide.field.address"]
@@ -580,7 +580,7 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.descendants(matching: .any)["agentList.noHosts"].waitUntilExists(timeout: 10), "退出後沒有回到空狀態")
             XCTAssertFalse(app.buttons["agentList.tryDemo"].exists, "空狀態不該有 Demo 入口")
             app.buttons["agentList.addHost"].tap()
-            XCTAssertTrue(app.buttons["guide.option.ssh"].waitUntilExists(timeout: 5), "沒有開出新增主機引導")
+            XCTAssertTrue(app.buttons["guide.option.macOS"].waitUntilExists(timeout: 5), "沒有開出新增主機引導")
             XCTAssertFalse(app.buttons["guide.tryDemo"].exists, "新增主機引導不該有 Demo 入口")
             app.navigationBars.buttons.element(boundBy: 0).tap()  // 左上系統返回鈕離開引導,沒有另外的 Cancel(#622)
             XCTAssertTrue(app.buttons["hosts.add"].waitUntilExists(timeout: 5), "沒有回到主機清單")
