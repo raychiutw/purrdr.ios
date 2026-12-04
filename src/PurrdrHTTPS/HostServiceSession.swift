@@ -485,7 +485,7 @@ extension HostServiceProtocol.ServerMessage {
              .fileUploadStartResult, .folderUploadStartResult, .folderUploadChunkResult, .paneReportPresenceResult,
              .fileUploadChunkResult,
              .devicesListResult,
-             .devicesRevokeResult,
+             .devicesRevokeResult, .deviceRevokeSelfResult,
              .hostServiceStatusResult,
              .hostServiceUpdateResult,
              .hostServiceSetAutoUpdateResult,
@@ -569,6 +569,7 @@ extension HostServiceProtocol.ServerMessage {
         case .paneReportPresenceResult(let message): message.requestId
         case .devicesListResult(let message): message.requestId
         case .devicesRevokeResult(let message): message.requestId
+        case .deviceRevokeSelfResult(let message): message.requestId
         case .hostServiceStatusResult(let message): message.requestId
         case .hostServiceUpdateResult(let message): message.requestId
         case .hostServiceSetAutoUpdateResult(let message): message.requestId
