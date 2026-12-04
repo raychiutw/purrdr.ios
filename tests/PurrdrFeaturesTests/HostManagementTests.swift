@@ -156,7 +156,7 @@ struct HostManagementTests {
         }
 
         try await rig.model.delete(rig.host.id)
-        try await waitUntil { rig.model.deviceKeyLeftBehind != nil }
+        try await waitUntil { await MainActor.run { rig.model.deviceKeyLeftBehind != nil } }
 
         let leftBehind = try #require(rig.model.deviceKeyLeftBehind)
         #expect(leftBehind.hostName == "Office")
@@ -173,7 +173,7 @@ struct HostManagementTests {
         }
 
         try await rig.model.delete(rig.host.id)
-        try await waitUntil { rig.model.deviceKeyLeftBehind != nil }
+        try await waitUntil { await MainActor.run { rig.model.deviceKeyLeftBehind != nil } }
 
         let leftBehind = try #require(rig.model.deviceKeyLeftBehind)
         #expect(leftBehind.command == AuthorizedKeyCommand.command(removing: try rig.key.publicKey(), on: .macOSAndLinux))
