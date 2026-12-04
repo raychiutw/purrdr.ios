@@ -766,7 +766,7 @@ public final class HostsModel {
             adapter(for: removed).cleanUpAfterRemoval(
                 HostRemoval(
                     configuration: removed, secret: secret, deviceToken: deviceToken,
-                    restoresDeviceKey: hostConsent.isGranted(AuthorizedKeyInstaller.feature.id, host: id.uuidString)))
+                    restoresDeviceKey: hostConsent.isGranted(HostWriteFeatureID.authorizedKey, host: id.uuidString)))
         }
         hostConsent.revokeAll(host: id.uuidString)
         agentIntegrationConsent.forget(hostKey: HostSelection.host(id).storedValue)
@@ -856,7 +856,7 @@ public final class HostsModel {
             store.setKinds(kinds, forKeyHash: keyHash)
         }
         if hostIcons.icon(for: keptID) == nil, let icon = hostIcons.icon(for: retiredID) { hostIcons.setIcon(icon, for: keptID) }
-        let keyFeature = AuthorizedKeyInstaller.feature.id
+        let keyFeature = HostWriteFeatureID.authorizedKey
         if hostConsent.isGranted(keyFeature, host: retiredID.uuidString) { hostConsent.grant(keyFeature, host: keptID.uuidString) }
     }
 

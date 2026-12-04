@@ -3,7 +3,7 @@ import Synchronization
 
 /// 使用者對「某台主機上的某個寫入功能」的同意(ADR-0002:每台主機個別同意)。
 ///
-/// 同意存在 app 端(持久化);主機上有沒有安裝由 `ReversibleHostWrite` 的安裝紀錄判斷。
+/// 同意存在 app 端(持久化);主機上有沒有安裝由主機服務的安裝紀錄判斷。
 /// 移除主機時呼叫 `revokeAll(host:)` 清除該主機的所有同意。
 public protocol HostWriteConsentStore: AnyObject, Sendable {
     func isGranted(_ feature: String, host: String) -> Bool
@@ -16,6 +16,8 @@ public protocol HostWriteConsentStore: AnyObject, Sendable {
 public enum HostWriteFeatureID {
     /// Antigravity 方案用量的 statusline 包裝(`antigravity_usage.*`)。
     public static let antigravityUsage = "antigravity-usage"
+    /// 用密碼加入的裝置公鑰(舊版 app;只剩刪除主機時還原用,#869)。
+    public static let authorizedKey = "authorized-key"
     /// 主機主題的參考檔(`theme_reference.*`)。
     public static let theme = "theme"
 }

@@ -19125,6 +19125,94 @@
           }
         }
       }
+    },
+    "Removed this device’s key from the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已從主機移除這支裝置的公鑰。"
+          }
+        }
+      }
+    },
+    "Removed this device’s key from the host. The administrator key file is still waiting; try again once the host service has administrator rights." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已從主機移除這支裝置的公鑰。管理員的公鑰檔還沒處理，等主機服務取得管理員權限後可以再試一次。"
+          }
+        }
+      }
+    },
+    "The administrator key file on the host isn’t cleaned up yet. Try again once the host service has administrator rights." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上管理員的公鑰檔還沒清理。等主機服務取得管理員權限後再試一次。"
+          }
+        }
+      }
+    },
+    "This device’s key wasn’t added by Purrdr, so nothing was changed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置的公鑰不是由 Purrdr 加入的，所以沒有變更。"
+          }
+        }
+      }
+    },
+    "This device’s key was already removed from the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置的公鑰已經從主機移除。"
+          }
+        }
+      }
+    },
+    "Nothing needed to change on the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上沒有需要變更的項目。"
+          }
+        }
+      }
+    },
+    "The host couldn’t write the file, so this device’s key wasn’t removed. Try again later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機寫入檔案失敗，所以沒有移除這支裝置的公鑰。請稍後再試。"
+          }
+        }
+      }
+    },
+    "This device’s key isn’t valid, so nothing was changed on the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置的公鑰格式不正確，主機上沒有變更。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

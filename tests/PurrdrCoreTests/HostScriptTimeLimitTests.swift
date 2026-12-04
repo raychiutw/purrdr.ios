@@ -10,8 +10,7 @@ struct HostScriptTimeLimitTests {
     @Test("一次性的 POSIX 主機指令都帶時限;長時間串流(bridge、Pane 終端機)不帶")
     func oneShotPosixCommandsCarryTimeLimit() throws {
         let oneShot = [
-            HostFileScript.command(HostFileScript.read, arguments: ["a"]),
-            HostFileScript.command(HostFileScript.apply, arguments: []),
+            TranscriptCommand.command("true", arguments: ["a"]),
         ]
         for command in oneShot {
             #expect(command.contains(HostScriptTimeLimit.posixMarker), "\(command.prefix(120))")

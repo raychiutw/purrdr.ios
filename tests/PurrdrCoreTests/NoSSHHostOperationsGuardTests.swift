@@ -38,6 +38,13 @@ struct NoSSHHostOperationsGuardTests {
         "src/PurrdrCore/HostFileFetchScript.swift",
         "src/PurrdrCore/ClaudeSlashCommand.swift",
         "src/PurrdrDemo/DemoSlash.swift",
+        // #869:還原舊公鑰改走 authorized_key.restore,SSH 層的主機檔案讀寫與 Windows stdin stub 一併拿掉。
+        "src/PurrdrSSH/AuthorizedKeyInstaller.swift",
+        "src/PurrdrSSH/ReversibleHostWrite.swift",
+        "src/PurrdrSSH/HostFiles.swift",
+        "src/PurrdrSSH/WindowsScripts.swift",
+        "src/PurrdrCore/HostFileScript.swift",
+        "src/PurrdrCore/HostFileRequest.swift",
     ]
 
     /// 從 purrdr.host 同步、由 codegen 產生的協定型別(不能手改):schema 的說明文字提到舊 app 的型別名稱,不算使用。
@@ -79,6 +86,14 @@ struct NoSSHHostOperationsGuardTests {
         #"HostFileScript\.(follow|followInvocation|followRequest|readIfChanged|newest)\b"#,
         #"ExecSessionTerminalTransport|PaneTerminalConnection\(session:"#,
         #"PlanUsageSource\.(claude|codex|antigravity)\(channel"#,
+        // #869
+        #"\bAuthorizedKeyInstaller\b"#,
+        #"\bReversibleHostWrite\b"#,
+        #"\bHostFileScript\b"#,
+        #"\bHostFileRequest\b"#,
+        #"\bWindowsScripts\b"#,
+        #"\bstdinStub\b"#,
+        #"\bWindowsExecSession\b"#,
         #"WindowsScripts\.(hostFileFetch|hostFileFetchScript|hostFileFollow|hostFileReadIfChanged|hostFileNewest|gitChanges|slashDiscover|slashManifests|slashScan|pushPairings|pushTest)\b"#,
     ]
 

@@ -410,7 +410,9 @@ final class SSHHostAdapter: HostAdapter {
     func cleanUpAfterRemoval(_ removal: HostRemoval) {
         guard let settings = removal.configuration.ssh else { return }
         forgetPush(removal.configuration, settings: settings, secret: removal.secret, deviceToken: removal.deviceToken)
-        if removal.restoresDeviceKey { restoreDeviceKey(removal.configuration, settings: settings, secret: removal.secret) }
+        if removal.restoresDeviceKey {
+            restoreDeviceKey(removal.configuration, settings: settings, secret: removal.secret, deviceToken: removal.deviceToken)
+        }
     }
 
     /// 臨時連線:刪除主機會關閉它原本的連線,所以另開一條不放進 `channels` 的。
@@ -445,18 +447,29 @@ final class SSHHostAdapter: HostAdapter {
         }
     }
 
-    /// 用密碼加入的公鑰(#285):另開一條連線還原 `authorized_keys`(ADR-0002),不等待;主機離線時留在主機上。
-    private func restoreDeviceKey(_ host: HostConfiguration, settings: HostConfiguration.SSHSettings, secret: HostSecret?) {
+    /// 用密碼加入的公鑰(#285、#869):另開一條經主機服務(SSH 橋接)的連線,送 `authorized_key.restore`,不等待;
+    /// 主機離線時留在主機上。主機服務太舊或沒配對過時不退回 SSH 腳本,只記下原因。
+    private func restoreDeviceKey(
+        _ host: HostConfiguration, settings: HostConfiguration.SSHSettings, secret: HostSecret?, deviceToken: String?
+    ) {
         let deviceKey = environment.credentials.deviceKey
+        let diagnostics = environment.diagnostics
         let base = temporaryChannel(host, settings: settings, secret: secret)
         let channel = host.operatingSystem?.channel(base) ?? OperatingSystemDetectingChannel(base) { _ in }
-        let diagnostics = environment.diagnostics
+        let execute: SSHBridgeHostServiceTransport.Execute = { try await channel.execute($0) }
+        let connection = HTTPSHostConnection(
+            transport: SSHBridgeHostServiceTransport(execute: execute), deviceToken: { deviceToken },
+            appVersion: environment.hostService.appVersion)
         Task {
             do {
-                try await AuthorizedKeyInstaller(channel: channel).restore(try deviceKey.publicKey())
+                let outcome = try await HostServiceDeviceKeyRestore(connection: connection).restore(try deviceKey.publicKey())
+                if outcome != .restored {
+                    diagnostics.error("Host \(host.id): \(DeviceKeyRestoreText.message(for: outcome))")
+                }
             } catch {
-                diagnostics.error("Couldn’t remove this device’s key from host \(host.id): \(error)")
+                diagnostics.error("Couldn’t remove this device’s key from host \(host.id): \(DeviceKeyRestoreText.message(for: error))")
             }
+            await connection.disconnect()
             await base.disconnect()
         }
     }
