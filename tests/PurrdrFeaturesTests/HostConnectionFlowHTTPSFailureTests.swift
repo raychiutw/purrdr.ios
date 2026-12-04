@@ -16,7 +16,9 @@ final class CannedTCPServer: @unchecked Sendable {
     init(reply: String?) throws {
         listener = try NWListener(using: .tcp, on: .any)
         let ready = DispatchSemaphore(value: 0)
-        listener.newConnectionHandler = { [unowned self] connection in
+        // 測試結束、伺服器釋放之後，晚到的連線仍可能呼叫到這裡(#801):不能用 `unowned`。
+        listener.newConnectionHandler = { [weak self] connection in
+            guard let self else { return connection.cancel() }
             lock.withLock { connections.append(connection) }
             connection.start(queue: .global())
             guard let reply else { return }
@@ -160,13 +162,33 @@ struct HostConnectionFlowHTTPSFailureTests {
             reply: "HTTP/1.1 404 Not Found\r\nContent-Type: text/html\r\nContent-Length: 22\r\nConnection: close\r\n\r\n<html>Not Found</html>")
         defer { server.stop() }
         let address = try #require(HostServiceAddress("http://127.0.0.1:\(server.port)"))
-        let access = HostServiceAccess(tokens: InMemoryDeviceTokenStore(), deviceName: "iPhone")
+        // 這個測試只看回應怎麼分類。兩個期限都不能是實際的 15 秒(#801):CI 上整組並行時主執行緒要等超過 60 秒，
+        // 期限會先到，結果變成「沒有回應」。期限本身由上面注入 `sleep` 的測試守。
+        let access = HostServiceAccess(
+            tokens: InMemoryDeviceTokenStore(), pairing: HostServicePairing(http: URLSessionHostServiceTransport(timeout: 600)),
+            deviceName: "iPhone")
         let flow = HostConnectionFlow(
-            store: MemoryHostStore(), credentials: HostCredentials(), hostService: access, makeChannel: ChannelFactory().make)
+            store: MemoryHostStore(), credentials: HostCredentials(), hostService: access, makeChannel: ChannelFactory().make,
+            sleep: RecordingSleeper().sleep)
 
         await flow.test(HostConnectionDraft(name: "X", connection: .https(address, pairingCode: "K7QM-2XPA")))
 
         #expect(failedText(flow) == Self.notHostServiceText)
+    }
+
+    @Test("假的 TCP 伺服器釋放後，晚到的連線不會讓測試 process 閃退(#801)")
+    func serverReleasedWhileConnecting() async throws {
+        for round in 0..<500 {
+            var server: CannedTCPServer? = try CannedTCPServer(reply: nil)
+            let port = try #require(NWEndpoint.Port(rawValue: server?.port ?? 0))
+            let client = NWConnection(host: "127.0.0.1", port: port, using: .tcp)
+            client.start(queue: .global())
+            // 讓釋放落在「連線抵達」前後的不同時間點。
+            try await Task.sleep(for: .microseconds(round % 400))
+            server?.stop()
+            server = nil
+            client.cancel()
+        }
     }
 }
 
