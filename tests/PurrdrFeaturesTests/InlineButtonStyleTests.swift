@@ -20,6 +20,20 @@ struct InlineButtonStyleTests {
         #expect(InlineButtonSize.compact.hitTarget >= 44)
     }
 
+    @Test("小型按鈕外觀不變,可點範圍向外擴到 44pt;標準尺寸不擴")
+    func compactHitAreaIsOutset() {
+        #expect(InlineButtonSize.compact.height == 34)
+        #expect(InlineButtonSize.compact.height + 2 * InlineButtonSize.compact.hitOutset >= 44)
+        #expect(InlineButtonSize.standard.hitOutset == 0)
+    }
+
+    @Test("共用修飾用 contentShape 擴大可點範圍")
+    func modifierExpandsHitShape() throws {
+        let file = try SourceScan.file("InlineButtonStyle.swift")
+        #expect(file.contains(".contentShape(.interaction"), "小型按鈕要用 .contentShape(.interaction, …) 擴大可點範圍")
+        #expect(file.contains("hitOutset"))
+    }
+
     @Test("四種樣式都有:主要、次要、破壞性、破壞性次要")
     func kinds() {
         #expect(InlineButtonKind.allCases == [.primary, .secondary, .destructive, .destructiveSecondary])
