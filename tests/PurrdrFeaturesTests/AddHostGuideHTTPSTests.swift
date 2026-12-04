@@ -64,6 +64,27 @@ struct AddHostGuideHTTPSTests {
         #expect(model.progress.position == 5)
     }
 
+    @Test("準備頁:說明要開 MagicDNS 與 HTTPS Certificates，附管理主控台 DNS 頁連結，並提醒 herdr 0.9.5 以上")
+    func tailscalePrerequisitesMentionMagicDNSAndHerdr() async throws {
+        let model = try await Self.rig().model
+        model.choose(.https)
+        let instructions = model.tailscaleInstructions
+        let texts = instructions.map(\.text)
+        #expect(texts.contains { $0.contains("MagicDNS") && $0.contains("HTTPS Certificates") })
+        #expect(texts.contains { $0.contains("herdr") && $0.contains("0.9.5") })
+        let dnsLink = instructions.compactMap(\.link).first { $0.absoluteString == "https://login.tailscale.com/admin/dns" }
+        #expect(dnsLink != nil)
+    }
+
+    @Test("配對頁:purrdr pair 找不到時，說明開新的終端機視窗或用安裝時印出的完整路徑")
+    func pairInstructionsExplainCommandNotFound() async throws {
+        let model = try await Self.rig().model
+        Self.atInstall(model)
+        model.advance()
+        let notFound = model.pairInstructions.map(\.text).filter { $0.contains("purrdr pair") }
+        #expect(notFound.contains { $0.contains("PATH") && $0.contains("full path") })
+    }
+
     @Test("安裝指令依系統:macOS／Linux 是 install.sh、Windows 是 install.ps1")
     func installCommandDependsOnSystem() async throws {
         let base = "https://github.com/raychiutw/purrdr.host/releases/latest/download/"
