@@ -625,8 +625,15 @@ struct TerminalScreen: UIViewRepresentable {
     final class Coordinator: NSObject, TerminalViewDelegate, UIGestureRecognizerDelegate {
         let model: any TerminalSessionModel
         var appliedTheme: TerminalTheme?
+        private var stepper = TerminalScrollStepper(fontSize: 13)
+        private var lastTranslationY = 0.0
+        private var momentum: TerminalScrollMomentum?
+        private weak var momentumView: PurrdrTerminalView?
+        private var momentumLocation = CGPoint.zero
+        private var lastTickTimestamp: CFTimeInterval?
+        private var displayLink: CADisplayLink?
+        private var tapToStopRecognizer: UITapGestureRecognizer?
         private let pinchZoom: TerminalPinchZoom
-        private var scrolledRows = 0
 
         let clipboardRequests: ClipboardWriteRequests
 
@@ -645,37 +652,95 @@ struct TerminalScreen: UIViewRepresentable {
             pan.maximumNumberOfTouches = 1
             pan.delegate = self
             view.addGestureRecognizer(pan)
+            let tap = UITapGestureRecognizer(target: self, action: #selector(tapToStop(_:)))
+            tap.delegate = self
+            tap.cancelsTouchesInView = true
+            view.addGestureRecognizer(tap)
+            tapToStopRecognizer = tap
             // 捏合(兩指)與滑動(一指)預設就不會同時辨識。不能用 `require(toFail: pinch)`:
             // 一指時捏合要等手指離開才失敗，滑動被壓到放開才開始，一列都沒送出(#94)。
         }
 
         /// 只接手垂直滑動;水平滑動留給系統(例如返回手勢)。
         func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+            if gesture === tapToStopRecognizer { return momentum != nil }
             guard let pan = gesture as? UIPanGestureRecognizer else { return true }
             let velocity = pan.velocity(in: pan.view)
             return abs(velocity.y) >= abs(velocity.x)
         }
 
-        /// 每滑過一列送一則捲動，座標是手指所在格;自然捲動(手指往下 = 往上捲)。
+        /// 手指位移經步距與加速換成列數,放開後依速度繼續慣性;自然捲動(手指往下 = 往上捲)。
         @objc func pan(_ gesture: UIPanGestureRecognizer) {
             guard let view = gesture.view as? PurrdrTerminalView else { return }
+            switch gesture.state {
+            case .began:
+                stopMomentum()
+                stepper = TerminalScrollStepper(fontSize: model.fontSize)
+                lastTranslationY = 0
+            case .changed:
+                let translationY = gesture.translation(in: view).y
+                let distance = translationY - lastTranslationY
+                lastTranslationY = translationY
+                scroll(in: view, distance: distance, speed: abs(gesture.velocity(in: view).y), at: gesture.location(in: view))
+            case .ended:
+                startMomentum(in: view, releaseVelocity: gesture.velocity(in: view).y, at: gesture.location(in: view))
+            default:
+                stopMomentum()
+            }
+        }
+
+        /// 慣性中點一下只停止:不轉成點擊、不叫出鍵盤。
+        @objc func tapToStop(_ gesture: UITapGestureRecognizer) {
+            stopMomentum()
+        }
+
+        private func scroll(in view: PurrdrTerminalView, distance: Double, speed: Double, at location: CGPoint) {
+            let rows = stepper.consume(distance: distance, speed: speed)
+            guard rows != 0 else { return }
             let terminal = view.getTerminal()
             let cellHeight = view.bounds.height / CGFloat(max(terminal.rows, 1))
             let cellWidth = view.bounds.width / CGFloat(max(terminal.cols, 1))
-            switch gesture.state {
-            case .began:
-                scrolledRows = 0
-            case .changed:
-                let rows = Int(gesture.translation(in: view).y / max(cellHeight, 1))
-                let delta = rows - scrolledRows
-                guard delta != 0 else { return }
-                scrolledRows = rows
-                let location = gesture.location(in: view)
-                model.scroll(delta > 0 ? .up : .down, rows: abs(delta),
-                             column: Int(location.x / max(cellWidth, 1)), row: Int(location.y / max(cellHeight, 1)))
-            default:
-                break
+            model.scroll(rows > 0 ? .up : .down, rows: abs(rows),
+                         column: Int(location.x / max(cellWidth, 1)), row: Int(location.y / max(cellHeight, 1)))
+        }
+
+        private func startMomentum(in view: PurrdrTerminalView, releaseVelocity: Double, at location: CGPoint) {
+            stopMomentum()
+            guard let started = TerminalScrollMomentum(releaseVelocity: releaseVelocity) else { return }
+            momentum = started
+            momentumView = view
+            momentumLocation = location
+            lastTickTimestamp = nil
+            let link = CADisplayLink(target: self, selector: #selector(momentumTick(_:)))
+            link.add(to: .main, forMode: .common)
+            displayLink = link
+        }
+
+        @objc private func momentumTick(_ link: CADisplayLink) {
+            guard var current = momentum, let view = momentumView else {
+                stopMomentum()
+                return
             }
+            let previous = lastTickTimestamp ?? link.timestamp
+            lastTickTimestamp = link.timestamp
+            let distance = current.advance(elapsedMilliseconds: (link.timestamp - previous) * 1000)
+            momentum = current
+            scroll(in: view, distance: distance, speed: abs(current.velocity), at: momentumLocation)
+            if !current.isActive {
+                stopMomentum()
+            }
+        }
+
+        private func stopMomentum() {
+            displayLink?.invalidate()
+            displayLink = nil
+            momentum = nil
+            momentumView = nil
+        }
+
+        /// 慣性進行中,點一下的辨識器要先於 SwiftTerm 自己的點擊手勢成立,吃掉這次點擊。
+        func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+            gesture === tapToStopRecognizer && momentum != nil
         }
 
         /// 過程中只縮放畫面(不改字級、不重算欄列);放開才一次套用字級(SwiftTerm #272)。
