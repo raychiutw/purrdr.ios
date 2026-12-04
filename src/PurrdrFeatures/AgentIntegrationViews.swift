@@ -36,7 +36,7 @@ struct AgentIntegrationCard: View {
                     .accessibilityIdentifier("\(idPrefix).failure")
                 if canInstall && failure.reason != .readOnly {
                     Button("Try Again", action: install)
-                        .filledProminentButtonStyle()
+                        .primaryInlineButton()
                         .accessibilityIdentifier("\(idPrefix).retry")
                 }
                 AgentIntegrationManualCommand(command: failure.manualCommand, idPrefix: idPrefix)
@@ -47,7 +47,7 @@ struct AgentIntegrationCard: View {
                     Text("Purrdr can’t show this chat yet. Allow Purrdr to set up \(agentName) on the host.")
                         .accessibilityIdentifier("\(idPrefix).explanation")
                     Button("Set Up", action: install)
-                        .filledProminentButtonStyle()
+                        .primaryInlineButton()
                         .accessibilityIdentifier("\(idPrefix).install")
                 } else {
                     Text("Purrdr can’t show this chat yet. This device can only look, so set it up from a device that can make changes.")
@@ -80,9 +80,7 @@ struct AgentIntegrationManualCommand: View {
                 .background(.fill.tertiary, in: .rect(cornerRadius: 12))
                 .accessibilityIdentifier("\(idPrefix).command")
             Button("Copy", systemImage: "document.on.document") { Clipboard.copy(command) }
-                .buttonStyle(.bordered)
-                .tint(.primary)
-                .controlSize(.small)
+                .secondaryInlineButton(size: .compact)
                 .accessibilityLabel(Text("Copy \(command)"))
                 .accessibilityIdentifier("\(idPrefix).copy")
         }

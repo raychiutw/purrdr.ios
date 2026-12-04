@@ -24,7 +24,7 @@ final class DemoModeUITests: XCTestCase {
         demo.tap()
 
         XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "進入 Demo 後聊天列表沒有範例")
-        for tab in [AppTab.chats, .files, .hosts, .traffic] {
+        for tab in [AppTab.chats, .files, .traffic, .settings] {
             app.openTab(tab)
             let capsule = app.demoExitCapsule
             XCTAssertTrue(capsule.waitUntilExists(timeout: 10), "\(tab.rawValue) 沒有結束膠囊")
@@ -47,7 +47,7 @@ final class DemoModeUITests: XCTestCase {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost, .selectDemo], contentSize: Self.xxxl)
         XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "Demo 模式中沒有範例對話")
         XCTAssertFalse(app.element("spaces.tab.\(Self.seededHost)/w1:t1").exists, "Demo 模式中真實主機的聊天不該出現")
-        app.openTab(.hosts)
+        app.openTab(.settings)
         XCTAssertFalse(app.buttons["hosts.edit"].exists, "Demo 模式中不該有真實主機的管理入口")
         XCTAssertTrue(app.demoExitCapsule.waitUntilExists(timeout: 10))
 
@@ -63,7 +63,7 @@ final class DemoModeUITests: XCTestCase {
     @MainActor
     func testAccountSwitchAsksBeforeStartingAndEnding() {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost], contentSize: Self.xxxl)
-        app.openSettingsSheet()
+        app.openSettingsPage("demoMode")
         let toggle = revealDemoSwitch(in: app)
         toggle.expectValue("0")
         Self.flip(toggle)
@@ -77,7 +77,7 @@ final class DemoModeUITests: XCTestCase {
         app.alerts.buttons["settings.demoMode.start"].firstMatch.tapWhenReady()
         XCTAssertTrue(app.demoExitCapsule.waitUntilExists(timeout: 10), "確認後沒有進入 Demo")
 
-        app.openSettingsSheet()
+        app.openSettingsPage("demoMode")
         let on = revealDemoSwitch(in: app)
         on.expectValue("1")
         Self.flip(on)
@@ -95,15 +95,11 @@ final class DemoModeUITests: XCTestCase {
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
     }
 
-    /// 帳號與設定(沒登入)是 lazy List:把開關捲到畫面中段再回傳(貼著畫面底邊的點擊會落在系統手勢區)。
+    /// Demo 模式頁只有一列開關(#853):等它出現再回傳。
     @MainActor
     private func revealDemoSwitch(in app: XCUIApplication) -> XCUIElement {
         let toggle = app.switches["settings.demoMode"]
-        let sheet = app.element("account.signedOut")
-        XCTAssertTrue(app.scrollIntoView(toggle, in: sheet), "帳號與設定「一般」區沒有 Demo 模式開關")
-        let screen = app.windows.firstMatch.frame
-        for _ in 0..<4 where toggle.frame.maxY > screen.height * 0.8 { sheet.swipeUp() }
-        XCTAssertLessThan(toggle.frame.maxY, screen.height * 0.9, "開關沒有捲到畫面中")
+        XCTAssertTrue(toggle.waitUntilExists(timeout: 10), "Demo 模式頁沒有開關")
         return toggle
     }
 

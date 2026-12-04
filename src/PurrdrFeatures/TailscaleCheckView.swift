@@ -67,14 +67,12 @@ struct TailscaleCheckCard: View {
     private var buttons: some View {
         Link(destination: url) {
             Label("Open Sign-In Page", systemImage: "safari")
-                .frame(minHeight: 44)
         }
-        .filledProminentButtonStyle()
+        .primaryInlineButton()
         .accessibilityHint("Opens the Tailscale sign-in page in your browser.")
         .accessibilityIdentifier("tailscaleCheck.open")
         Button("Cancel", role: .cancel, action: cancel)
-            .frame(minHeight: 44)
-            .buttonStyle(.bordered)
+            .secondaryInlineButton()
             .accessibilityIdentifier("tailscaleCheck.cancel")
     }
 }

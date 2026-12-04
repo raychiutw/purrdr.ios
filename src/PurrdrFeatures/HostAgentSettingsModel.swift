@@ -29,13 +29,17 @@ public final class HostAgentSettingsModel {
 
     private let detect: @MainActor () async throws -> Set<AgentID>
     private let save: @MainActor (Set<AgentID>) -> Void
+    /// 名冊目前的啟用值;偵測後補寫入的設定在切換開關前先讀進來。
+    private let current: (@MainActor () -> Set<AgentID>)?
 
     public init(
-        enabled: Set<AgentID>, detect: @escaping @MainActor () async throws -> Set<AgentID>, save: @escaping @MainActor (Set<AgentID>) -> Void
+        enabled: Set<AgentID>, detect: @escaping @MainActor () async throws -> Set<AgentID>, save: @escaping @MainActor (Set<AgentID>) -> Void,
+        current: (@MainActor () -> Set<AgentID>)? = nil
     ) {
         self.enabled = enabled
         self.detect = detect
         self.save = save
+        self.current = current
     }
 
     public var rows: [Row] {
@@ -58,6 +62,7 @@ public final class HostAgentSettingsModel {
     }
 
     public func setEnabled(_ agent: AgentID, _ isEnabled: Bool) {
+        if let current { enabled = current() }
         guard HostAgentSettings.configurable.contains(agent), enabled.contains(agent) != isEnabled else { return }
         if isEnabled { enabled.insert(agent) } else { enabled.remove(agent) }
         save(enabled)
@@ -66,6 +71,7 @@ public final class HostAgentSettingsModel {
     /// 畫面出現:偵測一次,逐列標示。
     public func load() async {
         let found = try? await detect()
+        if let current { enabled = current() }
         for agent in HostAgentSettings.configurable {
             guard let found else {
                 detection[agent] = .unknown

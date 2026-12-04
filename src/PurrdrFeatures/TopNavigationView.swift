@@ -5,7 +5,7 @@ import SwiftUI
 
 /// 一個視窗的頂層導覽(#37 故事 21、#31)。
 ///
-/// 底部 4 個 tab:聊天、檔案、主機、流量(#376;設定併進帳號 sheet,#503);帳號與設定、付費牆與歡迎頁以 sheet 開啟,新增聊天(#621)從聊天 tab 推入。
+/// 底部 4 個 tab:聊天、檔案、流量、設定(#376、#848);帳號頁在設定 tab 的堆疊裡(#852),付費牆與歡迎頁以 sheet 開啟,新增聊天(#621)從聊天 tab 推入。
 /// 聊天 tab 依可用寬度排版(size class,不看裝置):寬視窗是兩欄 `NavigationSplitView`:Agent 列表(Spaces)→ 對話(#518;主機只看列表頂列的電腦圖示);
 /// 窄的視窗(iPhone、iPad 窄視窗、iPhone Duo 外螢幕)是 `NavigationStack`,從 Agent 列表開始，點列推入對話(對話與終端機隱藏 tab bar)。
 /// 導覽狀態每個視窗一份(`TopNavigationModel`);Agent 列表本身(`AgentListView`)不知道有哪些 sheet。
@@ -34,7 +34,6 @@ public struct TopNavigationView: View {
     let crashNotice: CrashNoticeModel?
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.openWindow) private var openWindow
     @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
     @Environment(\.allowsTestingLinks) private var allowsTestingLinks
@@ -87,33 +86,10 @@ public struct TopNavigationView: View {
             // 選單列與快捷鍵作用在有焦點的視窗(`PurrdrCommands`)。
             .modifier(WindowCommandsModifier(navigation: navigation, hosts: hosts))
             .tailscaleCheckPrompt(hosts.tailscaleCheck)
-            // 帳號與設定是滿版 modal(#623,fullScreenCover),其他是 sheet;同一時間只開一個(`navigation.sheet`)。
-            .accountCover(item: Binding(
-                get: { navigation.sheet == .member ? TopLevelSheet.member : nil },
-                set: { if $0 == nil, navigation.sheet == .member { navigation.sheet = nil } }
-            )) { _ in
-                // 帳號與設定頁(#246、#503)自帶 NavigationStack 與左上角 X;設定併在第一層。
-                MemberView(model: member, plus: plus, pushes: hosts.hostPushes, pushDevices: hosts.pushDevices,
-                    hosts: hosts,
-                    settings: AccountSettings(
-                        model: settings, openWelcome: { navigation.showWelcome() }, appLock: appLock,
-                        demo: DemoModeActions(
-                            hosts: hosts, start: { navigation.startDemoMode(hosts: hosts) },
-                            end: { endDemoMode() })))
-                    // 通知區塊依主機服務版本判斷 HTTPS 主機能不能開。
-                    .task { await hosts.checkHostServiceVersions() }
-                    // 滿版帳號頁是 modal:底下被蓋住的頁面(含頂列帳號鈕)不給 VoiceOver 讀(#623)。XCUITest 的 accessibility tree
-                    // 仍列出底下的內容(`accessibilityHidden` 對 UIKit 的導覽列與列表無效),所以測試只驗「點不到」。
-                    .accessibilityAddTraits(.isModal)
-            }
-            .sheet(item: Binding(
-                get: { navigation.sheet == .member ? nil : navigation.sheet },
-                set: { if $0 == nil, navigation.sheet != .member { navigation.sheet = nil } }
-            )) { sheet in
+            // 付費牆與歡迎頁是 sheet;同一時間只開一個(`navigation.sheet`)。
+            .sheet(item: $navigation.sheet) { sheet in
                 Group {
                 switch sheet {
-                case .member:
-                    EmptyView()
                 case .plus:
                     if let plus {
                         PlusSheet(model: plus, member: member, features: PlusFeatureLinks(
@@ -229,18 +205,8 @@ public struct TopNavigationView: View {
             agentList
             .navigationSplitViewColumnWidth(min: 320, ideal: 380, max: 460)
         } detail: {
-            WindowDetail(
-                hosts: hosts, navigation: navigation,
-                account: AccountButtonPlacement.showsInDetailToolbar(for: .chats, isWideWindow: isWideWindow) ? accountButton : nil,
-                newChat: { AnyView(newChatPage) })
+            WindowDetail(hosts: hosts, navigation: navigation, newChat: { AnyView(newChatPage) })
         }
-    }
-
-    /// 寬視窗(regular 水平 size class):聊天分兩欄,帳號頭像在最右邊那欄(#520);窄視窗收成一疊,在列表頂列。依可用寬度,不看裝置。
-    private var isWideWindow: Bool { horizontalSizeClass == .regular }
-
-    private var accountButton: AnyView {
-        AnyView(TopBarAccountButton(member: member) { navigation.sheet = .member })
     }
 
     /// 所有主機合併的 Agent 列表(#39)。
@@ -253,8 +219,7 @@ public struct TopNavigationView: View {
             newChat: actions.newChat,
             newChatInWorkspace: actions.newChatInWorkspace,
             canNewChatInWorkspace: actions.canNewChatInWorkspace,
-            addHost: actions.addHost,
-            account: AccountButtonPlacement.showsInTopBar(for: .chats, isWideWindow: isWideWindow) ? accountButton : nil)
+            addHost: actions.addHost)
         @Bindable var navigation = navigation
         return AgentListView(
             model: hosts.agentList, window: navigation, openInNewWindow: open, topBar: topBar, chatDestination: chatDestination,
@@ -296,13 +261,23 @@ public struct TopNavigationView: View {
     /// 4 個 tab。徽章數字在小 View `RootTabs` 讀(#581)。
     private var tabs: some View {
         RootTabs(
-            navigation: navigation, hosts: hosts, member: member, plus: plus, hostSync: hostSync, badge: badge, endDemo: { endDemoMode() },
+            navigation: navigation, hosts: hosts, member: member, plus: plus, hostSync: hostSync, badge: badge,
+            generalSettings: generalSettings, endDemo: { endDemoMode() },
             chats: chatsRoot.selectedHostTheme(hosts).tint(ProminentFillStyle()))
+    }
+
+    /// 設定 tab 一般設定各頁用的 App 設定內容(外觀、App 鎖、歡迎頁、Demo 模式)。
+    private var generalSettings: GeneralSettings {
+        GeneralSettings(
+            model: settings, openWelcome: { navigation.showWelcome() }, appLock: appLock,
+            demo: DemoModeActions(
+                hosts: hosts, start: { navigation.startDemoMode(hosts: hosts) },
+                end: { endDemoMode() }))
     }
 }
 
 /// 4 個 tab 的容器。只有它讀聊天 tab 的徽章數字(`NeedsYouBadge`):數量變了只重算這一層,根畫面不重算(#581)。
-/// 每個 tab 的頂列一致:中間是這頁看什麼,右上依 tab 不同,最右上角是帳號鈕。
+/// 每個 tab 的頂列一致:中間是這頁看什麼,右上依 tab 不同;帳號在設定 tab(#852)。
 private struct RootTabs<Chats: View>: View {
     let navigation: TopNavigationModel
     let hosts: HostsModel
@@ -310,6 +285,7 @@ private struct RootTabs<Chats: View>: View {
     let plus: SubscriptionModel?
     let hostSync: HostSyncModel?
     let badge: NeedsYouBadge
+    let generalSettings: GeneralSettings
     /// 結束 Demo 模式(確認後)。
     let endDemo: () -> Void
     let chats: Chats
@@ -327,18 +303,19 @@ private struct RootTabs<Chats: View>: View {
             }
             .badge(badge.count)
             Tab("Files", systemImage: "folder.fill", value: TopLevelTab.files) {
-                FilesTab(hosts: hosts, member: member, openAccount: { navigation.sheet = .member }, addHost: { navigation.openAddHost() })
-                    .tint(ProminentFillStyle())
-            }
-            Tab("Hosts", systemImage: "desktopcomputer", value: TopLevelTab.hosts) {
-                HostsTab(
-                    hosts: hosts, member: member, plus: plus, hostSync: hostSync, importURL: $navigation.pendingHostImport,
-                    editHostID: $navigation.pendingHostEditor, addHost: $navigation.pendingAddHost, openAllUsage: $navigation.pendingAllUsage,
-                    openAccount: { navigation.sheet = .member }, openAddHost: { navigation.openAddHost() })
+                FilesTab(hosts: hosts, addHost: { navigation.openAddHost() })
                     .tint(ProminentFillStyle())
             }
             Tab("Traffic", systemImage: "arrow.up.arrow.down.circle.fill", value: TopLevelTab.traffic) {
-                TrafficTab(hosts: hosts, member: member, openAccount: { navigation.sheet = .member })
+                TrafficTab(hosts: hosts)
+                    .tint(ProminentFillStyle())
+            }
+            Tab("Settings", systemImage: "gearshape.fill", value: TopLevelTab.settings) {
+                SettingsTab(
+                    hosts: hosts, member: member, plus: plus, hostSync: hostSync, importURL: $navigation.pendingHostImport,
+                    editHostID: $navigation.pendingHostEditor, addHost: $navigation.pendingAddHost, openAllUsage: $navigation.pendingAllUsage,
+                    openHostID: $navigation.pendingSettingsHost, openAccountPage: $navigation.pendingAccount,
+                    settings: generalSettings)
                     .tint(ProminentFillStyle())
             }
         }
@@ -549,35 +526,5 @@ private struct CompactChatPage: View {
             .onChange(of: navigation.selectedChat) { _, chat in
                 if let chat { shown = chat }
             }
-    }
-}
-
-private extension View {
-    /// 帳號與設定的 modal(#623):窄視窗(compact)是 `fullScreenCover`(滿版,同 iPhone);寬視窗(regular,iPad)是
-    /// `.sheet` 加 `presentationSizing(.page)`(HIG〈Sheets〉:iPadOS 優先 page／form sheet,減少全螢幕轉場)。
-    /// `fullScreenCover` 在 macOS 不存在(只為了讓 `swift test` 編得過),退回 sheet。
-    func accountCover<Item: Identifiable, Content: View>(
-        item: Binding<Item?>, @ViewBuilder content: @escaping (Item) -> Content
-    ) -> some View {
-        modifier(AccountCoverModifier(item: item, presented: content))
-    }
-}
-
-private struct AccountCoverModifier<Item: Identifiable, Presented: View>: ViewModifier {
-    @Binding var item: Item?
-    let presented: (Item) -> Presented
-    @Environment(\.horizontalSizeClass) private var sizeClass
-
-    func body(content: Content) -> some View {
-        #if os(iOS)
-        let isCompact = sizeClass == .compact
-        content
-            .fullScreenCover(item: isCompact ? $item : .constant(nil), content: presented)
-            .sheet(item: isCompact ? .constant(nil) : $item) { item in
-                presented(item).presentationSizing(.page)
-            }
-        #else
-        content.sheet(item: $item, content: presented)
-        #endif
     }
 }

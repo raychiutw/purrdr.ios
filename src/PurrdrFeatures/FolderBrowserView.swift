@@ -91,7 +91,6 @@ struct FolderBrowserView: View {
             hostMenu: AnyView(HostSelectionMenu(model: hostPicker, addHost: actions.addHost)),
             hostIdentifier: "files.host",
             plus: AnyView(uploadControl),
-            account: actions.account,
             search: TopBarContent.Search(text: $model.query, focus: $searchFocused, identifier: "files.search"))
     }
 
@@ -157,7 +156,8 @@ struct FolderBrowserView: View {
                 } description: {
                     Text(message.text)
                 } actions: {
-                    Button("Try Again") { Task { await model.load() } } // listAction:exempt ContentUnavailableView 的 actions 由系統樣式畫
+                    Button("Try Again") { Task { await model.load() } }
+                        .primaryInlineButton()
                         .accessibilityIdentifier("files.retry")
                 }
                 .accessibilityIdentifier("files.error")

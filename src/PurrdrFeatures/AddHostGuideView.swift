@@ -794,10 +794,9 @@ struct AddHostGuideView: View {
                     focus = nil
                     model.advance()
                 } label: {
-                    Text("Use What I Typed").frame(maxWidth: .infinity, minHeight: 36)
+                    Text("Use What I Typed")
                 }
-                .glassOrNeutralDisabledButtonStyle()
-                .controlSize(.large)
+                .secondaryInlineButton()
                 .disabled(!model.canAdvance)
                 .accessibilityIdentifier("guide.next")
             } else {
@@ -843,7 +842,7 @@ struct AddHostGuideView: View {
             // 進階的登入方式預設收起,點開才顯示(HIG Disclosure controls)。
             DisclosureGroup("Other Ways", isExpanded: $showOtherWays) {
                 Button("Import a Key You Already Have") { model.choose(authentication: .importedKey) }
-                    .buttonStyle(.glass)
+                    .secondaryInlineButton()
                     .accessibilityIdentifier("guide.option.importedKey")
             }
             .font(.footnote)
@@ -888,7 +887,7 @@ struct AddHostGuideView: View {
                 .font(.headline)
             primary("Trust", id: "guide.trust", enabled: true) { Task { await model.trustHostKey() } }
             Button("Cancel") { back() }
-                .buttonStyle(.glass)
+                .secondaryInlineButton()
                 .accessibilityIdentifier("guide.trustCancel")
         case .tested, .connected:
             primary("Add This Host", id: "guide.save", enabled: true) {
@@ -901,7 +900,7 @@ struct AddHostGuideView: View {
         default:
             // 連線中不放停用的主要按鈕(#726):畫面中間已有進度,底部只留可以按的「取消」。
             Button("Cancel") { back() }
-                .buttonStyle(.glass)
+                .secondaryInlineButton()
                 .accessibilityIdentifier("guide.connectingCancel")
         }
     }
@@ -911,12 +910,8 @@ struct AddHostGuideView: View {
     ) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.headline)
-                .frame(maxWidth: .infinity, minHeight: 36)
         }
-        .filledProminentButtonStyle()
-        .buttonBorderShape(.capsule)
-        .controlSize(.large)
+        .primaryInlineButton()
         .disabled(!enabled)
         .accessibilityIdentifier(id)
     }
@@ -986,9 +981,7 @@ struct InstructionView: View {
                     }
                     .accessibilityIdentifier("guide.share")
                 }
-                .buttonStyle(.bordered)
-                .tint(.primary)
-                .controlSize(.small)
+                .secondaryInlineButton(size: .compact)
             }
             if let link = instruction.link {
                 HStack(spacing: 8) {
@@ -1001,9 +994,7 @@ struct InstructionView: View {
                     }
                     .accessibilityIdentifier("guide.shareLink")
                 }
-                .buttonStyle(.bordered)
-                .tint(.primary)
-                .controlSize(.small)
+                .secondaryInlineButton(size: .compact)
             }
         }
     }

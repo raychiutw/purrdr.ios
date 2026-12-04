@@ -92,9 +92,14 @@ final class HTTPSHostUITests: XCTestCase {
                 .matching(NSPredicate(format: "identifier BEGINSWITH %@ AND NOT (identifier BEGINSWITH %@)", "spaces.tab.", "spaces.tab.demo/"))
                 .firstMatch
             XCTAssertTrue(row.waitUntilExists(timeout: 10), "列表沒有 HTTPS 主機的 Agent")
-            app.openHostsTab()
-            XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 5), "主機 tab 沒有連線狀態")
+            app.openHostDetail()
+            XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 5), "主機詳細頁沒有連線狀態")
             XCTAssertFalse(app.buttons["hosts.tool.loginShell"].exists, "HTTPS 主機沒有登入 Shell")
+
+            let service = app.element("hosts.hostService")
+            XCTAssertTrue(app.scrollIntoView(service, timeout: 10), "主機頁沒有主機服務")
+            service.tap()
+            XCTAssertTrue(app.element("hosts.hostService.page").waitUntilExists(timeout: 5), "沒有開出主機服務頁")
 
             let updates = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "hosts.update."))
             _ = updates.firstMatch.waitUntilExists(timeout: 10)
@@ -110,8 +115,7 @@ final class HTTPSHostUITests: XCTestCase {
             XCTAssertTrue(dismiss.waitUntilExists(timeout: 5))
             dismiss.tap()
 
-            app.scrollToTopBar(containing: "hosts.add")
-            XCTAssertTrue(app.buttons["hosts.add"].waitUntilExists(timeout: 5), "沒有回到主機 tab")
+            XCTAssertTrue(app.element("hosts.hostService.page").waitUntilExists(timeout: 5), "沒有回到主機服務頁")
             XCTAssertTrue(UITestWait.until(timeout: 5) { updates.count == before - 1 }, "關閉後那台仍有更新提示(\(before) → \(updates.count))")
         }
     }
@@ -123,7 +127,7 @@ final class HTTPSHostUITests: XCTestCase {
     private func openPairStep(_ app: XCUIApplication) {
         // 已在主機清單(例如取消上一段引導後)就直接用「＋」。
         if !app.buttons["hosts.add"].waitUntilExists(timeout: 2) {
-            app.openHostsTab()
+            app.openSettingsTab()
         }
         let add = app.buttons["hosts.add"]
         XCTAssertTrue(add.waitUntilExists(timeout: 5))

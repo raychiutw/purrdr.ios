@@ -66,24 +66,20 @@ struct SecretCheckSheet: View {
         }
         .appSheetList()
         .safeAreaBar(edge: .bottom) {
-            VStack(spacing: 10) {
+            VStack(spacing: InlineButtonSpacing.betweenButtons) {
                 Button {
                     check.returnToEditing()
                 } label: {
-                    Text("Back to Editing").frame(maxWidth: .infinity)
+                    Text("Back to Editing")
                 }
-                .filledProminentButtonStyle()
-                .controlSize(.large)
+                .primaryInlineButton()
                 .accessibilityIdentifier("secretCheck.backToEditing")
                 Button {
                     check.sendAnyway()
                 } label: {
-                    Text("Send Anyway").frame(maxWidth: .infinity)
+                    Text("Send Anyway")
                 }
-                .buttonStyle(.bordered)
-                .tint(.secondary)
-                .foregroundStyle(.primary)
-                .controlSize(.large)
+                .secondaryInlineButton()
                 .accessibilityIdentifier("secretCheck.sendAnyway")
             }
             .padding(.horizontal)
