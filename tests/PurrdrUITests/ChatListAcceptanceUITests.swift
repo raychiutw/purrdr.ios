@@ -18,7 +18,7 @@ final class ChatListAcceptanceUITests: XCTestCase {
 
     // MARK: - 1. 閱讀中 agent 連續新增 20 個工具步驟,可見的第一則訊息不動
 
-    /// 長對話往上捲讀舊訊息;`-demoToolBurst` 在開啟後 10 秒一次接上 20 個工具步驟。
+    /// 長對話往上捲讀舊訊息;`-demoToolBurst` 在打開聊天後 20 秒一次接上 20 個工具步驟(從打開聊天起算,列表預覽的定位不算)。
     /// 位移由 app 內的除錯量測累計(`conversation.list` 的 value `drift=`):列表停下後以畫面上第一列為基準,
     /// 累計它離可見頂端的最大位移,不靠測試端取樣。
     @MainActor
@@ -34,7 +34,7 @@ final class ChatListAcceptanceUITests: XCTestCase {
             UITestWait.until(timeout: 5) { Self.debugValue("drift", of: list).map { $0 != "none" } ?? false },
             "列表停下後沒有記下閱讀位置的基準(量測沒有啟用?)")
 
-        // 工具步驟在開啟後 10 秒接上:輪詢列數增加(不靠固定秒數),再等位移量測穩定。
+        // 工具步驟在打開聊天後 20 秒接上:輪詢列數增加(不靠固定秒數),再等位移量測穩定。
         let rowsBefore = Self.debugValue("rows", of: list).flatMap(Int.init) ?? 0
         XCTAssertTrue(
             UITestWait.until(timeout: 40) { (Self.debugValue("rows", of: list).flatMap(Int.init) ?? 0) > rowsBefore },

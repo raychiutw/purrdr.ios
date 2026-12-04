@@ -79,6 +79,7 @@ final class AddHostGuideUITests: XCTestCase {
             let save = app.buttons["guide.save"]
             XCTAssertTrue(save.waitUntilExists(timeout: 15), "沒有通過連線測試\n\(app.debugDescription)")
             save.tap()
+            keepSeparateAndContinue(app)
             XCTAssertTrue(app.buttons["guide.done"].waitUntilExists(timeout: 5))
             app.buttons["guide.done"].tap()
 
@@ -125,6 +126,7 @@ final class AddHostGuideUITests: XCTestCase {
             if trust.exists { trust.tap() }
             XCTAssertTrue(save.waitUntilExists(timeout: 15))
             save.tap()
+            keepSeparateAndContinue(app)
             app.buttons["guide.done"].tapWhenReady()
         }
 
@@ -153,7 +155,9 @@ final class AddHostGuideUITests: XCTestCase {
             let save = app.buttons["guide.save"]
             XCTAssertTrue(save.waitUntilExists(timeout: 15), "沒有通過連線測試\n\(app.debugDescription)")
             save.tap()
+            // 同一台的 HTTPS 已經有了(Studio HTTPS),前兩台選了分開:沒有可合併的對象,不問(`HostMerge.candidate`)。
             app.buttons["guide.done"].tapWhenReady()
+            XCTAssertFalse(app.buttons["hosts.merge.decline"].firstMatch.exists, "已有同一種連線方式的主機,不該再問合併")
 
             app.openHostsTab()
             XCTAssertTrue(app.buttons["hosts.add"].waitUntilExists(timeout: 5), "沒有回到主機 tab")
@@ -227,6 +231,7 @@ final class AddHostGuideUITests: XCTestCase {
             let save = app.buttons["guide.save"]
             XCTAssertTrue(save.waitUntilExists(timeout: 15), "\(label):沒有通過連線測試")
             save.tap()
+            app.continuePastHostServiceCheck()
             let card = app.element("guide.notifications")
             XCTAssertTrue(card.waitUntilExists(timeout: 10), "\(label):沒有通知開關")
             let toggle = app.switches.matching(NSPredicate(format: "identifier BEGINSWITH 'account.push.'")).firstMatch
@@ -237,6 +242,25 @@ final class AddHostGuideUITests: XCTestCase {
             XCTAssertLessThanOrEqual(t.maxY, c.maxY + 0.5, "\(label):開關下緣超出卡片(被截斷) card=\(c) toggle=\(t)")
             XCTAssertTrue(toggle.isHittable, "\(label):開關點不到")
             app.terminate()
+        }
+    }
+
+    /// UI 測試的每台主機都是同一台 Demo 主機(主機 ID 相同):已經有別的主機時,存檔後問要不要合併(#780),選「分開」。
+    /// SSH 主機另有主機服務已就緒那一頁(#778);合併提問與那一頁誰先出現不一定,兩種順序都接受。
+    @MainActor
+    private func keepSeparateAndContinue(_ app: XCUIApplication) {
+        let keepSeparate = app.buttons["hosts.merge.decline"].firstMatch
+        let ready = app.element("hostServiceInstall.done")
+        var declined = false
+        XCTAssertTrue(UITestWait.until(timeout: 15) { keepSeparate.exists || ready.exists }, "存檔後沒有合併提問也沒有主機服務頁")
+        if keepSeparate.exists {
+            keepSeparate.tap()
+            declined = true
+        }
+        app.continuePastHostServiceCheck()
+        if !declined {
+            XCTAssertTrue(keepSeparate.waitUntilExists(timeout: 15), "同一台電腦以不同方式再加一次,沒有問要不要合併(#780)")
+            keepSeparate.tap()
         }
     }
 

@@ -24,9 +24,9 @@ struct ConversationImageTests {
 
     /// 開啟並讀完一次。`interruptAfter` 不為 nil 時上傳一律中斷。
     static func opened(
-        sleeper: RecordingSleeper = RecordingSleeper(), interruptAfter: Int? = nil
+        sleeper: RecordingSleeper = RecordingSleeper(), interruptAfter: Int? = nil, hostChoosesName: Bool = false
     ) async throws -> Setup {
-        let uploads = FakeHostUploader(failure: interruptAfter == nil ? nil : HostUploadError.interrupted)
+        let uploads = FakeHostUploader(failure: interruptAfter == nil ? nil : HostUploadError.interrupted, hostChoosesName: hostChoosesName)
         let store = FileAttachmentStore(directory: FileManager.default.temporaryDirectory.appending(path: "purrdr-attachments-\(UUID().uuidString)"))
         let names = NameSequence()
         let base = try await ConversationSendTests.opened(sleeper: sleeper) { client, transcripts, drafts in
@@ -128,6 +128,25 @@ struct ConversationImageTests {
         #expect(echo.imageCount == 1)
         #expect(echo.imageFiles == ["img-1.jpg"])
         #expect(echo.imagePaths == [path])
+    }
+
+    /// 主機服務決定上傳後的檔名(只收副檔名,#783 起 SSH 主機也一樣):送出後對話紀錄記的是主機的路徑,
+    /// 泡泡要依那個檔名找得到手機上的副本,不能退回去主機取檔(上傳資料夾會被清掉)。
+    @Test("主機決定上傳檔名時,泡泡依主機路徑仍找得到手機上的副本")
+    func localCopyFollowsHostChosenName() async throws {
+        let setup = try await Self.opened(hostChoosesName: true)
+        await setup.model.addImages([TestImage.png(width: 10, height: 10)])
+        let original = try Data(contentsOf: try #require(setup.store.url(of: "img-1.jpg")))
+        await setup.base.host.bridge.expect(Self.bridge, reply: ConversationSendTests.snapshot())
+        await setup.base.host.bridge.expect(Self.bridge, reply: ConversationSendTests.delivered)
+
+        await setup.model.send()
+
+        let hostPath = "\(FakeHostUploader.folder)/upload-1.jpg"
+        let echo = try #require(setup.model.echoes.first)
+        #expect(echo.imagePaths == [hostPath])
+        let copy = try #require(setup.model.localImage(forHostPath: hostPath), "主機路徑找不到手機上的副本")
+        #expect(try Data(contentsOf: copy) == original)
     }
 
     @Test("文字 + 圖片：prompt = 打的字 + 空一行 + 每張一行絕對路徑")

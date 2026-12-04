@@ -97,6 +97,27 @@ struct DemoHostServiceTransportTests {
         }
     }
 
+    /// Spaces 的改名、關閉與「在此新增聊天」(#458、#537)經主機服務協定也要做得到:Demo 的 herdr 本來就支援,傳輸照轉。
+    @Test("Workspace 與 Tab:改名、關閉、新增 Tab 並啟動 Agent 經協定生效")
+    func workspaceAndTabOperations() async throws {
+        let connection = makeConnection()
+
+        try await connection.renameTab("w1:t1", to: "tests")
+        try await connection.renameWorkspace("w2", to: "forecast")
+        let created = try await connection.createTab(in: "w3", label: nil)
+        #expect(created.workspaceID == "w3")
+        // 回傳是否已就緒:Demo 的 Agent 停在啟動中(launch_pending),所以是 false。
+        let ready = try await connection.startAgent(
+            AgentStartRequest(name: "claude", kind: "claude", paneID: created.rootPaneID, arguments: [], timeout: .seconds(5)))
+        #expect(!ready)
+        try await connection.closeTab("w1:t1")
+
+        let snapshot = try await connection.readSnapshot()
+        #expect(snapshot.workspaces.first { $0.id == "w2" }?.label == "forecast")
+        #expect(!snapshot.workspaces.contains { $0.id == "w1" })
+        #expect(snapshot.agents.contains { $0.paneID == created.rootPaneID })
+    }
+
     // MARK: - 對話紀錄
 
     private static let ledgerSessionID = "d3m0d3m0-0000-4000-8000-000000000001"
@@ -147,6 +168,52 @@ struct DemoHostServiceTransportTests {
         await demo.connection.closeConversation(streamID: resumed.streamID)
         #expect(!resumed.page.reset)
         #expect(resumed.page.messages.isEmpty)
+    }
+
+    /// `-demoNeedsYouWithStatusBanner`(#546):notes 變成需要你的同時 ledger 讀不到。追蹤中的串流要以 `ended: unreadable`
+    /// 結束(與主機服務相同),不能只丟一個沒有 request_id 的錯誤、讓 app 的串流永遠等著。
+    @Test("追蹤對話:對話紀錄變成讀不到時,串流以 unreadable 結束")
+    func conversationUpdateEndsWhenTranscriptBecomesUnreadable() async throws {
+        // 「需要你」的計時等測試開閘才到:先開好追蹤,再讓它觸發。
+        let (gate, open) = AsyncStream<Void>.makeStream()
+        let host = DemoHost(scenario: .needsYouWithStatusBanner(after: .seconds(3)), sleep: { _ in for await _ in gate { return } })
+        let demo = DemoConversationReader(host: host)
+        let file = try await demo.locate(sessionID: Self.ledgerSessionID, cwd: "/Users/demo/ledger")
+        let stream = try await demo.open(path: file.path)
+        var updates = stream.updates.makeAsyncIterator()
+        open.yield()
+
+        let update = try #require(try await updates.next())
+        #expect(update.ended == .unreadable)
+    }
+
+    /// `-demoToolBurst`(#489):開著聊天、時間到了,20 個工具步驟要經追蹤推給 app(不是只在下一次開啟才看得到)。
+    @Test("追蹤對話:工具步驟情境時間到了,推送接上的 40 則")
+    func toolBurstArrivesWhileFollowing() async throws {
+        let demo = DemoConversationReader(host: DemoHost(scenario: .toolBurst(after: .milliseconds(200))))
+        let file = try await demo.locate(sessionID: Self.ledgerSessionID, cwd: "/Users/demo/ledger")
+        let stream = try await demo.open(path: file.path)
+        var updates = stream.updates.makeAsyncIterator()
+
+        let update = try #require(try await updates.next())
+        await demo.connection.closeConversation(streamID: stream.streamID)
+        #expect(ConversationPageDecoding.messages(in: update.page).count == 40)
+    }
+
+    /// 列表預覽也會定位 ledger(app 一啟動就做);計時要從打開聊天才開始,否則 UI 測試還沒捲上去、量好基準,工具步驟就先到了。
+    @Test("工具步驟情境:只定位(列表預覽)不開始計時,打開聊天後才計時")
+    func toolBurstTimerStartsWhenTheChatOpens() async throws {
+        let demo = DemoConversationReader(host: DemoHost(scenario: .toolBurst(after: .milliseconds(200))))
+        let file = try await demo.locate(sessionID: Self.ledgerSessionID, cwd: "/Users/demo/ledger")
+        try await Task.sleep(for: .milliseconds(400))
+
+        let stream = try await demo.open(path: file.path)
+        var updates = stream.updates.makeAsyncIterator()
+        #expect(ConversationPageDecoding.messages(in: stream.page).count == DemoTranscripts.ledger.messages.count + 300)
+
+        let update = try #require(try await updates.next())
+        await demo.connection.closeConversation(streamID: stream.streamID)
+        #expect(ConversationPageDecoding.messages(in: update.page).count == 40)
     }
 
     @Test("往前翻頁:依游標讀前一頁,到頂就沒有更早的游標")
