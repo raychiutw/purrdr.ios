@@ -99,7 +99,7 @@ struct ComposerRulesTests {
         #expect(Self.layout(lines: 1) == ComposerHeight(height: 62, scrolls: false))
         #expect(Self.layout(lines: 2) == ComposerHeight(height: 62, scrolls: false))
         #expect(Self.layout(lines: 3) == ComposerHeight(height: 82, scrolls: false))
-        // 行高有小數時無條件進位(2 × 20.3 + 22 = 62.6)。
+        // 行高有小數時取最近整點(2 × 20.3 + 22 = 62.6)。
         #expect(Self.layout(lines: 1, lineHeight: 20.3) == ComposerHeight(height: 63, scrolls: false))
     }
 
@@ -119,6 +119,20 @@ struct ComposerRulesTests {
             ComposerTextMetrics(contentHeight: 120, lineHeight: 20, verticalInsets: 22), isEmpty: false, availableHeight: 300)
         #expect(atLimit == ComposerHeight(height: 120, scrolls: false))
         #expect(Self.layout(lines: 20, available: nil) == ComposerHeight(height: 122, scrolls: true))
+    }
+
+    @Test("系統行距帶小數(#876):空白仍是 44pt,5 行不內捲、6 行才內捲;第一行較高(AX5)算進上限")
+    func fractionalLineAdvance() {
+        func size(lines: Double, advance: Double, extra: Double, isEmpty: Bool = false) -> ComposerHeight {
+            ComposerSizing.height(
+                ComposerTextMetrics(contentHeight: extra + lines * advance + 22, lineHeight: advance, verticalInsets: 22, firstLineExtra: extra),
+                isEmpty: isEmpty, availableHeight: nil)
+        }
+        #expect(size(lines: 0, advance: 22.01, extra: 0, isEmpty: true) == ComposerHeight(height: 44, scrolls: false))
+        #expect(!size(lines: 5, advance: 22.01, extra: 0).scrolls)
+        #expect(size(lines: 6, advance: 22.01, extra: 0).scrolls)
+        #expect(!size(lines: 5, advance: 62.03, extra: 1.22).scrolls)
+        #expect(size(lines: 6, advance: 62.03, extra: 1.22).scrolls)
     }
 
     // MARK: - 兩態(#382)
