@@ -90,8 +90,9 @@ struct InlineButtonStyleTests {
     func implementationUsesSystemStylesOnly() throws {
         let file = try SourceScan.file("InlineButtonStyle.swift")
         #expect(file.contains("buttonStyle(.borderless)"))
-        #expect(file.contains("buttonStyle(.borderedProminent)"))
-        #expect(file.contains(".buttonBorderShape(.capsule)"))
+        #expect(file.contains("solidCapsuleButton("), "實心走共用的系統膠囊修飾")
+        let solid = try SourceScan.file("FilledProminentButtonStyle.swift")
+        #expect(solid.contains("buttonStyle(.borderedProminent).buttonBorderShape(.capsule)"))
         #expect(!file.contains(".glass"))
         #expect(!file.contains("glassProminent"))
         #expect(!file.contains(": ButtonStyle"), "不自訂按鈕樣式(按下效果與按鈕形狀交給系統)")

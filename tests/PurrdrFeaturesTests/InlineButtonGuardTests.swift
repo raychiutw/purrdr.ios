@@ -25,7 +25,7 @@ struct InlineButtonGuardTests {
         "FilledProminentButtonStyle.swift": Exception(
             markers: allMarkers, reason: "共用填色修飾的定義檔(控制層的送出鍵、toolbar 確認鈕、斜線面板用它)"),
         "InlineButtonStyle.swift": Exception(
-            markers: ["buttonStyle(.borderedProminent)", ".buttonBorderShape(", ".controlSize("], reason: "共用頁內按鈕修飾的定義檔(系統實心膠囊與尺寸)"),
+            markers: [".controlSize("], reason: "共用頁內按鈕修飾的定義檔(系統按鈕尺寸;實心膠囊在 FilledProminentButtonStyle.swift 的 solidCapsuleButton)"),
         "ComposerView.swift": Exception(
             markers: ["buttonStyle(.bordered)", ".buttonBorderShape(", "filledProminentButtonStyle()"],
             reason: "輸入列是控制層:送出鍵、圓形附加鈕、次要鈕,不是頁內按鈕"),
