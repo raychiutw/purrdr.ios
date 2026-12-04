@@ -463,7 +463,7 @@ public final class AddHostGuideModel {
     private var tailscaleSSHAccessInstructions: [AddHostGuideInstruction] {
         [
             AddHostGuideInstruction(
-                text: String(localized: "Paste this line to have Tailscale manage SSH connections from your tailnet, then press Enter."),
+                text: String(localized: "Paste this line to have Tailscale manage SSH connections from your Tailscale network, then press Enter."),
                 command: "sudo tailscale set --ssh"),
             AddHostGuideInstruction(
                 text: String(localized: "If you haven’t changed your tailnet policy file, the default rule already lets your own devices connect in check mode. If you have, it must allow both network access and SSH access."),
@@ -575,7 +575,7 @@ public final class AddHostGuideModel {
             : "curl -fsSL \(Self.hostServiceReleases)install.sh | sh"
         return [
             AddHostGuideInstruction(
-                text: String(localized: "This line downloads the host service, adds it to your PATH, turns on HTTPS through Tailscale Serve, and turns on automatic updates. It doesn’t need administrator rights or sudo.")),
+                text: String(localized: "This line downloads the host service, makes the purrdr command available in new terminal windows, turns on HTTPS through Tailscale Serve, and turns on automatic updates. It doesn’t need administrator rights or sudo.")),
             AddHostGuideInstruction(text: DeviceKeyOnboarding.pasteLineText(onWindows: isWindows), command: command),
             AddHostGuideInstruction(
                 text: String(localized: "A menu appears: 1 Install with these settings, 2 Customize, 3 Cancel. Press 1 to continue. The first time, it asks you to agree: this host’s Tailscale name (for example studio.tail1234.ts.net) is written to public Certificate Transparency logs. If port 443 is used by another tailscale serve, the installer picks another HTTPS port.")),

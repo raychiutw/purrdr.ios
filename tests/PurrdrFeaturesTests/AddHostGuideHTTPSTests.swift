@@ -82,7 +82,7 @@ struct AddHostGuideHTTPSTests {
         Self.atInstall(model)
         model.advance()
         let notFound = model.pairInstructions.map(\.text).filter { $0.contains("purrdr pair") }
-        #expect(notFound.contains { $0.contains("PATH") && $0.contains("full path") })
+        #expect(notFound.contains { $0.contains("new terminal window") && $0.contains("full path") })
     }
 
     @Test("安裝指令依系統:macOS／Linux 是 install.sh、Windows 是 install.ps1")

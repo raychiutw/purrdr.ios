@@ -50,7 +50,7 @@ struct AddHostGuideTailscaleSSHTests {
             let steps = Self.instructions(for: system)
             let texts = steps.map(\.text).joined(separator: "\n")
             #expect(steps.compactMap(\.command).contains("sudo tailscale set --ssh"))
-            #expect(texts.contains("tailnet policy file"))
+            #expect(texts.contains("policy file"))
             #expect(texts.contains("check mode"))
             #expect(Self.links(steps).contains("https://tailscale.com/kb/1193/tailscale-ssh"))
         }

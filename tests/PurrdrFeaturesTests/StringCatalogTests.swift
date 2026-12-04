@@ -185,7 +185,10 @@ struct StringCatalogTests {
     /// 要給使用者的指令請寫成獨立的可拷貝指令,不要夾在說明裡。
     static let technicalDetails = ["~/", "authorized_keys", "sshd", "tailnet", "Secure Enclave", "PATH", "keychain", "passphrase protect"]
     /// 只是輸入欄的範例文字，不是說明。
-    static let technicalDetailExemptKeys: Set<String> = ["my-mac.tailnet.ts.net"]
+    /// 輸入欄的範例文字，以及安裝程式選項的原名(PURRDR_ADD_TO_PATH 照抄才能用)。
+    static let technicalDetailExemptKeys: Set<String> = [
+        "my-mac.tailnet.ts.net", "PATH: --path or --no-path (or PURRDR_ADD_TO_PATH=1 or 0).",
+    ]
 
     @Test("畫面說明不帶路徑、sshd、tailnet 等技術細節")
     func noTechnicalDetailsInExplanations() throws {

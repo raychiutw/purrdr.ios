@@ -6887,13 +6887,13 @@
         }
       }
     },
-    "If purrdr pair isn’t found, open a new terminal window (the new PATH only applies there), or run it with the full path printed at the end of the install." : {
+    "If purrdr pair isn’t found, open a new terminal window, or run it with the full path printed at the end of the install." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "找不到 purrdr pair 時，請開一個新的終端機視窗（新加的 PATH 只在新視窗生效），或改用安裝完成時印出的完整路徑執行。"
+            "value" : "找不到 purrdr pair 時，請開一個新的終端機視窗再試，或改用安裝完成時印出的完整路徑執行。"
           }
         }
       }
@@ -6920,13 +6920,13 @@
         }
       }
     },
-    "If you haven’t changed your tailnet policy file, the default rule already lets your own devices connect in check mode. If you have, it must allow both network access and SSH access." : {
+    "If you haven’t changed your Tailscale access rules (policy file), the default rule already lets your own devices connect in check mode. If you have, they must allow both network access and SSH access." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "如果沒改過 tailnet policy file，預設規則已允許你自己的裝置以 check mode 連線。改過的話，要同時允許網路存取與 SSH 存取。"
+            "value" : "如果沒改過 Tailscale 的存取規則（policy file），預設規則已允許你自己的裝置以 check mode 連線。改過的話，要同時允許網路存取與 SSH 存取。"
           }
         }
       }
@@ -9313,7 +9313,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在那台 Mac 上要用 Tailscale 的開源 tailscaled 版本。Standalone 版與 Mac App Store 版都不能當 Tailscale SSH 伺服器。"
+            "value" : "在那台 Mac 上要用 Tailscale 的開源 tailscaled 版本。Standalone 版與 Mac App Store 版都不能讓其他裝置用 Tailscale SSH 連進來。"
           }
         }
       }
@@ -9945,13 +9945,13 @@
         }
       }
     },
-    "Paste this line to have Tailscale manage SSH connections from your tailnet, then press Enter." : {
+    "Paste this line to have Tailscale manage SSH connections from your Tailscale network, then press Enter." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "貼上這行並按 Enter，讓 Tailscale 管理從 tailnet 進來的 SSH 連線。"
+            "value" : "貼上這行並按 Enter，讓 Tailscale 管理從你的 Tailscale 網路進來的 SSH 連線。"
           }
         }
       }
@@ -16100,13 +16100,13 @@
         }
       }
     },
-    "This line downloads the host service, adds it to your PATH, turns on HTTPS through Tailscale Serve, and turns on automatic updates. It doesn’t need administrator rights or sudo." : {
+    "This line downloads the host service, makes the purrdr command available in new terminal windows, turns on HTTPS through Tailscale Serve, and turns on automatic updates. It doesn’t need administrator rights or sudo." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這行指令會下載主機服務、加進 PATH、經由 Tailscale Serve 開啟 HTTPS，並開啟自動更新。不需要管理員權限或 sudo。"
+            "value" : "這行指令會下載主機服務、讓新開的終端機視窗可以直接執行 purrdr、經由 Tailscale Serve 開啟 HTTPS，並開啟自動更新。不需要管理員權限或 sudo。"
           }
         }
       }

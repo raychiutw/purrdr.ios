@@ -31,7 +31,7 @@ struct AddHostGuideInstallHelpTests {
     @Test("安裝頁說明指令做什麼、不需要管理員或 sudo")
     func explainsWhatTheCommandDoes() async throws {
         let text = Self.joined(try await Self.installModel(.macOS).installInstructions)
-        for keyword in ["PATH", "Tailscale Serve", "automatic updates", "administrator", "sudo"] {
+        for keyword in ["purrdr command", "Tailscale Serve", "automatic updates", "administrator", "sudo"] {
             #expect(text.contains(keyword), "缺少「\(keyword)」")
         }
     }
