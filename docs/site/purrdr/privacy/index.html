@@ -24,7 +24,7 @@
 
   <section lang="zh-Hant" id="zh">
     <h1>隱私權政策</h1>
-    <p class="meta">適用於 iOS／iPadOS App「Purrdr: Agent Chat」與其後台服務。生效日期:2026 年 12 月 3 日。</p>
+    <p class="meta">適用於 iOS／iPadOS App「Purrdr: Agent Chat」與其後台服務。生效日期:2026 年 12 月 4 日。</p>
 
     <div class="card">
       <p><strong>重點</strong></p>
@@ -50,7 +50,8 @@
       <li><strong>App 鎖</strong>:開啟後用系統的 Face ID、Touch ID 或裝置密碼解鎖;Purrdr 只知道成功或失敗,拿不到生物特徵。</li>
       <li><strong>流量計量</strong>:「Traffic」分頁的資料用量(各主機、Wi-Fi 或行動網路、上傳或下載的位元組,保留 30 天)只存在這支裝置。</li>
       <li><strong>通知用的主機名稱對應表</strong>:為了在通知上顯示電腦名稱,App 把「配對雜湊 → 主機顯示名稱」存在 App Group(與 App 內的通知擴充功能共用),不含金鑰、權杖或位址。</li>
-      <li><strong>診斷記錄</strong>:閃退、系統提供的當機與卡頓報告(MetricKit)、聊天捲動卡頓,以及「操作記錄」開啟時顯示給你的錯誤與連線事件,只記種類、代碼、機型、版本與耗時,不含主機名稱、位址、帳號名稱或對話內容(主機只以匿名序號表示);存在這支裝置的本機檔案、不備份、不上傳,上限約 1 MB。你可以在「帳號與設定 → 診斷記錄」自己選擇要不要分享給我們,也能整份清除。</li>
+      <li><strong>小工具與即時動態</strong>:App 把 Agent 的種類、狀態(執行中、需要你、完成)與主機名稱存在 App Group,給桌面小工具與鎖定畫面顯示;不含標題、workspace 名稱或對話內容。</li>
+      <li><strong>診斷記錄</strong>:閃退、系統提供的當機與卡頓報告(MetricKit)、聊天捲動卡頓,以及「操作記錄」開啟時顯示給你的錯誤與連線事件,只記種類、代碼、機型、版本與耗時,不含主機名稱、位址、帳號名稱或對話內容(主機只以匿名序號表示);存在這支裝置的本機檔案、不備份、不上傳,上限約 1 MB。你可以在「設定 → Support → Diagnostic Log」自己選擇要不要分享給我們,也能整份清除。</li>
       <li><strong>對話快取</strong>:你看過的對話內容會快取在這支裝置的本機資料庫，讓你下次打開聊天時立刻看到，離線時也能閱讀與搜尋這份快取(畫面會標示最後更新時間)。快取只含你看過的部分，不保證完整，也沒有主機端的完整副本;離線時排隊等送出的訊息同樣只存在本機。快取不會備份、不會上傳，在 App 裡刪除主機會一併清掉那台主機的快取，刪除 App 也會移除。</li>
     </ul>
 
@@ -79,7 +80,7 @@
     <ul>
       <li><strong>裝在哪</strong>:Claude Code 的設定檔(你的使用者資料夾底下 <code>.claude/settings.json</code>)。只新增與移除 Purrdr 自己的項目，不動你原有的 hook;設定檔被鎖定或不是合法格式時不安裝。</li>
       <li><strong>做什麼</strong>:Claude Code 要你核准工具、或問你問題時，hook 把那次請求交給電腦上的主機服務(hook 程式就是主機服務的執行檔，不另外連網),讓你在手機上允許一次、拒絕或回答，電腦與手機先答先贏;沒有人回答時<strong>不會自動放行</strong>。它也讓回覆分批顯示。只對在 herdr Pane 裡跑的 Claude Code 生效，其他 session 不受影響。hook 出錯時立刻放手，Claude Code 照常運作。這些內容只在你的電腦與你的裝置之間傳輸，不經過我們的伺服器。</li>
-      <li><strong>怎麼關</strong>:主機首頁的「Claude Code hook」可單獨關閉(會先確認，唯讀裝置不能改);也可以解除安裝主機服務一併移除。關閉後 Claude Code 的核准與提問回到電腦上，手機改為看畫面。</li>
+      <li><strong>怎麼關</strong>:在「設定 → 那台主機 → Agent → Claude Code」可單獨關閉「Claude Code Hook」(會先確認，唯讀裝置不能改);也可以解除安裝主機服務一併移除。關閉後 Claude Code 的核准與提問回到電腦上，手機改為看畫面。</li>
     </ul>
 
     <h3>聊天裡的 HTML 預覽(連網的 CDN)</h3>
@@ -114,11 +115,12 @@
     <p>為某台主機開啟推播時：</p>
     <ul>
       <li>App 向 iOS 要求通知權限並取得 APNs device token。</li>
-      <li>App 產生一組隨機的配對密鑰，<strong>密鑰本身只寫到你的主機</strong>(<code>~/.purrdr/push-&lt;裝置代號&gt;/pairing</code>),並經 SSH 在主機安裝一個小型 herdr 外掛(來源是公開的 <code>raychiutw/purrdr.host</code>,由主機上的 herdr 下載)。</li>
+      <li>App 產生一組隨機的配對密鑰，<strong>密鑰本身只寫到你的主機</strong>(<code>~/.purrdr/push-&lt;裝置代號&gt;/pairing</code>),並透過主機服務在主機安裝一個小型 herdr 外掛(來源是公開的 <code>raychiutw/purrdr.host</code>,由主機上的 herdr 下載)。</li>
       <li>後台保存：配對密鑰的 SHA-256 雜湊、APNs device token、平台(APNs)與環境(production／sandbox)、建立與更新時間，以及每組密鑰每分鐘的速率限制計數與你每天已收到的推播則數(用來執行每日上限，每天歸零)。</li>
       <li><strong>從 0.55.0 起</strong>,後台也保存這台主機的<strong>電腦名稱</strong>(你在 App 裡替它取的顯示名稱)與<strong>主機圖示</strong>(你選的圖示與顏色),以及這組配對開了哪幾種通知。這樣通知上與「通知主機」清單就有電腦名稱，換手機也一樣。我們<strong>不保存</strong>主機位址、IP、埠、使用者名稱或任何連線資訊。你在 App 裡改名稱或圖示時，後台的這兩項也會跟著改，關閉推播或刪除會員時一併刪除。</li>
     </ul>
     <p>Agent 需要你(或完成、可能卡住等其他你開啟的通知)時，主機外掛只送出 <strong>workspace 名稱、狀態與 pane id</strong>。後台據此組成通知(標題是 workspace 名稱，副標題是電腦名稱，內文依通知種類而定)交給 Apple Push Notification service(APNs)送到你的裝置。這些內容只在轉送當下處理，<strong>後台不保存</strong>;對話內容不會經過後台或 APNs。關閉推播或刪除主機時，App 會撤銷配對並移除主機上的配對檔。</p>
+    <p><strong>即時動態</strong>:使用即時動態時，App 把這支裝置的即時動態推播權杖送到後台。App 沒開著時，電腦把每個 Agent 的識別碼、種類、狀態與待核准請求的識別碼送到後台，用來更新鎖定畫面;不含標題、workspace 名稱或對話內容。過期的項目(完成 15 分鐘、執行中 2 小時、需要你 24 小時)會刪除，關閉推播或刪除會員時一併刪除。</p>
     <p>你在 App 按「傳送測試通知」時，電腦名稱(你在主機清單替它取的名稱)會經後台與 Apple 推播服務送到你的裝置，<strong>只用在這則通知的標題，後台不保存</strong>。</p>
     <p><strong>主機離線／主機已恢復通知(選用，預設關閉，只有安裝了主機服務的 HTTPS 主機)</strong>:只有在至少一組配對開了這兩種通知時，那台主機的主機服務才會每 5 分鐘向後台回報一次「在線」或「睡眠中」(電腦睡眠前會先回報)。回報內容只有配對識別與狀態，不含 IP、位址或連線資訊。後台因此會知道這台主機<strong>目前是否在線</strong>，但<strong>只保存最新狀態</strong>(最後一次回報的時間與目前狀態)，不保存歷史紀錄，所以無法重建你的作息。沒有開這兩種通知時，主機不會回報任何在線資訊。</p>
 
@@ -157,7 +159,7 @@
 
     <h2>10. 刪除與控制你的資料</h2>
     <ul>
-      <li><strong>刪除會員</strong>:App 右上角帳號鈕 → 帳號頁最下面的「Delete Member」。我們會先向 Apple 撤銷 Sign in with Apple 授權，再立即刪除會員、登入方式、權杖、訂閱紀錄、推播配對與同步的主機。刪除會員<strong>不會</strong>取消 Apple 的訂閱，請到「設定 › Apple 帳號 › 訂閱」取消。</li>
+      <li><strong>刪除會員</strong>:「Settings」分頁 → 帳號卡 → 帳號頁最下面的「Delete Member」。我們會先向 Apple 撤銷 Sign in with Apple 授權，再立即刪除會員、登入方式、權杖、訂閱紀錄、推播配對與同步的主機。刪除會員<strong>不會</strong>取消 Apple 的訂閱，請到「設定 › Apple 帳號 › 訂閱」取消。</li>
       <li><strong>只關掉某項功能</strong>:關閉推播會撤銷該主機的配對並刪除後台記的電腦名稱、圖示與在線狀態;解除某個登入方式的連結會刪除那個登入方式的資料。</li>
       <li><strong>裝置上的資料</strong>:在 App 裡刪除主機會一併刪除它的設定與祕密;刪除 App 會移除 UserDefaults 與快取(Keychain 項目依 iOS 行為可能保留到裝置重置)。</li>
       <li>也可以寫信給我們要求查詢或刪除資料。</li>
@@ -175,7 +177,7 @@
 
   <section lang="en" id="en">
     <h1>Privacy Policy</h1>
-    <p class="meta">Applies to the iOS/iPadOS app “Purrdr: Agent Chat” and its backend service. Effective December 3, 2026.</p>
+    <p class="meta">Applies to the iOS/iPadOS app “Purrdr: Agent Chat” and its backend service. Effective December 4, 2026.</p>
 
     <div class="card">
       <p><strong>In short</strong></p>
@@ -201,7 +203,8 @@
       <li><strong>App Lock</strong>: when on, unlocking uses the system’s Face ID, Touch ID, or device passcode; Purrdr only learns success or failure and never receives biometric data.</li>
       <li><strong>Traffic counters</strong>: the data usage shown in the Traffic tab (bytes per host, per Wi-Fi or cellular, up or down, kept for 30 days) stays only on this device.</li>
       <li><strong>Host-name map for notifications</strong>: so notifications can show the computer’s name, the app keeps a “pairing hash → host display name” map in an App Group shared with the app’s notification extension. It holds no keys, tokens, or addresses.</li>
-      <li><strong>Diagnostic log</strong>: crashes, system crash and hang reports (MetricKit), chat scrolling hitches, and — when “Operation Log” is on — errors shown to you and connection events. It records only kinds, codes, device model, versions, and timings — never host names, addresses, account names, or conversation content (hosts appear only as anonymous numbers). It is a local file on this device, not backed up, not uploaded, about 1 MB at most. In Account &amp; Settings → Diagnostic Log you decide whether to share it with us, and you can clear it all.</li>
+      <li><strong>Widget and Live Activity</strong>: the app stores each agent’s kind, status (running, needs you, done), and host name in an App Group for the Home Screen widget and the Lock Screen. It holds no titles, workspace names, or conversation content.</li>
+      <li><strong>Diagnostic log</strong>: crashes, system crash and hang reports (MetricKit), chat scrolling hitches, and — when “Operation Log” is on — errors shown to you and connection events. It records only kinds, codes, device model, versions, and timings — never host names, addresses, account names, or conversation content (hosts appear only as anonymous numbers). It is a local file on this device, not backed up, not uploaded, about 1 MB at most. In Settings → Support → Diagnostic Log you decide whether to share it with us, and you can clear it all.</li>
       <li><strong>Conversation cache</strong>: content you have viewed is cached in a local database on this device so a chat appears instantly the next time you open it. Offline you can read and search this cache (the screen shows when it was last updated). It holds only what you viewed, is not guaranteed to be complete, and there is no full copy on the host. Messages queued to send while offline also stay only on this device. The cache is not backed up or uploaded; removing a host in the app clears that host’s cache, and deleting the app removes it.</li>
     </ul>
 
@@ -230,7 +233,7 @@
     <ul>
       <li><strong>Where it lives</strong>: Claude Code’s settings file (<code>.claude/settings.json</code> in your user folder). It adds and removes only Purrdr’s own entries and leaves your hooks alone; if the file is locked or not valid, it is not installed.</li>
       <li><strong>What it does</strong>: when Claude Code asks you to approve a tool or asks a question, the hook hands that request to the host service on the computer (the hook program is the host service’s own executable and makes no network connections of its own) so you can allow once, deny, or answer on your phone; whichever of the computer or phone answers first wins. If nobody answers, it <strong>never approves automatically</strong>. It also lets replies appear in pieces. It only applies to Claude Code running inside a herdr pane; other sessions are unaffected. If the hook errors, it steps aside immediately and Claude Code carries on as usual. This content travels only between your computer and your device, never through our servers.</li>
-      <li><strong>How to turn it off</strong>: use “Claude Code hook” on the host’s home page (it asks first; read-only devices can’t change it), or uninstall the host service to remove it too. Once off, approvals and questions go back to the computer and the phone just shows the screen.</li>
+      <li><strong>How to turn it off</strong>: use “Claude Code Hook” under Settings → the host → Agents → Claude Code (it asks first; read-only devices can’t change it), or uninstall the host service to remove it too. Once off, approvals and questions go back to the computer and the phone just shows the screen.</li>
     </ul>
 
     <h3>HTML previews in chat (CDNs)</h3>
@@ -265,11 +268,12 @@
     <p>When you turn on notifications for a host:</p>
     <ul>
       <li>The app asks iOS for notification permission and gets an APNs device token.</li>
-      <li>The app makes a random pairing key. <strong>The key itself is written only to your host</strong> (<code>~/.purrdr/push-&lt;device code&gt;/pairing</code>), and the app installs a small herdr plugin on the host over SSH (from the public repository <code>raychiutw/purrdr.host</code>, downloaded by herdr on your host).</li>
+      <li>The app makes a random pairing key. <strong>The key itself is written only to your host</strong> (<code>~/.purrdr/push-&lt;device code&gt;/pairing</code>), and the app has the host service install a small herdr plugin on the host (from the public repository <code>raychiutw/purrdr.host</code>, downloaded by herdr on your host).</li>
       <li>Our backend keeps the SHA-256 hash of the pairing key, the APNs device token, the platform (APNs) and environment (production or sandbox), when it was created and updated, a per-minute rate-limit counter for that key, and how many notifications you have received today (used to enforce a daily limit, reset each day).</li>
       <li><strong>Since 0.55.0</strong>, our backend also keeps the host’s <strong>computer name</strong> (the display name you gave it in the app), its <strong>host icon</strong> (the icon and color you chose), and which kinds of notifications that pairing has turned on. This lets notifications and the notification host list show the computer’s name, even on a new phone. We <strong>do not keep</strong> the host’s address, IP, port, user name, or any connection details. When you rename the host or change its icon in the app, these two items are updated too, and they are deleted when you turn notifications off or delete your member account.</li>
     </ul>
     <p>When an agent needs you (or another notification you turned on, such as done or possibly stuck), the host plugin sends only the <strong>workspace name, the status, and the pane ID</strong>. Our backend builds the notification (the title is the workspace name, the subtitle is the computer’s name, and the text depends on the kind of notification) and hands it to the Apple Push Notification service (APNs) for delivery. This is processed only while it’s being relayed and <strong>is not stored</strong>; conversation content never goes through our backend or APNs. When you turn notifications off or remove the host, the app revokes the pairing and removes the pairing file from the host.</p>
+    <p><strong>Live Activity</strong>: when you use the Live Activity, the app sends this device’s Live Activity push token to our backend. While the app isn’t open, your computer sends each agent’s identifier, kind, status, and pending-approval identifier to our backend to update your Lock Screen — never titles, workspace names, or conversation content. Expired entries (done after 15 minutes, running after 2 hours, needs you after 24 hours) are deleted, and everything is deleted when you turn notifications off or delete your member account.</p>
     <p>When you tap “Send Test Notification” in the app, the computer’s name (the name you gave it in the host list) goes through our backend and the Apple Push Notification service to your device. <strong>It’s used only in the title of that one notification and is not stored.</strong></p>
     <p><strong>Host offline / host recovered notifications (optional, off by default, only for HTTPS hosts with the host service installed):</strong> only while at least one pairing has turned these on, that host’s host service reports “online” or “asleep” to our backend every 5 minutes (it reports before the computer goes to sleep). The report contains only the pairing identifier and the status — no IP, address, or connection details. Our backend therefore knows whether that host is <strong>currently online</strong>, but it <strong>keeps only the latest status</strong> (the time of the last report and the current state), never a history, so it can’t reconstruct your daily routine. If you haven’t turned these two notifications on, the host reports no online status at all.</p>
 
@@ -308,7 +312,7 @@
 
     <h2>10. Deleting and controlling your data</h2>
     <ul>
-      <li><strong>Delete your member account</strong>: in the app, the account button at the top right → “Delete Member” at the bottom of the account page. We first revoke Sign in with Apple with Apple, then immediately delete the member, its sign-in methods, tokens, subscription records, push pairings, and synced hosts. Deleting your member account does <strong>not</strong> cancel an Apple subscription — cancel it in Settings › Apple Account › Subscriptions.</li>
+      <li><strong>Delete your member account</strong>: in the app, the Settings tab → the account card → “Delete Member” at the bottom of the account page. We first revoke Sign in with Apple with Apple, then immediately delete the member, its sign-in methods, tokens, subscription records, push pairings, and synced hosts. Deleting your member account does <strong>not</strong> cancel an Apple subscription — cancel it in Settings › Apple Account › Subscriptions.</li>
       <li><strong>Turn off a single feature</strong>: turning off notifications revokes that host’s pairing and deletes the computer name, icon, and online status the backend kept for it; unlinking a sign-in method deletes that method’s data.</li>
       <li><strong>On your device</strong>: removing a host in the app deletes its settings and secrets; deleting the app removes its UserDefaults and caches (iOS may keep Keychain items until the device is reset).</li>
       <li>You can also email us to ask what we hold or to have it deleted.</li>
