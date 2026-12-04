@@ -296,8 +296,7 @@ private struct ChipButton: View {
                     .font(.caption2.weight(.semibold)).foregroundStyle(.secondaryText).accessibilityHidden(true)
             }
         }
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.capsule)
+        .secondaryInlineButton(size: .compact)
         .accessibilityHint(Text("Double-tap to change."))
         .accessibilityIdentifier(identifier)
     }

@@ -184,9 +184,10 @@ public struct NewChatView: View {
                                 Text(model.isResuming ? "Resume" : "Start New Chat")
                             }
                         }
-                        .frame(maxWidth: .infinity, minHeight: 44)
                     }
-                    .filledProminentButtonStyle()
+                    .primaryInlineButton()
+                    .frame(maxWidth: .infinity)
+                    .listRowBackground(Color.clear)
                     .disabled(!model.canStart)
                     .accessibilityIdentifier("newChat.start")
                     .confirmationDialog(
@@ -565,6 +566,7 @@ struct FolderPickerView: View {
                 Text(message.text)
             } actions: {
                 Button("Try Again") { Task { await model.load() } }
+                    .primaryInlineButton()
                     .accessibilityIdentifier("folderPicker.retry")
             }
             .accessibilityIdentifier("folderPicker.error")

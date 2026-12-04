@@ -210,9 +210,7 @@ public struct AgentListView: View {
             } actions: {
                 if let window {
                     Button("Add Host") { window.openAddHost() }
-                        .filledProminentButtonStyle()
-                        .buttonBorderShape(.capsule)
-                        .controlSize(.large)
+                        .primaryInlineButton()
                         .accessibilityIdentifier("agentList.addHost")
                 }
             }
@@ -226,6 +224,7 @@ public struct AgentListView: View {
                 Text("Connect to Wi-Fi or cellular data to see your agents. Purrdr reconnects automatically.")
             } actions: {
                 Button("Try Again") { model.retry() }
+                    .primaryInlineButton()
                     .accessibilityIdentifier("agentList.retry")
             }
             .accessibilityElement(children: .contain)
@@ -237,6 +236,7 @@ public struct AgentListView: View {
                 Text(message)
             } actions: {
                 Button("Try Again") { model.retry() }
+                    .primaryInlineButton()
                     .accessibilityIdentifier("agentList.retry")
             }
             .reportsErrorDisplay(
