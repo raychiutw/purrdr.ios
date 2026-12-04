@@ -43,6 +43,14 @@ struct HostNotificationsSection: View {
     private var push: HostPush? { hosts.hostPushes.first { $0.host == host } }
 
     var body: some View {
+        Group { sections }
+        .task {
+            await load()
+        }
+    }
+
+    @ViewBuilder
+    private var sections: some View {
         Section {
             if needsSignIn {
                 HostSignInPrompt(
@@ -71,14 +79,15 @@ struct HostNotificationsSection: View {
                 Section { HostPushTestRow(push: push) }
             }
         }
-        .task {
-            guard !needsSignIn else { return }
-            await hosts.pushUsage?.load()
-            // 只查已開啟的主機:未開啟的不為了顯示裝置數另開連線。
-            if let push, push.support == .supported, push.model.state == .on {
-                await push.model.refreshKindSettings()
-                await push.model.refreshStatus()
-            }
+    }
+
+    private func load() async {
+        guard !needsSignIn else { return }
+        await hosts.pushUsage?.load()
+        // 只查已開啟的主機:未開啟的不為了顯示裝置數另開連線。
+        if let push, push.support == .supported, push.model.state == .on {
+            await push.model.refreshKindSettings()
+            await push.model.refreshStatus()
         }
     }
 

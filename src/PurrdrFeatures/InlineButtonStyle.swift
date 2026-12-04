@@ -155,7 +155,7 @@ private struct InlineButtonModifier: ViewModifier {
     }
 
     private func text(_ content: Content) -> some View {
-        let hostTint = hostTheme?.app(ThemeAppearance(colorScheme))?.tint
+        let hostTint = hostTheme?.app(ThemeAppearance(colorScheme)).tint
         let resolved = InlineButtonAppearance.textColor(
             kind: kind, isDark: colorScheme == .dark, highContrast: contrast == .increased, hostTint: hostTint)
         let tint = resolved.map(Color.init) ?? Color.accentColor
