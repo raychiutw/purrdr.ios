@@ -34,7 +34,8 @@ struct ChannelBoundHostConnectionTests {
             lifecycle: .init(
                 beginQuickDisconnectDetection: { await channel.beginQuickDisconnectDetection() },
                 endQuickDisconnectDetection: { await channel.endQuickDisconnectDetection() },
-                disconnect: { await channel.disconnect() }))
+                disconnect: { await channel.disconnect() },
+                allowTailscaleCheckRetry: { await channel.allowTailscaleCheckRetry() }))
         return Fixture(routed: routed, sshServer: server, sshChannel: channel)
     }
 
@@ -123,20 +124,21 @@ struct ChannelBoundHostConnectionTests {
         #expect(bridgeCommands == [HostServiceCommand.bridge, HostServiceCommand.bridge])
     }
 
-    @Test("通道的生命週期:快速偵測與關閉都接到 SSH 通道")
+    @Test("通道的生命週期:快速偵測、關閉與 Tailscale 重試放行都接到 SSH 通道")
     func lifecycleReachesChannel() async throws {
         let counter = Counter()
         let routed = ChannelBoundHostConnection(
             hostService: FakeHostConnection(),
             lifecycle: .init(
                 beginQuickDisconnectDetection: { await counter.add("begin") }, endQuickDisconnectDetection: { await counter.add("end") },
-                disconnect: { await counter.add("disconnect") }))
+                disconnect: { await counter.add("disconnect") }, allowTailscaleCheckRetry: { await counter.add("allowRetry") }))
 
         await routed.beginQuickDisconnectDetection()
         await routed.endQuickDisconnectDetection()
         await routed.disconnect()
+        await routed.allowTailscaleCheckRetry()
 
-        #expect(await counter.events == ["begin", "end", "disconnect"])
+        #expect(await counter.events == ["begin", "end", "disconnect", "allowRetry"], "使用者重試要放行到 SSH 通道(#831)")
     }
 
     actor Counter {
@@ -152,7 +154,7 @@ struct ChannelBoundHostConnectionTests {
             transport: SSHBridgeHostServiceTransport(execute: { try await channel.execute($0) }), deviceToken: { "token-ok" })
         let routed = ChannelBoundHostConnection(
             hostService: hostService,
-            lifecycle: .init(beginQuickDisconnectDetection: {}, endQuickDisconnectDetection: {}, disconnect: {}))
+            lifecycle: .init(beginQuickDisconnectDetection: {}, endQuickDisconnectDetection: {}, disconnect: {}, allowTailscaleCheckRetry: {}))
 
         do {
             _ = try await routed.readSnapshot()

@@ -322,7 +322,8 @@ final class SSHHostAdapter: HostAdapter {
             lifecycle: .init(
                 beginQuickDisconnectDetection: { await channel.beginQuickDisconnectDetection() },
                 endQuickDisconnectDetection: { await channel.endQuickDisconnectDetection() },
-                disconnect: { await channel.disconnect() }))
+                disconnect: { await channel.disconnect() },
+                allowTailscaleCheckRetry: { await channel.allowTailscaleCheckRetry() }))
         return ChannelCapabilities.make(
             channel: channel, connection: connection, hostName: configuration.name,
             consent: environment.consent,

@@ -7,6 +7,13 @@ import PurrdrCore
 /// adapter 只決定位元組怎麼到主機服務:HTTPS(`WebSocketHostServiceTransport`)、SSH 橋接(`SSHBridgeHostServiceTransport`)。
 public protocol HostServiceTransport: Sendable {
     func open(bearerToken: String) async throws -> any WebSocketSession
+
+    /// 使用者明確重試(#831):取消過 Tailscale 重新驗證的傳輸,下一次 `open` 才再撥號。
+    func allowTailscaleCheckRetry() async
+}
+
+extension HostServiceTransport {
+    public func allowTailscaleCheckRetry() async {}
 }
 
 /// HTTPS adapter:經 WSS 連到主機服務的位址(Tailscale Serve)。

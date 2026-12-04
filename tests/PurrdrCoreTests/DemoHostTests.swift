@@ -456,6 +456,51 @@ struct DemoHostTailscaleCheckTests {
         await #expect(throws: SSHConnectionError.tailscaleCheckCancelled) { _ = try await pending.value }
         #expect(prompts.urls == [DemoHost.tailscaleCheckURL, nil])
     }
+
+    @Test("取消後其他功能的請求不再叫出驗證提示,直接回「已取消」(#831)")
+    func cancelledCheckDoesNotPromptAgain() async throws {
+        let prompts = PromptLog()
+        let host = DemoHost(scenario: .tailscaleCheck(completesAfter: nil), tailscaleCheck: prompts.observe)
+
+        let pending = Task { try await HerdrClient(channel: host).snapshot() }
+        try await prompts.firstPrompt().cancel()
+        await #expect(throws: SSHConnectionError.tailscaleCheckCancelled) { _ = try await pending.value }
+
+        // 其他功能接著送請求(預覽、註記、主題…;網路切換或回前景丟掉連線也一樣):直接回「已取消」,不再出現提示。
+        // 又出現提示就替它按取消,測試才不會一直等下去。
+        let requests: [@Sendable () async throws -> Void] = [
+            { _ = try await HerdrClient(channel: host).snapshot() },
+            { try await host.ensureReachable() },
+            { await host.disconnect(); try await host.ensureReachable() },
+        ]
+        for request in requests {
+            let attempt = Task { try await request() }
+            try await Task.sleep(for: .milliseconds(300))
+            if let extra = prompts.prompts.dropFirst().compactMap({ $0 }).last { await extra.cancel() }
+            await #expect(throws: SSHConnectionError.tailscaleCheckCancelled) { try await attempt.value }
+        }
+        #expect(prompts.urls == [DemoHost.tailscaleCheckURL, nil])
+    }
+
+    @Test("經主機服務連線(app 的 Demo 路徑):取消後不再叫出驗證;使用者重試放行後才再要求驗證(#831)")
+    func hostServiceConnectionWaitsForUserRetry() async throws {
+        let prompts = PromptLog()
+        let host = DemoHost(scenario: .tailscaleCheck(completesAfter: nil), tailscaleCheck: prompts.observe)
+        let connection = HTTPSHostConnection(transport: DemoHostServiceTransport(host: host), deviceToken: { "demo-device-token" })
+
+        let pending = Task { _ = try await HerdrClient(connection: connection).snapshot() }
+        try await prompts.firstPrompt().cancel()
+        await #expect(throws: SSHConnectionError.tailscaleCheckCancelled) { try await pending.value }
+        await #expect(throws: SSHConnectionError.tailscaleCheckCancelled) { _ = try await connection.hostServiceVersion() }
+        #expect(prompts.urls == [DemoHost.tailscaleCheckURL, nil])
+
+        await HerdrClient(connection: connection).allowTailscaleCheckRetry()
+        let retried = Task { _ = try await HerdrClient(connection: connection).snapshot() }
+        try await Task.sleep(for: .milliseconds(500))
+        try await eventually { prompts.prompts.compactMap { $0 }.count == 2 }
+        await prompts.prompts.compactMap { $0 }.last?.cancel()
+        await #expect(throws: SSHConnectionError.tailscaleCheckCancelled) { try await retried.value }
+    }
 }
 
 /// 斷網情境的計時從「對話載入完成」(第一次定位對話紀錄)起算，不是從 app 啟動(#371)。

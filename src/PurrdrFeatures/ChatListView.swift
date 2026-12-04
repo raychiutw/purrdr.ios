@@ -923,7 +923,19 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     }
 
     @objc private func dismissKeyboard() {
-        KeyboardDismissal.dismiss()
+        // 訊息文字正在選取(長按、點兩下後放開手指,這個點擊同時辨識成功):文字元件是 first responder,
+        // 收起鍵盤會把選取與編輯選單一起收掉(#830)。它不叫出鍵盤,不必收。
+        guard !Self.hasReadingTextFirstResponder(in: collectionView) else { return }
+        dismissKeyboardAction()
+    }
+
+    /// 收起鍵盤的動作(測試換成記錄呼叫的替身)。
+    var dismissKeyboardAction: @MainActor () -> Void = KeyboardDismissal.dismiss
+
+    /// 列表裡有沒有正在選取的訊息文字(唯讀的文字元件是 first responder)。
+    static func hasReadingTextFirstResponder(in view: UIView) -> Bool {
+        if let text = view as? UITextView, !text.isEditable, text.isFirstResponder { return true }
+        return view.subviews.contains { hasReadingTextFirstResponder(in: $0) }
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {

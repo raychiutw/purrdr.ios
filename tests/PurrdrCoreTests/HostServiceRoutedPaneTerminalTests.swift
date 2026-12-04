@@ -38,7 +38,8 @@ struct HostServiceRoutedPaneTerminalTests {
             lifecycle: .init(
                 beginQuickDisconnectDetection: { await channel.beginQuickDisconnectDetection() },
                 endQuickDisconnectDetection: { await channel.endQuickDisconnectDetection() },
-                disconnect: { await channel.disconnect() }))
+                disconnect: { await channel.disconnect() },
+                allowTailscaleCheckRetry: { await channel.allowTailscaleCheckRetry() }))
     }
 
     private static func collect(_ connection: PaneTerminalConnection) async -> [PaneTerminalEvent] {

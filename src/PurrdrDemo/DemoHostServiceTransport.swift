@@ -17,6 +17,10 @@ public struct DemoHostServiceTransport: HostServiceTransport {
         try await host.ensureReachable()
         return DemoHostServiceSession(host: host)
     }
+
+    public func allowTailscaleCheckRetry() async {
+        await host.allowTailscaleCheckRetry()
+    }
 }
 
 /// 一條 Demo 主機服務連線:收協定訊息、回協定訊息。

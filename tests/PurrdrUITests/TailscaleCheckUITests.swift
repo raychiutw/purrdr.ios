@@ -7,7 +7,7 @@ final class TailscaleCheckUITests: XCTestCase {
     }
 
     /// 以 AX 最大字級啟動一次(原本預設字級與 AX5 各啟動一次):要求驗證時顯示提示,按鈕改成上下排列、兩個按鈕都按得到且不小於 44pt;
-    /// 取消後提示收起,列表說明已取消。目前取消後提示會再出現(#831),暫時列在 `Full.xctestplan` 的 skippedTests。
+    /// 取消後提示收起、其他功能也不再叫出驗證(#831),列表說明已取消。
     @MainActor
     func testPromptAtLargestTextSizeCanBeCancelled() {
         let app = XCUIApplication.launchUITesting(

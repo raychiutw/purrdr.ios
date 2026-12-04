@@ -26,6 +26,11 @@ public struct HerdrClient: Sendable {
         await connection.disconnect()
     }
 
+    /// 使用者按「再試一次」(#831):取消過 Tailscale 重新驗證的連線,下一個請求才再撥號。
+    public func allowTailscaleCheckRetry() async {
+        await connection.allowTailscaleCheckRetry()
+    }
+
     /// 開始快速偵測斷線(聊天畫面可見時)。
     public func beginQuickDisconnectDetection() async {
         await connection.beginQuickDisconnectDetection()

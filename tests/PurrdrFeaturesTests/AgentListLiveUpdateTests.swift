@@ -267,6 +267,7 @@ struct AgentListLiveUpdateTests {
         // 停下來等「再試一次」(不用固定等待;自動重試的話永遠不會進入這個狀態)。
         try await waitUntil { await MainActor.run { model.isWaitingForRetry } }
         #expect(await sleeper.durations.isEmpty, "取消驗證後還在退避重試")
+        #expect(await host.tailscaleCheckRetries == 0, "使用者還沒重試就放行重新驗證")
 
         await host.restoreConnection()
         await host.expect(Self.bridge, reply: Self.snapshot)
@@ -277,6 +278,27 @@ struct AgentListLiveUpdateTests {
         try await waitUntil { await host.consumedAll(executions: 3) }
         #expect(model.phase == .loaded)
         #expect(await host.executions[1].closed == false, "恢復後沒有回到即時更新")
+        #expect(await host.tailscaleCheckRetries == 1, "按「再試一次」沒有放行通道重新驗證(#831)")
+    }
+
+    @Test("取消 Tailscale 重新驗證後,主機頁的「再試一次」(retry)也讓即時更新重新開始並放行重新驗證(#831)")
+    func cancelledTailscaleCheckResumesOnRetry() async throws {
+        let host = FakeHost()
+        await host.failConnection(with: SSHConnectionError.tailscaleCheckCancelled)
+        let sleeper = Sleeper()
+        let (model, task) = Self.start(host, sleeper: sleeper)
+        defer { task.cancel() }
+        try await waitUntil { await MainActor.run { model.isWaitingForRetry } }
+
+        await host.restoreConnection()
+        await host.expect(Self.bridge, reply: Self.snapshot)
+        await host.expect(Self.bridge, reply: Self.started)
+        await host.expect(Self.bridge, reply: Self.snapshot)
+        model.retry()
+
+        try await waitUntil { await host.consumedAll(executions: 3) }
+        #expect(model.phase == .loaded)
+        #expect(await host.tailscaleCheckRetries == 1)
     }
 
     @Test("停止即時更新(離開畫面或進背景)時關閉訂閱通道")
