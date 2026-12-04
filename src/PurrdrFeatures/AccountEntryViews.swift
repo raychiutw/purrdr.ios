@@ -337,7 +337,7 @@ struct JoinFlowPages: View {
                         .accessibilityIdentifier("account.join.primary")
                 }
                 Button("Not Now") { entry.skipPlus() }
-                    .frame(minHeight: 44)
+                    .secondaryInlineButton()
                     .accessibilityIdentifier("account.join.secondary")
                 HStack(spacing: 4) {
                     Button("Restore Purchases") { restore() }
@@ -411,7 +411,7 @@ struct JoinFlowPages: View {
                 primaryButton("Continue") { entry.advance() }
                     .accessibilityIdentifier("account.join.primary")
                 Button("Skip") { entry.advance() }
-                    .frame(minHeight: 44)
+                    .secondaryInlineButton()
                     .accessibilityIdentifier("account.join.secondary")
             }
             .padding(.horizontal)
@@ -459,10 +459,8 @@ struct JoinFlowPages: View {
     private func primaryButton(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.headline)
-                .frame(maxWidth: .infinity, minHeight: 44)
+                .frame(maxWidth: .infinity)
         }
-        .filledProminentButtonStyle()
-        .buttonBorderShape(.capsule)
+        .primaryInlineButton()
     }
 }

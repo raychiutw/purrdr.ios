@@ -250,10 +250,9 @@ public struct PlusView: View {
             }
         } label: {
             Text(subscribeTitle)
-                .font(.headline)
-                .frame(maxWidth: .infinity, minHeight: 44)
+                .frame(maxWidth: .infinity)
         }
-        .filledProminentButtonStyle()
+        .primaryInlineButton()
         .accessibilityIdentifier("plus.subscribe")
     }
 
@@ -268,12 +267,16 @@ public struct PlusView: View {
             Button("Restore Purchases") {
                 if signedInMember == nil { signingIn = true } else { Task { await model.restore() } }
             }
-            .listAction()
+            .secondaryInlineButton()
+            .frame(maxWidth: .infinity)
+            .listRowBackground(Color.clear)
             .accessibilityIdentifier("plus.restore")
             Button("Redeem Code") {
                 if signedInMember == nil { signingIn = true } else { redeeming = true }
             }
-            .listAction()
+            .secondaryInlineButton()
+            .frame(maxWidth: .infinity)
+            .listRowBackground(Color.clear)
             .accessibilityIdentifier("plus.redeem")
         }
     }
