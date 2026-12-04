@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>頁內按鈕統一案例</title>
+<style>
+:root{
+  --page:#E9E9EE; --text:#1C1C1E; --sub:#6C6C70; --line:#C6C6C8;
+  --bg:#F2F2F7; --cell:#FFFFFF; --fill2:#E9E9EF;
+  --accent:#0B7A5C; --onAccent:#FFFFFF; --accentSoft:rgba(11,122,92,.12);
+  --red:#D70015; --onRed:#FFFFFF; --redSoft:rgba(215,0,21,.10); --redText:#D70015;
+  --accentSoftText:#075C45; --redSoftText:#9C0010;
+  --code:#F2F2F7;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --page:#111113; --text:#FFFFFF; --sub:#AEAEB2; --line:#38383A;
+    --bg:#000000; --cell:#1C1C1E; --fill2:#2C2C2E;
+    --accent:#3CCF9E; --onAccent:#000000; --accentSoft:rgba(60,207,158,.16);
+    --red:#FF8A82; --onRed:#000000; --redSoft:rgba(255,138,130,.16); --redText:#FF8A82;
+    --accentSoftText:#3CCF9E; --redSoftText:#FF8A82;
+    --code:#2C2C2E;
+  }
+}
+:root[data-theme="dark"]{
+  --page:#111113; --text:#FFFFFF; --sub:#AEAEB2; --line:#38383A;
+  --bg:#000000; --cell:#1C1C1E; --fill2:#2C2C2E;
+  --accent:#3CCF9E; --onAccent:#000000; --accentSoft:rgba(60,207,158,.16);
+  --red:#FF8A82; --onRed:#000000; --redSoft:rgba(255,138,130,.16); --redText:#FF8A82;
+    --accentSoftText:#3CCF9E; --redSoftText:#FF8A82;
+  --code:#2C2C2E;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang TC","Noto Sans TC",sans-serif;}
+header.top{max-width:1240px;margin:0 auto;padding:24px 16px 8px}
+h1{font-size:24px;margin:0 0 6px}
+.lead{color:var(--sub);font-size:14px;line-height:1.6;margin:0 0 12px;max-width:820px}
+.toggle{display:flex;gap:6px;flex-wrap:wrap}
+.toggle button{border:1px solid var(--line);background:var(--cell);color:var(--text);border-radius:999px;padding:6px 14px;font-size:13px;cursor:pointer}
+.toggle button[aria-pressed="true"]{background:var(--text);color:var(--cell)}
+.badge{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--fill2);color:var(--sub);margin-left:6px}
+
+/* rule sheet */
+.rules{max-width:1240px;margin:12px auto;padding:0 16px}
+.rulebox{background:var(--cell);border-radius:16px;padding:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.rule h3{font-size:14px;margin:0 0 8px}
+.rule p{font-size:13px;color:var(--sub);margin:8px 0 0;line-height:1.5}
+.demo{display:flex;justify-content:center;padding:14px 0;background:var(--bg);border-radius:12px}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:999px;
+  height:50px;min-width:200px;padding:0 28px;font-size:17px;font-weight:600;cursor:pointer;font-family:inherit}
+.btn.primary{background:var(--accent);color:var(--onAccent)}
+.btn.secondary{background:var(--accentSoft);color:var(--accentSoftText)}
+.btn.danger{background:var(--red);color:var(--onRed)}
+.btn.dangerSoft{background:var(--redSoft);color:var(--redSoftText)}
+.btn.compact{height:34px;min-width:0;padding:0 16px;font-size:15px}
+.btn[disabled]{opacity:.38;cursor:default}
+.btn .spin{width:16px;height:16px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:r .8s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}
+.stack{display:flex;flex-direction:column;align-items:center;gap:12px}
+
+/* phones */
+.grid{max-width:1240px;margin:0 auto;padding:16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:24px}
+.case h2{font-size:15px;margin:0 0 4px}
+.case .why{font-size:12.5px;color:var(--sub);margin:0 0 10px;line-height:1.5;min-height:38px}
+.phone{width:100%;max-width:375px;height:700px;margin:0 auto;background:var(--bg);border-radius:40px;border:8px solid #1a1a1c;
+  overflow:hidden;position:relative;display:flex;flex-direction:column}
+.status{height:44px;flex:none}
+.nav{display:flex;align-items:center;justify-content:space-between;padding:0 16px;height:44px;flex:none;font-size:17px}
+.nav .back{color:var(--accent)}
+.nav .title{font-weight:600}
+.largeTitle{font-size:32px;font-weight:700;padding:4px 16px 8px}
+.scroll{flex:1;overflow:auto;padding-bottom:20px}
+.sectionH{font-size:13px;color:var(--sub);padding:18px 32px 6px}
+.list{background:var(--cell);border-radius:12px;margin:0 16px;overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;padding:12px 16px;min-height:44px;font-size:17px;border-bottom:.5px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row .v{margin-left:auto;color:var(--sub);font-size:15px}
+.row .chev{color:var(--sub)}
+.row.danger{color:var(--redText)}
+.icon{width:29px;height:29px;border-radius:7px;display:grid;place-items:center;color:#fff;font-size:15px;flex:none}
+.foot{font-size:13px;color:var(--sub);padding:6px 32px 0;line-height:1.45}
+.card{background:var(--cell);border-radius:12px;margin:0 16px;padding:18px 16px;text-align:center}
+.card .t{font-weight:600;font-size:17px;margin-bottom:4px}
+.card .d{font-size:15px;color:var(--sub);margin-bottom:14px;line-height:1.4}
+.empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 32px}
+.empty .sym{font-size:44px;color:var(--sub);margin-bottom:12px}
+.empty .t{font-size:22px;font-weight:700;margin-bottom:6px}
+.empty .d{font-size:15px;color:var(--sub);margin-bottom:20px;line-height:1.45}
+.err{display:flex;gap:8px;align-items:flex-start;color:var(--redText);font-size:15px;padding:12px 16px;background:var(--cell);border-radius:12px;margin:0 16px}
+.code{font-family:ui-monospace,Menlo,monospace;font-size:13px;background:var(--code);border-radius:10px;padding:12px;text-align:left;word-break:break-all;margin-bottom:12px}
+.bottomArea{flex:none;padding:12px 16px 30px;display:flex;flex-direction:column;align-items:center;gap:10px;background:linear-gradient(to bottom,transparent,var(--bg) 30%)}
+.field{display:flex;padding:12px 16px;font-size:17px;border-bottom:.5px solid var(--line)}
+.field:last-child{border-bottom:0}
+.field .k{width:96px;flex:none}
+.field .p{color:var(--sub)}
+.dialog{position:absolute;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;padding:8px}
+.sheet{width:100%;background:var(--cell);border-radius:14px;padding:16px;text-align:center}
+.sheet .t{font-size:13px;color:var(--sub);margin-bottom:14px;line-height:1.4}
+.note{font-size:12px;color:var(--sub);text-align:center;margin-top:8px}
+.tag{font-size:11px;font-weight:600;color:var(--sub);border:1px dashed var(--line);border-radius:6px;padding:1px 6px;margin-left:4px;vertical-align:middle}
+footer{max-width:1240px;margin:0 auto;padding:8px 16px 40px;font-size:13px;color:var(--sub);line-height:1.6}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>頁內按鈕統一案例<span class="badge">可拋棄原型</span></h1>
+  <p class="lead">規則：頁面內容區（不含導覽列、工具列）一律用方案 1 的實色樣式，不用 Liquid Glass，底部動作列與浮動區也一樣。所有按鈕都是<strong>置中的膠囊形</strong>，顏色只有<strong>主色</strong>與<strong>紅色（警告／破壞性）</strong>兩種。清單裡的導覽列、設定列不是按鈕，維持清單樣式。</p>
+  <div class="toggle" role="group" aria-label="外觀">
+    <button data-t="auto" aria-pressed="true">跟著系統</button>
+    <button data-t="light" aria-pressed="false">淺色</button>
+    <button data-t="dark" aria-pressed="false">深色</button>
+  </div>
+</header>
+
+<section class="rules">
+  <div class="rulebox">
+    <div class="rule"><h3>主要：主色實心</h3><div class="demo"><button class="btn primary">配對這台主機</button></div><p>一頁最多一顆。主色填色＋<code>onAccent</code> 字（淺色白字、深色黑字）。高 50pt、最小寬 200pt、置中、寬度依文字。</p></div>
+    <div class="rule"><h3>次要：主色淡底</h3><div class="demo"><button class="btn secondary">稍後再說</button></div><p>和主要並列時用。同形狀同尺寸，只靠「實心／淡底」區分層級，不改大小（HIG：use style, not size）。</p></div>
+    <div class="rule"><h3>破壞性：紅色實心</h3><div class="demo"><button class="btn danger">移除主機</button></div><p>只用在確認後真的會刪的那一步（確認對話框、獨立畫面）。淺色 <code>#D70015</code> 白字、深色 <code>#FF8A82</code> 黑字，對比 ≥ 4.5:1。</p></div>
+    <div class="rule"><h3>破壞性次要：紅色淡底</h3><div class="demo"><button class="btn dangerSoft">登出</button></div><p>警告性質、但不是頁面主要動作時用（例如頁尾的登出、清除記錄的入口）。</p></div>
+    <div class="rule"><h3>小型：卡片內工具</h3><div class="demo"><button class="btn secondary compact">拷貝</button></div><p>只在卡片、程式碼區塊內使用，高 34pt。顏色規則相同。</p></div>
+    <div class="rule"><h3>進行中／停用</h3><div class="demo"><div class="stack"><button class="btn primary"><span class="spin"></span>測試中…</button><button class="btn primary" disabled>儲存</button></div></div><p>進行中在按鈕內放轉圈並改字，不另放按鈕；停用交給系統（整顆變淡，仍看得到字）。</p></div>
+  </div>
+</section>
+
+<main class="grid">
+
+  <!-- 1 empty state -->
+  <article class="case">
+    <h2>1. 空狀態：沒有主機</h2>
+    <p class="why">系統 ContentUnavailableView 下方一顆主要按鈕。只有一個動作時不需要次要按鈕。</p>
+    <div class="phone"><div class="status"></div>
+      <div class="largeTitle">設定</div>
+      <div class="empty">
+        <div class="sym">🖥️</div>
+        <div class="t">還沒有主機</div>
+        <div class="d">加入一台電腦，就能在手機上看 Agent 的對話與終端機。</div>
+        <button class="btn primary">新增主機</button>
+      </div>
+    </div>
+  </article>
+
+  <!-- 2 host detail card -->
+  <article class="case">
+    <h2>2. 主機詳細頁：狀態卡的關鍵動作</h2>
+    <p class="why">清單裡的狀態卡放一顆置中主要按鈕；其餘導覽仍是清單列。頁尾的「移除主機」是紅字清單列（入口），真的刪在確認對話框（案例 4）。</p>
+    <div class="phone"><div class="status"></div>
+      <div class="nav"><span class="back">‹ 設定</span><span class="title">Studio Mac</span><span style="width:52px"></span></div>
+      <div class="scroll">
+        <div class="sectionH">連線</div>
+        <div class="card">
+          <div class="t">尚未配對</div>
+          <div class="d">這台主機需要配對碼才能使用 HTTPS 連線。</div>
+          <button class="btn primary">輸入配對碼</button>
+        </div>
+        <div class="sectionH">主機</div>
+        <div class="list">
+          <div class="row"><span class="icon" style="background:#0B7A5C">🔔</span>通知<span class="v">開啟</span><span class="chev">›</span></div>
+          <div class="row"><span class="icon" style="background:#5856D6">✦</span>Agent<span class="v">2 個</span><span class="chev">›</span></div>
+          <div class="row"><span class="icon" style="background:#8E8E93">⚙︎</span>主機服務<span class="v">0.18.2</span><span class="chev">›</span></div>
+        </div>
+        <div class="sectionH"></div>
+        <div class="list"><div class="row danger" style="justify-content:center">移除主機</div></div>
+        <p class="note">清單列不是按鈕，維持清單樣式 <span class="tag">例外</span></p>
+      </div>
+    </div>
+  </article>
+
+  <!-- 3 form with bottom area -->
+  <article class="case">
+    <h2>3. 表單：底部固定區的送出</h2>
+    <p class="why">底部固定區一樣用實色、不用玻璃；按鈕置中。還不能送出時停用（系統變淡）。</p>
+    <div class="phone"><div class="status"></div>
+      <div class="nav"><span class="back">‹ 主機</span><span class="title">新增主機</span><span style="width:52px"></span></div>
+      <div class="scroll">
+        <div class="sectionH">主機</div>
+        <div class="list">
+          <div class="field"><span class="k">名稱</span><span class="p">Studio Mac</span></div>
+          <div class="field"><span class="k">位址</span><span class="p">studio.tailnet.ts.net</span></div>
+          <div class="field"><span class="k">使用者</span><span class="p">ray</span></div>
+        </div>
+        <p class="foot">Purrdr 會用 SSH 連上這台主機，並安裝主機服務。</p>
+      </div>
+      <div class="bottomArea">
+        <button class="btn primary">連線並加入</button>
+      </div>
+    </div>
+  </article>
+
+  <!-- 4 destructive confirm -->
+  <article class="case">
+    <h2>4. 破壞性確認</h2>
+    <p class="why">真的會刪的那一步用紅色實心；取消用主色淡底。兩顆同尺寸、垂直排列、置中。</p>
+    <div class="phone"><div class="status"></div>
+      <div class="nav"><span class="back">‹ 設定</span><span class="title">Studio Mac</span><span style="width:52px"></span></div>
+      <div class="scroll"><div class="sectionH">連線</div><div class="list"><div class="row">已連線<span class="v">HTTPS</span></div></div></div>
+      <div class="dialog"><div class="sheet">
+        <div class="t">要移除「Studio Mac」嗎？<br>這支手機會忘記這台主機與它的配對，主機上的資料不受影響。</div>
+        <div class="stack"><button class="btn danger">移除主機</button><button class="btn secondary">取消</button></div>
+      </div></div>
+    </div>
+  </article>
+
+  <!-- 5 error retry -->
+  <article class="case">
+    <h2>5. 頁內錯誤：再試一次</h2>
+    <p class="why">錯誤說明在該頁第一區（ErrorLabel 紅字），下方一顆置中主要按鈕「再試一次」。</p>
+    <div class="phone"><div class="status"></div>
+      <div class="nav"><span class="back">‹ Studio Mac</span><span class="title">Agent</span><span style="width:52px"></span></div>
+      <div class="scroll">
+        <div class="sectionH"></div>
+        <div class="err">⚠︎<span>讀不到主機上的 Agent 設定：連線逾時。</span></div>
+        <div style="display:flex;justify-content:center;padding:16px 0"><button class="btn primary">再試一次</button></div>
+        <div class="sectionH">Agent</div>
+        <div class="list"><div class="row" style="color:var(--sub)">—</div></div>
+      </div>
+    </div>
+  </article>
+
+  <!-- 6 guide with copy -->
+  <article class="case">
+    <h2>6. 引導：指令卡片的拷貝</h2>
+    <p class="why">卡片內工具用小型膠囊（34pt）主色淡底；頁面主要動作仍是一顆 50pt 實心。</p>
+    <div class="phone"><div class="status"></div>
+      <div class="nav"><span class="back">‹ 新增主機</span><span class="title">安裝主機服務</span><span style="width:52px"></span></div>
+      <div class="scroll">
+        <div class="sectionH">在主機的終端機貼上</div>
+        <div class="card" style="text-align:left">
+          <div class="code">curl -fsSL https://purrdr.app/install.sh | sh</div>
+          <div style="display:flex;justify-content:center"><button class="btn secondary compact">拷貝指令</button></div>
+        </div>
+        <p class="foot">安裝完成後回到這裡。</p>
+      </div>
+      <div class="bottomArea"><button class="btn primary"><span class="spin"></span>等待主機…</button></div>
+    </div>
+  </article>
+
+  <!-- 7 account -->
+  <article class="case">
+    <h2>7. 帳號頁：登出與刪除</h2>
+    <p class="why">警告性質的頁尾動作用紅色淡底（登出）；刪除會員是入口（紅字清單列），確認時才用紅色實心。</p>
+    <div class="phone"><div class="status"></div>
+      <div class="nav"><span class="back">‹ 設定</span><span class="title">帳號</span><span style="width:52px"></span></div>
+      <div class="scroll">
+        <div class="card"><div class="t">Ray</div><div class="d" style="margin-bottom:0">Purrdr Plus · 下次續訂 2027/1/4</div></div>
+        <div class="sectionH">登入方式</div>
+        <div class="list"><div class="row">Apple<span class="v">已連結</span></div><div class="row">Google<span class="v">未連結</span><span class="chev">›</span></div></div>
+        <div style="display:flex;justify-content:center;padding:24px 0 8px"><button class="btn dangerSoft">登出</button></div>
+        <div class="sectionH"></div>
+        <div class="list"><div class="row danger" style="justify-content:center">刪除會員</div></div>
+      </div>
+    </div>
+  </article>
+
+  <!-- 8 paywall -->
+  <article class="case">
+    <h2>8. 付費牆：購買與還原</h2>
+    <p class="why">購買是主要（實心）；還原購買是次要（淡底），同尺寸。法規揭露文字在下方。</p>
+    <div class="phone"><div class="status"></div>
+      <div class="nav"><span class="back">✕</span><span class="title">Purrdr Plus</span><span style="width:20px"></span></div>
+      <div class="scroll">
+        <div class="empty" style="padding-top:24px">
+          <div class="sym">🐾</div>
+          <div class="t">Purrdr Plus</div>
+          <div class="d">多台主機、推播通知與手機核准。</div>
+        </div>
+        <div class="stack" style="padding:8px 0">
+          <button class="btn primary">每月 NT$150 訂閱</button>
+          <button class="btn secondary">還原購買</button>
+        </div>
+        <p class="foot" style="text-align:center">訂閱會自動續訂，可隨時在 App Store 取消。</p>
+      </div>
+    </div>
+  </article>
+
+</main>
+
+<section class="rules"><div class="rulebox" style="display:block">
+<h3 style="font-size:14px;margin:0 0 8px">對比度（WCAG 公式實算，目標：所有按鈕文字 ≥ 4.5:1）</h3>
+<table style="width:100%;border-collapse:collapse;font-size:13px">
+<thead><tr style="text-align:left;color:var(--sub)"><th style="padding:4px">樣式</th><th style="padding:4px">淺色（頁面 #F2F2F7／卡片 #FFFFFF）</th><th style="padding:4px">深色（頁面 #000／卡片 #1C1C1E／浮起 #2C2C2E）</th></tr></thead>
+<tbody>
+<tr><td style="padding:4px">主色實心</td><td style="padding:4px">白字對 #0B7A5C 5.31</td><td style="padding:4px">黑字對 #3CCF9E 10.61</td></tr>
+<tr><td style="padding:4px">紅色實心</td><td style="padding:4px">白字對 #D70015 5.38</td><td style="padding:4px">黑字對 #FF8A82 9.21</td></tr>
+<tr><td style="padding:4px">主色淡底</td><td style="padding:4px"><s>#0B7A5C 字 4.06／4.50</s> → <strong>#075C45 字 6.11／6.77</strong></td><td style="padding:4px">#3CCF9E 字 8.52／6.28／5.12</td></tr>
+<tr><td style="padding:4px">紅色淡底</td><td style="padding:4px"><s>#D70015 字 4.04／4.49</s> → <strong>#9C0010 字 6.51／7.24</strong></td><td style="padding:4px">#FF8A82 字 7.55／5.60／4.58</td></tr>
+</tbody></table>
+<p style="font-size:13px;color:var(--sub);margin:10px 0 0;line-height:1.5">依據：HIG〈Accessibility〉色彩對比建議 17pt 以下文字至少 4.5:1（18pt 以上或粗體可放寬到 3:1；這裡一律用較嚴的 4.5:1，因為小型按鈕是 15pt）。淺色淡底原本的字色不到 4.5:1，已改用 DESIGN.md 既有的高對比主色 <code>#075C45</code> 與高對比紅 <code>#9C0010</code> 當淡底按鈕的字色，底色不變。淡底按鈕的膠囊形狀對背景只有約 1.2～1.4:1，但按鈕靠文字辨識、文字本身合格；系統「增加對比」開啟時照既有規則換高對比色。停用狀態不受對比要求限制。</p>
+</div></section>
+
+<footer>
+  <strong>規則摘要</strong>：① 內容區不用玻璃（底部固定區、浮動區也一樣）② 一律置中膠囊，標準 50pt、卡片內 34pt ③ 顏色只有主色與紅色：實心＝主要／真的破壞，淡底＝次要／警告 ④ 一頁最多一顆實心 ⑤ 清單的導覽列與設定列不是按鈕，維持清單樣式；清單內的破壞性入口是紅字列 ⑥ 有主機主題時主色換成主題填色（既有 <code>prominentFill</code> 規則）。
+</footer>
+
+<script>
+(function(){
+  var root=document.documentElement, btns=document.querySelectorAll('.toggle button');
+  function set(t){ if(t==='auto'){root.removeAttribute('data-theme')}else{root.setAttribute('data-theme',t)}
+    btns.forEach(function(b){b.setAttribute('aria-pressed', String(b.dataset.t===t))});
+    try{localStorage.setItem('btnTheme',t)}catch(e){} }
+  btns.forEach(function(b){b.addEventListener('click',function(){set(b.dataset.t)})});
+  try{var s=localStorage.getItem('btnTheme'); if(s) set(s)}catch(e){}
+})();
+</script>
+</body>
+</html>
