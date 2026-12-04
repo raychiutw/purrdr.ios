@@ -151,6 +151,7 @@ public final class NewChatModel {
             case .shell:
                 guard !startsShell else { return }
                 startsShell = true
+                sessions = .idle
                 choice = .new
                 permissionMode = .agentDefault
             }

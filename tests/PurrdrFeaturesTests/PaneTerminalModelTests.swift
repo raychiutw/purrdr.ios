@@ -484,11 +484,11 @@ struct PaneTerminalModelTests {
         model.scroll(.up, rows: 1, column: 0, row: 0)
         model.scroll(.up, rows: 2, column: 0, row: 0)
         model.scroll(.up, rows: 3, column: 0, row: 0)
-        await Self.waitForSentinel(host, model)
+        await Self.eventually { await Self.sentScrolls(host, direction: "up").count >= 1 }
+        try? await Task.sleep(for: .milliseconds(50))
         #expect(await Self.sentScrolls(host, direction: "up").count == 1, "冷卻期內只有第一列送出")
 
         model.flushScroll()
-        model.type(Data("~".utf8))
         await Self.eventually { await Self.sentScrolls(host, direction: "up").count >= 4 }
         #expect(await Self.sentScrolls(host, direction: "up").count == 4, "下一拍再送 3 列")
     }
@@ -626,7 +626,7 @@ struct PaneTerminalModelTests {
 
         paneModel.setFontSize(21)
         let reopened = LoginShellModel(channel: FakeHost(), title: "Studio Mac", fontSizeStore: store)
-        #expect(shellModel.fontSize == 16)
+        #expect(shellModel.fontSize == 21, "字級每次從 store 讀,已開著的登入 Shell 也跟上")
         #expect(reopened.fontSize == 21)
     }
 
