@@ -38,17 +38,16 @@ struct InlineButtonStyleTests {
         #expect(InlineButtonSize.compact.hitTarget >= 44)
         let file = try SourceScan.file("InlineButtonStyle.swift")
         #expect(file.contains("frame(minWidth: size.hitTarget, minHeight: size.hitTarget)"))
-        let frame = try #require(file.range(of: "frame(minWidth: size.hitTarget, minHeight: size.hitTarget)"))
-        let shape = try #require(file.range(of: ".contentShape(.interaction, Rectangle())"))
+        let frame = try #require(file.text.range(of: "frame(minWidth: size.hitTarget, minHeight: size.hitTarget)"))
+        let shape = try #require(file.text.range(of: ".contentShape(.interaction, Rectangle())"))
         #expect(frame.lowerBound < shape.lowerBound)
     }
 
     @Test("拖放提示不用主色(不能點的元素)")
     func dropHintIsNotTinted() throws {
         let file = try SourceScan.file("ComposerView.swift")
-        let hint = try #require(file.range(of: "Drop to Attach"))
-        let line = file[hint.lowerBound...].prefix { $0 != "
-" }
+        let hint = try #require(file.text.range(of: "Drop to Attach"))
+        let line = file.text[hint.lowerBound...].prefix { $0 != "\n" }
         #expect(!line.contains(".tint"))
     }
 

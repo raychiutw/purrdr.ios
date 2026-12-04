@@ -47,7 +47,7 @@ enum ListButtonScanner {
 
     /// `src/PurrdrFeatures` 裡清單內的 Button(包含破壞性與 cancel;呼叫端自己篩)。
     static func listButtons() -> [ListButton] {
-        SourceScan.files(.features).flatMap(scan)
+        SourceScan.files(.features).flatMap { scan($0) }
     }
 
     /// 不在 List 內、而是寫在 `var x: some View` 計算屬性裡,且該屬性被同檔案的 List／Form／Section 內引用的 Button(#849)。
