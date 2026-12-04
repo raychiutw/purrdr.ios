@@ -414,6 +414,113 @@ struct PaneTerminalModelTests {
         })
     }
 
+    // MARK: - 捲動送出佇列
+
+    /// 可手動推進的時鐘。
+    final class ScrollClock {
+        var now = ContinuousClock.now
+        func advance(_ duration: Duration) { now = now.advanced(by: duration) }
+    }
+
+    /// 捲動佇列用的 model:時鐘手動推進，每 33ms 的送出由 `flushScroll()` 手動觸發。
+    static func connectedForScroll(_ host: FakeHost, clock: ScrollClock) async -> PaneTerminalModel {
+        await host.expect(control(), reply: FakeReply(keepsOpen: true))
+        let model = PaneTerminalModel(client: PaneTerminalClient(channel: host), paneID: "w1:p1", title: "Tidy up the CSV export",
+                                      resizeDebounce: .milliseconds(30), sleep: RecordingSleeper().sleep, now: { clock.now })
+        model.viewDidResize(columns: 40, rows: 12)
+        _ = await host.waitForExecutions(1, timeout: Self.timeout)
+        await host.send(.stdout(Fixtures.sessionControlLines("01-handshake-echo-release.stdout.ndjson")[0] + [0x0A]), toExecution: 0)
+        await eventually { model.status == .connected }
+        return model
+    }
+
+    /// 送一個 `~` 當終點，等它出現:之前排隊要送的捲動都已經送出。
+    static func waitForSentinel(_ host: FakeHost, _ model: PaneTerminalModel) async {
+        model.type(Data("~".utf8))
+        await eventually { await sentInput(host).contains(0x7E) }
+    }
+
+    static func sentScrolls(_ host: FakeHost, direction: String) async -> [NSDictionary] {
+        await sentLines(host).filter { $0["type"] as? String == "terminal.scroll" && $0["direction"] as? String == direction }
+    }
+
+    @Test("連續捲動合併，待送量不超過 12 列")
+    func scrollQueueCapsPendingAtTwelveRows() async {
+        let host = FakeHost()
+        let clock = ScrollClock()
+        let model = await Self.connectedForScroll(host, clock: clock)
+
+        model.scroll(.up, rows: 30, column: 0, row: 0)
+        for _ in 0..<6 { model.flushScroll() }
+        await Self.waitForSentinel(host, model)
+
+        #expect(await Self.sentScrolls(host, direction: "up").count == 12)
+    }
+
+    @Test("每 33ms 最多送出 3 則捲動訊息")
+    func scrollQueueSendsAtMostThreePerTick() async {
+        let host = FakeHost()
+        let clock = ScrollClock()
+        let model = await Self.connectedForScroll(host, clock: clock)
+
+        model.scroll(.up, rows: 12, column: 0, row: 0)
+        await Self.eventually { await Self.sentScrolls(host, direction: "up").count >= 3 }
+        #expect(await Self.sentScrolls(host, direction: "up").count == 3)
+
+        model.flushScroll()
+        await Self.eventually { await Self.sentScrolls(host, direction: "up").count >= 6 }
+        #expect(await Self.sentScrolls(host, direction: "up").count == 6)
+    }
+
+    @Test("排隊超過 200ms 的捲動不再送出")
+    func scrollQueueDropsExpiredScrolls() async {
+        let host = FakeHost()
+        let clock = ScrollClock()
+        let model = await Self.connectedForScroll(host, clock: clock)
+
+        model.scroll(.up, rows: 9, column: 0, row: 0)
+        clock.advance(.milliseconds(201))
+        model.flushScroll()
+        await Self.waitForSentinel(host, model)
+
+        #expect(await Self.sentScrolls(host, direction: "up").count == 3)
+    }
+
+    @Test("按鍵、貼上進來時，待送捲動被清空，按鍵立即送出", arguments: ["type", "press", "paste"])
+    func keyInputClearsPendingScrolls(input: String) async {
+        let host = FakeHost()
+        let clock = ScrollClock()
+        let model = await Self.connectedForScroll(host, clock: clock)
+
+        model.scroll(.up, rows: 9, column: 0, row: 0)
+        switch input {
+        case "type": model.type(Data("x".utf8))
+        case "press": model.press(.escape)
+        default: model.paste("echo hi")
+        }
+        model.flushScroll()
+        model.flushScroll()
+        await Self.waitForSentinel(host, model)
+
+        #expect(await Self.sentScrolls(host, direction: "up").count == 3)
+        #expect(!(await Self.sentInput(host)).isEmpty)
+    }
+
+    @Test("換方向時，反方向的待送量被清掉")
+    func scrollQueueDropsOppositeDirectionOnReversal() async {
+        let host = FakeHost()
+        let clock = ScrollClock()
+        let model = await Self.connectedForScroll(host, clock: clock)
+
+        model.scroll(.up, rows: 9, column: 0, row: 0)
+        model.scroll(.down, rows: 2, column: 0, row: 0)
+        model.flushScroll()
+        await Self.waitForSentinel(host, model)
+
+        #expect(await Self.sentScrolls(host, direction: "up").count == 3)
+        #expect(await Self.sentScrolls(host, direction: "down").count == 2)
+    }
+
     @Test("實體鍵盤 Page Up／Down 送一則 source:page_key 的 terminal.scroll(herdr 依 Pane 狀態捲主機 scrollback 或送 Page 鍵)")
     func pageKeySendsPageKeyScroll() async {
         let host = FakeHost()
