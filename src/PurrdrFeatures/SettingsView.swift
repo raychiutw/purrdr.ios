@@ -35,11 +35,6 @@ struct HitchLogSection: View {
             }
             .listAction()
             .accessibilityIdentifier("settings.hitchLog.share")
-            Button("Clear Records", systemImage: "trash", role: .destructive) {
-                Task { await model.clearHitchLog() }
-            }
-            .destructiveListAction()
-            .accessibilityIdentifier("settings.hitchLog.clear")
         } header: {
             Text("Diagnostic Log")
                 .foregroundStyle(.secondaryText)
@@ -50,6 +45,14 @@ struct HitchLogSection: View {
                     .foregroundStyle(.secondaryText)
                     .accessibilityIdentifier("settings.hitchLog.empty")
             }
+        }
+        Section {
+            Button("Clear Records", systemImage: "trash", role: .destructive) {
+                Task { await model.clearHitchLog() }
+            }
+            .destructiveListAction()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityIdentifier("settings.hitchLog.clear")
         }
     }
 }

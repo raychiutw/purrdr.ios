@@ -193,6 +193,7 @@ public struct DataUsageView: View {
         Button("Reset Statistics", role: .destructive) { confirmsReset = true }
             .accessibilityIdentifier("dataUsage.reset")
             .destructiveListAction()
+            .frame(maxWidth: .infinity, alignment: .leading)
             // 確認對話框掛在觸發的按鈕上,錨定在按鈕(#625)。
             .confirmationDialog("Reset Statistics?", isPresented: $confirmsReset, titleVisibility: .visible) {
                 Button("Reset Statistics", role: .destructive) { model.reset() }

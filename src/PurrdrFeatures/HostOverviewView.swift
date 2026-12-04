@@ -32,15 +32,15 @@ struct HostOverviewView: View {
     var body: some View {
         List {
             Group {
-                ForEach(HostHomeLayout.sections(for: overview), id: \.self) { section in
-                    sectionView(section)
-                }
                 if let message = actionError ?? hosts.loadError {
                     Section {
                         ErrorLabel(message.text, area: "HostOverview", error: message.descriptor)
                             .font(.footnote)
                             .accessibilityIdentifier("hosts.error")
                     }
+                }
+                ForEach(HostHomeLayout.sections(for: overview), id: \.self) { section in
+                    sectionView(section)
                 }
             }
             // 列底色要套在列的容器上(套在 List 上不會傳給列):深色的卡片才會比頁面亮(#392、設計稿第 15 組)。

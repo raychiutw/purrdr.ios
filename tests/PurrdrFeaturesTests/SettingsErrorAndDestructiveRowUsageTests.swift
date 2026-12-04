@@ -33,7 +33,6 @@ struct SettingsErrorAndDestructiveRowUsageTests {
         ("HostOverviewView.swift", #"Button("Remove Host", role: .destructive) { flow.requestDeletion"#),
         ("MemberView.swift", #"Button("Delete Member", role: .destructive) { startDeletion"#),
         ("SettingsView.swift", #"Button("Clear Records""#),
-        ("DataUsageView.swift", #"Button("Reset Statistics", role: .destructive) { confirmsReset"#),
     ]
 
     @Test("破壞性入口列是 Button,自成一區且置左")
@@ -47,6 +46,13 @@ struct SettingsErrorAndDestructiveRowUsageTests {
             let chain = file.all.modifierChain(after: match)
             #expect(chain.contains("alignment: .leading"), "\(row.file):\(match.line) 破壞性列要置左:.frame(maxWidth: .infinity, alignment: .leading)")
         }
+    }
+
+    @Test("流量頁的重設統計列置左(自成一區由呼叫端的 Section 保證)")
+    func resetStatisticsIsLeadingAligned() throws {
+        let file = try SourceScan.file("DataUsageView.swift")
+        let match = try #require(file.matches(#"Button("Reset Statistics", role: .destructive) { confirmsReset"#).first)
+        #expect(file.all.modifierChain(after: match).contains("alignment: .leading"))
     }
 
     @Test("破壞性列所在的區段之後沒有別的區段(最後一區)")
