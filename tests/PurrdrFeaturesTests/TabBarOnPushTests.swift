@@ -19,10 +19,10 @@ struct TabBarOnPushTests {
         #expect([ChatsDestination.layout(SpacesLayoutRoute(host: .demo, workspaceID: "w1", title: "ledger")), .chat(Self.route)].hidesTabBar)
     }
 
-    @Test("主機 tab:只有登入 Shell 隱藏")
-    func hostsPath() {
-        #expect([HostRoute.loginShell].hidesTabBar)
-        #expect(![HostRoute.share(UUID()), .add, .connectionSettings(UUID())].hidesTabBar)
+    @Test("設定 tab:只有登入 Shell 隱藏")
+    func settingsPath() {
+        #expect([SettingsRoute.loginShell(UUID())].hidesTabBar)
+        #expect(![SettingsRoute.share(UUID()), .addHost, .connectionSettings(UUID()), .host(.demo)].hidesTabBar)
     }
 
     static let featuresFolder = URL(filePath: #filePath)

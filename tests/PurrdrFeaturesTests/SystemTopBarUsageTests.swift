@@ -42,7 +42,7 @@ struct SystemTopBarUsageTests {
     }
 }
 
-/// 選主機全 app 只有一種長相:頂列右上電腦圖示選單(#616、spec #612)。主機 tab 不再有頁面內的主機清單。
+/// 選主機全 app 只有一種長相:頂列右上電腦圖示選單(#616、spec #612)。設定 tab 例外:根頁就是主機清單(#851)。
 @Suite("選主機只有電腦圖示選單")
 struct HostPickerSingleStyleTests {
     @Test("主機頁內沒有主機清單(hostListSection、hosts.host.<名稱> 列)")
@@ -52,12 +52,14 @@ struct HostPickerSingleStyleTests {
         #expect(!overview.contains(#""hosts.host.*""#), "主機頁內不放主機清單列")
     }
 
-    @Test("主機 tab 的頂列有電腦圖示選單,並且處理需要重新確認的主機")
-    func hostsTabUsesHostMenu() throws {
-        let hosts = try SourceScan.file("HostsTab.swift")
-        #expect(hosts.contains("hostMenu:"), "主機 tab 的頂列要給電腦圖示選單")
-        #expect(hosts.contains("HostSelectionMenu("), "主機 tab 與檔案 tab 共用同一個選單")
-        #expect(hosts.contains("*reconfirm*"), "需要重新確認的主機點了進編輯頁(#572)")
+    @Test("設定 tab 的頂列只有「＋」:沒有電腦圖示選單,也不改選取中主機")
+    func settingsTabHasOnlyPlus() throws {
+        let settings = try SourceScan.file("SettingsTab.swift")
+        #expect(!settings.contains("hostMenu:"), "設定 tab 沒有電腦圖示選單")
+        #expect(!settings.contains("HostSelectionMenu("))
+        #expect(!settings.contains("selectedHostPicker"))
+        #expect(!settings.contains("hosts.select("), "在設定瀏覽主機不改選取中主機")
+        #expect(settings.contains("TopBarPlusButton("))
     }
 }
 

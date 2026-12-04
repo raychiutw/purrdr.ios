@@ -4,35 +4,35 @@ import Testing
 
 @Suite("共用頂列的邏輯(#499)")
 struct TopBarModelTests {
-    @Test("右側動作依 tab 決定:聊天新增聊天、檔案上傳、主機新增主機;流量沒有")
+    @Test("右側動作依 tab 決定:聊天新增聊天、檔案上傳、設定新增主機;流量沒有")
     func plusDependsOnTab() {
         #expect(TopLevelTab.chats.topBar.plus == .newChat)
         #expect(TopLevelTab.files.topBar.plus == .upload)
-        #expect(TopLevelTab.hosts.topBar.plus == .addHost)
+        #expect(TopLevelTab.settings.topBar.plus == .addHost)
         #expect(TopLevelTab.traffic.topBar.plus == nil)
     }
 
-    @Test("控制項形狀:聊天、檔案與主機是膠囊(電腦圖示｜＋),流量只有電腦圖示(#500、#616)")
+    @Test("控制項形狀:聊天與檔案是膠囊(電腦圖示｜＋),流量只有電腦圖示,設定只有「＋」(#500、#616、#851)")
     func controlsShape() {
         #expect(TopLevelTab.chats.topBar.controls == .pill)
         #expect(TopLevelTab.files.topBar.controls == .pill)
-        #expect(TopLevelTab.hosts.topBar.controls == .pill)
+        #expect(TopLevelTab.settings.topBar.controls == .plusOnly)
         #expect(TopLevelTab.traffic.topBar.controls == .hostScopeOnly)
     }
 
-    @Test("四個 tab 都有主機範圍(電腦圖示):主機 tab 的選主機也在右上(#616)")
+    @Test("聊天、檔案、流量有主機範圍(電腦圖示);設定沒有,主機改在根頁的清單(#851)")
     func hostScopeDependsOnTab() {
         #expect(TopLevelTab.chats.topBar.hasHostScope == true)
         #expect(TopLevelTab.traffic.topBar.hasHostScope == true)
         #expect(TopLevelTab.files.topBar.hasHostScope == true)
-        #expect(TopLevelTab.hosts.topBar.hasHostScope == true)
+        #expect(TopLevelTab.settings.topBar.hasHostScope == false)
     }
 
-    @Test("只有聊天與檔案有搜尋(系統 searchable);主機與流量沒有")
+    @Test("只有聊天與檔案有搜尋(系統 searchable);設定與流量沒有")
     func searchTabs() {
         #expect(TopLevelTab.chats.topBar.hasSearch == true)
         #expect(TopLevelTab.files.topBar.hasSearch == true)
-        #expect(TopLevelTab.hosts.topBar.hasSearch == false)
+        #expect(TopLevelTab.settings.topBar.hasSearch == false)
         #expect(TopLevelTab.traffic.topBar.hasSearch == false)
     }
 
