@@ -5,7 +5,8 @@ import PurrdrFeatures
 import PurrdrTestSupport
 import Testing
 
-/// 對話畫面的 slash 選單(#15):清單依 agent 種類取得;Claude 的清單在主機上發現(作者 Mac 錄下的 plugin 結構)。
+/// 對話畫面的 slash 選單(#15):清單依 agent 種類取得;Claude 的清單由主機服務的 `slash.list` 給(#733、#783),
+/// 這裡以 `HostSlashCatalog` 扮演主機回的清單(掃 plugin 的規則在主機服務,app 不再自己掃)。
 @MainActor
 @Suite("對話的 Slash 選單")
 struct ConversationSlashTests {
@@ -14,19 +15,36 @@ struct ConversationSlashTests {
 
     static func setup() throws -> (RoutingHost, ConversationModel) {
         let shell = try LocalShellHost.temporary()
-        try ClaudePluginsFixture.install(into: shell)
         let transcript = Fixtures.transcript() + Fixtures.transcript("skill-listing.jsonl")
         try shell.write(transcript, to: ConversationModelTests.transcriptPath)
         let host = RoutingHost(shell: shell)
         let model = ConversationModel(
             client: HerdrClient(channel: host), transcripts: TranscriptReader(connection: ShellConversationConnection(host: host)), paneID: paneID,
             knownSessionID: ConversationModelTests.sessionID, cache: InMemoryConversationCache(),
-            slashDiscovery: ClaudeSlashDiscovery(channel: host, sleep: RecordingSleeper().sleep)
+            slashDiscovery: HostSlashCatalog()
         )
         return (host, model)
     }
 
-    @Test("Claude:打 / 出現在主機上發現的清單(mattpocock-skills 的 27 個都在),選取有副作用的指令只填入 /名稱 ")
+    /// 主機服務回的 Claude slash 清單:內建指令加上 `mattpocock-skills` 宣告的 skill(名稱取自作者 Mac 錄下的 plugin.json)。
+    struct HostSlashCatalog: SlashDiscovering {
+        static let mattpocockDeclared = [
+            "ask-matt", "diagnosing-bugs", "grill-with-docs", "triage", "improve-codebase-architecture", "setup-matt-pocock-skills",
+            "tdd", "to-spec", "to-tickets", "wayfinder", "implement", "implement-spec", "prototype", "research", "domain-modeling",
+            "codebase-design", "code-review", "pr", "retro", "wizard", "grill-me", "grilling", "handoff", "teach", "to-questionnaire",
+            "wait-what", "writing-for-agents",
+        ]
+
+        func catalog(cwd: String?, transcriptPath: String?) async -> SlashCatalog {
+            let builtIn = ClaudeBuiltinCommands.all.map { (source: SlashSource.builtIn, command: $0) }
+            let plugin = Self.mattpocockDeclared.map {
+                (source: SlashSource.plugin("mattpocock-skills"), command: SlashCommand(name: "mattpocock-skills:" + $0, summary: $0))
+            }
+            return SlashCatalog.merged(builtIn + plugin, isComplete: true)
+        }
+    }
+
+    @Test("Claude:打 / 出現主機回的清單(mattpocock-skills 的 27 個都在),選取有副作用的指令只填入 /名稱 ")
     func claudeMenuFromHost() async throws {
         let (host, model) = try Self.setup()
         await host.bridge.expect(Self.bridge, reply: .recorded("session.snapshot.ndjson"))
@@ -39,8 +57,6 @@ struct ConversationSlashTests {
         let matt = model.slash.sections.first { $0.source == .plugin("mattpocock-skills") }?.commands.map(\.name) ?? []
         #expect(matt.count == 27)
         #expect(model.slash.sections.first?.source == .builtIn)
-        // 對話紀錄的 skill_listing 也讀到了(Claude Code 自帶、主機上找不到出處的 skill)。
-        #expect(model.slash.sections.contains { $0.source == .session })
 
         model.draft = "/mattpocock-skills:to-ti"
         #expect(model.slash.highlighted == "mattpocock-skills:to-tickets")
@@ -52,7 +68,7 @@ struct ConversationSlashTests {
         #expect(!model.slash.isVisible)
     }
 
-    @Test("開啟聊天就預載:不用打 /,文中指令名稱已含 session 內的 skill(對話紀錄路徑找到後才開始,#472)")
+    @Test("開啟聊天就預載:不用打 /,文中指令名稱已含主機回的 skill(#472)")
     func preloadsAfterTranscriptLocated() async throws {
         let (host, model) = try Self.setup()
         await host.bridge.expect(Self.bridge, reply: .recorded("session.snapshot.ndjson"))
@@ -60,7 +76,6 @@ struct ConversationSlashTests {
 
         await model.slash.load()
         #expect(!model.slash.isVisible)
-        #expect(model.inlineSlashNames.contains("agents-sdk"), "預載早於對話紀錄定位就讀不到 session 的 skill")
         #expect(model.inlineSlashNames.contains("mattpocock-skills:tdd"))
     }
 

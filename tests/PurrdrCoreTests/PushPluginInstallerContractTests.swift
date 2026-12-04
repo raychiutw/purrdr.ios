@@ -1,7 +1,6 @@
 import Foundation
 import PurrdrCore
 import PurrdrHTTPS
-import PurrdrSSH
 import PurrdrTestSupport
 import Testing
 
@@ -10,13 +9,8 @@ import Testing
 struct PushPluginInstallerContractTests {
     static let endpoint = URL(string: "https://backend.test/v1/push")!
 
-    static var kinds: [InstallerKind] {
-        #if os(macOS)
-        [.fake, .hostService, .ssh]
-        #else
-        [.fake, .hostService]
-        #endif
-    }
+    /// SSH 主機也經主機服務(#783),所以只有替身與主機服務兩個實作。
+    static let kinds: [InstallerKind] = [.fake, .hostService]
 
     func pairing(muted: Set<String> = []) -> PushPairingFile {
         PushPairingFile(endpoint: Self.endpoint, key: .generate(), muted: muted)
@@ -153,7 +147,6 @@ struct PushPluginInstallerContractTests {
 enum InstallerKind: String, CustomStringConvertible, Sendable {
     case fake
     case hostService
-    case ssh
 
     var description: String { rawValue }
 
@@ -163,12 +156,6 @@ enum InstallerKind: String, CustomStringConvertible, Sendable {
             return FakePushPluginHost()
         case .hostService:
             return try await HostServicePushPluginTestHost()
-        case .ssh:
-            #if os(macOS)
-            return try SSHPushPluginTestHost()
-            #else
-            fatalError("SSH 實作的測試主機只在 macOS")
-            #endif
         }
     }
 }
@@ -222,30 +209,3 @@ extension FakePushPluginHost: PushPluginTestHost {
 
     func uninstallPluginOutsidePurrdr() throws { uninstallPluginManually() }
 }
-
-#if os(macOS)
-/// SSH 實作對 `LocalShellHost`(暫存家目錄、真的 `/bin/sh`)與假 herdr。假 herdr 的失敗訊息固定是「git clone failed」。
-struct SSHPushPluginTestHost: PushPluginTestHost {
-    let host: LocalShellHost
-
-    init() throws {
-        host = try LocalShellHost.temporary()
-        try FakeHerdrPluginCLI.install(on: host)
-    }
-
-    func installer(_ deviceID: String) -> any PushPluginInstalling {
-        SSHPushPluginInstaller(
-            channel: host, herdr: HerdrInstallation(), deviceID: PushDeviceID(rawValue: deviceID)!,
-            pluginSource: "raychiutw/purrdr.host/host-plugin")
-    }
-
-    func failPluginInstall(_ message: String) throws {
-        precondition(message == "git clone failed")
-        try host.write(Data(), to: "fake/install-fails")
-    }
-
-    func installPluginOutsidePurrdr() throws { try host.write(Data(), to: "fake/installed") }
-
-    func uninstallPluginOutsidePurrdr() throws { try FileManager.default.removeItem(at: host.url("fake/installed")) }
-}
-#endif

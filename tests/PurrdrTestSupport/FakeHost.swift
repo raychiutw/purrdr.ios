@@ -242,8 +242,6 @@ public actor FakeHost: HostChannel {
             }
             changes.forEach(homeApply)
             return FakeReply()
-        case .readIfChanged, .newest:
-            return FakeReply(stderr: Data("not supported by FakeHost\n".utf8), exitCode: 1)
         }
     }
 

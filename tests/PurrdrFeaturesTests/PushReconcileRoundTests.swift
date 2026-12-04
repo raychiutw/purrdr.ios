@@ -113,5 +113,106 @@ struct PushReconcileRoundTests {
         await service.removeActivityToken()
         #expect(backend.requests(to: Self.activityPath).map(\.method) == ["PUT", "DELETE"])
     }
+
+    // MARK: - 移除與對帳並行(MemberPartitionTests 登出偶發紅燈的根因)
+
+    func service(transport: GatedBackendTransport) -> PushService {
+        PushService(
+            session: MemberSession(transport: transport, tokenStore: tokens),
+            platform: platform, store: store, device: PushDevicesModelTests.identity,
+            configuration: PushConfiguration(
+                endpoint: URL(string: "https://backend.test/v1/push")!, environment: .production, pluginSource: "raychiutw/purrdr.host/host-plugin"),
+            pendingRevocations: pending, isSignedIn: { true })
+    }
+
+    @Test("移除即時動態權杖時又有一輪對帳:後台只收到一次移除")
+    func removalDuringReconcileSendsOneDelete() async {
+        backend.on("PUT", Self.activityPath, .empty(204))
+        backend.on("DELETE", Self.activityPath, .empty(204))
+        let gate = GatedBackendTransport(
+            base: URLSessionBackendTransport(baseURL: backend.baseURL, session: backend.urlSession), holding: "DELETE", path: Self.activityPath)
+        let service = service(transport: gate)
+        service.setActivityToken("act1")
+        await service.reconcile()
+
+        let removal = Task { await service.removeActivityToken() }
+        await gate.waitForArrival()
+        // 移除還在路上時,另一個對帳(例如活動權杖變更觸發的)開始。
+        let round = Task { await service.reconcile() }
+        for _ in 0..<50 { await Task.yield() }
+        gate.release()
+        await removal.value
+        await round.value
+
+        #expect(backend.requests(to: Self.activityPath).map(\.method) == ["PUT", "DELETE"])
+    }
+
+    @Test("對帳還在註冊權杖時登出移除:等那輪做完再移除,後台不留下權杖")
+    func removalWaitsForRegistrationInFlight() async {
+        backend.on("PUT", Self.activityPath, .empty(204))
+        backend.on("DELETE", Self.activityPath, .empty(204))
+        let gate = GatedBackendTransport(
+            base: URLSessionBackendTransport(baseURL: backend.baseURL, session: backend.urlSession), holding: "PUT", path: Self.activityPath)
+        let service = service(transport: gate)
+        service.setActivityToken("act1")
+        let round = Task { await service.reconcile() }
+        await gate.waitForArrival()
+
+        let removal = Task { await service.removeActivityToken() }
+        for _ in 0..<50 { await Task.yield() }
+        gate.release()
+        await removal.value
+        await round.value
+
+        #expect(backend.requests(to: Self.activityPath).map(\.method) == ["PUT", "DELETE"])
+    }
+}
+
+/// 擋住指定路徑與方法的請求,直到 `release()`;其餘照送。
+final class GatedBackendTransport: BackendTransport, @unchecked Sendable {
+    private let base: any BackendTransport
+    private let method: String
+    private let path: String
+    private let lock = NSLock()
+    private var released = false
+    private var held: [CheckedContinuation<Void, Never>] = []
+    private let arrivals: AsyncStream<Void>
+    private let arrived: AsyncStream<Void>.Continuation
+
+    init(base: any BackendTransport, holding method: String, path: String) {
+        self.base = base
+        self.method = method
+        self.path = path
+        (arrivals, arrived) = AsyncStream<Void>.makeStream()
+    }
+
+    func send(_ request: BackendRequest) async throws -> BackendResponse {
+        if request.method == method, request.path == path {
+            await withCheckedContinuation { continuation in
+                let resumeNow = lock.withLock {
+                    if released { return true }
+                    held.append(continuation)
+                    return false
+                }
+                arrived.yield()
+                if resumeNow { continuation.resume() }
+            }
+        }
+        return try await base.send(request)
+    }
+
+    /// 等第一個被擋的請求到達。
+    func waitForArrival() async {
+        for await _ in arrivals { return }
+    }
+
+    func release() {
+        let waiting = lock.withLock {
+            released = true
+            defer { held = [] }
+            return held
+        }
+        for continuation in waiting { continuation.resume() }
+    }
 }
 #endif

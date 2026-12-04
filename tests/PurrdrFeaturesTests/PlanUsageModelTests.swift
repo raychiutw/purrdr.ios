@@ -3,35 +3,31 @@ import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrFeatures
-import PurrdrSSH
 import PurrdrTestSupport
 import Testing
 
-/// 方案用量畫面(#177):選主機與 Agent 後查詢。主機是本機 `/bin/sh` + 暫存家目錄(LocalShellHost)。
+/// 方案用量畫面(#177):選主機與 Agent 後查詢。
+///
+/// 主機上的讀取、包裝的安裝與還原都在主機服務(ADR-0023、#783),這裡只驗畫面 model 的規則:
+/// 來源以 `FakePlanUsageHost` 扮演主機服務回的用量與「經同意修改主機設定」(`PlanUsageHostWrite`)。
 @MainActor
 @Suite("方案用量畫面")
 struct PlanUsageModelTests {
-    static let settings = #"{"statusLine":{"type":"command","command":"~/.claude/statusline.sh"}}"#
     static let mac = HostSelection.host(UUID(uuidString: "6F1C2A4E-0B7D-4C1E-9A55-0D2C8E1F3A10")!)
     static let linux = HostSelection.host(UUID(uuidString: "1A2B3C4D-5E6F-4A1B-8C2D-3E4F5A6B7C8D")!)
     static let now = Date(timeIntervalSince1970: 1_738_400_000)
+    static let feature = "plan-usage-test"
 
-    let host: LocalShellHost
+    let host = FakePlanUsageHost()
     let consent = InMemoryHostWriteConsentStore()
 
-    init() throws {
-        host = try LocalShellHost.temporary()
-        try host.write(Data(Self.settings.utf8), to: ".claude/settings.json")
+    /// 模擬 Agent 已回報用量(主機服務讀得到)。
+    func agentReportsUsage(fiveHour: Double = 23.5, week: Double = 41.2) {
+        host.usage = PlanUsagePresentationTests.usage(fiveHourUsed: fiveHour, weekUsed: week)
     }
 
-    /// 模擬 Claude Code 執行了包裝腳本、存下用量。
-    func claudeReportsUsage(fiveHour: Double = 23.5, week: Double = 41.2, capturedAt: Int = 1_738_399_900) throws {
-        try host.write(Data(#"{"captured_at":\#(capturedAt),"status_line_input":{"rate_limits":{"five_hour":{"used_percentage":\#(fiveHour),"resets_at":1738425600},"seven_day":{"used_percentage":\#(week),"resets_at":1738857600}}}}"#.utf8),
-                       to: ".purrdr/claude-usage/usage.json")
-    }
-
-    func grantClaudeUsage(on selection: HostSelection = Self.mac) {
-        consent.grant(ClaudePlanUsageHost.feature.id, host: selection.storedValue)
+    func grantUsage(on selection: HostSelection = Self.mac) {
+        consent.grant(Self.feature, host: selection.storedValue)
     }
 
     static let bothHosts = [HostOption(id: mac, name: "Mac"), HostOption(id: linux, name: "Linux")]
@@ -45,24 +41,24 @@ struct PlanUsageModelTests {
 
     func model(
         hosts: [HostOption] = Self.bothHosts, store: any PlanUsageSelectionStore = InMemoryPlanUsageSelectionStore(),
-        channel: (any HostChannel)? = nil, cost: PlanUsageQueryCost = .transfer, sleep: @escaping Sleep = StepSleeper().sleep,
+        cost: PlanUsageQueryCost = .transfer, sleep: @escaping Sleep = StepSleeper().sleep,
         unsupported: Set<HostSelection> = [], enabledAgents: @escaping (HostSelection) -> Set<AgentID> = { _ in Set(HostAgentSettings.configurable) }
     ) -> PlanUsageModel {
-        let channel = channel ?? host
+        let host = host
         let consent = consent
         return PlanUsageModel(
             hosts: hosts, fallback: Self.mac, store: store, now: { Self.now }, sleep: sleep, defaults: Self.remainingDefaults(),
             enabledAgents: enabledAgents
         ) { selection, _ in
             guard !unsupported.contains(selection) else { return nil }
-            return .claude(channel: channel, cost: cost, hostID: selection.storedValue, consent: consent)
+            return host.source(cost: cost, hostID: selection.storedValue, consent: consent, feature: Self.feature)
         }
     }
 
     @Test("打開畫面：依選擇查一次，顯示 5 小時與每週用量週期")
     func appearingQueriesOnce() async throws {
-        grantClaudeUsage()
-        try claudeReportsUsage()
+        grantUsage()
+        agentReportsUsage()
         let model = model()
 
         model.appeared()
@@ -70,14 +66,14 @@ struct PlanUsageModelTests {
 
         #expect(model.rows.map(\.period) == [.fiveHour, .week])
         #expect(model.rows.map(\.percent) == [77, 59])
-        #expect(host.commands.count == 1)
+        #expect(host.reads == 1)
     }
 
     @Test("改選主機或 Agent 才重新查詢;選回同一個不查")
     func changingSelectionQueriesAgain() async throws {
-        grantClaudeUsage()
-        grantClaudeUsage(on: Self.linux)
-        try claudeReportsUsage()
+        grantUsage()
+        grantUsage(on: Self.linux)
+        agentReportsUsage()
         let model = model()
         model.appeared()
         await model.untilIdle()
@@ -85,12 +81,12 @@ struct PlanUsageModelTests {
         model.select(host: Self.linux)
         await model.untilIdle()
         #expect(model.host == Self.linux)
-        #expect(host.commands.count == 2)
+        #expect(host.reads == 2)
 
         model.select(host: Self.linux)
         model.select(agent: .claude)
         await model.untilIdle()
-        #expect(host.commands.count == 2)
+        #expect(host.reads == 2)
     }
 
     @Test("記住上次選的主機與 Agent;那台主機被刪除時退回選取中主機")
@@ -140,24 +136,24 @@ struct PlanUsageModelTests {
         await model.untilIdle()
         #expect(model.agents.isEmpty)
         #expect(model.state == .noAgentEnabled)
-        #expect(host.commands.isEmpty)
+        #expect(host.reads == 0)
     }
 
-    @Test("連線方式不支援(HTTPS 主機):直接說明，不連線")
+    @Test("連線方式不支援(沒有來源):直接說明，不連線")
     func unsupportedConnectionDoesNotConnect() async throws {
-        grantClaudeUsage()
+        grantUsage()
         let model = model(unsupported: [Self.mac])
 
         model.appeared()
         await model.untilIdle()
 
         #expect(model.state == .unsupportedConnection)
-        #expect(host.commands.isEmpty)
+        #expect(host.reads == 0)
     }
 
-    @Test("Claude Code 還沒回報過：顯示尚無資料")
-    func noDataBeforeClaudeReports() async throws {
-        grantClaudeUsage()
+    @Test("Agent 還沒回報過：顯示尚無資料")
+    func noDataBeforeAgentReports() async throws {
+        grantUsage()
         let model = model()
 
         model.appeared()
@@ -168,18 +164,16 @@ struct PlanUsageModelTests {
 
     @Test("連不上主機：顯示連線錯誤，下拉可重試")
     func unreachableHostCanRetry() async throws {
-        grantClaudeUsage()
-        try claudeReportsUsage()
-        let unreachable = FakeHost()
-        await unreachable.failConnection(with: SSHConnectionError.timedOut)
-        let gate = RoutingSwitch(unreachable: unreachable, reachable: host)
-        let model = model(channel: gate)
+        grantUsage()
+        agentReportsUsage()
+        host.failure = HostServiceError.unreachable
+        let model = model()
 
         model.appeared()
         await model.untilIdle()
-        #expect(model.state == .failed(.connection(DisplayedError(error: SSHConnectionError.timedOut))))
+        #expect(model.state == .failed(.connection(DisplayedError(error: HostServiceError.unreachable))))
 
-        await gate.connect()
+        host.failure = nil
         await model.refresh()
         #expect(model.rows.count == 2)
     }
@@ -202,191 +196,125 @@ struct PlanUsageModelTests {
 
     @Test("下拉重新整理：再查一次，拿到最新數字")
     func pullToRefreshQueriesAgain() async throws {
-        grantClaudeUsage()
-        try claudeReportsUsage()
+        grantUsage()
+        agentReportsUsage()
         let model = model()
         model.appeared()
         await model.untilIdle()
 
-        try claudeReportsUsage(fiveHour: 50)
+        agentReportsUsage(fiveHour: 50)
         await model.refresh()
 
-        #expect(host.commands.count == 2)
+        #expect(host.reads == 2)
         #expect(model.rows.first?.percent == 50)
     }
 
     @Test("查詢進行中連按下拉：只送出一個查詢")
     func repeatedPullsShareOneQuery() async throws {
-        grantClaudeUsage()
-        try claudeReportsUsage()
-        let gated = GatedChannel(base: host)
-        let model = model(channel: gated)
+        grantUsage()
+        agentReportsUsage()
+        host.hold()
+        let model = model()
         model.appeared()
-        #expect(await gated.waitUntilWaiting())
+        #expect(await host.waitUntilHeld())
 
         async let first: Void = model.refresh()
         async let second: Void = model.refresh()
-        await gated.open()
+        host.release()
         _ = await (first, second)
 
-        #expect(host.commands.count == 1)
+        #expect(host.reads == 1)
         #expect(model.rows.count == 2)
     }
 
     @Test("離開畫面：進行中的查詢被取消，結果不再顯示")
     func disappearingCancelsQuery() async throws {
-        grantClaudeUsage()
-        try claudeReportsUsage()
-        let gated = GatedChannel(base: host)
-        let model = model(channel: gated)
+        grantUsage()
+        agentReportsUsage()
+        host.hold()
+        let model = model()
         model.appeared()
-        #expect(await gated.waitUntilWaiting())
+        #expect(await host.waitUntilHeld())
 
         model.disappeared()
-        await gated.open()
-        await host.waitUntilFinished()
+        host.release()
 
         #expect(await stays(model.state == .loading))
     }
 
     @Test("回到前景：只有從背景回來才再查一次;拉下控制中心(inactive → active)不查")
     func returningFromBackgroundQueriesAgain() async throws {
-        grantClaudeUsage()
-        try claudeReportsUsage()
+        grantUsage()
+        agentReportsUsage()
         let model = model()
         model.appeared()
         await model.untilIdle()
 
         model.becameActive()
         await model.untilIdle()
-        #expect(host.commands.count == 1)
+        #expect(host.reads == 1)
 
         model.enteredBackground()
         model.becameActive()
         await model.untilIdle()
-        #expect(host.commands.count == 2)
+        #expect(host.reads == 2)
     }
 
     @Test("進背景：進行中的查詢被取消;畫面不在時回到前景不查")
     func backgroundStopsQueryAndHiddenScreenStaysIdle() async throws {
-        grantClaudeUsage()
-        try claudeReportsUsage()
-        let gated = GatedChannel(base: host)
-        let model = model(channel: gated)
+        grantUsage()
+        agentReportsUsage()
+        host.hold()
+        let model = model()
         model.appeared()
-        #expect(await gated.waitUntilWaiting())
+        #expect(await host.waitUntilHeld())
 
         model.enteredBackground()
-        await gated.open()
-        await host.waitUntilFinished()
+        host.release()
         #expect(await stays(model.state == .loading))
 
         model.disappeared()
         model.becameActive()
-        #expect(await stays(host.commands.count == 1))
+        #expect(await stays(host.reads == 1))
     }
 
     @Test("需要傳輸的來源：畫面開著也不定時重整")
     func transferSourcesNeverPoll() async throws {
-        grantClaudeUsage()
-        try claudeReportsUsage()
+        grantUsage()
+        agentReportsUsage()
         let sleeper = StepSleeper()
         let model = model(cost: .transfer, sleep: sleeper.sleep)
 
         model.appeared()
         await model.untilIdle()
 
-        #expect(await stays(host.commands.count == 1))
+        #expect(await stays(host.reads == 1))
         #expect(await sleeper.requested.isEmpty)
     }
 
     @Test("不耗 token 也不耗傳輸的來源(Demo):畫面開著時定期重整，離開畫面就停")
     func freeSourcesRefreshWhileVisible() async throws {
-        grantClaudeUsage()
-        try claudeReportsUsage()
+        grantUsage()
+        agentReportsUsage()
         let sleeper = StepSleeper()
         let model = model(cost: .free, sleep: sleeper.sleep)
         model.appeared()
         await model.untilIdle()
 
-        try claudeReportsUsage(fiveHour: 50)
+        agentReportsUsage(fiveHour: 50)
         try await waitUntil { await sleeper.waitingCount == 1 }
         await sleeper.step()
         try await waitUntil { await MainActor.run { model.rows.first?.percent == 50 } }
-        #expect(host.commands.count == 2)
+        #expect(host.reads == 2)
 
         model.disappeared()
         await sleeper.step()
-        #expect(await stays(host.commands.count == 2))
+        #expect(await stays(host.reads == 2))
     }
 
-    // MARK: - Codex(#178)
+    // MARK: - 經同意修改主機設定(Antigravity 的包裝;每台主機各自同意)
 
-    static let codexRateLimits = #"""
-        {"id":1,"result":{"rateLimits":{"limitId":"codex","primary":{"usedPercent":23,"windowDurationMins":300,"resetsAt":1738425600},"secondary":{"usedPercent":41,"windowDurationMins":10080,"resetsAt":1738857600}}}}
-        """#
-
-    /// Claude 讀本機 `/bin/sh` 主機(未同意);Codex 讀 `codex` 通道。
-    func model(codex: any HostChannel, codexSleep: @escaping Sleep = Sleeping.task) -> PlanUsageModel {
-        let claudeChannel = host
-        let consent = consent
-        return PlanUsageModel(hosts: Self.bothHosts, fallback: Self.mac, store: InMemoryPlanUsageSelectionStore(), now: { Self.now }, defaults: Self.remainingDefaults()) { selection, agent in
-            switch agent {
-            case .claude: .claude(channel: claudeChannel, cost: .transfer, hostID: selection.storedValue, consent: consent)
-            case .codex: .codex(channel: codex, cost: .transfer, sleep: codexSleep)
-            default: nil
-            }
-        }
-    }
-
-    @Test("切到 Codex:不要求同意、不寫主機，查一次就顯示 5 小時與每週;查詢需要傳輸")
-    func codexNeedsNoConsent() async throws {
-        let codex = await FakeCodexAppServer.host(answering: Self.codexRateLimits)
-        let model = model(codex: codex)
-        model.appeared()
-        await model.untilIdle()
-        #expect(model.state == .needsConsent)
-
-        model.select(agent: .codex)
-        await model.untilIdle()
-
-        #expect(model.rows.map(\.period) == [.fiveHour, .week])
-        #expect(model.rows.map(\.percent) == [77, 59])
-        #expect(model.cost == .transfer)
-        #expect(!model.canTurnOff)
-        #expect(await codex.executions.map(\.command) == [CodexPlanUsageHost.command])
-        #expect(host.commands.isEmpty)
-    }
-
-    @Test("Codex 的錯誤各有原因：找不到 codex、未登入、逾時、回應無法解析、查詢失敗(帶 app-server 的說明)")
-    func codexErrorsHaveReasons() async throws {
-        let notFound = FakeHost()
-        await notFound.expect(CodexPlanUsageHost.command, reply: FakeReply(exitCode: 127))
-        let signedOut = await FakeCodexAppServer.host(
-            answering: #"{"id":1,"error":{"code":-32600,"message":"codex account authentication required to read rate limits"}}"#)
-        let silent = await FakeCodexAppServer.host(answering: nil)
-        let unreadable = await FakeCodexAppServer.host(answering: #"{"id":1,"result":{}}"#)
-        let failing = await FakeCodexAppServer.host(
-            answering: #"{"id":1,"error":{"code":-32603,"message":"failed to fetch codex rate limits: timeout"}}"#)
-        let immediately: Sleep = { _ in }
-        let cases: [(any HostChannel, Sleep, PlanUsageFailure)] = [
-            (notFound, Sleeping.task, .codexNotFound),
-            (signedOut, Sleeping.task, .codexNotSignedIn),
-            (silent, immediately, .codexTimedOut),
-            (unreadable, Sleeping.task, .codexUnreadableResponse),
-            (failing, Sleeping.task, .codexRequestFailed("failed to fetch codex rate limits: timeout")),
-        ]
-        for (channel, sleep, expected) in cases {
-            let model = model(codex: channel, codexSleep: sleep)
-            model.select(agent: .codex)
-            await model.untilIdle()
-            #expect(model.state == .failed(expected))
-        }
-    }
-
-    // MARK: - Claude 的同意、確認、關閉並還原(每台主機各自同意)
-
-    @Test("Claude 還沒同意：顯示需要同意，不碰主機")
+    @Test("還沒同意：顯示需要同意，不碰主機")
     func needsConsentBeforeReading() async throws {
         let model = model()
 
@@ -394,20 +322,19 @@ struct PlanUsageModelTests {
         await model.untilIdle()
 
         #expect(model.state == .needsConsent)
-        #expect(host.commands.isEmpty)
+        #expect(host.reads == 0)
     }
 
     @Test("要求顯示：先檢查主機，再請使用者確認(說明以哪個使用者修改);確認前主機不變")
     func asksForConsentWithUser() async throws {
         let model = model()
         model.appeared()
-        let before = try DirectorySnapshot(of: host.home)
 
         await model.requestConsent()
 
-        #expect(model.state == .confirming(user: NSUserName()))
-        #expect(try DirectorySnapshot(of: host.home) == before)
-        #expect(!consent.isGranted(ClaudePlanUsageHost.feature.id, host: Self.mac.storedValue))
+        #expect(model.state == .confirming(user: FakePlanUsageHost.user))
+        #expect(!host.installed)
+        #expect(!consent.isGranted(Self.feature, host: Self.mac.storedValue))
     }
 
     @Test("取消確認：回到需要同意，主機不變")
@@ -419,10 +346,10 @@ struct PlanUsageModelTests {
         model.cancelConsent()
 
         #expect(model.state == .needsConsent)
-        #expect(!FileManager.default.fileExists(atPath: host.url(".purrdr").path))
+        #expect(!host.installed)
     }
 
-    @Test("確認：安裝包裝腳本、記住同意後查一次;Claude Code 回報後下拉就有數字")
+    @Test("確認：安裝、記住同意後查一次;Agent 回報後下拉就有數字")
     func confirmInstallsAndQueries() async throws {
         let model = model()
         model.appeared()
@@ -431,18 +358,18 @@ struct PlanUsageModelTests {
         await model.confirm()
 
         #expect(model.state == .noData)
-        #expect(consent.isGranted(ClaudePlanUsageHost.feature.id, host: Self.mac.storedValue))
-        #expect(try String(contentsOf: host.url(".claude/settings.json"), encoding: .utf8).contains(ClaudePlanUsageHost.wrapperCommand))
+        #expect(consent.isGranted(Self.feature, host: Self.mac.storedValue))
+        #expect(host.installed)
 
-        try claudeReportsUsage()
+        agentReportsUsage()
         await model.refresh()
         #expect(model.rows.map(\.period) == [.fiveHour, .week])
     }
 
     @Test("同意是每台主機各自的")
     func consentIsPerHost() async throws {
-        grantClaudeUsage()
-        try claudeReportsUsage()
+        grantUsage()
+        agentReportsUsage()
         let model = model()
         model.appeared()
         await model.untilIdle()
@@ -453,58 +380,55 @@ struct PlanUsageModelTests {
         #expect(model.state == .needsConsent)
     }
 
-    @Test("關閉：還原主機設定(與安裝前完全相同)、撤銷同意")
+    @Test("關閉：還原主機設定、撤銷同意")
     func turnOffRestoresHost() async throws {
-        let before = try DirectorySnapshot(of: host.home)
         let model = model()
         model.appeared()
         await model.requestConsent()
         await model.confirm()
-        try claudeReportsUsage()
+        agentReportsUsage()
         await model.refresh()
 
         await model.turnOff()
 
         #expect(model.state == .needsConsent)
-        #expect(!consent.isGranted(ClaudePlanUsageHost.feature.id, host: Self.mac.storedValue))
-        #expect(try DirectorySnapshot(of: host.home) == before)
+        #expect(!consent.isGranted(Self.feature, host: Self.mac.storedValue))
+        #expect(!host.installed)
+        #expect(host.restores == 1)
     }
 
-    @Test("已裝舊版包裝(#388):提示更新,不靜默覆寫;確認後換成新腳本,取消則維持原樣")
+    @Test("已裝舊版包裝(#388):提示更新,不靜默覆寫;確認後重新安裝,取消則維持原樣")
     func oldWrapperPromptsUpdate() async throws {
         let model = model()
         model.appeared()
         await model.requestConsent()
         await model.confirm()
-        try claudeReportsUsage()
+        agentReportsUsage()
         await model.refresh()
         #expect(!model.wrapperUpdateAvailable)
 
-        // 模擬舊版 app 裝的腳本(內容不同)。
-        let wrapper = host.home.appending(path: ".purrdr/claude-usage/statusline.sh")
-        try Data("#!/bin/sh\n# old wrapper\n".utf8).write(to: wrapper)
+        host.outdated = true
         await model.refresh()
         #expect(model.wrapperUpdateAvailable)
-        #expect(try String(contentsOf: wrapper, encoding: .utf8) == "#!/bin/sh\n# old wrapper\n", "只提示,不能自己覆寫")
+        #expect(host.installs == 1, "只提示,不能自己覆寫")
 
         await model.requestWrapperUpdate()
         guard case .confirming = model.state else { Issue.record("沒有請使用者確認:\(model.state)"); return }
         model.cancelConsent()
         await model.untilIdle()
         #expect(model.state != .needsConsent)
-        #expect(try String(contentsOf: wrapper, encoding: .utf8) == "#!/bin/sh\n# old wrapper\n")
+        #expect(host.installs == 1)
 
         await model.requestWrapperUpdate()
         await model.confirm()
         await model.untilIdle()
         #expect(!model.wrapperUpdateAvailable)
-        #expect(try String(contentsOf: wrapper, encoding: .utf8).contains("sessions"))
+        #expect(host.installs == 2)
     }
 
-    @Test("settings.json 不是合法 JSON:說明原因，不詢問、不修改")
+    @Test("主機上的設定檔壞了:說明原因，不詢問、不修改")
     func explainsInvalidSettings() async throws {
-        try host.write(Data("{ \"model\": \"opus\", }".utf8), to: ".claude/settings.json")
-        let before = try DirectorySnapshot(of: host.home)
+        host.inspectFailure = PlanUsageError.antigravitySettingsNotJSON
         let model = model()
         model.appeared()
 
@@ -512,20 +436,7 @@ struct PlanUsageModelTests {
 
         #expect(model.state == .needsConsent)
         #expect(model.message?.text.contains("are damaged") == true)
-        #expect(try DirectorySnapshot(of: host.home) == before)
-    }
-
-    @Test("檢查後、確認前 settings.json 被改了：安裝時重新讀取，以最新內容為準")
-    func installRereadsSettings() async throws {
-        let model = model()
-        model.appeared()
-        await model.requestConsent()
-        try host.write(Data(#"{"model":"sonnet"}"#.utf8), to: ".claude/settings.json")
-
-        await model.confirm()
-        await model.turnOff()
-
-        #expect(try String(contentsOf: host.url(".claude/settings.json"), encoding: .utf8) == #"{"model":"sonnet"}"#)
+        #expect(!host.installed)
     }
 
     @Test("等使用者確認時，自動重整與下拉都不打斷確認")
@@ -539,7 +450,7 @@ struct PlanUsageModelTests {
         await sleeper.step()
         await model.refresh()
 
-        #expect(await stays(model.state == .confirming(user: NSUserName())))
+        #expect(await stays(model.state == .confirming(user: FakePlanUsageHost.user)))
     }
 
     @Test("不耗 token 與傳輸的來源：關閉後再同意，畫面開著時照樣定期重整")
@@ -552,14 +463,14 @@ struct PlanUsageModelTests {
         await model.turnOff()
         await model.requestConsent()
         await model.confirm()
-        let reads = host.commands.count
+        let reads = host.reads
 
-        try claudeReportsUsage()
+        agentReportsUsage()
         try await waitUntil { await sleeper.waitingCount == 1 }
         await sleeper.step()
 
         try await waitUntil { await MainActor.run { model.rows.count == 2 } }
-        #expect(host.commands.count == reads + 1)
+        #expect(host.reads == reads + 1)
     }
 
     /// 在一小段時間內條件一直成立(斷言「不會發生」用)。
@@ -572,28 +483,103 @@ struct PlanUsageModelTests {
     }
 }
 
-/// 先連不上，`connect()` 之後交給可連線的通道。
-actor RoutingSwitch: HostChannel {
-    let unreachable: any HostChannel
-    let reachable: any HostChannel
-    private var isConnected = false
+/// 扮演主機服務的方案用量:回報的用量、讀取次數、包裝的安裝與還原(實際的讀取與安裝在主機服務,#783)。
+final class FakePlanUsageHost: @unchecked Sendable {
+    static let user = "demo"
+    private let lock = NSLock()
+    private var state = State()
+    private var held: [CheckedContinuation<Void, Never>] = []
 
-    init(unreachable: any HostChannel, reachable: any HostChannel) {
-        self.unreachable = unreachable
-        self.reachable = reachable
+    private struct State {
+        var usage: PlanUsage?
+        var failure: (any Error)?
+        var inspectFailure: (any Error)?
+        var reads = 0
+        var installs = 0
+        var restores = 0
+        var installed = false
+        var outdated = false
+        var holding = false
+        var waiting = 0
     }
 
-    func connect() { isConnected = true }
+    private func with<T>(_ body: (inout State) -> T) -> T { lock.withLock { body(&state) } }
 
-    func execute(_ command: String) async throws -> any ExecSession {
-        try await (isConnected ? reachable : unreachable).execute(command)
+    var usage: PlanUsage? { get { with { $0.usage } } set { with { $0.usage = newValue } } }
+    var failure: (any Error)? { get { with { $0.failure } } set { with { $0.failure = newValue } } }
+    var inspectFailure: (any Error)? { get { with { $0.inspectFailure } } set { with { $0.inspectFailure = newValue } } }
+    var outdated: Bool { get { with { $0.outdated } } set { with { $0.outdated = newValue } } }
+    var reads: Int { with { $0.reads } }
+    var installs: Int { with { $0.installs } }
+    var restores: Int { with { $0.restores } }
+    var installed: Bool { with { $0.installed } }
+
+    /// 之後的讀取先卡住,直到 `release()`。
+    func hold() { with { $0.holding = true } }
+
+    func release() {
+        let waiting = lock.withLock {
+            state.holding = false
+            defer { held = [] }
+            return held
+        }
+        waiting.forEach { $0.resume() }
     }
 
-    func openPTY(_ request: PTYRequest) async throws -> any PTYSession {
-        try await (isConnected ? reachable : unreachable).openPTY(request)
+    /// 等到有讀取卡住。
+    func waitUntilHeld() async -> Bool {
+        for _ in 0..<500 {
+            if with({ $0.waiting > 0 }) { return true }
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+        return false
     }
 
-    func disconnect() async {}
+    private func read() async throws -> PlanUsage? {
+        let mustWait = with { state -> Bool in
+            state.reads += 1
+            return state.holding
+        }
+        if mustWait {
+            await withCheckedContinuation { continuation in
+                let resumeNow = lock.withLock {
+                    guard state.holding else { return true }
+                    state.waiting += 1
+                    held.append(continuation)
+                    return false
+                }
+                if resumeNow { continuation.resume() }
+            }
+        }
+        if let failure = with({ $0.failure }) { throw failure }
+        return with { $0.usage }
+    }
+
+    func source(cost: PlanUsageQueryCost, hostID: String, consent: any HostWriteConsentStore, feature: String) -> PlanUsageSource {
+        let hostWrite = PlanUsageHostWrite(
+            isGranted: { consent.isGranted(feature, host: hostID) },
+            inspect: { [self] in
+                if let failure = inspectFailure { throw failure }
+                return Self.user
+            },
+            install: { [self] in
+                with {
+                    $0.installs += 1
+                    $0.installed = true
+                    $0.outdated = false
+                }
+                consent.grant(feature, host: hostID)
+            },
+            restore: { [self] in
+                with {
+                    $0.restores += 1
+                    $0.installed = false
+                }
+                consent.revoke(feature, host: hostID)
+            },
+            isOutdated: { [self] in outdated })
+        return PlanUsageSource(cost: cost, hostWrite: hostWrite) { [self] in try await read() }
+    }
 }
 
 /// 每次等待都卡住，直到 `step()`(時間到)或所在的 task 被取消。

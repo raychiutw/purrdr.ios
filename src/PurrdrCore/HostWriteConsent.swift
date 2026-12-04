@@ -12,6 +12,14 @@ public protocol HostWriteConsentStore: AnyObject, Sendable {
     func revokeAll(host: String)
 }
 
+/// 同意紀錄的功能代號(存在使用者的同意紀錄裡,改了舊的同意就讀不到)。主機上的安裝與還原都由主機服務做(#783)。
+public enum HostWriteFeatureID {
+    /// Antigravity 方案用量的 statusline 包裝(`antigravity_usage.*`)。
+    public static let antigravityUsage = "antigravity-usage"
+    /// 主機主題的參考檔(`theme_reference.*`)。
+    public static let theme = "theme"
+}
+
 /// 只存在記憶體的同意(測試、UI 測試、Demo 用)。
 public final class InMemoryHostWriteConsentStore: HostWriteConsentStore, Sendable {
     private let granted = Mutex<Set<String>>([])

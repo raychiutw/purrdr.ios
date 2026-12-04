@@ -28,7 +28,6 @@ struct HostMemberEnvironment {
     var skeletonRowCounts: any SkeletonRowCountStore = InMemorySkeletonRowCountStore()
     var usageDisplay = UsageDisplaySetting()
     var hostConsent: any HostWriteConsentStore = InMemoryHostWriteConsentStore()
-    var agentHostServices = AgentHostServices()
     /// 各主機的 Agent 整合同意與「之後再說」(#828)。
     var agentIntegrationConsent: any AgentIntegrationConsentStoring = InMemoryAgentIntegrationConsent()
 
@@ -60,18 +59,14 @@ package final class HostMember {
     let youShouldKnow: YouShouldKnowModel
     /// 這台主機的主機主題(#23);選取中主機的才套用到畫面。
     let hostTheme: HostThemeModel
-    /// 主題、註記、Claude 方案用量定期讀取共用的長駐通道(#203)。
-    let hostFiles: HostFiles
     /// 聊天裡圖片卡片的縮圖(#225)與點開的檔案(#228),這台主機的聊天共用一份快取。
     let agentFiles: AgentFileLoads
     /// 聊天附加的圖片與檔案上傳到主機(#286)。
     let uploader: any HostUploading
     /// 變更頁的唯讀 git 讀取(#310)。
     let gitChanges: any GitChangesReading
-    /// 各 session 的 Claude status line 狀態(#388):SSH 讀主機上的 session 檔,HTTPS 走主機服務的 `usage.session_context`。
+    /// 各 session 的 status line 狀態(#388):經主機服務的 `usage.session_context`(Claude 與 Antigravity 同一個,#793)。
     let sessionStatus: any ClaudeSessionStatusReading
-    /// 各 session 的 Antigravity statusline 狀態(#448):只有 SSH 主機(包裝經 SSH 寫入),HTTPS 主機是 `nil`。
-    let antigravityStatus: (any ClaudeSessionStatusReading)?
     /// 主機上的 Send When Done 佇列(#305);只有 HTTPS 主機(主機服務)有，其他是 `nil`。
     let sendWhenDoneHost: (any SendWhenDoneHosting)?
     /// 這台主機的 Agent 請求(手機核准,#762);只有經主機服務的連線(HTTPS 與 SSH 橋接)有，其他是 `nil`。
@@ -126,10 +121,7 @@ package final class HostMember {
         // 連上這台主機(建立成員)時,推播開著就檢查外掛版本(#432;有頻率上限，失敗不打擾)。
         if push.state == .on { Task { await push.updatePluginIfNeeded() } }
         actions.mutedChanged = { muted in Task { await push.syncMuted(muted) } }
-        let hostFiles = capabilities.hostFiles
-        self.hostFiles = hostFiles
         sessionStatus = capabilities.sessionStatus
-        antigravityStatus = capabilities.antigravityStatus.value
         // 點開的檔案依主機分資料夾，刪除主機時一起清(#228)。
         agentFiles = AgentFileLoads(
             fetcher: capabilities.files,

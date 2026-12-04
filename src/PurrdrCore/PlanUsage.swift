@@ -158,13 +158,3 @@ public struct PlanUsageQueryCost: Equatable, Sendable {
     /// 經主機通道讀取：不花 token,但需要傳輸。
     public static let transfer = PlanUsageQueryCost(spendsTokens: false, needsTransfer: true)
 }
-
-extension ClaudeUsage {
-    /// 換成方案用量(5 小時在前、每週在後;沒有的用量週期不列)。
-    public var planUsage: PlanUsage {
-        let periods: [PlanUsage.Period] = [(PlanUsage.Period.Kind.fiveHour, fiveHour), (.week, week)].compactMap { kind, value in
-            value.map { PlanUsage.Period(kind: kind, usedPercentage: $0.usedPercentage, resetsAt: $0.resetsAt) }
-        }
-        return PlanUsage(periods: periods, capturedAt: capturedAt)
-    }
-}

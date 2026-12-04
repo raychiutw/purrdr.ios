@@ -180,8 +180,6 @@ public final class HostsModel {
     private var connections: HostConnectionManager!
     /// 列表上每台主機的連線與 model(以主機身分)。
     private var members: [HostSelection: HostMember] = [:]
-    /// 依 Agent 種類接上主機能力的對照表(#443)。
-    private let agentHostServices = AgentHostServices()
     /// Demo 主機的主機寫入同意(Demo 不持久化，行為規格 F21)。
     private let demoConsent: any HostWriteConsentStore
     /// 真主機的主機寫入同意(以主機 id 為鍵);移除主機時清除。
@@ -300,7 +298,6 @@ public final class HostsModel {
             skeletonRowCounts: skeletonRowCounts,
             usageDisplay: usageDisplay,
             hostConsent: hostConsent,
-            agentHostServices: agentHostServices,
             agentIntegrationConsent: agentIntegrationConsent)
         rebuildMembers()
         agentList.selectHost = { [weak self] host in self?.select(host) }
@@ -1277,15 +1274,9 @@ struct HostServicePushTestSender: PushTestNotificationSending {
 }
 
 extension PushService {
-    /// 這支裝置經主機服務(HTTPS 主機)的推播外掛安裝。
+    /// 這支裝置經主機服務的推播外掛安裝(HTTPS 主機與 SSH 主機的橋接,#783)。
     public func hostServiceInstaller(connection: HTTPSHostConnection) -> any PushPluginInstalling {
         installer { HostServicePushPluginInstaller(connection: connection, deviceID: $0) }
-    }
-
-    /// 這支裝置經 SSH 的推播外掛安裝。
-    public func sshInstaller(channel: any HostChannel, herdr: HerdrInstallation) -> any PushPluginInstalling {
-        let pluginSource = configuration.pluginSource
-        return installer { SSHPushPluginInstaller(channel: channel, herdr: herdr, deviceID: $0, pluginSource: pluginSource) }
     }
 }
 

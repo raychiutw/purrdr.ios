@@ -2,7 +2,6 @@ import Foundation
 import Observation
 import PurrdrAgentFeatures
 import PurrdrCore
-import PurrdrSSH
 
 /// 一台主機上一種 Agent 的方案用量來源。
 public struct PlanUsageSource: Sendable {
@@ -56,57 +55,6 @@ public struct PlanUsageHostWrite: Sendable {
         self.inspect = inspect
         self.install = install
         self.restore = restore
-    }
-}
-
-extension PlanUsageSource {
-    /// Claude Code:讀包裝腳本存下的 `usage.json`(零 token)。`files` 是這台主機共用的長駐讀取(#203)。
-    public static func claude(
-        channel: any HostChannel, files: HostFiles? = nil, cost: PlanUsageQueryCost, hostID: String, consent: any HostWriteConsentStore
-    ) -> PlanUsageSource {
-        let host = ClaudePlanUsageHost(channel: channel, files: files)
-        let feature = ClaudePlanUsageHost.feature.id
-        let hostWrite = PlanUsageHostWrite(
-            isGranted: { consent.isGranted(feature, host: hostID) },
-            inspect: { try await host.inspect().user },
-            install: {
-                try await host.install()
-                consent.grant(feature, host: hostID)
-            },
-            restore: {
-                try await host.restore()
-                consent.revoke(feature, host: hostID)
-            },
-            isOutdated: { await host.lastReadFoundOutdatedWrapper() })
-        return PlanUsageSource(cost: cost, hostWrite: hostWrite) { try await host.readPlanUsage()?.planUsage }
-    }
-}
-
-extension PlanUsageSource {
-    /// Antigravity:讀包裝腳本存下的 `usage.json`(零 token;要經同意寫主機,ADR-0002)。
-    public static func antigravity(
-        channel: any HostChannel, files: HostFiles? = nil, cost: PlanUsageQueryCost, hostID: String, consent: any HostWriteConsentStore
-    ) -> PlanUsageSource {
-        let host = AntigravityPlanUsageHost(channel: channel, files: files)
-        let feature = AntigravityPlanUsageHost.feature.id
-        let hostWrite = PlanUsageHostWrite(
-            isGranted: { consent.isGranted(feature, host: hostID) },
-            inspect: { try await host.inspect().user },
-            install: {
-                try await host.install()
-                consent.grant(feature, host: hostID)
-            },
-            restore: {
-                try await host.restore()
-                consent.revoke(feature, host: hostID)
-            })
-        return PlanUsageSource(cost: cost, hostWrite: hostWrite, installed: { try await host.isInstalledOnHost() }) { try await host.readPlanUsage() }
-    }
-
-    /// Codex:執行一次 `codex app-server` 查詢(不寫主機、不需同意)。
-    public static func codex(channel: any HostChannel, cost: PlanUsageQueryCost, sleep: @escaping Sleep = Sleeping.task) -> PlanUsageSource {
-        let host = CodexPlanUsageHost(channel: channel, sleep: sleep)
-        return PlanUsageSource(cost: cost) { try await host.readPlanUsage() }
     }
 }
 
@@ -194,11 +142,7 @@ public enum PlanUsageFailure: Error, Equatable, Sendable {
     /// Codex 自己的錯誤與 app-server 逾時;其他是主機連線的錯誤。
     init(_ error: any Error, agent: AgentID) {
         self = switch error {
-        case CodexPlanUsageError.codexNotFound: .codexNotFound
-        case CodexPlanUsageError.notSignedIn: .codexNotSignedIn
-        case CodexPlanUsageError.unreadableResponse: .codexUnreadableResponse
-        case CodexPlanUsageError.requestFailed(let message): .codexRequestFailed(message)
-        // HTTPS 主機服務回的同一組錯誤(`usage.codex`):主機連得上，不是連線錯誤。
+        // 主機服務回的 Codex 錯誤(`usage.codex`):主機連得上，不是連線錯誤。
         case PlanUsageError.codexNotFound: .codexNotFound
         case PlanUsageError.codexNotSignedIn: .codexNotSignedIn
         case PlanUsageError.codexFailed(let message): .codexRequestFailed(message)
@@ -480,15 +424,15 @@ public final class PlanUsageModel {
 
     private static func text(for error: any Error, agent: AgentID) -> String {
         switch error {
-        case ClaudeUsageError.settingsNotJSON, PlanUsageError.claudeSettingsNotJSON:
+        case PlanUsageError.claudeSettingsNotJSON:
             String(localized: "Claude Code’s settings on this host are damaged, so Purrdr left them unchanged. Fix them there and try again.")
-        case ClaudeUsageError.claudeNotFound, PlanUsageError.claudeNotFound:
+        case PlanUsageError.claudeNotFound:
             String(localized: "Claude Code isn’t set up on this host. Set it up there first.")
-        case AntigravityUsageError.settingsNotJSON, PlanUsageError.antigravitySettingsNotJSON:
+        case PlanUsageError.antigravitySettingsNotJSON:
             String(localized: "Antigravity’s settings on this host are damaged, so Purrdr left them unchanged. Fix them there and try again.")
-        case AntigravityUsageError.antigravityNotFound, PlanUsageError.antigravityNotFound:
+        case PlanUsageError.antigravityNotFound:
             String(localized: "Antigravity isn’t set up on this host. Set it up there first.")
-        case AntigravityUsageError.windowsUnsupported, PlanUsageError.antigravityUnsupported:
+        case PlanUsageError.antigravityUnsupported:
             String(localized: "This host can’t show Antigravity plan usage.")
         case HostFilesError.changedSinceRead:
             agent.planUsageCopy.settingsChangedMessage()

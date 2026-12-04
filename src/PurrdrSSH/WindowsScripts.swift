@@ -1,8 +1,9 @@
 import Foundation
 import PurrdrCore
 
-/// Windows 主機的 PowerShell 腳本(行為規格 §11.2):與 POSIX 版本(`HostFileScript`、`ClaudeSlashCommand`、
-/// `GitChangesCommand`…)**輸出格式與 exit code 相同**,client 的解析不分主機。
+/// Windows 主機的 PowerShell 腳本(行為規格 §11.2):與 POSIX 版本(`HostFileScript`)**輸出格式與 exit code 相同**,
+/// client 的解析不分主機。主機上的操作都改走主機服務(#783),這裡只剩還原舊版 app 加過的公鑰(`AuthorizedKeyInstaller`)
+/// 用的主機檔案讀寫與 stdin stub 的自我時限。
 ///
 /// 通則：
 /// - 參數放在開頭的 `$a=@('…',…)`(PowerShell 引號),不拼進腳本本體。
@@ -25,39 +26,17 @@ enum WindowsScripts {
         function PWrite([string]$s){$b=$u.GetBytes($s);$o.Write($b,0,$b.Length)}
         """#
 
-    // MARK: - 共用的讀檔與輸出函式(對話紀錄腳本已刪,#783;主機檔案、slash 探索仍用)
+    // MARK: - 共用的讀檔函式
 
-    /// 讀檔與輸出的共用函式。
+    /// 讀檔的共用函式。函式一律以 `P` 開頭:PowerShell 的 alias 優先於函式,短名稱會撞到內建 alias
+    /// (`ls` 是 Get-ChildItem,`rd` 甚至是 Remove-Item)。
     ///
-    /// 函式一律以 `P` 開頭：PowerShell 的 alias 優先於函式，短名稱會撞到內建 alias(`ls` 是 Get-ChildItem,
-    /// `rd` 甚至是 Remove-Item)。
-    ///
-    /// - `PStrip`:剝除圖片(與 POSIX 的 `sed` 相同的兩個規則，逐行套用)。
-    /// - `PLines`:把 `$b[$i..$t)` 裡**完整**的行(以 `\n` 結尾)印成「原始 byte 長度 TAB 剝除後的行」。
+    /// - `POpen`:以 `FileShare.ReadWrite|Delete` 開檔(別的程式正在寫的檔案也讀得到)。
     /// - `PRead`:從 `$s` 讀 `$n` bytes(檔案較短時讀到結尾)。
-    /// - `PCatchUpLines`:分段追趕(#130)印出 `$p` 之後累計不超過 `$m` 的完整行，回傳新游標。
-    /// - `PAnchor`:`$e` 之前 64 bytes 的 SHA-256 前 8 bytes(換檔判斷，追蹤用)。
-    /// - `PFail`:丟出帶 exit code 的錯誤，由呼叫處決定要結束還是略過(列表預覽一個失敗不影響其他)。
-    static let transcriptFunctions = #"""
-        function PStrip([string]$s){$s=[regex]::Replace($s,'"[A-Za-z0-9+/=]{128,}"','""');[regex]::Replace($s,'"data:[^"]*;base64,[^"]*"','""')}
-        function PLines([byte[]]$b,[int]$i,[int]$t){while($i -lt $t){$j=[Array]::IndexOf($b,[byte]10,$i,$t-$i);if($j -lt 0){break};PWrite ("$($j-$i)`t"+(PStrip $u.GetString($b,$i,$j-$i))+"`n");$i=$j+1}}
+    static let readFunctions = #"""
         function POpen([string]$f){[IO.File]::Open($f,'Open','Read','ReadWrite,Delete')}
         function PRead($h,[long]$s,[long]$n){$b=New-Object byte[] $n;[void]$h.Seek($s,'Begin');$t=0;while($t -lt $n){$r=$h.Read($b,$t,$n-$t);if($r -le 0){break};$t+=$r};if($t -lt $n){$c=New-Object byte[] $t;[Array]::Copy($b,$c,$t);$b=$c};,$b}
-        function PCatchUpLines($h,[long]$p,[long]$z,[long]$m){$r=$z-$p;$n=[Math]::Min($r,$m);while($true){$b=PRead $h $p $n;$j=[Array]::LastIndexOf($b,[byte]10);if($j -ge 0 -or $n -ge $r){break};$n=[Math]::Min($r,$n*2)};if($n -gt $m){$j=[Array]::IndexOf($b,[byte]10);if($j -ge 0){$c=$u.GetBytes((PStrip $u.GetString($b,0,$j)));PWrite "$j`t";$o.Write($c,0,[int][Math]::Min($c.Length,$m));PWrite "`n";return $p+$j+1}}elseif($j -ge 0){PLines $b 0 ($j+1);return $p+$j+1};$p}
-        function PAnchor($h,[long]$e){if($e -le 0){return '0'};$x=[Math]::Max([long]0,$e-64);$b=PRead $h $x ($e-$x);-join ([Security.Cryptography.SHA256]::Create().ComputeHash($b)[0..7]|%{$_.ToString('x2')})}
-        function PFail([int]$c){throw "purrdr-exit:$c"}
-        function PCode($e){if("$($e.Exception.Message)" -match '^purrdr-exit:(\d+)$'){[int]$Matches[1]}else{1}}
-        function PProbe([string]$f){$d=[IO.Path]::GetDirectoryName($f);if(-not [IO.Directory]::Exists($d)){PFail 3};if(-not [IO.File]::Exists($f)){try{[void][IO.Directory]::GetFileSystemEntries($d)}catch{PFail 4};PFail 3};try{$h=POpen $f;$z=$h.Length;$h.Close()}catch{PFail 5};$z}
-        function PHead2([string]$f){$h=POpen $f;$n=0;$k=0;$c=New-Object byte[] 65536;$m=New-Object IO.MemoryStream;while($k -lt 2){$r=$h.Read($c,0,$c.Length);if($r -le 0){break};$e=$r;for($x=0;$x -lt $r;$x++){if($c[$x] -eq 10){$k++;if($k -eq 2){$e=$x+1;break}}};$m.Write($c,0,$e)};$h.Close();$m.ToArray()}
-        function PHome([string]$v,[string]$d){if($v){$v}else{Join-Path $env:USERPROFILE $d}}
-        function PList([string]$d,[switch]$Dir,[int]$Depth=-1){try{if($Depth -ge 0){@(Get-ChildItem -LiteralPath $d -Force -Recurse -Depth $Depth -File)}elseif($Dir){@(Get-ChildItem -LiteralPath $d -Force -Directory)}else{@(Get-ChildItem -LiteralPath $d -Force -Recurse -File)}}catch{PFail 4}}
-        function PRunBlock([scriptblock]$k){try{& $k}catch{$o.Flush();exit (PCode $_)};$o.Flush()}
         """#
-
-    static func transcript(_ body: String, arguments values: [String]) -> String {
-        [prelude, arguments(values), transcriptFunctions, body].joined(separator: "\n")
-    }
-
 
     /// 一次性腳本的自我時限(#92),`seconds` 秒後結束。背景 runspace 到 `$purrdrLimit.At` 就刪掉登記在
     /// `$purrdrLimit.Files` 的暫存檔(開檔要允許 `Delete` 共用)、以 124 結束整個 PowerShell;主執行緒卡在讀 stdin 也有效。
@@ -76,7 +55,7 @@ enum WindowsScripts {
     /// 超過約 128 KiB 就永遠不返回，#77);取不到 handle 時退回 console stream。上傳與 `WindowsCommand.stdinStub` 共用。
     static let openStdin = "$stdin=[Console]::OpenStandardInput();try{$stdin=New-Object IO.FileStream($stdin.GetType().GetField('_handle',[Reflection.BindingFlags]'NonPublic,Instance').GetValue($stdin),[IO.FileAccess]::Read,1,$false)}catch{}"
 
-    // MARK: - 主機檔案(主題、You should know、Claude 方案用量、推播配對;#68)
+    // MARK: - 主機檔案(#68;只剩還原公鑰用的讀與 compare-and-swap 寫)
 
     /// 與 `HostFileScript` 相同的輸出格式與 exit code。家目錄是 `%USERPROFILE%`,相對路徑的 `/` 換成 `\`。
     ///
@@ -96,38 +75,13 @@ enum WindowsScripts {
         """#
 
     static func hostFiles(_ body: String, arguments values: [String]) -> String {
-        [prelude, arguments(values), transcriptFunctions, hostFileFunctions, body].joined(separator: "\n")
+        [prelude, arguments(values), readFunctions, hostFileFunctions, body].joined(separator: "\n")
     }
 
     /// `HostFileScript.read`:輸出多一行 `home <家目錄>`(`/` 分隔),讓 client 知道是 Windows 與家目錄在哪。
     static let hostFileRead = hostFileReadPrelude + #"""
         for($i=0;$i -lt $a.Count;$i++){PReadOne $a[$i] $i '-'}
         $o.Flush()
-        """#
-
-    /// `HostFileScript.readIfChanged`:參數每兩個一組(路徑、已知版本;沒有是 `-`),版本相同只印 `unchanged <i>`。
-    static let hostFileReadIfChanged = hostFileReadPrelude + #"""
-        for($i=0;$i+1 -lt $a.Count;$i+=2){PReadOne $a[$i] ($i/2) $a[$i+1]}
-        $o.Flush()
-        """#
-
-    /// 長駐的條件式讀取(#203,輸出同 `HostFileScript.followScript`):stub 讀完腳本後，從同一個 reader(`$s`,原始 handle,#77)
-    /// 繼續讀請求行「路徑 已知版本 …」,每則回應以 `end` 結束。每個請求把時限延到閒置秒數後(不超過總長)。
-    /// 參數(`$a`):閒置秒數、總長秒數。
-    static let hostFileFollow = hostFileReadFunctions + #"""
-        $purrdrEnd=[DateTime]::UtcNow.AddSeconds([int]$a[1])
-        function PIdle{$idleUntil=[DateTime]::UtcNow.AddSeconds([int]$a[0]);if($idleUntil -gt $purrdrEnd){$idleUntil=$purrdrEnd};$purrdrLimit.At=$idleUntil}
-        PIdle
-        while(($request=$s.ReadLine()) -ne $null){
-        PIdle
-        $fields=@($request.Split([char]' ',[StringSplitOptions]::RemoveEmptyEntries))
-        PHeader
-        for($i=0;$i+1 -lt $fields.Count;$i+=2){try{PReadOne $fields[$i] ($i/2) $fields[$i+1]}catch{PWrite "unreadable $($i/2)`n"}}
-        PWrite "end`n"
-        $o.Flush()
-        }
-        $o.Flush()
-        exit 0
         """#
 
     /// 讀取共用：開頭三行，與讀一個檔案的 `PReadOne <路徑> <序號> <已知版本>`。
@@ -189,280 +143,6 @@ enum WindowsScripts {
         'rmdir'{try{if([IO.Directory]::Exists($q) -and @([IO.Directory]::GetFileSystemEntries($q)).Count -eq 0){[IO.Directory]::Delete($q)}}catch{}}
         }
         }
-        $o.Flush()
-        """#
-
-    /// `HostFileScript.newest`:資料夾裡檔名開頭、結尾符合、最新(修改時間)的可讀一般檔案。參數：資料夾、開頭、結尾。
-    static let hostFileNewest = #"""
-        $d=PPath $a[0];$n=$null;$m=$null
-        if([IO.Directory]::Exists($d)){foreach($e in @(Get-ChildItem -LiteralPath $d -Force -File)){$x=$e.Name
-        if($x.Length -ge $a[1].Length+$a[2].Length -and $x.StartsWith($a[1],[StringComparison]::Ordinal) -and $x.EndsWith($a[2],[StringComparison]::Ordinal)){
-        try{$h=POpen $e.FullName;$h.Close()}catch{continue}
-        if($m -eq $null -or $e.LastWriteTimeUtc -gt $m){$m=$e.LastWriteTimeUtc;$n=$x}}}}
-        PWrite "purrdr-newest 1`n"
-        if($n){PWrite "$($a[0])/$n`n"}
-        $o.Flush()
-        """#
-
-    /// `SSHPushPluginInstaller.otherPairingsScript`:`~\.purrdr\push-*\pairing`,每行 `push-<id>/pairing`。
-    static let pushPairings = #"""
-        $d=PPath '.purrdr'
-        if([IO.Directory]::Exists($d)){foreach($e in @(Get-ChildItem -LiteralPath $d -Force -Directory|?{$_.Name -clike 'push-*'})){if([IO.File]::Exists((Join-Path $e.FullName 'pairing'))){PWrite "$($e.Name)/pairing`n"}}}
-        $o.Flush()
-        """#
-
-
-    // MARK: - 變更頁的唯讀 git(#310)
-
-    /// `GitChangesCommand.script` 的 PowerShell 版:同樣的參數(`status 工作目錄` 或 `diff 工作目錄 標記 單檔上限 總量上限 (種類 路徑)…`)、
-    /// 輸出格式與 exit code(64 用法、65 不是 repo、66 資料夾不存在、69 沒有 git)。唯讀:`GIT_OPTIONAL_LOCKS=0`、diff 不跑外部程式。
-    /// git 以 Process 啟動、直接讀 stdout 的 bytes(經 console 轉碼會把非 ASCII 路徑弄壞)。純 ASCII。
-    static let gitChanges = #"""
-        $g=Get-Command git -CommandType Application -ErrorAction SilentlyContinue|Select-Object -First 1
-        if(-not $g){exit 69}
-        $env:GIT_OPTIONAL_LOCKS='0';$env:GIT_TERMINAL_PROMPT='0';$env:LC_ALL='C'
-        function PGit([string[]]$x,[long]$max,[string]$dir){
-        $p=New-Object Diagnostics.ProcessStartInfo
-        $p.FileName=$g.Source;$p.WorkingDirectory=$dir;$p.UseShellExecute=$false;$p.RedirectStandardOutput=$true;$p.RedirectStandardError=$true;$p.CreateNoWindow=$true
-        $p.Arguments=(($x|%{'"'+(($_ -replace '(\\+)$','$1$1') -replace '"','\"')+'"'}) -join ' ')
-        $r=[Diagnostics.Process]::Start($p)
-        $e=$r.StandardError.ReadToEndAsync()
-        $m=New-Object IO.MemoryStream;$c=New-Object byte[] 65536
-        while($true){$n=$r.StandardOutput.BaseStream.Read($c,0,$c.Length);if($n -le 0){break}
-        if($max -ge 0 -and $m.Length+$n -gt $max){$m.Write($c,0,[int]($max-$m.Length));try{$r.Kill()}catch{};break}
-        $m.Write($c,0,$n)}
-        $r.WaitForExit()
-        [pscustomobject]@{Out=$m.ToArray();Code=$r.ExitCode}}
-        if($a.Count -lt 2 -or ($a[0] -cne 'status' -and $a[0] -cne 'diff')){exit 64}
-        if(-not [IO.Directory]::Exists($a[1])){exit 66}
-        $t=PGit @('rev-parse','--show-toplevel') -1 $a[1]
-        if($t.Code -ne 0){exit 65}
-        $root=$u.GetString($t.Out).Trim("`r","`n")
-        if($a[0] -ceq 'status'){
-        $b=PGit @('symbolic-ref','--short','-q','HEAD') -1 $root
-        $branch=$u.GetString($b.Out).Trim("`r","`n")
-        PWrite "branch $branch`nroot $root`n"
-        $s=PGit @('-c','core.quotepath=off','status','--porcelain=v1','-z','--untracked-files=all','--no-renames','--ignore-submodules=all') -1 $root
-        $o.Write($s.Out,0,$s.Out.Length)}
-        else{
-        $file=[long]$a[3];$total=[long]$a[4]
-        $base='HEAD';if((PGit @('rev-parse','-q','--verify','HEAD') -1 $root).Code -ne 0){$base='4b825dc642cb6eb9a060e54bf8d69288fbee4904'}
-        $all=New-Object IO.MemoryStream;$i=0
-        for($k=5;$k+1 -lt $a.Count -and $all.Length -le $total;$k+=2){
-        $h=$u.GetBytes("`n$($a[2]) $i`n");$all.Write($h,0,$h.Length)
-        if($a[$k] -ceq 'untracked'){$d=PGit @('diff','--no-index','--no-color','--no-ext-diff','--no-textconv','-U3','--','/dev/null',$a[$k+1]) ($file+1) $root}
-        else{$d=PGit @('diff','--no-color','--no-ext-diff','--no-textconv','-U3',$base,'--',$a[$k+1]) ($file+1) $root}
-        $all.Write($d.Out,0,$d.Out.Length);$i++}
-        $z=$all.ToArray();$n=[Math]::Min([long]$z.Length,$total+1);$o.Write($z,0,[int]$n)}
-        $o.Flush()
-        """#
-
-    // MARK: - 主機取檔(#226)
-
-    /// `HostFileFetchScript.follow` 的 PowerShell 版，協定相同。參數(`$a`):閒置、總長秒數、大小上限。
-    static func hostFileFetch(arguments values: [String]) -> String {
-        [prelude, arguments(values), fetchSettings, transcriptFunctions, hostFileFunctions, hostFileFetchScript].joined(separator: "\n")
-    }
-
-    /// 排除清單的 `-like` 樣式(路徑轉成小寫、`/` 分隔後比對)與一次讀取的上限。
-    static var fetchSettings: String {
-        let patterns = HostFileAccessPolicy.excludedLocations.flatMap { location in
-            ["*/\(location.lowercased())", "*/\(location.lowercased())/*"]
-        }
-        return "$purrdrExcluded=@(" + patterns.map(PowerShell.quote).joined(separator: ",") + ");$purrdrChunk=\(HostFileFetchScript.maximumChunk)"
-    }
-
-    /// 存取規則與 POSIX 版、主機服務相同(共用案例 `vendor/purrdr-host/protocol/host-file-access.json`):工作目錄不能是磁碟機根目錄、
-    /// `%USERPROFILE%` 或它的上層;沒有工作目錄(`-`,`HostFileFetchScript.noWorkingDirectory`)時只放行 `%TEMP%`、
-    /// 家目錄的 `AppData\Local\Temp`、`.purrdr\uploads` 與 Claude 的 `tool-results`;`-uploads`(只因使用者 prompt 提到)只放行上傳資料夾
-    /// (`%TEMP%` 或家目錄 `AppData\Local\Temp` 的直接子資料夾 `purrdr-uploads`,或 `.purrdr\uploads`)。先比對請求的路徑，再以
-    /// `GetFinalPathNameByHandle` 取得 junction／symlink／8.3 短檔名都解析後的實際路徑比對;讀取用的 handle 也再核對一次。
-    /// 只收磁碟機路徑,ADS、UNC 拒絕。版本是「SHA-256:大小」;從頭讀時把內容留在記憶體當快照，之後的分塊都從快照切。
-    static let hostFileFetchScript = #"""
-        Add-Type -TypeDefinition @'
-        using System;
-        using System.Runtime.InteropServices;
-        using System.Text;
-        using Microsoft.Win32.SafeHandles;
-        public static class PurrdrFinalPath {
-          const uint NoAccess = 0;
-          const uint ShareReadWriteDelete = 7;
-          const uint OpenExisting = 3;
-          const uint BackupSemantics = 0x02000000;
-          public const int AccessDenied = 5;
-          [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-          static extern SafeFileHandle CreateFileW(string name, uint access, uint share, IntPtr security, uint disposition, uint flags, IntPtr template);
-          [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-          static extern uint GetFinalPathNameByHandleW(SafeFileHandle handle, StringBuilder buffer, uint size, uint flags);
-          public static int LastError;
-          public static string OfHandle(SafeFileHandle handle) {
-            var buffer = new StringBuilder(1024);
-            uint length = GetFinalPathNameByHandleW(handle, buffer, (uint)buffer.Capacity, 0);
-            if (length >= buffer.Capacity) { buffer = new StringBuilder((int)length + 1); length = GetFinalPathNameByHandleW(handle, buffer, (uint)buffer.Capacity, 0); }
-            if (length == 0 || length >= buffer.Capacity) { LastError = Marshal.GetLastWin32Error(); return null; }
-            var path = buffer.ToString();
-            if (path.StartsWith(@"\\?\UNC\")) { return @"\\" + path.Substring(8); }
-            if (path.StartsWith(@"\\?\")) { return path.Substring(4); }
-            return path;
-          }
-          public static string Of(string path) {
-            LastError = 0;
-            using (var handle = CreateFileW(path, NoAccess, ShareReadWriteDelete, IntPtr.Zero, OpenExisting, BackupSemantics, IntPtr.Zero)) {
-              if (handle.IsInvalid) { LastError = Marshal.GetLastWin32Error(); return null; }
-              return OfHandle(handle);
-            }
-          }
-        }
-        '@
-        $idleSeconds=[int]$a[0];$totalSeconds=[int]$a[1];$maximumSize=[long]$a[2];$requestReader=$s
-        # 請求裡「沒有工作目錄」(只因對話紀錄提到而放行),同 HostFileFetchScript.noWorkingDirectory。
-        $noRoot='-'
-        # 請求裡「只因使用者 prompt 提到而放行」:只放行 Purrdr 上傳資料夾,同 HostFileFetchScript.userUploadOnly。
-        $uploadsOnly='-uploads'
-        $homeFinal=$null;if($env:USERPROFILE){$homeFinal=[PurrdrFinalPath]::Of($env:USERPROFILE)}
-        $temporaryFinal=$null;if($env:TEMP){$temporaryFinal=[PurrdrFinalPath]::Of($env:TEMP)}
-        function PDrivePath([string]$path){$path -match '^[A-Za-z]:[\\/]' -and $path.IndexOf(':',2) -lt 0}
-        function PPlainPath([string]$path){(PDrivePath $path) -and -not @($path.Split([char[]]'\/') | Where-Object { $_ -eq '.' -or $_ -eq '..' }).Count}
-        function PComparable([string]$path){$path.Replace('/','\').TrimEnd('\').ToLowerInvariant()}
-        function PUnder([string]$path,[string]$folder){if(-not $folder){return $false};(PComparable $path).StartsWith((PComparable $folder)+'\')}
-        function PExcluded([string]$path){$lowered=$path.Replace('\','/').ToLowerInvariant();foreach($pattern in $purrdrExcluded){if($lowered -like $pattern){return $true}};$false}
-        function PHomeForms{@($env:USERPROFILE,$homeFinal) | Where-Object { $_ }}
-        function PTooBroad([string]$folder){
-        $comparableFolder=PComparable $folder
-        if($comparableFolder -match '^[a-z]:$'){return $true}
-        foreach($homeFolder in PHomeForms){$comparableHome=PComparable $homeFolder;if($comparableHome -eq $comparableFolder -or $comparableHome.StartsWith($comparableFolder+'\')){return $true}}
-        $false
-        }
-        function PMentionable([string]$path){
-        $locations=@($env:TEMP,$env:TMP,$temporaryFinal)
-        foreach($homeFolder in PHomeForms){$locations+=(Join-Path $homeFolder 'AppData\Local\Temp');$locations+=(Join-Path $homeFolder '.purrdr\uploads')}
-        foreach($location in $locations){if(PUnder $path $location){return $true}}
-        foreach($homeFolder in PHomeForms){if((PComparable $path) -like ((PComparable $homeFolder)+'\.claude\projects\*\*\tool-results\*')){return $true}}
-        $false
-        }
-        function PUploadFolderName([string]$name){$name -match '^\#(HostServiceProtocol.uploadFolder)(-unknown|-\d+)?$'}
-        function PDirectUpload([string]$path,[string]$temporary){
-        if(-not $temporary){return $false}
-        $comparable=PComparable $path;$base=(PComparable $temporary)+'\'
-        if(-not $comparable.StartsWith($base)){return $false}
-        $rest=$comparable.Substring($base.Length);$slash=$rest.IndexOf('\')
-        if($slash -lt 1){return $false}
-        PUploadFolderName $rest.Substring(0,$slash)
-        }
-        function PUploadLocation([string]$path){
-        $locations=@($env:TEMP,$env:TMP,$temporaryFinal)
-        foreach($homeFolder in PHomeForms){$locations+=(Join-Path $homeFolder 'AppData\Local\Temp')}
-        foreach($location in $locations){if(PDirectUpload $path $location){return $true}}
-        foreach($homeFolder in PHomeForms){if(PUnder $path (Join-Path $homeFolder '.purrdr\uploads')){return $true}}
-        $false
-        }
-        function PAllowed([string]$path,[string]$root){
-        if(PExcluded $path){return $false}
-        if($root -ceq $noRoot){return (PMentionable $path)}
-        if($root -ceq $uploadsOnly){return (PUploadLocation $path)}
-        if(PTooBroad $root){return $false}
-        PUnder $path $root
-        }
-        function PLocate([string]$path,[string]$root){
-        $script:fetchHandle=$null
-        $rootless=($root -ceq $noRoot -or $root -ceq $uploadsOnly)
-        if(-not (PPlainPath $path) -or (-not $rootless -and -not (PPlainPath $root))){return 'denied'}
-        try{$path=[IO.Path]::GetFullPath($path);if(-not $rootless){$root=[IO.Path]::GetFullPath($root)}}catch{return 'denied'}
-        if(-not (PAllowed $path $root)){return 'denied'}
-        if($rootless){$rootFinal=$root}else{$rootFinal=[PurrdrFinalPath]::Of($root);if(-not $rootFinal){return 'missing'}}
-        $final=[PurrdrFinalPath]::Of($path)
-        if(-not $final){if([PurrdrFinalPath]::LastError -eq [PurrdrFinalPath]::AccessDenied){return 'unreadable'};return 'missing'}
-        if(-not (PAllowed $final $rootFinal)){return 'denied'}
-        if([IO.Directory]::Exists($final)){return 'other'}
-        try{$handle=POpen $final}catch{return 'unreadable'}
-        if([PurrdrFinalPath]::OfHandle($handle.SafeFileHandle) -cne $final){$handle.Close();return 'denied'}
-        if($handle.Length -gt $maximumSize){$size=$handle.Length;$handle.Close();return "toolarge $size"}
-        $script:fetchHandle=$handle;$script:fetchTarget=$final
-        'file'
-        }
-        function PDecode([string]$encoded){try{$u.GetString([Convert]::FromBase64String($encoded))}catch{''}}
-        function PRequestRoot([string]$encoded){if($encoded -ceq $noRoot -or $encoded -ceq $uploadsOnly){$encoded}else{PDecode $encoded}}
-        function PStat([string]$path,[string]$root){
-        $verdict=PLocate $path $root
-        if($verdict -cne 'file'){PWrite "$verdict`n";return}
-        $handle=$script:fetchHandle;try{$contents=PRead $handle 0 $handle.Length}catch{PWrite "unreadable`n";return}finally{$handle.Close()}
-        PWrite "file $(PHashOf $contents) $($contents.Length)`n"
-        }
-        function PReadChunk([string]$path,[string]$root,[string]$version,[string]$offsetText,[string]$lengthText){
-        $verdict=PLocate $path $root
-        if($verdict -cne 'file'){PWrite "$verdict`n";return}
-        $handle=$script:fetchHandle
-        try{
-        if($offsetText -notmatch '^\d{1,15}$' -or $lengthText -notmatch '^\d{1,15}$'){PWrite "bad`n";return}
-        if([long]$offsetText -eq 0 -or $script:snapshotPath -cne $script:fetchTarget -or $script:snapshotVersion -cne $version){
-        try{$contents=PRead $handle 0 $handle.Length}catch{PWrite "unreadable`n";return}
-        $script:snapshot=$contents;$script:snapshotVersion=PHashOf $contents;$script:snapshotPath=$script:fetchTarget
-        }
-        }finally{$handle.Close()}
-        if($script:snapshotVersion -cne $version){PWrite "changed`n";return}
-        $total=[long]$script:snapshot.Length;$start=[long]$offsetText;$count=[Math]::Min([long]$lengthText,[long]$purrdrChunk)
-        if($start -ge $total){$count=0}elseif($start+$count -gt $total){$count=$total-$start}
-        $encoded=[Convert]::ToBase64String($script:snapshot,[int]$start,[int]$count)
-        PWrite "chunk $start $count $($encoded.Length)`n$encoded`n"
-        }
-        $purrdrEnd=[DateTime]::UtcNow.AddSeconds($totalSeconds)
-        function PIdle{$idleUntil=[DateTime]::UtcNow.AddSeconds($idleSeconds);if($idleUntil -gt $purrdrEnd){$idleUntil=$purrdrEnd};$purrdrLimit.At=$idleUntil}
-        PIdle
-        while(($request=$requestReader.ReadLine()) -ne $null){
-        PIdle
-        $fields=@($request.Split([char]' ',[StringSplitOptions]::RemoveEmptyEntries))
-        try{
-        if($fields.Count -eq 3 -and $fields[0] -ceq 'stat'){PStat (PDecode $fields[1]) (PRequestRoot $fields[2])}
-        elseif($fields.Count -eq 6 -and $fields[0] -ceq 'read'){PReadChunk (PDecode $fields[1]) (PRequestRoot $fields[2]) $fields[3] $fields[4] $fields[5]}
-        else{PWrite "bad`n"}
-        }catch{PWrite "unreadable`n"}
-        PWrite "end`n"
-        $o.Flush()
-        }
-        $o.Flush()
-        exit 0
-        """#
-
-    // MARK: - Claude Code 的 slash 清單探索(#68,`ClaudeSlashCommand`)
-
-    /// 與 POSIX 版相同的紀錄格式(`@F`、`@S`、`@L`,內容每行前面加 `|`)。路徑以參數原樣為基準、往下一律接 `/`,
-    /// 所以 `ClaudeSlashDiscovery` 的解析(`/SKILL.md` 結尾、基準資料夾 + `/`)不分主機。CRLF 的檔案照樣讀得懂。
-    /// 每個函式自己吞掉錯誤(讀不到的檔就略過),與 POSIX 版一樣只要腳本跑完就是 exit 0。
-    static let slashFunctions = #"""
-        function PDump([string]$t,[string]$f){try{if([IO.File]::Exists($f)){$x=[IO.File]::ReadAllText($f,$u).Replace("`r`n","`n");PWrite "@F`t$t`t$f`n";if($x.EndsWith("`n")){$x=$x.Substring(0,$x.Length-1)};if($x.Length -gt 0){foreach($y in $x.Split("`n")){PWrite "|$y`n"}};PWrite "`n"}}catch{}}
-        function PFront([string]$t,[string]$b,[string]$f){PWrite "@S`t$t`t$b`t$f`n";try{$l=[IO.File]::ReadAllLines($f,$u)}catch{return};if($l.Count -eq 0 -or $l[0] -cne '---'){return};for($j=1;$j -lt $l.Count;$j++){if($l[$j] -ceq '---'){break};PWrite "|$($l[$j])`n"}}
-        function PSkills([string]$t,[string]$d){try{if([IO.File]::Exists("$d/SKILL.md")){PFront $t $d "$d/SKILL.md"}elseif([IO.Directory]::Exists($d)){foreach($e in @(Get-ChildItem -LiteralPath $d -Force -Directory|Sort-Object Name)){$s="$d/$($e.Name)/SKILL.md";if([IO.File]::Exists($s)){PFront $t $d $s}}}}catch{}}
-        function PCommands([string]$t,[string]$d){try{if([IO.File]::Exists($d)){PFront $t $d.Substring(0,$d.LastIndexOfAny([char[]]'/\')) $d}elseif([IO.Directory]::Exists($d)){$r=(Get-Item -LiteralPath $d -Force).FullName.TrimEnd('\','/');foreach($e in @(Get-ChildItem -LiteralPath $d -Force -Recurse -File|?{$_.Name.EndsWith('.md',[StringComparison]::Ordinal)})){PFront $t $d ($d+'/'+$e.FullName.Substring($r.Length+1).Replace('\','/'))}}}catch{}}
-        """#
-
-    /// 第 1 步：參數是工作資料夾、對話紀錄路徑(沒有時空字串)。
-    static let slashDiscover = slashFunctions + "\n" + #"""
-        $c=PHome $env:CLAUDE_CONFIG_DIR '.claude'
-        PDump 'installed' "$c/plugins/installed_plugins.json"
-        PDump 'settings' "$c/settings.json"
-        if($a[0]){
-        PDump 'project-settings' "$($a[0])/.claude/settings.json"
-        PDump 'local-settings' "$($a[0])/.claude/settings.local.json"
-        PSkills 'project' "$($a[0])/.claude/skills"
-        PCommands 'project' "$($a[0])/.claude/commands"
-        }
-        PSkills 'user' "$c/skills"
-        PCommands 'user' "$c/commands"
-        if($a[1] -and [IO.File]::Exists($a[1])){
-        try{$s=New-Object IO.StreamReader((POpen $a[1]),$u);PWrite "@L`n";while(($l=$s.ReadLine()) -ne $null){if($l.Contains('"skill_listing"')){PWrite "|$l`n"}};$s.Close()}catch{}
-        }
-        $o.Flush()
-        """#
-
-    /// 第 2 步：參數是每個 plugin 的 installPath。
-    static let slashManifests = slashFunctions + "\n" + #"""
-        foreach($p in $a){PDump $p "$p/.claude-plugin/plugin.json"}
-        $o.Flush()
-        """#
-
-    /// 第 3 步：參數每三個一組(種類 `s`／`c`、plugin 名稱、路徑)。
-    static let slashScan = slashFunctions + "\n" + #"""
-        for($i=0;$i+2 -lt $a.Count;$i+=3){if($a[$i] -ceq 's'){PSkills $a[$i+1] $a[$i+2]}else{PCommands $a[$i+1] $a[$i+2]}}
         $o.Flush()
         """#
 }

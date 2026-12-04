@@ -24,7 +24,24 @@ struct NoSSHHostOperationsGuardTests {
         "src/PurrdrHTTPS/ServiceRoutedHostConnection.swift",
         "src/PurrdrHTTPS/ChatRoutedHostConnection.swift",
         "src/PurrdrDemo/DemoNewChatFolders.swift",
+        // #783 收尾:方案用量、主題、git、取檔、slash、主機檔案長駐讀取、推播外掛的 SSH 腳本版本。
+        "src/PurrdrSSH/ClaudePlanUsageHost.swift",
+        "src/PurrdrSSH/AntigravityPlanUsageHost.swift",
+        "src/PurrdrSSH/CodexPlanUsageHost.swift",
+        "src/PurrdrSSH/ClaudeUsageScripts.swift",
+        "src/PurrdrSSH/HostThemeHost.swift",
+        "src/PurrdrSSH/SSHGitChanges.swift",
+        "src/PurrdrSSH/SSHHostFileFetcher.swift",
+        "src/PurrdrSSH/ClaudeSlashDiscovery.swift",
+        "src/PurrdrSSH/LongRunningScriptChannel.swift",
+        "src/PurrdrSSH/SSHPushPluginInstaller.swift",
+        "src/PurrdrCore/HostFileFetchScript.swift",
+        "src/PurrdrCore/ClaudeSlashCommand.swift",
+        "src/PurrdrDemo/DemoSlash.swift",
     ]
+
+    /// 從 purrdr.host 同步、由 codegen 產生的協定型別(不能手改):schema 的說明文字提到舊 app 的型別名稱,不算使用。
+    private static let generatedFiles: Set<String> = ["HostServiceProtocol.swift"]
 
     /// 型別、腳本與後備路徑的名稱;註解裡提到也算(舊路徑的說明要跟著拿掉,免得誤導)。
     private static let patterns = [
@@ -43,6 +60,26 @@ struct NoSSHHostOperationsGuardTests {
         #"\bHostGzipAvailability\b"#,
         #"WindowsScripts\.(hostUpload|imageUpload|upload|folderUpload|folders|folderListing|newChatFolders)\b"#,
         #"HostFolders\(channel:"#,
+        // #783 收尾
+        #"\bClaudePlanUsageHost\b"#,
+        #"\bAntigravityPlanUsageHost\b"#,
+        #"\bCodexPlanUsageHost\b"#,
+        #"\bClaudeUsageScripts\b"#,
+        #"\bHostThemeHost\b"#,
+        #"\bSSHGitChanges\b"#,
+        #"\bGitChangesCommand\b"#,
+        #"\bSSHHostFileFetcher\b"#,
+        #"\bHostFileFetchScript\b"#,
+        #"\bClaudeSlashDiscovery\b"#,
+        #"\bClaudeSlashCommand\b"#,
+        #"\bLongRunningScriptChannel\b"#,
+        #"\bSSHPushPluginInstaller\b"#,
+        #"\bsshInstaller\("#,
+        #"HostFiles\.longRunning"#,
+        #"HostFileScript\.(follow|followInvocation|followRequest|readIfChanged|newest)\b"#,
+        #"ExecSessionTerminalTransport|PaneTerminalConnection\(session:"#,
+        #"PlanUsageSource\.(claude|codex|antigravity)\(channel"#,
+        #"WindowsScripts\.(hostFileFetch|hostFileFetchScript|hostFileFollow|hostFileReadIfChanged|hostFileNewest|gitChanges|slashDiscover|slashManifests|slashScan|pushPairings|pushTest)\b"#,
     ]
 
     @Test("src 沒有 SSH 主機操作的檔案")
@@ -56,7 +93,7 @@ struct NoSSHHostOperationsGuardTests {
     func noSSHOperationsInSources() throws {
         let files = try #require(FileManager.default.enumerator(at: Self.root.appending(path: "src"), includingPropertiesForKeys: nil))
         var offenders: [String] = []
-        for case let file as URL in files where file.pathExtension == "swift" {
+        for case let file as URL in files where file.pathExtension == "swift" && !Self.generatedFiles.contains(file.lastPathComponent) {
             let text = try String(contentsOf: file, encoding: .utf8)
             for pattern in Self.patterns where text.range(of: pattern, options: .regularExpression) != nil {
                 offenders.append("\(file.lastPathComponent): \(pattern)")

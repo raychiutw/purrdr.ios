@@ -30,23 +30,6 @@ struct WindowsHostFilesTests {
         #expect(!stdin.contains("cksum"), "POSIX 腳本不能送到 Windows")
     }
 
-    @Test("條件式讀取(Windows):路徑與已知版本成對經 stdin 送出(沒有已知版本是 -),主機回 unchanged 的檔案不帶內容")
-    func conditionalReadOverStdin() async throws {
-        let host = FakeHost()
-        let output = "purrdr-files 1\nuser demo\nhome C:/Users/demo\nunchanged 0\nfile 1 cd:2 2\nhi\n"
-        await host.expect(Self.stub, reply: FakeReply(stdout: Data(output.utf8)))
-
-        let read = try await HostFiles(channel: WindowsHostChannel(host)).read(
-            [".config/herdr/config.toml", ".purrdr/claude-usage/usage.json"],
-            knownVersions: [".config/herdr/config.toml": HostFileVersion(checksum: "ab:1")])
-
-        let stdin = try #require(await host.executions.first?.stdinText)
-        #expect(try Self.arguments(inScript: stdin) == [".config/herdr/config.toml", "ab:1", ".purrdr/claude-usage/usage.json", "-"])
-        #expect(stdin.contains("PWrite \"unchanged $i"), "要送 Windows 的條件式讀取腳本")
-        #expect(read.unchanged == [".config/herdr/config.toml"])
-        #expect(read[".purrdr/claude-usage/usage.json"] == .file(Data("hi".utf8), version: HostFileVersion(checksum: "cd:2")))
-    }
-
     /// Windows 讀檔的輸出(格式同 `HostFileScript.read`,多一行 home)。
     static func readOutput(_ files: [HostFileState]) -> Data {
         var output = HostFileRequest.readOutput(user: "demo", files: files)
@@ -89,76 +72,6 @@ struct WindowsHostFilesTests {
 
     static let windowsWrapper = "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File 'C:/Users/demo/.purrdr/claude-usage/statusline.ps1'"
 
-    @Test("Claude 用量(Windows):status line 換成以 PowerShell 執行的包裝腳本(Claude Code 經 Git Bash 或 PowerShell 都能跑),原本的指令另存")
-    func claudeUsageInstallOnWindows() async throws {
-        let host = FakeHost()
-        let settings = Data(#"{"model":"opus","statusLine":{"type":"command","command":"bash ~/.claude/statusline.sh","padding":1}}"#.utf8)
-        await host.expect(Self.stub, reply: FakeReply(stdout: Self.readOutput([.file(settings, version: HostFileVersion(checksum: "aa:1")), .missing])))
-        await host.expect(Self.stub, reply: FakeReply())
-
-        try await ClaudePlanUsageHost(channel: WindowsHostChannel(host)).install()
-
-        let stdin = try #require(await host.executions.last?.stdinText)
-        let puts = try Self.puts(inScript: stdin)
-        let written = try #require(puts[".claude/settings.json"])
-        let statusLine = try #require((try JSONSerialization.jsonObject(with: written) as? [String: Any])?["statusLine"] as? [String: Any])
-        #expect(statusLine["command"] as? String == Self.windowsWrapper)
-        #expect(statusLine["padding"] as? Int == 1)
-        #expect(puts[".purrdr/claude-usage/original-command"] == Data("bash ~/.claude/statusline.sh".utf8))
-        let wrapperBytes = try #require(puts[".purrdr/claude-usage/statusline.ps1"])
-        let wrapper = String(decoding: wrapperBytes, as: UTF8.self)
-        #expect(wrapper.contains("rate_limits"))
-        #expect(wrapperBytes.allSatisfy { $0 < 0x80 }, "PowerShell 5.1 把沒有 BOM 的 .ps1 當系統碼頁讀，要全部 ASCII")
-        #expect(puts[".purrdr/claude-usage/statusline.sh"] == nil, "Windows 不放 sh 包裝")
-    }
-
-    @Test("主機主題(Windows):讀 herdr 在 Windows 的設定 %APPDATA%\\herdr\\config.toml,不是 ~/.config/herdr")
-    func themeOnWindows() async throws {
-        let host = FakeHost()
-        await host.expect(Self.stub, reply: FakeReply(stdout: Self.readOutput([
-            .file(Data("[theme]\nname = \"nord\"\n".utf8), version: HostFileVersion(checksum: "aa:1")),
-            .file(Data("[theme]\nname = \"dracula\"\n".utf8), version: HostFileVersion(checksum: "bb:2")),
-        ])))
-
-        let theme = try await HostThemeHost(channel: WindowsHostChannel(host)).readTheme(ifChangedFrom: nil).requireChanged()
-
-        #expect(theme.name == "dracula")
-        let stdin = try #require(await host.executions.first?.stdinText)
-        #expect(try Self.arguments(inScript: stdin) == [".config/herdr/config.toml", "AppData/Roaming/herdr/config.toml"])
-    }
-
-    @Test("主機主題(macOS／Linux):一樣一次讀完，用 ~/.config/herdr/config.toml")
-    func themeOnPosix() async throws {
-        let host = FakeHost()
-        await host.expect(
-            HostFileScript.command(HostFileScript.read, arguments: [".config/herdr/config.toml", "AppData/Roaming/herdr/config.toml"]),
-            reply: FakeReply(stdout: HostFileRequest.readOutput(user: "demo", files: [
-                .file(Data("[theme]\nname = \"nord\"\n".utf8), version: HostFileVersion(checksum: "1:2")), .missingDirectory,
-            ])))
-
-        #expect(try await HostThemeHost(channel: host).readTheme(ifChangedFrom: nil).requireChanged().name == "nord")
-    }
-
-    @Test("Claude 用量(Windows):還原時認得 Windows 的包裝指令，換回原本的 status line(使用者另外改的設定保留)")
-    func claudeUsageRestoreOnWindows() async throws {
-        let host = FakeHost()
-        let original = Data(#"{"statusLine":{"type":"command","command":"bash ~/.claude/statusline.sh"}}"#.utf8)
-        let installed = Data(#"{"statusLine":{"command":"\#(Self.windowsWrapper)","type":"command"}}"#.utf8)
-        let current = Data(#"{"model":"sonnet","statusLine":{"command":"\#(Self.windowsWrapper)","type":"command"}}"#.utf8)
-        let journal = try JSONEncoder().encode(HostWriteJournal(entries: [.init(path: ".claude/settings.json", original: original, installed: installed)]))
-        await host.expect(Self.stub, reply: FakeReply(stdout: Self.readOutput([
-            .file(current, version: HostFileVersion(checksum: "bb:2")), .file(journal, version: HostFileVersion(checksum: "cc:3")),
-        ])))
-        await host.expect(Self.stub, reply: FakeReply())
-
-        try await ClaudePlanUsageHost(channel: WindowsHostChannel(host)).restore()
-
-        let stdin = try #require(await host.executions.last?.stdinText)
-        let written = try #require(try Self.puts(inScript: stdin)[".claude/settings.json"])
-        let object = try #require(try JSONSerialization.jsonObject(with: written) as? [String: Any])
-        #expect((object["statusLine"] as? [String: Any])?["command"] as? String == "bash ~/.claude/statusline.sh")
-        #expect(object["model"] as? String == "sonnet")
-    }
 }
 
 /// Windows 主機的 Claude Code slash 清單探索(#68)。
@@ -167,45 +80,4 @@ struct WindowsSlashDiscoveryTests {
     static let stub = WindowsHostScriptsTests.stub
     static let plugin = #"C:\Users\demo\.claude\plugins\cache\demo-market\demo-kit\1.0.0"#
 
-    @Test("三步都經 stdin 的 PowerShell 腳本;installPath 是 C:\\…(Windows 的 installed_plugins.json)也照樣掃 plugin")
-    func discoversPluginOnWindows() async throws {
-        let host = FakeHost()
-        let installed = #"{"version":2,"plugins":{"demo-kit@demo-market":[{"scope":"user","installPath":"C:\\Users\\demo\\.claude\\plugins\\cache\\demo-market\\demo-kit\\1.0.0"}]}}"#
-        let first = """
-            @F\tinstalled\tC:\\Users\\demo\\.claude/plugins/installed_plugins.json
-            |\(installed)
-
-            @S\tuser\tC:\\Users\\demo\\.claude/skills\tC:\\Users\\demo\\.claude/skills/notes/SKILL.md
-            |name: notes
-            |description: Keep notes
-
-            """
-        let second = """
-            @F\t\(Self.plugin)\t\(Self.plugin)/.claude-plugin/plugin.json
-            |{"name":"demo-kit","skills":"./skills/core"}
-
-            """
-        let third = """
-            @S\tdemo-kit\t\(Self.plugin)/skills/core\t\(Self.plugin)/skills/core/review/SKILL.md
-            |description: Review the diff
-
-            """
-        await host.expect(Self.stub, reply: FakeReply(stdout: Data(first.utf8)))
-        await host.expect(Self.stub, reply: FakeReply(stdout: Data(second.utf8)))
-        await host.expect(Self.stub, reply: FakeReply(stdout: Data(third.utf8)))
-
-        let catalog = await ClaudeSlashDiscovery(channel: WindowsHostChannel(host)).catalog(cwd: #"C:\work"#, transcriptPath: nil)
-
-        let names = catalog.sections.flatMap(\.commands).map(\.name)
-        #expect(names.contains("notes"))
-        #expect(names.contains("demo-kit:review"))
-        #expect(catalog.isComplete)
-        let scripts = await host.executions.map(\.stdinText)
-        #expect(scripts.count == 3)
-        if scripts.count == 3 {
-            #expect(try WindowsHostFilesTests.arguments(inScript: scripts[1]) == [Self.plugin])
-            #expect(try WindowsHostFilesTests.arguments(inScript: scripts[2]) == ["s", "demo-kit", Self.plugin + "/skills/core", "c", "demo-kit", Self.plugin + "/commands"])
-        }
-        #expect(scripts.allSatisfy { !$0.contains("awk") && $0.hasSuffix("#purrdr-end-of-script\n") })
-    }
 }

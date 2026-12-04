@@ -12,7 +12,7 @@ import Testing
 struct UITestingSendWhenDoneTests {
     static func host() throws -> any SendWhenDoneHosting {
         let id = UUID()
-        let access = HostServiceAccess.uiTesting(channel: FakeHost(), pairedHosts: [id])
+        let access = HostServiceAccess.uiTesting(pairedHosts: [id])
         let configuration = HostConfiguration(id: id, name: "Studio", hostService: try #require(HostServiceAddress("studio.tail1234.ts.net")))
         let connection = access.connection(for: configuration, address: try #require(HostServiceAddress("studio.tail1234.ts.net")))
         return try #require(connection as? any SendWhenDoneHosting, "UI 測試的主機服務連線不是 SendWhenDoneHosting")
@@ -41,7 +41,7 @@ struct UITestingSendWhenDoneTests {
         let store = MemoryHostStore()
         store.hosts = [configuration]
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(), hostService: .uiTesting(channel: FakeHost(), pairedHosts: [configuration.id]),
+            store: store, demoChannel: FakeHost(), hostService: .uiTesting(pairedHosts: [configuration.id]),
             makeChannel: ChannelFactory().make)
         model.load()
 

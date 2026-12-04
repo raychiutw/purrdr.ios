@@ -3,9 +3,8 @@
 從 `src/*/` 底下的 `WindowsScripts.swift`、`WindowsHostChannel.swift`(常數另讀 `HostScriptTimeLimit.swift`、`HostServiceProtocol.swift`)取出腳本,
 (stub 照 `WindowsCommand.viaStdin`)組成 `powershell.exe … -EncodedCommand`,經 `ssh` 執行並把腳本寫進 stdin。
 腳本以 regex 從 Swift 原始碼抽出:抽不到或有沒展開的插值時直接結束並說明(Swift 寫法改了要同步改這裡)。
-其他 Windows 回歸腳本(`windows-file-fetch-repro.py`、`windows-host-files-repro.py`…)共用這裡的抽取函式。
-
-圖片與資料夾上傳已改走主機服務(#783,SSH 主機經橋接),這裡不再有上傳的案例。
+主機上的操作(上傳、資料夾、取檔、主機檔案的長駐讀取、git、slash)都已改走主機服務(#783,SSH 主機經橋接);
+stdin stub 只剩還原舊版 app 加過的公鑰時讀寫主機檔案用。
 
 kind:
   stub    唯讀腳本的 stdin stub:送指定大小的腳本,讀到結束標記就執行(另跑 100 bytes 的「沒有 `_handle` 欄位」模擬,

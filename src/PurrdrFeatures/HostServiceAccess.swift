@@ -127,13 +127,13 @@ extension HostServiceAccess {
     }
 
     /// UI 測試：不連網路、權杖只在記憶體。配對碼 `K7QM-2XPA` 換得權杖、`R3AD-0NLY` 換得唯讀權杖、`OLD0-CODE` 過期、其他不對;
-    /// HTTPS 主機的連線是包住 `channel`(Demo 主機)的主機連線，畫面看到 Demo 的 Agent。
+    /// HTTPS 主機與 SSH 主機經橋接的連線都是包住 `base`(Demo 主機的主機服務)的替身,畫面看到 Demo 的 Agent。
     /// - Parameters:
     ///   - hostServiceVersion: 連線回報的主機服務版本(UI 測試旗標 `-demoOutdatedHostService` 給舊版，#198)。
     ///     預設與 `FixedHostServiceReleases.uiTesting` 的最新版相同(不提示更新)。
     ///   - pairedHosts: 啟動時已配對好的主機。
     public static func uiTesting(
-        channel: any HostChannel, base: any HostConnection = FailingHostConnection(error: HostServiceError.unsupported("ui-testing")),
+        base: any HostConnection = FailingHostConnection(error: HostServiceError.unsupported("ui-testing")),
         hostServiceVersion: String = FixedHostServiceReleases.uiTestingLatestVersion, pairedHosts: [UUID] = [],
         directory: (any DirectoryBrowsing)? = nil
     ) -> HostServiceAccess {
@@ -143,13 +143,13 @@ extension HostServiceAccess {
             tokens: tokens, pairing: pairing, deviceName: "iPhone",
             makeConnection: { _, deviceToken in
                 UITestingHostServiceConnection(
-                    base: base, channel: channel, deviceToken: deviceToken, directory: directory,
+                    base: base, deviceToken: deviceToken, directory: directory,
                     hostService: UITestingHostServiceState(installedVersion: hostServiceVersion))
             },
             // SSH 主機經橋接的主機服務也是同一個替身(#783:推播外掛安裝、資料夾、slash 都只走主機服務)。
-            makeBridgeConnection: { _, hostChannel in
+            makeBridgeConnection: { _, _ in
                 UITestingHostServiceConnection(
-                    base: base, channel: hostChannel, deviceToken: { UITestingHostServiceConnection.token },
+                    base: base, deviceToken: { UITestingHostServiceConnection.token },
                     directory: directory,
                     hostService: UITestingHostServiceState(installedVersion: hostServiceVersion))
             })
@@ -189,8 +189,6 @@ private struct UITestingHostServiceConnection: ForwardingHostConnection {
     static let readOnlyToken = "ui-testing-read-only-token"
 
     let base: any HostConnection
-    /// Demo 主機的通道：推播外掛安裝在它的記憶體裡回應(#295,配對後通知開關能點)。
-    let channel: any HostChannel
     let deviceToken: @Sendable () throws -> String?
     /// 檔案頁與資料夾瀏覽的資料夾內容(Demo 的主機服務);沒給時這條連線不能列資料夾。
     let directory: (any DirectoryBrowsing)?
@@ -359,11 +357,10 @@ actor UITestingSendWhenDoneHost {
     }
 }
 
-/// UI 測試的推播外掛安裝：主機服務代裝的替身，由 Demo 主機在記憶體回應(來源字串不影響 Demo 主機)。
+/// UI 測試的推播外掛安裝:與真主機同一條 `push.*`(#783),由 Demo 主機的主機服務在記憶體回應。
 extension UITestingHostServiceConnection: PushPluginInstallerProviding {
     func pushPluginInstallers() -> (@Sendable (PushDeviceID) -> any PushPluginInstalling)? {
-        let channel = channel
-        return { SSHPushPluginInstaller(channel: channel, herdr: HerdrInstallation(), deviceID: $0, pluginSource: "ui-testing/host-plugin") }
+        (base as? HTTPSHostConnection)?.pushPluginInstallers()
     }
 }
 

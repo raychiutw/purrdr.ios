@@ -1,7 +1,6 @@
 import Foundation
 import PurrdrCore
 import PurrdrHTTPS
-import PurrdrSSH
 
 extension PlanUsageSource {
     /// 經主機服務讀方案用量(ADR-0023):Claude、Codex 走 API,不需改使用者的設定;Antigravity 讀 status line 包裝存下的額度,
@@ -23,7 +22,7 @@ extension PlanUsageSource {
                 readManually: { try await readClaudeUsage(connection, refresh: true, now: now()) },
                 read: { try await readClaudeUsage(connection, refresh: false, now: now()) })
         case .agy:
-            let feature = AntigravityPlanUsageHost.feature.id
+            let feature = HostWriteFeatureID.antigravityUsage
             let hostWrite = PlanUsageHostWrite(
                 isGranted: { consent.isGranted(feature, host: hostID) },
                 inspect: {

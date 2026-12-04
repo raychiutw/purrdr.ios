@@ -1,6 +1,6 @@
 import Foundation
 
-/// 開 Pane 終端機的 client:經主機連線接上 pane(SSH 是執行 `herdr terminal session control`,ADR-0005)。
+/// 開 Pane 終端機的 client:經主機連線接上 pane(主機服務的 `pane.terminal.*`,SSH 主機經橋接,ADR-0005、#783)。
 ///
 /// 協定的實測行為見 `docs/research/terminal-session-control-macos.md`。wire format(NDJSON、snake_case)
 /// 只在這個檔案處理。
@@ -17,7 +17,7 @@ public struct PaneTerminalClient: Sendable {
     }
 }
 
-/// Pane 終端機連線底下的傳輸：SSH 是 `herdr terminal session control` 的 stdin,HTTPS 是主機服務的串流。
+/// Pane 終端機連線底下的傳輸:主機服務的串流(SSH 主機經橋接)。
 package protocol PaneTerminalTransport: Sendable {
     /// 送一則輸入(不含 `.release`)。
     func send(_ input: TerminalInput) async throws
@@ -33,23 +33,12 @@ public actor PaneTerminalConnection {
     public nonisolated let isViewOnly: Bool
 
     private let transport: any PaneTerminalTransport
-    private let reader: Task<Void, Never>?
 
-    /// SSH:讀 `herdr terminal session control` 的 stdout。
-    package init(session: any ExecSession) {
-        let (events, continuation) = AsyncStream<PaneTerminalEvent>.makeStream()
-        self.events = events
-        isViewOnly = false
-        transport = ExecSessionTerminalTransport(session: session)
-        reader = Task { await Self.read(session.output, into: continuation) }
-    }
-
-    /// 事件由傳輸自己產生(例如主機服務已轉好的畫面更新)。
+    /// 事件由傳輸自己產生(主機服務已轉好的畫面更新;SSH 與 HTTPS 一樣,#783)。
     package init(events: AsyncStream<PaneTerminalEvent>, transport: any PaneTerminalTransport, isViewOnly: Bool) {
         self.events = events
         self.transport = transport
         self.isViewOnly = isViewOnly
-        reader = nil
     }
 
     /// 送一則輸入。
@@ -68,72 +57,6 @@ public actor PaneTerminalConnection {
     /// 放開 controller 並關閉連線。主機會恢復桌機的 pane 尺寸。
     public func release() async {
         await transport.release()
-        reader?.cancel()
-    }
-
-    // MARK: - 讀 stdout
-
-    private static func read(
-        _ output: AsyncThrowingStream<ExecOutput, any Error>, into continuation: AsyncStream<PaneTerminalEvent>.Continuation
-    ) async {
-        var buffer = Data()
-        var stderr = Data()
-        var exitCode: Int32 = 0
-        do {
-            for try await event in output {
-                switch event {
-                case .stdout(let data):
-                    buffer.append(data)
-                    while let newline = buffer.firstIndex(of: 0x0A) {
-                        let line = buffer[buffer.startIndex..<newline]
-                        buffer.removeSubrange(buffer.startIndex...newline)
-                        switch TerminalStreamLine(line) {
-                        case .frame(let frame):
-                            continuation.yield(.frame(frame))
-                        case .closed(let reason):
-                            continuation.yield(.closed(reason))
-                            continuation.finish()
-                            return
-                        case nil:
-                            continue
-                        }
-                    }
-                case .stderr(let data):
-                    stderr.append(data)
-                case .exit(let code, _):
-                    exitCode = code
-                }
-            }
-        } catch {
-            continuation.yield(.disconnected)
-            continuation.finish()
-            return
-        }
-        // 沒收到 terminal.closed 就結束：exit 0 是連線被切(超大輸入、client 被殺、通道斷);
-        // 非 0 是 herdr 根本沒跑起來(找不到 herdr、handshake 失敗)。
-        if exitCode == 0 {
-            continuation.yield(.disconnected)
-        } else {
-            let message = String(decoding: stderr, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
-            continuation.yield(.failed(exitCode: exitCode, message: message))
-        }
-        continuation.finish()
-    }
-}
-
-/// SSH:輸入寫進 control 的 stdin。
-private struct ExecSessionTerminalTransport: PaneTerminalTransport {
-    let session: any ExecSession
-
-    func send(_ input: TerminalInput) async throws {
-        try await session.write(input.line)
-    }
-
-    /// 送 `terminal.release` 後關閉通道。
-    func release() async {
-        try? await session.write(TerminalInput.release.line)
-        await session.closeStdin()
-        await session.close()
     }
 }
 
@@ -236,52 +159,4 @@ public enum TerminalInput: Sendable, Equatable {
             return .bytes(Data(data[start..<min(start + maxChunk, data.endIndex)]))
         }
     }
-
-    /// 一行 NDJSON(含結尾換行)。
-    var line: Data {
-        let json: String
-        switch self {
-        case .bytes(let data):
-            json = #"{"type":"terminal.input","bytes":"\#(data.base64EncodedString())"}"#
-        case .resize(let columns, let rows):
-            json = #"{"type":"terminal.resize","cols":\#(columns),"rows":\#(rows),"cell_width_px":0,"cell_height_px":0}"#
-        case .scroll(let direction, let lines, let column, let row, let source):
-            json = #"{"type":"terminal.scroll","direction":"\#(direction.rawValue)","lines":\#(lines),"source":"\#(source.rawValue)","column":\#(column),"row":\#(row),"modifiers":0}"#
-        case .release:
-            json = #"{"type":"terminal.release"}"#
-        }
-        return Data(json.utf8) + [0x0A]
-    }
-}
-
-// MARK: - wire format
-
-/// stdout 的一行。不認得的訊息回傳 `nil`(herdr 文件:其他伺服器訊息丟棄)。
-private enum TerminalStreamLine {
-    case frame(TerminalFrame)
-    case closed(TerminalCloseReason)
-
-    init?(_ line: Data) {
-        guard let wire = try? JSONDecoder().decode(WireMessage.self, from: line) else { return nil }
-        switch wire.type {
-        case "terminal.frame":
-            guard let seq = wire.seq, let width = wire.width, let height = wire.height,
-                  let base64 = wire.bytes, let bytes = Data(base64Encoded: base64) else { return nil }
-            self = .frame(TerminalFrame(seq: seq, columns: width, rows: height, full: wire.full ?? false, bytes: bytes))
-        case "terminal.closed":
-            self = .closed(TerminalCloseReason(herdr: wire.reason))
-        default:
-            return nil
-        }
-    }
-}
-
-private struct WireMessage: Decodable {
-    var type: String
-    var seq: UInt64?
-    var width: Int?
-    var height: Int?
-    var full: Bool?
-    var bytes: String?
-    var reason: String?
 }

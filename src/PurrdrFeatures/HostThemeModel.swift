@@ -37,7 +37,7 @@ public final class HostThemeModel {
     private let hostID: String
     private let consent: any HostWriteConsentStore
     private let sleep: Sleep
-    private var feature: String { HostThemeHost.feature.id }
+    private var feature: String { HostWriteFeatureID.theme }
 
     public init(host: any HostThemeProviding, hostID: String, consent: any HostWriteConsentStore,
                 sleep: @escaping Sleep = Sleeping.task) {
@@ -45,7 +45,7 @@ public final class HostThemeModel {
         self.hostID = hostID
         self.consent = consent
         self.sleep = sleep
-        state = consent.isGranted(HostThemeHost.feature.id, host: hostID) ? .on : .off
+        state = consent.isGranted(HostWriteFeatureID.theme, host: hostID) ? .on : .off
     }
 
     /// 使用者打開「使用主機主題」:先檢查主機，再請使用者確認。
