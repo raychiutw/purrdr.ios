@@ -297,15 +297,15 @@ struct HostStatusRow: View {
         switch overview.status {
         case .offline:
             Button("Try Again", action: retry)
-                .buttonStyle(.bordered)
+                .secondaryInlineButton()
                 .accessibilityIdentifier("hosts.status.retry")
         case .needsPairing:
             Button("Enter Pairing Code", action: pair)
-                .filledProminentButtonStyle()
+                .primaryInlineButton()
                 .accessibilityIdentifier("hosts.status.pair")
         case .needsReconfirmation:
             Button("Check Host", action: update)
-                .filledProminentButtonStyle()
+                .primaryInlineButton()
                 .accessibilityIdentifier("hosts.status.reconfirm")
         case .herdrTooOld:
             if overview.connection?.usesHostService == true {
@@ -314,7 +314,7 @@ struct HostStatusRow: View {
                     .foregroundStyle(.secondaryText)
             } else {
                 Button("Update herdr", action: update)
-                    .filledProminentButtonStyle()
+                    .primaryInlineButton()
                     .accessibilityIdentifier("hosts.status.updateHerdr")
             }
         case .demo, .connecting, .online, .readOnly:
