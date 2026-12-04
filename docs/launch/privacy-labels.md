@@ -88,4 +88,6 @@ App Store Connect → App → App 隱私權。每題附依據(程式位置)。�
 - **事件日誌不存在**(ADR-0024 取代 ADR-0019):主機服務只讀 Agent 的對話紀錄、不另存;手機只快取看過的內容。隱私權政策第 1、2、7 節已明寫「不保存事件日誌或對話副本」。原驗收「涵蓋事件日誌」改為這項明確說明。
 - **Claude Code hook**:隨主機服務安裝(同一次同意),寫在使用者電腦的 Claude Code 設定檔,內容只在電腦與裝置之間,不上傳。政策第 2 節「Claude Code hook」寫明裝在哪、做什麼、怎麼關。
 - **CDN**:只有 HTML 預覽頁面引用外部資源時,才連 jsDelivr、cdnjs、unpkg、Google Fonts(`HTMLPreviewPolicy.allowedHosts`);CDN 看得到 IP 與請求路徑。Mermaid(內建 pele)、數學式(SwiftMath)、程式碼上色(highlight.js)都內建、不連網。這些 CDN 是使用者裝置直接連的第三方,不是我們蒐集;不新增申報類型。
-- ⚠️ 待功能定案後確認:(1) 即時動態的活動權杖(`PushDesiredState.activityToken`)會送後台,若隨 0.56.0 上線,屬「識別碼 → 裝置 ID」同類,類型不變但政策第 5 節要補一句;(2) 小工具與即時動態若在 App Group 存新資料,補第 1 節與 Privacy Manifest;(3) 政策生效日期暫填 2026 年 12 月 3 日,發佈到網站那天再核對。
+- **即時動態**(#763):app 把即時動態推播權杖送後台(`MemberSession.registerLiveActivityToken`),後台另存每個 Agent 的識別碼、種類、狀態、核准請求識別碼與時間(`raychiutw/purrdr.server` 的 `migrations/0018_live_activity.sql`,過期即刪),不含標題與對話內容。權杖屬「識別碼 → 裝置 ID」,Agent 狀態併入「其他使用者內容」;類型與勾選不變。政策第 5 節已補。
+- **小工具**:App Group 存 Agent 種類、狀態、主機名稱,只在裝置上;政策第 1 節已補,`src/App/PurrdrWidgets/PrivacyInfo.xcprivacy` 宣告 `1C8F.1`。
+- ⚠️ 政策生效日期暫填 2026 年 12 月 4 日,發佈到網站那天再核對。
