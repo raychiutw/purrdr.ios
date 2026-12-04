@@ -362,7 +362,7 @@ actor DemoHostServiceSession: WebSocketSession {
         case .folderUploadChunk(let request):
             await receiveFolderUploadChunk(request)
         case .slashList(let request):
-            await serve(request.requestId) { .slashListResult(DemoSlashList.result(requestID: request.requestId)) }
+            await serve(request.requestId) { .slashListResult(DemoSlashList.result(requestID: request.requestId, paneID: request.paneId)) }
         case .pushStatus(let request):
             await serve(request.requestId) { await { let push = await Self.pushState(host, device: request.deviceId); return .pushStatusResult(.init(requestId: request.requestId, pluginInstalled: push.installed, paired: push.paired, otherDevices: push.others)) }() }
         case .pushInstall(let request):
