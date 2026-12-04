@@ -120,6 +120,8 @@ public final class HostsModel {
     }
     /// 等使用者確認的合併(#780):畫面問「要合併嗎」,確認才合併，不自動合併。
     public private(set) var pendingMerge: PendingHostMerge?
+    /// 刪除主機時沒能還原掉的裝置公鑰(等使用者看過再清掉)。
+    public private(set) var deviceKeyLeftBehind: DeviceKeyLeftBehind?
     /// 所有主機合併的 Agent 列表。
     public let agentList: MergedAgentListModel
     /// 讀不到已存主機時的說明。
@@ -763,10 +765,13 @@ public final class HostsModel {
         try store.delete(id)
         // 還沒重新確認的主機不再連線:不對它(可能是被改掉的位址)送出密碼、私鑰或權杖(#572);其餘由該連線方式的 adapter 收尾。
         if cleansUpHost, let removed, !removed.needsReconfirmation {
-            adapter(for: removed).cleanUpAfterRemoval(
+            let cleanUp = adapter(for: removed).cleanUpAfterRemoval(
                 HostRemoval(
                     configuration: removed, secret: secret, deviceToken: deviceToken,
                     restoresDeviceKey: hostConsent.isGranted(HostWriteFeatureID.authorizedKey, host: id.uuidString)))
+            if let cleanUp {
+                Task { deviceKeyLeftBehind = await cleanUp.value ?? deviceKeyLeftBehind }
+            }
         }
         hostConsent.revokeAll(host: id.uuidString)
         agentIntegrationConsent.forget(hostKey: HostSelection.host(id).storedValue)
@@ -788,6 +793,9 @@ public final class HostsModel {
     }
 
     // MARK: - 同一台主機合併(#780、ADR-0018 主機 ID)
+
+    /// 使用者看過「公鑰還留在主機上」的提示。
+    public func dismissDeviceKeyLeftBehind() { deviceKeyLeftBehind = nil }
 
     /// 連線回報了主機 ID:存起來，並看有沒有另一台主機是同一台(連線方式不同)——有就等使用者確認，不自動合併。
     public func learnHostServiceID(_ hostServiceID: String, for id: UUID) throws {

@@ -7415,6 +7415,17 @@
         }
       }
     },
+    "Key left on the host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金鑰還留在主機上"
+          }
+        }
+      }
+    },
     "Keyboard and Haptics" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15083,6 +15094,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這支裝置的金鑰"
+          }
+        }
+      }
+    },
+    "This device’s key may still be on “%@”. To remove it yourself, copy the command and run it in a terminal on that host (as administrator on Windows)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置的金鑰可能還留在「%@」上。要自行移除，請拷貝指令，並在該主機的終端機執行（Windows 請以系統管理員身分開啟）。"
           }
         }
       }
