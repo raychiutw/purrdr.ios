@@ -352,6 +352,8 @@ iOS 背景色兩組:system(`systemBackground` 系列)與 grouped(`systemGroupedB
 
 **【HIG 未規定】** HIG Typography 沒有針對中文(CJK)字型或行高的規範;iOS 系統字型會自動 fallback 到系統中文字型。
 
+**【實測】**(spec #874 §2,iOS 模擬器 iPhone 17、Xcode 27):中文、英文與中英混排的每一行在 SwiftUI `Text` 與 `UITextView` 都等於 text style 的行距(body 22pt),PingFang 的 fallback 沒有把行撐高;單行「你好」與「Hello」同高。所以繁中不需要另外調行高,規則見 DESIGN.md「字型與行高」;`TypographyMetricsTests` 守著。
+
 ---
 
 ## 5. Layout、iPad、iPhone Duo
