@@ -22,7 +22,7 @@ struct SettingsRouteTests {
             "share": .share(id),
             "hostServiceUpdate": .hostServiceUpdate(id),
             "hostServiceInstall": .hostServiceInstall(id),
-            "loginShell": .loginShell(id),
+            "loginShell": .loginShell(.host(id)),
             "allUsage": .allUsage,
         ]
     }
@@ -67,7 +67,7 @@ struct SettingsRouteTests {
         let expected: [(SettingsRoute, String)] = [
             (.connectionSettings(Self.hostID), "Connection Settings"),
             (.share(Self.hostID), "Share…"),
-            (.loginShell(Self.hostID), "Login Shell"),
+            (.loginShell(.host(Self.hostID)), "Login Shell"),
             (.hostServiceUpdate(Self.hostID), "How to Update the Host Service"),
             (.hostServiceInstall(Self.hostID), "Install or Update the Host Service"),
             (.allUsage, "Usage on All Hosts"),
@@ -82,7 +82,7 @@ struct SettingsRouteTests {
     func parents() {
         let host = SettingsRoute.host(.host(Self.hostID))
         for route in [
-            SettingsRoute.connectionSettings(Self.hostID), .share(Self.hostID), .loginShell(Self.hostID),
+            SettingsRoute.connectionSettings(Self.hostID), .share(Self.hostID), .loginShell(.host(Self.hostID)),
             .hostServiceUpdate(Self.hostID), .hostServiceInstall(Self.hostID), .pairGuide(Self.hostID),
         ] {
             #expect(route.parent == host)
@@ -97,7 +97,7 @@ struct SettingsRouteTests {
         for (name, route) in Self.samples {
             #expect(route.hidesTabBar == (name == "loginShell"), "\(name)")
         }
-        #expect([SettingsRoute.loginShell(Self.hostID)].hidesTabBar)
+        #expect([SettingsRoute.loginShell(.host(Self.hostID))].hidesTabBar)
         #expect(![SettingsRoute.host(.host(Self.hostID)), .share(Self.hostID), .addHost].hidesTabBar)
     }
 
@@ -105,7 +105,9 @@ struct SettingsRouteTests {
     func hostIDs() {
         #expect(SettingsRoute.host(.host(Self.hostID)).hostID == Self.hostID)
         #expect(SettingsRoute.connectionSettings(Self.hostID).hostID == Self.hostID)
+        #expect(SettingsRoute.loginShell(.host(Self.hostID)).hostID == Self.hostID)
         #expect(SettingsRoute.host(.demo).hostID == nil)
+        #expect(SettingsRoute.loginShell(.demo).hostID == nil)
         #expect(SettingsRoute.addHost.hostID == nil)
     }
 }

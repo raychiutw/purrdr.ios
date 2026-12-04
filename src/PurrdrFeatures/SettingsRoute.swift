@@ -1,0 +1,138 @@
+import Foundation
+import Observation
+import PurrdrAgentFeatures
+import PurrdrCore
+
+/// 設定 tab 內 push 的畫面(ADR-0025):單一路徑模型,每個路由有標題與父路由。
+enum SettingsRoute: Hashable {
+    /// 主機詳細頁(標題是主機名稱);在設定瀏覽主機不改選取中主機。
+    case host(HostSelection)
+    /// 新增主機引導(#341)。
+    case addHost
+    /// 新增主機引導的捷徑(#344):匯入連結直接到測試連線／配對。
+    case importGuide(URL)
+    /// 匯入的連結不是 Purrdr 主機，或是新版 app 做的。
+    case importFailed
+    /// 配對引導:同步來還沒配對的主機直接到配對。
+    case pairGuide(UUID)
+    /// 連線設定:連線方式、位址、登入、配對碼、測試連線。
+    case connectionSettings(UUID)
+    case share(UUID)
+    case hostServiceUpdate(UUID)
+    /// 主機服務沒裝、太舊或連不上時:檢查、同意、代裝或更新(#778,ADR-0018)。
+    case hostServiceInstall(UUID)
+    /// 工具區的登入 Shell(預設選這台主機)。
+    case loginShell(HostSelection)
+    /// 所有主機用量頁(#794、ADR-0023):直接在設定底下。
+    case allUsage
+
+    /// 頁面標題:等於父頁上點進來的那一列的文字。
+    var title: SettingsRouteTitle {
+        switch self {
+        case .host(let selection): .hostName(selection)
+        case .addHost, .importGuide: .text("Add Host")
+        case .importFailed: .text("Can’t Add This Host")
+        case .pairGuide: .text("Enter Pairing Code")
+        case .connectionSettings: .text("Connection Settings")
+        case .share: .text("Share…")
+        case .hostServiceUpdate: .text("How to Update the Host Service")
+        case .hostServiceInstall: .text("Install or Update the Host Service")
+        case .loginShell: .text("Login Shell")
+        case .allUsage: .text("Usage on All Hosts")
+        }
+    }
+
+    /// 父路由;`nil` 是設定根頁。
+    var parent: SettingsRoute? {
+        switch self {
+        case .host, .addHost, .importGuide, .importFailed, .allUsage: nil
+        case .pairGuide(let id), .connectionSettings(let id), .share(let id), .hostServiceUpdate(let id),
+            .hostServiceInstall(let id):
+            .host(.host(id))
+        case .loginShell(let selection): .host(selection)
+        }
+    }
+
+    /// 路由所屬的主機 id(範例主機與沒有主機的頁面是 `nil`)。
+    var hostID: UUID? {
+        switch self {
+        case .host(.host(let id)), .loginShell(.host(let id)), .pairGuide(let id), .connectionSettings(let id), .share(let id),
+            .hostServiceUpdate(let id), .hostServiceInstall(let id):
+            id
+        case .host(.demo), .loginShell(.demo), .addHost, .importGuide, .importFailed, .allUsage: nil
+        }
+    }
+
+    /// 路由所屬的主機(範例主機也算);沒有主機的頁面是 `nil`。
+    var hostSelection: HostSelection? {
+        switch self {
+        case .host(let selection), .loginShell(let selection): return selection
+        default: return hostID.map { HostSelection.host($0) }
+        }
+    }
+}
+
+/// 路由的標題:固定文字(英文 key,由畫面本地化)或某台主機的名稱。
+enum SettingsRouteTitle: Equatable {
+    case text(String)
+    case hostName(HostSelection)
+}
+
+extension SettingsRoute: HidesTabBarOnPush {
+    /// 只有登入 Shell 隱藏;其餘頁保留 tab bar。
+    var hidesTabBar: Bool {
+        if case .loginShell = self { return true }
+        return false
+    }
+}
+
+/// 設定 tab 的導覽與刪除確認(#235、#851)。
+@MainActor
+@Observable
+final class SettingsFlow {
+    var path: [SettingsRoute] = []
+
+    /// 路徑上最後一個帶主機的頁面所屬的主機:在設定瀏覽的主機,不是選取中主機。
+    var browsingHost: HostSelection? {
+        path.last(where: { $0.hostSelection != nil })?.hostSelection
+    }
+
+    /// 點主機清單的一列:推入那台主機的詳細頁。
+    func openHost(_ selection: HostSelection) {
+        path.append(.host(selection))
+    }
+
+    /// 從外部(主機服務通知)開那台主機的編輯器:換掉原本推入的畫面。
+    func openEditor(of id: UUID) {
+        path = [.host(.host(id)), .connectionSettings(id)]
+    }
+
+    /// 引導最後一頁的「Pair This Host First」:換成那台主機的配對引導。
+    func openPairing(of id: UUID) {
+        path = [.host(.host(id)), .pairGuide(id)]
+    }
+
+    /// 等確認的刪除;有值時顯示確認對話框。
+    var pendingDeletion: HostDeletionRequest?
+
+    /// 滑動或選單的「刪除」:先問，不直接刪。
+    func requestDeletion(of id: UUID, name: String) {
+        pendingDeletion = HostDeletionRequest(id: id, name: name)
+    }
+
+    func cancelDeletion() {
+        pendingDeletion = nil
+    }
+
+    /// 使用者確認後刪掉對話框顯示的那台。帶著 `request`:按下時系統先收起對話框，`pendingDeletion` 已被清掉。
+    func confirmDeletion(of request: HostDeletionRequest, _ delete: (UUID) async throws -> Void) async throws {
+        pendingDeletion = nil
+        try await delete(request.id)
+    }
+}
+
+/// 等使用者確認的刪除主機。
+struct HostDeletionRequest: Equatable {
+    var id: UUID
+    var name: String
+}
