@@ -505,7 +505,7 @@ extension HostServiceProtocol.ServerMessage {
              .youShouldKnowRestoreResult, .youShouldKnowDismissResult, .youShouldKnowLearnMoreResult,
              .agentIntegrationStatusResult, .agentIntegrationInstallResult, .agentIntegrationRestoreResult, .agentsInstalledResult, .modelCatalogReadResult,
              .themeReferenceStatusResult, .themeReferenceInstallResult, .themeReferenceRemoveResult,
-             .codexLauncherStatusResult, .codexLauncherInstallResult, .codexLauncherRemoveResult,
+             .codexLauncherStatusResult, .codexLauncherInstallResult, .codexLauncherRemoveResult, .authorizedKeyRestoreResult,
              .requestAccepted,
              // 不屬於任何串流的推送：`deliver` 交給 `queue.changed` 的觀察者(Send When Done,#305)。
              .queueChanged: nil
@@ -619,6 +619,7 @@ extension HostServiceProtocol.ServerMessage {
         case .codexLauncherStatusResult(let message): message.requestId
         case .codexLauncherInstallResult(let message): message.requestId
         case .codexLauncherRemoveResult(let message): message.requestId
+        case .authorizedKeyRestoreResult(let message): message.requestId
         // `queue.changed` 是這條連線的廣播，不對應請求也不屬於串流;Agent 請求的推送屬於串流、沒有請求。
         case .transcriptUpdate, .conversationUpdate, .subscribedEvent, .eventsEnded, .paneTerminalFrame, .paneTerminalClosed, .queueChanged,
              .agentRequestOpened, .agentRequestClosed: nil
