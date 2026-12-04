@@ -43,13 +43,14 @@ struct HostMenuUsageTests {
         #expect(try SourceScan.file("SettingsTab.swift").contains("PushDevicesView("), "通知裝置頁由設定的目的地建立(#852)")
     }
 
-    @Test("主機首頁的通知與主機同步:沒登入時是「需要登入帳號」並開帳號頁")
+    @Test("主機首頁的通知:沒登入時是「需要登入帳號」並開帳號頁(主機同步已搬到帳號頁,#853)")
     func homeShowsSignInPrompt() throws {
         let sections = try SourceScan.file("HostHomeSections.swift")
         #expect(sections.contains("HostAccountRequirement.needsSignIn(.notifications"))
-        #expect(sections.contains("HostAccountRequirement.needsSignIn(.hostSync"))
+        #expect(!sections.contains("HostAccountRequirement.needsSignIn(.hostSync"))
+        #expect(!sections.contains("HostSyncHomeSection"))
         #expect(sections.contains(#""hosts.notifications.signIn""#))
-        #expect(sections.contains(#""hosts.sync.signIn""#))
+        #expect(!sections.contains(#""hosts.sync.signIn""#))
     }
 
     @Test("主機首頁沒有往第 3 階推的連結:只推進 SettingsRoute 或單層的用量擷取頁")

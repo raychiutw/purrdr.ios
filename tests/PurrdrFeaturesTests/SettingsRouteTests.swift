@@ -38,6 +38,13 @@ struct SettingsRouteTests {
             "hostName": .hostName(id),
             "appearance": .appearance(id),
             "advanced": .advanced(id),
+            "generalNotifications": .generalNotifications,
+            "generalAppearance": .generalAppearance,
+            "chatAndInput": .chatAndInput,
+            "appLock": .appLock,
+            "demoMode": .demoMode,
+            "support": .support,
+            "about": .about,
         ]
     }
 
@@ -100,6 +107,13 @@ struct SettingsRouteTests {
             (.hostName(Self.hostID), "Name"),
             (.appearance(Self.hostID), "Appearance"),
             (.advanced(Self.hostID), "Advanced"),
+            (.generalNotifications, "Notifications"),
+            (.generalAppearance, "Appearance"),
+            (.chatAndInput, "Chat and Input"),
+            (.appLock, "App Lock"),
+            (.demoMode, "Demo Mode"),
+            (.support, "Support"),
+            (.about, "About"),
         ]
         for (route, text) in expected {
             #expect(route.title == .text(text))
@@ -140,6 +154,15 @@ struct SettingsRouteTests {
         }
         for route in [SettingsRoute.allUsage, .addHost, .importGuide(Self.importURL), .importFailed] {
             #expect(route.parent == nil)
+        }
+    }
+
+    @Test("一般設定各頁直接在設定根頁底下,不帶主機(#853)")
+    func generalRoutesAreRootChildren() {
+        for route in [SettingsRoute.generalNotifications, .generalAppearance, .chatAndInput, .appLock, .demoMode, .support, .about] {
+            #expect(route.parent == nil)
+            #expect(route.hostID == nil)
+            #expect(route.hostSelection == nil)
         }
     }
 

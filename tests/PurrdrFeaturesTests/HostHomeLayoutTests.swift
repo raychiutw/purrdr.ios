@@ -20,8 +20,8 @@ struct HostHomeLayoutTests {
     @Test("已連線的 SSH 主機:區塊由常用到低頻,移除主機在最底")
     func sshHostOrder() {
         #expect(
-            HostHomeLayout.sections(for: Self.overview(), hasSync: true)
-                == [.status, .usage, .notifications, .agents, .tools, .host, .sync, .remove])
+            HostHomeLayout.sections(for: Self.overview())
+                == [.status, .usage, .notifications, .agents, .tools, .host, .remove])
     }
 
     @Test("已配對的 HTTPS 主機多一個主機服務區,在工具與主機之間;沒有登入 Shell")
@@ -59,13 +59,18 @@ struct HostHomeLayoutTests {
         #expect(HostHomeLayout.sections(for: demo) == [.status, .usage, .tools])
     }
 
-    @Test("通知與主機同步:只有明確沒登入才要求登入帳號(讀取中、已登入都不要求)")
+    @Test("通知:只有明確沒登入才要求登入帳號(讀取中、已登入都不要求);主機同步已搬到帳號頁(#853)")
     func accountRequirement() {
-        for feature in [HostAccountFeature.notifications, .hostSync] {
-            #expect(HostAccountRequirement.needsSignIn(feature, phase: .signedOut))
-            #expect(!HostAccountRequirement.needsSignIn(feature, phase: .unknown))
-            #expect(!HostAccountRequirement.needsSignIn(feature, phase: .signedIn(Self.member)))
-        }
+        #expect(HostAccountRequirement.needsSignIn(.notifications, phase: .signedOut))
+        #expect(!HostAccountRequirement.needsSignIn(.notifications, phase: .unknown))
+        #expect(!HostAccountRequirement.needsSignIn(.notifications, phase: .signedIn(Self.member)))
+    }
+
+    @Test("主機頁的區塊不再有主機同步(#853)")
+    func hostHomeHasNoSyncSection() throws {
+        let layout = try SourceScan.file("HostHomeLayout.swift")
+        #expect(!layout.contains("hasSync"))
+        #expect(!layout.contains("case status, usage, notifications, agents, tools, hostService, host, sync, remove"))
     }
 
     static let member = Member(id: "m1", identities: [])
