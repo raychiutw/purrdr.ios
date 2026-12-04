@@ -15,7 +15,7 @@ struct AccountCardStateTests {
         let card = AccountCardState(phase: .signedIn(Self.member(email: "ray@example.com")), isWorking: false, hasPlus: true)
 
         #expect(card == .signedIn(name: "ray@example.com", hasPlus: true))
-        #expect(card.title == .text("ray@example.com"))
+        #expect(card.title == .name("ray@example.com"))
         #expect(card.subtitle == .plusActive)
     }
 
@@ -30,7 +30,7 @@ struct AccountCardStateTests {
     func signedInWithoutEmail() {
         let card = AccountCardState(phase: .signedIn(Self.member(email: nil)), isWorking: false, hasPlus: false)
 
-        #expect(card.title == .key("Purrdr Member"))
+        #expect(card.title == .purrdrMember)
     }
 
     @Test("沒登入:「登入或加入會員」")
@@ -38,7 +38,7 @@ struct AccountCardStateTests {
         let card = AccountCardState(phase: .signedOut, isWorking: false, hasPlus: false)
 
         #expect(card == .signedOut)
-        #expect(card.title == .key("Sign In or Join"))
+        #expect(card.title == .signInOrJoin)
         #expect(card.subtitle == nil)
     }
 

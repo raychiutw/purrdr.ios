@@ -3,60 +3,10 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 
-/// 帳號 sheet(#246;聊天列表右上角的帳號鈕開啟):頭像與名稱、「設定 Purrdr Plus」步驟卡、登入方式、登出、刪除會員。
+/// 帳號頁的內容(#246、#852):設定 tab 堆疊裡的一頁,沒有自己的 NavigationStack 與關閉鈕。
 ///
+/// 已登入是帳號頁(`AccountView`),沒登入是登入／加入的選擇頁;登入、加入的各頁由設定的堆疊推入(`SettingsRoute.accountEntry`)。
 /// 聊天與終端機不需要會員或訂閱，這個畫面不會擋在任何功能前面。
-public struct MemberView: View {
-    @Bindable var model: MemberModel
-    /// `nil` 時不顯示步驟卡與 Purrdr Plus。
-    let plus: SubscriptionModel?
-    /// 每台主機的推播開關(步驟三與「通知」區塊)。
-    let pushes: [HostPush]
-    /// 會員名下收通知的裝置(「通知裝置」區塊)。
-    let pushDevices: PushDevicesModel?
-    /// 主機同步(步驟四)。
-    /// 還沒配對的 HTTPS 主機在通知列開配對(#295;與主機頁同一個編輯器)。
-    let hosts: HostsModel?
-    /// 設定(#503):外觀、App 鎖等併在第一層;`nil` 時不顯示。
-    let settings: AccountSettings?
-    /// 沒登入時的流程(#408):選擇、登入、加入。
-    @State private var entry = AccountEntryFlow()
-    @Environment(\.dismiss) private var dismiss
-
-    init(
-        model: MemberModel, plus: SubscriptionModel? = nil, pushes: [HostPush] = [], pushDevices: PushDevicesModel? = nil,
-        hosts: HostsModel? = nil, settings: AccountSettings? = nil
-    ) {
-        self.settings = settings
-        self.model = model
-        self.plus = plus
-        self.pushes = pushes
-        self.pushDevices = pushDevices
-        self.hosts = hosts
-    }
-
-    public var body: some View {
-        AccountEntryStack(
-            model: model, entry: $entry, plus: plus,
-            onClose: { dismiss() }
-        ) {
-            MemberContent(
-                model: model, plus: plus, pushes: pushes, pushDevices: pushDevices, hosts: hosts,
-                settings: settings, entry: $entry
-            )
-            // 滿版 modal(#623):根頁左上一律是 X;沒登入的選擇頁沿用既有識別碼。
-            .toolbar {
-                if entry.shownScreen(phase: model.phase, hasPlus: plus != nil) != nil {
-                    SheetCloseToolbar(identifier: "member.signIn.cancel")
-                } else {
-                    SheetCloseToolbar(identifier: "member.close")
-                }
-            }
-        }
-    }
-}
-
-/// 帳號頁的內容(不含 NavigationStack 與「完成」)。
 public struct MemberContent: View {
     @Bindable var model: MemberModel
     let plus: SubscriptionModel?
@@ -64,11 +14,15 @@ public struct MemberContent: View {
     let pushDevices: PushDevicesModel?
     let hosts: HostsModel?
     let settings: AccountSettings?
+    /// Purrdr Plus 頁開著:提示由那一頁自己顯示,帳號頁不重複。
+    let isPlusOpen: Bool
+    let openPlus: () -> Void
     @Binding var entry: AccountEntryFlow
 
     init(
         model: MemberModel, plus: SubscriptionModel? = nil, pushes: [HostPush] = [], pushDevices: PushDevicesModel? = nil,
-        hosts: HostsModel? = nil, settings: AccountSettings? = nil, entry: Binding<AccountEntryFlow>
+        hosts: HostsModel? = nil, settings: AccountSettings? = nil, isPlusOpen: Bool = false, openPlus: @escaping () -> Void = {},
+        entry: Binding<AccountEntryFlow>
     ) {
         self.settings = settings
         self.model = model
@@ -76,6 +30,8 @@ public struct MemberContent: View {
         self.pushes = pushes
         self.pushDevices = pushDevices
         self.hosts = hosts
+        self.isPlusOpen = isPlusOpen
+        self.openPlus = openPlus
         self._entry = entry
     }
 
@@ -103,7 +59,7 @@ public struct MemberContent: View {
     private var content: some View {
         if entry.shownScreen(phase: model.phase, hasPlus: plus != nil) != nil {
             // 沒登入先選「登入」或「加入會員」(#408);登入、加入與加入的各步驟都是推入的頁(#623)。
-            ChoosePage(settings: settings)
+            ChoosePage(settings: settings, value: { SettingsRoute.accountEntry($0) })
         } else if model.phase == .unknown {
             if model.isWorking {
                 // 後台還沒回應、沒有上次的會員資料:帳號頁骨架(#496)。
@@ -126,7 +82,9 @@ public struct MemberContent: View {
                 .appGroupedList()
             }
         } else {
-            AccountView(model: model, plus: plus, pushes: pushes, pushDevices: pushDevices, hosts: hosts, settings: settings)
+            AccountView(
+                model: model, plus: plus, pushes: pushes, pushDevices: pushDevices, hosts: hosts, settings: settings,
+                isPlusOpen: isPlusOpen, openPlus: openPlus)
         }
     }
 
@@ -146,7 +104,7 @@ struct SignInSheet: View {
         AccountEntryStack(
             model: model, entry: $entry, plus: nil, onClose: { dismiss() }
         ) {
-            ChoosePage(settings: nil)
+            ChoosePage(settings: nil, value: { $0 })
                 .navigationTitle("Account")
                 #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
@@ -292,6 +250,8 @@ struct AccountView: View {
     let pushDevices: PushDevicesModel?
     let hosts: HostsModel?
     let settings: AccountSettings?
+    let isPlusOpen: Bool
+    let openPlus: () -> Void
     @State private var confirmingDeletion = false
     @State private var confirmingSignOut = false
     /// 刪除會員前先處理訂閱的頁面(#412):有仍會扣款的訂閱才出現。
@@ -299,7 +259,6 @@ struct AccountView: View {
     @State private var showingDeletionSubscription = false
     /// 在訂閱說明頁選了「繼續刪除會員」:等頁面退回帳號頁後才跳確認(同時退頁與跳 alert 會被 SwiftUI 吞掉)。
     @State private var continuedDeletion = false
-    @State private var showingPlus = false
     @State private var managingSubscription = false
 
     private var signedInMember: Member? {
@@ -308,22 +267,6 @@ struct AccountView: View {
     }
 
     private var notifyingHostNames: [String] { pushes.notifyingHostNames }
-
-    private var account: AccountState {
-        AccountState(authentication: signedInMember != nil ? .signedIn : .signedOut, plus: plus?.plusStatus ?? .none)
-    }
-
-    private var plusFeatures: PlusFeatureLinks {
-        PlusFeatureLinks(
-            status: PlusFeatureStatus(
-                notifyingHostCount: notifyingHostNames.count,
-                deviceCount: pushDevices.flatMap { $0.hasLoaded ? $0.devices.count : nil }),
-            destination: { feature in
-                AnyView(PlusFeatureDestination(
-                    feature: feature, pushDevices: pushDevices,
-                    canRename: account.hasPlus))
-            })
-    }
 
     var body: some View {
         list
@@ -335,7 +278,7 @@ struct AccountView: View {
                 AccountHeader(member: signedInMember)
             }
 
-            if let plus, !showingPlus {
+            if let plus, !isPlusOpen {
                 SubscriptionNoticeSection(plus: plus)
             }
 
@@ -367,9 +310,7 @@ struct AccountView: View {
             if signedInMember != nil, let pushDevices {
                 // 訂閱到期也顯示：仍可遠端關閉遺失的裝置。
                 Section {
-                    NavigationLink {
-                        PushDevicesView(model: pushDevices, canRename: account.hasPlus)
-                    } label: {
+                    NavigationLink(value: SettingsRoute.pushDevices) {
                         LabeledContent("Notification Devices") {
                             if pushDevices.hasLoaded { Text("\(pushDevices.devices.count) devices") }
                         }
@@ -385,17 +326,13 @@ struct AccountView: View {
 
             if let member = signedInMember {
                 Section {
-                    NavigationLink {
-                        SignInMethodsView(model: model, member: member)
-                    } label: {
+                    NavigationLink(value: SettingsRoute.signInMethods) {
                         LabeledContent("Sign-In Methods") {
                             Text(verbatim: member.identities.map(\.method.shortName).formatted(.list(type: .and)))
                         }
                     }
                     .accessibilityIdentifier("member.signInMethods")
-                    NavigationLink {
-                        SignInDevicesView(model: model.signInDevices)
-                    } label: {
+                    NavigationLink(value: SettingsRoute.signInDevices) {
                         LabeledContent("Signed-In Devices") {
                             if let count = model.signInDevices.devices?.count {
                                 Text("\(count) devices")
@@ -429,16 +366,6 @@ struct AccountView: View {
         .appGroupedList()
         .accessibilityIdentifier("sheet.account")
         .disabled(model.isWorking)
-        .navigationDestination(isPresented: $showingPlus) {
-            if let plus {
-                PlusView(model: plus, member: model, features: plusFeatures)
-            }
-        }
-        .onChange(of: account.hasPlus) { previous, current in
-            // 只有從這裡進付費牆開通才收起付費牆回帳號頁;開帳號頁時讀回訂閱不算剛開通。
-            guard showingPlus, !previous, current else { return }
-            showingPlus = false
-        }
         .task(id: signedInMember?.id) {
             await plus?.refresh()
             await model.signInDevices.load()
@@ -493,10 +420,10 @@ struct AccountView: View {
         }
     }
 
-    /// 付費牆(PlusView)開著時它自己顯示提示,帳號頁不重複顯示。
+    /// Purrdr Plus 頁開著時它自己顯示提示,帳號頁不重複顯示。
     private var subscriptionNoticePresented: Binding<Bool> {
         Binding(
-            get: { (plus?.notice.map { !$0.isInformational } ?? false) && !showingPlus },
+            get: { (plus?.notice.map { !$0.isInformational } ?? false) && !isPlusOpen },
             set: { if !$0 { plus?.notice = nil } })
     }
 
@@ -516,7 +443,7 @@ struct AccountView: View {
 
     private func perform(_ button: PlusCard.Button, plus: SubscriptionModel) {
         switch button {
-        case .activatePlus, .renew: showingPlus = true
+        case .activatePlus, .renew: openPlus()
         case .restorePurchases: Task { await plus.restore() }
         case .transferSubscription: Task { await plus.transferSubscription() }
         case .updatePaymentMethod: managingSubscription = true

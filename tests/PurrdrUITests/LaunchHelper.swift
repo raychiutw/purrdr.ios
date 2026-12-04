@@ -190,7 +190,7 @@ extension XCUIApplication {
         if !button.isSelected { button.tap() }
     }
 
-    /// 設定(#503:併在帳號與設定 sheet 的第一層):點帳號鈕開 sheet。沒登入時第一層是「登入或加入」選擇頁(`account.signedOut`),
+    /// 設定(#503、#852:App 設定在設定 tab 的帳號頁裡):點設定根頁的帳號卡推入帳號頁。沒登入時是「登入或加入」選擇頁(`account.signedOut`),
     /// 登入後是帳號頁(`sheet.account`);兩種都帶著設定的段落。
     @MainActor
     func openSettingsSheet(file: StaticString = #filePath, line: UInt = #line) {
@@ -198,17 +198,12 @@ extension XCUIApplication {
         waitForAccountSheet(file: file, line: line)
     }
 
-    /// 等帳號與設定 sheet 出現(`sheet.account` 或沒登入的 `account.signedOut`)。
+    /// 等帳號頁出現(`sheet.account` 或沒登入的 `account.signedOut`)。
     @MainActor
     func waitForAccountSheet(timeout: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(
             UITestWait.until(timeout: timeout) { self.element("sheet.account").exists || self.element("account.signedOut").exists },
             "沒有開出帳號與設定", file: file, line: line)
-        // 帳號與設定是滿版 cover(#623):蓋住底下頁面,頂列的帳號鈕點不到。
-        // (XCUITest 的 accessibility tree 仍列出被蓋住的內容,所以不能驗「不存在」;VoiceOver 由 modal 呈現與 `.isModal` 隔開。)
-        XCTAssertTrue(
-            UITestWait.until(timeout: 5) { !self.buttons["toolbar.account"].firstMatch.isHittable },
-            "滿版帳號頁開著時,底下頁面的帳號鈕仍點得到", file: file, line: line)
     }
 
     /// modal 的關閉鈕在左上、確認 ✓ 在右上(#613):以按鈕中心相對視窗中線判斷。
@@ -225,29 +220,28 @@ extension XCUIApplication {
         }
     }
 
-    /// 硬體鍵盤 Option-Command-, 開帳號與設定(App Settings…)。
+    /// 硬體鍵盤 Option-Command-, 切到設定 tab(App Settings…,#852),再點帳號卡開帳號頁(App 設定在帳號頁裡)。
     /// 不是 Command-,:那是 iPadOS 選單列系統自動產生、不能取代的「Settings…」(開 iOS 設定 app 裡這個 app 的頁面),
     /// app 有設定頁後(同一輪測試第二次啟動起)系統會接走它——實測前景變成系統「設定」app(HIG〈The menu bar〉:
     /// Reserve the YourAppName > Settings menu item for opening your app's page in iPadOS Settings)。
     @MainActor
     func openAccountWithShortcut(file: StaticString = #filePath, line: UInt = #line) {
         typeKey(",", modifierFlags: [.command, .option])
+        XCTAssertTrue(buttons["settings.accountCard"].firstMatch.waitUntilExists(timeout: 10), "快捷鍵沒有切到設定 tab", file: file, line: line)
+        buttons["settings.accountCard"].firstMatch.tap()
         waitForAccountSheet(file: file, line: line)
         XCTAssertNotEqual(
             XCUIApplication(bundleIdentifier: "com.apple.Preferences").state, .runningForeground,
             "快捷鍵開成了系統設定 app", file: file, line: line)
     }
 
-    /// 以左上角「X」關閉帳號與設定 sheet(#503、#613)並等它消失。
+    /// 從帳號頁(或它的子頁)一層層返回到設定根頁(#852:帳號頁是設定 tab 堆疊裡的一頁,沒有 X)並等它消失。
     @MainActor
     func closeAccountSheet(file: StaticString = #filePath, line: UInt = #line) {
-        let close = buttons["member.close"].exists ? buttons["member.close"] : buttons["member.signIn.cancel"]
-        XCTAssertTrue(close.waitUntilExists(timeout: 5), "帳號與設定沒有左上角 X", file: file, line: line)
-        XCTAssertLessThan(close.frame.midX, windows.firstMatch.frame.midX, "帳號與設定的 X 不在左上", file: file, line: line)
-        close.tap()
+        openSettingsTab(file: file, line: line)
         XCTAssertTrue(
             UITestWait.until(timeout: 5) { !self.element("sheet.account").exists && !self.element("account.signedOut").exists },
-            "按 X 後帳號與設定沒有關閉", file: file, line: line)
+            "返回後帳號頁沒有離開", file: file, line: line)
     }
 
     /// 設定 tab 的根頁(主機清單;右上的新增主機鈕只在根頁):已經推進子頁時先一層層返回。
@@ -323,10 +317,13 @@ extension XCUIApplication {
         item.tap()
     }
 
-    /// 開帳號頁:點右上角的帳號鈕(每個 tab 都有;AX 字級時系統把它收進工具列的溢出選單,#268)。
+    /// 開帳號頁:切到設定 tab 的根頁,點帳號卡(#852;沒有頭像鈕)。
     @MainActor
     func openAccount(file: StaticString = #filePath, line: UInt = #line) {
-        tapToolbarItem("toolbar.account", overflowLabel: "Account", file: file, line: line)
+        openSettingsTab(file: file, line: line)
+        let card = buttons["settings.accountCard"].firstMatch
+        XCTAssertTrue(card.waitUntilExists(timeout: 10), "設定根頁沒有帳號卡", file: file, line: line)
+        card.tap()
     }
 
     /// 收起對話的「⋯」選單:點導覽列中央(標題區,#515 起不是按鈕;點視窗中段會落在對話內容上,可能點到訊息裡的連結或卡片)。

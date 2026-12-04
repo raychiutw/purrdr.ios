@@ -208,6 +208,7 @@ final class AccessibilityAuditUITests: XCTestCase {
             let app = XCUIApplication.uiTesting(contentSize: size)
             app.launch()
             app.open(URL(string: "purrdr://settings")!)
+            app.openAccount()
             app.waitForAccountSheet()
             try audit(app, "設定", contentSize: size)
             app.terminate()

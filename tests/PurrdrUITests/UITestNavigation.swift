@@ -292,7 +292,7 @@ extension XCUIApplication {
         XCTAssertTrue(conversationBar.waitUntilExistsAndSettled(timeout: 15), "測試連結沒有開出聊天畫面", file: file, line: line)
     }
 
-    /// 開帳號 sheet(點右上角帳號鈕;AX 字級在溢出選單裡)並等 `sheet.account` 出現。
+    /// 開帳號頁(設定 tab 根頁的帳號卡,#852)並等 `sheet.account` 出現。
     @MainActor
     func openAccountSheet(file: StaticString = #filePath, line: UInt = #line) {
         openAccount(file: file, line: line)

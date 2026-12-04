@@ -7,21 +7,19 @@ import SwiftUI
 /// 流量 tab 的入口:進頁面時才建立 model。
 struct DataUsageScreen: View {
     @State private var model: DataUsageModel
-    let account: AnyView
 
-    init(make: () -> DataUsageModel, account: AnyView) {
+    init(make: () -> DataUsageModel) {
         _model = State(wrappedValue: make())
-        self.account = account
     }
 
     var body: some View {
-        DataUsageView(model: model, account: account)
+        DataUsageView(model: model)
     }
 }
 
 /// 流量頁(#354、spec #337、#500、DESIGN.md「數據用量」)。
 ///
-/// 共用頂列:大標題「流量」,右側單顆電腦圖示圓鈕(篩選主機,預設所有主機,篩選時右上角有小圓點)與頭像,沒有「＋」;
+/// 共用頂列:大標題「流量」,右側單顆電腦圖示圓鈕(篩選主機,預設所有主機,篩選時右上角有小圓點),沒有「＋」;
 /// 往下滑大標題收成置中小標題。整頁是系統 List,由上到下:兩個卡片底色摘要方塊、期間與分類(系統 bordered 膠囊)、30 天長條圖、各主機的用量、重設統計與說明。
 public struct DataUsageView: View {
     @Bindable var model: DataUsageModel
@@ -29,12 +27,8 @@ public struct DataUsageView: View {
     @State private var optionsSheet: OptionsSheet?
     @State private var confirmsReset = false
     @State private var selectedDate: Date?
-    /// 流量 tab 最右上角的帳號鈕(#390)。
-    private let account: AnyView
-
-    init(model: DataUsageModel, account: AnyView) {
+    init(model: DataUsageModel) {
         self.model = model
-        self.account = account
     }
 
     enum OptionsSheet: String, Identifiable {
@@ -96,7 +90,7 @@ public struct DataUsageView: View {
             hostScope: TopBarHostScope(filteredHostName: model.hosts.first { $0.id == model.host }?.name),
             hostMenu: AnyView(DataUsageHostMenu(model: model)),
             hostIdentifier: "dataUsage.host",
-            plus: nil, account: account)
+            plus: nil)
     }
 
     // MARK: - 摘要

@@ -152,8 +152,8 @@ final class SpacesUITests: XCTestCase {
             _ = UITestWait.until(timeout: 10) { app.state != .runningForeground || !first.existsWithoutIdle }
             XCTAssertEqual(app.state, .runningForeground, "關掉需要你的 Tab 後 app 閃退了")
             XCTAssertFalse(first.existsWithoutIdle, "關閉後 Tab 還在")
-            // 列表更新後 app 還要能回應(閃退時取不到畫面);頂列的帳號鈕在才算活著。
-            XCTAssertTrue(app.element("toolbar.account").waitUntilExists(timeout: 5), "關掉 Tab 後畫面沒有回應")
+            // 列表更新後 app 還要能回應(閃退時取不到畫面);頂列的新增聊天在才算活著。
+            XCTAssertTrue(app.element("toolbar.newChat").waitUntilExists(timeout: 5), "關掉 Tab 後畫面沒有回應")
             XCTAssertEqual(app.state, .runningForeground, "關掉需要你的 Tab 後 app 閃退了")
         }
 

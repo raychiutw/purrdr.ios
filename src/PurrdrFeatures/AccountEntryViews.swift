@@ -10,7 +10,7 @@ extension EnvironmentValues {
 // MARK: - 選擇、登入、註冊(加入的第 1 步)
 
 /// 沒登入時帳號頁的導覽(#408、#623):根是選擇頁,登入、加入與加入的各步驟都往右推入(`NavigationStack` 的 destination),
-/// 左上是系統返回「<」。帳號 sheet 與付費牆的「登入以訂閱」共用。
+/// 左上是系統返回「<」。付費牆的「登入以訂閱」用它(自己的 sheet 堆疊);設定 tab 的帳號頁在設定的堆疊裡,見 `AccountEntryPage`。
 ///
 /// 頁面堆疊由 `AccountEntryFlow` 推導(`path`):流程往前走(登入結果、略過、前進)就推入,
 /// 系統返回(點「<」或左緣滑回)再經 `apply(path:)` 回寫成流程狀態,所以流程狀態永遠是唯一的來源。
@@ -32,29 +32,7 @@ struct AccountEntryStack<Root: View>: View {
                 }
         }
         // 對話框掛在最外層(NavigationStack 之外):掛在根頁上,推入登入頁後根頁不在畫面上,對話框不會出現。
-        // 登入頁查無這個帳號的會員:擋下並問要不要加入,確認才進加入流程(#434)。
-        .alert("No Member Found", isPresented: Binding(get: { model.memberNotFound }, set: { if !$0 { model.dismissMemberNotFound() } })) {
-            Button("Join") { entry.switchToJoin() }
-                .accessibilityIdentifier("member.notFound.join")
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("We couldn’t find a member for this account. Do you want to join?")
-        }
-        .alert(model.notice?.title ?? "", isPresented: noticePresented, presenting: model.notice) { notice in
-            if notice == .deleted {
-                Link("Manage Subscriptions", destination: URL(string: "https://apps.apple.com/account/subscriptions")!)
-            }
-            if notice == .signOutBackendUnreachable {
-                Button("Sign Out Anyway", role: .destructive) { Task { await model.signOut(force: true) } }
-                    .accessibilityIdentifier("member.signOutAnyway")
-                Button("Cancel", role: .cancel) {}
-            } else {
-                Button("OK", role: .cancel) {}
-            }
-        } message: { notice in
-            Text(notice.message)
-        }
-        .reportsErrorDisplay(model.notice?.displayedError, area: "AccountEntry")
+        .accountEntryAlerts(model: model, entry: $entry)
         // 流程 → 堆疊:登入結果、前進、略過。
         .onChange(of: shownPath) { _, path in
             if pages != path { pages = path }
@@ -67,16 +45,25 @@ struct AccountEntryStack<Root: View>: View {
         }
     }
 
-    private var noticePresented: Binding<Bool> {
-        Binding(get: { model.notice != nil }, set: { if !$0 { model.notice = nil } })
-    }
-
     private var shownPath: [AccountEntryFlow.Page] {
         entry.shownScreen(phase: model.phase, hasPlus: plus != nil) == nil ? [] : entry.path
     }
 
-    @ViewBuilder
     private func destination(_ page: AccountEntryFlow.Page) -> some View {
+        AccountEntryPage(model: model, entry: $entry, plus: plus, page: page, onClose: onClose)
+    }
+}
+
+/// 沒登入流程推入的一頁(登入、加入、加入的各步驟):付費牆的登入 sheet 與設定 tab 的帳號頁共用。
+struct AccountEntryPage: View {
+    let model: MemberModel
+    @Binding var entry: AccountEntryFlow
+    let plus: SubscriptionModel?
+    let page: AccountEntryFlow.Page
+    /// 第 2 步起左上的 X:離開整個流程。
+    let onClose: () -> Void
+
+    var body: some View {
         switch page {
         case .signIn:
             AccountAuthPage(model: model, entry: $entry, copy: .signIn)
@@ -101,6 +88,50 @@ struct AccountEntryStack<Root: View>: View {
     }
 }
 
+extension View {
+    /// 沒登入流程的對話框(查無會員要不要加入、帳號通知):要掛在 NavigationStack 之外或外層,
+    /// 掛在會被推入頁蓋住的根頁上,推入登入頁後就不會出現。
+    func accountEntryAlerts(model: MemberModel, entry: Binding<AccountEntryFlow>) -> some View {
+        modifier(AccountEntryAlerts(model: model, entry: entry))
+    }
+}
+
+private struct AccountEntryAlerts: ViewModifier {
+    let model: MemberModel
+    @Binding var entry: AccountEntryFlow
+
+    private var noticePresented: Binding<Bool> {
+        Binding(get: { model.notice != nil }, set: { if !$0 { model.notice = nil } })
+    }
+
+    func body(content: Content) -> some View {
+        content
+            // 登入頁查無這個帳號的會員:擋下並問要不要加入,確認才進加入流程(#434)。
+            .alert("No Member Found", isPresented: Binding(get: { model.memberNotFound }, set: { if !$0 { model.dismissMemberNotFound() } })) {
+                Button("Join") { entry.switchToJoin() }
+                    .accessibilityIdentifier("member.notFound.join")
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("We couldn’t find a member for this account. Do you want to join?")
+            }
+            .alert(model.notice?.title ?? "", isPresented: noticePresented, presenting: model.notice) { notice in
+                if notice == .deleted {
+                    Link("Manage Subscriptions", destination: URL(string: "https://apps.apple.com/account/subscriptions")!)
+                }
+                if notice == .signOutBackendUnreachable {
+                    Button("Sign Out Anyway", role: .destructive) { Task { await model.signOut(force: true) } }
+                        .accessibilityIdentifier("member.signOutAnyway")
+                    Button("Cancel", role: .cancel) {}
+                } else {
+                    Button("OK", role: .cancel) {}
+                }
+            } message: { notice in
+                Text(notice.message)
+            }
+            .reportsErrorDisplay(model.notice?.displayedError, area: "AccountEntry")
+    }
+}
+
 private extension View {
     func entryPageChrome(title: LocalizedStringKey, entry: AccountEntryFlow, page: AccountEntryFlow.Page, onClose: @escaping () -> Void) -> some View {
         navigationTitle(title)
@@ -112,8 +143,10 @@ private extension View {
 }
 
 /// 選擇頁:Purrdr 圖示、說明與「登入」「加入會員」兩列。
-struct ChoosePage: View {
+/// 兩列推入的值由 `value` 決定:付費牆的登入 sheet 直接推流程頁,設定 tab 推 `SettingsRoute.accountEntry`(#852)。
+struct ChoosePage<Value: Hashable>: View {
     let settings: AccountSettings?
+    let value: (AccountEntryFlow.Page) -> Value
 
     var body: some View {
         List {
@@ -138,8 +171,8 @@ struct ChoosePage: View {
                 .listRowBackground(Color.clear)
             }
             Section {
-                ChoiceRow(title: "Sign In", detail: "Already a member", identifier: "account.entry.signIn", page: .signIn)
-                ChoiceRow(title: "Join as a Member", detail: "First time here. We’ll set up Plus with you.", identifier: "account.entry.join", page: .join)
+                ChoiceRow(title: "Sign In", detail: "Already a member", identifier: "account.entry.signIn", value: value(.signIn))
+                ChoiceRow(title: "Join as a Member", detail: "First time here. We’ll set up Plus with you.", identifier: "account.entry.join", value: value(.join))
             } footer: {
                 Text("Chat, terminal, and host management don’t need a member account.")
                     .frame(maxWidth: .infinity)
@@ -154,14 +187,14 @@ struct ChoosePage: View {
 }
 
 /// 往右推入下一頁的列:列尾的 `>` 由系統的 `NavigationLink` 給(#623)。
-private struct ChoiceRow: View {
+private struct ChoiceRow<Value: Hashable>: View {
     let title: LocalizedStringKey
     let detail: LocalizedStringKey
     let identifier: String
-    let page: AccountEntryFlow.Page
+    let value: Value
 
     var body: some View {
-        NavigationLink(value: page) {
+        NavigationLink(value: value) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).fontWeight(.semibold)
                 Text(detail)

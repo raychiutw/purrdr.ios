@@ -3,10 +3,10 @@ import PurrdrCore
 import PurrdrHTTPS
 import SwiftUI
 
-/// 設定 tab(#851、ADR-0025):根頁依序是主機清單(每台一列,含狀態)與「所有主機用量」;帳號與一般設定在後續票加入。
+/// 設定 tab(#851、#852、ADR-0025):根頁依序是帳號卡、主機清單(每台一列,含狀態)與「所有主機用量」;一般設定在後續票加入。
 ///
-/// 頂列只有大標題「設定」與右上「＋」(新增主機),沒有電腦圖示選單。點主機推入它的詳細頁(第 2 層,標題是主機名稱);
-/// 在設定瀏覽主機不改選取中主機與目前主機。新增主機引導與子頁在同一個 `NavigationStack` 內 push,不疊 sheet。
+/// 頂列只有大標題「設定」與右上「＋」(新增主機),沒有電腦圖示選單與頭像。點帳號卡推入帳號頁、點主機推入它的詳細頁(第 2 層,標題是主機名稱);
+/// 在設定瀏覽主機不改選取中主機與目前主機。新增主機引導、帳號頁與子頁在同一個 `NavigationStack` 內 push,不疊 sheet。
 struct SettingsTab: View {
     let hosts: HostsModel
     let member: MemberModel
@@ -23,9 +23,14 @@ struct SettingsTab: View {
     @Binding var openAllUsage: Bool
     /// 要直接開某台主機的詳細頁(`purrdr://settings/host/<id>`);開啟後清掉。
     @Binding var openHostID: UUID?
-    let openAccount: () -> Void
+    /// 要直接開帳號頁(點了每日上限通知);開啟後清掉。
+    @Binding var openAccountPage: Bool
+    /// 帳號頁裡的 App 設定(外觀、App 鎖、Demo 模式…;一般設定拆分前仍在帳號頁,#853)。
+    let accountSettings: AccountSettings
 
     @State private var flow = SettingsFlow()
+    /// 沒登入流程(選擇、登入、加入)的狀態;離開帳號頁就重設。
+    @State private var entry = AccountEntryFlow()
     @State private var statusCache = HostStatusCache()
     @State private var actionError: DisplayedError?
 
@@ -42,6 +47,13 @@ struct SettingsTab: View {
                 .navigationDestination(for: SettingsRoute.self) { destination($0) }
         }
         .tabBarHidden(for: flow.path)
+        // 帳號的對話框(查無會員、帳號通知)掛在堆疊外層:掛在會被推入頁蓋住的頁面上就不會出現。
+        .accountEntryAlerts(model: member, entry: $entry)
+        .onChange(of: shownEntryPath) { _, pages in flow.showEntryPages(pages) }
+        .onChange(of: flow.entryPagesOnPath) { _, pages in applyEntryPagesFromStack(pages) }
+        .onChange(of: flow.isOnAccount) { _, isOnAccount in if !isOnAccount { entry.reset() } }
+        .onChange(of: isEntryFinished) { _, finished in if finished { flow.signInFinished() } }
+        .onChange(of: hasPlus) { previous, current in if !previous, current { flow.plusActivated() } }
         .onAppear(perform: openPendingImport)
         .onChange(of: importURL) { openPendingImport() }
         .onAppear(perform: openPendingEditor)
@@ -52,6 +64,49 @@ struct SettingsTab: View {
         .onChange(of: openAllUsage) { openPendingAllUsage() }
         .onAppear(perform: openPendingHost)
         .onChange(of: openHostID) { openPendingHost() }
+        .onAppear(perform: openPendingAccount)
+        .onChange(of: openAccountPage) { openPendingAccount() }
+    }
+
+    // MARK: - 帳號
+
+    private var hasPlus: Bool {
+        AccountState(authentication: member.phase.isSignedIn ? .signedIn : .signedOut, plus: plus?.plusStatus ?? .none).hasPlus
+    }
+
+    /// 流程狀態推導出的沒登入流程頁(流程狀態是唯一的來源,堆疊跟著它)。
+    private var shownEntryPath: [AccountEntryFlow.Page] {
+        entry.shownScreen(phase: member.phase, hasPlus: plus != nil) == nil ? [] : entry.path
+    }
+
+    /// 登入或加入走完(已登入、流程回到帳號頁):要求登入的入口據此退回原頁。
+    private var isEntryFinished: Bool {
+        member.phase.isSignedIn && entry.shownScreen(phase: member.phase, hasPlus: plus != nil) == nil
+    }
+
+    /// 堆疊 → 流程:選擇頁點列推入、系統返回;第 2 步起不能返回的頁被拉回流程狀態。
+    private func applyEntryPagesFromStack(_ pages: [AccountEntryFlow.Page]) {
+        guard pages != shownEntryPath else { return }
+        entry.apply(path: pages)
+        if flow.entryPagesOnPath != shownEntryPath { flow.showEntryPages(shownEntryPath) }
+    }
+
+    /// 帳號頁的 Purrdr Plus 頁:功能列只是說明(通知裝置只有帳號頁一個父路由)。
+    private var plusFeatures: PlusFeatureLinks {
+        PlusFeatureLinks(
+            status: PlusFeatureStatus(
+                notifyingHostCount: hosts.hostPushes.notifyingHostNames.count,
+                deviceCount: hosts.pushDevices.flatMap { $0.hasLoaded ? $0.devices.count : nil }),
+            destination: nil)
+    }
+
+    private var accountPage: some View {
+        MemberContent(
+            model: member, plus: plus, pushes: hosts.hostPushes, pushDevices: hosts.pushDevices, hosts: hosts,
+            settings: accountSettings, isPlusOpen: flow.path.last == .plus, openPlus: { flow.path.append(.plus) }, entry: $entry)
+            .appPageContentWidth()
+            // 通知區塊依主機服務版本判斷 HTTPS 主機能不能開。
+            .task { await hosts.checkHostServiceVersions() }
     }
 
     private var topBarContent: TopBarContent {
@@ -74,7 +129,7 @@ struct SettingsTab: View {
             }
             .accessibilityIdentifier("hosts.noHost")
         } else {
-            SettingsRootView(hosts: hosts, flow: flow, actionError: actionError)
+            SettingsRootView(hosts: hosts, member: member, hasPlus: hasPlus, flow: flow, actionError: actionError)
         }
     }
 
@@ -87,7 +142,7 @@ struct SettingsTab: View {
                 hosts: hosts, overview: overview, statusCache: statusCache, actionError: actionError,
                 member: member, plus: plus, hostSync: hostSync,
                 flow: flow, confirmRemoval: confirmDeletion,
-                openAccount: openAccount,
+                openAccount: { flow.requestSignIn() },
                 openRoute: { flow.path.append($0) })
                 // 換主機就重新建立(用量區與主機服務各自的 model 屬於那台主機)。
                 .id(overview.host)
@@ -163,6 +218,27 @@ struct SettingsTab: View {
                 LoginShellTool(hosts: hosts, host: selection)
             case .allUsage:
                 CrossHostUsageView(model: hosts.screens.crossHostUsage(), display: hosts.usageDisplay)
+            case .account:
+                accountPage
+            case .plus:
+                if let plus {
+                    PlusView(model: plus, member: member, features: plusFeatures)
+                }
+            case .pushDevices:
+                if let pushDevices = hosts.pushDevices {
+                    PushDevicesView(model: pushDevices, canRename: hasPlus)
+                }
+            case .signInMethods:
+                if case .signedIn(let signedInMember) = member.phase {
+                    SignInMethodsView(model: member, member: signedInMember)
+                }
+            case .signInDevices:
+                SignInDevicesView(model: member.signInDevices)
+            case .accountEntry(let page):
+                AccountEntryPage(model: member, entry: $entry, plus: plus, page: page) {
+                    entry.reset()
+                    flow.closeEntry()
+                }
             case .importFailed:
                 ContentUnavailableView(
                     "Can’t Add This Host", systemImage: "qrcode",
@@ -209,6 +285,12 @@ struct SettingsTab: View {
         flow.path = [.allUsage]
     }
 
+    private func openPendingAccount() {
+        guard openAccountPage else { return }
+        openAccountPage = false
+        flow.openAccount()
+    }
+
     private func openPendingEditor() {
         guard let id = editHostID else { return }
         editHostID = nil
@@ -223,9 +305,11 @@ struct SettingsTab: View {
     }
 }
 
-/// 設定根頁:主機清單(每台一列,最後一列「新增主機」)與「所有主機用量」。
+/// 設定根頁:帳號卡、主機清單(每台一列,最後一列「新增主機」)與「所有主機用量」。
 private struct SettingsRootView: View {
     let hosts: HostsModel
+    let member: MemberModel
+    let hasPlus: Bool
     let flow: SettingsFlow
     let actionError: DisplayedError?
 
@@ -234,6 +318,9 @@ private struct SettingsRootView: View {
     var body: some View {
         List {
             Group {
+                Section {
+                    AccountCardRow(member: member, hasPlus: hasPlus)
+                }
                 Section {
                     ForEach(hosts.settingsHostSelections, id: \.self) { selection in
                         if let overview = hosts.overview(for: selection) {
@@ -272,6 +359,61 @@ private struct SettingsRootView: View {
         }
         .appGroupedList()
         .accessibilityIdentifier("settings.root")
+    }
+}
+
+/// 帳號卡(#852):頭像、名稱與一行副標,點了在同一個堆疊推入帳號頁(沒登入是登入／加入頁)。
+private struct AccountCardRow: View {
+    let member: MemberModel
+    let hasPlus: Bool
+
+    private var card: AccountCardState {
+        AccountCardState(phase: member.phase, isWorking: member.isWorking, hasPlus: hasPlus)
+    }
+
+    private var signedInMember: Member? {
+        if case .signedIn(let signedIn) = member.phase { return signedIn }
+        return nil
+    }
+
+    var body: some View {
+        NavigationLink(value: SettingsRoute.account) {
+            HStack(spacing: 12) {
+                AccountAvatar(member: signedInMember)
+                    .font(.title3)
+                    .frame(width: 44, height: 44)
+                VStack(alignment: .leading, spacing: 2) {
+                    title
+                        .fontWeight(.semibold)
+                    subtitle
+                        .font(.footnote)
+                        .foregroundStyle(.secondaryText)
+                }
+            }
+            .accessibilityElement(children: .combine)
+        }
+        .accessibilityIdentifier("settings.accountCard")
+        .task { if member.phase == .unknown { await member.restore() } }
+    }
+
+    @ViewBuilder
+    private var title: some View {
+        switch card.title {
+        case .name(let name): Text(verbatim: name)
+        case .purrdrMember: Text("Purrdr Member")
+        case .signInOrJoin: Text("Sign In or Join")
+        case .account: Text("Account")
+        }
+    }
+
+    @ViewBuilder
+    private var subtitle: some View {
+        switch card.subtitle {
+        case .plusActive: Text("Purrdr Plus · Active")
+        case .member: Text("Member")
+        case .unreachable: Text("Can’t Reach Purrdr")
+        case nil: EmptyView()
+        }
     }
 }
 

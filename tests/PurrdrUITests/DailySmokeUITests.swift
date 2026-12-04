@@ -238,7 +238,7 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertFalse(app.buttons["toolbar.more"].exists, "不該再有「⋯」選單")
             app.openTab(.files)
             XCTAssertTrue(app.buttons["files.upload"].firstMatch.waitUntilExists(timeout: 10), "檔案 tab 沒有上傳")
-            XCTAssertTrue(app.buttons["toolbar.account"].firstMatch.exists, "檔案 tab 沒有帳號鈕")
+            XCTAssertFalse(app.buttons["toolbar.account"].firstMatch.exists, "檔案 tab 不放帳號鈕(#852)")
             XCTAssertFalse(app.buttons["toolbar.newChat"].exists, "檔案 tab 不該有新增聊天")
             // 資料夾是 push(#620):進一層、tab bar 還在、左上「<」回第一層。
             let ledger = app.buttons["files.row.ledger"].firstMatch
@@ -258,17 +258,17 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.overviewRow("hosts.tool.loginShell").exists, "範例主機沒有保留登入 Shell")
             app.openTab(.traffic)
             XCTAssertTrue(app.element("dataUsage.page").waitUntilExists(timeout: 10), "流量 tab 沒有網路流量頁")
-            XCTAssertTrue(app.buttons["toolbar.account"].firstMatch.exists, "流量 tab 沒有帳號鈕")
+            XCTAssertFalse(app.buttons["toolbar.account"].firstMatch.exists, "流量 tab 不放帳號鈕(#852)")
             XCTAssertFalse(app.buttons["hosts.add"].exists, "流量 tab 右上不放動作")
         }
-        step("四個 tab 是聊天、檔案、流量、設定,沒有主機 tab;帳號與設定 sheet 左上 X 關閉(#503、#623、#848)") {
+        step("四個 tab 是聊天、檔案、流量、設定,沒有主機 tab;帳號頁在設定 tab 裡,返回回到設定根頁(#852)") {
             XCTAssertTrue(app.tabBars.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Settings")).firstMatch.exists, "沒有設定 tab")
             XCTAssertFalse(app.tabBars.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Hosts")).firstMatch.exists, "不該再有主機 tab")
             app.openSettingsSheet()
             let used = app.buttons["Used"].firstMatch
             XCTAssertTrue(app.scrollIntoView(used, search: .down) || used.exists, "帳號與設定沒有用量顯示的「已用」(#389)")
             app.closeAccountSheet()
-            XCTAssertTrue(app.buttons["toolbar.account"].firstMatch.exists, "關閉後沒有回到 tab")
+            XCTAssertTrue(app.buttons["settings.accountCard"].firstMatch.exists, "返回後沒有回到設定根頁")
         }
         step("新增聊天") {
             app.openNewChat()
@@ -306,9 +306,8 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.buttons["account.entry.signIn"].exists, "沒有「登入」")
             XCTAssertTrue(app.buttons["account.entry.join"].exists, "沒有「加入會員」")
             XCTAssertFalse(app.buttons["member.signIn.apple"].exists, "選擇前不該先看到 Apple 登入鈕")
-            // 帳號與設定是滿版 modal(#623):蓋住 tab bar,左上 X。
-            XCTAssertFalse(app.tabBars.firstMatch.isHittable, "帳號與設定沒有蓋滿畫面")
-            app.assertModalToolbar(close: "member.signIn.cancel")
+            // 帳號頁在設定 tab 的堆疊裡(#852):保留 tab bar,左上是系統返回。
+            XCTAssertTrue(app.tabBars.firstMatch.isHittable, "帳號頁在設定 tab 裡,tab bar 應該還在")
         }
         step("列尾 > 推入登入頁,系統返回第一下就回到選擇頁") {
             app.buttons["account.entry.signIn"].tap()
@@ -335,7 +334,7 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.element("account.join.paywall").waitUntilExists(timeout: 10), "建立會員後沒有進開通 Plus")
             XCTAssertEqual(app.staticTexts["member.entry.step"].label, "Step 2 of 3")
             XCTAssertFalse(app.buttons["BackButton"].firstMatch.isHittable, "第 2 步起左上不是返回")
-            XCTAssertTrue(app.buttons["member.signIn.cancel"].exists, "第 2 步起左上應是關閉")
+            XCTAssertTrue(app.buttons["member.signIn.cancel"].exists, "第 2 步起左上應是關閉(離開加入流程回到帳號頁)")
             app.buttons["account.join.secondary"].tap()
 
             // 通知不需要 Plus(#675):略過 Plus 後通知頁照常可用,不鎖定、不再要求開通 Plus。
@@ -353,10 +352,9 @@ final class DailySmokeUITests: XCTestCase {
             app.buttons["account.join.primary"].tap()
             XCTAssertTrue(app.element("sheet.account").waitUntilExists(timeout: 10), "開始使用後沒有回到帳號頁")
         }
-        step("以左上 X 關閉帳號與設定,回到 tab bar") {
-            app.assertModalToolbar(close: "member.close")
+        step("返回設定根頁,帳號卡還在") {
             app.closeAccountSheet()
-            XCTAssertTrue(app.tabBars.firstMatch.waitUntilExists(timeout: 5), "關閉後 tab bar 沒有回來")
+            XCTAssertTrue(app.buttons["settings.accountCard"].firstMatch.waitUntilExists(timeout: 5), "返回後沒有回到設定根頁")
         }
     }
 
@@ -371,9 +369,7 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertFalse(app.buttons["hosts.tool.notifications.locked"].exists, "有 Plus 不該鎖定通知")
         }
         step("帳號頁與通知裝置") {
-            // 設定 tab 沒有帳號鈕(#848):到檔案 tab 開帳號頁。
-            app.openTab(.files)
-            XCTAssertTrue(app.buttons["toolbar.account"].firstMatch.waitUntilExists(timeout: 10), "檔案 tab 沒有帳號鈕")
+            // 帳號在設定 tab 根頁的帳號卡(#852)。
             app.openAccountSheet()
             let card = app.element("account.plusCard.status")
             XCTAssertTrue(card.waitUntilExists(timeout: 10), "帳號頁沒有 Plus 卡")

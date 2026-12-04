@@ -38,8 +38,9 @@ struct HostMenuUsageTests {
     @Test("帳號頁仍保留帳號層級的「通知裝置」")
     func accountKeepsNotificationDevices() throws {
         let member = try SourceScan.file("MemberView.swift")
-        #expect(member.contains("PushDevicesView("))
+        #expect(member.contains("NavigationLink(value: SettingsRoute.pushDevices)"))
         #expect(member.contains(#""member.pushDevices""#))
+        #expect(try SourceScan.file("SettingsTab.swift").contains("PushDevicesView("), "通知裝置頁由設定的目的地建立(#852)")
     }
 
     @Test("主機首頁的通知與主機同步:沒登入時是「需要登入帳號」並開帳號頁")

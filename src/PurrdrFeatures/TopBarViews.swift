@@ -2,17 +2,15 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 
-// 第一階 tab 的頂列(#499、#615、spec #612):全部是系統原生——大標題、右側 `ToolbarItemGroup` 膠囊、`ToolbarSpacer`、頭像、
-// `searchable`。邏輯在 `TopBarModel.swift`。顏色一律系統單色(`.primary`),不吃外層 tint、也不吃主機主題。
+// 第一階 tab 的頂列(#499、#615、spec #612):全部是系統原生——大標題、右側 `ToolbarItemGroup` 膠囊、
+// `searchable`。帳號不在頂列(搬進設定 tab,#852)。邏輯在 `TopBarModel.swift`。顏色一律系統單色(`.primary`),不吃外層 tint、也不吃主機主題。
 
-/// 檔案、主機、流量 tab 的頂列動作(#500):由 `TopNavigationView` 提供,畫面本身不知道有哪些 sheet。
+/// 檔案 tab 的頂列動作(#500):由 `TopNavigationView` 提供,畫面本身不知道有哪些 sheet。
 package struct TabTopBarActions {
     var addHost: () -> Void
-    var account: AnyView
 
-    package init(addHost: @escaping () -> Void, account: AnyView) {
+    package init(addHost: @escaping () -> Void) {
         self.addHost = addHost
-        self.account = account
     }
 }
 
@@ -28,8 +26,6 @@ struct TopBarContent {
     var hostIdentifier = "toolbar.currentHost"
     /// 「＋」那一段:按鈕或選單(只有符號,尺寸由共用頂列給)。
     var plus: AnyView?
-    /// 最右側的頭像圓鈕。`nil`:這一欄不放(寬視窗的聊天列表,頭像在對話欄工具列,#520)。
-    var account: AnyView?
     /// 有搜尋的 tab 才有:搜尋字串與焦點。
     var search: Search?
 
@@ -45,7 +41,7 @@ struct TopBarContent {
 
 extension View {
     /// 共用頁面(#500、#615):第一階 tab 的頁面骨架。頁面底色、iPad 寬視窗的內容寬度上限,加上系統原生頂列:
-    /// 大標題(`navigationTitle`)、右側 `ToolbarItemGroup`(電腦圖示與「＋」由系統合成一顆膠囊)、`ToolbarSpacer` 隔開的頭像,
+    /// 大標題(`navigationTitle`)、右側 `ToolbarItemGroup`(電腦圖示與「＋」由系統合成一顆膠囊),
     /// 有搜尋的 tab 用系統 `searchable`。尺寸、間距與捲動收合全由系統處理,這裡不自己畫、不隱藏系統導覽列。
     func topBarPage(_ content: TopBarContent) -> some View {
         modifier(TopBarPageModifier(content: content))
@@ -77,7 +73,7 @@ private struct TopBarPageModifier: ViewModifier {
     }
 }
 
-/// 頂列右側:[電腦圖示｜＋] 放同一個 `ToolbarItemGroup`(系統合成無分隔線膠囊),頭像是另一個項目、用固定 `ToolbarSpacer` 隔開。
+/// 頂列右側:[電腦圖示｜＋] 放同一個 `ToolbarItemGroup`(系統合成無分隔線膠囊)。
 /// 項目不自加寬度,交給系統排版。目前一律用 `topBarTrailing`(不依 OS 版本分流,`topBarPinnedTrailing` 尚未採用:空間不夠時系統會把項目收進 overflow,iPad 窄視窗與 tab bar 同列時要留意)。
 /// 顏色一律系統單色(`.primary`),不吃外層 tint。
 private struct TopBarToolbar: ToolbarContent {
@@ -98,10 +94,6 @@ private struct TopBarToolbar: ToolbarContent {
                 if let menu = content.hostMenu { TopBarHostScopeMenu(content: content, menu: menu).tint(.primary) }
                 if let plus = content.plus { plus.tint(.primary) }
             }
-        }
-        if let account = content.account {
-            ToolbarSpacer(.fixed, placement: placement)
-            ToolbarItem(placement: placement) { account.tint(.primary) }
         }
     }
 }
@@ -172,33 +164,5 @@ struct TopBarPlusButton: View {
         }
         .accessibilityLabel(Text(title))
         .accessibilityIdentifier(identifier)
-    }
-}
-
-/// 最右側的頭像鈕:會員的第一個字(沒登入是人頭符號),系統工具列按鈕,點了開帳號。
-struct TopBarAccountButton: View {
-    let member: MemberModel
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            if let signedIn = signedInMember {
-                if let initial = signedIn.avatarInitial {
-                    Text(verbatim: initial).fontWeight(.bold)
-                } else {
-                    Image(systemName: "person.fill")
-                }
-            } else {
-                Image(systemName: "person.crop.circle")
-            }
-        }
-        .accessibilityLabel(Text("Account"))
-        .accessibilityIdentifier("toolbar.account")
-        .task { if member.phase == .unknown { await member.restore() } }
-    }
-
-    private var signedInMember: Member? {
-        if case .signedIn(let member) = member.phase { return member }
-        return nil
     }
 }

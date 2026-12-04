@@ -23,15 +23,15 @@ struct SystemTopBarUsageTests {
         }
         #expect(topBar.contains(".searchable("), "頂列搜尋要用系統 searchable")
         #expect(topBar.contains("ToolbarItemGroup"), "電腦圖示與＋要放同一個 ToolbarItemGroup 讓系統合成膠囊")
-        #expect(topBar.contains("ToolbarSpacer"), "頭像要用 ToolbarSpacer 與膠囊隔開")
+        #expect(!topBar.contains("ToolbarSpacer"), "頂列沒有頭像(帳號搬進設定 tab,#852),不需要 ToolbarSpacer")
     }
 
-    @Test("頂列按鈕一律系統單色:電腦圖示、＋、頭像都明確 .tint(.primary),不吃 tab 內容的主色 tint")
+    @Test("頂列按鈕一律系統單色:電腦圖示、＋都明確 .tint(.primary),不吃 tab 內容的主色 tint")
     func toolbarItemsAreMonochrome() throws {
         let topBar = try SourceScan.file("TopBarViews.swift")
         let toolbar = try #require(topBar.declaration("struct", "TopBarToolbar"))
         // 每個 tab 的內容都套了 .tint(ProminentFillStyle()),工具列項目不自己指定就會變成主色(0.52 TestFlight 截圖)。
-        #expect(toolbar.count(".tint(.primary)") >= 2, "電腦圖示＋「＋」的群組與頭像都要 .tint(.primary)")
+        #expect(toolbar.count(".tint(.primary)") >= 2, "電腦圖示與「＋」都要 .tint(.primary)")
     }
 
     @Test("標題樣式交給系統:不強制 .large(iPad 列表欄照 iPadOS 預設 inline)")

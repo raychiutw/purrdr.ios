@@ -10,18 +10,15 @@ package struct ChatTopBarActions {
     /// 這台主機有沒有「在此新增聊天」(HTTPS 主機服務還沒有 tab.create)。
     var canNewChatInWorkspace: (HostSelection) -> Bool
     var addHost: () -> Void
-    /// 寬視窗時頭像在對話欄工具列(`AccountButtonPlacement`),列表頂列沒有。
-    var account: AnyView?
 
     package init(
         newChat: @escaping () -> Void, newChatInWorkspace: @escaping (HostSelection, String) -> Void,
-        canNewChatInWorkspace: @escaping (HostSelection) -> Bool, addHost: @escaping () -> Void, account: AnyView?
+        canNewChatInWorkspace: @escaping (HostSelection) -> Bool, addHost: @escaping () -> Void
     ) {
         self.newChat = newChat
         self.newChatInWorkspace = newChatInWorkspace
         self.canNewChatInWorkspace = canNewChatInWorkspace
         self.addHost = addHost
-        self.account = account
     }
 }
 
@@ -151,7 +148,6 @@ public struct AgentListView: View {
             hostScope: TopBarHostScope(filteredHostName: filtered?.name),
             hostMenu: AnyView(CurrentHostMenu(list: model, addHost: topBarActions.addHost)),
             plus: AnyView(TopBarPlusButton(title: "New Chat", identifier: "toolbar.newChat", action: topBarActions.newChat)),
-            account: topBarActions.account,
             search: TopBarContent.Search(text: $model.query, focus: $searchFocused, identifier: "agentList.search", prompt: "Search Tabs, Workspaces, Hosts"))
     }
 
