@@ -49,6 +49,39 @@ struct HTTPSRealHostIntegrationTests {
         }
     }
 
+    /// 方案用量(唯讀):經 app 的 `HTTPSHostConnection` 讀 `usage.claude`(與 `usage.codex`),主機上有登入的 Agent 要讀得到週期。
+    /// `PURRDR_HTTPS_USAGE_AGENTS=claude,codex` 指定主機上有登入、應該讀得到的 Agent(預設 claude)。
+    @Test("方案用量：登入的 Agent 讀得到用量週期",
+          .enabled(if: environment["PURRDR_HTTPS_HOST"] != nil && environment["PURRDR_HTTPS_TOKEN"] != nil))
+    func realPlanUsage() async throws {
+        let environment = Self.environment
+        let address = try #require(HostServiceAddress(environment["PURRDR_HTTPS_HOST"] ?? ""))
+        let token = try #require(environment["PURRDR_HTTPS_TOKEN"])
+        let agents = Set((environment["PURRDR_HTTPS_USAGE_AGENTS"] ?? "claude").split(separator: ",").map(String.init))
+        let connection = HTTPSHostConnection(address: address, deviceToken: { token }, appVersion: "integration-test")
+        defer { Task { await connection.disconnect() } }
+        let version = try await connection.hostServiceVersion()
+        print("主機服務 \(version.map(String.init(describing:)) ?? "?")")
+        if agents.contains("claude") {
+            do {
+                let result = try await connection.claudeUsage(refresh: true)
+                print("usage.claude:periods=\(result.periods.map { "\($0.kind) \($0.usedPercentage)" }) stale=\(String(describing: result.stale))")
+                #expect(!result.periods.isEmpty, "Claude 用量沒有週期")
+            } catch {
+                Issue.record("usage.claude 失敗:\(error)")
+            }
+        }
+        if agents.contains("codex") {
+            do {
+                let result = try await connection.codexUsage(refresh: true)
+                print("usage.codex:periods=\(result.periods.map { "\($0.kind) \($0.usedPercentage)" }) stale=\(String(describing: result.stale))")
+                #expect(!result.periods.isEmpty, "Codex 用量沒有週期")
+            } catch {
+                Issue.record("usage.codex 失敗:\(error)")
+            }
+        }
+    }
+
     /// 只能指向自建測試 workspace 的 shell pane(會在裡面執行 `echo`):
     /// `PURRDR_HTTPS_TERMINAL_PANE=<pane id>`,權杖用 `PURRDR_HTTPS_TOKEN`(配對碼只能用一次)。
     @Test("Pane 終端機：接上測試 Pane,輸入後畫面出現回顯,release 後 detached",
