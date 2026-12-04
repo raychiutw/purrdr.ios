@@ -31,7 +31,10 @@ final class NewChatUITests: XCTestCase {
         message.tap()
         message.typeEnglish("Fix the CSV quoting")
 
-        app.buttons["newChat.chooseFolder"].tap()
+        // #795 起表單多了權限模式一組列:打完訊息後資料夾區不一定在畫面上(lazy 列表,不在畫面上就不在 accessibility tree),捲到看得到再點。
+        let chooseFolder = app.buttons["newChat.chooseFolder"]
+        XCTAssertTrue(app.scrollIntoView(chooseFolder, search: .both, limit: 8, timeout: 5), "捲不到「在主機上選資料夾」")
+        chooseFolder.tap()
         let ledger = app.buttons["folderPicker.row.ledger"]
         XCTAssertTrue(ledger.waitUntilExists(timeout: 10), "資料夾瀏覽沒有列出家目錄的 ledger")
         XCTAssertTrue(app.buttons["folderPicker.row.notes"].exists)

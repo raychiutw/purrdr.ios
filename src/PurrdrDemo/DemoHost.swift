@@ -218,15 +218,17 @@ public actor DemoHost: HostChannel {
         try await failIfOffline()
     }
 
-    /// 主機服務傳輸(#775)讀對話紀錄:帶上送出 prompt 後接上的行，並套用情境(`sessionID` 有值表示正在定位那個 session)。
-    func transcriptSessions(locating sessionID: String? = nil) async throws -> [DemoTranscripts.Session] {
+    /// 主機服務傳輸(#775)讀對話紀錄:帶上送出 prompt 後接上的行，並套用情境(`sessionID` 有值表示正在定位那個 session;
+    /// `opening` 是正在打開聊天(`conversation.open`)的對話紀錄路徑)。
+    func transcriptSessions(locating sessionID: String? = nil, opening path: String? = nil) async throws -> [DemoTranscripts.Session] {
         try await ensureReachable()
         if sessionID != nil {
             scheduleOfflineIfDue()
             scheduleNeedsYouLaterIfDue()
             if scenario == .transcriptPending { try await Task.sleep(for: .seconds(60 * 60)) }
         }
-        writeLargeOutputIfDue(startsTimer: sessionID == DemoTranscripts.ledger.sessionID)
+        // 工具步驟從打開 ledger 的聊天起計時:列表預覽一啟動就會定位 ledger,不能從定位算起。
+        writeLargeOutputIfDue(startsTimer: path == DemoTranscripts.ledger.path)
         if needsYouLaterFired, case .needsYouWithStatusBanner = scenario { throw TranscriptReadError.unreadable }
         return transcripts.map { $0.appending(appended[$0.sessionID] ?? []) }
     }
@@ -422,8 +424,8 @@ public actor DemoHost: HostChannel {
         }
     }
 
-    /// 大量輸出情境：第一次定位 ledger 時定下寫出的時間;時間到了，下一個對話紀錄指令之前接上大量的行。
-    /// `startsTimer`:這次讀取是在定位 ledger(第一次定位才排定時間)。
+    /// 工具步驟情境：第一次打開 ledger 的聊天時定下寫出的時間;時間到了，下一次讀對話紀錄之前接上工具步驟。
+    /// `startsTimer`:這次讀取是在打開 ledger 的聊天(第一次才排定時間)。
     private func writeLargeOutputIfDue(startsTimer: Bool) {
         guard !largeOutputWritten, let delay = burstDelay else { return }
         let ledger = DemoTranscripts.ledger

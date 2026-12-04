@@ -109,11 +109,14 @@ struct DemoHostTests {
         #expect(items.count == 2)
     }
 
-    /// #489:工具步驟情境，ledger 一開始是長對話，定位後 agent 一次接上 20 個工具步驟(呼叫加結果各一則)。
-    @Test("工具步驟：長對話開場，定位後一次接上 20 個工具步驟")
+    /// #489:工具步驟情境，ledger 一開始是長對話，打開聊天後 agent 一次接上 20 個工具步驟(呼叫加結果各一則)。
+    @Test("工具步驟：長對話開場，打開聊天後一次接上 20 個工具步驟")
     func toolBurstAppendsTwentyToolSteps() async throws {
         let demo = DemoConversationReader(host: DemoHost(scenario: .toolBurst(after: .zero)))
         let path = try await demo.locate(sessionID: "d3m0d3m0-0000-4000-8000-000000000001", cwd: "/Users/demo/ledger").path
+        // 第一次打開聊天開始計時(延遲是零),下一次讀就接上了。
+        let opened = try await demo.messages(path: path)
+        #expect(opened.count == DemoTranscripts.ledger.messages.count + 300)
 
         let messages = try await demo.messages(path: path)
 

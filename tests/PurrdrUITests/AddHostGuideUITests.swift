@@ -79,11 +79,7 @@ final class AddHostGuideUITests: XCTestCase {
             let save = app.buttons["guide.save"]
             XCTAssertTrue(save.waitUntilExists(timeout: 15), "沒有通過連線測試\n\(app.debugDescription)")
             save.tap()
-            // UI 測試的每台主機都是同一台 Demo 主機(主機 ID 相同):已經有 Studio HTTPS,存檔後問要不要合併(#780)。
-            let keepSeparate = app.buttons["hosts.merge.decline"]
-            XCTAssertTrue(keepSeparate.waitUntilExists(timeout: 15), "同一台電腦以兩種連線方式加入,沒有問要不要合併(#780)")
-            keepSeparate.tap()
-            app.continuePastHostServiceCheck()
+            keepSeparateAndContinue(app, passesHostServiceCheck: true)
             XCTAssertTrue(app.buttons["guide.done"].waitUntilExists(timeout: 5))
             app.buttons["guide.done"].tap()
 
@@ -130,7 +126,7 @@ final class AddHostGuideUITests: XCTestCase {
             if trust.exists { trust.tap() }
             XCTAssertTrue(save.waitUntilExists(timeout: 15))
             save.tap()
-            app.continuePastHostServiceCheck()
+            keepSeparateAndContinue(app, passesHostServiceCheck: true)
             app.buttons["guide.done"].tapWhenReady()
         }
 
@@ -159,6 +155,7 @@ final class AddHostGuideUITests: XCTestCase {
             let save = app.buttons["guide.save"]
             XCTAssertTrue(save.waitUntilExists(timeout: 15), "沒有通過連線測試\n\(app.debugDescription)")
             save.tap()
+            keepSeparateAndContinue(app, passesHostServiceCheck: false)
             app.buttons["guide.done"].tapWhenReady()
 
             app.openHostsTab()
@@ -248,6 +245,27 @@ final class AddHostGuideUITests: XCTestCase {
     }
 
     @MainActor
+    /// UI 測試的每台主機都是同一台 Demo 主機(主機 ID 相同):已經有別的主機時,存檔後問要不要合併(#780),選「分開」。
+    /// SSH 主機另有主機服務已就緒那一頁(#778);合併提問與那一頁誰先出現不一定,兩種順序都接受。
+    @MainActor
+    private func keepSeparateAndContinue(_ app: XCUIApplication, passesHostServiceCheck: Bool) {
+        let keepSeparate = app.buttons["hosts.merge.decline"].firstMatch
+        let ready = app.element("hostServiceInstall.done")
+        var declined = false
+        if passesHostServiceCheck {
+            XCTAssertTrue(UITestWait.until(timeout: 15) { keepSeparate.exists || ready.exists }, "存檔後沒有合併提問也沒有主機服務頁")
+            if keepSeparate.exists {
+                keepSeparate.tap()
+                declined = true
+            }
+            app.continuePastHostServiceCheck()
+        }
+        if !declined {
+            XCTAssertTrue(keepSeparate.waitUntilExists(timeout: 15), "同一台電腦以不同方式再加一次,沒有問要不要合併(#780)")
+            keepSeparate.tap()
+        }
+    }
+
     private func openGuide(_ app: XCUIApplication) {
         app.openHostsTab()
         let add = app.buttons["hosts.add"]
