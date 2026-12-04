@@ -20,32 +20,6 @@
     {
       "layers": [
         {
-          "glass": false,
-          "image-name": "2-typing.svg",
-          "name": "2-typing",
-          "fill-specializations": [
-            {
-              "appearance": "tinted",
-              "value": {
-                "solid": "srgb:0.20000,0.20000,0.20000,1.00000"
-              }
-            }
-          ]
-        }
-      ],
-      "name": "Typing",
-      "shadow": {
-        "kind": "none",
-        "opacity": 0.5
-      },
-      "translucency": {
-        "enabled": false,
-        "value": 0.5
-      }
-    },
-    {
-      "layers": [
-        {
           "fill-specializations": [
             {
               "appearance": "dark",
