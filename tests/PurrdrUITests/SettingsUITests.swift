@@ -76,6 +76,9 @@ final class SettingsUITests: XCTestCase {
         let sheet = app.element("account.signedOut")
         app.scrollIntoView(app.buttons["Automatic"], search: .up)
         XCTAssertTrue(app.buttons["Automatic"].waitUntilExists(timeout: 5))
+        // 往上滑(swipe 有慣性)停下的位置不固定:「Automatic」可能停在頂列底下(isHittable 仍為 true,點下去落在頂列、
+        // 選項沒變),也可能停在畫面底部、「Dark」還沒排出來。以沒有慣性的拖曳把三個選項都放進頂列與畫面底部之間。
+        placeAppearanceOptionsInView(app)
         let system = luminance(of: sheet)
 
         app.buttons["Dark"].tap()
@@ -145,6 +148,30 @@ final class SettingsUITests: XCTestCase {
         }
         guard drawn else { return -1 }
         return (0.2126 * Double(pixel[0]) + 0.7152 * Double(pixel[1]) + 0.0722 * Double(pixel[2])) / 255
+    }
+
+    /// 把外觀的三個選項(Automatic、Light、Dark)以沒有慣性的拖曳移到頂列下方、畫面中段,四次點選都點得到選項本身。
+    @MainActor
+    private func placeAppearanceOptionsInView(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let automatic = app.buttons["Automatic"]
+        let topBar = app.navigationBars.firstMatch
+        let screen = app.windows.firstMatch.frame
+        for _ in 0..<4 {
+            let top = topBar.exists ? topBar.frame.maxY : screen.minY
+            let first = automatic.frame
+            // 目標:「Automatic」頂緣在頂列下方 1/4 可用高度處,下面兩列(各約 52pt)一定排得出來。
+            let target = top + (screen.maxY - top) / 4
+            let distance = target - first.minY
+            if abs(distance) < 24 { break }
+            // 從畫面中段拖(不從選項本身起手,免得按住變成點選),拖曳距離即捲動距離。
+            let start = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: distance)))
+        }
+        let top = topBar.exists ? topBar.frame.maxY : screen.minY
+        // 點選落在列的中心:中心在頂列下方就點得到(清單已捲到最上面時,列的頂緣可能與頂列底緣重疊不到 1pt)。
+        XCTAssertGreaterThan(automatic.frame.midY, top + 12, "「Automatic」被頂列蓋住,點不到", file: file, line: line)
+        let dark = app.buttons["Dark"]
+        XCTAssertTrue(dark.exists && dark.frame.maxY <= screen.maxY, "「Dark」不在畫面內", file: file, line: line)
     }
 
     /// 深淺色切換有動畫：等亮度符合條件(最多約 3 秒)。
