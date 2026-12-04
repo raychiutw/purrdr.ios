@@ -54,7 +54,7 @@ public struct NewChatView: View {
                         // 系統空狀態(#626)。
                         ContentUnavailableView(
                             "No Agents Turned On", systemImage: "bubble.left.and.bubble.right",
-                            description: Text("No Agents are turned on for this host. Open the Hosts tab, then Agent, to turn one on."))
+                            description: Text("No Agents are turned on for this host. Open Settings, choose this host, then Agent, to turn one on."))
                             .listRowBackground(Color.clear)
                             .accessibilityIdentifier("newChat.noAgents")
                     }

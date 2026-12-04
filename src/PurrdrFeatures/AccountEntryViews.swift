@@ -397,7 +397,7 @@ struct JoinFlowPages: View {
             }
             Section {
                 Label {
-                    Text("Open the Hosts tab and turn on notifications for each host there.")
+                    Text("Open Settings, choose a host, and turn on notifications there.")
                 } icon: {
                     Image(systemName: "bell.badge")
                 }
