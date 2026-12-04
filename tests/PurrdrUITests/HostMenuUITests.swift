@@ -22,7 +22,7 @@ final class HostMenuUITests: XCTestCase {
         }
     }
 
-    /// 首頁的區塊順序:狀態 → 通知 › → Agent › → 工具 → 主機 → 主機同步 → 移除主機(最底);連線設定與進階都在首頁,不用進子頁。
+    /// 首頁的區塊順序:狀態 → 通知 › → Agent › → 工具 → 主機 → 移除主機(最底);主機同步在帳號頁(#853);連線設定與進階都在首頁,不用進子頁。
     @MainActor
     func testHomeSectionOrderAtXXXL() {
         let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember, .seedHost], contentSize: Self.xxxl)
@@ -39,7 +39,6 @@ final class HostMenuUITests: XCTestCase {
             ("連線設定", app.buttons["hosts.connection"]),
             ("外觀", app.element("hosts.appearance")),
             ("進階", app.element("hosts.advanced")),
-            ("主機同步", app.element("hosts.sync")),
             ("移除主機", app.buttons["hosts.delete"]),
         ])
         for gone in ["hosts.settings", "hosts.edit", "hosts.settings.page"] {
@@ -216,7 +215,7 @@ final class HostMenuUITests: XCTestCase {
         XCTAssertFalse(app.buttons["account.push.\(PushSettingsUITests.seededHost).test"].exists, "帳號頁還有測試通知")
     }
 
-    /// 沒登入帳號:通知與主機同步都顯示「需要登入帳號」,沒有開關;點「登入」直接開帳號頁,關掉後回到原來的首頁。
+    /// 沒登入帳號:通知顯示「需要登入帳號」,沒有開關;點「登入」在同一個堆疊推入帳號頁,返回回到通知子頁(主機同步在帳號頁,#853)。
     @MainActor
     func testSignedOutShowsSignInPromptsAtXXXL() {
         let app = XCUIApplication.launchUITesting(flags: [.uiTestingNoMember, .seedHost], contentSize: Self.xxxl)
@@ -230,28 +229,32 @@ final class HostMenuUITests: XCTestCase {
             app.goBackOnePage()
         }
 
-        step("主機同步:需要登入帳號,沒有開關") {
-            let signIn = app.buttons["hosts.sync.signIn"]
-            XCTAssertTrue(app.scrollIntoView(signIn, search: .down, limit: 14, timeout: 5), "主機同步沒有「需要登入帳號」的登入鈕")
-            XCTAssertFalse(app.switches["hosts.sync"].exists, "沒登入不該有主機同步開關")
+        step("主機首頁沒有主機同步") {
+            XCTAssertFalse(app.buttons["hosts.sync.signIn"].exists, "主機首頁不該有主機同步的登入鈕")
+            XCTAssertFalse(app.switches["hosts.sync"].exists, "主機首頁不該有主機同步開關")
         }
 
-        step("點登入開帳號頁,關掉後回到主機首頁") {
-            let signIn = app.buttons["hosts.sync.signIn"]
+        step("點登入在同一個堆疊推入帳號頁,返回回到通知子頁") {
+            app.openHostNotifications()
+            let signIn = app.buttons["hosts.notifications.signIn"]
+            XCTAssertTrue(app.scrollIntoView(signIn, search: .down, limit: 12, timeout: 5), "通知子頁沒有登入鈕")
             signIn.tap()
             XCTAssertTrue(app.element("account.signedOut").waitUntilExists(timeout: 10), "沒有開出帳號登入頁")
-            app.closeAccountSheet()
-            XCTAssertTrue(app.element("hosts.sync.signIn.prompt").waitUntilExists(timeout: 5) || app.buttons["hosts.sync.signIn"].waitUntilExists(timeout: 5), "關掉帳號頁後沒有回到原來的位置")
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            XCTAssertTrue(app.buttons["hosts.notifications.signIn"].waitUntilExists(timeout: 5), "返回後沒有回到通知子頁")
         }
     }
 
-    /// 已登入:通知與主機同步的開關在首頁,沒有登入提示。
+    /// 已登入:主機同步開關只在帳號頁(#853),主機首頁沒有;通知子頁沒有登入提示。
     @MainActor
     func testSignedInShowsSwitchesNotPromptsAtXXXL() {
         let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember, .seedHost], contentSize: Self.xxxl)
+        app.openAccount()
+        app.waitForAccountSheet()
+        let sync = app.switches["account.hostSync"]
+        XCTAssertTrue(app.scrollSheet("sheet.account", to: sync, search: .down, timeout: 10), "已登入的帳號頁沒有主機同步開關")
         app.openHostDetail()
-        let sync = app.switches["hosts.sync"]
-        XCTAssertTrue(app.scrollIntoView(sync, search: .down, limit: 14, timeout: 5), "已登入的主機首頁沒有主機同步開關")
+        XCTAssertFalse(app.switches["account.hostSync"].exists, "主機首頁不該有主機同步開關")
         XCTAssertFalse(app.buttons["hosts.sync.signIn"].exists)
         XCTAssertFalse(app.buttons["hosts.notifications.signIn"].exists)
         app.openHostNotifications()

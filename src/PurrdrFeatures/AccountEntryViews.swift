@@ -145,7 +145,6 @@ private extension View {
 /// 選擇頁:Purrdr 圖示、說明與「登入」「加入會員」兩列。
 /// 兩列推入的值由 `value` 決定:付費牆的登入 sheet 直接推流程頁,設定 tab 推 `SettingsRoute.accountEntry`(#852)。
 struct ChoosePage<Value: Hashable>: View {
-    let settings: AccountSettings?
     let value: (AccountEntryFlow.Page) -> Value
 
     var body: some View {
@@ -179,7 +178,6 @@ struct ChoosePage<Value: Hashable>: View {
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondaryText)
             }
-            if let settings { SettingsSections(settings) }
         }
         .appSheetList()
         .accessibilityIdentifier("account.signedOut")

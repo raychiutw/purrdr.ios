@@ -53,6 +53,20 @@ enum SettingsRoute: Hashable {
     case appearance(UUID)
     /// 進階子頁(#855):Codex 啟動器、還原筆記。
     case advanced(UUID)
+    /// 一般設定:所有主機的通知總覽與通知裝置捷徑(#853)。
+    case generalNotifications
+    /// 一般設定:App 外觀(#853)。
+    case generalAppearance
+    /// 一般設定:Return 送出、觸覺、送出可撤回、用量顯示(#853)。
+    case chatAndInput
+    /// 一般設定:App 鎖(#853)。
+    case appLock
+    /// 一般設定:Demo 模式(#853)。
+    case demoMode
+    /// 支援:歡迎頁、評分、聯絡、診斷(#853)。
+    case support
+    /// 關於:版本、隱私權政策、授權(#853)。
+    case about
 
     /// 頁面標題:等於父頁上點進來的那一列的文字。
     var title: SettingsRouteTitle {
@@ -82,13 +96,22 @@ enum SettingsRoute: Hashable {
         case .hostName: .text("Name")
         case .appearance: .text("Appearance")
         case .advanced: .text("Advanced")
+        case .generalNotifications: .text("Notifications")
+        case .generalAppearance: .text("Appearance")
+        case .chatAndInput: .text("Chat and Input")
+        case .appLock: .text("App Lock")
+        case .demoMode: .text("Demo Mode")
+        case .support: .text("Support")
+        case .about: .text("About")
         }
     }
 
     /// 父路由;`nil` 是設定根頁。
     var parent: SettingsRoute? {
         switch self {
-        case .host, .addHost, .importGuide, .importFailed, .allUsage, .account: nil
+        case .host, .addHost, .importGuide, .importFailed, .allUsage, .account,
+            .generalNotifications, .generalAppearance, .chatAndInput, .appLock, .demoMode, .support, .about:
+            nil
         case .plus, .pushDevices, .signInMethods, .signInDevices, .accountEntry: .account
         case .pairGuide(let id), .connectionSettings(let id), .share(let id), .hostServiceUpdate(let id),
             .hostServiceInstall(let id), .hostService(let id), .hostName(let id), .appearance(let id), .advanced(let id):
@@ -108,7 +131,8 @@ enum SettingsRoute: Hashable {
             .hostName(let id), .appearance(let id), .advanced(let id):
             id
         case .host(.demo), .loginShell(.demo), .notifications(.demo), .agents(.demo), .agent(.demo, _), .addHost, .importGuide, .importFailed,
-            .allUsage, .account, .plus, .pushDevices, .signInMethods, .signInDevices, .accountEntry:
+            .allUsage, .account, .plus, .pushDevices, .signInMethods, .signInDevices, .accountEntry,
+            .generalNotifications, .generalAppearance, .chatAndInput, .appLock, .demoMode, .support, .about:
             nil
         }
     }
@@ -120,6 +144,53 @@ enum SettingsRoute: Hashable {
             .agent(let selection, _):
             return selection
         default: return hostID.map { HostSelection.host($0) }
+        }
+    }
+}
+
+/// 設定根頁「一般」區的分類(#853):通知、外觀、聊天與輸入、App 鎖、Demo 模式,每類點進去是一頁短頁。
+enum GeneralSettingsCategory: Equatable, CaseIterable {
+    case notifications, appearance, chatAndInput, appLock, demoMode
+
+    /// 這個版本有的分類,順序固定;App 鎖與 Demo 入口沒有時不列。
+    static func categories(hasAppLock: Bool, hasDemo: Bool) -> [GeneralSettingsCategory] {
+        allCases.filter { category in
+            switch category {
+            case .appLock: hasAppLock
+            case .demoMode: hasDemo
+            case .notifications, .appearance, .chatAndInput: true
+            }
+        }
+    }
+
+    var route: SettingsRoute {
+        switch self {
+        case .notifications: .generalNotifications
+        case .appearance: .generalAppearance
+        case .chatAndInput: .chatAndInput
+        case .appLock: .appLock
+        case .demoMode: .demoMode
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .notifications: "bell"
+        case .appearance: "circle.lefthalf.filled"
+        case .chatAndInput: "keyboard"
+        case .appLock: "lock"
+        case .demoMode: "play.circle"
+        }
+    }
+
+    /// UI 測試識別碼;和子頁內的列(`settings.appearance` 等)分開。
+    var identifier: String {
+        switch self {
+        case .notifications: "settings.nav.notifications"
+        case .appearance: "settings.nav.appearance"
+        case .chatAndInput: "settings.nav.chatAndInput"
+        case .appLock: "settings.nav.appLock"
+        case .demoMode: "settings.nav.demoMode"
         }
     }
 }
@@ -182,6 +253,11 @@ final class SettingsFlow {
     /// 點設定根頁的帳號卡、通知或外部開帳號頁:換成只有帳號頁的路徑。
     func openAccount() {
         path = [.account]
+    }
+
+    /// 一般設定通知頁的「通知裝置」捷徑:通知裝置只從帳號頁進,深度與其他入口一致,所以換成帳號頁的路徑。
+    func openPushDevices() {
+        path = [.account, .pushDevices]
     }
 
     /// 需要登入的入口(主機頁通知與主機同步的「登入」):在同一個堆疊推入帳號頁,登入完成後回到原頁。

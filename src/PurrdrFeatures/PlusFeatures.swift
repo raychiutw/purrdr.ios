@@ -30,13 +30,13 @@ enum PlusFeature: String, CaseIterable, Identifiable {
         case .notifications: "Get notified when an agent needs you, finishes, or may be stuck"
         case .hostSync:
             subscribed
-                ? "Sync your hosts between your devices. Turn it on in the Hosts tab."
+                ? "Sync your hosts between your devices. Turn it on in Account."
                 : "Sync your hosts between your devices"
         case .devices: "Rename or turn off the devices that get notifications"
         }
     }
 
-    /// 只有通知裝置能點進去;通知與主機同步只是說明(開關在主機分頁的主機首頁)。
+    /// 只有通知裝置能點進去;通知與主機同步只是說明(通知開關在各主機的通知頁,主機同步在帳號頁)。
     var isInteractive: Bool { self == .devices }
 }
 

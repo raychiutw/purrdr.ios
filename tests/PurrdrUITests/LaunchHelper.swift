@@ -190,12 +190,15 @@ extension XCUIApplication {
         if !button.isSelected { button.tap() }
     }
 
-    /// 設定(#503、#852:App 設定在設定 tab 的帳號頁裡):點設定根頁的帳號卡推入帳號頁。沒登入時是「登入或加入」選擇頁(`account.signedOut`),
-    /// 登入後是帳號頁(`sheet.account`);兩種都帶著設定的段落。
+    /// 設定 tab 根頁的一般設定分類或支援、關於(#853):`notifications`、`appearance`、`chatAndInput`、`appLock`、`demoMode`、`support`、`about`。
+    /// 在根頁捲到那一列(lazy 清單)再點,推入那一頁短頁。
     @MainActor
-    func openSettingsSheet(file: StaticString = #filePath, line: UInt = #line) {
-        openAccount(file: file, line: line)
-        waitForAccountSheet(file: file, line: line)
+    func openSettingsPage(_ page: String, file: StaticString = #filePath, line: UInt = #line) {
+        openSettingsTab(file: file, line: line)
+        let row = buttons["settings.nav.\(page)"].firstMatch
+        scrollIntoView(row, search: .down)
+        XCTAssertTrue(row.waitUntilExists(timeout: 10), "設定根頁沒有 \(page) 這一列", file: file, line: line)
+        row.tap()
     }
 
     /// 等帳號頁出現(`sheet.account` 或沒登入的 `account.signedOut`)。
