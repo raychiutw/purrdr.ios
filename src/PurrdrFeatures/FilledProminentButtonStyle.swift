@@ -121,6 +121,9 @@ extension EnvironmentValues {
     /// 主機主題在目前深淺色的 App 配色;沒有主機主題時是 `nil`。
     fileprivate var hostAppColors: AppThemeColors? { hostTheme?.app(ThemeAppearance(colorScheme)) }
 
+    /// 主機主題的 tint;沒有主機主題是 `nil`。
+    var hostThemeTint: Color? { hostAppColors?.tint.map(Color.init) }
+
     /// 主機主題的某個顏色，沒有就用主色 `AccentColor`。
     fileprivate func hostThemeColor(_ color: KeyPath<AppThemeColors, ThemeColor?>) -> Color {
         hostAppColors?[keyPath: color].map(Color.init) ?? Color.accentColor
