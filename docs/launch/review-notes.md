@@ -3,7 +3,7 @@
 App Store Connect → 版本 → App 審查資訊 →「備註」(上限 4,000 字元)。下方英文段落直接貼上;中文是對照與依據。
 
 **每次送審前核對**:內容必須和送審 build 的 Demo 一致(#36 驗收條件)。Demo 改了(`src/PurrdrDemo/`、`AGENTS.md`「Demo 主機」一節),這份要一起改;
-核對方式是在模擬器以 Demo 模式手動走一遍，看畫面是否仍對得上下面每一項。最後核對:2026-12-04,依 0.56.0 整合分支的程式碼與 UI 測試逐項對照(**尚未用手在模擬器照備註走一遍,送審前要走**)。
+核對方式是在模擬器以 Demo 模式手動走一遍，看畫面是否仍對得上下面每一項。最後核對:2026-12-05,0.56.0 整合分支在 iPhone 17 模擬器以暫時的 XCUITest 照備註逐步走過(推播、即時動態、小工具與 Apple 登入不在 Demo,未走)。
 
 「登入資訊」:**不需要示範帳號**(勾「不需要登入」)。聊天、終端機與 Demo 不需要帳號;通知需要的會員用 Sign in with Apple 或 Google 自行建立(免費)。
 
@@ -23,11 +23,11 @@ WHAT YOU CAN TRY IN DEMO MODE
 1. Chats tab: three sample workspaces. "weather-app" (Claude Code) needs you, "notes" (Codex) is working, "ledger" (Claude Code) is done. Two more sample hosts appear: "Studio Mac" and "Build Box" (always offline).
 2. Open "weather-app": it has a finished subagent card (tap to expand) and an approval card for a command. Tap "Allow Once" or "Deny".
 3. Open "ledger" and send "show preview": the reply shows a table, highlighted code, math, a Mermaid diagram, and an HTML block you can preview. Scroll up and down; select text across paragraphs.
-4. In "ledger", send "ask one" (one question), "ask many" (several, with multiple choice), or "ask race" (the computer answers first). Also try "trust" (folder trust prompt), "!git status" (shell output), "/" (command menu), "/model" and "/effort". The ring at the top right opens usage and context.
-5. Open "notes" to see the Codex agent writing live; stopping it (Esc) makes it done.
-6. Terminal: in a chat, "..." menu > "Pane Terminal" (an echo shell). Settings tab > a host > Login Shell also works. The Files tab browses sample folders.
-7. Settings tab: sample hosts, and "Usage on All Hosts" (sample usage, one row per account).
-Not possible in Demo Mode: starting new chats or workspaces (the app says so), and notifications.
+4. In "ledger", send "ask one" (one question), "ask many" (several, with multiple choice), or "ask race" (the computer answers first). Also try "!git status" (shell output), "/" (command menu), "/model" and "/effort". The ring at the top right opens usage and context. Last, send "trust" and then any other message: the app says the agent is waiting and shows the folder trust prompt.
+5. Open "notes" to see the Codex agent writing live; tap "Stop Codex" to stop it (it becomes idle).
+6. Terminal: in a chat, tap the terminal button at the top right (an echo shell). Settings tab > a host > Login Shell also works. The Files tab browses sample folders.
+7. Settings tab: the sample host "Demo", and "Usage on All Hosts" (sample usage, one row per account).
+Not possible in Demo Mode: creating a new workspace (the app says so), and notifications.
 
 NOTIFICATIONS AND ACCOUNT (OPTIONAL, FREE)
 Chat, the terminal, and Demo Mode never need an account. Push notifications, the Live Activity and the widget updates sent while the app is closed need a free member account: Settings tab > account card > Sign in with Apple (Google is also offered). Notifications are turned on per host (Settings tab > a real host > Host Notifications), so they cannot be tried in Demo Mode. This version has no in-app purchases or subscriptions.
@@ -49,13 +49,13 @@ Contact: lean.lean@gmail.com
 | 「Demo Mode · End Demo」膠囊 | `DemoExitAccessory`(`demo.exit`);`DemoModeUITests` |
 | 三個 workspace、Studio Mac、Build Box | `AGENTS.md`「Demo 主機」 |
 | weather-app 的 subagent 卡與核准卡(Allow Once／Deny) | `DemoAgentRequests`;`DailySmokeUITests.testListAndChat`、`DemoAgentRequestsTests` |
-| `show preview` 的表格、上色、數學式、Mermaid、HTML | `DemoTranscripts.previewReply`;`DemoRichContentTests`。畫面上的呈現**沒有 Demo 的 UI 測試,送審前手動看** |
+| `show preview` 的表格、上色、數學式、Mermaid、HTML | `DemoTranscripts.previewReply`;`DemoRichContentTests`。畫面呈現 2026-12-05 走查過(沒有常駐 UI 測試) |
 | `ask one`／`ask many`／`ask race` | `DemoAgentRequests.openScenario`;`DemoAgentRequestsTests` |
-| `trust`、`!git status`、`/`、`/model`、`/effort` | `DemoAnswers`、`DemoTranscripts.reply`;`DemoAnswerTests`、`DemoSlashPanelTests` |
-| notes 即時預覽,Esc 後完成 | `DemoAnswers`(`w3:p1`) |
-| 「⋯」→ Pane Terminal;主機頁 Login Shell;Files tab | `ConversationMoreMenuPlan`、`HostOverviewView`;`DailySmokeUITests` |
+| `!git status`、`/`、`/model`、`/effort`;`trust` 後再送一則才出現提示 | `DemoAnswers`、`DemoTranscripts.reply`;`DemoAnswerTests`、`DemoSlashPanelTests` |
+| notes 即時預覽,按停止後變閒置 | `DemoAnswers`(`w3:p1`) |
+| 聊天右上終端機按鈕;主機頁 Login Shell;Files tab | `PaneTerminalButton`、`HostOverviewView`;`DailySmokeUITests` |
 | 所有主機用量(範例) | `SettingsTab`(`hosts.allUsage`)、`CrossHostUsageModel.demoSamples` |
-| Demo 不能開新聊天、不能推播 | `NewChatModel`、`HostPushSupport.demoHost` |
+| Demo 不能建新 Workspace(既有 Workspace 可加 Tab)、不能推播 | `NewChatModel`、`HostPushSupport.demoHost` |
 | 通知在主機詳細頁;即時動態與小工具只放 Agent 種類、狀態、主機名稱 | `HostNotificationsSection`、`LiveActivity.swift` |
 | 上架版沒有訂閱與主機同步 | `PlusAvailability.assemble`;`scripts/plus-enabled.sh Release` 印 `NO` |
 | 刪除會員在帳號頁最下面 | `MemberView`(`member.delete`) |
