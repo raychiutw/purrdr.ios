@@ -9648,17 +9648,6 @@
         }
       }
     },
-    "Open Terminal, paste this line, then press Enter." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "打開終端機，貼上這行，按 Enter。"
-          }
-        }
-      }
-    },
     "Open Workflow" : {
       "extractionState" : "manual",
       "localizations" : {
