@@ -12,8 +12,6 @@ struct ChatRowView: View {
     /// 「需要你」段落裡最新轉變那一列尾端的「剛剛」(#531);其他列 `nil`。
     var justNowText: String?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @ScaledMetric(relativeTo: .subheadline) private var tabNameSize: CGFloat = 15
-    @ScaledMetric(relativeTo: .subheadline) private var previewSize: CGFloat = 14
 
     /// 設計稿標註:上內距 14、下內距 16、左右 16。
     static let rowInsets = EdgeInsets(top: 14, leading: 16, bottom: 16, trailing: 16)
@@ -78,7 +76,7 @@ struct ChatRowView: View {
                 }
                 if let sessionTitle {
                     Text(verbatim: sessionTitle)
-                        .font(.system(size: tabNameSize, weight: .medium))
+                        .font(.purrdr(.chatRowTitle))
                         .foregroundStyle(Color.secondaryText)
                         .lineLimit(lineLimit)
                         .fixedSize(horizontal: false, vertical: isStacked)
@@ -87,7 +85,7 @@ struct ChatRowView: View {
             }
         case .preview(let text):
             Text(verbatim: text)
-                .font(.system(size: previewSize))
+                .font(.purrdr(.chatRowPreview))
                 .foregroundStyle(Color.secondaryText)
                 .lineLimit(lineLimit)
                 .fixedSize(horizontal: false, vertical: isStacked)
