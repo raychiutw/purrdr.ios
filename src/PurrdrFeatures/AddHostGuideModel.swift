@@ -393,13 +393,7 @@ public final class AddHostGuideModel {
     public var enableInstructions: [AddHostGuideInstruction] {
         switch sshMethod {
         case .tailscale?:
-            [
-                AddHostGuideInstruction(
-                    text: String(localized: "Install Tailscale on that computer and sign in."),
-                    link: Self.tailscaleDownload, linkTitle: String(localized: "Download Page")),
-                AddHostGuideInstruction(
-                    text: String(localized: "Open Terminal, paste this line, then press Enter."), command: "tailscale set --ssh"),
-            ]
+            tailscaleSSHInstallInstructions + tailscaleSSHAccessInstructions
         case .native?:
             switch system {
             case .macOS?:
@@ -422,6 +416,44 @@ public final class AddHostGuideModel {
         case nil:
             []
         }
+    }
+
+    /// Tailscale SSH 的安裝步驟:macOS 要用開源 `tailscaled` 版本,其他(Linux)照官方方式安裝。
+    private var tailscaleSSHInstallInstructions: [AddHostGuideInstruction] {
+        guard system == .macOS else {
+            return [AddHostGuideInstruction(
+                text: String(localized: "Install Tailscale on that computer and sign in."),
+                link: Self.tailscaleLinuxDownload, linkTitle: String(localized: "Linux Download Page"))]
+        }
+        return [
+            AddHostGuideInstruction(
+                text: String(localized: "On that Mac, use Tailscale’s open source tailscaled variant. The Standalone and Mac App Store versions can’t be a Tailscale SSH server."),
+                link: Self.tailscaleMacOSVariants, linkTitle: String(localized: "About Tailscale on macOS")),
+            AddHostGuideInstruction(
+                text: String(localized: "Tailscale only recommends tailscaled on macOS for experienced macOS system administrators.")),
+            AddHostGuideInstruction(
+                text: String(localized: "Quit and remove the Tailscale app first if it’s installed on that Mac."),
+                link: Self.tailscaledOnMacOSWiki, linkTitle: String(localized: "Install Steps")),
+            AddHostGuideInstruction(
+                text: String(localized: "Open Terminal, paste these lines one at a time, then press Enter after each."),
+                command: "brew install --formula tailscale"),
+            AddHostGuideInstruction(text: String(localized: "Then start tailscaled."), command: "sudo brew services start tailscale"),
+            AddHostGuideInstruction(text: String(localized: "Then sign in."), command: "sudo tailscale up"),
+        ]
+    }
+
+    /// Tailscale SSH 的開啟、存取規則與 check mode(macOS 與 Linux 共通)。
+    private var tailscaleSSHAccessInstructions: [AddHostGuideInstruction] {
+        [
+            AddHostGuideInstruction(
+                text: String(localized: "Paste this line to have Tailscale manage SSH connections from your tailnet, then press Enter."),
+                command: "sudo tailscale set --ssh"),
+            AddHostGuideInstruction(
+                text: String(localized: "If you haven’t changed your tailnet policy file, the default rule already lets your own devices connect in check mode. If you have, it must allow both network access and SSH access."),
+                link: Self.tailscaleSSHDoc, linkTitle: String(localized: "About Tailscale SSH")),
+            AddHostGuideInstruction(
+                text: String(localized: "In check mode you may need to sign in to Tailscale again in your browser before connecting. Purrdr takes you there.")),
+        ]
     }
 
     static let linuxEnableSSH =
@@ -494,6 +526,10 @@ public final class AddHostGuideModel {
 
     static let tailscaleDownload = URL(string: "https://tailscale.com/download")!
     static let tailscaleAdminDNS = URL(string: "https://login.tailscale.com/admin/dns")!
+    static let tailscaleLinuxDownload = URL(string: "https://tailscale.com/download/linux")!
+    static let tailscaleMacOSVariants = URL(string: "https://tailscale.com/kb/1065/macos-variants")!
+    static let tailscaledOnMacOSWiki = URL(string: "https://github.com/tailscale/tailscale/wiki/Tailscaled-on-macOS")!
+    static let tailscaleSSHDoc = URL(string: "https://tailscale.com/kb/1193/tailscale-ssh")!
     static let tailscaleAppStore = URL(string: "https://apps.apple.com/app/tailscale/id1470499037")!
     static let hostServiceReleases = "https://github.com/raychiutw/purrdr.host/releases/latest/download/"
     static let hostServiceInstallOptions = URL(string: "https://raychiutw.github.io/purrdr/host-service/#install-options")!
