@@ -1117,6 +1117,28 @@
         }
       }
     },
+    "About Tailscale on macOS" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關於 macOS 上的 Tailscale"
+          }
+        }
+      }
+    },
+    "About Tailscale SSH" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關於 Tailscale SSH"
+          }
+        }
+      }
+    },
     "AWS key" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6821,6 +6843,17 @@
         }
       }
     },
+    "If you haven’t changed your tailnet policy file, the default rule already lets your own devices connect in check mode. If you have, it must allow both network access and SSH access." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果沒改過 tailnet policy file，預設規則已允許你自己的裝置以 check mode 連線。改過的話，要同時允許網路存取與 SSH 存取。"
+          }
+        }
+      }
+    },
     "Image" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6909,6 +6942,17 @@
         }
       }
     },
+    "In check mode you may need to sign in to Tailscale again in your browser before connecting. Purrdr takes you there." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 check mode 下，連線前可能要在瀏覽器重新登入 Tailscale，Purrdr 會帶你過去。"
+          }
+        }
+      }
+    },
     "In Use" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6982,6 +7026,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要安裝 Codex 啟動器嗎?"
+          }
+        }
+      }
+    },
+    "Install Steps" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安裝步驟"
           }
         }
       }
@@ -7565,6 +7620,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Linux"
+          }
+        }
+      }
+    },
+    "Linux Download Page" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linux 下載頁"
           }
         }
       }
@@ -9142,6 +9208,17 @@
         }
       }
     },
+    "On that Mac, use Tailscale’s open source tailscaled variant. The Standalone and Mac App Store versions can’t be a Tailscale SSH server." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台 Mac 上要用 Tailscale 的開源 tailscaled 版本。Standalone 版與 Mac App Store 版都不能當 Tailscale SSH 伺服器。"
+          }
+        }
+      }
+    },
     "On Windows, if this account is an administrator, open PowerShell as an administrator and paste this line instead." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9450,6 +9527,17 @@
         }
       }
     },
+    "Open Terminal, paste these lines one at a time, then press Enter after each." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開終端機，一次貼一行，每貼一行就按 Enter。"
+          }
+        }
+      }
+    },
     "Open Terminal, paste this line, then press Enter." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9732,6 +9820,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已覆寫"
+          }
+        }
+      }
+    },
+    "Paste this line to have Tailscale manage SSH connections from your tailnet, then press Enter." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "貼上這行並按 Enter，讓 Tailscale 管理從 tailnet 進來的 SSH 連線。"
           }
         }
       }
@@ -10890,6 +10989,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "把訊息排入佇列,等 Agent 做完再送出。"
+          }
+        }
+      }
+    },
+    "Quit and remove the Tailscale app first if it’s installed on that Mac." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果那台 Mac 已經裝了 Tailscale App，請先結束並移除。"
           }
         }
       }
@@ -13457,6 +13567,17 @@
         }
       }
     },
+    "Tailscale only recommends tailscaled on macOS for experienced macOS system administrators." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tailscale 表示，macOS 上的 tailscaled 只建議給有經驗的 macOS 系統管理員使用。"
+          }
+        }
+      }
+    },
     "Tailscale SSH" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14676,6 +14797,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "工作目錄與最後一次 commit 相同。"
+          }
+        }
+      }
+    },
+    "Then sign in." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接著登入。"
+          }
+        }
+      }
+    },
+    "Then start tailscaled." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接著啟動 tailscaled。"
           }
         }
       }
