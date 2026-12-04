@@ -63,8 +63,7 @@ struct AppLockScreen: View {
                 Button("Unlock") {
                     Task { await lock.unlock() }
                 }
-                .filledProminentButtonStyle()
-                .controlSize(.large)
+                .primaryInlineButton()
                 .disabled(lock.isAuthenticating)
                 .accessibilityIdentifier("appLock.unlock")
             }

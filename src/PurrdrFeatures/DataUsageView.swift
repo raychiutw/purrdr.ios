@@ -198,6 +198,7 @@ public struct DataUsageView: View {
     private var resetButton: some View {
         Button("Reset Statistics", role: .destructive) { confirmsReset = true }
             .accessibilityIdentifier("dataUsage.reset")
+            .destructiveListAction()
             // 確認對話框掛在觸發的按鈕上,錨定在按鈕(#625)。
             .confirmationDialog("Reset Statistics?", isPresented: $confirmsReset, titleVisibility: .visible) {
                 Button("Reset Statistics", role: .destructive) { model.reset() }
@@ -295,8 +296,7 @@ private struct ChipButton: View {
                     .font(.caption2.weight(.semibold)).foregroundStyle(.secondaryText).accessibilityHidden(true)
             }
         }
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.capsule)
+        .secondaryInlineButton(size: .compact)
         .accessibilityHint(Text("Double-tap to change."))
         .accessibilityIdentifier(identifier)
     }

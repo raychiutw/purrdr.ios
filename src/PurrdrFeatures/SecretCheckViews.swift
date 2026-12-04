@@ -70,20 +70,16 @@ struct SecretCheckSheet: View {
                 Button {
                     check.returnToEditing()
                 } label: {
-                    Text("Back to Editing").frame(maxWidth: .infinity)
+                    Text("Back to Editing")
                 }
-                .filledProminentButtonStyle()
-                .controlSize(.large)
+                .primaryInlineButton()
                 .accessibilityIdentifier("secretCheck.backToEditing")
                 Button {
                     check.sendAnyway()
                 } label: {
-                    Text("Send Anyway").frame(maxWidth: .infinity)
+                    Text("Send Anyway")
                 }
-                .buttonStyle(.bordered)
-                .tint(.secondary)
-                .foregroundStyle(.primary)
-                .controlSize(.large)
+                .secondaryInlineButton()
                 .accessibilityIdentifier("secretCheck.sendAnyway")
             }
             .padding(.horizontal)
