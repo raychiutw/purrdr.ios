@@ -19,7 +19,7 @@ struct PaneTerminalModelTests {
         _ host: FakeHost, debounce: Duration = .milliseconds(30),
         sleep: @escaping Sleep = RecordingSleeper().sleep,
         fontSizeStore: any TerminalFontSizeStore = InMemoryTerminalFontSizeStore(),
-        calloutFontSize: @escaping @MainActor () -> Double = { 16 }
+        calloutFontSize: @escaping () -> Double = { 16 }
     ) -> PaneTerminalModel {
         PaneTerminalModel(client: PaneTerminalClient(channel: host), paneID: "w1:p1", title: "Tidy up the CSV export",
                           resizeDebounce: debounce, sleep: sleep, fontSizeStore: fontSizeStore,
