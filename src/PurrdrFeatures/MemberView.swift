@@ -359,8 +359,11 @@ struct AccountView: View {
                                 Text("Signing out turns off notifications for this device and pauses host sync. Hosts and chats keep working — they don’t need a member account.")
                             }
                         }
+                }
+                Section {
                     Button("Delete Member", role: .destructive) { startDeletion() }
                         .destructiveListAction()
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("member.delete")
                 }
             }
@@ -489,6 +492,14 @@ struct SignInDevicesView: View {
 
     var body: some View {
         List {
+            if let problem = model.problem {
+                Section {
+                    ErrorLabel(problem.text, area: "MemberView", error: problem.descriptor)
+                        .accessibilityIdentifier("account.signInDevices.problem")
+                    Button("Try Again") { Task { await model.load() } }
+                        .listAction()
+                }
+            }
             Section {
                 if let devices = model.devices {
                     ForEach(devices) { device in
@@ -505,12 +516,6 @@ struct SignInDevicesView: View {
                 } else if model.problem == nil {
                     // 整頁第一次載入:骨架(#626)。
                     RowsSkeleton(identifier: "account.signInDevices.loading")
-                }
-                if let problem = model.problem {
-                    ErrorLabel(problem.text, area: "MemberView", error: problem.descriptor)
-                        .accessibilityIdentifier("account.signInDevices.problem")
-                    Button("Try Again") { Task { await model.load() } }
-                        .listAction()
                 }
             } footer: {
                 Text("Signing out another device means it has to sign in again. To sign out this device, use Sign Out on the account page.")

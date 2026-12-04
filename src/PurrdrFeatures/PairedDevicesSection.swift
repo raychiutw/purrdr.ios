@@ -27,12 +27,12 @@ struct PairedDevicesRows: View {
             ErrorLabel(message.text, area: "PairedDevicesSection", error: message.descriptor)
                 .accessibilityIdentifier("pairedDevices.error")
         case .loaded(let devices):
-            ForEach(devices) { device in
-                row(device)
-            }
             if let error = model.revocationError {
                 ErrorLabel(error.text, area: "PairedDevicesSection", error: error.descriptor)
                     .accessibilityIdentifier("pairedDevices.revokeError")
+            }
+            ForEach(devices) { device in
+                row(device)
             }
         }
     }

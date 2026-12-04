@@ -371,6 +371,13 @@ private struct SettingsRootView: View {
     var body: some View {
         List {
             Group {
+                if let message = actionError ?? hosts.loadError {
+                    Section {
+                        ErrorLabel(message.text, area: "Settings", error: message.descriptor)
+                            .font(.footnote)
+                            .accessibilityIdentifier("hosts.error")
+                    }
+                }
                 Section {
                     AccountCardRow(member: member, hasPlus: hasPlus)
                 }
@@ -423,13 +430,6 @@ private struct SettingsRootView: View {
                         Label("About", systemImage: "info.circle")
                     }
                     .accessibilityIdentifier("settings.nav.about")
-                }
-                if let message = actionError ?? hosts.loadError {
-                    Section {
-                        ErrorLabel(message.text, area: "Settings", error: message.descriptor)
-                            .font(.footnote)
-                            .accessibilityIdentifier("hosts.error")
-                    }
                 }
             }
             .listRowBackground(AppSurface.groupedRow)
