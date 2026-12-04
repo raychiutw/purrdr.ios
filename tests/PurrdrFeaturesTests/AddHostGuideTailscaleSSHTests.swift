@@ -62,6 +62,22 @@ struct AddHostGuideTailscaleSSHTests {
         #expect(texts.contains("Quit and remove"))
     }
 
+    @Test("Linux 的安裝步驟說要先開終端機")
+    func linuxInstallStepMentionsTerminal() {
+        let texts = Self.instructions(for: .linux).map(\.text).joined(separator: "
+")
+        #expect(texts.contains("terminal"))
+    }
+
+    @Test("macOS 的 brew 指令前有 Homebrew 步驟與 brew.sh 連結")
+    func macOSMentionsHomebrewFirst() throws {
+        let steps = Self.instructions(for: .macOS)
+        let homebrewIndex = try #require(steps.firstIndex { $0.link?.absoluteString == "https://brew.sh" })
+        let brewCommandIndex = try #require(steps.firstIndex { $0.command == "brew install --formula tailscale" })
+        #expect(homebrewIndex < brewCommandIndex)
+        #expect(steps[homebrewIndex].text.contains("Homebrew"))
+    }
+
     @Test("Windows 的可選 SSH 方式仍然只有 SSH")
     func windowsStillOnlyNativeSSH() {
         let model = AddHostGuideModel(store: MemoryHostStore(), makeChannel: ChannelFactory().make)

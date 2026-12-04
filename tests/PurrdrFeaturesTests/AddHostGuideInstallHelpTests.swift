@@ -65,13 +65,24 @@ struct AddHostGuideInstallHelpTests {
 
     @Test("進階區列出 HTTPS 埠、herdr session、自動更新、PATH 四個選項,不放本機埠、--json、--yes")
     func advancedListsFourOptions() async throws {
-        let text = Self.joined(try await Self.installModel(.macOS).installInstructions)
-        for option in ["--https-port", "--session", "--auto-update", "--no-auto-update", "--path", "--no-path",
-                       "PURRDR_HTTPS_PORT", "PURRDR_SESSION", "PURRDR_AUTO_UPDATE", "PURRDR_ADD_TO_PATH"] {
-            #expect(text.contains(option), "缺少「\(option)」")
+        let advanced = try await Self.installModel(.macOS).installInstructions.flatMap(\.details)
+        let commands = advanced.compactMap(\.command)
+        for option in ["--https-port <port>", "--session <name>", "--auto-update", "--no-auto-update", "--path", "--no-path"] {
+            #expect(commands.contains(option), "缺少可拷貝的「\(option)」")
         }
+        let text = Self.joined(advanced) + commands.joined(separator: "
+")
         for hidden in ["--json", "--yes", "--port "] {
             #expect(!text.contains(hidden), "不該出現「\(hidden)」")
+        }
+    }
+
+    @Test("進階選項的說明只講用途,選項寫成獨立可拷貝的指令")
+    func advancedOptionTextHasNoFlags() async throws {
+        let advanced = try await Self.installModel(.macOS).installInstructions.flatMap(\.details)
+        for instruction in advanced where instruction.command?.hasPrefix("--") == true {
+            #expect(!instruction.text.contains("--"), "說明夾了選項:\(instruction.text)")
+            #expect(!instruction.text.contains("PURRDR_"), "說明夾了環境變數:\(instruction.text)")
         }
     }
 
