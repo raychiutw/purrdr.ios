@@ -698,6 +698,8 @@ public final class HostsModel {
         if selectingHost { select(.host(host.id)) }
         // 新增主機:偵測有哪些 Agent 並預先打開(#477);改設定的既有主機沒設定過才補初始化。
         Task { await initializeAgentSettings(for: host.id, isNewHost: isNewHost) }
+        // 存好就讀主機 ID、同一台電腦就問要不要合併(#780):引導推在設定的堆疊裡(#848),清單不會在存檔後重新出現。
+        Task { await refreshHostServiceIDs() }
     }
 
     // MARK: - 主機的 Agent 設定(#477)
