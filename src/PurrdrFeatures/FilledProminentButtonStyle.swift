@@ -5,14 +5,15 @@ import UIKit
 #endif
 
 extension View {
-    /// 填色底的主要按鈕(`.borderedProminent`):底是主色填色、字是主色上的字色(有主機主題時用主題填色與白字)。
-    func filledProminentButtonStyle() -> some View {
-        modifier(FilledProminentModifier(isGlass: false))
+    /// 頁內實心按鈕的系統膠囊:填色與字色由呼叫端給(主色走 `ProminentFillStyle`,破壞性走紅色)。
+    func solidCapsuleButton(fill: AnyShapeStyle, onFill: AnyShapeStyle) -> some View {
+        buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(fill).foregroundStyle(onFill)
     }
 
-    /// 同 `filledProminentButtonStyle()`,Liquid Glass 版(`.glassProminent`:送出鍵、toolbar「+」)。
-    func filledGlassProminentButtonStyle() -> some View {
-        modifier(FilledProminentModifier(isGlass: true))
+    /// 控制層填色底的主要按鈕(`.borderedProminent`):底是主色填色、字是主色上的字色(有主機主題時用主題填色與白字)。
+    /// 內容區改用 `primaryInlineButton()`(`InlineButtonGuardTests`)。
+    func filledProminentButtonStyle() -> some View {
+        modifier(FilledProminentModifier())
     }
 }
 
@@ -20,14 +21,11 @@ extension View {
 /// 停用時改用自畫的中性外觀(#726、#812):系統 prominent 的停用外觀在深色玻璃上會變黑底、字看不見,
 /// 所以停用是次要文字色加淡填色(`DisabledProminentButtonStyle`)。
 private struct FilledProminentModifier: ViewModifier {
-    let isGlass: Bool
     @Environment(\.isEnabled) private var isEnabled
 
     func body(content: Content) -> some View {
         if !isEnabled {
             content.buttonStyle(DisabledProminentButtonStyle())
-        } else if isGlass {
-            content.buttonStyle(.glassProminent).tint(ProminentFillStyle()).foregroundStyle(.onProminentFill)
         } else {
             content.buttonStyle(.borderedProminent).tint(ProminentFillStyle()).foregroundStyle(.onProminentFill)
         }
@@ -36,13 +34,17 @@ private struct FilledProminentModifier: ViewModifier {
 
 /// 停用的填色按鈕(#812):中性淡填色加次要文字色、膠囊形;深淺色、增加對比都看得清字,不跟系統停用外觀變黑。
 struct DisabledProminentButtonStyle: ButtonStyle {
+    /// 最小高度;頁內按鈕用它對齊啟用時的尺寸。
+    var minHeight: CGFloat = 0
+
     func makeBody(configuration: Configuration) -> some View {
-        DisabledProminentButtonBody(configuration: configuration)
+        DisabledProminentButtonBody(configuration: configuration, minHeight: minHeight)
     }
 }
 
 private struct DisabledProminentButtonBody: View {
     let configuration: ButtonStyleConfiguration
+    let minHeight: CGFloat
     @Environment(\.colorScheme) private var colorScheme
 
     /// 用到停用外觀的填色按鈕都是膠囊;圓形的送出鍵不走停用(以不接受點擊表示)。
@@ -51,27 +53,8 @@ private struct DisabledProminentButtonBody: View {
             .foregroundStyle(.secondaryText)
             .padding(.horizontal, 16)
             .padding(.vertical, 6)
+            .frame(minHeight: minHeight)
             .background(DisabledProminentFill.color(in: colorScheme), in: Capsule())
-    }
-}
-
-/// 停用時的玻璃按鈕:可用是 `.glass`,停用改中性外觀(系統 `.glass` 停用在玻璃面板上字會糊掉)。
-private struct GlassOrNeutralDisabledModifier: ViewModifier {
-    @Environment(\.isEnabled) private var isEnabled
-
-    func body(content: Content) -> some View {
-        if isEnabled {
-            content.buttonStyle(.glass)
-        } else {
-            content.buttonStyle(DisabledProminentButtonStyle())
-        }
-    }
-}
-
-extension View {
-    /// 玻璃按鈕,停用時改 `DisabledProminentButtonStyle`(#812)。
-    func glassOrNeutralDisabledButtonStyle() -> some View {
-        modifier(GlassOrNeutralDisabledModifier())
     }
 }
 
@@ -120,6 +103,9 @@ extension ShapeStyle where Self == SoftAccentFillStyle {
 extension EnvironmentValues {
     /// 主機主題在目前深淺色的 App 配色;沒有主機主題時是 `nil`。
     fileprivate var hostAppColors: AppThemeColors? { hostTheme?.app(ThemeAppearance(colorScheme)) }
+
+    /// 主機主題的 tint;沒有主機主題是 `nil`。
+    var hostThemeTint: Color? { hostAppColors?.tint.map(Color.init) }
 
     /// 主機主題的某個顏色，沒有就用主色 `AccentColor`。
     fileprivate func hostThemeColor(_ color: KeyPath<AppThemeColors, ThemeColor?>) -> Color {

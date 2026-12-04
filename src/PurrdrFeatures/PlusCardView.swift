@@ -13,7 +13,7 @@ struct PlusCardView: View {
     let manage: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: InlineButtonSpacing.betweenButtons) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     if titleIsWarning {
@@ -47,9 +47,7 @@ struct PlusCardView: View {
                 Button { perform(primary) } label: {
                     Text(label(primary)).frame(maxWidth: .infinity)
                 }
-                .filledProminentButtonStyle()
-                .buttonBorderShape(.capsule)
-                .controlSize(.large)
+                .primaryInlineButton()
                 .disabled(isWorking)
                 .accessibilityIdentifier("account.plusCard.primary")
             }
@@ -57,15 +55,14 @@ struct PlusCardView: View {
                 Button(action: manage) {
                     Text("Manage Subscription").frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .controlSize(.large)
+                .secondaryInlineButton()
                 .accessibilityIdentifier("account.plusCard.manage")
             }
             if let secondary = card.secondary {
                 Button { perform(secondary) } label: {
-                    Text(label(secondary)).frame(maxWidth: .infinity, minHeight: 44)
+                    Text(label(secondary)).frame(maxWidth: .infinity)
                 }
+                .secondaryInlineButton()
                 .disabled(isWorking)
                 .accessibilityIdentifier("account.plusCard.secondary")
             }

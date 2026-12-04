@@ -2932,6 +2932,17 @@
         }
       }
     },
+    "Chat and Input" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "聊天與輸入"
+          }
+        }
+      }
+    },
     "Chat and terminal don’t need a member account or subscription." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8493,13 +8504,13 @@
         }
       }
     },
-    "No Agents are turned on for this host. Open the Hosts tab, then Agent, to turn one on." : {
+    "No Agents are turned on for this host. Open Settings, choose this host, then Agent, to turn one on." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台主機還沒有開啟任何 Agent。到「主機」分頁的「Agent」開啟。"
+            "value" : "這台主機還沒有開啟任何 Agent。到「設定」分頁，選這台主機，再到「Agent」開啟。"
           }
         }
       }
@@ -9637,13 +9648,13 @@
         }
       }
     },
-    "Open the Hosts tab and turn on notifications for each host there." : {
+    "Open Settings, choose a host, and turn on notifications there." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "到「主機」分頁，逐台主機開啟通知。"
+            "value" : "到「設定」分頁，選一台主機，在那裡開啟通知。"
           }
         }
       }
@@ -10536,6 +10547,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 會員"
+          }
+        }
+      }
+    },
+    "Purrdr Plus · Active" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr Plus・已開通"
+          }
+        }
+      }
+    },
+    "Member" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "會員"
           }
         }
       }
@@ -12280,6 +12313,17 @@
         }
       }
     },
+    "Settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定"
+          }
+        }
+      }
+    },
     "Set Up %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12764,6 +12808,17 @@
         }
       }
     },
+    "Sign In or Join" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登入或加入會員"
+          }
+        }
+      }
+    },
     "Sign In With" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12903,17 +12958,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登入帳號後，才能收到這台主機的通知。"
-          }
-        }
-      }
-    },
-    "Sign in to your account to sync your hosts to your other devices." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登入帳號後，才能把主機同步到你的其他裝置。"
           }
         }
       }
@@ -13611,13 +13655,13 @@
         }
       }
     },
-    "Sync your hosts between your devices. Turn it on in the Hosts tab." : {
+    "Sync your hosts between your devices. Turn it on in Account." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在你的裝置之間同步主機。到「主機」分頁開啟。"
+            "value" : "在你的裝置之間同步主機。到「帳號」頁開啟。"
           }
         }
       }

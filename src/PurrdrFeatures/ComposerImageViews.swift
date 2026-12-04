@@ -449,10 +449,8 @@ struct AttachPanel: View {
                         addSelected()
                     } label: {
                         Text("Add \(selection.count)")
-                            .font(.body.weight(.semibold))
-                            .frame(maxWidth: .infinity, minHeight: 44)
                     }
-                    .filledProminentButtonStyle()
+                    .primaryInlineButton()
                     .padding([.horizontal, .bottom])
                     .accessibilityIdentifier("attach.add")
                 }

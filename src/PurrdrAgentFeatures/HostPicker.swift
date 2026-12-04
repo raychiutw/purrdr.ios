@@ -62,10 +62,12 @@ public final class HostPickerModel {
     }
 
     /// 登入 Shell、檔案：預設上次選的電腦，沒選過或已不在選項裡時用選取中主機。
+    /// `preferring`:從某台主機的頁面進來時先選它。
     public static func remembering(
-        _ scope: HostPickerScope, options: [HostOption], fallback: HostSelection, store: any HostPickerStore
+        _ scope: HostPickerScope, options: [HostOption], fallback: HostSelection, store: any HostPickerStore,
+        preferring: HostSelection? = nil
     ) -> HostPickerModel {
-        HostPickerModel(options: options, preferred: [store.load(scope), fallback]) { store.save($0, for: scope) }
+        HostPickerModel(options: options, preferred: [preferring, store.load(scope), fallback]) { store.save($0, for: scope) }
     }
 
     /// 新增聊天：預設聊天列表篩選的主機(`nil` 是所有主機)，所有主機時用選取中主機;不記住。

@@ -77,7 +77,7 @@ final class PlusUITests: XCTestCase {
         app.scrollIntoView(hostSync, search: .down)
         XCTAssertTrue(hostSync.exists, "付費牆沒有主機同步說明(\(size))")
         XCTAssertTrue(hostSync.label.contains("Sync your hosts between your devices"), hostSync.label)
-        XCTAssertFalse(hostSync.label.contains("Turn it on"), "未訂閱不該說到主機分頁開啟:\(hostSync.label)")
+        XCTAssertFalse(hostSync.label.contains("Turn it on"), "未訂閱不該說到在哪裡開啟:\(hostSync.label)")
         XCTAssertFalse(hostSync.buttons.firstMatch.exists || app.switches["plus.feature.hostSync"].exists, "主機同步說明列不該可操作(\(size))")
 
         let monthly = app.descendants(matching: .any)[Self.monthly].firstMatch
@@ -125,9 +125,9 @@ final class PlusUITests: XCTestCase {
         }
         let notifications = app.descendants(matching: .any)["plus.feature.notifications"].firstMatch
         XCTAssertTrue(notifications.label.contains("Off"), "還沒開通知時列尾該是關閉:\(notifications.label)")
-        // 主機同步是純說明列:已訂閱說明到主機分頁開啟,沒有列尾狀態,點了不推入任何頁面、也沒有開關。
+        // 主機同步是純說明列:已訂閱說明到帳號頁開啟,沒有列尾狀態,點了不推入任何頁面、也沒有開關。
         let hostSync = app.descendants(matching: .any)["plus.feature.hostSync"].firstMatch
-        XCTAssertTrue(hostSync.label.contains("Turn it on in the Hosts tab"), "已訂閱的主機同步說明不對:\(hostSync.label)")
+        XCTAssertTrue(hostSync.label.contains("Turn it on in Account"), "已訂閱的主機同步說明不對:\(hostSync.label)")
         XCTAssertFalse(app.switches["settings.hostSync"].exists || app.switches["hosts.sync"].exists, "Plus 頁不該有主機同步開關")
         hostSync.tap()
         XCTAssertTrue(app.descendants(matching: .any)["plus.list"].firstMatch.waitUntilExists(timeout: 2), "點主機同步說明列不該離開 Plus 頁")

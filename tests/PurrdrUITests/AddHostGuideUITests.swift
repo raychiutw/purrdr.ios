@@ -15,8 +15,7 @@ final class AddHostGuideUITests: XCTestCase {
 
         // 捷徑:同步來、這支裝置還沒配對的主機標示要配對，點它直接到配對頁;配對儲存後標示消失。
         step("未配對的 HTTPS 主機直接到配對") {
-            app.openHostsTab()
-            app.selectHostOnHostsTab("Studio HTTPS")
+            app.openHostDetail("Studio HTTPS")
             let status = app.staticTexts["Not Paired on This Device"].firstMatch
             XCTAssertTrue(status.waitUntilExists(timeout: 5), "沒有標示要配對")
             app.buttons["hosts.status.pair"].tap()
@@ -30,10 +29,9 @@ final class AddHostGuideUITests: XCTestCase {
             XCTAssertTrue(save.waitUntilExists(timeout: 15), "沒有通過連線測試")
             save.tap()
             app.buttons["guide.done"].tapWhenReady()
-            app.openHostsTab()
+            app.openHostDetail("Studio HTTPS")
             XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 5))
             XCTAssertTrue(app.staticTexts["Not Paired on This Device"].waitUntilGone(timeout: 5), "配對後不應該再標示")
-            // #741 後有已存主機就不在 Demo 模式,主機選單沒有 Demo;配對的 Studio HTTPS 本來就是選取中主機,不必再選。
         }
 
         step("Tailscale SSH 路徑存成主機") {
@@ -84,9 +82,10 @@ final class AddHostGuideUITests: XCTestCase {
             XCTAssertTrue(app.buttons["guide.done"].waitUntilExists(timeout: 5))
             app.buttons["guide.done"].tap()
 
-            app.openHostsTab()
-            XCTAssertTrue(app.overviewRow("hosts.connection").exists, "主機 tab 沒有新增的主機")
-            app.selectHostOnHostsTab("Studio HTTPS")  // 選回原本的主機(#741 後主機選單沒有 Demo),下一段從乾淨的狀態開始
+            app.openSettingsTab()
+            XCTAssertGreaterThanOrEqual(
+                app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "settings.host.")).count, 2, "設定根頁沒有新增的主機")
+            app.selectHostOnFilesTab("Studio HTTPS")  // 選回原本的主機(在設定瀏覽不改選取中主機),下一段從乾淨的狀態開始
         }
 
         // 原生 SSH(#342):開啟 SSH → 在哪裡連 → 主機與帳號 → 密碼 → 測試連線並加入;密碼路徑不出現「key」。
@@ -160,8 +159,8 @@ final class AddHostGuideUITests: XCTestCase {
             app.buttons["guide.done"].tapWhenReady()
             XCTAssertFalse(app.buttons["hosts.merge.decline"].firstMatch.exists, "已有同一種連線方式的主機,不該再問合併")
 
-            app.openHostsTab()
-            XCTAssertTrue(app.buttons["hosts.add"].waitUntilExists(timeout: 5), "沒有回到主機 tab")
+            app.openSettingsTab()
+            XCTAssertTrue(app.buttons["hosts.add"].waitUntilExists(timeout: 5), "沒有回到設定 tab")
         }
     }
 
@@ -267,7 +266,7 @@ final class AddHostGuideUITests: XCTestCase {
 
     @MainActor
     private func openGuide(_ app: XCUIApplication) {
-        app.openHostsTab()
+        app.openSettingsTab()
         let add = app.buttons["hosts.add"]
         XCTAssertTrue(add.waitUntilExists(timeout: 5))
         add.tap()

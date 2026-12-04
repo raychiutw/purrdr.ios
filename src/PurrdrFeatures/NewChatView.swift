@@ -54,7 +54,7 @@ public struct NewChatView: View {
                         // 系統空狀態(#626)。
                         ContentUnavailableView(
                             "No Agents Turned On", systemImage: "bubble.left.and.bubble.right",
-                            description: Text("No Agents are turned on for this host. Open the Hosts tab, then Agent, to turn one on."))
+                            description: Text("No Agents are turned on for this host. Open Settings, choose this host, then Agent, to turn one on."))
                             .listRowBackground(Color.clear)
                             .accessibilityIdentifier("newChat.noAgents")
                     }
@@ -190,9 +190,10 @@ public struct NewChatView: View {
                                 Text(model.startsShell ? "Open Shell" : model.isResuming ? "Resume" : "Start New Chat")
                             }
                         }
-                        .frame(maxWidth: .infinity, minHeight: 44)
                     }
-                    .filledProminentButtonStyle()
+                    .primaryInlineButton()
+                    .frame(maxWidth: .infinity)
+                    .listRowBackground(Color.clear)
                     .disabled(!model.canStart)
                     .accessibilityIdentifier("newChat.start")
                     .confirmationDialog(
@@ -571,6 +572,7 @@ struct FolderPickerView: View {
                 Text(message.text)
             } actions: {
                 Button("Try Again") { Task { await model.load() } }
+                    .primaryInlineButton()
                     .accessibilityIdentifier("folderPicker.retry")
             }
             .accessibilityIdentifier("folderPicker.error")
