@@ -10,7 +10,7 @@ final class AgentListUITests: XCTestCase {
         app.descendants(matching: .any)[chatRowID(paneID)].firstMatch
     }
 
-    /// 聊天列表頂部(#615):系統導覽列。大標題、右側 [電腦圖示｜＋] 與頭像(由左到右),系統搜尋欄(平常收起、往下拉才出現);
+    /// 聊天列表頂部(#615):系統導覽列。大標題、右側 [電腦圖示｜＋](由左到右;沒有頭像,#852),系統搜尋欄(平常收起、往下拉才出現);
     /// 往上滑時系統收合大標題,回到頂端大標題回來。
     @MainActor
     func testChatListTopBarCollapsesOnScroll() {
@@ -21,10 +21,9 @@ final class AgentListUITests: XCTestCase {
         XCTAssertTrue(title.waitUntilExists(timeout: 5), "沒有大標題")
         let host = app.buttons["toolbar.currentHost"].firstMatch
         let newChat = app.buttons["toolbar.newChat"].firstMatch
-        let account = app.buttons["toolbar.account"].firstMatch
-        XCTAssertTrue(host.exists && newChat.exists && account.exists, "頂列缺控制項")
+        XCTAssertTrue(host.exists && newChat.exists, "頂列缺控制項")
+        XCTAssertFalse(app.buttons["toolbar.account"].exists, "聊天 tab 不放帳號鈕(#852)")
         XCTAssertLessThan(host.frame.minX, newChat.frame.minX, "電腦圖示不在＋左邊")
-        XCTAssertLessThan(newChat.frame.minX, account.frame.minX, "＋不在頭像左邊")
         XCTAssertTrue(app.navigationBars.firstMatch.exists, "系統導覽列不見了")
 
         let expandedTitleMinY = title.frame.minY
@@ -39,7 +38,6 @@ final class AgentListUITests: XCTestCase {
         XCTAssertTrue(UITestWait.until(timeout: 5) {
             !title.existsWithoutIdle || !title.isHittable || title.frame.minY < expandedTitleMinY - 10
         }, "往下滑後大標題沒有收合 frame=\(title.frame) 展開時=\(expandedTitleMinY)")
-        XCTAssertTrue(app.buttons["toolbar.account"].firstMatch.exists, "往下滑後頭像不見了")
 
         // 往下滑回頂端(Demo 模式的結束膠囊與 tab 膠囊疊在列表底部,拖到畫面最下面會落在它們上,所以用輕掃,#741)。
         for _ in 0..<4 where !title.exists { list.swipeDown() }

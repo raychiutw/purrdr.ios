@@ -5,7 +5,7 @@ import PurrdrCore
 
 /// 一個視窗的導覽狀態(#37 故事 21、#31):Agent 列表之上以 sheet 開啟的畫面、兩欄的選取、鍵盤快捷鍵。
 ///
-/// 頂層是 4 個 tab(聊天、檔案、流量、設定,#376、#848);帳號、付費牆與歡迎頁是 sheet,一次只開一個。
+/// 頂層是 4 個 tab(聊天、檔案、流量、設定,#376、#848);付費牆與歡迎頁是 sheet,一次只開一個;帳號頁在設定 tab 的堆疊裡(#852)。
 /// iPad 多視窗時每個視窗各一份(由 `TopNavigationView` 持有);主機清單與選取中主機(`HostsModel`)是全 app 共用的。
 /// 聊天 tab 導覽堆疊的目的地(#641):整個堆疊只註冊這一個型別的 `navigationDestination(for:)`。
 package enum ChatsDestination: Hashable {
@@ -54,6 +54,8 @@ public final class TopNavigationModel {
     public var pendingAddHost = false
     /// 等著開詳細頁的主機(`purrdr://settings/host/<id>`,#851)。設定 tab 出現時推入，之後清掉。
     public var pendingSettingsHost: UUID?
+    /// 要開帳號頁(點了每日上限通知、`purrdr://` 之外的入口,#852)。設定 tab 出現時推入，之後清掉。
+    public var pendingAccount = false
 
     /// 對話欄顯示的 Agent(主機 + pane id,#39)。iPhone 與窄視窗時是推入的對話。
     public var selectedChat: ChatRoute? {
@@ -203,7 +205,7 @@ public final class TopNavigationModel {
         sheet = .welcome
     }
 
-    /// 從帳號與設定再看一次歡迎頁(換掉帳號 sheet,同一時間只開一個)。
+    /// 從設定再看一次歡迎頁(同一時間只開一個 sheet)。
     public func showWelcome() {
         sheet = .welcome
     }
@@ -266,6 +268,13 @@ public final class TopNavigationModel {
         sheet = nil
     }
 
+    /// 開帳號頁:切到設定 tab,由設定 tab 在它的堆疊推入帳號頁(#852)。
+    public func openAccount() {
+        pendingAccount = true
+        tab = .settings
+        sheet = nil
+    }
+
     /// 開所有主機用量頁:切到設定 tab。
     public func openAllUsage() {
         pendingAllUsage = true
@@ -274,7 +283,7 @@ public final class TopNavigationModel {
     }
 
     /// 點了通知(#668):收起 sheet;聊天類通知(已開出聊天)一律切回聊天 tab,不論目前在哪個 tab;
-    /// 主機服務通知開那台主機的編輯頁;每日上限通知開帳號頁(不換 tab);測試通知(`nil`)只收起 sheet、不換 tab。
+    /// 主機服務通知開那台主機的編輯頁;每日上限通知切到設定 tab 開帳號頁;測試通知(`nil`)只收起 sheet、不換 tab。
     public func openPushDestination(_ destination: PushDestination?) {
         sheet = nil
         switch destination {
@@ -282,7 +291,7 @@ public final class TopNavigationModel {
             tab = .chats
             openChat(route)
         case .hostEditor(let id): openHostEditor(id)
-        case .accountNotifications: sheet = .member
+        case .accountNotifications: openAccount()
         case .hostPage(let id): openHostEditor(id)
         case .allUsage: openAllUsage()
         case nil: break
@@ -310,8 +319,8 @@ public final class TopNavigationModel {
         case .openTerminal: if let selectedChat { openedTerminal = selectedChat }
         case .newChat: openNewChat()
         case .settings:
-            // 設定併進帳號 sheet(#503)。
-            sheet = .member
+            // 設定 tab(#852):帳號與 App 設定都在裡面。
+            tab = .settings
         case .showChats, .showFiles, .showTraffic, .showSettingsTab:
             if let tab = command.tab { self.tab = tab }
         case .toggleConversationPanel: toggleConversationPanel()
@@ -338,15 +347,13 @@ public final class TopNavigationModel {
         switch url.host()?.lowercased() {
         case "settings":
             // `purrdr://settings/host/<id>`:切到設定 tab 開那台主機的詳細頁(#851)。
-            // `purrdr://settings` 仍開帳號與設定 sheet,不換 tab;帳號搬進設定 tab 後再改。
+            // `purrdr://settings`(不帶路徑)只切到設定 tab(#852)。
             if url.pathComponents.count > 1 {
                 guard let hostID = Self.settingsHostID(in: url) else { return false }
                 pendingSettingsHost = hostID
-                sheet = nil
-                tab = .settings
-            } else {
-                sheet = .member
             }
+            sheet = nil
+            tab = .settings
         case "chats":
             // 桌面小工具沒有 Agent 時的連結(#763):只開聊天列表。
             sheet = nil
@@ -413,8 +420,6 @@ public enum TopLevelTab: String, CaseIterable, Identifiable, Hashable, Sendable 
 
 /// 以 sheet 開啟的畫面(不是 tab)。
 public enum TopLevelSheet: String, Identifiable, Sendable {
-    /// 帳號與設定頁(#246、#503;右上角帳號鈕):會員、Purrdr Plus 開通步驟、設定(外觀、App 鎖…)、登入方式、刪除會員。
-    case member
     /// Purrdr Plus 的付費牆與訂閱摘要(#28)。
     case plus
     /// 第一次開啟的歡迎頁(#34)。

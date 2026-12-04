@@ -102,7 +102,7 @@ final class IPadLayoutUITests: XCTestCase {
         XCTAssertTrue(tab.exists, "對話推走了列表")
     }
 
-    /// 硬體鍵盤：Option-Command-, 開 App 設定(Command-, 是系統的 Settings…,開 iOS 設定 app)。
+    /// 硬體鍵盤：Option-Command-, 切到設定 tab(Command-, 是系統的 Settings…,開 iOS 設定 app)。
     @MainActor
     func testAppSettingsShortcutOpensAccount() throws {
         let app = launchInLandscape()

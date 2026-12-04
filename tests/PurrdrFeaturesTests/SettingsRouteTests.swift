@@ -24,6 +24,12 @@ struct SettingsRouteTests {
             "hostServiceInstall": .hostServiceInstall(id),
             "loginShell": .loginShell(.host(id)),
             "allUsage": .allUsage,
+            "account": .account,
+            "plus": .plus,
+            "pushDevices": .pushDevices,
+            "signInMethods": .signInMethods,
+            "signInDevices": .signInDevices,
+            "accountEntry": .accountEntry(.signIn),
             "notifications": .notifications(.host(id)),
             "agents": .agents(.host(id)),
             "agent": .agent(.host(id), .codex),
@@ -80,6 +86,13 @@ struct SettingsRouteTests {
             (.hostServiceInstall(Self.hostID), "Install or Update the Host Service"),
             (.allUsage, "Usage on All Hosts"),
             (.addHost, "Add Host"),
+            (.account, "Account"),
+            (.plus, "Purrdr Plus"),
+            (.pushDevices, "Notification Devices"),
+            (.signInMethods, "Sign-In Methods"),
+            (.signInDevices, "Signed-In Devices"),
+            (.accountEntry(.signIn), "Sign In"),
+            (.accountEntry(.join), "Join as a Member"),
             (.notifications(.host(Self.hostID)), "Notifications"),
             (.agents(.host(Self.hostID)), "Agent"),
             (.hostService(Self.hostID), "Host Service"),
@@ -127,6 +140,33 @@ struct SettingsRouteTests {
         }
         for route in [SettingsRoute.allUsage, .addHost, .importGuide(Self.importURL), .importFailed] {
             #expect(route.parent == nil)
+        }
+    }
+
+    @Test("帳號頁直接在設定底下;Purrdr Plus、通知裝置、登入方式、已登入裝置、登入與加入頁只有帳號頁一個父路由(#852)")
+    func accountRoutesHaveOnlyAccountAsParent() {
+        #expect(SettingsRoute.account.parent == nil)
+        for route in [
+            SettingsRoute.plus, .pushDevices, .signInMethods, .signInDevices,
+            .accountEntry(.signIn), .accountEntry(.join), .accountEntry(.joinStep(.activatePlus)),
+        ] {
+            #expect(route.parent == .account)
+        }
+    }
+
+    @Test("帳號相關路由不帶主機(在設定瀏覽主機不受影響)")
+    func accountRoutesCarryNoHost() {
+        for route in [SettingsRoute.account, .plus, .pushDevices, .signInMethods, .signInDevices, .accountEntry(.join)] {
+            #expect(route.hostID == nil)
+            #expect(route.hostSelection == nil)
+        }
+    }
+
+    @Test("沒有任何路由的父路由是 Purrdr Plus 或通知裝置(它們是葉子,從帳號頁進)")
+    func plusAndPushDevicesAreLeaves() {
+        for (name, route) in Self.samples {
+            #expect(route.parent != .plus, "\(name)")
+            #expect(route.parent != .pushDevices, "\(name)")
         }
     }
 

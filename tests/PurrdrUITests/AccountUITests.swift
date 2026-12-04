@@ -1,6 +1,6 @@
 import XCTest
 
-/// 帳號頁(#246、#409):右上角帳號鈕、Purrdr Plus 卡、主機同步與通知不在帳號頁。
+/// 帳號頁(#246、#409、#852):設定 tab 根頁的帳號卡、Purrdr Plus 卡、主機同步與通知不在帳號頁。
 /// 預設未加入會員;`-uiTestingMember`／`-uiTestingPlusMember`／`-uiTestingLinkMerge` 以假後台的會員啟動。
 final class AccountUITests: XCTestCase {
     override func setUp() {
@@ -83,5 +83,35 @@ final class AccountUITests: XCTestCase {
 
         XCTAssertTrue(app.element("member.identity.google").waitUntilExists(timeout: 10), "合併後應該有 Google 這種登入方式")
         XCTAssertTrue(app.element("sheet.merge").waitUntilGone(timeout: 5), "合併 sheet 沒有收起")
+    }
+
+    /// 帳號卡 → 帳號頁 → Purrdr Plus → 返回 → 通知裝置 → 逐層返回到設定根頁(#852):全在設定 tab 的同一個堆疊,tab bar 一直都在;
+    /// 通知裝置與 Purrdr Plus 都只從帳號頁進(同一個父頁)。
+    @MainActor
+    func testAccountCardPushesAccountPlusAndPushDevicesThenBacksOut() {
+        let app = XCUIApplication.launchUITesting(flags: [.uiTestingMember])
+
+        app.openSettingsTab()
+        let card = app.buttons["settings.accountCard"].firstMatch
+        XCTAssertTrue(card.waitUntilExists(timeout: 10), "設定根頁沒有帳號卡")
+        card.tap()
+        XCTAssertTrue(app.element("sheet.account").waitUntilExists(timeout: 10), "帳號卡沒有推入帳號頁")
+        XCTAssertTrue(app.tabBars.firstMatch.isHittable, "帳號頁在設定 tab 的堆疊裡,tab bar 應該還在")
+
+        let plusAction = app.buttons["account.plusCard.primary"]
+        XCTAssertTrue(plusAction.waitUntilExists(timeout: 10), "帳號頁沒有開通按鈕")
+        plusAction.tap()
+        XCTAssertTrue(app.element("plus.benefits").waitUntilExists(timeout: 10), "沒有推入 Purrdr Plus")
+        app.buttons["BackButton"].firstMatch.tap()
+
+        let devices = app.element("member.pushDevices")
+        XCTAssertTrue(app.scrollSheet("sheet.account", to: devices, search: .down, timeout: 10), "帳號頁沒有通知裝置")
+        devices.tap()
+        XCTAssertTrue(app.element("account.pushDevices").waitUntilExists(timeout: 10), "沒有推入通知裝置")
+
+        app.buttons["BackButton"].firstMatch.tap()
+        XCTAssertTrue(app.element("sheet.account").waitUntilExists(timeout: 10), "返回沒有回到帳號頁")
+        app.buttons["BackButton"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["settings.accountCard"].firstMatch.waitUntilExists(timeout: 10), "返回沒有回到設定根頁")
     }
 }

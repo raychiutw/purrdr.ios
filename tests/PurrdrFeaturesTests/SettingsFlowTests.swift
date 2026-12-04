@@ -1,4 +1,5 @@
 import Foundation
+import PurrdrCore
 @testable import PurrdrFeatures
 import Testing
 
@@ -92,5 +93,132 @@ struct SettingsFlowTests {
         flow.cancelDeletion()
 
         #expect(flow.pendingDeletion == nil)
+    }
+
+    // MARK: - 帳號(#852)
+
+    @Test("帳號卡:換成只有帳號頁的路徑")
+    func openingAccountReplacesPath() {
+        let flow = SettingsFlow()
+        flow.path = [.addHost]
+
+        flow.openAccount()
+
+        #expect(flow.path == [.account])
+    }
+
+    @Test("需要登入(主機頁的通知、主機同步):在同一個堆疊推入帳號頁,登入完成回到原頁")
+    func signInReturnsToOriginPage() {
+        let flow = SettingsFlow()
+        flow.path = [.host(.host(Self.studioID))]
+
+        flow.requestSignIn()
+        #expect(flow.path == [.host(.host(Self.studioID)), .account])
+
+        flow.signInFinished()
+        #expect(flow.path == [.host(.host(Self.studioID))])
+    }
+
+    @Test("登入走到加入流程的推入頁,完成後仍回到原頁")
+    func signInReturnsFromEntryPages() {
+        let flow = SettingsFlow()
+        flow.path = [.host(.host(Self.studioID))]
+        flow.requestSignIn()
+        flow.showEntryPages([.join])
+        #expect(flow.path == [.host(.host(Self.studioID)), .account, .accountEntry(.join)])
+
+        flow.signInFinished()
+
+        #expect(flow.path == [.host(.host(Self.studioID))])
+    }
+
+    @Test("從設定根頁需要登入:登入完成回到根頁")
+    func signInReturnsToRoot() {
+        let flow = SettingsFlow()
+
+        flow.requestSignIn()
+        flow.signInFinished()
+
+        #expect(flow.path.isEmpty)
+    }
+
+    @Test("從帳號卡進帳號頁(不是被要求登入):登入完成留在帳號頁")
+    func signInFromAccountCardStaysOnAccount() {
+        let flow = SettingsFlow()
+        flow.openAccount()
+
+        flow.signInFinished()
+
+        #expect(flow.path == [.account])
+    }
+
+    @Test("使用者自己返回原頁後,不再當成登入要求:之後從帳號卡進帳號頁登入不會被踢回")
+    func manualBackCancelsPendingReturn() {
+        let flow = SettingsFlow()
+        flow.path = [.host(.host(Self.studioID))]
+        flow.requestSignIn()
+
+        flow.path = [.host(.host(Self.studioID))]
+        flow.path.append(.account)
+        flow.signInFinished()
+
+        #expect(flow.path == [.host(.host(Self.studioID)), .account])
+    }
+
+    @Test("沒登入流程的頁面接在帳號頁後面;流程回到選擇頁就收掉,前面的路徑不動")
+    func entryPagesFollowAccountPage() {
+        let flow = SettingsFlow()
+        flow.path = [.host(.host(Self.studioID)), .account]
+
+        flow.showEntryPages([.signIn])
+        #expect(flow.path == [.host(.host(Self.studioID)), .account, .accountEntry(.signIn)])
+        #expect(flow.entryPagesOnPath == [.signIn])
+
+        flow.showEntryPages([])
+        #expect(flow.path == [.host(.host(Self.studioID)), .account])
+        #expect(flow.entryPagesOnPath.isEmpty)
+    }
+
+    @Test("路徑上沒有帳號頁時,沒登入流程不推頁")
+    func entryPagesNeedAccountPage() {
+        let flow = SettingsFlow()
+        flow.path = [.addHost]
+
+        flow.showEntryPages([.signIn])
+
+        #expect(flow.path == [.addHost])
+    }
+
+    @Test("加入流程第 2 步起左上關閉:收掉流程的頁,留在帳號頁")
+    func closingEntryReturnsToAccount() {
+        let flow = SettingsFlow()
+        flow.path = [.account]
+        flow.showEntryPages([.join, .joinStep(.activatePlus)])
+
+        flow.closeEntry()
+
+        #expect(flow.path == [.account])
+    }
+
+    @Test("在帳號頁開通 Purrdr Plus 後:收起 Purrdr Plus 頁回帳號頁;不在 Purrdr Plus 頁時不動")
+    func plusActivatedPopsPlusPage() {
+        let flow = SettingsFlow()
+        flow.path = [.account, .plus]
+        flow.plusActivated()
+        #expect(flow.path == [.account])
+
+        flow.path = [.account, .pushDevices]
+        flow.plusActivated()
+        #expect(flow.path == [.account, .pushDevices])
+    }
+
+    @Test("帳號頁在路徑上才算:用來決定離開帳號頁時重設沒登入流程")
+    func showsAccountReflectsPath() {
+        let flow = SettingsFlow()
+        #expect(!flow.isOnAccount)
+        flow.path = [.host(.host(Self.studioID)), .account]
+        #expect(flow.isOnAccount)
+        flow.path = [.host(.host(Self.studioID))]
+        #expect(!flow.isOnAccount)
     }
 }

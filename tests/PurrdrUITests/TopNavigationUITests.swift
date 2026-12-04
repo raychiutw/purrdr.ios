@@ -72,7 +72,6 @@ final class TopNavigationUITests: XCTestCase {
             ("設定", { app.openSettingsTab() }, "Settings", "hosts.add"),
         ]
         var titleFrames: [(name: String, frame: CGRect)] = []
-        var accountFrames: [(name: String, frame: CGRect)] = []
         for tab in tabs {
             tab.open()
             // 聊天列表載入完才量。
@@ -80,26 +79,17 @@ final class TopNavigationUITests: XCTestCase {
             let title = app.topBarTitle(tab.title)
             XCTAssertTrue(title.waitUntilExists(timeout: 10), "\(tab.name) tab 沒有大標題")
             XCTAssertEqual(title.label, tab.title, "\(tab.name) tab 的大標題不是 tab 名稱")
-            let account = app.buttons["toolbar.account"].firstMatch
             let control = app.descendants(matching: .any)[tab.control].firstMatch
             XCTAssertTrue(control.waitUntilExists(timeout: 5), "\(tab.name) tab 沒有右側控制項(\(tab.control))")
             if tab.title == "Settings" {
-                // 設定 tab 沒有頭像鈕,也沒有電腦圖示選單(#851)。
-                XCTAssertFalse(account.exists, "設定 tab 不放帳號鈕")
+                // 設定 tab 沒有頭像鈕,也沒有電腦圖示選單(#851);帳號在根頁的帳號卡(#852)。
+                XCTAssertTrue(app.buttons["settings.accountCard"].firstMatch.exists, "設定根頁沒有帳號卡")
                 XCTAssertFalse(app.buttons["hosts.host"].exists, "設定 tab 不放主機選單")
-                titleFrames.append((tab.name, title.frame))
-                continue
             }
-            XCTAssertTrue(account.waitUntilExists(timeout: 5), "\(tab.name) tab 沒有帳號鈕")
-            XCTAssertLessThan(control.frame.maxX, account.frame.minX, "\(tab.name) tab 的右側控制項和帳號鈕重疊")
-            // 帳號圓圈與同列的系統工具列鈕一樣高(#615:都是系統玻璃鈕,不自加尺寸;XCUI 的 frame 只報內容 36pt)。
-            if tab.title == "Chats" {
-                let newChat = app.buttons["toolbar.newChat"].firstMatch
-                XCTAssertEqual(account.frame.height, newChat.frame.height, accuracy: 1, "帳號圓圈 \(account.frame) 與工具列鈕 \(newChat.frame) 不一樣高")
-            }
+            // 四個 tab 都沒有頭像鈕(#852)。
+            XCTAssertFalse(app.buttons["toolbar.account"].exists, "\(tab.name) tab 不放帳號鈕")
             titleFrames.append((tab.name, title.frame))
-            accountFrames.append((tab.name, account.frame))
-            print("TOPBAR \(tab.name) title=\(title.frame) account=\(account.frame) control=\(control.frame)")
+            print("TOPBAR \(tab.name) title=\(title.frame) control=\(control.frame)")
         }
         // 四個 tab 的大標題位置一致(#615:聊天搜尋欄平常收起,標題與其他 tab 同為大標題)。
         let titleReference = titleFrames[0]
@@ -107,32 +97,20 @@ final class TopNavigationUITests: XCTestCase {
             XCTAssertEqual(entry.frame.minX, titleReference.frame.minX, accuracy: 2, "\(entry.name) tab 的大標題水平位置和\(titleReference.name)不同")
             XCTAssertEqual(entry.frame.midY, titleReference.frame.midY, accuracy: 2, "\(entry.name) tab 的大標題垂直位置和\(titleReference.name)不同")
         }
-        let accountReference = accountFrames[0]
-        for entry in accountFrames.dropFirst() {
-            XCTAssertEqual(entry.frame.minX, accountReference.frame.minX, accuracy: 2, "\(entry.name) tab 的帳號鈕水平位置和\(accountReference.name)不同")
-            XCTAssertEqual(entry.frame.height, accountReference.frame.height, accuracy: 2, "\(entry.name) tab 的帳號鈕高度和\(accountReference.name)不同")
-            XCTAssertEqual(entry.frame.midY, accountReference.frame.midY, accuracy: 2, "\(entry.name) tab 的帳號鈕垂直位置和\(accountReference.name)不同")
-        }
 
         // icon-only 按鈕都要有 accessibility label(HIG 檢核清單 20.2);每顆 ≥ 44pt。
         app.openTab(.chats)
         let newChat = app.buttons["toolbar.newChat"].firstMatch
         XCTAssertTrue(newChat.waitUntilExists(timeout: 10), "聊天 tab 沒有新增聊天")
         XCTAssertEqual(newChat.label, "New Chat")
-        XCTAssertEqual(app.buttons["toolbar.account"].firstMatch.label, "Account")
-        XCTAssertLessThan(newChat.frame.maxX, app.buttons["toolbar.account"].firstMatch.frame.minX, "兩顆右上按鈕重疊")
 
-        // 背景中收到 `purrdr://settings`:開帳號與設定 sheet。
+        // 背景中收到 `purrdr://settings`:切到設定 tab(#852),帳號卡點了推入帳號頁。
         XCUIDevice.shared.press(.home)
         XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10), "app 沒有進背景")
         app.open(settingsLink)
+        XCTAssertTrue(app.buttons["settings.accountCard"].firstMatch.waitUntilExists(timeout: 10), "深層連結沒有切到設定 tab")
+        app.openAccount()
         app.waitForAccountSheet()
         app.closeAccountSheet()
-
-        // 點擊範圍(HIG 44pt):帳號鈕是工具列的 44pt 玻璃圓鈕,XCUI 回報的 frame 只有裡面 30pt 的頭像,
-        // 所以改驗行為——點在頭像外 18pt(圓鈕範圍內)也要開得出帳號頁。
-        app.buttons["toolbar.account"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .withOffset(CGVector(dx: 18, dy: 0)).tap()
-        XCTAssertTrue(app.element("account.signedOut").waitUntilExists(timeout: 10), "點頭像外圍(44pt 範圍內)沒有開出帳號頁")
     }
 }

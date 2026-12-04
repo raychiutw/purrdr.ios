@@ -91,7 +91,6 @@ struct FolderBrowserView: View {
             hostMenu: AnyView(HostSelectionMenu(model: hostPicker, addHost: actions.addHost)),
             hostIdentifier: "files.host",
             plus: AnyView(uploadControl),
-            account: actions.account,
             search: TopBarContent.Search(text: $model.query, focus: $searchFocused, identifier: "files.search"))
     }
 

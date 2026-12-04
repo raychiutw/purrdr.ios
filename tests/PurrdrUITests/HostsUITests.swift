@@ -265,6 +265,7 @@ final class HostsUITests: XCTestCase {
         XCTAssertTrue(app.settingsHostRow("Build Box").exists, "根頁沒有 Build Box")
         XCTAssertTrue(app.buttons["settings.addHostRow"].exists, "主機清單最後沒有「新增主機」列")
         XCTAssertFalse(app.buttons["toolbar.account"].exists, "設定 tab 不放帳號鈕")
+        XCTAssertTrue(app.buttons["settings.accountCard"].exists, "設定根頁最上面沒有帳號卡(#852)")
         XCTAssertFalse(app.buttons["hosts.host"].exists, "設定 tab 不放電腦圖示主機選單")
 
         app.settingsHostRow("Studio Mac").tap()

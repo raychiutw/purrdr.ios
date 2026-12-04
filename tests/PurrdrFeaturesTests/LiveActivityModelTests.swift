@@ -215,7 +215,7 @@ struct LiveActivityModelTests {
     func overviewLinkOpensChats() {
         let navigation = TopNavigationModel()
         navigation.tab = .settings
-        navigation.sheet = .member
+        navigation.sheet = .plus
         #expect(navigation.open(LiveActivityLink.overviewURL))
         #expect(navigation.tab == .chats)
         #expect(navigation.sheet == nil)
