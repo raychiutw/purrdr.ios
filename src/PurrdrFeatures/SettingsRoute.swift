@@ -25,6 +25,12 @@ enum SettingsRoute: Hashable {
     case loginShell(HostSelection)
     /// 所有主機用量頁(#794、ADR-0023):直接在設定底下。
     case allUsage
+    /// 主機通知子頁(#854):開關、通知種類、測試通知。
+    case notifications(HostSelection)
+    /// Agent 列表子頁(#854):這台主機的每種 Agent。
+    case agents(HostSelection)
+    /// 某種 Agent 的詳細頁(#854):啟用、偵測結果、Hook 與手機核准(第 4 層)。
+    case agent(HostSelection, AgentID)
 
     /// 頁面標題:等於父頁上點進來的那一列的文字。
     var title: SettingsRouteTitle {
@@ -39,6 +45,9 @@ enum SettingsRoute: Hashable {
         case .hostServiceInstall: .text("Install or Update the Host Service")
         case .loginShell: .text("Login Shell")
         case .allUsage: .text("Usage on All Hosts")
+        case .notifications: .text("Notifications")
+        case .agents: .text("Agent")
+        case .agent(_, let agent): .agentName(agent)
         }
     }
 
@@ -49,24 +58,28 @@ enum SettingsRoute: Hashable {
         case .pairGuide(let id), .connectionSettings(let id), .share(let id), .hostServiceUpdate(let id),
             .hostServiceInstall(let id):
             .host(.host(id))
-        case .loginShell(let selection): .host(selection)
+        case .loginShell(let selection), .notifications(let selection), .agents(let selection): .host(selection)
+        case .agent(let selection, _): .agents(selection)
         }
     }
 
     /// 路由所屬的主機 id(範例主機與沒有主機的頁面是 `nil`)。
     var hostID: UUID? {
         switch self {
-        case .host(.host(let id)), .loginShell(.host(let id)), .pairGuide(let id), .connectionSettings(let id), .share(let id),
+        case .host(.host(let id)), .loginShell(.host(let id)), .notifications(.host(let id)), .agents(.host(let id)),
+            .agent(.host(let id), _), .pairGuide(let id), .connectionSettings(let id), .share(let id),
             .hostServiceUpdate(let id), .hostServiceInstall(let id):
             id
-        case .host(.demo), .loginShell(.demo), .addHost, .importGuide, .importFailed, .allUsage: nil
+        case .host(.demo), .loginShell(.demo), .notifications(.demo), .agents(.demo), .agent(.demo, _), .addHost, .importGuide, .importFailed, .allUsage: nil
         }
     }
 
     /// 路由所屬的主機(範例主機也算);沒有主機的頁面是 `nil`。
     var hostSelection: HostSelection? {
         switch self {
-        case .host(let selection), .loginShell(let selection): return selection
+        case .host(let selection), .loginShell(let selection), .notifications(let selection), .agents(let selection),
+            .agent(let selection, _):
+            return selection
         default: return hostID.map { HostSelection.host($0) }
         }
     }
@@ -76,6 +89,8 @@ enum SettingsRoute: Hashable {
 enum SettingsRouteTitle: Equatable {
     case text(String)
     case hostName(HostSelection)
+    /// Agent 的顯示名稱(例如 Claude Code)。
+    case agentName(AgentID)
 }
 
 extension SettingsRoute: HidesTabBarOnPush {

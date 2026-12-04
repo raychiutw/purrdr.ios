@@ -24,6 +24,9 @@ struct SettingsRouteTests {
             "hostServiceInstall": .hostServiceInstall(id),
             "loginShell": .loginShell(.host(id)),
             "allUsage": .allUsage,
+            "notifications": .notifications(.host(id)),
+            "agents": .agents(.host(id)),
+            "agent": .agent(.host(id), .codex),
         ]
     }
 
@@ -43,7 +46,7 @@ struct SettingsRouteTests {
         for (name, route) in Self.samples {
             switch route.title {
             case .text(let text): #expect(!text.isEmpty, "\(name) 沒有標題")
-            case .hostName: break
+            case .hostName, .agentName: break
             }
             var cursor: SettingsRoute? = route
             var steps = 0
@@ -72,10 +75,33 @@ struct SettingsRouteTests {
             (.hostServiceInstall(Self.hostID), "Install or Update the Host Service"),
             (.allUsage, "Usage on All Hosts"),
             (.addHost, "Add Host"),
+            (.notifications(.host(Self.hostID)), "Notifications"),
+            (.agents(.host(Self.hostID)), "Agent"),
         ]
         for (route, text) in expected {
             #expect(route.title == .text(text))
         }
+    }
+
+    @Test("Agent 頁的標題是 Agent 名稱,父頁是 Agent 列表")
+    func agentTitleIsAgentName() {
+        let route = SettingsRoute.agent(.host(Self.hostID), .codex)
+        #expect(route.title == .agentName(.codex))
+        #expect(route.parent == .agents(.host(Self.hostID)))
+    }
+
+    @Test("設定 › 主機 › Agent › 某種 Agent 是四層,返回逐層走回根頁")
+    func agentIsFourLevelsDeep() {
+        var depth = 0
+        var cursor: SettingsRoute? = .agent(.host(Self.hostID), .codex)
+        var chain: [SettingsRoute] = []
+        while let current = cursor {
+            chain.append(current)
+            depth += 1
+            cursor = current.parent
+        }
+        #expect(chain == [.agent(.host(Self.hostID), .codex), .agents(.host(Self.hostID)), .host(.host(Self.hostID))])
+        #expect(depth + 1 == 4)
     }
 
     @Test("主機的子頁父頁是那台主機的詳細頁;用量與新增主機直接在設定底下")
@@ -84,6 +110,7 @@ struct SettingsRouteTests {
         for route in [
             SettingsRoute.connectionSettings(Self.hostID), .share(Self.hostID), .loginShell(.host(Self.hostID)),
             .hostServiceUpdate(Self.hostID), .hostServiceInstall(Self.hostID), .pairGuide(Self.hostID),
+            .notifications(.host(Self.hostID)), .agents(.host(Self.hostID)),
         ] {
             #expect(route.parent == host)
         }
@@ -106,6 +133,9 @@ struct SettingsRouteTests {
         #expect(SettingsRoute.host(.host(Self.hostID)).hostID == Self.hostID)
         #expect(SettingsRoute.connectionSettings(Self.hostID).hostID == Self.hostID)
         #expect(SettingsRoute.loginShell(.host(Self.hostID)).hostID == Self.hostID)
+        #expect(SettingsRoute.notifications(.host(Self.hostID)).hostID == Self.hostID)
+        #expect(SettingsRoute.agent(.host(Self.hostID), .codex).hostID == Self.hostID)
+        #expect(SettingsRoute.agents(.demo).hostID == nil)
         #expect(SettingsRoute.host(.demo).hostID == nil)
         #expect(SettingsRoute.loginShell(.demo).hostID == nil)
         #expect(SettingsRoute.addHost.hostID == nil)

@@ -366,9 +366,12 @@ final class DailySmokeUITests: XCTestCase {
         let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember, .seedHost])
         step("主機 tab 的通知開關在首頁(#742),有 Plus 時不鎖定") {
             app.openHostDetail()
+            app.openHostNotifications()
             let toggle = app.switches["hosts.notifications.toggle"]
-            XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 10, timeout: 10), "有 Plus 時主機首頁沒有通知開關")
+            XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 10, timeout: 10), "有 Plus 時通知子頁沒有通知開關")
             XCTAssertFalse(app.buttons["hosts.tool.notifications.locked"].exists, "有 Plus 不該鎖定通知")
+            app.goBackOnePage()
+            app.goBackOnePage()
         }
         step("帳號頁與通知裝置") {
             // 設定 tab 沒有帳號鈕(#848):到檔案 tab 開帳號頁。
@@ -390,6 +393,7 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertFalse(app.element("account.notifications").exists, "帳號頁不該有通知列")
             app.closeAccountSheet()
             app.openHostDetail()
+            app.openHostNotifications()
             let host = PushSettingsUITests.seededHost
             let toggle = app.switches["hosts.notifications.toggle"]
             XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 10, timeout: 10), "主機首頁沒有通知開關")
@@ -400,7 +404,6 @@ final class DailySmokeUITests: XCTestCase {
             toggle.expectValue("Notifications On")
             let kinds = app.element("hosts.notifications.kinds")
             XCTAssertTrue(app.scrollIntoView(kinds, search: .down, limit: 6, timeout: 5), "開啟後沒有通知種類")
-            kinds.tap()
             let daily = app.switches["hosts.push.\(host).kind.daily_limit_reached"]
             XCTAssertTrue(app.scrollIntoView(daily, search: .down, limit: 6, timeout: 10), "後台清單的「每日上限已達」沒有開關")
             XCTAssertTrue(daily.isEnabled)
@@ -431,9 +434,11 @@ final class DailySmokeUITests: XCTestCase {
         }
         step("主機首頁的通知區看得到今日上限,沒有主機同步與付費牆") {
             app.openHostDetail()
+            app.openHostNotifications()
             let summary = app.descendants(matching: .any)["hosts.push.usage"].firstMatch
             XCTAssertTrue(app.scrollIntoView(summary, search: .down, limit: 10, timeout: 10), "主機首頁沒有今日上限")
             XCTAssertTrue(summary.label.contains("23") && summary.label.contains("100"), "今日上限列內容不對:\(summary.label)")
+            app.goBackOnePage()
             XCTAssertFalse(app.element("hosts.sync").exists || app.element("hosts.sync.signIn").exists, "上架版主機首頁不該有主機同步")
             XCTAssertFalse(app.element("plus.benefits").exists, "上架版不該有付費牆")
         }
@@ -485,16 +490,21 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(codexCard.label.contains("Resets"), "圓環卡沒有重置時間:\(codexCard.label)")
             // 沒有 Plus 也能用通知(#675):不再鎖定;沒登入帳號時通知區是「需要登入帳號」(#742)。
             XCTAssertFalse(app.buttons["hosts.tool.notifications.locked"].exists, "通知不再需要 Plus,不該鎖定")
+            app.openHostNotifications()
             XCTAssertTrue(app.scrollIntoView(app.buttons["hosts.notifications.signIn"], search: .down, limit: 10, timeout: 5), "沒登入時通知區沒有「需要登入帳號」")
+            app.goBackOnePage()
             XCTAssertTrue(app.overviewRow("hosts.tool.loginShell").exists, "首頁沒有登入 Shell")
         }
         step("主機的 Agent 設定在首頁:關掉 Codex 後用量區不再列、新增聊天不再出現 Codex(#477、#742)") {
+            app.openHostAgent("codex")
             let codex = app.switches["hosts.agents.codex"]
-            XCTAssertTrue(app.scrollIntoView(codex, search: .both, limit: 10, timeout: 5), "首頁沒有 Codex 開關")
+            XCTAssertTrue(codex.waitUntilExists(timeout: 5), "Agent 詳細頁沒有 Codex 開關")
             XCTAssertTrue(codex.waitUntilExistsAndSettled(timeout: 5), "Codex 開關沒有穩定")
             XCTAssertEqual(codex.value as? String, "1", "既有主機升級後應預設開啟目前顯示用量的 Codex")
             // 等開關位置穩定再點,並以 value 確認真的關掉(#716)。
             XCTAssertTrue(codex.setSwitch(to: "0"), "Codex 開關沒有關掉")
+            app.goBackOnePage()
+            app.goBackOnePage()
             XCTAssertTrue(app.scrollIntoView(app.element("usage.card.claudeCode.fiveHour"), search: .up, limit: 12, timeout: 5), "Claude 用量被一起關掉了")
             XCTAssertFalse(app.element("usage.card.codex.fiveHour").waitUntilExists(timeout: 2), "關掉 Codex 後用量區還列著它")
             // Demo 主機偵測得到 Antigravity,所以選擇裡還有 Claude Code 與它;關掉的 Codex 不在選擇裡。

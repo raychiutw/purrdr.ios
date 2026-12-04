@@ -279,6 +279,34 @@ extension XCUIApplication {
         XCTAssertTrue(element("hosts.status").waitUntilExists(timeout: 10), "沒有開出主機詳細頁", file: file, line: line)
     }
 
+    /// 主機詳細頁 → 「通知」列,推入通知子頁(#854)。
+    @MainActor
+    func openHostNotifications(file: StaticString = #filePath, line: UInt = #line) {
+        let row = element("hosts.notifications")
+        XCTAssertTrue(scrollIntoView(row, search: .down, limit: 12, timeout: 5), "主機頁沒有通知列", file: file, line: line)
+        row.tap()
+        XCTAssertTrue(element("hosts.notifications.page").waitUntilExists(timeout: 10), "沒有開出通知子頁", file: file, line: line)
+    }
+
+    /// 主機詳細頁 → 「Agent」列 → 某種 Agent(`canonicalName`,例如 `codex`),推入第 4 層 Agent 詳細頁(#854)。
+    @MainActor
+    func openHostAgent(_ canonicalName: String, file: StaticString = #filePath, line: UInt = #line) {
+        let agents = element("hosts.agents")
+        XCTAssertTrue(scrollIntoView(agents, search: .down, limit: 12, timeout: 5), "主機頁沒有 Agent 列", file: file, line: line)
+        agents.tap()
+        XCTAssertTrue(element("hosts.agents.page").waitUntilExists(timeout: 10), "沒有開出 Agent 列表", file: file, line: line)
+        let row = element("hosts.agents.row.\(canonicalName)")
+        XCTAssertTrue(row.waitUntilExists(timeout: 10), "Agent 列表沒有 \(canonicalName)", file: file, line: line)
+        row.tap()
+        XCTAssertTrue(element("hosts.agents.detail").waitUntilExists(timeout: 10), "沒有開出 Agent 詳細頁", file: file, line: line)
+    }
+
+    /// 返回上一頁(導覽列左上的返回鈕)。
+    @MainActor
+    func goBackOnePage() {
+        navigationBars.buttons.element(boundBy: 0).tap()
+    }
+
     /// 聊天 tab 右上的新增聊天(`square.and.pencil`)。
     @MainActor
     func openNewChat(file: StaticString = #filePath, line: UInt = #line) {
