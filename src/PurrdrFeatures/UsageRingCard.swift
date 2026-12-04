@@ -1,60 +1,118 @@
 import PurrdrCore
 import SwiftUI
 
-/// 用量圓環卡(#743、DESIGN.md「用量圓環卡」):全 app 唯一的方案用量格式,主機頁用量區與聊天面板共用。
+/// 用量圓環卡(#743、DESIGN.md「用量圓環卡」):全 app 唯一的用量格式,主機頁用量區與聊天面板共用;
+/// 聊天面板的 Context 也是它(#873,`init(context:)`)。
 ///
-/// 大圓環,中央是百分比與「已用」或「剩餘」(依設定);圓環下方是用量週期(粗體)與重置時間。
+/// 大圓環,中央是百分比與「已用」或「剩餘」(依設定);圓環下方是用量週期(或「Context」,粗體)與重置時間(或 token 數)。
 /// 顏色依已用比例:一般、70% 起橙、85% 起紅(`AccessibleColors.planUsage`),數字另寫在中央與 VoiceOver 句子,不只靠顏色。
 /// 放在 List 的一列裡(列本身就是圓角卡片),圓環大小跟字級縮放、寬度有上限,iPad 寬視窗不拉成超寬;文字可折行、不截斷。
 struct UsageRingCard: View {
-    let content: UsageRingCardContent
+    private enum Source {
+        case plan(UsageRingCardContent)
+        case context(ContextRingCardContent)
+    }
+
+    private let source: Source
     @ScaledMetric(relativeTo: .largeTitle) private var diameter: CGFloat = 132
     @ScaledMetric(relativeTo: .largeTitle) private var lineWidth: CGFloat = 13
 
-    private var row: PlanUsageRow { content.row }
+    init(content: UsageRingCardContent) { source = .plan(content) }
+    init(context: ContextRingCardContent) { source = .context(context) }
 
     var body: some View {
         VStack(spacing: 10) {
-            if let title = row.group.title {
+            if case .plan(let content) = source, let title = content.row.group.title {
                 Text(title)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.secondaryText)
                     .multilineTextAlignment(.center)
             }
             ring
-            Text(row.period.name)
+            Text(name)
                 .font(.headline)
                 .multilineTextAlignment(.center)
-            if let resetsAt = row.resetsAt, !row.hasReset {
-                Text("Resets \(resetsAt, format: UsageRingCardContent.resetFormat(resetsAt))")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondaryText)
-                    .multilineTextAlignment(.center)
-            }
+            footnote
         }
         .frame(maxWidth: 320)
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: content.accessibilityText))
+        .accessibilityLabel(Text(verbatim: accessibilityText))
+    }
+
+    private var name: LocalizedStringResource {
+        switch source {
+        case .plan(let content): content.row.period.name
+        case .context: "Context"
+        }
+    }
+
+    private var accessibilityText: String {
+        switch source {
+        case .plan(let content): content.accessibilityText
+        case .context(let content): content.accessibilityText
+        }
+    }
+
+    @ViewBuilder
+    private var footnote: some View {
+        switch source {
+        case .plan(let content):
+            if let resetsAt = content.row.resetsAt, !content.row.hasReset {
+                secondary(Text("Resets \(resetsAt, format: UsageRingCardContent.resetFormat(resetsAt))"))
+            }
+        case .context(let content):
+            if let detail = content.detail {
+                secondary(Text(verbatim: detail))
+            }
+        }
+    }
+
+    private func secondary(_ text: Text) -> some View {
+        text
+            .font(.subheadline)
+            .foregroundStyle(.secondaryText)
+            .multilineTextAlignment(.center)
     }
 
     /// 中央:百分比與已用或剩餘;重置時間已過的只寫「已重置」。
     @ViewBuilder
     private var centerText: some View {
-        if row.hasReset {
+        switch source {
+        case .plan(let content) where content.row.hasReset:
             Text("Reset")
                 .font(.title2.bold())
                 .minimumScaleFactor(0.5)
-        } else {
-            VStack(spacing: 0) {
-                Text(verbatim: "\(row.percent)%")
-                    .font(.largeTitle.bold().monospacedDigit())
-                    .minimumScaleFactor(0.5)
-                Text(content.amountCaption)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondaryText)
-            }
+        case .plan(let content):
+            amount(percent: content.row.percent, caption: content.amountCaption)
+        case .context(let content):
+            amount(percent: content.percent, caption: content.amountCaption)
+        }
+    }
+
+    private func amount(percent: Int, caption: LocalizedStringResource) -> some View {
+        VStack(spacing: 0) {
+            Text(verbatim: "\(percent)%")
+                .font(.largeTitle.bold().monospacedDigit())
+                .minimumScaleFactor(0.5)
+            Text(caption)
+                .font(.subheadline)
+                .foregroundStyle(.secondaryText)
+        }
+    }
+
+    private var fraction: Double {
+        switch source {
+        case .plan(let content): content.row.fraction
+        case .context(let content): content.fraction
+        }
+    }
+
+    private var tint: AnyShapeStyle {
+        switch source {
+        case .plan(let content): AnyShapeStyle(AccessibleColors.planUsage(content.row.level).color)
+        case .context(let content): content.level.tint
         }
     }
 
@@ -63,8 +121,8 @@ struct UsageRingCard: View {
             Circle()
                 .stroke(AccessibleColors.usageTrack, lineWidth: lineWidth)
             Circle()
-                .trim(from: 0, to: min(max(row.fraction, 0), 1))
-                .stroke(AccessibleColors.planUsage(row.level).color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .trim(from: 0, to: min(max(fraction, 0), 1))
+                .stroke(tint, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
                 .rotationEffect(.degrees(-90))
             centerText
                 .padding(lineWidth + 4)

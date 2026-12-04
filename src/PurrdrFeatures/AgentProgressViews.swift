@@ -3,7 +3,7 @@ import PurrdrCore
 import SwiftUI
 
 extension AgentProgress.ContextLevel {
-    /// 圓環與進度條的顏色(唯一對應):與方案用量同一組低飽和級距(#389)——正常綠、70% 起棕橘、85% 起紅。
+    /// 圓環的顏色(唯一對應):與方案用量同一組低飽和級距(#389)——正常綠、70% 起棕橘、85% 起紅。
     /// 只用在圖形;百分比文字維持一般文字色(DESIGN.md「狀態色」:顏色只上符號與圓點)。
     var tint: AnyShapeStyle {
         switch self {
