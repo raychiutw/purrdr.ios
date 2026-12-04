@@ -7,7 +7,7 @@ struct ConversationMoreMenuPlan: Equatable {
     enum Item: Hashable {
         case usage, permissionMode, model, sendWhenDone
         case todos, backgroundAgents
-        case terminal, gitChanges, layout
+        case gitChanges, layout
     }
 
     struct Entry: Equatable, Identifiable {
@@ -33,7 +33,6 @@ struct ConversationMoreMenuPlan: Equatable {
         var hasBackgroundAgents = false
         var runningBackgroundAgents = 0
         var isReadOnlyDevice = false
-        var canOpenTerminal = false
         var canShowLayout = false
         var gitSubtitle: String?
         var gitIsEnabled = true
@@ -70,7 +69,6 @@ struct ConversationMoreMenuPlan: Equatable {
         }
 
         var third: [Entry] = []
-        if input.canOpenTerminal { third.append(entry(.terminal, String(localized: "This agent’s screen"))) }
         third.append(
             entry(.gitChanges, input.gitSubtitle, disabledReason: input.gitIsEnabled ? nil : input.gitSubtitle))
         if input.canShowLayout { third.append(entry(.layout, String(localized: "This tab’s pane layout"))) }

@@ -75,11 +75,15 @@ public struct NewChatRequest: Sendable, Equatable {
     public var continuesLastSession: Bool
     /// 放在新的還是既有的 Workspace(#537)。
     public var target: NewChatTarget
+    /// 只開 Shell:建立 Workspace 或 Tab 後不啟動 Agent(#845)。
+    public var launchesShell: Bool
 
     public init(
         folder: String, label: String? = nil, tabLabel: String? = nil, agent: AgentID, permissionMode: ClaudePermissionMode = .agentDefault, message: String = "",
-        resumeSession: String? = nil, continuesLastSession: Bool = false, target: NewChatTarget = .newWorkspace
+        resumeSession: String? = nil, continuesLastSession: Bool = false, target: NewChatTarget = .newWorkspace,
+        launchesShell: Bool = false
     ) {
+        self.launchesShell = launchesShell
         self.target = target
         self.resumeSession = resumeSession
         self.continuesLastSession = continuesLastSession
@@ -283,6 +287,11 @@ public actor NewChatLauncher {
             }
             workspace = CreatedWorkspace(workspaceID: tab.workspaceID, rootPaneID: tab.rootPaneID)
             name = Self.agentName(forTab: tab, label: request.tabLabel, folder: request.folder)
+        }
+        if request.launchesShell {
+            // Shell 沒有要啟動的 Agent:建好的 Workspace／Tab 就是成品,不留給 discardUnstarted 關掉。
+            pending = nil
+            return NewChatStarted(workspace: workspace, sentMessage: false)
         }
         let outcome = try await step(prefix, "startAgent") { try await startAgent(request, name: name, in: workspace) }
         // agent 已經啟動(不論是否就緒):不再是「建了卻沒啟動」的殘留,重試不該關掉或重建它。

@@ -12,7 +12,11 @@ public struct PaneTerminalButton: View {
 
     public var body: some View {
         Button(action: action) {
-            Label("Terminal", systemImage: "apple.terminal")
+            Label {
+                Text("Terminal")
+            } icon: {
+                Image(symbolName: TerminalSymbol.name)
+            }
         }
         .accessibilityIdentifier("terminal.open")
     }
@@ -621,7 +625,6 @@ struct TerminalScreen: UIViewRepresentable {
     final class Coordinator: NSObject, TerminalViewDelegate, UIGestureRecognizerDelegate {
         let model: any TerminalSessionModel
         var appliedTheme: TerminalTheme?
-        private var pinchStartSize: Double = 0
         private var stepper = TerminalScrollStepper(fontSize: 13)
         private var lastTranslationY = 0.0
         private var momentum: TerminalScrollMomentum?
@@ -630,12 +633,14 @@ struct TerminalScreen: UIViewRepresentable {
         private var lastTickTimestamp: CFTimeInterval?
         private var displayLink: CADisplayLink?
         private var tapToStopRecognizer: UITapGestureRecognizer?
+        private let pinchZoom: TerminalPinchZoom
 
         let clipboardRequests: ClipboardWriteRequests
 
         init(model: any TerminalSessionModel, clipboardRequests: ClipboardWriteRequests) {
             self.model = model
             self.clipboardRequests = clipboardRequests
+            pinchZoom = TerminalPinchZoom(model: model)
         }
 
         func install(on view: PurrdrTerminalView) {
@@ -738,11 +743,23 @@ struct TerminalScreen: UIViewRepresentable {
             gesture === tapToStopRecognizer && momentum != nil
         }
 
+        /// 過程中只縮放畫面(不改字級、不重算欄列);放開才一次套用字級(SwiftTerm #272)。
         @objc func pinch(_ gesture: UIPinchGestureRecognizer) {
+            let container = gesture.view?.superview
             switch gesture.state {
-            case .began: pinchStartSize = model.fontSize
-            case .changed, .ended: model.setFontSize((pinchStartSize * gesture.scale).rounded())
-            default: break
+            case .began:
+                pinchZoom.begin()
+            case .changed:
+                let visualScale = CGFloat(pinchZoom.update(scale: Double(gesture.scale)))
+                container?.layer.transform = CATransform3DMakeScale(visualScale, visualScale, 1)
+            case .ended:
+                container?.layer.transform = CATransform3DIdentity
+                pinchZoom.end(scale: Double(gesture.scale))
+            case .cancelled, .failed:
+                container?.layer.transform = CATransform3DIdentity
+                pinchZoom.cancel()
+            default:
+                break
             }
         }
 
