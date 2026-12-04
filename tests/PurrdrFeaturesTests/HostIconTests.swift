@@ -151,9 +151,9 @@ struct HostIconTests {
 
     @Test("推播帶的終端機圖示代號仍是系統符號 apple.terminal,其他圖示不變")
     func pushIconKeepsSystemTerminalSymbol() {
-        #expect(HostIcon.terminal.pushIcon?.symbol == "apple.terminal")
-        #expect(HostIcon.cloud.pushIcon?.symbol == "cloud")
-        #expect(HostIcon.noIcon.pushIcon == nil)
+        #expect(HostIcon.terminal.pushSymbol == "apple.terminal")
+        #expect(HostIcon.cloud.pushSymbol == "cloud")
+        #expect(HostIcon.noIcon.pushSymbol == nil)
     }
 
     @Test("終端機圖示只定義在一處:自訂符號,不再是 apple.terminal")
