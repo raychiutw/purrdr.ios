@@ -1,4 +1,5 @@
 import Foundation
+import PurrdrAgentFeatures
 import PurrdrCore
 @testable import PurrdrFeatures
 import Testing
@@ -107,5 +108,10 @@ struct ConversationMoreMenuPlanTests {
         let git = Self.entry(.gitChanges, input)
         #expect(git?.isEnabled == false)
         #expect(git?.subtitle == "Not a Git folder")
+    }
+
+    @Test("終端機項目用共用的自訂終端機符號")
+    func terminalItemUsesSharedSymbol() {
+        #expect(ConversationMoreMenuPlan.Item.terminal.symbol == TerminalSymbol.name)
     }
 }
