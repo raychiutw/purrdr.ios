@@ -27,6 +27,31 @@ struct InlineButtonStyleTests {
         #expect(InlineButtonSize.standard.hitOutset == 0)
     }
 
+    @Test("並列的實心與文字按鈕間距 12pt;文字按鈕與無邊框元件至少 24pt")
+    func spacingConstants() {
+        #expect(InlineButtonSpacing.betweenButtons == 12)
+        #expect(InlineButtonSpacing.textToPlain >= 24)
+    }
+
+    @Test("小型按鈕可點範圍至少 44×44pt(frame 最小寬高包在 contentShape 之內)")
+    func compactHitAreaHasMinimumSize() throws {
+        #expect(InlineButtonSize.compact.hitTarget >= 44)
+        let file = try SourceScan.file("InlineButtonStyle.swift")
+        #expect(file.contains("frame(minWidth: size.hitTarget, minHeight: size.hitTarget)"))
+        let frame = try #require(file.range(of: "frame(minWidth: size.hitTarget, minHeight: size.hitTarget)"))
+        let shape = try #require(file.range(of: ".contentShape(.interaction, Rectangle())"))
+        #expect(frame.lowerBound < shape.lowerBound)
+    }
+
+    @Test("拖放提示不用主色(不能點的元素)")
+    func dropHintIsNotTinted() throws {
+        let file = try SourceScan.file("ComposerView.swift")
+        let hint = try #require(file.range(of: "Drop to Attach"))
+        let line = file[hint.lowerBound...].prefix { $0 != "
+" }
+        #expect(!line.contains(".tint"))
+    }
+
     @Test("共用修飾用 contentShape 擴大可點範圍")
     func modifierExpandsHitShape() throws {
         let file = try SourceScan.file("InlineButtonStyle.swift")
