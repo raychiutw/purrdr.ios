@@ -55,7 +55,7 @@ warning 當 error 有三道:`Package.swift` 的 `treatAllWarnings`(只對 macOS,
 
 SwiftTerm(1.19)的需求：編譯 `Shaders.metal` 要 **Metal Toolchain**(上面第一行，裝過就好);它也帶 build-tool plugin(`SwiftTermBuildInfoPlugin`),命令列 `xcodebuild` 沒辦法像 Xcode 介面那樣按「信任」,所以**每個 `xcodebuild build`／`test` 都要加 `-skipPackagePluginValidation`**,否則停在「Validate plug-in」。`swift test` 不需要。
 
-CI(`.github/workflows/ci.yml`):`swift test` + package iOS 編譯、app 編譯(零 warning)、`scripts/sync-purrdr-host.sh --check`(同步來的主機端檔案沒被手改)、`windows-fetch-contract`(取檔改走主機服務後已無契約可跑,#783;master 的 required check 仍列這個名稱,所以保留同名、一律成功的 job,從 required checks 拿掉後再刪)。主機服務的 `cargo test` 在 purrdr.host 的 CI。
+CI(`.github/workflows/ci.yml`):`swift test` + package iOS 編譯、app 編譯(零 warning)、`scripts/sync-purrdr-host.sh --check`(同步來的主機端檔案沒被手改)。主機服務的 `cargo test` 在 purrdr.host 的 CI。
 
 **主機端在另一個公開 repo [`raychiutw/purrdr.host`](https://github.com/raychiutw/purrdr.host)**(主機服務 `host-service/`、主機外掛 `host-plugin/`、協定 `protocol/`、codegen、主機服務 Release;結構與規範見那裡的 `AGENTS.md`)。這個 repo 只放 app 需要的同步副本：
 - `src/PurrdrCore/HostServiceProtocol.swift`(codegen 產生的協定型別)與 `vendor/purrdr-host/protocol/`(schema、`examples/`)(Claude 方案用量的包裝腳本 `claude-usage/` 不再同步:app 不經 SSH 安裝,#783),加上 `vendor/purrdr-host/VERSION`(來源 commit 與主機服務版本)。**都不要手改**,一律 `scripts/sync-purrdr-host.sh [ref]` 拉回;CI 以 `--check` 依 VERSION 的 commit 重新取回比對。
