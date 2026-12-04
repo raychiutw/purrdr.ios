@@ -12,6 +12,11 @@ struct HostAgentSettingsModelTests {
         var values: [Set<AgentID>] = []
     }
 
+    /// 測試中會被改寫的名冊值(closure 讀到的是最新值)。
+    final class Roster: @unchecked Sendable {
+        var value: Set<AgentID> = []
+    }
+
     func model(enabled: Set<AgentID>, detected: Result<Set<AgentID>, any Error>, saved: Saved = Saved()) -> HostAgentSettingsModel {
         HostAgentSettingsModel(
             enabled: enabled,
@@ -77,10 +82,10 @@ struct HostAgentSettingsModelTests {
     @Test("切換開關前先讀名冊最新的啟用值,不覆蓋偵測後補寫入的設定")
     func toggleDoesNotOverwriteLaterRosterWrites() {
         let saved = Saved()
-        var rosterValue: Set<AgentID> = []
+        let roster = Roster()
         let model = HostAgentSettingsModel(
-            enabled: [], detect: { [] }, save: { saved.values.append($0) }, current: { rosterValue })
-        rosterValue = [.claude, .agy]
+            enabled: [], detect: { [] }, save: { saved.values.append($0) }, current: { roster.value })
+        roster.value = [.claude, .agy]
         model.setEnabled(.codex, true)
         #expect(saved.values == [[.claude, .agy, .codex]])
         #expect(model.rows.filter(\.isEnabled).count == 3)

@@ -1,3 +1,4 @@
+import Foundation
 import PurrdrCore
 import SwiftUI
 @testable import PurrdrFeatures
@@ -6,6 +7,13 @@ import Testing
 /// 共用頁內按鈕修飾的規格(#849、spec #862、#863):實心與文字兩種樣式,只用 iOS 內建按鈕樣式。
 @Suite("頁內按鈕樣式")
 struct InlineButtonStyleTests {
+    /// `src/PurrdrFeatures` 的原始碼全文(要比對字面先後順序時用;一般守門用 `SourceScan`)。
+    private static func rawSource(_ name: String) throws -> String {
+        let folder = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appending(path: "src/PurrdrFeatures")
+        return try String(contentsOf: folder.appending(path: name), encoding: .utf8)
+    }
+
     @Test("標準 50pt、最小寬 200pt;小型約 34pt、不設最小寬")
     func sizes() {
         #expect(InlineButtonSize.standard.height == 50)
@@ -36,18 +44,17 @@ struct InlineButtonStyleTests {
     @Test("小型按鈕可點範圍至少 44×44pt(frame 最小寬高包在 contentShape 之內)")
     func compactHitAreaHasMinimumSize() throws {
         #expect(InlineButtonSize.compact.hitTarget >= 44)
-        let file = try SourceScan.file("InlineButtonStyle.swift")
-        #expect(file.contains("frame(minWidth: size.hitTarget, minHeight: size.hitTarget)"))
-        let frame = try #require(file.text.range(of: "frame(minWidth: size.hitTarget, minHeight: size.hitTarget)"))
-        let shape = try #require(file.text.range(of: ".contentShape(.interaction, Rectangle())"))
+        let source = try Self.rawSource("InlineButtonStyle.swift")
+        let frame = try #require(source.range(of: "frame(minWidth: size.hitTarget, minHeight: size.hitTarget)"))
+        let shape = try #require(source.range(of: ".contentShape(.interaction, Rectangle())"))
         #expect(frame.lowerBound < shape.lowerBound)
     }
 
     @Test("拖放提示不用主色(不能點的元素)")
     func dropHintIsNotTinted() throws {
-        let file = try SourceScan.file("ComposerView.swift")
-        let hint = try #require(file.text.range(of: "Drop to Attach"))
-        let line = file.text[hint.lowerBound...].prefix { $0 != "\n" }
+        let source = try Self.rawSource("ComposerView.swift")
+        let hint = try #require(source.range(of: "Drop to Attach"))
+        let line = source[hint.lowerBound...].prefix { $0 != "\n" }
         #expect(!line.contains(".tint"))
     }
 
