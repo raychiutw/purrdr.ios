@@ -11,9 +11,6 @@ import PurrdrCore
 public final class PaneTerminalModel: TerminalSessionModel {
     public typealias Status = TerminalStatus
 
-    /// 字級範圍：小於 8pt 讀不了;大於 28pt 直立 iPad 放不下 80 欄(行為規格 §6.4)。
-    public static let fontSizes = TerminalFontSize.range
-    public static let defaultFontSize = TerminalFontSize.default
     /// 格數上限：herdr 會接受 5000 欄並回很大的 full frame。
     package static let maxColumns = 500
     package static let maxRows = 200
@@ -25,8 +22,8 @@ public final class PaneTerminalModel: TerminalSessionModel {
     public private(set) var status: Status = .waitingForSize
     /// 鎖定中的黏著修飾鍵。
     public private(set) var modifiers: TerminalModifiers = []
-    /// 字級只存在記憶體，不持久化(刻意，行為規格 §6.4)。
-    public private(set) var fontSize: Double = PaneTerminalModel.defaultFontSize
+    private var fontSizing: TerminalFontSizing
+    public var fontSize: Double { fontSizing.current }
     /// 一次性的提示(例如貼上太大)。
     public var notice: DisplayedError?
     public let paneID: String
@@ -53,8 +50,11 @@ public final class PaneTerminalModel: TerminalSessionModel {
 
     public init(
         client: PaneTerminalClient, paneID: String, title: String, resizeDebounce: Duration = .milliseconds(250),
-        sleep: @escaping Sleep = Sleeping.task
+        sleep: @escaping Sleep = Sleeping.task,
+        fontSizeStore: any TerminalFontSizeStore = InMemoryTerminalFontSizeStore(),
+        calloutFontSize: @escaping () -> Double = { TerminalFontSize.default }
     ) {
+        fontSizing = TerminalFontSizing(store: fontSizeStore, calloutFontSize: calloutFontSize)
         self.client = client
         self.paneID = paneID
         self.title = title
@@ -336,7 +336,11 @@ public final class PaneTerminalModel: TerminalSessionModel {
     // MARK: - 字級
 
     public func setFontSize(_ size: Double) {
-        fontSize = TerminalFontSize.clamped(size)
+        fontSizing.set(size)
+    }
+
+    public func resetFontSize() {
+        fontSizing.reset()
     }
 
     // MARK: - 連結

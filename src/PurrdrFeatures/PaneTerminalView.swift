@@ -246,7 +246,7 @@ struct FontSizeMenu: View {
                 .disabled(model.fontSize >= TerminalFontSize.range.upperBound)
             Button("Smaller Text", systemImage: "textformat.size.smaller") { model.adjustFontSize(by: -1) }
                 .disabled(model.fontSize <= TerminalFontSize.range.lowerBound)
-            Button("Default Size", systemImage: "arrow.counterclockwise") { model.setFontSize(TerminalFontSize.default) }
+            Button("Default Size", systemImage: "arrow.counterclockwise") { model.resetFontSize() }
         } label: {
             Label("Text Size", systemImage: "textformat.size")
         }
@@ -621,7 +621,7 @@ struct TerminalScreen: UIViewRepresentable {
     final class Coordinator: NSObject, TerminalViewDelegate, UIGestureRecognizerDelegate {
         let model: any TerminalSessionModel
         var appliedTheme: TerminalTheme?
-        private var pinchStartSize: Double = TerminalFontSize.default
+        private var pinchStartSize: Double = 0
         private var scrolledRows = 0
 
         let clipboardRequests: ClipboardWriteRequests
