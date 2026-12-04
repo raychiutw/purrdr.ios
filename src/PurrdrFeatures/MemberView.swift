@@ -46,14 +46,6 @@ public struct MemberContent: View {
         .task {
             if model.phase == .unknown { await model.restore() }
         }
-        // 登入結果決定下一頁:登入進帳號頁、加入進步驟(#408)。
-        .onChange(of: model.lastSignIn) { _, event in
-            guard let event else { return }
-            entry.signedIn(memberCreated: event.memberCreated)
-        }
-        .onChange(of: model.phase) { _, phase in
-            if phase == .signedOut { entry.reset() }
-        }
     }
 
     @ViewBuilder
