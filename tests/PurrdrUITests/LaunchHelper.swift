@@ -158,20 +158,20 @@ extension XCUIApplication {
     }
 }
 
-/// 頂層 tab(#390、#503:設定併進帳號 sheet,只有四個;名稱是 tab bar 按鈕的英文標籤)。
+/// 頂層 tab(#848:聊天、檔案、流量、設定;名稱是 tab bar 按鈕的英文標籤)。
 enum AppTab: String {
     case chats = "Chats"
     case files = "Files"
-    case hosts = "Hosts"
     case traffic = "Traffic"
+    case settings = "Settings"
 
     /// 繁體中文介面的 tab 標籤。
     var traditionalChinese: String {
         switch self {
         case .chats: "聊天"
         case .files: "檔案"
-        case .hosts: "主機"
         case .traffic: "流量"
+        case .settings: "設定"
         }
     }
 }
@@ -250,12 +250,33 @@ extension XCUIApplication {
             "按 X 後帳號與設定沒有關閉", file: file, line: line)
     }
 
-    /// 主機 tab(單台主機總頁;右上的新增主機鈕一直都在)。
+    /// 設定 tab 的根頁(主機清單;右上的新增主機鈕只在根頁):已經推進子頁時先一層層返回。
     @MainActor
-    func openHostsTab(file: StaticString = #filePath, line: UInt = #line) {
-        openTab(.hosts, file: file, line: line)
+    func openSettingsTab(file: StaticString = #filePath, line: UInt = #line) {
+        openTab(.settings, file: file, line: line)
+        for _ in 0..<6 where !buttons["hosts.add"].waitUntilExists(timeout: 1) {
+            navigationBars.buttons.element(boundBy: 0).tap()
+        }
         scrollToTopBar(containing: "hosts.add")
-        XCTAssertTrue(buttons["hosts.add"].waitUntilExists(timeout: 10), "沒有開出主機 tab", file: file, line: line)
+        XCTAssertTrue(buttons["hosts.add"].waitUntilExists(timeout: 10), "沒有開出設定 tab 的根頁", file: file, line: line)
+    }
+
+    /// 設定 tab 的主機清單裡某台主機的列(`name` 為 `nil` 是第一台)。
+    @MainActor
+    func settingsHostRow(_ name: String? = nil) -> XCUIElement {
+        if let name { return buttons["settings.host.\(name)"].firstMatch }
+        return buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "settings.host.")).firstMatch
+    }
+
+    /// 設定 tab → 點主機清單的一列,開那台主機的詳細頁(`name` 為 `nil` 是第一台)。不改選取中主機。
+    @MainActor
+    func openHostDetail(_ name: String? = nil, file: StaticString = #filePath, line: UInt = #line) {
+        openSettingsTab(file: file, line: line)
+        let row = settingsHostRow(name)
+        XCTAssertTrue(row.waitUntilExists(timeout: 10), "設定根頁沒有主機 \(name ?? "(第一台)")", file: file, line: line)
+        scrollIntoView(row, timeout: 5)
+        row.tap()
+        XCTAssertTrue(element("hosts.status").waitUntilExists(timeout: 10), "沒有開出主機詳細頁", file: file, line: line)
     }
 
     /// 聊天 tab 右上的新增聊天(`square.and.pencil`)。
@@ -281,7 +302,7 @@ extension XCUIApplication {
         XCTAssertTrue(buttons["member.signIn.apple"].firstMatch.waitUntilExists(timeout: 10), "沒有登入頁", file: file, line: line)
     }
 
-    /// 主機 tab 首頁的一列(`hosts.connection`、`hosts.share`…):清單是 lazy 的,先捲到看得到再回傳。
+    /// 主機詳細頁的一列(`hosts.connection`、`hosts.share`…):清單是 lazy 的,先捲到看得到再回傳。
     @MainActor
     func overviewRow(_ identifier: String) -> XCUIElement {
         let row = buttons[identifier].firstMatch
@@ -290,11 +311,12 @@ extension XCUIApplication {
         return row
     }
 
-    /// 主機 tab 右上電腦圖示選單(#616)選了某一台(選單的項目名稱是主機名稱)。
+    /// 檔案 tab 右上電腦圖示選單選了某一台:改選取中主機(選單的項目名稱是主機名稱)。
     @MainActor
-    func selectHostOnHostsTab(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
-        let picker = buttons["hosts.host"].firstMatch
-        XCTAssertTrue(picker.waitUntilExists(timeout: 10), "主機 tab 右上沒有電腦圖示選單", file: file, line: line)
+    func selectHostOnFilesTab(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        openTab(.files, file: file, line: line)
+        let picker = buttons["files.host"].firstMatch
+        XCTAssertTrue(picker.waitUntilExists(timeout: 10), "檔案 tab 右上沒有電腦圖示選單", file: file, line: line)
         picker.tap()
         let item = buttons[name].firstMatch
         XCTAssertTrue(item.waitUntilExists(timeout: 5), "主機選單沒有 \(name)", file: file, line: line)

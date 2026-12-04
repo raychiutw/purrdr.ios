@@ -95,7 +95,7 @@ final class SendWhenDoneUITests: XCTestCase {
 
     @MainActor
     private func openPairedDevices(_ app: XCUIApplication) {
-        app.openHostsTab()
+        app.openHostDetail()
         // 已配對裝置在主機首頁「主機服務」區裡,展開才列出(#742,不開子頁)。
         let link = app.element("hosts.pairedDevices")
         XCTAssertTrue(app.scrollIntoView(link, search: .down, limit: 12, timeout: 10), "主機 tab 沒有已配對裝置")

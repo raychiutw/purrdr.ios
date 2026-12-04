@@ -22,7 +22,7 @@ final class SignInUITests: XCTestCase {
         XCTAssertLessThanOrEqual(header.frame.maxX, app.frame.maxX + 1, "標題超出畫面寬度")
 
         // AX 字級下 4 個 tab 都在 tab bar 上,帳號與新增聊天仍可從工具列(或溢出選單)點到。
-        for tab in [AppTab.chats, .files, .hosts, .traffic] {
+        for tab in [AppTab.chats, .files, .traffic, .settings] {
             XCTAssertTrue(
                 app.tabBars.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", tab.rawValue)).firstMatch.waitUntilExists(timeout: 5),
                 "tab bar 沒有 \(tab.rawValue)")

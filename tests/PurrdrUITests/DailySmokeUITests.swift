@@ -248,9 +248,9 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.tabBars.firstMatch.exists, "下一層沒有保留 tab bar")
             app.navigationBars.buttons.element(boundBy: 0).tap()
             XCTAssertTrue(app.buttons["files.row.ledger"].firstMatch.waitUntilExists(timeout: 10), "返回沒有回到第一層")
-            app.openHostsTab()
-            XCTAssertTrue(app.buttons["toolbar.account"].firstMatch.exists, "主機 tab 沒有帳號鈕")
-            // Demo 模式中主機 tab 是範例主機:只有範例狀態與登入 Shell,沒有「移除範例主機」;結束只靠退出膠囊(#392、#434、#741)。
+            app.openHostDetail()
+            XCTAssertFalse(app.buttons["toolbar.account"].firstMatch.exists, "設定 tab 不放帳號鈕(#848)")
+            // Demo 模式中設定 tab 的主機清單只有範例主機:只有範例狀態與登入 Shell,沒有「移除範例主機」;結束只靠退出膠囊(#392、#434、#741)。
             XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 10), "主機 tab 沒有連線狀態")
             XCTAssertFalse(app.buttons["hosts.demo.remove"].exists, "範例主機不該再有「移除範例主機」")
             XCTAssertFalse(app.buttons["hosts.demo.addOwn"].exists, "範例主機頁不該有新增主機的入口")
@@ -261,8 +261,9 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.buttons["toolbar.account"].firstMatch.exists, "流量 tab 沒有帳號鈕")
             XCTAssertFalse(app.buttons["hosts.add"].exists, "流量 tab 右上不放動作")
         }
-        step("設定併在帳號 sheet,只有四個 tab,左上 X 關閉(#503、#623)") {
-            XCTAssertFalse(app.tabBars.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Settings")).firstMatch.exists, "不該再有設定 tab")
+        step("四個 tab 是聊天、檔案、流量、設定,沒有主機 tab;帳號與設定 sheet 左上 X 關閉(#503、#623、#848)") {
+            XCTAssertTrue(app.tabBars.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Settings")).firstMatch.exists, "沒有設定 tab")
+            XCTAssertFalse(app.tabBars.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Hosts")).firstMatch.exists, "不該再有主機 tab")
             app.openSettingsSheet()
             let used = app.buttons["Used"].firstMatch
             XCTAssertTrue(app.scrollIntoView(used, search: .down) || used.exists, "帳號與設定沒有用量顯示的「已用」(#389)")
@@ -364,16 +365,15 @@ final class DailySmokeUITests: XCTestCase {
     func testPlusMemberAccount() {
         let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember, .seedHost])
         step("主機 tab 的通知開關在首頁(#742),有 Plus 時不鎖定") {
-            app.openHostsTab()
+            app.openHostDetail()
             let toggle = app.switches["hosts.notifications.toggle"]
             XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 10, timeout: 10), "有 Plus 時主機首頁沒有通知開關")
             XCTAssertFalse(app.buttons["hosts.tool.notifications.locked"].exists, "有 Plus 不該鎖定通知")
         }
         step("帳號頁與通知裝置") {
-            // 首頁捲在下面,頂列已收合(標題列與頭像淡出、不能點):捲回頂端才點得到帳號鈕。
-            let account = app.buttons["toolbar.account"].firstMatch
-            for _ in 0..<8 where !account.isHittable { app.element("sheet.hosts").swipeDown() }
-            XCTAssertTrue(account.isHittable, "回到主機首頁後頂列沒有展開")
+            // 設定 tab 沒有帳號鈕(#848):到檔案 tab 開帳號頁。
+            app.openTab(.files)
+            XCTAssertTrue(app.buttons["toolbar.account"].firstMatch.waitUntilExists(timeout: 10), "檔案 tab 沒有帳號鈕")
             app.openAccountSheet()
             let card = app.element("account.plusCard.status")
             XCTAssertTrue(card.waitUntilExists(timeout: 10), "帳號頁沒有 Plus 卡")
@@ -389,7 +389,7 @@ final class DailySmokeUITests: XCTestCase {
             back(app)
             XCTAssertFalse(app.element("account.notifications").exists, "帳號頁不該有通知列")
             app.closeAccountSheet()
-            app.openHostsTab()
+            app.openHostDetail()
             let host = PushSettingsUITests.seededHost
             let toggle = app.switches["hosts.notifications.toggle"]
             XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 10, timeout: 10), "主機首頁沒有通知開關")
@@ -430,7 +430,7 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.tabBars.firstMatch.waitUntilExists(timeout: 5), "關閉後 tab bar 沒有回來")
         }
         step("主機首頁的通知區看得到今日上限,沒有主機同步與付費牆") {
-            app.openHostsTab()
+            app.openHostDetail()
             let summary = app.descendants(matching: .any)["hosts.push.usage"].firstMatch
             XCTAssertTrue(app.scrollIntoView(summary, search: .down, limit: 10, timeout: 10), "主機首頁沒有今日上限")
             XCTAssertTrue(summary.label.contains("23") && summary.label.contains("100"), "今日上限列內容不對:\(summary.label)")
@@ -438,7 +438,7 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertFalse(app.element("plus.benefits").exists, "上架版不該有付費牆")
         }
         step("新增主機引導最後一頁照常有通知開關") {
-            app.openHostsTab()
+            app.openSettingsTab()
             let add = app.buttons["hosts.add"]
             XCTAssertTrue(add.waitUntilExists(timeout: 5))
             add.tap()
@@ -470,9 +470,8 @@ final class DailySmokeUITests: XCTestCase {
     func testDataUsageThenFilesHostMenuDoesNotChangeChatFilter() {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost, .seedUnreachableHost, .seedDataUsage])
         step("主機 tab 總頁:狀態、用量區、這台主機的入口(#392)") {
-            app.openHostsTab()
-            // 兩台主機同時存在時選取中的不一定是 Studio Mac(連不上的 Build Box 沒有用量):明確選 Studio Mac。
-            app.selectHostOnHostsTab("Studio Mac")
+            // 兩台主機同時存在時選取中的不一定是 Studio Mac(連不上的 Build Box 沒有用量):在設定明確點 Studio Mac(不改選取中主機)。
+            app.openHostDetail("Studio Mac")
             XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 10), "沒有連線狀態")
             // 用量(#743):用量區直接是圓環卡,沒有單獨的用量頁;多個 Agent 時在用量區切換,預設 Claude Code。
             // Claude 經主機服務的 API 讀(#793、ADR-0023),不必先開啟用量顯示、也不改主機設定。
@@ -556,7 +555,7 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "沒有回到列表")
         }
         step("每個 tab 都有結束 Demo 的膠囊;主機 tab 沒有「移除範例主機」") {
-            for tab in [AppTab.chats, .files, .hosts, .traffic] {
+            for tab in [AppTab.chats, .files, .traffic, .settings] {
                 app.openTab(tab)
                 XCTAssertTrue(app.demoExitCapsule.waitUntilExists(timeout: 10), "\(tab.rawValue) 沒有結束 Demo 的膠囊")
             }

@@ -14,10 +14,10 @@ final class HostToolsUITests: XCTestCase {
         case "menu.newChat":
             app.openNewChat()
         default:
-            // 登入 Shell 在主機 tab。
-            app.openHostsTab()
+            // 登入 Shell 在主機詳細頁(設定 tab → 主機)。
+            app.openHostDetail("Studio Mac")
             let item = app.overviewRow("hosts.tool.loginShell")
-            XCTAssertTrue(item.exists, "主機 tab 沒有登入 Shell")
+            XCTAssertTrue(item.exists, "主機詳細頁沒有登入 Shell")
             item.tap()
         }
     }
@@ -29,12 +29,11 @@ final class HostToolsUITests: XCTestCase {
     func testLoginShellOpensOnSelectedHostPicksHostAndRemembersItThenFilesBrowseFolders() {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost, .seedUnreachableHost, .seedUnpairedHTTPSHost, .uiTestingSimulatedFileUpload])
         // 兩台已存主機時預設選取依名稱排第一的 Build Box(連不上):先把選取中主機設成 Studio Mac。
-        app.openHostsTab()
-        app.selectHostOnHostsTab("Studio Mac")
+        app.selectHostOnFilesTab("Studio Mac")
         openMenuItem("menu.loginShell", in: app)
 
         // 已存主機的通道是 Demo 主機,回顯 shell(範例主機自己的入口見 testDemoHostKeepsLoginShell):
-        // 第一次開啟用選取中主機(Studio Mac)。
+        // 從 Studio Mac 的詳細頁進來,開在 Studio Mac。
         let screen = app.descendants(matching: .any)["terminal.screen"].firstMatch
         XCTAssertTrue(screen.waitUntilExists(timeout: 10), "沒有打開登入 Shell")
         screen.expectValue(containing: "demo@purrdr ~ %")
@@ -48,7 +47,7 @@ final class HostToolsUITests: XCTestCase {
 
         let picker = app.buttons["loginShell.host"].firstMatch
         XCTAssertTrue(picker.waitUntilExists(timeout: 10), "登入 Shell 沒有主機挑選鈕")
-        XCTAssertTrue(picker.label.contains("Studio Mac"), "預設不是選取中主機:\(picker.label)")
+        XCTAssertTrue(picker.label.contains("Studio Mac"), "預設不是進來的那台主機:\(picker.label)")
         picker.tap()
         XCTAssertTrue(app.buttons["Build Box"].firstMatch.waitUntilExists(timeout: 5), "主機選單沒有 Build Box")
         XCTAssertFalse(app.buttons["Studio HTTPS"].exists, "HTTPS 主機不支援登入 Shell,不該列出")
@@ -59,7 +58,7 @@ final class HostToolsUITests: XCTestCase {
 
         openMenuItem("menu.loginShell", in: app)
         XCTAssertTrue(app.buttons["loginShell.host"].firstMatch.waitUntilExists(timeout: 10))
-        XCTAssertTrue(app.buttons["loginShell.host"].firstMatch.label.contains("Build Box"), "沒有記住上次選的主機")
+        XCTAssertTrue(app.buttons["loginShell.host"].firstMatch.label.contains("Studio Mac"), "從哪台主機的詳細頁進來就開在哪台")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.tabBars.firstMatch.waitUntilExists(timeout: 5), "離開登入 Shell 後 tab bar 沒有回來")
 

@@ -26,7 +26,7 @@ final class HostMenuUITests: XCTestCase {
     @MainActor
     func testHomeSectionOrderAtXXXL() {
         let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember, .seedHost], contentSize: Self.xxxl)
-        app.openHostsTab()
+        app.openHostDetail()
         XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 10), "沒有連線狀態")
         assertTopToBottomOrder(app, [
             ("連線狀態", app.element("hosts.status")),
@@ -50,7 +50,7 @@ final class HostMenuUITests: XCTestCase {
     func testNotificationsAndAgentSwitchesWorkOnHomeAtXXXL() {
         let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember, .seedHost], contentSize: Self.xxxl)
         let host = PushSettingsUITests.seededHost
-        app.openHostsTab()
+        app.openHostDetail()
 
         step("通知:開關在首頁,開啟前先確認") {
             let toggle = app.switches["hosts.notifications.toggle"]
@@ -93,7 +93,7 @@ final class HostMenuUITests: XCTestCase {
     @MainActor
     func testHostSectionNameAdvancedConnectionAndRemoveAtXXXL() {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost], contentSize: Self.xxxl)
-        app.openHostsTab()
+        app.openHostDetail()
 
         step("名稱在首頁改") {
             let name = app.textFields["hosts.name"]
@@ -103,8 +103,7 @@ final class HostMenuUITests: XCTestCase {
             name.typeEnglish(String(repeating: XCUIKeyboardKey.delete.rawValue, count: ((name.value as? String) ?? "").count))
             name.typeEnglish("Office Mac")
             app.keyboards.buttons["Done"].firstMatch.tap()
-            let picker = app.buttons["hosts.host"].firstMatch
-            XCTAssertTrue(UITestWait.until(timeout: 10) { picker.label.contains("Office Mac") }, "頂列主機選單沒有換成新名稱")
+            XCTAssertTrue(app.navigationBars["Office Mac"].waitUntilExists(timeout: 10), "詳細頁的標題沒有換成新名稱")
         }
 
         step("進階展開:圖示在裡面") {
@@ -150,7 +149,7 @@ final class HostMenuUITests: XCTestCase {
     @MainActor
     func testUsageRingCardsInPlaceAtXXXL() {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost], contentSize: Self.xxxl)
-        app.openHostsTab()
+        app.openHostDetail()
         // Claude 經主機服務的 API 直接是圓環卡(#793),不必開啟用量顯示。
         let claude = app.element("usage.card.claudeCode.fiveHour")
         XCTAssertTrue(app.scrollIntoView(claude, search: .down, limit: 10, timeout: 10), "用量區沒有 Claude Code 圓環卡")
@@ -205,7 +204,7 @@ final class HostMenuUITests: XCTestCase {
     @MainActor
     func testSignedOutShowsSignInPromptsAtXXXL() {
         let app = XCUIApplication.launchUITesting(flags: [.uiTestingNoMember, .seedHost], contentSize: Self.xxxl)
-        app.openHostsTab()
+        app.openHostDetail()
 
         step("通知:需要登入帳號,沒有開關") {
             let signIn = app.buttons["hosts.notifications.signIn"]
@@ -232,7 +231,7 @@ final class HostMenuUITests: XCTestCase {
     @MainActor
     func testSignedInShowsSwitchesNotPromptsAtXXXL() {
         let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember, .seedHost], contentSize: Self.xxxl)
-        app.openHostsTab()
+        app.openHostDetail()
         let sync = app.switches["hosts.sync"]
         XCTAssertTrue(app.scrollIntoView(sync, search: .down, limit: 14, timeout: 5), "已登入的主機首頁沒有主機同步開關")
         XCTAssertFalse(app.buttons["hosts.sync.signIn"].exists)

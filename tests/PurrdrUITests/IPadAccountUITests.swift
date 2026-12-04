@@ -56,11 +56,11 @@ final class IPadAccountUITests: XCTestCase {
         assertAtWindowTopRight(app, "聊天 tab(對話開著)")
     }
 
-    /// 四個 tab 的頭像位置一致(都在視窗右上)。
+    /// 聊天、檔案、流量三個 tab 的頭像位置一致(都在視窗右上);設定 tab 沒有頭像(#848)。
     @MainActor
     func testAccountIsAtTopRightOnAllFourTabs() {
         let app = launch()
-        for tab in ["Chats", "Files", "Hosts", "Traffic"] {
+        for tab in ["Chats", "Files", "Traffic"] {
             let button = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND NOT identifier BEGINSWITH %@", tab, "spaces")).firstMatch
             XCTAssertTrue(button.waitUntilExists(timeout: 10), "沒有 \(tab) tab")
             button.tap()
