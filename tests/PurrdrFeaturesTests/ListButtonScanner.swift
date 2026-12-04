@@ -31,6 +31,10 @@ enum ListButtonScanner {
         "ToolbarItem", "toolbar", "swipeActions", "contextMenu", "alert", "confirmationDialog",
         "sheet", "fullScreenCover", "popover", "overlay", "safeAreaInset", "background",
     ]
+    /// `anywhere` 模式(不限清單內)只排除系統自己畫的容器;sheet、overlay 等是內容,不排除。
+    private static let anywhereSystemDrawnPrefixes = [
+        "ToolbarItem", "toolbar", "swipeActions", "contextMenu", "listContextMenu", "alert", "confirmationDialog",
+    ]
     /// 閉包寫成引數的標籤(`Menu("x", content: { … })`):這種大括號屬於外層呼叫。
     private static let closureArgumentLabels: Set<String> = ["content", "actions", "message"]
 
@@ -54,8 +58,14 @@ enum ListButtonScanner {
         }
     }
 
-    /// 掃單一檔案(合成原始碼的測試也用這個)。`includingComputedProperties` 時,被清單引用的計算屬性裡的 Button 也算。
-    static func scan(_ file: SourceFile, includingComputedProperties: Bool = false) -> [ListButton] {
+    /// `src/PurrdrFeatures` 裡所有不在系統容器(選單、swipe、對話框、toolbar)內的 Button,不限清單(#859)。
+    static func contentButtons() -> [ListButton] {
+        SourceScan.files(.features).flatMap { scan($0, anywhere: true) }
+    }
+
+    /// 掃單一檔案(合成原始碼的測試也用這個)。`includingComputedProperties` 時,被清單引用的計算屬性裡的 Button 也算;
+    /// `anywhere` 時不要求在 List／Form／Section 內。
+    static func scan(_ file: SourceFile, includingComputedProperties: Bool = false, anywhere: Bool = false) -> [ListButton] {
         let tokens = file.tokens
         var buttons: [ListButton] = []
         var propertyButtons: [(name: String, button: ListButton)] = []
@@ -67,13 +77,13 @@ enum ListButtonScanner {
                 identifiersInList.insert(token.text)
             }
             if token.kind == .punctuation, token.text == "{" {
-                stack.append(frame(opening: index, in: tokens))
+                stack.append(frame(opening: index, in: tokens, anywhere: anywhere))
             } else if token.kind == .punctuation, token.text == "}", !stack.isEmpty {
                 stack.removeLast()
             } else if token.kind == .identifier, token.text == "Button", index + 1 < tokens.count,
                       tokens[index + 1].text == "(" || tokens[index + 1].text == "{",
                       index == 0 || tokens[index - 1].line < token.line,
-                      stack.contains(where: \.opensList), !stack.contains(where: \.systemDrawn) {
+                      anywhere || stack.contains(where: \.opensList), !stack.contains(where: \.systemDrawn) {
                 buttons.append(button(at: index, in: file))
             } else if includingComputedProperties, token.kind == .identifier, token.text == "Button", index + 1 < tokens.count,
                       tokens[index + 1].text == "(" || tokens[index + 1].text == "{",
@@ -88,11 +98,11 @@ enum ListButtonScanner {
     }
 
     /// 這個 `{` 屬於哪種容器:往前找呼叫名稱(略過一組小括號,或閉包引數所屬的外層呼叫)。
-    private static func frame(opening brace: Int, in tokens: [SourceToken]) -> Frame {
+    private static func frame(opening brace: Int, in tokens: [SourceToken], anywhere: Bool) -> Frame {
         guard let name = calleeName(before: brace, in: tokens) else { return Frame(opensList: false, systemDrawn: false, propertyName: nil) }
         return Frame(
             opensList: listOpeners.contains(name),
-            systemDrawn: name == "Menu" || systemDrawnPrefixes.contains { name.hasPrefix($0) },
+            systemDrawn: name == "Menu" || (anywhere ? anywhereSystemDrawnPrefixes : systemDrawnPrefixes).contains { name.hasPrefix($0) },
             propertyName: computedPropertyName(before: brace, in: tokens))
     }
 
