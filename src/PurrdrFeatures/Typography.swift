@@ -173,5 +173,10 @@ enum TerminalTypography {
         let ctFont = font as CTFont
         return ceil(CTFontGetAscent(ctFont) + CTFontGetDescent(ctFont) + CTFontGetLeading(ctFont))
     }
+
+    /// 這個字級的終端機一列高度;捲動一列的位移用它(#879),不從字級估算。
+    static func cellHeight(fontSize: Double) -> Double {
+        Double(cellHeight(for: font(size: fontSize)))
+    }
 }
 #endif

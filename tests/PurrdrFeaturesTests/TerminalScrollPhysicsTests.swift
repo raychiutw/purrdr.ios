@@ -5,15 +5,25 @@ import Testing
 /// 終端機捲動的步距、加速與慣性(#842):位移／速度／經過時間換算成列數的純邏輯。
 @Suite("終端機捲動步距與慣性")
 struct TerminalScrollPhysicsTests {
-    @Test("每列需要的位移取 max(字級 x 1.15, 18pt)")
-    func rowHeightHasFloor() {
-        #expect(TerminalScrollStepper.rowHeight(fontSize: 13) == 18)
-        #expect(abs(TerminalScrollStepper.rowHeight(fontSize: 28) - 32.2) < 0.001)
+    /// 格子高取自 iOS 實測的終端機字型(`TerminalTypography.cellHeight`):8pt 10、16pt 20、28pt 34。
+    @Test("捲動一指距離的列數 = 位移 ÷ 實際格子高(8pt、16pt、28pt),沒有最小步距", arguments: [10.0, 20.0, 34.0])
+    func rowsEqualDistanceOverCellHeight(cellHeight: Double) {
+        var stepper = TerminalScrollStepper(rowHeight: cellHeight)
+        #expect(stepper.consume(distance: cellHeight * 7 + 0.5, speed: 50) == 7)
+        var exact = TerminalScrollStepper(rowHeight: cellHeight)
+        #expect(exact.consume(distance: cellHeight * 3 - 0.5, speed: 50) == 2)
+    }
+
+    @Test("16pt 格子高 20:位移 100pt 捲 5 列(舊算法 18.4pt 一列會捲 5 列多、累積多出 8%)")
+    func sixteenPointCellHeight() {
+        var stepper = TerminalScrollStepper(rowHeight: 20)
+        #expect(stepper.consume(distance: 100, speed: 50) == 5)
+        #expect(stepper.consume(distance: 19, speed: 50) == 0)
     }
 
     @Test("慢速滑動逐行捲:累積滿一列才送出,餘數保留")
     func slowDragScrollsRowByRow() {
-        var stepper = TerminalScrollStepper(fontSize: 13)
+        var stepper = TerminalScrollStepper(rowHeight: 18)
         #expect(stepper.consume(distance: 10, speed: 50) == 0)
         #expect(stepper.consume(distance: 10, speed: 50) == 1)
         #expect(stepper.consume(distance: 16, speed: 50) == 1)
@@ -21,14 +31,14 @@ struct TerminalScrollPhysicsTests {
 
     @Test("手指往下為正:往上捲;往上為負:往下捲")
     func signFollowsFingerDirection() {
-        var stepper = TerminalScrollStepper(fontSize: 13)
+        var stepper = TerminalScrollStepper(rowHeight: 18)
         #expect(stepper.consume(distance: -36, speed: 50) == -2)
     }
 
     @Test("快速滑動一次捲多行,比慢速多")
     func fastDragAcceleratesRows() {
-        var slow = TerminalScrollStepper(fontSize: 13)
-        var fast = TerminalScrollStepper(fontSize: 13)
+        var slow = TerminalScrollStepper(rowHeight: 18)
+        var fast = TerminalScrollStepper(rowHeight: 18)
         let slowRows = slow.consume(distance: 36, speed: 100)
         let fastRows = fast.consume(distance: 36, speed: 2000)
         #expect(slowRows == 2)
@@ -43,7 +53,7 @@ struct TerminalScrollPhysicsTests {
 
     @Test("換方向時累加器歸零,立刻往新方向捲")
     func reversingClearsAccumulator() {
-        var stepper = TerminalScrollStepper(fontSize: 13)
+        var stepper = TerminalScrollStepper(rowHeight: 18)
         #expect(stepper.consume(distance: 17, speed: 50) == 0)
         #expect(stepper.consume(distance: -18, speed: 50) == -1)
     }

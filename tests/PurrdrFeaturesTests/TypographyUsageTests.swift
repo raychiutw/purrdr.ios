@@ -46,8 +46,6 @@ struct TypographyUsageTests {
         Violation(item: 3, rule: .fixedPointSize, file: "ChatRowView.swift", count: 2),
         // #4 縮圖副檔名標籤寫死 11pt(T4)
         Violation(item: 4, rule: .fixedPointSize, file: "AgentFileThumbnailView.swift", count: 1),
-        // #6 終端機捲動步距 = 字級 × 1.15(T5)
-        Violation(item: 6, rule: .terminalScrollFromFontSize, file: "PaneTerminalView.swift", count: 2),
         // #10 等寬文字各頁自選字級(T6;含 #9 程式碼區塊、#11 輸入列 ghost 提示,值不變只換 token)
         Violation(item: 10, rule: .directMonospaced, file: "AddHostGuideView.swift", count: 5),
         Violation(item: 10, rule: .directMonospaced, file: "AgentFileCardView.swift", count: 3),
@@ -147,9 +145,9 @@ struct TypographyUsageTests {
         #expect(stale.isEmpty, "清單裡這幾筆已不存在或數量變了,請更新 knownViolations:\n\(stale.joined(separator: "\n"))")
     }
 
-    @Test("登記的違規恰好是 spec #874 §3 的 #1–#4、#6、#10(#5 終端機、#7 組字浮層已收進 token)")
+    @Test("登記的違規恰好是 spec #874 §3 的 #1–#4、#10(#5 終端機、#7 組字浮層已收進 token,#6 捲動步距 #879 已改用格子高)")
     func knownViolationsAreSpecItems() {
-        #expect(Set(Self.knownViolations.map(\.item)) == [1, 2, 3, 4, 6, 10])
+        #expect(Set(Self.knownViolations.map(\.item)) == [1, 2, 3, 4, 10])
     }
 
     @Test("Image 的 SF Symbol 尺寸放行,Text 的 .system(size:) 不放行")

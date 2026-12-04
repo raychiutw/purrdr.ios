@@ -1,4 +1,5 @@
 #if os(iOS)
+import CoreText
 import Foundation
 import PurrdrCore
 import SwiftTerm
@@ -133,6 +134,79 @@ struct TerminalCompositionOverlayTests {
         var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0, alpha: CGFloat = 0
         try #require(screen.compositionOverlay.backgroundColor).getRed(&red, green: &green, blue: &blue, alpha: &alpha)
         #expect(red == 1 && green == 0 && blue == 0)
+    }
+    // MARK: - 基線(#879)
+
+    /// 組字浮層的字與 SwiftTerm 已送出的字同一條基線:SwiftTerm 把基線放在格子底往上 `ceil(descent + leading)`,
+    /// 以 CoreText 在那條基線畫同一個字當參考,比較兩者字跡的上下緣(8、16、28pt;英文、中文、注音)。
+    @Test("組字浮層中英文字的基線與游標列已送出的字相同", arguments: [8.0, 16.0, 28.0])
+    func overlayGlyphsSitOnTerminalBaseline(size: Double) throws {
+        let font = TerminalTypography.font(size: size)
+        let cellHeight = TerminalTypography.cellHeight(for: font)
+        let cellWidth = ("W" as NSString).size(withAttributes: [.font: font]).width
+        for glyph in ["a", "g", "中", "你", "ㄋ"] {
+            let columns = CGFloat(TerminalCompositionLayout.columns(of: glyph))
+            let box = CGSize(width: cellWidth * columns, height: cellHeight)
+            let overlay = TerminalCompositionOverlay(frame: .zero)
+            overlay.show(
+                glyph, selectedRange: NSRange(location: 0, length: 0), frame: CGRect(origin: .zero, size: box),
+                font: font, cellWidth: cellWidth, textColor: .white, backgroundColor: .black
+            )
+            // 浮層底部的組字底線會被量到,只量底線以上。
+            let drawn = try #require(Self.inkRows(size: box) { context in
+                overlay.layer.render(in: context)
+                context.setFillColor(UIColor.black.cgColor)
+                context.fill(CGRect(x: 0, y: cellHeight - 2, width: box.width, height: 2))
+            }, "浮層沒有畫出 \(glyph)")
+            let reference = try #require(Self.inkRows(size: box) { context in
+                let baseline = cellHeight - ceil(CTFontGetDescent(font) + CTFontGetLeading(font))
+                let line = CTLineCreateWithAttributedString(NSAttributedString(string: glyph, attributes: [
+                    .font: font, NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String): true,
+                ]))
+                context.saveGState()
+                context.setFillColor(UIColor.white.cgColor)
+                context.translateBy(x: 0, y: baseline)
+                context.scaleBy(x: 1, y: -1)
+                context.textPosition = .zero
+                CTLineDraw(line, context)
+                context.restoreGState()
+                context.setFillColor(UIColor.black.cgColor)
+                context.fill(CGRect(x: 0, y: cellHeight - 2, width: box.width, height: 2))
+            }, "參考沒有畫出 \(glyph)")
+            print("[#879] \(size)pt \(glyph) 浮層 \(drawn) 參考 \(reference) 格子高 \(cellHeight)")
+            #expect(abs(drawn.top - reference.top) < 0.5, "\(size)pt \(glyph) 上緣:浮層 \(drawn.top) 參考 \(reference.top)")
+            #expect(abs(drawn.bottom - reference.bottom) < 0.5, "\(size)pt \(glyph) 下緣:浮層 \(drawn.bottom) 參考 \(reference.bottom)")
+        }
+    }
+
+    /// 黑底白字畫一次,回傳有字跡的最上、最下緣(pt;以 4 倍解析度量)。
+    private static func inkRows(size: CGSize, draw: (CGContext) -> Void) -> (top: CGFloat, bottom: CGFloat)? {
+        let scale: CGFloat = 4
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = scale
+        format.opaque = true
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { renderer in
+            UIColor.black.setFill()
+            renderer.fill(CGRect(origin: .zero, size: size))
+            draw(renderer.cgContext)
+        }
+        guard let cgImage = image.cgImage else { return nil }
+        let width = cgImage.width, height = cgImage.height
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let space = CGColorSpaceCreateDeviceRGB()
+        guard let bitmap = CGContext(
+            data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+            space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return nil }
+        bitmap.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
+        // CGContext 的記憶體第一列是圖的最上面。
+        var rows: [Int] = []
+        for row in 0 ..< height {
+            let inked = (0 ..< width).contains { column in pixels[(row * width + column) * 4] > 96 }
+            if inked { rows.append(row) }
+        }
+        guard let first = rows.first, let last = rows.last else { return nil }
+        return (CGFloat(first) / scale, CGFloat(last + 1) / scale)
     }
 }
 #endif
