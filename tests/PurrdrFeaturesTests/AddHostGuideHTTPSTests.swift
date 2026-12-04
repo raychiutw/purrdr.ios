@@ -66,6 +66,7 @@ struct AddHostGuideHTTPSTests {
     @Test("準備頁:說明要開 MagicDNS 與 HTTPS Certificates，附管理主控台 DNS 頁連結，並提醒 herdr 0.9.5 以上")
     func tailscalePrerequisitesMentionMagicDNSAndHerdr() async throws {
         let model = try await Self.rig().model
+        model.choose(.macOS)
         model.choose(.https)
         let instructions = model.tailscaleInstructions
         let texts = instructions.map(\.text)
