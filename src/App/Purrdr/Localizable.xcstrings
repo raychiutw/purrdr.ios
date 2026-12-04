@@ -1062,6 +1062,17 @@
         }
       }
     },
+    "A menu appears: 1 Install with these settings, 2 Customize, 3 Cancel. Press 1 to continue. The first time, it asks you to agree: this host’s Tailscale name (for example studio.tail1234.ts.net) is written to public Certificate Transparency logs. If port 443 is used by another tailscale serve, the installer picks another HTTPS port." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "執行後會出現選單：1 用這些設定安裝、2 自訂、3 取消，按 1 繼續。第一次安裝會請你同意：這台主機的 Tailscale 名稱（例如 studio.tail1234.ts.net）會寫進公開的 Certificate Transparency 紀錄。如果 443 埠已被其他 tailscale serve 使用，安裝程式會自動改用其他 HTTPS 埠。"
+          }
+        }
+      }
+    },
     "A new Tab opens in this Workspace." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1366,6 +1377,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "進階"
+          }
+        }
+      }
+    },
+    "Advanced: Custom Settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "進階：自訂設定"
           }
         }
       }
@@ -2334,6 +2356,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "「自動」跟著裝置的深淺色設定。"
+          }
+        }
+      }
+    },
+    "Automatic updates: --auto-update or --no-auto-update (or PURRDR_AUTO_UPDATE=1 or 0)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動更新：--auto-update 或 --no-auto-update（或 PURRDR_AUTO_UPDATE=1 或 0）。"
           }
         }
       }
@@ -6288,6 +6321,17 @@
         }
       }
     },
+    "HTTPS port: --https-port <port> (or PURRDR_HTTPS_PORT). Default 443." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HTTPS 埠：--https-port <port>（或 PURRDR_HTTPS_PORT），預設 443。"
+          }
+        }
+      }
+    },
     "Haptics" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6982,6 +7026,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要安裝 Codex 啟動器嗎?"
+          }
+        }
+      }
+    },
+    "Install Options" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安裝選項"
           }
         }
       }
@@ -9153,6 +9208,17 @@
         }
       }
     },
+    "On Windows, irm | iex cannot take options. Use this form instead (example: HTTPS port 9443)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Windows 的 irm | iex 不能帶選項，請改用這個寫法（範例：HTTPS 埠 9443）。"
+          }
+        }
+      }
+    },
     "On Windows, paste this line instead and press Enter." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9659,6 +9725,28 @@
         }
       }
     },
+    "Or put an environment variable before sh." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "或在 sh 前面放環境變數。"
+          }
+        }
+      }
+    },
+    "Or set an environment variable first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "或先設定環境變數。"
+          }
+        }
+      }
+    },
     "Or tell the agent what to do" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9732,6 +9820,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已覆寫"
+          }
+        }
+      }
+    },
+    "PATH: --path or --no-path (or PURRDR_ADD_TO_PATH=1 or 0)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PATH：--path 或 --no-path（或 PURRDR_ADD_TO_PATH=1 或 0）。"
           }
         }
       }
@@ -9853,6 +9952,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "終端機"
+          }
+        }
+      }
+    },
+    "Pass options after sh -s -- (example: HTTPS port 9443)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選項放在 sh -s -- 後面（範例：HTTPS 埠 9443）。"
           }
         }
       }
@@ -11803,6 +11913,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "搜尋 Tab、Workspace、主機"
+          }
+        }
+      }
+    },
+    "See all install options on the website." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在官網查看所有安裝選項。"
           }
         }
       }
@@ -15781,6 +15902,17 @@
         }
       }
     },
+    "This line downloads the host service, adds it to your PATH, turns on HTTPS through Tailscale Serve, and turns on automatic updates. It doesn’t need administrator rights or sudo." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這行指令會下載主機服務、加進 PATH、經由 Tailscale Serve 開啟 HTTPS，並開啟自動更新。不需要管理員權限或 sudo。"
+          }
+        }
+      }
+    },
     "This link isn’t a Purrdr host, or it was made by a newer version of Purrdr." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17530,6 +17662,17 @@
         }
       }
     },
+    "Want to change a setting first? Open this section." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "想先改設定嗎？展開這一區。"
+          }
+        }
+      }
+    },
     "We couldn’t find a member for this account. Do you want to join?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18584,6 +18727,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機上的 herdr 回報了問題。請再試一次。"
+          }
+        }
+      }
+    },
+    "herdr session: --session <name> (or PURRDR_SESSION)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "herdr session：--session <name>（或 PURRDR_SESSION）。"
           }
         }
       }

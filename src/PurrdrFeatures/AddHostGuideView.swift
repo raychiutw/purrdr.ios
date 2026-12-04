@@ -398,21 +398,48 @@ struct AddHostGuideView: View {
     private func instructions(_ steps: [AddHostGuideInstruction]) -> some View {
         VStack(spacing: 12) {
             ForEach(Array(steps.enumerated()), id: \.offset) { index, instruction in
-                HStack(alignment: .top, spacing: 12) {
-                    Text(verbatim: "\(index + 1)")
-                        .font(.footnote.bold())
-                        .foregroundStyle(.onProminentFill)
-                        .frame(width: 26, height: 26)
-                        .background(.prominentFill, in: .circle)
-                        .accessibilityHidden(true)
-                    InstructionView(instruction: instruction)
+                if instruction.details.isEmpty {
+                    numberedCard(index: index, instruction: instruction)
+                } else {
+                    collapsibleCard(instruction)
                 }
-                .padding(14)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(AppSurface.card, in: .rect(cornerRadius: 18))
-                .accessibilityElement(children: .contain)
             }
         }
+    }
+
+    private func numberedCard(index: Int, instruction: AddHostGuideInstruction) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text(verbatim: "\(index + 1)")
+                .font(.footnote.bold())
+                .foregroundStyle(.onProminentFill)
+                .frame(width: 26, height: 26)
+                .background(.prominentFill, in: .circle)
+                .accessibilityHidden(true)
+            InstructionView(instruction: instruction)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(AppSurface.card, in: .rect(cornerRadius: 18))
+        .accessibilityElement(children: .contain)
+    }
+
+    /// 進階區:預設收合,標題可用 VoiceOver 展開。
+    private func collapsibleCard(_ instruction: AddHostGuideInstruction) -> some View {
+        DisclosureGroup {
+            VStack(alignment: .leading, spacing: 12) {
+                ForEach(Array(instruction.details.enumerated()), id: \.offset) { _, detail in
+                    InstructionView(instruction: detail)
+                }
+            }
+            .padding(.top, 8)
+        } label: {
+            Text(instruction.detailsTitle ?? instruction.text)
+                .font(.body.weight(.semibold))
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(AppSurface.card, in: .rect(cornerRadius: 18))
+        .accessibilityIdentifier("guide.advanced")
     }
 
     private var detailsFields: some View {
