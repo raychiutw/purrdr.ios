@@ -110,34 +110,31 @@ struct HostManagementTests {
         #expect(selection.load() == .host(Self.linux.id))
     }
 
-    @Test("刪除用密碼加入過公鑰的主機：另開連線拿掉這支裝置加入的那一行(ADR-0002 還原)")
-    func deleteRestoresInstalledDeviceKey() async throws {
-        let deviceKey = EphemeralDeviceKey(comment: "purrdr@iPhone")
-        let otherKeys = Data("ssh-ed25519 AAAAother laptop\n".utf8)
+    @Test("刪除用密碼加入過公鑰的主機：同意紀錄清掉,不再經 SSH 腳本讀寫主機的 authorized_keys(還原改走主機服務,#869)")
+    func deleteNoLongerRunsKeyScripts() async throws {
         let target = FakeHost()
-        await target.serveHomeFiles([".ssh/authorized_keys": otherKeys], directories: [".ssh"])
-        try await AuthorizedKeyInstaller(channel: target).install(try deviceKey.publicKey())
         let office = HostConfiguration(
             name: "Office", endpoint: SSHEndpoint(host: "office", username: "demo"), openSSH: .deviceKey, operatingSystem: .linux)
         let consent = InMemoryHostWriteConsentStore()
-        consent.grant(AuthorizedKeyInstaller.feature.id, host: office.id.uuidString)
+        consent.grant(HostWriteFeatureID.authorizedKey, host: office.id.uuidString)
         let store = MemoryHostStore()
         store.hosts = [office]
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(), hostConsent: consent, credentials: HostCredentials(deviceKey: deviceKey),
+            store: store, demoChannel: FakeHost(), hostConsent: consent,
+            credentials: HostCredentials(deviceKey: EphemeralDeviceKey(comment: "purrdr@iPhone")),
             makeChannel: ChannelFactory(target, target).make)
         model.load()
 
         try await model.delete(office.id)
+        for _ in 0..<20 { await Task.yield() }
 
-        await LoginShellModelTests.eventually { await target.homeFiles == [".ssh/authorized_keys": otherKeys] }
-        #expect(await target.homeFiles == [".ssh/authorized_keys": otherKeys])
+        #expect(!consent.isGranted(HostWriteFeatureID.authorizedKey, host: office.id.uuidString))
+        #expect(await target.executions.allSatisfy { !$0.command.contains("authorized_keys") })
     }
 
     @Test("刪除沒同意加入公鑰的主機：不另開連線改 authorized_keys")
     func deleteWithoutKeyConsentLeavesHostAlone() async throws {
         let target = FakeHost()
-        await target.serveHomeFiles()
         let factory = ChannelFactory(target, target)
         let office = HostConfiguration(
             name: "Office", endpoint: SSHEndpoint(host: "office", username: "demo"), openSSH: .deviceKey, operatingSystem: .linux)
