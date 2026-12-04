@@ -23,6 +23,8 @@ struct RealHerdrTabRefreshTests {
         case background
         /// herdr 伺服器重啟(主機服務的 herdr 訂閱結束)。
         case herdrRestart
+        /// 回前景且背景夠久(`HostConnectionManager.sceneDidBecomeActive`):丟掉連線、安靜重撥,即時更新重新開始。
+        case foregroundRedial
     }
 
     @Test(
@@ -31,19 +33,28 @@ struct RealHerdrTabRefreshTests {
         arguments: Disruption.allCases, [true, false])
     func remoteTabCreateAndCloseReachTheList(disruption: Disruption, periodicResync: Bool) async throws {
         let session = try #require(RealHostService.realHerdrSession)
-        let host = try await RealHostService.start()
-        let device = try await host.pairDevice()
-        let connection = host.connection(token: device.deviceToken)
+        let service = try await RealHostService.start()
+        let device = try await service.pairDevice()
+        let connection = service.connection(token: device.deviceToken)
         // 停掉定期重讀:計時永遠不到(等同 0.55.3)。
         let never: Sleep = { _ in try await Task.sleep(for: .seconds(3_600)) }
         let updates = periodicResync
             ? HostUpdates(client: HerdrClient(connection: connection))
             : HostUpdates(client: HerdrClient(connection: connection), resyncSleep: never)
-        updates.subscribesToLayout = true
-        var run = Task { await updates.run() }
+        let client = HerdrClient(connection: connection)
+        let host = HostSelection.host(UUID())
+        let list = AgentListModel(updates: updates, host: host)
+        let model = MergedAgentListModel()
+        // 聊天只有 Spaces:update 讓每台主機訂閱版面事件(#501)。
+        model.update(
+            sources: [.init(host: host, name: "Diag", icon: .default, list: list,
+                            actions: WorkspaceActionsModel(client: client, preferences: InMemoryChatPreferencesStore()))],
+            selected: host)
+        #expect(updates.subscribesToLayout)
+        var run = Task { await model.run() }
         defer {
             run.cancel()
-            Task { await connection.disconnect(); await host.shutdown() }
+            Task { await connection.disconnect(); await service.shutdown() }
         }
         let label = "\(disruption.rawValue) 定期重讀=\(periodicResync)"
 
@@ -53,14 +64,14 @@ struct RealHerdrTabRefreshTests {
         case .none:
             break
         case .hostServiceRestart:
-            try await host.restartService()
+            try await service.restartService()
             try await Self.wait("\(label) 重連並重訂", timeout: .seconds(40)) { updates.isSubscribed }
         case .appDisconnect:
             await connection.disconnect()
             // 斷線後串流結束、退避重連;等重新訂閱好。
             try await Task.sleep(for: .milliseconds(300))
             try await Self.wait("\(label) 重連並重訂", timeout: .seconds(40)) { updates.isSubscribed }
-        case .background:
+        case .background, .foregroundRedial:
             run.cancel()
             await run.value
         case .herdrRestart:
@@ -72,19 +83,24 @@ struct RealHerdrTabRefreshTests {
         let tabID = try Self.herdr(session, "tab", "create")
         defer { _ = try? Self.herdr(session, "tab", "close", tabID) }
 
-        if disruption == .background {
+        if disruption == .background || disruption == .foregroundRedial {
             try await Task.sleep(for: .milliseconds(500))
-            #expect(updates.snapshot?.tabs.contains { $0.id == tabID } == false, "背景中不該讀快照")
-            run = Task { await updates.run() }
+            #expect(!Self.listShows(tabID, model), "背景中不該讀快照")
+            run = Task { await model.run() }
+            if disruption == .foregroundRedial {
+                await connection.disconnect()
+                model.reconnectAfterForeground()
+            }
         }
-        try await Self.wait("\(label) 新 Tab \(tabID) 出現在列表") {
-            updates.snapshot?.tabs.contains { $0.id == tabID } == true
-        }
+        try await Self.wait("\(label) 新 Tab \(tabID) 出現在聊天列表") { Self.listShows(tabID, model) }
 
         _ = try Self.herdr(session, "tab", "close", tabID)
-        try await Self.wait("\(label) 關掉的 Tab \(tabID) 從列表消失") {
-            updates.snapshot?.tabs.contains { $0.id == tabID } == false
-        }
+        try await Self.wait("\(label) 關掉的 Tab \(tabID) 從聊天列表消失") { !Self.listShows(tabID, model) }
+    }
+
+    /// 聊天列表(Spaces 段落)有沒有這個 Tab 的列。
+    private static func listShows(_ tabID: String, _ model: MergedAgentListModel) -> Bool {
+        model.spacesSections.flatMap(\.tabs).contains { $0.key == tabID }
     }
 
     /// 執行 `herdr --session <session> …`;`tab create` 回新 Tab 的 id,其他回空字串。
