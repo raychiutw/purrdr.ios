@@ -55,8 +55,8 @@ struct UsageRingView: View {
     }
 }
 
-/// 用量內容(#513、#743):「這個聊天」的 Context(進度條卡片)、「方案用量 · 主機名」的用量圓環卡(`UsageRingCard`,一個週期一張)、更新時間。
-/// 輸出系統 `Section`(標題、列、註腳都是系統的,#627),放進面板的 `List`;進度條自畫(系統不能指定軌道色)。
+/// 用量內容(#513、#743、#873):「這個聊天」的 Context 與「方案用量 · 主機名」都是用量圓環卡(`UsageRingCard`,方案用量一個週期一張)、更新時間。
+/// 輸出系統 `Section`(標題、列、註腳都是系統的,#627),放進面板的 `List`。
 /// 不含 NavigationStack、關閉與重新整理(由面板的 toolbar 放),面板(`ConversationPanelView`)用。
 struct UsageContentView: View {
     let model: ConversationModel
@@ -113,11 +113,9 @@ struct UsageContentView: View {
     private var contextCard: some View {
         let progress = model.displayProgress
         if let used = progress.contextPercent {
-            let shown = display == .used ? used : 100 - used
-            UsageCard(
-                title: Text("Context"), value: display == .used ? Text("\(shown)% used") : Text("\(shown)% left"),
-                fraction: Double(shown) / 100, tint: progress.contextLevel.tint, detail: contextDetail,
-                identifier: "usage.sheet.context")
+            // Context 與方案用量同一種圓環卡(#873)。
+            UsageRingCard(context: ContextRingCardContent(usedPercent: used, tokens: model.contextTokenCounts, display: display))
+                .accessibilityIdentifier("usage.sheet.context")
         } else if let usage = model.contextUsage, !usage.hasLimit {
             // 查不到上限:只顯示 token 數,不猜百分比(ADR-0023)。
             note(
@@ -125,12 +123,6 @@ struct UsageContentView: View {
         } else {
             note(Text("This chat hasn’t reported context yet."), identifier: "usage.sheet.context.empty")
         }
-    }
-
-    private var contextDetail: Text? {
-        guard let counts = model.contextTokenCounts else { return nil }
-        let style = IntegerFormatStyle<Int>.number.notation(.compactName)
-        return Text("\(counts.used.formatted(style)) of \(counts.limit.formatted(style)) tokens")
     }
 
     // MARK: 方案用量
@@ -182,48 +174,5 @@ struct UsageContentView: View {
             .foregroundStyle(.secondaryText)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityIdentifier(identifier)
-    }
-}
-
-/// 用量面板的一列:標題、已用或剩餘百分比、8pt 進度條、一行說明(已用／總 token 或重設時間)。
-private struct UsageCard: View {
-    let title: Text
-    let value: Text
-    let fraction: Double
-    let tint: AnyShapeStyle
-    let detail: Text?
-    let identifier: String
-
-    private var track: Color { AccessibleColors.usageTrack }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            // 大字級放不下並排時改上下排,標題不被擠成斷字。
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline) {
-                    title.font(.headline).lineLimit(1)
-                    Spacer(minLength: 8)
-                    value.font(.subheadline).foregroundStyle(.secondaryText).monospacedDigit().lineLimit(1)
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    title.font(.headline)
-                    value.font(.subheadline).foregroundStyle(.secondaryText).monospacedDigit()
-                }
-            }
-            GeometryReader { proxy in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(track)
-                    Capsule().fill(tint).frame(width: max(fraction > 0 ? 8 : 0, proxy.size.width * min(max(fraction, 0), 1)))
-                }
-            }
-            .frame(height: 8)
-            .accessibilityHidden(true)
-            if let detail {
-                detail.font(.footnote).foregroundStyle(.secondaryText)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(identifier)
     }
 }

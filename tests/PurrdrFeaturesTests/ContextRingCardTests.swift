@@ -9,7 +9,7 @@ import Testing
 struct ContextRingCardTests {
     @Test("已用 42%、84K／200K tokens:中央 42% 已用、圓環 0.42、說明與 VoiceOver 一句話")
     func usedDisplay() {
-        let content = ContextRingCardContent(usedPercent: 42, tokens: (84_000, 200_000), display: .used)
+        let content = ContextRingCardContent(usedPercent: 42, tokens: (84_000, 200_000), display: .used, locale: Locale(identifier: "en_US"))
         #expect(content.percent == 42)
         #expect(content.fraction == 0.42)
         #expect(content.amountCaption == "used")
