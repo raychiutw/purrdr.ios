@@ -27,6 +27,24 @@ public enum AuthorizedKeyCommand {
         }
     }
 
+    /// 從主機檔案拿掉這支公鑰那一行的指令(app 還原不了時,給使用者自己在主機上執行);依公鑰本體比對,不管註解。
+    public static func command(removing key: SSHPublicKey, on platform: Platform) -> String {
+        let fields = key.openSSH.split(separator: " ")
+        let blob = fields.count > 1 ? String(fields[1]) : ""
+        switch platform {
+        case .macOSAndLinux:
+            return "cp ~/.ssh/authorized_keys ~/.ssh/authorized_keys.bak && grep -vF -- \(PosixShell.quote(blob)) ~/.ssh/authorized_keys.bak > ~/.ssh/authorized_keys"
+        case .windows:
+            return powerShellFilter(#"$env:USERPROFILE\.ssh\authorized_keys"#, blob: blob)
+        case .windowsAdministrator:
+            return powerShellFilter(#"$env:ProgramData\ssh\administrators_authorized_keys"#, blob: blob)
+        }
+    }
+
+    private static func powerShellFilter(_ path: String, blob: String) -> String {
+        "$f = \"\(path)\"; (Get-Content $f) | Where-Object { $_ -notlike '*\(blob)*' } | Set-Content $f"
+    }
+
     /// PowerShell 單引號字串：內部單引號寫兩次。
     private static func powerShellQuote(_ text: String) -> String {
         "'" + text.replacingOccurrences(of: "'", with: "''") + "'"
