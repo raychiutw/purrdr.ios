@@ -421,7 +421,10 @@ extension XCUIApplication {
 /// (建議卡、註記、停止列、輸入框)之間。捲動視圖本身一路延伸到輸入列與導覽列底下，
 /// 只看它的 frame 會點到蓋在上面的卡片(#251)。整棵畫面樹只取一次 snapshot，位置在測試端計算。
 struct ConversationLayout {
-    static let coverIdentifiers = ["conversation.suggestion", "youShouldKnow.note", "youShouldKnow.compact", "stopBar.stop", "composer.text"]
+    /// 蓋在對話底部的元素:提問期間頁籤與動作(`question.dock`,#807)取代輸入列;Demo 模式的結束膠囊(`demo.exit`,#741)浮在最下面。
+    static let coverIdentifiers = [
+        "conversation.suggestion", "youShouldKnow.note", "youShouldKnow.compact", "stopBar.stop", "composer.text", "question.dock", "demo.exit",
+    ]
     /// 蓋在對話頂端的元素(跨聊天「需要你」橫幅在導覽列下面,#530):列表內容在它底下捲過,點到會變成點橫幅(換去別的聊天)。
     static let topCoverIdentifiers = ["needsYou.banner"]
 

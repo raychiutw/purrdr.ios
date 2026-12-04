@@ -605,7 +605,7 @@ final class DemoHostAdapter {
     }
 
     /// 列表、事件、聊天、Pane 終端機、取檔、上傳、git、主題、session 狀態、slash 清單與推播外掛都經主機服務協定
-    /// (#775、#783);通道只留登入 Shell。新增聊天的資料夾仍只收完整路徑(Demo 沒有資料夾建議)。
+    /// (#775、#783);通道只留登入 Shell。新增聊天的資料夾也經主機服務的 `directory.list` 瀏覽。
     private func viaHostService(channel: any HostChannel, connection: HTTPSHostConnection) -> HostCapabilities {
         let backed = HostServiceBackedCapabilities(
             files: connection, uploads: connection, git: connection, theme: HostServiceTheme(connection: connection))
@@ -615,6 +615,7 @@ final class DemoHostAdapter {
             hostService: backed, hostServiceConnection: connection)
         capabilities.slashDiscovery = derived.slashDiscovery
         capabilities.pushInstaller = derived.pushInstaller
+        capabilities.folders = derived.folders
         return capabilities.markingDemo()
     }
 }

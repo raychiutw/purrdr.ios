@@ -91,7 +91,10 @@ final class AddHostUITests: XCTestCase {
         XCTAssertTrue(app.textFields["guide.field.pairPort"].wait(timeout: 3) { ($0.value(forKey: "hasKeyboardFocus") as? Bool) == true }, "位址欄按 return 沒有移到 Port")
 
         let code = app.textFields["guide.field.pairingCode"]
-        // 剛從 Port 欄(數字鍵盤)過來:確認焦點真的換到配對碼欄(鍵盤換成字母鍵盤)再輸入。
+        // 剛從 Port 欄(數字鍵盤,沒有 return)過來:配對碼欄在數字鍵盤與底部按鈕列下面,先按「完成」收起鍵盤;
+        // 再確認焦點真的換到配對碼欄(鍵盤換成字母鍵盤)才輸入。
+        app.buttons["guide.keyboardDone"].tapWhenReady()
+        XCTAssertTrue(app.waitForKeyboardToHide(), "數字鍵盤按「完成」後沒有收起")
         XCTAssertTrue(app.focusTextField(code), "配對碼欄沒有取得焦點")
         XCTAssertTrue(UITestWait.until(timeout: 5) { app.keyboards.keys["q"].exists || app.keyboards.keys["Q"].exists }, "配對碼欄的鍵盤不是字母鍵盤")
         code.typeEnglish("K7QM-2XPA\n")
