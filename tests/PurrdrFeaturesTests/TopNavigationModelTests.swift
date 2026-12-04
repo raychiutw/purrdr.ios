@@ -8,16 +8,36 @@ import Testing
 @MainActor
 @Suite("iPhone 頂層導覽")
 struct TopNavigationModelTests {
-    @Test("深層連結 purrdr://settings 開帳號與設定 sheet,不換 tab(#503)")
-    func settingsDeepLinkOpensAccountSheet() throws {
+    @Test("深層連結 purrdr://settings 切到設定 tab,收起 sheet,不開帳號 sheet(#852)")
+    func settingsDeepLinkSwitchesToSettingsTab() throws {
         let model = TopNavigationModel()
         model.tab = .files
+        model.sheet = .plus
 
         let handled = model.open(try #require(URL(string: "purrdr://settings")))
 
         #expect(handled)
-        #expect(model.sheet == .member)
-        #expect(model.tab == .files)
+        #expect(model.tab == .settings)
+        #expect(model.sheet == nil)
+        #expect(!model.pendingAccount)
+    }
+
+    @Test("開帳號頁(#852):切到設定 tab,等設定 tab 推入帳號頁;收起 sheet")
+    func openAccountSelectsSettingsTab() {
+        let model = TopNavigationModel()
+        model.tab = .files
+        model.sheet = .plus
+
+        model.openAccount()
+
+        #expect(model.tab == .settings)
+        #expect(model.pendingAccount)
+        #expect(model.sheet == nil)
+    }
+
+    @Test("帳號不再是 sheet(#852):TopLevelSheet 沒有 member")
+    func accountIsNotASheet() throws {
+        #expect(TopLevelSheet(rawValue: "member") == nil)
     }
 
     @Test("深層連結 purrdr://settings/host/<id>:切到設定 tab,帶著要開的主機(#851)")
@@ -102,12 +122,12 @@ struct TopNavigationModelTests {
     func plusDeepLinkIsIgnoredWhenPlusIsOff() throws {
         let model = TopNavigationModel()
         model.offersPlus = false
-        model.sheet = .member
+        model.sheet = .welcome
 
         let handled = model.open(try #require(URL(string: "purrdr://plus")))
 
         #expect(!handled)
-        #expect(model.sheet == .member)
+        #expect(model.sheet == .welcome)
     }
 
     @Test("UI 測試連結 purrdr://testing-content-size 換字級，只在開啟測試連結時生效")
@@ -149,12 +169,12 @@ struct TopNavigationModelTests {
         let link = try #require(URL(string: "purrdr://testing-chat?host=demo&pane=w1:p1"))
         let model = TopNavigationModel()
         model.tab = .files
-        model.sheet = .member
+        model.sheet = .welcome
 
         #expect(!model.open(link))
         #expect(model.selectedChat == nil)
         #expect(model.tab == .files)
-        #expect(model.sheet == .member)
+        #expect(model.sheet == .welcome)
 
         model.allowsTestingLinks = true
         #expect(model.open(link))
@@ -220,7 +240,7 @@ struct TopNavigationModelTests {
     func chatNotificationSelectsChatsTab() {
         let model = TopNavigationModel()
         model.tab = .files
-        model.sheet = .member
+        model.sheet = .welcome
 
         model.openPushDestination(.chat(ChatRoute(host: .demo, paneID: "w1:p1")))
 
@@ -232,7 +252,7 @@ struct TopNavigationModelTests {
     func testNotificationKeepsTab() {
         let model = TopNavigationModel()
         model.tab = .files
-        model.sheet = .member
+        model.sheet = .welcome
 
         model.openPushDestination(nil)
 
@@ -240,13 +260,14 @@ struct TopNavigationModelTests {
         #expect(model.sheet == nil)
     }
 
-    @Test("點每日上限通知:收起 sheet 後開帳號頁,不換 tab")
+    @Test("點每日上限通知:切到設定 tab 並開帳號頁(#852)")
     func dailyLimitNotificationOpensAccount() {
         let model = TopNavigationModel()
         model.tab = .files
         model.openPushDestination(.accountNotifications)
-        #expect(model.tab == .files)
-        #expect(model.sheet == .member)
+        #expect(model.tab == .settings)
+        #expect(model.pendingAccount)
+        #expect(model.sheet == nil)
         #expect(model.pendingHostEditor == nil)
     }
 
@@ -254,7 +275,7 @@ struct TopNavigationModelTests {
     func hostPageNotification() {
         let model = TopNavigationModel()
         let id = UUID()
-        model.sheet = .member
+        model.sheet = .welcome
         model.openPushDestination(.hostPage(id))
         #expect(model.tab == .settings)
         #expect(model.pendingHostEditor == id)
@@ -265,7 +286,7 @@ struct TopNavigationModelTests {
     func planUsageNotificationOpensAllUsage() {
         let model = TopNavigationModel()
         model.tab = .files
-        model.sheet = .member
+        model.sheet = .welcome
         model.openPushDestination(.allUsage)
         #expect(model.tab == .settings)
         #expect(model.pendingAllUsage)
@@ -401,9 +422,11 @@ struct TopNavigationModelTests {
         model.openExternal(URL(string: "purrdr://plus")!)
         model.openExternal(URL(string: "purrdr://settings")!)
         #expect(model.sheet == nil, "鎖定中不該導航")
+        #expect(model.tab == .chats, "鎖定中不該導航")
 
         await lock.unlock()
-        #expect(model.sheet == .member)
+        #expect(model.tab == .settings)
+        #expect(model.sheet == nil)
     }
 
     @Test("App 鎖定中點推播:解鎖後才收起 sheet、執行導航;沒鎖定立即執行")
@@ -411,16 +434,16 @@ struct TopNavigationModelTests {
         let lock = AppLock(authenticator: AppLockTests.ScriptedAuthenticator([.success]), defaults: AppLockTests.defaults(enabled: true))
         let model = TopNavigationModel(appLock: lock)
         let hosts = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), makeChannel: ChannelFactory(FakeHost()).make)
-        model.sheet = .member
+        model.sheet = .welcome
 
         model.openPush(PushRoute(keyHash: "abc", paneID: "w1:p1"), hosts: hosts)
-        #expect(model.sheet == .member)
+        #expect(model.sheet == .welcome)
 
         await lock.unlock()
         #expect(model.sheet == nil)
 
         let open = TopNavigationModel()
-        open.sheet = .member
+        open.sheet = .welcome
         open.openPush(PushRoute(keyHash: "abc", paneID: "w1:p1"), hosts: hosts)
         #expect(open.sheet == nil)
     }
