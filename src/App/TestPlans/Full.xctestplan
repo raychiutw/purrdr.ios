@@ -31,7 +31,6 @@
         "IPadLayoutUITests/testAccessibilityAuditTwoColumns()",
         "ConversationUsageLoadingUITests/testLoadingThenSettlesWithoutMovingTheRing()",
         "ConversationUITests/testSelectAcrossParagraphsAndCopyAsMarkdown()",
-        "TailscaleCheckUITests/testPromptAtLargestTextSizeCanBeCancelled()",
         "AddHostUITests/testKeyboardDismissesAfterPasswordPrivateKeyNumberPadAndReturnOnPairFields()"
       ]
     }

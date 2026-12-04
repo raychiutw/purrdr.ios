@@ -94,6 +94,7 @@ public struct HerdrChannelConnection: ForwardingHostConnection {
     }
 
     public func disconnect() async { await channel.disconnect() }
+    public func allowTailscaleCheckRetry() async { await channel.allowTailscaleCheckRetry() }
     public func beginQuickDisconnectDetection() async { await channel.beginQuickDisconnectDetection() }
     public func endQuickDisconnectDetection() async { await channel.endQuickDisconnectDetection() }
 

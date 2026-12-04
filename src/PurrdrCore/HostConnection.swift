@@ -132,6 +132,10 @@ public protocol HostConnection: Sendable {
 
     /// 結束一次 `beginQuickDisconnectDetection()`。
     func endQuickDisconnectDetection() async
+
+    /// 使用者明確重試(#831):取消過 Tailscale 重新驗證的連線,下一個操作才再撥號、再叫出驗證。
+    /// 取消後到這之前,其他功能的操作一律以 `SSHConnectionError.tailscaleCheckCancelled` 結束。
+    func allowTailscaleCheckRetry() async
 }
 
 extension HostConnection {
@@ -145,6 +149,7 @@ extension HostConnection {
 extension HostConnection {
     public func beginQuickDisconnectDetection() async {}
     public func endQuickDisconnectDetection() async {}
+    public func allowTailscaleCheckRetry() async {}
 }
 
 extension HostConnection {
@@ -179,6 +184,7 @@ extension ForwardingHostConnection {
     public func checksSendExpectations() async -> Bool { await base.checksSendExpectations() }
     public func beginQuickDisconnectDetection() async { await base.beginQuickDisconnectDetection() }
     public func endQuickDisconnectDetection() async { await base.endQuickDisconnectDetection() }
+    public func allowTailscaleCheckRetry() async { await base.allowTailscaleCheckRetry() }
 
     public func readSnapshot() async throws -> HostSnapshot { try await base.readSnapshot() }
     public func sendKeys(paneID: String, keys: [String], expecting: SendExpectation) async throws {

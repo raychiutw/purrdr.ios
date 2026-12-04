@@ -11,15 +11,19 @@ public struct ChannelBoundHostConnection: ForwardingHostConnection {
         public var beginQuickDisconnectDetection: @Sendable () async -> Void
         public var endQuickDisconnectDetection: @Sendable () async -> Void
         public var disconnect: @Sendable () async -> Void
+        /// 使用者明確重試(#831):讓通道在取消 Tailscale 重新驗證後再撥號。
+        public var allowTailscaleCheckRetry: @Sendable () async -> Void
 
         public init(
             beginQuickDisconnectDetection: @escaping @Sendable () async -> Void,
             endQuickDisconnectDetection: @escaping @Sendable () async -> Void,
-            disconnect: @escaping @Sendable () async -> Void
+            disconnect: @escaping @Sendable () async -> Void,
+            allowTailscaleCheckRetry: @escaping @Sendable () async -> Void = {}
         ) {
             self.beginQuickDisconnectDetection = beginQuickDisconnectDetection
             self.endQuickDisconnectDetection = endQuickDisconnectDetection
             self.disconnect = disconnect
+            self.allowTailscaleCheckRetry = allowTailscaleCheckRetry
         }
     }
 
@@ -45,5 +49,10 @@ public struct ChannelBoundHostConnection: ForwardingHostConnection {
     public func disconnect() async {
         await lifecycle.disconnect()
         await base.disconnect()
+    }
+
+    public func allowTailscaleCheckRetry() async {
+        await lifecycle.allowTailscaleCheckRetry()
+        await base.allowTailscaleCheckRetry()
     }
 }

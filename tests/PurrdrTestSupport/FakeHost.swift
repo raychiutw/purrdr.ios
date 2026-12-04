@@ -95,6 +95,13 @@ public actor FakeHost: HostChannel {
         disconnectCount += 1
     }
 
+    /// 使用者按「再試一次」放行 Tailscale 重新驗證的次數(#831)。
+    public private(set) var tailscaleCheckRetries = 0
+
+    public func allowTailscaleCheckRetry() async {
+        tailscaleCheckRetries += 1
+    }
+
     /// 家目錄裡的檔案(相對路徑 → 內容);`serveHomeFiles` 之後主機檔案的讀寫指令(`HostFiles`)由它回應。
     public private(set) var homeFiles: [String: Data] = [:]
     private var homeDirectories: Set<String> = []

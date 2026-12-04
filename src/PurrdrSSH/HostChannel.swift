@@ -23,10 +23,15 @@ public protocol HostChannel: Sendable {
 
     /// 結束一次 `beginQuickDisconnectDetection()`。
     func endQuickDisconnectDetection() async
+
+    /// 使用者明確重試(按「再試一次」,#831):先前取消 Tailscale 重新驗證後,下一個指令才會再撥號、再叫出驗證。
+    /// 取消後到這之前,所有指令直接以 `SSHConnectionError.tailscaleCheckCancelled` 結束,不重撥。
+    func allowTailscaleCheckRetry() async
 }
 
 extension HostChannel {
     public func disconnect() async {}
+    public func allowTailscaleCheckRetry() async {}
     public func beginQuickDisconnectDetection() async {}
     public func endQuickDisconnectDetection() async {}
 }
