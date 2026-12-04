@@ -38,8 +38,6 @@ struct TypographyUsageTests {
 
     /// 現有違規(integration/0.56.0 @ 01ba48e1 盤點)。修掉就刪;不要為了綠燈加新的。
     static let knownViolations: [Violation] = [
-        // #1 輸入列的行數與行高用 font.lineHeight(T2)
-        Violation(item: 1, rule: .fontLineHeight, file: "ComposerView.swift", count: 2),
         // #2 Agent 訊息的行內程式碼 monospacedSystemFont(T3)
         Violation(item: 2, rule: .uiKitFixedFont, file: "MarkdownTextSegmentView.swift", count: 1),
         // #3 聊天列 session 標題、預覽寫死 pt(T4)
@@ -145,9 +143,9 @@ struct TypographyUsageTests {
         #expect(stale.isEmpty, "清單裡這幾筆已不存在或數量變了,請更新 knownViolations:\n\(stale.joined(separator: "\n"))")
     }
 
-    @Test("登記的違規恰好是 spec #874 §3 的 #1–#4、#10(#5 終端機、#7 組字浮層已收進 token,#6 捲動步距 #879 已改用格子高)")
+    @Test("登記的違規恰好是 spec #874 §3 的 #2–#4、#10(#1、#6 已修,#5 終端機、#7 組字浮層已收進 token)")
     func knownViolationsAreSpecItems() {
-        #expect(Set(Self.knownViolations.map(\.item)) == [1, 2, 3, 4, 10])
+        #expect(Set(Self.knownViolations.map(\.item)) == [2, 3, 4, 10])
     }
 
     @Test("Image 的 SF Symbol 尺寸放行,Text 的 .system(size:) 不放行")

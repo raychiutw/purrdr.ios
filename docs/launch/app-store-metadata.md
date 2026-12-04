@@ -65,10 +65,10 @@ A REAL TERMINAL WHEN YOU NEED ONE
 Open a full terminal into any pane, or a login shell on the host.
 
 YOUR COMPUTER, YOUR CONNECTION
-Purrdr connects straight to your computer over Tailscale SSH or OpenSSH. Conversations, terminal sessions, and images never pass through our servers. SSH keys are created in your device’s Secure Enclave and never leave it. No account needed for chat and the terminal.
+Purrdr connects straight to your computer over SSH or HTTPS, through the free, open-source Purrdr host service you install there (over SSH, the app can install it after you agree). Conversations, terminal sessions, and images never pass through our servers. SSH keys are created in your device’s Secure Enclave and never leave it. No account needed for chat and the terminal.
 
 WORKS WITH YOUR SETUP
-macOS and Linux hosts, plus Windows hosts over OpenSSH. Works with Claude Code, Codex, and other agents running in herdr 0.9.5 or later.
+macOS, Linux, and Windows hosts. Works with Claude Code, Codex, and other agents running in herdr 0.9.5 or later.
 
 TRY IT FIRST
 No host yet? The built-in Demo Mode has sample hosts and conversations, so you can try every screen before connecting your own computer.
@@ -125,10 +125,10 @@ Purrdr 讓你在 iPhone 與 iPad 上，看、回覆、操作電腦上由 herdr �
 任何 Pane 都能開完整的終端機，也能開主機的登入 shell。
 
 你的電腦、你的連線
-Purrdr 經 Tailscale SSH 或 OpenSSH 直接連到你的電腦。對話、終端機與圖片都不經過我們的伺服器。SSH 金鑰在裝置的 Secure Enclave 產生，永不離開裝置。聊天與終端機不需要帳號。
+Purrdr 經 SSH 或 HTTPS 直接連到你的電腦;電腦要裝免費、開源的 Purrdr 主機服務(經 SSH 加入時，App 會在你同意後代為安裝)。對話、終端機與圖片都不經過我們的伺服器。SSH 金鑰在裝置的 Secure Enclave 產生，永不離開裝置。聊天與終端機不需要帳號。
 
 配合你現有的環境
-支援 macOS 與 Linux 主機，以及經 OpenSSH 連線的 Windows 主機。相容在 herdr 0.9.5 以上執行的 Claude Code、Codex 等 Agent。
+支援 macOS、Linux 與 Windows 主機。相容在 herdr 0.9.5 以上執行的 Claude Code、Codex 等 Agent。
 
 先試再說
 還沒有主機?內建的 Demo 模式有範例主機與範例對話，接上自己的電腦前就能試遍每個畫面。
@@ -144,36 +144,30 @@ Purrdr 是獨立開發的 App,與 herdr、Anthropic、OpenAI、Tailscale 沒有�
 
 ---
 
-## What's New(0.55.1)
+## What's New(0.56.0)
 
-App Store Connect → 版本 → 「此版本的新功能」(上限 4,000 字元)。**第一次上架的版本 App Store Connect 可能不顯示這個欄位**(首版不需要);若有就貼。白話、每則一行,不寫內部實作與 issue 編號。內容整理自 `CHANGELOG.md` 的 0.55.0–0.55.1(自上次送審以來沒有更早的送審版本,所以只列最近兩版與主要功能)。
+App Store Connect → 版本 → 「此版本的新功能」(上限 4,000 字元)。白話、每則一行,不寫內部實作與 issue 編號。整理自 `CHANGELOG.md` 的 0.56.0。
 
 ### English (U.S.)
 
 ```
-• New Demo Mode: look around with sample hosts from the welcome screen or Account & Settings, with an End Demo button on every tab.
-• The Hosts tab is now a single page: connection status, usage, notifications, agents, login shell, and sharing, all in one place.
-• Turn on notifications per host from the Hosts tab, choose the kinds you want, and see the computer's name on each notification. There is a daily limit.
-• Usage now appears as a ring card, the same on the host page and in chat.
-• Chats open faster: recent messages show first, and older ones load as you scroll up.
-• Claude Code question cards now scroll with the chat and no longer sit above the keyboard.
-• Hosts connected through the host service gain tab and pane management, "/" commands, and folder browsing for new chats.
-• The chat screen no longer has a title bar.
-• Fixes: answering a question no longer gets stuck without a message; chats on HTTPS hosts recover after coming back from the background; a host without Codex no longer shows a false connection error.
+• Before you update: every host now needs the free Purrdr host service. The app asks you once per host and can install it for you.
+• A new chat view: no jumping while you scroll back, selectable text, highlighted code, math, diagrams, HTML previews, and video.
+• Approve Claude Code requests and answer its questions from your phone.
+• Read and search chats you've seen while offline, and queue messages to send later.
+• Usage across all your hosts, a Live Activity, and a Home Screen widget.
+• The Hosts tab is now Settings, with your account, hosts, and app settings in one place.
 ```
 
 ### 繁體中文
 
 ```
-• 新增 Demo 模式:從導覽頁或「帳號與設定」開啟,用範例主機看過每個畫面;每個分頁都有「結束 Demo」鈕。
-• 主機分頁整理成一頁:連線狀態、用量、通知、Agent、登入 Shell 與分享都在首頁。
-• 通知改在主機分頁逐台開啟,可選要收的種類,通知上會顯示電腦名稱;每天有次數上限。
-• 用量改成統一的圓環卡,主機首頁與聊天一樣。
-• 開啟聊天更快:先顯示最近的訊息,往上捲再補讀更早的內容。
-• Claude Code 的問題卡改成跟著聊天一起捲動,不再擋在鍵盤上方。
-• 透過主機服務連線的主機補上 Tab 與 Pane 管理、「/」指令與新增聊天時瀏覽資料夾。
-• 聊天畫面頂端不再有標題。
-• 修正:回答問題卡卡住時會說明原因;HTTPS 主機的聊天從背景回來後會恢復;主機沒裝 Codex 時不再誤報連不上。
+• 更新前請注意:每台主機都要有免費的 Purrdr 主機服務。App 會逐台問你一次,並可代為安裝。
+• 全新聊天畫面:往上讀不再跳動、文字可選取,直接顯示程式碼上色、數學式、圖表、HTML 預覽與影片。
+• 在手機核准 Claude Code 的請求、回答提問。
+• 離線可讀、可搜尋看過的聊天,訊息可以排隊稍後送出。
+• 跨主機用量、即時動態與桌面小工具。
+• 「主機」分頁改成「設定」,帳號、主機與 App 設定都在這裡。
 ```
 
 ## 截圖(1.12)
@@ -186,7 +180,7 @@ App Store Connect → 版本 → 「此版本的新功能」(上限 4,000 字元
 | iPhone 6.9 吋 | 1320 × 2868(也接受 1290 × 2796) | 1–10 張,每個語言(English、繁中)各一組 |
 | iPad 13 吋 | 2064 × 2752(也接受 2048 × 2732) | 1–10 張,每個語言各一組 |
 
-建議畫面(依 0.55.1 的 UI,Demo 模式;順序即上架順序,前三張最重要):
+建議畫面(依 0.56.0 的 UI,Demo 模式;順序即上架順序,前三張最重要):
 
 1. 聊天列表:三個範例 Agent,有「需要你」區段(第一張)。
 2. weather-app 的權限提問卡(「Do you want to proceed?」)。
@@ -194,10 +188,10 @@ App Store Connect → 版本 → 「此版本的新功能」(上限 4,000 字元
 4. 點用量環開出的用量與 Context 面板。
 5. 輸入「/」的指令選單(或 `/model` 的選擇器)。
 6. Pane 終端機(聊天「⋯」→「Pane Terminal」)。
-7. 主機分頁首頁(範例主機:連線狀態與工具)。
+7. 設定分頁的範例主機頁(連線狀態與工具)。
 8. 聊天列表的多主機狀態(Studio Mac 與離線的 Build Box,列表下方「Build Box: …」)。
 9. 導覽頁(Welcome:準備事項、Add Host、Start Demo Mode)。
-10. (選填,要真實主機並登入帳號)主機首頁的「Host Notifications」通知設定;Demo 模式的主機首頁沒有這一區,只能在真實主機上拍。
+10. (選填,要真實主機並登入帳號)主機頁的「Host Notifications」通知設定;Demo 模式的主機頁沒有這一區,只能在真實主機上拍。
 iPad:同一組畫面,聊天分頁在寬視窗是三欄(列表、對話、面板),至少拍一張三欄;拍完檢查 Demo 結束膠囊沒有擋到內容(膠囊在浮動 tab 膠囊上方,**拍截圖時它會入鏡**,不想入鏡的畫面可改拍導覽頁)。
 
 ## 審查用的訂閱截圖

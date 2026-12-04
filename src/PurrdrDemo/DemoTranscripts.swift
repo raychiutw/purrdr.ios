@@ -223,6 +223,12 @@ enum DemoTranscripts {
                     stdout: "demo: this is the demo host, so the command did not run.\nOn your own computer, its output would appear here.",
                     stderr: ""))])]
         }
+        if prompt.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "show preview" {
+            return [
+                userPrompt("d3m0-p-\(number)-u", date, prompt),
+                assistantText("d3m0-p-\(number)-a", date.addingTimeInterval(2), previewReply),
+            ]
+        }
         return [
             userPrompt("d3m0-p-\(number)-u", date, prompt),
             assistantText("d3m0-p-\(number)-a", date.addingTimeInterval(2), """
@@ -231,6 +237,37 @@ enum DemoTranscripts {
             """),
         ]
     }
+
+    /// 「show preview」的回覆(#785):展示聊天的表格、上色、數學式、Mermaid 與 HTML 預覽。
+    /// Demo 不連網路,HTML 範例不引用任何外部資源。
+    static let previewReply = #"""
+    Here is a sample of what a chat can show.
+
+    | Column | Rows |
+    |---|---:|
+    | date | 128 |
+    | note | 97 |
+
+    ```swift
+    func total(_ amounts: [Int]) -> Int {
+        amounts.reduce(0, +) // cents
+    }
+    ```
+
+    The monthly total is $$\sum_{i=1}^{n} a_i$$
+
+    ```mermaid
+    graph LR
+        Ledger --> Export --> Spreadsheet
+    ```
+
+    ```html
+    <!doctype html>
+    <style>body { font: 17px -apple-system; padding: 16px } b { color: #0B7A5C }</style>
+    <h2>Export summary</h2>
+    <p><b>128</b> rows exported.</p>
+    ```
+    """#
 
     /// 大量輸出(`-demoLargeOutputOnPrompt`,#130):agent 一口氣讀了 160 份記錄檔，一次寫出 321 則訊息
     /// (超過開啟視窗的 300 則)。最後一則是收尾的文字。
