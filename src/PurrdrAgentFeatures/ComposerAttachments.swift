@@ -391,11 +391,22 @@ public final class ComposerAttachments {
             }
             if let current = items.firstIndex(where: { $0.fileName == name }) {
                 items[current].uploadedPath = path
+                keepImageCopy(of: items[current], underHostPath: path, store: dependencies.store)
             }
             paths.append(path)
         }
         persist()
         return paths
+    }
+
+    /// 主機服務決定上傳後的檔名(`file.upload.*` 只帶副檔名;#783 起 SSH 主機也一樣):圖片的手機副本另存一份主機的檔名,
+    /// 泡泡依對話紀錄裡的主機路徑(`localImage(forHostPath:)`)才找得到,不必回主機取檔。檔名相同或存不了就不動。
+    private func keepImageCopy(of attachment: ComposerAttachment, underHostPath path: String, store: any AttachmentStore) {
+        guard attachment.kind != .file, let hostName = path.split(separator: "/").last.map(String.init),
+            hostName != attachment.fileName.value, HostUploadName(hostName) != nil,
+            let source = store.url(of: attachment.fileName.value), let data = try? Data(contentsOf: source)
+        else { return }
+        try? store.save(data, as: hostName)
     }
 
     /// 主機服務太舊時提示更新,其他失敗是 `.uploadFailed`。

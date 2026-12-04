@@ -211,14 +211,18 @@ final class DailySmokeUITests: XCTestCase {
             subagentCard.tap()
             XCTAssertTrue(app.element("conversation.subagent.result").waitUntilExists(timeout: 5), "點卡片沒有展開結果")
         }
-        step("回答 Bash 權限") {
-            let card = app.element("prompt.card")
-            XCTAssertTrue(card.waitUntilExists(timeout: 10), "沒有提示卡")
-            // 問題卡在對話列表裡(#680),展開結果後要捲到選項看得到才點。
-            let option = app.element("prompt.option.1")
-            XCTAssertTrue(app.revealInConversation(option), "捲不到問題卡的選項")
-            option.tap()
-            XCTAssertTrue(app.element("prompt.answered").waitUntilExists(timeout: 10), "沒有顯示已回答")
+        step("在手機核准 Bash 權限(#762)") {
+            // Claude Code 的權限請求經 hook 綁請求識別碼送到手機(#762、#807):核准卡取代讀畫面的提示卡。
+            let card = app.element("approval.card")
+            XCTAssertTrue(card.waitUntilExists(timeout: 10), "沒有核准卡")
+            XCTAssertFalse(app.element("prompt.card").exists, "有核准卡時不該再出現讀畫面的提示卡")
+            // 核准卡在對話列表裡,展開結果後要捲到動作看得到才點。
+            let allow = app.element("approval.allowOnce")
+            XCTAssertTrue(app.revealInConversation(allow), "捲不到核准卡的「允許一次」")
+            allow.tap()
+            let resolution = app.element("approval.resolution")
+            XCTAssertTrue(resolution.waitUntilExists(timeout: 10), "沒有顯示已回答")
+            XCTAssertEqual(resolution.label, "Answered.", "核准後的說明不對:\(resolution.label)")
         }
     }
 
@@ -438,8 +442,8 @@ final class DailySmokeUITests: XCTestCase {
             let add = app.buttons["hosts.add"]
             XCTAssertTrue(add.waitUntilExists(timeout: 5))
             add.tap()
-            app.buttons["guide.option.ssh"].tapWhenReady()
             app.buttons["guide.option.macOS"].tapWhenReady()
+            app.buttons["guide.option.ssh"].tapWhenReady()
             app.buttons["guide.option.tailscale"].tapWhenReady()
             app.buttons["guide.next"].tapWhenReady()
             let address = app.textFields["guide.field.address"]
@@ -453,6 +457,7 @@ final class DailySmokeUITests: XCTestCase {
             let save = app.buttons["guide.save"]
             XCTAssertTrue(save.waitUntilExists(timeout: 15), "沒有通過連線測試")
             save.tap()
+            app.continuePastHostServiceCheck()
             XCTAssertTrue(app.buttons["guide.done"].waitUntilExists(timeout: 5))
             XCTAssertTrue(app.element("guide.notifications").waitUntilExists(timeout: 10), "上架版最後一頁沒有通知開關")
             XCTAssertFalse(app.element("guide.signIn").exists, "已登入不該要求登入")
@@ -469,8 +474,10 @@ final class DailySmokeUITests: XCTestCase {
             // 兩台主機同時存在時選取中的不一定是 Studio Mac(連不上的 Build Box 沒有用量):明確選 Studio Mac。
             app.selectHostOnHostsTab("Studio Mac")
             XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 10), "沒有連線狀態")
-            // 用量(#743):用量區直接是圓環卡,沒有單獨的用量頁;多個 Agent 時在用量區切換,預設 Claude Code(還沒開啟用量顯示)。
-            XCTAssertTrue(app.element("usage.enable.claudeCode").waitUntilExists(timeout: 10), "主機 tab 的用量區沒有「開啟用量顯示」(#389)")
+            // 用量(#743):用量區直接是圓環卡,沒有單獨的用量頁;多個 Agent 時在用量區切換,預設 Claude Code。
+            // Claude 經主機服務的 API 讀(#793、ADR-0023),不必先開啟用量顯示、也不改主機設定。
+            XCTAssertTrue(app.element("usage.card.claudeCode.fiveHour").waitUntilExists(timeout: 10), "主機 tab 的用量區沒有 Claude Code 圓環卡(#793)")
+            XCTAssertFalse(app.buttons["usage.enable.claudeCode"].exists, "Claude 用量走 API,不該再要求開啟用量顯示(#793)")
             XCTAssertFalse(app.buttons["usage.capture.claudeCode"].exists, "首頁還有單獨用量頁的入口(#743)")
             XCTAssertTrue(app.element("usage.agent").exists, "有多個 Agent 時用量區沒有 Agent 選擇")
             app.buttons["Codex"].firstMatch.tap()
@@ -489,7 +496,7 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertEqual(codex.value as? String, "1", "既有主機升級後應預設開啟目前顯示用量的 Codex")
             // 等開關位置穩定再點,並以 value 確認真的關掉(#716)。
             XCTAssertTrue(codex.setSwitch(to: "0"), "Codex 開關沒有關掉")
-            XCTAssertTrue(app.scrollIntoView(app.element("usage.enable.claudeCode"), search: .up, limit: 12, timeout: 5), "Claude 用量被一起關掉了")
+            XCTAssertTrue(app.scrollIntoView(app.element("usage.card.claudeCode.fiveHour"), search: .up, limit: 12, timeout: 5), "Claude 用量被一起關掉了")
             XCTAssertFalse(app.element("usage.card.codex.fiveHour").waitUntilExists(timeout: 2), "關掉 Codex 後用量區還列著它")
             // Demo 主機偵測得到 Antigravity,所以選擇裡還有 Claude Code 與它;關掉的 Codex 不在選擇裡。
             XCTAssertTrue(app.buttons["Codex"].waitUntilGone(timeout: 5), "關掉 Codex 後 Agent 選擇還列著它")
@@ -571,7 +578,7 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.descendants(matching: .any)["agentList.noHosts"].waitUntilExists(timeout: 10), "退出後沒有回到空狀態")
             XCTAssertFalse(app.buttons["agentList.tryDemo"].exists, "空狀態不該有 Demo 入口")
             app.buttons["agentList.addHost"].tap()
-            XCTAssertTrue(app.buttons["guide.option.ssh"].waitUntilExists(timeout: 5), "沒有開出新增主機引導")
+            XCTAssertTrue(app.buttons["guide.option.macOS"].waitUntilExists(timeout: 5), "沒有開出新增主機引導")
             XCTAssertFalse(app.buttons["guide.tryDemo"].exists, "新增主機引導不該有 Demo 入口")
             app.navigationBars.buttons.element(boundBy: 0).tap()  // 左上系統返回鈕離開引導,沒有另外的 Cancel(#622)
             XCTAssertTrue(app.buttons["hosts.add"].waitUntilExists(timeout: 5), "沒有回到主機清單")

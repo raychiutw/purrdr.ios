@@ -140,7 +140,7 @@ public final class AddHostGuideModel {
         case needsEditor
     }
 
-    public private(set) var step: Step = .kind
+    public private(set) var step: Step = .system
     /// 預設推薦 SSH。
     public var kind: Kind = .ssh
     public private(set) var system: HostOperatingSystem?
@@ -326,9 +326,9 @@ public final class AddHostGuideModel {
         return ((path.firstIndex(of: current) ?? path.count - 1) + 1, path.count)
     }
 
-    private static let sshPath: [Step] = [.kind, .system, .sshMethod, .enable, .details, .test]
-    private static let nativePath: [Step] = [.kind, .system, .sshMethod, .enable, .location, .details, .login, .credential, .test]
-    private static let httpsPath: [Step] = [.kind, .tailscale, .system, .install, .pair, .test]
+    private static let sshPath: [Step] = [.system, .kind, .sshMethod, .enable, .details, .test]
+    private static let nativePath: [Step] = [.system, .kind, .sshMethod, .enable, .location, .details, .login, .credential, .test]
+    private static let httpsPath: [Step] = [.system, .kind, .tailscale, .install, .pair, .test]
 
     /// 目前這一頁的「下一步」按鈕能不能按(開啟 SSH 那頁一律可以)。
     public var canAdvance: Bool {
@@ -353,15 +353,18 @@ public final class AddHostGuideModel {
     public func choose(_ kind: Kind) {
         self.kind = kind
         switch kind {
-        case .ssh: push(.system)
+        case .ssh: push(.sshMethod)
         case .https: push(.tailscale)
         }
     }
 
     public func choose(_ system: HostOperatingSystem) {
         self.system = system
-        push(kind == .https ? .install : (continuesAtLogin ? .login : .sshMethod))
+        push(continuesAtLogin ? .login : .kind)
     }
+
+    /// 連線方式頁的建議:Mac 是 HTTPS(Tailscale SSH 要另裝開源版本),其他系統是 SSH。
+    public var recommendedKind: Kind { system == .macOS ? .https : .ssh }
 
     public func choose(_ method: SSHMethod) {
         sshMethod = method
@@ -380,6 +383,20 @@ public final class AddHostGuideModel {
     public func choose(authentication: HostConfiguration.OpenSSHAuthentication) {
         self.authentication = authentication
         push(authentication == .deviceKey ? .keySetup : .credential)
+    }
+
+    /// SSH 方式在選單上的標示。
+    public enum MethodBadge: Equatable, Sendable {
+        case recommended
+        case advanced
+    }
+
+    /// Tailscale SSH:Mac 要另裝開源 tailscaled,標進階;其他系統是建議。原生 SSH 不標示。
+    public func badge(for method: SSHMethod) -> MethodBadge? {
+        switch method {
+        case .tailscale: system == .macOS ? .advanced : .recommended
+        case .native: nil
+        }
     }
 
     /// 選了作業系統之後可選的 SSH 方式:Windows 沒有 Tailscale SSH,只有 OpenSSH。
@@ -665,7 +682,7 @@ public final class AddHostGuideModel {
     public func advance() {
         guard canAdvance else { return }
         switch step {
-        case .tailscale: push(.system)
+        case .tailscale: push(.install)
         case .install: push(.pair)
         case .pair: push(.test)
         case .enable: push(sshMethod == .native ? .location : .details)

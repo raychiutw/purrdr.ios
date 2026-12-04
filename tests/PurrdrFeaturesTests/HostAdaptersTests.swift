@@ -164,6 +164,16 @@ struct HostAdaptersTests {
         #expect(demoWithService.companionCapabilities(channel: FakeHost(), hostService: InMemoryHostService()).slashDiscovery.value is HTTPSHostConnection)
     }
 
+    /// #783 刪了 SSH 的資料夾腳本後,Demo 的新增聊天也要經主機服務的 `directory.list` 瀏覽資料夾(App Review 靠 Demo 試用)。
+    @Test("Demo 主機的新增聊天可以在主機上選資料夾(經主機服務的 directory.list)")
+    func demoNewChatBrowsesFolders() async {
+        let demo = DemoHostAdapter(
+            channel: FakeHost(), files: UnsupportedHostFileFetcher(), consent: InMemoryHostWriteConsentStore(),
+            hostServiceTransport: InMemoryHostService())
+        let folders = demo.demoHostCapabilities().folders
+        #expect(folders is HostServiceNewChatFolders)
+    }
+
     @Test("Demo 主機的推播外掛經主機服務的 push.*(#783);沒有傳輸時說明原因,不在通道上跑 herdr plugin")
     func demoPushInstallerUsesHostService() {
         let demo = DemoHostAdapter(

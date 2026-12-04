@@ -108,7 +108,7 @@ extension LaunchConfiguration.DemoScenario {
         case .usageReadDelayed: .usageReadDelayed
         case .agentIntegration: .agentIntegration
         case .largeOutputOnPrompt: .largeOutputOnPrompt
-        case .toolBurst: .toolBurst(after: .seconds(10))
+        case .toolBurst: .toolBurst(after: .seconds(20))
         case .agentFiles: .agentFiles
         case .sentImages: .sentImages
         case .antigravity: .antigravity

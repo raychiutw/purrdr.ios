@@ -27,11 +27,11 @@ final class NewChatUITests: XCTestCase {
         let start = app.buttons["newChat.start"]
         app.scrollIntoView(start, search: .down)
         XCTAssertFalse(start.isEnabled, "資料夾空白時不能開始")
-        let message = app.textViews["newChat.message"].exists ? app.textViews["newChat.message"] : app.textFields["newChat.message"]
-        message.tap()
-        message.typeEnglish("Fix the CSV quoting")
-
-        app.buttons["newChat.chooseFolder"].tap()
+        // 0.56.0 起 Agent 多了幾種、表單多了權限模式一組列:先選資料夾(資料夾欄在畫面上、沒有鍵盤),回到表單再打第一則訊息,
+        // 免得鍵盤蓋住資料夾區。
+        let chooseFolder = app.buttons["newChat.chooseFolder"]
+        XCTAssertTrue(app.scrollIntoView(chooseFolder, search: .both, limit: 8, timeout: 5), "捲不到「在主機上選資料夾」")
+        chooseFolder.tap()
         let ledger = app.buttons["folderPicker.row.ledger"]
         XCTAssertTrue(ledger.waitUntilExists(timeout: 10), "資料夾瀏覽沒有列出家目錄的 ledger")
         XCTAssertTrue(app.buttons["folderPicker.row.notes"].exists)
@@ -64,6 +64,10 @@ final class NewChatUITests: XCTestCase {
         for _ in 0..<4 where !folder.exists { app.swipeUp() }
         XCTAssertTrue(folder.waitUntilExists(timeout: 5), "表單沒有資料夾欄")
         XCTAssertEqual(folder.value as? String, "/Users/demo/ledger/reports")
+        let message = app.textViews["newChat.message"].exists ? app.textViews["newChat.message"] : app.textFields["newChat.message"]
+        app.scrollIntoView(message, search: .down)
+        message.tap()
+        message.typeEnglish("Fix the CSV quoting")
         // 回到表單後列表停在上方,「開始」在下面(lazy,不在 accessibility tree):先捲到看得到。
         app.scrollIntoView(start, search: .down)
         XCTAssertTrue(start.waitUntilExists(timeout: 5), "表單沒有「開始」")

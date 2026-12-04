@@ -65,8 +65,8 @@ struct AddHostGuideTailscaleSSHTests {
     @Test("Windows 的可選 SSH 方式仍然只有 SSH")
     func windowsStillOnlyNativeSSH() {
         let model = AddHostGuideModel(store: MemoryHostStore(), makeChannel: ChannelFactory().make)
-        model.choose(.ssh)
         model.choose(.windows)
+        model.choose(.ssh)
         #expect(model.availableSSHMethods == [.native])
     }
 }

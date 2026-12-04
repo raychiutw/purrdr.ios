@@ -115,7 +115,7 @@ final class DemoModeUITests: XCTestCase {
         XCTAssertFalse(app.buttons["agentList.tryDemo"].exists, "聊天空狀態不該有 Demo 入口")
         XCTAssertFalse(app.demoExitCapsule.exists, "沒進 Demo 不該有結束膠囊")
         app.buttons["agentList.addHost"].tap()
-        XCTAssertTrue(app.buttons["guide.option.ssh"].waitUntilExists(timeout: 5), "沒有開出新增主機引導")
+        XCTAssertTrue(app.buttons["guide.option.macOS"].waitUntilExists(timeout: 5), "沒有開出新增主機引導")
         XCTAssertFalse(app.buttons["guide.tryDemo"].exists, "新增主機引導不該有 Demo 入口")
     }
 }

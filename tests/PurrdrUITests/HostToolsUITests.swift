@@ -103,13 +103,14 @@ final class HostToolsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["files.row.ledger"].firstMatch.waitUntilExists(timeout: 10), "點「~」沒有回到家目錄")
         XCTAssertEqual(app.topBarTitle("Files").label, "Files")
 
-        // 上傳失敗的說明顯示在列表上、不彈 alert(#625、#626):`-uiTestingSimulatedFileUpload` 上傳與家目錄已有項目同名的檔案
-        // (此時在家目錄),Demo 主機回「已有同名項目」;說明可關閉。旗標只改上傳這顆鈕,前面只讀它的 label。
+        // 上傳結果顯示在列表上、不彈 alert(#625、#626):`-uiTestingSimulatedFileUpload` 上傳與家目錄已有項目同名的檔案
+        // (此時在家目錄)。#783 起主機服務同名自動改名、永不覆寫:存成新名字並在頁內說明;說明可關閉。旗標只改上傳這顆鈕,前面只讀它的 label。
         app.buttons["files.upload"].firstMatch.tap()
-        let notice = app.descendants(matching: .any)["files.uploadNotice"].firstMatch
-        XCTAssertTrue(notice.waitUntilExists(timeout: 10), "上傳失敗沒有顯示頁內說明")
-        XCTAssertTrue(notice.label.contains("README.md"), "說明沒有指出哪個檔案:\(notice.label)")
-        XCTAssertFalse(app.alerts.firstMatch.exists, "上傳失敗不該彈 alert")
+        let notice = app.descendants(matching: .any)["files.renamedNotice"].firstMatch
+        XCTAssertTrue(notice.waitUntilExists(timeout: 10), "同名上傳沒有顯示改名說明")
+        XCTAssertFalse(app.element("files.uploadNotice").exists, "同名上傳不再是失敗(#783 自動改名)")
+        XCTAssertTrue(notice.label.contains("README"), "說明沒有指出存成的檔名:\(notice.label)")
+        XCTAssertFalse(app.alerts.firstMatch.exists, "上傳結果不該彈 alert")
         app.buttons["Dismiss"].firstMatch.tap()
         XCTAssertTrue(notice.waitUntilGone(timeout: 5), "說明沒有關掉")
     }
