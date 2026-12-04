@@ -71,22 +71,24 @@ struct AppIconGeometryTests {
         return bounds
     }
 
-    @Test("貓掌與打字點的整體外框中心在光學中心 (526, 505) ±4")
+    @Test("貓掌外框中心在光學中心 (526, 505) ±4")
     func pawIsOpticallyCentered() throws {
         let paw = try Self.svg("1-paw.svg")
         var bounds = try Self.circleBounds(in: paw)
         bounds.include(try Self.rectBounds(in: paw))
         bounds.include(try Self.pathBounds(in: paw))
-        bounds.include(try Self.circleBounds(in: try Self.svg("2-typing.svg")))
         #expect(abs(bounds.center.x - Self.opticalCenter.x) <= Self.tolerance, "外框中心 x = \(bounds.center.x)")
         #expect(abs(bounds.center.y - Self.opticalCenter.y) <= Self.tolerance, "外框中心 y = \(bounds.center.y)")
     }
 
-    @Test("打字點中心等於泡泡本體中心")
-    func typingDotsSitInBubbleCenter() throws {
-        let bubble = try Self.rectBounds(in: try Self.svg("1-paw.svg")).center
-        let dots = try Self.circleBounds(in: try Self.svg("2-typing.svg")).center
-        #expect(bubble.x == dots.x && bubble.y == dots.y, "泡泡 \(bubble)、打字點 \(dots)")
+    @Test("圖示只有貓掌一個圖層，沒有打字點")
+    func iconHasOnlyPawLayer() throws {
+        let data = try Data(contentsOf: Self.iconFolder.appending(path: "icon.json"))
+        let root = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let layers = (root["groups"] as? [[String: Any]] ?? []).flatMap { $0["layers"] as? [[String: Any]] ?? [] }
+        #expect(layers.compactMap { $0["image-name"] as? String } == ["1-paw.svg"])
+        let assets = try FileManager.default.contentsOfDirectory(atPath: Self.iconFolder.appending(path: "Assets").path)
+        #expect(assets.sorted() == ["1-paw.svg"], "資產 = \(assets)")
     }
 
     @Test("貓掌淺色填色是翡翠綠 #0B7A5C")
