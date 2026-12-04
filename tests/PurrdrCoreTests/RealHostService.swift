@@ -10,6 +10,16 @@ final class RealHostService: @unchecked Sendable {
     static let binaryPath: String? = ProcessInfo.processInfo.environment["PURRDR_HOST_SERVICE_BINARY"].flatMap { $0.isEmpty ? nil : $0 }
     static var isAvailable: Bool { binaryPath != nil }
 
+    /// 本機真 herdr 的具名 session(`PURRDR_E2E_HERDR_SESSION`):有設時主機服務接它的 socket,不啟動假 herdr。
+    /// 只給本機診斷用(例:遠端開關 Tab 後列表有沒有跟上);CI 不設。session 要先自己開好,測試只開關自己建的 Tab。
+    static let realHerdrSession: String? = ProcessInfo.processInfo.environment["PURRDR_E2E_HERDR_SESSION"].flatMap { $0.isEmpty ? nil : $0 }
+    static var isRealHerdrAvailable: Bool { isAvailable && realHerdrSession != nil }
+
+    /// 具名 session 的 socket(`herdr session list` 的 socket 欄)。
+    static func realHerdrSocket(_ session: String) -> URL {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/herdr/sessions/\(session)/herdr.sock")
+    }
+
     /// Claude 對話紀錄的 session(假 herdr 的 `w1:p6`)與它的 cwd 轉成的專案資料夾。
     static let claudeSession = "00000000-0000-0000-0000-000000000001"
     private static let claudeProjectFolder = "-Users-demo-Projects-garden-journal"
@@ -38,7 +48,7 @@ final class RealHostService: @unchecked Sendable {
         let host = try RealHostService()
         trace("start:\(host.root.path)")
         do {
-            try await host.startFakeHerdr()
+            if realHerdrSession == nil { try await host.startFakeHerdr() }
             try await host.startService(port: 0)
         } catch {
             await host.shutdown()
@@ -51,7 +61,7 @@ final class RealHostService: @unchecked Sendable {
     private init() throws {
         root = URL(fileURLWithPath: "/tmp/pe-\(UUID().uuidString.prefix(8))")
         stateDirectory = root.appendingPathComponent("state")
-        herdrSocket = root.appendingPathComponent("h.sock")
+        herdrSocket = Self.realHerdrSession.map(Self.realHerdrSocket) ?? root.appendingPathComponent("h.sock")
         herdrLog = root.appendingPathComponent("herdr.ndjson")
         let binDirectory = root.appendingPathComponent("bin")
         try FileManager.default.createDirectory(at: binDirectory, withIntermediateDirectories: true)
@@ -128,7 +138,8 @@ final class RealHostService: @unchecked Sendable {
         process.arguments = ["--port", "\(requestedPort)", "--state-dir", stateDirectory.path]
         process.environment = [
             "HOME": root.appendingPathComponent("home").path, "HERDR_SOCKET_PATH": herdrSocket.path,
-            "PATH": "\(root.appendingPathComponent("bin").path):/usr/bin:/bin:/usr/local/bin",
+            "PATH": Self.realHerdrSession == nil
+                ? "\(root.appendingPathComponent("bin").path):/usr/bin:/bin:/usr/local/bin" : "/opt/homebrew/bin:/usr/bin:/bin:/usr/local/bin",
         ]
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice
