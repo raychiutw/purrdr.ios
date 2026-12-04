@@ -70,8 +70,7 @@ struct AddHostGuideInstallHelpTests {
         for option in ["--https-port <port>", "--session <name>", "--auto-update", "--no-auto-update", "--path", "--no-path"] {
             #expect(commands.contains(option), "缺少可拷貝的「\(option)」")
         }
-        let text = Self.joined(advanced) + commands.joined(separator: "
-")
+        let text = Self.joined(advanced) + commands.joined(separator: "\n")
         for hidden in ["--json", "--yes", "--port "] {
             #expect(!text.contains(hidden), "不該出現「\(hidden)」")
         }

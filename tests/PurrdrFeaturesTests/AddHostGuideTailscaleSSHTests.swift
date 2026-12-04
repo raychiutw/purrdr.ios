@@ -64,8 +64,7 @@ struct AddHostGuideTailscaleSSHTests {
 
     @Test("Linux 的安裝步驟說要先開終端機")
     func linuxInstallStepMentionsTerminal() {
-        let texts = Self.instructions(for: .linux).map(\.text).joined(separator: "
-")
+        let texts = Self.instructions(for: .linux).map(\.text).joined(separator: "\n")
         #expect(texts.contains("terminal"))
     }
 
