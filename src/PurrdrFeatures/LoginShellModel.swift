@@ -22,8 +22,8 @@ public final class LoginShellModel: TerminalSessionModel {
 
     public private(set) var status: TerminalStatus = .waitingForSize
     public private(set) var modifiers: TerminalModifiers = []
-    /// 字級只存在記憶體，不持久化(行為規格 §6.4)。
-    public private(set) var fontSize: Double = TerminalFontSize.default
+    private var fontSizing: TerminalFontSizing
+    public var fontSize: Double { fontSizing.current }
     public var notice: DisplayedError?
     public let title: String
     public var usesRemoteScroll: Bool { false }
@@ -46,8 +46,11 @@ public final class LoginShellModel: TerminalSessionModel {
 
     public init(
         channel: any HostChannel, title: String, resizeDebounce: Duration = .milliseconds(250),
-        sleep: @escaping Sleep = Sleeping.task
+        sleep: @escaping Sleep = Sleeping.task,
+        fontSizeStore: any TerminalFontSizeStore = InMemoryTerminalFontSizeStore(),
+        calloutFontSize: @escaping () -> Double = { TerminalFontSize.default }
     ) {
+        fontSizing = TerminalFontSizing(store: fontSizeStore, calloutFontSize: calloutFontSize)
         self.channel = channel
         self.title = title
         self.resizeDebounce = resizeDebounce
@@ -249,7 +252,11 @@ public final class LoginShellModel: TerminalSessionModel {
     // MARK: - 字級
 
     public func setFontSize(_ size: Double) {
-        fontSize = TerminalFontSize.clamped(size)
+        fontSizing.set(size)
+    }
+
+    public func resetFontSize() {
+        fontSizing.reset()
     }
 
     private enum Outgoing {
