@@ -5,14 +5,10 @@ import UIKit
 #endif
 
 extension View {
-    /// 填色底的主要按鈕(`.borderedProminent`):底是主色填色、字是主色上的字色(有主機主題時用主題填色與白字)。
+    /// 控制層填色底的主要按鈕(`.borderedProminent`):底是主色填色、字是主色上的字色(有主機主題時用主題填色與白字)。
+    /// 內容區改用 `primaryInlineButton()`(`InlineButtonGuardTests`)。
     func filledProminentButtonStyle() -> some View {
-        modifier(FilledProminentModifier(isGlass: false))
-    }
-
-    /// 同 `filledProminentButtonStyle()`,Liquid Glass 版(`.glassProminent`:送出鍵、toolbar「+」)。
-    func filledGlassProminentButtonStyle() -> some View {
-        modifier(FilledProminentModifier(isGlass: true))
+        modifier(FilledProminentModifier())
     }
 }
 
@@ -20,14 +16,11 @@ extension View {
 /// 停用時改用自畫的中性外觀(#726、#812):系統 prominent 的停用外觀在深色玻璃上會變黑底、字看不見,
 /// 所以停用是次要文字色加淡填色(`DisabledProminentButtonStyle`)。
 private struct FilledProminentModifier: ViewModifier {
-    let isGlass: Bool
     @Environment(\.isEnabled) private var isEnabled
 
     func body(content: Content) -> some View {
         if !isEnabled {
             content.buttonStyle(DisabledProminentButtonStyle())
-        } else if isGlass {
-            content.buttonStyle(.glassProminent).tint(ProminentFillStyle()).foregroundStyle(.onProminentFill)
         } else {
             content.buttonStyle(.borderedProminent).tint(ProminentFillStyle()).foregroundStyle(.onProminentFill)
         }
@@ -52,26 +45,6 @@ private struct DisabledProminentButtonBody: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 6)
             .background(DisabledProminentFill.color(in: colorScheme), in: Capsule())
-    }
-}
-
-/// 停用時的玻璃按鈕:可用是 `.glass`,停用改中性外觀(系統 `.glass` 停用在玻璃面板上字會糊掉)。
-private struct GlassOrNeutralDisabledModifier: ViewModifier {
-    @Environment(\.isEnabled) private var isEnabled
-
-    func body(content: Content) -> some View {
-        if isEnabled {
-            content.buttonStyle(.glass)
-        } else {
-            content.buttonStyle(DisabledProminentButtonStyle())
-        }
-    }
-}
-
-extension View {
-    /// 玻璃按鈕,停用時改 `DisabledProminentButtonStyle`(#812)。
-    func glassOrNeutralDisabledButtonStyle() -> some View {
-        modifier(GlassOrNeutralDisabledModifier())
     }
 }
 

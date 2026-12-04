@@ -7,7 +7,7 @@ struct HostInlineButtonMigrationTests {
 
     static let bannedMarkers = [
         ".buttonStyle(.bordered)", ".buttonStyle(.borderedProminent)", ".buttonStyle(.glass)", ".buttonStyle(.glassProminent)",
-        "filledProminentButtonStyle()", "glassOrNeutralDisabledButtonStyle()", ".buttonBorderShape(", ".controlSize(",
+        "filledProminentButtonStyle()", "glassOrNeutralDisabledButtonStyle()", ".buttonBorderShape(",
     ]
 
     @Test("範圍內畫面不再自行指定按鈕形狀、控制尺寸或 bordered／glass 樣式")

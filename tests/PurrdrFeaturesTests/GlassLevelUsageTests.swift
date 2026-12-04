@@ -65,13 +65,13 @@ struct GlassLevelUsageTests {
         #expect(!window.contains(".frame(width: 44"))
     }
 
-    @Test("資料用量頁(#627):內容層不用玻璃,膠囊是系統 bordered")
+    @Test("資料用量頁:內容層不用玻璃,膠囊用共用的小型次要按鈕(#850)")
     func dataUsageHasNoContentGlass() throws {
         let usage = try SourceScan.file("DataUsageView.swift")
         #expect(!usage.contains("glassEffect*"))
         #expect(!usage.contains("floatingGlass*"))
-        #expect(usage.contains(".buttonStyle(.bordered)"))
-        #expect(usage.contains(".buttonBorderShape(.capsule)"))
+        #expect(usage.contains("secondaryInlineButton(size: .compact)"))
+        #expect(!usage.contains(".buttonBorderShape("))
     }
 
     @Test("停止鈕是系統 bordered 膠囊(#627),沒有自訂 ButtonStyle")

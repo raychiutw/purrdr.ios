@@ -565,6 +565,7 @@ private struct SignInDeviceRow: View {
             .accessibilityElement(children: .combine)
             if !device.isCurrent {
                 Button("Sign Out", role: .destructive, action: signOut)
+                    .destructiveListAction()
                     .disabled(isBusy)
                     .accessibilityIdentifier("account.signInDevice.signOut.\(device.id)")
             }
