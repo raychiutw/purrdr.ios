@@ -66,7 +66,9 @@ final class NewChatUITests: XCTestCase {
         XCTAssertEqual(folder.value as? String, "/Users/demo/ledger/reports")
         let message = app.textViews["newChat.message"].exists ? app.textViews["newChat.message"] : app.textFields["newChat.message"]
         app.scrollIntoView(message, search: .down)
-        message.tap()
+        // 捲動還在減速時點下去只會停住捲動、不會聚焦:等位置穩定,點到真的取得焦點才輸入。
+        message.waitUntilFrameStops()
+        XCTAssertTrue(app.focusTextField(message), "第一則訊息欄沒有取得焦點")
         message.typeEnglish("Fix the CSV quoting")
         // 回到表單後列表停在上方,「開始」在下面(lazy,不在 accessibility tree):先捲到看得到。
         app.scrollIntoView(start, search: .down)
