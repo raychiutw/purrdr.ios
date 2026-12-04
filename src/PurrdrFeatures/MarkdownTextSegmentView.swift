@@ -35,8 +35,8 @@ struct MarkdownTextSegmentView: UIViewRepresentable {
     /// 只依寬度回答高度:同一寬度與字級一定得到同一高度,列表的位移補償才不會被文字元件的探問擾動。
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: MarkdownSegmentTextView, context: Context) -> CGSize? {
         let width = proposal.width ?? UIView.layoutFittingExpandedSize.width
-        let fitted = uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
-        return CGSize(width: proposal.width ?? ceil(fitted.width), height: ceil(fitted.height))
+        let fitted = uiView.readingSize(forWidth: width)
+        return CGSize(width: proposal.width ?? fitted.width, height: fitted.height)
     }
 
     @MainActor
@@ -112,7 +112,29 @@ final class MarkdownSegmentTextView: UITextView {
         shownStyle = style
         let traits = traitCollection.modifyingTraits { $0.preferredContentSizeCategory = category }
         attributedText = MarkdownTextAttributes.attributedString(for: document, traits: traits)
+        // 最後一行含 text style 的 leading,SwiftUI 的 `Text` 不含(#877):畫面高度扣掉它(`readingSize`),
+        // 文字段上緣與下緣的留白才相同,程式碼區塊、表格上下的間距才相等。
+        trailingSpace = Self.trailingLeading(of: attributedText)
+        fitContainerHeight()
         cachedElements = nil
+    }
+
+    /// 畫面上佔的大小:扣掉最後一行的 leading(見 `show`)。`sizeThatFits` 已進位到像素,扣完不再進位(不用整點,免得多出最多 1pt 的底部留白)。
+    func readingSize(forWidth width: CGFloat) -> CGSize {
+        let fitted = sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
+        return CGSize(width: ceil(fitted.width), height: max(fitted.height - trailingSpace, 0))
+    }
+
+    /// 最後一行字底之下、行片段之內的留白(text style 的 leading)。
+    private var trailingSpace: CGFloat = 0
+
+    /// 最後一個字的字型 leading(負值不算:AX 字級的那一行本來就只佔 `lineHeight`)。
+    /// 最後是附件(數學式)時不扣:那一行的高度由附件決定,扣了可能切到圖。
+    static func trailingLeading(of text: NSAttributedString) -> CGFloat {
+        guard text.length > 0 else { return 0 }
+        let attributes = text.attributes(at: text.length - 1, effectiveRange: nil)
+        guard attributes[.attachment] == nil, let font = attributes[.font] as? UIFont else { return 0 }
+        return max(font.leading, 0)
     }
 
     /// 唯讀的 UITextView 在有選取時不給「全選」;跨好幾段選取要它(#768、#830),還沒全選就提供。
@@ -121,8 +143,17 @@ final class MarkdownSegmentTextView: UITextView {
         return super.canPerformAction(action, withSender: sender)
     }
 
+    /// 畫面比內容矮了最後一行的 leading:text container 要高出這一段,最後一行才排得進去
+    /// (UITextView 讓 container 跟著畫面高度,負的內距不算)。
+    private func fitContainerHeight() {
+        let height = bounds.height + trailingSpace
+        if textContainer.size.height < height { textContainer.size.height = height }
+    }
+
     override func layoutSubviews() {
+        fitContainerHeight()
         super.layoutSubviews()
+        fitContainerHeight()
         if bounds.width != elementsWidth { cachedElements = nil }
     }
 
@@ -294,22 +325,19 @@ enum MarkdownTextAttributes {
     }
 
     private static func headingFont(level: Int, traits: UITraitCollection) -> UIFont {
-        let textStyle: UIFont.TextStyle = level <= 1 ? .title2 : level == 2 ? .title3 : .headline
-        let font = UIFont.preferredFont(forTextStyle: textStyle, compatibleWith: traits)
-        guard level <= 2, let bold = font.fontDescriptor.withSymbolicTraits(.traitBold) else { return font }
-        return UIFont(descriptor: bold, size: font.pointSize)
+        UIFont.purrdr(.heading(level: level), compatibleWith: traits)
     }
 
+    /// 行內程式碼從周圍文字的字型衍生等寬(#877):保留 text style 的 leading,整行都是程式碼的那一行才不會比內文矮。
     private static func font(_ base: UIFont, style: MarkdownTextDocument.Style) -> UIFont {
         var traits = base.fontDescriptor.symbolicTraits
         if style.contains(.strong) { traits.insert(.traitBold) }
         if style.contains(.emphasis) { traits.insert(.traitItalic) }
-        if style.contains(.code) {
-            let weight: UIFont.Weight = traits.contains(.traitBold) ? .bold : .regular
-            return UIFont.monospacedSystemFont(ofSize: base.pointSize, weight: weight)
+        var font = base
+        if traits != base.fontDescriptor.symbolicTraits, let descriptor = base.fontDescriptor.withSymbolicTraits(traits) {
+            font = UIFont(descriptor: descriptor, size: base.pointSize)
         }
-        guard traits != base.fontDescriptor.symbolicTraits, let descriptor = base.fontDescriptor.withSymbolicTraits(traits) else { return base }
-        return UIFont(descriptor: descriptor, size: base.pointSize)
+        return style.contains(.code) ? font.purrdrMonospaced : font
     }
 
     /// 同一個清單的項目用同一個縮排(最寬的記號加間距),內容才對齊。

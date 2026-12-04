@@ -38,8 +38,6 @@ struct TypographyUsageTests {
 
     /// 現有違規(integration/0.56.0 @ 01ba48e1 盤點)。修掉就刪;不要為了綠燈加新的。
     static let knownViolations: [Violation] = [
-        // #2 Agent 訊息的行內程式碼 monospacedSystemFont(T3)
-        Violation(item: 2, rule: .uiKitFixedFont, file: "MarkdownTextSegmentView.swift", count: 1),
         // #10 等寬文字各頁自選字級(T6;含 #9 程式碼區塊、#11 輸入列 ghost 提示,值不變只換 token)
         Violation(item: 10, rule: .directMonospaced, file: "AddHostGuideView.swift", count: 5),
         Violation(item: 10, rule: .directMonospaced, file: "AgentFileCardView.swift", count: 3),
@@ -139,9 +137,9 @@ struct TypographyUsageTests {
         #expect(stale.isEmpty, "清單裡這幾筆已不存在或數量變了,請更新 knownViolations:\n\(stale.joined(separator: "\n"))")
     }
 
-    @Test("登記的違規恰好是 spec #874 §3 裡還沒修的項目(2, 10)")
+    @Test("登記的違規恰好是 spec #874 §3 裡還沒修的項目(10)")
     func knownViolationsAreSpecItems() {
-        #expect(Set(Self.knownViolations.map(\.item)) == [2, 10])
+        #expect(Set(Self.knownViolations.map(\.item)) == [10])
     }
 
     @Test("Image 的 SF Symbol 尺寸放行,Text 的 .system(size:) 不放行")
