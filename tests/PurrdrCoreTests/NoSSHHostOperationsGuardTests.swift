@@ -87,13 +87,13 @@ struct NoSSHHostOperationsGuardTests {
         #"ExecSessionTerminalTransport|PaneTerminalConnection\(session:"#,
         #"PlanUsageSource\.(claude|codex|antigravity)\(channel"#,
         // #869
-        #"AuthorizedKeyInstaller"#,
-        #"ReversibleHostWrite"#,
-        #"HostFileScript"#,
-        #"HostFileRequest"#,
-        #"WindowsScripts"#,
-        #"stdinStub"#,
-        #"WindowsExecSession"#,
+        #"\bAuthorizedKeyInstaller\b"#,
+        #"\bReversibleHostWrite\b"#,
+        #"\bHostFileScript\b"#,
+        #"\bHostFileRequest\b"#,
+        #"\bWindowsScripts\b"#,
+        #"\bstdinStub\b"#,
+        #"\bWindowsExecSession\b"#,
         #"WindowsScripts\.(hostFileFetch|hostFileFetchScript|hostFileFollow|hostFileReadIfChanged|hostFileNewest|gitChanges|slashDiscover|slashManifests|slashScan|pushPairings|pushTest)\b"#,
     ]
 
