@@ -21,7 +21,7 @@ public struct HostIconBadge: View {
     public var body: some View {
         Group {
             if let symbol = showsNoIconSymbol ? icon.pickerSymbol : icon.symbol {
-                Image(systemName: symbol)
+                Image(symbolName: symbol)
                     .font(.system(size: diameter * 0.5))
                     .foregroundStyle(.tint)
                     .frame(width: diameter, height: diameter)
@@ -56,10 +56,14 @@ public struct HostMenuLabel: View {
             Label {
                 Text(verbatim: "\(title) · \(String(localized: "Check This Host Again"))")
             } icon: {
-                Image(systemName: icon.symbol ?? "exclamationmark.triangle")
+                Image(symbolName: icon.symbol ?? "exclamationmark.triangle")
             }
         } else if let symbol = icon.symbol {
-            Label(title, systemImage: symbol)
+            Label {
+                Text(title)
+            } icon: {
+                Image(symbolName: symbol)
+            }
         } else {
             Text(verbatim: title)
         }

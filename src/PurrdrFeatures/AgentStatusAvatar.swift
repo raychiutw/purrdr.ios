@@ -90,7 +90,7 @@ private struct TerminalAvatar: View {
         AvatarBox(fill: AgentKindAvatarStyle(kind: .other("")).palette.color, size: .row)
             .dynamicTypeSize(...AgentStatusAvatar.largestTypeSize)
             .overlay {
-                Image(systemName: "terminal")
+                Image(symbolName: TerminalSymbol.name)
                     .font(.system(size: symbolSize, weight: .semibold))
                     .foregroundStyle(.white)
             }

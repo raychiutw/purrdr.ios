@@ -12,7 +12,11 @@ public struct PaneTerminalButton: View {
 
     public var body: some View {
         Button(action: action) {
-            Label("Terminal", systemImage: "apple.terminal")
+            Label {
+                Text("Terminal")
+            } icon: {
+                Image(symbolName: TerminalSymbol.name)
+            }
         }
         .accessibilityIdentifier("terminal.open")
     }

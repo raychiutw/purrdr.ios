@@ -132,6 +132,31 @@ public final class NewChatModel {
             permissionMode = .agentDefault
         }
     }
+    /// 「要開什麼」:某個 Agent 或 Shell(#845)。
+    public enum Selection: Hashable, Sendable {
+        case agent(AgentID)
+        case shell
+    }
+
+    /// 選的是 Shell:不啟動 Agent,不受主機的 Agent 開關影響。
+    public private(set) var startsShell = false
+
+    public var selection: Selection {
+        get { startsShell ? .shell : .agent(agent) }
+        set {
+            switch newValue {
+            case .agent(let selected):
+                startsShell = false
+                agent = selected
+            case .shell:
+                guard !startsShell else { return }
+                startsShell = true
+                choice = .new
+                permissionMode = .agentDefault
+            }
+        }
+    }
+
     /// Claude Code 的權限模式(只有 Claude 看得到這個選擇);預設沿用主機上的設定。
     public var permissionMode: ClaudePermissionMode = .agentDefault
     /// agent 就緒後送出的第一則訊息。
@@ -260,6 +285,7 @@ public final class NewChatModel {
 
     /// 選了續接(挑過去的對話,或接續最近一次)。
     public var isResuming: Bool {
+        if startsShell { return false }
         switch choice {
         case .new: false
         case .resume, .continueLast: true
@@ -267,7 +293,7 @@ public final class NewChatModel {
     }
 
     /// 只有 Claude Code 有權限模式。
-    public var supportsPermissionMode: Bool { AgentCatalog.profile(for: agent).session.permissionModeFlag != nil }
+    public var supportsPermissionMode: Bool { !startsShell && AgentCatalog.profile(for: agent).session.permissionModeFlag != nil }
 
     /// 目前的權限模式開始前要不要先確認;每次都問,不記住。
     public var permissionConfirmation: ClaudePermissionMode.Confirmation? { supportsPermissionMode ? permissionMode.confirmation : nil }
@@ -286,16 +312,20 @@ public final class NewChatModel {
 
     /// 續接時第一則訊息可以留空;全新的聊天一定要有。
     public var canStart: Bool {
-        !availableAgents.isEmpty && (selectedWorkspace != nil || !trimmedFolder.isEmpty) && (isResuming || !trimmedMessage.isEmpty) && !isStarting && readOnlyReason == nil
+        (startsShell || !availableAgents.isEmpty) && (selectedWorkspace != nil || !trimmedFolder.isEmpty) && (startsShell || isResuming || !trimmedMessage.isEmpty) && !isStarting && readOnlyReason == nil
     }
 
     /// 讀清單的條件變了(資料夾或 agent)就重讀;畫面以它當 `.task(id:)`。
-    public var sessionsKey: String { "\(agent.canonicalName)|\(trimmedFolder)" }
+    public var sessionsKey: String { "\(startsShell ? "shell" : agent.canonicalName)|\(trimmedFolder)" }
 
     /// 讀這個資料夾過去的 session(#309)。換了資料夾或 agent 時選擇回到「新的聊天」。
     public func refreshSessions() async {
         choice = .new
         canContinueLast = false
+        guard !startsShell else {
+            sessions = .idle
+            return
+        }
         let flagOnly = AgentCatalog.profile(for: agent).session
         guard agent.supportsResume || flagOnly.continueFlag != nil, !trimmedFolder.isEmpty else {
             sessions = .idle
@@ -401,7 +431,9 @@ public final class NewChatModel {
     public func start(confirmedPermission: Bool = false) async -> CreatedWorkspace? {
         guard canStart else { return nil }
         guard permissionConfirmation == nil || confirmedPermission else { return nil }
-        guard await integrationIsReady() else { return nil }
+        if !startsShell {
+            guard await integrationIsReady() else { return nil }
+        }
         var resumeSession: String?
         var continuesLast = false
         switch choice {
@@ -412,7 +444,8 @@ public final class NewChatModel {
         let request = NewChatRequest(
             folder: trimmedFolder, label: selectedWorkspace == nil ? Self.optional(workspaceName) : nil, tabLabel: Self.optional(tabName), agent: agent,
             permissionMode: supportsPermissionMode ? permissionMode : .agentDefault,
-            message: trimmedMessage, resumeSession: resumeSession, continuesLastSession: continuesLast, target: selectedWorkspace.map { .existingWorkspace(id: $0.id) } ?? .newWorkspace)
+            message: startsShell ? "" : trimmedMessage, resumeSession: resumeSession, continuesLastSession: continuesLast,
+            target: selectedWorkspace.map { .existingWorkspace(id: $0.id) } ?? .newWorkspace, launchesShell: startsShell)
         isStarting = true
         failure = nil
         unsentMessage = nil
