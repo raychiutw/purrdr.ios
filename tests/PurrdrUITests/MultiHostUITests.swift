@@ -24,8 +24,8 @@ final class MultiHostUITests: XCTestCase {
         XCTAssertTrue(app.scrollIntoView(row, search: .down, timeout: 15), "另一台主機同一個 pane 沒有自己的列")
         row.tap()
         XCTAssertTrue(app.conversationBar.waitUntilExists(timeout: 10))
-        // 聊天頂端沒有標題(#739):以「需要你」的提問卡確認開到的是那個聊天。
-        XCTAssertTrue(app.element("prompt.card").waitUntilExists(timeout: 10), "沒有開到非選取中主機的聊天")
+        // 聊天頂端沒有標題(#739):以「需要你」的 Bash 核准卡(#762)確認開到的是那個聊天。
+        XCTAssertTrue(app.element("approval.card").waitUntilExists(timeout: 10), "沒有開到非選取中主機的聊天")
         app.navigationBars.buttons.element(boundBy: 0).tap()
 
         XCTAssertTrue(app.scrollIntoView(row, search: .both, timeout: 15), "連不上的主機擋住了其他台的列")

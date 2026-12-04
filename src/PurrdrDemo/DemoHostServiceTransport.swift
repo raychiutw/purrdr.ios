@@ -21,7 +21,7 @@ public struct DemoHostServiceTransport: HostServiceTransport {
 
 /// 一條 Demo 主機服務連線:收協定訊息、回協定訊息。
 actor DemoHostServiceSession: WebSocketSession {
-    private static let hostServiceVersion = "0.19.0"
+    static let hostServiceVersion = "0.19.0"
     private static let homeDirectory = "/Users/demo"
     /// 追蹤對話紀錄的檢查間隔(主機服務是檔案變動就推送)。
     private static let followInterval: Duration = .milliseconds(150)
@@ -386,6 +386,42 @@ actor DemoHostServiceSession: WebSocketSession {
                 await host.updateProtocolState { $0.pushPairings[request.deviceId] = request.muted }
                 return await { let push = await Self.pushState(host, device: request.deviceId); return .pushUpdateMutedResult(.init(requestId: request.requestId, pluginInstalled: push.installed, paired: push.paired, otherDevices: push.others)) }()
             }
+        // Workspace 與 Tab 的操作(#458、#537):Demo 的 herdr 支援改名、關閉、新增 Tab 與啟動 Agent,照轉;
+        // 建立 Workspace／worktree 由 herdr 回 demo_unsupported(說明加自己的主機)。
+        case .workspaceRename(let request):
+            await answer(request.requestId, method: "workspace.rename", params: ["workspace_id": request.workspaceId, "label": request.label]) { result in
+                .workspaceRenameResult(.init(requestId: request.requestId, label: (result["workspace"] as? [String: Any])?["label"] as? String))
+            }
+        case .workspaceClose(let request):
+            await answer(request.requestId, method: "workspace.close", params: ["workspace_id": request.workspaceId]) { _ in
+                .workspaceCloseResult(.init(requestId: request.requestId))
+            }
+        case .tabRename(let request):
+            await answer(request.requestId, method: "tab.rename", params: ["tab_id": request.tabId, "label": request.label]) { result in
+                .tabRenameResult(.init(requestId: request.requestId, label: (result["tab"] as? [String: Any])?["label"] as? String))
+            }
+        case .tabClose(let request):
+            await answer(request.requestId, method: "tab.close", params: ["tab_id": request.tabId]) { _ in
+                .tabCloseResult(.init(requestId: request.requestId))
+            }
+        case .tabCreate(let request):
+            var params: [String: Any] = ["workspace_id": request.workspaceId]
+            if let label = request.label { params["label"] = label }
+            await answer(request.requestId, method: "tab.create", params: params) { result in
+                guard let tabID = (result["tab"] as? [String: Any])?["tab_id"] as? String,
+                    let paneID = (result["root_pane"] as? [String: Any])?["pane_id"] as? String
+                else { return nil }
+                return .tabCreateResult(.init(requestId: request.requestId, tabId: tabID, rootPaneId: paneID))
+            }
+        case .agentStart(let request):
+            await answer(request.requestId, method: "agent.start", params: ["pane_id": request.paneId, "kind": request.kind]) { result in
+                let pending = (result["agent"] as? [String: Any])?["launch_pending"] as? Bool ?? false
+                return .agentStartResult(.init(requestId: request.requestId, launchPending: pending))
+            }
+        case .workspaceCreate(let request):
+            await answer(request.requestId, method: "workspace.create", params: ["cwd": request.cwd]) { _ in nil }
+        case .worktreeCreate(let request):
+            await answer(request.requestId, method: "worktree.create", params: ["workspace_id": request.workspaceId]) { _ in nil }
         case .paneReportPresence(let request):
             // 純裝飾:Demo 沒有桌機側欄,收下即可。
             await serve(request.requestId) { .paneReportPresenceResult(.init(requestId: request.requestId)) }
@@ -543,7 +579,7 @@ actor DemoHostServiceSession: WebSocketSession {
     /// `conversation.open`:快照(或游標之後的增量),之後檔案長出新行就推送 `conversation.update`。
     private func conversationOpen(_ request: HostServiceProtocol.ConversationOpen) async {
         do {
-            let sessions = try await host.transcriptSessions()
+            let sessions = try await host.transcriptSessions(opening: request.path)
             guard let fileMessages = messages(ofPath: request.path, in: sessions) else { throw TranscriptReadError.absent }
             let page = DemoConversationWire.openPage(
                 messages: fileMessages, metadata: metadata(ofPath: request.path, in: sessions), limit: request.limit, cursor: request.cursor)
@@ -588,6 +624,9 @@ actor DemoHostServiceSession: WebSocketSession {
                     continue
                 }
                 try await Task.sleep(for: Self.followInterval)
+            } catch TranscriptReadError.unreadable {
+                // 與主機服務相同:追蹤中的對話紀錄讀不到時以 `ended: unreadable` 結束串流,app 下次開啟才看到錯誤。
+                return reply(.conversationUpdate(.init(streamId: streamID, page: .init(reset: false, messages: []), ended: .unreadable)))
             } catch {
                 await fail(nil, error)
                 return

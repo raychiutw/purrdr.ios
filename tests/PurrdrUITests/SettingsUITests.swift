@@ -32,7 +32,8 @@ final class SettingsUITests: XCTestCase {
         func expectHeaders(_ headers: [String]) {
             for header in headers {
                 let text = app.staticTexts[header].firstMatch
-                app.scrollIntoView(text, search: .down)
+                // 捲到上一個項目後,標題可能剛好在畫面上方之外(大字級、列高不定):兩個方向都找。
+                app.scrollIntoView(text, search: .both)
                 XCTAssertTrue(text.exists, "設定頁沒有「\(header)」")
             }
         }

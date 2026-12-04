@@ -7,9 +7,13 @@ public actor FakeHostUploader: HostUploading {
 
     public private(set) var uploads: [(name: HostUploadName, data: Data)] = []
     private var failure: (any Error)?
+    /// 像主機服務一樣由主機決定檔名(`file.upload.*` 只帶副檔名,回 `<上傳 id>.<副檔名>`);false 時沿用 app 給的檔名。
+    private let hostChoosesName: Bool
+    private var nextUploadID = 0
 
-    public init(failure: (any Error)? = nil) {
+    public init(failure: (any Error)? = nil, hostChoosesName: Bool = false) {
         self.failure = failure
+        self.hostChoosesName = hostChoosesName
     }
 
     public func fail(with error: (any Error)?) {
@@ -36,6 +40,9 @@ public actor FakeHostUploader: HostUploading {
     public func upload(_ data: Data, named name: HostUploadName) async throws -> String {
         if let failure { throw failure }
         uploads.append((name, data))
-        return "\(Self.folder)/\(name.value)"
+        guard hostChoosesName else { return "\(Self.folder)/\(name.value)" }
+        nextUploadID += 1
+        let suffix = name.value.split(separator: ".").last.map { ".\($0)" } ?? ""
+        return "\(Self.folder)/upload-\(nextUploadID)\(suffix)"
     }
 }

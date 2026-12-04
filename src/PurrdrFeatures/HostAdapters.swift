@@ -8,6 +8,17 @@ import PurrdrSSH
 // 每項沒有的能力都帶原因。主機清單與成員只依能力組工作,不再依連線方式分支、不再以 `as?` 判斷能力。
 // 連線方式的差異(含 `as?` 轉型)只留在這個檔案的 adapter 內。
 
+/// 包住主機服務連線的替身(UI 測試):交出底下真正的主機服務連線,讓只認 `HTTPSHostConnection` 的能力
+/// (方案用量、Agent 偵測、Agent 請求、註記、模型目錄…)在已存主機上也接得上;替身決定不交出時是 `nil`。
+protocol HostServiceConnectionWrapping {
+    var wrappedHostServiceConnection: HTTPSHostConnection? { get }
+}
+
+/// 連線本身或它包住的主機服務連線(adapter 用)。
+func underlyingHostServiceConnection(_ connection: any HostConnection) -> HTTPSHostConnection? {
+    (connection as? HTTPSHostConnection) ?? (connection as? any HostServiceConnectionWrapping)?.wrappedHostServiceConnection
+}
+
 /// 一項能力:有就交出實作,沒有就說明原因(畫面或診斷依原因決定怎麼說)。
 enum HostCapability<Value> {
     case available(Value)
@@ -304,7 +315,7 @@ final class SSHHostAdapter: HostAdapter {
         guard let settings = configuration.ssh else { return Self.blocked(configuration, consent: environment.consent) }
         let channel = channel(for: configuration, settings: settings)
         let service = hostServiceConnection(for: configuration, channel: channel)
-        let https = service as? HTTPSHostConnection
+        let https = underlyingHostServiceConnection(service)
         // 上層功能一律走主機服務;通道只留 keepalive 與關閉(登入 Shell、安裝另走通道本身)。
         let connection = ChannelBoundHostConnection(
             hostService: service,
@@ -482,7 +493,7 @@ final class HTTPSHostAdapter: HostAdapter {
     func capabilities(for configuration: HostConfiguration) -> HostCapabilities {
         guard let connection = connection(for: configuration) else { return SSHHostAdapter.blocked(configuration, consent: environment.consent) }
         let channel = UnsupportedHostChannel()
-        let https = connection as? HTTPSHostConnection
+        let https = underlyingHostServiceConnection(connection)
         let derived = ServiceDerivedCapabilities(connection: connection, hostName: configuration.name)
         return HostCapabilities(
             connection: connection, channel: channel,
@@ -594,7 +605,7 @@ final class DemoHostAdapter {
     }
 
     /// 列表、事件、聊天、Pane 終端機、取檔、上傳、git、主題、session 狀態、slash 清單與推播外掛都經主機服務協定
-    /// (#775、#783);通道只留登入 Shell。新增聊天的資料夾仍只收完整路徑(Demo 沒有資料夾建議)。
+    /// (#775、#783);通道只留登入 Shell。新增聊天的資料夾也經主機服務的 `directory.list` 瀏覽。
     private func viaHostService(channel: any HostChannel, connection: HTTPSHostConnection) -> HostCapabilities {
         let backed = HostServiceBackedCapabilities(
             files: connection, uploads: connection, git: connection, theme: HostServiceTheme(connection: connection))
@@ -604,6 +615,7 @@ final class DemoHostAdapter {
             hostService: backed, hostServiceConnection: connection)
         capabilities.slashDiscovery = derived.slashDiscovery
         capabilities.pushInstaller = derived.pushInstaller
+        capabilities.folders = derived.folders
         return capabilities.markingDemo()
     }
 }

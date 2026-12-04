@@ -182,6 +182,13 @@ extension XCUIElement {
 }
 
 extension XCUIApplication {
+    /// 新增主機引導儲存 SSH 主機後的主機服務那一頁(#778):Demo 主機已裝好主機服務,顯示「已就緒」,按「繼續」往下。
+    @MainActor
+    func continuePastHostServiceCheck(file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(element("hostServiceInstall.done").waitUntilExists(timeout: 15), "儲存 SSH 主機後沒有主機服務已就緒", file: file, line: line)
+        buttons["hostServiceInstall.continue"].tapWhenReady()
+    }
+
     /// 以 accessibility identifier 找任何種類的元素(各類別不再各寫一份 `element(_:in:)`)。
     func element(_ identifier: String) -> XCUIElement {
         descendants(matching: .any)[identifier].firstMatch
@@ -414,7 +421,10 @@ extension XCUIApplication {
 /// (建議卡、註記、停止列、輸入框)之間。捲動視圖本身一路延伸到輸入列與導覽列底下，
 /// 只看它的 frame 會點到蓋在上面的卡片(#251)。整棵畫面樹只取一次 snapshot，位置在測試端計算。
 struct ConversationLayout {
-    static let coverIdentifiers = ["conversation.suggestion", "youShouldKnow.note", "youShouldKnow.compact", "stopBar.stop", "composer.text"]
+    /// 蓋在對話底部的元素:提問期間頁籤與動作(`question.dock`,#807)取代輸入列;Demo 模式的結束膠囊(`demo.exit`,#741)浮在最下面。
+    static let coverIdentifiers = [
+        "conversation.suggestion", "youShouldKnow.note", "youShouldKnow.compact", "stopBar.stop", "composer.text", "question.dock", "demo.exit",
+    ]
     /// 蓋在對話頂端的元素(跨聊天「需要你」橫幅在導覽列下面,#530):列表內容在它底下捲過,點到會變成點橫幅(換去別的聊天)。
     static let topCoverIdentifiers = ["needsYou.banner"]
 
