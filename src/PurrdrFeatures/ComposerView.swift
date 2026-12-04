@@ -970,7 +970,7 @@ final class KeyHandlingTextView: UITextView {
         let rect = (text as NSString).boundingRect(
             with: CGSize(width: width, height: .greatestFiniteMagnitude),
             options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: font], context: nil)
-        let lines = max(1, Int((rect.height / font.lineHeight).rounded()))
+        let lines = max(1, Int(((rect.height - font.firstLineExtra) / font.lineAdvance).rounded()))
         return ComposerLineMeasure(lines: lines, fill: lines == 1 ? min(1, Double(rect.width / width)) : 1)
     }
 
@@ -990,9 +990,10 @@ final class KeyHandlingTextView: UITextView {
 
     /// 目前字級與內距下，內容高 `contentHeight` 的量測。
     private func metrics(contentHeight: CGFloat) -> ComposerTextMetrics {
-        ComposerTextMetrics(
-            contentHeight: contentHeight, lineHeight: (font ?? .preferredFont(forTextStyle: .body)).lineHeight,
-            verticalInsets: textContainerInset.top + textContainerInset.bottom)
+        let font = font ?? .preferredFont(forTextStyle: .body)
+        return ComposerTextMetrics(
+            contentHeight: contentHeight, lineHeight: font.lineAdvance,
+            verticalInsets: textContainerInset.top + textContainerInset.bottom, firstLineExtra: font.firstLineExtra)
     }
 
     override func didMoveToWindow() {

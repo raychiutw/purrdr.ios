@@ -164,6 +164,9 @@ extension UIFont {
 
     /// 行距:TextKit 實際的行片段高(`lineHeight` 不含 text style 的 leading)。UIKit 量行數、行高一律用它。
     var lineAdvance: CGFloat { lineHeight + leading }
+
+    /// 第一行比行距多出的高度:leading 是負值時(AX5 的 body),TextKit 第一行不扣 leading(實測 63.25,之後 62.03)。
+    var firstLineExtra: CGFloat { max(0, -leading) }
 }
 
 /// 終端機的字型與格子高(唯一不走 text style 的文字):字級由使用者調,leading 0,

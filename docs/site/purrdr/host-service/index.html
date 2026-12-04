@@ -83,7 +83,7 @@ curl -fsSL https://github.com/raychiutw/purrdr.host/releases/latest/download/ins
     <p>0.10.0 起可以打短指令 <code>purrdr</code>(<code>purrdr help</code> 列出所有指令)。更舊的版本請把下面的 <code>purrdr</code> 換成 <code>purrdr-host-service</code>;自動更新到 0.10.0 的主機在服務重新啟動後就有 <code>purrdr</code>。</p>
     <ol>
       <li>在電腦上執行 <code>purrdr pair</code>。0.6.0 以前的安裝(或加了 <code>--no-path</code>)不在 PATH,要用完整路徑:macOS／Linux 是 <code>~/.purrdr/host-service/bin/purrdr-host-service pair</code>,Windows PowerShell 是 <code>&amp; &quot;$HOME\.purrdr\host-service\bin\purrdr-host-service.exe&quot; pair</code>。畫面會顯示 QR code、HTTPS 位址與一次性配對碼。</li>
-      <li>用 iPhone 的「相機」App 掃 QR code,或在 Purrdr 的「⋯ → Hosts → +」選 HTTPS,輸入位址與配對碼。</li>
+      <li>用 iPhone 的「相機」App 掃 QR code,或在 Purrdr 的「Settings」分頁右上角的「＋」選 HTTPS,輸入位址與配對碼。</li>
       <li>只想讓這支裝置看、不能操作：改用 <code>purrdr pair --read-only</code>。</li>
     </ol>
     <p>列出已配對的裝置：<code>purrdr devices</code>;撤銷一支裝置：<code>purrdr revoke &lt;裝置 ID&gt;</code>。不在 PATH 時同樣用完整路徑，例如 Windows 的 <code>&amp; &quot;$HOME\.purrdr\host-service\bin\purrdr-host-service.exe&quot; devices</code>。在 Purrdr 刪除這台主機時，也會撤銷這支裝置。</p>
@@ -184,7 +184,7 @@ curl -fsSL https://github.com/raychiutw/purrdr.host/releases/latest/download/ins
     <p>From 0.10.0 you can type the short command <code>purrdr</code> (<code>purrdr help</code> lists every command). On older versions, replace <code>purrdr</code> below with <code>purrdr-host-service</code>; hosts that updated themselves to 0.10.0 get <code>purrdr</code> once the service restarts.</p>
     <ol>
       <li>On the computer, run <code>purrdr pair</code>. Installs older than 0.6.0 (or with <code>--no-path</code>) aren’t on PATH, so use the full path: <code>~/.purrdr/host-service/bin/purrdr-host-service pair</code> on macOS and Linux, or <code>&amp; &quot;$HOME\.purrdr\host-service\bin\purrdr-host-service.exe&quot; pair</code> in Windows PowerShell. It shows a QR code, the HTTPS address, and a one-time pairing code.</li>
-      <li>Scan the QR code with the iPhone Camera app, or in Purrdr go to “⋯ → Hosts → +”, choose HTTPS, and enter the address and pairing code.</li>
+      <li>Scan the QR code with the iPhone Camera app, or in Purrdr go to the Settings tab, tap “+”, choose HTTPS, and enter the address and pairing code.</li>
       <li>For a device that can watch but not act, use <code>purrdr pair --read-only</code> instead.</li>
     </ol>
     <p>List paired devices with <code>purrdr devices</code>; revoke one with <code>purrdr revoke &lt;device ID&gt;</code>. If it isn’t on PATH, use the full path here too, for example <code>&amp; &quot;$HOME\.purrdr\host-service\bin\purrdr-host-service.exe&quot; devices</code> on Windows. Deleting the host in Purrdr also revokes that device.</p>
