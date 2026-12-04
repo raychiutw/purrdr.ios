@@ -439,7 +439,7 @@ public final class AddHostGuideModel {
     private var tailscaleSSHInstallInstructions: [AddHostGuideInstruction] {
         guard system == .macOS else {
             return [AddHostGuideInstruction(
-                text: String(localized: "Install Tailscale on that computer and sign in."),
+                text: String(localized: "Open a terminal on that computer, then install Tailscale and sign in."),
                 link: Self.tailscaleLinuxDownload, linkTitle: String(localized: "Linux Download Page"))]
         }
         return [
@@ -451,6 +451,9 @@ public final class AddHostGuideModel {
             AddHostGuideInstruction(
                 text: String(localized: "Quit and remove the Tailscale app first if it’s installed on that Mac."),
                 link: Self.tailscaledOnMacOSWiki, linkTitle: String(localized: "Install Steps")),
+            AddHostGuideInstruction(
+                text: String(localized: "Install Homebrew first if that Mac doesn’t have it."),
+                link: Self.homebrewSite, linkTitle: String(localized: "Homebrew")),
             AddHostGuideInstruction(
                 text: String(localized: "Open Terminal, paste these lines one at a time, then press Enter after each."),
                 command: "brew install --formula tailscale"),
@@ -545,6 +548,7 @@ public final class AddHostGuideModel {
     static let tailscaleAdminDNS = URL(string: "https://login.tailscale.com/admin/dns")!
     static let tailscaleLinuxDownload = URL(string: "https://tailscale.com/download/linux")!
     static let tailscaleMacOSVariants = URL(string: "https://tailscale.com/kb/1065/macos-variants")!
+    static let homebrewSite = URL(string: "https://brew.sh")!
     static let tailscaledOnMacOSWiki = URL(string: "https://github.com/tailscale/tailscale/wiki/Tailscaled-on-macOS")!
     static let tailscaleSSHDoc = URL(string: "https://tailscale.com/kb/1193/tailscale-ssh")!
     static let tailscaleAppStore = URL(string: "https://apps.apple.com/app/tailscale/id1470499037")!
@@ -590,11 +594,14 @@ public final class AddHostGuideModel {
     private func installAdvancedInstructions(isWindows: Bool) -> [AddHostGuideInstruction] {
         let script = Self.hostServiceReleases + (isWindows ? "install.ps1" : "install.sh")
         var steps = [
-            AddHostGuideInstruction(text: String(localized: "HTTPS port: --https-port <port> (or PURRDR_HTTPS_PORT). Default 443.")),
-            AddHostGuideInstruction(text: String(localized: "herdr session: --session <name> (or PURRDR_SESSION).")),
+            AddHostGuideInstruction(text: String(localized: "HTTPS port. Default 443."), command: "--https-port <port>"),
+            AddHostGuideInstruction(text: String(localized: "herdr session name."), command: "--session <name>"),
+            AddHostGuideInstruction(text: String(localized: "Turn automatic updates on."), command: "--auto-update"),
+            AddHostGuideInstruction(text: String(localized: "Turn automatic updates off."), command: "--no-auto-update"),
             AddHostGuideInstruction(
-                text: String(localized: "Automatic updates: --auto-update or --no-auto-update (or PURRDR_AUTO_UPDATE=1 or 0).")),
-            AddHostGuideInstruction(text: String(localized: "PATH: --path or --no-path (or PURRDR_ADD_TO_PATH=1 or 0).")),
+                text: String(localized: "Make the purrdr command available in new terminal windows."), command: "--path"),
+            AddHostGuideInstruction(
+                text: String(localized: "Don’t make the purrdr command available in new terminal windows."), command: "--no-path"),
         ]
         if isWindows {
             steps += [

@@ -2404,17 +2404,6 @@
         }
       }
     },
-    "Automatic updates: --auto-update or --no-auto-update (or PURRDR_AUTO_UPDATE=1 or 0)." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "自動更新：--auto-update 或 --no-auto-update（或 PURRDR_AUTO_UPDATE=1 或 0）。"
-          }
-        }
-      }
-    },
     "Available once connected" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6365,17 +6354,6 @@
         }
       }
     },
-    "HTTPS port: --https-port <port> (or PURRDR_HTTPS_PORT). Default 443." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "HTTPS 埠：--https-port <port>（或 PURRDR_HTTPS_PORT），預設 443。"
-          }
-        }
-      }
-    },
     "Haptics" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7136,17 +7114,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "安裝選項"
-          }
-        }
-      }
-    },
-    "Install Tailscale on that computer and sign in." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在那台主機安裝 Tailscale 並登入。"
           }
         }
       }
@@ -9952,17 +9919,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "貼上這行並按 Enter，讓 Tailscale 管理從你的 Tailscale 網路進來的 SSH 連線。"
-          }
-        }
-      }
-    },
-    "PATH: --path or --no-path (or PURRDR_ADD_TO_PATH=1 or 0)." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "PATH：--path 或 --no-path（或 PURRDR_ADD_TO_PATH=1 或 0）。"
           }
         }
       }
@@ -18940,17 +18896,6 @@
         }
       }
     },
-    "herdr session: --session <name> (or PURRDR_SESSION)." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "herdr session：--session <name>（或 PURRDR_SESSION）。"
-          }
-        }
-      }
-    },
     "left" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19081,6 +19026,105 @@
       "extractionState" : "manual",
       "shouldTranslate" : false,
       "localizations" : {}
+    },
+    "HTTPS port. Default 443." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HTTPS 埠，預設 443。"
+          }
+        }
+      }
+    },
+    "herdr session name." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "herdr session 名稱。"
+          }
+        }
+      }
+    },
+    "Turn automatic updates on." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟自動更新。"
+          }
+        }
+      }
+    },
+    "Turn automatic updates off." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉自動更新。"
+          }
+        }
+      }
+    },
+    "Make the purrdr command available in new terminal windows." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讓新開的終端機視窗可以使用 purrdr 指令。"
+          }
+        }
+      }
+    },
+    "Don’t make the purrdr command available in new terminal windows." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不讓新開的終端機視窗使用 purrdr 指令。"
+          }
+        }
+      }
+    },
+    "Install Homebrew first if that Mac doesn’t have it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果那台 Mac 還沒有 Homebrew，請先安裝。"
+          }
+        }
+      }
+    },
+    "Open a terminal on that computer, then install Tailscale and sign in." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台主機開啟終端機，安裝 Tailscale 並登入。"
+          }
+        }
+      }
+    },
+    "Homebrew" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Homebrew"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

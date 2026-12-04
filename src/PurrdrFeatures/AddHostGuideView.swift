@@ -433,12 +433,20 @@ struct AddHostGuideView: View {
             }
             .padding(.top, 8)
         } label: {
-            Text(instruction.detailsTitle ?? instruction.text)
-                .font(.body.weight(.semibold))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(instruction.detailsTitle ?? instruction.text)
+                    .font(.body.weight(.semibold))
+                if instruction.detailsTitle != nil {
+                    Text(instruction.text)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(AppSurface.card, in: .rect(cornerRadius: 18))
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("guide.advanced")
     }
 
