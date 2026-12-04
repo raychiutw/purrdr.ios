@@ -485,6 +485,7 @@ public final class AddHostGuideModel {
         "(Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } | Select-Object -First 1).IPAddress"
 
     static let tailscaleDownload = URL(string: "https://tailscale.com/download")!
+    static let tailscaleAdminDNS = URL(string: "https://login.tailscale.com/admin/dns")!
     static let tailscaleAppStore = URL(string: "https://apps.apple.com/app/tailscale/id1470499037")!
     static let hostServiceReleases = "https://github.com/raychiutw/purrdr.host/releases/latest/download/"
 
@@ -497,6 +498,10 @@ public final class AddHostGuideModel {
             AddHostGuideInstruction(
                 text: String(localized: "On that computer, install Tailscale and sign in with the same account."),
                 link: Self.tailscaleDownload, linkTitle: String(localized: "Download Page")),
+            AddHostGuideInstruction(
+                text: String(localized: "In the Tailscale admin console, open the DNS page and turn on MagicDNS and HTTPS Certificates."),
+                link: Self.tailscaleAdminDNS, linkTitle: String(localized: "Admin Console")),
+            AddHostGuideInstruction(text: String(localized: "That host also needs herdr 0.9.5 or later.")),
         ]
     }
 
@@ -511,8 +516,12 @@ public final class AddHostGuideModel {
 
     /// 配對:讓電腦顯示 QR code。
     public var pairInstructions: [AddHostGuideInstruction] {
-        [AddHostGuideInstruction(
-            text: String(localized: "Paste this line too. A QR code appears on that computer."), command: "purrdr pair")]
+        [
+            AddHostGuideInstruction(
+                text: String(localized: "Paste this line too. A QR code appears on that computer."), command: "purrdr pair"),
+            AddHostGuideInstruction(
+                text: String(localized: "If purrdr pair isn’t found, open a new terminal window (the new PATH only applies there), or run it with the full path printed at the end of the install.")),
+        ]
     }
 
     /// 掃到的 QR code:是配對連結就帶入位址與配對碼並直接測試連線;不是就不動。

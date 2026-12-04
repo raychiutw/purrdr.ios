@@ -1117,6 +1117,17 @@
         }
       }
     },
+    "Admin Console" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理主控台"
+          }
+        }
+      }
+    },
     "AWS key" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6799,6 +6810,17 @@
         }
       }
     },
+    "If purrdr pair isn’t found, open a new terminal window (the new PATH only applies there), or run it with the full path printed at the end of the install." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到 purrdr pair 時，請開一個新的終端機視窗（新加的 PATH 只在新視窗生效），或改用安裝完成時印出的完整路徑執行。"
+          }
+        }
+      }
+    },
     "If this account is an administrator, open PowerShell as an administrator and paste this line instead." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6905,6 +6927,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "匯入的金鑰"
+          }
+        }
+      }
+    },
+    "In the Tailscale admin console, open the DNS page and turn on MagicDNS and HTTPS Certificates." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Tailscale 管理主控台開啟 DNS 頁，打開 MagicDNS 與 HTTPS Certificates。"
           }
         }
       }
@@ -13697,6 +13730,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "文字大小"
+          }
+        }
+      }
+    },
+    "That host also needs herdr 0.9.5 or later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "那台主機也要有 herdr 0.9.5 以上。"
           }
         }
       }
