@@ -17,10 +17,13 @@ struct PaneTerminalModelTests {
     /// 去抖的等待注入假的(預設一直等到被取消)，測試不依賴真實時間。
     static func makeModel(
         _ host: FakeHost, debounce: Duration = .milliseconds(30),
-        sleep: @escaping Sleep = RecordingSleeper().sleep
+        sleep: @escaping Sleep = RecordingSleeper().sleep,
+        fontSizeStore: any TerminalFontSizeStore = InMemoryTerminalFontSizeStore(),
+        calloutFontSize: @escaping @MainActor () -> Double = { 16 }
     ) -> PaneTerminalModel {
         PaneTerminalModel(client: PaneTerminalClient(channel: host), paneID: "w1:p1", title: "Tidy up the CSV export",
-                          resizeDebounce: debounce, sleep: sleep)
+                          resizeDebounce: debounce, sleep: sleep, fontSizeStore: fontSizeStore,
+                          calloutFontSize: calloutFontSize)
     }
 
     /// 把錄製檔的 stdout 送進假主機。`finish: false` 時只送 frame(連線保持開著)。
@@ -444,17 +447,62 @@ struct PaneTerminalModelTests {
 
     // MARK: - 字級
 
-    @Test("字級預設 13pt,捏合與 Aa 調整都限制在 8–28pt")
-    func fontSizeIsClamped() {
-        let model = Self.makeModel(FakeHost())
-        #expect(model.fontSize == 13)
+    @Test("沒有偏好時字級等於 callout 點數，夾在 8–28pt")
+    func fontSizeFollowsCalloutWithoutPreference() {
+        let tooSmall = Self.makeModel(FakeHost(), calloutFontSize: { 4 })
+        let tooLarge = Self.makeModel(FakeHost(), calloutFontSize: { 40 })
+        #expect(Self.makeModel(FakeHost(), calloutFontSize: { 17 }).fontSize == 17)
+        #expect(tooSmall.fontSize == 8)
+        #expect(tooLarge.fontSize == 28)
+    }
 
+    @Test("有偏好時字級等於偏好值，不受 callout 變動影響；超出範圍的偏好夾回")
+    func storedPreferenceWinsOverCallout() {
+        let store = InMemoryTerminalFontSizeStore(20)
+        var callout = 16.0
+        let model = Self.makeModel(FakeHost(), fontSizeStore: store, calloutFontSize: { callout })
+        callout = 24
+        #expect(model.fontSize == 20)
+
+        let outOfRange = Self.makeModel(FakeHost(), fontSizeStore: InMemoryTerminalFontSizeStore(99))
+        #expect(outOfRange.fontSize == 28)
+    }
+
+    @Test("放大縮小寫入偏好並夾在 8–28pt")
+    func adjustingWritesPreference() {
+        let store = InMemoryTerminalFontSizeStore()
+        let model = Self.makeModel(FakeHost(), fontSizeStore: store, calloutFontSize: { 16 })
+
+        model.adjustFontSize(by: 1)
+        #expect(model.fontSize == 17)
+        #expect(store.load() == 17)
         model.setFontSize(40)
         #expect(model.fontSize == 28)
+        #expect(store.load() == 28)
         model.setFontSize(2)
         #expect(model.fontSize == 8)
-        model.adjustFontSize(by: 1)
-        #expect(model.fontSize == 9)
+    }
+
+    @Test("預設大小清除偏好並回到 callout")
+    func resetClearsPreference() {
+        let store = InMemoryTerminalFontSizeStore(20)
+        let model = Self.makeModel(FakeHost(), fontSizeStore: store, calloutFontSize: { 16 })
+
+        model.resetFontSize()
+        #expect(model.fontSize == 16)
+        #expect(store.load() == nil)
+    }
+
+    @Test("Pane 終端機調整的字級，登入 Shell 讀得到")
+    func preferenceIsSharedWithLoginShell() {
+        let store = InMemoryTerminalFontSizeStore()
+        let paneModel = Self.makeModel(FakeHost(), fontSizeStore: store)
+        let shellModel = LoginShellModel(channel: FakeHost(), title: "Studio Mac", fontSizeStore: store)
+
+        paneModel.setFontSize(21)
+        let reopened = LoginShellModel(channel: FakeHost(), title: "Studio Mac", fontSizeStore: store)
+        #expect(shellModel.fontSize == 16)
+        #expect(reopened.fontSize == 21)
     }
 
     // MARK: - 連結
