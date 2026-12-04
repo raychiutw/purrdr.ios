@@ -694,6 +694,18 @@ struct AddHostGuideView: View {
         }
     }
 
+    private var sshOption: some View {
+        let detail: LocalizedStringKey = model.recommendedKind == .ssh ? "Recommended · works on most hosts" : "Works on most hosts"
+        return option("ssh", "SSH", detail: detail, symbol: "terminal") { model.choose(.ssh) }
+    }
+
+    private var httpsOption: some View {
+        let detail: LocalizedStringKey = model.recommendedKind == .https
+            ? "Recommended · Install the Purrdr host service for send-when-done and stuck alerts"
+            : "Install the Purrdr host service for send-when-done and stuck alerts"
+        return option("https", "HTTPS (Host Service)", detail: detail, symbol: "lock.shield") { model.choose(.https) }
+    }
+
     private var tailscaleSSHDetail: LocalizedStringKey {
         model.badge(for: .tailscale) == .advanced
             ? "Advanced · needs the open-source tailscaled version on the Mac"
@@ -708,10 +720,13 @@ struct AddHostGuideView: View {
     private var panelContent: some View {
         switch step {
         case .kind:
-            option("ssh", "SSH", detail: "Recommended · works on most hosts", symbol: "terminal") { model.choose(.ssh) }
-            option(
-                "https", "HTTPS (Host Service)", detail: "Install the Purrdr host service for send-when-done and stuck alerts",
-                symbol: "lock.shield") { model.choose(.https) }
+            if model.recommendedKind == .https {
+                httpsOption
+                sshOption
+            } else {
+                sshOption
+                httpsOption
+            }
         case .tailscale:
             primary("I’ve Got Tailscale on Both", id: "guide.next", enabled: true) { model.advance() }
         case .install:

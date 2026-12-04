@@ -11070,6 +11070,17 @@
         }
       }
     },
+    "Recommended · Install the Purrdr host service for send-when-done and stuck alerts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建議 · 在主機裝主機服務，可用「做完再送」與卡住提醒"
+          }
+        }
+      }
+    },
     "Recommended · no password or key, works anywhere" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17801,6 +17812,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "工作中…"
+          }
+        }
+      }
+    },
+    "Works on most hosts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "大多數主機都能用"
           }
         }
       }
