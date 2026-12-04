@@ -593,6 +593,7 @@ struct TerminalScreen: UIViewRepresentable {
             Self.apply(theme, to: view)
             context.coordinator.appliedTheme = theme
         }
+        _ = context.environment.dynamicTypeSize  // 系統字級變了要重畫(沒有偏好時字級跟隨系統)
         let font = Self.font(model.fontSize, bold: legibilityWeight == .bold)
         if view.font.pointSize != font.pointSize || view.font.fontName != font.fontName {
             view.font = font
@@ -745,18 +746,21 @@ struct TerminalScreen: UIViewRepresentable {
 
         /// 過程中只縮放畫面(不改字級、不重算欄列);放開才一次套用字級(SwiftTerm #272)。
         @objc func pinch(_ gesture: UIPinchGestureRecognizer) {
-            let container = gesture.view?.superview
+            let terminal = gesture.view
             switch gesture.state {
             case .began:
                 pinchZoom.begin()
+                terminal?.clipsToBounds = true
             case .changed:
                 let visualScale = CGFloat(pinchZoom.update(scale: Double(gesture.scale)))
-                container?.layer.transform = CATransform3DMakeScale(visualScale, visualScale, 1)
+                terminal?.layer.transform = CATransform3DMakeScale(visualScale, visualScale, 1)
             case .ended:
-                container?.layer.transform = CATransform3DIdentity
+                terminal?.layer.transform = CATransform3DIdentity
+                terminal?.clipsToBounds = false
                 pinchZoom.end(scale: Double(gesture.scale))
             case .cancelled, .failed:
-                container?.layer.transform = CATransform3DIdentity
+                terminal?.layer.transform = CATransform3DIdentity
+                terminal?.clipsToBounds = false
                 pinchZoom.cancel()
             default:
                 break

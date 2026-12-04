@@ -25,7 +25,9 @@ public final class TerminalPinchZoom {
     public func end(scale: Double) {
         guard let startSize else { return }
         self.startSize = nil
-        model.setFontSize(Self.target(startSize: startSize, scale: scale))
+        let targetSize = Self.target(startSize: startSize, scale: scale)
+        guard targetSize != startSize else { return }
+        model.setFontSize(targetSize)
     }
 
     /// 手勢取消:不改字級。

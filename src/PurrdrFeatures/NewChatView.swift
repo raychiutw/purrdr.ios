@@ -110,7 +110,9 @@ public struct NewChatView: View {
                 }
                 }
 
-                sessionsSection
+                if !model.startsShell {
+                    sessionsSection
+                }
 
                 if model.supportsPermissionMode {
                     permissionSection

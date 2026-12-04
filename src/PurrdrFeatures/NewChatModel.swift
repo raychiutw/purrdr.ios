@@ -318,6 +318,11 @@ public final class NewChatModel {
     /// 讀清單的條件變了(資料夾或 agent)就重讀;畫面以它當 `.task(id:)`。
     public var sessionsKey: String { "\(startsShell ? "shell" : agent.canonicalName)|\(trimmedFolder)" }
 
+    /// 讀的途中資料夾、agent 或 Shell 選擇變了,結果就過期。
+    private func isCurrent(folder: String, agent: AgentID) -> Bool {
+        !startsShell && folder == trimmedFolder && agent == self.agent
+    }
+
     /// 讀這個資料夾過去的 session(#309)。換了資料夾或 agent 時選擇回到「新的聊天」。
     public func refreshSessions() async {
         choice = .new
@@ -347,13 +352,14 @@ public final class NewChatModel {
                 return
             } catch {
                 // 連不上不等於「需要主機服務」:說明原因、不記住,按「再試一次」或換資料夾時重讀。
-                guard folder == trimmedFolder, agent == self.agent else { return }
+                guard isCurrent(folder: folder, agent: agent) else { return }
                 sessions = .failed(DisplayedError(Self.message(for: error), error: error))
                 return
             }
             // 只記住不會變的結果(能續接);版本太舊時使用者更新後要能立刻再讀到。
             if support == .available { resumeSupport = support }
         }
+        guard isCurrent(folder: folder, agent: agent) else { return }
         switch support {
         case .updateRequired(let installed):
             sessions = .updateRequired(HostServiceUpdates.commands(installed: installed ?? "0.0.0"))
@@ -362,12 +368,12 @@ public final class NewChatModel {
             do {
                 let found = try await launcher.resumableSessions(folder: folder, agent: agent)
                 // 讀的途中資料夾或 agent 又換了:丟掉這份舊結果。
-                guard folder == trimmedFolder, agent == self.agent else { return }
+                guard isCurrent(folder: folder, agent: agent) else { return }
                 sessions = .loaded(found)
             } catch is CancellationError {
                 return
             } catch {
-                guard folder == trimmedFolder, agent == self.agent else { return }
+                guard isCurrent(folder: folder, agent: agent) else { return }
                 sessions = .failed(DisplayedError(Self.message(for: error), error: error))
             }
         }
@@ -379,7 +385,7 @@ public final class NewChatModel {
         let folder = trimmedFolder
         do {
             let support = try await launcher.startArgumentsSupport()
-            guard folder == trimmedFolder, agent == self.agent else { return }
+            guard isCurrent(folder: folder, agent: agent) else { return }
             switch support {
             case .available:
                 canContinueLast = true
@@ -390,7 +396,7 @@ public final class NewChatModel {
         } catch is CancellationError {
             return
         } catch {
-            guard folder == trimmedFolder, agent == self.agent else { return }
+            guard isCurrent(folder: folder, agent: agent) else { return }
             sessions = .failed(DisplayedError(Self.message(for: error), error: error))
         }
     }
@@ -453,7 +459,7 @@ public final class NewChatModel {
         do {
             let started = try await launcher.start(request)
             // 續接時訊息可以留空:沒有訊息就沒有「沒送出的訊息」。
-            if !started.sentMessage, !trimmedMessage.isEmpty { unsentMessage = trimmedMessage }
+            if !startsShell, !started.sentMessage, !trimmedMessage.isEmpty { unsentMessage = trimmedMessage }
             return started.workspace
         } catch {
             failure = DisplayedError(Self.message(for: error), error: error)

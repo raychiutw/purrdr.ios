@@ -353,7 +353,7 @@ public final class PaneTerminalModel: TerminalSessionModel {
         }
         guard scrollPump == nil else { return }
         flushScroll()
-        startScrollPump()
+        startScrollPump()  // 即使佇列已空也要有冷卻期,下一拍前的呼叫只排隊
     }
 
     /// 送出一拍的捲動:先丟掉過期的，再最多送 `maxScrollRowsPerTick` 列。
@@ -368,15 +368,17 @@ public final class PaneTerminalModel: TerminalSessionModel {
     }
 
     private func startScrollPump() {
-        guard !pendingScrolls.isEmpty else { return }
         let sleep = sleep
         scrollPump = Task { [weak self] in
-            while let self, !Task.isCancelled, !self.pendingScrolls.isEmpty {
+            while !Task.isCancelled {
                 try? await sleep(Self.scrollTick)
-                guard !Task.isCancelled else { break }
+                guard !Task.isCancelled, let self else { return }
                 self.flushScroll()
+                if self.pendingScrolls.isEmpty {
+                    self.scrollPump = nil
+                    return
+                }
             }
-            if !Task.isCancelled { self?.scrollPump = nil }
         }
     }
 

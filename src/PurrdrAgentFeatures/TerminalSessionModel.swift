@@ -150,31 +150,26 @@ public final class UserDefaultsTerminalFontSizeStore: TerminalFontSizeStore {
     }
 }
 
-/// 兩種終端機 model 共用的字級邏輯:偏好優先，沒有偏好就取 `callout` 點數，一律夾在範圍內。
+/// 兩種終端機 model 共用的字級邏輯:偏好(每次從 store 讀)優先，沒有偏好就取 `callout` 點數，一律夾在範圍內。
 @MainActor
 package struct TerminalFontSizing {
     private let store: any TerminalFontSizeStore
     private let calloutFontSize: () -> Double
-    private var preferred: Double?
 
     package init(store: any TerminalFontSizeStore, calloutFontSize: @escaping () -> Double) {
         self.store = store
         self.calloutFontSize = calloutFontSize
-        preferred = store.load()
     }
 
     package var current: Double {
-        TerminalFontSize.clamped(preferred ?? calloutFontSize())
+        TerminalFontSize.clamped(store.load() ?? calloutFontSize())
     }
 
     package mutating func set(_ size: Double) {
-        let clamped = TerminalFontSize.clamped(size)
-        preferred = clamped
-        store.save(clamped)
+        store.save(TerminalFontSize.clamped(size))
     }
 
     package mutating func reset() {
-        preferred = nil
         store.save(nil)
     }
 }

@@ -264,7 +264,7 @@ public enum AgentCatalog {
         case .letta: AgentPresentation(displayName: "Letta", symbolName: "brain")
         case .maki: AgentPresentation(displayName: "Maki", symbolName: "circle.hexagongrid")
         case .muse: AgentPresentation(displayName: "Muse", symbolName: "music.note")
-        case .other(let raw): AgentPresentation(displayName: raw.isEmpty ? nil : raw, symbolName: "terminal")
+        case .other(let raw): AgentPresentation(displayName: raw.isEmpty ? nil : raw, symbolName: "terminal")  // 系統符號;自訂的 `TerminalSymbol` 只給主機圖示與終端機畫面用
         }
     }
 }
