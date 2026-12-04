@@ -57,7 +57,7 @@ final class AddHostGuideUITests: XCTestCase {
             app.buttons["guide.option.tailscale"].tapWhenReady()
 
             // 開啟 SSH:指令可拷貝與分享到電腦。
-            XCTAssertTrue(app.staticTexts["tailscale set --ssh"].waitUntilExists(timeout: 5))
+            XCTAssertTrue(app.staticTexts["sudo tailscale set --ssh"].waitUntilExists(timeout: 5))
             XCTAssertTrue(app.buttons["guide.copy"].exists)
             XCTAssertTrue(app.buttons["guide.share"].exists)
             app.buttons["guide.next"].tap()

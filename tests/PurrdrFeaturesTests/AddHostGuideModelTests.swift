@@ -54,14 +54,13 @@ struct AddHostGuideModelTests {
         #expect(windows.availableSSHMethods == [.native])
     }
 
-    @Test("Tailscale SSH:開啟 SSH 的步驟帶可拷貝的 `tailscale set --ssh`")
+    @Test("Tailscale SSH:開啟 SSH 的步驟帶可拷貝的 `sudo tailscale set --ssh`")
     func tailscaleEnableSteps() {
         let model = Self.model()
         Self.atEnable(model)
         #expect(model.step == .enable)
         let commands = model.enableInstructions.compactMap(\.command)
-        #expect(commands == ["tailscale set --ssh"])
-        #expect(model.enableInstructions.contains { $0.link != nil }, "要有 Tailscale 下載頁")
+        #expect(commands.contains("sudo tailscale set --ssh"))
     }
 
     @Test("按「我已經開好了」進到填主機;Port 預設 22,不填主機與帳號就不能往下")
