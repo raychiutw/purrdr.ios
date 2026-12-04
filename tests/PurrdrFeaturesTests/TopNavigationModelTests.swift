@@ -22,6 +22,17 @@ struct TopNavigationModelTests {
         #expect(!model.pendingAccount)
     }
 
+    @Test("鍵盤 ⌥⌘, 切到設定 tab 時一併收起 sheet(#848)")
+    func settingsShortcutDismissesSheet() {
+        let model = TopNavigationModel()
+        model.sheet = .plus
+
+        model.perform(.settings, visibleAgents: [])
+
+        #expect(model.tab == .settings)
+        #expect(model.sheet == nil)
+    }
+
     @Test("開帳號頁(#852):切到設定 tab,等設定 tab 推入帳號頁;收起 sheet")
     func openAccountSelectsSettingsTab() {
         let model = TopNavigationModel()

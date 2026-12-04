@@ -71,4 +71,15 @@ struct HostNameEditModelTests {
         #expect(saved)
         #expect(model.problem == nil)
     }
+
+    @Test("非空白名稱 rename 失敗:顯示錯誤本身的說明,不是「需要名稱」")
+    func renameFailureShowsOwnDescription() {
+        struct Described: LocalizedError { var errorDescription: String? { "Disk is full." } }
+        let model = HostNameEditModel(name: "Studio Mac")
+        model.name = "Build Box"
+        let saved = model.commit { _ in throw Described() }
+        #expect(!saved)
+        #expect(model.name == "Studio Mac")
+        #expect(model.problem == "Disk is full.")
+    }
 }

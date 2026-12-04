@@ -69,4 +69,37 @@ struct SettingsBrowsingTests {
         let model = Self.model(hosts: [])
         #expect(model.settingsHostSelections.isEmpty)
     }
+
+    @Test("儲存瀏覽中的主機(不選取):選取中主機不變")
+    func savingWithoutSelectingKeepsSelection() {
+        let box = Self.linuxBox()
+        let model = Self.model(hosts: [Self.studio, box])
+        model.select(.host(Self.studio.id))
+
+        model.didSave(box, selectingHost: false)
+
+        #expect(model.selection == .host(Self.studio.id))
+    }
+
+    @Test("儲存預設仍選取那台主機")
+    func savingSelectsByDefault() {
+        let box = Self.linuxBox()
+        let model = Self.model(hosts: [Self.studio, box])
+        model.select(.host(Self.studio.id))
+
+        model.didSave(box)
+
+        #expect(model.selection == .host(box.id))
+    }
+
+    @Test("深層連結只開設定清單上看得到的主機:已存主機可以、不存在的不行、Demo 模式中真實主機不行")
+    func canOpenInSettingsFollowsVisibleList() {
+        let model = Self.model(hosts: [Self.studio])
+        #expect(model.canOpenInSettings(Self.studio.id))
+        #expect(!model.canOpenInSettings(UUID()))
+
+        model.enterDemoMode()
+
+        #expect(!model.canOpenInSettings(Self.studio.id))
+    }
 }

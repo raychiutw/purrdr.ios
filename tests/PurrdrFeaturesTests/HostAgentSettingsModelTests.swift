@@ -73,5 +73,17 @@ struct HostAgentSettingsModelTests {
         #expect(model(enabled: [], detected: .success([])).enabledNames.isEmpty)
         #expect(HostAgentSettingsModel.enabledNames(of: [.agy, .claude]) == ["Claude Code", "Antigravity"], "主機頁的列共用同一個來源")
     }
+
+    @Test("切換開關前先讀名冊最新的啟用值,不覆蓋偵測後補寫入的設定")
+    func toggleDoesNotOverwriteLaterRosterWrites() {
+        let saved = Saved()
+        var rosterValue: Set<AgentID> = []
+        let model = HostAgentSettingsModel(
+            enabled: [], detect: { [] }, save: { saved.values.append($0) }, current: { rosterValue })
+        rosterValue = [.claude, .agy]
+        model.setEnabled(.codex, true)
+        #expect(saved.values == [[.claude, .agy, .codex]])
+        #expect(model.rows.filter(\.isEnabled).count == 3)
+    }
 }
 #endif
