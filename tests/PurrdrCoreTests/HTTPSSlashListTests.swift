@@ -6,9 +6,12 @@ import Testing
 /// HTTPS 主機的 slash 清單(#733、主機服務 0.17.0 的 `slash.list`):經假主機服務 WebSocket 驗證。
 @Suite("HTTPS 主機的 slash 清單")
 struct HTTPSSlashListTests {
-    private static func start(_ replies: [String: [String]] = [:], version: String = "0.19.0") async throws -> FakeHostService {
+    private static func start(
+        _ replies: [String: [String]] = [:], version: String = "0.19.0", features: [String]? = nil
+    ) async throws -> FakeHostService {
         var settings = FakeHostService.Settings(hostServiceVersion: version)
         settings.usageReplies = replies
+        settings.features = features
         return try await FakeHostService.start(settings)
     }
 
@@ -80,5 +83,54 @@ struct HTTPSSlashListTests {
 
         #expect(!catalog.isComplete)
         #expect(catalog.sections.map(\.source) == [.builtIn])
+    }
+
+    private static let contextReply = #"{"type":"slash.list.result","commands":[{"name":"ship","argument_hint":"<branch>","summary":"Ship the project","source":"project"},{"name":"deploy","summary":"Deploy the app","source":"user"},{"name":"mattpocock-skills:tdd","summary":"Test-driven development.","source":"plugin","plugin":"mattpocock-skills"},{"name":"update-config","summary":"Configure the Claude Code harness.","source":"session"}],"disabled_plugins":[],"truncated":false}"#
+
+    @Test("有 slash_list_context:請求帶 pane_id,清單含專案層與 session 層,分組照主機的優先序")
+    func sendsPaneIDWhenHostSupportsContext() async throws {
+        let service = try await Self.start(["slash.list": [Self.contextReply]], features: ["slash_list_context"])
+        defer { Task { await service.stop() } }
+
+        let catalog = await Self.discovery(service).catalog(cwd: "/work", transcriptPath: nil, paneID: "w1:p1")
+
+        #expect(service.messages(ofType: "slash.list").first?["pane_id"] as? String == "w1:p1")
+        #expect(catalog.sections.map(\.source) == [.builtIn, .project, .user, .plugin("mattpocock-skills"), .session])
+        #expect(catalog.sections[1].commands == [SlashCommand(name: "ship", argumentHint: "<branch>", summary: "Ship the project")])
+        #expect(catalog.sections[4].commands.map(\.name) == ["update-config"])
+    }
+
+    @Test("沒有 slash_list_context:不帶 pane_id")
+    func omitsPaneIDWithoutContextFeature() async throws {
+        let service = try await Self.start(features: ["agent_requests"])
+        defer { Task { await service.stop() } }
+
+        _ = await Self.discovery(service).catalog(cwd: "/work", transcriptPath: nil, paneID: "w1:p1")
+
+        let requests = service.messages(ofType: "slash.list")
+        #expect(requests.count == 1)
+        #expect(requests.first?["pane_id"] == nil)
+    }
+
+    @Test("沒有 pane id:即使主機支援也不帶")
+    func omitsPaneIDWhenNoPane() async throws {
+        let service = try await Self.start(features: ["slash_list_context"])
+        defer { Task { await service.stop() } }
+
+        _ = await Self.discovery(service).catalog(cwd: nil, transcriptPath: nil, paneID: nil)
+
+        #expect(service.messages(ofType: "slash.list").first?["pane_id"] == nil)
+    }
+
+    @Test("同名時留主機排在前面的來源(專案層勝過使用者層),說明空白時用被擋掉的補上")
+    func sameNameKeepsHostPriority() async throws {
+        let reply = #"{"type":"slash.list.result","commands":[{"name":"deploy","summary":"","source":"project"},{"name":"deploy","summary":"Deploy the app","source":"user"}],"disabled_plugins":[],"truncated":false}"#
+        let service = try await Self.start(["slash.list": [reply]], features: ["slash_list_context"])
+        defer { Task { await service.stop() } }
+
+        let catalog = await Self.discovery(service).catalog(cwd: nil, transcriptPath: nil, paneID: "w1:p1")
+
+        #expect(catalog.sections.map(\.source) == [.builtIn, .project])
+        #expect(catalog.sections[1].commands == [SlashCommand(name: "deploy", summary: "Deploy the app")])
     }
 }
