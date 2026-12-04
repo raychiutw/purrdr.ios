@@ -54,6 +54,27 @@ struct AddHostGuideModelTests {
         #expect(windows.availableSSHMethods == [.native])
     }
 
+    @Test("Mac 選 SSH 時 Tailscale SSH 標為進階(要開源 tailscaled);Linux 仍是建議;原生 SSH 不標示")
+    func tailscaleSSHBadgeDependsOnSystem() {
+        let mac = Self.model()
+        mac.choose(.ssh)
+        mac.choose(.macOS)
+        #expect(mac.badge(for: .tailscale) == .advanced)
+        #expect(mac.badge(for: .native) == nil)
+
+        let linux = Self.model()
+        linux.choose(.ssh)
+        linux.choose(.linux)
+        #expect(linux.badge(for: .tailscale) == .recommended)
+        #expect(linux.badge(for: .native) == nil)
+
+        let windows = Self.model()
+        windows.choose(.ssh)
+        windows.choose(.windows)
+        #expect(windows.availableSSHMethods == [.native])
+        #expect(windows.badge(for: .native) == nil)
+    }
+
     @Test("Tailscale SSH:開啟 SSH 的步驟帶可拷貝的 `tailscale set --ssh`")
     func tailscaleEnableSteps() {
         let model = Self.model()
