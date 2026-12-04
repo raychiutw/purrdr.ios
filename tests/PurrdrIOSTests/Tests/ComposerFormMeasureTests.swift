@@ -116,6 +116,29 @@ struct ComposerFormMeasureTests {
         #expect(sawHeld, "沒有經過「一行但幾乎填滿」的邊界")
     }
 
+    @Test("5 行完整顯示不內捲、第 6 行才內捲;5、6 行各算成 5、6 行(#876)",
+          arguments: [UIContentSizeCategory.large, .extraExtraExtraLarge, .accessibilityExtraExtraExtraLarge])
+    func fiveLinesFitAndSixthScrolls(category: UIContentSizeCategory) async throws {
+        let probe = Probe()
+        // 視窗夠高:讓上限由 5 行決定，不是可用高度的 40%。
+        let (window, textView) = try await mount(probe: probe, reduction: 0, width: 300, height: 2400, category: category)
+        defer { window.isHidden = true }
+        #expect(textView.traitCollection.preferredContentSizeCategory == category)
+        textView.insertText("一\n二\n三\n四\n五")
+        await yieldToMainThread(times: 10)
+
+        #expect(probe.measure.lines == 5)
+        #expect(!textView.isScrollEnabled)
+        #expect(textView.bounds.height >= textView.contentSize.height - 0.5,
+                "高 \(textView.bounds.height) 裝不下內容 \(textView.contentSize.height)")
+
+        textView.insertText("\n六")
+        await yieldToMainThread(times: 10)
+
+        #expect(probe.measure.lines == 6)
+        #expect(textView.isScrollEnabled)
+    }
+
     // MARK: - 輔助
 
     private func form(_ probe: Probe, _ textView: UITextView, current: ComposerForm = .collapsed) -> ComposerForm {
@@ -123,9 +146,12 @@ struct ComposerFormMeasureTests {
             measure: probe.measure, hasNewline: ComposerForm.draftHasNewline(textView.text), hasAttachments: false, current: current)
     }
 
-    private func mount(probe: Probe, reduction: CGFloat, width: CGFloat) async throws -> (UIWindow, KeyHandlingTextView) {
+    private func mount(
+        probe: Probe, reduction: CGFloat, width: CGFloat, height: CGFloat = 844, category: UIContentSizeCategory = .large
+    ) async throws -> (UIWindow, KeyHandlingTextView) {
         let windowType: UIView.Type = UIWindow.self
-        let window = try #require(windowType.init(frame: CGRect(x: 0, y: 0, width: 390, height: 844)) as? UIWindow)
+        let window = try #require(windowType.init(frame: CGRect(x: 0, y: 0, width: 390, height: height)) as? UIWindow)
+        window.traitOverrides.preferredContentSizeCategory = category
         window.rootViewController = UIHostingController(rootView: Host(probe: probe, reduction: reduction, frameWidth: width))
         window.makeKeyAndVisible()
         await yieldToMainThread(times: 10)
