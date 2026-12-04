@@ -112,7 +112,11 @@ struct HostManagementTests {
 
     /// 刪除主機的測試環境:主機服務(橋接)的假傳輸依 `reply` 回應 `authorized_key.restore`。
     private static func deletionRig(
-        system: HostOperatingSystem, reply: @escaping @Sendable (HostServiceProtocol.AuthorizedKeyRestore) -> HostServiceProtocol.ServerMessage
+        system: HostOperatingSystem, storedToken: String? = "test-token", features: [String] = ["authorized_key_restore", "device_revoke_self"],
+        revokeReply: @escaping @Sendable (HostServiceProtocol.DeviceRevokeSelf) -> HostServiceProtocol.ServerMessage = {
+            .deviceRevokeSelfResult(.init(requestId: $0.requestId, deviceId: "temporary-device"))
+        },
+        reply: @escaping @Sendable (HostServiceProtocol.AuthorizedKeyRestore) -> HostServiceProtocol.ServerMessage
     ) -> (model: HostsModel, host: HostConfiguration, service: InMemoryHostService, consent: InMemoryHostWriteConsentStore, target: FakeHost, key: EphemeralDeviceKey) {
         let target = FakeHost()
         let office = HostConfiguration(
@@ -122,12 +126,15 @@ struct HostManagementTests {
         let store = MemoryHostStore()
         store.hosts = [office]
         let deviceKey = EphemeralDeviceKey(comment: "purrdr@iPhone")
-        let service = InMemoryHostService(features: ["authorized_key_restore"]) { message in
-            guard case .authorizedKeyRestore(let request) = message else { return [] }
-            return [reply(request)]
+        let service = InMemoryHostService(features: features) { message in
+            switch message {
+            case .authorizedKeyRestore(let request): return [reply(request)]
+            case .deviceRevokeSelf(let request): return [revokeReply(request)]
+            default: return []
+            }
         }
         let access = HostServiceAccess(
-            tokens: InMemoryDeviceTokenStore(tokens: [office.id: "test-token"]), makeBridgeConnection: { _, _ in service.connection() })
+            tokens: InMemoryDeviceTokenStore(tokens: storedToken.map { [office.id: $0] } ?? [:]), makeBridgeConnection: { _, _ in service.connection() })
         let model = HostsModel(
             store: store, demoChannel: FakeHost(), hostConsent: consent, credentials: HostCredentials(deviceKey: deviceKey),
             hostService: access, makeChannel: ChannelFactory(target, target).make)
@@ -147,6 +154,67 @@ struct HostManagementTests {
         #expect(request.publicKey == (try rig.key.publicKey()).openSSH)
         #expect(!rig.consent.isGranted(HostWriteFeatureID.authorizedKey, host: rig.host.id.uuidString))
         #expect(await rig.target.executions.allSatisfy { !$0.command.contains("authorized_keys") })
+    }
+
+    @Test("臨時配對取得的權杖(沒有既存權杖):還原結束後送 device.revoke_self,且在還原之後")
+    func deleteRevokesTemporaryToken() async throws {
+        let rig = Self.deletionRig(system: .linux, storedToken: nil) { .authorizedKeyRestoreResult(.init(requestId: $0.requestId, restored: true)) }
+
+        try await rig.model.delete(rig.host.id)
+        try await waitUntil { !rig.service.requests(of: "device.revoke_self").isEmpty }
+
+        #expect(rig.service.requests.map(\.operation) == ["authorized_key.restore", "device.revoke_self"])
+    }
+
+    @Test("還原失敗時臨時權杖一樣撤銷,公鑰還留在主機的提示照舊")
+    func deleteRevokesTemporaryTokenAfterFailedRestore() async throws {
+        let rig = Self.deletionRig(system: .linux, storedToken: nil) {
+            .errorMessage(.init(requestId: $0.requestId, code: .hostWriteFailed, message: "journal broken"))
+        }
+
+        try await rig.model.delete(rig.host.id)
+        try await waitUntil { await MainActor.run { rig.model.deviceKeyLeftBehind != nil } }
+        try await waitUntil { !rig.service.requests(of: "device.revoke_self").isEmpty }
+
+        #expect(rig.model.deviceKeyLeftBehind?.command == AuthorizedKeyCommand.command(removing: try rig.key.publicKey(), on: .macOSAndLinux))
+    }
+
+    @Test("用既有權杖還原:不撤銷(那是這支裝置正在用的配對)")
+    func deleteKeepsExistingToken() async throws {
+        let rig = Self.deletionRig(system: .linux) { .authorizedKeyRestoreResult(.init(requestId: $0.requestId, restored: true)) }
+
+        try await rig.model.delete(rig.host.id)
+        try await waitUntil { !rig.service.requests(of: "authorized_key.restore").isEmpty }
+        for _ in 0..<50 { await Task.yield() }
+
+        #expect(rig.service.requests(of: "device.revoke_self").isEmpty)
+    }
+
+    @Test("主機服務沒有 device_revoke_self 旗標:不送撤銷")
+    func deleteWithoutRevokeFeatureSendsNothing() async throws {
+        let rig = Self.deletionRig(system: .linux, storedToken: nil, features: ["authorized_key_restore"]) {
+            .authorizedKeyRestoreResult(.init(requestId: $0.requestId, restored: true))
+        }
+
+        try await rig.model.delete(rig.host.id)
+        try await waitUntil { !rig.service.requests(of: "authorized_key.restore").isEmpty }
+        for _ in 0..<50 { await Task.yield() }
+
+        #expect(rig.service.requests(of: "device.revoke_self").isEmpty)
+    }
+
+    @Test("撤銷失敗:不影響還原結果,公鑰已還原就不打擾使用者")
+    func revokeFailureDoesNotChangeOutcome() async throws {
+        let rig = Self.deletionRig(
+            system: .linux, storedToken: nil,
+            revokeReply: { .errorMessage(.init(requestId: $0.requestId, code: .internalError, message: "disk full")) },
+            reply: { .authorizedKeyRestoreResult(.init(requestId: $0.requestId, restored: true)) })
+
+        try await rig.model.delete(rig.host.id)
+        try await waitUntil { !rig.service.requests(of: "device.revoke_self").isEmpty }
+        for _ in 0..<50 { await Task.yield() }
+
+        #expect(rig.model.deviceKeyLeftBehind == nil)
     }
 
     @Test("Windows 管理員那份還沒處理：提示公鑰還留在主機上,附管理員檔案的清除指令")

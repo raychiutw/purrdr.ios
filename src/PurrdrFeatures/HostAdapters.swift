@@ -464,35 +464,59 @@ final class SSHHostAdapter: HostAdapter {
         let channel = host.operatingSystem?.channel(base) ?? OperatingSystemDetectingChannel(base) { _ in }
         let connection = restoreConnection(host, channel: channel, deviceToken: deviceToken)
         let isWindows = host.operatingSystem == .windows
+        let revokesTemporaryToken = deviceToken == nil
         return Task {
             await pushForgotten?.value
-            defer { Task { await connection?.disconnect(); await base.disconnect() } }
-            let publicKey: SSHPublicKey
-            do { publicKey = try deviceKey.publicKey() } catch {
-                diagnostics.error("Couldn’t read this device’s key to remove it from host \(host.id): \(error)")
+            let leftBehind = await Self.restoreKey(
+                connection: connection, deviceKey: deviceKey, host: host, isWindows: isWindows, diagnostics: diagnostics)
+            if revokesTemporaryToken, let connection {
+                await Self.revokeTemporaryToken(connection, host: host.id, diagnostics: diagnostics)
+            }
+            await connection?.disconnect()
+            await base.disconnect()
+            return leftBehind
+        }
+    }
+
+    /// 送 `authorized_key.restore`;不能還原、逾時或失敗時回傳要使用者手動清除的資料。
+    private static func restoreKey(
+        connection: HTTPSHostConnection?, deviceKey: any DeviceKey, host: HostConfiguration, isWindows: Bool,
+        diagnostics: DiagnosticLog
+    ) async -> DeviceKeyLeftBehind? {
+        let publicKey: SSHPublicKey
+        do { publicKey = try deviceKey.publicKey() } catch {
+            diagnostics.error("Couldn’t read this device’s key to remove it from host \(host.id): \(error)")
+            return nil
+        }
+        let platforms: [AuthorizedKeyCommand.Platform]
+        do {
+            guard let connection else { throw HostServiceError.unexpectedResponse }
+            let outcome = try await withTimeout(restoreTimeLimit) {
+                try await HostServiceDeviceKeyRestore(connection: connection).restore(publicKey)
+            }
+            switch outcome {
+            case .restoredAdministratorsPending:
+                platforms = [.windowsAdministrator]
+            case .administratorsPending:
+                platforms = [.windows, .windowsAdministrator]
+            case .restored, .notInstalledByPurrdr, .alreadyRemoved, .nothingChanged:
                 return nil
             }
-            let platforms: [AuthorizedKeyCommand.Platform]
-            do {
-                guard let connection else { throw HostServiceError.unexpectedResponse }
-                let outcome = try await Self.withTimeout(Self.restoreTimeLimit) {
-                    try await HostServiceDeviceKeyRestore(connection: connection).restore(publicKey)
-                }
-                switch outcome {
-                case .restoredAdministratorsPending:
-                    platforms = [.windowsAdministrator]
-                case .administratorsPending:
-                    platforms = [.windows, .windowsAdministrator]
-                case .restored, .notInstalledByPurrdr, .alreadyRemoved, .nothingChanged:
-                    return nil
-                }
-                diagnostics.error("Host \(host.id): \(DeviceKeyRestoreText.message(for: outcome))")
-            } catch {
-                diagnostics.error("Couldn’t remove this device’s key from host \(host.id): \(DeviceKeyRestoreText.message(for: error))")
-                platforms = isWindows ? [.windows, .windowsAdministrator] : [.macOSAndLinux]
-            }
-            let command = platforms.map { AuthorizedKeyCommand.command(removing: publicKey, on: $0) }.joined(separator: "\n")
-            return DeviceKeyLeftBehind(hostName: host.name, command: command)
+            diagnostics.error("Host \(host.id): \(DeviceKeyRestoreText.message(for: outcome))")
+        } catch {
+            diagnostics.error("Couldn’t remove this device’s key from host \(host.id): \(DeviceKeyRestoreText.message(for: error))")
+            platforms = isWindows ? [.windows, .windowsAdministrator] : [.macOSAndLinux]
+        }
+        let command = platforms.map { AuthorizedKeyCommand.command(removing: publicKey, on: $0) }.joined(separator: "\n")
+        return DeviceKeyLeftBehind(hostName: host.name, command: command)
+    }
+
+    /// 臨時配對取得的權杖用完就撤銷(#871),免得主機的已配對裝置留一筆沒人持有的配對;失敗只寫診斷紀錄。
+    private static func revokeTemporaryToken(_ connection: HTTPSHostConnection, host: UUID, diagnostics: DiagnosticLog) async {
+        do {
+            _ = try await withTimeout(revokeTimeLimit) { try await HostServiceDeviceRevokeSelf(connection: connection).revoke() }
+        } catch {
+            diagnostics.error("Couldn’t revoke the temporary pairing on host \(host): \(error)")
         }
     }
 
@@ -519,6 +543,9 @@ final class SSHHostAdapter: HostAdapter {
 
     /// 還原公鑰(含配對與撥號)的時限。
     private static let restoreTimeLimit: Duration = .seconds(45)
+
+    /// 撤銷臨時權杖的時限。
+    private static let revokeTimeLimit: Duration = .seconds(15)
 
     private struct RestoreTimedOut: Error {}
 
