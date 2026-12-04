@@ -183,7 +183,7 @@ private struct ChangesProblemView: View {
         } actions: {
             if problem == .failed || problem == .agentMoved || problem == .gitNotInstalled {
                 Button("Try Again", action: retry)
-                    .frame(minHeight: 44)
+                    .primaryInlineButton()
             }
         }
         .accessibilityIdentifier("changes.problem")
@@ -448,29 +448,26 @@ private struct ChangesReviewBar: View {
 
     var body: some View {
         if !model.comments.isEmpty {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 12) {
-                    Text("\(model.comments.count) comments in \(model.commentedFileCount) files")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondaryText)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityIdentifier("changes.review.summary")
-                    Button {
-                        if let message = model.takeReview() { submit(message) }
-                    } label: {
-                        Label("Send Comments", systemImage: "paperplane.fill")
-                            .frame(minHeight: 44)
-                    }
-                    .filledProminentButtonStyle()
-                    .disabled(!model.canSendReview)
-                    .accessibilityIdentifier("changes.review.send")
+            VStack(spacing: 8) {
+                Text("\(model.comments.count) comments in \(model.commentedFileCount) files")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondaryText)
+                    .accessibilityIdentifier("changes.review.summary")
+                Button {
+                    if let message = model.takeReview() { submit(message) }
+                } label: {
+                    Label("Send Comments", systemImage: "paperplane.fill")
                 }
+                .primaryInlineButton()
+                .disabled(!model.canSendReview)
+                .accessibilityIdentifier("changes.review.send")
                 if !model.canSendReview {
                     Text("You can’t send to this agent right now.")
                         .font(.footnote)
                         .foregroundStyle(.secondaryText)
                 }
             }
+            .frame(maxWidth: .infinity)
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
         }

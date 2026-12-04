@@ -157,7 +157,8 @@ struct FolderBrowserView: View {
                 } description: {
                     Text(message.text)
                 } actions: {
-                    Button("Try Again") { Task { await model.load() } } // listAction:exempt ContentUnavailableView 的 actions 由系統樣式畫
+                    Button("Try Again") { Task { await model.load() } }
+                        .primaryInlineButton()
                         .accessibilityIdentifier("files.retry")
                 }
                 .accessibilityIdentifier("files.error")
