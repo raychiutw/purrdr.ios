@@ -37,7 +37,6 @@ struct HostNotificationsSection: View {
     let phase: MemberModel.Phase
     let openAccount: () -> Void
     let pair: (UUID) -> Void
-    @State private var showsKinds = false
 
     private var needsSignIn: Bool { HostAccountRequirement.needsSignIn(.notifications, phase: phase) }
 
@@ -52,12 +51,6 @@ struct HostNotificationsSection: View {
             } else if let push {
                 if let usage = hosts.pushUsage?.usage { PushUsageRow(usage: usage) }
                 switchRows(push)
-                if push.support == .supported, push.model.state == .on {
-                    kindsRow(push)
-                    if push.model.canSendTestNotification, push.supportsTestNotification {
-                        HostPushTestRow(push: push)
-                    }
-                }
                 if case .needsHostService(_, let update) = push.support {
                     HostServicePushUpdateRow(update: update)
                 }
@@ -71,6 +64,12 @@ struct HostNotificationsSection: View {
         } footer: {
             Text("Notifications show only the workspace name, never what the agent said. On Windows hosts, notifications may be delayed.")
                 .foregroundStyle(.secondaryText)
+        }
+        if let push, !needsSignIn, push.support == .supported, push.model.state == .on {
+            kindsSection(push)
+            if push.model.canSendTestNotification, push.supportsTestNotification {
+                Section { HostPushTestRow(push: push) }
+            }
         }
         .task {
             guard !needsSignIn else { return }
@@ -149,187 +148,55 @@ struct HostNotificationsSection: View {
         Task { if isOn { await model.requestOn() } else { await model.turnOff() } }
     }
 
-    // MARK: 種類(展開)
+    // MARK: 種類(勾選列)
 
-    private func kindsRow(_ push: HostPush) -> some View {
-        DisclosureGroup(isExpanded: $showsKinds) {
-            PushKindToggles(push: push)
-            Text("Keep at least one. To get none, turn off notifications for this host. Devices that get notifications are managed in your account.")
-                .font(.footnote)
-                .foregroundStyle(.secondaryText)
-        } label: {
-            Text("Notification Types")
-                .accessibilityIdentifier("hosts.notifications.kinds")
-        }
-    }
-}
-
-// MARK: - Agent
-
-/// Agent 區:逐一開關這台主機裝了哪些 Agent(#477)。開著的才顯示用量、才能在這台主機新增聊天;Agent 列表不受影響。
-struct HostAgentsSection: View {
-    @State private var model: HostAgentSettingsModel
-    /// 這台主機的 Agent 整合(#828):已偵測、已啟用而整合沒裝好的 Agent 在該列下方顯示「需要安裝」與按鈕。
-    let integration: AgentIntegrationModel?
-    let isReadOnly: Bool
-
-    init(model: @autoclosure () -> HostAgentSettingsModel, integration: AgentIntegrationModel? = nil, isReadOnly: Bool = false) {
-        _model = State(wrappedValue: model())
-        self.integration = integration
-        self.isReadOnly = isReadOnly
-    }
-
-    var body: some View {
+    private func kindsSection(_ push: HostPush) -> some View {
         Section {
-            ForEach(model.rows) { row in
-                Toggle(isOn: Binding(get: { row.isEnabled }, set: { model.setEnabled(row.agent, $0) })) {
-                    HStack(spacing: 12) {
-                        AgentKindAvatar(kind: AgentID(herdrName: row.agent.canonicalName))
-                            .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: row.name)
-                            if let detection = detectionText(row.detection) {
-                                detection
-                                    .font(.footnote)
-                                    .foregroundStyle(.secondaryText)
-                            }
-                        }
-                    }
-                }
-                .accessibilityIdentifier("hosts.agents.\(row.agent.canonicalName)")
-                if let integration, row.isEnabled, row.detection == .detected, integration.status(for: row.agent) != .fine,
-                   integration.status(for: row.agent) != .unknown {
-                    AgentIntegrationRow(
-                        agentName: row.name, status: integration.status(for: row.agent), canInstall: integration.canInstall && !isReadOnly,
-                        install: { Task { await integration.requestInstall(row.agent) } }, agent: row.agent)
-                }
-            }
+            PushKindToggles(push: push)
         } header: {
-            Text("Agent")
+            Text("Notification Types")
                 .foregroundStyle(.secondaryText)
+                .accessibilityIdentifier("hosts.notifications.kinds")
         } footer: {
-            Text("Turned-on Agents show their usage and can start new chats on this host. When you add a host, Purrdr finds the Agents on it. You can also turn on one it didn’t find.")
+            Text("Keep at least one. To get none, turn off notifications for this host. Devices that get notifications are managed in your account.")
                 .foregroundStyle(.secondaryText)
-        }
-        .task {
-            await model.load()
-            await integration?.refreshIfNeeded()
-        }
-    }
-
-    private func detectionText(_ detection: HostAgentSettingsModel.Detection) -> Text? {
-        switch detection {
-        case .detected: Text("Found on this host")
-        case .notDetected: Text("Not found")
-        case .checking, .unknown: nil
         }
     }
 }
 
 // MARK: - 主機(名稱、連線設定、外觀、進階)
 
-/// 主機區:名稱(直接在這裡改)、連線設定(第 2 階)、外觀與「進階」展開(圖示、Codex 啟動器、You Should Know 還原)。
-/// 會在主機上寫東西的項目(外觀、Codex 啟動器、還原)在唯讀裝置上停用並說明。
+/// 主機區(#855):四列都推入子頁——名稱(單欄位編輯頁)、連線設定、外觀(圖示、主題色)、進階(Codex 啟動器、還原筆記)。
+/// 會在主機上寫東西的項目在唯讀裝置的子頁停用並說明。
 struct HostIdentitySection: View {
-    let hosts: HostsModel
-    let hostID: UUID
     let overview: HostOverview
-    let settings: HostSettings?
-    let isReadOnly: Bool
-    let openConnectionSettings: () -> Void
-    @State private var name: String
-    @State private var nameProblem: String?
-    @State private var showsAdvanced = false
-    @FocusState private var nameFocused: Bool
-
-    init(
-        hosts: HostsModel, hostID: UUID, overview: HostOverview, settings: HostSettings?, isReadOnly: Bool,
-        openConnectionSettings: @escaping () -> Void
-    ) {
-        self.hosts = hosts
-        self.hostID = hostID
-        self.overview = overview
-        self.settings = settings
-        self.isReadOnly = isReadOnly
-        self.openConnectionSettings = openConnectionSettings
-        _name = State(initialValue: overview.name)
-    }
-
-    private var iconBinding: Binding<HostIcon> {
-        Binding(get: { hosts.icon(for: hostID) }, set: { hosts.setIcon($0, for: hostID) })
-    }
+    let hostID: UUID
+    /// 進階頁有東西可改:要連得上、主機有這些功能。
+    let showsAdvanced: Bool
 
     var body: some View {
         Section {
-            LabeledContent("Name") {
-                TextField("Name", text: $name, prompt: Text("Studio Mac"))
-                    .multilineTextAlignment(.leading)
-                    .inputFieldTint()
-                    .hostNameInput()
-                    .submitLabel(.done)
-                    .focused($nameFocused)
-                    .onSubmit(commitName)
-                    .accessibilityIdentifier("hosts.name")
+            NavigationLink(value: SettingsRoute.hostName(hostID)) {
+                HostRowLabel(title: "Name", detail: Text(verbatim: overview.name))
             }
-            if let nameProblem {
-                Text(verbatim: nameProblem)
-                    .font(.footnote)
-                    .foregroundStyle(.secondaryText)
-                    .accessibilityIdentifier("hosts.name.problem")
-            }
+            .accessibilityIdentifier("hosts.nameRow")
             NavigationLink(value: SettingsRoute.connectionSettings(hostID)) {
                 HostRowLabel(title: "Connection Settings", detail: Text(verbatim: overview.connectionMethodTitle))
             }
             .accessibilityIdentifier("hosts.connection")
-            if canChangeHostSettings, let theme = settings?.hostTheme {
-                HostThemeRows(model: theme, isReadOnly: isReadOnly)
+            NavigationLink(value: SettingsRoute.appearance(hostID)) {
+                HostRowLabel(title: "Appearance")
             }
-            DisclosureGroup(isExpanded: $showsAdvanced) {
-                HostIconGrid(selection: iconBinding)
-                if canChangeHostSettings {
-                    if let launcher = settings?.codexLauncher { CodexLauncherRows(model: launcher, isReadOnly: isReadOnly) }
-                    if let notes = settings?.youShouldKnow { YouShouldKnowRows(model: notes, isReadOnly: isReadOnly) }
-                    if isReadOnly {
-                        Text("Read-only devices can’t change this")
-                            .font(.footnote)
-                            .foregroundStyle(.secondaryText)
-                            .accessibilityIdentifier("hosts.readOnly")
-                    }
+            .accessibilityIdentifier("hosts.appearance")
+            if showsAdvanced {
+                NavigationLink(value: SettingsRoute.advanced(hostID)) {
+                    HostRowLabel(title: "Advanced")
                 }
-            } label: {
-                Text("Advanced")
-                    .accessibilityIdentifier("hosts.advanced")
+                .accessibilityIdentifier("hosts.advanced")
             }
         } header: {
             Text("Host")
                 .foregroundStyle(.secondaryText)
-        }
-        .onChange(of: nameFocused) { _, focused in
-            if !focused { commitName() }
-        }
-        .onChange(of: overview.name) { _, newName in
-            if !nameFocused { name = newName }
-        }
-    }
-
-    /// 這台主機有主機設定可改(主機主題、Codex 啟動器、You Should Know):要連得上、主機有這些功能。
-    private var canChangeHostSettings: Bool {
-        HostHomeLayout.showsAgents(overview) && settings != nil
-    }
-
-    private func commitName() {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed != overview.name else {
-            nameProblem = nil
-            return
-        }
-        do {
-            try hosts.rename(hostID, to: trimmed)
-            nameProblem = nil
-        } catch {
-            // 空白名稱:退回原本的名稱並說明。
-            name = overview.name
-            nameProblem = String(localized: "A host needs a name.")
         }
     }
 }
@@ -389,7 +256,7 @@ struct HostSyncHomeSection: View {
     }
 }
 
-private extension View {
+extension View {
     /// 主機名稱:首字不自動大寫(跟編輯器的欄位一致)。
     func hostNameInput() -> some View {
         #if os(iOS)

@@ -19,6 +19,13 @@ struct SettingsFlowTests {
         #expect(flow.browsingHost == .host(Self.studioID))
     }
 
+    @Test("推入 Agent 頁時瀏覽中的主機仍是那台主機")
+    func browsingHostInsideAgentPage() {
+        let flow = SettingsFlow()
+        flow.path = [.host(.host(Self.studioID)), .agents(.host(Self.studioID)), .agent(.host(Self.studioID), .codex)]
+        #expect(flow.browsingHost == .host(Self.studioID))
+    }
+
     @Test("沒有推入主機頁時沒有瀏覽中的主機")
     func noBrowsingHostAtRoot() {
         let flow = SettingsFlow()

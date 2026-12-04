@@ -37,6 +37,22 @@ enum SettingsRoute: Hashable {
     case signInDevices
     /// 沒登入流程推入的頁:登入、加入與加入的各步驟(接在帳號頁後面)。
     case accountEntry(AccountEntryFlow.Page)
+    /// 主機通知子頁(#854):開關、通知種類、測試通知。
+    case notifications(HostSelection)
+    /// Agent 列表子頁(#854):這台主機的每種 Agent。
+    case agents(HostSelection)
+    /// 某種 Agent 的詳細頁(#854):啟用、偵測結果、Hook 與手機核准(第 4 層)。
+    case agent(HostSelection, AgentID)
+    /// 主機服務子頁(#855):版本、自動更新、怎麼更新、已配對裝置。
+    case hostService(UUID)
+    /// 已配對裝置清單頁(#855,主機服務底下)。
+    case pairedDevices(UUID)
+    /// 主機名稱編輯頁(#855)。
+    case hostName(UUID)
+    /// 外觀子頁(#855):主機圖示、主題色。
+    case appearance(UUID)
+    /// 進階子頁(#855):Codex 啟動器、還原筆記。
+    case advanced(UUID)
 
     /// 頁面標題:等於父頁上點進來的那一列的文字。
     var title: SettingsRouteTitle {
@@ -58,6 +74,14 @@ enum SettingsRoute: Hashable {
         case .signInDevices: .text("Signed-In Devices")
         case .accountEntry(.signIn): .text("Sign In")
         case .accountEntry: .text("Join as a Member")
+        case .notifications: .text("Notifications")
+        case .agents: .text("Agent")
+        case .agent(_, let agent): .agentName(agent)
+        case .hostService: .text("Host Service")
+        case .pairedDevices: .text("Paired Devices")
+        case .hostName: .text("Name")
+        case .appearance: .text("Appearance")
+        case .advanced: .text("Advanced")
         }
     }
 
@@ -67,20 +91,24 @@ enum SettingsRoute: Hashable {
         case .host, .addHost, .importGuide, .importFailed, .allUsage, .account: nil
         case .plus, .pushDevices, .signInMethods, .signInDevices, .accountEntry: .account
         case .pairGuide(let id), .connectionSettings(let id), .share(let id), .hostServiceUpdate(let id),
-            .hostServiceInstall(let id):
+            .hostServiceInstall(let id), .hostService(let id), .hostName(let id), .appearance(let id), .advanced(let id):
             .host(.host(id))
-        case .loginShell(let selection): .host(selection)
+        case .pairedDevices(let id): .hostService(id)
+        case .loginShell(let selection), .notifications(let selection), .agents(let selection): .host(selection)
+        case .agent(let selection, _): .agents(selection)
         }
     }
 
     /// 路由所屬的主機 id(範例主機與沒有主機的頁面是 `nil`)。
     var hostID: UUID? {
         switch self {
-        case .host(.host(let id)), .loginShell(.host(let id)), .pairGuide(let id), .connectionSettings(let id), .share(let id),
-            .hostServiceUpdate(let id), .hostServiceInstall(let id):
+        case .host(.host(let id)), .loginShell(.host(let id)), .notifications(.host(let id)), .agents(.host(let id)),
+            .agent(.host(let id), _), .pairGuide(let id), .connectionSettings(let id), .share(let id),
+            .hostServiceUpdate(let id), .hostServiceInstall(let id), .hostService(let id), .pairedDevices(let id),
+            .hostName(let id), .appearance(let id), .advanced(let id):
             id
-        case .host(.demo), .loginShell(.demo), .addHost, .importGuide, .importFailed, .allUsage, .account, .plus, .pushDevices,
-            .signInMethods, .signInDevices, .accountEntry:
+        case .host(.demo), .loginShell(.demo), .notifications(.demo), .agents(.demo), .agent(.demo, _), .addHost, .importGuide, .importFailed,
+            .allUsage, .account, .plus, .pushDevices, .signInMethods, .signInDevices, .accountEntry:
             nil
         }
     }
@@ -88,7 +116,9 @@ enum SettingsRoute: Hashable {
     /// 路由所屬的主機(範例主機也算);沒有主機的頁面是 `nil`。
     var hostSelection: HostSelection? {
         switch self {
-        case .host(let selection), .loginShell(let selection): return selection
+        case .host(let selection), .loginShell(let selection), .notifications(let selection), .agents(let selection),
+            .agent(let selection, _):
+            return selection
         default: return hostID.map { HostSelection.host($0) }
         }
     }
@@ -98,6 +128,8 @@ enum SettingsRoute: Hashable {
 enum SettingsRouteTitle: Equatable {
     case text(String)
     case hostName(HostSelection)
+    /// Agent 的顯示名稱(例如 Claude Code)。
+    case agentName(AgentID)
 }
 
 extension SettingsRoute: HidesTabBarOnPush {

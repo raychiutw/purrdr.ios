@@ -7,7 +7,7 @@ import Testing
 struct HostMenuUsageTests {
     /// 已移除的畫面型別:任何檔案都不該再宣告或引用。
     static let removedTypes = [
-        "HostPushSection", "HostNotificationsPage", "HostSettingsPage", "HostAgentSettingsPage", "HostPairedDevicesPage",
+        "HostPushSection", "HostSettingsPage", "HostAgentSettingsPage", "HostPairedDevicesPage",
         "AccountNotificationsView",
     ]
 

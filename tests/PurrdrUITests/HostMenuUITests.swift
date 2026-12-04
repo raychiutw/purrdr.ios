@@ -22,7 +22,7 @@ final class HostMenuUITests: XCTestCase {
         }
     }
 
-    /// 首頁的區塊順序:狀態 → 主機通知 → Agent → 工具 → 主機 → 主機同步 → 移除主機(最底);連線設定與進階都在首頁,不用進子頁。
+    /// 首頁的區塊順序:狀態 → 通知 › → Agent › → 工具 → 主機 → 主機同步 → 移除主機(最底);連線設定與進階都在首頁,不用進子頁。
     @MainActor
     func testHomeSectionOrderAtXXXL() {
         let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember, .seedHost], contentSize: Self.xxxl)
@@ -30,17 +30,19 @@ final class HostMenuUITests: XCTestCase {
         XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 10), "沒有連線狀態")
         assertTopToBottomOrder(app, [
             ("連線狀態", app.element("hosts.status")),
-            ("通知開關", app.switches["hosts.notifications.toggle"]),
-            ("Codex 開關", app.switches["hosts.agents.codex"]),
+            ("通知列", app.element("hosts.notifications")),
+            ("Agent 列", app.element("hosts.agents")),
             ("登入 Shell", app.buttons["hosts.tool.loginShell"]),
             ("分享", app.buttons["hosts.share"]),
-            ("名稱", app.textFields["hosts.name"]),
+            ("主機服務", app.element("hosts.hostService")),
+            ("名稱", app.element("hosts.nameRow")),
             ("連線設定", app.buttons["hosts.connection"]),
+            ("外觀", app.element("hosts.appearance")),
             ("進階", app.element("hosts.advanced")),
             ("主機同步", app.element("hosts.sync")),
             ("移除主機", app.buttons["hosts.delete"]),
         ])
-        for gone in ["hosts.settings", "hosts.edit", "hosts.agents", "hosts.notifications.page", "hosts.settings.page"] {
+        for gone in ["hosts.settings", "hosts.edit", "hosts.settings.page"] {
             XCTAssertFalse(app.element(gone).exists, "舊入口 \(gone) 還在")
         }
     }
@@ -51,10 +53,11 @@ final class HostMenuUITests: XCTestCase {
         let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember, .seedHost], contentSize: Self.xxxl)
         let host = PushSettingsUITests.seededHost
         app.openHostDetail()
+        app.openHostNotifications()
 
-        step("通知:開關在首頁,開啟前先確認") {
+        step("通知:開關在通知子頁,開啟前先確認") {
             let toggle = app.switches["hosts.notifications.toggle"]
-            XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 12, timeout: 5), "首頁沒有通知開關")
+            XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 12, timeout: 5), "通知子頁沒有通知開關")
             XCTAssertFalse(app.element("hosts.notifications.signIn").exists, "已登入不該要求登入")
             toggle.tapSwitchControl()
             let install = app.alerts.buttons["settings.push.install"].firstMatch
@@ -63,18 +66,16 @@ final class HostMenuUITests: XCTestCase {
             toggle.expectValue("Notifications On")
         }
 
-        step("通知種類:展開在首頁,不開子頁") {
+        step("通知種類:勾選列直接在子頁,不用展開") {
             let kinds = app.element("hosts.notifications.kinds")
             XCTAssertTrue(app.scrollIntoView(kinds, search: .down, limit: 6, timeout: 5), "開啟後沒有通知種類")
-            kinds.tap()
             let daily = app.switches["hosts.push.\(host).kind.daily_limit_reached"]
-            XCTAssertTrue(app.scrollIntoView(daily, search: .down, limit: 6, timeout: 5), "展開後沒有種類開關")
-            XCTAssertTrue(app.element("hosts.status").exists || app.buttons["hosts.add"].exists, "展開種類不該離開首頁")
+            XCTAssertTrue(app.scrollIntoView(daily, search: .down, limit: 6, timeout: 5), "沒有種類開關")
             let queue = app.switches["hosts.push.\(host).kind.queue_paused"]
             XCTAssertFalse(queue.isEnabled, "SSH 主機不該能開只給 HTTPS 的種類")
         }
 
-        step("測試通知:結果在首頁的列上") {
+        step("測試通知:結果在子頁的列上") {
             let test = app.buttons["hosts.push.\(host).test"].firstMatch
             XCTAssertTrue(app.scrollIntoView(test, search: .down, limit: 6, timeout: 5), "開啟後沒有「傳送測試通知」")
             test.tap()
@@ -82,9 +83,11 @@ final class HostMenuUITests: XCTestCase {
             XCTAssertFalse(app.alerts.firstMatch.exists, "測試通知結果不該彈 alert")
         }
 
-        step("Agent:關掉 Codex") {
+        step("Agent:設定 › 主機 › Agent › Codex 四層推入,關掉 Codex") {
+            app.goBackOnePage()
+            app.openHostAgent("codex")
             let codex = app.switches["hosts.agents.codex"]
-            XCTAssertTrue(app.scrollIntoView(codex, search: .down, limit: 12, timeout: 5), "首頁沒有 Codex 開關")
+            XCTAssertTrue(codex.waitUntilExists(timeout: 5), "Agent 詳細頁沒有 Codex 開關")
             XCTAssertTrue(codex.setSwitch(to: "0"), "Codex 開關沒有關掉")
         }
     }
@@ -95,9 +98,12 @@ final class HostMenuUITests: XCTestCase {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost], contentSize: Self.xxxl)
         app.openHostDetail()
 
-        step("名稱在首頁改") {
+        step("名稱在子頁改,按 return 儲存並返回") {
+            let nameRow = app.element("hosts.nameRow")
+            XCTAssertTrue(app.scrollIntoView(nameRow, search: .down, limit: 12, timeout: 5), "主機頁沒有名稱列")
+            nameRow.tap()
             let name = app.textFields["hosts.name"]
-            XCTAssertTrue(app.scrollIntoView(name, search: .down, limit: 12, timeout: 5), "首頁沒有名稱欄")
+            XCTAssertTrue(name.waitUntilExists(timeout: 5), "沒有開出名稱編輯頁")
             XCTAssertEqual(name.value as? String, "Studio Mac")
             XCTAssertTrue(app.focusTextField(name), "名稱欄沒有取得焦點")
             name.typeEnglish(String(repeating: XCUIKeyboardKey.delete.rawValue, count: ((name.value as? String) ?? "").count))
@@ -106,15 +112,24 @@ final class HostMenuUITests: XCTestCase {
             XCTAssertTrue(app.navigationBars["Office Mac"].waitUntilExists(timeout: 10), "詳細頁的標題沒有換成新名稱")
         }
 
-        step("進階展開:圖示在裡面") {
-            let advanced = app.element("hosts.advanced")
-            XCTAssertTrue(app.scrollIntoView(advanced, search: .down, limit: 8, timeout: 5), "首頁沒有進階")
-            XCTAssertFalse(app.buttons["hostEditor.icon.board"].exists, "進階沒展開就看得到圖示")
-            advanced.tap()
+        step("外觀子頁:圖示在裡面") {
+            let appearance = app.element("hosts.appearance")
+            XCTAssertTrue(app.scrollIntoView(appearance, search: .down, limit: 8, timeout: 5), "主機頁沒有外觀")
+            XCTAssertFalse(app.buttons["hostEditor.icon.board"].exists, "主機頁不該直接看到圖示")
+            appearance.tap()
             let board = app.buttons["hostEditor.icon.board"]
             XCTAssertTrue(app.scrollIntoView(board, search: .down, limit: 8, timeout: 5), "進階展開後沒有圖示")
             board.tap()
             XCTAssertTrue(board.isSelected, "點圖示後沒有選中")
+            app.goBackOnePage()
+        }
+
+        step("進階子頁:Codex 啟動器與還原筆記") {
+            let advanced = app.element("hosts.advanced")
+            XCTAssertTrue(app.scrollIntoView(advanced, search: .down, limit: 8, timeout: 5), "主機頁沒有進階")
+            advanced.tap()
+            XCTAssertTrue(app.element("hosts.advanced.page").waitUntilExists(timeout: 5), "沒有開出進階頁")
+            app.goBackOnePage()
         }
 
         step("連線設定:第 2 階,沒有名稱與圖示,只有連線的東西") {
@@ -141,6 +156,7 @@ final class HostMenuUITests: XCTestCase {
             app.otherElements["PopoverDismissRegion"].firstMatch.tap()
             XCTAssertTrue(confirm.waitUntilGone(timeout: 5))
             XCTAssertTrue(remove.exists, "取消後主機還在")
+            XCTAssertLessThan(remove.frame.minX, app.frame.midX, "移除主機列要置左")
         }
     }
 
@@ -207,9 +223,11 @@ final class HostMenuUITests: XCTestCase {
         app.openHostDetail()
 
         step("通知:需要登入帳號,沒有開關") {
+            app.openHostNotifications()
             let signIn = app.buttons["hosts.notifications.signIn"]
             XCTAssertTrue(app.scrollIntoView(signIn, search: .down, limit: 12, timeout: 5), "通知區沒有「需要登入帳號」的登入鈕")
             XCTAssertFalse(app.switches["hosts.notifications.toggle"].exists, "沒登入不該有通知開關")
+            app.goBackOnePage()
         }
 
         step("主機同步:需要登入帳號,沒有開關") {
@@ -236,6 +254,8 @@ final class HostMenuUITests: XCTestCase {
         XCTAssertTrue(app.scrollIntoView(sync, search: .down, limit: 14, timeout: 5), "已登入的主機首頁沒有主機同步開關")
         XCTAssertFalse(app.buttons["hosts.sync.signIn"].exists)
         XCTAssertFalse(app.buttons["hosts.notifications.signIn"].exists)
+        app.openHostNotifications()
+        XCTAssertFalse(app.buttons["hosts.notifications.signIn"].exists, "已登入的通知子頁不該有登入提示")
     }
 }
 

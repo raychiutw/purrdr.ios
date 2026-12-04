@@ -167,10 +167,10 @@ final class HostsUITests: XCTestCase {
         }
 
         // 首頁「進階」展開後的圖示欄位：11 種加「無」;改了立刻存起來(不必重新測試連線),收起再展開仍是選的那個。
-        step("首頁改圖示") {
-            let advanced = app.element("hosts.advanced")
-            XCTAssertTrue(app.scrollIntoView(advanced, search: .down, limit: 10, timeout: 5), "首頁沒有進階")
-            advanced.tap()
+        step("外觀頁改圖示") {
+            let appearance = app.element("hosts.appearance")
+            XCTAssertTrue(app.scrollIntoView(appearance, search: .down, limit: 10, timeout: 5), "主機頁沒有外觀")
+            appearance.tap()
             let desktop = app.buttons["hostEditor.icon.desktop"]
             XCTAssertTrue(app.scrollIntoView(desktop, search: .down, limit: 8, timeout: 5))
             XCTAssertTrue(desktop.isSelected, "沒選過圖示的主機是桌機")
@@ -182,12 +182,16 @@ final class HostsUITests: XCTestCase {
             board.tap()
             XCTAssertTrue(board.isSelected)
             XCTAssertFalse(desktop.isSelected)
+            app.goBackOnePage()
         }
 
         // 名稱直接在首頁改,不必重新測試連線;頂列的主機選單換成新名稱。
-        step("首頁改名") {
+        step("名稱子頁改名") {
+            let nameRow = app.element("hosts.nameRow")
+            XCTAssertTrue(app.scrollIntoView(nameRow, search: .up, limit: 10, timeout: 5), "主機頁沒有名稱列")
+            nameRow.tap()
             let name = app.textFields["hosts.name"]
-            XCTAssertTrue(app.scrollIntoView(name, search: .up, limit: 10, timeout: 5), "首頁沒有名稱欄")
+            XCTAssertTrue(name.waitUntilExists(timeout: 5), "沒有開出名稱編輯頁")
             XCTAssertTrue(app.focusTextField(name), "名稱欄沒有取得焦點")
             name.typeEnglish(String(repeating: XCUIKeyboardKey.delete.rawValue, count: ((name.value as? String) ?? "").count))
             name.typeEnglish("Office Mac")

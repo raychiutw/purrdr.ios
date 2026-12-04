@@ -239,6 +239,53 @@ struct SettingsTab: View {
                     entry.reset()
                     flow.closeEntry()
                 }
+            case .notifications(let selection):
+                HostNotificationsPage(
+                    hosts: hosts, host: selection, member: member, openAccount: { flow.requestSignIn() },
+                    pair: { flow.path.append(.pairGuide($0)) })
+                    .navigationTitle("Notifications")
+            case .agents(let selection):
+                if let model = statusCache.agentSettings(for: selection, hosts: hosts) {
+                    HostAgentsPage(host: selection, model: model, integration: hosts.member(for: selection).agentIntegrationModel())
+                        .navigationTitle("Agent")
+                }
+            case .agent(let selection, let agent):
+                if let model = statusCache.agentSettings(for: selection, hosts: hosts) {
+                    HostAgentDetailPage(
+                        agent: agent, model: model, integration: hosts.member(for: selection).agentIntegrationModel(),
+                        claudeHooks: route.hostID.flatMap { statusCache.models(for: $0, hosts: hosts)?.claudeHooks },
+                        isReadOnly: hosts.overview(for: selection)?.status == .readOnly)
+                        .navigationTitle(Text(verbatim: model.row(for: agent)?.name ?? agent.canonicalName))
+                }
+            case .hostService(let id):
+                if let models = statusCache.models(for: id, hosts: hosts) {
+                    HostServicePage(hosts: hosts, hostID: id, models: models)
+                        .navigationTitle("Host Service")
+                }
+            case .pairedDevices(let id):
+                if let devices = statusCache.models(for: id, hosts: hosts)?.pairedDevices {
+                    PairedDevicesPage(model: devices)
+                        .navigationTitle("Paired Devices")
+                }
+            case .hostName(let id):
+                if let overview = hosts.overview(for: .host(id)) {
+                    HostNamePage(hosts: hosts, hostID: id, name: overview.name) { flow.path.removeLast() }
+                        .navigationTitle("Name")
+                }
+            case .appearance(let id):
+                if let overview = hosts.overview(for: .host(id)) {
+                    let settings = hosts.member(for: .host(id)).settings()
+                    HostAppearancePage(
+                        hosts: hosts, hostID: id, settings: settings,
+                        canChangeHostSettings: HostHomeLayout.showsAdvanced(overview, settings: settings),
+                        isReadOnly: overview.status == .readOnly)
+                        .navigationTitle("Appearance")
+                }
+            case .advanced(let id):
+                if let overview = hosts.overview(for: .host(id)) {
+                    HostAdvancedPage(settings: hosts.member(for: .host(id)).settings(), isReadOnly: overview.status == .readOnly)
+                        .navigationTitle("Advanced")
+                }
             case .importFailed:
                 ContentUnavailableView(
                     "Can’t Add This Host", systemImage: "qrcode",
@@ -453,10 +500,22 @@ private struct LoginShellTool: View {
     }
 }
 
-/// 每台主機一份的主機服務與已配對裝置 model(詳細頁的主機服務區共用同一份,下拉重新整理才讀得到同樣的資料)。
+/// 每台主機一份的主機服務與已配對裝置 model(詳細頁的主機服務區共用同一份,下拉重新整理才讀得到同樣的資料),
+/// 以及 Agent 設定 model(主機頁、Agent 列表與 Agent 詳細頁共用同一份,開關改了各頁同步)。
 @MainActor
 final class HostStatusCache {
     private var cache: [UUID: HostStatusModels] = [:]
+    private var agentSettingsCache: [UUID: HostAgentSettingsModel] = [:]
+
+    /// 已存主機才有(範例主機沒有 Agent 設定)。
+    func agentSettings(for selection: HostSelection, hosts: HostsModel) -> HostAgentSettingsModel? {
+        guard case .host(let id) = selection else { return nil }
+        if let existing = agentSettingsCache[id] { return existing }
+        guard let model = hosts.member(for: selection).agentSettings() else { return nil }
+        agentSettingsCache[id] = model
+        return model
+    }
+
     /// 已配對 HTTPS 主機才有。
     func models(for id: UUID, hosts: HostsModel) -> HostStatusModels? {
         if let existing = cache[id] { return existing }

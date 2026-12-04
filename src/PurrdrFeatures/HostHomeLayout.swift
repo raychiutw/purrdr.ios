@@ -76,4 +76,9 @@ enum HostHomeLayout {
         case .connecting, .online, .readOnly: overview.hasHostSettings
         }
     }
+
+    /// 進階頁(Codex 啟動器、還原筆記):要連得上、主機有主機設定,而且有東西可改。
+    static func showsAdvanced(_ overview: HostOverview, settings: HostSettings?) -> Bool {
+        showsAgents(overview) && settings != nil
+    }
 }
