@@ -24,7 +24,7 @@ final class CrashNoticeUITests: XCTestCase {
         XCTAssertTrue(banner.waitUntilGone(timeout: 5), "關閉後提示還在")
 
         // 設定的「診斷記錄」在有閃退記錄時可分享(開出系統分享,不是「還沒有記錄」)。
-        app.openSettingsSheet()
+        app.openSettingsPage("support")
         let share = app.buttons["settings.hitchLog.share"]
         app.scrollIntoView(share, search: .down)
         XCTAssertTrue(share.waitUntilExists(timeout: 5))

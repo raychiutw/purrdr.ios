@@ -264,10 +264,10 @@ final class DailySmokeUITests: XCTestCase {
         step("四個 tab 是聊天、檔案、流量、設定,沒有主機 tab;帳號頁在設定 tab 裡,返回回到設定根頁(#852)") {
             XCTAssertTrue(app.tabBars.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Settings")).firstMatch.exists, "沒有設定 tab")
             XCTAssertFalse(app.tabBars.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Hosts")).firstMatch.exists, "不該再有主機 tab")
-            app.openSettingsSheet()
+            app.openSettingsPage("chatAndInput")
             let used = app.buttons["Used"].firstMatch
-            XCTAssertTrue(app.scrollIntoView(used, search: .down) || used.exists, "帳號與設定沒有用量顯示的「已用」(#389)")
-            app.closeAccountSheet()
+            XCTAssertTrue(app.scrollIntoView(used, search: .down) || used.exists, "聊天與輸入沒有用量顯示的「已用」(#389)")
+            app.openSettingsTab()
             XCTAssertTrue(app.buttons["settings.accountCard"].firstMatch.exists, "返回後沒有回到設定根頁")
         }
         step("新增聊天") {
@@ -591,14 +591,14 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.element("hosts.noHost").exists, "沒有已存主機時主機 tab 不該自動出現範例主機")
         }
         step("帳號與設定的 Demo 模式開關:開啟要確認,Demo 中保持開啟,關閉要確認") {
-            app.openSettingsSheet()
+            app.openSettingsPage("demoMode")
             let toggle = app.switches["settings.demoMode"]
-            XCTAssertTrue(toggle.waitUntilExists(timeout: 5), "帳號與設定沒有 Demo 模式開關")
+            XCTAssertTrue(toggle.waitUntilExists(timeout: 5), "Demo 模式頁沒有開關")
             toggle.expectValue("0")
             toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()  // 點開關本體(列的右側)
             app.alerts.buttons["settings.demoMode.start"].firstMatch.tapWhenReady()
             XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "開啟後沒有範例對話")
-            app.openSettingsSheet()
+            app.openSettingsPage("demoMode")
             let on = app.switches["settings.demoMode"]
             XCTAssertTrue(on.waitUntilExists(timeout: 5))
             on.expectValue("1")

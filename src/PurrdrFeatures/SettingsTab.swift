@@ -3,15 +3,16 @@ import PurrdrCore
 import PurrdrHTTPS
 import SwiftUI
 
-/// 設定 tab(#851、#852、ADR-0025):根頁依序是帳號卡、主機清單(每台一列,含狀態)與「所有主機用量」;一般設定在後續票加入。
+/// 設定 tab(#851、#852、#853、ADR-0025):根頁依序是帳號卡、主機清單(每台一列,含狀態)、「所有主機用量」、一般設定(通知、外觀、聊天與輸入、App 鎖、Demo 模式)與支援、關於。
 ///
 /// 頂列只有大標題「設定」與右上「＋」(新增主機),沒有電腦圖示選單與頭像。點帳號卡推入帳號頁、點主機推入它的詳細頁(第 2 層,標題是主機名稱);
 /// 在設定瀏覽主機不改選取中主機與目前主機。新增主機引導、帳號頁與子頁在同一個 `NavigationStack` 內 push,不疊 sheet。
 struct SettingsTab: View {
     let hosts: HostsModel
     let member: MemberModel
-    /// 主機同步要有 Purrdr Plus(#742):主機詳細頁的主機同步列用它判斷;Plus 關閉的版本是 `nil`。
+    /// Purrdr Plus 關閉的版本是 `nil`(沒有 Plus 頁與主機同步)。
     let plus: SubscriptionModel?
+    /// 主機同步在帳號頁(#853);Plus 關閉的版本是 `nil`。
     let hostSync: HostSyncModel?
     /// 等著匯入的主機分享連結(深層連結帶進來的);開啟後清掉。
     @Binding var importURL: URL?
@@ -25,8 +26,8 @@ struct SettingsTab: View {
     @Binding var openHostID: UUID?
     /// 要直接開帳號頁(點了每日上限通知);開啟後清掉。
     @Binding var openAccountPage: Bool
-    /// 帳號頁裡的 App 設定(外觀、App 鎖、Demo 模式…;一般設定拆分前仍在帳號頁,#853)。
-    let accountSettings: AccountSettings
+    /// 一般設定各頁、支援與關於用的 App 設定內容(#853)。
+    let settings: GeneralSettings
 
     @State private var flow = SettingsFlow()
     /// 沒登入流程(選擇、登入、加入)的狀態;離開帳號頁就重設。
@@ -41,7 +42,7 @@ struct SettingsTab: View {
 
     var body: some View {
         NavigationStack(path: $flow.path) {
-            content
+            SettingsRootView(hosts: hosts, member: member, hasPlus: hasPlus, flow: flow, actionError: actionError, settings: settings)
                 // 共用頂列(#500、#616):大標題「設定」,右上只有「＋」(新增主機);沒有電腦圖示選單與頭像。
                 .topBarPage(topBarContent)
                 .navigationDestination(for: SettingsRoute.self) { destination($0) }
@@ -103,7 +104,7 @@ struct SettingsTab: View {
     private var accountPage: some View {
         MemberContent(
             model: member, plus: plus, pushes: hosts.hostPushes, pushDevices: hosts.pushDevices, hosts: hosts,
-            settings: accountSettings, isPlusOpen: flow.path.last == .plus, openPlus: { flow.path.append(.plus) }, entry: $entry)
+            hostSync: hostSync, isPlusOpen: flow.path.last == .plus, openPlus: { flow.path.append(.plus) }, entry: $entry)
             .appPageContentWidth()
             // 通知區塊依主機服務版本判斷 HTTPS 主機能不能開。
             .task { await hosts.checkHostServiceVersions() }
@@ -115,24 +116,6 @@ struct SettingsTab: View {
             plus: AnyView(TopBarPlusButton(title: "Add Host", identifier: "hosts.add") { flow.path.append(.addHost) }))
     }
 
-    @ViewBuilder
-    private var content: some View {
-        if hosts.settingsHostSelections.isEmpty {
-            ContentUnavailableView {
-                Label("No Hosts", systemImage: "desktopcomputer")
-            } description: {
-                Text("Add a host to see its status, usage, and settings here.")
-            } actions: {
-                Button("Add Host") { flow.path.append(.addHost) }
-                    .primaryInlineButton()
-                    .accessibilityIdentifier("settings.addHost")
-            }
-            .accessibilityIdentifier("hosts.noHost")
-        } else {
-            SettingsRootView(hosts: hosts, member: member, hasPlus: hasPlus, flow: flow, actionError: actionError)
-        }
-    }
-
     // MARK: - 主機詳細頁
 
     @ViewBuilder
@@ -140,7 +123,7 @@ struct SettingsTab: View {
         if let overview = hosts.overview(for: selection) {
             HostOverviewView(
                 hosts: hosts, overview: overview, statusCache: statusCache, actionError: actionError,
-                member: member, plus: plus, hostSync: hostSync,
+                member: member,
                 flow: flow, confirmRemoval: confirmDeletion,
                 openAccount: { flow.requestSignIn() },
                 openRoute: { flow.path.append($0) })
@@ -286,6 +269,24 @@ struct SettingsTab: View {
                     HostAdvancedPage(settings: hosts.member(for: .host(id)).settings(), isReadOnly: overview.status == .readOnly)
                         .navigationTitle("Advanced")
                 }
+            case .generalNotifications:
+                GeneralNotificationsPage(hosts: hosts, member: member, flow: flow)
+            case .generalAppearance:
+                AppearanceSettingsPage(model: settings.model)
+            case .chatAndInput:
+                ChatAndInputSettingsPage(model: settings.model)
+            case .appLock:
+                if let appLock = settings.appLock {
+                    AppLockSettingsPage(lock: appLock)
+                }
+            case .demoMode:
+                if let demo = settings.demo {
+                    DemoModeSettingsPage(demo: demo)
+                }
+            case .support:
+                SupportSettingsPage(model: settings.model, openWelcome: settings.openWelcome)
+            case .about:
+                AboutSettingsPage(model: settings.model)
             case .importFailed:
                 ContentUnavailableView(
                     "Can’t Add This Host", systemImage: "qrcode",
@@ -359,8 +360,13 @@ private struct SettingsRootView: View {
     let hasPlus: Bool
     let flow: SettingsFlow
     let actionError: DisplayedError?
+    let settings: GeneralSettings
 
     @Environment(\.usageSections) private var usage
+
+    private var generalCategories: [GeneralSettingsCategory] {
+        GeneralSettingsCategory.categories(hasAppLock: settings.appLock != nil, hasDemo: settings.demo != nil)
+    }
 
     var body: some View {
         List {
@@ -369,6 +375,9 @@ private struct SettingsRootView: View {
                     AccountCardRow(member: member, hasPlus: hasPlus)
                 }
                 Section {
+                    if hosts.settingsHostSelections.isEmpty {
+                        noHostsState
+                    }
                     ForEach(hosts.settingsHostSelections, id: \.self) { selection in
                         if let overview = hosts.overview(for: selection) {
                             NavigationLink(value: SettingsRoute.host(selection)) {
@@ -394,6 +403,27 @@ private struct SettingsRootView: View {
                         .accessibilityIdentifier("hosts.allUsage")
                     }
                 }
+                Section {
+                    ForEach(generalCategories, id: \.self) { category in
+                        NavigationLink(value: category.route) {
+                            GeneralCategoryLabel(category: category)
+                        }
+                        .accessibilityIdentifier(category.identifier)
+                    }
+                } header: {
+                    Text("General")
+                        .foregroundStyle(.secondaryText)
+                }
+                Section {
+                    NavigationLink(value: SettingsRoute.support) {
+                        Label("Support", systemImage: "questionmark.circle")
+                    }
+                    .accessibilityIdentifier("settings.nav.support")
+                    NavigationLink(value: SettingsRoute.about) {
+                        Label("About", systemImage: "info.circle")
+                    }
+                    .accessibilityIdentifier("settings.nav.about")
+                }
                 if let message = actionError ?? hosts.loadError {
                     Section {
                         ErrorLabel(message.text, area: "Settings", error: message.descriptor)
@@ -406,6 +436,36 @@ private struct SettingsRootView: View {
         }
         .appGroupedList()
         .accessibilityIdentifier("settings.root")
+    }
+
+    /// 沒有主機時主機區的空狀態:說明與一顆「新增主機」主要按鈕。
+    private var noHostsState: some View {
+        ContentUnavailableView {
+            Label("No Hosts", systemImage: "desktopcomputer")
+        } description: {
+            Text("Add a host to see its status, usage, and settings here.")
+        } actions: {
+            Button("Add Host") { flow.path.append(.addHost) }
+                .primaryInlineButton()
+                .accessibilityIdentifier("settings.addHost")
+        }
+        .accessibilityIdentifier("hosts.noHost")
+        .listRowBackground(Color.clear)
+    }
+}
+
+/// 一般設定的一列:圖示加分類名稱。
+private struct GeneralCategoryLabel: View {
+    let category: GeneralSettingsCategory
+
+    var body: some View {
+        switch category {
+        case .notifications: Label("Notifications", systemImage: category.systemImage)
+        case .appearance: Label("Appearance", systemImage: category.systemImage)
+        case .chatAndInput: Label("Chat and Input", systemImage: category.systemImage)
+        case .appLock: Label("App Lock", systemImage: category.systemImage)
+        case .demoMode: Label("Demo Mode", systemImage: category.systemImage)
+        }
     }
 }
 

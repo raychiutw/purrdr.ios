@@ -13,7 +13,8 @@ public struct MemberContent: View {
     let pushes: [HostPush]
     let pushDevices: PushDevicesModel?
     let hosts: HostsModel?
-    let settings: AccountSettings?
+    /// 主機同步(帳號功能,#853):帳號頁的一區;Plus 關閉的版本是 `nil`。
+    let hostSync: HostSyncModel?
     /// Purrdr Plus 頁開著:提示由那一頁自己顯示,帳號頁不重複。
     let isPlusOpen: Bool
     let openPlus: () -> Void
@@ -21,10 +22,10 @@ public struct MemberContent: View {
 
     init(
         model: MemberModel, plus: SubscriptionModel? = nil, pushes: [HostPush] = [], pushDevices: PushDevicesModel? = nil,
-        hosts: HostsModel? = nil, settings: AccountSettings? = nil, isPlusOpen: Bool = false, openPlus: @escaping () -> Void = {},
+        hosts: HostsModel? = nil, hostSync: HostSyncModel? = nil, isPlusOpen: Bool = false, openPlus: @escaping () -> Void = {},
         entry: Binding<AccountEntryFlow>
     ) {
-        self.settings = settings
+        self.hostSync = hostSync
         self.model = model
         self.plus = plus
         self.pushes = pushes
@@ -59,11 +60,11 @@ public struct MemberContent: View {
     private var content: some View {
         if entry.shownScreen(phase: model.phase, hasPlus: plus != nil) != nil {
             // 沒登入先選「登入」或「加入會員」(#408);登入、加入與加入的各步驟都是推入的頁(#623)。
-            ChoosePage(settings: settings, value: { SettingsRoute.accountEntry($0) })
+            ChoosePage(value: { SettingsRoute.accountEntry($0) })
         } else if model.phase == .unknown {
             if model.isWorking {
                 // 後台還沒回應、沒有上次的會員資料:帳號頁骨架(#496)。
-                AccountSkeletonView(settings: settings)
+                AccountSkeletonView()
             } else {
                 // 連不上後台:說明加上設定區(設定不被後台狀態擋住)。
                 List {
@@ -77,13 +78,12 @@ public struct MemberContent: View {
                         }
                         .listRowBackground(Color.clear)
                     }
-                    if let settings { SettingsSections(settings) }
                 }
                 .appGroupedList()
             }
         } else {
             AccountView(
-                model: model, plus: plus, pushes: pushes, pushDevices: pushDevices, hosts: hosts, settings: settings,
+                model: model, plus: plus, pushes: pushes, pushDevices: pushDevices, hosts: hosts, hostSync: hostSync,
                 isPlusOpen: isPlusOpen, openPlus: openPlus)
         }
     }
@@ -104,7 +104,7 @@ struct SignInSheet: View {
         AccountEntryStack(
             model: model, entry: $entry, plus: nil, onClose: { dismiss() }
         ) {
-            ChoosePage(settings: nil, value: { $0 })
+            ChoosePage(value: { $0 })
                 .navigationTitle("Account")
                 #if os(iOS)
                 .navigationBarTitleDisplayMode(.inline)
@@ -249,7 +249,7 @@ struct AccountView: View {
     let pushes: [HostPush]
     let pushDevices: PushDevicesModel?
     let hosts: HostsModel?
-    let settings: AccountSettings?
+    let hostSync: HostSyncModel?
     let isPlusOpen: Bool
     let openPlus: () -> Void
     @State private var confirmingDeletion = false
@@ -322,7 +322,9 @@ struct AccountView: View {
                 }
             }
 
-            if let settings { SettingsSections(settings) }
+            if signedInMember != nil, let plus, let hostSync {
+                hostSyncSection(plus: plus, hostSync: hostSync)
+            }
 
             if let member = signedInMember {
                 Section {
@@ -425,6 +427,26 @@ struct AccountView: View {
         Binding(
             get: { (plus?.notice.map { !$0.isInformational } ?? false) && !isPlusOpen },
             set: { if !$0 { plus?.notice = nil } })
+    }
+
+    /// 主機同步(#853,從每台主機頁搬來):開關與狀態;沒有 Purrdr Plus 時說明並推入 Plus 頁。
+    private func hostSyncSection(plus: SubscriptionModel, hostSync: HostSyncModel) -> some View {
+        Section {
+            if AccountState(authentication: .signedIn, plus: plus.plusStatus).hasPlus {
+                HostSyncRows(model: hostSync)
+            } else {
+                NavigationLink(value: SettingsRoute.plus) {
+                    HostRowLabel(title: "Sync Hosts", subtitle: "Needs Purrdr Plus")
+                }
+                .accessibilityIdentifier("account.hostSync.plus")
+            }
+        } header: {
+            Text("Host Sync")
+                .foregroundStyle(.secondaryText)
+        } footer: {
+            Text(HostSyncRows.footer)
+                .foregroundStyle(.secondaryText)
+        }
     }
 
     private func plusSection(plus: SubscriptionModel) -> some View {

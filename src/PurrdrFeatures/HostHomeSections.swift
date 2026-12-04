@@ -3,7 +3,7 @@ import PurrdrCore
 import SwiftUI
 
 /// 主機首頁(#742,方案 B「攤平首頁」)各區塊的畫面。區塊順序與出現與否由 `HostHomeLayout` 決定,
-/// 這裡只畫一個區塊;常用的開關(通知、Agent、主機同步)直接在首頁,低頻的收進系統的展開列(DisclosureGroup)。
+/// 這裡只畫一個區塊;常用的開關(通知、Agent)直接在首頁,低頻的收進系統的展開列(DisclosureGroup)。
 
 // MARK: - 需要登入帳號
 
@@ -209,49 +209,6 @@ extension HostOverview {
         case .openSSH: String(localized: "SSH")
         case .https: String(localized: "HTTPS")
         case nil: ""
-        }
-    }
-}
-
-// MARK: - 主機同步
-
-/// 主機同步區(帳號功能,#30、#742):開關在首頁;沒登入帳號時顯示「需要登入帳號」,沒有 Purrdr Plus 時說明並開付費牆。
-/// 說明同步什麼、不同步什麼的文字是 `HostSyncRows.footer`。
-struct HostSyncHomeSection: View {
-    let model: HostSyncModel
-    let plus: SubscriptionModel
-    let member: MemberModel
-    let hasPlus: Bool
-    let openAccount: () -> Void
-
-    private var needsSignIn: Bool { HostAccountRequirement.needsSignIn(.hostSync, phase: member.phase) }
-
-    var body: some View {
-        Section {
-            if needsSignIn {
-                HostSignInPrompt(
-                    title: "Sign-In Required", message: "Sign in to your account to sync your hosts to your other devices.",
-                    identifier: "hosts.sync.signIn", signIn: openAccount)
-            } else if hasPlus {
-                HostSyncRows(model: model, plus: plus, member: member)
-            } else {
-                NavigationLink {
-                    PlusView(model: plus, member: member)
-                } label: {
-                    HostRowLabel(title: "Sync Hosts", subtitle: "Needs Purrdr Plus")
-                }
-                .accessibilityIdentifier("hosts.sync.plus")
-            }
-        } header: {
-            Text("Host Sync")
-                .foregroundStyle(.secondaryText)
-        } footer: {
-            Text(HostSyncRows.footer)
-                .foregroundStyle(.secondaryText)
-        }
-        // 訂閱狀態要讀過才知道有沒有 Plus(帳號頁與付費牆開啟時才讀):已登入時先讀一次。
-        .task(id: needsSignIn) {
-            if !needsSignIn { await plus.refresh() }
         }
     }
 }

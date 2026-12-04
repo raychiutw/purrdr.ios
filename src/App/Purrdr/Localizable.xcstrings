@@ -2932,6 +2932,17 @@
         }
       }
     },
+    "Chat and Input" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "聊天與輸入"
+          }
+        }
+      }
+    },
     "Chat and terminal don’t need a member account or subscription." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12962,17 +12973,6 @@
         }
       }
     },
-    "Sign in to your account to sync your hosts to your other devices." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登入帳號後，才能把主機同步到你的其他裝置。"
-          }
-        }
-      }
-    },
     "Sign in with Apple" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13666,13 +13666,13 @@
         }
       }
     },
-    "Sync your hosts between your devices. Turn it on in the Hosts tab." : {
+    "Sync your hosts between your devices. Turn it on in Account." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在你的裝置之間同步主機。到「主機」分頁開啟。"
+            "value" : "在你的裝置之間同步主機。到「帳號」頁開啟。"
           }
         }
       }

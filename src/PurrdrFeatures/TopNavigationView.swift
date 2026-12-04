@@ -262,13 +262,13 @@ public struct TopNavigationView: View {
     private var tabs: some View {
         RootTabs(
             navigation: navigation, hosts: hosts, member: member, plus: plus, hostSync: hostSync, badge: badge,
-            accountSettings: accountSettings, endDemo: { endDemoMode() },
+            generalSettings: generalSettings, endDemo: { endDemoMode() },
             chats: chatsRoot.selectedHostTheme(hosts).tint(ProminentFillStyle()))
     }
 
-    /// 帳號頁裡的 App 設定(外觀、App 鎖、歡迎頁、Demo 模式)。
-    private var accountSettings: AccountSettings {
-        AccountSettings(
+    /// 設定 tab 一般設定各頁用的 App 設定內容(外觀、App 鎖、歡迎頁、Demo 模式)。
+    private var generalSettings: GeneralSettings {
+        GeneralSettings(
             model: settings, openWelcome: { navigation.showWelcome() }, appLock: appLock,
             demo: DemoModeActions(
                 hosts: hosts, start: { navigation.startDemoMode(hosts: hosts) },
@@ -285,7 +285,7 @@ private struct RootTabs<Chats: View>: View {
     let plus: SubscriptionModel?
     let hostSync: HostSyncModel?
     let badge: NeedsYouBadge
-    let accountSettings: AccountSettings
+    let generalSettings: GeneralSettings
     /// 結束 Demo 模式(確認後)。
     let endDemo: () -> Void
     let chats: Chats
@@ -315,7 +315,7 @@ private struct RootTabs<Chats: View>: View {
                     hosts: hosts, member: member, plus: plus, hostSync: hostSync, importURL: $navigation.pendingHostImport,
                     editHostID: $navigation.pendingHostEditor, addHost: $navigation.pendingAddHost, openAllUsage: $navigation.pendingAllUsage,
                     openHostID: $navigation.pendingSettingsHost, openAccountPage: $navigation.pendingAccount,
-                    accountSettings: accountSettings)
+                    settings: generalSettings)
                     .tint(ProminentFillStyle())
             }
         }

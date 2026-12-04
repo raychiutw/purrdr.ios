@@ -4,7 +4,7 @@ import PurrdrHTTPS
 import SwiftUI
 
 /// 設定 tab 的單台主機詳細頁(#392、#742、#851):一頁長 List,區塊由上到下依常用度
-/// (連線狀態、用量、主機通知、Agent、工具、主機服務、主機、主機同步、移除主機)。順序與出現與否由 `HostHomeLayout` 決定。
+/// (連線狀態、用量、主機通知、Agent、工具、主機服務、主機、移除主機)。順序與出現與否由 `HostHomeLayout` 決定。
 /// 主機服務、名稱、外觀、進階都是子頁(#855),沒有展開列。
 struct HostOverviewView: View {
     let hosts: HostsModel
@@ -12,9 +12,6 @@ struct HostOverviewView: View {
     let statusCache: HostStatusCache
     let actionError: DisplayedError?
     let member: MemberModel
-    /// Purrdr Plus 關閉的版本(#678)沒有訂閱模型,也就沒有主機同步。
-    let plus: SubscriptionModel?
-    let hostSync: HostSyncModel?
     /// 移除主機的確認狀態與動作;確認對話框掛在「Remove Host」按鈕上,讓它錨定在觸發的按鈕(#625)。
     let flow: SettingsFlow
     let confirmRemoval: (HostDeletionRequest) -> Void
@@ -32,12 +29,10 @@ struct HostOverviewView: View {
 
     private var isReadOnly: Bool { overview.status == .readOnly }
 
-    private var hasSync: Bool { hostSync != nil && plus != nil }
-
     var body: some View {
         List {
             Group {
-                ForEach(HostHomeLayout.sections(for: overview, hasSync: hasSync), id: \.self) { section in
+                ForEach(HostHomeLayout.sections(for: overview), id: \.self) { section in
                     sectionView(section)
                 }
                 if let message = actionError ?? hosts.loadError {
@@ -110,17 +105,9 @@ struct HostOverviewView: View {
                     overview: overview, hostID: hostID,
                     showsAdvanced: HostHomeLayout.showsAdvanced(overview, settings: hosts.member(for: .host(hostID)).settings()))
             }
-        case .sync:
-            if let hostSync, let plus {
-                HostSyncHomeSection(model: hostSync, plus: plus, member: member, hasPlus: hasPlus(plus), openAccount: openAccount)
-            }
         case .remove:
             if let hostID { removeSection(hostID) }
         }
-    }
-
-    private func hasPlus(_ plus: SubscriptionModel) -> Bool {
-        AccountState(authentication: member.phase.isSignedIn ? .signedIn : .signedOut, plus: plus.plusStatus).hasPlus
     }
 
     private var pushState: HostPush? { hosts.hostPushes.first { $0.host == overview.host } }
