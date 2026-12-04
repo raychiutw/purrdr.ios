@@ -27,6 +27,11 @@ struct SettingsRouteTests {
             "notifications": .notifications(.host(id)),
             "agents": .agents(.host(id)),
             "agent": .agent(.host(id), .codex),
+            "hostService": .hostService(id),
+            "pairedDevices": .pairedDevices(id),
+            "hostName": .hostName(id),
+            "appearance": .appearance(id),
+            "advanced": .advanced(id),
         ]
     }
 
@@ -77,6 +82,11 @@ struct SettingsRouteTests {
             (.addHost, "Add Host"),
             (.notifications(.host(Self.hostID)), "Notifications"),
             (.agents(.host(Self.hostID)), "Agent"),
+            (.hostService(Self.hostID), "Host Service"),
+            (.pairedDevices(Self.hostID), "Paired Devices"),
+            (.hostName(Self.hostID), "Name"),
+            (.appearance(Self.hostID), "Appearance"),
+            (.advanced(Self.hostID), "Advanced"),
         ]
         for (route, text) in expected {
             #expect(route.title == .text(text))
@@ -110,13 +120,21 @@ struct SettingsRouteTests {
         for route in [
             SettingsRoute.connectionSettings(Self.hostID), .share(Self.hostID), .loginShell(.host(Self.hostID)),
             .hostServiceUpdate(Self.hostID), .hostServiceInstall(Self.hostID), .pairGuide(Self.hostID),
-            .notifications(.host(Self.hostID)), .agents(.host(Self.hostID)),
+            .notifications(.host(Self.hostID)), .agents(.host(Self.hostID)), .hostService(Self.hostID),
+            .hostName(Self.hostID), .appearance(Self.hostID), .advanced(Self.hostID),
         ] {
             #expect(route.parent == host)
         }
         for route in [SettingsRoute.allUsage, .addHost, .importGuide(Self.importURL), .importFailed] {
             #expect(route.parent == nil)
         }
+    }
+
+    @Test("已配對裝置是主機服務底下的下一層清單頁")
+    func pairedDevicesIsChildOfHostService() {
+        let route = SettingsRoute.pairedDevices(Self.hostID)
+        #expect(route.parent == .hostService(Self.hostID))
+        #expect(route.hostID == Self.hostID)
     }
 
     @Test("只有登入 Shell 隱藏 tab bar")

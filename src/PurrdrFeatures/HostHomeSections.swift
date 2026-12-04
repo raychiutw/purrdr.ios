@@ -166,108 +166,37 @@ struct HostNotificationsSection: View {
 
 // MARK: - 主機(名稱、連線設定、外觀、進階)
 
-/// 主機區:名稱(直接在這裡改)、連線設定(第 2 階)、外觀與「進階」展開(圖示、Codex 啟動器、You Should Know 還原)。
-/// 會在主機上寫東西的項目(外觀、Codex 啟動器、還原)在唯讀裝置上停用並說明。
+/// 主機區(#855):四列都推入子頁——名稱(單欄位編輯頁)、連線設定、外觀(圖示、主題色)、進階(Codex 啟動器、還原筆記)。
+/// 會在主機上寫東西的項目在唯讀裝置的子頁停用並說明。
 struct HostIdentitySection: View {
-    let hosts: HostsModel
-    let hostID: UUID
     let overview: HostOverview
-    let settings: HostSettings?
-    let isReadOnly: Bool
-    let openConnectionSettings: () -> Void
-    @State private var name: String
-    @State private var nameProblem: String?
-    @State private var showsAdvanced = false
-    @FocusState private var nameFocused: Bool
-
-    init(
-        hosts: HostsModel, hostID: UUID, overview: HostOverview, settings: HostSettings?, isReadOnly: Bool,
-        openConnectionSettings: @escaping () -> Void
-    ) {
-        self.hosts = hosts
-        self.hostID = hostID
-        self.overview = overview
-        self.settings = settings
-        self.isReadOnly = isReadOnly
-        self.openConnectionSettings = openConnectionSettings
-        _name = State(initialValue: overview.name)
-    }
-
-    private var iconBinding: Binding<HostIcon> {
-        Binding(get: { hosts.icon(for: hostID) }, set: { hosts.setIcon($0, for: hostID) })
-    }
+    let hostID: UUID
+    /// 進階頁有東西可改:要連得上、主機有這些功能。
+    let showsAdvanced: Bool
 
     var body: some View {
         Section {
-            LabeledContent("Name") {
-                TextField("Name", text: $name, prompt: Text("Studio Mac"))
-                    .multilineTextAlignment(.leading)
-                    .inputFieldTint()
-                    .hostNameInput()
-                    .submitLabel(.done)
-                    .focused($nameFocused)
-                    .onSubmit(commitName)
-                    .accessibilityIdentifier("hosts.name")
+            NavigationLink(value: SettingsRoute.hostName(hostID)) {
+                HostRowLabel(title: "Name", detail: Text(verbatim: overview.name))
             }
-            if let nameProblem {
-                Text(verbatim: nameProblem)
-                    .font(.footnote)
-                    .foregroundStyle(.secondaryText)
-                    .accessibilityIdentifier("hosts.name.problem")
-            }
+            .accessibilityIdentifier("hosts.nameRow")
             NavigationLink(value: SettingsRoute.connectionSettings(hostID)) {
                 HostRowLabel(title: "Connection Settings", detail: Text(verbatim: overview.connectionMethodTitle))
             }
             .accessibilityIdentifier("hosts.connection")
-            if canChangeHostSettings, let theme = settings?.hostTheme {
-                HostThemeRows(model: theme, isReadOnly: isReadOnly)
+            NavigationLink(value: SettingsRoute.appearance(hostID)) {
+                HostRowLabel(title: "Appearance")
             }
-            DisclosureGroup(isExpanded: $showsAdvanced) {
-                HostIconGrid(selection: iconBinding)
-                if canChangeHostSettings {
-                    if let launcher = settings?.codexLauncher { CodexLauncherRows(model: launcher, isReadOnly: isReadOnly) }
-                    if let notes = settings?.youShouldKnow { YouShouldKnowRows(model: notes, isReadOnly: isReadOnly) }
-                    if isReadOnly {
-                        Text("Read-only devices can’t change this")
-                            .font(.footnote)
-                            .foregroundStyle(.secondaryText)
-                            .accessibilityIdentifier("hosts.readOnly")
-                    }
+            .accessibilityIdentifier("hosts.appearance")
+            if showsAdvanced {
+                NavigationLink(value: SettingsRoute.advanced(hostID)) {
+                    HostRowLabel(title: "Advanced")
                 }
-            } label: {
-                Text("Advanced")
-                    .accessibilityIdentifier("hosts.advanced")
+                .accessibilityIdentifier("hosts.advanced")
             }
         } header: {
             Text("Host")
                 .foregroundStyle(.secondaryText)
-        }
-        .onChange(of: nameFocused) { _, focused in
-            if !focused { commitName() }
-        }
-        .onChange(of: overview.name) { _, newName in
-            if !nameFocused { name = newName }
-        }
-    }
-
-    /// 這台主機有主機設定可改(主機主題、Codex 啟動器、You Should Know):要連得上、主機有這些功能。
-    private var canChangeHostSettings: Bool {
-        HostHomeLayout.showsAgents(overview) && settings != nil
-    }
-
-    private func commitName() {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed != overview.name else {
-            nameProblem = nil
-            return
-        }
-        do {
-            try hosts.rename(hostID, to: trimmed)
-            nameProblem = nil
-        } catch {
-            // 空白名稱:退回原本的名稱並說明。
-            name = overview.name
-            nameProblem = String(localized: "A host needs a name.")
         }
     }
 }
@@ -327,7 +256,7 @@ struct HostSyncHomeSection: View {
     }
 }
 
-private extension View {
+extension View {
     /// 主機名稱:首字不自動大寫(跟編輯器的欄位一致)。
     func hostNameInput() -> some View {
         #if os(iOS)
