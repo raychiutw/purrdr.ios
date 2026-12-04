@@ -167,7 +167,7 @@ enum SourceScanError: Error, CustomStringConvertible {
 enum SourceScan {
     /// 可掃描的 target 資料夾。
     enum Target {
-        case features, core, uiTests
+        case features, core, uiTests, app
 
         var folder: URL {
             let root = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -175,6 +175,7 @@ enum SourceScan {
             case .features: return root.appending(path: "src/PurrdrFeatures")
             case .core: return root.appending(path: "src/PurrdrCore")
             case .uiTests: return root.appending(path: "tests/PurrdrUITests")
+            case .app: return root.appending(path: "src/App")
             }
         }
     }
