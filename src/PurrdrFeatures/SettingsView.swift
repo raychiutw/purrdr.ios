@@ -51,7 +51,7 @@ struct HitchLogSection: View {
                 Task { await model.clearHitchLog() }
             }
             .destructiveListAction()
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .center)
             .accessibilityIdentifier("settings.hitchLog.clear")
         }
     }
