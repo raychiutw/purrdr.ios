@@ -19,7 +19,6 @@ struct ConversationMoreMenuPlanTests {
         input.todoTotal = 7
         input.hasBackgroundAgents = true
         input.runningBackgroundAgents = 1
-        input.canOpenTerminal = true
         input.canShowLayout = true
         input.gitSubtitle = "main · 3 files"
         return input
