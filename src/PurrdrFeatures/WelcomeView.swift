@@ -46,7 +46,7 @@ public struct WelcomeView: View {
 
                 Section {
                     Button("Add Host", action: addHost)
-                        .filledProminentButtonStyle()
+                        .primaryInlineButton()
                         .frame(maxWidth: .infinity)
                         .accessibilityIdentifier("welcome.addHost")
                     Button("Start Demo Mode", action: startDemo)

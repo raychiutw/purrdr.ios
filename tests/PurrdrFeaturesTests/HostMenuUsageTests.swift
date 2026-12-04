@@ -7,7 +7,7 @@ import Testing
 struct HostMenuUsageTests {
     /// 已移除的畫面型別:任何檔案都不該再宣告或引用。
     static let removedTypes = [
-        "HostPushSection", "HostNotificationsPage", "HostSettingsPage", "HostAgentSettingsPage", "HostPairedDevicesPage",
+        "HostPushSection", "HostSettingsPage", "HostAgentSettingsPage", "HostPairedDevicesPage",
         "AccountNotificationsView",
     ]
 
@@ -38,25 +38,27 @@ struct HostMenuUsageTests {
     @Test("帳號頁仍保留帳號層級的「通知裝置」")
     func accountKeepsNotificationDevices() throws {
         let member = try SourceScan.file("MemberView.swift")
-        #expect(member.contains("PushDevicesView("))
+        #expect(member.contains("NavigationLink(value: SettingsRoute.pushDevices)"))
         #expect(member.contains(#""member.pushDevices""#))
+        #expect(try SourceScan.file("SettingsTab.swift").contains("PushDevicesView("), "通知裝置頁由設定的目的地建立(#852)")
     }
 
-    @Test("主機首頁的通知與主機同步:沒登入時是「需要登入帳號」並開帳號頁")
+    @Test("主機首頁的通知:沒登入時是「需要登入帳號」並開帳號頁(主機同步已搬到帳號頁,#853)")
     func homeShowsSignInPrompt() throws {
         let sections = try SourceScan.file("HostHomeSections.swift")
         #expect(sections.contains("HostAccountRequirement.needsSignIn(.notifications"))
-        #expect(sections.contains("HostAccountRequirement.needsSignIn(.hostSync"))
+        #expect(!sections.contains("HostAccountRequirement.needsSignIn(.hostSync"))
+        #expect(!sections.contains("HostSyncHomeSection"))
         #expect(sections.contains(#""hosts.notifications.signIn""#))
-        #expect(sections.contains(#""hosts.sync.signIn""#))
+        #expect(!sections.contains(#""hosts.sync.signIn""#))
     }
 
-    @Test("主機首頁沒有往第 3 階推的連結:只推進 HostRoute 或單層的用量擷取頁")
+    @Test("主機首頁沒有往第 3 階推的連結:只推進 SettingsRoute 或單層的用量擷取頁")
     func homeHasNoDeepLinks() throws {
         let overview = try SourceScan.file("HostOverviewView.swift")
-        #expect(!overview.contains("HostRoute.notifications"))
-        #expect(!overview.contains("HostRoute.agents"))
-        #expect(!overview.contains("HostRoute.hostSettings"))
-        #expect(!overview.contains("HostRoute.pairedDevices"))
+        #expect(!overview.contains("SettingsRoute.notifications"))
+        #expect(!overview.contains("SettingsRoute.agents"))
+        #expect(!overview.contains("SettingsRoute.hostSettings"))
+        #expect(!overview.contains("SettingsRoute.pairedDevices"))
     }
 }

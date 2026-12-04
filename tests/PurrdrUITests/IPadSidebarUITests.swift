@@ -78,18 +78,18 @@ final class IPadSidebarUITests: XCTestCase {
         XCTAssertTrue(app.element("composer.text").waitUntilExists(timeout: 5), "返回後沒有回到原本的對話")
     }
 
-    /// Option-Command-, 開帳號與設定:寬視窗是 page sheet(不是全螢幕),關閉後對話欄的對話還在(#623)。
+    /// Option-Command-, 切到設定 tab(帳號頁在設定裡,不是 sheet,#852);切走聊天 tab 後,回聊天 tab 對話欄的對話還在。
     @MainActor
-    func testAppSettingsShortcutOpensPageSheetAndClosesBackToChat() {
+    func testAppSettingsShortcutOpensSettingsTabAndChatSurvives() {
         let app = launch()
         openChat(app)
 
         app.openAccountWithShortcut()
-        let sheet = app.element("account.signedOut")
-        XCTAssertLessThan(sheet.frame.width, app.windows.firstMatch.frame.width, "寬視窗的帳號與設定應是 page sheet、不是滿版")
+        XCTAssertTrue(app.element("account.signedOut").waitUntilExists(timeout: 10), "設定 tab 的帳號頁沒有開出")
         app.closeAccountSheet()
-        XCTAssertTrue(UITestWait.until(timeout: 5) { app.buttons["toolbar.account"].firstMatch.isHittable }, "關閉後底下頁面點不到")
-        XCTAssertTrue(app.element("composer.text").exists, "關閉帳號頁後對話不見了")
+        XCTAssertTrue(app.buttons["settings.accountCard"].firstMatch.isHittable, "返回後設定根頁的帳號卡點不到")
+        app.openTab(.chats)
+        XCTAssertTrue(app.element("composer.text").waitUntilExists(timeout: 10), "回到聊天 tab 後對話不見了")
     }
 
     /// slash 面板在寬視窗的輸入列:選 `/model` 送出後輸入框換成面板,X 取消後輸入框回來(#624)。

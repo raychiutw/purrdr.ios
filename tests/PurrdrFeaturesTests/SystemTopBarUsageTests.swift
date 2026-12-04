@@ -23,15 +23,15 @@ struct SystemTopBarUsageTests {
         }
         #expect(topBar.contains(".searchable("), "頂列搜尋要用系統 searchable")
         #expect(topBar.contains("ToolbarItemGroup"), "電腦圖示與＋要放同一個 ToolbarItemGroup 讓系統合成膠囊")
-        #expect(topBar.contains("ToolbarSpacer"), "頭像要用 ToolbarSpacer 與膠囊隔開")
+        #expect(!topBar.contains("ToolbarSpacer"), "頂列沒有頭像(帳號搬進設定 tab,#852),不需要 ToolbarSpacer")
     }
 
-    @Test("頂列按鈕一律系統單色:電腦圖示、＋、頭像都明確 .tint(.primary),不吃 tab 內容的主色 tint")
+    @Test("頂列按鈕一律系統單色:電腦圖示、＋都明確 .tint(.primary),不吃 tab 內容的主色 tint")
     func toolbarItemsAreMonochrome() throws {
         let topBar = try SourceScan.file("TopBarViews.swift")
         let toolbar = try #require(topBar.declaration("struct", "TopBarToolbar"))
         // 每個 tab 的內容都套了 .tint(ProminentFillStyle()),工具列項目不自己指定就會變成主色(0.52 TestFlight 截圖)。
-        #expect(toolbar.count(".tint(.primary)") >= 2, "電腦圖示＋「＋」的群組與頭像都要 .tint(.primary)")
+        #expect(toolbar.count(".tint(.primary)") >= 2, "電腦圖示與「＋」都要 .tint(.primary)")
     }
 
     @Test("標題樣式交給系統:不強制 .large(iPad 列表欄照 iPadOS 預設 inline)")
@@ -42,7 +42,7 @@ struct SystemTopBarUsageTests {
     }
 }
 
-/// 選主機全 app 只有一種長相:頂列右上電腦圖示選單(#616、spec #612)。主機 tab 不再有頁面內的主機清單。
+/// 選主機全 app 只有一種長相:頂列右上電腦圖示選單(#616、spec #612)。設定 tab 例外:根頁就是主機清單(#851)。
 @Suite("選主機只有電腦圖示選單")
 struct HostPickerSingleStyleTests {
     @Test("主機頁內沒有主機清單(hostListSection、hosts.host.<名稱> 列)")
@@ -52,12 +52,14 @@ struct HostPickerSingleStyleTests {
         #expect(!overview.contains(#""hosts.host.*""#), "主機頁內不放主機清單列")
     }
 
-    @Test("主機 tab 的頂列有電腦圖示選單,並且處理需要重新確認的主機")
-    func hostsTabUsesHostMenu() throws {
-        let hosts = try SourceScan.file("HostsTab.swift")
-        #expect(hosts.contains("hostMenu:"), "主機 tab 的頂列要給電腦圖示選單")
-        #expect(hosts.contains("HostSelectionMenu("), "主機 tab 與檔案 tab 共用同一個選單")
-        #expect(hosts.contains("*reconfirm*"), "需要重新確認的主機點了進編輯頁(#572)")
+    @Test("設定 tab 的頂列只有「＋」:沒有電腦圖示選單,也不改選取中主機")
+    func settingsTabHasOnlyPlus() throws {
+        let settings = try SourceScan.file("SettingsTab.swift")
+        #expect(!settings.contains("hostMenu:"), "設定 tab 沒有電腦圖示選單")
+        #expect(!settings.contains("HostSelectionMenu("))
+        #expect(!settings.contains("selectedHostPicker"))
+        #expect(!settings.contains("hosts.select("), "在設定瀏覽主機不改選取中主機")
+        #expect(settings.contains("TopBarPlusButton("))
     }
 }
 

@@ -53,11 +53,9 @@ struct TabUnavailableView: View {
     }
 }
 
-/// 檔案 tab:選取中主機的檔案瀏覽。共用頂列(#500):電腦圖示選看哪台主機(只改選取中主機,不列所有主機)、「＋」上傳、頭像。
+/// 檔案 tab:選取中主機的檔案瀏覽。共用頂列(#500):電腦圖示選看哪台主機(只改選取中主機,不列所有主機)、「＋」上傳。
 struct FilesTab: View {
     let hosts: HostsModel
-    let member: MemberModel
-    let openAccount: () -> Void
     let addHost: () -> Void
 
     /// 資料夾的導覽路徑(#620):第一層是家目錄,每往下一層資料夾推一個 `FolderRoute`。
@@ -66,7 +64,7 @@ struct FilesTab: View {
     @FocusState private var unavailableSearchFocused: Bool
 
     private var actions: TabTopBarActions {
-        TabTopBarActions(addHost: addHost, account: AnyView(TopBarAccountButton(member: member, action: openAccount)))
+        TabTopBarActions(addHost: addHost)
     }
 
     var body: some View {
@@ -96,22 +94,17 @@ struct FilesTab: View {
             hostMenu: picker.map { AnyView(HostSelectionMenu(model: $0, addHost: addHost)) },
             hostIdentifier: "files.host",
             plus: AnyView(TopBarPlusButton(title: "Upload File", identifier: "files.upload") {}.disabled(true)),
-            account: actions.account,
             search: TopBarContent.Search(text: $unavailableQuery, focus: $unavailableSearchFocused, identifier: "files.search"))
     }
 }
 
-/// 流量 tab:原「數據用量」頁(#354)的新位置。大標題「流量」,右側只有電腦圖示圓鈕(篩選主機)與頭像。
+/// 流量 tab:原「數據用量」頁(#354)的新位置。大標題「流量」,右側只有電腦圖示圓鈕(篩選主機)。
 struct TrafficTab: View {
     let hosts: HostsModel
-    let member: MemberModel
-    let openAccount: () -> Void
 
     var body: some View {
         NavigationStack {
-            DataUsageScreen(
-                make: { hosts.screens.dataUsage() },
-                account: AnyView(TopBarAccountButton(member: member, action: openAccount)))
+            DataUsageScreen(make: { hosts.screens.dataUsage() })
         }
     }
 }

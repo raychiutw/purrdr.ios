@@ -391,3 +391,29 @@ struct DisabledProminentContrastTests {
         #expect(DisabledProminentFill.darkOpacity <= 0.12)
     }
 }
+
+/// 頁內按鈕的實心對比(#849、#863);文字按鈕的字色對比在 `InlineButtonTextColorTests`。
+/// 主要按鈕(主色實心＋`onAccent`)的對比由 `AccentColorTests.onAccentContrast` 守門。
+@Suite("頁內按鈕對比")
+struct InlineButtonColorsTests {
+    static let lightBackgrounds = AccessibleColorsTests.lightSecondaryBackgrounds
+    static let lightHighContrastBackgrounds = AccessibleColorsTests.lightHighContrastBackgrounds
+    /// 深色的頁面、卡片與浮起層(#000000／#1C1C1E／#2C2C2E;增加對比 #000000／#242426／#363638)。
+    static let darkBackgrounds = Array(AccessibleColorsTests.darkSecondaryBackgrounds.prefix(3))
+    static let darkHighContrastBackgrounds = Array(AccessibleColorsTests.darkHighContrastBackgrounds.prefix(3))
+
+    @Test("破壞性按鈕:紅色實心的字(淺色白字、深色黑字)對底色 ≥ 4.5:1")
+    func destructiveSolidContrast() {
+        let fill = AccessibleColors.destructiveButtonFill
+        let text = AccessibleColors.onDestructiveButtonFill
+        #expect(fill.light == ThemeColor(red: 0xD7, green: 0x00, blue: 0x15))
+        #expect(fill.dark == ThemeColor(red: 0xFF, green: 0x8A, blue: 0x82))
+        for (name, textColor, fillColor) in [
+            ("淺色", text.light, fill.light), ("深色", text.dark, fill.dark),
+            ("淺色高對比", text.lightHighContrast, fill.lightHighContrast), ("深色高對比", text.darkHighContrast, fill.darkHighContrast),
+        ] {
+            let ratio = textColor.contrastRatio(with: fillColor)
+            #expect(ratio >= 4.5, "\(name) \(textColor) 對 \(fillColor) 只有 \(ratio)")
+        }
+    }
+}

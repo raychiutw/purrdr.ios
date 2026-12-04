@@ -69,8 +69,8 @@ struct WindowNavigationTests {
         first.perform(.settings, visibleAgents: visible)
 
         #expect(first.selectedChat == route("w2:p1"))
-        #expect(first.sheet == .member)
-        #expect(first.tab == .chats)
+        #expect(first.sheet == nil)
+        #expect(first.tab == .settings)
         #expect(second.sheet == nil)
         #expect(second.selectedChat == nil)
         #expect(second.tab == .chats)
@@ -175,7 +175,7 @@ struct WindowNavigationTests {
 
         model.openAddHost()
 
-        #expect(model.tab == .hosts)
+        #expect(model.tab == .settings)
         #expect(model.selectedChat == route("w1:p1"))
     }
 

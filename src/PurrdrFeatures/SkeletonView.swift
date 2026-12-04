@@ -70,11 +70,8 @@ struct SkeletonBlock: View {
     }
 }
 
-/// 帳號頁第一次載入(#496,設計稿 `Skeleton` 帳號頁):會員列、Plus 卡、Plus 功能的佔位,整段一個「載入中」;
-/// 設定區(`settings`)照常顯示,不被後台狀態擋住(purrdr://settings 與 Cmd-, 開到的要能用)。
+/// 帳號頁第一次載入(#496,設計稿 `Skeleton` 帳號頁):會員列、Plus 卡、Plus 功能的佔位,整段一個「載入中」。
 struct AccountSkeletonView: View {
-    var settings: AccountSettings?
-
     var body: some View {
         List {
             Section {
@@ -99,7 +96,6 @@ struct AccountSkeletonView: View {
                 }
                 .skeleton(identifier: "account.loading")
             }
-            if let settings { SettingsSections(settings) }
         }
         .appGroupedList()
     }

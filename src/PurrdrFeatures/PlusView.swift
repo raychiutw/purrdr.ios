@@ -73,7 +73,7 @@ public struct PlusView: View {
         .disabled(model.isWorking)
         // 功能列推入的頁面(#619)。
         .navigationDestination(for: PlusFeature.self) { feature in
-            features?.destination(feature)
+            features?.destination?(feature)
         }
         .navigationTitle("Purrdr Plus")
         #if os(iOS)
@@ -185,7 +185,7 @@ public struct PlusView: View {
     @ViewBuilder
     private func featureRow(_ feature: PlusFeature, showsStatus: Bool) -> some View {
         let value = showsStatus ? features?.status.value(for: feature) : nil
-        if showsStatus, features != nil, feature.isInteractive {
+        if showsStatus, features?.destination != nil, feature.isInteractive {
             // 往右 push 對應的頁面(#619);列尾的 > 由 NavigationLink 給。通知與主機同步沒有頁面(在主機 tab 設定,#742),只是說明。
             NavigationLink(value: feature) {
                 PlusFeatureRow(symbol: feature.symbol, title: feature.title, detail: feature.detail(subscribed: showsStatus), value: value)
@@ -250,10 +250,9 @@ public struct PlusView: View {
             }
         } label: {
             Text(subscribeTitle)
-                .font(.headline)
-                .frame(maxWidth: .infinity, minHeight: 44)
+                .frame(maxWidth: .infinity)
         }
-        .filledProminentButtonStyle()
+        .primaryInlineButton()
         .accessibilityIdentifier("plus.subscribe")
     }
 
@@ -268,12 +267,16 @@ public struct PlusView: View {
             Button("Restore Purchases") {
                 if signedInMember == nil { signingIn = true } else { Task { await model.restore() } }
             }
-            .listAction()
+            .secondaryInlineButton()
+            .frame(maxWidth: .infinity)
+            .listRowBackground(Color.clear)
             .accessibilityIdentifier("plus.restore")
             Button("Redeem Code") {
                 if signedInMember == nil { signingIn = true } else { redeeming = true }
             }
-            .listAction()
+            .secondaryInlineButton()
+            .frame(maxWidth: .infinity)
+            .listRowBackground(Color.clear)
             .accessibilityIdentifier("plus.redeem")
         }
     }

@@ -38,7 +38,7 @@ struct AlertUsageTests {
 
     @Test("使用者發起的移除與登出用 confirmationDialog,不用中央 alert")
     func destructiveConfirmationsUseDialog() throws {
-        let hosts = try SourceScan.file("HostsTab.swift")
+        let hosts = try SourceScan.file("SettingsTab.swift")
         #expect(!hosts.contains(".alert("))
         // 移除主機的確認對話框掛在「Remove Host」按鈕上(HostOverviewView,#625)。
         let overview = try SourceScan.file("HostOverviewView.swift")

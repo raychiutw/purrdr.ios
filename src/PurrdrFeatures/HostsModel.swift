@@ -367,11 +367,30 @@ public final class HostsModel {
         return host.supportsLoginShell
     }
 
-    /// 主機 tab 的單台主機總頁(#392):選取中主機的狀態與各區塊要不要出現;沒有主機可看時是 `nil`。
-    public var overview: HostOverview? {
+    /// 選取中主機的總覽(沒有主機可看時是 `nil`)。
+    public var overview: HostOverview? { overview(for: selection) }
+
+    /// 設定根頁的主機清單(#851):Demo 模式只有範例主機,否則是已存的主機(依名稱排序)。
+    public var settingsHostSelections: [HostSelection] {
+        isDemoMode ? [.demo] : hosts.map { .host($0.id) }
+    }
+
+    /// 設定 tab 看得到這台主機(深層連結只開看得到的;Demo 模式中真實主機隱藏)。
+    public func canOpenInSettings(_ id: UUID) -> Bool {
+        settingsHostSelections.contains(.host(id))
+    }
+
+    /// 某台主機的總覽(#392、#851):狀態與各區塊要不要出現;主機不存在或沒有主機可看時是 `nil`。
+    /// 只讀取,不改選取中主機與目前主機(在設定瀏覽另一台主機用)。
+    public func overview(for selected: HostSelection) -> HostOverview? {
         if hasNoHostToShow { return nil }
-        let selected = selection
-        let configuration = selectedHost
+        let configuration: HostConfiguration?
+        if case .host(let hostID) = selected {
+            guard let found = hosts.first(where: { $0.id == hostID }) else { return nil }
+            configuration = found
+        } else {
+            configuration = nil
+        }
         let list = agentList.list(for: selected)
         let herdrVersion = list?.snapshot?.version
         let id = configuration?.id
@@ -419,11 +438,13 @@ public final class HostsModel {
         return parsed < .minimumSupported
     }
 
-    /// 讀選取中 HTTPS 主機的唯讀狀態與主機服務版本(主機 tab 出現時);連不上的略過。
-    public func refreshOverviewFacts() async {
-        // 主機 tab 出現時(列表多半已讀到快照),補上還沒設定過的主機的 Agent 設定(#477)。
+    /// 讀某台 HTTPS 主機(預設選取中主機)的唯讀狀態與主機服務版本(主機詳細頁出現時);連不上的略過。
+    public func refreshOverviewFacts(for target: HostSelection? = nil) async {
+        // 設定 tab 出現時(列表多半已讀到快照),補上還沒設定過的主機的 Agent 設定(#477)。
         for host in hosts where host.enabledAgents == nil { await initializeAgentSettings(for: host.id, isNewHost: false) }
-        guard let host = selectedHost, usesHostService(host), canConnect(host),
+        let targetHost: HostConfiguration?
+        if case .host(let targetID) = target ?? selection { targetHost = hosts.first { $0.id == targetID } } else { targetHost = nil }
+        guard let host = targetHost, usesHostService(host), canConnect(host),
             let connection = hostStatusConnection(for: host.id)
         else { return }
         if let readOnly = try? await connection.isReadOnlyDevice() {
@@ -662,7 +683,8 @@ public final class HostsModel {
     }
 
     /// 新增或編輯主機並儲存後：重讀清單並選取它。設定改了，那台主機的連線一律關閉重建。
-    public func didSave(_ host: HostConfiguration) {
+    /// `selectingHost` 為 `false` 時不改選取中主機(在設定瀏覽另一台主機時儲存連線設定)。
+    public func didSave(_ host: HostConfiguration, selectingHost: Bool = true) {
         // Demo 模式中新增自己的主機:結束 Demo 模式,新主機才看得到(Demo 中真實主機一律隱藏,#741)。
         if isDemoMode { exitDemoMode() }
         let isNewHost = !hosts.contains { $0.id == host.id }
@@ -671,7 +693,7 @@ public final class HostsModel {
         refreshPairing()
         dropChannel(of: host.id)
         members[.host(host.id)] = nil
-        select(.host(host.id))
+        if selectingHost { select(.host(host.id)) }
         // 新增主機:偵測有哪些 Agent 並預先打開(#477);改設定的既有主機沒設定過才補初始化。
         Task { await initializeAgentSettings(for: host.id, isNewHost: isNewHost) }
     }

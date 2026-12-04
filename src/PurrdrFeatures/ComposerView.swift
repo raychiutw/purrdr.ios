@@ -246,8 +246,8 @@ struct ComposerBar: View {
         .overlay {
             if isDropTargeted {
                 RoundedRectangle(cornerRadius: Self.cardCornerRadius)
-                    .strokeBorder(.tint, style: StrokeStyle(lineWidth: 2.5, dash: [8, 6]))
-                    .overlay { Text("Drop to Attach").font(.headline).foregroundStyle(.tint) }
+                    .strokeBorder(.secondaryText, style: StrokeStyle(lineWidth: 2.5, dash: [8, 6]))
+                    .overlay { Text("Drop to Attach").font(.headline).foregroundStyle(.secondaryText) }
                     .background(.softAccentFill(opacity: 0.1), in: RoundedRectangle(cornerRadius: Self.cardCornerRadius))
                     .allowsHitTesting(false)
             }

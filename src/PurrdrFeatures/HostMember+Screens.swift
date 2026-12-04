@@ -148,10 +148,12 @@ extension HostMember {
     package func agentSettings() -> HostAgentSettingsModel? {
         guard case .host(let id) = host, environment.roster.isSaved(id) else { return nil }
         let roster = environment.roster
+        let selection = host
         return HostAgentSettingsModel(
-            enabled: roster.enabledAgents(on: host),
+            enabled: roster.enabledAgents(on: selection),
             detect: { [self] in try await detectAgents() },
-            save: { roster.setEnabledAgents($0, for: id) })
+            save: { roster.setEnabledAgents($0, for: id) },
+            current: { roster.enabledAgents(on: selection) })
     }
 
     /// 這台主機能不能在既有 Workspace 新增聊天(Workspace 標題選單的「在此新增聊天」,也是新增聊天能不能選既有 Workspace 的條件)。
