@@ -466,7 +466,7 @@ public final class AddHostGuideModel {
                 text: String(localized: "Paste this line to have Tailscale manage SSH connections from your Tailscale network, then press Enter."),
                 command: "sudo tailscale set --ssh"),
             AddHostGuideInstruction(
-                text: String(localized: "If you haven’t changed your tailnet policy file, the default rule already lets your own devices connect in check mode. If you have, it must allow both network access and SSH access."),
+                text: String(localized: "If you haven’t changed your Tailscale access rules (policy file), the default rule already lets your own devices connect in check mode. If you have, they must allow both network access and SSH access."),
                 link: Self.tailscaleSSHDoc, linkTitle: String(localized: "About Tailscale SSH")),
             AddHostGuideInstruction(
                 text: String(localized: "In check mode you may need to sign in to Tailscale again in your browser before connecting. Purrdr takes you there.")),
@@ -628,7 +628,7 @@ public final class AddHostGuideModel {
             AddHostGuideInstruction(
                 text: String(localized: "Paste this line too. A QR code appears on that computer."), command: "purrdr pair"),
             AddHostGuideInstruction(
-                text: String(localized: "If purrdr pair isn’t found, open a new terminal window (the new PATH only applies there), or run it with the full path printed at the end of the install.")),
+                text: String(localized: "If purrdr pair isn’t found, open a new terminal window, or run it with the full path printed at the end of the install.")),
         ]
     }
 
