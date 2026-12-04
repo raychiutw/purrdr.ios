@@ -203,7 +203,7 @@ private struct LayoutBlockView: View {
                 Text(program.isEmpty ? String(localized: "Terminal") : program)
                     .font(.caption.monospaced())
             } icon: {
-                Image(systemName: "terminal")
+                Image(symbolName: TerminalSymbol.name)
             }
             .foregroundStyle(.secondaryText)
             .lineLimit(2)

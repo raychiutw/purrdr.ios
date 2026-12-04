@@ -17,10 +17,13 @@ struct PaneTerminalModelTests {
     /// 去抖的等待注入假的(預設一直等到被取消)，測試不依賴真實時間。
     static func makeModel(
         _ host: FakeHost, debounce: Duration = .milliseconds(30),
-        sleep: @escaping Sleep = RecordingSleeper().sleep
+        sleep: @escaping Sleep = RecordingSleeper().sleep,
+        fontSizeStore: any TerminalFontSizeStore = InMemoryTerminalFontSizeStore(),
+        calloutFontSize: @escaping () -> Double = { 16 }
     ) -> PaneTerminalModel {
         PaneTerminalModel(client: PaneTerminalClient(channel: host), paneID: "w1:p1", title: "Tidy up the CSV export",
-                          resizeDebounce: debounce, sleep: sleep)
+                          resizeDebounce: debounce, sleep: sleep, fontSizeStore: fontSizeStore,
+                          calloutFontSize: calloutFontSize)
     }
 
     /// 把錄製檔的 stdout 送進假主機。`finish: false` 時只送 frame(連線保持開著)。
@@ -414,6 +417,131 @@ struct PaneTerminalModelTests {
         })
     }
 
+    // MARK: - 捲動送出佇列
+
+    /// 可手動推進的時鐘。
+    final class ScrollClock {
+        var now = ContinuousClock.now
+        func advance(_ duration: Duration) { now = now.advanced(by: duration) }
+    }
+
+    /// 捲動佇列用的 model:時鐘手動推進，每 33ms 的送出由 `flushScroll()` 手動觸發。
+    static func connectedForScroll(_ host: FakeHost, clock: ScrollClock) async -> PaneTerminalModel {
+        await host.expect(control(), reply: FakeReply(keepsOpen: true))
+        let model = PaneTerminalModel(client: PaneTerminalClient(channel: host), paneID: "w1:p1", title: "Tidy up the CSV export",
+                                      resizeDebounce: .milliseconds(30), sleep: RecordingSleeper().sleep, now: { clock.now })
+        model.viewDidResize(columns: 40, rows: 12)
+        _ = await host.waitForExecutions(1, timeout: Self.timeout)
+        await host.send(.stdout(Fixtures.sessionControlLines("01-handshake-echo-release.stdout.ndjson")[0] + [0x0A]), toExecution: 0)
+        await eventually { model.status == .connected }
+        return model
+    }
+
+    /// 送一個 `~` 當終點，等它出現:之前排隊要送的捲動都已經送出。
+    static func waitForSentinel(_ host: FakeHost, _ model: PaneTerminalModel) async {
+        model.type(Data("~".utf8))
+        await eventually { await sentInput(host).contains(0x7E) }
+    }
+
+    static func sentScrolls(_ host: FakeHost, direction: String) async -> [NSDictionary] {
+        await sentLines(host).filter { $0["type"] as? String == "terminal.scroll" && $0["direction"] as? String == direction }
+    }
+
+    @Test("連續捲動合併，待送量不超過 12 列")
+    func scrollQueueCapsPendingAtTwelveRows() async {
+        let host = FakeHost()
+        let clock = ScrollClock()
+        let model = await Self.connectedForScroll(host, clock: clock)
+
+        model.scroll(.up, rows: 30, column: 0, row: 0)
+        for _ in 0..<6 { model.flushScroll() }
+        await Self.waitForSentinel(host, model)
+
+        #expect(await Self.sentScrolls(host, direction: "up").count == 12)
+    }
+
+    @Test("每 33ms 最多送出 3 則捲動訊息")
+    func scrollQueueSendsAtMostThreePerTick() async {
+        let host = FakeHost()
+        let clock = ScrollClock()
+        let model = await Self.connectedForScroll(host, clock: clock)
+
+        model.scroll(.up, rows: 12, column: 0, row: 0)
+        await Self.eventually { await Self.sentScrolls(host, direction: "up").count >= 3 }
+        #expect(await Self.sentScrolls(host, direction: "up").count == 3)
+
+        model.flushScroll()
+        await Self.eventually { await Self.sentScrolls(host, direction: "up").count >= 6 }
+        #expect(await Self.sentScrolls(host, direction: "up").count == 6)
+    }
+
+    @Test("佇列送空後 33ms 內再捲動也不立即送出:連續呼叫每拍最多送 3 列")
+    func scrollCooldownHoldsAfterQueueDrains() async {
+        let host = FakeHost()
+        let clock = ScrollClock()
+        let model = await Self.connectedForScroll(host, clock: clock)
+
+        model.scroll(.up, rows: 1, column: 0, row: 0)
+        model.scroll(.up, rows: 2, column: 0, row: 0)
+        model.scroll(.up, rows: 3, column: 0, row: 0)
+        await Self.eventually { await Self.sentScrolls(host, direction: "up").count >= 1 }
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(await Self.sentScrolls(host, direction: "up").count == 1, "冷卻期內只有第一列送出")
+
+        model.flushScroll()
+        await Self.eventually { await Self.sentScrolls(host, direction: "up").count >= 4 }
+        #expect(await Self.sentScrolls(host, direction: "up").count == 4, "下一拍再送 3 列")
+    }
+
+    @Test("排隊超過 200ms 的捲動不再送出")
+    func scrollQueueDropsExpiredScrolls() async {
+        let host = FakeHost()
+        let clock = ScrollClock()
+        let model = await Self.connectedForScroll(host, clock: clock)
+
+        model.scroll(.up, rows: 9, column: 0, row: 0)
+        clock.advance(.milliseconds(201))
+        model.flushScroll()
+        await Self.waitForSentinel(host, model)
+
+        #expect(await Self.sentScrolls(host, direction: "up").count == 3)
+    }
+
+    @Test("按鍵、貼上進來時，待送捲動被清空，按鍵立即送出", arguments: ["type", "press", "paste"])
+    func keyInputClearsPendingScrolls(input: String) async {
+        let host = FakeHost()
+        let clock = ScrollClock()
+        let model = await Self.connectedForScroll(host, clock: clock)
+
+        model.scroll(.up, rows: 9, column: 0, row: 0)
+        switch input {
+        case "type": model.type(Data("x".utf8))
+        case "press": model.press(.escape)
+        default: model.paste("echo hi")
+        }
+        model.flushScroll()
+        model.flushScroll()
+        await Self.waitForSentinel(host, model)
+
+        #expect(await Self.sentScrolls(host, direction: "up").count == 3)
+        #expect(!(await Self.sentInput(host)).isEmpty)
+    }
+
+    @Test("換方向時，反方向的待送量被清掉")
+    func scrollQueueDropsOppositeDirectionOnReversal() async {
+        let host = FakeHost()
+        let clock = ScrollClock()
+        let model = await Self.connectedForScroll(host, clock: clock)
+
+        model.scroll(.up, rows: 9, column: 0, row: 0)
+        model.scroll(.down, rows: 2, column: 0, row: 0)
+        model.flushScroll()
+        await Self.waitForSentinel(host, model)
+
+        #expect(await Self.sentScrolls(host, direction: "up").count == 3)
+        #expect(await Self.sentScrolls(host, direction: "down").count == 2)
+    }
+
     @Test("實體鍵盤 Page Up／Down 送一則 source:page_key 的 terminal.scroll(herdr 依 Pane 狀態捲主機 scrollback 或送 Page 鍵)")
     func pageKeySendsPageKeyScroll() async {
         let host = FakeHost()
@@ -444,17 +572,62 @@ struct PaneTerminalModelTests {
 
     // MARK: - 字級
 
-    @Test("字級預設 13pt,捏合與 Aa 調整都限制在 8–28pt")
-    func fontSizeIsClamped() {
-        let model = Self.makeModel(FakeHost())
-        #expect(model.fontSize == 13)
+    @Test("沒有偏好時字級等於 callout 點數，夾在 8–28pt")
+    func fontSizeFollowsCalloutWithoutPreference() {
+        let tooSmall = Self.makeModel(FakeHost(), calloutFontSize: { 4 })
+        let tooLarge = Self.makeModel(FakeHost(), calloutFontSize: { 40 })
+        #expect(Self.makeModel(FakeHost(), calloutFontSize: { 17 }).fontSize == 17)
+        #expect(tooSmall.fontSize == 8)
+        #expect(tooLarge.fontSize == 28)
+    }
 
+    @Test("有偏好時字級等於偏好值，不受 callout 變動影響；超出範圍的偏好夾回")
+    func storedPreferenceWinsOverCallout() {
+        let store = InMemoryTerminalFontSizeStore(20)
+        var callout = 16.0
+        let model = Self.makeModel(FakeHost(), fontSizeStore: store, calloutFontSize: { callout })
+        callout = 24
+        #expect(model.fontSize == 20)
+
+        let outOfRange = Self.makeModel(FakeHost(), fontSizeStore: InMemoryTerminalFontSizeStore(99))
+        #expect(outOfRange.fontSize == 28)
+    }
+
+    @Test("放大縮小寫入偏好並夾在 8–28pt")
+    func adjustingWritesPreference() {
+        let store = InMemoryTerminalFontSizeStore()
+        let model = Self.makeModel(FakeHost(), fontSizeStore: store, calloutFontSize: { 16 })
+
+        model.adjustFontSize(by: 1)
+        #expect(model.fontSize == 17)
+        #expect(store.load() == 17)
         model.setFontSize(40)
         #expect(model.fontSize == 28)
+        #expect(store.load() == 28)
         model.setFontSize(2)
         #expect(model.fontSize == 8)
-        model.adjustFontSize(by: 1)
-        #expect(model.fontSize == 9)
+    }
+
+    @Test("預設大小清除偏好並回到 callout")
+    func resetClearsPreference() {
+        let store = InMemoryTerminalFontSizeStore(20)
+        let model = Self.makeModel(FakeHost(), fontSizeStore: store, calloutFontSize: { 16 })
+
+        model.resetFontSize()
+        #expect(model.fontSize == 16)
+        #expect(store.load() == nil)
+    }
+
+    @Test("Pane 終端機調整的字級，登入 Shell 讀得到")
+    func preferenceIsSharedWithLoginShell() {
+        let store = InMemoryTerminalFontSizeStore()
+        let paneModel = Self.makeModel(FakeHost(), fontSizeStore: store)
+        let shellModel = LoginShellModel(channel: FakeHost(), title: "Studio Mac", fontSizeStore: store)
+
+        paneModel.setFontSize(21)
+        let reopened = LoginShellModel(channel: FakeHost(), title: "Studio Mac", fontSizeStore: store)
+        #expect(shellModel.fontSize == 21, "字級每次從 store 讀,已開著的登入 Shell 也跟上")
+        #expect(reopened.fontSize == 21)
     }
 
     // MARK: - 連結

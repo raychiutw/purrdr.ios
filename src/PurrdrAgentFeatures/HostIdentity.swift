@@ -57,9 +57,14 @@ public enum HostIcon: String, CaseIterable, Codable, Sendable {
         case .console: "gamecontroller"
         case .home: "house"
         case .cloud: "cloud"
-        case .terminal: "apple.terminal"
+        case .terminal: TerminalSymbol.name
         case .noIcon: nil
         }
+    }
+
+    /// 推播配對帶給後台的圖示代號:自訂符號只存在本 app,送系統的 `apple.terminal`。
+    public var pushSymbol: String? {
+        self == .terminal ? "apple.terminal" : symbol
     }
 
     /// 圖示選擇器(編輯器格子、選單)上的符號;「無」也要有一個可點的符號。

@@ -10044,17 +10044,6 @@
         }
       }
     },
-    "Pane Terminal" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "終端機"
-          }
-        }
-      }
-    },
     "Pass options after sh -s -- (example: HTTPS port 9443)." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15263,17 +15252,6 @@
         }
       }
     },
-    "This agent’s screen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這個 Agent 的畫面"
-          }
-        }
-      }
-    },
     "This agent’s working folder" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19166,6 +19144,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Homebrew"
+          }
+        }
+      }
+    },
+    "Open Shell" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟 Shell"
+          }
+        }
+      }
+    },
+    "What to Open" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要開什麼"
           }
         }
       }

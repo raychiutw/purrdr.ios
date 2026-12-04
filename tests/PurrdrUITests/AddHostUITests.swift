@@ -36,7 +36,6 @@ final class AddHostUITests: XCTestCase {
     /// 收鍵盤(#312,同一次啟動,原本 4 個測試合併;各段之間以系統返回回到引導第一頁再走另一條路徑):
     /// 密碼欄與匯入私鑰(多行輸入、沒有 return)輸入後按鍵盤上方的「完成」都收得起來,密碼那一輪還要確認下面的「下一步」點得到;
     /// 連接埠的數字鍵盤按「完成」收起;單行欄位按 return 跳到下一個欄位、最後一個欄位按 return 收起。
-    /// 目前配對頁點配對碼欄焦點會跑到位址欄(#832),暫時列在 `Full.xctestplan` 的 skippedTests。
     @MainActor
     func testKeyboardDismissesAfterPasswordPrivateKeyNumberPadAndReturnOnPairFields() {
         let app = XCUIApplication.launchUITesting()
@@ -92,12 +91,18 @@ final class AddHostUITests: XCTestCase {
         XCTAssertTrue(app.textFields["guide.field.pairPort"].wait(timeout: 3) { ($0.value(forKey: "hasKeyboardFocus") as? Bool) == true }, "位址欄按 return 沒有移到 Port")
 
         let code = app.textFields["guide.field.pairingCode"]
-        // 剛從 Port 欄(數字鍵盤,沒有 return)過來:配對碼欄在數字鍵盤與底部按鈕列下面,先按「完成」收起鍵盤;
-        // 再確認焦點真的換到配對碼欄(鍵盤換成字母鍵盤)才輸入。
+        // 剛從 Port 欄(數字鍵盤,沒有 return)過來:先按「完成」收起鍵盤,底部面板回來後配對碼欄要捲到面板上方點得到(#832);
+        // 點了之後焦點真的在配對碼欄(鍵盤換成字母鍵盤),而且欄位在鍵盤上方的「完成／下一步」列上面看得到。
         app.buttons["guide.keyboardDone"].tapWhenReady()
         XCTAssertTrue(app.waitForKeyboardToHide(), "數字鍵盤按「完成」後沒有收起")
+        let panel = app.element("guide.panel")
+        XCTAssertTrue(UITestWait.until(timeout: 5) { panel.exists && code.frame.maxY <= panel.frame.minY }, "收起鍵盤後配對碼欄被底部面板蓋住")
         XCTAssertTrue(app.focusTextField(code), "配對碼欄沒有取得焦點")
         XCTAssertTrue(UITestWait.until(timeout: 5) { app.keyboards.keys["q"].exists || app.keyboards.keys["Q"].exists }, "配對碼欄的鍵盤不是字母鍵盤")
+        let keyboardBar = app.buttons["guide.keyboardDone"]
+        XCTAssertTrue(
+            UITestWait.until(timeout: 5) { keyboardBar.exists && code.frame.maxY <= keyboardBar.frame.minY },
+            "配對碼欄落在鍵盤上方的「完成／下一步」列底下:欄位 \(code.frame)、列 \(keyboardBar.frame)")
         code.typeEnglish("K7QM-2XPA\n")
         XCTAssertTrue(app.waitForKeyboardToHide(), "最後一個欄位(配對碼)按 return 沒有收起鍵盤")
     }

@@ -263,6 +263,10 @@ public actor HTTPSHostConnection: HostConnection {
         }
     }
 
+    public func allowTailscaleCheckRetry() async {
+        await transport.allowTailscaleCheckRetry()
+    }
+
     public func disconnect() async {
         let current = session
         session = nil

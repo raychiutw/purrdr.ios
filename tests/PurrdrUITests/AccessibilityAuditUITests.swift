@@ -157,7 +157,7 @@ final class AccessibilityAuditUITests: XCTestCase {
         for size in [nil, Self.ax5] {
             let app = XCUIApplication.launchAuditing(contentSize: size)
             _ = openChat("w1:p1", in: app)
-            app.conversationMoreItem("terminal.open").tap()
+            app.openConversationTerminal()
             XCTAssertTrue(app.element("terminal.screen").waitUntilExists(timeout: 10))
             try audit(app, "終端機", contentSize: size)
             app.terminate()

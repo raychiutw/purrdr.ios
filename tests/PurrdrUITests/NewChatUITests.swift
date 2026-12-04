@@ -66,7 +66,9 @@ final class NewChatUITests: XCTestCase {
         XCTAssertEqual(folder.value as? String, "/Users/demo/ledger/reports")
         let message = app.textViews["newChat.message"].exists ? app.textViews["newChat.message"] : app.textFields["newChat.message"]
         app.scrollIntoView(message, search: .down)
-        message.tap()
+        // 捲動還在減速時點下去只會停住捲動、不會聚焦:等位置穩定,點到真的取得焦點才輸入。
+        message.waitUntilFrameStops()
+        XCTAssertTrue(app.focusTextField(message), "第一則訊息欄沒有取得焦點")
         message.typeEnglish("Fix the CSV quoting")
         // 回到表單後列表停在上方,「開始」在下面(lazy,不在 accessibility tree):先捲到看得到。
         app.scrollIntoView(start, search: .down)
@@ -95,5 +97,27 @@ final class NewChatUITests: XCTestCase {
         XCTAssertTrue(sheet.waitUntilGone(timeout: 15), "開始後新增聊天沒有收掉")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.reveal(app.descendants(matching: .any)[chatRowID("w1:p2")].firstMatch), "新 Tab 的 Agent 沒有出現在列表")
+    }
+
+    /// 選 Shell(#845):不顯示第一則訊息,在既有 Workspace 開始後直接進新 pane 的 Pane 終端機。
+    @MainActor
+    func testStartShellInExistingWorkspaceOpensPaneTerminal() {
+        let app = openNewChat()
+        let sheet = app.element("newChat.page")
+        let shell = app.buttons["Shell"]
+        XCTAssertTrue(app.scrollIntoView(shell, search: .both, limit: 8, timeout: 5), "Agent 選項最後沒有 Shell")
+        shell.tap()
+        XCTAssertFalse(app.textViews["newChat.message"].exists || app.textFields["newChat.message"].exists, "選 Shell 不該有第一則訊息")
+
+        let ledgerWorkspace = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'ledger'")).firstMatch
+        XCTAssertTrue(app.scrollIntoView(ledgerWorkspace, search: .up, timeout: 10), "沒有列出既有的 Workspace ledger")
+        ledgerWorkspace.tap()
+        let start = app.buttons["newChat.start"]
+        app.scrollIntoView(start, search: .down)
+        XCTAssertTrue(start.isEnabled, "選 Shell 與既有 Workspace 後應該能開始")
+        start.tap()
+
+        XCTAssertTrue(sheet.waitUntilGone(timeout: 15), "開始後新增聊天沒有收掉")
+        XCTAssertTrue(app.descendants(matching: .any)["terminal.screen"].firstMatch.waitUntilExists(timeout: 10), "沒有進到新 pane 的終端機")
     }
 }

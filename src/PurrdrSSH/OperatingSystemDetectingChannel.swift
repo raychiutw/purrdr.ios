@@ -30,6 +30,10 @@ public actor OperatingSystemDetectingChannel: HostChannel {
         await base.disconnect()
     }
 
+    public func allowTailscaleCheckRetry() async {
+        await base.allowTailscaleCheckRetry()
+    }
+
     public func beginQuickDisconnectDetection() async {
         await base.beginQuickDisconnectDetection()
     }

@@ -144,6 +144,7 @@ public actor DemoHost: HostChannel {
         needsYouLaterFired = false
         isOffline = false
         offlineScheduled = false
+        checkCancelledByUser = false
         protocolState = ProtocolState()
         protocolState.agentIntegrationMissing = scenario == .agentIntegration ? ["claude"] : []
     }
@@ -242,11 +243,14 @@ public actor DemoHost: HostChannel {
 
     private var checkPassed = false
     private var checkWait: Task<Void, any Error>?
+    /// 使用者取消過驗證(#831):`allowTailscaleCheckRetry()` 之前不再要求驗證,直接回「已取消」。
+    private var checkCancelledByUser = false
 
     /// check mode 情境：還沒驗證過就回報驗證網址並等待(`completesAfter` 後視為驗證完成;`nil` = 等到取消)。
-    /// 同時的指令一起等同一次驗證;取消後下一個指令重新要求驗證。
+    /// 同時的指令一起等同一次驗證;取消後直到使用者重試(`allowTailscaleCheckRetry()`)才重新要求驗證。
     private func passTailscaleCheck() async throws {
         guard case .tailscaleCheck(let completesAfter) = scenario, !checkPassed else { return }
+        guard !checkCancelledByUser else { throw SSHConnectionError.tailscaleCheckCancelled }
         let wait: Task<Void, any Error>
         if let checkWait {
             wait = checkWait
@@ -269,7 +273,13 @@ public actor DemoHost: HostChannel {
     }
 
     private func cancelTailscaleCheck() {
-        checkWait?.cancel()
+        guard let checkWait else { return }
+        checkCancelledByUser = true
+        checkWait.cancel()
+    }
+
+    public func allowTailscaleCheckRetry() async {
+        checkCancelledByUser = false
     }
 
     // MARK: - 停止(#220)

@@ -450,9 +450,10 @@ struct ConversationScreen: View {
     var body: some View {
         ConversationView(model: model)
             .toolbar {
-                // 右上角一顆玻璃膠囊 [用量環｜⋯](#513,同一個 ToolbarItemGroup 由系統合成):「⋯」是 Pane 終端機、Git 變更、顯示版面(#381)。
+                // 右上角一顆玻璃膠囊 [用量環｜終端機｜⋯](#513、#844,同一個 ToolbarItemGroup 由系統合成):「⋯」是 Git 變更、顯示版面(#381)。
                 ToolbarItemGroup(placement: .primaryAction) {
                     usageRing
+                    terminalButton
                     moreMenu
                 }
             }
@@ -528,10 +529,17 @@ struct ConversationScreen: View {
             model: model, usageSection: usageSection, display: usageContext?.display.display ?? .used)
     }
 
+    /// 頂列終端機按鈕(#844):只在能開終端機時顯示。
+    @ViewBuilder
+    private var terminalButton: some View {
+        if makeTerminal != nil {
+            PaneTerminalButton { openTerminal() }
+        }
+    }
+
     private var moreMenu: some View {
         ConversationMoreMenu(
-            model: model, usageSummary: usageSummary, canOpenTerminal: makeTerminal != nil,
-            canShowLayout: layoutSnapshot != nil, select: selectMenuItem)
+            model: model, usageSummary: usageSummary, canShowLayout: layoutSnapshot != nil, select: selectMenuItem)
     }
 
     /// 聊天面板的開關(#617):compact 是 sheet、regular 是 popover,只有符合目前 size class 的那個開。
@@ -582,7 +590,6 @@ struct ConversationScreen: View {
         case .sendWhenDone: menuSheet = .sendWhenDone
         case .todos: menuSheet = .todos
         case .backgroundAgents: menuSheet = .backgroundAgents
-        case .terminal: openTerminal()
         case .gitChanges: changes = model.makeChanges()
         case .layout: showsLayout = true
         }

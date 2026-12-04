@@ -130,7 +130,7 @@ final class ConversationUITests: XCTestCase {
         summary.tap()
         XCTAssertTrue(app.staticTexts["Edit"].waitUntilExists(timeout: 5), "展開後沒有看到每個呼叫")
 
-        // 跨段選取與拷貝為 Markdown(#768)另成一條 `testSelectAcrossParagraphsAndCopyAsMarkdown`(暫時移出完整組,#830)。
+        // 跨段選取與拷貝為 Markdown(#768)另成一條 `testSelectAcrossParagraphsAndCopyAsMarkdown`(#830)。
 
         // 送出(接在閱讀之後,不讀閱讀段留下的狀態;原本 3 個測試合併,#374):輸入框清空、回音出現,
         // agent 收下後對話紀錄接上回覆、回音消失;送出後立刻收起鍵盤(#329)。
@@ -364,8 +364,7 @@ final class ConversationUITests: XCTestCase {
             .matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
-    /// 跨段選取與拷貝為 Markdown(#768)。目前聊天列表裡的文字收不到選取手勢(#830),暫時列在 `Full.xctestplan` 的 skippedTests;
-    /// 修好後移回完整組。
+    /// 跨段選取與拷貝為 Markdown(#768)。列表的「點訊息區收起鍵盤」曾把剛選取的文字收掉、選單出不來(#830)。
     @MainActor
     func testSelectAcrossParagraphsAndCopyAsMarkdown() {
         let app = XCUIApplication.launchUITestingConversation(paneID: "w1:p1")
@@ -386,11 +385,14 @@ final class ConversationUITests: XCTestCase {
         XCTAssertLessThan(first.frame.maxY, second.frame.minY + 1, "第二段沒有排在第一段下方")
 
         first.press(forDuration: 1.0)
-        let selectAll = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Select All")).firstMatch
-        XCTAssertTrue(selectAll.waitUntilExists(timeout: 5), "長按文字沒有出現選取選單")
+        // 編輯選單第一頁是「拷貝、查詢、翻譯」,「全選」在後面:照使用者的做法按「下一頁」翻過去(#830)。
+        XCTAssertTrue(app.menuItems["Copy"].firstMatch.waitUntilExists(timeout: 5), "長按文字沒有出現選取選單")
+        let selectAll = editMenuItem("Select All", in: app)
+        XCTAssertTrue(selectAll.exists, "選取選單沒有「Select All」")
         selectAll.tap()
-        let copyMarkdown = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Copy as Markdown")).firstMatch
-        XCTAssertTrue(copyMarkdown.waitUntilExists(timeout: 5), "選單沒有「Copy as Markdown」")
+        XCTAssertTrue(app.menuItems["Copy"].firstMatch.waitUntilExists(timeout: 5), "全選後沒有再出現選單")
+        let copyMarkdown = editMenuItem("Copy as Markdown", in: app)
+        XCTAssertTrue(copyMarkdown.exists, "選單沒有「Copy as Markdown」")
         copyMarkdown.tap()
 
         let text = app.element("composer.text")
@@ -406,6 +408,17 @@ final class ConversationUITests: XCTestCase {
         XCTAssertTrue(pasted.contains("quoted.\n\nAll 7 tests pass"), "兩段之間不是空一行:\(pasted)")
         clearDraft(text)
         app.dismissKeyboard()
+    }
+
+    /// 編輯選單的項目:不在目前這一頁就按「下一頁」翻過去(像使用者一樣),最多翻 4 頁。
+    @MainActor
+    private func editMenuItem(_ label: String, in app: XCUIApplication) -> XCUIElement {
+        let item = app.menuItems[label].firstMatch
+        let nextPage = app.buttons["Next Page"].firstMatch
+        for _ in 0..<4 where !item.waitUntilExists(timeout: 1) && nextPage.exists {
+            nextPage.tap()
+        }
+        return item
     }
 
     /// 清空輸入框的草稿(聚焦後連按刪除)。

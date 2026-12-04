@@ -19,6 +19,10 @@ struct MeteredHostServiceTransport: HostServiceTransport {
     func open(bearerToken: String) async throws -> any WebSocketSession {
         MeteredWebSocketSession(base: try await base.open(bearerToken: bearerToken), sink: sink)
     }
+
+    func allowTailscaleCheckRetry() async {
+        await base.allowTailscaleCheckRetry()
+    }
 }
 
 private struct MeteredWebSocketSession: WebSocketSession {

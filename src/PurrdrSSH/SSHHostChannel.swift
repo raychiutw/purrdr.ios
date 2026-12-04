@@ -67,6 +67,9 @@ public actor SSHHostChannel: HostChannel {
     private var dialCount = 0
     /// 使用者取消了這次撥號的 check mode 等待(讓等待中的指令拿到 `.tailscaleCheckCancelled`)。
     private var checkCancelled = false
+    /// 使用者取消過 check mode 驗證(#831):在 `allowTailscaleCheckRetry()` 之前不再撥號,
+    /// 不然其他功能的下一個指令又會叫出驗證提示。`disconnect()`(網路切換、回前景)不清掉它。
+    private var checkCancelledByUser = false
     /// 要求快速偵測斷線的次數(聊天畫面可見)。
     private var quickDetectionRequests = 0
     private let keepaliveCadence = KeepaliveCadence()
@@ -158,6 +161,8 @@ public actor SSHHostChannel: HostChannel {
             }
         }
 
+        guard !checkCancelledByUser else { throw SSHConnectionError.tailscaleCheckCancelled }
+
         dialCount += 1
         let id = dialCount
         checkCancelled = false
@@ -208,7 +213,12 @@ public actor SSHHostChannel: HostChannel {
     func cancelTailscaleCheck() {
         guard let dial else { return }
         checkCancelled = true
+        checkCancelledByUser = true
         dial.task.cancel()
+    }
+
+    public func allowTailscaleCheckRetry() async {
+        checkCancelledByUser = false
     }
 
     /// 撥號被取消時，依原因換成使用者看得懂的錯誤。

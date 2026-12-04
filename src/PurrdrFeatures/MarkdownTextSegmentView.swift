@@ -57,7 +57,11 @@ struct MarkdownTextSegmentView: UIViewRepresentable {
             let copyMarkdown = UIAction(title: String(localized: "Copy as Markdown"), image: UIImage(systemName: "doc.text")) { _ in
                 Clipboard.copy(document.markdown(in: selection))
             }
-            return UIMenu(children: suggestedActions + [copyMarkdown])
+            // 緊接在系統的「拷貝」那組後面(第一頁看得到),不放到最後一頁(#830)。
+            var children = suggestedActions
+            let editGroup = children.firstIndex { ($0 as? UIMenu)?.identifier == .standardEdit }
+            children.insert(copyMarkdown, at: editGroup.map { $0 + 1 } ?? children.endIndex)
+            return UIMenu(children: children)
         }
     }
 }
@@ -109,6 +113,12 @@ final class MarkdownSegmentTextView: UITextView {
         let traits = traitCollection.modifyingTraits { $0.preferredContentSizeCategory = category }
         attributedText = MarkdownTextAttributes.attributedString(for: document, traits: traits)
         cachedElements = nil
+    }
+
+    /// 唯讀的 UITextView 在有選取時不給「全選」;跨好幾段選取要它(#768、#830),還沒全選就提供。
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        if action == #selector(selectAll(_:)) { return selectedRange.length < (text as NSString).length }
+        return super.canPerformAction(action, withSender: sender)
     }
 
     override func layoutSubviews() {

@@ -220,6 +220,8 @@ public final class HostUpdates {
                 fail(with: SSHConnectionError.tailscaleCheckCancelled)
                 await waitForUserRetry()
                 if Task.isCancelled { return }
+                // 取消後連線不再自己撥號(#831):使用者按了「再試一次」才放行,接著重連會再叫出驗證。
+                await client.allowTailscaleCheckRetry()
                 failures = 0
                 needsSnapshot = snapshot == nil
                 continue
@@ -246,6 +248,13 @@ public final class HostUpdates {
 
     /// 使用者按「再試一次」(#221):讀不到的改回連線中並立刻重連;還在連的丟掉卡住的連線重新開始。
     public func retry() {
+        // 取消 Tailscale 重新驗證而停著(#831):跟 `load()` 一樣讓即時更新重新開始。
+        if isWaitingForRetry {
+            isWaitingForRetry = false
+            phase = .loading
+            userRetry.wake()
+            return
+        }
         switch phase {
         case .failed:
             phase = .loading

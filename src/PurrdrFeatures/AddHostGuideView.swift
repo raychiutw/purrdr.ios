@@ -84,6 +84,21 @@ struct AddHostGuideView: View {
                         withAnimation { scroller.scrollTo(Self.pairBottomID, anchor: .bottom) }
                     }
                 }
+                // 焦點改變時鍵盤升降、底部面板收放(#812),版面跟著變:聚焦的欄位不能落在鍵盤上方的列底下,
+                // 收起鍵盤後面板回來也不能蓋住剛才的欄位(#832)。等鍵盤動畫與版面更新完再捲。
+                .onChange(of: focus) { previous, focused in
+                    guard let target = AddHostGuideModel.scrollTarget(
+                        after: previous, focus: focused, step: step, manualPairingExpanded: manualExpanded) else { return }
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(350))
+                        withAnimation {
+                            switch target {
+                            case .field(let field): scroller.scrollTo(field, anchor: focused == nil ? .bottom : .center)
+                            case .pairBottom: scroller.scrollTo(Self.pairBottomID, anchor: .bottom)
+                            }
+                        }
+                    }
+                }
         }
     }
 
@@ -393,6 +408,7 @@ struct AddHostGuideView: View {
                 }
                 .accessibilityIdentifier("guide.field.\(identifier(field))")
         }
+        .id(field)
     }
 
     private func instructions(_ steps: [AddHostGuideInstruction]) -> some View {
@@ -504,6 +520,7 @@ struct AddHostGuideView: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(AppSurface.card, in: .rect(cornerRadius: 18))
+        .id(model.authentication == .importedKey ? AddHostGuideModel.Field.privateKey : .password)
     }
 
     /// 金鑰三步:打開終端機並貼上指令,回來測試連線。
@@ -559,6 +576,7 @@ struct AddHostGuideView: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(AppSurface.card, in: .rect(cornerRadius: 18))
+        .id(field)
     }
 
     private func identifier(_ field: AddHostGuideModel.Field) -> String {
