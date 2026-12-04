@@ -152,17 +152,6 @@ jobs:
             exit 1
           fi
 
-  # Windows 取檔腳本的契約測試已無對象:主機取檔改走主機服務(#783),PowerShell 取檔腳本與 windows-file-fetch-repro.py 已刪。
-  # master 的 branch protection 仍把這個名稱列為 required check,所以先保留同名、一律成功的 job;
-  # 從 required checks 拿掉這個名稱後,再刪掉這個 job。
-  windows-fetch-contract:
-    name: Windows 取檔腳本契約(共用存取案例)
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - name: 取檔已改走主機服務
-        run: echo "主機取檔只經主機服務(#783);app 沒有 Windows 取檔腳本,沒有契約可跑。"
-
   # 升版本號(MARKETING_VERSION)時要同時寫版本說明:目前版本號在 CHANGELOG.md 要有對應的 "## <版本號>" 段落。
   # 發版時 GitHub Release 的「本版更新」就是取這一段(見 testflight.yml)。
   changelog:

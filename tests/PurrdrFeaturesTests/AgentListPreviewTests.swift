@@ -170,6 +170,32 @@ struct AgentListPreviewTests {
         #expect(commands.count == 3)
     }
 
+    @Test("其他 Agent 的事件不延後工作中 Agent 的 30 秒預覽更新:從上次定期更新起算，中間讀了快照也不重新計時")
+    func otherAgentEventsDoNotPostponeWorkingRefresh() async throws {
+        let host = try await Self.makeHost(thenSnapshots: [Self.snapshot])
+        let shell = await host.shell
+        try shell.write(Fixtures.transcript(), to: ".claude/projects/-Users-demo-Projects/00000000-0000-0000-0000-000000000002.jsonl")
+        try shell.write(Fixtures.transcript(), to: ".claude/projects/-Users-demo-Projects-recipe-box/00000000-0000-0000-0000-000000000003.jsonl")
+        let clock = SimulatedClock()
+        let model = AgentListModel(client: HerdrClient(channel: host), transcripts: TranscriptReader(connection: ShellConversationConnection(host: host)), sleep: clock.sleep)
+        let task = Task { await model.run() }
+        defer { task.cancel() }
+        try await waitUntil { await host.bridge.executions.count == 3 }
+        try await waitUntil { await host.bridge.executions[2].closed }
+        try await waitUntil { await host.previewReads.count == 1 }
+        try await waitUntil { await clock.nextDeadline == .seconds(30) }
+        await clock.advance(to: .seconds(20))
+
+        await host.bridge.send(stdout: Self.paneEvent("w1:p6"), toExecution: 1)
+        try await waitUntil { await host.previewReads.count == 2 }
+        await clock.advance(to: .seconds(30))
+
+        try await waitUntil { await host.previewReads.count == 3 }
+        let commands = await host.previewReads
+        #expect(Self.panes(in: commands[1]) == ["w1:p6"])
+        #expect(Self.panes(in: commands[2]) == ["w1:pA", "w1:pB"])
+    }
+
     @Test("預覽重讀沒變(unchanged)：不通知觀察者(#582)")
     func unchangedPreviewReadDoesNotNotifyObservers() async throws {
         let host = try await Self.makeHost(thenSnapshots: [Self.snapshot])
