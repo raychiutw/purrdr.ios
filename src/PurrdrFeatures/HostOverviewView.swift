@@ -148,14 +148,14 @@ struct HostOverviewView: View {
         Section {
             Button("Remove Host", role: .destructive) { flow.requestDeletion(of: hostID, name: overview.name) }
                 .destructiveListAction()
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .center)
                 .accessibilityIdentifier("hosts.delete")
                 .confirmationDialog(
                     Text("Remove “\(flow.pendingDeletion?.name ?? "")” from This Device?"),
                     isPresented: Binding { flow.pendingDeletion != nil } set: { if !$0 { flow.cancelDeletion() } },
                     titleVisibility: .visible, presenting: flow.pendingDeletion
                 ) { request in
-                    Button("Remove Host", role: .destructive) { confirmRemoval(request) }
+                    Button("Remove Host", systemImage: "trash", role: .destructive) { confirmRemoval(request) }
                         .accessibilityIdentifier("hosts.delete.confirm")
                     Button("Cancel", role: .cancel) { flow.cancelDeletion() }
                 } message: { _ in

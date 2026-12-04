@@ -344,12 +344,13 @@ struct AccountView: View {
                     .accessibilityIdentifier("member.signInDevices")
                 }
                 Section {
-                    Button("Sign Out") { confirmingSignOut = true }
-                        .listAction()
+                    Button("Sign Out", role: .destructive) { confirmingSignOut = true }
+                        .destructiveListAction()
+                        .frame(maxWidth: .infinity, alignment: .center)
                         .accessibilityIdentifier("member.signOut")
                         // 確認對話框掛在觸發的按鈕上,錨定在按鈕(#625)。
                         .confirmationDialog("Sign Out?", isPresented: $confirmingSignOut, titleVisibility: .visible) {
-                            Button("Sign Out", role: .destructive) { Task { await model.signOut() } }
+                            Button("Sign Out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) { Task { await model.signOut() } }
                                 .accessibilityIdentifier("member.signOut.confirm")
                             Button("Cancel", role: .cancel) {}
                         } message: {
@@ -363,7 +364,7 @@ struct AccountView: View {
                 Section {
                     Button("Delete Member", role: .destructive) { startDeletion() }
                         .destructiveListAction()
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxWidth: .infinity, alignment: .center)
                         .accessibilityIdentifier("member.delete")
                 }
             }
@@ -403,7 +404,7 @@ struct AccountView: View {
             }
         }
         .alert("Delete Member?", isPresented: $confirmingDeletion) {
-            Button("Delete Member", role: .destructive) { Task { await model.deleteMember() } }
+            Button("Delete Member", systemImage: "trash", role: .destructive) { Task { await model.deleteMember() } }
                 .accessibilityIdentifier("member.delete.confirm")
             Button("Cancel", role: .cancel) {}
         } message: {

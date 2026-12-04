@@ -21,6 +21,9 @@ enum InlineButtonSize: Sendable {
 
     /// 可點範圍的最小邊長(HIG 觸控目標 44pt)。
     var hitTarget: CGFloat { max(height, 44) }
+
+    /// 可點範圍相對外觀向外擴的距離(單邊);外觀不變。
+    var hitOutset: CGFloat { (hitTarget - height) / 2 }
 }
 
 extension AccessibleColors {
@@ -160,6 +163,7 @@ private struct InlineButtonModifier: ViewModifier {
             content.controlSize(.large).buttonSizing(.flexible).frame(minWidth: size.minWidth)
         case .compact:
             content.controlSize(.regular).buttonSizing(.fitted).font(.subheadline)
+                .contentShape(.interaction, Rectangle().inset(by: -size.hitOutset))
         }
     }
 }

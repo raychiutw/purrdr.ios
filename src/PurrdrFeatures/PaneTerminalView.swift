@@ -229,13 +229,11 @@ struct TerminalBanner: View {
     private var action: some View {
         if model.canTakeOver {
             Button("Take Over") { model.takeOver() }
-                .filledProminentButtonStyle()
-                .frame(minHeight: 44)
+                .primaryInlineButton(size: .compact)
                 .accessibilityIdentifier("terminal.takeOver")
         } else if model.canReconnect {
             Button("Reconnect") { model.reconnect() }
-                .filledProminentButtonStyle()
-                .frame(minHeight: 44)
+                .primaryInlineButton(size: .compact)
                 .accessibilityIdentifier("terminal.reconnect")
         }
     }

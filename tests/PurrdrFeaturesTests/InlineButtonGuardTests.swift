@@ -43,8 +43,6 @@ struct InlineButtonGuardTests {
         "QuestionCardViews.swift": Exception(
             markers: ["buttonStyle(.bordered)", "filledProminentButtonStyle()"],
             reason: "提問 dock 取代輸入列,並排按鈕與標準最小寬 200pt 衝突,#850 已確認要另議"),
-        "PaneTerminalView.swift": Exception(
-            markers: ["filledProminentButtonStyle()"], reason: "終端機的 Take Over／Reconnect,與終端機批次 #838 同檔,該批次合併後再遷移"),
         "ComposerImageViews.swift": Exception(
             markers: [".buttonBorderShape("], reason: "系統 PasteButton 只能用 buttonBorderShape 調形狀"),
     ]
@@ -117,6 +115,7 @@ struct InlineButtonGuardTests {
         "ChangesView.swift": (2, "載入失敗的重試與送出審查意見是不同狀態"),
         "HostOverviewView.swift": (3, "主機狀態 switch 的不同分支,一次只會出現一顆"),
         "NewChatView.swift": (2, "開始新聊天與資料夾載入失敗的重試是不同狀態"),
+        "PaneTerminalView.swift": (2, "Take Over 與 Reconnect 是 if／else 的互斥分支"),
     ]
 
     static func primaryButtonCount(in file: SourceFile) -> Int {
