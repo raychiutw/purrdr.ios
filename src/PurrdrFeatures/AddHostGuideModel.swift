@@ -94,6 +94,21 @@ public final class AddHostGuideModel {
         field == nil
     }
 
+    /// 焦點改變後要捲到哪裡(#832):欄位聚焦時捲到那個欄位(鍵盤與鍵盤上方的「完成／下一步」列不蓋住它);
+    /// 收起鍵盤後底部面板回來,捲回剛才的欄位,配對頁展開手動輸入時捲到整組欄位的底部(三個欄位都在面板上方點得到)。
+    public enum ScrollTarget: Hashable, Sendable {
+        case field(Field)
+        case pairBottom
+    }
+
+    public nonisolated static func scrollTarget(
+        after previous: Field?, focus: Field?, step: Step, manualPairingExpanded: Bool
+    ) -> ScrollTarget? {
+        if let focus { return .field(focus) }
+        if step == .pair, manualPairingExpanded { return .pairBottom }
+        return previous.map { .field($0) }
+    }
+
     /// 要填的欄位(附「怎麼查」)。
     public enum Field: Hashable, Sendable {
         case address

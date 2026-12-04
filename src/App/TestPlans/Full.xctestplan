@@ -29,9 +29,7 @@
         "AccessibilityAuditUITests",
         "AddHostGuideUITests/testAccessibilityAudit()",
         "IPadLayoutUITests/testAccessibilityAuditTwoColumns()",
-        "ConversationUsageLoadingUITests/testLoadingThenSettlesWithoutMovingTheRing()",
-        "ConversationUITests/testSelectAcrossParagraphsAndCopyAsMarkdown()",
-        "AddHostUITests/testKeyboardDismissesAfterPasswordPrivateKeyNumberPadAndReturnOnPairFields()"
+        "ConversationUsageLoadingUITests/testLoadingThenSettlesWithoutMovingTheRing()"
       ]
     }
   ],
