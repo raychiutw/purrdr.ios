@@ -851,7 +851,7 @@ public final class ConversationModel {
             return SlashCatalog(fixed: commands)
         case .discovered:
             guard let slashDiscovery else { return SlashCatalog(sections: [SlashSection(source: .builtIn, commands: ClaudeBuiltinCommands.all)], isComplete: false) }
-            return await slashDiscovery.catalog(cwd: agent.cwd, transcriptPath: feed.path)
+            return await slashDiscovery.catalog(cwd: agent.cwd, transcriptPath: feed.path, paneID: paneID)
         }
     }
 
