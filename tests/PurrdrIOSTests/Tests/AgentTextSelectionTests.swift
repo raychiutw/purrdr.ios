@@ -32,6 +32,67 @@ struct AgentTextSelectionTests {
         return false
     }
 
+    /// 開好聊天,回傳列表裡 Agent 訊息的文字元件與列表的 controller。
+    func mountedText() async throws -> (ConversationLayoutTests.Mounted, MarkdownSegmentTextView, ChatListViewController) {
+        let line = ConversationLayoutTests.textLine(1, "The export now writes **date, amount, note**, and notes are quoted.\n\nAll 7 tests pass, including the new `testQuotesCommas`.")
+        let mounted = try await Self.layoutTests.open(window: [line], sceneActive: true)
+        try await Self.layoutTests.waitForFollow(mounted)
+        var textView: MarkdownSegmentTextView?
+        for _ in 0..<300 {
+            mounted.window.layoutIfNeeded()
+            textView = Self.findTextViews(mounted.window).first { $0.text.contains("The export now writes") && $0.window != nil }
+            if textView != nil { break }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        let text = try #require(textView, "列表裡沒有 Agent 訊息的文字元件")
+        let scroll = try #require(ConversationLayoutTests.findCollectionView(mounted.window))
+        let controller = try #require(DiagnosticRecorderIOSTests.controller(of: scroll))
+        return (mounted, text, controller)
+    }
+
+    @Test("文字選取中(長按或點兩下之後放開手指):列表「點訊息區收起鍵盤」的點擊不能把選取收掉(#830)")
+    func tapToDismissKeyboardKeepsTextSelection() async throws {
+        let (mounted, text, controller) = try await mountedText()
+        defer { mounted.chat.cancel(); mounted.window.isHidden = true }
+        try await Task.sleep(for: .milliseconds(300))
+        var dismissals = 0
+        controller.dismissKeyboardAction = { dismissals += 1 }
+
+        // 沒有選取文字:點訊息區照常收起鍵盤(#329)。
+        controller.perform(NSSelectorFromString("dismissKeyboard"))
+        #expect(dismissals == 1)
+
+        // 長按／點兩下選到文字後,文字元件是 first responder、有選取範圍;手指放開時,
+        // 列表的點擊手勢(cancelsTouchesInView = false)同時辨識成功,不能把選取與編輯選單收掉。
+        #expect(text.becomeFirstResponder(), "文字元件當不了 first responder")
+        text.selectedRange = NSRange(location: 0, length: 10)
+        controller.perform(NSSelectorFromString("dismissKeyboard"))
+        #expect(dismissals == 1, "選取文字時點擊仍收起鍵盤,選取與編輯選單跟著消失")
+        #expect(text.isFirstResponder)
+    }
+
+    @Test("唯讀訊息文字的編輯選單:還沒全選就有「全選」,「拷貝為 Markdown」緊接在拷貝那組後面(#830)")
+    func editMenuOffersSelectAllAndCopyAsMarkdownUpFront() async throws {
+        let (mounted, text, _) = try await mountedText()
+        defer { mounted.chat.cancel(); mounted.window.isHidden = true }
+        _ = text.becomeFirstResponder()
+        text.selectedRange = NSRange(location: 0, length: 5)
+        #expect(text.canPerformAction(#selector(UIResponder.selectAll(_:)), withSender: nil), "部分選取時沒有「全選」")
+        text.selectedRange = NSRange(location: 0, length: (text.text as NSString).length)
+        #expect(!text.canPerformAction(#selector(UIResponder.selectAll(_:)), withSender: nil), "已經全選還給「全選」")
+
+        let coordinator = try #require(text.delegate as? MarkdownTextSegmentView.Coordinator)
+        let copy = UIAction(title: "Copy") { _ in }
+        let lookUp = UIAction(title: "Look Up") { _ in }
+        let suggested: [UIMenuElement] = [
+            UIMenu(identifier: .standardEdit, options: .displayInline, children: [copy]),
+            UIMenu(identifier: .lookup, options: .displayInline, children: [lookUp]),
+        ]
+        let menu = try #require(coordinator.textView(text, editMenuForTextIn: NSRange(location: 0, length: 5), suggestedActions: suggested))
+        #expect(menu.children.map { ($0 as? UIMenu)?.identifier.rawValue ?? $0.title }
+            == [UIMenu.Identifier.standardEdit.rawValue, "Copy as Markdown", UIMenu.Identifier.lookup.rawValue])
+    }
+
     @Test("點在 Agent 訊息文字上:觸控落在文字元件,文字元件可選取")
     func touchesOnAgentTextReachTheTextView() async throws {
         let line = ConversationLayoutTests.textLine(1, "The export now writes **date, amount, note**, and notes are quoted.\n\nAll 7 tests pass, including the new `testQuotesCommas`.")
