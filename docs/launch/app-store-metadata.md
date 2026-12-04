@@ -19,7 +19,7 @@ App Store Connect → App → App Store 頁(各語言)。字數以字元計，�
 | 版權 | `2026 <要顯示的名稱>` | 由人工決定 |
 | 供應地區 | 147 個地區：**排除歐盟 27 國與中國大陸**(2026-11-16 已在 App Store Connect 設定) | 歐盟：數位服務法(DSA)要求公開貿易商(trader)身分與聯絡資料，個人開發者暫不申報;中國大陸：上架需 ICP 備案(工信部)。之後要開放時重新評估 |
 
-關鍵字不重複名稱與副標已有的字(Apple 會一起索引):agent、chat、coding、SSH。
+關鍵字不重複名稱與副標已有的字(Apple 會一起索引):agent、chat、coding、SSH、HTTPS。
 **不放其他公司的商標**(審查規範 2.3.7):關鍵字不用 Claude、Codex、Tailscale;描述中以「相容」的方式提及。
 
 ---
@@ -32,16 +32,16 @@ App Store Connect → App → App Store 頁(各語言)。字數以字元計，�
 Purrdr: Agent Chat
 ```
 
-**Subtitle**(28/30)
+**Subtitle**(30/30)
 
 ```
-Steer coding agents over SSH
+Coding agents via SSH or HTTPS
 ```
 
-**Promotional Text**(148/170,之後可隨時改、不用送審)
+**Promotional Text**(167/170,之後可隨時改、不用送審)
 
 ```
-Your coding agents, in your pocket. See which agents need you, answer their questions, and open a terminal — straight to your own computer over SSH.
+Your coding agents, in your pocket. See which agents need you, answer questions, and open a terminal — straight to the host service on your computer over SSH or HTTPS.
 ```
 
 **Keywords**(97/100)
@@ -98,10 +98,10 @@ Purrdr: Agent Chat
 隨身回覆電腦上的 coding agent
 ```
 
-**推廣文字**(93/170)
+**推廣文字**(104/170)
 
 ```
-把電腦上的 coding agent 帶在身上：一眼看出哪個 Agent 在等你，直接回答提問、送 prompt,或開終端機進電腦。經 SSH 直連你自己的電腦，對話不經過我們的伺服器。
+把電腦上的 coding agent 帶在身上：一眼看出哪個 Agent 在等你，直接回答提問、送 prompt,或開終端機進電腦。經 SSH 或 HTTPS 直連你電腦上的主機服務，對話不經過我們的伺服器。
 ```
 
 **關鍵字**(67/100)
