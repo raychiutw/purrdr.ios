@@ -50,7 +50,7 @@ final class ConversationHeaderUITests: XCTestCase {
     }
 
     /// 聊天面板的方案用量(#743):和主機頁同一個圓環卡(5 小時、7 天各一張,順序固定),XXXL 字級不超出螢幕;
-    /// Context 維持進度條卡片。資料來自 Demo 主機的 Codex。
+    /// Context 也是圓環卡(#873)。資料來自 Demo 主機的 Codex。
     @MainActor
     func testUsagePanelShowsRingCardsAtXXXL() {
         let app = XCUIApplication.launchUITestingConversation(paneID: "w3:p1", contentSize: "UICTContentSizeCategoryXXXL", viaLink: true)
@@ -63,13 +63,17 @@ final class ConversationHeaderUITests: XCTestCase {
         XCTAssertLessThanOrEqual(fiveHour.frame.maxX, app.frame.maxX, "XXXL 時圓環卡超出螢幕")
         let week = app.element("usage.sheet.week")
         XCTAssertTrue(app.scrollIntoView(week, search: .down, limit: 10, timeout: 5), "面板的方案用量沒有 7 天圓環卡")
-        // Context 區塊仍在(這個聊天有或還沒回報 context 都算):它不是方案用量,維持原樣。
+        // Context 區塊仍在(這個聊天有或還沒回報 context 都算);有回報時也是圓環卡(#873)。
         let context = app.element("usage.sheet.context")
         let contextEmpty = app.element("usage.sheet.context.empty")
         XCTAssertTrue(
             UITestWait.until(timeout: 5) { context.exists || contextEmpty.exists } || app.scrollIntoView(context, search: .up, limit: 10, timeout: 5)
                 || contextEmpty.exists,
             "面板的 Context 區塊不見了")
+        if context.exists {
+            XCTAssertTrue(context.label.hasPrefix("Context, "), "Context 圓環卡的 VoiceOver 句子不對:\(context.label)")
+            XCTAssertLessThanOrEqual(context.frame.maxX, app.frame.maxX, "XXXL 時 Context 圓環卡超出螢幕")
+        }
         XCTAssertFalse(app.element("planUsage.host").exists, "不該有單獨的用量頁")
     }
 }
