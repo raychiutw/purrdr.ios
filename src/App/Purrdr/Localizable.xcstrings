@@ -10033,17 +10033,6 @@
         }
       }
     },
-    "Pane Terminal" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "終端機"
-          }
-        }
-      }
-    },
     "Pass options after sh -s -- (example: HTTPS port 9443)." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15215,17 +15204,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "目前還無法顯示這個 Agent 的對話，請用終端機查看。"
-          }
-        }
-      }
-    },
-    "This agent’s screen" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這個 Agent 的畫面"
           }
         }
       }
