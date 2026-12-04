@@ -57,6 +57,8 @@ public protocol TerminalSessionModel: AnyObject, Observable {
     func released() async
     /// 鍵盤升降是否跟著改格數:登入 Shell 是;Pane 終端機不是(鍵盤只捲到游標，Pane 的尺寸不為鍵盤改變,#357)。
     var resizesWithKeyboard: Bool { get }
+    /// 按鍵與貼上的次數(只增不減);畫面看到它變了就停掉放手後的慣性捲動。
+    var inputSerial: Int { get }
     /// 終端機模擬器送出的鍵盤輸入。
     func type(_ data: Data)
     /// 一顆鍵(按鍵列或實體鍵盤);`modifiers` 是實體鍵盤按著的修飾鍵，與黏著修飾鍵合併。
@@ -76,6 +78,8 @@ extension TerminalSessionModel {
     public func resume() {}
     public func released() async {}
     public var resizesWithKeyboard: Bool { true }
+    /// 登入 Shell 在本機捲動、沒有遠端慣性,不需要計數。
+    public var inputSerial: Int { 0 }
 
     /// 按鍵列與貼上是否可用。
     public var isInteractive: Bool { status == .connected }

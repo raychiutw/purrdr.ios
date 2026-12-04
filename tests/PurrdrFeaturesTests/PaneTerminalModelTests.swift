@@ -527,6 +527,24 @@ struct PaneTerminalModelTests {
         #expect(!(await Self.sentInput(host)).isEmpty)
     }
 
+    @Test("按鍵、貼上進來時輸入序號遞增(畫面據此停掉放手後的慣性,打字後不再被捲回去);捲動不算", arguments: ["type", "press", "paste"])
+    func keyInputAdvancesInputSerial(input: String) async {
+        let host = FakeHost()
+        let clock = ScrollClock()
+        let model = await Self.connectedForScroll(host, clock: clock)
+
+        let before = model.inputSerial
+        model.scroll(.up, rows: 2, column: 0, row: 0)
+        #expect(model.inputSerial == before, "捲動不是輸入,不該停掉慣性")
+        switch input {
+        case "type": model.type(Data("x".utf8))
+        case "press": model.press(.escape)
+        default: model.paste("echo hi")
+        }
+        #expect(model.inputSerial == before + 1)
+        await Self.waitForSentinel(host, model)
+    }
+
     @Test("換方向時，反方向的待送量被清掉")
     func scrollQueueDropsOppositeDirectionOnReversal() async {
         let host = FakeHost()
