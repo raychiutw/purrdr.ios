@@ -41,6 +41,7 @@ struct TypographyMetricsTests {
     @Test("角色字型的行距等於 HIG 表格(Large)", arguments: [
         (TextRole.body, 22.0), (.codeBlock, 21), (.inlineCode(of: .body), 22), (.command, 18), (.identifier, 16),
         (.chatRowTitle, 20), (.chatRowPreview, 18), (.fileBadge, 13),
+        (.heading(level: 1), 28), (.heading(level: 2), 25), (.heading(level: 3), 22),
     ] as [(TextRole, CGFloat)])
     func roleLineAdvanceMatchesHIG(role: TextRole, expected: CGFloat) {
         let font = UIFont.purrdr(role, compatibleWith: Size.large.traits)
@@ -103,6 +104,34 @@ struct TypographyMetricsTests {
         }
     }
 
+    // MARK: - Agent 訊息的行內程式碼與區塊節奏(#877)
+
+    @Test("整行只有行內程式碼的那一行,行高等於內文行(Large 22、XXXL 29)", arguments: [Size.large, .xxxLarge])
+    func wholeLineInlineCodeMatchesBody(size: Size) {
+        let expected: CGFloat = size == .large ? 22 : 29
+        for markdown in ["Intro text\n\n`whole line code`\n\nOutro text", "Intro text\n\n**`bold code`**\n\nOutro text"] {
+            let heights = markdownLineHeights(markdown, size: size)
+            #expect(heights.count == 3, "\(markdown):\(heights)")
+            #expect(heights.count == 3 && Self.near(heights[1], expected), "\(size) \(markdown):\(heights) ≠ \(expected)")
+        }
+    }
+
+    @Test("文字段的上緣與下緣留白相同:程式碼區塊、表格上下的間距才相等(誤差 < 0.5pt)", arguments: [Size.large, .xxxLarge])
+    func segmentTopAndBottomSpaceMatch(size: Size) {
+        let samples = [
+            "A paragraph before the code block.",
+            "First paragraph.\n\nSecond paragraph wraps onto a new line because it is long enough to wrap.",
+            "## Heading at the end",
+            "Intro\n\n- one\n- two",
+            "Ends with `inline code`",
+            "`whole line code`",
+        ]
+        for sample in samples {
+            let space = segmentInkSpace(sample, size: size)
+            #expect(Self.near(space.top, space.bottom), "\(size) \(sample.prefix(12)):上 \(space.top)、下 \(space.bottom)")
+        }
+    }
+
     // MARK: - 終端機例外
 
     @Test("終端機格子高 = ascent + descent(leading 0);16pt 是 20")
@@ -122,6 +151,44 @@ struct TypographyMetricsTests {
             return host.sizeThatFits(in: CGSize(width: 2000, height: CGFloat.greatestFiniteMagnitude)).height
         }
         return height("Ag\nAg\nAg") - height("Ag\nAg")
+    }
+
+    /// 文字段在畫面上的高度(與 `MarkdownTextSegmentView.sizeThatFits` 相同)裡,第一行字頂之上與最後一行字底之下的留白。
+    /// 字頂 = 基線 − ascender、字底 = 基線 − descender(該行實際字型),與 SwiftUI 區塊的外框對齊方式相同。
+    private func segmentInkSpace(_ text: String, size: Size) -> (top: CGFloat, bottom: CGFloat) {
+        let view = MarkdownSegmentTextView(usingTextLayoutManager: true)
+        view.configureForReading()
+        // 實機是 3x;不在視窗裡時 displayScale 是 1,高度會進位到整點。
+        view.traitOverrides.displayScale = 3
+        let document = MarkdownTextDocument(blocks: Markdown.parse(text))
+        view.show(document, category: size.category)
+        let attributed = view.attributedText ?? NSAttributedString()
+        let width: CGFloat = 300
+        let height = view.readingSize(forWidth: width).height
+        let lineCount = { (frameHeight: CGFloat) -> [(baseline: CGFloat, font: UIFont)] in
+            view.frame = CGRect(x: 0, y: 0, width: width, height: frameHeight)
+            view.layoutIfNeeded()
+            guard let layout = view.textLayoutManager, let storage = layout.textContentManager else { return [] }
+            layout.ensureLayout(for: layout.documentRange)
+            var lines: [(baseline: CGFloat, font: UIFont)] = []
+            layout.enumerateTextLayoutFragments(from: layout.documentRange.location, options: [.ensuresLayout]) { fragment in
+                let paragraphStart = storage.offset(from: storage.documentRange.location, to: fragment.rangeInElement.location)
+                for line in fragment.textLineFragments {
+                    let offset = min(paragraphStart + line.characterRange.location, max(attributed.length - 1, 0))
+                    let font = attributed.attribute(.font, at: offset, effectiveRange: nil) as? UIFont ?? .preferredFont(forTextStyle: .body)
+                    lines.append((fragment.layoutFragmentFrame.minY + line.typographicBounds.minY + line.glyphOrigin.y, font))
+                }
+                return true
+            }
+            return lines
+        }
+        let unconstrained = lineCount(2000).count
+        let lines = lineCount(height)
+        #expect(lines.count == unconstrained, "畫面高度不能少排一行:\(text.prefix(12)) \(lines.count) ≠ \(unconstrained)")
+        guard let first = lines.first, let last = lines.last else { return (0, 0) }
+        let top = first.baseline - first.font.ascender
+        let bottom = height - (last.baseline - last.font.descender)
+        return (top, bottom)
     }
 
     private func markdownLineHeights(_ text: String, size: Size) -> [CGFloat] {

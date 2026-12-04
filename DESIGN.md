@@ -114,6 +114,7 @@ Purrdr 的 UI 與 UX 規範。依據是 Apple HIG(研究與逐畫面檢核清單
 4. **等寬文字的角色固定**(`TextRole`,值都是 text style):程式碼區塊 `codeBlock`(callout);行內程式碼 `inlineCode(of:)`(周圍文字的 text style 加等寬,UIKit 用 `purrdrMonospaced`);指令與可拷貝的片段 `command`(footnote);路徑、指紋等次要識別字 `identifier`(caption)。
 5. **終端機是唯一例外**(`TerminalTypography`):格子行高 = 字型 ascent + descent(leading 0、SwiftTerm `lineSpacing` 1.0),字級由使用者調,框線字元上下才接得起來;捲動距離與組字浮層都用同一個格子高(`cellHeight(for:)`)。
 6. 數學式附件比行高時,那一行由 TextKit 依附件高度撐高,不算違規。
+7. **Agent 訊息的區塊節奏**(#877):`UITextView` 的最後一行含 text style 的 leading(Large 約 1.7pt),SwiftUI 的 `Text` 不含。文字段(`MarkdownSegmentTextView.readingSize`)在畫面上**扣掉最後一行的 leading**,text container 照舊排得下最後一行;文字段上緣與下緣的留白相同,段落與程式碼區塊、表格之間的間距(VStack 10pt)上下相等。Markdown 標題用 `TextRole.heading(level:)`(1 級 title2 粗體、2 級 title3 粗體、其餘 headline)。
 
 ### 狀態色(#237)
 

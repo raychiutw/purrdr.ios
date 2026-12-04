@@ -51,6 +51,8 @@ enum TextRole: Hashable, Sendable {
     case chatRowPreview
     /// 檔案縮圖上的副檔名標籤。
     case fileBadge
+    /// Agent 訊息的 Markdown 標題:1 級 title2 粗體、2 級 title3 粗體、其餘 headline(本來就是 semibold,寫明以免 SwiftUI 的 weight 參數把它改細)。
+    case heading(level: Int)
 
     var spec: TypographySpec {
         switch self {
@@ -62,6 +64,9 @@ enum TextRole: Hashable, Sendable {
         case .chatRowTitle: TypographySpec(style: .subheadline, weight: .medium)
         case .chatRowPreview: TypographySpec(style: .footnote)
         case .fileBadge: TypographySpec(style: .caption2, weight: .bold)
+        case .heading(let level):
+            level <= 1 ? TypographySpec(style: .title2, weight: .bold)
+                : level == 2 ? TypographySpec(style: .title3, weight: .bold) : TypographySpec(style: .headline, weight: .semibold)
         }
     }
 }

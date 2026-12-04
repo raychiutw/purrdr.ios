@@ -89,7 +89,7 @@ private struct BlockView: View {
             ParagraphView(inlines: inlines)
         case .heading(let level, let inlines):
             InlineText(inlines)
-                .font(level <= 1 ? .title2.bold() : level == 2 ? .title3.bold() : .headline)
+                .font(.purrdr(.heading(level: level)))
                 .accessibilityAddTraits(.isHeader)
         case .list(let ordered, let start, let items):
             VStack(alignment: .leading, spacing: 4) {
