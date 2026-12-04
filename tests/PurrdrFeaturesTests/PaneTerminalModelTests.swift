@@ -475,6 +475,24 @@ struct PaneTerminalModelTests {
         #expect(await Self.sentScrolls(host, direction: "up").count == 6)
     }
 
+    @Test("佇列送空後 33ms 內再捲動也不立即送出:連續呼叫每拍最多送 3 列")
+    func scrollCooldownHoldsAfterQueueDrains() async {
+        let host = FakeHost()
+        let clock = ScrollClock()
+        let model = await Self.connectedForScroll(host, clock: clock)
+
+        model.scroll(.up, rows: 1, column: 0, row: 0)
+        model.scroll(.up, rows: 2, column: 0, row: 0)
+        model.scroll(.up, rows: 3, column: 0, row: 0)
+        await Self.waitForSentinel(host, model)
+        #expect(await Self.sentScrolls(host, direction: "up").count == 1, "冷卻期內只有第一列送出")
+
+        model.flushScroll()
+        model.type(Data("~".utf8))
+        await Self.eventually { await Self.sentScrolls(host, direction: "up").count >= 4 }
+        #expect(await Self.sentScrolls(host, direction: "up").count == 4, "下一拍再送 3 列")
+    }
+
     @Test("排隊超過 200ms 的捲動不再送出")
     func scrollQueueDropsExpiredScrolls() async {
         let host = FakeHost()

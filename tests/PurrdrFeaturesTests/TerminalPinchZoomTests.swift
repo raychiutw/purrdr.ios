@@ -71,6 +71,30 @@ struct TerminalPinchZoomTests {
         #expect(zoom.update(scale: 2) == 1)
     }
 
+    @Test("字級每次從 store 讀:別處改了偏好,這個 model 立刻跟上")
+    func fontSizeFollowsStore() {
+        let store = InMemoryTerminalFontSizeStore()
+        let model = Self.paneModel(store: store)
+        #expect(model.fontSize == 16)
+
+        store.save(22)
+
+        #expect(model.fontSize == 22)
+    }
+
+    @Test("捏合結束的目標字級等於起始字級:不寫偏好")
+    func unchangedTargetDoesNotWritePreference() {
+        let store = InMemoryTerminalFontSizeStore()
+        let model = Self.paneModel(store: store)
+        let zoom = TerminalPinchZoom(model: model)
+
+        zoom.begin()
+        zoom.end(scale: 1.02)
+
+        #expect(store.load() == nil)
+        #expect(model.fontSize == 16)
+    }
+
     @Test("登入 Shell 行為一致，且與 Pane 終端機共用偏好")
     func loginShellBehavesTheSame() {
         let store = InMemoryTerminalFontSizeStore()
@@ -85,5 +109,19 @@ struct TerminalPinchZoomTests {
         #expect(shell.fontSize == 24)
         #expect(store.load() == 24)
         #expect(Self.paneModel(store: store).fontSize == 24)
+    }
+}
+
+/// 捏合 transform 的原始碼守門:套在終端機視圖本身,不碰 SwiftUI 管理 frame 的容器;過程中裁切。
+@Suite("終端機捏合 view 守門")
+struct TerminalPinchViewSourceTests {
+    @Test("pinch 的 transform 設在手勢的 view,不設在 superview 容器")
+    func transformIsAppliedToGestureView() throws {
+        let file = try SourceScan.file("PaneTerminalView.swift")
+        let pinch = try #require(file.declaration("func", "pinch"))
+
+        #expect(!pinch.contains("superview"), "不要把 transform 套在 SwiftUI 管理 frame 的容器")
+        #expect(pinch.contains("layer.transform"))
+        #expect(pinch.contains("clipsToBounds"), "捏合期間要裁切")
     }
 }

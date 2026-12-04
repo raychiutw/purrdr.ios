@@ -85,6 +85,36 @@ struct NewChatShellTests {
         #expect(!sent.contains { $0.contains("agent.prompt") }, "不送訊息")
     }
 
+    @Test("選 Shell 時隱藏的第一則訊息不算沒送出的訊息")
+    func shellIgnoresHiddenMessageAsUnsent() async {
+        let host = FakeHost()
+        await Self.expectWorkspaceCreated(host)
+        let model = Self.model(host)
+        model.folder = "~/ledger"
+        model.message = "hidden draft"
+        model.selection = .shell
+
+        _ = await model.start()
+
+        #expect(model.unsentMessage == nil)
+    }
+
+    @Test("讀續接清單途中切到 Shell:過期的結果不寫回")
+    func staleResumeListDoesNotOverwriteShell() async {
+        let service = NewChatResumeTests.hostService()
+        let model = NewChatResumeTests.model(service)
+        model.folder = "/Users/demo/ledger"
+        service.hold("sessions.list")
+
+        let refresh = Task { await model.refreshSessions() }
+        for _ in 0..<200 where service.requests(of: "sessions.list").isEmpty { try? await Task.sleep(for: .milliseconds(5)) }
+        model.selection = .shell
+        service.releaseHeld()
+        await refresh.value
+
+        #expect(model.sessions == .idle)
+    }
+
     @Test("在既有 Workspace 選 Shell:只建立 Tab,不啟動 Agent")
     func startInExistingWorkspaceCreatesTabOnly() async {
         let host = FakeHost()
