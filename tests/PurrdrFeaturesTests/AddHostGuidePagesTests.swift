@@ -12,15 +12,15 @@ struct AddHostGuidePagesTests {
     @Test("第一頁只有一頁;選擇往前疊一頁，返回少一頁")
     func pagesFollowSteps() {
         let model = AddHostGuideModelTests.model()
-        #expect(model.pages == [.kind])
-        model.choose(.ssh)
-        #expect(model.pages == [.kind, .system])
+        #expect(model.pages == [.system])
         model.choose(.macOS)
-        #expect(model.pages == [.kind, .system, .sshMethod])
+        #expect(model.pages == [.system, .kind])
+        model.choose(.ssh)
+        #expect(model.pages == [.system, .kind, .sshMethod])
         model.back()
-        #expect(model.pages == [.kind, .system])
+        #expect(model.pages == [.system, .kind])
         model.back()
-        #expect(model.pages == [.kind])
+        #expect(model.pages == [.system])
     }
 
     @Test("儲存後到完成頁:前面的頁還在、完成頁不能返回")

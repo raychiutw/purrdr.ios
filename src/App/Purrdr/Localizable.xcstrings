@@ -1062,6 +1062,17 @@
         }
       }
     },
+    "A menu appears: 1 Install with these settings, 2 Customize, 3 Cancel. Press 1 to continue. The first time, it asks you to agree: this host’s Tailscale name (for example studio.tail1234.ts.net) is written to public Certificate Transparency logs. If port 443 is used by another tailscale serve, the installer picks another HTTPS port." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "執行後會出現選單：1 用這些設定安裝、2 自訂、3 取消，按 1 繼續。第一次安裝會請你同意：這台主機的 Tailscale 名稱（例如 studio.tail1234.ts.net）會寫進公開的 Certificate Transparency 紀錄。如果 443 埠已被其他 tailscale serve 使用，安裝程式會自動改用其他 HTTPS 埠。"
+          }
+        }
+      }
+    },
     "A new Tab opens in this Workspace." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1113,6 +1124,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "讓手機和 Agent 溝通的小程式。"
+          }
+        }
+      }
+    },
+    "About Tailscale on macOS" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關於 macOS 上的 Tailscale"
+          }
+        }
+      }
+    },
+    "About Tailscale SSH" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關於 Tailscale SSH"
+          }
+        }
+      }
+    },
+    "Admin Console" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理主控台"
           }
         }
       }
@@ -1366,6 +1410,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "進階"
+          }
+        }
+      }
+    },
+    "Advanced · needs the open-source tailscaled version on the Mac" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "進階 · Mac 要另外安裝開源的 tailscaled 版本"
+          }
+        }
+      }
+    },
+    "Advanced: Custom Settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "進階：自訂設定"
           }
         }
       }
@@ -6799,6 +6865,17 @@
         }
       }
     },
+    "If purrdr pair isn’t found, open a new terminal window, or run it with the full path printed at the end of the install." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到 purrdr pair 時，請開一個新的終端機視窗再試，或改用安裝完成時印出的完整路徑執行。"
+          }
+        }
+      }
+    },
     "If this account is an administrator, open PowerShell as an administrator and paste this line instead." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6817,6 +6894,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "同一個 email 已經是會員時,會直接登入那個會員。"
+          }
+        }
+      }
+    },
+    "If you haven’t changed your Tailscale access rules (policy file), the default rule already lets your own devices connect in check mode. If you have, they must allow both network access and SSH access." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果沒改過 Tailscale 的存取規則（policy file），預設規則已允許你自己的裝置以 check mode 連線。改過的話，要同時允許網路存取與 SSH 存取。"
           }
         }
       }
@@ -6909,6 +6997,28 @@
         }
       }
     },
+    "In check mode you may need to sign in to Tailscale again in your browser before connecting. Purrdr takes you there." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 check mode 下，連線前可能要在瀏覽器重新登入 Tailscale，Purrdr 會帶你過去。"
+          }
+        }
+      }
+    },
+    "In the Tailscale admin console, open the DNS page and turn on MagicDNS and HTTPS Certificates." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Tailscale 管理主控台開啟 DNS 頁，打開 MagicDNS 與 HTTPS Certificates。"
+          }
+        }
+      }
+    },
     "In Use" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6986,13 +7096,24 @@
         }
       }
     },
-    "Install Tailscale on that computer and sign in." : {
+    "Install Steps" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在那台主機安裝 Tailscale 並登入。"
+            "value" : "安裝步驟"
+          }
+        }
+      }
+    },
+    "Install Options" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安裝選項"
           }
         }
       }
@@ -7565,6 +7686,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Linux"
+          }
+        }
+      }
+    },
+    "Linux Download Page" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linux 下載頁"
           }
         }
       }
@@ -9142,6 +9274,17 @@
         }
       }
     },
+    "On that Mac, use Tailscale’s open source tailscaled variant. The Standalone and Mac App Store versions can’t be a Tailscale SSH server." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台 Mac 上要用 Tailscale 的開源 tailscaled 版本。Standalone 版與 Mac App Store 版都不能讓其他裝置用 Tailscale SSH 連進來。"
+          }
+        }
+      }
+    },
     "On Windows, if this account is an administrator, open PowerShell as an administrator and paste this line instead." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9149,6 +9292,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在 Windows 上，如果這個帳號是系統管理員，請以系統管理員身分打開 PowerShell，改貼上這一行。"
+          }
+        }
+      }
+    },
+    "On Windows, irm | iex cannot take options. Use this form instead (example: HTTPS port 9443)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Windows 的 irm | iex 不能帶選項，請改用這個寫法（範例：HTTPS 埠 9443）。"
           }
         }
       }
@@ -9450,13 +9604,13 @@
         }
       }
     },
-    "Open Terminal, paste this line, then press Enter." : {
+    "Open Terminal, paste these lines one at a time, then press Enter after each." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打開終端機，貼上這行，按 Enter。"
+            "value" : "打開終端機，一次貼一行，每貼一行就按 Enter。"
           }
         }
       }
@@ -9659,6 +9813,28 @@
         }
       }
     },
+    "Or put an environment variable before sh." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "或在 sh 前面放環境變數。"
+          }
+        }
+      }
+    },
+    "Or set an environment variable first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "或先設定環境變數。"
+          }
+        }
+      }
+    },
     "Or tell the agent what to do" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9732,6 +9908,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已覆寫"
+          }
+        }
+      }
+    },
+    "Paste this line to have Tailscale manage SSH connections from your Tailscale network, then press Enter." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "貼上這行並按 Enter，讓 Tailscale 管理從你的 Tailscale 網路進來的 SSH 連線。"
           }
         }
       }
@@ -9853,6 +10040,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "終端機"
+          }
+        }
+      }
+    },
+    "Pass options after sh -s -- (example: HTTPS port 9443)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選項放在 sh -s -- 後面（範例：HTTPS 埠 9443）。"
           }
         }
       }
@@ -10894,6 +11092,17 @@
         }
       }
     },
+    "Quit and remove the Tailscale app first if it’s installed on that Mac." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果那台 Mac 已經裝了 Tailscale App，請先結束並移除。"
+          }
+        }
+      }
+    },
     "Rack" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11055,6 +11264,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不在家時建議用這個"
+          }
+        }
+      }
+    },
+    "Recommended · Install the Purrdr host service for send-when-done and stuck alerts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建議 · 在主機裝主機服務，可用「做完再送」與卡住提醒"
           }
         }
       }
@@ -11803,6 +12023,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "搜尋 Tab、Workspace、主機"
+          }
+        }
+      }
+    },
+    "See all install options on the website." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在官網查看所有安裝選項。"
           }
         }
       }
@@ -13457,6 +13688,17 @@
         }
       }
     },
+    "Tailscale only recommends tailscaled on macOS for experienced macOS system administrators." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tailscale 表示，macOS 上的 tailscaled 只建議給有經驗的 macOS 系統管理員使用。"
+          }
+        }
+      }
+    },
     "Tailscale SSH" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13697,6 +13939,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "文字大小"
+          }
+        }
+      }
+    },
+    "That host also needs herdr 0.9.5 or later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "那台主機也要有 herdr 0.9.5 以上。"
           }
         }
       }
@@ -14676,6 +14929,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "工作目錄與最後一次 commit 相同。"
+          }
+        }
+      }
+    },
+    "Then sign in." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接著登入。"
+          }
+        }
+      }
+    },
+    "Then start tailscaled." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接著啟動 tailscaled。"
           }
         }
       }
@@ -15777,6 +16052,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不支援這種金鑰。請改用這支裝置的金鑰。"
+          }
+        }
+      }
+    },
+    "This line downloads the host service, makes the purrdr command available in new terminal windows, turns on HTTPS through Tailscale Serve, and turns on automatic updates. It doesn’t need administrator rights or sudo." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這行指令會下載主機服務、讓新開的終端機視窗可以直接執行 purrdr、經由 Tailscale Serve 開啟 HTTPS，並開啟自動更新。不需要管理員權限或 sudo。"
           }
         }
       }
@@ -17530,6 +17816,17 @@
         }
       }
     },
+    "Want to change a setting first? Open this section." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "想先改設定嗎？展開這一區。"
+          }
+        }
+      }
+    },
     "We couldn’t find a member for this account. Do you want to join?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17790,6 +18087,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "工作中…"
+          }
+        }
+      }
+    },
+    "Works on most hosts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "大多數主機都能用"
           }
         }
       }
@@ -18718,6 +19026,105 @@
       "extractionState" : "manual",
       "shouldTranslate" : false,
       "localizations" : {}
+    },
+    "HTTPS port. Default 443." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HTTPS 埠，預設 443。"
+          }
+        }
+      }
+    },
+    "herdr session name." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "herdr session 名稱。"
+          }
+        }
+      }
+    },
+    "Turn automatic updates on." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟自動更新。"
+          }
+        }
+      }
+    },
+    "Turn automatic updates off." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉自動更新。"
+          }
+        }
+      }
+    },
+    "Make the purrdr command available in new terminal windows." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讓新開的終端機視窗可以使用 purrdr 指令。"
+          }
+        }
+      }
+    },
+    "Don’t make the purrdr command available in new terminal windows." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不讓新開的終端機視窗使用 purrdr 指令。"
+          }
+        }
+      }
+    },
+    "Install Homebrew first if that Mac doesn’t have it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果那台 Mac 還沒有 Homebrew，請先安裝。"
+          }
+        }
+      }
+    },
+    "Open a terminal on that computer, then install Tailscale and sign in." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台主機開啟終端機，安裝 Tailscale 並登入。"
+          }
+        }
+      }
+    },
+    "Homebrew" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Homebrew"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

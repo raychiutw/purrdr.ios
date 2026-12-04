@@ -14,8 +14,8 @@ struct AddHostGuideFailureAndNotificationTests {
         let broken = FakeHost()
         await broken.failConnection(with: SSHConnectionError.connectionLost)
         let model = AddHostGuideModel(store: MemoryHostStore(), makeChannel: ChannelFactory(broken).make)
-        model.choose(.ssh)
         model.choose(system)
+        model.choose(.ssh)
         model.choose(method)
         model.advance()
         if method == .native, let location {
@@ -88,8 +88,8 @@ struct AddHostGuideFailureAndNotificationTests {
         await changed.failConnection(
             with: SSHConnectionError.hostKeyChanged(presented: AddHostGuideModelTests.fingerprint, pinned: HostEditorModelTests.otherFingerprint))
         let model2 = AddHostGuideModel(store: MemoryHostStore(), makeChannel: ChannelFactory(changed).make)
-        model2.choose(.ssh)
         model2.choose(.macOS)
+        model2.choose(.ssh)
         model2.choose(.tailscale)
         model2.advance()
         model2.address = "studio-mac"
@@ -104,8 +104,8 @@ struct AddHostGuideFailureAndNotificationTests {
     static func saved(signedIn: Bool) async throws -> AddHostGuideModel {
         let model = AddHostGuideModel(
             store: MemoryHostStore(), isSignedIn: { signedIn }, makeChannel: ChannelFactory(await HostEditorModelTests.healthyHost()).make)
-        model.choose(.ssh)
         model.choose(.macOS)
+        model.choose(.ssh)
         model.choose(.tailscale)
         model.advance()
         model.address = "studio-mac"
@@ -157,8 +157,8 @@ struct AddHostGuideFailureAndNotificationTests {
             makeChannel: ChannelFactory(await HostEditorModelTests.healthyHost()).make)
         let model = hosts.screens.makeAddHostGuide()
         model.attachHostServiceInstaller { _ in nil }  // 這題只看最後一頁的通知判斷,略過主機服務那一頁(#778)
-        model.choose(.ssh)
         model.choose(.macOS)
+        model.choose(.ssh)
         model.choose(.tailscale)
         model.advance()
         model.address = "studio-mac"

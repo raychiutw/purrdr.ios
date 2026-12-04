@@ -112,34 +112,34 @@ final class AddHostUITests: XCTestCase {
         done.tap()
     }
 
-    /// 在引導較深的一頁時按系統返回,回到第一頁(選連線方式)。
+    /// 在引導較深的一頁時按系統返回,回到第一頁(選作業系統)。
     @MainActor
     private func returnToGuideStart(_ app: XCUIApplication) {
-        for _ in 0..<8 where !app.buttons["guide.option.ssh"].isHittable {
+        for _ in 0..<8 where !app.buttons["guide.option.macOS"].isHittable {
             app.navigationBars.buttons.element(boundBy: 0).tap()
-            _ = app.buttons["guide.option.ssh"].waitUntilHittable(timeout: 1)
+            _ = app.buttons["guide.option.macOS"].waitUntilHittable(timeout: 1)
         }
-        XCTAssertTrue(app.buttons["guide.option.ssh"].isHittable, "沒有回到引導第一頁")
+        XCTAssertTrue(app.buttons["guide.option.macOS"].isHittable, "沒有回到引導第一頁")
     }
 
     @MainActor
     private func openGuide(_ app: XCUIApplication) {
         // 已經在引導第一頁(例如上一段剛返回)就不用再開。
-        if app.buttons["guide.option.ssh"].isHittable { return }
+        if app.buttons["guide.option.macOS"].isHittable { return }
         app.openHostsTab()
         let add = app.buttons["hosts.add"]
         XCTAssertTrue(add.waitUntilExists(timeout: 5))
         add.tap()
-        XCTAssertTrue(app.buttons["guide.option.ssh"].waitUntilExists(timeout: 5), "沒有開出新增主機引導")
+        XCTAssertTrue(app.buttons["guide.option.macOS"].waitUntilExists(timeout: 5), "沒有開出新增主機引導")
     }
 
     /// HTTPS 路徑到配對那一頁。
     @MainActor
     private func openPairStep(_ app: XCUIApplication) {
         openGuide(app)
-        app.buttons["guide.option.https"].tap()
+        app.buttons["guide.option.linux"].tap()
+        app.buttons["guide.option.https"].tapWhenReady()
         app.buttons["guide.next"].tapWhenReady()
-        app.buttons["guide.option.linux"].tapWhenReady()
         app.buttons["guide.next"].tapWhenReady()
         XCTAssertTrue(app.buttons["Enter It Manually"].firstMatch.waitUntilExists(timeout: 5), "沒有到配對那一頁")
     }
@@ -148,8 +148,8 @@ final class AddHostUITests: XCTestCase {
     @MainActor
     private func openTailscaleDetails(_ app: XCUIApplication) {
         openGuide(app)
-        app.buttons["guide.option.ssh"].tap()
         app.buttons["guide.option.macOS"].tapWhenReady()
+        app.buttons["guide.option.ssh"].tapWhenReady()
         app.buttons["guide.option.tailscale"].tapWhenReady()
         app.buttons["guide.next"].tapWhenReady()
         XCTAssertTrue(app.textFields["guide.field.port"].waitUntilExists(timeout: 5), "沒有到填主機那一頁")
@@ -159,8 +159,8 @@ final class AddHostUITests: XCTestCase {
     @MainActor
     private func openNativeSSHLogin(_ app: XCUIApplication) {
         openGuide(app)
-        app.buttons["guide.option.ssh"].tap()
         app.buttons["guide.option.macOS"].tapWhenReady()
+        app.buttons["guide.option.ssh"].tapWhenReady()
         app.buttons["guide.option.native"].tapWhenReady()
         app.buttons["guide.next"].tapWhenReady()
         app.buttons["guide.option.home"].tapWhenReady()

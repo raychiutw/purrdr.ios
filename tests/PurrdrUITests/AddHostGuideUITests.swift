@@ -40,24 +40,25 @@ final class AddHostGuideUITests: XCTestCase {
             openGuide(app)
 
             XCTAssertTrue(app.staticTexts["guide.title"].exists)
-            XCTAssertTrue(app.buttons["guide.option.ssh"].exists)
-            XCTAssertTrue(app.buttons["guide.option.https"].exists)
+            XCTAssertTrue(app.buttons["guide.option.macOS"].exists)
+            XCTAssertTrue(app.buttons["guide.option.linux"].exists)
+            XCTAssertTrue(app.buttons["guide.option.windows"].exists)
             XCTAssertFalse(app.textFields["guide.field.address"].exists, "第一頁不該出現欄位")
-            app.buttons["guide.option.ssh"].tap()
+            app.buttons["guide.option.macOS"].tap()
 
             // 每一步是 push 的一頁:左上是系統返回鈕(回上一步),沒有另外的 Cancel(#622)。
-            XCTAssertTrue(app.buttons["guide.option.macOS"].waitUntilExists(timeout: 5))
+            XCTAssertTrue(app.buttons["guide.option.ssh"].waitUntilExists(timeout: 5))
+            XCTAssertTrue(app.buttons["guide.option.https"].exists, "Mac 的連線方式頁要有 HTTPS 與 SSH")
             XCTAssertFalse(app.buttons["Cancel"].exists, "引導不該有 Cancel")
             XCTAssertFalse(app.buttons["guide.cancel"].exists, "引導不該有 Cancel")
             app.navigationBars.buttons.element(boundBy: 0).tap()
-            XCTAssertTrue(app.buttons["guide.option.ssh"].waitUntilExists(timeout: 5), "左上 < 沒有回上一步")
-            app.buttons["guide.option.ssh"].tap()
-
-            app.buttons["guide.option.macOS"].tapWhenReady()
+            XCTAssertTrue(app.buttons["guide.option.macOS"].waitUntilExists(timeout: 5), "左上 < 沒有回上一步")
+            app.buttons["guide.option.macOS"].tap()
+            app.buttons["guide.option.ssh"].tapWhenReady()
             app.buttons["guide.option.tailscale"].tapWhenReady()
 
             // 開啟 SSH:指令可拷貝與分享到電腦。
-            XCTAssertTrue(app.staticTexts["tailscale set --ssh"].waitUntilExists(timeout: 5))
+            XCTAssertTrue(app.staticTexts["sudo tailscale set --ssh"].waitUntilExists(timeout: 5))
             XCTAssertTrue(app.buttons["guide.copy"].exists)
             XCTAssertTrue(app.buttons["guide.share"].exists)
             app.buttons["guide.next"].tap()
@@ -91,8 +92,8 @@ final class AddHostGuideUITests: XCTestCase {
         // 原生 SSH(#342):開啟 SSH → 在哪裡連 → 主機與帳號 → 密碼 → 測試連線並加入;密碼路徑不出現「key」。
         step("原生 SSH 密碼路徑") {
             openGuide(app)
-            app.buttons["guide.option.ssh"].tap()
             app.buttons["guide.option.macOS"].tapWhenReady()
+            app.buttons["guide.option.ssh"].tapWhenReady()
             app.buttons["guide.option.native"].tapWhenReady()
             XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Remote Login")).firstMatch.waitUntilExists(timeout: 5))
             app.buttons["guide.next"].tap()
@@ -133,14 +134,14 @@ final class AddHostGuideUITests: XCTestCase {
         // HTTPS:準備 Tailscale、裝主機服務、掃 QR code 配對、測試、存檔。
         step("HTTPS 路徑掃 QR code 存成主機") {
             openGuide(app)
-            app.buttons["guide.option.https"].tap()
+            app.buttons["guide.option.macOS"].tap()
+            app.buttons["guide.option.https"].tapWhenReady()
 
             // 準備 Tailscale:App Store 與下載頁連結都能分享到電腦。
             XCTAssertTrue(app.descendants(matching: .any)["guide.link"].firstMatch.waitUntilExists(timeout: 5))
             XCTAssertTrue(app.descendants(matching: .any)["guide.shareLink"].firstMatch.exists)
             app.buttons["guide.next"].tapWhenReady()
 
-            app.buttons["guide.option.macOS"].tapWhenReady()
             XCTAssertTrue(
                 app.staticTexts["curl -fsSL https://github.com/raychiutw/purrdr.host/releases/latest/download/install.sh | sh"]
                     .waitUntilExists(timeout: 5))
@@ -172,8 +173,8 @@ final class AddHostGuideUITests: XCTestCase {
         let app = XCUIApplication.launchUITesting(
             arguments: ["-AppleInterfaceStyle", "Dark"], contentSize: "UICTContentSizeCategoryXXXL")
         openGuide(app)
-        app.buttons["guide.option.ssh"].tap()
         app.buttons["guide.option.macOS"].tapWhenReady()
+        app.buttons["guide.option.ssh"].tapWhenReady()
         app.buttons["guide.option.tailscale"].tapWhenReady()
         app.buttons["guide.next"].tapWhenReady()
         XCTAssertTrue(app.textFields["guide.field.address"].waitUntilExists(timeout: 5))
@@ -192,8 +193,8 @@ final class AddHostGuideUITests: XCTestCase {
             let app = XCUIApplication.launchUITesting(flags: [], contentSize: size)
             openGuide(app)
             try audit(app, "新增主機引導(選連線方式)", contentSize: size)
-            app.buttons["guide.option.ssh"].tap()
             app.buttons["guide.option.macOS"].tapWhenReady()
+            app.buttons["guide.option.ssh"].tapWhenReady()
             app.buttons["guide.option.tailscale"].tapWhenReady()
             XCTAssertTrue(app.buttons["guide.next"].waitUntilExists(timeout: 5))
             try audit(app, "新增主機引導(開啟 SSH)", contentSize: size)
@@ -216,8 +217,8 @@ final class AddHostGuideUITests: XCTestCase {
             let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember], contentSize: size)
             let label = size ?? "預設"
             openGuide(app)
-            app.buttons["guide.option.ssh"].tapWhenReady()
             app.buttons["guide.option.macOS"].tapWhenReady()
+            app.buttons["guide.option.ssh"].tapWhenReady()
             app.buttons["guide.option.tailscale"].tapWhenReady()
             app.buttons["guide.next"].tapWhenReady()
             let address = app.textFields["guide.field.address"]
@@ -270,7 +271,7 @@ final class AddHostGuideUITests: XCTestCase {
         let add = app.buttons["hosts.add"]
         XCTAssertTrue(add.waitUntilExists(timeout: 5))
         add.tap()
-        XCTAssertTrue(app.buttons["guide.option.ssh"].waitUntilExists(timeout: 5), "沒有開出新增主機引導")
+        XCTAssertTrue(app.buttons["guide.option.macOS"].waitUntilExists(timeout: 5), "沒有開出新增主機引導")
     }
 }
 

@@ -195,7 +195,7 @@ final class AccessibilityAuditUITests: XCTestCase {
             app.scrollToTopBar(containing: "hosts.add")
             XCTAssertTrue(app.buttons["hosts.add"].waitUntilExists(timeout: 5))
             app.buttons["hosts.add"].tap()
-            XCTAssertTrue(app.buttons["guide.option.ssh"].waitUntilExists(timeout: 5))
+            XCTAssertTrue(app.buttons["guide.option.macOS"].waitUntilExists(timeout: 5))
             try audit(app, "新增主機", contentSize: size)
             app.terminate()
         }
