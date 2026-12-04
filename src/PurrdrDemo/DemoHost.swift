@@ -171,6 +171,11 @@ public actor DemoHost: HostChannel {
         if command == HerdrCommand.version(HerdrInstallation()) {
             return DemoFinishedSession(events: [.stdout(Data("herdr 0.9.5\n".utf8)), .exit(code: 0)])
         }
+        // 加入主機的檢查(#778):Demo 主機已裝好主機服務,版本就是它的主機服務傳輸那一版。
+        if command == HostServiceCommand.version {
+            let output = "installed: \(DemoHostServiceSession.hostServiceVersion)\n"
+            return DemoFinishedSession(events: [.stdout(Data(output.utf8)), .exit(code: 0)])
+        }
         let program = command.split(separator: " ").first.map(String.init) ?? command
         return DemoFinishedSession(events: [
             .stderr(Data("sh: \(program): command not found\n".utf8)),

@@ -79,6 +79,7 @@ final class AddHostGuideUITests: XCTestCase {
             let save = app.buttons["guide.save"]
             XCTAssertTrue(save.waitUntilExists(timeout: 15), "沒有通過連線測試\n\(app.debugDescription)")
             save.tap()
+            app.continuePastHostServiceCheck()
             XCTAssertTrue(app.buttons["guide.done"].waitUntilExists(timeout: 5))
             app.buttons["guide.done"].tap()
 
@@ -125,6 +126,7 @@ final class AddHostGuideUITests: XCTestCase {
             if trust.exists { trust.tap() }
             XCTAssertTrue(save.waitUntilExists(timeout: 15))
             save.tap()
+            app.continuePastHostServiceCheck()
             app.buttons["guide.done"].tapWhenReady()
         }
 
@@ -227,6 +229,7 @@ final class AddHostGuideUITests: XCTestCase {
             let save = app.buttons["guide.save"]
             XCTAssertTrue(save.waitUntilExists(timeout: 15), "\(label):沒有通過連線測試")
             save.tap()
+            app.continuePastHostServiceCheck()
             let card = app.element("guide.notifications")
             XCTAssertTrue(card.waitUntilExists(timeout: 10), "\(label):沒有通知開關")
             let toggle = app.switches.matching(NSPredicate(format: "identifier BEGINSWITH 'account.push.'")).firstMatch

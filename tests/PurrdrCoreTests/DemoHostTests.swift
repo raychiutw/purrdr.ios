@@ -32,6 +32,16 @@ struct DemoHostTests {
         ])
     }
 
+    /// Demo 主機已經裝好主機服務(它的主機服務傳輸就是那一版):加入主機的檢查(#778)不該當成沒裝而要求代裝。
+    @Test("加入主機的檢查:Demo 主機回報已安裝、版本與主機服務傳輸相同")
+    func hostServiceCheckReportsInstalled() async throws {
+        let demo = DemoHost()
+        let check = try await HostServiceInstaller(execute: { try await demo.execute($0) }).check()
+
+        #expect(check == .installed(version: DemoHostServiceSession.hostServiceVersion))
+        #expect(HostServiceRequirement.isSatisfied(by: DemoHostServiceSession.hostServiceVersion))
+    }
+
     @Test("訂閱事件:Demo 主機接受訂閱，之後保持開著(沒有事件)")
     func subscribeStartsAndStaysOpen() async throws {
         let events = try await HerdrClient(channel: DemoHost()).subscribe(EventSubscription.hostWide)

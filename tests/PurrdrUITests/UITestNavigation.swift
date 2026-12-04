@@ -182,6 +182,13 @@ extension XCUIElement {
 }
 
 extension XCUIApplication {
+    /// 新增主機引導儲存 SSH 主機後的主機服務那一頁(#778):Demo 主機已裝好主機服務,顯示「已就緒」,按「繼續」往下。
+    @MainActor
+    func continuePastHostServiceCheck(file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(element("hostServiceInstall.done").waitUntilExists(timeout: 15), "儲存 SSH 主機後沒有主機服務已就緒", file: file, line: line)
+        buttons["hostServiceInstall.continue"].tapWhenReady()
+    }
+
     /// 以 accessibility identifier 找任何種類的元素(各類別不再各寫一份 `element(_:in:)`)。
     func element(_ identifier: String) -> XCUIElement {
         descendants(matching: .any)[identifier].firstMatch

@@ -237,6 +237,7 @@ final class HostsUITests: XCTestCase {
             let save = app.buttons["guide.save"]
             XCTAssertTrue(save.waitUntilExists(timeout: 15), "按下測試後沒有通過連線測試\n\(app.debugDescription)")
             save.tap()
+            app.continuePastHostServiceCheck()
             app.buttons["guide.done"].tapWhenReady()
             app.openHostsTab()
             // 匯入的主機成為選取中主機:右上電腦圖示選單的標籤是「Host: 主機名」(#616)。

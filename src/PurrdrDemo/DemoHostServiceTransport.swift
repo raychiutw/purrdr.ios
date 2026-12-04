@@ -21,7 +21,7 @@ public struct DemoHostServiceTransport: HostServiceTransport {
 
 /// 一條 Demo 主機服務連線:收協定訊息、回協定訊息。
 actor DemoHostServiceSession: WebSocketSession {
-    private static let hostServiceVersion = "0.19.0"
+    static let hostServiceVersion = "0.19.0"
     private static let homeDirectory = "/Users/demo"
     /// 追蹤對話紀錄的檢查間隔(主機服務是檔案變動就推送)。
     private static let followInterval: Duration = .milliseconds(150)

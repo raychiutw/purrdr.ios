@@ -357,6 +357,17 @@ actor UITestingSendWhenDoneHost {
     }
 }
 
+/// 只認 `HTTPSHostConnection` 的能力(方案用量、Agent 偵測、Agent 請求、註記、模型目錄…)接到 Demo 的主機服務,
+/// 已存主機也看得到 Demo 的內容。還沒配對、唯讀權杖與回報的主機服務太舊時不交出(那些情境與真主機一樣不能用)。
+extension UITestingHostServiceConnection: HostServiceConnectionWrapping {
+    var wrappedHostServiceConnection: HTTPSHostConnection? {
+        guard let token = try? deviceToken(), token != Self.readOnlyToken,
+            HostServiceRequirement.isSatisfied(by: hostService.installedVersion)
+        else { return nil }
+        return base as? HTTPSHostConnection
+    }
+}
+
 /// UI 測試的推播外掛安裝:與真主機同一條 `push.*`(#783),由 Demo 主機的主機服務在記憶體回應。
 extension UITestingHostServiceConnection: PushPluginInstallerProviding {
     func pushPluginInstallers() -> (@Sendable (PushDeviceID) -> any PushPluginInstalling)? {
