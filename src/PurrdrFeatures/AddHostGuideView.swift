@@ -694,6 +694,12 @@ struct AddHostGuideView: View {
         }
     }
 
+    private var tailscaleSSHDetail: LocalizedStringKey {
+        model.badge(for: .tailscale) == .advanced
+            ? "Advanced · needs the open-source tailscaled version on the Mac"
+            : "Recommended · no password or key, works anywhere"
+    }
+
     private var panelStack: some View {
         VStack(spacing: 10) { panelContent }
     }
@@ -741,7 +747,7 @@ struct AddHostGuideView: View {
                 switch method {
                 case .tailscale:
                     option(
-                        "tailscale", "Tailscale SSH", detail: "Recommended · no password or key, works anywhere",
+                        "tailscale", "Tailscale SSH", detail: tailscaleSSHDetail,
                         symbol: "sparkles") { model.choose(.tailscale) }
                 case .native:
                     option(

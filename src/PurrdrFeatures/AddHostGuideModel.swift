@@ -374,6 +374,20 @@ public final class AddHostGuideModel {
         push(authentication == .deviceKey ? .keySetup : .credential)
     }
 
+    /// SSH 方式在選單上的標示。
+    public enum MethodBadge: Equatable, Sendable {
+        case recommended
+        case advanced
+    }
+
+    /// Tailscale SSH:Mac 要另裝開源 tailscaled,標進階;其他系統是建議。原生 SSH 不標示。
+    public func badge(for method: SSHMethod) -> MethodBadge? {
+        switch method {
+        case .tailscale: system == .macOS ? .advanced : .recommended
+        case .native: nil
+        }
+    }
+
     /// 選了作業系統之後可選的 SSH 方式:Windows 沒有 Tailscale SSH,只有 OpenSSH。
     public var availableSSHMethods: [SSHMethod] {
         system == .windows ? [.native] : [.tailscale, .native]

@@ -1370,6 +1370,17 @@
         }
       }
     },
+    "Advanced · needs the open-source tailscaled version on the Mac" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "進階 · Mac 要另外安裝開源的 tailscaled 版本"
+          }
+        }
+      }
+    },
     "After you move it, the payment method and renewal date stay the same and future renewals go to this member. The original member loses Plus, and its notifications and host sync stop." : {
       "extractionState" : "manual",
       "localizations" : {
