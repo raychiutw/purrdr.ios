@@ -343,9 +343,8 @@ _避免_:全螢幕編輯、Fullscreen editor、大輸入框
 ## 推播
 
 **Purrdr 後台**(Backend):
-由 Purrdr 營運的伺服器，負責會員登入、訂閱權限、主機同步與推播轉送;保管 APNs 金鑰。聊天與終端機不經過它。
-_避免_:推播中繼、Relay、Push server、API server
-_歸屬_:purrdr.server(依 #884 以 purrdr.server 的 GLOSSARY 為準;本條在對方收下前保留原文,收下後改成指向行)
+定義見 purrdr.server 的 `GLOSSARY.md`「Purrdr 後台」(raychiutw/purrdr.server)。
+_歸屬_:purrdr.server(`purrdr.server` 已收下,本 repo 只留指向)
 
 **主機外掛**(Host plugin):
 裝在主機 herdr 上的 plugin,在 Agent 狀態改變時通知 Purrdr 後台。是推播的選用元件，聊天與終端機不需要它。
@@ -353,28 +352,24 @@ _避免_:Watcher、Daemon、Agent(會跟 Agent 混淆)
 _歸屬_:purrdr.host(依 #884 以 purrdr.host 的 GLOSSARY 為準;本條在對方收下前保留原文,收下後改成指向行)
 
 **推播配對**:
-一台主機與一支裝置之間的推播授權，以配對密鑰識別。一台主機可以配對多支裝置，一支裝置也可以配對多台主機。後台記著每組配對的電腦名稱（app 裡的主機顯示名稱）、主機圖示與收哪些通知種類（ADR-0016）；不記主機位址或任何連線資訊。
-_避免_:Registration、Pairing token
-_歸屬_:purrdr.server(依 #884 以 purrdr.server 的 GLOSSARY 為準;本條在對方收下前保留原文,收下後改成指向行)
+定義見 purrdr.server 的 `GLOSSARY.md`「推播配對」(raychiutw/purrdr.server)。
+_歸屬_:purrdr.server(`purrdr.server` 已收下,本 repo 只留指向)
 
 **主機在線狀態**(Host presence):
-後台知道的一台主機目前是否開著：在線、睡眠中、離線。由主機服務定期送心跳得知，只在有人開了「主機離線」或「主機已恢復」通知時才回報；後台只存最新狀態，不存歷史（ADR-0017）。SSH 主機沒有這個狀態。
-_避免_:主機狀態（太籠統）、Uptime、Online status
-_歸屬_:purrdr.server(依 #884 以 purrdr.server 的 GLOSSARY 為準;本條在對方收下前保留原文,收下後改成指向行)
+定義見 purrdr.server 的 `GLOSSARY.md`「主機在線狀態」(raychiutw/purrdr.server)。
+_歸屬_:purrdr.server(`purrdr.server` 已收下,本 repo 只留指向)
 
 **通知種類**(Notification kind):
-推播通知的分類，例如需要你、完成、可能卡住、仍在等你、主機服務。有哪些種類、名稱與說明、預設開不開、適用的連線方式與需要的主機服務版本，都由後台提供（ADR-0016）；每組推播配對各自決定收哪幾種。
-_避免_:通知類型、通知分類、Category（那是 iOS 通知的動作類別）
-_歸屬_:purrdr.server(依 #884 以 purrdr.server 的 GLOSSARY 為準;本條在對方收下前保留原文,收下後改成指向行)
+定義見 purrdr.server 的 `GLOSSARY.md`「通知種類」(raychiutw/purrdr.server)。
+_歸屬_:purrdr.server(`purrdr.server` 已收下,本 repo 只留指向)
 
 **推播外掛安裝**(Push plugin installer):
 App 對「一支裝置 × 一台主機」的推播主機端操作：查狀態、安裝(寫推播配對，必要時裝主機外掛)、移除(刪這支裝置的配對，最後一支時移除 Purrdr 裝的外掛)。由主機服務代為執行(SSH 主機經主機橋接)。
 _避免_:Push host、推播主機
 
 **通知裝置**(Push device):
-會員名下會收到通知的一支裝置(至少一組推播配對);同一支裝置在多台主機的配對以裝置 id(存 Keychain 的推播裝置 id,也是主機上配對資料夾的名稱)歸成一台。帳號頁可遠端關閉(撤銷它所有的配對)與改名(這是帳號層級唯一的通知功能,每台主機的通知開關在主機通知頁,#742);舊版 app 的裝置沒有名稱，顯示「未命名裝置」。
-_避免_:Device token(那是 APNs 的)、推播主機
-_歸屬_:purrdr.server(依 #884 以 purrdr.server 的 GLOSSARY 為準;本條在對方收下前保留原文,收下後改成指向行)
+定義見 purrdr.server 的 `GLOSSARY.md`「通知裝置」(raychiutw/purrdr.server)。
+_歸屬_:purrdr.server(`purrdr.server` 已收下,本 repo 只留指向)
 
 ## app 環境
 
@@ -395,9 +390,8 @@ _避免_:Debug／Release(那是 Xcode 的建置設定,不是環境)、測試版(
 ## 會員
 
 **會員**(Member):
-以 Sign in with Apple 或 Google 登入 Purrdr 後台的使用者身分;一個會員可以連結兩種登入方式，用任一種都登入同一個會員。已驗證且非私密轉寄的 email 相同時登入就自動歸到同一個會員;其他情況在帳號頁「新增登入方式」,若那種方式已屬於另一個會員，先看兩邊摘要、確認後**合併**(兩邊都有有效訂閱時不能合併)。只有訂閱功能需要會員;聊天與終端機不需要登入。
-_避免_:User、Account(畫面可說「帳號」,見帳號頁;領域概念與文件仍用「會員」)
-_歸屬_:purrdr.server(依 #884 以 purrdr.server 的 GLOSSARY 為準;本條在對方收下前保留原文,收下後改成指向行)
+定義見 purrdr.server 的 `GLOSSARY.md`「會員」(raychiutw/purrdr.server)。
+_歸屬_:purrdr.server(`purrdr.server` 已收下,本 repo 只留指向)
 
 **帳號頁**(Account):
 設定 tab 根頁最上面的帳號卡推入的頁面(#852、ADR-0025,取代頭像鈕開的帳號 sheet):會員資料(名稱、登入方式、登出、刪除會員)、Purrdr Plus 開通(設定 Purrdr Plus 步驟)、主機同步(#853)。App 的偏好在同一個 tab 的「一般」區(見「設定」)。登出與刪除會員是置中的紅字列。「帳號」只是畫面與按鈕的名稱;領域概念仍是會員，說的是使用者身分時用「會員」。
@@ -412,9 +406,8 @@ _避免_:帳號與設定 sheet(舊稱,已不存在);「設定」不要和「設�
 _避免_:新手引導、Onboarding(那是歡迎頁)
 
 **訂閱**(Subscription):
-會員的自動續訂方案(商品名稱 Purrdr Plus)，開通推播與主機同步。可以購買，也可以用 Apple 的 Offer Code 兌換;權限記在會員身上，不記在裝置上。
-_避免_:授權碼、License、Pro、Plus(單獨使用時)、推播訂閱
-_歸屬_:purrdr.server(依 #884 以 purrdr.server 的 GLOSSARY 為準;本條在對方收下前保留原文,收下後改成指向行)
+定義見 purrdr.server 的 `GLOSSARY.md`「訂閱」(raychiutw/purrdr.server)。
+_歸屬_:purrdr.server(`purrdr.server` 已收下,本 repo 只留指向)
 
 **主機同步**:
 把會員的主機清單(主機名稱、連線方式、使用者名稱、host key 指紋或 HTTPS 位址、主機圖示)存在 Purrdr 後台，讓會員的各支裝置共用。私鑰、密碼與裝置權杖永不同步。與 QR code 匯出匯入並存。
