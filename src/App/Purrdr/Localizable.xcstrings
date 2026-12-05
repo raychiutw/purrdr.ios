@@ -16397,6 +16397,17 @@
         }
       }
     },
+    "This only removes the host from Purrdr. The host itself and the agents on it aren’t affected. Anything Purrdr added for this device on the host is put back.\nChoose “Remove Host and Host Service” to also remove the host service from the host. If the host can’t be reached, the host service stays on it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這只會把主機從 Purrdr 移除,主機本身與上面的 Agent 不受影響,Purrdr 為這支裝置在主機上加的東西會還原。\n選「同時移除主機服務」會一併移除主機上的主機服務;如果連不上主機,主機服務會留在主機上。"
+          }
+        }
+      }
+    },
     "This pairing code expired. On the host, run purrdr-host-service pair again for a new code." : {
       "extractionState" : "manual",
       "localizations" : {
