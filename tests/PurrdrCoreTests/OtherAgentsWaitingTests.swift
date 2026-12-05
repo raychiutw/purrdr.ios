@@ -1,0 +1,103 @@
+import Foundation
+import PurrdrAgentFeatures
+import PurrdrCore
+import Testing
+
+/// 聊天畫面「另有 N 個 Agent 等你」(#893):數量只算同主機其他 Pane 還在等的請求,回答後移除。
+@MainActor
+@Suite("另有 Agent 等你", .timeLimit(.minutes(1)))
+struct OtherAgentsWaitingTests {
+    private typealias FakeHost = AgentRequestsModelTests.FakeHost
+
+    private static func question(_ id: String, pane: String) -> HostServiceProtocol.AgentRequest {
+        HostServiceProtocol.AgentRequest(
+            agentRequestId: id, kind: .question, paneId: pane, sessionId: "s", openedAt: 1,
+            question: .init(questions: [.init(question: "Q", options: [.init(label: "甲")], multiSelect: false)], discussAvailable: nil))
+    }
+
+    private static func waitWhile(_ condition: @MainActor () -> Bool) async {
+        for _ in 0..<500 where condition() {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
+    private static func ready(
+        host: FakeHost = FakeHost(), pending: [HostServiceProtocol.AgentRequest]
+    ) async -> (AgentRequestsModel, FakeHost, Task<Void, Never>) {
+        let model = AgentRequestsModel(host: host)
+        let observing = Task { await model.observe() }
+        await waitWhile { host.subscriptions.withLock({ $0 }) == 0 }
+        host.push(.snapshot(pending))
+        await waitWhile { !model.isLive }
+        return (model, host, observing)
+    }
+
+    @Test("沒有其他 Agent 在等:數量 0、不顯示")
+    func noneWaiting() async {
+        let (model, _, observing) = await Self.ready(pending: [AgentRequestBoardTests.permission("a", pane: "w1:p1")])
+
+        #expect(model.otherAwaitingCount(excludingPane: "w1:p1") == 0)
+        #expect(model.otherAwaitingCards(excludingPane: "w1:p1").isEmpty)
+        observing.cancel()
+    }
+
+    @Test("數量只算其他 Pane 還在等的核准與提問,不含自己這個 Pane")
+    func countsOtherPanes() async {
+        let (model, _, observing) = await Self.ready(pending: [
+            AgentRequestBoardTests.permission("a", pane: "w1:p1"),
+            AgentRequestBoardTests.permission("b", pane: "w1:p2"),
+            Self.question("c", pane: "w2:p1"),
+        ])
+
+        #expect(model.otherAwaitingCount(excludingPane: "w1:p1") == 2)
+        #expect(model.otherAwaitingCards(excludingPane: "w1:p1").map(\.id) == ["b", "c"])
+        observing.cancel()
+    }
+
+    @Test("已結束的請求不算(被電腦先答)")
+    func resolvedNotCounted() async {
+        let (model, host, observing) = await Self.ready(pending: [AgentRequestBoardTests.permission("b", pane: "w1:p2")])
+
+        host.push(.closed(id: "b", outcome: .answeredOnTerminal))
+        await Self.waitWhile { model.otherAwaitingCount(excludingPane: "w1:p1") != 0 }
+
+        #expect(model.otherAwaitingCount(excludingPane: "w1:p1") == 0)
+        observing.cancel()
+    }
+
+    @Test("就地回答核准後數量減一")
+    func answeringPermissionRemoves() async {
+        let (model, host, observing) = await Self.ready(pending: [
+            AgentRequestBoardTests.permission("b", pane: "w1:p2"),
+            AgentRequestBoardTests.permission("c", pane: "w1:p3"),
+        ])
+
+        let outcome = await model.answer(.allowOnce, forPane: "w1:p2")
+
+        #expect(outcome == .sent)
+        #expect(host.answers.withLock { $0.map(\.id) } == ["b"])
+        #expect(model.otherAwaitingCount(excludingPane: "w1:p1") == 1)
+        #expect(model.otherAwaitingCards(excludingPane: "w1:p1").map(\.id) == ["c"])
+        observing.cancel()
+    }
+
+    @Test("就地回答提問後數量減一")
+    func answeringQuestionRemoves() async {
+        let (model, _, observing) = await Self.ready(pending: [Self.question("q", pane: "w2:p1")])
+
+        let outcome = await model.answerQuestion(.answer, answers: [.init(selected: ["甲"])], forRequest: "q")
+
+        #expect(outcome == .adopted)
+        #expect(model.otherAwaitingCount(excludingPane: "w1:p1") == 0)
+        observing.cancel()
+    }
+
+    @Test("主機服務不支援手機核准:不顯示")
+    func unsupportedShowsNothing() async {
+        let host = FakeHost(features: ["herdr_theme"])
+        let model = AgentRequestsModel(host: host)
+        await model.observe()
+
+        #expect(model.otherAwaitingCount(excludingPane: "w1:p1") == 0)
+    }
+}

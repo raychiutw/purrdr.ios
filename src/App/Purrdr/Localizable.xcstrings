@@ -593,6 +593,17 @@
         }
       }
     },
+    "%lld more waiting for you" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另有 %lld 個 Agent 等你"
+          }
+        }
+      }
+    },
     "%lld of %lld" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18395,6 +18406,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "等候核准"
+          }
+        }
+      }
+    },
+    "Waiting for You" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等你回答"
           }
         }
       }

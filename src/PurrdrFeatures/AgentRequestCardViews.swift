@@ -181,3 +181,76 @@ struct AgentRequestsRunning: ViewModifier {
         }
     }
 }
+
+/// 輸入列上方的「另有 N 個 Agent 等你」(#893):同主機其他 Agent 有待回答的核准或提問時才出現,點開就地回答。
+struct OtherAgentsWaitingRow: View {
+    let requests: AgentRequestsModel
+    let paneID: String
+    @State private var isPresented = false
+
+    var body: some View {
+        let count = requests.otherAwaitingCount(excludingPane: paneID)
+        if count > 0 {
+            Button {
+                isPresented = true
+            } label: {
+                Label {
+                    Text("\(count) more waiting for you")
+                } icon: {
+                    Image(systemName: "exclamationmark.circle.fill")
+                        .foregroundStyle(AgentStatus.blocked.tone.style)
+                }
+                .font(.footnote.weight(.semibold))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+            }
+            .buttonStyle(.plain)
+            .floatingGlass(in: Capsule())
+            .frame(maxWidth: .infinity)
+            .accessibilityIdentifier("conversation.otherAgentsWaiting")
+            .sheet(isPresented: $isPresented) {
+                OtherAgentsWaitingSheet(requests: requests, paneID: paneID)
+            }
+        }
+    }
+}
+
+/// 其他 Agent 等你回答的卡片,就地回答;全部答完自動收起。
+struct OtherAgentsWaitingSheet: View {
+    let requests: AgentRequestsModel
+    let paneID: String
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            let cards = requests.otherAwaitingCards(excludingPane: paneID)
+            ScrollView {
+                VStack(spacing: 12) {
+                    ForEach(cards) { card in
+                        if card.request.question != nil {
+                            QuestionCard(requests: requests, card: card)
+                        } else {
+                            PermissionApprovalCard(model: requests, card: card)
+                        }
+                    }
+                }
+                .padding(16)
+            }
+            .navigationTitle("Waiting for You")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                        .accessibilityIdentifier("conversation.otherAgentsWaiting.done")
+                }
+            }
+            .onChange(of: cards.isEmpty) { _, isEmpty in
+                if isEmpty { dismiss() }
+            }
+        }
+        .presentationDetents([.medium, .large])
+        .accessibilityIdentifier("conversation.otherAgentsWaiting.sheet")
+    }
+}

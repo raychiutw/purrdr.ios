@@ -468,12 +468,17 @@ struct ConversationBottomBar: View {
     var conversationHeight: ConversationVisibleHeight
 
     var body: some View {
-        if let requests = model.agentRequests, requests.blocksMessageSending(paneID: model.paneID),
-            let card = requests.awaitingQuestionCard(forPane: model.paneID)
-        {
-            QuestionDock(requests: requests, card: card)
-        } else {
-            ComposerBar(model: model, conversationHeight: conversationHeight)
+        VStack(spacing: 6) {
+            if let requests = model.agentRequests {
+                OtherAgentsWaitingRow(requests: requests, paneID: model.paneID)
+            }
+            if let requests = model.agentRequests, requests.blocksMessageSending(paneID: model.paneID),
+                let card = requests.awaitingQuestionCard(forPane: model.paneID)
+            {
+                QuestionDock(requests: requests, card: card)
+            } else {
+                ComposerBar(model: model, conversationHeight: conversationHeight)
+            }
         }
     }
 }

@@ -113,6 +113,17 @@ public final class AgentRequestsModel {
         availability == .unsupported ? nil : board.card(forPane: paneID)
     }
 
+    /// 同主機其他 Pane 還在等你回答的請求(核准與提問,先到的在前);主機服務不支援時沒有(#893)。
+    public func otherAwaitingCards(excludingPane paneID: String) -> [AgentRequestCard] {
+        guard availability != .unsupported else { return [] }
+        return board.cards.filter { $0.isAwaiting && $0.request.paneId != paneID }
+    }
+
+    /// 「另有 N 個 Agent 等你」的 N:其他 Pane 裡有等待中請求的 Agent 數(同一個 Pane 多張只算一個)。
+    public func otherAwaitingCount(excludingPane paneID: String) -> Int {
+        Set(otherAwaitingCards(excludingPane: paneID).map(\.request.paneId)).count
+    }
+
     /// 這個 Pane 的畫面讀出的核准提示是否該隱藏(卡片還在等)。
     public func suppressesScreenPrompt(paneID: String) -> Bool {
         availability != .unsupported && board.suppressesScreenPrompt(paneID: paneID)
