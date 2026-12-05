@@ -218,6 +218,8 @@ public actor FakeHostConnection: HostConnection {
     var locatedSizes: [String: Int] = [:]
     /// 聊天通道這條連線讀過的行(路徑 → 行),metadata 與進度由它算(`FakeHostConnection+Conversation.swift`)。
     var conversationLines: [String: [String]] = [:]
+    /// 每個路徑已折疊過的 metadata／進度(只在行被追加時接著折;換整份或往前補讀就作廢,#926)。
+    var conversationFolds: [String: ConversationFixturePages.Fold] = [:]
 
     public func readTranscriptWindow(path: String, end: Int, lines: Int, maxBytes: Int) async throws -> TranscriptChunk {
         transcriptWindowReads.append(TranscriptWindowRead(path: path, end: end, lines: lines, maxBytes: maxBytes))
