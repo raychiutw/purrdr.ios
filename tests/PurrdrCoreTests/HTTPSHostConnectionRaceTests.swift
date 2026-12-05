@@ -1,5 +1,6 @@
 import Foundation
 import PurrdrCore
+import PurrdrTestSupport
 @testable import PurrdrHTTPS
 import Synchronization
 import Testing
@@ -87,14 +88,28 @@ struct HTTPSHostConnectionRaceTests {
         #expect(socket.sent.first { $0.type == "pane.terminal.close" }?.streamID == open.requestID)
     }
 
-    @Test("送出卡住超過心跳逾時：連線以 connectionLost 結束，不等到操作期限")
+    // 計時由測試決定先後(#933):操作期限(20 秒)與心跳間隔(3600 秒)永遠不到;心跳逾時(200 毫秒)的計時
+    // 等到 agents.list 開始送出(卡住)才結束,所以握手的送出不受影響,連線只會因為「送出卡住超過心跳逾時」結束。
+    // 用真時間時，整套測試同時跑、runner 忙到整個行程停頓 20 秒以上，期限會搶在心跳之前。
+    // 守門壞掉(送出卡住卻不結束連線)時，期限永遠不到、測試停在等待，由 timeLimit 判紅。
+    @Test("送出卡住超過心跳逾時：連線以 connectionLost 結束，不等到操作期限", .timeLimit(.minutes(1)))
     func stalledSendEndsConnection() async throws {
         let socket = ScriptedSocket(stalled: ["agents.list"])
         let client = HerdrClient(connection: HTTPSHostConnection(
             address: Self.address, deviceToken: { "token-ok" }, transport: socket,
-            heartbeat: HostServiceHeartbeat(interval: .seconds(3600), timeout: .milliseconds(200))))
+            heartbeat: HostServiceHeartbeat(interval: .seconds(3600), timeout: .milliseconds(200)),
+            sleep: Self.heartbeatTimeoutAfter(socket.started("agents.list"))))
 
         await #expect(throws: HostServiceError.connectionLost) { try await client.snapshot() }
+    }
+
+    /// 一秒內的等待(心跳逾時)在 `latch` 打開後才結束;其他(期限、心跳間隔)一直等到被取消。
+    private static func heartbeatTimeoutAfter(_ latch: Latch) -> Sleep {
+        { duration in
+            guard duration <= .seconds(1) else { return try await Task.sleep(for: .seconds(3600)) }
+            await latch.wait()
+            try Task.checkCancellation()
+        }
     }
 
     @Test("終端機輸入與請求經同一個寫入者：依呼叫順序送到主機")
