@@ -833,7 +833,9 @@ public final class ConversationModel {
         // 記憶體層有這個聊天最近的內容:同步還原,打開時第一幀就有內容(不閃骨架)。
         if feed.restoreFromMemory() {
             phase = .ready
-            openPrepare.apply(.cacheLoaded(hasContent: true), at: clock.now())
+            var next = openPrepare
+            next.apply(.cacheLoaded(hasContent: true), at: clock.now())
+            openPrepare = next
         }
     }
 
@@ -897,7 +899,10 @@ public final class ConversationModel {
 
     private func applyOpen(_ event: OpenPrepare.Event) {
         if case .ready = openPrepare.phase { return }
-        openPrepare.apply(event, at: clock.now())
+        // 沒變就不寫回:列表內容的觀察範圍(#584)不該因為重複的主機事件重算。
+        var next = openPrepare
+        next.apply(event, at: clock.now())
+        if next != openPrepare { openPrepare = next }
         scheduleOpenTick()
     }
 
