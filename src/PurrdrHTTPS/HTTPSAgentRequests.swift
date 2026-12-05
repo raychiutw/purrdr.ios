@@ -56,25 +56,30 @@ extension HTTPSHostConnection: AgentRequestHosting {
     }
 
     /// 回答權限請求。請求已結束(別處先答、逾時)丟 `AgentRequestError.gone`;唯讀裝置丟 `HostServiceError.readOnlyDevice`。
-    public func answerPermission(agentRequestID: String, choice: PermissionChoice) async throws {
+    public func answerPermission(agentRequestID: String, choice: PermissionChoice) async throws -> PermissionAnswerReceipt {
         let decision: HostServiceProtocol.PermissionDecision
         let optionIndex: Int?
+        let reason: String?
         switch choice {
         case .allowOnce:
-            (decision, optionIndex) = (.allowOnce, nil)
+            (decision, optionIndex, reason) = (.allowOnce, nil, nil)
         case .deny:
-            (decision, optionIndex) = (.deny, nil)
+            (decision, optionIndex, reason) = (.deny, nil, nil)
+        case .denyWithReason(let text):
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            (decision, optionIndex, reason) = (.deny, nil, trimmed.isEmpty ? nil : trimmed)
         case .option(let index):
-            (decision, optionIndex) = (.claudeOption, index)
+            (decision, optionIndex, reason) = (.claudeOption, index, nil)
         }
         let reply = try await withDeadline(HostCommandDeadline.standard) {
             try await self.sendKeepingErrors {
-                .permissionAnswer(.init(requestId: $0, agentRequestId: agentRequestID, decision: decision, optionIndex: optionIndex))
+                .permissionAnswer(.init(requestId: $0, agentRequestId: agentRequestID, decision: decision, optionIndex: optionIndex, message: reason))
             }
         }
         switch reply {
         case .permissionAnswerResult:
-            return
+            // message_delivered 隨第二次協定同步(purrdr.host#211)接上:現在的型別還沒有這個欄位。
+            return PermissionAnswerReceipt()
         case .errorMessage(let message):
             if message.code == .agentRequestUnknown { throw AgentRequestError.gone }
             if message.code == .agentRequestTerminalOnly { throw AgentRequestError.terminalOnly }

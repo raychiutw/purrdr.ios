@@ -89,7 +89,7 @@ private struct QuestionResolutionView: View {
 
     static func text(for resolution: AgentRequestResolution) -> String {
         switch resolution {
-        case .answered: String(localized: "Your answer was used.")
+        case .answered, .deniedReasonNotDelivered: String(localized: "Your answer was used.")
         case .answeredOnTerminal, .answeredElsewhere: String(localized: "Already answered on the host.")
         case .timedOut: String(localized: "Timed out. Answer in the terminal instead.")
         case .gone: String(localized: "The agent isn’t waiting for this anymore.")

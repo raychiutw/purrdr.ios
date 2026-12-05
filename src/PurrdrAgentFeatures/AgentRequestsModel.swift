@@ -10,6 +10,10 @@ public final class AgentRequestsModel {
     /// 回答的結果。
     public enum AnswerOutcome: Equatable, Sendable {
         case sent
+        /// 已拒絕,但理由沒有送到 Agent(主機回 `message_delivered: false`,Codex 才會有)。
+        case sentReasonNotDelivered
+        /// 理由像是含有密碼或金鑰,擋下、什麼都沒送;請使用者改寫或直接拒絕。
+        case secretDetected([SecretFinding])
         /// 沒有送出:這支裝置現在不能答(唯讀、離線、主機服務不支援),也不排隊。
         case blocked(AgentRequestAvailability)
         /// 送出時請求已結束(或根本沒有這張卡)。
@@ -137,12 +141,32 @@ public final class AgentRequestsModel {
         }
     }
 
+    /// 主機服務能收拒絕理由(`deny_reason`);沒有就不顯示說明欄,照舊拒絕。
+    public var supportsDenyReason: Bool { features?.contains("deny_reason") == true }
+
     public func answer(_ choice: PermissionChoice, forPane paneID: String) async -> AnswerOutcome {
         guard let card = board.card(forPane: paneID), card.isAwaiting else { return .ended }
         let current = availability
         guard current == .canAnswer else { return .blocked(current) }
+        var choice = choice
+        var carriesReason = false
+        if case .denyWithReason(let text) = choice {
+            let reason = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if reason.isEmpty || !supportsDenyReason {
+                choice = .deny
+            } else {
+                let findings = SecretDetection.scan(reason)
+                guard findings.isEmpty else { return .secretDetected(findings) }
+                choice = .denyWithReason(reason)
+                carriesReason = true
+            }
+        }
         do {
-            try await host.answerPermission(agentRequestID: card.id, choice: choice)
+            let receipt = try await host.answerPermission(agentRequestID: card.id, choice: choice)
+            if carriesReason && receipt.reasonDelivered == false {
+                board.markResolved(card.id, as: .deniedReasonNotDelivered)
+                return .sentReasonNotDelivered
+            }
             board.markAnswered(card.id)
             return .sent
         } catch AgentRequestError.gone {

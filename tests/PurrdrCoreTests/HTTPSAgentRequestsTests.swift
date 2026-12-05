@@ -162,7 +162,7 @@ struct HTTPSAgentRequestsTests {
     func answerSendsDecision(choice: PermissionChoice, decision: String, optionIndex: Int?) async throws {
         let (connection, socket) = Self.start()
 
-        try await connection.answerPermission(agentRequestID: "a1", choice: choice)
+        _ = try await connection.answerPermission(agentRequestID: "a1", choice: choice)
 
         let sent = try #require(socket.messages(ofType: "permission.answer").first)
         #expect(sent["agent_request_id"] as? String == "a1")
@@ -170,12 +170,28 @@ struct HTTPSAgentRequestsTests {
         #expect(sent["option_index"] as? Int == optionIndex)
     }
 
+    @Test("拒絕並說明:decision 是 deny、message 帶理由;沒有理由時不帶 message")
+    func denyWithReasonSendsMessage() async throws {
+        let (connection, socket) = Self.start()
+
+        _ = try await connection.answerPermission(agentRequestID: "a1", choice: .denyWithReason("改用 rg"))
+        _ = try await connection.answerPermission(agentRequestID: "a2", choice: .denyWithReason("  "))
+        _ = try await connection.answerPermission(agentRequestID: "a3", choice: .deny)
+
+        let sent = socket.messages(ofType: "permission.answer")
+        #expect(sent.count == 3)
+        #expect(sent[0]["decision"] as? String == "deny")
+        #expect(sent[0]["message"] as? String == "改用 rg")
+        #expect(sent[1]["message"] == nil)
+        #expect(sent[2]["message"] == nil)
+    }
+
     @Test("回答時請求已結束(agent_request_unknown):丟 gone")
     func answerAfterClosedIsGone() async throws {
         let (connection, _) = Self.start(answerError: "agent_request_unknown")
 
         await #expect(throws: AgentRequestError.gone) {
-            try await connection.answerPermission(agentRequestID: "a1", choice: .allowOnce)
+            _ = try await connection.answerPermission(agentRequestID: "a1", choice: .allowOnce)
         }
     }
 
@@ -183,7 +199,7 @@ struct HTTPSAgentRequestsTests {
     func answerTerminalOnlyThrowsTerminalOnly() async throws {
         let (permissionConnection, _) = Self.start(answerError: "agent_request_terminal_only")
         await #expect(throws: AgentRequestError.terminalOnly) {
-            try await permissionConnection.answerPermission(agentRequestID: "a1", choice: .allowOnce)
+            _ = try await permissionConnection.answerPermission(agentRequestID: "a1", choice: .allowOnce)
         }
         let (questionConnection, _) = Self.start(answerError: "agent_request_terminal_only")
         await #expect(throws: AgentRequestError.terminalOnly) {
@@ -196,7 +212,7 @@ struct HTTPSAgentRequestsTests {
         let (connection, _) = Self.start(answerError: "read_only_device")
 
         await #expect(throws: HostServiceError.readOnlyDevice) {
-            try await connection.answerPermission(agentRequestID: "a1", choice: .deny)
+            _ = try await connection.answerPermission(agentRequestID: "a1", choice: .deny)
         }
     }
 

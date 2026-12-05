@@ -85,6 +85,10 @@ struct PermissionApprovalCard: View {
     var conversation: ConversationModel?
     @State private var sendingChoice: PermissionChoice?
     @State private var isTerminalOnly = false
+    /// 「拒絕並說明」:說明欄展開與輸入的文字(#900);送出前的機密偵測與送出後的提示。
+    @State private var isWritingReason = false
+    @State private var reason = ""
+    @State private var reasonNotice: String?
 
     var body: some View {
         if let permission = card.request.permission {
@@ -139,9 +143,60 @@ struct PermissionApprovalCard: View {
                 }
                 row(String(localized: "Allow Once"), choice: .allowOnce, identifier: "approval.allowOnce")
                 row(String(localized: "Deny"), choice: .deny, identifier: "approval.deny")
+                if model.supportsDenyReason {
+                    denyWithReason
+                }
                 ForEach(permission.options, id: \.index) { option in
                     row(ApprovalText.optionTitle(option), choice: .option(option.index), identifier: "approval.option.\(option.index)")
                 }
+            }
+        }
+    }
+
+    /// 拒絕並說明:點開出現說明欄,寫完送出;Agent 看到說明後會照著調整。
+    @ViewBuilder
+    private var denyWithReason: some View {
+        if isWritingReason {
+            VStack(alignment: .leading, spacing: 8) {
+                TextField("Tell the agent what to do instead", text: $reason, axis: .vertical)
+                    .lineLimit(1...5)
+                    .textFieldStyle(.roundedBorder)
+                    .accessibilityIdentifier("approval.reason.field")
+                if let reasonNotice {
+                    AgentRequestNote(text: reasonNotice, identifier: "approval.reason.notice")
+                }
+                AgentRequestActionRow(
+                    title: String(localized: "Deny with Note"), isSending: sendingChoice != nil,
+                    isDisabled: sendingChoice != nil || reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                    identifier: "approval.reason.send"
+                ) {
+                    sendReason()
+                }
+            }
+        } else {
+            AgentRequestActionRow(
+                title: String(localized: "Deny with Note…"), isSending: false, isDisabled: sendingChoice != nil,
+                identifier: "approval.denyWithReason"
+            ) {
+                isWritingReason = true
+            }
+        }
+    }
+
+    private func sendReason() {
+        let choice = PermissionChoice.denyWithReason(reason)
+        Task {
+            sendingChoice = choice
+            reasonNotice = nil
+            let outcome = await model.answer(choice, forPane: card.request.paneId)
+            sendingChoice = nil
+            switch outcome {
+            case .secretDetected:
+                reasonNotice = String(localized: "This note looks like it has a password or key. Remove it, or tap Deny.")
+            case .terminalOnly:
+                isTerminalOnly = true
+            default:
+                break
             }
         }
     }
@@ -161,6 +216,7 @@ struct PermissionApprovalCard: View {
         switch resolution {
         case .answered: String(localized: "Answered.")
         case .answeredOnTerminal: String(localized: "Already answered on the host.")
+        case .deniedReasonNotDelivered: String(localized: "Denied, but your note didn’t reach the agent.")
         case .answeredElsewhere: String(localized: "Already answered on the host.")
         case .timedOut: String(localized: "Timed out. Answer on the screen below instead.")
         case .gone: String(localized: "The agent isn’t waiting for this anymore.")
