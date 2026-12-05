@@ -66,6 +66,11 @@ final class NewChatUITests: XCTestCase {
         XCTAssertEqual(folder.value as? String, "/Users/demo/ledger/reports")
         let message = app.textViews["newChat.message"].exists ? app.textViews["newChat.message"] : app.textFields["newChat.message"]
         app.scrollIntoView(message, search: .down)
+        // 剛好捲進畫面的欄位會貼著底部,被 tab bar 上方的「Demo Mode · End Demo」膠囊蓋住:點下去點到膠囊、跳出結束 Demo 的確認,
+        // 欄位永遠聚焦不了。再往上推到畫面上半部才點。
+        for _ in 0..<4 where message.frame.maxY > app.windows.firstMatch.frame.height * 0.6 {
+            app.swipeUp(velocity: .slow)
+        }
         // 捲動還在減速時點下去只會停住捲動、不會聚焦:等位置穩定,點到真的取得焦點才輸入。
         message.waitUntilFrameStops()
         XCTAssertTrue(app.focusTextField(message), "第一則訊息欄沒有取得焦點")
