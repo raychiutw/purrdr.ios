@@ -95,8 +95,8 @@ struct ChatSelfSizingTests {
         let controller: ChatListViewController
     }
 
-    func rig(lines: [String], paged: Bool = false) async throws -> Rig {
-        let mounted = try await Self.layoutTests.open(window: lines, contentSizeCategory: Self.category, sceneActive: true, paged: paged)
+    func rig(lines: [String], paged: Bool = false, category: UIContentSizeCategory = ChatSelfSizingTests.category) async throws -> Rig {
+        let mounted = try await Self.layoutTests.open(window: lines, contentSizeCategory: category, sceneActive: true, paged: paged)
         try await Self.layoutTests.waitForFollow(mounted)
         let scroll = try #require(ConversationLayoutTests.findCollectionView(mounted.window))
         let controller = try #require(DiagnosticRecorderIOSTests.controller(of: scroll))
@@ -234,8 +234,8 @@ struct ChatSelfSizingTests {
     }
 
     /// 往上補讀舊頁:原本看的那一列在畫面上的位置不該動(#923)。
-    private func olderPageDrift(startFraction: Double) async throws -> (drift: Double, result: Result, anchor: String) {
-        let rig = try await rig(lines: ConversationLayoutTests.lines + Self.heavyLines(400), paged: true)
+    private func olderPageDrift(startFraction: Double, category: UIContentSizeCategory = ChatSelfSizingTests.category) async throws -> (drift: Double, result: Result, anchor: String) {
+        let rig = try await rig(lines: ConversationLayoutTests.lines + Self.heavyLines(400), paged: true, category: category)
         defer { rig.mounted.chat.cancel(); rig.mounted.window.isHidden = true }
         try await settle(rig)
         let top = -rig.scroll.adjustedContentInset.top
@@ -289,6 +289,14 @@ struct ChatSelfSizingTests {
     func olderPageKeepsAnchorTwoScreens() async throws {
         let r = try await olderPageDrift(startFraction: 2)
         #expect(abs(r.drift) <= 1, "錨點列位移 \(r.drift)pt")
+    }
+
+    @Test("往上補讀舊頁(預設字級):離頂端一個畫面與最頂端的錨點列位移都為 0")
+    func olderPageKeepsAnchorAtDefaultSize() async throws {
+        for fraction in [0.0, 1.0] {
+            let r = try await olderPageDrift(startFraction: fraction, category: .large)
+            #expect(abs(r.drift) <= 1, "預設字級 start=\(fraction) 錨點列位移 \(r.drift)pt")
+        }
     }
 }
 #endif

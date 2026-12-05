@@ -554,10 +554,9 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         return anchor.map { (id: $0.id, minY: $0.minY) }
     }
 
-    /// 測試用:第一個對話列(略過頂端的「更早」列等固定列;畫面上沒有時取畫面下方最近的)與它在畫面(列表框)上的 y。
+    /// 測試用:此刻會被選為閱讀錨的列(與套用內容時同一個規則)與它在畫面(列表框)上的 y。
     var readingAnchorForTesting: (id: String, screenY: Double)? {
-        let frames = visibleRowFrames().filter { ChatListRowPlan.isAnchorable($0.id) && $0.maxY > visibleTop }
-        return frames.min { $0.minY < $1.minY }.map { (id: $0.id, screenY: $0.minY - Double(collectionView.contentOffset.y)) }
+        captureAnchor().map { (id: $0.rowID, screenY: $0.distanceFromVisibleTop + Double(collectionView.adjustedContentInset.top)) }
     }
 
     /// 測試用:某一列目前在畫面上的 y。
