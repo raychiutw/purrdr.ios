@@ -38,7 +38,6 @@ struct HostIconTests {
     @Test("選擇器用的符號都是系統有的 SF Symbol")
     func pickerSymbolsExist() {
         for icon in HostIcon.allCases {
-            guard !TerminalSymbol.isCustom(icon.pickerSymbol) else { continue }
             #expect(NSImage(systemSymbolName: icon.pickerSymbol, accessibilityDescription: nil) != nil, "\(icon.pickerSymbol)")
         }
     }
@@ -156,12 +155,32 @@ struct HostIconTests {
         #expect(HostIcon.noIcon.pushSymbol == nil)
     }
 
-    @Test("終端機圖示只定義在一處:自訂符號,不再是 apple.terminal")
+    @Test("終端機圖示只定義在一處:系統符號 apple.terminal,沒有自訂符號")
     func terminalSymbolIsDefinedOnce() {
-        #expect(TerminalSymbol.name == "terminal.mac")
-        #expect(TerminalSymbol.isCustom(TerminalSymbol.name))
-        #expect(!TerminalSymbol.isCustom("cloud"))
+        #expect(TerminalSymbol.name == "apple.terminal")
         #expect(HostIcon.terminal.symbol == TerminalSymbol.name)
         #expect(HostIcon.terminal.pickerSymbol == TerminalSymbol.name)
+        #expect(HostIcon.terminal.pushSymbol == TerminalSymbol.name)
+    }
+
+    #if canImport(AppKit)
+    @Test("終端機與聊天切換鈕的符號都是系統有的 SF Symbol")
+    func paneSwitchSymbolsExist() {
+        for target in [PaneSwitchTarget.terminal, .chat] {
+            #expect(NSImage(systemSymbolName: target.symbol, accessibilityDescription: nil) != nil, "\(target.symbol)")
+        }
+    }
+    #endif
+
+    @Test("聊天與終端機互切:終端機鈕念「Terminal」、聊天鈕念「Chat」,符號與識別碼各自固定")
+    func paneSwitchTargets() {
+        #expect(PaneSwitchTarget.terminal.symbol == "apple.terminal")
+        #expect(PaneSwitchTarget.terminal.title == "Terminal")
+        #expect(PaneSwitchTarget.terminal.identifier == "terminal.open")
+        #expect(PaneSwitchTarget.chat.symbol == "bubble.left")
+        #expect(PaneSwitchTarget.chat.title == "Open Chat")
+        #expect(PaneSwitchTarget.chat.identifier == "chat.open")
+        #expect(PaneSwitchTarget.terminal.other == .chat)
+        #expect(PaneSwitchTarget.chat.other == .terminal)
     }
 }

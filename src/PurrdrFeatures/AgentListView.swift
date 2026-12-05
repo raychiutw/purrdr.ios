@@ -513,7 +513,12 @@ struct ConversationScreen: View {
                     if let route, window?.openedTerminal == route { window?.openedTerminal = nil }
                 }
             )) {
-                if let terminal { PaneTerminalView(model: terminal) }
+                if let terminal {
+                    PaneTerminalView(model: terminal, openChat: {
+                        self.terminal = nil
+                        if let route, window?.openedTerminal == route { window?.openedTerminal = nil }
+                    })
+                }
             }
             #endif
     }
@@ -533,7 +538,7 @@ struct ConversationScreen: View {
     @ViewBuilder
     private var terminalButton: some View {
         if makeTerminal != nil {
-            PaneTerminalButton { openTerminal() }
+            PaneSwitchButton(.terminal) { openTerminal() }
         }
     }
 
