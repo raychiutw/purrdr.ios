@@ -871,6 +871,12 @@ public final class HostsModel {
         let merged = HostMerge.merged(kept, with: added)
         // 兩台都有裝置權杖時被併入那台的不會搬過去:撤銷它,主機上才不會留一筆沒人用的已配對裝置(B9)。
         let leftoverToken = (try? hostService.tokens.deviceToken(for: kept.id)) != nil ? (try? hostService.tokens.deviceToken(for: added.id)) : nil
+        // 兩台都有推播配對時留下的保留自己的,被併入那組只在後台撤銷(失敗進待撤銷清單重送;#887)。
+        if let push = pushService, push.store.keyHash(forHost: kept.id.uuidString) != nil,
+            push.store.keyHash(forHost: added.id.uuidString) != nil
+        {
+            push.forget(hostID: added.id.uuidString, installer: nil)
+        }
         try moveSettings(from: added.id, to: kept.id)
         if let leftoverToken, let address = added.hostService {
             hostService.revokeWithoutWaiting(leftoverToken, at: address)
