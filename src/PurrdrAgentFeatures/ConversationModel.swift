@@ -875,6 +875,14 @@ public final class ConversationModel {
         if await feed.restoreFromCache() { phase = .ready }
     }
 
+    // MARK: - 進入聊天的準備(#942、spec #940 選 B)
+
+    public private(set) var openPrepare = OpenPrepare()
+    public func beginOpen() {}
+    package func openTick() {}
+    public var isHoldingForOpen: Bool { false }
+    public var showsOpenFailure: Bool { false }
+
     // MARK: - 點進聊天的步驟計時(#659)
 
     /// 記一步(名稱固定 `chatOpen.*`,只有毫秒與成敗,不含內容);沒接計時時直接執行。
