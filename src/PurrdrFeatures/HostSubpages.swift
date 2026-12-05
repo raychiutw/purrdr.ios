@@ -28,11 +28,13 @@ struct HostServicePage: View {
     let hostID: UUID
     let models: HostStatusModels
 
+    @State private var removal: HostServiceRemovalModel?
+
     var body: some View {
         List {
             Group {
                 if let service = models.hostService {
-                    HostServiceSection(model: service, workingAgents: hosts.workingAgentCount(on: hostID), repair: repairAction) {
+                    HostServiceSection(model: service, workingAgents: hosts.workingAgentCount(on: hostID), repair: repairAction, removal: removal) {
                         extraRows(service)
                     }
                 }
@@ -40,7 +42,12 @@ struct HostServicePage: View {
             .listRowBackground(AppSurface.groupedRow)
         }
         .appGroupedList()
-        .task { await models.pairedDevices?.load() }
+        .task {
+            if removal == nil, let host = hosts.hosts.first(where: { $0.id == hostID }), let installer = hosts.hostServiceInstaller(for: host) {
+                removal = HostServiceRemovalModel(installer: installer)
+            }
+            await models.pairedDevices?.load()
+        }
         .accessibilityIdentifier("hosts.hostService.page")
     }
 

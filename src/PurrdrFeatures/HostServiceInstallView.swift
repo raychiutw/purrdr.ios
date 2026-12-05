@@ -65,6 +65,9 @@ struct HostServiceInstallView: View {
                 }
             } header: {
                 Text("Purrdr will set up this computer:")
+            } footer: {
+                Text("You can remove it later from the host page.")
+                    .accessibilityIdentifier("hostServiceInstall.removeLater")
             }
             if model.workingAgents > 0 {
                 Section {
