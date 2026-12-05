@@ -247,12 +247,13 @@ final class ConversationUITests: XCTestCase {
 
         let run = app.element("conversation.toolRun")
         XCTAssertTrue(app.revealInConversation(run), "沒有工具串")
-        XCTAssertFalse(app.element("conversation.toolOutput.readFull").exists, "展開前不該有「讀取全文」")
+        XCTAssertFalse(app.buttons["Read Full Output"].exists, "展開前不該有「讀取全文」")
         run.tap()
-        let step = app.buttons["Bash"].firstMatch
+        let step = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Bash")).firstMatch
         XCTAssertTrue(step.waitUntilExists(timeout: 5), "展開工具串後沒有 Bash 步驟")
         step.tap()
-        let readFull = app.element("conversation.toolOutput.readFull")
+        // 列內的子元素繼承工具串的 identifier,所以用標題找。
+        let readFull = app.buttons["Read Full Output"]
         XCTAssertTrue(app.revealInConversation(readFull), "截斷的輸出展開後沒有「讀取全文」")
         readFull.tap()
 
