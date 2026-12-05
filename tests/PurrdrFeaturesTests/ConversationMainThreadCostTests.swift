@@ -37,29 +37,55 @@ struct ConversationMainThreadCostTests {
         func removeAll(chatKeyPrefix prefix: String) {}
     }
 
-    @Test("補讀到 2000 則、很多小段:組快取內容是線性掃描,不隨段數平方成長")
-    func cacheSnapshotWithManySegmentsIsLinear() async throws {
+    /// 開啟聊天後追加 `pairs` 組工具步驟(每組一段),等到都套用;回傳模型與取消用的 task。
+    func openAppending(pairs: Int) async throws -> (model: ConversationModel, chat: Task<Void, Never>) {
         let connection = FakeHostConnection()
         await connection.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson"))
         await R.answering(connection, lines: Self.lines(pairs: 3))
         let model = R.model(connection)
         model.isFollowingLatest = false
         let chat = try await R.open(model, connection)
-        defer { chat.cancel() }
         var cursor = W.size
-        for index in 5_000..<5_700 {
+        for index in 5_000..<(5_000 + pairs) {
             let added = W.toolPair(index)
             let end = cursor + added.reduce(0) { $0 + $1.utf8.count + 1 }
             await connection.send(.appended(TranscriptChunk(start: cursor, end: end, lines: added)), toFollow: 0)
             cursor = end
         }
         // 不靠固定睡眠:等到追蹤事件都套用(訊息數到齊;游標是主機給的不透明字串)再取快照。
-        let lastID = Self.toolCallID(index: 5_699)
+        let lastID = Self.toolCallID(index: 5_000 + pairs - 1)
         try await waitUntil { await Self.contains(model.cacheSnapshot(), toolCallID: lastID) }
+        return (model, chat)
+    }
 
+    @Test("補讀到 2000 則、很多小段:組快取內容的結果正確")
+    func cacheSnapshotWithManySegmentsKeepsReadableMessage() async throws {
+        let (model, chat) = try await openAppending(pairs: 700)
+        defer { chat.cancel() }
         let messages = try #require(model.cacheSnapshot()).messages
         #expect(messages.count > CachedConversation.maxMessages, "尾端沒有可讀訊息時應多留到可讀訊息")
         #expect(ConversationModel.hasReadableMessage(in: messages))
+    }
+
+    /// 守門 #510(每加一個步驟就重算整串,平方成長):不看絕對秒數,看追加組數 ×4 時「追加到套用完成」的耗時比。
+    /// 線性約 4 倍;每則追加多做一次整串掃描就是平方,約 16 倍。門檻 8 倍
+    /// (現在每則追加合併整份訊息仍是 O(n),常數小,實測比值約 5.3)。
+    /// (測試慢的原因曾是假連線每則追加都重讀整份行,#926——與這裡守的產品成本無關。)
+    static let ratioLimit = 8.0
+
+    func applyCost(pairs: Int) async throws -> Duration {
+        let start = ContinuousClock.now
+        let (_, chat) = try await openAppending(pairs: pairs)
+        chat.cancel()
+        return ContinuousClock.now - start
+    }
+
+    @Test("補讀到 2000 則、很多小段:追加套用耗時不隨段數平方成長")
+    func applyCostGrowsLinearlyWithSegments() async throws {
+        let small = try await min(applyCost(pairs: 250), applyCost(pairs: 250))
+        let large = try await applyCost(pairs: 1_000)
+        let ratio = large / small
+        #expect(ratio < Self.ratioLimit, "追加 ×4 時耗時放大 \(ratio) 倍(線性約 4、平方約 16)")
     }
 
     @Test("串流追加:節流期間不重複寫快取,離開時補寫最新內容")

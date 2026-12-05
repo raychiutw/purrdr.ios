@@ -29,6 +29,7 @@ extension FakeHostConnection: ConversationChannel {
         var chunk = try await readTranscriptWindow(path: path, end: end, lines: limit, maxBytes: maxBytes ?? 0)
         if chunk.lines.isEmpty, chunk.start > 0 { chunk = try await readTranscriptWindow(path: path, end: end, lines: 1, maxBytes: 0) }
         conversationLines[path] = chunk.lines + (conversationLines[path] ?? [])
+        conversationFolds[path] = nil
         let messages = ConversationFixturePages.messages(in: chunk.lines).map(ConversationMessageEncoder.encode)
         return HostServiceProtocol.ConversationPage(reset: false, messages: messages, olderCursor: chunk.start > 0 ? Self.marker(chunk.start) : nil)
     }
@@ -75,6 +76,7 @@ extension FakeHostConnection: ConversationChannel {
         var chunk = try await readTranscriptWindow(path: path, end: end, lines: limit, maxBytes: maxBytes ?? 0)
         if chunk.lines.isEmpty, chunk.start > 0 { chunk = try await readTranscriptWindow(path: path, end: end, lines: 1, maxBytes: 0) }
         conversationLines[path] = chunk.lines
+        conversationFolds[path] = nil
         return (page(for: chunk, path: path, reset: true, olderCursor: chunk.start > 0 ? Self.marker(chunk.start) : nil), chunk.end)
     }
 
@@ -101,8 +103,12 @@ extension FakeHostConnection: ConversationChannel {
         var page = HostServiceProtocol.ConversationPage(reset: reset, messages: messages, cursor: Self.marker(chunk.end), olderCursor: olderCursor)
         guard reset || !messages.isEmpty else { return page }
         let lines = conversationLines[path] ?? chunk.lines
-        page.metadata = ConversationFixturePages.metadata(lines: lines)
-        page.progress = ConversationFixturePages.progress(lines: lines)
+        // 行是追加進來的:接著折新增的部分;往前補讀或換整份時 `conversationFolds` 已清掉,從頭折一次。
+        var fold = conversationFolds[path] ?? ConversationFixturePages.Fold()
+        fold.catchUp(to: lines)
+        conversationFolds[path] = fold
+        page.metadata = fold.metadata
+        page.progress = fold.progress
         return page
     }
 
