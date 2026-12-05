@@ -56,6 +56,7 @@ struct ToolOutputSheet: View {
                 }
                 .padding()
             }
+            .appScrollTopEdge()
             .accessibilityIdentifier("conversation.toolOutput.text")
             .navigationTitle("Full Output")
             #if os(iOS)
