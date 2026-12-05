@@ -250,7 +250,7 @@ struct OtherAgentsWaitingSheet: View {
                 if isEmpty { dismiss() }
             }
         }
-        .presentationDetents([.medium, .large])
+        .appSheet(detents: [.medium, .large])
         .accessibilityIdentifier("conversation.otherAgentsWaiting.sheet")
     }
 }
