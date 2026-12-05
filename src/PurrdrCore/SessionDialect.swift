@@ -93,7 +93,35 @@ public struct SessionDialect: Sendable, Equatable {
         if defaultTitles.contains(lowered) { return true }
         if lowered.contains("--resume") || lowered.contains("--continue") || lowered.hasPrefix("codex resume") { return true }
         // 含 UUID 片段(8-4 位十六進位)的多半是 session id。
-        return lowered.contains(/[0-9a-f]{8}-[0-9a-f]{4}/)
+        return containsUUIDPrefix(lowered)
+    }
+
+    /// 等同 `/[0-9a-f]{8}-[0-9a-f]{4}/`,但不用 regex:Regex 每次呼叫都在執行期解析,
+    /// 列表每次重算每列都跑一次(#923,0.56.0 的 CPU 報告)。以 Character 比對,語意與 regex 的預設(字素)一致。
+    static func containsUUIDPrefix(_ text: String) -> Bool {
+        func isHex(_ c: Character) -> Bool {
+            guard let v = c.asciiValue else { return false }
+            return (48...57).contains(v) || (97...102).contains(v)
+        }
+        var hexRun = 0  // 目前連續的十六進位字元數
+        var afterDash = -1  // 8 個十六進位後的「-」之後已連續的十六進位數;-1 = 不在這個狀態
+        for c in text {
+            if afterDash >= 0 {
+                if isHex(c) {
+                    afterDash += 1
+                    if afterDash == 4 { return true }
+                    continue
+                }
+                afterDash = -1
+            }
+            if isHex(c) {
+                hexRun += 1
+            } else {
+                if c == "-", hexRun >= 8 { afterDash = 0 }
+                hexRun = 0
+            }
+        }
+        return false
     }
 }
 

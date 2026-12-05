@@ -33,9 +33,19 @@ struct SourceTreeTests {
     func compilesOnce() {
         let patterns = (0..<50).map { #"\bNeverMatches\#($0)Type\b"# }
         let compiled = CompiledPatterns(patterns)
-        let text = String(repeating: "let value = 1 // 註解 SomethingElse\n", count: 400)
-        let start = ContinuousClock.now
-        for _ in 0..<600 { _ = compiled.matches(in: text) }
-        #expect(ContinuousClock.now - start < .seconds(3), "30,000 次比對不該超過 3 秒")
+        let text = String(repeating: "let value = 1 // 註解 SomethingElse\n", count: 1)
+        // 不比對牆上時間的絕對值(#933:runner 忙碌時會超過任何固定秒數):同一時段內比較「預編譯」與「逐次編譯」,
+        // 兩者受同樣的負載影響,預編譯沒有每次重新編譯的成本就一定明顯較快(逐次編譯用明確的 NSRegularExpression,不受 range(of:) 內部快取影響)。
+        let clock = ContinuousClock()
+        let range = NSRange(text.startIndex..., in: text)
+        // 取多次中最快的一次:被排程器中斷的那幾次不算(負載下單次量測會被拉長)。
+        func best(_ work: () -> Void) -> Duration { (0..<7).map { _ in clock.measure(work) }.min()! }
+        let precompiled = best { for _ in 0..<100 { _ = compiled.matches(in: text) } }
+        let legacy = best {
+            for _ in 0..<100 {
+                _ = patterns.filter { (try! NSRegularExpression(pattern: $0)).firstMatch(in: text, range: range) != nil }
+            }
+        }
+        #expect(precompiled * 2 < legacy, "預編譯 \(precompiled)、逐次編譯 \(legacy)")
     }
 }

@@ -9,7 +9,9 @@ import Testing
 @Suite("HTTPS Pane 終端機")
 struct HTTPSPaneTerminalTests {
     private static func client(_ service: FakeHostService, token: String = "token-ok") -> PaneTerminalClient {
-        PaneTerminalClient(connection: HTTPSHostConnection(address: service.address, deviceToken: { token }))
+        // 操作期限用永遠不到的計時(#933):這些測試守的是畫面內容，不是期限;真的 20 秒期限在 runner 忙到
+        // 整個行程停頓時會先到，讓開啟丟出 deadlineExceeded。期限本身由 HTTPSHostConnectionTests 的 deadline 守。
+        PaneTerminalClient(connection: HTTPSHostConnection(address: service.address, deviceToken: { token }, sleep: RecordingSleeper().sleep))
     }
 
     private static func collect(_ connection: PaneTerminalConnection) async -> [PaneTerminalEvent] {
@@ -150,7 +152,7 @@ struct HTTPSPaneTerminalTests {
     func sharesOneConnection() async throws {
         let service = try await FakeHostService.start()
         defer { Task { await service.stop() } }
-        let connection = HTTPSHostConnection(address: service.address, deviceToken: { "token-ok" })
+        let connection = HTTPSHostConnection(address: service.address, deviceToken: { "token-ok" }, sleep: RecordingSleeper().sleep)
 
         _ = try await HerdrClient(connection: connection).snapshot()
         let terminal = try await PaneTerminalClient(connection: connection).control(target: "w1:p1", columns: 40, rows: 12)

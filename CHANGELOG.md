@@ -2,7 +2,7 @@
 
 Purrdr 每個版本改了什麼，用一般使用者看得懂的話寫。最新的在最上面。
 
-每個版本一段 `## <版本號>`,版本號與 App 的 `MARKETING_VERSION` 一致。發版時 GitHub Release 的「本版更新」就是從這裡取對應那一段(見 `.github/workflows/testflight.yml`),PR 的 CI 也會檢查目前版本號有沒有寫在這裡。寫的時候不寫內部實作、協定名稱或 issue 編號。
+每個版本一段 `## <版本號>`,版本號與 App 的 `MARKETING_VERSION` 一致。發版時 GitHub Release 的「本版更新」就是從這裡取對應那一段(見 `.github/workflows/testflight-production.yml`),PR 的 CI 也會檢查目前版本號有沒有寫在這裡。寫的時候不寫內部實作、協定名稱或 issue 編號。
 
 ## 0.56.1
 
