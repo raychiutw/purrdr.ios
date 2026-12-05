@@ -127,6 +127,21 @@ extension HTTPSHostConnection: ConversationChannel {
         return result
     }
 
+    public func readToolOutput(path: String, source: String, offset: Int, maxBytes: Int) async throws -> ToolOutputPage {
+        guard TranscriptReader.isValidPath(path) else { throw TranscriptReadError.invalidReference }
+        let welcome = try await hostServiceInfo()
+        // 沒宣告旗標的舊主機不送請求:畫面維持摘錄。
+        guard welcome.features?.contains("paged_tool_output") == true else { throw HostServiceError.unsupported("conversation.tool_output") }
+        let size = min(max(maxBytes, 4), ToolOutputLimits.maximumPageBytes)
+        let reply = try await relocatingIfNeeded(path: path) {
+            try await withDeadline(HostCommandDeadline.maximumRead) {
+                try await self.send { .conversationToolOutput(.init(requestId: $0, path: path, source: source, offset: max(offset, 0), maxBytes: size)) }
+            }
+        }
+        guard case .conversationToolOutputResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
+        return ToolOutputPage(text: result.text, offset: result.offset, nextOffset: result.nextOffset, totalBytes: result.totalBytes)
+    }
+
     private static func clampedLimit(_ limit: Int) -> Int { min(max(limit, 1), ConversationLimits.maximumLimit) }
 
     private static func clampedBytes(_ bytes: Int) -> Int { min(max(bytes, 1), ConversationLimits.maximumBytes) }

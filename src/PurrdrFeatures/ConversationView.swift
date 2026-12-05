@@ -75,6 +75,7 @@ public struct ConversationView: View {
                 workflowModel: { [model] in model.workflowModel(for: $0) },
                 canOpen: { [model] in model.canOpen($0) }
             ))
+            .environment(\.toolOutputContext, ToolOutputContext(model: { [model] in model.toolOutputModel(source: $0) }))
             .navigationDestination(for: DelegationRoute.self) { [model] route in
                 DelegationDestination(route: route, conversation: model)
             }
@@ -160,6 +161,7 @@ public struct ConversationView: View {
                     workflowModel: { [model] in model.workflowModel(for: $0) },
                     canOpen: { [model] in model.canOpen($0) }
                 ))
+                .environment(\.toolOutputContext, ToolOutputContext(model: { [model] in model.toolOutputModel(source: $0) }))
                 .environment(\.conversationPresenter, ConversationPresenter(
                     previewFile: { previewFile = $0 },
                     viewImage: { viewerItem = $0 },
@@ -962,11 +964,17 @@ struct ToolStepView: View {
                 QuestionResultLinesView(lines: lines)
             } else if let result = call.result, !result.isEmpty {
                 DisclosureGroup(isExpanded: expanded) {
-                    Text(result.split(separator: "\n", omittingEmptySubsequences: false).prefix(12).joined(separator: "\n"))
-                        .font(.purrdr(.identifier))
-                        .foregroundStyle(.secondaryText)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(result.split(separator: "\n", omittingEmptySubsequences: false).prefix(12).joined(separator: "\n"))
+                            .font(.purrdr(.identifier))
+                            .foregroundStyle(.secondaryText)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        // 摘錄被主機截斷時才有(舊主機沒有來源,維持摘錄);展開後才出現,按了才請求全文(#901)。
+                        if let source = call.fullOutputSource {
+                            ToolOutputButton(source: source)
+                        }
+                    }
                 } label: {
                     callLabel(call)
                 }

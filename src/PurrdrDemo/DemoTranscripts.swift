@@ -124,6 +124,20 @@ enum DemoTranscripts {
         ]
     )
 
+    /// 工具輸出被截斷的情境(`DemoHost.Scenario.longToolOutput`,#901)的 ledger 對話:一個 Bash 的輸出只留開頭摘錄,
+    /// 帶來源給 `conversation.tool_output` 讀全文(內容見 `DemoToolOutput`)。
+    static let longToolOutput = Session(
+        sessionID: ledger.sessionID, cwd: ledger.cwd, paneID: ledger.paneID,
+        messages: [
+            user("d3m0-o-01", "2026-11-16T10:00:00.000Z", "Run the full build and show me the log."),
+            call("d3m0-o-02", "2026-11-16T10:00:02.000Z", id: "toolu_output_01", name: "Bash", input: "swift build 2>&1"),
+            TranscriptMessage(
+                id: "d3m0-o-03", role: .user, date: at("2026-11-16T10:00:09.000Z"),
+                parts: [.toolResult(callID: "toolu_output_01", text: DemoToolOutput.excerpt, isError: false, source: DemoToolOutput.source)]),
+            assistantText("d3m0-o-04", "2026-11-16T10:00:10.000Z", "The build finished."),
+        ]
+    )
+
     /// 已送出圖片情境(`DemoHost.Scenario.sentImages`,#428)的 ledger 對話:使用者送出三張上傳圖(兩張還在主機、一張已被清掉)。
     static let sentImages = Session(
         sessionID: ledger.sessionID, cwd: ledger.cwd, paneID: ledger.paneID,

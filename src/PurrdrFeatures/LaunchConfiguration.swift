@@ -12,6 +12,8 @@ public struct LaunchConfiguration: Equatable, Sendable {
         case tailscaleCheck, transcriptPending
         case largeOutputOnPrompt, toolBurst
         case agentFiles, sentImages, antigravity
+        /// 工具輸出被摘錄截斷(#901):ledger 的對話有一則很長的輸出,展開後可「讀取全文」(Demo 主機分頁回傳)。
+        case longToolOutput
         case needsYouWithStatusBanner, needsYouLater
         case goesOffline
         /// 聊天用量讀取延遲幾秒才回應(#644):用量環先轉圈、之後換成結果。
@@ -21,7 +23,7 @@ public struct LaunchConfiguration: Equatable, Sendable {
 
         /// 優先順序(前面的贏);`standard` 不在內。
         public static let priorityOrder: [DemoScenario] = [
-            .tailscaleCheck, .transcriptPending, .largeOutputOnPrompt, .toolBurst, .agentFiles, .sentImages, .antigravity,
+            .tailscaleCheck, .transcriptPending, .largeOutputOnPrompt, .toolBurst, .agentFiles, .sentImages, .antigravity, .longToolOutput,
             .needsYouWithStatusBanner, .needsYouLater, .goesOffline, .usageReadDelayed, .agentIntegration,
         ]
 
@@ -36,6 +38,7 @@ public struct LaunchConfiguration: Equatable, Sendable {
             case .agentFiles: .demoAgentFiles
             case .sentImages: .demoSentImages
             case .antigravity: .demoAntigravity
+            case .longToolOutput: .demoLongToolOutput
             case .needsYouWithStatusBanner: .demoNeedsYouWithStatusBanner
             case .needsYouLater: .demoNeedsYouLater
             case .goesOffline: .demoGoesOffline

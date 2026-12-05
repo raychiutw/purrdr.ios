@@ -48,4 +48,36 @@ public protocol ConversationChannel: Sendable {
 
     /// workflow 進度(由主機解析)。
     func readWorkflowRun(sessionFolder: String, runID: String, knownChecksum: String?) async throws -> HostServiceProtocol.TranscriptWorkflowRunResult
+
+    /// 分頁讀被截斷的工具結果全文(`conversation.tool_output`,主機宣告 `paged_tool_output` 才有,#901)。
+    /// `source` 是訊息裡帶的不透明來源,`offset` 是 0 或上一頁的 `nextOffset`。
+    func readToolOutput(path: String, source: String, offset: Int, maxBytes: Int) async throws -> ToolOutputPage
+}
+
+extension ConversationChannel {
+    /// 沒有實作的通道(測試替身、舊連線)視為主機不支援,維持摘錄。
+    public func readToolOutput(path: String, source: String, offset: Int, maxBytes: Int) async throws -> ToolOutputPage {
+        throw HostServiceError.unsupported("conversation.tool_output")
+    }
+}
+
+/// 工具結果全文的一頁(遮蔽機密後依 UTF-8 bytes 切;`offset`、`totalBytes` 都是 bytes)。
+public struct ToolOutputPage: Sendable, Equatable {
+    public var text: String
+    public var offset: Int
+    /// 下一頁的 offset;`nil` 是最後一頁。
+    public var nextOffset: Int?
+    public var totalBytes: Int
+
+    public init(text: String, offset: Int, nextOffset: Int?, totalBytes: Int) {
+        self.text = text
+        self.offset = offset
+        self.nextOffset = nextOffset
+        self.totalBytes = totalBytes
+    }
+}
+
+/// 工具輸出分頁的上限(host#200:單頁最多 1 MiB)。
+public enum ToolOutputLimits {
+    public static let maximumPageBytes = 1 << 20
 }
