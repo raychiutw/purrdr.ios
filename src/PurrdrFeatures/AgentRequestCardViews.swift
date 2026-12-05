@@ -159,8 +159,10 @@ struct PermissionApprovalCard: View {
         if isWritingReason {
             VStack(alignment: .leading, spacing: 8) {
                 TextField("Tell the agent what to do instead", text: $reason, axis: .vertical)
-                    .lineLimit(1...5)
-                    .textFieldStyle(.roundedBorder)
+                    .lineLimit(2...5)
+                    .inputFieldTint()
+                    .padding(10)
+                    .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: NeedsYouCard.optionCornerRadius))
                     .accessibilityIdentifier("approval.reason.field")
                 if let reasonNotice {
                     AgentRequestNote(text: reasonNotice, identifier: "approval.reason.notice")
