@@ -97,6 +97,9 @@ struct NoSSHHostOperationsGuardTests {
         #"WindowsScripts\.(hostFileFetch|hostFileFetchScript|hostFileFollow|hostFileReadIfChanged|hostFileNewest|gitChanges|slashDiscover|slashManifests|slashScan|pushPairings|pushTest)\b"#,
     ]
 
+    /// 只編譯一次(#913)。
+    private static let compiled = CompiledPatterns(patterns)
+
     @Test("src 沒有 SSH 主機操作的檔案")
     func operationFilesAreGone() {
         for file in Self.forbiddenFiles {
@@ -106,12 +109,10 @@ struct NoSSHHostOperationsGuardTests {
 
     @Test("src 沒有任何地方使用或提到 SSH 主機操作")
     func noSSHOperationsInSources() throws {
-        let files = try #require(FileManager.default.enumerator(at: Self.root.appending(path: "src"), includingPropertiesForKeys: nil))
         var offenders: [String] = []
-        for case let file as URL in files where file.pathExtension == "swift" && !Self.generatedFiles.contains(file.lastPathComponent) {
-            let text = try String(contentsOf: file, encoding: .utf8)
-            for pattern in Self.patterns where text.range(of: pattern, options: .regularExpression) != nil {
-                offenders.append("\(file.lastPathComponent): \(pattern)")
+        for source in try SourceTree.swiftSources(under: Self.root.appending(path: "src")) where !Self.generatedFiles.contains(source.url.lastPathComponent) {
+            for pattern in Self.compiled.matches(in: source.text) {
+                offenders.append("\(source.url.lastPathComponent): \(pattern)")
             }
         }
         #expect(offenders.isEmpty, "仍有 SSH 主機操作:\(offenders)")
@@ -119,12 +120,10 @@ struct NoSSHHostOperationsGuardTests {
 
     @Test("herdr 的 bridge 只剩 Demo 主機內部的模擬;出貨的連線不開 bridge")
     func bridgeOnlyInsideDemo() throws {
-        let files = try #require(FileManager.default.enumerator(at: Self.root.appending(path: "src"), includingPropertiesForKeys: nil))
         var offenders: [String] = []
-        for case let file as URL in files where file.pathExtension == "swift" {
-            guard !file.path.contains("/src/PurrdrDemo/") else { continue }
-            let text = try String(contentsOf: file, encoding: .utf8)
-            if text.contains("HerdrCommand.bridge(") { offenders.append(file.lastPathComponent) }
+        for source in try SourceTree.swiftSources(under: Self.root.appending(path: "src")) {
+            guard !source.url.path.contains("/src/PurrdrDemo/") else { continue }
+            if source.text.contains("HerdrCommand.bridge(") { offenders.append(source.url.lastPathComponent) }
         }
         #expect(offenders.isEmpty, "Demo 以外仍開 herdr bridge:\(offenders)")
     }
