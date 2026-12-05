@@ -513,7 +513,13 @@ struct ConversationScreen: View {
                     if let route, window?.openedTerminal == route { window?.openedTerminal = nil }
                 }
             )) {
-                if let terminal { PaneTerminalView(model: terminal) }
+                if let terminal {
+                    PaneTerminalView(model: terminal, agent: model) {
+                        // 建議填進輸入框後切回聊天。
+                        self.terminal = nil
+                        if let route, window?.openedTerminal == route { window?.openedTerminal = nil }
+                    }
+                }
             }
             #endif
     }

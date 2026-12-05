@@ -30,8 +30,15 @@ final class PaneTerminalUITests: XCTestCase {
 
         step("連線後標題列下方顯示狀態") {
             screen.expectValue(containing: "demo@purrdr ledger %")
-            XCTAssertTrue(app.waitForTerminalHeader(containing: "Connected", timeout: 10), "狀態不對:\(app.terminalHeader)")
+            // 連上後副標題是 Agent 狀態(#920);ledger 是完成。
+            XCTAssertTrue(app.waitForTerminalHeader(containing: "Done", timeout: 10), "狀態不對:\(app.terminalHeader)")
             XCTAssertTrue(app.terminalHeader.contains("Tidy up the CSV export"), "標題不對:\(app.terminalHeader)")
+        }
+
+        step("終端機全螢幕:沒有輸入列、工作中膠囊與建議卡") {
+            for id in ["composer.attach", "conversation.working", "conversation.suggestion"] {
+                XCTAssertFalse(app.descendants(matching: .any)[id].firstMatch.exists, "終端機畫面不該有 \(id)")
+            }
         }
 
         // 進來多半只是要看(#918):連上後不自動取得焦點、不升起鍵盤,點終端機才升起。
@@ -140,7 +147,7 @@ final class PaneTerminalUITests: XCTestCase {
             XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10), "沒有進背景")
             app.activate()
 
-            XCTAssertTrue(app.waitForTerminalHeader(containing: "Connected", timeout: 10), "回到前景沒有自動接回:\(app.terminalHeader)")
+            XCTAssertTrue(app.waitForTerminalHeader(containing: "Done", timeout: 10), "回到前景沒有自動接回:\(app.terminalHeader)")
             XCTAssertFalse(app.buttons["terminal.reconnect"].exists, "自己放開的，回來不該要使用者按「重新連線」")
             screen.expectValue(containing: "demo@purrdr ledger %")
         }

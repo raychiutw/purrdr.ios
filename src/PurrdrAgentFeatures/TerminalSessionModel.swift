@@ -59,6 +59,10 @@ public protocol TerminalSessionModel: AnyObject, Observable {
     var resizesWithKeyboard: Bool { get }
     /// 按鍵與貼上的次數(只增不減);畫面看到它變了就停掉放手後的慣性捲動。
     var inputSerial: Int { get }
+    /// 往上捲離開最底時隱藏導覽列(#920,Pane 終端機)。
+    var hidesNavigationBar: Bool { get }
+    /// 點一下恢復導覽列。
+    func revealNavigationBar()
     /// 終端機模擬器送出的鍵盤輸入。
     func type(_ data: Data)
     /// 一顆鍵(按鍵列或實體鍵盤);`modifiers` 是實體鍵盤按著的修飾鍵，與黏著修飾鍵合併。
@@ -80,6 +84,9 @@ extension TerminalSessionModel {
     public var resizesWithKeyboard: Bool { true }
     /// 登入 Shell 在本機捲動、沒有遠端慣性,不需要計數。
     public var inputSerial: Int { 0 }
+    /// 登入 Shell 在本機捲,不隱藏導覽列。
+    public var hidesNavigationBar: Bool { false }
+    public func revealNavigationBar() {}
 
     /// 按鍵列與貼上是否可用。
     public var isInteractive: Bool { status == .connected }
