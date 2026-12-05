@@ -12,6 +12,99 @@ import PurrdrCore
 /// `system`、`attachment`…)一律忽略——`api-request-blob` 也帶 `message`,不能只看有沒有 `message`。
 /// 對話紀錄是 Claude Code 的內部檔案，不是公開 API。
 public enum HostSideClaudeTranscript {
+    /// 依序整批解析(主機服務 `claude_transcript::parse_lines`,purrdr.host#213、#201;共用案例的語意)。
+    ///
+    /// 與逐行 `messages(in:)` 的差別:
+    /// - 只留目前的分支(`HostSideClaudeBranch.currentBranchMask`):rewind、編輯 prompt、重新生成留下的舊分支丟掉。
+    /// - App 上傳的圖是兩筆紀錄:帶圖的 human prompt,與緊接的 `isMeta` `[Image: source: <路徑>]` 註記(`promptId` 相同,
+    ///   沒有就以 `parentUuid` 串回)。註記的路徑併回那則 prompt、放在圖片片段之前;對不到 prompt 的註記丟掉。
+    public static func messages(inBatch lines: [String]) -> [TranscriptMessage] {
+        let onCurrentBranch = HostSideClaudeBranch.currentBranchMask(lines)
+        var parsed: [TranscriptMessage] = []
+        var open: OpenImagePrompt?
+        for (index, line) in lines.enumerated() where onCurrentBranch[index] {
+            if line.contains("[Image: source: "), let note = imageSourceNote(line) {
+                if var prompt = open, prompt.accepts(note) {
+                    prompt.absorbedUUIDs.append(note.uuid)
+                    open = prompt
+                    var message = parsed[prompt.position]
+                    let at = message.parts.firstIndex { if case .images = $0 { true } else { false } } ?? message.parts.endIndex
+                    message.parts.insert(contentsOf: note.paths.map { .text("[Image: source: \($0)]") }, at: at)
+                    parsed[prompt.position] = message
+                }
+                continue
+            }
+            let produced = messages(in: line)
+            if line.contains("\"image\"") {
+                open = nil
+                if let message = produced.first, message.role == .user,
+                   message.parts.contains(where: { if case .images = $0 { true } else { false } }),
+                   let object = TranscriptJSON.object(line), object["isMeta"] as? Bool != true {
+                    open = OpenImagePrompt(
+                        position: parsed.count,
+                        promptID: (object["promptId"] as? String).flatMap { $0.isEmpty ? nil : $0 },
+                        absorbedUUIDs: [message.id]
+                    )
+                }
+            }
+            parsed += produced
+        }
+        return parsed
+    }
+
+    /// 還在等來源註記的 prompt。
+    private struct OpenImagePrompt {
+        var position: Int
+        var promptID: String?
+        /// prompt 自己與已併入的註記的 uuid(沒有 promptId 時,下一筆註記以 parentUuid 接在其中之一後面)。
+        var absorbedUUIDs: [String]
+
+        func accepts(_ note: ImageSourceNote) -> Bool {
+            switch (promptID, note.promptID) {
+            case (let own?, let theirs?): own == theirs
+            case (_, nil): note.parentUUID.map(absorbedUUIDs.contains) ?? false
+            case (nil, .some): false
+            }
+        }
+    }
+
+    /// `isMeta` 的 `[Image: source: <路徑>]` 紀錄。
+    private struct ImageSourceNote {
+        var uuid: String
+        var promptID: String?
+        var parentUUID: String?
+        var paths: [String]
+    }
+
+    private static func imageSourceNote(_ line: String) -> ImageSourceNote? {
+        guard let object = TranscriptJSON.object(line), object["type"] as? String == "user",
+              object["isMeta"] as? Bool == true, object["sourceToolUseID"] == nil else { return nil }
+        let texts = texts(in: object)
+        var paths: [String] = []
+        for text in texts {
+            guard let path = imageSource(text) else { break }
+            paths.append(path)
+        }
+        guard !paths.isEmpty, paths.count == texts.count else { return nil }
+        return ImageSourceNote(
+            uuid: object["uuid"] as? String ?? "",
+            promptID: (object["promptId"] as? String).flatMap { $0.isEmpty ? nil : $0 },
+            parentUUID: object["parentUuid"] as? String,
+            paths: paths
+        )
+    }
+
+    /// `[Image: source: <絕對路徑>]` 的路徑(`/…`、`C:\…`、`C:/…`)。
+    private static func imageSource(_ text: String) -> String? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.hasPrefix("[Image: source: "), trimmed.hasSuffix("]") else { return nil }
+        let path = String(trimmed.dropFirst("[Image: source: ".count).dropLast())
+        let characters = Array(path.prefix(3))
+        let isDrivePath = characters.count == 3 && characters[0].isASCII && characters[0].isLetter
+            && characters[1] == ":" && (characters[2] == "\\" || characters[2] == "/")
+        return path.hasPrefix("/") || isDrivePath ? path : nil
+    }
+
     /// 解析一行。看不懂的行(通常是被截斷的尾行)回傳空陣列。
     public static func messages(in line: String) -> [TranscriptMessage] {
         guard let object = TranscriptJSON.object(line) else { return [] }

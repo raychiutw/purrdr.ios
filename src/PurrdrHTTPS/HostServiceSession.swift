@@ -458,6 +458,9 @@ extension HostServiceProtocol.ServerMessage {
         case .paneTerminalClosed(let message): message.streamId
         case .agentRequestOpened(let message): message.streamId
         case .agentRequestClosed(let message): message.streamId
+        // 裝置核准的推送屬於 `device_approvals.subscribe` 的串流(0.58.0 協定;app 還沒訂閱,沒有對應串流就略過)。
+        case .deviceApprovalOpened(let message): message.streamId
+        case .deviceApprovalClosed(let message): message.streamId
         case .welcome, .agentsListResult, .paneSendKeysResult, .transcriptLocateResult, .transcriptWindowResult, .transcriptFollowResult,
             .transcriptWorkflowRunResult,
             .conversationOpenResult, .conversationOlderResult, .conversationCloseResult, .conversationPreviewsResult, .conversationSubagentResult, .conversationAwayResult,
@@ -507,6 +510,12 @@ extension HostServiceProtocol.ServerMessage {
              .themeReferenceStatusResult, .themeReferenceInstallResult, .themeReferenceRemoveResult,
              .codexLauncherStatusResult, .codexLauncherInstallResult, .codexLauncherRemoveResult, .authorizedKeyRestoreResult,
              .requestAccepted,
+             // 0.58.0 協定新增、app 還沒送出對應請求的回應(各自的票再接上)。
+             .conversationToolOutputResult, .paneTerminalReplayChunk, .paneTerminalReplayEnd,
+             .shellOpenResult, .shellAttachResult, .shellCloseResult, .shellListResult,
+             .deviceApprovalsSubscribeResult, .deviceApprovalAnswerResult,
+             // 登入 Shell 的推送以 `shell_id` 識別,不是串流:app 還沒開 shell,略過。
+             .shellOutput, .shellDetached, .shellClosed,
              // 不屬於任何串流的推送：`deliver` 交給 `queue.changed` 的觀察者(Send When Done,#305)。
              .queueChanged: nil
         }
@@ -622,9 +631,20 @@ extension HostServiceProtocol.ServerMessage {
         case .codexLauncherInstallResult(let message): message.requestId
         case .codexLauncherRemoveResult(let message): message.requestId
         case .authorizedKeyRestoreResult(let message): message.requestId
+        case .conversationToolOutputResult(let message): message.requestId
+        case .paneTerminalReplayChunk(let message): message.requestId
+        case .paneTerminalReplayEnd(let message): message.requestId
+        case .shellOpenResult(let message): message.requestId
+        case .shellAttachResult(let message): message.requestId
+        case .shellCloseResult(let message): message.requestId
+        case .shellListResult(let message): message.requestId
+        case .deviceApprovalsSubscribeResult(let message): message.requestId
+        case .deviceApprovalAnswerResult(let message): message.requestId
+        // 登入 Shell 的推送以 `shell_id` 識別,不對應請求(app 還沒開 shell)。
+        case .shellOutput, .shellDetached, .shellClosed: nil
         // `queue.changed` 是這條連線的廣播，不對應請求也不屬於串流;Agent 請求的推送屬於串流、沒有請求。
         case .transcriptUpdate, .conversationUpdate, .subscribedEvent, .eventsEnded, .paneTerminalFrame, .paneTerminalClosed, .queueChanged,
-             .agentRequestOpened, .agentRequestClosed: nil
+             .agentRequestOpened, .agentRequestClosed, .deviceApprovalOpened, .deviceApprovalClosed: nil
         }
     }
 }

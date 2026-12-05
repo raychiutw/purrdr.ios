@@ -91,7 +91,8 @@ struct JournalMessageDecoderTests {
             let expectedMessages = sharedCase.messages
             if expectedMessages.contains(where: { $0.contains("\"unrecognized\"") }) { continue }
             let decoded = expectedMessages.compactMap(Self.decode)
-            let parsed = sharedCase.lines.flatMap(HostSideClaudeTranscript.messages(in:))
+            // 案例的語意是「依序整批解析」(跨行併入圖片來源註記、只留目前分支,purrdr.host#213、#201)。
+            let parsed = HostSideClaudeTranscript.messages(inBatch: sharedCase.lines)
             #expect(decoded == parsed, "案例:\(sharedCase.name)")
             #expect(decoded.count == expectedMessages.count, "有訊息沒解出來:\(sharedCase.name)")
             compared += expectedMessages.count
