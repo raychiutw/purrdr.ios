@@ -240,11 +240,33 @@ struct ChatSelfSizingTests {
         try await settle(rig)
         let top = -rig.scroll.adjustedContentInset.top
         // 讀者停在離頂端不遠處(startFraction 個畫面高),然後補讀舊頁。
-        try await scrollAsReader(rig, toY: top + startFraction * rig.scroll.bounds.height)
+        try await scrollAsReader(rig, toY: top + max(startFraction, 2) * rig.scroll.bounds.height)
+        if startFraction < 1 {
+            // 讀者已翻到最頂端、看得到「更早」列:不經委派移到頂端(委派會自動觸發補讀),再由測試補讀。
+            let delegate = rig.scroll.delegate
+            rig.scroll.delegate = nil
+            rig.scroll.setContentOffset(CGPoint(x: 0, y: top), animated: false)
+            rig.mounted.window.layoutIfNeeded()
+            rig.scroll.delegate = delegate
+            try await Task.sleep(for: .milliseconds(200))
+        } else if startFraction < 2 {
+            try await scrollAsReader(rig, toY: top + startFraction * rig.scroll.bounds.height)
+        }
+        print("SIZING olderPre start=\(startFraction) older=\(rig.mounted.model.older) rows=\(rig.scroll.numberOfItems(inSection: 0)) offset=\(Int(rig.scroll.contentOffset.y)) visible=\(rig.scroll.indexPathsForVisibleItems.map(\.item).sorted()) olderY=\(rig.controller.screenY(ofRow: "older").map { Int($0) } ?? -1)")
         let before = try #require(rig.controller.readingAnchorForTesting)
+        print("SIZING olderBefore start=\(startFraction) anchor=\(before.id) y=\(Int(before.screenY)) older=\(rig.mounted.model.older) rows=\(rig.scroll.numberOfItems(inSection: 0)) offset=\(Int(rig.scroll.contentOffset.y))")
+        var series: [Int] = []
+        var olderSeries: [Int] = []
+        print("SIZING olderRowY before=\(Int(rig.controller.screenY(ofRow: "older") ?? -999_999))")
         let result = try await measure(rig) {
             await rig.mounted.model.loadOlder()
+            for _ in 0..<12 {
+                series.append(Int(rig.controller.screenY(ofRow: before.id) ?? -999_999))
+                olderSeries.append(Int(rig.controller.screenY(ofRow: "older") ?? -999_999))
+                try await Task.sleep(for: .milliseconds(100))
+            }
         }
+        print("SIZING olderSeries \(series) olderRow=\(olderSeries) rowsAfter=\(rig.scroll.numberOfItems(inSection: 0))")
         let after = try #require(rig.controller.screenY(ofRow: before.id), "錨點列在補讀後消失")
         let drift = after - before.screenY
         print("SIZING olderDrift start=\(startFraction) anchor=\(before.id) before=\(Int(before.screenY)) after=\(Int(after)) drift=\(Int(drift)) older=\(rig.mounted.model.older) \(result)")
@@ -260,6 +282,12 @@ struct ChatSelfSizingTests {
     @Test("往上補讀舊頁(XXXL):離頂端一個畫面時錨點列位移為 0")
     func olderPageKeepsAnchorNearTop() async throws {
         let r = try await olderPageDrift(startFraction: 1)
+        #expect(abs(r.drift) <= 1, "錨點列位移 \(r.drift)pt")
+    }
+
+    @Test("往上補讀舊頁(XXXL):離頂端兩個畫面時錨點列位移為 0")
+    func olderPageKeepsAnchorTwoScreens() async throws {
+        let r = try await olderPageDrift(startFraction: 2)
         #expect(abs(r.drift) <= 1, "錨點列位移 \(r.drift)pt")
     }
 }

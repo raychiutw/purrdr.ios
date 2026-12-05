@@ -1,0 +1,66 @@
+import Testing
+@testable import PurrdrCore
+
+@Suite struct ChatListScrollAnchorTests {
+    typealias Row = ChatListLayoutMath.RowFrame
+
+    @Test("頂端的「更早」列不能當錨,錨是第一個看得到的對話列")
+    func skipsOlderRow() {
+        let rows = [Row(id: ChatListRowPlan.olderID, minY: 0, maxY: 60), Row(id: "m1", minY: 72, maxY: 300), Row(id: "m2", minY: 312, maxY: 500)]
+        let anchor = ChatListScrollAnchor.capture(rows: rows, visibleTop: 0, visibleBottom: 600)
+        #expect(anchor == ChatListScrollAnchor(rowID: "m1", distanceFromVisibleTop: 72))
+    }
+
+    @Test("畫面上只有「更早」列(停在最頂端)時,錨是畫面下方最近的對話列")
+    func fallsBackToRowBelowViewport() {
+        let rows = [Row(id: ChatListRowPlan.olderID, minY: 0, maxY: 800), Row(id: "m1", minY: 812, maxY: 1500), Row(id: "m2", minY: 1512, maxY: 2000)]
+        let anchor = ChatListScrollAnchor.capture(rows: rows, visibleTop: 0, visibleBottom: 700)
+        #expect(anchor == ChatListScrollAnchor(rowID: "m1", distanceFromVisibleTop: 812))
+    }
+
+    @Test("只有固定列時沒有錨")
+    func noAnchorableRows() {
+        let rows = [Row(id: ChatListRowPlan.olderID, minY: 0, maxY: 60), Row(id: ChatListRowPlan.workingID, minY: 72, maxY: 100)]
+        #expect(ChatListScrollAnchor.capture(rows: rows, visibleTop: 0, visibleBottom: 600) == nil)
+    }
+
+    @Test("維持原距離的 contentOffset")
+    func targetOffset() {
+        let anchor = ChatListScrollAnchor(rowID: "m1", distanceFromVisibleTop: 40)
+        #expect(anchor.targetOffset(newRowMinY: 5000, insetTop: 100) == 4860)
+    }
+
+    @Test("釘住期間重新量到不同距離,仍沿用最初的錨(補讀後列高分批量準)")
+    func keepsPinnedAnchor() {
+        var pin = ChatListAnchorPin()
+        let first = ChatListScrollAnchor(rowID: "m1", distanceFromVisibleTop: -118)
+        #expect(pin.resolve(candidate: first, at: 0, isPresent: { _ in true }) == first)
+        let drifted = ChatListScrollAnchor(rowID: "m1", distanceFromVisibleTop: -83)
+        #expect(pin.resolve(candidate: drifted, at: 0.3, isPresent: { _ in true }) == first)
+        #expect(pin.restorable(rowID: "m1", at: 0.5) == first)
+    }
+
+    @Test("超過釘住時間、列不見了、跟隨最新或使用者碰過列表,就改用新的錨或不用")
+    func releases() {
+        let first = ChatListScrollAnchor(rowID: "m1", distanceFromVisibleTop: 10)
+        let other = ChatListScrollAnchor(rowID: "m2", distanceFromVisibleTop: 20)
+        var pin = ChatListAnchorPin()
+        _ = pin.resolve(candidate: first, at: 0, isPresent: { _ in true })
+        #expect(pin.resolve(candidate: other, at: 2, isPresent: { _ in true }) == other)
+        #expect(pin.resolve(candidate: first, at: 2.1, isPresent: { $0 != "m2" }) == first)
+        #expect(pin.resolve(candidate: nil, at: 2.2, isPresent: { _ in true }) == nil)
+        _ = pin.resolve(candidate: first, at: 3, isPresent: { _ in true })
+        pin.release()
+        #expect(pin.restorable(rowID: "m1", at: 3.1) == nil)
+        #expect(pin.resolve(candidate: other, at: 3.2, isPresent: { _ in true }) == other)
+    }
+
+    @Test("列 id 對不上或過時就不還原")
+    func restorableRequiresMatch() {
+        var pin = ChatListAnchorPin()
+        let anchor = ChatListScrollAnchor(rowID: "m1", distanceFromVisibleTop: 10)
+        _ = pin.resolve(candidate: anchor, at: 0, isPresent: { _ in true })
+        #expect(pin.restorable(rowID: "m2", at: 0.1) == nil)
+        #expect(pin.restorable(rowID: "m1", at: 1.5) == nil)
+    }
+}
