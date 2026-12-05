@@ -46,6 +46,28 @@ final class HostMenuUITests: XCTestCase {
         }
     }
 
+    /// SSH 主機也顯示主機服務版本與有新版的更新入口(#886):更新走 app 內的更新鈕,不出現「到主機貼指令」的說明。
+    @MainActor
+    func testSSHHostShowsServiceVersionAndInAppUpdateWithoutPasteCommands() {
+        let app = XCUIApplication.launchUITesting(flags: [.seedHost])
+        app.openHostDetail()
+        let hostID = app.element("hosts.status")
+        XCTAssertTrue(hostID.waitUntilExists(timeout: 10))
+
+        let service = app.element("hosts.hostService")
+        XCTAssertTrue(app.scrollIntoView(service, search: .down, limit: 12, timeout: 5), "主機頁沒有主機服務列")
+        service.tap()
+
+        let version = app.element("hostStatus.hostService.version")
+        XCTAssertTrue(app.scrollIntoView(version, search: .down, limit: 12, timeout: 10), "沒有顯示主機服務版本")
+        XCTAssertTrue(app.element("hostStatus.hostService.latest").exists, "沒有顯示最新版本")
+        XCTAssertTrue(app.buttons["hostStatus.hostService.update"].waitUntilExists(timeout: 5), "有新版時沒有 app 內更新鈕")
+        // 主機服務區沒有「怎麼更新」(貼指令)的入口。
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "hosts.update.")).firstMatch.exists, "SSH 主機不該叫人貼指令更新")
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "hostServiceUpdate.command.")).firstMatch.exists, "不該出現貼指令的說明")
+        XCTAssertFalse(app.element("hostServiceUpdate.explanation").exists, "不該出現貼指令的說明頁")
+    }
+
     /// 通知與 Agent 的開關在首頁就能切換:開通知(先確認安裝)、展開種類、傳測試通知;關掉 Codex 後用量區不再列它。
     @MainActor
     func testNotificationsAndAgentSwitchesWorkOnHomeAtXXXL() {
@@ -117,6 +139,8 @@ final class HostMenuUITests: XCTestCase {
             service.tap()
             let install = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'hosts.install.'")).firstMatch
             XCTAssertTrue(install.waitUntilExists(timeout: 10), "主機服務頁沒有安裝或更新入口")
+            // 版本與更新資訊讀到後(#886),SSH 主機仍只走 app 內流程,不給貼指令的「怎麼更新」。
+            XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "hosts.update.")).firstMatch.exists, "SSH 主機不該叫人貼指令更新")
         }
     }
 

@@ -459,7 +459,7 @@ public final class HostsModel {
         for host in hosts where host.enabledAgents == nil { await initializeAgentSettings(for: host.id, isNewHost: false) }
         let targetHost: HostConfiguration?
         if case .host(let targetID) = target ?? selection { targetHost = hosts.first { $0.id == targetID } } else { targetHost = nil }
-        guard let host = targetHost, usesHostService(host), canConnect(host),
+        guard let host = targetHost, canConnect(host),
             let connection = hostStatusConnection(for: host.id)
         else { return }
         if let readOnly = try? await connection.isReadOnlyDevice() {
@@ -540,16 +540,17 @@ public final class HostsModel {
                 id: host.id, title: host.name, subtitle: subtitle, session: host.ssh?.herdr.session,
                 isSelected: selection == .host(host.id), icon: icon(for: host.id), needsPairing: !state(for: host.id).isPaired, needsReconfirmation: host.needsReconfirmation,
                 hostServiceVersion: state(for: host.id).hostServiceVersion, hostServiceUpdate: update,
-                hostServiceUpdateCommands: update.flatMap { _ in state(for: host.id).hostServiceVersion.map(HostServiceUpdates.commands(installed:)) })
+                // SSH 主機走 app 內更新與安裝流程(ADR-0018、#779),不叫使用者貼指令。
+                hostServiceUpdateCommands: host.ssh != nil ? nil : update.flatMap { _ in state(for: host.id).hostServiceVersion.map(HostServiceUpdates.commands(installed:)) })
         }
     }
 
-    /// 讀每台已配對 HTTPS 主機的主機服務版本(主機清單出現時;已連線的主機不多花一個請求)與最新版本。連不上的略過;
-    /// 沒有已配對的 HTTPS 主機時不查最新版本。最新版本這次取不到時沿用上次取到的。
+    /// 讀每台已配對主機(HTTPS,以及經 SSH 橋接的 SSH 主機)的主機服務版本(主機清單出現時;已連線的主機不多花一個請求)與最新版本。連不上的略過;
+    /// 沒有可連線的主機時不查最新版本。最新版本這次取不到時沿用上次取到的。
     public func checkHostServiceVersions() async {
         await refreshHostServiceIDs()
         let targets = hosts.compactMap { host -> (UUID, any HostConnection)? in
-            guard canConnect(host), let connection = connections.https.connection(for: host) else { return nil }
+            guard canConnect(host), let connection = hostStatusConnection(for: host.id) else { return nil }
             return (host.id, connection)
         }
         guard !targets.isEmpty else { return }
