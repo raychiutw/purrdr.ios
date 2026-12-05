@@ -869,7 +869,12 @@ public final class HostsModel {
         pendingMerge = nil
         guard let kept = hosts.first(where: { $0.id == pending.keptID }), let added = hosts.first(where: { $0.id == pending.addedID }) else { return }
         let merged = HostMerge.merged(kept, with: added)
+        // 兩台都有裝置權杖時被併入那台的不會搬過去:撤銷它,主機上才不會留一筆沒人用的已配對裝置(B9)。
+        let leftoverToken = (try? hostService.tokens.deviceToken(for: kept.id)) != nil ? (try? hostService.tokens.deviceToken(for: added.id)) : nil
         try moveSettings(from: added.id, to: kept.id)
+        if let leftoverToken, let address = added.hostService {
+            hostService.revokeWithoutWaiting(leftoverToken, at: address)
+        }
         try store.save(merged.host)
         hosts = (try? sortedHosts()) ?? hosts
         dropChannel(of: kept.id)

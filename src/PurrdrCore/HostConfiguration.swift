@@ -88,6 +88,7 @@ public struct HostConfiguration: Sendable, Hashable, Identifiable {
     /// 主機服務的主機 ID(`welcome.host_id`):用來認出同一台主機，不是憑證。舊版主機沒有。不同步。
     public var hostServiceID: String?
     /// 合併進來的其他連線方式(每種方式最多一個，不含 `connection`)。
+    /// 目前只記錄、保留給同步與日後的備援連線:實際連線只用 `connection`(合併後沒有自動換方式),#780 的現況。
     public var alternateConnections: [Connection]
     /// 使用者選擇「不合併」:不再被問，也不當合併候選。
     public var keepSeparate: Bool
