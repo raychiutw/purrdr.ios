@@ -139,9 +139,12 @@ struct HostRemoval {
 struct HostAdapterTraits: Equatable, Sendable {
     /// 經主機服務(裝置權杖、主機服務版本與更新、配對、唯讀裝置)。
     var usesHostService: Bool
+    /// 推播(開關、種類、版本門檻、測試通知)經主機服務:SSH 主機也是(經橋接的主機服務連線,ADR-0018、#783、#932)。
+    /// 與 `usesHostService` 分開:SSH 主機沒有裝置權杖配對與主機服務更新提示那一套。
+    var pushViaHostService: Bool
 
-    static let ssh = HostAdapterTraits(usesHostService: false)
-    static let hostService = HostAdapterTraits(usesHostService: true)
+    static let ssh = HostAdapterTraits(usesHostService: false, pushViaHostService: true)
+    static let hostService = HostAdapterTraits(usesHostService: true, pushViaHostService: true)
 }
 
 /// 一種連線方式的 adapter。

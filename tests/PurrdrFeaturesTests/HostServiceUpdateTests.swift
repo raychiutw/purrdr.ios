@@ -102,6 +102,33 @@ struct HostServiceUpdateTests {
         #expect(supportByName["D SSH"] == .supported)
     }
 
+    @Test("SSH 主機的通知也經主機服務(ADR-0018、#932):與 HTTPS 主機同一套種類可用性,不再要求「HTTPS 連線」")
+    func sshHostPushGoesThroughHostService() async throws {
+        let (store, tokens) = Self.hosts()
+        let connections = await Self.connections(reporting: ["0.20.0", "0.20.0", "0.20.0"])
+        let model = Self.model(
+            latest: "0.20.0", store: store, tokens: tokens, connections: connections, dismissals: InMemoryHostServiceUpdateStore())
+        model.load()
+        await model.checkHostServiceVersions()
+
+        let ssh = try #require(model.hostPushes.first { $0.name == "D SSH" })
+        let https = try #require(model.hostPushes.first { $0.name == "B Same" })
+        #expect(ssh.installsViaHostService)
+        #expect(ssh.installsViaHostService == https.installsViaHostService)
+        let choices = ssh.model.kindChoices(context: PushKindContext(
+            installsViaHostService: ssh.installsViaHostService, hostServiceVersion: ssh.hostServiceVersion))
+        #expect(!choices.contains { $0.availability == .needsHostService })
+    }
+
+    @Test("開啟通知時連不上主機服務:說白話下一步,不露出函式庫的錯誤字串(#932)")
+    func pushFailureOverHostServiceIsPlain() {
+        let unreachable = PushModel.describe(HostServiceError.unreachable)
+        #expect(unreachable.contains("Couldn’t turn on notifications."))
+        #expect(unreachable.contains("Make sure it’s awake"))
+        let notInstalled = PushModel.describe(HostServiceBridgeError.notInstalled)
+        #expect(notInstalled.contains("Install or Update the Host Service"))
+    }
+
     @Test("通知區塊：這支裝置還沒配對的 HTTPS 主機要先配對(#295);配對後可開，主機服務太舊仍要更新")
     func pushNeedsPairingUntilPaired() async throws {
         let (store, _) = Self.hosts()
