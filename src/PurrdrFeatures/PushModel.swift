@@ -1069,7 +1069,7 @@ public final class PushModel {
         }
     }
 
-    static func describe(_ error: any Error) -> String {
+    package static func describe(_ error: any Error) -> String {
         switch error {
         case PushPluginError.pluginInstallFailed(let message):
             String(localized: "Couldn’t install the notification helper: \(message)")
@@ -1081,6 +1081,9 @@ public final class PushModel {
             String(localized: "Couldn’t reach Purrdr’s server. Check your connection and try again.")
         case BackendError.backend(_, PushKind.dailyLimitReachedCode, _):
             String(localized: "You’ve reached today’s limit for notification setups. Try again tomorrow.")
+        case is HostServiceError, is HostServiceBridgeError, is SSHConnectionError:
+            // 連線到主機的失敗(推播經主機服務,#932):用白話說下一步,不給使用者看函式庫的錯誤字串。
+            String(localized: "Couldn’t turn on notifications. \(HostErrorText.message(for: error))")
         default:
             String(localized: "Couldn’t turn on notifications: \(error.localizedDescription)")
         }

@@ -112,7 +112,7 @@ enum AppAssembly {
         let info = Bundle.main.infoDictionary ?? [:]
         let system = ProcessInfo.processInfo.operatingSystemVersion
         let app = AppInfo(
-            version: info["CFBundleShortVersionString"] as? String ?? "?",
+            version: BackendConfiguration.backend.environment.versionLabel(info["CFBundleShortVersionString"] as? String ?? "?"),
             build: info["CFBundleVersion"] as? String ?? "?",
             system: "\(UIDevice.current.systemName) \(system.majorVersion).\(system.minorVersion).\(system.patchVersion)",
             // 只用裝置種類(model),不用 UIDevice.name:裝置名稱常含使用者本名。

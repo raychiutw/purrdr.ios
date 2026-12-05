@@ -198,7 +198,7 @@ enum PushKindReason {
     static func text(_ availability: PushKindAvailability) -> Text? {
         switch availability {
         case .available, .unsupportedConnection: nil
-        case .needsHostService: Text("Needs the host service (HTTPS connection).")
+        case .needsHostService: Text("Needs the Purrdr host service.")
         case .needsHostServiceUpdate(let minimum): Text("Needs host service \(minimum.description) or later.")
         case .needsPluginUpdate(let minimum): Text("Needs notification helper \(minimum.description) or later.")
         }
