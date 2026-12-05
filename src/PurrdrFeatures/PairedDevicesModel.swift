@@ -31,14 +31,26 @@ public final class PairedDevicesModel {
     public let hostName: String
 
     private let host: any PairedDevicesManaging
+    private let possibleOrphan: @MainActor () -> Bool
+    private let acknowledgeOrphan: @MainActor () -> Void
     private let removeHost: (@MainActor () -> Void)?
 
     /// - Parameter removeHost: 開移除主機的確認(主機清單的流程);`nil` 時「這支裝置」那列沒有動作。
-    public init(host: any PairedDevicesManaging, hostName: String = "", removeHost: (@MainActor () -> Void)? = nil) {
+    /// - Parameter possibleOrphan: 合併主機後沒能撤銷被併入主機的配對(#887):清單可能多一筆沒人用的,提示使用者自己撤銷。
+    /// - Parameter acknowledgeOrphan: 使用者撤銷了任何一筆之後呼叫,提示不再顯示。
+    public init(
+        host: any PairedDevicesManaging, hostName: String = "", removeHost: (@MainActor () -> Void)? = nil,
+        possibleOrphan: @escaping @MainActor () -> Bool = { false }, acknowledgeOrphan: @escaping @MainActor () -> Void = {}
+    ) {
         self.host = host
+        self.possibleOrphan = possibleOrphan
+        self.acknowledgeOrphan = acknowledgeOrphan
         self.hostName = hostName
         self.removeHost = removeHost
     }
+
+    /// 要不要顯示「可能有一筆舊的配對」的提示。
+    public var hasPossibleOrphan: Bool { possibleOrphan() }
 
     /// 「這支裝置」那列可以移除主機(唯讀裝置也可以)。
     public func canRemoveHost(from device: PairedDeviceRecord) -> Bool {
@@ -96,6 +108,7 @@ public final class PairedDevicesModel {
             revocationError = DisplayedError(error: error)
             return
         }
+        acknowledgeOrphan()
         await load()
     }
 }

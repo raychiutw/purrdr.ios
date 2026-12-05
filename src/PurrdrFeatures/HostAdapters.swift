@@ -161,6 +161,8 @@ protocol HostAdapter: AnyObject {
     /// 回傳的 task 在收尾結束時給出沒能從主機還原掉的裝置公鑰(要告訴使用者手動清除);沒有收尾工作時回 `nil`。
     @discardableResult
     func cleanUpAfterRemoval(_ removal: HostRemoval) -> Task<DeviceKeyLeftBehind?, Never>?
+    /// 另開一條只用來列出與撤銷已配對裝置的臨時連線(合併主機時撤銷被併入 SSH 主機的權杖,#887);沒有就是 `nil`。
+    func temporaryPairedDevices(for configuration: HostConfiguration, secret: HostSecret?, deviceToken: String) -> TemporaryPairedDevices?
     /// 所有連線的關閉動作(網路路徑改變時丟棄用)。
     func disconnectors() -> [@Sendable () async -> Void]
     /// 預先撥號(#550):回前景丟掉連線後立刻建立新連線,後面的畫面請求沿用它。失敗不處理(請求自己會重試)。
@@ -169,6 +171,7 @@ protocol HostAdapter: AnyObject {
 
 extension HostAdapter {
     func prewarmers() -> [@Sendable () async -> Void] { [] }
+    func temporaryPairedDevices(for configuration: HostConfiguration, secret: HostSecret?, deviceToken: String) -> TemporaryPairedDevices? { nil }
 }
 
 // MARK: - 以通道為基礎的能力組(SSH 與 Demo 共用)
@@ -426,6 +429,22 @@ final class SSHHostAdapter: HostAdapter {
         // 先等推播配對刪完再拿掉公鑰:金鑰先沒了,配對清除就連不上主機。
         return restoreDeviceKey(
             removal.configuration, settings: settings, secret: removal.secret, deviceToken: removal.deviceToken, after: pushForgotten)
+    }
+
+    func temporaryPairedDevices(
+        for configuration: HostConfiguration, secret: HostSecret?, deviceToken: String
+    ) -> TemporaryPairedDevices? {
+        guard let settings = configuration.ssh else { return nil }
+        let base = temporaryChannel(configuration, settings: settings, secret: secret)
+        let channel = configuration.operatingSystem?.channel(base) ?? OperatingSystemDetectingChannel(base) { _ in }
+        let execute: SSHBridgeHostServiceTransport.Execute = { try await channel.execute($0) }
+        let connection = HTTPSHostConnection(
+            transport: SSHBridgeHostServiceTransport(execute: execute), deviceToken: { deviceToken },
+            appVersion: environment.hostService.appVersion)
+        return TemporaryPairedDevices(devices: connection) {
+            await connection.disconnect()
+            await base.disconnect()
+        }
     }
 
     /// 臨時連線:刪除主機會關閉它原本的連線,所以另開一條不放進 `channels` 的。

@@ -1436,6 +1436,17 @@
         }
       }
     },
+    "After merging, an old entry may still be listed here. If the same device shows up twice, revoke the older one." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合併後這裡可能還留著一筆舊的配對。如果同一支裝置出現兩次，請撤銷較舊的那筆。"
+          }
+        }
+      }
+    },
     "After removing it, this host can’t be used in Purrdr until you reinstall the host service." : {
       "extractionState" : "manual",
       "localizations" : {
