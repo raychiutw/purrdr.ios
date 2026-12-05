@@ -80,6 +80,8 @@ package final class HostMember {
     let state: HostState
     /// 這台主機提供 You should know 等要主機通道的設定(#730;HTTPS 主機沒有主機通道,不提供);主題與 Codex 啟動器走主機服務,不看這個。
     var offersMachineSettings: Bool { capabilities.machineSettings.value != nil }
+    /// 主機主題走主機服務(`hostTheme` 能力),與設定頁的主題列看同一個能力(B4);不看 `machineSettings`。
+    var offersHostTheme: Bool { capabilities.hostTheme.value != nil }
     /// 主機頁的 Codex 啟動器(#274):每台主機一份,成員重建(主機設定改了、刪除)時一起丟掉。
     var codexLauncher: CodexLauncherModel?
     /// 這台主機的 Agent 整合(#828):設定頁、新增聊天、聊天卡片共用一份,成員重建時一起丟掉。

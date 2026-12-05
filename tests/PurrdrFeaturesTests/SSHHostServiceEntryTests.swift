@@ -155,4 +155,11 @@ struct SSHHostServiceEntryTests {
         model.load()
         #expect(model.member(for: .host(Self.studio.id)).sendWhenDoneHost != nil)
     }
+
+    @Test("HTTPS 主機的主題設定列與主題套用看同一個能力:設定頁能開主題,畫面就套用(B4)")
+    func httpsHostThemeIsAppliedWhereItCanBeSet() {
+        let model = HostOverviewTests.httpsModel(connection: InMemoryHostService.unreachable().connection())
+        model.select(.host(HostOverviewTests.buildBox.id))
+        #expect(model.offersHostTheme, "主題設定列看得到,選取中主機卻不套用主題")
+    }
 }

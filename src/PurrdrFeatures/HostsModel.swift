@@ -339,7 +339,7 @@ public final class HostsModel {
     /// 換選取中主機就換成那台的(讀過的主題留著，切回來不必等下一次輪詢)。
     public var hostTheme: HostThemeModel { member(for: selection).hostTheme }
     /// 選取中主機有沒有主機主題(HTTPS 主機沒有,#730):沒有就不套用也不輪詢。
-    var offersHostTheme: Bool { member(for: selection).offersMachineSettings }
+    var offersHostTheme: Bool { member(for: selection).offersHostTheme }
     /// 選取中主機的「You should know」註記(設定頁撤掉修改用，#23)。每台主機各自一份，寫回的同意以主機為單位記住。
     public var youShouldKnow: YouShouldKnowModel { member(for: selection).youShouldKnow }
 
