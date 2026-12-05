@@ -48,9 +48,9 @@ public final class LoginShellModel: TerminalSessionModel {
         channel: any HostChannel, title: String, resizeDebounce: Duration = .milliseconds(250),
         sleep: @escaping Sleep = Sleeping.task,
         fontSizeStore: any TerminalFontSizeStore = InMemoryTerminalFontSizeStore(),
-        calloutFontSize: @escaping () -> Double = { TerminalFontSize.default }
+        systemFontSize: @escaping () -> Double = { TerminalFontSize.default }
     ) {
-        fontSizing = TerminalFontSizing(store: fontSizeStore, calloutFontSize: calloutFontSize)
+        fontSizing = TerminalFontSizing(store: fontSizeStore, systemFontSize: systemFontSize)
         self.channel = channel
         self.title = title
         self.resizeDebounce = resizeDebounce
