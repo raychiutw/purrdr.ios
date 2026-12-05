@@ -488,7 +488,7 @@ final class FakeHostService: Sendable {
         case "device.revoke_self":
             if let token = Self.token(authorization) { revoke(token) }
             return [.text(Self.example("server.device-revoke-self-result.json", requestID: requestID)), .close(code: 1000)]
-        case "devices.list", "devices.revoke", "queue.list", "queue.add", "queue.remove", "queue.reorder":
+        case "devices.list", "devices.revoke", "queue.list", "queue.add", "queue.remove", "queue.reorder", "agent_integration.status", "agent_integration.install":
             let reply = state.withLock { state -> String? in
                 guard let queue = state.settings.deviceReplies[type], let first = queue.first else { return nil }
                 if queue.count > 1 { state.settings.deviceReplies[type] = Array(queue.dropFirst()) }

@@ -61,8 +61,10 @@ public enum AgentIntegrationStatus: Equatable, Sendable {
 @Observable
 public final class AgentIntegrationModel {
     public private(set) var statuses: [AgentID: AgentIntegrationStatus] = [:]
-    /// 已經讀過主機的狀態(讀失敗不算)。
+    /// 已經讀過主機的狀態(讀失敗不算;失敗時 `hasLoaded` 維持原值、原因在 `readFailure`)。
     public private(set) var hasLoaded = false
+    /// 最近一次讀狀態失敗的原因(#949):讀成功就清掉。畫面據此說明「為什麼沒有開啟鈕」並提供「再試一次」。
+    public private(set) var readFailure: ReadFailure?
     /// 等使用者同意中的 Agent(同意畫面顯示中)。
     public private(set) var pendingConsent: AgentID?
     /// 同意或「之後再說」的紀錄變動時遞增,讓畫面重新讀取(存放區不是 observable)。
@@ -95,6 +97,24 @@ public final class AgentIntegrationModel {
         return consent.isDeferred(hostKey: hostKey)
     }
 
+    /// 讀不到整合狀態的原因(#949)。
+    public enum ReadFailure: Equatable, Sendable {
+        /// 連不上主機(或其他錯誤)。
+        case unreachable
+        /// 主機服務太舊。
+        case hostServiceOutdated
+        /// 這支裝置只能看。
+        case readOnly
+
+        public var message: String {
+            switch self {
+            case .unreachable: String(localized: "Can’t reach the host right now.")
+            case .hostServiceOutdated: String(localized: "Update Purrdr on the host first, then try again.")
+            case .readOnly: String(localized: "This device can only look. Set it up from a device that can make changes.")
+            }
+        }
+    }
+
     public func status(for agent: AgentID) -> AgentIntegrationStatus { statuses[agent] ?? .unknown }
 
     /// 這個 Agent 還需要安裝(沒裝、太舊,或剛裝失敗)。
@@ -113,7 +133,7 @@ public final class AgentIntegrationModel {
         canInstall && hasAgentNeedingInstall && !hasConsent && !isDeferred
     }
 
-    /// 讀主機的整合狀態(沒讀過才讀);讀不到時維持原狀,不影響其他畫面。
+    /// 讀主機的整合狀態(沒讀過才讀);讀不到時維持原狀、原因記在 `readFailure`,不影響其他畫面。
     public func refreshIfNeeded() async {
         guard !hasLoaded else { return }
         await refresh()
@@ -121,7 +141,16 @@ public final class AgentIntegrationModel {
 
     /// 讀主機的整合狀態。正在安裝的不被覆蓋。
     public func refresh() async {
-        guard let entries = try? await provider.status() else { return }
+        let entries: [AgentIntegrationEntry]
+        do {
+            entries = try await provider.status()
+        } catch is CancellationError {
+            return
+        } catch {
+            readFailure = Self.readFailure(from: error)
+            return
+        }
+        readFailure = nil
         hasLoaded = true
         for entry in entries where AgentIntegrationCatalog.isInstallable(entry.agent) {
             if case .installing = statuses[entry.agent] { continue }
@@ -169,6 +198,14 @@ public final class AgentIntegrationModel {
             statuses[agent] = .installed(restartRequired: outcome.restartRequired)
         } catch {
             statuses[agent] = .failed(Self.failure(from: error, agent: agent))
+        }
+    }
+
+    static func readFailure(from error: any Error) -> ReadFailure {
+        switch error {
+        case HostServiceError.hostServiceUpdateRequired: .hostServiceOutdated
+        case HostServiceError.readOnlyDevice: .readOnly
+        default: .unreachable
         }
     }
 
