@@ -495,6 +495,8 @@
 				INFOPLIST_FILE = Purrdr/Info.plist;
 				PURRDR_ALLOW_LOCAL_HOST_SERVICE = YES;
 				PURRDR_PLUS_ENABLED = YES;
+				PURRDR_APP_ENVIRONMENT = production;
+				PURRDR_BACKEND_URL = "https://purrdr-backend.lean-lean.workers.dev";
 				INFOPLIST_KEY_CFBundleDisplayName = Purrdr;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
@@ -536,6 +538,8 @@
 				INFOPLIST_FILE = Purrdr/Info.plist;
 				PURRDR_ALLOW_LOCAL_HOST_SERVICE = NO;
 				PURRDR_PLUS_ENABLED = NO;
+				PURRDR_APP_ENVIRONMENT = production;
+				PURRDR_BACKEND_URL = "https://purrdr-backend.lean-lean.workers.dev";
 				INFOPLIST_KEY_CFBundleDisplayName = Purrdr;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";

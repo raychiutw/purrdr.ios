@@ -1,0 +1,74 @@
+#!/bin/sh
+# scripts/app-environment.sh 與 scripts/scan-archive-for-stage.sh 的守門測試(#882)。
+# 本機與 CI 的 app-environment job 都跑:sh scripts/tests/app-environment-test.sh
+# 每個案例都要「該過的過、該擋的擋」,所以是用 mutation 驗證守門有效:把 Release 改成 stage 網址或 beta 必須轉紅。
+set -u
+cd "$(dirname "$0")/../.."
+
+fail=0
+pass() { printf 'ok   %s\n' "$1"; }
+bad() { printf 'FAIL %s\n' "$1"; fail=1; }
+expect_ok() { name="$1"; shift; if "$@" >/dev/null 2>&1; then pass "$name"; else bad "$name(預期通過卻失敗)"; fi; }
+expect_fail() { name="$1"; shift; if "$@" >/dev/null 2>&1; then bad "$name(預期失敗卻通過)"; else pass "$name"; fi; }
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+project="src/App/Purrdr.xcodeproj/project.pbxproj"
+stage_url="$(sh scripts/app-environment.sh beta-settings | sed -n 's/.*PURRDR_BACKEND_URL=//p')"
+
+# 1. 目前的專案:Release 是正式、不是 stage
+expect_ok "目前的 Release 是 production" sh scripts/app-environment.sh check-release
+[ "$(sh scripts/app-environment.sh Release | head -1)" = "PURRDR_APP_ENVIRONMENT=production" ] && pass "Release 環境值" || bad "Release 環境值"
+
+# 2. beta 設定連 stage、環境是 beta
+case "$(sh scripts/app-environment.sh beta-settings)" in
+  *PURRDR_APP_ENVIRONMENT=beta*stage*) pass "beta 設定連 stage" ;;
+  *) bad "beta 設定連 stage" ;;
+esac
+
+# 3. mutation:Release 改成 stage 網址 → 擋
+awk -v stage="$stage_url" '
+  /PURRDR_BACKEND_URL = / { sub(/"[^"]*"/, "\"" stage "\"") }
+  { print }' "$project" > "$work/all-stage.pbxproj"
+expect_fail "mutation:Release 的網址是 stage" env PURRDR_PROJECT_FILE="$work/all-stage.pbxproj" sh scripts/app-environment.sh check-release
+
+# 4. mutation:Release 改成 beta → 擋
+sed 's/PURRDR_APP_ENVIRONMENT = production;/PURRDR_APP_ENVIRONMENT = beta;/' "$project" > "$work/beta.pbxproj"
+expect_fail "mutation:Release 的環境是 beta" env PURRDR_PROJECT_FILE="$work/beta.pbxproj" sh scripts/app-environment.sh check-release
+
+# 5. mutation:漏設 → 擋(不是剛好一筆就失敗)
+grep -v 'PURRDR_BACKEND_URL' "$project" > "$work/missing.pbxproj"
+expect_fail "mutation:漏設後台網址" env PURRDR_PROJECT_FILE="$work/missing.pbxproj" sh scripts/app-environment.sh check-release
+
+# 6. archive 掃描:乾淨的 .app 通過,Info.plist 或執行檔含 stage 網址就擋
+app="$work/Clean.app"
+mkdir -p "$app"
+printf 'binary https://purrdr-backend.lean-lean.workers.dev end' > "$app/Purrdr"
+cat > "$app/Info.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>Purrdr</string>
+<key>PurrdrAppEnvironment</key><string>production</string>
+<key>PurrdrBackendURL</key><string>https://purrdr-backend.lean-lean.workers.dev</string>
+</dict></plist>
+EOF
+expect_ok "掃描:乾淨的正式 .app" sh scripts/scan-archive-for-stage.sh "$app"
+
+dirty="$work/DirtyBinary.app"
+cp -R "$app" "$dirty"
+printf 'binary %s end' "$stage_url" > "$dirty/Purrdr"
+expect_fail "掃描:執行檔含 stage 網址" sh scripts/scan-archive-for-stage.sh "$dirty"
+
+dirty="$work/DirtyPlist.app"
+cp -R "$app" "$dirty"
+sed "s|https://purrdr-backend.lean-lean.workers.dev|$stage_url|" "$app/Info.plist" > "$dirty/Info.plist"
+expect_fail "掃描:Info.plist 含 stage 網址" sh scripts/scan-archive-for-stage.sh "$dirty"
+
+dirty="$work/BetaEnv.app"
+cp -R "$app" "$dirty"
+sed 's|<string>production</string>|<string>beta</string>|' "$app/Info.plist" > "$dirty/Info.plist"
+expect_fail "掃描:Info.plist 的環境是 beta" sh scripts/scan-archive-for-stage.sh "$dirty"
+
+expect_fail "掃描:路徑不存在" sh scripts/scan-archive-for-stage.sh "$work/nope.app"
+
+exit "$fail"
