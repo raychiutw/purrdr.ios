@@ -19,14 +19,14 @@ extension HostMember {
     package func terminal(paneID: String, title: String) -> PaneTerminalModel {
         PaneTerminalModel(
             client: terminals, paneID: paneID, title: title, fontSizeStore: UserDefaultsTerminalFontSizeStore(),
-            calloutFontSize: TerminalFontSize.calloutPoints)
+            systemFontSize: TerminalFontSize.subheadlinePoints)
     }
 
     /// 這台主機的登入 Shell(標題是主機名稱;Demo 主機是回顯的 shell)。
     package func loginShell() -> LoginShellModel {
         LoginShellModel(
             channel: channel, title: environment.roster.name(of: host), fontSizeStore: UserDefaultsTerminalFontSizeStore(),
-            calloutFontSize: TerminalFontSize.calloutPoints)
+            systemFontSize: TerminalFontSize.subheadlinePoints)
     }
 
     /// 這台主機的檔案瀏覽(從家目錄開始);壓得小的檔案以 gzip 傳輸。
@@ -188,10 +188,10 @@ extension HostMember {
 }
 
 extension TerminalFontSize {
-    /// `callout` text style 在目前 Dynamic Type 下的點數(比聊天內文小一級):終端機沒有偏好時的預設字級。
-    static func calloutPoints() -> Double {
+    /// `subheadline` text style 在目前 Dynamic Type 下的點數(#918):終端機沒有偏好時的預設字級(上限由 model 套用)。
+    static func subheadlinePoints() -> Double {
         #if canImport(UIKit)
-        Double(UIFont.preferredFont(forTextStyle: .callout).pointSize)
+        Double(UIFont.preferredFont(forTextStyle: .subheadline).pointSize)
         #else
         TerminalFontSize.default
         #endif
