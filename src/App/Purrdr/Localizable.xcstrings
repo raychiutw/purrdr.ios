@@ -2844,6 +2844,17 @@
         }
       }
     },
+    "Can’t reach the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法連上主機。"
+          }
+        }
+      }
+    },
     "Can’t reach the host. Your message wasn’t sent." : {
       "extractionState" : "manual",
       "localizations" : {
