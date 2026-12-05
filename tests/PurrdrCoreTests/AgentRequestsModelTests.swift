@@ -640,6 +640,20 @@ struct AgentRequestsModelTests {
         #expect(result.sent == [.deny])
     }
 
+    @Test("拒絕並說明:舊主機只在能答時提示更新主機服務;新主機、唯讀、離線都不提示")
+    func updateHintOnlyForOldHostThatCanAnswer() async {
+        func hint(features: [String], readOnly: Bool = false) async -> Bool {
+            let host = FakeHost(features: features, readOnly: readOnly)
+            let model = AgentRequestsModel(host: host)
+            let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
+            defer { observing.cancel() }
+            return model.showsDenyReasonUpdateHint
+        }
+        #expect(await hint(features: ["agent_requests"]))
+        #expect(await !hint(features: ["agent_requests", "deny_reason"]))
+        #expect(await !hint(features: ["agent_requests"], readOnly: true))
+    }
+
     @Test("拒絕並說明:理由只有空白就是一般拒絕")
     func blankReasonIsPlainDeny() async {
         let result = await Self.answerDeny("  \n ")

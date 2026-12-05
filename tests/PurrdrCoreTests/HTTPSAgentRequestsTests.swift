@@ -170,7 +170,7 @@ struct HTTPSAgentRequestsTests {
         #expect(sent["option_index"] as? Int == optionIndex)
     }
 
-    @Test("拒絕並說明:decision 是 deny、message 帶理由;沒有理由時不帶 message")
+    @Test("拒絕並說明:decision 是 deny、message 照收到的理由送(去空白由 model 負責);一般拒絕不帶 message")
     func denyWithReasonSendsMessage() async throws {
         let (connection, socket) = Self.start()
 
@@ -182,7 +182,7 @@ struct HTTPSAgentRequestsTests {
         #expect(sent.count == 3)
         #expect(sent[0]["decision"] as? String == "deny")
         #expect(sent[0]["message"] as? String == "改用 rg")
-        #expect(sent[1]["message"] == nil)
+        #expect(sent[1]["message"] as? String == "  ")
         #expect(sent[2]["message"] == nil)
     }
 

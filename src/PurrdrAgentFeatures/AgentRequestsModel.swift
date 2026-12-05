@@ -44,7 +44,7 @@ public final class AgentRequestsModel {
     }
 
     /// 主機服務能收發提問(`agent_questions`);沒有就只能到終端機回答。
-    public var supportsQuestions: Bool { features?.contains("agent_questions") == true }
+    public var supportsQuestions: Bool { features?.contains(AgentRequestFeature.questions) == true }
 
     /// 這個 Pane 有等待中的提問時,不能送一般訊息(輸入框被提問卡取代)。
     public func blocksMessageSending(paneID: String) -> Bool {
@@ -142,7 +142,10 @@ public final class AgentRequestsModel {
     }
 
     /// 主機服務能收拒絕理由(`deny_reason`);沒有就不顯示說明欄,照舊拒絕。
-    public var supportsDenyReason: Bool { features?.contains("deny_reason") == true }
+    public var supportsDenyReason: Bool { features?.contains(AgentRequestFeature.denyReason) == true }
+
+    /// 這台主機還不能收拒絕理由、而且現在能答:核准卡提示更新主機服務(唯讀與離線不顯示)。
+    public var showsDenyReasonUpdateHint: Bool { availability == .canAnswer && !supportsDenyReason }
 
     public func answer(_ choice: PermissionChoice, forPane paneID: String) async -> AnswerOutcome {
         guard let card = board.card(forPane: paneID), card.isAwaiting else { return .ended }
@@ -247,7 +250,7 @@ public final class AgentRequestsModel {
             let hostFeatures = try await host.hostFeatures()
             features = hostFeatures
             isReadOnly = try await host.isReadOnlyDevice()
-            guard hostFeatures.contains("agent_requests") else { return false }
+            guard hostFeatures.contains(AgentRequestFeature.requests) else { return false }
             let updates = try await host.subscribeToAgentRequests()
             isOnline = true
             for try await update in updates {

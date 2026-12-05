@@ -10,12 +10,12 @@ extension HTTPSHostConnection: AgentRequestHosting {
     /// 第一項是目前待答的清單,之後是推送的開啟與結束;串流中斷(連線結束)時以錯誤結束。呼叫端不再讀時關閉訂閱。
     public func subscribeToAgentRequests() async throws -> AsyncThrowingStream<AgentRequestUpdate, any Error> {
         let welcome = try await hostServiceInfo()
-        guard welcome.features?.contains("agent_requests") == true else {
+        guard welcome.features?.contains(AgentRequestFeature.requests) == true else {
             throw HostServiceError.hostServiceUpdateRequired(.agentRequests, installedVersion: welcome.hostServiceVersion)
         }
         let session = try await liveSession()
         let streamID = await session.makeStreamID()
-        let kinds: [HostServiceProtocol.AgentRequestKind]? = welcome.features?.contains("agent_questions") == true ? [.permission, .question] : nil
+        let kinds: [HostServiceProtocol.AgentRequestKind]? = welcome.features?.contains(AgentRequestFeature.questions) == true ? [.permission, .question] : nil
         let messages = await session.openStream(streamID)
         let pending: [HostServiceProtocol.AgentRequest]
         do {
@@ -66,8 +66,8 @@ extension HTTPSHostConnection: AgentRequestHosting {
         case .deny:
             (decision, optionIndex, reason) = (.deny, nil, nil)
         case .denyWithReason(let text):
-            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            (decision, optionIndex, reason) = (.deny, nil, trimmed.isEmpty ? nil : trimmed)
+            // 去空白與空理由的規則只在 AgentRequestsModel;這裡照收到的送。
+            (decision, optionIndex, reason) = (.deny, nil, text)
         case .option(let index):
             (decision, optionIndex, reason) = (.claudeOption, index, nil)
         }

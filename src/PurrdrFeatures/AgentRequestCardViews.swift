@@ -89,6 +89,8 @@ struct PermissionApprovalCard: View {
     @State private var isWritingReason = false
     @State private var reason = ""
     @State private var reasonNotice: String?
+    /// 送出失敗(連線問題等)的提示;下一次送出前清掉。
+    @State private var failureNotice: String?
 
     var body: some View {
         if let permission = card.request.permission {
@@ -145,6 +147,12 @@ struct PermissionApprovalCard: View {
                 row(String(localized: "Deny"), choice: .deny, identifier: "approval.deny")
                 if model.supportsDenyReason {
                     denyWithReason
+                } else if model.showsDenyReasonUpdateHint {
+                    AgentRequestNote(
+                        text: String(localized: "Update the host service to explain why you’re denying."), identifier: "approval.denyReason.updateHint")
+                }
+                if let failureNotice {
+                    AgentRequestNote(text: failureNotice, identifier: "approval.failure")
                 }
                 ForEach(permission.options, id: \.index) { option in
                     row(ApprovalText.optionTitle(option), choice: .option(option.index), identifier: "approval.option.\(option.index)")
@@ -169,7 +177,7 @@ struct PermissionApprovalCard: View {
                 }
                 AgentRequestActionRow(
                     title: String(localized: "Deny with Note"), isSending: sendingChoice != nil,
-                    isDisabled: sendingChoice != nil || reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                    isDisabled: sendingChoice != nil || reason.isEmpty,
                     identifier: "approval.reason.send"
                 ) {
                     sendReason()
@@ -186,29 +194,31 @@ struct PermissionApprovalCard: View {
     }
 
     private func sendReason() {
-        let choice = PermissionChoice.denyWithReason(reason)
-        Task {
-            sendingChoice = choice
-            reasonNotice = nil
-            let outcome = await model.answer(choice, forPane: card.request.paneId)
-            sendingChoice = nil
-            switch outcome {
-            case .secretDetected:
-                reasonNotice = String(localized: "This note looks like it has a password or key. Remove it, or tap Deny.")
-            case .terminalOnly:
-                isTerminalOnly = true
-            default:
-                break
-            }
-        }
+        submit(.denyWithReason(reason))
     }
 
     private func row(_ title: String, choice: PermissionChoice, identifier: String) -> some View {
         AgentRequestActionRow(title: title, isSending: sendingChoice == choice, isDisabled: sendingChoice != nil, identifier: identifier) {
-            Task {
-                sendingChoice = choice
-                isTerminalOnly = await model.answer(choice, forPane: card.request.paneId) == .terminalOnly
-                sendingChoice = nil
+            submit(choice)
+        }
+    }
+
+    /// 所有回答共用的送出與回饋。卡片自己會因請求結束、離線或唯讀改變(`.ended`、`.blocked`),不需另外提示。
+    private func submit(_ choice: PermissionChoice) {
+        Task {
+            sendingChoice = choice
+            reasonNotice = nil
+            failureNotice = nil
+            let outcome = await model.answer(choice, forPane: card.request.paneId)
+            sendingChoice = nil
+            isTerminalOnly = outcome == .terminalOnly
+            switch outcome {
+            case .secretDetected:
+                reasonNotice = String(localized: "This note looks like it has a password or key. Remove it, or tap Deny.")
+            case .failed:
+                failureNotice = String(localized: "Couldn’t send your answer. Try again.")
+            case .sent, .sentReasonNotDelivered, .blocked, .ended, .terminalOnly:
+                break
             }
         }
     }

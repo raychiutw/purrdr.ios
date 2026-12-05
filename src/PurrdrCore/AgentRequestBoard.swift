@@ -8,6 +8,13 @@ public enum AgentRequestUpdate: Sendable, Equatable {
     case closed(id: String, outcome: HostServiceProtocol.AgentRequestOutcome)
 }
 
+/// 主機服務 `welcome.features` 裡 Agent 請求相關的能力名稱。
+public enum AgentRequestFeature {
+    public static let requests = "agent_requests"
+    public static let questions = "agent_questions"
+    public static let denyReason = "deny_reason"
+}
+
 /// 權限請求的回答選擇。
 public enum PermissionChoice: Sendable, Equatable {
     case allowOnce
@@ -103,7 +110,7 @@ public enum AgentRequestAvailability: Sendable, Equatable {
 
     /// 只看主機服務的能力、唯讀與連線,不看 Agent 種類。
     public static func resolve(features: [String]?, isReadOnly: Bool, isOnline: Bool) -> AgentRequestAvailability {
-        guard features?.contains("agent_requests") == true else { return .unsupported }
+        guard features?.contains(AgentRequestFeature.requests) == true else { return .unsupported }
         if !isOnline { return .offline }
         return isReadOnly ? .readOnly : .canAnswer
     }
