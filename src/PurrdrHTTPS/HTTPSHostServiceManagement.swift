@@ -10,6 +10,7 @@ extension HTTPSHostConnection: HostServiceManaging {
         return HostServiceUpdateStatus(
             installedVersion: result.installedVersion, latestVersion: result.latestVersion, latestError: result.latestError,
             updateAvailable: result.updateAvailable, autoUpdate: result.autoUpdate,
+            channel: result.channel.flatMap { HostUpdateChannel(rawValue: $0.rawValue) },
             lastUpdate: result.lastUpdate.map { HostServiceLastUpdate(checkedAtText: $0.checkedAt, result: $0.result) },
             rolledBack: result.rolledBack)
     }
@@ -29,6 +30,21 @@ extension HTTPSHostConnection: HostServiceManaging {
         let reply = try await sendManagement { .hostServiceSetAutoUpdate(.init(requestId: $0, enabled: enabled)) }
         guard case .hostServiceSetAutoUpdateResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
         return result.autoUpdate
+    }
+
+    /// 主機沒宣告 `update_channel` 時不送(舊版主機會回 `invalid_message`),要求更新主機服務。
+    public func setHostServiceChannel(_ channel: HostUpdateChannel) async throws -> HostUpdateChannel {
+        try await requireHostService(.hostServiceManagement)
+        let welcome = try await hostServiceInfo()
+        guard welcome.features?.contains("update_channel") == true else {
+            throw HostServiceError.hostServiceUpdateRequired(.updateChannel, installedVersion: welcome.hostServiceVersion)
+        }
+        let wire: HostServiceProtocol.HostServiceChannel = channel == .beta ? .beta : .stable
+        let reply = try await sendManagement { .hostServiceSetChannel(.init(requestId: $0, channel: wire)) }
+        guard case .hostServiceSetChannelResult(let result) = reply,
+            let confirmed = HostUpdateChannel(rawValue: result.channel.rawValue)
+        else { throw HostServiceError.unexpectedResponse }
+        return confirmed
     }
 
     public func reconnectForHostServiceVersion() async throws -> String? {

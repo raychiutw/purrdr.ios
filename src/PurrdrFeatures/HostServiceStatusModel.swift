@@ -45,6 +45,21 @@ public final class HostServiceStatusModel {
         }
     }
 
+    /// 主機頁顯示的更新頻道列(#883)。
+    public struct ChannelRow: Equatable, Sendable {
+        public var current: HostUpdateChannel
+        /// 可做的切換(依 app 環境與目前頻道,`HostChannelOffer`);沒有就不顯示按鈕。
+        public var action: HostChannelOffer.Action?
+        /// 唯讀裝置、切換中或更新中時停用。
+        public var isEnabled: Bool
+
+        public init(current: HostUpdateChannel, action: HostChannelOffer.Action?, isEnabled: Bool) {
+            self.current = current
+            self.action = action
+            self.isEnabled = isEnabled
+        }
+    }
+
     public private(set) var content: Content = .loading
     public private(set) var update: UpdatePhase = .idle
     /// 唯讀裝置不能更新、不能改自動更新。
@@ -55,7 +70,14 @@ public final class HostServiceStatusModel {
     /// 讀不到是因為這支裝置的權杖被主機撤銷或不認得(SSH 主機可由畫面「重新連線」重新配對,B2)。
     public private(set) var needsRepairing = false
 
+    /// 主機宣告了 `update_channel`(沒有就不顯示頻道,舊版主機不用版本判斷)。
+    private var supportsChannel = false
+    public private(set) var isChangingChannel = false
+    /// 切換頻道失敗的說明。
+    public private(set) var channelError: DisplayedError?
+
     private let connection: any HostConnection & HostServiceManaging
+    private let appEnvironment: AppEnvironment
     private let sleep: Sleep
     private let restartPollInterval: Duration
     private let restartLimit: Duration
@@ -64,13 +86,22 @@ public final class HostServiceStatusModel {
     ///   - restartPollInterval: 立即更新後多久試一次重新連線。
     ///   - restartLimit: 最多等多久(下載、核對、重啟與退回都在這段時間內)。
     public init(
-        connection: any HostConnection & HostServiceManaging, sleep: @escaping Sleep = Sleeping.task,
+        connection: any HostConnection & HostServiceManaging, appEnvironment: AppEnvironment = .production, sleep: @escaping Sleep = Sleeping.task,
         restartPollInterval: Duration = .seconds(3), restartLimit: Duration = .seconds(180)
     ) {
         self.connection = connection
+        self.appEnvironment = appEnvironment
         self.sleep = sleep
         self.restartPollInterval = restartPollInterval
         self.restartLimit = restartLimit
+    }
+
+    /// 頻道列:主機宣告 `update_channel` 且回報了頻道才有;舊版主機是 `nil`。
+    public var channelRow: ChannelRow? {
+        guard supportsChannel, case .loaded(let status) = content, let channel = status.channel else { return nil }
+        return ChannelRow(
+            current: channel, action: HostChannelOffer.action(current: channel, app: appEnvironment),
+            isEnabled: !isReadOnly && !update.isBusy && !isChangingChannel && !isChangingAutoUpdate)
     }
 
     public var canChangeSettings: Bool {
@@ -89,8 +120,10 @@ public final class HostServiceStatusModel {
         needsRepairing = false
         do {
             let status = try await connection.hostServiceUpdateStatus()
+            let features = try? await connection.hostServiceFeatures()
+            supportsChannel = features?.contains("update_channel") == true
             // 版本夠新但握手沒有必要能力(聊天通道):與聊天一致,顯示需要更新主機服務。
-            if HostServiceRequirement.lacksRequiredCapability(features: try? await connection.hostServiceFeatures()) {
+            if HostServiceRequirement.lacksRequiredCapability(features: features) {
                 content = .needsNewerHostService(installedVersion: status.installedVersion)
             } else {
                 content = .loaded(status)
@@ -139,6 +172,20 @@ public final class HostServiceStatusModel {
             content = .loaded(status)
         } catch {
             autoUpdateError = Self.updateMessage(for: error)
+        }
+    }
+
+    /// 切換更新頻道(畫面已確認過);成功後重讀狀態,最新版本與可更新依新頻道算。
+    public func setChannel(_ channel: HostUpdateChannel) async {
+        guard let row = channelRow, row.isEnabled, row.current != channel else { return }
+        isChangingChannel = true
+        channelError = nil
+        defer { isChangingChannel = false }
+        do {
+            _ = try await connection.setHostServiceChannel(channel)
+            await refresh()
+        } catch {
+            channelError = Self.updateMessage(for: error)
         }
     }
 

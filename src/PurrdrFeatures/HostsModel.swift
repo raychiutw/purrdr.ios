@@ -339,7 +339,7 @@ public final class HostsModel {
             members[host].map {
                 HostPush(
                     host: host, name: name(of: host), icon: icon(of: host), support: pushSupport(of: host),
-                    installsViaHostService: usesHostService(host), hostServiceVersion: hostServiceVersion(of: host), model: $0.push)
+                    installsViaHostService: pushViaHostService(host), hostServiceVersion: hostServiceVersion(of: host), model: $0.push)
             }
         }
     }
@@ -561,6 +561,9 @@ public final class HostsModel {
         }
         if let latest = await latest { latestHostServiceVersion = latest }
     }
+
+    /// 這個 app 是 beta 還是正式版(#883):主機頁的更新頻道列依它決定有沒有「加入 beta」。
+    public var appEnvironment: AppEnvironment { hostServiceUpdates.appEnvironment }
 
     /// 主機編輯頁的主機服務與已配對裝置區塊(#290、#291)用的連線：已配對的 HTTPS 主機才有。
     public func hostStatusConnection(for id: UUID) -> (any HostConnection)? {
@@ -1204,7 +1207,8 @@ public final class HostsModel {
         guard members[host]?.push.isAvailable == true else { return .unsupported }
         // 版本還不知道(還沒連上)時先當可開：開啟時主機服務太舊會說明要更新。
         let hostState = state(for: id)
-        guard usesHostService(configuration), let installed = hostState.hostServiceVersion, !hostState.supports(.pushPlugin)
+        guard adapter(for: configuration).traits.pushViaHostService, let installed = hostState.hostServiceVersion,
+            !hostState.supports(.pushPlugin)
         else { return .supported }
         return .needsHostService(
             version: HostServiceRequirement.minimumVersion.description, update: HostServiceUpdates.commands(installed: installed))
@@ -1215,9 +1219,10 @@ public final class HostsModel {
         return state(for: id).parsedHostServiceVersion
     }
 
-    private func usesHostService(_ host: HostSelection) -> Bool {
+    /// 這台主機的推播經主機服務(HTTPS 與 SSH 橋接都是,#932)。
+    private func pushViaHostService(_ host: HostSelection) -> Bool {
         guard case .host(let id) = host else { return false }
-        return hosts.first { $0.id == id }.map(usesHostService(_:)) ?? false
+        return hosts.first { $0.id == id }.map { adapter(for: $0).traits.pushViaHostService } ?? false
     }
 
     private func usesHostService(_ configuration: HostConfiguration) -> Bool {

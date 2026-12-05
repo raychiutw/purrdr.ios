@@ -28,22 +28,23 @@
 | 1.16 | App Group `group.com.raychiu.purrdr`(Certificates, Identifiers & Profiles → Identifiers → App Groups → 新增;主機名稱對應表給 Notification Service Extension 讀,#431) | 使用者(Apple Developer 網站) | ✅ 2026-11-22(由 Claude 在使用者的瀏覽器登入狀態下操作) |
 | 1.17 | App ID `com.raychiu.purrdr` 的 App Groups capability 勾選並設定 `group.com.raychiu.purrdr`(App ID 一旦改了 capability,要讓雲端管理簽章重新產生描述檔) | 使用者 | ✅ 2026-11-22(由 Claude 在使用者的瀏覽器登入狀態下操作) |
 | 1.18 | Notification Service Extension 的 App ID `com.raychiu.purrdr.notification-service`:匯出時雲端管理簽章用 API key 會自動註冊;若沒自動建立,手動新增並勾 App Groups = `group.com.raychiu.purrdr`(不需要 Push Notifications capability) | 使用者 | ✅ 2026-11-22(由 Claude 在使用者的瀏覽器登入狀態下操作) |
-| 1.19 | 第一次含 extension 的 build 上傳前,看 testflight.yml 的「匯出的 entitlements」檢查是否通過(App 與 extension 都要有 App Group);失敗訊息會指出缺哪一個 | 使用者 | ⬜ |
+| 1.19 | 第一次含 extension 的 build 上傳前,看 testflight-beta.yml(與正式的 testflight-production.yml)的「匯出的 entitlements」檢查是否通過(App 與 extension 都要有 App Group);失敗訊息會指出缺哪一個 | 使用者 | ⬜ |
 | 1.20 | 真機驗證一次:鎖定畫面與通知中心分組(同主機同 workspace 疊成一組、副標題是主機名稱、改主機名稱後新通知跟著變) | 使用者 | ⬜ |
 
-| 1.21 | 小工具與即時動態 Extension 的 App ID `com.raychiu.purrdr.widgets`(#763):匯出時雲端管理簽章用 API key 會自動註冊;若沒自動建立,手動新增並勾 App Groups = `group.com.raychiu.purrdr`;testflight.yml 的 entitlements 檢查要看到 `widgets-app-group` | 使用者 | ⬜ |
+| 1.21 | 小工具與即時動態 Extension 的 App ID `com.raychiu.purrdr.widgets`(#763):匯出時雲端管理簽章用 API key 會自動註冊;若沒自動建立,手動新增並勾 App Groups = `group.com.raychiu.purrdr`;testflight-beta.yml 的 entitlements 檢查要看到 `widgets-app-group` | 使用者 | ⬜ |
 | 1.22 | 真機＋真後台驗證一次(#763):登入後有 Agent 在忙時鎖定畫面出現即時動態(最多 5 列、需要你排最前)、App 在背景時由後台推播更新、點「需要你」那列開到核准卡、桌面小工具同步、過期的列消失、登出後即時動態與小工具清空;確認後台的 `agentId` 與 app 的 pane id 一致 | 使用者 | ⬜ |
 
 ## 2. TestFlight CI
 
 | # | 步驟 | 誰做 | 狀態 |
 |---|---|---|---|
-| 2.1 | `.github/workflows/testflight.yml`、`.github/ExportOptions.plist`、`scripts/wait-for-testflight.rb`(合併進 `master` 且版號有變自動上傳,可 `workflow_dispatch`;**過渡期**:#910 會把它改成 beta 流程,正式 build 改走 2B 的 `testflight-production.yml`) | 本 repo | ✅ |
+| 2.1 | `.github/workflows/testflight-beta.yml`、`.github/ExportOptions.plist`、`scripts/wait-for-testflight.rb`(合併進 `master` 自動出 **beta build**:連 stage 後台、不看版號有沒有變、不建 GitHub Release,#910;正式 build 改走 2B 的 `testflight-production.yml`) | 本 repo | ✅ |
 | 2.2 | GitHub environment `testflight`,部署分支限定 `master` | 主 session | ✅ |
 | 2.3 | environment 變數 `APPLE_TEAM_ID` = `8Z6WVFJ574`;secret `ASC_KEY_ID`、`ASC_ISSUER_ID`、`ASC_PRIVATE_KEY`(`.p8` 全文;與 my-money.ios 相同) | 主 session | ✅ |
 | 2.4 | 發版前遞增 `MARKETING_VERSION`(專案 6 處:app、Notification Service Extension、UI 測試 × Debug/Release;每次上傳都要比上一版大) | 主 session | ⬜ |
 | 2.5 | 第一次上傳後：確認 Apple 沒寄 ITMS-91053(privacy manifest 缺 required reason API)等警告信;有就補 `src/App/Purrdr/PrivacyInfo.xcprivacy`(0.55.2 已補開機時間 35F9.1、檔案時間戳 C617.1、UserDefaults CA92.1／1C8F.1,extension 有自己的 `PrivacyInfo.xcprivacy`;`PrivacyManifestTests` 掃 `src/` 守門,**新增用到這類 API 的程式要同步宣告**) | 主 session | ⬜ |
 | 2.6 | TestFlight 內部群組「內部測試」,開啟自動分發，加入測試者 | 主 session | ✅ |
+| 2.8 | beta build(#910):合併進 `master` 後 Actions 的「TestFlight（beta build）」會自動跑。**stage 後台建好之前(#912)不要依賴 beta build**:stage 網址是依命名規則推的、未證實(`scripts/app-environment.sh` 的 `STAGE_BACKEND_URL`),第一次 beta build 要在 TestFlight 安裝後實機確認:設定頁版本文字帶 `beta`、帳號頁能連到 stage 後台;不通就先修網址。beta 與正式 build 版號可能相同,build 號都是 `GITHUB_RUN_ID`(正式的比較大)。 | 使用者 | ⬜ |
 | 2.7 | 驗收:TestFlight 能從 CI 收到 build(`wait-for-testflight.rb` 回報 ready for internal testing) | 主 session | ⬜ |
 
 ## 2B. 正式 build 與送審前的 TestFlight 驗證(#911、ADR-0026)

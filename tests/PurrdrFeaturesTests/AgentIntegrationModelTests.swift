@@ -35,6 +35,33 @@ struct AgentIntegrationModelTests {
         #expect(!model.needsInstall(.gemini))
     }
 
+    @Test("讀狀態失敗要看得見(#949):留下原因、hasLoaded 仍為 false;重試成功就清掉")
+    func refreshFailureIsRecordedAndRetryClearsIt() async {
+        let cases: [(any Error, AgentIntegrationModel.ReadFailure)] = [
+            (HostServiceError.hostServiceUpdateRequired(.agentIntegration, installedVersion: nil), .hostServiceOutdated),
+            (HostServiceError.readOnlyDevice, .readOnly),
+            (HostServiceError.connectionLost, .unreachable),
+        ]
+        for (error, expected) in cases {
+            let provider = ScriptedIntegration(status: Self.entries([(.claude, .notInstalled)]))
+            provider.failStatus(with: error)
+            let model = Self.model(provider: provider)
+
+            await model.refresh()
+
+            #expect(model.readFailure == expected)
+            #expect(!model.hasLoaded)
+            #expect(model.status(for: .claude) == .unknown)
+
+            provider.recoverStatus()
+            await model.refresh()
+
+            #expect(model.readFailure == nil)
+            #expect(model.hasLoaded)
+            #expect(model.status(for: .claude) == .needsInstall)
+        }
+    }
+
     @Test("同意前不寫主機:要求安裝只進入等同意,沒有送出安裝")
     func installWaitsForConsent() async {
         let provider = ScriptedIntegration(status: Self.entries([(.claude, .notInstalled)]))
@@ -160,9 +187,18 @@ final class ScriptedIntegration: AgentIntegrationProviding, @unchecked Sendable 
 
     /// 之後讀狀態都失敗(主機服務太舊、連不上)。
     func failStatus() { statusFails.withLock { $0 = true } }
+    func recoverStatus() { statusFails.withLock { $0 = false } }
+    /// 之後讀狀態丟這個錯。
+    func failStatus(with error: any Error) {
+        statusError.withLock { $0 = error }
+        failStatus()
+    }
+    private let statusError = Mutex<(any Error)?>(nil)
 
     func status() async throws -> [AgentIntegrationEntry] {
-        if statusFails.withLock({ $0 }) { throw HostServiceError.hostServiceUpdateRequired(.agentIntegration, installedVersion: nil) }
+        if statusFails.withLock({ $0 }) {
+            throw statusError.withLock { $0 } ?? HostServiceError.hostServiceUpdateRequired(.agentIntegration, installedVersion: nil)
+        }
         return state.withLock { $0.status }
     }
 

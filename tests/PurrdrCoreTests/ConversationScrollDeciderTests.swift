@@ -151,6 +151,18 @@ struct ConversationScrollDeciderTests {
         #expect(decider.flush(at: 1) == nil)
     }
 
+    @Test("開啟時列高才量準(離底很遠):同一輪補貼底部,維持跟隨最新(#942)")
+    func openedThenLayoutMeasuredFarSettlesToBottom() {
+        var decider = ConversationScrollDecider()
+        decider.receive(.openedWithContent)
+        #expect(decider.flush(at: 1) == .scrollToBottom(animated: false))
+        decider.receive(.layoutMeasured(distanceFromBottom: 100))
+        #expect(decider.flush(at: 1) == .scrollToBottom(animated: false))
+        #expect(decider.isFollowingLatest)
+        decider.receive(.layoutMeasured(distanceFromBottom: 0))
+        #expect(decider.flush(at: 1) == nil)
+    }
+
     @Test("閱讀中套用內容:維持錨點列,不捲到底")
     func contentAppliedWhileReadingKeepsAnchorRow() {
         var decider = ConversationScrollDecider()

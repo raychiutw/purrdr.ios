@@ -15,6 +15,14 @@ public enum AppEnvironment: Equatable, Sendable {
             self = .production
         }
     }
+
+    /// 設定頁與診斷顯示的版本文字:beta build 帶 `beta` 字樣,測試者一眼分得出(#910);正式 build 不變。
+    public func versionLabel(_ version: String) -> String {
+        switch self {
+        case .beta: "\(version) beta"
+        case .production: version
+        }
+    }
 }
 
 /// 這個 build 連哪個後台。

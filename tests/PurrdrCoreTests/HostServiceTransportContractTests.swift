@@ -102,6 +102,47 @@ struct HostServiceTransportContractTests {
         #expect(sent["keys"] as? [String] == ["down", "enter"])
     }
 
+    /// #949:提問卡的整合入口靠這兩個訊息。SSH 橋接與 HTTPS 一樣讀得到 `welcome.features` 的 `agent_integration`,
+    /// 查狀態與安裝都送到主機(只用假主機服務,不碰任何真實主機)。
+    @Test("Agent 整合:查狀態與安裝送出對應訊息", arguments: Route.allCases)
+    func agentIntegrationStatusAndInstall(route: Route) async throws {
+        let service = try await FakeHostService.start(.init(
+            deviceReplies: [
+                "agent_integration.status":
+                    [#"{"type":"agent_integration.status.result","integrations":[{"agent":"claude","state":"not_installed","installed_by_purrdr":false}]}"#],
+                "agent_integration.install":
+                    [#"{"type":"agent_integration.install.result","integration":{"agent":"claude","state":"current","version":2,"latest_version":2,"installed_by_purrdr":true},"restart_required":true}"#],
+            ],
+            features: ["agent_integration"]))
+        defer { Task { await service.stop() } }
+        let connected = try await Self.connect(route, to: service)
+        let integration = HostServiceAgentIntegration(connection: connected.connection)
+
+        let entries = try await integration.status()
+        let outcome = try await integration.install(.claude)
+        await connected.finish()
+
+        #expect(entries.first { $0.agent == .claude }?.needsInstall == true)
+        #expect(outcome.restartRequired)
+        #expect(service.messages(ofType: "agent_integration.status").count == 1)
+        #expect(service.messages(ofType: "agent_integration.install").first?["agent"] as? String == "claude")
+    }
+
+    @Test("Agent 整合:主機服務沒宣告 agent_integration(太舊)時不送訊息,丟需要更新", arguments: Route.allCases)
+    func agentIntegrationOutdatedHostService(route: Route) async throws {
+        let service = try await FakeHostService.start()
+        defer { Task { await service.stop() } }
+        let connected = try await Self.connect(route, to: service)
+        let integration = HostServiceAgentIntegration(connection: connected.connection)
+
+        var thrown: (any Error)?
+        do { _ = try await integration.status() } catch { thrown = error }
+        #expect(thrown is HostServiceError)
+        await connected.finish()
+
+        #expect(service.messages(ofType: "agent_integration.status").isEmpty)
+    }
+
     @Test("唯讀裝置的寫入被拒絕", arguments: Route.allCases)
     func readOnlyDevice(route: Route) async throws {
         let service = try await FakeHostService.start(.init(readOnlyTokens: ["token-ok"]))

@@ -17,7 +17,7 @@ struct BlockedPromptView: View {
                 if card.request.question != nil {
                     QuestionCard(requests: requests, card: card)
                 } else {
-                    PermissionApprovalCard(model: requests, card: card)
+                    PermissionApprovalCard(model: requests, card: card, conversation: model)
                 }
             }
             if model.prompt != nil, !model.hidesScreenPrompt {

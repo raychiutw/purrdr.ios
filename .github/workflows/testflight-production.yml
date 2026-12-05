@@ -7,8 +7,8 @@ name: TestFlight（正式 build）
 # build 號用 GITHUB_RUN_ID：全 repo 的 workflow 共用同一個單調遞增的號碼，beta 與正式即使同版本也不會撞號
 # （重跑同一次 run 會沿用同一個 run id，已上傳的 build 號不能再傳，要重新「Run workflow」開新的 run）。
 # 送審前這個 build 要先在 TestFlight 驗過一次：流程見 docs/launch/checklist.md 第 2B 節。
-# 需要的 environment 與 secrets 同 testflight.yml（environment testflight,部署分支限定 master）。
-# 過渡期：#910 完成前，testflight.yml 仍保留「合併 master 且版號有變就上傳」的 push 觸發；#910 會把它改成 beta 流程。
+# 需要的 environment 與 secrets 同 testflight-beta.yml（environment testflight,部署分支限定 master）。
+# 合併 master 自動出的是 beta build(testflight-beta.yml,連 stage,不建 Release);正式 build 只走這支。
 on:
   workflow_dispatch:
 

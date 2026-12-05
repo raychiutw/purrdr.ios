@@ -4,6 +4,7 @@ import PurrdrCore
 /// Demo 主機的「需要你」情境(行為規格 F21):各 pane 畫面上的提示、收到按鍵後的變化。
 ///
 /// - weather-app(`w2:p1`)一開始就卡在 Bash 權限提示;依 Claude 的規則只送數字(1–3)就回答掉，變成完成。
+/// - 在 ledger 輸入「ask terminal」→ 畫面上的提問選單(沒有提問卡;`-demoAgentIntegration` 情境下整合沒裝,聊天卡片出現開啟入口,#949)。
 /// - 在 ledger(`w1:p1`)輸入觸發語:「trust」→ 資料夾信任(狀態仍是完成，prompt 被 `agent_input_pending` 拒絕;游標起在「No, exit」)。
 /// - ledger 送出 `/model`:畫面開出模型面板(herdr 狀態仍是完成);方向鍵移動游標、←/→ 調整 effort、
 ///   Enter／`s` 選定游標列、Esc 關閉(#45)。數字不算(真的 Claude 會直接存成預設)。
@@ -17,6 +18,8 @@ struct DemoAnswers {
     enum Stage: Equatable {
         case bashPermission
         case trust
+        /// 畫面上的提問選單(含「Type something.」):手機只能告知到終端機回答(#949);按鍵不推進。
+        case question
     }
 
     private(set) var stages: [String: Stage] = ["w2:p1": .bashPermission]
@@ -76,6 +79,7 @@ struct DemoAnswers {
     mutating func receivedPrompt(_ text: String, paneID: String) -> Bool {
         switch text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
         case "trust": stages[paneID] = .trust
+        case "ask terminal": stages[paneID] = .question
         case "/model":
             let current = models[paneID] ?? 1
             panels[paneID] = .model(DemoModelPanel(current: current, cursor: current))
@@ -172,6 +176,7 @@ struct DemoAnswers {
         switch stages[paneID] {
         case .bashPermission: Self.bashPermission
         case .trust: Self.trust
+        case .question: Self.question
         case nil:
             if let panel = panels[paneID] { panel.screen }
             else if Self.workingPanes.contains(paneID) && !stopped.contains(paneID) { Self.codexWorking }
@@ -194,6 +199,22 @@ struct DemoAnswers {
          ❯ 1. Yes
            2. Yes, and don't ask again for swift test commands in /Users/demo/weather-app
            3. No, and tell Claude what to do differently (esc)
+
+        """
+
+    private static let question = """
+        \(separator)
+         ←  ☐ Color  ✔ Submit  →
+
+        Which color should the chart use?
+
+        ❯ 1. Blue
+             Calm, matches the brand palette
+          2. Orange
+             High contrast on dark backgrounds
+          3. Type something.
+
+        Enter to select · Tab/Arrow keys to navigate · Esc to cancel
 
         """
 

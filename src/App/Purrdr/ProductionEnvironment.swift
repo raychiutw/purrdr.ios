@@ -100,7 +100,8 @@ enum ProductionEnvironment {
                             diagnostics: diagnosticEvents),
                         // 最新的主機服務版本從 purrdr.host 的 GitHub Release 取得,主機服務發版時 app 不用改版號(#362)。
                         hostServiceUpdates: HostServiceUpdates(
-                            releases: GitHubHostServiceReleases(), store: UserDefaultsHostServiceUpdateStore(),
+                            releases: GitHubHostServiceReleases(), appEnvironment: BackendConfiguration.backend.environment,
+                            store: UserDefaultsHostServiceUpdateStore(),
                             upgradePrompts: HostServiceUpgradePrompts(store: UserDefaultsHostServiceUpgradePromptStore())),
                         tailscaleCheck: tailscaleCheck,
                         makeChannel: { endpoint, pin, credential in

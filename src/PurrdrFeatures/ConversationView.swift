@@ -381,6 +381,36 @@ public struct ConversationView: View {
 
     @ViewBuilder
     private var placeholder: some View {
+        if model.isHoldingForOpen {
+            openSkeleton
+        } else {
+            phasePlaceholder
+        }
+    }
+
+    /// 進入聊天的準備期間(#942):轉場一開始就是骨架(沿用 `loadingSkeleton`),準備好才整頁換成內容,不淡入。
+    /// 沒快取而主機失敗時,骨架下方說明並提供重試,不渲染空畫面。
+    private var openSkeleton: some View {
+        VStack(spacing: 20) {
+            loadingSkeleton
+            if model.showsOpenFailure {
+                VStack(spacing: 8) {
+                    Text("Can’t reach the host.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondaryText)
+                    Button("Try Again") { model.retryOpen() }
+                        .secondaryInlineButton(size: .compact)
+                        .accessibilityIdentifier("conversation.open.retry")
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("conversation.open.failure")
+            }
+        }
+        .transaction { $0.animation = nil }
+    }
+
+    @ViewBuilder
+    private var phasePlaceholder: some View {
         switch model.phase {
         case .loading:
             VStack(spacing: 20) {

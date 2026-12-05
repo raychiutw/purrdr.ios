@@ -95,8 +95,8 @@ struct ChatSelfSizingTests {
         let controller: ChatListViewController
     }
 
-    func rig(lines: [String], paged: Bool = false) async throws -> Rig {
-        let mounted = try await Self.layoutTests.open(window: lines, contentSizeCategory: Self.category, sceneActive: true, paged: paged)
+    func rig(lines: [String], paged: Bool = false, category: UIContentSizeCategory = ChatSelfSizingTests.category) async throws -> Rig {
+        let mounted = try await Self.layoutTests.open(window: lines, contentSizeCategory: category, sceneActive: true, paged: paged)
         try await Self.layoutTests.waitForFollow(mounted)
         let scroll = try #require(ConversationLayoutTests.findCollectionView(mounted.window))
         let controller = try #require(DiagnosticRecorderIOSTests.controller(of: scroll))
@@ -219,6 +219,23 @@ struct ChatSelfSizingTests {
         #expect(Self.distanceFromBottom(rig.scroll) <= 1, "一次湊進後離最底還有 \(Self.distanceFromBottom(rig.scroll))pt")
     }
 
+    @Test("閱讀中一次接上很多內容:交給捲動決策者的離底距離是落定後的值,「跳到最新」不消失")
+    func readingBurstKeepsMeasuredDistanceFresh() async throws {
+        let rig = try await rig(lines: ConversationLayoutTests.lines + Self.heavyLines(100), paged: true)
+        defer { rig.mounted.chat.cancel(); rig.mounted.window.isHidden = true }
+        try await settle(rig)
+        try await scrollAsReader(rig, toY: rig.scroll.contentOffset.y - 1300)
+        try #require(!rig.controller.isFollowingLatest)
+        var mounted = rig.mounted
+        let before = rig.scroll.contentSize.height
+        for line in Self.heavyLines(20, firstIndex: 500) { await Self.layoutTests.push(line, to: &mounted) }
+        try await settle(rig)
+        let actual = Double(Self.distanceFromBottom(rig.scroll))
+        let measured = rig.controller.measuredDistanceFromBottomForTesting
+        print("SIZING readingBurst before=\(Int(before)) after=\(Int(rig.scroll.contentSize.height)) actual=\(Int(actual)) measured=\(Int(measured))")
+        #expect(abs(measured - actual) <= 1, "決策者的離底距離 \(measured),實際 \(actual)")
+    }
+
     @Test("超過一個讀取視窗的長對話(XXXL):往上補讀舊頁併入")
     func loadingOlderPage() async throws {
         let rig = try await rig(lines: ConversationLayoutTests.lines + Self.heavyLines(400), paged: true)
@@ -231,6 +248,160 @@ struct ChatSelfSizingTests {
         print("SIZING loadOlder \(result) contentHeight=\(Int(rig.scroll.contentSize.height)) older=\(rig.mounted.model.older)")
         // 修前:fits 96、列高改變 59。
         #expect(result.counts.heightChanges <= 35, "列高改變 \(result.counts.heightChanges) 次")
+    }
+
+    /// 往上補讀舊頁:原本看的那一列在畫面上的位置不該動(#923)。
+    private func olderPageDrift(startFraction: Double, category: UIContentSizeCategory = ChatSelfSizingTests.category) async throws -> (drift: Double, result: Result, anchor: String) {
+        let rig = try await rig(lines: ConversationLayoutTests.lines + Self.heavyLines(400), paged: true, category: category)
+        defer { rig.mounted.chat.cancel(); rig.mounted.window.isHidden = true }
+        try await settle(rig)
+        let top = -rig.scroll.adjustedContentInset.top
+        // 讀者停在離頂端不遠處(startFraction 個畫面高),然後補讀舊頁。
+        try await scrollAsReader(rig, toY: top + max(startFraction, 2) * rig.scroll.bounds.height)
+        if startFraction < 1 {
+            // 讀者已翻到最頂端、看得到「更早」列:不經委派移到頂端(委派會自動觸發補讀),再由測試補讀。
+            let delegate = rig.scroll.delegate
+            rig.scroll.delegate = nil
+            rig.scroll.setContentOffset(CGPoint(x: 0, y: top), animated: false)
+            rig.mounted.window.layoutIfNeeded()
+            rig.scroll.delegate = delegate
+            try await Task.sleep(for: .milliseconds(200))
+        } else if startFraction < 2 {
+            try await scrollAsReader(rig, toY: top + startFraction * rig.scroll.bounds.height)
+        }
+        print("SIZING olderPre start=\(startFraction) older=\(rig.mounted.model.older) rows=\(rig.scroll.numberOfItems(inSection: 0)) offset=\(Int(rig.scroll.contentOffset.y)) visible=\(rig.scroll.indexPathsForVisibleItems.map(\.item).sorted()) olderY=\(rig.controller.screenY(ofRow: "older").map { Int($0) } ?? -1)")
+        let before = try #require(rig.controller.readingAnchorForTesting)
+        print("SIZING olderBefore start=\(startFraction) anchor=\(before.id) y=\(Int(before.screenY)) older=\(rig.mounted.model.older) rows=\(rig.scroll.numberOfItems(inSection: 0)) offset=\(Int(rig.scroll.contentOffset.y))")
+        var series: [Int] = []
+        var olderSeries: [Int] = []
+        print("SIZING olderRowY before=\(Int(rig.controller.screenY(ofRow: "older") ?? -999_999))")
+        let result = try await measure(rig) {
+            await rig.mounted.model.loadOlder()
+            for _ in 0..<12 {
+                series.append(Int(rig.controller.screenY(ofRow: before.id) ?? -999_999))
+                olderSeries.append(Int(rig.controller.screenY(ofRow: "older") ?? -999_999))
+                try await Task.sleep(for: .milliseconds(100))
+            }
+        }
+        print("SIZING olderSeries \(series) olderRow=\(olderSeries) rowsAfter=\(rig.scroll.numberOfItems(inSection: 0))")
+        let after = try #require(rig.controller.screenY(ofRow: before.id), "錨點列在補讀後消失")
+        let drift = after - before.screenY
+        print("SIZING olderDrift start=\(startFraction) anchor=\(before.id) before=\(Int(before.screenY)) after=\(Int(after)) drift=\(Int(drift)) older=\(rig.mounted.model.older) \(result)")
+        return (drift, result, before.id)
+    }
+
+    @Test("往上補讀舊頁(XXXL):停在頂端時錨點列位移為 0")
+    func olderPageKeepsAnchorAtTop() async throws {
+        let r = try await olderPageDrift(startFraction: 0)
+        #expect(abs(r.drift) <= 1, "錨點列位移 \(r.drift)pt")
+    }
+
+    @Test("往上補讀舊頁(XXXL):離頂端一個畫面時錨點列位移為 0")
+    func olderPageKeepsAnchorNearTop() async throws {
+        let r = try await olderPageDrift(startFraction: 1)
+        #expect(abs(r.drift) <= 1, "錨點列位移 \(r.drift)pt")
+    }
+
+    @Test("往上補讀舊頁(XXXL):離頂端兩個畫面時錨點列位移為 0")
+    func olderPageKeepsAnchorTwoScreens() async throws {
+        let r = try await olderPageDrift(startFraction: 2)
+        #expect(abs(r.drift) <= 1, "錨點列位移 \(r.drift)pt")
+    }
+
+    @Test("往上補讀舊頁(預設字級):離頂端一個畫面與最頂端的錨點列位移都為 0")
+    func olderPageKeepsAnchorAtDefaultSize() async throws {
+        for fraction in [0.0, 1.0] {
+            let r = try await olderPageDrift(startFraction: fraction, category: .large)
+            #expect(abs(r.drift) <= 1, "預設字級 start=\(fraction) 錨點列位移 \(r.drift)pt")
+        }
+    }
+
+    // MARK: - 進入聊天直接落在最新底部(#942)
+
+    /// 開啟一個「有快取」的長對話,逐 2 ms 取樣:列表第一次有列的那個畫面,離最底多遠;之後各階段的離底距離。
+    struct OpenSamples {
+        var firstVisibleDistance: Int?
+        var firstVisibleOffset: Int?
+        var worstAfterFirst = 0
+    }
+
+    func openWithCache(
+        category: UIContentSizeCategory, hostDelaysPastTimeout: Bool
+    ) async throws -> (rig: Rig, samples: OpenSamples, afterCache: Int?) {
+        let all = ConversationLayoutTests.lines + Self.heavyLines(100)
+        let cachedLines = Array(all.dropLast(6))
+        let cache = InMemoryConversationCache()
+        await cache.save(
+            CachedConversation(
+                sessionID: ConversationLayoutTests.sessionID, messages: cachedLines.flatMap(HostSideClaudeTranscript.messages(in:)),
+                metadata: TranscriptMetadata(), path: ConversationLayoutTests.path, cursor: ConversationLayoutTests.bytes(cachedLines), windowStart: 0),
+            chatKey: ConversationLayoutTests.paneID)
+        let mounted = try await Self.layoutTests.open(
+            window: all, contentSizeCategory: category, sceneActive: true, paged: true, cache: cache, holdsTranscripts: hostDelaysPastTimeout)
+        var samples = OpenSamples()
+        var afterCache: Int?
+        var scroll: UICollectionView?
+        var controller: ChatListViewController?
+        var released = false
+        let deadline = ContinuousClock.now + .seconds(hostDelaysPastTimeout ? 4 : 3)
+        while ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(2))
+            if scroll == nil { scroll = ConversationLayoutTests.findCollectionView(mounted.window) }
+            guard let list = scroll, list.numberOfItems(inSection: 0) > 0 else { continue }
+            let distance = Self.distanceFromBottom(list)
+            if samples.firstVisibleDistance == nil {
+                samples.firstVisibleDistance = distance
+                samples.firstVisibleOffset = Int(list.contentOffset.y)
+                if hostDelaysPastTimeout {
+                    // 主機還沒回(逾時用快取):等快取畫面穩定、量一次,再放行主機。
+                    try await Task.sleep(for: .milliseconds(600))
+                    mounted.window.layoutIfNeeded()
+                    afterCache = Self.distanceFromBottom(list)
+                    await mounted.connection.releaseTranscripts()
+                    released = true
+                    controller = DiagnosticRecorderIOSTests.controller(of: list)
+                    _ = controller
+                    continue
+                }
+            } else {
+                samples.worstAfterFirst = max(samples.worstAfterFirst, abs(distance))
+            }
+            if !hostDelaysPastTimeout || released, ContinuousClock.now > deadline - .seconds(1) { break }
+        }
+        let list = try #require(scroll, "列表一直沒有內容")
+        let ctl = try #require(DiagnosticRecorderIOSTests.controller(of: list))
+        let rig = Rig(mounted: mounted, scroll: list, controller: ctl)
+        try await settle(rig)
+        return (rig, samples, afterCache)
+    }
+
+    @Test("開啟有快取的長對話(XXXL):第一個可見畫面就在最底,之後不再補位")
+    func openingWithCacheLandsAtBottom() async throws {
+        let r = try await openWithCache(category: Self.category, hostDelaysPastTimeout: false)
+        defer { r.rig.mounted.chat.cancel(); r.rig.mounted.window.isHidden = true }
+        print("SIZING openWithCache first=\(r.samples.firstVisibleDistance ?? -1) offset=\(r.samples.firstVisibleOffset ?? -1) worstAfter=\(r.samples.worstAfterFirst) final=\(Self.distanceFromBottom(r.rig.scroll))")
+        #expect(abs(r.samples.firstVisibleDistance ?? 9999) <= 1, "第一個可見畫面離最底 \(r.samples.firstVisibleDistance ?? -1)pt")
+        #expect(r.samples.worstAfterFirst <= 1, "之後最多離最底 \(r.samples.worstAfterFirst)pt")
+        #expect(Self.distanceFromBottom(r.rig.scroll) <= 1)
+    }
+
+    @Test("開啟有快取的長對話(預設字級):第一個可見畫面就在最底")
+    func openingWithCacheLandsAtBottomDefaultSize() async throws {
+        let r = try await openWithCache(category: .large, hostDelaysPastTimeout: false)
+        defer { r.rig.mounted.chat.cancel(); r.rig.mounted.window.isHidden = true }
+        print("SIZING openWithCache(large) first=\(r.samples.firstVisibleDistance ?? -1) worstAfter=\(r.samples.worstAfterFirst)")
+        #expect(abs(r.samples.firstVisibleDistance ?? 9999) <= 1, "第一個可見畫面離最底 \(r.samples.firstVisibleDistance ?? -1)pt")
+        #expect(r.samples.worstAfterFirst <= 1)
+    }
+
+    @Test("開啟有快取、主機逾時(XXXL):快取畫面貼底,主機內容回來後仍在最底")
+    func openingWithCacheThenHostLandsAtBottom() async throws {
+        let r = try await openWithCache(category: Self.category, hostDelaysPastTimeout: true)
+        defer { r.rig.mounted.chat.cancel(); r.rig.mounted.window.isHidden = true }
+        print("SIZING openWithCacheTimedOut first=\(r.samples.firstVisibleDistance ?? -1) afterCache=\(r.afterCache ?? -1) worstAfter=\(r.samples.worstAfterFirst) final=\(Self.distanceFromBottom(r.rig.scroll))")
+        #expect(abs(r.samples.firstVisibleDistance ?? 9999) <= 1, "第一個可見畫面離最底 \(r.samples.firstVisibleDistance ?? -1)pt")
+        #expect(abs(r.afterCache ?? 9999) <= 1, "快取畫面穩定後離最底 \(r.afterCache ?? -1)pt")
+        #expect(Self.distanceFromBottom(r.rig.scroll) <= 1, "主機內容回來後離最底 \(Self.distanceFromBottom(r.rig.scroll))pt")
     }
 }
 #endif
