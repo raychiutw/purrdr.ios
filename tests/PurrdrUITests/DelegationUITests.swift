@@ -109,6 +109,16 @@ final class DelegationUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(allow.frame.height, 44, "動作觸控目標不足 44pt")
         XCTAssertEqual(allow.frame.width, deny.frame.width, accuracy: 1, "同一組動作應同尺寸")
 
+        // 拒絕並說明(#900):主機有 deny_reason 才有這一列;點開出現說明欄,還沒寫字時送出鈕停用。
+        let denyWithReason = app.element("approval.denyWithReason")
+        XCTAssertTrue(app.revealInConversation(denyWithReason), "有 deny_reason 的主機沒有「拒絕並說明」")
+        denyWithReason.tap()
+        XCTAssertTrue(app.element("approval.reason.field").waitUntilExists(timeout: 5), "點了沒有展開說明欄")
+        let sendReason = app.element("approval.reason.send")
+        XCTAssertTrue(sendReason.waitUntilExists(timeout: 5))
+        XCTAssertFalse(sendReason.isEnabled, "沒寫理由時送出鈕不該能按")
+        XCTAssertTrue(app.revealInConversation(allow), "展開說明欄後捲不到「允許一次」")
+
         allow.tap()
 
         let resolution = app.element("approval.resolution")

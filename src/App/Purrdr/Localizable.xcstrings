@@ -5320,6 +5320,17 @@
         }
       }
     },
+    "Denied, but your note didn’t reach the agent." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已拒絕,但說明沒有送到。"
+          }
+        }
+      }
+    },
     "Deny" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5327,6 +5338,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "拒絕"
+          }
+        }
+      }
+    },
+    "Deny with Note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拒絕並送出說明"
+          }
+        }
+      }
+    },
+    "Deny with Note…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拒絕並說明…"
           }
         }
       }
@@ -14282,6 +14315,17 @@
         }
       }
     },
+    "Tell the agent what to do instead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "告訴 Agent 該怎麼做"
+          }
+        }
+      }
+    },
     "Terminal" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16756,6 +16800,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "主機上的這則註記已經變了，改為顯示最新的。"
+          }
+        }
+      }
+    },
+    "This note looks like it has a password or key. Remove it, or tap Deny." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這段說明好像含有密碼或金鑰。請刪掉,或直接按「拒絕」。"
           }
         }
       }
