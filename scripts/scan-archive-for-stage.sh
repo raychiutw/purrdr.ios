@@ -22,16 +22,20 @@ esac
 stage_url="$(sh "$here/app-environment.sh" beta-settings | sed -n 's/.*PURRDR_BACKEND_URL=//p')"
 stage_host="${stage_url#https://}"
 
-plist="$(find "$root" -maxdepth 2 -name Info.plist -path '*.app/*' -o -maxdepth 2 -name Info.plist -path '*.app' 2>/dev/null | head -1)"
-[ -n "$plist" ] || plist="$(find "$root" -maxdepth 1 -name Info.plist | head -1)"
+# app 本體的 Info.plist(不是資源 bundle 或 extension 裡的)。
+if [ -f "$root/Info.plist" ]; then
+  plist="$root/Info.plist"
+else
+  plist="$(find "$root" -mindepth 2 -maxdepth 2 -name Info.plist -path '*.app/Info.plist' | head -1)"
+fi
 if [ -z "$plist" ]; then
   echo "$root 裡找不到 Info.plist" >&2
   exit 1
 fi
 
-environment="$(plutil -extract PurrdrAppEnvironment raw -o - "$plist" 2>/dev/null || sed -n '/PurrdrAppEnvironment/{n;s/.*<string>\(.*\)<\/string>.*/\1/p;}' "$plist")"
+environment="$(plutil -extract PurrdrAppEnvironment raw -o - "$plist" 2>/dev/null || LC_ALL=C sed -n '/PurrdrAppEnvironment/{n;s/.*<string>\(.*\)<\/string>.*/\1/p;}' "$plist")"
 if [ "$environment" != "production" ]; then
-  echo "$plist 的 PurrdrAppEnvironment 是「$environment」,正式 build 必須是 production" >&2
+  echo "${plist} 的 PurrdrAppEnvironment 是「${environment}」,正式 build 必須是 production" >&2
   exit 1
 fi
 
