@@ -551,7 +551,7 @@ final class FakeHostService: Sendable {
                 return [.text(Self.example("server.agent-start-result.json", requestID: requestID, changing: ["launch_pending": settings.agentLaunchPending]))]
             }
             return [.text(Self.example("server.\(type.replacingOccurrences(of: ".", with: "-"))-result.json", requestID: requestID))]
-        case "host_service.status", "host_service.update", "host_service.set_auto_update":
+        case "host_service.status", "host_service.update", "host_service.set_auto_update", "host_service.set_channel":
             return [.text(hostServiceReply(type, message: message, requestID: requestID, authorization: authorization, settings: settings))]
         case "push.status", "push.install", "push.remove", "push.update_muted", "push.test":
             return respondToPush(type, message: message, requestID: requestID, authorization: authorization, settings: settings)
@@ -601,6 +601,8 @@ final class FakeHostService: Sendable {
         case "host_service.update":
             return Self.reply(settings.hostServiceUpdateReply, requestID: requestID)
                 ?? Self.example(settings.hostServiceUpdateExample, requestID: requestID)
+        case "host_service.set_channel":
+            return Self.json(["type": "host_service.set_channel.result", "request_id": requestID as Any, "channel": message["channel"] as? String ?? "stable"])
         default:
             return Self.json([
                 "type": "host_service.set_auto_update.result", "request_id": requestID as Any, "auto_update": message["enabled"] as? Bool ?? false,
