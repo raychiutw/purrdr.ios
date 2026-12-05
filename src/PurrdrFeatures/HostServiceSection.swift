@@ -9,7 +9,7 @@ struct HostServiceSection<Extra: View>: View {
     /// 這台主機正在工作的 Agent 數:更新前先告知(#779)。
     var workingAgents = 0
     /// 權杖被撤銷時的「重新連線」(只有 SSH 主機給:清掉舊權杖,下次連線經 SSH 重新配對)。
-    var repair: (@MainActor () async -> Void)?
+    var repair: (@MainActor @Sendable () async -> Void)?
     @State private var confirmsUpdate = false
     /// 「怎麼更新」連結(有新版時)與已配對裝置,放在自動更新之後。
     @ViewBuilder var extra: Extra
