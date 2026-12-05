@@ -281,7 +281,7 @@ struct HostServicePushUpdateRow: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondaryText)
             Text(verbatim: command)
-                .font(.footnote.monospaced())
+                .font(.purrdr(.command))
                 .textSelection(.enabled)
             Button("Copy Command", systemImage: "document.on.document") { Clipboard.copy(command) }
                 .buttonStyle(.borderless)

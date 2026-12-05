@@ -183,7 +183,7 @@ private struct QuestionPageView: View {
         if isExpanded {
             ScrollView(.horizontal) {
                 Text(verbatim: preview)
-                    .font(.callout.monospaced())
+                    .font(.purrdr(.codeBlock))
                     .fixedSize()
                     .textSelection(.enabled)
                     .padding(8)

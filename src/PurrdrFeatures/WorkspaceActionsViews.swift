@@ -503,7 +503,7 @@ struct NewWorktreeSheet: View {
                 Section {
                     TextField("Branch", text: $branch)
                         .inputFieldTint()
-                        .font(.body.monospaced())
+                        .font(.purrdr(.inlineCode(of: .body)))
                         .focused($focused)
                         .autocorrectionDisabled()
                         #if os(iOS)

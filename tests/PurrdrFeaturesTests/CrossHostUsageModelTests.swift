@@ -123,4 +123,10 @@ struct CrossHostUsageModelTests {
         #expect(model.hasSource)
         #expect(model.accounts.count == 1)
     }
+
+    @Test("Demo 範例讀數的主機名與聊天列表的範例主機一致(Studio Mac、Build Box)")
+    func demoSamplesUseCompanionHostNames() {
+        let names = Set(CrossHostUsageModel.demoSamples(now: Self.early).map(\.hostName))
+        #expect(names == ["Studio Mac", "Build Box"])
+    }
 }

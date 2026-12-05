@@ -39,7 +39,7 @@ struct MathFailureView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(source)
-                .font(.callout.monospaced())
+                .font(.purrdr(.codeBlock))
                 .textSelection(.enabled)
             if let reason {
                 Text(String(localized: "Couldn’t typeset this formula: \(reason)"))

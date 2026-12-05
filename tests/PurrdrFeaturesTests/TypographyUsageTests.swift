@@ -36,36 +36,8 @@ struct TypographyUsageTests {
     /// 只有 token 本身可以直接用的檔案。
     static let tokenFile = "Typography.swift"
 
-    /// 現有違規(integration/0.56.0 @ 01ba48e1 盤點)。修掉就刪;不要為了綠燈加新的。
-    static let knownViolations: [Violation] = [
-        // #10 等寬文字各頁自選字級(T6;含 #9 程式碼區塊、#11 輸入列 ghost 提示,值不變只換 token)
-        Violation(item: 10, rule: .directMonospaced, file: "AddHostGuideView.swift", count: 5),
-        Violation(item: 10, rule: .directMonospaced, file: "AgentFileCardView.swift", count: 3),
-        Violation(item: 10, rule: .directMonospaced, file: "AgentIntegrationViews.swift", count: 2),
-        Violation(item: 10, rule: .directMonospaced, file: "AgentRequestCardViews.swift", count: 1),
-        Violation(item: 10, rule: .directMonospaced, file: "BlockedPromptView.swift", count: 1),
-        Violation(item: 10, rule: .directMonospaced, file: "ChangesView.swift", count: 4),
-        Violation(item: 10, rule: .directMonospaced, file: "ComposerView.swift", count: 1),
-        Violation(item: 10, rule: .directMonospaced, file: "ConversationView.swift", count: 3),
-        Violation(item: 10, rule: .directMonospaced, file: "DelegationViews.swift", count: 3),
-        Violation(item: 10, rule: .directMonospaced, file: "DevicePublicKeyView.swift", count: 3),
-        Violation(item: 10, rule: .directMonospaced, file: "HostEditorView.swift", count: 5),
-        Violation(item: 10, rule: .directMonospaced, file: "HostPushSection.swift", count: 1),
-        Violation(item: 10, rule: .directMonospaced, file: "HostServiceInstallView.swift", count: 1),
-        Violation(item: 10, rule: .directMonospaced, file: "HostServiceUpdateView.swift", count: 2),
-        Violation(item: 10, rule: .directMonospaced, file: "HostTrustView.swift", count: 1),
-        Violation(item: 10, rule: .directMonospaced, file: "MarkdownView.swift", count: 1),
-        Violation(item: 10, rule: .directMonospaced, file: "MathBlockView.swift", count: 1),
-        Violation(item: 10, rule: .directMonospaced, file: "MermaidBlockView.swift", count: 1),
-        Violation(item: 10, rule: .directMonospaced, file: "NewChatView.swift", count: 2),
-        Violation(item: 10, rule: .directMonospaced, file: "PaneTerminalView.swift", count: 1),
-        Violation(item: 10, rule: .directMonospaced, file: "QuestionCardViews.swift", count: 1),
-        Violation(item: 10, rule: .directMonospaced, file: "ShellRunView.swift", count: 2),
-        Violation(item: 10, rule: .directMonospaced, file: "SlashMenuView.swift", count: 3),
-        Violation(item: 10, rule: .directMonospaced, file: "SpacesLayoutView.swift", count: 1),
-        Violation(item: 10, rule: .directMonospaced, file: "ThirdPartyLicensesView.swift", count: 1),
-        Violation(item: 10, rule: .directMonospaced, file: "WorkspaceActionsViews.swift", count: 1),
-    ]
+    /// 現有違規:已清空(#880 收斂完最後一批等寬文字)。之後只允許 token,不要為了綠燈往這裡加。
+    static let knownViolations: [Violation] = []
 
     static var files: [SourceFile] { SourceScan.files(.features) + SourceScan.files(.app) }
 
@@ -137,9 +109,20 @@ struct TypographyUsageTests {
         #expect(stale.isEmpty, "清單裡這幾筆已不存在或數量變了,請更新 knownViolations:\n\(stale.joined(separator: "\n"))")
     }
 
-    @Test("登記的違規恰好是 spec #874 §3 裡還沒修的項目(10)")
-    func knownViolationsAreSpecItems() {
-        #expect(Set(Self.knownViolations.map(\.item)) == [10])
+    @Test("違規清單是空的:只允許 token(要加就先改 Typography.swift 的角色)")
+    func knownViolationsAreEmpty() {
+        #expect(Self.knownViolations.isEmpty)
+    }
+
+    @Test("等寬文字直接寫 .monospaced() 或 design: .monospaced 會被擋,token 檔放行")
+    func directMonospacedIsFlagged() {
+        let text = """
+        Text("a").font(.callout.monospaced())
+        Text("b").font(.system(.footnote, design: .monospaced))
+        Text("c").font(.purrdr(.command))
+        """
+        #expect(Self.hits(in: SourceFile(name: "Sample.swift", text: text))[.directMonospaced]?.map(\.line) == [1, 2])
+        #expect(Self.hits(in: SourceFile(name: Self.tokenFile, text: text))[.directMonospaced] == nil)
     }
 
     @Test("Image 的 SF Symbol 尺寸放行,Text 的 .system(size:) 不放行")

@@ -65,7 +65,7 @@ private struct ThirdPartyLicenseDetailView: View {
             }
             Section {
                 Text(entry.text)
-                    .font(.footnote.monospaced())
+                    .font(.purrdr(.command))
                     .textSelection(.enabled)
                     .accessibilityIdentifier("licenses.text.\(entry.package.id)")
             }

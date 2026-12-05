@@ -47,7 +47,7 @@ struct PromptDetailsView: View {
                 let lines = expanded ? details.content : Array(details.content.prefix(8))
                 ScrollView(.horizontal) {
                     Text(verbatim: lines.joined(separator: "\n"))
-                        .font(.callout.monospaced())
+                        .font(.purrdr(.codeBlock))
                         .fixedSize()
                         .textSelection(.enabled)
                         .padding(8)

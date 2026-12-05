@@ -275,7 +275,7 @@ struct HostEditorView: View {
                         Text("Host Key")
                             .font(.subheadline.weight(.semibold))
                         Text(fingerprint.description)
-                            .font(.body.monospaced())
+                            .font(.purrdr(.identifier))
                             .textSelection(.enabled)
                             .accessibilityIdentifier("hostEditor.fingerprint")
                         InstructionView(
@@ -366,7 +366,7 @@ struct HostEditorView: View {
             } label: {
                 LabeledContent {
                     Text(verbatim: publicKey.fingerprint.description)
-                        .font(.footnote.monospaced())
+                        .font(.purrdr(.identifier))
                         .lineLimit(1)
                         .truncationMode(.middle)
                 } label: {
@@ -393,7 +393,7 @@ struct HostEditorView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Private key, \(model.privateKeyText.split(whereSeparator: \.isNewline).count) lines")
                     Text(verbatim: publicKey.fingerprint.description)
-                        .font(.footnote.monospaced())
+                        .font(.purrdr(.identifier))
                         .foregroundStyle(.secondaryText)
                         .textSelection(.enabled)
                 }
@@ -406,7 +406,7 @@ struct HostEditorView: View {
                     .foregroundStyle(.secondaryText)
                 TextEditor(text: $model.privateKeyText)
                     .inputFieldTint()
-                    .font(.footnote.monospaced())
+                    .font(.purrdr(.command))
                     .frame(minHeight: 120)
                     .autocorrectionDisabled()
                     .plainTextInput()
@@ -505,7 +505,7 @@ struct HostEditorView: View {
                     if let details = model.failureDetails {
                     DisclosureGroup("Details") {
                         Text(verbatim: details)
-                            .font(.footnote.monospaced())
+                            .font(.purrdr(.command))
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .accessibilityIdentifier("hostEditor.details")
