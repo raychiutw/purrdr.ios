@@ -831,7 +831,10 @@ public final class ConversationModel {
             self?.preloadSlash()
         }
         // 記憶體層有這個聊天最近的內容:同步還原,打開時第一幀就有內容(不閃骨架)。
-        if feed.restoreFromMemory() { phase = .ready }
+        if feed.restoreFromMemory() {
+            phase = .ready
+            openPrepare.apply(.cacheLoaded(hasContent: true), at: clock.now())
+        }
     }
 
     /// 這個 agent 的 slash 清單(#15):Claude 在主機上發現;Grok、Antigravity 用固定清單;其他沒有選單(`nil`)。
@@ -871,17 +874,61 @@ public final class ConversationModel {
     /// 列表還沒給 session(冷啟動、從推播打開)時也先顯示這個聊天上次的快取(#356):之後快照回報的 session 不同，
     /// 輪詢綁定新 session 時丟掉快取，舊內容留著到新內容讀回來(#329)。
     public func restoreFromCache() async {
+        defer { applyOpen(.cacheLoaded(hasContent: !items.isEmpty)) }
         guard items.isEmpty else { return }
         if await feed.restoreFromCache() { phase = .ready }
     }
 
     // MARK: - 進入聊天的準備(#942、spec #940 選 B)
 
+    /// 準備狀態機(#941)。畫面在 `isHoldingForOpen` 時顯示骨架、列表不收到內容;放出時一次渲染並貼底。
     public private(set) var openPrepare = OpenPrepare()
-    public func beginOpen() {}
-    package func openTick() {}
-    public var isHoldingForOpen: Bool { false }
-    public var showsOpenFailure: Bool { false }
+    @ObservationIgnored private var openTickTask: Task<Void, Never>?
+
+    /// 點進聊天(`run()` 一開始):準備開始計時。重複呼叫沒有作用(狀態機只認第一次)。
+    public func beginOpen() {
+        applyOpen(.started)
+    }
+
+    /// 時間到(測試直接呼叫;正式由 `scheduleOpenTick` 的計時叫)。
+    package func openTick() {
+        applyOpen(.tick)
+    }
+
+    private func applyOpen(_ event: OpenPrepare.Event) {
+        if case .ready = openPrepare.phase { return }
+        openPrepare.apply(event, at: clock.now())
+        scheduleOpenTick()
+    }
+
+    /// 下一個需要 `.tick` 的時間點到了就送一次;換了時間點就重排。
+    private func scheduleOpenTick() {
+        openTickTask?.cancel()
+        openTickTask = nil
+        guard let wake = openPrepare.nextWake else { return }
+        let remaining = max(0, wake.timeIntervalSince(clock.now()))
+        let sleep = self.sleep
+        openTickTask = Task { @MainActor [weak self] in
+            do { try await sleep(.seconds(remaining)) } catch { return }
+            guard !Task.isCancelled else { return }
+            self?.openTick()
+        }
+    }
+
+    /// 還在準備:列表不收到內容、畫面是骨架。只對「會有對話內容」的狀態(載入中、就緒)生效;
+    /// 等 session、缺整合、無紀錄等說明畫面不必等主機。
+    public var isHoldingForOpen: Bool {
+        guard openPrepare.showsSkeleton else { return false }
+        return phase == .loading || phase == .ready
+    }
+
+    /// 沒快取且主機失敗:骨架加錯誤與重試(不渲染空畫面)。
+    public var showsOpenFailure: Bool { openPrepare.phase == .failed }
+
+    /// 骨架上的「再試一次」:立刻重讀主機。
+    public func retryOpen() {
+        pollDue?.wake()
+    }
 
     // MARK: - 點進聊天的步驟計時(#659)
 
@@ -921,6 +968,7 @@ public final class ConversationModel {
         self.pollDue = pollDue
         // 不讀快照時靠 keepalive／心跳發現離線：畫面可見期間縮短到最壞約 15 秒。
         await client.beginQuickDisconnectDetection()
+        beginOpen()
         await reopen()
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await self.reportPresence(sleep: sleep) }
@@ -1014,6 +1062,8 @@ public final class ConversationModel {
     public func poll() async {
         // 沒有新的列時，卡片也要依經過時間收起。
         defer { refreshAnsweredCard() }
+        var reachedHost = true
+        defer { if reachedHost, !Task.isCancelled { applyOpen(.hostArrived) } }
         let snapshot: HostSnapshot
         // 列表已知對話目標時,找對話檔與讀主機狀態同時開始(#661);session 換了的話 `feed.read` 會丟掉這次結果重找。
         if liveSnapshot == nil, let knownTarget { feed.prefetchLocate(knownTarget) }
@@ -1029,6 +1079,7 @@ public final class ConversationModel {
                     snapshot = try await timed("snapshot") { try await snapshotRetryingOnce() }
                 }
             } catch {
+                reachedHost = false
                 await showOffline()
                 return
             }
@@ -1321,6 +1372,8 @@ public final class ConversationModel {
         updateWorkingSince()
         offlineUpdatedAt = await feed.showCachedWhileOffline(display: items.isEmpty)?.updatedAt
         if phase == .loading { phase = .ready }
+        applyOpen(.cacheLoaded(hasContent: !items.isEmpty))
+        applyOpen(.hostFailed)
     }
 
     // MARK: - 在場回報
