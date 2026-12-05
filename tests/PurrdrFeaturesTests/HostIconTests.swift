@@ -172,7 +172,7 @@ struct HostIconTests {
     }
     #endif
 
-    @Test("聊天與終端機互切:終端機鈕念「Terminal」、聊天鈕念「Chat」,符號與識別碼各自固定")
+    @Test("聊天與終端機互切:終端機鈕念「Terminal」、聊天鈕念「Open Chat」(繁中「聊天」),符號與識別碼各自固定")
     func paneSwitchTargets() {
         #expect(PaneSwitchTarget.terminal.symbol == "apple.terminal")
         #expect(PaneSwitchTarget.terminal.title == "Terminal")
