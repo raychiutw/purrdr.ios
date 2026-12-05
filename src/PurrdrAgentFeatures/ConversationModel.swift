@@ -1138,6 +1138,37 @@ public final class ConversationModel {
         return integration.status(for: AgentID(herdrName: kind))
     }
 
+    /// 提問卡只能「到終端機回答」時的整合入口狀態(#949):畫面上是提問形狀的提示、這個 Agent 能裝整合、而且還沒有現成的整合
+    /// (需要安裝、安裝中、失敗、剛裝好要重開、讀不到狀態)時才有值;整合已是最新或不用處理時為 `nil`。
+    public var questionIntegrationStatus: AgentIntegrationStatus? {
+        guard prompt?.isQuestionShaped == true else { return nil }
+        return integrationOfferStatus
+    }
+
+    /// 核准卡退到「到終端機回答」時的整合入口狀態(#949):條件同 `questionIntegrationStatus`,只是不看畫面上的提示形狀。
+    public var integrationOfferStatus: AgentIntegrationStatus? {
+        guard let integration = agentIntegration, let kind = currentAgent?.kind, !kind.isEmpty else { return nil }
+        let id = AgentID(herdrName: kind)
+        guard AgentIntegrationCatalog.isInstallable(id) else { return nil }
+        switch integration.status(for: id) {
+        case .fine: return nil
+        case let status: return status
+        }
+    }
+
+    /// 讀不到整合狀態的原因(卡片顯示用)。
+    public var integrationReadFailure: AgentIntegrationModel.ReadFailure? { agentIntegration?.readFailure }
+
+    /// 提問卡出現時讀一次整合狀態(讀過就不再讀)。
+    public func prepareQuestionIntegration() async {
+        await agentIntegration?.refreshIfNeeded()
+    }
+
+    /// 讀不到狀態時卡片上的「再試一次」。
+    public func retryIntegrationStatus() async {
+        await agentIntegration?.refresh()
+    }
+
     /// 卡片上的「安裝」「再試一次」:還沒同意先開同意畫面(`agentIntegration.pendingConsent`),同意過直接安裝。
     public func installIntegration() async {
         guard let integration = agentIntegration, let kind = currentAgent?.kind, !kind.isEmpty else { return }

@@ -2679,6 +2679,17 @@
         }
       }
     },
+    "Can’t Check %@ Yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還不能確認 %@ 的設定"
+          }
+        }
+      }
+    },
     "Can’t Combine Members" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2796,6 +2807,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "暫時連不上 Purrdr，你仍是登入狀態。"
+          }
+        }
+      }
+    },
+    "Can’t reach the host right now." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在連不上這台主機。"
           }
         }
       }
@@ -3379,6 +3401,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "關閉"
+          }
+        }
+      }
+    },
+    "Close %@ on the host, then open it again. Questions can be answered here after that." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在主機上關掉 %@，再重新開啟。之後的提問就能在這裡回答。"
           }
         }
       }
@@ -15703,6 +15736,17 @@
         }
       }
     },
+    "This device can only look, so set it up from a device that can make changes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置只能查看，請到可以更改設定的裝置上開啟。"
+          }
+        }
+      }
+    },
     "This device can only look. It can’t send or answer." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16877,6 +16921,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "迄"
+          }
+        }
+      }
+    },
+    "To answer questions here, allow Purrdr to set up %@ on the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "想在這裡回答提問，請讓 Purrdr 在主機上開啟 %@ 的設定。"
           }
         }
       }

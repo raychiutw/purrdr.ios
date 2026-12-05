@@ -70,4 +70,31 @@ final class AgentIntegrationUITests: XCTestCase {
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.reveal(app.descendants(matching: .any)[chatRowID("w2:p2")].firstMatch), "新 Tab 的 Agent 沒有出現在列表")
     }
+
+    /// #949:已經在跑的 session(ledger)問提問、整合沒裝:卡片只能到終端機回答,但卡片下方有「開啟」入口
+    /// (不是死路)→ 同意前不寫主機 → 同意並裝好後提示重開 Agent。
+    @MainActor
+    func testQuestionCardOffersSetupWhenIntegrationMissing() {
+        let app = XCUIApplication.launchUITestingConversation(paneID: "w1:p1", flags: [.demoAgentIntegration], viaLink: true)
+        let text = app.element("composer.text")
+        XCTAssertTrue(text.waitUntilExists(timeout: 30), "沒有輸入框")
+        text.tap()
+        text.typeEnglish("ask terminal")
+        app.element("composer.send").tap()
+        app.dismissKeyboard()
+
+        XCTAssertTrue(app.element("prompt.terminalOnly").waitUntilExists(timeout: 30), "提問沒有顯示「到終端機回答」")
+        let install = app.buttons["prompt.integration.install"]
+        app.scrollIntoView(install, search: .down)
+        XCTAssertTrue(install.waitUntilExists(timeout: 10), "提問卡下方沒有開啟整合的入口")
+        XCTAssertFalse(app.element("prompt.integration.restart").exists, "沒同意就不能寫主機")
+
+        install.tap()
+        let agree = app.buttons["agentIntegration.consent.agree"]
+        XCTAssertTrue(agree.waitUntilExists(timeout: 10), "沒有開出同意畫面")
+        agree.tap()
+        let restart = app.element("prompt.integration.restart")
+        app.scrollIntoView(restart, search: .down)
+        XCTAssertTrue(restart.waitUntilExists(timeout: 30), "裝好後要提示重開這個 Agent")
+    }
 }
