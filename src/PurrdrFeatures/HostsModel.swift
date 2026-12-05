@@ -556,6 +556,13 @@ public final class HostsModel {
         return connections.https.connection(for: host)
     }
 
+    /// 裝置權杖被主機撤銷後的「重新連線」(B2,SSH 主機):清掉舊權杖,下次連線經 SSH 的 `ssh-pair` 換新的。
+    /// 撤銷是使用者在主機上的決定,所以只由明確的按鈕觸發,不自動重換。
+    public func resetHostServicePairing(for id: UUID) {
+        guard let host = hosts.first(where: { $0.id == id }), host.ssh != nil else { return }
+        try? hostService.tokens.setDeviceToken(nil, for: id)
+    }
+
     /// 這台舊主機要不要自動跳出更新詢問(#779):只問一次,之後使用者從主機首頁自行再開。
     public func shouldAutoPromptHostServiceUpgrade(for id: UUID, needsUpgrade: Bool) -> Bool {
         hostServiceUpdates.upgradePrompts.shouldAutoPrompt(host: id, needsUpgrade: needsUpgrade)

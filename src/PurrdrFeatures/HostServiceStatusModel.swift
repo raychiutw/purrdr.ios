@@ -52,6 +52,8 @@ public final class HostServiceStatusModel {
     public private(set) var isChangingAutoUpdate = false
     /// 改自動更新失敗的說明。
     public private(set) var autoUpdateError: DisplayedError?
+    /// 讀不到是因為這支裝置的權杖被主機撤銷或不認得(SSH 主機可由畫面「重新連線」重新配對,B2)。
+    public private(set) var needsRepairing = false
 
     private let connection: any HostConnection & HostServiceManaging
     private let sleep: Sleep
@@ -84,6 +86,7 @@ public final class HostServiceStatusModel {
     /// 讀狀態(畫面出現、下拉重新整理)。
     public func refresh() async {
         isReadOnly = (try? await connection.isReadOnlyDevice()) ?? false
+        needsRepairing = false
         do {
             let status = try await connection.hostServiceUpdateStatus()
             // 版本夠新但握手沒有必要能力(聊天通道):與聊天一致,顯示需要更新主機服務。
@@ -94,6 +97,7 @@ public final class HostServiceStatusModel {
             }
         } catch {
             content = Self.content(for: error)
+            needsRepairing = (error as? HostServiceError)?.requiresPairing ?? false
         }
         // 無法確認的更新：重讀時主機已是新版就算成功。
         if case .unconfirmed(let target) = update, case .loaded(let status) = content, status.installedVersion == target {

@@ -32,7 +32,8 @@ struct HostServicePage: View {
         List {
             Group {
                 if let service = models.hostService {
-                    HostServiceSection(model: service) {
+                    HostServiceSection(model: service, workingAgents: hosts.workingAgentCount(on: hostID),
+                        repair: hosts.hosts.first(where: { $0.id == hostID })?.ssh == nil ? nil : { hosts.resetHostServicePairing(for: hostID) }) {
                         extraRows(service)
                     }
                 }

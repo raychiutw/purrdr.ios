@@ -121,11 +121,11 @@ package enum HostErrorText {
     package static func hostServiceMessage(_ error: HostServiceError) -> String {
         switch error {
         case .notPaired:
-            String(localized: "This device isn’t paired with this host. Edit the host and pair again with a new pairing code.")
+            String(localized: "This device isn’t connected to this host. In Hosts, open this host to connect again.")
         case .deviceTokenInvalid:
-            String(localized: "The host doesn’t recognize this device anymore. Edit the host and pair again with a new pairing code.")
+            String(localized: "The host doesn’t recognize this device anymore. In Hosts, open this host to connect again.")
         case .deviceTokenRevoked:
-            String(localized: "This device was removed from the host. Edit the host and pair again with a new code.")
+            String(localized: "This device was removed from the host. In Hosts, open this host to connect again.")
         case .pairingCodeInvalid:
             String(localized: "This pairing code isn’t valid or was already used. On the host, run purrdr-host-service pair again for a new code.")
         case .pairingCodeExpired:

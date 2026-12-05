@@ -108,4 +108,30 @@ struct SSHHostServiceEntryTests {
         #expect(!unsupported.contains("HTTPS"))
         #expect(!needsUpdate.contains("shows the command"))
     }
+
+    @Test("權杖被撤銷:狀態標記要重新連線;按「重新連線」清掉舊權杖(下次經 SSH 重新配對),只對 SSH 主機")
+    func revokedTokenCanBeRepaired() async throws {
+        let store = MemoryHostStore()
+        store.hosts = [Self.studio]
+        let tokens = InMemoryDeviceTokenStore(tokens: [Self.studio.id: "revoked-token"])
+        let bridge = ManagedBridge(base: FakeHostConnection(), status: .failure(HostServiceError.deviceTokenRevoked))
+        let model = HostsModel(
+            store: store, demoChannel: FakeHost(),
+            hostService: HostServiceAccess(tokens: tokens, makeBridgeConnection: { _, _ in bridge }),
+            makeChannel: ChannelFactory(FakeHost()).make)
+        model.load()
+        let service = try #require(HostStatusCache().models(for: Self.studio.id, hosts: model)?.hostService)
+        await service.refresh()
+        #expect(service.needsRepairing)
+
+        model.resetHostServicePairing(for: Self.studio.id)
+        #expect(try tokens.deviceToken(for: Self.studio.id) == nil)
+    }
+
+    @Test("立即更新前的確認:有 Agent 在工作時先說會中斷")
+    func updateConfirmationMentionsWorkingAgents() {
+        #expect(HostServiceUpdateConfirmation.message(workingAgents: 2).contains("2"))
+        #expect(HostServiceUpdateConfirmation.message(workingAgents: 2).contains("interrupt"))
+        #expect(!HostServiceUpdateConfirmation.message(workingAgents: 0).contains("interrupt"))
+    }
 }
