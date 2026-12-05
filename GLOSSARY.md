@@ -4,6 +4,18 @@
 
 herdr 自己的概念(Workspace、Tab、Pane、Agent 狀態)沿用 herdr 官方文件的英文名稱與定義。
 
+## 詞彙歸屬(#884、spec #881)
+
+三個 repo 各自定義自己領域的詞彙;ADR 各自編號。**跨 repo 引用寫 `repo#ADR-編號`**(例:`purrdr.host#ADR-0010`;沒有前綴的 `ADR-NNNN` 一律指本 repo)。搬到別的 repo 的 ADR 保留原檔號,新的 ADR 各 repo 接著自己的序號。標了 `_歸屬_` 的條目權威定義在對應 repo,本 repo 只在對方收下前保留原文。
+
+| repo | 詞彙 |
+|---|---|
+| purrdr.host | 主機服務、主機橋接、主機 ID、HTTPS 埠、標準／自訂安裝、配對碼、裝置權杖、已配對裝置、對話紀錄、事件日誌(已廢止)、Agent hook、主機外掛(日誌 ID 本 repo 沒有條目) |
+| purrdr.server | Purrdr 後台、推播配對、主機在線狀態、通知種類、通知裝置、會員、訂閱 |
+| purrdr.ios | 其餘 |
+
+ADR 歸屬見 `docs/adr/README.md`。
+
 ## 連線
 
 **主機**(Host):
@@ -57,22 +69,27 @@ _避免_:二次驗證、2FA、re-auth
 **主機服務**(Host service):
 每台主機都要裝的 Purrdr 常駐程式(HTTPS 直接連,SSH 經主機橋接);只聽本機，直接連 herdr 的本機 socket,只提供 herdr 相關操作，不能執行任意指令。畫面稱「主機服務」(英文 Host Service),在主機首頁的「主機服務」區顯示版本、更新與已配對裝置。
 _避免_:Purrdr 連線助理(舊畫面名稱)、Daemon、Agent、Server、主機外掛(主機外掛是推播用的另一個元件)
+_歸屬_:purrdr.host(依 #884 以 purrdr.host 的 GLOSSARY 為準;本條在對方收下前保留原文,收下後改成指向行)
 
 **主機橋接**(Host bridge):
 以 SSH 連線時，在主機上把 SSH 通道接到主機服務的那一段;接上之後與 HTTPS 連線方式沒有差別(ADR-0018)。
 _避免_:Relay、中繼、Tunnel、Proxy
+_歸屬_:purrdr.host(依 #884 以 purrdr.host 的 GLOSSARY 為準;本條在對方收下前保留原文,收下後改成指向行)
 
 **主機 ID**(Host ID):
 主機服務給自己的固定識別碼，用來認出「同一台主機」，不論用哪種連線方式。不是憑證(ADR-0018)。合併時被併入主機的另一種連線方式記在 `alternateConnections`，只記錄、不做備援連線。
 _避免_:主機身分(那是 SSH 的主機身分確認)、裝置權杖
+_歸屬_:purrdr.host(依 #884 以 purrdr.host 的 GLOSSARY 為準;本條在對方收下前保留原文,收下後改成指向行)
 
 **HTTPS 埠**(HTTPS port):
 主機服務經 Tailscale Serve 對 tailnet 公開的埠，決定 app 連的 HTTPS 位址(443 時位址不帶埠號，其他埠要帶,例如 `https://my-mac.tailnet.ts.net:8443`)。每台主機一個，安裝時可指定;與主機服務在本機聽的埠是兩回事。
 _避免_:Serve 埠、本機埠、Port(單獨說 port 指 SSH 的埠)
+_歸屬_:purrdr.host(依 #884 以 purrdr.host 的 GLOSSARY 為準;本條在對方收下前保留原文,收下後改成指向行)
 
 **標準安裝／自訂安裝**(Standard install／Custom install):
 安裝主機服務的兩種走法。標準安裝直接套用建議的設定(預設值，已安裝過時沿用上次的設定);自訂安裝由使用者逐項調整後才安裝。兩種安裝完成後的主機服務沒有差別。
 _避免_:快速安裝／進階安裝、預設安裝
+_歸屬_:purrdr.host(依 #884 以 purrdr.host 的 GLOSSARY 為準;本條在對方收下前保留原文,收下後改成指向行)
 
 **連線配對**:
 讓一支裝置可以用 HTTPS 連上某台主機的授權流程：主機顯示 QR code,裝置掃描後取得裝置權杖。
@@ -81,14 +98,17 @@ _避免_:推播配對(那是推播用的)、Login、Register
 **配對碼**(Pairing code):
 主機配對指令產生、隨 QR code 顯示的一次性短碼(例如 `K7QM-2XPA`),幾分鐘內有效、用過即作廢;app 用它換裝置權杖。
 _避免_:PIN、OTP、密碼
+_歸屬_:purrdr.host(依 #884 以 purrdr.host 的 GLOSSARY 為準;本條在對方收下前保留原文,收下後改成指向行)
 
 **裝置權杖**(Device token):
 連線配對後，主機服務發給某支裝置的憑證;每台主機一組，存在該裝置的 Keychain,可撤銷、可設成唯讀，永不同步。
 _避免_:API key、Session token、Pairing token、APNs token(那是推播用的)
+_歸屬_:purrdr.host(依 #884 以 purrdr.host 的 GLOSSARY 為準;本條在對方收下前保留原文,收下後改成指向行)
 
 **已配對裝置**(Paired device):
 和某台主機完成連線配對、持有那台主機裝置權杖的裝置;在主機首頁「主機服務」區的「已配對裝置」展開列出(HTTPS 主機)，可撤銷別支裝置;這支裝置沒有撤銷與移除動作,移除主機只有首頁最底一個入口。
 _避免_:已配對的裝置(畫面一律用「已配對裝置」)、通知裝置(那是推播配對的裝置)、Session、Client
+_歸屬_:purrdr.host(依 #884 以 purrdr.host 的 GLOSSARY 為準;本條在對方收下前保留原文,收下後改成指向行)
 
 ## herdr
 
@@ -117,6 +137,7 @@ _避免_:列表重組、Rebuild
 **對話紀錄**(Transcript):
 Agent 自己寫在主機上的對話檔，app 從這裡讀出對話內容。格式由各 agent 自訂，不是公開 API。
 _避免_:Log、History
+_歸屬_:purrdr.host(依 #884 以 purrdr.host 的 GLOSSARY 為準;本條在對方收下前保留原文,收下後改成指向行)
 
 **游標**(Cursor):
 主機服務在聊天通道的快照與增量裡給的位置記號;裝置原樣帶回、不解讀，用來接續增量或往前翻頁。游標失效時主機重送快照(ADR-0024)。
@@ -125,6 +146,7 @@ _避免_:序號、offset、日誌位置
 **事件日誌**(Event log):
 已廢止(ADR-0024 取代 ADR-0019)。曾規劃為主機服務保存的有序號對話事件;現在聊天直接讀對話紀錄，不另存副本。
 _避免_:新程式碼與文件不再使用這個詞
+_歸屬_:purrdr.host(依 #884 以 purrdr.host 的 GLOSSARY 為準;本條在對方收下前保留原文,收下後改成指向行)
 
 **對話副本**(Conversation replica):
 已廢止(ADR-0024)。手機改為只快取看過的內容供離線瀏覽，不保證完整。
@@ -133,6 +155,7 @@ _避免_:新程式碼與文件不再使用這個詞
 **Agent hook**(Agent hook):
 裝在 Agent 設定裡、在特定時刻通知主機服務的掛勾;只對 herdr Pane 內的 session 生效(ADR-0020)。
 _避免_:主機外掛(那是 herdr 的 plugin)、Watcher
+_歸屬_:purrdr.host(依 #884 以 purrdr.host 的 GLOSSARY 為準;本條在對方收下前保留原文,收下後改成指向行)
 
 **手機核准**(Phone approval):
 在裝置上回答 Agent 的權限請求，與主機上的 TUI 先答先贏;沒有人回答不會自動放行(ADR-0020)。
@@ -322,22 +345,27 @@ _避免_:全螢幕編輯、Fullscreen editor、大輸入框
 **Purrdr 後台**(Backend):
 由 Purrdr 營運的伺服器，負責會員登入、訂閱權限、主機同步與推播轉送;保管 APNs 金鑰。聊天與終端機不經過它。
 _避免_:推播中繼、Relay、Push server、API server
+_歸屬_:purrdr.server(依 #884 以 purrdr.server 的 GLOSSARY 為準;本條在對方收下前保留原文,收下後改成指向行)
 
 **主機外掛**(Host plugin):
 裝在主機 herdr 上的 plugin,在 Agent 狀態改變時通知 Purrdr 後台。是推播的選用元件，聊天與終端機不需要它。
 _避免_:Watcher、Daemon、Agent(會跟 Agent 混淆)
+_歸屬_:purrdr.host(依 #884 以 purrdr.host 的 GLOSSARY 為準;本條在對方收下前保留原文,收下後改成指向行)
 
 **推播配對**:
 一台主機與一支裝置之間的推播授權，以配對密鑰識別。一台主機可以配對多支裝置，一支裝置也可以配對多台主機。後台記著每組配對的電腦名稱（app 裡的主機顯示名稱）、主機圖示與收哪些通知種類（ADR-0016）；不記主機位址或任何連線資訊。
 _避免_:Registration、Pairing token
+_歸屬_:purrdr.server(依 #884 以 purrdr.server 的 GLOSSARY 為準;本條在對方收下前保留原文,收下後改成指向行)
 
 **主機在線狀態**(Host presence):
 後台知道的一台主機目前是否開著：在線、睡眠中、離線。由主機服務定期送心跳得知，只在有人開了「主機離線」或「主機已恢復」通知時才回報；後台只存最新狀態，不存歷史（ADR-0017）。SSH 主機沒有這個狀態。
 _避免_:主機狀態（太籠統）、Uptime、Online status
+_歸屬_:purrdr.server(依 #884 以 purrdr.server 的 GLOSSARY 為準;本條在對方收下前保留原文,收下後改成指向行)
 
 **通知種類**(Notification kind):
 推播通知的分類，例如需要你、完成、可能卡住、仍在等你、主機服務。有哪些種類、名稱與說明、預設開不開、適用的連線方式與需要的主機服務版本，都由後台提供（ADR-0016）；每組推播配對各自決定收哪幾種。
 _避免_:通知類型、通知分類、Category（那是 iOS 通知的動作類別）
+_歸屬_:purrdr.server(依 #884 以 purrdr.server 的 GLOSSARY 為準;本條在對方收下前保留原文,收下後改成指向行)
 
 **推播外掛安裝**(Push plugin installer):
 App 對「一支裝置 × 一台主機」的推播主機端操作：查狀態、安裝(寫推播配對，必要時裝主機外掛)、移除(刪這支裝置的配對，最後一支時移除 Purrdr 裝的外掛)。由主機服務代為執行(SSH 主機經主機橋接)。
@@ -346,12 +374,14 @@ _避免_:Push host、推播主機
 **通知裝置**(Push device):
 會員名下會收到通知的一支裝置(至少一組推播配對);同一支裝置在多台主機的配對以裝置 id(存 Keychain 的推播裝置 id,也是主機上配對資料夾的名稱)歸成一台。帳號頁可遠端關閉(撤銷它所有的配對)與改名(這是帳號層級唯一的通知功能,每台主機的通知開關在主機通知頁,#742);舊版 app 的裝置沒有名稱，顯示「未命名裝置」。
 _避免_:Device token(那是 APNs 的)、推播主機
+_歸屬_:purrdr.server(依 #884 以 purrdr.server 的 GLOSSARY 為準;本條在對方收下前保留原文,收下後改成指向行)
 
 ## 會員
 
 **會員**(Member):
 以 Sign in with Apple 或 Google 登入 Purrdr 後台的使用者身分;一個會員可以連結兩種登入方式，用任一種都登入同一個會員。已驗證且非私密轉寄的 email 相同時登入就自動歸到同一個會員;其他情況在帳號頁「新增登入方式」,若那種方式已屬於另一個會員，先看兩邊摘要、確認後**合併**(兩邊都有有效訂閱時不能合併)。只有訂閱功能需要會員;聊天與終端機不需要登入。
 _避免_:User、Account(畫面可說「帳號」,見帳號頁;領域概念與文件仍用「會員」)
+_歸屬_:purrdr.server(依 #884 以 purrdr.server 的 GLOSSARY 為準;本條在對方收下前保留原文,收下後改成指向行)
 
 **帳號頁**(Account):
 設定 tab 根頁最上面的帳號卡推入的頁面(#852、ADR-0025,取代頭像鈕開的帳號 sheet):會員資料(名稱、登入方式、登出、刪除會員)、Purrdr Plus 開通(設定 Purrdr Plus 步驟)、主機同步(#853)。App 的偏好在同一個 tab 的「一般」區(見「設定」)。登出與刪除會員是置中的紅字列。「帳號」只是畫面與按鈕的名稱;領域概念仍是會員，說的是使用者身分時用「會員」。
@@ -368,7 +398,13 @@ _避免_:新手引導、Onboarding(那是歡迎頁)
 **訂閱**(Subscription):
 會員的自動續訂方案(商品名稱 Purrdr Plus)，開通推播與主機同步。可以購買，也可以用 Apple 的 Offer Code 兌換;權限記在會員身上，不記在裝置上。
 _避免_:授權碼、License、Pro、Plus(單獨使用時)、推播訂閱
+_歸屬_:purrdr.server(依 #884 以 purrdr.server 的 GLOSSARY 為準;本條在對方收下前保留原文,收下後改成指向行)
 
 **主機同步**:
 把會員的主機清單(主機名稱、連線方式、使用者名稱、host key 指紋或 HTTPS 位址、主機圖示)存在 Purrdr 後台，讓會員的各支裝置共用。私鑰、密碼與裝置權杖永不同步。與 QR code 匯出匯入並存。
 _避免_:Backup、Cloud sync
+
+
+## 環境對照
+
+(app 環境／更新頻道／stage 的對照表由 #882 填寫:三個 repo 各用自己領域的詞,不統一、不重新定義別人的詞。此節預留位置,#882 只需在這裡寫內容。)
