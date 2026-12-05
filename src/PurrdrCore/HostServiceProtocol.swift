@@ -39,6 +39,7 @@ extension HostServiceProtocol {
         case conversationPreviews(ConversationPreviews)
         case conversationSubagent(ConversationSubagent)
         case conversationAway(ConversationAway)
+        case conversationToolOutput(ConversationToolOutput)
         case paneSendText(PaneSendText)
         case agentPrompt(AgentPrompt)
         case eventsSubscribe(EventsSubscribe)
@@ -48,6 +49,14 @@ extension HostServiceProtocol {
         case paneTerminalResize(PaneTerminalResize)
         case paneTerminalScroll(PaneTerminalScroll)
         case paneTerminalClose(PaneTerminalClose)
+        case paneTerminalReplay(PaneTerminalReplay)
+        case shellOpen(ShellOpen)
+        case shellAttach(ShellAttach)
+        case shellDetach(ShellDetach)
+        case shellInput(ShellInput)
+        case shellResize(ShellResize)
+        case shellClose(ShellClose)
+        case shellList(ShellList)
         case fileStat(FileStat)
         case fileRead(FileRead)
         case directoryList(DirectoryList)
@@ -110,6 +119,8 @@ extension HostServiceProtocol {
         case devicesList(DevicesList)
         case devicesRevoke(DevicesRevoke)
         case deviceRevokeSelf(DeviceRevokeSelf)
+        case deviceApprovalsSubscribe(DeviceApprovalsSubscribe)
+        case deviceApprovalAnswer(DeviceApprovalAnswer)
         case hostServiceStatus(HostServiceStatus)
         case hostServiceUpdate(HostServiceUpdate)
         case hostServiceSetAutoUpdate(HostServiceSetAutoUpdate)
@@ -149,6 +160,7 @@ extension HostServiceProtocol {
             case "conversation.previews": self = .conversationPreviews(try ConversationPreviews(from: decoder))
             case "conversation.subagent": self = .conversationSubagent(try ConversationSubagent(from: decoder))
             case "conversation.away": self = .conversationAway(try ConversationAway(from: decoder))
+            case "conversation.tool_output": self = .conversationToolOutput(try ConversationToolOutput(from: decoder))
             case "pane.send_text": self = .paneSendText(try PaneSendText(from: decoder))
             case "agent.prompt": self = .agentPrompt(try AgentPrompt(from: decoder))
             case "events.subscribe": self = .eventsSubscribe(try EventsSubscribe(from: decoder))
@@ -158,6 +170,14 @@ extension HostServiceProtocol {
             case "pane.terminal.resize": self = .paneTerminalResize(try PaneTerminalResize(from: decoder))
             case "pane.terminal.scroll": self = .paneTerminalScroll(try PaneTerminalScroll(from: decoder))
             case "pane.terminal.close": self = .paneTerminalClose(try PaneTerminalClose(from: decoder))
+            case "pane.terminal.replay": self = .paneTerminalReplay(try PaneTerminalReplay(from: decoder))
+            case "shell.open": self = .shellOpen(try ShellOpen(from: decoder))
+            case "shell.attach": self = .shellAttach(try ShellAttach(from: decoder))
+            case "shell.detach": self = .shellDetach(try ShellDetach(from: decoder))
+            case "shell.input": self = .shellInput(try ShellInput(from: decoder))
+            case "shell.resize": self = .shellResize(try ShellResize(from: decoder))
+            case "shell.close": self = .shellClose(try ShellClose(from: decoder))
+            case "shell.list": self = .shellList(try ShellList(from: decoder))
             case "file.stat": self = .fileStat(try FileStat(from: decoder))
             case "file.read": self = .fileRead(try FileRead(from: decoder))
             case "directory.list": self = .directoryList(try DirectoryList(from: decoder))
@@ -220,6 +240,8 @@ extension HostServiceProtocol {
             case "devices.list": self = .devicesList(try DevicesList(from: decoder))
             case "devices.revoke": self = .devicesRevoke(try DevicesRevoke(from: decoder))
             case "device.revoke_self": self = .deviceRevokeSelf(try DeviceRevokeSelf(from: decoder))
+            case "device_approvals.subscribe": self = .deviceApprovalsSubscribe(try DeviceApprovalsSubscribe(from: decoder))
+            case "device_approval.answer": self = .deviceApprovalAnswer(try DeviceApprovalAnswer(from: decoder))
             case "host_service.status": self = .hostServiceStatus(try HostServiceStatus(from: decoder))
             case "host_service.update": self = .hostServiceUpdate(try HostServiceUpdate(from: decoder))
             case "host_service.set_auto_update": self = .hostServiceSetAutoUpdate(try HostServiceSetAutoUpdate(from: decoder))
@@ -294,6 +316,9 @@ extension HostServiceProtocol {
             case .conversationAway(let message):
                 try container.encode("conversation.away", forKey: .type)
                 try message.encode(to: encoder)
+            case .conversationToolOutput(let message):
+                try container.encode("conversation.tool_output", forKey: .type)
+                try message.encode(to: encoder)
             case .paneSendText(let message):
                 try container.encode("pane.send_text", forKey: .type)
                 try message.encode(to: encoder)
@@ -320,6 +345,30 @@ extension HostServiceProtocol {
                 try message.encode(to: encoder)
             case .paneTerminalClose(let message):
                 try container.encode("pane.terminal.close", forKey: .type)
+                try message.encode(to: encoder)
+            case .paneTerminalReplay(let message):
+                try container.encode("pane.terminal.replay", forKey: .type)
+                try message.encode(to: encoder)
+            case .shellOpen(let message):
+                try container.encode("shell.open", forKey: .type)
+                try message.encode(to: encoder)
+            case .shellAttach(let message):
+                try container.encode("shell.attach", forKey: .type)
+                try message.encode(to: encoder)
+            case .shellDetach(let message):
+                try container.encode("shell.detach", forKey: .type)
+                try message.encode(to: encoder)
+            case .shellInput(let message):
+                try container.encode("shell.input", forKey: .type)
+                try message.encode(to: encoder)
+            case .shellResize(let message):
+                try container.encode("shell.resize", forKey: .type)
+                try message.encode(to: encoder)
+            case .shellClose(let message):
+                try container.encode("shell.close", forKey: .type)
+                try message.encode(to: encoder)
+            case .shellList(let message):
+                try container.encode("shell.list", forKey: .type)
                 try message.encode(to: encoder)
             case .fileStat(let message):
                 try container.encode("file.stat", forKey: .type)
@@ -507,6 +556,12 @@ extension HostServiceProtocol {
             case .deviceRevokeSelf(let message):
                 try container.encode("device.revoke_self", forKey: .type)
                 try message.encode(to: encoder)
+            case .deviceApprovalsSubscribe(let message):
+                try container.encode("device_approvals.subscribe", forKey: .type)
+                try message.encode(to: encoder)
+            case .deviceApprovalAnswer(let message):
+                try container.encode("device_approval.answer", forKey: .type)
+                try message.encode(to: encoder)
             case .hostServiceStatus(let message):
                 try container.encode("host_service.status", forKey: .type)
                 try message.encode(to: encoder)
@@ -549,7 +604,7 @@ extension HostServiceProtocol {
         /// 寫入類訊息(schema 的 `x-write`);唯讀裝置送出時被拒絕。
         public var isWrite: Bool {
             switch self {
-            case .paneSendKeys, .paneSendText, .agentPrompt, .paneTerminalInput, .paneTerminalResize, .paneTerminalScroll, .pushInstall, .pushRemove, .pushUpdateMuted, .pushTest, .claudeUsageInstall, .claudeUsageRemove, .antigravityUsageInstall, .antigravityUsageRemove, .claudeHooksInstall, .claudeHooksRemove, .youShouldKnowAddKnown, .youShouldKnowRemoveKnown, .youShouldKnowKnewIt, .youShouldKnowDismiss, .youShouldKnowLearnMore, .youShouldKnowRestore, .agentIntegrationInstall, .agentIntegrationRestore, .themeReferenceInstall, .themeReferenceRemove, .codexLauncherInstall, .codexLauncherRemove, .authorizedKeyRestore, .permissionAnswer, .questionAnswer, .workspaceCreate, .workspaceRename, .tabRename, .tabCreate, .tabClose, .workspaceClose, .worktreeCreate, .agentStart, .fileUploadStart, .fileUploadChunk, .folderUploadStart, .folderUploadChunk, .devicesRevoke, .hostServiceUpdate, .hostServiceSetAutoUpdate, .hostServiceSetChannel, .queueAdd, .queueRemove, .queueReorder: return true
+            case .paneSendKeys, .paneSendText, .agentPrompt, .paneTerminalInput, .paneTerminalResize, .paneTerminalScroll, .shellOpen, .shellAttach, .shellDetach, .shellInput, .shellResize, .shellClose, .pushInstall, .pushRemove, .pushUpdateMuted, .pushTest, .claudeUsageInstall, .claudeUsageRemove, .antigravityUsageInstall, .antigravityUsageRemove, .claudeHooksInstall, .claudeHooksRemove, .youShouldKnowAddKnown, .youShouldKnowRemoveKnown, .youShouldKnowKnewIt, .youShouldKnowDismiss, .youShouldKnowLearnMore, .youShouldKnowRestore, .agentIntegrationInstall, .agentIntegrationRestore, .themeReferenceInstall, .themeReferenceRemove, .codexLauncherInstall, .codexLauncherRemove, .authorizedKeyRestore, .permissionAnswer, .questionAnswer, .workspaceCreate, .workspaceRename, .tabRename, .tabCreate, .tabClose, .workspaceClose, .worktreeCreate, .agentStart, .fileUploadStart, .fileUploadChunk, .folderUploadStart, .folderUploadChunk, .devicesRevoke, .deviceApprovalAnswer, .hostServiceUpdate, .hostServiceSetAutoUpdate, .hostServiceSetChannel, .queueAdd, .queueRemove, .queueReorder: return true
             default: return false
             }
         }
@@ -579,6 +634,7 @@ extension HostServiceProtocol {
         case conversationPreviewsResult(ConversationPreviewsResult)
         case conversationSubagentResult(ConversationSubagentResult)
         case conversationAwayResult(ConversationAwayResult)
+        case conversationToolOutputResult(ConversationToolOutputResult)
         case paneSendTextResult(PaneSendTextResult)
         case agentPromptResult(AgentPromptResult)
         case eventsSubscribeResult(EventsSubscribeResult)
@@ -588,6 +644,16 @@ extension HostServiceProtocol {
         case paneTerminalOpenResult(PaneTerminalOpenResult)
         case paneTerminalFrame(PaneTerminalFrame)
         case paneTerminalClosed(PaneTerminalClosed)
+        case paneTerminalReplayChunk(PaneTerminalReplayChunk)
+        case paneTerminalReplayEnd(PaneTerminalReplayEnd)
+        case shellOpenResult(ShellOpenResult)
+        case shellAttachResult(ShellAttachResult)
+        case shellOutput(ShellOutput)
+        case shellInputModes(ShellInputModes)
+        case shellDetached(ShellDetached)
+        case shellClosed(ShellClosed)
+        case shellCloseResult(ShellCloseResult)
+        case shellListResult(ShellListResult)
         case fileStatResult(FileStatResult)
         case directoryListResult(DirectoryListResult)
         case slashListResult(SlashListResult)
@@ -653,6 +719,10 @@ extension HostServiceProtocol {
         case devicesListResult(DevicesListResult)
         case devicesRevokeResult(DevicesRevokeResult)
         case deviceRevokeSelfResult(DeviceRevokeSelfResult)
+        case deviceApprovalsSubscribeResult(DeviceApprovalsSubscribeResult)
+        case deviceApprovalAnswerResult(DeviceApprovalAnswerResult)
+        case deviceApprovalOpened(DeviceApprovalOpened)
+        case deviceApprovalClosed(DeviceApprovalClosed)
         case hostServiceStatusResult(HostServiceStatusResult)
         case hostServiceUpdateResult(HostServiceUpdateResult)
         case hostServiceSetAutoUpdateResult(HostServiceSetAutoUpdateResult)
@@ -696,6 +766,7 @@ extension HostServiceProtocol {
             case "conversation.previews.result": self = .conversationPreviewsResult(try ConversationPreviewsResult(from: decoder))
             case "conversation.subagent.result": self = .conversationSubagentResult(try ConversationSubagentResult(from: decoder))
             case "conversation.away.result": self = .conversationAwayResult(try ConversationAwayResult(from: decoder))
+            case "conversation.tool_output.result": self = .conversationToolOutputResult(try ConversationToolOutputResult(from: decoder))
             case "pane.send_text.result": self = .paneSendTextResult(try PaneSendTextResult(from: decoder))
             case "agent.prompt.result": self = .agentPromptResult(try AgentPromptResult(from: decoder))
             case "events.subscribe.result": self = .eventsSubscribeResult(try EventsSubscribeResult(from: decoder))
@@ -705,6 +776,16 @@ extension HostServiceProtocol {
             case "pane.terminal.open.result": self = .paneTerminalOpenResult(try PaneTerminalOpenResult(from: decoder))
             case "pane.terminal.frame": self = .paneTerminalFrame(try PaneTerminalFrame(from: decoder))
             case "pane.terminal.closed": self = .paneTerminalClosed(try PaneTerminalClosed(from: decoder))
+            case "pane.terminal.replay.chunk": self = .paneTerminalReplayChunk(try PaneTerminalReplayChunk(from: decoder))
+            case "pane.terminal.replay.end": self = .paneTerminalReplayEnd(try PaneTerminalReplayEnd(from: decoder))
+            case "shell.open.result": self = .shellOpenResult(try ShellOpenResult(from: decoder))
+            case "shell.attach.result": self = .shellAttachResult(try ShellAttachResult(from: decoder))
+            case "shell.output": self = .shellOutput(try ShellOutput(from: decoder))
+            case "shell.input_modes": self = .shellInputModes(try ShellInputModes(from: decoder))
+            case "shell.detached": self = .shellDetached(try ShellDetached(from: decoder))
+            case "shell.closed": self = .shellClosed(try ShellClosed(from: decoder))
+            case "shell.close.result": self = .shellCloseResult(try ShellCloseResult(from: decoder))
+            case "shell.list.result": self = .shellListResult(try ShellListResult(from: decoder))
             case "file.stat.result": self = .fileStatResult(try FileStatResult(from: decoder))
             case "directory.list.result": self = .directoryListResult(try DirectoryListResult(from: decoder))
             case "slash.list.result": self = .slashListResult(try SlashListResult(from: decoder))
@@ -770,6 +851,10 @@ extension HostServiceProtocol {
             case "devices.list.result": self = .devicesListResult(try DevicesListResult(from: decoder))
             case "devices.revoke.result": self = .devicesRevokeResult(try DevicesRevokeResult(from: decoder))
             case "device.revoke_self.result": self = .deviceRevokeSelfResult(try DeviceRevokeSelfResult(from: decoder))
+            case "device_approvals.subscribe.result": self = .deviceApprovalsSubscribeResult(try DeviceApprovalsSubscribeResult(from: decoder))
+            case "device_approval.answer.result": self = .deviceApprovalAnswerResult(try DeviceApprovalAnswerResult(from: decoder))
+            case "device_approval.opened": self = .deviceApprovalOpened(try DeviceApprovalOpened(from: decoder))
+            case "device_approval.closed": self = .deviceApprovalClosed(try DeviceApprovalClosed(from: decoder))
             case "host_service.status.result": self = .hostServiceStatusResult(try HostServiceStatusResult(from: decoder))
             case "host_service.update.result": self = .hostServiceUpdateResult(try HostServiceUpdateResult(from: decoder))
             case "host_service.set_auto_update.result": self = .hostServiceSetAutoUpdateResult(try HostServiceSetAutoUpdateResult(from: decoder))
@@ -852,6 +937,9 @@ extension HostServiceProtocol {
             case .conversationAwayResult(let message):
                 try container.encode("conversation.away.result", forKey: .type)
                 try message.encode(to: encoder)
+            case .conversationToolOutputResult(let message):
+                try container.encode("conversation.tool_output.result", forKey: .type)
+                try message.encode(to: encoder)
             case .paneSendTextResult(let message):
                 try container.encode("pane.send_text.result", forKey: .type)
                 try message.encode(to: encoder)
@@ -878,6 +966,36 @@ extension HostServiceProtocol {
                 try message.encode(to: encoder)
             case .paneTerminalClosed(let message):
                 try container.encode("pane.terminal.closed", forKey: .type)
+                try message.encode(to: encoder)
+            case .paneTerminalReplayChunk(let message):
+                try container.encode("pane.terminal.replay.chunk", forKey: .type)
+                try message.encode(to: encoder)
+            case .paneTerminalReplayEnd(let message):
+                try container.encode("pane.terminal.replay.end", forKey: .type)
+                try message.encode(to: encoder)
+            case .shellOpenResult(let message):
+                try container.encode("shell.open.result", forKey: .type)
+                try message.encode(to: encoder)
+            case .shellAttachResult(let message):
+                try container.encode("shell.attach.result", forKey: .type)
+                try message.encode(to: encoder)
+            case .shellOutput(let message):
+                try container.encode("shell.output", forKey: .type)
+                try message.encode(to: encoder)
+            case .shellInputModes(let message):
+                try container.encode("shell.input_modes", forKey: .type)
+                try message.encode(to: encoder)
+            case .shellDetached(let message):
+                try container.encode("shell.detached", forKey: .type)
+                try message.encode(to: encoder)
+            case .shellClosed(let message):
+                try container.encode("shell.closed", forKey: .type)
+                try message.encode(to: encoder)
+            case .shellCloseResult(let message):
+                try container.encode("shell.close.result", forKey: .type)
+                try message.encode(to: encoder)
+            case .shellListResult(let message):
+                try container.encode("shell.list.result", forKey: .type)
                 try message.encode(to: encoder)
             case .fileStatResult(let message):
                 try container.encode("file.stat.result", forKey: .type)
@@ -1074,6 +1192,18 @@ extension HostServiceProtocol {
             case .deviceRevokeSelfResult(let message):
                 try container.encode("device.revoke_self.result", forKey: .type)
                 try message.encode(to: encoder)
+            case .deviceApprovalsSubscribeResult(let message):
+                try container.encode("device_approvals.subscribe.result", forKey: .type)
+                try message.encode(to: encoder)
+            case .deviceApprovalAnswerResult(let message):
+                try container.encode("device_approval.answer.result", forKey: .type)
+                try message.encode(to: encoder)
+            case .deviceApprovalOpened(let message):
+                try container.encode("device_approval.opened", forKey: .type)
+                try message.encode(to: encoder)
+            case .deviceApprovalClosed(let message):
+                try container.encode("device_approval.closed", forKey: .type)
+                try message.encode(to: encoder)
             case .hostServiceStatusResult(let message):
                 try container.encode("host_service.status.result", forKey: .type)
                 try message.encode(to: encoder)
@@ -1129,17 +1259,45 @@ extension HostServiceProtocol {
         public var protocolVersion: Int
         /// app 版本(主.次.修訂開頭)。比 0.56.0 舊或沒給時，主機服務只送 0.55.x 認得的錯誤碼(見 ErrorCode);另用於診斷。
         public var appVersion: String?
+        /// 身分挑戰(0.58.0 起,raychiutw/purrdr.host#204;app 可一律送，不認得的舊主機會忽略):app 每次連線產生的隨機值，小寫十六進位，16 到 64 位元組。有帶，welcome.host_identity 就帶主機對它的簽章;格式不合回 invalid_message。選填，舊 app 不送。
+        public var challenge: String?
 
-        public init(requestId: String, protocolVersion: Int, appVersion: String? = nil) {
+        public init(requestId: String, protocolVersion: Int, appVersion: String? = nil, challenge: String? = nil) {
             self.requestId = requestId
             self.protocolVersion = protocolVersion
             self.appVersion = appVersion
+            self.challenge = challenge
         }
 
         private enum CodingKeys: String, CodingKey {
             case requestId = "request_id"
             case protocolVersion = "protocol_version"
             case appVersion = "app_version"
+            case challenge
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 主機身分的公開部分(0.58.0 起,raychiutw/purrdr.host#204)。私鑰只存在主機服務資料夾，不會送出。
+    public struct HostIdentity: Codable, Sendable, Equatable {
+        /// Noise 靜態公鑰(X25519，32 位元組，小寫十六進位):Relay Mode 的 Noise NK 響應端靜態金鑰。
+        public var noisePublicKey: String
+        /// 簽章公鑰(Ed25519，32 位元組，小寫十六進位)。
+        public var signingPublicKey: String
+        /// 對挑戰的簽章(Ed25519，64 位元組，小寫十六進位):簽的訊息是 `purrdr-host-identity-v1` 加一個 NUL 位元組，再接挑戰位元組與 Noise 公鑰位元組。hello 沒帶 challenge 時省略。
+        public var challengeSignature: String?
+
+        public init(noisePublicKey: String, signingPublicKey: String, challengeSignature: String? = nil) {
+            self.noisePublicKey = noisePublicKey
+            self.signingPublicKey = signingPublicKey
+            self.challengeSignature = challengeSignature
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case noisePublicKey = "noise_public_key"
+            case signingPublicKey = "signing_public_key"
+            case challengeSignature = "challenge_signature"
         }
     }
 }
@@ -1157,10 +1315,11 @@ extension HostServiceProtocol {
         public var homeDirectory: String?
         /// 主機 ID(0.56.0 起,raychiutw/purrdr.host#120):主機服務第一次啟動產生的隨機值，更新後不變，不論 HTTPS 或 SSH 都相同，app 用它認出同一台主機。不是權杖，不能拿來登入;存不了時省略，舊版主機也沒有這個欄位。
         public var hostId: String?
-        /// 主機服務支援的功能(0.56.0 起,raychiutw/purrdr.host#129):app 只在名稱出現時才用對應的新訊息。目前有 conversation_channel(0.56.0 起,raychiutw/purrdr.host#158、ADR-0024:conversation.open／update／older／close／previews／subagent／away,主機服務直接讀對話紀錄送已解析的訊息,不另存對話副本)、codex_launcher(0.56.0 起,raychiutw/purrdr.host#147:codex_launcher.*)、herdr_theme(0.56.0 起,raychiutw/purrdr.host#155:herdr_theme.read 與 theme_reference.*)、agent_requests(agent_requests.subscribe、permission.answer;Claude 的權限請求經 hook 送到裝置)與 agent_questions(0.56.0 起,raychiutw/purrdr.host#151:kind question 的請求與 question.answer;訂閱時以 kinds 要求才會收到)、workflow_parsed(0.56.0 起,raychiutw/purrdr.host#162:transcript.workflow_run 回主機解析好的 workflow 進度)、agent_integration(0.56.0 起,raychiutw/purrdr.host#169:agent_integration.status／install／restore)、directory_list_files(0.56.0 起,raychiutw/purrdr.host#171:directory.list 支援 include_files 與 entries)、you_should_know_actions(0.56.0 起,raychiutw/purrdr.host#172:you_should_know.dismiss／learn_more)。folder_upload(0.56.0 起,raychiutw/purrdr.host#174:folder.upload.start／chunk,上傳到任意資料夾)、pane_presence(0.56.0 起,#174:pane.report_presence)、slash_list_context(0.56.0 起,raychiutw/purrdr.host#176:slash.list 的 pane_id,多回專案層與 session 層的指令)、authorized_key_restore(0.56.0 起,raychiutw/purrdr.host#177:authorized_key.restore)。device_revoke_self(0.56.0 起,raychiutw/purrdr.host#182:device.revoke_self,裝置撤銷自己的權杖,SSH 橋接也能用)。update_channel(0.23.0 起,raychiutw/purrdr.host#190、ADR-0001:host_service.status.result 帶 channel,host_service.set_channel 切換更新頻道)。舊版主機沒有這個欄位，等於沒有任何功能。
+        /// 主機服務支援的功能(0.56.0 起,raychiutw/purrdr.host#129):app 只在名稱出現時才用對應的新訊息。目前有 conversation_channel(0.56.0 起,raychiutw/purrdr.host#158、ADR-0024:conversation.open／update／older／close／previews／subagent／away,主機服務直接讀對話紀錄送已解析的訊息,不另存對話副本)、codex_launcher(0.56.0 起,raychiutw/purrdr.host#147:codex_launcher.*)、herdr_theme(0.56.0 起,raychiutw/purrdr.host#155:herdr_theme.read 與 theme_reference.*)、agent_requests(agent_requests.subscribe、permission.answer;Claude 的權限請求經 hook 送到裝置)與 agent_questions(0.56.0 起,raychiutw/purrdr.host#151:kind question 的請求與 question.answer;訂閱時以 kinds 要求才會收到)、workflow_parsed(0.56.0 起,raychiutw/purrdr.host#162:transcript.workflow_run 回主機解析好的 workflow 進度)、agent_integration(0.56.0 起,raychiutw/purrdr.host#169:agent_integration.status／install／restore)、directory_list_files(0.56.0 起,raychiutw/purrdr.host#171:directory.list 支援 include_files 與 entries)、you_should_know_actions(0.56.0 起,raychiutw/purrdr.host#172:you_should_know.dismiss／learn_more)。folder_upload(0.56.0 起,raychiutw/purrdr.host#174:folder.upload.start／chunk,上傳到任意資料夾)、pane_presence(0.56.0 起,#174:pane.report_presence)、slash_list_context(0.56.0 起,raychiutw/purrdr.host#176:slash.list 的 pane_id,多回專案層與 session 層的指令)、authorized_key_restore(0.56.0 起,raychiutw/purrdr.host#177:authorized_key.restore)。device_revoke_self(0.56.0 起,raychiutw/purrdr.host#182:device.revoke_self,裝置撤銷自己的權杖,SSH 橋接也能用)。update_channel(0.23.0 起,raychiutw/purrdr.host#190、ADR-0001:host_service.status.result 帶 channel,host_service.set_channel 切換更新頻道)。deny_reason(0.58.0 起,raychiutw/purrdr.host#199:permission.answer 的選填 message,decision 為 deny 時當作 Agent 收到的拒絕理由)。terminal_replay(0.58.0 起,raychiutw/purrdr.host#202:pane.terminal.replay,主機服務替開過的 Pane 終端機保留最近 10,000 行歷史與目前畫面，重連時以 pane.terminal.replay.chunk／end 取回)。host_identity(0.58.0 起,raychiutw/purrdr.host#204:welcome.host_identity 帶主機身分公鑰,hello 的選填 challenge 換簽章)。paged_tool_output(0.58.0 起,raychiutw/purrdr.host#200:截斷的工具結果帶 truncated 與 source,conversation.tool_output 以 source 分頁讀全文,單頁上限 1 MiB、照樣遮蔽機密)。login_shell(0.58.0 起,raychiutw/purrdr.host#208、ADR-0010:shell.open／attach／detach／input／resize／close／list,主機服務以 PTY 持有主機使用者的登入 Shell，app 只送按鍵 bytes，不能指定要執行的程式)。shell_activity(0.58.0 起,raychiutw/purrdr.host#203:agents.list 的 panes[].shell_activity 帶純終端機 Pane 的工作中／閒置,指令在前景跑完時沿用既有的完成推播)。device_approval(0.58.0 起，raychiutw/purrdr.host#205、ADR-0026:新裝置待核准——帶 device_approval 配對的裝置權杖先是待核准，由已核准且非唯讀的裝置以 device_approvals.subscribe 收請求、device_approval.answer 核准或拒絕;驗證碼只顯示在新裝置上，由核准的人輸入，見 DeviceApprovalAnswer)。push_status_key_hash(0.58.0 起，raychiutw/purrdr.host#214:push.status.result 在這支裝置已有推播配對時多回 key_hash，app 重裝後可據此先撤銷後台的舊配對)。push_preview(0.58.0 起，raychiutw/purrdr.host#215:push.install 的 pairing 與 push.update_muted 可帶 include_preview，開了才讓「完成」「需要你」的推播多帶最後回覆的開頭;push.status.result 回目前設定)。shell_input_modes(0.58.0 起，raychiutw/purrdr.host#209:登入 Shell 的輸入模式(DECCKM、Kitty 鍵盤協定等)變動時送 shell.input_modes，pane.terminal.replay.end 多帶 kitty_keyboard_flags;herdr Pane 拿不到程式設定的模式，不送)。舊版主機沒有這個欄位，等於沒有任何功能。
         public var features: [String]?
+        public var hostIdentity: HostIdentity?
 
-        public init(requestId: String, protocolVersion: Int, hostServiceVersion: String, herdr: HerdrServer, readOnly: Bool, homeDirectory: String? = nil, hostId: String? = nil, features: [String]? = nil) {
+        public init(requestId: String, protocolVersion: Int, hostServiceVersion: String, herdr: HerdrServer, readOnly: Bool, homeDirectory: String? = nil, hostId: String? = nil, features: [String]? = nil, hostIdentity: HostIdentity? = nil) {
             self.requestId = requestId
             self.protocolVersion = protocolVersion
             self.hostServiceVersion = hostServiceVersion
@@ -1169,6 +1328,7 @@ extension HostServiceProtocol {
             self.homeDirectory = homeDirectory
             self.hostId = hostId
             self.features = features
+            self.hostIdentity = hostIdentity
         }
 
         private enum CodingKeys: String, CodingKey {
@@ -1180,6 +1340,7 @@ extension HostServiceProtocol {
             case homeDirectory = "home_directory"
             case hostId = "host_id"
             case features
+            case hostIdentity = "host_identity"
         }
     }
 }
@@ -1272,8 +1433,10 @@ extension HostServiceProtocol {
         /// 去掉狀態符號的終端機標題。
         public var terminalTitleStripped: String?
         public var agentSession: AgentSession?
+        /// 純終端機 Pane 的 shell 活動(0.58.0 起,raychiutw/purrdr.host#203;welcome.features 有 shell_activity 才會帶):主機服務定期以 herdr pane.process_info 查前景程序群組，shell 自己在前景是 idle，有別的指令在前景是 working。有 Agent 的 Pane、還沒查到或查不到(herdr 不回前景程序資訊)時省略。
+        public var shellActivity: ShellActivity?
 
-        public init(paneId: String, terminalId: String? = nil, workspaceId: String, tabId: String, focused: Bool, cwd: String? = nil, foregroundCwd: String? = nil, agent: String? = nil, agentStatus: AgentStatus, terminalTitle: String? = nil, terminalTitleStripped: String? = nil, agentSession: AgentSession? = nil) {
+        public init(paneId: String, terminalId: String? = nil, workspaceId: String, tabId: String, focused: Bool, cwd: String? = nil, foregroundCwd: String? = nil, agent: String? = nil, agentStatus: AgentStatus, terminalTitle: String? = nil, terminalTitleStripped: String? = nil, agentSession: AgentSession? = nil, shellActivity: ShellActivity? = nil) {
             self.paneId = paneId
             self.terminalId = terminalId
             self.workspaceId = workspaceId
@@ -1286,6 +1449,7 @@ extension HostServiceProtocol {
             self.terminalTitle = terminalTitle
             self.terminalTitleStripped = terminalTitleStripped
             self.agentSession = agentSession
+            self.shellActivity = shellActivity
         }
 
         private enum CodingKeys: String, CodingKey {
@@ -1301,6 +1465,7 @@ extension HostServiceProtocol {
             case terminalTitle = "terminal_title"
             case terminalTitleStripped = "terminal_title_stripped"
             case agentSession = "agent_session"
+            case shellActivity = "shell_activity"
         }
     }
 }
@@ -1500,6 +1665,21 @@ extension HostServiceProtocol {
         public init(from decoder: any Decoder) throws {
             let value = try decoder.singleValueContainer().decode(String.self)
             self = AgentStatus(rawValue: value) ?? .unrecognized
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 純終端機 Pane 的 shell 活動(raychiutw/purrdr.host#203):idle 是回到 shell 提示字元，working 是有指令在前景執行。
+    public enum ShellActivity: String, Codable, Sendable, CaseIterable {
+        case idle
+        case working
+        /// 不認得的值(較新版本才有)。
+        case unrecognized
+
+        public init(from decoder: any Decoder) throws {
+            let value = try decoder.singleValueContainer().decode(String.self)
+            self = ShellActivity(rawValue: value) ?? .unrecognized
         }
     }
 }
@@ -1815,6 +1995,474 @@ extension HostServiceProtocol {
 
         private enum CodingKeys: String, CodingKey {
             case streamId = "stream_id"
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 重播 Pane 終端機(0.58.0 起,raychiutw/purrdr.host#202;welcome.features 有 terminal_replay 才送):主機服務替每個開過終端機串流的 Pane 用 headless terminal model 吃 herdr 的畫面更新，保留捲出畫面的最近 10,000 行歷史(只存記憶體)。這個請求把歷史、目前畫面、游標與輸入模式重組成一段 ANSI bytes，以 64 KiB 為上限分塊(pane.terminal.replay.chunk,index 從 0 起連續)送出，最後送 pane.terminal.replay.end 當結束標記。app 把全部分塊依序餵進一個剛建立、格數等於分塊 width／height 的 terminal 即還原。target 要與開終端機串流時的 target 完全相同(pane id 與 terminal id 是各自的 model);沒有這個 target 的 model(從沒開過、或 herdr 已回報該終端機結束而釋放)回 invalid_message。唯讀，唯讀裝置也可用;不經 herdr，只讀主機記憶體。
+    public struct PaneTerminalReplay: Codable, Sendable, Equatable {
+        public var requestId: String
+        /// 開終端機串流時的 target(pane id 或 terminal id)。
+        public var target: String
+
+        public init(requestId: String, target: String) {
+            self.requestId = requestId
+            self.target = target
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+            case target
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 重播內容的一個分塊(0.58.0 起,#202):bytes 解碼後最多 64 KiB，所有分塊依 index 串起來才是完整的 ANSI 內容(分塊可能切在跳脫序列或多位元組字元中間，不能單獨解析)。以 pane.terminal.replay.end 結束。
+    public struct PaneTerminalReplayChunk: Codable, Sendable, Equatable {
+        /// 重播請求的 request_id。
+        public var requestId: String
+        /// 從 0 起連續。
+        public var index: Int
+        /// model 的欄數;餵 bytes 的 terminal 要先設成這個格數。
+        public var width: Int
+        /// model 的列數。
+        public var height: Int
+        /// ANSI bytes 的標準 base64。內容是捲出畫面的歷史行，接著畫面各列(每列結尾換行，最後一列除外)，再接輸入模式與游標位置;歷史與畫面都帶 SGR 顏色與樣式。
+        public var bytes: String
+
+        public init(requestId: String, index: Int, width: Int, height: Int, bytes: String) {
+            self.requestId = requestId
+            self.index = index
+            self.width = width
+            self.height = height
+            self.bytes = bytes
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+            case index
+            case width
+            case height
+            case bytes
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 重播結束標記(0.58.0 起,#202):收到它才表示分塊齊了。游標與輸入模式也在這裡以結構化欄位回報(同樣已寫進分塊的 bytes)。herdr 的畫面更新只重畫 cell，不帶程式開的滑鼠與輸入模式;所以模式欄位只反映畫面更新裡實際出現的序列，通常是預設值。
+    public struct PaneTerminalReplayEnd: Codable, Sendable, Equatable {
+        public var requestId: String
+        /// 這次送了幾個分塊(index 0 到 chunks - 1)。
+        public var chunks: Int
+        public var width: Int
+        public var height: Int
+        /// 捲出畫面、包含在重播裡的歷史行數(上限 10,000，超過時丟棄最舊的)。
+        public var historyLines: Int
+        /// 游標在畫面內的列，從 0 起。
+        public var cursorRow: Int
+        /// 游標在畫面內的欄，從 0 起。
+        public var cursorColumn: Int
+        public var cursorVisible: Bool
+        /// true 時目前是 alternate screen(重播只含它的畫面，沒有歷史)。
+        public var altScreen: Bool
+        /// none、click(1000)、drag(1002)或 motion(1003)。
+        public var mouseMode: String
+        /// default、utf8(1005)或 sgr(1006)。
+        public var mouseEncoding: String
+        /// DECCKM(?1)。
+        public var applicationCursor: Bool
+        /// DECKPAM(ESC =)。
+        public var applicationKeypad: Bool
+        /// ?2004。
+        public var bracketedPaste: Bool
+        /// ?1004。
+        public var focusReporting: Bool
+        /// ?1007。
+        public var alternateScroll: Bool
+        /// Kitty 鍵盤協定目前的旗標(0.58.0 起,raychiutw/purrdr.host#209;0 是沒開，位元意義同 Kitty 的 progressive enhancement:1 disambiguate、2 event types、4 alternate keys、8 all keys as escape、16 associated text)。非 0 時分塊的 bytes 也以 CSI > 旗標 u 還原。Pane 終端機的 herdr 畫面不帶這個序列，一律 0。
+        public var kittyKeyboardFlags: Int?
+
+        public init(requestId: String, chunks: Int, width: Int, height: Int, historyLines: Int, cursorRow: Int, cursorColumn: Int, cursorVisible: Bool, altScreen: Bool, mouseMode: String, mouseEncoding: String, applicationCursor: Bool, applicationKeypad: Bool, bracketedPaste: Bool, focusReporting: Bool, alternateScroll: Bool, kittyKeyboardFlags: Int? = nil) {
+            self.requestId = requestId
+            self.chunks = chunks
+            self.width = width
+            self.height = height
+            self.historyLines = historyLines
+            self.cursorRow = cursorRow
+            self.cursorColumn = cursorColumn
+            self.cursorVisible = cursorVisible
+            self.altScreen = altScreen
+            self.mouseMode = mouseMode
+            self.mouseEncoding = mouseEncoding
+            self.applicationCursor = applicationCursor
+            self.applicationKeypad = applicationKeypad
+            self.bracketedPaste = bracketedPaste
+            self.focusReporting = focusReporting
+            self.alternateScroll = alternateScroll
+            self.kittyKeyboardFlags = kittyKeyboardFlags
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+            case chunks
+            case width
+            case height
+            case historyLines = "history_lines"
+            case cursorRow = "cursor_row"
+            case cursorColumn = "cursor_column"
+            case cursorVisible = "cursor_visible"
+            case altScreen = "alt_screen"
+            case mouseMode = "mouse_mode"
+            case mouseEncoding = "mouse_encoding"
+            case applicationCursor = "application_cursor"
+            case applicationKeypad = "application_keypad"
+            case bracketedPaste = "bracketed_paste"
+            case focusReporting = "focus_reporting"
+            case alternateScroll = "alternate_scroll"
+            case kittyKeyboardFlags = "kitty_keyboard_flags"
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 開一個登入 Shell(0.58.0 起,raychiutw/purrdr.host#208、ADR-0010;welcome.features 有 login_shell 才送):主機服務以 PTY 執行主機使用者自己的登入 Shell(Unix 是 $SHELL -l,Windows 見 ADR-0010),由主機服務持有，app 只 attach／detach。**app 不能指定要執行的程式、參數、環境或工作目錄**(這個訊息沒有那些欄位):app 能做的只有把按鍵 bytes 送進 PTY(shell.input)。開成功後這條連線就是它的 attach 者，不必再送 shell.attach。每支裝置最多同時 3 個;只有開它的裝置看得到、操作得了。唯讀裝置被拒絕(read_only_device)。稽核只記開啟與關閉，不記任何輸入輸出內容。
+    public struct ShellOpen: Codable, Sendable, Equatable {
+        public var requestId: String
+        public var columns: Int
+        public var rows: Int
+
+        public init(requestId: String, columns: Int, rows: Int) {
+            self.requestId = requestId
+            self.columns = columns
+            self.rows = rows
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+            case columns
+            case rows
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 登入 Shell 已開啟;輸出接著以 shell.output 送出，結束時送 shell.closed。
+    public struct ShellOpenResult: Codable, Sendable, Equatable {
+        public var requestId: String
+        /// 主機服務產生的識別碼;之後 attach、輸入、關閉都用它。
+        public var shellId: String
+
+        public init(requestId: String, shellId: String) {
+            self.requestId = requestId
+            self.shellId = shellId
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+            case shellId = "shell_id"
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 接上開著的登入 Shell(重連、換 Pane 回來之後):先回 shell.attach.result,接著以 pane.terminal.replay.chunk／end(request_id 是這個請求的)重播歷史與目前畫面(同 #202 的重播機制，捲出畫面的最近 10,000 行，只存記憶體)，之後的新輸出以 shell.output 接續，中間不漏不重。不是這支裝置開的或已結束的 shell_id 回 shell_not_found。columns／rows 有給時順便調整 PTY 尺寸。
+    public struct ShellAttach: Codable, Sendable, Equatable {
+        public var requestId: String
+        public var shellId: String
+        public var columns: Int?
+        public var rows: Int?
+
+        public init(requestId: String, shellId: String, columns: Int? = nil, rows: Int? = nil) {
+            self.requestId = requestId
+            self.shellId = shellId
+            self.columns = columns
+            self.rows = rows
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+            case shellId = "shell_id"
+            case columns
+            case rows
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 已接上;重播分塊與結束標記跟在後面。
+    public struct ShellAttachResult: Codable, Sendable, Equatable {
+        public var requestId: String
+        public var shellId: String
+
+        public init(requestId: String, shellId: String) {
+            self.requestId = requestId
+            self.shellId = shellId
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+            case shellId = "shell_id"
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 放開登入 Shell:Shell 繼續在主機上跑，輸出累積在主機服務的 model，下次 shell.attach 補回。不回應;detach 之前已排進佇列的 shell.output 可能還會到，app 對已 detach 的 shell 應丟棄(重新 attach 的重播本來就含有)。沒有任何裝置 attach 且閒置 24 小時，主機服務結束它。
+    public struct ShellDetach: Codable, Sendable, Equatable {
+        public var shellId: String
+
+        public init(shellId: String) {
+            self.shellId = shellId
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case shellId = "shell_id"
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 登入 Shell 的鍵盤輸入(原樣寫進 PTY 的 bytes，不是指令字串)。不回應;稽核不記內容。這條連線沒有 attach 這個 shell 時忽略。
+    public struct ShellInput: Codable, Sendable, Equatable {
+        public var shellId: String
+        /// 輸入 bytes 的標準 base64,每則不超過 64 KiB。
+        public var bytes: String
+
+        public init(shellId: String, bytes: String) {
+            self.shellId = shellId
+            self.bytes = bytes
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case shellId = "shell_id"
+            case bytes
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 改變 PTY 格數(同時改主機服務保存的 model)。不回應。這條連線沒有 attach 這個 shell 時忽略。
+    public struct ShellResize: Codable, Sendable, Equatable {
+        public var shellId: String
+        public var columns: Int
+        public var rows: Int
+
+        public init(shellId: String, columns: Int, rows: Int) {
+            self.shellId = shellId
+            self.columns = columns
+            self.rows = rows
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case shellId = "shell_id"
+            case columns
+            case rows
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 登入 Shell 的輸出(PTY 原樣的 ANSI bytes)。
+    public struct ShellOutput: Codable, Sendable, Equatable {
+        public var shellId: String
+        /// 標準 base64。
+        public var bytes: String
+
+        public init(shellId: String, bytes: String) {
+            self.shellId = shellId
+            self.bytes = bytes
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case shellId = "shell_id"
+            case bytes
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 登入 Shell 的輸入模式變了(0.58.0 起,raychiutw/purrdr.host#209;welcome.features 有 shell_input_modes 才送):主機服務的 headless model 解析 PTY 輸出裡程式設定的模式，任何一項與上次不同時送出目前的全部模式(只有變動才送)。順序上排在造成變動的那則 shell.output 之後。attach 時的目前模式在 pane.terminal.replay.end。app 依這些模式決定方向鍵、Enter、Esc 等要送哪種 bytes(例如 application_cursor 時方向鍵送 ESC O A、kitty_keyboard_flags 非 0 時以 Kitty 鍵盤協定編碼)。只有登入 Shell 有:herdr Pane 的畫面更新不帶程式設定的模式(ADR-0025)。
+    public struct ShellInputModes: Codable, Sendable, Equatable {
+        public var shellId: String
+        /// DECCKM(?1)。
+        public var applicationCursor: Bool
+        /// DECKPAM(ESC =)。
+        public var applicationKeypad: Bool
+        /// Kitty 鍵盤協定目前的旗標(CSI > 旗標 u push、CSI < u pop、CSI = 旗標 ; 模式 u 設定);0 是沒開。主畫面與 alternate screen 各自一份，這裡是目前畫面的。
+        public var kittyKeyboardFlags: Int
+        /// ?2004。
+        public var bracketedPaste: Bool
+        /// none、click(1000)、drag(1002)或 motion(1003)。
+        public var mouseMode: String
+        /// default、utf8(1005)或 sgr(1006)。
+        public var mouseEncoding: String
+        /// ?1004。
+        public var focusReporting: Bool
+        /// ?1007(alternate screen 時滾輪送方向鍵)。
+        public var alternateScroll: Bool
+        /// 目前是 alternate screen(?1049 等);與 alternate_scroll 一起決定滾輪的行為。
+        public var altScreen: Bool
+
+        public init(shellId: String, applicationCursor: Bool, applicationKeypad: Bool, kittyKeyboardFlags: Int, bracketedPaste: Bool, mouseMode: String, mouseEncoding: String, focusReporting: Bool, alternateScroll: Bool, altScreen: Bool) {
+            self.shellId = shellId
+            self.applicationCursor = applicationCursor
+            self.applicationKeypad = applicationKeypad
+            self.kittyKeyboardFlags = kittyKeyboardFlags
+            self.bracketedPaste = bracketedPaste
+            self.mouseMode = mouseMode
+            self.mouseEncoding = mouseEncoding
+            self.focusReporting = focusReporting
+            self.alternateScroll = alternateScroll
+            self.altScreen = altScreen
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case shellId = "shell_id"
+            case applicationCursor = "application_cursor"
+            case applicationKeypad = "application_keypad"
+            case kittyKeyboardFlags = "kitty_keyboard_flags"
+            case bracketedPaste = "bracketed_paste"
+            case mouseMode = "mouse_mode"
+            case mouseEncoding = "mouse_encoding"
+            case focusReporting = "focus_reporting"
+            case alternateScroll = "alternate_scroll"
+            case altScreen = "alt_screen"
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 主機服務放開了這條連線對 shell 的 attach(Shell 仍在跑):reason 目前只有 too_slow(app 收輸出太慢，落後主機服務保留的緩衝)。app 重新 shell.attach 即以重播補回。
+    public struct ShellDetached: Codable, Sendable, Equatable {
+        public var shellId: String
+        public var reason: String
+
+        public init(shellId: String, reason: String) {
+            self.shellId = shellId
+            self.reason = reason
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case shellId = "shell_id"
+            case reason
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 登入 Shell 結束,attach 它的連線都會收到，之後這個 shell_id 不再有訊息。reason:exited(Shell 自己結束，例如使用者輸入 exit)、closed(shell.close)、idle(沒有裝置 attach 且閒置 24 小時)。主機服務重啟時全部結束，但連線也已斷，收不到這則。
+    public struct ShellClosed: Codable, Sendable, Equatable {
+        public var shellId: String
+        public var reason: String
+        /// Shell 的結束碼;被終止時沒有。
+        public var exitCode: Int?
+
+        public init(shellId: String, reason: String, exitCode: Int? = nil) {
+            self.shellId = shellId
+            self.reason = reason
+            self.exitCode = exitCode
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case shellId = "shell_id"
+            case reason
+            case exitCode = "exit_code"
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 手動關閉登入 Shell:主機服務終止它的程序並釋放。不是這支裝置開的或已結束的 shell_id 回 shell_not_found。
+    public struct ShellClose: Codable, Sendable, Equatable {
+        public var requestId: String
+        public var shellId: String
+
+        public init(requestId: String, shellId: String) {
+            self.requestId = requestId
+            self.shellId = shellId
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+            case shellId = "shell_id"
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 已要求關閉;attach 它的連線另外收到 shell.closed(與這則的先後不一定)。
+    public struct ShellCloseResult: Codable, Sendable, Equatable {
+        public var requestId: String
+
+        public init(requestId: String) {
+            self.requestId = requestId
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 列出這支裝置開的、還在跑的登入 Shell(別的裝置開的看不到)。
+    public struct ShellList: Codable, Sendable, Equatable {
+        public var requestId: String
+
+        public init(requestId: String) {
+            self.requestId = requestId
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 這支裝置的登入 Shell。
+    public struct ShellListResult: Codable, Sendable, Equatable {
+        public var requestId: String
+        public var shells: [ShellInfo]
+
+        public init(requestId: String, shells: [ShellInfo]) {
+            self.requestId = requestId
+            self.shells = shells
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+            case shells
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    public struct ShellInfo: Codable, Sendable, Equatable {
+        public var shellId: String
+        /// RFC 3339(UTC)。
+        public var openedAt: String
+        /// 目前有沒有連線 attach。
+        public var attached: Bool
+        public var columns: Int
+        public var rows: Int
+
+        public init(shellId: String, openedAt: String, attached: Bool, columns: Int, rows: Int) {
+            self.shellId = shellId
+            self.openedAt = openedAt
+            self.attached = attached
+            self.columns = columns
+            self.rows = rows
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case shellId = "shell_id"
+            case openedAt = "opened_at"
+            case attached
+            case columns
+            case rows
         }
     }
 }
@@ -2595,7 +3243,7 @@ extension HostServiceProtocol {
 }
 
 extension HostServiceProtocol {
-    /// 一批已解析的訊息與當下的狀態。reset 為 true 時 messages 取代裝置手上這段對話的全部內容(快照);為 false 時依 id 加入或取代(增量,同 id 的訊息以這一版為準)。messages 每項是訊息的 JSON 文字,格式同 protocol/claude-transcript-cases.json 的 messageFormat(工具輸出只留摘錄、已知機密樣式換成 [REDACTED])。metadata、progress 只在有值時出現;增量只在內容變了才帶(整份最新值),沒有就是沒變。Agent 沒有的欄位就缺席,不猜值。
+    /// 一批已解析的訊息與當下的狀態。reset 為 true 時 messages 取代裝置手上這段對話的全部內容(快照;Claude 的快照只含目前分支,rewind 留在檔案裡的舊分支不送);為 false 時依 id 加入或取代(增量,同 id 的訊息以這一版為準)。messages 每項是訊息的 JSON 文字,格式同 protocol/claude-transcript-cases.json 的 messageFormat(工具輸出只留摘錄、已知機密樣式換成 [REDACTED];被截斷的 toolResult 片段多帶 truncated: true 與 source,用 conversation.tool_output 分頁讀全文,0.58.0 起)。metadata、progress 只在有值時出現;增量只在內容變了才帶(整份最新值),沒有就是沒變。Agent 沒有的欄位就缺席,不猜值。
     public struct ConversationPage: Codable, Sendable, Equatable {
         public var reset: Bool
         public var messages: [String]
@@ -2691,7 +3339,7 @@ extension HostServiceProtocol {
 }
 
 extension HostServiceProtocol {
-    /// 追蹤中的對話有了新內容,或追蹤結束(ended)。主機服務主動推送,沒有 request_id。page.reset 為 true 表示游標失效(紀錄被換成新的檔案或變小),這一頁是重送的快照。app 跟不上時主機服務暫停讀檔,之後從游標接著推送,內容不缺。
+    /// 追蹤中的對話有了新內容,或追蹤結束(ended)。主機服務主動推送,沒有 request_id。page.reset 為 true 表示游標失效(紀錄被換成新的檔案或變小),或 Claude 的目前分支換了(使用者 rewind、編輯 prompt 或重新生成回覆,新行接回較早的訊息;0.58.0 起),這一頁是重送的快照,app 以它取代手上的整段對話。app 跟不上時主機服務暫停讀檔,之後從游標接著推送,內容不缺。
     public struct ConversationUpdate: Codable, Sendable, Equatable {
         public var streamId: String
         public var page: ConversationPage
@@ -2959,6 +3607,67 @@ extension HostServiceProtocol {
             case requestId = "request_id"
             case turns
             case workMinutes = "work_minutes"
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 分頁讀工具結果的全文(0.58.0 起,raychiutw/purrdr.host#200;welcome.features 有 paged_tool_output 才能用)。訊息裡被截斷的工具結果(toolResult 片段帶 truncated: true)同時帶 source(不透明的來源位置,app 不解析、不修改,原樣帶回);主機服務用它回到對話紀錄找回原文。path 是產生這則訊息的對話紀錄,必須是這條連線可讀的(同 conversation.open;conversation.subagent 回的訊息來自父紀錄,path 仍是那份父紀錄);不是回 transcript_not_allowed。source 只能指向 path 那個檔案裡的一行,不符(被竄改、不屬於這個 path、那一行已被改寫或不是工具結果)回 invalid_message,不會讀到別處的內容。全文先遮蔽機密(同 messages 的 [REDACTED] 規則)再依 UTF-8 bytes 分頁,所以機密被頁界切開也不會留下片段;offset 與 total_bytes 都是遮蔽後全文的 bytes,offset 必須是上一頁的 next_offset(或 0),落在字元中間或超過全文回 invalid_message。每頁最多 1 MiB(max_bytes 超過時夾到 1 MiB,小於 4 時夾到 4),頁界不切在字元中間。
+    public struct ConversationToolOutput: Codable, Sendable, Equatable {
+        public var requestId: String
+        public var path: String
+        /// 訊息裡 toolResult 片段的 source,原樣帶回。
+        public var source: String
+        /// 從遮蔽後全文的第幾個 byte 開始讀;沒給是 0。
+        public var offset: Int?
+        /// 這一頁最多回幾 bytes;沒給或超過 1 MiB(1048576)時是 1 MiB。
+        public var maxBytes: Int?
+
+        public init(requestId: String, path: String, source: String, offset: Int? = nil, maxBytes: Int? = nil) {
+            self.requestId = requestId
+            self.path = path
+            self.source = source
+            self.offset = offset
+            self.maxBytes = maxBytes
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+            case path
+            case source
+            case offset
+            case maxBytes = "max_bytes"
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 一頁工具結果全文(已遮蔽機密)。next_offset 沒有表示讀完了;app 把它當下一次的 offset 接著讀。
+    public struct ConversationToolOutputResult: Codable, Sendable, Equatable {
+        public var requestId: String
+        /// 這一頁的文字(UTF-8 不超過 1 MiB)。
+        public var text: String
+        /// 這一頁從遮蔽後全文的第幾個 byte 開始(同請求的 offset)。
+        public var offset: Int
+        /// 下一頁的起點;沒有表示已讀完。
+        public var nextOffset: Int?
+        /// 遮蔽後全文的 bytes。
+        public var totalBytes: Int
+
+        public init(requestId: String, text: String, offset: Int, nextOffset: Int? = nil, totalBytes: Int) {
+            self.requestId = requestId
+            self.text = text
+            self.offset = offset
+            self.nextOffset = nextOffset
+            self.totalBytes = totalBytes
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+            case text
+            case offset
+            case nextOffset = "next_offset"
+            case totalBytes = "total_bytes"
         }
     }
 }
@@ -4508,17 +5217,21 @@ extension HostServiceProtocol {
         public var key: String
         /// 這支裝置靜音的聊天(Agent 的 session 值)。
         public var muted: [String]?
+        /// 0.58.0 起(選用,raychiutw/purrdr.host#215;welcome.features 有 push_preview 才用):這支裝置開了「帶內容」——「完成」「需要你」的推播多帶 Agent 最後一則回覆的開頭(約 60 字、單行、去 Markdown、過機密偵測;疑似機密就不帶)。對話內容會經過 Purrdr 後台與 Apple 推播伺服器，所以預設關;沒給等同 false。寫成配對檔的 preview=1 一行。
+        public var includePreview: Bool?
 
-        public init(endpoint: String, key: String, muted: [String]? = nil) {
+        public init(endpoint: String, key: String, muted: [String]? = nil, includePreview: Bool? = nil) {
             self.endpoint = endpoint
             self.key = key
             self.muted = muted
+            self.includePreview = includePreview
         }
 
         private enum CodingKeys: String, CodingKey {
             case endpoint
             case key
             case muted
+            case includePreview = "include_preview"
         }
     }
 }
@@ -4535,13 +5248,19 @@ extension HostServiceProtocol {
         public var otherDevices: Int
         /// 0.12.0 起(選用;舊版主機服務沒有):主機服務會直接送 blocked／done 推播(Agent 觀察者執行中，且沒有裝會重複送的舊版外掛 purrdr.push 0.1.0)。true 時 push.install 不安裝外掛。沒有這個欄位等同 false。
         public var directPush: Bool?
+        /// 0.58.0 起(選用,raychiutw/purrdr.host#214;welcome.features 有 push_status_key_hash 才會帶):這支裝置在這台主機的推播配對密鑰的雜湊 —— 密鑰(64 位小寫 hex)解碼成 32 bytes 後的 SHA-256，小寫 hex(64 字元)，與後台 push_pairings.key_hash 同算法。app 重裝後不記得舊密鑰，可用它先向後台撤銷舊配對。只有雜湊，不含密鑰、檔案路徑或其他配對內容;沒有配對、或配對檔讀不出合格的密鑰時省略。
+        public var keyHash: String?
+        /// 0.58.0 起(選用,raychiutw/purrdr.host#215;welcome.features 有 push_preview 才用):這支裝置有沒有開「帶內容」(見 PushPairing.include_preview);沒有配對時省略。
+        public var includePreview: Bool?
 
-        public init(requestId: String, pluginInstalled: Bool, paired: Bool, otherDevices: Int, directPush: Bool? = nil) {
+        public init(requestId: String, pluginInstalled: Bool, paired: Bool, otherDevices: Int, directPush: Bool? = nil, keyHash: String? = nil, includePreview: Bool? = nil) {
             self.requestId = requestId
             self.pluginInstalled = pluginInstalled
             self.paired = paired
             self.otherDevices = otherDevices
             self.directPush = directPush
+            self.keyHash = keyHash
+            self.includePreview = includePreview
         }
 
         private enum CodingKeys: String, CodingKey {
@@ -4550,6 +5269,8 @@ extension HostServiceProtocol {
             case paired
             case otherDevices = "other_devices"
             case directPush = "direct_push"
+            case keyHash = "key_hash"
+            case includePreview = "include_preview"
         }
     }
 }
@@ -4618,17 +5339,21 @@ extension HostServiceProtocol {
         public var deviceId: String
         /// 靜音的聊天(Agent 的 session 值),整份取代;空陣列表示取消全部靜音。
         public var muted: [String]
+        /// 0.58.0 起(選用,raychiutw/purrdr.host#215;welcome.features 有 push_preview 才用):同步「帶內容」開關(見 PushPairing.include_preview)。沒給(舊 app)就保留配對檔原本的設定，不會被靜音同步關掉或打開。
+        public var includePreview: Bool?
 
-        public init(requestId: String, deviceId: String, muted: [String]) {
+        public init(requestId: String, deviceId: String, muted: [String], includePreview: Bool? = nil) {
             self.requestId = requestId
             self.deviceId = deviceId
             self.muted = muted
+            self.includePreview = includePreview
         }
 
         private enum CodingKeys: String, CodingKey {
             case requestId = "request_id"
             case deviceId = "device_id"
             case muted
+            case includePreview = "include_preview"
         }
     }
 }
@@ -6497,12 +7222,15 @@ extension HostServiceProtocol {
         public var decision: PermissionDecision
         /// decision 是 claude_option 時必填。
         public var optionIndex: Int?
+        /// 拒絕理由(0.58.0 起,raychiutw/purrdr.host#199;welcome.features 有 deny_reason 才送):decision 是 deny 時，主機服務把它當 Agent 收到的拒絕訊息(Claude 的 hook decision.message);沒帶或只有空白就用預設文字。其他 decision 忽略。選填，舊 app 不送。
+        public var message: String?
 
-        public init(requestId: String, agentRequestId: String, decision: PermissionDecision, optionIndex: Int? = nil) {
+        public init(requestId: String, agentRequestId: String, decision: PermissionDecision, optionIndex: Int? = nil, message: String? = nil) {
             self.requestId = requestId
             self.agentRequestId = agentRequestId
             self.decision = decision
             self.optionIndex = optionIndex
+            self.message = message
         }
 
         private enum CodingKeys: String, CodingKey {
@@ -6510,6 +7238,7 @@ extension HostServiceProtocol {
             case agentRequestId = "agent_request_id"
             case decision
             case optionIndex = "option_index"
+            case message
         }
     }
 }
@@ -7455,15 +8184,19 @@ extension HostServiceProtocol {
         public var pairingCode: String
         /// 顯示在主機裝置列表的名稱。
         public var deviceName: String
+        /// 0.58.0 起(#205)的選填:true 表示這個 app 認得待核准流程(會輪詢 GET /v1/pair/status 並顯示驗證碼)。有帶 true 且主機上已有已核准的裝置時，換到的裝置權杖先是待核准(回應帶 approval);沒帶(0.56.x 以前的 app)或 false 走原本的流程:權杖立刻可用，主機服務在稽核紀錄記下略過核准。舊版主機服務忽略這個欄位，回應沒有 approval，等於已核准。
+        public var deviceApproval: Bool?
 
-        public init(pairingCode: String, deviceName: String) {
+        public init(pairingCode: String, deviceName: String, deviceApproval: Bool? = nil) {
             self.pairingCode = pairingCode
             self.deviceName = deviceName
+            self.deviceApproval = deviceApproval
         }
 
         private enum CodingKeys: String, CodingKey {
             case pairingCode = "pairing_code"
             case deviceName = "device_name"
+            case deviceApproval = "device_approval"
         }
     }
 }
@@ -7475,17 +8208,215 @@ extension HostServiceProtocol {
         public var deviceToken: String
         /// 唯讀裝置的寫入類操作會被拒絕(read_only_device)。
         public var readOnly: Bool
+        /// 0.58.0 起(#205)的選填:只在 PairRequest.device_approval 為 true 時回。沒有這個欄位(舊版主機服務或原本的流程)代表權杖立刻可用。
+        public var approval: PairApproval?
 
-        public init(deviceId: String, deviceToken: String, readOnly: Bool) {
+        public init(deviceId: String, deviceToken: String, readOnly: Bool, approval: PairApproval? = nil) {
             self.deviceId = deviceId
             self.deviceToken = deviceToken
             self.readOnly = readOnly
+            self.approval = approval
         }
 
         private enum CodingKeys: String, CodingKey {
             case deviceId = "device_id"
             case deviceToken = "device_token"
             case readOnly = "read_only"
+            case approval
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 這把裝置權杖的核准狀態(0.58.0 起,#205):PairResponse.approval,也是 GET /v1/pair/status(`Authorization: Bearer <裝置權杖>`)的回應本文。待核准(pending)的權杖只能呼叫 GET /v1/pair/status，其他請求(含 WSS、POST /v1/revoke)一律被拒;主機上沒有已核准裝置時(第一台裝置)直接是 approved。pending 超過 10 分鐘自動作廢(expired);denied／expired 的權杖立即失效，之後用它查狀態仍回 denied／expired(保留 24 小時)，其他請求回 device_token_revoked。權杖不認得或已撤銷的回 401。這是未驗證入口，主機服務依來源位址與全域限流:超過回 429(帶 Retry-After 秒數，本文是 ErrorMessage)，app 稍後再輪詢即可。
+    public struct PairApproval: Codable, Sendable, Equatable {
+        public var status: DeviceApprovalStatus
+        /// 只在 pending 時有:6 位數驗證碼，待核准的裝置顯示在畫面上。主機服務不把它送給核准裝置(device_approval.opened 與 device_approvals.subscribe.result 都沒有);使用者必須在核准裝置上輸入這一組，由 device_approval.answer 帶回主機核對。
+        public var verificationCode: String?
+        /// 只在 pending 時有:作廢時間(RFC 3339 UTC,到秒)。
+        public var expiresAt: String?
+
+        public init(status: DeviceApprovalStatus, verificationCode: String? = nil, expiresAt: String? = nil) {
+            self.status = status
+            self.verificationCode = verificationCode
+            self.expiresAt = expiresAt
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case status
+            case verificationCode = "verification_code"
+            case expiresAt = "expires_at"
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 新裝置的核准狀態。device_approval.closed 與 device_approval.answer.result 只會是 approved、denied、expired。
+    public enum DeviceApprovalStatus: String, Codable, Sendable, CaseIterable {
+        case pending
+        case approved
+        case denied
+        case expired
+        /// 不認得的值(較新版本才有)。
+        case unrecognized
+
+        public init(from decoder: any Decoder) throws {
+            let value = try decoder.singleValueContainer().decode(String.self)
+            self = DeviceApprovalStatus(rawValue: value) ?? .unrecognized
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 一筆等核准的新裝置(0.58.0 起,#205)。不含驗證碼:驗證碼只顯示在待核准的新裝置畫面上，不送給核准裝置(不送，才擋得住使用者誤核准冒名裝置——核准的人必須看著新裝置、把畫面上的 6 位數輸入核准裝置)。
+    public struct DeviceApprovalRequest: Codable, Sendable, Equatable {
+        /// 這筆核准的識別碼(不是裝置權杖，不能拿來登入)。
+        public var approvalId: String
+        /// 待核准的裝置自己宣稱的名稱，主機服務只去掉控制字元與限制長度，不可信，只能當提示。
+        public var deviceName: String
+        /// 核准後這支裝置是否唯讀(由配對碼決定)。
+        public var readOnly: Bool
+        public var requestedAt: String
+        public var expiresAt: String
+
+        public init(approvalId: String, deviceName: String, readOnly: Bool, requestedAt: String, expiresAt: String) {
+            self.approvalId = approvalId
+            self.deviceName = deviceName
+            self.readOnly = readOnly
+            self.requestedAt = requestedAt
+            self.expiresAt = expiresAt
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case approvalId = "approval_id"
+            case deviceName = "device_name"
+            case readOnly = "read_only"
+            case requestedAt = "requested_at"
+            case expiresAt = "expires_at"
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 訂閱新裝置待核准(0.58.0 起,#205;welcome.features 有 device_approval 才送)。只有已核准且非唯讀的裝置能訂閱，唯讀裝置回 read_only_device。結果帶目前在等的請求，之後有新的待核准裝置時推 device_approval.opened,結束(核准、拒絕、作廢)時推 device_approval.closed。連線不在線時，主機服務改以推播通知這支裝置(需已以 push.install 配對)。stream_id 在這條連線上不能重複。
+    public struct DeviceApprovalsSubscribe: Codable, Sendable, Equatable {
+        public var requestId: String
+        public var streamId: String
+
+        public init(requestId: String, streamId: String) {
+            self.requestId = requestId
+            self.streamId = streamId
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+            case streamId = "stream_id"
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 已訂閱,pending 是目前在等的請求(已作廢的不含)。
+    public struct DeviceApprovalsSubscribeResult: Codable, Sendable, Equatable {
+        public var requestId: String
+        public var streamId: String
+        public var pending: [DeviceApprovalRequest]
+
+        public init(requestId: String, streamId: String, pending: [DeviceApprovalRequest]) {
+            self.requestId = requestId
+            self.streamId = streamId
+            self.pending = pending
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+            case streamId = "stream_id"
+            case pending
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 有新裝置等核准(推送;重送時 app 以 approval_id 去重)。
+    public struct DeviceApprovalOpened: Codable, Sendable, Equatable {
+        public var streamId: String
+        public var approval: DeviceApprovalRequest
+
+        public init(streamId: String, approval: DeviceApprovalRequest) {
+            self.streamId = streamId
+            self.approval = approval
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case streamId = "stream_id"
+            case approval
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 一筆核准結束(推送):被這支或別支裝置核准／拒絕，或 10 分鐘作廢。app 收到就收掉那筆。
+    public struct DeviceApprovalClosed: Codable, Sendable, Equatable {
+        public var streamId: String
+        public var approvalId: String
+        public var outcome: DeviceApprovalStatus
+
+        public init(streamId: String, approvalId: String, outcome: DeviceApprovalStatus) {
+            self.streamId = streamId
+            self.approvalId = approvalId
+            self.outcome = outcome
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case streamId = "stream_id"
+            case approvalId = "approval_id"
+            case outcome
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 核准或拒絕一筆待核准的新裝置(0.58.0 起,#205)。寫入類:唯讀裝置回 read_only_device(也記稽核 write)。核准(approve 為 true)必須帶 verification_code:使用者在核准裝置上輸入的、新裝置畫面顯示的 6 位數(主機服務不把驗證碼送給核准裝置)，主機以定時比對核對，不符回 device_approval_code_mismatch、不核准、請求仍在等;同一筆累計猜錯 5 次，這筆作廢(視同被拒絕:推 device_approval.closed outcome denied、新裝置查到 denied、記稽核 code_attempts_exceeded)，之後再答回 device_approval_closed;拒絕不需要驗證碼。approval_id 不認得、已結束或已作廢回 device_approval_closed。核准／拒絕立即生效，並記稽核紀錄 device_approval(誰核准的、結果)。
+    public struct DeviceApprovalAnswer: Codable, Sendable, Equatable {
+        public var requestId: String
+        public var approvalId: String
+        public var approve: Bool
+        /// approve 為 true 時必帶:使用者在核准裝置上輸入的、新裝置畫面顯示的 6 位數。
+        public var verificationCode: String?
+
+        public init(requestId: String, approvalId: String, approve: Bool, verificationCode: String? = nil) {
+            self.requestId = requestId
+            self.approvalId = approvalId
+            self.approve = approve
+            self.verificationCode = verificationCode
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+            case approvalId = "approval_id"
+            case approve
+            case verificationCode = "verification_code"
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 已處理。outcome 是 approved 或 denied。
+    public struct DeviceApprovalAnswerResult: Codable, Sendable, Equatable {
+        public var requestId: String
+        public var approvalId: String
+        public var outcome: DeviceApprovalStatus
+
+        public init(requestId: String, approvalId: String, outcome: DeviceApprovalStatus) {
+            self.requestId = requestId
+            self.approvalId = approvalId
+            self.outcome = outcome
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+            case approvalId = "approval_id"
+            case outcome
         }
     }
 }
@@ -7541,7 +8472,7 @@ extension HostServiceProtocol {
 }
 
 extension HostServiceProtocol {
-    /// 錯誤種類。WSS 收到 device_token_invalid／device_token_revoked 後，主機服務以 close code 4401 關閉連線;HTTPS 請求回 401。transcript_not_allowed:session 不是 herdr 目前回報的，或路徑不是這條連線定位過的(或其 session 資料夾 subagents/ 底下的 .jsonl);transcript_unsupported:這種 agent 的對話紀錄主機服務還讀不了;file_changed:file.read 時檔案已不是要求的版本;push_plugin_failed:herdr plugin list／install／uninstall 失敗(message 是 herdr 的輸出);push_not_paired:push.update_muted／push.test 時這支裝置在這台主機沒有推播配對(push.test 另含後台回 404／410);codex_not_found:usage.codex 找不到 codex 執行檔;codex_not_signed_in:Codex 沒以 ChatGPT 登入(或用 API key);codex_failed:codex app-server 回報失敗、沒有回應或回應看不懂(message 是原因);claude_not_found:claude_usage.install 時 Claude Code 的設定資料夾(~/.claude)不存在;claude_settings_not_json:Claude 的 settings.json 不是合法的 JSON 物件，沒有改動檔案(0.12.0 起);claude_cli_not_found:usage.claude 找不到 claude 執行檔;claude_not_signed_in:Claude Code 沒以 claude.ai 方案登入(API key、第三方供應商時方案用量不適用);claude_usage_failed:claude 的 get_usage 失敗、沒有回應或回應看不懂(message 是原因);antigravity_not_found:antigravity_usage.install 時 Antigravity 的設定資料夾(~/.gemini/antigravity-cli)不存在(0.56.0 起);antigravity_settings_not_json:Antigravity 的 settings.json 不是合法的 JSON 物件，沒有改動檔案(0.56.0 起);antigravity_unsupported:舊版保留的碼，0.56.0 起 Windows 也能安裝 Antigravity 的 status line 包裝，不會再回;host_write_failed:claude_usage.*／antigravity_usage.* 的檔案無法安全修改(安裝紀錄壞了、設定檔不是一般檔案或讀不到、讀取之後被改過;message 是原因);push_send_failed:push.test 連不上後台或後台回其他狀態碼(message 是後台的錯誤碼，例如 subscription_required、rate_limited、apns_failed;沒有錯誤碼時是 http <狀態碼> 或連線錯誤);device_unknown:devices.revoke 的 device_id 不是這台主機配對過的裝置;upload_too_large:上傳的總大小或分塊超過 x-maximum-file-size／x-maximum-file-chunk;host_service_not_installed:主機服務不是安裝好的那份，不能從 app 管理;update_in_progress:已有另一個更新在進行;update_failed:取不到最新版本、改不了設定或啟動不了更新程序(message 是原因);pane_changed:送出前比對 expected_session／expected_screen 不符，沒有送出;cwd_not_allowed:git.status／git.diff 的 cwd 不是 herdr 目前回報的 Agent 工作目錄;not_git_repository:cwd 不在 git repo 的工作目錄裡;queue_full:這個 pane 的 Send When Done 佇列已有 20 則;queue_item_unknown:queue.remove／queue.reorder 的 item_id 不在佇列裡;request_interrupted:帶 idempotency_key 的請求在主機服務重啟前沒做完，結果不明，app 先看畫面再決定要不要用新的識別碼重送(0.56.0 起);agent_argument_not_allowed:agent.start 的 args 有清單外的旗標或不合格的值(見 x-agent-start-arguments-description;message 只指出第幾個參數);bypass_permissions_disabled:主機關閉了 Claude 的略過權限(purrdr bypass-permissions deny),要求 bypassPermissions 時不啟動;transcript_too_large:transcript.window 沒給 max_bytes 時，往前讀到 16 MiB 仍湊不滿 lines 行(超大對話檔，#108;改給 max_bytes 取得上限內的部分，或減少 lines);agent_request_unknown:permission.answer 的 agent_request_id 不認得、已結束或是舊的(0.56.0 起);agent_request_terminal_only:題目只能在終端機回答(question.terminal_only 為 true)，裝置送 question.answer／permission.answer 時回它，請求仍在等(0.56.0 起);codex_launcher_exists:codex_launcher.install 時 ~/.local/bin/codex 已是使用者自己的檔案(Windows:profile 裡已有標記區塊但不是 Purrdr 寫的)，沒有覆蓋(0.56.0 起);codex_launcher_unsupported:這個平台還不能安裝 Codex 啟動器(0.56.0 起，保留給還不支援的平台;macOS、Linux、Windows 目前都支援，不會回這個碼);you_should_know_invalid_store:You Should Know 的 store 不是 JSON 物件，沒有改動檔案;you_should_know_conflict:you_should_know.add_known／remove_known 的 expected_version 不是目前的版本，或寫入前 store 被 plugin 改過，沒有寫入，app 重讀、重套再送一次即可(可重試);you_should_know_not_found:you_should_know.add_known／remove_known／knew_it 時找不到 store;you_should_know_note_changed:you_should_know.knew_it 時該 session 的註記已不是 app 畫面上那則(plugin 換了新的或已處理)，沒有寫入，app 重讀即可(不必重送);agent_integration_herdr_not_found:agent_integration.*(0.56.0 起，#169)時找不到 herdr 執行檔;agent_integration_herdr_too_old:herdr 沒有 integration 指令(版本太舊);agent_integration_agent_not_found:agent_integration.install 時該 Agent 的設定資料夾不存在;agent_integration_unsupported:這版 herdr 沒有這個 Agent 的整合;agent_integration_permission_denied:herdr 寫整合檔時權限不足;agent_integration_failed:其他 herdr integration 失敗(message 是輸出的安全摘要:去掉控制字元、家目錄換成 ~、最多 400 字元);其他 transcript_* 對應行為規格 §4.7 的缺席、不可讀、有歧義、已壓縮。hello.app_version 比 0.56.0 舊或沒給的連線只收 0.55.x 認得的碼:claude_cli_not_found 送 claude_not_found;agent_argument_not_allowed、bypass_permissions_disabled 送 invalid_message;claude_not_signed_in、claude_usage_failed、antigravity_*、codex_launcher_*、request_interrupted、agent_request_unknown、you_should_know_*、agent_integration_* 送 internal_error(message 不變);agent_request_terminal_only 送 invalid_message(message 不變)。
+    /// 錯誤種類。WSS 收到 device_token_invalid／device_token_revoked 後，主機服務以 close code 4401 關閉連線;HTTPS 請求回 401。transcript_not_allowed:session 不是 herdr 目前回報的，或路徑不是這條連線定位過的(或其 session 資料夾 subagents/ 底下的 .jsonl);transcript_unsupported:這種 agent 的對話紀錄主機服務還讀不了;file_changed:file.read 時檔案已不是要求的版本;push_plugin_failed:herdr plugin list／install／uninstall 失敗(message 是 herdr 的輸出);push_not_paired:push.update_muted／push.test 時這支裝置在這台主機沒有推播配對(push.test 另含後台回 404／410);codex_not_found:usage.codex 找不到 codex 執行檔;codex_not_signed_in:Codex 沒以 ChatGPT 登入(或用 API key);codex_failed:codex app-server 回報失敗、沒有回應或回應看不懂(message 是原因);claude_not_found:claude_usage.install 時 Claude Code 的設定資料夾(~/.claude)不存在;claude_settings_not_json:Claude 的 settings.json 不是合法的 JSON 物件，沒有改動檔案(0.12.0 起);claude_cli_not_found:usage.claude 找不到 claude 執行檔;claude_not_signed_in:Claude Code 沒以 claude.ai 方案登入(API key、第三方供應商時方案用量不適用);claude_usage_failed:claude 的 get_usage 失敗、沒有回應或回應看不懂(message 是原因);antigravity_not_found:antigravity_usage.install 時 Antigravity 的設定資料夾(~/.gemini/antigravity-cli)不存在(0.56.0 起);antigravity_settings_not_json:Antigravity 的 settings.json 不是合法的 JSON 物件，沒有改動檔案(0.56.0 起);antigravity_unsupported:舊版保留的碼，0.56.0 起 Windows 也能安裝 Antigravity 的 status line 包裝，不會再回;host_write_failed:claude_usage.*／antigravity_usage.* 的檔案無法安全修改(安裝紀錄壞了、設定檔不是一般檔案或讀不到、讀取之後被改過;message 是原因);push_send_failed:push.test 連不上後台或後台回其他狀態碼(message 是後台的錯誤碼，例如 subscription_required、rate_limited、apns_failed;沒有錯誤碼時是 http <狀態碼> 或連線錯誤);device_unknown:devices.revoke 的 device_id 不是這台主機配對過的裝置;upload_too_large:上傳的總大小或分塊超過 x-maximum-file-size／x-maximum-file-chunk;host_service_not_installed:主機服務不是安裝好的那份，不能從 app 管理;update_in_progress:已有另一個更新在進行;update_failed:取不到最新版本、改不了設定或啟動不了更新程序(message 是原因);pane_changed:送出前比對 expected_session／expected_screen 不符，沒有送出;cwd_not_allowed:git.status／git.diff 的 cwd 不是 herdr 目前回報的 Agent 工作目錄;not_git_repository:cwd 不在 git repo 的工作目錄裡;queue_full:這個 pane 的 Send When Done 佇列已有 20 則;queue_item_unknown:queue.remove／queue.reorder 的 item_id 不在佇列裡;request_interrupted:帶 idempotency_key 的請求在主機服務重啟前沒做完，結果不明，app 先看畫面再決定要不要用新的識別碼重送(0.56.0 起);agent_argument_not_allowed:agent.start 的 args 有清單外的旗標或不合格的值(見 x-agent-start-arguments-description;message 只指出第幾個參數);bypass_permissions_disabled:主機關閉了 Claude 的略過權限(purrdr bypass-permissions deny),要求 bypassPermissions 時不啟動;transcript_too_large:transcript.window 沒給 max_bytes 時，往前讀到 16 MiB 仍湊不滿 lines 行(超大對話檔，#108;改給 max_bytes 取得上限內的部分，或減少 lines);agent_request_unknown:permission.answer 的 agent_request_id 不認得、已結束或是舊的(0.56.0 起);agent_request_terminal_only:題目只能在終端機回答(question.terminal_only 為 true)，裝置送 question.answer／permission.answer 時回它，請求仍在等(0.56.0 起);codex_launcher_exists:codex_launcher.install 時 ~/.local/bin/codex 已是使用者自己的檔案(Windows:profile 裡已有標記區塊但不是 Purrdr 寫的)，沒有覆蓋(0.56.0 起);codex_launcher_unsupported:這個平台還不能安裝 Codex 啟動器(0.56.0 起，保留給還不支援的平台;macOS、Linux、Windows 目前都支援，不會回這個碼);you_should_know_invalid_store:You Should Know 的 store 不是 JSON 物件，沒有改動檔案;you_should_know_conflict:you_should_know.add_known／remove_known 的 expected_version 不是目前的版本，或寫入前 store 被 plugin 改過，沒有寫入，app 重讀、重套再送一次即可(可重試);you_should_know_not_found:you_should_know.add_known／remove_known／knew_it 時找不到 store;you_should_know_note_changed:you_should_know.knew_it 時該 session 的註記已不是 app 畫面上那則(plugin 換了新的或已處理)，沒有寫入，app 重讀即可(不必重送);agent_integration_herdr_not_found:agent_integration.*(0.56.0 起，#169)時找不到 herdr 執行檔;agent_integration_herdr_too_old:herdr 沒有 integration 指令(版本太舊);agent_integration_agent_not_found:agent_integration.install 時該 Agent 的設定資料夾不存在;agent_integration_unsupported:這版 herdr 沒有這個 Agent 的整合;agent_integration_permission_denied:herdr 寫整合檔時權限不足;agent_integration_failed:其他 herdr integration 失敗(message 是輸出的安全摘要:去掉控制字元、家目錄換成 ~、最多 400 字元);shell_limit_reached:shell.open 時這支裝置已有 3 個登入 Shell(0.58.0 起，#208);shell_not_found:shell.attach／shell.close 的 shell_id 不存在、已結束或不是這支裝置開的(刻意不區分，不讓別的裝置探測)；device_pending_approval:這把裝置權杖還在等已核准的裝置核准(0.58.0 起，#205;只有帶 device_approval 配對的 app 會拿到待核准的權杖，WSS 以 4401 關閉，只能用 GET /v1/pair/status 查狀態);device_approval_closed:device_approval.answer 的 approval_id 不認得、已核准／拒絕／作廢(刻意不區分);device_approval_code_mismatch:device_approval.answer 核准時帶的 verification_code 與這筆待核准的不符，沒有核准，仍在等；其他 transcript_* 對應行為規格 §4.7 的缺席、不可讀、有歧義、已壓縮。hello.app_version 比 0.56.0 舊或沒給的連線只收 0.55.x 認得的碼:claude_cli_not_found 送 claude_not_found;agent_argument_not_allowed、bypass_permissions_disabled 送 invalid_message;claude_not_signed_in、claude_usage_failed、antigravity_*、codex_launcher_*、request_interrupted、agent_request_unknown、you_should_know_*、agent_integration_* 送 internal_error(message 不變);agent_request_terminal_only 送 invalid_message(message 不變);shell_limit_reached、shell_not_found 送 invalid_message(message 不變);device_pending_approval 送 device_token_invalid;device_approval_closed、device_approval_code_mismatch 送 invalid_message(message 不變)。
     public enum ErrorCode: String, Codable, Sendable, CaseIterable {
         case invalidMessage = "invalid_message"
         case handshakeRequired = "handshake_required"
@@ -7592,6 +8523,11 @@ extension HostServiceProtocol {
         case queueItemUnknown = "queue_item_unknown"
         case agentArgumentNotAllowed = "agent_argument_not_allowed"
         case bypassPermissionsDisabled = "bypass_permissions_disabled"
+        case shellLimitReached = "shell_limit_reached"
+        case shellNotFound = "shell_not_found"
+        case devicePendingApproval = "device_pending_approval"
+        case deviceApprovalClosed = "device_approval_closed"
+        case deviceApprovalCodeMismatch = "device_approval_code_mismatch"
         case requestInterrupted = "request_interrupted"
         case agentRequestUnknown = "agent_request_unknown"
         case agentRequestTerminalOnly = "agent_request_terminal_only"
