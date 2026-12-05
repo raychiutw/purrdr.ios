@@ -203,6 +203,8 @@ public actor DemoHost: HostChannel {
         var pushPluginInstalled = false
         /// 已配對的裝置 id → 靜音清單。
         var pushPairings: [String: [String]] = [:]
+        /// 開了「通知帶內容」的裝置(#961;`push.install` 的 `include_preview`、`push.update_muted`)。
+        var pushPreviews: Set<String> = []
     }
 
     private(set) var protocolState = ProtocolState()

@@ -2,7 +2,7 @@ import PurrdrNotificationContent
 import UserNotifications
 
 /// Notification Service Extension(#431):推播到達手機後,依 payload 根層的 `pairing` 查 App Group 裡的
-/// 「配對雜湊 → 主機名稱」對應表,把主機名稱填進副標題。查不到或來不及就原樣送出(薄殼,規則在 `PushNotificationEnrichment`)。
+/// 「配對雜湊 → 主機名稱」對應表,把主機名稱填進副標題;後台帶了預覽(`aps.alert.body`,#961)就把內文換成它。查不到或來不及就原樣送出(薄殼,規則在 `PushNotificationEnrichment`)。
 final class NotificationService: UNNotificationServiceExtension {
     private var contentHandler: ((UNNotificationContent) -> Void)?
     private var original: UNNotificationContent?
@@ -19,6 +19,7 @@ final class NotificationService: UNNotificationServiceExtension {
             hostNames: UserDefaultsPushHostNames().load())
         mutable.title = enriched.title
         mutable.subtitle = enriched.subtitle
+        if let preview = PushNotificationEnrichment.previewBody(userInfo: request.content.userInfo) { mutable.body = preview }
         contentHandler(mutable)
     }
 

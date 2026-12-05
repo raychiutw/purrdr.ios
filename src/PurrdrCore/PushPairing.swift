@@ -53,17 +53,21 @@ public struct PushPairingKey: Sendable, Equatable, CustomStringConvertible {
 /// endpoint=https://…/v1/push
 /// key=<64 位 hex>
 /// muted=<session 值>          (每個靜音的聊天一行，可以沒有)
+/// preview=1                   (「通知帶內容」開著才有;沒有這行就是關)
 /// ```
 public struct PushPairingFile: Sendable, Equatable {
     public var endpoint: URL
     public var key: PushPairingKey
     /// 這支裝置靜音的聊天(Agent 的 session 值)。iOS 在 app 能攔截前就顯示推播，所以靜音只能在主機端生效(行為規格 F14)。
     public var muted: Set<String>
+    /// 「通知帶內容」(#961):開了才讓「完成」「需要你」的推播多帶 Agent 最後一則回覆的開頭。預設關。
+    public var includePreview: Bool
 
-    public init(endpoint: URL, key: PushPairingKey, muted: Set<String> = []) {
+    public init(endpoint: URL, key: PushPairingKey, muted: Set<String> = [], includePreview: Bool = false) {
         self.endpoint = endpoint
         self.key = key
         self.muted = muted
+        self.includePreview = includePreview
     }
 
     static let header = "purrdr-push 1"
@@ -71,7 +75,8 @@ public struct PushPairingFile: Sendable, Equatable {
     public var contents: Data {
         // session 值會被寫成一行;含換行或 `=` 以外的控制字元的值不寫(herdr 的 session 值是 id 或路徑)。
         let mutedLines = writableMuted.map { "muted=\($0)" }
-        let lines = [Self.header, "endpoint=\(endpoint.absoluteString)", "key=\(key.hex)"] + mutedLines
+        let previewLines = includePreview ? ["preview=1"] : []
+        let lines = [Self.header, "endpoint=\(endpoint.absoluteString)", "key=\(key.hex)"] + mutedLines + previewLines
         return Data((lines.joined(separator: "\n") + "\n").utf8)
     }
 
@@ -82,6 +87,7 @@ public struct PushPairingFile: Sendable, Equatable {
         var endpoint: URL?
         var key: PushPairingKey?
         var muted: Set<String> = []
+        var includePreview = false
         for line in lines.dropFirst() {
             guard let separator = line.firstIndex(of: "=") else { continue }
             let value = String(line[line.index(after: separator)...])
@@ -89,11 +95,12 @@ public struct PushPairingFile: Sendable, Equatable {
             case "endpoint": endpoint = URL(string: value)
             case "key": key = PushPairingKey(hex: value)
             case "muted": muted.insert(value)
+            case "preview": includePreview = value == "1"
             default: continue
             }
         }
         guard let endpoint, let key else { return nil }
-        self.init(endpoint: endpoint, key: key, muted: muted)
+        self.init(endpoint: endpoint, key: key, muted: muted, includePreview: includePreview)
     }
 
     /// 寫得進配對檔的靜音清單(排序;含控制字元的值不寫)。

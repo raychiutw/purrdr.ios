@@ -14,6 +14,7 @@ struct AlertUsageTests {
         "PaneTerminalView.swift": 1,  // 終端機要寫入剪貼簿的同意
         "AccountEntryViews.swift": 3,  // 加入流程的購買失敗、找不到會員、帳號結果通知(後兩者掛在 NavigationStack 外層,#623)
         "HostThemeViews.swift": 1,  // 主機主題同意
+        "HostHomeSections.swift": 1,  // 通知帶內容的同意(內容會經後台與 Apple、鎖定畫面可能被看到,#961)
         "HostUsageSection.swift": 1,  // 主機頁用量區就地開啟用量顯示的同意(#743)
         "PushDevicesSection.swift": 1,  // 重新命名(輸入文字)
         "MemberView.swift": 4,  // 訂閱結果、鎖定提示、Plus 已開啟、刪除會員、重新命名
