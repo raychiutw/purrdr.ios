@@ -4,6 +4,10 @@
 <dict>
 	<key>PurrdrAllowLocalHostService</key>
 	<string>$(PURRDR_ALLOW_LOCAL_HOST_SERVICE)</string>
+	<key>PurrdrAppEnvironment</key>
+	<string>$(PURRDR_APP_ENVIRONMENT)</string>
+	<key>PurrdrBackendURL</key>
+	<string>$(PURRDR_BACKEND_URL)</string>
 	<key>PurrdrPlusEnabled</key>
 	<string>$(PURRDR_PLUS_ENABLED)</string>
 	<key>CFBundleURLTypes</key>

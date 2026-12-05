@@ -376,6 +376,22 @@ _避免_:Push host、推播主機
 _避免_:Device token(那是 APNs 的)、推播主機
 _歸屬_:purrdr.server(依 #884 以 purrdr.server 的 GLOSSARY 為準;本條在對方收下前保留原文,收下後改成指向行)
 
+## app 環境
+
+**app 環境**(App environment):
+這個 build 是 beta 還是正式,由建置設定決定(`PURRDR_APP_ENVIRONMENT`、`PURRDR_BACKEND_URL`,ADR-0026)。同一個 bundle id、同一個 App Store Connect app。**beta** 只發 TestFlight、連 stage 後台;**正式**是上架的版本、連 production 後台,另外建置、不拿 beta 的 build 送審。APNs 兩個環境都是 production。
+_避免_:Debug／Release(那是 Xcode 的建置設定,不是環境)、測試版(太籠統)、頻道(那是主機服務的詞)
+
+**三個 repo 的環境用詞對照**(各 repo 用自己領域的詞,不統一,也不在這裡重新定義別人的詞;定義以各 repo 為準,stage 即 staging):
+
+| 領域 | repo | 詞 | 意思 |
+| --- | --- | --- | --- |
+| app | purrdr.ios | app 環境:beta／正式 | 這個 build 連哪個後台(beta 是 TestFlight、連 stage;正式是上架、連 production) |
+| 主機服務 | purrdr.host | 更新頻道:stable／beta | 主機服務自動更新追哪一種 Release(定義見 purrdr.host 的 `docs/adr/0001-update-channels.md`) |
+| 後台 | purrdr.server | 環境:stage／production | 後台 Worker 的部署環境與資料(定義見 purrdr.server 的 `docs/adr/0001-stage-environment.md`) |
+
+對應關係:beta app → stage 後台;正式 app → production 後台。主機服務的更新頻道與 app 環境是各自獨立的設定,app 只負責顯示與切換(#883)。
+
 ## 會員
 
 **會員**(Member):

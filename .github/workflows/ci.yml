@@ -152,6 +152,20 @@ jobs:
             exit 1
           fi
 
+  # app 環境(#882、ADR-0026):上架版(Release)必須是 production、後台網址不是 stage;守門腳本本身以 mutation 案例驗證。
+  app-environment:
+    name: app 環境(Release 要是正式)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: Release 是 production 且不連 stage
+        run: scripts/app-environment.sh check-release
+
+      - name: 守門腳本的測試(含 mutation)
+        run: sh scripts/tests/app-environment-test.sh
+
   # 升版本號(MARKETING_VERSION)時要同時寫版本說明:目前版本號在 CHANGELOG.md 要有對應的 "## <版本號>" 段落。
   # 發版時 GitHub Release 的「本版更新」就是取這一段(見 testflight.yml)。
   changelog:
