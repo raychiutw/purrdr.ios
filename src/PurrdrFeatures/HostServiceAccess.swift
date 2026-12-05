@@ -18,6 +18,9 @@ public struct HostServiceAccess {
     public let makeBridgeConnection: (@MainActor (HostConfiguration, any HostChannel) -> any HostConnection)?
     /// app 版本:握手(`hello.app_version`)帶給主機服務,SSH 橋接與 HTTPS 一樣;沒帶的連線只收到舊版認得的錯誤碼(#783)。
     public let appVersion: String?
+    /// 帶主機身分釘選的 HTTPS 連線(#903);`nil` 的測試替身連線忽略釘選。
+    public let makeGuardedConnection:
+        (@MainActor (HostServiceAddress, HostIdentityGuard, @escaping @Sendable () throws -> String?) -> any HostConnection)?
 
     public init(
         tokens: any DeviceTokenStore = InMemoryDeviceTokenStore(), pairing: HostServicePairing = HostServicePairing(),
@@ -26,8 +29,10 @@ public struct HostServiceAccess {
             HTTPSHostConnection(address: $0, deviceToken: $1)
         },
         makeBridgeConnection: (@MainActor (HostConfiguration, any HostChannel) -> any HostConnection)? = nil,
-        appVersion: String? = nil
+        appVersion: String? = nil,
+        makeGuardedConnection: (@MainActor (HostServiceAddress, HostIdentityGuard, @escaping @Sendable () throws -> String?) -> any HostConnection)? = nil
     ) {
+        self.makeGuardedConnection = makeGuardedConnection
         self.appVersion = appVersion
         self.tokens = tokens
         self.pairing = pairing
@@ -44,10 +49,19 @@ public struct HostServiceAccess {
 
     /// 已存的 HTTPS 主機的連線。
     @MainActor
-    func connection(for host: HostConfiguration, address: HostServiceAddress) -> any HostConnection {
+    func connection(for host: HostConfiguration, address: HostServiceAddress, identity: HostIdentityGuard? = nil) -> any HostConnection {
         let tokens = tokens
         let id = host.id
-        return makeConnection(address) { try tokens.deviceToken(for: id) }
+        return connection(address: address, identity: identity) { try tokens.deviceToken(for: id) }
+    }
+
+    /// 帶身分釘選(有的話)的連線;沒有釘選機制的替身連線照舊。
+    @MainActor
+    func connection(
+        address: HostServiceAddress, identity: HostIdentityGuard?, token: @escaping @Sendable () throws -> String?
+    ) -> any HostConnection {
+        if let identity, let makeGuardedConnection { return makeGuardedConnection(address, identity, token) }
+        return makeConnection(address, token)
     }
 }
 
@@ -123,7 +137,11 @@ extension HostServiceAccess {
             HTTPSHostConnection(
                 address: address, deviceToken: token, appVersion: appVersion,
                 diagnostics: diagnostics.map { HTTPSConnectionLog.events($0, host: address.hostName) })
-        }, appVersion: appVersion)
+        }, appVersion: appVersion, makeGuardedConnection: { address, identity, token in
+            HTTPSHostConnection(
+                address: address, deviceToken: token, appVersion: appVersion,
+                diagnostics: diagnostics.map { HTTPSConnectionLog.events($0, host: address.hostName) }, identity: identity)
+        })
     }
 
     /// UI 測試：不連網路、權杖只在記憶體。配對碼 `K7QM-2XPA` 換得權杖、`R3AD-0NLY` 換得唯讀權杖、`OLD0-CODE` 過期、其他不對;

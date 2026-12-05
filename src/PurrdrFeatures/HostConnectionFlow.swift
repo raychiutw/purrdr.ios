@@ -121,6 +121,8 @@ package final class HostConnectionFlow {
     @ObservationIgnored package let hostID: UUID
     /// 這次流程中使用者確認過的指紋，以及它屬於哪個端點。
     @ObservationIgnored package var accepted: (fingerprint: HostKeyFingerprint, endpoint: SSHEndpoint)?
+    /// HTTPS 主機:這次流程中第一次連線看到的主機身分(#903),存檔時一起寫進主機設定。
+    @ObservationIgnored package var observedIdentity: (pin: HostIdentityPin, address: HostServiceAddress)?
     @ObservationIgnored private var tested: (draft: HostConnectionDraft, operatingSystem: HostOperatingSystem?)?
     /// 這次流程中配對拿到的權杖(配對碼只能用一次，再測沿用)。
     @ObservationIgnored private var pairing: Pairing?
@@ -221,7 +223,10 @@ package final class HostConnectionFlow {
         let result: Result<HostServiceCheck, any Error>
         do {
             let testToken = try await withTestDeadline { try await self.deviceToken(address: address, pairingCode: pairingCode) }
-            let connection = hostService.makeConnection(address) { testToken.deviceToken }
+            let identity = HostIdentityGuard(pinned: identityPin(for: address)) { [weak self] pin in
+                Task { @MainActor in self?.observedIdentity = (pin, address) }
+            }
+            let connection = hostService.connection(address: address, identity: identity) { testToken.deviceToken }
             (connection as? HTTPSHostConnection)?.attachTraffic(recorder)
             let snapshot: HostSnapshot
             do {
@@ -245,6 +250,9 @@ package final class HostConnectionFlow {
             phase = .connected(check)
         case .failure(HostProbeError.herdrOutdated(let version)):
             phase = .needsUpdate(version)
+        // 主機身分與首次記下的不同:沿用 SSH 的主機身分確認畫面與指紋,不能一鍵略過(#903)。
+        case .failure(HostServiceError.hostIdentityChanged(let presented, let pinned)):
+            phase = .hostKeyChanged(presented: presented, pinned: pinned)
         case .failure(let error):
             fail(error, connection: .https)
         }
@@ -353,7 +361,16 @@ package final class HostConnectionFlow {
     private func kept(_ host: HostConfiguration) -> HostConfiguration {
         var host = host
         host.enabledAgents = existing?.enabledAgents
+        if case .https(let address) = host.connection { host.hostIdentityPin = identityPin(for: address) }
         return host
+    }
+
+    /// HTTPS 主機身分釘選:同一個位址才沿用(換位址就是另一台主機,重設,同 SSH 的 `pin(for:)`)。
+    /// 這次流程看到的優先,其次是已存主機的。
+    package func identityPin(for address: HostServiceAddress) -> HostIdentityPin? {
+        if let observedIdentity, observedIdentity.address == address { return observedIdentity.pin }
+        if let existing, !existing.needsReconfirmation, existing.hostService == address { return existing.hostIdentityPin }
+        return nil
     }
 
     /// 儲存。測試沒通過或之後改過欄位就不存;寫入失敗時留在流程並說明原因。

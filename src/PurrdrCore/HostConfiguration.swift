@@ -87,6 +87,9 @@ public struct HostConfiguration: Sendable, Hashable, Identifiable {
     public var needsReconfirmation: Bool
     /// 主機服務的主機 ID(`welcome.host_id`):用來認出同一台主機，不是憑證。舊版主機沒有。不同步。
     public var hostServiceID: String?
+    /// HTTPS 主機的身分釘選(0.58.0、#903):首次配對時記下的主機服務簽章公鑰,之後握手不符就擋下。
+    /// 只存在這支裝置的 Keychain,不同步;`nil` 是還沒記過(舊主機、主機服務不支援)。
+    public var hostIdentityPin: HostIdentityPin?
     /// 合併進來的其他連線方式(每種方式最多一個，不含 `connection`)。
     /// 目前只記錄、保留給同步與日後的備援連線:實際連線只用 `connection`(合併後沒有自動換方式),#780 的現況。
     public var alternateConnections: [Connection]
@@ -148,7 +151,7 @@ public struct HostConfiguration: Sendable, Hashable, Identifiable {
 extension HostConfiguration: Codable {
     fileprivate enum CodingKeys: String, CodingKey {
         case id, name, operatingSystem, connection, enabledAgents, needsReconfirmation
-        case hostServiceID, alternateConnections, keepSeparate
+        case hostServiceID, hostIdentityPin, alternateConnections, keepSeparate
         case endpoint, connectionMethod, authentication, herdr, hostKeyPin, hostService
     }
 
@@ -164,6 +167,8 @@ extension HostConfiguration: Codable {
         enabledAgents = try container.decodeIfPresent([String].self, forKey: .enabledAgents).map { Set($0.map(AgentID.init(herdrName:))) }
         needsReconfirmation = try container.decodeIfPresent(Bool.self, forKey: .needsReconfirmation) ?? false
         hostServiceID = try container.decodeIfPresent(String.self, forKey: .hostServiceID)
+        // 讀不懂的釘選當作沒有(不能因為一筆壞資料讓整台主機讀不出來)。
+        hostIdentityPin = try? container.decodeIfPresent(HostIdentityPin.self, forKey: .hostIdentityPin)
         keepSeparate = try container.decodeIfPresent(Bool.self, forKey: .keepSeparate) ?? false
         alternateConnections = try Self.decodeAlternates(from: container)
         if container.contains(.connection) {
@@ -203,6 +208,7 @@ extension HostConfiguration: Codable {
         try container.encodeIfPresent(enabledAgents.map { $0.map(\.canonicalName).sorted() }, forKey: .enabledAgents)
         if needsReconfirmation { try container.encode(true, forKey: .needsReconfirmation) }
         try container.encodeIfPresent(hostServiceID, forKey: .hostServiceID)
+        try container.encodeIfPresent(hostIdentityPin, forKey: .hostIdentityPin)
         if keepSeparate { try container.encode(true, forKey: .keepSeparate) }
         try encodeAlternates(into: &container)
         var nested = container.nestedContainer(keyedBy: ConnectionKeys.self, forKey: .connection)

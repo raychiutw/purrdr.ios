@@ -164,6 +164,10 @@ package enum HostErrorText {
             String(localized: "The host service sent a response Purrdr doesn’t understand. Update Purrdr and the host service.")
         case .notHostService:
             String(localized: "This address isn’t a Purrdr host service. Check the address and Port.")
+        case .hostIdentityChanged:
+            String(localized: "This host looks different from before. If you didn’t reinstall or reset it, stop and check it in Hosts. If you did, delete this host and add it again.")
+        case .hostIdentityInvalid:
+            String(localized: "This host couldn’t prove who it is, so Purrdr didn’t connect. Update the host service, then try again.")
         case .paneChanged:
             String(localized: "This chat changed on the host, so nothing was sent.")
         case .queueFull:

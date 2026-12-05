@@ -288,7 +288,8 @@ public final class HostsModel {
             makeChannel: makeChannel, credentials: credentials, hostService: hostService, pushService: pushService,
             traffic: HostTrafficWiring(meter: { [weak self] in self?.trafficMeter }), diagnostics: diagnostics,
             recordOperatingSystem: { [weak self] operatingSystem, id in self?.recordOperatingSystem(operatingSystem, for: id) },
-            consent: hostConsent, operationTimings: { [weak self] in self?.operationTimings })
+            consent: hostConsent, operationTimings: { [weak self] in self?.operationTimings },
+            recordHostIdentity: { [weak self] pin, id in self?.learnHostIdentity(pin, for: id) })
         connections = HostConnectionManager(
             environment: environment, demoChannel: demoChannel, demoFiles: demoFiles, demoConsent: demoConsent, agentList: agentList,
             pushService: pushService, diagnostics: diagnostics, demoHostService: demoHostService)
@@ -881,6 +882,14 @@ public final class HostsModel {
         hosts = (try? sortedHosts()) ?? hosts
         guard pendingMerge == nil, let kept = HostMerge.candidate(for: host, among: hosts) else { return }
         pendingMerge = PendingHostMerge(keptID: kept.id, keptName: kept.name, addedID: host.id, addedName: host.name)
+    }
+
+    /// 連線第一次看到有效的主機身分(#903):記成這台主機的釘選。已經有釘選就不動(不符的連線早在握手時被擋下,到不了這裡)。
+    public func learnHostIdentity(_ pin: HostIdentityPin, for id: UUID) {
+        guard var host = hosts.first(where: { $0.id == id }), host.hostIdentityPin == nil else { return }
+        host.hostIdentityPin = pin
+        guard (try? store.save(host)) != nil else { return }
+        hosts = (try? sortedHosts()) ?? hosts
     }
 
     /// 向還不知道主機 ID 的主機讀它(經主機服務;連不上或舊版主機沒有就略過)。

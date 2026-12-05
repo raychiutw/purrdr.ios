@@ -114,6 +114,8 @@ final class FakeHostService: Sendable {
         var hostID: String?
         /// `welcome` 回報的 `features`;`nil` 是範例的值(沒有)。
         var features: [String]?
+        /// `welcome.host_identity`(0.58.0):`nil` 是不帶,像舊版主機服務;有值就對 hello 的 `challenge` 簽章。
+        var identity: HostIdentityFixture?
         /// `workspace.create` 以 `invalid_message` 拒絕的資料夾(主機上不存在)。
         var missingFolders: Set<String> = []
         /// 結構操作(`workspace.*`、`worktree.create`、`agent.start`)以 `herdr_error` 失敗：訊息種類 → herdr 錯誤碼。
@@ -393,6 +395,9 @@ final class FakeHostService: Sendable {
             if let hostID = settings.hostID { changing["host_id"] = hostID }
             if let features = settings.features { changing["features"] = features }
             if let home = settings.homeDirectory { changing["home_directory"] = home }
+            if let identity = settings.identity {
+                changing["host_identity"] = identity.welcomeValue(challengeHex: message["challenge"] as? String)
+            }
             return [.text(Self.example("server.welcome.json", requestID: requestID, changing: changing))]
         case "agents.list":
             switch settings.agentsReply {

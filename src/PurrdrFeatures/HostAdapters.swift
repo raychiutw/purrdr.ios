@@ -124,6 +124,8 @@ struct HostAdapterEnvironment {
     var consent: any HostWriteConsentStore
     /// 新增聊天／續接的步驟與 SSH 關鍵請求的耗時(#635);建立連線時讀。
     var operationTimings: @MainActor () -> OperationTimingSink? = { nil }
+    /// HTTPS 主機第一次握手看到有效的主機身分時存回主機設定(#903)。
+    var recordHostIdentity: @MainActor (HostIdentityPin, UUID) -> Void = { _, _ in }
 }
 
 /// 刪除主機時,adapter 收尾要用的資料(祕密與權杖在刪掉前先讀出來)。
@@ -616,7 +618,12 @@ final class HTTPSHostAdapter: HostAdapter {
     func connection(for configuration: HostConfiguration) -> (any HostConnection)? {
         guard case .https(let address) = configuration.connection else { return nil }
         if let connection = connections[configuration.id] { return connection }
-        let connection = environment.hostService.connection(for: configuration, address: address)
+        let id = configuration.id
+        let record = environment.recordHostIdentity
+        let identity = HostIdentityGuard(pinned: configuration.hostIdentityPin) { pin in
+            Task { @MainActor in record(pin, id) }
+        }
+        let connection = environment.hostService.connection(for: configuration, address: address, identity: identity)
         environment.traffic.wire(connection, hostID: configuration.id)
         // 關鍵請求的耗時(#689):出口建立連線時讀,與 SSH 連線相同。
         (connection as? HTTPSHostConnection)?.attachTimings(environment.operationTimings())

@@ -16308,6 +16308,17 @@
         }
       }
     },
+    "This host couldn’t prove who it is, so Purrdr didn’t connect. Update the host service, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機無法證明自己的身分，所以 Purrdr 沒有連線。請更新主機服務，再試一次。"
+          }
+        }
+      }
+    },
     "This host didn’t finish connecting in time. Make sure it’s on, then try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16403,6 +16414,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機看起來和之前不一樣。如果你沒有重新安裝或重置它，請停下來，到「主機」檢查。"
+          }
+        }
+      }
+    },
+    "This host looks different from before. If you didn’t reinstall or reset it, stop and check it in Hosts. If you did, delete this host and add it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機看起來和之前不一樣。如果你沒有重灌或重設過它，請先停下來，到「主機」檢查。如果有，請刪除這台主機再重新加入。"
           }
         }
       }

@@ -248,6 +248,10 @@ public enum HostServiceError: Error, Equatable, Sendable {
     case queueFull
     /// 要刪除或重排的訊息已不在佇列裡(已送出或被別支裝置刪掉)。
     case queueItemUnknown
+    /// 主機身分與首次配對時記下的不同(#903):擋下連線,不能一鍵略過;指紋給使用者判斷是重灌還是被冒充。
+    case hostIdentityChanged(presented: HostKeyFingerprint, pinned: HostKeyFingerprint)
+    /// 主機的身分簽章對不起來(簽章錯、缺簽章或格式壞掉,#903):擋下連線。
+    case hostIdentityInvalid
     /// 啟動 Agent 的參數不在主機服務的允許清單(`agent_argument_not_allowed`);沒有啟動。
     case agentArgumentNotAllowed
     /// 主機關閉了 Claude 的略過權限(`bypass_permissions_disabled`);沒有啟動。只能在主機上重新開啟。

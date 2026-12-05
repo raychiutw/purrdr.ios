@@ -27,6 +27,9 @@ public actor HTTPSHostConnection: HostConnection {
     private var welcome: HostServiceProtocol.Welcome?
     private var connecting: Task<HostServiceSession, any Error>?
     private var rejection: RejectedToken?
+    /// 主機身分釘選(#903);`nil` 不比對。首次看到身分後記在 `identityPin`,之後的重連以它為準。
+    private let identity: HostIdentityGuard?
+    private var identityPin: HostIdentityPin?
     /// 連線診斷(#689):撥號、握手、結束原因與壽命。
     private let diagnostics: HTTPSConnectionDiagnostics?
     /// 耗時記錄的出口(建立後才接上也算)。
@@ -57,11 +60,12 @@ public actor HTTPSHostConnection: HostConnection {
         address: HostServiceAddress, deviceToken: @escaping @Sendable () throws -> String?,
         transport: any WebSocketConnecting = URLSessionHostServiceTransport(), appVersion: String? = nil,
         heartbeat: HostServiceHeartbeat = .standard, quickHeartbeat: HostServiceHeartbeat = .quick, sleep: @escaping Sleep = Sleeping.task,
-        traffic: TrafficRecording? = nil, diagnostics: HTTPSConnectionDiagnostics? = nil
+        traffic: TrafficRecording? = nil, diagnostics: HTTPSConnectionDiagnostics? = nil, identity: HostIdentityGuard? = nil
     ) {
         self.init(
             transport: WebSocketHostServiceTransport(address: address, connecting: transport), deviceToken: { try deviceToken() },
-            appVersion: appVersion, heartbeat: heartbeat, quickHeartbeat: quickHeartbeat, sleep: sleep, traffic: traffic, diagnostics: diagnostics)
+            appVersion: appVersion, heartbeat: heartbeat, quickHeartbeat: quickHeartbeat, sleep: sleep, traffic: traffic, diagnostics: diagnostics,
+            identity: identity)
     }
 
     /// 經任一傳輸 adapter 連主機服務(ADR-0018):HTTPS 或 SSH 橋接，上面的協定相同。
@@ -69,8 +73,10 @@ public actor HTTPSHostConnection: HostConnection {
     public init(
         transport: any HostServiceTransport, deviceToken: @escaping @Sendable () async throws -> String?, appVersion: String? = nil,
         heartbeat: HostServiceHeartbeat = .standard, quickHeartbeat: HostServiceHeartbeat = .quick, sleep: @escaping Sleep = Sleeping.task,
-        traffic: TrafficRecording? = nil, diagnostics: HTTPSConnectionDiagnostics? = nil
+        traffic: TrafficRecording? = nil, diagnostics: HTTPSConnectionDiagnostics? = nil, identity: HostIdentityGuard? = nil
     ) {
+        self.identity = identity
+        identityPin = identity?.pinned
         self.diagnostics = diagnostics
         trafficSink = TrafficSink(traffic)
         self.deviceToken = deviceToken
@@ -392,10 +398,15 @@ public actor HTTPSHostConnection: HostConnection {
         let opened = HostServiceSession(socket: socket, deviceToken: token, heartbeat: currentHeartbeat, sleep: sleep)
         await opened.start()
         let appVersion = appVersion
+        // 挑戰一律送(不認得的舊主機會忽略);每次撥號新的一個,簽章不能重放。
+        let challenge = HostIdentityGuard.makeChallenge()
         let reply: HostServiceProtocol.ServerMessage
         do {
             reply = try await withDeadline(HostCommandDeadline.standard) {
-                try await opened.request { .hello(.init(requestId: $0, protocolVersion: HostServiceProtocol.version, appVersion: appVersion)) }
+                try await opened.request {
+                    .hello(.init(
+                        requestId: $0, protocolVersion: HostServiceProtocol.version, appVersion: appVersion, challenge: challenge.lowercaseHex))
+                }
             }
         } catch HerdrError.deadlineExceeded {
             await opened.close()
@@ -406,6 +417,12 @@ public actor HTTPSHostConnection: HostConnection {
         }
         switch reply {
         case .welcome(let welcome):
+            do {
+                try verifyIdentity(of: welcome, challenge: challenge)
+            } catch {
+                await opened.close()
+                throw error
+            }
             self.welcome = welcome
             return opened
         case .errorMessage(let error):
@@ -414,6 +431,22 @@ public actor HTTPSHostConnection: HostConnection {
         default:
             await opened.close()
             throw HostServiceError.unexpectedResponse
+        }
+    }
+
+    /// 比對 `welcome.host_identity`(#903)。不符就丟錯誤(呼叫端關連線):沒有略過的路,也不會換新的公鑰。
+    private func verifyIdentity(of welcome: HostServiceProtocol.Welcome, challenge: Data) throws {
+        guard let identity else { return }
+        switch HostIdentityCheck.evaluate(identity: welcome.hostIdentity, challenge: challenge, pinned: identityPin) {
+        case .unsupported, .verified:
+            break
+        case .firstSeen(let pin):
+            identityPin = pin
+            identity.onFirstSeen(pin)
+        case .changed(let presented, let pinned):
+            throw HostServiceError.hostIdentityChanged(presented: presented.fingerprint, pinned: pinned.fingerprint)
+        case .invalid:
+            throw HostServiceError.hostIdentityInvalid
         }
     }
 
