@@ -3,8 +3,9 @@ import Foundation
 /// 送出後立即顯示的本地使用者訊息(樂觀回音，F6.5)。等對話紀錄出現對應的使用者行才消失。
 public struct PromptEcho: Sendable, Equatable, Identifiable {
     public enum State: Sendable, Equatable {
+        /// 傳送中:主機還沒收下(含斷線後自動重送中)。
         case sending
-        /// 主機已收下，等對話紀錄確認。
+        /// 已送達:主機已收下(`request.accepted` 或送出結果),等對話紀錄確認。
         case sent
         case failed(EchoFailure)
     }
@@ -22,11 +23,18 @@ public struct PromptEcho: Sendable, Equatable, Identifiable {
     public var imagePaths: [String]
     /// 一般檔案(非圖片)上傳後的路徑:對話紀錄的使用者訊息裡這些路徑行還在文字裡，配對時要算進去。
     public var filePaths: [String]
+    /// 送出識別碼(#892):重試沿用(主機認得就不會交給 Agent 兩次);主機重啟後才換新的。
+    public var idempotencyKey: String?
+    /// 第一次送出時帶給主機比對的 session:沿用識別碼重試時內容要完全相同(主機服務比對整則訊息)。
+    public var expectedSession: String?
 
     public init(
         id: String, text: String, date: Date, state: State = .sending, knownUserIDs: Set<String>, imageCount: Int = 0,
-        imageFiles: [String] = [], imagePaths: [String] = [], filePaths: [String] = []
+        imageFiles: [String] = [], imagePaths: [String] = [], filePaths: [String] = [], idempotencyKey: String? = nil,
+        expectedSession: String? = nil
     ) {
+        self.idempotencyKey = idempotencyKey
+        self.expectedSession = expectedSession
         self.id = id
         self.text = text
         self.date = date

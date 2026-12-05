@@ -622,7 +622,7 @@ struct EchoBubbleView: View {
                 .font(.caption)
                 .foregroundStyle(.secondaryText)
         case .sent:
-            Text("Sent")
+            Text("Delivered")
                 .font(.caption)
                 .foregroundStyle(.secondaryText)
         case .failed(let failure):

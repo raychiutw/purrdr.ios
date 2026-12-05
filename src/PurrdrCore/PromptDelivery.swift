@@ -92,9 +92,10 @@ public struct PromptDelivery: Sendable {
             return .readOnlyDevice
         } catch HostServiceError.paneChanged {
             return .paneChanged
-        } catch let error as HerdrError {
-            return outcome(of: error, agent: agent)
         } catch {
+            // 帶識別碼而主機沒有回覆:一律是「連線中斷」(不分 agent),重試可以沿用識別碼。
+            if submission != nil, PromptResendSchedule.isResendable(error) { return .unconfirmed(.connectionLost) }
+            if let error = error as? HerdrError { return outcome(of: error, agent: agent) }
             return Self.unconfirmedOutcome(for: agent)
         }
         guard reply.writtenOnly else { return .delivered }
@@ -125,38 +126,14 @@ public struct PromptDelivery: Sendable {
         }
     }
 
-    /// 送出 `agent.prompt`;帶送出識別碼且主機認得時,連線層失敗以同一個識別碼依退避排程重送,次數用完丟最後的錯誤。
+    /// 送出 `agent.prompt`;帶送出識別碼且主機認得時,連線層失敗以同一個識別碼依退避排程重送。
     private func prompt(target: String, text: String, wait: Duration?, expecting: SendExpectation) async throws -> PromptReply {
-        var attempt = 1
-        var resends: Bool?
-        while true {
-            do {
-                return try await client.prompt(target: target, text: text, wait: wait, expecting: expecting)
-            } catch {
-                guard expecting.submission != nil, Self.isResendable(error),
-                      let delay = resendSchedule.delay(beforeAttempt: attempt + 1) else { throw error }
-                if resends == nil { resends = await client.supportsIdempotentSend() }
-                guard resends == true else { throw error }
-                try await sleep(delay)
-                attempt += 1
-            }
+        let client = client
+        let operation: @Sendable () async throws -> PromptReply = {
+            try await client.prompt(target: target, text: text, wait: wait, expecting: expecting)
         }
-    }
-
-    /// 可以用同一個識別碼重送的失敗:連線層(斷線、連不上、期限到),不知道主機做了沒有。
-    /// herdr 拒絕、唯讀、對話已變更、權杖被拒、需要更新等是確定的結果,不重送;取消也不重送。
-    static func isResendable(_ error: any Error) -> Bool {
-        switch error {
-        case is CancellationError:
-            return false
-        case let error as HerdrError:
-            if case .herdr = error { return false }
-            return true
-        case let error as HostServiceError:
-            return [.connectionLost, .unreachable, .hostServiceNotRunning, .hostNotFound, .notOnTailnet].contains(error)
-        default:
-            return true
-        }
+        guard expecting.submission != nil else { return try await operation() }
+        return try await resendSchedule.resending(sleep: sleep, isSupported: { await client.supportsIdempotentSend() }, operation)
     }
 
     private func outcome(of error: HerdrError, agent: Agent) -> PromptOutcome {

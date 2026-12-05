@@ -255,7 +255,11 @@ extension HTTPSHostConnection {
 
     /// 主機會比對時才帶比對欄位(與 `HerdrClient` 相同)。
     private func checkedExpectation(_ expectation: SendExpectation) async -> SendExpectation {
-        guard !expectation.isEmpty, await checksSendExpectations() else { return .none }
+        guard !expectation.isEmpty else { return .none }
+        // 帶送出識別碼的請求每次重送內容都要相同(主機服務比對整則訊息),不依當下連不連得上決定帶不帶;
+        // 認得識別碼的主機服務(最低需求以上)都會比對。
+        if expectation.submission != nil { return expectation }
+        guard await checksSendExpectations() else { return .none }
         return expectation
     }
 

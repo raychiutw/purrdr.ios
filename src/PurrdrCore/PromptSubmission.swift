@@ -50,4 +50,47 @@ public struct PromptResendSchedule: Sendable, Equatable {
         }
         return min(delay, maximumDelay)
     }
+
+    /// 執行帶送出識別碼的請求:主機認得識別碼時,連線層失敗依排程等待後再做一次(每次內容必須相同);
+    /// 次數用完、主機給了確定的回覆或取消時丟那個錯誤。
+    public func resending<T: Sendable>(
+        sleep: Sleep, isSupported: @Sendable () async -> Bool, _ operation: @Sendable () async throws -> T
+    ) async throws -> T {
+        var attempt = 1
+        var supported: Bool?
+        while true {
+            do {
+                return try await operation()
+            } catch {
+                guard Self.isResendable(error), let delay = delay(beforeAttempt: attempt + 1) else { throw error }
+                if supported == nil { supported = await isSupported() }
+                guard supported == true else { throw error }
+                try await sleep(delay)
+                attempt += 1
+            }
+        }
+    }
+
+    /// 可以用同一個識別碼重送的失敗:連線層(斷線、連不上、期限到),不知道主機做了沒有。
+    /// 逐一列出,其他一律當作確定的結果、不重送(herdr 拒絕、唯讀、對話已變更、權杖被拒、主機回報的錯誤、取消)。
+    static func isResendable(_ error: any Error) -> Bool {
+        switch error {
+        case let error as HostServiceError:
+            return [.connectionLost, .unreachable, .hostServiceNotRunning, .hostNotFound, .notOnTailnet].contains(error)
+        case let error as HerdrError:
+            switch error {
+            case .deadlineExceeded, .noResponse: return true
+            default: return false
+            }
+        case let error as SSHConnectionError:
+            switch error {
+            case .connectionRefused, .hostNotFound, .timedOut, .unreachable: return true
+            default: return false
+            }
+        case HostServiceBridgeError.failed, HostCommandError.deadlineExceeded:
+            return true
+        default:
+            return false
+        }
+    }
 }
