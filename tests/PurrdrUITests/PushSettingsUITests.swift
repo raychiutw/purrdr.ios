@@ -37,8 +37,8 @@ final class PushSettingsUITests: XCTestCase {
         daily.expectValue("1")
         let queue = app.switches["hosts.push.\(Self.seededHost).kind.queue_paused"]
         XCTAssertTrue(app.scrollIntoView(queue, search: .down, limit: 4, timeout: 5), "只給 HTTPS 的種類沒有列出")
-        XCTAssertFalse(queue.isEnabled, "SSH 主機不該能開只給 HTTPS 的種類")
-        XCTAssertTrue(app.element("hosts.push.\(Self.seededHost).kind.queue_paused.reason").exists, "停用的種類沒有說明原因")
+        XCTAssertTrue(queue.isEnabled, "SSH 主機也經主機服務,只給 HTTPS 的種類應該可以開(#932)")
+        XCTAssertFalse(app.element("hosts.push.\(Self.seededHost).kind.queue_paused.reason").exists, "可以開的種類不該有停用說明")
 
         // 列有多行文字:列本身的中心點到的是說明文字、不會切換。點列裡真正的開關元素(不用座標)。
         let control = daily.switches.firstMatch
