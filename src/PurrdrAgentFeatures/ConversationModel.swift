@@ -576,6 +576,8 @@ public final class ConversationModel {
     private let drafts: DraftStore
     private let delivery: PromptDelivery
     private let safeSend: SafeSend
+    /// 同一個對話依序送出(#892)。
+    private let sendLane: SendLane
     /// 送出前依序經過的步驟(#299):機密偵測、撤回倒數、離線佇列…由建立者注入。
     private let sendPipeline: SendPipeline
     /// 送出管線裡的撤回倒數(#300):畫面以它在對話最下面畫出倒數中的訊息;沒有這個步驟時是 `nil`。
@@ -739,6 +741,8 @@ public final class ConversationModel {
         public var diagnosticEvents: DiagnosticEvents?
         /// 點進聊天的讀取限額(#656):每次讀取當下問,由平台注入的網路類型決定;沒給時用保守值。
         public var readLimits: @MainActor () -> TranscriptReadLimits
+        /// 同一台主機的依序送出(#892,與離線佇列共用):同一個對話一次只送一則;`nil` 時這個聊天自己一條。
+        public var sendLane: SendLane?
 
         public init(
             youShouldKnow: YouShouldKnowModel? = nil, agentFiles: AgentFileLoads? = nil,
@@ -746,8 +750,9 @@ public final class ConversationModel {
             agentSessionStatusReaders: [AgentID: any ClaudeSessionStatusReading] = [:],
             onPromptDelivered: (@MainActor () -> Void)? = nil, awayStart: (@MainActor () -> Date?)? = nil,
             operationTimings: OperationTimingSink? = nil, readLimits: @escaping @MainActor () -> TranscriptReadLimits = { .conservative },
-            diagnosticEvents: DiagnosticEvents? = nil, agentIntegration: AgentIntegrationModel? = nil
+            diagnosticEvents: DiagnosticEvents? = nil, agentIntegration: AgentIntegrationModel? = nil, sendLane: SendLane? = nil
         ) {
+            self.sendLane = sendLane
             self.agentIntegration = agentIntegration
             self.diagnosticEvents = diagnosticEvents
             self.youShouldKnow = youShouldKnow
@@ -803,6 +808,7 @@ public final class ConversationModel {
         self.sleep = sleep
         delivery = PromptDelivery(client: client, sleep: sleep)
         safeSend = SafeSend(client: client, sleep: sleep)
+        sendLane = links.sendLane ?? SendLane()
         screens = PaneScreenRound(read: { format in try await client.readPane(paneID: paneID, format: format) })
         secretCheck = sendStages.secretCheck
         sendWhenDoneStep = sendStages.sendWhenDone
@@ -1569,10 +1575,17 @@ public final class ConversationModel {
         let echo = PromptEcho(
             id: UUID().uuidString, text: text, date: clock.now(), knownUserIDs: userMessageIDs,
             imageCount: sentImages.filter { $0.kind == .image }.count,
-            imageFiles: sentImages.filter { $0.kind == .image }.map(\.fileName.value)
+            imageFiles: sentImages.filter { $0.kind == .image }.map(\.fileName.value),
+            idempotencyKey: outgoing.idempotencyKey, expectedSession: outgoing.expectedSession
         )
         echoes.append(echo)
         rebuildEntries()
+        // 同一個對話依序送出:前一則(重試、離線佇列補送)還沒結束就先等,回音顯示「傳送中」。
+        await sendLane.run(pane: paneID) { await self.uploadAndSend(outgoing, echo: echo, attachments: sentImages) }
+    }
+
+    private func uploadAndSend(_ outgoing: OutgoingPrompt, echo: PromptEcho, attachments sentImages: [ComposerAttachment]) async {
+        let text = outgoing.text
         // 圖片先逐張上傳;任何一張失敗 → 整則不送，草稿與圖片保留(F6.5、F7)。
         let paths: [String]
         do {
@@ -1594,7 +1607,8 @@ public final class ConversationModel {
             rebuildEntries()
         }
         let prompt = UploadedImages.prompt(text: text, paths: paths)
-        let result = await safeSend.send(prompt, to: destination(expectedSession: outgoing.expectedSession))
+        let target = destination(expectedSession: outgoing.expectedSession, idempotencyKey: outgoing.idempotencyKey)
+        let result = await send(prompt, to: target, echoID: echo.id)
         apply(result, toEcho: echo.id, text: text, isRetry: false)
         // 附件收尾由附件 module 依安全送出的結果決定(沒送出就留著,已上傳的不重傳)。
         composerAttachments.settle(sent: sentImages, after: result)
@@ -1611,11 +1625,31 @@ public final class ConversationModel {
         let text = echoes[index].text
         // 重試送同樣文字與已上傳的路徑，不重傳(F6.5)。
         let prompt = UploadedImages.prompt(text: text, paths: echoes[index].imagePaths)
+        // 主機沒回覆(連線中斷)才沿用識別碼:主機認得就回第一次的結果,Agent 不會收到兩次。
+        // 其他失敗主機已經記下結果(含錯誤),沿用只會拿回同一個結果,要換新的。
+        if failure != .unconfirmed(.connectionLost) || echoes[index].idempotencyKey == nil {
+            echoes[index].idempotencyKey = PromptSubmission.makeKey()
+            echoes[index].expectedSession = boundSessionID ?? knownSessionID
+        }
+        let target = destination(expectedSession: echoes[index].expectedSession, idempotencyKey: echoes[index].idempotencyKey)
         echoes[index].state = .sending
         rebuildEntries()
         notice = nil
-        let result = await safeSend.send(prompt, to: destination(expectedSession: boundSessionID ?? knownSessionID))
+        let result = await sendLane.run(pane: paneID) { await self.send(prompt, to: target, echoID: echoID) }
         apply(result, toEcho: echoID, text: text, isRetry: true, previousFailure: failure)
+    }
+
+    /// 送出;主機收下(`request.accepted`)時回音先改成「已送達」,不等 Agent 的反應。
+    private func send(_ prompt: String, to target: SafeSend.Destination, echoID: String) async -> SafeSend.Result {
+        await safeSend.send(prompt, to: target, onAccepted: { [weak self] in
+            Task { @MainActor in self?.markAccepted(echoID: echoID) }
+        })
+    }
+
+    private func markAccepted(echoID: String) {
+        // 只動傳送中的:結果已經回來(失敗)就不蓋掉。
+        guard echoes.first(where: { $0.id == echoID })?.state == .sending else { return }
+        setEcho(echoID, state: .sent)
     }
 
     /// 停止(F6.7):一個 Esc,3 秒內確認離開 working;結果顯示在停止列(#220)。
@@ -1815,8 +1849,8 @@ public final class ConversationModel {
     // MARK: - 送出(內部)
 
     /// 送出目標:app 目前看到的 session 與輪詢得到的 Agent(讀不到新鮮快照時退回用)。
-    private func destination(expectedSession: String?) -> SafeSend.Destination {
-        SafeSend.Destination(paneID: paneID, expectedSession: expectedSession, fallback: currentAgent)
+    private func destination(expectedSession: String?, idempotencyKey: String? = nil) -> SafeSend.Destination {
+        SafeSend.Destination(paneID: paneID, expectedSession: expectedSession, fallback: currentAgent, idempotencyKey: idempotencyKey)
     }
 
     /// 什麼都沒送出的原因對應的畫面提示。
@@ -1850,6 +1884,12 @@ public final class ConversationModel {
             notice = Self.notice(for: reason)
             if reason == .readOnlyDevice { readOnlyState.observe(.sendRejected) }
             if isRetry {
+                // 主機回覆的拒絕會記在這個識別碼上,下次重試換新的。
+                switch reason {
+                case .needsAnswer, .rejected, .readOnlyDevice:
+                    if let index = echoes.firstIndex(where: { $0.id == id }) { echoes[index].idempotencyKey = nil }
+                case .agentGone, .conversationChanged: break
+                }
                 setEcho(id, state: .failed(previousFailure ?? .noResponse))
             } else {
                 removeEcho(id)

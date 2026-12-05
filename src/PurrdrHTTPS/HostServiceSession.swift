@@ -15,6 +15,8 @@ actor HostServiceSession {
     private var pending: [String: CheckedContinuation<HostServiceProtocol.ServerMessage, any Error>] = [:]
     /// 等待回應的開串流請求被放棄時要送的關閉訊息(請求識別碼 → 訊息):請求可能已到主機、主機已開了串流。
     private var closingOnAbandon: [String: String] = [:]
+    /// 等待回應中、帶送出識別碼的請求收到 `request.accepted`(主機已收下,#892)時要通知誰(請求識別碼 → 通知)。
+    private var acceptanceObservers: [String: @Sendable () -> Void] = [:]
     private var closeWaiters: [UUID: CheckedContinuation<any Error, Never>] = [:]
     /// 開著的串流(串流識別碼 → 收訊息的方式)。
     private var streams: [String: OpenStream] = [:]
@@ -106,8 +108,11 @@ actor HostServiceSession {
     }
 
     /// 送出一個請求(`make` 拿到請求識別碼),等同一個識別碼的回應。外層取消時丟 `CancellationError`。
-    func request(_ make: @Sendable (String) -> HostServiceProtocol.ClientMessage) async throws -> HostServiceProtocol.ServerMessage {
-        try await request(make, stream: nil, closing: nil).reply
+    /// 帶送出識別碼的請求(`agent.prompt`、`agent.start`,#892)主機先回 `request.accepted`:那不是結果,只通知 `onAccepted`,繼續等結果。
+    func request(
+        _ make: @Sendable (String) -> HostServiceProtocol.ClientMessage, onAccepted: (@Sendable () -> Void)? = nil
+    ) async throws -> HostServiceProtocol.ServerMessage {
+        try await request(make, stream: nil, closing: nil, onAccepted: onAccepted).reply
     }
 
     /// 送出開啟串流的請求，串流識別碼是這個請求識別碼(Pane 終端機)。回應之後帶這個串流識別碼的訊息依序交給
@@ -163,7 +168,8 @@ actor HostServiceSession {
     private func request(
         _ make: @Sendable (String) -> HostServiceProtocol.ClientMessage,
         stream: Messages.Continuation?,
-        closing close: (@Sendable (String) -> HostServiceProtocol.ClientMessage)?
+        closing close: (@Sendable (String) -> HostServiceProtocol.ClientMessage)?,
+        onAccepted: (@Sendable () -> Void)? = nil
     ) async throws -> (requestID: String, reply: HostServiceProtocol.ServerMessage) {
         if let ending {
             stream?.finish(throwing: ending)
@@ -179,6 +185,7 @@ actor HostServiceSession {
                 guard !Task.isCancelled else { return continuation.resume(throwing: CancellationError()) }
                 pending[requestID] = continuation
                 closingOnAbandon[requestID] = closing
+                acceptanceObservers[requestID] = onAccepted
                 outgoingQueue.yield(text)
             }
         } onCancel: {
@@ -315,6 +322,7 @@ actor HostServiceSession {
     /// 請求被取消：還沒有回應時，開串流的請求另送關閉訊息。
     private func abandon(_ requestID: String) {
         let closing = closingOnAbandon.removeValue(forKey: requestID)
+        acceptanceObservers[requestID] = nil
         closeStream(requestID)
         guard let continuation = pending.removeValue(forKey: requestID) else { return }
         continuation.resume(throwing: CancellationError())
@@ -376,12 +384,16 @@ actor HostServiceSession {
         switch message {
         case .queueChanged(let change):
             for continuation in queueObservers.values { continuation.yield(change) }
+        case .requestAccepted(let accepted):
+            // 主機已收下(#892):結果之後以同一個請求識別碼另外回,請求繼續等。
+            if pending[accepted.requestId] != nil { acceptanceObservers[accepted.requestId]?() }
         case .errorMessage(let error) where error.requestId == nil:
             // 權杖無效或已撤銷：主機服務接著會以 4401 關閉。
             if let rejection = HostServiceError(tokenRejection: error.code) { end(with: rejection, reason: .tokenRejected) }
         default:
             if let requestID = message.requestID {
                 closingOnAbandon[requestID] = nil
+                acceptanceObservers[requestID] = nil
                 pending.removeValue(forKey: requestID)?.resume(returning: message)
             }
         }
@@ -414,6 +426,7 @@ actor HostServiceSession {
         let requests = pending
         pending = [:]
         closingOnAbandon = [:]
+        acceptanceObservers = [:]
         for continuation in requests.values { continuation.resume(throwing: error) }
         let openStreams = streams
         streams = [:]
