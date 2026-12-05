@@ -28,8 +28,8 @@ xcodebuild test -project src/App/Purrdr.xcodeproj -scheme Purrdr \
   -testPlan Daily                                               # UI 測試日常組(#374;只有改到畫面的票才跑,規則見「UI 測試分兩組」,平常用 scripts/ui-test.sh):DailySmokeUITests 6 條連續操作(6 次啟動)，約 2.5 分鐘。換 `-testPlan Full` 是完整組(其餘全部);單一類別用 `-only-testing:PurrdrUITests/<類別>`。本機跑(CI 不做)。模擬器固定一台「iPhone 17」,不要另外建立、不要平行(實測 2 台在這台 Mac 上每個測試慢 2～3 倍、多吃約 10 GB 磁碟)
 (cd tests/PurrdrIOSTests && xcodebuild test -scheme PurrdrIOSTests-Package \
   -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath ../../.derivedData/ios \
-  -skipPackagePluginValidation -collect-test-diagnostics never \
-  -clonedSourcePackagesDirPath ~/Library/Caches/purrdr-spm)                                  # iOS 專用測試(UIKit 行為：輸入框內捲):本機跑，CI 不跑
+  -skipPackagePluginValidation -collect-test-diagnostics never -parallel-testing-enabled NO \
+  -clonedSourcePackagesDirPath ~/Library/Caches/purrdr-spm)                                  # iOS 專用測試(UIKit 行為：輸入框內捲):本機跑，CI 不跑。一定要 `-parallel-testing-enabled NO`:Swift Testing 預設各 suite 平行,聊天列表的 suite 同時掛 window 會互相干擾(`DiagnosticRecorderIOSTests` 記不到卡幀、`ChatListLeavingIOSTests` 的 `before > 0` 偶紅;關平行後全部 70 條綠)
 rm -rf .derivedData/package/Package.xcresult && xcodebuild build -scheme Purrdr-Package \
   -destination 'generic/platform=iOS Simulator' -derivedDataPath .derivedData/package \
   -resultBundlePath .derivedData/package/Package.xcresult -skipPackagePluginValidation \
