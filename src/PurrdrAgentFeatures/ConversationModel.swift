@@ -184,6 +184,23 @@ public final class ConversationModel {
         return SubagentModel(transcripts: transcripts, parentTranscript: path, card: currentCard(card))
     }
 
+    /// 被截斷的工具輸出的全文讀取(#901):同一個來源共用一份(關掉再開不重讀),最多留 3 份以限制記憶體;
+    /// 對話紀錄還沒定位時沒有。離開聊天時 model 隨之釋放,讀取由畫面的 task 取消。
+    public func toolOutputModel(source: String) -> ToolOutputModel? {
+        guard let path = transcriptPath else { return nil }
+        if let existing = toolOutputModels[source] { return existing }
+        let reader = transcripts
+        let created = ToolOutputModel { offset, maxBytes in
+            try await reader.toolOutputPage(path: path, source: source, offset: offset, maxBytes: maxBytes)
+        }
+        toolOutputModels[source] = created
+        toolOutputOrder.append(source)
+        if toolOutputOrder.count > 3 { toolOutputModels[toolOutputOrder.removeFirst()] = nil }
+        return created
+    }
+    @ObservationIgnored private var toolOutputModels: [String: ToolOutputModel] = [:]
+    @ObservationIgnored private var toolOutputOrder: [String] = []
+
     /// 卡片的箭頭能不能開(不建立 model)。
     public func canOpen(_ card: SubagentCard) -> Bool {
         transcriptPath != nil && card.callID != nil

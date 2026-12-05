@@ -237,6 +237,38 @@ final class ConversationUITests: XCTestCase {
         (done.exists ? done : bar.buttons.firstMatch).tap()
     }
 
+    /// 被截斷的工具輸出(#901,單一啟動):展開後「讀取全文」,全文在 sheet 分頁讀回(超過摘錄的行也看得到),關閉後回到對話。
+    /// 分頁、失敗重試、取消與上限由 `ToolOutputModelTests` 守。
+    @MainActor
+    func testToolOutputReadFull() {
+        let app = XCUIApplication.launchUITestingConversation(paneID: "w1:p1", flags: [.demoLongToolOutput])
+        XCTAssertTrue(app.conversationList.waitUntilExists(timeout: 10), "對話沒有開啟")
+        dismissNote(in: app)
+
+        let run = app.element("conversation.toolRun")
+        XCTAssertTrue(app.revealInConversation(run), "沒有工具串")
+        XCTAssertFalse(app.element("conversation.toolOutput.readFull").exists, "展開前不該有「讀取全文」")
+        run.tap()
+        let step = app.buttons["Bash"].firstMatch
+        XCTAssertTrue(step.waitUntilExists(timeout: 5), "展開工具串後沒有 Bash 步驟")
+        step.tap()
+        let readFull = app.element("conversation.toolOutput.readFull")
+        XCTAssertTrue(app.revealInConversation(readFull), "截斷的輸出展開後沒有「讀取全文」")
+        readFull.tap()
+
+        XCTAssertTrue(app.element("conversation.toolOutput.text").waitUntilExists(timeout: 10), "沒有開出全文畫面")
+        XCTAssertTrue(app.element("conversation.toolOutput.loading").waitUntilGone(timeout: 30), "全文一直在載入")
+        XCTAssertFalse(app.element("conversation.toolOutput.limited").exists, "不該超過上限")
+        XCTAssertFalse(app.element("conversation.toolOutput.retry").exists, "不該失敗")
+        // 第 50 行在摘錄(20 行)之外:全文讀回來才看得到。
+        XCTAssertTrue(
+            app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "step 0050 compiling module")).firstMatch.waitUntilExists(timeout: 5),
+            "全文沒有摘錄之外的行")
+        app.element("conversation.toolOutput.close").tap()
+        XCTAssertTrue(app.element("conversation.toolOutput.text").waitUntilGone(timeout: 5), "關不掉全文畫面")
+        XCTAssertTrue(app.conversationList.exists)
+    }
+
     /// 檔案情境(單一啟動,原本 6 個測試合併,#374):檔案卡片(#224)、圖片卡片與全螢幕檢視(#225、#330)、
     /// 點開檔案以 QuickLook 預覽並可分享(#228)、訊息內主機路徑在 app 內開(#229)。
     /// 超過上限與已刪除的說明在 model 測試(`AgentFileOpenTests.openFailures`)。

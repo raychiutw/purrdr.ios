@@ -32,8 +32,9 @@ public enum TranscriptPart: Sendable, Equatable, Codable {
     case thinking(String)
     /// 工具呼叫。`input` 是扁平化的輸入預覽(最多 2,000 字);`path` 是編輯／讀取類工具的檔案路徑。
     case toolCall(id: String?, name: String, input: String, path: String?)
-    /// 工具結果(最多 4,000 字)。
-    case toolResult(callID: String?, text: String, isError: Bool)
+    /// 工具結果(最多 4,000 字)。`source` 只有摘錄被截斷時才有(主機的不透明來源位置,#901):
+    /// 帶回 `conversation.tool_output` 分頁讀全文,app 不解析。
+    case toolResult(callID: String?, text: String, isError: Bool, source: String? = nil)
     /// 載入了 skill(`Skill` 工具，或 slash 指令載入的 skill)。
     case skill(name: String)
     /// 系統註記(例如本地 slash 指令的輸出)。

@@ -153,14 +153,17 @@ public struct ToolCallStep: Sendable, Equatable {
     /// 工具結果;還沒有結果時為 `nil`。
     public var result: String?
     public var isError: Bool
+    /// 結果被摘錄截斷時主機給的來源(#901):展開後可經 `conversation.tool_output` 分頁讀全文;沒截斷或舊主機為 `nil`。
+    public var fullOutputSource: String?
 
-    public init(name: String, category: ToolCategory, input: String, path: String?, result: String?, isError: Bool) {
+    public init(name: String, category: ToolCategory, input: String, path: String?, result: String?, isError: Bool, fullOutputSource: String? = nil) {
         self.name = name
         self.category = category
         self.input = input
         self.path = path
         self.result = result
         self.isError = isError
+        self.fullOutputSource = fullOutputSource
     }
 }
 
@@ -348,6 +351,7 @@ public enum Conversation {
             var text: String
             var isError: Bool
             var date: Date?
+            var source: String?
         }
 
         mutating func add(_ message: TranscriptMessage) {
@@ -377,18 +381,18 @@ public enum Conversation {
                     let location = append(ToolStep(id: partID, kind: .call(call)))
                     if let callID { callsByID[callID] = location } else { callsWithoutID.append(location) }
                     if let callID, let path { callPaths[callID] = path }
-                case .toolResult(let callID, let text, let isError):
+                case .toolResult(let callID, let text, let isError, let source):
                     resultCallID = callID
                     if let callID, let index = delegationsByCall[callID] {
                         delegationResult(text: text, isError: isError, date: message.date, at: index)
                     } else {
                         let resumed = DelegationResultText.resumedAgentID(in: text)
                         let resumeFailed = resumed.map { !resume(agentID: $0) } ?? false
-                        if !attach(result: text, isError: isError, to: callID) {
+                        if !attach(result: text, isError: isError, source: source, to: callID) {
                             if resumed != nil {
                                 needsFullRebuildToPrepend = true
                             } else {
-                                orphans.append(OrphanResult(callID: callID, text: text, isError: isError, date: message.date))
+                                orphans.append(OrphanResult(callID: callID, text: text, isError: isError, date: message.date, source: source))
                             }
                         } else if resumeFailed {
                             needsFullRebuildToPrepend = true
@@ -460,7 +464,7 @@ public enum Conversation {
         }
 
         @discardableResult
-        mutating func attach(result: String, isError: Bool, to callID: String?) -> Bool {
+        mutating func attach(result: String, isError: Bool, source: String? = nil, to callID: String?) -> Bool {
             let location: (item: Int, step: Int)?
             if let callID {
                 location = callsByID.removeValue(forKey: callID)
@@ -471,6 +475,7 @@ public enum Conversation {
             if case .call(var call) = run.steps[location.step].kind {
                 call.result = result
                 call.isError = isError
+                call.fullOutputSource = source
                 run.steps[location.step].kind = .call(call)
             }
             items[location.item] = .toolRun(run)
@@ -629,7 +634,7 @@ public enum Conversation {
             for orphan in orphans {
                 if let callID = orphan.callID, let index = older.delegationsByCall[callID] {
                     older.delegationResult(text: orphan.text, isError: orphan.isError, date: orphan.date, at: index)
-                } else if !older.attach(result: orphan.text, isError: orphan.isError, to: orphan.callID) {
+                } else if !older.attach(result: orphan.text, isError: orphan.isError, source: orphan.source, to: orphan.callID) {
                     remaining.append(orphan)
                 }
             }
