@@ -35,52 +35,14 @@ struct StopBar: View {
     private var content: some View {
         switch model.stopPhase {
         case nil:
-            // AX 字級時停止鈕換到下一行，文字不截斷。
-            let layout = dynamicTypeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
-                : AnyLayout(HStackLayout(spacing: 8))
-            layout {
-                workingStatus
-                stopButton
-            }
+            StopBarWorkingRow(
+                isWriting: model.livePreview != nil, since: model.workingSince,
+                subagentCount: model.statusSummary.working?.runningBackgroundAgents ?? 0,
+                showSubagents: { model.showsBackgroundAgentsSheet = true }
+            ) { stopButton }
         case .stopping?: stoppingButton
         case let phase?: result(phase)
         }
-    }
-
-    /// 主色圓點、「Working…」(有即時預覽時「Writing…」)與經過時間。
-    private var workingStatus: some View {
-        HStack(spacing: 6) {
-            // 圓點是裝飾，不跟文字合成一個元素(稽核量文字對比時不把圓點算進去)。
-            StatusDot(tone: AgentStatus.working.tone)
-            HStack(spacing: 6) {
-                Text(model.livePreview == nil ? "Working…" : "Writing…")
-                if let since = model.workingSince {
-                    TimelineView(.periodic(from: since, by: 1)) { context in
-                        Text(WorkingElapsed.text(seconds: Int(context.date.timeIntervalSince(since))))
-                            .monospacedDigit()
-                    }
-                }
-            }
-            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("conversation.working")
-            // 背景子 Agent 併進這顆膠囊(#349):點了開背景子 Agent sheet 看清單。
-            if let count = model.statusSummary.working?.runningBackgroundAgents, count > 0 {
-                Button { model.showsBackgroundAgentsSheet = true } label: {
-                    Text(count == 1 ? String(localized: "1 subagent") : String(localized: "\(count) subagents"))
-                        .monospacedDigit()
-                        .frame(minHeight: 44)
-                        .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint(Text("Shows the background agents"))
-                .accessibilityIdentifier("stopBar.subagents")
-            }
-        }
-        .font(.footnote)
-        .foregroundStyle(Color.primary)
     }
 
     // MARK: - 停止鈕
@@ -295,5 +257,68 @@ extension StopPhase {
         case .stillWorking, .unconfirmed, .needsAnswer: .warning
         case .failed, .forceQuitFailed: .error
         }
+    }
+}
+
+/// 工作中膠囊的內容(「● Working… 0s 1 subagent　[Stop]」)。
+///
+/// 寬度只由給的寬度決定、不隨內容改變(#943):計時與背景子 Agent 數晚一點才讀到,
+/// 膠囊若貼著內容收縮,進入聊天後約 0.3 秒會變寬一次;所以內容靠左、停止鈕靠右,中間留白吃掉差異。
+struct StopBarWorkingRow<Stop: View>: View {
+    let isWriting: Bool
+    let since: Date?
+    let subagentCount: Int
+    let showSubagents: () -> Void
+    @ViewBuilder let stop: Stop
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        // AX 字級時停止鈕換到下一行，文字不截斷。
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(spacing: 8))
+        layout {
+            status
+            if !dynamicTypeSize.isAccessibilitySize {
+                Spacer(minLength: 0)
+            }
+            stop
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// 主色圓點、「Working…」(有即時預覽時「Writing…」)與經過時間。
+    private var status: some View {
+        HStack(spacing: 6) {
+            // 圓點是裝飾，不跟文字合成一個元素(稽核量文字對比時不把圓點算進去)。
+            StatusDot(tone: AgentStatus.working.tone)
+            HStack(spacing: 6) {
+                Text(isWriting ? "Writing…" : "Working…")
+                if let since {
+                    TimelineView(.periodic(from: since, by: 1)) { context in
+                        Text(WorkingElapsed.text(seconds: Int(context.date.timeIntervalSince(since))))
+                            .monospacedDigit()
+                    }
+                }
+            }
+            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("conversation.working")
+            // 背景子 Agent 併進這顆膠囊(#349):點了開背景子 Agent sheet 看清單。
+            if subagentCount > 0 {
+                Button(action: showSubagents) {
+                    Text(subagentCount == 1 ? String(localized: "1 subagent") : String(localized: "\(subagentCount) subagents"))
+                        .monospacedDigit()
+                        .frame(minHeight: 44)
+                        .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint(Text("Shows the background agents"))
+                .accessibilityIdentifier("stopBar.subagents")
+            }
+        }
+        .font(.footnote)
+        .foregroundStyle(Color.primary)
     }
 }
