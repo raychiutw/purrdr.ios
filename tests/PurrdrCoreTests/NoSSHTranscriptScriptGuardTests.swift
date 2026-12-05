@@ -38,12 +38,11 @@ struct NoSSHTranscriptScriptGuardTests {
 
     @Test("src 沒有任何地方使用或定義對話紀錄腳本")
     func noTranscriptScriptsInSources() throws {
-        let files = try #require(FileManager.default.enumerator(at: Self.root.appending(path: "src"), includingPropertiesForKeys: nil))
+        let compiled = CompiledPatterns(Self.patterns)
         var offenders: [String] = []
-        for case let file as URL in files where file.pathExtension == "swift" {
-            let text = try String(contentsOf: file, encoding: .utf8)
-            for pattern in Self.patterns where text.range(of: pattern, options: .regularExpression) != nil {
-                offenders.append("\(file.lastPathComponent): \(pattern)")
+        for source in try SourceTree.swiftSources(under: Self.root.appending(path: "src")) {
+            for pattern in compiled.matches(in: source.text) {
+                offenders.append("\(source.url.lastPathComponent): \(pattern)")
             }
         }
         #expect(offenders.isEmpty, "仍有對話紀錄腳本的使用:\(offenders)")
