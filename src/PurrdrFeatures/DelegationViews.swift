@@ -424,7 +424,7 @@ struct WorkflowScreen: View {
                 Section {
                     DisclosureGroup("Raw Workflow Data") {
                         Text(rawContent)
-                            .font(.footnote.monospaced())
+                            .font(.purrdr(.command))
                             .textSelection(.enabled)
                     }
                     .accessibilityIdentifier("workflow.raw")
@@ -433,7 +433,7 @@ struct WorkflowScreen: View {
             if let logs = model.run?.logs, !logs.isEmpty {
                 Section {
                     Text(logs.joined(separator: "\n"))
-                        .font(.footnote.monospaced())
+                        .font(.purrdr(.command))
                         .textSelection(.enabled)
                 } header: {
                     Text("Log")
@@ -483,7 +483,7 @@ struct WorkflowAgentRow: View {
                 if let error = agent.error {
                     ErrorLabel(error, area: "DelegationViews", error: ErrorDescriptor(category: "WorkflowAgent", code: "agentReportedFailure")).font(.footnote)
                 } else if agent.state == .running, let activity = agent.activity {
-                    Text(activity).font(.footnote.monospaced()).foregroundStyle(.secondaryText).lineLimit(2)
+                    Text(activity).font(.purrdr(.command)).foregroundStyle(.secondaryText).lineLimit(2)
                 } else if let preview = agent.resultPreview {
                     Text(preview).font(.footnote).foregroundStyle(.secondaryText).lineLimit(3)
                 }

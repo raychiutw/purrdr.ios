@@ -287,7 +287,7 @@ struct CodeBlockView: View {
             Divider()
             ScrollView(.horizontal) {
                 Text(displayText)
-                    .font(.callout.monospaced())
+                    .font(.purrdr(.codeBlock))
                     .fixedSize(horizontal: true, vertical: false)
                     .textSelection(.enabled)
                     .padding(12)

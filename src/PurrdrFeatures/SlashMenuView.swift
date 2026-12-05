@@ -85,7 +85,7 @@ struct SlashMenuView: View {
     /// 指令列的佔位(與 `row` 同版型:指令名與一行說明)。
     private var skeletonRow: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(verbatim: "/command-name").font(.body.monospaced())
+            Text(verbatim: "/command-name").font(.purrdr(.inlineCode(of: .body)))
             Text(verbatim: "What this command does").font(.footnote)
         }
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -100,12 +100,12 @@ struct SlashMenuView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(verbatim: "/\(command.name)")
-                        .font(.body.monospaced())
+                        .font(.purrdr(.inlineCode(of: .body)))
                         .foregroundStyle(.primary)
                     if let hint = command.argumentHint {
                         // 淡色但仍承載文字：用 `secondaryText`,不用 tertiary(對比只有約 2:1,#35、#67)。
                         Text(verbatim: hint)
-                            .font(.footnote.monospaced())
+                            .font(.purrdr(.command))
                             .foregroundStyle(.secondaryText)
                     }
                 }

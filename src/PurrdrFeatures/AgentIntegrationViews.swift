@@ -74,7 +74,7 @@ struct AgentIntegrationManualCommand: View {
                 .font(.footnote)
                 .foregroundStyle(.secondaryText)
             Text(verbatim: command)
-                .font(.footnote.monospaced())
+                .font(.purrdr(.command))
                 .textSelection(.enabled)
                 .padding(10)
                 .background(.fill.tertiary, in: .rect(cornerRadius: 12))
@@ -105,7 +105,7 @@ struct AgentIntegrationConsentSheet: View {
                     ForEach(AgentIntegrationCatalog.touchedFiles(for: agent), id: \.path) { file in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(verbatim: file.path)
-                                .font(.footnote.monospaced())
+                                .font(.purrdr(.command))
                             Text(file.isNew ? "A new file" : "One line is added. Everything else stays.")
                                 .font(.footnote)
                                 .foregroundStyle(.secondaryText)

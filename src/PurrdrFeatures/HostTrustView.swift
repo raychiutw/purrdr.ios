@@ -23,7 +23,7 @@ struct HostTrustView: View {
                         Text("This host is identified by the code below.")
                             .foregroundStyle(.secondaryText)
                         Text(verbatim: fingerprint.description)
-                            .font(.body.monospaced())
+                            .font(.purrdr(.identifier))
                             .textSelection(.enabled)
                             .accessibilityIdentifier("hostTrust.fingerprint")
                         InstructionView(

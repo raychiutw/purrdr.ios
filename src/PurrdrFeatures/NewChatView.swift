@@ -78,7 +78,7 @@ public struct NewChatView: View {
                 Section {
                     TextField("Folder", text: $model.folder, prompt: Text(verbatim: model.canBrowseFolders ? "~/projects/app" : "/Users/you/projects/app"))
                         .inputFieldTint()
-                        .font(.body.monospaced())
+                        .font(.purrdr(.inlineCode(of: .body)))
                         .autocorrectionDisabled()
                         #if os(iOS)
                         .textInputAutocapitalization(.never)
@@ -268,7 +268,7 @@ public struct NewChatView: View {
                             .lineLimit(1)
                         if let folder = workspace.folder {
                             Text(verbatim: folder)
-                                .font(.footnote.monospaced())
+                                .font(.purrdr(.identifier))
                                 .foregroundStyle(.secondaryText)
                                 .lineLimit(1)
                                 .truncationMode(.head)

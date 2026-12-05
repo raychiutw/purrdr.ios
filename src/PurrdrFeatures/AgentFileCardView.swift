@@ -376,7 +376,7 @@ struct AgentFileDetailsSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     Text(verbatim: card.file.path)
-                        .font(.caption.monospaced())
+                        .font(.purrdr(.identifier))
                         .foregroundStyle(.secondaryText)
                         .textSelection(.enabled)
                         .accessibilityIdentifier("conversation.agentFile.path")
@@ -393,7 +393,7 @@ struct AgentFileDetailsSheet: View {
                                         .strikethrough(line.kind == .removed)
                                 }
                             }
-                            .font(.system(.footnote, design: .monospaced))
+                            .font(.purrdr(.command))
                             .fixedSize()
                             .textSelection(.enabled)
                         }
@@ -481,7 +481,7 @@ struct AgentFileCardDetails: View {
         DisclosureGroup(isExpanded: expansion.binding) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: card.file.path)
-                    .font(.caption.monospaced())
+                    .font(.purrdr(.identifier))
                     .foregroundStyle(.secondaryText)
                     .textSelection(.enabled)
                 Text(verbatim: display.summary)
