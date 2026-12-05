@@ -1128,39 +1128,6 @@
         }
       }
     },
-    "About Tailscale on macOS" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "關於 macOS 上的 Tailscale"
-          }
-        }
-      }
-    },
-    "About Tailscale SSH" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "關於 Tailscale SSH"
-          }
-        }
-      }
-    },
-    "Admin Console" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "管理主控台"
-          }
-        }
-      }
-    },
     "AWS key" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1179,6 +1146,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "關於"
+          }
+        }
+      }
+    },
+    "About Tailscale SSH" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關於 Tailscale SSH"
+          }
+        }
+      }
+    },
+    "About Tailscale on macOS" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關於 macOS 上的 Tailscale"
           }
         }
       }
@@ -1399,6 +1388,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在這一行寫評論。"
+          }
+        }
+      }
+    },
+    "Admin Console" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理主控台"
           }
         }
       }
@@ -4098,17 +4098,6 @@
         }
       }
     },
-    "Couldn’t connect Purrdr to this host. Try again, or open this host in Hosts and tap Install or Update the Host Service." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Purrdr 連不上這台主機。請再試一次，或到「主機」分頁開啟這台主機，點「安裝或更新主機服務」。"
-          }
-        }
-      }
-    },
     "Couldn’t Finish" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4237,6 +4226,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "連不上"
+          }
+        }
+      }
+    },
+    "Couldn’t connect Purrdr to this host. Try again, or open this host in Hosts and tap Install or Update the Host Service." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 連不上這台主機。請再試一次，或到「主機」分頁開啟這台主機，點「安裝或更新主機服務」。"
           }
         }
       }
@@ -4868,6 +4868,17 @@
         }
       }
     },
+    "Couldn’t turn on notifications. %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法開啟通知。%@"
+          }
+        }
+      }
+    },
     "Couldn’t turn on notifications: %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5481,6 +5492,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個版本不再提醒"
+          }
+        }
+      }
+    },
+    "Don’t make the purrdr command available in new terminal windows." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不讓新開的終端機視窗使用 purrdr 指令。"
           }
         }
       }
@@ -6420,6 +6442,17 @@
         }
       }
     },
+    "HTTPS port. Default 443." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "HTTPS 埠，預設 443。"
+          }
+        }
+      }
+    },
     "Haptics" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6526,6 +6559,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "家目錄"
+          }
+        }
+      }
+    },
+    "Homebrew" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Homebrew"
           }
         }
       }
@@ -7074,28 +7118,6 @@
         }
       }
     },
-    "In check mode you may need to sign in to Tailscale again in your browser before connecting. Purrdr takes you there." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 check mode 下，連線前可能要在瀏覽器重新登入 Tailscale，Purrdr 會帶你過去。"
-          }
-        }
-      }
-    },
-    "In the Tailscale admin console, open the DNS page and turn on MagicDNS and HTTPS Certificates." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 Tailscale 管理主控台開啟 DNS 頁，打開 MagicDNS 與 HTTPS Certificates。"
-          }
-        }
-      }
-    },
     "In Use" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7118,6 +7140,17 @@
         }
       }
     },
+    "In check mode you may need to sign in to Tailscale again in your browser before connecting. Purrdr takes you there." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 check mode 下，連線前可能要在瀏覽器重新登入 Tailscale，Purrdr 會帶你過去。"
+          }
+        }
+      }
+    },
     "In progress" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7125,6 +7158,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "進行中"
+          }
+        }
+      }
+    },
+    "In the Tailscale admin console, open the DNS page and turn on MagicDNS and HTTPS Certificates." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Tailscale 管理主控台開啟 DNS 頁，打開 MagicDNS 與 HTTPS Certificates。"
           }
         }
       }
@@ -7173,13 +7217,13 @@
         }
       }
     },
-    "Install Steps" : {
+    "Install Homebrew first if that Mac doesn’t have it." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "安裝步驟"
+            "value" : "如果那台 Mac 還沒有 Homebrew，請先安裝。"
           }
         }
       }
@@ -7191,6 +7235,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "安裝選項"
+          }
+        }
+      }
+    },
+    "Install Steps" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安裝步驟"
           }
         }
       }
@@ -8020,6 +8075,17 @@
         }
       }
     },
+    "Make the purrdr command available in new terminal windows." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讓新開的終端機視窗可以使用 purrdr 指令。"
+          }
+        }
+      }
+    },
     "Manage Subscription" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8104,6 +8170,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "中"
+          }
+        }
+      }
+    },
+    "Member" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "會員"
           }
         }
       }
@@ -8416,13 +8493,13 @@
         }
       }
     },
-    "Needs the host service (HTTPS connection)." : {
+    "Needs the Purrdr host service." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "需要主機服務(HTTPS 連線)。"
+            "value" : "需要 Purrdr 主機服務。"
           }
         }
       }
@@ -9065,6 +9142,17 @@
         }
       }
     },
+    "Nothing needed to change on the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上沒有需要變更的項目。"
+          }
+        }
+      }
+    },
     "Nothing recorded yet." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9362,17 +9450,6 @@
         }
       }
     },
-    "On that Mac, use Tailscale’s open source tailscaled variant. The Standalone and Mac App Store versions can’t be a Tailscale SSH server." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在那台 Mac 上要用 Tailscale 的開源 tailscaled 版本。Standalone 版與 Mac App Store 版都不能讓其他裝置用 Tailscale SSH 連進來。"
-          }
-        }
-      }
-    },
     "On Windows, if this account is an administrator, open PowerShell as an administrator and paste this line instead." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9413,6 +9490,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在 Mac 或 Linux 上，貼上這一行，然後按 Enter。"
+          }
+        }
+      }
+    },
+    "On that Mac, use Tailscale’s open source tailscaled variant. The Standalone and Mac App Store versions can’t be a Tailscale SSH server." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台 Mac 上要用 Tailscale 的開源 tailscaled 版本。Standalone 版與 Mac App Store 版都不能讓其他裝置用 Tailscale SSH 連進來。"
           }
         }
       }
@@ -9659,6 +9747,28 @@
         }
       }
     },
+    "Open Settings, choose a host, and turn on notifications there." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "到「設定」分頁，選一台主機，在那裡開啟通知。"
+          }
+        }
+      }
+    },
+    "Open Shell" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟 Shell"
+          }
+        }
+      }
+    },
     "Open Sign-In Page" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9714,6 +9824,17 @@
         }
       }
     },
+    "Open a terminal on that computer, then install Tailscale and sign in." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台主機開啟終端機，安裝 Tailscale 並登入。"
+          }
+        }
+      }
+    },
     "Open in New Window" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9721,17 +9842,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在新視窗打開"
-          }
-        }
-      }
-    },
-    "Open Settings, choose a host, and turn on notifications there." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "到「設定」分頁，選一台主機，在那裡開啟通知。"
           }
         }
       }
@@ -10000,17 +10110,6 @@
         }
       }
     },
-    "Paste this line to have Tailscale manage SSH connections from your Tailscale network, then press Enter." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "貼上這行並按 Enter，讓 Tailscale 管理從你的 Tailscale 網路進來的 SSH 連線。"
-          }
-        }
-      }
-    },
     "PC" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10183,6 +10282,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "貼上你原本用來登入那台主機的私鑰。"
+          }
+        }
+      }
+    },
+    "Paste this line to have Tailscale manage SSH connections from your Tailscale network, then press Enter." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "貼上這行並按 Enter，讓 Tailscale 管理從你的 Tailscale 網路進來的 SSH 連線。"
           }
         }
       }
@@ -10617,28 +10727,6 @@
         }
       }
     },
-    "Purrdr isn’t installed on this host yet." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台主機還沒安裝 Purrdr。"
-          }
-        }
-      }
-    },
-    "Purrdr isn’t set up on this host yet. In Hosts, open this host and tap Install or Update the Host Service." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台主機還沒設定好 Purrdr。請到「主機」分頁開啟這台主機，點「安裝或更新主機服務」。"
-          }
-        }
-      }
-    },
     "Purrdr Member" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10646,39 +10734,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 會員"
-          }
-        }
-      }
-    },
-    "Purrdr on this host is out of date. In Hosts, open this host and tap Install or Update the Host Service." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台主機上的 Purrdr 版本太舊。請到「主機」分頁開啟這台主機，點「安裝或更新主機服務」。"
-          }
-        }
-      }
-    },
-    "Purrdr Plus · Active" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Purrdr Plus・已開通"
-          }
-        }
-      }
-    },
-    "Member" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "會員"
           }
         }
       }
@@ -10745,6 +10800,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr Plus 現在屬於這個會員。付款方式與續訂日不變。"
+          }
+        }
+      }
+    },
+    "Purrdr Plus · Active" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr Plus・已開通"
           }
         }
       }
@@ -10969,6 +11035,28 @@
         }
       }
     },
+    "Purrdr isn’t installed on this host yet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機還沒安裝 Purrdr。"
+          }
+        }
+      }
+    },
+    "Purrdr isn’t set up on this host yet. In Hosts, open this host and tap Install or Update the Host Service." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機還沒設定好 Purrdr。請到「主機」分頁開啟這台主機，點「安裝或更新主機服務」。"
+          }
+        }
+      }
+    },
     "Purrdr needs herdr 0.9.5 or later." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10976,6 +11064,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 需要 herdr 0.9.5 以上。"
+          }
+        }
+      }
+    },
+    "Purrdr on this host is out of date. In Hosts, open this host and tap Install or Update the Host Service." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機上的 Purrdr 版本太舊。請到「主機」分頁開啟這台主機，點「安裝或更新主機服務」。"
           }
         }
       }
@@ -11616,6 +11715,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已從這支裝置移除,但連不上主機,所以主機服務還留在主機上。"
+          }
+        }
+      }
+    },
+    "Removed this device’s key from the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已從主機移除這支裝置的公鑰。"
+          }
+        }
+      }
+    },
+    "Removed this device’s key from the host. The administrator key file is still waiting; try again once the host service has administrator rights." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已從主機移除這支裝置的公鑰。管理員的公鑰檔還沒處理，等主機服務取得管理員權限後可以再試一次。"
+          }
+        }
+      }
+    },
+    "Removing the host service…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在移除主機服務…"
           }
         }
       }
@@ -12467,17 +12599,6 @@
         }
       }
     },
-    "Settings" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "設定"
-          }
-        }
-      }
-    },
     "Set Up %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12573,6 +12694,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在設定通知…"
+          }
+        }
+      }
+    },
+    "Settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定"
           }
         }
       }
@@ -12962,17 +13094,6 @@
         }
       }
     },
-    "Sign In or Join" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登入或加入會員"
-          }
-        }
-      }
-    },
     "Sign In With" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12980,6 +13101,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登入方式"
+          }
+        }
+      }
+    },
+    "Sign In or Join" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登入或加入會員"
           }
         }
       }
@@ -13875,17 +14007,6 @@
         }
       }
     },
-    "Tailscale only recommends tailscaled on macOS for experienced macOS system administrators." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tailscale 表示，macOS 上的 tailscaled 只建議給有經驗的 macOS 系統管理員使用。"
-          }
-        }
-      }
-    },
     "Tailscale SSH" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13948,6 +14069,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tailscale 不需要密碼或金鑰。否則 Purrdr 會在這支 iPhone 或 iPad 產生金鑰，讓你加到主機上。"
+          }
+        }
+      }
+    },
+    "Tailscale only recommends tailscaled on macOS for experienced macOS system administrators." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tailscale 表示，macOS 上的 tailscaled 只建議給有經驗的 macOS 系統管理員使用。"
           }
         }
       }
@@ -14130,17 +14262,6 @@
         }
       }
     },
-    "That host also needs herdr 0.9.5 or later." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "那台主機也要有 herdr 0.9.5 以上。"
-          }
-        }
-      }
-    },
     "That Workspace was closed on the host. Choose another one, or start a new Workspace." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14181,6 +14302,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "那支裝置將不再收到任何主機的通知。要再收到通知，請在那支裝置上重新開啟。"
+          }
+        }
+      }
+    },
+    "That host also needs herdr 0.9.5 or later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "那台主機也要有 herdr 0.9.5 以上。"
           }
         }
       }
@@ -14273,28 +14405,6 @@
         }
       }
     },
-    "The host doesn’t recognize this device anymore. In Hosts, open this host to connect again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台主機已不認得這支裝置。請到「主機」分頁開啟這台主機，重新連線。"
-          }
-        }
-      }
-    },
-    "The host service restarts for a moment while it updates." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更新時主機服務會短暫重新啟動。"
-          }
-        }
-      }
-    },
     "The Purrdr host service on this host doesn’t match this version of Purrdr. Update Purrdr and the host service." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14379,6 +14489,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "位址要是 https。"
+          }
+        }
+      }
+    },
+    "The administrator key file on the host isn’t cleaned up yet. Try again once the host service has administrator rights." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上管理員的公鑰檔還沒清理。等主機服務取得管理員權限後再試一次。"
           }
         }
       }
@@ -14724,6 +14845,17 @@
         }
       }
     },
+    "The host couldn’t write the file, so this device’s key wasn’t removed. Try again later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機寫入檔案失敗，所以沒有移除這支裝置的公鑰。請稍後再試。"
+          }
+        }
+      }
+    },
     "The host didn’t accept this account name and password." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14834,6 +14966,17 @@
         }
       }
     },
+    "The host doesn’t recognize this device anymore. In Hosts, open this host to connect again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機已不認得這支裝置。請到「主機」分頁開啟這台主機，重新連線。"
+          }
+        }
+      }
+    },
     "The host is reachable, but the Purrdr host service isn’t running. Start it on the host, then try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14896,6 +15039,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "主機服務連不到 herdr。請在主機上啟動 herdr 後再試一次。"
+          }
+        }
+      }
+    },
+    "The host service restarts for a moment while it updates." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新時主機服務會短暫重新啟動。"
           }
         }
       }
@@ -15285,28 +15439,6 @@
         }
       }
     },
-    "This device isn’t connected to this host. In Hosts, open this host to connect again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這支裝置還沒連上這台主機。請到「主機」分頁開啟這台主機，重新連線。"
-          }
-        }
-      }
-    },
-    "This device was removed from the host. In Hosts, open this host to connect again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這支裝置已被這台主機移除。請到「主機」分頁開啟這台主機，重新連線。"
-          }
-        }
-      }
-    },
     "This Device’s Key" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15314,17 +15446,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這支裝置的金鑰"
-          }
-        }
-      }
-    },
-    "This device’s key may still be on “%@”. To remove it yourself, copy the command and run it in a terminal on that host (as administrator on Windows)." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這支裝置的金鑰可能還留在「%@」上。要自行移除，請拷貝指令，並在該主機的終端機執行（Windows 請以系統管理員身分開啟）。"
           }
         }
       }
@@ -15340,17 +15461,6 @@
         }
       }
     },
-    "This host didn’t finish connecting in time. Make sure it’s on, then try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台主機沒有及時連上。請確認它已開機，再試一次。"
-          }
-        }
-      }
-    },
     "This Host’s Identity Changed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15358,17 +15468,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機的身分變了"
-          }
-        }
-      }
-    },
-    "This isn’t available on this host yet." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台主機目前還不能用這項功能。"
           }
         }
       }
@@ -15747,6 +15846,17 @@
         }
       }
     },
+    "This device isn’t connected to this host. In Hosts, open this host to connect again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置還沒連上這台主機。請到「主機」分頁開啟這台主機，重新連線。"
+          }
+        }
+      }
+    },
     "This device isn’t paired with the host for notifications any more, so they’re now off. Turn them on again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15769,6 +15879,17 @@
         }
       }
     },
+    "This device was removed from the host. In Hosts, open this host to connect again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置已被這台主機移除。請到「主機」分頁開啟這台主機，重新連線。"
+          }
+        }
+      }
+    },
     "This device will have to sign in again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15787,6 +15908,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這支裝置 · %@"
+          }
+        }
+      }
+    },
+    "This device’s key isn’t valid, so nothing was changed on the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置的公鑰格式不正確，主機上沒有變更。"
+          }
+        }
+      }
+    },
+    "This device’s key may still be on “%@”. To remove it yourself, copy the command and run it in a terminal on that host (as administrator on Windows)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置的金鑰可能還留在「%@」上。要自行移除，請拷貝指令，並在該主機的終端機執行（Windows 請以系統管理員身分開啟）。"
+          }
+        }
+      }
+    },
+    "This device’s key was already removed from the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置的公鑰已經從主機移除。"
+          }
+        }
+      }
+    },
+    "This device’s key wasn’t added by Purrdr, so nothing was changed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置的公鑰不是由 Purrdr 加入的，所以沒有變更。"
           }
         }
       }
@@ -15974,6 +16139,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機無法使用 Codex 啟動器。"
+          }
+        }
+      }
+    },
+    "This host didn’t finish connecting in time. Make sure it’s on, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機沒有及時連上。請確認它已開機，再試一次。"
           }
         }
       }
@@ -16217,6 +16393,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Windows 主機目前還不能用這項功能。"
+          }
+        }
+      }
+    },
+    "This isn’t available on this host yet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機目前還不能用這項功能。"
           }
         }
       }
@@ -17090,6 +17277,28 @@
         }
       }
     },
+    "Turn automatic updates off." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉自動更新。"
+          }
+        }
+      }
+    },
+    "Turn automatic updates on." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟自動更新。"
+          }
+        }
+      }
+    },
     "Turned-on Agents show their usage and can start new chats on this host. When you add a host, Purrdr finds the Agents on it. You can also turn on one it didn’t find." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17475,17 +17684,6 @@
         }
       }
     },
-    "Update the host service?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要更新主機服務嗎？"
-          }
-        }
-      }
-    },
     "Update the Purrdr host service on the host to choose folders here. For now, type the folder’s location." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17548,6 +17746,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請更新主機服務才能開啟通知。在主機上執行："
+          }
+        }
+      }
+    },
+    "Update the host service?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要更新主機服務嗎？"
           }
         }
       }
@@ -18153,6 +18362,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要 Agent 做什麼?"
+          }
+        }
+      }
+    },
+    "What to Open" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要開什麼"
           }
         }
       }
@@ -19127,6 +19347,17 @@
         }
       }
     },
+    "herdr session name." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "herdr session 名稱。"
+          }
+        }
+      }
+    },
     "left" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19257,226 +19488,6 @@
       "extractionState" : "manual",
       "shouldTranslate" : false,
       "localizations" : {}
-    },
-    "HTTPS port. Default 443." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "HTTPS 埠，預設 443。"
-          }
-        }
-      }
-    },
-    "herdr session name." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "herdr session 名稱。"
-          }
-        }
-      }
-    },
-    "Turn automatic updates on." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟自動更新。"
-          }
-        }
-      }
-    },
-    "Turn automatic updates off." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "關閉自動更新。"
-          }
-        }
-      }
-    },
-    "Make the purrdr command available in new terminal windows." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "讓新開的終端機視窗可以使用 purrdr 指令。"
-          }
-        }
-      }
-    },
-    "Don’t make the purrdr command available in new terminal windows." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不讓新開的終端機視窗使用 purrdr 指令。"
-          }
-        }
-      }
-    },
-    "Install Homebrew first if that Mac doesn’t have it." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "如果那台 Mac 還沒有 Homebrew，請先安裝。"
-          }
-        }
-      }
-    },
-    "Open a terminal on that computer, then install Tailscale and sign in." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在那台主機開啟終端機，安裝 Tailscale 並登入。"
-          }
-        }
-      }
-    },
-    "Homebrew" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Homebrew"
-          }
-        }
-      }
-    },
-    "Open Shell" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟 Shell"
-          }
-        }
-      }
-    },
-    "What to Open" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要開什麼"
-          }
-        }
-      }
-    },
-    "Removed this device’s key from the host." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已從主機移除這支裝置的公鑰。"
-          }
-        }
-      }
-    },
-    "Removed this device’s key from the host. The administrator key file is still waiting; try again once the host service has administrator rights." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已從主機移除這支裝置的公鑰。管理員的公鑰檔還沒處理，等主機服務取得管理員權限後可以再試一次。"
-          }
-        }
-      }
-    },
-    "Removing the host service…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在移除主機服務…"
-          }
-        }
-      }
-    },
-    "The administrator key file on the host isn’t cleaned up yet. Try again once the host service has administrator rights." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "主機上管理員的公鑰檔還沒清理。等主機服務取得管理員權限後再試一次。"
-          }
-        }
-      }
-    },
-    "This device’s key wasn’t added by Purrdr, so nothing was changed." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這支裝置的公鑰不是由 Purrdr 加入的，所以沒有變更。"
-          }
-        }
-      }
-    },
-    "This device’s key was already removed from the host." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這支裝置的公鑰已經從主機移除。"
-          }
-        }
-      }
-    },
-    "Nothing needed to change on the host." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "主機上沒有需要變更的項目。"
-          }
-        }
-      }
-    },
-    "The host couldn’t write the file, so this device’s key wasn’t removed. Try again later." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "主機寫入檔案失敗，所以沒有移除這支裝置的公鑰。請稍後再試。"
-          }
-        }
-      }
-    },
-    "This device’s key isn’t valid, so nothing was changed on the host." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這支裝置的公鑰格式不正確，主機上沒有變更。"
-          }
-        }
-      }
     }
   },
   "version" : "1.1"
