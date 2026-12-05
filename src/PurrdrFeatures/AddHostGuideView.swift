@@ -489,7 +489,7 @@ struct AddHostGuideView: View {
             if model.authentication == .importedKey {
                 TextEditor(text: $model.privateKey)
                     .inputFieldTint()
-                    .font(.footnote.monospaced())
+                    .font(.purrdr(.command))
                     .frame(minHeight: 140)
                     .scrollContentBackground(.hidden)
                     .autocorrectionDisabled()
@@ -596,7 +596,7 @@ struct AddHostGuideView: View {
     private var testContent: some View {
         if model.awaitsTestConfirmation {
             Text(verbatim: model.connectionTarget)
-                .font(.title3.monospaced())
+                .font(.purrdr(.inlineCode(of: .title3)))
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("guide.target")
@@ -615,7 +615,7 @@ struct AddHostGuideView: View {
                 DisclosureGroup("Details") {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(verbatim: fingerprint.description)
-                            .font(.footnote.monospaced())
+                            .font(.purrdr(.identifier))
                             .textSelection(.enabled)
                             .accessibilityIdentifier("guide.fingerprint")
                         InstructionView(
@@ -640,7 +640,7 @@ struct AddHostGuideView: View {
                 if let details = model.failureDetails {
                     DisclosureGroup("Details") {
                         Text(verbatim: details)
-                            .font(.footnote.monospaced())
+                            .font(.purrdr(.command))
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .accessibilityIdentifier("guide.details")
@@ -966,7 +966,7 @@ struct InstructionView: View {
                 .fixedSize(horizontal: false, vertical: true)
             if let command = instruction.command {
                 Text(verbatim: command)
-                    .font(.footnote.monospaced())
+                    .font(.purrdr(.command))
                     .textSelection(.enabled)
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)

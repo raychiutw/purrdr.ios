@@ -149,7 +149,7 @@ struct MermaidBlockView: View {
                 .accessibilityIdentifier("conversation.mermaid.failure")
             if case .syntax(let detail) = failure {
                 Text(verbatim: detail)
-                    .font(.caption.monospaced())
+                    .font(.purrdr(.identifier))
                     .foregroundStyle(.secondaryText)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)

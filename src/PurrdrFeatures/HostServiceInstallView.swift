@@ -111,7 +111,7 @@ struct HostServiceInstallView: View {
                 Section {
                     DisclosureGroup("Details") {
                         Text(verbatim: failure.detail)
-                            .font(.footnote.monospaced())
+                            .font(.purrdr(.command))
                             .textSelection(.enabled)
                     }
                     .accessibilityIdentifier("hostServiceInstall.details")

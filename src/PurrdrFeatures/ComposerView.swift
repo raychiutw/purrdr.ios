@@ -371,7 +371,7 @@ struct ComposerBar: View {
         typed.foregroundColor = .clear
         var placeholder = AttributedString(hint)
         placeholder.foregroundColor = .secondaryText
-        placeholder.font = .body.monospaced()
+        placeholder.font = .purrdr(.inlineCode(of: .body))
         return typed + placeholder
     }
 

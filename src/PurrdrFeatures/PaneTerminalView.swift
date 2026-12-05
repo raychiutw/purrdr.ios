@@ -397,7 +397,7 @@ struct BarKeyButton: View {
                     Text((key.title ?? "") + (isLocked ? "•" : ""))
                 }
             }
-            .font(.system(.subheadline, design: .monospaced).weight(.semibold))
+            .font(.purrdr(.inlineCode(of: .subheadline)).weight(.semibold))
             .padding(.horizontal, 8)
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(.rect)

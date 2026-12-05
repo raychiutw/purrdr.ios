@@ -146,17 +146,17 @@ extension CrossHostUsageModel {
         }
         return [
             Sample(
-                hostName: "Studio",
+                hostName: "Studio Mac",
                 reading: HostUsageReading(
                     hostID: "demo-studio", agent: .claude, usage: usage(email: "demo@example.com", workspace: nil, percent: 62, ageMinutes: 8),
                     isConnected: true)),
             Sample(
-                hostName: "Laptop",
+                hostName: "Build Box",
                 reading: HostUsageReading(
-                    hostID: "demo-laptop", agent: .claude, usage: usage(email: "demo@example.com", workspace: nil, percent: 58, ageMinutes: 1),
+                    hostID: "demo-build-box", agent: .claude, usage: usage(email: "demo@example.com", workspace: nil, percent: 58, ageMinutes: 1),
                     isConnected: true)),
             Sample(
-                hostName: "Studio",
+                hostName: "Studio Mac",
                 reading: HostUsageReading(
                     hostID: "demo-studio", agent: .codex, usage: usage(email: "demo@example.com", workspace: "Demo Team", percent: 24, ageMinutes: 3),
                     isConnected: true)),

@@ -410,7 +410,7 @@ public struct ConversationView: View {
                     VStack(spacing: 12) {
                         Text("This chat can’t be read. On the host, paste the command below to start a new chat.")
                         Text(verbatim: command)
-                            .font(.footnote.monospaced())
+                            .font(.purrdr(.command))
                             .textSelection(.enabled)
                             .padding(10)
                             .background(.fill.tertiary, in: .rect(cornerRadius: 12))
@@ -933,7 +933,7 @@ struct ToolStepView: View {
             } else if let result = call.result, !result.isEmpty {
                 DisclosureGroup(isExpanded: expanded) {
                     Text(result.split(separator: "\n", omittingEmptySubsequences: false).prefix(12).joined(separator: "\n"))
-                        .font(.caption.monospaced())
+                        .font(.purrdr(.identifier))
                         .foregroundStyle(.secondaryText)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -954,7 +954,7 @@ struct ToolStepView: View {
                     .foregroundStyle(Color.primary)
                 if !call.input.isEmpty {
                     Text(call.input)
-                        .font(.caption.monospaced())
+                        .font(.purrdr(.identifier))
                         .foregroundStyle(Color.secondaryText)
                         .lineLimit(1)
                 }

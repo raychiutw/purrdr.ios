@@ -123,7 +123,7 @@ struct ChangeKindBadge: View {
 
     var body: some View {
         Text(verbatim: letter)
-            .font(.system(.caption, design: .monospaced).weight(.bold))
+            .font(.purrdr(.identifier).weight(.bold))
             .foregroundStyle(.primary)
             .frame(minWidth: 22, minHeight: 22)
             .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 5))
@@ -160,7 +160,7 @@ private struct ChangeStatsText: View {
             if stats.added > 0 { Text(verbatim: "+\(stats.added)").fontWeight(.semibold) }
             if stats.removed > 0 { Text(verbatim: "−\(stats.removed)").foregroundStyle(.secondaryText) }
         }
-        .font(.system(.footnote, design: .monospaced))
+        .font(.purrdr(.command))
     }
 }
 
@@ -329,7 +329,7 @@ private struct DiffLineRow: View {
                 .strikethrough(line.kind == .removed)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .font(.system(.footnote, design: .monospaced))
+        .font(.purrdr(.command))
         .padding(.horizontal, 12)
         .padding(.vertical, 3)
         .background(isSelected ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(.clear))
@@ -396,7 +396,7 @@ private struct ChangesCommentEditor: View {
             Form {
                 Section {
                     Text(verbatim: line.diffText)
-                        .font(.system(.footnote, design: .monospaced))
+                        .font(.purrdr(.command))
                         .foregroundStyle(.secondaryText)
                 }
                 Section {
