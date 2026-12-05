@@ -83,4 +83,6 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case authorizedKeyRestore
     /// 裝置撤銷自己的權杖 `device.revoke_self`(raychiutw/purrdr.host#182;以 `welcome.features` 的 `device_revoke_self` 判斷)。
     case deviceRevokeSelf
+    /// 更新頻道 `host_service.status` 的 `channel` 與 `host_service.set_channel`(raychiutw/purrdr.host#190,0.23.0;以 `welcome.features` 的 `update_channel` 判斷)。
+    case updateChannel
 }

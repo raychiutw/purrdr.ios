@@ -488,7 +488,7 @@ extension HostServiceProtocol.ServerMessage {
              .devicesRevokeResult, .deviceRevokeSelfResult,
              .hostServiceStatusResult,
              .hostServiceUpdateResult,
-             .hostServiceSetAutoUpdateResult,
+             .hostServiceSetAutoUpdateResult, .hostServiceSetChannelResult,
              .paneReadResult,
              .sessionsListResult,
              .gitStatusResult,
@@ -573,6 +573,7 @@ extension HostServiceProtocol.ServerMessage {
         case .hostServiceStatusResult(let message): message.requestId
         case .hostServiceUpdateResult(let message): message.requestId
         case .hostServiceSetAutoUpdateResult(let message): message.requestId
+        case .hostServiceSetChannelResult(let message): message.requestId
         case .paneReadResult(let message): message.requestId
         case .sessionsListResult(let message): message.requestId
         case .gitStatusResult(let message): message.requestId

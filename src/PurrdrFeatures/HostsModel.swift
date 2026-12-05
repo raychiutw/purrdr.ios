@@ -562,6 +562,9 @@ public final class HostsModel {
         if let latest = await latest { latestHostServiceVersion = latest }
     }
 
+    /// 這個 app 是 beta 還是正式版(#883):主機頁的更新頻道列依它決定有沒有「加入 beta」。
+    public var appEnvironment: AppEnvironment { hostServiceUpdates.appEnvironment }
+
     /// 主機編輯頁的主機服務與已配對裝置區塊(#290、#291)用的連線：已配對的 HTTPS 主機才有。
     public func hostStatusConnection(for id: UUID) -> (any HostConnection)? {
         guard let host = hosts.first(where: { $0.id == id }), canConnect(host) else { return nil }
