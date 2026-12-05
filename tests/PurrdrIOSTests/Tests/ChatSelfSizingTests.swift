@@ -219,6 +219,23 @@ struct ChatSelfSizingTests {
         #expect(Self.distanceFromBottom(rig.scroll) <= 1, "一次湊進後離最底還有 \(Self.distanceFromBottom(rig.scroll))pt")
     }
 
+    @Test("閱讀中一次接上很多內容:交給捲動決策者的離底距離是落定後的值,「跳到最新」不消失")
+    func readingBurstKeepsMeasuredDistanceFresh() async throws {
+        let rig = try await rig(lines: ConversationLayoutTests.lines + Self.heavyLines(100), paged: true)
+        defer { rig.mounted.chat.cancel(); rig.mounted.window.isHidden = true }
+        try await settle(rig)
+        try await scrollAsReader(rig, toY: rig.scroll.contentOffset.y - 1300)
+        try #require(!rig.controller.isFollowingLatest)
+        var mounted = rig.mounted
+        let before = rig.scroll.contentSize.height
+        for line in Self.heavyLines(20, firstIndex: 500) { await Self.layoutTests.push(line, to: &mounted) }
+        try await settle(rig)
+        let actual = Double(Self.distanceFromBottom(rig.scroll))
+        let measured = rig.controller.measuredDistanceFromBottomForTesting
+        print("SIZING readingBurst before=\(Int(before)) after=\(Int(rig.scroll.contentSize.height)) actual=\(Int(actual)) measured=\(Int(measured))")
+        #expect(abs(measured - actual) <= 1, "決策者的離底距離 \(measured),實際 \(actual)")
+    }
+
     @Test("超過一個讀取視窗的長對話(XXXL):往上補讀舊頁併入")
     func loadingOlderPage() async throws {
         let rig = try await rig(lines: ConversationLayoutTests.lines + Self.heavyLines(400), paged: true)
