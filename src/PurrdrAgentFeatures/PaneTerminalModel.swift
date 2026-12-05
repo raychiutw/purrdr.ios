@@ -70,9 +70,9 @@ public final class PaneTerminalModel: TerminalSessionModel {
         client: PaneTerminalClient, paneID: String, title: String, resizeDebounce: Duration = .milliseconds(250),
         sleep: @escaping Sleep = Sleeping.task, now: @escaping () -> ContinuousClock.Instant = { ContinuousClock.now },
         fontSizeStore: any TerminalFontSizeStore = InMemoryTerminalFontSizeStore(),
-        calloutFontSize: @escaping () -> Double = { TerminalFontSize.default }
+        systemFontSize: @escaping () -> Double = { TerminalFontSize.default }
     ) {
-        fontSizing = TerminalFontSizing(store: fontSizeStore, calloutFontSize: calloutFontSize)
+        fontSizing = TerminalFontSizing(store: fontSizeStore, systemFontSize: systemFontSize)
         self.client = client
         self.paneID = paneID
         self.title = title
