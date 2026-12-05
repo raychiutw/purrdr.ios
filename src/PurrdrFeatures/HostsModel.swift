@@ -840,6 +840,15 @@ public final class HostsModel {
 
     // MARK: - 同一台主機合併(#780、ADR-0018 主機 ID)
 
+    /// 合併後沒能撤銷被併入 SSH 主機的裝置權杖的留下主機(#887):它的「已配對裝置」可能多一筆沒人用的,畫面標出來讓使用者自己撤銷。只在這次執行期間記著。
+    public private(set) var possibleOrphanDevices: Set<UUID> = []
+
+    /// 使用者在那台主機的已配對裝置撤銷了任何一筆:提示的使命完成。
+    public func acknowledgePossibleOrphan(on id: UUID) { possibleOrphanDevices.remove(id) }
+
+    /// 測試接點:取代預設的「臨時連線列出、留下主機撤銷」。參數是被併入的主機設定、祕密、它的裝置權杖與留下主機 id。
+    package var retiredTokenRevoker: (@MainActor (HostConfiguration, HostSecret?, String, UUID) async -> RetiredDeviceRevocation.Outcome)?
+
     /// 使用者看過「公鑰還留在主機上」的提示。
     public func dismissDeviceKeyLeftBehind() { deviceKeyLeftBehind = nil }
 
@@ -871,9 +880,23 @@ public final class HostsModel {
         let merged = HostMerge.merged(kept, with: added)
         // 兩台都有裝置權杖時被併入那台的不會搬過去:撤銷它,主機上才不會留一筆沒人用的已配對裝置(B9)。
         let leftoverToken = (try? hostService.tokens.deviceToken(for: kept.id)) != nil ? (try? hostService.tokens.deviceToken(for: added.id)) : nil
+        // 兩台都有推播配對時留下的保留自己的,被併入那組只在後台撤銷(失敗進待撤銷清單重送;#887)。
+        if let push = pushService, push.store.keyHash(forHost: kept.id.uuidString) != nil,
+            push.store.keyHash(forHost: added.id.uuidString) != nil
+        {
+            push.forget(hostID: added.id.uuidString, installer: nil)
+        }
+        // SSH 主機沒有位址可直接撤銷:留到合併完成後經臨時連線找出它的 device_id,由留下的主機撤銷(#887)。
+        let retiredSecret = try? credentials.secrets.secret(for: added.id)
+        let retiredAdapter = adapter(for: added)
         try moveSettings(from: added.id, to: kept.id)
-        if let leftoverToken, let address = added.hostService {
-            hostService.revokeWithoutWaiting(leftoverToken, at: address)
+        var sshLeftoverToken: String?
+        if let leftoverToken {
+            if let address = added.hostService {
+                hostService.revokeWithoutWaiting(leftoverToken, at: address)
+            } else if added.ssh != nil {
+                sshLeftoverToken = leftoverToken
+            }
         }
         try store.save(merged.host)
         hosts = (try? sortedHosts()) ?? hosts
@@ -883,6 +906,30 @@ public final class HostsModel {
         try await remove(added.id, cleansUpHost: false)
         changeRecorder?.hostSaved(kept.id)
         changeRecorder?.hostDeleted(added.id)
+        if let sshLeftoverToken {
+            revokeRetiredSSHToken(added, secret: retiredSecret, token: sshLeftoverToken, adapter: retiredAdapter, keptID: kept.id)
+        }
+    }
+
+    /// 不等待地撤銷被併入 SSH 主機的裝置權杖;沒能撤銷時標出留下主機可能有孤兒裝置(#887)。合併本身不受影響。
+    private func revokeRetiredSSHToken(
+        _ added: HostConfiguration, secret: HostSecret?, token: String, adapter: any HostAdapter, keptID: UUID
+    ) {
+        Task { [weak self] in
+            guard let self else { return }
+            let outcome: RetiredDeviceRevocation.Outcome
+            if let override = retiredTokenRevoker {
+                outcome = await override(added, secret, token, keptID)
+            } else if let retired = adapter.temporaryPairedDevices(for: added, secret: secret, deviceToken: token),
+                let kept = hostStatusConnection(for: keptID) as? any PairedDevicesManaging
+            {
+                outcome = await RetiredDeviceRevocation.run(retired: retired.devices, kept: kept)
+                await retired.close()
+            } else {
+                outcome = .failed
+            }
+            if outcome == .failed { possibleOrphanDevices.insert(keptID) }
+        }
     }
 
     /// 使用者選擇不合併(例如複製的虛擬機):兩台都留著，新加的標記為不再詢問。
