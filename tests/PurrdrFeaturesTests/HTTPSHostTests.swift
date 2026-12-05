@@ -497,7 +497,7 @@ struct HTTPSDeviceTokenRejectionTests {
     @Test("權杖失效的說明引導重新配對")
     func messagesGuideToPairAgain() {
         for error in [HostServiceError.deviceTokenRevoked, .deviceTokenInvalid, .notPaired] {
-            #expect(HostErrorText.message(for: error).contains("pair"), "\(error)")
+            #expect(HostErrorText.message(for: error).contains("connect again"), "\(error)")
         }
     }
 
@@ -525,7 +525,7 @@ struct HTTPSDeviceTokenRejectionTests {
     func outdatedHostServiceAsksForUpdate() {
         let message = HostErrorText.message(for: HostServiceError.hostServiceUpdateRequired(.fileFetch, installedVersion: "0.3.0"))
 
-        #expect(message == String(localized: "This needs a newer Purrdr host service (this host has 0.3.0). Update the host service on the host; Hosts shows the command."))
+        #expect(message == String(localized: "This needs a newer Purrdr host service (this host has 0.3.0). In Hosts, open this host to update the host service."))
         #expect(message != HostErrorText.message(for: HostServiceError.unsupported("file.stat")))
     }
 
@@ -533,7 +533,7 @@ struct HTTPSDeviceTokenRejectionTests {
     func outdatedHostServiceWithoutVersion() {
         let message = HostErrorText.message(for: HostServiceError.hostServiceUpdateRequired(.fileFetch, installedVersion: nil))
 
-        #expect(message == String(localized: "This needs a newer Purrdr host service. Update the host service on the host; Hosts shows the command."))
+        #expect(message == String(localized: "This needs a newer Purrdr host service. In Hosts, open this host to update the host service."))
     }
 }
 

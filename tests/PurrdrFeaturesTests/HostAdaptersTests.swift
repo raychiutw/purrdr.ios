@@ -25,12 +25,12 @@ struct HostAdaptersTests {
             recordOperatingSystem: { _, _ in }, consent: InMemoryHostWriteConsentStore())
     }
 
-    @Test("SSH 主機:推播外掛、測試通知、資料夾、slash、session 狀態都經橋接的主機服務(#754、#783);沒有 Send When Done")
+    @Test("SSH 主機:推播外掛、測試通知、資料夾、slash、session 狀態都經橋接的主機服務(#754、#783);做完再送看橋接連線有沒有")
     func sshOffersChannelCapabilities() {
         let caps = SSHHostAdapter(environment: environment()).capabilities(for: Self.sshHost)
         #expect(caps.pushInstaller.value != nil)
         #expect(caps.pushTestSender.value != nil)
-        #expect(caps.sendWhenDone.gap == .notOfferedByConnectionMethod)
+        #expect(caps.sendWhenDone.value != nil, "SSH 橋接的主機服務連線有做完再送(B3)")
         #expect(caps.hostServiceConnection.value != nil)
     }
 
