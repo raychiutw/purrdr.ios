@@ -33,7 +33,7 @@ if [ -z "$plist" ]; then
   exit 1
 fi
 
-environment="$(plutil -extract PurrdrAppEnvironment raw -o - "$plist" 2>/dev/null || LC_ALL=C sed -n '/PurrdrAppEnvironment/{n;s/.*<string>\(.*\)<\/string>.*/\1/p;}' "$plist")"
+environment="$(plutil -extract PurrdrAppEnvironment raw -o - "$plist" 2>/dev/null || LC_ALL=C tr -d '\n\r' < "$plist" | sed -n 's/.*<key>PurrdrAppEnvironment<\/key>[[:space:]]*<string>\([^<]*\)<\/string>.*/\1/p')"
 if [ "$environment" != "production" ]; then
   echo "${plist} 的 PurrdrAppEnvironment 是「${environment}」,正式 build 必須是 production" >&2
   exit 1
