@@ -2,19 +2,23 @@ import Foundation
 import PurrdrCore
 
 /// 終端機頂列的 Agent 狀態副標題(#920):「Working · 1m 43s」。
+/// 狀態字與列表、聊天標題列同一個來源(`AgentStatus.title`);離線不是 Agent 狀態,另外處理。
 /// 只依輸入推導;連線狀態不是 Agent 狀態,由畫面在還沒連上時改用連線文字。
 public enum TerminalAgentSubtitle {
-    public static func text(status: ConversationHeader.Status, workingSeconds: Int?) -> String {
-        switch status {
-        case .working:
-            guard let workingSeconds else { return String(localized: "Working") }
-            return String(localized: "Working") + " · " + WorkingElapsed.text(seconds: workingSeconds)
-        case .needsYou: return String(localized: "Needs You")
-        case .done: return String(localized: "Done")
-        case .online: return String(localized: "Idle")
-        case .offline: return String(localized: "Offline")
-        }
+    public static func text(header: ConversationHeader, workingSeconds: Int?) -> String {
+        guard let status = header.agentStatus else { return String(localized: "Offline") }
+        let word = String(localized: status.title)
+        guard status == .working, let workingSeconds else { return word }
+        return word + " · " + WorkingElapsed.text(seconds: workingSeconds)
     }
+}
+
+/// 可以因為往上捲而隱藏導覽列的終端機 model(#920):只有 Pane 終端機;登入 Shell 在本機捲,不實作它。
+@MainActor
+public protocol NavigationBarHiding: AnyObject {
+    var hidesNavigationBar: Bool { get }
+    /// 點一下恢復導覽列。
+    func revealNavigationBar()
 }
 
 /// 終端機畫面的導覽列顯示狀態(#920):往上捲離開最底就隱藏,點一下或捲回最底(或打字)恢復。

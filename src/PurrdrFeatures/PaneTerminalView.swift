@@ -2,23 +2,25 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 
-/// 終端機的進入點按鈕(Agent 對話的標題列、Agent 列表的滑動動作共用)。
-public struct PaneTerminalButton: View {
+/// 聊天與終端機互切的頂列按鈕(#919):聊天頂列是「終端機」、終端機畫面頂列是「聊天」。
+public struct PaneSwitchButton: View {
+    let target: PaneSwitchTarget
     let action: () -> Void
 
-    public init(action: @escaping () -> Void) {
+    public init(_ target: PaneSwitchTarget, action: @escaping () -> Void) {
+        self.target = target
         self.action = action
     }
 
     public var body: some View {
         Button(action: action) {
             Label {
-                Text("Terminal")
+                Text(target.title)
             } icon: {
-                Image(symbolName: TerminalSymbol.name)
+                Image(symbolName: target.symbol)
             }
         }
-        .accessibilityIdentifier("terminal.open")
+        .accessibilityIdentifier(target.identifier)
     }
 }
 
@@ -39,12 +41,12 @@ public struct TerminalSessionView: View {
     let model: any TerminalSessionModel
     /// 登入 Shell 的主機挑選鈕(#245);Pane 終端機沒有。
     let hostPicker: HostPickerModel?
+    /// 從聊天進來時回到該 Agent 對話的動作(#919);沒有對話的終端機(登入 Shell、單純的終端機 Pane)是 `nil`,不顯示聊天鈕。
+    let openChat: (() -> Void)?
     /// 這個 Pane 的 Agent 對話(從聊天進來時有;#920):頂列副標題顯示它的狀態,標題選單可停止與使用建議。
     let agent: ConversationModel?
     /// 使用建議後切回聊天。
     let onUseSuggestion: (() -> Void)?
-    @State private var now = Date()
-    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var screen = TerminalScreenHandle()
     @State private var isOnScreen = false
@@ -55,20 +57,17 @@ public struct TerminalSessionView: View {
 
     public init(
         model: any TerminalSessionModel, hostPicker: HostPickerModel? = nil,
-        agent: ConversationModel? = nil, onUseSuggestion: (() -> Void)? = nil
+        agent: ConversationModel? = nil, openChat: (() -> Void)? = nil, onUseSuggestion: (() -> Void)? = nil
     ) {
         self.model = model
         self.hostPicker = hostPicker
         self.agent = agent
+        self.openChat = openChat
         self.onUseSuggestion = onUseSuggestion
     }
 
-    /// 頂列副標題:連上後有 Agent 就是它的狀態(「Working · 1m 43s」),否則是連線狀態(登入 Shell 一律這個)。
-    private var subtitle: String {
-        guard let agent, model.status == .connected else { return model.statusText }
-        let seconds = agent.workingSince.map { Int(now.timeIntervalSince($0)) }
-        return TerminalAgentSubtitle.text(status: agent.header.status, workingSeconds: seconds)
-    }
+    /// 往上捲時是否隱藏導覽列:只有 Pane 終端機(`NavigationBarHiding`),登入 Shell 沒有。
+    private var hidesNavigationBar: Bool { (model as? any NavigationBarHiding)?.hidesNavigationBar ?? false }
 
     public var body: some View {
         terminalContent
@@ -103,7 +102,7 @@ public struct TerminalSessionView: View {
         .environment(\.colorScheme, .dark)
         // 系統標題＋副標題(#621,同聊天頂列):名稱是標題、連線狀態只用文字當副標題,不自畫兩行標題與狀態點。
         .navigationTitle(paneWindowTitle ?? model.title)
-        .navigationSubtitle(subtitle)
+        .modifier(TerminalSubtitle(agent: model.status == .connected ? agent : nil, connectionText: model.statusText))
         .navigationBarTitleDisplayMode(.inline)
         .toolbarTitleMenu {
             if let agent {
@@ -120,23 +119,41 @@ public struct TerminalSessionView: View {
             }
         }
         // 往上捲時用系統的方式隱藏導覽列,點一下或捲回最底恢復;減少動態效果時直接切換(#920)。
-        .toolbarVisibility(model.hidesNavigationBar ? .hidden : .automatic, for: .navigationBar)
-        .animation(reduceMotion ? nil : .default, value: model.hidesNavigationBar)
-        .task(id: agent?.workingSince) {
-            guard agent?.workingSince != nil else { return }
-            while !Task.isCancelled {
-                if scenePhase == .active { now = Date() }
-                try? await Task.sleep(for: .seconds(1))
-            }
-        }
+        .toolbarVisibility(hidesNavigationBar ? .hidden : .automatic, for: .navigationBar)
+        .animation(reduceMotion ? nil : .default, value: hidesNavigationBar)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if let hostPicker { HostMenuButton(model: hostPicker, identifier: "loginShell.host") }
                 FontSizeMenu(model: model)
+                if let openChat { PaneSwitchButton(.chat, action: openChat) }
             }
         }
         .toolbarBackground(.visible, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
+    }
+}
+
+/// 頂列副標題(#920):連上且有 Agent 時是它的狀態(「Working · 1m 43s」,工作中每秒更新),否則是連線狀態。
+/// 計時用 `TimelineView(.periodic)`(同停止列):App 不在前景時系統暫停,不自己 `.task` 加 sleep。
+/// 永遠包著 `TimelineView`(不工作時的排程是空的),避免依狀態換結構、讓終端機畫面被重建。
+private struct TerminalSubtitle: ViewModifier {
+    let agent: ConversationModel?
+    let connectionText: String
+
+    func body(content: Content) -> some View {
+        let since = agent?.workingSince
+        let working = agent?.header.status == .working
+        let schedule = working && since != nil
+            ? AnyTimelineSchedule(PeriodicTimelineSchedule(from: since ?? .now, by: 1))
+            : AnyTimelineSchedule(ExplicitTimelineSchedule([Date]()))
+        TimelineView(schedule) { context in
+            content.navigationSubtitle(text(at: context.date, since: since))
+        }
+    }
+
+    private func text(at date: Date, since: Date?) -> String {
+        guard let agent else { return connectionText }
+        return TerminalAgentSubtitle.text(header: agent.header, workingSeconds: since.map { Int(date.timeIntervalSince($0)) })
     }
 }
 
@@ -730,7 +747,7 @@ struct TerminalScreen: UIViewRepresentable {
         }
 
         @objc func tapToReveal(_ gesture: UITapGestureRecognizer) {
-            model.revealNavigationBar()
+            (model as? any NavigationBarHiding)?.revealNavigationBar()
         }
 
         func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {

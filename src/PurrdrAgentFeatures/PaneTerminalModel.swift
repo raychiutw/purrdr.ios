@@ -8,7 +8,7 @@ import PurrdrCore
 /// herdr 不轉送終端機模式，模擬器自己編碼滑鼠或滾輪一定會錯)。
 @MainActor
 @Observable
-public final class PaneTerminalModel: TerminalSessionModel {
+public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding {
     public typealias Status = TerminalStatus
 
     /// 格數上限：herdr 會接受 5000 欄並回很大的 full frame。
@@ -32,14 +32,17 @@ public final class PaneTerminalModel: TerminalSessionModel {
     /// 一次性的提示(例如貼上太大)。
     public var notice: DisplayedError?
     /// 按鍵、貼上的次數:畫面看到它變了就停掉放手後的慣性捲動,打字回到最新後不再被慣性捲回去。
-    public private(set) var inputSerial = 0 {
-        didSet { chrome.returnedToBottom() }
-    }
+    public private(set) var inputSerial = 0
     /// 導覽列隱藏狀態(#920):往上捲隱藏,點一下、捲回最底或打字恢復。
     private var chrome = TerminalChromeState()
     public var hidesNavigationBar: Bool { chrome.hidesNavigationBar }
-    public func noteScrolled(_ direction: TerminalInput.ScrollDirection, rows: Int) { chrome.scrolled(direction, rows: rows) }
     public func revealNavigationBar() { chrome.tapped() }
+
+    /// 按鍵或貼上:回到最新(慣性捲動停掉、導覽列恢復)。
+    private func noteInput() {
+        inputSerial += 1
+        chrome.returnedToBottom()
+    }
     public let paneID: String
     public let title: String
 
@@ -315,7 +318,7 @@ public final class PaneTerminalModel: TerminalSessionModel {
     public func type(_ data: Data) {
         guard isInteractive else { return }
         clearPendingScrolls()
-        inputSerial += 1
+        noteInput()
         if !modifiers.isEmpty, let text = String(data: data, encoding: .utf8), text.count == 1, let character = text.first {
             press(.character(character))
             return
@@ -327,7 +330,7 @@ public final class PaneTerminalModel: TerminalSessionModel {
     public func press(_ key: TerminalKey, adding extraModifiers: TerminalModifiers, applicationCursor: Bool) {
         guard isInteractive else { return }
         clearPendingScrolls()
-        inputSerial += 1
+        noteInput()
         outbox?.yield(.bytes(modifiers.release(encoding: key, adding: extraModifiers, applicationCursor: applicationCursor)))
     }
 
@@ -344,7 +347,7 @@ public final class PaneTerminalModel: TerminalSessionModel {
     public func paste(_ text: String) {
         guard isInteractive, !text.isEmpty else { return }
         clearPendingScrolls()
-        inputSerial += 1
+        noteInput()
         let body = Data(text.utf8)
         guard body.count <= Self.maxPasteBytes else {
             notice = DisplayedError(String(localized: "This paste is too large to send to the terminal."), category: "Terminal", code: "pasteTooLarge")
@@ -356,7 +359,6 @@ public final class PaneTerminalModel: TerminalSessionModel {
     /// 單指滑過 `rows` 列:排進捲動佇列(合併、限速、過期丟棄)，每列仍送一則 `lines: 1`(vim、less 一則只算一格)。
     public func scroll(_ direction: TerminalInput.ScrollDirection, rows: Int, column: Int, row: Int) {
         guard isInteractive, rows > 0 else { return }
-        chrome.scrolled(direction, rows: rows)
         pendingScrolls.removeAll { $0.direction != direction }
         let enqueuedAt = now()
         let entry = PendingScroll(direction: direction, column: max(0, column), row: max(0, row), enqueuedAt: enqueuedAt)
@@ -376,6 +378,8 @@ public final class PaneTerminalModel: TerminalSessionModel {
         let batch = pendingScrolls.prefix(Self.maxScrollRowsPerTick)
         pendingScrolls.removeFirst(batch.count)
         for entry in batch {
+            // 導覽列的「最底」只算實際送出的列:排隊中可能被丟(換方向、超上限、過期)。
+            chrome.scrolled(entry.direction, rows: 1)
             outbox?.yield(.input(.scroll(entry.direction, lines: 1, column: entry.column, row: entry.row)))
         }
     }
