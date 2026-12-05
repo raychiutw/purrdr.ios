@@ -56,7 +56,7 @@ public struct ConversationView: View {
                     NeedsYouBannerView()
                 }
             }
-            .safeAreaBar(edge: .bottom) { ComposerBar(model: model, conversationHeight: conversationHeight) }
+            .safeAreaBar(edge: .bottom) { ConversationBottomBar(model: model, conversationHeight: conversationHeight) }
             .secretCheckSheet(model.secretCheck)
             .environment(\.bubbleImages, BubbleImageContext(
                 localImage: { [model] in model.localImage(forHostPath: $0) },
@@ -92,7 +92,13 @@ public struct ConversationView: View {
                 guard scenePhase == .active else { return }
                 await model.sendWhenDone?.run()
             }
+            // 手機核准(#762):訂閱這台主機的 Agent 請求。
+            .modifier(AgentRequestsRunning(requests: model.agentRequests))
             .modifier(ConversationAnnouncement(model: model))
+            .modifier(ConversationSearchField(model: model))
+            .onChange(of: model.revealRequest) { _, request in
+                if let request { listHandle.reveal(rowID: request.rowID) }
+            }
     }
 
     private var content: some View {
@@ -234,6 +240,7 @@ public struct ConversationView: View {
             case .item(let item):
                 ConversationItemView(item: item, turnHeader: turnHeader)
                     .environment(\.expansionRowID, row.id)
+                    .modifier(SearchHighlight(model: model, rowID: row.id))
             case .echo(let echo):
                 EchoBubbleView(echo: echo) {
                     Task { await model.retry(echoID: echo.id) }
@@ -403,15 +410,14 @@ public struct ConversationView: View {
                     VStack(spacing: 12) {
                         Text("This chat can’t be read. On the host, paste the command below to start a new chat.")
                         Text(verbatim: command)
-                            .font(.footnote.monospaced())
+                            .font(.purrdr(.command))
                             .textSelection(.enabled)
                             .padding(10)
                             .background(.fill.tertiary, in: .rect(cornerRadius: 12))
                             .accessibilityIdentifier("conversation.missingSession.command")
                         Button("Copy", systemImage: "document.on.document") { Clipboard.copy(command) }
-                            .buttonStyle(.bordered)
-                            .tint(.primary)
-                            .controlSize(.small)
+                            .secondaryInlineButton(size: .compact)
+                            .padding(.top, InlineButtonSpacing.textToPlain - 12)
                             .accessibilityLabel(Text("Copy \(command)"))
                             .accessibilityIdentifier("conversation.missingSession.copy")
                     }
@@ -419,12 +425,28 @@ public struct ConversationView: View {
                     Text("This chat can’t be shown yet. Update this agent’s herdr integration on the host, then open the chat again.")
                 }
             }
+        case .needsIntegration:
+            // Agent 整合還沒裝好(#828):inline 卡片說明、提供安裝,取代空等。同意畫面接在卡片上。
+            AgentIntegrationCard(
+                agentName: model.agentName, status: model.integrationStatus ?? .needsInstall,
+                canInstall: model.agentIntegration?.canInstall ?? false,
+                install: { Task { await model.installIntegration() } }
+            )
+            .padding(.horizontal, 16)
+            .agentIntegrationConsent(model.agentIntegration)
         case .unsupported:
             ContentUnavailableView {
                 Label("Chat History Isn’t Available", systemImage: "terminal")
             } description: {
                 Text("This agent’s chat can’t be shown yet. Use the terminal to see it.")
             }
+        case .agentNotStarted:
+            ContentUnavailableView {
+                Label("Agent Didn’t Start", systemImage: "exclamationmark.bubble")
+            } description: {
+                Text("No agent is running in this pane. Use the terminal to see what happened.")
+            }
+            .accessibilityIdentifier("conversation.agentNotStarted")
         case .agentGone:
             ContentUnavailableView {
                 Label("Agent Ended", systemImage: "xmark.bubble")
@@ -502,6 +524,13 @@ struct ConversationItemView: View {
     /// 這則是每輪第一則 Agent 文字時帶頭像與名稱(#351)。
     var turnHeader: AgentTurnHeader?
 
+    private static func interruptionText(_ kind: InterruptionKind) -> Text {
+        switch kind {
+        case .stopped: Text("Interrupted")
+        case .toolNotRun: Text("Interrupted. The tool did not run.")
+        }
+    }
+
     var body: some View {
         switch item {
         case .user(let bubble):
@@ -515,8 +544,13 @@ struct ConversationItemView: View {
             CapsuleNote(text: Text("Loaded skill: \(Text(verbatim: skill.name).foregroundStyle(.tint))"), symbol: "book.closed")
                 .accessibilityIdentifier("conversation.skill")
         case .note(let note):
-            CapsuleNote(text: note.text, symbol: "info.circle")
-                .accessibilityIdentifier("conversation.note")
+            if let kind = note.interruption {
+                CapsuleNote(text: Self.interruptionText(kind), symbol: "stop.circle")
+                    .accessibilityIdentifier("conversation.interruption")
+            } else {
+                CapsuleNote(text: note.text, symbol: "info.circle")
+                    .accessibilityIdentifier("conversation.note")
+            }
         case .subagent(let card):
             SubagentCardView(card: card)
         case .workflow(let card):
@@ -525,14 +559,16 @@ struct ConversationItemView: View {
             ShellRunView(run: run)
         case .agentFile(let card) where card.file.isImageFromAgent:
             AgentImageCardView(card: card)
+        case .agentFile(let card) where VideoContainer.isPlayable(fileExtension: card.file.fileExtension):
+            VideoAttachmentView(card: card)
         case .agentFile(let card):
             AgentFileCardView(card: card)
         }
     }
 }
 
-/// agent 的訊息。VoiceOver:一則訊息一個元素，開頭念「Agent」(HIG 20.5,#35)。
-/// 有程式碼區塊或表格時改成容器：程式碼要能單獨橫捲、複製，表格要能逐格讀，不併成一長串。
+/// agent 的訊息。iOS 的 VoiceOver 依段落朗讀(#768,取代 #35 的一則一個元素):第一段開頭念「Agent」,
+/// 程式碼要能單獨橫捲、複製，表格要能逐格讀。
 ///
 /// 文字中的主機路徑可點(#229):在 app 內沿用檔案卡片的開啟流程(圖片看大圖、其他用 QuickLook),不交給系統;點之前不讀檔。
 struct AgentMessageView: View {
@@ -546,18 +582,12 @@ struct AgentMessageView: View {
     @State private var viewer: ImageViewerItem?
 
     var body: some View {
-        let markdown = MarkdownView(blocks: markdownBlocks?.blocks(text) ?? Markdown.parse(text.markdown))
+        let blocks = markdownBlocks?.blocks(text) ?? Markdown.parse(text.markdown)
         VStack(alignment: .leading, spacing: 6) {
             if let turnHeader {
                 AgentTurnHeaderView(header: turnHeader, date: text.date)
             }
-            markdown
-                .accessibilityElement(children: markdown.hasStructuredBlocks || markdown.hasHostPaths ? .contain : .combine)
-                .accessibilityLabel { label in
-                    Text("Agent:")
-                    label
-                }
-                .accessibilityIdentifier("conversation.agent")
+            messageBody(blocks)
             if let openedPath {
                 HostPathOpenStatus(path: openedPath, loads: context.loads) {
                     context.loads?.cancelOpen(openedPath)
@@ -573,6 +603,25 @@ struct AgentMessageView: View {
         // 列在 UICollectionView 的 cell 裡沒有可靠的呈現者:交給對話畫面(其他畫面照舊自己呈現)。
         .presentedQuickLook($previewFile)
         .presentedImageViewer(item: $viewer)
+    }
+
+    /// iOS 依段落朗讀(#768):每段是自己的元素,第一段開頭念「Agent:」;其他平台照舊一則一個元素。
+    @ViewBuilder
+    private func messageBody(_ blocks: [MarkdownBlock]) -> some View {
+        #if canImport(UIKit)
+        MarkdownView(blocks: blocks, authorPrefix: String(localized: "Agent:"), paragraphIdentifier: "conversation.agent")
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("conversation.agent.message")
+        #else
+        let markdown = MarkdownView(blocks: blocks)
+        markdown
+            .accessibilityElement(children: markdown.hasStructuredBlocks || markdown.hasHostPaths ? .contain : .combine)
+            .accessibilityLabel { label in
+                Text("Agent:")
+                label
+            }
+            .accessibilityIdentifier("conversation.agent")
+        #endif
     }
 
     private func open(_ path: String) {
@@ -879,10 +928,12 @@ struct ToolStepView: View {
                     .foregroundStyle(Color.primary)
             }
         case .call(let call):
-            if let result = call.result, !result.isEmpty {
+            if let lines = QuestionTranscriptLines.lines(for: call) {
+                QuestionResultLinesView(lines: lines)
+            } else if let result = call.result, !result.isEmpty {
                 DisclosureGroup(isExpanded: expanded) {
                     Text(result.split(separator: "\n", omittingEmptySubsequences: false).prefix(12).joined(separator: "\n"))
-                        .font(.caption.monospaced())
+                        .font(.purrdr(.identifier))
                         .foregroundStyle(.secondaryText)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -903,7 +954,7 @@ struct ToolStepView: View {
                     .foregroundStyle(Color.primary)
                 if !call.input.isEmpty {
                     Text(call.input)
-                        .font(.caption.monospaced())
+                        .font(.purrdr(.identifier))
                         .foregroundStyle(Color.secondaryText)
                         .lineLimit(1)
                 }

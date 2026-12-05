@@ -36,7 +36,7 @@ struct InputTintUsageTests {
         var inputs: [String] = []
         var violations: [String] = []
         for file in Self.sources() {
-            for (name, body) in Self.uikitInputClasses(in: file) {
+            for (name, body) in Self.uikitInputClasses(in: file) where !Self.isReadOnly(body) {
                 inputs.append("\(file.name):\(name)")
                 guard let override = body.matches("override var tintColor").first else {
                     violations.append("\(file.name):\(name) 沒有 tintColor 覆寫")
@@ -49,6 +49,20 @@ struct InputTintUsageTests {
         }
         #expect(inputs.count >= 2, "至少找得到聊天輸入框與終端機輸入元件(找到 \(inputs)),偵測規則失效")
         #expect(violations.isEmpty, "tint 改回傳 UIColor.label:\n\(violations.joined(separator: "\n"))")
+    }
+
+    /// 不可編輯的文字元件(聊天訊息)不是輸入元件，tint 另有規則。
+    static func isReadOnly(_ body: SourceSlice) -> Bool { body.contains("isEditable = false") }
+
+    @Test("聊天訊息的文字元件 tint 是 app 主色:連結與拷貝的選取範圍都跟著它")
+    func readingTextUsesAppAccentTint() throws {
+        let file = try SourceScan.file("MarkdownTextSegmentView.swift")
+        let reader = try #require(Self.uikitInputClasses(in: file).first { $0.name == "MarkdownSegmentTextView" })
+        #expect(Self.isReadOnly(reader.body), "聊天訊息文字元件應該不可編輯")
+        let override = try #require(reader.body.matches("override var tintColor").first, "聊天訊息文字元件要覆寫 tintColor")
+        let window = SourceSlice(file: file.name, tokens: Array(reader.body.tokens[override.range.lowerBound...].prefix(24)))
+        #expect(window.contains("get { UIColor.appAccent }"), "tint 要用 app 主色，不跟主機主題、不用系統文字色")
+        #expect(!reader.body.contains("linkTextAttributes"), "連結色跟著 tint,不另設")
     }
 
     @Test("每個 SwiftUI 文字輸入元件都各自套 inputFieldTint")

@@ -94,6 +94,16 @@ public struct TranscriptReader: Sendable {
         self.connection = connection
     }
 
+    /// 這條連線的聊天通道(HTTPS 有,SSH 沒有);包住連線的轉送層(測試、UI 測試)會剝開找。
+    package var conversationChannel: (any ConversationChannel)? {
+        var current: any HostConnection = connection
+        while true {
+            if let channel = current as? any ConversationChannel { return channel }
+            guard let forwarding = current as? any ForwardingHostConnection else { return nil }
+            current = forwarding.base
+        }
+    }
+
     /// 找出 Claude Code session 的對話紀錄並取得大小(含 worktree 後備)。
     ///
     /// - Throws: `TranscriptReadError.absent`(還沒有檔案，例如新 session 還沒送第一個 prompt:等待即可)、
@@ -292,154 +302,6 @@ public struct TranscriptReader: Sendable {
     }
 }
 
-/// 對話紀錄的腳本輸出實作(SSH 連線方式用,ADR-0015):送 `TranscriptRequest`、解析主機腳本的輸出。HTTPS 直接對應主機服務訊息,不經這裡。
-package struct TranscriptWireReader: Sendable {
-    private let wire: any HerdrWire
-    private let windowChunkBytes: Int
-    private let marker: @Sendable () -> String
-
-    /// - Parameters:
-    ///   - windowChunkBytes: 視窗讀取每次往前取的區塊大小(測試用小值驗證「放大區塊重數」)。
-    ///   - marker: 列表預覽的分隔標記產生器(每次呼叫隨機;測試注入固定值)。
-    package init(
-        wire: any HerdrWire, windowChunkBytes: Int = TranscriptReader.defaultWindowChunkBytes,
-        marker: @escaping @Sendable () -> String = { "purrdr-" + UUID().uuidString }
-    ) {
-        self.wire = wire
-        self.windowChunkBytes = windowChunkBytes
-        self.marker = marker
-    }
-
-    /// `locate` 的腳本輸出實作。
-    package func locate(_ location: TranscriptLocation) async throws -> TranscriptFile {
-        guard location.isSafe else { throw TranscriptReadError.invalidReference }
-        return try TranscriptReader.locatedFile(lines: try await run(.locate(location)).lines, for: location)
-    }
-
-    /// `window` 的腳本輸出實作。
-    package func window(path: String, endingAt end: Int, lines: Int, maxBytes: Int?) async throws -> TranscriptChunk {
-        guard TranscriptReader.isValidPath(path), end >= 0, lines > 0, (maxBytes ?? 1) > 0 else { throw TranscriptReadError.invalidReference }
-        let output = try await run(.window(path: path, end: end, lines: lines, chunkBytes: windowChunkBytes, maxBytes: maxBytes ?? 0))
-        return try Self.windowChunk(output.stdout[...], end: end)
-    }
-
-    /// 視窗輸出(「起點 終點」再接每行)的解析;`window` 與合併的 `open` 共用。
-    private static func windowChunk(_ stdout: Data.SubSequence, end: Int) throws -> TranscriptChunk {
-        guard let newline = stdout.firstIndex(of: 0x0A) else { throw TranscriptReadError.changed }
-        let header = String(decoding: stdout[..<newline], as: UTF8.self).split(separator: " ").compactMap { Int($0) }
-        guard header.count == 2, header[0] <= header[1], header[1] <= end else { throw TranscriptReadError.changed }
-        let records = try TranscriptReader.records(stdout[stdout.index(after: newline)...])
-        // 回應範圍與每行原始長度加總不合 → 讀取中檔案變了，重試。
-        guard records.bytes == header[1] - header[0] else { throw TranscriptReadError.changed }
-        return TranscriptChunk(start: header[0], end: header[1], lines: records.lines)
-    }
-
-    /// `openTranscript` 的腳本輸出實作:一個指令定位並讀視窗(#656)。
-    package func open(_ location: TranscriptLocation, lines: Int, maxBytes: Int) async throws -> TranscriptOpening {
-        guard location.isSafe, lines > 0, maxBytes >= 0 else { throw TranscriptReadError.invalidReference }
-        let output = try await run(.open(location, lines: lines, maxBytes: maxBytes)).stdout
-        let marker = Data("\(TranscriptCommand.openMarker)\n".utf8)
-        guard let found = output.range(of: marker), found.lowerBound == output.startIndex || output[output.index(before: found.lowerBound)] == 0x0A
-        else { throw TranscriptReadError.changed }
-        let located = String(decoding: output[..<found.lowerBound], as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: true).map(String.init)
-        let file = try TranscriptReader.locatedFile(lines: located, for: location)
-        return TranscriptOpening(file: file, chunk: try Self.windowChunk(output[found.upperBound...], end: file.size))
-    }
-
-    /// `tail`／`catchUp` 的腳本輸出實作。
-    package func tail(path: String, from cursor: Int, limit: Int, catchUp: Bool) async throws -> TranscriptTailRead {
-        guard TranscriptReader.isValidPath(path), cursor >= 0, limit > 0 else { throw TranscriptReadError.invalidReference }
-        let output: Output
-        do {
-            output = try await run(catchUp ? .catchUp(path: path, from: cursor, limit: limit) : .tail(path: path, from: cursor, limit: limit))
-        } catch TranscriptReadError.replaced(let size) {
-            // 主機服務(HTTPS)回報檔案被換掉：與 SSH 的「變小」同樣是真正的斷層。
-            return TranscriptTailRead(tail: .shrank(size: size), size: size)
-        }
-        guard let newline = output.stdout.firstIndex(of: 0x0A),
-              let size = Int(String(decoding: output.stdout[..<newline], as: UTF8.self)) else { throw TranscriptReadError.changed }
-        return try TranscriptReader.interpretTail(size: size, cursor: cursor, limit: limit, catchUp: catchUp) {
-            try TranscriptReader.records(output.stdout[output.stdout.index(after: newline)...])
-        }
-    }
-
-    struct Output {
-        var stdout: Data
-        var lines: [String] { String(decoding: stdout, as: UTF8.self).split(separator: "\n").map(String.init) }
-    }
-
-    /// 經主機連線讀一次;主機回報的失敗丟 `TranscriptReadError`。
-    func run(_ request: TranscriptRequest) async throws -> Output {
-        Output(stdout: try await wire.readTranscript(request))
-    }
-
-    /// `previewReadings` 的腳本輸出實作:分段解析腳本輸出成每個聊天的原始內容。
-    package func previews(_ requests: [PreviewRequest]) async throws -> [String: TranscriptPreviewBody] {
-        let marker = marker()
-        let output = try await run(.previews(marker: marker, requests: requests))
-        var bodies: [String: [String]] = [:]
-        var headers: [String: [String]] = [:]
-        var ranges: [String: PreviewRangeLine] = [:]
-        var current: (key: String, isHeader: Bool)?
-        let bodyPrefix = marker + " "
-        let headerPrefix = marker + "! "
-        let rangePrefix = marker + "@ "
-        for line in String(decoding: output.stdout, as: UTF8.self).split(separator: "\n") {
-            if line.hasPrefix(rangePrefix) {
-                guard let range = PreviewRangeLine(line.dropFirst(rangePrefix.count)) else {
-                    current = nil
-                    continue
-                }
-                ranges[range.key] = range
-                current = (range.key, false)
-                bodies[range.key] = []
-            } else if line.hasPrefix(headerPrefix) {
-                let key = String(line.dropFirst(headerPrefix.count))
-                current = (key, true)
-                headers[key] = []
-            } else if line.hasPrefix(bodyPrefix) {
-                let key = String(line.dropFirst(bodyPrefix.count))
-                current = (key, false)
-                bodies[key] = []
-            } else if let current {
-                if current.isHeader { headers[current.key, default: []].append(String(line)) } else { bodies[current.key, default: []].append(String(line)) }
-            }
-        }
-        var result: [String: TranscriptPreviewBody] = [:]
-        for (key, lines) in bodies {
-            result[key] = TranscriptPreviewBody(lines: lines, header: headers[key], change: ranges[key]?.change, version: ranges[key]?.version)
-        }
-        return result
-    }
-
-    /// `locateSubagent` 的腳本輸出實作。
-    package func locateSubagent(sessionFolder: String, callID: String) async throws -> String {
-        let output = try await run(.findSubagent(sessionFolder: sessionFolder, callID: callID))
-        let lines = output.lines
-        var matches: [String] = []
-        for pair in stride(from: 0, to: lines.count - 1, by: 2) {
-            let metaPath = lines[pair]
-            guard metaPath.hasSuffix(".meta.json"),
-                  let meta = ClaudeTranscriptParser.jsonObject(lines[pair + 1]),
-                  meta["toolUseId"] as? String == callID else { continue }
-            let transcript = String(metaPath.dropLast(".meta.json".count)) + ".jsonl"
-            if TranscriptReader.isValidPath(transcript) { matches.append(transcript) }
-        }
-        guard !matches.isEmpty else { throw TranscriptReadError.absent }
-        guard matches.count == 1 else { throw TranscriptReadError.changed }
-        return matches[0]
-    }
-
-    /// `delegationLines` 的腳本輸出實作。
-    package func delegationLines(path: String, callID: String, agentID: String, knownChecksum: String?) async throws -> DelegationRead {
-        let output = try await run(.delegationLines(path: path, callID: callID, agentID: agentID, knownChecksum: knownChecksum ?? ""))
-        guard let newline = output.stdout.firstIndex(of: 0x0A) else { throw TranscriptReadError.changed }
-        let checksum = String(decoding: output.stdout[..<newline], as: UTF8.self)
-        if checksum == knownChecksum { return DelegationRead(checksum: checksum, lines: nil) }
-        return DelegationRead(checksum: checksum, lines: try TranscriptReader.records(output.stdout[output.stdout.index(after: newline)...]).lines)
-    }
-}
-
 
 /// 一個要讀預覽的聊天。
 public struct PreviewRequest: Sendable, Equatable {
@@ -496,36 +358,12 @@ public struct PreviewReading: Sendable, Equatable {
 }
 
 extension TranscriptReader {
-    /// 列表預覽(行為規格 §4.7、R-L01):一次往返讀所有聊天的對話紀錄;帶已知版本的沒變只回 unchanged、有附加只回附加的部分(#205)。
+    /// 列表預覽(行為規格 §4.7、R-L01):一次往返請主機算好所有聊天的預覽(`conversation.previews`);帶已知版本的沒變只回 unchanged(#205)。
     /// session id 或路徑不安全的請求略過。回傳 key → 讀取結果;沒有檔案、有歧義或 header 不符(Pi／OMP、Codex)的聊天不在結果裡。
+    /// 連線沒有聊天通道時丟需要更新主機服務。
     public func previewReadings(of requests: [PreviewRequest]) async throws -> [String: PreviewReading] {
         guard requests.contains(where: { TranscriptCommand.PreviewEntry($0) != nil }) else { return [:] }
-        return Self.readings(of: requests, from: try await connection.readTranscriptPreviews(requests))
-    }
-
-    /// 每個聊天的原始預覽內容換成讀取結果(header 檢查、最後一則可讀訊息與進度);SSH 與 HTTPS 共用。
-    package static func readings(of requests: [PreviewRequest], from bodies: [String: TranscriptPreviewBody]) -> [String: PreviewReading] {
-        var readings: [String: PreviewReading] = [:]
-        for request in requests {
-            guard let body = bodies[request.key] else { continue }
-            let lines = body.lines
-            let change = body.change ?? .whole
-            // 附加與沒變沿用上次整段讀取時的 header 檢查(錨點相同才算同一個檔)。
-            if change == .whole {
-                if let headerCheck = request.target.location.locator.headerCheck {
-                    let expectedID: String? = if case .id(let id) = request.target.location.reference { id } else { nil }
-                    guard headerCheck(body.header ?? [], expectedID) else { continue }
-                }
-            }
-            // 檔尾的第一行多半被切在中間，解析時自然略過。
-            var preview = change == .unchanged ? nil : Conversation.preview(of: lines.flatMap(request.target.dialect.messages(in:)))
-            if preview != nil {
-                let progress = AgentProgress.latest(in: lines, dialect: request.target.dialect)
-                preview?.progress = progress.isEmpty ? nil : progress
-            }
-            readings[request.key] = PreviewReading(version: body.version, change: change, preview: preview)
-        }
-        return readings
+        return try await requireConversation().conversationPreviewReadings(of: requests)
     }
 }
 

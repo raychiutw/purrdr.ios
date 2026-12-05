@@ -37,7 +37,7 @@ public enum PushPluginError: Error, Equatable {
 
 /// 推播外掛安裝(spec #261 的單一接縫):一個實例代表「一支裝置 × 一台主機」。
 ///
-/// 實作：SSH(`SSHPushPluginInstaller`,`herdr plugin install`)、主機服務(HTTPS,`push.*` 協定訊息)、
+/// 實作:主機服務(`push.*` 協定訊息;HTTPS 主機直連、SSH 主機經橋接,#783)、
 /// 測試的 `FakePushPluginHost`。多裝置規則各實作一致：移除只刪這支裝置的配對，最後一支裝置移除時才移除 Purrdr 裝的外掛;
 /// 外掛已裝時安裝只新增配對。
 public protocol PushPluginInstalling: Sendable {
@@ -81,6 +81,10 @@ public enum PushTestNotificationError: Error, Equatable {
     case backendUnreachable(String)
     /// 後台回了其他錯誤;附 HTTP 狀態碼。
     case backendRejected(statusCode: Int)
+    /// 主機上的腳本以非預期的 exit code 結束(SSH);附 exit code 與 stderr。
+    case scriptFailed(exitCode: Int, stderr: String)
+    /// 腳本 exit 0,但輸出不是 HTTP 狀態碼(SSH);附輸出原文。
+    case unexpectedOutput(String)
     /// 其他原因。
     case failed(String)
 

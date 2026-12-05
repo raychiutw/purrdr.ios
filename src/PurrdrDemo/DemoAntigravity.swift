@@ -11,23 +11,21 @@ enum DemoAntigravity {
     static let conversationID = "d3m0a9a9-0000-4000-8000-000000000004"
     static let cwd = "/Users/demo/garden"
 
+    /// 示範對話的模型、effort 與 context(最後一則模型回覆的輸入加快取 token;送出 prompt 後多一則回覆)。
+    static let metadata = TranscriptMetadata(model: "Gemini 4 Neon", contextTokens: 3600 + 5100, effort: "medium")
+    static let contextAfterReply = 3700 + 5200
+
     static let session = DemoTranscripts.Session(
         sessionID: conversationID, cwd: cwd, paneID: paneID,
-        lines: [
+        messages: [
             userInput(0, "2026-11-16T10:00:00Z", "Add a watering schedule for the tomatoes to schedule.md"),
-            planner(1, "2026-11-16T10:00:02Z", model: "gemini-4-neon-medium", input: 3120, cacheRead: 0, output: 210,
-                    thinking: "Checking the existing notes before writing the schedule.",
-                    tools: [["name": "read_file", "args": ["Path": "\"/Users/demo/garden/schedule.md\""]]]),
-            generic(2, "2026-11-16T10:00:04Z", "Showing lines 1-2 of 2\n1: # Garden schedule\n2: - Basil: every 2 days"),
-            planner(3, "2026-11-16T10:00:06Z", model: "gemini-4-neon-medium", input: 3480, cacheRead: 2800, output: 96,
-                    tools: [["name": "edit_file", "args": [
-                        "Path": "\"/Users/demo/garden/schedule.md\"", "Target": "\"- Basil: every 2 days\"",
-                        "Replacement": "\"- Basil: every 2 days\\n- Tomatoes: daily at dawn\"",
-                    ]]]),
-            generic(4, "2026-11-16T10:00:09Z", "The file has been updated."),
-            planner(5, "2026-11-16T10:00:11Z", model: "gemini-4-neon-medium", input: 3600, cacheRead: 5100, output: 64,
-                    text: "Added **Tomatoes: daily at dawn** to `schedule.md`."),
-        ], isAntigravity: true)
+            planner(1, "2026-11-16T10:00:02Z", thinking: "Checking the existing notes before writing the schedule.",
+                    tools: [(name: "read_file", path: "/Users/demo/garden/schedule.md")]),
+            output(2, "2026-11-16T10:00:04Z", "Showing lines 1-2 of 2\n1: # Garden schedule\n2: - Basil: every 2 days"),
+            planner(3, "2026-11-16T10:00:06Z", tools: [(name: "edit_file", path: "/Users/demo/garden/schedule.md")]),
+            output(4, "2026-11-16T10:00:09Z", "The file has been updated."),
+            planner(5, "2026-11-16T10:00:11Z", text: "Added **Tomatoes: daily at dawn** to `schedule.md`."),
+        ], metadata: metadata, isAntigravity: true)
 
     /// 一開始的權限模式:accept-edits。
     static let initialMode: AgentPermissionMode = .acceptEdits
@@ -76,13 +74,12 @@ enum DemoAntigravity {
         """
     }
 
-    /// 送出 prompt 後接在對話紀錄後面的行:`!` 指令與一般訊息都只回示範說明。
-    static func reply(to prompt: String, number: Int, startingAt step: Int, at date: Date) -> [String] {
-        let timestamp = ISO8601DateFormatter().string(from: date)
-        let later = ISO8601DateFormatter().string(from: date.addingTimeInterval(2))
+    /// 送出 prompt 後接在對話後面的訊息:`!` 指令與一般訊息都只回示範說明。
+    static func reply(to prompt: String, startingAt step: Int, at date: Date) -> [TranscriptMessage] {
+        let stamp = { (date: Date) in date.formatted(.iso8601) }
         return [
-            userInput(step, timestamp, prompt),
-            planner(step + 1, later, model: "gemini-4-neon-medium", input: 3700, cacheRead: 5200, output: 40, text: """
+            userInput(step, stamp(date), prompt),
+            planner(step + 1, stamp(date.addingTimeInterval(2)), text: """
             This is the demo host, so nothing actually ran. On your own computer, the agent would pick up your message \
             and its reply would appear here.
             """),
@@ -122,38 +119,34 @@ enum DemoAntigravity {
         ]
     }
 
-    // MARK: - 行
+    // MARK: - 訊息(示範內容直接是已解析的訊息,真主機由主機服務做)
 
-    private static func json(_ object: [String: Any]) -> String {
-        let data = (try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes])) ?? Data()
-        return String(decoding: data, as: UTF8.self)
+    /// 這是不是 Antigravity 示範對話的路徑。
+    static func isTranscript(path: String) -> Bool { path.contains("/.gemini/antigravity-cli/") }
+
+    private static func messageID(_ step: Int, _ createdAt: String) -> String { "agy:\(createdAt):\(step)" }
+
+    private static func userInput(_ step: Int, _ createdAt: String, _ text: String) -> TranscriptMessage {
+        TranscriptMessage(id: messageID(step, createdAt), role: .user, date: TranscriptJSON.date(createdAt), parts: [.text(text)])
     }
 
-    private static func userInput(_ step: Int, _ createdAt: String, _ text: String) -> String {
-        json([
-            "step_index": step, "source": "USER_EXPLICIT", "type": "USER_INPUT", "status": "DONE", "created_at": createdAt,
-            "content": "<USER_REQUEST>\n\(text)\n</USER_REQUEST>\n<ADDITIONAL_METADATA>\nThe current local time is: \(createdAt).\n</ADDITIONAL_METADATA>",
-        ])
-    }
-
+    /// 模型回覆:思考、文字與工具呼叫(`tools` 的路徑同時是呼叫的輸入)。
     private static func planner(
-        _ step: Int, _ createdAt: String, model: String, input: Int, cacheRead: Int, output: Int, text: String? = nil,
-        thinking: String? = nil, tools: [[String: Any]]? = nil
-    ) -> String {
-        var object: [String: Any] = [
-            "step_index": step, "source": "MODEL", "type": "PLANNER_RESPONSE", "status": "DONE", "created_at": createdAt,
-            "model": model, "input_tokens": input, "cache_read_tokens": cacheRead, "output_tokens": output,
-        ]
-        if let text { object["content"] = text }
-        if let thinking { object["thinking"] = thinking }
-        if let tools { object["tool_calls"] = tools }
-        return json(object)
+        _ step: Int, _ createdAt: String, text: String? = nil, thinking: String? = nil, tools: [(name: String, path: String)] = []
+    ) -> TranscriptMessage {
+        var parts: [TranscriptPart] = []
+        if let thinking { parts.append(.thinking(thinking)) }
+        if let text { parts.append(.text(text)) }
+        for (position, tool) in tools.enumerated() {
+            parts.append(.toolCall(id: "agy-\(step):\(position)", name: tool.name, input: tool.path, path: tool.path))
+        }
+        return TranscriptMessage(id: messageID(step, createdAt), role: .assistant, date: TranscriptJSON.date(createdAt), parts: parts)
     }
 
-    private static func generic(_ step: Int, _ createdAt: String, _ output: String) -> String {
-        json([
-            "step_index": step, "source": "MODEL", "type": "GENERIC", "status": "DONE", "created_at": createdAt,
-            "content": "Created At: \(createdAt)\nCompleted At: \(createdAt)\n\(output)",
-        ])
+    /// 工具輸出(回給上一步的第一個工具呼叫)。
+    private static func output(_ step: Int, _ createdAt: String, _ text: String) -> TranscriptMessage {
+        TranscriptMessage(
+            id: messageID(step, createdAt), role: .user, date: TranscriptJSON.date(createdAt),
+            parts: [.toolResult(callID: "agy-\(step - 1):0", text: text, isError: false)])
     }
 }

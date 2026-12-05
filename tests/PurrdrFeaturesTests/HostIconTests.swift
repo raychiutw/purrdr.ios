@@ -28,7 +28,7 @@ struct HostIconTests {
         ])
         #expect(HostIcon.allCases.map(\.symbol) == [
             "desktopcomputer", "laptopcomputer", "macmini", "server.rack", "pc", "display", "cpu", "gamecontroller", "house", "cloud",
-            "apple.terminal", nil,
+            TerminalSymbol.name, nil,
         ])
         #expect(HostIcon.noIcon.pickerSymbol == "circle.slash")
         #expect(HostIcon.cloud.pickerSymbol == "cloud")
@@ -38,6 +38,7 @@ struct HostIconTests {
     @Test("選擇器用的符號都是系統有的 SF Symbol")
     func pickerSymbolsExist() {
         for icon in HostIcon.allCases {
+            guard !TerminalSymbol.isCustom(icon.pickerSymbol) else { continue }
             #expect(NSImage(systemSymbolName: icon.pickerSymbol, accessibilityDescription: nil) != nil, "\(icon.pickerSymbol)")
         }
     }
@@ -146,5 +147,21 @@ struct HostIconTests {
         let saved = try #require(editor.save())
 
         #expect(model.icon(for: saved.id) == .console)
+    }
+
+    @Test("推播帶的終端機圖示代號仍是系統符號 apple.terminal,其他圖示不變")
+    func pushIconKeepsSystemTerminalSymbol() {
+        #expect(HostIcon.terminal.pushSymbol == "apple.terminal")
+        #expect(HostIcon.cloud.pushSymbol == "cloud")
+        #expect(HostIcon.noIcon.pushSymbol == nil)
+    }
+
+    @Test("終端機圖示只定義在一處:自訂符號,不再是 apple.terminal")
+    func terminalSymbolIsDefinedOnce() {
+        #expect(TerminalSymbol.name == "terminal.mac")
+        #expect(TerminalSymbol.isCustom(TerminalSymbol.name))
+        #expect(!TerminalSymbol.isCustom("cloud"))
+        #expect(HostIcon.terminal.symbol == TerminalSymbol.name)
+        #expect(HostIcon.terminal.pickerSymbol == TerminalSymbol.name)
     }
 }

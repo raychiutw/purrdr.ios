@@ -201,9 +201,9 @@ private struct LayoutBlockView: View {
         case .terminal(let program):
             Label {
                 Text(program.isEmpty ? String(localized: "Terminal") : program)
-                    .font(.caption.monospaced())
+                    .font(.purrdr(.identifier))
             } icon: {
-                Image(systemName: "terminal")
+                Image(symbolName: TerminalSymbol.name)
             }
             .foregroundStyle(.secondaryText)
             .lineLimit(2)

@@ -59,9 +59,12 @@ public struct CachedConversation: Sendable, Equatable, Codable {
     public var cursor: Int
     /// 開啟視窗的 byte 起點(往上翻的錨點)。
     public var windowStart: Int
+    /// 最後一次寫入快取的時間(離線時標示「最後更新」);舊快取沒有。
+    public var updatedAt: Date?
 
     public init(sessionID: String, messages: [TranscriptMessage], metadata: TranscriptMetadata, path: String, cursor: Int, windowStart: Int,
-                parserVersion: Int = CachedConversation.parserVersion, limit: Int = CachedConversation.maxMessages) {
+                parserVersion: Int = CachedConversation.parserVersion, limit: Int = CachedConversation.maxMessages, updatedAt: Date? = nil) {
+        self.updatedAt = updatedAt
         self.sessionID = sessionID
         self.parserVersion = parserVersion
         self.messages = Array(messages.suffix(limit))

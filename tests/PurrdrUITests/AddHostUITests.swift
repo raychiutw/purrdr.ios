@@ -20,7 +20,7 @@ final class AddHostUITests: XCTestCase {
         // 掃描畫面收起的動畫還在跑時點輸入框,焦點會被收起的 sheet 搶走:等它離開再繼續。
         XCTAssertTrue(denied.waitUntilGone(timeout: 5), "掃描畫面沒有收起")
 
-        app.buttons["Enter It Manually"].firstMatch.tapWhenReady()
+        app.openManualPairing()
         let code = app.textFields["guide.field.pairingCode"]
         XCTAssertTrue(code.waitUntilExists(timeout: 5))
         // 展開後頁面自己捲到欄位在底部面板上方(不然點到面板的「掃描」):等捲完再點。
@@ -83,7 +83,7 @@ final class AddHostUITests: XCTestCase {
         // 單行欄位按 return 跳到下一個欄位;最後一個欄位按 return 收起鍵盤(回到引導第一頁再走 HTTPS 路徑)。
         returnToGuideStart(app)
         openPairStep(app)
-        app.buttons["Enter It Manually"].firstMatch.tapWhenReady()
+        app.openManualPairing()
         let address = app.textFields["guide.field.pairAddress"]
         address.tapWhenReady()
         address.typeEnglish("studio.tail1234.ts.net\n")
@@ -91,9 +91,18 @@ final class AddHostUITests: XCTestCase {
         XCTAssertTrue(app.textFields["guide.field.pairPort"].wait(timeout: 3) { ($0.value(forKey: "hasKeyboardFocus") as? Bool) == true }, "位址欄按 return 沒有移到 Port")
 
         let code = app.textFields["guide.field.pairingCode"]
-        // 剛從 Port 欄(數字鍵盤)過來:確認焦點真的換到配對碼欄(鍵盤換成字母鍵盤)再輸入。
+        // 剛從 Port 欄(數字鍵盤,沒有 return)過來:先按「完成」收起鍵盤,底部面板回來後配對碼欄要捲到面板上方點得到(#832);
+        // 點了之後焦點真的在配對碼欄(鍵盤換成字母鍵盤),而且欄位在鍵盤上方的「完成／下一步」列上面看得到。
+        app.buttons["guide.keyboardDone"].tapWhenReady()
+        XCTAssertTrue(app.waitForKeyboardToHide(), "數字鍵盤按「完成」後沒有收起")
+        let panel = app.element("guide.panel")
+        XCTAssertTrue(UITestWait.until(timeout: 5) { panel.exists && code.frame.maxY <= panel.frame.minY }, "收起鍵盤後配對碼欄被底部面板蓋住")
         XCTAssertTrue(app.focusTextField(code), "配對碼欄沒有取得焦點")
         XCTAssertTrue(UITestWait.until(timeout: 5) { app.keyboards.keys["q"].exists || app.keyboards.keys["Q"].exists }, "配對碼欄的鍵盤不是字母鍵盤")
+        let keyboardBar = app.buttons["guide.keyboardDone"]
+        XCTAssertTrue(
+            UITestWait.until(timeout: 5) { keyboardBar.exists && code.frame.maxY <= keyboardBar.frame.minY },
+            "配對碼欄落在鍵盤上方的「完成／下一步」列底下:欄位 \(code.frame)、列 \(keyboardBar.frame)")
         code.typeEnglish("K7QM-2XPA\n")
         XCTAssertTrue(app.waitForKeyboardToHide(), "最後一個欄位(配對碼)按 return 沒有收起鍵盤")
     }
@@ -108,34 +117,34 @@ final class AddHostUITests: XCTestCase {
         done.tap()
     }
 
-    /// 在引導較深的一頁時按系統返回,回到第一頁(選連線方式)。
+    /// 在引導較深的一頁時按系統返回,回到第一頁(選作業系統)。
     @MainActor
     private func returnToGuideStart(_ app: XCUIApplication) {
-        for _ in 0..<8 where !app.buttons["guide.option.ssh"].isHittable {
+        for _ in 0..<8 where !app.buttons["guide.option.macOS"].isHittable {
             app.navigationBars.buttons.element(boundBy: 0).tap()
-            _ = app.buttons["guide.option.ssh"].waitUntilHittable(timeout: 1)
+            _ = app.buttons["guide.option.macOS"].waitUntilHittable(timeout: 1)
         }
-        XCTAssertTrue(app.buttons["guide.option.ssh"].isHittable, "沒有回到引導第一頁")
+        XCTAssertTrue(app.buttons["guide.option.macOS"].isHittable, "沒有回到引導第一頁")
     }
 
     @MainActor
     private func openGuide(_ app: XCUIApplication) {
         // 已經在引導第一頁(例如上一段剛返回)就不用再開。
-        if app.buttons["guide.option.ssh"].isHittable { return }
-        app.openHostsTab()
+        if app.buttons["guide.option.macOS"].isHittable { return }
+        app.openSettingsTab()
         let add = app.buttons["hosts.add"]
         XCTAssertTrue(add.waitUntilExists(timeout: 5))
         add.tap()
-        XCTAssertTrue(app.buttons["guide.option.ssh"].waitUntilExists(timeout: 5), "沒有開出新增主機引導")
+        XCTAssertTrue(app.buttons["guide.option.macOS"].waitUntilExists(timeout: 5), "沒有開出新增主機引導")
     }
 
     /// HTTPS 路徑到配對那一頁。
     @MainActor
     private func openPairStep(_ app: XCUIApplication) {
         openGuide(app)
-        app.buttons["guide.option.https"].tap()
+        app.buttons["guide.option.linux"].tap()
+        app.buttons["guide.option.https"].tapWhenReady()
         app.buttons["guide.next"].tapWhenReady()
-        app.buttons["guide.option.linux"].tapWhenReady()
         app.buttons["guide.next"].tapWhenReady()
         XCTAssertTrue(app.buttons["Enter It Manually"].firstMatch.waitUntilExists(timeout: 5), "沒有到配對那一頁")
     }
@@ -144,8 +153,8 @@ final class AddHostUITests: XCTestCase {
     @MainActor
     private func openTailscaleDetails(_ app: XCUIApplication) {
         openGuide(app)
-        app.buttons["guide.option.ssh"].tap()
         app.buttons["guide.option.macOS"].tapWhenReady()
+        app.buttons["guide.option.ssh"].tapWhenReady()
         app.buttons["guide.option.tailscale"].tapWhenReady()
         app.buttons["guide.next"].tapWhenReady()
         XCTAssertTrue(app.textFields["guide.field.port"].waitUntilExists(timeout: 5), "沒有到填主機那一頁")
@@ -155,8 +164,8 @@ final class AddHostUITests: XCTestCase {
     @MainActor
     private func openNativeSSHLogin(_ app: XCUIApplication) {
         openGuide(app)
-        app.buttons["guide.option.ssh"].tap()
         app.buttons["guide.option.macOS"].tapWhenReady()
+        app.buttons["guide.option.ssh"].tapWhenReady()
         app.buttons["guide.option.native"].tapWhenReady()
         app.buttons["guide.next"].tapWhenReady()
         app.buttons["guide.option.home"].tapWhenReady()

@@ -101,7 +101,11 @@ struct HostThemeRows: View {
             Button("Use Theme") { Task { await model.confirm() } }
                 .accessibilityIdentifier("hostTheme.confirm")
         } message: {
-            Text("Purrdr reads this host’s colors and adds a small note file, signed in as \(model.confirmingUser). It never changes your settings. Turning this off removes the file.")
+            if let user = model.confirmingUser {
+                Text("Purrdr reads this host’s colors and adds a small note file, signed in as \(user). It never changes your settings. Turning this off removes the file.")
+            } else {
+                Text("Purrdr reads this host’s colors and adds a small note file. It never changes your settings. Turning this off removes the file.")
+            }
         }
     }
 }
@@ -112,9 +116,9 @@ extension HostThemeModel {
         return false
     }
 
-    var confirmingUser: String {
+    var confirmingUser: String? {
         if case .confirming(let user) = state { return user }
-        return ""
+        return nil
     }
 
     var isBusy: Bool { state == .checking || state == .installing || state == .turningOff }

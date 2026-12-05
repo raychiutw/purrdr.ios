@@ -13,6 +13,13 @@ struct PushDevicesView: View {
 
     var body: some View {
         List {
+            if let problem = model.problem {
+                Section {
+                    // 頁內錯誤一律紅色三角說明(#626),放在第一區(#856)。
+                    ErrorLabel(problem.text, area: "PushDevices", error: problem.descriptor)
+                        .accessibilityIdentifier("account.pushDevices.problem")
+                }
+            }
             Section {
                 if !model.hasLoaded {
                     // 整頁第一次載入:骨架(#626)。
@@ -38,11 +45,6 @@ struct PushDevicesView: View {
                     } turnOff: {
                         model.pendingAction = .turnOff(device)
                     }
-                }
-                if let problem = model.problem {
-                    // 頁內錯誤一律紅色三角說明(#626)。
-                    ErrorLabel(problem.text, area: "PushDevices", error: problem.descriptor)
-                        .accessibilityIdentifier("account.pushDevices.problem")
                 }
             } footer: {
                 Text("Tap a device to rename it or turn off its notifications without signing it out. Turning off a device stops its notifications from every host, even if it’s lost.")
@@ -244,7 +246,7 @@ private struct PushDeviceHostRow: View {
                 Text("Unnamed Host")
             }
         } icon: {
-            Image(systemName: host.icon?.symbol ?? "desktopcomputer")
+            Image(symbolName: host.icon?.symbol ?? "desktopcomputer")
                 .foregroundStyle(.tint)
         }
         .font(.subheadline)

@@ -13,15 +13,15 @@ struct AnswerFlowTests {
     static let idle = PaneScreens.text("claude-idle")
     static let dialect = AgentCatalog.profile(forHerdrName: "claude").screen
 
-    static func observation(blocked: Bool = true, working: Bool = false, session: Bool = true, at offset: TimeInterval = 0, draft: String = "") -> AnswerFlow.Observation {
-        .init(isBlocked: blocked, isWorking: working, hasSession: session, now: t0.addingTimeInterval(offset), draft: draft)
+    static func observation(blocked: Bool = true, working: Bool = false, session: Bool = true, at offset: TimeInterval = 0) -> AnswerFlow.Observation {
+        .init(isBlocked: blocked, isWorking: working, hasSession: session, now: t0.addingTimeInterval(offset))
     }
 
     /// 一輪:`begin` 決定要讀畫面就以 `screen` 結算。
     @discardableResult
     static func poll(_ flow: inout AnswerFlow, screen: String?, blocked: Bool = true, working: Bool = false, session: Bool = true,
-                     at offset: TimeInterval = 0, draft: String = "") -> AnswerFlow.Outcome {
-        let o = observation(blocked: blocked, working: working, session: session, at: offset, draft: draft)
+                     at offset: TimeInterval = 0) -> AnswerFlow.Outcome {
+        let o = observation(blocked: blocked, working: working, session: session, at: offset)
         switch flow.begin(o) {
         case .settled(let outcome): return outcome
         case .readScreen: return flow.observe(screen: screen, dialect: dialect, o)
@@ -73,7 +73,7 @@ struct AnswerFlowTests {
     func idleDoesNotRead() {
         var flow = AnswerFlow(agentKind: "claude")
         let step = flow.begin(Self.observation(blocked: false))
-        #expect(step == .settled(AnswerFlow.Outcome(agentBlocked: false, haptic: nil, promptGone: true, draft: nil)))
+        #expect(step == .settled(AnswerFlow.Outcome(agentBlocked: false, haptic: nil, promptGone: true)))
     }
 
     @Test("閒置但沒有 session 或被要求探測:要讀畫面;工作中不讀")
@@ -215,17 +215,28 @@ struct AnswerFlowTests {
         #expect(flow.prompt?.options.count == 4)
     }
 
-    @Test("多選的勾選只是切換,不留已回答卡片")
-    func checkboxLeavesNoCard() throws {
+    @Test("提問形狀的選單(單選、多選)不送按鍵:選項不能回答、停用,提問卡才是回答的地方(#807)")
+    func questionShapedPromptsAreNotAnswerableByKeys() throws {
+        for name in ["claude-ask-question", "claude-ask-multiselect", "claude-ask-single"] {
+            var flow = AnswerFlow(agentKind: "claude")
+            Self.poll(&flow, screen: PaneScreens.text(name))
+            let prompt = try #require(flow.prompt)
+            #expect(flow.isQuestionCard, "\(name)")
+            for option in prompt.options {
+                #expect(!flow.canAnswer(.option(option), isReadOnly: false), "\(name) \(option.label)")
+                #expect(flow.optionState(for: option, isReadOnly: false) == .disabled, "\(name) \(option.label)")
+                #expect(flow.begin(answer: .option(option), isReadOnly: false) == nil, "\(name) \(option.label)")
+            }
+        }
+    }
+
+    @Test("權限提示與檢閱畫面不是提問形狀:照常回答")
+    func permissionStaysAnswerable() throws {
         var flow = AnswerFlow(agentKind: "claude")
-        Self.poll(&flow, screen: PaneScreens.text("claude-ask-multiselect"))
-        let option = try #require(flow.prompt?.options.first { $0.checked != nil })
-        let answer = PromptAnswer.option(option)
-        _ = flow.begin(answer: answer, isReadOnly: false)
-        _ = flow.finish(answer, result: .sent(lastEntryID: nil, at: Self.t0))
-        Self.poll(&flow, screen: Self.idle, blocked: false, at: 1)
-        #expect(flow.inFlight == nil)
-        #expect(flow.lastAnswer == nil)
+        Self.poll(&flow, screen: Self.permission)
+        let prompt = try #require(flow.prompt)
+        #expect(!flow.isQuestionCard)
+        #expect(flow.canAnswer(.option(prompt.options[0]), isReadOnly: false))
     }
 
     @Test("已回答卡片:至少顯示 4 秒;Agent 寫出文字後收起;只有工具步驟時留 30 秒(#213)")
@@ -308,104 +319,5 @@ struct AnswerFlowTests {
         #expect(fresh.prompt == nil)
         Self.poll(&fresh, screen: nil, at: 2)
         #expect(fresh.prompt == nil)
-    }
-
-    // MARK: 自訂回答
-
-    static func typedFlow() throws -> (AnswerFlow, PromptOption) {
-        var flow = AnswerFlow(agentKind: "claude")
-        Self.poll(&flow, screen: question)
-        let option = try #require(flow.prompt?.typedAnswerOption(agentKind: "claude"))
-        return (flow, option)
-    }
-
-    @Test("開始自訂回答:收起草稿、輸入框清空;取消時放回草稿")
-    func typedBeginAndCancel() throws {
-        var (flow, option) = try Self.typedFlow()
-        #expect(flow.isQuestionCard)
-        #expect(flow.beginTyped(option, draft: "keep me") == "")
-        #expect(flow.typed == option)
-        #expect(flow.cancelTyped() == "keep me")
-        #expect(flow.typed == nil)
-        #expect(flow.cancelTyped() == nil)
-    }
-
-    @Test("自訂回答:打過字再清空才算取消(#127);剛進入的空輸入框不算")
-    func typedClearingCancels() throws {
-        var (flow, option) = try Self.typedFlow()
-        _ = flow.beginTyped(option, draft: "old")
-        #expect(flow.typedDraftChanged("") == nil)
-        #expect(flow.typedDraftChanged("abc") == nil)
-        #expect(flow.typedDraftChanged("") == "old")
-        #expect(flow.typed == nil)
-    }
-
-    @Test("送出自訂回答:結束自訂回答放回草稿,接著送數字、文字、Enter")
-    func typedSubmit() throws {
-        var (flow, option) = try Self.typedFlow()
-        _ = flow.beginTyped(option, draft: "old")
-        guard case .send(let answer, let draft) = flow.submitTyped(option: option, text: "hello", isReadOnly: false) else {
-            Issue.record("應該可以送出")
-            return
-        }
-        #expect(draft == "old")
-        #expect(flow.typed == nil)
-        let begun = flow.begin(answer: answer, isReadOnly: false)
-        let inputs = try #require(begun)
-        #expect(inputs.contains(.text("hello")))
-    }
-
-    @Test("送出自訂回答時題目已變:文字留在輸入框並提示;失敗後可回到自訂回答保留打的字")
-    func typedSubmitQuestionChanged() throws {
-        var (flow, option) = try Self.typedFlow()
-        _ = flow.beginTyped(option, draft: "")
-        Self.poll(&flow, screen: Self.permission)  // 題目換了(自訂回答已被結束,這裡再補一次進入以覆蓋舊題目的情況)
-        #expect(flow.typed == nil)
-
-        var (again, again2) = try Self.typedFlow()
-        _ = again.beginTyped(again2, draft: "")
-        // 用不屬於這題的選項送出
-        let foreign = PromptOption(number: 9, label: "Other", isCursor: false)
-        let result = again.submitTyped(option: foreign, text: "typed", isReadOnly: false)
-        #expect(result == .questionChanged(draft: "typed"))
-        #expect(again.notice == .questionChanged)
-
-        // 送出失敗後回到自訂回答
-        var (retry, option3) = try Self.typedFlow()
-        _ = retry.beginTyped(option3, draft: "")
-        guard case .send(let answer, _) = retry.submitTyped(option: option3, text: "keep", isReadOnly: false) else { return }
-        _ = retry.begin(answer: answer, isReadOnly: false)
-        _ = retry.finish(answer, result: .failed)
-        #expect(retry.resumeTypedAfterFailure(option: option3, text: "keep", currentDraft: "") == "keep")
-        #expect(retry.typed == option3)
-    }
-
-    @Test("提示在終端機被回答掉:自訂回答結束,打到一半的字留在輸入框")
-    func typedEndsWhenPromptGone() throws {
-        var (flow, option) = try Self.typedFlow()
-        _ = flow.beginTyped(option, draft: "before")
-        let outcome = Self.poll(&flow, screen: Self.idle, blocked: false, at: 1, draft: "half typed")
-        #expect(flow.typed == nil)
-        #expect(outcome.draft == "before\nhalf typed")
-    }
-
-    @Test("打自訂答案時畫面暫時看不出選單:維持卡片與自訂回答")
-    func typedSurvivesRedraw() throws {
-        var (flow, option) = try Self.typedFlow()
-        _ = flow.beginTyped(option, draft: "")
-        let before = flow.prompt
-        let outcome = Self.poll(&flow, screen: Self.idle, at: 1)
-        #expect(flow.prompt == before)
-        #expect(flow.typed == option)
-        #expect(outcome.agentBlocked)
-    }
-
-    @Test("「Type something.」已在自訂回答時仍可點,送出中不可")
-    func typedOptionState() throws {
-        var (flow, option) = try Self.typedFlow()
-        #expect(flow.optionState(for: option, isReadOnly: false) == .available)
-        _ = flow.beginTyped(option, draft: "")
-        #expect(flow.canBeginTyped(option))
-        #expect(flow.beginTyped(option, draft: "x") == nil)
     }
 }

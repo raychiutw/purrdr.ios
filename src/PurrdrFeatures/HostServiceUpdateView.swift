@@ -44,7 +44,7 @@ struct HostServiceUpdateView: View {
     private func command(_ title: String, _ command: String, identifier: String) -> some View {
         Section {
             Text(verbatim: command)
-                .font(.footnote.monospaced())
+                .font(.purrdr(.command))
                 .textSelection(.enabled)
                 .accessibilityIdentifier("hostServiceUpdate.command.\(identifier)")
             Button("Copy Command", systemImage: "document.on.document") { Clipboard.copy(command) }
@@ -79,7 +79,7 @@ struct HostServiceCommandRows: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondaryText)
             Text(verbatim: command)
-                .font(.footnote.monospaced())
+                .font(.purrdr(.command))
                 .textSelection(.enabled)
             Button("Copy Command", systemImage: "document.on.document") { Clipboard.copy(command) }
                 .buttonStyle(.borderless)

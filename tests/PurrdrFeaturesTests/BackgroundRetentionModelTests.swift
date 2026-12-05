@@ -81,16 +81,18 @@ struct BackgroundRetentionModelTests {
     @Test("保留期間:進背景、保留中、保留結束都沒有新的主機指令、連線不斷、列表與徽章沒有任何狀態寫入")
     func nothingHappensDuringRetention() async throws {
         let host = FakeHost()
-        await host.expect(HerdrCommand.bridge(), reply: .recorded("session.snapshot.ndjson"))
-        // 第二份快照留著:保留期間若有人偷讀列表,它就會被用掉(下面確認沒被用到)。
-        await host.expect(HerdrCommand.bridge(), reply: .recorded("session.snapshot.ndjson") { response in
-            SnapshotEdit.agent("w1:pA", in: &response) { $0["agent_status"] = "blocked" }
-        })
-        let model = HostsModel(store: MemoryHostStore(), demoChannel: host, makeChannel: { _, _, _ in FakeHost() })
+        // 第二份快照留著:保留期間若有人偷讀列表,讀到的列表就會不同(下面確認沒變)。
+        let service = await InMemoryHostService.serving(recordedSnapshots: [
+            Fixtures.data("session.snapshot.ndjson"),
+            Fixtures.modifiedLine("session.snapshot.ndjson") { response in
+                SnapshotEdit.agent("w1:pA", in: &response) { $0["agent_status"] = "blocked" }
+            },
+        ])
+        let model = HostsModel(store: MemoryHostStore(), demoChannel: host, demoHostService: service, makeChannel: { _, _, _ in FakeHost() })
         model.load()
         model.enterDemoMode()
         await model.agentList.load()
-        let executionsBefore = await host.executions.count
+        let requestsBefore = service.requests.count
         let rowsBefore = model.agentList.sections.flatMap(\.rows).map(\.id)
         let badge = NeedsYouBadge(merged: model.agentList)
         badge.start()
@@ -111,8 +113,7 @@ struct BackgroundRetentionModelTests {
         scheduler.fire?()
         for _ in 0..<50 { await Task.yield() }
 
-        #expect(await host.executions.count == executionsBefore, "沒有輪詢或重撥")
-        #expect(await host.unmetExpectations.count == 1, "保留期間有人讀了列表")
+        #expect(service.requests.count == requestsBefore, "沒有輪詢或重撥,也沒有人讀了列表")
         #expect(await host.disconnectCount == 0, "保留期間不丟連線")
         #expect(model.agentList.sections.flatMap(\.rows).map(\.id) == rowsBefore)
         #expect(!observed.isRaised, "沒有任何狀態寫入")

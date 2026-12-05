@@ -28,13 +28,12 @@ struct CrashNoticeBanner: View {
                         #endif
                     }
                 }
-                .buttonStyle(.bordered)
+                .secondaryInlineButton(size: .compact)
                 .accessibilityIdentifier("crashNotice.share")
                 Button("Dismiss") { model.dismiss() }
-                    .buttonStyle(.bordered)
+                    .secondaryInlineButton(size: .compact)
                     .accessibilityIdentifier("crashNotice.dismiss")
             }
-            .controlSize(.regular)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)

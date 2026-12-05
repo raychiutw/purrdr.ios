@@ -63,7 +63,7 @@ final class SendWhenDoneUITests: XCTestCase {
         let reordered = NSPredicate(format: "label CONTAINS 'second message'")
         XCTAssertTrue(items.element(boundBy: 0).wait(for: reordered, timeout: 10), "等待的條件沒有成立")
         XCTAssertTrue(queuedTexts(in: app)[1].contains("first message"), "順序沒有對調:\(queuedTexts(in: app))")
-        // 聊天返回後,主機首頁主機服務區裡展開的已配對裝置(#291、#742;UI 測試替身:這支 iPhone 與另一支唯讀的 iPad):
+        // 聊天返回後,主機頁 › 主機服務 › 已配對裝置清單頁(#291、#855;UI 測試替身:這支 iPhone 與另一支唯讀的 iPad):
         // 滑動別支裝置「撤銷」→ 確認後從列表消失;這支裝置沒有撤銷動作,也沒有移除主機。
         app.navigationBars.buttons.element(boundBy: 0).tap()
         openPairedDevices(app)
@@ -95,11 +95,15 @@ final class SendWhenDoneUITests: XCTestCase {
 
     @MainActor
     private func openPairedDevices(_ app: XCUIApplication) {
-        app.openHostsTab()
-        // 已配對裝置在主機首頁「主機服務」區裡,展開才列出(#742,不開子頁)。
+        app.openHostDetail()
+        // 主機頁 › 主機服務 › 已配對裝置(#855):兩層子頁,不再用展開列。
+        let service = app.element("hosts.hostService")
+        XCTAssertTrue(app.scrollIntoView(service, search: .down, limit: 12, timeout: 10), "主機頁沒有主機服務")
+        service.tap()
         let link = app.element("hosts.pairedDevices")
-        XCTAssertTrue(app.scrollIntoView(link, search: .down, limit: 12, timeout: 10), "主機 tab 沒有已配對裝置")
+        XCTAssertTrue(link.waitUntilExists(timeout: 10), "主機服務頁沒有已配對裝置")
         link.tap()
+        XCTAssertTrue(app.element("hosts.pairedDevices.page").waitUntilExists(timeout: 10), "沒有開出已配對裝置清單頁")
     }
 
 }

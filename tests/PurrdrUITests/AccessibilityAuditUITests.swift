@@ -157,7 +157,7 @@ final class AccessibilityAuditUITests: XCTestCase {
         for size in [nil, Self.ax5] {
             let app = XCUIApplication.launchAuditing(contentSize: size)
             _ = openChat("w1:p1", in: app)
-            app.conversationMoreItem("terminal.open").tap()
+            app.openConversationTerminal()
             XCTAssertTrue(app.element("terminal.screen").waitUntilExists(timeout: 10))
             try audit(app, "終端機", contentSize: size)
             app.terminate()
@@ -169,7 +169,7 @@ final class AccessibilityAuditUITests: XCTestCase {
     @MainActor
     private func openMenu(_ item: String, in app: XCUIApplication) {
         switch item {
-        case "menu.hosts": app.openHostsTab()
+        case "menu.hosts": app.openHostDetail()
         case "menu.newChat": app.openNewChat()
         default: XCTFail("沒有這個入口 \(item)")
         }
@@ -191,11 +191,12 @@ final class AccessibilityAuditUITests: XCTestCase {
             // 返回鈕:AX5 時系統只留箭頭，不以標題找。
             app.navigationBars["Share Host"].buttons.firstMatch.tap()
 
-            // 返回後主機頁還停在捲動的位置,頂列收合時「＋」不渲染:先捲回頂端。
+            // 返回主機詳細頁後再返回設定根頁,「＋」只在根頁。
+            app.navigationBars.buttons.element(boundBy: 0).tap()
             app.scrollToTopBar(containing: "hosts.add")
             XCTAssertTrue(app.buttons["hosts.add"].waitUntilExists(timeout: 5))
             app.buttons["hosts.add"].tap()
-            XCTAssertTrue(app.buttons["guide.option.ssh"].waitUntilExists(timeout: 5))
+            XCTAssertTrue(app.buttons["guide.option.macOS"].waitUntilExists(timeout: 5))
             try audit(app, "新增主機", contentSize: size)
             app.terminate()
         }
@@ -207,6 +208,7 @@ final class AccessibilityAuditUITests: XCTestCase {
             let app = XCUIApplication.uiTesting(contentSize: size)
             app.launch()
             app.open(URL(string: "purrdr://settings")!)
+            app.openAccount()
             app.waitForAccountSheet()
             try audit(app, "設定", contentSize: size)
             app.terminate()

@@ -17,16 +17,14 @@ public final class AgentListModel {
     public let updates: HostUpdates
     private let transcripts: TranscriptReader?
 
-    /// 離開期間的輪數(#308):讀這個 Agent 對話紀錄最後一小段(400 行、256 KiB),數 `openedAt` 之後的輪數。
-    /// 讀不到或沒有對話紀錄回 `nil`。
+    /// 離開期間的輪數(#308):由主機算(`conversation.away`)。
+    /// 離開不到 15 分鐘、沒有回覆、讀不到、主機沒有聊天通道或沒有對話紀錄回 `nil`。
     public func awayTurns(paneID: String, openedAt: Date, now: Date = Date()) async -> Int? {
-        guard let transcripts, let target = snapshot?.agents.first(where: { $0.paneID == paneID })?.transcriptTarget,
+        guard now.timeIntervalSince(openedAt) >= AwaySummary.threshold,
+              let transcripts, let target = snapshot?.agents.first(where: { $0.paneID == paneID })?.transcriptTarget,
               let file = try? await transcripts.locate(target),
-              let chunk = try? await transcripts.window(
-                  path: file.path, endingAt: file.size, lines: 400, maxBytes: 256 << 10)
-        else { return nil }
-        let items = Conversation.items(from: chunk.lines.flatMap(target.dialect.messages(in:)))
-        return AwaySummary.make(items: items, awayFrom: openedAt, cutoff: now)?.turns
+              let digest = try? await transcripts.awayDigest(path: file.path, since: openedAt, until: now) else { return nil }
+        return digest.turns > 0 ? digest.turns : nil
     }
     private let sleep: Sleep
 
@@ -101,8 +99,10 @@ public final class AgentListModel {
             await updates.liveUpdates.attach()
             return
         }
-        let previewsDue = WakeSignal(sleep: sleep)
+        let previewsDue = WakeSignal()
         let snapshotReads = updates.snapshotReads()
+        let sleep = sleep
+        let interval = Self.workingPreviewInterval
         // 聊天畫面已經讓主機更新來源讀到快照：不等下一份。
         if updates.snapshot != nil {
             hasPendingSnapshot = true
@@ -116,20 +116,26 @@ public final class AgentListModel {
                     previewsDue.wake()
                 }
             }
+            // 固定間隔，不因讀到快照重新計時：別的 Agent 的事件不斷來時，工作中的 Agent 也照樣更新。
+            group.addTask {
+                while (try? await sleep(interval)) != nil {
+                    await self.noteWorkingPreviewsDue()
+                    previewsDue.wake()
+                }
+            }
             while !Task.isCancelled {
                 do {
-                    try await previewsDue.wait(atMost: Self.workingPreviewInterval)
+                    try await previewsDue.wait(atMost: nil)
                 } catch {
                     break
                 }
-                if hasPendingSnapshot {
-                    let namedPanes = pendingNamedPanes
-                    hasPendingSnapshot = false
-                    pendingNamedPanes = []
-                    await refreshPreviews(namedPanes: namedPanes)
-                } else {
-                    await refreshWorkingPreviews()
-                }
+                guard hasPendingSnapshot || isWorkingPreviewRefreshDue else { continue }
+                var namedPanes = hasPendingSnapshot ? pendingNamedPanes : []
+                if isWorkingPreviewRefreshDue { namedPanes.formUnion(workingPaneIDs) }
+                hasPendingSnapshot = false
+                pendingNamedPanes = []
+                isWorkingPreviewRefreshDue = false
+                await refreshPreviews(namedPanes: namedPanes)
             }
             group.cancelAll()
         }
@@ -145,10 +151,16 @@ public final class AgentListModel {
         pendingNamedPanes.formUnion(namedPanes)
     }
 
-    /// 時間到(沒有新快照):工作中的 Agent 狀態事件不會來，合併成一個請求帶已知版本重讀，沒變主機只回 unchanged(#205)。
-    private func refreshWorkingPreviews() async {
-        guard let snapshot else { return }
-        await refreshPreviews(namedPanes: Set(snapshot.agents.filter { $0.status == .working }.map(\.paneID)))
+    /// 定期更新的時間到了，還沒更新預覽。
+    @ObservationIgnored private var isWorkingPreviewRefreshDue = false
+
+    private func noteWorkingPreviewsDue() {
+        isWorkingPreviewRefreshDue = true
+    }
+
+    /// 工作中的 Agent:狀態事件不會來，定期合併成一個請求帶已知版本重讀，沒變主機只回 unchanged(#205)。
+    private var workingPaneIDs: Set<String> {
+        Set((snapshot?.agents ?? []).filter { $0.status == .working }.map(\.paneID))
     }
 
     /// 工作中、狀態沒變的 Agent 預覽多久更新一次(列表可見時;狀態事件不會來)。

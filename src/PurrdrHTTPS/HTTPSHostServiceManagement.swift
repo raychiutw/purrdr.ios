@@ -20,6 +20,8 @@ extension HTTPSHostConnection: HostServiceManaging {
         switch result.outcome {
         case .started: return .started(from: result.fromVersion, to: result.toVersion)
         case .upToDate: return .upToDate(version: result.toVersion)
+        // 不認得的結果:無從得知有沒有開始更新，當成讀不懂的回應。
+        case .unrecognized: throw HostServiceError.unexpectedResponse
         }
     }
 
@@ -32,6 +34,10 @@ extension HTTPSHostConnection: HostServiceManaging {
     public func reconnectForHostServiceVersion() async throws -> String? {
         await disconnect()
         return try await withDeadline(HostCommandDeadline.standard) { try await self.hostServiceVersion() }
+    }
+
+    public func hostServiceFeatures() async throws -> [String]? {
+        try await hostServiceInfo().features
     }
 
     private func sendManagement(

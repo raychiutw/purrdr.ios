@@ -11,6 +11,20 @@ struct MeteredWebSocketTransport: WebSocketConnecting {
     }
 }
 
+/// 傳輸 seam 的計量:不論 adapter,都算 WebSocket 文字訊息的位元組。
+struct MeteredHostServiceTransport: HostServiceTransport {
+    let base: any HostServiceTransport
+    let sink: TrafficSink
+
+    func open(bearerToken: String) async throws -> any WebSocketSession {
+        MeteredWebSocketSession(base: try await base.open(bearerToken: bearerToken), sink: sink)
+    }
+
+    func allowTailscaleCheckRetry() async {
+        await base.allowTailscaleCheckRetry()
+    }
+}
+
 private struct MeteredWebSocketSession: WebSocketSession {
     let base: any WebSocketSession
     let sink: TrafficSink

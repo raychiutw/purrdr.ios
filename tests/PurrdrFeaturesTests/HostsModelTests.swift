@@ -15,9 +15,8 @@ struct HostsModelTests {
 
     @Test("Demo 模式中選 Demo 主機，Agent 列表讀 Demo 的資料")
     func noHostsUsesDemo() async {
-        let demo = FakeHost()
-        await demo.expect(HerdrCommand.bridge(), reply: .recorded("session.snapshot.ndjson"))
-        let model = HostsModel(store: MemoryHostStore(), demoChannel: demo, makeChannel: ChannelFactory().make)
+        let service = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")])
+        let model = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), demoHostService: service, makeChannel: ChannelFactory().make)
 
         model.load()
         model.enterDemoMode()
@@ -25,17 +24,18 @@ struct HostsModelTests {
 
         #expect(model.selection == .demo)
         #expect(model.agentList.list(for: model.selection)?.phase == .loaded)
-        #expect(await demo.unmetExpectations.isEmpty)
     }
 
-    @Test("有已存的主機時，Agent 列表經 SSH 讀那台主機(帶 pin、herdr session)")
+    @Test("有已存的主機時，Agent 列表經那台主機的主機服務(SSH 橋接,#754)讀;通道帶 pin")
     func savedHostDrivesAgentList() async throws {
         let store = MemoryHostStore()
         store.hosts = [Self.studio]
         let real = FakeHost()
-        await real.expect(HerdrCommand.bridge(HerdrInstallation(session: "work")), reply: .recorded("session.snapshot.ndjson"))
+        let service = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")])
         let factory = ChannelFactory(real)
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: factory.make)
+        let model = HostsModel(
+            store: store, demoChannel: FakeHost(), hostService: BridgesByAddress(["studio-mac": service.connection()]).access(),
+            makeChannel: factory.make)
 
         model.load()
         await model.agentList.load()
@@ -44,6 +44,8 @@ struct HostsModelTests {
         #expect(factory.endpoints == [Self.studio].compactMap(\.ssh?.endpoint))
         #expect(factory.pins == [Self.pin])
         #expect(model.agentList.sections.flatMap(\.rows).count == 3)
+        #expect(service.requests(of: "agents.list").count == 1)
+        #expect(await real.executions.isEmpty, "列表不再經通道送 herdr 指令")
     }
 
     @Test("冷啟動的背景載入:載入前 isLoaded 為 false(畫面顯示進度指示),讀完才套用主機並選取(#590)")
@@ -61,26 +63,26 @@ struct HostsModelTests {
         #expect(model.selection == .host(Self.studio.id))
     }
 
-    @Test("Windows 主機(連線測試偵測到的 OS):Agent 列表的 herdr 指令換成 PowerShell -EncodedCommand(#26)")
-    func windowsHostUsesPowerShell() async throws {
+    @Test("Windows 主機(連線測試偵測到的 OS):Agent 列表經主機服務讀(#754),不再對通道送 herdr 的 PowerShell 指令")
+    func windowsHostListsViaHostService() async throws {
         var pc = Self.studio
         pc.operatingSystem = .windows
         let store = MemoryHostStore()
         store.hosts = [pc]
         let real = FakeHost()
-        await real.expect(
-            PowerShell.encodedCommand(HostEditorModelTests.windowsHerdrScript("'--session' 'work' 'remote-api-bridge'")),
-            reply: .recorded("session.snapshot.ndjson"))
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(real).make)
+        let service = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")])
+        let model = HostsModel(
+            store: store, demoChannel: FakeHost(), hostService: BridgesByAddress(["studio-mac": service.connection()]).access(),
+            makeChannel: ChannelFactory(real).make)
 
         model.load()
         await model.agentList.load()
 
         #expect(model.agentList.sections.flatMap(\.rows).count == 3)
-        #expect(await real.unmetExpectations.isEmpty)
+        #expect(await real.executions.isEmpty)
     }
 
-    @Test("作業系統未知的主機(主機同步帶來的新主機):先偵測，偵測到 Windows 就不送 POSIX 指令，並記住 OS(#26)")
+    @Test("作業系統未知的主機(主機同步帶來的新主機):通道的第一個指令(橋接)之前先偵測，偵測到 Windows 就記住 OS(#26)")
     func unknownOperatingSystemIsDetectedBeforeCommands() async throws {
         var synced = Self.studio
         synced.operatingSystem = nil
@@ -88,15 +90,11 @@ struct HostsModelTests {
         store.hosts = [synced]
         let real = FakeHost()
         await real.expect(HerdrCommand.operatingSystem, reply: FakeReply(stdout: Data("MINGW64_NT-10.0-19045\n".utf8)))
-        await real.expect(
-            PowerShell.encodedCommand(HostEditorModelTests.windowsHerdrScript("'--session' 'work' 'remote-api-bridge'")),
-            reply: .recorded("session.snapshot.ndjson"))
         let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(real).make)
 
         model.load()
         await model.agentList.load()
 
-        #expect(model.agentList.sections.flatMap(\.rows).count == 3)
         #expect(await real.unmetExpectations.isEmpty)
         #expect(store.hosts.first?.operatingSystem == .windows, "偵測結果存起來，下次不必再偵測")
         #expect(model.hosts.first?.operatingSystem == .windows)
@@ -110,7 +108,6 @@ struct HostsModelTests {
         store.hosts = [synced]
         let real = FakeHost()
         await real.expect(HerdrCommand.operatingSystem, reply: FakeReply(stdout: Data("Linux\n".utf8)))
-        await real.expect(HerdrCommand.bridge(HerdrInstallation(session: "work")), reply: .recorded("session.snapshot.ndjson"))
         let log = RecordingDiagnosticLog()
         let model = HostsModel(store: store, demoChannel: FakeHost(), diagnostics: log.log, makeChannel: ChannelFactory(real).make)
         model.load()
@@ -124,7 +121,7 @@ struct HostsModelTests {
         #expect(log.messages.first?.contains("operating system") == true, "\(log.messages)")
     }
 
-    @Test("作業系統未知、偵測到 macOS／Linux:之後照常送 POSIX 指令(#26)")
+    @Test("作業系統未知、偵測到 macOS／Linux:記住 OS,之後照常送 POSIX 指令(#26)")
     func unknownOperatingSystemDetectsPosix() async throws {
         var synced = Self.studio
         synced.operatingSystem = nil
@@ -132,15 +129,24 @@ struct HostsModelTests {
         store.hosts = [synced]
         let real = FakeHost()
         await real.expect(HerdrCommand.operatingSystem, reply: FakeReply(stdout: Data("Linux\n".utf8)))
-        await real.expect(HerdrCommand.bridge(HerdrInstallation(session: "work")), reply: .recorded("session.snapshot.ndjson"))
         let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(real).make)
 
         model.load()
         await model.agentList.load()
 
-        #expect(model.agentList.sections.flatMap(\.rows).count == 3)
         #expect(await real.unmetExpectations.isEmpty)
         #expect(store.hosts.first?.operatingSystem == .linux)
+    }
+
+    /// 檔案頁的清單經 SSH 橋接的主機服務(`directory.list`,#783):家目錄 `/Users/demo` 底下什麼都沒有。
+    static func listingAccess() -> HostServiceAccess {
+        let service = InMemoryHostService { message in
+            guard case .directoryList(let request) = message else { return [] }
+            return [.directoryListResult(.init(
+                requestId: request.requestId, path: request.path, directories: [], truncated: false,
+                entries: request.includeFiles == true ? [] : nil))]
+        }
+        return HostServiceAccess(makeBridgeConnection: { _, _ in service.connection() })
     }
 
     @Test("登入 Shell 與檔案瀏覽開在選取中主機上，標題／副標是主機名稱")
@@ -149,8 +155,7 @@ struct HostsModelTests {
         store.hosts = [Self.studio]
         let real = FakeHost()
         await real.expectPTY(PTYRequest(columns: 80, rows: 24))
-        await real.expect(HostFolderCommand.list(nil), reply: FakeReply(stdout: Data("/Users/demo\n".utf8)))
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(real).make)
+        let model = HostsModel(store: store, demoChannel: FakeHost(), hostService: Self.listingAccess(), makeChannel: ChannelFactory(real).make)
         model.load()
 
         let shell = model.member(for: model.selection).loginShell()
@@ -165,55 +170,30 @@ struct HostsModelTests {
         #expect(await real.unmetExpectations.isEmpty)
     }
 
-    @Test("主機沒有 gzip 時記住：再開一次檔案瀏覽，上傳直接用 identity")
-    func filesRemembersHostWithoutGzip() async throws {
-        let store = MemoryHostStore()
-        store.hosts = [Self.studio]
-        let real = FakeHost()
-        let log = Data(String(repeating: "purrdr upload log line\n", count: 200).utf8)
-        let transfer = UploadTransfer.prepare(log, named: "first.log", deflate: SystemDeflate())
-        let home = FakeReply(stdout: Data("/Users/demo\n".utf8))
-        for _ in 0..<2 {
-            await real.expect(HostFolderCommand.list(nil), reply: home)
-            await real.expect(HostFolderCommand.list("/Users/demo"), reply: home)
-        }
-        await real.expect(
-            HostFolderCommand.upload(folder: "/Users/demo", name: "first.log", size: log.count, encoding: .gzip, transferSize: transfer.payload.count),
-            reply: FakeReply(exitCode: 69))
-        await real.expect(
-            HostFolderCommand.upload(folder: "/Users/demo", name: "first.log", size: log.count),
-            reply: FakeReply(stdout: Data("/Users/demo/first.log\n".utf8)))
-        await real.expect(
-            HostFolderCommand.upload(folder: "/Users/demo", name: "second.log", size: log.count),
-            reply: FakeReply(stdout: Data("/Users/demo/second.log\n".utf8)))
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(real).make)
-        model.load()
-
-        let first = model.member(for: model.selection).folderBrowser()
-        await first.load()
-        await first.upload(log, named: "first.log")
-        let second = model.member(for: model.selection).folderBrowser()
-        await second.load()
-        await second.upload(log, named: "second.log")
-
-        #expect(transfer.encoding == .gzip)
-        #expect(await real.unmetExpectations.isEmpty)
-        #expect(await real.executions.count == 7)
-    }
-
-    @Test("檔案瀏覽上傳文字檔時以 gzip 傳輸(系統 DEFLATE)")
-    func filesUploadUsesGzip() async throws {
+    @Test("檔案瀏覽上傳文字檔時以 gzip 傳輸(系統 DEFLATE),經主機服務的 folder.upload.*,通道上不執行任何指令")
+    func filesUploadUsesGzipThroughHostService() async throws {
         let store = MemoryHostStore()
         store.hosts = [Self.studio]
         let real = FakeHost()
         let log = Data(String(repeating: "purrdr upload log line\n", count: 200).utf8)
         let transfer = UploadTransfer.prepare(log, named: "build.log", deflate: SystemDeflate())
-        await real.expect(HostFolderCommand.list(nil), reply: FakeReply(stdout: Data("/Users/demo\n".utf8)))
-        await real.expect(
-            HostFolderCommand.upload(folder: "/Users/demo", name: "build.log", size: log.count, encoding: .gzip, transferSize: transfer.payload.count),
-            reply: FakeReply(stdout: Data("/Users/demo/build.log\n".utf8)))
-        await real.expect(HostFolderCommand.list("/Users/demo"), reply: FakeReply(stdout: Data("/Users/demo\n".utf8)))
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(real).make)
+        let service = InMemoryHostService(features: ["folder_upload"]) { message in
+            switch message {
+            case .directoryList(let request):
+                return [.directoryListResult(.init(
+                    requestId: request.requestId, path: request.path, directories: [], truncated: false,
+                    entries: request.includeFiles == true ? [] : nil))]
+            case .folderUploadStart(let start):
+                return [.folderUploadStartResult(.init(requestId: start.requestId, uploadId: "u1"))]
+            case .folderUploadChunk(let chunk):
+                return [.folderUploadChunkResult(.init(
+                    requestId: chunk.requestId, uploadId: "u1", received: transfer.payload.count, path: "/Users/demo/build.log", renamed: false))]
+            default: return []
+            }
+        }
+        let model = HostsModel(
+            store: store, demoChannel: FakeHost(), hostService: HostServiceAccess(makeBridgeConnection: { _, _ in service.connection() }),
+            makeChannel: ChannelFactory(real).make)
         model.load()
 
         let files = model.member(for: model.selection).folderBrowser()
@@ -221,8 +201,14 @@ struct HostsModelTests {
         await files.upload(log, named: "build.log")
 
         #expect(transfer.encoding == .gzip)
-        #expect(await real.executions.dropFirst().first?.stdin == transfer.payload)
-        #expect(await real.unmetExpectations.isEmpty)
+        let starts = service.requests(of: "folder.upload.start")
+        guard case .folderUploadStart(let start)? = starts.first else {
+            Issue.record("沒有送出 folder.upload.start")
+            return
+        }
+        #expect(start.encoding == .gzip && start.size == log.count && start.transferSize == transfer.payload.count)
+        #expect(start.folder == "/Users/demo" && start.name == "build.log")
+        #expect(await real.executions.isEmpty)
     }
 
     @Test("新增對話開在選取中主機(帶 herdr session);開始後重讀列表並開那個 pane 的聊天")
@@ -230,25 +216,33 @@ struct HostsModelTests {
         let store = MemoryHostStore()
         store.hosts = [Self.studio]
         let real = FakeHost()
-        let bridge = HerdrCommand.bridge(HerdrInstallation(session: "work"))
-        await real.expect(SSHNewChatFolders.command(for: "~/ledger"), reply: FakeReply(stdout: SSHNewChatFolders.output(path: "/Users/demo/ledger", folders: [])))
-        let created = #"{"id":"purrdr:workspace.create","result":{"type":"workspace_created","workspace":{"workspace_id":"w4","number":4,"label":"ledger","focused":false,"pane_count":1,"tab_count":1,"active_tab_id":"w4:t1","agent_status":"unknown"},"root_pane":{"pane_id":"w4:p1","terminal_id":"t","workspace_id":"w4","tab_id":"w4:t1","focused":false,"agent_status":"unknown","revision":0}}}"#
-        await real.expect(bridge, reply: FakeReply(stdout: Data(created.utf8) + [0x0A], trigger: .afterStdinLine))
-        await real.expect(bridge, reply: FakeReply(stdout: Data(#"{"id":"purrdr:agent.start","result":{"type":"agent_started"}}"#.utf8) + [0x0A], trigger: .afterStdinLine))
-        await real.expect(bridge, reply: FakeReply(stdout: Data(#"{"id":"purrdr:agent.prompt","result":{"type":"agent_prompted","delivery":"submitted"}}"#.utf8) + [0x0A], trigger: .afterStdinLine))
-        await real.expect(bridge, reply: .recorded("session.snapshot.ndjson"))
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(real).make)
+        // 建立 workspace、啟動 agent、資料夾解析與送出都經主機服務(#783):SSH 通道上沒有任何 herdr 或資料夾指令。
+        let service = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")]) { message in
+            switch message {
+            case .workspaceCreate(let request):
+                [.workspaceCreateResult(.init(requestId: request.requestId, workspaceId: "w4", rootPaneId: "w4:p1"))]
+            case .agentStart(let request): [.agentStartResult(.init(requestId: request.requestId, launchPending: false))]
+            case .agentPrompt(let request): [.agentPromptResult(.init(requestId: request.requestId, delivery: "submitted"))]
+            default: []
+            }
+        }
+        let model = HostsModel(
+            store: store, demoChannel: FakeHost(), hostService: BridgesByAddress(["studio-mac": service.connection()]).access(),
+            makeChannel: ChannelFactory(real).make)
         model.load()
 
         let newChat = model.member(for: model.selection).newChat()
         newChat.folder = "~/ledger"
         newChat.message = "Fix the CSV quoting"
-        let workspace = try #require(await newChat.start())
+        let started = await newChat.start()
+        let workspace = try #require(started, "failure: \(String(describing: newChat.failure?.text))")
         let chat = await model.startedChat(workspace, on: model.selection)
 
         #expect(chat == ChatRoute(host: .host(Self.studio.id), paneID: "w4:p1"))
         #expect(model.agentList.list(for: .host(Self.studio.id))?.phase == .loaded)
         #expect(await real.unmetExpectations.isEmpty)
+        #expect(service.requests(of: "agent.prompt").count == 1)
+        #expect(!service.requests(of: "agents.list").isEmpty)
     }
 
     @Test("主機清單依名稱排序，每列顯示名稱、user@host:port,設了具名 session 就附註(#37 故事 24)")
@@ -290,18 +284,17 @@ struct HostsModelTests {
     @Test("Demo 也演出多主機(#34):沒有已存主機時，列表合併 Demo 與示範主機(含一台連不上);主機清單沒有它們;新增主機後消失")
     func demoShowsCompanionHosts() async throws {
         let store = MemoryHostStore()
-        let demo = FakeHost()
-        await demo.expect(HerdrCommand.bridge(), reply: .recorded("session.snapshot.ndjson"))
-        let studio = FakeHost()
-        await studio.expect(HerdrCommand.bridge(), reply: .recorded("session.snapshot.ndjson"))
+        let snapshot = Fixtures.data("session.snapshot.ndjson")
+        let demoService = await InMemoryHostService.serving(recordedSnapshots: [snapshot])
+        let studioService = await InMemoryHostService.serving(recordedSnapshots: [snapshot])
         let buildBox = FakeHost()
         await buildBox.failConnection(with: SSHConnectionError.timedOut)
         let companions = [
-            DemoCompanionHost(id: UUID(), name: "Studio Mac", icon: .macMini, channel: studio),
-            DemoCompanionHost(id: UUID(), name: "Build Box", icon: .rack, channel: buildBox),
+            DemoCompanionHost(id: UUID(), name: "Studio Mac", icon: .macMini, channel: FakeHost(), hostService: studioService),
+            DemoCompanionHost(id: UUID(), name: "Build Box", icon: .rack, channel: buildBox, hostService: InMemoryHostService.unreachable()),
         ]
         let model = HostsModel(
-            store: store, demoChannel: demo, demoCompanions: companions, makeChannel: ChannelFactory(FakeHost()).make)
+            store: store, demoChannel: FakeHost(), demoCompanions: companions, demoHostService: demoService, makeChannel: ChannelFactory(FakeHost()).make)
 
         model.load()
         model.enterDemoMode()
@@ -376,13 +369,13 @@ struct HostsModelTests {
         #expect(model.screens.planUsage().host == .host(Self.httpsStudio.id))
     }
 
-    @Test("方案用量的查詢成本：Demo 主機不耗 token 與傳輸，SSH 主機需要傳輸;HTTPS 主機不支援、不連線")
+    @Test("方案用量的查詢成本:SSH 主機經主機服務需要傳輸;沒有主機服務傳輸的 Demo 組合沒有來源(不跑 SSH 腳本,#783);HTTPS 主機不支援、不連線")
     func planUsageCostFollowsConnection() async {
         let store = MemoryHostStore()
         store.hosts = [Self.studio, Self.httpsStudio]
         let real = FakeHost()
         let hostConsent = InMemoryHostWriteConsentStore()
-        hostConsent.grant(ClaudePlanUsageHost.feature.id, host: Self.httpsStudio.id.uuidString)
+        hostConsent.grant("claude-usage", host: Self.httpsStudio.id.uuidString)
         let model = HostsModel(store: store, demoChannel: FakeHost(), hostConsent: hostConsent, makeChannel: ChannelFactory(real).make)
         model.load()
         let usage = model.screens.planUsage()
@@ -390,7 +383,7 @@ struct HostsModelTests {
 
         #expect(usage.cost == .transfer)
         usage.select(host: .demo)
-        #expect(usage.cost == .free)
+        #expect(usage.cost == nil)
         usage.select(host: .host(Self.httpsStudio.id))
         await usage.untilIdle()
         #expect(usage.cost == nil)
@@ -399,7 +392,7 @@ struct HostsModelTests {
         #expect(await real.executions.isEmpty)
     }
 
-    @Test("Codex 的方案用量：SSH 主機經主機通道(需要傳輸)、Demo 主機不耗 token 與傳輸;HTTPS 主機不支援")
+    @Test("Codex 的方案用量:SSH 主機經主機服務(需要傳輸);沒有主機服務傳輸的 Demo 組合沒有來源;HTTPS 主機不支援")
     func codexPlanUsageFollowsConnection() async {
         let store = MemoryHostStore()
         store.hosts = [Self.studio, Self.httpsStudio]
@@ -410,7 +403,7 @@ struct HostsModelTests {
 
         #expect(usage.cost == .transfer)
         usage.select(host: .demo)
-        #expect(usage.cost == .free)
+        #expect(usage.cost == nil)
         usage.select(host: .host(Self.httpsStudio.id))
         #expect(usage.cost == nil)
         usage.disappeared()
@@ -424,9 +417,9 @@ struct HostsModelTests {
         other.name = "Zeta"
         store.hosts = [Self.studio, other]
         let hostConsent = InMemoryHostWriteConsentStore()
-        hostConsent.grant(ClaudePlanUsageHost.feature.id, host: Self.studio.id.uuidString)
+        hostConsent.grant("claude-usage", host: Self.studio.id.uuidString)
         hostConsent.grant("theme", host: Self.studio.id.uuidString)
-        hostConsent.grant(ClaudePlanUsageHost.feature.id, host: other.id.uuidString)
+        hostConsent.grant("claude-usage", host: other.id.uuidString)
         let model = HostsModel(store: store, demoChannel: FakeHost(), hostConsent: hostConsent, makeChannel: ChannelFactory(FakeHost(), FakeHost()).make)
         model.load()
 
@@ -435,9 +428,9 @@ struct HostsModelTests {
         #expect(store.hosts.map(\.id) == [other.id])
         #expect(model.rows.map(\.id) == [other.id])
         #expect(model.selection == .host(other.id))
-        #expect(!hostConsent.isGranted(ClaudePlanUsageHost.feature.id, host: Self.studio.id.uuidString))
+        #expect(!hostConsent.isGranted("claude-usage", host: Self.studio.id.uuidString))
         #expect(!hostConsent.isGranted("theme", host: Self.studio.id.uuidString))
-        #expect(hostConsent.isGranted(ClaudePlanUsageHost.feature.id, host: other.id.uuidString))
+        #expect(hostConsent.isGranted("claude-usage", host: other.id.uuidString))
 
         try await model.delete(other.id)
         #expect(model.selection == .demo)

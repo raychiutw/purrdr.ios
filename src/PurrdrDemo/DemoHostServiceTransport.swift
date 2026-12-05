@@ -1,0 +1,1092 @@
+import Foundation
+import PurrdrCore
+import PurrdrHTTPS
+import PurrdrSSH
+
+/// Demo 的主機服務傳輸 adapter(#775):對 app 說主機服務協定，不連網。
+///
+/// 背後仍是 `DemoHost` 的範例狀態(像真的主機服務背後是 herdr);協定沒涵蓋的操作回 `demo_unsupported`，不退回別條路。
+public struct DemoHostServiceTransport: HostServiceTransport {
+    private let host: DemoHost
+
+    public init(host: DemoHost) {
+        self.host = host
+    }
+
+    public func open(bearerToken: String) async throws -> any WebSocketSession {
+        try await host.ensureReachable()
+        return DemoHostServiceSession(host: host)
+    }
+
+    public func allowTailscaleCheckRetry() async {
+        await host.allowTailscaleCheckRetry()
+    }
+}
+
+/// 一條 Demo 主機服務連線:收協定訊息、回協定訊息。
+actor DemoHostServiceSession: WebSocketSession {
+    static let hostServiceVersion = "0.19.0"
+    private static let homeDirectory = "/Users/demo"
+    /// 追蹤對話紀錄的檢查間隔(主機服務是檔案變動就推送)。
+    private static let followInterval: Duration = .milliseconds(150)
+
+    private let host: DemoHost
+    private nonisolated let inbox: AsyncStream<WebSocketMessage>
+    private let outbox: AsyncStream<WebSocketMessage>.Continuation
+    private var eventStreams: [String: EventStream] = [:]
+    private var transcriptFollows: [String: Task<Void, Never>] = [:]
+    private var terminals: [String: Terminal] = [:]
+    private var uploads: [String: Upload] = [:]
+    private var folderUploads: [String: FolderUploadState] = [:]
+    /// 開著的 Agent 請求訂閱(串流識別碼 → 轉送它的工作與在 `DemoAgentRequests` 的訂閱)。
+    private var requestStreams: [String: (forwarding: Task<Void, Never>, subscription: UUID)] = [:]
+    private var isClosed = false
+
+    /// 進行中的上傳(內容不保存，收滿才回路徑)。
+    private struct Upload {
+        var size: Int
+        var fileExtension: String?
+        var received: Int
+    }
+
+    /// 進行中的資料夾上傳(`folder.upload.*`):size 與 received 以傳輸 bytes 計。
+    private struct FolderUploadState {
+        var folder: String
+        var name: String
+        var size: Int
+        var transferSize: Int
+        var received: Int
+    }
+
+    /// 開著的事件訂閱:herdr 的訂閱通道與轉送它的工作。
+    private struct EventStream {
+        var bridge: any ExecSession
+        var forwarding: Task<Void, Never>
+    }
+
+    /// 開著的 Pane 終端機(串流識別碼是開啟請求的識別碼):Demo 的 shell 與轉送它輸出的工作。
+    private struct Terminal {
+        var control: any ExecSession
+        var forwarding: Task<Void, Never>
+    }
+
+    init(host: DemoHost) {
+        self.host = host
+        (inbox, outbox) = AsyncStream<WebSocketMessage>.makeStream()
+    }
+
+    func send(_ text: String) async throws {
+        guard !isClosed else { throw HostServiceError.connectionLost }
+        guard let message = try? JSONDecoder().decode(HostServiceProtocol.ClientMessage.self, from: Data(text.utf8)) else {
+            return reply(.errorMessage(.init(code: .invalidMessage, message: "invalid message")))
+        }
+        await handle(message)
+    }
+
+    nonisolated func receive() async throws -> WebSocketMessage {
+        var iterator = inbox.makeAsyncIterator()
+        return await iterator.next() ?? .closed(code: nil)
+    }
+
+    func sendPing() async throws {}
+
+    func close() async {
+        guard !isClosed else { return }
+        isClosed = true
+        for stream in eventStreams.values {
+            stream.forwarding.cancel()
+            await stream.bridge.close()
+        }
+        for follow in transcriptFollows.values { follow.cancel() }
+        for terminal in terminals.values {
+            terminal.forwarding.cancel()
+            await terminal.control.close()
+        }
+        for (_, stream) in requestStreams {
+            stream.forwarding.cancel()
+            await host.agentRequests.unsubscribe(stream.subscription)
+        }
+        requestStreams = [:]
+        eventStreams = [:]
+        transcriptFollows = [:]
+        terminals = [:]
+        outbox.yield(.closed(code: 1000))
+        outbox.finish()
+    }
+
+    // MARK: - 訊息
+
+    private func handle(_ message: HostServiceProtocol.ClientMessage) async {
+        switch message {
+        case .hello(let hello):
+            reply(.welcome(Self.welcome(for: hello)))
+        case .agentsList(let request):
+            await answer(request.requestId, method: "session.snapshot", params: [:]) { result in
+                guard let snapshot = result["snapshot"] as? [String: Any] else { return nil }
+                return .agentsListResult(Self.agentsList(from: snapshot, requestID: request.requestId))
+            }
+        case .paneSendKeys(let request):
+            await answer(request.requestId, method: "pane.send_keys", params: ["pane_id": request.paneId, "keys": request.keys]) { _ in
+                .paneSendKeysResult(.init(requestId: request.requestId))
+            }
+        case .paneSendText(let request):
+            await answer(request.requestId, method: "pane.send_text", params: ["pane_id": request.paneId, "text": request.text]) { _ in
+                .paneSendTextResult(.init(requestId: request.requestId))
+            }
+        case .agentPrompt(let request):
+            await host.agentRequests.openScenario(text: request.text, paneID: request.paneId)
+            await answer(request.requestId, method: "agent.prompt", params: ["target": request.paneId, "text": request.text]) { _ in
+                .agentPromptResult(.init(requestId: request.requestId))
+            }
+        case .paneRead(let request):
+            let format = request.format == .ansi ? "ansi" : "text"
+            await answer(request.requestId, method: "pane.read", params: ["pane_id": request.paneId, "format": format]) { result in
+                guard let text = (result["read"] as? [String: Any])?["text"] as? String else { return nil }
+                return .paneReadResult(.init(requestId: request.requestId, text: text, screen: text, truncated: false))
+            }
+        case .eventsSubscribe(let request):
+            await subscribe(request)
+        case .eventsUnsubscribe(let request):
+            await unsubscribe(request)
+        case .transcriptLocate(let request):
+            await locate(request)
+        case .transcriptWindow(let request):
+            rejectRawTranscript(request.requestId)
+        case .transcriptFollow(let request):
+            rejectRawTranscript(request.requestId)
+        case .transcriptUnfollow(let request):
+            transcriptFollows.removeValue(forKey: request.streamId)?.cancel()
+            reply(.transcriptUnfollowResult(.init(requestId: request.requestId)))
+        case .transcriptPreviews(let request):
+            rejectRawTranscript(request.requestId)
+        case .conversationOpen(let request):
+            await conversationOpen(request)
+        case .conversationOlder(let request):
+            await conversationOlder(request)
+        case .conversationClose(let request):
+            transcriptFollows.removeValue(forKey: request.streamId)?.cancel()
+            reply(.conversationCloseResult(.init(requestId: request.requestId)))
+        case .conversationPreviews(let request):
+            await conversationPreviews(request)
+        case .conversationSubagent(let request):
+            await conversationSubagent(request)
+        case .conversationAway(let request):
+            await conversationAway(request)
+        case .transcriptSubagent(let request):
+            await subagent(request)
+        case .transcriptWorkflowRun(let request):
+            await workflow(request)
+        case .transcriptDelegation(let request):
+            rejectRawTranscript(request.requestId)
+        case .paneTerminalOpen(let request):
+            await openTerminal(request)
+        case .paneTerminalInput(let request):
+            await writeToTerminal(request.streamId, ["type": "terminal.input", "bytes": request.bytes])
+        case .paneTerminalResize(let request):
+            await writeToTerminal(request.streamId, ["type": "terminal.resize", "cols": request.columns, "rows": request.rows])
+        case .paneTerminalScroll(let request):
+            await writeToTerminal(request.streamId, ["type": "terminal.scroll", "direction": request.direction.rawValue, "lines": request.lines])
+        case .paneTerminalClose(let request):
+            await closeTerminal(request.streamId)
+        case .fileStat(let request):
+            await fileStat(request)
+        case .fileRead(let request):
+            await fileRead(request)
+        case .gitStatus(let request):
+            gitStatus(request)
+        case .gitDiff(let request):
+            gitDiff(request)
+        case .usageClaude(let request):
+            await serve(request.requestId) {
+                .usageClaudeResult(.init(
+                    requestId: request.requestId, installed: true, capturedAt: Self.timestamp(-60),
+                    periods: [.init(kind: .fiveHour, usedPercentage: 38, resetsAt: Self.timestamp(2 * 3600 + 13 * 60)),
+                              .init(kind: .week, usedPercentage: 61, resetsAt: Self.timestamp(3 * 86400))]))
+            }
+        case .usageCodex(let request):
+            await serve(request.requestId) {
+                .usageCodexResult(.init(
+                    requestId: request.requestId, capturedAt: Self.timestamp(-60),
+                    periods: [.init(kind: .fiveHour, usedPercentage: 24, resetsAt: Self.timestamp(3 * 3600 + 40 * 60)),
+                              .init(kind: .week, usedPercentage: 47, resetsAt: Self.timestamp(5 * 86400))]))
+            }
+        case .usageAntigravity(let request):
+            await serve(request.requestId) {
+                let isInstalled = await host.protocolState.antigravityUsageInstalled
+                return .usageAntigravityResult(.init(
+                    requestId: request.requestId, wrapperActive: isInstalled, antigravityFound: true,
+                    capturedAt: isInstalled ? Self.timestamp(-60) : nil, periods: isInstalled ? Self.antigravityPeriods : [],
+                    model: isInstalled ? "Gemini 4 Neon (Medium)" : nil))
+            }
+        case .antigravityUsageStatus(let request):
+            await serve(request.requestId) {
+                let isInstalled = await host.protocolState.antigravityUsageInstalled
+                return .antigravityUsageStatusResult(.init(
+                    requestId: request.requestId, wrapperActive: isInstalled, antigravityFound: true, supported: true))
+            }
+        case .antigravityUsageInstall(let request):
+            await serve(request.requestId) {
+                await host.updateProtocolState { $0.antigravityUsageInstalled = true }
+                return .antigravityUsageInstallResult(.init(
+                    requestId: request.requestId, wrapperActive: true, antigravityFound: true, supported: true))
+            }
+        case .antigravityUsageRemove(let request):
+            await serve(request.requestId) {
+                await host.updateProtocolState { $0.antigravityUsageInstalled = false }
+                return .antigravityUsageRemoveResult(.init(
+                    requestId: request.requestId, wrapperActive: false, antigravityFound: true, supported: true))
+            }
+        case .usageSessionContext(let request):
+            await serve(request.requestId) {
+                await host.waitForUsageReadIfDelayed()
+                return .usageSessionContextResult(.init(requestId: request.requestId, sessions: []))
+            }
+        case .herdrThemeRead(let request):
+            await serve(request.requestId) {
+                let isUnchanged = request.knownVersion == Self.themeVersion
+                return .herdrThemeReadResult(.init(
+                    requestId: request.requestId, state: .theme, unchanged: isUnchanged, version: Self.themeVersion,
+                    toml: isUnchanged ? nil : DemoFiles.sampleHerdrConfig))
+            }
+        case .themeReferenceStatus(let request):
+            await serve(request.requestId) {
+                let isInstalled = await host.protocolState.themeReferenceInstalled
+                return .themeReferenceStatusResult(.init(requestId: request.requestId, installed: isInstalled))
+            }
+        case .themeReferenceInstall(let request):
+            await serve(request.requestId) {
+                await host.updateProtocolState { $0.themeReferenceInstalled = true }
+                return .themeReferenceInstallResult(.init(requestId: request.requestId, installed: true))
+            }
+        case .themeReferenceRemove(let request):
+            await serve(request.requestId) {
+                await host.updateProtocolState { $0.themeReferenceInstalled = false }
+                return .themeReferenceRemoveResult(.init(requestId: request.requestId, installed: false))
+            }
+        case .codexLauncherStatus(let request):
+            await serve(request.requestId) {
+                let isInstalled = await host.protocolState.codexLauncherInstalled
+                return .codexLauncherStatusResult(.init(requestId: request.requestId, installed: isInstalled, supported: true))
+            }
+        case .codexLauncherInstall(let request):
+            await serve(request.requestId) {
+                await host.updateProtocolState { $0.codexLauncherInstalled = true }
+                return .codexLauncherInstallResult(.init(requestId: request.requestId, installed: true, supported: true))
+            }
+        case .codexLauncherRemove(let request):
+            await serve(request.requestId) {
+                await host.updateProtocolState { $0.codexLauncherInstalled = false }
+                return .codexLauncherRemoveResult(.init(requestId: request.requestId, installed: false, supported: true))
+            }
+        case .agentIntegrationStatus(let request):
+            await serve(request.requestId) {
+                let missing = await host.protocolState.agentIntegrationMissing
+                let byPurrdr = await host.protocolState.agentIntegrationInstalledByPurrdr
+                let entries = ["claude", "codex"].map { Self.integration($0, missing: missing, byPurrdr: byPurrdr) }
+                return .agentIntegrationStatusResult(.init(requestId: request.requestId, integrations: entries))
+            }
+        case .agentIntegrationInstall(let request):
+            await serve(request.requestId) {
+                await host.updateProtocolState {
+                    $0.agentIntegrationMissing.remove(request.agent)
+                    $0.agentIntegrationInstalledByPurrdr.insert(request.agent)
+                }
+                let state = await host.protocolState
+                return .agentIntegrationInstallResult(.init(
+                    requestId: request.requestId,
+                    integration: Self.integration(request.agent, missing: state.agentIntegrationMissing, byPurrdr: state.agentIntegrationInstalledByPurrdr),
+                    restartRequired: true))
+            }
+        case .agentIntegrationRestore(let request):
+            await serve(request.requestId) {
+                let before = await host.protocolState
+                let wasByPurrdr = before.agentIntegrationInstalledByPurrdr.contains(request.agent)
+                if wasByPurrdr {
+                    await host.updateProtocolState {
+                        $0.agentIntegrationMissing.insert(request.agent)
+                        $0.agentIntegrationInstalledByPurrdr.remove(request.agent)
+                    }
+                }
+                let state = await host.protocolState
+                return .agentIntegrationRestoreResult(.init(
+                    requestId: request.requestId, restored: wasByPurrdr, reason: wasByPurrdr ? nil : .notInstalledByPurrdr,
+                    integration: Self.integration(request.agent, missing: state.agentIntegrationMissing, byPurrdr: state.agentIntegrationInstalledByPurrdr)))
+            }
+        case .agentRequestsSubscribe(let request):
+            await subscribeToRequests(request)
+        case .agentRequestsUnsubscribe(let request):
+            await unsubscribeFromRequests(request)
+        case .permissionAnswer(let request):
+            await answerPermission(request)
+        case .questionAnswer(let request):
+            await answerQuestion(request)
+        case .directoryList(let request):
+            await serve(request.requestId) { await listDirectory(request) }
+        case .youShouldKnowRead(let request):
+            await serve(request.requestId) { await readYouShouldKnow(request) }
+        case .youShouldKnowKnewIt(let request):
+            await serve(request.requestId) { await knewIt(request) }
+        case .youShouldKnowDismiss(let request):
+            await serve(request.requestId) {
+                await changeYouShouldKnow(.dismiss, requestID: request.requestId, session: request.sessionId, kind: request.kind,
+                    line: request.line, shownAt: request.shownAt, expectedVersion: request.expectedVersion)
+            }
+        case .youShouldKnowLearnMore(let request):
+            await serve(request.requestId) {
+                await changeYouShouldKnow(.learnMore, requestID: request.requestId, session: request.sessionId, kind: request.kind,
+                    line: request.line, shownAt: request.shownAt, expectedVersion: request.expectedVersion)
+            }
+        case .youShouldKnowRestore(let request):
+            await serve(request.requestId) {
+                let restored = await host.protocolState.youShouldKnow.original != nil
+                await host.updateProtocolState { $0.youShouldKnow = DemoYouShouldKnowStore() }
+                return .youShouldKnowRestoreResult(.init(requestId: request.requestId, restored: restored))
+            }
+        case .agentsInstalled(let request):
+            await serve(request.requestId) {
+                // Demo 主機三種 Agent 都「裝了」。
+                .agentsInstalledResult(.init(
+                    requestId: request.requestId, agents: ["claude", "codex", "agy"].map { .init(agent: $0, installed: true) }))
+            }
+        case .modelCatalogRead(let request):
+            await serve(request.requestId) {
+                // 沒有 Claude Code 的快取:解析器退到公開目錄與內建對照表。
+                .modelCatalogReadResult(.init(requestId: request.requestId, catalog: #"{"models":[]}"#))
+            }
+        case .fileUploadStart(let request):
+            await startUpload(request)
+        case .fileUploadChunk(let request):
+            await receiveUploadChunk(request)
+        case .folderUploadStart(let request):
+            await startFolderUpload(request)
+        case .folderUploadChunk(let request):
+            await receiveFolderUploadChunk(request)
+        case .slashList(let request):
+            await serve(request.requestId) { .slashListResult(DemoSlashList.result(requestID: request.requestId, paneID: request.paneId)) }
+        case .pushStatus(let request):
+            await serve(request.requestId) { await { let push = await Self.pushState(host, device: request.deviceId); return .pushStatusResult(.init(requestId: request.requestId, pluginInstalled: push.installed, paired: push.paired, otherDevices: push.others)) }() }
+        case .pushInstall(let request):
+            await serve(request.requestId) {
+                await host.updateProtocolState {
+                    $0.pushPluginInstalled = true
+                    $0.pushPairings[request.deviceId] = request.pairing.muted ?? []
+                }
+                return await { let push = await Self.pushState(host, device: request.deviceId); return .pushInstallResult(.init(requestId: request.requestId, pluginInstalled: push.installed, paired: push.paired, otherDevices: push.others)) }()
+            }
+        case .pushRemove(let request):
+            await serve(request.requestId) {
+                await host.updateProtocolState {
+                    $0.pushPairings[request.deviceId] = nil
+                    // 最後一支裝置移除時,外掛一起移除(與主機服務相同)。
+                    if $0.pushPairings.isEmpty { $0.pushPluginInstalled = false }
+                }
+                return await { let push = await Self.pushState(host, device: request.deviceId); return .pushRemoveResult(.init(requestId: request.requestId, pluginInstalled: push.installed, paired: push.paired, otherDevices: push.others)) }()
+            }
+        case .pushUpdateMuted(let request):
+            await serve(request.requestId) {
+                guard await host.protocolState.pushPairings[request.deviceId] != nil else {
+                    return .errorMessage(.init(requestId: request.requestId, code: .pushNotPaired, message: "not paired"))
+                }
+                await host.updateProtocolState { $0.pushPairings[request.deviceId] = request.muted }
+                return await { let push = await Self.pushState(host, device: request.deviceId); return .pushUpdateMutedResult(.init(requestId: request.requestId, pluginInstalled: push.installed, paired: push.paired, otherDevices: push.others)) }()
+            }
+        // Workspace 與 Tab 的操作(#458、#537):Demo 的 herdr 支援改名、關閉、新增 Tab 與啟動 Agent,照轉;
+        // 建立 Workspace／worktree 由 herdr 回 demo_unsupported(說明加自己的主機)。
+        case .workspaceRename(let request):
+            await answer(request.requestId, method: "workspace.rename", params: ["workspace_id": request.workspaceId, "label": request.label]) { result in
+                .workspaceRenameResult(.init(requestId: request.requestId, label: (result["workspace"] as? [String: Any])?["label"] as? String))
+            }
+        case .workspaceClose(let request):
+            await answer(request.requestId, method: "workspace.close", params: ["workspace_id": request.workspaceId]) { _ in
+                .workspaceCloseResult(.init(requestId: request.requestId))
+            }
+        case .tabRename(let request):
+            await answer(request.requestId, method: "tab.rename", params: ["tab_id": request.tabId, "label": request.label]) { result in
+                .tabRenameResult(.init(requestId: request.requestId, label: (result["tab"] as? [String: Any])?["label"] as? String))
+            }
+        case .tabClose(let request):
+            await answer(request.requestId, method: "tab.close", params: ["tab_id": request.tabId]) { _ in
+                .tabCloseResult(.init(requestId: request.requestId))
+            }
+        case .tabCreate(let request):
+            var params: [String: Any] = ["workspace_id": request.workspaceId]
+            if let label = request.label { params["label"] = label }
+            await answer(request.requestId, method: "tab.create", params: params) { result in
+                guard let tabID = (result["tab"] as? [String: Any])?["tab_id"] as? String,
+                    let paneID = (result["root_pane"] as? [String: Any])?["pane_id"] as? String
+                else { return nil }
+                return .tabCreateResult(.init(requestId: request.requestId, tabId: tabID, rootPaneId: paneID))
+            }
+        case .agentStart(let request):
+            await answer(request.requestId, method: "agent.start", params: ["pane_id": request.paneId, "kind": request.kind]) { result in
+                let pending = (result["agent"] as? [String: Any])?["launch_pending"] as? Bool ?? false
+                return .agentStartResult(.init(requestId: request.requestId, launchPending: pending))
+            }
+        case .workspaceCreate(let request):
+            await answer(request.requestId, method: "workspace.create", params: ["cwd": request.cwd]) { _ in nil }
+        case .worktreeCreate(let request):
+            await answer(request.requestId, method: "worktree.create", params: ["workspace_id": request.workspaceId]) { _ in nil }
+        case .paneReportPresence(let request):
+            // 純裝飾:Demo 沒有桌機側欄,收下即可。
+            await serve(request.requestId) { .paneReportPresenceResult(.init(requestId: request.requestId)) }
+        case .authorizedKeyRestore(let request):
+            // Demo 沒有真的 authorized_keys:直接回已還原。
+            await serve(request.requestId) { .authorizedKeyRestoreResult(.init(requestId: request.requestId, restored: true)) }
+        case .deviceRevokeSelf(let request):
+            // Demo 沒有真的權杖:收下即可。
+            await serve(request.requestId) { .deviceRevokeSelfResult(.init(requestId: request.requestId, deviceId: "demo-device")) }
+        default:
+            replyUnsupported(requestID: Self.requestID(of: message))
+        }
+    }
+
+    private static func integration(_ agent: String, missing: Set<String>, byPurrdr: Set<String>) -> HostServiceProtocol.AgentIntegration {
+        let isMissing = missing.contains(agent)
+        return HostServiceProtocol.AgentIntegration(
+            agent: agent, state: isMissing ? .notInstalled : .current, version: isMissing ? nil : 2, latestVersion: isMissing ? nil : 2,
+            installedByPurrdr: byPurrdr.contains(agent))
+    }
+
+    private static func welcome(for hello: HostServiceProtocol.Hello) -> HostServiceProtocol.Welcome {
+        HostServiceProtocol.Welcome(
+            requestId: hello.requestId, protocolVersion: HostServiceProtocol.version, hostServiceVersion: hostServiceVersion,
+            herdr: .init(version: "0.9.5", protocol: 22, capabilities: []), readOnly: false, homeDirectory: homeDirectory,
+            hostId: "demo-host", features: ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "you_should_know_actions", "agent_integration", "folder_upload", "pane_presence", "slash_list_context", "authorized_key_restore", "device_revoke_self"])
+    }
+
+    /// 對 `DemoHost` 的 herdr 通道送一個請求，結果交給 `makeReply`;herdr 回錯誤時照實轉成協定錯誤。
+    private func answer(
+        _ requestID: String, method: String, params: [String: Any],
+        makeReply: ([String: Any]) -> HostServiceProtocol.ServerMessage?
+    ) async {
+        do {
+            let response = try await herdrRequest(method: method, params: params)
+            if let error = response["error"] as? [String: Any] {
+                return replyHerdrError(requestID: requestID, error: error)
+            }
+            guard let result = response["result"] as? [String: Any], let message = makeReply(result) else {
+                return reply(.errorMessage(.init(requestId: requestID, code: .internalError, message: "unexpected demo response")))
+            }
+            reply(message)
+        } catch {
+            await fail(requestID, error)
+        }
+    }
+
+    private func herdrRequest(method: String, params: [String: Any]) async throws -> [String: Any] {
+        let bridge = try await host.execute(HerdrCommand.bridge())
+        let request: [String: Any] = ["id": "demo", "method": method, "params": params]
+        try await bridge.write(try JSONSerialization.data(withJSONObject: request) + [0x0A])
+        for try await output in bridge.output {
+            guard case .stdout(let line) = output else { continue }
+            await bridge.close()
+            return (try? JSONSerialization.jsonObject(with: line)) as? [String: Any] ?? [:]
+        }
+        return [:]
+    }
+
+    /// 斷網與連線中斷:關掉這條連線(app 會看到斷線);其他錯誤照實回報。
+    private func fail(_ requestID: String?, _ error: any Error) async {
+        switch error {
+        case is CancellationError:
+            return
+        case is SSHConnectionError:
+            await close()
+        case TranscriptReadError.unreadable:
+            reply(.errorMessage(.init(requestId: requestID, code: .transcriptUnreadable, message: "transcript unreadable")))
+        case is TranscriptReadError:
+            reply(.errorMessage(.init(requestId: requestID, code: .transcriptAbsent, message: "transcript not found")))
+        default:
+            reply(.errorMessage(.init(requestId: requestID, code: .herdrUnavailable, message: "demo host unavailable")))
+        }
+    }
+
+    // MARK: - 事件
+
+    private func subscribe(_ request: HostServiceProtocol.EventsSubscribe) async {
+        let wanted = request.subscriptions
+        do {
+            let bridge = try await host.execute(HerdrCommand.bridge())
+            let subscriptions = wanted.map { entry -> [String: Any] in
+                var subscription: [String: Any] = ["type": entry.event]
+                if let paneID = entry.paneId { subscription["pane_id"] = paneID }
+                return subscription
+            }
+            let line: [String: Any] = ["id": "demo", "method": "events.subscribe", "params": ["subscriptions": subscriptions]]
+            try await bridge.write(try JSONSerialization.data(withJSONObject: line) + [0x0A])
+            let streamID = request.streamId
+            let forwarding = Task { [weak self] in
+                var isFirstLine = true
+                do {
+                    for try await output in bridge.output {
+                        guard case .stdout(let data) = output else { continue }
+                        if isFirstLine {
+                            isFirstLine = false
+                            await self?.acceptSubscription(request)
+                            continue
+                        }
+                        await self?.forward(data, streamID: streamID, wanted: wanted)
+                    }
+                } catch {
+                    await self?.fail(nil, SSHConnectionError.connectionLost)
+                }
+            }
+            eventStreams[streamID] = EventStream(bridge: bridge, forwarding: forwarding)
+        } catch {
+            await fail(request.requestId, error)
+        }
+    }
+
+    private func acceptSubscription(_ request: HostServiceProtocol.EventsSubscribe) {
+        reply(.eventsSubscribeResult(.init(requestId: request.requestId, streamId: request.streamId)))
+    }
+
+    /// herdr 的事件行(`{"event":…,"data":{"pane_id":…}}`)依訂閱過濾後轉成協定事件。
+    private func forward(_ data: Data, streamID: String, wanted: [HostServiceProtocol.EventSubscription]) {
+        guard eventStreams[streamID] != nil,
+              let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              let name = object["event"] as? String else { return }
+        let paneID = (object["data"] as? [String: Any])?["pane_id"] as? String
+        guard wanted.contains(where: { $0.event == name && ($0.paneId == nil || $0.paneId == paneID) }) else { return }
+        reply(.subscribedEvent(.init(streamId: streamID, event: name, paneId: paneID)))
+    }
+
+    private func unsubscribe(_ request: HostServiceProtocol.EventsUnsubscribe) async {
+        if let stream = eventStreams.removeValue(forKey: request.streamId) {
+            stream.forwarding.cancel()
+            await stream.bridge.close()
+        }
+        reply(.eventsUnsubscribeResult(.init(requestId: request.requestId)))
+    }
+
+    // MARK: - 對話紀錄
+
+    /// 路徑對應的訊息:示範對話或唯讀的附屬對話(subagent、workflow 的 agent)。
+    private func messages(ofPath path: String, in sessions: [DemoTranscripts.Session]) -> [TranscriptMessage]? {
+        if let session = sessions.first(where: { $0.path == path }) { return session.messages }
+        return DemoTranscripts.sideFiles.first { $0.path == path }?.messages
+    }
+
+    private func metadata(ofPath path: String, in sessions: [DemoTranscripts.Session]) -> TranscriptMetadata {
+        sessions.first { $0.path == path }?.metadata ?? TranscriptMetadata()
+    }
+
+    /// Demo 主機只扮演聊天通道(`conversation.*`):逐行讀對話紀錄的舊請求不再回應(ADR-0024)。
+    private func rejectRawTranscript(_ requestID: String) {
+        reply(.errorMessage(.init(requestId: requestID, code: .transcriptUnsupported, message: "demo host answers conversation.* only")))
+    }
+
+    private func locate(_ request: HostServiceProtocol.TranscriptLocate) async {
+        do {
+            let sessions = try await host.transcriptSessions(locating: request.session.value)
+            guard let session = sessions.first(where: { $0.sessionID == request.session.value }) else { throw TranscriptReadError.absent }
+            reply(.transcriptLocateResult(.init(requestId: request.requestId, path: session.path, size: session.messages.count)))
+        } catch {
+            await fail(request.requestId, error)
+        }
+    }
+
+    /// `conversation.open`:快照(或游標之後的增量),之後檔案長出新行就推送 `conversation.update`。
+    private func conversationOpen(_ request: HostServiceProtocol.ConversationOpen) async {
+        do {
+            let sessions = try await host.transcriptSessions(opening: request.path)
+            guard let fileMessages = messages(ofPath: request.path, in: sessions) else { throw TranscriptReadError.absent }
+            let page = DemoConversationWire.openPage(
+                messages: fileMessages, metadata: metadata(ofPath: request.path, in: sessions), limit: request.limit, cursor: request.cursor)
+            reply(.conversationOpenResult(.init(requestId: request.requestId, streamId: request.streamId, page: page)))
+            transcriptFollows[request.streamId]?.cancel()
+            transcriptFollows[request.streamId] = Task { [weak self] in
+                await self?.pushConversationUpdates(streamID: request.streamId, path: request.path, from: fileMessages.count)
+            }
+        } catch {
+            await fail(request.requestId, error)
+        }
+    }
+
+    private func conversationOlder(_ request: HostServiceProtocol.ConversationOlder) async {
+        do {
+            let sessions = try await host.transcriptSessions()
+            guard let fileMessages = messages(ofPath: request.path, in: sessions) else { throw TranscriptReadError.absent }
+            guard let page = DemoConversationWire.olderPage(messages: fileMessages, cursor: request.cursor, limit: request.limit) else {
+                throw TranscriptReadError.changed
+            }
+            reply(.conversationOlderResult(.init(requestId: request.requestId, page: page)))
+        } catch {
+            await fail(request.requestId, error)
+        }
+    }
+
+    /// 追蹤中:檔案長出新的行就推送(`conversation.update`)。
+    private func pushConversationUpdates(streamID: String, path: String, from start: Int) async {
+        var sent = start
+        while !Task.isCancelled {
+            do {
+                let sessions = try await host.transcriptSessions()
+                guard let fileMessages = messages(ofPath: path, in: sessions) else {
+                    return reply(.conversationUpdate(.init(
+                        streamId: streamID, page: .init(reset: false, messages: []), ended: .absent)))
+                }
+                if fileMessages.count > sent {
+                    let page = DemoConversationWire.openPage(
+                        messages: fileMessages, metadata: metadata(ofPath: path, in: sessions), limit: 0, cursor: "demo:\(sent)")
+                    reply(.conversationUpdate(.init(streamId: streamID, page: page)))
+                    sent = fileMessages.count
+                    continue
+                }
+                try await Task.sleep(for: Self.followInterval)
+            } catch TranscriptReadError.unreadable {
+                // 與主機服務相同:追蹤中的對話紀錄讀不到時以 `ended: unreadable` 結束串流,app 下次開啟才看到錯誤。
+                return reply(.conversationUpdate(.init(streamId: streamID, page: .init(reset: false, messages: []), ended: .unreadable)))
+            } catch {
+                await fail(nil, error)
+                return
+            }
+        }
+    }
+
+    private func conversationPreviews(_ request: HostServiceProtocol.ConversationPreviews) async {
+        do {
+            let sessions = try await host.transcriptSessions()
+            let previews = request.entries.compactMap { entry -> HostServiceProtocol.ConversationPreview? in
+                messages(ofPath: entry.path, in: sessions).map {
+                    DemoConversationWire.preview(key: entry.key, messages: $0, knownVersion: entry.knownVersion)
+                }
+            }
+            reply(.conversationPreviewsResult(.init(requestId: request.requestId, previews: previews)))
+        } catch {
+            await fail(request.requestId, error)
+        }
+    }
+
+    private func conversationSubagent(_ request: HostServiceProtocol.ConversationSubagent) async {
+        do {
+            let sessions = try await host.transcriptSessions()
+            guard let parentMessages = messages(ofPath: request.path, in: sessions) else { throw TranscriptReadError.absent }
+            let checksum = "demo:\(parentMessages.count)"
+            let isDemoCall = request.path == DemoTranscripts.weather.path && request.callId == DemoTranscripts.subagentCall
+            let messages = request.knownChecksum == checksum ? nil : DemoConversationWire.delegationMessages(messages: parentMessages)
+            let path = isDemoCall ? "\(DemoTranscripts.weatherFolder)/subagents/agent-\(DemoTranscripts.subagentID).jsonl" : nil
+            reply(.conversationSubagentResult(.init(requestId: request.requestId, subagentPath: path, checksum: checksum, messages: messages)))
+        } catch {
+            await fail(request.requestId, error)
+        }
+    }
+
+    private func conversationAway(_ request: HostServiceProtocol.ConversationAway) async {
+        do {
+            let sessions = try await host.transcriptSessions()
+            guard let fileMessages = messages(ofPath: request.path, in: sessions), let since = ConversationTimestamp.date(from: request.since) else {
+                throw TranscriptReadError.absent
+            }
+            let away = DemoConversationWire.away(messages: fileMessages, since: since, until: request.until.flatMap(ConversationTimestamp.date(from:)))
+            reply(.conversationAwayResult(.init(requestId: request.requestId, turns: away.turns, workMinutes: away.workMinutes)))
+        } catch {
+            await fail(request.requestId, error)
+        }
+    }
+
+    private func subagent(_ request: HostServiceProtocol.TranscriptSubagent) async {
+        do {
+            _ = try await host.transcriptSessions()
+            guard request.path == DemoTranscripts.weather.path, request.callId == DemoTranscripts.subagentCall else {
+                throw TranscriptReadError.absent
+            }
+            reply(.transcriptSubagentResult(.init(
+                requestId: request.requestId, path: "\(DemoTranscripts.weatherFolder)/subagents/agent-\(DemoTranscripts.subagentID).jsonl")))
+        } catch {
+            await fail(request.requestId, error)
+        }
+    }
+
+    private func workflow(_ request: HostServiceProtocol.TranscriptWorkflowRun) async {
+        do {
+            _ = try await host.transcriptSessions()
+            guard request.path == DemoTranscripts.weather.path, request.runId == DemoTranscripts.workflowRun else {
+                throw TranscriptReadError.absent
+            }
+            let checksum = DemoTranscripts.workflowChecksum
+            let run = request.knownChecksum == checksum ? nil : DemoTranscripts.workflowProgress
+            reply(.transcriptWorkflowRunResult(.init(requestId: request.requestId, kind: .journal, checksum: checksum, run: run)))
+        } catch {
+            await fail(request.requestId, error)
+        }
+    }
+
+    // MARK: - Pane 終端機
+
+    private func openTerminal(_ request: HostServiceProtocol.PaneTerminalOpen) async {
+        do {
+            let command = HerdrCommand.terminalSessionControl(
+                target: request.target, columns: request.columns, rows: request.rows, takeover: request.takeover ?? false)
+            let control = try await host.execute(command)
+            let streamID = request.requestId
+            reply(.paneTerminalOpenResult(.init(requestId: request.requestId, streamId: streamID, readOnly: false)))
+            let forwarding = Task { [weak self] in
+                do {
+                    for try await output in control.output {
+                        guard case .stdout(let data) = output else { continue }
+                        await self?.forwardTerminal(data, streamID: streamID)
+                    }
+                } catch {
+                    await self?.fail(nil, SSHConnectionError.connectionLost)
+                }
+            }
+            terminals[streamID] = Terminal(control: control, forwarding: forwarding)
+        } catch {
+            await fail(request.requestId, error)
+        }
+    }
+
+    /// herdr 的 `terminal.frame`／`terminal.closed` 行轉成協定的 Pane 終端機訊息。
+    private func forwardTerminal(_ data: Data, streamID: String) {
+        for line in data.split(separator: 0x0A) {
+            guard let object = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any],
+                  let type = object["type"] as? String else { continue }
+            switch type {
+            case "terminal.frame":
+                reply(.paneTerminalFrame(.init(
+                    streamId: streamID, seq: object["seq"] as? Int ?? 0, width: object["width"] as? Int ?? 0,
+                    height: object["height"] as? Int ?? 0, full: object["full"] as? Bool ?? false, bytes: object["bytes"] as? String ?? "")))
+            case "terminal.closed":
+                reply(.paneTerminalClosed(.init(streamId: streamID, ending: .closed, reason: object["reason"] as? String)))
+                terminals[streamID]?.forwarding.cancel()
+                terminals[streamID] = nil
+            default:
+                continue
+            }
+        }
+    }
+
+    private func writeToTerminal(_ streamID: String, _ message: [String: Any]) async {
+        guard let terminal = terminals[streamID], let data = try? JSONSerialization.data(withJSONObject: message) else { return }
+        try? await terminal.control.write(data + [0x0A])
+    }
+
+    private func closeTerminal(_ streamID: String) async {
+        await writeToTerminal(streamID, ["type": "terminal.release"])
+        guard let terminal = terminals.removeValue(forKey: streamID) else { return }
+        terminal.forwarding.cancel()
+        await terminal.control.close()
+    }
+
+    // MARK: - 檔案、git
+
+    private func fileStat(_ request: HostServiceProtocol.FileStat) async {
+        do {
+            try await host.ensureReachable()
+            let status = try await DemoHostFileFetcher().status(of: HostFileTarget(path: request.path, root: nil))
+            let (wire, version, size) = Self.wire(status)
+            reply(.fileStatResult(.init(requestId: request.requestId, status: wire, version: version, size: size)))
+        } catch {
+            await fail(request.requestId, error)
+        }
+    }
+
+    private func fileRead(_ request: HostServiceProtocol.FileRead) async {
+        let target = HostFileTarget(path: request.path, root: nil)
+        do {
+            let data = try await DemoHostFileFetcher().read(
+                target, version: HostFileVersion(checksum: request.version), offset: request.offset, length: request.length)
+            reply(.fileReadResult(.init(
+                requestId: request.requestId, status: .file, size: DemoHostFileFetcher.size(at: request.path),
+                offset: request.offset, bytes: data.base64EncodedString())))
+        } catch HostFileFetchError.changed {
+            reply(.errorMessage(.init(requestId: request.requestId, code: .fileChanged, message: "file changed")))
+        } catch HostFileFetchError.unavailable(let status) {
+            reply(.fileReadResult(.init(requestId: request.requestId, status: Self.wire(status).status, size: Self.wire(status).size)))
+        } catch {
+            await fail(request.requestId, error)
+        }
+    }
+
+    private static func wire(_ status: HostFileStatus) -> (status: HostServiceProtocol.FileStatus, version: String?, size: Int?) {
+        switch status {
+        case .file(let version, let size): (.file, version.checksum, size)
+        case .missing: (.missing, nil, nil)
+        case .notRegularFile: (.notRegularFile, nil, nil)
+        case .unreadable: (.unreadable, nil, nil)
+        case .denied: (.denied, nil, nil)
+        case .tooLarge(let size): (.tooLarge, nil, size)
+        }
+    }
+
+    private func gitStatus(_ request: HostServiceProtocol.GitStatus) {
+        guard DemoGitChanges.isInRepository(request.cwd) else {
+            return reply(.errorMessage(.init(requestId: request.requestId, code: .notGitRepository, message: "not a git repository")))
+        }
+        let files = DemoGitChanges.status.files.map { HostServiceProtocol.GitFileChange(path: $0.path, change: $0.kind) }
+        reply(.gitStatusResult(.init(requestId: request.requestId, branch: DemoGitChanges.status.branch, files: files)))
+    }
+
+    private func gitDiff(_ request: HostServiceProtocol.GitDiff) {
+        guard DemoGitChanges.isInRepository(request.cwd) else {
+            return reply(.errorMessage(.init(requestId: request.requestId, code: .notGitRepository, message: "not a git repository")))
+        }
+        let files = DemoGitChanges.status.files
+            .filter { request.path == nil || $0.path == request.path }
+            .map { HostServiceProtocol.GitFileDiff(path: $0.path, change: $0.kind, diff: DemoGitChanges.diffs[$0.path] ?? "") }
+        reply(.gitDiffResult(.init(requestId: request.requestId, files: files, truncated: false)))
+    }
+
+    // MARK: - 用量、主題、上傳
+
+    private static let themeVersion = "demo-theme-1"
+
+    private static let antigravityPeriods: [HostServiceProtocol.AntigravityUsagePeriod] = [
+        .init(group: .gemini, kind: .fiveHour, usedPercentage: 9, resetsAt: timestamp(2 * 3600 + 13 * 60)),
+        .init(group: .gemini, kind: .week, usedPercentage: 3, resetsAt: timestamp(4 * 86400)),
+        .init(group: .thirdParty, kind: .fiveHour, usedPercentage: 40, resetsAt: timestamp(3 * 3600)),
+        .init(group: .thirdParty, kind: .week, usedPercentage: 62, resetsAt: timestamp(2 * 86400)),
+    ]
+
+    private static func timestamp(_ offsetSeconds: Int) -> String {
+        Date(timeIntervalSinceNow: TimeInterval(offsetSeconds)).formatted(.iso8601)
+    }
+
+    /// 先確認連得到主機，再回 `makeReply` 的結果。
+    /// 推播外掛的狀態(四種 `push.*` 結果同一個形狀):外掛裝了沒、這支裝置配對了沒、其他配對的裝置數。
+    private static func pushState(_ host: DemoHost, device: String) async -> (installed: Bool, paired: Bool, others: Int) {
+        let state = await host.protocolState
+        return (state.pushPluginInstalled, state.pushPairings[device] != nil, state.pushPairings.keys.filter { $0 != device }.count)
+    }
+
+    private func serve(_ requestID: String, _ makeReply: () async throws -> HostServiceProtocol.ServerMessage) async {
+        do {
+            try await host.ensureReachable()
+            reply(try await makeReply())
+        } catch {
+            await fail(requestID, error)
+        }
+    }
+
+    private func startUpload(_ request: HostServiceProtocol.FileUploadStart) async {
+        await serve(request.requestId) {
+            await host.updateProtocolState { $0.uploads += 1 }
+            let uploadID = "demo-upload-\(await host.protocolState.uploads)"
+            uploads[uploadID] = Upload(size: request.size, fileExtension: request.extension, received: 0)
+            return .fileUploadStartResult(.init(requestId: request.requestId, uploadId: uploadID))
+        }
+    }
+
+    private func startFolderUpload(_ request: HostServiceProtocol.FolderUploadStart) async {
+        await serve(request.requestId) {
+            guard await host.directoryItems(at: request.folder) != nil else {
+                return .errorMessage(.init(requestId: request.requestId, code: .directoryNotFound, message: "directory not found"))
+            }
+            guard request.size <= HostServiceProtocol.maximumFileSize else {
+                return .errorMessage(.init(requestId: request.requestId, code: .uploadTooLarge, message: "too large"))
+            }
+            guard folderUploads.count < 8 else {
+                return .errorMessage(.init(requestId: request.requestId, code: .invalidMessage, message: "too many uploads"))
+            }
+            await host.updateProtocolState { $0.uploads += 1 }
+            let uploadID = "demo-folder-upload-\(await host.protocolState.uploads)"
+            folderUploads[uploadID] = FolderUploadState(
+                folder: request.folder, name: request.name, size: request.size, transferSize: request.transferSize ?? request.size, received: 0)
+            return .folderUploadStartResult(.init(requestId: request.requestId, uploadId: uploadID))
+        }
+    }
+
+    private func receiveFolderUploadChunk(_ request: HostServiceProtocol.FolderUploadChunk) async {
+        await serve(request.requestId) {
+            guard var upload = folderUploads[request.uploadId], upload.received == request.offset,
+                  let chunk = Data(base64Encoded: request.bytes) else {
+                return .errorMessage(.init(requestId: request.requestId, code: .invalidMessage, message: "invalid upload chunk"))
+            }
+            upload.received += chunk.count
+            folderUploads[request.uploadId] = upload
+            guard upload.received == upload.transferSize else {
+                return .folderUploadChunkResult(.init(requestId: request.requestId, uploadId: request.uploadId, received: upload.received))
+            }
+            folderUploads[request.uploadId] = nil
+            guard let outcome = await host.recordFolderUpload(folder: upload.folder, name: upload.name, size: upload.size) else {
+                return .errorMessage(.init(requestId: request.requestId, code: .directoryNotFound, message: "directory not found"))
+            }
+            return .folderUploadChunkResult(.init(
+                requestId: request.requestId, uploadId: request.uploadId, received: upload.received, path: outcome.path, renamed: outcome.renamed))
+        }
+    }
+
+    private func receiveUploadChunk(_ request: HostServiceProtocol.FileUploadChunk) async {
+        await serve(request.requestId) {
+            guard var upload = uploads[request.uploadId], upload.received == request.offset,
+                  let chunk = Data(base64Encoded: request.bytes) else {
+                return .errorMessage(.init(requestId: request.requestId, code: .invalidMessage, message: "invalid upload chunk"))
+            }
+            upload.received += chunk.count
+            uploads[request.uploadId] = upload
+            guard upload.received == upload.size else {
+                return .fileUploadChunkResult(.init(requestId: request.requestId, uploadId: request.uploadId, received: upload.received))
+            }
+            uploads[request.uploadId] = nil
+            let suffix = upload.fileExtension.map { "." + $0 } ?? ""
+            return .fileUploadChunkResult(.init(
+                requestId: request.requestId, uploadId: request.uploadId, received: upload.received,
+                path: "\(DemoHost.uploadFolder)/\(request.uploadId)\(suffix)"))
+        }
+    }
+
+    // MARK: - Agent 請求
+
+    private func subscribeToRequests(_ request: HostServiceProtocol.AgentRequestsSubscribe) async {
+        let (subscription, events) = await host.agentRequests.subscribe()
+        let forwarding = Task { [weak self] in
+            for await event in events {
+                await self?.forward(event, streamID: request.streamId)
+            }
+        }
+        requestStreams[request.streamId] = (forwarding, subscription)
+        reply(.agentRequestsSubscribeResult(.init(
+            requestId: request.requestId, streamId: request.streamId, pending: await host.agentRequests.pending())))
+    }
+
+    private func unsubscribeFromRequests(_ request: HostServiceProtocol.AgentRequestsUnsubscribe) async {
+        if let stream = requestStreams.removeValue(forKey: request.streamId) {
+            stream.forwarding.cancel()
+            await host.agentRequests.unsubscribe(stream.subscription)
+        }
+        reply(.agentRequestsUnsubscribeResult(.init(requestId: request.requestId, streamId: request.streamId)))
+    }
+
+    private func forward(_ event: DemoAgentRequests.Event, streamID: String) {
+        switch event {
+        case .opened(let agentRequest):
+            reply(.agentRequestOpened(.init(streamId: streamID, agentRequest: agentRequest)))
+        case .closed(let id, let outcome):
+            reply(.agentRequestClosed(.init(streamId: streamID, agentRequestId: id, outcome: outcome)))
+        }
+    }
+
+    /// 答了權限請求就照 Demo 畫面的規則回答那個 Pane 的提示(允許一次 → 1;Claude 的選項 → 2;拒絕 → 3)。
+    private func answerPermission(_ request: HostServiceProtocol.PermissionAnswer) async {
+        guard let paneID = await host.agentRequests.answerPermission(id: request.agentRequestId) else {
+            return reply(.errorMessage(.init(requestId: request.requestId, code: .agentRequestUnknown, message: "unknown agent request")))
+        }
+        let key: String
+        switch request.decision {
+        case .allowOnce: key = "1"
+        case .claudeOption: key = "2"
+        default: key = "3"
+        }
+        _ = try? await herdrRequest(method: "pane.send_keys", params: ["pane_id": paneID, "keys": [key]])
+        reply(.permissionAnswerResult(.init(requestId: request.requestId, agentRequestId: request.agentRequestId)))
+    }
+
+    private func answerQuestion(_ request: HostServiceProtocol.QuestionAnswer) async {
+        guard let result = await host.agentRequests.answerQuestion(id: request.agentRequestId, action: request.action) else {
+            return reply(.errorMessage(.init(requestId: request.requestId, code: .agentRequestUnknown, message: "unknown agent request")))
+        }
+        reply(.questionAnswerResult(.init(
+            requestId: request.requestId, agentRequestId: request.agentRequestId, outcome: result.outcome, actualAnswers: result.actualAnswers)))
+    }
+
+    // MARK: - 資料夾(檔案頁、新增聊天,#783)
+
+    private func listDirectory(_ request: HostServiceProtocol.DirectoryList) async -> HostServiceProtocol.ServerMessage {
+        var path = request.path
+        while path.count > 1, path.hasSuffix("/") { path.removeLast() }
+        guard HostPathSyntax.isAbsolute(path), let items = await host.directoryItems(at: path) else {
+            return .errorMessage(.init(requestId: request.requestId, code: .directoryNotFound, message: "directory not found"))
+        }
+        let entries = request.includeFiles == true
+            ? items.map {
+                HostServiceProtocol.DirectoryEntry(
+                    name: $0.name, isDirectory: $0.isFolder, size: $0.isFolder ? nil : $0.size, modifiedAt: DemoFolders.modifiedAt)
+            }.sorted { $0.name.lowercased() < $1.name.lowercased() }
+            : nil
+        return .directoryListResult(.init(
+            requestId: request.requestId, path: path, directories: items.filter(\.isFolder).map(\.name).sorted(), truncated: false,
+            entries: entries))
+    }
+
+    // MARK: - You Should Know(#783)
+
+    private func readYouShouldKnow(_ request: HostServiceProtocol.YouShouldKnowRead) async -> HostServiceProtocol.ServerMessage {
+        let store = await host.protocolState.youShouldKnow
+        if request.knownVersion == store.version {
+            return .youShouldKnowReadResult(.init(requestId: request.requestId, found: true, unchanged: true, version: store.version))
+        }
+        return .youShouldKnowReadResult(.init(
+            requestId: request.requestId, found: true, version: store.version, path: DemoFiles.youShouldKnowStore, store: store.text))
+    }
+
+    private func knewIt(_ request: HostServiceProtocol.YouShouldKnowKnewIt) async -> HostServiceProtocol.ServerMessage {
+        await changeYouShouldKnow(
+            .knewIt, requestID: request.requestId, session: request.sessionId, kind: request.kind, line: request.line,
+            shownAt: request.shownAt, expectedVersion: request.expectedVersion)
+    }
+
+    /// 早就知道、略過、深入了解:比對版本與註記,套用同一份 store 規則後寫回。
+    private func changeYouShouldKnow(
+        _ action: YouShouldKnowAction, requestID: String, session: String, kind: String, line: String, shownAt: Int?, expectedVersion: String
+    ) async -> HostServiceProtocol.ServerMessage {
+        var store = await host.protocolState.youShouldKnow
+        func failure(_ code: HostServiceProtocol.ErrorCode) -> HostServiceProtocol.ServerMessage {
+            .errorMessage(.init(requestId: requestID, code: code, message: "you should know"))
+        }
+        guard expectedVersion == store.version else { return failure(.youShouldKnowConflict) }
+        guard let parsed = YouShouldKnowStore(data: Data(store.text.utf8)),
+            let current = parsed.note(forSession: session), current.kind.rawValue == kind, current.line == line,
+            current.shownAt == shownAt.map(Double.init),
+            let updated = try? parsed.applying(action, to: current, now: Date())
+        else { return failure(.youShouldKnowNoteChanged) }
+        store.original = store.original ?? store.text
+        store.text = String(decoding: updated, as: UTF8.self)
+        store.revision += 1
+        await host.updateProtocolState { $0.youShouldKnow = store }
+        switch action {
+        case .knewIt: return .youShouldKnowKnewItResult(.init(requestId: requestID, version: store.version))
+        case .dismiss: return .youShouldKnowDismissResult(.init(requestId: requestID, version: store.version))
+        case .learnMore: return .youShouldKnowLearnMoreResult(.init(requestId: requestID, version: store.version))
+        }
+    }
+
+    // MARK: - 回覆
+
+    private func reply(_ message: HostServiceProtocol.ServerMessage) {
+        guard !isClosed, let data = try? JSONEncoder().encode(message) else { return }
+        outbox.yield(.text(String(decoding: data, as: UTF8.self)))
+    }
+
+    private func replyUnsupported(requestID: String?) {
+        reply(.errorMessage(.init(
+            requestId: requestID, code: .herdrError, message: DemoHost.unsupportedMessage, herdrCode: "demo_unsupported")))
+    }
+
+    private func replyHerdrError(requestID: String, error: [String: Any]) {
+        reply(.errorMessage(.init(
+            requestId: requestID, code: .herdrError, message: error["message"] as? String ?? "", herdrCode: error["code"] as? String)))
+    }
+
+    private static func requestID(of message: HostServiceProtocol.ClientMessage) -> String? {
+        guard let data = try? JSONEncoder().encode(message) else { return nil }
+        return ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["request_id"] as? String
+    }
+
+    // MARK: - herdr snapshot → Agent 列表
+
+    private static func agentsList(from snapshot: [String: Any], requestID: String) -> HostServiceProtocol.AgentsListResult {
+        func decode<T: Decodable>(_ key: String, as type: T.Type) -> [T]? {
+            guard let value = snapshot[key], let data = try? JSONSerialization.data(withJSONObject: value) else { return nil }
+            return try? JSONDecoder().decode([T].self, from: data)
+        }
+        let agents = (snapshot["agents"] as? [[String: Any]] ?? []).map { entry in
+            HostServiceProtocol.Agent(
+                paneId: entry["pane_id"] as? String ?? "", workspaceId: entry["workspace_id"] as? String ?? "",
+                tabId: entry["tab_id"] as? String ?? "", agent: entry["agent"] as? String,
+                status: HostServiceProtocol.AgentStatus(rawValue: entry["agent_status"] as? String ?? "") ?? .unknown,
+                title: entry["terminal_title_stripped"] as? String, cwd: entry["cwd"] as? String,
+                session: (entry["agent_session"] as? [String: Any]).flatMap(session(from:)))
+        }
+        return HostServiceProtocol.AgentsListResult(
+            requestId: requestID, workspaces: decode("workspaces", as: HostServiceProtocol.Workspace.self) ?? [],
+            tabs: decode("tabs", as: HostServiceProtocol.Tab.self), panes: decode("panes", as: HostServiceProtocol.Pane.self),
+            layouts: decode("layouts", as: HostServiceProtocol.Layout.self), agents: agents)
+    }
+
+    private static func session(from entry: [String: Any]) -> HostServiceProtocol.AgentSession? {
+        guard let source = entry["source"] as? String, let agent = entry["agent"] as? String,
+              let kind = entry["kind"] as? String, let value = entry["value"] as? String else { return nil }
+        return .init(source: source, agent: agent, kind: kind, value: value)
+    }
+}

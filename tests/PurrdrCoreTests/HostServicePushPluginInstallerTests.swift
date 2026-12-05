@@ -9,7 +9,7 @@ struct HostServicePushPluginInstallerTests {
     static let endpoint = URL(string: "https://backend.test/v1/push")!
     static let deviceID = PushDeviceID(rawValue: "aaaaaaaaaaaaaaaa")!
 
-    private static func start(_ settings: FakeHostService.Settings = .init(hostServiceVersion: "0.6.0")) async throws -> FakeHostService {
+    private static func start(_ settings: FakeHostService.Settings = .init(hostServiceVersion: FakeHostService.currentVersion)) async throws -> FakeHostService {
         try await FakeHostService.start(settings)
     }
 
@@ -74,7 +74,7 @@ struct HostServicePushPluginInstallerTests {
 
     @Test("push_plugin_failed 依操作對應：查狀態是 pluginListFailed、移除是 pluginUninstallFailed")
     func pluginFailureMapsPerOperation() async throws {
-        var settings = FakeHostService.Settings(hostServiceVersion: "0.6.0")
+        var settings = FakeHostService.Settings(hostServiceVersion: FakeHostService.currentVersion)
         settings.pushStatusFailure = "herdr not running"
         settings.pushRemoveFailure = "uninstall failed"
         let service = try await Self.start(settings)
@@ -89,7 +89,7 @@ struct HostServicePushPluginInstallerTests {
 
     @Test("唯讀裝置：查狀態可以，安裝丟 readOnlyDevice")
     func readOnlyDeviceCanOnlyReadStatus() async throws {
-        var settings = FakeHostService.Settings(hostServiceVersion: "0.6.0")
+        var settings = FakeHostService.Settings(hostServiceVersion: FakeHostService.currentVersion)
         settings.validTokens.insert("token-read")
         settings.readOnlyTokens = ["token-read"]
         let service = try await Self.start(settings)

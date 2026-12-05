@@ -126,8 +126,40 @@ public final class NewChatModel {
     public var workspaceName = ""
     public var tabName = ""
     public var agent: AgentID = .claude {
-        didSet { if agent != oldValue { choice = .new } }
+        didSet {
+            guard agent != oldValue else { return }
+            choice = .new
+            permissionMode = .agentDefault
+        }
     }
+    /// 「要開什麼」:某個 Agent 或 Shell(#845)。
+    public enum Selection: Hashable, Sendable {
+        case agent(AgentID)
+        case shell
+    }
+
+    /// 選的是 Shell:不啟動 Agent,不受主機的 Agent 開關影響。
+    public private(set) var startsShell = false
+
+    public var selection: Selection {
+        get { startsShell ? .shell : .agent(agent) }
+        set {
+            switch newValue {
+            case .agent(let selected):
+                startsShell = false
+                agent = selected
+            case .shell:
+                guard !startsShell else { return }
+                startsShell = true
+                sessions = .idle
+                choice = .new
+                permissionMode = .agentDefault
+            }
+        }
+    }
+
+    /// Claude Code 的權限模式(只有 Claude 看得到這個選擇);預設沿用主機上的設定。
+    public var permissionMode: ClaudePermissionMode = .agentDefault
     /// agent 就緒後送出的第一則訊息。
     public var message = ""
     /// agent 停在啟動問題時沒送出的第一則訊息(開聊天時放進輸入框)。
@@ -144,6 +176,8 @@ public final class NewChatModel {
     public enum Choice: Hashable, Sendable {
         case new
         case resume(String)
+        /// 接續最近一次對話:列不出過去的對話時的退路(Antigravity)。
+        case continueLast
     }
 
     /// 這個資料夾過去的 session 清單狀態。
@@ -159,6 +193,8 @@ public final class NewChatModel {
     }
 
     public var choice: Choice = .new
+    /// 這個 Agent 在這台主機能接續最近一次對話(`refreshSessions()` 判斷)。
+    public private(set) var canContinueLast = false
 
     /// 放在哪裡(#537):新的 Workspace(預設)或既有的。
     public enum Placement: Hashable, Sendable {
@@ -184,11 +220,17 @@ public final class NewChatModel {
     /// 新增聊天選單要列的 Agent:只有這台主機啟用的(#477,`HostAgentSettings`)。
     public let availableAgents: [AgentID]
 
+    /// 這台主機的 Agent 整合(#828 動線 B):按開始時整合沒裝就先問,同意並裝好才啟動 Agent。
+    public let integration: AgentIntegrationModel?
+    /// 開始被整合擋住了(還在等同意、安裝失敗、使用者按了「之後再說」):畫面說明並提供「安裝」,裝好後自動接著開始。
+    public private(set) var integrationBlocked = false
+
     public init(
         launcher: NewChatLauncher, folders: any NewChatFolderBrowsing,
         agents: [AgentID] = HostAgentSettings.newChatAgents(enabled: HostAgentSettings.previouslyShownUsage),
-        supportsExistingWorkspaces: Bool = true
+        supportsExistingWorkspaces: Bool = true, integration: AgentIntegrationModel? = nil
     ) {
+        self.integration = integration
         self.supportsExistingWorkspaces = supportsExistingWorkspaces
         self.launcher = launcher
         self.folders = folders
@@ -242,25 +284,61 @@ public final class NewChatModel {
 
     private var trimmedMessage: String { message.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    /// 選了續接。
+    /// 選了續接(挑過去的對話,或接續最近一次)。
     public var isResuming: Bool {
-        if case .resume = choice { return true }
-        return false
+        if startsShell { return false }
+        return switch choice {
+        case .new: false
+        case .resume, .continueLast: true
+        }
+    }
+
+    /// 只有 Claude Code 有權限模式。
+    public var supportsPermissionMode: Bool { !startsShell && AgentCatalog.profile(for: agent).session.permissionModeFlag != nil }
+
+    /// 目前的權限模式開始前要不要先確認;每次都問,不記住。
+    public var permissionConfirmation: ClaudePermissionMode.Confirmation? { supportsPermissionMode ? permissionMode.confirmation : nil }
+
+    /// 確認視窗的文字:略過權限說 Agent 不會再詢問,自動模式另外說明。
+    public var permissionConfirmationMessage: String? {
+        switch permissionConfirmation {
+        case .neverAsks:
+            String(localized: "The agent won’t ask before it edits files or runs commands. Only use this in a folder you trust.")
+        case .classifierDecides:
+            String(localized: "Auto mode lets Claude decide when to ask you. It may still run some commands without asking.")
+        case nil:
+            nil
+        }
     }
 
     /// 續接時第一則訊息可以留空;全新的聊天一定要有。
     public var canStart: Bool {
-        !availableAgents.isEmpty && (selectedWorkspace != nil || !trimmedFolder.isEmpty) && (isResuming || !trimmedMessage.isEmpty) && !isStarting && readOnlyReason == nil
+        (startsShell || !availableAgents.isEmpty) && (selectedWorkspace != nil || !trimmedFolder.isEmpty) && (startsShell || isResuming || !trimmedMessage.isEmpty) && !isStarting && readOnlyReason == nil
     }
 
     /// 讀清單的條件變了(資料夾或 agent)就重讀;畫面以它當 `.task(id:)`。
-    public var sessionsKey: String { "\(agent.canonicalName)|\(trimmedFolder)" }
+    public var sessionsKey: String { "\(startsShell ? "shell" : agent.canonicalName)|\(trimmedFolder)" }
+
+    /// 讀的途中資料夾、agent 或 Shell 選擇變了,結果就過期。
+    private func isCurrent(folder: String, agent: AgentID) -> Bool {
+        !startsShell && folder == trimmedFolder && agent == self.agent
+    }
 
     /// 讀這個資料夾過去的 session(#309)。換了資料夾或 agent 時選擇回到「新的聊天」。
     public func refreshSessions() async {
         choice = .new
-        guard agent.supportsResume, !trimmedFolder.isEmpty else {
+        canContinueLast = false
+        guard !startsShell else {
             sessions = .idle
+            return
+        }
+        let flagOnly = AgentCatalog.profile(for: agent).session
+        guard agent.supportsResume || flagOnly.continueFlag != nil, !trimmedFolder.isEmpty else {
+            sessions = .idle
+            return
+        }
+        if !agent.supportsResume {
+            await refreshFlagOnlyResume()
             return
         }
         let folder = trimmedFolder
@@ -275,13 +353,14 @@ public final class NewChatModel {
                 return
             } catch {
                 // 連不上不等於「需要主機服務」:說明原因、不記住,按「再試一次」或換資料夾時重讀。
-                guard folder == trimmedFolder, agent == self.agent else { return }
+                guard isCurrent(folder: folder, agent: agent) else { return }
                 sessions = .failed(DisplayedError(Self.message(for: error), error: error))
                 return
             }
             // 只記住不會變的結果(能續接);版本太舊時使用者更新後要能立刻再讀到。
             if support == .available { resumeSupport = support }
         }
+        guard isCurrent(folder: folder, agent: agent) else { return }
         switch support {
         case .updateRequired(let installed):
             sessions = .updateRequired(HostServiceUpdates.commands(installed: installed ?? "0.0.0"))
@@ -290,14 +369,36 @@ public final class NewChatModel {
             do {
                 let found = try await launcher.resumableSessions(folder: folder, agent: agent)
                 // 讀的途中資料夾或 agent 又換了:丟掉這份舊結果。
-                guard folder == trimmedFolder, agent == self.agent else { return }
+                guard isCurrent(folder: folder, agent: agent) else { return }
                 sessions = .loaded(found)
             } catch is CancellationError {
                 return
             } catch {
-                guard folder == trimmedFolder, agent == self.agent else { return }
+                guard isCurrent(folder: folder, agent: agent) else { return }
                 sessions = .failed(DisplayedError(Self.message(for: error), error: error))
             }
+        }
+    }
+
+    /// 列不出過去對話的 Agent(Antigravity):只問主機收不收啟動參數;收就提供「接續最近一次」,不收附更新指令。
+    private func refreshFlagOnlyResume() async {
+        let agent = agent
+        let folder = trimmedFolder
+        do {
+            let support = try await launcher.startArgumentsSupport()
+            guard isCurrent(folder: folder, agent: agent) else { return }
+            switch support {
+            case .available:
+                canContinueLast = true
+                sessions = .loaded([])
+            case .updateRequired(let installed):
+                sessions = .updateRequired(HostServiceUpdates.commands(installed: installed ?? "0.0.0"))
+            }
+        } catch is CancellationError {
+            return
+        } catch {
+            guard isCurrent(folder: folder, agent: agent) else { return }
+            sessions = .failed(DisplayedError(Self.message(for: error), error: error))
         }
     }
 
@@ -333,13 +434,25 @@ public final class NewChatModel {
     }
 
     /// 開始。成功回傳新 workspace(聊天開在它的 root pane);失敗時原因放在 `error`。
-    public func start() async -> CreatedWorkspace? {
+    /// 權限模式要確認時,畫面先問過使用者再以 `confirmedPermission: true` 呼叫;沒確認就不開始。
+    public func start(confirmedPermission: Bool = false) async -> CreatedWorkspace? {
         guard canStart else { return nil }
+        guard permissionConfirmation == nil || confirmedPermission else { return nil }
+        if !startsShell {
+            guard await integrationIsReady() else { return nil }
+        }
         var resumeSession: String?
-        if case .resume(let id) = choice { resumeSession = id }
+        var continuesLast = false
+        switch choice {
+        case .new: break
+        case .resume(let id): resumeSession = id
+        case .continueLast: continuesLast = true
+        }
         let request = NewChatRequest(
             folder: trimmedFolder, label: selectedWorkspace == nil ? Self.optional(workspaceName) : nil, tabLabel: Self.optional(tabName), agent: agent,
-            message: trimmedMessage, resumeSession: resumeSession, target: selectedWorkspace.map { .existingWorkspace(id: $0.id) } ?? .newWorkspace)
+            permissionMode: supportsPermissionMode ? permissionMode : .agentDefault,
+            message: startsShell ? "" : trimmedMessage, resumeSession: resumeSession, continuesLastSession: continuesLast,
+            target: selectedWorkspace.map { .existingWorkspace(id: $0.id) } ?? .newWorkspace, launchesShell: startsShell)
         isStarting = true
         failure = nil
         unsentMessage = nil
@@ -347,13 +460,47 @@ public final class NewChatModel {
         do {
             let started = try await launcher.start(request)
             // 續接時訊息可以留空:沒有訊息就沒有「沒送出的訊息」。
-            if !started.sentMessage, !trimmedMessage.isEmpty { unsentMessage = trimmedMessage }
+            if !startsShell, !started.sentMessage, !trimmedMessage.isEmpty { unsentMessage = trimmedMessage }
             return started.workspace
         } catch {
             failure = DisplayedError(Self.message(for: error), error: error)
             return nil
         }
     }
+
+    /// 啟動前的 Agent 整合(#828):沒裝就先問、裝好才往下;預設先擋住(不先啟動)。
+    /// 讀不到整合狀態(主機服務太舊、連不上)或這種 Agent 沒有整合、這支裝置不能寫主機時不擋。
+    private func integrationIsReady() async -> Bool {
+        guard let integration, AgentIntegrationCatalog.isInstallable(agent), integration.canInstall else {
+            integrationBlocked = false
+            return true
+        }
+        await integration.refreshIfNeeded()
+        if integration.needsInstall(agent) {
+            // 同意過就直接安裝;還沒同意只先打開同意畫面,什麼都不寫。
+            await integration.requestInstall(agent)
+        }
+        if integration.needsInstall(agent) || integration.pendingConsent != nil || integration.status(for: agent) == .installing {
+            integrationBlocked = true
+            return false
+        }
+        integrationBlocked = false
+        return true
+    }
+
+    /// 開始被整合擋住時的「安裝」:再問一次(同意畫面或直接安裝)。裝好後畫面接著呼叫 `start`。
+    public func installIntegration() async {
+        await integration?.requestInstall(agent)
+    }
+
+    /// 要不要顯示整合說明卡:開始被擋住、而且目前選的 Agent 仍需要處理(換了 Agent 或已裝好就收起來)。
+    public var showsIntegrationNotice: Bool {
+        guard integrationBlocked, let integration else { return false }
+        return integration.needsInstall(agent) || integration.status(for: agent) == .installing
+    }
+
+    /// 這個 Agent 的整合狀態(沒有接整合時為 `nil`)。
+    public var integrationStatus: AgentIntegrationStatus? { integration?.status(for: agent) }
 
     /// 放棄新增聊天(取消或關掉畫面):主機上建了一半、agent 沒啟動的 Workspace 或 Tab 關掉，不留只有 shell 的 Tab。
     public func discardUnstarted() async {
@@ -363,6 +510,13 @@ public final class NewChatModel {
     private static func optional(_ text: String) -> String? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
+    }
+
+    /// 啟動失敗時附上的畫面行數：錯誤訊息通常在最後幾行，表單放不下整個畫面。
+    private static let exitedScreenLines = 6
+
+    private static func lastLines(of screen: String) -> String {
+        screen.split(separator: "\n", omittingEmptySubsequences: false).suffix(exitedScreenLines).joined(separator: "\n")
     }
 
     package static func message(for error: any Error) -> String {
@@ -380,6 +534,10 @@ public final class NewChatModel {
             String(localized: "That chat’s record is no longer on the host, so it can’t be resumed. Pick another chat, or start a new one.")
         case HerdrError.herdr(code: "workspace_not_found", _):
             String(localized: "That Workspace was closed on the host. Choose another one, or start a new Workspace.")
+        case NewChatLaunchError.agentExited(let screen) where screen.isEmpty:
+            String(localized: "The agent quit before it was ready. Try again, or check the host’s terminal.")
+        case NewChatLaunchError.agentExited(let screen):
+            String(localized: "The agent quit before it was ready. Try again, or check the host’s terminal. It shows:\n\(Self.lastLines(of: screen))")
         case HerdrError.herdr(code: "demo_unsupported", _):
             String(localized: "The Demo host can’t start new chats. Add your own host to try this.")
         case HerdrError.herdr(_, let message):

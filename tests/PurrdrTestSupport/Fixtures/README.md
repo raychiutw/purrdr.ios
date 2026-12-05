@@ -216,19 +216,13 @@ AskUserQuestion 的分頁頭與多選、Codex 的 `›` 游標與 `Would you lik
 
 `message.timestamp`(毫秒)刻意和 entry 的 ISO 時間不同，測試才分得出取的是哪一個。OMP 的標題槽(`{"type":"title",…}`)寫在測試裡。
 
-## Claude Code plugin／skill 結構(`claude-plugins/home/`)與 `skill_listing`(`claude-code/skill-listing.jsonl`)
+## Claude Code 的 `skill_listing`(`claude-code/skill-listing.jsonl`)
 
-`scripts/record-claude-plugins-fixture.py` 從作者 Mac 的 `~/.claude` **唯讀**錄製(2026-11-16),給 slash 清單的發現測試(#15)。
+從作者 Mac 的對話紀錄**唯讀**錄製(2026-11-16),給聊天 slash 選單的 session 層測試(#15)。plugin／skill 的資料夾結構(原本的
+`claude-plugins/home/`)已刪除:掃描改由主機服務的 `slash.list` 做(#783),app 的測試以主機回的清單扮演。
 
-- **保留原樣**:`installed_plugins.json` 的結構與各筆安裝(版本、scope、多筆安裝);每個已安裝 plugin 的 `.claude-plugin/plugin.json`;
-  所有 `SKILL.md` 與指令 `.md` 的路徑與 frontmatter(公開 plugin 的內容)。`mattpocock-skills` 1.3.2 有 38 個 SKILL.md,
-  `plugin.json` 以 `skills/<分類>/<名稱>` 宣告其中 27 個,`skills/in-progress`、`skills/misc` 的 11 個沒有宣告。
-- **換成假值或刪掉**:家目錄換成 `/Users/demo`;專案層安裝的 `projectPath` 換成 `/Users/demo/Projects/other-project-1`;
-  `settings.json` 只留 `enabledPlugins`;`.md` 的內文換成「(內容略)」;作者自己寫的使用者層 skill(`apim-*`、
-  `skill-creator-advanced` 等)不錄，`skill_listing` 中也一併拿掉(名稱、說明、digest);attachment 行的 uuid、session id、cwd、分支換成假值。
-- **測試裡的改動**(錄不到的情境):停用 plugin(作者 Mac 上全部啟用)——測試把 `frontend-design` 在使用者層設成 `false`、
-  `webwright` 在專案層 `settings.local.json` 設成 `false`;專案層 skills／commands(作者 Mac 沒有)寫在測試裡;
-  `skill_listing` 的增量行(`isInitial: false`)以錄製行為底改動。
+- **換成假值或刪掉**:作者自己寫的使用者層 skill(`apim-*`、`skill-creator-advanced` 等)拿掉(名稱、說明、digest);
+  attachment 行的 uuid、session id、cwd、分支換成假值。增量行(`isInitial: false`)以錄製行為底改動。
 - 存檔後以 `grep` 確認沒有真實的使用者名稱、主機名或專案名。
 
 ## Claude Code 模型目錄(`claude-code/model-catalog/`,#385)

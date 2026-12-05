@@ -14,10 +14,10 @@ final class HostToolsUITests: XCTestCase {
         case "menu.newChat":
             app.openNewChat()
         default:
-            // 登入 Shell 在主機 tab。
-            app.openHostsTab()
+            // 登入 Shell 在主機詳細頁(設定 tab → 主機)。
+            app.openHostDetail("Studio Mac")
             let item = app.overviewRow("hosts.tool.loginShell")
-            XCTAssertTrue(item.exists, "主機 tab 沒有登入 Shell")
+            XCTAssertTrue(item.exists, "主機詳細頁沒有登入 Shell")
             item.tap()
         }
     }
@@ -29,12 +29,11 @@ final class HostToolsUITests: XCTestCase {
     func testLoginShellOpensOnSelectedHostPicksHostAndRemembersItThenFilesBrowseFolders() {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost, .seedUnreachableHost, .seedUnpairedHTTPSHost, .uiTestingSimulatedFileUpload])
         // 兩台已存主機時預設選取依名稱排第一的 Build Box(連不上):先把選取中主機設成 Studio Mac。
-        app.openHostsTab()
-        app.selectHostOnHostsTab("Studio Mac")
+        app.selectHostOnFilesTab("Studio Mac")
         openMenuItem("menu.loginShell", in: app)
 
         // 已存主機的通道是 Demo 主機,回顯 shell(範例主機自己的入口見 testDemoHostKeepsLoginShell):
-        // 第一次開啟用選取中主機(Studio Mac)。
+        // 從 Studio Mac 的詳細頁進來,開在 Studio Mac。
         let screen = app.descendants(matching: .any)["terminal.screen"].firstMatch
         XCTAssertTrue(screen.waitUntilExists(timeout: 10), "沒有打開登入 Shell")
         screen.expectValue(containing: "demo@purrdr ~ %")
@@ -48,7 +47,7 @@ final class HostToolsUITests: XCTestCase {
 
         let picker = app.buttons["loginShell.host"].firstMatch
         XCTAssertTrue(picker.waitUntilExists(timeout: 10), "登入 Shell 沒有主機挑選鈕")
-        XCTAssertTrue(picker.label.contains("Studio Mac"), "預設不是選取中主機:\(picker.label)")
+        XCTAssertTrue(picker.label.contains("Studio Mac"), "預設不是進來的那台主機:\(picker.label)")
         picker.tap()
         XCTAssertTrue(app.buttons["Build Box"].firstMatch.waitUntilExists(timeout: 5), "主機選單沒有 Build Box")
         XCTAssertFalse(app.buttons["Studio HTTPS"].exists, "HTTPS 主機不支援登入 Shell,不該列出")
@@ -59,7 +58,7 @@ final class HostToolsUITests: XCTestCase {
 
         openMenuItem("menu.loginShell", in: app)
         XCTAssertTrue(app.buttons["loginShell.host"].firstMatch.waitUntilExists(timeout: 10))
-        XCTAssertTrue(app.buttons["loginShell.host"].firstMatch.label.contains("Build Box"), "沒有記住上次選的主機")
+        XCTAssertTrue(app.buttons["loginShell.host"].firstMatch.label.contains("Studio Mac"), "從哪台主機的詳細頁進來就開在哪台")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.tabBars.firstMatch.waitUntilExists(timeout: 5), "離開登入 Shell 後 tab bar 沒有回來")
 
@@ -103,13 +102,14 @@ final class HostToolsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["files.row.ledger"].firstMatch.waitUntilExists(timeout: 10), "點「~」沒有回到家目錄")
         XCTAssertEqual(app.topBarTitle("Files").label, "Files")
 
-        // 上傳失敗的說明顯示在列表上、不彈 alert(#625、#626):`-uiTestingSimulatedFileUpload` 上傳與家目錄已有項目同名的檔案
-        // (此時在家目錄),Demo 主機回「已有同名項目」;說明可關閉。旗標只改上傳這顆鈕,前面只讀它的 label。
+        // 上傳結果顯示在列表上、不彈 alert(#625、#626):`-uiTestingSimulatedFileUpload` 上傳與家目錄已有項目同名的檔案
+        // (此時在家目錄)。#783 起主機服務同名自動改名、永不覆寫:存成新名字並在頁內說明;說明可關閉。旗標只改上傳這顆鈕,前面只讀它的 label。
         app.buttons["files.upload"].firstMatch.tap()
-        let notice = app.descendants(matching: .any)["files.uploadNotice"].firstMatch
-        XCTAssertTrue(notice.waitUntilExists(timeout: 10), "上傳失敗沒有顯示頁內說明")
-        XCTAssertTrue(notice.label.contains("README.md"), "說明沒有指出哪個檔案:\(notice.label)")
-        XCTAssertFalse(app.alerts.firstMatch.exists, "上傳失敗不該彈 alert")
+        let notice = app.descendants(matching: .any)["files.renamedNotice"].firstMatch
+        XCTAssertTrue(notice.waitUntilExists(timeout: 10), "同名上傳沒有顯示改名說明")
+        XCTAssertFalse(app.element("files.uploadNotice").exists, "同名上傳不再是失敗(#783 自動改名)")
+        XCTAssertTrue(notice.label.contains("README"), "說明沒有指出存成的檔名:\(notice.label)")
+        XCTAssertFalse(app.alerts.firstMatch.exists, "上傳結果不該彈 alert")
         app.buttons["Dismiss"].firstMatch.tap()
         XCTAssertTrue(notice.waitUntilGone(timeout: 5), "說明沒有關掉")
     }

@@ -45,6 +45,9 @@ public actor DemoHost: HostChannel {
         case usageReadDelayed
         /// Antigravity 情境(#446):列表多一個 Antigravity Agent「garden」(w4:p1),畫面狀態列是 accept-edits · Gemini 4 Neon · medium。
         case antigravity
+        /// Agent 整合沒裝(#828):`w2:p1`(weather-app)的 Claude Code 整合沒裝,所以快照沒有它的 session(聊天讀不到對話);
+        /// 經主機服務安裝後整合變成最新,但 Agent 還在跑、session 要重開才有,所以快照照舊沒有。
+        case agentIntegration
     }
 
     /// check mode 情境的驗證網址(不存在的示範網址)。
@@ -59,7 +62,7 @@ public actor DemoHost: HostChannel {
     private let scenario: Scenario
 
     /// 送出 prompt 後各 session 接上的對話紀錄行(只在記憶體)。
-    private var appended: [String: [String]] = [:]
+    private var appended: [String: [TranscriptMessage]] = [:]
     private var prompts = 0
     /// 大量輸出情境：寫出的時間(第一次定位 ledger 後才定)與是否已寫出。
     private var largeOutputAt: ContinuousClock.Instant?
@@ -71,16 +74,13 @@ public actor DemoHost: HostChannel {
     /// 「需要你」情境的進度。
     private var answers = DemoAnswers()
 
-    /// 記憶體裡的家目錄(主機檔案讀寫，例如 Claude 方案用量的同意與還原)。
-    private var files = DemoFiles()
+    /// 手機核准與提問(`agent_requests`):各條連線共用。
+    nonisolated let agentRequests = DemoAgentRequests()
 
     /// 檔案瀏覽的資料夾(上傳只在記憶體)。
     private var folders = DemoFolders()
 
     private let tailscaleCheck: TailscaleCheckObserver?
-
-    /// 推播外掛是否已安裝(只在記憶體;帳號頁開通知的 UI 測試,#246)。
-    private var pushPluginInstalled = false
 
     /// Demo 主機的上傳資料夾(暫存目錄底下,Unix 後接 uid)。
     static let uploadFolder = "/var/folders/zz/demo/T/" + UploadedImages.folder + "-501"
@@ -113,13 +113,15 @@ public actor DemoHost: HostChannel {
         let initial = Self.initialState(scenario)
         state = initial.state
         appended = initial.appended
+        protocolState.agentIntegrationMissing = scenario == .agentIntegration ? ["claude"] : []
     }
 
     /// 這個情境一開始的記憶體狀態。
-    private static func initialState(_ scenario: Scenario) -> (state: DemoSnapshot.State, appended: [String: [String]]) {
+    private static func initialState(_ scenario: Scenario) -> (state: DemoSnapshot.State, appended: [String: [TranscriptMessage]]) {
         var state = DemoSnapshot.State()
-        var appended: [String: [String]] = [:]
+        var appended: [String: [TranscriptMessage]] = [:]
         state.includesAntigravity = scenario == .antigravity
+        state.withheldSessions = scenario == .agentIntegration ? ["w2:p1"] : []
         var startsWithLongChat = scenario == .largeOutputOnPrompt
         if case .toolBurst = scenario { startsWithLongChat = true }
         if startsWithLongChat {
@@ -137,23 +139,19 @@ public actor DemoHost: HostChannel {
         largeOutputAt = nil
         largeOutputWritten = false
         answers = DemoAnswers()
-        files = DemoFiles()
         folders = DemoFolders()
-        pushPluginInstalled = false
         needsYouLaterScheduled = false
         needsYouLaterFired = false
         isOffline = false
         offlineScheduled = false
+        checkCancelledByUser = false
+        protocolState = ProtocolState()
+        protocolState.agentIntegrationMissing = scenario == .agentIntegration ? ["claude"] : []
     }
 
     public func execute(_ command: String) async throws -> any ExecSession {
         try await passTailscaleCheck()
         try await failIfOffline()
-        // 對話載入完成(第一次定位對話紀錄)才開始計時斷網，不是 app 啟動(#371)。
-        if DemoTranscripts.isLocate(command) {
-            scheduleOfflineIfDue()
-            scheduleNeedsYouLaterIfDue()
-        }
         if command == HerdrCommand.bridge() {
             let bridge = DemoBridgeSession { [weak self] line in
                 guard let self else { return (Data(), false) }
@@ -164,55 +162,8 @@ public actor DemoHost: HostChannel {
             bridges.append(WeakBridge(session: bridge))
             return bridge
         }
-        if command == CodexPlanUsageHost.command {
-            return DemoCodexAppServer()
-        }
-        if let upload = HostUploadCommand.parse(command) {
-            return DemoHostUploadSession(name: upload.name, size: upload.size)
-        }
         if let control = DemoPaneControl(command: command) {
             return openPane(control)
-        }
-        if let stdout = DemoSlash.respond(to: command) {
-            return DemoFinishedSession(events: [.stdout(stdout), .exit(code: 0)])
-        }
-        if scenario == .transcriptPending, DemoTranscripts.isLocate(command) {
-            return DemoPendingSession()
-        }
-        writeLargeOutputIfDue(command)
-        if let stdout = DemoTranscripts.respond(to: command, appended: appended, sessions: transcripts) {
-            // 狀態橫幅情境:notes 變成需要你之後,對話紀錄讀不到(exit 5),對話頂部出現狀態橫幅。
-            if needsYouLaterFired, case .needsYouWithStatusBanner = scenario {
-                return DemoFinishedSession(events: [.exit(code: TranscriptReadError.ExitCode.fileUnreadable)])
-            }
-            return DemoFinishedSession(events: [.stdout(stdout), .exit(code: 0)])
-        }
-        if let path = HostFolderCommand.parseList(command) {
-            let result = folders.list(path)
-            return DemoFinishedSession(events: (result.stdout.isEmpty ? [] : [.stdout(result.stdout)])
-                + (result.stderr.isEmpty ? [] : [.stderr(result.stderr)]) + [.exit(code: result.exitCode)])
-        }
-        if let upload = HostFolderCommand.parseUpload(command) {
-            return DemoUploadSession { [weak self] received in
-                guard let self else { return (Data(), 70) }
-                return await self.finishUpload(upload, received: received)
-            }
-        }
-        if let listing = DemoNewChatFolders.respond(to: command) {
-            return DemoFinishedSession(events: (listing.stdout.isEmpty ? [] : [.stdout(listing.stdout)]) + [.exit(code: listing.exitCode)])
-        }
-        if let git = DemoGitChanges.respond(to: command) {
-            return DemoFinishedSession(events: (git.stdout.isEmpty ? [] : [.stdout(git.stdout)]) + [.exit(code: git.exitCode)])
-        }
-        if let request = HostFileRequest(command: command) {
-            if scenario == .usageReadDelayed, Self.readsSessionStatus(request) {
-                try? await Task.sleep(for: Self.usageReadDelay)    // 延遲後照常回應(找不到檔)
-            }
-            let result = files.handle(request, now: Date())
-            return DemoFinishedSession(events: (result.stdout.isEmpty ? [] : [.stdout(result.stdout)]) + [.exit(code: result.exitCode)])
-        }
-        if let stdout = herdrPluginResponse(to: command) {
-            return DemoFinishedSession(events: [.stdout(stdout), .exit(code: 0)])
         }
         // 連線測試(新增主機)探測的作業系統與 herdr 版本:Demo 主機是 macOS 上的 herdr 0.9.5。
         if command == HerdrCommand.operatingSystem {
@@ -221,6 +172,15 @@ public actor DemoHost: HostChannel {
         if command == HerdrCommand.version(HerdrInstallation()) {
             return DemoFinishedSession(events: [.stdout(Data("herdr 0.9.5\n".utf8)), .exit(code: 0)])
         }
+        // 加入主機的檢查(#778):Demo 主機已裝好主機服務,版本就是它的主機服務傳輸那一版。
+        if command == HostServiceCommand.version {
+            let output = "installed: \(DemoHostServiceSession.hostServiceVersion)\n"
+            return DemoFinishedSession(events: [.stdout(Data(output.utf8)), .exit(code: 0)])
+        }
+        // 移除主機服務(#885):Demo 主機沒有真的安裝,還原視為成功。
+        if command == HostServiceCommand.uninstall {
+            return DemoFinishedSession(events: [.exit(code: 0)])
+        }
         let program = command.split(separator: " ").first.map(String.init) ?? command
         return DemoFinishedSession(events: [
             .stderr(Data("sh: \(program): command not found\n".utf8)),
@@ -228,20 +188,54 @@ public actor DemoHost: HostChannel {
         ])
     }
 
-    /// `herdr plugin list／install／uninstall`:Demo 只認推播外掛。
-    private func herdrPluginResponse(to command: String) -> Data? {
-        if command.contains(" plugin list --plugin ") {
-            return Data((pushPluginInstalled ? #"[{"plugin_id":"\#(SSHPushPluginInstaller.pluginID)"}]"# : "[]").utf8)
+    /// 主機服務傳輸(#775)的記憶體狀態:Antigravity 用量包裝、主題參考檔是否已裝上，與已開始的上傳數。
+    struct ProtocolState {
+        var antigravityUsageInstalled = false
+        var themeReferenceInstalled = false
+        var codexLauncherInstalled = false
+        /// herdr 整合還沒裝的 Agent 名稱(`agent_integration.status`;只有 `agentIntegration` 情境一開始有 claude)。
+        var agentIntegrationMissing: Set<String> = []
+        /// 由 Purrdr 裝的整合(`agent_integration.restore` 只還原這些)。
+        var agentIntegrationInstalledByPurrdr: Set<String> = []
+        var youShouldKnow = DemoYouShouldKnowStore()
+        var uploads = 0
+        /// 推播外掛是否已安裝(主頁開通知的 UI 測試,#246)。
+        var pushPluginInstalled = false
+        /// 已配對的裝置 id → 靜音清單。
+        var pushPairings: [String: [String]] = [:]
+    }
+
+    private(set) var protocolState = ProtocolState()
+
+    func updateProtocolState(_ change: (inout ProtocolState) -> Void) {
+        change(&protocolState)
+    }
+
+    /// 用量讀取延遲情境(#644):等 `usageReadDelay` 才回應;其他情境立刻回。
+    func waitForUsageReadIfDelayed() async {
+        guard scenario == .usageReadDelayed else { return }
+        try? await Task.sleep(for: Self.usageReadDelay)
+    }
+
+    /// 主機服務傳輸(#775)連線前的檢查:Tailscale check 驗證、斷網情境。
+    func ensureReachable() async throws {
+        try await passTailscaleCheck()
+        try await failIfOffline()
+    }
+
+    /// 主機服務傳輸(#775)讀對話紀錄:帶上送出 prompt 後接上的行，並套用情境(`sessionID` 有值表示正在定位那個 session;
+    /// `opening` 是正在打開聊天(`conversation.open`)的對話紀錄路徑)。
+    func transcriptSessions(locating sessionID: String? = nil, opening path: String? = nil) async throws -> [DemoTranscripts.Session] {
+        try await ensureReachable()
+        if sessionID != nil {
+            scheduleOfflineIfDue()
+            scheduleNeedsYouLaterIfDue()
+            if scenario == .transcriptPending { try await Task.sleep(for: .seconds(60 * 60)) }
         }
-        if command.contains(" plugin install ") {
-            pushPluginInstalled = true
-            return Data()
-        }
-        if command.contains(" plugin uninstall ") {
-            pushPluginInstalled = false
-            return Data()
-        }
-        return nil
+        // 工具步驟從打開 ledger 的聊天起計時:列表預覽一啟動就會定位 ledger,不能從定位算起。
+        writeLargeOutputIfDue(startsTimer: path == DemoTranscripts.ledger.path)
+        if needsYouLaterFired, case .needsYouWithStatusBanner = scenario { throw TranscriptReadError.unreadable }
+        return transcripts.map { $0.appending(appended[$0.sessionID] ?? []) }
     }
 
     public func openPTY(_ request: PTYRequest) async throws -> any PTYSession {
@@ -253,11 +247,14 @@ public actor DemoHost: HostChannel {
 
     private var checkPassed = false
     private var checkWait: Task<Void, any Error>?
+    /// 使用者取消過驗證(#831):`allowTailscaleCheckRetry()` 之前不再要求驗證,直接回「已取消」。
+    private var checkCancelledByUser = false
 
     /// check mode 情境：還沒驗證過就回報驗證網址並等待(`completesAfter` 後視為驗證完成;`nil` = 等到取消)。
-    /// 同時的指令一起等同一次驗證;取消後下一個指令重新要求驗證。
+    /// 同時的指令一起等同一次驗證;取消後直到使用者重試(`allowTailscaleCheckRetry()`)才重新要求驗證。
     private func passTailscaleCheck() async throws {
         guard case .tailscaleCheck(let completesAfter) = scenario, !checkPassed else { return }
+        guard !checkCancelledByUser else { throw SSHConnectionError.tailscaleCheckCancelled }
         let wait: Task<Void, any Error>
         if let checkWait {
             wait = checkWait
@@ -280,7 +277,13 @@ public actor DemoHost: HostChannel {
     }
 
     private func cancelTailscaleCheck() {
-        checkWait?.cancel()
+        guard let checkWait else { return }
+        checkCancelledByUser = true
+        checkWait.cancel()
+    }
+
+    public func allowTailscaleCheckRetry() async {
+        checkCancelledByUser = false
     }
 
     // MARK: - 停止(#220)
@@ -390,8 +393,12 @@ public actor DemoHost: HostChannel {
         throw SSHConnectionError.timedOut
     }
 
-    private func finishUpload(_ upload: FolderUpload, received: Int) -> (stdout: Data, exitCode: Int32) {
-        folders.upload(upload, received: received)
+    /// 檔案頁與資料夾瀏覽看到的資料夾內容(含上傳的檔案);不存在是 `nil`。
+    func directoryItems(at path: String) -> [DemoFolders.Item]? { folders.items(at: path) }
+
+    /// 上傳到資料夾(`folder.upload.*`):記下檔案(內容不保存);資料夾不存在是 `nil`,同名自動改名。
+    func recordFolderUpload(folder: String, name: String, size: Int) -> FolderUploadOutcome? {
+        folders.recordUpload(folder: folder, name: name, size: size)
     }
 
     /// `agent.prompt` 的回應：閒置的 Claude Code agent 收下後，對話紀錄接上新的行;不是 `agent.prompt` 回 `nil`。
@@ -423,31 +430,20 @@ public actor DemoHost: HostChannel {
         case DemoAntigravity.paneID where scenario == .antigravity:
             prompts += 1
             let sessionID = DemoAntigravity.conversationID
-            let existing = DemoAntigravity.session.lines.count + (appended[sessionID]?.count ?? 0)
-            appended[sessionID, default: []] += DemoAntigravity.reply(to: text, number: prompts, startingAt: existing, at: Date())
+            let existing = DemoAntigravity.session.messages.count + (appended[sessionID]?.count ?? 0)
+            appended[sessionID, default: []] += DemoAntigravity.reply(to: text, startingAt: existing, at: Date())
             return DemoSnapshot.prompted(id: id, paneID: target)
         default:
             return DemoSnapshot.error(id: id, code: "agent_not_found", message: "agent not found: \(target)")
         }
     }
 
-    /// 大量輸出情境：第一次定位 ledger 時定下寫出的時間;時間到了，下一個對話紀錄指令之前接上大量的行。
-    /// 讀的是 Claude status line 的 session 狀態檔(`~/.purrdr/claude-usage/sessions/<id>.json`,#644 情境用)。
-    private static func readsSessionStatus(_ request: HostFileRequest) -> Bool {
-        let paths: [HostPath]
-        switch request {
-        case .read(let read): paths = read
-        case .readIfChanged(let read, _): paths = read
-        default: return false
-        }
-        return paths.contains { $0.relative.contains("claude-usage/sessions/") }
-    }
-
-    private func writeLargeOutputIfDue(_ command: String) {
+    /// 工具步驟情境：第一次打開 ledger 的聊天時定下寫出的時間;時間到了，下一次讀對話紀錄之前接上工具步驟。
+    /// `startsTimer`:這次讀取是在打開 ledger 的聊天(第一次才排定時間)。
+    private func writeLargeOutputIfDue(startsTimer: Bool) {
         guard !largeOutputWritten, let delay = burstDelay else { return }
         let ledger = DemoTranscripts.ledger
-        if largeOutputAt == nil,
-           command == ledger.locateCommand || ledger.isOpenCommand(command) {
+        if largeOutputAt == nil, startsTimer {
             largeOutputAt = now() + delay
             return
         }
@@ -504,7 +500,6 @@ public actor DemoHost: HostChannel {
             if !wasStopping && answers.stopping.contains(paneID) { scheduleStop(paneID: paneID) }
             return DemoSnapshot.ok(id: id)
         case "pane.send_text":
-            answers.receivedText(params["text"] as? String ?? "", paneID: paneID)
             return DemoSnapshot.ok(id: id)
         default:
             return nil
@@ -778,6 +773,8 @@ enum DemoSnapshot {
         var statuses: [String: String] = [:]
         /// Antigravity 情境:快照多一個 w4(garden)。
         var includesAntigravity = false
+        /// 快照不給 session 的 pane(整合沒裝的 Agent;`agentIntegration` 情境)。
+        var withheldSessions: Set<String> = []
         /// 在既有 Workspace 新增的 Tab(#537)。
         var createdTabs: [CreatedTab] = []
 
@@ -969,6 +966,7 @@ enum DemoSnapshot {
             snapshot[key] = (snapshot[key] as? [[String: Any]])?.map { item in
                 var item = item
                 if let pane = item["pane_id"] as? String, let status = state.statuses[pane] { item["agent_status"] = status }
+                if let pane = item["pane_id"] as? String, state.withheldSessions.contains(pane) { item.removeValue(forKey: "agent_session") }
                 return item
             }
         }
@@ -1055,48 +1053,6 @@ private actor DemoBridgeSession: ExecSession {
     func fail(_ error: any Error) {
         isFinished = true
         continuation.finish(throwing: error)
-    }
-}
-
-/// 上傳到主機(圖片與一般檔案):收 stdin 到 EOF,大小相符就回上傳資料夾的路徑(內容不保存)。大小不符(上傳中斷)時失敗。
-/// `@unchecked`:可變的 `received`、`finished` 只在 `lock` 內讀寫,其餘是 `let`。
-private final class DemoHostUploadSession: ExecSession, @unchecked Sendable {
-    let output: AsyncThrowingStream<ExecOutput, any Error>
-    private let continuation: AsyncThrowingStream<ExecOutput, any Error>.Continuation
-    private let lock = NSLock()
-    private var received = 0
-    private var finished = false
-    private let name: HostUploadName
-    private let size: Int
-
-    init(name: HostUploadName, size: Int) {
-        self.name = name
-        self.size = size
-        (output, continuation) = AsyncThrowingStream<ExecOutput, any Error>.makeStream()
-    }
-
-    func write(_ data: Data) async throws {
-        lock.withLock { received += data.count }
-    }
-
-    func closeStdin() async {
-        let (count, done) = lock.withLock {
-            defer { finished = true }
-            return (received, finished)
-        }
-        guard !done else { return }
-        if count == size {
-            continuation.yield(.stdout(Data("\(DemoHost.uploadFolder)/\(name.value)\n".utf8)))
-            continuation.yield(.exit(code: 0))
-        } else {
-            continuation.yield(.exit(code: 75))
-        }
-        continuation.finish()
-    }
-
-    func close() async {
-        lock.withLock { finished = true }
-        continuation.finish()
     }
 }
 

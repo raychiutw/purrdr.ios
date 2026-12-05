@@ -10,21 +10,23 @@ final class AgentListUITests: XCTestCase {
         app.descendants(matching: .any)[chatRowID(paneID)].firstMatch
     }
 
-    /// 聊天列表頂部(#615):系統導覽列。大標題、右側 [電腦圖示｜＋] 與頭像(由左到右),系統搜尋欄(平常收起、往下拉才出現);
+    /// 聊天列表頂部(#615):系統導覽列。大標題、右側 [電腦圖示｜＋](由左到右;沒有頭像,#852),系統搜尋欄(平常收起、往下拉才出現);
     /// 往上滑時系統收合大標題,回到頂端大標題回來。
     @MainActor
     func testChatListTopBarCollapsesOnScroll() {
-        // 字級調大讓 Spaces 的列夠多、列表高過畫面才捲得動(Demo 的列不多)。
-        let app = XCUIApplication.launchUITesting(flags: [.demoCompanions], contentSize: "UICTContentSizeCategoryXXXL")
+        // 字級調大讓列夠高、列表高過畫面才捲得動(Demo 的列不多):XXXL 下 9 列加起來只有約 730pt、比畫面矮(實測捲動範圍不到一個大標題高,
+        // #878 把列的預覽與標題縮小後才如此),所以用 AX 字級;大標題收合與搜尋欄的斷言不放寬。
+        let app = XCUIApplication.launchUITesting(flags: [.demoCompanions], contentSize: "UICTContentSizeCategoryAccessibilityM")
         XCTAssertTrue(app.reveal(row("w1:p1", in: app)))
         let title = app.topBarTitle("Chats")
+        // 字級大時 reveal 已經把列表捲下去、大標題收合了:先輕掃回頂端,再以展開狀態為準。
+        for _ in 0..<6 where !title.exists { app.collectionViews.firstMatch.swipeDown() }
         XCTAssertTrue(title.waitUntilExists(timeout: 5), "沒有大標題")
         let host = app.buttons["toolbar.currentHost"].firstMatch
         let newChat = app.buttons["toolbar.newChat"].firstMatch
-        let account = app.buttons["toolbar.account"].firstMatch
-        XCTAssertTrue(host.exists && newChat.exists && account.exists, "頂列缺控制項")
+        XCTAssertTrue(host.exists && newChat.exists, "頂列缺控制項")
+        XCTAssertFalse(app.buttons["toolbar.account"].exists, "聊天 tab 不放帳號鈕(#852)")
         XCTAssertLessThan(host.frame.minX, newChat.frame.minX, "電腦圖示不在＋左邊")
-        XCTAssertLessThan(newChat.frame.minX, account.frame.minX, "＋不在頭像左邊")
         XCTAssertTrue(app.navigationBars.firstMatch.exists, "系統導覽列不見了")
 
         let expandedTitleMinY = title.frame.minY
@@ -39,7 +41,6 @@ final class AgentListUITests: XCTestCase {
         XCTAssertTrue(UITestWait.until(timeout: 5) {
             !title.existsWithoutIdle || !title.isHittable || title.frame.minY < expandedTitleMinY - 10
         }, "往下滑後大標題沒有收合 frame=\(title.frame) 展開時=\(expandedTitleMinY)")
-        XCTAssertTrue(app.buttons["toolbar.account"].firstMatch.exists, "往下滑後頭像不見了")
 
         // 往下滑回頂端(Demo 模式的結束膠囊與 tab 膠囊疊在列表底部,拖到畫面最下面會落在它們上,所以用輕掃,#741)。
         for _ in 0..<4 where !title.exists { list.swipeDown() }

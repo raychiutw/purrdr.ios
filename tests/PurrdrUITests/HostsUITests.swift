@@ -1,6 +1,6 @@
 import XCTest
 
-/// 主機 tab 的單台主機總頁與主機編輯(UI 測試只用 Demo 主機，不連網路);新增主機的流程在 `AddHostGuideUITests`。
+/// 設定 tab 的主機清單、單台主機詳細頁與主機編輯(UI 測試只用 Demo 主機，不連網路);新增主機的流程在 `AddHostGuideUITests`。
 final class HostsUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -13,7 +13,7 @@ final class HostsUITests: XCTestCase {
 
     @MainActor
     private func openHosts(_ app: XCUIApplication) {
-        app.openHostsTab()
+        app.openHostDetail()
     }
 
     /// 打開已存主機的「連線設定」,點位址欄叫出鍵盤(`edits` 為真時再改位址),按左上角返回(#333:不能閃退)。
@@ -58,11 +58,11 @@ final class HostsUITests: XCTestCase {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost])
         openHosts(app)
 
-        // 首頁(#392、#742):頂列是主機選單,沒有清單頁;上面是連線狀態,下面是這台主機的區塊。
-        step("首頁只有這台主機") {
+        // 主機詳細頁(#392、#742、#851):設定 tab 點主機清單的一列進來;上面是連線狀態,下面是這台主機的區塊。
+        step("詳細頁只有這台主機") {
             XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 10), "沒有連線狀態")
-            XCTAssertTrue(app.element("hosts.status").exists, "沒有連線狀態")
-            XCTAssertTrue(app.buttons["hosts.host"].firstMatch.exists, "主機 tab 右上要有電腦圖示選單(#616)")
+            XCTAssertTrue(app.navigationBars["Studio Mac"].exists, "詳細頁的標題不是主機名稱")
+            XCTAssertFalse(app.buttons["hosts.host"].firstMatch.exists, "設定 tab 沒有電腦圖示選單(#851)")
             for id in ["hosts.share", "hosts.connection", "hosts.delete"] {
                 XCTAssertTrue(app.overviewRow(id).exists, "首頁沒有 \(id)")
             }
@@ -70,18 +70,22 @@ final class HostsUITests: XCTestCase {
                 XCTAssertFalse(app.buttons[old].exists, "舊入口 \(old) 還在")
             }
             XCTAssertFalse(app.buttons["hosts.demo"].exists, "不該再有主機清單")
-            XCTAssertFalse(app.buttons["hosts.host.Studio Mac"].exists, "主機頁內不該有主機清單列(選主機在右上選單)")
+            XCTAssertFalse(app.buttons["hosts.host.Studio Mac"].exists, "主機詳細頁內不該有主機清單列")
         }
 
-        // 首頁「主機」區(#274、#742)打開「Use Host Theme」:先同意，之後顯示主機的 herdr 主題名稱;關掉後名稱消失。
+        // 主機的「外觀」子頁(#274、#855)打開「Use Host Theme」:先同意，之後顯示主機的 herdr 主題名稱;關掉後名稱消失。
         step("主機主題") {
+            let appearance = app.element("hosts.appearance")
+            XCTAssertTrue(app.scrollIntoView(appearance, search: .down, limit: 10, timeout: 5), "主機頁沒有外觀")
+            appearance.tap()
             let toggle = app.switches["settings.hostTheme"]
-            XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 10, timeout: 5), "首頁沒有主機主題開關")
+            XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 10, timeout: 5), "外觀頁沒有主機主題開關")
             toggle.switches.firstMatch.tap()
             let alert = app.alerts.firstMatch
             XCTAssertTrue(alert.waitUntilExists(timeout: 5), "沒有詢問同意")
             let message = alert.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
-            XCTAssertTrue(message.contains("colors") && message.contains("demo"), "沒說明讀寫什麼、以哪個使用者:\(message)")
+            // 主機服務不回報主機上的使用者,同意說明不再帶使用者名稱(#783)。
+            XCTAssertTrue(message.contains("colors") && message.contains("note file"), "沒說明讀寫什麼:\(message)")
             alert.buttons["Use Theme"].firstMatch.tap()
 
             let name = app.element("settings.hostTheme.name")
@@ -99,29 +103,35 @@ final class HostsUITests: XCTestCase {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost])
         openHosts(app)
 
-        // 方案用量(#177、#743):在主機首頁的用量區同意 → 兩張圓環卡 → 關閉還原,全程不離開主機首頁。
+        // 方案用量(#177、#743、#793):Claude 經主機服務的 API 直接是兩張圓環卡、不必同意;
+        // 要改主機設定的是 Antigravity:在主機首頁的用量區同意 → 圓環卡 → 關閉還原,全程不離開主機首頁。
         step("方案用量") {
             XCTAssertFalse(app.buttons["claudeUsage.show"].exists, "Agent 列表還有方案用量")
             XCTAssertFalse(app.element("planUsage.host").exists, "不該有單獨的用量頁")
             // 已存主機的通道是 Demo 主機,用範例資料。Agent 選擇在用量區:預設 Claude Code。
-            let consent = app.buttons["usage.enable.claudeCode"]
-            XCTAssertTrue(app.scrollIntoView(consent, search: .down, limit: 10, timeout: 10), "用量區沒有請使用者開啟用量顯示")
-            XCTAssertFalse(app.element("planUsage.display").exists, "用量區還有顯示方式選項")
-            consent.tap()
-            let alert = app.alerts.firstMatch
-            XCTAssertTrue(alert.waitUntilExists(timeout: 5), "沒有詢問同意")
-            let message = alert.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
-            XCTAssertTrue(message.contains("Claude Code setting"), "沒說明會改什麼:\(message)")
-            XCTAssertTrue(message.contains("demo"), "沒說明以哪個使用者:\(message)")
-            alert.buttons["Change Settings"].tap()
-
             let fiveHour = app.element("usage.card.claudeCode.fiveHour")
-            XCTAssertTrue(app.scrollIntoView(fiveHour, search: .both, limit: 10, timeout: 10), "沒有 5 小時圓環卡")
+            XCTAssertTrue(app.scrollIntoView(fiveHour, search: .down, limit: 10, timeout: 10), "沒有 Claude Code 5 小時圓環卡")
+            XCTAssertFalse(app.buttons["usage.enable.claudeCode"].exists, "Claude 用量走 API,不該要求開啟用量顯示(#793)")
+            XCTAssertFalse(app.element("planUsage.display").exists, "用量區還有顯示方式選項")
             XCTAssertTrue(fiveHour.label.contains("38% used"), "5 小時預設不是已用比例(#420):\(fiveHour.label)")
             XCTAssertTrue(fiveHour.label.contains("Resets"), "5 小時沒有重置時間:\(fiveHour.label)")
             let week = app.element("usage.card.claudeCode.week")
             XCTAssertTrue(week.waitUntilExists(timeout: 5), "沒有 7 天圓環卡")
             XCTAssertTrue(week.label.contains("61% used"), "每週預設不是已用比例(#420):\(week.label)")
+
+            // Antigravity 要先同意改主機設定。
+            app.buttons["Antigravity"].firstMatch.tap()
+            let consent = app.buttons["usage.enable.antigravity"]
+            XCTAssertTrue(app.scrollIntoView(consent, search: .both, limit: 10, timeout: 10), "Antigravity 用量區沒有請使用者開啟用量顯示")
+            consent.tap()
+            let alert = app.alerts.firstMatch
+            XCTAssertTrue(alert.waitUntilExists(timeout: 5), "沒有詢問同意")
+            let message = alert.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
+            XCTAssertTrue(message.contains("Antigravity setting"), "沒說明會改什麼:\(message)")
+            alert.buttons["Change Settings"].tap()
+
+            let agy = app.element("usage.card.antigravity.gemini.fiveHour")
+            XCTAssertTrue(app.scrollIntoView(agy, search: .both, limit: 10, timeout: 10), "同意後沒有 Antigravity 圓環卡")
             XCTAssertTrue(app.element("hosts.status").exists || app.element("hosts.advanced").exists || app.buttons["hosts.delete"].exists, "同意後離開了主機首頁")
 
             // 關閉並還原:低頻動作收在用量區的「用量選項」展開列。
@@ -131,7 +141,7 @@ final class HostsUITests: XCTestCase {
             let turnOff = app.element("usage.turnOff")
             XCTAssertTrue(app.scrollIntoView(turnOff, search: .down, limit: 6, timeout: 5), "用量選項裡沒有關閉")
             turnOff.tap()
-            XCTAssertTrue(app.scrollIntoView(app.buttons["usage.enable.claudeCode"], search: .both, limit: 10, timeout: 10), "關閉後沒有回到請使用者開啟")
+            XCTAssertTrue(app.scrollIntoView(app.buttons["usage.enable.antigravity"], search: .both, limit: 10, timeout: 10), "關閉後沒有回到請使用者開啟")
         }
     }
 
@@ -160,10 +170,10 @@ final class HostsUITests: XCTestCase {
         }
 
         // 首頁「進階」展開後的圖示欄位：11 種加「無」;改了立刻存起來(不必重新測試連線),收起再展開仍是選的那個。
-        step("首頁改圖示") {
-            let advanced = app.element("hosts.advanced")
-            XCTAssertTrue(app.scrollIntoView(advanced, search: .down, limit: 10, timeout: 5), "首頁沒有進階")
-            advanced.tap()
+        step("外觀頁改圖示") {
+            let appearance = app.element("hosts.appearance")
+            XCTAssertTrue(app.scrollIntoView(appearance, search: .down, limit: 10, timeout: 5), "主機頁沒有外觀")
+            appearance.tap()
             let desktop = app.buttons["hostEditor.icon.desktop"]
             XCTAssertTrue(app.scrollIntoView(desktop, search: .down, limit: 8, timeout: 5))
             XCTAssertTrue(desktop.isSelected, "沒選過圖示的主機是桌機")
@@ -175,19 +185,21 @@ final class HostsUITests: XCTestCase {
             board.tap()
             XCTAssertTrue(board.isSelected)
             XCTAssertFalse(desktop.isSelected)
+            app.goBackOnePage()
         }
 
         // 名稱直接在首頁改,不必重新測試連線;頂列的主機選單換成新名稱。
-        step("首頁改名") {
+        step("名稱子頁改名") {
+            let nameRow = app.element("hosts.nameRow")
+            XCTAssertTrue(app.scrollIntoView(nameRow, search: .up, limit: 10, timeout: 5), "主機頁沒有名稱列")
+            nameRow.tap()
             let name = app.textFields["hosts.name"]
-            XCTAssertTrue(app.scrollIntoView(name, search: .up, limit: 10, timeout: 5), "首頁沒有名稱欄")
+            XCTAssertTrue(name.waitUntilExists(timeout: 5), "沒有開出名稱編輯頁")
             XCTAssertTrue(app.focusTextField(name), "名稱欄沒有取得焦點")
             name.typeEnglish(String(repeating: XCUIKeyboardKey.delete.rawValue, count: ((name.value as? String) ?? "").count))
             name.typeEnglish("Office Mac")
             app.keyboards.buttons["Done"].firstMatch.tap()
-            let picker = app.buttons["hosts.host"].firstMatch
-            XCTAssertTrue(app.scrollIntoView(picker, search: .up, limit: 10, timeout: 5) || picker.exists)
-            XCTAssertTrue(UITestWait.until(timeout: 10) { picker.label.contains("Office Mac") }, "右上主機選單沒有換成新名稱:\(picker.label)")
+            XCTAssertTrue(app.navigationBars["Office Mac"].waitUntilExists(timeout: 10), "詳細頁的標題沒有換成新名稱")
         }
 
         // 分享:在同一個 NavigationStack push,顯示 QR code 與分享連結。
@@ -219,7 +231,7 @@ final class HostsUITests: XCTestCase {
             XCTAssertFalse(app.buttons["hosts.demo.remove"].exists, "不該自動出現範例主機")
         }
 
-        // 掃 QR code／點分享連結(深層連結)→ 主機 tab 開出新增主機引導，資料已齊，停在測試連線的確認頁(顯示連線目標，#573);按下「Test Connection」才測試，通過後才能加入。
+        // 掃 QR code／點分享連結(深層連結)→ 設定 tab 開出新增主機引導，資料已齊，停在測試連線的確認頁(顯示連線目標，#573);按下「Test Connection」才測試，通過後才能加入。
         step("分享連結開引導停在確認頁，按下才測試") {
             XCTAssertTrue(app.tabBars.firstMatch.waitUntilExists(timeout: 10))
             // HostShareLink:name Studio Mac、host studio-mac、port 22、user demo。
@@ -237,14 +249,62 @@ final class HostsUITests: XCTestCase {
             let save = app.buttons["guide.save"]
             XCTAssertTrue(save.waitUntilExists(timeout: 15), "按下測試後沒有通過連線測試\n\(app.debugDescription)")
             save.tap()
+            app.continuePastHostServiceCheck()
             app.buttons["guide.done"].tapWhenReady()
-            app.openHostsTab()
-            // 匯入的主機成為選取中主機:右上電腦圖示選單的標籤是「Host: 主機名」(#616)。
-            let picker = app.buttons["hosts.host"].firstMatch
-            XCTAssertTrue(picker.waitUntilExists(timeout: 5), "主機 tab 右上沒有電腦圖示選單")
-            let selected = UITestWait.until(timeout: 10) { picker.label.contains("Studio Mac") }
-            XCTAssertTrue(selected, "匯入的主機不是選取中主機:\(picker.label)")
+            // 匯入的主機出現在設定根頁的主機清單。
+            app.openSettingsTab()
+            XCTAssertTrue(app.settingsHostRow("Studio Mac").waitUntilExists(timeout: 10), "設定根頁沒有匯入的主機")
         }
+    }
+
+    /// 設定 tab(#851):根頁列出所有主機,點一列推入詳細頁(標題是主機名稱)、返回回到根頁;沒有頭像與電腦圖示選單。
+    @MainActor
+    func testSettingsRootListsHostsAndPushesDetail() {
+        let app = XCUIApplication.launchUITesting(flags: [.seedHost, .seedUnreachableHost])
+        app.openSettingsTab()
+
+        XCTAssertTrue(app.topBarTitle("Settings").waitUntilExists(timeout: 10), "設定根頁沒有大標題")
+        XCTAssertTrue(app.settingsHostRow("Studio Mac").waitUntilExists(timeout: 10), "根頁沒有 Studio Mac")
+        XCTAssertTrue(app.settingsHostRow("Build Box").exists, "根頁沒有 Build Box")
+        XCTAssertTrue(app.buttons["settings.addHostRow"].exists, "主機清單最後沒有「新增主機」列")
+        XCTAssertFalse(app.buttons["toolbar.account"].exists, "設定 tab 不放帳號鈕")
+        XCTAssertTrue(app.buttons["settings.accountCard"].exists, "設定根頁最上面沒有帳號卡(#852)")
+        XCTAssertFalse(app.buttons["hosts.host"].exists, "設定 tab 不放電腦圖示主機選單")
+
+        app.settingsHostRow("Studio Mac").tap()
+        XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 10), "沒有推入主機詳細頁")
+        XCTAssertTrue(app.navigationBars["Studio Mac"].exists, "詳細頁的標題不是主機名稱")
+        XCTAssertTrue(app.tabBars.firstMatch.exists, "詳細頁沒有保留 tab bar")
+
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.buttons["hosts.add"].waitUntilExists(timeout: 5), "返回後沒有回到設定根頁")
+        XCTAssertTrue(app.settingsHostRow("Build Box").exists)
+    }
+
+    /// 在設定瀏覽另一台主機不改選取中主機:檔案 tab 的主機選單標籤不變(#851)。
+    @MainActor
+    func testBrowsingHostInSettingsKeepsSelectedHost() {
+        let app = XCUIApplication.launchUITesting(flags: [.seedHost, .seedUnreachableHost])
+        app.selectHostOnFilesTab("Studio Mac")
+        let picker = app.buttons["files.host"].firstMatch
+        XCTAssertTrue(picker.waitForLabel(containing: "Studio Mac", timeout: 5), "檔案 tab 沒有選到 Studio Mac")
+
+        app.openHostDetail("Build Box")
+        app.openTab(.files)
+
+        XCTAssertTrue(app.buttons["files.host"].firstMatch.waitForLabel(containing: "Studio Mac", timeout: 5), "在設定看 Build Box 改到了選取中主機")
+    }
+
+    /// `purrdr://settings/host/<id>` 切到設定 tab 並直接開那台主機的詳細頁(#851)。
+    @MainActor
+    func testSettingsHostDeepLinkOpensDetail() {
+        let app = XCUIApplication.launchUITesting(flags: [.seedHost])
+        XCTAssertTrue(app.chatListReady.waitUntilExists(timeout: 15))
+
+        app.open(URL(string: "purrdr://settings/host/\(PushSettingsUITests.seededHost)")!)
+
+        XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 10), "深層連結沒有開到主機詳細頁")
+        XCTAssertTrue(app.navigationBars["Studio Mac"].exists, "詳細頁的標題不是主機名稱")
     }
 
 }

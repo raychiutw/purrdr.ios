@@ -29,7 +29,7 @@ struct ChatOpenTimingTests {
             knownSessionID: session, cache: cache, clock: TestClock().clock, links: .init(operationTimings: timings))
     }
 
-    @Test("開啟並補讀 1 頁:快取未命中、快照、定位加視窗(合成一次)、補讀、第一次可讀,依序記下")
+    @Test("開啟並補讀 1 頁:快取未命中、快照、定位、開啟聊天通道、補讀、第一次可讀,依序記下")
     func recordsEachStepInOrder() async throws {
         let connection = FakeHostConnection()
         await connection.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson"))
@@ -41,8 +41,8 @@ struct ChatOpenTimingTests {
 
         let pages = await R.windowRequests(connection) - 1
         #expect(pages == 1, "開啟視窗沒有可讀訊息,補讀 1 頁")
-        let expected = ["chatOpen.cache miss", "chatOpen.snapshot", "chatOpen.open"]
-            + (1...pages).map { "chatOpen.earlier#\($0)" } + ["chatOpen.firstReadable"]
+        let expected = ["chatOpen.cache miss", "chatOpen.snapshot", "chatOpen.locate", "chatOpen.conversationOpen"]
+            + (1...pages).map { "chatOpen.conversationOlder#\($0)" } + ["chatOpen.firstReadable"]
         #expect(collector.names.filter { $0.hasPrefix("chatOpen.") } == expected)
         #expect(collector.timings.allSatisfy { !$0.failed && $0.milliseconds >= 0 })
     }
@@ -75,12 +75,15 @@ struct ChatOpenTimingTests {
 
     @Test("快取命中但尾端沒有可讀訊息:記 hit 與 rejected content")
     func cacheRejectedForContent() async throws {
-        let toolOnly = AgentCatalog.profile(for: .claude).transcript!.parse((0..<3).flatMap { W.toolPair($0) })
-        #expect(!toolOnly.messages.isEmpty)
+        let toolOnly = (0..<3).map {
+            TranscriptMessage(id: "t\($0)", role: .assistant, date: nil, parts: [.toolCall(id: "c\($0)", name: "Read", input: "a.swift", path: nil)])
+        }
+        #expect(!TranscriptFeed.isWorthRestoring(CachedConversation(
+            sessionID: W.sessionID, messages: toolOnly, metadata: TranscriptMetadata(), path: W.path, cursor: 0, windowStart: 0)))
         let connection = FakeHostConnection()
         let cache = InMemoryConversationCache()
         await cache.save(CachedConversation(
-            sessionID: W.sessionID, messages: toolOnly.messages, metadata: TranscriptMetadata(), path: W.path, cursor: 0, windowStart: 0),
+            sessionID: W.sessionID, messages: toolOnly, metadata: TranscriptMetadata(), path: W.path, cursor: 0, windowStart: 0),
             chatKey: W.paneID)
         let collector = ChatOpenTimingCollector()
         let model = Self.model(connection, cache: cache, timings: collector.sink)
@@ -98,7 +101,7 @@ struct ChatOpenTimingTests {
         let model = Self.model(connection, timings: collector.sink)
         await model.poll()
 
-        #expect(collector.timings.first { $0.name == "chatOpen.open" }?.failed == true)
+        #expect(collector.timings.first { $0.name == "chatOpen.locate" }?.failed == true)
         #expect(!collector.names.contains("chatOpen.firstReadable"))
     }
 
@@ -110,6 +113,7 @@ struct ChatOpenTimingTests {
         let model = Self.model(connection, timings: nil)
         let chat = try await R.open(model, connection)
         defer { chat.cancel() }
+        try await waitUntil { await MainActor.run { W.hasReadableMessage(model.items) } }
         #expect(W.hasReadableMessage(model.items))
     }
 }

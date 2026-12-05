@@ -13,14 +13,15 @@ final class PushSettingsUITests: XCTestCase {
     }
 
     /// 通知種類照後台的清單畫(ADR-0016、#705):名稱與說明來自後台,「每日上限已達」可以開關,
-    /// 只給 HTTPS 的種類在 SSH 主機上停用並說明原因。種類在首頁「主機通知」區展開,不開子頁。
+    /// 只給 HTTPS 的種類在 SSH 主機上停用並說明原因。種類是通知子頁裡的勾選列,不用展開。
     @MainActor
     func testKindSwitchesFollowBackendCatalog() {
         let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember, .seedHost])
-        app.openHostsTab()
+        app.openHostDetail()
+        app.openHostNotifications()
 
         let toggle = app.switches["hosts.notifications.toggle"]
-        XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 10, timeout: 10), "首頁沒有主機通知開關")
+        XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 10, timeout: 10), "通知子頁沒有主機通知開關")
         toggle.tapSwitchControl()
         let install = app.alerts.buttons["settings.push.install"].firstMatch
         XCTAssertTrue(install.waitUntilExists(timeout: 10), "沒有先確認安裝外掛")
@@ -29,7 +30,6 @@ final class PushSettingsUITests: XCTestCase {
 
         let kinds = app.element("hosts.notifications.kinds")
         XCTAssertTrue(app.scrollIntoView(kinds, search: .down, limit: 6, timeout: 5), "開啟後沒有通知種類")
-        kinds.tap()
         let daily = app.switches["hosts.push.\(Self.seededHost).kind.daily_limit_reached"]
         XCTAssertTrue(app.scrollIntoView(daily, search: .down, limit: 6, timeout: 10), "清單裡的「每日上限已達」沒有開關")
         XCTAssertTrue(daily.isEnabled)
@@ -48,13 +48,14 @@ final class PushSettingsUITests: XCTestCase {
         XCTAssertTrue(app.switches["hosts.push.\(Self.seededHost).kind.blocked"].isEnabled)
     }
 
-    /// 測試通知失敗時,原因顯示在首頁的列上,不彈 alert。
+    /// 測試通知失敗時,原因顯示在通知子頁的列上,不彈 alert。
     @MainActor
-    func testTestNotificationFailureShowsOnHome() {
+    func testTestNotificationFailureShowsOnPage() {
         let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember, .seedHost, .uiTestingPushTestFails])
-        app.openHostsTab()
+        app.openHostDetail()
+        app.openHostNotifications()
         let toggle = app.switches["hosts.notifications.toggle"]
-        XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 10, timeout: 10), "首頁沒有主機通知開關")
+        XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 10, timeout: 10), "通知子頁沒有主機通知開關")
         toggle.tapSwitchControl()
         let install = app.alerts.buttons["settings.push.install"].firstMatch
         XCTAssertTrue(install.waitUntilExists(timeout: 10), "沒有先確認安裝外掛")

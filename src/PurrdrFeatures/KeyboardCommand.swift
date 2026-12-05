@@ -10,8 +10,8 @@ public enum KeyboardCommand: CaseIterable, Sendable {
     case settings
     case showChats
     case showFiles
-    case showHosts
     case showTraffic
+    case showSettingsTab
     case toggleConversationPanel
     case openInNewWindow
 }
@@ -52,8 +52,8 @@ extension KeyboardCommand {
         case .settings: KeyboardShortcut(",", modifiers: [.command, .option])
         case .showChats: KeyboardShortcut("1", modifiers: .command)
         case .showFiles: KeyboardShortcut("2", modifiers: .command)
-        case .showHosts: KeyboardShortcut("3", modifiers: .command)
-        case .showTraffic: KeyboardShortcut("4", modifiers: .command)
+        case .showTraffic: KeyboardShortcut("3", modifiers: .command)
+        case .showSettingsTab: KeyboardShortcut("4", modifiers: .command)
         case .toggleConversationPanel: KeyboardShortcut("i", modifiers: [.command, .option])
         case .openInNewWindow: KeyboardShortcut("o", modifiers: [.command, .option])
         }
@@ -71,8 +71,8 @@ extension KeyboardCommand {
         case .settings: "App Settings…"
         case .showChats: "Chats"
         case .showFiles: "Files"
-        case .showHosts: "Hosts"
         case .showTraffic: "Traffic"
+        case .showSettingsTab: "Settings"
         case .toggleConversationPanel: "Show Usage & Context"
         case .openInNewWindow: "Open in New Window"
         }
@@ -97,8 +97,8 @@ extension KeyboardCommand {
         return switch self {
         case .showChats: "Chats"
         case .showFiles: "Files"
-        case .showHosts: "Hosts"
         case .showTraffic: "Traffic"
+        case .showSettingsTab: "Settings"
         case .toggleConversationPanel: "Show Usage & Context"
         case .openInNewWindow: "Open in New Window"
         case .nextAgent: "Next Agent"
@@ -111,7 +111,7 @@ extension KeyboardCommand {
     }
 
     /// 「顯示方式」選單的項目與順序(#522)。
-    public static let viewMenu: [KeyboardCommand] = [.showChats, .showFiles, .showHosts, .showTraffic, .toggleConversationPanel]
+    public static let viewMenu: [KeyboardCommand] = [.showChats, .showFiles, .showTraffic, .showSettingsTab, .toggleConversationPanel]
     /// 「Agent」選單的項目與順序。
     public static let agentMenu: [KeyboardCommand] = [.nextAgent, .previousAgent, .search, .openTerminal, .openInNewWindow]
 
@@ -120,8 +120,8 @@ extension KeyboardCommand {
         switch self {
         case .showChats: .chats
         case .showFiles: .files
-        case .showHosts: .hosts
         case .showTraffic: .traffic
+        case .showSettingsTab: .settings
         default: nil
         }
     }

@@ -116,10 +116,13 @@ extension XCUIElement {
     /// 把開關切到指定值(`"1"`／`"0"`):等開關出現、可點且位置穩定後,點開關本身(內層的 UISwitch),
     /// 再等 value 真的改變;點完 value 沒變(轉場收尾、列在資料重整時被重建而吞掉這一點),
     /// 以 value 為準再點,最多 `attempts` 次。已經是目標值就不點(不會把剛切好的又切回去)。
+    /// 切換後版面重排、開關被捲出畫面(lazy 清單不在 accessibility tree)時,以 `reveal` 捲回來再讀 value。
     @MainActor
-    func setSwitch(to value: String, attempts: Int = 3, timeout: TimeInterval = 5) -> Bool {
+    func setSwitch(to value: String, attempts: Int = 3, timeout: TimeInterval = 5, reveal: (() -> Bool)? = nil) -> Bool {
         guard waitUntilExistsAndSettled(timeout: timeout) else { return false }
         for _ in 0..<attempts {
+            if !exists, let reveal { _ = reveal() }
+            guard exists else { return false }
             if (self.value as? String) == value { return true }
             _ = waitUntilHittable(timeout: timeout)
             waitUntilFrameStops()
@@ -127,7 +130,8 @@ extension XCUIElement {
             (inner.exists ? inner : self).tap()
             if waitForValue(value, timeout: 2) { return true }
         }
-        return (self.value as? String) == value
+        if !exists, let reveal { _ = reveal() }
+        return exists && (self.value as? String) == value
     }
 
     /// 等 accessibility label 變成指定值。
@@ -182,6 +186,13 @@ extension XCUIElement {
 }
 
 extension XCUIApplication {
+    /// 新增主機引導儲存 SSH 主機後的主機服務那一頁(#778):Demo 主機已裝好主機服務,顯示「已就緒」,按「繼續」往下。
+    @MainActor
+    func continuePastHostServiceCheck(file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(element("hostServiceInstall.done").waitUntilExists(timeout: 15), "儲存 SSH 主機後沒有主機服務已就緒", file: file, line: line)
+        buttons["hostServiceInstall.continue"].tapWhenReady()
+    }
+
     /// 以 accessibility identifier 找任何種類的元素(各類別不再各寫一份 `element(_:in:)`)。
     func element(_ identifier: String) -> XCUIElement {
         descendants(matching: .any)[identifier].firstMatch
@@ -227,6 +238,24 @@ extension XCUIApplication {
             for _ in 0..<limit where !isReachable() { scroller.swipeDown() }
         }
         return UITestWait.until(timeout: timeout, isReachable)
+    }
+
+    /// 新增主機引導配對頁的「Enter It Manually」展開列(#865 起引導在設定 tab 裡,上面有 tab 列,底部面板的按鈕也變高):
+    /// 頁面停在最上面時這一列在底部玻璃面板(`guide.panel`)底下,點下去落在面板上、展不開。
+    /// 以沒有慣性的拖曳把它捲到面板上方再點,並等配對位址欄出現。
+    @MainActor
+    func openManualPairing(file: StaticString = #filePath, line: UInt = #line) {
+        let row = buttons["Enter It Manually"].firstMatch
+        XCTAssertTrue(row.waitUntilExists(timeout: 5), "沒有「Enter It Manually」", file: file, line: line)
+        let panel = descendants(matching: .any)["guide.panel"].firstMatch
+        for _ in 0..<4 where panel.exists && row.frame.maxY > panel.frame.minY - 8 {
+            let overlap = row.frame.maxY - panel.frame.minY + 40
+            let start = windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -overlap)))
+        }
+        XCTAssertFalse(panel.exists && row.frame.maxY > panel.frame.minY, "「Enter It Manually」被底部面板蓋住:\(row.frame) \(panel.frame)", file: file, line: line)
+        row.tap()
+        XCTAssertTrue(textFields["guide.field.pairAddress"].waitUntilExists(timeout: 5), "「Enter It Manually」沒有展開", file: file, line: line)
     }
 
     /// 帳號頁／設定頁等 sheet 是 lazy List:捲到元素出現。
@@ -285,7 +314,7 @@ extension XCUIApplication {
         XCTAssertTrue(conversationBar.waitUntilExistsAndSettled(timeout: 15), "測試連結沒有開出聊天畫面", file: file, line: line)
     }
 
-    /// 開帳號 sheet(點右上角帳號鈕;AX 字級在溢出選單裡)並等 `sheet.account` 出現。
+    /// 開帳號頁(設定 tab 根頁的帳號卡,#852)並等 `sheet.account` 出現。
     @MainActor
     func openAccountSheet(file: StaticString = #filePath, line: UInt = #line) {
         openAccount(file: file, line: line)
@@ -414,7 +443,10 @@ extension XCUIApplication {
 /// (建議卡、註記、停止列、輸入框)之間。捲動視圖本身一路延伸到輸入列與導覽列底下，
 /// 只看它的 frame 會點到蓋在上面的卡片(#251)。整棵畫面樹只取一次 snapshot，位置在測試端計算。
 struct ConversationLayout {
-    static let coverIdentifiers = ["conversation.suggestion", "youShouldKnow.note", "youShouldKnow.compact", "stopBar.stop", "composer.text"]
+    /// 蓋在對話底部的元素:提問期間頁籤與動作(`question.dock`,#807)取代輸入列;Demo 模式的結束膠囊(`demo.exit`,#741)浮在最下面。
+    static let coverIdentifiers = [
+        "conversation.suggestion", "youShouldKnow.note", "youShouldKnow.compact", "stopBar.stop", "composer.text", "question.dock", "demo.exit",
+    ]
     /// 蓋在對話頂端的元素(跨聊天「需要你」橫幅在導覽列下面,#530):列表內容在它底下捲過,點到會變成點橫幅(換去別的聊天)。
     static let topCoverIdentifiers = ["needsYou.banner"]
 

@@ -453,9 +453,14 @@ extension HostServiceProtocol.ServerMessage {
         case .subscribedEvent(let message): message.streamId
         case .eventsEnded(let message): message.streamId
         case .transcriptUpdate(let message): message.streamId
+        case .conversationUpdate(let message): message.streamId
         case .paneTerminalFrame(let message): message.streamId
         case .paneTerminalClosed(let message): message.streamId
+        case .agentRequestOpened(let message): message.streamId
+        case .agentRequestClosed(let message): message.streamId
         case .welcome, .agentsListResult, .paneSendKeysResult, .transcriptLocateResult, .transcriptWindowResult, .transcriptFollowResult,
+            .transcriptWorkflowRunResult,
+            .conversationOpenResult, .conversationOlderResult, .conversationCloseResult, .conversationPreviewsResult, .conversationSubagentResult, .conversationAwayResult,
              .transcriptUnfollowResult, .paneSendTextResult, .agentPromptResult, .eventsSubscribeResult, .eventsUnsubscribeResult,
              .paneTerminalOpenResult, .fileStatResult, .fileReadResult, .errorMessage,
              .transcriptPreviewsResult,
@@ -477,10 +482,10 @@ extension HostServiceProtocol.ServerMessage {
              .workspaceCloseResult,
              .worktreeCreateResult,
              .agentStartResult,
-             .fileUploadStartResult,
+             .fileUploadStartResult, .folderUploadStartResult, .folderUploadChunkResult, .paneReportPresenceResult,
              .fileUploadChunkResult,
              .devicesListResult,
-             .devicesRevokeResult,
+             .devicesRevokeResult, .deviceRevokeSelfResult,
              .hostServiceStatusResult,
              .hostServiceUpdateResult,
              .hostServiceSetAutoUpdateResult,
@@ -492,6 +497,16 @@ extension HostServiceProtocol.ServerMessage {
              .queueAddResult,
              .queueRemoveResult,
              .queueReorderResult,
+             .usageAntigravityResult, .antigravityUsageStatusResult, .antigravityUsageInstallResult, .antigravityUsageRemoveResult,
+             .claudeHooksStatusResult, .claudeHooksInstallResult, .claudeHooksRemoveResult,
+             .agentRequestsSubscribeResult, .agentRequestsUnsubscribeResult, .permissionAnswerResult,
+             .questionAnswerResult, .herdrThemeReadResult,
+             .youShouldKnowReadResult, .youShouldKnowAddKnownResult, .youShouldKnowRemoveKnownResult, .youShouldKnowKnewItResult,
+             .youShouldKnowRestoreResult, .youShouldKnowDismissResult, .youShouldKnowLearnMoreResult,
+             .agentIntegrationStatusResult, .agentIntegrationInstallResult, .agentIntegrationRestoreResult, .agentsInstalledResult, .modelCatalogReadResult,
+             .themeReferenceStatusResult, .themeReferenceInstallResult, .themeReferenceRemoveResult,
+             .codexLauncherStatusResult, .codexLauncherInstallResult, .codexLauncherRemoveResult, .authorizedKeyRestoreResult,
+             .requestAccepted,
              // 不屬於任何串流的推送：`deliver` 交給 `queue.changed` 的觀察者(Send When Done,#305)。
              .queueChanged: nil
         }
@@ -514,6 +529,13 @@ extension HostServiceProtocol.ServerMessage {
         case .transcriptLocateResult(let message): message.requestId
         case .transcriptWindowResult(let message): message.requestId
         case .transcriptFollowResult(let message): message.requestId
+        case .transcriptWorkflowRunResult(let message): message.requestId
+        case .conversationOpenResult(let message): message.requestId
+        case .conversationOlderResult(let message): message.requestId
+        case .conversationCloseResult(let message): message.requestId
+        case .conversationPreviewsResult(let message): message.requestId
+        case .conversationSubagentResult(let message): message.requestId
+        case .conversationAwayResult(let message): message.requestId
         case .transcriptUnfollowResult(let message): message.requestId
         case .paneSendTextResult(let message): message.requestId
         case .agentPromptResult(let message): message.requestId
@@ -542,8 +564,12 @@ extension HostServiceProtocol.ServerMessage {
         case .agentStartResult(let message): message.requestId
         case .fileUploadStartResult(let message): message.requestId
         case .fileUploadChunkResult(let message): message.requestId
+        case .folderUploadStartResult(let message): message.requestId
+        case .folderUploadChunkResult(let message): message.requestId
+        case .paneReportPresenceResult(let message): message.requestId
         case .devicesListResult(let message): message.requestId
         case .devicesRevokeResult(let message): message.requestId
+        case .deviceRevokeSelfResult(let message): message.requestId
         case .hostServiceStatusResult(let message): message.requestId
         case .hostServiceUpdateResult(let message): message.requestId
         case .hostServiceSetAutoUpdateResult(let message): message.requestId
@@ -563,8 +589,41 @@ extension HostServiceProtocol.ServerMessage {
         case .claudeUsageStatusResult(let message): message.requestId
         case .claudeUsageInstallResult(let message): message.requestId
         case .claudeUsageRemoveResult(let message): message.requestId
-        // `queue.changed` 是這條連線的廣播，不對應請求也不屬於串流。
-        case .transcriptUpdate, .subscribedEvent, .eventsEnded, .paneTerminalFrame, .paneTerminalClosed, .queueChanged: nil
+        case .usageAntigravityResult(let message): message.requestId
+        case .antigravityUsageStatusResult(let message): message.requestId
+        case .antigravityUsageInstallResult(let message): message.requestId
+        case .antigravityUsageRemoveResult(let message): message.requestId
+        case .requestAccepted(let message): message.requestId
+        case .claudeHooksStatusResult(let message): message.requestId
+        case .claudeHooksInstallResult(let message): message.requestId
+        case .claudeHooksRemoveResult(let message): message.requestId
+        case .agentRequestsSubscribeResult(let message): message.requestId
+        case .agentRequestsUnsubscribeResult(let message): message.requestId
+        case .permissionAnswerResult(let message): message.requestId
+        case .questionAnswerResult(let message): message.requestId
+        case .herdrThemeReadResult(let message): message.requestId
+        case .youShouldKnowReadResult(let message): message.requestId
+        case .youShouldKnowAddKnownResult(let message): message.requestId
+        case .youShouldKnowRemoveKnownResult(let message): message.requestId
+        case .youShouldKnowKnewItResult(let message): message.requestId
+        case .youShouldKnowRestoreResult(let message): message.requestId
+        case .youShouldKnowDismissResult(let message): message.requestId
+        case .youShouldKnowLearnMoreResult(let message): message.requestId
+        case .agentIntegrationStatusResult(let message): message.requestId
+        case .agentIntegrationInstallResult(let message): message.requestId
+        case .agentIntegrationRestoreResult(let message): message.requestId
+        case .agentsInstalledResult(let message): message.requestId
+        case .modelCatalogReadResult(let message): message.requestId
+        case .themeReferenceStatusResult(let message): message.requestId
+        case .themeReferenceInstallResult(let message): message.requestId
+        case .themeReferenceRemoveResult(let message): message.requestId
+        case .codexLauncherStatusResult(let message): message.requestId
+        case .codexLauncherInstallResult(let message): message.requestId
+        case .codexLauncherRemoveResult(let message): message.requestId
+        case .authorizedKeyRestoreResult(let message): message.requestId
+        // `queue.changed` 是這條連線的廣播，不對應請求也不屬於串流;Agent 請求的推送屬於串流、沒有請求。
+        case .transcriptUpdate, .conversationUpdate, .subscribedEvent, .eventsEnded, .paneTerminalFrame, .paneTerminalClosed, .queueChanged,
+             .agentRequestOpened, .agentRequestClosed: nil
         }
     }
 }

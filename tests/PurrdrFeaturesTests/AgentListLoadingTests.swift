@@ -25,7 +25,7 @@ struct AgentListLoadingTests {
         func advance(seconds: TimeInterval) { now = now.addingTimeInterval(seconds) }
     }
 
-    static func source(_ host: HostSelection, name: String, connection: FakeHostConnection, clock: Clock) -> MergedAgentListModel.Source {
+    static func source(_ host: HostSelection, name: String, connection: any HostConnection, clock: Clock) -> MergedAgentListModel.Source {
         let client = HerdrClient(connection: connection)
         let updates = HostUpdates(client: client, sleep: RecordingSleeper { _ in true }.sleep, now: { clock.now })
         return MergedAgentListModel.Source(
@@ -34,17 +34,22 @@ struct AgentListLoadingTests {
     }
 
     /// 讀得到快照的主機。
-    static func healthy() async -> FakeHostConnection {
-        let connection = FakeHostConnection()
-        await connection.expect(.snapshot, wire: snapshot)
-        return connection
+    static func healthy() async -> InMemoryHostService {
+        await InMemoryHostService.serving(recordedSnapshots: [snapshot])
     }
 
-    /// 讀不到(沒有預期的請求一律失敗)的主機。
-    static func failing() -> FakeHostConnection { FakeHostConnection() }
+    /// 讀不到(每個請求立刻失敗)的主機。
+    static func failing() -> InMemoryHostService { InMemoryHostService.unreachable() }
 
     /// 一直連不上(快照讀取不回應)的主機。
-    static func hanging() async -> FakeHostConnection {
+    static func hanging() async -> InMemoryHostService {
+        let service = await healthy()
+        service.hold("agents.list")
+        return service
+    }
+
+    /// 連不上的主機,可看「再試一次」是否丟掉卡住的連線(`disconnectCount`)。
+    static func hangingFake() async -> FakeHostConnection {
         let connection = FakeHostConnection()
         await connection.expect(.snapshot, wire: snapshot)
         await connection.hold("session.snapshot")
@@ -54,10 +59,10 @@ struct AgentListLoadingTests {
     @Test("第一次載入：還在連的主機在狀態列顯示「連線中」,讀到的主機的列照常顯示")
     func connectingHostShowsConnecting() async throws {
         let clock = Clock()
-        let lab = await Self.hanging()
+        let lab = await Self.hanging().connection()
         let model = MergedAgentListModel()
         model.update(sources: [
-            Self.source(Self.studio, name: "Studio", connection: await Self.healthy(), clock: clock),
+            Self.source(Self.studio, name: "Studio", connection: await Self.healthy().connection(), clock: clock),
             Self.source(Self.lab, name: "Lab", connection: lab, clock: clock),
         ], selected: Self.studio)
 
@@ -73,7 +78,7 @@ struct AgentListLoadingTests {
     func slowHostShowsStillConnecting() async throws {
         let clock = Clock()
         let model = MergedAgentListModel()
-        model.update(sources: [Self.source(Self.lab, name: "Lab", connection: await Self.hanging(), clock: clock)], selected: Self.lab)
+        model.update(sources: [Self.source(Self.lab, name: "Lab", connection: await Self.hanging().connection(), clock: clock)], selected: Self.lab)
         let loading = Task { await model.load() }
         defer { loading.cancel() }
 
@@ -87,11 +92,10 @@ struct AgentListLoadingTests {
     @Test("多主機：選取中主機讀不到、其他台讀到但沒有列時，錯誤只在那台主機的狀態行，不佔滿畫面")
     func selectedFailureStaysInItsRowWhenOtherHostLoaded() async throws {
         let clock = Clock()
-        let studio = FakeHostConnection()
-        await studio.expect(.snapshot, wire: Self.emptySnapshot)
+        let studio = await InMemoryHostService.serving(recordedSnapshots: [Self.emptySnapshot]).connection()
         let model = MergedAgentListModel()
         model.update(sources: [
-            Self.source(Self.lab, name: "Lab", connection: Self.failing(), clock: clock),
+            Self.source(Self.lab, name: "Lab", connection: Self.failing().connection(), clock: clock),
             Self.source(Self.studio, name: "Studio", connection: studio, clock: clock),
         ], selected: Self.lab)
 
@@ -106,8 +110,8 @@ struct AgentListLoadingTests {
         let clock = Clock()
         let model = MergedAgentListModel()
         model.update(sources: [
-            Self.source(Self.lab, name: "Lab", connection: Self.failing(), clock: clock),
-            Self.source(Self.studio, name: "Studio", connection: Self.failing(), clock: clock),
+            Self.source(Self.lab, name: "Lab", connection: Self.failing().connection(), clock: clock),
+            Self.source(Self.studio, name: "Studio", connection: Self.failing().connection(), clock: clock),
         ], selected: Self.lab)
 
         await model.load()
@@ -122,7 +126,7 @@ struct AgentListLoadingTests {
     func noNetworkWithoutRowsShowsOffline() async throws {
         let clock = Clock()
         let model = MergedAgentListModel()
-        model.update(sources: [Self.source(Self.lab, name: "Lab", connection: await Self.hanging(), clock: clock)], selected: Self.lab)
+        model.update(sources: [Self.source(Self.lab, name: "Lab", connection: await Self.hanging().connection(), clock: clock)], selected: Self.lab)
         let loading = Task { await model.load() }
         defer { loading.cancel() }
 
@@ -136,8 +140,8 @@ struct AgentListLoadingTests {
         let clock = Clock()
         let model = MergedAgentListModel()
         model.update(sources: [
-            Self.source(Self.studio, name: "Studio", connection: await Self.healthy(), clock: clock),
-            Self.source(Self.lab, name: "Lab", connection: await Self.hanging(), clock: clock),
+            Self.source(Self.studio, name: "Studio", connection: await Self.healthy().connection(), clock: clock),
+            Self.source(Self.lab, name: "Lab", connection: await Self.hanging().connection(), clock: clock),
         ], selected: Self.studio)
         let loading = Task { await model.load() }
         defer { loading.cancel() }
@@ -153,10 +157,11 @@ struct AgentListLoadingTests {
     @Test("讀不到的主機有上次的列時按再試一次：列保留，那台主機改成「連線中」,錯誤行收起")
     func retryKeepsCachedRowsAndShowsConnecting() async throws {
         let clock = Clock()
-        let lab = await Self.healthy()
+        let labService = await Self.healthy()
         let model = MergedAgentListModel()
-        model.update(sources: [Self.source(Self.lab, name: "Lab", connection: lab, clock: clock)], selected: Self.lab)
+        model.update(sources: [Self.source(Self.lab, name: "Lab", connection: labService.connection(), clock: clock)], selected: Self.lab)
         await model.load()
+        labService.fail("agents.list", code: .herdrUnavailable)
         await model.load()
         #expect(model.failures.map(\.host) == [Self.lab])
 
@@ -172,7 +177,7 @@ struct AgentListLoadingTests {
     @Test("仍在連線時按再試一次：丟掉卡住的連線重新開始，狀態回到「連線中」")
     func retryWhileStillConnectingRestartsAttempt() async throws {
         let clock = Clock()
-        let lab = await Self.hanging()
+        let lab = await Self.hangingFake()
         let model = MergedAgentListModel()
         model.update(sources: [Self.source(Self.lab, name: "Lab", connection: lab, clock: clock)], selected: Self.lab)
         let loading = Task { await model.load() }

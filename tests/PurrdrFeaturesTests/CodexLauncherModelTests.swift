@@ -1,83 +1,170 @@
 #if os(macOS)
 import Foundation
 import PurrdrCore
-import PurrdrFeatures
-import PurrdrTestSupport
+@testable import PurrdrFeatures
+import Synchronization
 import Testing
 
-/// 設定頁的「Codex 啟動器」(行為規格 §4.2、ADR-0002):每台主機個別同意、說明以哪個使用者安裝、可完整移除。
-/// 主機是本機 `/bin/sh` + 暫存家目錄。【未實測】啟動器本身在真實 Codex 上沒驗證過。
+/// 設定頁的「Codex 啟動器」(行為規格 §4.2、ADR-0002、#796):狀態以主機服務回報為準,
+/// 打開要使用者確認,已安裝的(含先前 app 用 SSH 裝的)可以還原,Windows 說明做不到。
 @MainActor
-@Suite("Codex 啟動器")
+@Suite("Codex 啟動器", .timeLimit(.minutes(1)))
 struct CodexLauncherModelTests {
-    let host: LocalShellHost
-    let consent = InMemoryHostWriteConsentStore()
-
-    init() throws {
-        host = try LocalShellHost.temporary()
+    func model(_ launcher: FakeCodexLauncher) -> CodexLauncherModel {
+        CodexLauncherModel(host: launcher)
     }
 
-    func model(hostID: String = "mac") -> CodexLauncherModel {
-        CodexLauncherModel(host: CodexLauncherHost(channel: host), hostID: hostID, consent: consent)
+    @Test("讀到的狀態:沒裝是關閉、已安裝是開啟(可還原)、平台不支援是不支援")
+    func loadReflectsHostStatus() async {
+        let notInstalled = model(FakeCodexLauncher(isInstalled: false, isSupported: true))
+        await notInstalled.load()
+        #expect(notInstalled.state == .off)
+
+        let installed = model(FakeCodexLauncher(isInstalled: true, isSupported: true))
+        await installed.load()
+        #expect(installed.state == .on)
+        #expect(installed.isOn)
+
+        let windows = model(FakeCodexLauncher(isInstalled: false, isSupported: false))
+        await windows.load()
+        #expect(windows.state == .unsupported)
+        #expect(!windows.isOn)
     }
 
-    @Test("還沒同意：關閉，不碰主機")
-    func offUntilConsent() {
-        let model = model()
+    @Test("已安裝就算平台標示不支援,也能還原")
+    func installedStaysRemovable() async {
+        let launcher = FakeCodexLauncher(isInstalled: true, isSupported: false)
+        let model = model(launcher)
+
+        await model.load()
+        await model.turnOff()
+
         #expect(model.state == .off)
-        #expect(host.commands.isEmpty)
+        #expect(launcher.restoreCount == 1)
     }
 
-    @Test("打開：先檢查主機再請使用者確認;確認前主機不變，取消就回到關閉")
-    func asksForConsent() async throws {
-        let model = model()
-        let before = try DirectorySnapshot(of: host.home)
+    @Test("讀不到狀態(主機服務太舊或連不上):不能操作,說明原因,不退回 SSH")
+    func loadFailureIsReported() async {
+        let launcher = FakeCodexLauncher(failure: HostServiceError.hostServiceUpdateRequired(.codexLauncher, installedVersion: "0.19.0"))
+        let model = model(launcher)
+
+        await model.load()
+
+        #expect(model.state == .unavailable)
+        #expect(model.message != nil)
+    }
+
+    @Test("打開:先請使用者確認,確認前主機不變,取消就回到關閉")
+    func asksForConsent() async {
+        let launcher = FakeCodexLauncher(isInstalled: false, isSupported: true)
+        let model = model(launcher)
+        await model.load()
 
         await model.request()
-        guard case .confirming(let user) = model.state else {
-            Issue.record("沒有請使用者確認:\(model.state)")
-            return
-        }
-        #expect(!user.isEmpty)
-        #expect(try DirectorySnapshot(of: host.home) == before)
+        #expect(model.state == .confirming)
+        #expect(launcher.installCount == 0)
 
         model.cancelConsent()
         #expect(model.state == .off)
-        #expect(!consent.isGranted("codex-launcher", host: "mac"))
+        #expect(launcher.installCount == 0)
     }
 
-    @Test("確認後安裝並記住同意;移除後主機與安裝前完全相同、撤銷同意")
-    func installAndRemove() async throws {
-        let model = model()
-        let before = try DirectorySnapshot(of: host.home)
+    @Test("確認後安裝;關閉後移除")
+    func installAndRemove() async {
+        let launcher = FakeCodexLauncher(isInstalled: false, isSupported: true)
+        let model = model(launcher)
+        await model.load()
 
         await model.request()
         await model.confirm()
         #expect(model.state == .on)
-        #expect(consent.isGranted("codex-launcher", host: "mac"))
-        #expect(FileManager.default.isExecutableFile(atPath: host.url(".local/bin/codex").path))
-        // 同意以主機為單位：重建 model 仍是開啟。
-        #expect(self.model().state == .on)
-        #expect(self.model(hostID: "other").state == .off)
+        #expect(launcher.installCount == 1)
 
         await model.turnOff()
         #expect(model.state == .off)
-        #expect(!consent.isGranted("codex-launcher", host: "mac"))
-        #expect(try DirectorySnapshot(of: host.home) == before)
+        #expect(launcher.restoreCount == 1)
     }
 
-    @Test("~/.local/bin/codex 已經是使用者自己的：不安裝，說明原因")
-    func refusesExistingCodex() async throws {
-        let url = try host.write(Data("#!/bin/sh\n".utf8), to: ".local/bin/codex")
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
-        let before = try DirectorySnapshot(of: host.home)
-        let model = model()
+    @Test("主機回 unsupported 時的說明不寫死 Windows")
+    func unsupportedMessageDoesNotMentionPlatform() {
+        let text = CodexLauncherModel.describe(CodexLauncherError.unsupported).text
+        #expect(text == "This host can’t use the Codex launcher.")
+        #expect(!text.contains("Windows"))
+    }
+
+    @Test("~/.local/bin/codex 是使用者自己的:安裝被拒絕,維持關閉並說明")
+    func refusesExistingCodex() async {
+        let launcher = FakeCodexLauncher(isInstalled: false, isSupported: true, installFailure: CodexLauncherError.codexAlreadyThere)
+        let model = model(launcher)
+        await model.load()
 
         await model.request()
+        await model.confirm()
 
         #expect(model.state == .off)
         #expect(model.message != nil)
-        #expect(try DirectorySnapshot(of: host.home) == before)
+    }
+
+    @Test("移除失敗:維持開啟並說明")
+    func removeFailureKeepsOn() async {
+        let launcher = FakeCodexLauncher(isInstalled: true, isSupported: true, restoreFailure: HostServiceError.connectionLost)
+        let model = model(launcher)
+        await model.load()
+
+        await model.turnOff()
+
+        #expect(model.state == .on)
+        #expect(model.message != nil)
+    }
+
+    @Test("不支援的主機不能打開")
+    func unsupportedCannotRequest() async {
+        let launcher = FakeCodexLauncher(isInstalled: false, isSupported: false)
+        let model = model(launcher)
+        await model.load()
+
+        await model.request()
+
+        #expect(model.state == .unsupported)
+    }
+}
+
+/// 依指定狀態回應的 Codex 啟動器,並記錄安裝與還原次數。
+final class FakeCodexLauncher: CodexLauncherProviding, @unchecked Sendable {
+    private let counts = Mutex<(install: Int, restore: Int)>((0, 0))
+    private let isInstalled: Bool
+    private let isSupported: Bool
+    private let failure: (any Error)?
+    private let installFailure: (any Error)?
+    private let restoreFailure: (any Error)?
+
+    init(
+        isInstalled: Bool = false, isSupported: Bool = true, failure: (any Error)? = nil,
+        installFailure: (any Error)? = nil, restoreFailure: (any Error)? = nil
+    ) {
+        self.isInstalled = isInstalled
+        self.isSupported = isSupported
+        self.failure = failure
+        self.installFailure = installFailure
+        self.restoreFailure = restoreFailure
+    }
+
+    var installCount: Int { counts.withLock { $0.install } }
+    var restoreCount: Int { counts.withLock { $0.restore } }
+
+    func inspect() async throws -> CodexLauncherInspection {
+        if let failure { throw failure }
+        return CodexLauncherInspection(isInstalled: isInstalled, isSupported: isSupported)
+    }
+
+    func install() async throws {
+        if let installFailure { throw installFailure }
+        counts.withLock { $0.install += 1 }
+    }
+
+    func restore() async throws {
+        if let restoreFailure { throw restoreFailure }
+        counts.withLock { $0.restore += 1 }
     }
 }
 #endif

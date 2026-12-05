@@ -100,10 +100,10 @@ struct StringCatalogTests {
         }
     }
 
-    /// 聊天「⋯」選單的「Pane Terminal」繁中顯示「終端機」(使用者 2026-11-28,#711);英文 key 不變(GLOSSARY 避免單獨的 Terminal)。
-    @Test("「⋯」選單的 Pane Terminal 繁中稱終端機")
-    func paneTerminalMenuItemIsCalledTerminal() throws {
-        let entry = try #require(try Self.entries().first { $0.key == "Pane Terminal" })
+    /// 對話頂列的終端機按鈕(#844,取代「⋯」選單的 Pane Terminal)繁中顯示「終端機」。
+    @Test("頂列終端機按鈕的 Terminal 繁中稱終端機")
+    func terminalButtonIsCalledTerminal() throws {
+        let entry = try #require(try Self.entries().first { $0.key == "Terminal" })
         #expect(entry.chinese == ["終端機"])
     }
 

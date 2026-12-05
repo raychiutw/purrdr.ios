@@ -83,9 +83,14 @@ enum ProductionEnvironment {
                         // 離線佇列存在 Keychain(僅此裝置、不進備份),App 重開仍在(#301、#575)。
                         offlineQueues: ProtectedOfflineQueueStore.system(),
                         // 主機寫入的同意(Claude 方案用量等):真主機存在 UserDefaults;Demo 主機的只在記憶體。
-                        hostConsent: UserDefaultsHostWriteConsentStore(), demoConsent: InMemoryHostWriteConsentStore()),
+                        hostConsent: UserDefaultsHostWriteConsentStore(), demoConsent: InMemoryHostWriteConsentStore(),
+                        // Agent 整合的同意與「之後再說」:每台主機一次,存在這支裝置(#828)。
+                        agentIntegrationConsent: UserDefaultsAgentIntegrationConsent(),
+                        // 提問草稿(ADR-0020):app 重開還在,每台主機一個資料夾。
+                        questionDraftsDirectory: URL.applicationSupportDirectory.appending(path: "QuestionDrafts", directoryHint: .isDirectory)),
                     demo: HostsDemo(
-                        channel: demo, files: DemoHostFileFetcher(), companions: DemoCompanions.make(demo), reset: { await demo.resetSession() }),
+                        channel: demo, files: DemoHostFileFetcher(), companions: DemoCompanions.make(demo), reset: { await demo.resetSession() },
+                        hostService: DemoHostServiceTransport(host: demo)),
                     connectivity: HostsConnectivity(
                         credentials: credentials,
                         // 裝置名稱只帶裝置種類(同公鑰註解),顯示在主機的裝置列表。
@@ -94,7 +99,9 @@ enum ProductionEnvironment {
                             appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
                             diagnostics: diagnosticEvents),
                         // 最新的主機服務版本從 purrdr.host 的 GitHub Release 取得,主機服務發版時 app 不用改版號(#362)。
-                        hostServiceUpdates: HostServiceUpdates(releases: GitHubHostServiceReleases(), store: UserDefaultsHostServiceUpdateStore()),
+                        hostServiceUpdates: HostServiceUpdates(
+                            releases: GitHubHostServiceReleases(), store: UserDefaultsHostServiceUpdateStore(),
+                            upgradePrompts: HostServiceUpgradePrompts(store: UserDefaultsHostServiceUpgradePromptStore())),
                         tailscaleCheck: tailscaleCheck,
                         makeChannel: { endpoint, pin, credential in
                             SSHHostChannel(
@@ -114,6 +121,9 @@ enum ProductionEnvironment {
             trafficStore: FileTrafficStore(url: URL.applicationSupportDirectory.appending(path: "traffic-usage.json")),
             seedTraffic: nil,
             // 成功送出幾次 prompt 後請求評分(#34)。
+            liveActivity: LaunchEnvironment.LiveActivityParts(
+                controller: SystemLiveActivityController(), snapshot: UserDefaultsLiveActivitySnapshot(),
+                widgets: SystemWidgetReloader()),
             reviewPrompt: ReviewPrompt(store: UserDefaultsReviewPromptStore(), appVersion: version) {
                 let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
                 guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first else { return }

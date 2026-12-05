@@ -134,6 +134,7 @@ struct GreenUsageTests {
     func noOtherGreenHex() throws {
         let accent: Set<[Int]> = [[0x0B, 0x7A, 0x5C], [0x3C, 0xCF, 0x9E], [0x07, 0x5C, 0x45], [0x5D, 0xE0, 0xB3],
             [0x2E, 0x9C, 0x7A], [0x22, 0x9C, 0x77], [0x1F, 0x8A, 0x6B], [0x28, 0xA6, 0x7F],  // Wi-Fi 階(DataUsageColorsTests 驗對比)
+            [0x7F, 0xE3, 0xC1],  // 文字按鈕深色增加對比(#862 使用者定案,InlineButtonStyleTests 驗對比)
         ]
         let found = try Self.scanned().flatMap { file in
             (file.all.hexByteLiterals() + file.all.hexStringLiterals()).filter { !accent.contains($0.rgb) && Self.isGreenish($0.rgb) }.map(\.match)

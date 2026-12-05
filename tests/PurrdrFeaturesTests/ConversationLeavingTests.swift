@@ -32,15 +32,15 @@ struct ConversationLeavingTests {
     func holdsAppendsWhileLeaving() async throws {
         let (model, connection, chat) = try await openedModel()
         defer { chat.cancel() }
-        let before = model.cacheSnapshot()?.cursor
+        let before = try #require(model.cacheSnapshot()).messages.count
 
         model.setLeaving(true)
-        let end = await append(connection, index: 600, from: W.size)
+        _ = await append(connection, index: 600, from: W.size)
         try await Task.sleep(for: .milliseconds(300))
-        #expect(model.cacheSnapshot()?.cursor == before, "離開中不該套用新內容")
+        #expect(model.cacheSnapshot()?.messages.count == before, "離開中不該套用新內容")
 
         model.setLeaving(false)
-        try await waitUntil { await model.cacheSnapshot()?.cursor == end }
+        try await waitUntil { await model.cacheSnapshot()?.messages.count ?? 0 > before }
     }
 
     @Test("離開中被取消(返回完成、run 結束)不會卡住")
@@ -57,7 +57,8 @@ struct ConversationLeavingTests {
     func appliesImmediatelyWhenNotLeaving() async throws {
         let (model, connection, chat) = try await openedModel()
         defer { chat.cancel() }
-        let end = await append(connection, index: 602, from: W.size)
-        try await waitUntil { await model.cacheSnapshot()?.cursor == end }
+        let before = try #require(model.cacheSnapshot()).messages.count
+        _ = await append(connection, index: 602, from: W.size)
+        try await waitUntil { await model.cacheSnapshot()?.messages.count ?? 0 > before }
     }
 }

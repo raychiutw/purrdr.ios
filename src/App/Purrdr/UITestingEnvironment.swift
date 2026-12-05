@@ -3,6 +3,8 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrDemo
 import PurrdrFeatures
+import PurrdrHTTPS
+import PurrdrNotificationContent
 import PurrdrSSH
 import SwiftUI
 import UIKit
@@ -90,6 +92,8 @@ enum UITestingEnvironment {
             trafficStore: InMemoryTrafficStore(days: configuration.seedsDataUsage ? seededTrafficDays() : []),
             seedTraffic: seedTraffic,
             // 只在記憶體計數、不叫出系統的評分對話框(會擋住後面的操作)。
+            liveActivity: LaunchEnvironment.LiveActivityParts(
+                controller: NoLiveActivityController(), snapshot: InMemoryLiveActivitySnapshot(), widgets: NoWidgetReloader()),
             reviewPrompt: ReviewPrompt(store: InMemoryReviewPromptStore(), appVersion: version) {},
             // 送出可撤回(#300):預設關閉(其他測試送出不等倒數);`-uiTestingUndoSend` 開 10 秒倒數。
             undoSendSeconds: undoSendSeconds,
@@ -126,18 +130,22 @@ enum UITestingEnvironment {
                 chatPreferences: InMemoryHostChatPreferencesStore(), hostIcons: InMemoryHostIconStore(),
                 conversationCache: MemoryFrontedConversationCache(base: InMemoryConversationCache()),
                 skeletonRowCounts: InMemorySkeletonRowCountStore(), offlineQueues: InMemoryOfflineQueueStore(),
-                hostConsent: InMemoryHostWriteConsentStore(), demoConsent: InMemoryHostWriteConsentStore()),
+                hostConsent: InMemoryHostWriteConsentStore(), demoConsent: InMemoryHostWriteConsentStore(),
+                agentIntegrationConsent: InMemoryAgentIntegrationConsent()),
             demo: HostsDemo(
                 channel: demo, files: DemoHostFileFetcher(),
                 // 示範主機在 UI 測試要明確開啟(`-demoCompanions`),其他測試的列表才不會多出它們的列(正式的 Demo 模式一律有)。
-                companions: configuration.showsDemoCompanions ? DemoCompanions.make(demo) : [], reset: { await demo.resetSession() }),
+                companions: configuration.showsDemoCompanions ? DemoCompanions.make(demo) : [], reset: { await demo.resetSession() },
+                hostService: DemoHostServiceTransport(host: demo)),
             connectivity: HostsConnectivity(
                 credentials: credentials,
                 // HTTPS 主機:配對不連網路,連線是 Demo 主機。`-demoOutdatedHostService`:主機服務是舊版(更新提示,#198)。
                 hostService: .uiTesting(
-                    channel: demo,
+                    base: HTTPSHostConnection(transport: DemoHostServiceTransport(host: demo), deviceToken: { "demo-device-token" }),
                     hostServiceVersion: configuration.hostServiceIsOutdated ? "0.0.1" : FixedHostServiceReleases.uiTestingLatestVersion,
-                    pairedHosts: seeded.contains(.pairedHTTPS) ? [pairedHTTPSHost.id] : []),
+                    pairedHosts: seeded.contains(.pairedHTTPS) ? [pairedHTTPSHost.id] : [],
+                    // 檔案頁與資料夾瀏覽的內容來自 Demo 的主機服務(#783)。
+                    directory: HTTPSHostConnection(transport: DemoHostServiceTransport(host: demo), deviceToken: { "demo-device-token" })),
                 // 最新的主機服務版本固定,不連 GitHub(#362)。
                 hostServiceUpdates: HostServiceUpdates(releases: FixedHostServiceReleases.uiTesting, store: InMemoryHostServiceUpdateStore()),
                 tailscaleCheck: tailscaleCheck,

@@ -23,6 +23,8 @@ public final class FolderBrowserModel {
     public private(set) var uploading: String?
     /// 一次性的提示(上傳失敗、檔案太大)。
     public var notice: DisplayedError?
+    /// 上傳時主機已有同名項目、自動改名後的檔名(永不覆寫);畫面顯示一則說明,可關閉。
+    public var renamedUpload: String?
     public let hostName: String
     /// 頂列搜尋欄的字串(#500):只比對目前資料夾的項目名稱;換資料夾就清掉。
     public var query = ""
@@ -30,6 +32,9 @@ public final class FolderBrowserModel {
     /// 家目錄(第一次列出的資料夾):麵包屑以「~」代表。
     private var home: String?
 
+    /// 清單經主機服務(`directory.list`,#783)。
+    private let listing: any HostFolderListing
+    /// 上傳到目前的資料夾(主機服務的 `folder.upload.*`,#783)。
     private let folders: HostFolders
     /// 每次載入加一;晚到的舊結果丟棄。
     private var generation = 0
@@ -37,8 +42,10 @@ public final class FolderBrowserModel {
     private let skeletonRowCounts: any SkeletonRowCountStore
 
     public init(
-        folders: HostFolders, hostName: String, skeletonRowCounts: any SkeletonRowCountStore = InMemorySkeletonRowCountStore()
+        listing: any HostFolderListing, folders: HostFolders, hostName: String,
+        skeletonRowCounts: any SkeletonRowCountStore = InMemorySkeletonRowCountStore()
     ) {
+        self.listing = listing
         self.folders = folders
         self.hostName = hostName
         self.skeletonRowCounts = skeletonRowCounts
@@ -46,6 +53,7 @@ public final class FolderBrowserModel {
 
     /// 從指定資料夾開始的一層(push 進來的下一層,#620):沿用主機、家目錄與骨架列數,路徑一開始就有,麵包屑不必等載入。
     private init(child path: String, of parent: FolderBrowserModel) {
+        listing = parent.listing
         folders = parent.folders
         hostName = parent.hostName
         skeletonRowCounts = parent.skeletonRowCounts
@@ -109,7 +117,7 @@ public final class FolderBrowserModel {
         if case .loaded = phase, target == path { isRefresh = true } else { isRefresh = false }
         if !isRefresh { phase = .loading; query = "" }
         do {
-            let listing = try await folders.list(target)
+            let listing = try await self.listing.list(target)
             guard self.generation == generation else { return }
             if !listing.entries.isEmpty { skeletonRowCounts.save(listing.entries.count, for: .files) }
             if target == nil, home == nil { home = listing.path }
@@ -149,13 +157,10 @@ public final class FolderBrowserModel {
         guard let path, uploading == nil else { return }
         uploading = name
         defer { uploading = nil }
+        renamedUpload = nil
         do {
-            _ = try await folders.upload(data, named: name, to: path)
-        } catch HostFolderError.alreadyExists {
-            notice = DisplayedError(
-                String(localized: "There’s already an item named “\(name)” in this folder. Rename the file and try again."),
-                error: HostFolderError.alreadyExists)
-            return
+            let outcome = try await folders.upload(data, named: name, to: path)
+            if outcome.renamed { renamedUpload = outcome.path.split(separator: "/").last.map(String.init) ?? outcome.path }
         } catch {
             notice = DisplayedError(Self.message(for: error), error: error)
             return
@@ -165,8 +170,6 @@ public final class FolderBrowserModel {
 
     static func message(for error: any Error) -> String {
         switch error {
-        case HostFolderError.notAFolderListing:
-            String(localized: "The host didn’t respond with a folder listing.")
         case HostFolderError.cannotOpen(let detail):
             detail.isEmpty
                 ? String(localized: "Couldn’t open this folder.")
@@ -175,13 +178,13 @@ public final class FolderBrowserModel {
             String(localized: "Files over 25 MB can’t be uploaded.")
         case HostFolderError.invalidName:
             String(localized: "This file name can’t be used on the host.")
-        case HostFolderError.alreadyExists:
-            String(localized: "There’s already an item with this name in this folder.")
+        case HostFolderError.notAllowed:
+            String(localized: "Purrdr can’t save files in this folder.")
         case HostFolderError.interrupted, HostFolderError.deadlineExceeded:
             String(localized: "The upload was interrupted. Nothing was saved on the host.")
         case HostFolderError.unexpectedPath:
             String(localized: "The host saved the file somewhere unexpected.")
-        case HostFolderError.failed(_, let detail):
+        case HostFolderError.failed(let detail):
             detail.isEmpty
                 ? String(localized: "The host couldn’t save the file.")
                 : String(localized: "The host couldn’t save the file. \(detail)")

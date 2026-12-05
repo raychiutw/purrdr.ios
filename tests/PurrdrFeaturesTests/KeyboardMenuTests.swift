@@ -9,11 +9,11 @@ struct KeyboardMenuTests {
         "\(c.shortcut.key.character)|\(c.shortcut.modifiers.rawValue)"
     }
 
-    @Test("顯示方式選單:聊天、檔案、主機、流量依序是 Command-1 到 4,再來 Option-Command-I")
+    @Test("顯示方式選單:聊天、檔案、流量、設定依序是 Command-1 到 4,再來 Option-Command-I")
     func viewMenuItems() {
-        #expect(KeyboardCommand.viewMenu == [.showChats, .showFiles, .showHosts, .showTraffic, .toggleConversationPanel])
+        #expect(KeyboardCommand.viewMenu == [.showChats, .showFiles, .showTraffic, .showSettingsTab, .toggleConversationPanel])
         let digits: [(KeyboardCommand, Character, TopLevelTab)] = [
-            (.showChats, "1", .chats), (.showFiles, "2", .files), (.showHosts, "3", .hosts), (.showTraffic, "4", .traffic),
+            (.showChats, "1", .chats), (.showFiles, "2", .files), (.showTraffic, "3", .traffic), (.showSettingsTab, "4", .settings),
         ]
         for (command, digit, tab) in digits {
             #expect(command.shortcut.key.character == digit, "\(command)")
@@ -63,7 +63,7 @@ struct KeyboardMenuTests {
         c.hasSelectedConversation = false
         #expect(!KeyboardCommand.toggleConversationPanel.isEnabled(in: c))
         c = ready
-        c.tab = .hosts
+        c.tab = .settings
         #expect(!KeyboardCommand.toggleConversationPanel.isEnabled(in: c))
         c = ready
         c.isWideWindow = false
@@ -72,7 +72,7 @@ struct KeyboardMenuTests {
 
     @Test("切 tab 的項目一律可用;面板的名稱是「Show Usage & Context」,不再叫 Inspector")
     func tabsAlwaysEnabledAndPanelTitle() {
-        for command in [KeyboardCommand.showChats, .showFiles, .showHosts, .showTraffic] {
+        for command in [KeyboardCommand.showChats, .showFiles, .showTraffic, .showSettingsTab] {
             #expect(command.isEnabled(in: KeyboardCommandContext()))
         }
         #expect(KeyboardCommand.toggleConversationPanel.titleText(in: KeyboardCommandContext()) == "Show Usage & Context")

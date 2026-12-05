@@ -9,4 +9,17 @@ public protocol DirectoryBrowsing: Sendable {
     func homeDirectory() async throws -> String?
     /// 列出絕對路徑底下的子資料夾。錯誤是 `DirectoryListError` 或 `HostServiceError`。
     func listDirectory(path: String) async throws -> HostServiceProtocol.DirectoryListResult
+    /// 同上;`includeFiles` 為真時結果多帶 `entries`(資料夾與檔案,檔案頁用)。主機服務太舊(回應沒有 `entries`)丟
+    /// `HostServiceError.hostServiceUpdateRequired(.directoryListFiles, …)`。
+    func listDirectory(path: String, includeFiles: Bool) async throws -> HostServiceProtocol.DirectoryListResult
+}
+
+extension DirectoryBrowsing {
+    public func listDirectory(path: String, includeFiles: Bool) async throws -> HostServiceProtocol.DirectoryListResult {
+        let result = try await listDirectory(path: path)
+        if includeFiles, result.entries == nil {
+            throw HostServiceError.hostServiceUpdateRequired(.directoryListFiles, installedVersion: try await hostServiceVersion())
+        }
+        return result
+    }
 }

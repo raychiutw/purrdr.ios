@@ -85,10 +85,18 @@ public struct HostConfiguration: Sendable, Hashable, Identifiable {
     /// 主機同步把位址、主機服務位址或 host key 改成不同的值後，要使用者重新確認才連線(#572)。
     /// 這支裝置存的密碼、私鑰與裝置權杖照舊保留，但確認前不會送到新位址。只存在這支裝置的 Keychain,不同步。
     public var needsReconfirmation: Bool
+    /// 主機服務的主機 ID(`welcome.host_id`):用來認出同一台主機，不是憑證。舊版主機沒有。不同步。
+    public var hostServiceID: String?
+    /// 合併進來的其他連線方式(每種方式最多一個，不含 `connection`)。
+    /// 目前只記錄、保留給同步與日後的備援連線:實際連線只用 `connection`(合併後沒有自動換方式),#780 的現況。
+    public var alternateConnections: [Connection]
+    /// 使用者選擇「不合併」:不再被問，也不當合併候選。
+    public var keepSeparate: Bool
 
     public init(
         id: UUID = UUID(), name: String, connection: Connection, operatingSystem: HostOperatingSystem? = nil,
-        enabledAgents: Set<AgentID>? = nil, needsReconfirmation: Bool = false
+        enabledAgents: Set<AgentID>? = nil, needsReconfirmation: Bool = false,
+        hostServiceID: String? = nil, alternateConnections: [Connection] = [], keepSeparate: Bool = false
     ) {
         self.id = id
         self.name = name
@@ -96,6 +104,9 @@ public struct HostConfiguration: Sendable, Hashable, Identifiable {
         self.operatingSystem = operatingSystem
         self.enabledAgents = enabledAgents
         self.needsReconfirmation = needsReconfirmation
+        self.hostServiceID = hostServiceID
+        self.alternateConnections = alternateConnections
+        self.keepSeparate = keepSeparate
     }
 
     /// SSH 主機：`openSSH` 是 OpenSSH 的登入方式，`nil` 是 Tailscale SSH。
@@ -112,6 +123,11 @@ public struct HostConfiguration: Sendable, Hashable, Identifiable {
     public init(id: UUID = UUID(), name: String, hostService: HostServiceAddress) {
         self.init(id: id, name: name, connection: .https(hostService))
     }
+
+    /// 主要連線方式加上合併進來的其他方式。
+    public var connections: [Connection] { [connection] + alternateConnections }
+    /// 指定連線方式的連線;沒有就 `nil`。
+    public func connection(for method: ConnectionMethod) -> Connection? { connections.first { $0.method == method } }
 
     public var connectionMethod: ConnectionMethod { connection.method }
     /// SSH 連線方式的欄位;HTTPS 為 `nil`。
@@ -130,12 +146,13 @@ public struct HostConfiguration: Sendable, Hashable, Identifiable {
 /// 新格式把連線方式放在 `connection`;同時寫出 0.36 以前的攤平欄位，讓舊版 app 仍讀得懂(#149)。
 /// 讀取時有 `connection` 就以它為準，沒有就從攤平欄位遷移。
 extension HostConfiguration: Codable {
-    private enum CodingKeys: String, CodingKey {
+    fileprivate enum CodingKeys: String, CodingKey {
         case id, name, operatingSystem, connection, enabledAgents, needsReconfirmation
+        case hostServiceID, alternateConnections, keepSeparate
         case endpoint, connectionMethod, authentication, herdr, hostKeyPin, hostService
     }
 
-    private enum ConnectionKeys: String, CodingKey {
+    fileprivate enum ConnectionKeys: String, CodingKey {
         case method, endpoint, herdr, hostKeyPin, authentication, hostService
     }
 
@@ -146,6 +163,9 @@ extension HostConfiguration: Codable {
         operatingSystem = try container.decodeIfPresent(HostOperatingSystem.self, forKey: .operatingSystem)
         enabledAgents = try container.decodeIfPresent([String].self, forKey: .enabledAgents).map { Set($0.map(AgentID.init(herdrName:))) }
         needsReconfirmation = try container.decodeIfPresent(Bool.self, forKey: .needsReconfirmation) ?? false
+        hostServiceID = try container.decodeIfPresent(String.self, forKey: .hostServiceID)
+        keepSeparate = try container.decodeIfPresent(Bool.self, forKey: .keepSeparate) ?? false
+        alternateConnections = try Self.decodeAlternates(from: container)
         if container.contains(.connection) {
             let nested = try container.nestedContainer(keyedBy: ConnectionKeys.self, forKey: .connection)
             connection = try Self.connection(
@@ -158,7 +178,7 @@ extension HostConfiguration: Codable {
         }
     }
 
-    private static func connection(
+    fileprivate static func connection(
         method: ConnectionMethod, fields: KeyedDecodingContainer<ConnectionKeys>, defaultAuthentication: OpenSSHAuthentication?
     ) throws -> Connection {
         if method == .https { return .https(try fields.decode(HostServiceAddress.self, forKey: .hostService)) }
@@ -182,6 +202,9 @@ extension HostConfiguration: Codable {
         try container.encodeIfPresent(operatingSystem, forKey: .operatingSystem)
         try container.encodeIfPresent(enabledAgents.map { $0.map(\.canonicalName).sorted() }, forKey: .enabledAgents)
         if needsReconfirmation { try container.encode(true, forKey: .needsReconfirmation) }
+        try container.encodeIfPresent(hostServiceID, forKey: .hostServiceID)
+        if keepSeparate { try container.encode(true, forKey: .keepSeparate) }
+        try encodeAlternates(into: &container)
         var nested = container.nestedContainer(keyedBy: ConnectionKeys.self, forKey: .connection)
         try nested.encode(connection.method, forKey: .method)
         if let settings = connection.ssh {
@@ -202,5 +225,72 @@ extension HostConfiguration: Codable {
         try container.encode(connection.ssh?.herdr ?? HerdrInstallation(), forKey: .herdr)
         try container.encodeIfPresent(connection.ssh?.hostKeyPin, forKey: .hostKeyPin)
         try container.encodeIfPresent(connection.hostService, forKey: .hostService)
+    }
+}
+
+// MARK: - 合併進來的連線方式
+
+extension HostConfiguration {
+    /// 其他連線方式存成與 `connection` 相同的巢狀格式;舊版 app 不認得這個欄位，直接忽略。
+    private func encodeAlternates(into container: inout KeyedEncodingContainer<CodingKeys>) throws {
+        guard !alternateConnections.isEmpty else { return }
+        var list = container.nestedUnkeyedContainer(forKey: .alternateConnections)
+        for alternate in alternateConnections {
+            var nested = list.nestedContainer(keyedBy: ConnectionKeys.self)
+            try nested.encode(alternate.method, forKey: .method)
+            if let settings = alternate.ssh {
+                try nested.encode(settings.endpoint, forKey: .endpoint)
+                try nested.encode(settings.herdr, forKey: .herdr)
+                try nested.encodeIfPresent(settings.hostKeyPin, forKey: .hostKeyPin)
+            }
+            try nested.encodeIfPresent(alternate.authentication, forKey: .authentication)
+            try nested.encodeIfPresent(alternate.hostService, forKey: .hostService)
+        }
+    }
+
+    fileprivate static func decodeAlternates(from container: KeyedDecodingContainer<CodingKeys>) throws -> [Connection] {
+        guard container.contains(.alternateConnections) else { return [] }
+        var list = try container.nestedUnkeyedContainer(forKey: .alternateConnections)
+        var alternates: [Connection] = []
+        while !list.isAtEnd {
+            let nested = try list.nestedContainer(keyedBy: ConnectionKeys.self)
+            alternates.append(
+                try connection(method: nested.decode(ConnectionMethod.self, forKey: .method), fields: nested, defaultAuthentication: nil))
+        }
+        return alternates
+    }
+}
+
+/// 同一台主機用兩種連線方式各加一次(ADR-0018「主機 ID」):由主機 ID 認出，使用者確認後才合併，不自動合併。
+public enum HostMerge {
+    /// 合併的結果。`retiredID` 是併入後不再單獨存在的主機;呼叫端要把它的祕密與裝置權杖搬到 `host.id` 再刪除它。
+    public struct Result: Sendable, Equatable {
+        public var host: HostConfiguration
+        public var retiredID: UUID
+    }
+
+    /// 新加的主機該問使用者要不要併入的既有主機;沒有就 `nil`。
+    /// 主機 ID 相同、既有主機還沒有這種連線方式、雙方都沒選過「不合併」才算。
+    public static func candidate(for added: HostConfiguration, among hosts: [HostConfiguration]) -> HostConfiguration? {
+        guard let hostServiceID = added.hostServiceID, !added.keepSeparate else { return nil }
+        return hosts.first {
+            $0.id != added.id && $0.hostServiceID == hostServiceID && !$0.keepSeparate
+                && $0.connection(for: added.connectionMethod) == nil
+        }
+    }
+
+    /// 把 `added` 的連線方式併進 `existing`:保留既有主機的 id、名稱、Agent 設定與主要連線方式。
+    public static func merged(_ existing: HostConfiguration, with added: HostConfiguration) -> Result {
+        var host = existing
+        host.alternateConnections += added.connections.filter { host.connection(for: $0.method) == nil }
+        host.hostServiceID = existing.hostServiceID ?? added.hostServiceID
+        return Result(host: host, retiredID: added.id)
+    }
+
+    /// 使用者選擇不合併(例如複製的虛擬機):另存為獨立主機，之後不再問。
+    public static func declined(_ added: HostConfiguration) -> HostConfiguration {
+        var host = added
+        host.keepSeparate = true
+        return host
     }
 }

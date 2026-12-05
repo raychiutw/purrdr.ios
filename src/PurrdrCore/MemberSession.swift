@@ -234,6 +234,21 @@ public actor MemberSession {
         return pairing
     }
 
+    // MARK: - 即時動態權杖(#763、purrdr.server#54)
+
+    /// 註冊這支裝置的即時動態推播權杖(`PUT /v1/members/me/live-activity-token`;與推播配對的 device token 不同,
+    /// 由 `Activity.pushTokenUpdates` 取得)。每支裝置一個,再送是更新;不需要訂閱。
+    public func registerLiveActivityToken(deviceID: PushDeviceID, token: String, environment: PushEnvironment) async throws {
+        let body = try JSONEncoder().encode(["deviceId": deviceID.backendValue, "pushToken": token, "environment": environment.rawValue])
+        _ = try await authorized(BackendRequest(method: "PUT", path: "/v1/members/me/live-activity-token", body: body))
+    }
+
+    /// 移除這支裝置的即時動態權杖(登出或關閉即時動態;不存在也算成功)。
+    public func removeLiveActivityToken(deviceID: PushDeviceID) async throws {
+        _ = try await authorized(BackendRequest(
+            method: "DELETE", path: "/v1/members/me/live-activity-token", query: [URLQueryItem(name: "deviceId", value: deviceID.backendValue)]))
+    }
+
     /// 撤銷推播配對(只撤銷自己的;不存在也算成功)。
     public func revokePushPairing(keyHash: String) async throws {
         _ = try await authorized(BackendRequest(method: "DELETE", path: "/v1/members/me/push-pairings/\(keyHash)"))

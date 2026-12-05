@@ -96,7 +96,12 @@ public final class UsageSectionModel {
     }
 
     /// 目前顯示的是主機離線前最後讀到的資料。
-    public var isShowingLastKnownData: Bool { !keptAfterFailure.isEmpty }
+    /// 主機查詢失敗、回的是同一帳號上次成功的值(`PlanUsage.isStale`)時也算。
+    public var isShowingLastKnownData: Bool {
+        !keptAfterFailure.isEmpty || agents.contains { agent in
+            if case .loaded(let usage)? = raw[agent] { usage.isStale } else { false }
+        }
+    }
 
     /// 顯示中的資料最後被擷取的時間(多個 Agent 取最新的)。
     public var lastCapturedAt: Date? {
@@ -143,7 +148,7 @@ public final class UsageSectionModel {
             while !Task.isCancelled {
                 do { try await sleep(PlanUsageModel.automaticRefreshInterval) } catch { return }
                 guard !Task.isCancelled else { return }
-                await self?.refresh()
+                await self?.refresh(manually: false)
             }
         }
     }
@@ -152,9 +157,13 @@ public final class UsageSectionModel {
         stop()
     }
 
-    /// 下拉重新整理:不另外送出進行中的查詢。
+    /// 下拉重新整理(手動，一律查):不另外送出進行中的查詢。
     public func refresh() async {
-        startQueries()
+        await refresh(manually: true)
+    }
+
+    private func refresh(manually: Bool) async {
+        startQueries(manually: manually)
         await untilIdle()
     }
 
@@ -169,7 +178,7 @@ public final class UsageSectionModel {
         automaticRefresh = nil
     }
 
-    private func startQueries() {
+    private func startQueries(manually: Bool = false) {
         for agent in agents where queries[agent] == nil {
             guard let source = source(agent) else { continue }
             if !isListed(agent, source), let installed = source.installed {
@@ -180,7 +189,7 @@ public final class UsageSectionModel {
                 raw[agent] = .needsEnable
                 continue
             }
-            query(agent, source)
+            query(agent, source, manually: manually)
         }
     }
 
@@ -196,11 +205,11 @@ public final class UsageSectionModel {
         }
     }
 
-    private func query(_ agent: AgentID, _ source: PlanUsageSource) {
+    private func query(_ agent: AgentID, _ source: PlanUsageSource, manually: Bool) {
         queries[agent] = Task { [weak self] in
             let outcome: Result<PlanUsage?, any Error>
             do {
-                outcome = .success(try await source.read())
+                outcome = .success(try await source.reader(manually: manually)())
             } catch {
                 outcome = .failure(error)
             }

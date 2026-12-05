@@ -6,6 +6,14 @@ import SwiftUI
 /// 主機服務的版本、更新與裝置都在這一個區塊,不分散在首頁各處。
 struct HostServiceSection<Extra: View>: View {
     let model: HostServiceStatusModel
+    /// 這台主機正在工作的 Agent 數:更新前先告知(#779)。
+    var workingAgents = 0
+    /// 權杖被撤銷時的「重新連線」(只有 SSH 主機給:清掉舊權杖,下次連線經 SSH 重新配對)。
+    var repair: (@MainActor @Sendable () async -> Void)?
+    /// 「移除主機服務」(#885):只有 SSH 主機(有安裝器)給。
+    var removal: HostServiceRemovalModel?
+    @State private var confirmsUpdate = false
+    @State private var confirmsRemoval = false
     /// 「怎麼更新」連結(有新版時)與已配對裝置,放在自動更新之後。
     @ViewBuilder var extra: Extra
 
@@ -25,6 +33,10 @@ struct HostServiceSection<Extra: View>: View {
                 Text(needsNewerText(installedVersion))
                     .foregroundStyle(.secondaryText)
                     .accessibilityIdentifier("hostStatus.hostService.needsUpdate")
+            case .notInstalled:
+                Text("Purrdr isn’t installed on this host yet.")
+                    .foregroundStyle(.secondaryText)
+                    .accessibilityIdentifier("hostStatus.hostService.missing")
             case .notInstalledCopy:
                 Text("This host service isn’t the installed copy, so it can’t be managed from Purrdr.")
                     .foregroundStyle(.secondaryText)
@@ -32,11 +44,19 @@ struct HostServiceSection<Extra: View>: View {
             case .failed(let message):
                 ErrorLabel(message.text, area: "HostServiceSection", error: message.descriptor)
                     .accessibilityIdentifier("hostStatus.hostService.error")
+                if model.needsRepairing, let repair {
+                    Button("Connect Again") { Task { await repair(); await model.refresh() } }
+                        .listAction()
+                        .accessibilityIdentifier("hostStatus.hostService.repair")
+                }
                 Button("Try Again") { Task { await model.refresh() } }
                     .listAction()
                     .accessibilityIdentifier("hostStatus.hostService.retry")
             }
             extra
+            if let removal, HostServiceRemoval.offer(content: model.content, hasInstaller: true, isReadOnly: model.isReadOnly) != .hidden {
+                removeRow(removal)
+            }
         } header: {
             Text("Host Service")
                 .foregroundStyle(.secondaryText)
@@ -48,6 +68,37 @@ struct HostServiceSection<Extra: View>: View {
             }
         }
         .task { await model.refresh() }
+    }
+
+    @ViewBuilder
+    private func removeRow(_ removal: HostServiceRemovalModel) -> some View {
+        switch removal.phase {
+        case .removing:
+            progress(Text("Removing the host service…"))
+        case .removed:
+            outcome(Text("Host service removed."), symbol: "checkmark.circle.fill", tint: .tint)
+        case .idle, .failed:
+            if case .failed(let reason) = removal.phase {
+                ErrorLabel(reason.text, area: "HostServiceSection", error: reason.descriptor)
+                    .accessibilityIdentifier("hostStatus.hostService.removeError")
+            }
+            Button("Remove Host Service", role: .destructive) { confirmsRemoval = true }
+                .destructiveListAction()
+                .disabled(HostServiceRemoval.offer(content: model.content, hasInstaller: true, isReadOnly: model.isReadOnly) == .readOnly)
+                .accessibilityIdentifier("hostStatus.hostService.remove")
+                .confirmationDialog("Remove the host service?", isPresented: $confirmsRemoval, titleVisibility: .visible) {
+                    Button("Remove Host Service", role: .destructive) {
+                        Task {
+                            await removal.remove()
+                            await model.refresh()
+                        }
+                    }
+                    .accessibilityIdentifier("hostStatus.hostService.remove.confirm")
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text(HostServiceRemoval.message(workingAgents: workingAgents))
+                }
+        }
     }
 
     @ViewBuilder
@@ -96,12 +147,19 @@ struct HostServiceSection<Extra: View>: View {
         switch model.update {
         case .idle:
             Button {
-                Task { await model.updateNow() }
+                confirmsUpdate = true
             } label: {
                 Label("Update to \(status.latestVersion ?? "")", systemImage: "arrow.down.circle")
             }
             .disabled(!model.canUpdate)
             .accessibilityIdentifier("hostStatus.hostService.update")
+            .confirmationDialog("Update the host service?", isPresented: $confirmsUpdate, titleVisibility: .visible) {
+                Button("Update") { Task { await model.updateNow() } }
+                    .accessibilityIdentifier("hostStatus.hostService.update.confirm")
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(HostServiceUpdateConfirmation.message(workingAgents: workingAgents))
+            }
         case .starting:
             progress(Text("Starting the update…"))
         case .waitingForRestart(let version):
@@ -146,10 +204,19 @@ struct HostServiceSection<Extra: View>: View {
     }
 
     private func needsNewerText(_ installedVersion: String?) -> String {
-        let required = HostServiceFeature.hostServiceManagement.minimumVersion.description
+        let required = HostServiceRequirement.minimumVersion.description
         if let installedVersion {
             return String(localized: "Managing the host service from Purrdr needs host service \(required) or later (this host has \(installedVersion)). Update it on the host.")
         }
         return String(localized: "Managing the host service from Purrdr needs host service \(required) or later. Update it on the host.")
+    }
+}
+
+/// 立即更新前的確認文字(#779):有 Agent 在工作時先說會中斷。
+enum HostServiceUpdateConfirmation {
+    static func message(workingAgents: Int) -> String {
+        workingAgents > 0
+            ? String(localized: "Agents working now: \(workingAgents). Updating restarts the host service and may interrupt them.")
+            : String(localized: "The host service restarts for a moment while it updates.")
     }
 }

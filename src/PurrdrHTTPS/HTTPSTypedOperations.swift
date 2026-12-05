@@ -66,7 +66,7 @@ extension HTTPSHostConnection {
     public func readTranscriptWindow(path: String, end: Int, lines: Int, maxBytes: Int) async throws -> TranscriptChunk {
         guard TranscriptReader.isValidPath(path), end >= 0, lines > 0 else { throw TranscriptReadError.invalidReference }
         let installed = maxBytes > 0 ? ((try? await hostServiceVersion()) ?? nil) : nil
-        let limit: Int? = HostServiceFeature.transcriptWindowMaxBytes.isAvailable(onHostServiceVersion: installed) ? maxBytes : nil
+        let limit: Int? = HostServiceRequirement.isSatisfied(by: installed) ? maxBytes : nil
         // 重新連線後路徑要重新定位才讀得到。
         let result = try await relocatingIfNeeded(path: path) {
             try await withDeadline(HostCommandDeadline.maximumRead) {
@@ -92,7 +92,7 @@ extension HTTPSHostConnection {
     }
 
     public func reportPresence(paneID: String, model: String?, seq: UInt64) async throws {
-        throw HostServiceError.unsupported("pane.report_metadata")
+        try await reportPanePresence(paneID: paneID, model: model, seq: seq)
     }
 
     public func agentLaunchState(target: String) async throws -> AgentLaunchState {
@@ -147,13 +147,14 @@ extension HTTPSHostConnection {
     }
 
     public func startAgent(_ request: AgentStartRequest) async throws -> Bool {
-        // 主機服務只收 Claude Code 的權限模式:其他參數在送出前丟 `unsupported`。
-        let mode = try HerdrMethod.permissionMode(kind: request.kind, arguments: request.arguments, method: HerdrMethod.agentStart.rawValue)
+        let fields = try HerdrMethod.startFields(kind: request.kind, arguments: request.arguments, method: HerdrMethod.agentStart.rawValue)
+        // 0.19.0 以前的主機服務不認得 `args`:送出前說明要更新,不讓它回看不懂的錯誤。
+        if !fields.args.isEmpty { try await requireHostService(.agentStartArguments) }
         let timeoutMs = Self.milliseconds(request.timeout)
         let reply = try await perform(.agentStart, deadline: HerdrClient.startDeadline(timeout: request.timeout)) {
             .agentStart(.init(
-                requestId: $0, paneId: request.paneID, name: request.name, kind: request.kind, permissionMode: mode,
-                resumeSession: request.resumeSession, timeoutMs: timeoutMs))
+                requestId: $0, paneId: request.paneID, name: request.name, kind: request.kind, permissionMode: fields.mode,
+                args: fields.args.isEmpty ? nil : fields.args, resumeSession: request.resumeSession, timeoutMs: timeoutMs))
         }
         guard case .agentStartResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
         return !result.launchPending
@@ -199,7 +200,7 @@ extension HTTPSHostConnection {
         }
     }
 
-    /// 記耗時的請求:與 SSH 相同(`SSHHostConnection.timedMethods`);快照輪詢這類頻繁的讀取不記。
+    /// 記耗時的請求:只記關鍵操作;快照輪詢這類頻繁的讀取不記。
     static let timedMethods: Set<String> = ["workspace.create", "tab.create", "agent.start", "agent.get", "agent.prompt", "pane.send_keys", "pane.send_text", "pane.read", "tab.close", "workspace.close"]
 
     private static func milliseconds(_ duration: Duration) -> Int {

@@ -24,16 +24,6 @@ struct ConversationAntigravityStatusTests {
         return setup
     }
 
-    @Test("讀對話紀錄:顯示對話,模型與 effort 來自最後一則回覆")
-    func transcriptGivesModel() async throws {
-        let setup = try await Self.opened()
-
-        #expect(setup.model.phase == .ready)
-        #expect(!setup.model.items.isEmpty)
-        #expect(setup.model.modelName == "Gemini 4 Neon")
-        #expect(setup.model.modelSummary == "Gemini 4 Neon · Medium")
-    }
-
     @Test("讀畫面:plan 模式讀得到,模型膠囊顯示,但不能切換權限模式或模型")
     func planModeShownReadOnly() async throws {
         let setup = try await Self.opened()

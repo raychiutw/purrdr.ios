@@ -8,7 +8,7 @@ import Testing
 @Suite("HTTPS 主機的結構操作")
 struct HTTPSStructureOperationsTests {
     /// 有結構操作的主機服務版本。
-    private static let currentVersion = "0.7.0"
+    private static let currentVersion = FakeHostService.currentVersion
 
     private static func client(to service: FakeHostService) -> HerdrClient {
         HerdrClient(connection: HTTPSHostConnection(address: service.address, deviceToken: { "token-ok" }, appVersion: "9.9.9"))
@@ -63,7 +63,7 @@ struct HTTPSStructureOperationsTests {
 
     @Test("重新命名 Tab 送 tab.rename {tab_id, label}(#458)")
     func renameTab() async throws {
-        let service = try await Self.start(.init(hostServiceVersion: "0.13.1"))
+        let service = try await Self.start(.init(hostServiceVersion: FakeHostService.currentVersion))
         defer { Task { await service.stop() } }
 
         try await Self.client(to: service).renameTab("w1:t1", to: "build-logs")
@@ -86,7 +86,7 @@ struct HTTPSStructureOperationsTests {
 
     @Test("重新命名 Tab:唯讀裝置被拒，錯誤種類是 readOnlyDevice(#458)")
     func renameTabOnReadOnlyDevice() async throws {
-        let service = try await Self.start(.init(readOnlyTokens: ["token-ok"], hostServiceVersion: "0.13.1"))
+        let service = try await Self.start(.init(readOnlyTokens: ["token-ok"], hostServiceVersion: FakeHostService.currentVersion))
         defer { Task { await service.stop() } }
 
         await #expect(throws: HostServiceError.readOnlyDevice) {
@@ -96,7 +96,7 @@ struct HTTPSStructureOperationsTests {
 
     @Test("重新命名 Tab:herdr 的錯誤碼 tab_not_found 原樣透傳(#458)")
     func renameMissingTab() async throws {
-        let service = try await Self.start(.init(hostServiceVersion: "0.13.1", structureHerdrErrors: ["tab.rename": "tab_not_found"]))
+        let service = try await Self.start(.init(hostServiceVersion: FakeHostService.currentVersion, structureHerdrErrors: ["tab.rename": "tab_not_found"]))
         defer { Task { await service.stop() } }
 
         await #expect {
@@ -111,7 +111,7 @@ struct HTTPSStructureOperationsTests {
 
     @Test("關閉 Tab 送 tab.close {tab_id};最後一個 Tab 連 Workspace 一起關也是成功")
     func closeTab() async throws {
-        let service = try await Self.start(.init(hostServiceVersion: "0.15.0"))
+        let service = try await Self.start(.init(hostServiceVersion: FakeHostService.currentVersion))
         defer { Task { await service.stop() } }
 
         try await Self.client(to: service).closeTab("w1:t1")
@@ -132,7 +132,7 @@ struct HTTPSStructureOperationsTests {
 
     @Test("關閉 Tab:唯讀裝置被拒，錯誤種類是 readOnlyDevice")
     func closeTabOnReadOnlyDevice() async throws {
-        let service = try await Self.start(.init(readOnlyTokens: ["token-ok"], hostServiceVersion: "0.15.0"))
+        let service = try await Self.start(.init(readOnlyTokens: ["token-ok"], hostServiceVersion: FakeHostService.currentVersion))
         defer { Task { await service.stop() } }
 
         await #expect(throws: HostServiceError.readOnlyDevice) {
@@ -142,7 +142,7 @@ struct HTTPSStructureOperationsTests {
 
     @Test("關閉 Tab:herdr 的錯誤碼 tab_not_found 原樣透傳")
     func closeMissingTab() async throws {
-        let service = try await Self.start(.init(hostServiceVersion: "0.15.0", structureHerdrErrors: ["tab.close": "tab_not_found"]))
+        let service = try await Self.start(.init(hostServiceVersion: FakeHostService.currentVersion, structureHerdrErrors: ["tab.close": "tab_not_found"]))
         defer { Task { await service.stop() } }
 
         await #expect {
@@ -155,7 +155,7 @@ struct HTTPSStructureOperationsTests {
 
     @Test("新增 Tab 送 tab.create {workspace_id, label},回傳新 Tab 與 root pane")
     func createTab() async throws {
-        let service = try await Self.start(.init(hostServiceVersion: "0.15.0"))
+        let service = try await Self.start(.init(hostServiceVersion: FakeHostService.currentVersion))
         defer { Task { await service.stop() } }
 
         let created = try await Self.client(to: service).createTab(in: "w1", label: "garden-notes")
@@ -179,7 +179,7 @@ struct HTTPSStructureOperationsTests {
 
     @Test("新增聊天到既有 Workspace(HTTPS 0.15.0):tab.create → agent.start → agent.prompt")
     func newChatInExistingWorkspace() async throws {
-        let service = try await Self.start(.init(hostServiceVersion: "0.15.0"))
+        let service = try await Self.start(.init(hostServiceVersion: FakeHostService.currentVersion))
         defer { Task { await service.stop() } }
         let launcher = NewChatLauncher(client: Self.client(to: service), folders: AbsolutePathNewChatFolders())
 
@@ -195,7 +195,7 @@ struct HTTPSStructureOperationsTests {
 
     @Test("agent.start 回 launch_pending:true:不送第一則訊息、不輪詢 agent.get、不丟錯誤")
     func newChatLaunchPendingKeepsMessage() async throws {
-        let service = try await Self.start(.init(hostServiceVersion: "0.15.0", agentLaunchPending: true))
+        let service = try await Self.start(.init(hostServiceVersion: FakeHostService.currentVersion, agentLaunchPending: true))
         defer { Task { await service.stop() } }
         let launcher = NewChatLauncher(client: Self.client(to: service), folders: AbsolutePathNewChatFolders())
 
@@ -207,7 +207,7 @@ struct HTTPSStructureOperationsTests {
 
     @Test("agent.start 回 launch_pending:false:就緒,送第一則訊息")
     func newChatLaunchReadySendsMessage() async throws {
-        let service = try await Self.start(.init(hostServiceVersion: "0.15.0", agentLaunchPending: false))
+        let service = try await Self.start(.init(hostServiceVersion: FakeHostService.currentVersion, agentLaunchPending: false))
         defer { Task { await service.stop() } }
         let launcher = NewChatLauncher(client: Self.client(to: service), folders: AbsolutePathNewChatFolders())
 
@@ -216,9 +216,9 @@ struct HTTPSStructureOperationsTests {
         #expect(started.sentMessage)
     }
 
-    @Test("舊版主機服務(0.7.0)的 agent.start.result 沒有 launch_pending:維持當就緒,送第一則訊息")
+    @Test("agent.start.result 沒有 launch_pending(欄位可省略):維持當就緒,送第一則訊息")
     func newChatOldHostServiceWithoutLaunchPending() async throws {
-        let service = try await Self.start(.init(hostServiceVersion: "0.7.0"))
+        let service = try await Self.start(.init(hostServiceVersion: FakeHostService.currentVersion))
         defer { Task { await service.stop() } }
         let launcher = NewChatLauncher(client: Self.client(to: service), folders: AbsolutePathNewChatFolders())
 
@@ -303,33 +303,30 @@ struct HTTPSStructureOperationsTests {
         #expect(sent["permission_mode"] == nil)
     }
 
-    /// 只略過設定檔(Codex)啟動參數那一組,不是依名稱濾掉:別種 Agent 帶同名參數、或使用者自己多帶一個,都不能被吞掉。
-    @Test("--no-daemon 只在設定檔有這組啟動參數的種類(Codex)才略過;Claude 帶它是不支援、Codex 多帶的同名參數也不吞")
+    /// 只略過設定檔(Codex)啟動參數那一組,不是依名稱濾掉:別種 Agent 帶同名參數、或使用者自己多帶一個,都照送給主機服務判定(#795)。
+    @Test("--no-daemon 只在設定檔有這組啟動參數的種類(Codex)才略過;其餘照送 args、由主機服務判定")
     func noDaemonIsSkippedOnlyForProfileLaunchArguments() async throws {
-        let service = try await Self.start()
+        let service = try await Self.start(.init(hostServiceVersion: "0.19.0"))
         defer { Task { await service.stop() } }
 
-        await #expect(throws: HostServiceError.unsupported("agent.start")) {
-            try await Self.client(to: service).startAgent(
-                name: "ledger", kind: "claude", paneID: "w1:p1", arguments: ["--no-daemon"], timeout: .seconds(60))
-        }
-        await #expect(throws: HostServiceError.unsupported("agent.start")) {
-            try await Self.client(to: service).startAgent(
-                name: "ledger", kind: "codex", paneID: "w1:p1", arguments: ["--no-daemon", "--no-daemon"], timeout: .seconds(60))
-        }
-        #expect(!service.log.messages.contains { $0.contains("agent.start") })
+        try await Self.client(to: service).startAgent(
+            name: "ledger", kind: "claude", paneID: "w1:p1", arguments: ["--no-daemon"], timeout: .seconds(60))
+        #expect(try Self.sent(service, type: "agent.start")["args"] as? [String] == ["--no-daemon"])
+
+        try await Self.client(to: service).startAgent(
+            name: "ledger", kind: "codex", paneID: "w1:p1", arguments: ["--no-daemon", "--no-daemon"], timeout: .seconds(60))
+        #expect(try Self.sent(service, type: "agent.start")["args"] as? [String] == ["--no-daemon"])
     }
 
-    @Test("協定不接受的 Agent 參數：不送出，錯誤種類是 unsupported")
-    func startAgentWithArbitraryArguments() async throws {
-        let service = try await Self.start()
+    @Test("清單外的 Agent 參數:app 不自己擋,照送 args、由主機服務以 agent_argument_not_allowed 拒絕")
+    func startAgentLeavesArgumentAllowListToHost() async throws {
+        let service = try await Self.start(.init(hostServiceVersion: "0.19.0"))
         defer { Task { await service.stop() } }
 
-        await #expect(throws: HostServiceError.unsupported("agent.start")) {
-            try await Self.client(to: service).startAgent(
-                name: "ledger", kind: "claude", paneID: "w1:p1", arguments: ["--dangerously-skip-permissions"], timeout: .seconds(60))
-        }
-        #expect(!service.log.messages.contains { $0.contains("agent.start") })
+        try await Self.client(to: service).startAgent(
+            name: "ledger", kind: "claude", paneID: "w1:p1", arguments: ["--dangerously-skip-permissions"], timeout: .seconds(60))
+
+        #expect(try Self.sent(service, type: "agent.start")["args"] as? [String] == ["--dangerously-skip-permissions"])
     }
 
     @Test("主機服務版本不足：不送出，回「需要更新主機服務」的專屬錯誤")
@@ -373,7 +370,7 @@ struct HTTPSStructureOperationsTests {
         #expect(started == NewChatStarted(workspace: CreatedWorkspace(workspaceID: "w1", rootPaneID: "w1:p1"), sentMessage: true))
     }
 
-    @Test("新增聊天(HTTPS):舊版主機服務(沒有 launch_pending)prompt 回 agent_not_ready 時不送、不丟錯誤")
+    @Test("新增聊天(HTTPS):沒有 launch_pending 時 prompt 回 agent_not_ready:不送、不丟錯誤")
     func newChatPromptNotReadyKeepsMessage() async throws {
         let service = try await Self.start(.init(promptHerdrError: "agent_not_ready", hostServiceVersion: Self.currentVersion))
         defer { Task { await service.stop() } }
@@ -402,15 +399,8 @@ struct HTTPSStructureOperationsTests {
         let folders = AbsolutePathNewChatFolders()
 
         #expect(!folders.canBrowse)
-        #expect(SSHNewChatFolders(channel: FakeNoChannel()).canBrowse)
         await #expect(throws: HostServiceError.unsupported("folders")) {
             _ = try await folders.list(nil)
         }
     }
-}
-
-/// 只用來建 `SSHNewChatFolders` 的通道(不會被呼叫)。
-private struct FakeNoChannel: HostChannel {
-    func execute(_ command: String) async throws -> any ExecSession { throw HostServiceError.unsupported("ssh") }
-    func openPTY(_ request: PTYRequest) async throws -> any PTYSession { throw HostServiceError.unsupported("ssh") }
 }

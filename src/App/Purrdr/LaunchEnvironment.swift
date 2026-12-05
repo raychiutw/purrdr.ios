@@ -40,6 +40,13 @@ struct LaunchEnvironment {
         var testSender: (any PushTestNotificationSending)?
     }
 
+    /// 即時動態與桌面小工具(#763)的系統接點:正式是 ActivityKit／WidgetKit 與 App Group,UI 測試是不做事的替身。
+    struct LiveActivityParts {
+        var controller: any LiveActivityControlling
+        var snapshot: any LiveActivitySnapshotSharing
+        var widgets: any WidgetReloading
+    }
+
     var disablesAnimations: Bool
     var memberSession: MemberSession
     var partition: MemberPartition
@@ -55,6 +62,7 @@ struct LaunchEnvironment {
     var trafficStore: any TrafficStore
     /// 流量計量建好後的種子資料(UI 測試);正式沒有。
     var seedTraffic: (@MainActor (TrafficMeter) -> Void)?
+    var liveActivity: LiveActivityParts
     var reviewPrompt: ReviewPrompt
     /// 送出可撤回的秒數;`nil` 沿用使用者的本機偏好。
     var undoSendSeconds: (@MainActor () -> Int)?
@@ -80,10 +88,12 @@ struct LaunchEnvironment {
 enum DemoCompanions {
     static func make(_ demo: DemoHost) -> [DemoCompanionHost] {
         [
-            DemoCompanionHost(id: UUID(uuidString: "DE300000-0000-4000-8000-000000000001")!, name: "Studio Mac", icon: .macMini, channel: demo),
+            DemoCompanionHost(
+                id: UUID(uuidString: "DE300000-0000-4000-8000-000000000001")!, name: "Studio Mac", icon: .macMini, channel: demo,
+                hostService: DemoHostServiceTransport(host: demo)),
             DemoCompanionHost(
                 id: UUID(uuidString: "DE300000-0000-4000-8000-000000000002")!, name: "Build Box", icon: .rack,
-                channel: DemoUnreachableChannel()),
+                channel: DemoUnreachableChannel(), hostService: DemoUnreachableHostServiceTransport()),
         ]
     }
 }
@@ -96,8 +106,9 @@ extension LaunchConfiguration.DemoScenario {
         case .tailscaleCheck: .tailscaleCheck(completesAfter: nil)
         case .transcriptPending: .transcriptPending
         case .usageReadDelayed: .usageReadDelayed
+        case .agentIntegration: .agentIntegration
         case .largeOutputOnPrompt: .largeOutputOnPrompt
-        case .toolBurst: .toolBurst(after: .seconds(10))
+        case .toolBurst: .toolBurst(after: .seconds(20))
         case .agentFiles: .agentFiles
         case .sentImages: .sentImages
         case .antigravity: .antigravity

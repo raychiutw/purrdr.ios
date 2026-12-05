@@ -11,9 +11,6 @@ import PurrdrCore
 public final class PaneTerminalModel: TerminalSessionModel {
     public typealias Status = TerminalStatus
 
-    /// 字級範圍：小於 8pt 讀不了;大於 28pt 直立 iPad 放不下 80 欄(行為規格 §6.4)。
-    public static let fontSizes = TerminalFontSize.range
-    public static let defaultFontSize = TerminalFontSize.default
     /// 格數上限：herdr 會接受 5000 欄並回很大的 full frame。
     package static let maxColumns = 500
     package static let maxRows = 200
@@ -21,14 +18,21 @@ public final class PaneTerminalModel: TerminalSessionModel {
     package static let maxPasteBytes = 256 * 1024
     /// 模擬器接上前暫存的輸出上限，超過丟最舊的。
     package static let maxPendingBytes = 2 * 1024 * 1024
+    /// 捲動送出佇列的參數(取自 Heeler PR #595，起始值):待送上限、每拍上限、拍距、過期時間。
+    package static let maxPendingScrollRows = 12
+    package static let maxScrollRowsPerTick = 3
+    package static let scrollTick: Duration = .milliseconds(33)
+    package static let scrollExpiry: Duration = .milliseconds(200)
 
     public private(set) var status: Status = .waitingForSize
     /// 鎖定中的黏著修飾鍵。
     public private(set) var modifiers: TerminalModifiers = []
-    /// 字級只存在記憶體，不持久化(刻意，行為規格 §6.4)。
-    public private(set) var fontSize: Double = PaneTerminalModel.defaultFontSize
+    private var fontSizing: TerminalFontSizing
+    public var fontSize: Double { fontSizing.current }
     /// 一次性的提示(例如貼上太大)。
     public var notice: DisplayedError?
+    /// 按鍵、貼上的次數:畫面看到它變了就停掉放手後的慣性捲動,打字回到最新後不再被慣性捲回去。
+    public private(set) var inputSerial = 0
     public let paneID: String
     public let title: String
 
@@ -50,16 +54,31 @@ public final class PaneTerminalModel: TerminalSessionModel {
     private var resizeTask: Task<Void, Never>?
     private var renderer: ((Data) -> Void)?
     private var pending: [Data] = []
+    /// 待送的捲動:每列一筆，記下排入時間以便過期丟棄。
+    private var pendingScrolls: [PendingScroll] = []
+    private var scrollPump: Task<Void, Never>?
+    private let now: () -> ContinuousClock.Instant
+
+    private struct PendingScroll {
+        let direction: TerminalInput.ScrollDirection
+        let column: Int
+        let row: Int
+        let enqueuedAt: ContinuousClock.Instant
+    }
 
     public init(
         client: PaneTerminalClient, paneID: String, title: String, resizeDebounce: Duration = .milliseconds(250),
-        sleep: @escaping Sleep = Sleeping.task
+        sleep: @escaping Sleep = Sleeping.task, now: @escaping () -> ContinuousClock.Instant = { ContinuousClock.now },
+        fontSizeStore: any TerminalFontSizeStore = InMemoryTerminalFontSizeStore(),
+        calloutFontSize: @escaping () -> Double = { TerminalFontSize.default }
     ) {
+        fontSizing = TerminalFontSizing(store: fontSizeStore, calloutFontSize: calloutFontSize)
         self.client = client
         self.paneID = paneID
         self.title = title
         self.resizeDebounce = resizeDebounce
         self.sleep = sleep
+        self.now = now
     }
 
     // MARK: - 狀態
@@ -164,6 +183,7 @@ public final class PaneTerminalModel: TerminalSessionModel {
     /// 回到畫面時由 `resume()` 重新套用。
     public func hangUp() {
         resizeTask?.cancel()
+        clearPendingScrolls()
         generation += 1
         outbox?.yield(.release)
         outbox?.finish()
@@ -264,6 +284,7 @@ public final class PaneTerminalModel: TerminalSessionModel {
 
     private func finish(_ status: Status, generation: Int) {
         guard self.generation == generation else { return }
+        clearPendingScrolls()
         outbox?.finish()
         outbox = nil
         self.status = status
@@ -286,6 +307,8 @@ public final class PaneTerminalModel: TerminalSessionModel {
     /// 終端機模擬器送出的鍵盤輸入(軟體或硬體鍵盤)。鎖定了 Ctrl／Alt 時，下一個字元帶著修飾送出。
     public func type(_ data: Data) {
         guard isInteractive else { return }
+        clearPendingScrolls()
+        inputSerial += 1
         if !modifiers.isEmpty, let text = String(data: data, encoding: .utf8), text.count == 1, let character = text.first {
             press(.character(character))
             return
@@ -296,6 +319,8 @@ public final class PaneTerminalModel: TerminalSessionModel {
     /// 按鍵列的一顆鍵。帶著鎖定中的修飾鍵編碼，送出後放開修飾鍵。
     public func press(_ key: TerminalKey, adding extraModifiers: TerminalModifiers, applicationCursor: Bool) {
         guard isInteractive else { return }
+        clearPendingScrolls()
+        inputSerial += 1
         outbox?.yield(.bytes(modifiers.release(encoding: key, adding: extraModifiers, applicationCursor: applicationCursor)))
     }
 
@@ -311,6 +336,8 @@ public final class PaneTerminalModel: TerminalSessionModel {
 
     public func paste(_ text: String) {
         guard isInteractive, !text.isEmpty else { return }
+        clearPendingScrolls()
+        inputSerial += 1
         let body = Data(text.utf8)
         guard body.count <= Self.maxPasteBytes else {
             notice = DisplayedError(String(localized: "This paste is too large to send to the terminal."), category: "Terminal", code: "pasteTooLarge")
@@ -319,12 +346,51 @@ public final class PaneTerminalModel: TerminalSessionModel {
         outbox?.yield(.input(.bytes(Data("\u{1B}[200~".utf8) + body + Data("\u{1B}[201~".utf8))))
     }
 
-    /// 單指滑過 `rows` 列。每列送一則 `lines: 1`:程式自己處理滾輪時(vim、less),一則只算一格。
+    /// 單指滑過 `rows` 列:排進捲動佇列(合併、限速、過期丟棄)，每列仍送一則 `lines: 1`(vim、less 一則只算一格)。
     public func scroll(_ direction: TerminalInput.ScrollDirection, rows: Int, column: Int, row: Int) {
         guard isInteractive, rows > 0 else { return }
-        for _ in 0..<rows {
-            outbox?.yield(.input(.scroll(direction, lines: 1, column: max(0, column), row: max(0, row))))
+        pendingScrolls.removeAll { $0.direction != direction }
+        let enqueuedAt = now()
+        let entry = PendingScroll(direction: direction, column: max(0, column), row: max(0, row), enqueuedAt: enqueuedAt)
+        pendingScrolls.append(contentsOf: Array(repeating: entry, count: rows))
+        if pendingScrolls.count > Self.maxPendingScrollRows {
+            pendingScrolls.removeFirst(pendingScrolls.count - Self.maxPendingScrollRows)
         }
+        guard scrollPump == nil else { return }
+        flushScroll()
+        startScrollPump()  // 即使佇列已空也要有冷卻期,下一拍前的呼叫只排隊
+    }
+
+    /// 送出一拍的捲動:先丟掉過期的，再最多送 `maxScrollRowsPerTick` 列。
+    package func flushScroll() {
+        let cutoff = now()
+        pendingScrolls.removeAll { cutoff - $0.enqueuedAt > Self.scrollExpiry }
+        let batch = pendingScrolls.prefix(Self.maxScrollRowsPerTick)
+        pendingScrolls.removeFirst(batch.count)
+        for entry in batch {
+            outbox?.yield(.input(.scroll(entry.direction, lines: 1, column: entry.column, row: entry.row)))
+        }
+    }
+
+    private func startScrollPump() {
+        let sleep = sleep
+        scrollPump = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await sleep(Self.scrollTick)
+                guard !Task.isCancelled, let self else { return }
+                self.flushScroll()
+                if self.pendingScrolls.isEmpty {
+                    self.scrollPump = nil
+                    return
+                }
+            }
+        }
+    }
+
+    private func clearPendingScrolls() {
+        pendingScrolls.removeAll()
+        scrollPump?.cancel()
+        scrollPump = nil
     }
 
     /// 實體鍵盤 Page Up／Down:一則 `page_key` 捲動，herdr 依 Pane 狀態捲主機 scrollback `rows` 列或送 Page 鍵給程式。
@@ -336,7 +402,11 @@ public final class PaneTerminalModel: TerminalSessionModel {
     // MARK: - 字級
 
     public func setFontSize(_ size: Double) {
-        fontSize = TerminalFontSize.clamped(size)
+        fontSizing.set(size)
+    }
+
+    public func resetFontSize() {
+        fontSizing.reset()
     }
 
     // MARK: - 連結

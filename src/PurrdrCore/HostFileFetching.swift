@@ -2,8 +2,7 @@ import Foundation
 
 /// 主機取檔(GLOSSARY「主機取檔」,#225):從主機讀 Agent 碰過的檔案。只有兩個操作——查狀態、依版本分塊讀取。
 ///
-/// adapter:SSH(`SSHHostFileFetcher`,長駐通道跑 `HostFileFetchScript`)、HTTPS(`HTTPSHostConnection`,主機服務的
-/// `file.stat`／`file.read`,#227)、Demo、測試用 Fake;還沒支援的連線方式或主機回 `HostFileFetchError.unsupported`。
+/// adapter:主機服務(`HTTPSHostConnection` 的 `file.stat`／`file.read`,#227;SSH 主機經橋接,#783)、Demo、測試用 Fake;還沒支援的連線方式或主機回 `HostFileFetchError.unsupported`。
 /// 存取規則在呼叫前由 `HostFileAccessPolicy` 檢查(app 端),主機端再檢查一次(權威)。
 public protocol HostFileFetching: Sendable {
     /// 查狀態：存在、大小、版本。
@@ -17,7 +16,7 @@ public struct HostFileTarget: Sendable, Hashable {
     public var path: String
     /// 主機端以它解析 symlink 後比對「在工作目錄之下」;`nil` 表示只檢查排除清單。
     public var root: String?
-    /// 只因使用者 prompt 提到而放行(`root` 是 `nil`):主機端只放行 Purrdr 上傳資料夾(`HostFileFetchScript.userUploadOnly`)。
+    /// 只因使用者 prompt 提到而放行(`root` 是 `nil`):主機端只放行 Purrdr 上傳資料夾。
     public var isUserUpload: Bool
 
     public init(path: String, root: String?, isUserUpload: Bool = false) {
@@ -144,7 +143,7 @@ public enum HostFileAccessPolicy {
     }
 
     /// 排除清單：路徑任何位置連續出現這些段落就不讀(不分大小寫;`*` 結尾比對開頭)。定義在主機服務協定 schema 的
-    /// `x-excluded-file-locations`,SSH 取檔腳本(`HostFileFetchScript`)與主機服務(#227)用同一份。
+    /// `x-excluded-file-locations`,與主機服務(#227)用同一份。
     package static let excludedLocations = HostServiceProtocol.excludedFileLocations
 
     public static func decision(for path: String, in scope: HostFileAccessScope) -> Decision {

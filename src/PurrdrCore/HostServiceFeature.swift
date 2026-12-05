@@ -1,7 +1,7 @@
 import Foundation
 
-/// HTTPS 主機依主機服務版本啟用的功能(#283)。新功能在這裡加一個 case 並在 `minimumVersion` 登記門檻，
-/// 再於 `HTTPSHostConnection` 送出前呼叫 `requireHostService(_:)`;版本不足丟 `HostServiceError.hostServiceUpdateRequired`。
+/// HTTPS 主機的功能名稱(#283),用來說明是哪個功能需要更新主機服務。版本門檻只有一個(`HostServiceRequirement`),不逐項登記;
+/// `HTTPSHostConnection` 送出前呼叫 `requireHostService(_:)`,版本不足丟 `HostServiceError.hostServiceUpdateRequired`。
 public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     /// 主機取檔 `file.stat`／`file.read`(#227)。
     case fileFetch
@@ -53,41 +53,34 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case agentsListLayout
     /// Claude 的 slash 清單 `slash.list`(raychiutw/purrdr.host#106,0.17.0;使用者層與 plugin,不含內建與專案層)。
     case slashList
-
-    /// 有這個功能的第一個主機服務版本。
-    public var minimumVersion: HostServiceVersion {
-        switch self {
-        case .fileFetch: HostServiceVersion(0, 4, 0)
-        case .workspaceOperations: HostServiceVersion(0, 7, 0)
-        case .fileUpload: HostServiceVersion(0, 7, 0)
-        case .transcriptPreviewsAndDelegations: HostServiceVersion(0, 7, 0)
-        case .hostServiceManagement: HostServiceVersion(0, 7, 0)
-        case .pairedDevices: HostServiceVersion(0, 7, 0)
-        case .pushPlugin: HostServiceVersion(0, 6, 0)
-        case .agentObserver: HostServiceVersion(0, 7, 0)
-        case .paneRead: HostServiceVersion(0, 7, 0)
-        case .sessionResume: HostServiceVersion(0, 7, 0)
-        case .sendExpectations: HostServiceVersion(0, 7, 0)
-        case .gitChanges: HostServiceVersion(0, 7, 0)
-        case .pushTest: HostServiceVersion(0, 11, 0)
-        case .transcriptWindowMaxBytes: HostServiceVersion(0, 11, 0)
-        case .planUsage: HostServiceVersion(0, 12, 0)
-        case .sessionContext: HostServiceVersion(0, 12, 0)
-        case .claudeUsageSetup: HostServiceVersion(0, 12, 0)
-        case .directoryBrowsing: HostServiceVersion(0, 12, 0)
-        case .directPush: HostServiceVersion(0, 12, 0)
-        case .userUploadFetch: HostServiceVersion(0, 13, 0)
-        case .tabRename: HostServiceVersion(0, 13, 1)
-        case .tabCreate: HostServiceVersion(0, 15, 0)
-        case .tabClose: HostServiceVersion(0, 15, 0)
-        case .agentsListLayout: HostServiceVersion(0, 17, 0)
-        case .slashList: HostServiceVersion(0, 17, 0)
-        }
-    }
-
-    /// 回報 `installedVersion` 的主機服務有沒有這個功能;沒回報或看不懂的版本算沒有。
-    public func isAvailable(onHostServiceVersion installedVersion: String?) -> Bool {
-        guard let installed = installedVersion.flatMap(HostServiceVersion.init) else { return false }
-        return installed >= minimumVersion
-    }
+    /// 方案用量走 API(raychiutw/purrdr.host#141、#142,ADR-0023):`usage.claude`／`usage.codex` 的 `refresh`、帳號與 `stale`,以及 `usage.antigravity`;Claude 不再需要安裝包裝。
+    case planUsageAPI
+    /// 啟動 Agent 帶允許清單內的參數 `agent.start` 的 `args`(raychiutw/purrdr.host#148,0.19.0):恢復 Antigravity 對話、略過權限保護。
+    case agentStartArguments
+    /// herdr 主題 `herdr_theme.read` 與主題參考檔 `theme_reference.*`(raychiutw/purrdr.host#155,0.19.0;以 `welcome.features` 的 `herdr_theme` 判斷)。
+    case herdrTheme
+    /// Agent 請求與手機核准 `agent_requests.subscribe`、`permission.answer`(raychiutw/purrdr.host#129,0.19.0;以 `welcome.features` 的 `agent_requests` 判斷)。
+    case agentRequests
+    /// Claude Code hook 的狀態與單獨還原 `claude_hooks.status`／`remove`(raychiutw/purrdr.host#128)。
+    case claudeHooks
+    /// Codex 啟動器 `codex_launcher.status`／`install`／`remove`(raychiutw/purrdr.host#147;以 `welcome.features` 的 `codex_launcher` 判斷)。
+    case codexLauncher
+    /// 聊天通道 `conversation.*` 與 `transcript.workflow_run`(raychiutw/purrdr.host#158、#162,ADR-0024;以 `welcome.features` 的 `conversation_channel` 判斷)。
+    case conversationChannel
+    /// `directory.list` 帶 `include_files` 回資料夾與檔案項目(raychiutw/purrdr.host#171;以 `welcome.features` 的 `directory_list_files` 或回應有 `entries` 判斷):檔案頁。
+    case directoryListFiles
+    /// You Should Know 的「略過」「深入了解」`you_should_know.dismiss`／`learn_more`(raychiutw/purrdr.host#172;以 `welcome.features` 的 `you_should_know_actions` 判斷)。
+    case youShouldKnowActions
+    /// Agent 整合 `agent_integration.status`／`install`／`restore`(raychiutw/purrdr.host#169、#828;以 `welcome.features` 的 `agent_integration` 判斷)。
+    case agentIntegration
+    /// 上傳檔案到任意資料夾 `folder.upload.start`／`chunk`(raychiutw/purrdr.host#174;以 `welcome.features` 的 `folder_upload` 判斷)。
+    case folderUpload
+    /// 在場回報 `pane.report_presence`(raychiutw/purrdr.host#174;以 `welcome.features` 的 `pane_presence` 判斷)。
+    case panePresence
+    /// `slash.list` 帶 `pane_id` 多回專案層與 session 層的指令(raychiutw/purrdr.host#176;以 `welcome.features` 的 `slash_list_context` 判斷)。
+    case slashListContext
+    /// 還原舊版 app 加進 authorized_keys 的公鑰 `authorized_key.restore`(raychiutw/purrdr.host#177;以 `welcome.features` 的 `authorized_key_restore` 判斷)。
+    case authorizedKeyRestore
+    /// 裝置撤銷自己的權杖 `device.revoke_self`(raychiutw/purrdr.host#182;以 `welcome.features` 的 `device_revoke_self` 判斷)。
+    case deviceRevokeSelf
 }

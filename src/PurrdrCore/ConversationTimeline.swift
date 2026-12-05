@@ -37,6 +37,14 @@ public struct ConversationTimeline: Sendable {
         }
     }
 
+    /// 某則訊息對應的第一列的 id(搜尋命中後捲到它);沒有這則訊息的列時是 `nil`。
+    public func rowID(forMessageID messageID: String) -> String? {
+        rows.first { row in
+            guard let itemID = row.item?.id else { return false }
+            return itemID == messageID || itemID.hasPrefix(messageID + ":")
+        }?.id
+    }
+
     /// 目前的項目(只含對話紀錄的項目,依序)。
     public var items: [ConversationItem] { builder.items.values }
     /// 目前的列(對話紀錄的項目加上還沒確認的回音),依序。列的 `id` 分配後不變。
@@ -53,6 +61,8 @@ public struct ConversationTimeline: Sendable {
 
     /// 畫面列的建構輸入(不是讀取與快取的真相:那在 `ConversationModel` 的 `recent`／`olderMessages`;這裡依 id 去重自保)。
     private var messages: [TranscriptMessage] = []
+    /// 已載入的訊息(依對話順序)。
+    public var loadedMessages: [TranscriptMessage] { messages }
     private var knownMessageIDs: Set<String> = []
     private var builder = Conversation.Builder()
     private var consumedUserIDs: Set<String> = []
@@ -102,6 +112,12 @@ public struct ConversationTimeline: Sendable {
     public mutating func reset(_ allMessages: [TranscriptMessage]) -> Update {
         var seen = Set<String>()
         return rebuild(from: allMessages.filter { seen.insert($0.id).inserted }, cause: .refreshed, prepending: false)
+    }
+
+    /// 以新的訊息序列取代全部,原因依內容推斷(串流中的更正:原地更新、沿用列身分,不是「整份重新整理」)。
+    public mutating func replaceAll(_ allMessages: [TranscriptMessage]) -> Update {
+        var seenIDs = Set<String>()
+        return rebuild(from: allMessages.filter { seenIDs.insert($0.id).inserted }, cause: nil, prepending: false)
     }
 
     /// 捨棄最舊的 `messageCount` 則訊息;留下的列沿用身分。
@@ -156,7 +172,7 @@ public struct ConversationTimeline: Sendable {
 
     // MARK: - 內部
 
-    private mutating func rebuild(from newMessages: [TranscriptMessage], cause: Cause, prepending: Bool) -> Update {
+    private mutating func rebuild(from newMessages: [TranscriptMessage], cause: Cause?, prepending: Bool) -> Update {
         messages = newMessages
         knownMessageIDs = Set(newMessages.map(\.id))
         builtMessageCount += newMessages.count

@@ -20,24 +20,23 @@ struct ConversationOffMainTests {
     func parsingRunsOffMainThread() async throws {
         let connection = FakeHostConnection()
         await connection.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson"))
-        await TranscriptFollowViewTests.answering(connection)
+        let channel = ConversationChannelSource.channel(connection)
         let model = ConversationModel(
-            client: HerdrClient(connection: connection), transcripts: TranscriptReader(connection: connection),
-            paneID: TranscriptFollowViewTests.paneID, knownSessionID: TranscriptFollowViewTests.sessionID,
+            client: HerdrClient(connection: connection), transcripts: ConversationChannelSource.reader(channel),
+            paneID: ConversationChannelSource.paneID, knownSessionID: ConversationChannelSource.sessionID,
             cache: InMemoryConversationCache(), clock: TestClock().clock)
         let probe = Probe()
         model.onTranscriptWork = { probe.record() }
         let chat = Task { await model.run(sleep: RecordingSleeper().sleep) }
         defer { chat.cancel() }
-        try await waitUntil { await connection.transcriptFollowOpenings.count == 1 }
+        try await waitUntil { await MainActor.run { model.items.count == 2 } }
         let shown = model.items.count
-        #expect(shown > 0)
 
-        await connection.send(.appended(TranscriptFollowViewTests.addedChunk), toFollow: 0)
+        await channel.push(ConversationChannelSource.addedPage())
         try await waitUntil { await MainActor.run { model.items.count == shown + 1 } }
 
         let calls = probe.onMain
-        #expect(calls.count >= 2)  // 視窗解析、推送解析
+        #expect(calls.count >= 2)  // 開啟快照、推送增量
         #expect(!calls.contains(true))
     }
 }

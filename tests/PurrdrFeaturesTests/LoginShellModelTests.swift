@@ -1,4 +1,5 @@
 import Foundation
+import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrFeatures
 import PurrdrTestSupport
@@ -195,5 +196,42 @@ struct LoginShellModelTests {
         #expect(await host.ptys.first?.closed == true)
         #expect(model.status == .disconnected)
         #expect(await host.ptys.count == 1)
+    }
+
+    // MARK: - 字級
+
+    @Test("沒有偏好時字級等於 callout 點數，夾在 8–28pt")
+    func fontSizeFollowsCalloutWithoutPreference() {
+        let model = LoginShellModel(channel: FakeHost(), title: "Studio Mac", calloutFontSize: { 17 })
+        let tooLarge = LoginShellModel(channel: FakeHost(), title: "Studio Mac", calloutFontSize: { 40 })
+        #expect(model.fontSize == 17)
+        #expect(tooLarge.fontSize == 28)
+    }
+
+    @Test("有偏好時字級等於偏好值，不受 callout 變動影響；超出範圍的偏好夾回")
+    func storedPreferenceWinsOverCallout() {
+        var callout = 16.0
+        let model = LoginShellModel(
+            channel: FakeHost(), title: "Studio Mac", fontSizeStore: InMemoryTerminalFontSizeStore(20),
+            calloutFontSize: { callout })
+        callout = 24
+        let outOfRange = LoginShellModel(
+            channel: FakeHost(), title: "Studio Mac", fontSizeStore: InMemoryTerminalFontSizeStore(2))
+        #expect(model.fontSize == 20)
+        #expect(outOfRange.fontSize == 8)
+    }
+
+    @Test("放大縮小寫入偏好，預設大小清除偏好")
+    func adjustingWritesAndResetClearsPreference() {
+        let store = InMemoryTerminalFontSizeStore()
+        let model = LoginShellModel(
+            channel: FakeHost(), title: "Studio Mac", fontSizeStore: store, calloutFontSize: { 16 })
+
+        model.adjustFontSize(by: -2)
+        #expect(model.fontSize == 14)
+        #expect(store.load() == 14)
+        model.resetFontSize()
+        #expect(model.fontSize == 16)
+        #expect(store.load() == nil)
     }
 }

@@ -84,10 +84,18 @@ public struct SlashCatalog: Sendable, Equatable {
     }
 }
 
-/// Claude Code 的 slash 清單來源。SSH 實作是 `PurrdrSSH.ClaudeSlashDiscovery`。
+/// Claude Code 的 slash 清單來源。實作是主機服務的 `slash.list`(`HTTPSHostConnection`,SSH 主機經橋接,#783)。
 public protocol SlashDiscovering: Sendable {
     /// - Parameters:
     ///   - cwd: agent 的工作資料夾。
     ///   - transcriptPath: session 的對話紀錄。
-    func catalog(cwd: String?, transcriptPath: String?) async -> SlashCatalog
+    ///   - paneID: 這個聊天的 pane id;主機服務支援時用來多取專案層與 session 層的指令。
+    func catalog(cwd: String?, transcriptPath: String?, paneID: String?) async -> SlashCatalog
+}
+
+extension SlashDiscovering {
+    /// 不帶 pane id 的讀取(只有使用者層與 plugin)。
+    public func catalog(cwd: String?, transcriptPath: String?) async -> SlashCatalog {
+        await catalog(cwd: cwd, transcriptPath: transcriptPath, paneID: nil)
+    }
 }

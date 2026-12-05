@@ -28,6 +28,9 @@ public struct NewChatView: View {
     }
 
     @State private var confirmingLeave = false
+    @State private var confirmingPermission = false
+    /// 開始被 Agent 整合擋住前,使用者是否已確認權限模式(裝好整合後接著開始時沿用)。
+    @State private var lastConfirmedPermission = false
 
     /// 有輸入或正在開始時系統返回鈕換成會確認的「<」(同時關掉左緣滑動返回)。
     private var interceptsBack: Bool { model.hasUnsentInput || model.isStarting }
@@ -51,21 +54,23 @@ public struct NewChatView: View {
                         // 系統空狀態(#626)。
                         ContentUnavailableView(
                             "No Agents Turned On", systemImage: "bubble.left.and.bubble.right",
-                            description: Text("No Agents are turned on for this host. Open the Hosts tab, then Agent, to turn one on."))
+                            description: Text("No Agents are turned on for this host. Open Settings, choose this host, then Agent, to turn one on."))
                             .listRowBackground(Color.clear)
                             .accessibilityIdentifier("newChat.noAgents")
                     }
-                    Picker("Agent", selection: $model.agent) {
+                    Picker("Agent", selection: $model.selection) {
                         ForEach(model.availableAgents, id: \.self) { agent in
-                            Text(verbatim: AgentCatalog.profile(for: agent).presentation.displayName ?? agent.canonicalName).tag(agent)
+                            Text(verbatim: AgentCatalog.profile(for: agent).presentation.displayName ?? agent.canonicalName).tag(NewChatModel.Selection.agent(agent))
                         }
+                        // Shell 永遠在最後一列,不受主機的 Agent 開關影響(#845)。
+                        Text("Shell").tag(NewChatModel.Selection.shell)
                     }
                     // 選項攤開成勾選列(#313)。
                     .pickerStyle(.inline)
                     .labelsHidden()
                     .accessibilityIdentifier("newChat.agent")
                 } header: {
-                    Text("Agent")
+                    Text("What to Open")
                         .foregroundStyle(.secondaryText)
                 }
 
@@ -73,7 +78,7 @@ public struct NewChatView: View {
                 Section {
                     TextField("Folder", text: $model.folder, prompt: Text(verbatim: model.canBrowseFolders ? "~/projects/app" : "/Users/you/projects/app"))
                         .inputFieldTint()
-                        .font(.body.monospaced())
+                        .font(.purrdr(.inlineCode(of: .body)))
                         .autocorrectionDisabled()
                         #if os(iOS)
                         .textInputAutocapitalization(.never)
@@ -105,7 +110,13 @@ public struct NewChatView: View {
                 }
                 }
 
-                sessionsSection
+                if !model.startsShell {
+                    sessionsSection
+                }
+
+                if model.supportsPermissionMode {
+                    permissionSection
+                }
 
                 Section {
                     if model.selectedWorkspace == nil {
@@ -127,16 +138,18 @@ public struct NewChatView: View {
                     }
                 }
 
-                Section {
-                    TextField(
-                        "First Message", text: $model.message,
-                        prompt: model.isResuming ? Text("Say what’s next…") : Text("What should the agent do?"), axis: .vertical)
-                        .inputFieldTint()
-                        .lineLimit(3...8)
-                        .accessibilityIdentifier("newChat.message")
-                } header: {
-                    Text(model.isResuming ? "Message" : "First Message")
-                        .foregroundStyle(.secondaryText)
+                if !model.startsShell {
+                    Section {
+                        TextField(
+                            "First Message", text: $model.message,
+                            prompt: model.isResuming ? Text("Say what’s next…") : Text("What should the agent do?"), axis: .vertical)
+                            .inputFieldTint()
+                            .lineLimit(3...8)
+                            .accessibilityIdentifier("newChat.message")
+                    } header: {
+                        Text(model.isResuming ? "Message" : "First Message")
+                            .foregroundStyle(.secondaryText)
+                    }
                 }
 
                 if let readOnlyReason = model.readOnlyReason {
@@ -154,22 +167,44 @@ public struct NewChatView: View {
                     }
                 }
 
+                // Agent 整合沒裝好時先擋住(#828):說明、安裝、失敗原因;裝好後自動接著開始。
+                if model.showsIntegrationNotice {
+                    Section {
+                        AgentIntegrationCard(
+                            agentName: AgentIntegrationConsentSheet.name(of: model.agent), status: model.integrationStatus ?? .needsInstall,
+                            canInstall: model.integration?.canInstall ?? false,
+                            install: { Task { await model.installIntegration() } }, idPrefix: "newChat.integration")
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                    }
+                }
+
                 Section {
-                    Button(action: start) {
+                    Button(action: tapStart) {
                         Group {
                             if model.isStarting {
                                 ProgressView()
                                     .accessibilityLabel(Text("Starting…"))
                                     .accessibilityIdentifier("newChat.starting")
                             } else {
-                                Text(model.isResuming ? "Resume" : "Start New Chat")
+                                Text(model.startsShell ? "Open Shell" : model.isResuming ? "Resume" : "Start New Chat")
                             }
                         }
-                        .frame(maxWidth: .infinity, minHeight: 44)
                     }
-                    .filledProminentButtonStyle()
+                    .primaryInlineButton()
+                    .frame(maxWidth: .infinity)
+                    .listRowBackground(Color.clear)
                     .disabled(!model.canStart)
                     .accessibilityIdentifier("newChat.start")
+                    .confirmationDialog(
+                        model.permissionMode == .bypassPermissions ? "Skip permission checks?" : "Start in Auto mode?",
+                        isPresented: $confirmingPermission, titleVisibility: .visible
+                    ) {
+                        Button("Start") { start(confirmedPermission: true) }
+                        Button("Cancel", role: .cancel) {}
+                    } message: {
+                        if let message = model.permissionConfirmationMessage { Text(message) }
+                    }
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                 }
@@ -177,6 +212,11 @@ public struct NewChatView: View {
             // identifier 放在 `appGroupedList()` 之前:它疊的頂端淡模糊(#683)若在 identifier 之後,會被套上同一個 identifier,
             // UI 測試的 `newChat.page` 變成兩個,`firstMatch` 抓到 54pt 高的那條而不是捲動容器(`NewChatPageIdentifierTests`)。
             .accessibilityIdentifier("newChat.page")
+            .agentIntegrationConsent(model.integration)
+            .onChange(of: model.integrationStatus) { _, status in
+                // 在這裡同意並裝好整合後,接著開始(不需重開 Agent,#828)。
+                if case .installed = status, model.integrationBlocked { start(confirmedPermission: lastConfirmedPermission) }
+            }
             .appGroupedList()
             .navigationTitle("New Chat")
             .hidesCollapsedTitle()
@@ -228,7 +268,7 @@ public struct NewChatView: View {
                             .lineLimit(1)
                         if let folder = workspace.folder {
                             Text(verbatim: folder)
-                                .font(.footnote.monospaced())
+                                .font(.purrdr(.identifier))
                                 .foregroundStyle(.secondaryText)
                                 .lineLimit(1)
                                 .truncationMode(.head)
@@ -248,6 +288,26 @@ public struct NewChatView: View {
                 Text("A new Tab opens in this Workspace.")
                     .accessibilityIdentifier("newChat.placement.footer")
             }
+        }
+    }
+
+    /// Claude Code 的權限模式;預設「沿用主機設定」。
+    private var permissionSection: some View {
+        Section {
+            Picker("Permissions", selection: $model.permissionMode) {
+                Text("Use Host Setting").tag(ClaudePermissionMode.agentDefault)
+                Text("Ask Every Time").tag(ClaudePermissionMode.manual)
+                Text("Accept Edits").tag(ClaudePermissionMode.acceptEdits)
+                Text("Plan").tag(ClaudePermissionMode.plan)
+                Text("Auto").tag(ClaudePermissionMode.auto)
+                Text("Skip Permission Checks").tag(ClaudePermissionMode.bypassPermissions)
+            }
+            // 選項攤開成勾選列(#313)。
+            .pickerStyle(.inline)
+            .labelsHidden()
+            .accessibilityIdentifier("newChat.permissionMode")
+        } header: {
+            Text("Permissions").foregroundStyle(.secondaryText)
         }
     }
 
@@ -297,6 +357,11 @@ public struct NewChatView: View {
                     Label("New Chat", systemImage: "plus")
                         .tag(NewChatModel.Choice.new)
                         .accessibilityIdentifier("newChat.session.new")
+                    if model.canContinueLast {
+                        Label("Continue Latest Chat", systemImage: "arrow.uturn.forward")
+                            .tag(NewChatModel.Choice.continueLast)
+                            .accessibilityIdentifier("newChat.session.continueLast")
+                    }
                     ForEach(sessions) { session in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(verbatim: session.summary ?? String(session.id.prefix(8)))
@@ -325,9 +390,15 @@ public struct NewChatView: View {
         return "\(resume) · \(modified.formatted(.relative(presentation: .named)))"
     }
 
-    private func start() {
+    /// 略過權限與自動模式每次開始前都先確認;其他模式直接開始。
+    private func tapStart() {
+        if model.permissionConfirmation == nil { start(confirmedPermission: false) } else { confirmingPermission = true }
+    }
+
+    private func start(confirmedPermission: Bool) {
+        lastConfirmedPermission = confirmedPermission
         Task {
-            if let created = await model.start() { onStarted(created, model.unsentMessage) }
+            if let created = await model.start(confirmedPermission: confirmedPermission) { onStarted(created, model.unsentMessage) }
         }
     }
 }
@@ -501,6 +572,7 @@ struct FolderPickerView: View {
                 Text(message.text)
             } actions: {
                 Button("Try Again") { Task { await model.load() } }
+                    .primaryInlineButton()
                     .accessibilityIdentifier("folderPicker.retry")
             }
             .accessibilityIdentifier("folderPicker.error")

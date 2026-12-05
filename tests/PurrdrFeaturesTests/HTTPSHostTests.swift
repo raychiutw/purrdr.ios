@@ -43,7 +43,7 @@ final class FakeHostServiceHTTP: HostServiceHTTPSending, @unchecked Sendable {
 final class HostServiceConnections {
     private(set) var addresses: [HostServiceAddress] = []
     private(set) var tokens: [String?] = []
-    var connections: [FakeHostConnection] = []
+    var connections: [any HostConnection] = []
 
     func access(tokens store: any DeviceTokenStore = InMemoryDeviceTokenStore(), http: FakeHostServiceHTTP = FakeHostServiceHTTP())
         -> HostServiceAccess {
@@ -54,10 +54,9 @@ final class HostServiceConnections {
         }
     }
 
-    static func healthy() async -> FakeHostConnection {
-        let connection = FakeHostConnection()
-        await connection.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson"))
-        return connection
+    /// 讀得到錄製 snapshot 的記憶體主機服務連線(#776)。
+    static func healthy() async -> any HostConnection {
+        await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")]).connection()
     }
 }
 
@@ -232,10 +231,9 @@ struct HTTPSHostEditorTests {
 
     @Test("herdr 低於 0.9.5:與 SSH 一樣顯示需要更新，不能儲存")
     func outdatedHerdrNeedsUpdate() async throws {
-        let outdated = FakeHostConnection()
         let snapshot = String(decoding: Fixtures.data("session.snapshot.ndjson"), as: UTF8.self)
             .replacingOccurrences(of: #""version":"0.9.5""#, with: #""version":"0.9.4""#)
-        await outdated.expect(.snapshot, wire: Data(snapshot.utf8))
+        let outdated = await InMemoryHostService.serving(recordedSnapshots: [Data(snapshot.utf8)]).connection()
         let connections = HostServiceConnections()
         connections.connections = [outdated]
         let model = HostEditorModel(store: MemoryHostStore(), hostService: connections.access(), makeChannel: ChannelFactory().make)
@@ -452,13 +450,13 @@ struct HTTPSHostsModelTests {
         #expect(http.requests == [.init(url: Self.address.revokeURL, bearerToken: "token-saved", body: nil)])
     }
 
-    @Test("深層連結 purrdr://pair 選主機 tab,帶著要配對的連結")
+    @Test("深層連結 purrdr://pair 選設定 tab,帶著要配對的連結")
     func pairingLinkOpensHosts() throws {
         let navigation = TopNavigationModel()
         let link = try #require(URL(string: "purrdr://pair?address=studio.tail1234.ts.net&code=K7QM-2XPA"))
 
         #expect(navigation.open(link))
-        #expect(navigation.tab == .hosts)
+        #expect(navigation.tab == .settings)
         #expect(navigation.pendingHostImport == link)
     }
 }
@@ -499,7 +497,7 @@ struct HTTPSDeviceTokenRejectionTests {
     @Test("權杖失效的說明引導重新配對")
     func messagesGuideToPairAgain() {
         for error in [HostServiceError.deviceTokenRevoked, .deviceTokenInvalid, .notPaired] {
-            #expect(HostErrorText.message(for: error).contains("pair"), "\(error)")
+            #expect(HostErrorText.message(for: error).contains("connect again"), "\(error)")
         }
     }
 
@@ -527,7 +525,7 @@ struct HTTPSDeviceTokenRejectionTests {
     func outdatedHostServiceAsksForUpdate() {
         let message = HostErrorText.message(for: HostServiceError.hostServiceUpdateRequired(.fileFetch, installedVersion: "0.3.0"))
 
-        #expect(message == String(localized: "This needs a newer Purrdr host service (this host has 0.3.0). Update the host service on the host; Hosts shows the command."))
+        #expect(message == String(localized: "This needs a newer Purrdr host service (this host has 0.3.0). In Hosts, open this host to update the host service."))
         #expect(message != HostErrorText.message(for: HostServiceError.unsupported("file.stat")))
     }
 
@@ -535,7 +533,7 @@ struct HTTPSDeviceTokenRejectionTests {
     func outdatedHostServiceWithoutVersion() {
         let message = HostErrorText.message(for: HostServiceError.hostServiceUpdateRequired(.fileFetch, installedVersion: nil))
 
-        #expect(message == String(localized: "This needs a newer Purrdr host service. Update the host service on the host; Hosts shows the command."))
+        #expect(message == String(localized: "This needs a newer Purrdr host service. In Hosts, open this host to update the host service."))
     }
 }
 

@@ -1,31 +1,10 @@
 import Foundation
 import PurrdrCore
 import PurrdrHTTPS
-import PurrdrSSH
-
-/// HTTPS 主機的方案用量(主機服務 0.12.0 起,#392):`usage.claude`／`usage.codex` 的結果換成與 SSH 相同的 `PlanUsage`,
-/// 用量區與方案用量畫面都用同一份來源,不必知道連線方式。
-extension PlanUsage {
-    /// 沒有任何週期是沒有資料(`nil`);沒有擷取時間(或看不懂)時用 `now`。
-    init?(hostServicePeriods periods: [HostServiceProtocol.PlanUsagePeriod], capturedAt: String?, now: Date) {
-        guard !periods.isEmpty else { return nil }
-        self.init(
-            periods: periods.map { period in
-                Period(
-                    kind: period.kind == .fiveHour ? .fiveHour : .week, usedPercentage: period.usedPercentage,
-                    resetsAt: period.resetsAt.flatMap(Self.date(from:)))
-            },
-            capturedAt: capturedAt.flatMap(Self.date(from:)) ?? now)
-    }
-
-    private static func date(from text: String) -> Date? {
-        (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(text)) ?? (try? Date.ISO8601FormatStyle().parse(text))
-    }
-}
 
 extension PlanUsageSource {
-    /// 經主機服務讀方案用量。Codex 不寫主機;Claude 的用量擷取以 `claude_usage.install`／`remove` 安裝與還原
-    /// (與 SSH 相同,同意記在 `consent`,安裝紀錄與 SSH 路徑的 journal 相容)。
+    /// 經主機服務讀方案用量(ADR-0023):Claude、Codex 走 API,不需改使用者的設定;Antigravity 讀 status line 包裝存下的額度,
+    /// 安裝與還原經 `antigravity_usage.*`(同意記在 `consent`)。打開與面板出現時照主機的節流,下拉一律查(`readManually`)。
     /// 主機服務比 0.12.0 舊時讀取丟 `HostServiceError.hostServiceUpdateRequired`,畫面顯示「請更新主機服務」。
     static func hostService(
         _ connection: HTTPSHostConnection, agent: AgentID, hostID: String, hostName: String,
@@ -33,33 +12,44 @@ extension PlanUsageSource {
     ) -> PlanUsageSource? {
         switch agent {
         case .codex:
-            return PlanUsageSource(cost: .transfer) {
-                let result = try await connection.codexUsage()
-                return PlanUsage(hostServicePeriods: result.periods, capturedAt: result.capturedAt, now: now())
-            }
+            return PlanUsageSource(
+                cost: .transfer,
+                readManually: { PlanUsage(codexResult: try await connection.codexUsage(refresh: true), now: now()) },
+                read: { PlanUsage(codexResult: try await connection.codexUsage(), now: now()) })
         case .claude:
-            let feature = ClaudePlanUsageHost.feature.id
+            return PlanUsageSource(
+                cost: .transfer,
+                readManually: { try await readClaudeUsage(connection, refresh: true, now: now()) },
+                read: { try await readClaudeUsage(connection, refresh: false, now: now()) })
+        case .agy:
+            let feature = HostWriteFeatureID.antigravityUsage
             let hostWrite = PlanUsageHostWrite(
                 isGranted: { consent.isGranted(feature, host: hostID) },
                 inspect: {
-                    try await connection.requireHostService(.claudeUsageSetup)
+                    let status = try await connection.antigravityUsageStatus()
+                    guard status.supported else { throw PlanUsageError.antigravityUnsupported }
+                    guard status.antigravityFound else { throw PlanUsageError.antigravityNotFound }
                     return hostName
                 },
                 install: {
-                    _ = try await connection.installClaudeUsage()
+                    _ = try await connection.installAntigravityUsage()
                     consent.grant(feature, host: hostID)
                 },
                 restore: {
-                    _ = try await connection.removeClaudeUsage()
+                    _ = try await connection.removeAntigravityUsage()
                     consent.revoke(feature, host: hostID)
                 })
             return PlanUsageSource(cost: .transfer, hostWrite: hostWrite) {
-                let result = try await connection.claudeUsage()
-                return PlanUsage(hostServicePeriods: result.periods, capturedAt: result.capturedAt, now: now())
+                PlanUsage(antigravityResult: try await connection.antigravityUsage(), now: now())
             }
         default:
-            // 主機服務沒有其他 Agent 的方案用量(Antigravity 的 statusline 包裝只有 SSH,#448)。
             return nil
         }
+    }
+
+    /// Claude 直接走 API(主機服務 0.19.0 起);更舊的主機不讀舊包裝,請使用者更新主機服務。
+    private static func readClaudeUsage(_ connection: HTTPSHostConnection, refresh: Bool, now: Date) async throws -> PlanUsage? {
+        try await connection.requireHostService(.planUsageAPI)
+        return PlanUsage(claudeResult: try await connection.claudeUsage(refresh: refresh), now: now)
     }
 }

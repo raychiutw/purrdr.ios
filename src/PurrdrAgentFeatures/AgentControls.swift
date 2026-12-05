@@ -24,15 +24,6 @@ public struct AgentControlObservations: Sendable, Equatable {
         if let mode = value.flatMap({ AgentPermissionMode(transcriptValue: $0) }) { observedModes.insert(mode) }
     }
 
-    /// 一批對話紀錄行裡出現過的權限模式都記下(同一批有多次切換時,中間的模式也算看過)。
-    public mutating func noteTranscript(lines: [String]) {
-        for line in lines where line.contains("\"permissionMode\"") {
-            var scratch = TranscriptMetadata()
-            scratch.update(with: line)
-            noteTranscript(permissionMode: scratch.permissionMode)
-        }
-    }
-
     /// 畫面認出的模式:對話紀錄還沒有模式時當作目前模式(`transcriptValue` 是當時紀錄的原文,之後紀錄更新就作廢)。
     public mutating func observeScreen(mode: AgentPermissionMode, transcriptValue: String?) {
         observedModes.insert(mode)
@@ -241,17 +232,15 @@ public struct AgentControls: Sendable, Equatable {
     public struct ChooseModelInputs: Sendable, Equatable {
         public var hasTarget: Bool
         public var isSending: Bool
-        public var hasTypedAnswer: Bool
         public var hasPanel: Bool
         public var isChoosingModel: Bool
 
         public init(
-            hasTarget: Bool = true, isSending: Bool = false, hasTypedAnswer: Bool = false, hasPanel: Bool = false,
+            hasTarget: Bool = true, isSending: Bool = false, hasPanel: Bool = false,
             isChoosingModel: Bool = false
         ) {
             self.hasTarget = hasTarget
             self.isSending = isSending
-            self.hasTypedAnswer = hasTypedAnswer
             self.hasPanel = hasPanel
             self.isChoosingModel = isChoosingModel
         }
@@ -261,7 +250,7 @@ public struct AgentControls: Sendable, Equatable {
     /// 非唯讀與離線。工作中時 `/model` 會排進佇列,所以不開放。
     public func canChooseModel(_ chat: ChooseModelInputs) -> Bool {
         dialect.canChooseModel && chat.hasTarget && !link.isReadOnly && !link.isOffline && !chat.isSending
-            && !chat.hasTypedAnswer && !link.hasPrompt && !chat.hasPanel && link.agentStatus != .working
+            && !link.hasPrompt && !chat.hasPanel && link.agentStatus != .working
             && link.agentStatus != .blocked && !chat.isChoosingModel
     }
 

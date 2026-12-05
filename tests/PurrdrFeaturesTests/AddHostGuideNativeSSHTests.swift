@@ -14,8 +14,8 @@ struct AddHostGuideNativeSSHTests {
 
     /// 走到「讓電腦接受連線」(原生 SSH)。
     static func atEnable(_ model: AddHostGuideModel, system: HostOperatingSystem = .macOS) {
-        model.choose(.ssh)
         model.choose(system)
+        model.choose(.ssh)
         model.choose(.native)
     }
 
@@ -229,8 +229,8 @@ struct AddHostGuideNativeSSHTests {
         Self.atEnable(native)
         #expect(native.progress.total == 9)
         let tailscale = Self.model()
-        tailscale.choose(.ssh)
         tailscale.choose(.macOS)
+        tailscale.choose(.ssh)
         tailscale.choose(.tailscale)
         #expect(tailscale.progress.total == 6)
     }
@@ -242,8 +242,8 @@ struct AddHostGuidePrivateKeyProblemTests {
     @Test("貼上 RSA 私鑰:說明不支援並提供改用這支裝置的金鑰;空的或有效的沒有說明")
     func rsaKeyExplainsAndOffersDeviceKey() {
         let model = AddHostGuideModel(store: MemoryHostStore(), makeChannel: ChannelFactory().make)
-        model.choose(.ssh)
         model.choose(.macOS)
+        model.choose(.ssh)
         model.choose(.native)
         model.choose(authentication: .importedKey)
         #expect(model.privateKeyProblem == nil, "還沒貼")

@@ -4,16 +4,16 @@ import PurrdrCore
 
 /// 一台主機的「You should know」註記(#23,#37 故事 49–50,行為規格 F17)。每台主機各一份(`HostMember`)。
 ///
-/// - 讀：約每 10 秒(列表與對話可見時)讀主機上 plugin 的 store;每 10 分鐘(或 store 不見時)重新找最新的 store。
+/// - 讀：約每 10 秒(列表與對話可見時)經主機服務讀主機上 plugin 的 store(帶上次的版本，沒變只回 unchanged)。
 ///   讀取失敗不打擾使用者，保留上次的註記。
-/// - 動作(深入了解、早就知道、略過;「在聊天中討論」= 把草稿放進輸入框 + 早就知道)會寫回主機上的 store,
-///   這是 ADR-0002 的寫入例外：每台主機第一次動作前先說明以哪個使用者修改並徵得同意;可在設定撤掉 Purrdr 的修改。
+/// - 動作(目前主機服務只有「早就知道」會改 store;「在聊天中討論」= 把草稿放進輸入框 + 早就知道)會寫回主機上的 store,
+///   這是 ADR-0002 的寫入例外：每台主機第一次動作前先說明並徵得同意;可在設定撤掉 Purrdr 的修改。
+///   寫入帶讀到的版本(compare-and-swap):衝突時重讀、確認註記還是同一則、再送一次，第二次衝突就放棄。
 @MainActor
 @Observable
 public final class YouShouldKnowModel {
     /// 等使用者同意的動作。
     public struct PendingConsent: Equatable {
-        public var user: String
         public var action: YouShouldKnowAction
         public var note: YouShouldKnowNote
     }
@@ -30,16 +30,13 @@ public final class YouShouldKnowModel {
 
     /// 定期讀取：列表與聊天輸入列都 `attach()`,同一台主機只跑一份。
     @ObservationIgnored public private(set) lazy var liveUpdates = SharedRun { [weak self] in await self?.run() }
-    package static let relocateInterval: TimeInterval = 10 * 60
 
     private let host: any YouShouldKnowHosting
     private let hostID: String
     private let consent: any HostWriteConsentStore
     private let sleep: Sleep
-    private var storePath: HostPath?
-    private var locatedAt: Date?
-    /// 上次讀到的 store 版本(下次讀取沒變就不傳內容)。
-    private var storeVersion: HostFileVersion?
+    /// 上次讀到的 store 版本(下次讀取沒變就不傳內容;寫入時當 `expected_version`)。
+    private var storeVersion: String?
 
     public init(host: any YouShouldKnowHosting, hostID: String, consent: any HostWriteConsentStore,
                 sleep: @escaping Sleep = Sleeping.task) {
@@ -55,29 +52,28 @@ public final class YouShouldKnowModel {
     /// 列表上「N 則註記」:只算列表裡有的聊天(以完整 session id 配對)。
     public func count(inSessions ids: Set<String>) -> Int { notes.filter { ids.contains($0.sessionID) }.count }
 
+    /// 這台主機的協定能不能做這個動作(不能的動作畫面不提供)。
+    public func canPerform(_ action: YouShouldKnowAction) -> Bool { host.supports(action) }
+
     /// 讀一次 store。
     public func refresh() async {
         do {
-            if storePath == nil || locatedAt.map({ Date().timeIntervalSince($0) > Self.relocateInterval }) ?? true {
-                let located = try await host.locate()
-                if located != storePath { storeVersion = nil }
-                storePath = located
-                locatedAt = Date()
-            }
-            guard let path = storePath else { notes = []; return }
-            switch try await host.read(path, ifChangedFrom: storeVersion) {
-            case .unchanged:
-                break
-            case .changed(let store?, let version):
-                notes = store.notes
-                storeVersion = version
-            case .changed(nil, _):
-                storePath = nil
-                storeVersion = nil
-                notes = []
-            }
+            apply(try await host.read(ifChangedFrom: storeVersion))
         } catch {
             // 註記只是提示：讀不到不打擾使用者，下次再讀。
+        }
+    }
+
+    private func apply(_ read: YouShouldKnowRead) {
+        switch read {
+        case .unchanged:
+            break
+        case .store(let store, let version):
+            notes = store.notes
+            storeVersion = version
+        case .notFound:
+            storeVersion = nil
+            notes = []
         }
     }
 
@@ -92,11 +88,7 @@ public final class YouShouldKnowModel {
     public func perform(_ action: YouShouldKnowAction, on note: YouShouldKnowNote) async {
         message = nil
         guard isGranted else {
-            do {
-                pendingConsent = PendingConsent(user: try await host.user(), action: action, note: note)
-            } catch {
-                message = Self.describe(error)
-            }
+            pendingConsent = PendingConsent(action: action, note: note)
             return
         }
         await write(action, on: note)
@@ -131,23 +123,44 @@ public final class YouShouldKnowModel {
         isWorking = true
         defer { isWorking = false }
         do {
-            guard let path = storePath else { throw YouShouldKnowError.storeNotFound }
-            try await host.perform(action, on: note, at: path)
+            guard host.supports(action) else { throw HostServiceError.unsupported("you_should_know") }
+            do {
+                _ = try await host.perform(action, on: note, expectedVersion: try currentVersion())
+            } catch YouShouldKnowError.conflict {
+                // plugin 剛好同時寫入:重讀,註記還是同一則才再送一次;第二次衝突就放棄。
+                try await reread(matching: note)
+                _ = try await host.perform(action, on: note, expectedVersion: try currentVersion())
+            }
+            // 寫入後的版本與 store 內容不是同一回事(沒有內容):忘掉版本,下面的 refresh 重讀。
+            storeVersion = nil
         } catch {
             message = Self.describe(error)
         }
         await refresh()
     }
 
+    private func currentVersion() throws -> String {
+        guard let storeVersion else { throw YouShouldKnowError.storeNotFound }
+        return storeVersion
+    }
+
+    /// 無條件重讀 store;該 session 的註記已不是 `note` 那則時丟 `noteChanged`(沒有東西可重套)。
+    private func reread(matching note: YouShouldKnowNote) async throws {
+        let read = try await host.read(ifChangedFrom: nil)
+        apply(read)
+        guard case .store(let store, _) = read else { throw YouShouldKnowError.storeNotFound }
+        guard let current = store.note(forSession: note.sessionID), current.kind == note.kind, current.line == note.line,
+            current.shownAt == note.shownAt
+        else { throw YouShouldKnowError.noteChanged }
+    }
+
     package static func describe(_ error: any Error) -> String {
         switch error {
         case YouShouldKnowError.noteChanged:
             String(localized: "This note changed on the host. Showing the latest one.")
-        case YouShouldKnowError.storeNotFound, YouShouldKnowError.invalidStore, HostWriteError.unusableFile, HostFilesError.tooLarge:
+        case YouShouldKnowError.storeNotFound, YouShouldKnowError.invalidStore:
             String(localized: "Purrdr can’t safely update the notes file on this host.")
-        case HostFilesError.contentTooLarge:
-            String(localized: "The notes file on this host is too large, so Purrdr won’t change it.")
-        case HostFilesError.changedSinceRead:
+        case YouShouldKnowError.conflict:
             String(localized: "Claude Code was updating the notes at the same time. Nothing was changed; try again.")
         default:
             String(localized: "Couldn’t update the host: \(error.localizedDescription)")

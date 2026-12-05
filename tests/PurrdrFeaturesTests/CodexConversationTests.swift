@@ -27,20 +27,6 @@ struct CodexConversationTests {
         }
     }
 
-    @Test("以 snapshot 的 session id 找到 rollout,顯示對話、模型與 context")
-    func codexConversation() async throws {
-        let setup = try ConversationModelTests.setup(transcript: nil, knownSessionID: Self.sessionID)
-        try setup.shell.write(Fixtures.otherAgentTranscript("codex/rollout.jsonl"), to: Self.rollout)
-        await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot())
-
-        await setup.model.poll()
-
-        #expect(setup.model.phase == .ready)
-        #expect(setup.model.banner == nil)
-        #expect(setup.model.items.count == 3)
-        #expect(setup.model.metadata == TranscriptMetadata(model: "gpt-5.5", contextTokens: 18234, effort: "medium", approvalPolicy: "on-request"))
-    }
-
     /// Codex 會壓縮 7 天未動的 rollout:讀不了，但不是「還沒有訊息」。
     @Test("只有壓縮過的 rollout:顯示已壓縮的標示，不當成空聊天")
     func compressedRollout() async throws {

@@ -26,10 +26,15 @@ public final class ConversationModel {
         case loading
         /// 有可讀對話紀錄的 agent,但還沒回報 session。
         case waitingForSession
-        /// 等了 80 秒仍沒有 session:無法分辨是哪個對話(integration 可能沒裝)。
+        /// 等了 80 秒仍沒有 session:無法分辨是哪個對話(其他原因;整合沒裝的是 `.needsIntegration`)。
         case missingSession
+        /// 沒有 session,而且這個 Agent 的 herdr 整合還沒裝好(沒裝、安裝中、失敗,或裝好但 Agent 要重開;#828):
+        /// 畫面顯示說明與安裝鈕,取代空等。`integrationStatus` 說明目前是哪一步。
+        case needsIntegration
         /// 這種 agent 沒有可讀的對話紀錄。
         case unsupported
+        /// pane 沒有 agent 種類:agent 沒有啟動或一啟動就結束(#745)。
+        case agentNotStarted
         /// 這個 pane 已經沒有 agent。
         case agentGone
         case ready
@@ -78,6 +83,43 @@ public final class ConversationModel {
     public private(set) var items: [ConversationItem] = []
     /// 畫面上是快取的內容(離線)。
     public private(set) var isOffline = false
+    /// 離線時畫面上快取的最後更新時間(舊快取沒有時間就是 `nil`)。
+    public private(set) var offlineUpdatedAt: Date?
+    /// 搜尋的範圍:時間軸上已載入的訊息(離線時是快取的內容)。
+    public var searchableMessages: [TranscriptMessage] { timeline.loadedMessages }
+    /// 搜尋欄的文字;空白時畫面不顯示搜尋結果。
+    public var searchQuery = ""
+    /// 目前搜尋文字的命中訊息(依對話順序)。
+    public var searchResults: [ConversationSearch.Match] { ConversationSearch.matches(query: searchQuery, in: searchableMessages) }
+
+    /// 搜尋命中後要捲到的列;每次都帶新的 `token`,畫面據此捲動。
+    public struct RevealRequest: Equatable, Sendable {
+        public var rowID: String
+        public var token: Int
+    }
+
+    public private(set) var revealRequest: RevealRequest?
+    /// 搜尋命中後短暫標示的列。
+    public private(set) var highlightedRowID: String?
+    /// 標示持續多久。
+    public static let highlightDuration: Duration = .seconds(2)
+    @ObservationIgnored private var revealCount = 0
+    @ObservationIgnored private var highlightTask: Task<Void, Never>?
+
+    /// 點了搜尋命中的訊息:收起搜尋結果、捲到那一列並短暫標示。
+    public func reveal(messageID: String) {
+        searchQuery = ""
+        guard let rowID = timeline.rowID(forMessageID: messageID) else { return }
+        revealCount += 1
+        revealRequest = RevealRequest(rowID: rowID, token: revealCount)
+        highlightedRowID = rowID
+        highlightTask?.cancel()
+        highlightTask = Task { [weak self, sleep] in
+            try? await sleep(Self.highlightDuration)
+            guard !Task.isCancelled else { return }
+            self?.highlightedRowID = nil
+        }
+    }
     public private(set) var banner: Banner?
     public private(set) var older: Older = .reachedStart
     /// 導覽列標題;永不顯示 `w1` 這類 id(R-V10)。
@@ -93,6 +135,8 @@ public final class ConversationModel {
     public private(set) var sessionStatus: ClaudeSessionStatus?
     /// 讀 session 狀態的來源(SSH 主機上的 session 檔、HTTPS 的 `usage.session_context`);`nil` 時只用退回算法。
     public let sessionStatusReader: (any ClaudeSessionStatusReading)?
+    /// 這台主機的 Agent 整合(#828):沒有 session 時說明原因並提供安裝。
+    public let agentIntegration: AgentIntegrationModel?
     /// 各 Agent 種類自己的 session 狀態來源(Antigravity 的 statusline 包裝,#448);沒有的種類用 `sessionStatusReader`。
     public let agentSessionStatusReaders: [AgentID: any ClaudeSessionStatusReading]
 
@@ -109,6 +153,8 @@ public final class ConversationModel {
         if let percent = sessionStatus?.contextPercent { result.contextPercent = Int(percent.rounded()) }
         return result
     }
+    /// context 用量(用量 sheet):有上限時有百分比,查不到上限只給 token 數;什麼都沒讀到是 `nil`。
+    public var contextUsage: ContextUsage? { ContextUsage(progress: progress, status: sessionStatus) }
     /// context 的已用 token 數與視窗上限(用量 sheet 的「已用／總 token」);讀不到上限時是 `nil`。
     /// status line 有上限時以它為準;已用數沒有時由百分比推回。
     public var contextTokenCounts: (used: Int, limit: Int)? {
@@ -178,12 +224,6 @@ public final class ConversationModel {
     /// 輸入框的文字。改動即存進 `DraftStore`(離開聊天保留)。
     public var draft = "" {
         didSet {
-            // 自訂回答的文字不是草稿，也不開 slash 選單(#120)。
-            guard typedAnswer == nil else {
-                slash.update(draft: "")
-                if let restored = mutateAnswerFlow({ $0.typedDraftChanged(draft) }) { draft = restored }
-                return
-            }
             drafts.save(draft, chatKey: chatKey, session: boundSessionID ?? knownSessionID)
             if !isComposingDraft { slash.update(draft: draft, caret: draftCaret) }
         }
@@ -205,13 +245,13 @@ public final class ConversationModel {
     public func updateDraftCaret(_ caret: Int?, in text: String) {
         if let reportedCaret, reportedCaret.text == text, reportedCaret.caret == caret { return }
         reportedCaret = (text, caret)
-        guard text == draft, typedAnswer == nil, !isComposingDraft else { return }
+        guard text == draft, !isComposingDraft else { return }
         slash.update(draft: draft, caret: caret)
     }
     /// 輸入框正在組字(有 marked text)。組字中不拿暫時文字篩選 slash 選單(#138)。
     public var isComposingDraft = false {
         didSet {
-            if oldValue, !isComposingDraft, typedAnswer == nil { slash.update(draft: draft, caret: draftCaret) }
+            if oldValue, !isComposingDraft { slash.update(draft: draft, caret: draftCaret) }
         }
     }
     /// 選取中主機的「You should know」註記(#23);由 `HostsModel` 接上，沒有時不顯示。
@@ -279,7 +319,7 @@ public final class ConversationModel {
     }
 
     /// 能不能送出變更頁的評論：與輸入列相同的目標條件(唯讀、離線、送出中都不行)。
-    public var canSendReview: Bool { hasTarget && !isReadOnly && !isSending && typedAnswer == nil }
+    public var canSendReview: Bool { hasTarget && !isReadOnly && !isSending }
 
     /// 主機取檔的存取範圍(#225):Agent 的工作目錄、目前對話紀錄裡 Agent 寫出的路徑(#229)、對話紀錄本身(附檔資料夾),
     /// 與使用者 prompt 裡的路徑(只放行 Purrdr 上傳資料夾，#428)。
@@ -357,7 +397,7 @@ public final class ConversationModel {
 
     /// 輸入框提示文字的種類(#382)。
     public var placeholderKind: ComposerPlaceholderKind {
-        ComposerPlaceholderKind.choose(hasTypedAnswer: typedAnswer != nil, hasPendingPrompt: prompt != nil)
+        ComposerPlaceholderKind.choose(hasPendingPrompt: prompt != nil)
     }
 
     /// 移除附件。送出(上傳)中不能移除。
@@ -507,6 +547,12 @@ public final class ConversationModel {
     }
 
     public let paneID: String
+    /// 這台主機的 Agent 請求(手機核准,#762);沒有主機服務的連線方式是 `nil`。建立後由主機成員交進來。
+    @ObservationIgnored public var agentRequests: AgentRequestsModel?
+    /// 這個聊天(Pane)等待中或剛結束的核准卡。
+    public var approvalCard: AgentRequestCard? { agentRequests?.card(forPane: paneID) }
+    /// 核准卡還在等時,畫面讀出的核准提示隱藏(同一件事不出兩張卡)。
+    public var hidesScreenPrompt: Bool { agentRequests?.suppressesScreenPrompt(paneID: paneID) == true }
     /// 不是選取中主機時的主機名(標題列第一段);選取中主機為 `nil`。每次算標題列時才問，
     /// 換選取中主機或主機改名後，已開啟的聊天也跟著更新(#31)。
     private let hostName: @MainActor () -> String?
@@ -582,12 +628,6 @@ public final class ConversationModel {
     private let updates: HostUpdates?
     /// `run()` 期間下一次輪詢的等待(間隔到或被叫醒)。
     @ObservationIgnored private var pollDue: WakeSignal?
-    /// `run()` 期間對話紀錄追蹤的節奏(內部輪詢的連線方式用);不在 `run()` 裡時沒有，`poll()` 自己讀尾端。
-    private var followPace: TranscriptFollowPace? {
-        get { feed.followPace }
-        set { feed.followPace = newValue }
-    }
-
     /// 來源每交出一次事件就加一:畫面讀的路徑、session 與即時預覽(都來自來源,來源本身不被觀察)靠它重算。
     private var feedRevision = 0
     /// 目前綁定的 session(herdr 回報的 id 或路徑)。
@@ -600,9 +640,7 @@ public final class ConversationModel {
         _ = feedRevision
         return feed.path
     }
-    /// 解析時略過認不得的行(#449):交給診斷紀錄(只含種類名稱與數量);`nil` 不回報。
-    public let onTranscriptSkips: (@Sendable (TranscriptDialect, TranscriptSkips) -> Void)?
-    /// 對話紀錄的解析與重建在背景做(#498);測試用:每次背景計算開頭呼叫(在背景執行緒上)。
+    /// 聊天通道頁面的解碼在背景做(#498);測試用:每次背景計算開頭呼叫(在背景執行緒上)。
     package var onTranscriptWork: (@Sendable () -> Void)? {
         get { feed.onTranscriptWork }
         set { feed.onTranscriptWork = newValue }
@@ -644,7 +682,7 @@ public final class ConversationModel {
     @ObservationIgnored private var lastPolledStatus: AgentStatus?
     /// 卡片在 body 中取用時才建立，所以不參與觀察(避免在畫面更新中改變被觀察的狀態)。
     @ObservationIgnored private var workflowModels: [String: WorkflowModel] = [:]
-    @ObservationIgnored private var lastPresenceSeq: UInt64 = 0
+    @ObservationIgnored private var presenceSequence = PresenceSequence()
 
     // MARK: 離開期間摘要(#308)
 
@@ -691,7 +729,8 @@ public final class ConversationModel {
         public var gitChanges: (any GitChangesReading)?
         public var sessionStatusReader: (any ClaudeSessionStatusReading)?
         public var agentSessionStatusReaders: [AgentID: any ClaudeSessionStatusReading]
-        public var onTranscriptSkips: (@Sendable (TranscriptDialect, TranscriptSkips) -> Void)?
+        /// 這台主機的 Agent 整合(#828):聊天讀不到 session 時說明並提供安裝;`nil` 時行為不變。
+        public var agentIntegration: AgentIntegrationModel?
         public var onPromptDelivered: (@MainActor () -> Void)?
         public var awayStart: (@MainActor () -> Date?)?
         /// 點進聊天的步驟計時(#659);`nil` 時不量。
@@ -705,18 +744,17 @@ public final class ConversationModel {
             youShouldKnow: YouShouldKnowModel? = nil, agentFiles: AgentFileLoads? = nil,
             gitChanges: (any GitChangesReading)? = nil, sessionStatusReader: (any ClaudeSessionStatusReading)? = nil,
             agentSessionStatusReaders: [AgentID: any ClaudeSessionStatusReading] = [:],
-            onTranscriptSkips: (@Sendable (TranscriptDialect, TranscriptSkips) -> Void)? = nil,
             onPromptDelivered: (@MainActor () -> Void)? = nil, awayStart: (@MainActor () -> Date?)? = nil,
             operationTimings: OperationTimingSink? = nil, readLimits: @escaping @MainActor () -> TranscriptReadLimits = { .conservative },
-            diagnosticEvents: DiagnosticEvents? = nil
+            diagnosticEvents: DiagnosticEvents? = nil, agentIntegration: AgentIntegrationModel? = nil
         ) {
+            self.agentIntegration = agentIntegration
             self.diagnosticEvents = diagnosticEvents
             self.youShouldKnow = youShouldKnow
             self.agentFiles = agentFiles
             self.gitChanges = gitChanges
             self.sessionStatusReader = sessionStatusReader
             self.agentSessionStatusReaders = agentSessionStatusReaders
-            self.onTranscriptSkips = onTranscriptSkips
             self.onPromptDelivered = onPromptDelivered
             self.awayStart = awayStart
             self.operationTimings = operationTimings
@@ -758,7 +796,7 @@ public final class ConversationModel {
                 if let openLines { limits.openLines = openLines }
                 if let openMaxBytes { limits.maxBytes = openMaxBytes }
                 return limits
-            }, pageLines: pageLines, timings: links.operationTimings, onSkips: links.onTranscriptSkips)
+            }, pageLines: pageLines, timings: links.operationTimings)
         self.drafts = drafts
         self.haptics = haptics
         self.hostName = hostName
@@ -775,7 +813,7 @@ public final class ConversationModel {
         gitChanges = links.gitChanges
         sessionStatusReader = links.sessionStatusReader
         agentSessionStatusReaders = links.agentSessionStatusReaders
-        onTranscriptSkips = links.onTranscriptSkips
+        agentIntegration = links.agentIntegration
         onPromptDelivered = links.onPromptDelivered
         awayStart = links.awayStart
         sendPipeline = SendPipeline(steps: sendStages.steps, clock: SendPipelineClock(now: clock.now, sleep: sleep))
@@ -787,7 +825,7 @@ public final class ConversationModel {
         slash.update(draft: draft, caret: draftCaret)
         controlSwitcher.host = self
         feed.onEvent = { [weak self] event in self?.handle(event) }
-        feed.onPathChange = { [weak self] _ in
+        feed.onPathChange = { [weak self] path in
             // 對話紀錄的路徑出現或換了:清單要連同 session 內的 skill 一起重讀(#469)。
             self?.slash.markStale()
             self?.preloadSlash()
@@ -813,7 +851,7 @@ public final class ConversationModel {
             return SlashCatalog(fixed: commands)
         case .discovered:
             guard let slashDiscovery else { return SlashCatalog(sections: [SlashSection(source: .builtIn, commands: ClaudeBuiltinCommands.all)], isComplete: false) }
-            return await slashDiscovery.catalog(cwd: agent.cwd, transcriptPath: feed.path)
+            return await slashDiscovery.catalog(cwd: agent.cwd, transcriptPath: feed.path, paneID: paneID)
         }
     }
 
@@ -825,7 +863,6 @@ public final class ConversationModel {
     /// 畫面變成可見(開啟聊天、回到前景;`run()` 一開始):當作重新開啟。已在追蹤時，離開期間落後太多就讀新視窗，
     /// 不逐段重播積壓(R-B08、F5.3 第 3 點);畫面還空著時先顯示快取。
     public func reopen() async {
-        feed.reopen()
         preloadSlash()
         await restoreFromCache()
     }
@@ -872,7 +909,6 @@ public final class ConversationModel {
         let runID = UUID()
         currentRunID = runID
         slash.restartRetries()
-        followPace = TranscriptFollowPace(interval: pollInterval, sleep: sleep)
         let pollDue = WakeSignal(sleep: sleep)
         self.pollDue = pollDue
         // 不讀快照時靠 keepalive／心跳發現離線：畫面可見期間縮短到最壞約 15 秒。
@@ -905,7 +941,6 @@ public final class ConversationModel {
         if isCurrentRun {
             currentRunID = nil
             feed.stopFollowing()
-            followPace = nil
             self.pollDue = nil
         }
         if isCurrentRun { slash.cancelBackgroundReload() }
@@ -958,7 +993,6 @@ public final class ConversationModel {
     private func wakeOnChanges(from updates: HostUpdates) async {
         for await agent in updates.changes(for: paneID) where agent != currentAgent {
             pollDue?.wake()
-            followPace?.wake()
         }
     }
 
@@ -992,6 +1026,7 @@ public final class ConversationModel {
             }
         }
         isOffline = false
+        offlineUpdatedAt = nil
         if banner == .offline { banner = nil }
         // 重連後的 Agent 列表交給離線佇列比對、補送(#301;主機更新來源讀到的也會交給它)。
         offlineQueue?.receive(snapshot)
@@ -1024,6 +1059,12 @@ public final class ConversationModel {
             // 背景 agents 窗格只有支援 subagent 的方言(Claude)有。
             if agentDialect?.supportsSubagents == true { await readAgentsPaneIfNeeded() }
         }
+        guard !agent.kind.isEmpty else {
+            clearSuggestion()
+            unbind()
+            phase = .agentNotStarted
+            return
+        }
         guard agentDialect != nil else {
             await readScreens()
             unbind()
@@ -1033,7 +1074,7 @@ public final class ConversationModel {
         guard let target = agent.transcriptTarget else {
             await readScreens()
             if isRefreshing { clearDisplay() }
-            waitForSession(agent)
+            await waitForSession(agent)
             return
         }
         waitingSince = nil
@@ -1042,7 +1083,6 @@ public final class ConversationModel {
             workflowModels = [:]
             isRefreshing = true
         }
-        followPace?.interval = pollInterval
         await read(target)
         await readScreens()
     }
@@ -1068,12 +1108,40 @@ public final class ConversationModel {
     }
 
     /// 有 agent 但沒有 session id:等待;80 秒後變缺少。agent 在等回答時 id 要等回答後才來，計時歸零(R-I08)。
-    private func waitForSession(_ agent: Agent) {
+    /// 整合沒裝好時改顯示整合說明(#828),不空等、也不判成「無法辨識」。
+    private func waitForSession(_ agent: Agent) async {
         let now = clock.now()
         if agentStatus == .blocked || waitingSince == nil { waitingSince = now }
-        if boundSessionID == nil {
-            phase = now.timeIntervalSince(waitingSince ?? now) > 80 ? .missingSession : .waitingForSession
+        guard boundSessionID == nil else { return }
+        if await integrationBlocksSession(agent) {
+            phase = .needsIntegration
+            return
         }
+        phase = now.timeIntervalSince(waitingSince ?? now) > 80 ? .missingSession : .waitingForSession
+    }
+
+    /// 這個 Agent 的整合還沒好:讀過主機的狀態、而且沒裝、安裝中、失敗,或剛裝好等 Agent 重開。讀不到狀態時不算(維持舊行為)。
+    private func integrationBlocksSession(_ agent: Agent) async -> Bool {
+        guard let integration = agentIntegration else { return false }
+        let id = AgentID(herdrName: agent.kind)
+        guard AgentIntegrationCatalog.isInstallable(id) else { return false }
+        await integration.refreshIfNeeded()
+        switch integration.status(for: id) {
+        case .needsInstall, .installing, .installed, .failed: return true
+        case .unknown, .fine: return false
+        }
+    }
+
+    /// 聊天卡片上這個 Agent 的整合狀態(沒有接整合或沒有 Agent 時是 `nil`)。
+    public var integrationStatus: AgentIntegrationStatus? {
+        guard let integration = agentIntegration, let kind = currentAgent?.kind, !kind.isEmpty else { return nil }
+        return integration.status(for: AgentID(herdrName: kind))
+    }
+
+    /// 卡片上的「安裝」「再試一次」:還沒同意先開同意畫面(`agentIntegration.pendingConsent`),同意過直接安裝。
+    public func installIntegration() async {
+        guard let integration = agentIntegration, let kind = currentAgent?.kind, !kind.isEmpty else { return }
+        await integration.requestInstall(AgentID(herdrName: kind))
     }
 
     /// 停在 `.missingSession` 時,這種 Agent 的解法指令(Codex 的 `codex --no-daemon`,#400);其他情況與沒有解法的種類為 `nil`。
@@ -1089,6 +1157,7 @@ public final class ConversationModel {
             return
         case .caughtUp:
             banner = nil
+            transcriptUpdateRequiredMessage = nil
             phase = .ready
         case .failed(let error):
             showReadFailure(error)
@@ -1121,8 +1190,10 @@ public final class ConversationModel {
         if delta.older != older { older = delta.older }
         switch delta.permissionModes {
         case .none: break
-        case .lines(let lines): notePermissionModes(in: lines)
         case .metadata: noteTranscriptPermissionMode()
+        case .host(let observedModes):
+            for mode in observedModes { controlObservations.noteTranscript(permissionMode: mode) }
+            noteTranscriptPermissionMode()
         }
         switch delta.timeline {
         case .none:
@@ -1139,6 +1210,8 @@ public final class ConversationModel {
             }
         case .prepend(let page):
             applyTimeline(timeline.prependOlder(page))
+        case .replace(let messages):
+            applyTimeline(timeline.replaceAll(messages))
         }
     }
 
@@ -1163,6 +1236,12 @@ public final class ConversationModel {
             if isRefreshing { clearDisplay() }
             banner = .compressed
             phase = .ready
+        case HostServiceError.hostServiceUpdateRequired(let feature, let installedVersion):
+            // 主機服務太舊(沒有聊天通道):說明怎麼處理,不當一般讀取失敗而一直「重試」。
+            transcriptUpdateRequiredMessage = HostErrorText.hostServiceMessage(
+                .hostServiceUpdateRequired(feature, installedVersion: installedVersion))
+            banner = nil
+            if items.isEmpty { phase = .ready }
         case TranscriptReadError.tooLarge:
             // 檔案還在、只是太大:不清畫面上已有的內容,讀不到就說明原因(不當成一般讀取失敗而一直「重試」)。
             banner = .tooLarge
@@ -1232,7 +1311,7 @@ public final class ConversationModel {
         clearSuggestion()
         banner = .offline
         updateWorkingSince()
-        if items.isEmpty { _ = await feed.showCachedWhileOffline() }
+        offlineUpdatedAt = await feed.showCachedWhileOffline(display: items.isEmpty)?.updatedAt
         if phase == .loading { phase = .ready }
     }
 
@@ -1243,8 +1322,7 @@ public final class ConversationModel {
         while !Task.isCancelled {
             let nowMillis = UInt64(max(0, clock.now().timeIntervalSince1970 * 1000))
             // herdr 忽略不大於上次的 seq(即使過了 TTL):以時鐘起算並保持單調(R-H22)。
-            let seq = max(lastPresenceSeq + 1, nowMillis)
-            lastPresenceSeq = seq
+            let seq = presenceSequence.next(nowMilliseconds: nowMillis)
             let model = metadata.model.map(TranscriptMetadata.displayName(ofModel:))
             try? await client.reportPresence(paneID: paneID, model: model, seq: seq)
             do {
@@ -1258,20 +1336,18 @@ public final class ConversationModel {
     // MARK: - 送出
 
     /// 可送 = 不是唯讀裝置、修剪後非空或有圖片、沒有送出進行中、目標可用(載入完、有 agent、連得上)(F6.1)。
-    /// 自訂回答時改看回答在途與否，而且不能只送圖片(#120)。
     public var canSend: Bool {
         guard !isReadOnly else { return false }
         let hasText = !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         // 離線時排進離線佇列(#301):只排文字(圖片要上傳到主機)、不排自訂回答。
         if canQueueOffline { return !isSending && hasText && attachments.isEmpty }
         guard hasTarget else { return false }
-        if typedAnswer != nil { return answerInFlight == nil && hasText }
         return !isSending && loadingFileName == nil && (hasText || !attachments.isEmpty)
     }
 
     /// Shell 模式(F6.4):Claude 聊天的草稿以 `!` 開頭，輸入列上方提示會在 agent 的 shell 執行。
     public var isShellMode: Bool {
-        guard typedAnswer == nil, let kind = currentAgent?.kind else { return false }
+        guard let kind = currentAgent?.kind else { return false }
         return PromptDelivery.isShellCommand(draft, kind: kind)
     }
 
@@ -1331,7 +1407,7 @@ public final class ConversationModel {
 
     /// 離線，但知道對象(上次讀到的 Agent),送出會排進離線佇列。
     public var canQueueOffline: Bool {
-        isOffline && offlineQueue != nil && currentAgent != nil && typedAnswer == nil && phase != .agentGone
+        isOffline && offlineQueue != nil && currentAgent != nil && phase != .agentGone
     }
 
     private var hasTarget: Bool {
@@ -1348,47 +1424,14 @@ public final class ConversationModel {
         guard canSend else { return }
         // 行動網路上要傳大影片:先提醒會用掉多少流量,使用者確認才送(#474)。
         if composerAttachments.requestCellularConfirmation() { return }
-        if let typedAnswer {
-            await sendTypedAnswer(typedAnswer)
-            return
-        }
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        // 問題卡開著、使用者不選選項直接打字送出:先結束題目選單，等 Agent 回到可輸入，再當一般 prompt 送出。
-        if let prompt, answerInFlight == nil, answerFlow.isQuestionCard {
-            draft = ""
-            guard await dismissQuestionCard(prompt) else {
-                putBackInDraft(text)
-                notice = .needsAnswer
-                return
-            }
-            await submit(text)
+        // 畫面上有提問選單(沒有提問卡能力):提問期間不能送一般訊息,請到終端機回答(#807)。
+        if answerFlow.isQuestionCard {
+            notice = .needsAnswer
             return
         }
         draft = ""
         await submit(text)
-    }
-
-    /// 結束問題卡:有「Chat about this」就選它，沒有就送 Esc;再輪詢到 Agent 不再等回答(最多約 5 秒)。
-    private func dismissQuestionCard(_ prompt: BlockedPrompt) async -> Bool {
-        if let chat = prompt.chatOption, canAnswer(.option(chat)) {
-            await answer(.option(chat))
-            // 之後由這裡輪詢，不用 answer 排的兩次延後輪詢。
-            kickTask?.cancel()
-            guard answerInFlight != nil else { return false }
-        } else {
-            guard let keys = AnswerKeys.keys(for: .generic(.escape), agentKind: answerAgentKind) else { return false }
-            do {
-                try await client.sendKeys(paneID: paneID, keys: keys, expecting: SendExpectation(session: boundSessionID ?? knownSessionID))
-            } catch {
-                return false
-            }
-        }
-        for attempt in 0..<10 {
-            await poll()
-            if self.prompt == nil, agentStatus != .blocked { return true }
-            if attempt < 9 { try? await sleep(.milliseconds(500)) }
-        }
-        return false
     }
 
     /// 變更頁組好的評論訊息送給 Agent(#310):與輸入列同一條送出管線;輸入框裡打到一半的字留著，
@@ -1620,22 +1663,9 @@ public final class ConversationModel {
 
     public func dismissAnswerNotice() { mutateAnswerFlow { $0.dismissNotice() } }
 
-    // MARK: 自訂回答(Type something,#120)
+    // MARK: 選項
 
-    /// 正在用輸入框打自訂答案的「Type something.」選項;`nil` = 一般輸入。
-    public var typedAnswer: PromptOption? { answerFlow.typed }
-
-    /// 這個選項是不是要用輸入框打字回答的「Type something.」。
-    public func isTypedAnswerOption(_ option: PromptOption) -> Bool {
-        answerFlow.isTypedOption(option)
-    }
-
-    /// 這個「Type something.」現在能不能點(進入自訂回答)。已經在自訂回答時也可點(不做事),所以不看 `typedAnswer`。
-    public func canBeginTypedAnswer(_ option: PromptOption) -> Bool {
-        answerFlow.canBeginTyped(option)
-    }
-
-    /// 這個選項的回答是否正在送出(點選的編號,或以它送出的自訂回答)。
+    /// 這個選項的回答是否正在送出。
     public func isAnswering(_ option: PromptOption) -> Bool {
         answerFlow.isAnswering(option)
     }
@@ -1645,33 +1675,6 @@ public final class ConversationModel {
         answerFlow.optionState(for: option, isReadOnly: isReadOnly)
     }
 
-    /// 點「Type something.」:不送任何按鍵(Claude 收到數字只會把那一列變成文字輸入),改由輸入框打字;
-    /// 原本的草稿先收起來，結束時放回。
-    public func beginTypedAnswer(_ option: PromptOption) {
-        if let cleared = mutateAnswerFlow({ $0.beginTyped(option, draft: draft) }) { draft = cleared }
-    }
-
-    /// 取消自訂回答，回到一般輸入(什麼都沒送過，不必還原 pane)。
-    public func cancelTypedAnswer() {
-        if let restored = mutateAnswerFlow({ $0.cancelTyped() }) { draft = restored }
-    }
-
-    /// 送出自訂回答：數字 → 文字 → enter(`AnswerKeys.inputs`)。送不出去就回到自訂回答、保留打的字。
-    private func sendTypedAnswer(_ option: PromptOption) async {
-        let text = draft
-        switch mutateAnswerFlow({ $0.submitTyped(option: option, text: text, isReadOnly: isReadOnly) }) {
-        case .questionChanged(let kept):
-            // 題目已經變了:不默默沒反應，文字留在輸入框並提示。
-            draft = kept
-        case .send(let typed, let restored):
-            draft = restored
-            await answer(typed)
-            if let resumed = mutateAnswerFlow({ $0.resumeTypedAfterFailure(option: option, text: text, currentDraft: draft) }) {
-                draft = resumed
-            }
-        }
-    }
-
     /// 回答規則用的 agent 種類(還不知道 agent 時是空字串，走一般規則)。
     private var answerAgentKind: String { agentKind ?? "" }
 
@@ -1679,7 +1682,7 @@ public final class ConversationModel {
     private func refreshPrompt(_ agent: Agent) async {
         let observation = AnswerFlow.Observation(
             isBlocked: agent.status == .blocked || (agent.inputPending && agent.status != .working),
-            isWorking: agent.status == .working, hasSession: agent.session != nil, now: clock.now(), draft: draft)
+            isWorking: agent.status == .working, hasSession: agent.session != nil, now: clock.now())
         switch mutateAnswerFlow({ $0.begin(observation) }) {
         case .settled(let outcome):
             apply(outcome)
@@ -1687,12 +1690,10 @@ public final class ConversationModel {
             let screen = AnswerFlow.readable(await readScreen(for: .prompt))
             var observed = observation
             observed.now = clock.now()
-            observed.draft = draft
             let dialect = AgentCatalog.profile(forHerdrName: agent.kind).screen
             // 提問卡解析在背景做(#585),回主執行緒只套用結果。
             let parsed: BlockedPrompt?? = if let screen { .some(await Self.parsePrompt(screen: screen, dialect: dialect)) } else { nil }
             observed.now = clock.now()
-            observed.draft = draft
             apply(mutateAnswerFlow { $0.observe(parsed: parsed, observed) })
         }
     }
@@ -1712,7 +1713,6 @@ public final class ConversationModel {
         if let haptic = outcome.haptic { haptics.play(haptic) }
         // Agent 不再等回答:「請先回答」的提示收掉(只清這一種)。
         if outcome.promptGone, notice == .needsAnswer { notice = nil }
-        if let restored = outcome.draft { draft = restored }
     }
 
     // MARK: - 送出(內部)
@@ -1954,6 +1954,9 @@ public final class ConversationModel {
     /// 讀得到畫面或是其他原因失敗時為 `nil`。
     public private(set) var screenUpdateRequiredMessage: String?
 
+    /// 主機服務沒有聊天通道能力、讀不了對話紀錄時的說明(決策 B,#752):畫面顯示需要更新主機服務,不退回舊讀法。讀得到就拿掉。
+    public private(set) var transcriptUpdateRequiredMessage: String?
+
     /// 向這輪的 Pane 畫面要一份(同一輪最多讀一次,#559);讀不到回 `nil`(呼叫端各自沿用上次或當成未知)。
     /// 主機服務太舊時記下說明，讀得到就拿掉。
     private func readScreen(for need: PaneScreenRound.Need) async -> String? {
@@ -2002,7 +2005,7 @@ public final class ConversationModel {
     public var canChooseModel: Bool {
         controls.canChooseModel(
             AgentControls.ChooseModelInputs(
-                hasTarget: hasTarget, isSending: isSending, hasTypedAnswer: typedAnswer != nil, hasPanel: panel != nil,
+                hasTarget: hasTarget, isSending: isSending, hasPanel: panel != nil,
                 isChoosingModel: isChoosingModel))
     }
 
@@ -2146,11 +2149,6 @@ public final class ConversationModel {
 
     private func noteTranscriptPermissionMode() {
         controlObservations.noteTranscript(permissionMode: metadata.permissionMode)
-    }
-
-    /// 一批對話紀錄行裡出現過的權限模式都記下(同一批有多次切換時,中間的模式也算看過)。
-    private func notePermissionModes(in lines: [String]) {
-        controlObservations.noteTranscript(lines: lines)
     }
 
     /// 正在切到這個模式(膠囊顯示進行中)。
@@ -2430,7 +2428,7 @@ extension ConversationModel {
         case .segments: _ = feed.segments
         case .waitingSince: _ = waitingSince
         case .lastPolledStatus: _ = lastPolledStatus
-        case .lastPresenceSeq: _ = lastPresenceSeq
+        case .lastPresenceSeq: _ = presenceSequence
         case .awayLatch: _ = awayLatch
         case .backgroundedAt: _ = backgroundedAt
         case .generation: _ = feed.generation
@@ -2447,7 +2445,7 @@ extension ConversationModel {
         case .olderMessages, .segments, .generation, .dialect: feed.touchForTesting(field, message: message)
         case .waitingSince: waitingSince = now
         case .lastPolledStatus: lastPolledStatus = .working
-        case .lastPresenceSeq: lastPresenceSeq += 1
+        case .lastPresenceSeq: _ = presenceSequence.next(nowMilliseconds: 0)
         case .awayLatch: awayLatch = (now, now)
         case .backgroundedAt: backgroundedAt = now
         case .panelWatchUntil: panelWatchUntil = now

@@ -53,6 +53,26 @@ struct AddHostGuideView: View {
     @FocusState private var focus: AddHostGuideModel.Field?
 
     var body: some View {
+        if step == .hostService, let install = model.hostServiceInstall {
+            hostServicePage(install)
+        } else {
+            guidePage
+        }
+    }
+
+    /// 主機服務那一頁(#778):檢查、同意、代裝;裝好或本來就有才繼續到完成頁。
+    private func hostServicePage(_ install: HostServiceInstallModel) -> some View {
+        HostServiceInstallView(model: install) { model.completeHostService() }
+            #if os(iOS)
+            .navigationBarBackButtonHidden(true)
+            #endif
+            .navigationDestination(isPresented: nextPagePresented) {
+                AddHostGuideView(
+                    model: model, page: page + 1, onSaved: onSaved, onAdded: onAdded, hostPush: hostPush, onPair: onPair)
+            }
+    }
+
+    private var guidePage: some View {
         ScrollViewReader { scroller in
             scrollContent
                 // 展開「Enter It Manually」後欄位會落在底部面板底下點不到:捲到配對頁最下面(面板上緣)。
@@ -62,6 +82,21 @@ struct AddHostGuideView: View {
                     Task { @MainActor in
                         try? await Task.sleep(for: .milliseconds(350))
                         withAnimation { scroller.scrollTo(Self.pairBottomID, anchor: .bottom) }
+                    }
+                }
+                // 焦點改變時鍵盤升降、底部面板收放(#812),版面跟著變:聚焦的欄位不能落在鍵盤上方的列底下,
+                // 收起鍵盤後面板回來也不能蓋住剛才的欄位(#832)。等鍵盤動畫與版面更新完再捲。
+                .onChange(of: focus) { previous, focused in
+                    guard let target = AddHostGuideModel.scrollTarget(
+                        after: previous, focus: focused, step: step, manualPairingExpanded: manualExpanded) else { return }
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(350))
+                        withAnimation {
+                            switch target {
+                            case .field(let field): scroller.scrollTo(field, anchor: focused == nil ? .bottom : .center)
+                            case .pairBottom: scroller.scrollTo(Self.pairBottomID, anchor: .bottom)
+                            }
+                        }
                     }
                 }
         }
@@ -116,6 +151,7 @@ struct AddHostGuideView: View {
             if step == .test, model.phase == .editing, !model.awaitsTestConfirmation { await model.testConnection() }
             if step == .keySetup { await model.loadDeviceKey() }
             if step == .finished { await model.loadNotificationOffer() }
+            if step == .agentIntegration { await model.loadAgentIntegration() }
         }
         .sheet(isPresented: $scanning) {
             PairingCodeScannerView(source: scanSource) { model.applyScannedCode($0) }
@@ -131,9 +167,27 @@ struct AddHostGuideView: View {
     private var toolbar: some ToolbarContent {
         // 數字鍵盤(Port)與多行私鑰沒有能收鍵盤的 return,所以鍵盤上方放「完成」(#312,同主機編輯頁)。
         ToolbarItemGroup(placement: .keyboard) {
-            Spacer()
             Button("Done") { focus = nil }
                 .accessibilityIdentifier("guide.keyboardDone")
+            Spacer()
+            keyboardAdvance
+        }
+    }
+
+    /// 鍵盤升起時底部面板收起(#812),往下一步的主要動作改放鍵盤上方,識別碼仍是 `guide.next`。
+    @ViewBuilder
+    private var keyboardAdvance: some View {
+        switch step {
+        case .pair, .details:
+            Button("Next") { focus = nil; model.advance() }
+                .disabled(!model.canAdvance)
+                .accessibilityIdentifier("guide.next")
+        case .credential, .keySetup:
+            Button("Test Connection") { focus = nil; model.advance() }
+                .disabled(!model.canAdvance)
+                .accessibilityIdentifier("guide.next")
+        default:
+            EmptyView()
         }
     }
     #endif
@@ -190,6 +244,8 @@ struct AddHostGuideView: View {
         case .keySetup: "key"
         case .details: "text.cursor"
         case .test: "antenna.radiowaves.left.and.right"
+        case .hostService: "arrow.down.circle"
+        case .agentIntegration: "wrench.and.screwdriver"
         case .finished: "checkmark.circle.fill"
         }
     }
@@ -209,7 +265,18 @@ struct AddHostGuideView: View {
         case .credential: model.authentication == .importedKey ? "Paste your private key" : "Type your password"
         case .keySetup: "Let this device in"
         case .test: testTitle
+        case .hostService: "Set Up This Host"
+        case .agentIntegration: integrationTitle
         case .finished: "You’re connected"
+        }
+    }
+
+    /// 「要現在安裝 Claude Code 整合嗎?」:只有一個 Agent 時點名,多個就說「你的 Agent」。
+    private var integrationTitle: LocalizedStringKey {
+        if model.integrationAgents.count == 1, let agent = model.integrationAgents.first {
+            "Set up \(AgentIntegrationConsentSheet.name(of: agent)) now?"
+        } else {
+            "Set up your agents now?"
         }
     }
 
@@ -228,6 +295,7 @@ struct AddHostGuideView: View {
         case .system: "Pick the host your agents run on."
         case .sshMethod where model.system == .windows: "It’s built into Windows. You only need to turn it on."
         case .finished: "\(model.savedHost?.name ?? "") was added."
+        case .agentIntegration: "Then their chats show up in Purrdr. You can also do this later."
         default: nil
         }
     }
@@ -264,8 +332,31 @@ struct AddHostGuideView: View {
             testContent
         case .finished:
             finishedContent
-        case .kind, .system, .sshMethod, .location, .login:
+        case .agentIntegration:
+            integrationContent
+        case .kind, .system, .sshMethod, .location, .login, .hostService:
             EmptyView()
+        }
+    }
+
+    /// Agent 整合那一頁(#828 動線 A):每個已啟用而沒裝好的 Agent 一列,按「Set Up」就地安裝;每台主機同意一次。
+    @ViewBuilder
+    private var integrationContent: some View {
+        if let integration = model.agentIntegration, model.integrationChecked {
+            VStack(spacing: 12) {
+                ForEach(model.integrationAgents, id: \.self) { agent in
+                    AgentIntegrationRow(
+                        agentName: AgentIntegrationConsentSheet.name(of: agent), status: integration.status(for: agent),
+                        canInstall: integration.canInstall, install: { Task { await integration.requestInstall(agent) } }, agent: agent)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(14)
+                        .background(.fill.quaternary, in: .rect(cornerRadius: 16))
+                }
+            }
+            .agentIntegrationConsent(integration)
+        } else {
+            ProgressView()
+                .accessibilityIdentifier("guide.integration.checking")
         }
     }
 
@@ -317,26 +408,62 @@ struct AddHostGuideView: View {
                 }
                 .accessibilityIdentifier("guide.field.\(identifier(field))")
         }
+        .id(field)
     }
 
     private func instructions(_ steps: [AddHostGuideInstruction]) -> some View {
         VStack(spacing: 12) {
             ForEach(Array(steps.enumerated()), id: \.offset) { index, instruction in
-                HStack(alignment: .top, spacing: 12) {
-                    Text(verbatim: "\(index + 1)")
-                        .font(.footnote.bold())
-                        .foregroundStyle(.onProminentFill)
-                        .frame(width: 26, height: 26)
-                        .background(.prominentFill, in: .circle)
-                        .accessibilityHidden(true)
-                    InstructionView(instruction: instruction)
+                if instruction.details.isEmpty {
+                    numberedCard(index: index, instruction: instruction)
+                } else {
+                    collapsibleCard(instruction)
                 }
-                .padding(14)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(AppSurface.card, in: .rect(cornerRadius: 18))
-                .accessibilityElement(children: .contain)
             }
         }
+    }
+
+    private func numberedCard(index: Int, instruction: AddHostGuideInstruction) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Text(verbatim: "\(index + 1)")
+                .font(.footnote.bold())
+                .foregroundStyle(.onProminentFill)
+                .frame(width: 26, height: 26)
+                .background(.prominentFill, in: .circle)
+                .accessibilityHidden(true)
+            InstructionView(instruction: instruction)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(AppSurface.card, in: .rect(cornerRadius: 18))
+        .accessibilityElement(children: .contain)
+    }
+
+    /// 進階區:預設收合,標題可用 VoiceOver 展開。
+    private func collapsibleCard(_ instruction: AddHostGuideInstruction) -> some View {
+        DisclosureGroup {
+            VStack(alignment: .leading, spacing: 12) {
+                ForEach(Array(instruction.details.enumerated()), id: \.offset) { _, detail in
+                    InstructionView(instruction: detail)
+                }
+            }
+            .padding(.top, 8)
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(instruction.detailsTitle ?? instruction.text)
+                    .font(.body.weight(.semibold))
+                if instruction.detailsTitle != nil {
+                    Text(instruction.text)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(AppSurface.card, in: .rect(cornerRadius: 18))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("guide.advanced")
     }
 
     private var detailsFields: some View {
@@ -362,7 +489,7 @@ struct AddHostGuideView: View {
             if model.authentication == .importedKey {
                 TextEditor(text: $model.privateKey)
                     .inputFieldTint()
-                    .font(.footnote.monospaced())
+                    .font(.purrdr(.command))
                     .frame(minHeight: 140)
                     .scrollContentBackground(.hidden)
                     .autocorrectionDisabled()
@@ -393,6 +520,7 @@ struct AddHostGuideView: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(AppSurface.card, in: .rect(cornerRadius: 18))
+        .id(model.authentication == .importedKey ? AddHostGuideModel.Field.privateKey : .password)
     }
 
     /// 金鑰三步:打開終端機並貼上指令,回來測試連線。
@@ -448,6 +576,7 @@ struct AddHostGuideView: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(AppSurface.card, in: .rect(cornerRadius: 18))
+        .id(field)
     }
 
     private func identifier(_ field: AddHostGuideModel.Field) -> String {
@@ -467,7 +596,7 @@ struct AddHostGuideView: View {
     private var testContent: some View {
         if model.awaitsTestConfirmation {
             Text(verbatim: model.connectionTarget)
-                .font(.title3.monospaced())
+                .font(.purrdr(.inlineCode(of: .title3)))
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("guide.target")
@@ -486,7 +615,7 @@ struct AddHostGuideView: View {
                 DisclosureGroup("Details") {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(verbatim: fingerprint.description)
-                            .font(.footnote.monospaced())
+                            .font(.purrdr(.identifier))
                             .textSelection(.enabled)
                             .accessibilityIdentifier("guide.fingerprint")
                         InstructionView(
@@ -511,7 +640,7 @@ struct AddHostGuideView: View {
                 if let details = model.failureDetails {
                     DisclosureGroup("Details") {
                         Text(verbatim: details)
-                            .font(.footnote.monospaced())
+                            .font(.purrdr(.command))
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .accessibilityIdentifier("guide.details")
@@ -592,6 +721,13 @@ struct AddHostGuideView: View {
 
     @ViewBuilder
     private var bottomPanel: some View {
+        // 欄位聚焦(鍵盤升起)時收起,面板才不蓋住欄位、也不和鍵盤上的「完成」重疊(#812)。
+        if AddHostGuideModel.showsBottomPanel(editing: focus) {
+            glassPanel
+        }
+    }
+
+    private var glassPanel: some View {
         GlassEffectContainer {
             // 大字級時選項比螢幕高:放得下就照原樣,放不下改成面板內捲動。
             ViewThatFits(in: .vertical) {
@@ -611,6 +747,24 @@ struct AddHostGuideView: View {
         }
     }
 
+    private var sshOption: some View {
+        let detail: LocalizedStringKey = model.recommendedKind == .ssh ? "Recommended · works on most hosts" : "Works on most hosts"
+        return option("ssh", "SSH", detail: detail, symbol: "terminal") { model.choose(.ssh) }
+    }
+
+    private var httpsOption: some View {
+        let detail: LocalizedStringKey = model.recommendedKind == .https
+            ? "Recommended · Install the Purrdr host service for send-when-done and stuck alerts"
+            : "Install the Purrdr host service for send-when-done and stuck alerts"
+        return option("https", "HTTPS (Host Service)", detail: detail, symbol: "lock.shield") { model.choose(.https) }
+    }
+
+    private var tailscaleSSHDetail: LocalizedStringKey {
+        model.badge(for: .tailscale) == .advanced
+            ? "Advanced · needs the open-source tailscaled version on the Mac"
+            : "Recommended · no password or key, works anywhere"
+    }
+
     private var panelStack: some View {
         VStack(spacing: 10) { panelContent }
     }
@@ -619,10 +773,13 @@ struct AddHostGuideView: View {
     private var panelContent: some View {
         switch step {
         case .kind:
-            option("ssh", "SSH", detail: "Recommended · works on most hosts", symbol: "terminal") { model.choose(.ssh) }
-            option(
-                "https", "HTTPS (Host Service)", detail: "Install the Purrdr host service for send-when-done and stuck alerts",
-                symbol: "lock.shield") { model.choose(.https) }
+            if model.recommendedKind == .https {
+                httpsOption
+                sshOption
+            } else {
+                sshOption
+                httpsOption
+            }
         case .tailscale:
             primary("I’ve Got Tailscale on Both", id: "guide.next", enabled: true) { model.advance() }
         case .install:
@@ -637,10 +794,9 @@ struct AddHostGuideView: View {
                     focus = nil
                     model.advance()
                 } label: {
-                    Text("Use What I Typed").frame(maxWidth: .infinity, minHeight: 36)
+                    Text("Use What I Typed")
                 }
-                .buttonStyle(.glass)
-                .controlSize(.large)
+                .secondaryInlineButton()
                 .disabled(!model.canAdvance)
                 .accessibilityIdentifier("guide.next")
             } else {
@@ -658,7 +814,7 @@ struct AddHostGuideView: View {
                 switch method {
                 case .tailscale:
                     option(
-                        "tailscale", "Tailscale SSH", detail: "Recommended · no password or key, works anywhere",
+                        "tailscale", "Tailscale SSH", detail: tailscaleSSHDetail,
                         symbol: "sparkles") { model.choose(.tailscale) }
                 case .native:
                     option(
@@ -686,7 +842,7 @@ struct AddHostGuideView: View {
             // 進階的登入方式預設收起,點開才顯示(HIG Disclosure controls)。
             DisclosureGroup("Other Ways", isExpanded: $showOtherWays) {
                 Button("Import a Key You Already Have") { model.choose(authentication: .importedKey) }
-                    .buttonStyle(.glass)
+                    .secondaryInlineButton()
                     .accessibilityIdentifier("guide.option.importedKey")
             }
             .font(.footnote)
@@ -699,6 +855,14 @@ struct AddHostGuideView: View {
             }
         case .test:
             testPanel
+        case .hostService:
+            EmptyView()
+        case .agentIntegration:
+            if model.integrationChecked {
+                primary(
+                    model.hasPendingIntegration ? "Not Now" : "Continue", id: "guide.integration.continue", enabled: true
+                ) { model.finishAgentIntegration() }
+            }
         case .finished:
             primary("Done", id: "guide.done", enabled: true) {
                 if let host = model.savedHost { onSaved(host) }
@@ -723,7 +887,7 @@ struct AddHostGuideView: View {
                 .font(.headline)
             primary("Trust", id: "guide.trust", enabled: true) { Task { await model.trustHostKey() } }
             Button("Cancel") { back() }
-                .buttonStyle(.glass)
+                .secondaryInlineButton()
                 .accessibilityIdentifier("guide.trustCancel")
         case .tested, .connected:
             primary("Add This Host", id: "guide.save", enabled: true) {
@@ -736,7 +900,7 @@ struct AddHostGuideView: View {
         default:
             // 連線中不放停用的主要按鈕(#726):畫面中間已有進度,底部只留可以按的「取消」。
             Button("Cancel") { back() }
-                .buttonStyle(.glass)
+                .secondaryInlineButton()
                 .accessibilityIdentifier("guide.connectingCancel")
         }
     }
@@ -746,12 +910,8 @@ struct AddHostGuideView: View {
     ) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.headline)
-                .frame(maxWidth: .infinity, minHeight: 36)
         }
-        .filledProminentButtonStyle()
-        .buttonBorderShape(.capsule)
-        .controlSize(.large)
+        .primaryInlineButton()
         .disabled(!enabled)
         .accessibilityIdentifier(id)
     }
@@ -806,7 +966,7 @@ struct InstructionView: View {
                 .fixedSize(horizontal: false, vertical: true)
             if let command = instruction.command {
                 Text(verbatim: command)
-                    .font(.footnote.monospaced())
+                    .font(.purrdr(.command))
                     .textSelection(.enabled)
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -821,9 +981,7 @@ struct InstructionView: View {
                     }
                     .accessibilityIdentifier("guide.share")
                 }
-                .buttonStyle(.bordered)
-                .tint(.primary)
-                .controlSize(.small)
+                .secondaryInlineButton(size: .compact)
             }
             if let link = instruction.link {
                 HStack(spacing: 8) {
@@ -836,9 +994,7 @@ struct InstructionView: View {
                     }
                     .accessibilityIdentifier("guide.shareLink")
                 }
-                .buttonStyle(.bordered)
-                .tint(.primary)
-                .controlSize(.small)
+                .secondaryInlineButton(size: .compact)
             }
         }
     }

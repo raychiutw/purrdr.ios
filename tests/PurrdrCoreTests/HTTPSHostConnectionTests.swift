@@ -49,6 +49,19 @@ struct HTTPSHostConnectionTests {
         #expect(version == "0.9.5")
     }
 
+    @Test("斷線後關閉對話不重新撥號(SSH 會因此跳驗證或重跑配對)")
+    func closingConversationDoesNotRedial() async throws {
+        let service = try await FakeHostService.start()
+        defer { Task { await service.stop() } }
+        let connection = Self.connection(to: service)
+        _ = try await HerdrClient(connection: connection).snapshot()
+        await connection.disconnect()
+
+        await connection.closeConversation(streamID: "s1")
+
+        #expect(service.log.connections == 1, "關閉對話又撥了一次號")
+    }
+
     @Test("按鍵送到主機服務的 pane.send_keys")
     func sendKeys() async throws {
         let service = try await FakeHostService.start()
@@ -200,16 +213,13 @@ struct HTTPSHostConnectionTests {
         }
         await #expect(throws: HostServiceError.unsupported("agent.get")) { _ = try await client.agentLaunchState(target: "w1:p6") }
         await #expect(throws: HostServiceError.unsupported("integration.list")) { _ = try await client.integrations() }
-        await #expect(throws: HostServiceError.unsupported("pane.report_metadata")) {
-            try await client.reportPresence(paneID: "w1:p6", model: nil, seq: 1)
-        }
-        #expect(!service.log.messages.contains { $0.contains("wait") || $0.contains("integration") || $0.contains("report_metadata") })
+        #expect(!service.log.messages.contains { $0.contains("wait") || $0.contains("integration") })
     }
 
     @Test("唯讀裝置:寫入類操作(schema 的 x-write)被主機服務拒絕,讀取類照常(UI 測試替身的寫入清單與它一致)")
     func readOnlyDeviceRejectsExactlyTheWriteOperations() async throws {
         let service = try await FakeHostService.start(.init(
-            readOnlyTokens: ["token-ok"], hostServiceVersion: "0.15.0", paneScreens: ["w1:p6": "> hi\n"]))
+            readOnlyTokens: ["token-ok"], hostServiceVersion: FakeHostService.currentVersion, paneScreens: ["w1:p6": "> hi\n"]))
         defer { Task { await service.stop() } }
         let connection = Self.connection(to: service)
 
@@ -334,6 +344,17 @@ struct HTTPSHostConnectionTests {
         #expect(try await Self.connection(to: service).hostServiceVersion() == "0.0.9")
     }
 
+    @Test("連線回報主機 ID(welcome 的 host_id,#780);舊版主機沒有就是 nil")
+    func reportsHostServiceID() async throws {
+        let withID = try await FakeHostService.start(.init(hostID: "3f9a1c7e5b2d4a8f9c0e1b2a3d4c5e6f"))
+        defer { Task { await withID.stop() } }
+        let legacy = try await FakeHostService.start(.init())
+        defer { Task { await legacy.stop() } }
+
+        #expect(try await Self.connection(to: withID).hostServiceID() == "3f9a1c7e5b2d4a8f9c0e1b2a3d4c5e6f")
+        #expect(try await Self.connection(to: legacy).hostServiceID() == nil)
+    }
+
     @Test("主機服務版本不足：回「需要更新主機服務」的專屬錯誤，帶功能與已安裝的版本")
     func olderHostServiceRequiresUpdate() async throws {
         let service = try await FakeHostService.start(.init(hostServiceVersion: "0.3.0"))
@@ -346,7 +367,7 @@ struct HTTPSHostConnectionTests {
 
     @Test("主機服務版本達到門檻：功能可用")
     func currentHostServiceProvidesFeature() async throws {
-        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.4.0"))
+        let service = try await FakeHostService.start(.init(hostServiceVersion: FakeHostService.currentVersion))
         defer { Task { await service.stop() } }
 
         try await Self.connection(to: service).requireHostService(.fileFetch)

@@ -16,7 +16,7 @@ struct ConversationModelTests {
     static let transcriptPath = ".claude/projects/-Users-demo-Projects-garden-journal/\(sessionID).jsonl"
     static let fixture = Fixtures.transcript()
     static let fixtureLines = Fixtures.transcriptLines()
-    /// fixture 轉成的對話項目數(見 `ClaudeTranscriptParserTests.fixtureBecomesConversationItems`)。
+    /// fixture 轉成的對話項目數(見 `ConversationItemsFromFixtureTests.fixtureBecomesConversationItems`)。
     static let fixtureItemCount = 13
 
     /// 閒置／完成的 Claude Code 在輪詢時讀的含 ANSI 畫面(#123),輸入列沒有建議提示詞(真實錄製)。
@@ -45,7 +45,7 @@ struct ConversationModelTests {
         let host = RoutingHost(shell: shell)
         let clock = TestClock()
         let model = ConversationModel(
-            client: HerdrClient(channel: host), transcripts: TranscriptReader(channel: host), paneID: paneID,
+            client: HerdrClient(channel: host), transcripts: TranscriptReader(connection: ShellConversationConnection(host: host)), paneID: paneID,
             knownSessionID: knownSessionID, cache: cache, clock: clock.clock, openLines: openLines, openMaxBytes: openMaxBytes, pageLines: pageLines,
             links: links
         )
@@ -62,7 +62,7 @@ struct ConversationModelTests {
         #expect(setup.model.phase == .ready)
         #expect(setup.model.items.count == Self.fixtureItemCount)
         #expect(setup.model.title == "整理植物照片的標籤")
-        #expect(await setup.host.shellCommands.count == 1)  // 定位加讀視窗合成一個指令(#656)
+        #expect(await setup.host.shellCommands.count == 1)  // 只有定位是主機指令;讀對話走聊天通道
     }
 
     /// 行為規格 §4.7:之後只從游標讀新增的行，不重讀整個視窗。
@@ -87,9 +87,6 @@ struct ConversationModelTests {
             return
         }
         #expect(bubble.text == "幫我把 CSV 匯出整理一下 🧾")
-        let commands = await setup.host.shellCommands
-        #expect(commands.count == 2)
-        #expect(commands.last?.contains("tail -c +$(($2 + 1))") == true)
     }
 
     /// R-I02、F5.1:沒有 session id 就沒有東西可開，等待即可;絕不拿資料夾裡最新的 .jsonl 來猜。
@@ -174,6 +171,18 @@ struct ConversationModelTests {
         await setup.model.poll()
 
         #expect(setup.model.phase == .unsupported)
+        #expect(await setup.host.shellCommands.isEmpty)
+    }
+
+    /// #745:啟動失敗的 pane 在 herdr 上沒有 agent 種類,不是「不支援的 agent」。
+    @Test("沒有 agent 種類的 pane:顯示 agent 沒有啟動，不顯示不支援")
+    func paneWithoutAgentKindIsNotStarted() async throws {
+        let setup = try Self.setup()
+        await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot { $0.removeValue(forKey: "agent") })
+
+        await setup.model.poll()
+
+        #expect(setup.model.phase == .agentNotStarted)
         #expect(await setup.host.shellCommands.isEmpty)
     }
 
@@ -339,9 +348,7 @@ struct ConversationModelTests {
 
         await second.host.bridge.expect(Self.bridge, reply: Self.snapshot())
         await second.model.poll()
-        let commands = await second.host.shellCommands
-        #expect(commands.count == 1)
-        #expect(commands.first?.contains("tail -c +$(($2 + 1))") == true)
+        #expect(await second.host.shellCommands.isEmpty, "路徑來自快取,不必再定位")
         #expect(second.model.items.count == Self.fixtureItemCount)
     }
 

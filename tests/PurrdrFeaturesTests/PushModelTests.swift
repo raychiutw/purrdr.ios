@@ -3,13 +3,15 @@ import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrFeatures
+import PurrdrNotificationContent
 import PurrdrTestSupport
+import Synchronization
 import Testing
 
-/// 推播開關(行為規格 F14、ADR-0004):權限只在打開時請求、要有 Purrdr Plus、經 SSH 安裝外掛並建立推播配對，
+/// 推播開關(行為規格 F14、ADR-0004):權限只在打開時請求、要有 Purrdr Plus、經主機服務安裝外掛並建立推播配對,
 /// 關閉時移除這支裝置的配對並撤銷，最後一支裝置關閉才移除外掛(#264)。
 ///
-/// Seam:主機是 `LocalShellHost`(暫存家目錄、真的 `/bin/sh`,herdr 換成 `FakeHerdrPluginCLI`);
+/// Seam:主機是 `FakePushPluginHost`(扮演主機服務的 `push.*`,規則與主機服務相同;#783 起 SSH 主機也經主機服務);
 /// 後台是 `HTTPStub`(回應依 raychiutw/purrdr.server 的 README.md 契約手寫);通知權限與 APNs token 是 `FakePushPlatform`。
 @MainActor
 @Suite("推播開關")
@@ -18,7 +20,7 @@ struct PushModelTests {
     static let token = Data([0xA1, 0xB2, 0xC3, 0xD4] + Array(repeating: 0x5E, count: 28))
     static let tokenHex = "a1b2c3d4" + String(repeating: "5e", count: 28)
 
-    let host: LocalShellHost
+    let host = FakePushPluginHost(user: "demo")
     let backend = HTTPStub()
     let tokens = InMemoryTokenStore()
     let platform = FakePushPlatform()
@@ -27,8 +29,6 @@ struct PushModelTests {
     static let deviceID = PushDeviceID(rawValue: "0123456789abcdef")!
 
     init() throws {
-        host = try LocalShellHost.temporary()
-        try FakeHerdrPluginCLI.install(on: host)
         try tokens.setRefreshToken("refresh-1")
         backend.on("POST", "/v1/sessions/refresh", .json(200, Replies.session(refreshToken: "refresh-2", member: SubscriptionReplies.member)))
         platform.token = Self.token
@@ -49,16 +49,21 @@ struct PushModelTests {
         _ service: PushService, hostID: String? = "studio", muted: Set<String> = [], testSender: (any PushTestNotificationSending)? = nil
     ) -> PushModel {
         PushModel(
-            service: service, hostID: hostID, installer: service.sshInstaller(channel: host, herdr: HerdrInstallation()),
+            service: service, hostID: hostID, installer: service.installer { [host] in host.installer(deviceID: $0) },
             testSender: testSender, muted: { muted })
     }
 
-    var pairingURL: URL { host.url(".purrdr/push-0123456789abcdef/pairing") }
-
     func pairingOnHost() throws -> PushPairingFile? {
-        guard FileManager.default.fileExists(atPath: pairingURL.path) else { return nil }
-        return PushPairingFile(contents: try Data(contentsOf: pairingURL))
+        host.pairing(deviceID: Self.deviceID)
     }
+
+    /// 主機上的推播狀態(外掛裝了沒、這支裝置的配對),「主機回到原樣」用。
+    func hostState() -> String {
+        "\(host.pluginInstalled) \(host.pairing(deviceID: Self.deviceID).map { $0.key.hash } ?? "-")"
+    }
+
+    /// 寫入主機的操作(查狀態以外的)。
+    var hostWrites: [String] { host.calls.filter { !$0.hasPrefix("status") } }
 
     /// 打開開關直到確認畫面，再確認。
     func turnOn(_ model: PushModel) async {
@@ -76,7 +81,7 @@ struct PushModelTests {
         await model.requestOn()
 
         #expect(platform.authorizationRequests == 1)
-        #expect(model.state == .confirming(user: NSUserName()))
+        #expect(model.state == .confirming(user: "demo"))
         #expect(try pairingOnHost() == nil)
 
         await model.confirm()
@@ -85,7 +90,7 @@ struct PushModelTests {
         #expect(model.problem == nil)
         let file = try #require(try pairingOnHost())
         #expect(file.endpoint == Self.endpoint)
-        #expect(FakeHerdrPluginCLI.isPluginInstalled(on: host))
+        #expect(host.pluginInstalled)
         #expect(store.keyHash(forHost: "studio") == file.key.hash)
     }
 
@@ -124,7 +129,7 @@ struct PushModelTests {
         await model.requestOn()
 
         #expect(platform.authorizationRequests == 0)
-        #expect(model.state == .confirming(user: NSUserName()))
+        #expect(model.state == .confirming(user: "demo"))
     }
 
     @Test("Demo 主機不能推播：說明，不請求權限")
@@ -146,7 +151,7 @@ struct PushModelTests {
         await model.requestOn()
 
         #expect(model.problem == nil)
-        #expect(model.state == .confirming(user: NSUserName()))
+        #expect(model.state == .confirming(user: "demo"))
         #expect(platform.authorizationRequests == 1)
     }
 
@@ -159,7 +164,7 @@ struct PushModelTests {
         #expect(model.state == .off)
         #expect(model.problem == .needsSignIn)
         #expect(platform.authorizationRequests == 0)
-        #expect(try FakeHerdrPluginCLI.calls(on: host).isEmpty)
+        #expect(host.calls.isEmpty)
     }
 
     @Test("權限被拒：說明並提供打開 iOS 設定，不碰主機")
@@ -171,7 +176,7 @@ struct PushModelTests {
 
         #expect(model.state == .off)
         #expect(model.problem == .permissionDenied)
-        #expect(try FakeHerdrPluginCLI.calls(on: host).isEmpty)
+        #expect(host.calls.isEmpty)
         model.openSystemSettings()
         #expect(platform.openedSettings == 1)
     }
@@ -192,7 +197,7 @@ struct PushModelTests {
     func backendDailyLimit() async throws {
         backend.on("POST", "/v1/members/me/push-pairings",
             .json(429, #"{"error":{"code":"daily_limit_reached","message":"Daily limit reached."}}"#))
-        let before = try FakeHerdrPluginCLI.snapshot(of: host)
+        let before = hostState()
         let model = model(service())
 
         await turnOn(model)
@@ -200,15 +205,15 @@ struct PushModelTests {
         #expect(model.state == .off)
         guard case .failed(let detail)? = model.problem else { Issue.record("沒有說明"); return }
         #expect(detail.text.contains("today"), "說明今天的次數用完")
-        #expect(try FakeHerdrPluginCLI.snapshot(of: host) == before)
+        #expect(hostState() == before)
         #expect(store.keyHash(forHost: "studio") == nil)
     }
 
     @Test("主機上安裝外掛失敗：撤銷剛註冊的配對，主機回到原樣並說明")
     func hostFailureRevokesPairing() async throws {
         backend.on("POST", "/v1/members/me/push-pairings", .json(201, #"{"registered":true}"#))
-        try host.write(Data(), to: "fake/install-fails")
-        let before = try FakeHerdrPluginCLI.snapshot(of: host)
+        host.setInstallFailure("git clone failed")
+        let before = hostState()
         let model = model(service())
 
         await turnOn(model)
@@ -218,7 +223,7 @@ struct PushModelTests {
         #expect(message.text.contains("git clone failed"))
         let hash = try #require(backend.requests(to: "/v1/members/me/push-pairings").first?.json?["keyHash"] as? String)
         #expect(backend.requests.contains { $0.method == "DELETE" && $0.path == "/v1/members/me/push-pairings/\(hash)" })
-        #expect(try FakeHerdrPluginCLI.snapshot(of: host) == before)
+        #expect(hostState() == before)
         #expect(store.keyHash(forHost: "studio") == nil)
     }
 
@@ -227,7 +232,7 @@ struct PushModelTests {
     @Test("關閉：移除主機上的外掛與配對(與打開前完全相同)並撤銷後台的配對")
     func turningOffRemovesEverything() async throws {
         backend.on("POST", "/v1/members/me/push-pairings", .json(201, #"{"registered":true}"#))
-        let before = try FakeHerdrPluginCLI.snapshot(of: host)
+        let before = hostState()
         let service = service()
         let model = model(service)
         await turnOn(model)
@@ -237,8 +242,8 @@ struct PushModelTests {
         await model.turnOff()
 
         #expect(model.state == .off)
-        #expect(try FakeHerdrPluginCLI.snapshot(of: host) == before)
-        #expect(!FakeHerdrPluginCLI.isPluginInstalled(on: host))
+        #expect(hostState() == before)
+        #expect(!host.pluginInstalled)
         #expect(backend.requests(to: "/v1/members/me/push-pairings/\(hash)").count == 1)
         #expect(store.keyHash(forHost: "studio") == nil)
     }
@@ -250,17 +255,17 @@ struct PushModelTests {
         await turnOn(model(service))
         let hash = try #require(store.keyHash(forHost: "studio"))
         backend.on("DELETE", "/v1/members/me/push-pairings/\(hash)", .empty(204))
-        let channel = DisconnectCountingChannel(host)
+        let closed = Mutex(0)
 
-        service.forget(hostID: "studio", installer: service.sshInstaller(channel: channel, herdr: HerdrInstallation())) {
-            await channel.disconnect()
+        service.forget(hostID: "studio", installer: service.installer { [host] in host.installer(deviceID: $0) }) {
+            closed.withLock { $0 += 1 }
         }
 
-        for _ in 0..<200 where await channel.disconnects == 0 {
+        for _ in 0..<200 where closed.withLock({ $0 }) == 0 {
             try await Task.sleep(for: .milliseconds(10))
         }
-        #expect(await channel.disconnects == 1, "刪配對另開的連線沒有關閉")
-        #expect(!FakeHerdrPluginCLI.isPluginInstalled(on: host))
+        #expect(closed.withLock { $0 } == 1, "刪配對另開的連線沒有關閉")
+        #expect(!host.pluginInstalled)
     }
 
     // MARK: - 推播外掛安裝介面(假實作)
@@ -548,8 +553,8 @@ struct PushModelTests {
 
         await model.syncMuted(["session-9"])
 
-        #expect(try FakeHerdrPluginCLI.calls(on: host).isEmpty)
-        #expect(!FileManager.default.fileExists(atPath: host.url(".purrdr").path))
+        #expect(host.calls.isEmpty)
+        #expect(try pairingOnHost() == nil)
     }
 
     @Test("改靜音失敗：維持開啟，在這台主機列說明;下次成功就清掉")
@@ -720,6 +725,33 @@ struct PushModelTests {
         #expect(!message.text.isEmpty)
     }
 
+    @Test("測試通知：失敗時底層原因記進診斷事件，畫面訊息不變(#815)")
+    func testNotificationFailureIsRecordedInDiagnostics() async throws {
+        platform.status = .authorized
+        backend.on("POST", "/v1/members/me/push-pairings", .json(201, #"{"registered":true}"#))
+        let service = service()
+        service.testNotifications = TestSender(failure: HostCommandError.deadlineExceeded, sent: Recorder())
+        let model = model(service)
+        let recordedEvents = Mutex<[DiagnosticEvent]>([])
+        let events = DiagnosticEvents(sink: nil, isEnabled: { false }, console: { event in recordedEvents.withLock { $0.append(event) } })
+        model.diagnosticEvents = events
+        await turnOn(model)
+
+        await model.sendTestNotification()
+        await events.flush()
+
+        guard case .pushTest(let reason, _, _)? = recordedEvents.withLock({ $0.first }) else {
+            Issue.record("預期記下 pushTest 事件")
+            return
+        }
+        #expect(reason == "deadline_exceeded")
+        guard case .failed(let message) = model.testNotification else {
+            Issue.record("預期失敗,實際 \(model.testNotification)")
+            return
+        }
+        #expect(message.text == PushModel.describeTestFailure(HostCommandError.deadlineExceeded))
+    }
+
     struct InternalDetail: Error, LocalizedError {
         var errorDescription: String? { "SQLITE_CONSTRAINT: foreign key mismatch at 0x7fff" }
     }
@@ -755,7 +787,7 @@ struct PushModelTests {
         platform.status = .authorized
         backend.on("POST", "/v1/members/me/push-pairings", .json(201, #"{"registered":true}"#), .json(201, #"{"registered":true}"#))
 
-        await service().refreshRegistrations()
+        await service().reconcile()
 
         let hashes = backend.requests(to: "/v1/members/me/push-pairings").compactMap { $0.json?["keyHash"] as? String }
         #expect(Set(hashes) == [Self.studioHash, Self.linuxHash])
@@ -769,7 +801,7 @@ struct PushModelTests {
         store.setRegisteredToken(Self.tokenHex, forKeyHash: Self.studioHash)
         platform.status = .authorized
 
-        await service().refreshRegistrations()
+        await service().reconcile()
 
         #expect(backend.requests(to: "/v1/members/me/push-pairings").isEmpty)
         #expect(platform.authorizationRequests == 0)
@@ -784,7 +816,7 @@ struct PushModelTests {
             "POST", "/v1/members/me/push-pairings",
             .json(201, #"{"registered":true}"#), .json(500, #"{"error":{"code":"internal","message":"x"}}"#))
 
-        await service().refreshRegistrations()
+        await service().reconcile()
 
         let firstHash = try #require(backend.requests(to: "/v1/members/me/push-pairings").first?.json?["keyHash"] as? String)
         #expect(store.registeredTokens == [firstHash: Self.tokenHex])
@@ -836,7 +868,7 @@ struct PushModelTests {
 
     @Test("沒有任何配對時啟動不取 token、不請求權限")
     func noPairingsAtLaunch() async {
-        await service().refreshRegistrations()
+        await service().reconcile()
 
         #expect(platform.tokenRequests == 0)
         #expect(platform.authorizationRequests == 0)
@@ -918,7 +950,7 @@ struct PushModelTests {
         backend.on("POST", "/v1/members/me/push-pairings", .json(201, #"{"registered":true}"#))
 
         let model = model(service(), installer: FakePushPluginHost().installer(deviceID: Self.deviceID))
-        await service().refreshRegistrations()
+        await service().reconcile()
 
         #expect(model.kinds == [.blocked])
         let request = try #require(backend.requests(to: "/v1/members/me/push-pairings").first)
@@ -933,7 +965,7 @@ struct PushModelTests {
         platform.status = .authorized
         backend.on("POST", "/v1/members/me/push-pairings", .json(201, #"{"registered":true}"#))
 
-        await service().refreshRegistrations()
+        await service().reconcile()
 
         let request = try #require(backend.requests(to: "/v1/members/me/push-pairings").first)
         #expect(request.json?["kinds"] as? [String] == ["blocked", "done"])
@@ -999,6 +1031,21 @@ struct PushRouteTests {
 
         #expect(model.selection == .demo)
         #expect(destination == .chat(ChatRoute(host: .host(HostsModelTests.studio.id), paneID: "w2:p1")))
+    }
+
+    @Test("即時動態點開(#763):沒有推播配對的主機用 local: 識別,仍開到該 Agent 的聊天")
+    func opensActivityRowOfUnpairedHost() {
+        let store = MemoryHostStore()
+        store.hosts = [HostsModelTests.studio]
+        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(FakeHost(), FakeHost()).make)
+        model.load()
+        let local = LiveActivityRules.localPairing(hostID: HostsModelTests.studio.id.uuidString)
+
+        let destination = model.open(PushRoute(keyHash: local, paneID: "w1:p1"), pairings: InMemoryPushPairingStore())
+
+        #expect(destination == .chat(ChatRoute(host: .host(HostsModelTests.studio.id), paneID: "w1:p1")))
+        let unknown = LiveActivityRules.localPairing(hostID: "nope")
+        #expect(model.open(PushRoute(keyHash: unknown, paneID: "w1:p1"), pairings: InMemoryPushPairingStore()) == nil)
     }
 
     @Test("同一則通知(request id)只處理一次(冷啟動會收到兩次)")
@@ -1215,17 +1262,4 @@ struct FakePushPlatformError: LocalizedError {
     var errorDescription: String? { message }
 }
 
-/// 轉給真正的通道，記下 `disconnect()` 的次數。
-actor DisconnectCountingChannel: HostChannel {
-    private let base: any HostChannel
-    private(set) var disconnects = 0
-
-    init(_ base: any HostChannel) {
-        self.base = base
-    }
-
-    func execute(_ command: String) async throws -> any ExecSession { try await base.execute(command) }
-    func openPTY(_ request: PTYRequest) async throws -> any PTYSession { try await base.openPTY(request) }
-    func disconnect() async { disconnects += 1 }
-}
 #endif

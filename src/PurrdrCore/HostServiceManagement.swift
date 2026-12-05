@@ -10,6 +10,12 @@ public protocol HostServiceManaging: Sendable {
     func setHostServiceAutoUpdate(_ enabled: Bool) async throws -> Bool
     /// 丟掉目前的連線、重新撥號握手，回傳 `welcome` 的主機服務版本(立即更新後確認結果用)。
     func reconnectForHostServiceVersion() async throws -> String?
+    /// 握手 `welcome` 回報的能力(`features`);沒有主機服務握手的連線或沒回報時是 `nil`。
+    func hostServiceFeatures() async throws -> [String]?
+}
+
+extension HostServiceManaging {
+    public func hostServiceFeatures() async throws -> [String]? { nil }
 }
 
 /// 主機服務的更新狀態(`host_service.status.result`)。

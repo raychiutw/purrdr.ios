@@ -70,14 +70,18 @@ public struct ComposerHeight: Sendable, Equatable {
 public struct ComposerTextMetrics: Sendable, Equatable {
     /// 內容全部攤開的高度(含上下內距)。
     public var contentHeight: Double
+    /// 行距(每多一行增加的高度)。
     public var lineHeight: Double
+    /// 第一行比行距多出的高度(AX5 的 body leading 是負值)。
+    public var firstLineExtra: Double
     /// 上下內距合計。
     public var verticalInsets: Double
 
-    public init(contentHeight: Double, lineHeight: Double, verticalInsets: Double) {
+    public init(contentHeight: Double, lineHeight: Double, verticalInsets: Double, firstLineExtra: Double = 0) {
         self.contentHeight = contentHeight
         self.lineHeight = lineHeight
         self.verticalInsets = verticalInsets
+        self.firstLineExtra = firstLineExtra
     }
 }
 
@@ -95,13 +99,15 @@ public enum ComposerSizing {
     /// `isEmpty` 是輸入框沒有文字(含組字中的文字);`availableHeight` 是鍵盤上方可用高度，不知道時只看行數。
     public static func height(_ metrics: ComposerTextMetrics, isEmpty: Bool, availableHeight: Double?) -> ComposerHeight {
         let contentHeight = metrics.contentHeight
-        var limit = (metrics.lineHeight * maxLines + metrics.verticalInsets).rounded(.up)
+        let padding = metrics.firstLineExtra + metrics.verticalInsets
+        var limit = (metrics.lineHeight * maxLines + padding).rounded(.up)
         if let availableHeight {
             // 取整點:0.4 不是精確的二進位小數，乘出來可能多一點點。
             limit = min(limit, (availableHeight * availableFraction).rounded())
         }
         limit = max(limit, minHeight)
-        let defaultHeight = (metrics.lineHeight * (isEmpty ? emptyLines : defaultLines) + metrics.verticalInsets).rounded(.up)
+        // 取最近整點:行距帶小數(22.01 + 22),無條件進位會讓空白一行從 44 變 45;實際內容高另由 `contentHeight` 撐開。
+        let defaultHeight = (metrics.lineHeight * (isEmpty ? emptyLines : defaultLines) + padding).rounded()
         let floor = min(max(minHeight, defaultHeight), limit)
         return ComposerHeight(height: max(floor, min(contentHeight, limit)), scrolls: contentHeight > limit)
     }
@@ -150,12 +156,9 @@ public enum ComposerForm: Sendable, Equatable {
 /// 輸入框提示文字的種類(#382):有待回答的「需要你」卡片時提示可以直接告訴 Agent 怎麼做。
 public enum ComposerPlaceholderKind: Sendable, Equatable {
     case message
-    /// 自訂回答(#120)。
-    case typedAnswer
     case tellAgent
 
-    public static func choose(hasTypedAnswer: Bool, hasPendingPrompt: Bool) -> ComposerPlaceholderKind {
-        if hasTypedAnswer { return .typedAnswer }
+    public static func choose(hasPendingPrompt: Bool) -> ComposerPlaceholderKind {
         return hasPendingPrompt ? .tellAgent : .message
     }
 }

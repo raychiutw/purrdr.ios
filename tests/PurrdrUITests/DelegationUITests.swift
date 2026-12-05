@@ -24,8 +24,8 @@ final class DelegationUITests: XCTestCase {
     /// notes(`w3:p1`)長按停止鈕開出選單,「Force Quit…」要先在確認對話框確認才送 Ctrl-C;確認後停下,返回列表。
     /// 接著打開 workflow 卡看到摘要與各 phase,每個 phase 列出其中的 agent,可再打開 agent 的對話(#37 故事 37,G25)。
     /// 返回後 subagent 卡片:顯示標題、類型 · 模型、時長 · tokens · 工具數;點本體展開結果;箭頭開唯讀的 subagent 畫面。
-    /// 最後(會改狀態,放最後)weather-app 卡在 Bash 權限(行為規格 F8、§5;HIG 20.7):卡片顯示問題、細節與選項(同尺寸、≥44pt);
-    /// 點「Yes」後清楚顯示選了什麼。
+    /// 最後(會改狀態,放最後)weather-app 卡在 Bash 權限,在手機核准(#762;HIG 20.7):核准卡顯示工具與指令、動作同尺寸且 ≥44pt;
+    /// 點「允許一次」後顯示已回答。
     @MainActor
     func testForceQuitConfirmationThenWorkflowScreenThenSubagentCardThenAnsweringBashPermission() {
         let app = XCUIApplication.launchUITesting()
@@ -94,34 +94,26 @@ final class DelegationUITests: XCTestCase {
                       "subagent 畫面沒有顯示它的對話紀錄")
         // subagent 畫面 → 聊天。
         app.buttons["BackButton"].firstMatch.tap()
-        XCTAssertTrue(app.element("prompt.card").waitUntilExists(timeout: 10), "返回後沒有回到聊天")
+        // Claude Code 的權限請求經 hook 送到手機(#762、#807):核准卡取代讀畫面的提示卡。
+        let card = app.element("approval.card")
+        XCTAssertTrue(card.waitUntilExists(timeout: 10), "返回後沒有回到聊天的核准卡")
+        XCTAssertFalse(app.element("prompt.card").exists, "有核准卡時不該再出現讀畫面的提示卡")
+        XCTAssertTrue(card.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Allow “Bash”?")).firstMatch.exists, "沒有問要不要允許哪個工具")
+        XCTAssertTrue(card.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "swift test --filter ForecastTests")).firstMatch.exists, "沒有要執行的指令")
 
-        let card = app.element("prompt.card")
-        XCTAssertTrue(card.waitUntilExists(timeout: 10), "沒有提示卡")
-        XCTAssertTrue(app.staticTexts["Do you want to proceed?"].exists, "沒有問題文字")
-        XCTAssertTrue(app.staticTexts["Bash command"].exists, "沒有權限細節的標題")
+        // 核准卡是對話列表的一列:從 subagent 畫面返回後列表不在底部,先捲到動作整個看得到。
+        let allow = app.element("approval.allowOnce")
+        let deny = app.element("approval.deny")
+        XCTAssertTrue(app.revealInConversation(deny), "捲不到「拒絕」")
+        XCTAssertTrue(app.revealInConversation(allow), "捲不到「允許一次」")
+        XCTAssertGreaterThanOrEqual(allow.frame.height, 44, "動作觸控目標不足 44pt")
+        XCTAssertEqual(allow.frame.width, deny.frame.width, accuracy: 1, "同一組動作應同尺寸")
 
-        // 問題卡是對話列表的一列(#680):從 subagent 畫面返回後列表不在底部,先捲到選項整個看得到。
-        let yes = app.element("prompt.option.1")
-        let no = app.element("prompt.option.3")
-        XCTAssertTrue(app.revealInConversation(no), "捲不到最後一個選項")
-        XCTAssertTrue(app.revealInConversation(yes), "捲不到第一個選項")
-        XCTAssertGreaterThanOrEqual(yes.frame.height, 44, "選項觸控目標不足 44pt")
-        XCTAssertEqual(yes.frame.width, no.frame.width, accuracy: 1, "同一組選項應同尺寸")
-        // #271(原型 purrdr-screens 定案版):選項不編號。
-        XCTAssertEqual(yes.label, "Yes", "選項不該帶編號:\(yes.label)")
-        // 選項是同寬的圓角長方形選項卡,長文字多行完整顯示(#93)。
-        let long = app.element("prompt.option.2")
-        XCTAssertTrue(long.exists)
-        XCTAssertEqual(yes.frame.width, long.frame.width, accuracy: 1, "同一組選項應同寬")
-        XCTAssertGreaterThan(long.frame.height, yes.frame.height + 10, "長選項應多行顯示，不截斷")
-        XCTAssertTrue(long.label.contains("/Users/demo/weather-app"), "長選項的朗讀內容應完整:\(long.label)")
+        allow.tap()
 
-        yes.tap()
-
-        let answered = app.element("prompt.answered")
-        XCTAssertTrue(answered.waitUntilExists(timeout: 10), "沒有顯示已回答")
-        XCTAssertTrue(answered.label.contains("You chose: Yes"), "沒有寫出選了什麼:\(answered.label)")
-        XCTAssertTrue(card.waitUntilGone(timeout: 10), "回答後提示卡應消失")
+        let resolution = app.element("approval.resolution")
+        XCTAssertTrue(resolution.waitUntilExists(timeout: 10), "沒有顯示已回答")
+        XCTAssertEqual(resolution.label, "Answered.", "核准後的說明不對:\(resolution.label)")
+        XCTAssertTrue(allow.waitUntilGone(timeout: 10), "回答後動作應消失")
     }
 }

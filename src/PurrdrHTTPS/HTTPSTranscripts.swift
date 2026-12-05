@@ -76,7 +76,8 @@ extension HTTPSHostConnection {
         case .absent: throw TranscriptReadError.absent
         case .unreadable: throw TranscriptReadError.unreadable
         case .replaced: throw TranscriptReadError.replaced(size: follow.size)
-        case .shrank, .tooFarBehind: return output
+        // 未知的結束原因:與落後太多同樣丟掉追蹤，由上層改讀視窗。
+        case .shrank, .tooFarBehind, .unrecognized: return output
         }
     }
 

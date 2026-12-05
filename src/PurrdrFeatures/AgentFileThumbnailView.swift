@@ -55,7 +55,7 @@ struct AgentFileThumbnailView: View {
                             .foregroundStyle(.secondary)
                     } else {
                         Text(verbatim: badge)
-                            .font(.system(size: 11, weight: .bold))
+                            .font(.purrdr(.fileBadge))
                             .foregroundStyle(.secondaryText)
                             .minimumScaleFactor(0.7)
                             .lineLimit(1)

@@ -43,7 +43,7 @@ public struct WorkflowPhase: Sendable, Equatable, Hashable, Identifiable {
     }
 }
 
-/// Workflow 的進度(行為規格 §4.6):結束時寫的 run 檔，或執行中持續附加的 journal。
+/// Workflow 的進度(行為規格 §4.6):由主機服務解析 run 檔或 journal 後交給 app。
 public struct WorkflowRun: Sendable, Equatable, Hashable {
     public var name: String?
     public var summary: String?
@@ -69,92 +69,33 @@ public struct WorkflowRun: Sendable, Equatable, Hashable {
     public var agents: [WorkflowAgent] { phases.flatMap(\.agents) }
     public var completedAgents: Int { agents.count { $0.state == .completed } }
 
-    /// run 檔(寬鬆解析)。寫一半、解析不出 JSON 物件時回傳 `nil`:呼叫端保留上次結果。
-    /// 狀態 running／pending／queued／started／沒有都算執行中。
-    public static func parse(runFile data: Data) -> WorkflowRun? {
-        guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else { return nil }
-        let status = (object["status"] as? String)?.lowercased()
-        var phases: [WorkflowPhase] = (object["phases"] as? [[String: Any]] ?? []).enumerated().map { index, phase in
-            WorkflowPhase(title: phase["title"] as? String ?? "Phase \(index + 1)", detail: phase["detail"] as? String)
-        }
-        var phaseByIndex: [Int: Int] = [:]
-        for index in phases.indices { phaseByIndex[index] = index }
-        for entry in object["workflowProgress"] as? [[String: Any]] ?? [] {
-            switch entry["type"] as? String {
-            case "workflow_phase":
-                guard let index = int(entry["index"]), phaseByIndex[index] == nil else { continue }
-                phases.append(WorkflowPhase(title: entry["title"] as? String ?? "Phase \(index + 1)"))
-                phaseByIndex[index] = phases.count - 1
-            case "workflow_agent":
-                let phaseIndex = int(entry["phaseIndex"]) ?? 0
-                if phaseByIndex[phaseIndex] == nil {
-                    phases.append(WorkflowPhase(title: entry["phaseTitle"] as? String ?? "Phase \(phaseIndex + 1)"))
-                    phaseByIndex[phaseIndex] = phases.count - 1
-                }
-                let activity = [entry["lastToolName"] as? String, entry["lastToolSummary"] as? String].compactMap { $0 }.joined(separator: " ")
-                let agent = WorkflowAgent(
-                    agentID: entry["agentId"] as? String, label: entry["label"] as? String ?? "Agent", model: entry["model"] as? String,
-                    state: agentState(entry["state"] as? String), durationMs: int(entry["durationMs"]), tokens: int(entry["tokens"]),
-                    toolCalls: int(entry["toolCalls"]), activity: activity.isEmpty ? nil : activity,
-                    resultPreview: entry["resultPreview"] as? String, error: entry["error"] as? String
-                )
-                phases[phaseByIndex[phaseIndex] ?? 0].agents.append(agent)
-            default:
-                continue
-            }
-        }
-        return WorkflowRun(
-            name: object["workflowName"] as? String, summary: object["summary"] as? String,
-            isRunning: status == nil || ["running", "pending", "queued", "started"].contains(status ?? ""),
-            phases: phases, logs: object["logs"] as? [String] ?? [], durationMs: int(object["durationMs"]),
-            agentCount: int(object["agentCount"]), totalTokens: int(object["totalTokens"])
-        )
+    /// 主機服務(`transcript.workflow_run`)解析好的 run。
+    public init(_ host: HostServiceProtocol.WorkflowRun) {
+        self.init(
+            name: host.name, summary: host.summary, isRunning: host.isRunning,
+            phases: host.phases.map { phase in
+                WorkflowPhase(title: phase.title, detail: phase.detail, agents: phase.agents.map { WorkflowAgent($0) })
+            },
+            logs: host.logs, durationMs: host.durationMs, agentCount: host.agentCount, totalTokens: host.totalTokens)
     }
+}
 
-    /// journal(執行中持續附加):phase 依首次出現順序分組;有 result 即完成(有 error 失敗),其他執行中。
-    /// 看不懂的行(撕裂的最後一行)略過。
-    public static func parse(journal lines: [String]) -> WorkflowRun {
-        var phases: [WorkflowPhase] = []
-        var location: [String: (phase: Int, agent: Int)] = [:]
-        for line in lines {
-            guard let object = ClaudeTranscriptParser.jsonObject(line), let agentID = object["agentId"] as? String else { continue }
-            switch object["type"] as? String {
-            case "started":
-                guard location[agentID] == nil else { continue }
-                let title = object["phase"] as? String ?? "Agents"
-                let phase = phases.firstIndex { $0.title == title } ?? {
-                    phases.append(WorkflowPhase(title: title))
-                    return phases.count - 1
-                }()
-                phases[phase].agents.append(WorkflowAgent(agentID: agentID, label: object["label"] as? String ?? "Agent", state: .running))
-                location[agentID] = (phase, phases[phase].agents.count - 1)
-            case "result":
-                guard let (phase, agent) = location[agentID] else { continue }
-                if let error = object["error"] as? String, !error.isEmpty {
-                    phases[phase].agents[agent].state = .failed
-                    phases[phase].agents[agent].error = error
-                } else {
-                    phases[phase].agents[agent].state = .completed
-                    phases[phase].agents[agent].resultPreview = object["result"] as? String
-                }
-            default:
-                continue
-            }
-        }
-        return WorkflowRun(isRunning: true, phases: phases)
+extension WorkflowAgent {
+    /// 主機服務解析好的 agent;不認得的狀態當作執行中。
+    public init(_ host: HostServiceProtocol.WorkflowAgent) {
+        self.init(
+            agentID: host.agentId, label: host.label, model: host.model, state: DelegationStatus(host.state), durationMs: host.durationMs,
+            tokens: host.tokens, toolCalls: host.toolCalls, activity: host.activity, resultPreview: host.resultPreview, error: host.error)
     }
+}
 
-    /// state done／completed／cached 完成，error／failed／killed 失敗，其他執行中。
-    static func agentState(_ state: String?) -> DelegationStatus {
-        switch state?.lowercased() {
-        case "done", "completed", "cached": .completed
-        case "error", "failed", "killed": .failed
-        default: .running
+extension DelegationStatus {
+    init(_ host: HostServiceProtocol.WorkflowAgentState) {
+        switch host {
+        case .completed: self = .completed
+        case .failed: self = .failed
+        case .running, .unrecognized: self = .running
         }
-    }
-
-    static func int(_ value: Any?) -> Int? {
-        (value as? NSNumber)?.intValue
     }
 }
 
@@ -162,8 +103,25 @@ public struct WorkflowRun: Sendable, Equatable, Hashable {
 public enum WorkflowRead: Sendable, Equatable {
     /// checksum 與上次相同：沒有傳內容。
     case unchanged
-    case run(checksum: String, data: Data)
-    case journal(checksum: String, lines: [String])
+    /// 主機解析好的進度。
+    case run(checksum: String, run: WorkflowRun)
+    /// 認不得(主機不猜)或沒有主機可解析(SSH 直連):原文，畫面顯示可展開的文字。
+    case unrecognized(checksum: String, content: String)
+
+    /// 主機的 `transcript.workflow_run.result`;checksum 與已知的相同視為沒變。
+    ///
+    /// - Throws: `.changed`(checksum 變了卻沒有 run 也沒有 content)。
+    public init(_ result: HostServiceProtocol.TranscriptWorkflowRunResult, knownChecksum: String?) throws {
+        if result.checksum == knownChecksum {
+            self = .unchanged
+        } else if let run = result.run {
+            self = .run(checksum: result.checksum, run: WorkflowRun(run))
+        } else if let content = result.content {
+            self = .unrecognized(checksum: result.checksum, content: content)
+        } else {
+            throw TranscriptReadError.changed
+        }
+    }
 }
 
 extension TranscriptReader {
@@ -179,18 +137,3 @@ extension TranscriptReader {
     }
 
 }
-
-extension TranscriptWireReader {
-    /// `readWorkflow` 的腳本輸出實作。
-    package func workflow(sessionFolder: String, runID: String, knownChecksum: String?) async throws -> WorkflowRead {
-        let output = try await run(.readWorkflow(sessionFolder: sessionFolder, runID: runID, knownChecksum: knownChecksum ?? ""))
-        guard let newline = output.stdout.firstIndex(of: 0x0A) else { throw TranscriptReadError.changed }
-        let checksum = String(decoding: output.stdout[..<newline], as: UTF8.self)
-        if checksum == knownChecksum { return .unchanged }
-        let content = output.stdout[output.stdout.index(after: newline)...]
-        if checksum.hasPrefix("run ") { return .run(checksum: checksum, data: Data(content)) }
-        guard checksum.hasPrefix("journal ") else { throw TranscriptReadError.changed }
-        return .journal(checksum: checksum, lines: String(decoding: content, as: UTF8.self).split(separator: "\n").map(String.init))
-    }
-}
-

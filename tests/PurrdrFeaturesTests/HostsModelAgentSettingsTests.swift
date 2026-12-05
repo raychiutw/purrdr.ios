@@ -23,11 +23,22 @@ struct HostsModelAgentSettingsTests {
             operatingSystem: .macOS, enabledAgents: enabled)
     }
 
+    /// 主機服務(經 SSH 橋接)回報主機上裝了哪些 Agent(`agents.installed`,#783)。
+    static func service(installed: Set<String> = [], all: [String] = ["claude", "codex", "grok", "agy", "pi", "omp"]) -> InMemoryHostService {
+        InMemoryHostService { message in
+            guard case .agentsInstalled(let request) = message else { return [] }
+            return [.agentsInstalledResult(.init(requestId: request.requestId, agents: all.map { .init(agent: $0, installed: installed.contains($0)) }))]
+        }
+    }
+
     static func model(
-        _ host: HostConfiguration, channel: FakeHost = FakeHost(), store: MemoryHostStore = MemoryHostStore()
+        _ host: HostConfiguration, service: InMemoryHostService = InMemoryHostService.unreachable(),
+        store: MemoryHostStore = MemoryHostStore()
     ) -> (HostsModel, MemoryHostStore) {
         store.hosts = [host]
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(channel).make)
+        let access = HostServiceAccess(makeBridgeConnection: { _, _ in service.connection() })
+        let model = HostsModel(store: store, demoChannel: FakeHost(), hostService: access, makeChannel: ChannelFactory(FakeHost()).make)
+        model.migratesAgentSettingsOnLoad = false  // 測試自己呼叫 initializeAgentSettings,不讓載入時的背景補初始化搶先寫入
         model.load()
         return (model, store)
     }
@@ -56,99 +67,66 @@ struct HostsModelAgentSettingsTests {
 
     @Test("新增主機:偵測到的 Agent 預先打開,沒偵測到的關閉")
     func newHostPreselectsDetected() async {
-        let channel = FakeHost()
-        await channel.serveHomeFiles(directories: [".claude", ".gemini", ".gemini/antigravity-cli"])
         let host = Self.host()
-        let (model, store) = Self.model(host, channel: channel)
+        let (model, store) = Self.model(host, service: Self.service(installed: ["claude", "agy"]))
         await model.initializeAgentSettings(for: host.id, isNewHost: true)
         #expect(store.hosts.first?.enabledAgents == [.claude, .agy])
     }
 
     @Test("既有主機升級:目前顯示用量的 Claude Code 與 Codex 加上偵測到的")
     func existingHostMigrates() async {
-        let channel = FakeHost()
-        await channel.serveHomeFiles(directories: [".gemini", ".gemini/antigravity-cli"])
         let host = Self.host()
-        let (model, store) = Self.model(host, channel: channel)
+        let (model, store) = Self.model(host, service: Self.service(installed: ["agy"]))
         await model.initializeAgentSettings(for: host.id, isNewHost: false)
         #expect(store.hosts.first?.enabledAgents == [.claude, .codex, .agy])
     }
 
     @Test("已經設定過就不再偵測、不覆蓋使用者的選擇")
     func configuredHostIsLeftAlone() async {
-        let channel = FakeHost()
-        await channel.serveHomeFiles(directories: [".claude"])
+        let service = Self.service(installed: ["claude"])
         let host = Self.host(enabled: [])
-        let (model, store) = Self.model(host, channel: channel)
+        let (model, store) = Self.model(host, service: service)
         await model.initializeAgentSettings(for: host.id, isNewHost: false)
         #expect(store.hosts.first?.enabledAgents == [])
-        #expect(await channel.executions.isEmpty)
+        #expect(service.requests.isEmpty)
     }
 
     @Test("偵測不到(主機離線):不寫入,維持還沒設定,下次再偵測")
     func offlineKeepsUnconfigured() async {
-        let channel = FakeHost()
-        await channel.failConnection(with: FakeHostError.unexpectedCommand("offline"))
         let host = Self.host()
-        let (model, store) = Self.model(host, channel: channel)
+        let (model, store) = Self.model(host, service: .unreachable())
         await model.initializeAgentSettings(for: host.id, isNewHost: true)
         #expect(store.hosts.first?.enabledAgents == nil)
     }
 
-    @Test("HTTPS 主機:以列表讀到的快照裡出現過的種類偵測,不另外搶讀快照;還沒讀到就不寫")
-    func httpsDetectsFromSnapshot() async {
-        let connection = FakeHostConnection()
-        await connection.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson"))
-        let model = HostOverviewTests.httpsModel(connection: connection)
-        let id = HostOverviewTests.buildBox.id
-        await model.initializeAgentSettings(for: id, isNewHost: true)
-        #expect(model.hosts.first?.enabledAgents == nil, "快照還沒讀到,不該另外去讀、也不該寫入")
-        #expect(await connection.requests.isEmpty)
-        await model.agentList.load()
-        await model.initializeAgentSettings(for: id, isNewHost: true)
-        #expect(model.hosts.first?.enabledAgents == [.claude])
+    @Test("一個都沒裝(回報成功、全是未安裝)與連不上不同:前者寫入空設定,後者維持還沒設定")
+    func noneInstalledIsNotOffline() async {
+        let host = Self.host()
+        let (model, store) = Self.model(host, service: Self.service(installed: []))
+        await model.initializeAgentSettings(for: host.id, isNewHost: true)
+        #expect(store.hosts.first?.enabledAgents == [])
     }
 
-    @Test("HTTPS 主機:快照裡當下沒有任何 Agent 時不寫入空集合,維持還沒設定(新增聊天仍有預設的 Agent)")
-    func httpsEmptySnapshotDoesNotInitialize() async {
-        let connection = FakeHostConnection()
-        await connection.expect(.snapshot, wire: Fixtures.modifiedLine("session.snapshot.ndjson") {
-            SnapshotEdit.removeAgents(in: &$0)
-        })
-        let model = HostOverviewTests.httpsModel(connection: connection)
+    @Test("HTTPS 主機也經 agents.installed 偵測,不再看列表的快照,第一次就成功")
+    func httpsDetectsViaHostService() async {
+        let service = Self.service(installed: ["codex"])
+        let model = HostOverviewTests.httpsModel(connection: service.connection())
         let id = HostOverviewTests.buildBox.id
-        await model.agentList.load()
+        await model.initializeAgentSettings(for: id, isNewHost: true)
+        // 載入時另有一個補初始化的背景工作(既有主機,migrated 會多帶 Claude Code),與這次呼叫誰先寫入不一定,所以只確認偵測到的 Codex 有被採用。
+        #expect(model.hosts.first?.enabledAgents?.contains(.codex) == true)
+        // 只問 agents.installed,不讀列表快照。
+        #expect(!service.requests.isEmpty)
+        #expect(service.requests.allSatisfy { $0.operation == "agents.installed" }, "\(service.requests.map(\.operation))")
+    }
+
+    @Test("HTTPS 主機連不上:不寫入、沿用預設的 Agent")
+    func httpsOfflineKeepsDefaults() async {
+        let model = HostOverviewTests.httpsModel(connection: InMemoryHostService.unreachable().connection())
+        let id = HostOverviewTests.buildBox.id
         await model.initializeAgentSettings(for: id, isNewHost: true)
         #expect(model.hosts.first?.enabledAgents == nil)
         #expect(model.enabledAgents(on: .host(id)) == [.claude, .codex])
-    }
-
-    @Test("HTTPS 偵測重試每秒一次、最多 10 次,等待用注入的 sleep(不真的等)")
-    func httpsDetectionRetriesUseInjectedSleep() async {
-        let connection = FakeHostConnection()
-        await connection.expect(.snapshot, wire: Fixtures.modifiedLine("session.snapshot.ndjson") { SnapshotEdit.removeAgents(in: &$0) })
-        let sleeper = RecordingSleeper(fires: { _ in true })
-        let model = HostOverviewTests.httpsModel(connection: connection, sleep: sleeper.sleep)
-        await model.agentList.load()
-
-        await model.initializeAgentSettingsWhenReachable(for: HostOverviewTests.buildBox.id, isNewHost: true)
-
-        #expect(await sleeper.requested == Array(repeating: .seconds(1), count: 9))
-        #expect(model.hosts.first?.enabledAgents == nil)
-    }
-
-    @Test("HTTPS 偵測第一次就成功:不等待")
-    func httpsDetectionSucceedsWithoutSleeping() async {
-        let connection = FakeHostConnection()
-        await connection.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson"))
-        let sleeper = RecordingSleeper(fires: { _ in true })
-        let model = HostOverviewTests.httpsModel(connection: connection, sleep: sleeper.sleep)
-        await model.agentList.load()
-
-        await model.initializeAgentSettingsWhenReachable(for: HostOverviewTests.buildBox.id, isNewHost: true)
-
-        #expect(await sleeper.requested.isEmpty)
-        #expect(model.hosts.first?.enabledAgents == [.claude])
     }
 
     @Test("主機首頁用量區的 Agent 清單只列這台主機啟用的(#477)")

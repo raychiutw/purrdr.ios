@@ -56,11 +56,14 @@ struct ChatListContent: Equatable {
 final class ChatListHandle {
     var jumpToLatestAction: (() -> Void)?
     var inputBarArrangedAction: (() -> Void)?
+    var revealAction: ((String) -> Void)?
     /// 列表最近量到的可見高度(畫面在空狀態與列表之間切換時補報)。
     var visibleHeight: Double?
 
     func jumpToLatest() { jumpToLatestAction?() }
     func inputBarArranged() { inputBarArrangedAction?() }
+    /// 捲到指定列(搜尋命中)。
+    func reveal(rowID: String) { revealAction?(rowID) }
 }
 
 #if os(iOS)
@@ -100,6 +103,7 @@ struct ChatListView: UIViewControllerRepresentable {
         controller.tracksReadingDrift = tracksReadingDrift
         handle.jumpToLatestAction = { [weak controller] in controller?.jumpToLatest() }
         handle.inputBarArrangedAction = { [weak controller] in controller?.inputBarArranged() }
+        handle.revealAction = { [weak controller] in controller?.reveal(rowID: $0) }
         model.onTimelineUpdate = { [weak controller] update in controller?.receive(update) }
         return controller
     }
@@ -174,6 +178,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     private var applyTask: Task<Void, Never>?
     #if DEBUG
     private var driftTracker = ReadingDriftTracker()
+    private var dragDriftTracker = DragDriftTracker()
     #endif
 
     private var userHasDragged = false
@@ -237,6 +242,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
             guard let old = change.oldValue, let new = change.newValue, abs(new.height - old.height) > 0.5 else { return }
             MainActor.assumeIsolated {
                 self?.hitchMonitor?.note(.contentSizeChange(points: Double(new.height - old.height)))
+                self?.sampleDragDrift()
                 self?.contentSizeChangedWhileFollowing()
             }
         }
@@ -444,13 +450,10 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         hadContent = hadContent || hasContentNow
         layout.isFollowingLatest = decider.isFollowingLatest
 
-        var snapshot = NSDiffableDataSourceSnapshot<Int, String>()
-        snapshot.appendSections([0])
-        snapshot.appendItems(newContent.ids)
         let environmentChanged = appliedRowEnvironment.map { $0 != rowEnvironment } ?? false
         appliedRowEnvironment = rowEnvironment
         let reconfigureIDs = ChatListRowPlan.reconfigureIDs(previous: previous.rows, current: newContent.rows, environmentChanged: environmentChanged)
-        snapshot.reconfigureItems(reconfigureIDs)
+        let snapshot = incrementedSnapshot(to: newContent.ids, reconfiguring: reconfigureIDs)
         heightStore.invalidate(reconfigureIDs)
         heightStore.prune(keeping: Set(newContent.ids))
         hitchMonitor?.note(.batchApply)
@@ -470,6 +473,29 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         flushNow()
     }
 
+    /// 目前的 snapshot 依序套用有序增量(#765):順序沒變的列原地保留,只刪、插、重畫有變的列。
+    private func incrementedSnapshot(to ids: [String], reconfiguring changedIDs: [String]) -> NSDiffableDataSourceSnapshot<Int, String> {
+        var snapshot = dataSource.snapshot()
+        if snapshot.sectionIdentifiers.isEmpty { snapshot.appendSections([0]) }
+        let increment = ChatListIncrement.between(previous: snapshot.itemIdentifiers, current: ids, changedIDs: changedIDs)
+        for operation in increment.operations {
+            switch operation {
+            case .delete(let deletedIDs):
+                snapshot.deleteItems(deletedIDs)
+            case .insert(let insertedIDs, let afterID):
+                if let afterID {
+                    snapshot.insertItems(insertedIDs, afterItem: afterID)
+                } else if let firstID = snapshot.itemIdentifiers.first {
+                    snapshot.insertItems(insertedIDs, beforeItem: firstID)
+                } else {
+                    snapshot.appendItems(insertedIDs, toSection: 0)
+                }
+            }
+        }
+        snapshot.reconfigureItems(increment.reconfiguredIDs)
+        return snapshot
+    }
+
     /// 時間軸的變更(來自聊天 model):餵捲動決策者,內容套用後再排定處理。
     func receive(_ update: ConversationTimeline.Update) {
         decider.receive(.timeline(update))
@@ -479,6 +505,13 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     /// 「跳到最新」鈕。下拉重新整理後不跳:由決策者依 `.refreshed` 維持原位。
     func jumpToLatest() {
         decider.receive(.jumpToLatest(lastRowID: content.ids.last ?? ""))
+        reportFollowing()
+        scheduleFlush(after: 0)
+    }
+
+    /// 搜尋命中:捲到那一列,並停止跟隨最新。
+    func reveal(rowID: String) {
+        decider.receive(.revealRow(id: rowID))
         reportFollowing()
         scheduleFlush(after: 0)
     }
@@ -495,20 +528,22 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         collectionView.contentOffset.y + collectionView.adjustedContentInset.top
     }
 
-    /// 畫面上最上面那一列與它離可見頂端的距離;跟隨最新時不需要(由捲動決策者捲到底)。
+    /// 閱讀的錨與它離可見頂端的距離;跟隨最新時不需要(由捲動決策者捲到底)。
     private func captureAnchor() -> Anchor? {
-        guard hasAppliedContent, !decider.isFollowingLatest, let top = topVisibleRow() else { return nil }
+        guard hasAppliedContent, !decider.isFollowingLatest, let top = readingAnchorRow() else { return nil }
         return Anchor(id: top.id, distanceFromVisibleTop: top.minY - visibleTop)
     }
 
-    private func topVisibleRow() -> (id: String, minY: Double)? {
-        var best: (id: String, minY: Double)?
-        for indexPath in collectionView.indexPathsForVisibleItems {
-            guard let id = dataSource.itemIdentifier(for: indexPath), let frame = layout.layoutAttributesForItem(at: indexPath)?.frame,
-                  frame.maxY > visibleTop else { continue }
-            if best == nil || frame.minY < best!.minY { best = (id, frame.minY) }
+    /// 閱讀的錨:頂緣看得到的第一列(跨過可見頂緣的列量到高度時往上長,不能當錨;`ChatListLayoutMath.readingAnchor`)。
+    private func readingAnchorRow() -> (id: String, minY: Double)? {
+        let frames = collectionView.indexPathsForVisibleItems.compactMap { indexPath -> ChatListLayoutMath.RowFrame? in
+            guard let id = dataSource.itemIdentifier(for: indexPath), let frame = layout.layoutAttributesForItem(at: indexPath)?.frame else {
+                return nil
+            }
+            return ChatListLayoutMath.RowFrame(id: id, minY: Double(frame.minY), maxY: Double(frame.maxY))
         }
-        return best
+        let anchor = ChatListLayoutMath.readingAnchor(in: frames, visibleTop: visibleTop, visibleBottom: visibleTop + visibleHeight)
+        return anchor.map { (id: $0.id, minY: $0.minY) }
     }
 
     private func restore(_ anchor: Anchor) {
@@ -653,7 +688,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     /// 量測:決策者的輸入同步更新;交給 SwiftUI 的回報延後(`scheduleStateReports`)。
     private func reportMeasurement() {
         guard collectionView != nil else { return }
-        let firstVisible = topVisibleRow()?.id
+        let firstVisible = readingAnchorRow()?.id
         if firstVisible != lastFirstVisibleRowID {
             lastFirstVisibleRowID = firstVisible
             decider.receive(.firstVisibleRowChanged(id: firstVisible))
@@ -696,7 +731,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         if isUserDriven || decider.isFollowingLatest {
             driftTracker.clear()
         } else if driftTracker.baselineRowID == nil {
-            if let top = topVisibleRow() { driftTracker.setBaseline(rowID: top.id, distanceFromVisibleTop: top.minY - visibleTop) }
+            if let top = readingAnchorRow() { driftTracker.setBaseline(rowID: top.id, distanceFromVisibleTop: top.minY - visibleTop) }
         } else if let rowID = driftTracker.baselineRowID, let indexPath = dataSource.indexPath(for: rowID),
                   let frame = layout.layoutAttributesForItem(at: indexPath)?.frame {
             driftTracker.observe(distanceFromVisibleTop: frame.minY - visibleTop)
@@ -704,10 +739,26 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         let drift = driftTracker.baselineRowID == nil ? "none" : String(format: "%.1f", driftTracker.maxDrift)
         let inset = collectionView.adjustedContentInset
         collectionView.accessibilityValue = String(
-            format: "drift=%@ insetTop=%.1f insetBottom=%.1f rows=%d dist=%.1f follow=%d", drift, inset.top, inset.bottom,
-            dataSource.snapshot().numberOfItems, distanceFromBottom, decider.isFollowingLatest ? 1 : 0)
+            format: "drift=%@ jumps=%d insetTop=%.1f insetBottom=%.1f rows=%d dist=%.1f follow=%d", drift, dragDriftTracker.jumpCount,
+            inset.top, inset.bottom, dataSource.snapshot().numberOfItems, distanceFromBottom, decider.isFollowingLatest ? 1 : 0)
     }
     #endif
+
+    /// 手指按著時取樣:正在讀的列要跟著手指走(驗收用,UI 測試讀 `jumps=`)。
+    private func sampleDragDrift() {
+        #if DEBUG
+        guard tracksReadingDrift, collectionView != nil else { return }
+        let gestureState = collectionView.panGestureRecognizer.state
+        guard DragDriftTracker.shouldSample(
+            isTracking: collectionView.isTracking, isGestureActive: gestureState == .began || gestureState == .changed) else { return }
+        let offsetY = Double(collectionView.contentOffset.y)
+        let isOverscrolled = offsetY < -Double(collectionView.adjustedContentInset.top) || offsetY > bottomTarget()
+        let anchor = readingAnchorRow()
+        dragDriftTracker.observe(
+            rowID: anchor?.id, screenY: (anchor?.minY ?? 0) - offsetY,
+            fingerTranslation: Double(collectionView.panGestureRecognizer.translation(in: view).y), isOverscrolled: isOverscrolled)
+        #endif
+    }
 
     private func reportFollowing() {
         guard decider.isFollowingLatest != lastReportedFollowing else { return }
@@ -745,6 +796,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         guard hasAppliedContent else { return }
+        sampleDragDrift()
         if isUserDriven {
             decider.receive(.userScrolled(distanceFromBottom: distanceFromBottom))
         } else {
@@ -760,6 +812,9 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     }
 
     func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) {
+        #if DEBUG
+        dragDriftTracker.endDrag()
+        #endif
         guard !decelerate else { return }
         decider.receive(.userEndedDragging(distanceFromBottom: distanceFromBottom))
         applyPendingContentIfSafe()
@@ -868,7 +923,19 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     }
 
     @objc private func dismissKeyboard() {
-        KeyboardDismissal.dismiss()
+        // 訊息文字正在選取(長按、點兩下後放開手指,這個點擊同時辨識成功):文字元件是 first responder,
+        // 收起鍵盤會把選取與編輯選單一起收掉(#830)。它不叫出鍵盤,不必收。
+        guard !Self.hasReadingTextFirstResponder(in: collectionView) else { return }
+        dismissKeyboardAction()
+    }
+
+    /// 收起鍵盤的動作(測試換成記錄呼叫的替身)。
+    var dismissKeyboardAction: @MainActor () -> Void = KeyboardDismissal.dismiss
+
+    /// 列表裡有沒有正在選取的訊息文字(唯讀的文字元件是 first responder)。
+    static func hasReadingTextFirstResponder(in view: UIView) -> Bool {
+        if let text = view as? UITextView, !text.isEditable, text.isFirstResponder { return true }
+        return view.subviews.contains { hasReadingTextFirstResponder(in: $0) }
     }
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {

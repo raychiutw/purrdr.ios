@@ -146,9 +146,6 @@ struct ComposerBar: View {
             if let preparation = model.videoPreparation {
                 VideoPreparationView(preparation: preparation) { model.cancelVideoPreparation() }
             }
-            if let option = model.typedAnswer {
-                TypedAnswerBanner(question: model.prompt?.question, option: option) { model.cancelTypedAnswer() }
-            }
             // 「You should know」:只顯示這個輸入框要送往的 session 的那則(#23)。
             // slash 選單開著時先收起：鍵盤、選單、註記同時在時，AX 字級下註記卡片被擠到截字(#35)。
             // 面板卡片(`/model`、`/effort`)開著時也收起：浮在輸入框上的註記會蓋住卡片下半的按鈕(#366)。
@@ -166,7 +163,7 @@ struct ComposerBar: View {
                     EmptyView()
                 }
             }
-            if !model.attachments.isEmpty && model.typedAnswer == nil {
+            if !model.attachments.isEmpty {
                 AttachmentStrip(model: model)
             }
             // 上下版面(#187):一張玻璃卡片，整寬輸入框在上、按鈕列在下;卡片內的按鈕不再疊玻璃。
@@ -198,11 +195,6 @@ struct ComposerBar: View {
         }
         .padding(.horizontal)
         .padding(.bottom, 8)
-        // 點了「Type something.」:輸入框取得焦點(#120)。離開聊天就取消。
-        .onChange(of: model.typedAnswer) { _, option in
-            if option != nil { isFocused = true }
-        }
-        .onDisappear { model.cancelTypedAnswer() }
         .onChange(of: formInput, initial: true) { _, input in
             let next = ComposerForm.resolve(
                 measure: input.measure, hasNewline: input.hasNewline, hasAttachments: input.hasAttachments, current: form)
@@ -234,13 +226,13 @@ struct ComposerBar: View {
     /// 輸入卡片:收合一列、展開兩列(`ComposerCardLayout`),同一個輸入框，聚焦不會因換版而丟失。
     private var card: some View {
         ComposerCardLayout(form: form) {
-            if model.canAttachImages && model.typedAnswer == nil {
+            if model.canAttachImages {
                 AttachButton(model: model)
                     .composerCardRole(.attach)
             }
             editor
                 .composerCardRole(.editor)
-            if form.showsModelCapsule && model.showsModelCapsule && model.typedAnswer == nil {
+            if form.showsModelCapsule && model.showsModelCapsule {
                 ModelCapsule(model: model)
                     .composerCardRole(.model)
             }
@@ -254,8 +246,8 @@ struct ComposerBar: View {
         .overlay {
             if isDropTargeted {
                 RoundedRectangle(cornerRadius: Self.cardCornerRadius)
-                    .strokeBorder(.tint, style: StrokeStyle(lineWidth: 2.5, dash: [8, 6]))
-                    .overlay { Text("Drop to Attach").font(.headline).foregroundStyle(.tint) }
+                    .strokeBorder(.secondaryText, style: StrokeStyle(lineWidth: 2.5, dash: [8, 6]))
+                    .overlay { Text("Drop to Attach").font(.headline).foregroundStyle(.secondaryText) }
                     .background(.softAccentFill(opacity: 0.1), in: RoundedRectangle(cornerRadius: Self.cardCornerRadius))
                     .allowsHitTesting(false)
             }
@@ -283,7 +275,7 @@ struct ComposerBar: View {
     /// 「+」在收合的一列裡佔位的話，輸入框比展開時窄;量測以收合時的寬度為準。
     private var measureWidthReduction: CGFloat {
         guard form == .expanded else { return 0 }
-        return ComposerCardLayout.collapsedWidthReduction(hasAttach: model.canAttachImages && model.typedAnswer == nil)
+        return ComposerCardLayout.collapsedWidthReduction(hasAttach: model.canAttachImages)
     }
 
     /// 點一行的註記：收起鍵盤，註記與建議提示詞完整顯示(鍵盤收起時規則不會自己換回完整卡片)。
@@ -361,7 +353,6 @@ struct ComposerBar: View {
     private var placeholder: String {
         switch model.placeholderKind {
         case .message: String(localized: "Message")
-        case .typedAnswer: String(localized: "Type your answer")
         case .tellAgent: String(localized: "Or tell the agent what to do")
         }
     }
@@ -380,7 +371,7 @@ struct ComposerBar: View {
         typed.foregroundColor = .clear
         var placeholder = AttributedString(hint)
         placeholder.foregroundColor = .secondaryText
-        placeholder.font = .body.monospaced()
+        placeholder.font = .purrdr(.inlineCode(of: .body))
         return typed + placeholder
     }
 
@@ -509,45 +500,6 @@ struct ShellModeHint: View {
             .padding(.vertical, 8)
             .background(.bar, in: RoundedRectangle(cornerRadius: 12))
             .accessibilityIdentifier("composer.shellHint")
-    }
-}
-
-/// 自訂回答的說明(#120):在回答哪一題，送出就是回答;✕ 取消自訂回答、回到一般輸入(什麼都還沒送出)。整個 Label 用 `secondaryText`(DESIGN.md)。
-struct TypedAnswerBanner: View {
-    let question: String?
-    let option: PromptOption
-    let cancel: () -> Void
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Label {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Your answer will be sent to the agent.")
-                    if let question {
-                        Text(verbatim: question)
-                            .lineLimit(2)
-                    }
-                }
-            } icon: {
-                Image(systemName: "keyboard")
-            }
-            .font(.footnote)
-            .foregroundStyle(.secondaryText)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Button(action: cancel) {
-                Image(systemName: "xmark")
-                    .font(.footnote.weight(.semibold))
-                    .frame(width: 44, height: 44)
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(.secondaryText)
-            .accessibilityLabel(Text("Cancel Custom Answer"))
-            .accessibilityIdentifier("composer.typedAnswer.cancel")
-        }
-        .padding(.leading, 12)
-        .background(.bar, in: RoundedRectangle(cornerRadius: 12))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("composer.typedAnswer")
     }
 }
 
@@ -1018,7 +970,7 @@ final class KeyHandlingTextView: UITextView {
         let rect = (text as NSString).boundingRect(
             with: CGSize(width: width, height: .greatestFiniteMagnitude),
             options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: [.font: font], context: nil)
-        let lines = max(1, Int((rect.height / font.lineHeight).rounded()))
+        let lines = max(1, Int(((rect.height - font.firstLineExtra) / font.lineAdvance).rounded()))
         return ComposerLineMeasure(lines: lines, fill: lines == 1 ? min(1, Double(rect.width / width)) : 1)
     }
 
@@ -1038,9 +990,10 @@ final class KeyHandlingTextView: UITextView {
 
     /// 目前字級與內距下，內容高 `contentHeight` 的量測。
     private func metrics(contentHeight: CGFloat) -> ComposerTextMetrics {
-        ComposerTextMetrics(
-            contentHeight: contentHeight, lineHeight: (font ?? .preferredFont(forTextStyle: .body)).lineHeight,
-            verticalInsets: textContainerInset.top + textContainerInset.bottom)
+        let font = font ?? .preferredFont(forTextStyle: .body)
+        return ComposerTextMetrics(
+            contentHeight: contentHeight, lineHeight: font.lineAdvance,
+            verticalInsets: textContainerInset.top + textContainerInset.bottom, firstLineExtra: font.firstLineExtra)
     }
 
     override func didMoveToWindow() {

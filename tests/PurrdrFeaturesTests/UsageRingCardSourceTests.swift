@@ -29,9 +29,10 @@ struct UsageRingCardSourceTests {
     func noUsageDestination() throws {
         let navigation = try SourceScan.file("TopNavigationModel.swift")
         #expect(!navigation.contains("planUsage"), "導覽還有方案用量頁")
-        // 主機首頁推進去的頁面只有 HostRoute 的幾種,沒有任何一種是用量。
-        let route = try #require(try SourceScan.file("HostListFlow.swift").declaration("enum", "HostRoute"))
-        #expect(!route.contains("*sage*"), "HostRoute 還有用量頁")
+        // 設定 tab 推進去的頁面只有 SettingsRoute 的幾種;唯一的用量頁是 #794(ADR-0023)要求的「所有主機用量」,不分主機的方案用量頁仍不存在。
+        let route = try #require(try SourceScan.file("SettingsRoute.swift").declaration("enum", "SettingsRoute"))
+        let usageCases = route.matches("*sage*").map { route.tokens[$0.range.lowerBound].text }
+        #expect(Set(usageCases) == ["allUsage"], "SettingsRoute 除了所有主機用量頁,還有別的用量頁")
         let overview = try SourceScan.file("HostOverviewView.swift")
         #expect(!overview.contains("*sage*Screen"), "主機首頁還有用量頁")
     }
@@ -40,6 +41,17 @@ struct UsageRingCardSourceTests {
     func bothSurfacesUseRingCard() throws {
         #expect(try SourceScan.file("HostUsageSection.swift").contains("UsageRingCard("))
         #expect(try SourceScan.file("ConversationUsageViews.swift").contains("UsageRingCard("))
+    }
+
+    @Test("Context 也是圓環卡(#873):聊天面板沒有自畫的進度條卡片")
+    func contextUsesRingCard() throws {
+        let panel = try SourceScan.file("ConversationUsageViews.swift")
+        #expect(panel.contains("UsageRingCard(context:"), "聊天面板的 Context 不是圓環卡")
+        #expect(!panel.contains("Capsule().fill"), "聊天面板還有自畫的長條")
+        #expect(!panel.contains("ProgressView(value:"), "聊天面板還有系統長條")
+        for file in SourceScan.files(.features) {
+            #expect(file.declaration("struct", "UsageCard") == nil, "\(file.name) 還有舊的進度條卡片 UsageCard")
+        }
     }
 
     @Test("主機頁用量區在原處開啟用量顯示:不導向其他頁")

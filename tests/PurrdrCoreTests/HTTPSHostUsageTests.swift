@@ -7,7 +7,7 @@ import Testing
 @Suite("HTTPS 主機的用量與資料夾瀏覽")
 struct HTTPSHostUsageTests {
     private static func start(
-        _ replies: [String: [String]] = [:], version: String = "0.12.0", readOnly: Bool = false, home: String? = nil
+        _ replies: [String: [String]] = [:], version: String = FakeHostService.currentVersion, readOnly: Bool = false, home: String? = nil
     ) async throws -> FakeHostService {
         var settings = FakeHostService.Settings(hostServiceVersion: version)
         settings.usageReplies = replies
@@ -63,6 +63,121 @@ struct HTTPSHostUsageTests {
         let connection = Self.connection(service)
 
         await #expect(throws: expected) { try await connection.codexUsage() }
+    }
+
+    // MARK: - 方案用量走 API(0.19.0,ADR-0023)
+
+    @Test("手動重新整理:Claude 與 Codex 帶 refresh:true;自動查詢不帶欄位", arguments: ["usage.claude", "usage.codex"])
+    func manualRefreshSendsRefresh(type: String) async throws {
+        let service = try await Self.start(version: "0.19.0")
+        defer { Task { await service.stop() } }
+        let connection = Self.connection(service)
+
+        if type == "usage.claude" {
+            _ = try await connection.claudeUsage()
+            _ = try await connection.claudeUsage(refresh: true)
+        } else {
+            _ = try await connection.codexUsage()
+            _ = try await connection.codexUsage(refresh: true)
+        }
+
+        let sent = service.messages(ofType: type)
+        #expect(sent.count == 2)
+        #expect(sent[0]["refresh"] == nil)
+        #expect(sent[1]["refresh"] as? Bool == true)
+    }
+
+    @Test("Claude 方案用量帶帳號與 stale")
+    func claudeUsageAccountAndStale() async throws {
+        let reply = #"{"type":"usage.claude.result","installed":true,"captured_at":"2026-12-01T03:00:00Z","periods":[{"kind":"week","used_percentage":41.0}],"account_email":"user@example.com","account_workspace":"Example Team","stale":true}"#
+        let service = try await Self.start(["usage.claude": [reply]], version: "0.19.0")
+        defer { Task { await service.stop() } }
+
+        let usage = try await Self.connection(service).claudeUsage()
+
+        #expect(usage.accountEmail == "user@example.com")
+        #expect(usage.accountWorkspace == "Example Team")
+        #expect(usage.stale == true)
+    }
+
+    @Test("Antigravity 方案用量:送 usage.antigravity,回四個週期的群組")
+    func antigravityUsage() async throws {
+        let service = try await Self.start(version: "0.19.0")
+        defer { Task { await service.stop() } }
+
+        let usage = try await Self.connection(service).antigravityUsage()
+
+        #expect(usage.periods.map(\.group) == [.gemini, .gemini, .thirdParty])
+        #expect(usage.model == "Gemini 4 Argon (Medium)")
+        #expect(service.messages(ofType: "usage.antigravity").count == 1)
+    }
+
+    @Test("Antigravity 方案用量需要主機服務 0.19.0")
+    func antigravityUsageNeedsNewHost() async throws {
+        let service = try await Self.start(version: "0.18.2")
+        defer { Task { await service.stop() } }
+        let connection = Self.connection(service)
+
+        await #expect(throws: HostServiceError.hostServiceUpdateRequired(.planUsageAPI, installedVersion: "0.18.2")) {
+            try await connection.antigravityUsage()
+        }
+        #expect(service.messages(ofType: "usage.antigravity").isEmpty)
+    }
+
+    @Test("Claude 方案用量的新錯誤碼各換成專屬錯誤", arguments: [
+        ("claude_cli_not_found", PlanUsageError.claudeCLINotFound),
+        ("claude_not_signed_in", .claudeNotSignedIn),
+        ("claude_usage_failed", .claudeUsageFailed("failed")),
+    ])
+    func claudeUsageErrors(code: String, expected: PlanUsageError) async throws {
+        let service = try await Self.start(["usage.claude": [Self.errorReply(code)]], version: "0.19.0")
+        defer { Task { await service.stop() } }
+        let connection = Self.connection(service)
+
+        await #expect(throws: expected) { try await connection.claudeUsage() }
+    }
+
+    @Test("Antigravity 包裝的狀態、安裝、還原各送對應訊息")
+    func antigravityUsageSetup() async throws {
+        let service = try await Self.start(version: "0.19.0")
+        defer { Task { await service.stop() } }
+        let connection = Self.connection(service)
+
+        let status = try await connection.antigravityUsageStatus()
+        let installed = try await connection.installAntigravityUsage()
+        let removed = try await connection.removeAntigravityUsage()
+
+        #expect(status == AntigravityUsageSetupStatus(wrapperActive: true, antigravityFound: true, supported: true))
+        #expect(installed.wrapperActive)
+        #expect(removed.antigravityFound)
+        for type in ["antigravity_usage.status", "antigravity_usage.install", "antigravity_usage.remove"] {
+            #expect(service.messages(ofType: type).count == 1, "\(type)")
+        }
+    }
+
+    @Test("Antigravity 安裝的錯誤碼各換成專屬錯誤", arguments: [
+        ("antigravity_not_found", PlanUsageError.antigravityNotFound),
+        ("antigravity_settings_not_json", .antigravitySettingsNotJSON),
+        ("antigravity_unsupported", .antigravityUnsupported),
+        ("host_write_failed", .hostWriteFailed("failed")),
+    ])
+    func antigravityInstallErrors(code: String, expected: PlanUsageError) async throws {
+        let service = try await Self.start(["antigravity_usage.install": [Self.errorReply(code)]], version: "0.19.0")
+        defer { Task { await service.stop() } }
+        let connection = Self.connection(service)
+
+        await #expect(throws: expected) { try await connection.installAntigravityUsage() }
+    }
+
+    @Test("唯讀裝置:Antigravity 包裝的狀態可讀,安裝與還原被拒")
+    func readOnlyDeviceCannotInstallAntigravity() async throws {
+        let service = try await Self.start(version: "0.19.0", readOnly: true)
+        defer { Task { await service.stop() } }
+        let connection = Self.connection(service)
+
+        _ = try await connection.antigravityUsageStatus()
+        await #expect(throws: HostServiceError.readOnlyDevice) { try await connection.installAntigravityUsage() }
+        await #expect(throws: HostServiceError.readOnlyDevice) { try await connection.removeAntigravityUsage() }
     }
 
     // MARK: - session context
@@ -163,6 +278,42 @@ struct HTTPSHostUsageTests {
         #expect(sent["path"] as? String == "/Users/demo/Projects")
     }
 
+    @Test("資料夾瀏覽帶 include_files:送旗標、回資料夾與檔案項目(大小、修改時間、symlink 標記)")
+    func listDirectoryWithFiles() async throws {
+        let entries = #"[{"name":"src","is_directory":true,"modified_at":1767225600000},{"name":"a.md","is_directory":false,"size":2048,"modified_at":1767225601234},{"name":"cur","is_directory":true,"is_symlink":true}]"#
+        let reply = #"{"type":"directory.list.result","path":"/Users/demo/p","directories":["cur","src"],"truncated":false,"entries":\#(entries)}"#
+        let service = try await Self.start(["directory.list": [reply]])
+        defer { Task { await service.stop() } }
+
+        let listing = try await Self.connection(service).listDirectory(path: "/Users/demo/p", includeFiles: true)
+
+        #expect(try #require(service.messages(ofType: "directory.list").first)["include_files"] as? Bool == true)
+        #expect(listing.entries?.map(\.name) == ["src", "a.md", "cur"])
+        #expect(listing.entries?[1].size == 2048)
+        #expect(listing.entries?[1].modifiedAt == 1_767_225_601_234)
+        #expect(listing.entries?[2].isSymlink == true)
+    }
+
+    @Test("沒帶 include_files 時不送旗標(舊行為不變)")
+    func listDirectoryWithoutFlag() async throws {
+        let service = try await Self.start()
+        defer { Task { await service.stop() } }
+
+        _ = try await Self.connection(service).listDirectory(path: "/Users/demo/Projects")
+
+        #expect(try #require(service.messages(ofType: "directory.list").first)["include_files"] == nil)
+    }
+
+    @Test("舊主機服務忽略 include_files、回應沒有 entries:需要更新主機服務,不當成空資料夾")
+    func listDirectoryWithFilesOnOldHostService() async throws {
+        let service = try await Self.start()
+        defer { Task { await service.stop() } }
+
+        await #expect(throws: HostServiceError.hostServiceUpdateRequired(.directoryListFiles, installedVersion: FakeHostService.currentVersion)) {
+            try await Self.connection(service).listDirectory(path: "/Users/demo/Projects", includeFiles: true)
+        }
+    }
+
     @Test("資料夾瀏覽的錯誤碼各換成專屬錯誤", arguments: [
         ("directory_not_found", DirectoryListError.notFound),
         ("directory_not_allowed", .notAllowed),
@@ -184,9 +335,9 @@ struct HTTPSHostUsageTests {
         #expect(try await Self.connection(service).homeDirectory() == "/Users/demo")
     }
 
-    @Test("workspace.create 資料夾不存在:0.12.0 的 directory_not_found 也是 folder_not_found")
+    @Test("workspace.create 資料夾不存在:directory_not_found 也是 folder_not_found")
     func createWorkspaceInMissingFolder() async throws {
-        var settings = FakeHostService.Settings(hostServiceVersion: "0.12.0")
+        var settings = FakeHostService.Settings(hostServiceVersion: FakeHostService.currentVersion)
         settings.missingFolders = ["/Users/demo/gone"]
         let service = try await FakeHostService.start(settings)
         defer { Task { await service.stop() } }

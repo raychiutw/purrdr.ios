@@ -229,7 +229,7 @@ public struct PushConfiguration: Sendable {
 }
 
 /// 「傳送測試通知」(#328):請後端或主機對這支裝置送一則測試通知。
-/// 正式 app 由主機端送(SSH 主機:`SSHPushTestNotifier` 在主機上對後台 `POST /v1/push` 送 `event: "test"`;HTTPS 主機之後走主機服務);
+/// 正式 app 一律經主機服務的 `push.test`(SSH 主機經橋接,#783);
 /// `PushService.testNotifications` 是全域的替身(UI 測試),優先於各主機自己的送出管道(`PushModel.testSender`)。
 public protocol PushTestNotificationSending: Sendable {
     func sendTest(hostID: String) async throws
@@ -290,8 +290,29 @@ public final class PushService {
     private var hostProfiles: [String: PushHostProfile] = [:]
     /// 配對雜湊 → 後台目前記的名稱與圖示(啟動讀配對清單得到;補傳成功後更新)。沒有紀錄的視為不知道,會補傳。
     private var backendProfiles: [String: PushHostProfile] = [:]
-    private var profileSyncRunning = false
-    private var profileSyncQueued = false
+    private var reconcileRunning = false
+    /// 一輪進行中又被要求的範圍(併成最寬的一個):這輪做完接著再跑一輪。
+    private var reconcileQueued: ReconcileScope?
+    /// 一輪進行中才呼叫的人:等到接著的那輪也做完才返回(呼叫端要的是「已對帳」,不是「已排隊」)。
+    private var reconcileWaiters: [CheckedContinuation<Void, Never>] = []
+    /// 即時動態的活動權杖(hex,#763):`Activity.pushTokenUpdates` 給的;沒有活動是 `nil`。
+    private var activityToken: String?
+    /// 後台已記下的活動權杖(註冊成功才記)。
+    private var registeredActivityToken: String?
+
+    /// 即時動態的活動權杖有變(拿到新的、活動結束)時呼叫:和配對同一輪對帳送給後台。登入前或離線時下一輪自然補上。
+    public func setActivityToken(_ token: String?) {
+        guard token != activityToken else { return }
+        activityToken = token
+        Task { await reconcile() }
+    }
+
+    /// 登出前呼叫:盡力移除後台的活動權杖(失敗不擋登出;後台會跟著工作階段與配對清理)。
+    /// 經對帳的單一進行輪送出:進行中的那輪(可能正在註冊這個權杖)做完才移除,另一輪也不會重送移除。
+    public func removeActivityToken() async {
+        activityToken = nil
+        await reconcile(scope: .activityTokenOnly)
+    }
     /// 啟動的補傳做過了:之後的改名與換圖示才即時同步(之前的由啟動一併處理,免得每次都重送一遍)。
     private var profilesReconciled = false
 
@@ -301,7 +322,7 @@ public final class PushService {
     public func updateHostProfiles(_ profiles: [String: PushHostProfile]) -> Task<Void, Never>? {
         hostProfiles = profiles
         guard profilesReconciled, !store.pairings.isEmpty else { return nil }
-        return Task { await syncHostProfiles() }
+        return Task { await reconcile() }
     }
 
     /// 新配對註冊時帶的名稱與圖示;都沒有時回 `nil`。
@@ -319,32 +340,6 @@ public final class PushService {
         for record in records {
             backendProfiles[record.keyHash] = PushHostProfile(name: record.name, icon: record.icon)
         }
-    }
-
-    /// 把每組已向後台註冊的配對的名稱與圖示補到後台(只送後台沒有或不一樣的)。同時只跑一輪,期間的要求併成再跑一輪。
-    /// 失敗(離線、後台錯誤)略過、留到下次;登入失效就停。
-    public func syncHostProfiles() async {
-        guard !profileSyncRunning else {
-            profileSyncQueued = true
-            return
-        }
-        profileSyncRunning = true
-        defer { profileSyncRunning = false }
-        repeat {
-            profileSyncQueued = false
-            for (hostID, keyHash) in store.pairings.sorted(by: { $0.value < $1.value }) where store.registeredTokens[keyHash] != nil {
-                guard let desired = profile(forHost: hostID) else { continue }
-                if let known = backendProfiles[keyHash], desired.matches(name: known.name, icon: known.icon) { continue }
-                do {
-                    try await session.updatePushPairing(keyHash: keyHash, profile: desired)
-                    backendProfiles[keyHash] = desired
-                } catch BackendError.signedOut {
-                    return
-                } catch {
-                    continue
-                }
-            }
-        } while profileSyncQueued
     }
 
     /// 第一個 frame 之後才寫對應表(#590);沒設閘就立刻寫。
@@ -393,13 +388,15 @@ public final class PushService {
 
     /// 啟動時：先判斷這支裝置是否已被遠端關閉，判斷得了才補註冊(避免把被撤銷的配對註冊回來)。
     public func refreshAtLaunch() async {
-        await retryPendingRevocations()
-        guard await reconcileRemoteRevocation() else { return }
-        await refreshRegistrations()
+        guard await reconcileRemoteRevocation() else {
+            await reconcile(scope: .revocationsOnly)
+            return
+        }
+        await reconcile(scope: .withoutNames)
         await settings.load()
-        // 升級後第一次啟動與之前沒補成的改名:把名稱與圖示補到後台(只送後台沒有或不一樣的)。
+        // 升級後第一次啟動與之前沒補成的改名:讀到後台的名稱後,只補後台沒有或不一樣的。
         profilesReconciled = true
-        await syncHostProfiles()
+        await reconcile()
     }
 
     /// 通知設定的種類或配對有變(讀到後台的配對):各主機的開關重讀本機紀錄。
@@ -421,38 +418,120 @@ public final class PushService {
         }
     }
 
-    /// 重送待撤銷清單(#691):啟動與網路恢復時呼叫;成功才移除,失敗留著等下一次。登入已失效就先停(重新登入後再送)。
-    public func retryPendingRevocations() async {
-        for keyHash in pendingRevocations.keyHashes {
-            do {
-                try await session.revokePushPairing(keyHash: keyHash)
-                pendingRevocations.remove(keyHash)
-            } catch BackendError.signedOut {
-                return
-            } catch {
-                continue
+    /// 一輪對帳的範圍。
+    enum ReconcileScope {
+        case everything
+        /// 還沒讀到後台記的名稱(啟動第一輪):註冊照做,不補名。
+        case withoutNames
+        /// 還判斷不了這支裝置有沒有被遠端關閉:只撤銷。
+        case revocationsOnly
+        /// 登出前:只處理即時動態的活動權杖。
+        case activityTokenOnly
+
+        /// 範圍由窄到寬:併成一輪時取寬的。
+        private var breadth: Int {
+            switch self {
+            case .activityTokenOnly: 0
+            case .revocationsOnly: 1
+            case .withoutNames: 2
+            case .everything: 3
             }
+        }
+
+        func merged(with other: ReconcileScope?) -> ReconcileScope {
+            guard let other, other.breadth > breadth else { return self }
+            return other
         }
     }
 
-    /// 對還沒以目前 token 帶裝置 id 註冊過的配對(token 輪替、舊版 app)向後台註冊，逐組記錄成功與否。
-    /// 主機上的配對檔只有密鑰，不必改。失敗的下次再試。
-    public func refreshRegistrations() async {
-        guard !store.pairings.isEmpty, let device = try? device(), await platform.authorization() == .authorized,
-              let token = try? await platform.deviceToken() else { return }
-        let hex = Self.hex(token)
-        for keyHash in store.pairings.values.sorted() where store.registeredTokens[keyHash] != hex {
-            do {
-                // 沒記過種類(舊版 app 開的)不帶，後台保留原本的偏好。
-                let profile = store.host(forKeyHash: keyHash).flatMap { profile(forHost: $0) }
-                try await session.registerPushPairing(
-                    keyHash: keyHash, deviceToken: hex, environment: configuration.environment, device: device,
-                    kinds: store.kinds(forKeyHash: keyHash), profile: profile)
-                store.setRegisteredToken(hex, forKeyHash: keyHash)
-                if let profile { noteBackendProfile(profile, forKeyHash: keyHash) }
-            } catch {
-                continue
+    /// 一輪對帳(#760):待撤銷、註冊(權杖輪替、舊版 app)與補名一起算成請求送出。失敗的下一輪自然補上
+    /// (啟動、網路恢復、改名時呼叫);同時只跑一輪,期間的要求併成再跑一輪;登入失效就停。
+    public func reconcile() async {
+        await reconcile(scope: .everything)
+    }
+
+    func reconcile(scope: ReconcileScope) async {
+        guard !reconcileRunning else {
+            reconcileQueued = scope.merged(with: reconcileQueued)
+            await withCheckedContinuation { reconcileWaiters.append($0) }
+            return
+        }
+        reconcileRunning = true
+        defer {
+            reconcileRunning = false
+            reconcileQueued = nil
+            let waiters = reconcileWaiters
+            reconcileWaiters = []
+            for waiter in waiters { waiter.resume() }
+        }
+        var scope = scope
+        while true {
+            guard await runReconcileRound(scope: scope) else { return }
+            guard let queued = reconcileQueued else { return }
+            reconcileQueued = nil
+            scope = queued
+        }
+    }
+
+    /// - Returns: `false` 表示登入已失效。
+    private func runReconcileRound(scope: ReconcileScope) async -> Bool {
+        if scope == .activityTokenOnly {
+            let result = await PushReconciler.run(
+                desired: PushDesiredState(deviceToken: nil, activityToken: activityToken),
+                observed: PushObservedState(registeredActivityToken: registeredActivityToken)
+            ) { request in
+                try await self.send(request)
             }
+            return !result.signedOut
+        }
+        let pairings = store.pairings.sorted { $0.value < $1.value }.map {
+            PushDesiredPairing(keyHash: $0.value, kinds: store.kinds(forKeyHash: $0.value), profile: profile(forHost: $0.key))
+        }
+        var deviceTokenHex: String?
+        if scope != .revocationsOnly, !pairings.isEmpty, (try? device()) != nil, await platform.authorization() == .authorized,
+           let token = try? await platform.deviceToken() {
+            deviceTokenHex = Self.hex(token)
+        }
+        var knownProfiles = backendProfiles
+        if scope == .withoutNames {
+            for pairing in pairings {
+                knownProfiles[pairing.keyHash] = pairing.profile
+            }
+        }
+        let desired = PushDesiredState(
+            deviceToken: deviceTokenHex, pairings: pairings, revocations: pendingRevocations.keyHashes, activityToken: activityToken)
+        let observed = PushObservedState(
+            registeredTokens: store.registeredTokens, backendProfiles: knownProfiles, registeredActivityToken: registeredActivityToken)
+        let result = await PushReconciler.run(desired: desired, observed: observed) { request in
+            try await self.send(request)
+        }
+        return !result.signedOut
+    }
+
+    /// 送出一個請求,成功才記下結果。
+    private func send(_ request: PushRequest) async throws {
+        switch request {
+        case .register(let keyHash, let deviceToken, let kinds, let profile):
+            let identity = try device()
+            try await session.registerPushPairing(
+                keyHash: keyHash, deviceToken: deviceToken, environment: configuration.environment, device: identity,
+                kinds: kinds, profile: profile)
+            store.setRegisteredToken(deviceToken, forKeyHash: keyHash)
+            if let profile { noteBackendProfile(profile, forKeyHash: keyHash) }
+        case .updateProfile(let keyHash, let profile):
+            try await session.updatePushPairing(keyHash: keyHash, profile: profile)
+            backendProfiles[keyHash] = profile
+        case .revoke(let keyHash):
+            try await session.revokePushPairing(keyHash: keyHash)
+            pendingRevocations.remove(keyHash)
+        case .registerActivityToken(let token):
+            let identity = try device()
+            try await session.registerLiveActivityToken(deviceID: identity.id, token: token, environment: configuration.environment)
+            registeredActivityToken = token
+        case .removeActivityToken:
+            let identity = try device()
+            try await session.removeLiveActivityToken(deviceID: identity.id)
+            registeredActivityToken = nil
         }
     }
 
@@ -512,14 +591,17 @@ public final class PushService {
     nonisolated public static let nothingAfterRemoving: @Sendable () async -> Void = {}
 
     /// 移除主機時：不等待地刪掉那台主機上的配對並撤銷(行為規格 F14)。刪完配對後呼叫 `afterRemoving`(例如關閉為此另開的連線)。
+    /// `installer` 是 `nil`(連不上主機服務)時只撤銷後台配對。
+    /// 回傳的 task 在配對刪完、後台撤銷後結束(呼叫端要排在它之後做事時等它)。
+    @discardableResult
     public func forget(
-        hostID: String, installer: any PushPluginInstalling,
+        hostID: String, installer: (any PushPluginInstalling)?,
         afterRemoving: @escaping @Sendable () async -> Void = PushService.nothingAfterRemoving
-    ) {
-        guard let keyHash = store.keyHash(forHost: hostID) else { return }
+    ) -> Task<Void, Never>? {
+        guard let keyHash = store.keyHash(forHost: hostID) else { return nil }
         store.setKeyHash(nil, forHost: hostID)
-        Task {
-            try? await installer.remove()
+        return Task {
+            try? await installer?.remove()
             await afterRemoving()
             await revoke(keyHash: keyHash)
         }
@@ -692,6 +774,9 @@ public final class PushModel {
 
     private var testNotificationSender: (any PushTestNotificationSending)? { service?.testNotifications ?? testSender }
 
+    /// 測試通知失敗的底層原因記到這裡(#815;畫面訊息不變)。
+    public var diagnosticEvents: DiagnosticEvents = .discarding
+
     /// 通知開著、而且有送出管道時才能送測試通知。
     public var canSendTestNotification: Bool {
         state == .on && hostID != nil && testNotificationSender != nil
@@ -707,10 +792,12 @@ public final class PushModel {
         guard canSendTestNotification, testNotification != .sending,
               let sender = testNotificationSender, let hostID else { return }
         testNotification = .sending
+        let startedAt = ContinuousClock.now
         do {
             try await sender.sendTest(hostID: hostID)
             testNotification = .sent
         } catch PushTestNotificationError.notPaired {
+            diagnosticEvents.record(PushTestFailureDiagnostic.event(for: PushTestNotificationError.notPaired, elapsed: ContinuousClock.now - startedAt))
             // 主機上已沒有有效配對(被刪、後台已撤銷):與改靜音遇到 notPaired 相同，這台回到未開啟並撤銷後台配對，使用者重新開啟。
             testNotification = .failed(DisplayedError(
                 Self.describeTestFailure(PushTestNotificationError.notPaired), error: PushTestNotificationError.notPaired))
@@ -721,6 +808,7 @@ public final class PushModel {
             state = .off
             problem = nil
         } catch {
+            diagnosticEvents.record(PushTestFailureDiagnostic.event(for: error, elapsed: ContinuousClock.now - startedAt))
             testNotification = .failed(DisplayedError(Self.describeTestFailure(error), error: error))
         }
     }
@@ -1022,7 +1110,7 @@ public struct PushRoute: Equatable, Sendable {
     /// 主機服務事件(#293,如 `host_service_updated`);有值時開那台主機的編輯頁，不開聊天(`test` 與 `daily_limit_reached` 例外,見上)。
     public var event: String?
     /// 帳號頁「傳送測試通知」(#328)的 `event`:只開 app,不開任何畫面。
-    public static let testEvent = "test"
+    public static let testEvent = PushForegroundPresentation.testEvent
     /// 每日通知上限通知(#675)的 `event`:會員層級、不屬於哪個 Agent,開帳號頁。
     public static let dailyLimitEvent = PushKind.dailyLimitReachedCode
     /// 方案用量快用完(#707):根層 `agent` 指出哪個 Agent,開那台主機的主機首頁(用量圓環卡在用量區)。

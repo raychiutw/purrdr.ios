@@ -259,7 +259,7 @@ struct AgentListModelTests {
         try shell.write(Fixtures.transcript(), to: ".claude/projects/-Users-demo-Projects-garden-journal/00000000-0000-0000-0000-000000000001.jsonl")
         let host = RoutingHost(shell: shell)
         await host.bridge.expect(Self.bridge, reply: .recorded("session.snapshot.ndjson"))
-        let model = AgentListModel(client: HerdrClient(channel: host), transcripts: TranscriptReader(channel: host))
+        let model = AgentListModel(client: HerdrClient(channel: host), transcripts: TranscriptReader(connection: ShellConversationConnection(host: host)))
 
         await model.load()
 
@@ -276,7 +276,7 @@ struct AgentListModelTests {
         }
         // fixture 最後一則 agent 文字的時間戳 2026-11-13T23:59:52.797Z。
         #expect(abs(date.timeIntervalSince1970 - 1_794_614_392.797) < 0.001)
-        #expect(await host.shellCommands.count == 1)
+        #expect(await host.previewReads.count == 1)
     }
 
     /// R-I04:預覽帶讀取時的 session;session 改變(herdr 回收 pane 給新聊天)就丟，不顯示舊聊天的最後一行。
@@ -291,7 +291,7 @@ struct AgentListModelTests {
                 $0["agent_session"] = ["source": "herdr:claude", "agent": "claude", "kind": "id", "value": "00000000-0000-0000-0000-0000000000cc"]
             }
         })
-        let model = AgentListModel(client: HerdrClient(channel: host), transcripts: TranscriptReader(channel: host))
+        let model = AgentListModel(client: HerdrClient(channel: host), transcripts: TranscriptReader(connection: ShellConversationConnection(host: host)))
         await model.load()
         #expect(Self.row("w1:p6", in: model)?.preview != Optional(.none))
 

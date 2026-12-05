@@ -2,6 +2,7 @@ import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrDemo
+import PurrdrHTTPS
 import PurrdrSSH
 import PurrdrTestSupport
 import Testing
@@ -46,7 +47,7 @@ struct AgentFileLoadsTests {
 
     @Test("對話的存取範圍：Agent 的工作目錄、對話紀錄裡檔案卡片的路徑與目前的對話紀錄(Demo ledger 的檔案情境)")
     func conversationScope() async throws {
-        let connection = SSHHostConnection(channel: DemoHost(scenario: .agentFiles))
+        let connection = HTTPSHostConnection(transport: DemoHostServiceTransport(host: DemoHost(scenario: .agentFiles)), deviceToken: { "demo-device-token" })
         let model = ConversationModel(
             client: HerdrClient(connection: connection), transcripts: TranscriptReader(connection: connection), paneID: "w1:p1",
             knownSessionID: nil, cache: InMemoryConversationCache())
@@ -62,7 +63,7 @@ struct AgentFileLoadsTests {
 
     @Test("快取先還原時，存取範圍還沒有工作目錄;第一次輪詢後才有，卡片據此重載(#663 預讀造成的回歸)")
     func scopeAnchorAppearsAfterFirstPoll() async throws {
-        let connection = SSHHostConnection(channel: DemoHost(scenario: .agentFiles))
+        let connection = HTTPSHostConnection(transport: DemoHostServiceTransport(host: DemoHost(scenario: .agentFiles)), deviceToken: { "demo-device-token" })
         let cache = InMemoryConversationCache()
         let first = ConversationModel(
             client: HerdrClient(connection: connection), transcripts: TranscriptReader(connection: connection), paneID: "w1:p1",
@@ -84,7 +85,7 @@ struct AgentFileLoadsTests {
 
     @Test("已送出圖片情境：對話的存取範圍帶使用者 prompt 的上傳路徑，放行且標成使用者上傳(#428)")
     func sentImagesScope() async throws {
-        let connection = SSHHostConnection(channel: DemoHost(scenario: .sentImages))
+        let connection = HTTPSHostConnection(transport: DemoHostServiceTransport(host: DemoHost(scenario: .sentImages)), deviceToken: { "demo-device-token" })
         let model = ConversationModel(
             client: HerdrClient(connection: connection), transcripts: TranscriptReader(connection: connection), paneID: "w1:p1",
             knownSessionID: nil, cache: InMemoryConversationCache())
@@ -173,7 +174,7 @@ struct AgentFileLoadsTests {
 
     @Test("已送出圖片情境:使用者送出的檔案卡片取自上傳路徑,CSV 還在主機、壓縮檔已被清掉(#429)")
     func sentFilesScenario() async throws {
-        let connection = SSHHostConnection(channel: DemoHost(scenario: .sentImages))
+        let connection = HTTPSHostConnection(transport: DemoHostServiceTransport(host: DemoHost(scenario: .sentImages)), deviceToken: { "demo-device-token" })
         let model = ConversationModel(
             client: HerdrClient(connection: connection), transcripts: TranscriptReader(connection: connection), paneID: "w1:p1",
             knownSessionID: nil, cache: InMemoryConversationCache())

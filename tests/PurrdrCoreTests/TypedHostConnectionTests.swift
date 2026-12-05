@@ -5,79 +5,13 @@ import PurrdrSSH
 import PurrdrTestSupport
 import Testing
 
-/// 型別化主機操作(ADR-0015、#594):SSH 經 herdr NDJSON 與腳本格式、HTTPS 直接對應主機服務訊息，
-/// 兩種連線方式對同一個型別化介面給出相同的值;`FakeHostConnection` 也能直接回型別化的值。
+/// 型別化主機操作(ADR-0015、#594、#783):HTTPS 直接對應主機服務訊息(SSH 主機也經橋接走同一條);`FakeHostConnection` 也能直接回型別化的值。
 @Suite("型別化主機連線操作")
 struct TypedHostConnectionTests {
-    static let bridgeCommand = HerdrClientTests.bridgeCommand
     static let sessionID = "00000000-0000-0000-0000-000000000001"
     static let cwd = "/Users/demo/Projects/garden-journal"
     static let path = "/Users/demo/.claude/projects/-Users-demo-Projects-garden-journal/\(sessionID).jsonl"
     static let location = TranscriptLocation(locator: .claude, reference: .id(sessionID), cwd: cwd)
-
-    // MARK: - SSH(錄製 fixture 與腳本輸出)
-
-    @Test("SSH 讀 snapshot:送 session.snapshot,型別化的值與 HerdrClient 解出的相同")
-    func sshSnapshot() async throws {
-        let host = FakeHost()
-        await host.expect(Self.bridgeCommand, reply: .recorded("session.snapshot.ndjson"))
-        await host.expect(Self.bridgeCommand, reply: .recorded("session.snapshot.ndjson"))
-        let connection = SSHHostConnection(channel: host)
-
-        let typed = try await connection.readSnapshot()
-        let viaClient = try await HerdrClient(connection: connection).snapshot()
-
-        #expect(typed == viaClient)
-        #expect(typed.agents.count == 3)
-        let first = try #require(await host.executions.first)
-        #expect(first.stdinText == #"{"id":"purrdr:session.snapshot","method":"session.snapshot","params":{}}"# + "\n")
-    }
-
-    @Test("SSH 送鍵與送文字:一行 pane.send_keys／pane.send_text,SSH 不帶比對欄位")
-    func sshSendKeysAndText() async throws {
-        let host = FakeHost()
-        let ok = FakeReply(stdout: Data(#"{"id":"purrdr:x","result":{"type":"ok"}}"#.utf8 + [0x0A]), trigger: .afterStdinLine)
-        await host.expect(Self.bridgeCommand, reply: ok)
-        await host.expect(Self.bridgeCommand, reply: ok)
-        let connection = SSHHostConnection(channel: host)
-
-        try await connection.sendKeys(paneID: "w1:p6", keys: ["down", "enter"], expecting: SendExpectation(session: Self.sessionID))
-        try await connection.sendText(paneID: "w1:p6", text: "hi", expecting: SendExpectation(session: Self.sessionID))
-
-        let stdin = await host.executions.compactMap(\.stdinText)
-        #expect(stdin == [
-            #"{"id":"purrdr:pane.send_keys","method":"pane.send_keys","params":{"keys":["down","enter"],"pane_id":"w1:p6"}}"# + "\n",
-            #"{"id":"purrdr:pane.send_text","method":"pane.send_text","params":{"pane_id":"w1:p6","text":"hi"}}"# + "\n",
-        ])
-    }
-
-    @Test("SSH 讀畫面:pane.read visible,回傳錄製的畫面文字")
-    func sshReadPane() async throws {
-        let host = FakeHost()
-        await host.expect(Self.bridgeCommand, reply: .recorded("pane.read.agents-pane.ndjson"))
-
-        let screen = try await SSHHostConnection(channel: host).readPaneScreen(paneID: "w1:pA", lines: 40, format: .text)
-
-        #expect(screen.contains("The CSV export change is merged"))
-        let stdin = try #require(await host.executions.first?.stdinText)
-        #expect(stdin.contains(#""source":"visible""#) && stdin.contains(#""lines":40"#))
-    }
-
-    @Test("SSH 定位與讀視窗:解析腳本輸出成 TranscriptFile 與 TranscriptChunk")
-    func sshLocateAndWindow() async throws {
-        let host = FakeHost()
-        await host.expect(TranscriptCommand.locate(Self.location), reply: FakeReply(stdout: Data("\(Self.path)\n48213\n".utf8)))
-        await host.expect(
-            TranscriptCommand.window(path: Self.path, end: 140, lines: 300, chunkBytes: 4 << 20, maxBytes: 0),
-            reply: FakeReply(stdout: Data("100 130\n20\t{\"n\":1}\n8\t{\"n\":2}\n".utf8)))
-        let connection = SSHHostConnection(channel: host)
-
-        let file = try await connection.locateTranscript(Self.location)
-        let chunk = try await connection.readTranscriptWindow(path: Self.path, end: 140, lines: 300, maxBytes: 0)
-
-        #expect(file == TranscriptFile(path: Self.path, size: 48213))
-        #expect(chunk == TranscriptChunk(start: 100, end: 130, lines: [#"{"n":1}"#, #"{"n":2}"#]))
-    }
 
     // MARK: - HTTPS(直接對應主機服務訊息)
 
@@ -104,9 +38,9 @@ struct TypedHostConnectionTests {
         #expect(try Self.sent(service, type: "agents.list")["type"] as? String == "agents.list")
     }
 
-    @Test("HTTPS 送鍵與送文字:帶 pane_id 與 expected_session(主機服務 0.7.0 起)")
+    @Test("HTTPS 送鍵與送文字:帶 pane_id 與 expected_session")
     func httpsSendKeysAndText() async throws {
-        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.7.0"))
+        let service = try await FakeHostService.start(.init(hostServiceVersion: FakeHostService.currentVersion))
         defer { Task { await service.stop() } }
         let connection = Self.connection(to: service)
         let expecting = SendExpectation(session: "00000000-0000-0000-0000-000000000001")
@@ -125,7 +59,7 @@ struct TypedHostConnectionTests {
 
     @Test("HTTPS 送出時 session 已換:丟 paneChanged(什麼都沒送出)")
     func httpsSendKeysPaneChanged() async throws {
-        let service = try await FakeHostService.start(.init(hostServiceVersion: "0.7.0", paneSessions: ["w1:p6": "another"]))
+        let service = try await FakeHostService.start(.init(hostServiceVersion: FakeHostService.currentVersion, paneSessions: ["w1:p6": "another"]))
         defer { Task { await service.stop() } }
 
         await #expect(throws: HostServiceError.paneChanged) {
@@ -136,7 +70,7 @@ struct TypedHostConnectionTests {
     @Test("HTTPS 讀畫面:pane.read visible;ansi 帶 format;主機服務太舊要求更新")
     func httpsReadPane() async throws {
         let service = try await FakeHostService.start(.init(
-            hostServiceVersion: "0.7.0", paneScreens: ["w1:p6": "plain"], ansiPaneScreens: ["w1:p6": "\u{1B}[2mansi"]))
+            hostServiceVersion: FakeHostService.currentVersion, paneScreens: ["w1:p6": "plain"], ansiPaneScreens: ["w1:p6": "\u{1B}[2mansi"]))
         defer { Task { await service.stop() } }
         let connection = Self.connection(to: service)
 
@@ -181,14 +115,13 @@ struct TypedHostConnectionTests {
         }
     }
 
-    @Test("定位對話紀錄:不安全的位置不送出(兩種連線方式一致)")
+    @Test("定位對話紀錄:不安全的位置不送出")
     func unsafeLocationIsRejected() async throws {
         let unsafe = TranscriptLocation(locator: .claude, reference: .id("../etc"), cwd: Self.cwd)
         let service = try await FakeHostService.start(.init())
         defer { Task { await service.stop() } }
 
         await #expect(throws: TranscriptReadError.invalidReference) { _ = try await Self.connection(to: service).locateTranscript(unsafe) }
-        await #expect(throws: TranscriptReadError.invalidReference) { _ = try await SSHHostConnection(channel: FakeHost()).locateTranscript(unsafe) }
     }
 
     // MARK: - FakeHostConnection

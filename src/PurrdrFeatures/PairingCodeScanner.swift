@@ -84,11 +84,11 @@ struct PairingCodeScannerView: View {
                                 Label("Turn On Flashlight", systemImage: "flashlight.off.fill")
                             }
                         }
-                        .buttonStyle(.bordered)
+                        .secondaryInlineButton()
                         .accessibilityIdentifier("scanner.torch")
                     }
                     Button("Enter Manually") { dismiss() }
-                        .buttonStyle(.bordered)
+                        .secondaryInlineButton()
                         .accessibilityIdentifier("scanner.manual")
                 }
                 .padding(.bottom)

@@ -8,8 +8,6 @@ import SwiftUI
 struct WindowDetail: View {
     let hosts: HostsModel
     let navigation: TopNavigationModel
-    /// 寬視窗時帳號頭像掛在這一欄的工具列右側(最右邊那欄,視窗右上角;#520);`nil` 時由列表頂列放。
-    var account: AnyView?
     /// 新增聊天頁(#621):寬視窗推進這一欄(對話欄)的堆疊,左上系統返回離開。
     var newChat: (() -> AnyView)?
 
@@ -29,7 +27,6 @@ struct WindowDetail: View {
                 }
             }
             .appNavigationBackground()
-            .accountToolbarItem(account)
             .navigationDestination(isPresented: $navigation.isNewChatOpen) {
                 if let newChat { newChat() }
             }
@@ -214,38 +211,5 @@ public struct PurrdrCommands: Commands {
         return Button(command.title(in: context)) { (focused ?? WindowCommandsHub.shared.latest)?.perform(command) }
             .keyboardShortcut(command.shortcut)
             .disabled(!command.isEnabled(in: context))
-    }
-}
-
-// MARK: - 帳號頭像(寬視窗,#520)
-
-/// 最右邊那欄工具列 trailing 的帳號頭像。iOS 27 起用釘住的 trailing(空間不夠也不收進溢出選單),iOS 26 退回一般 trailing。
-/// 頭像自己就是玻璃圓鈕(同共用頂列),所以工具列不再疊一層底(`sharedBackgroundVisibility(.hidden)`);iOS 27 另外拿掉工具列項目的內容邊距,
-/// 讓圓鈕貼滿。
-struct AccountToolbarItem: ToolbarContent {
-    let account: AnyView
-
-    var body: some ToolbarContent {
-        #if os(iOS)
-        if #available(iOS 27, *) {
-            ToolbarItem(placement: .topBarPinnedTrailing) { account }
-                .sharedBackgroundVisibility(.hidden)
-                .contentMarginsRemoved()
-        } else {
-            ToolbarItem(placement: .topBarTrailing) { account }
-                .sharedBackgroundVisibility(.hidden)
-        }
-        #else
-        ToolbarItem(placement: .automatic) { account }
-        #endif
-    }
-}
-
-extension View {
-    /// 放上帳號頭像;`nil` 時不加(窄視窗,頭像在列表頂列)。
-    func accountToolbarItem(_ account: AnyView?) -> some View {
-        toolbar {
-            if let account { AccountToolbarItem(account: account) }
-        }
     }
 }

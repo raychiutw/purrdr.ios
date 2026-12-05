@@ -26,4 +26,39 @@ struct DisabledProminentButtonTests {
         #expect(!guide.contains("guide.connecting\""), "guide.connecting 停用按鈕已拿掉")
         #expect(guide.contains("guide.connectingCancel"))
     }
+
+    /// `FilledProminentModifier` 停用分支的原始碼(`if !isEnabled {` 到 `} else {`)。
+    private static func disabledBranch() throws -> String {
+        let style = try source("FilledProminentButtonStyle.swift")
+        let start = try #require(style.range(of: "if !isEnabled {"))
+        let end = try #require(style.range(of: "} else {", range: start.upperBound..<style.endIndex))
+        return String(style[start.upperBound..<end.lowerBound])
+    }
+
+    @Test("停用時不退回系統 prominent 停用外觀(深色模式在玻璃上是黑底看不見,#812)", .timeLimit(.minutes(1)))
+    func disabledBranchDoesNotUseSystemProminent() throws {
+        let branch = try Self.disabledBranch()
+        #expect(!branch.contains(".borderedProminent"), "停用分支:\(branch)")
+        #expect(!branch.contains(".glassProminent"), "停用分支:\(branch)")
+        #expect(branch.contains("DisabledProminentButtonStyle()"), "停用要用自畫的中性樣式:\(branch)")
+    }
+
+    @Test("中性停用樣式:次要文字色加淡填色、膠囊形", .timeLimit(.minutes(1)))
+    func neutralStyleUsesReadableTextAndFill() throws {
+        let style = try Self.source("FilledProminentButtonStyle.swift")
+        #expect(style.contains("struct DisabledProminentButtonStyle: ButtonStyle"))
+        #expect(style.contains(".foregroundStyle(.secondaryText)"), "停用字色用已驗對比的次要文字色")
+        #expect(style.contains("DisabledProminentFill"), "填色取自有對比測試的常數")
+        #expect(style.contains("in: Capsule()"), "會停用的填色按鈕都是膠囊(SwiftUI 讀不到 buttonBorderShape)")
+    }
+
+    @Test("新增主機引導:輸入欄位聚焦(鍵盤升起)時收起底部面板,不蓋住欄位也不和「完成」重疊", .timeLimit(.minutes(1)))
+    func guideHidesBottomPanelWhileEditing() throws {
+        let guide = try Self.source("AddHostGuideView.swift")
+        #expect(guide.contains("AddHostGuideModel.showsBottomPanel(editing: focus)"), "底部面板的顯示規則取自 model")
+        #expect(guide.contains(".safeAreaInset(edge: .bottom) { bottomPanel }"))
+        let keyboardAdvance = try #require(guide.range(of: "private var keyboardAdvance"))
+        let body = String(guide[keyboardAdvance.upperBound...].prefix(700))
+        #expect(body.contains("guide.next"), "面板收起後,鍵盤上方要有往下一步的「Next」(識別碼沿用 guide.next,UI 測試才點得到)")
+    }
 }

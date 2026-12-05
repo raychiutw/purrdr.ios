@@ -36,12 +36,12 @@ package final class HostState {
         hostServiceVersion.flatMap(HostServiceVersion.init)
     }
 
-    /// 這台主機的主機服務夠不夠新、能用這項功能:依版本判斷功能的唯一入口(門檻只登記在
-    /// `HostServiceFeature.minimumVersion`)。還不知道版本(還沒連上、SSH 與 Demo 主機)時先當可用,
+    /// 這台主機的主機服務夠不夠新、能用這項功能:依版本判斷功能的唯一入口(門檻只有單一最低版本
+    /// `HostServiceRequirement`)。還不知道版本(還沒連上、SSH 與 Demo 主機)時先當可用,
     /// 送出時版本不足會說明要更新主機服務。
     package func supports(_ feature: HostServiceFeature) -> Bool {
         guard let installed = hostServiceVersion else { return true }
-        return feature.isAvailable(onHostServiceVersion: installed)
+        return HostServiceRequirement.isSatisfied(by: installed)
     }
 
     package func setPaired(_ paired: Bool) {

@@ -158,20 +158,20 @@ extension XCUIApplication {
     }
 }
 
-/// 頂層 tab(#390、#503:設定併進帳號 sheet,只有四個;名稱是 tab bar 按鈕的英文標籤)。
+/// 頂層 tab(#848:聊天、檔案、流量、設定;名稱是 tab bar 按鈕的英文標籤)。
 enum AppTab: String {
     case chats = "Chats"
     case files = "Files"
-    case hosts = "Hosts"
     case traffic = "Traffic"
+    case settings = "Settings"
 
     /// 繁體中文介面的 tab 標籤。
     var traditionalChinese: String {
         switch self {
         case .chats: "聊天"
         case .files: "檔案"
-        case .hosts: "主機"
         case .traffic: "流量"
+        case .settings: "設定"
         }
     }
 }
@@ -190,25 +190,23 @@ extension XCUIApplication {
         if !button.isSelected { button.tap() }
     }
 
-    /// 設定(#503:併在帳號與設定 sheet 的第一層):點帳號鈕開 sheet。沒登入時第一層是「登入或加入」選擇頁(`account.signedOut`),
-    /// 登入後是帳號頁(`sheet.account`);兩種都帶著設定的段落。
+    /// 設定 tab 根頁的一般設定分類或支援、關於(#853):`notifications`、`appearance`、`chatAndInput`、`appLock`、`demoMode`、`support`、`about`。
+    /// 在根頁捲到那一列(lazy 清單)再點,推入那一頁短頁。
     @MainActor
-    func openSettingsSheet(file: StaticString = #filePath, line: UInt = #line) {
-        openAccount(file: file, line: line)
-        waitForAccountSheet(file: file, line: line)
+    func openSettingsPage(_ page: String, file: StaticString = #filePath, line: UInt = #line) {
+        openSettingsTab(file: file, line: line)
+        let row = buttons["settings.nav.\(page)"].firstMatch
+        scrollIntoView(row, search: .down)
+        XCTAssertTrue(row.waitUntilExists(timeout: 10), "設定根頁沒有 \(page) 這一列", file: file, line: line)
+        row.tap()
     }
 
-    /// 等帳號與設定 sheet 出現(`sheet.account` 或沒登入的 `account.signedOut`)。
+    /// 等帳號頁出現(`sheet.account` 或沒登入的 `account.signedOut`)。
     @MainActor
     func waitForAccountSheet(timeout: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(
             UITestWait.until(timeout: timeout) { self.element("sheet.account").exists || self.element("account.signedOut").exists },
             "沒有開出帳號與設定", file: file, line: line)
-        // 帳號與設定是滿版 cover(#623):蓋住底下頁面,頂列的帳號鈕點不到。
-        // (XCUITest 的 accessibility tree 仍列出被蓋住的內容,所以不能驗「不存在」;VoiceOver 由 modal 呈現與 `.isModal` 隔開。)
-        XCTAssertTrue(
-            UITestWait.until(timeout: 5) { !self.buttons["toolbar.account"].firstMatch.isHittable },
-            "滿版帳號頁開著時,底下頁面的帳號鈕仍點得到", file: file, line: line)
     }
 
     /// modal 的關閉鈕在左上、確認 ✓ 在右上(#613):以按鈕中心相對視窗中線判斷。
@@ -225,37 +223,85 @@ extension XCUIApplication {
         }
     }
 
-    /// 硬體鍵盤 Option-Command-, 開帳號與設定(App Settings…)。
+    /// 硬體鍵盤 Option-Command-, 切到設定 tab(App Settings…,#852),再點帳號卡開帳號頁(App 設定在帳號頁裡)。
     /// 不是 Command-,:那是 iPadOS 選單列系統自動產生、不能取代的「Settings…」(開 iOS 設定 app 裡這個 app 的頁面),
     /// app 有設定頁後(同一輪測試第二次啟動起)系統會接走它——實測前景變成系統「設定」app(HIG〈The menu bar〉:
     /// Reserve the YourAppName > Settings menu item for opening your app's page in iPadOS Settings)。
     @MainActor
     func openAccountWithShortcut(file: StaticString = #filePath, line: UInt = #line) {
         typeKey(",", modifierFlags: [.command, .option])
+        XCTAssertTrue(buttons["settings.accountCard"].firstMatch.waitUntilExists(timeout: 10), "快捷鍵沒有切到設定 tab", file: file, line: line)
+        buttons["settings.accountCard"].firstMatch.tap()
         waitForAccountSheet(file: file, line: line)
         XCTAssertNotEqual(
             XCUIApplication(bundleIdentifier: "com.apple.Preferences").state, .runningForeground,
             "快捷鍵開成了系統設定 app", file: file, line: line)
     }
 
-    /// 以左上角「X」關閉帳號與設定 sheet(#503、#613)並等它消失。
+    /// 從帳號頁(或它的子頁)一層層返回到設定根頁(#852:帳號頁是設定 tab 堆疊裡的一頁,沒有 X)並等它消失。
     @MainActor
     func closeAccountSheet(file: StaticString = #filePath, line: UInt = #line) {
-        let close = buttons["member.close"].exists ? buttons["member.close"] : buttons["member.signIn.cancel"]
-        XCTAssertTrue(close.waitUntilExists(timeout: 5), "帳號與設定沒有左上角 X", file: file, line: line)
-        XCTAssertLessThan(close.frame.midX, windows.firstMatch.frame.midX, "帳號與設定的 X 不在左上", file: file, line: line)
-        close.tap()
+        openSettingsTab(file: file, line: line)
         XCTAssertTrue(
             UITestWait.until(timeout: 5) { !self.element("sheet.account").exists && !self.element("account.signedOut").exists },
-            "按 X 後帳號與設定沒有關閉", file: file, line: line)
+            "返回後帳號頁沒有離開", file: file, line: line)
     }
 
-    /// 主機 tab(單台主機總頁;右上的新增主機鈕一直都在)。
+    /// 設定 tab 的根頁(主機清單;右上的新增主機鈕只在根頁):已經推進子頁時先一層層返回。
     @MainActor
-    func openHostsTab(file: StaticString = #filePath, line: UInt = #line) {
-        openTab(.hosts, file: file, line: line)
+    func openSettingsTab(file: StaticString = #filePath, line: UInt = #line) {
+        openTab(.settings, file: file, line: line)
+        for _ in 0..<6 where !buttons["hosts.add"].waitUntilExists(timeout: 1) {
+            navigationBars.buttons.element(boundBy: 0).tap()
+        }
         scrollToTopBar(containing: "hosts.add")
-        XCTAssertTrue(buttons["hosts.add"].waitUntilExists(timeout: 10), "沒有開出主機 tab", file: file, line: line)
+        XCTAssertTrue(buttons["hosts.add"].waitUntilExists(timeout: 10), "沒有開出設定 tab 的根頁", file: file, line: line)
+    }
+
+    /// 設定 tab 的主機清單裡某台主機的列(`name` 為 `nil` 是第一台)。
+    @MainActor
+    func settingsHostRow(_ name: String? = nil) -> XCUIElement {
+        if let name { return buttons["settings.host.\(name)"].firstMatch }
+        return buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "settings.host.")).firstMatch
+    }
+
+    /// 設定 tab → 點主機清單的一列,開那台主機的詳細頁(`name` 為 `nil` 是第一台)。不改選取中主機。
+    @MainActor
+    func openHostDetail(_ name: String? = nil, file: StaticString = #filePath, line: UInt = #line) {
+        openSettingsTab(file: file, line: line)
+        let row = settingsHostRow(name)
+        XCTAssertTrue(row.waitUntilExists(timeout: 10), "設定根頁沒有主機 \(name ?? "(第一台)")", file: file, line: line)
+        scrollIntoView(row, timeout: 5)
+        row.tap()
+        XCTAssertTrue(element("hosts.status").waitUntilExists(timeout: 10), "沒有開出主機詳細頁", file: file, line: line)
+    }
+
+    /// 主機詳細頁 → 「通知」列,推入通知子頁(#854)。
+    @MainActor
+    func openHostNotifications(file: StaticString = #filePath, line: UInt = #line) {
+        let row = element("hosts.notifications")
+        XCTAssertTrue(scrollIntoView(row, search: .down, limit: 12, timeout: 5), "主機頁沒有通知列", file: file, line: line)
+        row.tap()
+        XCTAssertTrue(element("hosts.notifications.page").waitUntilExists(timeout: 10), "沒有開出通知子頁", file: file, line: line)
+    }
+
+    /// 主機詳細頁 → 「Agent」列 → 某種 Agent(`canonicalName`,例如 `codex`),推入第 4 層 Agent 詳細頁(#854)。
+    @MainActor
+    func openHostAgent(_ canonicalName: String, file: StaticString = #filePath, line: UInt = #line) {
+        let agents = element("hosts.agents")
+        XCTAssertTrue(scrollIntoView(agents, search: .down, limit: 12, timeout: 5), "主機頁沒有 Agent 列", file: file, line: line)
+        agents.tap()
+        XCTAssertTrue(element("hosts.agents.page").waitUntilExists(timeout: 10), "沒有開出 Agent 列表", file: file, line: line)
+        let row = element("hosts.agents.row.\(canonicalName)")
+        XCTAssertTrue(row.waitUntilExists(timeout: 10), "Agent 列表沒有 \(canonicalName)", file: file, line: line)
+        row.tap()
+        XCTAssertTrue(element("hosts.agents.detail").waitUntilExists(timeout: 10), "沒有開出 Agent 詳細頁", file: file, line: line)
+    }
+
+    /// 返回上一頁(導覽列左上的返回鈕)。
+    @MainActor
+    func goBackOnePage() {
+        navigationBars.buttons.element(boundBy: 0).tap()
     }
 
     /// 聊天 tab 右上的新增聊天(`square.and.pencil`)。
@@ -281,7 +327,7 @@ extension XCUIApplication {
         XCTAssertTrue(buttons["member.signIn.apple"].firstMatch.waitUntilExists(timeout: 10), "沒有登入頁", file: file, line: line)
     }
 
-    /// 主機 tab 首頁的一列(`hosts.connection`、`hosts.share`…):清單是 lazy 的,先捲到看得到再回傳。
+    /// 主機詳細頁的一列(`hosts.connection`、`hosts.share`…):清單是 lazy 的,先捲到看得到再回傳。
     @MainActor
     func overviewRow(_ identifier: String) -> XCUIElement {
         let row = buttons[identifier].firstMatch
@@ -290,21 +336,25 @@ extension XCUIApplication {
         return row
     }
 
-    /// 主機 tab 右上電腦圖示選單(#616)選了某一台(選單的項目名稱是主機名稱)。
+    /// 檔案 tab 右上電腦圖示選單選了某一台:改選取中主機(選單的項目名稱是主機名稱)。
     @MainActor
-    func selectHostOnHostsTab(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
-        let picker = buttons["hosts.host"].firstMatch
-        XCTAssertTrue(picker.waitUntilExists(timeout: 10), "主機 tab 右上沒有電腦圖示選單", file: file, line: line)
+    func selectHostOnFilesTab(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        openTab(.files, file: file, line: line)
+        let picker = buttons["files.host"].firstMatch
+        XCTAssertTrue(picker.waitUntilExists(timeout: 10), "檔案 tab 右上沒有電腦圖示選單", file: file, line: line)
         picker.tap()
         let item = buttons[name].firstMatch
         XCTAssertTrue(item.waitUntilExists(timeout: 5), "主機選單沒有 \(name)", file: file, line: line)
         item.tap()
     }
 
-    /// 開帳號頁:點右上角的帳號鈕(每個 tab 都有;AX 字級時系統把它收進工具列的溢出選單,#268)。
+    /// 開帳號頁:切到設定 tab 的根頁,點帳號卡(#852;沒有頭像鈕)。
     @MainActor
     func openAccount(file: StaticString = #filePath, line: UInt = #line) {
-        tapToolbarItem("toolbar.account", overflowLabel: "Account", file: file, line: line)
+        openSettingsTab(file: file, line: line)
+        let card = buttons["settings.accountCard"].firstMatch
+        XCTAssertTrue(card.waitUntilExists(timeout: 10), "設定根頁沒有帳號卡", file: file, line: line)
+        card.tap()
     }
 
     /// 收起對話的「⋯」選單:點導覽列中央(標題區,#515 起不是按鈕;點視窗中段會落在對話內容上,可能點到訊息裡的連結或卡片)。
@@ -313,14 +363,14 @@ extension XCUIApplication {
         navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
 
-    /// 打開對話右上角的「更多」選單並回傳其中的項目(`terminal.open`、`changes.open`、`layout.show`,#381)。
+    /// 打開對話右上角的「更多」選單並回傳其中的項目(`changes.open`、`layout.show`,#381;終端機在頂列,用 `openConversationTerminal`,#844)。
     @MainActor
     func conversationMoreItem(_ identifier: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         // 系統選單分段後不帶項目的 identifier,以標題(英文)找。
         let titles = [
             "menu.usage": "Usage & Context", "menu.permissionMode": "Permission Mode", "menu.model": "Model & Effort",
             "menu.sendWhenDone": "Send When Done", "menu.todos": "Todos", "menu.backgroundAgents": "Background Agents",
-            "terminal.open": "Pane Terminal", "changes.open": "Git Changes", "layout.show": "Show Layout",
+            "changes.open": "Git Changes", "layout.show": "Show Layout",
         ]
         let item = buttons.matching(NSPredicate(format: "identifier == %@ OR label BEGINSWITH %@", identifier, (titles[identifier] ?? identifier) + ",")).firstMatch
         // 選單內容在打開當下就定了:項目依聊天讀到的狀態(Agent 種類、模型)出現,還沒讀到就收起來重開。
@@ -328,10 +378,16 @@ extension XCUIApplication {
             tapToolbarItem("conversation.more", overflowLabel: "More", file: file, line: line)
             if item.waitUntilExists(timeout: 2) { return item }
             dismissConversationMenu()
-            _ = UITestWait.until(timeout: 2) { !self.buttons["terminal.open"].firstMatch.exists && !self.buttons["changes.open"].firstMatch.exists }
+            _ = UITestWait.until(timeout: 2) { !self.buttons["changes.open"].firstMatch.exists }
         }
         XCTAssertTrue(item.exists, "「更多」選單沒有 \(identifier)", file: file, line: line)
         return item
+    }
+
+    /// 點對話頂列第一層的終端機按鈕(#844);AX 字級時系統把它收進工具列的溢出選單。
+    @MainActor
+    func openConversationTerminal(file: StaticString = #filePath, line: UInt = #line) {
+        tapToolbarItem("terminal.open", overflowLabel: "Terminal", file: file, line: line)
     }
 
     /// 往下捲過的頁面頂列會收合(收合後只剩小標題、不渲染右側的按鈕):要點頂列按鈕前先把頁面捲回最上面。

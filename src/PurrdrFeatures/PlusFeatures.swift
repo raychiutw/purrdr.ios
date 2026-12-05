@@ -30,13 +30,13 @@ enum PlusFeature: String, CaseIterable, Identifiable {
         case .notifications: "Get notified when an agent needs you, finishes, or may be stuck"
         case .hostSync:
             subscribed
-                ? "Sync your hosts between your devices. Turn it on in the Hosts tab."
+                ? "Sync your hosts between your devices. Turn it on in Account."
                 : "Sync your hosts between your devices"
         case .devices: "Rename or turn off the devices that get notifications"
         }
     }
 
-    /// 只有通知裝置能點進去;通知與主機同步只是說明(開關在主機分頁的主機首頁)。
+    /// 只有通知裝置能點進去;通知與主機同步只是說明(通知開關在各主機的通知頁,主機同步在帳號頁)。
     var isInteractive: Bool { self == .devices }
 }
 
@@ -63,8 +63,8 @@ struct PlusFeatureStatus: Equatable {
 /// 功能列點了往右 push 對應的頁面(#619,列尾 > 一律 push):不關付費牆、不換成帳號 sheet。
 struct PlusFeatureLinks {
     var status: PlusFeatureStatus
-    /// 一項功能的目的頁。
-    var destination: (PlusFeature) -> AnyView
+    /// 一項功能的目的頁;`nil` 時功能列只是說明(設定 tab 的 Purrdr Plus 頁:通知裝置只有帳號頁一個父路由,#852)。
+    var destination: ((PlusFeature) -> AnyView)?
 }
 
 /// Plus 功能列推入的頁面:通知裝置。帳號頁與從頂層開的付費牆共用。

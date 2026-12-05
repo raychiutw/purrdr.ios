@@ -36,7 +36,7 @@ struct ConversationAnswerTests {
         let clock = TestClock()
         let haptics = RecordingHaptics()
         let model = ConversationModel(
-            client: HerdrClient(channel: host, sleep: sleeper.sleep), transcripts: TranscriptReader(channel: host), paneID: paneID,
+            client: HerdrClient(channel: host, sleep: sleeper.sleep), transcripts: TranscriptReader(connection: ShellConversationConnection(host: host)), paneID: paneID,
             knownSessionID: ConversationModelTests.sessionID, cache: InMemoryConversationCache(), clock: clock.clock,
             haptics: haptics, links: links, modelCatalog: modelCatalog, sleep: sleeper.sleep
         )
@@ -285,7 +285,7 @@ struct ConversationAnswerTests {
     @Test("被取代：畫面上換成另一個提示(下一題)→ 解鎖，新問題不繼承鎖")
     func supersededByNextQuestion() async throws {
         let setup = try Self.setup()
-        await Self.expectPoll(setup, screen: "claude-ask-question")
+        await Self.expectPoll(setup, screen: "claude-bash")
         await setup.model.poll()
         await setup.host.bridge.expect(Self.bridge, reply: PromptReplies.keysAccepted)
         await setup.model.answer(.option(try #require(setup.model.prompt?.options.first)))
@@ -295,7 +295,7 @@ struct ConversationAnswerTests {
 
         #expect(setup.model.prompt?.question == "Ready to submit your answers?")
         #expect(setup.model.answerInFlight == nil)
-        #expect(setup.model.lastAnswer?.choice == "Blue")
+        #expect(setup.model.lastAnswer?.choice == "Yes")
         #expect(setup.haptics.played == [.selection, .success])
     }
 
@@ -359,7 +359,7 @@ struct ConversationAnswerTests {
     func answerKicksTwoPolls() async throws {
         let sleeper = RecordingSleeper { $0 == .milliseconds(400) || $0 == .milliseconds(800) }
         let setup = try Self.setup(sleeper: sleeper)
-        await Self.expectPoll(setup, screen: "claude-ask-question")
+        await Self.expectPoll(setup, screen: "claude-bash")
         await setup.model.poll()
         await setup.host.bridge.expect(Self.bridge, reply: PromptReplies.keysAccepted)
         await Self.expectPoll(setup, screen: "claude-ask-review")
@@ -372,22 +372,18 @@ struct ConversationAnswerTests {
         #expect(setup.model.prompt?.question == "Ready to submit your answers?")
     }
 
-    @Test("多選：勾選列只送數字，「繼續」送 right")
-    func multiSelectToggleAndContinue() async throws {
+    @Test("提問形狀的選單(勾選列等)不送任何按鍵,改由提問卡回答(#807)")
+    func questionShapedMenuSendsNoKeys() async throws {
         let setup = try Self.setup()
-        await Self.expectPoll(setup, kind: "codex", screen: "claude-ask-multiselect")
+        await Self.expectPoll(setup, screen: "claude-ask-multiselect")
         await setup.model.poll()
-        await setup.host.bridge.expect(Self.bridge, reply: PromptReplies.keysAccepted)
-        await setup.model.answer(.option(try #require(setup.model.prompt?.options[1])))
-        #expect(await Self.keyRequests(setup) == [Self.keys(["2"])])
+        let option = try #require(setup.model.prompt?.options[1])
 
-        await Self.expectPoll(setup, kind: "codex", screen: "claude-ask-multiselect")
-        setup.clock.advance(by: 13)
-        await setup.model.poll()
-        await setup.host.bridge.expect(Self.bridge, reply: PromptReplies.keysAccepted)
-        await setup.model.answer(.continueMultiSelect)
+        await setup.model.answer(.option(option))
 
-        #expect(await Self.keyRequests(setup).last == Self.keys(["right"]))
+        #expect(!setup.model.canAnswer(.option(option)))
+        #expect(await Self.keyRequests(setup).isEmpty)
+        #expect(setup.model.answerInFlight == nil)
     }
 
     @Test("送出 prompt 時 agent 在等回答：立刻讀畫面找出問題")

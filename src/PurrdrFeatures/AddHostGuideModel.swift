@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrHTTPS
 import PurrdrSSH
 
 /// 引導裡「在電腦上做一件事」的一步:一句話，可帶可拷貝的指令或連結。文字已依 app 語言翻譯。
@@ -13,12 +14,20 @@ public struct AddHostGuideInstruction: Equatable, Sendable {
     public var link: URL?
     /// 連結按鈕上的字。
     public var linkTitle: String?
+    /// 可收合的進階區子項目;非空時畫面把這一步呈現成以 `detailsTitle` 為標題的收合區。
+    public var details: [AddHostGuideInstruction]
+    public var detailsTitle: String?
 
-    public init(text: String, command: String? = nil, link: URL? = nil, linkTitle: String? = nil) {
+    public init(
+        text: String, command: String? = nil, link: URL? = nil, linkTitle: String? = nil,
+        details: [AddHostGuideInstruction] = [], detailsTitle: String? = nil
+    ) {
         self.text = text
         self.command = command
         self.link = link
         self.linkTitle = linkTitle
+        self.details = details
+        self.detailsTitle = detailsTitle
     }
 }
 
@@ -54,6 +63,10 @@ public final class AddHostGuideModel {
         case keySetup
         /// 測試連線(含第一次連線的信任確認)。
         case test
+        /// 存好 SSH 主機後:檢查主機服務,沒裝或太舊就徵求同意代裝(ADR-0018、#778)。
+        case hostService
+        /// 存好、主機服務就緒後:這台主機上已啟用的 Agent 整合沒裝時,問要不要現在安裝(可跳過;#828 動線 A)。
+        case agentIntegration
         case finished
     }
 
@@ -82,6 +95,26 @@ public final class AddHostGuideModel {
         case viaTailscale
         /// 對外 IP 或網域。
         case outside
+    }
+
+    /// 底部面板要不要顯示:欄位聚焦(鍵盤升起)時收起,不蓋住欄位(#812)。
+    public nonisolated static func showsBottomPanel(editing field: Field?) -> Bool {
+        field == nil
+    }
+
+    /// 焦點改變後要捲到哪裡(#832):欄位聚焦時捲到那個欄位(鍵盤與鍵盤上方的「完成／下一步」列不蓋住它);
+    /// 收起鍵盤後底部面板回來,捲回剛才的欄位,配對頁展開手動輸入時捲到整組欄位的底部(三個欄位都在面板上方點得到)。
+    public enum ScrollTarget: Hashable, Sendable {
+        case field(Field)
+        case pairBottom
+    }
+
+    public nonisolated static func scrollTarget(
+        after previous: Field?, focus: Field?, step: Step, manualPairingExpanded: Bool
+    ) -> ScrollTarget? {
+        if let focus { return .field(focus) }
+        if step == .pair, manualPairingExpanded { return .pairBottom }
+        return previous.map { .field($0) }
     }
 
     /// 要填的欄位(附「怎麼查」)。
@@ -122,7 +155,7 @@ public final class AddHostGuideModel {
         case needsEditor
     }
 
-    public private(set) var step: Step = .kind
+    public private(set) var step: Step = .system
     /// 預設推薦 SSH。
     public var kind: Kind = .ssh
     public private(set) var system: HostOperatingSystem?
@@ -152,8 +185,18 @@ public final class AddHostGuideModel {
     public var username = ""
     /// 儲存完成的主機。
     public private(set) var savedHost: HostConfiguration?
+    /// 主機服務那一頁的檢查、同意、代裝(存好 SSH 主機且有接上安裝器時才有)。
+    public private(set) var hostServiceInstall: HostServiceInstallModel?
     /// 最後一頁的通知選項(`loadNotificationOffer()` 之後才有)。
     public private(set) var notificationOffer: NotificationOffer?
+    /// Agent 整合那一頁(#828):存好、有接上整合來源時才有。
+    public private(set) var agentIntegration: AgentIntegrationModel?
+    /// 那一頁要問的 Agent(已啟用而整合沒裝好的);`loadAgentIntegration()` 之後才有。
+    public private(set) var integrationAgents: [AgentID] = []
+    /// `loadAgentIntegration()` 讀完了(頁面從「檢查中」換成內容)。
+    public private(set) var integrationChecked = false
+    @ObservationIgnored private var integrationEnabled: () -> Set<AgentID> = { [] }
+    @ObservationIgnored private var makeAgentIntegration: (@MainActor (HostConfiguration) -> (model: AgentIntegrationModel, enabled: () -> Set<AgentID>)?)?
     public var phase: HostConnectionPhase { flow.phase }
     /// 從外部連結直接到測試頁:先顯示位址，使用者按下才測試(`testConnection()` 之後為 `false`)。
     public private(set) var awaitsTestConfirmation = false
@@ -171,6 +214,7 @@ public final class AddHostGuideModel {
     /// 匯入的原生 SSH 連結:選完電腦種類直接到登入方式。
     @ObservationIgnored private var continuesAtLogin = false
     @ObservationIgnored private var history: [Step] = []
+    @ObservationIgnored private var makeHostServiceInstaller: (@MainActor (HostConfiguration) -> HostServiceInstaller?)?
     /// 儲存時 `history` 會清空,完成頁之前疊著的頁留在這裡給 `pages`。
     @ObservationIgnored private var archivedPages: [Step] = []
 
@@ -255,6 +299,18 @@ public final class AddHostGuideModel {
         flow.traffic = provider
     }
 
+    /// 接上主機服務安裝器:存好 SSH 主機後多一頁檢查與徵求安裝同意。沒接(Demo、測試)就照舊直接完成。
+    package func attachHostServiceInstaller(_ make: @escaping @MainActor (HostConfiguration) -> HostServiceInstaller?) {
+        makeHostServiceInstaller = make
+    }
+
+    /// 接上 Agent 整合:存好主機(且主機服務就緒)後多一頁,問已啟用 Agent 的整合要不要現在安裝。沒接(Demo、測試)就照舊直接完成。
+    package func attachAgentIntegration(
+        _ make: @escaping @MainActor (HostConfiguration) -> (model: AgentIntegrationModel, enabled: () -> Set<AgentID>)?
+    ) {
+        makeAgentIntegration = make
+    }
+
     private func load(_ address: HostServiceAddress) {
         pairAddress = address.hostName
         pairPort = String(address.port)
@@ -267,7 +323,10 @@ public final class AddHostGuideModel {
     /// 畫面上疊著的頁(#622:每一步是一頁 push,系統返回鈕對應 `back()`):從第一頁到目前這一步。
     /// 儲存後到完成頁時,前面的頁照舊留著(完成頁沒有上一步,返回鈕隱藏)。
     public var pages: [Step] {
-        step == .finished ? archivedPages + [.finished] : history + [step]
+        switch step {
+        case .finished, .hostService, .agentIntegration: archivedPages + [step]
+        default: history + [step]
+        }
     }
 
     /// 目前第幾步、共幾步(VoiceOver 與進度點)。
@@ -282,9 +341,9 @@ public final class AddHostGuideModel {
         return ((path.firstIndex(of: current) ?? path.count - 1) + 1, path.count)
     }
 
-    private static let sshPath: [Step] = [.kind, .system, .sshMethod, .enable, .details, .test]
-    private static let nativePath: [Step] = [.kind, .system, .sshMethod, .enable, .location, .details, .login, .credential, .test]
-    private static let httpsPath: [Step] = [.kind, .tailscale, .system, .install, .pair, .test]
+    private static let sshPath: [Step] = [.system, .kind, .sshMethod, .enable, .details, .test]
+    private static let nativePath: [Step] = [.system, .kind, .sshMethod, .enable, .location, .details, .login, .credential, .test]
+    private static let httpsPath: [Step] = [.system, .kind, .tailscale, .install, .pair, .test]
 
     /// 目前這一頁的「下一步」按鈕能不能按(開啟 SSH 那頁一律可以)。
     public var canAdvance: Bool {
@@ -309,15 +368,18 @@ public final class AddHostGuideModel {
     public func choose(_ kind: Kind) {
         self.kind = kind
         switch kind {
-        case .ssh: push(.system)
+        case .ssh: push(.sshMethod)
         case .https: push(.tailscale)
         }
     }
 
     public func choose(_ system: HostOperatingSystem) {
         self.system = system
-        push(kind == .https ? .install : (continuesAtLogin ? .login : .sshMethod))
+        push(continuesAtLogin ? .login : .kind)
     }
+
+    /// 連線方式頁的建議:Mac 是 HTTPS(Tailscale SSH 要另裝開源版本),其他系統是 SSH。
+    public var recommendedKind: Kind { system == .macOS ? .https : .ssh }
 
     public func choose(_ method: SSHMethod) {
         sshMethod = method
@@ -338,6 +400,20 @@ public final class AddHostGuideModel {
         push(authentication == .deviceKey ? .keySetup : .credential)
     }
 
+    /// SSH 方式在選單上的標示。
+    public enum MethodBadge: Equatable, Sendable {
+        case recommended
+        case advanced
+    }
+
+    /// Tailscale SSH:Mac 要另裝開源 tailscaled,標進階;其他系統是建議。原生 SSH 不標示。
+    public func badge(for method: SSHMethod) -> MethodBadge? {
+        switch method {
+        case .tailscale: system == .macOS ? .advanced : .recommended
+        case .native: nil
+        }
+    }
+
     /// 選了作業系統之後可選的 SSH 方式:Windows 沒有 Tailscale SSH,只有 OpenSSH。
     public var availableSSHMethods: [SSHMethod] {
         system == .windows ? [.native] : [.tailscale, .native]
@@ -349,13 +425,7 @@ public final class AddHostGuideModel {
     public var enableInstructions: [AddHostGuideInstruction] {
         switch sshMethod {
         case .tailscale?:
-            [
-                AddHostGuideInstruction(
-                    text: String(localized: "Install Tailscale on that computer and sign in."),
-                    link: Self.tailscaleDownload, linkTitle: String(localized: "Download Page")),
-                AddHostGuideInstruction(
-                    text: String(localized: "Open Terminal, paste this line, then press Enter."), command: "tailscale set --ssh"),
-            ]
+            tailscaleSSHInstallInstructions + tailscaleSSHAccessInstructions
         case .native?:
             switch system {
             case .macOS?:
@@ -378,6 +448,47 @@ public final class AddHostGuideModel {
         case nil:
             []
         }
+    }
+
+    /// Tailscale SSH 的安裝步驟:macOS 要用開源 `tailscaled` 版本,其他(Linux)照官方方式安裝。
+    private var tailscaleSSHInstallInstructions: [AddHostGuideInstruction] {
+        guard system == .macOS else {
+            return [AddHostGuideInstruction(
+                text: String(localized: "Open a terminal on that computer, then install Tailscale and sign in."),
+                link: Self.tailscaleLinuxDownload, linkTitle: String(localized: "Linux Download Page"))]
+        }
+        return [
+            AddHostGuideInstruction(
+                text: String(localized: "On that Mac, use Tailscale’s open source tailscaled variant. The Standalone and Mac App Store versions can’t be a Tailscale SSH server."),
+                link: Self.tailscaleMacOSVariants, linkTitle: String(localized: "About Tailscale on macOS")),
+            AddHostGuideInstruction(
+                text: String(localized: "Tailscale only recommends tailscaled on macOS for experienced macOS system administrators.")),
+            AddHostGuideInstruction(
+                text: String(localized: "Quit and remove the Tailscale app first if it’s installed on that Mac."),
+                link: Self.tailscaledOnMacOSWiki, linkTitle: String(localized: "Install Steps")),
+            AddHostGuideInstruction(
+                text: String(localized: "Install Homebrew first if that Mac doesn’t have it."),
+                link: Self.homebrewSite, linkTitle: String(localized: "Homebrew")),
+            AddHostGuideInstruction(
+                text: String(localized: "Open Terminal, paste these lines one at a time, then press Enter after each."),
+                command: "brew install --formula tailscale"),
+            AddHostGuideInstruction(text: String(localized: "Then start tailscaled."), command: "sudo brew services start tailscale"),
+            AddHostGuideInstruction(text: String(localized: "Then sign in."), command: "sudo tailscale up"),
+        ]
+    }
+
+    /// Tailscale SSH 的開啟、存取規則與 check mode(macOS 與 Linux 共通)。
+    private var tailscaleSSHAccessInstructions: [AddHostGuideInstruction] {
+        [
+            AddHostGuideInstruction(
+                text: String(localized: "Paste this line to have Tailscale manage SSH connections from your Tailscale network, then press Enter."),
+                command: "sudo tailscale set --ssh"),
+            AddHostGuideInstruction(
+                text: String(localized: "If you haven’t changed your Tailscale access rules (policy file), the default rule already lets your own devices connect in check mode. If you have, they must allow both network access and SSH access."),
+                link: Self.tailscaleSSHDoc, linkTitle: String(localized: "About Tailscale SSH")),
+            AddHostGuideInstruction(
+                text: String(localized: "In check mode you may need to sign in to Tailscale again in your browser before connecting. Purrdr takes you there.")),
+        ]
     }
 
     static let linuxEnableSSH =
@@ -449,8 +560,15 @@ public final class AddHostGuideModel {
         "(Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } | Select-Object -First 1).IPAddress"
 
     static let tailscaleDownload = URL(string: "https://tailscale.com/download")!
+    static let tailscaleAdminDNS = URL(string: "https://login.tailscale.com/admin/dns")!
+    static let tailscaleLinuxDownload = URL(string: "https://tailscale.com/download/linux")!
+    static let tailscaleMacOSVariants = URL(string: "https://tailscale.com/kb/1065/macos-variants")!
+    static let homebrewSite = URL(string: "https://brew.sh")!
+    static let tailscaledOnMacOSWiki = URL(string: "https://github.com/tailscale/tailscale/wiki/Tailscaled-on-macOS")!
+    static let tailscaleSSHDoc = URL(string: "https://tailscale.com/kb/1193/tailscale-ssh")!
     static let tailscaleAppStore = URL(string: "https://apps.apple.com/app/tailscale/id1470499037")!
     static let hostServiceReleases = "https://github.com/raychiutw/purrdr.host/releases/latest/download/"
+    static let hostServiceInstallOptions = URL(string: "https://raychiutw.github.io/purrdr/host-service/#install-options")!
 
     /// HTTPS 第一步:iPhone 與電腦都裝 Tailscale、登入同一個帳號。
     public var tailscaleInstructions: [AddHostGuideInstruction] {
@@ -461,6 +579,10 @@ public final class AddHostGuideModel {
             AddHostGuideInstruction(
                 text: String(localized: "On that computer, install Tailscale and sign in with the same account."),
                 link: Self.tailscaleDownload, linkTitle: String(localized: "Download Page")),
+            AddHostGuideInstruction(
+                text: String(localized: "In the Tailscale admin console, open the DNS page and turn on MagicDNS and HTTPS Certificates."),
+                link: Self.tailscaleAdminDNS, linkTitle: String(localized: "Admin Console")),
+            AddHostGuideInstruction(text: String(localized: "That host also needs herdr 0.9.5 or later.")),
         ]
     }
 
@@ -470,13 +592,66 @@ public final class AddHostGuideModel {
         let command = isWindows
             ? "irm \(Self.hostServiceReleases)install.ps1 | iex"
             : "curl -fsSL \(Self.hostServiceReleases)install.sh | sh"
-        return [AddHostGuideInstruction(text: DeviceKeyOnboarding.pasteLineText(onWindows: isWindows), command: command)]
+        return [
+            AddHostGuideInstruction(
+                text: String(localized: "This line downloads the host service, makes the purrdr command available in new terminal windows, turns on HTTPS through Tailscale Serve, and turns on automatic updates. It doesn’t need administrator rights or sudo.")),
+            AddHostGuideInstruction(text: DeviceKeyOnboarding.pasteLineText(onWindows: isWindows), command: command),
+            AddHostGuideInstruction(
+                text: String(localized: "A menu appears: 1 Install with these settings, 2 Customize, 3 Cancel. Press 1 to continue. The first time, it asks you to agree: this host’s Tailscale name (for example studio.tail1234.ts.net) is written to public Certificate Transparency logs. If port 443 is used by another tailscale serve, the installer picks another HTTPS port.")),
+            AddHostGuideInstruction(
+                text: String(localized: "Want to change a setting first? Open this section."),
+                details: installAdvancedInstructions(isWindows: isWindows),
+                detailsTitle: String(localized: "Advanced: Custom Settings")),
+        ]
+    }
+
+    /// 進階自訂設定:四個常用選項與各平台帶選項的寫法,內容與主機端官網 install-options 一致。
+    private func installAdvancedInstructions(isWindows: Bool) -> [AddHostGuideInstruction] {
+        let script = Self.hostServiceReleases + (isWindows ? "install.ps1" : "install.sh")
+        var steps = [
+            AddHostGuideInstruction(text: String(localized: "HTTPS port. Default 443."), command: "--https-port <port>"),
+            AddHostGuideInstruction(text: String(localized: "herdr session name."), command: "--session <name>"),
+            AddHostGuideInstruction(text: String(localized: "Turn automatic updates on."), command: "--auto-update"),
+            AddHostGuideInstruction(text: String(localized: "Turn automatic updates off."), command: "--no-auto-update"),
+            AddHostGuideInstruction(
+                text: String(localized: "Make the purrdr command available in new terminal windows."), command: "--path"),
+            AddHostGuideInstruction(
+                text: String(localized: "Don’t make the purrdr command available in new terminal windows."), command: "--no-path"),
+        ]
+        if isWindows {
+            steps += [
+                AddHostGuideInstruction(
+                    text: String(localized: "On Windows, irm | iex cannot take options. Use this form instead (example: HTTPS port 9443)."),
+                    command: "& ([scriptblock]::Create((irm \(script)))) --https-port 9443"),
+                AddHostGuideInstruction(
+                    text: String(localized: "Or set an environment variable first."),
+                    command: "$env:PURRDR_HTTPS_PORT=9443; irm \(script) | iex"),
+            ]
+        } else {
+            steps += [
+                AddHostGuideInstruction(
+                    text: String(localized: "Pass options after sh -s -- (example: HTTPS port 9443)."),
+                    command: "curl -fsSL \(script) | sh -s -- --https-port 9443"),
+                AddHostGuideInstruction(
+                    text: String(localized: "Or put an environment variable before sh."),
+                    command: "curl -fsSL \(script) | PURRDR_HTTPS_PORT=9443 sh -s --"),
+            ]
+        }
+        steps.append(
+            AddHostGuideInstruction(
+                text: String(localized: "See all install options on the website."),
+                link: Self.hostServiceInstallOptions, linkTitle: String(localized: "Install Options")))
+        return steps
     }
 
     /// 配對:讓電腦顯示 QR code。
     public var pairInstructions: [AddHostGuideInstruction] {
-        [AddHostGuideInstruction(
-            text: String(localized: "Paste this line too. A QR code appears on that computer."), command: "purrdr pair")]
+        [
+            AddHostGuideInstruction(
+                text: String(localized: "Paste this line too. A QR code appears on that computer."), command: "purrdr pair"),
+            AddHostGuideInstruction(
+                text: String(localized: "If purrdr pair isn’t found, open a new terminal window, or run it with the full path printed at the end of the install.")),
+        ]
     }
 
     /// 掃到的 QR code:是配對連結就帶入位址與配對碼並直接測試連線;不是就不動。
@@ -529,7 +704,7 @@ public final class AddHostGuideModel {
     public func advance() {
         guard canAdvance else { return }
         switch step {
-        case .tailscale: push(.system)
+        case .tailscale: push(.install)
         case .install: push(.pair)
         case .pair: push(.test)
         case .enable: push(sshMethod == .native ? .location : .details)
@@ -581,8 +756,56 @@ public final class AddHostGuideModel {
         savedHost = host
         archivedPages = history + [step]
         history.removeAll()
-        step = .finished
+        if host.ssh != nil, let installer = makeHostServiceInstaller?(host) {
+            hostServiceInstall = HostServiceInstallModel(installer: installer)
+            step = .hostService
+        } else {
+            finishOrOfferIntegration()
+        }
         return host
+    }
+
+    /// 存好、主機服務就緒之後:有接 Agent 整合就到那一頁,否則直接完成。
+    private func finishOrOfferIntegration() {
+        if let host = savedHost, let offer = makeAgentIntegration?(host) {
+            agentIntegration = offer.model
+            integrationEnabled = offer.enabled
+            step = .agentIntegration
+        } else {
+            step = .finished
+        }
+    }
+
+    /// 主機服務那一頁完成(本來就有夠新的,或剛裝好):到完成頁。還沒可用就不動。
+    public func completeHostService() {
+        guard step == .hostService, hostServiceInstall?.isReady == true else { return }
+        archivedPages.append(.hostService)
+        finishOrOfferIntegration()
+    }
+
+    /// Agent 整合那一頁出現:讀這台主機的整合狀態,列出已啟用而沒裝好的 Agent。
+    /// 沒有要問的(都裝好、讀不到狀態、這支裝置不能寫主機)就直接到完成頁,不多一頁。
+    public func loadAgentIntegration() async {
+        guard step == .agentIntegration, let integration = agentIntegration, !integrationChecked else { return }
+        await integration.refreshIfNeeded()
+        let enabled = integrationEnabled()
+        integrationAgents = AgentIntegrationCatalog.installable.filter { enabled.contains($0) && integration.needsInstall($0) }
+        integrationChecked = true
+        if integrationAgents.isEmpty || !integration.canInstall { finishAgentIntegration() }
+    }
+
+    /// Agent 整合那一頁的最後一個按鈕:還有沒裝的就是「之後再說」(被記住),都裝好就是「繼續」。
+    public func finishAgentIntegration() {
+        guard step == .agentIntegration else { return }
+        if let integration = agentIntegration, integrationAgents.contains(where: integration.needsInstall) { integration.deferForLater() }
+        archivedPages.append(.agentIntegration)
+        step = .finished
+    }
+
+    /// 那一頁還有沒裝好的 Agent(按鈕寫「之後再說」而不是「繼續」)。
+    public var hasPendingIntegration: Bool {
+        guard let integration = agentIntegration else { return false }
+        return integrationAgents.contains(where: integration.needsInstall)
     }
 
     // MARK: - 失敗提醒與最後一頁
@@ -617,7 +840,7 @@ public final class AddHostGuideModel {
 
     /// 最後一頁:用 SSH 連的主機,提示可以再裝主機服務(做完再送、卡住提醒)。
     public var suggestsHostService: Bool {
-        step == .finished && savedHost?.ssh != nil
+        step == .finished && savedHost?.ssh != nil && hostServiceInstall == nil
     }
 
     // MARK: - 內部

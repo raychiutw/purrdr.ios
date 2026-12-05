@@ -3,16 +3,16 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrSSH
 
-/// 成員建立畫面 model 時要向主機清單問的事(#564):名稱、啟用的 Agent、對話快取、離線佇列等都是清單或全 app 共用的狀態,
-/// 以閉包交給成員,成員不持有 `HostsModel`。
+/// 成員建立畫面 model 時用的清單與全 app 共用狀態(#564、#759):主機清單的事直接問名冊物件,
+/// 剩下的閉包只讀全 app 共用的設定;成員不持有 `HostsModel`,也不回頭問清單。
 @MainActor
 struct HostMemberEnvironment {
-    /// 主機的顯示名稱(Demo 主機是「Demo」)。
-    var hostName: @MainActor (HostSelection) -> String = { _ in "" }
-    /// 這台主機啟用的 Agent(#477)。
-    var enabledAgents: @MainActor (HostSelection) -> Set<AgentID> = { _ in Set(HostAgentSettings.configurable) }
-    /// 這個 id 還是不是已存主機(`hostSettings`、`agentSettings` 只給已存主機)。
-    var isSavedHost: @MainActor (UUID) -> Bool = { _ in false }
+    /// 主機名冊:名稱、啟用的 Agent(#477)、是不是已存主機。
+    var roster: HostRoster
+    /// 各主機的離線佇列(#301)。
+    var offlineQueues: HostOfflineQueues
+    /// 所有主機合併的列表(離開期間摘要要它的上次離開時間)。
+    var agentList: MergedAgentListModel
     /// 所有主機共用的對話快取存放處(成員加上主機身分才存取)。
     var conversationCache: any ConversationCache = InMemoryConversationCache()
     var haptics: @MainActor () -> any Haptics = { SilentHaptics() }
@@ -25,23 +25,19 @@ struct HostMemberEnvironment {
     var undoSendSeconds: @MainActor () -> Int = { 0 }
     var publicModelCatalog: (any PublicModelCatalogFetching)?
     var reviewPrompt: @MainActor () -> ReviewPrompt? = { nil }
-    var awayStart: @MainActor (ChatRoute) -> Date? = { _ in nil }
-    var offlineQueue: @MainActor (HostSelection) -> OfflineQueue
-    /// 這台主機能不能在既有 Workspace 新增聊天。
-    var supportsNewChatInWorkspace: @MainActor (HostSelection) -> Bool = { _ in true }
     var skeletonRowCounts: any SkeletonRowCountStore = InMemorySkeletonRowCountStore()
     var usageDisplay = UsageDisplaySetting()
-    /// 方案用量的來源(依主機連線方式選,連線方式的分派在 adapter,不在成員)。
-    var planUsageSource: @MainActor (HostSelection, AgentID) -> PlanUsageSource? = { _, _ in nil }
-    /// 主機上有哪些 Agent(SSH 看設定資料夾、HTTPS 看快照;連不上丟錯誤)。
-    var detectAgents: @MainActor (UUID) async throws -> Set<AgentID> = { _ in [] }
-    var setEnabledAgents: @MainActor (Set<AgentID>, UUID) -> Void = { _, _ in }
     var hostConsent: any HostWriteConsentStore = InMemoryHostWriteConsentStore()
-    var agentHostServices = AgentHostServices()
+    /// 各主機的 Agent 整合同意與「之後再說」(#828)。
+    var agentIntegrationConsent: any AgentIntegrationConsentStoring = InMemoryAgentIntegrationConsent()
+    /// 各主機的提問草稿存放(ADR-0020、#807):每台主機各自一個資料夾(`pruneDrafts` 只清這台看板上沒有的草稿);`nil` 是不存(測試、Demo)。
+    var questionDrafts: @MainActor (HostSelection) -> (any QuestionDraftStoring)? = { _ in nil }
 
-    /// 沒有接上主機清單的成員(測試只看能力組時用):畫面 model 工廠回傳的內容沒有意義。
+    /// 沒有接上主機清單的成員(測試只看能力組時用):名冊是空的,畫面 model 工廠回傳的內容沒有意義。
     static var inert: HostMemberEnvironment {
-        HostMemberEnvironment(offlineQueue: { OfflineQueue(host: $0.storedValue, store: InMemoryOfflineQueueStore()) { _, _ in .notSent(.rejected("")) } })
+        HostMemberEnvironment(
+            roster: HostRoster(store: EphemeralHostStore(), hostIcons: InMemoryHostIconStore(), companions: []),
+            offlineQueues: HostOfflineQueues(store: InMemoryOfflineQueueStore()), agentList: MergedAgentListModel())
     }
 }
 
@@ -65,39 +61,42 @@ package final class HostMember {
     let youShouldKnow: YouShouldKnowModel
     /// 這台主機的主機主題(#23);選取中主機的才套用到畫面。
     let hostTheme: HostThemeModel
-    /// 這台主機有沒有 `gzip`(檔案上傳的 gzip 傳輸，#76)。
-    let gzipAvailability = HostGzipAvailability()
-    /// 主題、註記、Claude 方案用量定期讀取共用的長駐通道(#203)。
-    let hostFiles: HostFiles
     /// 聊天裡圖片卡片的縮圖(#225)與點開的檔案(#228),這台主機的聊天共用一份快取。
     let agentFiles: AgentFileLoads
     /// 聊天附加的圖片與檔案上傳到主機(#286)。
     let uploader: any HostUploading
     /// 變更頁的唯讀 git 讀取(#310)。
     let gitChanges: any GitChangesReading
-    /// 各 session 的 Claude status line 狀態(#388):SSH 讀主機上的 session 檔,HTTPS 走主機服務的 `usage.session_context`。
+    /// 各 session 的 status line 狀態(#388):經主機服務的 `usage.session_context`(Claude 與 Antigravity 同一個,#793)。
     let sessionStatus: any ClaudeSessionStatusReading
-    /// 各 session 的 Antigravity statusline 狀態(#448):只有 SSH 主機(包裝經 SSH 寫入),HTTPS 主機是 `nil`。
-    let antigravityStatus: (any ClaudeSessionStatusReading)?
     /// 主機上的 Send When Done 佇列(#305);只有 HTTPS 主機(主機服務)有，其他是 `nil`。
     let sendWhenDoneHost: (any SendWhenDoneHosting)?
+    /// 這台主機的 Agent 請求(手機核准,#762);只有經主機服務的連線(HTTPS 與 SSH 橋接)有，其他是 `nil`。
+    let agentRequests: AgentRequestsModel?
     /// 這台主機的能力組(adapter 交出,含每項沒有的原因)。
     let capabilities: HostCapabilities
     let environment: HostMemberEnvironment
+    /// 這台主機的連線方式性質(經不經主機服務、怎麼偵測 Agent):由建立成員的一側依 adapter 交進來。
+    let traits: HostAdapterTraits
     /// 這台主機的狀態(配對、版本、唯讀;#669):由主機清單建立、存檔重建成員時沿用同一份。
     let state: HostState
-    /// 這台主機提供主機主題、You should know、Codex 啟動器(#730;HTTPS 主機沒有主機通道,不提供)。
+    /// 這台主機提供 You should know 等要主機通道的設定(#730;HTTPS 主機沒有主機通道,不提供);主題與 Codex 啟動器走主機服務,不看這個。
     var offersMachineSettings: Bool { capabilities.machineSettings.value != nil }
+    /// 主機主題走主機服務(`hostTheme` 能力),與設定頁的主題列看同一個能力(B4);不看 `machineSettings`。
+    var offersHostTheme: Bool { capabilities.hostTheme.value != nil }
     /// 主機頁的 Codex 啟動器(#274):每台主機一份,成員重建(主機設定改了、刪除)時一起丟掉。
     var codexLauncher: CodexLauncherModel?
+    /// 這台主機的 Agent 整合(#828):設定頁、新增聊天、聊天卡片共用一份,成員重建時一起丟掉。
+    var agentIntegration: AgentIntegrationModel?
 
     /// 成員只依能力組建立畫面 model(#563):不看連線方式。
     init(
         host: HostSelection, hostID: String, capabilities: HostCapabilities, preferences: any ChatPreferencesStore, push pushService: PushService?,
-        environment: HostMemberEnvironment = .inert, state: HostState = HostState()
+        environment: HostMemberEnvironment = .inert, state: HostState = HostState(), traits: HostAdapterTraits = .ssh
     ) {
         self.host = host
         self.state = state
+        self.traits = traits
         self.environment = environment
         let channel = capabilities.channel
         self.channel = channel
@@ -105,6 +104,7 @@ package final class HostMember {
         uploader = capabilities.uploads
         gitChanges = capabilities.git
         sendWhenDoneHost = capabilities.sendWhenDone.value
+        agentRequests = capabilities.hostServiceConnection.value.map { AgentRequestsModel(host: $0, draftStore: environment.questionDrafts(host)) }
         let connection = capabilities.connection
         client = HerdrClient(connection: connection)
         transcripts = TranscriptReader(connection: connection)
@@ -120,20 +120,19 @@ package final class HostMember {
         ) {
             preferences.load().muted
         }
+        push.diagnosticEvents = environment.diagnosticEvents()
         self.push = push
         // 連上這台主機(建立成員)時,推播開著就檢查外掛版本(#432;有頻率上限，失敗不打擾)。
         if push.state == .on { Task { await push.updatePluginIfNeeded() } }
         actions.mutedChanged = { muted in Task { await push.syncMuted(muted) } }
-        let hostFiles = capabilities.hostFiles
-        self.hostFiles = hostFiles
         sessionStatus = capabilities.sessionStatus
-        antigravityStatus = capabilities.antigravityStatus.value
         // 點開的檔案依主機分資料夾，刪除主機時一起清(#228)。
         agentFiles = AgentFileLoads(
             fetcher: capabilities.files,
             downloadDirectory: AgentFileLoads.defaultDownloadDirectory.appending(path: hostID, directoryHint: .isDirectory))
         youShouldKnow = YouShouldKnowModel(
-            host: YouShouldKnowHost(channel: channel, files: hostFiles), hostID: hostID, consent: capabilities.consent)
-        hostTheme = HostThemeModel(host: HostThemeHost(channel: channel, files: hostFiles), hostID: hostID, consent: capabilities.consent)
+            host: capabilities.youShouldKnow.value ?? UnavailableYouShouldKnow(), hostID: hostID, consent: capabilities.consent)
+        hostTheme = HostThemeModel(
+            host: capabilities.hostTheme.value ?? UnavailableHostTheme(), hostID: hostID, consent: capabilities.consent)
     }
 }

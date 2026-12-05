@@ -9,7 +9,7 @@ import Testing
 @Suite("Shell 指令交換")
 struct ShellExchangeTests {
     static func items(_ lines: [String]) -> [ConversationItem] {
-        Conversation.items(from: lines.flatMap(ClaudeTranscriptParser.messages(in:)))
+        Conversation.items(from: lines.flatMap(HostSideClaudeTranscript.messages(in:)))
     }
 
     static func runs(_ items: [ConversationItem]) -> [ShellRun] {
@@ -137,7 +137,7 @@ struct ShellExchangeTests {
     @Test("列表預覽：最後一則是 shell 指令時顯示「! 指令」,輸出不當預覽")
     func previewShowsCommand() {
         let lines = Array(Fixtures.transcriptLines("shell.jsonl").prefix(2))
-        let preview = Conversation.preview(of: lines.flatMap(ClaudeTranscriptParser.messages(in:)))
+        let preview = Conversation.preview(of: lines.flatMap(HostSideClaudeTranscript.messages(in:)))
         #expect(preview?.text == "! wc -l < exports/2026-11.csv")
         #expect(preview?.isFromUser == true)
     }

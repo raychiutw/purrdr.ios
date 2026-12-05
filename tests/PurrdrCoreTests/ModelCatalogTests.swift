@@ -133,38 +133,4 @@ struct ModelCatalogTests {
     func noSourcesUsesBuiltIn() async {
         #expect(await Self.resolve(host: nil, publicCatalog: nil).source == .builtIn)
     }
-
-    // MARK: - 專用唯讀指令(對真的 /bin/sh)
-
-    static let cachePath = ".claude/cache/model-catalog"
-
-    @Test("專用指令讀最新的 *-cc.json:不讀 published-*、-ccd.json,也不碰家目錄裡的其他檔案")
-    func commandReadsOnlyNewestCatalogCache() async throws {
-        let host = try LocalShellHost.temporary()
-        let old = try host.write(Data(#"{"old":true}"#.utf8), to: "\(Self.cachePath)/aaaa-bbbb-cc.json")
-        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -3600)], ofItemAtPath: old.path)
-        try host.write(Self.hostCache, to: "\(Self.cachePath)/tok-new-cc.json")
-        try host.write(Data("PUBLISHED".utf8), to: "\(Self.cachePath)/published-x.json")
-        try host.write(Data("DESKTOP".utf8), to: "\(Self.cachePath)/tok-zzz-ccd.json")
-        try host.write(Data("SECRET".utf8), to: ".claude/settings.json")
-
-        let data = try #require(try await SSHModelCatalogReader(channel: host).readCache())
-        #expect(data == Self.hostCache)
-        #expect(ModelCatalogParser.parse(data) != nil)
-    }
-
-    @Test("專用指令:沒有快取資料夾時回 nil(不是錯誤);指令本身不接受路徑參數")
-    func commandWithoutCache() async throws {
-        let host = try LocalShellHost.temporary()
-        #expect(try await SSHModelCatalogReader(channel: host).readCache() == nil)
-        #expect(!ModelCatalogCommand.script.contains("$1") && !ModelCatalogCommand.script.contains("$@"))
-    }
-
-    @Test("完整三層:主機有快取就用主機的")
-    func endToEndHostCache() async throws {
-        let host = try LocalShellHost.temporary()
-        try host.write(Self.hostCache, to: "\(Self.cachePath)/tok-a-cc.json")
-        let resolved = await ModelCatalogResolver(host: SSHModelCatalogReader(channel: host), publicCatalog: nil).catalog()
-        #expect(resolved.source == .hostCache)
-    }
 }

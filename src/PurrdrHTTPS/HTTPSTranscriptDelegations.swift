@@ -47,7 +47,7 @@ extension HTTPSHostConnection {
     }
 
     /// 定位過的路徑;找不到或主機讀不了這種 agent 的對話紀錄時為 `nil`(不在預覽結果裡，同 SSH)。
-    private func previewLocation(of target: TranscriptTarget) async throws -> PreviewLocation? {
+    func previewLocation(of target: TranscriptTarget) async throws -> PreviewLocation? {
         if let known = previewLocations[target.location] { return known }
         let readsHeader = target.location.locator.readsHeader
         do {
@@ -82,29 +82,10 @@ extension HTTPSHostConnection {
         return result.path
     }
 
-    /// workflow 進度讀取:「種類 checksum」與已知的相同時沒有內容。
+    /// workflow 進度讀取:主機解析好才回來;checksum 與已知的相同時沒有內容。
     func workflow(sessionFolder: String, runID: String, knownChecksum: String?) async throws -> WorkflowRead {
-        let result = try await workflowResult(sessionFolder: sessionFolder, runID: runID, knownChecksum: knownChecksum ?? "")
-        let checksum = "\(result.kind.rawValue) \(result.checksum)"
-        if checksum == knownChecksum { return .unchanged }
-        guard let content = result.content else { throw TranscriptReadError.changed }
-        if checksum.hasPrefix("run ") { return .run(checksum: checksum, data: Data(content.utf8)) }
-        guard checksum.hasPrefix("journal ") else { throw TranscriptReadError.changed }
-        return .journal(checksum: checksum, lines: content.split(separator: "\n").map(String.init))
-    }
-
-    private func workflowResult(
-        sessionFolder: String, runID: String, knownChecksum: String
-    ) async throws -> HostServiceProtocol.TranscriptWorkflowResult {
-        try await requireHostService(.transcriptPreviewsAndDelegations)
-        let parent = sessionFolder + ".jsonl"
-        // 已知的是「種類 checksum」,主機服務只比 checksum。
-        let known = knownChecksum.split(separator: " ", maxSplits: 1).dropFirst().first.map(String.init)
-        let reply = try await readingLocated(parent) {
-            try await self.send { .transcriptWorkflow(.init(requestId: $0, path: parent, runId: runID, knownChecksum: known)) }
-        }
-        guard case .transcriptWorkflowResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
-        return result
+        let result = try await readWorkflowRun(sessionFolder: sessionFolder, runID: runID, knownChecksum: knownChecksum)
+        return try WorkflowRead(result, knownChecksum: knownChecksum)
     }
 
     /// 委派讀取:checksum 與已知的相同時沒有行。

@@ -22,6 +22,10 @@ struct UsageRingCardContent: Equatable, Identifiable {
         var parts = [agentName]
         if let group = row.group.title { parts.append(String(localized: group)) }
         parts.append(String(localized: row.period.name))
+        if row.hasReset {
+            parts.append(String(localized: "Reset"))
+            return parts.joined(separator: ", ")
+        }
         parts.append(display == .remaining ? String(localized: "\(row.percent)% left") : String(localized: "\(row.percent)% used"))
         if let resetsAt = row.resetsAt {
             parts.append(String(localized: "Resets \(resetsAt.formatted(Self.resetFormat(resetsAt)))"))

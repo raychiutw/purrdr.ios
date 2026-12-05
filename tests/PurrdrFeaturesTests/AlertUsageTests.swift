@@ -20,7 +20,7 @@ struct AlertUsageTests {
         "WorkspaceActionsViews.swift": 2,  // 重新命名(輸入文字)、關閉失敗
         "CodexLauncherSection.swift": 1,  // Codex 啟動器同意
         "DemoModeViews.swift": 1,  // 開啟與結束 Demo 模式的確認(開啟會收起真實主機,#741)
-        "TopNavigationView.swift": 1,  // 結束 Demo 模式的確認(退出膠囊,#741)
+        "TopNavigationView.swift": 3,  // 結束 Demo 模式的確認(退出膠囊,#741)、同一台主機要不要合併(要使用者決定,#780)、刪除主機後公鑰還留在主機上(主機已刪,沒有頁面可放說明;附拷貝清除指令,#869)
     ]
 
     @Test("每個檔案的 alert 數量不超過登記的上限")
@@ -38,7 +38,7 @@ struct AlertUsageTests {
 
     @Test("使用者發起的移除與登出用 confirmationDialog,不用中央 alert")
     func destructiveConfirmationsUseDialog() throws {
-        let hosts = try SourceScan.file("HostsTab.swift")
+        let hosts = try SourceScan.file("SettingsTab.swift")
         #expect(!hosts.contains(".alert("))
         // 移除主機的確認對話框掛在「Remove Host」按鈕上(HostOverviewView,#625)。
         let overview = try SourceScan.file("HostOverviewView.swift")

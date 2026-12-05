@@ -8,9 +8,6 @@ import Testing
 /// 這個測試掃 `src/` 全部原始碼:出現「拿 Agent 名稱字面值做比較」(`== "claude"`、`case "codex"`…)就失敗,
 /// 另外掃「寫在 Swift 字串裡的 shell 腳本」的 `claude)`／`pi|codex)` 這類 case 分支(#549):
 /// 腳本是主機端的協定,種類字串無法在腳本裡問 `AgentCatalog`,所以逐一列在 `allowedShellCases` 並說明理由。
-/// **續接參數**(`SSHResumeRequests` 的 `--resume <id>`／`resume <id>`)是 Agent CLI 自己的語法,
-/// 以 `AgentID` 的 `switch` 分派、不比對字串,所以不在掃描範圍;它是已知的寫死處,與主機服務(Rust)的做法一致,
-/// 要新增能續接的 Agent 時在那裡加 case(`resumeKind` 設定檔欄位已限制哪些種類能走到)。
 /// 白名單只有設定檔本身(`AgentProfile.swift`,別名表與設定檔都在那裡)與 schema 產生的協定型別。
 @Suite("Agent 字串比對守門")
 struct AgentStringGuardTests {
@@ -20,12 +17,11 @@ struct AgentStringGuardTests {
     /// 字面值剛好是 Agent 名稱、但不是 Agent 種類的少數地方(連同理由)。新增前先確認真的不是 Agent 種類。
     static let allowedLines: [(file: String, literal: String, reason: String)] = [
         ("WindowsErrorText.swift", "amp", "XML 實體 `&amp;`,不是 amp 這個 Agent"),
+        ("MermaidSVGParser.swift", "amp", "SVG 的 XML 實體 `&amp;`,不是 amp 這個 Agent"),
     ]
 
     /// 寫在 Swift 字串裡的 shell 腳本中,以 Agent 種類分流的 case 分支(連同理由)。新增前先確認腳本真的需要分流。
     static let allowedShellCases: [(file: String, literal: String, reason: String)] = [
-        ("SSHSessionHistory.swift", "claude", "session 清單腳本依種類找資料夾(參數是 `resumeKind` 的正式名稱)"),
-        ("SSHSessionHistory.swift", "codex", "同上"),
     ]
 
     /// 要擋的名稱:herdr 的正式名稱、別名與舊版誤用拼法。

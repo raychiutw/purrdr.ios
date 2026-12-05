@@ -3,7 +3,7 @@
 App Store Connect → 版本 → App 審查資訊 →「備註」(上限 4,000 字元)。下方英文段落直接貼上;中文是對照與依據。
 
 **每次送審前核對**:內容必須和送審 build 的 Demo 一致(#36 驗收條件)。Demo 改了(`src/PurrdrDemo/`、`AGENTS.md`「Demo 主機」一節),這份要一起改;
-核對方式是在模擬器以 Demo 模式手動走一遍，看畫面是否仍對得上下面每一項。最後核對:2026-11-29,對照 0.55.1(尚未在模擬器實走,見 `submission-0-55-1.md`)。
+核對方式是在模擬器以 Demo 模式手動走一遍，看畫面是否仍對得上下面每一項。最後核對:2026-12-05,0.56.0 整合分支在 iPhone 17 模擬器以暫時的 XCUITest 照備註逐步走過(推播、即時動態、小工具與 Apple 登入不在 Demo,未走)。
 
 「登入資訊」:**不需要示範帳號**(勾「不需要登入」)。聊天、終端機與 Demo 不需要帳號;通知需要的會員用 Sign in with Apple 或 Google 自行建立(免費)。
 
@@ -12,29 +12,29 @@ App Store Connect → 版本 → App 審查資訊 →「備註」(上限 4,000 �
 0.55.1 起的版本(Purrdr Plus 編譯開關 Release = NO,第一版不附訂閱商品)。備註裡**不提訂閱、付費牆、主機同步**(上架版沒有這些畫面;提了會與實際不符)。
 
 ```
-Purrdr is a client for herdr, an open-source tool that runs AI coding agents (such as Claude Code and Codex) on the user's own computer. The app connects directly to that computer over SSH (Tailscale SSH or OpenSSH), or over HTTPS inside the user's Tailscale network through the free, open-source Purrdr host service the user installs on that computer (https://raychiutw.github.io/purrdr/host-service/), to read agent conversations, answer agent questions, and open a terminal. It needs the user's own computer running herdr, so we built a Demo Mode into the app for review. Demo Mode is simulated entirely inside the app: it connects to nothing, and the same Demo Mode ships in the release build.
+Purrdr is a client for herdr, an open-source tool that runs AI coding agents (such as Claude Code and Codex) on the user's own computer. The user installs the free, open-source Purrdr host service on that computer (https://raychiutw.github.io/purrdr/host-service/); the app reaches it over HTTPS inside the user's Tailscale network or over SSH (and can install it over SSH after the user agrees), to read agent conversations, answer approvals and questions, and open a terminal. Because this needs the user's own computer, we built a Demo Mode for review. It is simulated entirely inside the app, connects to nothing, and ships in the release build.
 
-No sign-in or test account is needed to review the app. Everything in Demo Mode works without an account.
+No sign-in or test account is needed to review the app.
 
 HOW TO OPEN DEMO MODE
-There are two entry points. (1) On first launch a Welcome screen appears: tap the text link "Start Demo Mode" under "Add Host". (2) Otherwise: tap the account button at the top right, then turn on "Demo Mode" (first row under General) and confirm. While Demo Mode is on, only sample hosts are shown, and a "Demo Mode · End Demo" button sits above the tab bar on every tab; tap it and confirm to leave (the same switch in the account screen also ends it).
+(1) On first launch, tap "Start Demo Mode" under "Add Host" on the Welcome screen. (2) Otherwise: Settings tab > Demo Mode, turn it on and confirm. While on, only sample hosts are shown and a "Demo Mode · End Demo" button sits above the tab bar; tap it and confirm to leave.
 
 WHAT YOU CAN TRY IN DEMO MODE
-1. Chats tab: three sample workspaces. "weather-app" (Claude Code) needs you, "notes" (Codex) is working, "ledger" (Claude Code) is done. Two more sample hosts appear: "Studio Mac" (same sample agents, labeled with its name) and "Build Box" (always offline, to show the offline state with Try Again).
-2. Open "weather-app": the agent asks to run a command ("Do you want to proceed?"). Tap an answer; the agent becomes done.
-3. Open "ledger" and send any message; the agent replies that this is Demo Mode. Scroll up to see a finished subagent card. The chat has no title bar; a usage ring at the top right opens the usage and context panel.
-4. In "ledger", send "ask me" for two multiple-choice questions, "trust" for a folder trust prompt, or "!git status" for a shell output block. Type "/" for the command menu; "/model" and "/effort" open pickers.
-5. Open "notes" to see the Codex agent writing live; stopping it (Esc) makes it done.
-6. Terminal: in a chat, tap the "..." menu at the top right and choose "Pane Terminal" (an echo shell, prompt "demo@purrdr"). The Hosts tab > a host > Login Shell also works, and the Files tab browses sample folders.
-7. Hosts tab: the sample host's page shows connection status and tools.
-Things Demo Mode cannot do, by design: start new chats or create workspaces (it shows "The Demo host can't start new chats. Add your own host to try this."), and send notifications.
+1. Chats tab: three sample workspaces. "weather-app" (Claude Code) needs you, "notes" (Codex) is working, "ledger" (Claude Code) is done. Two more sample hosts appear: "Studio Mac" and "Build Box" (always offline).
+2. Open "weather-app": it has a finished subagent card (tap to expand) and an approval card for a command. Tap "Allow Once" or "Deny".
+3. Open "ledger" and send "show preview": the reply shows a table, highlighted code, math, a Mermaid diagram, and an HTML block you can preview. Scroll up and down; select text across paragraphs.
+4. In "ledger", send "ask one" (one question), "ask many" (several, with multiple choice), or "ask race" (the computer answers first). Also try "!git status" (shell output), "/" (command menu), "/model" and "/effort". The ring at the top right opens usage and context. Last, send "trust" and then any other message: the app says the agent is waiting and shows the folder trust prompt.
+5. Open "notes" to see the Codex agent writing live; tap "Stop Codex" to stop it (it becomes idle).
+6. Terminal: in a chat, tap the terminal button at the top right (an echo shell). Settings tab > a host > Login Shell also works. The Files tab browses sample folders.
+7. Settings tab: the sample host "Demo", and "Usage on All Hosts" (sample usage, one row per account).
+Not possible in Demo Mode: creating a new workspace (the app says so), and notifications.
 
 NOTIFICATIONS AND ACCOUNT (OPTIONAL, FREE)
-Chat, the terminal, and Demo Mode never need an account. Push notifications (when an agent needs you) need a free member account: account button > sign in with Sign in with Apple (Google sign-in is also offered). The notification switch is on a real host's page in the Hosts tab ("Host Notifications"), because it installs a small plugin on that host, so it cannot be tried in Demo Mode. Without an account, that row shows "Sign-In Required". This version has no in-app purchases or subscriptions.
-Account deletion: account button > "Delete Member" at the bottom of the account page.
+Chat, the terminal, and Demo Mode never need an account. Push notifications, the Live Activity and the widget updates sent while the app is closed need a free member account: Settings tab > account card > Sign in with Apple (Google is also offered). Notifications are turned on per host (Settings tab > a real host > Host Notifications), so they cannot be tried in Demo Mode. This version has no in-app purchases or subscriptions.
+Account deletion: Settings tab > account card > "Delete Member" at the bottom.
 
-WHY A REAL HOST IS NEEDED
-Everything except Demo Mode talks to the user's own computer over SSH or the host service's HTTPS address in the user's tailnet; there is no Purrdr server in that path. Conversations and terminal sessions never pass through our servers, so we cannot provide a shared test computer.
+PRIVACY
+Conversations and terminal sessions go only between the device and the user's computer; there is no Purrdr server in that path, so we cannot provide a shared test computer. The host service keeps no copy of conversations. Only an HTML preview that references them loads from jsDelivr, cdnjs, unpkg or Google Fonts.
 
 Contact: lean.lean@gmail.com
 ```
@@ -43,21 +43,23 @@ Contact: lean.lean@gmail.com
 
 | 備註內容 | 依據(送審前逐項確認) |
 |---|---|
-| 不需要登入或示範帳號 | 聊天、終端機、Demo 都不需帳號;只有通知需要會員(`HostAccountRequirement`:`.notifications` 要 `phase != .signedOut`) |
-| Demo 入口只有兩處:導覽頁文字連結「Start Demo Mode」、帳號與設定「General」第一列「Demo Mode」開關(開啟前確認) | `WelcomeView`(`welcome.demo`)、`DemoModeSettingsSection`(`settings.demoMode`);`DemoModeUITests.testNoLegacyDemoEntryPoints`、`DailySmokeUITests.testWelcomeNoHostsGuideAndDemo` |
-| Demo 中只有範例主機;每個 tab 都有「Demo Mode · End Demo」膠囊(tab 膠囊上方),確認後結束;沒有已存主機時結束回導覽頁 | `DemoExitAccessory`(`demo.exit`,`tabViewBottomAccessory`)、`HostsModel.isDemoMode`、`TopNavigationModel.endDemoMode`;`DemoModeUITests.testWelcomeLinkEntersDemoAndExitReturnsToWelcome`、`testExitWithRealHostReturnsToChatsAndBringsHostsBack` |
-| 三個 workspace(weather-app 需要你、notes 工作中、ledger 完成);Studio Mac 與一律離線的 Build Box | `AGENTS.md`「Demo 主機」;`DemoCompanionHost`、`DemoUnreachableChannel` |
-| weather-app 的 Bash 權限提示;送任何訊息得固定回覆;subagent 卡 | `DemoAnswers`、`DemoTranscripts` |
-| 聊天沒有標題、右上用量環開用量與 Context 面板 | `DailySmokeUITests.testListAndChat`(「用量環與「⋯」」步驟:`conversation.usage` → `conversation.panel`、`usage.sheet.context`);CHANGELOG 0.55.1「聊天畫面頂端不再有標題」 |
-| `ask me`、`trust`、`!git status`、`/`、`/model`、`/effort` | `DemoAnswers`、`DemoSlash`、`DemoTranscripts.reply` |
-| notes 即時預覽,Esc 後完成 | `DemoAnswers`(`w3:p1`) |
-| 終端機在聊天「⋯」→「Pane Terminal」;Login Shell 在主機首頁;Files 是 tab | `ConversationMoreMenuPlan.Item.terminal`(`terminal.open`)、`HostOverviewView`(「Login Shell」)、`TopLevelTab.files`;`DailySmokeUITests`「終端機」步驟 |
-| Demo 主機首頁只有狀態、用量、工具,沒有通知區 | `HostHomeLayout.sections`(`overview.status == .demo` 只回 `.status`、`.usage`、`.tools`) |
-| Demo 不能開新聊天、不能推播 | `NewChatModel`、`DemoHost.unsupportedMessage`、`HostPushSupport.demoHost` |
-| 通知在主機 tab 的主機首頁(不在帳號頁);沒登入顯示「Sign-In Required」 | `HostNotificationsSection`、`HostHomeSections.swift`;`DailySmokeUITests.testStoreBuildAccount`(`account.notifications` 不存在) |
-| 上架版沒有 Plus 卡、主機同步、付費牆、訂閱 | `PlusAvailability.assemble`(關閉時 `plus`、`hostSync` 為 `nil`);`scripts/plus-enabled.sh Release` 印 `NO`;CI `plus-flag`;`DailySmokeUITests.testStoreBuildAccount`(`-uiTestingPlusOff`) |
-| Sign in with Apple 與 Google | `AccountEntryViews`、`MemberView`、`GoogleSignIn.swift`(Guideline 4.8:有提供 Sign in with Apple) |
-| 刪除會員在帳號頁最下面 | `MemberView`(`member.delete`、「Delete Member」) |
+| 每台主機都要主機服務;SSH 可代裝(要同意) | ADR-0018;`HostServiceInstallView` |
+| 不需要登入或示範帳號 | 只有通知需要會員(`HostAccountRequirement`) |
+| Demo 入口:導覽頁「Start Demo Mode」、設定 tab →「Demo Mode」 | `WelcomeView`(`welcome.demo`)、`DemoModeSettingsSection`;`DemoModeUITests`、`DailySmokeUITests.testWelcomeNoHostsGuideAndDemo` |
+| 「Demo Mode · End Demo」膠囊 | `DemoExitAccessory`(`demo.exit`);`DemoModeUITests` |
+| 三個 workspace、Studio Mac、Build Box | `AGENTS.md`「Demo 主機」 |
+| weather-app 的 subagent 卡與核准卡(Allow Once／Deny) | `DemoAgentRequests`;`DailySmokeUITests.testListAndChat`、`DemoAgentRequestsTests` |
+| `show preview` 的表格、上色、數學式、Mermaid、HTML | `DemoTranscripts.previewReply`;`DemoRichContentTests`。畫面呈現 2026-12-05 走查過(沒有常駐 UI 測試) |
+| `ask one`／`ask many`／`ask race` | `DemoAgentRequests.openScenario`;`DemoAgentRequestsTests` |
+| `!git status`、`/`、`/model`、`/effort`;`trust` 後再送一則才出現提示 | `DemoAnswers`、`DemoTranscripts.reply`;`DemoAnswerTests`、`DemoSlashPanelTests` |
+| notes 即時預覽,按停止後變閒置 | `DemoAnswers`(`w3:p1`) |
+| 聊天右上終端機按鈕;主機頁 Login Shell;Files tab | `PaneTerminalButton`、`HostOverviewView`;`DailySmokeUITests` |
+| 所有主機用量(範例) | `SettingsTab`(`hosts.allUsage`)、`CrossHostUsageModel.demoSamples` |
+| Demo 不能建新 Workspace(既有 Workspace 可加 Tab)、不能推播 | `NewChatModel`、`HostPushSupport.demoHost` |
+| 通知在主機詳細頁;即時動態與小工具只放 Agent 種類、狀態、主機名稱 | `HostNotificationsSection`、`LiveActivity.swift` |
+| 上架版沒有訂閱與主機同步 | `PlusAvailability.assemble`;`scripts/plus-enabled.sh Release` 印 `NO` |
+| 刪除會員在帳號頁最下面 | `MemberView`(`member.delete`) |
+| CDN 只有 HTML 預覽引用時 | `HTMLPreviewPolicy.allowedHosts` |
 
 ## 送審前的前提(否則審查會卡在登入或訂閱)
 

@@ -60,7 +60,7 @@ struct SkeletonLoadingTests {
         #expect(fresh.loadingRowCount == SkeletonLoading.defaultRowCount)
         fresh.update(sources: [
             AgentListLoadingTests.source(
-                AgentListLoadingTests.studio, name: "Studio", connection: await AgentListLoadingTests.healthy(), clock: clock)
+                AgentListLoadingTests.studio, name: "Studio", connection: await AgentListLoadingTests.healthy().connection(), clock: clock)
         ], selected: AgentListLoadingTests.studio)
         await fresh.load()
         #expect(fresh.content == .list)

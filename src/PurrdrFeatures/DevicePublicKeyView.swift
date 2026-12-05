@@ -11,7 +11,7 @@ struct DevicePublicKeyView: View {
         List {
             Section {
                 Text(verbatim: publicKey.openSSH)
-                    .font(.callout.monospaced())
+                    .font(.purrdr(.codeBlock))
                     .textSelection(.enabled)
                     .accessibilityIdentifier("deviceKey.publicKey")
                 Button("Copy Public Key", systemImage: "document.on.document") { Clipboard.copy(publicKey.openSSH) }
@@ -31,7 +31,7 @@ struct DevicePublicKeyView: View {
 
             Section {
                 Text(verbatim: publicKey.fingerprint.description)
-                    .font(.callout.monospaced())
+                    .font(.purrdr(.codeBlock))
                     .textSelection(.enabled)
                     .accessibilityIdentifier("deviceKey.fingerprint")
             } header: {
@@ -43,7 +43,7 @@ struct DevicePublicKeyView: View {
                 let command = AuthorizedKeyCommand.command(adding: publicKey, on: platform)
                 Section {
                     Text(verbatim: command)
-                        .font(.footnote.monospaced())
+                        .font(.purrdr(.command))
                         .textSelection(.enabled)
                         .accessibilityIdentifier("deviceKey.command.\(platform.identifier)")
                     Button("Copy Command", systemImage: "document.on.document") { Clipboard.copy(command) }

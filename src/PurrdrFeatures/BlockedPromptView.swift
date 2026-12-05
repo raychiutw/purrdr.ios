@@ -12,7 +12,15 @@ struct BlockedPromptView: View {
             if let answered = model.lastAnswer {
                 AnsweredPromptView(answered: answered)
             }
-            if model.prompt != nil {
+            // 手機核准卡(#762):主機服務推來的請求;卡片還在等時,畫面讀出的核准提示不重複顯示。
+            if let requests = model.agentRequests, let card = requests.awaitingQuestionCard(forPane: model.paneID) ?? model.approvalCard {
+                if card.request.question != nil {
+                    QuestionCard(requests: requests, card: card)
+                } else {
+                    PermissionApprovalCard(model: requests, card: card)
+                }
+            }
+            if model.prompt != nil, !model.hidesScreenPrompt {
                 NeedsYouCard(model: model)
             }
         }
@@ -39,7 +47,7 @@ struct PromptDetailsView: View {
                 let lines = expanded ? details.content : Array(details.content.prefix(8))
                 ScrollView(.horizontal) {
                     Text(verbatim: lines.joined(separator: "\n"))
-                        .font(.callout.monospaced())
+                        .font(.purrdr(.codeBlock))
                         .fixedSize()
                         .textSelection(.enabled)
                         .padding(8)

@@ -11,11 +11,10 @@ import Testing
 @MainActor
 @Suite("對話的 You should know 註記")
 struct ConversationNoteTests {
-    static func notes(for sessionID: String) throws -> (YouShouldKnowModel, LocalShellHost) {
-        let host = try LocalShellHost.temporary()
+    static func notes(for sessionID: String) throws -> (YouShouldKnowModel, FakeYouShouldKnowHost) {
         let store = #"{"sessions":[{"id":"\#(sessionID)","view":{"kind":"offer","line":"Tests run in parallel","explanation":"Use .serialized.","shownAt":5}}]}"#
-        _ = try host.write(Data(store.utf8), to: ".claude/plugins/store/cc-plugin-you-should-know_builtin-ab.json")
-        let model = YouShouldKnowModel(host: YouShouldKnowHost(channel: host), hostID: "mac", consent: InMemoryHostWriteConsentStore(), sleep: { _ in })
+        let host = FakeYouShouldKnowHost(store: store)
+        let model = YouShouldKnowModel(host: host, hostID: "mac", consent: InMemoryHostWriteConsentStore(), sleep: { _ in })
         return (model, host)
     }
 

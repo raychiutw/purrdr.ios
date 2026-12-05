@@ -20,6 +20,27 @@ final class ChannelsByAddress {
     }
 }
 
+/// 依端點位址給每台 SSH 主機各自的主機服務替身連線(#754:列表、事件與狀態經橋接走主機服務，不經通道讀 herdr)。
+/// 通道本身是空的假主機;沒指定的主機給一條沒有任何 stub 的連線(用到就失敗)。
+@MainActor
+final class BridgesByAddress {
+    var services: [String: any HostConnection]
+    private(set) var made: [String] = []
+
+    init(_ services: [String: any HostConnection]) { self.services = services }
+
+    func make(_ endpoint: SSHEndpoint, _ pin: HostKeyFingerprint?, _ credential: @escaping SSHCredentialProvider) -> any HostChannel {
+        made.append(endpoint.host)
+        return FakeHost()
+    }
+
+    func access() -> HostServiceAccess {
+        HostServiceAccess(makeBridgeConnection: { [self] host, _ in
+            services[host.ssh?.endpoint.host ?? ""] ?? InMemoryHostService.unreachable().connection()
+        })
+    }
+}
+
 /// 多主機合併成同一個 Agent 列表(#39、#37 故事 1–6):每台主機各自連線、各自訂閱、各自錯誤;
 /// 釘選、靜音、草稿、對話快取與列的身分都帶主機身分，兩台主機有相同 pane id、session 時不互相干擾。
 @MainActor
@@ -30,25 +51,29 @@ struct MultiHostTests {
         name: "Studio", endpoint: SSHEndpoint(host: "studio", username: "demo"), operatingSystem: .macOS, hostKeyPin: pin)
     static let lab = HostConfiguration(
         name: "Lab", endpoint: SSHEndpoint(host: "lab", username: "demo"), operatingSystem: .linux, hostKeyPin: pin)
-    static let bridge = HerdrCommand.bridge()
     /// 錄製 snapshot 裡的 session(兩台主機都回同一份錄製，所以 pane id 與 session 都相同)。
     static let sessionA = "00000000-0000-0000-0000-000000000002"
     static let timedOut = "The host didn’t answer in time. Make sure it’s awake and Tailscale is on for both devices."
 
     static func model(
-        _ channels: ChannelsByAddress, preferences: any HostChatPreferencesStore = InMemoryHostChatPreferencesStore(),
+        _ channels: BridgesByAddress, preferences: any HostChatPreferencesStore = InMemoryHostChatPreferencesStore(),
         icons: any HostIconStore = InMemoryHostIconStore()
     ) -> HostsModel {
         let store = MemoryHostStore()
         store.hosts = [studio, lab]
         return HostsModel(
-            store: store, demoChannel: FakeHost(), preferences: preferences, hostIcons: icons, makeChannel: channels.make)
+            store: store, demoChannel: FakeHost(), preferences: preferences, hostIcons: icons, hostService: channels.access(),
+            makeChannel: channels.make)
     }
 
-    static func healthy() async -> FakeHost {
-        let host = FakeHost()
-        await host.expect(bridge, reply: .recorded("session.snapshot.ndjson"))
-        return host
+    static func healthy() async -> any HostConnection {
+        await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")]).connection()
+    }
+
+    static func unreachable() async -> FakeHostConnection {
+        let service = FakeHostConnection()
+        await service.stub(.snapshot, failure: SSHConnectionError.timedOut)
+        return service
     }
 
     static func rows(_ model: HostsModel) -> [AgentRow] {
@@ -57,7 +82,7 @@ struct MultiHostTests {
 
     @Test("所有主機的 Agent 在同一個列表;不同主機的同一個 pane id 各自一列，非選取中主機的副標開頭是主機名")
     func mergesHostsWithSamePaneIDs() async {
-        let channels = ChannelsByAddress(["studio": await Self.healthy(), "lab": await Self.healthy()])
+        let channels = BridgesByAddress(["studio": await Self.healthy(), "lab": await Self.healthy()])
         let model = Self.model(channels)
         model.load()
         model.select(.host(Self.studio.id))
@@ -79,7 +104,7 @@ struct MultiHostTests {
 
     @Test("換選取中主機：不重新連線，只改排序與哪台標示主機名")
     func changingSelectionKeepsConnections() async {
-        let channels = ChannelsByAddress(["studio": await Self.healthy(), "lab": await Self.healthy()])
+        let channels = BridgesByAddress(["studio": await Self.healthy(), "lab": await Self.healthy()])
         let model = Self.model(channels)
         model.load()
         await model.agentList.load()
@@ -96,9 +121,8 @@ struct MultiHostTests {
 
     @Test("一台主機連不上不影響其他台：其他台的列照常顯示，列表下方是「主機名：原因」")
     func unreachableHostDoesNotAffectOthers() async {
-        let lab = FakeHost()
-        await lab.failConnection(with: SSHConnectionError.timedOut)
-        let channels = ChannelsByAddress(["studio": await Self.healthy(), "lab": lab])
+        let lab = await Self.unreachable()
+        let channels = BridgesByAddress(["studio": await Self.healthy(), "lab": lab])
         let model = Self.model(channels)
         model.load()
         model.select(.host(Self.studio.id))
@@ -114,9 +138,8 @@ struct MultiHostTests {
 
     @Test("選取中主機連不上、但其他台有列時，不佔滿畫面：列照常顯示，錯誤在列表下方")
     func selectedHostErrorStaysBelowOtherHostsRows() async {
-        let lab = FakeHost()
-        await lab.failConnection(with: SSHConnectionError.timedOut)
-        let model = Self.model(ChannelsByAddress(["studio": await Self.healthy(), "lab": lab]))
+        let lab = await Self.unreachable()
+        let model = Self.model(BridgesByAddress(["studio": await Self.healthy(), "lab": lab]))
         model.load()
         model.select(.host(Self.lab.id))
 
@@ -129,14 +152,14 @@ struct MultiHostTests {
 
     @Test("選取中主機連不上、其他台讀到但沒有列時，錯誤留在列表的那台主機一行，不佔滿畫面(#221)")
     func selectedHostErrorStaysInItsRowWhenNothingToShow() async {
-        let lab = FakeHost()
-        await lab.failConnection(with: SSHConnectionError.timedOut)
-        let studio = FakeHost()
-        await studio.expect(Self.bridge, reply: .recorded("session.snapshot.ndjson") { SnapshotEdit.removeAgent("w1:pA", in: &$0)
+        let lab = await Self.unreachable()
+        let studio = FakeHostConnection()
+        await studio.expect(.snapshot, wire: Fixtures.modifiedLine("session.snapshot.ndjson") {
+            SnapshotEdit.removeAgent("w1:pA", in: &$0)
             SnapshotEdit.removeAgent("w1:pB", in: &$0)
             SnapshotEdit.removeAgent("w1:p6", in: &$0)
         })
-        let model = Self.model(ChannelsByAddress(["studio": studio, "lab": lab]))
+        let model = Self.model(BridgesByAddress(["studio": studio, "lab": lab]))
         model.load()
         model.select(.host(Self.lab.id))
 
@@ -148,19 +171,18 @@ struct MultiHostTests {
 
     @Test("即時更新：一台主機一直連不上(退避中)時，另一台照常讀取並訂閱")
     func liveUpdatesAreIndependentPerHost() async throws {
-        let lab = FakeHost()
-        await lab.failConnection(with: SSHConnectionError.timedOut)
-        let studio = FakeHost()
-        await studio.expect(Self.bridge, reply: .recorded("session.snapshot.ndjson"))
-        await studio.expect(Self.bridge, reply: .recorded("events.subscribe.started.ndjson", keepsOpen: true))
-        await studio.expect(Self.bridge, reply: .recorded("session.snapshot.ndjson"))
-        let model = Self.model(ChannelsByAddress(["studio": studio, "lab": lab]))
+        let lab = await Self.unreachable()
+        let studio = FakeHostConnection()
+        await studio.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson"))
+        await studio.expectSubscription()
+        await studio.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson"))
+        let model = Self.model(BridgesByAddress(["studio": studio, "lab": lab]))
         model.load()
 
         let task = Task { await model.agentList.run() }
         defer { task.cancel() }
 
-        try await waitUntil { await studio.consumedAll(executions: 3) }
+        try await waitUntil { await studio.unmetExpectations.isEmpty }
         try await waitUntil { await MainActor.run { !model.agentList.failures.isEmpty } }
         #expect(Self.rows(model).count == 3)
         #expect(model.agentList.failures.map(\.name) == ["Lab"])
@@ -169,7 +191,7 @@ struct MultiHostTests {
     @Test("釘選與靜音以主機分開：兩台主機有相同 session 時，釘選、靜音一台不影響另一台;重新啟動後仍在")
     func preferencesAreScopedByHost() {
         let defaults = UserDefaults(suiteName: "MultiHostTests.preferences.\(UUID())")!
-        let channels = ChannelsByAddress([:])
+        let channels = BridgesByAddress([:])
         let model = Self.model(channels, preferences: UserDefaultsHostChatPreferencesStore(defaults: defaults))
         model.load()
         let studioActions = model.agentList.actions(for: .host(Self.studio.id))
@@ -202,7 +224,7 @@ struct MultiHostTests {
 
     @Test("草稿以主機分開：另一台主機同一個 pane 的聊天不會帶出這台的草稿")
     func draftsAreScopedByHost() {
-        let model = Self.model(ChannelsByAddress([:]))
+        let model = Self.model(BridgesByAddress([:]))
         model.load()
         let paneID = "w1:pA"
 
@@ -217,7 +239,7 @@ struct MultiHostTests {
         let cache = InMemoryConversationCache()
         let store = MemoryHostStore()
         store.hosts = [Self.studio, Self.lab]
-        let model = HostsModel(store: store, demoChannel: FakeHost(), conversationCache: cache, makeChannel: ChannelsByAddress([:]).make)
+        let model = HostsModel(store: store, demoChannel: FakeHost(), conversationCache: cache, makeChannel: BridgesByAddress([:]).make)
         model.load()
         let cached = CachedConversation(sessionID: Self.sessionA, messages: [], metadata: TranscriptMetadata(), path: "/t", cursor: 0, windowStart: 0)
         await model.conversationCache(for: .host(Self.studio.id)).save(cached, chatKey: "w1:pA")
@@ -230,7 +252,7 @@ struct MultiHostTests {
 
     @Test("聊天標題列的副標一律是主機名(#270),選取中主機也是")
     func conversationHeaderNamesHost() {
-        let model = Self.model(ChannelsByAddress([:]))
+        let model = Self.model(BridgesByAddress([:]))
         model.load()
         model.select(.host(Self.studio.id))
 
@@ -243,7 +265,7 @@ struct MultiHostTests {
 
     @Test("聊天的送出管線有機密偵測(#302),每個聊天各一個")
     func conversationChecksSecrets() {
-        let model = Self.model(ChannelsByAddress([:]))
+        let model = Self.model(BridgesByAddress([:]))
         model.load()
 
         let first = model.member(for: .host(Self.studio.id)).conversation(ChatRoute(host: .host(Self.studio.id), paneID: "w1:pA"), sessionID: nil)
@@ -256,7 +278,7 @@ struct MultiHostTests {
 
     @Test("已開啟的聊天：換選取中主機後標題列仍是自己的主機名;主機改名跟著改")
     func openedConversationHeaderFollowsSelection() throws {
-        let model = Self.model(ChannelsByAddress([:]))
+        let model = Self.model(BridgesByAddress([:]))
         model.load()
         model.select(.host(Self.studio.id))
         let lab = model.member(for: .host(Self.lab.id)).conversation(ChatRoute(host: .host(Self.lab.id), paneID: "w1:pA"), sessionID: nil)
@@ -272,7 +294,7 @@ struct MultiHostTests {
 
     @Test("主機頁的主機設定(#274):主機主題、You should know、Codex 啟動器依那台主機取得，不是選取中主機;沒有這台主機時沒有")
     func hostSettingsFollowTheHost() {
-        let model = Self.model(ChannelsByAddress([:]))
+        let model = Self.model(BridgesByAddress([:]))
         model.load()
         model.select(.host(Self.studio.id))
 
@@ -287,7 +309,7 @@ struct MultiHostTests {
     /// 主機頁的 navigationDestination 每次重繪都會拿主機設定;拿的時候改了被觀察的狀態，SwiftUI 就無限重繪、主執行緒卡住。
     @Test("再拿一次同一台主機的主機設定不改 model 的被觀察狀態")
     func hostSettingsRepeatDoesNotMutateObservedState() {
-        let model = Self.model(ChannelsByAddress([:]))
+        let model = Self.model(BridgesByAddress([:]))
         model.load()
         _ = model.member(for: .host(Self.lab.id)).settings()
 
@@ -305,7 +327,7 @@ struct MultiHostTests {
     @Test("主機圖示只存本機，以主機 id 為鍵;非選取中主機的列帶它的圖示")
     func hostIconsAreLocalPerHost() async {
         let defaults = UserDefaults(suiteName: "MultiHostTests.icons.\(UUID())")!
-        let channels = ChannelsByAddress(["studio": await Self.healthy(), "lab": await Self.healthy()])
+        let channels = BridgesByAddress(["studio": await Self.healthy(), "lab": await Self.healthy()])
         let model = Self.model(channels, icons: UserDefaultsHostIconStore(defaults: defaults))
         model.load()
         model.select(.host(Self.studio.id))
@@ -332,7 +354,7 @@ struct MultiHostTests {
 
     @Test("點通知：開配對主機上的聊天，不改選取中主機")
     func pushOpensChatOnPairedHostWithoutChangingSelection() {
-        let model = Self.model(ChannelsByAddress([:]))
+        let model = Self.model(BridgesByAddress([:]))
         model.load()
         model.select(.host(Self.studio.id))
         let pairings = InMemoryPushPairingStore()

@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrHTTPS
 import PurrdrSSH
 
 // 主機清單 model 的依賴,收成有名字的四個群組(#565、spec #555)。
@@ -24,13 +25,18 @@ public struct HostsStores {
     public var hostConsent: any HostWriteConsentStore
     /// Demo 主機的主機寫入同意(Demo 不持久化)。
     public var demoConsent: any HostWriteConsentStore
+    /// 各主機的 Agent 整合同意與「之後再說」(#828)。
+    public var agentIntegrationConsent: any AgentIntegrationConsentStoring
+    /// 提問草稿的根資料夾(每台主機一個子資料夾);`nil` 不存。
+    public var questionDraftsDirectory: URL?
 
     public init(
         hosts: any HostStore, selection: any HostSelectionStore, currentHost: any CurrentHostStore,
         planUsageSelection: any PlanUsageSelectionStore, usageDisplay: UsageDisplaySetting, hostPicker: any HostPickerStore,
         chatPreferences: any HostChatPreferencesStore, hostIcons: any HostIconStore, conversationCache: any ConversationCache,
         skeletonRowCounts: any SkeletonRowCountStore, offlineQueues: any OfflineQueueStore,
-        hostConsent: any HostWriteConsentStore, demoConsent: any HostWriteConsentStore
+        hostConsent: any HostWriteConsentStore, demoConsent: any HostWriteConsentStore,
+        agentIntegrationConsent: any AgentIntegrationConsentStoring, questionDraftsDirectory: URL? = nil
     ) {
         self.hosts = hosts
         self.selection = selection
@@ -45,6 +51,8 @@ public struct HostsStores {
         self.offlineQueues = offlineQueues
         self.hostConsent = hostConsent
         self.demoConsent = demoConsent
+        self.agentIntegrationConsent = agentIntegrationConsent
+        self.questionDraftsDirectory = questionDraftsDirectory
     }
 }
 
@@ -55,15 +63,18 @@ public struct HostsDemo {
     public var companions: [DemoCompanionHost]
     /// 結束 Demo 模式時清掉 Demo 主機的記憶體狀態(送出的訊息、改動)。
     public var reset: (@Sendable () async -> Void)?
+    /// Demo 主機說主機服務協定的傳輸(#775);`nil` 時 Demo 只走通道。
+    public var hostService: (any HostServiceTransport)?
 
     public init(
         channel: any HostChannel, files: any HostFileFetching, companions: [DemoCompanionHost],
-        reset: (@Sendable () async -> Void)? = nil
+        reset: (@Sendable () async -> Void)? = nil, hostService: (any HostServiceTransport)? = nil
     ) {
         self.channel = channel
         self.files = files
         self.companions = companions
         self.reset = reset
+        self.hostService = hostService
     }
 }
 
@@ -132,14 +143,16 @@ extension HostsModel {
         let services = dependencies.services
         self.init(
             store: stores.hosts, demoChannel: dependencies.demo.channel, demoFiles: dependencies.demo.files,
-            demoCompanions: dependencies.demo.companions, demoReset: dependencies.demo.reset, conversationCache: stores.conversationCache,
+            demoCompanions: dependencies.demo.companions, demoReset: dependencies.demo.reset, demoHostService: dependencies.demo.hostService,
+            conversationCache: stores.conversationCache,
             preferences: stores.chatPreferences, hostIcons: stores.hostIcons, selectionStore: stores.selection,
             currentHost: stores.currentHost, planUsageSelection: stores.planUsageSelection, usageDisplay: stores.usageDisplay,
             hostPicker: stores.hostPicker, demoConsent: stores.demoConsent, hostConsent: stores.hostConsent,
             credentials: connectivity.credentials, hostService: connectivity.hostService,
             hostServiceUpdates: connectivity.hostServiceUpdates, push: services.push, tailscaleCheck: connectivity.tailscaleCheck,
             attachmentStore: services.attachmentStore, skeletonRowCounts: stores.skeletonRowCounts,
-            offlineQueues: stores.offlineQueues, diagnostics: services.diagnostics,
+            offlineQueues: stores.offlineQueues, agentIntegrationConsent: stores.agentIntegrationConsent, questionDraftsDirectory: stores.questionDraftsDirectory,
+            diagnostics: services.diagnostics,
             publicModelCatalog: services.publicModelCatalog, sleep: services.sleep, makeChannel: connectivity.makeChannel)
     }
 }

@@ -9,6 +9,12 @@ struct PairedDevicesRows: View {
     var body: some View {
         Group {
             content
+            if model.hasPossibleOrphan {
+                Text("After merging, an old entry may still be listed here. If the same device shows up twice, revoke the older one.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondaryText)
+                    .accessibilityIdentifier("pairedDevices.possibleOrphan")
+            }
             if model.isReadOnly {
                 Text("This device is paired read-only, so it can’t revoke devices.")
                     .font(.footnote)
@@ -27,12 +33,12 @@ struct PairedDevicesRows: View {
             ErrorLabel(message.text, area: "PairedDevicesSection", error: message.descriptor)
                 .accessibilityIdentifier("pairedDevices.error")
         case .loaded(let devices):
-            ForEach(devices) { device in
-                row(device)
-            }
             if let error = model.revocationError {
                 ErrorLabel(error.text, area: "PairedDevicesSection", error: error.descriptor)
                     .accessibilityIdentifier("pairedDevices.revokeError")
+            }
+            ForEach(devices) { device in
+                row(device)
             }
         }
     }

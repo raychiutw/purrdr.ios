@@ -15,6 +15,8 @@
 		4D4D00000000000000000081 /* PurrdrNotificationContent in Frameworks */ = {isa = PBXBuildFile; productRef = 4D4D0000000000000000008B /* PurrdrNotificationContent */; };
 		4D4D00000000000000000082 /* PurrdrNotificationService.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4D4D00000000000000000084 /* PurrdrNotificationService.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		4D4D00000000000000000091 /* PurrdrNotificationContent in Frameworks */ = {isa = PBXBuildFile; productRef = 4D4D00000000000000000090 /* PurrdrNotificationContent */; };
+		4D4D000000000000000000A7 /* PurrdrNotificationContent in Frameworks */ = {isa = PBXBuildFile; productRef = 4D4D000000000000000000A8 /* PurrdrNotificationContent */; };
+		4D4D000000000000000000A9 /* PurrdrWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4D4D000000000000000000A1 /* PurrdrWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -32,6 +34,13 @@
 			remoteGlobalIDString = 4D4D00000000000000000012;
 			remoteInfo = PurrdrNotificationService;
 		};
+		4D4D000000000000000000AA /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4D4D00000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 4D4D000000000000000000A0;
+			remoteInfo = PurrdrWidgets;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -42,6 +51,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				4D4D00000000000000000082 /* PurrdrNotificationService.appex in Embed Foundation Extensions */,
+				4D4D000000000000000000A9 /* PurrdrWidgets.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -52,6 +62,7 @@
 		4D4D00000000000000000006 /* Purrdr.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Purrdr.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		4D4D00000000000000000007 /* PurrdrUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PurrdrUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		4D4D00000000000000000084 /* PurrdrNotificationService.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PurrdrNotificationService.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		4D4D000000000000000000A1 /* PurrdrWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = PurrdrWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -68,6 +79,13 @@
 				Info.plist,
 			);
 			target = 4D4D00000000000000000012 /* PurrdrNotificationService */;
+		};
+		4D4D000000000000000000A3 /* Exceptions for "PurrdrWidgets" folder in "PurrdrWidgets" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 4D4D000000000000000000A0 /* PurrdrWidgets */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -86,6 +104,14 @@
 				4D4D00000000000000000085 /* Exceptions for "PurrdrNotificationService" folder in "PurrdrNotificationService" target */,
 			);
 			path = PurrdrNotificationService;
+			sourceTree = "<group>";
+		};
+		4D4D000000000000000000A2 /* PurrdrWidgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				4D4D000000000000000000A3 /* Exceptions for "PurrdrWidgets" folder in "PurrdrWidgets" target */,
+			);
+			path = PurrdrWidgets;
 			sourceTree = "<group>";
 		};
 		4D4D00000000000000000005 /* PurrdrUITests */ = {
@@ -125,6 +151,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		4D4D000000000000000000A5 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4D4D000000000000000000A7 /* PurrdrNotificationContent in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -133,6 +167,7 @@
 			children = (
 				4D4D00000000000000000004 /* Purrdr */,
 				4D4D00000000000000000086 /* PurrdrNotificationService */,
+				4D4D000000000000000000A2 /* PurrdrWidgets */,
 				4D4D00000000000000000005 /* PurrdrUITests */,
 				4D4D00000000000000000003 /* Products */,
 			);
@@ -143,6 +178,7 @@
 			children = (
 				4D4D00000000000000000006 /* Purrdr.app */,
 				4D4D00000000000000000084 /* PurrdrNotificationService.appex */,
+				4D4D000000000000000000A1 /* PurrdrWidgets.appex */,
 				4D4D00000000000000000007 /* PurrdrUITests.xctest */,
 			);
 			name = Products;
@@ -164,6 +200,7 @@
 			);
 			dependencies = (
 				4D4D0000000000000000008C /* PBXTargetDependency */,
+				4D4D000000000000000000AB /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				4D4D00000000000000000004 /* Purrdr */,
@@ -227,6 +264,29 @@
 			productReference = 4D4D00000000000000000084 /* PurrdrNotificationService.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		4D4D000000000000000000A0 /* PurrdrWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4D4D000000000000000000AC /* Build configuration list for PBXNativeTarget "PurrdrWidgets" */;
+			buildPhases = (
+				4D4D000000000000000000A4 /* Sources */,
+				4D4D000000000000000000A5 /* Frameworks */,
+				4D4D000000000000000000A6 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				4D4D000000000000000000A2 /* PurrdrWidgets */,
+			);
+			name = PurrdrWidgets;
+			packageProductDependencies = (
+				4D4D000000000000000000A8 /* PurrdrNotificationContent */,
+			);
+			productName = PurrdrWidgets;
+			productReference = 4D4D000000000000000000A1 /* PurrdrWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -241,6 +301,9 @@
 						CreatedOnToolsVersion = 27.0;
 					};
 					4D4D00000000000000000012 = {
+						CreatedOnToolsVersion = 27.0;
+					};
+					4D4D000000000000000000A0 = {
 						CreatedOnToolsVersion = 27.0;
 					};
 					4D4D00000000000000000011 = {
@@ -269,6 +332,7 @@
 			targets = (
 				4D4D00000000000000000010 /* Purrdr */,
 				4D4D00000000000000000012 /* PurrdrNotificationService */,
+				4D4D000000000000000000A0 /* PurrdrWidgets */,
 				4D4D00000000000000000011 /* PurrdrUITests */,
 			);
 		};
@@ -290,6 +354,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		4D4D00000000000000000089 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		4D4D000000000000000000A6 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -320,6 +391,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		4D4D000000000000000000A4 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -332,6 +410,11 @@
 			isa = PBXTargetDependency;
 			target = 4D4D00000000000000000012 /* PurrdrNotificationService */;
 			targetProxy = 4D4D00000000000000000083 /* PBXContainerItemProxy */;
+		};
+		4D4D000000000000000000AB /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 4D4D000000000000000000A0 /* PurrdrWidgets */;
+			targetProxy = 4D4D000000000000000000AA /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -418,6 +501,7 @@
 				INFOPLIST_KEY_NSCameraUsageDescription = "Purrdr uses the camera to take photos for your chats and to scan the pairing QR code a host shows.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Purrdr shows your recent photos so you can attach them to a chat. Photos stay on your device until you send them.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Purrdr uses Face ID to unlock the app when App Lock is on.";
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -427,7 +511,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.55.3;
+				MARKETING_VERSION = 0.56.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.raychiu.purrdr;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -458,6 +542,7 @@
 				INFOPLIST_KEY_NSCameraUsageDescription = "Purrdr uses the camera to take photos for your chats and to scan the pairing QR code a host shows.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Purrdr shows your recent photos so you can attach them to a chat. Photos stay on your device until you send them.";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Purrdr uses Face ID to unlock the app when App Lock is on.";
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -467,7 +552,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.55.3;
+				MARKETING_VERSION = 0.56.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.raychiu.purrdr;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -485,7 +570,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 0.55.3;
+				MARKETING_VERSION = 0.56.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.raychiu.purrdr.uitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -502,7 +587,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 0.55.3;
+				MARKETING_VERSION = 0.56.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.raychiu.purrdr.uitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -527,7 +612,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.55.3;
+				MARKETING_VERSION = 0.56.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.raychiu.purrdr.notification-service;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -553,7 +638,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.55.3;
+				MARKETING_VERSION = 0.56.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.raychiu.purrdr.notification-service;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -561,6 +646,60 @@
 				SUPPORTS_MACCATALYST = NO;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		4D4D000000000000000000AD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = PurrdrWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = PurrdrWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Purrdr Widgets";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.56.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.raychiu.purrdr.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		4D4D000000000000000000AE /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = PurrdrWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = PurrdrWidgets/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Purrdr Widgets";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 0.56.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.raychiu.purrdr.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
@@ -600,6 +739,15 @@
 			buildConfigurations = (
 				4D4D0000000000000000008D /* Debug */,
 				4D4D0000000000000000008E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		4D4D000000000000000000AC /* Build configuration list for PBXNativeTarget "PurrdrWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				4D4D000000000000000000AD /* Debug */,
+				4D4D000000000000000000AE /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -645,6 +793,11 @@
 			productName = PurrdrNotificationContent;
 		};
 		4D4D00000000000000000090 /* PurrdrNotificationContent */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 4D4D00000000000000000040 /* XCLocalSwiftPackageReference "../.." */;
+			productName = PurrdrNotificationContent;
+		};
+		4D4D000000000000000000A8 /* PurrdrNotificationContent */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 4D4D00000000000000000040 /* XCLocalSwiftPackageReference "../.." */;
 			productName = PurrdrNotificationContent;

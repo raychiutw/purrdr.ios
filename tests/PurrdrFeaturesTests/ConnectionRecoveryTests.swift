@@ -169,7 +169,7 @@ struct ConnectionRecoveryTests {
         let connection = await AgentListLoadingTests.healthy()
         let model = MergedAgentListModel()
         model.update(
-            sources: [AgentListLoadingTests.source(AgentListLoadingTests.lab, name: "Lab", connection: connection, clock: clock)],
+            sources: [AgentListLoadingTests.source(AgentListLoadingTests.lab, name: "Lab", connection: connection.connection(), clock: clock)],
             selected: AgentListLoadingTests.lab)
         await model.load()
         let rows = model.sections.flatMap(\.rows).count
@@ -192,7 +192,7 @@ struct ConnectionRecoveryTests {
         let clock = AgentListLoadingTests.Clock()
         let model = MergedAgentListModel()
         model.update(
-            sources: [AgentListLoadingTests.source(AgentListLoadingTests.lab, name: "Lab", connection: await AgentListLoadingTests.hanging(), clock: clock)],
+            sources: [AgentListLoadingTests.source(AgentListLoadingTests.lab, name: "Lab", connection: await AgentListLoadingTests.hanging().connection(), clock: clock)],
             selected: AgentListLoadingTests.lab)
         let loading = Task { await model.load() }
         defer { loading.cancel() }

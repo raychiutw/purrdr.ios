@@ -48,8 +48,8 @@ public enum NewChatFolderBrowsingAvailability: Sendable, Equatable {
 /// 為什麼開始前一定要先解析：herdr 對不存在的資料夾會**默默**改在家目錄建 workspace(行為規格 F3.2)。
 ///
 /// Seam:上層(`NewChatLauncher`、`NewChatModel`、`FolderPickerModel`)只認這個介面;
-/// adapter 依連線方式各一個——SSH(`SSHNewChatFolders`,`PurrdrSSH`)、
-/// 主機服務(`HostServiceNewChatFolders`,`PurrdrHTTPS`)、沒有瀏覽能力(`AbsolutePathNewChatFolders`)。
+/// adapter 有兩個——主機服務(`HostServiceNewChatFolders`,`PurrdrHTTPS`;SSH 與 HTTPS 主機共用)、
+/// 沒有瀏覽能力(`AbsolutePathNewChatFolders`)。
 public protocol NewChatFolderBrowsing: Sendable {
     /// 不必先查就能瀏覽(SSH 為真;HTTPS 要先過 `browsingAvailability()`)。
     var canBrowse: Bool { get }

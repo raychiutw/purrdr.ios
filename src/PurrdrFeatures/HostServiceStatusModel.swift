@@ -14,6 +14,8 @@ public final class HostServiceStatusModel {
         case loaded(HostServiceUpdateStatus)
         /// 主機服務太舊，還不能從 app 管理(`installedVersion` 是 `welcome` 回報的版本)。
         case needsNewerHostService(installedVersion: String?)
+        /// 主機上沒有主機服務(SSH 主機:要代裝,A1)。
+        case notInstalled
         /// 跑的不是安裝好的主機服務。
         case notInstalledCopy
         /// 讀不到(說明文字)。
@@ -50,6 +52,8 @@ public final class HostServiceStatusModel {
     public private(set) var isChangingAutoUpdate = false
     /// 改自動更新失敗的說明。
     public private(set) var autoUpdateError: DisplayedError?
+    /// 讀不到是因為這支裝置的權杖被主機撤銷或不認得(SSH 主機可由畫面「重新連線」重新配對,B2)。
+    public private(set) var needsRepairing = false
 
     private let connection: any HostConnection & HostServiceManaging
     private let sleep: Sleep
@@ -82,10 +86,18 @@ public final class HostServiceStatusModel {
     /// 讀狀態(畫面出現、下拉重新整理)。
     public func refresh() async {
         isReadOnly = (try? await connection.isReadOnlyDevice()) ?? false
+        needsRepairing = false
         do {
-            content = .loaded(try await connection.hostServiceUpdateStatus())
+            let status = try await connection.hostServiceUpdateStatus()
+            // 版本夠新但握手沒有必要能力(聊天通道):與聊天一致,顯示需要更新主機服務。
+            if HostServiceRequirement.lacksRequiredCapability(features: try? await connection.hostServiceFeatures()) {
+                content = .needsNewerHostService(installedVersion: status.installedVersion)
+            } else {
+                content = .loaded(status)
+            }
         } catch {
             content = Self.content(for: error)
+            needsRepairing = (error as? HostServiceError)?.requiresPairing ?? false
         }
         // 無法確認的更新：重讀時主機已是新版就算成功。
         if case .unconfirmed(let target) = update, case .loaded(let status) = content, status.installedVersion == target {
@@ -155,6 +167,10 @@ public final class HostServiceStatusModel {
         switch error {
         case HostServiceError.hostServiceUpdateRequired(_, let installedVersion):
             .needsNewerHostService(installedVersion: installedVersion)
+        case HostServiceBridgeError.notInstalled:
+            .notInstalled
+        case HostServiceBridgeError.updateRequired:
+            .needsNewerHostService(installedVersion: nil)
         case HostServiceManagementError.notInstalledCopy:
             .notInstalledCopy
         default:

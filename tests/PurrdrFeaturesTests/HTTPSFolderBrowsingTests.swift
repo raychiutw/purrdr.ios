@@ -12,7 +12,7 @@ import Testing
 @Suite("HTTPS 資料夾瀏覽")
 struct HTTPSFolderBrowsingTests {
     final class FakeBrowser: DirectoryBrowsing, @unchecked Sendable {
-        var version: String? = "0.16.0"
+        var version: String? = "0.19.0"
         var home: String? = "/Users/demo"
         var tree: [String: [String]] = [
             "/Users/demo": ["ledger", "Notes", ".config", "app"],
@@ -104,7 +104,7 @@ struct HTTPSFolderBrowsingTests {
         #expect(messages.count == 3)
     }
 
-    @Test("主機服務 0.12.0 以上:查過版本後開放瀏覽")
+    @Test("主機服務 0.19.0 以上:查過版本後開放瀏覽")
     func availableAfterVersionCheck() async {
         let model = Self.newChat(FakeBrowser())
         #expect(!model.canBrowseFolders)
@@ -113,7 +113,7 @@ struct HTTPSFolderBrowsingTests {
         #expect(!model.folderBrowsingNeedsUpdate)
     }
 
-    @Test("主機服務比 0.12.0 舊:不開放瀏覽、事先說明要更新,不送 directory.list")
+    @Test("主機服務比 0.19.0 舊:不開放瀏覽、事先說明要更新,不送 directory.list")
     func outdatedHostService() async {
         let browser = FakeBrowser()
         browser.version = "0.11.0"

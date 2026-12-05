@@ -2,8 +2,8 @@ import Foundation
 
 /// 主機連線：上層功能(Agent 列表、對話閱讀、送 prompt、Pane 終端機)對一台主機能做的領域操作(型別化,ADR-0015)。
 ///
-/// 每種連線方式一個實作(SSH:`SSHHostConnection`、HTTPS:`HTTPSHostConnection`),上層只看這個介面，不知道背後是哪種連線方式。
-/// SSH 把操作換成 herdr 的 NDJSON 與主機腳本(`HerdrWire`)再解析;HTTPS 直接對應主機服務訊息。
+/// 每種連線方式一個實作(HTTPS 與 SSH 主機:`HTTPSHostConnection`;SSH 主機多包一層通道生命週期 `ChannelBoundHostConnection`),上層只看這個介面，不知道背後是哪種連線方式。
+/// 兩種連線方式都直接對應主機服務協定訊息(#783:SSH 不再說 herdr 的 NDJSON 或跑主機腳本)。
 /// 登入 Shell 不在這裡：它只有 SSH 提供，直接用主機通道(ADR-0010)。
 public protocol HostConnection: Sendable {
     /// 追蹤對話紀錄尾端：從 `cursor` 起有新增的完整行就送 `.appended`;接不上時送 `.replaced` 並結束。
@@ -25,6 +25,9 @@ public protocol HostConnection: Sendable {
 
     /// 主機上 Purrdr 主機服務的版本(畫面據此提示更新，#198);沒有主機服務的連線方式(SSH)是 `nil`。
     func hostServiceVersion() async throws -> String?
+
+    /// 主機服務的主機 ID(`welcome.host_id`,#780):app 用它認出同一台主機;舊版主機沒有就是 `nil`。
+    func hostServiceID() async throws -> String?
 
     /// 主機會不會在送出前比對 `SendExpectation`(#304)。`false` 時 herdr 請求不帶比對欄位(SSH 主機、舊版主機服務)。
     func checksSendExpectations() async -> Bool
@@ -50,7 +53,7 @@ public protocol HostConnection: Sendable {
     func readTranscriptWindow(path: String, end: Int, lines: Int, maxBytes: Int) async throws -> TranscriptChunk
 
     /// 開啟聊天:定位對話紀錄並讀最後 `lines` 行(`maxBytes` 大於 0 時範圍不超過該 byte 數),#656。
-    /// 預設是「定位、再讀視窗」兩次往返;SSH 的 POSIX 主機合成一個指令(`TranscriptCommand.open`)。
+    /// 預設是「定位、再讀視窗」兩次往返;主機服務一次往返。
     func openTranscript(_ location: TranscriptLocation, lines: Int, maxBytes: Int) async throws -> TranscriptOpening
 
     // MARK: - 型別化操作:herdr 的結構與 Agent 操作(ADR-0015、#595 第二批)
@@ -129,6 +132,10 @@ public protocol HostConnection: Sendable {
 
     /// 結束一次 `beginQuickDisconnectDetection()`。
     func endQuickDisconnectDetection() async
+
+    /// 使用者明確重試(#831):取消過 Tailscale 重新驗證的連線,下一個操作才再撥號、再叫出驗證。
+    /// 取消後到這之前,其他功能的操作一律以 `SSHConnectionError.tailscaleCheckCancelled` 結束。
+    func allowTailscaleCheckRetry() async
 }
 
 extension HostConnection {
@@ -142,6 +149,7 @@ extension HostConnection {
 extension HostConnection {
     public func beginQuickDisconnectDetection() async {}
     public func endQuickDisconnectDetection() async {}
+    public func allowTailscaleCheckRetry() async {}
 }
 
 extension HostConnection {
@@ -149,6 +157,8 @@ extension HostConnection {
     public func isReadOnlyDevice() async throws -> Bool { false }
 
     public func hostServiceVersion() async throws -> String? { nil }
+
+    public func hostServiceID() async throws -> String? { nil }
 
     /// herdr 不認得比對欄位：SSH 主機的對象由送出前重讀的 snapshot 確認。
     public func checksSendExpectations() async -> Bool { false }
@@ -170,9 +180,11 @@ extension ForwardingHostConnection {
     public func disconnect() async { await base.disconnect() }
     public func isReadOnlyDevice() async throws -> Bool { try await base.isReadOnlyDevice() }
     public func hostServiceVersion() async throws -> String? { try await base.hostServiceVersion() }
+    public func hostServiceID() async throws -> String? { try await base.hostServiceID() }
     public func checksSendExpectations() async -> Bool { await base.checksSendExpectations() }
     public func beginQuickDisconnectDetection() async { await base.beginQuickDisconnectDetection() }
     public func endQuickDisconnectDetection() async { await base.endQuickDisconnectDetection() }
+    public func allowTailscaleCheckRetry() async { await base.allowTailscaleCheckRetry() }
 
     public func readSnapshot() async throws -> HostSnapshot { try await base.readSnapshot() }
     public func sendKeys(paneID: String, keys: [String], expecting: SendExpectation) async throws {
@@ -268,27 +280,4 @@ public struct AgentStartRequest: Sendable, Equatable {
 
 extension HostConnection {
     public func stopFollowingTranscript(path: String) async {}
-}
-
-/// 一次對話紀錄讀取。參數已由 `TranscriptReader` 驗證過安全性。
-public enum TranscriptRequest: Sendable, Equatable {
-    /// 任一種 agent 的對話紀錄位置與大小(通用的定位請求,位置規則帶在 `TranscriptLocation`);
-    /// 位置規則要檢查 header 時多印檔案開頭。
-    case locate(TranscriptLocation)
-    /// 以 `end` 為終點的最後 `lines` 行;`maxBytes` 大於 0 時範圍不超過該 byte 數(只回範圍內完整的行，#356)。
-    /// 開啟聊天:定位加視窗合成一個指令(#656);`maxBytes` 大於 0 時範圍不超過該 byte 數。
-    case open(TranscriptLocation, lines: Int, maxBytes: Int)
-    case window(path: String, end: Int, lines: Int, chunkBytes: Int, maxBytes: Int)
-    /// 游標之後新增的完整行。
-    case tail(path: String, from: Int, limit: Int)
-    /// 從游標讀最多 `limit` bytes 的完整行，即使後面還有(即時追蹤的分段追趕，#130)。
-    case catchUp(path: String, from: Int, limit: Int)
-    /// 列表預覽：每個聊天對話紀錄的檔尾。
-    case previews(marker: String, requests: [PreviewRequest])
-    /// 呼叫 `callID` 啟動的 subagent 的 meta。
-    case findSubagent(sessionFolder: String, callID: String)
-    /// workflow 進度。
-    case readWorkflow(sessionFolder: String, runID: String, knownChecksum: String)
-    /// 父對話紀錄中指名這個委派的行。
-    case delegationLines(path: String, callID: String, agentID: String, knownChecksum: String)
 }

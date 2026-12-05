@@ -25,47 +25,6 @@ struct OtherAgentConversationTests {
         }
     }
 
-    @Test("Grok:以 snapshot 的 session id 找到 updates.jsonl,顯示對話與模型")
-    func grokConversation() async throws {
-        let setup = try ConversationModelTests.setup(transcript: nil, knownSessionID: Self.grokID)
-        try setup.shell.write(Fixtures.otherAgentTranscript("grok/updates.jsonl"), to: ".grok/sessions/-Users-demo-Projects-garden-journal/\(Self.grokID)/updates.jsonl")
-        await setup.host.bridge.expect(Self.bridge, reply: Self.snapshot(kind: "grok", session: ["kind": "id", "value": Self.grokID]))
-
-        await setup.model.poll()
-
-        #expect(setup.model.phase == .ready)
-        #expect(setup.model.banner == nil)
-        #expect(setup.model.items.count == 3)
-        #expect(setup.model.metadata.model == "grok-5-fast")
-        #expect(await setup.host.shellCommands.count == 1)  // 定位加讀視窗合成一個指令(#656)
-    }
-
-    /// Pi／OMP 的 integration 通常以路徑回報 session;之後的輪詢只讀游標之後新增的行。
-    @Test("Pi:以路徑回報的 journal 直接讀;新增的行在下次輪詢出現")
-    func piConversationFromReportedPath() async throws {
-        let setup = try ConversationModelTests.setup(transcript: nil, knownSessionID: nil)
-        let relative = ".pi/agent/sessions/--Users-demo-Projects-garden-journal--/2026-10-14_\(Self.piID).jsonl"
-        let path = try setup.shell.write(Fixtures.otherAgentTranscript("pi/session.jsonl"), to: relative).path(percentEncoded: false)
-        let reply = Self.snapshot(kind: "pi", session: ["kind": "path", "value": path])
-        await setup.host.bridge.expect(Self.bridge, reply: reply)
-        await setup.host.bridge.expect(Self.bridge, reply: reply)
-
-        await setup.model.poll()
-        #expect(setup.model.items.count == 8)
-        #expect(setup.model.metadata == TranscriptMetadata(model: "gpt-5.6", contextTokens: 2800, effort: "high"))
-
-        let line = #"{"type":"message","id":"9a000011","parentId":"9a000010","timestamp":"2026-10-14T09:13:00.000Z","message":{"role":"user","content":"Continue","timestamp":1792055580000}}"#
-        try setup.shell.append(Data((line + "\n").utf8), to: relative)
-        await setup.model.poll()
-
-        #expect(setup.model.items.count == 9)
-        guard case .user(let bubble) = setup.model.items.last else {
-            Issue.record("最後一項不是使用者訊息")
-            return
-        }
-        #expect(bubble.text == "Continue")
-    }
-
     /// 符合 session 的檔案不只一個:不開任何檔、不依新舊猜，顯示非干擾式標示。
     @Test("Grok:同名 session 資料夾不只一個時不猜，顯示有歧義的標示")
     func ambiguousTranscriptIsNotGuessed() async throws {
@@ -99,18 +58,4 @@ struct OtherAgentConversationTests {
         #expect(await setup.host.shellCommands.isEmpty)
     }
 
-    @Test("列表：Grok agent 也有預覽，開對話時帶它的 session")
-    func listPreviewForGrok() async throws {
-        let shell = try LocalShellHost.temporary()
-        try shell.write(Fixtures.otherAgentTranscript("grok/updates.jsonl"), to: ".grok/sessions/x/\(Self.grokID)/updates.jsonl")
-        let host = RoutingHost(shell: shell)
-        await host.bridge.expect(Self.bridge, reply: Self.snapshot(kind: "grok", session: ["kind": "id", "value": Self.grokID]))
-        let model = AgentListModel(client: HerdrClient(channel: host), transcripts: TranscriptReader(channel: host))
-
-        await model.load()
-
-        #expect(model.previews[Self.paneID]?.text.hasPrefix("The total floored half cents.") == true)
-        #expect(model.sessionID(ofPane: Self.paneID) == Self.grokID)
-        #expect(await host.shellCommands.count == 1)
-    }
 }

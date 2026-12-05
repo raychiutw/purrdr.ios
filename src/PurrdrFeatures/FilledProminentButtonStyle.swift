@@ -1,33 +1,60 @@
 import PurrdrCore
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 extension View {
-    /// 填色底的主要按鈕(`.borderedProminent`):底是主色填色、字是主色上的字色(有主機主題時用主題填色與白字)。
-    func filledProminentButtonStyle() -> some View {
-        modifier(FilledProminentModifier(isGlass: false))
+    /// 頁內實心按鈕的系統膠囊:填色與字色由呼叫端給(主色走 `ProminentFillStyle`,破壞性走紅色)。
+    func solidCapsuleButton(fill: AnyShapeStyle, onFill: AnyShapeStyle) -> some View {
+        buttonStyle(.borderedProminent).buttonBorderShape(.capsule).tint(fill).foregroundStyle(onFill)
     }
 
-    /// 同 `filledProminentButtonStyle()`,Liquid Glass 版(`.glassProminent`:送出鍵、toolbar「+」)。
-    func filledGlassProminentButtonStyle() -> some View {
-        modifier(FilledProminentModifier(isGlass: true))
+    /// 控制層填色底的主要按鈕(`.borderedProminent`):底是主色填色、字是主色上的字色(有主機主題時用主題填色與白字)。
+    /// 內容區改用 `primaryInlineButton()`(`InlineButtonGuardTests`)。
+    func filledProminentButtonStyle() -> some View {
+        modifier(FilledProminentModifier())
     }
 }
 
 /// prominent 樣式的字預設是白色，深色模式白字對主色不到 4.5:1,所以字色改 `onProminentFill`。
-/// 停用時不套這組顏色(#726):強制的字色與填色不會跟著停用變淡,深色模式下停用的按鈕會變成看不見的一塊黑;
-/// 停用交給系統的外觀(填色與字一起變淡、仍看得到字)。
+/// 停用時改用自畫的中性外觀(#726、#812):系統 prominent 的停用外觀在深色玻璃上會變黑底、字看不見,
+/// 所以停用是次要文字色加淡填色(`DisabledProminentButtonStyle`)。
 private struct FilledProminentModifier: ViewModifier {
-    let isGlass: Bool
     @Environment(\.isEnabled) private var isEnabled
 
     func body(content: Content) -> some View {
         if !isEnabled {
-            if isGlass { content.buttonStyle(.glassProminent) } else { content.buttonStyle(.borderedProminent) }
-        } else if isGlass {
-            content.buttonStyle(.glassProminent).tint(ProminentFillStyle()).foregroundStyle(.onProminentFill)
+            content.buttonStyle(DisabledProminentButtonStyle())
         } else {
             content.buttonStyle(.borderedProminent).tint(ProminentFillStyle()).foregroundStyle(.onProminentFill)
         }
+    }
+}
+
+/// 停用的填色按鈕(#812):中性淡填色加次要文字色、膠囊形;深淺色、增加對比都看得清字,不跟系統停用外觀變黑。
+struct DisabledProminentButtonStyle: ButtonStyle {
+    /// 最小高度;頁內按鈕用它對齊啟用時的尺寸。
+    var minHeight: CGFloat = 0
+
+    func makeBody(configuration: Configuration) -> some View {
+        DisabledProminentButtonBody(configuration: configuration, minHeight: minHeight)
+    }
+}
+
+private struct DisabledProminentButtonBody: View {
+    let configuration: ButtonStyleConfiguration
+    let minHeight: CGFloat
+    @Environment(\.colorScheme) private var colorScheme
+
+    /// 用到停用外觀的填色按鈕都是膠囊;圓形的送出鍵不走停用(以不接受點擊表示)。
+    var body: some View {
+        configuration.label
+            .foregroundStyle(.secondaryText)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 6)
+            .frame(minHeight: minHeight)
+            .background(DisabledProminentFill.color(in: colorScheme), in: Capsule())
     }
 }
 
@@ -77,6 +104,9 @@ extension EnvironmentValues {
     /// 主機主題在目前深淺色的 App 配色;沒有主機主題時是 `nil`。
     fileprivate var hostAppColors: AppThemeColors? { hostTheme?.app(ThemeAppearance(colorScheme)) }
 
+    /// 主機主題的 tint;沒有主機主題是 `nil`。
+    var hostThemeTint: Color? { hostAppColors?.tint.map(Color.init) }
+
     /// 主機主題的某個顏色，沒有就用主色 `AccentColor`。
     fileprivate func hostThemeColor(_ color: KeyPath<AppThemeColors, ThemeColor?>) -> Color {
         hostAppColors?[keyPath: color].map(Color.init) ?? Color.accentColor
@@ -90,3 +120,10 @@ extension Color {
     /// 承載文字的主色(跟著 tint 與主機主題;#329):AttributedString 的指令著色拿不到 `.tint` 樣式，用它取代直接寫 accentColor。
     static var commandText: Color { .accentColor }
 }
+
+#if canImport(UIKit)
+extension UIColor {
+    /// app 的主色(ADR-0011),UIKit 版的 `Color.appAccent`。
+    static var appAccent: UIColor { UIColor(Color.accentColor) }
+}
+#endif

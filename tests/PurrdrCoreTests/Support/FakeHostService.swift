@@ -14,6 +14,9 @@ import Synchronization
 /// 權杖無效或已撤銷時送 `error` 後以 close code 4401 關閉;每個訊息都重新驗證(`revoke(_:)` 立即生效)。
 /// 回應內容來自 `vendor/purrdr-host/protocol/examples/`(兩端共用的範例，從 purrdr.host 同步)。
 final class FakeHostService: Sendable {
+    /// 預設回報的主機服務版本:要不低於 app 要求的最低版本(`HostServiceRequirement.minimumVersion`),否則 HTTPS 功能一律被擋。
+    static let currentVersion = "0.20.0"
+
     /// `agents.list` 的回應方式。
     enum AgentsReply: Sendable {
         /// `server.agents-list-result.json` 的內容。
@@ -92,7 +95,7 @@ final class FakeHostService: Sendable {
         var deviceReplies: [String: [String]] = [:]
         /// git 讀取訊息(`git.status`／`git.diff`,#310)的回應：訊息種類 → 依序回的 JSON 物件(不含 `request_id`)。
         var gitReplies: [String: [String]] = [:]
-        /// 用量與資料夾瀏覽訊息(`usage.*`、`claude_usage.*`、`directory.list`,0.12.0)依序回的 JSON 物件(不含 `request_id`):
+        /// 用量與資料夾瀏覽訊息(`usage.*`、`claude_usage.*`、`directory.list`,0.12.0;另含 `claude_hooks.*`)依序回的 JSON 物件(不含 `request_id`):
         /// 訊息種類 → 回應;沒設定時回同名的範例檔(`server.<種類>-result.json`)。
         var usageReplies: [String: [String]] = [:]
         /// `welcome` 的 `home_directory`;`nil` 是範例的值。
@@ -105,12 +108,18 @@ final class FakeHostService: Sendable {
         var promptEnterSent: Bool?
         /// 有值時 `agent.prompt` 以 `herdr_error` 失敗，帶這個 herdr 錯誤碼。
         var promptHerdrError: String?
-        /// `welcome` 回報的主機服務版本;`nil` 是範例的值。
+        /// `welcome` 回報的主機服務版本;`nil` 是 `currentVersion`。
         var hostServiceVersion: String?
+        /// `welcome` 回報的 `host_id`;`nil` 是不帶(範例沒有,像舊版主機)。
+        var hostID: String?
+        /// `welcome` 回報的 `features`;`nil` 是範例的值(沒有)。
+        var features: [String]?
         /// `workspace.create` 以 `invalid_message` 拒絕的資料夾(主機上不存在)。
         var missingFolders: Set<String> = []
         /// 結構操作(`workspace.*`、`worktree.create`、`agent.start`)以 `herdr_error` 失敗：訊息種類 → herdr 錯誤碼。
         var structureHerdrErrors: [String: String] = [:]
+        /// 有值時 `agent.start` 以這個錯誤碼失敗(例如 `agent_argument_not_allowed`、`bypass_permissions_disabled`、`transcript_absent`)。
+        var agentStartErrorCode: String?
         /// `agent.start.result` 的 `launch_pending`(0.15.0 起;更舊的版本不帶這個欄位)。
         var agentLaunchPending = false
         /// `host_service.status` 回的範例檔(#290)。
@@ -380,7 +389,9 @@ final class FakeHostService: Sendable {
             }
             let readOnly = Self.token(authorization).map(settings.readOnlyTokens.contains) ?? false
             var changing: [String: Any] = ["read_only": readOnly]
-            if let version = settings.hostServiceVersion { changing["host_service_version"] = version }
+            changing["host_service_version"] = settings.hostServiceVersion ?? Self.currentVersion
+            if let hostID = settings.hostID { changing["host_id"] = hostID }
+            if let features = settings.features { changing["features"] = features }
             if let home = settings.homeDirectory { changing["home_directory"] = home }
             return [.text(Self.example("server.welcome.json", requestID: requestID, changing: changing))]
         case "agents.list":
@@ -408,7 +419,7 @@ final class FakeHostService: Sendable {
             let streamID = message["stream_id"] as? String
             state.withLock { $0.streams.removeAll { $0.socket === socket && $0.streamID == streamID } }
             return [.text(Self.json(["type": "events.unsubscribe.result", "request_id": requestID as Any]))]
-        case let transcript where transcript.hasPrefix("transcript."):
+        case let transcript where transcript.hasPrefix("transcript.") || transcript.hasPrefix("conversation."):
             let connection = ObjectIdentifier(socket)
             if settings.enforcesLocatedPaths, transcript == "transcript.window" || transcript == "transcript.follow",
                let path = message["path"] as? String, !(locatedPaths.withLock { $0[connection]?.contains(path) ?? false }) {
@@ -452,9 +463,11 @@ final class FakeHostService: Sendable {
             }
             object["request_id"] = requestID
             return [.text(Self.json(object))]
-        case "usage.codex", "usage.claude", "usage.session_context", "claude_usage.status", "claude_usage.install",
-            "claude_usage.remove", "directory.list", "slash.list":
-            if ["claude_usage.install", "claude_usage.remove"].contains(type),
+        case "usage.codex", "usage.claude", "usage.antigravity", "antigravity_usage.status", "antigravity_usage.install", "antigravity_usage.remove", "usage.session_context", "claude_usage.status", "claude_usage.install",
+            "claude_usage.remove", "directory.list", "slash.list", "authorized_key.restore",
+            "claude_hooks.status", "claude_hooks.remove":
+            if ["claude_usage.install", "claude_usage.remove", "antigravity_usage.install", "antigravity_usage.remove",
+                "claude_hooks.remove", "authorized_key.restore"].contains(type),
                let token = Self.token(authorization), settings.readOnlyTokens.contains(token) {
                 return [.text(Self.error(requestID, "read_only_device"))]
             }
@@ -472,6 +485,9 @@ final class FakeHostService: Sendable {
             }
             object["request_id"] = requestID
             return [.text(Self.json(object))]
+        case "device.revoke_self":
+            if let token = Self.token(authorization) { revoke(token) }
+            return [.text(Self.example("server.device-revoke-self-result.json", requestID: requestID)), .close(code: 1000)]
         case "devices.list", "devices.revoke", "queue.list", "queue.add", "queue.remove", "queue.reorder":
             let reply = state.withLock { state -> String? in
                 guard let queue = state.settings.deviceReplies[type], let first = queue.first else { return nil }
@@ -525,6 +541,7 @@ final class FakeHostService: Sendable {
                 return [.text(Self.error(requestID, "herdr_error", message: herdrCode, herdrCode: herdrCode))]
             }
             if type == "agent.start" {
+                if let code = settings.agentStartErrorCode { return [.text(Self.error(requestID, code))] }
                 if isBefore0150 {
                     // 舊版主機服務的結果沒有 launch_pending。
                     var object = (try? JSONSerialization.jsonObject(with: Data(Self.example("server.agent-start-result.json", requestID: requestID).utf8)) as? [String: Any]) ?? [:]

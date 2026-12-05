@@ -10,24 +10,42 @@ extension HTTPSHostConnection {
         try await hostServiceInfo().homeDirectory
     }
 
-    /// Codex 的方案用量(`usage.codex`)。
-    public func codexUsage() async throws -> HostServiceProtocol.UsageCodexResult {
+    /// Codex 的方案用量(`usage.codex`)。`refresh` 是手動重新整理(一律查);自動查詢主機服務 5 分鐘內最多查一次。
+    public func codexUsage(refresh: Bool = false) async throws -> HostServiceProtocol.UsageCodexResult {
         try await requireHostService(.planUsage)
+        let sendsRefresh = try await supportsUsageRefresh(refresh)
         let reply = try await withDeadline(HostCommandDeadline.standard) {
-            try await self.sendKeepingErrors { .usageCodex(.init(requestId: $0)) }
+            try await self.sendKeepingErrors { .usageCodex(.init(requestId: $0, refresh: sendsRefresh ? true : nil)) }
         }
         guard case .usageCodexResult(let result) = try Self.usageReply(reply) else { throw HostServiceError.unexpectedResponse }
         return result
     }
 
-    /// Claude Code 的方案用量(`usage.claude`)。
-    public func claudeUsage() async throws -> HostServiceProtocol.UsageClaudeResult {
+    /// Claude Code 的方案用量(`usage.claude`);`refresh` 同 `codexUsage(refresh:)`。
+    public func claudeUsage(refresh: Bool = false) async throws -> HostServiceProtocol.UsageClaudeResult {
         try await requireHostService(.planUsage)
+        let sendsRefresh = try await supportsUsageRefresh(refresh)
         let reply = try await withDeadline(HostCommandDeadline.standard) {
-            try await self.sendKeepingErrors { .usageClaude(.init(requestId: $0)) }
+            try await self.sendKeepingErrors { .usageClaude(.init(requestId: $0, refresh: sendsRefresh ? true : nil)) }
         }
         guard case .usageClaudeResult(let result) = try Self.usageReply(reply) else { throw HostServiceError.unexpectedResponse }
         return result
+    }
+
+    /// Antigravity 的方案用量(`usage.antigravity`,主機服務 0.19.0 起):讀 status line 包裝存下的額度,沒有查詢介面。
+    public func antigravityUsage() async throws -> HostServiceProtocol.UsageAntigravityResult {
+        try await requireHostService(.planUsageAPI)
+        let reply = try await withDeadline(HostCommandDeadline.standard) {
+            try await self.sendKeepingErrors { .usageAntigravity(.init(requestId: $0)) }
+        }
+        guard case .usageAntigravityResult(let result) = try Self.usageReply(reply) else { throw HostServiceError.unexpectedResponse }
+        return result
+    }
+
+    /// 手動重新整理且主機服務認得 `refresh`(0.19.0 起)才送欄位;更舊的主機服務不認得多出來的欄位。
+    private func supportsUsageRefresh(_ refresh: Bool) async throws -> Bool {
+        guard refresh else { return false }
+        return HostServiceRequirement.isSatisfied(by: try await hostServiceVersion())
     }
 
     /// 各 Claude session 最近一次回報的 context 用量(`usage.session_context`;1–50 個 session)。
@@ -55,14 +73,37 @@ extension HTTPSHostConnection {
         try await claudeUsageSetup { .claudeUsageRemove(.init(requestId: $0)) }
     }
 
+    /// Antigravity status line 包裝的狀態(`antigravity_usage.status`,主機服務 0.19.0 起)。
+    public func antigravityUsageStatus() async throws -> AntigravityUsageSetupStatus {
+        try await antigravityUsageSetup { .antigravityUsageStatus(.init(requestId: $0)) }
+    }
+
+    /// 安裝 Antigravity 的包裝(`antigravity_usage.install`;呼叫端先取得使用者同意)。
+    public func installAntigravityUsage() async throws -> AntigravityUsageSetupStatus {
+        try await antigravityUsageSetup { .antigravityUsageInstall(.init(requestId: $0)) }
+    }
+
+    /// 還原 Antigravity 的包裝(`antigravity_usage.remove`)。
+    public func removeAntigravityUsage() async throws -> AntigravityUsageSetupStatus {
+        try await antigravityUsageSetup { .antigravityUsageRemove(.init(requestId: $0)) }
+    }
+
     /// 列出主機上一個資料夾的子資料夾名稱(`directory.list`;`path` 要是絕對路徑,`~` 先以 `homeDirectory()` 換掉)。
     public func listDirectory(path: String) async throws -> HostServiceProtocol.DirectoryListResult {
+        try await listDirectory(path: path, includeFiles: false)
+    }
+
+    /// 帶 `include_files` 時結果多 `entries`;舊主機服務忽略旗標、回應沒有 `entries`,丟需要更新主機服務(不當成空資料夾)。
+    public func listDirectory(path: String, includeFiles: Bool) async throws -> HostServiceProtocol.DirectoryListResult {
         try await requireHostService(.directoryBrowsing)
         let reply = try await withDeadline(HostCommandDeadline.standard) {
-            try await self.sendKeepingErrors { .directoryList(.init(requestId: $0, path: path)) }
+            try await self.sendKeepingErrors { .directoryList(.init(requestId: $0, path: path, includeFiles: includeFiles ? true : nil)) }
         }
         if case .errorMessage(let message) = reply { throw Self.directoryError(for: message) }
         guard case .directoryListResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
+        if includeFiles, result.entries == nil {
+            throw HostServiceError.hostServiceUpdateRequired(.directoryListFiles, installedVersion: try await hostServiceVersion())
+        }
         return result
     }
 
@@ -83,6 +124,23 @@ extension HTTPSHostConnection {
         }
     }
 
+    private func antigravityUsageSetup(
+        _ make: @escaping @Sendable (String) -> HostServiceProtocol.ClientMessage
+    ) async throws -> AntigravityUsageSetupStatus {
+        try await requireHostService(.planUsageAPI)
+        let reply = try await withDeadline(HostCommandDeadline.standard) { try await self.sendKeepingErrors(make) }
+        switch try Self.usageReply(reply) {
+        case .antigravityUsageStatusResult(let result):
+            return AntigravityUsageSetupStatus(wrapperActive: result.wrapperActive, antigravityFound: result.antigravityFound, supported: result.supported)
+        case .antigravityUsageInstallResult(let result):
+            return AntigravityUsageSetupStatus(wrapperActive: result.wrapperActive, antigravityFound: result.antigravityFound, supported: result.supported)
+        case .antigravityUsageRemoveResult(let result):
+            return AntigravityUsageSetupStatus(wrapperActive: result.wrapperActive, antigravityFound: result.antigravityFound, supported: result.supported)
+        default:
+            throw HostServiceError.unexpectedResponse
+        }
+    }
+
     /// 錯誤訊息換成 `PlanUsageError`(其餘走共用對應);其他訊息原樣回傳。
     private static func usageReply(_ reply: HostServiceProtocol.ServerMessage) throws -> HostServiceProtocol.ServerMessage {
         guard case .errorMessage(let message) = reply else { return reply }
@@ -95,6 +153,12 @@ extension HTTPSHostConnection {
         case .codexNotSignedIn: PlanUsageError.codexNotSignedIn
         case .codexFailed: PlanUsageError.codexFailed(message.message)
         case .claudeNotFound: PlanUsageError.claudeNotFound
+        case .claudeCliNotFound: PlanUsageError.claudeCLINotFound
+        case .claudeNotSignedIn: PlanUsageError.claudeNotSignedIn
+        case .claudeUsageFailed: PlanUsageError.claudeUsageFailed(message.message)
+        case .antigravityNotFound: PlanUsageError.antigravityNotFound
+        case .antigravitySettingsNotJson: PlanUsageError.antigravitySettingsNotJSON
+        case .antigravityUnsupported: PlanUsageError.antigravityUnsupported
         case .claudeSettingsNotJson: PlanUsageError.claudeSettingsNotJSON
         case .hostWriteFailed: PlanUsageError.hostWriteFailed(message.message)
         default: error(for: message)
@@ -124,6 +188,22 @@ public struct ClaudeUsageSetupStatus: Sendable, Equatable {
         self.installed = installed
         self.wrapperActive = wrapperActive
         self.claudeFound = claudeFound
+    }
+}
+
+/// Antigravity status line 包裝在主機上的狀態。
+public struct AntigravityUsageSetupStatus: Sendable, Equatable {
+    /// settings.json 的 status line 現在是 Purrdr 的包裝(使用者安裝後自己換掉就是 `false`)。
+    public var wrapperActive: Bool
+    /// Antigravity 的設定資料夾存在(不存在時不能安裝)。
+    public var antigravityFound: Bool
+    /// 這個平台可以安裝包裝(目前 Windows 不行)。
+    public var supported: Bool
+
+    public init(wrapperActive: Bool, antigravityFound: Bool, supported: Bool) {
+        self.wrapperActive = wrapperActive
+        self.antigravityFound = antigravityFound
+        self.supported = supported
     }
 }
 

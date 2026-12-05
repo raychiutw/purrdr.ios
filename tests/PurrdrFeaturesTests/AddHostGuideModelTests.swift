@@ -16,8 +16,8 @@ struct AddHostGuideModelTests {
 
     /// 走到「開啟 SSH」那一步(Tailscale SSH)。
     static func atEnable(_ model: AddHostGuideModel, system: HostOperatingSystem = .macOS) {
-        model.choose(.ssh)
         model.choose(system)
+        model.choose(.ssh)
         model.choose(.tailscale)
     }
 
@@ -29,39 +29,80 @@ struct AddHostGuideModelTests {
         model.username = username
     }
 
-    @Test("第一頁預設推薦 SSH;選了 SSH 下一頁問電腦的作業系統")
-    func startsWithSSHRecommended() {
+    @Test("第一頁先問電腦的作業系統;選了之後問連線方式")
+    func startsWithSystem() {
         let model = Self.model()
-        #expect(model.step == .kind)
-        #expect(model.kind == .ssh)
-        #expect(!model.canGoBack)
-        model.choose(.ssh)
         #expect(model.step == .system)
+        #expect(!model.canGoBack)
+        model.choose(.macOS)
+        #expect(model.step == .kind)
+    }
+
+    @Test("連線方式頁的建議:Mac 是 HTTPS;Linux 與 Windows 是 SSH")
+    func recommendedKindDependsOnSystem() {
+        let expected: [(HostOperatingSystem, AddHostGuideModel.Kind)] = [(.macOS, .https), (.linux, .ssh), (.windows, .ssh)]
+        for (system, kind) in expected {
+            let model = Self.model()
+            model.choose(system)
+            #expect(model.recommendedKind == kind)
+        }
+    }
+
+    @Test("Windows 選 SSH 後只有 OpenSSH;Mac 與 Linux 選 HTTPS 後走準備 Tailscale")
+    func kindLeadsToNextStep() {
+        let ssh = Self.model()
+        ssh.choose(.windows)
+        ssh.choose(.ssh)
+        #expect(ssh.step == .sshMethod)
+        let https = Self.model()
+        https.choose(.macOS)
+        https.choose(.https)
+        #expect(https.step == .tailscale)
     }
 
     @Test("Mac 與 Linux 可選 Tailscale SSH 或原生 SSH;Windows 只有 OpenSSH")
     func sshMethodsDependOnSystem() {
         for system in [HostOperatingSystem.macOS, .linux] {
             let model = Self.model()
-            model.choose(.ssh)
             model.choose(system)
+            model.choose(.ssh)
             #expect(model.step == .sshMethod)
             #expect(model.availableSSHMethods == [.tailscale, .native])
         }
         let windows = Self.model()
-        windows.choose(.ssh)
         windows.choose(.windows)
+        windows.choose(.ssh)
         #expect(windows.availableSSHMethods == [.native])
     }
 
-    @Test("Tailscale SSH:開啟 SSH 的步驟帶可拷貝的 `tailscale set --ssh`")
+    @Test("Mac 選 SSH 時 Tailscale SSH 標為進階(要開源 tailscaled);Linux 仍是建議;原生 SSH 不標示")
+    func tailscaleSSHBadgeDependsOnSystem() {
+        let mac = Self.model()
+        mac.choose(.macOS)
+        mac.choose(.ssh)
+        #expect(mac.badge(for: .tailscale) == .advanced)
+        #expect(mac.badge(for: .native) == nil)
+
+        let linux = Self.model()
+        linux.choose(.linux)
+        linux.choose(.ssh)
+        #expect(linux.badge(for: .tailscale) == .recommended)
+        #expect(linux.badge(for: .native) == nil)
+
+        let windows = Self.model()
+        windows.choose(.windows)
+        windows.choose(.ssh)
+        #expect(windows.availableSSHMethods == [.native])
+        #expect(windows.badge(for: .native) == nil)
+    }
+
+    @Test("Tailscale SSH:開啟 SSH 的步驟帶可拷貝的 `sudo tailscale set --ssh`")
     func tailscaleEnableSteps() {
         let model = Self.model()
         Self.atEnable(model)
         #expect(model.step == .enable)
         let commands = model.enableInstructions.compactMap(\.command)
-        #expect(commands == ["tailscale set --ssh"])
-        #expect(model.enableInstructions.contains { $0.link != nil }, "要有 Tailscale 下載頁")
+        #expect(commands.contains("sudo tailscale set --ssh"))
     }
 
     @Test("按「我已經開好了」進到填主機;Port 預設 22,不填主機與帳號就不能往下")
@@ -92,8 +133,8 @@ struct AddHostGuideModelTests {
         #expect(linux.help(for: .username)?.command == "whoami")
 
         let windows = Self.model()
-        windows.choose(.ssh)
         windows.choose(.windows)
+        windows.choose(.ssh)
         windows.choose(.native)
         #expect(windows.help(for: .username)?.command == "$env:USERNAME")
     }
@@ -110,10 +151,11 @@ struct AddHostGuideModelTests {
         #expect(model.step == .sshMethod)
         #expect(model.sshMethod == .tailscale)
         model.back()
-        model.back()
         #expect(model.step == .kind)
         model.back()
-        #expect(model.step == .kind)
+        #expect(model.step == .system)
+        model.back()
+        #expect(model.step == .system)
         #expect(model.address == "studio-mac")
     }
 
@@ -173,5 +215,40 @@ struct AddHostGuideModelTests {
         await model.testConnection()
         model.address = "other-mac"
         #expect(model.save() == nil)
+    }
+}
+
+/// 底部面板在鍵盤升起時的顯示規則(#812)。
+@Suite("新增主機引導的底部面板與鍵盤")
+struct AddHostGuideBottomPanelTests {
+    @Test("沒有欄位聚焦時顯示面板", .timeLimit(.minutes(1)))
+    func shownWhenNotEditing() {
+        #expect(AddHostGuideModel.showsBottomPanel(editing: nil))
+    }
+
+    @Test("任一欄位聚焦(鍵盤升起)時收起面板", .timeLimit(.minutes(1)), arguments: [
+        AddHostGuideModel.Field.address, .port, .username, .pairAddress, .pairPort, .pairingCode, .password, .privateKey,
+    ])
+    func hiddenWhenEditing(field: AddHostGuideModel.Field) {
+        #expect(!AddHostGuideModel.showsBottomPanel(editing: field))
+    }
+
+    @Test("欄位聚焦時捲到那個欄位,不被鍵盤上方的「完成／下一步」列蓋住(#832)", .timeLimit(.minutes(1)), arguments: [
+        AddHostGuideModel.Field.address, .port, .username, .pairAddress, .pairPort, .pairingCode, .password, .privateKey,
+    ])
+    func focusingScrollsToField(field: AddHostGuideModel.Field) {
+        #expect(AddHostGuideModel.scrollTarget(after: nil, focus: field, step: .pair, manualPairingExpanded: true) == .field(field))
+        #expect(AddHostGuideModel.scrollTarget(after: .pairAddress, focus: field, step: .pair, manualPairingExpanded: true) == .field(field))
+    }
+
+    @Test("配對頁收起鍵盤:底部面板回來,捲到手動輸入的底部,配對碼欄不在面板底下(#832)", .timeLimit(.minutes(1)))
+    func dismissingOnPairShowsAllPairFields() {
+        #expect(AddHostGuideModel.scrollTarget(after: .pairPort, focus: nil, step: .pair, manualPairingExpanded: true) == .pairBottom)
+    }
+
+    @Test("其他頁收起鍵盤:捲回剛才的欄位;本來就沒有焦點不捲", .timeLimit(.minutes(1)))
+    func dismissingElsewhereKeepsFieldVisible() {
+        #expect(AddHostGuideModel.scrollTarget(after: .port, focus: nil, step: .details, manualPairingExpanded: false) == .field(.port))
+        #expect(AddHostGuideModel.scrollTarget(after: nil, focus: nil, step: .details, manualPairingExpanded: false) == nil)
     }
 }

@@ -275,7 +275,7 @@ struct HostEditorView: View {
                         Text("Host Key")
                             .font(.subheadline.weight(.semibold))
                         Text(fingerprint.description)
-                            .font(.body.monospaced())
+                            .font(.purrdr(.identifier))
                             .textSelection(.enabled)
                             .accessibilityIdentifier("hostEditor.fingerprint")
                         InstructionView(
@@ -366,7 +366,7 @@ struct HostEditorView: View {
             } label: {
                 LabeledContent {
                     Text(verbatim: publicKey.fingerprint.description)
-                        .font(.footnote.monospaced())
+                        .font(.purrdr(.identifier))
                         .lineLimit(1)
                         .truncationMode(.middle)
                 } label: {
@@ -393,7 +393,7 @@ struct HostEditorView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Private key, \(model.privateKeyText.split(whereSeparator: \.isNewline).count) lines")
                     Text(verbatim: publicKey.fingerprint.description)
-                        .font(.footnote.monospaced())
+                        .font(.purrdr(.identifier))
                         .foregroundStyle(.secondaryText)
                         .textSelection(.enabled)
                 }
@@ -406,7 +406,7 @@ struct HostEditorView: View {
                     .foregroundStyle(.secondaryText)
                 TextEditor(text: $model.privateKeyText)
                     .inputFieldTint()
-                    .font(.footnote.monospaced())
+                    .font(.purrdr(.command))
                     .frame(minHeight: 120)
                     .autocorrectionDisabled()
                     .plainTextInput()
@@ -484,11 +484,9 @@ struct HostEditorView: View {
             // 編輯主機的主要動作(存檔前要先測):填色底的大按鈕，一眼看得出能點(0.53 截圖：一般文字看不出是按鈕)。
             Button { Task { await model.test() } } label: {
                 Text("Test Connection")
-                    .fontWeight(.semibold)
-                    .frame(maxWidth: .infinity, minHeight: 36)
             }
-                .filledProminentButtonStyle()
-                .buttonBorderShape(.capsule)
+                .primaryInlineButton()
+                .frame(maxWidth: .infinity)
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
                 .disabled(!model.canTest)
@@ -507,7 +505,7 @@ struct HostEditorView: View {
                     if let details = model.failureDetails {
                     DisclosureGroup("Details") {
                         Text(verbatim: details)
-                            .font(.footnote.monospaced())
+                            .font(.purrdr(.command))
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .accessibilityIdentifier("hostEditor.details")
@@ -616,12 +614,8 @@ extension HostOperatingSystem {
 }
 
 extension HostProbeReport {
-    /// 「3 agents · Agent integrations: claude, hermes」
-    var summary: String {
-        let agents = String(localized: "\(agentCount) agents")
-        guard !integrations.isEmpty else { return agents }
-        return agents + " · " + String(localized: "Integrations: \(integrations.map(\.label).joined(separator: ", "))")
-    }
+    /// 「herdr 0.9.5」:經 SSH 只看得到安裝的 herdr 版本;Agent 列表在主機服務裝好後才有。
+    var summary: String { "herdr \(herdrVersion)" }
 }
 
 extension HostEditorModel.HostServiceCheck {

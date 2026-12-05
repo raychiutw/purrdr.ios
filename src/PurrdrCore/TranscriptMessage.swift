@@ -38,6 +38,8 @@ public enum TranscriptPart: Sendable, Equatable, Codable {
     case skill(name: String)
     /// 系統註記(例如本地 slash 指令的輸出)。
     case note(String)
+    /// 使用者中斷了 Agent(#811):畫面顯示在地化的系統註記，不是使用者泡泡。
+    case interruption(InterruptionKind)
     /// 使用者附的圖片張數。
     case images(Int)
     /// `Agent`／`Task`／`Workflow` 工具呼叫(F10):成為 subagent 或 workflow 卡。
@@ -52,6 +54,14 @@ public enum TranscriptPart: Sendable, Equatable, Codable {
     case shellOutput(ShellOutput)
     /// Agent 寫入或修改的主機檔案(#224):成為檔案卡片。
     case agentFile(AgentFileReference)
+}
+
+/// 中斷的種類。
+public enum InterruptionKind: String, Sendable, Equatable, Codable {
+    /// 使用者停止了 Agent 的回應。
+    case stopped
+    /// 使用者中斷，正要執行的工具沒有執行。
+    case toolNotRun
 }
 
 /// Shell `!` 指令的輸出(行為規格 F5.9):已解 HTML 跳脫、去掉 ANSI 色碼與前後換行，各自最多 20,000 字。

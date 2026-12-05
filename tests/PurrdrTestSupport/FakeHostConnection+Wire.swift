@@ -84,9 +84,5 @@ private struct ReplayWire: HerdrWire {
         throw FakeHostConnectionError.unsupported
     }
 
-    func readTranscript(_ request: TranscriptRequest) async throws -> Data {
-        throw FakeHostConnectionError.unsupported
-    }
-
     func checksSendExpectations() async -> Bool { false }
 }

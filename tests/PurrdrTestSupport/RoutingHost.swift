@@ -13,6 +13,18 @@ public actor RoutingHost: HostChannel {
     /// 交給 shell 的指令，依執行順序。
     public private(set) var shellCommands: [String] = []
 
+    /// 聊天通道(`ShellConversationConnection`)讀過的預覽,每次一個 key 清單,依讀取順序。
+    public private(set) var previewReads: [[String]] = []
+
+    /// 對話紀錄定位(測試替身在家目錄找檔案,算一次「主機指令」以便斷言定位次數)。
+    public func noteLocate() {
+        shellCommands.append("locate")
+    }
+
+    public func notePreviewRead(keys: [String]) {
+        previewReads.append(keys)
+    }
+
     public init(bridge: FakeHost = FakeHost(), shell: LocalShellHost) {
         self.bridge = bridge
         self.shell = shell

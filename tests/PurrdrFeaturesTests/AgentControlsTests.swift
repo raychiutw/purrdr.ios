@@ -92,7 +92,7 @@ struct AgentControlsTests {
         #expect(base.permissionModeOptions == [.normal, .acceptEdits, .plan])
 
         var seen = AgentControlObservations()
-        seen.noteTranscript(lines: [#"{"type":"permission-mode","permissionMode":"bypassPermissions"}"#])
+        seen.noteTranscript(permissionMode: "bypassPermissions")
         let withBypass = AgentControls(dialect: Self.claude, metadata: TranscriptMetadata(permissionMode: "default"), observations: seen)
         #expect(withBypass.permissionModeOptions == [.normal, .acceptEdits, .plan, .bypassPermissions])
 
@@ -165,7 +165,6 @@ struct AgentControlsTests {
         #expect(!claude(.init(agentStatus: .blocked)).canChooseModel(open))
         #expect(!claude().canChooseModel(.init(hasTarget: false)))
         #expect(!claude().canChooseModel(.init(isSending: true)))
-        #expect(!claude().canChooseModel(.init(hasTypedAnswer: true)))
         #expect(!claude().canChooseModel(.init(hasPanel: true)))
         #expect(!claude().canChooseModel(.init(isChoosingModel: true)))
         let codex = AgentControls(dialect: Self.codex, metadata: TranscriptMetadata(), link: .init(agentStatus: .idle))

@@ -1,7 +1,7 @@
 // swift-tools-version: 6.2
 // 依賴方向由 target 宣告強制(#89):
 //   App → Features → AgentFeatures → Core
-//   App → Features → SSH → Core;App → Demo → SSH
+//   App → Features → SSH → Core;App → Demo → SSH、HTTPS(Demo 走主機服務協定,#775)
 //   App → Features → HTTPS → Core
 // - 可攜核心(PurrdrCore、PurrdrSSH、PurrdrHTTPS、PurrdrDemo)不依賴任何 Apple 專屬 framework(ADR-0006),
 //   `PortableCoreImportTests` 把關(CI 的 Android 交叉編譯已拿掉，見 ADR-0006 的更新)。
@@ -43,6 +43,8 @@ let package = Package(
         // - 1.19 起帶 build-tool plugin(SwiftTermBuildInfoPlugin):命令列 xcodebuild 要加 `-skipPackagePluginValidation`。
         // 本機與 CI 的步驟見 AGENTS.md「常用指令」。
         .package(url: "https://github.com/migueldeicaza/SwiftTerm.git", exact: "1.19.0"),
+        // 聊天內的數學式排版(#770;MIT,Core Text 原生,附帶約 6 MB 數學字型,使用者 2026-12-01 同意)。固定最新穩定版 1.7.3。
+        .package(url: "https://github.com/mgriebling/SwiftMath.git", exact: "1.7.3"),
     ],
     targets: [
         // 推播通知補主機名稱的規則與 App Group 對應表(#431):不依賴任何東西。Notification Service Extension 只連結它
@@ -77,17 +79,18 @@ let package = Package(
             path: "src/PurrdrSSH",
             swiftSettings: strictSettings
         ),
-        // HTTPS 連線方式(ADR-0010):主機服務的主機連線與連線配對。可攜，限制同核心;TLS 由系統的 URLSession 處理。
+        // 主機服務的主機連線與連線配對(ADR-0010、ADR-0018)。可攜，限制同核心;TLS 由系統的 URLSession 處理。
+        // 傳輸 seam 的 adapter:HTTPS(WSS)與 SSH 橋接(exec 的 stdio 上跑 WebSocket;升級驗證用 swift-crypto 的 SHA-1)。
         .target(
             name: "PurrdrHTTPS",
-            dependencies: ["PurrdrCore"],
+            dependencies: ["PurrdrCore", .product(name: "Crypto", package: "swift-crypto")],
             path: "src/PurrdrHTTPS",
             swiftSettings: strictSettings
         ),
         // Demo 主機：不連網路的主機通道實作。App Review 與 UI 測試都靠它，所以 Release 也會帶。
         .target(
             name: "PurrdrDemo",
-            dependencies: ["PurrdrCore", "PurrdrSSH"],
+            dependencies: ["PurrdrCore", "PurrdrSSH", "PurrdrHTTPS"],
             path: "src/PurrdrDemo",
             swiftSettings: strictSettings
         ),
@@ -104,14 +107,18 @@ let package = Package(
             dependencies: [
                 "PurrdrAgentFeatures", "PurrdrCore", "PurrdrNotificationContent", "PurrdrSSH", "PurrdrHTTPS",
                 .product(name: "SwiftTerm", package: "SwiftTerm"),
+                .product(name: "SwiftMath", package: "SwiftMath"),
             ],
             path: "src/PurrdrFeatures",
+            // highlight.js(BSD-3-Clause)、pele(MIT,Mermaid 繪製)原樣放在 Resources 下,版本與來源見各資料夾的 SOURCE.md。
+            // 第三方清單 Resources/ThirdParty/licenses.json 是 NOTICE 與設定頁授權頁的唯一來源(#802);新增資源資料夾要在這裡加 .copy,並登記到清單。
+            resources: [.copy("Resources/highlightjs"), .copy("Resources/pele"), .copy("Resources/ThirdParty")],
             swiftSettings: strictSettings
         ),
         // 假主機與錄製回應：核心與畫面 model 的測試共用(Seam 1)。
         .target(
             name: "PurrdrTestSupport",
-            dependencies: ["PurrdrCore", "PurrdrSSH"],
+            dependencies: ["PurrdrCore", "PurrdrSSH", "PurrdrHTTPS"],
             path: "tests/PurrdrTestSupport",
             resources: [.copy("Fixtures")],
             swiftSettings: strictSettings

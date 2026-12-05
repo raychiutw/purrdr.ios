@@ -10,12 +10,13 @@ import Synchronization
 /// - 型別化操作直接對應主機服務訊息(`HTTPSTypedOperations.swift`);協定沒有對應的操作丟 `HostServiceError.unsupported`。
 /// - Pane 終端機是同一條 WSS 上的串流(`openPaneTerminal`)。
 public actor HTTPSHostConnection: HostConnection {
-    private let address: HostServiceAddress
-    private let deviceToken: @Sendable () throws -> String?
-    private let transport: any WebSocketConnecting
+    private let deviceToken: @Sendable () async throws -> String?
+    private let transport: any HostServiceTransport
     /// 流量計量(#353):WebSocket 收送的訊息位元組;建立後才接上也算。
     private let trafficSink: TrafficSink
     private let appVersion: String?
+    /// 握手帶給主機服務的 app 版本(測試確認 SSH 橋接與 HTTPS 一樣有帶,#783)。
+    package var handshakeAppVersion: String? { appVersion }
     private let heartbeat: HostServiceHeartbeat
     private let quickHeartbeat: HostServiceHeartbeat
     /// 要求快速偵測斷線的次數(聊天畫面可見)。
@@ -58,11 +59,22 @@ public actor HTTPSHostConnection: HostConnection {
         heartbeat: HostServiceHeartbeat = .standard, quickHeartbeat: HostServiceHeartbeat = .quick, sleep: @escaping Sleep = Sleeping.task,
         traffic: TrafficRecording? = nil, diagnostics: HTTPSConnectionDiagnostics? = nil
     ) {
+        self.init(
+            transport: WebSocketHostServiceTransport(address: address, connecting: transport), deviceToken: { try deviceToken() },
+            appVersion: appVersion, heartbeat: heartbeat, quickHeartbeat: quickHeartbeat, sleep: sleep, traffic: traffic, diagnostics: diagnostics)
+    }
+
+    /// 經任一傳輸 adapter 連主機服務(ADR-0018):HTTPS 或 SSH 橋接，上面的協定相同。
+    /// - Parameter deviceToken: 撥號時才取;SSH 主機可在這裡先換權杖(`SSHHostServiceDeviceToken`)。`nil` 表示還沒配對。
+    public init(
+        transport: any HostServiceTransport, deviceToken: @escaping @Sendable () async throws -> String?, appVersion: String? = nil,
+        heartbeat: HostServiceHeartbeat = .standard, quickHeartbeat: HostServiceHeartbeat = .quick, sleep: @escaping Sleep = Sleeping.task,
+        traffic: TrafficRecording? = nil, diagnostics: HTTPSConnectionDiagnostics? = nil
+    ) {
         self.diagnostics = diagnostics
         trafficSink = TrafficSink(traffic)
-        self.address = address
         self.deviceToken = deviceToken
-        self.transport = MeteredWebSocketTransport(base: transport, sink: trafficSink)
+        self.transport = MeteredHostServiceTransport(base: transport, sink: trafficSink)
         self.appVersion = appVersion
         self.heartbeat = heartbeat
         self.quickHeartbeat = quickHeartbeat
@@ -95,17 +107,21 @@ public actor HTTPSHostConnection: HostConnection {
         try await hostServiceInfo().hostServiceVersion
     }
 
+    public func hostServiceID() async throws -> String? {
+        try await hostServiceInfo().hostId
+    }
+
     /// 主機服務 0.7.0 起在送出前比對(`HostServiceFeature.sendExpectations`);更舊的不認得這些欄位，不帶。
     /// 連不上時回 `false`:接著的送出自己會回報連線錯誤。
     public func checksSendExpectations() async -> Bool {
-        HostServiceFeature.sendExpectations.isAvailable(onHostServiceVersion: (try? await hostServiceVersion()) ?? nil)
+        HostServiceRequirement.isSatisfied(by: (try? await hostServiceVersion()) ?? nil)
     }
 
-    /// 主機服務版本不足時丟 `HostServiceError.hostServiceUpdateRequired`;門檻見 `HostServiceFeature.minimumVersion`。
+    /// 主機服務版本不足時丟 `HostServiceError.hostServiceUpdateRequired`;門檻見 `HostServiceRequirement`。
     /// 一律在送出前、`withDeadline` 外呼叫(撥號與握手各有自己的期限)。
     public func requireHostService(_ feature: HostServiceFeature) async throws {
         let installed = try await hostServiceVersion()
-        guard feature.isAvailable(onHostServiceVersion: installed) else {
+        guard HostServiceRequirement.isSatisfied(by: installed) else {
             throw HostServiceError.hostServiceUpdateRequired(feature, installedVersion: installed)
         }
     }
@@ -247,6 +263,10 @@ public actor HTTPSHostConnection: HostConnection {
         }
     }
 
+    public func allowTailscaleCheckRetry() async {
+        await transport.allowTailscaleCheckRetry()
+    }
+
     public func disconnect() async {
         let current = session
         session = nil
@@ -311,10 +331,19 @@ public actor HTTPSHostConnection: HostConnection {
         await session?.setHeartbeat(currentHeartbeat)
     }
 
+    /// 現有的連線(沒有或已斷線就是 `nil`),不撥號:收尾類的操作(關閉對話)用,斷線時不該為了關閉再連一次。
+    func existingSession() async -> HostServiceSession? {
+        if let session, await session.isOpen { return session }
+        return nil
+    }
+
     func liveSession() async throws -> HostServiceSession {
         if let session, await session.isOpen { return session }
         if let connecting { return try await connecting.value }
-        guard let token = try deviceToken() else { throw HostServiceError.notPaired }
+        guard let token = try await deviceToken() else { throw HostServiceError.notPaired }
+        // 取權杖可能要等(SSH 換權杖):期間別的呼叫可能已經連上或在撥號。
+        if let session, await session.isOpen { return session }
+        if let connecting { return try await connecting.value }
         if let rejection, rejection.deviceToken == token { throw rejection.error }
         let opening = Task { try await self.open(deviceToken: token) }
         connecting = opening
@@ -354,7 +383,7 @@ public actor HTTPSHostConnection: HostConnection {
     }
 
     private func dialAndHandshake(deviceToken token: String) async throws -> HostServiceSession {
-        let socket = try await transport.connect(to: address.webSocketURL, bearerToken: token)
+        let socket = try await transport.open(bearerToken: token)
         let opened = HostServiceSession(socket: socket, deviceToken: token, heartbeat: currentHeartbeat, sleep: sleep)
         await opened.start()
         let appVersion = appVersion
@@ -384,7 +413,7 @@ public actor HTTPSHostConnection: HostConnection {
     }
 
     /// 連線結束：權杖被拒就記下(之後同一個權杖不再撥號)。
-    private func noteEnding(_ error: any Error, of ended: HostServiceSession) {
+    func noteEnding(_ error: any Error, of ended: HostServiceSession) {
         if let rejected = error as? HostServiceError, rejected.requiresPairing {
             rejection = RejectedToken(deviceToken: ended.deviceToken, error: rejected)
         }
@@ -428,6 +457,30 @@ public actor HTTPSHostConnection: HostConnection {
         // 用量與資料夾瀏覽(0.12.0):`HTTPSHostUsage.swift` 依操作直接對應;其他操作收到就是看不懂。
         case .codexNotFound, .codexNotSignedIn, .codexFailed, .claudeNotFound, .claudeSettingsNotJson, .hostWriteFailed,
             .directoryNotFound, .directoryNotAllowed, .directoryUnreadable: HostServiceError.unexpectedResponse
+        // 0.18 新增、這個版本還沒對應操作的碼:當成讀不懂的回應。
+        case .claudeCliNotFound, .claudeNotSignedIn, .claudeUsageFailed, .antigravityNotFound, .antigravitySettingsNotJson, .antigravityUnsupported,
+            .requestInterrupted, .agentRequestUnknown, .agentRequestTerminalOnly:
+            HostServiceError.unexpectedResponse
+        // Codex 啟動器(#796):~/.local/bin/codex 是使用者自己的檔案、Windows 不支援。
+        case .codexLauncherExists: CodexLauncherError.codexAlreadyThere
+        case .codexLauncherUnsupported: CodexLauncherError.unsupported
+        // 啟動 Agent(#795):清單外的參數、主機關閉了略過權限。
+        case .agentArgumentNotAllowed: HostServiceError.agentArgumentNotAllowed
+        case .bypassPermissionsDisabled: HostServiceError.bypassPermissionsDisabled
+        // You Should Know(#783):`HostServiceYouShouldKnow` 直接用;其他操作收到就是看不懂。
+        case .youShouldKnowInvalidStore: YouShouldKnowError.invalidStore
+        case .youShouldKnowConflict: YouShouldKnowError.conflict
+        case .youShouldKnowNotFound: YouShouldKnowError.storeNotFound
+        case .youShouldKnowNoteChanged: YouShouldKnowError.noteChanged
+        // Agent 整合(purrdr.host#169、#828):`HostServiceAgentIntegration` 直接用。
+        case .agentIntegrationHerdrNotFound: AgentIntegrationError.herdrNotFound
+        case .agentIntegrationHerdrTooOld: AgentIntegrationError.herdrTooOld
+        case .agentIntegrationAgentNotFound: AgentIntegrationError.agentNotFound
+        case .agentIntegrationUnsupported: AgentIntegrationError.unsupported
+        case .agentIntegrationPermissionDenied: AgentIntegrationError.permissionDenied
+        case .agentIntegrationFailed: AgentIntegrationError.failed(message.message)
+        // 較新的主機服務才有的碼:保留主機的原文，不丟掉。
+        case .unrecognized: HerdrError.herdr(code: message.herdrCode ?? "unrecognized", message: message.message)
         }
     }
 
@@ -508,6 +561,8 @@ enum PaneTerminalStreamEvent {
             case .closed: return .closed(TerminalCloseReason(herdr: closed.reason))
             case .disconnected: return .disconnected
             case .failed: return .failed(exitCode: Int32(clamping: closed.exitCode ?? 1), message: closed.message ?? "")
+            // 不認得的結束原因:終端機已經結束，當成關閉。
+            case .unrecognized: return .closed(TerminalCloseReason(herdr: closed.reason))
             }
         default:
             return nil

@@ -81,6 +81,44 @@ struct TailscaleCheckChannelTests {
         try await eventually { server.snapshot.disconnections == 1 }
     }
 
+    @Test("取消後同一條通道的其他指令不再撥號、不再叫出驗證提示(#831)", .timeLimit(.minutes(1)))
+    func cancelledCheckDoesNotRedial() async throws {
+        let server = try await TestSSHServer.start(auth: { _ in .check(banner: Self.banner, then: .hold) }) { _ in .reply() }
+        defer { server.stop() }
+        let prompts = PromptLog()
+        let channel = SSHHostChannel(endpoint: server.endpoint, hostKeyPin: server.fingerprint, tailscaleCheck: prompts.observe)
+
+        let pending = Task { try await channel.execute("x") }
+        try await prompts.firstPrompt().cancel()
+        await #expect(throws: SSHConnectionError.tailscaleCheckCancelled) { _ = try await pending.value }
+
+        // 其他功能(預覽、註記、主題…)接著送指令:不重撥、不再出現提示,直接回「已取消」。
+        // 網路切換、回前景丟掉連線(`disconnect`)也不算使用者重試。又出現提示就替它按取消,測試才不會一直等。
+        let requests: [@Sendable () async throws -> Void] = [
+            { _ = try await channel.execute("y") },
+            { _ = try await channel.execute("z") },
+            { await channel.disconnect(); _ = try await channel.execute("w") },
+        ]
+        for request in requests {
+            let attempt = Task { try await request() }
+            try await Task.sleep(for: .milliseconds(500))
+            if let extra = prompts.prompts.dropFirst().compactMap({ $0 }).last { await extra.cancel() }
+            await #expect(throws: SSHConnectionError.tailscaleCheckCancelled) { try await attempt.value }
+        }
+        try await eventually { prompts.urls.count >= 2 }
+        #expect(prompts.urls == [Self.url, nil])
+        #expect(server.snapshot.connections == 1)
+        #expect(server.snapshot.commands.isEmpty)
+
+        // 使用者按「再試一次」:下一個指令才重新撥號、再叫出驗證。
+        await channel.allowTailscaleCheckRetry()
+        let retried = Task { try await channel.execute("again") }
+        try await eventually { prompts.prompts.compactMap { $0 }.count == 2 }
+        await prompts.prompts.compactMap { $0 }.last?.cancel()
+        await #expect(throws: SSHConnectionError.tailscaleCheckCancelled) { try await retried.value }
+        #expect(server.snapshot.connections == 2)
+    }
+
     @Test("等待驗證時連線斷了(例如 app 在背景被關掉 socket):自動重新撥號，驗證過後指令只送一次", .timeLimit(.minutes(1)))
     func redialsWhenDroppedWhileWaiting() async throws {
         let server = try await TestSSHServer.start(auth: { connection in

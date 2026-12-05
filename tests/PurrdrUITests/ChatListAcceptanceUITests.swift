@@ -18,7 +18,7 @@ final class ChatListAcceptanceUITests: XCTestCase {
 
     // MARK: - 1. 閱讀中 agent 連續新增 20 個工具步驟,可見的第一則訊息不動
 
-    /// 長對話往上捲讀舊訊息;`-demoToolBurst` 在開啟後 10 秒一次接上 20 個工具步驟。
+    /// 長對話往上捲讀舊訊息;`-demoToolBurst` 在打開聊天後 20 秒一次接上 20 個工具步驟(從打開聊天起算,列表預覽的定位不算)。
     /// 位移由 app 內的除錯量測累計(`conversation.list` 的 value `drift=`):列表停下後以畫面上第一列為基準,
     /// 累計它離可見頂端的最大位移,不靠測試端取樣。
     @MainActor
@@ -34,7 +34,7 @@ final class ChatListAcceptanceUITests: XCTestCase {
             UITestWait.until(timeout: 5) { Self.debugValue("drift", of: list).map { $0 != "none" } ?? false },
             "列表停下後沒有記下閱讀位置的基準(量測沒有啟用?)")
 
-        // 工具步驟在開啟後 10 秒接上:輪詢列數增加(不靠固定秒數),再等位移量測穩定。
+        // 工具步驟在打開聊天後 20 秒接上:輪詢列數增加(不靠固定秒數),再等位移量測穩定。
         let rowsBefore = Self.debugValue("rows", of: list).flatMap(Int.init) ?? 0
         XCTAssertTrue(
             UITestWait.until(timeout: 40) { (Self.debugValue("rows", of: list).flatMap(Int.init) ?? 0) > rowsBefore },
@@ -57,6 +57,35 @@ final class ChatListAcceptanceUITests: XCTestCase {
         jump.tap()
         let steps = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", "20 steps")).firstMatch
         XCTAssertTrue(steps.waitUntilExists(timeout: 10), "20 個工具步驟沒有接上,情境沒有生效")
+    }
+
+    // MARK: - 2. 手指拖曳往上讀,正在讀的內容跟著手指走(#765)
+
+    /// XXXL 長對話(上方的列都還沒量過高度)用手指慢慢往下拖、往上讀;`-demoToolBurst` 在途中接上工具步驟。
+    /// app 在手指按著時取樣(`jumps=`):正在讀的列在畫面上的移動要等於手指的移動,差超過 1pt 算一次跳動。
+    /// 修正前(#765)預期每次執行都跳十幾次(13/13/12);修正後 0。
+    @MainActor
+    func testFingerDragReadingUpwardDoesNotJump() {
+        let app = XCUIApplication.launchUITestingConversation(paneID: "w1:p1", flags: [.demoToolBurst], contentSize: Self.largeText)
+        let list = app.conversationList
+        XCTAssertTrue(list.waitUntilExists(timeout: 10), "對話沒有開啟")
+        XCTAssertTrue(
+            UITestWait.until(timeout: 5) { Self.debugValue("jumps", of: list) != nil },
+            "讀不到拖曳位移的量測(量測沒有啟用?)")
+
+        let listFrame = list.frame
+        let origin = app.coordinate(withNormalizedOffset: .zero)
+        let x = listFrame.minX + 20  // 訊息泡泡在右側,從左緣空白處起手
+        for _ in 0..<15 {
+            let start = origin.withOffset(CGVector(dx: x, dy: listFrame.minY + listFrame.height * 0.35))
+            let end = origin.withOffset(CGVector(dx: x, dy: listFrame.minY + listFrame.height * 0.65))
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        XCTAssertTrue(app.element("conversation.jumpToLatest").waitUntilExists(timeout: 5), "拖了 15 次還在底部(拖曳沒有捲動列表)")
+        let jumpsText = Self.debugValue("jumps", of: list)
+        let jumps = jumpsText.flatMap(Int.init)
+        XCTAssertNotNil(jumps, "量測值不是數字:\(jumpsText ?? "nil")")
+        XCTAssertEqual(jumps, 0, "手指拖曳往上讀時,正在讀的內容跳了 \(jumps ?? -1) 次")
     }
 
     // MARK: - 3. 圖片捲出再捲回,列高不變

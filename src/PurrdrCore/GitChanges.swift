@@ -2,8 +2,8 @@ import Foundation
 
 /// 變更頁(#310):Agent 工作目錄的唯讀 git 變更清單與 diff。
 ///
-/// adapter:HTTPS(`HTTPSHostConnection`,主機服務的 `git.status`／`git.diff`,raychiutw/purrdr.host#33)、
-/// SSH(`SSHGitChanges`,經主機通道跑唯讀 git 指令)、測試用 Fake;做不到的連線方式或主機回 `GitChangesError.unsupported`。
+/// adapter:主機服務的 `git.status`／`git.diff`(`HTTPSHostConnection`,raychiutw/purrdr.host#33;SSH 主機經橋接,#783)、
+/// 測試用 Fake;做不到的連線方式或主機回 `GitChangesError.unsupported`。
 public protocol GitChangesReading: Sendable {
     /// `cwd` 所在 repo 工作目錄相對 HEAD 的變更清單。
     func gitStatus(cwd: String) async throws -> GitWorkingTreeStatus

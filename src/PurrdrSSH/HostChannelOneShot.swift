@@ -6,7 +6,7 @@ extension HostChannel {
     ///
     /// 主機腳本的自我時限到了(exit 124,#92)也丟 `HostCommandError.deadlineExceeded`。
     /// 長時間的串流(事件訂閱、Pane 終端機)不經這裡。
-    func runOnce<Value: Sendable>(
+    package func runOnce<Value: Sendable>(
         _ command: String, deadline: Duration, includesOpening: Bool = false, sleep: @escaping Sleep,
         _ body: @escaping @Sendable (any ExecSession) async throws -> Value
     ) async throws -> Value {
@@ -29,7 +29,7 @@ extension HostChannel {
 
 extension ExecSession {
     /// 讀輸出直到結束：stdout 累積後交給 `onStdout`(可取走處理過的部分;回傳 `true` 就不再讀),stderr 與結束狀態收齊。
-    func read(onStdout: (inout Data) throws -> Bool = { _ in false }) async throws -> CommandResult {
+    package func read(onStdout: (inout Data) throws -> Bool = { _ in false }) async throws -> CommandResult {
         var result = CommandResult()
         for try await event in output {
             switch event {

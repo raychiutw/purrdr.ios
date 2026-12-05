@@ -10,7 +10,7 @@ struct AgentImageReferenceTests {
     static let fixture = "agent-files.jsonl"
     static let project = #"C:\Users\demo\Projects\ledger"#
 
-    static func cards(_ lines: [String], parser: (String) -> [TranscriptMessage] = ClaudeTranscriptParser.messages(in:)) -> [AgentFileReference] {
+    static func cards(_ lines: [String], parser: (String) -> [TranscriptMessage] = HostSideClaudeTranscript.messages(in:)) -> [AgentFileReference] {
         Conversation.items(from: lines.flatMap(parser)).compactMap { item in
             if case .agentFile(let card) = item { card.file } else { nil }
         }
@@ -63,14 +63,4 @@ struct AgentImageReferenceTests {
         #expect(origins == [.created, .edited, .readImage, .readImage, .toolImage])
     }
 
-    @Test("Codex 圖片生成的 saved_path 成為產生圖片的卡片;同一張圖的項目與事件只算一張")
-    func codexGeneratedImage() {
-        // 沒有 Codex 錄製檔(#223):欄位依 openai/codex `ImageGenerationEndEvent`(saved_path),未實測。
-        let item = #"{"timestamp":"2026-11-19T03:00:00.000Z","type":"response_item","payload":{"type":"image_generation_call","id":"ig_1","status":"completed","revised_prompt":"A cat","saved_path":"/Users/demo/.codex/generated_images/ig_1.png"}}"#
-        let event = #"{"timestamp":"2026-11-19T03:00:00.100Z","type":"event_msg","payload":{"type":"image_generation_end","call_id":"ig_1","status":"completed","revised_prompt":"A cat","saved_path":"/Users/demo/.codex/generated_images/ig_1.png"}}"#
-
-        let images = Self.cards([item, event], parser: CodexTranscriptParser.messages(in:))
-
-        #expect(images == [AgentFileReference(origin: .generatedImage, path: "/Users/demo/.codex/generated_images/ig_1.png")])
-    }
 }

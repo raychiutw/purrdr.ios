@@ -56,4 +56,11 @@ struct HostServicePlanUsageErrorTests {
         #expect(PlanUsageModel.describe(HostFilesError.contentTooLarge, agent: agent).text == expected)
         #expect(PlanUsageModel.describe(HostFilesError.contentTooLarge, agent: agent).text != agent.planUsageCopy.unsafeToChangeMessage())
     }
+
+    @Test("Antigravity 主機回 unsupported:說明不寫死 Windows,照主機回報顯示")
+    func antigravityUnsupportedDoesNotMentionPlatform() {
+        let text = PlanUsageModel.describe(PlanUsageError.antigravityUnsupported, agent: .agy).text
+        #expect(text == "This host can’t show Antigravity plan usage.")
+        #expect(!text.contains("Windows"))
+    }
 }

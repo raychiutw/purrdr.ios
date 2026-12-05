@@ -44,7 +44,7 @@ struct WelcomeTests {
         navigation.launched(welcome: WelcomeModel(store: InMemoryWelcomeStore(hasSeen: true)))
         #expect(navigation.sheet == nil)
 
-        navigation.sheet = .member
+        navigation.sheet = .plus
         navigation.showWelcome()
         #expect(navigation.sheet == .welcome)
     }
@@ -53,7 +53,7 @@ struct WelcomeTests {
     func startDemoModeFromWelcome() {
         let hosts = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
         let navigation = TopNavigationModel()
-        navigation.tab = .hosts
+        navigation.tab = .settings
         navigation.sheet = .welcome
 
         navigation.startDemoMode(hosts: hosts)
@@ -69,7 +69,7 @@ struct WelcomeTests {
         let navigation = TopNavigationModel()
         navigation.startDemoMode(hosts: empty)
         navigation.tab = .files
-        navigation.sheet = .member
+        navigation.sheet = .plus
 
         navigation.endDemoMode(hosts: empty)
 
@@ -82,8 +82,8 @@ struct WelcomeTests {
         let saved = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
         saved.load()
         navigation.startDemoMode(hosts: saved)
-        navigation.tab = .hosts
-        navigation.sheet = .member
+        navigation.tab = .settings
+        navigation.sheet = .plus
 
         navigation.endDemoMode(hosts: saved)
 
@@ -113,12 +113,12 @@ struct WelcomeTests {
         let navigation = TopNavigationModel()
         navigation.observeDemoExit(of: hosts)
         navigation.startDemoMode(hosts: hosts)
-        navigation.tab = .hosts
+        navigation.tab = .settings
 
         hosts.didSave(HostsModelTests.studio)
 
         #expect(!hosts.isDemoMode)
-        #expect(navigation.tab == .hosts)
+        #expect(navigation.tab == .settings)
     }
 
     @Test("重複註冊 Demo 結束回呼不累積,註冊也不改被觀察的狀態(View.init 每次重算都會呼叫)")
@@ -147,7 +147,7 @@ struct WelcomeTests {
         navigation.welcomeAddHost()
 
         #expect(navigation.sheet == nil)
-        #expect(navigation.tab == .hosts)
+        #expect(navigation.tab == .settings)
         #expect(navigation.pendingAddHost)
     }
 }

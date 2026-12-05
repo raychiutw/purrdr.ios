@@ -16,11 +16,13 @@ public struct LaunchConfiguration: Equatable, Sendable {
         case goesOffline
         /// 聊天用量讀取延遲幾秒才回應(#644):用量環先轉圈、之後換成結果。
         case usageReadDelayed
+        /// Agent 整合沒裝(#828):weather-app 的 Claude Code 整合沒裝,聊天沒有 session,顯示「需要安裝整合」卡片。
+        case agentIntegration
 
         /// 優先順序(前面的贏);`standard` 不在內。
         public static let priorityOrder: [DemoScenario] = [
             .tailscaleCheck, .transcriptPending, .largeOutputOnPrompt, .toolBurst, .agentFiles, .sentImages, .antigravity,
-            .needsYouWithStatusBanner, .needsYouLater, .goesOffline, .usageReadDelayed,
+            .needsYouWithStatusBanner, .needsYouLater, .goesOffline, .usageReadDelayed, .agentIntegration,
         ]
 
         /// 對應的啟動旗標;`standard` 沒有。
@@ -38,6 +40,7 @@ public struct LaunchConfiguration: Equatable, Sendable {
             case .needsYouLater: .demoNeedsYouLater
             case .goesOffline: .demoGoesOffline
             case .usageReadDelayed: .demoUsageReadDelayed
+            case .agentIntegration: .demoAgentIntegration
             }
         }
     }

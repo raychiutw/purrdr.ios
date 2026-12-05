@@ -14,18 +14,26 @@ public struct HostServiceAccess {
     public let deviceName: String
     /// 依位址與權杖來源建立主機連線(權杖在撥號時才讀)。
     public let makeConnection: @MainActor (HostServiceAddress, @escaping @Sendable () throws -> String?) -> any HostConnection
+    /// 取代 SSH 主機經橋接連主機服務的連線(測試替身用);`nil` 用真的 SSH 橋接。
+    public let makeBridgeConnection: (@MainActor (HostConfiguration, any HostChannel) -> any HostConnection)?
+    /// app 版本:握手(`hello.app_version`)帶給主機服務,SSH 橋接與 HTTPS 一樣;沒帶的連線只收到舊版認得的錯誤碼(#783)。
+    public let appVersion: String?
 
     public init(
         tokens: any DeviceTokenStore = InMemoryDeviceTokenStore(), pairing: HostServicePairing = HostServicePairing(),
         deviceName: String = "iPhone",
         makeConnection: @escaping @MainActor (HostServiceAddress, @escaping @Sendable () throws -> String?) -> any HostConnection = {
             HTTPSHostConnection(address: $0, deviceToken: $1)
-        }
+        },
+        makeBridgeConnection: (@MainActor (HostConfiguration, any HostChannel) -> any HostConnection)? = nil,
+        appVersion: String? = nil
     ) {
+        self.appVersion = appVersion
         self.tokens = tokens
         self.pairing = pairing
         self.deviceName = deviceName
         self.makeConnection = makeConnection
+        self.makeBridgeConnection = makeBridgeConnection
     }
 
     /// 不等待地請主機服務撤銷這個權杖(失敗也不影響：主機離線時可在主機上撤銷)。
@@ -111,29 +119,42 @@ extension HostServiceAccess {
     /// 正式 app:權杖存 Keychain,連線經 `URLSession`(系統 TLS)。
     /// - Parameter diagnostics: 連線診斷(#689):Console category `https`;沒有就不記。
     public static func system(deviceName: String, appVersion: String?, diagnostics: DiagnosticEvents? = nil) -> HostServiceAccess {
-        HostServiceAccess(tokens: KeychainDeviceTokenStore(), deviceName: deviceName) { address, token in
+        HostServiceAccess(tokens: KeychainDeviceTokenStore(), deviceName: deviceName, makeConnection: { address, token in
             HTTPSHostConnection(
                 address: address, deviceToken: token, appVersion: appVersion,
                 diagnostics: diagnostics.map { HTTPSConnectionLog.events($0, host: address.hostName) })
-        }
+        }, appVersion: appVersion)
     }
 
     /// UI 測試：不連網路、權杖只在記憶體。配對碼 `K7QM-2XPA` 換得權杖、`R3AD-0NLY` 換得唯讀權杖、`OLD0-CODE` 過期、其他不對;
-    /// HTTPS 主機的連線是包住 `channel`(Demo 主機)的主機連線，畫面看到 Demo 的 Agent。
+    /// HTTPS 主機與 SSH 主機經橋接的連線都是包住 `base`(Demo 主機的主機服務)的替身,畫面看到 Demo 的 Agent。
     /// - Parameters:
     ///   - hostServiceVersion: 連線回報的主機服務版本(UI 測試旗標 `-demoOutdatedHostService` 給舊版，#198)。
     ///     預設與 `FixedHostServiceReleases.uiTesting` 的最新版相同(不提示更新)。
     ///   - pairedHosts: 啟動時已配對好的主機。
     public static func uiTesting(
-        channel: any HostChannel, hostServiceVersion: String = FixedHostServiceReleases.uiTestingLatestVersion, pairedHosts: [UUID] = []
+        base: any HostConnection = FailingHostConnection(error: HostServiceError.unsupported("ui-testing")),
+        hostServiceVersion: String = FixedHostServiceReleases.uiTestingLatestVersion, pairedHosts: [UUID] = [],
+        directory: (any DirectoryBrowsing)? = nil
     ) -> HostServiceAccess {
         let tokens = InMemoryDeviceTokenStore(tokens: Dictionary(pairedHosts.map { ($0, UITestingHostServiceConnection.token) }, uniquingKeysWith: { first, _ in first }))
         let pairing = HostServicePairing(http: UITestingHostServiceHTTP())
-        return HostServiceAccess(tokens: tokens, pairing: pairing, deviceName: "iPhone") { _, deviceToken in
-            UITestingHostServiceConnection(
-                base: SSHHostConnection(channel: channel), channel: channel, deviceToken: deviceToken,
-                hostService: UITestingHostServiceState(installedVersion: hostServiceVersion))
-        }
+        return HostServiceAccess(
+            tokens: tokens, pairing: pairing, deviceName: "iPhone",
+            makeConnection: { _, deviceToken in
+                UITestingHostServiceConnection(
+                    base: base, deviceToken: deviceToken, directory: directory,
+                    hostService: UITestingHostServiceState(installedVersion: hostServiceVersion))
+            },
+            // SSH 主機經橋接的主機服務也是同一個替身(#783:推播外掛安裝、資料夾、slash 都只走主機服務)。
+            makeBridgeConnection: { _, _ in
+                var connection = UITestingHostServiceConnection(
+                    base: base, deviceToken: { UITestingHostServiceConnection.token },
+                    directory: directory,
+                    hostService: UITestingHostServiceState(installedVersion: hostServiceVersion))
+                connection.rejectsOutdatedStatus = true
+                return connection
+            })
     }
 }
 
@@ -170,21 +191,25 @@ private struct UITestingHostServiceConnection: ForwardingHostConnection {
     static let readOnlyToken = "ui-testing-read-only-token"
 
     let base: any HostConnection
-    /// Demo 主機的通道：推播外掛安裝在它的記憶體裡回應(#295,配對後通知開關能點)。
-    let channel: any HostChannel
     let deviceToken: @Sendable () throws -> String?
+    /// 檔案頁與資料夾瀏覽的資料夾內容(Demo 的主機服務);沒給時這條連線不能列資料夾。
+    let directory: (any DirectoryBrowsing)?
     let hostService: UITestingHostServiceState
     /// 主機端的 Send When Done 佇列(#305):在記憶體裡。
     let sendWhenDoneState = UITestingSendWhenDoneHost()
+    /// SSH 橋接的替身:主機服務太舊時讀狀態與真橋接一樣丟「太舊」(主機頁出現安裝或更新入口,A1)。
+    var rejectsOutdatedStatus = false
 
     func hostServiceVersion() async throws -> String? { hostService.installedVersion }
+
+    func homeDirectory() async throws -> String? { try await directory?.homeDirectory() }
 
     func isReadOnlyDevice() async throws -> Bool {
         try deviceToken() == Self.readOnlyToken
     }
 
     /// 寫入類操作(schema 的 `x-write`)在唯讀權杖下與主機服務一樣被拒絕。
-    private func requireWritable() async throws {
+    fileprivate func requireWritable() async throws {
         if try await isReadOnlyDevice() { throw HostServiceError.readOnlyDevice }
     }
 
@@ -241,6 +266,27 @@ private struct UITestingHostServiceConnection: ForwardingHostConnection {
     func startAgent(_ request: AgentStartRequest) async throws -> Bool {
         try await requireWritable()
         return try await base.startAgent(request)
+    }
+}
+
+/// UI 測試的資料夾上傳:與主機服務一樣,唯讀權杖被拒;其餘交給底層連線(Demo 的主機服務)。
+extension UITestingHostServiceConnection: FolderUploading {
+    func uploadToFolder(_ upload: FolderUpload, payload: Data) async throws -> FolderUploadOutcome {
+        try await requireWritable()
+        guard let uploader = base as? any FolderUploading else { throw HostServiceError.unsupported("folder.upload") }
+        return try await uploader.uploadToFolder(upload, payload: payload)
+    }
+}
+
+extension UITestingHostServiceConnection: DirectoryBrowsing {
+    func listDirectory(path: String) async throws -> HostServiceProtocol.DirectoryListResult {
+        guard let directory else { throw HostServiceError.unsupported("directory.list") }
+        return try await directory.listDirectory(path: path)
+    }
+
+    func listDirectory(path: String, includeFiles: Bool) async throws -> HostServiceProtocol.DirectoryListResult {
+        guard let directory else { throw HostServiceError.unsupported("directory.list") }
+        return try await directory.listDirectory(path: path, includeFiles: includeFiles)
     }
 }
 
@@ -315,18 +361,31 @@ actor UITestingSendWhenDoneHost {
     }
 }
 
-/// UI 測試的推播外掛安裝：主機服務代裝的替身，由 Demo 主機在記憶體回應(來源字串不影響 Demo 主機)。
+/// 只認 `HTTPSHostConnection` 的能力(方案用量、Agent 偵測、Agent 請求、註記、模型目錄…)接到 Demo 的主機服務,
+/// 已存主機也看得到 Demo 的內容。還沒配對、唯讀權杖與回報的主機服務太舊時不交出(那些情境與真主機一樣不能用)。
+extension UITestingHostServiceConnection: HostServiceConnectionWrapping {
+    var wrappedHostServiceConnection: HTTPSHostConnection? {
+        guard let token = try? deviceToken(), token != Self.readOnlyToken,
+            HostServiceRequirement.isSatisfied(by: hostService.installedVersion)
+        else { return nil }
+        return base as? HTTPSHostConnection
+    }
+}
+
+/// UI 測試的推播外掛安裝:與真主機同一條 `push.*`(#783),由 Demo 主機的主機服務在記憶體回應。
 extension UITestingHostServiceConnection: PushPluginInstallerProviding {
     func pushPluginInstallers() -> (@Sendable (PushDeviceID) -> any PushPluginInstalling)? {
-        let channel = channel
-        return { SSHPushPluginInstaller(channel: channel, herdr: HerdrInstallation(), deviceID: $0, pluginSource: "ui-testing/host-plugin") }
+        (base as? HTTPSHostConnection)?.pushPluginInstallers()
     }
 }
 
 /// UI 測試的主機服務管理(#290):有新版 `latestVersion`;立即更新後重新連線就是新版。唯讀權杖的寫入被拒。
 extension UITestingHostServiceConnection: HostServiceManaging {
     func hostServiceUpdateStatus() async throws -> HostServiceUpdateStatus {
-        hostService.status
+        if rejectsOutdatedStatus, !HostServiceRequirement.isSatisfied(by: hostService.installedVersion) {
+            throw HostServiceBridgeError.updateRequired
+        }
+        return hostService.status
     }
 
     func updateHostService() async throws -> HostServiceUpdateStart {
@@ -353,6 +412,8 @@ final class UITestingHostServiceState: Sendable {
 
     private let state: Mutex<(installed: String, autoUpdate: Bool)>
     private let revokedDevices = Mutex<Set<String>>([])
+    /// Claude Code hook 是否已裝(#784):預設已裝。
+    let hookActive = Mutex<Bool>(true)
 
     init(installedVersion: String) {
         state = Mutex((installedVersion, true))
@@ -408,5 +469,18 @@ extension UITestingHostServiceConnection: PairedDevicesManaging {
     func revokePairedDevice(_ id: String) async throws {
         if try await isReadOnlyDevice() { throw HostServiceError.readOnlyDevice }
         hostService.revoke(id)
+    }
+}
+
+/// UI 測試的 Claude Code hook 管理(#784):記憶體裡的狀態;唯讀權杖的寫入被拒。
+extension UITestingHostServiceConnection: ClaudeHooksManaging {
+    func claudeHooksState() async throws -> ClaudeHooksState {
+        ClaudeHooksState(isActive: hostService.hookActive.withLock { $0 }, claudeFound: true)
+    }
+
+    func removeClaudeHooks() async throws -> ClaudeHooksState {
+        try await requireWritable()
+        hostService.hookActive.withLock { $0 = false }
+        return ClaudeHooksState(isActive: false, claudeFound: true)
     }
 }

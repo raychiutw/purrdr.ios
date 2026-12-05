@@ -24,10 +24,10 @@ struct ClaudeTranscriptLocationTests {
 
     @Test("Session:snapshot 的 agent_session(kind id)成為 Agent 的 session 參照")
     func snapshotDecodesAgentSession() async throws {
-        let host = FakeHost()
-        await host.expect(HerdrCommand.bridge(), reply: .recorded("session.snapshot.ndjson"))
+        let connection = FakeHostConnection()
+        await connection.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson"))
 
-        let snapshot = try await HerdrClient(channel: host).snapshot()
+        let snapshot = try await HerdrClient(connection: connection).snapshot()
 
         #expect(snapshot.agents.first?.session == AgentSessionReference(kind: "id", value: "00000000-0000-0000-0000-000000000001"))
         #expect(snapshot.agents.first?.claudeSessionID == "00000000-0000-0000-0000-000000000001")

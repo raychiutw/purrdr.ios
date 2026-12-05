@@ -20,7 +20,7 @@ final class ConversationUITests: XCTestCase {
     /// 閱讀(共用啟動的 ledger):使用者泡泡、skill、工具串摘要、表格與程式碼(#351:不超出視窗寬度)、
     /// 只有 http(s) 連結可點(R-V03)、程式碼複製鈕(≥44pt)與每輪開頭的 Agent 頭像與名稱。
     /// 最後才點開工具串(會改版面),再接送出訊息(輸入框空白時送出鈕停用、送出後回音與回覆)。
-    /// 原本 6 個測試合併(#374),再併入頂列膠囊、輸入框對齊、訊息單一元素與送出。
+    /// 原本 6 個測試合併(#374),再併入頂列膠囊、輸入框對齊、送出(訊息依段落朗讀與跨段拷貝為 Markdown 另成一條,#768、#830)。
     @MainActor
     func testConversationHeaderComposerMessagesRenderingAndSending() {
         let app = XCUIApplication.launchUITesting()
@@ -30,21 +30,26 @@ final class ConversationUITests: XCTestCase {
         XCTAssertFalse(app.buttons["youShouldKnow.summary"].exists, "列表不該有註記卡")
         app.openConversation(paneID: "w1:p1", host: "demo")
 
-        // 頂列右上只有用量環與「⋯」(#617):沒有 Inspector 開關鈕,兩顆並排(系統合成一顆膠囊)。
+        // 頂列右上是 [用量環｜終端機｜⋯](#617、#844):沒有 Inspector 開關鈕,三顆依序並排(系統合成一顆膠囊)。
         let ring = app.buttons["conversation.usage"].firstMatch
+        let terminal = app.buttons["terminal.open"].firstMatch
         let more = app.buttons["conversation.more"].firstMatch
         XCTAssertTrue(ring.waitUntilExists(timeout: 15), "沒有用量環")
+        XCTAssertTrue(terminal.waitUntilExists(timeout: 5), "頂列沒有終端機按鈕(#844)")
         XCTAssertTrue(more.exists, "沒有「⋯」")
         XCTAssertFalse(app.buttons["conversation.inspectorToggle"].exists, "不該有 Inspector 開關鈕")
-        XCTAssertLessThanOrEqual(ring.frame.maxX, more.frame.minX + 1, "用量環應該在「⋯」左邊並排")
-        // 同一個 ToolbarItemGroup 由系統合成一顆膠囊:兩顆同高、垂直置中對齊,間距是膠囊內的間距(不是兩個獨立工具列項目的距離)。
+        XCTAssertLessThanOrEqual(ring.frame.maxX, terminal.frame.minX + 1, "用量環應該在終端機按鈕左邊並排")
+        XCTAssertLessThanOrEqual(terminal.frame.maxX, more.frame.minX + 1, "終端機按鈕應該在「⋯」左邊並排")
+        // 同一個 ToolbarItemGroup 由系統合成一顆膠囊:三顆同高、垂直置中對齊,相鄰間距是膠囊內的間距(不是兩個獨立工具列項目的距離)。
         // XCUITest 看不到合成後的玻璃形狀,以 frame 關係佐證。
-        XCTAssertEqual(ring.frame.midY, more.frame.midY, accuracy: 2, "用量環與「⋯」垂直沒有對齊")
-        XCTAssertEqual(ring.frame.height, more.frame.height, accuracy: 4, "用量環與「⋯」不同高")
-        XCTAssertLessThanOrEqual(more.frame.minX - ring.frame.maxX, 24, "用量環與「⋯」間距太大,不像同一顆膠囊")
+        for (left, right, name) in [(ring, terminal, "用量環與終端機"), (terminal, more, "終端機與「⋯」")] {
+            XCTAssertEqual(left.frame.midY, right.frame.midY, accuracy: 2, "\(name)垂直沒有對齊")
+            XCTAssertEqual(left.frame.height, right.frame.height, accuracy: 4, "\(name)不同高")
+            XCTAssertLessThanOrEqual(right.frame.minX - left.frame.maxX, 24, "\(name)間距太大,不像同一顆膠囊")
+        }
         let back = app.navigationBars.buttons.element(boundBy: 0)
         if back.exists, back.frame.maxX < ring.frame.minX {
-            XCTAssertGreaterThan(ring.frame.minX - back.frame.maxX, more.frame.minX - ring.frame.maxX, "用量環離返回鈕比離「⋯」還近")
+            XCTAssertGreaterThan(ring.frame.minX - back.frame.maxX, terminal.frame.minX - ring.frame.maxX, "用量環離返回鈕比離終端機按鈕還近")
         }
 
         // 輸入卡片離左右邊緣 12pt(比訊息的 16pt 各寬 4pt,#512);輸入框浮在內容上，不貼齊螢幕邊緣。
@@ -82,11 +87,10 @@ final class ConversationUITests: XCTestCase {
         XCTAssertTrue(user.label.hasPrefix("Your message"), user.label)
         XCTAssertTrue(user.label.contains("Tidy up the CSV export"), user.label)
         XCTAssertTrue(user.label.hasSuffix("PM") || user.label.hasSuffix("AM"), "沒有念時間:\(user.label)")
-        // 純文字的那則(有程式碼區塊或表格的訊息是容器，程式碼與表格各自可操作)。
-        let agentMessage = app.descendants(matching: .any).matching(identifier: "conversation.agent")
-            .matching(NSPredicate(format: "label CONTAINS %@", "start by running the export tests")).firstMatch
+        // Agent 訊息依段落朗讀(#768):每段一個元素,第一段開頭念「Agent」,程式碼與表格各自可操作。
+        let agentMessage = agentParagraph(containing: "start by running the export tests", in: app)
         XCTAssertTrue(agentMessage.waitUntilExists(timeout: 10), "沒有那則 agent 訊息")
-        XCTAssertEqual(agentMessage.elementType, .staticText, "agent 訊息不是單一元素:\(agentMessage.debugDescription)")
+        XCTAssertEqual(agentMessage.elementType, .staticText, "agent 段落不是單一元素:\(agentMessage.debugDescription)")
         XCTAssertTrue(agentMessage.label.hasPrefix("Agent"), agentMessage.label)
         XCTAssertGreaterThan(agentMessage.label.count, 20, "agent 訊息沒有念出內容:\(agentMessage.label)")
 
@@ -131,6 +135,8 @@ final class ConversationUITests: XCTestCase {
         summary.tap()
         XCTAssertTrue(app.staticTexts["Edit"].waitUntilExists(timeout: 5), "展開後沒有看到每個呼叫")
 
+        // 跨段選取與拷貝為 Markdown(#768)另成一條 `testSelectAcrossParagraphsAndCopyAsMarkdown`(#830)。
+
         // 送出(接在閱讀之後,不讀閱讀段留下的狀態;原本 3 個測試合併,#374):輸入框清空、回音出現,
         // agent 收下後對話紀錄接上回覆、回音消失;送出後立刻收起鍵盤(#329)。
         let text = app.element("composer.text")
@@ -163,7 +169,8 @@ final class ConversationUITests: XCTestCase {
         let alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitUntilExists(timeout: 5), "沒有詢問同意")
         let message = alert.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " ")
-        XCTAssertTrue(message.contains("demo"), "沒說明以哪個使用者:\(message)")
+        // 主機服務不回報主機上的使用者,同意說明不再帶使用者名稱(#783);說明會改什麼、可以還原。
+        XCTAssertTrue(message.contains("notes on this host") && message.contains("undo"), "沒說明會改什麼、怎麼還原:\(message)")
         alert.buttons["Allow"].firstMatch.tap()
         text.expectValue(containing: "Here is a note offered by a side agent", timeout: 5)
         XCTAssertTrue(note.waitUntilGone(timeout: 10), "註記沒有消失")
@@ -354,6 +361,70 @@ final class ConversationUITests: XCTestCase {
     }
 
     // MARK: - 輸入列與鍵盤(F6)
+
+    /// Agent 訊息裡含某段文字的段落元素(#768 起每段一個元素)。
+    @MainActor
+    private func agentParagraph(containing text: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: "conversation.agent")
+            .matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+
+    /// 跨段選取與拷貝為 Markdown(#768)。列表的「點訊息區收起鍵盤」曾把剛選取的文字收掉、選單出不來(#830)。
+    @MainActor
+    func testSelectAcrossParagraphsAndCopyAsMarkdown() {
+        let app = XCUIApplication.launchUITestingConversation(paneID: "w1:p1")
+        selectAcrossParagraphsAndCopyAsMarkdown(in: app)
+    }
+
+    /// 連續文字併成一個文字元件(#768):兩段各自朗讀;長按後全選,選取跨兩段,「拷貝為 Markdown」保留粗體與行內 code。
+    /// 以貼進輸入框驗證剪貼簿(測試程式直接讀剪貼簿會跳出貼上權限),驗完清空草稿,後面的送出照舊。
+    @MainActor
+    private func selectAcrossParagraphsAndCopyAsMarkdown(in app: XCUIApplication) {
+        let first = agentParagraph(containing: "The export now writes", in: app)
+        let second = agentParagraph(containing: "All 7 tests pass", in: app)
+        XCTAssertTrue(app.revealInConversation(first), "沒有第一段")
+        XCTAssertTrue(second.waitUntilExists(timeout: 5), "第二段不是自己的元素")
+        XCTAssertTrue(first.label.hasPrefix("Agent"), "第一段開頭沒有念 Agent:\(first.label)")
+        XCTAssertFalse(second.label.hasPrefix("Agent"), "第二段不該再念 Agent:\(second.label)")
+        XCTAssertFalse(first.label.contains("All 7 tests pass"), "兩段併成一個元素:\(first.label)")
+        XCTAssertLessThan(first.frame.maxY, second.frame.minY + 1, "第二段沒有排在第一段下方")
+
+        first.press(forDuration: 1.0)
+        // 編輯選單第一頁是「拷貝、查詢、翻譯」,「全選」在後面:照使用者的做法按「下一頁」翻過去(#830)。
+        XCTAssertTrue(app.menuItems["Copy"].firstMatch.waitUntilExists(timeout: 5), "長按文字沒有出現選取選單")
+        let selectAll = editMenuItem("Select All", in: app)
+        XCTAssertTrue(selectAll.exists, "選取選單沒有「Select All」")
+        selectAll.tap()
+        XCTAssertTrue(app.menuItems["Copy"].firstMatch.waitUntilExists(timeout: 5), "全選後沒有再出現選單")
+        let copyMarkdown = editMenuItem("Copy as Markdown", in: app)
+        XCTAssertTrue(copyMarkdown.exists, "選單沒有「Copy as Markdown」")
+        copyMarkdown.tap()
+
+        let text = app.element("composer.text")
+        text.tap()
+        XCTAssertTrue(app.waitForKeyboard(), "鍵盤沒有叫出來")
+        text.press(forDuration: 1.0)
+        let paste = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Paste")).firstMatch
+        XCTAssertTrue(paste.waitUntilExists(timeout: 5), "輸入框沒有「Paste」")
+        paste.tap()
+        text.expectValue(containing: "writes **date, amount, note**, and notes", timeout: 5)
+        text.expectValue(containing: "the new `testQuotesCommas`.", timeout: 5)
+        let pasted = text.value as? String ?? ""
+        XCTAssertTrue(pasted.contains("quoted.\n\nAll 7 tests pass"), "兩段之間不是空一行:\(pasted)")
+        clearDraft(text)
+        app.dismissKeyboard()
+    }
+
+    /// 編輯選單的項目:不在目前這一頁就按「下一頁」翻過去(像使用者一樣),最多翻 4 頁。
+    @MainActor
+    private func editMenuItem(_ label: String, in app: XCUIApplication) -> XCUIElement {
+        let item = app.menuItems[label].firstMatch
+        let nextPage = app.buttons["Next Page"].firstMatch
+        for _ in 0..<4 where !item.waitUntilExists(timeout: 1) && nextPage.exists {
+            nextPage.tap()
+        }
+        return item
+    }
 
     /// 清空輸入框的草稿(聚焦後連按刪除)。
     @MainActor

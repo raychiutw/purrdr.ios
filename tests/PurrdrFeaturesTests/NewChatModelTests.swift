@@ -11,14 +11,14 @@ import Testing
 struct NewChatModelTests {
     static let bridge = HerdrCommand.bridge()
 
-    static func listing(_ path: String, _ folders: [String]) -> FakeReply {
-        FakeReply(stdout: SSHNewChatFolders.output(path: path, folders: folders))
+    static func listing(_ path: String, _ folders: [String]) -> NewChatFolderListing {
+        NewChatFolderListing(path: path, folders: folders)
     }
 
     static func model(_ host: FakeHost) -> NewChatModel {
         NewChatModel(
-            launcher: NewChatLauncher(client: HerdrClient(channel: host), folders: SSHNewChatFolders(channel: host)),
-            folders: SSHNewChatFolders(channel: host))
+            launcher: NewChatLauncher(client: HerdrClient(channel: host), folders: StubNewChatFolders()),
+            folders: StubNewChatFolders())
     }
 
     static func herdrError(_ method: String, code: String, message: String) -> FakeReply {
@@ -42,10 +42,10 @@ struct NewChatModelTests {
 
     @Test("資料夾瀏覽往下一層:子資料夾的路徑與家目錄沿用到下一層的 model")
     func pickerChildLevelKeepsHome() async throws {
-        let host = FakeHost()
-        await host.expect(SSHNewChatFolders.command(for: ""), reply: Self.listing("/Users/demo", ["ledger"]))
-        await host.expect(SSHNewChatFolders.command(for: "/Users/demo/ledger"), reply: Self.listing("/Users/demo/ledger", []))
-        let picker = FolderPickerModel(folders: SSHNewChatFolders(channel: host), start: nil)
+        let folders = ScriptedNewChatFolders()
+        await folders.expect("", Self.listing("/Users/demo", ["ledger"]))
+        await folders.expect("/Users/demo/ledger", Self.listing("/Users/demo/ledger", []))
+        let picker = FolderPickerModel(folders: folders, start: nil)
         await picker.load()
         let childPath = try #require(picker.childPath("ledger"))
         #expect(childPath == "/Users/demo/ledger")
@@ -61,13 +61,13 @@ struct NewChatModelTests {
 
     @Test("一開始列出家目錄;點資料夾進去;上一層回到上層，在 / 不能再往上")
     func browsesFolders() async {
-        let host = FakeHost()
-        await host.expect(SSHNewChatFolders.command(for: ""), reply: Self.listing("/Users/demo", ["ledger", "notes"]))
-        await host.expect(SSHNewChatFolders.command(for: "/Users/demo/ledger"), reply: Self.listing("/Users/demo/ledger", []))
-        await host.expect(SSHNewChatFolders.command(for: "/Users/demo"), reply: Self.listing("/Users/demo", ["ledger", "notes"]))
-        await host.expect(SSHNewChatFolders.command(for: "/Users"), reply: Self.listing("/Users", ["demo"]))
-        await host.expect(SSHNewChatFolders.command(for: "/"), reply: Self.listing("/", ["Users"]))
-        let picker = FolderPickerModel(folders: SSHNewChatFolders(channel: host), start: nil)
+        let folders = ScriptedNewChatFolders()
+        await folders.expect("", Self.listing("/Users/demo", ["ledger", "notes"]))
+        await folders.expect("/Users/demo/ledger", Self.listing("/Users/demo/ledger", []))
+        await folders.expect("/Users/demo", Self.listing("/Users/demo", ["ledger", "notes"]))
+        await folders.expect("/Users", Self.listing("/Users", ["demo"]))
+        await folders.expect("/", Self.listing("/", ["Users"]))
+        let picker = FolderPickerModel(folders: folders, start: nil)
         #expect(picker.state == .loading)
         #expect(!picker.canGoUp)
 
@@ -87,11 +87,11 @@ struct NewChatModelTests {
 
     @Test("資料夾瀏覽的路徑麵包屑(比照檔案頁，實機回報 2026-11-20):家目錄以「~」開頭，點一段回到那一層")
     func pickerBreadcrumbs() async throws {
-        let host = FakeHost()
-        await host.expect(SSHNewChatFolders.command(for: ""), reply: Self.listing("/Users/demo", ["ledger", "notes"]))
-        await host.expect(SSHNewChatFolders.command(for: "/Users/demo/ledger"), reply: Self.listing("/Users/demo/ledger", ["reports"]))
-        await host.expect(SSHNewChatFolders.command(for: "/Users/demo"), reply: Self.listing("/Users/demo", ["ledger", "notes"]))
-        let picker = FolderPickerModel(folders: SSHNewChatFolders(channel: host), start: nil)
+        let folders = ScriptedNewChatFolders()
+        await folders.expect("", Self.listing("/Users/demo", ["ledger", "notes"]))
+        await folders.expect("/Users/demo/ledger", Self.listing("/Users/demo/ledger", ["reports"]))
+        await folders.expect("/Users/demo", Self.listing("/Users/demo", ["ledger", "notes"]))
+        let picker = FolderPickerModel(folders: folders, start: nil)
 
         await picker.load()
         await picker.open("ledger")
@@ -100,16 +100,16 @@ struct NewChatModelTests {
 
         await picker.go(to: try #require(picker.breadcrumbs.first))
         #expect(picker.chosenPath == "/Users/demo")
-        #expect(await host.unmetExpectations.isEmpty)
+        #expect(await folders.unmetExpectations.isEmpty)
     }
 
     @Test("讀取錯誤與空資料夾是不同狀態：錯誤有說明、重試同一個資料夾")
     func errorIsNotEmpty() async {
-        let host = FakeHost()
-        await host.expect(SSHNewChatFolders.command(for: "~/gone"), reply: FakeReply(exitCode: 66))
-        await host.expect(SSHNewChatFolders.command(for: "~/gone"), reply: FakeReply(stderr: Data("boom".utf8), exitCode: 1))
-        await host.expect(SSHNewChatFolders.command(for: "~/gone"), reply: Self.listing("/Users/demo/gone", []))
-        let picker = FolderPickerModel(folders: SSHNewChatFolders(channel: host), start: "~/gone")
+        let folders = ScriptedNewChatFolders()
+        await folders.expect("~/gone", failure: NewChatFolderError.notFound("~/gone"))
+        await folders.expect("~/gone", failure: NewChatFolderError.failed(exitCode: 1, stderr: "boom"))
+        await folders.expect("~/gone", Self.listing("/Users/demo/gone", []))
+        let picker = FolderPickerModel(folders: folders, start: "~/gone")
 
         await picker.load()
         guard case .failed(let notFound) = picker.state else { Issue.record("應該是錯誤"); return }
@@ -129,10 +129,10 @@ struct NewChatModelTests {
 
     @Test("在 / 底下開資料夾不會變成 //x")
     func opensFromRoot() async {
-        let host = FakeHost()
-        await host.expect(SSHNewChatFolders.command(for: "/"), reply: Self.listing("/", ["Users"]))
-        await host.expect(SSHNewChatFolders.command(for: "/Users"), reply: Self.listing("/Users", []))
-        let picker = FolderPickerModel(folders: SSHNewChatFolders(channel: host), start: "/")
+        let folders = ScriptedNewChatFolders()
+        await folders.expect("/", Self.listing("/", ["Users"]))
+        await folders.expect("/Users", Self.listing("/Users", []))
+        let picker = FolderPickerModel(folders: folders, start: "/")
 
         await picker.load()
         await picker.open("Users")
@@ -167,7 +167,6 @@ struct NewChatModelTests {
     @Test("開始：建立 workspace(名稱由 herdr 用資料夾名)、以 agent 自己的權限設定啟動，就緒後送出第一則訊息")
     func startsAndSendsFirstMessage() async {
         let host = FakeHost()
-        await host.expect(SSHNewChatFolders.command(for: "~/ledger"), reply: Self.listing("/Users/demo/ledger", []))
         await host.expect(Self.bridge, reply: Self.reply(Self.created))
         await host.expect(Self.bridge, reply: Self.reply(#"{"id":"purrdr:agent.start","result":{"type":"agent_started","agent":{"pane_id":"w4:p1"},"argv":["claude"]}}"#))
         await host.expect(Self.bridge, reply: Self.reply(#"{"id":"purrdr:agent.prompt","result":{"type":"agent_prompted","delivery":"submitted"}}"#))
@@ -182,17 +181,16 @@ struct NewChatModelTests {
         #expect(model.unsentMessage == nil)
         #expect(!model.isStarting)
         let executions = await host.executions
-        #expect(!executions[1].stdinText.contains("label"))
-        #expect(!executions[2].stdinText.contains("permission-mode"))
-        #expect(executions[3].stdinText.contains(#""method":"agent.prompt""#))
-        #expect(executions[3].stdinText.contains(#""text":"Fix the CSV quoting""#))
-        #expect(executions[3].stdinText.contains(#""target":"w4:p1""#))
+        #expect(!executions[0].stdinText.contains("label"))
+        #expect(!executions[1].stdinText.contains("permission-mode"))
+        #expect(executions[2].stdinText.contains(#""method":"agent.prompt""#))
+        #expect(executions[2].stdinText.contains(#""text":"Fix the CSV quoting""#))
+        #expect(executions[2].stdinText.contains(#""target":"w4:p1""#))
     }
 
     @Test("agent 停在啟動問題(例如資料夾信任):不送第一則訊息，留給聊天的輸入框")
     func keepsMessageWhenAgentNotReady() async {
         let host = FakeHost()
-        await host.expect(SSHNewChatFolders.command(for: "~/ledger"), reply: Self.listing("/Users/demo/ledger", []))
         await host.expect(Self.bridge, reply: Self.reply(Self.created))
         await host.expect(Self.bridge, reply: Self.herdrError("agent.start", code: "agent_not_ready", message: "trust prompt"))
         let model = Self.model(host)
@@ -203,7 +201,7 @@ struct NewChatModelTests {
 
         #expect(workspace == CreatedWorkspace(workspaceID: "w4", rootPaneID: "w4:p1"))
         #expect(model.unsentMessage == "Fix the CSV quoting")
-        #expect(await host.executions.count == 3, "不該送 agent.prompt")
+        #expect(await host.executions.count == 2, "不該送 agent.prompt")
     }
 
     @Test("沒送出的第一則訊息放進新聊天的輸入框(草稿)")
@@ -220,7 +218,6 @@ struct NewChatModelTests {
     @Test("名稱欄位:填了的 workspace 與 tab 名稱(去頭尾空白)交給主機;留空時不帶")
     func namesAreOptional() async {
         let host = FakeHost()
-        await host.expect(SSHNewChatFolders.command(for: "~/ledger"), reply: Self.listing("/Users/demo/ledger", []))
         await host.expect(Self.bridge, reply: Self.reply(Self.created))
         await host.expect(Self.bridge, reply: Self.reply(#"{"id":"purrdr:tab.rename","result":{"type":"ok"}}"#))
         await host.expect(Self.bridge, reply: Self.reply(#"{"id":"purrdr:agent.start","result":{"type":"agent_started","agent":{"pane_id":"w4:p1"},"argv":["claude"]}}"#))
@@ -235,7 +232,6 @@ struct NewChatModelTests {
         #expect(sent.contains { $0.contains(#""label":"Draft""#) && $0.contains("tab.rename") })
 
         let plain = FakeHost()
-        await plain.expect(SSHNewChatFolders.command(for: "~/ledger"), reply: Self.listing("/Users/demo/ledger", []))
         await plain.expect(Self.bridge, reply: Self.reply(Self.created))
         await plain.expect(Self.bridge, reply: Self.reply(#"{"id":"purrdr:agent.start","result":{"type":"agent_started","agent":{"pane_id":"w4:p1"},"argv":["claude"]}}"#))
         let blank = Self.model(plain)
@@ -250,7 +246,6 @@ struct NewChatModelTests {
     @Test("主機上沒有這個資料夾：說明並建議用資料夾瀏覽")
     func missingFolderMessage() async {
         let host = FakeHost()
-        await host.expect(SSHNewChatFolders.command(for: "~/nope"), reply: FakeReply(exitCode: 66))
         let model = Self.model(host)
         model.folder = "~/nope"
 
@@ -262,7 +257,6 @@ struct NewChatModelTests {
     @Test("Demo 主機拒絕建立 workspace:說明要用自己的主機(翻譯過的文字，不是 herdr 原文)")
     func demoRejection() async {
         let host = FakeHost()
-        await host.expect(SSHNewChatFolders.command(for: "~/ledger"), reply: Self.listing("/Users/demo/ledger", []))
         await host.expect(Self.bridge, reply: Self.herdrError("workspace.create", code: "demo_unsupported", message: "raw"))
         let model = Self.model(host)
         model.folder = "~/ledger"
@@ -272,10 +266,24 @@ struct NewChatModelTests {
         #expect(model.error == String(localized: "The Demo host can’t start new chats. Add your own host to try this."))
     }
 
+    @Test("Agent 還沒就緒就結束(#745):說明沒有啟動、可重試，附上主機畫面的最後 6 行")
+    func agentExitedMessageShowsTheScreenTail() {
+        let screen = (1...10).map { "line \($0)" }.joined(separator: "\n")
+
+        let message = NewChatModel.message(for: NewChatLaunchError.agentExited(screen: screen))
+
+        #expect(message == "The agent quit before it was ready. Try again, or check the host’s terminal. It shows:\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10")
+    }
+
+    @Test("Agent 還沒就緒就結束但讀不到畫面：只說明沒有啟動、可重試")
+    func agentExitedWithoutScreen() {
+        #expect(NewChatModel.message(for: NewChatLaunchError.agentExited(screen: ""))
+            == "The agent quit before it was ready. Try again, or check the host’s terminal.")
+    }
+
     @Test("其他 herdr 錯誤保留原文")
     func otherHerdrErrorKeepsMessage() async {
         let host = FakeHost()
-        await host.expect(SSHNewChatFolders.command(for: "~/ledger"), reply: Self.listing("/Users/demo/ledger", []))
         await host.expect(Self.bridge, reply: Self.herdrError("workspace.create", code: "something", message: "herdr says no"))
         let model = Self.model(host)
         model.folder = "~/ledger"

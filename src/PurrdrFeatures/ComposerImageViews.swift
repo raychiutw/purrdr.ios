@@ -449,10 +449,8 @@ struct AttachPanel: View {
                         addSelected()
                     } label: {
                         Text("Add \(selection.count)")
-                            .font(.body.weight(.semibold))
-                            .frame(maxWidth: .infinity, minHeight: 44)
                     }
-                    .filledProminentButtonStyle()
+                    .primaryInlineButton()
                     .padding([.horizontal, .bottom])
                     .accessibilityIdentifier("attach.add")
                 }
@@ -607,7 +605,7 @@ enum ComposerDrop {
     static let types: [UTType] = [.fileURL, .image]
 
     @MainActor static func handle(_ providers: [NSItemProvider], into model: ConversationModel) -> Bool {
-        guard model.canAttachImages, model.typedAnswer == nil else { return false }
+        guard model.canAttachImages else { return false }
         for provider in providers {
             if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
                 _ = provider.loadObject(ofClass: URL.self) { url, _ in

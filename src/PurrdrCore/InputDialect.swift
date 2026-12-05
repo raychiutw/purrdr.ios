@@ -41,24 +41,21 @@ public struct AnswerDialect: Sendable, Equatable {
 
     public let verification: InputDialect.Verification
     public let digitAnswer: DigitAnswer
-    /// 選了會把那一列變成行內文字輸入的選項文字(Claude 的 AskUserQuestion 自訂回答,#120):它的數字不是回答,改走打字。
-    public let typedAnswerLabel: String?
 
     public var isVerified: Bool {
         if case .verified = verification { true } else { false }
     }
 
-    init(verification: InputDialect.Verification, digitAnswer: DigitAnswer, typedAnswerLabel: String? = nil) {
+    init(verification: InputDialect.Verification, digitAnswer: DigitAnswer) {
         self.verification = verification
         self.digitAnswer = digitAnswer
-        self.typedAnswerLabel = typedAnswerLabel
     }
 }
 
 extension InputDialect {
     static let claude = InputDialect(
         name: "claude", acceptsSlashCommands: true, acceptsShellCommands: true,
-        answers: AnswerDialect(verification: .verified(agentVersion: "Claude Code 2.1.300–2.1.323"), digitAnswer: .digitAlone, typedAnswerLabel: "Type something.")
+        answers: AnswerDialect(verification: .verified(agentVersion: "Claude Code 2.1.300–2.1.323"), digitAnswer: .digitAlone)
     )
     static let codex = InputDialect(
         name: "codex", acceptsSlashCommands: true, givesDeliveryReceipt: false,

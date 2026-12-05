@@ -75,7 +75,7 @@ struct ShellRunView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(verbatim: "$ \(run.command)")
-                    .font(.system(.footnote, design: .monospaced).bold())
+                    .font(.purrdr(.command).bold())
                     .frame(maxWidth: .infinity, alignment: .leading)
                 if let date = run.date {
                     Text(date, format: .dateTime.hour().minute())
@@ -98,7 +98,7 @@ struct ShellRunView: View {
                                 .accessibilityIdentifier("conversation.shell.stderr")
                         }
                     }
-                    .font(.system(.footnote, design: .monospaced))
+                    .font(.purrdr(.command))
                     .fixedSize()
                     .textSelection(.enabled)
                 }

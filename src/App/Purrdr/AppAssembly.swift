@@ -2,6 +2,7 @@ import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrFeatures
+import PurrdrNotificationContent
 import SwiftUI
 import UIKit
 
@@ -26,6 +27,8 @@ struct AppRoot {
     let inputSources: LaunchEnvironment.InputSources
     let viewFlags: LaunchEnvironment.ViewFlags
     let disablesAnimations: Bool
+    /// 即時動態與小工具的更新驅動(#763),由 `PurrdrApp` 依整體 scenePhase 驅動。
+    let liveActivity: LiveActivityTracker
 }
 
 /// 把環境 adapter 交出的依賴(`LaunchEnvironment`)接成畫面 model(#565)。
@@ -79,7 +82,13 @@ enum AppAssembly {
             hostSyncStore: environment.hostSyncStore)
         let plus = plusModels.plus
         let hostSync = plusModels.hostSync
-        localState.attach(push: push, hostSync: hostSync, pushModels: { hosts.hostPushes.map(\.model) })
+        // 即時動態與小工具(#763):活動權杖交給推播對帳;只有登入的會員才啟用(登出由 `localState` 結束並清空)。
+        let liveActivity = LiveActivityModel(
+            controller: environment.liveActivity.controller, snapshot: environment.liveActivity.snapshot,
+            widgets: environment.liveActivity.widgets, activityTokenChanged: { push.setActivityToken($0) })
+        let liveActivityTracker = LiveActivityTracker(
+            merged: hosts.agentList, model: liveActivity, pairings: { push.store.pairings })
+        localState.attach(push: push, hostSync: hostSync, pushModels: { hosts.hostPushes.map(\.model) }, liveActivity: liveActivity)
         var hitchMetrics: HitchMetricKitSubscriber?
         if environment.subscribesToMetricKit {
             CrashExceptionHandler.installAtLaunch(recorder: hitchRecorder)
@@ -95,7 +104,7 @@ enum AppAssembly {
             hostSync: hostSync, welcome: WelcomeModel(store: environment.welcomeStore),
             hitchRecorder: hitchRecorder, crashNotice: crashNotice, hitchMetrics: hitchMetrics, trafficMeter: trafficMeter, launchGate: launchGate, trafficNetwork: trafficNetwork,
             appLock: environment.appLock, inputSources: environment.inputSources, viewFlags: environment.viewFlags,
-            disablesAnimations: environment.disablesAnimations)
+            disablesAnimations: environment.disablesAnimations, liveActivity: liveActivityTracker)
     }
 
     /// 設定頁。偏好存在 `UserDefaults.standard`(輸入列的 `@AppStorage` 讀同一個 key)。
