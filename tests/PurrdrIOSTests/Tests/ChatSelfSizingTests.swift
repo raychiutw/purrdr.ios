@@ -232,5 +232,35 @@ struct ChatSelfSizingTests {
         // 修前:fits 96、列高改變 59。
         #expect(result.counts.heightChanges <= 35, "列高改變 \(result.counts.heightChanges) 次")
     }
+
+    /// 往上補讀舊頁:原本看的那一列在畫面上的位置不該動(#923)。
+    private func olderPageDrift(startFraction: Double) async throws -> (drift: Double, result: Result, anchor: String) {
+        let rig = try await rig(lines: ConversationLayoutTests.lines + Self.heavyLines(400), paged: true)
+        defer { rig.mounted.chat.cancel(); rig.mounted.window.isHidden = true }
+        try await settle(rig)
+        let top = -rig.scroll.adjustedContentInset.top
+        // 讀者停在離頂端不遠處(startFraction 個畫面高),然後補讀舊頁。
+        try await scrollAsReader(rig, toY: top + startFraction * rig.scroll.bounds.height)
+        let before = try #require(rig.controller.readingAnchorForTesting)
+        let result = try await measure(rig) {
+            await rig.mounted.model.loadOlder()
+        }
+        let after = try #require(rig.controller.screenY(ofRow: before.id), "錨點列在補讀後消失")
+        let drift = after - before.screenY
+        print("SIZING olderDrift start=\(startFraction) anchor=\(before.id) before=\(Int(before.screenY)) after=\(Int(after)) drift=\(Int(drift)) older=\(rig.mounted.model.older) \(result)")
+        return (drift, result, before.id)
+    }
+
+    @Test("往上補讀舊頁(XXXL):停在頂端時錨點列位移為 0")
+    func olderPageKeepsAnchorAtTop() async throws {
+        let r = try await olderPageDrift(startFraction: 0)
+        #expect(abs(r.drift) <= 1, "錨點列位移 \(r.drift)pt")
+    }
+
+    @Test("往上補讀舊頁(XXXL):離頂端一個畫面時錨點列位移為 0")
+    func olderPageKeepsAnchorNearTop() async throws {
+        let r = try await olderPageDrift(startFraction: 1)
+        #expect(abs(r.drift) <= 1, "錨點列位移 \(r.drift)pt")
+    }
 }
 #endif

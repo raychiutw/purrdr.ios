@@ -546,6 +546,17 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         return anchor.map { (id: $0.id, minY: $0.minY) }
     }
 
+    /// 測試用:閱讀錨的列與它在畫面(列表框)上的 y。
+    var readingAnchorForTesting: (id: String, screenY: Double)? {
+        readingAnchorRow().map { (id: $0.id, screenY: $0.minY - Double(collectionView.contentOffset.y)) }
+    }
+
+    /// 測試用:某一列目前在畫面上的 y。
+    func screenY(ofRow id: String) -> Double? {
+        guard let indexPath = dataSource.indexPath(for: id), let frame = layout.layoutAttributesForItem(at: indexPath)?.frame else { return nil }
+        return Double(frame.minY - collectionView.contentOffset.y)
+    }
+
     private func restore(_ anchor: Anchor) {
         guard let indexPath = dataSource.indexPath(for: anchor.id), let frame = layout.layoutAttributesForItem(at: indexPath)?.frame else { return }
         let target = ChatListLayoutMath.offsetKeepingRow(
