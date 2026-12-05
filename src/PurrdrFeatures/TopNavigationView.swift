@@ -203,6 +203,7 @@ public struct TopNavigationView: View {
             // 列表欄本身就是 NavigationSplitView 的導覽欄:不再包 `NavigationStack`(巢狀會讓 `List(selection:)` 點列不選取),
             // 版面圖與新增聊天以系統 `NavigationLink`／`navigationDestination` 推進這一欄;聊天由選取顯示在對話欄。
             agentList
+            .environment(\.isSplitViewSidebar, true)
             .navigationSplitViewColumnWidth(min: 320, ideal: 380, max: 460)
         } detail: {
             WindowDetail(hosts: hosts, navigation: navigation, newChat: { AnyView(newChatPage) })

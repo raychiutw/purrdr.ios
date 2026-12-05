@@ -35,14 +35,28 @@ private struct HidesCollapsedTitle: ViewModifier {
     let keepsSidebarTitle: Bool
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.isSplitViewSidebar) private var isSplitViewSidebar
     #endif
 
     func body(content: Content) -> some View {
         #if os(iOS)
-        let isSidebarTitle = keepsSidebarTitle && UIDevice.current.userInterfaceIdiom == .pad && sizeClass == .regular
+        let isSidebarTitle = keepsSidebarTitle && UIDevice.current.userInterfaceIdiom == .pad && (sizeClass == .regular || isSplitViewSidebar)
         content.toolbar(removing: isSidebarTitle ? nil : .title)
         #else
         content
         #endif
+    }
+}
+
+private struct IsSplitViewSidebarKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// 這個畫面在兩欄 `NavigationSplitView` 的列表欄(sidebar)裡。列表欄裡的 `horizontalSizeClass` 不一定是 regular
+    /// (實測 iPad Pro 11 吋全寬時會是 compact,小標題被誤移除,`IPadSidebarUITests`),所以由放進列表欄的地方明確標出。
+    var isSplitViewSidebar: Bool {
+        get { self[IsSplitViewSidebarKey.self] }
+        set { self[IsSplitViewSidebarKey.self] = newValue }
     }
 }
