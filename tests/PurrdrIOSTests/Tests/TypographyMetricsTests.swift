@@ -1,4 +1,5 @@
 #if os(iOS)
+import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 import Testing
@@ -144,6 +145,13 @@ struct TypographyMetricsTests {
         #expect(TerminalTypography.cellHeight(fontSize: 8) == 10)
         #expect(TerminalTypography.cellHeight(fontSize: 16) == 20)
         #expect(TerminalTypography.cellHeight(fontSize: 28) == 34)
+    }
+
+    @Test("終端機沒有偏好時的系統字級取 subheadline 點數(#918):系統預設字級下 15pt,比 callout 小一級")
+    func terminalDefaultFollowsSubheadline() {
+        let subheadline = Double(UIFont.preferredFont(forTextStyle: .subheadline).pointSize)
+        #expect(TerminalFontSize.subheadlinePoints() == subheadline)
+        #expect(UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large)).pointSize == 15)
     }
 
     // MARK: - 量測

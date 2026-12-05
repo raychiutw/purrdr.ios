@@ -100,13 +100,20 @@ extension TerminalSessionModel {
 }
 
 /// 字級範圍與預設:小於 8pt 讀不了;大於 28pt 直立 iPad 放不下 80 欄。
-/// 預設取 `callout` text style 的點數(比聊天內文小一級);`default` 是系統預設字級下的 16pt，沒有 UIKit 時的備援。
+/// 預設取 `subheadline` text style 的點數(#918,比原本的 `callout` 小一級),但不超過 `default`:
+/// 較大的系統文字大小(XXXL 的 subheadline 是 21pt)下一屏看不到幾行,要更大時用捏合或「大小」選單調。
+/// `default` 是系統預設字級下的 subheadline 15pt,也是沒有 UIKit 時的備援。
 public enum TerminalFontSize {
     public static let range: ClosedRange<Double> = 8...28
-    public static let `default`: Double = 16
+    public static let `default`: Double = 15
 
     package static func clamped(_ size: Double) -> Double {
         min(max(size, range.lowerBound), range.upperBound)
+    }
+
+    /// 沒有偏好時的字級:跟著系統的 subheadline 點數,以 `default` 為上限。
+    package static func systemDefault(subheadline points: Double) -> Double {
+        clamped(min(points, `default`))
     }
 }
 
@@ -154,19 +161,20 @@ public final class UserDefaultsTerminalFontSizeStore: TerminalFontSizeStore {
     }
 }
 
-/// 兩種終端機 model 共用的字級邏輯:偏好(每次從 store 讀)優先，沒有偏好就取 `callout` 點數，一律夾在範圍內。
+/// 兩種終端機 model 共用的字級邏輯:偏好(每次從 store 讀)優先，沒有偏好就取 subheadline 點數(上限 `TerminalFontSize.default`),
+/// 一律夾在範圍內。
 @MainActor
 package struct TerminalFontSizing {
     private let store: any TerminalFontSizeStore
-    private let calloutFontSize: () -> Double
+    private let systemFontSize: () -> Double
 
-    package init(store: any TerminalFontSizeStore, calloutFontSize: @escaping () -> Double) {
+    package init(store: any TerminalFontSizeStore, systemFontSize: @escaping () -> Double) {
         self.store = store
-        self.calloutFontSize = calloutFontSize
+        self.systemFontSize = systemFontSize
     }
 
     package var current: Double {
-        TerminalFontSize.clamped(store.load() ?? calloutFontSize())
+        store.load().map(TerminalFontSize.clamped) ?? TerminalFontSize.systemDefault(subheadline: systemFontSize())
     }
 
     package mutating func set(_ size: Double) {
