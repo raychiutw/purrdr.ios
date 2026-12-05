@@ -81,6 +81,8 @@ private struct AgentRequestNote: View {
 struct PermissionApprovalCard: View {
     let model: AgentRequestsModel
     let card: AgentRequestCard
+    /// 退到「到終端機回答」時提供整合入口(#949);沒給就不顯示。
+    var conversation: ConversationModel?
     @State private var sendingChoice: PermissionChoice?
     @State private var isTerminalOnly = false
 
@@ -131,6 +133,9 @@ struct PermissionApprovalCard: View {
             VStack(spacing: NeedsYouCard.optionSpacing) {
                 if isTerminalOnly {
                     AgentRequestNote(text: String(localized: "Answer this in the terminal."), identifier: "approval.terminalOnly")
+                    if let conversation {
+                        TerminalAnswerIntegrationOffer(model: conversation, requiresQuestionShape: false)
+                    }
                 }
                 row(String(localized: "Allow Once"), choice: .allowOnce, identifier: "approval.allowOnce")
                 row(String(localized: "Deny"), choice: .deny, identifier: "approval.deny")

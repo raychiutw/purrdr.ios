@@ -12,6 +12,16 @@ struct AgentIntegrationCard: View {
     let canInstall: Bool
     let install: () -> Void
     var idPrefix = "conversation.integration"
+    /// 卡片出現的情境:聊天讀不到對話(預設),或提問只能到終端機回答(#949)。
+    var context: Context = .chatUnreadable
+    /// 讀不到狀態(`.unknown`)時的原因與「再試一次」(#949);沒給就不顯示重試。
+    var readFailure: AgentIntegrationModel.ReadFailure?
+    var retryStatus: (() -> Void)?
+
+    enum Context {
+        case chatUnreadable
+        case terminalAnswer
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -25,8 +35,12 @@ struct AgentIntegrationCard: View {
             case .installed:
                 Label("Almost Done", systemImage: "checkmark.circle")
                     .font(.headline)
-                Text("Close \(agentName) on the host, then open it again. This chat shows up when it’s back.")
-                    .accessibilityIdentifier("\(idPrefix).restart")
+                Text(
+                    context == .terminalAnswer
+                        ? "Close \(agentName) on the host, then open it again. Questions can be answered here after that."
+                        : "Close \(agentName) on the host, then open it again. This chat shows up when it’s back."
+                )
+                .accessibilityIdentifier("\(idPrefix).restart")
             case .failed(let failure):
                 ErrorLabel(
                     String(localized: "Couldn’t Set Up \(agentName)"), area: "AgentIntegration",
@@ -40,18 +54,37 @@ struct AgentIntegrationCard: View {
                         .accessibilityIdentifier("\(idPrefix).retry")
                 }
                 AgentIntegrationManualCommand(command: failure.manualCommand, idPrefix: idPrefix)
+            case .unknown where context == .terminalAnswer:
+                // 讀不到狀態:說明原因並給「再試一次」,不是什麼都不顯示(#949)。
+                Label("Can’t Check \(agentName) Yet", systemImage: "wrench.and.screwdriver")
+                    .font(.headline)
+                Text((readFailure ?? .unreachable).message)
+                    .accessibilityIdentifier("\(idPrefix).readFailure")
+                if let retryStatus, readFailure != .readOnly {
+                    Button("Try Again", action: retryStatus)
+                        .primaryInlineButton()
+                        .accessibilityIdentifier("\(idPrefix).retryStatus")
+                }
             case .needsInstall, .unknown, .fine:
                 Label("Set Up \(agentName)", systemImage: "wrench.and.screwdriver")
                     .font(.headline)
                 if canInstall {
-                    Text("Purrdr can’t show this chat yet. Allow Purrdr to set up \(agentName) on the host.")
-                        .accessibilityIdentifier("\(idPrefix).explanation")
+                    Text(
+                        context == .terminalAnswer
+                            ? "To answer questions here, allow Purrdr to set up \(agentName) on the host."
+                            : "Purrdr can’t show this chat yet. Allow Purrdr to set up \(agentName) on the host."
+                    )
+                    .accessibilityIdentifier("\(idPrefix).explanation")
                     Button("Set Up", action: install)
                         .primaryInlineButton()
                         .accessibilityIdentifier("\(idPrefix).install")
                 } else {
-                    Text("Purrdr can’t show this chat yet. This device can only look, so set it up from a device that can make changes.")
-                        .accessibilityIdentifier("\(idPrefix).readOnly")
+                    Text(
+                        context == .terminalAnswer
+                            ? "This device can only look, so set it up from a device that can make changes."
+                            : "Purrdr can’t show this chat yet. This device can only look, so set it up from a device that can make changes."
+                    )
+                    .accessibilityIdentifier("\(idPrefix).readOnly")
                 }
             }
         }
@@ -208,5 +241,30 @@ private struct AgentIntegrationConsentModifier: ViewModifier {
                 AgentIntegrationConsentSheet(model: model, agent: agent)
             }
         }
+    }
+}
+
+/// 提問(或核准)只能到終端機回答時,卡片說明下方的整合入口(#949):沒有整合就說明並給「開啟」,讀不到狀態給「再試一次」。
+/// 重用聊天的 `AgentIntegrationCard`(同意與失敗說明共用 `AgentIntegrationModel`)。
+struct TerminalAnswerIntegrationOffer: View {
+    let model: ConversationModel
+    /// 提問卡看畫面提示的形狀;核准卡的終端機分支已確定退到終端機,不看形狀。
+    var requiresQuestionShape = true
+
+    var body: some View {
+        let status = requiresQuestionShape ? model.questionIntegrationStatus : model.integrationOfferStatus
+        Group {
+            if let status {
+                AgentIntegrationCard(
+                    agentName: model.agentName, status: status,
+                    canInstall: model.agentIntegration?.canInstall ?? false,
+                    install: { Task { await model.installIntegration() } },
+                    idPrefix: "prompt.integration", context: .terminalAnswer,
+                    readFailure: model.integrationReadFailure,
+                    retryStatus: { Task { await model.retryIntegrationStatus() } })
+                .agentIntegrationConsent(model.agentIntegration)
+            }
+        }
+        .task { await model.prepareQuestionIntegration() }
     }
 }
