@@ -34,6 +34,7 @@ final class HostMenuUITests: XCTestCase {
             ("Agent 列", app.element("hosts.agents")),
             ("登入 Shell", app.buttons["hosts.tool.loginShell"]),
             ("分享", app.buttons["hosts.share"]),
+            ("主機服務", app.element("hosts.hostService")),
             ("名稱", app.element("hosts.nameRow")),
             ("連線設定", app.buttons["hosts.connection"]),
             ("外觀", app.element("hosts.appearance")),
@@ -43,8 +44,6 @@ final class HostMenuUITests: XCTestCase {
         for gone in ["hosts.settings", "hosts.edit", "hosts.settings.page"] {
             XCTAssertFalse(app.element(gone).exists, "舊入口 \(gone) 還在")
         }
-        // 主機服務子頁的入口只給 HTTPS 主機(`HostOverview.showsHostService`);這台是 SSH 主機。
-        XCTAssertFalse(app.element("hosts.hostService").exists, "SSH 主機不該有主機服務列")
     }
 
     /// 通知與 Agent 的開關在首頁就能切換:開通知(先確認安裝)、展開種類、傳測試通知;關掉 Codex 後用量區不再列它。
@@ -89,6 +88,35 @@ final class HostMenuUITests: XCTestCase {
             let codex = app.switches["hosts.agents.codex"]
             XCTAssertTrue(codex.waitUntilExists(timeout: 5), "Agent 詳細頁沒有 Codex 開關")
             XCTAssertTrue(codex.setSwitch(to: "0"), "Codex 開關沒有關掉")
+        }
+    }
+
+    /// 舊的 SSH 主機(舊版 app 升級上來、主機服務太舊):第一次開主機頁自動帶到安裝畫面,返回後不再自動問,
+    /// 主機服務頁仍有「安裝或更新主機服務」入口(#778、#779)。
+    @MainActor
+    func testOutdatedSSHHostIsOfferedHostServiceInstallOnce() {
+        let app = XCUIApplication.launchUITesting(flags: [.seedHost, .demoOutdatedHostService], contentSize: Self.xxxl)
+        app.openSettingsTab()
+        let row = app.settingsHostRow(nil)
+        XCTAssertTrue(row.waitUntilExists(timeout: 10), "設定根頁沒有主機")
+        app.scrollIntoView(row, timeout: 5)
+        row.tap()
+
+        step("第一次:自動帶到安裝畫面") {
+            let screen = app.element("hostServiceInstall.done")
+            let agree = app.buttons["hostServiceInstall.agree"]
+            XCTAssertTrue(UITestWait.until(timeout: 20) { screen.exists || agree.exists }, "舊主機沒有自動帶到安裝畫面")
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 10), "返回後沒有回到主機頁")
+        }
+
+        step("返回後不再自動問,但主機服務頁還有安裝入口") {
+            XCTAssertFalse(app.element("hostServiceInstall.done").exists, "返回後又自動開了安裝畫面")
+            let service = app.element("hosts.hostService")
+            XCTAssertTrue(app.scrollIntoView(service, search: .down, limit: 12, timeout: 5), "主機頁沒有主機服務列")
+            service.tap()
+            let install = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'hosts.install.'")).firstMatch
+            XCTAssertTrue(install.waitUntilExists(timeout: 10), "主機服務頁沒有安裝或更新入口")
         }
     }
 

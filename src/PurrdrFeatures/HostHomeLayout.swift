@@ -23,15 +23,26 @@ enum HostAccountRequirement {
 enum HostHomeLayout {
     /// 確定主機服務太舊(不含讀不到):舊主機各問一次的自動詢問只在這時觸發(#779)。
     static func needsHostServiceUpgrade(content: HostServiceStatusModel.Content) -> Bool {
-        if case .needsNewerHostService = content { return true }
-        return false
+        switch content {
+        case .needsNewerHostService, .notInstalled: return true
+        default: return false
+        }
+    }
+
+    /// 舊主機自動詢問要帶到哪裡(A3):有安裝器(SSH)就是安裝流程;HTTPS 主機的更新在主機上跑指令,帶到說明頁;
+    /// 兩者都沒有(還不知道新版、沒有指令)就不問,也不記成已問過。
+    enum UpgradePromptDestination: Equatable { case install, updateInstructions }
+
+    static func upgradePromptDestination(hasInstaller: Bool, hasUpdateInstructions: Bool) -> UpgradePromptDestination? {
+        if hasInstaller { return .install }
+        return hasUpdateInstructions ? .updateInstructions : nil
     }
 
     /// 「安裝或更新主機服務」入口(#778):有安裝器(SSH 主機)且主機服務太舊或讀不到時才有。
     static func offersHostServiceInstall(content: HostServiceStatusModel.Content, hasInstaller: Bool) -> Bool {
         guard hasInstaller else { return false }
         switch content {
-        case .needsNewerHostService, .failed: return true
+        case .needsNewerHostService, .notInstalled, .failed: return true
         case .loading, .loaded, .notInstalledCopy: return false
         }
     }

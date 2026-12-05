@@ -76,7 +76,7 @@ struct HostOverviewTests {
         #expect(overview?.isSaved == false)
     }
 
-    @Test("SSH 主機讀到快照:線上,帶 herdr 版本,有用量與登入 Shell,沒有主機服務")
+    @Test("SSH 主機讀到快照:線上,帶 herdr 版本,有用量與登入 Shell,也有主機服務區塊(SSH 主機經橋接用主機服務)")
     func onlineSSHHost() async {
         let model = await Self.sshModel()
         await model.agentList.load()
@@ -87,7 +87,7 @@ struct HostOverviewTests {
         #expect(overview?.connectionSummary.hasSuffix("herdr 0.9.5") == true)
         #expect(overview?.showsUsage == true)
         #expect(overview?.showsLoginShell == true)
-        #expect(overview?.showsHostService == false)
+        #expect(overview?.showsHostService == true)
         #expect(overview?.canShare == true)
         #expect(overview?.hasHostSettings == true)
         #expect(overview?.isSaved == true)

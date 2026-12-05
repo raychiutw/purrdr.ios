@@ -14,6 +14,8 @@ public final class HostServiceStatusModel {
         case loaded(HostServiceUpdateStatus)
         /// 主機服務太舊，還不能從 app 管理(`installedVersion` 是 `welcome` 回報的版本)。
         case needsNewerHostService(installedVersion: String?)
+        /// 主機上沒有主機服務(SSH 主機:要代裝,A1)。
+        case notInstalled
         /// 跑的不是安裝好的主機服務。
         case notInstalledCopy
         /// 讀不到(說明文字)。
@@ -161,6 +163,10 @@ public final class HostServiceStatusModel {
         switch error {
         case HostServiceError.hostServiceUpdateRequired(_, let installedVersion):
             .needsNewerHostService(installedVersion: installedVersion)
+        case HostServiceBridgeError.notInstalled:
+            .notInstalled
+        case HostServiceBridgeError.updateRequired:
+            .needsNewerHostService(installedVersion: nil)
         case HostServiceManagementError.notInstalledCopy:
             .notInstalledCopy
         default:

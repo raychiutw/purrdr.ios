@@ -420,7 +420,8 @@ public final class HostsModel {
             }
         }
         let isReady = status != .needsPairing && status != .needsReconfirmation
-        let pairedHostService = usesHostService && isReady
+        // SSH 主機也經橋接用主機服務(ADR-0018):已存且已確認的主機都有「主機服務」區(沒裝時提供安裝入口,A1)。
+        let pairedHostService = configuration != nil && isReady
         let hasUsageSource: Bool = switch status {
         case .demo, .needsPairing, .needsReconfirmation, .herdrTooOld: false
         case .connecting, .online, .readOnly, .offline: true
@@ -551,6 +552,7 @@ public final class HostsModel {
     /// 主機編輯頁的主機服務與已配對裝置區塊(#290、#291)用的連線：已配對的 HTTPS 主機才有。
     public func hostStatusConnection(for id: UUID) -> (any HostConnection)? {
         guard let host = hosts.first(where: { $0.id == id }), canConnect(host) else { return nil }
+        if host.ssh != nil { return connections.ssh.hostStatusConnection(for: host) }
         return connections.https.connection(for: host)
     }
 

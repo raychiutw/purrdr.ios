@@ -25,6 +25,10 @@ struct HostServiceSection<Extra: View>: View {
                 Text(needsNewerText(installedVersion))
                     .foregroundStyle(.secondaryText)
                     .accessibilityIdentifier("hostStatus.hostService.needsUpdate")
+            case .notInstalled:
+                Text("Purrdr isn’t installed on this host yet.")
+                    .foregroundStyle(.secondaryText)
+                    .accessibilityIdentifier("hostStatus.hostService.missing")
             case .notInstalledCopy:
                 Text("This host service isn’t the installed copy, so it can’t be managed from Purrdr.")
                     .foregroundStyle(.secondaryText)
