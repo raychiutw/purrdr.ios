@@ -19,7 +19,7 @@
 3. **真正的難題是去重**。主機端無法分辨配對是 SSH 還是 HTTPS 寫的(同一支裝置共用同一個 `push-<裝置>` 資料夾)，後台對狀態推播也**沒有任何去重**。只要主機服務與任何版本的 plugin 同時在送，每個事件就會推兩次。現有 `purrdr.push` 0.1.0 不認得任何讓位機制，所以**舊 plugin 還在時主機服務不能直接送**。【原始碼】【實測】
 4. 建議的去重方式:**主機服務寫一個「接手中」的 lease 檔(帶它觀察的 herdr socket 路徑，定期更新 mtime,斷線就刪);新版 plugin 看到新鮮、同一個 socket 的 lease 就讓位**。主機服務只在「沒有 plugin」或「plugin ≥ 0.2.0(會讓位)」時才直接送。這樣主機服務斷線或沒跑時，若 plugin 在，plugin 會自動接回。【推論】
 5. **最大的效益在 Windows**:HTTPS 的主要族群是 Windows 主機(ADR-0010),而 Windows 上的 herdr plugin 是 preview、`notify.ps1` 沒有在 Windows 實測過(`host-plugin/notify.ps1:2`),`herdr plugin install` 還需要 git 與 GitHub 連線。直接送可以把 HTTPS 主機的推播變成正式支援。
-6. **建議做，分三階段**:先發 plugin 0.2.0(只加讓位檢查，沒有寫 lease 的人時行為不變)→ 主機服務 0.9.0 直接送＋寫 lease(依 plugin 版本決定要不要接手)→ 協定與 app 調整(HTTPS 開推播不再裝 plugin、文案更新)。要改 ADR-0004、ADR-0012 與 GLOSSARY;ADR-0002、ADR-0010 不用改決策。
+6. **建議做，分三階段**:先發 plugin 0.2.0(只加讓位檢查，沒有寫 lease 的人時行為不變)→ 主機服務 0.9.0 直接送＋寫 lease(依 plugin 版本決定要不要接手)→ 協定與 app 調整(HTTPS 開推播不再裝 plugin、文案更新)。要改 ADR-0004、purrdr.host#ADR-0012 與 GLOSSARY;ADR-0002、ADR-0010 不用改決策。
 
 ---
 
@@ -176,7 +176,7 @@ lease 檔放在 `~/.purrdr/host-service/` 底下(由家目錄推出，不跟 `--
 
 ### 4.1 主機服務沒跑就沒推播
 
-- HTTPS 主機沒有主機服務時 app 本來就連不上，stuck／reminder 與 Send When Done 也已經依賴主機服務(ADR-0012)。blocked／done 跟著依賴，不會讓使用者多一種「壞掉」的狀態。【推論】
+- HTTPS 主機沒有主機服務時 app 本來就連不上，stuck／reminder 與 Send When Done 也已經依賴主機服務(purrdr.host#ADR-0012)。blocked／done 跟著依賴，不會讓使用者多一種「壞掉」的狀態。【推論】
 - 主機服務由 OS 在登入時啟動;macOS／Linux 當掉會重啟，Windows 的 HKCU Run 不會(`herdr-plugin-feasibility.md` 4.B 節)。Windows 主機服務當掉到下次登入之間會沒有推播，這是比 plugin 差的地方。【文件】
 - herdr server 沒開時兩者都沒有事件，一樣。
 - 方案 A 下，若主機上還有 plugin,主機服務斷線或沒跑時 lease 過期，plugin 接回;只有「HTTPS 新開推播、從來沒裝過 plugin」的主機才完全依賴主機服務。
@@ -185,7 +185,7 @@ lease 檔放在 `~/.purrdr/host-service/` 底下(由家目錄推出，不跟 `--
 ### 4.2 Windows
 
 - herdr plugin 在 Windows 是 preview,事件 hook 是 best-effort(`herdr-plugin-feasibility.md` 2.7 節);`notify.ps1` 沒有實測(`notify.ps1:2`);`herdr plugin install` 需要 git(`herdr-plugin-feasibility.md` 2.6 節),app 的錯誤訊息也預期「主機沒有 git」(`PushPluginInstalling.swift:24`)。
-- 主機服務是三平台正式支援的元件，觀察者的行為規定要在三平台測(ADR-0012 Consequences)。直接送等於讓 Windows HTTPS 主機的推播脫離 preview 機制，也省掉 git／GitHub 相依。這是做這題最主要的理由。
+- 主機服務是三平台正式支援的元件，觀察者的行為規定要在三平台測(purrdr.host#ADR-0012 Consequences)。直接送等於讓 Windows HTTPS 主機的推播脫離 preview 機制，也省掉 git／GitHub 相依。這是做這題最主要的理由。
 
 ### 4.3 隱私
 
@@ -194,7 +194,7 @@ lease 檔放在 `~/.purrdr/host-service/` 底下(由家目錄推出，不跟 `--
 ### 4.4 對 ADR 的影響
 
 - **ADR-0004**(推播：主機上的 herdr plugin 通知自營 relay):要補一段「更新」:有主機服務的主機，blocked／done 由主機服務的 Agent 觀察者直接送;plugin 仍是 SSH 主機的寄件者，並在主機服務接手時讓位(lease)。「Windows 推播只做 best-effort」改成只適用於經 plugin 送的情況。「配對方式」一段說「app 透過 SSH 安裝主機外掛」本來就已過時(0.6.0 起有主機服務代裝)。
-- **ADR-0012**(主機服務常駐 Agent 觀察者):「觀察者只做三件事」要加第四件(blocked／done 推播);「考慮過但不採用」可以補一行「blocked／done 繼續交給 plugin:Windows preview、需要 git」。
+- **purrdr.host#ADR-0012**(主機服務常駐 Agent 觀察者):「觀察者只做三件事」要加第四件(blocked／done 推播);「考慮過但不採用」可以補一行「blocked／done 繼續交給 plugin:Windows preview、需要 git」。
 - **ADR-0010**:決策不變。若第三階段 HTTPS 開推播不再裝 plugin,主機服務執行的 herdr CLI 範圍反而縮小。
 - **ADR-0002**:不變(SSH 仍用 plugin)。
 - **GLOSSARY**:「主機外掛」(`GLOSSARY.md:186-187`)要註明有主機服務時由觀察者送;「推播外掛安裝」(`:194-195`)的「HTTPS 主機由主機服務代為執行」要改成「主機服務能直接送時只寫推播配對」。
@@ -212,7 +212,7 @@ lease 檔放在 `~/.purrdr/host-service/` 底下(由家目錄推出，不跟 `--
 
 | # | repo | 票 | blocked-by |
 |---|---|---|---|
-| T0 | purrdr.ios | grilling 決策寫回：ADR-0004「更新」段、ADR-0012 第四件事、GLOSSARY「主機外掛」「推播外掛安裝」,另記 lease 的術語 | — |
+| T0 | purrdr.ios | grilling 決策寫回：ADR-0004「更新」段、purrdr.host#ADR-0012 第四件事、GLOSSARY「主機外掛」「推播外掛安裝」,另記 lease 的術語 | — |
 | T1 | purrdr.host | 驗證前提(spike):plugin 收到的 `HERDR_SOCKET_PATH` 與主機服務解析出的 socket 路徑在三平台是否逐字相同;herdr 會不會對同一 pane 連續送同狀態事件;`herdr plugin update` 對未指定 `--ref` 的安裝是否前進到最新 commit | — |
 | T2 | purrdr.host | host-plugin 0.2.0:`notify.sh`／`notify.ps1` 的 lease 讓位檢查(新鮮度＋socket 比對)與 `plugin-tests` | T1 |
 | T3 | purrdr.host | 主機服務：觀察者在轉換成 blocked／done 時直接送(只依事件、不依 snapshot 補送)、lease 寫入／更新／刪除、依 plugin 版本決定接手;測試涵蓋轉換去重、靜音、410、舊 plugin 不接手、斷線刪 lease | T1、T2(要知道讓位版本號，plugin 要先發) |

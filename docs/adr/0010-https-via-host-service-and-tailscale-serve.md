@@ -1,5 +1,7 @@
 # HTTPS 連線方式：主機服務加 Tailscale Serve
 
+> **歸屬:purrdr.host**(`purrdr.host#ADR-0010`,#884)。權威版本在該 repo、保留原檔號;本檔在對方收下前保留全文,收下後改成一行指向。本 repo 內的 `ADR-0010` 引用不用改。
+
 除了 Tailscale SSH 與 OpenSSH,新增第三種連線方式 **HTTPS**,目的是讓不想開放 SSH 的主機(尤其是要另外裝 OpenSSH Server 的 Windows)也能使用 Purrdr。HTTPS 沒辦法只靠 herdr 內建指令做到:herdr 的 API 只有本機 socket(Unix socket／Windows named pipe),官方的多機連線也只走 SSH,沒有網路介面，所以主機上必須有一個 Purrdr 自己的常駐程式，也就是**主機服務**。這是 ADR-0002「主機端零安裝」的例外：零安裝仍是 SSH 連線方式的原則，主機服務只在使用者選 HTTPS 時才安裝。
 
 ## 決策

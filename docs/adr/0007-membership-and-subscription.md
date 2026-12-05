@@ -1,5 +1,7 @@
 # 會員加自動續訂訂閱，開通推播與主機同步
 
+> **歸屬:purrdr.server**(`purrdr.server#ADR-0007`,#884)。權威版本在該 repo、保留原檔號;本檔在對方收下前保留全文,收下後改成一行指向。本 repo 內的 `ADR-0007` 引用不用改。
+
 Drover 後台(推播轉送、主機同步)有持續費用，所以推播與主機同步做成付費的自動續訂訂閱(月繳、年繳，含 2 週免費試用)。依 App Store 審查規範 3.1.1,解鎖功能必須用 In-App Purchase,不得用自訂授權碼或 QR code,所以送人或活動一律用 Apple 的 Offer Code。
 
 StoreKit 本身不需要帳號，但我們仍然加入會員機制:iOS 提供 Sign in with Apple 與 Google 登入(審查規範 4.8:用 Google 登入就必須同時提供符合隱私條件的另一種登入，例如 Sign in with Apple),Android 只提供 Google;不做帳號密碼。登入後可以在設定裡連結另一種登入方式(Apple ↔ Google 雙向),不以 email 自動對應，因為 Sign in with Apple 的隱藏 email 永遠對不上。理由是之後的 Android 版要能共用同一份訂閱，主機清單也要能跨平台同步。購買時以 `appAccountToken` 帶入會員 ID,後台驗證 Apple 的簽章交易並接收 App Store Server Notifications v2 處理到期與退款，權限記在會員身上並記錄來源商店(`app_store`／`google_play`)。
