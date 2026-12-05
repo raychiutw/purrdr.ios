@@ -7124,7 +7124,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "第 %lld 張圖片"
+            "value" : "圖片 %lld"
           }
         }
       }
@@ -10006,7 +10006,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "以全螢幕打開圖片。"
+            "value" : "點兩下全螢幕打開"
           }
         }
       }
@@ -17933,6 +17933,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請更新這台主機上的主機服務，才看得到 Claude 方案用量。更新也會把舊版 Purrdr 改過的 Claude Code 設定還原。"
+          }
+        }
+      }
+    },
+    "Update the host service to see thumbnails." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新主機服務後才看得到縮圖。"
           }
         }
       }

@@ -19,20 +19,13 @@ struct HostSentImageView: View {
     @State private var decodeFailed = false
 
     private var state: AgentFileLoads.State? { context.loads?.states[path] }
-    private var display: AgentImageCardDisplay { AgentImageCardDisplay(state: state) }
+    private var display: SentImageDisplay { SentImageDisplay(state: state, decodeFailed: decodeFailed) }
     private var loadedVersion: HostFileVersion? { if case .loaded(_, let version) = state { version } else { nil } }
     private var thumbnail: AgentImageDecoder.Decoded? {
         _ = decodeRevision
         return AgentImageDecoder.cachedThumbnail(path: path, state: state, maxPixels: AgentImageDecoder.thumbnailPixels, in: context.loads)
     }
-    /// 還在載入或等解碼(被淘汰後重新解碼)時用佔位,不退回一行字。
-    private var isLoading: Bool {
-        switch state {
-        case nil, .loading: true
-        case .loaded: !decodeFailed
-        default: false
-        }
-    }
+    private var isLoading: Bool { display.isLoading }
     /// 佔位的大小:尺寸已知(解碼過或對話紀錄帶的)就用最終高度,否則固定比例。
     private var placeholderSize: CGSize {
         if layout.isGrid { return CGSize(width: BubbleImageLayout.tile, height: BubbleImageLayout.tile) }
@@ -63,7 +56,7 @@ struct HostSentImageView: View {
             .accessibilityLabel(Text("Image \(index + 1)"))
             .accessibilityHint(Text("Opens the image full screen."))
             .accessibilityIdentifier("conversation.sentImage.thumbnail")
-        } else if let note = display.note, state != .unsupported {
+        } else if let note = display.note {
             VStack(alignment: .trailing, spacing: 4) {
                 Label("Image", systemImage: "photo")
                     .font(.caption)
@@ -76,6 +69,10 @@ struct HostSentImageView: View {
                 if display.offersLoad {
                     Button { Task { await load(userRequested: true) } } label: { HitTarget("Load Image") }
                         .accessibilityIdentifier("conversation.sentImage.load")
+                }
+                if display.offersRetry {
+                    Button { Task { await retry() } } label: { HitTarget("Try Again") }
+                        .accessibilityIdentifier("conversation.sentImage.retry")
                 }
             }
             .accessibilityElement(children: .contain)
@@ -96,6 +93,12 @@ struct HostSentImageView: View {
     private func load(userRequested: Bool) async {
         guard let loads = context.loads else { return }
         await loads.load(path, scope: context.scope(), userRequested: userRequested)
+    }
+
+    private func retry() async {
+        decodeFailed = false
+        await load(userRequested: true)
+        await decodeThumbnail()
     }
 
     private func decodeThumbnail() async {
