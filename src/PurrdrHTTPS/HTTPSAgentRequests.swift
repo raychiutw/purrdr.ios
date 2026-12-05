@@ -77,9 +77,8 @@ extension HTTPSHostConnection: AgentRequestHosting {
             }
         }
         switch reply {
-        case .permissionAnswerResult:
-            // message_delivered 隨第二次協定同步(purrdr.host#211)接上:現在的型別還沒有這個欄位。
-            return PermissionAnswerReceipt()
+        case .permissionAnswerResult(let result):
+            return PermissionAnswerReceipt(reasonDelivered: result.messageDelivered)
         case .errorMessage(let message):
             if message.code == .agentRequestUnknown { throw AgentRequestError.gone }
             if message.code == .agentRequestTerminalOnly { throw AgentRequestError.terminalOnly }

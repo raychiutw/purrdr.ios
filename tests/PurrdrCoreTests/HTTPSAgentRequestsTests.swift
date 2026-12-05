@@ -14,9 +14,9 @@ struct HTTPSAgentRequestsTests {
 
     private static func start(
         features: [String]? = ["agent_requests"], readOnly: Bool = false, pending: String = pendingJSON, answerError: String? = nil,
-        questionResult: String = #"{"outcome":"adopted"}"#
+        questionResult: String = #"{"outcome":"adopted"}"#, messageDelivered: Bool? = nil
     ) -> (connection: HTTPSHostConnection, socket: RequestSocket) {
-        let socket = RequestSocket(features: features, readOnly: readOnly, pending: pending, answerError: answerError, questionResult: questionResult)
+        let socket = RequestSocket(features: features, readOnly: readOnly, pending: pending, answerError: answerError, questionResult: questionResult, messageDelivered: messageDelivered)
         return (HTTPSHostConnection(transport: socket, deviceToken: { "token-ok" }), socket)
     }
 
@@ -186,6 +186,17 @@ struct HTTPSAgentRequestsTests {
         #expect(sent[2]["message"] == nil)
     }
 
+    @Test("message_delivered 帶進回條:false 是理由沒送到,沒有欄位是 nil")
+    func messageDeliveredReachesReceipt() async throws {
+        let (notDelivered, _) = Self.start(messageDelivered: false)
+        let (delivered, _) = Self.start(messageDelivered: true)
+        let (absent, _) = Self.start()
+
+        #expect(try await notDelivered.answerPermission(agentRequestID: "a1", choice: .denyWithReason("x")).reasonDelivered == false)
+        #expect(try await delivered.answerPermission(agentRequestID: "a1", choice: .denyWithReason("x")).reasonDelivered == true)
+        #expect(try await absent.answerPermission(agentRequestID: "a1", choice: .denyWithReason("x")).reasonDelivered == nil)
+    }
+
     @Test("回答時請求已結束(agent_request_unknown):丟 gone")
     func answerAfterClosedIsGone() async throws {
         let (connection, _) = Self.start(answerError: "agent_request_unknown")
@@ -233,12 +244,14 @@ private final class RequestSocket: HostServiceTransport, WebSocketSession {
     private let pending: String
     private let answerError: String?
     private let questionResult: String
+    private let messageDelivered: Bool?
     private let recorded = Mutex<[String]>([])
     private let streamID = Mutex<String?>(nil)
     private let mailbox = RequestMailbox()
 
-    init(features: [String]?, readOnly: Bool, pending: String, answerError: String?, questionResult: String) {
+    init(features: [String]?, readOnly: Bool, pending: String, answerError: String?, questionResult: String, messageDelivered: Bool? = nil) {
         self.questionResult = questionResult
+        self.messageDelivered = messageDelivered
         self.features = features
         self.readOnly = readOnly
         self.pending = pending
@@ -282,6 +295,7 @@ private final class RequestSocket: HostServiceTransport, WebSocketSession {
                 reply = ["type": "error", "code": answerError, "message": "x"]
             } else {
                 reply = ["type": "permission.answer.result", "agent_request_id": message["agent_request_id"] as? String ?? ""]
+                if let messageDelivered { reply["message_delivered"] = messageDelivered }
             }
         case "question.answer":
             if let answerError {
