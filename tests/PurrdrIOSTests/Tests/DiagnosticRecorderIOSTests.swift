@@ -65,6 +65,9 @@ struct DiagnosticRecorderIOSTests {
             scroll.contentOffset.y = max(0, scroll.contentOffset.y - 40)
             await Self.layoutTests.push(ConversationLayoutTests.textLine(900 + step, "新訊息 \(step)"), to: &mounted)
             try await Task.sleep(for: .milliseconds(40))
+            // 活動(contentSize 變動,KVO 同步通知)與卡住主執行緒放在同一個 run loop 回合:記錄器在「沒卡的畫面」就清掉活動,
+            // 中間讓出主執行緒的話,畫面更新(CADisplayLink)可能先來把活動清掉,卡幀就因「閒置且沒有同時活動」而不記(競態)。
+            scroll.contentSize.height += 8
             Self.blockMainThread(milliseconds: 90)
             try await Task.sleep(for: .milliseconds(40))
         }
