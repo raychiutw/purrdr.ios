@@ -39,6 +39,13 @@ public struct TerminalSessionView: View {
     let model: any TerminalSessionModel
     /// 登入 Shell 的主機挑選鈕(#245);Pane 終端機沒有。
     let hostPicker: HostPickerModel?
+    /// 這個 Pane 的 Agent 對話(從聊天進來時有;#920):頂列副標題顯示它的狀態,標題選單可停止與使用建議。
+    let agent: ConversationModel?
+    /// 使用建議後切回聊天。
+    let onUseSuggestion: (() -> Void)?
+    @State private var now = Date()
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var screen = TerminalScreenHandle()
     @State private var isOnScreen = false
     @State private var clipboardRequests = ClipboardWriteRequests()
@@ -46,15 +53,27 @@ public struct TerminalSessionView: View {
     @Environment(\.hostTheme) private var hostTheme
     @Environment(\.paneWindowTitle) private var paneWindowTitle
 
-    public init(model: any TerminalSessionModel, hostPicker: HostPickerModel? = nil) {
+    public init(
+        model: any TerminalSessionModel, hostPicker: HostPickerModel? = nil,
+        agent: ConversationModel? = nil, onUseSuggestion: (() -> Void)? = nil
+    ) {
         self.model = model
         self.hostPicker = hostPicker
+        self.agent = agent
+        self.onUseSuggestion = onUseSuggestion
+    }
+
+    /// 頂列副標題:連上後有 Agent 就是它的狀態(「Working · 1m 43s」),否則是連線狀態(登入 Shell 一律這個)。
+    private var subtitle: String {
+        guard let agent, model.status == .connected else { return model.statusText }
+        let seconds = agent.workingSince.map { Int(now.timeIntervalSince($0)) }
+        return TerminalAgentSubtitle.text(status: agent.header.status, workingSeconds: seconds)
     }
 
     public var body: some View {
         terminalContent
             .modifier(ClipboardRequestAlert(requests: clipboardRequests))
-            .modifier(TerminalLifecycle(model: model, screen: screen, isOnScreen: $isOnScreen))
+            .modifier(TerminalLifecycle(model: model, isOnScreen: $isOnScreen))
     }
 
     /// 終端機畫面與導覽列(拆出 body,避免型別推斷逾時)。
@@ -84,8 +103,32 @@ public struct TerminalSessionView: View {
         .environment(\.colorScheme, .dark)
         // 系統標題＋副標題(#621,同聊天頂列):名稱是標題、連線狀態只用文字當副標題,不自畫兩行標題與狀態點。
         .navigationTitle(paneWindowTitle ?? model.title)
-        .navigationSubtitle(model.statusText)
+        .navigationSubtitle(subtitle)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarTitleMenu {
+            if let agent {
+                if agent.canStop {
+                    Button("Stop", systemImage: "stop.circle") { Task { await agent.stop() } }
+                        .accessibilityIdentifier("terminal.agent.stop")
+                }
+                if let suggestion = agent.suggestion {
+                    Button { _ = agent.acceptSuggestion(); onUseSuggestion?() } label: {
+                        Label(suggestion, systemImage: "text.badge.plus")
+                    }
+                    .accessibilityIdentifier("terminal.agent.suggestion")
+                }
+            }
+        }
+        // 往上捲時用系統的方式隱藏導覽列,點一下或捲回最底恢復;減少動態效果時直接切換(#920)。
+        .toolbarVisibility(model.hidesNavigationBar ? .hidden : .automatic, for: .navigationBar)
+        .animation(reduceMotion ? nil : .default, value: model.hidesNavigationBar)
+        .task(id: agent?.workingSince) {
+            guard agent?.workingSince != nil else { return }
+            while !Task.isCancelled {
+                if scenePhase == .active { now = Date() }
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if let hostPicker { HostMenuButton(model: hostPicker, identifier: "loginShell.host") }
@@ -98,10 +141,10 @@ public struct TerminalSessionView: View {
 }
 
 /// 只在畫面顯示時持有 Pane 的尺寸(#357):離開畫面、進背景或鎖定立刻放開控制(電腦上的 Pane 還原成原尺寸),
-/// 回到畫面再以手機的格數重新接上;接上後終端機取得焦點。
+/// 回到畫面再以手機的格數重新接上。接上後不自動取得焦點(#918):進來多半只是要看,
+/// 點終端機(SwiftTerm 的點擊交給輸入元件)或鍵盤鈕才升起鍵盤。
 private struct TerminalLifecycle: ViewModifier {
     let model: any TerminalSessionModel
-    let screen: TerminalScreenHandle
     @Binding var isOnScreen: Bool
     @Environment(\.scenePhase) private var scenePhase
 
@@ -121,10 +164,6 @@ private struct TerminalLifecycle: ViewModifier {
             .onDisappear {
                 isOnScreen = false
                 BackgroundRelease.hangUp(model)
-            }
-            .onChange(of: model.status) { _, status in
-                // 接上後終端機取得焦點，鍵盤輸入直接送往遠端。
-                if status == .connected { screen.focus() }
             }
     }
 }
@@ -490,11 +529,6 @@ final class TerminalScreenHandle {
     fileprivate weak var screen: TerminalScreenContainer?
     private(set) var isKeyboardVisible = false
 
-    func focus() {
-        guard let input = screen?.textInput, !input.isFirstResponder else { return }
-        _ = input.becomeFirstResponder()
-    }
-
     func toggleKeyboard() {
         guard let input = screen?.textInput else { return }
         if input.isFirstResponder {
@@ -658,6 +692,11 @@ struct TerminalScreen: UIViewRepresentable {
             tap.cancelsTouchesInView = true
             view.addGestureRecognizer(tap)
             tapToStopRecognizer = tap
+            // 導覽列被捲動隱藏時,點一下恢復(#920);不吃掉點擊,照常交給輸入元件。
+            let reveal = UITapGestureRecognizer(target: self, action: #selector(tapToReveal(_:)))
+            reveal.delegate = self
+            reveal.cancelsTouchesInView = false
+            view.addGestureRecognizer(reveal)
             // 捏合(兩指)與滑動(一指)預設就不會同時辨識。不能用 `require(toFail: pinch)`:
             // 一指時捏合要等手指離開才失敗，滑動被壓到放開才開始，一列都沒送出(#94)。
         }
@@ -688,6 +727,14 @@ struct TerminalScreen: UIViewRepresentable {
             default:
                 stopMomentum()
             }
+        }
+
+        @objc func tapToReveal(_ gesture: UITapGestureRecognizer) {
+            model.revealNavigationBar()
+        }
+
+        func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            gesture is UITapGestureRecognizer && gesture !== tapToStopRecognizer
         }
 
         /// 慣性中點一下只停止:不轉成點擊、不叫出鍵盤。

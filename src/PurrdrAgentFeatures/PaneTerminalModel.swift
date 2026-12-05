@@ -32,7 +32,14 @@ public final class PaneTerminalModel: TerminalSessionModel {
     /// 一次性的提示(例如貼上太大)。
     public var notice: DisplayedError?
     /// 按鍵、貼上的次數:畫面看到它變了就停掉放手後的慣性捲動,打字回到最新後不再被慣性捲回去。
-    public private(set) var inputSerial = 0
+    public private(set) var inputSerial = 0 {
+        didSet { chrome.returnedToBottom() }
+    }
+    /// 導覽列隱藏狀態(#920):往上捲隱藏,點一下、捲回最底或打字恢復。
+    private var chrome = TerminalChromeState()
+    public var hidesNavigationBar: Bool { chrome.hidesNavigationBar }
+    public func noteScrolled(_ direction: TerminalInput.ScrollDirection, rows: Int) { chrome.scrolled(direction, rows: rows) }
+    public func revealNavigationBar() { chrome.tapped() }
     public let paneID: String
     public let title: String
 
@@ -70,9 +77,9 @@ public final class PaneTerminalModel: TerminalSessionModel {
         client: PaneTerminalClient, paneID: String, title: String, resizeDebounce: Duration = .milliseconds(250),
         sleep: @escaping Sleep = Sleeping.task, now: @escaping () -> ContinuousClock.Instant = { ContinuousClock.now },
         fontSizeStore: any TerminalFontSizeStore = InMemoryTerminalFontSizeStore(),
-        calloutFontSize: @escaping () -> Double = { TerminalFontSize.default }
+        systemFontSize: @escaping () -> Double = { TerminalFontSize.default }
     ) {
-        fontSizing = TerminalFontSizing(store: fontSizeStore, calloutFontSize: calloutFontSize)
+        fontSizing = TerminalFontSizing(store: fontSizeStore, systemFontSize: systemFontSize)
         self.client = client
         self.paneID = paneID
         self.title = title
@@ -349,6 +356,7 @@ public final class PaneTerminalModel: TerminalSessionModel {
     /// 單指滑過 `rows` 列:排進捲動佇列(合併、限速、過期丟棄)，每列仍送一則 `lines: 1`(vim、less 一則只算一格)。
     public func scroll(_ direction: TerminalInput.ScrollDirection, rows: Int, column: Int, row: Int) {
         guard isInteractive, rows > 0 else { return }
+        chrome.scrolled(direction, rows: rows)
         pendingScrolls.removeAll { $0.direction != direction }
         let enqueuedAt = now()
         let entry = PendingScroll(direction: direction, column: max(0, column), row: max(0, row), enqueuedAt: enqueuedAt)
