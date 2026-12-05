@@ -154,7 +154,8 @@ extension HTTPSHostConnection {
         let reply = try await perform(.agentStart, deadline: HerdrClient.startDeadline(timeout: request.timeout)) {
             .agentStart(.init(
                 requestId: $0, paneId: request.paneID, name: request.name, kind: request.kind, permissionMode: fields.mode,
-                args: fields.args.isEmpty ? nil : fields.args, resumeSession: request.resumeSession, timeoutMs: timeoutMs))
+                args: fields.args.isEmpty ? nil : fields.args, resumeSession: request.resumeSession, timeoutMs: timeoutMs,
+                idempotencyKey: request.idempotencyKey))
         }
         guard case .agentStartResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
         return !result.launchPending
@@ -176,8 +177,12 @@ extension HTTPSHostConnection {
     public func sendPrompt(target: String, text: String, wait: Duration?, expecting: SendExpectation) async throws -> PromptReply {
         let expectedSession = await checkedExpectation(expecting).session
         let promptWait = wait.map { HostServiceProtocol.PromptWait(until: [.working, .blocked], timeoutMs: Self.milliseconds($0)) }
-        let reply = try await perform(.agentPrompt, deadline: HerdrClient.promptDeadline(wait: wait)) {
-            .agentPrompt(.init(requestId: $0, paneId: target, text: text, wait: promptWait, expectedSession: expectedSession))
+        // 送出識別碼(#892):主機先回 `request.accepted`(已送達)再回結果;重送同一個識別碼不會再交給 Agent。
+        let submission = expecting.submission
+        let reply = try await perform(.agentPrompt, deadline: HerdrClient.promptDeadline(wait: wait), onAccepted: submission?.onAccepted) {
+            .agentPrompt(.init(
+                requestId: $0, paneId: target, text: text, wait: promptWait, expectedSession: expectedSession,
+                idempotencyKey: submission?.idempotencyKey))
         }
         guard case .agentPromptResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
         return PromptReply(
@@ -186,7 +191,7 @@ extension HTTPSHostConnection {
 
     /// 送出一個 herdr method 對應的主機服務訊息:先檢查版本門檻(送出前),再在期限內握手並送出。
     private func perform(
-        _ method: HerdrMethod, deadline: Duration = HostCommandDeadline.standard,
+        _ method: HerdrMethod, deadline: Duration = HostCommandDeadline.standard, onAccepted: (@Sendable () -> Void)? = nil,
         _ make: @escaping @Sendable (String) -> HostServiceProtocol.ClientMessage
     ) async throws -> HostServiceProtocol.ServerMessage {
         if let feature = method.requiredFeature { try await requireHostService(feature) }
@@ -195,7 +200,7 @@ extension HTTPSHostConnection {
         return try await OperationTimer.measure("https.request \(method.rawValue)", sink: sink) {
             try await withDeadline(deadline) {
                 _ = try await self.hostServiceInfo()
-                return try await self.send(on: self.liveSession(), make, herdrMethod: method.rawValue)
+                return try await self.send(on: self.liveSession(), make, herdrMethod: method.rawValue, onAccepted: onAccepted)
             }
         }
     }

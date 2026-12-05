@@ -28,6 +28,8 @@ public enum UnconfirmedReason: Sendable, Equatable {
     case mayBeInTerminal
     /// 已送進 Codex,但只能靠對話紀錄確認(R-P09)。
     case codexNoReceipt
+    /// 主機服務在這則做完前重啟了(`request_interrupted`,#892):結果不明,先看聊天;再送要用新的送出識別碼。
+    case hostRestarted
 }
 
 /// 中斷的結果(F6.7)。
@@ -59,29 +61,33 @@ public enum ForceQuitOutcome: Sendable, Equatable {
 /// 送出 prompt、補 Enter 與中斷的規則(行為規格 F6.5、F6.7、§3.6、§7.3)。
 ///
 /// - prompt 路徑:`agent.prompt` 帶 `wait: {until: [working, blocked], timeout_ms: 8000}`,我方期限 8+20 秒。
-/// - **連線層失敗永不重送**:主機可能已經執行，只是回應遺失。
+/// - **連線層失敗不盲目重送**:主機可能已經執行，只是回應遺失。只有帶送出識別碼、且主機認得識別碼時(#892),
+///   才以同一個識別碼依 `PromptResendSchedule` 指數退避自動重送——主機認得識別碼就回第一次的結果,Agent 只收到一次。
 /// - fallback Enter 只在「主機只回報寫進終端機」、agent 原本不在工作、3.5 秒內沒有變化、
 ///   且**新鮮讀到** `idle`/`done` 時送一個;永不對 `blocked` 補 Enter(R-P03)。
 /// - Slash 指令與 Claude 的 `!` 指令不等待、不補 Enter(R-P15、F6.4)。
 public struct PromptDelivery: Sendable {
     private let client: HerdrClient
     private let sleep: Sleep
+    private let resendSchedule: PromptResendSchedule
 
-    public init(client: HerdrClient, sleep: @escaping Sleep = Sleeping.task) {
+    public init(client: HerdrClient, sleep: @escaping Sleep = Sleeping.task, resendSchedule: PromptResendSchedule = .standard) {
         self.client = client
         self.sleep = sleep
+        self.resendSchedule = resendSchedule
     }
 
     /// 送出 `text` 給 `agent`(呼叫端已用新鮮的 snapshot 確認過目標)。
     /// `expectedSession` 是 app 看到的 session,交給主機在送出前比對(HTTPS 主機;SSH 主機由呼叫端的新鮮 snapshot 確認)。
-    public func send(_ text: String, to agent: Agent, expectedSession: String? = nil) async -> PromptOutcome {
-        let expectation = SendExpectation(session: expectedSession)
+    /// `submission` 帶送出識別碼(#892):主機收下時通知、斷線後以同一個識別碼自動重送。
+    public func send(_ text: String, to agent: Agent, expectedSession: String? = nil, submission: PromptSubmission? = nil) async -> PromptOutcome {
+        let expectation = SendExpectation(session: expectedSession, submission: submission)
         if Self.isSlashCommand(text, kind: agent.kind) || Self.isShellCommand(text, kind: agent.kind) {
             return await sendSlashCommand(text, to: agent, expecting: expectation)
         }
         let reply: PromptReply
         do {
-            reply = try await client.prompt(target: agent.paneID, text: text, wait: .seconds(8), expecting: expectation)
+            reply = try await prompt(target: agent.paneID, text: text, wait: .seconds(8), expecting: expectation)
         } catch HostServiceError.readOnlyDevice {
             return .readOnlyDevice
         } catch HostServiceError.paneChanged {
@@ -105,7 +111,7 @@ public struct PromptDelivery: Sendable {
     /// 等待只會逾時(#43);確認靠對話紀錄出現 shell 區塊。
     private func sendSlashCommand(_ text: String, to agent: Agent, expecting expectation: SendExpectation) async -> PromptOutcome {
         do {
-            _ = try await client.prompt(target: agent.paneID, text: text, wait: nil, expecting: expectation)
+            _ = try await prompt(target: agent.paneID, text: text, wait: nil, expecting: expectation)
             return .submittedCommand
         } catch HostServiceError.readOnlyDevice {
             return .readOnlyDevice
@@ -119,8 +125,45 @@ public struct PromptDelivery: Sendable {
         }
     }
 
+    /// 送出 `agent.prompt`;帶送出識別碼且主機認得時,連線層失敗以同一個識別碼依退避排程重送,次數用完丟最後的錯誤。
+    private func prompt(target: String, text: String, wait: Duration?, expecting: SendExpectation) async throws -> PromptReply {
+        var attempt = 1
+        var resends: Bool?
+        while true {
+            do {
+                return try await client.prompt(target: target, text: text, wait: wait, expecting: expecting)
+            } catch {
+                guard expecting.submission != nil, Self.isResendable(error),
+                      let delay = resendSchedule.delay(beforeAttempt: attempt + 1) else { throw error }
+                if resends == nil { resends = await client.supportsIdempotentSend() }
+                guard resends == true else { throw error }
+                try await sleep(delay)
+                attempt += 1
+            }
+        }
+    }
+
+    /// 可以用同一個識別碼重送的失敗:連線層(斷線、連不上、期限到),不知道主機做了沒有。
+    /// herdr 拒絕、唯讀、對話已變更、權杖被拒、需要更新等是確定的結果,不重送;取消也不重送。
+    static func isResendable(_ error: any Error) -> Bool {
+        switch error {
+        case is CancellationError:
+            return false
+        case let error as HerdrError:
+            if case .herdr = error { return false }
+            return true
+        case let error as HostServiceError:
+            return [.connectionLost, .unreachable, .hostServiceNotRunning, .hostNotFound, .notOnTailnet].contains(error)
+        default:
+            return true
+        }
+    }
+
     private func outcome(of error: HerdrError, agent: Agent) -> PromptOutcome {
         switch error {
+        case .herdr(code: HerdrError.requestInterruptedCode, _):
+            // 主機服務重啟前沒做完:結果不明,不自動重送(#892)。
+            return .unconfirmed(.hostRestarted)
         case .herdr(code: "agent_blocked", _), .herdr(code: "agent_input_pending", _):
             return .needsAnswer
         case .herdr(code: "timeout", _), .herdr(code: "agent_prompt_stalled", _):

@@ -117,6 +117,10 @@ public actor HTTPSHostConnection: HostConnection {
         HostServiceRequirement.isSatisfied(by: (try? await hostServiceVersion()) ?? nil)
     }
 
+    /// 送出識別碼(purrdr.host#133)在最低需求的主機服務(0.19.0)就有;更舊的主機服務本來就不能用(會請使用者更新)。
+    /// 不必先連上才知道:斷線時正是要靠它重送。
+    public func supportsIdempotentSend() async -> Bool { true }
+
     /// 主機服務版本不足時丟 `HostServiceError.hostServiceUpdateRequired`;門檻見 `HostServiceRequirement`。
     /// 一律在送出前、`withDeadline` 外呼叫(撥號與握手各有自己的期限)。
     public func requireHostService(_ feature: HostServiceFeature) async throws {
@@ -298,11 +302,12 @@ public actor HTTPSHostConnection: HostConnection {
     /// 在這條連線送出請求(呼叫端先在連線上準備好，例如開好串流)。
     /// - Parameter herdrMethod: 換成這個訊息的 herdr method(錯誤依 method 解讀，見 `error(for:herdrMethod:)`)。
     func send(
-        on session: HostServiceSession, _ make: @Sendable (String) -> HostServiceProtocol.ClientMessage, herdrMethod: String? = nil
+        on session: HostServiceSession, _ make: @Sendable (String) -> HostServiceProtocol.ClientMessage, herdrMethod: String? = nil,
+        onAccepted: (@Sendable () -> Void)? = nil
     ) async throws -> HostServiceProtocol.ServerMessage {
         let reply: HostServiceProtocol.ServerMessage
         do {
-            reply = try await session.request(make)
+            reply = try await session.request(make, onAccepted: onAccepted)
         } catch {
             noteEnding(error, of: session)
             throw error
@@ -459,8 +464,11 @@ public actor HTTPSHostConnection: HostConnection {
             .directoryNotFound, .directoryNotAllowed, .directoryUnreadable: HostServiceError.unexpectedResponse
         // 0.18 新增、這個版本還沒對應操作的碼:當成讀不懂的回應。
         case .claudeCliNotFound, .claudeNotSignedIn, .claudeUsageFailed, .antigravityNotFound, .antigravitySettingsNotJson, .antigravityUnsupported,
-            .requestInterrupted, .agentRequestUnknown, .agentRequestTerminalOnly:
+            .agentRequestUnknown, .agentRequestTerminalOnly:
             HostServiceError.unexpectedResponse
+        // 帶送出識別碼的請求在主機服務重啟前沒做完(#892):以 herdr 錯誤的形式交給送出規則(`PromptDelivery` 換成「主機重啟」),
+        // 其他操作照 herdr 拒絕顯示原文。
+        case .requestInterrupted: HerdrError.herdr(code: HerdrError.requestInterruptedCode, message: message.message)
         // Codex 啟動器(#796):~/.local/bin/codex 是使用者自己的檔案、Windows 不支援。
         case .codexLauncherExists: CodexLauncherError.codexAlreadyThere
         case .codexLauncherUnsupported: CodexLauncherError.unsupported
