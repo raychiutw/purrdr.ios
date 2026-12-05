@@ -326,7 +326,7 @@ final class SSHHostAdapter: HostAdapter {
                 endQuickDisconnectDetection: { await channel.endQuickDisconnectDetection() },
                 disconnect: { await channel.disconnect() },
                 allowTailscaleCheckRetry: { await channel.allowTailscaleCheckRetry() }))
-        return ChannelCapabilities.make(
+        var capabilities = ChannelCapabilities.make(
             channel: channel, connection: connection, hostName: configuration.name,
             consent: environment.consent,
             hostService: HostServiceBackedCapabilities(
@@ -335,6 +335,9 @@ final class SSHHostAdapter: HostAdapter {
                 git: (service as? any GitChangesReading) ?? UnsupportedGitChanges(),
                 theme: (service as? any HostThemeProviding) ?? https.map { HostServiceTheme(connection: $0) } ?? UnavailableHostTheme()),
             hostServiceConnection: https, serviceDerived: ServiceDerivedCapabilities(connection: service, hostName: configuration.name))
+        // 做完再送:SSH 主機經橋接用的就是主機服務連線,與 HTTPS 主機功能一致(ADR-0018、B3)。
+        capabilities.sendWhenDone = (service as? any SendWhenDoneHosting).map { .available($0) } ?? .unavailable(.connectionLacksSupport)
+        return capabilities
     }
 
     /// 主機頁「主機服務」區用的連線:同一條經 SSH 橋接的主機服務連線(沒裝、太舊、被撤銷時讀狀態會丟錯,畫面據此提供安裝入口)。

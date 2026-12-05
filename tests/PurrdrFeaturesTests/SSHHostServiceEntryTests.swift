@@ -16,6 +16,17 @@ private struct ManagedBridge: ForwardingHostConnection, HostServiceManaging {
     func reconnectForHostServiceVersion() async throws -> String? { nil }
 }
 
+/// 做完再送的替身:能力存在就好,內容用不到。
+private struct SendWhenDoneBridge: ForwardingHostConnection, SendWhenDoneHosting {
+    let base: any HostConnection
+    func sendWhenDoneAvailability() async -> SendWhenDoneAvailability { .available }
+    func sendWhenDoneQueues() async throws -> [SendWhenDoneQueue] { [] }
+    func sendWhenDoneAdd(paneID: String, text: String, expectedSession: String) async throws -> String { "1" }
+    func sendWhenDoneRemove(paneID: String, itemID: String) async throws {}
+    func sendWhenDoneReorder(paneID: String, itemIDs: [String]) async throws {}
+    func sendWhenDoneChanges() async throws -> AsyncThrowingStream<SendWhenDoneChange, any Error> { AsyncThrowingStream { $0.finish() } }
+}
+
 /// 已存的 SSH 主機(舊版 app 升級上來的主機):主機頁「主機服務」區要有安裝或更新入口(#778、#779、A1)。
 @MainActor
 @Suite("SSH 主機:主機服務安裝入口")
@@ -133,5 +144,15 @@ struct SSHHostServiceEntryTests {
         #expect(HostServiceUpdateConfirmation.message(workingAgents: 2).contains("2"))
         #expect(HostServiceUpdateConfirmation.message(workingAgents: 2).contains("interrupt"))
         #expect(!HostServiceUpdateConfirmation.message(workingAgents: 0).contains("interrupt"))
+    }
+
+    @Test("SSH 主機經橋接也有做完再送(與 HTTPS 一致)")
+    func sshHostOffersSendWhenDone() {
+        let store = MemoryHostStore()
+        store.hosts = [Self.studio]
+        let bridges = BridgesByAddress(["studio-mac": SendWhenDoneBridge(base: FakeHostConnection())])
+        let model = HostsModel(store: store, demoChannel: FakeHost(), hostService: bridges.access(), makeChannel: ChannelFactory(FakeHost()).make)
+        model.load()
+        #expect(model.member(for: .host(Self.studio.id)).sendWhenDoneHost != nil)
     }
 }
