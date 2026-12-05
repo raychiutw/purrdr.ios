@@ -34,14 +34,28 @@ final class PaneTerminalUITests: XCTestCase {
             XCTAssertTrue(app.terminalHeader.contains("Tidy up the CSV export"), "標題不對:\(app.terminalHeader)")
         }
 
+        // 進來多半只是要看(#918):連上後不自動取得焦點、不升起鍵盤,點終端機才升起。
+        step("進入終端機鍵盤未升起") {
+            let input = app.descendants(matching: .any)["terminal.input"].firstMatch
+            XCTAssertTrue(input.waitUntilExists(timeout: 5), "沒有終端機輸入元件")
+            XCTAssertEqual(input.value(forKey: "hasKeyboardFocus") as? Bool, false, "進入時輸入元件不該是焦點")
+            XCTAssertFalse(app.keyboards.firstMatch.exists, "進入時不該升起鍵盤")
+            XCTAssertEqual(app.buttons["terminal.key.keyboard"].firstMatch.label, "Show Keyboard")
+        }
+
         // Demo 的 Pane 依 terminal.scroll 捲主機端 scrollback;打字後回到最新(#88 故事 17、19)。
-        step("手指往下滑回看先前的輸出，打字後回到最新") {
+        step("手指往下滑回看先前的輸出，點終端機升起鍵盤、打字後回到最新") {
             screen.expectValue(containing: "Wrote export/ledger-2026-11.csv")
             XCTAssertFalse((screen.value as? String)?.contains("python export.py") == true, "一開始就看得到最上面，測不出捲動")
             for _ in 0..<8 where (screen.value as? String)?.contains("python export.py") != true {
                 screen.swipeDown()
             }
             screen.expectValue(containing: "python export.py")
+            // 慣性捲動中點一下只停止(不升起鍵盤):剛滑完可能還在滑,那時再點一次。
+            screen.tap()
+            if !app.waitForKeyboard(timeout: 3) { screen.tap() }
+            XCTAssertTrue(app.waitForKeyboard(timeout: 5), "點終端機後沒有升起鍵盤")
+            XCTAssertEqual(app.buttons["terminal.key.keyboard"].firstMatch.label, "Hide Keyboard")
             app.typeEnglish("l")
             screen.expectValue(containing: "demo@purrdr ledger % l")
         }
