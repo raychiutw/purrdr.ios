@@ -15,6 +15,8 @@ actor HostServiceSession {
     private var pending: [String: CheckedContinuation<HostServiceProtocol.ServerMessage, any Error>] = [:]
     /// 等待回應的開串流請求被放棄時要送的關閉訊息(請求識別碼 → 訊息):請求可能已到主機、主機已開了串流。
     private var closingOnAbandon: [String: String] = [:]
+    /// 等待回應中、帶送出識別碼的請求收到 `request.accepted`(主機已收下,#892)時要通知誰(請求識別碼 → 通知)。
+    private var acceptanceObservers: [String: @Sendable () -> Void] = [:]
     private var closeWaiters: [UUID: CheckedContinuation<any Error, Never>] = [:]
     /// 開著的串流(串流識別碼 → 收訊息的方式)。
     private var streams: [String: OpenStream] = [:]
@@ -106,8 +108,11 @@ actor HostServiceSession {
     }
 
     /// 送出一個請求(`make` 拿到請求識別碼),等同一個識別碼的回應。外層取消時丟 `CancellationError`。
-    func request(_ make: @Sendable (String) -> HostServiceProtocol.ClientMessage) async throws -> HostServiceProtocol.ServerMessage {
-        try await request(make, stream: nil, closing: nil).reply
+    /// 帶送出識別碼的請求(`agent.prompt`、`agent.start`,#892)主機先回 `request.accepted`:那不是結果,只通知 `onAccepted`,繼續等結果。
+    func request(
+        _ make: @Sendable (String) -> HostServiceProtocol.ClientMessage, onAccepted: (@Sendable () -> Void)? = nil
+    ) async throws -> HostServiceProtocol.ServerMessage {
+        try await request(make, stream: nil, closing: nil, onAccepted: onAccepted).reply
     }
 
     /// 送出開啟串流的請求，串流識別碼是這個請求識別碼(Pane 終端機)。回應之後帶這個串流識別碼的訊息依序交給
@@ -163,7 +168,8 @@ actor HostServiceSession {
     private func request(
         _ make: @Sendable (String) -> HostServiceProtocol.ClientMessage,
         stream: Messages.Continuation?,
-        closing close: (@Sendable (String) -> HostServiceProtocol.ClientMessage)?
+        closing close: (@Sendable (String) -> HostServiceProtocol.ClientMessage)?,
+        onAccepted: (@Sendable () -> Void)? = nil
     ) async throws -> (requestID: String, reply: HostServiceProtocol.ServerMessage) {
         if let ending {
             stream?.finish(throwing: ending)
@@ -179,6 +185,7 @@ actor HostServiceSession {
                 guard !Task.isCancelled else { return continuation.resume(throwing: CancellationError()) }
                 pending[requestID] = continuation
                 closingOnAbandon[requestID] = closing
+                acceptanceObservers[requestID] = onAccepted
                 outgoingQueue.yield(text)
             }
         } onCancel: {
@@ -315,6 +322,7 @@ actor HostServiceSession {
     /// 請求被取消：還沒有回應時，開串流的請求另送關閉訊息。
     private func abandon(_ requestID: String) {
         let closing = closingOnAbandon.removeValue(forKey: requestID)
+        acceptanceObservers[requestID] = nil
         closeStream(requestID)
         guard let continuation = pending.removeValue(forKey: requestID) else { return }
         continuation.resume(throwing: CancellationError())
@@ -376,12 +384,16 @@ actor HostServiceSession {
         switch message {
         case .queueChanged(let change):
             for continuation in queueObservers.values { continuation.yield(change) }
+        case .requestAccepted(let accepted):
+            // 主機已收下(#892):結果之後以同一個請求識別碼另外回,請求繼續等。
+            if pending[accepted.requestId] != nil { acceptanceObservers[accepted.requestId]?() }
         case .errorMessage(let error) where error.requestId == nil:
             // 權杖無效或已撤銷：主機服務接著會以 4401 關閉。
             if let rejection = HostServiceError(tokenRejection: error.code) { end(with: rejection, reason: .tokenRejected) }
         default:
             if let requestID = message.requestID {
                 closingOnAbandon[requestID] = nil
+                acceptanceObservers[requestID] = nil
                 pending.removeValue(forKey: requestID)?.resume(returning: message)
             }
         }
@@ -414,6 +426,7 @@ actor HostServiceSession {
         let requests = pending
         pending = [:]
         closingOnAbandon = [:]
+        acceptanceObservers = [:]
         for continuation in requests.values { continuation.resume(throwing: error) }
         let openStreams = streams
         streams = [:]
@@ -458,6 +471,9 @@ extension HostServiceProtocol.ServerMessage {
         case .paneTerminalClosed(let message): message.streamId
         case .agentRequestOpened(let message): message.streamId
         case .agentRequestClosed(let message): message.streamId
+        // 裝置核准的推送屬於 `device_approvals.subscribe` 的串流(0.58.0 協定;app 還沒訂閱,沒有對應串流就略過)。
+        case .deviceApprovalOpened(let message): message.streamId
+        case .deviceApprovalClosed(let message): message.streamId
         case .welcome, .agentsListResult, .paneSendKeysResult, .transcriptLocateResult, .transcriptWindowResult, .transcriptFollowResult,
             .transcriptWorkflowRunResult,
             .conversationOpenResult, .conversationOlderResult, .conversationCloseResult, .conversationPreviewsResult, .conversationSubagentResult, .conversationAwayResult,
@@ -507,6 +523,12 @@ extension HostServiceProtocol.ServerMessage {
              .themeReferenceStatusResult, .themeReferenceInstallResult, .themeReferenceRemoveResult,
              .codexLauncherStatusResult, .codexLauncherInstallResult, .codexLauncherRemoveResult, .authorizedKeyRestoreResult,
              .requestAccepted,
+             // 0.58.0 協定新增、app 還沒送出對應請求的回應(各自的票再接上)。
+             .conversationToolOutputResult, .paneTerminalReplayChunk, .paneTerminalReplayEnd,
+             .shellOpenResult, .shellAttachResult, .shellCloseResult, .shellListResult,
+             .deviceApprovalsSubscribeResult, .deviceApprovalAnswerResult,
+             // 登入 Shell 的推送以 `shell_id` 識別,不是串流:app 還沒開 shell,略過。
+             .shellOutput, .shellDetached, .shellClosed, .shellInputModes,
              // 不屬於任何串流的推送：`deliver` 交給 `queue.changed` 的觀察者(Send When Done,#305)。
              .queueChanged: nil
         }
@@ -622,9 +644,20 @@ extension HostServiceProtocol.ServerMessage {
         case .codexLauncherInstallResult(let message): message.requestId
         case .codexLauncherRemoveResult(let message): message.requestId
         case .authorizedKeyRestoreResult(let message): message.requestId
+        case .conversationToolOutputResult(let message): message.requestId
+        case .paneTerminalReplayChunk(let message): message.requestId
+        case .paneTerminalReplayEnd(let message): message.requestId
+        case .shellOpenResult(let message): message.requestId
+        case .shellAttachResult(let message): message.requestId
+        case .shellCloseResult(let message): message.requestId
+        case .shellListResult(let message): message.requestId
+        case .deviceApprovalsSubscribeResult(let message): message.requestId
+        case .deviceApprovalAnswerResult(let message): message.requestId
+        // 登入 Shell 的推送以 `shell_id` 識別,不對應請求(app 還沒開 shell)。
+        case .shellOutput, .shellDetached, .shellClosed, .shellInputModes: nil
         // `queue.changed` 是這條連線的廣播，不對應請求也不屬於串流;Agent 請求的推送屬於串流、沒有請求。
         case .transcriptUpdate, .conversationUpdate, .subscribedEvent, .eventsEnded, .paneTerminalFrame, .paneTerminalClosed, .queueChanged,
-             .agentRequestOpened, .agentRequestClosed: nil
+             .agentRequestOpened, .agentRequestClosed, .deviceApprovalOpened, .deviceApprovalClosed: nil
         }
     }
 }

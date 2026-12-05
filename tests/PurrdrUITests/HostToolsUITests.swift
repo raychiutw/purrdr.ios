@@ -40,7 +40,10 @@ final class HostToolsUITests: XCTestCase {
         XCTAssertTrue(app.waitForTerminalHeader(containing: "Connected", timeout: 10), "狀態不對:\(app.terminalHeader)")
         XCTAssertTrue(app.terminalHeader.contains("Studio Mac"), "標題不是主機名稱:\(app.terminalHeader)")
 
-        // 鍵盤輸入直接寫進 PTY(Demo 的 shell 會回顯);接上後終端機自動取得焦點。
+        // 進入時不升起鍵盤(#918),點終端機才取得焦點;鍵盤輸入直接寫進 PTY(Demo 的 shell 會回顯)。
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "進入登入 Shell 時不該升起鍵盤")
+        screen.tap()
+        XCTAssertTrue(app.waitForKeyboard(timeout: 5), "點終端機後沒有升起鍵盤")
         app.typeEnglish("ls")
         screen.expectValue(containing: "demo@purrdr ~ % ls")
         XCTAssertTrue(app.buttons["terminal.key.esc"].firstMatch.isHittable, "按鍵列沒有出現")

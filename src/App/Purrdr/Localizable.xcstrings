@@ -5276,6 +5276,17 @@
         }
       }
     },
+    "Delivered" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已送達"
+          }
+        }
+      }
+    },
     "Demo" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15138,6 +15149,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "主機拒絕了連線。請確認那台主機開著 Tailscale。"
+          }
+        }
+      }
+    },
+    "The host restarted before this message finished. Check the chat before sending again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這則訊息送完前,主機重新啟動了。再送一次前,請先看看聊天內容。"
           }
         }
       }

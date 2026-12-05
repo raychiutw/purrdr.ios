@@ -62,7 +62,7 @@ public struct TerminalSessionView: View {
     public var body: some View {
         terminalContent
             .modifier(ClipboardRequestAlert(requests: clipboardRequests))
-            .modifier(TerminalLifecycle(model: model, screen: screen, isOnScreen: $isOnScreen))
+            .modifier(TerminalLifecycle(model: model, isOnScreen: $isOnScreen))
     }
 
     /// 終端機畫面與導覽列(拆出 body,避免型別推斷逾時)。
@@ -107,10 +107,10 @@ public struct TerminalSessionView: View {
 }
 
 /// 只在畫面顯示時持有 Pane 的尺寸(#357):離開畫面、進背景或鎖定立刻放開控制(電腦上的 Pane 還原成原尺寸),
-/// 回到畫面再以手機的格數重新接上;接上後終端機取得焦點。
+/// 回到畫面再以手機的格數重新接上。接上後不自動取得焦點(#918):進來多半只是要看,
+/// 點終端機(SwiftTerm 的點擊交給輸入元件)或鍵盤鈕才升起鍵盤。
 private struct TerminalLifecycle: ViewModifier {
     let model: any TerminalSessionModel
-    let screen: TerminalScreenHandle
     @Binding var isOnScreen: Bool
     @Environment(\.scenePhase) private var scenePhase
 
@@ -130,10 +130,6 @@ private struct TerminalLifecycle: ViewModifier {
             .onDisappear {
                 isOnScreen = false
                 BackgroundRelease.hangUp(model)
-            }
-            .onChange(of: model.status) { _, status in
-                // 接上後終端機取得焦點，鍵盤輸入直接送往遠端。
-                if status == .connected { screen.focus() }
             }
     }
 }
@@ -498,11 +494,6 @@ struct TerminalKeyButtonStyle: ButtonStyle {
 final class TerminalScreenHandle {
     fileprivate weak var screen: TerminalScreenContainer?
     private(set) var isKeyboardVisible = false
-
-    func focus() {
-        guard let input = screen?.textInput, !input.isFirstResponder else { return }
-        _ = input.becomeFirstResponder()
-    }
 
     func toggleKeyboard() {
         guard let input = screen?.textInput else { return }

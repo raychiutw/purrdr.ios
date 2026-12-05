@@ -13,12 +13,13 @@ Codex 0.157.0 起,TUI 預設連到同一個使用者的**共用 app-server daemo
 
 - **不做主機啟動並擁有 Agent 的模式**(任何 Agent)。手機啟動 Agent 照舊用 herdr 開 Pane。
 - **Codex 的即時層 = 當 daemon 的另一個 client**:主機服務連到 TUI 所用的 daemon control socket,以 Pane 對應的 rollout 第一行 `session_meta` 的 id 當 thread id,先以 `thread/loaded/list` 確認 thread 已在 daemon 裡,才 `thread/resume`(`excludeTurns: true`)加入。
-  - 主機服務**絕不自己另開 `codex app-server`**,也**不讓 daemon 載入它沒在跑的 thread**(`thread/resume` 對沒載入的 thread 會從 rollout 載入,TUI 以 `--no-daemon` 跑時就成了兩個寫入者)。送給 daemon 的只有 `initialize`、`initialized`、`thread/loaded/list`、`thread/resume`。
+  - 主機服務**絕不自己另開 `codex app-server`**,也**不讓 daemon 載入它沒在跑的 thread**(`thread/resume` 對沒載入的 thread 會從 rollout 載入,TUI 以 `--no-daemon` 跑時就成了兩個寫入者)。送給 daemon 的只有 `initialize`、`initialized`、`thread/loaded/list`、`thread/resume`,以及(purrdr.host#211 起)手機核准／提問的回覆,與拒絕並說明時的 `turn/steer`。
   - Pane → thread:沿用既有辨識對話紀錄的方式(herdr 回報的 `agent_session` → rollout),再取 rollout 的 `session_meta` id。
 - **對話紀錄仍是正本**(purrdr.host#ADR-0024 不變):即時層只送「正在生成的回覆」草稿,寫完的訊息照舊從對話紀錄以 `conversation.update` 送。即時層斷線或 daemon 重啟時 app 丟掉草稿、以對話紀錄為準,主機服務定期重試;接上時已寫到一半的回覆不送(缺開頭),等它從對話紀錄出現。所以不重複也不遺漏,也不需要事件日誌或序號續傳。
 - **能力判斷,不是協定分支**:找不到 daemon、daemon 版本低於 0.157.0、thread 不在 daemon 裡(`--no-daemon` 或 TUI 已結束)時,該對話退回只讀對話紀錄,並回報原因讓 app 顯示提示(例如「更新 Codex 可取得即時回覆」)。協定以 `welcome.features` 的 `codex_live`、`conversation.open` 的 `live` 與 `conversation.live` 開關,0.56.x app 不受影響。
 - 草稿與對話訊息一樣先遮蔽機密才送;每則草稿帶到目前為止的全文,機密被 delta 切開也不漏片段。
 - 核准與 `requestUserInput` 的轉送、手機回答與「另一端先答就撤卡」由 purrdr.host#211 接在同一條即時層上;本 ADR 只定即時層本身。
+- **拒絕理由**(purrdr.host#211,使用者 2026-12-06 確認):以 `turn/steer` 送進同一輪,在對話裡**以使用者訊息出現**;理由可能送不到,`permission.answer.result.message_delivered` 為 false 表示拒絕已送出、理由沒送到。
 
 ## 與 ADR-0020、purrdr.host#ADR-0024 的關係
 
