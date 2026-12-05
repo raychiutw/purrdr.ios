@@ -611,7 +611,7 @@ final class HostStatusCache {
         guard let connection = hosts.hostStatusConnection(for: id), let host = hosts.hosts.first(where: { $0.id == id }) else { return nil }
         let name = host.name
         let models = HostStatusModels(
-            connection: connection, hostName: name,
+            connection: connection, hostName: name, appEnvironment: hosts.appEnvironment,
             possibleOrphan: { [weak hosts] in hosts?.possibleOrphanDevices.contains(id) ?? false },
             acknowledgeOrphan: { [weak hosts] in hosts?.acknowledgePossibleOrphan(on: id) })
         cache[id] = models

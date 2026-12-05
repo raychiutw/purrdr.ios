@@ -2492,6 +2492,17 @@
         }
       }
     },
+    "Beta" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beta"
+          }
+        }
+      }
+    },
     "Billed by Apple. If you cancel, you can use Purrdr Plus until the end of the current period." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7466,6 +7477,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "加入"
+          }
+        }
+      }
+    },
+    "Join Beta" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加入 Beta"
+          }
+        }
+      }
+    },
+    "Join Beta?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要加入 Beta 嗎?"
           }
         }
       }
@@ -13589,6 +13622,17 @@
         }
       }
     },
+    "Stable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "穩定版"
+          }
+        }
+      }
+    },
     "Start" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13948,6 +13992,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "支援"
+          }
+        }
+      }
+    },
+    "Switch Back to Stable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切回穩定版"
+          }
+        }
+      }
+    },
+    "Switch Back to Stable?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要切回穩定版嗎?"
           }
         }
       }
@@ -15131,6 +15197,17 @@
         }
       }
     },
+    "The host won’t go back to an older version right away. It switches when a new stable version comes out." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機不會馬上退回舊版,等穩定版出了新版本才會換過去。"
+          }
+        }
+      }
+    },
     "The key stays on this device and never leaves it. Add its public key to each host you sign in to." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15846,6 +15923,17 @@
         }
       }
     },
+    "This device is paired read-only, so it can’t change the update channel." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置是唯讀配對,不能更換更新頻道。"
+          }
+        }
+      }
+    },
     "This device is paired read-only, so it can’t queue messages." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16315,6 +16403,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機關閉了略過權限確認，所以沒有開始。請選別的權限模式;只有在主機上才能重新開啟。"
+          }
+        }
+      }
+    },
+    "This host will get new versions earlier, but they may be less stable." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機會更早拿到新版,但可能比較不穩定。"
           }
         }
       }
@@ -17647,6 +17746,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新"
+          }
+        }
+      }
+    },
+    "Update Channel" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新頻道"
           }
         }
       }

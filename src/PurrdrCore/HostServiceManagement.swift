@@ -8,6 +8,9 @@ public protocol HostServiceManaging: Sendable {
     func updateHostService() async throws -> HostServiceUpdateStart
     /// `host_service.set_auto_update`,回傳改完後的開關。
     func setHostServiceAutoUpdate(_ enabled: Bool) async throws -> Bool
+    /// `host_service.set_channel`(#883):切換更新頻道,回傳主機回報的頻道。只改設定:不下載、不重啟、不降版。
+    /// 主機沒宣告 `update_channel` 時丟 `hostServiceUpdateRequired(.updateChannel, …)`,唯讀裝置丟 `readOnlyDevice`。
+    func setHostServiceChannel(_ channel: HostUpdateChannel) async throws -> HostUpdateChannel
     /// 丟掉目前的連線、重新撥號握手，回傳 `welcome` 的主機服務版本(立即更新後確認結果用)。
     func reconnectForHostServiceVersion() async throws -> String?
     /// 握手 `welcome` 回報的能力(`features`);沒有主機服務握手的連線或沒回報時是 `nil`。
@@ -16,6 +19,17 @@ public protocol HostServiceManaging: Sendable {
 
 extension HostServiceManaging {
     public func hostServiceFeatures() async throws -> [String]? { nil }
+
+    /// 沒實作的連線(測試替身)視同主機沒有頻道功能。
+    public func setHostServiceChannel(_ channel: HostUpdateChannel) async throws -> HostUpdateChannel {
+        throw HostServiceError.hostServiceUpdateRequired(.updateChannel, installedVersion: nil)
+    }
+}
+
+/// 主機服務的更新頻道(#883):`stable` 只收正式版,`beta` 也收預發行版。
+public enum HostUpdateChannel: String, Sendable, Equatable, CaseIterable {
+    case stable
+    case beta
 }
 
 /// 主機服務的更新狀態(`host_service.status.result`)。
@@ -26,19 +40,22 @@ public struct HostServiceUpdateStatus: Sendable, Equatable {
     public var latestError: String?
     public var updateAvailable: Bool
     public var autoUpdate: Bool
+    /// 這台主機的更新頻道;舊版主機服務(沒有 `update_channel` 功能)或不認得的值是 `nil`。
+    public var channel: HostUpdateChannel?
     public var lastUpdate: HostServiceLastUpdate?
     /// 上次更新起不來、已換回舊版的版本。
     public var rolledBack: String?
 
     public init(
         installedVersion: String, latestVersion: String? = nil, latestError: String? = nil, updateAvailable: Bool, autoUpdate: Bool,
-        lastUpdate: HostServiceLastUpdate? = nil, rolledBack: String? = nil
+        channel: HostUpdateChannel? = nil, lastUpdate: HostServiceLastUpdate? = nil, rolledBack: String? = nil
     ) {
         self.installedVersion = installedVersion
         self.latestVersion = latestVersion
         self.latestError = latestError
         self.updateAvailable = updateAvailable
         self.autoUpdate = autoUpdate
+        self.channel = channel
         self.lastUpdate = lastUpdate
         self.rolledBack = rolledBack
     }

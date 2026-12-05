@@ -36,25 +36,29 @@ public struct HostServiceUpdates {
     }
 
     let releases: any HostServiceReleaseSource
+    /// 這個 app 是 beta 還是正式版(#883):只有 beta 版 app 在主機頁提供「加入 beta」。
+    public let appEnvironment: AppEnvironment
     let store: any HostServiceUpdateStore
     /// 舊主機各問一次的紀錄(#779)。
     let upgradePrompts: HostServiceUpgradePrompts
 
     /// - Parameter releases: 最新版本的來源;預設不連網路、永遠取不到(不提示更新)。
     public init(
-        releases: any HostServiceReleaseSource = FixedHostServiceReleases(nil), store: any HostServiceUpdateStore,
+        releases: any HostServiceReleaseSource = FixedHostServiceReleases(nil), appEnvironment: AppEnvironment = .production,
+        store: any HostServiceUpdateStore,
         upgradePrompts: HostServiceUpgradePrompts = HostServiceUpgradePrompts(store: InMemoryHostServiceUpgradePromptStore())
     ) {
         self.releases = releases
+        self.appEnvironment = appEnvironment
         self.store = store
         self.upgradePrompts = upgradePrompts
     }
 
     /// 回報 `installed` 的主機要提示更新到的版本;不用提示(已是最新、比最新版還新、版本看不懂、取不到最新版)時 `nil`。
-    nonisolated static func offeredVersion(installed: String, latest: String?) -> String? {
+    nonisolated package static func offeredVersion(installed: String, latest: String?) -> String? {
         guard let latest, let installedVersion = HostServiceVersion(installed), let latestVersion = HostServiceVersion(latest)
         else { return nil }
-        return installedVersion < latestVersion ? latest : nil
+        return installedVersion.precedes(latestVersion) ? latest : nil
     }
 }
 
