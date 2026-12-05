@@ -93,7 +93,8 @@ private struct QuestionResolutionView: View {
         case .answeredOnTerminal, .answeredElsewhere: String(localized: "Already answered on the host.")
         case .timedOut: String(localized: "Timed out. Answer in the terminal instead.")
         case .gone: String(localized: "The agent isn’t waiting for this anymore.")
-        case .unconfirmed: String(localized: "Couldn’t confirm the answer. Check the terminal.")
+        // `.deniedReasonNotDelivered` 是權限專屬結果、提問卡不會出現;萬一出現也不說「答案已採用」。
+        case .unconfirmed, .deniedReasonNotDelivered: String(localized: "Couldn’t confirm the answer. Check the terminal.")
         }
     }
 }

@@ -61,9 +61,12 @@ struct AgentRequestsModelTests {
             return stream
         }
 
-        func answerPermission(agentRequestID: String, choice: PermissionChoice) async throws {
+        let reasonDelivered = Mutex<Bool?>(nil)
+
+        func answerPermission(agentRequestID: String, choice: PermissionChoice) async throws -> PermissionAnswerReceipt {
             answers.withLock { $0.append((agentRequestID, choice)) }
             if let error = answerError.withLock({ $0 }) { throw error }
+            return PermissionAnswerReceipt(reasonDelivered: reasonDelivered.withLock { $0 })
         }
 
         func answerQuestion(
@@ -605,5 +608,81 @@ struct AgentRequestsModelTests {
         #expect(!withoutModel.supportsQuestions)
         withObserving.cancel()
         withoutObserving.cancel()
+    }
+
+    // MARK: 拒絕並說明(#900)
+
+    private static func answerDeny(_ text: String, features: [String] = ["agent_requests", "deny_reason"], readOnly: Bool = false, delivered: Bool? = nil)
+        async -> (outcome: AgentRequestsModel.AnswerOutcome, sent: [PermissionChoice], supports: Bool, resolution: AgentRequestResolution?)
+    {
+        let host = FakeHost(features: features, readOnly: readOnly)
+        host.reasonDelivered.withLock { $0 = delivered }
+        let model = AgentRequestsModel(host: host)
+        let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
+        let outcome = await model.answer(.denyWithReason(text), forPane: "w1:p6")
+        observing.cancel()
+        return (outcome, host.answers.withLock { $0.map(\.choice) }, model.supportsDenyReason, model.board.cards.first?.resolution)
+    }
+
+    @Test("拒絕並說明:主機宣告 deny_reason,理由(去頭尾空白)原樣送出")
+    func denyWithReasonSendsTrimmedReason() async {
+        let result = await Self.answerDeny("  改用 rg  ")
+        #expect(result.supports)
+        #expect(result.outcome == .sent)
+        #expect(result.sent == [.denyWithReason("改用 rg")])
+    }
+
+    @Test("拒絕並說明:舊主機沒宣告 deny_reason,照舊拒絕、不帶理由")
+    func oldHostFallsBackToPlainDeny() async {
+        let result = await Self.answerDeny("改用 rg", features: ["agent_requests"])
+        #expect(!result.supports)
+        #expect(result.outcome == .sent)
+        #expect(result.sent == [.deny])
+    }
+
+    @Test("拒絕並說明:舊主機只在能答時提示更新主機服務;新主機、唯讀、離線都不提示")
+    func updateHintOnlyForOldHostThatCanAnswer() async {
+        func hint(features: [String], readOnly: Bool = false) async -> Bool {
+            let host = FakeHost(features: features, readOnly: readOnly)
+            let model = AgentRequestsModel(host: host)
+            let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
+            defer { observing.cancel() }
+            return model.showsDenyReasonUpdateHint
+        }
+        #expect(await hint(features: ["agent_requests"]))
+        #expect(await !hint(features: ["agent_requests", "deny_reason"]))
+        #expect(await !hint(features: ["agent_requests"], readOnly: true))
+    }
+
+    @Test("拒絕並說明:理由只有空白就是一般拒絕")
+    func blankReasonIsPlainDeny() async {
+        let result = await Self.answerDeny("  \n ")
+        #expect(result.sent == [.deny])
+    }
+
+    @Test("拒絕並說明:理由含機密就擋下、什麼都不送")
+    func secretInReasonIsBlocked() async {
+        let result = await Self.answerDeny("用這組 password=hunter2hunter2 登入")
+        guard case .secretDetected(let findings) = result.outcome else {
+            Issue.record("預期 secretDetected,實際 \(result.outcome)")
+            return
+        }
+        #expect(!findings.isEmpty)
+        #expect(result.sent.isEmpty)
+    }
+
+    @Test("拒絕並說明:主機說理由沒送到,結果是已拒絕但理由沒送到")
+    func reasonNotDelivered() async {
+        let result = await Self.answerDeny("改用 rg", delivered: false)
+        #expect(result.outcome == .sentReasonNotDelivered)
+        #expect(result.resolution == .deniedReasonNotDelivered)
+        #expect(result.sent == [.denyWithReason("改用 rg")])
+    }
+
+    @Test("拒絕並說明:唯讀裝置不能答")
+    func readOnlyCannotDenyWithReason() async {
+        let result = await Self.answerDeny("改用 rg", readOnly: true)
+        #expect(result.outcome == .blocked(.readOnly))
+        #expect(result.sent.isEmpty)
     }
 }

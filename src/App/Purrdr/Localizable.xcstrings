@@ -4857,6 +4857,17 @@
         }
       }
     },
+    "Couldn’t send your answer. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有送出你的回答,請再試一次。"
+          }
+        }
+      }
+    },
     "Couldn’t send. Your answers are kept. Try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5320,6 +5331,17 @@
         }
       }
     },
+    "Denied, but your note didn’t reach the agent." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已拒絕,但說明沒有送到。"
+          }
+        }
+      }
+    },
     "Deny" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5327,6 +5349,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "拒絕"
+          }
+        }
+      }
+    },
+    "Deny with Note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拒絕並送出說明"
+          }
+        }
+      }
+    },
+    "Deny with Note…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拒絕並說明…"
           }
         }
       }
@@ -14282,6 +14326,17 @@
         }
       }
     },
+    "Tell the agent what to do instead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "告訴 Agent 該怎麼做"
+          }
+        }
+      }
+    },
     "Terminal" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16760,6 +16815,17 @@
         }
       }
     },
+    "This note looks like it has a password or key. Remove it, or tap Deny." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這段說明好像含有密碼或金鑰。請刪掉,或直接按「拒絕」。"
+          }
+        }
+      }
+    },
     "This only removes the host from Purrdr. The host itself and the agents on it aren’t affected. Anything Purrdr added for this device on the host is put back." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17933,6 +17999,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請更新這台主機上的主機服務，才看得到 Claude 方案用量。更新也會把舊版 Purrdr 改過的 Claude Code 設定還原。"
+          }
+        }
+      }
+    },
+    "Update the host service to explain why you’re denying." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新主機服務後,拒絕時就能說明原因。"
           }
         }
       }
