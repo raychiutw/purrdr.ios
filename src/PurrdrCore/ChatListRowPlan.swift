@@ -8,6 +8,11 @@ public enum ChatListRowPlan {
     public static let promptID = "prompt"
     public static let workingID = "working"
 
+    /// 能當閱讀錨的列:只有對話列。頂端的「更早」、離開分隔線、待送提示、提示與工作中指示的高度與存在都會變。
+    public static func isAnchorable(_ id: String) -> Bool {
+        id != olderID && id != awayID && id != noticeID && id != promptID && id != workingID
+    }
+
     /// 列表由上而下的列 id:頂端固定一列、對話列(離開期間分隔線在錨點列前面)、待送項目、提示、已回答的問題、工作中指示。
     /// 重複的 id 只留第一個(diffable 不允許重複)。
     public static func ids(

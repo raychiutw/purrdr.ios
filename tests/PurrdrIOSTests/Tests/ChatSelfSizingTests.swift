@@ -95,8 +95,8 @@ struct ChatSelfSizingTests {
         let controller: ChatListViewController
     }
 
-    func rig(lines: [String], paged: Bool = false) async throws -> Rig {
-        let mounted = try await Self.layoutTests.open(window: lines, contentSizeCategory: Self.category, sceneActive: true, paged: paged)
+    func rig(lines: [String], paged: Bool = false, category: UIContentSizeCategory = ChatSelfSizingTests.category) async throws -> Rig {
+        let mounted = try await Self.layoutTests.open(window: lines, contentSizeCategory: category, sceneActive: true, paged: paged)
         try await Self.layoutTests.waitForFollow(mounted)
         let scroll = try #require(ConversationLayoutTests.findCollectionView(mounted.window))
         let controller = try #require(DiagnosticRecorderIOSTests.controller(of: scroll))
@@ -231,6 +231,72 @@ struct ChatSelfSizingTests {
         print("SIZING loadOlder \(result) contentHeight=\(Int(rig.scroll.contentSize.height)) older=\(rig.mounted.model.older)")
         // 修前:fits 96、列高改變 59。
         #expect(result.counts.heightChanges <= 35, "列高改變 \(result.counts.heightChanges) 次")
+    }
+
+    /// 往上補讀舊頁:原本看的那一列在畫面上的位置不該動(#923)。
+    private func olderPageDrift(startFraction: Double, category: UIContentSizeCategory = ChatSelfSizingTests.category) async throws -> (drift: Double, result: Result, anchor: String) {
+        let rig = try await rig(lines: ConversationLayoutTests.lines + Self.heavyLines(400), paged: true, category: category)
+        defer { rig.mounted.chat.cancel(); rig.mounted.window.isHidden = true }
+        try await settle(rig)
+        let top = -rig.scroll.adjustedContentInset.top
+        // 讀者停在離頂端不遠處(startFraction 個畫面高),然後補讀舊頁。
+        try await scrollAsReader(rig, toY: top + max(startFraction, 2) * rig.scroll.bounds.height)
+        if startFraction < 1 {
+            // 讀者已翻到最頂端、看得到「更早」列:不經委派移到頂端(委派會自動觸發補讀),再由測試補讀。
+            let delegate = rig.scroll.delegate
+            rig.scroll.delegate = nil
+            rig.scroll.setContentOffset(CGPoint(x: 0, y: top), animated: false)
+            rig.mounted.window.layoutIfNeeded()
+            rig.scroll.delegate = delegate
+            try await Task.sleep(for: .milliseconds(200))
+        } else if startFraction < 2 {
+            try await scrollAsReader(rig, toY: top + startFraction * rig.scroll.bounds.height)
+        }
+        print("SIZING olderPre start=\(startFraction) older=\(rig.mounted.model.older) rows=\(rig.scroll.numberOfItems(inSection: 0)) offset=\(Int(rig.scroll.contentOffset.y)) visible=\(rig.scroll.indexPathsForVisibleItems.map(\.item).sorted()) olderY=\(rig.controller.screenY(ofRow: "older").map { Int($0) } ?? -1)")
+        let before = try #require(rig.controller.readingAnchorForTesting)
+        print("SIZING olderBefore start=\(startFraction) anchor=\(before.id) y=\(Int(before.screenY)) older=\(rig.mounted.model.older) rows=\(rig.scroll.numberOfItems(inSection: 0)) offset=\(Int(rig.scroll.contentOffset.y))")
+        var series: [Int] = []
+        var olderSeries: [Int] = []
+        print("SIZING olderRowY before=\(Int(rig.controller.screenY(ofRow: "older") ?? -999_999))")
+        let result = try await measure(rig) {
+            await rig.mounted.model.loadOlder()
+            for _ in 0..<12 {
+                series.append(Int(rig.controller.screenY(ofRow: before.id) ?? -999_999))
+                olderSeries.append(Int(rig.controller.screenY(ofRow: "older") ?? -999_999))
+                try await Task.sleep(for: .milliseconds(100))
+            }
+        }
+        print("SIZING olderSeries \(series) olderRow=\(olderSeries) rowsAfter=\(rig.scroll.numberOfItems(inSection: 0))")
+        let after = try #require(rig.controller.screenY(ofRow: before.id), "錨點列在補讀後消失")
+        let drift = after - before.screenY
+        print("SIZING olderDrift start=\(startFraction) anchor=\(before.id) before=\(Int(before.screenY)) after=\(Int(after)) drift=\(Int(drift)) older=\(rig.mounted.model.older) \(result)")
+        return (drift, result, before.id)
+    }
+
+    @Test("往上補讀舊頁(XXXL):停在頂端時錨點列位移為 0")
+    func olderPageKeepsAnchorAtTop() async throws {
+        let r = try await olderPageDrift(startFraction: 0)
+        #expect(abs(r.drift) <= 1, "錨點列位移 \(r.drift)pt")
+    }
+
+    @Test("往上補讀舊頁(XXXL):離頂端一個畫面時錨點列位移為 0")
+    func olderPageKeepsAnchorNearTop() async throws {
+        let r = try await olderPageDrift(startFraction: 1)
+        #expect(abs(r.drift) <= 1, "錨點列位移 \(r.drift)pt")
+    }
+
+    @Test("往上補讀舊頁(XXXL):離頂端兩個畫面時錨點列位移為 0")
+    func olderPageKeepsAnchorTwoScreens() async throws {
+        let r = try await olderPageDrift(startFraction: 2)
+        #expect(abs(r.drift) <= 1, "錨點列位移 \(r.drift)pt")
+    }
+
+    @Test("往上補讀舊頁(預設字級):離頂端一個畫面與最頂端的錨點列位移都為 0")
+    func olderPageKeepsAnchorAtDefaultSize() async throws {
+        for fraction in [0.0, 1.0] {
+            let r = try await olderPageDrift(startFraction: fraction, category: .large)
+            #expect(abs(r.drift) <= 1, "預設字級 start=\(fraction) 錨點列位移 \(r.drift)pt")
+        }
     }
 }
 #endif
