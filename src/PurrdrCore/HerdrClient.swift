@@ -147,10 +147,12 @@ public struct HerdrClient: Sendable {
     /// `agent.prompt` 回 `agent_not_ready` 時呼叫端不送、訊息留給輸入框。
     @discardableResult
     public func startAgent(
-        name: String, kind: String, paneID: String, arguments: [String], resumeSession: String? = nil, timeout: Duration
+        name: String, kind: String, paneID: String, arguments: [String], resumeSession: String? = nil, timeout: Duration,
+        idempotencyKey: String? = nil
     ) async throws -> Bool {
         try await connection.startAgent(AgentStartRequest(
-            name: name, kind: kind, paneID: paneID, arguments: arguments, resumeSession: resumeSession, timeout: timeout))
+            name: name, kind: kind, paneID: paneID, arguments: arguments, resumeSession: resumeSession, timeout: timeout,
+            idempotencyKey: idempotencyKey))
     }
 
     /// 我方期限 = herdr 的等待 + 60 秒。
@@ -181,6 +183,11 @@ public struct HerdrClient: Sendable {
         try await connection.sendPrompt(target: target, text: text, wait: wait, expecting: expecting)
     }
 
+    /// 主機認不認得送出識別碼(見 `HostConnection.supportsIdempotentSend()`)。
+    public func supportsIdempotentSend() async -> Bool {
+        await connection.supportsIdempotentSend()
+    }
+
     /// 我方期限 = herdr 的等待 + 20 秒(沒有等待是 20 秒)。
     package static func promptDeadline(wait: Duration?) -> Duration { (wait ?? .zero) + HostCommandDeadline.standard }
 
@@ -206,6 +213,9 @@ public struct HerdrClient: Sendable {
 
 /// 呼叫 herdr 的錯誤。
 public enum HerdrError: Error, Equatable {
+    /// 主機服務在帶送出識別碼的請求做完前重啟(`request_interrupted`,#892);主機服務的錯誤以這個碼交給送出規則。
+    public static let requestInterruptedCode = "request_interrupted"
+
     /// herdr 回了錯誤 envelope。未知的碼保留 herdr 原文(行為規格 §3.8)。
     case herdr(code: String, message: String)
     /// 指令結束時 stdout 沒有任何回應。

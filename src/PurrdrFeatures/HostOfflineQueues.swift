@@ -8,6 +8,7 @@ import PurrdrSSH
 package final class HostOfflineQueues {
     private let store: any OfflineQueueStore
     private var queues: [HostSelection: OfflineQueue] = [:]
+    private var lanes: [HostSelection: SendLane] = [:]
     /// 補送時用的 herdr client(由連線那一側提供);沒有就不補送。
     var client: @MainActor (HostSelection) -> HerdrClient? = { _ in nil }
 
@@ -15,10 +16,18 @@ package final class HostOfflineQueues {
         self.store = store
     }
 
+    /// 這台主機的依序送出(#892):聊天的送出與佇列的補送共用。
+    package func lane(for host: HostSelection) -> SendLane {
+        if let existing = lanes[host] { return existing }
+        let lane = SendLane()
+        lanes[host] = lane
+        return lane
+    }
+
     /// 補送前以新鮮的快照確認 Agent 目前的狀態。
     package func queue(for host: HostSelection) -> OfflineQueue {
         if let existing = queues[host] { return existing }
-        let queue = OfflineQueue(host: host.storedValue, store: store) { [weak self] text, destination in
+        let queue = OfflineQueue(host: host.storedValue, store: store, lane: lane(for: host)) { [weak self] text, destination in
             guard let client = self?.client(host) else { return .notSent(.rejected("")) }
             return await SafeSend(client: client).send(text, to: destination)
         }

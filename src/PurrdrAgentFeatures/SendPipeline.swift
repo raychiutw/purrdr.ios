@@ -31,16 +31,19 @@ public struct OutgoingPrompt: Sendable, Equatable {
     public let createdAt: Date
     /// 對象所在的 Workspace(離線佇列重連後比對 pane 沒變,#301);不知道時是 `nil`。
     public let workspaceID: String?
+    /// 送出識別碼(#892):進管線時產生,步驟改內容也不變;排進離線佇列時一起保存,每次重送都帶同一個值。
+    public let idempotencyKey: String
 
     public init(
         text: String, paneID: String, expectedSession: String?, createdAt: Date,
-        workspaceID: String? = nil
+        workspaceID: String? = nil, idempotencyKey: String = PromptSubmission.makeKey()
     ) {
         self.text = text
         self.paneID = paneID
         self.expectedSession = expectedSession
         self.createdAt = createdAt
         self.workspaceID = workspaceID
+        self.idempotencyKey = idempotencyKey
     }
 }
 

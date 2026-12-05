@@ -8,9 +8,16 @@ import Foundation
 public struct SendExpectation: Sendable, Equatable {
     /// herdr 回報的 `agent_session` 值(`Agent.sessionID`)。
     public var session: String?
+    /// 這次送出的身分(送出識別碼與「已送達」通知,#892);只有 `agent.prompt` 用,不屬於比對,`isEmpty` 不看它。
+    public var submission: PromptSubmission?
 
-    public init(session: String? = nil) {
+    public init(session: String? = nil, submission: PromptSubmission? = nil) {
         self.session = session
+        self.submission = submission
+    }
+
+    public static func == (lhs: SendExpectation, rhs: SendExpectation) -> Bool {
+        lhs.session == rhs.session && lhs.submission?.idempotencyKey == rhs.submission?.idempotencyKey
     }
 
     /// 什麼都不比對。

@@ -27,11 +27,14 @@ public struct QueuedPrompt: Codable, Equatable, Sendable, Identifiable {
     public let createdAt: Date
     /// 沒有補送的原因;還在排隊時是 `nil`。
     public var problem: Problem?
+    /// 送出識別碼(#892):補送時帶同一個值。舊版 app 存的沒有(`nil`),補送時才補一個。
+    public let idempotencyKey: String?
 
     public init(
         id: UUID = UUID(), text: String, paneID: String, workspaceID: String?, sessionID: String?, createdAt: Date,
-        problem: Problem? = nil
+        problem: Problem? = nil, idempotencyKey: String? = nil
     ) {
+        self.idempotencyKey = idempotencyKey
         self.id = id
         self.text = text
         self.paneID = paneID
@@ -81,18 +84,21 @@ public final class OfflineQueue {
     @ObservationIgnored private let now: @Sendable () -> Date
     @ObservationIgnored private let deliver: @MainActor (String, SafeSend.Destination) async -> SafeSend.Result
     @ObservationIgnored private var reconciling: Task<Void, Never>?
+    /// 與同一台主機的聊天共用的依序送出(#892)。
+    @ObservationIgnored private let lane: SendLane
 
     /// - Parameters:
     ///   - host: 這台主機在本機存放的 key(`HostSelection.storedValue`)。
     ///   - deliver: 補送一則給目標(含排入時的 session 與比對時的 Agent;由建立者以 `SafeSend` 實作,送前會重讀新鮮快照確認)。
     public init(
-        host: String, store: any OfflineQueueStore, now: @escaping @Sendable () -> Date = Date.init,
+        host: String, store: any OfflineQueueStore, now: @escaping @Sendable () -> Date = Date.init, lane: SendLane = SendLane(),
         deliver: @escaping @MainActor (String, SafeSend.Destination) async -> SafeSend.Result
     ) {
         self.host = host
         self.store = store
         self.now = now
         self.deliver = deliver
+        self.lane = lane
         entries = store.load(host: host)
     }
 
@@ -109,7 +115,7 @@ public final class OfflineQueue {
         guard !isFull else { return false }
         entries.append(QueuedPrompt(
             text: prompt.text, paneID: prompt.paneID, workspaceID: prompt.workspaceID, sessionID: prompt.expectedSession,
-            createdAt: prompt.createdAt))
+            createdAt: prompt.createdAt, idempotencyKey: prompt.idempotencyKey))
         save()
         return true
     }
@@ -196,8 +202,12 @@ public final class OfflineQueue {
 
     /// 補送一則;送到回 `nil`。
     private func send(_ entry: QueuedPrompt, to agent: Agent) async -> QueuedPrompt.Problem? {
-        let destination = SafeSend.Destination(paneID: entry.paneID, expectedSession: entry.sessionID, fallback: agent)
-        switch await deliver(entry.text, destination) {
+        // 舊版存的沒有識別碼:這次補一個。
+        let destination = SafeSend.Destination(
+            paneID: entry.paneID, expectedSession: entry.sessionID, fallback: agent,
+            idempotencyKey: entry.idempotencyKey ?? PromptSubmission.makeKey())
+        let deliver = deliver
+        switch await lane.run(pane: entry.paneID, { await deliver(entry.text, destination) }) {
         case .delivered, .submittedCommand: return nil
         case .noResponse, .unconfirmed: return .mayHaveBeenSent
         case .notSent(.needsAnswer): return .needsAnswer

@@ -79,7 +79,9 @@ extension HostMember {
                 // 點進聊天的讀取量依這支裝置目前的網路類型(#656);每次讀取當下才問。
                 readLimits: { TranscriptReadLimits.limits(for: environment.trafficMeter()?.currentNetwork) },
                 // 讀對話失敗的原因與作答結果記進診斷(#713;橫幅本身不說原因)。
-                diagnosticEvents: environment.diagnosticEvents(), agentIntegration: agentIntegrationModel()),
+                diagnosticEvents: environment.diagnosticEvents(), agentIntegration: agentIntegrationModel(),
+                // 依序送出(#892):與這台主機的離線佇列同一條。
+                sendLane: environment.offlineQueues.lane(for: host)),
             // 模型目錄(#385、#783):主機快取(主機服務)→ 公開目錄 → 內建對照表。
             modelCatalog: ModelCatalogResolver(host: capabilities.modelCatalog.value, publicCatalog: environment.publicModelCatalog),
             readOnlyDevice: state.readOnly)
