@@ -124,7 +124,7 @@ struct SettingsTab: View {
             HostOverviewView(
                 hosts: hosts, overview: overview, statusCache: statusCache, actionError: actionError,
                 member: member,
-                flow: flow, confirmRemoval: confirmDeletion,
+                flow: flow, confirmRemoval: { confirmDeletion($0, removingHostService: $1) },
                 openAccount: { flow.requestSignIn() },
                 openRoute: { flow.path.append($0) })
                 // 換主機就重新建立(用量區與主機服務各自的 model 屬於那台主機)。
@@ -315,12 +315,18 @@ struct SettingsTab: View {
 
     // MARK: - 移除
 
-    private func confirmDeletion(_ request: HostDeletionRequest) {
+    private func confirmDeletion(_ request: HostDeletionRequest, removingHostService: Bool) {
         Task {
             do {
-                try await flow.confirmDeletion(of: request) { try await hosts.delete($0) }
+                var outcome = HostDeletionOutcome.removed(hostServiceRemoved: false)
+                try await flow.confirmDeletion(of: request) { outcome = try await hosts.delete($0, removingHostService: removingHostService) }
                 statusCache.invalidate(request.id)
-                actionError = nil
+                // 連不上主機時只刪了 app 內設定:說明主機上的主機服務還在,可以之後到主機上自己移除。
+                actionError = outcome.hostServiceLeftBehind
+                    ? DisplayedError(
+                        String(localized: "Removed from this device, but the host couldn’t be reached, so the host service is still on it."),
+                        category: "host", code: "host_service_kept")
+                    : nil
                 finish()
             } catch {
                 actionError = DisplayedError(

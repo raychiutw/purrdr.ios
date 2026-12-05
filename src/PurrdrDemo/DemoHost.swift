@@ -177,6 +177,10 @@ public actor DemoHost: HostChannel {
             let output = "installed: \(DemoHostServiceSession.hostServiceVersion)\n"
             return DemoFinishedSession(events: [.stdout(Data(output.utf8)), .exit(code: 0)])
         }
+        // 移除主機服務(#885):Demo 主機沒有真的安裝,還原視為成功。
+        if command == HostServiceCommand.uninstall {
+            return DemoFinishedSession(events: [.exit(code: 0)])
+        }
         let program = command.split(separator: " ").first.map(String.init) ?? command
         return DemoFinishedSession(events: [
             .stderr(Data("sh: \(program): command not found\n".utf8)),

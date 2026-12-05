@@ -10,7 +10,10 @@ struct HostServiceSection<Extra: View>: View {
     var workingAgents = 0
     /// 權杖被撤銷時的「重新連線」(只有 SSH 主機給:清掉舊權杖,下次連線經 SSH 重新配對)。
     var repair: (@MainActor @Sendable () async -> Void)?
+    /// 「移除主機服務」(#885):只有 SSH 主機(有安裝器)給。
+    var removal: HostServiceRemovalModel?
     @State private var confirmsUpdate = false
+    @State private var confirmsRemoval = false
     /// 「怎麼更新」連結(有新版時)與已配對裝置,放在自動更新之後。
     @ViewBuilder var extra: Extra
 
@@ -51,6 +54,9 @@ struct HostServiceSection<Extra: View>: View {
                     .accessibilityIdentifier("hostStatus.hostService.retry")
             }
             extra
+            if let removal, HostServiceRemoval.offer(content: model.content, hasInstaller: true, isReadOnly: model.isReadOnly) != .hidden {
+                removeRow(removal)
+            }
         } header: {
             Text("Host Service")
                 .foregroundStyle(.secondaryText)
@@ -62,6 +68,37 @@ struct HostServiceSection<Extra: View>: View {
             }
         }
         .task { await model.refresh() }
+    }
+
+    @ViewBuilder
+    private func removeRow(_ removal: HostServiceRemovalModel) -> some View {
+        switch removal.phase {
+        case .removing:
+            progress(Text("Removing the host service…"))
+        case .removed:
+            outcome(Text("Host service removed."), symbol: "checkmark.circle.fill", tint: .tint)
+        case .idle, .failed:
+            if case .failed(let reason) = removal.phase {
+                ErrorLabel(reason.text, area: "HostServiceSection", error: reason.descriptor)
+                    .accessibilityIdentifier("hostStatus.hostService.removeError")
+            }
+            Button("Remove Host Service", role: .destructive) { confirmsRemoval = true }
+                .destructiveListAction()
+                .disabled(HostServiceRemoval.offer(content: model.content, hasInstaller: true, isReadOnly: model.isReadOnly) == .readOnly)
+                .accessibilityIdentifier("hostStatus.hostService.remove")
+                .confirmationDialog("Remove the host service?", isPresented: $confirmsRemoval, titleVisibility: .visible) {
+                    Button("Remove Host Service", role: .destructive) {
+                        Task {
+                            await removal.remove()
+                            await model.refresh()
+                        }
+                    }
+                    .accessibilityIdentifier("hostStatus.hostService.remove.confirm")
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text(HostServiceRemoval.message(workingAgents: workingAgents))
+                }
+        }
     }
 
     @ViewBuilder

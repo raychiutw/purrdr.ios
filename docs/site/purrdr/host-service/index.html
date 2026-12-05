@@ -102,6 +102,7 @@ curl -fsSL https://github.com/raychiutw/purrdr.host/releases/latest/download/ins
     <h2>查看狀態與解除安裝</h2>
     <ul>
       <li>狀態：<code>purrdr status</code>(是否安裝、HTTPS 位址、herdr 是否在執行)。</li>
+      <li>在 App 移除：SSH 主機到主機頁的「主機服務」,點「移除主機服務」;刪除主機時也可以選「移除主機」並一併移除。HTTPS 主機沒有這個入口,請在電腦上手動移除(下一行)。</li>
       <li>解除安裝：<code>purrdr uninstall</code>。會停止自動啟動、移除 <code>tailscale serve</code> 設定與 <code>~/.purrdr/host-service/</code>,電腦回到安裝前的狀態。</li>
     </ul>
 
@@ -203,6 +204,7 @@ curl -fsSL https://github.com/raychiutw/purrdr.host/releases/latest/download/ins
     <h2>Status and uninstalling</h2>
     <ul>
       <li>Status: <code>purrdr status</code> (whether it’s installed, its HTTPS address, and whether herdr is running).</li>
+      <li>Remove from the app: for an SSH host, open the host page, then Host Service, then “Remove Host Service”. When deleting a host you can also remove its host service. HTTPS hosts have no button for this; remove it by hand on the computer (next line).</li>
       <li>Uninstall: <code>purrdr uninstall</code>. It stops the sign-in start, removes the <code>tailscale serve</code> setting and <code>~/.purrdr/host-service/</code>, and leaves the computer as it was before installing.</li>
     </ul>
 

@@ -769,9 +769,26 @@ public final class HostsModel {
     /// 再刪掉此裝置上的設定與 host key pin、清除這台主機的所有主機寫入同意(行為規格 F18)、關閉連線，
     /// 清掉對話快取、釘選／靜音、草稿與圖示。推播配對則不等待地從主機上刪掉並撤銷(行為規格 F14)。
     /// 刪的是選取中主機時，改選第一台剩下的主機(沒有就選 Demo 主機)並存起來。
-    public func delete(_ id: UUID) async throws {
+    /// `removingHostService` 為 true 時先經 SSH 還原主機上的主機服務(#885):連不上或失敗不擋刪除,結果是 `.hostServiceKept`。
+    @discardableResult
+    public func delete(_ id: UUID, removingHostService: Bool = false) async throws -> HostDeletionOutcome {
+        var outcome = HostDeletionOutcome.removed(hostServiceRemoved: false)
+        if removingHostService, let host = hosts.first(where: { $0.id == id }), let installer = hostServiceInstaller(for: host) {
+            do {
+                try await installer.uninstall()
+                outcome = .removed(hostServiceRemoved: true)
+            } catch {
+                outcome = .hostServiceKept
+            }
+        }
         try await remove(id)
         changeRecorder?.hostDeleted(id)
+        return outcome
+    }
+
+    /// 這台主機能從 app 移除主機服務(有 SSH 安裝器)。
+    func offersHostServiceRemoval(for id: UUID) -> Bool {
+        hosts.first { $0.id == id }.flatMap { hostServiceInstaller(for: $0) } != nil
     }
 
     /// 套用主機同步的結果(別台裝置的新增、修改、刪除)。不通知 `changeRecorder`(不是這支裝置的修改)。

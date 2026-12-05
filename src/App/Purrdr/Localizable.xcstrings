@@ -1447,6 +1447,17 @@
         }
       }
     },
+    "After removing it, this host can’t be used in Purrdr until you reinstall the host service." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除後,在重新安裝主機服務之前,Purrdr 無法使用這台主機。"
+          }
+        }
+      }
+    },
     "After you move it, the payment method and renewal date stay the same and future renewals go to this member. The original member loses Plus, and its notifications and host sync stop." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1564,6 +1575,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Agent 不一定看得懂影片。"
+          }
+        }
+      }
+    },
+    "Agents working now: %lld. They keep running, but Purrdr loses its connection to them." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前有 %lld 個 Agent 正在工作。它們會繼續執行,但 Purrdr 會失去與它們的連線。"
           }
         }
       }
@@ -6654,6 +6676,17 @@
         }
       }
     },
+    "Host service removed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已移除主機服務。"
+          }
+        }
+      }
+    },
     "Host service update" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11510,6 +11543,28 @@
         }
       }
     },
+    "Remove Host Service" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除主機服務"
+          }
+        }
+      }
+    },
+    "Remove Host and Host Service" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同時移除主機服務"
+          }
+        }
+      }
+    },
     "Remove Image %lld" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11517,6 +11572,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "移除第 %lld 張圖片"
+          }
+        }
+      }
+    },
+    "Remove the host service?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要移除主機服務嗎?"
           }
         }
       }
@@ -11539,6 +11605,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "刪除"
+          }
+        }
+      }
+    },
+    "Removed from this device, but the host couldn’t be reached, so the host service is still on it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已從這支裝置移除,但連不上主機,所以主機服務還留在主機上。"
           }
         }
       }
@@ -16331,6 +16408,17 @@
         }
       }
     },
+    "This only removes the host from Purrdr. The host itself and the agents on it aren’t affected. Anything Purrdr added for this device on the host is put back.\nChoose “Remove Host and Host Service” to also remove the host service from the host. If the host can’t be reached, the host service stays on it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這只會把主機從 Purrdr 移除,主機本身與上面的 Agent 不受影響,Purrdr 為這支裝置在主機上加的東西會還原。\n選「同時移除主機服務」會一併移除主機上的主機服務;如果連不上主機,主機服務會留在主機上。"
+          }
+        }
+      }
+    },
     "This pairing code expired. On the host, run purrdr-host-service pair again for a new code." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18333,6 +18421,17 @@
         }
       }
     },
+    "You can remove it later from the host page." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "之後可以在主機頁移除。"
+          }
+        }
+      }
+    },
     "You can remove it later. Other agents on this host are set up the same way without asking again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19298,6 +19397,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已從主機移除這支裝置的公鑰。管理員的公鑰檔還沒處理，等主機服務取得管理員權限後可以再試一次。"
+          }
+        }
+      }
+    },
+    "Removing the host service…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在移除主機服務…"
           }
         }
       }
