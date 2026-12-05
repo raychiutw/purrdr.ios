@@ -162,4 +162,28 @@ struct SSHHostServiceEntryTests {
         model.select(.host(HostOverviewTests.buildBox.id))
         #expect(model.offersHostTheme, "主題設定列看得到,選取中主機卻不套用主題")
     }
+
+    @Test("提問草稿存在各主機自己的資料夾:app 重開還在、一台的清理不動另一台的(B6)")
+    func questionDraftsArePerHostAndDurable() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: "drafts-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let other = HostConfiguration(
+            name: "Lab", endpoint: SSHEndpoint(host: "lab", username: "demo"), operatingSystem: .linux, hostKeyPin: HostsModelTests.pin)
+        let store = MemoryHostStore()
+        store.hosts = [Self.studio, other]
+        let bridges = BridgesByAddress(["studio-mac": InMemoryHostService.unreachable().connection(), "lab": InMemoryHostService.unreachable().connection()])
+        let model = HostsModel(
+            store: store, demoChannel: FakeHost(), hostService: bridges.access(), questionDraftsDirectory: root,
+            makeChannel: ChannelFactory(FakeHost()).make)
+        model.load()
+
+        let session = QuestionAnswerSession(content: .init(questions: []))
+        let studioStore = FileQuestionDraftStore(directory: HostsModel.questionDraftsFolder(root, host: Self.studio.id))
+        studioStore.save(session, requestID: "r1")
+        let labStore = FileQuestionDraftStore(directory: HostsModel.questionDraftsFolder(root, host: other.id))
+
+        #expect(studioStore.storedRequestIDs() == ["r1"])
+        #expect(labStore.storedRequestIDs().isEmpty, "另一台主機看得到這台的草稿(pruneDrafts 會誤刪)")
+        #expect(model.member(for: .host(Self.studio.id)).agentRequests?.hasDraftStore == true, "正式組合沒有接草稿存放")
+    }
 }

@@ -187,6 +187,12 @@ public final class HostsModel {
     /// 真主機的主機寫入同意(以主機 id 為鍵);移除主機時清除。
     private let hostConsent: any HostWriteConsentStore
     private let agentIntegrationConsent: any AgentIntegrationConsentStoring
+    private var questionDraftsDirectory: URL?
+
+    /// 一台主機的提問草稿資料夾:每台主機各自一個(`pruneDrafts` 只認自己看板上的請求)。
+    nonisolated static func questionDraftsFolder(_ root: URL, host id: UUID) -> URL {
+        root.appending(path: id.uuidString, directoryHint: .isDirectory)
+    }
     /// 推播(後台、權限、配對紀錄);`nil` 時沒有推播。
     private let pushService: PushService?
     /// 帳號頁「通知裝置」(#266);沒有推播時是 `nil`。
@@ -236,6 +242,7 @@ public final class HostsModel {
         skeletonRowCounts: any SkeletonRowCountStore = InMemorySkeletonRowCountStore(),
         offlineQueues: any OfflineQueueStore = InMemoryOfflineQueueStore(),
         agentIntegrationConsent: any AgentIntegrationConsentStoring = InMemoryAgentIntegrationConsent(),
+        questionDraftsDirectory: URL? = nil,
         diagnostics: DiagnosticLog = .system(category: "hosts"),
         publicModelCatalog: (any PublicModelCatalogFetching)? = nil, sleep: @escaping Sleep = Sleeping.task,
         makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
@@ -300,7 +307,12 @@ public final class HostsModel {
             skeletonRowCounts: skeletonRowCounts,
             usageDisplay: usageDisplay,
             hostConsent: hostConsent,
-            agentIntegrationConsent: agentIntegrationConsent)
+            agentIntegrationConsent: agentIntegrationConsent,
+            questionDrafts: { host in
+                guard case .host(let id) = host else { return nil }
+                return questionDraftsDirectory.map { FileQuestionDraftStore(directory: Self.questionDraftsFolder($0, host: id)) }
+            })
+        self.questionDraftsDirectory = questionDraftsDirectory
         rebuildMembers()
         agentList.selectHost = { [weak self] host in self?.select(host) }
         // Demo 模式中的目前主機不存:結束後要還原成進入前的(#741)。
@@ -808,6 +820,7 @@ public final class HostsModel {
         }
         hostConsent.revokeAll(host: id.uuidString)
         agentIntegrationConsent.forget(hostKey: HostSelection.host(id).storedValue)
+        if let questionDraftsDirectory { try? FileManager.default.removeItem(at: Self.questionDraftsFolder(questionDraftsDirectory, host: id)) }
         // 刪除主機也清掉它的離線佇列(#301)。
         offlineQueues.discard(.host(id))
         hosts.removeAll { $0.id == id }

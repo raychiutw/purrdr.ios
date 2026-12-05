@@ -30,6 +30,8 @@ struct HostMemberEnvironment {
     var hostConsent: any HostWriteConsentStore = InMemoryHostWriteConsentStore()
     /// 各主機的 Agent 整合同意與「之後再說」(#828)。
     var agentIntegrationConsent: any AgentIntegrationConsentStoring = InMemoryAgentIntegrationConsent()
+    /// 各主機的提問草稿存放(ADR-0020、#807):每台主機各自一個資料夾(`pruneDrafts` 只清這台看板上沒有的草稿);`nil` 是不存(測試、Demo)。
+    var questionDrafts: @MainActor (HostSelection) -> (any QuestionDraftStoring)? = { _ in nil }
 
     /// 沒有接上主機清單的成員(測試只看能力組時用):名冊是空的,畫面 model 工廠回傳的內容沒有意義。
     static var inert: HostMemberEnvironment {
@@ -102,7 +104,7 @@ package final class HostMember {
         uploader = capabilities.uploads
         gitChanges = capabilities.git
         sendWhenDoneHost = capabilities.sendWhenDone.value
-        agentRequests = capabilities.hostServiceConnection.value.map { AgentRequestsModel(host: $0) }
+        agentRequests = capabilities.hostServiceConnection.value.map { AgentRequestsModel(host: $0, draftStore: environment.questionDrafts(host)) }
         let connection = capabilities.connection
         client = HerdrClient(connection: connection)
         transcripts = TranscriptReader(connection: connection)
