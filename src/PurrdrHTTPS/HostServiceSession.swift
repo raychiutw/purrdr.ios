@@ -515,7 +515,7 @@ extension HostServiceProtocol.ServerMessage {
              .shellOpenResult, .shellAttachResult, .shellCloseResult, .shellListResult,
              .deviceApprovalsSubscribeResult, .deviceApprovalAnswerResult,
              // 登入 Shell 的推送以 `shell_id` 識別,不是串流:app 還沒開 shell,略過。
-             .shellOutput, .shellDetached, .shellClosed,
+             .shellOutput, .shellDetached, .shellClosed, .shellInputModes,
              // 不屬於任何串流的推送：`deliver` 交給 `queue.changed` 的觀察者(Send When Done,#305)。
              .queueChanged: nil
         }
@@ -641,7 +641,7 @@ extension HostServiceProtocol.ServerMessage {
         case .deviceApprovalsSubscribeResult(let message): message.requestId
         case .deviceApprovalAnswerResult(let message): message.requestId
         // 登入 Shell 的推送以 `shell_id` 識別,不對應請求(app 還沒開 shell)。
-        case .shellOutput, .shellDetached, .shellClosed: nil
+        case .shellOutput, .shellDetached, .shellClosed, .shellInputModes: nil
         // `queue.changed` 是這條連線的廣播，不對應請求也不屬於串流;Agent 請求的推送屬於串流、沒有請求。
         case .transcriptUpdate, .conversationUpdate, .subscribedEvent, .eventsEnded, .paneTerminalFrame, .paneTerminalClosed, .queueChanged,
              .agentRequestOpened, .agentRequestClosed, .deviceApprovalOpened, .deviceApprovalClosed: nil
