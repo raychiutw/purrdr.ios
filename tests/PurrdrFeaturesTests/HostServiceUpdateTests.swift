@@ -210,10 +210,10 @@ struct HostServiceUpdateTests {
         #expect(Self.updates(model) == ["A Older": "0.10.1"])
     }
 
-    @Test("沒有已配對的 HTTPS 主機時不查最新 Release(不為了 SSH 主機連網路)")
-    func noHTTPSHostsSkipsReleaseCheck() async {
+    @Test("沒有可連線的主機時不查最新 Release(SSH 主機經橋接也算,#886)")
+    func noConnectableHostsSkipsReleaseCheck() async {
         let store = MemoryHostStore()
-        store.hosts = [HostConfiguration(name: "D SSH", endpoint: SSHEndpoint(host: "studio-mac", username: "ray"))]
+        store.hosts = []
         let releases = CountingHostServiceReleases(latest: "0.10.1")
         let model = Self.model(
             releases: releases, store: store, tokens: InMemoryDeviceTokenStore(), connections: HostServiceConnections(),
