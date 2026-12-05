@@ -12,4 +12,4 @@
 
 purrdr.host 與 purrdr.server 各自已有自己的 ADR-0001(更新頻道、stage 環境),與本 repo 的 ADR-0001(clean-room,已被取代)無關,引用時一律加 repo 前綴。
 
-purrdr.server 已收下 0007、0016、0017,本 repo 的對應檔只留一行指向;purrdr.host 的 0010、0012、0019、0023、0024 在對方收下之前保留全文,檔頭有「歸屬」標示;對方合併後再改成一行指向。
+purrdr.server 已收下 0007、0016、0017,purrdr.host 已收下 0010、0012(常駐 Agent 觀察者)、0019、0023、0024;本 repo 的對應檔都只留一行指向(保留原檔號)。

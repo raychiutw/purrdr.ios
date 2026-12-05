@@ -56,7 +56,13 @@ public final class LiveActivityTracker {
             await model.update(agents)
             let timer = model.nextEvaluation.map { date in
                 Task {
-                    try? await Task.sleep(for: .seconds(max(1, date.timeIntervalSinceNow)))
+                    // 被取消(下一輪開始前 `timer?.cancel()`)時 `sleep` 立刻丟錯;不能再 yield,
+                    // 否則每一輪都會被上一輪取消的計時器喚醒，變成主執行緒上的無限重算(#923)。
+                    do {
+                        try await Task.sleep(for: .seconds(max(1, date.timeIntervalSinceNow)))
+                    } catch {
+                        return
+                    }
                     signal.yield()
                 }
             }

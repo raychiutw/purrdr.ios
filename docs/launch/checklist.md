@@ -38,13 +38,30 @@
 
 | # | 步驟 | 誰做 | 狀態 |
 |---|---|---|---|
-| 2.1 | `.github/workflows/testflight.yml`、`.github/ExportOptions.plist`、`scripts/wait-for-testflight.rb`(合併進 `master` 自動上傳，可 `workflow_dispatch`) | 本 repo | ✅ |
+| 2.1 | `.github/workflows/testflight.yml`、`.github/ExportOptions.plist`、`scripts/wait-for-testflight.rb`(合併進 `master` 且版號有變自動上傳,可 `workflow_dispatch`;**過渡期**:#910 會把它改成 beta 流程,正式 build 改走 2B 的 `testflight-production.yml`) | 本 repo | ✅ |
 | 2.2 | GitHub environment `testflight`,部署分支限定 `master` | 主 session | ✅ |
 | 2.3 | environment 變數 `APPLE_TEAM_ID` = `8Z6WVFJ574`;secret `ASC_KEY_ID`、`ASC_ISSUER_ID`、`ASC_PRIVATE_KEY`(`.p8` 全文;與 my-money.ios 相同) | 主 session | ✅ |
 | 2.4 | 發版前遞增 `MARKETING_VERSION`(專案 6 處:app、Notification Service Extension、UI 測試 × Debug/Release;每次上傳都要比上一版大) | 主 session | ⬜ |
 | 2.5 | 第一次上傳後：確認 Apple 沒寄 ITMS-91053(privacy manifest 缺 required reason API)等警告信;有就補 `src/App/Purrdr/PrivacyInfo.xcprivacy`(0.55.2 已補開機時間 35F9.1、檔案時間戳 C617.1、UserDefaults CA92.1／1C8F.1,extension 有自己的 `PrivacyInfo.xcprivacy`;`PrivacyManifestTests` 掃 `src/` 守門,**新增用到這類 API 的程式要同步宣告**) | 主 session | ⬜ |
 | 2.6 | TestFlight 內部群組「內部測試」,開啟自動分發，加入測試者 | 主 session | ✅ |
 | 2.7 | 驗收:TestFlight 能從 CI 收到 build(`wait-for-testflight.rb` 回報 ready for internal testing) | 主 session | ⬜ |
+
+## 2B. 正式 build 與送審前的 TestFlight 驗證(#911、ADR-0026)
+
+上架的 build 另外建置、連 production 後台,**不拿 beta build 送審**(beta 連 stage)。正式 build 只在使用者下令時手動觸發:`gh workflow run testflight-production.yml --ref master`(Actions 頁的 Run workflow 也可以)。
+
+流程(每次送審前照做,順序固定):
+
+| # | 步驟 | 誰做 | 狀態 |
+|---|---|---|---|
+| 2B.1 | 遞增 `MARKETING_VERSION`(8 處)並在 `CHANGELOG.md` 寫 `## <版本號>` 段落,PR 合併進 `master` | 本 repo(發版 PR) | 每次 |
+| 2B.2 | **使用者下令**後觸發 `testflight-production.yml`。它先跑 `scripts/production-preflight.sh`(Release 是 production、版本號一致、CHANGELOG 有該版段落、GitHub Release `v<版號>` 尚未存在),再 archive | 使用者 | 每次 |
+| 2B.3 | archive 後 `scripts/scan-archive-for-stage.sh` 確認環境是 production、整個 app 不含 stage 網址;失敗就停,不匯出、不上傳(修好再重新觸發,**不要重跑同一次 run**,見下方 build 號) | CI | 每次 |
+| 2B.4 | 上傳成功後 `github-release` job 以 CHANGELOG 該段建立 GitHub Release `v<版號>` | CI | 每次 |
+| 2B.5 | 在 TestFlight 內部測試安裝這個**正式 build**(build 號比同版本的 beta build 大),連 production 後台實測一輪:登入、主機清單、聊天送出、推播(關鍵路徑與本版改動);確認 app 不顯示 beta 字樣、主機的更新頻道不出現「加入 beta」 | 使用者 | 每次 |
+| 2B.6 | 2B.5 通過後,才在 App Store Connect 選這個 build 送審 | 使用者 | 每次 |
+
+build 號:同一個 App Store Connect app,build 號全域遞增(同一個版本號底下不可重複、之後的要比之前的大)。beta 與正式 workflow 都用 `GITHUB_RUN_ID`——它是整個 repo 的 workflow run 共用的單調遞增數字,所以兩條流程交錯上傳也不會撞號、順序就是時間順序。唯一的限制:**重跑(Re-run)同一次 run 會沿用同一個 run id**,已上傳的 build 號不能再傳,失敗後要重新觸發新的 run,不要用 Re-run。
 
 ## 3. 後台(Cloudflare)
 

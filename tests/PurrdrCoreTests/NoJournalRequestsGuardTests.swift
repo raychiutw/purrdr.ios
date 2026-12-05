@@ -18,12 +18,11 @@ struct NoJournalRequestsGuardTests {
 
     @Test("src 沒有任何 journal.* 請求、回應或型別")
     func noJournalRequestsInSources() throws {
-        let files = try #require(FileManager.default.enumerator(at: Self.sourceRoot, includingPropertiesForKeys: nil))
+        let compiled = CompiledPatterns(Self.patterns)
         var offenders: [String] = []
-        for case let file as URL in files where file.pathExtension == "swift" && !Self.generatedFiles.contains(file.lastPathComponent) {
-            let text = try String(contentsOf: file, encoding: .utf8)
-            for pattern in Self.patterns where text.range(of: pattern, options: .regularExpression) != nil {
-                offenders.append("\(file.lastPathComponent): \(pattern)")
+        for source in try SourceTree.swiftSources(under: Self.sourceRoot) where !Self.generatedFiles.contains(source.url.lastPathComponent) {
+            for pattern in compiled.matches(in: source.text) {
+                offenders.append("\(source.url.lastPathComponent): \(pattern)")
             }
         }
         #expect(offenders.isEmpty, "仍有事件日誌的使用:\(offenders)")
