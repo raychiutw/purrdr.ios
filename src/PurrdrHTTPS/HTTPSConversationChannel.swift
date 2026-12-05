@@ -58,7 +58,8 @@ extension HTTPSHostConnection: ConversationChannel {
     }
 
     public func closeConversation(streamID: String) async {
-        guard let session = try? await liveSession() else { return }
+        // 只用現有連線:斷線時直接返回,不重新撥號(SSH 橋接會因此跳 Tailscale 驗證或重跑 ssh-pair)。
+        guard let session = await existingSession() else { return }
         await session.closeStream(streamID)
         guard await session.isOpen else { return }
         _ = try? await session.request { .conversationClose(.init(requestId: $0, streamId: streamID)) }

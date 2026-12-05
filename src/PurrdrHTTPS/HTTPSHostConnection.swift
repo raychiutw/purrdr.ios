@@ -331,6 +331,12 @@ public actor HTTPSHostConnection: HostConnection {
         await session?.setHeartbeat(currentHeartbeat)
     }
 
+    /// 現有的連線(沒有或已斷線就是 `nil`),不撥號:收尾類的操作(關閉對話)用,斷線時不該為了關閉再連一次。
+    func existingSession() async -> HostServiceSession? {
+        if let session, await session.isOpen { return session }
+        return nil
+    }
+
     func liveSession() async throws -> HostServiceSession {
         if let session, await session.isOpen { return session }
         if let connecting { return try await connecting.value }
