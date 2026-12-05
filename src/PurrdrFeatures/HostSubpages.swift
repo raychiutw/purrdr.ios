@@ -32,7 +32,7 @@ struct HostServicePage: View {
         List {
             Group {
                 if let service = models.hostService {
-                    HostServiceSection(model: service) {
+                    HostServiceSection(model: service, workingAgents: hosts.workingAgentCount(on: hostID), repair: repairAction) {
                         extraRows(service)
                     }
                 }
@@ -42,6 +42,12 @@ struct HostServicePage: View {
         .appGroupedList()
         .task { await models.pairedDevices?.load() }
         .accessibilityIdentifier("hosts.hostService.page")
+    }
+
+    /// 權杖被撤銷後的「重新連線」:只有 SSH 主機給(HTTPS 主機的重新配對在連線設定)。
+    private var repairAction: (@MainActor @Sendable () async -> Void)? {
+        guard hosts.hosts.first(where: { $0.id == hostID })?.ssh != nil else { return nil }
+        return { [hosts, hostID] in hosts.resetHostServicePairing(for: hostID) }
     }
 
     @ViewBuilder

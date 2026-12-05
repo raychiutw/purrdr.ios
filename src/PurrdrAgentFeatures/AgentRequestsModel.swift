@@ -31,6 +31,9 @@ public final class AgentRequestsModel {
     @ObservationIgnored private var cardModels: [String: QuestionCardModel] = [:]
     @ObservationIgnored private var isRunning = false
 
+    /// 有接草稿存放(正式組合要有:app 重開後提問草稿還在)。
+    package var hasDraftStore: Bool { draftStore != nil }
+
     public init(host: any AgentRequestHosting, draftStore: (any QuestionDraftStoring)? = nil) {
         self.host = host
         self.draftStore = draftStore

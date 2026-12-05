@@ -148,10 +148,12 @@ extension HostServiceAccess {
             },
             // SSH 主機經橋接的主機服務也是同一個替身(#783:推播外掛安裝、資料夾、slash 都只走主機服務)。
             makeBridgeConnection: { _, _ in
-                UITestingHostServiceConnection(
+                var connection = UITestingHostServiceConnection(
                     base: base, deviceToken: { UITestingHostServiceConnection.token },
                     directory: directory,
                     hostService: UITestingHostServiceState(installedVersion: hostServiceVersion))
+                connection.rejectsOutdatedStatus = true
+                return connection
             })
     }
 }
@@ -195,6 +197,8 @@ private struct UITestingHostServiceConnection: ForwardingHostConnection {
     let hostService: UITestingHostServiceState
     /// 主機端的 Send When Done 佇列(#305):在記憶體裡。
     let sendWhenDoneState = UITestingSendWhenDoneHost()
+    /// SSH 橋接的替身:主機服務太舊時讀狀態與真橋接一樣丟「太舊」(主機頁出現安裝或更新入口,A1)。
+    var rejectsOutdatedStatus = false
 
     func hostServiceVersion() async throws -> String? { hostService.installedVersion }
 
@@ -378,7 +382,10 @@ extension UITestingHostServiceConnection: PushPluginInstallerProviding {
 /// UI 測試的主機服務管理(#290):有新版 `latestVersion`;立即更新後重新連線就是新版。唯讀權杖的寫入被拒。
 extension UITestingHostServiceConnection: HostServiceManaging {
     func hostServiceUpdateStatus() async throws -> HostServiceUpdateStatus {
-        hostService.status
+        if rejectsOutdatedStatus, !HostServiceRequirement.isSatisfied(by: hostService.installedVersion) {
+            throw HostServiceBridgeError.updateRequired
+        }
+        return hostService.status
     }
 
     func updateHostService() async throws -> HostServiceUpdateStart {

@@ -55,6 +55,10 @@ struct HostOverviewView: View {
             await usageRefresh.refresh()
         }
         .task {
+            // 主機服務狀態在首頁就讀一次:舊主機各問一次的自動詢問(#779)靠它;之前只有進子頁才讀,詢問永遠不會觸發。
+            if let hostID, let service = statusCache.models(for: hostID, hosts: hosts)?.hostService, service.content == .loading {
+                await service.refresh()
+            }
             await hosts.checkHostServiceVersions()
             await hosts.refreshOverviewFacts(for: overview.host)
         }
@@ -65,14 +69,24 @@ struct HostOverviewView: View {
 
     private var needsHostServiceUpgrade: Bool {
         guard let hostID, let content = statusCache.models(for: hostID, hosts: hosts)?.hostService?.content else { return false }
-        return HostHomeLayout.needsHostServiceUpgrade(content: content)
+        return HostHomeLayout.needsHostServiceUpgrade(content: content) && upgradePromptDestination(for: hostID) != nil
+    }
+
+    /// 有地方可帶才問:SSH 主機到安裝流程,HTTPS 主機到「怎麼更新」說明頁(A3)。
+    private func upgradePromptDestination(for hostID: UUID) -> HostHomeLayout.UpgradePromptDestination? {
+        let row = hosts.rows.first { $0.id == hostID }
+        let hasInstaller = hosts.hosts.first { $0.id == hostID }.flatMap { hosts.hostServiceInstaller(for: $0) } != nil
+        return HostHomeLayout.upgradePromptDestination(
+            hasInstaller: hasInstaller, hasUpdateInstructions: row?.hostServiceUpdate != nil && row?.hostServiceUpdateCommands != nil)
     }
 
     /// 既有使用者的舊主機:第一次看到太舊時自動開更新頁,之後只能從「安裝或更新主機服務」自己再開(#779)。
     private func promptHostServiceUpgradeOnce(needsUpgrade: Bool) {
-        guard let hostID, hosts.shouldAutoPromptHostServiceUpgrade(for: hostID, needsUpgrade: needsUpgrade) else { return }
+        guard let hostID, needsUpgrade, hosts.shouldAutoPromptHostServiceUpgrade(for: hostID, needsUpgrade: needsUpgrade),
+            let destination = upgradePromptDestination(for: hostID)
+        else { return }
         hosts.markHostServiceUpgradePrompted(hostID)
-        openRoute(.hostServiceInstall(hostID))
+        openRoute(destination == .install ? .hostServiceInstall(hostID) : .hostServiceUpdate(hostID))
     }
 
     @ViewBuilder

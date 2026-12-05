@@ -187,6 +187,12 @@ public final class HostsModel {
     /// 真主機的主機寫入同意(以主機 id 為鍵);移除主機時清除。
     private let hostConsent: any HostWriteConsentStore
     private let agentIntegrationConsent: any AgentIntegrationConsentStoring
+    private var questionDraftsDirectory: URL?
+
+    /// 一台主機的提問草稿資料夾:每台主機各自一個(`pruneDrafts` 只認自己看板上的請求)。
+    nonisolated static func questionDraftsFolder(_ root: URL, host id: UUID) -> URL {
+        root.appending(path: id.uuidString, directoryHint: .isDirectory)
+    }
     /// 推播(後台、權限、配對紀錄);`nil` 時沒有推播。
     private let pushService: PushService?
     /// 帳號頁「通知裝置」(#266);沒有推播時是 `nil`。
@@ -236,6 +242,7 @@ public final class HostsModel {
         skeletonRowCounts: any SkeletonRowCountStore = InMemorySkeletonRowCountStore(),
         offlineQueues: any OfflineQueueStore = InMemoryOfflineQueueStore(),
         agentIntegrationConsent: any AgentIntegrationConsentStoring = InMemoryAgentIntegrationConsent(),
+        questionDraftsDirectory: URL? = nil,
         diagnostics: DiagnosticLog = .system(category: "hosts"),
         publicModelCatalog: (any PublicModelCatalogFetching)? = nil, sleep: @escaping Sleep = Sleeping.task,
         makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
@@ -300,7 +307,12 @@ public final class HostsModel {
             skeletonRowCounts: skeletonRowCounts,
             usageDisplay: usageDisplay,
             hostConsent: hostConsent,
-            agentIntegrationConsent: agentIntegrationConsent)
+            agentIntegrationConsent: agentIntegrationConsent,
+            questionDrafts: { host in
+                guard case .host(let id) = host else { return nil }
+                return questionDraftsDirectory.map { FileQuestionDraftStore(directory: Self.questionDraftsFolder($0, host: id)) }
+            })
+        self.questionDraftsDirectory = questionDraftsDirectory
         rebuildMembers()
         agentList.selectHost = { [weak self] host in self?.select(host) }
         // Demo 模式中的目前主機不存:結束後要還原成進入前的(#741)。
@@ -339,7 +351,7 @@ public final class HostsModel {
     /// 換選取中主機就換成那台的(讀過的主題留著，切回來不必等下一次輪詢)。
     public var hostTheme: HostThemeModel { member(for: selection).hostTheme }
     /// 選取中主機有沒有主機主題(HTTPS 主機沒有,#730):沒有就不套用也不輪詢。
-    var offersHostTheme: Bool { member(for: selection).offersMachineSettings }
+    var offersHostTheme: Bool { member(for: selection).offersHostTheme }
     /// 選取中主機的「You should know」註記(設定頁撤掉修改用，#23)。每台主機各自一份，寫回的同意以主機為單位記住。
     public var youShouldKnow: YouShouldKnowModel { member(for: selection).youShouldKnow }
 
@@ -420,7 +432,8 @@ public final class HostsModel {
             }
         }
         let isReady = status != .needsPairing && status != .needsReconfirmation
-        let pairedHostService = usesHostService && isReady
+        // SSH 主機也經橋接用主機服務(ADR-0018):已存且已確認的主機都有「主機服務」區(沒裝時提供安裝入口,A1)。
+        let pairedHostService = configuration != nil && isReady
         let hasUsageSource: Bool = switch status {
         case .demo, .needsPairing, .needsReconfirmation, .herdrTooOld: false
         case .connecting, .online, .readOnly, .offline: true
@@ -551,7 +564,15 @@ public final class HostsModel {
     /// 主機編輯頁的主機服務與已配對裝置區塊(#290、#291)用的連線：已配對的 HTTPS 主機才有。
     public func hostStatusConnection(for id: UUID) -> (any HostConnection)? {
         guard let host = hosts.first(where: { $0.id == id }), canConnect(host) else { return nil }
+        if host.ssh != nil { return connections.ssh.hostStatusConnection(for: host) }
         return connections.https.connection(for: host)
+    }
+
+    /// 裝置權杖被主機撤銷後的「重新連線」(B2,SSH 主機):清掉舊權杖,下次連線經 SSH 的 `ssh-pair` 換新的。
+    /// 撤銷是使用者在主機上的決定,所以只由明確的按鈕觸發,不自動重換。
+    public func resetHostServicePairing(for id: UUID) {
+        guard let host = hosts.first(where: { $0.id == id }), host.ssh != nil else { return }
+        try? hostService.tokens.setDeviceToken(nil, for: id)
     }
 
     /// 這台舊主機要不要自動跳出更新詢問(#779):只問一次,之後使用者從主機首頁自行再開。
@@ -799,6 +820,7 @@ public final class HostsModel {
         }
         hostConsent.revokeAll(host: id.uuidString)
         agentIntegrationConsent.forget(hostKey: HostSelection.host(id).storedValue)
+        if let questionDraftsDirectory { try? FileManager.default.removeItem(at: Self.questionDraftsFolder(questionDraftsDirectory, host: id)) }
         // 刪除主機也清掉它的離線佇列(#301)。
         offlineQueues.discard(.host(id))
         hosts.removeAll { $0.id == id }
@@ -847,7 +869,12 @@ public final class HostsModel {
         pendingMerge = nil
         guard let kept = hosts.first(where: { $0.id == pending.keptID }), let added = hosts.first(where: { $0.id == pending.addedID }) else { return }
         let merged = HostMerge.merged(kept, with: added)
+        // 兩台都有裝置權杖時被併入那台的不會搬過去:撤銷它,主機上才不會留一筆沒人用的已配對裝置(B9)。
+        let leftoverToken = (try? hostService.tokens.deviceToken(for: kept.id)) != nil ? (try? hostService.tokens.deviceToken(for: added.id)) : nil
         try moveSettings(from: added.id, to: kept.id)
+        if let leftoverToken, let address = added.hostService {
+            hostService.revokeWithoutWaiting(leftoverToken, at: address)
+        }
         try store.save(merged.host)
         hosts = (try? sortedHosts()) ?? hosts
         dropChannel(of: kept.id)

@@ -30,6 +30,8 @@ struct HostMemberEnvironment {
     var hostConsent: any HostWriteConsentStore = InMemoryHostWriteConsentStore()
     /// 各主機的 Agent 整合同意與「之後再說」(#828)。
     var agentIntegrationConsent: any AgentIntegrationConsentStoring = InMemoryAgentIntegrationConsent()
+    /// 各主機的提問草稿存放(ADR-0020、#807):每台主機各自一個資料夾(`pruneDrafts` 只清這台看板上沒有的草稿);`nil` 是不存(測試、Demo)。
+    var questionDrafts: @MainActor (HostSelection) -> (any QuestionDraftStoring)? = { _ in nil }
 
     /// 沒有接上主機清單的成員(測試只看能力組時用):名冊是空的,畫面 model 工廠回傳的內容沒有意義。
     static var inert: HostMemberEnvironment {
@@ -80,6 +82,8 @@ package final class HostMember {
     let state: HostState
     /// 這台主機提供 You should know 等要主機通道的設定(#730;HTTPS 主機沒有主機通道,不提供);主題與 Codex 啟動器走主機服務,不看這個。
     var offersMachineSettings: Bool { capabilities.machineSettings.value != nil }
+    /// 主機主題走主機服務(`hostTheme` 能力),與設定頁的主題列看同一個能力(B4);不看 `machineSettings`。
+    var offersHostTheme: Bool { capabilities.hostTheme.value != nil }
     /// 主機頁的 Codex 啟動器(#274):每台主機一份,成員重建(主機設定改了、刪除)時一起丟掉。
     var codexLauncher: CodexLauncherModel?
     /// 這台主機的 Agent 整合(#828):設定頁、新增聊天、聊天卡片共用一份,成員重建時一起丟掉。
@@ -100,7 +104,7 @@ package final class HostMember {
         uploader = capabilities.uploads
         gitChanges = capabilities.git
         sendWhenDoneHost = capabilities.sendWhenDone.value
-        agentRequests = capabilities.hostServiceConnection.value.map { AgentRequestsModel(host: $0) }
+        agentRequests = capabilities.hostServiceConnection.value.map { AgentRequestsModel(host: $0, draftStore: environment.questionDrafts(host)) }
         let connection = capabilities.connection
         client = HerdrClient(connection: connection)
         transcripts = TranscriptReader(connection: connection)

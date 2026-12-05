@@ -49,6 +49,19 @@ struct HTTPSHostConnectionTests {
         #expect(version == "0.9.5")
     }
 
+    @Test("斷線後關閉對話不重新撥號(SSH 會因此跳驗證或重跑配對)")
+    func closingConversationDoesNotRedial() async throws {
+        let service = try await FakeHostService.start()
+        defer { Task { await service.stop() } }
+        let connection = Self.connection(to: service)
+        _ = try await HerdrClient(connection: connection).snapshot()
+        await connection.disconnect()
+
+        await connection.closeConversation(streamID: "s1")
+
+        #expect(service.log.connections == 1, "關閉對話又撥了一次號")
+    }
+
     @Test("按鍵送到主機服務的 pane.send_keys")
     func sendKeys() async throws {
         let service = try await FakeHostService.start()

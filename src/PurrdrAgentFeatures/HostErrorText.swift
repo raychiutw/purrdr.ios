@@ -37,6 +37,8 @@ package enum HostErrorText {
             String(localized: "This device can’t create a key. Import a key or use a password.")
         case let error as SSHKeyImportError:
             keyImportMessage(error)
+        case let error as HostServiceBridgeError:
+            bridgeMessage(error)
         case let error as HostServiceError:
             connection == .https ? hostServiceFlowMessage(error) : hostServiceMessage(error)
         default:
@@ -101,15 +103,29 @@ package enum HostErrorText {
         }
     }
 
+    /// SSH 橋接主機服務失敗的說明:給不熟悉技術的人看,只說下一步(A2)。
+    package static func bridgeMessage(_ error: HostServiceBridgeError) -> String {
+        switch error {
+        case .notInstalled:
+            String(localized: "Purrdr isn’t set up on this host yet. In Hosts, open this host and tap Install or Update the Host Service.")
+        case .updateRequired:
+            String(localized: "Purrdr on this host is out of date. In Hosts, open this host and tap Install or Update the Host Service.")
+        case .pairingTimedOut:
+            String(localized: "This host didn’t finish connecting in time. Make sure it’s on, then try again.")
+        case .failed:
+            String(localized: "Couldn’t connect Purrdr to this host. Try again, or open this host in Hosts and tap Install or Update the Host Service.")
+        }
+    }
+
     /// HTTPS 連線方式(主機服務)的說明。權杖失效時引導重新配對。
     package static func hostServiceMessage(_ error: HostServiceError) -> String {
         switch error {
         case .notPaired:
-            String(localized: "This device isn’t paired with this host. Edit the host and pair again with a new pairing code.")
+            String(localized: "This device isn’t connected to this host. In Hosts, open this host to connect again.")
         case .deviceTokenInvalid:
-            String(localized: "The host doesn’t recognize this device anymore. Edit the host and pair again with a new pairing code.")
+            String(localized: "The host doesn’t recognize this device anymore. In Hosts, open this host to connect again.")
         case .deviceTokenRevoked:
-            String(localized: "This device was removed from the host. Edit the host and pair again with a new code.")
+            String(localized: "This device was removed from the host. In Hosts, open this host to connect again.")
         case .pairingCodeInvalid:
             String(localized: "This pairing code isn’t valid or was already used. On the host, run purrdr-host-service pair again for a new code.")
         case .pairingCodeExpired:
@@ -129,11 +145,11 @@ package enum HostErrorText {
         case .deviceUnknown:
             String(localized: "This host doesn’t have that device anymore. Refresh the list.")
         case .unsupported:
-            String(localized: "This isn’t available over HTTPS yet.")
+            String(localized: "This isn’t available on this host yet.")
         case .hostServiceUpdateRequired(_, let installedVersion?):
-            String(localized: "This needs a newer Purrdr host service (this host has \(installedVersion)). Update the host service on the host; Hosts shows the command.")
+            String(localized: "This needs a newer Purrdr host service (this host has \(installedVersion)). In Hosts, open this host to update the host service.")
         case .hostServiceUpdateRequired(_, nil):
-            String(localized: "This needs a newer Purrdr host service. Update the host service on the host; Hosts shows the command.")
+            String(localized: "This needs a newer Purrdr host service. In Hosts, open this host to update the host service.")
         case .hostNotFound:
             String(localized: "Couldn’t find this host. Check the address, and that Tailscale is on for this device.")
         case .notOnTailnet:

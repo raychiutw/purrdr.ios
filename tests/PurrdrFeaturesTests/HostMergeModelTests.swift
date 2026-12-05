@@ -2,6 +2,7 @@ import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrFeatures
+import PurrdrHTTPS
 import PurrdrTestSupport
 import Testing
 
@@ -30,6 +31,8 @@ struct HostMergeModelTests {
     let icons = InMemoryHostIconStore()
     let recorder = Recorder()
 
+    let http = FakeHostServiceHTTP()
+
     func makeModel(hosts: [HostConfiguration]) -> HostsModel {
         store.hosts = hosts
         let service = PushService(
@@ -43,7 +46,7 @@ struct HostMergeModelTests {
             isSignedIn: { true })
         let model = HostsModel(
             store: store, demoChannel: FakeHost(), hostIcons: icons, credentials: HostCredentials(secrets: secrets),
-            hostService: HostServiceAccess(tokens: tokens), push: service, makeChannel: ChannelFactory().make)
+            hostService: HostServiceAccess(tokens: tokens, pairing: HostServicePairing(http: http)), push: service, makeChannel: ChannelFactory().make)
         model.changeRecorder = recorder
         model.load()
         return model
@@ -87,6 +90,22 @@ struct HostMergeModelTests {
         #expect(model.pendingMerge == nil)
         #expect(recorder.deleted == [https.id])
         #expect(recorder.saved.contains(ssh.id))
+    }
+
+    @Test("兩台都有裝置權杖時,被併入主機的權杖要撤銷,不在主機上留下沒人用的已配對裝置(B9)")
+    func retiredDeviceTokenIsRevokedWhenKeptHostHasItsOwn() async throws {
+        try tokens.setDeviceToken("kept-token", for: ssh.id)
+        try tokens.setDeviceToken("retired-token", for: https.id)
+        let model = makeModel(hosts: [ssh, https])
+        try model.learnHostServiceID(Self.sharedHostID, for: ssh.id)
+        try model.learnHostServiceID(Self.sharedHostID, for: https.id)
+
+        try await model.confirmPendingMerge()
+
+        for _ in 0..<100 where http.requests.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(try tokens.deviceToken(for: ssh.id) == "kept-token")
+        #expect(http.requests.map(\.bearerToken) == ["retired-token"], "被併入主機的權杖沒有撤銷")
+        #expect(http.requests.first?.url.path() == "/v1/revoke")
     }
 
     @Test("確認合併後祕密、裝置權杖、推播配對與圖示都歸到留下的主機，不遺失")

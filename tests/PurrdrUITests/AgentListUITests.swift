@@ -14,10 +14,13 @@ final class AgentListUITests: XCTestCase {
     /// 往上滑時系統收合大標題,回到頂端大標題回來。
     @MainActor
     func testChatListTopBarCollapsesOnScroll() {
-        // 字級調大讓 Spaces 的列夠多、列表高過畫面才捲得動(Demo 的列不多)。
-        let app = XCUIApplication.launchUITesting(flags: [.demoCompanions], contentSize: "UICTContentSizeCategoryXXXL")
+        // 字級調大讓列夠高、列表高過畫面才捲得動(Demo 的列不多):XXXL 下 9 列加起來只有約 730pt、比畫面矮(實測捲動範圍不到一個大標題高,
+        // #878 把列的預覽與標題縮小後才如此),所以用 AX 字級;大標題收合與搜尋欄的斷言不放寬。
+        let app = XCUIApplication.launchUITesting(flags: [.demoCompanions], contentSize: "UICTContentSizeCategoryAccessibilityM")
         XCTAssertTrue(app.reveal(row("w1:p1", in: app)))
         let title = app.topBarTitle("Chats")
+        // 字級大時 reveal 已經把列表捲下去、大標題收合了:先輕掃回頂端,再以展開狀態為準。
+        for _ in 0..<6 where !title.exists { app.collectionViews.firstMatch.swipeDown() }
         XCTAssertTrue(title.waitUntilExists(timeout: 5), "沒有大標題")
         let host = app.buttons["toolbar.currentHost"].firstMatch
         let newChat = app.buttons["toolbar.newChat"].firstMatch
