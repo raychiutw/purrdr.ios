@@ -184,7 +184,15 @@ final class DailySmokeUITests: XCTestCase {
         step("終端機") {
             app.openConversationTerminal()
             XCTAssertTrue(app.descendants(matching: .any)["terminal.screen"].firstMatch.waitUntilExists(timeout: 10), "沒有打開終端機")
-            back(app)
+            // 互切(#919):終端機頂列的聊天鈕回到該 Agent 的對話,聊天頂列的終端機鈕念「Terminal」。
+            let chat = app.buttons["chat.open"].firstMatch
+            XCTAssertTrue(chat.waitUntilExists(timeout: 5), "終端機頂列沒有聊天鈕")
+            XCTAssertEqual(chat.label, "Chat", "聊天鈕的 VoiceOver 標籤")
+            chat.tap()
+            XCTAssertTrue(app.conversationBar.waitUntilExists(timeout: 10), "點聊天鈕後沒有回到對話")
+            let toTerminal = app.buttons["terminal.open"].firstMatch
+            XCTAssertTrue(toTerminal.waitUntilExists(timeout: 5), "回到對話後沒有終端機鈕")
+            XCTAssertEqual(toTerminal.label, "Terminal", "終端機鈕的 VoiceOver 標籤")
         }
         step("別的聊天變成需要你:橫幅出現,點了開 notes 的聊天") {
             let open = app.buttons["needsYou.banner.open"]

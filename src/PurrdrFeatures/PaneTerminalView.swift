@@ -15,10 +15,7 @@ public struct PaneSwitchButton: View {
     public var body: some View {
         Button(action: action) {
             Label {
-                switch target {
-                case .terminal: Text("Terminal")
-                case .chat: Text("Open Chat")
-                }
+                Text(target.title)
             } icon: {
                 Image(symbolName: target.symbol)
             }

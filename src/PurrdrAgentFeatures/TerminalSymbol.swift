@@ -1,3 +1,5 @@
+import Foundation
+
 /// 全 app 終端機圖示的唯一定義(#919):系統 SF Symbol `apple.terminal`,不再有自訂符號。
 /// 未知 Agent 的列圖示是系統的 `terminal`(PurrdrCore 看不到這裡)。
 public enum TerminalSymbol {
@@ -17,11 +19,11 @@ public enum PaneSwitchTarget: Sendable, Equatable {
         }
     }
 
-    /// 按鈕標題(也是 VoiceOver 念的字)。
-    public var title: String {
+    /// 按鈕標題(也是 VoiceOver 念的字):畫面直接用它(`Text(target.title)`),不在 view 裡再寫一份。
+    public var title: LocalizedStringResource {
         switch self {
-        case .terminal: "Terminal"
-        case .chat: "Open Chat"
+        case .terminal: LocalizedStringResource("Terminal")
+        case .chat: LocalizedStringResource("Chat")
         }
     }
 
@@ -32,8 +34,4 @@ public enum PaneSwitchTarget: Sendable, Equatable {
         }
     }
 
-    /// 切過去之後,畫面頂列上對應的反向鈕。
-    public var other: PaneSwitchTarget {
-        self == .terminal ? .chat : .terminal
-    }
 }

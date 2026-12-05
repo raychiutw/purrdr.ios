@@ -172,15 +172,13 @@ struct HostIconTests {
     }
     #endif
 
-    @Test("聊天與終端機互切:終端機鈕念「Terminal」、聊天鈕念「Open Chat」(繁中「聊天」),符號與識別碼各自固定")
+    @Test("聊天與終端機互切:畫面用的標題就是 title(終端機念「Terminal」、聊天鈕念「Chat」),符號與識別碼各自固定")
     func paneSwitchTargets() {
         #expect(PaneSwitchTarget.terminal.symbol == "apple.terminal")
-        #expect(PaneSwitchTarget.terminal.title == "Terminal")
+        #expect(String(localized: PaneSwitchTarget.terminal.title) == "Terminal")
         #expect(PaneSwitchTarget.terminal.identifier == "terminal.open")
         #expect(PaneSwitchTarget.chat.symbol == "bubble.left")
-        #expect(PaneSwitchTarget.chat.title == "Open Chat")
+        #expect(String(localized: PaneSwitchTarget.chat.title) == "Chat")
         #expect(PaneSwitchTarget.chat.identifier == "chat.open")
-        #expect(PaneSwitchTarget.terminal.other == .chat)
-        #expect(PaneSwitchTarget.chat.other == .terminal)
     }
 }
