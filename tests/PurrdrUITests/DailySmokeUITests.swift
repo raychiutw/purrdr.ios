@@ -277,7 +277,9 @@ final class DailySmokeUITests: XCTestCase {
             let used = app.buttons["Used"].firstMatch
             XCTAssertTrue(app.scrollIntoView(used, search: .down) || used.exists, "聊天與輸入沒有用量顯示的「已用」(#389)")
             app.openSettingsTab()
-            XCTAssertTrue(app.buttons["settings.accountCard"].firstMatch.exists, "返回後沒有回到設定根頁")
+            // 根頁往下捲過(上一步把列捲到「結束 Demo」膠囊上方),帳號卡在畫面外時是 lazy,先捲回最上面。
+            let accountCard = app.buttons["settings.accountCard"].firstMatch
+            XCTAssertTrue(app.scrollIntoView(accountCard, search: .up) || accountCard.exists, "返回後沒有回到設定根頁")
         }
         step("新增聊天") {
             app.openNewChat()

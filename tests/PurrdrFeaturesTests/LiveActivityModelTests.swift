@@ -22,10 +22,17 @@ final class FakeLiveActivityController: LiveActivityControlling {
     func apply(_ content: LiveActivityContentState, staleDate: Date?) async -> LiveActivityApplyResult {
         applied.append(content)
         staleDates.append(staleDate)
+        hasLiveActivity = nextResult == .running
         return nextResult
     }
 
     func end() async { endCount += 1 }
+
+    /// 系統設定有沒有允許(測試改它模擬使用者到 iPhone 設定關掉)。
+    var areActivitiesEnabled = true
+    /// 鎖定畫面上有沒有一張還在的(`apply` 回 `.running` 時為真;測試改它模擬滑掉)。
+    var hasLiveActivity = false
+    var onActivityEnded: (@MainActor () -> Void)?
 }
 
 @MainActor

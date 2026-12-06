@@ -28,6 +28,13 @@ struct LaunchConfigurationTests {
         #expect(!parse(.uiTestingAnimations).disablesAnimations)
     }
 
+    @Test("-uiTestingLiveActivityOff 模擬系統設定關掉即時動態;沒帶 -uiTesting 不生效")
+    func liveActivityOffFlag() {
+        #expect(parse(.uiTesting, .uiTestingLiveActivityOff).disablesLiveActivity)
+        #expect(!parse(.uiTesting).disablesLiveActivity)
+        #expect(!parse(.uiTestingLiveActivityOff).disablesLiveActivity)
+    }
+
     @Test("-uiTestingPlusOff 模擬上架版(Plus 關閉),與會員情境互不影響;沒帶 -uiTesting 不生效")
     func plusOffFlag() {
         #expect(parse(.uiTesting, .uiTestingPlusOff).disablesPlus)
