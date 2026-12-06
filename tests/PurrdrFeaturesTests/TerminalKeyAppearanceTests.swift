@@ -4,12 +4,12 @@ import Testing
 /// 終端機按鍵列每顆鍵的外觀狀態(#241、hig-audit 11.2、11.3)。
 @Suite("終端機按鍵列外觀")
 struct TerminalKeyAppearanceTests {
-    @Test("可用的一般鍵：主要色文字、沒有底")
+    @Test("可用的一般鍵：主要色文字、實心底(按鍵列不透明,#921)")
     func enabledKeyUsesPrimaryTextWithoutFill() {
         let appearance = TerminalKeyAppearance(isLocked: false, isEnabled: true, isPressed: false)
 
         #expect(appearance.text == .primary)
-        #expect(appearance.fill == .none)
+        #expect(appearance.fill == .solid)
     }
 
     @Test("停用時文字變暗")
@@ -41,10 +41,16 @@ struct TerminalKeyAppearanceTests {
         #expect(appearance.fill == .lockedPressed)
     }
 
-    @Test("停用時不顯示按壓底")
+    @Test("停用時不顯示按壓底，仍是實心底")
     func disabledKeyIgnoresPress() {
         let appearance = TerminalKeyAppearance(isLocked: false, isEnabled: false, isPressed: true)
 
-        #expect(appearance.fill == .none)
+        #expect(appearance.fill == .solid)
+    }
+
+    @Test("鍵盤升起才有完整按鍵列，收起時只剩鍵盤鈕(#921)")
+    func presentationFollowsKeyboard() {
+        #expect(TerminalKeyBarPresentation(isKeyboardVisible: true) == .fullBar)
+        #expect(TerminalKeyBarPresentation(isKeyboardVisible: false) == .keyboardButton)
     }
 }

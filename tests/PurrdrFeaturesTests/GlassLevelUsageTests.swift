@@ -82,4 +82,13 @@ struct GlassLevelUsageTests {
         #expect(stop.contains("buttonStyle(.bordered)"))
         #expect(stop.contains(".buttonBorderShape(.capsule)"))
     }
+
+    @Test("終端機按鍵列不用玻璃(#921):不透明底,沒有 glassEffect 與 GlassEffectContainer")
+    func terminalKeyBarIsOpaque() throws {
+        let view = try SourceScan.file("PaneTerminalView.swift")
+        let bar = try #require(view.declaration("struct", "TerminalKeyBar"))
+        #expect(!bar.contains("glassEffect"))
+        #expect(!bar.contains("GlassEffectContainer"))
+        #expect(bar.contains("secondarySystemGroupedBackground"))
+    }
 }

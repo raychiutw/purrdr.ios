@@ -106,6 +106,12 @@ final class PaneTerminalUITests: XCTestCase {
             XCTAssertEqual(input.value(forKey: "hasKeyboardFocus") as? Bool, false, "進入時輸入元件不該是焦點")
             XCTAssertFalse(app.keyboards.firstMatch.exists, "進入時不該升起鍵盤")
             XCTAssertEqual(app.buttons["terminal.key.keyboard"].firstMatch.label, "Show Keyboard")
+            // 鍵盤收起時只有右下角的鍵盤鈕,沒有完整按鍵列(#921)。
+            XCTAssertFalse(app.buttons["terminal.key.esc"].firstMatch.exists, "鍵盤收起時不該有按鍵列")
+            XCTAssertFalse(app.buttons["terminal.key.paste"].firstMatch.exists, "鍵盤收起時不該有貼上鍵")
+            let keyboardButton = app.buttons["terminal.key.keyboard"].firstMatch
+            XCTAssertGreaterThanOrEqual(keyboardButton.frame.width.rounded(), 44)
+            XCTAssertGreaterThanOrEqual(keyboardButton.frame.height.rounded(), 44)
         }
 
         // Demo 的 Pane 依 terminal.scroll 捲主機端 scrollback;打字後回到最新(#88 故事 17、19)。
@@ -170,8 +176,10 @@ final class PaneTerminalUITests: XCTestCase {
             keyboard.tap()
             XCTAssertEqual(keyboard.label, "Show Keyboard")
             XCTAssertEqual(input.value(forKey: "hasKeyboardFocus") as? Bool, false, "收起鍵盤後輸入元件不是焦點")
+            XCTAssertTrue(app.buttons["terminal.key.esc"].firstMatch.waitUntilGone(timeout: 5), "收起鍵盤後按鍵列要收掉(#921)")
             keyboard.tap()
             XCTAssertEqual(input.value(forKey: "hasKeyboardFocus") as? Bool, true, "叫出鍵盤後輸入元件回到焦點")
+            XCTAssertTrue(app.buttons["terminal.key.esc"].firstMatch.waitUntilExists(timeout: 5), "叫出鍵盤後按鍵列回來(#921)")
             app.typeEnglish("x")
             screen.expectValue(containing: "ls^[x")
         }

@@ -3,7 +3,7 @@ struct TerminalKeyAppearance: Equatable, Sendable {
     /// 文字色：終端機強制深色，`primary` 即白字。
     enum Text: Sendable { case primary, dimmed }
     /// 鍵的底色，由淺到深。
-    enum Fill: Sendable { case none, pressed, locked, lockedPressed }
+    enum Fill: Sendable { case none, solid, pressed, locked, lockedPressed }
 
     let text: Text
     let fill: Fill
@@ -15,7 +15,16 @@ struct TerminalKeyAppearance: Equatable, Sendable {
         case (true, true): fill = .lockedPressed
         case (true, false): fill = .locked
         case (false, true): fill = .pressed
-        case (false, false): fill = .none
+        case (false, false): fill = .solid
         }
+    }
+}
+
+/// 按鍵列的呈現(#921):鍵盤升起才有完整按鍵列,收起時只剩右下角一顆鍵盤鈕。
+enum TerminalKeyBarPresentation: Equatable, Sendable {
+    case fullBar, keyboardButton
+
+    init(isKeyboardVisible: Bool) {
+        self = isKeyboardVisible ? .fullBar : .keyboardButton
     }
 }

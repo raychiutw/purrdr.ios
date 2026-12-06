@@ -96,7 +96,17 @@ public struct TerminalSessionView: View {
             }
             TerminalScreen(model: model, handle: screen, clipboardRequests: clipboardRequests, theme: hostTheme?.terminal)
                 .padding(.horizontal, 4)
-            TerminalKeyBar(model: model, screen: screen)
+            // 按鍵列只在鍵盤升起時顯示(#921);收起時右下角只剩一顆鍵盤鈕,終端機幾乎全螢幕。
+            if TerminalKeyBarPresentation(isKeyboardVisible: screen.isKeyboardVisible) == .fullBar {
+                TerminalKeyBar(model: model, screen: screen)
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if TerminalKeyBarPresentation(isKeyboardVisible: screen.isKeyboardVisible) == .keyboardButton {
+                KeyboardToggle(screen: screen)
+                    .background(SwiftUI.Color(UIColor.secondarySystemGroupedBackground), in: .circle)
+                    .padding(12)
+            }
         }
         .background(hostTheme?.terminal.map { SwiftUI.Color($0.background) } ?? SwiftUI.Color.black)
         .environment(\.colorScheme, .dark)
@@ -313,7 +323,7 @@ struct FontSizeMenu: View {
 
 // MARK: - 按鍵列
 
-/// 按鍵列：單一玻璃容器(按鍵不各自做成玻璃)。左邊可橫捲的按鍵，Esc、Tab、Ctrl、Alt 排最前面，
+/// 按鍵列：不透明底加上緣分隔線、實心按鍵(#921,不用玻璃)。左邊可橫捲的按鍵，Esc、Tab、Ctrl、Alt 排最前面，
 /// 最窄的寬度也不用捲就看得到;列尾固定「貼上」與「收起鍵盤」兩顆鈕。
 struct TerminalKeyBar: View {
     let model: any TerminalSessionModel
@@ -340,14 +350,14 @@ struct TerminalKeyBar: View {
     @State private var foldSplit: TerminalKeyBarFoldSplit?
 
     var body: some View {
-        GlassEffectContainer {
+        VStack(spacing: 0) {
+            Divider()
             if let foldSplit {
                 HStack(spacing: 0) {
                     HStack(spacing: 0) {
                         keyScroller
                     }
                     .padding(.horizontal, 6)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 22))
                     .padding(.leading, 8)
                     .frame(width: foldSplit.leadingWidth)
                     SwiftUI.Color.clear
@@ -357,22 +367,22 @@ struct TerminalKeyBar: View {
                         actionKeys
                     }
                     .padding(.horizontal, 6)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 22))
                     .padding(.trailing, 8)
                     .frame(maxWidth: .infinity, alignment: .trailing)
                 }
+                .padding(.vertical, 6)
             } else {
                 HStack(spacing: 0) {
                     keyScroller
                     Divider().frame(height: 28)
                     actionKeys
                 }
-                .padding(.horizontal, 6)
-                .glassEffect(.regular, in: .rect(cornerRadius: 22))
-                .padding(.horizontal, 8)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 6)
             }
         }
-        .padding(.vertical, 6)
+        // 不透明底(#921):後方終端機文字不透出;不用玻璃。
+        .background(SwiftUI.Color(UIColor.secondarySystemGroupedBackground))
         .background {
             // iOS 27.0 SDK(SwiftUI 8.0.84)沒有 `reservedRegions`,同一版編譯器分不出 SDK,所以以 SwiftUI 模組版本判斷。
             #if !os(iOS) || canImport(SwiftUI, _version: 8.0.85)
@@ -458,6 +468,7 @@ struct BarKeyButton: View {
             .contentShape(.rect)
         }
         .buttonStyle(TerminalKeyButtonStyle(isLocked: isLocked))
+        .padding(2)
         .disabled(!model.isInteractive)
         .accessibilityLabel(key.label)
         .accessibilityValue(key.modifier == nil ? "" : (isLocked ? "Locked" : "Off"))
@@ -481,6 +492,7 @@ struct PasteKey: View {
                 .contentShape(.rect)
         }
         .buttonStyle(TerminalKeyButtonStyle(isLocked: false))
+        .padding(2)
         .disabled(!model.isInteractive)
         .accessibilityLabel("Paste")
         .accessibilityIdentifier("terminal.key.paste")
@@ -500,6 +512,7 @@ struct KeyboardToggle: View {
                 .contentShape(.rect)
         }
         .buttonStyle(TerminalKeyButtonStyle(isLocked: false))
+        .padding(2)
         .accessibilityLabel(screen.isKeyboardVisible ? "Hide Keyboard" : "Show Keyboard")
         .accessibilityIdentifier("terminal.key.keyboard")
     }
@@ -528,9 +541,11 @@ struct TerminalKeyButtonStyle: ButtonStyle {
         private func fillStyle(_ fill: TerminalKeyAppearance.Fill) -> AnyShapeStyle {
             switch fill {
             case .none: AnyShapeStyle(SwiftUI.Color.clear)
-            case .pressed: AnyShapeStyle(.fill.tertiary)
-            case .locked: AnyShapeStyle(.fill.secondary)
-            case .lockedPressed: AnyShapeStyle(.fill)
+            // 實心(不透明)填色:鍵面不受後方影響。
+            case .solid: AnyShapeStyle(SwiftUI.Color(UIColor.tertiarySystemGroupedBackground))
+            case .pressed: AnyShapeStyle(SwiftUI.Color(UIColor.systemGray4))
+            case .locked: AnyShapeStyle(SwiftUI.Color(UIColor.systemGray3))
+            case .lockedPressed: AnyShapeStyle(SwiftUI.Color(UIColor.systemGray2))
             }
         }
     }
@@ -588,7 +603,7 @@ struct TerminalScreen: UIViewRepresentable {
         )
         let view = screen.terminalView
         view.terminalDelegate = context.coordinator
-        // 按鍵列由 SwiftUI 畫(玻璃容器);SwiftTerm 自帶的 accessory 關掉。
+        // 按鍵列由 SwiftUI 畫(不透明底);SwiftTerm 自帶的 accessory 關掉。
         view.inputAccessoryView = nil
         Self.apply(theme, to: view)
         context.coordinator.appliedTheme = theme
