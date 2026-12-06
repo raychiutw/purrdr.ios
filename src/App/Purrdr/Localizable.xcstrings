@@ -14183,17 +14183,6 @@
         }
       }
     },
-    "Suggestion" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "建議"
-          }
-        }
-      }
-    },
     "Suggestion: %@, Fill In" : {
       "extractionState" : "manual",
       "localizations" : {
