@@ -10,7 +10,7 @@ herdr 自己的概念(Workspace、Tab、Pane、Agent 狀態)沿用 herdr 官方�
 
 | repo | 詞彙 |
 |---|---|
-| purrdr.host | 主機服務、主機橋接、主機 ID、HTTPS 埠、標準／自訂安裝、配對碼、裝置權杖、已配對裝置、對話紀錄、事件日誌(已廢止)、Agent hook、主機外掛(日誌 ID 本 repo 沒有條目) |
+| purrdr.host | 主機服務、主機橋接、主機 ID、HTTPS 埠、標準／自訂安裝、配對碼、裝置權杖、已配對裝置、待核准裝置、對話紀錄、事件日誌(已廢止)、Agent hook、主機外掛(日誌 ID 本 repo 沒有條目) |
 | purrdr.server | Purrdr 後台、推播配對、主機在線狀態、通知種類、通知裝置、會員、訂閱 |
 | purrdr.ios | 其餘 |
 
@@ -101,6 +101,10 @@ _歸屬_:purrdr.host(`purrdr.host` 已收下,本 repo 只留指向)
 **已配對裝置**(Paired device):
 定義見 purrdr.host 的 `GLOSSARY.md`「已配對裝置」(raychiutw/purrdr.host)。
 _歸屬_:purrdr.host(`purrdr.host` 已收下,本 repo 只留指向)
+
+**待核准裝置**(Pending device):
+剛用配對碼配對、還要由已核准且非唯讀的裝置同意才能使用的裝置(#904;定義見 purrdr.host 的 `GLOSSARY.md`)。app 的兩端:新裝置顯示「等待同意」與 6 位數**驗證碼**(只在新裝置上,不送到核准裝置);核准的人在已核准裝置上**輸入**新裝置畫面上的驗證碼再按允許,不是比對兩邊畫面。第一台裝置直接通過;唯讀裝置沒有核准動作;拒絕或 10 分鐘沒人同意,新裝置看到明確結果並要重新取得配對碼。
+_歸屬_:purrdr.host(本 repo 只記 app 端的畫面行為)
 
 ## herdr
 

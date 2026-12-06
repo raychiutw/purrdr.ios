@@ -1006,6 +1006,17 @@
         }
       }
     },
+    "6-digit number" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "6 位數字"
+          }
+        }
+      }
+    },
     "7 Days" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7635,6 +7646,17 @@
         }
       }
     },
+    "It will only be able to look, not change anything." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它只能查看，不能更改任何東西。"
+          }
+        }
+      }
+    },
     "Its messages appear here after you send the first message." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7972,6 +7994,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最後更新 %@"
+          }
+        }
+      }
+    },
+    "Later" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "稍後"
           }
         }
       }
@@ -8346,6 +8379,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用範例主機逛一逛"
+          }
+        }
+      }
+    },
+    "Look at the other device. Type the number it shows." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "看一下另一支裝置，輸入它顯示的數字。"
           }
         }
       }
@@ -8900,6 +8944,17 @@
         }
       }
     },
+    "New Device" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新裝置"
+          }
+        }
+      }
+    },
     "New Window" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9226,6 +9281,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已停止追蹤 · 重新載入以再次檢查"
+          }
+        }
+      }
+    },
+    "No one said yes in time, so this device wasn’t added. Get a new pairing code to try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "時間內沒有人同意，所以這支裝置沒有加入。重新取得配對碼再試一次。"
           }
         }
       }
@@ -10077,6 +10143,17 @@
         }
       }
     },
+    "One more step" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還差一步"
+          }
+        }
+      }
+    },
     "Online" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10121,6 +10198,17 @@
         }
       }
     },
+    "Only say yes if this is your device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有這是你自己的裝置時才按允許。"
+          }
+        }
+      }
+    },
     "Only the file mode or an empty file changed." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10150,6 +10238,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請先在主機上開啟一次 Antigravity，再回到這一頁。"
+          }
+        }
+      }
+    },
+    "Open Purrdr on a device you already use with this computer." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在已經連著這台主機的裝置上打開 Purrdr。"
           }
         }
       }
@@ -14933,6 +15032,17 @@
         }
       }
     },
+    "That number doesn’t match. Check the other device and try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "數字不一樣。看一下另一支裝置再試一次。"
+          }
+        }
+      }
+    },
     "That sign-in method already belongs to another member. Combine the two members into one? Both methods will then sign in to the same member, and their hosts and notification devices are combined." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15736,6 +15846,17 @@
         }
       }
     },
+    "The other device said no, so this one wasn’t added. Get a new pairing code to try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另一支裝置不同意，所以這支裝置沒有加入。重新取得配對碼再試一次。"
+          }
+        }
+      }
+    },
     "The other member" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16535,6 +16656,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這支裝置將不再收到任何主機的通知。之後可以在「通知」逐台重新開啟。"
+          }
+        }
+      }
+    },
+    "This device was removed from that computer. Get a new pairing code to try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置已從那台主機移除。重新取得配對碼再試一次。"
           }
         }
       }
@@ -18113,6 +18245,17 @@
         }
       }
     },
+    "Type the 6 digits shown on the other device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請輸入另一支裝置上顯示的 6 位數字。"
+          }
+        }
+      }
+    },
     "Type the folder’s location on the host, like /Users/you/project. This host can’t show a folder list." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19048,6 +19191,17 @@
         }
       }
     },
+    "Waiting for approval" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等待同意"
+          }
+        }
+      }
+    },
     "Waiting for sign-in…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19220,6 +19374,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要開什麼"
+          }
+        }
+      }
+    },
+    "When it asks, type this number:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它詢問時，輸入這個數字："
           }
         }
       }
@@ -19517,6 +19682,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "仍然可以使用這個資料夾。"
+          }
+        }
+      }
+    },
+    "You can’t answer this from this device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置不能回答這個請求。"
           }
         }
       }
@@ -20327,6 +20503,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "「%@」和「%@」看起來是同一台主機。要合併起來，用兩種連線方式都能連嗎？"
+          }
+        }
+      }
+    },
+    "“%@” wants to use %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」想要使用 %@。"
           }
         }
       }

@@ -159,7 +159,22 @@ extension HostServiceAccess {
 }
 
 /// UI 測試的配對與撤銷：照協定回應，不連網路。
-private struct UITestingHostServiceHTTP: HostServiceHTTPSending {
+private final class UITestingHostServiceHTTP: HostServiceHTTPSending, @unchecked Sendable {
+    /// 待核准情境的配對碼(#904):配對後先是待核准並顯示驗證碼 `pendingApprovalCode`,查詢兩次後被核准。
+    static let pendingApprovalPairingCode = "PEND-0001"
+    static let pendingApprovalCode = "482913"
+    private let lock = NSLock()
+    private var statusPolls = 0
+
+    func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse {
+        guard url.path() == "/v1/pair/status" else { throw HostServiceError.unexpectedResponse }
+        let polls = lock.withLock { statusPolls += 1; return statusPolls }
+        let approval: HostServiceProtocol.PairApproval = polls >= 2
+            ? .init(status: .approved)
+            : .init(status: .pending, verificationCode: Self.pendingApprovalCode, expiresAt: "2099-01-01T00:00:00Z")
+        return HostServiceHTTPResponse(status: 200, body: try JSONEncoder().encode(approval))
+    }
+
     func post(_ url: URL, bearerToken: String?, body: Data?) async throws -> HostServiceHTTPResponse {
         if url.path() == "/v1/revoke" { return HostServiceHTTPResponse(status: 204, body: Data()) }
         let code = body.flatMap { try? JSONDecoder().decode(HostServiceProtocol.PairRequest.self, from: $0) }?.pairingCode
@@ -170,6 +185,11 @@ private struct UITestingHostServiceHTTP: HostServiceHTTPSending {
         case UITestingHostServiceConnection.readOnlyPairingCode:
             let paired = HostServiceProtocol.PairResponse(
                 deviceId: "ui-testing-read-only", deviceToken: UITestingHostServiceConnection.readOnlyToken, readOnly: true)
+            return HostServiceHTTPResponse(status: 200, body: try JSONEncoder().encode(paired))
+        case Self.pendingApprovalPairingCode:
+            let paired = HostServiceProtocol.PairResponse(
+                deviceId: "ui-testing-pending", deviceToken: UITestingHostServiceConnection.token, readOnly: false,
+                approval: .init(status: .pending, verificationCode: Self.pendingApprovalCode, expiresAt: "2099-01-01T00:00:00Z"))
             return HostServiceHTTPResponse(status: 200, body: try JSONEncoder().encode(paired))
         case "OLD0-CODE":
             return try Self.error(.pairingCodeExpired)

@@ -112,6 +112,9 @@ public struct HostServiceAddress: Sendable, Hashable, Codable, CustomStringConve
     /// 裝置撤銷自己的權杖(`POST /v1/revoke`)。
     public var revokeURL: URL { url.appending(path: "v1/revoke") }
 
+    /// 新裝置查自己的核准狀態(`GET /v1/pair/status`,0.58.0 起)。
+    public var pairStatusURL: URL { url.appending(path: "v1/pair/status") }
+
     public var description: String { url.absoluteString }
 
     public init(from decoder: any Decoder) throws {
@@ -170,11 +173,40 @@ public struct PairedDevice: Sendable, Equatable {
     public var deviceToken: String
     /// 唯讀裝置的寫入類操作會被主機服務拒絕。
     public var readOnly: Bool
+    /// 新裝置核准(#904):剛配對的權杖是否還在等已核准的裝置確認。第一台裝置、舊版主機服務與走 SSH 配對的是 `.approved`。
+    public var approval: DeviceApproval
 
-    public init(deviceID: String, deviceToken: String, readOnly: Bool) {
+    public init(deviceID: String, deviceToken: String, readOnly: Bool, approval: DeviceApproval = .approved) {
         self.deviceID = deviceID
         self.deviceToken = deviceToken
         self.readOnly = readOnly
+        self.approval = approval
+    }
+}
+
+/// 這支裝置的權杖在主機上的核准狀態(purrdr.host#205;GLOSSARY「待核准裝置」)。
+public enum DeviceApproval: Sendable, Equatable {
+    /// 等已核准的裝置確認:`code` 是要顯示在這支裝置上的 6 位數驗證碼(核准的人在另一支裝置輸入它),`expiresAt` 是作廢時間(RFC 3339)。
+    case pending(code: String?, expiresAt: String?)
+    case approved
+    /// 被已核准的裝置拒絕(猜錯驗證碼太多次也算):權杖已失效。
+    case denied
+    /// 10 分鐘內沒人核准:權杖已失效。
+    case expired
+
+    public var isPending: Bool { if case .pending = self { true } else { false } }
+    /// 權杖已失效,要重新配對。
+    public var isClosedWithoutApproval: Bool { self == .denied || self == .expired }
+
+    public init(_ approval: HostServiceProtocol.PairApproval?) {
+        guard let approval else { self = .approved; return }
+        switch approval.status {
+        // 不認得的新狀態當作還在等:不誤放行,主機的 10 分鐘作廢仍會讓它結束。
+        case .pending, .unrecognized: self = .pending(code: approval.verificationCode, expiresAt: approval.expiresAt)
+        case .approved: self = .approved
+        case .denied: self = .denied
+        case .expired: self = .expired
+        }
     }
 }
 

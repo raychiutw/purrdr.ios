@@ -56,6 +56,15 @@ public enum WebSocketMessage: Sendable, Equatable {
 /// 連線配對與撤銷用的 HTTPS 請求(`POST`,JSON 本文)。
 public protocol HostServiceHTTPSending: Sendable {
     func post(_ url: URL, bearerToken: String?, body: Data?) async throws -> HostServiceHTTPResponse
+    /// `GET`(新裝置查自己的核准狀態,`/v1/pair/status`)。
+    func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse
+}
+
+extension HostServiceHTTPSending {
+    /// 沒實作 GET 的傳輸(測試替身)不能查核准狀態。
+    public func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse {
+        throw HostServiceError.unexpectedResponse
+    }
 }
 
 public struct HostServiceHTTPResponse: Sendable, Equatable {
