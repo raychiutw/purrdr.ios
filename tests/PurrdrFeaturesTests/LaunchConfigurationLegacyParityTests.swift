@@ -17,7 +17,7 @@ struct LaunchConfigurationLegacyParityTests {
         ("-demoTailscaleCheck", .tailscaleCheck), ("-demoTranscriptPending", .transcriptPending),
         ("-demoLargeOutputOnPrompt", .largeOutputOnPrompt), ("-demoToolBurst", .toolBurst),
         ("-demoAgentFiles", .agentFiles), ("-demoSentImages", .sentImages),
-        ("-demoAntigravity", .antigravity), ("-demoNeedsYouWithStatusBanner", .needsYouWithStatusBanner),
+        ("-demoAntigravity", .antigravity), ("-demoLongToolOutput", .longToolOutput), ("-demoNeedsYouWithStatusBanner", .needsYouWithStatusBanner),
         ("-demoNeedsYouLater", .needsYouLater), ("-demoGoesOffline", .goesOffline), ("-demoUsageReadDelayed", .usageReadDelayed),
         ("-demoAgentIntegration", .agentIntegration),
     ]

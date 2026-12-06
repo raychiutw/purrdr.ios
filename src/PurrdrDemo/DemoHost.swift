@@ -29,6 +29,8 @@ public actor DemoHost: HostChannel {
         case toolBurst(after: Duration)
         /// 檔案情境(#224、#225、#228、#229):ledger 的對話換成寫檔、讀圖、提到主機路徑的那一段，卡片集中在畫面底部。
         case agentFiles
+        /// 工具輸出被截斷的情境(#901):ledger 的對話有一則被摘錄截斷的長輸出(全文由主機服務的 `conversation.tool_output` 分頁回傳)。
+        case longToolOutput
         /// 已送出圖片的情境(#428):ledger 的對話只有使用者送出的兩張圖(手機上沒有副本)——
         /// 一張還在主機的上傳資料夾(經主機取檔讀回縮圖)、一張已被主機清掉。
         case sentImages
@@ -90,6 +92,7 @@ public actor DemoHost: HostChannel {
         switch scenario {
         case .agentFiles: [DemoTranscripts.agentFiles, DemoTranscripts.weather]
         case .sentImages: [DemoTranscripts.sentImages, DemoTranscripts.weather]
+        case .longToolOutput: [DemoTranscripts.longToolOutput, DemoTranscripts.weather]
         case .antigravity: DemoTranscripts.sessions + [DemoAntigravity.session]
         default: DemoTranscripts.sessions
         }

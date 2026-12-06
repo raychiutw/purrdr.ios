@@ -6332,6 +6332,17 @@
         }
       }
     },
+    "Full Output" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完整輸出"
+          }
+        }
+      }
+    },
     "Game Console" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11587,6 +11598,17 @@
         }
       }
     },
+    "Read Full Output" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀取完整輸出"
+          }
+        }
+      }
+    },
     "Read, answer, and steer the coding agents that herdr runs on your host, and open a terminal into it, from your iPhone or iPad." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13189,6 +13211,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "顯示歡迎頁"
+          }
+        }
+      }
+    },
+    "Showing only the first part. The rest is too large to show here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只顯示前面一部分,其餘太大,無法在這裡顯示。"
           }
         }
       }
