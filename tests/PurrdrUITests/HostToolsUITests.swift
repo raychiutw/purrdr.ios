@@ -54,6 +54,18 @@ final class HostToolsUITests: XCTestCase {
         let aa = app.buttons["terminal.fontSize"].firstMatch
         XCTAssertTrue(aa.exists, "沒有字級按鈕")
         XCTAssertEqual(aa.frame.height, app.buttons["loginShell.host"].firstMatch.frame.height, accuracy: 2, "「Aa」與其他頂列按鈕尺寸不同")
+        // 按鍵列常駐(#991):收起鍵盤後登入 Shell 的按鍵列仍在版面裡、最右邊是鍵盤鈕,終端機畫面不被它蓋住。
+        let keyboardButton = app.buttons["terminal.key.keyboard"].firstMatch
+        XCTAssertEqual(keyboardButton.label, "Hide Keyboard")
+        keyboardButton.tap()
+        XCTAssertTrue(app.waitForKeyboardToHide(timeout: 5), "按鍵盤鈕後沒有收起鍵盤")
+        XCTAssertEqual(keyboardButton.label, "Show Keyboard")
+        XCTAssertTrue(app.buttons["terminal.key.esc"].firstMatch.isHittable, "鍵盤收起後登入 Shell 的按鍵列要常駐")
+        XCTAssertTrue(app.buttons["terminal.key.paste"].firstMatch.isHittable)
+        XCTAssertGreaterThan(keyboardButton.frame.minX, app.buttons["terminal.key.paste"].firstMatch.frame.minX, "鍵盤鈕要在列尾最右邊")
+        XCTAssertLessThanOrEqual(screen.frame.maxY, app.buttons["terminal.key.esc"].firstMatch.frame.minY + 1, "收起鍵盤後終端機畫面被按鍵列蓋住")
+        keyboardButton.tap()
+        XCTAssertTrue(app.waitForKeyboard(timeout: 5), "再按鍵盤鈕沒有升起鍵盤")
 
         let picker = app.buttons["loginShell.host"].firstMatch
         XCTAssertTrue(picker.waitUntilExists(timeout: 10), "登入 Shell 沒有主機挑選鈕")

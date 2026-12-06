@@ -103,7 +103,7 @@ public struct TerminalSessionView: View {
             }
             TerminalScreen(model: model, handle: screen, clipboardRequests: clipboardRequests, theme: hostTheme?.terminal,
                            obscuredBottom: keyBarPlacement.obscuredBottom(keyBarHeight: keyBarHeight))
-                .padding(.horizontal, 4)
+                .padding(.horizontal, TerminalScreenLayout.horizontalInset)
             // 登入 Shell 的格數本來就跟容器(鍵盤)走,按鍵列留在版面裡(不蓋住最底列的游標)。
             if keyBarPlacement == .inLayout {
                 TerminalKeyBar(model: model, screen: screen, foldSplit: $foldSplit)
@@ -325,9 +325,13 @@ struct FontSizeMenu: View {
             Button("Default Size", systemImage: "arrow.counterclockwise") { model.resetFontSize() }
         } label: {
             // 文字「Aa」(#991):交給系統工具列決定字型與按鈕尺寸(不設 frame、不設 font),
-            // 與同一組的電腦圖示、聊天鈕同一種系統按鈕外觀。VoiceOver 仍念 Text Size。
-            Text(verbatim: "Aa")
-                .accessibilityLabel("Text Size")
+            // 與同一組的電腦圖示、聊天鈕同一種系統按鈕外觀。用 Label:工具列只顯示圖示位置的「Aa」,
+            // VoiceOver 與溢出選單(compact 寬度時系統把整組收進 More)念與顯示的是標題 Text Size。
+            Label {
+                Text("Text Size")
+            } icon: {
+                Text(verbatim: "Aa")
+            }
         }
         .accessibilityIdentifier("terminal.fontSize")
     }
@@ -480,7 +484,7 @@ struct BarKeyButton: View {
             .contentShape(.rect)
         }
         .buttonStyle(TerminalKeyButtonStyle(isLocked: isLocked))
-        .disabled(!model.isInteractive)
+        .disabled(!TerminalKeyBarState.isEnabled(isInteractive: model.isInteractive))
         .accessibilityLabel(key.label)
         .accessibilityValue(key.modifier == nil ? "" : (isLocked ? "Locked" : "Off"))
         .accessibilityAddTraits(isLocked ? .isSelected : [])
@@ -503,7 +507,7 @@ struct PasteKey: View {
                 .contentShape(.rect)
         }
         .buttonStyle(TerminalKeyButtonStyle(isLocked: false))
-        .disabled(!model.isInteractive)
+        .disabled(!TerminalKeyBarState.isEnabled(isInteractive: model.isInteractive))
         .accessibilityLabel("Paste")
         .accessibilityIdentifier("terminal.key.paste")
     }
@@ -525,7 +529,7 @@ struct KeyboardToggle: View {
         }
         .buttonStyle(TerminalKeyButtonStyle(isLocked: false))
         // 按鍵列常駐(#991):唯讀(或沒連上)時與其他鍵一起停用,不另設特例。
-        .disabled(!isInteractive)
+        .disabled(!TerminalKeyBarState.isEnabled(isInteractive: isInteractive))
         .accessibilityLabel(screen.hasInputFocus ? "Hide Keyboard" : "Show Keyboard")
         .accessibilityIdentifier("terminal.key.keyboard")
     }
@@ -607,7 +611,6 @@ struct TerminalScreen: UIViewRepresentable {
     var theme: TerminalTheme?
     /// 蓋在終端機底部的按鍵列高度(#921):算游標可見區域時扣掉,不影響終端機本身的高度與格數。
     var obscuredBottom: Double = 0
-    /// 遮擋只涵蓋右側多寬(`nil` = 整列都擋);鍵盤鈕只擋右下一塊,游標不在它上方就不上移。
     /// 系統「粗體文字」:終端機字型是固定大小的等寬系統字(使用者用 `Aa` 調整),不會自動變粗，要自己跟著換(#35)。
     @Environment(\.legibilityWeight) private var legibilityWeight
 

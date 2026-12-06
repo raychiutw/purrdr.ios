@@ -128,7 +128,7 @@ struct GlassLevelUsageTests {
         let view = try SourceScan.file("PaneTerminalView.swift")
         let toggle = try #require(view.declaration("struct", "KeyboardToggle"))
         #expect(!toggle.contains(".background("))
-        #expect(toggle.contains(".disabled(!isInteractive)"))
+        #expect(toggle.contains(".disabled(!TerminalKeyBarState.isEnabled(isInteractive: isInteractive))"))
         #expect(!toggle.contains("keyboardToggleEnabled"))
         // 按鍵列常駐,不需要「鍵盤收起時 Esc 等鍵不在畫面上」的提示。
         #expect(!toggle.contains(".accessibilityHint("))
@@ -141,12 +141,24 @@ struct GlassLevelUsageTests {
         }
     }
 
+    @Test("按鍵列每顆鍵、貼上、鍵盤鈕的停用都走 TerminalKeyBarState.isEnabled(#991),不各寫各的;無過時註解與裸數字內距")
+    func keyBarDisablingSingleSource() throws {
+        let view = try SourceScan.file("PaneTerminalView.swift")
+        #expect(view.count("TerminalKeyBarState.isEnabled(isInteractive:") == 3)
+        #expect(!view.contains(".disabled(!model.isInteractive)"))
+        #expect(!view.contains("遮擋只涵蓋右側"))
+        #expect(!view.contains(".padding(.horizontal, 4)"))
+        #expect(view.contains(".padding(.horizontal, TerminalScreenLayout.horizontalInset)"))
+    }
+
     @Test("頂列字級按鈕是文字「Aa」(#991):系統 Menu 的文字 label,不自訂尺寸與字型,VoiceOver 維持 Text Size")
     func fontSizeMenuIsAaText() throws {
         let view = try SourceScan.file("PaneTerminalView.swift")
         let menu = try #require(view.declaration("struct", "FontSizeMenu"))
         #expect(menu.contains("Text(verbatim: \"Aa\")"))
-        #expect(menu.contains(".accessibilityLabel(\"Text Size\")"))
+        // 溢出選單(compact 寬度時系統把整組收進 More)顯示的是 Label 的標題:要是 Text Size,不是「Aa」。
+        #expect(menu.contains("Label {"))
+        #expect(menu.contains("Text(\"Text Size\")"))
         #expect(menu.contains(".accessibilityIdentifier(\"terminal.fontSize\")"))
         #expect(!menu.contains(".frame("))
         #expect(!menu.contains(".font("))

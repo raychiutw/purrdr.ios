@@ -15,3 +15,15 @@ enum TerminalKeyBarPlacement: Equatable, Sendable {
         self == .overlay ? keyBarHeight : 0
     }
 }
+
+/// 按鍵列的可用狀態(#991):按鍵、貼上與鍵盤鈕共用同一個判斷。按鍵列常駐,
+/// 唯讀(或沒連上)的裝置整排一律停用,不另設特例。
+enum TerminalKeyBarState {
+    static func isEnabled(isInteractive: Bool) -> Bool { isInteractive }
+}
+
+/// 終端機畫面的版面常數(單一來源)。
+enum TerminalScreenLayout {
+    /// 終端機兩側的水平內距。
+    static let horizontalInset: Double = 4
+}

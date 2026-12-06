@@ -60,4 +60,15 @@ struct TerminalKeyAppearanceTests {
         #expect(TerminalKeyBarPlacement.inLayout.obscuredBottom(keyBarHeight: 56) == 0)
         #expect(TerminalKeyBarPlacement.overlay.obscuredBottom(keyBarHeight: 0) == 0)
     }
+
+    @Test("唯讀(或沒連上)時整排按鍵列停用,可輸入時可用(#991);按鍵、貼上、鍵盤鈕共用同一個判斷")
+    func keyBarEnablementFollowsInteractivity() {
+        #expect(TerminalKeyBarState.isEnabled(isInteractive: true))
+        #expect(!TerminalKeyBarState.isEnabled(isInteractive: false))
+    }
+
+    @Test("終端機兩側內距是具名常數(單一來源)")
+    func horizontalInsetIsNamed() {
+        #expect(TerminalScreenLayout.horizontalInset == 4)
+    }
 }

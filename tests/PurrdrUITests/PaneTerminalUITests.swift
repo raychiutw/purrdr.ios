@@ -115,6 +115,18 @@ final class PaneTerminalUITests: XCTestCase {
             XCTAssertGreaterThanOrEqual(keyboardButton.frame.width.rounded(), 44)
             XCTAssertGreaterThanOrEqual(keyboardButton.frame.height.rounded(), 44)
             XCTAssertGreaterThan(keyboardButton.frame.minX, paste.frame.minX, "鍵盤鈕要在列尾最右邊")
+            // 頂列字級按鈕(#991):iPhone 上從聊天進來的 Pane,系統把整組頂列按鈕收進 More(改版前就這樣,
+            // 實證見 PR);收進去後顯示標題 Text Size(不是「Aa」)。寬版面沒溢出時直接是按鈕,標籤同樣是 Text Size。
+            let overflow = app.buttons["OverflowBarButtonItem"].firstMatch
+            if overflow.exists {
+                overflow.tap()
+                XCTAssertTrue(app.buttons["Text Size"].firstMatch.waitUntilExists(timeout: 5), "More 選單裡沒有 Text Size")
+                app.buttons["Text Size"].firstMatch.tap()
+                XCTAssertTrue(app.buttons["Larger Text"].firstMatch.waitUntilExists(timeout: 5), "字級選單沒有放大")
+                app.buttons["Larger Text"].firstMatch.tap()
+            } else {
+                XCTAssertEqual(app.buttons["terminal.fontSize"].firstMatch.label, "Text Size")
+            }
         }
 
         // Demo 的 Pane 依 terminal.scroll 捲主機端 scrollback;打字後回到最新(#88 故事 17、19)。
