@@ -24,12 +24,12 @@ struct LiveActivitySettingsPage: View {
                 if model.status == .systemDisabled {
                     Section {
                         Text("1. Tap “Open Settings”.")
+                            .accessibilityIdentifier("settings.liveActivity.steps")
                         Text("2. Turn on “Live Activities”.")
                         Button("Open Settings", systemImage: "gearshape") { settings.openSystemSettings() }
                             .listAction()
                             .accessibilityIdentifier("settings.liveActivity.openSettings")
                     }
-                    .accessibilityIdentifier("settings.liveActivity.steps")
                 }
             }
             .listRowBackground(AppSurface.groupedRow)

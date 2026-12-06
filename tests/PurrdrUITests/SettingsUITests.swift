@@ -113,7 +113,7 @@ final class SettingsUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["appLock.title"].exists, "在前景開啟不該馬上鎖住")
     }
 
-    /// String Catalog 真的套用到 package 裡的畫面(畫面字串在 PurrdrFeatures,catalog 在 app)。
+    /// 系統設定關掉即時動態(`-uiTestingLiveActivityOff`)時:狀態說明、兩步說明、「打開設定」與停用的「重新顯示」(#987)。
     @MainActor
     func testLiveActivitySystemDisabledShowsSteps() {
         let app = XCUIApplication.launchUITesting(flags: [.uiTestingMember, .uiTestingLiveActivityOff])
@@ -125,6 +125,8 @@ final class SettingsUITests: XCTestCase {
         XCTAssertFalse(app.buttons["settings.liveActivity.showAgain"].firstMatch.isEnabled, "系統關掉時「重新顯示」要停用")
     }
 
+    /// String Catalog 真的套用到 package 裡的畫面(畫面字串在 PurrdrFeatures,catalog 在 app)。
+    @MainActor
     func testTraditionalChineseInterface() {
         let app = XCUIApplication.launchUITesting(arguments: ["-AppleLanguages", "(zh-Hant)", "-AppleLocale", "zh_TW"])
 
