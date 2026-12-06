@@ -21,6 +21,8 @@ struct LaunchConfigurationLegacyParityTests {
         ("-demoNeedsYouLater", .needsYouLater), ("-demoGoesOffline", .goesOffline), ("-demoUsageReadDelayed", .usageReadDelayed),
         ("-demoAgentIntegration", .agentIntegration),
         ("-demoDeviceApproval", .deviceApproval), ("-demoDeviceApprovalReadOnly", .deviceApprovalReadOnly),
+        ("-demoCodexTitleNotFound", .codexTitleNotFound), ("-demoCodexTitleUnreadable", .codexTitleUnreadable),
+        ("-demoCodexTitleInstallFails", .codexTitleInstallFails),
     ]
 
     /// 原 `makeMemberSession`／`uiTestingMemberBackend` 的判斷順序。

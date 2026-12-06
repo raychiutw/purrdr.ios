@@ -24,12 +24,16 @@ public struct LaunchConfiguration: Equatable, Sendable {
         case deviceApproval
         /// 同上,但這支裝置是唯讀的:不出現核准畫面。
         case deviceApprovalReadOnly
+        /// Codex 標題設定(#1014):找不到 Codex、設定檔讀不了、開啟時寫入失敗(Agent 設定頁的 Codex 一列)。
+        case codexTitleNotFound
+        case codexTitleUnreadable
+        case codexTitleInstallFails
 
         /// 優先順序(前面的贏);`standard` 不在內。
         public static let priorityOrder: [DemoScenario] = [
             .tailscaleCheck, .transcriptPending, .largeOutputOnPrompt, .toolBurst, .agentFiles, .sentImages, .antigravity, .longToolOutput,
             .needsYouWithStatusBanner, .needsYouLater, .goesOffline, .usageReadDelayed, .agentIntegration,
-            .deviceApproval, .deviceApprovalReadOnly,
+            .deviceApproval, .deviceApprovalReadOnly, .codexTitleNotFound, .codexTitleUnreadable, .codexTitleInstallFails,
         ]
 
         /// 對應的啟動旗標;`standard` 沒有。
@@ -51,6 +55,9 @@ public struct LaunchConfiguration: Equatable, Sendable {
             case .agentIntegration: .demoAgentIntegration
             case .deviceApproval: .demoDeviceApproval
             case .deviceApprovalReadOnly: .demoDeviceApprovalReadOnly
+            case .codexTitleNotFound: .demoCodexTitleNotFound
+            case .codexTitleUnreadable: .demoCodexTitleUnreadable
+            case .codexTitleInstallFails: .demoCodexTitleInstallFails
             }
         }
     }

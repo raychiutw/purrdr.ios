@@ -2888,6 +2888,17 @@
         }
       }
     },
+    "Can’t be changed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法修改"
+          }
+        }
+      }
+    },
     "Can’t be opened." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3713,6 +3724,28 @@
         }
       }
     },
+    "Codex Title Setting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex 標題設定"
+          }
+        }
+      }
+    },
+    "Codex chats you start in Purrdr show live status and can be approved from your phone. Restoring removes only what Purrdr added. For now this only works on Mac hosts." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Purrdr 開的 Codex 聊天會顯示即時狀態,也能用手機核准。還原只會移除 Purrdr 加的項目。目前只有 Mac 主機有效。"
+          }
+        }
+      }
+    },
     "Codex couldn’t get plan usage: %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3746,6 +3779,28 @@
         }
       }
     },
+    "Codex isn’t set up on this host. Open Codex there once, then come back to this page." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機還沒設定 Codex。請先在主機上開一次 Codex,再回到這一頁。"
+          }
+        }
+      }
+    },
+    "Codex isn’t set up on this host. Open Codex there once, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機還沒設定 Codex。請先在主機上開一次 Codex,再試一次。"
+          }
+        }
+      }
+    },
     "Codex isn’t signed in on this host. Sign in there with the command below." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3753,6 +3808,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機上的 Codex 還沒登入。請在那台主機執行下面的指令登入。"
+          }
+        }
+      }
+    },
+    "Codex not found" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到 Codex"
           }
         }
       }
@@ -3775,6 +3841,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Codex 已縮短這個聊天，這裡無法顯示。請在主機上開啟這個聊天查看。"
+          }
+        }
+      }
+    },
+    "Codex’s settings couldn’t be changed. Try again, or check the file on the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法修改 Codex 的設定。請再試一次,或到主機上檢查設定檔。"
+          }
+        }
+      }
+    },
+    "Codex’s settings didn’t change. Check them on the host, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex 的設定沒有改到。請到主機上檢查,再試一次。"
+          }
+        }
+      }
+    },
+    "Codex’s settings file on this host can’t be changed safely, so this can’t be turned on. Check the file there." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機上 Codex 的設定檔無法安全修改,所以不能開啟。請到主機上檢查設定檔。"
           }
         }
       }
@@ -7657,6 +7756,17 @@
         }
       }
     },
+    "It was already removed, so nothing was changed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這一項已經被移除了,所以沒有改動任何東西。"
+          }
+        }
+      }
+    },
     "It will only be able to look, not change anything." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9626,6 +9736,17 @@
         }
       }
     },
+    "Nothing was changed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有改動任何東西。"
+          }
+        }
+      }
+    },
     "Nothing was interrupted. Answer its question instead." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11431,6 +11552,17 @@
         }
       }
     },
+    "Purrdr can’t safely change Codex’s settings file, so nothing was changed. Check the file on the host, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 無法安全修改 Codex 的設定檔,所以沒有改動任何東西。請到主機上檢查設定檔,再試一次。"
+          }
+        }
+      }
+    },
     "Purrdr can’t safely update the notes file on this host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11471,6 +11603,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 還無法顯示這個聊天。這支裝置只能查看，請改用可以做變更的裝置來設定。"
+          }
+        }
+      }
+    },
+    "Purrdr can’t tell whether this is on. Update Purrdr, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 無法判斷這項是否已開啟。請更新 Purrdr,再試一次。"
           }
         }
       }
@@ -11541,6 +11684,17 @@
         }
       }
     },
+    "Purrdr didn’t add this, so nothing was changed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這一項不是 Purrdr 加的,所以沒有改動任何東西。"
+          }
+        }
+      }
+    },
     "Purrdr doesn’t open files in this location." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11592,6 +11746,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 還在確認你的帳號,請稍後再試。"
+          }
+        }
+      }
+    },
+    "Purrdr isn’t allowed to change Codex’s settings file on this host. Check the file’s permissions there, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 沒有權限修改這台主機上 Codex 的設定檔。請到主機上檢查檔案權限,再試一次。"
           }
         }
       }
@@ -11713,6 +11878,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 會在這台主機加入一個小型 Codex 啟動器，不會更動其他東西。你隨時可以在這裡關閉。"
+          }
+        }
+      }
+    },
+    "Purrdr will change two files on this host: Codex’s settings file, and a small Purrdr note so this can be undone later. It adds one item and keeps your other settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 會修改這台主機上的兩個檔案:Codex 的設定檔,以及一份 Purrdr 的小紀錄(之後才能還原)。只會加一項,你原本的設定都會保留。"
           }
         }
       }
@@ -12621,6 +12797,17 @@
         }
       }
     },
+    "Restore" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還原"
+          }
+        }
+      }
+    },
     "Restore Purchases" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12628,6 +12815,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "恢復購買項目"
+          }
+        }
+      }
+    },
+    "Restored. Settings you added yourself were left alone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已還原。你自己加的設定沒有動。"
           }
         }
       }
@@ -16616,6 +16814,17 @@
         }
       }
     },
+    "This device is paired read-only, so it can’t change this setting." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置是唯讀配對,所以不能修改這項設定。"
+          }
+        }
+      }
+    },
     "This device is paired read-only, so it can’t queue messages." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18179,6 +18388,17 @@
         }
       }
     },
+    "Turn On Codex Title Setting?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要開啟 Codex 標題設定嗎?"
+          }
+        }
+      }
+    },
     "Turn On Flashlight" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18256,6 +18476,17 @@
         }
       }
     },
+    "Turn On…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟…"
+          }
+        }
+      }
+    },
     "Turn automatic updates off." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18296,6 +18527,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟後，可以在手機上允許或拒絕 Antigravity 的指令。"
+          }
+        }
+      }
+    },
+    "Turn this on to see live status and approve requests from your phone for Codex chats you start in Purrdr. For now this only works on Mac hosts." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟後,在 Purrdr 開的 Codex 聊天會顯示即時狀態,也能用手機核准。目前只有 Mac 主機有效。"
+          }
+        }
+      }
+    },
+    "Turned on. Codex chats that are already open need to be reopened." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已開啟。已經開著的 Codex 聊天要重新開才會生效。"
           }
         }
       }
@@ -19814,6 +20067,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你有透過 App Store 的 Purrdr Plus。刪除會員不會取消訂閱,Apple 會繼續收費。請先取消訂閱,再繼續刪除。"
+          }
+        }
+      }
+    },
+    "You set this up yourself, so Purrdr left it as it is." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這一項是你自己設的,所以 Purrdr 沒有動它。"
           }
         }
       }

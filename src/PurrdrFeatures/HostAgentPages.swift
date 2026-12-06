@@ -105,6 +105,7 @@ struct HostAgentDetailPage: View {
     let integration: AgentIntegrationModel?
     let claudeHooks: ClaudeHooksSettingsModel?
     let antigravityHooks: AntigravityHooksSettingsModel?
+    let codexTitle: CodexPaneTitleSettingsModel?
     let isReadOnly: Bool
 
     var body: some View {
@@ -142,6 +143,9 @@ struct HostAgentDetailPage: View {
                 if agent == .agy, let antigravityHooks {
                     AntigravityHooksSection(model: antigravityHooks)
                 }
+                if agent == .codex, let codexTitle {
+                    CodexPaneTitleSection(model: codexTitle)
+                }
             }
             .listRowBackground(AppSurface.groupedRow)
         }
@@ -152,6 +156,7 @@ struct HostAgentDetailPage: View {
             // 從通知或深層連結直接進來時主機首頁沒讀過,這裡補讀一次(讀過就不重讀)。
             if let claudeHooks, claudeHooks.needsLoad { await claudeHooks.refresh() }
             if let antigravityHooks, antigravityHooks.needsLoad { await antigravityHooks.refresh() }
+            if let codexTitle, codexTitle.needsLoad { await codexTitle.refresh() }
         }
         // Agent 整合的同意畫面(#828):每台主機同意一次;對話框掛在觸發安裝的這一頁。
         .agentIntegrationConsent(integration)

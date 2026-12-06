@@ -513,6 +513,26 @@ extension UITestingHostServiceConnection: ClaudeHooksManaging {
     }
 }
 
+/// UI 測試的 Codex 標題設定(#1014):交給 Demo 主機的主機服務(記憶體,各情境演出不同狀態);唯讀權杖的寫入被拒。
+extension UITestingHostServiceConnection: CodexPaneTitleManaging {
+    func codexPaneTitleSetting() async throws -> CodexPaneTitleSetting {
+        guard let base = base as? any CodexPaneTitleManaging else { throw HostServiceError.unsupported("codex_pane_title") }
+        return try await base.codexPaneTitleSetting()
+    }
+
+    func installCodexPaneTitle() async throws -> CodexPaneTitleInstallOutcome {
+        try await requireWritable()
+        guard let base = base as? any CodexPaneTitleManaging else { throw HostServiceError.unsupported("codex_pane_title") }
+        return try await base.installCodexPaneTitle()
+    }
+
+    func restoreCodexPaneTitle() async throws -> CodexPaneTitleRestoreOutcome {
+        try await requireWritable()
+        guard let base = base as? any CodexPaneTitleManaging else { throw HostServiceError.unsupported("codex_pane_title") }
+        return try await base.restoreCodexPaneTitle()
+    }
+}
+
 /// UI 測試的 Antigravity 手機核准管理(#970):記憶體裡的狀態;唯讀權杖的寫入被拒。
 extension UITestingHostServiceConnection: AntigravityHooksManaging {
     func antigravityHooksState() async throws -> AntigravityHooksState {
