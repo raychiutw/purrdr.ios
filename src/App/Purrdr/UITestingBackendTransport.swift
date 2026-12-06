@@ -166,6 +166,8 @@ final class UITestingBackendTransport: BackendTransport {
     private static let defaultPairingKinds = ["blocked", "daily_limit_reached"]
     /// 各配對收的種類(雜湊 → 代號);沒記過的用預設。
     private let pairingKinds = Mutex<[String: [String]]>([:])
+    /// 開了「通知帶內容」的配對(#961);預設關。
+    private let pairingPreviews = Mutex<Set<String>>([])
     /// 配對的主機名稱與圖示(purrdr.server#45):註冊與 PATCH 帶上來的值,`icon` 是 `{symbol,color}`。
     private let pairingProfiles = Mutex<[String: (name: String?, icon: [String: String]?)]>([:])
 
@@ -187,8 +189,10 @@ final class UITestingBackendTransport: BackendTransport {
     private func pairingsJSON(deviceID: String?) -> String {
         let hashes = devices.withLock { $0 }.filter { deviceID == nil || $0.id == deviceID }.flatMap(\.keyHashes).sorted()
         let kinds = pairingKinds.withLock { $0 }
+        let previews = pairingPreviews.withLock { $0 }
         let listed = hashes.map { hash -> [String: Any] in
-            ["keyHash": hash, "name": profileFields(hash).name, "icon": profileFields(hash).icon, "kinds": kinds[hash] ?? Self.defaultPairingKinds]
+            ["keyHash": hash, "name": profileFields(hash).name, "icon": profileFields(hash).icon, "kinds": kinds[hash] ?? Self.defaultPairingKinds,
+             "includePreview": previews.contains(hash)]
         }
         let data = (try? JSONSerialization.data(withJSONObject: ["pairings": listed])) ?? Data()
         return String(decoding: data, as: UTF8.self)
@@ -203,8 +207,13 @@ final class UITestingBackendTransport: BackendTransport {
             guard let kinds = json?["kinds"] as? [String], kinds.allSatisfy(Self.knownKindCodes.contains) else { return Self.error(400, "invalid_kind") }
             pairingKinds.withLock { $0[keyHash] = kinds }
         }
+        if let includePreview = json?["includePreview"] as? Bool {
+            pairingPreviews.withLock { if includePreview { $0.insert(keyHash) } else { $0.remove(keyHash) } }
+        }
         let kinds = pairingKinds.withLock { $0[keyHash] } ?? Self.defaultPairingKinds
-        let pairing: [String: Any] = ["keyHash": keyHash, "name": profileFields(keyHash).name, "icon": profileFields(keyHash).icon, "kinds": kinds]
+        let pairing: [String: Any] = [
+            "keyHash": keyHash, "name": profileFields(keyHash).name, "icon": profileFields(keyHash).icon, "kinds": kinds,
+            "includePreview": pairingPreviews.withLock { $0.contains(keyHash) }]
         let data = (try? JSONSerialization.data(withJSONObject: ["pairing": pairing])) ?? Data()
         return Self.json(String(decoding: data, as: UTF8.self))
     }
@@ -227,6 +236,9 @@ final class UITestingBackendTransport: BackendTransport {
         let fields = json.compactMapValues { $0 as? String }
         guard let keyHash = fields["keyHash"], let id = fields["deviceId"] else { return }
         if let kinds = json["kinds"] as? [String] { pairingKinds.withLock { $0[keyHash] = kinds } }
+        if let includePreview = json["includePreview"] as? Bool {
+            pairingPreviews.withLock { if includePreview { $0.insert(keyHash) } else { $0.remove(keyHash) } }
+        }
         recordProfile(keyHash, from: json)
         devices.withLock { devices in
             if let index = devices.firstIndex(where: { $0.id == id }) {

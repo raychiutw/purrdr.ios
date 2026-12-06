@@ -24,7 +24,7 @@
 
   <section lang="zh-Hant" id="zh">
     <h1>隱私權政策</h1>
-    <p class="meta">適用於 iOS／iPadOS App「Purrdr: Agent Chat」與其後台服務。生效日期:2026 年 12 月 4 日。</p>
+    <p class="meta">適用於 iOS／iPadOS App「Purrdr: Agent Chat」與其後台服務。生效日期:2026 年 12 月 6 日。</p>
 
     <div class="card">
       <p><strong>重點</strong></p>
@@ -119,8 +119,9 @@
       <li>後台保存：配對密鑰的 SHA-256 雜湊、APNs device token、平台(APNs)與環境(production／sandbox)、建立與更新時間，以及每組密鑰每分鐘的速率限制計數與你每天已收到的推播則數(用來執行每日上限，每天歸零)。</li>
       <li><strong>從 0.55.0 起</strong>,後台也保存這台主機的<strong>電腦名稱</strong>(你在 App 裡替它取的顯示名稱)與<strong>主機圖示</strong>(你選的圖示與顏色),以及這組配對開了哪幾種通知。這樣通知上與「通知主機」清單就有電腦名稱，換手機也一樣。我們<strong>不保存</strong>主機位址、IP、埠、使用者名稱或任何連線資訊。你在 App 裡改名稱或圖示時，後台的這兩項也會跟著改，關閉推播或刪除會員時一併刪除。</li>
     </ul>
-    <p>Agent 需要你(或完成、可能卡住等其他你開啟的通知)時，主機外掛只送出 <strong>workspace 名稱、狀態與 pane id</strong>。後台據此組成通知(標題是 workspace 名稱，副標題是電腦名稱，內文依通知種類而定)交給 Apple Push Notification service(APNs)送到你的裝置。這些內容只在轉送當下處理，<strong>後台不保存</strong>;對話內容不會經過後台或 APNs。關閉推播或刪除主機時，App 會撤銷配對並移除主機上的配對檔。</p>
+    <p>Agent 需要你(或完成、可能卡住等其他你開啟的通知)時，主機外掛只送出 <strong>workspace 名稱、狀態與 pane id</strong>。後台據此組成通知(標題是 workspace 名稱，副標題是電腦名稱，內文依通知種類而定)交給 Apple Push Notification service(APNs)送到你的裝置。這些內容只在轉送當下處理，<strong>後台不保存</strong>;<strong>預設</strong>對話內容不會經過後台或 APNs(例外見下方「通知帶內容」)。關閉推播或刪除主機時，App 會撤銷配對並移除主機上的配對檔。</p>
     <p><strong>即時動態</strong>:使用即時動態時，App 把這支裝置的即時動態推播權杖送到後台。App 沒開著時，電腦把每個 Agent 的識別碼、種類、狀態與待核准請求的識別碼送到後台，用來更新鎖定畫面;不含標題、workspace 名稱或對話內容。過期的項目(完成 15 分鐘、執行中 2 小時、需要你 24 小時)會刪除，關閉推播或刪除會員時一併刪除。</p>
+    <p><strong>通知帶內容(選用，預設關閉，每台主機各自設定)</strong>:你在主機的通知設定打開「Show Message Preview」(通知帶內容)後，「完成」與「需要你」的通知會多帶 Agent 最後一則回覆的開頭(約 60 個字、單行、去掉 Markdown)。你的電腦在送出前會先檢查有沒有疑似密碼或金鑰，有就不帶。<strong>這段內容是對話內容，會經過我們的後台與 Apple 推播服務送到你的裝置</strong>;後台<strong>不保存</strong>:不寫入資料表或紀錄,等待送出期間加密暫存,送到 APNs 後即丟棄。鎖定畫面上其他人可能看到它。App 打開前會先請你確認;關掉開關後通知就回到只有固定文字。後台只記這組配對有沒有開這個開關。</p>
     <p>你在 App 按「傳送測試通知」時，電腦名稱(你在主機清單替它取的名稱)會經後台與 Apple 推播服務送到你的裝置，<strong>只用在這則通知的標題，後台不保存</strong>。</p>
     <p><strong>主機離線／主機已恢復通知(選用，預設關閉，只有安裝了主機服務的 HTTPS 主機)</strong>:只有在至少一組配對開了這兩種通知時，那台主機的主機服務才會每 5 分鐘向後台回報一次「在線」或「睡眠中」(電腦睡眠前會先回報)。回報內容只有配對識別與狀態，不含 IP、位址或連線資訊。後台因此會知道這台主機<strong>目前是否在線</strong>，但<strong>只保存最新狀態</strong>(最後一次回報的時間與目前狀態)，不保存歷史紀錄，所以無法重建你的作息。沒有開這兩種通知時，主機不會回報任何在線資訊。</p>
 
@@ -177,7 +178,7 @@
 
   <section lang="en" id="en">
     <h1>Privacy Policy</h1>
-    <p class="meta">Applies to the iOS/iPadOS app “Purrdr: Agent Chat” and its backend service. Effective December 4, 2026.</p>
+    <p class="meta">Applies to the iOS/iPadOS app “Purrdr: Agent Chat” and its backend service. Effective December 6, 2026.</p>
 
     <div class="card">
       <p><strong>In short</strong></p>
@@ -272,8 +273,9 @@
       <li>Our backend keeps the SHA-256 hash of the pairing key, the APNs device token, the platform (APNs) and environment (production or sandbox), when it was created and updated, a per-minute rate-limit counter for that key, and how many notifications you have received today (used to enforce a daily limit, reset each day).</li>
       <li><strong>Since 0.55.0</strong>, our backend also keeps the host’s <strong>computer name</strong> (the display name you gave it in the app), its <strong>host icon</strong> (the icon and color you chose), and which kinds of notifications that pairing has turned on. This lets notifications and the notification host list show the computer’s name, even on a new phone. We <strong>do not keep</strong> the host’s address, IP, port, user name, or any connection details. When you rename the host or change its icon in the app, these two items are updated too, and they are deleted when you turn notifications off or delete your member account.</li>
     </ul>
-    <p>When an agent needs you (or another notification you turned on, such as done or possibly stuck), the host plugin sends only the <strong>workspace name, the status, and the pane ID</strong>. Our backend builds the notification (the title is the workspace name, the subtitle is the computer’s name, and the text depends on the kind of notification) and hands it to the Apple Push Notification service (APNs) for delivery. This is processed only while it’s being relayed and <strong>is not stored</strong>; conversation content never goes through our backend or APNs. When you turn notifications off or remove the host, the app revokes the pairing and removes the pairing file from the host.</p>
+    <p>When an agent needs you (or another notification you turned on, such as done or possibly stuck), the host plugin sends only the <strong>workspace name, the status, and the pane ID</strong>. Our backend builds the notification (the title is the workspace name, the subtitle is the computer’s name, and the text depends on the kind of notification) and hands it to the Apple Push Notification service (APNs) for delivery. This is processed only while it’s being relayed and <strong>is not stored</strong>; by default conversation content never goes through our backend or APNs (the one exception is the optional message preview below). When you turn notifications off or remove the host, the app revokes the pairing and removes the pairing file from the host.</p>
     <p><strong>Live Activity</strong>: when you use the Live Activity, the app sends this device’s Live Activity push token to our backend. While the app isn’t open, your computer sends each agent’s identifier, kind, status, and pending-approval identifier to our backend to update your Lock Screen — never titles, workspace names, or conversation content. Expired entries (done after 15 minutes, running after 2 hours, needs you after 24 hours) are deleted, and everything is deleted when you turn notifications off or delete your member account.</p>
+    <p><strong>Message preview in notifications (optional, off by default, set per host):</strong> when you turn on “Show Message Preview” in a host’s notification settings, Finished and Needs You notifications also carry the start of the agent’s last reply (about 60 characters, one line, Markdown removed). Before sending, your computer checks the text for anything that looks like a password or key and leaves the preview out if it does. <strong>This text is conversation content, and it goes through our backend and Apple’s push service to your device.</strong> Our backend <strong>does not keep it</strong>: it is not written to any table or log, it is held encrypted only while waiting to be sent, and it is discarded once handed to APNs. Other people may see it on your Lock Screen. The app asks you to confirm before turning it on; turning it off returns notifications to fixed text. Our backend only records whether this switch is on for each pairing.</p>
     <p>When you tap “Send Test Notification” in the app, the computer’s name (the name you gave it in the host list) goes through our backend and the Apple Push Notification service to your device. <strong>It’s used only in the title of that one notification and is not stored.</strong></p>
     <p><strong>Host offline / host recovered notifications (optional, off by default, only for HTTPS hosts with the host service installed):</strong> only while at least one pairing has turned these on, that host’s host service reports “online” or “asleep” to our backend every 5 minutes (it reports before the computer goes to sleep). The report contains only the pairing identifier and the status — no IP, address, or connection details. Our backend therefore knows whether that host is <strong>currently online</strong>, but it <strong>keeps only the latest status</strong> (the time of the last report and the current state), never a history, so it can’t reconstruct your daily routine. If you haven’t turned these two notifications on, the host reports no online status at all.</p>
 

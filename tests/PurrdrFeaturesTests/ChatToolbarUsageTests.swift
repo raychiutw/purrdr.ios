@@ -49,7 +49,7 @@ struct ChatToolbarUsageTests {
     func terminalButtonOnTopBar() throws {
         let list = try SourceScan.file("AgentListView.swift")
         #expect(list.contains("usageRing terminalButton moreMenu"), "頂列順序要是用量環、終端機按鈕、「⋯」")
-        #expect(list.contains("PaneTerminalButton"), "頂列用共用的終端機按鈕元件")
+        #expect(list.contains("PaneSwitchButton(.terminal)"), "頂列用共用的終端機按鈕元件")
         let terminal = try #require(list.all.window(after: "var terminalButton", tokens: 12))
         #expect(terminal.contains("makeTerminal != nil"), "不能開終端機時頂列不顯示這顆按鈕")
         let menu = try SourceScan.file("ConversationMoreMenu.swift")

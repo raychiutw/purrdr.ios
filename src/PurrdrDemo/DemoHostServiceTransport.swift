@@ -373,12 +373,13 @@ actor DemoHostServiceSession: WebSocketSession {
         case .slashList(let request):
             await serve(request.requestId) { .slashListResult(DemoSlashList.result(requestID: request.requestId, paneID: request.paneId)) }
         case .pushStatus(let request):
-            await serve(request.requestId) { await { let push = await Self.pushState(host, device: request.deviceId); return .pushStatusResult(.init(requestId: request.requestId, pluginInstalled: push.installed, paired: push.paired, otherDevices: push.others)) }() }
+            await serve(request.requestId) { await { let push = await Self.pushState(host, device: request.deviceId); return .pushStatusResult(.init(requestId: request.requestId, pluginInstalled: push.installed, paired: push.paired, otherDevices: push.others, includePreview: push.paired ? push.preview : nil)) }() }
         case .pushInstall(let request):
             await serve(request.requestId) {
                 await host.updateProtocolState {
                     $0.pushPluginInstalled = true
                     $0.pushPairings[request.deviceId] = request.pairing.muted ?? []
+                    if request.pairing.includePreview == true { $0.pushPreviews.insert(request.deviceId) } else { $0.pushPreviews.remove(request.deviceId) }
                 }
                 return await { let push = await Self.pushState(host, device: request.deviceId); return .pushInstallResult(.init(requestId: request.requestId, pluginInstalled: push.installed, paired: push.paired, otherDevices: push.others)) }()
             }
@@ -386,6 +387,7 @@ actor DemoHostServiceSession: WebSocketSession {
             await serve(request.requestId) {
                 await host.updateProtocolState {
                     $0.pushPairings[request.deviceId] = nil
+                    $0.pushPreviews.remove(request.deviceId)
                     // 最後一支裝置移除時,外掛一起移除(與主機服務相同)。
                     if $0.pushPairings.isEmpty { $0.pushPluginInstalled = false }
                 }
@@ -396,7 +398,13 @@ actor DemoHostServiceSession: WebSocketSession {
                 guard await host.protocolState.pushPairings[request.deviceId] != nil else {
                     return .errorMessage(.init(requestId: request.requestId, code: .pushNotPaired, message: "not paired"))
                 }
-                await host.updateProtocolState { $0.pushPairings[request.deviceId] = request.muted }
+                await host.updateProtocolState {
+                    $0.pushPairings[request.deviceId] = request.muted
+                    // 沒給(只改靜音)保留原設定。
+                    if let includePreview = request.includePreview {
+                        if includePreview { $0.pushPreviews.insert(request.deviceId) } else { $0.pushPreviews.remove(request.deviceId) }
+                    }
+                }
                 return await { let push = await Self.pushState(host, device: request.deviceId); return .pushUpdateMutedResult(.init(requestId: request.requestId, pluginInstalled: push.installed, paired: push.paired, otherDevices: push.others)) }()
             }
         // Workspace 與 Tab 的操作(#458、#537):Demo 的 herdr 支援改名、關閉、新增 Tab 與啟動 Agent,照轉;
@@ -460,7 +468,7 @@ actor DemoHostServiceSession: WebSocketSession {
         HostServiceProtocol.Welcome(
             requestId: hello.requestId, protocolVersion: HostServiceProtocol.version, hostServiceVersion: hostServiceVersion,
             herdr: .init(version: "0.9.5", protocol: 22, capabilities: []), readOnly: false, homeDirectory: homeDirectory,
-            hostId: "demo-host", features: ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "agent_integration", "folder_upload", "pane_presence", "slash_list_context", "authorized_key_restore", "device_revoke_self", "deny_reason"])
+            hostId: "demo-host", features: ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "agent_integration", "folder_upload", "pane_presence", "slash_list_context", "authorized_key_restore", "device_revoke_self", "deny_reason", "push_preview"])
     }
 
     /// 對 `DemoHost` 的 herdr 通道送一個請求，結果交給 `makeReply`;herdr 回錯誤時照實轉成協定錯誤。
@@ -854,9 +862,11 @@ actor DemoHostServiceSession: WebSocketSession {
 
     /// 先確認連得到主機，再回 `makeReply` 的結果。
     /// 推播外掛的狀態(四種 `push.*` 結果同一個形狀):外掛裝了沒、這支裝置配對了沒、其他配對的裝置數。
-    private static func pushState(_ host: DemoHost, device: String) async -> (installed: Bool, paired: Bool, others: Int) {
+    private static func pushState(_ host: DemoHost, device: String) async -> (installed: Bool, paired: Bool, others: Int, preview: Bool) {
         let state = await host.protocolState
-        return (state.pushPluginInstalled, state.pushPairings[device] != nil, state.pushPairings.keys.filter { $0 != device }.count)
+        return (
+            state.pushPluginInstalled, state.pushPairings[device] != nil, state.pushPairings.keys.filter { $0 != device }.count,
+            state.pushPreviews.contains(device))
     }
 
     private func serve(_ requestID: String, _ makeReply: () async throws -> HostServiceProtocol.ServerMessage) async {
