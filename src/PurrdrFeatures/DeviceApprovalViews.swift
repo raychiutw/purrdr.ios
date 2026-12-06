@@ -113,8 +113,7 @@ struct DeviceApprovalSheet: View {
                 }
                 Section {
                     TextField("6-digit number", text: $code)
-                        .keyboardType(.numberPad)
-                        .textContentType(.oneTimeCode)
+                        .numericCodeEntry()
                         .font(.title2.monospacedDigit())
                         .focused($focused)
                         .onChange(of: code) { _, new in
@@ -144,7 +143,7 @@ struct DeviceApprovalSheet: View {
                 }
             }
             .navigationTitle("New Device")
-            .navigationBarTitleDisplayMode(.inline)
+            .inlineNavigationTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Later") { dismiss() }
@@ -174,5 +173,24 @@ struct DeviceApprovalSheet: View {
         case .failed:
             notice = "Couldn’t send your answer. Try again."
         }
+    }
+}
+
+private extension View {
+    /// 數字鍵盤與單次密碼(iOS 才有)。
+    func numericCodeEntry() -> some View {
+        #if os(iOS)
+        keyboardType(.numberPad).textContentType(.oneTimeCode)
+        #else
+        self
+        #endif
+    }
+
+    func inlineNavigationTitle() -> some View {
+        #if os(iOS)
+        navigationBarTitleDisplayMode(.inline)
+        #else
+        self
+        #endif
     }
 }
