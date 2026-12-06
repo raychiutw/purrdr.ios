@@ -138,6 +138,9 @@ struct ComposerBar: View {
             if model.isShellMode {
                 ShellModeHint()
             }
+            if model.sendsAsDenyReason {
+                DenyReasonHint { model.cancelDenyReason() }
+            }
             if let notice = model.notice {
                 SendNoticeView(notice: notice) { model.dismissNotice() }
             }
@@ -493,17 +496,55 @@ extension View {
 
 // MARK: - 提示
 
-/// Shell 模式提示(F6.4):Claude 聊天的草稿以 `!` 開頭時，說明這會在 agent 的 shell 執行，不會送給 Claude。
-struct ShellModeHint: View {
-    var body: some View {
-        Label("This runs on the host and won’t be sent to Claude.", systemImage: "terminal")
-            .font(.footnote)
-            .foregroundStyle(.secondaryText)
+/// 輸入列上方的提示卡外觀(Shell 模式、核准理由共用):整寬、`.bar` 底、圓角 12。
+private struct ComposerHintCard: ViewModifier {
+    func body(content: Content) -> some View {
+        content
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .background(.bar, in: RoundedRectangle(cornerRadius: 12))
+    }
+}
+
+/// 提示卡裡的說明文字(圖示加一句話)。
+private struct ComposerHintLabel: View {
+    let text: LocalizedStringKey
+    let symbol: String
+
+    var body: some View {
+        Label(text, systemImage: symbol)
+            .font(.footnote)
+            .foregroundStyle(.secondaryText)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Shell 模式提示(F6.4):Claude 聊天的草稿以 `!` 開頭時，說明這會在 agent 的 shell 執行，不會送給 Claude。
+struct ShellModeHint: View {
+    var body: some View {
+        ComposerHintLabel(text: "This runs on the host and won’t be sent to Claude.", symbol: "terminal")
+            .modifier(ComposerHintCard())
             .accessibilityIdentifier("composer.shellHint")
+    }
+}
+
+/// 核准等待中(#976):輸入列的文字會當拒絕理由送出;可以取消、改成一般訊息。
+struct DenyReasonHint: View {
+    let cancel: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ComposerHintLabel(text: "Your message will deny this request and tell the agent why.", symbol: "hand.raised")
+            Button("Send as a Normal Message", action: cancel)
+                .font(.footnote.weight(.semibold))
+                .listAction()
+                .frame(minHeight: 44, alignment: .leading)
+                .accessibilityIdentifier("composer.denyReasonHint.cancel")
+        }
+        .modifier(ComposerHintCard())
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("composer.denyReasonHint")
     }
 }
 
@@ -550,6 +591,10 @@ extension SendNotice {
         case .panelKeysFailed: String(localized: "Couldn’t send the keys to the host. Check the panel in the terminal.")
         case .modelSwitchFailed: String(localized: "Couldn’t switch the model. This chat keeps using its current model.")
         case .readOnlyDevice: String(localized: "This device is paired read-only, so it can’t send anything to this host.")
+        case .denyReasonHasSecret: String(localized: "This note looks like it has a password or key. Remove it, then send again.")
+        case .denyReasonNotSent: String(localized: "Couldn’t send your note. Check your connection, then try again.")
+        case .denyReasonEnded: String(localized: "The agent isn’t waiting for this approval anymore. Your note is still here; send it as a normal message if you like.")
+        case .denyReasonTerminalOnly: String(localized: "Answer this in the terminal.")
         case .attachmentLimit: String(localized: "You can attach up to 10 items to a message.")
         case .attachOffline: String(localized: "Attachments can be added once you’re connected.")
         case .imageUnreadable: String(localized: "Couldn’t read that image.")
@@ -575,6 +620,7 @@ extension SendNotice {
         case .needsAnswer: "exclamationmark.circle"
         case .agentGone, .superseded: "xmark.bubble"
         case .readOnlyDevice: "lock"
+        case .denyReasonHasSecret, .denyReasonNotSent, .denyReasonTerminalOnly, .denyReasonEnded: "exclamationmark.triangle"
         case .offline: "wifi.slash"
         case .rejected, .noResponse, .uploadFailed, .panelKeysFailed, .modelSwitchFailed: "exclamationmark.triangle"
         case .attachmentLimit, .imageUnreadable, .imageTooLarge: "photo"
