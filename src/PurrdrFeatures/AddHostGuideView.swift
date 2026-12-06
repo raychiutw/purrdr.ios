@@ -285,6 +285,7 @@ struct AddHostGuideView: View {
         case .confirmHostKey: "First time connecting to this host"
         case .failed, .needsUpdate, .restartServerRequired: "Couldn’t connect"
         case .hostKeyChanged: "This host looks different"
+        case .awaitingApproval: "One more step"
         case .tested, .connected: "Connected"
         default: "Connecting…"
         }
@@ -673,6 +674,9 @@ struct AddHostGuideView: View {
                 .font(.footnote)
                 .foregroundStyle(.secondaryText)
                 .accessibilityIdentifier("guide.result")
+        case .awaitingApproval(let code):
+            DeviceApprovalWaitingContent(code: code)
+                .padding(.top, 24)
         default:
             ProgressView()
                 .controlSize(.large)

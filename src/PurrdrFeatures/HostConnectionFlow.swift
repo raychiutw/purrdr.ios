@@ -21,7 +21,12 @@ public enum HostConnectionPhase: Equatable {
     case tested(HostProbeReport)
     /// HTTPS 主機：配對(或用存著的權杖)後連上主機服務。
     case connected(HostServiceCheck)
+    /// HTTPS 主機:新裝置等已核准的裝置確認(#904)。`code` 是要給另一支裝置上的人看的 6 位數驗證碼。
+    case awaitingApproval(code: String?)
     case failed(DisplayedError)
+
+    /// 停在新裝置核准的等待(#904)。
+    public var isAwaitingApproval: Bool { if case .awaitingApproval = self { true } else { false } }
 }
 
 /// HTTPS 主機的連線測試結果。
@@ -225,7 +230,14 @@ package final class HostConnectionFlow {
         phase = .testing
         let result: Result<HostServiceCheck, any Error>
         do {
-            let testToken = try await withTestDeadline { try await self.deviceToken(address: address, pairingCode: pairingCode) }
+            var pairedToken = try await withTestDeadline { try await self.deviceToken(address: address, pairingCode: pairingCode) }
+            // 新裝置核准(#904):權杖還在等已核准的裝置確認時,停在「等待核准」直到有結果;不受連線測試的期限限制。
+            if case .pending(let code, _) = pairedToken.approval {
+                guard try await awaitApproval(address: address, deviceToken: pairedToken.deviceToken, code: code, attempt: current) else { return }
+                pairedToken.approval = .approved
+                phase = .testing
+            }
+            let testToken = pairedToken
             let connection = hostService.makeConnection(address) { testToken.deviceToken }
             (connection as? HTTPSHostConnection)?.attachTraffic(recorder)
             let snapshot: HostSnapshot
@@ -250,6 +262,8 @@ package final class HostConnectionFlow {
             phase = .connected(check)
         case .failure(HostProbeError.herdrOutdated(let version)):
             phase = .needsUpdate(version)
+        case .failure(let error as DeviceApprovalFlowError):
+            fail(error.message, error: error)
         case .failure(let error):
             fail(error, connection: .https)
         }
@@ -287,19 +301,59 @@ package final class HostConnectionFlow {
             return TestToken(deviceToken: token, readOnly: nil)
         }
         if let pairing, pairing.address == address, pairing.code == code {
-            return TestToken(deviceToken: pairing.device.deviceToken, readOnly: pairing.device.readOnly)
+            return TestToken(deviceToken: pairing.device.deviceToken, readOnly: pairing.device.readOnly, approval: pairing.device.approval)
         }
         let device = try await hostService.pairing.pair(
             address: address, pairingCode: code, deviceName: hostService.deviceName, traffic: recorder)
         discardUnsavedPairing()
         pairing = Pairing(address: address, code: code, device: device)
-        return TestToken(deviceToken: device.deviceToken, readOnly: device.readOnly)
+        return TestToken(deviceToken: device.deviceToken, readOnly: device.readOnly, approval: device.approval)
+    }
+
+    /// 新裝置核准輪詢的間隔(主機的查詢入口有限流,不要太密)。
+    package nonisolated static let approvalPollInterval: Duration = .seconds(2)
+    /// 輪詢次數上限:主機 10 分鐘後作廢,多留一點緩衝;到了還沒結果就當作過期。
+    private static let approvalPollLimit = 330
+
+    /// 等這把權杖被核准。核准回 `true`;被取消或使用者換了流程回 `false`(不改畫面);拒絕、過期、權杖失效丟 `DeviceApprovalFlowError`。
+    /// 查詢暫時失敗(連不上、限流)不當成結果,繼續等。
+    private func awaitApproval(address: HostServiceAddress, deviceToken: String, code: String?, attempt current: Int) async throws -> Bool {
+        phase = .awaitingApproval(code: code)
+        var shownCode = code
+        for _ in 0..<Self.approvalPollLimit {
+            do { try await sleep(Self.approvalPollInterval) } catch { return false }
+            guard !Task.isCancelled, current == attempt else { return false }
+            let status: DeviceApproval
+            do {
+                status = try await hostService.pairing.approvalStatus(address: address, deviceToken: deviceToken, traffic: recorder)
+            } catch {
+                if (error as? HostServiceError)?.requiresPairing == true { throw DeviceApprovalFlowError.revoked }
+                continue
+            }
+            guard current == attempt else { return false }
+            switch status {
+            case .approved:
+                if var pairing { pairing.device.approval = .approved; self.pairing = pairing }
+                return true
+            case .denied: throw DeviceApprovalFlowError.denied
+            case .expired: throw DeviceApprovalFlowError.expired
+            case .pending(let newCode, _):
+                if let newCode, newCode != shownCode {
+                    shownCode = newCode
+                    phase = .awaitingApproval(code: newCode)
+                }
+            }
+        }
+        throw DeviceApprovalFlowError.expired
     }
 
     /// 配對拿到的權杖沒存下來(取消、離開流程):請主機撤銷，主機不留沒用的權杖。
     package func discardUnsavedPairing() {
         guard let pairing, !pairing.isSaved else { return }
         self.pairing = nil
+        // 還在等核准、或已被拒絕／過期的權杖,主機一律拒絕撤銷(只能查核准狀態):
+        // 取消就只停止輪詢、本機丟掉,請求留在主機上,10 分鐘後自行作廢。
+        guard pairing.device.approval == .approved else { return }
         hostService.revokeWithoutWaiting(pairing.device.deviceToken, at: pairing.address, traffic: recorder)
     }
 
@@ -460,6 +514,7 @@ package final class HostConnectionFlow {
     private struct TestToken {
         var deviceToken: String
         var readOnly: Bool?
+        var approval: DeviceApproval = .approved
     }
 }
 
@@ -497,5 +552,22 @@ private final class TestDeadlineRace<Value: Sendable>: @unchecked Sendable {
         lock.unlock()
         toCancel.forEach { $0.cancel() }
         continuation.resume(with: result)
+    }
+}
+
+/// 新裝置沒有被核准的結果(#904):權杖已失效,要拿新的配對碼重來。
+package enum DeviceApprovalFlowError: Error, Equatable {
+    case denied
+    case expired
+    /// 等待期間權杖被主機撤銷或不認得。
+    case revoked
+
+    /// 給使用者看的一句話與下一步。
+    package var message: String {
+        switch self {
+        case .denied: String(localized: "The other device said no, so this one wasn’t added. Get a new pairing code to try again.")
+        case .expired: String(localized: "No one said yes in time, so this device wasn’t added. Get a new pairing code to try again.")
+        case .revoked: String(localized: "This device was removed from that computer. Get a new pairing code to try again.")
+        }
     }
 }

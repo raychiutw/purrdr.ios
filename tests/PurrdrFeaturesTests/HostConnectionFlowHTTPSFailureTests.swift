@@ -44,12 +44,14 @@ private struct StallingHTTP: HostServiceHTTPSending {
         try await Task.sleep(for: .seconds(3600))
         throw CancellationError()
     }
+    func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse { throw HostServiceError.unexpectedResponse }
 }
 
 /// 回固定結果的 HTTP 傳輸。
 private struct CannedHTTP: HostServiceHTTPSending {
     var respond: @Sendable () throws -> HostServiceHTTPResponse
     func post(_ url: URL, bearerToken: String?, body: Data?) async throws -> HostServiceHTTPResponse { try respond() }
+    func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse { throw HostServiceError.unexpectedResponse }
 }
 
 /// #728:HTTPS 主機的連線測試要有期限，並分辨「連不到」「不是主機服務」「配對碼錯誤」。

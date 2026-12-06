@@ -480,6 +480,12 @@ struct HostEditorView: View {
                 ProgressView()
                 Text("Updating herdr on \(model.address)…")
             }
+        case .awaitingApproval(let code):
+            VStack(spacing: 12) {
+                DeviceApprovalWaitingContent(code: code)
+                Button("Cancel") { model.cancelTest() }
+                    .listAction()
+            }
         default:
             // 編輯主機的主要動作(存檔前要先測):填色底的大按鈕，一眼看得出能點(0.53 截圖：一般文字看不出是按鈕)。
             Button { Task { await model.test() } } label: {
