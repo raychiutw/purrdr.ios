@@ -161,4 +161,60 @@ struct HTTPSPaneTerminalTests {
 
         #expect(service.log.connections == 1)
     }
+
+    // MARK: - 重播(#902)
+
+    private static func replayService(_ configure: (inout FakeHostService.Settings) -> Void) async throws -> FakeHostService {
+        var settings = FakeHostService.Settings()
+        settings.features = ["terminal_replay"]
+        configure(&settings)
+        return try await FakeHostService.start(settings)
+    }
+
+    @Test("主機認得 terminal_replay 時,重播的分塊依序串成一份 bytes,帶開啟串流時的 target")
+    func replayAssemblesChunks() async throws {
+        let service = try await Self.replayService {
+            $0.terminalReplayChunks = [Data("hello\r\n".utf8), Data("world".utf8)]
+            $0.terminalReplayHistoryLines = 7
+        }
+        defer { Task { await service.stop() } }
+        let connection = try await Self.client(service).control(target: "w1:p1", columns: 40, rows: 12)
+
+        #expect(connection.supportsReplay)
+        let replay = try #require(try await connection.replay())
+        #expect(replay == TerminalReplay(columns: 40, rows: 12, bytes: Data("hello\r\nworld".utf8), historyLines: 7, altScreen: false))
+        let request = try #require(service.messages(ofType: "pane.terminal.replay").first)
+        #expect(request["target"] as? String == "w1:p1")
+        await connection.release()
+    }
+
+    @Test("主機沒有 terminal_replay 能力:不支援、不送請求")
+    func replayNotAdvertised() async throws {
+        let service = try await FakeHostService.start()
+        defer { Task { await service.stop() } }
+        let connection = try await Self.client(service).control(target: "w1:p1", columns: 40, rows: 12)
+
+        #expect(!connection.supportsReplay)
+        #expect(try await connection.replay() == nil)
+        #expect(service.messages(ofType: "pane.terminal.replay").isEmpty)
+        await connection.release()
+    }
+
+    @Test("主機沒有這個 Pane 的 model(invalid_message)或分塊數對不上:丟錯誤")
+    func replayFailures() async throws {
+        let missing = try await Self.replayService { $0.terminalReplayChunks = nil }
+        defer { Task { await missing.stop() } }
+        let first = try await Self.client(missing).control(target: "w1:p1", columns: 40, rows: 12)
+        await #expect(throws: (any Error).self) { _ = try await first.replay() }
+        await first.release()
+
+        let short = try await Self.replayService {
+            $0.terminalReplayChunks = [Data("a".utf8)]
+            $0.terminalReplayDeclaredChunks = 2
+        }
+        defer { Task { await short.stop() } }
+        let second = try await Self.client(short).control(target: "w1:p1", columns: 40, rows: 12)
+        await #expect(throws: (any Error).self) { _ = try await second.replay() }
+        await second.release()
+    }
 }

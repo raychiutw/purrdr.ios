@@ -75,6 +75,13 @@ final class FakeHostService: Sendable {
         var supportedProtocolVersions: [Int] = [HostServiceProtocol.version]
         var agentsReply: AgentsReply = .example
         var paneTerminalReply: PaneTerminalReply = .replay("01-handshake-echo-release.stdout.ndjson")
+        /// `pane.terminal.replay` 的回應(#902):每個元素是一個分塊的原始 bytes;`nil` 是主機沒有這個 Pane 的 model(回 `invalid_message`)。
+        var terminalReplayChunks: [Data]?
+        /// 重播的歷史行數、畫面格數與 alternate screen(`pane.terminal.replay.end` 的欄位)。
+        var terminalReplayHistoryLines = 0
+        var terminalReplayAltScreen = false
+        /// 非 `nil` 時 `pane.terminal.replay.end` 宣稱的分塊數(模擬少送);`nil` 是實際數量。
+        var terminalReplayDeclaredChunks: Int?
         var subscribeReply: SubscribeReply = .accept
         /// `false` 時不回 pong(模擬卡住的連線)。
         var answersPings = true
@@ -577,6 +584,22 @@ final class FakeHostService: Sendable {
         case "pane.terminal.open":
             let readOnly = Self.token(authorization).map(settings.readOnlyTokens.contains) == true
             return openTerminal(streamID: requestID ?? "", readOnly: readOnly, reply: settings.paneTerminalReply)
+        case "pane.terminal.replay":
+            guard let chunks = settings.terminalReplayChunks else { return [.text(Self.error(requestID, "invalid_message"))] }
+            var outgoing: [Outgoing] = chunks.enumerated().map { index, bytes in
+                .text(Self.json([
+                    "type": "pane.terminal.replay.chunk", "request_id": requestID ?? "", "index": index, "width": 40, "height": 12,
+                    "bytes": bytes.base64EncodedString(),
+                ]))
+            }
+            outgoing.append(.text(Self.json([
+                "type": "pane.terminal.replay.end", "request_id": requestID ?? "", "chunks": settings.terminalReplayDeclaredChunks ?? chunks.count,
+                "width": 40, "height": 12, "history_lines": settings.terminalReplayHistoryLines, "cursor_row": 0, "cursor_column": 0,
+                "cursor_visible": true, "alt_screen": settings.terminalReplayAltScreen, "mouse_mode": "none", "mouse_encoding": "default",
+                "application_cursor": false, "application_keypad": false, "bracketed_paste": false, "focus_reporting": false,
+                "alternate_scroll": true, "kitty_keyboard_flags": 0,
+            ])))
+            return outgoing
         case "pane.terminal.input", "pane.terminal.resize", "pane.terminal.scroll":
             if let token = Self.token(authorization), settings.readOnlyTokens.contains(token) {
                 return [.text(Self.error(nil, "read_only_device"))]
