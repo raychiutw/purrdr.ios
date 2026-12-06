@@ -583,6 +583,36 @@ public final class ConversationModel {
     @ObservationIgnored public var agentRequests: AgentRequestsModel?
     /// 這個聊天(Pane)等待中或剛結束的核准卡。
     public var approvalCard: AgentRequestCard? { agentRequests?.card(forPane: paneID) }
+    /// 使用者在哪一張核准卡上取消了「輸入列文字當拒絕理由」(#976);只管那一張。請求識別碼不會重複,
+    /// 所以那張卡結束後留著的舊值不會誤傷下一張,不必另外清掉。
+    public private(set) var plainSendApprovalID: String?
+
+    /// 這個聊天等著的核准卡,而且輸入列的文字有機會當它的拒絕理由(不看使用者取消與草稿內容):
+    /// 聊天連得上、沒有附件,加上 `AgentRequestsModel.denyReasonCard` 的條件(能答、有 `deny_reason`)。
+    private var awaitingDenyReasonCard: AgentRequestCard? {
+        guard !isOffline, attachments.isEmpty else { return nil }
+        return agentRequests?.denyReasonCard(forPane: paneID)
+    }
+
+    /// 輸入列現在的文字會當這個聊天核准卡的拒絕理由(#976)。使用者取消、或文字以 `!`(shell 指令)、`/`(slash 指令)
+    /// 開頭時是 `nil`:指令照原本的路徑處理,不會被當成理由(要寫以這兩個字開頭的理由,用核准卡的「Deny with Note…」)。
+    public var denyReasonCard: AgentRequestCard? {
+        guard let card = awaitingDenyReasonCard, card.id != plainSendApprovalID, !Self.isCommandLike(draft) else { return nil }
+        return card
+    }
+
+    public var sendsAsDenyReason: Bool { denyReasonCard != nil }
+
+    /// 取消「當作拒絕理由」:這張核准卡上輸入列改回一般送出(文字會送給 Agent)。
+    public func cancelDenyReason() {
+        plainSendApprovalID = awaitingDenyReasonCard?.id
+    }
+
+    private static func isCommandLike(_ text: String) -> Bool {
+        guard let first = text.drop(while: \.isWhitespace).first else { return false }
+        return first == "!" || first == "/"
+    }
+
     /// 核准卡還在等時,畫面讀出的核准提示隱藏(同一件事不出兩張卡)。
     public var hidesScreenPrompt: Bool { agentRequests?.suppressesScreenPrompt(paneID: paneID) == true }
     /// 不是選取中主機時的主機名(標題列第一段);選取中主機為 `nil`。每次算標題列時才問，
@@ -1606,6 +1636,11 @@ public final class ConversationModel {
         // 行動網路上要傳大影片:先提醒會用掉多少流量,使用者確認才送(#474)。
         if composerAttachments.requestCellularConfirmation() { return }
         let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        // 核准等待中:文字當拒絕理由,不經送出管線(拒絕送出就不可撤回、也不排隊;機密偵測在 `AgentRequestsModel.answer`)(#976)。
+        if denyReasonCard != nil, !text.isEmpty {
+            await sendAsDenyReason(text)
+            return
+        }
         // 畫面上有提問選單(沒有提問卡能力):提問期間不能送一般訊息,請到終端機回答(#807)。
         if answerFlow.isQuestionCard {
             notice = .needsAnswer
@@ -1613,6 +1648,44 @@ public final class ConversationModel {
         }
         draft = ""
         await submit(text)
+    }
+
+    /// 把輸入列的文字當核准的拒絕理由送出(#976)。理由送出(含主機說沒送到 Agent)才清輸入框;
+    /// 機密、連線問題、請求已結束時文字留著、說明原因,不提供「仍要送出」。
+    private func sendAsDenyReason(_ text: String) async {
+        guard let requests = agentRequests else { return }
+        isSending = true
+        defer { isSending = false }
+        notice = nil
+        switch await requests.answer(.denyWithReason(text), forPane: paneID) {
+        case .sent, .sentReasonNotDelivered:
+            draft = ""
+        case .secretDetected:
+            notice = .denyReasonHasSecret
+        case .terminalOnly:
+            notice = .denyReasonTerminalOnly
+        case .blocked(let availability):
+            notice = Self.denyReasonNotice(for: availability)
+        case .failed:
+            // 送出失敗時 model 會記下原因:改成唯讀或離線就照那個說明(重試沒用),其餘才是「再試一次」。
+            if requests.isReadOnly {
+                notice = .readOnlyDevice
+            } else if !requests.isOnline {
+                notice = .offline
+            } else {
+                notice = .denyReasonNotSent
+            }
+        case .ended:
+            notice = .denyReasonEnded
+        }
+    }
+
+    private static func denyReasonNotice(for availability: AgentRequestAvailability) -> SendNotice {
+        switch availability {
+        case .readOnly: .readOnlyDevice
+        case .offline: .offline
+        case .canAnswer, .unsupported: .denyReasonNotSent
+        }
     }
 
     /// 變更頁組好的評論訊息送給 Agent(#310):與輸入列同一條送出管線;輸入框裡打到一半的字留著，
@@ -2625,6 +2698,14 @@ public enum SendNotice: Sendable, Equatable {
     case modelSwitchFailed
     /// 這支裝置配對成唯讀，什麼都沒送出。
     case readOnlyDevice
+    /// 核准等待中的輸入列文字像是含有密碼或金鑰:當拒絕理由的路徑擋下、什麼都沒送出(#976)。
+    case denyReasonHasSecret
+    /// 拒絕理由沒有送出(連線問題等,重試有機會成功);文字留在輸入框(#976)。
+    case denyReasonNotSent
+    /// 送出時核准已經結束(別處先答了、逾時):理由沒有送出,文字留在輸入框,可改成一般訊息送(#976)。
+    case denyReasonEnded
+    /// 這個核准只能到終端機回答,拒絕理由沒有送出(#976)。
+    case denyReasonTerminalOnly
 }
 
 // MARK: - 觀察範圍的測試入口(#593)
