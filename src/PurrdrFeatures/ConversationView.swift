@@ -63,6 +63,7 @@ public struct ConversationView: View {
                 show: { viewerItem = $0 }
             ))
             .environment(\.inlineSlashNames, model.inlineSlashNames)
+            .environment(\.quoteReply, QuoteReplySource(quote: { [model] in model.quote($0) }))
             .imageViewer(item: $viewerItem)
             .quickLookPreview($previewFile)
             .sheet(item: $presentedSheet) { $0.content }
@@ -165,6 +166,7 @@ public struct ConversationView: View {
                     setExpanded: { [model] in model.setExpanded($0, rowID: $1, partID: $2) }
                 ))
                 .environment(\.markdownBlocks, MarkdownBlockSource(blocks: { [model] in model.markdownBlocks(for: $0) }))
+                .environment(\.quoteReply, QuoteReplySource(quote: { [model] in model.quote($0) }))
                 .environment(\.hostTheme, hostTheme)
         )
     }
@@ -612,6 +614,7 @@ struct AgentMessageView: View {
                 AgentTurnHeaderView(header: turnHeader, date: text.date)
             }
             messageBody(blocks)
+                .environment(\.agentMessageMarkdown, text.markdown)
             if let openedPath {
                 HostPathOpenStatus(path: openedPath, loads: context.loads) {
                     context.loads?.cancelOpen(openedPath)
