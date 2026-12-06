@@ -305,18 +305,7 @@ public struct ConversationView: View {
         }
         .overlay(alignment: .bottom) {
             if jumpToLatestVisible {
-                Button {
-                    listHandle.jumpToLatest()
-                } label: {
-                    Label("Jump to Latest", systemImage: "arrow.down")
-                        .labelStyle(.iconOnly)
-                }
-                // 系統玻璃按鈕(spec #612、#627):「減少透明度」由系統處理,不自加尺寸與玻璃。
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .controlSize(.large)
-                .padding(.bottom, 8)
-                .accessibilityIdentifier("conversation.jumpToLatest")
+                JumpToLatestButton(identifier: "conversation.jumpToLatest") { listHandle.jumpToLatest() }
             }
         }
         #else
