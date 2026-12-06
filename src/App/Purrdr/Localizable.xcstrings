@@ -1579,6 +1579,17 @@
         }
       }
     },
+    "Agents waiting for you: %lld more" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另有 %lld 個 Agent 等你"
+          }
+        }
+      }
+    },
     "Agents working now: %lld. They keep running, but Purrdr loses its connection to them." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18604,6 +18615,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "等候核准"
+          }
+        }
+      }
+    },
+    "Waiting for You" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等你回答"
           }
         }
       }

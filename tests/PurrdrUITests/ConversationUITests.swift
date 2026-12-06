@@ -11,6 +11,25 @@ final class ConversationUITests: XCTestCase {
         XCUIApplication.launchUITestingConversation(paneID: "w1:p1")
     }
 
+    /// 另有 Agent 等你(#893):Demo 的 weather-app 有待核准的 Bash 權限,在 ledger 的輸入列上方出現列,
+    /// 點開就地允許後列消失(會改 weather-app 的狀態,不併進日常組)。
+    @MainActor
+    func testOtherAgentsWaitingRowAnswersInPlace() {
+        let app = openLedger()
+        let row = app.element("conversation.otherAgentsWaiting")
+        XCTAssertTrue(row.waitUntilExists(timeout: 15), "有其他 Agent 待核准時沒有「另有 Agent 等你」列")
+        row.tap()
+        XCTAssertTrue(app.element("conversation.otherAgentsWaiting.sheet").waitUntilExists(timeout: 5), "點列沒有開出 sheet")
+        let label = app.element("conversation.otherAgentsWaiting.label")
+        XCTAssertTrue(label.waitUntilExists(timeout: 5), "卡片上方沒有標示是哪個 Agent")
+        XCTAssertTrue(label.label.contains("weather-app"), "標示不是那個 Agent 的 workspace:\(label.label)")
+        let allow = app.element("approval.allowOnce")
+        XCTAssertTrue(allow.waitUntilExists(timeout: 5), "sheet 裡沒有核准卡")
+        allow.tap()
+        XCTAssertTrue(
+            row.wait(for: NSPredicate(format: "exists == false"), timeout: 10), "回答後列沒有消失")
+    }
+
     /// 送出的訊息：還沒確認的回音，或對話紀錄已確認的使用者泡泡(追蹤可能立刻讀到，#165)。
     @MainActor
     private func sentMessage(_ text: String, in app: XCUIApplication) -> XCUIElement {
