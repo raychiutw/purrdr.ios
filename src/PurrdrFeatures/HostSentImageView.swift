@@ -53,8 +53,8 @@ struct HostSentImageView: View {
                     .clipShape(RoundedRectangle(cornerRadius: BubbleImageLayout.cornerRadius))
             }
             .buttonStyle(.pressableThumbnail(cornerRadius: BubbleImageLayout.cornerRadius))
-            .accessibilityLabel(Text("Image \(index + 1)"))
-            .accessibilityHint(Text("Opens the image full screen."))
+            .accessibilityLabel(Text("Sent image \(index + 1)"))
+            .accessibilityHint(Text("Opens the sent image full screen."))
             .accessibilityIdentifier("conversation.sentImage.thumbnail")
         } else if let note = display.note {
             VStack(alignment: .trailing, spacing: 4) {

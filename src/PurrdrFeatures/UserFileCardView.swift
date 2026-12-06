@@ -176,11 +176,12 @@ struct UserFileCardView: View {
     }
 
     /// 影片在自動載入上限(8 MiB)內就下載後取第一格當縮圖;更大的等使用者點開。
+    /// 走縮圖專用的下載(不寫 `opens`,不干擾使用者點開)。第一格放 `@State`、不進共用快取(快取鍵需要檔案版本,影片的資訊沒帶):列被回收後重取,為已知限制。
     private func loadVideoFrame(_ loads: AgentFileLoads) async {
         let ext = AgentFileReference(origin: .created, path: path).fileExtension
         guard videoFrame == nil, VideoContainer.isPlayable(fileExtension: ext),
               case .available(let size)? = loads.infos[path], size <= HostFileFetchLimits.automaticLoad,
-              let file = await loads.open(path, scope: context.scope()) else { return }
+              let file = await loads.fetchForThumbnail(path, scope: context.scope()) else { return }
         guard !Task.isCancelled else { return }
         videoFrame = await VideoFirstFrame.extract(from: file, maxPixels: Self.thumbnailPixels)
     }

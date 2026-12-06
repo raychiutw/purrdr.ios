@@ -33,6 +33,7 @@ public final class AgentFileLoads {
     public private(set) var opens: [String: OpenState] = [:]
     private let downloader: HostFileDownloader
     private var openTasks: [String: Task<HostFileDownloader.Outcome, Never>] = [:]
+    private var thumbnailTasks: [String: Task<URL?, Never>] = [:]
 
     /// - Parameter downloadDirectory: 點開的檔案下載到這裡(app 傳這台主機在 Caches 底下的資料夾)。
     public init(fetcher: any HostFileFetching, downloadDirectory: URL = AgentFileLoads.defaultDownloadDirectory) {
@@ -66,8 +67,10 @@ public final class AgentFileLoads {
         openTasks[path]?.cancel()
         opens[path] = .downloading(received: 0, total: 0)
         let downloader = downloader
+        let thumbnail = thumbnailTasks[path]
         let task = Task { [weak self] in
-            await downloader.download(path, scope: scope) { received, total in
+            _ = await thumbnail?.value
+            return await downloader.download(path, scope: scope) { received, total in
                 Task { @MainActor in self?.reportProgress(path, received: received, total: total) }
             }
         }
@@ -84,6 +87,21 @@ public final class AgentFileLoads {
             opens[path] = Shown(problem).map(OpenState.init)
             return nil
         }
+    }
+
+    /// 縮圖用的下載(#937):下載到快取、回檔案 URL,但不寫 `opens`、不取消也不被使用者點開的下載取代;失敗無聲回 `nil`。
+    /// 同一個路徑同時只下載一份:使用者點開時,`open` 先等縮圖那份下載完(之後只查狀態),避免兩份寫同一個快取檔。
+    public func fetchForThumbnail(_ path: String, scope: HostFileAccessScope) async -> URL? {
+        if let running = thumbnailTasks[path] { return await running.value }
+        let downloader = downloader
+        let task = Task { () -> URL? in
+            guard case .downloaded(let file, _) = await downloader.download(path, scope: scope, progress: { _, _ in }) else { return nil }
+            return file
+        }
+        thumbnailTasks[path] = task
+        let file = await task.value
+        thumbnailTasks[path] = nil
+        return file
     }
 
     /// 取消下載，狀態回到未開啟。

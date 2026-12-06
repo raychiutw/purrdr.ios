@@ -7212,7 +7212,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "圖片 %lld"
+            "value" : "第 %lld 張圖片"
           }
         }
       }
@@ -10138,7 +10138,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "點兩下全螢幕打開"
+            "value" : "以全螢幕打開圖片。"
           }
         }
       }
@@ -10150,6 +10150,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟模型清單。"
+          }
+        }
+      }
+    },
+    "Opens the sent image full screen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "點兩下全螢幕打開"
           }
         }
       }
@@ -12771,6 +12782,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "送出與收到"
+          }
+        }
+      }
+    },
+    "Sent image %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圖片 %lld"
           }
         }
       }
