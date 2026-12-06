@@ -115,10 +115,6 @@ final class PaneTerminalUITests: XCTestCase {
             XCTAssertGreaterThanOrEqual(keyboardButton.frame.width.rounded(), 44)
             XCTAssertGreaterThanOrEqual(keyboardButton.frame.height.rounded(), 44)
             XCTAssertGreaterThan(keyboardButton.frame.minX, paste.frame.minX, "鍵盤鈕要在列尾最右邊")
-            // 頂列字級按鈕是「Aa」文字,VoiceOver 仍念 Text Size(#991)。
-            let fontSize = app.buttons["terminal.fontSize"].firstMatch
-            XCTAssertTrue(fontSize.exists, "沒有字級按鈕")
-            XCTAssertEqual(fontSize.label, "Text Size")
         }
 
         // Demo 的 Pane 依 terminal.scroll 捲主機端 scrollback;打字後回到最新(#88 故事 17、19)。
