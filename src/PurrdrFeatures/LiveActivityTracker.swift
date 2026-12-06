@@ -11,6 +11,8 @@ import PurrdrCore
 public final class LiveActivityTracker {
     private let merged: MergedAgentListModel
     private let model: LiveActivityModel
+    /// 設定裡「即時動態」列用的 model(#987)。
+    public var activityModel: LiveActivityModel { model }
     /// 主機 id → 推播配對雜湊(沒開通知的主機沒有)。
     private let pairings: @MainActor () -> [String: String]
 

@@ -27,11 +27,23 @@ final class SettingsUITests: XCTestCase {
         XCTAssertFalse(app.switches["settings.codexLauncher"].exists, "Codex 啟動器應在主機頁")
         XCTAssertFalse(app.element("settings.member").exists, "設定不該有會員")
         XCTAssertFalse(app.element("settings.hostSync").exists, "設定不該有主機同步")
-        for page in ["notifications", "appearance", "chatAndInput", "support", "about"] {
+        for page in ["notifications", "liveActivity", "appearance", "chatAndInput", "support", "about"] {
             let row = app.buttons["settings.nav.\(page)"].firstMatch
             app.scrollIntoView(row, search: .both)
             XCTAssertTrue(row.exists, "設定根頁沒有 \(page) 這一列")
         }
+
+        // 即時動態(#987):一列狀態加「重新顯示」;Demo 沒有要顯示的 Agent,按了狀態仍是「沒有」。
+        app.openSettingsPage("liveActivity")
+        XCTAssertTrue(app.element("settings.liveActivity.status").waitUntilExists(timeout: 5), "即時動態沒有狀態列")
+        let showAgain = app.buttons["settings.liveActivity.showAgain"].firstMatch
+        XCTAssertTrue(showAgain.waitUntilExists(timeout: 5), "即時動態沒有「重新顯示」")
+        XCTAssertTrue(showAgain.isEnabled, "沒有內容時「重新顯示」仍可按(按了會說明目前沒有要顯示的)")
+        XCTAssertTrue(app.staticTexts["No agents to show"].firstMatch.exists, "沒有 Agent 時狀態要說明")
+        showAgain.tap()
+        XCTAssertTrue(app.staticTexts["No agents to show"].firstMatch.waitUntilExists(timeout: 5), "按「重新顯示」後狀態不該變")
+        XCTAssertFalse(app.element("settings.liveActivity.steps").exists, "系統允許時不該顯示開啟設定的步驟")
+        app.navigationBars.buttons.firstMatch.tap()
 
         // 聊天與輸入:Return 送出、觸覺、送出可撤回(0–10 秒的 Stepper,說明在註腳)、用量顯示。
         app.openSettingsPage("chatAndInput")
