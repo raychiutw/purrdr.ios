@@ -2,7 +2,8 @@ import Foundation
 import Observation
 import PurrdrCore
 
-/// 主機首頁的 Claude Code hook 設定(#784):看有沒有裝、單獨關閉;關閉要先確認，唯讀裝置不能改。
+/// 主機首頁的 Claude Code hook 設定(#784、#989):看有沒有裝、開啟、單獨關閉;開啟與關閉都要先確認，唯讀裝置不能改。
+/// 每個主機服務請求都有期限(`requestDeadline`):橋接卡住時轉成失敗、可重試，不會永遠停在載入中。
 @MainActor
 @Observable
 public final class ClaudeHooksSettingsModel {
@@ -19,14 +20,22 @@ public final class ClaudeHooksSettingsModel {
     public private(set) var isReadOnly = false
     /// 等使用者確認關閉。
     public private(set) var isConfirmingTurnOff = false
+    /// 等使用者同意開啟。
+    public private(set) var isConfirmingInstall = false
     public private(set) var isWorking = false
     /// 改設定失敗的說明。
     public private(set) var actionError: DisplayedError?
 
+    /// 讀狀態、開啟、關閉各自的期限(比連線層的 20 秒寬,只當最後一道保險:連線層沒擋到的卡住由這裡接住)。
+    public static let requestDeadline: Duration = .seconds(30)
+
     private let connection: any HostConnection & ClaudeHooksManaging
 
-    public init(connection: any HostConnection & ClaudeHooksManaging) {
+    private let sleep: Sleep
+
+    public init(connection: any HostConnection & ClaudeHooksManaging, sleep: @escaping Sleep = Sleeping.task) {
         self.connection = connection
+        self.sleep = sleep
     }
 
     /// 有裝 hook、不是唯讀裝置、沒有動作進行中:才能關閉。
@@ -37,13 +46,48 @@ public final class ClaudeHooksSettingsModel {
 
     /// 讀狀態(畫面出現、下拉重新整理)。
     public func refresh() async {
-        isReadOnly = (try? await connection.isReadOnlyDevice()) ?? false
         do {
-            content = .loaded(try await connection.claudeHooksState())
+            let (readOnly, state) = try await bounded { connection in
+                let readOnly = (try? await connection.isReadOnlyDevice()) ?? false
+                return (readOnly, try await connection.claudeHooksState())
+            }
+            isReadOnly = readOnly
+            content = .loaded(state)
         } catch HostServiceError.hostServiceUpdateRequired {
             content = .needsNewerHostService
         } catch {
             content = .failed(DisplayedError(error: error))
+        }
+    }
+
+    /// hook 沒裝、Claude Code 在、設定沒被鎖、不是唯讀裝置、沒有動作進行中:才能開啟。
+    public var canInstall: Bool {
+        guard case .loaded(let state) = content, state.claudeFound, !state.isActive, state.lockedReason == nil else { return false }
+        return !isReadOnly && !isWorking
+    }
+
+    public func requestInstall() {
+        guard canInstall else { return }
+        isConfirmingInstall = true
+    }
+
+    /// 使用者同意:送出安裝。主機回來仍沒裝上(例如設定被鎖)就說明原因,不假裝成功。
+    public func confirmInstall() async {
+        guard isConfirmingInstall else { return }
+        isConfirmingInstall = false
+        guard canInstall else { return }
+        isWorking = true
+        actionError = nil
+        defer { isWorking = false }
+        do {
+            let state = try await bounded { try await $0.installClaudeHooks() }
+            content = .loaded(state)
+            if !state.isActive {
+                let reason = String(localized: "Claude Code’s settings don’t allow this. Check them on the host, then try again.")
+                actionError = DisplayedError(reason, category: "ClaudeHooks", code: "hook_not_installed")
+            }
+        } catch {
+            actionError = DisplayedError(Self.text(for: error), error: error)
         }
     }
 
@@ -61,7 +105,7 @@ public final class ClaudeHooksSettingsModel {
         actionError = nil
         defer { isWorking = false }
         do {
-            content = .loaded(try await connection.removeClaudeHooks())
+            content = .loaded(try await bounded { try await $0.removeClaudeHooks() })
         } catch {
             actionError = DisplayedError(Self.text(for: error), error: error)
         }
@@ -69,6 +113,16 @@ public final class ClaudeHooksSettingsModel {
 
     public func cancelConfirmation() {
         isConfirmingTurnOff = false
+        isConfirmingInstall = false
+    }
+
+    /// 在期限內等結果;到期丟 `HostCommandError.deadlineExceeded`、不等卡住的請求配合取消。
+    private func bounded<Value: Sendable>(
+        _ operation: @escaping @Sendable (any HostConnection & ClaudeHooksManaging) async throws -> Value
+    ) async throws -> Value {
+        try await HostCommandDeadline.run(
+            Self.requestDeadline, sleep: sleep,
+            open: { [connection] in connection }, close: { _ in }, body: operation)
     }
 
     private static func text(for error: any Error) -> String {

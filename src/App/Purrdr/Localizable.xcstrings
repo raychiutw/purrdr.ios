@@ -3383,6 +3383,17 @@
         }
       }
     },
+    "Claude Code’s settings don’t allow this. Check them on the host, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code 的設定不允許這樣做。請到主機上檢查設定，再試一次。"
+          }
+        }
+      }
+    },
     "Claude Code’s settings file couldn’t be changed. Check it on the host, then try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3412,6 +3423,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機上 Claude Code 的設定檔太大,Purrdr 不會修改。"
+          }
+        }
+      }
+    },
+    "Claude Code’s settings on this host don’t allow turning this on." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機上 Claude Code 的設定不允許開啟。"
           }
         }
       }
@@ -11046,6 +11068,17 @@
         }
       }
     },
+    "Purrdr adds one item to Claude Code on this host, so you can answer its questions and approve its requests from your phone. Nothing else is changed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 會在這台主機的 Claude Code 加入一個項目，讓你用手機回答它的提問、核准它的要求。其他設定都不會動。"
+          }
+        }
+      }
+    },
     "Purrdr can’t check your subscription right now. Try again when you’re online." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17673,6 +17706,17 @@
         }
       }
     },
+    "Turn On Hook" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟 hook"
+          }
+        }
+      }
+    },
     "Turn On Notifications" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17706,6 +17750,17 @@
         }
       }
     },
+    "Turn On the Claude Code Hook?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要開啟 Claude Code hook 嗎？"
+          }
+        }
+      }
+    },
     "Turn automatic updates off." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17724,6 +17779,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟自動更新。"
+          }
+        }
+      }
+    },
+    "Turn this on to answer Claude Code’s questions and approve its requests from your phone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟後，就能用手機回答 Claude Code 的提問、核准它的要求。"
           }
         }
       }

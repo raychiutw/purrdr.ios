@@ -478,6 +478,12 @@ extension UITestingHostServiceConnection: ClaudeHooksManaging {
         ClaudeHooksState(isActive: hostService.hookActive.withLock { $0 }, claudeFound: true)
     }
 
+    func installClaudeHooks() async throws -> ClaudeHooksState {
+        try await requireWritable()
+        hostService.hookActive.withLock { $0 = true }
+        return ClaudeHooksState(isActive: true, claudeFound: true)
+    }
+
     func removeClaudeHooks() async throws -> ClaudeHooksState {
         try await requireWritable()
         hostService.hookActive.withLock { $0 = false }

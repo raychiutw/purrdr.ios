@@ -22,7 +22,7 @@ public actor HTTPSHostConnection: HostConnection {
     /// 要求快速偵測斷線的次數(聊天畫面可見)。
     private var quickDetectionRequests = 0
     private var currentHeartbeat: HostServiceHeartbeat { quickDetectionRequests > 0 ? quickHeartbeat : heartbeat }
-    private let sleep: Sleep
+    let sleep: Sleep
     private var session: HostServiceSession?
     private var welcome: HostServiceProtocol.Welcome?
     private var connecting: Task<HostServiceSession, any Error>?

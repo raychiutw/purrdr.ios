@@ -52,25 +52,47 @@ struct ClaudeHooksSection: View {
     private func hookToggle(_ state: ClaudeHooksState) -> some View {
         Toggle(
             "Claude Code Hook",
-            isOn: Binding(get: { state.isActive }, set: { isOn in if !isOn { model.requestTurnOff() } })
+            isOn: Binding(
+                get: { state.isActive },
+                set: { isOn in if isOn { model.requestInstall() } else { model.requestTurnOff() } })
         )
-        .disabled(!model.canTurnOff)
+        .disabled(!model.canTurnOff && !model.canInstall)
         .accessibilityIdentifier("hostStatus.claudeHook.toggle")
-        // confirmationDialog:anchor 觸發的是開關(Toggle),對話框掛在開關上
+        // confirmationDialog:anchor 觸發的是開關(Toggle),對話框掛在開關上;開啟與關閉共用同一個,內容依目前要確認的動作換
         .confirmationDialog(
-            Text("Turn Off the Claude Code Hook?"), isPresented: isConfirming, titleVisibility: .visible
+            model.isConfirmingInstall ? Text("Turn On the Claude Code Hook?") : Text("Turn Off the Claude Code Hook?"),
+            isPresented: isConfirming, titleVisibility: .visible
         ) {
-            Button("Turn Off Hook", role: .destructive) { Task { await model.confirm() } }
-                .accessibilityIdentifier("hostStatus.claudeHook.confirm")
+            if model.isConfirmingInstall {
+                Button("Turn On Hook") { Task { await model.confirmInstall() } }
+                    .accessibilityIdentifier("hostStatus.claudeHook.confirmInstall")
+            } else {
+                Button("Turn Off Hook", role: .destructive) { Task { await model.confirm() } }
+                    .accessibilityIdentifier("hostStatus.claudeHook.confirm")
+            }
             Button("Cancel", role: .cancel) { model.cancelConfirmation() }
         } message: {
-            Text("Purrdr stops getting live replies and approval requests from Claude Code. Your own Claude Code settings aren’t changed.")
+            if model.isConfirmingInstall {
+                Text("Purrdr adds one item to Claude Code on this host, so you can answer its questions and approve its requests from your phone. Nothing else is changed.")
+            } else {
+                Text("Purrdr stops getting live replies and approval requests from Claude Code. Your own Claude Code settings aren’t changed.")
+            }
         }
     }
 
     @ViewBuilder
     private var footer: some View {
-        if model.isReadOnly, case .loaded = model.content {
+        if case .loaded(let state) = model.content, !state.isActive, !model.isReadOnly {
+            if state.lockedReason != nil {
+                Text("Claude Code’s settings on this host don’t allow turning this on.")
+                    .foregroundStyle(.secondaryText)
+                    .accessibilityIdentifier("hostStatus.claudeHook.locked")
+            } else {
+                Text("Turn this on to answer Claude Code’s questions and approve its requests from your phone.")
+                    .foregroundStyle(.secondaryText)
+                    .accessibilityIdentifier("hostStatus.claudeHook.offHint")
+            }
+        } else if model.isReadOnly, case .loaded = model.content {
             Text("This device is paired read-only, so it can’t change the Claude Code hook.")
                 .foregroundStyle(.secondaryText)
                 .accessibilityIdentifier("hostStatus.claudeHook.readOnly")
@@ -78,6 +100,6 @@ struct ClaudeHooksSection: View {
     }
 
     private var isConfirming: Binding<Bool> {
-        Binding(get: { model.isConfirmingTurnOff }, set: { if !$0 { model.cancelConfirmation() } })
+        Binding(get: { model.isConfirmingTurnOff || model.isConfirmingInstall }, set: { if !$0 { model.cancelConfirmation() } })
     }
 }
