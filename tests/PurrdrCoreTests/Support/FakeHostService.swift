@@ -469,9 +469,10 @@ final class FakeHostService: Sendable {
             return [.text(Self.json(object))]
         case "usage.codex", "usage.claude", "usage.antigravity", "antigravity_usage.status", "antigravity_usage.install", "antigravity_usage.remove", "usage.session_context", "claude_usage.status", "claude_usage.install",
             "claude_usage.remove", "directory.list", "slash.list", "authorized_key.restore",
-            "claude_hooks.status", "claude_hooks.install", "claude_hooks.remove":
+            "claude_hooks.status", "claude_hooks.install", "claude_hooks.remove",
+            "antigravity_hooks.status", "antigravity_hooks.install", "antigravity_hooks.remove":
             if ["claude_usage.install", "claude_usage.remove", "antigravity_usage.install", "antigravity_usage.remove",
-                "claude_hooks.install", "claude_hooks.remove", "authorized_key.restore"].contains(type),
+                "claude_hooks.install", "claude_hooks.remove", "antigravity_hooks.install", "antigravity_hooks.remove", "authorized_key.restore"].contains(type),
                let token = Self.token(authorization), settings.readOnlyTokens.contains(token) {
                 return [.text(Self.error(requestID, "read_only_device"))]
             }

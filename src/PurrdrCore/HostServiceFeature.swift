@@ -87,4 +87,6 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case updateChannel
     /// 推播「帶內容」`push.install`／`push.update_muted` 的 `include_preview`(raychiutw/purrdr.host#215;以 `welcome.features` 的 `push_preview` 判斷)。
     case pushPreview
+    /// Antigravity 手機核准 hook `antigravity_hooks.status`／`install`／`remove`(raychiutw/purrdr.host#207;以 `welcome.features` 的 `antigravity_approval` 判斷)。
+    case antigravityApproval
 }

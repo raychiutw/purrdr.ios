@@ -11,6 +11,8 @@ struct ApprovalTextTests {
         (#"{"file_path":"/a/b.swift","content":"x"}"#, "/a/b.swift"),
         (#"{"path":"/a"}"#, "/a"),
         (#"{"url":"https://example.com"}"#, "https://example.com"),
+        // Antigravity 的 run_command 參數(#970):指令放在 CommandLine,不是整包 JSON。
+        (#"{"CommandLine":"echo hello-probe","WaitMsBeforeAsync":5000,"toolSummary":"Echo"}"#, "echo hello-probe"),
     ])
     func previewUsesCommonField(json: String, expected: String) {
         #expect(ApprovalText.inputPreview(json) == expected)

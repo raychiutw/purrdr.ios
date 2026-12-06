@@ -6,12 +6,12 @@ public enum ApprovalText {
     /// 預覽最多顯示幾個字。
     private static let previewLimit = 2_000
 
-    /// 要批准的內容:常見欄位(指令、路徑、網址)的值;沒有就是原文。
+    /// 要批准的內容:常見欄位(指令、Antigravity 的 CommandLine、路徑、網址)的值;沒有就是原文。
     public static func inputPreview(_ toolInputJSON: String) -> String {
         guard let object = (try? JSONSerialization.jsonObject(with: Data(toolInputJSON.utf8))) as? [String: Any] else {
             return truncated(toolInputJSON)
         }
-        for key in ["command", "file_path", "path", "url"] {
+        for key in ["command", "CommandLine", "file_path", "path", "url"] {
             if let value = object[key] as? String, !value.isEmpty { return truncated(value) }
         }
         return truncated(toolInputJSON)
