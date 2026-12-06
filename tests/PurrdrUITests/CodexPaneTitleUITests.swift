@@ -46,7 +46,9 @@ final class CodexPaneTitleUITests: XCTestCase {
             XCTAssertTrue(app.buttons["hostStatus.codexTitle.confirmInstall"].firstMatch.waitUntilExists(timeout: 10), "開啟前沒有確認")
             XCTAssertTrue(
                 app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "two files")).firstMatch.exists, "確認畫面沒有說明會改哪些檔案")
-            app.buttons["Cancel"].firstMatch.tap()
+            // 對話框在這裡是浮出式(沒有 Cancel 鈕),點旁邊就是取消。
+            let cancel = app.buttons["Cancel"].firstMatch
+            if cancel.exists { cancel.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.5)).tap() }
             XCTAssertTrue(app.element("hostStatus.codexTitle.confirmInstall").waitUntilGone(timeout: 5), "取消後確認還在")
             XCTAssertTrue(stateLabel(app).hasSuffix("Off"), "取消後不該已開啟:\(stateLabel(app))")
         }

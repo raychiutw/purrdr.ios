@@ -533,6 +533,18 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(codex.waitUntilExists(timeout: 5), "Agent 詳細頁沒有 Codex 開關")
             XCTAssertTrue(codex.waitUntilExistsAndSettled(timeout: 5), "Codex 開關沒有穩定")
             XCTAssertEqual(codex.value as? String, "1", "既有主機升級後應預設開啟目前顯示用量的 Codex")
+            // Codex 標題設定(#1014):開啟前先確認、同意後開啟並提示重開,還原不再問。
+            let titleState = app.element("hostStatus.codexTitle.state")
+            XCTAssertTrue(app.scrollIntoView(titleState, search: .down, limit: 8, timeout: 10), "Codex 詳細頁沒有「Codex 標題設定」(#1014)")
+            app.buttons["hostStatus.codexTitle.turnOn"].tap()
+            let titleConfirm = app.buttons["hostStatus.codexTitle.confirmInstall"].firstMatch
+            XCTAssertTrue(titleConfirm.waitUntilExists(timeout: 10), "開啟 Codex 標題設定前沒有確認")
+            titleConfirm.tap()
+            XCTAssertTrue(app.buttons["hostStatus.codexTitle.restore"].waitUntilExists(timeout: 10), "開啟後沒有還原(#1014)")
+            XCTAssertTrue(app.element("hostStatus.codexTitle.notice").exists, "開啟後沒有提示要重開 Codex")
+            app.buttons["hostStatus.codexTitle.restore"].tap()
+            XCTAssertTrue(app.buttons["hostStatus.codexTitle.turnOn"].waitUntilExists(timeout: 10), "還原後沒有回到可開啟")
+            XCTAssertTrue(app.scrollIntoView(codex, search: .up, limit: 8, timeout: 5), "回不到 Codex 開關")
             // 等開關位置穩定再點,並以 value 確認真的關掉(#716)。
             XCTAssertTrue(codex.setSwitch(to: "0"), "Codex 開關沒有關掉")
             app.goBackOnePage()
