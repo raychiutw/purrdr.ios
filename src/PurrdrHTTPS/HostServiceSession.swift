@@ -23,6 +23,8 @@ actor HostServiceSession {
     private var ending: (any Error)?
     /// 收 `queue.changed` 推送的觀察者(Send When Done,#305);推送不屬於任何串流，每個觀察者都收到。
     private var queueObservers: [UUID: AsyncThrowingStream<HostServiceProtocol.QueueChanged, any Error>.Continuation] = [:]
+    /// 回應是一串訊息的請求(Pane 終端機重播的分塊與結束標記,#902):請求識別碼 → 依序收訊息的方式。
+    private var replies: [String: Messages.Continuation] = [:]
     private var nextRequestNumber = 0
     private var nextStreamNumber = 0
     private var reader: Task<Void, Never>?
@@ -139,6 +141,24 @@ actor HostServiceSession {
     struct StreamReply {
         var reply: HostServiceProtocol.ServerMessage
         var messages: Messages
+    }
+
+    /// 送出回應是一串訊息的請求(`pane.terminal.replay`):同一個請求識別碼的訊息依序交給 `messages`,
+    /// 結束標記(`isFinalReply`)或錯誤訊息之後結束;連線結束時以結束原因失敗。呼叫端不再讀就不再收。
+    func requestReplies(_ make: @Sendable (String) -> HostServiceProtocol.ClientMessage) throws -> Messages {
+        if let ending { throw ending }
+        nextRequestNumber += 1
+        let requestID = "r\(nextRequestNumber)"
+        let text = try Self.encode(make(requestID))
+        let (messages, continuation) = Messages.makeStream()
+        replies[requestID] = continuation
+        continuation.onTermination = { _ in Task { await self.stopReplies(requestID) } }
+        outgoingQueue.yield(text)
+        return messages
+    }
+
+    private func stopReplies(_ requestID: String) {
+        replies[requestID] = nil
     }
 
     /// 開始收 `queue.changed` 推送;連線結束時以結束原因結束。呼叫端先開再讀佇列，才不會漏掉中間的變動。
@@ -381,6 +401,14 @@ actor HostServiceSession {
             return
         }
         if let streamID = message.streamID { return push(message, to: streamID) }
+        if let requestID = message.requestID, let continuation = replies[requestID] {
+            continuation.yield(message)
+            if message.isFinalReply {
+                replies[requestID] = nil
+                continuation.finish()
+            }
+            return
+        }
         switch message {
         case .queueChanged(let change):
             for continuation in queueObservers.values { continuation.yield(change) }
@@ -431,6 +459,9 @@ actor HostServiceSession {
         let openStreams = streams
         streams = [:]
         for case .delivering(let continuation) in openStreams.values { continuation.finish(throwing: error) }
+        let repliers = replies
+        replies = [:]
+        for continuation in repliers.values { continuation.finish(throwing: error) }
         let observers = queueObservers
         queueObservers = [:]
         for continuation in observers.values { continuation.finish(throwing: error) }
@@ -534,6 +565,14 @@ extension HostServiceProtocol.ServerMessage {
              .shellOutput, .shellDetached, .shellClosed, .shellInputModes,
              // 不屬於任何串流的推送：`deliver` 交給 `queue.changed` 的觀察者(Send When Done,#305)。
              .queueChanged: nil
+        }
+    }
+
+    /// 一串回應(`requestReplies`)的最後一則:結束標記,或這個請求的錯誤。
+    var isFinalReply: Bool {
+        switch self {
+        case .paneTerminalReplayEnd, .errorMessage: true
+        default: false
         }
     }
 

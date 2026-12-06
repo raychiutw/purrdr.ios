@@ -42,6 +42,10 @@ public protocol TerminalSessionModel: AnyObject, Observable {
     var notice: DisplayedError? { get set }
     /// 單指垂直滑動交給遠端(`scroll`);`false` 時終端機模擬器自己捲 scrollback。
     var usesRemoteScroll: Bool { get }
+    /// 有「把單指滑動送給主機」的手勢(Pane 終端機;是否生效看 `usesRemoteScroll`)。登入 Shell 一直在本機捲,沒有。
+    var hasRemoteScrollGesture: Bool { get }
+    /// 要求模擬器保留的本機 scrollback 行數(Pane 終端機對應主機保存的歷史上限);`nil` 用預設。
+    var scrollbackLines: Int? { get }
     /// 終端機模擬器看得到遠端程式的模式(登入 Shell 的 PTY);Pane 終端機經 herdr,看不到。
     var seesProgramModes: Bool { get }
 
@@ -78,6 +82,9 @@ public protocol TerminalSessionModel: AnyObject, Observable {
 
 extension TerminalSessionModel {
     public func resume() {}
+    public var hasRemoteScrollGesture: Bool { false }
+    /// 本機 scrollback 的行數;`nil` 是模擬器預設。
+    public var scrollbackLines: Int? { nil }
     public func released() async {}
     public var resizesWithKeyboard: Bool { true }
     /// 登入 Shell 在本機捲動、沒有遠端慣性,不需要計數。

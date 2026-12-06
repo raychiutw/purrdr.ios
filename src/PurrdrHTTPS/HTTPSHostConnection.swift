@@ -233,7 +233,9 @@ public actor HTTPSHostConnection: HostConnection {
             continuation.yield(.disconnected)
             continuation.finish()
         }
-        let transport = HostServiceTerminalTransport(session: opened.session, streamID: opened.result.streamId)
+        let supportsReplay = (try? await hostServiceInfo().features?.contains("terminal_replay")) == true
+        let transport = HostServiceTerminalTransport(
+            session: opened.session, streamID: opened.result.streamId, target: target, supportsReplay: supportsReplay)
         continuation.onTermination = { termination in
             relay.cancel()
             // 呼叫端不再讀：請主機結束 terminal 子行程，不留到 WSS 斷線。
@@ -541,6 +543,35 @@ private enum DeadlineRace<Value: Sendable>: Sendable {
 struct HostServiceTerminalTransport: PaneTerminalTransport {
     let session: HostServiceSession
     let streamID: String
+    /// 開串流時的 target:重播要帶同一個(pane id 與 terminal id 在主機是各自的 model)。
+    let target: String
+    /// `welcome.features` 有 `terminal_replay`(#902)。
+    let supportsReplay: Bool
+
+    /// 重播:分塊 index 要從 0 連續、數量與結束標記一致,否則視為不完整丟錯誤(不拿一半的內容去畫)。
+    func replay() async throws -> TerminalReplay? {
+        guard supportsReplay else { return nil }
+        let target = target
+        let replies = try await session.requestReplies { .paneTerminalReplay(.init(requestId: $0, target: target)) }
+        var bytes = Data()
+        var chunks = 0
+        for try await message in replies {
+            switch message {
+            case .paneTerminalReplayChunk(let chunk):
+                guard chunk.index == chunks, let decoded = Data(base64Encoded: chunk.bytes) else { throw HostServiceError.unexpectedResponse }
+                bytes.append(decoded)
+                chunks += 1
+            case .paneTerminalReplayEnd(let end):
+                guard end.chunks == chunks else { throw HostServiceError.unexpectedResponse }
+                return TerminalReplay(columns: end.width, rows: end.height, bytes: bytes)
+            case .errorMessage(let error):
+                throw HTTPSHostConnection.error(for: error)
+            default:
+                continue
+            }
+        }
+        throw HostServiceError.unexpectedResponse
+    }
 
     func send(_ input: TerminalInput) async throws {
         let message: HostServiceProtocol.ClientMessage
