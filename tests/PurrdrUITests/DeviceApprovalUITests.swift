@@ -64,11 +64,11 @@ final class DeviceApprovalUITests: XCTestCase {
             }
         }
         // 第 5 次:主機把請求作廢 -> 畫面收起,出現白話說明。
-        XCTAssertTrue(app.alerts["Request Ended"].waitUntilExists(timeout: 10), "錯太多次沒有說明")
-        XCTAssertTrue(app.alerts["Request Ended"].staticTexts.matching(
-            NSPredicate(format: "label CONTAINS 'Too many wrong numbers'")).firstMatch.exists)
-        app.alerts["Request Ended"].buttons["OK"].tap()
-        XCTAssertTrue(app.alerts["Request Ended"].waitUntilGone(timeout: 10))
+        let ended = app.descendants(matching: .any)["deviceApproval.ended"].firstMatch
+        XCTAssertTrue(ended.waitUntilExists(timeout: 10), "錯太多次沒有說明")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Too many wrong numbers'")).firstMatch.exists)
+        app.buttons["deviceApproval.ended.ok"].tap()
+        XCTAssertTrue(app.buttons["deviceApproval.ended.ok"].waitUntilGone(timeout: 10))
         XCTAssertFalse(app.textFields["deviceApproval.code"].exists)
     }
 

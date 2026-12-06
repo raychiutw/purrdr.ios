@@ -57,6 +57,19 @@ struct DeviceApprovalPrompts: ViewModifier {
         var id: DeviceApprovalPromptKey { key }
     }
 
+    /// 畫面最上層要顯示的:請求結束的說明優先,其次是排隊中的下一筆核准請求。
+    private enum Presented: Identifiable {
+        case ended(DeviceApprovalSource, DeviceApprovalsModel.EndedNotice)
+        case request(Pending)
+
+        var id: String {
+            switch self {
+            case .ended(let source, _): "ended/\(source.host.storedValue)"
+            case .request(let pending): "request/\(pending.key.host.storedValue)/\(pending.key.requestID)"
+            }
+        }
+    }
+
     /// 目前所有能處理的請求,依主機順序排好。
     private var entries: [Pending] {
         sources.flatMap { source in
@@ -66,14 +79,13 @@ struct DeviceApprovalPrompts: ViewModifier {
         }
     }
 
-    private var first: Pending? {
+    private var presented: Presented? {
+        if let ended = sources.lazy.compactMap({ source in source.model.endedNotice.map { (source, $0) } }).first {
+            return .ended(ended.0, ended.1)
+        }
         let all = entries
         guard let key = queue.next(in: all.map(\.key)) else { return nil }
-        return all.first { $0.key == key }
-    }
-
-    private var ended: (source: DeviceApprovalSource, notice: DeviceApprovalsModel.EndedNotice)? {
-        sources.lazy.compactMap { source in source.model.endedNotice.map { (source, $0) } }.first
+        return all.first { $0.key == key }.map(Presented.request)
     }
 
     func body(content: Content) -> some View {
@@ -88,22 +100,15 @@ struct DeviceApprovalPrompts: ViewModifier {
                 }
             }
             // 收起(稍後、下滑、核准完成)時,由畫面自己回報「它」是哪一筆;這裡不靠 first 猜。
-            .sheet(item: Binding(get: { first }, set: { _ in })) { pending in
-                DeviceApprovalSheet(hostName: pending.source.name, request: pending.request, model: pending.source.model)
-                    .onDisappear { queue.postpone(pending.key) }
+            .sheet(item: Binding(get: { presented }, set: { _ in })) { item in
+                switch item {
+                case .request(let pending):
+                    DeviceApprovalSheet(hostName: pending.source.name, request: pending.request, model: pending.source.model)
+                        .onDisappear { queue.postpone(pending.key) }
+                case .ended(let source, let notice):
+                    DeviceApprovalEndedSheet(message: Self.message(for: notice)) { source.model.dismissEndedNotice() }
+                }
             }
-            .alert(
-                "Request Ended",
-                isPresented: Binding(get: { ended != nil }, set: { if !$0 { ended?.source.model.dismissEndedNotice() } }),
-                presenting: ended?.notice
-            ) { _ in
-                Button("OK") {}
-            } message: { notice in
-                Text(Self.message(for: notice))
-            }
-            .reportsErrorDisplay(
-                ended.map { DisplayedError(Self.message(for: $0.notice), category: "DeviceApproval", code: "ended") },
-                area: "DeviceApprovalPrompts")
     }
 
     static func message(for notice: DeviceApprovalsModel.EndedNotice) -> String {
@@ -119,6 +124,35 @@ struct DeviceApprovalPrompts: ViewModifier {
 extension View {
     func deviceApprovalPrompts(_ sources: [DeviceApprovalSource]) -> some View {
         modifier(DeviceApprovalPrompts(sources: sources))
+    }
+}
+
+/// 請求被結束(例如驗證碼輸入錯太多次)時的說明(#904):頁內說明,按「OK」收起。
+struct DeviceApprovalEndedSheet: View {
+    let message: String
+    let onDismiss: () -> Void
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    ErrorLabel(message, area: "DeviceApprovalPrompts", error: ErrorDescriptor(category: "DeviceApproval", code: "ended"))
+                        .accessibilityIdentifier("deviceApproval.ended")
+                }
+                Section {
+                    Button("OK") { onDismiss() }
+                        .listAction()
+                        .accessibilityIdentifier("deviceApproval.ended.ok")
+                }
+            }
+            .navigationTitle("Request Ended")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .hidesCollapsedTitle()
+            .appSheetList()
+        }
+        .appSheet(detents: [.medium])
     }
 }
 
