@@ -82,4 +82,65 @@ struct GlassLevelUsageTests {
         #expect(stop.contains("buttonStyle(.bordered)"))
         #expect(stop.contains(".buttonBorderShape(.capsule)"))
     }
+
+    @Test("終端機按鍵列不用玻璃(#921):不透明底,沒有 glassEffect 與 GlassEffectContainer")
+    func terminalKeyBarIsOpaque() throws {
+        let view = try SourceScan.file("PaneTerminalView.swift")
+        let bar = try #require(view.declaration("struct", "TerminalKeyBar"))
+        #expect(!bar.contains("glassEffect"))
+        #expect(!bar.contains("GlassEffectContainer"))
+        #expect(bar.contains("AppSurface.groupedRow"))
+    }
+
+    @Test("終端機按鍵列的底色走 AppSurface 語意名(#921),不直接寫 UIColor;呈現只算一次;foldSplit 狀態在外層")
+    func terminalKeyBarStructure() throws {
+        let view = try SourceScan.file("PaneTerminalView.swift")
+        #expect(!view.contains("secondarySystemGroupedBackground"))
+        #expect(!view.contains("tertiarySystemGroupedBackground"))
+        #expect(view.contains("AppSurface.groupedRow"))
+        // 呈現規則只在一處用到,畫面不重複計算。
+        #expect(view.count("TerminalKeyBarPresentation(") == 1)
+        let bar = try #require(view.declaration("struct", "TerminalKeyBar"))
+        #expect(!bar.contains("@State"))
+        #expect(bar.contains("@Binding"))
+    }
+
+    @Test("遮擋的接線(#921):量測回呼把值存進狀態、狀態交給終端機、終端機交給 visibleHeight;任一處改成 0 就紅")
+    func obscuredBottomWiring() throws {
+        let view = try SourceScan.file("PaneTerminalView.swift")
+        // 量測回呼:按鍵列高度、鍵盤鈕尺寸(改成 0 會讓遮擋永遠是 0)。
+        #expect(view.contains("{ keyBarHeight = $0 }"))
+        #expect(view.contains("{ keyboardButtonSize = $0 }"))
+        #expect(view.count("onGeometryChange(for:") == 2)
+        // 狀態交給終端機。
+        #expect(view.contains("obscuredBottom: keyBarPresentation.obscuredBottom(placement: keyBarPlacement, keyBarHeight: keyBarHeight, keyboardButtonHeight: keyboardButtonSize.height)"))
+        #expect(view.contains("obscuredTrailingWidth: keyBarPresentation.obscuredTrailingWidth(placement: keyBarPlacement, keyboardButtonWidth: keyboardButtonSize.width)"))
+        #expect(view.contains("if screen.obscuredBottom != obscuredBottom { screen.obscuredBottom = obscuredBottom }"))
+        #expect(view.contains("if screen.obscuredTrailingWidth != obscuredTrailingWidth { screen.obscuredTrailingWidth = obscuredTrailingWidth }"))
+        // 終端機交給 visibleHeight。
+        #expect(view.contains("containerHeight: bounds.height, obscuredBottom: obscuredBottom, obscuredTrailingWidth: obscuredTrailingWidth,"))
+        #expect(view.contains("containerWidth: bounds.width, caretMaxX: terminalView.caretFrame.maxX"))
+        // 放置位置由規則決定,畫面不寫死:Pane 蓋、登入 Shell 排進版面(含鍵盤鈕)。
+        #expect(view.contains("TerminalKeyBarPlacement(resizesWithKeyboard: model.resizesWithKeyboard)"))
+        #expect(view.contains("if keyBarPlacement == .inLayout {"))
+        #expect(view.contains("if keyBarPlacement == .overlay && showsFullKeyBar {"))
+        #expect(view.contains("if keyBarPlacement == .overlay && !showsFullKeyBar {"))
+    }
+
+    @Test("鍵盤鈕是單層圓鈕(#921):宣告本身與每個呼叫端的修飾鏈都沒有 .background;唯讀時停用、有 VoiceOver 提示")
+    func keyboardToggleIsSingleLayerAndAccessible() throws {
+        let view = try SourceScan.file("PaneTerminalView.swift")
+        let toggle = try #require(view.declaration("struct", "KeyboardToggle"))
+        #expect(!toggle.contains(".background("))
+        #expect(toggle.contains(".disabled(!TerminalKeyBarPresentation.keyboardToggleEnabled("))
+        #expect(toggle.contains(".accessibilityHint("))
+        // 舊的雙層底寫在呼叫端:`KeyboardToggle(...).background(AppSurface.groupedRow, in: .circle)`。
+        let callSites = view.matches("KeyboardToggle(")
+        #expect(callSites.count == 3, "鍵盤鈕有 3 個呼叫端(版面內、蓋在上面、按鍵列尾端)")
+        for call in callSites {
+            let chain = view.all.modifierChain(after: call)
+            #expect(!chain.contains(".background("), "第 \(call.line) 行的鍵盤鈕呼叫後面接了 .background")
+            #expect(!chain.contains(".glassEffect("), "第 \(call.line) 行的鍵盤鈕呼叫後面接了 glassEffect")
+        }
+    }
 }

@@ -30,6 +30,19 @@ enum AppSurface {
     static let inner = card
     #endif
 
+    // 終端機按鍵(#921):實心不透明的系統色,放在 `groupedRow` 的按鍵列上。
+    #if canImport(UIKit)
+    static let terminalKey = Color(uiColor: .tertiarySystemGroupedBackground)
+    static let terminalKeyPressed = Color(uiColor: .systemGray4)
+    static let terminalKeyLocked = Color(uiColor: .systemGray3)
+    static let terminalKeyLockedPressed = Color(uiColor: .systemGray2)
+    #else
+    static let terminalKey = card
+    static let terminalKeyPressed = card
+    static let terminalKeyLocked = card
+    static let terminalKeyLockedPressed = card
+    #endif
+
     /// iPad 寬視窗下頁面內容的寬度上限(主機 tab 原本的 720pt)。
     static let pageContentWidth: CGFloat = 720
 }
