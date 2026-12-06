@@ -26,13 +26,26 @@ public protocol NavigationBarHiding: AnyObject {
 public struct TerminalChromeState: Equatable, Sendable {
     private var offsetRows = 0
     private var revealedByTap = false
+    private var programHandlesScroll = false
 
     public init() {}
 
     public var hidesNavigationBar: Bool { offsetRows > 0 && !revealedByTap }
 
+    /// 離開最新(#922):往上捲過、還沒捲回來也沒打字。「回到最新」按鈕依它顯示;點一下恢復導覽列不影響它。
+    public var isAwayFromLatest: Bool { offsetRows > 0 }
+    /// 離開最新的列數(回到最新時一次往下送這麼多列)。
+    public var rowsAwayFromLatest: Int { offsetRows }
+
+    /// alternate screen 的程式(vim、less、Claude Code 的全螢幕介面)自己處理捲動:沒有 scrollback 可以離開,
+    /// 不累計位移(也就不顯示按鈕、不隱藏導覽列);進入時清掉先前的位移。
+    public mutating func setProgramHandlesScroll(_ handles: Bool) {
+        programHandlesScroll = handles
+        if handles { returnedToBottom() }
+    }
+
     public mutating func scrolled(_ direction: TerminalInput.ScrollDirection, rows: Int) {
-        guard rows > 0 else { return }
+        guard rows > 0, !programHandlesScroll else { return }
         switch direction {
         case .up:
             offsetRows += rows

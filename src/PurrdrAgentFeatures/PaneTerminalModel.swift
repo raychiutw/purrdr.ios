@@ -38,6 +38,22 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding 
     private var chrome = TerminalChromeState()
     public var hidesNavigationBar: Bool { chrome.hidesNavigationBar }
     public func revealNavigationBar() { chrome.tapped() }
+    /// 離開最新(往上捲過):「回到最新」按鈕依它顯示(#922)。
+    public var isAwayFromLatest: Bool { chrome.isAwayFromLatest }
+
+    /// 畫面回報目前是不是 alternate screen:程式自己處理捲動時沒有「最新」可回(#922)。
+    public func setProgramHandlesScroll(_ handles: Bool) {
+        chrome.setProgramHandlesScroll(handles)
+    }
+
+    /// 回到最新:停掉慣性與排隊中的捲動,一則 `page_key` 往下把離開的列數一次捲回(herdr 夾在最底),按鈕與導覽列恢復。
+    public func jumpToLatest() {
+        let rows = chrome.rowsAwayFromLatest
+        clearPendingScrolls()
+        noteInput()
+        guard isInteractive, rows > 0 else { return }
+        outbox?.yield(.input(.scroll(.down, lines: rows, column: 0, row: 0, source: .pageKey)))
+    }
 
     /// 按鍵或貼上:回到最新(慣性捲動停掉、導覽列恢復)。
     private func noteInput() {
