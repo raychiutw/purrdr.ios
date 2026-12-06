@@ -58,8 +58,12 @@ struct GlassLevelUsageTests {
 
     @Test("跳到最新鈕用系統 .glass 按鈕樣式(#627),不自畫玻璃、不自加尺寸")
     func jumpToLatestUsesSystemGlassButton() throws {
+        // 聊天與終端機共用 `JumpToLatestButton`(#922);兩個畫面都只能用它,不另寫一份樣式。
         let conversation = try SourceScan.file("ConversationView.swift")
-        let window = try #require(conversation.all.window(after: #""Jump to Latest""#, tokens: 120))
+        #expect(conversation.contains("JumpToLatestButton("))
+        #expect(try SourceScan.file("PaneTerminalView.swift").contains("JumpToLatestButton("))
+        let button = try SourceScan.file("JumpToLatestButton.swift")
+        let window = try #require(button.all.window(after: #""Jump to Latest""#, tokens: 120))
         #expect(window.contains(".buttonStyle(.glass)"))
         #expect(!window.contains("floatingGlass"))
         #expect(!window.contains(".frame(width: 44"))

@@ -36,8 +36,8 @@ struct InlineButtonGuardTests {
             reason: "取代輸入框的斜線面板,頂列的取消與確定是控制層"),
         "StopBar.swift": Exception(
             markers: ["buttonStyle(.bordered)", ".buttonBorderShape("], reason: "停止列在輸入列上方,控制層(#627)"),
-        "ConversationView.swift": Exception(
-            markers: ["buttonStyle(.glass)", ".buttonBorderShape(", ".controlSize("], reason: "跳到最新鈕,浮在內容上的控制層(#627)"),
+        "JumpToLatestButton.swift": Exception(
+            markers: ["buttonStyle(.glass)", ".buttonBorderShape(", ".controlSize("], reason: "跳到最新鈕(聊天與終端機共用,#922),浮在內容上的控制層(#627)"),
         "SheetCloseToolbar.swift": Exception(
             markers: ["filledProminentButtonStyle()"], reason: "sheet 的確認鈕在工具列,導覽層"),
         "QuestionCardViews.swift": Exception(
