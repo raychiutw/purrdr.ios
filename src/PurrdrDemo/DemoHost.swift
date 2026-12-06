@@ -60,6 +60,12 @@ public actor DemoHost: HostChannel {
         case codexTitleUnreadable
         /// Codex 標題設定:沒開,但開啟時寫入失敗(`codex_pane_title_permission_denied`)。
         case codexTitleInstallFails
+        /// Codex 標題設定:一開始就已開啟(Purrdr 加的,可還原)。
+        case codexTitleEnabled
+        /// Codex 標題設定:一開始就已開啟,但是使用者自己設的(不是 Purrdr 加的,不能還原)。
+        case codexTitleUserConfigured
+        /// Codex 標題設定:主機服務沒宣告這項功能(`welcome.features` 沒有 `codex_pane_title`)。
+        case codexTitleHostTooOld
     }
 
     /// check mode 情境的驗證網址(不存在的示範網址)。
@@ -171,6 +177,8 @@ public actor DemoHost: HostChannel {
         switch scenario {
         case .codexTitleNotFound: ProtocolState.CodexTitle(state: .codexNotFound)
         case .codexTitleUnreadable: ProtocolState.CodexTitle(state: .configUnreadable)
+        case .codexTitleEnabled: ProtocolState.CodexTitle(state: .enabled, installedByPurrdr: true)
+        case .codexTitleUserConfigured: ProtocolState.CodexTitle(state: .enabled, installedByPurrdr: false)
         default: ProtocolState.CodexTitle(state: .notEnabled)
         }
     }

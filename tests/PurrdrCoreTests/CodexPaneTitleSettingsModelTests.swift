@@ -16,6 +16,9 @@ struct CodexPaneTitleSettingsModelTests {
         func record(_ call: String) { state.withLock { $0.calls.append(call) } }
         func setting() -> CodexPaneTitleSetting { state.withLock { $0.setting } }
         func set(_ setting: CodexPaneTitleSetting) { state.withLock { $0.setting = setting } }
+        private let readOnlyThrow = Mutex<Bool>(false)
+        var installThrowsReadOnly: Bool { readOnlyThrow.withLock { $0 } }
+        func setInstallThrowsReadOnly(_ value: Bool) { readOnlyThrow.withLock { $0 = value } }
         private let failure = Mutex<CodexPaneTitleError?>(nil)
         var installError: CodexPaneTitleError? { failure.withLock { $0 } }
         func setInstallError(_ error: CodexPaneTitleError?) { failure.withLock { $0 = error } }
@@ -44,6 +47,7 @@ struct CodexPaneTitleSettingsModelTests {
 
         func installCodexPaneTitle() async throws -> CodexPaneTitleInstallOutcome {
             recorder.record("install")
+            if recorder.installThrowsReadOnly { throw HostServiceError.readOnlyDevice }
             if let installError = recorder.installError { throw installError }
             // 與主機一樣:已開啟就不再動
             if recorder.setting().state != .enabled {
@@ -217,7 +221,7 @@ struct CodexPaneTitleSettingsModelTests {
         let (model, recorder) = Self.make(tooOld: true)
         await model.refresh()
 
-        #expect(model.content == .needsNewerHostService)
+        #expect(model.content == .needsNewerHostService(installedVersion: "0.22.0"))
         #expect(!model.canInstall)
         #expect(recorder.calls.isEmpty)
     }
@@ -269,16 +273,69 @@ struct CodexPaneTitleSettingsModelTests {
         #expect(model.loadFailed)
     }
 
-    @Test("讀不到是不是唯讀裝置:不當成可寫,整個讀取失敗、不能開")
-    func readOnlyProbeFailureIsConservative() async {
+    @Test("讀不到是不是唯讀裝置:與 Claude Code hook 一致,先當可寫(真的送出才由主機拒絕)")
+    func readOnlyProbeFailureIsTreatedAsWritable() async {
         let (model, recorder) = Self.make(readOnlyFails: true)
 
         await model.refresh()
 
-        guard case .failed = model.content else { Issue.record("應轉成失敗:\(model.content)"); return }
-        #expect(!model.canInstall)
+        #expect(model.content == .loaded(CodexPaneTitleSetting(state: .notEnabled, installedByPurrdr: false)))
+        #expect(!model.isReadOnly)
+        #expect(model.canInstall)
         model.requestInstall()
         await model.acceptInstall()?.value
-        #expect(recorder.calls.isEmpty)
+        #expect(recorder.calls == ["install"])
+    }
+
+    @Test("送出時主機回唯讀裝置:切成唯讀,不再給開啟與還原,不顯示成一般失敗")
+    func hostRejectsAsReadOnly() async {
+        let (model, recorder) = Self.make(installError: nil)
+        await model.refresh()
+        recorder.setInstallThrowsReadOnly(true)
+        model.requestInstall()
+
+        await model.acceptInstall()?.value
+
+        #expect(model.isReadOnly)
+        #expect(!model.canInstall && !model.canRestore)
+        #expect(model.actionError == nil)
+    }
+
+    @Test("host_write_failed 與 codex_pane_title_failed 各有自己的說明與下一步,主機回的原因放在詳細資訊")
+    func writeFailureAndGenericFailureAreDistinct() async {
+        let (written, _) = Self.make(installError: .hostWriteFailed("disk full at ~/.codex"))
+        await written.refresh()
+        written.requestInstall()
+        await written.acceptInstall()?.value
+        let (generic, _) = Self.make(installError: .failed("boom at step 3"))
+        await generic.refresh()
+        generic.requestInstall()
+        await generic.acceptInstall()?.value
+
+        #expect(written.actionError?.text != generic.actionError?.text)
+        #expect(written.actionError?.text.contains("permissions") == true || written.actionError?.text.contains("write") == true)
+        #expect(written.actionDetail == "disk full at ~/.codex")
+        #expect(generic.actionDetail == "boom at step 3")
+        #expect(generic.actionError?.text.contains("boom") == false, "原因只放在詳細資訊,不混進主說明")
+    }
+
+    @Test("沒有主機原因的錯誤:沒有詳細資訊;下一次動作清掉舊的詳細資訊")
+    func detailOnlyWhenHostGaveOne() async {
+        let (model, recorder) = Self.make(installError: .failed("x"))
+        await model.refresh()
+        model.requestInstall()
+        await model.acceptInstall()?.value
+        #expect(model.actionDetail == "x")
+
+        recorder.setInstallError(nil)
+        model.requestInstall()
+        await model.acceptInstall()?.value
+        #expect(model.actionDetail == nil)
+
+        let (unsafe, _) = Self.make(installError: .configUnsafe)
+        await unsafe.refresh()
+        unsafe.requestInstall()
+        await unsafe.acceptInstall()?.value
+        #expect(unsafe.actionDetail == nil)
     }
 }

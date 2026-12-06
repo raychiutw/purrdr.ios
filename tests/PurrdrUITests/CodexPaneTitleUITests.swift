@@ -4,6 +4,7 @@ import XCTest
 /// 還原不用再問;找不到 Codex、設定檔讀不了、寫入失敗各自有白話說明。XXXL 字級。
 final class CodexPaneTitleUITests: XCTestCase {
     static let xxxl = "UICTContentSizeCategoryXXXL"
+    static let ax5 = "UICTContentSizeCategoryAccessibilityXXXL"
 
     override func setUp() {
         continueAfterFailure = false
@@ -15,8 +16,8 @@ final class CodexPaneTitleUITests: XCTestCase {
     }
 
     @MainActor
-    private func openCodexDetail(_ flags: [LaunchFlag]) -> XCUIApplication {
-        let app = XCUIApplication.launchUITesting(flags: [.seedPairedHTTPSHost] + flags, contentSize: Self.xxxl)
+    private func openCodexDetail(_ flags: [LaunchFlag], contentSize: String = xxxl) -> XCUIApplication {
+        let app = XCUIApplication.launchUITesting(flags: [.seedPairedHTTPSHost] + flags, contentSize: contentSize)
         app.openHostDetail()
         app.openHostAgent("codex")
         let state = app.element("hostStatus.codexTitle.state")
@@ -99,5 +100,66 @@ final class CodexPaneTitleUITests: XCTestCase {
         XCTAssertTrue(app.element("hostStatus.codexTitle.actionError").waitUntilExists(timeout: 10), "寫入失敗沒有說明")
         XCTAssertTrue(stateLabel(app).hasSuffix("Off"), "失敗後仍應是沒開:\(stateLabel(app))")
         XCTAssertTrue(app.buttons["hostStatus.codexTitle.turnOn"].exists, "失敗後要能再試一次")
+    }
+
+    @MainActor
+    func testAlreadyEnabledByPurrdrOffersRestoreOnly() {
+        let app = openCodexDetail([.demoCodexTitleEnabled])
+
+        XCTAssertTrue(app.buttons["hostStatus.codexTitle.restore"].waitUntilExists(timeout: 10), "已開啟(Purrdr 加的)沒有還原")
+        XCTAssertTrue(stateLabel(app).hasSuffix("On"), "起始應是已開啟:\(stateLabel(app))")
+        XCTAssertFalse(app.buttons["hostStatus.codexTitle.turnOn"].exists, "已開啟不該再有開啟鈕")
+        app.buttons["hostStatus.codexTitle.restore"].tap()
+        XCTAssertTrue(app.buttons["hostStatus.codexTitle.turnOn"].waitUntilExists(timeout: 10), "還原後沒有回到可開啟")
+    }
+
+    @MainActor
+    func testUserConfiguredCannotBeRestored() {
+        let app = openCodexDetail([.demoCodexTitleUserConfigured])
+
+        XCTAssertTrue(app.element("hostStatus.codexTitle.onHint").waitUntilExists(timeout: 10), "沒有已開啟的說明")
+        XCTAssertTrue(stateLabel(app).hasSuffix("On"), "起始應是已開啟:\(stateLabel(app))")
+        XCTAssertFalse(app.buttons["hostStatus.codexTitle.restore"].exists, "使用者自己設的不該能還原")
+        XCTAssertFalse(app.buttons["hostStatus.codexTitle.turnOn"].exists, "已開啟不該再有開啟鈕")
+    }
+
+    /// 主機連得上、但主機服務沒宣告這項功能:不給開關與按鈕,只有更新提示與指令(不退回 SSH)。
+    @MainActor
+    func testHostServiceWithoutFeatureShowsUpdateHintOnly() {
+        let app = XCUIApplication.launchUITesting(flags: [.seedPairedHTTPSHost, .demoCodexTitleHostTooOld], contentSize: Self.xxxl)
+        app.openHostDetail()
+        app.openHostAgent("codex")
+
+        XCTAssertTrue(app.element("hostStatus.codexTitle.needsUpdate").waitUntilExists(timeout: 10), "沒有更新提示")
+        XCTAssertFalse(app.element("hostStatus.codexTitle.state").exists, "太舊時不該有狀態列")
+        XCTAssertFalse(app.buttons["hostStatus.codexTitle.turnOn"].exists, "太舊時不該有開啟鈕")
+        XCTAssertFalse(app.element("hostStatus.codexTitle.loading").exists, "太舊時不該先閃出骨架")
+    }
+
+    /// AX5:字級真的變大(同一列的高度比 XXXL 高),列與按鈕仍可用、確認可以送出;元素都有 accessibility label。
+    @MainActor
+    func testAtAccessibilityLargestSize() {
+        var heightAtXXXL: CGFloat = 0
+        do {
+            let app = openCodexDetail([])
+            heightAtXXXL = app.element("hostStatus.codexTitle.state").frame.height
+            XCTAssertGreaterThan(heightAtXXXL, 0, "量不到 XXXL 的列高")
+            app.terminate()
+        }
+        let app = openCodexDetail([], contentSize: Self.ax5)
+        let state = app.element("hostStatus.codexTitle.state")
+        XCTAssertGreaterThan(state.frame.height, heightAtXXXL, "AX5 的列高沒有比 XXXL 高,字級可能沒生效")
+        XCTAssertFalse(state.label.isEmpty, "狀態列沒有 accessibility label")
+        let turnOn = app.buttons["hostStatus.codexTitle.turnOn"]
+        XCTAssertTrue(app.scrollIntoView(turnOn, search: .down, limit: 10, timeout: 10), "AX5 找不到開啟鈕")
+        XCTAssertFalse(turnOn.label.isEmpty, "開啟鈕沒有 accessibility label")
+        turnOn.tap()
+        let confirm = app.buttons["hostStatus.codexTitle.confirmInstall"].firstMatch
+        XCTAssertTrue(confirm.waitUntilExists(timeout: 10), "AX5 開啟前沒有確認")
+        XCTAssertFalse(confirm.label.isEmpty, "確認鈕沒有 accessibility label")
+        confirm.tap()
+        let restore = app.buttons["hostStatus.codexTitle.restore"]
+        XCTAssertTrue(app.scrollIntoView(restore, search: .both, limit: 10, timeout: 10), "AX5 開啟後沒有還原")
+        XCTAssertFalse(restore.label.isEmpty, "還原鈕沒有 accessibility label")
     }
 }

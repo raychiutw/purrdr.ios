@@ -28,12 +28,16 @@ public struct LaunchConfiguration: Equatable, Sendable {
         case codexTitleNotFound
         case codexTitleUnreadable
         case codexTitleInstallFails
+        case codexTitleEnabled
+        case codexTitleUserConfigured
+        case codexTitleHostTooOld
 
         /// 優先順序(前面的贏);`standard` 不在內。
         public static let priorityOrder: [DemoScenario] = [
             .tailscaleCheck, .transcriptPending, .largeOutputOnPrompt, .toolBurst, .agentFiles, .sentImages, .antigravity, .longToolOutput,
             .needsYouWithStatusBanner, .needsYouLater, .goesOffline, .usageReadDelayed, .agentIntegration,
             .deviceApproval, .deviceApprovalReadOnly, .codexTitleNotFound, .codexTitleUnreadable, .codexTitleInstallFails,
+            .codexTitleEnabled, .codexTitleUserConfigured, .codexTitleHostTooOld,
         ]
 
         /// 對應的啟動旗標;`standard` 沒有。
@@ -58,6 +62,9 @@ public struct LaunchConfiguration: Equatable, Sendable {
             case .codexTitleNotFound: .demoCodexTitleNotFound
             case .codexTitleUnreadable: .demoCodexTitleUnreadable
             case .codexTitleInstallFails: .demoCodexTitleInstallFails
+            case .codexTitleEnabled: .demoCodexTitleEnabled
+            case .codexTitleUserConfigured: .demoCodexTitleUserConfigured
+            case .codexTitleHostTooOld: .demoCodexTitleHostTooOld
             }
         }
     }

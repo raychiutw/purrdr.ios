@@ -89,7 +89,7 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case pushPreview
     /// Antigravity 手機核准 hook `antigravity_hooks.status`／`install`／`remove`(raychiutw/purrdr.host#207;以 `welcome.features` 的 `antigravity_approval` 判斷)。
     case antigravityApproval
-    /// Codex 標題設定 `codex_pane_title.status`／`install`／`restore`(raychiutw/purrdr.host#229、ADR-0028;以 `welcome.features` 的 `codex_pane_title` 判斷)。
+    /// Codex 標題設定 `codex_pane_title.status`／`install`／`restore`(raychiutw/purrdr.host#229、purrdr.host#ADR-0028;以 `welcome.features` 的 `codex_pane_title` 判斷)。
     case codexPaneTitle
     /// 新裝置核准 `device_approvals.subscribe`／`device_approval.answer`(raychiutw/purrdr.host#205)。只用來說明「哪個功能需要更新」;能力名稱(`welcome.features` 的字串)只寫在 `DeviceApprovalFeature.name` 一處。
     case deviceApproval

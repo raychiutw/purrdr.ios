@@ -2,7 +2,7 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 
-/// 主機設定頁 Agent → Codex 的「Codex 標題設定」(#1014、ADR-0028):看有沒有開、同意後開啟、還原。
+/// 主機設定頁 Agent → Codex 的「Codex 標題設定」(#1014、purrdr.host#ADR-0028):看有沒有開、同意後開啟、還原。
 /// 開啟前每次都先確認並白話列出會改的檔案;還原不用再問。文字只給動作與結果,不談設定檔格式;設定檔路徑收在「Details」裡。
 /// 主機服務太舊(沒有這項功能)時整個區塊不出現,更新提示在主機服務區塊;唯讀裝置只看得到狀態。
 struct CodexPaneTitleSection: View {
@@ -10,10 +10,16 @@ struct CodexPaneTitleSection: View {
 
     var body: some View {
         switch model.content {
-        case .needsNewerHostService:
-            EmptyView()
+        case .needsNewerHostService(let installed):
+            // 連得上、但主機服務沒宣告這項功能:不給開關與按鈕,只給更新提示(不退回 SSH)。
+            section {
+                HostServiceCommandRows(
+                    message: "Update the host service to use the Codex title setting. Run this on the computer:",
+                    commands: HostServiceUpdates.commands(installed: installed ?? "0.0.0"), identifier: "hostStatus.codexTitle.needsUpdate")
+            }
         case .loading:
-            section { skeleton }
+            // 讀到之前什麼都不畫:太舊時不會先閃出標題與骨架再換成更新提示。
+            EmptyView()
         case .loaded(let setting):
             section { loaded(setting) }
         case .failed(let message):
@@ -25,13 +31,6 @@ struct CodexPaneTitleSection: View {
                     .accessibilityIdentifier("hostStatus.codexTitle.retry")
             }
         }
-    }
-
-    private var skeleton: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SkeletonBlock(height: 17).containerRelativeFrame(.horizontal) { width, _ in width * 0.4 }
-        }
-        .skeleton(identifier: "hostStatus.codexTitle.loading")
     }
 
     private func section<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
@@ -46,6 +45,16 @@ struct CodexPaneTitleSection: View {
                 ErrorLabel(error.text, area: "CodexPaneTitleSection", error: error.descriptor)
                     .font(.footnote)
                     .accessibilityIdentifier("hostStatus.codexTitle.actionError")
+                if let detail = model.actionDetail {
+                    DisclosureGroup("Details") {
+                        Text(verbatim: detail)
+                            .font(.footnote)
+                            .foregroundStyle(.secondaryText)
+                            .textSelection(.enabled)
+                            .accessibilityIdentifier("hostStatus.codexTitle.actionDetail")
+                    }
+                    .accessibilityIdentifier("hostStatus.codexTitle.actionDetails")
+                }
             }
         } header: {
             Text("Codex Title Setting")
@@ -101,7 +110,7 @@ struct CodexPaneTitleSection: View {
         case .enabled: "On"
         case .notEnabled: "Off"
         case .codexNotFound: "Codex not found"
-        case .configUnreadable: "Can’t be changed"
+        case .configUnreadable: "Can’t turn on. Check Codex’s settings file on the host."
         case .unknown: "Unknown"
         }
     }

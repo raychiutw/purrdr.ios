@@ -1,7 +1,7 @@
 import Foundation
 import PurrdrCore
 
-/// Codex 標題設定的管理(#1014、purrdr.host#229、ADR-0028):主機服務的 `welcome.features` 要有 `codex_pane_title`,
+/// Codex 標題設定的管理(#1014、purrdr.host#229、purrdr.host#ADR-0028):主機服務的 `welcome.features` 要有 `codex_pane_title`,
 /// 沒有就不送出、丟 hostServiceUpdateRequired(舊主機不認得這組訊息;不退回 SSH)。
 extension HTTPSHostConnection: CodexPaneTitleManaging {
     /// `welcome.features` 裡 Codex 標題設定的名稱。
@@ -63,13 +63,7 @@ extension HTTPSHostConnection: CodexPaneTitleManaging {
     }
 
     private static func codexPaneTitleError(for message: HostServiceProtocol.ErrorMessage) -> any Error {
-        switch message.code {
-        case .codexPaneTitleConfigNotFound: CodexPaneTitleError.configNotFound
-        case .codexPaneTitleConfigUnsafe: CodexPaneTitleError.configUnsafe
-        case .codexPaneTitlePermissionDenied: CodexPaneTitleError.permissionDenied
-        case .codexPaneTitleFailed: CodexPaneTitleError.failed(message.message)
-        case .hostWriteFailed: CodexPaneTitleError.hostWriteFailed(message.message)
-        default: error(for: message)
-        }
+        // 其餘錯誤碼(含 codex_pane_title_*)只在 `HTTPSHostConnection.error(for:)` 對應一次。
+        message.code == .hostWriteFailed ? CodexPaneTitleError.hostWriteFailed(message.message) : error(for: message)
     }
 }

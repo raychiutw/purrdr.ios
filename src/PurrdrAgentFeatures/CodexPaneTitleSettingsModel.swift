@@ -12,8 +12,8 @@ public final class CodexPaneTitleSettingsModel {
     public enum Content: Equatable, Sendable {
         case loading
         case loaded(CodexPaneTitleSetting)
-        /// 主機服務太舊,沒有這項功能(畫面不顯示這一列)。
-        case needsNewerHostService
+        /// 主機連得上、但主機服務沒宣告這項功能:不給開關與按鈕,畫面改顯示更新提示(帶已安裝版本,更新指令依它決定)。
+        case needsNewerHostService(installedVersion: String?)
         case failed(DisplayedError)
     }
 
@@ -40,6 +40,8 @@ public final class CodexPaneTitleSettingsModel {
     public private(set) var isWorking = false
     /// 改設定失敗的說明。
     public private(set) var actionError: DisplayedError?
+    /// 主機回報的失敗原因(原文,只給預設收合的「詳細資訊」);沒有就是 `nil`。
+    public private(set) var actionDetail: String?
     public private(set) var notice: Notice?
 
     /// 讀狀態、開啟、還原各自的期限。
@@ -66,14 +68,14 @@ public final class CodexPaneTitleSettingsModel {
     public func refresh() async {
         do {
             let (readOnly, setting) = try await bounded { connection in
-                // 讀不到唯讀與否時不當成可寫:整個讀取失敗(顯示說明與「再試一次」),開關不會出現。
-                let readOnly = try await connection.isReadOnlyDevice()
+                // 與 Claude Code hook 一致:讀不到唯讀與否時先當可寫,真的送出時才由主機回 `readOnlyDevice`、切成唯讀。
+                let readOnly = (try? await connection.isReadOnlyDevice()) ?? false
                 return (readOnly, try await connection.codexPaneTitleSetting())
             }
             isReadOnly = readOnly
             content = .loaded(setting)
-        } catch HostServiceError.hostServiceUpdateRequired {
-            content = .needsNewerHostService
+        } catch HostServiceError.hostServiceUpdateRequired(_, let installed) {
+            content = .needsNewerHostService(installedVersion: installed)
         } catch {
             content = .failed(DisplayedError(error: error))
         }
@@ -110,8 +112,7 @@ public final class CodexPaneTitleSettingsModel {
     private func runInstall() async {
         guard canInstall else { return }
         isWorking = true
-        actionError = nil
-        notice = nil
+        clearResults()
         defer { isWorking = false }
         do {
             let outcome = try await bounded { try await $0.installCodexPaneTitle() }
@@ -123,7 +124,7 @@ public final class CodexPaneTitleSettingsModel {
                 actionError = DisplayedError(reason, category: "CodexPaneTitle", code: "not_enabled_after_install")
             }
         } catch {
-            actionError = DisplayedError(Self.text(for: error), error: error)
+            fail(error)
         }
     }
 
@@ -131,15 +132,35 @@ public final class CodexPaneTitleSettingsModel {
     public func restore() async {
         guard canRestore else { return }
         isWorking = true
-        actionError = nil
-        notice = nil
+        clearResults()
         defer { isWorking = false }
         do {
             let outcome = try await bounded { try await $0.restoreCodexPaneTitle() }
             content = .loaded(outcome.setting)
             notice = outcome.restored ? .restored : .restoreSkipped(outcome.skipped ?? .unknown)
         } catch {
-            actionError = DisplayedError(Self.text(for: error), error: error)
+            fail(error)
+        }
+    }
+
+    private func clearResults() {
+        actionError = nil
+        actionDetail = nil
+        notice = nil
+    }
+
+    /// 主機回唯讀裝置:切成唯讀(不當成一般失敗);其餘照說明顯示,主機給的原因另放詳細資訊。
+    private func fail(_ error: any Error) {
+        if case HostServiceError.readOnlyDevice = error {
+            isReadOnly = true
+            return
+        }
+        actionError = DisplayedError(Self.text(for: error), error: error)
+        switch error {
+        case CodexPaneTitleError.failed(let reason), CodexPaneTitleError.hostWriteFailed(let reason):
+            actionDetail = reason.isEmpty ? nil : reason
+        default:
+            actionDetail = nil
         }
     }
 
@@ -163,8 +184,10 @@ public final class CodexPaneTitleSettingsModel {
             String(localized: "Purrdr can’t safely change Codex’s settings file, so nothing was changed. Check the file on the host, then try again.")
         case CodexPaneTitleError.permissionDenied:
             String(localized: "Purrdr isn’t allowed to change Codex’s settings file on this host. Check the file’s permissions there, then try again.")
-        case CodexPaneTitleError.failed, CodexPaneTitleError.hostWriteFailed:
-            String(localized: "Codex’s settings couldn’t be changed. Try again, or check the file on the host.")
+        case CodexPaneTitleError.hostWriteFailed:
+            String(localized: "Purrdr couldn’t write to Codex’s settings file on this host. Check that the file and its folder can be changed there, then try again.")
+        case CodexPaneTitleError.failed:
+            String(localized: "Something went wrong while changing Codex’s settings. Try again in a moment.")
         default:
             HostErrorText.message(for: error)
         }

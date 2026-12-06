@@ -507,7 +507,7 @@ extension HostServiceProtocol.ServerMessage {
         case .deviceApprovalClosed(let message): message.streamId
         // 0.58.0 協定的 Codex 即時推送(`conversation.open` 帶 `live` 才會有;app 還沒要求,沒有對應串流就略過)。
         case .conversationLive(let message): message.streamId
-        // relay.*(purrdr.host 的中繼模式)app 還沒有對應操作:只有回應、沒有串流(同步 fefbe959 帶進來的新訊息)。
+        // relay 尚未啟用,#979 之後才用:同步 purrdr.host fefbe959 連帶進來的 relay.* 型別,這裡只維持 switch 完整(回應、沒有串流),不開啟任何行為。
         case .relayStatusResult, .relayInstallResult, .relayRemoveResult,
             .antigravityHooksStatusResult, .antigravityHooksInstallResult, .antigravityHooksRemoveResult,
             .welcome, .agentsListResult, .paneSendKeysResult, .transcriptLocateResult, .transcriptWindowResult, .transcriptFollowResult,
@@ -701,6 +701,7 @@ extension HostServiceProtocol.ServerMessage {
         case .shellListResult(let message): message.requestId
         case .deviceApprovalsSubscribeResult(let message): message.requestId
         case .deviceApprovalAnswerResult(let message): message.requestId
+        // relay 尚未啟用,#979 之後才用(同上,只讓 switch 完整)。
         case .relayStatusResult(let message): message.requestId
         case .relayInstallResult(let message): message.requestId
         case .relayRemoveResult(let message): message.requestId

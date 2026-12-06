@@ -2888,17 +2888,6 @@
         }
       }
     },
-    "Can’t be changed" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法修改"
-          }
-        }
-      }
-    },
     "Can’t be opened." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3005,6 +2994,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法連上主機，訊息沒有送出。"
+          }
+        }
+      }
+    },
+    "Can’t turn on. Check Codex’s settings file on the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法開啟。請到主機上檢查 Codex 的設定檔。"
           }
         }
       }
@@ -3852,17 +3852,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Codex 已縮短這個聊天，這裡無法顯示。請在主機上開啟這個聊天查看。"
-          }
-        }
-      }
-    },
-    "Codex’s settings couldn’t be changed. Try again, or check the file on the host." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法修改 Codex 的設定。請再試一次,或到主機上檢查設定檔。"
           }
         }
       }
@@ -11838,6 +11827,17 @@
         }
       }
     },
+    "Purrdr couldn’t write to Codex’s settings file on this host. Check that the file and its folder can be changed there, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 無法寫入這台主機上 Codex 的設定檔。請到主機上確認檔案與它所在的資料夾可以修改,再試一次。"
+          }
+        }
+      }
+    },
     "Purrdr didn’t add this, so nothing was changed." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14630,6 +14630,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "主機上有人正在使用。點「接管」就能在這裡使用。"
+          }
+        }
+      }
+    },
+    "Something went wrong while changing Codex’s settings. Try again in a moment." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "修改 Codex 設定時出了問題。請稍後再試一次。"
           }
         }
       }
@@ -19341,6 +19352,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請更新主機服務，才能使用 Antigravity 的手機核准。"
+          }
+        }
+      }
+    },
+    "Update the host service to use the Codex title setting. Run this on the computer:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新主機服務才能使用 Codex 標題設定。請在電腦上執行:"
           }
         }
       }

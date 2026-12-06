@@ -1,6 +1,6 @@
 import Foundation
 
-/// 從 app 管理 Codex 的標題設定(#1014,raychiutw/purrdr.host#229、ADR-0028)。主機服務要有 `codex_pane_title` 功能。
+/// 從 app 管理 Codex 的標題設定(#1014,raychiutw/purrdr.host#229、purrdr.host#ADR-0028)。主機服務要有 `codex_pane_title` 功能。
 /// 標題設定含 thread ID 時,主機服務啟動的 Codex 才連共用 daemon,Pane 才有即時狀態與手機核准。
 public protocol CodexPaneTitleManaging: Sendable {
     /// `codex_pane_title.status`:目前的設定狀態(唯讀,唯讀裝置也能讀)。

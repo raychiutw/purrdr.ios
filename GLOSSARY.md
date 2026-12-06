@@ -119,6 +119,10 @@ _避免_:Bot、Assistant、Session
 herdr 給每種 Agent 的正式名稱，例如 `claude`、`codex`、`agy`、`opencode`;herdr 接受的別名(例如 `antigravity`、`open-code`)一律視為同一個種類。herdr 回報了但 Purrdr 認不得的字串是「其他種類」,照原文顯示。
 _避免_:Agent 類型、Agent type、integration、執行檔名稱
 
+**Codex 標題設定**:
+主機上 Codex 的一項設定。開啟後,從 Purrdr 新開的 Codex 聊天也能顯示即時狀態、用手機核准。開啟前要先同意(會改 Codex 的設定檔與 Purrdr 的一份小紀錄),隨時可以還原;已經開著的 Codex 要重開才會生效。畫面在主機設定 › Agent › Codex。
+_避免_:Codex 標題、thread ID 設定、pane title
+
 **Agent 設定檔**(Agent profile):
 某一種 Agent 種類在 Purrdr 裡的規則與能力：怎麼顯示、對話紀錄怎麼讀、輸入規則、畫面怎麼解析、session 規則，以及每項規則驗證過的 Agent 版本。沒有的能力就是沒有(畫面不提供)。認不得的種類用通用設定檔。
 _避免_:Driver、Adapter、Agent 外掛
