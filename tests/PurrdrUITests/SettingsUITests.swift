@@ -33,16 +33,14 @@ final class SettingsUITests: XCTestCase {
             XCTAssertTrue(row.exists, "設定根頁沒有 \(page) 這一列")
         }
 
-        // 即時動態(#987):一列狀態加「重新顯示」;Demo 沒有要顯示的 Agent,按了狀態仍是「沒有」。
+        // 即時動態(#987):一列狀態加「重新顯示」。這個啟動沒有登入帳號(或模擬器沒開即時動態),狀態是「登入後才能使用」或「已關閉(系統設定)」、按鈕停用;各狀態的規則由 model 單元測試守。
         app.openSettingsPage("liveActivity")
         XCTAssertTrue(app.element("settings.liveActivity.status").waitUntilExists(timeout: 5), "即時動態沒有狀態列")
         let showAgain = app.buttons["settings.liveActivity.showAgain"].firstMatch
         XCTAssertTrue(showAgain.waitUntilExists(timeout: 5), "即時動態沒有「重新顯示」")
-        XCTAssertTrue(showAgain.isEnabled, "沒有內容時「重新顯示」仍可按(按了會說明目前沒有要顯示的)")
-        XCTAssertTrue(app.staticTexts["No agents to show"].firstMatch.exists, "沒有 Agent 時狀態要說明")
-        showAgain.tap()
-        XCTAssertTrue(app.staticTexts["No agents to show"].firstMatch.waitUntilExists(timeout: 5), "按「重新顯示」後狀態不該變")
-        XCTAssertFalse(app.element("settings.liveActivity.steps").exists, "系統允許時不該顯示開啟設定的步驟")
+        let statusLabel = app.element("settings.liveActivity.status").label
+        XCTAssertTrue(statusLabel.contains("Sign in to use this") || statusLabel.contains("Turned Off"), "狀態要說明為什麼不能用:\(statusLabel)")
+        XCTAssertFalse(showAgain.isEnabled, "沒登入或系統未允許時「重新顯示」要停用")
         app.navigationBars.buttons.firstMatch.tap()
 
         // 聊天與輸入:Return 送出、觸覺、送出可撤回(0–10 秒的 Stepper,說明在註腳)、用量顯示。
