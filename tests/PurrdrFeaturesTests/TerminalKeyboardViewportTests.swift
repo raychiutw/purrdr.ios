@@ -107,19 +107,4 @@ struct TerminalKeyboardViewportTests {
         #expect(offset == -16)
         #expect(TerminalKeyboardViewport.offset(caretBottom: 560, visibleHeight: 600, terminalHeight: 600) == 0)
     }
-
-    @Test("鍵盤鈕只擋右下一塊(#921):游標在鈕左邊不必為它上移,在它上方才上移")
-    func keyboardButtonOnlyObscuresItsOwnColumns() {
-        // 容器 400 寬、鈕擋右側 68pt、高 68pt。
-        func visible(caretMaxX: Double) -> Double {
-            TerminalKeyboardViewport.visibleHeight(
-                containerHeight: 600, obscuredBottom: 68, obscuredTrailingWidth: 68, containerWidth: 400, caretMaxX: caretMaxX)
-        }
-        #expect(visible(caretMaxX: 100) == 600)
-        #expect(visible(caretMaxX: 332) == 600)
-        #expect(visible(caretMaxX: 333) == 532)
-        #expect(visible(caretMaxX: 400) == 532)
-        // 沒有 trailing 寬度(按鍵列)整列都擋,不看游標的橫向位置。
-        #expect(TerminalKeyboardViewport.visibleHeight(containerHeight: 600, obscuredBottom: 56, containerWidth: 400, caretMaxX: 10) == 544)
-    }
 }

@@ -11697,6 +11697,28 @@
         }
       }
     },
+    "Quote" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "引用"
+          }
+        }
+      }
+    },
+    "Quote Message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "引用整則"
+          }
+        }
+      }
+    },
     "Rack" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13464,17 +13486,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "顯示背景 Agent"
-          }
-        }
-      }
-    },
-    "Shows the keyboard and the Esc, Tab and Ctrl keys." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "顯示鍵盤與 Esc、Tab、Ctrl 等按鍵"
           }
         }
       }
