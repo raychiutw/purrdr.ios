@@ -89,6 +89,19 @@ struct GlassLevelUsageTests {
         let bar = try #require(view.declaration("struct", "TerminalKeyBar"))
         #expect(!bar.contains("glassEffect"))
         #expect(!bar.contains("GlassEffectContainer"))
-        #expect(bar.contains("secondarySystemGroupedBackground"))
+        #expect(bar.contains("AppSurface.groupedRow"))
+    }
+
+    @Test("終端機按鍵列的底色走 AppSurface 語意名(#921),不直接寫 UIColor;呈現只算一次;foldSplit 狀態在外層")
+    func terminalKeyBarStructure() throws {
+        let view = try SourceScan.file("PaneTerminalView.swift")
+        #expect(!view.contains("secondarySystemGroupedBackground"))
+        #expect(!view.contains("tertiarySystemGroupedBackground"))
+        #expect(view.contains("AppSurface.groupedRow"))
+        // 呈現規則只在一處用到,畫面不重複計算。
+        #expect(view.count("TerminalKeyBarPresentation(") == 1)
+        let bar = try #require(view.declaration("struct", "TerminalKeyBar"))
+        #expect(!bar.contains("@State*foldSplit"))
+        #expect(bar.contains("@Binding"))
     }
 }

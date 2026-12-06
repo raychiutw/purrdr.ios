@@ -50,6 +50,11 @@ public struct TerminalKeyboardViewport: Equatable, Sendable {
         return container.height
     }
 
+    /// 游標要保持可見的區域高度:容器高度扣掉蓋在底部的控制(按鍵列,#921)。
+    public static func visibleHeight(containerHeight: Double, obscuredBottom: Double) -> Double {
+        max(0, containerHeight - obscuredBottom)
+    }
+
     /// 終端機視圖相對容器上緣的位移(≤ 0):游標底緣被鍵盤擋住時往上移到剛好看到,最多移到終端機底。
     ///
     /// 帶 `rowHeight` 時上移量向上取整到列高的倍數(#471),頂列不會被切半;

@@ -2,8 +2,8 @@
 struct TerminalKeyAppearance: Equatable, Sendable {
     /// 文字色：終端機強制深色，`primary` 即白字。
     enum Text: Sendable { case primary, dimmed }
-    /// 鍵的底色，由淺到深。
-    enum Fill: Sendable { case none, solid, pressed, locked, lockedPressed }
+    /// 鍵的底色，由淺到深(全部不透明)。
+    enum Fill: Sendable { case solid, pressed, locked, lockedPressed }
 
     let text: Text
     let fill: Fill

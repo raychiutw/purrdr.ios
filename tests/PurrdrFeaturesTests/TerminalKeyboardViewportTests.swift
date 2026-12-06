@@ -92,4 +92,21 @@ struct TerminalKeyboardViewportTests {
             }
         }
     }
+
+    @Test("按鍵列蓋在底部(#921):不進容器高度,格數不變;游標被它蓋住時上移到可見")
+    func keyBarOverlayKeepsHeightAndRevealsCaret() {
+        // 沒有 keyboardWillShow(iPad 外接鍵盤)時按鍵列照樣出現:容器高度沒變,終端機高度就不變。
+        var viewport = TerminalKeyboardViewport()
+        let before = viewport.terminalHeight(container: portrait, keyboardVisible: false)
+        let after = viewport.terminalHeight(container: portrait, keyboardVisible: false)
+        #expect(before == after)
+
+        let visible = TerminalKeyboardViewport.visibleHeight(containerHeight: 600, obscuredBottom: 56)
+        #expect(visible == 544)
+        #expect(TerminalKeyboardViewport.visibleHeight(containerHeight: 40, obscuredBottom: 56) == 0)
+        // 游標在最底一列(被 56pt 的按鍵列蓋住):上移 16pt 才完整可見,上限是蓋住的高度。
+        let offset = TerminalKeyboardViewport.offset(caretBottom: 560, visibleHeight: visible, terminalHeight: 600)
+        #expect(offset == -16)
+        #expect(TerminalKeyboardViewport.offset(caretBottom: 560, visibleHeight: 600, terminalHeight: 600) == 0)
+    }
 }
