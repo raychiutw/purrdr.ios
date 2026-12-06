@@ -218,6 +218,33 @@ struct HostEditorModelTests {
         #expect(message.text.contains("Tailscale"))
     }
 
+    @Test("編輯頁連不上時也帶分段診斷,與新增主機引導同一個函式(#898)")
+    func connectionFailureCarriesDiagnosis() async throws {
+        let refused = FakeHost()
+        await refused.failConnection(with: SSHConnectionError.connectionRefused)
+        let model = HostEditorModel(store: MemoryHostStore(), makeChannel: ChannelFactory(refused).make)
+        Self.fill(model)
+
+        await model.test()
+
+        let diagnosis = try #require(model.failureDiagnosis)
+        #expect(diagnosis == ConnectionDiagnosis(method: model.connectionMethod, error: SSHConnectionError.connectionRefused))
+        #expect(diagnosis.failedSegment?.kind == .signIn)
+        #expect(model.failureDetails == diagnosis.rawReason)
+    }
+
+    @Test("儲存失敗不是連線問題:沒有診斷,只有詳細資訊(#898)")
+    func saveFailureHasNoDiagnosis() async {
+        let store = MemoryHostStore()
+        store.saveError = SaveFailed()
+        let model = HostEditorModel(store: store, editing: HostConfiguration(
+            name: "Studio", endpoint: SSHEndpoint(host: "studio-mac", username: "demo"), hostKeyPin: Self.fingerprint),
+            makeChannel: ChannelFactory(await Self.healthyHost()).make)
+        await model.test()
+        _ = model.save()
+        #expect(model.failureDiagnosis == nil)
+    }
+
     @Test("儲存失敗(例如 Keychain 拒絕)時留在編輯器並說明原因")
     func saveFailureStaysInEditor() async {
         let store = MemoryHostStore()

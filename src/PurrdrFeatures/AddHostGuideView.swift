@@ -635,27 +635,9 @@ struct AddHostGuideView: View {
             ErrorLabel(String(localized: "This host’s identity is different from the one you trusted before. Someone may be intercepting the connection. Don’t continue unless you changed this host yourself."), area: "AddHostGuideView", error: SSHConnectionError.hostKeyChanged(presented: presented, pinned: pinned))
                 .accessibilityIdentifier("guide.result")
         case .failed(let message):
-            VStack(alignment: .leading, spacing: 10) {
-                ErrorLabel(message.text, area: "AddHostGuideView", error: message.descriptor)
-                    .accessibilityIdentifier("guide.result")
-                if let details = model.failureDetails {
-                    DisclosureGroup("Details") {
-                        Text(verbatim: details)
-                            .font(.purrdr(.command))
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .accessibilityIdentifier("guide.details")
-                    }
-                    .font(.footnote)
-                }
-                ForEach(model.failureReminders, id: \.self) { reminder in
-                    Label(reminder, systemImage: "lightbulb")
-                        .font(.footnote)
-                        .foregroundStyle(.secondaryText)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .accessibilityIdentifier("guide.reminder")
-            }
+            ConnectionFailureView(
+                message: message, diagnosis: model.failureDiagnosis, details: model.failureDetails,
+                area: "AddHostGuideView", idPrefix: "guide")
         case .needsUpdate(let version):
             ErrorLabel(String(localized: "herdr on that computer is too old. Update herdr there, then try again."), area: "AddHostGuideView", error: HostProbeError.herdrOutdated(version))
                 .accessibilityIdentifier("guide.result")
