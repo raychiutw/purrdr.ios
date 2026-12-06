@@ -98,49 +98,58 @@ struct GlassLevelUsageTests {
         #expect(!view.contains("secondarySystemGroupedBackground"))
         #expect(!view.contains("tertiarySystemGroupedBackground"))
         #expect(view.contains("AppSurface.groupedRow"))
-        // 呈現規則只在一處用到,畫面不重複計算。
-        #expect(view.count("TerminalKeyBarPresentation(") == 1)
+        // 按鍵列常駐(#991):呈現不再依鍵盤焦點分「完整／鍵盤鈕」兩態。
+        #expect(!view.contains("TerminalKeyBarPresentation"))
+        #expect(!view.contains("showsFullKeyBar"))
         let bar = try #require(view.declaration("struct", "TerminalKeyBar"))
         #expect(!bar.contains("@State"))
         #expect(bar.contains("@Binding"))
     }
 
-    @Test("遮擋的接線(#921):量測回呼把值存進狀態、狀態交給終端機、終端機交給 visibleHeight;任一處改成 0 就紅")
+    @Test("遮擋的接線(#921、#991):量測回呼把按鍵列高度存進狀態、狀態交給終端機、終端機交給 visibleHeight;任一處改成 0 就紅")
     func obscuredBottomWiring() throws {
         let view = try SourceScan.file("PaneTerminalView.swift")
-        // 量測回呼:按鍵列高度、鍵盤鈕尺寸(改成 0 會讓遮擋永遠是 0)。
         #expect(view.contains("{ keyBarHeight = $0 }"))
-        #expect(view.contains("{ keyboardButtonSize = $0 }"))
-        #expect(view.count("onGeometryChange(for:") == 2)
-        // 狀態交給終端機。
-        #expect(view.contains("obscuredBottom: keyBarPresentation.obscuredBottom(placement: keyBarPlacement, keyBarHeight: keyBarHeight, keyboardButtonHeight: keyboardButtonSize.height)"))
-        #expect(view.contains("obscuredTrailingWidth: keyBarPresentation.obscuredTrailingWidth(placement: keyBarPlacement, keyboardButtonWidth: keyboardButtonSize.width)"))
+        #expect(view.count("onGeometryChange(for:") == 1)
+        #expect(!view.contains("keyboardButtonSize"))
+        #expect(!view.contains("obscuredTrailingWidth"))
+        #expect(view.contains("obscuredBottom: keyBarPlacement.obscuredBottom(keyBarHeight: keyBarHeight)"))
         #expect(view.contains("if screen.obscuredBottom != obscuredBottom { screen.obscuredBottom = obscuredBottom }"))
-        #expect(view.contains("if screen.obscuredTrailingWidth != obscuredTrailingWidth { screen.obscuredTrailingWidth = obscuredTrailingWidth }"))
-        // 終端機交給 visibleHeight。
-        #expect(view.contains("containerHeight: bounds.height, obscuredBottom: obscuredBottom, obscuredTrailingWidth: obscuredTrailingWidth,"))
-        #expect(view.contains("containerWidth: bounds.width, caretMaxX: terminalView.caretFrame.maxX"))
-        // 放置位置由規則決定,畫面不寫死:Pane 蓋、登入 Shell 排進版面(含鍵盤鈕)。
+        #expect(view.contains("containerHeight: bounds.height, obscuredBottom: obscuredBottom)"))
+        // 放置位置由規則決定,畫面不寫死:Pane 蓋、登入 Shell 排進版面;兩者都無條件顯示(常駐)。
         #expect(view.contains("TerminalKeyBarPlacement(resizesWithKeyboard: model.resizesWithKeyboard)"))
         #expect(view.contains("if keyBarPlacement == .inLayout {"))
-        #expect(view.contains("if keyBarPlacement == .overlay && showsFullKeyBar {"))
-        #expect(view.contains("if keyBarPlacement == .overlay && !showsFullKeyBar {"))
+        #expect(view.contains("if keyBarPlacement == .overlay {"))
+        #expect(!view.contains("&& showsFullKeyBar"))
     }
 
-    @Test("鍵盤鈕是單層圓鈕(#921):宣告本身與每個呼叫端的修飾鏈都沒有 .background;唯讀時停用、有 VoiceOver 提示")
+    @Test("鍵盤鈕是單層圓鈕(#921)、常駐在按鍵列尾(#991):沒有 .background;唯讀停用同按鍵列、不再有特例")
     func keyboardToggleIsSingleLayerAndAccessible() throws {
         let view = try SourceScan.file("PaneTerminalView.swift")
         let toggle = try #require(view.declaration("struct", "KeyboardToggle"))
         #expect(!toggle.contains(".background("))
-        #expect(toggle.contains(".disabled(!TerminalKeyBarPresentation.keyboardToggleEnabled("))
-        #expect(toggle.contains(".accessibilityHint("))
-        // 舊的雙層底寫在呼叫端:`KeyboardToggle(...).background(AppSurface.groupedRow, in: .circle)`。
+        #expect(toggle.contains(".disabled(!isInteractive)"))
+        #expect(!toggle.contains("keyboardToggleEnabled"))
+        // 按鍵列常駐,不需要「鍵盤收起時 Esc 等鍵不在畫面上」的提示。
+        #expect(!toggle.contains(".accessibilityHint("))
         let callSites = view.matches("KeyboardToggle(")
-        #expect(callSites.count == 3, "鍵盤鈕有 3 個呼叫端(版面內、蓋在上面、按鍵列尾端)")
+        #expect(callSites.count == 1, "鍵盤鈕只剩按鍵列尾端一個呼叫端")
         for call in callSites {
             let chain = view.all.modifierChain(after: call)
             #expect(!chain.contains(".background("), "第 \(call.line) 行的鍵盤鈕呼叫後面接了 .background")
             #expect(!chain.contains(".glassEffect("), "第 \(call.line) 行的鍵盤鈕呼叫後面接了 glassEffect")
         }
+    }
+
+    @Test("頂列字級按鈕是文字「Aa」(#991):系統 Menu 的文字 label,不自訂尺寸與字型,VoiceOver 維持 Text Size")
+    func fontSizeMenuIsAaText() throws {
+        let view = try SourceScan.file("PaneTerminalView.swift")
+        let menu = try #require(view.declaration("struct", "FontSizeMenu"))
+        #expect(menu.contains("Text(verbatim: \"Aa\")"))
+        #expect(menu.contains(".accessibilityLabel(\"Text Size\")"))
+        #expect(menu.contains(".accessibilityIdentifier(\"terminal.fontSize\")"))
+        #expect(!menu.contains(".frame("))
+        #expect(!menu.contains(".font("))
+        #expect(!menu.contains("textformat.size\")"))
     }
 }

@@ -13303,17 +13303,6 @@
         }
       }
     },
-    "Shows the keyboard and the Esc, Tab and Ctrl keys." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "顯示鍵盤與 Esc、Tab、Ctrl 等按鍵"
-          }
-        }
-      }
-    },
     "Shows the messages from while you were away" : {
       "extractionState" : "manual",
       "localizations" : {

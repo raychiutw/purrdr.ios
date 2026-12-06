@@ -53,7 +53,6 @@ public struct TerminalSessionView: View {
     /// Duo 折疊切分(#69)與按鍵列高度:放在外層,按鍵列隨鍵盤出現與收起時不歸零。
     @State private var foldSplit: TerminalKeyBarFoldSplit?
     @State private var keyBarHeight: Double = 0
-    @State private var keyboardButtonSize: CGSize = .zero
     @State private var clipboardRequests = ClipboardWriteRequests()
     /// 主機主題的終端機配色(#23);`nil` 時用預設深色。
     @Environment(\.hostTheme) private var hostTheme
@@ -79,11 +78,7 @@ public struct TerminalSessionView: View {
             .modifier(TerminalLifecycle(model: model, isOnScreen: $isOnScreen))
     }
 
-    /// 按鍵列的呈現(#921):鍵盤升起才有完整按鍵列,收起時只剩鍵盤鈕。
-    private var keyBarPresentation: TerminalKeyBarPresentation {
-        TerminalKeyBarPresentation(hasInputFocus: screen.hasInputFocus)
-    }
-    private var showsFullKeyBar: Bool { keyBarPresentation == .fullBar }
+    /// 按鍵列常駐(#991):鍵盤升起或收起都顯示,最右邊的鍵盤鈕升起或收起鍵盤。
     /// 鍵盤升降不改格數的終端機(Pane)用蓋的,會跟著容器改格數的(登入 Shell)用排的。
     private var keyBarPlacement: TerminalKeyBarPlacement { TerminalKeyBarPlacement(resizesWithKeyboard: model.resizesWithKeyboard) }
 
@@ -107,34 +102,19 @@ public struct TerminalSessionView: View {
                 TerminalBanner(text: banner, model: model)
             }
             TerminalScreen(model: model, handle: screen, clipboardRequests: clipboardRequests, theme: hostTheme?.terminal,
-                           obscuredBottom: keyBarPresentation.obscuredBottom(placement: keyBarPlacement, keyBarHeight: keyBarHeight, keyboardButtonHeight: keyboardButtonSize.height),
-                           obscuredTrailingWidth: keyBarPresentation.obscuredTrailingWidth(placement: keyBarPlacement, keyboardButtonWidth: keyboardButtonSize.width))
-                .padding(.horizontal, TerminalKeyBarPresentation.terminalHorizontalInset)
-            // 登入 Shell 的格數本來就跟容器(鍵盤)走,按鍵列與鍵盤鈕都留在版面裡(鍵盤鈕不蓋住最底列的游標)。
+                           obscuredBottom: keyBarPlacement.obscuredBottom(keyBarHeight: keyBarHeight))
+                .padding(.horizontal, 4)
+            // 登入 Shell 的格數本來就跟容器(鍵盤)走,按鍵列留在版面裡(不蓋住最底列的游標)。
             if keyBarPlacement == .inLayout {
-                if showsFullKeyBar {
-                    TerminalKeyBar(model: model, screen: screen, foldSplit: $foldSplit)
-                } else {
-                    KeyboardToggle(screen: screen, isInteractive: model.isInteractive)
-                        .padding(12)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                }
+                TerminalKeyBar(model: model, screen: screen, foldSplit: $foldSplit)
             }
         }
-        // Pane 終端機:按鍵列蓋在終端機底部、不佔容器高度(#921)——它隨焦點出現,外接鍵盤時系統不發 keyboardWillShow,
-        // 容器若少一條按鍵列,格數會變、改到 Pane 尺寸。蓋住的高度交給終端機,游標被蓋住時上移到可見。
+        // Pane 終端機:按鍵列常駐(#991),蓋在終端機底部、不佔容器高度(#921)——外接鍵盤時系統不發 keyboardWillShow,
+        // 容器若少一條按鍵列,格數會變、改到 Pane 尺寸。蓋住的高度交給終端機,游標被蓋住時上移到可見(鍵盤收起時也一樣)。
         .overlay(alignment: .bottom) {
-            if keyBarPlacement == .overlay && showsFullKeyBar {
+            if keyBarPlacement == .overlay {
                 TerminalKeyBar(model: model, screen: screen, foldSplit: $foldSplit)
                     .onGeometryChange(for: Double.self, of: { Double($0.size.height) }) { keyBarHeight = $0 }
-            }
-        }
-        .overlay(alignment: .bottomTrailing) {
-            if keyBarPlacement == .overlay && !showsFullKeyBar {
-                // 單層圓鈕:鍵本身的實心底就是圓(44pt 膠囊),不再外包一層底。蓋在終端機上,高度計入遮擋,游標不被它擋住。
-                KeyboardToggle(screen: screen, isInteractive: model.isInteractive)
-                    .padding(12)
-                    .onGeometryChange(for: CGSize.self, of: { $0.size }) { keyboardButtonSize = $0 }
             }
         }
         .background(hostTheme?.terminal.map { SwiftUI.Color($0.background) } ?? SwiftUI.Color.black)
@@ -344,7 +324,10 @@ struct FontSizeMenu: View {
                 .disabled(model.fontSize <= TerminalFontSize.range.lowerBound)
             Button("Default Size", systemImage: "arrow.counterclockwise") { model.resetFontSize() }
         } label: {
-            Label("Text Size", systemImage: "textformat.size")
+            // 文字「Aa」(#991):交給系統工具列決定字型與按鈕尺寸(不設 frame、不設 font),
+            // 與同一組的電腦圖示、聊天鈕同一種系統按鈕外觀。VoiceOver 仍念 Text Size。
+            Text(verbatim: "Aa")
+                .accessibilityLabel("Text Size")
         }
         .accessibilityIdentifier("terminal.fontSize")
     }
@@ -541,10 +524,9 @@ struct KeyboardToggle: View {
                 .contentShape(.rect)
         }
         .buttonStyle(TerminalKeyButtonStyle(isLocked: false))
-        .disabled(!TerminalKeyBarPresentation.keyboardToggleEnabled(isInteractive: isInteractive, hasInputFocus: screen.hasInputFocus))
+        // 按鍵列常駐(#991):唯讀(或沒連上)時與其他鍵一起停用,不另設特例。
+        .disabled(!isInteractive)
         .accessibilityLabel(screen.hasInputFocus ? "Hide Keyboard" : "Show Keyboard")
-        // 鍵盤收起時 Esc、Tab、Ctrl 等鍵不在畫面上:VoiceOver 要知道點了會出現什麼。
-        .accessibilityHint(screen.hasInputFocus ? "" : String(localized: "Shows the keyboard and the Esc, Tab and Ctrl keys."))
         .accessibilityIdentifier("terminal.key.keyboard")
     }
 }
@@ -626,7 +608,6 @@ struct TerminalScreen: UIViewRepresentable {
     /// 蓋在終端機底部的按鍵列高度(#921):算游標可見區域時扣掉,不影響終端機本身的高度與格數。
     var obscuredBottom: Double = 0
     /// 遮擋只涵蓋右側多寬(`nil` = 整列都擋);鍵盤鈕只擋右下一塊,游標不在它上方就不上移。
-    var obscuredTrailingWidth: Double?
     /// 系統「粗體文字」:終端機字型是固定大小的等寬系統字(使用者用 `Aa` 調整),不會自動變粗，要自己跟著換(#35)。
     @Environment(\.legibilityWeight) private var legibilityWeight
 
@@ -694,7 +675,6 @@ struct TerminalScreen: UIViewRepresentable {
             context.coordinator.appliedTheme = theme
         }
         if screen.obscuredBottom != obscuredBottom { screen.obscuredBottom = obscuredBottom }
-        if screen.obscuredTrailingWidth != obscuredTrailingWidth { screen.obscuredTrailingWidth = obscuredTrailingWidth }
         _ = context.environment.dynamicTypeSize  // 系統字級變了要重畫(沒有偏好時字級跟隨系統)
         let font = Self.font(model.fontSize, bold: legibilityWeight == .bold)
         if view.font.pointSize != font.pointSize || view.font.fontName != font.fontName {
@@ -939,10 +919,6 @@ final class TerminalScreenContainer: UIView {
     var obscuredBottom: Double = 0 {
         didSet { if obscuredBottom != oldValue { setNeedsLayout() } }
     }
-    /// 遮擋只涵蓋右側多寬(`nil` = 整列都擋)。
-    var obscuredTrailingWidth: Double? {
-        didSet { if obscuredTrailingWidth != oldValue { setNeedsLayout() } }
-    }
     private var viewport = TerminalKeyboardViewport()
     private var keyboardVisible = false
     private var keyboardObservers: [any NSObjectProtocol] = []
@@ -998,8 +974,7 @@ final class TerminalScreenContainer: UIView {
         let offset = TerminalKeyboardViewport.offset(
             caretBottom: terminalView.caretFrame.maxY,
             visibleHeight: TerminalKeyboardViewport.visibleHeight(
-                containerHeight: bounds.height, obscuredBottom: obscuredBottom, obscuredTrailingWidth: obscuredTrailingWidth,
-                containerWidth: bounds.width, caretMaxX: terminalView.caretFrame.maxX),
+                containerHeight: bounds.height, obscuredBottom: obscuredBottom),
             terminalHeight: height,
             rowHeight: rowHeight)
         let frame = CGRect(x: 0, y: offset, width: bounds.width, height: height)

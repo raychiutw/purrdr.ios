@@ -47,6 +47,13 @@ final class HostToolsUITests: XCTestCase {
         app.typeEnglish("ls")
         screen.expectValue(containing: "demo@purrdr ~ % ls")
         XCTAssertTrue(app.buttons["terminal.key.esc"].firstMatch.isHittable, "按鍵列沒有出現")
+        // 登入 Shell 的按鍵列常駐、排進版面(#991):不蓋住游標那一列(輸出在按鍵列上緣之上)。
+        let barTop = app.buttons["terminal.key.esc"].firstMatch.frame.minY
+        XCTAssertLessThanOrEqual(screen.frame.maxY, barTop + 1, "登入 Shell 的終端機畫面被按鍵列蓋住")
+        // 字級「Aa」與同一組的電腦圖示是同一種系統工具列按鈕:高度一致(#991)。
+        let aa = app.buttons["terminal.fontSize"].firstMatch
+        XCTAssertTrue(aa.exists, "沒有字級按鈕")
+        XCTAssertEqual(aa.frame.height, app.buttons["loginShell.host"].firstMatch.frame.height, accuracy: 2, "「Aa」與其他頂列按鈕尺寸不同")
 
         let picker = app.buttons["loginShell.host"].firstMatch
         XCTAssertTrue(picker.waitUntilExists(timeout: 10), "登入 Shell 沒有主機挑選鈕")

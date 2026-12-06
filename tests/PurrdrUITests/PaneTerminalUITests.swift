@@ -106,12 +106,19 @@ final class PaneTerminalUITests: XCTestCase {
             XCTAssertEqual(input.value(forKey: "hasKeyboardFocus") as? Bool, false, "進入時輸入元件不該是焦點")
             XCTAssertFalse(app.keyboards.firstMatch.exists, "進入時不該升起鍵盤")
             XCTAssertEqual(app.buttons["terminal.key.keyboard"].firstMatch.label, "Show Keyboard")
-            // 鍵盤收起時只有右下角的鍵盤鈕,沒有完整按鍵列(#921)。
-            XCTAssertFalse(app.buttons["terminal.key.esc"].firstMatch.exists, "鍵盤收起時不該有按鍵列")
-            XCTAssertFalse(app.buttons["terminal.key.paste"].firstMatch.exists, "鍵盤收起時不該有貼上鍵")
+            // 按鍵列常駐(#991):鍵盤收起也看得到整排,最右邊是鍵盤鈕。
+            let esc = app.buttons["terminal.key.esc"].firstMatch
+            XCTAssertTrue(esc.isHittable, "鍵盤收起時按鍵列要在")
+            let paste = app.buttons["terminal.key.paste"].firstMatch
+            XCTAssertTrue(paste.isHittable, "鍵盤收起時貼上鍵要在")
             let keyboardButton = app.buttons["terminal.key.keyboard"].firstMatch
             XCTAssertGreaterThanOrEqual(keyboardButton.frame.width.rounded(), 44)
             XCTAssertGreaterThanOrEqual(keyboardButton.frame.height.rounded(), 44)
+            XCTAssertGreaterThan(keyboardButton.frame.minX, paste.frame.minX, "鍵盤鈕要在列尾最右邊")
+            // 頂列字級按鈕是「Aa」文字,VoiceOver 仍念 Text Size(#991)。
+            let fontSize = app.buttons["terminal.fontSize"].firstMatch
+            XCTAssertTrue(fontSize.exists, "沒有字級按鈕")
+            XCTAssertEqual(fontSize.label, "Text Size")
         }
 
         // Demo 的 Pane 依 terminal.scroll 捲主機端 scrollback;打字後回到最新(#88 故事 17、19)。
@@ -176,10 +183,10 @@ final class PaneTerminalUITests: XCTestCase {
             keyboard.tap()
             XCTAssertEqual(keyboard.label, "Show Keyboard")
             XCTAssertEqual(input.value(forKey: "hasKeyboardFocus") as? Bool, false, "收起鍵盤後輸入元件不是焦點")
-            XCTAssertTrue(app.buttons["terminal.key.esc"].firstMatch.waitUntilGone(timeout: 5), "收起鍵盤後按鍵列要收掉(#921)")
+            XCTAssertTrue(app.buttons["terminal.key.esc"].firstMatch.isHittable, "收起鍵盤後按鍵列要常駐(#991)")
             keyboard.tap()
             XCTAssertEqual(input.value(forKey: "hasKeyboardFocus") as? Bool, true, "叫出鍵盤後輸入元件回到焦點")
-            XCTAssertTrue(app.buttons["terminal.key.esc"].firstMatch.waitUntilExists(timeout: 5), "叫出鍵盤後按鍵列回來(#921)")
+            XCTAssertTrue(app.buttons["terminal.key.esc"].firstMatch.isHittable, "叫出鍵盤後按鍵列仍在(#991)")
             app.typeEnglish("x")
             screen.expectValue(containing: "ls^[x")
         }
