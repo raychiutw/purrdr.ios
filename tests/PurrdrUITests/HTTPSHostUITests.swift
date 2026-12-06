@@ -1,7 +1,7 @@
 import XCTest
 
 /// 新增 HTTPS 主機(ADR-0010):走新增主機引導(#341、#344)。UI 測試的配對不連網路
-/// (配對碼 `K7QM-2XPA` 成功、`R3AD-0NLY` 唯讀、`OLD0-CODE` 過期),連線是 Demo 主機。
+/// (配對碼 `K7QM-2XPA` 成功、`R3AD-0NLY` 唯讀、`OLD0-CODE` 過期、`PEND-0001` 待核准),連線是 Demo 主機。
 final class HTTPSHostUITests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
@@ -37,6 +37,26 @@ final class HTTPSHostUITests: XCTestCase {
             XCTAssertTrue(expired.waitUntilExists(timeout: 15), "沒有說明配對碼過期")
             XCTAssertFalse(app.buttons["guide.save"].exists, "配對失敗不能儲存")
             // 系統返回鈕一步一步回上一步,退到第一頁再退一次就離開引導(#622)。
+            for _ in 0..<8 {
+                if app.buttons["hosts.add"].waitUntilExists(timeout: 1) { break }
+                app.navigationBars.buttons.element(boundBy: 0).tap()
+            }
+            XCTAssertTrue(app.buttons["hosts.add"].waitUntilExists(timeout: 5), "取消後沒有回到主機清單")
+        }
+
+        // 新裝置核准(#904):配對碼 `PEND-0001` 換到待核准的權杖(假主機服務查兩次後核准)。
+        // 先看到「等待核准」與要給另一支裝置看的驗證碼,核准後自動連上、不必再按任何按鈕。
+        step("待核准:顯示等待與驗證碼,核准後自動連上") {
+            pairManually(app, code: "PEND-0001")
+            let waiting = app.descendants(matching: .any)["approval.waiting"].firstMatch
+            XCTAssertTrue(waiting.waitUntilExists(timeout: 15), "配對後沒有顯示等待核准")
+            let code = app.descendants(matching: .any)["approval.waiting.code"].firstMatch
+            XCTAssertTrue(code.exists, "等待核准沒有顯示驗證碼")
+            XCTAssertEqual(code.label, "4 8 2 9 1 3", "驗證碼不是主機給的那組")
+            XCTAssertFalse(app.buttons["guide.save"].exists, "還沒核准不能儲存")
+            XCTAssertTrue(app.buttons["guide.save"].waitUntilExists(timeout: 30), "核准後沒有自動連上")
+            XCTAssertFalse(waiting.exists, "核准後等待畫面應消失")
+            // 不儲存,退回主機清單(後面的步驟要求只有自己配對的主機)。
             for _ in 0..<8 {
                 if app.buttons["hosts.add"].waitUntilExists(timeout: 1) { break }
                 app.navigationBars.buttons.element(boundBy: 0).tap()

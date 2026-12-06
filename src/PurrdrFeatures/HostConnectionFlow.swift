@@ -24,6 +24,9 @@ public enum HostConnectionPhase: Equatable {
     /// HTTPS 主機:新裝置等已核准的裝置確認(#904)。`code` 是要給另一支裝置上的人看的 6 位數驗證碼。
     case awaitingApproval(code: String?)
     case failed(DisplayedError)
+
+    /// 停在新裝置核准的等待(#904)。
+    public var isAwaitingApproval: Bool { if case .awaitingApproval = self { true } else { false } }
 }
 
 /// HTTPS 主機的連線測試結果。

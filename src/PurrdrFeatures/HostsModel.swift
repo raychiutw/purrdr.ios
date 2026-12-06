@@ -343,6 +343,12 @@ public final class HostsModel {
             }
         }
     }
+    /// 列表上每台主機的新裝置核准來源(#904):有請求時由畫面最上層的提示開出核准畫面。
+    public var deviceApprovalSources: [DeviceApprovalSource] {
+        listedHosts.compactMap { host in
+            members[host]?.deviceApprovals.map { DeviceApprovalSource(host: host, name: name(of: host), model: $0) }
+        }
+    }
     /// 這支裝置已開啟通知的主機名稱(依列表順序);至少一台就算步驟卡的「開啟通知」完成。
     public var notifyingHostNames: [String] {
         hostPushes.notifyingHostNames
