@@ -28,12 +28,12 @@ struct TerminalCellWidthTests {
         #expect(width >= natural - pixel / 2 && width <= natural + pixel, "size \(size):格寬 \(width)、advance \(natural)")
     }
 
-    @Test("預設字級(subheadline)的終端機格寬不比聊天程式碼區塊(callout)寬")
+    @Test("預設字級(footnote)的終端機格寬不比聊天程式碼區塊(callout)寬")
     func defaultTerminalIsNotLooserThanChatCode() {
         let large = UITraitCollection(preferredContentSizeCategory: .large)
-        let subheadline = Double(UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: large).pointSize)
+        let footnote = Double(UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: large).pointSize)
         let chat = advance(UIFont.purrdr(.codeBlock, compatibleWith: large))
-        let terminal = cellWidth(size: subheadline)
+        let terminal = cellWidth(size: footnote)
         #expect(terminal <= chat, "終端機 \(terminal)、聊天 \(chat)")
     }
 }

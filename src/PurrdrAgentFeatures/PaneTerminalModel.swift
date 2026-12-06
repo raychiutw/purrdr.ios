@@ -29,6 +29,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding 
     public private(set) var modifiers: TerminalModifiers = []
     private var fontSizing: TerminalFontSizing
     public var fontSize: Double { fontSizing.current }
+    public var defaultFontSize: Double { fontSizing.defaultSize }
     /// 一次性的提示(例如貼上太大)。
     public var notice: DisplayedError?
     /// 按鍵、貼上的次數:畫面看到它變了就停掉放手後的慣性捲動,打字回到最新後不再被慣性捲回去。

@@ -338,11 +338,16 @@ struct FontSizeMenu: View {
 
     var body: some View {
         Menu {
-            Button("Larger Text", systemImage: "textformat.size.larger") { model.adjustFontSize(by: 1) }
-                .disabled(model.fontSize >= TerminalFontSize.range.upperBound)
-            Button("Smaller Text", systemImage: "textformat.size.smaller") { model.adjustFontSize(by: -1) }
-                .disabled(model.fontSize <= TerminalFontSize.range.lowerBound)
-            Button("Default Size", systemImage: "arrow.counterclockwise") { model.resetFontSize() }
+            Section(FontSizeMenuText.currentLevel(model.fontSize)) {
+                Button("Larger Text", systemImage: "textformat.size.larger") { model.adjustFontSize(by: 1) }
+                    .disabled(model.fontSize >= TerminalFontSize.range.upperBound)
+                Button("Smaller Text", systemImage: "textformat.size.smaller") { model.adjustFontSize(by: -1) }
+                    .disabled(model.fontSize <= TerminalFontSize.range.lowerBound)
+                // 系統的勾選項:目前就是預設大小時打勾,按下去回到預設(#998)。
+                Toggle("Default Size", systemImage: "arrow.counterclockwise", isOn: Binding(
+                    get: { model.isDefaultFontSize },
+                    set: { _ in model.resetFontSize() }))
+            }
         } label: {
             Label("Text Size", systemImage: "textformat.size")
         }
