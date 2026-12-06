@@ -585,6 +585,8 @@ final class DailySmokeUITests: XCTestCase {
                 app.openTab(tab)
                 XCTAssertTrue(app.demoExitCapsule.waitUntilExists(timeout: 10), "\(tab.rawValue) 沒有結束 Demo 的膠囊")
             }
+            // 最後一列要能捲到膠囊上方並點到(#995):Daily 只檢查 #987 撞到的設定 tab(預設字級);四個 tab 在 AX5 由 DemoModeUITests 檢查。
+            app.assertLastRowClearsDemoCapsule(.settings)
             XCTAssertFalse(app.buttons["hosts.demo.remove"].exists, "不該再有「移除範例主機」")
         }
         step("退出先確認,取消不退出;確認後沒有主機,回導覽頁") {
