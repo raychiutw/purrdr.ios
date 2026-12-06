@@ -135,7 +135,7 @@ public struct TerminalSessionView: View {
 
 /// 頂列副標題(#920):連上且有 Agent 時是它的狀態(「Working · 1m 43s」,工作中每秒更新),否則是連線狀態。
 /// 計時用 `TimelineView(.periodic)`(同停止列):App 不在前景時系統暫停,不自己 `.task` 加 sleep。
-/// 永遠包著 `TimelineView`(不工作時的排程是空的),避免依狀態換結構、讓終端機畫面被重建。
+/// 永遠包著 `TimelineView`(不工作時排程拉長),避免依狀態換結構、讓終端機畫面被重建。
 private struct TerminalSubtitle: ViewModifier {
     let agent: ConversationModel?
     let connectionText: String
@@ -143,9 +143,8 @@ private struct TerminalSubtitle: ViewModifier {
     func body(content: Content) -> some View {
         let since = agent?.workingSince
         let working = agent?.header.status == .working
-        let schedule = working && since != nil
-            ? AnyTimelineSchedule(PeriodicTimelineSchedule(from: since ?? .now, by: 1))
-            : AnyTimelineSchedule(ExplicitTimelineSchedule([Date]()))
+        // 不工作時排程拉長到每小時一次(同一個排程型別,結構不變)。
+        let schedule = PeriodicTimelineSchedule(from: since ?? .now, by: working && since != nil ? 1 : 3600)
         TimelineView(schedule) { context in
             content.navigationSubtitle(text(at: context.date, since: since))
         }
