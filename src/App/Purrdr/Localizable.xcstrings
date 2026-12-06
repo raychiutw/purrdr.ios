@@ -2910,6 +2910,17 @@
         }
       }
     },
+    "Can’t reach the host over the network" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "透過網路連不到主機"
+          }
+        }
+      }
+    },
     "Can’t reach the host right now." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3192,6 +3203,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "確認這個位址是外面連得到的位址，而且路由器有讓外面的連線進得到那台主機。"
+          }
+        }
+      }
+    },
+    "Check the address and Port in this host’s settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "到這台主機的設定檢查位址和 Port。"
           }
         }
       }
@@ -4435,6 +4457,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 連不上這台主機。請再試一次，或到「主機」分頁開啟這台主機，點「安裝或更新主機服務」。"
+          }
+        }
+      }
+    },
+    "Couldn’t connect to this host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連不上這台主機"
           }
         }
       }
@@ -7426,6 +7459,17 @@
         }
       }
     },
+    "In Hosts, open this host and tap Install or Update the Host Service." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在主機清單打開這台主機,點「安裝或更新主機服務」。"
+          }
+        }
+      }
+    },
     "In Use" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8416,6 +8460,17 @@
         }
       }
     },
+    "Make sure the host is awake." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認主機沒有睡著。"
+          }
+        }
+      }
+    },
     "Make the purrdr command available in new terminal windows." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8863,6 +8918,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "需要 Purrdr 主機服務。"
+          }
+        }
+      }
+    },
+    "Network" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "網路"
           }
         }
       }
@@ -9472,6 +9538,17 @@
         }
       }
     },
+    "Not checked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未檢查"
+          }
+        }
+      }
+    },
     "Not found" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10029,6 +10106,61 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在主機上安裝主機服務，並執行下面的指令，再掃描它顯示的 QR code。這種連線方式沒有登入 Shell 與檔案。"
+          }
+        }
+      }
+    },
+    "On the host, run this to check it:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在主機上執行這行來檢查:"
+          }
+        }
+      }
+    },
+    "On the host, run this to see if Tailscale is on:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在主機上執行這行,看 Tailscale 有沒有開:"
+          }
+        }
+      }
+    },
+    "On the host, run this to see the address and Port:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在主機上執行這行,看位址和 Port:"
+          }
+        }
+      }
+    },
+    "On the host, run this to see what’s wrong:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在主機上執行這行,看哪裡出問題:"
+          }
+        }
+      }
+    },
+    "On the host, run this:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在主機上執行這行:"
           }
         }
       }
@@ -11123,6 +11255,17 @@
         }
       }
     },
+    "Problem" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有問題"
+          }
+        }
+      }
+    },
     "Project" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11508,6 +11651,17 @@
         }
       }
     },
+    "Purrdr isn’t set up on the host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上還沒設定好 Purrdr"
+          }
+        }
+      }
+    },
     "Purrdr isn’t set up on this host yet. In Hosts, open this host and tap Install or Update the Host Service." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11526,6 +11680,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 需要 herdr 0.9.5 以上。"
+          }
+        }
+      }
+    },
+    "Purrdr on the host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上的 Purrdr"
+          }
+        }
+      }
+    },
+    "Purrdr on the host is out of date" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上的 Purrdr 太舊了"
           }
         }
       }
@@ -12089,6 +12265,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "剩餘"
+          }
+        }
+      }
+    },
+    "Remote Login" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "遠端登入"
           }
         }
       }
@@ -12826,6 +13013,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "搜尋 Tab、Workspace、主機"
+          }
+        }
+      }
+    },
+    "Secure address" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安全位址"
           }
         }
       }
@@ -15032,6 +15230,28 @@
         }
       }
     },
+    "The Purrdr host service didn’t respond" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 主機服務沒有回應"
+          }
+        }
+      }
+    },
+    "The Purrdr host service isn’t running" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 主機服務沒在執行"
+          }
+        }
+      }
+    },
     "The Purrdr host service on this host doesn’t match this version of Purrdr. Update Purrdr and the host service." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15494,6 +15714,17 @@
         }
       }
     },
+    "The host didn’t accept the sign-in" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機不接受這次登入"
+          }
+        }
+      }
+    },
     "The host didn’t accept this account name and password." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15857,6 +16088,17 @@
         }
       }
     },
+    "The secure address didn’t answer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安全位址沒有回應"
+          }
+        }
+      }
+    },
     "The sign-in didn’t go through. Try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15974,6 +16216,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "之後它們的聊天就會顯示在 Purrdr。你也可以晚點再設定。"
+          }
+        }
+      }
+    },
+    "Then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "然後再試一次。"
           }
         }
       }
@@ -16990,6 +17243,17 @@
         }
       }
     },
+    "This iPhone" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支 iPhone"
+          }
+        }
+      }
+    },
     "This iPhone and that computer must be on the same Wi-Fi." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16997,6 +17261,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這支 iPhone 和那台主機要連同一個 Wi-Fi。"
+          }
+        }
+      }
+    },
+    "This iPhone isn’t online" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支 iPhone 沒有連上網路"
           }
         }
       }
@@ -18109,6 +18384,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟自動更新。"
+          }
+        }
+      }
+    },
+    "Turn on Tailscale on this iPhone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在這支 iPhone 上開啟 Tailscale。"
+          }
+        }
+      }
+    },
+    "Turn on Wi-Fi or cellular data, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟 Wi-Fi 或行動數據,然後再試一次。"
           }
         }
       }
@@ -20179,6 +20476,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機沒有安裝 herdr。"
+          }
+        }
+      }
+    },
+    "herdr isn’t ready on the host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上的 herdr 還沒準備好"
           }
         }
       }

@@ -502,16 +502,18 @@ struct HostEditorView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     ErrorLabel(message.text, area: "HostEditorView", error: message.descriptor)
                         .accessibilityIdentifier("hostEditor.result")
-                    if let details = model.failureDetails {
-                    DisclosureGroup("Details") {
-                        Text(verbatim: details)
-                            .font(.purrdr(.command))
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .accessibilityIdentifier("hostEditor.details")
+                    if let diagnosis = model.failureDiagnosis {
+                        ConnectionDiagnosisView(diagnosis: diagnosis, idPrefix: "hostEditor")
+                    } else if let details = model.failureDetails {
+                        DisclosureGroup("Details") {
+                            Text(verbatim: details)
+                                .font(.purrdr(.command))
+                                .textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .accessibilityIdentifier("hostEditor.details")
+                        }
+                        .font(.footnote)
                     }
-                    .font(.footnote)
-                }
                 }
             case .restartServerRequired:
                 // Windows 沒有 live handoff:更新只換了執行檔。

@@ -637,7 +637,9 @@ struct AddHostGuideView: View {
             VStack(alignment: .leading, spacing: 10) {
                 ErrorLabel(message.text, area: "AddHostGuideView", error: message.descriptor)
                     .accessibilityIdentifier("guide.result")
-                if let details = model.failureDetails {
+                if let diagnosis = model.failureDiagnosis {
+                    ConnectionDiagnosisView(diagnosis: diagnosis, idPrefix: "guide")
+                } else if let details = model.failureDetails {
                     DisclosureGroup("Details") {
                         Text(verbatim: details)
                             .font(.purrdr(.command))

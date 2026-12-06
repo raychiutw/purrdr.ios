@@ -37,6 +37,15 @@ struct AddHostGuideFailureAndNotificationTests {
 
     static func texts(_ model: AddHostGuideModel) -> String { model.failureReminders.joined(separator: "\n") }
 
+    @Test("連線失敗時帶出分段診斷(#898):斷線算網路那段,原始原因在進階資訊")
+    func failureCarriesDiagnosis() async throws {
+        let model = await Self.failingModel(method: .tailscale)
+        let diagnosis = try #require(model.failureDiagnosis)
+        #expect(diagnosis.failedSegment?.kind == .network)
+        #expect(model.failureDetails == diagnosis.rawReason)
+        #expect(diagnosis.rawReason?.isEmpty == false)
+    }
+
     @Test("Tailscale SSH 失敗:提醒兩邊開著 Tailscale、同一個帳號")
     func tailscaleSSH() async {
         let model = await Self.failingModel(method: .tailscale)

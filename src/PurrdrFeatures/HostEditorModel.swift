@@ -187,6 +187,9 @@ public final class HostEditorModel {
     /// 失敗說明的「詳細資訊」(原始錯誤內容;沒有時 `nil`,#359)。
     public var failureDetails: String? { flow.failureDetails }
 
+    /// 連線失敗的分段診斷(#898);其他失敗沒有。
+    package var failureDiagnosis: ConnectionDiagnosis? { flow.failureDiagnosis }
+
     /// 接上數據用量計量(#353):連線測試與配對的流量記在這台主機底下。
     package func attachTraffic(_ provider: @escaping (UUID) -> TrafficRecording) {
         flow.traffic = provider
