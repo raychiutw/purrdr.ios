@@ -593,17 +593,6 @@
         }
       }
     },
-    "%lld more waiting for you" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "另有 %lld 個 Agent 等你"
-          }
-        }
-      }
-    },
     "%lld of %lld" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1586,6 +1575,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Agent 不一定看得懂影片。"
+          }
+        }
+      }
+    },
+    "Agents waiting for you: %lld more" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另有 %lld 個 Agent 等你"
           }
         }
       }

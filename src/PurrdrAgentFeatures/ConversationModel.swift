@@ -201,6 +201,11 @@ public final class ConversationModel {
         toolOutputs.supported = await transcripts.supportsPagedToolOutput()
     }
 
+    /// 同主機另一個 Pane 在聊天列上的名稱(「另有 Agent 等你」的卡片標示是哪個 Agent,#893);查不到時 `nil`。
+    public func paneLabel(_ otherPaneID: String) -> String? {
+        updates?.snapshot.flatMap { AgentListProjection.paneLabel(paneID: otherPaneID, in: $0) }
+    }
+
     /// 卡片的箭頭能不能開(不建立 model)。
     public func canOpen(_ card: SubagentCard) -> Bool {
         transcriptPath != nil && card.callID != nil

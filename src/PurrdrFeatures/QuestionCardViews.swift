@@ -471,7 +471,7 @@ struct ConversationBottomBar: View {
     var body: some View {
         VStack(spacing: 6) {
             if let requests = model.agentRequests {
-                OtherAgentsWaitingRow(requests: requests, paneID: model.paneID)
+                OtherAgentsWaitingRow(requests: requests, paneID: model.paneID, label: model.paneLabel)
             }
             if let requests = model.agentRequests, requests.blocksMessageSending(paneID: model.paneID),
                 let card = requests.awaitingQuestionCard(forPane: model.paneID)

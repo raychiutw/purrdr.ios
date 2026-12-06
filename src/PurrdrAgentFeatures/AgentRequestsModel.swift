@@ -117,9 +117,9 @@ public final class AgentRequestsModel {
         availability == .unsupported ? nil : board.card(forPane: paneID)
     }
 
-    /// 同主機其他 Pane 還在等你回答的請求(核准與提問,先到的在前);主機服務不支援時沒有(#893)。
+    /// 同主機其他 Pane 還在等你回答的請求(核准與提問,先到的在前);主機服務不支援或唯讀裝置(答不了)時沒有(#893)。
     public func otherAwaitingCards(excludingPane paneID: String) -> [AgentRequestCard] {
-        guard availability != .unsupported else { return [] }
+        guard availability != .unsupported, availability != .readOnly else { return [] }
         return board.cards.filter { $0.isAwaiting && $0.request.paneId != paneID }
     }
 

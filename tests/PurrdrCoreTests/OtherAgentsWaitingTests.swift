@@ -92,12 +92,44 @@ struct OtherAgentsWaitingTests {
         observing.cancel()
     }
 
-    @Test("主機服務不支援手機核准:不顯示")
-    func unsupportedShowsNothing() async {
-        let host = FakeHost(features: ["herdr_theme"])
-        let model = AgentRequestsModel(host: host)
-        await model.observe()
+    @Test("同一個其他 Pane 有兩張卡:只算 1 個 Agent,卡片仍是兩張")
+    func samePaneCountsOnce() async {
+        let (model, _, observing) = await Self.ready(pending: [
+            AgentRequestBoardTests.permission("b1", pane: "w1:p2"),
+            Self.question("b2", pane: "w1:p2"),
+        ])
 
+        #expect(model.otherAwaitingCards(excludingPane: "w1:p1").count == 2)
+        #expect(model.otherAwaitingCount(excludingPane: "w1:p1") == 1)
+        observing.cancel()
+    }
+
+    @Test("唯讀裝置:答不了,所以不顯示列(說明只在頂部橫幅)")
+    func readOnlyShowsNothing() async {
+        let (model, _, observing) = await Self.ready(
+            host: FakeHost(readOnly: true), pending: [AgentRequestBoardTests.permission("b", pane: "w1:p2")])
+
+        #expect(model.availability == .readOnly)
+        #expect(model.otherAwaitingCards(excludingPane: "w1:p1").isEmpty)
         #expect(model.otherAwaitingCount(excludingPane: "w1:p1") == 0)
+        observing.cancel()
+    }
+
+    // 「主機服務不支援」不另測:不支援時 observe 不會訂閱、看板永遠是空的,
+    // 拿掉 guard 測試也不會變紅(恆真);唯讀才是 guard 真正擋得到的情況(上一條)。
+
+    private static func snapshot(tabLabel: String?) -> HostSnapshot {
+        HostSnapshot(
+            version: "0.9.5", workspaces: [Workspace(id: "w2", number: 2, label: "weather-app")],
+            agents: [Agent(paneID: "w2:p1", workspaceID: "w2", kind: "claude", status: .blocked, tabID: "w2:t1")],
+            tabs: [Tab(id: "w2:t1", workspaceID: "w2", number: 1, label: tabLabel)],
+            panes: [Pane(id: "w2:p1", workspaceID: "w2", tabID: "w2:t1")])
+    }
+
+    @Test("卡片標示:workspace · Tab 名稱(沿用聊天列規則),沒名稱是「Tab N」,查不到是 nil")
+    func paneLabelFollowsChatRowRule() {
+        #expect(AgentListProjection.paneLabel(paneID: "w2:p1", in: Self.snapshot(tabLabel: "修天氣")) == "weather-app · 修天氣")
+        #expect(AgentListProjection.paneLabel(paneID: "w2:p1", in: Self.snapshot(tabLabel: "1")) == "weather-app · Tab 1")
+        #expect(AgentListProjection.paneLabel(paneID: "w9:p9", in: Self.snapshot(tabLabel: "修天氣")) == nil)
     }
 }
