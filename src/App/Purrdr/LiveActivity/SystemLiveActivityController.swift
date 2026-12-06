@@ -10,6 +10,11 @@ import WidgetKit
 @MainActor
 final class SystemLiveActivityController: LiveActivityControlling {
     var onToken: (@MainActor (String?) -> Void)?
+    var onActivityEnded: (@MainActor () -> Void)?
+    var areActivitiesEnabled: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
+    var hasLiveActivity: Bool { liveActivity() != nil }
+    private var stateTask: Task<Void, Never>?
+    private var watchedID: String?
     private var current: Activity<PurrdrActivityAttributes>?
     private var tokenTask: Task<Void, Never>?
     private let diagnostics: DiagnosticEvents?
@@ -50,6 +55,9 @@ final class SystemLiveActivityController: LiveActivityControlling {
         // 之後有活動就接上、沒有就重新開一張,新活動的權杖由 adopt 再交出。
         if let held = current, !Self.isLive(held) {
             current = nil
+            stateTask?.cancel()
+            stateTask = nil
+            watchedID = nil
             tokenTask?.cancel()
             tokenTask = nil
             onToken?(nil)
@@ -92,6 +100,9 @@ final class SystemLiveActivityController: LiveActivityControlling {
     }
 
     func end() async {
+        stateTask?.cancel()
+        stateTask = nil
+        watchedID = nil
         tokenTask?.cancel()
         tokenTask = nil
         current = nil
@@ -101,9 +112,35 @@ final class SystemLiveActivityController: LiveActivityControlling {
         onToken?(nil)
     }
 
+    /// 這張活動被滑掉或結束時通知(只通知,不重開;設定列據此顯示「已關閉」)。同一張只訂閱一次。
+    private func watchState(of activity: Activity<PurrdrActivityAttributes>) {
+        guard watchedID != activity.id else { return }
+        stateTask?.cancel()
+        watchedID = activity.id
+        stateTask = Task { [weak self] in
+            for await state in activity.activityStateUpdates {
+                guard !Task.isCancelled else { return }
+                let phase: LiveActivityPhase =
+                    switch state {
+                    case .active: .active
+                    case .stale: .stale
+                    case .ended: .ended
+                    case .dismissed: .dismissed
+                    case .pending: .unknown
+                    @unknown default: .unknown
+                    }
+                if !LiveActivityLiveness.isLive(phase) {
+                    self?.onActivityEnded?()
+                    return
+                }
+            }
+        }
+    }
+
     /// 接上這張活動(冷啟動時系統留著上一次的),開始收它的權杖。
     private func adopt(_ activity: Activity<PurrdrActivityAttributes>) {
         current = activity
+        watchState(of: activity)
         guard tokenTask == nil else { return }
         tokenTask = Task { [weak self] in
             for await data in activity.pushTokenUpdates {
@@ -130,6 +167,11 @@ final class NoLiveActivityController: LiveActivityControlling {
     var onToken: (@MainActor (String?) -> Void)?
     func apply(_ content: LiveActivityContentState, staleDate: Date?) async -> LiveActivityApplyResult { .notRunning }
     func end() async {}
+    /// UI 測試 `-uiTestingLiveActivityOff` 模擬使用者在系統設定關掉即時動態。
+    let areActivitiesEnabled: Bool
+    var hasLiveActivity: Bool { false }
+    init(areActivitiesEnabled: Bool = true) { self.areActivitiesEnabled = areActivitiesEnabled }
+    var onActivityEnded: (@MainActor () -> Void)?
 }
 
 @MainActor

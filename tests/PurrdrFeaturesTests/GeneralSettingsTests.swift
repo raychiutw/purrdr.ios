@@ -5,24 +5,25 @@ import Testing
 /// 設定根頁的一般設定分類(#853、ADR-0025):通知、外觀、聊天與輸入、App 鎖、Demo 模式各一頁短頁,支援與關於在最下面。
 @Suite("一般設定分類", .timeLimit(.minutes(1)))
 struct GeneralSettingsTests {
-    @Test("分類順序固定:通知、外觀、聊天與輸入、App 鎖、Demo 模式")
+    @Test("分類順序固定:通知、即時動態、外觀、聊天與輸入、App 鎖、Demo 模式")
     func categoryOrder() {
         #expect(
             GeneralSettingsCategory.categories(hasAppLock: true, hasDemo: true)
-                == [.notifications, .appearance, .chatAndInput, .appLock, .demoMode])
+                == [.notifications, .liveActivity, .appearance, .chatAndInput, .appLock, .demoMode])
     }
 
     @Test("沒有 App 鎖或 Demo 入口的版本不列那一類")
     func optionalCategoriesHidden() {
-        #expect(GeneralSettingsCategory.categories(hasAppLock: false, hasDemo: true) == [.notifications, .appearance, .chatAndInput, .demoMode])
-        #expect(GeneralSettingsCategory.categories(hasAppLock: true, hasDemo: false) == [.notifications, .appearance, .chatAndInput, .appLock])
-        #expect(GeneralSettingsCategory.categories(hasAppLock: false, hasDemo: false) == [.notifications, .appearance, .chatAndInput])
+        #expect(GeneralSettingsCategory.categories(hasAppLock: false, hasDemo: true) == [.notifications, .liveActivity, .appearance, .chatAndInput, .demoMode])
+        #expect(GeneralSettingsCategory.categories(hasAppLock: true, hasDemo: false) == [.notifications, .liveActivity, .appearance, .chatAndInput, .appLock])
+        #expect(GeneralSettingsCategory.categories(hasAppLock: false, hasDemo: false) == [.notifications, .liveActivity, .appearance, .chatAndInput])
     }
 
     @Test("每一類推入對應的路由,標題等於那一列的文字")
     func routes() {
         let expected: [(GeneralSettingsCategory, SettingsRoute, String)] = [
             (.notifications, .generalNotifications, "Notifications"),
+            (.liveActivity, .liveActivity, "Live Activity"),
             (.appearance, .generalAppearance, "Appearance"),
             (.chatAndInput, .chatAndInput, "Chat and Input"),
             (.appLock, .appLock, "App Lock"),
@@ -71,7 +72,7 @@ struct GeneralSettingsSplitUsageTests {
     func destinationsRegistered() throws {
         let tab = try SourceScan.file("SettingsTab.swift")
         for route in [
-            "case .generalNotifications:", "case .generalAppearance:", "case .chatAndInput:", "case .appLock:", "case .demoMode:",
+            "case .generalNotifications:", "case .liveActivity:", "case .generalAppearance:", "case .chatAndInput:", "case .appLock:", "case .demoMode:",
             "case .support:", "case .about:",
         ] {
             #expect(tab.contains(route), "設定的導覽目的地少了 \(route)")

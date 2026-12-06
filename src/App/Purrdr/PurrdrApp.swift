@@ -54,7 +54,7 @@ struct PurrdrApp: App {
             Group {
                 if hosts.isLoaded {                    TopNavigationView(
                         hosts: hosts, member: root.member, settings: root.settings, plus: root.plus, hostSync: root.hostSync, notifications: PushAppDelegate.router,
-                        welcome: root.welcome, appLock: root.appLock, crashNotice: root.crashNotice,
+                        welcome: root.welcome, appLock: root.appLock, liveActivity: root.liveActivity.activityModel, crashNotice: root.crashNotice,
                         allowsTestingLinks: root.viewFlags.allowsTestingLinks)
                 } else {
                     ProgressView()

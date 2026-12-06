@@ -39,6 +39,7 @@ struct SettingsRouteTests {
             "appearance": .appearance(id),
             "advanced": .advanced(id),
             "generalNotifications": .generalNotifications,
+            "liveActivity": .liveActivity,
             "generalAppearance": .generalAppearance,
             "chatAndInput": .chatAndInput,
             "appLock": .appLock,
@@ -108,6 +109,7 @@ struct SettingsRouteTests {
             (.appearance(Self.hostID), "Appearance"),
             (.advanced(Self.hostID), "Advanced"),
             (.generalNotifications, "Notifications"),
+            (.liveActivity, "Live Activity"),
             (.generalAppearance, "Appearance"),
             (.chatAndInput, "Chat and Input"),
             (.appLock, "App Lock"),
@@ -159,7 +161,7 @@ struct SettingsRouteTests {
 
     @Test("一般設定各頁直接在設定根頁底下,不帶主機(#853)")
     func generalRoutesAreRootChildren() {
-        for route in [SettingsRoute.generalNotifications, .generalAppearance, .chatAndInput, .appLock, .demoMode, .support, .about] {
+        for route in [SettingsRoute.generalNotifications, .liveActivity, .generalAppearance, .chatAndInput, .appLock, .demoMode, .support, .about] {
             #expect(route.parent == nil)
             #expect(route.hostID == nil)
             #expect(route.hostSelection == nil)

@@ -286,6 +286,10 @@ struct SettingsTab: View {
                 }
             case .generalNotifications:
                 GeneralNotificationsPage(hosts: hosts, member: member, flow: flow)
+            case .liveActivity:
+                if let model = settings.liveActivity {
+                    LiveActivitySettingsPage(model: model, settings: settings.model)
+                }
             case .generalAppearance:
                 AppearanceSettingsPage(model: settings.model)
             case .chatAndInput:
@@ -484,6 +488,7 @@ private struct GeneralCategoryLabel: View {
     var body: some View {
         switch category {
         case .notifications: Label("Notifications", systemImage: category.systemImage)
+        case .liveActivity: Label("Live Activity", systemImage: category.systemImage)
         case .appearance: Label("Appearance", systemImage: category.systemImage)
         case .chatAndInput: Label("Chat and Input", systemImage: category.systemImage)
         case .appLock: Label("App Lock", systemImage: category.systemImage)
