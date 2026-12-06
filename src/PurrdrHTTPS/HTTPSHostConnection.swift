@@ -544,9 +544,9 @@ struct HostServiceTerminalTransport: PaneTerminalTransport {
     let session: HostServiceSession
     let streamID: String
     /// 開串流時的 target:重播要帶同一個(pane id 與 terminal id 在主機是各自的 model)。
-    var target = ""
+    let target: String
     /// `welcome.features` 有 `terminal_replay`(#902)。
-    var supportsReplay = false
+    let supportsReplay: Bool
 
     /// 重播:分塊 index 要從 0 連續、數量與結束標記一致,否則視為不完整丟錯誤(不拿一半的內容去畫)。
     func replay() async throws -> TerminalReplay? {
@@ -563,7 +563,7 @@ struct HostServiceTerminalTransport: PaneTerminalTransport {
                 chunks += 1
             case .paneTerminalReplayEnd(let end):
                 guard end.chunks == chunks else { throw HostServiceError.unexpectedResponse }
-                return TerminalReplay(columns: end.width, rows: end.height, bytes: bytes, historyLines: end.historyLines, altScreen: end.altScreen)
+                return TerminalReplay(columns: end.width, rows: end.height, bytes: bytes)
             case .errorMessage(let error):
                 throw HTTPSHostConnection.error(for: error)
             default:

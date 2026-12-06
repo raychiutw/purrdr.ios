@@ -680,13 +680,22 @@ struct TerminalScreen: UIViewRepresentable {
             }
         }
         screen.textInput.onSendPageKeyToHerdr = { [model, weak view] direction in
-            model.scrollPage(direction, rows: view?.getTerminal().rows ?? 1)
+            // 本機捲動時 Page 鍵捲本機緩衝一頁;alternate screen 與舊主機才交給 herdr 的 page_key。
+            if model.scrollsPagesLocally, let view {
+                let rows = view.getTerminal().rows
+                if direction == .up { view.scrollUp(lines: rows) } else { view.scrollDown(lines: rows) }
+            } else {
+                model.scrollPage(direction, rows: view?.getTerminal().rows ?? 1)
+            }
         }
         context.coordinator.install(on: view)
         handle.screen = screen
         // 畫面更新(含游標移動)後由 `rangeChanged` 通知，把輸入元件移到游標格子。
         view.notifyUpdateChanges = true
         let reporter = model as? any ProgramScrollReporting
+        (model as? any LocalScrollReporting)?.attachReplayRenderer { [weak view] replay in
+            view?.getTerminal().feedReplay(replay)
+        }
         (model as? any LocalScrollReporting)?.attachLocalScroller { [weak view] in
             guard let view else { return }
             let bottom = max(0, view.contentSize.height - view.bounds.height)
@@ -769,7 +778,7 @@ struct TerminalScreen: UIViewRepresentable {
             pinch.delegate = self
             view.addGestureRecognizer(pinch)
             // 登入 Shell 一直在本機捲,不裝遠端捲動的手勢;Pane 終端機裝上,是否生效看 `usesRemoteScroll`(gestureRecognizerShouldBegin)。
-            guard model is any LatestJumping else { return }
+            guard model.hasRemoteScrollGesture else { return }
             let pan = UIPanGestureRecognizer(target: self, action: #selector(pan(_:)))
             pan.maximumNumberOfTouches = 1
             pan.delegate = self

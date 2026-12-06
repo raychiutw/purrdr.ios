@@ -597,6 +597,8 @@ public actor FakeHostConnection: HostConnection {
     public enum PaneTerminalReplayStub: Sendable {
         case content(TerminalReplay)
         case failure
+        /// 主機宣告認得重播卻一直不回結束標記。
+        case hang
     }
 
     func recordReplayRequest() { paneTerminalReplayRequests += 1 }
@@ -738,6 +740,9 @@ private struct FakePaneTerminalTransport: PaneTerminalTransport {
         switch replayStub {
         case .content(let replay): return replay
         case .failure: throw FakeHostConnectionError.unsupported
+        case .hang:
+            try await Task.sleep(for: .seconds(3600))
+            return nil
         }
     }
 }

@@ -175,14 +175,13 @@ struct HTTPSPaneTerminalTests {
     func replayAssemblesChunks() async throws {
         let service = try await Self.replayService {
             $0.terminalReplayChunks = [Data("hello\r\n".utf8), Data("world".utf8)]
-            $0.terminalReplayHistoryLines = 7
         }
         defer { Task { await service.stop() } }
         let connection = try await Self.client(service).control(target: "w1:p1", columns: 40, rows: 12)
 
         #expect(connection.supportsReplay)
         let replay = try #require(try await connection.replay())
-        #expect(replay == TerminalReplay(columns: 40, rows: 12, bytes: Data("hello\r\nworld".utf8), historyLines: 7, altScreen: false))
+        #expect(replay == TerminalReplay(columns: 40, rows: 12, bytes: Data("hello\r\nworld".utf8)))
         let request = try #require(service.messages(ofType: "pane.terminal.replay").first)
         #expect(request["target"] as? String == "w1:p1")
         await connection.release()
@@ -216,5 +215,17 @@ struct HTTPSPaneTerminalTests {
         let second = try await Self.client(short).control(target: "w1:p1", columns: 40, rows: 12)
         await #expect(throws: (any Error).self) { _ = try await second.replay() }
         await second.release()
+    }
+
+    @Test("分塊 index 缺號、重複、亂序:都視為不完整丟錯誤", arguments: [[0, 2], [0, 0], [1, 0]])
+    func replayRejectsBrokenIndexes(indexes: [Int]) async throws {
+        let service = try await Self.replayService {
+            $0.terminalReplayChunks = [Data("a".utf8), Data("b".utf8)]
+            $0.terminalReplayIndexes = indexes
+        }
+        defer { Task { await service.stop() } }
+        let connection = try await Self.client(service).control(target: "w1:p1", columns: 40, rows: 12)
+        await #expect(throws: (any Error).self) { _ = try await connection.replay() }
+        await connection.release()
     }
 }

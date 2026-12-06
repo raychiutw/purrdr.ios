@@ -1,7 +1,10 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
+@testable import PurrdrFeatures
 import PurrdrTestSupport
+import Synchronization
+import SwiftTerm
 import Testing
 
 /// Pane 終端機本機捲動與重連重播(#902):主機認得 `terminal_replay` 時,連線(與重連)先把主機保存的歷史與畫面餵進本機 scrollback,
@@ -12,7 +15,11 @@ struct PaneTerminalLocalScrollTests {
     typealias Base = PaneTerminalModelTests
 
     static let history = (1...30).map { "h\($0)\r\n" }.joined()
-    static let replay = TerminalReplay(columns: 40, rows: 12, bytes: Data((history + "screen-row").utf8), historyLines: 30, altScreen: false)
+    static let replay = TerminalReplay(columns: 40, rows: 12, bytes: Data((history + "screen-row").utf8))
+
+    final class EventBox: Sendable {
+        let events = Mutex<[DiagnosticEvent]>([])
+    }
 
     /// 以 `FakeHostConnection` 接上 model,記下每次交給畫面的輸出。
     @MainActor
@@ -20,10 +27,16 @@ struct PaneTerminalLocalScrollTests {
         let connection = FakeHostConnection()
         let model: PaneTerminalModel
         var rendered: [Data] = []
+        var replays: [TerminalReplay] = []
+        let recorded = EventBox()
+        let sleeper: RecordingSleeper
 
-        init() {
+        /// `fires`:哪些等待立刻結束(預設只有去抖的 `.zero`;期限的等待一直等到取消)。
+        init(fires: @escaping @Sendable (Duration) -> Bool = { $0 == .zero }) {
+            sleeper = RecordingSleeper(fires: fires)
+            let events = DiagnosticEvents(sink: nil, isEnabled: { false }, console: { [recorded] event in recorded.events.withLock { $0.append(event) } })
             model = PaneTerminalModel(client: PaneTerminalClient(connection: connection), paneID: "w1:p1", title: "t",
-                                      resizeDebounce: .zero, sleep: { _ in })
+                                      resizeDebounce: .zero, sleep: sleeper.sleep, diagnosticEvents: events)
             model.attach { [self] in rendered.append($0) }
         }
 
@@ -170,5 +183,94 @@ struct PaneTerminalLocalScrollTests {
         #expect(rows(900) == 0, "彈性過捲不是負數")
         #expect(LocalScrollOffset.rowsAwayFromBottom(contentHeight: 100, viewportHeight: 200, offsetY: 0, cellHeight: 20) == 0, "內容不滿一屏")
         #expect(LocalScrollOffset.rowsAwayFromBottom(contentHeight: 1_000, viewportHeight: 200, offsetY: 0, cellHeight: 0) == 0, "沒有列高不除以零")
+    }
+
+    @Test("有畫面的重播接口時,重播整份交給它(畫面以重播的格數餵),不拆成 bytes")
+    func replayGoesToReplayRenderer() async {
+        let rig = Rig()
+        rig.model.attachReplayRenderer { rig.replays.append($0) }
+        await rig.connect(replay: .content(Self.replay))
+        await Base.eventually { rig.rendered.contains { String(decoding: $0, as: UTF8.self).contains("hello-world") } }
+
+        #expect(rig.replays == [Self.replay])
+        #expect(!rig.rendered.contains { $0.starts(with: PaneTerminalModel.replayReset) })
+        #expect(!rig.model.usesRemoteScroll)
+    }
+
+    @Test("重播超過期限沒回來:放出暫存的 frame、退回逐列捲動,並記一筆診斷")
+    func replayDeadlineReleasesHeldFrames() async {
+        let rig = Rig(fires: { $0 == .zero || $0 == PaneTerminalModel.replayDeadline })
+        await rig.connect(replay: .hang)
+        await Base.eventually { rig.rendered.contains { String(decoding: $0, as: UTF8.self).contains("hello-world") } }
+
+        #expect(rig.rendered.contains { String(decoding: $0, as: UTF8.self).contains("hello-world") })
+        #expect(rig.model.usesRemoteScroll)
+        await Base.eventually { rig.recorded.events.withLock { !$0.isEmpty } }
+        #expect(rig.recorded.events.withLock { $0 } == [.terminalReplay(code: "replay_timeout")])
+    }
+
+    @Test("重播在期限內回來:不記診斷、期限的計時被取消")
+    func replayWithinDeadlineRecordsNothing() async {
+        let rig = Rig()
+        await rig.connect(replay: .content(Self.replay))
+        await Base.eventually { rig.rendered.contains { String(decoding: $0, as: UTF8.self).contains("hello-world") } }
+        #expect(rig.recorded.events.withLock { $0.isEmpty })
+    }
+
+    @Test("本機捲動時實體鍵盤 Page Up/Down 捲本機緩衝一頁(不送 page_key);alternate screen 與舊主機才交給 herdr")
+    func pageKeysScrollLocallyInLocalMode() async {
+        let rig = Rig()
+        await rig.connect(replay: .content(Self.replay))
+        await Base.eventually { rig.rendered.count >= 2 }
+        #expect(rig.model.scrollsPagesLocally)
+        rig.model.setProgramHandlesScroll(true)
+        #expect(!rig.model.scrollsPagesLocally)
+        rig.model.setProgramHandlesScroll(false)
+
+        let legacy = Rig()
+        await legacy.connect(replay: nil)
+        await Base.eventually { legacy.model.status == .connected }
+        #expect(!legacy.model.scrollsPagesLocally)
+        legacy.model.scrollPage(.up, rows: 12)
+        await Base.eventually { await !legacy.connection.paneTerminalInputs.isEmpty }
+        #expect(await legacy.connection.paneTerminalInputs == [.scroll(.up, lines: 12, column: 0, row: 0, source: .pageKey)])
+    }
+
+    /// 回報主機游標位置查詢的 headless 模擬器:`ESC[6n` 的回應就是餵 bytes 當下的欄數。
+    final class ReportingScreen: TerminalDelegate {
+        var responses = ""
+        lazy var terminal: Terminal = {
+            var options = TerminalOptions.default
+            options.cols = 40
+            options.rows = 12
+            return Terminal(delegate: self, options: options)
+        }()
+
+        func send(source: Terminal, data: ArraySlice<UInt8>) { responses += String(decoding: data, as: UTF8.self) }
+    }
+
+    @Test("重播照協定的格數餵:先把模擬器調成重播的 width×height,餵完再還原成手機格數")
+    func replayIsFedAtTheHostGrid() {
+        let screen = ReportingScreen()
+        // 游標移到最右(999 欄)再問位置:回應的欄數就是餵的當下模擬器有幾欄。
+        let probe = "row1\r\nrow2\u{1B}[999C\u{1B}[6n"
+        let replay = TerminalReplay(columns: 80, rows: 12, bytes: Data(probe.utf8))
+
+        screen.terminal.feedReplay(replay)
+
+        #expect(screen.responses.hasSuffix(";80R"), "餵的當下是主機的 80 欄,不是手機的 40 欄:\(screen.responses)")
+        #expect(screen.terminal.cols == 40 && screen.terminal.rows == 12, "餵完還原成手機格數")
+    }
+
+    @Test("重播先重設模擬器:重連時舊的內容與 scrollback 不疊在新歷史上")
+    func replayResetsBeforeFeeding() {
+        let screen = ReportingScreen()
+        screen.terminal.feed(text: (1...30).map { "old\($0)\r\n" }.joined())
+
+        screen.terminal.feedReplay(TerminalReplay(columns: 40, rows: 12, bytes: Data("fresh".utf8)))
+
+        let all = String(decoding: screen.terminal.getBufferAsData(), as: UTF8.self)
+        #expect(!all.contains("old1"))
+        #expect(all.contains("fresh"))
     }
 }

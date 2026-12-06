@@ -39,6 +39,10 @@ public protocol ProgramScrollReporting: AnyObject {
 public protocol LocalScrollReporting: AnyObject {
     func setLocalScrollOffset(rows: Int)
     func attachLocalScroller(_ scroller: @escaping () -> Void)
+    /// 畫面登記重播的畫法(以重播的格數餵);沒登記時重播以 bytes 交給一般的輸出回呼。
+    func attachReplayRenderer(_ renderer: @escaping (TerminalReplay) -> Void)
+    /// 實體鍵盤 Page Up/Down 要捲本機緩衝(本機捲動中);否則交給 herdr。
+    var scrollsPagesLocally: Bool { get }
 }
 
 /// 本機 scrollback 離最底幾列(#902):捲動視圖的內容高度、可視高度、目前位移與每列高度換算。
@@ -50,11 +54,12 @@ public enum LocalScrollOffset {
     }
 }
 
-/// Pane 終端機的捲動位置(#922,從 `TerminalChromeState` 拆出):沒有本機 scrollback,「離開最新」以送出的捲動列數累計。
-/// 導覽列顯示(`TerminalChromeState`)與「回到最新」按鈕共用它。
+/// Pane 終端機的捲動位置(#922,從 `TerminalChromeState` 拆出):「離開最新」是離最底的列數——
+/// 主機不認得重播時沒有本機 scrollback,以送出的捲動列數累計(`scrolled`);認得時由畫面回報本機 scrollback 的位置(`setLocalOffset`,#902)。
+/// 也是「alternate screen 的程式自己處理捲動」(`programHandlesScroll`)的唯一來源。導覽列顯示(`TerminalChromeState`)與「回到最新」按鈕共用它。
 public struct TerminalScrollPosition: Equatable, Sendable {
     public private(set) var offsetRows = 0
-    private var programHandlesScroll = false
+    public private(set) var programHandlesScroll = false
 
     public init() {}
 
@@ -97,6 +102,8 @@ public struct TerminalChromeState: Equatable, Sendable {
 
     /// 離開最新(#922):點一下恢復導覽列不影響它。
     public var isAwayFromLatest: Bool { position.isAwayFromLatest }
+    /// 程式(alternate screen)自己處理捲動:滾輪要送給程式。
+    public var programHandlesScroll: Bool { position.programHandlesScroll }
     /// 離開最新的列數。
     public var rowsAwayFromLatest: Int { position.offsetRows }
 

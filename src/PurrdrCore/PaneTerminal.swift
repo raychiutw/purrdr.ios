@@ -30,7 +30,6 @@ package protocol PaneTerminalTransport: Sendable {
 }
 
 extension PaneTerminalTransport {
-    package var supportsReplay: Bool { false }
     package func replay() async throws -> TerminalReplay? { nil }
 }
 
@@ -40,17 +39,11 @@ public struct TerminalReplay: Sendable, Equatable {
     public var rows: Int
     /// 全部分塊依序串起來的 ANSI bytes(分塊可能切在跳脫序列中間,不能單獨解析)。
     public var bytes: Data
-    /// 捲出畫面的歷史行數。
-    public var historyLines: Int
-    /// 重播當下是 alternate screen(只含它的畫面,沒有歷史)。
-    public var altScreen: Bool
 
-    public init(columns: Int, rows: Int, bytes: Data, historyLines: Int, altScreen: Bool) {
+    public init(columns: Int, rows: Int, bytes: Data) {
         self.columns = columns
         self.rows = rows
         self.bytes = bytes
-        self.historyLines = historyLines
-        self.altScreen = altScreen
     }
 }
 
