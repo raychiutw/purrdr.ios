@@ -99,7 +99,7 @@ struct PermissionApprovalCard: View {
                 if card.isAwaiting {
                     actions(permission)
                 } else if let resolution = card.resolution {
-                    AgentRequestNote(text: Self.text(for: resolution), identifier: "approval.resolution")
+                    AgentRequestNote(text: ApprovalResolutionText.text(for: resolution), identifier: "approval.resolution")
                 }
             }
         }
@@ -151,6 +151,13 @@ struct PermissionApprovalCard: View {
                 } else if model.showsDenyReasonUpdateHint {
                     AgentRequestNote(
                         text: String(localized: "Update the host service to explain why you’re denying."), identifier: "approval.denyReason.updateHint")
+                    if let link = model.denyReasonUpdateLink {
+                        // 接到這台主機的詳細頁(主機服務區塊,有新版時有更新說明)。
+                        Link(String(localized: "How to Update the Host Service"), destination: link)
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .accessibilityIdentifier("approval.denyReason.updateLink")
+                    }
                 }
                 if let failureNotice {
                     AgentRequestNote(text: failureNotice, identifier: "approval.failure")
@@ -224,8 +231,12 @@ struct PermissionApprovalCard: View {
         }
     }
 
-    /// 結束後的說明。逾時、不再等與無法確認時請使用者看畫面或終端機(不自動重送)。
-    static func text(for resolution: AgentRequestResolution) -> String {
+}
+
+/// 核准卡結束後的說明文字(`approval.resolution` 的內容;獨立出來讓測試守住每種結果的字)。
+/// 逾時、不再等與無法確認時請使用者看畫面或終端機(不自動重送)。
+package enum ApprovalResolutionText {
+    package static func text(for resolution: AgentRequestResolution) -> String {
         switch resolution {
         case .answered: String(localized: "Answered.")
         case .answeredOnTerminal: String(localized: "Already answered on the host.")

@@ -452,6 +452,10 @@ struct ConversationScreen: View {
             .toolbar {
                 // 右上角一顆玻璃膠囊 [用量環｜終端機｜⋯](#513、#844,同一個 ToolbarItemGroup 由系統合成):「⋯」是 Git 變更、顯示版面(#381)。
                 ToolbarItemGroup(placement: .primaryAction) {
+                    // 進入聊天準備超過約 0.4 秒才出現(#940);用量環自己的載入轉圈不受影響。
+                    if model.showsOpenProgress {
+                        ProgressView().accessibilityIdentifier("conversation.openProgress")
+                    }
                     usageRing
                     terminalButton
                     moreMenu

@@ -63,4 +63,34 @@ import Testing
         #expect(pin.restorable(rowID: "m2", at: 0.1) == nil)
         #expect(pin.restorable(rowID: "m1", at: 1.5) == nil)
     }
+
+    @Test("程式化捲動(跳到最新、搜尋命中、捲到頂)釋放釘住的錨:之後不再還原舊位置,新的量測生效")
+    func programmaticScrollReleasesPin() {
+        var pin = ChatListAnchorPin()
+        let pinned = ChatListScrollAnchor(rowID: "m1", distanceFromVisibleTop: 10)
+        let fresh = ChatListScrollAnchor(rowID: "m9", distanceFromVisibleTop: 30)
+        _ = pin.resolve(candidate: pinned, at: 0, isPresent: { _ in true })
+        #expect(pin.restorable(rowID: "m1", at: 0.1) == pinned)
+
+        pin.releaseForProgrammaticScroll()
+
+        #expect(pin.anchor == nil)
+        #expect(pin.restorable(rowID: "m1", at: 0.2) == nil)
+        // 釘住時間還沒過,但已釋放:不能再沿用舊的錨把畫面拉回原處。
+        #expect(pin.resolve(candidate: fresh, at: 0.3, isPresent: { _ in true }) == fresh)
+    }
+
+    @Test("釘住的列被刪掉(換 session、修剪):改用刪除前量到的畫面位置,錨改指新列,位移連續")
+    func deletedPinnedRowFallsBackToMeasuredAnchor() {
+        var pin = ChatListAnchorPin()
+        let pinned = ChatListScrollAnchor(rowID: "m1", distanceFromVisibleTop: -40)
+        _ = pin.resolve(candidate: pinned, at: 0, isPresent: { _ in true })
+        // candidate 是套用前從畫面量到的(含已補償的位移),所以接手後畫面位置不變。
+        let measured = ChatListScrollAnchor(rowID: "m2", distanceFromVisibleTop: 12)
+        let resolved = pin.resolve(candidate: measured, at: 0.2, isPresent: { $0 != "m1" })
+        #expect(resolved == measured)
+        #expect(pin.anchor == measured)
+        #expect(pin.restorable(rowID: "m1", at: 0.3) == nil)
+        #expect(pin.restorable(rowID: "m2", at: 0.3) == measured)
+    }
 }

@@ -396,6 +396,12 @@ public final class TopNavigationModel {
         return true
     }
 
+    /// 那台主機詳細頁的深層連結(`open(_:)` 認得的 `purrdr://settings/host/<id>`);Demo 主機沒有詳細頁,回 `nil`。
+    package static func settingsURL(for host: HostSelection) -> URL? {
+        guard case .host(let id) = host else { return nil }
+        return URL(string: "\(urlScheme)://settings/host/\(id.uuidString)")
+    }
+
     /// `purrdr://settings/host/<id>` 的主機 id;格式不符是 `nil`。
     private static func settingsHostID(in url: URL) -> UUID? {
         let components = url.pathComponents.filter { $0 != "/" }
