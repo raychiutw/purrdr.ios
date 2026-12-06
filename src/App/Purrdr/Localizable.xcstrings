@@ -12792,7 +12792,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "圖片 %lld"
+            "value" : "送出的圖片 %lld"
           }
         }
       }

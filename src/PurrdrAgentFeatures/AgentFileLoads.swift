@@ -90,8 +90,16 @@ public final class AgentFileLoads {
     }
 
     /// 縮圖用的下載(#937):下載到快取、回檔案 URL,但不寫 `opens`、不取消也不被使用者點開的下載取代;失敗無聲回 `nil`。
-    /// 同一個路徑同時只下載一份:使用者點開時,`open` 先等縮圖那份下載完(之後只查狀態),避免兩份寫同一個快取檔。
+    /// 同一個路徑同時只下載一份(避免兩份寫同一個快取檔):
+    /// - 已有進行中的點開下載:等它的結果,不另開一份;
+    /// - 已有進行中的縮圖下載:共用它;
+    /// - 使用者之後點開:`open` 先等縮圖那份完成(之後只查狀態)。
+    /// 呼叫端被取消(列消失)時,自己開的那份下載一併取消;共用別人那份的不取消它。
     public func fetchForThumbnail(_ path: String, scope: HostFileAccessScope) async -> URL? {
+        if let opening = openTasks[path] {
+            guard case .downloaded(let file, _) = await opening.value else { return nil }
+            return file
+        }
         if let running = thumbnailTasks[path] { return await running.value }
         let downloader = downloader
         let task = Task { () -> URL? in
@@ -99,8 +107,9 @@ public final class AgentFileLoads {
             return file
         }
         thumbnailTasks[path] = task
-        let file = await task.value
-        thumbnailTasks[path] = nil
+        let file = await withTaskCancellationHandler { await task.value } onCancel: { task.cancel() }
+        // 等待期間同一路徑可能已登記新的下載,只清掉自己這份。
+        if thumbnailTasks[path] == task { thumbnailTasks[path] = nil }
         return file
     }
 

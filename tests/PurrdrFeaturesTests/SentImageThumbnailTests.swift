@@ -7,7 +7,7 @@ import Testing
 
 /// 使用者送出的圖片與影片縮圖(#937)。
 @Suite("送出的圖片與影片縮圖")
-struct SentMediaThumbnailTests {
+struct SentImageThumbnailTests {
     private let version = HostFileVersion(checksum: "v1")
 
     @Test("主機服務太舊:不能只留標籤,要說明更新主機服務後才看得到縮圖")
