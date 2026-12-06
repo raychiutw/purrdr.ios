@@ -681,7 +681,7 @@ struct TerminalScreen: UIViewRepresentable {
         }
         screen.textInput.onSendPageKeyToHerdr = { [model, weak view] direction in
             // 本機捲動時 Page 鍵捲本機緩衝一頁;alternate screen 與舊主機才交給 herdr 的 page_key。
-            if model.scrollsPagesLocally, let view {
+            if (model as? any LocalScrollReporting)?.scrollsPagesLocally == true, let view {
                 let rows = view.getTerminal().rows
                 if direction == .up { view.scrollUp(lines: rows) } else { view.scrollDown(lines: rows) }
             } else {
