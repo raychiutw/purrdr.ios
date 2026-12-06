@@ -93,7 +93,7 @@ final class HostMenuUITests: XCTestCase {
             let daily = app.switches["hosts.push.\(host).kind.daily_limit_reached"]
             XCTAssertTrue(app.scrollIntoView(daily, search: .down, limit: 6, timeout: 5), "沒有種類開關")
             let queue = app.switches["hosts.push.\(host).kind.queue_paused"]
-            XCTAssertFalse(queue.isEnabled, "SSH 主機不該能開只給 HTTPS 的種類")
+            XCTAssertTrue(queue.isEnabled, "SSH 主機也經主機服務,只給 HTTPS 的種類應該可以開(#932)")
         }
 
         step("測試通知:結果在子頁的列上") {

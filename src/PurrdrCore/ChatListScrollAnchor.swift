@@ -66,6 +66,11 @@ public struct ChatListAnchorPin: Sendable, Equatable {
         return anchor
     }
 
+    /// 程式化捲動(跳到最新、搜尋命中、捲到頂):捲動目標由決策者決定,釘住的舊錨不能再把畫面拉回原處。
+    public mutating func releaseForProgrammaticScroll() {
+        anchor = nil
+    }
+
     /// 使用者碰了列表(開始拖曳):之後的位置由手指決定,不再還原。
     public mutating func release() {
         anchor = nil

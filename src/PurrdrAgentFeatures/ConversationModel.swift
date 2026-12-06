@@ -970,6 +970,9 @@ public final class ConversationModel {
         return phase == .loading || phase == .ready
     }
 
+    /// 進入聊天的準備超過約 0.4 秒:工具列顯示小型進度指示(規則在 `OpenPrepare.showsProgress`)。
+    public var showsOpenProgress: Bool { isHoldingForOpen && openPrepare.showsProgress }
+
     /// 沒快取且主機失敗:骨架加錯誤與重試(不渲染空畫面)。
     public var showsOpenFailure: Bool { openPrepare.phase == .failed }
 
