@@ -187,12 +187,13 @@ public actor MemberSession {
     /// 需要有效訂閱(否則 403 `subscription_required`)。
     public func registerPushPairing(
         keyHash: String, deviceToken: String, environment: PushEnvironment, device: PushDeviceIdentity,
-        kinds: Set<PushKind>? = nil, profile: PushHostProfile? = nil
+        kinds: Set<PushKind>? = nil, profile: PushHostProfile? = nil, includePreview: Bool? = nil
     ) async throws {
         let body = try JSONEncoder().encode(Wire.PushPairingRegistration(
             keyHash: keyHash, platform: "apns", deviceToken: deviceToken, environment: environment.rawValue,
             deviceId: device.id.backendValue, deviceName: device.name, model: device.model.rawValue,
-            kinds: kinds.map(PushKind.wireValues), name: profile?.name, icon: profile?.icon.map(Wire.PushIcon.init)))
+            kinds: kinds.map(PushKind.wireValues), name: profile?.name, icon: profile?.icon.map(Wire.PushIcon.init),
+            includePreview: includePreview))
         _ = try await authorized(BackendRequest(method: "POST", path: "/v1/members/me/push-pairings", body: body))
     }
 
@@ -215,6 +216,18 @@ public actor MemberSession {
     @discardableResult
     public func updatePushPairing(keyHash: String, kinds: Set<PushKind>) async throws -> PushPairingRecord {
         let body = try JSONEncoder().encode(Wire.PushPairingUpdate(kinds: PushKind.wireValues(kinds)))
+        let response = try await authorized(BackendRequest(method: "PATCH", path: "/v1/members/me/push-pairings/\(keyHash)", body: body))
+        guard let pairing = try Wire.decode(Wire.PushPairingEnvelope.self, from: response).pairing.value?.domain() else {
+            throw BackendError.invalidResponse
+        }
+        return pairing
+    }
+
+    /// 改一組配對的「通知帶內容」旗標(`PATCH`,#961;purrdr.server#70):只帶 `includePreview`,其餘欄位不動。
+    /// 回來的值就是後台記的。不是自己的配對回 404 `pairing_not_found`。
+    @discardableResult
+    public func updatePushPairing(keyHash: String, includePreview: Bool) async throws -> PushPairingRecord {
+        let body = try JSONEncoder().encode(Wire.PushPairingPreviewUpdate(includePreview: includePreview))
         let response = try await authorized(BackendRequest(method: "PATCH", path: "/v1/members/me/push-pairings/\(keyHash)", body: body))
         guard let pairing = try Wire.decode(Wire.PushPairingEnvelope.self, from: response).pairing.value?.domain() else {
             throw BackendError.invalidResponse
@@ -667,6 +680,12 @@ private enum Wire {
         var kinds: [String]?
         var name: String?
         var icon: PushIcon?
+        /// `nil` 時不送(新配對預設關,再註冊保留原值)。
+        var includePreview: Bool?
+    }
+
+    struct PushPairingPreviewUpdate: Encodable {
+        var includePreview: Bool
     }
 
     struct PushIcon: Codable {
@@ -749,10 +768,15 @@ private enum Wire {
         var name: String?
         var icon: PushIcon?
         var kinds: [String]?
+        var includePreview: Bool?
 
         /// 沒有 `kinds` 的項目讀不懂(不能當成「什麼都不收」),略過。
         func domain() -> PushPairingRecord? {
-            kinds.map { PushPairingRecord(keyHash: keyHash, name: name, icon: icon?.domain, kinds: Set($0.map { PushKind($0) })) }
+            kinds.map {
+                PushPairingRecord(
+                    keyHash: keyHash, name: name, icon: icon?.domain, kinds: Set($0.map { PushKind($0) }),
+                    includePreview: includePreview ?? false)
+            }
         }
     }
 

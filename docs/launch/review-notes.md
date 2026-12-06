@@ -31,6 +31,7 @@ Not possible in Demo Mode: creating a new workspace (the app says so), and notif
 
 NOTIFICATIONS AND ACCOUNT (OPTIONAL, FREE)
 Chat, the terminal, and Demo Mode never need an account. Push notifications, the Live Activity and the widget updates sent while the app is closed need a free member account: Settings tab > account card > Sign in with Apple (Google is also offered). Notifications are turned on per host (Settings tab > a real host > Host Notifications), so they cannot be tried in Demo Mode. This version has no in-app purchases or subscriptions.
+Optional message preview: in Settings tab > a real host > Host Notifications, "Show Message Preview" (off by default, asks for confirmation) makes the Finished and Needs You notifications show the start of the agent's last reply. That text goes through the Purrdr server and Apple's push service and is not stored. It needs a real host, so it cannot be tried in Demo Mode.
 Account deletion: Settings tab > account card > "Delete Member" at the bottom.
 
 PRIVACY

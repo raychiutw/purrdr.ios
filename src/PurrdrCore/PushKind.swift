@@ -175,11 +175,14 @@ public struct PushPairingRecord: Sendable, Equatable {
     public var name: String?
     public var icon: PushHostIcon?
     public var kinds: Set<PushKind>
+    /// 「通知帶內容」(#961):後台記的旗標,舊後台沒有這個欄位當作關。
+    public var includePreview: Bool
 
-    public init(keyHash: String, name: String? = nil, icon: PushHostIcon? = nil, kinds: Set<PushKind>) {
+    public init(keyHash: String, name: String? = nil, icon: PushHostIcon? = nil, kinds: Set<PushKind>, includePreview: Bool = false) {
         self.keyHash = keyHash
         self.name = name
         self.icon = icon
         self.kinds = kinds
+        self.includePreview = includePreview
     }
 }

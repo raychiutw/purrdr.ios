@@ -10,6 +10,10 @@ public final class AgentRequestsModel {
     /// 回答的結果。
     public enum AnswerOutcome: Equatable, Sendable {
         case sent
+        /// 已拒絕,但理由沒有送到 Agent(主機回 `message_delivered: false`,Codex 才會有)。
+        case sentReasonNotDelivered
+        /// 理由像是含有密碼或金鑰,擋下、什麼都沒送;請使用者改寫或直接拒絕。
+        case secretDetected([SecretFinding])
         /// 沒有送出:這支裝置現在不能答(唯讀、離線、主機服務不支援),也不排隊。
         case blocked(AgentRequestAvailability)
         /// 送出時請求已結束(或根本沒有這張卡)。
@@ -40,7 +44,7 @@ public final class AgentRequestsModel {
     }
 
     /// 主機服務能收發提問(`agent_questions`);沒有就只能到終端機回答。
-    public var supportsQuestions: Bool { features?.contains("agent_questions") == true }
+    public var supportsQuestions: Bool { features?.contains(AgentRequestFeature.questions) == true }
 
     /// 這個 Pane 有等待中的提問時,不能送一般訊息(輸入框被提問卡取代)。
     public func blocksMessageSending(paneID: String) -> Bool {
@@ -148,12 +152,35 @@ public final class AgentRequestsModel {
         }
     }
 
+    /// 主機服務能收拒絕理由(`deny_reason`);沒有就不顯示說明欄,照舊拒絕。
+    public var supportsDenyReason: Bool { features?.contains(AgentRequestFeature.denyReason) == true }
+
+    /// 這台主機還不能收拒絕理由、而且現在能答:核准卡提示更新主機服務(唯讀與離線不顯示)。
+    public var showsDenyReasonUpdateHint: Bool { availability == .canAnswer && !supportsDenyReason }
+
     public func answer(_ choice: PermissionChoice, forPane paneID: String) async -> AnswerOutcome {
         guard let card = board.card(forPane: paneID), card.isAwaiting else { return .ended }
         let current = availability
         guard current == .canAnswer else { return .blocked(current) }
+        var choice = choice
+        var carriesReason = false
+        if case .denyWithReason(let text) = choice {
+            let reason = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if reason.isEmpty || !supportsDenyReason {
+                choice = .deny
+            } else {
+                let findings = SecretDetection.scan(reason)
+                guard findings.isEmpty else { return .secretDetected(findings) }
+                choice = .denyWithReason(reason)
+                carriesReason = true
+            }
+        }
         do {
-            try await host.answerPermission(agentRequestID: card.id, choice: choice)
+            let receipt = try await host.answerPermission(agentRequestID: card.id, choice: choice)
+            if carriesReason && receipt.reasonDelivered == false {
+                board.markResolved(card.id, as: .deniedReasonNotDelivered)
+                return .sentReasonNotDelivered
+            }
             board.markAnswered(card.id)
             return .sent
         } catch AgentRequestError.gone {
@@ -234,7 +261,7 @@ public final class AgentRequestsModel {
             let hostFeatures = try await host.hostFeatures()
             features = hostFeatures
             isReadOnly = try await host.isReadOnlyDevice()
-            guard hostFeatures.contains("agent_requests") else { return false }
+            guard hostFeatures.contains(AgentRequestFeature.requests) else { return false }
             let updates = try await host.subscribeToAgentRequests()
             isOnline = true
             for try await update in updates {

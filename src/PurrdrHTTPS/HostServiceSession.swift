@@ -474,7 +474,10 @@ extension HostServiceProtocol.ServerMessage {
         // 裝置核准的推送屬於 `device_approvals.subscribe` 的串流(0.58.0 協定;app 還沒訂閱,沒有對應串流就略過)。
         case .deviceApprovalOpened(let message): message.streamId
         case .deviceApprovalClosed(let message): message.streamId
-        case .welcome, .agentsListResult, .paneSendKeysResult, .transcriptLocateResult, .transcriptWindowResult, .transcriptFollowResult,
+        // 0.58.0 協定的 Codex 即時推送(`conversation.open` 帶 `live` 才會有;app 還沒要求,沒有對應串流就略過)。
+        case .conversationLive(let message): message.streamId
+        case .antigravityHooksStatusResult, .antigravityHooksInstallResult, .antigravityHooksRemoveResult,
+            .welcome, .agentsListResult, .paneSendKeysResult, .transcriptLocateResult, .transcriptWindowResult, .transcriptFollowResult,
             .transcriptWorkflowRunResult,
             .conversationOpenResult, .conversationOlderResult, .conversationCloseResult, .conversationPreviewsResult, .conversationSubagentResult, .conversationAwayResult,
              .transcriptUnfollowResult, .paneSendTextResult, .agentPromptResult, .eventsSubscribeResult, .eventsUnsubscribeResult,
@@ -653,11 +656,14 @@ extension HostServiceProtocol.ServerMessage {
         case .shellListResult(let message): message.requestId
         case .deviceApprovalsSubscribeResult(let message): message.requestId
         case .deviceApprovalAnswerResult(let message): message.requestId
+        case .antigravityHooksStatusResult(let message): message.requestId
+        case .antigravityHooksInstallResult(let message): message.requestId
+        case .antigravityHooksRemoveResult(let message): message.requestId
         // 登入 Shell 的推送以 `shell_id` 識別,不對應請求(app 還沒開 shell)。
         case .shellOutput, .shellDetached, .shellClosed, .shellInputModes: nil
         // `queue.changed` 是這條連線的廣播，不對應請求也不屬於串流;Agent 請求的推送屬於串流、沒有請求。
         case .transcriptUpdate, .conversationUpdate, .subscribedEvent, .eventsEnded, .paneTerminalFrame, .paneTerminalClosed, .queueChanged,
-             .agentRequestOpened, .agentRequestClosed, .deviceApprovalOpened, .deviceApprovalClosed: nil
+             .agentRequestOpened, .agentRequestClosed, .deviceApprovalOpened, .deviceApprovalClosed, .conversationLive: nil
         }
     }
 }

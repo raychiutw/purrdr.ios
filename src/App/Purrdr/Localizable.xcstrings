@@ -4208,6 +4208,17 @@
         }
       }
     },
+    "Couldn’t change whether notifications show a preview: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法變更通知是否顯示內容:%@"
+          }
+        }
+      }
+    },
     "Couldn’t change which notifications this host sends: %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4868,6 +4879,17 @@
         }
       }
     },
+    "Couldn’t send your answer. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有送出你的回答,請再試一次。"
+          }
+        }
+      }
+    },
     "Couldn’t send. Your answers are kept. Try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5331,6 +5353,17 @@
         }
       }
     },
+    "Denied, but your note didn’t reach the agent." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已拒絕,但說明沒有送到。"
+          }
+        }
+      }
+    },
     "Deny" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5338,6 +5371,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "拒絕"
+          }
+        }
+      }
+    },
+    "Deny with Note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拒絕並送出說明"
+          }
+        }
+      }
+    },
+    "Deny with Note…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拒絕並說明…"
           }
         }
       }
@@ -6086,6 +6141,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "完成"
+          }
+        }
+      }
+    },
+    "Finished and Needs You notifications show the start of the agent’s last reply." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「完成」與「需要你」的通知會顯示 Agent 最後回覆的開頭。"
           }
         }
       }
@@ -8372,6 +8438,28 @@
         }
       }
     },
+    "Message Preview Off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知內容已關閉"
+          }
+        }
+      }
+    },
+    "Message Preview On" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知內容已開啟"
+          }
+        }
+      }
+    },
     "Messages in this chat appear here." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9450,13 +9538,13 @@
         }
       }
     },
-    "Notifications show only the workspace name, never what the agent said. On Windows hosts, notifications may be delayed." : {
+    "Notifications show only the workspace name unless you turn on message preview. On Windows hosts, notifications may be delayed." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "通知只會顯示 Workspace 名稱,不會顯示 Agent 說了什麼。Windows 主機的通知可能會延遲。"
+            "value" : "除非開啟通知內容,否則通知只會顯示 Workspace 名稱。Windows 主機的通知可能會延遲。"
           }
         }
       }
@@ -9468,6 +9556,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "現在可以使用 Agent 需要你時的通知與主機同步。請在每台主機分別開啟。"
+          }
+        }
+      }
+    },
+    "Notifications will show the start of the agent’s last reply. It goes through Purrdr and Apple. Other people may see it on your Lock Screen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知會顯示 Agent 最後回覆的開頭。內容會經過 Purrdr 與 Apple。其他人可能在你的鎖定畫面看到。"
           }
         }
       }
@@ -9512,6 +9611,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未開啟 · 另有 %lld 支裝置在這台開啟通知"
+          }
+        }
+      }
+    },
+    "Offline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "離線"
           }
         }
       }
@@ -13028,6 +13138,28 @@
         }
       }
     },
+    "Show Message Preview" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知顯示內容"
+          }
+        }
+      }
+    },
+    "Show Message Preview?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要讓通知顯示內容嗎?"
+          }
+        }
+      }
+    },
     "Show Preview" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14289,6 +14421,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "點一下裝置可以重新命名,或只關閉它的通知(不會登出)。關閉後,那支裝置不再收到任何主機的通知,遺失的裝置也一樣。"
+          }
+        }
+      }
+    },
+    "Tell the agent what to do instead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "告訴 Agent 該怎麼做"
           }
         }
       }
@@ -16771,6 +16914,17 @@
         }
       }
     },
+    "This note looks like it has a password or key. Remove it, or tap Deny." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這段說明好像含有密碼或金鑰。請刪掉,或直接按「拒絕」。"
+          }
+        }
+      }
+    },
     "This only removes the host from Purrdr. The host itself and the agents on it aren’t affected. Anything Purrdr added for this device on the host is put back." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17431,6 +17585,17 @@
         }
       }
     },
+    "Turn On" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟"
+          }
+        }
+      }
+    },
     "Turn On Flashlight" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17944,6 +18109,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請更新這台主機上的主機服務，才看得到 Claude 方案用量。更新也會把舊版 Purrdr 改過的 Claude Code 設定還原。"
+          }
+        }
+      }
+    },
+    "Update the host service to explain why you’re denying." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新主機服務後,拒絕時就能說明原因。"
           }
         }
       }
