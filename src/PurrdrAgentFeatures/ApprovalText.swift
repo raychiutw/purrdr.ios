@@ -11,6 +11,11 @@ public enum ApprovalText {
         guard let object = (try? JSONSerialization.jsonObject(with: Data(toolInputJSON.utf8))) as? [String: Any] else {
             return truncated(toolInputJSON)
         }
+        // 兩種 Agent 的指令欄位(Claude 的 command、Antigravity 的 CommandLine)並存且內容不同時,核准卡不猜哪個才會被執行,
+        // 顯示整包原文讓人看到全部(核准卡是安全畫面)。
+        if let first = nonEmptyString(object["command"]), let second = nonEmptyString(object["CommandLine"]), first != second {
+            return truncated(toolInputJSON)
+        }
         for key in ["command", "CommandLine", "file_path", "path", "url"] {
             if let value = object[key] as? String, !value.isEmpty { return truncated(value) }
         }
@@ -34,6 +39,11 @@ public enum ApprovalText {
             }
         }
         return String(localized: "Option \(option.index + 1)")
+    }
+
+    private static func nonEmptyString(_ value: Any?) -> String? {
+        guard let text = value as? String, !text.isEmpty else { return nil }
+        return text
     }
 
     private static func ruleText(_ rule: [String: Any]) -> String? {

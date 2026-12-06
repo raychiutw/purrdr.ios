@@ -62,11 +62,18 @@ public final class AntigravityHooksSettingsModel {
         return false
     }
 
+    /// 主機上找不到 Antigravity(還沒執行過):開關停用、畫面說明下一步。
+    public var isAntigravityMissing: Bool {
+        guard case .loaded(let state) = content else { return false }
+        return !state.antigravityFound
+    }
+
     /// 讀狀態(畫面出現、下拉重新整理)。
     public func refresh() async {
         do {
             let (readOnly, state) = try await bounded { connection in
-                let readOnly = (try? await connection.isReadOnlyDevice()) ?? false
+                // 讀不到唯讀與否時不當成可寫:整個讀取失敗(顯示說明與「再試一次」),開關不會出現。
+                let readOnly = try await connection.isReadOnlyDevice()
                 return (readOnly, try await connection.antigravityHooksState())
             }
             isReadOnly = readOnly
@@ -90,14 +97,8 @@ public final class AntigravityHooksSettingsModel {
     }
 
     /// 使用者同意:送出安裝。主機回來仍沒裝上(例如設定被鎖)就說明原因,不假裝成功。
-    public func confirmInstall() async {
-        guard confirmation == .install else { return }
-        confirmation = nil
-        await runInstall()
-    }
-
     /// 對話框的「開啟」按鈕用:**同步**把確認收掉再開始送出。按鈕動作之後系統才把 `isPresented` 設回 false(會呼叫 `cancelConfirmation()`),
-    /// 若把動作丟進 `Task { await confirmInstall() }` 等它執行時確認已被收掉、什麼都不會送。
+    /// 若把動作丟進 `Task { await … }` 等它執行時確認已被收掉、什麼都不會送。
     @discardableResult
     public func acceptInstall() -> Task<Void, Never>? {
         guard confirmation == .install else { return nil }
@@ -128,12 +129,6 @@ public final class AntigravityHooksSettingsModel {
     }
 
     /// 使用者確認:送出關閉。
-    public func confirm() async {
-        guard confirmation == .turnOff else { return }
-        confirmation = nil
-        await runTurnOff()
-    }
-
     /// 同 `acceptInstall()`,給關閉的確認按鈕。
     @discardableResult
     public func acceptTurnOff() -> Task<Void, Never>? {

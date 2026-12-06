@@ -4,18 +4,23 @@ import SwiftUI
 
 /// 主機設定頁 Agent → Antigravity 的手機核准區塊(#970):看有沒有開、開啟與關閉;兩者都先確認,唯讀裝置停用並在註腳說明。
 /// 同意畫面要講清楚「指令會先問手機、等你回答時電腦上看不到提問」(purrdr.host#207 的語意)。
-/// 主機服務太舊(沒有這項功能)或主機上沒有 Antigravity 時整個區塊不出現,更新提示在主機服務區塊。
+/// 主機服務太舊(沒有這項功能)時在區塊裡直接說明要更新(主機服務區塊只依單一最低版本提示,0.23 以前的版本不會被它提示);
+/// 主機上找不到 Antigravity 時顯示停用的開關並說明下一步。
 struct AntigravityHooksSection: View {
     let model: AntigravityHooksSettingsModel
 
     var body: some View {
         switch model.content {
         case .needsNewerHostService:
-            EmptyView()
+            section {
+                Text("Update the host service to use phone approval for Antigravity.")
+                    .foregroundStyle(.secondaryText)
+                    .accessibilityIdentifier("hostStatus.antigravityHook.needsUpdate")
+            }
         case .loading:
             section { skeleton }
         case .loaded(let state):
-            if state.antigravityFound { section { toggle(state) } }
+            section { toggle(state) }
         case .failed(let message):
             section {
                 ErrorLabel(message.text, area: "AntigravityHooksSection", error: message.descriptor)
@@ -75,7 +80,7 @@ struct AntigravityHooksSection: View {
             Button("Cancel", role: .cancel) { model.cancelConfirmation() }
         } message: {
             if model.isConfirmingInstall {
-                Text("Once on, every command Antigravity wants to run asks your phone first, even ones it would run on its own. While it waits for you, the host shows no question.")
+                Text("Once on, every command Antigravity wants to run asks your phone first, even ones it would run on its own. While it waits for you, the host shows no question. If Antigravity’s own safety check still wants a command confirmed, it asks again on the host after you allow it.")
             } else {
                 Text("Antigravity goes back to asking on the host. Your own Antigravity settings aren’t changed.")
             }
@@ -84,7 +89,11 @@ struct AntigravityHooksSection: View {
 
     @ViewBuilder
     private var footer: some View {
-        if case .loaded(let state) = model.content, !state.isActive, !model.isReadOnly {
+        if model.isAntigravityMissing {
+            Text("Open Antigravity on this host once, then come back to this page.")
+                .foregroundStyle(.secondaryText)
+                .accessibilityIdentifier("hostStatus.antigravityHook.missing")
+        } else if case .loaded(let state) = model.content, !state.isActive, !model.isReadOnly {
             if state.lockedReason != nil {
                 Text("Antigravity’s settings on this host don’t allow turning this on.")
                     .foregroundStyle(.secondaryText)

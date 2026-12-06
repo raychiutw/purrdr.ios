@@ -9967,13 +9967,13 @@
         }
       }
     },
-    "Once on, every command Antigravity wants to run asks your phone first, even ones it would run on its own. While it waits for you, the host shows no question." : {
+    "Once on, every command Antigravity wants to run asks your phone first, even ones it would run on its own. While it waits for you, the host shows no question. If Antigravity’s own safety check still wants a command confirmed, it asks again on the host after you allow it." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "開啟後，Antigravity 要執行的每個指令都會先問手機，連它原本會自己執行的也一樣。等你回答時，主機上不會看到提問。"
+            "value" : "開啟後，Antigravity 要執行的每個指令都會先問手機，連它原本會自己執行的也一樣。等你回答時，主機上不會看到提問。如果 Antigravity 自己的安全檢查還是要你確認，你允許後它會再在主機上問一次。"
           }
         }
       }
@@ -10051,6 +10051,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟"
+          }
+        }
+      }
+    },
+    "Open Antigravity on this host once, then come back to this page." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先在主機上開啟一次 Antigravity，再回到這一頁。"
           }
         }
       }
@@ -18417,6 +18428,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請更新主機服務才能開啟通知。在主機上執行："
+          }
+        }
+      }
+    },
+    "Update the host service to use phone approval for Antigravity." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請更新主機服務，才能使用 Antigravity 的手機核准。"
           }
         }
       }

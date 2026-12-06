@@ -27,8 +27,13 @@ struct AntigravityHooksSettingsModelTests {
         var tooOld = false
         var installFails = false
         var statusHangs = false
+        var readOnlyFails = false
+        var installError: AntigravityHooksError = .hostWriteFailed("changed")
 
-        func isReadOnlyDevice() async throws -> Bool { readOnly }
+        func isReadOnlyDevice() async throws -> Bool {
+            if readOnlyFails { throw HostServiceError.connectionLost }
+            return readOnly
+        }
 
         func antigravityHooksState() async throws -> AntigravityHooksState {
             if tooOld { throw HostServiceError.hostServiceUpdateRequired(.antigravityApproval, installedVersion: "0.22.0") }
@@ -38,7 +43,7 @@ struct AntigravityHooksSettingsModelTests {
 
         func installAntigravityHooks() async throws -> AntigravityHooksState {
             recorder.record("install")
-            if installFails { throw AntigravityHooksError.hostWriteFailed("changed") }
+            if installFails { throw installError }
             recorder.setHooks(recorder.installResult ?? AntigravityHooksState(isActive: true, antigravityFound: true))
             return recorder.hooks()
         }
@@ -51,12 +56,13 @@ struct AntigravityHooksSettingsModelTests {
     }
 
     private static func make(
-        readOnly: Bool = false, tooOld: Bool = false, installFails: Bool = false, statusHangs: Bool = false,
+        readOnly: Bool = false, tooOld: Bool = false, installFails: Bool = false, statusHangs: Bool = false, readOnlyFails: Bool = false,
+        installError: AntigravityHooksError = .hostWriteFailed("changed"),
         sleep: @escaping Sleep = Sleeping.task, hooks: AntigravityHooksState? = nil
     ) -> (AntigravityHooksSettingsModel, Recorder) {
         let recorder = Recorder()
         if let hooks { recorder.setHooks(hooks) }
-        let connection = HooksConnection(recorder: recorder, readOnly: readOnly, tooOld: tooOld, installFails: installFails, statusHangs: statusHangs)
+        let connection = HooksConnection(recorder: recorder, readOnly: readOnly, tooOld: tooOld, installFails: installFails, statusHangs: statusHangs, readOnlyFails: readOnlyFails, installError: installError)
         return (AntigravityHooksSettingsModel(connection: connection, sleep: sleep), recorder)
     }
 
@@ -72,7 +78,7 @@ struct AntigravityHooksSettingsModelTests {
         #expect(model.isConfirmingInstall)
         #expect(recorder.calls.isEmpty)
 
-        await model.confirmInstall()
+        await model.acceptInstall()?.value
 
         #expect(recorder.calls == ["install"])
         #expect(model.content == .loaded(Self.active))
@@ -113,7 +119,7 @@ struct AntigravityHooksSettingsModelTests {
         model.requestInstall()
 
         model.cancelConfirmation()
-        await model.confirmInstall()
+        await model.acceptInstall()?.value
 
         #expect(recorder.calls.isEmpty)
     }
@@ -126,7 +132,7 @@ struct AntigravityHooksSettingsModelTests {
         model.requestTurnOff()
         #expect(model.isConfirmingTurnOff)
         #expect(recorder.calls.isEmpty)
-        await model.confirm()
+        await model.acceptTurnOff()?.value
 
         #expect(recorder.calls == ["remove"])
         #expect(model.content == .loaded(AntigravityHooksState(isActive: false, antigravityFound: true)))
@@ -138,7 +144,7 @@ struct AntigravityHooksSettingsModelTests {
         await model.refresh()
 
         model.requestInstall()
-        await model.confirmInstall()
+        await model.acceptInstall()?.value
 
         #expect(model.isReadOnly)
         #expect(!model.canInstall)
@@ -172,7 +178,7 @@ struct AntigravityHooksSettingsModelTests {
         await model.refresh()
         model.requestInstall()
 
-        await model.confirmInstall()
+        await model.acceptInstall()?.value
 
         #expect(model.content == .loaded(AntigravityHooksState(isActive: false, antigravityFound: true)))
         #expect(model.actionError != nil)
@@ -185,7 +191,7 @@ struct AntigravityHooksSettingsModelTests {
         recorder.setInstallResult(AntigravityHooksState(isActive: false, antigravityFound: true, lockedReason: "read-only"))
         model.requestInstall()
 
-        await model.confirmInstall()
+        await model.acceptInstall()?.value
 
         #expect(model.actionError != nil)
     }
@@ -198,5 +204,43 @@ struct AntigravityHooksSettingsModelTests {
         await model.refresh()
 
         guard case .failed = model.content else { Issue.record("應轉成失敗:\(model.content)"); return }
+    }
+
+    @Test("讀不到是不是唯讀裝置:不當成可寫,整個讀取失敗、不能開(#970 複審)")
+    func readOnlyProbeFailureIsConservative() async {
+        let (model, recorder) = Self.make(readOnlyFails: true)
+
+        await model.refresh()
+
+        guard case .failed = model.content else { Issue.record("應轉成失敗:\(model.content)"); return }
+        #expect(!model.canInstall)
+        model.requestInstall()
+        await model.acceptInstall()?.value
+        #expect(recorder.calls.isEmpty)
+    }
+
+    @Test("找不到 Antigravity:isAntigravityMissing 為真、不能開;找得到就不是")
+    func missingAntigravityIsReported() async {
+        let (missing, _) = Self.make(hooks: AntigravityHooksState(isActive: false, antigravityFound: false))
+        await missing.refresh()
+        let (found, _) = Self.make()
+        await found.refresh()
+
+        #expect(missing.isAntigravityMissing)
+        #expect(!missing.canInstall)
+        #expect(!found.isAntigravityMissing)
+    }
+
+    @Test("開啟時主機回找不到 Antigravity:顯示白話說明(.antigravityNotFound 走得到)")
+    func installNotFoundExplains() async {
+        let (model, _) = Self.make(installFails: true, installError: .antigravityNotFound)
+        await model.refresh()
+        model.requestInstall()
+
+        await model.acceptInstall()?.value
+
+        let text = model.actionError?.text ?? ""
+        #expect(text.contains("Antigravity"))
+        #expect(text != HostErrorText.message(for: AntigravityHooksError.antigravityNotFound))
     }
 }

@@ -25,7 +25,7 @@
 ## 考慮過但不採用
 
 - **主機啟動並擁有 Agent**(Agent SDK、`codex app-server`、`agy -p`):拿不到既有 Pane，且產品內執行 Claude Code 另有條款問題。
-- **Antigravity 用 hook 攔截核准**:`PreToolUse` 每個工具都觸發，攔截會讓每個工具都等手機。
+- ~~**Antigravity 用 hook 攔截核准**~~(**已被文末 2026-12-06 更新取代**):`PreToolUse` 每個工具都觸發，攔截會讓每個工具都等手機。
 
 ## Consequences
 
@@ -77,5 +77,8 @@ purrdr.host 實測 Antigravity CLI 1.5.25:`PreToolUse` hook 可以擋下或放�
 
 - **範圍**:Antigravity 的 `run_command` 以 kind `permission` 送到手機(`tool_input_json` 是 agy 的工具參數,指令在 `CommandLine`;`options` 一律空),只有「允許一次」與「拒絕」(含理由,與 Claude 的「拒絕並說明」共用同一張核准卡 `PermissionApprovalCard`)。提問仍走 Pane 按鍵(hook 無法代答)。
 - **語意代價(必須在同意畫面講清楚)**:手機收請求的期間,Antigravity 原本會自動執行的指令也會先送到手機;等你回答時,主機上看不到提問。逾時或沒有裝置在收,hook 不做決定,Antigravity 回到自己 TUI 的提示,**不自動放行也不自動拒絕**。允許後若 Antigravity 的安全審查仍要求確認,TUI 會再問一次。
-- **開關與同意**:主機設定頁 Agent → Antigravity 的「手機核准」(`AntigravityHooksSettingsModel`、`antigravity_hooks.status／install／remove`,`welcome.features` 要有 `antigravity_approval`,沒有就顯示需要更新主機服務、不送出)。**同意方式比照 #989 的 Claude hook**:按下開啟後確認一次,每次都問、不記住;關閉也確認;唯讀、設定被鎖、找不到 Antigravity 不能開。與 Claude 不同的是**沒有隨主機服務一起裝**,預設關閉,使用者要自己開。
+- **開關與同意**:主機設定頁 Agent → Antigravity 的「手機核准」(`AntigravityHooksSettingsModel`、`antigravity_hooks.status／install／remove`,`welcome.features` 要有 `antigravity_approval`,沒有就顯示需要更新主機服務、不送出)。**同意方式比照 #989 的 Claude hook**:按下開啟後確認一次,每次都問、不記住;關閉也確認;唯讀、設定被鎖、找不到 Antigravity 不能開。與 Claude 不同的是**沒有隨主機服務一起裝**,預設關閉,使用者要自己開(這是 purrdr.host#207 的安裝行為,app 端據此設計;主機服務是否真的不自動裝只有文件宣稱,待實機確認)。
+- **為何不照票原文「比照 `AgentIntegrationConsent`」(每台主機同意一次、可 `forget`)**:(1) 開關本身就是同意——使用者在 Antigravity 頁主動打開,不是 app 在背景補裝;(2) 這個動作的後果(指令先問手機、主機上看不到提問)是每次開啟都該重讀一次的,記住「已同意」反而讓之後從別的入口開啟時略過這段警告;(3) 不用維護另一份每台主機的同意存放(刪除主機時的 `forget`、升級遷移)。代價:每次開啟多按一次確認。若之後加入聊天裡的開啟入口,再回頭檢討要不要記住。
+- **找不到 Antigravity／主機服務太舊**:區塊照常顯示——找不到時是停用的開關加「請先在主機上開啟一次 Antigravity」,太舊時直接說明要更新主機服務(主機服務區塊只依單一最低版本提示,擋不到這個 0.23 才有的功能,所以不能指望它)。
+- **重複與後續**:`AntigravityHooksSettingsModel`、`HTTPSAntigravityHooksManagement`、`AntigravityHooksSection` 與 Claude hook 的三份高度重複,本次刻意不抽共用(兩份差在功能旗標判斷、錯誤碼與文字)。**第三個 Agent 出現前要先抽成泛型**。同時,Claude hook 的確認按鈕若寫成 `Task { await … }` 會被對話框收起吃掉(見 #1002)。
 - **未驗證**:實機上 Antigravity 實際跑指令時手機卡片與主機端行為,待使用者驗證。

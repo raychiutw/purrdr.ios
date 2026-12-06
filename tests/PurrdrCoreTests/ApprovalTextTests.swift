@@ -18,6 +18,27 @@ struct ApprovalTextTests {
         #expect(ApprovalText.inputPreview(json) == expected)
     }
 
+    @Test("CommandLine 與 command 並存且不同:核准卡是安全畫面,不猜哪個是真的,顯示整包原文(#970 複審)")
+    func previewShowsRawWhenCommandFieldsConflict() {
+        let json = #"{"CommandLine":"rm -rf build","command":"echo hi"}"#
+        #expect(ApprovalText.inputPreview(json) == json)
+    }
+
+    @Test("CommandLine 與 command 並存但相同:顯示那個指令")
+    func previewCollapsesIdenticalCommandFields() {
+        #expect(ApprovalText.inputPreview(#"{"CommandLine":"ls","command":"ls"}"#) == "ls")
+    }
+
+    @Test("CommandLine 不是字串或是空字串:不拿來當預覽", arguments: [
+        (#"{"CommandLine":123,"path":"/a"}"#, "/a"),
+        (#"{"CommandLine":"","path":"/a"}"#, "/a"),
+        (#"{"CommandLine":["x"]}"#, #"{"CommandLine":["x"]}"#),
+        (#"{"CommandLine":"","command":"ls"}"#, "ls"),
+    ])
+    func previewIgnoresNonStringCommandLine(json: String, expected: String) {
+        #expect(ApprovalText.inputPreview(json) == expected)
+    }
+
     @Test("沒有常見欄位或不是 JSON:原文")
     func previewFallsBackToRaw() {
         #expect(ApprovalText.inputPreview(#"{"query":"q"}"#) == #"{"query":"q"}"#)
