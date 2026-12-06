@@ -60,8 +60,14 @@ struct GlassLevelUsageTests {
     func jumpToLatestUsesSystemGlassButton() throws {
         // 聊天與終端機共用 `JumpToLatestButton`(#922);兩個畫面都只能用它,不另寫一份樣式。
         let conversation = try SourceScan.file("ConversationView.swift")
-        #expect(conversation.contains("JumpToLatestButton("))
-        #expect(try SourceScan.file("PaneTerminalView.swift").contains("JumpToLatestButton("))
+        #expect(conversation.contains(#"JumpToLatestButton(identifier: "conversation.jumpToLatest")"#))
+        #expect(conversation.all.window(after: "if jumpToLatestVisible", tokens: 12)?.contains("JumpToLatestButton(") == true,
+                "聊天的跳到最新只在離底時顯示")
+        let terminal = try SourceScan.file("PaneTerminalView.swift")
+        #expect(terminal.all.window(after: "isAwayFromLatest", tokens: 20)?.contains("JumpToLatestButton(") == true,
+                "終端機的回到最新只在離開最新時顯示")
+        #expect(terminal.contains(#"JumpToLatestButton(identifier: "terminal.jumpToLatest")"#))
+        #expect(!terminal.contains(".glass") && !terminal.contains("floatingGlass"), "終端機不自畫玻璃,只用共用元件")
         let button = try SourceScan.file("JumpToLatestButton.swift")
         let window = try #require(button.all.window(after: #""Jump to Latest""#, tokens: 120))
         #expect(window.contains(".buttonStyle(.glass)"))

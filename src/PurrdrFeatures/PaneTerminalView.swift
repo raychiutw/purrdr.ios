@@ -684,12 +684,12 @@ struct TerminalScreen: UIViewRepresentable {
         handle.screen = screen
         // 畫面更新(含游標移動)後由 `rangeChanged` 通知，把輸入元件移到游標格子。
         view.notifyUpdateChanges = true
-        let jumper = model as? any LatestJumping
+        let reporter = model as? any ProgramScrollReporting
         model.attach { [weak view] bytes in
             guard let view else { return }
             view.feed(byteArray: ArraySlice(bytes))
             // alternate screen 的程式自己處理捲動,沒有「最新」可回(#922)。
-            jumper?.setProgramHandlesScroll(view.getTerminal().isCurrentBufferAlternate)
+            reporter?.setProgramHandlesScroll(view.getTerminal().isCurrentBufferAlternate)
         }
         return screen
     }

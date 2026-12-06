@@ -81,7 +81,7 @@ struct TerminalBackToLatestTests {
     }
 
     @MainActor
-    @Test("Pane 終端機:回到最新送一則 page_key 往下、列數等於離開的列數,並清掉排隊中的捲動與按鈕")
+    @Test("Pane 終端機:回到最新送一則 page_key 往下、列數不小於下限(不信位移),並清掉排隊中的捲動與按鈕")
     func jumpToLatestSendsOnePageKeyDown() async {
         let host = FakeHost()
         let model = await PaneTerminalModelTests.connectedForScroll(host, clock: PaneTerminalModelTests.ScrollClock())
@@ -96,7 +96,8 @@ struct TerminalBackToLatestTests {
         let jumps = lines.filter { $0["type"] as? String == "terminal.scroll" && $0["source"] as? String == "page_key" }
         #expect(jumps.count == 1)
         #expect(jumps.first?["direction"] as? String == "down")
-        #expect(jumps.first?["lines"] as? Int == 3)
+        // herdr 滾輪一次可能不只捲 1 列,位移會偏小:送夠大的列數由 herdr 夾在最底,不依賴位移的精確度。
+        #expect((jumps.first?["lines"] as? Int ?? 0) >= PaneTerminalModel.jumpToLatestMinimumLines)
     }
 
     @MainActor
@@ -134,5 +135,58 @@ struct TerminalBackToLatestTests {
         model.setProgramHandlesScroll(true)
         model.scroll(.up, rows: 3, column: 0, row: 0)
         #expect(!model.isAwayFromLatest)
+    }
+
+    @MainActor
+    @Test("Pane 終端機:位移算少時(herdr 一次捲多列)回到最新仍送夠大的列數")
+    func jumpSendsEnoughLinesEvenWhenOffsetUndercounts() async {
+        let host = FakeHost()
+        let model = await PaneTerminalModelTests.connectedForScroll(host, clock: PaneTerminalModelTests.ScrollClock())
+        model.scroll(.up, rows: 1, column: 0, row: 0)  // 位移只記 1 列
+        model.jumpToLatest()
+        await PaneTerminalModelTests.waitForSentinel(host, model)
+        let lines = await PaneTerminalModelTests.sentLines(host)
+        let jump = lines.first { $0["source"] as? String == "page_key" }
+        #expect((jump?["lines"] as? Int ?? 0) >= 1000)
+    }
+
+    @MainActor
+    @Test("Pane 終端機:實體鍵盤 Page Up 也算離開最新;Page Down 同列數回到最新")
+    func pageKeyScrollCountsAsAway() async {
+        let host = FakeHost()
+        let model = await PaneTerminalModelTests.connectedForScroll(host, clock: PaneTerminalModelTests.ScrollClock())
+        model.scrollPage(.up, rows: 12)
+        #expect(model.isAwayFromLatest)
+        #expect(model.hidesNavigationBar)
+        model.scrollPage(.down, rows: 12)
+        #expect(!model.isAwayFromLatest)
+    }
+
+    @MainActor
+    @Test("Pane 終端機:輸出交給畫面的回呼在主執行緒(畫面在回呼裡回報 alternate screen、改 model 狀態)")
+    func rendererRunsOnMainThread() async {
+        let host = FakeHost()
+        let model = await PaneTerminalModelTests.connectedForScroll(host, clock: PaneTerminalModelTests.ScrollClock())
+        var threads: [Bool] = []
+        model.attach { _ in threads.append(Thread.isMainThread) }
+        model.type(Data("x".utf8))
+        await PaneTerminalModelTests.waitForSentinel(host, model)
+        #expect(!threads.isEmpty, "沒有輸出送進回呼,測不出執行緒")
+        #expect(threads.allSatisfy { $0 })
+    }
+
+    @Test("捲動位置:alternate screen 時不累計,離開後重新算(從導覽列狀態拆出的型別)")
+    func scrollPositionStandalone() {
+        var position = TerminalScrollPosition()
+        position.scrolled(.up, rows: 2)
+        #expect(position.isAwayFromLatest)
+        position.setProgramHandlesScroll(true)
+        position.scrolled(.up, rows: 5)
+        #expect(!position.isAwayFromLatest)
+        position.setProgramHandlesScroll(false)
+        position.scrolled(.up, rows: 1)
+        #expect(position.offsetRows == 1)
+        position.returnedToLatest()
+        #expect(!position.isAwayFromLatest)
     }
 }
