@@ -198,6 +198,12 @@ extension XCUIApplication {
         let row = buttons["settings.nav.\(page)"].firstMatch
         scrollIntoView(row, search: .down)
         XCTAssertTrue(row.waitUntilExists(timeout: 10), "設定根頁沒有 \(page) 這一列", file: file, line: line)
+        // Demo 模式下 tab bar 上方有「結束 Demo」膠囊(系統 accessory),靠底的列即使 isHittable 也會被它蓋住、點下去變成開結束確認:
+        // 把列捲到最上面一個遮擋物之上再點。
+        let cover = buttons["demo.exit"].firstMatch
+        for _ in 0..<4 where cover.exists && row.frame.maxY > cover.frame.minY - 8 {
+            swipeUp()
+        }
         row.tap()
     }
 
