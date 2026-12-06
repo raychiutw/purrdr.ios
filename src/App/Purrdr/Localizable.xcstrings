@@ -11085,7 +11085,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Purrdr 會在這台電腦的 Claude Code 加入一個小項目，之後你就能用手機回答 Claude 的提問、核准它的要求。其他設定都不會動。"
+            "value" : "Purrdr 會在這台主機的 Claude Code 加入一個小項目，之後你就能用手機回答 Claude 的提問、核准它的要求。其他設定都不會動。"
           }
         }
       }
