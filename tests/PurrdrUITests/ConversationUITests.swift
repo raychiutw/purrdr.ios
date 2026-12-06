@@ -11,6 +11,25 @@ final class ConversationUITests: XCTestCase {
         XCUIApplication.launchUITestingConversation(paneID: "w1:p1")
     }
 
+    /// 另有 Agent 等你(#893):Demo 的 weather-app 有待核准的 Bash 權限,在 ledger 的輸入列上方出現列,
+    /// 點開就地允許後列消失(會改 weather-app 的狀態,不併進日常組)。
+    @MainActor
+    func testOtherAgentsWaitingRowAnswersInPlace() {
+        let app = openLedger()
+        let row = app.element("conversation.otherAgentsWaiting")
+        XCTAssertTrue(row.waitUntilExists(timeout: 15), "有其他 Agent 待核准時沒有「另有 Agent 等你」列")
+        row.tap()
+        XCTAssertTrue(app.element("conversation.otherAgentsWaiting.sheet").waitUntilExists(timeout: 5), "點列沒有開出 sheet")
+        let label = app.element("conversation.otherAgentsWaiting.label")
+        XCTAssertTrue(label.waitUntilExists(timeout: 5), "卡片上方沒有標示是哪個 Agent")
+        XCTAssertTrue(label.label.contains("weather-app"), "標示不是那個 Agent 的 workspace:\(label.label)")
+        let allow = app.element("approval.allowOnce")
+        XCTAssertTrue(allow.waitUntilExists(timeout: 5), "sheet 裡沒有核准卡")
+        allow.tap()
+        XCTAssertTrue(
+            row.wait(for: NSPredicate(format: "exists == false"), timeout: 10), "回答後列沒有消失")
+    }
+
     /// 送出的訊息：還沒確認的回音，或對話紀錄已確認的使用者泡泡(追蹤可能立刻讀到，#165)。
     @MainActor
     private func sentMessage(_ text: String, in app: XCUIApplication) -> XCUIElement {
@@ -235,6 +254,39 @@ final class ConversationUITests: XCTestCase {
     private func closeQuickLook(_ bar: XCUIElement) {
         let done = bar.buttons["Done"].firstMatch
         (done.exists ? done : bar.buttons.firstMatch).tap()
+    }
+
+    /// 被截斷的工具輸出(#901,單一啟動):展開後「讀取全文」,全文在 sheet 分頁讀回(超過摘錄的行也看得到),關閉後回到對話。
+    /// 分頁、失敗重試、取消與上限由 `ToolOutputModelTests` 守。
+    @MainActor
+    func testToolOutputReadFull() {
+        let app = XCUIApplication.launchUITestingConversation(paneID: "w1:p1", flags: [.demoLongToolOutput])
+        XCTAssertTrue(app.conversationList.waitUntilExists(timeout: 10), "對話沒有開啟")
+        dismissNote(in: app)
+
+        let run = app.element("conversation.toolRun")
+        XCTAssertTrue(app.revealInConversation(run), "沒有工具串")
+        XCTAssertFalse(app.buttons["Read Full Output"].exists, "展開前不該有「讀取全文」")
+        run.tap()
+        let step = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Bash")).firstMatch
+        XCTAssertTrue(step.waitUntilExists(timeout: 5), "展開工具串後沒有 Bash 步驟")
+        step.tap()
+        // 列內的子元素繼承工具串的 identifier,所以用標題找。
+        let readFull = app.buttons["Read Full Output"]
+        XCTAssertTrue(app.revealInConversation(readFull), "截斷的輸出展開後沒有「讀取全文」")
+        readFull.tap()
+
+        XCTAssertTrue(app.element("conversation.toolOutput.text").waitUntilExists(timeout: 10), "沒有開出全文畫面")
+        XCTAssertTrue(app.element("conversation.toolOutput.loading").waitUntilGone(timeout: 30), "全文一直在載入")
+        XCTAssertFalse(app.element("conversation.toolOutput.limited").exists, "不該超過上限")
+        XCTAssertFalse(app.element("conversation.toolOutput.retry").exists, "不該失敗")
+        // 第 50 行在摘錄(20 行)之外:全文讀回來才看得到。
+        XCTAssertTrue(
+            app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "step 0050 compiling module")).firstMatch.waitUntilExists(timeout: 5),
+            "全文沒有摘錄之外的行")
+        app.element("conversation.toolOutput.close").tap()
+        XCTAssertTrue(app.element("conversation.toolOutput.text").waitUntilGone(timeout: 5), "關不掉全文畫面")
+        XCTAssertTrue(app.conversationList.exists)
     }
 
     /// 檔案情境(單一啟動,原本 6 個測試合併,#374):檔案卡片(#224)、圖片卡片與全螢幕檢視(#225、#330)、

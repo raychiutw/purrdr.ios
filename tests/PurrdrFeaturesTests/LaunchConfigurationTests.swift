@@ -43,7 +43,7 @@ struct LaunchConfigurationTests {
         let table: [(LaunchFlag, LaunchConfiguration.DemoScenario)] = [
             (.demoTailscaleCheck, .tailscaleCheck), (.demoTranscriptPending, .transcriptPending),
             (.demoLargeOutputOnPrompt, .largeOutputOnPrompt), (.demoToolBurst, .toolBurst),
-            (.demoAgentFiles, .agentFiles), (.demoSentImages, .sentImages), (.demoAntigravity, .antigravity),
+            (.demoAgentFiles, .agentFiles), (.demoSentImages, .sentImages), (.demoAntigravity, .antigravity), (.demoLongToolOutput, .longToolOutput),
             (.demoNeedsYouWithStatusBanner, .needsYouWithStatusBanner), (.demoNeedsYouLater, .needsYouLater),
             (.demoGoesOffline, .goesOffline), (.demoUsageReadDelayed, .usageReadDelayed), (.demoAgentIntegration, .agentIntegration),
         ]
