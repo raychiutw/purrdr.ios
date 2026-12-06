@@ -11,6 +11,7 @@ struct MarkdownTextSegmentView: UIViewRepresentable {
     var authorPrefix: String?
     var accessibilityIdentifier: String?
     @Environment(\.quoteReply) private var quoteReply
+    @Environment(\.agentMessageMarkdown) private var messageMarkdown
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -27,6 +28,7 @@ struct MarkdownTextSegmentView: UIViewRepresentable {
         context.coordinator.document = document
         context.coordinator.openURL = openURL
         context.coordinator.quoteReply = quoteReply
+        context.coordinator.messageMarkdown = messageMarkdown
         view.openURL = openURL
         view.authorPrefix = authorPrefix
         view.paragraphIdentifier = accessibilityIdentifier
@@ -46,6 +48,7 @@ struct MarkdownTextSegmentView: UIViewRepresentable {
         var document: MarkdownTextDocument?
         var openURL: OpenURLAction?
         var quoteReply: QuoteReplySource?
+        var messageMarkdown: String?
 
         func textView(_ textView: UITextView, primaryActionFor textItem: UITextItem, defaultAction: UIAction) -> UIAction? {
             guard case .link(let url) = textItem.content else { return defaultAction }
@@ -63,13 +66,22 @@ struct MarkdownTextSegmentView: UIViewRepresentable {
             // 緊接在系統的「拷貝」那組後面(第一頁看得到),不放到最後一頁(#830)。
             var children = suggestedActions
             let editGroup = children.firstIndex { ($0 as? UIMenu)?.identifier == .standardEdit }
-            children.insert(copyMarkdown, at: editGroup.map { $0 + 1 } ?? children.endIndex)
+            var next = editGroup.map { $0 + 1 } ?? children.endIndex
+            children.insert(copyMarkdown, at: next)
+            next += 1
             if let quoteReply {
                 // 引用選取的那段(#894):以 Markdown 原文轉成 `>` 引用,放進輸入列。
                 let quote = UIAction(title: String(localized: "Quote"), image: UIImage(systemName: "text.quote")) { _ in
                     quoteReply.quote(document.markdown(in: selection))
                 }
-                children.insert(quote, at: (editGroup.map { $0 + 1 } ?? children.endIndex) + 1)
+                children.insert(quote, at: next)
+                next += 1
+                if let messageMarkdown {
+                    let quoteMessage = UIAction(title: String(localized: "Quote Message"), image: UIImage(systemName: "text.quote")) { _ in
+                        quoteReply.quote(messageMarkdown)
+                    }
+                    children.insert(quoteMessage, at: next)
+                }
             }
             return UIMenu(children: children)
         }

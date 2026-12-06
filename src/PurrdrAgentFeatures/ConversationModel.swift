@@ -274,8 +274,12 @@ public final class ConversationModel {
     }
     /// 引用 Agent 的一段話(#894):以 `>` 引用格式接在輸入框後面,使用者接著打字再送出。內容只有空白時不動。
     public func quote(_ text: String) {
-        if let appended = QuoteReply.appending(text, to: draft) { draft = appended }
+        guard let appended = QuoteReply.appending(text, to: draft) else { return }
+        draft = appended
+        composerFocusRequest += 1
     }
+    /// 要求輸入列取得焦點的次數(引用後遞增);輸入列看到變動就叫出鍵盤,不在畫面更新中改焦點。
+    public private(set) var composerFocusRequest = 0
     /// 輸入框正在組字(有 marked text)。組字中不拿暫時文字篩選 slash 選單(#138)。
     public var isComposingDraft = false {
         didSet {

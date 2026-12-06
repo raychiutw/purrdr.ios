@@ -614,6 +614,7 @@ struct AgentMessageView: View {
                 AgentTurnHeaderView(header: turnHeader, date: text.date)
             }
             messageBody(blocks)
+                .environment(\.agentMessageMarkdown, text.markdown)
             if let openedPath {
                 HostPathOpenStatus(path: openedPath, loads: context.loads) {
                     context.loads?.cancelOpen(openedPath)

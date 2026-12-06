@@ -4,26 +4,10 @@ import PurrdrCore
 import PurrdrTestSupport
 import Testing
 
-/// 引用回覆(#894,spec #888 A8):長按 Agent 訊息「引用」,內容以 `>` 引用格式放進輸入列,使用者在下面接著打字再送出。
+/// 引用回覆接進聊天(#894,spec #888 A8):引用放進輸入列、要求輸入列取得焦點,送出時機密偵測仍看得到引用的文字。
 @MainActor
-@Suite("引用回覆")
-struct QuoteReplyTests {
-    @Test("多行引用:每一行加 `> `,空行是 `>`,頭尾空白行與行尾空白去掉")
-    func multilineFormat() {
-        let quoted = QuoteReply.quote("\nFirst line\n\nThird line  \n- item\n\n")
-        #expect(quoted == "> First line\n>\n> Third line\n> - item")
-    }
-
-    @Test("原文本身已是引用:再包一層")
-    func nestedQuote() {
-        #expect(QuoteReply.quote("> older") == "> > older")
-    }
-
-    @Test("只有空白:不引用")
-    func blankIsNil() {
-        #expect(QuoteReply.quote(" \n\t\n") == nil)
-    }
-
+@Suite("引用回覆:聊天")
+struct QuoteReplyConversationTests {
     static func opened() -> (FakeHostConnection, ConversationModel) {
         let connection = FakeHostConnection()
         let model = ConversationModel(
@@ -48,12 +32,24 @@ struct QuoteReplyTests {
         #expect(model.draft == "先看這個\n\n> Line A\n\n")
     }
 
-    @Test("空白內容:輸入列不變")
+    @Test("空白內容:輸入列不變、不要求焦點")
     func blankQuoteKeepsDraft() {
         let (_, model) = Self.opened()
         model.draft = "原文"
+        let before = model.composerFocusRequest
         model.quote("  \n ")
         #expect(model.draft == "原文")
+        #expect(model.composerFocusRequest == before)
+    }
+
+    @Test("引用後要求輸入列取得焦點(每次引用都遞增)")
+    func quoteRequestsComposerFocus() {
+        let (_, model) = Self.opened()
+        let before = model.composerFocusRequest
+        model.quote("A")
+        #expect(model.composerFocusRequest == before + 1)
+        model.quote("B")
+        #expect(model.composerFocusRequest == before + 2)
     }
 
     @Test("送出:主機收到 `>` 引用加使用者接著打的文字")
@@ -71,5 +67,18 @@ struct QuoteReplyTests {
 
         let sent = try await ConversationSendExpectationTests.params(of: "agent.prompt", in: connection)
         #expect(sent["text"] as? String == "> Line A\n> Line B\n\n請改成第二種做法")
+    }
+
+    @Test("引用的文字裡有像密鑰的內容:進送出管線時機密偵測仍看得到(行號含引用的行)")
+    func secretCheckSeesQuotedText() async {
+        let (_, model) = Self.opened()
+        model.quote("設定檔寫了\ntoken 是 \(SecretCheckTests.token)")
+        let check = SecretCheck()
+        let outgoing = SendPipelineTests.prompt(model.draft)
+        let pending = Task { await check.process(outgoing, clock: SendPipelineTests.clock()) }
+        await SecretCheckTests.waitForReview(check)
+        #expect(check.review?.findings == [SecretFinding(kind: .gitHubToken, line: 2)])
+        check.returnToEditing()
+        _ = await pending.value
     }
 }

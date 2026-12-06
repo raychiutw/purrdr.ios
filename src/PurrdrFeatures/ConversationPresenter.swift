@@ -61,6 +61,8 @@ extension EnvironmentValues {
     @Entry var markdownBlocks: MarkdownBlockSource?
     /// 引用 Agent 的一段話(#894):把內容放進輸入列;沒有注入時(其他畫面)長按選單不顯示「引用」。
     @Entry var quoteReply: QuoteReplySource?
+    /// 這則 Agent 訊息的 Markdown 原文(#894):給「引用整則」用;其他畫面的 Markdown 沒有。
+    @Entry var agentMessageMarkdown: String?
 }
 
 /// 對話畫面用的 sheet 內容(`sheet(item:)` 需要 Identifiable)。
