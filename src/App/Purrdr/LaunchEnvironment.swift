@@ -112,6 +112,7 @@ extension LaunchConfiguration.DemoScenario {
         case .agentFiles: .agentFiles
         case .sentImages: .sentImages
         case .antigravity: .antigravity
+        case .longToolOutput: .longToolOutput
         case .needsYouWithStatusBanner: .needsYouWithStatusBanner(after: .seconds(3))
         case .needsYouLater: .needsYouLater(after: .seconds(3))
         case .goesOffline: .goesOffline(after: .seconds(1))
