@@ -54,6 +54,8 @@ extension EnvironmentValues {
     @Entry var expansionRowID: String?
     /// Agent 文字的 Markdown 解析結果(時間軸快取);沒有注入時(其他畫面)才自己解析。
     @Entry var markdownBlocks: MarkdownBlockSource?
+    /// 引用 Agent 的一段話(#894):把內容放進輸入列;沒有注入時(其他畫面)長按選單不顯示「引用」。
+    @Entry var quoteReply: (@MainActor (String) -> Void)?
 }
 
 /// 對話畫面用的 sheet 內容(`sheet(item:)` 需要 Identifiable)。

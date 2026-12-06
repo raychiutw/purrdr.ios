@@ -11609,6 +11609,17 @@
         }
       }
     },
+    "Quote" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "引用"
+          }
+        }
+      }
+    },
     "Rack" : {
       "extractionState" : "manual",
       "localizations" : {

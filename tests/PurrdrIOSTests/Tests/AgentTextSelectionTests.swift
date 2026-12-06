@@ -90,7 +90,12 @@ struct AgentTextSelectionTests {
         ]
         let menu = try #require(coordinator.textView(text, editMenuForTextIn: NSRange(location: 0, length: 5), suggestedActions: suggested))
         #expect(menu.children.map { ($0 as? UIMenu)?.identifier.rawValue ?? $0.title }
-            == [UIMenu.Identifier.standardEdit.rawValue, "Copy as Markdown", UIMenu.Identifier.lookup.rawValue])
+            == [UIMenu.Identifier.standardEdit.rawValue, "Copy as Markdown", "Quote", UIMenu.Identifier.lookup.rawValue])
+
+        // 選到的文字按「引用」:以 `>` 引用格式放進輸入列(#894)。
+        let quote = try #require(menu.children.compactMap { $0 as? UIAction }.first { $0.title == "Quote" })
+        quote.performWithSender(nil, target: nil)
+        #expect(mounted.model.draft == "> The e\n\n")
     }
 
     @Test("點在 Agent 訊息文字上:觸控落在文字元件,文字元件可選取")
