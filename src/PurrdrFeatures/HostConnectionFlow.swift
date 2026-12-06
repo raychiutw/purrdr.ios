@@ -105,18 +105,20 @@ package final class HostConnectionFlow {
 
     private func fail(_ error: any Error, connection: HostConfiguration.ConnectionMethod, authentication: HostConfiguration.OpenSSHAuthentication? = nil) {
         let diagnosis = ConnectionDiagnosis(method: connection, error: error)
-        fail(DisplayedError(error: error, connection: connection, authentication: authentication), details: diagnosis.rawReason)
-        failureDiagnosis = diagnosis
+        fail(
+            DisplayedError(error: error, connection: connection, authentication: authentication),
+            details: diagnosis.rawReason, diagnosis: diagnosis)
     }
 
     private func fail(_ message: String, error: any Error) {
-        fail(DisplayedError(message, error: error), details: error.localizedDescription)
+        fail(DisplayedError(message, error: error), details: error.localizedDescription, diagnosis: nil)
     }
 
-    private func fail(_ message: DisplayedError, details: String?) {
+    /// 失敗狀態的唯一寫入點:說明、進階資訊與診斷一起設定。
+    private func fail(_ message: DisplayedError, details: String?, diagnosis: ConnectionDiagnosis?) {
         phase = .failed(message)
         failureDetails = details
-        failureDiagnosis = nil
+        failureDiagnosis = diagnosis
     }
 
     @ObservationIgnored private let store: any HostStore

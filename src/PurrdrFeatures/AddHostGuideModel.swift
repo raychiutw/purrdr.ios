@@ -813,28 +813,6 @@ public final class AddHostGuideModel {
 
     // MARK: - 失敗提醒與最後一頁
 
-    /// 連線失敗(`phase == .failed`)時依前面的選擇給的提醒:同一個 Wi-Fi?Tailscale 兩邊開著且同帳號?對外位址與路由器?
-    /// 在外面連時另加建議用 Tailscale。主機身分變了、herdr 太舊等不是連線問題,不提醒。
-    public var failureReminders: [String] {
-        guard case .failed = phase else { return [] }
-        let tailscale = String(localized: "Make sure Tailscale is turned on, on both this iPhone and that computer, and signed in with the same account.")
-        let preferTailscale = String(localized: "When you’re away from home, Tailscale is the easiest way to connect.")
-        if kind == .https {
-            return [tailscale, String(localized: "Make sure the Purrdr host service is installed and running on that computer.")]
-        }
-        switch (sshMethod, location) {
-        case (.native?, .home?):
-            return [String(localized: "This iPhone and that computer must be on the same Wi-Fi."), preferTailscale]
-        case (.native?, .outside?):
-            return [
-                String(localized: "Check that the address is the one the outside world uses, and that your router lets connections reach that computer."),
-                preferTailscale,
-            ]
-        default:
-            return [tailscale]
-        }
-    }
-
     /// 最後一頁:登入了就給這台主機的開啟通知開關,沒登入就一行登入提示(不需要 Purrdr Plus)。儲存完成前不提供。
     public func loadNotificationOffer() async {
         guard step == .finished else { return }
