@@ -92,7 +92,7 @@ struct GlassLevelUsageTests {
         #expect(bar.contains("AppSurface.groupedRow"))
     }
 
-    @Test("終端機按鍵列的底色走 AppSurface 語意名(#921),不直接寫 UIColor;呈現只算一次;foldSplit 狀態在外層")
+    @Test("終端機按鍵列的底色走 AppSurface 語意名(#921),不直接寫 UIColor;按鍵列常駐不分兩態;foldSplit 狀態在外層")
     func terminalKeyBarStructure() throws {
         let view = try SourceScan.file("PaneTerminalView.swift")
         #expect(!view.contains("secondarySystemGroupedBackground"))
@@ -141,11 +141,19 @@ struct GlassLevelUsageTests {
         }
     }
 
-    @Test("按鍵列每顆鍵、貼上、鍵盤鈕的停用都走 TerminalKeyBarState.isEnabled(#991),不各寫各的;無過時註解與裸數字內距")
+    @Test("按鍵列相關宣告內的每個 .disabled( 一律是 TerminalKeyBarState.isEnabled(#991):新增一顆鍵繞過共用判斷就紅;無過時註解與裸數字內距")
     func keyBarDisablingSingleSource() throws {
         let view = try SourceScan.file("PaneTerminalView.swift")
-        #expect(view.count("TerminalKeyBarState.isEnabled(isInteractive:") == 3)
-        #expect(!view.contains(".disabled(!model.isInteractive)"))
+        var total = 0
+        for name in ["TerminalKeyBar", "BarKeyButton", "PasteKey", "KeyboardToggle"] {
+            let decl = try #require(view.declaration("struct", name))
+            let disabled = decl.count(".disabled(")
+            let shared = decl.count(".disabled(!TerminalKeyBarState.isEnabled(isInteractive:")
+            #expect(disabled == shared, "\(name) 有 .disabled( 沒走 TerminalKeyBarState.isEnabled")
+            total += disabled
+        }
+        // 至少:每顆按鍵、貼上、鍵盤鈕三處(守住「全部刪掉」的退化)。
+        #expect(total >= 3)
         #expect(!view.contains("遮擋只涵蓋右側"))
         #expect(!view.contains(".padding(.horizontal, 4)"))
         #expect(view.contains(".padding(.horizontal, TerminalScreenLayout.horizontalInset)"))
