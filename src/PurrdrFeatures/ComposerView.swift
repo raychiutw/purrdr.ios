@@ -550,6 +550,9 @@ extension SendNotice {
         case .panelKeysFailed: String(localized: "Couldn’t send the keys to the host. Check the panel in the terminal.")
         case .modelSwitchFailed: String(localized: "Couldn’t switch the model. This chat keeps using its current model.")
         case .readOnlyDevice: String(localized: "This device is paired read-only, so it can’t send anything to this host.")
+        case .denyReasonHasSecret: String(localized: "This note looks like it has a password or key. Remove it, then send again.")
+        case .denyReasonNotSent: String(localized: "Couldn’t send your note. Try again.")
+        case .denyReasonTerminalOnly: String(localized: "Answer this in the terminal.")
         case .attachmentLimit: String(localized: "You can attach up to 10 items to a message.")
         case .attachOffline: String(localized: "Attachments can be added once you’re connected.")
         case .imageUnreadable: String(localized: "Couldn’t read that image.")
@@ -575,6 +578,7 @@ extension SendNotice {
         case .needsAnswer: "exclamationmark.circle"
         case .agentGone, .superseded: "xmark.bubble"
         case .readOnlyDevice: "lock"
+        case .denyReasonHasSecret, .denyReasonNotSent, .denyReasonTerminalOnly: "exclamationmark.triangle"
         case .offline: "wifi.slash"
         case .rejected, .noResponse, .uploadFailed, .panelKeysFailed, .modelSwitchFailed: "exclamationmark.triangle"
         case .attachmentLimit, .imageUnreadable, .imageTooLarge: "photo"

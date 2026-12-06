@@ -158,6 +158,15 @@ public final class AgentRequestsModel {
     /// 這台主機還不能收拒絕理由、而且現在能答:核准卡提示更新主機服務(唯讀與離線不顯示)。
     public var showsDenyReasonUpdateHint: Bool { availability == .canAnswer && !supportsDenyReason }
 
+    /// 輸入列送出的文字可以當拒絕理由的那張核准卡(#976):這個 Pane 的核准還在等、這支裝置現在能答(不是唯讀、離線)、
+    /// 主機有宣告 `deny_reason`。其中一項不成立就是 `nil`,輸入列維持一般送出。
+    public func denyReasonCard(forPane paneID: String) -> AgentRequestCard? {
+        guard availability == .canAnswer, supportsDenyReason,
+            let card = board.card(forPane: paneID), card.isAwaiting, card.request.kind == .permission
+        else { return nil }
+        return card
+    }
+
     public func answer(_ choice: PermissionChoice, forPane paneID: String) async -> AnswerOutcome {
         guard let card = board.card(forPane: paneID), card.isAwaiting else { return .ended }
         let current = availability
