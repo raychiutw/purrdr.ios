@@ -8,6 +8,7 @@ final class HostStatusModels {
     let hostService: HostServiceStatusModel?
     let pairedDevices: PairedDevicesModel?
     let claudeHooks: ClaudeHooksSettingsModel?
+    let antigravityHooks: AntigravityHooksSettingsModel?
 
     /// 移除主機只剩首頁最底的入口(#742),已配對裝置不再帶移除動作。
     init(
@@ -17,6 +18,7 @@ final class HostStatusModels {
         hostService = (connection as? any HostConnection & HostServiceManaging).map { HostServiceStatusModel(connection: $0, appEnvironment: appEnvironment) }
         pairedDevices = (connection as? any PairedDevicesManaging).map { PairedDevicesModel(host: $0, hostName: hostName, possibleOrphan: possibleOrphan, acknowledgeOrphan: acknowledgeOrphan) }
         claudeHooks = (connection as? any HostConnection & ClaudeHooksManaging).map { ClaudeHooksSettingsModel(connection: $0) }
+        antigravityHooks = (connection as? any HostConnection & AntigravityHooksManaging).map { AntigravityHooksSettingsModel(connection: $0) }
     }
 
     /// 下拉重新整理:兩個都重讀。
@@ -24,5 +26,6 @@ final class HostStatusModels {
         await hostService?.refresh()
         await pairedDevices?.load()
         await claudeHooks?.refresh()
+        await antigravityHooks?.refresh()
     }
 }

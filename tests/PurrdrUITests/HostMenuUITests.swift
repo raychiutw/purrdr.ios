@@ -113,6 +113,33 @@ final class HostMenuUITests: XCTestCase {
         }
     }
 
+    /// Antigravity 手機核准(#970):設定 › 主機 › Agent › Antigravity 的開關,開啟前先講清楚「主機上看不到提問」,同意後才開;關閉也要確認。
+    @MainActor
+    func testAntigravityPhoneApprovalConsentAndToggle() {
+        let app = XCUIApplication.launchUITesting(flags: [.seedPairedHTTPSHost], contentSize: Self.xxxl)
+        app.openHostDetail()
+        app.openHostAgent("agy")
+
+        let toggle = app.switches["hostStatus.antigravityHook.toggle"]
+        XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 8, timeout: 10), "Antigravity 詳細頁沒有手機核准開關")
+        toggle.expectValue("0")
+
+        step("開啟前先同意:說明指令會先問手機、主機上看不到提問;同意後才開") {
+            toggle.tapSwitchControl()
+            let confirm = app.buttons["hostStatus.antigravityHook.confirmInstall"].firstMatch
+            XCTAssertTrue(confirm.waitUntilExists(timeout: 10), "開啟前沒有同意畫面")
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "no question")).firstMatch.exists, "同意畫面沒有說明主機上看不到提問")
+            XCTAssertEqual(toggle.value as? String, "0", "同意前不該已經開啟")
+            confirm.tap()
+            toggle.expectValue("1")
+            toggle.tapSwitchControl()
+            let off = app.buttons["hostStatus.antigravityHook.confirm"].firstMatch
+            XCTAssertTrue(off.waitUntilExists(timeout: 10), "關閉前沒有確認")
+            off.tap()
+            toggle.expectValue("0")
+        }
+    }
+
     /// 舊的 SSH 主機(舊版 app 升級上來、主機服務太舊):第一次開主機頁自動帶到安裝畫面,返回後不再自動問,
     /// 主機服務頁仍有「安裝或更新主機服務」入口(#778、#779)。
     @MainActor

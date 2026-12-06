@@ -79,6 +79,33 @@ struct AntigravityHooksSettingsModelTests {
         #expect(model.canTurnOff)
     }
 
+    @Test("按下同意後對話框立刻收起(取消回呼晚於按鈕動作):照樣送出,不被收起吃掉")
+    func acceptSurvivesDialogDismissal() async {
+        let (model, recorder) = Self.make()
+        await model.refresh()
+        model.requestInstall()
+
+        let task = model.acceptInstall()
+        model.cancelConfirmation()  // 系統在按鈕動作之後把 isPresented 設回 false
+        await task?.value
+
+        #expect(recorder.calls == ["install"])
+        #expect(model.content == .loaded(Self.active))
+    }
+
+    @Test("關閉:同樣不被對話框收起吃掉")
+    func turnOffSurvivesDialogDismissal() async {
+        let (model, recorder) = Self.make(hooks: Self.active)
+        await model.refresh()
+        model.requestTurnOff()
+
+        let task = model.acceptTurnOff()
+        model.cancelConfirmation()
+        await task?.value
+
+        #expect(recorder.calls == ["remove"])
+    }
+
     @Test("取消同意:什麼都不送")
     func cancelSendsNothing() async {
         let (model, recorder) = Self.make()

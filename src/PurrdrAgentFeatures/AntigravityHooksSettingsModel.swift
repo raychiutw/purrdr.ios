@@ -93,6 +93,19 @@ public final class AntigravityHooksSettingsModel {
     public func confirmInstall() async {
         guard confirmation == .install else { return }
         confirmation = nil
+        await runInstall()
+    }
+
+    /// 對話框的「開啟」按鈕用:**同步**把確認收掉再開始送出。按鈕動作之後系統才把 `isPresented` 設回 false(會呼叫 `cancelConfirmation()`),
+    /// 若把動作丟進 `Task { await confirmInstall() }` 等它執行時確認已被收掉、什麼都不會送。
+    @discardableResult
+    public func acceptInstall() -> Task<Void, Never>? {
+        guard confirmation == .install else { return nil }
+        confirmation = nil
+        return Task { await runInstall() }
+    }
+
+    private func runInstall() async {
         guard canInstall else { return }
         isWorking = true
         actionError = nil
@@ -118,6 +131,18 @@ public final class AntigravityHooksSettingsModel {
     public func confirm() async {
         guard confirmation == .turnOff else { return }
         confirmation = nil
+        await runTurnOff()
+    }
+
+    /// 同 `acceptInstall()`,給關閉的確認按鈕。
+    @discardableResult
+    public func acceptTurnOff() -> Task<Void, Never>? {
+        guard confirmation == .turnOff else { return nil }
+        confirmation = nil
+        return Task { await runTurnOff() }
+    }
+
+    private func runTurnOff() async {
         guard canTurnOff else { return }
         isWorking = true
         actionError = nil

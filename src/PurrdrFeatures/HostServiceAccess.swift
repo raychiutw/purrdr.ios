@@ -414,6 +414,8 @@ final class UITestingHostServiceState: Sendable {
     private let revokedDevices = Mutex<Set<String>>([])
     /// Claude Code hook 是否已裝(#784):預設已裝。
     let hookActive = Mutex<Bool>(true)
+    /// Antigravity 手機核准是否已開(#970):預設未開。
+    let antigravityHookActive = Mutex<Bool>(false)
 
     init(installedVersion: String) {
         state = Mutex((installedVersion, true))
@@ -488,5 +490,24 @@ extension UITestingHostServiceConnection: ClaudeHooksManaging {
         try await requireWritable()
         hostService.hookActive.withLock { $0 = false }
         return ClaudeHooksState(isActive: false, claudeFound: true)
+    }
+}
+
+/// UI 測試的 Antigravity 手機核准管理(#970):記憶體裡的狀態;唯讀權杖的寫入被拒。
+extension UITestingHostServiceConnection: AntigravityHooksManaging {
+    func antigravityHooksState() async throws -> AntigravityHooksState {
+        AntigravityHooksState(isActive: hostService.antigravityHookActive.withLock { $0 }, antigravityFound: true)
+    }
+
+    func installAntigravityHooks() async throws -> AntigravityHooksState {
+        try await requireWritable()
+        hostService.antigravityHookActive.withLock { $0 = true }
+        return AntigravityHooksState(isActive: true, antigravityFound: true)
+    }
+
+    func removeAntigravityHooks() async throws -> AntigravityHooksState {
+        try await requireWritable()
+        hostService.antigravityHookActive.withLock { $0 = false }
+        return AntigravityHooksState(isActive: false, antigravityFound: true)
     }
 }

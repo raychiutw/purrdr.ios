@@ -98,12 +98,13 @@ struct HostAgentsPage: View {
     }
 }
 
-/// 某種 Agent 的詳細頁(#854,第 4 層):啟用開關、偵測結果、整合狀態;Claude Code 另有 Hook 與手機核准(ADR-0020)。
+/// 某種 Agent 的詳細頁(#854,第 4 層):啟用開關、偵測結果、整合狀態;Claude Code 另有 Hook 與手機核准(ADR-0020),Antigravity 另有手機核准(#970)。
 struct HostAgentDetailPage: View {
     let agent: AgentID
     let model: HostAgentSettingsModel
     let integration: AgentIntegrationModel?
     let claudeHooks: ClaudeHooksSettingsModel?
+    let antigravityHooks: AntigravityHooksSettingsModel?
     let isReadOnly: Bool
 
     var body: some View {
@@ -138,6 +139,9 @@ struct HostAgentDetailPage: View {
                 if agent == .claude, let claudeHooks {
                     ClaudeHooksSection(model: claudeHooks)
                 }
+                if agent == .agy, let antigravityHooks {
+                    AntigravityHooksSection(model: antigravityHooks)
+                }
             }
             .listRowBackground(AppSurface.groupedRow)
         }
@@ -145,6 +149,8 @@ struct HostAgentDetailPage: View {
         .task {
             await model.load()
             await integration?.refreshIfNeeded()
+            // 從通知或深層連結直接進來時主機首頁沒讀過,這裡補讀一次(讀過就不重讀)。
+            if let antigravityHooks, antigravityHooks.needsLoad { await antigravityHooks.refresh() }
         }
         // Agent 整合的同意畫面(#828):每台主機同意一次;對話框掛在觸發安裝的這一頁。
         .agentIntegrationConsent(integration)

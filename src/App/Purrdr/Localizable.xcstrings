@@ -2063,6 +2063,17 @@
         }
       }
     },
+    "Antigravity goes back to asking on the host. Your own Antigravity settings aren’t changed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity 會回到在主機上詢問。你自己的 Antigravity 設定不會變。"
+          }
+        }
+      }
+    },
     "Antigravity hasn’t reported plan usage yet" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2070,6 +2081,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Antigravity 還沒回報方案用量"
+          }
+        }
+      }
+    },
+    "Antigravity isn’t set up on this host. Open it there once, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機還沒有設定 Antigravity。請先在主機上開啟一次，再試一次。"
           }
         }
       }
@@ -2107,6 +2129,28 @@
         }
       }
     },
+    "Antigravity’s settings don’t allow this. Check them on the host, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity 的設定不允許這麼做。請在主機上檢查，再試一次。"
+          }
+        }
+      }
+    },
+    "Antigravity’s settings file couldn’t be changed. Check it on the host, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法修改 Antigravity 的設定檔。請在主機上檢查，再試一次。"
+          }
+        }
+      }
+    },
     "Antigravity’s settings on this host are damaged, so Purrdr left them unchanged. Fix them there and try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2125,6 +2169,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機上 Antigravity 的設定檔太大,Purrdr 不會修改。"
+          }
+        }
+      }
+    },
+    "Antigravity’s settings on this host don’t allow turning this on." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機上 Antigravity 的設定不允許開啟。"
           }
         }
       }
@@ -9912,6 +9967,17 @@
         }
       }
     },
+    "Once on, every command Antigravity wants to run asks your phone first, even ones it would run on its own. While it waits for you, the host shows no question." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟後，Antigravity 要執行的每個指令都會先問手機，連它原本會自己執行的也一樣。等你回答時，主機上不會看到提問。"
+          }
+        }
+      }
+    },
     "One line is added. Everything else stays." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10678,6 +10744,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "權限"
+          }
+        }
+      }
+    },
+    "Phone Approval" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手機核准"
           }
         }
       }
@@ -16165,6 +16242,17 @@
         }
       }
     },
+    "This device is paired read-only, so it can’t change phone approval." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置以唯讀配對，無法更改手機核准。"
+          }
+        }
+      }
+    },
     "This device is paired read-only, so it can’t change the Claude Code hook." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17607,6 +17695,17 @@
         }
       }
     },
+    "Turn Off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉"
+          }
+        }
+      }
+    },
     "Turn Off Antigravity Plan Usage" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17684,6 +17783,17 @@
         }
       }
     },
+    "Turn Off Phone Approval?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要關閉手機核准嗎？"
+          }
+        }
+      }
+    },
     "Turn Off the Claude Code Hook?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17735,6 +17845,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在「%@」開啟通知？"
+          }
+        }
+      }
+    },
+    "Turn On Phone Approval?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要開啟手機核准嗎？"
           }
         }
       }
@@ -17801,6 +17922,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟後，就能用手機回答 Claude Code 的提問、核准它的要求。"
+          }
+        }
+      }
+    },
+    "Turn this on to approve or deny Antigravity’s commands from your phone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟後，可以在手機上允許或拒絕 Antigravity 的指令。"
           }
         }
       }
