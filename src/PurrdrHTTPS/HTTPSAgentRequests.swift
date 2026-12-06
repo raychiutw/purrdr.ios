@@ -10,12 +10,12 @@ extension HTTPSHostConnection: AgentRequestHosting {
     /// 第一項是目前待答的清單,之後是推送的開啟與結束;串流中斷(連線結束)時以錯誤結束。呼叫端不再讀時關閉訂閱。
     public func subscribeToAgentRequests() async throws -> AsyncThrowingStream<AgentRequestUpdate, any Error> {
         let welcome = try await hostServiceInfo()
-        guard welcome.features?.contains("agent_requests") == true else {
+        guard welcome.features?.contains(AgentRequestFeature.requests) == true else {
             throw HostServiceError.hostServiceUpdateRequired(.agentRequests, installedVersion: welcome.hostServiceVersion)
         }
         let session = try await liveSession()
         let streamID = await session.makeStreamID()
-        let kinds: [HostServiceProtocol.AgentRequestKind]? = welcome.features?.contains("agent_questions") == true ? [.permission, .question] : nil
+        let kinds: [HostServiceProtocol.AgentRequestKind]? = welcome.features?.contains(AgentRequestFeature.questions) == true ? [.permission, .question] : nil
         let messages = await session.openStream(streamID)
         let pending: [HostServiceProtocol.AgentRequest]
         do {
@@ -56,25 +56,29 @@ extension HTTPSHostConnection: AgentRequestHosting {
     }
 
     /// 回答權限請求。請求已結束(別處先答、逾時)丟 `AgentRequestError.gone`;唯讀裝置丟 `HostServiceError.readOnlyDevice`。
-    public func answerPermission(agentRequestID: String, choice: PermissionChoice) async throws {
+    public func answerPermission(agentRequestID: String, choice: PermissionChoice) async throws -> PermissionAnswerReceipt {
         let decision: HostServiceProtocol.PermissionDecision
         let optionIndex: Int?
+        let reason: String?
         switch choice {
         case .allowOnce:
-            (decision, optionIndex) = (.allowOnce, nil)
+            (decision, optionIndex, reason) = (.allowOnce, nil, nil)
         case .deny:
-            (decision, optionIndex) = (.deny, nil)
+            (decision, optionIndex, reason) = (.deny, nil, nil)
+        case .denyWithReason(let text):
+            // 去空白與空理由的規則只在 AgentRequestsModel;這裡照收到的送。
+            (decision, optionIndex, reason) = (.deny, nil, text)
         case .option(let index):
-            (decision, optionIndex) = (.claudeOption, index)
+            (decision, optionIndex, reason) = (.claudeOption, index, nil)
         }
         let reply = try await withDeadline(HostCommandDeadline.standard) {
             try await self.sendKeepingErrors {
-                .permissionAnswer(.init(requestId: $0, agentRequestId: agentRequestID, decision: decision, optionIndex: optionIndex))
+                .permissionAnswer(.init(requestId: $0, agentRequestId: agentRequestID, decision: decision, optionIndex: optionIndex, message: reason))
             }
         }
         switch reply {
-        case .permissionAnswerResult:
-            return
+        case .permissionAnswerResult(let result):
+            return PermissionAnswerReceipt(reasonDelivered: result.messageDelivered)
         case .errorMessage(let message):
             if message.code == .agentRequestUnknown { throw AgentRequestError.gone }
             if message.code == .agentRequestTerminalOnly { throw AgentRequestError.terminalOnly }
