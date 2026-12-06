@@ -11,8 +11,31 @@ struct ApprovalTextTests {
         (#"{"file_path":"/a/b.swift","content":"x"}"#, "/a/b.swift"),
         (#"{"path":"/a"}"#, "/a"),
         (#"{"url":"https://example.com"}"#, "https://example.com"),
+        // Antigravity 的 run_command 參數(#970):指令放在 CommandLine,不是整包 JSON。
+        (#"{"CommandLine":"echo hello-probe","WaitMsBeforeAsync":5000,"toolSummary":"Echo"}"#, "echo hello-probe"),
     ])
     func previewUsesCommonField(json: String, expected: String) {
+        #expect(ApprovalText.inputPreview(json) == expected)
+    }
+
+    @Test("CommandLine 與 command 並存且不同:核准卡是安全畫面,不猜哪個是真的,顯示整包原文(#970 複審)")
+    func previewShowsRawWhenCommandFieldsConflict() {
+        let json = #"{"CommandLine":"rm -rf build","command":"echo hi"}"#
+        #expect(ApprovalText.inputPreview(json) == json)
+    }
+
+    @Test("CommandLine 與 command 並存但相同:顯示那個指令")
+    func previewCollapsesIdenticalCommandFields() {
+        #expect(ApprovalText.inputPreview(#"{"CommandLine":"ls","command":"ls"}"#) == "ls")
+    }
+
+    @Test("CommandLine 不是字串或是空字串:不拿來當預覽", arguments: [
+        (#"{"CommandLine":123,"path":"/a"}"#, "/a"),
+        (#"{"CommandLine":"","path":"/a"}"#, "/a"),
+        (#"{"CommandLine":["x"]}"#, #"{"CommandLine":["x"]}"#),
+        (#"{"CommandLine":"","command":"ls"}"#, "ls"),
+    ])
+    func previewIgnoresNonStringCommandLine(json: String, expected: String) {
         #expect(ApprovalText.inputPreview(json) == expected)
     }
 

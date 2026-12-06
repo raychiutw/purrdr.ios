@@ -16,7 +16,7 @@
   | Agent | 來源 |
   |---|---|
   | Claude Code | 完整:分批文字、手機核准、提問 |
-  | Antigravity | 只通知、不攔截;回答走 Pane 按鍵。「在等核准」的判斷用真 TUI 驗過才開放 |
+  | Antigravity | ~~只通知、不攔截~~ 見文末 2026-12-06 更新(#970):`PreToolUse` hook 手機核准;提問仍走 Pane 按鍵 |
   | Codex | 維持現狀，等 herdr#4649(Purrdr 以 `--no-daemon` 啟動,與共用 app-server 不相容) |
 
 - **手機核准**:等到有人回答為止，上限 24 小時或 Agent 允許的最大值;逾時退回看畫面送按鍵(只適用權限核准;提問見下方 2026-12-02 更新),**不自動放行**。手機與 TUI 先答先贏。每次核准綁請求識別碼;唯讀裝置不能核准。只提供允許一次、拒絕與 Claude 自己的選項。hook 出錯時立刻放手，讓 TUI 照常運作。
@@ -25,7 +25,7 @@
 ## 考慮過但不採用
 
 - **主機啟動並擁有 Agent**(Agent SDK、`codex app-server`、`agy -p`):拿不到既有 Pane，且產品內執行 Claude Code 另有條款問題。
-- **Antigravity 用 hook 攔截核准**:`PreToolUse` 每個工具都觸發，攔截會讓每個工具都等手機。
+- ~~**Antigravity 用 hook 攔截核准**~~(**已被文末 2026-12-06 更新取代**):`PreToolUse` 每個工具都觸發，攔截會讓每個工具都等手機。
 
 ## Consequences
 
@@ -70,3 +70,15 @@
 - **同意方式:使用者按下「開啟」後再確認一次,每次都問,不記住**。沒有沿用 Agent 整合的同意流程(`AgentIntegrationModel` 的每台主機同意一次、可「之後再說」、同意畫面列出會動到的檔案),原因:(1) 這是使用者主動點的一次性動作,不是要在背景補裝,記住同意沒有意義;(2) hook 只在 `~/.claude/settings.json` 加 Purrdr 自己的項目,對話框一句話就能說清楚,不需要檔案清單;(3) 與同一區塊既有的「關閉」確認一致。協定也要求「app 先取得同意再送」,這個確認就是它。唯讀與被鎖的規則在 model 的 `canInstall`。
 - **已知缺口**:主機服務 0.20.0 以前裝的 hook 沒有 `PermissionRequest` 那一筆(手機核准與提問要它)。`claude_hooks.status.result` 只有 `hooks_active`、`claude_found`、`locked_reason`,app 無從判斷「缺這一筆、需重裝」,這類主機看起來已啟用、沒有重裝入口;而 `claude_hooks.install` 的說明是「已裝好時不重複加」,重裝是否補上 `PermissionRequest` 也待 purrdr.host 確認。需要 purrdr.host 補狀態欄位(例如各 hook 事件是否齊全)。
 - **聊天入口的補充規則**(#989 複審):(1) 讀不到狀態(逾時、連不上)時卡片說明並給「再試一次」(`ConversationModel.ClaudeHookOffer.unreadable`、`retryClaudeHook()`),不退回什麼都沒有;(2) **Agent 整合入口優先**:`integrationOfferStatus` 還有東西要處理(沒裝、安裝中、失敗、要重開、讀不到)時 hook 入口不出現,避免同時兩個「開啟」;整合好了才接著出現;(3) **裝好 hook 後不提示重開**:Claude Code 官方文件寫設定檔裡 hook 的直接修改「normally picked up automatically by the file watcher」(code.claude.com/docs/en/hooks,2026-12-06 查證),已在跑的 session 會載入,不像 Agent 整合(#828)要重開 Agent;文件用「normally」,實機是否每次都生效待真機驗證,若實測要重開再補提示。
+
+## 更新(2026-12-06):Antigravity 改為手機核准(#970、purrdr.host#207,取代上方「只通知」與「不採用 PreToolUse 攔截」)
+
+purrdr.host 實測 Antigravity CLI 1.5.25:`PreToolUse` hook 可以擋下或放行 `run_command`,hook 等待期間 TUI 不顯示核准提示、逾時或沒有輸出就照 Antigravity 自己的規則。原本否決的理由(每個工具都觸發、全部都要等手機)用 matcher 只掛 `run_command` 解決,並且只在有裝置收請求時才等。
+
+- **範圍**:Antigravity 的 `run_command` 以 kind `permission` 送到手機(`tool_input_json` 是 agy 的工具參數,指令在 `CommandLine`;`options` 一律空),只有「允許一次」與「拒絕」(含理由,與 Claude 的「拒絕並說明」共用同一張核准卡 `PermissionApprovalCard`)。提問仍走 Pane 按鍵(hook 無法代答)。
+- **語意代價(必須在同意畫面講清楚)**:手機收請求的期間,Antigravity 原本會自動執行的指令也會先送到手機;等你回答時,主機上看不到提問。逾時或沒有裝置在收,hook 不做決定,Antigravity 回到自己 TUI 的提示,**不自動放行也不自動拒絕**。允許後若 Antigravity 的安全審查仍要求確認,TUI 會再問一次。
+- **開關與同意**:主機設定頁 Agent → Antigravity 的「手機核准」(`AntigravityHooksSettingsModel`、`antigravity_hooks.status／install／remove`,`welcome.features` 要有 `antigravity_approval`,沒有就顯示需要更新主機服務、不送出)。**同意方式比照 #989 的 Claude hook**:按下開啟後確認一次,每次都問、不記住;關閉也確認;唯讀、設定被鎖、找不到 Antigravity 不能開。與 Claude 不同的是**沒有隨主機服務一起裝**,預設關閉,使用者要自己開(這是 purrdr.host#207 的安裝行為,app 端據此設計;主機服務是否真的不自動裝只有文件宣稱,待實機確認)。
+- **為何不照票原文「比照 `AgentIntegrationConsent`」(每台主機同意一次、可 `forget`)**:(1) 開關本身就是同意——使用者在 Antigravity 頁主動打開,不是 app 在背景補裝;(2) 這個動作的後果(指令先問手機、主機上看不到提問)是每次開啟都該重讀一次的,記住「已同意」反而讓之後從別的入口開啟時略過這段警告;(3) 不用維護另一份每台主機的同意存放(刪除主機時的 `forget`、升級遷移)。代價:每次開啟多按一次確認。若之後加入聊天裡的開啟入口,再回頭檢討要不要記住。
+- **找不到 Antigravity／主機服務太舊**:區塊照常顯示——找不到時是停用的開關加「請先在主機上開啟一次 Antigravity」,太舊時直接說明要更新主機服務(主機服務區塊只依單一最低版本提示,擋不到這個 0.23 才有的功能,所以不能指望它)。
+- **重複與後續**:`AntigravityHooksSettingsModel`、`HTTPSAntigravityHooksManagement`、`AntigravityHooksSection` 與 Claude hook 的三份高度重複,本次刻意不抽共用(兩份差在功能旗標判斷、錯誤碼與文字)。**第三個 Agent 出現前要先抽成泛型**。同時,Claude hook 的確認按鈕若寫成 `Task { await … }` 會被對話框收起吃掉(見 #1002)。
+- **未驗證**:實機上 Antigravity 實際跑指令時手機卡片與主機端行為,待使用者驗證。

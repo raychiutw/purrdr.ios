@@ -1,4 +1,5 @@
 import Foundation
+import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrHTTPS
 import Synchronization
@@ -195,6 +196,49 @@ struct HTTPSAgentRequestsTests {
         #expect(try await notDelivered.answerPermission(agentRequestID: "a1", choice: .denyWithReason("x")).reasonDelivered == false)
         #expect(try await delivered.answerPermission(agentRequestID: "a1", choice: .denyWithReason("x")).reasonDelivered == true)
         #expect(try await absent.answerPermission(agentRequestID: "a1", choice: .denyWithReason("x")).reasonDelivered == nil)
+    }
+
+    /// Antigravity 的 `run_command` 請求(purrdr.host#207):`options` 一律空,工具參數是 agy 的 `CommandLine`。
+    private static let antigravityPending = """
+    {"agent_request_id":"agy1","kind":"permission","pane_id":"w2:p1","session_id":"s","opened_at":1,\
+    "permission":{"tool_name":"run_command","tool_input_json":"{\\"CommandLine\\":\\"echo hello-probe\\",\\"WaitMsBeforeAsync\\":5000}","options":[]}}
+    """
+
+    @MainActor
+    @Test("Antigravity run_command 請求走完核准卡:預覽是指令、沒有 Claude 選項;允許一次、拒絕、拒絕並說明送對應欄位(#970)")
+    func antigravityRunCommandApprovalEndToEnd() async throws {
+        let (connection, socket) = Self.start(
+            features: ["agent_requests", "deny_reason", "antigravity_approval"], pending: Self.antigravityPending)
+        let model = AgentRequestsModel(host: connection)
+        let observing = Task { await model.observe() }
+        defer { observing.cancel() }
+        for _ in 0..<200 where !model.isLive { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(model.isLive)
+
+        let card = try #require(model.card(forPane: "w2:p1"))
+        let permission = try #require(card.request.permission)
+        #expect(permission.toolName == "run_command")
+        #expect(permission.options.isEmpty)
+        #expect(ApprovalText.inputPreview(permission.toolInputJson) == "echo hello-probe")
+        #expect(model.supportsDenyReason)
+
+        #expect(await model.answer(.denyWithReason("改用 ls"), forPane: "w2:p1") == .sent)
+        let sent = socket.messages(ofType: "permission.answer")
+        #expect(sent.count == 1)
+        #expect(sent[0]["agent_request_id"] as? String == "agy1")
+        #expect(sent[0]["decision"] as? String == "deny")
+        #expect(sent[0]["message"] as? String == "改用 ls")
+        #expect(sent[0]["option_index"] == nil)
+    }
+
+    @Test("Antigravity 請求直接回答:允許一次是 allow_once、拒絕是 deny 且不帶 message,都沒有 option_index")
+    func antigravityPlainAnswers() async throws {
+        let (connection, socket) = Self.start(pending: Self.antigravityPending)
+        _ = try await connection.answerPermission(agentRequestID: "agy1", choice: .allowOnce)
+        _ = try await connection.answerPermission(agentRequestID: "agy1", choice: .deny)
+        let sent = socket.messages(ofType: "permission.answer")
+        #expect(sent.map { $0["decision"] as? String } == ["allow_once", "deny"])
+        #expect(sent.allSatisfy { $0["option_index"] == nil && $0["message"] == nil })
     }
 
     @Test("回答時請求已結束(agent_request_unknown):丟 gone")
