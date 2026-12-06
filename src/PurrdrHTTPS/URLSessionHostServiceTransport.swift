@@ -28,9 +28,17 @@ public struct URLSessionHostServiceTransport: WebSocketConnecting, HostServiceHT
         return URLSessionWebSocket(task: task, hostName: url.host())
     }
 
+    public func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse {
+        try await send(method: "GET", url, bearerToken: bearerToken, body: nil)
+    }
+
     public func post(_ url: URL, bearerToken: String?, body: Data?) async throws -> HostServiceHTTPResponse {
+        try await send(method: "POST", url, bearerToken: bearerToken, body: body)
+    }
+
+    private func send(method: String, _ url: URL, bearerToken: String?, body: Data?) async throws -> HostServiceHTTPResponse {
         var request = URLRequest(url: url, timeoutInterval: timeout)
-        request.httpMethod = "POST"
+        request.httpMethod = method
         if let bearerToken { request.setValue("Bearer \(bearerToken)", forHTTPHeaderField: "Authorization") }
         if let body {
             request.httpBody = body

@@ -20,11 +20,16 @@ public struct LaunchConfiguration: Equatable, Sendable {
         case usageReadDelayed
         /// Agent 整合沒裝(#828):weather-app 的 Claude Code 整合沒裝,聊天沒有 session,顯示「需要安裝整合」卡片。
         case agentIntegration
+        /// 新裝置核准(#904):有一支新裝置「Ray 的 iPad」在等這台 Demo 主機核准,驗證碼 `DemoDeviceApproval.code`。
+        case deviceApproval
+        /// 同上,但這支裝置是唯讀的:不出現核准畫面。
+        case deviceApprovalReadOnly
 
         /// 優先順序(前面的贏);`standard` 不在內。
         public static let priorityOrder: [DemoScenario] = [
             .tailscaleCheck, .transcriptPending, .largeOutputOnPrompt, .toolBurst, .agentFiles, .sentImages, .antigravity, .longToolOutput,
             .needsYouWithStatusBanner, .needsYouLater, .goesOffline, .usageReadDelayed, .agentIntegration,
+            .deviceApproval, .deviceApprovalReadOnly,
         ]
 
         /// 對應的啟動旗標;`standard` 沒有。
@@ -44,6 +49,8 @@ public struct LaunchConfiguration: Equatable, Sendable {
             case .goesOffline: .demoGoesOffline
             case .usageReadDelayed: .demoUsageReadDelayed
             case .agentIntegration: .demoAgentIntegration
+            case .deviceApproval: .demoDeviceApproval
+            case .deviceApprovalReadOnly: .demoDeviceApprovalReadOnly
             }
         }
     }

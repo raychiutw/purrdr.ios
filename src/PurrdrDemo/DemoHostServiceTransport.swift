@@ -119,7 +119,7 @@ actor DemoHostServiceSession: WebSocketSession {
     private func handle(_ message: HostServiceProtocol.ClientMessage) async {
         switch message {
         case .hello(let hello):
-            reply(.welcome(Self.welcome(for: hello)))
+            reply(.welcome(Self.welcome(for: hello, scenario: host.scenario)))
         case .agentsList(let request):
             await answer(request.requestId, method: "session.snapshot", params: [:]) { result in
                 guard let snapshot = result["snapshot"] as? [String: Any] else { return nil }
@@ -321,6 +321,11 @@ actor DemoHostServiceSession: WebSocketSession {
                     requestId: request.requestId, restored: wasByPurrdr, reason: wasByPurrdr ? nil : .notInstalledByPurrdr,
                     integration: Self.integration(request.agent, missing: state.agentIntegrationMissing, byPurrdr: state.agentIntegrationInstalledByPurrdr)))
             }
+        case .deviceApprovalsSubscribe(let request):
+            let pending = await host.protocolState.deviceApprovalPending
+            reply(.deviceApprovalsSubscribeResult(.init(requestId: request.requestId, streamId: request.streamId, pending: pending)))
+        case .deviceApprovalAnswer(let request):
+            await answerDeviceApproval(request)
         case .agentRequestsSubscribe(let request):
             await subscribeToRequests(request)
         case .agentRequestsUnsubscribe(let request):
@@ -464,11 +469,15 @@ actor DemoHostServiceSession: WebSocketSession {
             installedByPurrdr: byPurrdr.contains(agent))
     }
 
-    private static func welcome(for hello: HostServiceProtocol.Hello) -> HostServiceProtocol.Welcome {
-        HostServiceProtocol.Welcome(
+    private static func welcome(for hello: HostServiceProtocol.Hello, scenario: DemoHost.Scenario) -> HostServiceProtocol.Welcome {
+        var features = ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "agent_integration", "folder_upload", "pane_presence", "slash_list_context", "authorized_key_restore", "device_revoke_self", "deny_reason", "push_preview"]
+        // 新裝置核准只在對應情境宣告(#904),其他情境的 Demo 主機沒有這項能力。
+        let offersApproval = scenario == .deviceApproval || scenario == .deviceApprovalReadOnly
+        if offersApproval { features.append(DeviceApprovalFeature.name) }
+        return HostServiceProtocol.Welcome(
             requestId: hello.requestId, protocolVersion: HostServiceProtocol.version, hostServiceVersion: hostServiceVersion,
-            herdr: .init(version: "0.9.5", protocol: 22, capabilities: []), readOnly: false, homeDirectory: homeDirectory,
-            hostId: "demo-host", features: ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "agent_integration", "folder_upload", "pane_presence", "slash_list_context", "authorized_key_restore", "device_revoke_self", "deny_reason", "push_preview"])
+            herdr: .init(version: "0.9.5", protocol: 22, capabilities: []), readOnly: scenario == .deviceApprovalReadOnly, homeDirectory: homeDirectory,
+            hostId: "demo-host", features: features)
     }
 
     /// 對 `DemoHost` 的 herdr 通道送一個請求，結果交給 `makeReply`;herdr 回錯誤時照實轉成協定錯誤。
@@ -957,6 +966,32 @@ actor DemoHostServiceSession: WebSocketSession {
         requestStreams[request.streamId] = (forwarding, subscription)
         reply(.agentRequestsSubscribeResult(.init(
             requestId: request.requestId, streamId: request.streamId, pending: await host.agentRequests.pending())))
+    }
+
+    /// 核准要輸入新裝置畫面上的驗證碼:不對就說不符,錯滿次數主機把請求作廢;拒絕直接結束這筆。
+    private func answerDeviceApproval(_ request: HostServiceProtocol.DeviceApprovalAnswer) async {
+        func fail(_ code: HostServiceProtocol.ErrorCode, _ message: String) {
+            reply(.errorMessage(.init(requestId: request.requestId, code: code, message: message)))
+        }
+        let state = await host.protocolState
+        guard state.deviceApprovalPending.contains(where: { $0.approvalId == request.approvalId }) else {
+            return fail(.deviceApprovalClosed, "approval closed")
+        }
+        if request.approve, request.verificationCode != DemoDeviceApproval.code {
+            let mismatches = state.deviceApprovalMismatches + 1
+            let closes = mismatches >= DemoDeviceApproval.maximumMismatches
+            await host.updateProtocolState {
+                $0.deviceApprovalMismatches = mismatches
+                if closes { $0.deviceApprovalPending.removeAll() }
+            }
+            return closes ? fail(.deviceApprovalClosed, "approval closed") : fail(.deviceApprovalCodeMismatch, "code mismatch")
+        }
+        await host.updateProtocolState {
+            $0.deviceApprovalPending.removeAll { $0.approvalId == request.approvalId }
+            $0.deviceApprovalMismatches = 0
+        }
+        reply(.deviceApprovalAnswerResult(.init(
+            requestId: request.requestId, approvalId: request.approvalId, outcome: request.approve ? .approved : .denied)))
     }
 
     private func unsubscribeFromRequests(_ request: HostServiceProtocol.AgentRequestsUnsubscribe) async {

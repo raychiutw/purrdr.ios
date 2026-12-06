@@ -89,6 +89,8 @@ public struct TopNavigationView: View {
             // 選單列與快捷鍵作用在有焦點的視窗(`PurrdrCommands`)。
             .modifier(WindowCommandsModifier(navigation: navigation, hosts: hosts))
             .tailscaleCheckPrompt(hosts.tailscaleCheck)
+            // 新裝置要加入這台電腦時,請這支已核准的裝置確認(#904)。
+            .deviceApprovalPrompts(hosts.deviceApprovalSources)
             // 付費牆與歡迎頁是 sheet;同一時間只開一個(`navigation.sheet`)。
             .sheet(item: $navigation.sheet) { sheet in
                 Group {
