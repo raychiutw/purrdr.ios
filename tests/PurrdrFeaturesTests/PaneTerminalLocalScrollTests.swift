@@ -37,7 +37,7 @@ struct PaneTerminalLocalScrollTests {
     func replayIsRenderedBeforeFrames() async {
         let rig = Rig()
         await rig.connect(replay: .content(Self.replay))
-        await Base.eventually { rig.rendered.count >= 2 }
+        await Base.eventually { rig.rendered.contains { String(decoding: $0, as: UTF8.self).contains("hello-world") } }
 
         #expect(rig.rendered.first == PaneTerminalModel.replayReset + Self.replay.bytes)
         #expect(rig.rendered.dropFirst().contains { String(decoding: $0, as: UTF8.self).contains("hello-world") })
