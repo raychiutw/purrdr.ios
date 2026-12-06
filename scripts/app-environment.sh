@@ -11,6 +11,7 @@
 set -eu
 
 # stage 後台(purrdr.server 的 env.stage,worker 名稱 purrdr-backend-stage,見該 repo 的 docs/backend.md「stage 環境」)。
+# **未證實**:這個網址是依命名規則推得,stage 後台建好前(#912)沒有實測過;第一次 beta build 要實機確認(docs/launch/checklist.md 2.8)。
 # stage 網址只寫在這裡,不寫進 app 原始碼:正式 build 才不會把它編進執行檔。
 STAGE_BACKEND_URL="https://purrdr-backend-stage.lean-lean.workers.dev"
 

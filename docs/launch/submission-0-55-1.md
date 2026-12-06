@@ -3,6 +3,8 @@
 稽核日期:2026-11-29。對象:TestFlight 上的 0.55.1(尖端 `417de301`),第一版 App Store 送審,**不附訂閱商品**(Purrdr Plus 編譯開關 Release = NO,`scripts/plus-enabled.sh Release` 實測印 `NO`)。
 稽核者只讀 repo 與程式碼,**沒有**存取 App Store Connect、後台、主機或模擬器,也沒有實走 Demo;凡是「畫面上看起來怎樣」都來自程式與 UI 測試的讀取,標在「依據」。
 
+> **歷史文件(0.55.1,2026-11-29)**:文中的 `testflight.yml` 已被取代——現行是 `testflight-beta.yml`(合併 `master` 自動上傳 beta build,連 stage)與 `testflight-production.yml`(只有手動 `workflow_dispatch`,正式 build,送審一律用它;ADR-0026)。下面的步驟以當時為準,不要照做。
+
 狀態:✅ 已完成(附依據)、⬜ 使用者要做(說明在哪個頁面做什麼)、⚠️ 需要決定。
 送審本身要使用者同意才送;這份文件與相關文件只改文字,沒有改程式碼、版本號,也沒有動 App Store Connect 與網站。
 

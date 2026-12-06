@@ -191,6 +191,9 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     /// 目前是不是「跟隨最新」(測試與診斷用)。
     var isFollowingLatest: Bool { decider.isFollowingLatest }
 
+    /// 測試用:捲動決策者目前記得的離底距離(決定「跳到最新」鈕)。
+    var measuredDistanceFromBottomForTesting: Double { decider.distanceFromBottom }
+
     private var isUserDriven: Bool { collectionView.isDragging || collectionView.isDecelerating }
 
     // MARK: - 生命週期
@@ -238,7 +241,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
             MainActor.assumeIsolated {
                 self?.hitchMonitor?.note(.contentSizeChange(points: Double(new.height - old.height)))
                 self?.sampleDragDrift()
-                self?.contentSizeChangedWhileFollowing()
+                self?.contentSizeChanged()
             }
         }
 
@@ -318,10 +321,15 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
 
     /// 內容高度變了(列被量到實際高度、內容併入)而位移沒變時 `scrollViewDidScroll` 不會來:
     /// 跟隨最新卻離底部變遠,補一次排程貼底(`.layout` 不補重試額度,不會無限重試)。
-    private func contentSizeChangedWhileFollowing() {
-        guard hasAppliedContent, !isUserDriven, decider.isFollowingLatest, collectionView != nil else { return }
+    /// 離底距離也要重量,閱讀中同樣:列高估計大幅改變時,layout 先補位移(此刻 `contentSize` 還是舊的,
+    /// `scrollViewDidScroll` 量到的離底距離是負的),之後只改 `contentSize`、不再捲動;不重量的話「跳到最新」鈕會消失。
+    private func contentSizeChanged() {
+        guard hasAppliedContent, !isUserDriven, collectionView != nil else { return }
         decider.receive(.layoutMeasured(distanceFromBottom: distanceFromBottom))
-        if distanceFromBottom > ConversationScrollDecider.settleTolerance { scheduleFlush(after: 0.05, reason: .layout) }
+        if decider.isFollowingLatest, distanceFromBottom > ConversationScrollDecider.settleTolerance {
+            scheduleFlush(after: 0.05, reason: .layout)
+        }
+        scheduleStateReports()
     }
 
     private func configureHeightCache() {
@@ -559,6 +567,9 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         captureAnchor().map { (id: $0.rowID, screenY: $0.distanceFromVisibleTop + Double(collectionView.adjustedContentInset.top)) }
     }
 
+    /// 測試用:目前釘住的閱讀錨(程式化捲動後應為 nil)。
+    var pinnedAnchorForTesting: ChatListScrollAnchor? { anchorPin.anchor }
+
     /// 測試用:某一列目前在畫面上的 y。
     func screenY(ofRow id: String) -> Double? {
         guard let indexPath = dataSource.indexPath(for: id), let frame = layout.layoutAttributesForItem(at: indexPath)?.frame else { return nil }
@@ -619,6 +630,13 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     }
 
     private func perform(_ command: ConversationScrollDecider.Command) {
+        switch command {
+        case .scrollToBottom, .scrollToRow, .pinToTopEdge:
+            // 決策者要求的程式化捲動:釘住的閱讀錨作廢(#923)。
+            anchorPin.releaseForProgrammaticScroll()
+        case .keepVisible:
+            break
+        }
         switch command {
         case .scrollToBottom(let animated):
             scrollToBottom(animated: animated)
