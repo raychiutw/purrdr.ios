@@ -132,4 +132,15 @@ struct OtherAgentsWaitingTests {
         #expect(AgentListProjection.paneLabel(paneID: "w2:p1", in: Self.snapshot(tabLabel: "1")) == "weather-app · Tab 1")
         #expect(AgentListProjection.paneLabel(paneID: "w9:p9", in: Self.snapshot(tabLabel: "修天氣")) == nil)
     }
+
+    @Test("查不到名稱時顯示白話的「Agent」,不露出 Pane ID(沒有快照時也一樣)")
+    func unknownPaneLabelIsPlainWord() {
+        let missing = AgentListProjection.displayLabel(paneID: "w9:p9", in: Self.snapshot(tabLabel: "修天氣"))
+        let noSnapshot = AgentListProjection.displayLabel(paneID: "w9:p9", in: nil)
+
+        #expect(!missing.contains("w9:p9"))
+        #expect(!noSnapshot.contains("w9:p9"))
+        #expect(missing == String(localized: "Agent"))
+        #expect(AgentListProjection.displayLabel(paneID: "w2:p1", in: Self.snapshot(tabLabel: "修天氣")) == "weather-app · 修天氣")
+    }
 }

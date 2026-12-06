@@ -269,6 +269,11 @@ extension AgentListProjection {
         return nil
     }
 
+    /// 給畫面用的名稱:查不到(沒有快照或 snapshot 沒有這個 Pane)時是白話的「Agent」,不露出 Pane ID。
+    package static func displayLabel(paneID: String, in snapshot: HostSnapshot?) -> String {
+        snapshot.flatMap { paneLabel(paneID: paneID, in: $0) } ?? String(localized: "Agent")
+    }
+
     /// 一個 Tab 在它的 workspace 裡的順序(1 起算);snapshot 沒有這個 Tab 時 `nil`。
     package static func tabPosition(of tabID: String?, in snapshot: HostSnapshot) -> (tab: Tab, position: Int)? {
         guard let tabID, let tab = snapshot.tabs.first(where: { $0.id == tabID }) else { return nil }

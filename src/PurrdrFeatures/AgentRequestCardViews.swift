@@ -255,7 +255,7 @@ struct OtherAgentsWaitingRow: View {
     let requests: AgentRequestsModel
     let paneID: String
     /// 其他 Pane 在聊天列上的名稱(卡片上方標示是哪個 Agent)。
-    let label: (String) -> String?
+    let label: (String) -> String
     @State private var isPresented = false
 
     var body: some View {
@@ -289,7 +289,7 @@ struct OtherAgentsWaitingRow: View {
 struct OtherAgentsWaitingSheet: View {
     let requests: AgentRequestsModel
     let paneID: String
-    let label: (String) -> String?
+    let label: (String) -> String
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -300,9 +300,10 @@ struct OtherAgentsWaitingSheet: View {
                     ForEach(cards) { card in
                         VStack(alignment: .leading, spacing: 6) {
                             // 多張卡時要看得出是哪個 Agent(workspace · Tab,與聊天列同一個名稱規則)。
-                            Text(verbatim: label(card.request.paneId) ?? card.request.paneId)
+                            Text(verbatim: label(card.request.paneId))
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.secondary)
+                                .accessibilityAddTraits(.isHeader)
                                 .accessibilityIdentifier("conversation.otherAgentsWaiting.label")
                             if card.request.question != nil {
                                 QuestionCard(requests: requests, card: card)
