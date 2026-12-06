@@ -516,6 +516,58 @@ extension XCUIApplication {
     /// Demo 模式中,浮動 tab 膠囊上方的「Demo 模式 · 結束 Demo」膠囊(#741)。
     var demoExitCapsule: XCUIElement { descendants(matching: .any)["demo.exit"].firstMatch }
 
+    /// Demo 模式中,把目前 tab 的列表捲到底,最後一列要完整在「結束 Demo」膠囊上方、而且點得到(#995):
+    /// 否則靠底的列被膠囊蓋住,點下去變成開結束確認。
+    /// 以畫面樹一次取所有 cell 的位置,最底的一列 = 最大的 maxY;連續兩次捲動位置不變就算到底。
+    /// 兩道檢查:frame 在膠囊 minY 之上,且該列 `isHittable`(被別的元素蓋住時系統回 false)。結束時捲回原位。
+    @MainActor
+    func assertLastRowClearsDemoCapsule(_ tab: AppTab, file: StaticString = #filePath, line: UInt = #line) {
+        let capsule = demoExitCapsule
+        XCTAssertTrue(capsule.waitUntilExists(timeout: 10), "\(tab.rawValue) 沒有結束膠囊", file: file, line: line)
+        let capsuleTop = capsule.frame.minY
+
+        // 取不到畫面樹(轉場中)不算「位置沒變」:等到取得為止;逾時明確失敗。
+        func lowestCellBottom() -> CGFloat? {
+            var result: CGFloat?
+            _ = UITestWait.until(timeout: 5) {
+                guard let tree = try? snapshot() else { return false }
+                var maxY: CGFloat?
+                func walk(_ node: any XCUIElementSnapshot) {
+                    if node.elementType == .cell, node.frame.height > 0 { maxY = max(maxY ?? node.frame.maxY, node.frame.maxY) }
+                    node.children.forEach(walk)
+                }
+                walk(tree)
+                result = maxY
+                return true
+            }
+            return result
+        }
+
+        var previous: CGFloat?
+        var unchanged = 0
+        var swipes = 0
+        while unchanged < 2, swipes < 12 {
+            swipeUp(velocity: .fast)
+            swipes += 1
+            guard let current = lowestCellBottom() else {
+                XCTFail("\(tab.rawValue) 取不到畫面樹或列表沒有任何 cell(結構不是 List/Collection?)", file: file, line: line)
+                return
+            }
+            unchanged = current == previous ? unchanged + 1 : 0
+            previous = current
+        }
+        guard unchanged >= 2, let bottom = previous else {
+            XCTFail("\(tab.rawValue) 捲了 \(swipes) 次還沒到底", file: file, line: line)
+            return
+        }
+        XCTAssertLessThanOrEqual(bottom, capsuleTop + 1, "\(tab.rawValue) 捲到底後最後一列(最底 maxY \(bottom))被結束膠囊(minY \(capsuleTop))蓋住", file: file, line: line)
+        // 最底的那一列:同一個位置的 cell 必須是 isHittable(沒被膠囊或別的元素蓋住)。
+        let lowest = cells.allElementsBoundByIndex.max { $0.frame.maxY < $1.frame.maxY }
+        XCTAssertTrue(lowest?.isHittable == true, "\(tab.rawValue) 捲到底後最後一列點不到(被蓋住或不在畫面內)", file: file, line: line)
+        XCTAssertFalse(alerts.firstMatch.exists, "\(tab.rawValue) 檢查期間不該出現結束確認", file: file, line: line)
+        for _ in 0..<(swipes + 1) { swipeDown(velocity: .fast) }
+    }
+
     /// 點結束膠囊並在確認對話框按「End Demo Mode」(#741)。
     @MainActor
     func endDemoMode(file: StaticString = #filePath, line: UInt = #line) {
