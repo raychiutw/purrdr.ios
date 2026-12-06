@@ -1,5 +1,6 @@
 #if os(macOS)
 import Foundation
+import Observation
 import PurrdrAgentFeatures
 import PurrdrFeatures
 import PurrdrNotificationContent
@@ -7,6 +8,8 @@ import PurrdrTestSupport
 import Testing
 
 /// 設定裡「即時動態」列的狀態與「重新顯示」(#987)。Seam:`LiveActivityModel` 的 `status` 與 `redisplay()`;控制器用替身。
+final class LiveStatusChangeCounter: @unchecked Sendable { var count = 0 }
+
 @MainActor
 @Suite("即時動態設定列")
 struct LiveActivityStatusTests {
@@ -97,6 +100,63 @@ struct LiveActivityStatusTests {
         await model.redisplay()
         #expect(controller.applied.count == 2)
         #expect(model.status == .failed)
+    }
+
+    @Test("重新顯示失敗的說明要留著:後續 update 與 refreshStatus 不會悄悄蓋回已關閉")
+    func failureStaysUntilNextAttempt() async {
+        let model = model()
+        await model.update(Self.busy())
+        controller.nextResult = .notRunning
+        await model.redisplay()
+        #expect(model.status == .failed)
+        model.refreshStatus()
+        #expect(model.status == .failed)
+        await model.update(Self.busy())
+        #expect(model.status == .failed)
+        // 使用者再按、這次成功:說明消失
+        controller.nextResult = .running
+        await model.redisplay()
+        #expect(model.status == .showing)
+        model.refreshStatus()
+        #expect(model.status == .showing)
+    }
+
+    @Test("失敗之後內容變了、自動開成功:說明消失")
+    func failureClearsWhenAutomaticOpenSucceeds() async {
+        let model = model()
+        await model.update(Self.busy())
+        controller.nextResult = .notRunning
+        await model.redisplay()
+        #expect(model.status == .failed)
+        controller.nextResult = .running
+        await model.update([LiveActivityModelTests.agent("p1", .working), LiveActivityModelTests.agent("p2", .blocked)])
+        #expect(model.status == .showing)
+    }
+
+    @Test("系統設定關掉時,失敗說明讓位給「系統設定未允許」")
+    func failureYieldsToSystemDisabled() async {
+        let model = model()
+        await model.update(Self.busy())
+        controller.nextResult = .notRunning
+        await model.redisplay()
+        controller.areActivitiesEnabled = false
+        model.refreshStatus()
+        #expect(model.status == .systemDisabled)
+    }
+
+    @Test("狀態沒變就不寫:@Observable 不會多餘通知畫面重畫")
+    func statusIsWrittenOnlyWhenChanged() async {
+        let model = model()
+        await model.update(Self.busy())
+        let counter = LiveStatusChangeCounter()
+        withObservationTracking { _ = model.status } onChange: { counter.count += 1 }
+        model.refreshStatus()
+        await model.update(Self.busy())
+        model.refreshStatus()
+        #expect(counter.count == 0)
+        controller.hasLiveActivity = false
+        model.refreshStatus()
+        #expect(counter.count == 1)
     }
 
     @Test("「重新顯示」只在系統未允許或未登入時停用")

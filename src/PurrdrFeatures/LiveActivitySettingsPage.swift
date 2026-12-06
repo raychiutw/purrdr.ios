@@ -1,13 +1,11 @@
 import SwiftUI
-#if canImport(UIKit)
-import UIKit
-#endif
 
 /// 設定「即時動態」頁(#987):狀態一句話,加「重新顯示」;系統設定沒開時一步一句說明去哪裡打開。
 struct LiveActivitySettingsPage: View {
     let model: LiveActivityModel
+    /// 開系統設定走設定 model 的平台服務(#987)。
+    let settings: SettingsModel
 
-    @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -27,7 +25,7 @@ struct LiveActivitySettingsPage: View {
                     Section {
                         Text("1. Tap “Open Settings”.")
                         Text("2. Turn on “Live Activities”.")
-                        Button("Open Settings", systemImage: "gearshape") { openSystemSettings() }
+                        Button("Open Settings", systemImage: "gearshape") { settings.openSystemSettings() }
                             .listAction()
                             .accessibilityIdentifier("settings.liveActivity.openSettings")
                     }
@@ -56,18 +54,12 @@ struct LiveActivitySettingsPage: View {
     private var statusText: some View {
         switch model.status {
         case .showing: Text("Showing")
-        case .closed: Text("Closed")
-        case .systemDisabled: Text("Turned Off")
+        case .closed: Text("Closed by you")
+        case .systemDisabled: Text("Off in Settings")
         case .noContent: Text("No agents to show")
         case .signedOut: Text("Sign in to use this")
         case .failed: Text("Couldn’t show. Try again.")
         }
-    }
-
-    private func openSystemSettings() {
-        #if canImport(UIKit)
-        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-        #endif
     }
 }
 

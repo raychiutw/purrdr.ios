@@ -3581,13 +3581,13 @@
         }
       }
     },
-    "Closed" : {
+    "Closed by you" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已關閉"
+            "value" : "你已關掉這張"
           }
         }
       }
@@ -9677,6 +9677,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "關閉"
+          }
+        }
+      }
+    },
+    "Off in Settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "系統設定裡已關閉"
           }
         }
       }
@@ -17834,17 +17845,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟自動更新。"
-          }
-        }
-      }
-    },
-    "Turned Off" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已關閉(系統設定)"
           }
         }
       }

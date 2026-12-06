@@ -33,15 +33,15 @@ final class SettingsUITests: XCTestCase {
             XCTAssertTrue(row.exists, "設定根頁沒有 \(page) 這一列")
         }
 
-        // 即時動態(#987):一列狀態加「重新顯示」。這個啟動沒有登入帳號(或模擬器沒開即時動態),狀態是「登入後才能使用」或「已關閉(系統設定)」、按鈕停用;各狀態的規則由 model 單元測試守。
+        // 即時動態(#987):一列狀態加「重新顯示」。這個啟動沒有登入帳號,狀態是「登入後才能使用」、按鈕停用;其餘狀態的規則由 model 單元測試守,系統未允許見 `testLiveActivitySystemDisabledShowsSteps`。
         app.openSettingsPage("liveActivity")
         XCTAssertTrue(app.element("settings.liveActivity.status").waitUntilExists(timeout: 5), "即時動態沒有狀態列")
         let showAgain = app.buttons["settings.liveActivity.showAgain"].firstMatch
         XCTAssertTrue(showAgain.waitUntilExists(timeout: 5), "即時動態沒有「重新顯示」")
         let statusLabel = app.element("settings.liveActivity.status").label
-        XCTAssertTrue(statusLabel.contains("Sign in to use this") || statusLabel.contains("Turned Off"), "狀態要說明為什麼不能用:\(statusLabel)")
-        XCTAssertFalse(showAgain.isEnabled, "沒登入或系統未允許時「重新顯示」要停用")
-        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(statusLabel.contains("Sign in to use this"), "沒登入時狀態要說明:\(statusLabel)")
+        XCTAssertFalse(showAgain.isEnabled, "沒登入時「重新顯示」要停用")
+        app.buttons["BackButton"].firstMatch.tap()
 
         // 聊天與輸入:Return 送出、觸覺、送出可撤回(0–10 秒的 Stepper,說明在註腳)、用量顯示。
         app.openSettingsPage("chatAndInput")
@@ -115,6 +115,16 @@ final class SettingsUITests: XCTestCase {
 
     /// String Catalog 真的套用到 package 裡的畫面(畫面字串在 PurrdrFeatures,catalog 在 app)。
     @MainActor
+    func testLiveActivitySystemDisabledShowsSteps() {
+        let app = XCUIApplication.launchUITesting(flags: [.uiTestingMember, .uiTestingLiveActivityOff])
+        app.openSettingsPage("liveActivity")
+        XCTAssertTrue(app.element("settings.liveActivity.status").waitUntilExists(timeout: 5), "即時動態沒有狀態列")
+        XCTAssertTrue(app.element("settings.liveActivity.status").label.contains("Off in Settings"), "系統關掉時狀態要說明")
+        XCTAssertTrue(app.element("settings.liveActivity.steps").waitUntilExists(timeout: 5), "系統關掉時要顯示兩步說明")
+        XCTAssertTrue(app.buttons["settings.liveActivity.openSettings"].firstMatch.exists, "沒有「打開設定」")
+        XCTAssertFalse(app.buttons["settings.liveActivity.showAgain"].firstMatch.isEnabled, "系統關掉時「重新顯示」要停用")
+    }
+
     func testTraditionalChineseInterface() {
         let app = XCUIApplication.launchUITesting(arguments: ["-AppleLanguages", "(zh-Hant)", "-AppleLocale", "zh_TW"])
 

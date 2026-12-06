@@ -288,7 +288,7 @@ struct SettingsTab: View {
                 GeneralNotificationsPage(hosts: hosts, member: member, flow: flow)
             case .liveActivity:
                 if let model = settings.liveActivity {
-                    LiveActivitySettingsPage(model: model)
+                    LiveActivitySettingsPage(model: model, settings: settings.model)
                 }
             case .generalAppearance:
                 AppearanceSettingsPage(model: settings.model)

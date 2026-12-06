@@ -99,6 +99,8 @@ public final class LiveActivityModel {
     @ObservationIgnored private var lastContent: LiveActivityContentState?
     @ObservationIgnored private var isActivityRunning = false
     @ObservationIgnored private var isShutDown = false
+    /// 使用者按「重新顯示」沒開成:說明留到下一次成功或再按(不被後續的重算悄悄蓋回「已關閉」)。
+    @ObservationIgnored private var redisplayFailed = false
     /// 顯示中最早到期的時間:app 據此排程重新評估,不靠輪詢。
     public private(set) var nextEvaluation: Date?
 
@@ -151,6 +153,7 @@ public final class LiveActivityModel {
         } else {
             // 控制器回報活動已不在(被滑掉、系統不允許、request 失敗)就不算執行中,之後全部結束時不必再 end。
             isActivityRunning = await controller.apply(content, staleDate: nextEvaluation) == .running
+            if isActivityRunning { redisplayFailed = false }
         }
     }
 
@@ -161,6 +164,7 @@ public final class LiveActivityModel {
         lastContent = nil
         nextEvaluation = nil
         isActivityRunning = false
+        redisplayFailed = false
         await controller.end()
         snapshot.clear()
         widgets.reload()
@@ -170,26 +174,32 @@ public final class LiveActivityModel {
 
     /// 重算設定列的狀態(畫面出現、回前景、活動結束、每次更新後)。
     public func refreshStatus() {
+        let next: LiveActivityStatus
         if isShutDown {
-            status = .signedOut
+            next = .signedOut
         } else if !controller.areActivitiesEnabled {
-            status = .systemDisabled
+            next = .systemDisabled
         } else if controller.hasLiveActivity {
-            status = .showing
+            redisplayFailed = false
+            next = .showing
         } else if lastContent?.isEmpty ?? true {
-            status = .noContent
+            redisplayFailed = false
+            next = .noContent
         } else {
-            status = .closed
+            next = redisplayFailed ? .failed : .closed
         }
+        // 值有變才寫:@Observable 的寫入會通知畫面重畫。
+        if status != next { status = next }
     }
 
     /// 「重新顯示」:略過內容去重,以目前內容再要一張(只在前景能開始)。沒有內容、登出、系統不允許時不開,狀態說明原因。
     public func redisplay() async {
+        redisplayFailed = false
         refreshStatus()
         guard !isShutDown, controller.areActivitiesEnabled, let content = lastContent, !content.isEmpty else { return }
         isActivityRunning = await controller.apply(content, staleDate: nextEvaluation) == .running
+        redisplayFailed = !isActivityRunning
         refreshStatus()
-        if !isActivityRunning { status = .failed }
     }
 
     /// 重新登入後恢復。

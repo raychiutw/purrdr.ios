@@ -167,8 +167,10 @@ final class NoLiveActivityController: LiveActivityControlling {
     var onToken: (@MainActor (String?) -> Void)?
     func apply(_ content: LiveActivityContentState, staleDate: Date?) async -> LiveActivityApplyResult { .notRunning }
     func end() async {}
-    var areActivitiesEnabled: Bool { true }
+    /// UI 測試 `-uiTestingLiveActivityOff` 模擬使用者在系統設定關掉即時動態。
+    let areActivitiesEnabled: Bool
     var hasLiveActivity: Bool { false }
+    init(areActivitiesEnabled: Bool = true) { self.areActivitiesEnabled = areActivitiesEnabled }
     var onActivityEnded: (@MainActor () -> Void)?
 }
 

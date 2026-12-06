@@ -204,6 +204,8 @@ extension XCUIApplication {
         for _ in 0..<4 where cover.exists && row.frame.maxY > cover.frame.minY - 8 {
             swipeUp()
         }
+        // 捲完仍被膠囊蓋住就明確失敗(否則 tap 會落在「結束 Demo」上、變成開結束確認)。
+        XCTAssertFalse(cover.exists && row.frame.maxY > cover.frame.minY, "\(page) 這一列被「結束 Demo」膠囊蓋住:\(row.frame) \(cover.frame)", file: file, line: line)
         row.tap()
     }
 
