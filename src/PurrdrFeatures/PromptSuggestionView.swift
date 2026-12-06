@@ -7,7 +7,8 @@ import SwiftUI
 ///   圓角 20pt 與輸入卡片同心;「減少透明度」時退回不透明系統底加 `.separator` 邊。
 /// - 固定一行內容(主要色,無圖示與小標,#992),右側 tinted 膠囊「填入」(主色字)。整張卡是一顆按鈕(≥ 44pt),
 ///   點了只填入輸入框、不送出。
-/// - AX 字級完整換行、「填入」換到下方(#249);一般字級永遠一行,所以鍵盤讓位時的 `isCompact` 只影響上下內距。
+/// - AX 字級完整換行、「填入」換到下方(#249);鍵盤讓位時(`isCompact`,#196)一律一行(AX 字級也是,否則高度超出
+///   `ComposerKeyboardLayout.compactHeight` 的估算),「填入」留在右側,上下內距歸零。
 /// - VoiceOver 念「建議：<內容>，填入」。
 struct PromptSuggestionView: View {
     let suggestion: String
@@ -17,23 +18,22 @@ struct PromptSuggestionView: View {
 
     static let cornerRadius: CGFloat = 20
 
-    /// 內容的行數上限(#992):固定一行;AX 字級完整換行(DESIGN.md「支援到 AX5 不截斷」)。
-    static func lineLimit(for size: DynamicTypeSize) -> Int? { size.isAccessibilitySize ? nil : 1 }
+    /// 內容的行數上限(#992):固定一行;只有完整卡片的 AX 字級完整換行(DESIGN.md「支援到 AX5 不截斷」),
+    /// 鍵盤讓位的一行版(`isCompact`)永遠一行。
+    static func lineLimit(for size: DynamicTypeSize, isCompact: Bool) -> Int? {
+        size.isAccessibilitySize && !isCompact ? nil : 1
+    }
 
     /// 「填入」膠囊的淡綠底：主色疊在卡片底上的不透明度(主色字對它 ≥ 4.5:1,`AccessibleColorsTests`)。
     static let fillInTintOpacity = 0.1
 
     var body: some View {
         Button(action: accept) {
-            // AX 字級的完整卡片：「填入」換到內容下方，小標與內容才有整寬可換行(並排時被擠到截字,#249)。
+            // AX 字級的完整卡片：「填入」換到內容下方，內容才有整寬可換行(並排時被擠到截字,#249)。
             let layout = !isCompact && dynamicTypeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 10))
             layout {
-                Text(verbatim: suggestion)
-                    .font(.subheadline)
-                    .foregroundStyle(Color.primary)
-                    .lineLimit(Self.lineLimit(for: dynamicTypeSize))
-                    .multilineTextAlignment(.leading)
+                PromptSuggestionText(suggestion: suggestion, isCompact: isCompact)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 Text("Fill In")
                     .font(.subheadline.weight(.semibold))
@@ -54,5 +54,20 @@ struct PromptSuggestionView: View {
         .accessibilityLabel(Text("Suggestion: \(suggestion), Fill In"))
         .accessibilityHint(Text("Puts the suggestion in the message box without sending it."))
         .accessibilityIdentifier("conversation.suggestion")
+    }
+}
+
+/// 建議卡裡的建議文字(獨立出來讓 iOS 測試量測渲染高度,#992)。
+struct PromptSuggestionText: View {
+    let suggestion: String
+    var isCompact = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        Text(verbatim: suggestion)
+            .font(.subheadline)
+            .foregroundStyle(Color.primary)
+            .lineLimit(PromptSuggestionView.lineLimit(for: dynamicTypeSize, isCompact: isCompact))
+            .multilineTextAlignment(.leading)
     }
 }
