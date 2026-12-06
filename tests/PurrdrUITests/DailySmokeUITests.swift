@@ -576,6 +576,7 @@ final class DailySmokeUITests: XCTestCase {
             for tab in [AppTab.chats, .files, .traffic, .settings] {
                 app.openTab(tab)
                 XCTAssertTrue(app.demoExitCapsule.waitUntilExists(timeout: 10), "\(tab.rawValue) 沒有結束 Demo 的膠囊")
+                app.assertLastRowClearsDemoCapsule(tab)
             }
             XCTAssertFalse(app.buttons["hosts.demo.remove"].exists, "不該再有「移除範例主機」")
         }

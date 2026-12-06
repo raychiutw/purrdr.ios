@@ -516,6 +516,40 @@ extension XCUIApplication {
     /// Demo 模式中,浮動 tab 膠囊上方的「Demo 模式 · 結束 Demo」膠囊(#741)。
     var demoExitCapsule: XCUIElement { descendants(matching: .any)["demo.exit"].firstMatch }
 
+    /// Demo 模式中,把目前 tab 的列表捲到底,最後一列要完整在「結束 Demo」膠囊上方(#995):
+    /// 否則靠底的列被膠囊蓋住,點下去變成開結束確認。以畫面樹一次取所有 cell 的位置(最底的一列 = 最大 maxY),
+    /// 連續兩次捲動位置不變就算到底。
+    @MainActor
+    func assertLastRowClearsDemoCapsule(_ tab: AppTab, file: StaticString = #filePath, line: UInt = #line) {
+        let capsule = demoExitCapsule
+        XCTAssertTrue(capsule.waitUntilExists(timeout: 10), "\(tab.rawValue) 沒有結束膠囊", file: file, line: line)
+        func lastRowMaxY() -> CGFloat? {
+            guard let tree = try? snapshot() else { return nil }
+            var maxY: CGFloat?
+            func walk(_ node: any XCUIElementSnapshot) {
+                if node.elementType == .cell, node.frame.height > 0 { maxY = max(maxY ?? node.frame.maxY, node.frame.maxY) }
+                node.children.forEach(walk)
+            }
+            walk(tree)
+            return maxY
+        }
+        var previous: CGFloat?
+        var unchanged = 0
+        for _ in 0..<30 where unchanged < 2 {
+            swipeUp(velocity: .fast)
+            let current = lastRowMaxY()
+            unchanged = (current != nil && current == previous) ? unchanged + 1 : 0
+            previous = current
+        }
+        guard let lastY = previous else {
+            XCTFail("\(tab.rawValue) 的列表沒有任何 cell", file: file, line: line)
+            return
+        }
+        let capsuleTop = capsule.frame.minY
+        XCTAssertLessThanOrEqual(lastY, capsuleTop + 1, "\(tab.rawValue) 捲到底後最後一列(maxY \(lastY))被結束膠囊(minY \(capsuleTop))蓋住", file: file, line: line)
+        swipeDown(velocity: .fast)
+    }
+
     /// 點結束膠囊並在確認對話框按「End Demo Mode」(#741)。
     @MainActor
     func endDemoMode(file: StaticString = #filePath, line: UInt = #line) {

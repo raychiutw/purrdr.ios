@@ -33,6 +33,7 @@ final class DemoModeUITests: XCTestCase {
             if tabBar.exists {
                 XCTAssertLessThanOrEqual(capsule.frame.maxY, tabBar.frame.minY + 1, "\(tab.rawValue) 的結束膠囊沒有在 tab 膠囊上方")
             }
+            app.assertLastRowClearsDemoCapsule(tab)
         }
 
         app.openTab(.chats)
