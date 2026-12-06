@@ -18,52 +18,63 @@ final class SystemLiveActivityController: LiveActivityControlling {
         self.diagnostics = diagnostics
     }
 
-    var areActivitiesEnabled: Bool { ActivityAuthorizationInfo().areActivitiesEnabled }
-
-    /// 只有 `.active`／`.stale` 算還在;`.ended`／`.dismissed`(使用者滑掉或系統結束)不算(#988)。
-    var hasActiveActivity: Bool { Self.liveActivity(current ?? Activity<PurrdrActivityAttributes>.activities.first) != nil }
-
-    private static func liveActivity(_ activity: Activity<PurrdrActivityAttributes>?) -> Activity<PurrdrActivityAttributes>? {
-        guard let activity else { return nil }
+    /// ActivityKit 的狀態轉成可測的 `LiveActivityPhase`(「還在」的判斷在 `LiveActivityLiveness`)。
+    private static func phase(of activity: Activity<PurrdrActivityAttributes>) -> LiveActivityPhase {
         switch activity.activityState {
-        case .active, .stale: return activity
-        default: return nil
+        case .active: .active
+        case .stale: .stale
+        case .ended: .ended
+        case .dismissed: .dismissed
+        @unknown default: .unknown
         }
+    }
+
+    private static func isLive(_ activity: Activity<PurrdrActivityAttributes>) -> Bool {
+        LiveActivityLiveness.isLive(phase(of: activity))
+    }
+
+    /// 還在的那張:先看手上的,再看系統留著的(冷啟動);被滑掉或結束的不算(#988)。
+    private func liveActivity() -> Activity<PurrdrActivityAttributes>? {
+        if let current, Self.isLive(current) { return current }
+        return Activity<PurrdrActivityAttributes>.activities.first(where: Self.isLive)
     }
 
     func apply(_ content: LiveActivityContentState, staleDate: Date?) async {
         let activityContent = ActivityContent(
             state: content, staleDate: staleDate, relevanceScore: content.needsYou > 0 ? 100 : 50)
-        // 已結束或被滑掉的活動不能再更新:放掉舊的,走下面重新開一張。
-        if let ended = current, Self.liveActivity(ended) == nil {
+        // 手上那張已被滑掉或結束:放掉(清 current、取消權杖訂閱、權杖交回 nil,後台不留失效權杖);
+        // 之後有活動就接上、沒有就重新開一張,新活動的權杖由 adopt 再交出。
+        if let held = current, !Self.isLive(held) {
             current = nil
             tokenTask?.cancel()
             tokenTask = nil
+            onToken?(nil)
         }
-        let existing = Self.liveActivity(current) ?? Activity<PurrdrActivityAttributes>.activities.lazy.compactMap { Self.liveActivity($0) }.first
-        if let activity = existing {
+        let existing = liveActivity()
+        let action = LiveActivityOpenAction.decide(
+            hasLiveActivity: existing != nil, areActivitiesEnabled: ActivityAuthorizationInfo().areActivitiesEnabled)
+        switch action {
+        case .update:
+            guard let activity = existing else { return }
             adopt(activity)
             // ActivityKit 的 update 是 nonisolated async;活動物件只在主執行緒持有與使用,這裡不會有並行存取。
             nonisolated(unsafe) let unsafeActivity = activity
             await unsafeActivity.update(activityContent)
-            return
-        }
-        // 使用者在系統設定關掉即時動態就不開;只能在前景開始,失敗(例如在背景)留給下一次前景。
-        let enabled = areActivitiesEnabled
-        let enabledValue = enabled ? 1 : 0
-        guard enabled else {
-            diagnostics?.record(.liveActivity(code: "request_skipped", reason: "disabled", value: enabledValue))
-            return
-        }
-        do {
-            let activity = try Activity.request(
-                attributes: PurrdrActivityAttributes(), content: activityContent, pushType: .token)
-            diagnostics?.record(.liveActivity(code: "request_ok", reason: nil, value: enabledValue))
-            adopt(activity)
-        } catch {
-            // 只記錯誤的 domain 與代碼(種類,不含說明文字與內容)。
-            let nsError = error as NSError
-            diagnostics?.record(.liveActivity(code: "request_failed", reason: "\(nsError.domain).\(nsError.code)", value: enabledValue))
+        case .skippedDisabled:
+            // 使用者在系統設定關掉即時動態:不開。留診斷好分辨「系統不允許」與「app 沒要求」(沒有紀錄才是 app 沒要求)。
+            diagnostics?.record(.liveActivity(code: .requestSkippedDisabled, reason: nil))
+        case .request:
+            // 只能在前景開始;失敗(例如在背景)留給下一次前景。
+            do {
+                let activity = try Activity.request(
+                    attributes: PurrdrActivityAttributes(), content: activityContent, pushType: .token)
+                diagnostics?.record(.liveActivity(code: .requestOK, reason: nil))
+                adopt(activity)
+            } catch {
+                // 只記錯誤的 domain 與代碼(種類,不含說明文字與內容)。
+                let nsError = error as NSError
+                diagnostics?.record(.liveActivity(code: .requestFailed, reason: "\(nsError.domain).\(nsError.code)"))
+            }
         }
     }
 
@@ -102,8 +113,6 @@ final class SystemWidgetReloader: WidgetReloading {
 @MainActor
 final class NoLiveActivityController: LiveActivityControlling {
     var onToken: (@MainActor (String?) -> Void)?
-    var hasActiveActivity: Bool { false }
-    var areActivitiesEnabled: Bool { false }
     func apply(_ content: LiveActivityContentState, staleDate: Date?) async {}
     func end() async {}
 }

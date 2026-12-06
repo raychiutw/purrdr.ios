@@ -15,27 +15,13 @@ final class FakeLiveActivityController: LiveActivityControlling {
     var staleDates: [Date?] = []
     var endCount = 0
     var onToken: (@MainActor (String?) -> Void)?
-    var hasActiveActivity = false
-    var areActivitiesEnabled = true
 
-    /// 仿真實控制器:已有活動就更新,沒有且系統允許才開一張(`requests` 數開了幾次)。
-    var requests = 0
     func apply(_ content: LiveActivityContentState, staleDate: Date?) async {
         applied.append(content)
         staleDates.append(staleDate)
-        if !hasActiveActivity, areActivitiesEnabled {
-            requests += 1
-            hasActiveActivity = true
-        }
     }
 
-    func end() async {
-        endCount += 1
-        hasActiveActivity = false
-    }
-
-    /// 使用者滑掉或系統結束。
-    func dismissBySystem() { hasActiveActivity = false }
+    func end() async { endCount += 1 }
 }
 
 @MainActor
@@ -99,49 +85,6 @@ struct LiveActivityModelTests {
         clock.now += 60
         await model.update([Self.agent("p1", .blocked)])
         #expect(controller.applied.last?.rows.first?.updatedAt == clock.now)
-    }
-
-    @Test("活動被滑掉後內容變化,會重新開一張(#988)")
-    func reopensAfterDismissWhenContentChanges() async {
-        let model = model()
-        await model.update([Self.agent("p1", .working)])
-        #expect(controller.requests == 1)
-        controller.dismissBySystem()
-        await model.update([Self.agent("p1", .blocked)])
-        #expect(controller.requests == 2)
-        #expect(controller.hasActiveActivity)
-    }
-
-    @Test("活動被滑掉後內容沒變,不自動重開")
-    func doesNotReopenWhenContentUnchanged() async {
-        let model = model()
-        await model.update([Self.agent("p1", .working)])
-        controller.dismissBySystem()
-        await model.update([Self.agent("p1", .working)])
-        #expect(controller.requests == 1)
-        #expect(controller.applied.count == 1)
-    }
-
-    @Test("登出後的更新被忽略,不開活動")
-    func shutdownDoesNotRequest() async {
-        let model = model()
-        await model.update([Self.agent("p1", .working)])
-        await model.shutdown()
-        await model.update([Self.agent("p1", .blocked)])
-        #expect(controller.requests == 1)
-        #expect(controller.hasActiveActivity == false)
-    }
-
-    @Test("系統不允許時不 request;之後允許且內容變化才開")
-    func doesNotRequestWhenDisabled() async {
-        controller.areActivitiesEnabled = false
-        let model = model()
-        await model.update([Self.agent("p1", .working)])
-        #expect(controller.requests == 0)
-        #expect(controller.applied.isEmpty)
-        controller.areActivitiesEnabled = true
-        await model.update([Self.agent("p1", .blocked)])
-        #expect(controller.requests == 1)
     }
 
     @Test("內容沒變不重複更新;變了才更新,小工具跟著重載")
