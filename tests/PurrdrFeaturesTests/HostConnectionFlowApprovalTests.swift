@@ -11,6 +11,7 @@ private final class ApprovalHTTP: HostServiceHTTPSending, @unchecked Sendable {
     private let lock = NSLock()
     private var statuses: [String]
     private(set) var statusPolls = 0
+    private(set) var revokeCount = 0
     let pairBody: String
 
     init(pairApproval: String?, statuses: [String]) {
@@ -20,7 +21,10 @@ private final class ApprovalHTTP: HostServiceHTTPSending, @unchecked Sendable {
     }
 
     func post(_ url: URL, bearerToken: String?, body: Data?) async throws -> HostServiceHTTPResponse {
-        if url.path() == "/v1/revoke" { return HostServiceHTTPResponse(status: 204, body: Data()) }
+        if url.path() == "/v1/revoke" {
+            lock.withLock { revokeCount += 1 }
+            return HostServiceHTTPResponse(status: 204, body: Data())
+        }
         return HostServiceHTTPResponse(status: 200, body: Data(pairBody.utf8))
     }
 
@@ -150,6 +154,51 @@ struct HostConnectionFlowApprovalTests {
 
         #expect(flow.phase == .editing)
         #expect(http.statusPolls == 0)
+    }
+}
+
+extension HostConnectionFlowApprovalTests {
+    /// 等一下讓不等待的撤銷請求有機會送出去(撤銷是不等待結果的背景請求)。
+    private func settle() async { try? await Task.sleep(for: .milliseconds(300)) }
+
+    @Test("還在等核准時取消:不對主機送撤銷(待核准的權杖主機一律拒絕撤銷);請求留到 10 分鐘作廢")
+    func cancelWhilePendingDoesNotRevoke() async throws {
+        let http = ApprovalHTTP(pairApproval: Self.pending, statuses: [Self.pending])
+        let flow = await flow(http, sleep: RecordingSleeper().sleep)
+        let testing = Task { await flow.test(Self.draft) }
+        for _ in 0..<400 where flow.phase != .awaitingApproval(code: "482913") { try await Task.sleep(for: .milliseconds(5)) }
+
+        flow.cancelTest()
+        testing.cancel()
+        await testing.value
+        flow.discardUnsavedPairing()
+        await settle()
+
+        #expect(http.revokeCount == 0)
+    }
+
+    @Test("拒絕或過期後離開:權杖主機已作廢,不再送撤銷")
+    func leavingAfterDenialDoesNotRevoke() async throws {
+        let http = ApprovalHTTP(pairApproval: Self.pending, statuses: [#"{"status":"denied"}"#])
+        let flow = await flow(http, sleep: RecordingSleeper(fires: { $0 == Self.poll }).sleep)
+        await flow.test(Self.draft)
+
+        flow.discardUnsavedPairing()
+        await settle()
+
+        #expect(http.revokeCount == 0)
+    }
+
+    @Test("已核准但沒儲存就離開:照舊請主機撤銷這把權杖")
+    func leavingAfterApprovalStillRevokes() async throws {
+        let http = ApprovalHTTP(pairApproval: Self.pending, statuses: [#"{"status":"approved"}"#])
+        let flow = await flow(http, sleep: RecordingSleeper(fires: { $0 == Self.poll }).sleep)
+        await flow.test(Self.draft)
+
+        flow.discardUnsavedPairing()
+        await settle()
+
+        #expect(http.revokeCount == 1)
     }
 }
 

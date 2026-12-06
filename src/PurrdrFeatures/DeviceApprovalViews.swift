@@ -29,12 +29,12 @@ struct DeviceApprovalWaitingContent: View {
                     .font(.system(.largeTitle, design: .rounded, weight: .bold).monospacedDigit())
                     .textSelection(.enabled)
                     .accessibilityLabel(Text(verbatim: code.map(String.init).joined(separator: " ")))
-                    .accessibilityIdentifier("approval.waiting.code")
+                    .accessibilityIdentifier("deviceApproval.waiting.code")
             }
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("approval.waiting")
+        .accessibilityIdentifier("deviceApproval.waiting")
     }
 
     /// 123456 顯示成 123 456,好讀好比對。
@@ -48,20 +48,32 @@ struct DeviceApprovalWaitingContent: View {
 struct DeviceApprovalPrompts: ViewModifier {
     let sources: [DeviceApprovalSource]
     @Environment(\.scenePhase) private var scenePhase
-    /// 使用者按「稍後」收起的請求:這次不再自動跳出(請求仍在等,下次開 app 會再出現)。
-    @State private var postponed: Set<String> = []
+    @State private var queue = DeviceApprovalPromptQueue()
 
     private struct Pending: Identifiable {
+        let key: DeviceApprovalPromptKey
         let source: DeviceApprovalSource
         let request: DeviceApprovalRequest
-        var id: String { "\(source.id.hashValue)/\(request.id)" }
+        var id: DeviceApprovalPromptKey { key }
+    }
+
+    /// 目前所有能處理的請求,依主機順序排好。
+    private var entries: [Pending] {
+        sources.flatMap { source in
+            source.model.actionable.map {
+                Pending(key: DeviceApprovalPromptKey(host: source.host, requestID: $0.id), source: source, request: $0)
+            }
+        }
     }
 
     private var first: Pending? {
-        sources.lazy.compactMap { source in
-            source.model.actionable.first { !postponed.contains("\(source.id.hashValue)/\($0.id)") }
-                .map { Pending(source: source, request: $0) }
-        }.first
+        let all = entries
+        guard let key = queue.next(in: all.map(\.key)) else { return nil }
+        return all.first { $0.key == key }
+    }
+
+    private var ended: (source: DeviceApprovalSource, notice: DeviceApprovalsModel.EndedNotice)? {
+        sources.lazy.compactMap { source in source.model.endedNotice.map { (source, $0) } }.first
     }
 
     func body(content: Content) -> some View {
@@ -75,9 +87,32 @@ struct DeviceApprovalPrompts: ViewModifier {
                         }
                 }
             }
-            .sheet(item: Binding(get: { first }, set: { if $0 == nil, let current = first { postponed.insert(current.id) } })) { pending in
+            // 收起(稍後、下滑、核准完成)時,由畫面自己回報「它」是哪一筆;這裡不靠 first 猜。
+            .sheet(item: Binding(get: { first }, set: { _ in })) { pending in
                 DeviceApprovalSheet(hostName: pending.source.name, request: pending.request, model: pending.source.model)
+                    .onDisappear { queue.postpone(pending.key) }
             }
+            .alert(
+                "Request Ended",
+                isPresented: Binding(get: { ended != nil }, set: { if !$0 { ended?.source.model.dismissEndedNotice() } }),
+                presenting: ended?.notice
+            ) { _ in
+                Button("OK") {}
+            } message: { notice in
+                Text(Self.message(for: notice))
+            }
+            .reportsErrorDisplay(
+                ended.map { DisplayedError(Self.message(for: $0.notice), category: "DeviceApproval", code: "ended") },
+                area: "DeviceApprovalPrompts")
+    }
+
+    static func message(for notice: DeviceApprovalsModel.EndedNotice) -> String {
+        switch notice {
+        case .tooManyWrongCodes(let name):
+            String(localized: "Too many wrong numbers, so “\(name)” wasn’t added. It can try again with a new pairing code.")
+        case .alreadyEnded:
+            String(localized: "This request has already ended.")
+        }
     }
 }
 
@@ -122,7 +157,7 @@ struct DeviceApprovalSheet: View {
                             if digits != new { code = digits }
                             notice = nil
                         }
-                        .accessibilityIdentifier("approval.code")
+                        .accessibilityIdentifier("deviceApproval.code")
                 } header: {
                     Text("Look at the other device. Type the number it shows.")
                         .textCase(nil)
@@ -130,27 +165,29 @@ struct DeviceApprovalSheet: View {
                 if let notice {
                     Section {
                         ErrorLabel(notice.text, area: "DeviceApprovalSheet", error: notice.descriptor)
-                            .accessibilityIdentifier("approval.notice")
+                            .accessibilityIdentifier("deviceApproval.notice")
                     }
                 }
                 Section {
-                    Button("Allow") { Task { await answer(approve: true) } }
+                    Button("Allow") { Task { await approve() } }
                         .listAction()
                         .disabled(!DeviceApprovalFeature.isValidCode(code) || isSending)
-                        .accessibilityIdentifier("approval.allow")
-                    Button("Don’t Allow", role: .destructive) { Task { await answer(approve: false) } }
+                        .accessibilityIdentifier("deviceApproval.allow")
+                    Button("Don’t Allow", role: .destructive) { Task { await deny() } }
                         .destructiveListAction()
                         .disabled(isSending)
-                        .accessibilityIdentifier("approval.deny")
+                        .accessibilityIdentifier("deviceApproval.deny")
                 }
             }
             .navigationTitle("New Device")
-            .inlineNavigationTitle()
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
             .hidesCollapsedTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Later") { dismiss() }
-                        .accessibilityIdentifier("approval.later")
+                        .accessibilityIdentifier("deviceApproval.later")
                 }
             }
             .appSheetList()
@@ -158,13 +195,23 @@ struct DeviceApprovalSheet: View {
         }
         .appSheet(detents: [.medium, .large])
         .interactiveDismissDisabled(isSending)
-        .accessibilityIdentifier("approval.sheet")
+        .accessibilityIdentifier("deviceApproval.sheet")
     }
 
-    private func answer(approve: Bool) async {
+    private func approve() async {
         isSending = true
         defer { isSending = false }
-        switch await model.answer(id: request.id, approve: approve, code: code) {
+        show(await model.approve(id: request.id, code: code))
+    }
+
+    private func deny() async {
+        isSending = true
+        defer { isSending = false }
+        show(await model.deny(id: request.id))
+    }
+
+    private func show(_ outcome: DeviceApprovalsModel.AnswerOutcome) {
+        switch outcome {
         case .approved, .denied, .closed:
             break  // 請求離開清單,畫面自己收起來
         case .invalidCode:
@@ -185,14 +232,6 @@ private extension View {
     func numericCodeEntry() -> some View {
         #if os(iOS)
         keyboardType(.numberPad).textContentType(.oneTimeCode)
-        #else
-        self
-        #endif
-    }
-
-    func inlineNavigationTitle() -> some View {
-        #if os(iOS)
-        navigationBarTitleDisplayMode(.inline)
         #else
         self
         #endif

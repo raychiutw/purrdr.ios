@@ -31,7 +31,16 @@ public final class DeviceApprovalsModel {
         case failed
     }
 
+    /// 請求被結束時要告訴核准的人的說明(畫面顯示後呼叫 `dismissEndedNotice()`)。
+    public enum EndedNotice: Sendable, Equatable {
+        /// 驗證碼輸入錯太多次,主機把這筆作廢、新裝置被擋下。
+        case tooManyWrongCodes(deviceName: String)
+        /// 送出時請求已經結束(別處先處理或時間到)。
+        case alreadyEnded
+    }
+
     public private(set) var pending: [DeviceApprovalRequest] = []
+    public private(set) var endedNotice: EndedNotice?
     public private(set) var features: [String]?
     public private(set) var isReadOnly = false
     public private(set) var isOnline = true
@@ -40,6 +49,8 @@ public final class DeviceApprovalsModel {
 
     @ObservationIgnored private let host: any DeviceApprovalHosting
     @ObservationIgnored private var isRunning = false
+    /// 輸入過錯誤驗證碼的請求:之後被主機作廢,就是「錯太多次」。
+    @ObservationIgnored private var mismatched: Set<String> = []
 
     public init(host: any DeviceApprovalHosting) {
         self.host = host
@@ -80,21 +91,38 @@ public final class DeviceApprovalsModel {
         }
     }
 
-    /// 核准(要帶新裝置畫面上的 6 位數驗證碼)或拒絕。
-    public func answer(id: String, approve: Bool, code: String?) async -> AnswerOutcome {
+    /// 核准:要帶新裝置畫面上的 6 位數驗證碼。
+    public func approve(id: String, code: String) async -> AnswerOutcome {
         let current = availability
         guard current == .canAnswer else { return .blocked(current) }
+        let trimmed = code.trimmingCharacters(in: .whitespaces)
+        guard DeviceApprovalFeature.isValidCode(trimmed) else { return .invalidCode }
+        return await send(id: id, approve: true, code: trimmed)
+    }
+
+    /// 拒絕(不需要驗證碼)。
+    public func deny(id: String) async -> AnswerOutcome {
+        let current = availability
+        guard current == .canAnswer else { return .blocked(current) }
+        return await send(id: id, approve: false, code: nil)
+    }
+
+    public func dismissEndedNotice() { endedNotice = nil }
+
+    private func send(id: String, approve: Bool, code: String?) async -> AnswerOutcome {
         guard pending.contains(where: { $0.id == id }) else { return .closed }
-        let trimmed = code?.trimmingCharacters(in: .whitespaces) ?? ""
-        if approve, !DeviceApprovalFeature.isValidCode(trimmed) { return .invalidCode }
         do {
-            let outcome = try await host.answerDeviceApproval(id: id, approve: approve, verificationCode: approve ? trimmed : nil)
-            pending.removeAll { $0.id == id }
+            let outcome = try await host.answerDeviceApproval(id: id, approve: approve, verificationCode: code)
+            remove(id)
             return outcome == .approved ? .approved : .denied
         } catch DeviceApprovalError.codeMismatch {
+            mismatched.insert(id)
             return .codeMismatch
         } catch DeviceApprovalError.closed {
-            pending.removeAll { $0.id == id }
+            endedNotice = mismatched.contains(id)
+                ? .tooManyWrongCodes(deviceName: name(of: id))
+                : .alreadyEnded
+            remove(id)
             return .closed
         } catch HostServiceError.readOnlyDevice {
             isReadOnly = true
@@ -102,6 +130,15 @@ public final class DeviceApprovalsModel {
         } catch {
             return .failed
         }
+    }
+
+    private func name(of id: String) -> String {
+        pending.first { $0.id == id }?.deviceName ?? ""
+    }
+
+    private func remove(_ id: String) {
+        pending.removeAll { $0.id == id }
+        mismatched.remove(id)
     }
 
     private func observeOnce() async -> Bool {
@@ -137,8 +174,12 @@ public final class DeviceApprovalsModel {
         case .opened(let request):
             // 重送時以識別碼去重。
             if !pending.contains(where: { $0.id == request.id }) { pending.append(request) }
-        case .closed(let id, _):
-            pending.removeAll { $0.id == id }
+        case .closed(let id, let outcome):
+            // 輸入錯過驗證碼、最後被拒絕:是猜錯太多次被主機作廢。
+            if outcome == .denied, mismatched.contains(id) {
+                endedNotice = .tooManyWrongCodes(deviceName: name(of: id))
+            }
+            remove(id)
         }
     }
 }

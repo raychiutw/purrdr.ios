@@ -20,6 +20,7 @@ struct LaunchConfigurationLegacyParityTests {
         ("-demoAntigravity", .antigravity), ("-demoLongToolOutput", .longToolOutput), ("-demoNeedsYouWithStatusBanner", .needsYouWithStatusBanner),
         ("-demoNeedsYouLater", .needsYouLater), ("-demoGoesOffline", .goesOffline), ("-demoUsageReadDelayed", .usageReadDelayed),
         ("-demoAgentIntegration", .agentIntegration),
+        ("-demoDeviceApproval", .deviceApproval), ("-demoDeviceApprovalReadOnly", .deviceApprovalReadOnly),
     ]
 
     /// 原 `makeMemberSession`／`uiTestingMemberBackend` 的判斷順序。

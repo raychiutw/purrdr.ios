@@ -346,6 +346,9 @@ package final class HostConnectionFlow {
     package func discardUnsavedPairing() {
         guard let pairing, !pairing.isSaved else { return }
         self.pairing = nil
+        // 還在等核准、或已被拒絕／過期的權杖,主機一律拒絕撤銷(只能查核准狀態):
+        // 取消就只停止輪詢、本機丟掉,請求留在主機上,10 分鐘後自行作廢。
+        guard pairing.device.approval == .approved else { return }
         hostService.revokeWithoutWaiting(pairing.device.deviceToken, at: pairing.address, traffic: recorder)
     }
 

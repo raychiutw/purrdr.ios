@@ -50,6 +50,7 @@ struct HostServicePairingTests {
     struct StubHTTP: HostServiceHTTPSending {
         var response: HostServiceHTTPResponse
         func post(_ url: URL, bearerToken: String?, body: Data?) async throws -> HostServiceHTTPResponse { response }
+        func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse { throw HostServiceError.unexpectedResponse }
     }
 
     final class Recorded: @unchecked Sendable {

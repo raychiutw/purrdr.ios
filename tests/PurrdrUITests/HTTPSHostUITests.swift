@@ -48,9 +48,9 @@ final class HTTPSHostUITests: XCTestCase {
         // 先看到「等待核准」與要給另一支裝置看的驗證碼,核准後自動連上、不必再按任何按鈕。
         step("待核准:顯示等待與驗證碼,核准後自動連上") {
             pairManually(app, code: "PEND-0001")
-            let waiting = app.descendants(matching: .any)["approval.waiting"].firstMatch
+            let waiting = app.descendants(matching: .any)["deviceApproval.waiting"].firstMatch
             XCTAssertTrue(waiting.waitUntilExists(timeout: 15), "配對後沒有顯示等待核准")
-            let code = app.descendants(matching: .any)["approval.waiting.code"].firstMatch
+            let code = app.descendants(matching: .any)["deviceApproval.waiting.code"].firstMatch
             XCTAssertTrue(code.exists, "等待核准沒有顯示驗證碼")
             XCTAssertEqual(code.label, "4 8 2 9 1 3", "驗證碼不是主機給的那組")
             XCTAssertFalse(app.buttons["guide.save"].exists, "還沒核准不能儲存")

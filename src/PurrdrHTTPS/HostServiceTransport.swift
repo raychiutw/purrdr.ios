@@ -60,13 +60,6 @@ public protocol HostServiceHTTPSending: Sendable {
     func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse
 }
 
-extension HostServiceHTTPSending {
-    /// 沒實作 GET 的傳輸(測試替身)不能查核准狀態。
-    public func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse {
-        throw HostServiceError.unexpectedResponse
-    }
-}
-
 public struct HostServiceHTTPResponse: Sendable, Equatable {
     public var status: Int
     public var body: Data

@@ -12489,6 +12489,17 @@
         }
       }
     },
+    "Request Ended" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請求已結束"
+          }
+        }
+      }
+    },
     "Require Face ID" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17563,6 +17574,17 @@
         }
       }
     },
+    "This request has already ended." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個請求已經結束了。"
+          }
+        }
+      }
+    },
     "This request is too long for a Windows host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17911,6 +17933,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "檔案太大，無法在這裡預覽(%@)。請在主機上開啟。"
+          }
+        }
+      }
+    },
+    "Too many wrong numbers, so “%@” wasn’t added. It can try again with a new pairing code." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "數字輸入錯太多次,「%@」沒有加入。它可以用新的配對碼再試一次。"
           }
         }
       }

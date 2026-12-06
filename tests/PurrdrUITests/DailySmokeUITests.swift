@@ -248,7 +248,24 @@ final class DailySmokeUITests: XCTestCase {
     @MainActor
     func testTabsAndSignedOutAccount() {
         // `-uiTestingNoMember`:沒登入,Apple／Google 按鈕直接登入假後台;登入頁查無會員(404 member_not_found),加入頁照舊新建(#453)。
-        let app = XCUIApplication.launchUITesting(flags: [.uiTestingNoMember])
+        let app = XCUIApplication.launchUITesting(flags: [.uiTestingNoMember, .demoDeviceApproval])
+
+        // 新裝置核准(#904):開 app 就有一支新裝置在等。輸入 6 位數:先錯一次(說明不符)、再輸入新裝置畫面上的數字允許。
+        step("新裝置核准:輸入數字、錯一次、允許") {
+            let field = DeviceApprovalUITests.openSheet(app)
+            let allow = app.buttons["deviceApproval.allow"]
+            field.typeText("12345")
+            XCTAssertFalse(allow.isEnabled, "只有 5 位數就能允許")
+            field.typeText("6")
+            XCTAssertTrue(UITestWait.until(timeout: 5) { allow.isEnabled }, "輸入 6 位數後不能允許")
+            allow.tap()
+            XCTAssertTrue(app.descendants(matching: .any)["deviceApproval.notice"].waitUntilExists(timeout: 10), "輸入錯的數字沒有說明")
+            field.tap()
+            field.typeText("482913")
+            XCTAssertTrue(UITestWait.until(timeout: 5) { allow.isEnabled })
+            allow.tap()
+            XCTAssertTrue(app.buttons["deviceApproval.allow"].waitUntilGone(timeout: 10), "允許後畫面沒有收起來")
+        }
 
         step("沒有「⋯」選單,右上依 tab 不同") {
             XCTAssertTrue(app.buttons["toolbar.newChat"].firstMatch.waitUntilExists(timeout: 10), "聊天 tab 沒有新增聊天")

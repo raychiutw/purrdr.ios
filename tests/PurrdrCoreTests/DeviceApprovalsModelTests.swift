@@ -95,7 +95,7 @@ struct DeviceApprovalsModelTests {
         defer { task.cancel() }
 
         for bad in ["", "12345", "1234567", "12a456", "１２３４５６"] {
-            #expect(await model.answer(id: "a", approve: true, code: bad) == .invalidCode)
+            #expect(await model.approve(id: "a", code: bad) == .invalidCode)
         }
         #expect(host.answers.withLock { $0 }.isEmpty)
         #expect(model.pending.map(\.id) == ["a"])
@@ -108,7 +108,7 @@ struct DeviceApprovalsModelTests {
         let task = await Self.observe(model, host: host, pending: [Self.request("a")])
         defer { task.cancel() }
 
-        #expect(await model.answer(id: "a", approve: true, code: "482913") == .approved)
+        #expect(await model.approve(id: "a", code: "482913") == .approved)
 
         let sent = host.answers.withLock { $0 }
         #expect(sent.count == 1 && sent[0].id == "a" && sent[0].approve && sent[0].code == "482913")
@@ -122,7 +122,7 @@ struct DeviceApprovalsModelTests {
         let task = await Self.observe(model, host: host, pending: [Self.request("a")])
         defer { task.cancel() }
 
-        #expect(await model.answer(id: "a", approve: false, code: nil) == .denied)
+        #expect(await model.deny(id: "a") == .denied)
 
         #expect(host.answers.withLock { $0 }.first?.approve == false)
         #expect(model.pending.isEmpty)
@@ -136,7 +136,7 @@ struct DeviceApprovalsModelTests {
         let task = await Self.observe(model, host: host, pending: [Self.request("a")])
         defer { task.cancel() }
 
-        #expect(await model.answer(id: "a", approve: true, code: "000000") == .codeMismatch)
+        #expect(await model.approve(id: "a", code: "000000") == .codeMismatch)
         #expect(model.pending.map(\.id) == ["a"])
     }
 
@@ -148,7 +148,7 @@ struct DeviceApprovalsModelTests {
         let task = await Self.observe(model, host: host, pending: [Self.request("a")])
         defer { task.cancel() }
 
-        #expect(await model.answer(id: "a", approve: false, code: nil) == .closed)
+        #expect(await model.deny(id: "a") == .closed)
         #expect(model.pending.isEmpty)
     }
 
@@ -162,7 +162,7 @@ struct DeviceApprovalsModelTests {
         #expect(model.availability == .readOnly)
         #expect(host.subscriptions.withLock { $0 } == 0)
         #expect(model.actionable.isEmpty)
-        #expect(await model.answer(id: "a", approve: false, code: nil) == .blocked(.readOnly))
+        #expect(await model.deny(id: "a") == .blocked(.readOnly))
         #expect(host.answers.withLock { $0 }.isEmpty)
     }
 
@@ -175,5 +175,56 @@ struct DeviceApprovalsModelTests {
 
         #expect(model.availability == .unsupported)
         #expect(host.subscriptions.withLock { $0 } == 0)
+    }
+
+    @Test("驗證碼錯到被主機作廢:說明「輸入錯太多次」,請求拿掉")
+    func tooManyWrongCodesExplainsTurnedAway() async {
+        let host = FakeHost()
+        let model = DeviceApprovalsModel(host: host)
+        let task = await Self.observe(model, host: host, pending: [Self.request("a", name: "Ray 的 iPad")])
+        defer { task.cancel() }
+
+        host.answerError.withLock { $0 = DeviceApprovalError.codeMismatch }
+        #expect(await model.approve(id: "a", code: "000001") == .codeMismatch)
+        #expect(model.endedNotice == nil)
+        // 第 5 次猜錯後主機作廢這筆,之後再答回 closed。
+        host.answerError.withLock { $0 = DeviceApprovalError.closed }
+        #expect(await model.approve(id: "a", code: "000002") == .closed)
+
+        #expect(model.endedNotice == .tooManyWrongCodes(deviceName: "Ray 的 iPad"))
+        #expect(model.pending.isEmpty)
+    }
+
+    @Test("主機先推 closed(denied):猜錯過的請求也說明輸入錯太多次")
+    func closedPushAfterMismatchExplains() async {
+        let host = FakeHost()
+        host.answerError.withLock { $0 = DeviceApprovalError.codeMismatch }
+        let model = DeviceApprovalsModel(host: host)
+        let task = await Self.observe(model, host: host, pending: [Self.request("a", name: "Ray 的 iPad")])
+        defer { task.cancel() }
+        _ = await model.approve(id: "a", code: "000001")
+
+        host.push(.closed(id: "a", outcome: .denied))
+        await Self.waitWhile { !model.pending.isEmpty }
+
+        #expect(model.endedNotice == .tooManyWrongCodes(deviceName: "Ray 的 iPad"))
+    }
+
+    @Test("沒猜錯過就被結束(別處先處理或作廢):說明「這個請求已經結束」;別的請求結束不打擾")
+    func closedWithoutMismatchExplainsAlreadyEnded() async {
+        let host = FakeHost()
+        host.answerError.withLock { $0 = DeviceApprovalError.closed }
+        let model = DeviceApprovalsModel(host: host)
+        let task = await Self.observe(model, host: host, pending: [Self.request("a"), Self.request("b")])
+        defer { task.cancel() }
+
+        host.push(.closed(id: "b", outcome: .approved))
+        await Self.waitWhile { model.pending.count > 1 }
+        #expect(model.endedNotice == nil)
+
+        #expect(await model.deny(id: "a") == .closed)
+        #expect(model.endedNotice == .alreadyEnded)
+        model.dismissEndedNotice()
+        #expect(model.endedNotice == nil)
     }
 }
