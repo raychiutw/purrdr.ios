@@ -567,6 +567,9 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         captureAnchor().map { (id: $0.rowID, screenY: $0.distanceFromVisibleTop + Double(collectionView.adjustedContentInset.top)) }
     }
 
+    /// 測試用:目前釘住的閱讀錨(程式化捲動後應為 nil)。
+    var pinnedAnchorForTesting: ChatListScrollAnchor? { anchorPin.anchor }
+
     /// 測試用:某一列目前在畫面上的 y。
     func screenY(ofRow id: String) -> Double? {
         guard let indexPath = dataSource.indexPath(for: id), let frame = layout.layoutAttributesForItem(at: indexPath)?.frame else { return nil }
@@ -627,6 +630,13 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     }
 
     private func perform(_ command: ConversationScrollDecider.Command) {
+        switch command {
+        case .scrollToBottom, .scrollToRow, .pinToTopEdge:
+            // 決策者要求的程式化捲動:釘住的閱讀錨作廢(#923)。
+            anchorPin.releaseForProgrammaticScroll()
+        case .keepVisible:
+            break
+        }
         switch command {
         case .scrollToBottom(let animated):
             scrollToBottom(animated: animated)

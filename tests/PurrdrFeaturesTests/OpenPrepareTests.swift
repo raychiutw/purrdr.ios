@@ -144,4 +144,38 @@ struct OpenPrepareTests {
         p.apply(.hostArrived, at: c.now)
         #expect(p.phase == .preparing)
     }
+
+    @Test("工具列進度指示:超過約 0.4 秒仍在準備才出現,之前不出現(避免短載入閃一下)")
+    func progressAppearsAfterDelay() {
+        var c = Clock()
+        var p = Self.started(c)
+        c.advance(300)
+        p.apply(.tick, at: c.now)
+        #expect(p.showsProgress == false)
+        c.advance(100)
+        p.apply(.tick, at: c.now)
+        #expect(p.showsProgress)
+    }
+
+    @Test("進度指示:準備好就消失;很快完成從頭到尾不出現;nextWake 會排到 0.4 秒")
+    func progressGoesWhenReady() {
+        var c = Clock()
+        var fast = Self.started(c)
+        c.advance(200)
+        fast.apply(.cacheLoaded(hasContent: true), at: c.now)
+        fast.apply(.hostArrived, at: c.now)
+        #expect(fast.phase == .ready(.hostContent))
+        #expect(fast.showsProgress == false)
+
+        var slow = Self.started(Clock())
+        #expect(slow.nextWake == Clock().now.addingTimeInterval(0.4))
+        var c2 = Clock()
+        c2.advance(500)
+        slow.apply(.tick, at: c2.now)
+        #expect(slow.showsProgress)
+        slow.apply(.cacheLoaded(hasContent: true), at: c2.now)
+        slow.apply(.hostArrived, at: c2.now)
+        #expect(slow.phase == .ready(.hostContent))
+        #expect(slow.showsProgress == false)
+    }
 }

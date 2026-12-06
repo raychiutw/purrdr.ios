@@ -25,7 +25,7 @@ _避免_:電腦(畫面與文件都不用,包含「這台電腦」「分享到電
 用詞對應(2026-11-22 使用者決定,取代 2026-11-21 的版本):繁中畫面文字說「主機」「帳號」;文件、程式與型別用「主機」「使用者名稱」(`username`),畫面上的使用者名稱欄位仍叫「帳號」(英文 account,#331)。英文畫面文字維持 Host。**主機服務**在畫面稱「主機服務」(英文 Host Service;取代舊的「Purrdr 連線助理」,因為畫面已統一稱「主機」,不必另取比較白話的名字);推播用的主機外掛仍稱「通知幫手」。**Demo 主機**在畫面稱「範例主機」(英文維持 Demo Host)。#394 把 `StringCatalogTests` 對繁中「主機」的禁令反過來(改擋「電腦」)並更新字串。
 
 **連線方式**:
-app 連上主機的方式，分成 **Tailscale SSH**(由 Tailscale 依 tailnet 身分放行，不需金鑰或密碼)、**OpenSSH**(主機自己的 sshd,用金鑰或密碼;畫面上只稱「SSH」,內部值 `openSSH` 與同步格式不變,#477)與 **HTTPS**(經 Tailscale Serve 連到主機服務，用裝置權杖)。HTTPS 不支援登入 Shell。
+app 連上主機的方式，分成 **Tailscale SSH**(由 Tailscale 依 tailnet 身分放行，不需金鑰或密碼)、**OpenSSH**(主機自己的 sshd,用金鑰或密碼;畫面上只稱「SSH」,內部值 `openSSH` 與同步格式不變,#477)與 **HTTPS**(經 Tailscale Serve 連到主機服務，用裝置權杖)。HTTPS 不支援登入 Shell。**三種連線方式的功能一樣**:主機服務必裝(ADR-0018),SSH 只當傳輸(經橋接連主機服務),不再有「SSH 少一些功能」;只有登入 Shell、主機服務安裝與連線測試是 SSH 專屬。
 _避免_:Transport、Auth mode(例外：網路傳輸層的型別沿用 `*Transport`,如 `URLSessionHostServiceTransport`、`PaneTerminalTransport`、`BackendTransport`,指收送位元組的那一層，不是連線方式)
 
 **新增主機引導**(Add host guide):
@@ -345,6 +345,7 @@ _歸屬_:purrdr.server(`purrdr.server` 已收下,本 repo 只留指向)
 
 **主機在線狀態**(Host presence):
 定義見 purrdr.server 的 `GLOSSARY.md`「主機在線狀態」(raychiutw/purrdr.server)。
+主機服務送心跳,與 app 用 SSH 或 HTTPS 連線無關(舊說法「SSH 主機沒有在線狀態」已過時,#932)。
 _歸屬_:purrdr.server(`purrdr.server` 已收下,本 repo 只留指向)
 
 **通知種類**(Notification kind):
