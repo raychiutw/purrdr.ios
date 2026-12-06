@@ -125,7 +125,7 @@ struct ClaudeHooksSettingsModelTests {
         #expect(model.isConfirmingTurnOff)
         #expect(recorder.calls.isEmpty)
 
-        await model.confirm()
+        await model.acceptTurnOff()?.value
 
         #expect(recorder.calls == ["remove_hooks"])
         #expect(model.content == .loaded(ClaudeHooksState(isActive: false, claudeFound: true)))
@@ -139,7 +139,7 @@ struct ClaudeHooksSettingsModelTests {
         model.requestTurnOff()
 
         model.cancelConfirmation()
-        await model.confirm()
+        await model.acceptTurnOff()?.value
 
         #expect(!model.isConfirmingTurnOff)
         #expect(recorder.calls.isEmpty)
@@ -162,7 +162,7 @@ struct ClaudeHooksSettingsModelTests {
         await model.refresh()
 
         model.requestTurnOff()
-        await model.confirm()
+        await model.acceptTurnOff()?.value
 
         #expect(model.isReadOnly)
         #expect(!model.canTurnOff)
@@ -177,7 +177,7 @@ struct ClaudeHooksSettingsModelTests {
         await model.refresh()
         model.requestTurnOff()
 
-        await model.confirm()
+        await model.acceptTurnOff()?.value
 
         #expect(model.content == .loaded(ClaudeHooksState(isActive: true, claudeFound: true)))
         #expect(model.actionError != nil)
@@ -242,7 +242,7 @@ struct ClaudeHooksSettingsModelTests {
         #expect(model.isConfirmingInstall)
         #expect(recorder.calls.isEmpty)
 
-        await model.confirmInstall()
+        await model.acceptInstall()?.value
 
         #expect(recorder.calls == ["install_hooks"])
         #expect(model.content == .loaded(ClaudeHooksState(isActive: true, claudeFound: true)))
@@ -258,7 +258,7 @@ struct ClaudeHooksSettingsModelTests {
         model.requestInstall()
 
         model.cancelConfirmation()
-        await model.confirmInstall()
+        await model.acceptInstall()?.value
 
         #expect(!model.isConfirmingInstall)
         #expect(recorder.calls.isEmpty)
@@ -281,7 +281,7 @@ struct ClaudeHooksSettingsModelTests {
         await model.refresh()
 
         model.requestInstall()
-        await model.confirmInstall()
+        await model.acceptInstall()?.value
 
         #expect(!model.canInstall)
         #expect(recorder.calls.isEmpty)
@@ -304,7 +304,7 @@ struct ClaudeHooksSettingsModelTests {
         await model.refresh()
         model.requestInstall()
 
-        await model.confirmInstall()
+        await model.acceptInstall()?.value
 
         #expect(model.content == .loaded(Self.notInstalled))
         #expect(model.actionError != nil)
@@ -317,7 +317,7 @@ struct ClaudeHooksSettingsModelTests {
         recorder.setInstallResult(ClaudeHooksState(isActive: false, claudeFound: true, lockedReason: "managed settings"))
         model.requestInstall()
 
-        await model.confirmInstall()
+        await model.acceptInstall()?.value
 
         #expect(model.actionError != nil)
     }

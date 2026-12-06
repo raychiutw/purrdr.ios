@@ -64,6 +64,7 @@ struct PairedDevicesRows: View {
                 set: { if !$0, model.confirmingRevocation?.id == device.id { model.cancelRevocation() } }),
             titleVisibility: .visible
         ) {
+            // dialogTask:exempt 撤銷的對象由參數 device 帶著,confirmRevocation 不讀對話框會收掉的 confirmingRevocation(#1002)
             Button("Revoke", role: .destructive) { Task { await model.confirmRevocation(of: device) } }
                 .accessibilityIdentifier("pairedDevices.confirmRevoke")
             Button("Cancel", role: .cancel) { model.cancelRevocation() }

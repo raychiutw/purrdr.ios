@@ -109,6 +109,7 @@ struct ComposerBar: View {
                 .confirmationDialog(
                     "Use mobile data?", isPresented: cellularWarningShown, titleVisibility: .visible
                 ) {
+                    // dialogTask:exempt confirmCellularUpload 不 guard 提醒狀態(cellularUploadWarning),自己設 cellularConfirmed 後照常送出(#1002)
                     Button("Send Anyway") { Task { await model.confirmCellularUpload() } }
                     Button("Cancel", role: .cancel) { model.dismissCellularWarning() }
                 } message: {
