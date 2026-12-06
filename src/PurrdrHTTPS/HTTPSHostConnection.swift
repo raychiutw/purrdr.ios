@@ -493,6 +493,14 @@ public actor HTTPSHostConnection: HostConnection {
         }
     }
 
+    /// 整段操作(含撥號、握手)的期限,不等卡住的撥號配合取消:到期立刻丟 `HostCommandError.deadlineExceeded`(#989)。
+    /// 與 `withDeadline` 不同:`withDeadline` 只管撥號之後的請求,而且到期後還等操作結束。
+    func withinDeadline<Value: Sendable>(
+        _ deadline: Duration, _ operation: @escaping @Sendable (HTTPSHostConnection) async throws -> Value
+    ) async throws -> Value {
+        try await HostCommandDeadline.run(deadline, includesOpening: true, sleep: sleep) { try await operation(self) }
+    }
+
     /// 期限到丟 `HerdrError.deadlineExceeded`;外層取消丟 `CancellationError`。
     /// 操作在期限到或取消之後仍拿到結果時回傳結果：主機可能已為它開了串流，交給呼叫端收尾而不是丟掉。
     func withDeadline<Value: Sendable>(

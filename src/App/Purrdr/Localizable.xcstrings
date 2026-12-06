@@ -3383,6 +3383,17 @@
         }
       }
     },
+    "Claude Code’s settings don’t allow this. Check them on the host, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code 的設定不允許這樣做。請到主機上檢查設定，再試一次。"
+          }
+        }
+      }
+    },
     "Claude Code’s settings file couldn’t be changed. Check it on the host, then try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3412,6 +3423,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機上 Claude Code 的設定檔太大,Purrdr 不會修改。"
+          }
+        }
+      }
+    },
+    "Claude Code’s settings on this host don’t allow turning this on." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機上 Claude Code 的設定不允許開啟。"
           }
         }
       }
@@ -4237,6 +4259,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法檢查這台主機的通知設定。請確認 herdr 正在那台主機上執行。%@"
+          }
+        }
+      }
+    },
+    "Couldn’t check whether phone replies are on for Claude." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法確認 Claude 的手機回答有沒有開啟。"
           }
         }
       }
@@ -11046,6 +11079,17 @@
         }
       }
     },
+    "Purrdr adds one small item to Claude Code on this computer. Then you can answer Claude’s questions and approve its requests from your phone. Nothing else changes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 會在這台主機的 Claude Code 加入一個小項目，之後你就能用手機回答 Claude 的提問、核准它的要求。其他設定都不會動。"
+          }
+        }
+      }
+    },
     "Purrdr can’t check your subscription right now. Try again when you’re online." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17277,6 +17321,17 @@
         }
       }
     },
+    "To answer Claude’s questions and approvals from your phone, turn on phone replies." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "想用手機回答 Claude 的提問與核准，請開啟手機回答。"
+          }
+        }
+      }
+    },
     "To answer questions here, allow Purrdr to set up %@ on the host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17684,6 +17739,28 @@
         }
       }
     },
+    "Turn On Phone Replies" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟手機回答"
+          }
+        }
+      }
+    },
+    "Turn On Phone Replies for Claude Code?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要為 Claude Code 開啟手機回答嗎？"
+          }
+        }
+      }
+    },
     "Turn On Usage Display" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17713,6 +17790,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟自動更新。"
+          }
+        }
+      }
+    },
+    "Turn this on to answer Claude Code’s questions and approve its requests from your phone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟後，就能用手機回答 Claude Code 的提問、核准它的要求。"
           }
         }
       }
