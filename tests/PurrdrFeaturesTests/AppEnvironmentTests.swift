@@ -16,6 +16,12 @@ struct AppEnvironmentTests {
         #expect(AppEnvironment(infoValue: 1) == .production)
     }
 
+    @Test("版本文字:beta build 帶 beta 字樣,正式 build 不變(#910)")
+    func versionLabel() {
+        #expect(AppEnvironment.beta.versionLabel("0.57.0") == "0.57.0 beta")
+        #expect(AppEnvironment.production.versionLabel("0.57.0") == "0.57.0")
+    }
+
     @Test("後台網址:取 Info.plist 的 https 網址;沒寫、未取代、非 https、不是網址一律退回正式網址")
     func backendURL() {
         let stage = "https://backend-stage.example.invalid"

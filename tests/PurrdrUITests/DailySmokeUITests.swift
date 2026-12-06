@@ -386,7 +386,7 @@ final class DailySmokeUITests: XCTestCase {
                 .matching(NSPredicate(format: "identifier BEGINSWITH 'account.pushDevice.' AND label CONTAINS 'Studio iPad'")).firstMatch
             XCTAssertTrue(device.waitUntilExists(timeout: 10), "通知裝置子頁沒有 Studio iPad")
         }
-        step("帳號頁沒有主機通知;回主機首頁開通知,種類清單依後台、只給 HTTPS 的種類停用並說明(#710、#742)") {
+        step("帳號頁沒有主機通知;回主機首頁開通知,種類清單依後台;SSH 主機也經主機服務,只給 HTTPS 的種類同樣可開(#710、#742、#932)") {
             back(app)
             XCTAssertFalse(app.element("account.notifications").exists, "帳號頁不該有通知列")
             app.closeAccountSheet()
@@ -407,8 +407,8 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(daily.isEnabled)
             let queue = app.switches["hosts.push.\(host).kind.queue_paused"]
             XCTAssertTrue(app.scrollIntoView(queue, search: .down, limit: 4, timeout: 5), "只給 HTTPS 的種類沒有列出")
-            XCTAssertFalse(queue.isEnabled, "SSH 主機不該能開只給 HTTPS 的種類")
-            XCTAssertTrue(app.element("hosts.push.\(host).kind.queue_paused.reason").exists, "停用的種類沒有說明原因")
+            XCTAssertTrue(queue.isEnabled, "SSH 主機也經主機服務,只給 HTTPS 的種類應該可以開(#932)")
+            XCTAssertFalse(app.element("hosts.push.\(host).kind.queue_paused.reason").exists, "可以開的種類不該有停用說明")
         }
     }
 

@@ -40,7 +40,8 @@ struct ConversationLayoutTests {
     /// 開啟一個聊天:視窗先回 `window` 行。
     func open(
         window lines: [String], size: CGSize = CGSize(width: 390, height: 844), hitchRecorder: DiagnosticRecorder? = nil,
-        contentSizeCategory: UIContentSizeCategory? = nil, sceneActive: Bool = false, paged: Bool = false
+        contentSizeCategory: UIContentSizeCategory? = nil, sceneActive: Bool = false, paged: Bool = false,
+        cache: any ConversationCache = InMemoryConversationCache(), holdsTranscripts: Bool = false
     ) async throws -> Mounted {
         let connection = FakeHostConnection()
         await connection.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson"))
@@ -69,9 +70,10 @@ struct ConversationLayoutTests {
                 guard cursor == TranscriptReader.probeCursor else { throw FakeHostConnectionError.unsupported }
                 return TranscriptTailRead(tail: .shrank(size: total), size: total)
             }))
+        if holdsTranscripts { await connection.holdTranscripts() }
         let model = ConversationModel(
             client: HerdrClient(connection: connection), transcripts: TranscriptReader(connection: connection), paneID: Self.paneID,
-            knownSessionID: Self.sessionID, cache: InMemoryConversationCache())
+            knownSessionID: Self.sessionID, cache: cache)
         let window = UIWindow(frame: CGRect(origin: .zero, size: size))
         if let contentSizeCategory { window.traitOverrides.preferredContentSizeCategory = contentSizeCategory }
         let content = NavigationStack { ConversationView(model: model) }.environment(\.hitchRecorder, hitchRecorder)

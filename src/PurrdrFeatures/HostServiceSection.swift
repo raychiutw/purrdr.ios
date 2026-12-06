@@ -14,6 +14,8 @@ struct HostServiceSection<Extra: View>: View {
     var removal: HostServiceRemovalModel?
     @State private var confirmsUpdate = false
     @State private var confirmsRemoval = false
+    /// 等使用者確認的頻道切換(#883)。
+    @State private var pendingChannel: HostChannelOffer.Action?
     /// 「怎麼更新」連結(有新版時)與已配對裝置,放在自動更新之後。
     @ViewBuilder var extra: Extra
 
@@ -124,6 +126,9 @@ struct HostServiceSection<Extra: View>: View {
                 .font(.footnote)
                 .accessibilityIdentifier("hostStatus.hostService.autoUpdateError")
         }
+        if let row = model.channelRow {
+            channelRows(row)
+        }
         if let last = status.lastUpdate {
             VStack(alignment: .leading, spacing: 2) {
                 LabeledContent("Last Update") {
@@ -139,6 +144,44 @@ struct HostServiceSection<Extra: View>: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("hostStatus.hostService.lastUpdate")
+        }
+    }
+
+    /// 更新頻道(#883):目前頻道;可切換時多一個按鈕,確認後才送。唯讀裝置停用並說明。
+    @ViewBuilder
+    private func channelRows(_ row: HostServiceStatusModel.ChannelRow) -> some View {
+        LabeledContent("Update Channel") {
+            Text(row.current == .beta ? "Beta" : "Stable")
+        }
+        .accessibilityIdentifier("hostStatus.hostService.channel")
+        if let action = row.action {
+            Button(HostChannelOffer.buttonTitle(for: action)) { pendingChannel = action }
+                .listAction()
+                .disabled(!row.isEnabled)
+                .accessibilityIdentifier("hostStatus.hostService.channel.switch")
+                .confirmationDialog(
+                    pendingChannel.map(HostChannelOffer.title(for:)) ?? "", isPresented: Binding(get: { pendingChannel != nil }, set: { if !$0 { pendingChannel = nil } }),
+                    titleVisibility: .visible, presenting: pendingChannel
+                ) { action in
+                    Button(HostChannelOffer.buttonTitle(for: action)) {
+                        Task { await model.setChannel(action.target) }
+                    }
+                    .accessibilityIdentifier("hostStatus.hostService.channel.confirm")
+                    Button("Cancel", role: .cancel) {}
+                } message: { action in
+                    Text(HostChannelOffer.message(for: action))
+                }
+        }
+        if model.isReadOnly {
+            Text("This device is paired read-only, so it can’t change the update channel.")
+                .font(.footnote)
+                .foregroundStyle(.secondaryText)
+                .accessibilityIdentifier("hostStatus.hostService.channel.readOnly")
+        }
+        if let error = model.channelError {
+            ErrorLabel(error.text, area: "HostServiceSection", error: error.descriptor)
+                .font(.footnote)
+                .accessibilityIdentifier("hostStatus.hostService.channel.error")
         }
     }
 

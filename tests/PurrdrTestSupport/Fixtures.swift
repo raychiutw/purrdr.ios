@@ -168,6 +168,46 @@ public enum SnapshotEdit {
         }
     }
 
+    /// 把快照換成 `count` 個 Agent(每個自己一個 workspace、Tab 與 pane `w<i>:p<i>`,標題各自不同),給效能量測用。
+    public static func scale(agents count: Int, in response: inout [String: Any]) {
+        editSnapshot(&response) { snapshot in
+            guard let basePane = (snapshot["panes"] as? [[String: Any]])?.first,
+                  let baseAgent = (snapshot["agents"] as? [[String: Any]])?.first else { fatalError("快照沒有 pane 或 Agent") }
+            var workspaces: [[String: Any]] = [], tabs: [[String: Any]] = [], panes: [[String: Any]] = [], agents: [[String: Any]] = []
+            for i in 0..<count {
+                let ws = "w\(i)", tab = "w\(i):t\(i)", pane = "w\(i):p\(i)"
+                workspaces.append([
+                    "workspace_id": ws, "number": i + 1, "label": "project-\(i)", "focused": false, "pane_count": 1, "tab_count": 1,
+                    "active_tab_id": tab, "agent_status": "working",
+                ])
+                tabs.append([
+                    "tab_id": tab, "workspace_id": ws, "number": i + 1, "label": "1", "focused": false, "pane_count": 1,
+                    "agent_status": "working",
+                ])
+                for (base, isAgent) in [(basePane, false), (baseAgent, true)] {
+                    var item = base
+                    item["workspace_id"] = ws
+                    item["tab_id"] = tab
+                    item["pane_id"] = pane
+                    item["cwd"] = "/Users/demo/Projects/project-\(i)"
+                    item["terminal_title"] = "✳ 處理第 \(i) 項工作的長標題 task \(i)"
+                    item["terminal_title_stripped"] = "處理第 \(i) 項工作的長標題 task \(i)"
+                    item["agent_status"] = i % 3 == 0 ? "working" : "idle"
+                    item["agent_session"] = ["source": "herdr:claude", "agent": "claude", "kind": "id", "value": "00000000-0000-0000-0000-\(String(format: "%012d", i))"]
+                    if isAgent { agents.append(item) } else { panes.append(item) }
+                }
+            }
+            snapshot["workspaces"] = workspaces
+            snapshot["tabs"] = tabs
+            snapshot["panes"] = panes
+            snapshot["agents"] = agents
+            snapshot["layouts"] = [[String: Any]]()
+            snapshot["focused_workspace_id"] = "w0"
+            snapshot["focused_tab_id"] = "w0:t0"
+            snapshot["focused_pane_id"] = "w0:p0"
+        }
+    }
+
     /// 拿掉所有 Agent(`agents[]` 與 `panes[]`):模擬主機上當下沒有 Agent 在跑。
     public static func removeAgents(in response: inout [String: Any]) {
         editSnapshot(&response) { snapshot in
