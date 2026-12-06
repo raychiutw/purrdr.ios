@@ -52,15 +52,19 @@ final class DeviceApprovalUITests: XCTestCase {
 
         field.typeText("12345")
         XCTAssertFalse(allow.isEnabled, "只有 5 位數就能允許")
+        field.typeText("6")
 
         for attempt in 1...5 {
-            if attempt > 1 { XCTAssertTrue(field.waitUntilExists(timeout: 10)) }
-            field.tap()
-            field.typeText("00000\(attempt)".suffix(6).description)
-            XCTAssertTrue(UITestWait.until(timeout: 5) { allow.isEnabled }, "6 位數輸入完成後不能允許")
+            XCTAssertTrue(UITestWait.until(timeout: 5) { allow.isEnabled },
+                          "第 \(attempt) 次:6 位數輸入完成後不能允許(欄位內容:\(String(describing: field.value)))")
             allow.tap()
             if attempt < 5 {
                 XCTAssertTrue(app.descendants(matching: .any)["deviceApproval.notice"].waitUntilExists(timeout: 10), "輸入錯了沒有說明")
+                // 錯的數字被清空,重新輸入另一組錯的。
+                XCTAssertTrue(UITestWait.until(timeout: 5) { (field.value as? String)?.contains("6-digit") == true || (field.value as? String)?.isEmpty == true },
+                              "輸入錯之後欄位沒有清空:\(String(describing: field.value))")
+                field.tap()
+                field.typeText("00000\(attempt)")
             }
         }
         // 第 5 次:主機把請求作廢 -> 畫面收起,出現白話說明。

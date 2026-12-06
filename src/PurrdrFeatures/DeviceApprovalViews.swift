@@ -49,6 +49,13 @@ struct DeviceApprovalPrompts: ViewModifier {
     let sources: [DeviceApprovalSource]
     @Environment(\.scenePhase) private var scenePhase
     @State private var queue = DeviceApprovalPromptQueue()
+    /// 畫面上正在顯示的那一個(由它自己的內容出現時回報):收起時處理的是它,而不是此刻排第一的那筆。
+    @State private var shown: Shown?
+
+    private enum Shown {
+        case request(DeviceApprovalPromptKey)
+        case ended(DeviceApprovalSource)
+    }
 
     private struct Pending: Identifiable {
         let key: DeviceApprovalPromptKey
@@ -99,16 +106,26 @@ struct DeviceApprovalPrompts: ViewModifier {
                         }
                 }
             }
-            // 收起(稍後、下滑、核准完成)時,由畫面自己回報「它」是哪一筆;這裡不靠 first 猜。
-            .sheet(item: Binding(get: { presented }, set: { _ in })) { item in
+            .sheet(item: Binding(get: { presented }, set: { if $0 == nil { dismissShown() } })) { item in
                 switch item {
                 case .request(let pending):
                     DeviceApprovalSheet(hostName: pending.source.name, request: pending.request, model: pending.source.model)
-                        .onDisappear { queue.postpone(pending.key) }
+                        .onAppear { shown = .request(pending.key) }
                 case .ended(let source, let notice):
                     DeviceApprovalEndedSheet(message: Self.message(for: notice)) { source.model.dismissEndedNotice() }
+                        .onAppear { shown = .ended(source) }
                 }
             }
+    }
+
+    /// 稍後或下滑收起:只記「被關掉的那一筆」自己,核准完成後接著出現的下一筆不受影響。
+    private func dismissShown() {
+        switch shown {
+        case .request(let key): queue.postpone(key)
+        case .ended(let source): source.model.dismissEndedNotice()
+        case nil: break
+        }
+        shown = nil
     }
 
     static func message(for notice: DeviceApprovalsModel.EndedNotice) -> String {
@@ -189,7 +206,8 @@ struct DeviceApprovalSheet: View {
                         .onChange(of: code) { _, new in
                             let digits = String(new.filter(\.isASCII).filter(\.isNumber).prefix(6))
                             if digits != new { code = digits }
-                            notice = nil
+                            // 輸入錯被清空時要留著說明;使用者重新輸入才收起。
+                            if !new.isEmpty { notice = nil }
                         }
                         .accessibilityIdentifier("deviceApproval.code")
                 } header: {
