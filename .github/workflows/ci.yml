@@ -1,7 +1,10 @@
 name: CI
 
 on:
+  # 只有往 master 的 PR 跑(整合分支的票 PR 靠兩軸審查加本機測試,最後整合分支一起驗);
+  # 發版 workflow 以 workflow_call 呼叫。
   pull_request:
+    branches: [master]
   workflow_call:
 
 permissions:
