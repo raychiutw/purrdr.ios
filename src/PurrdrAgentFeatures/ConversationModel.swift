@@ -272,6 +272,10 @@ public final class ConversationModel {
         guard text == draft, !isComposingDraft else { return }
         slash.update(draft: draft, caret: caret)
     }
+    /// 引用 Agent 的一段話(#894):以 `>` 引用格式接在輸入框後面,使用者接著打字再送出。內容只有空白時不動。
+    public func quote(_ text: String) {
+        if let appended = QuoteReply.appending(text, to: draft) { draft = appended }
+    }
     /// 輸入框正在組字(有 marked text)。組字中不拿暫時文字篩選 slash 選單(#138)。
     public var isComposingDraft = false {
         didSet {
