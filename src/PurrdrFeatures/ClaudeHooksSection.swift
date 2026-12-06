@@ -91,10 +91,10 @@ extension View {
             titleVisibility: .visible
         ) {
             if model.isConfirmingInstall {
-                Button("Turn On") { Task { await model.confirmInstall() } }
+                Button("Turn On") { model.acceptInstall() }
                     .accessibilityIdentifier("hostStatus.claudeHook.confirmInstall")
             } else {
-                Button("Turn Off Hook", role: .destructive) { Task { await model.confirm() } }
+                Button("Turn Off Hook", role: .destructive) { model.acceptTurnOff() }
                     .accessibilityIdentifier("hostStatus.claudeHook.confirm")
             }
             Button("Cancel", role: .cancel) { model.cancelConfirmation() }

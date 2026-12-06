@@ -93,9 +93,17 @@ public final class ClaudeHooksSettingsModel {
     /// 裝好後不提示「重開 Claude」:Claude Code 官方文件寫設定檔裡 hook 的直接修改「normally picked up automatically by the file watcher」
     /// (code.claude.com/docs/en/hooks,2026-12-06 查證),已在跑的 session 也會載入,所以不像 Agent 整合(#828)要重開。
     /// 文件用「normally」,實機是否每次都生效待真機確認(PR 的真機清單)。
-    public func confirmInstall() async {
-        guard confirmation == .install else { return }
+    ///
+    /// 對話框的「開啟」按鈕用:**同步**把確認收掉再開始送出(#1002)。按鈕動作之後系統才把 `isPresented` 設回 false(會呼叫 `cancelConfirmation()`),
+    /// 若把動作丟進 `Task { await … }`,等它執行時確認已被收掉、`guard confirmation == …` 擋下而什麼都不送。
+    @discardableResult
+    public func acceptInstall() -> Task<Void, Never>? {
+        guard confirmation == .install else { return nil }
         confirmation = nil
+        return Task { await runInstall() }
+    }
+
+    private func runInstall() async {
         guard canInstall else { return }
         isWorking = true
         actionError = nil
@@ -117,10 +125,15 @@ public final class ClaudeHooksSettingsModel {
         confirmation = .turnOff
     }
 
-    /// 使用者確認:送出關閉。
-    public func confirm() async {
-        guard confirmation == .turnOff else { return }
+    /// 使用者確認:送出關閉。同 `acceptInstall()`,給關閉的確認按鈕(#1002)。
+    @discardableResult
+    public func acceptTurnOff() -> Task<Void, Never>? {
+        guard confirmation == .turnOff else { return nil }
         confirmation = nil
+        return Task { await runTurnOff() }
+    }
+
+    private func runTurnOff() async {
         guard canTurnOff else { return }
         isWorking = true
         actionError = nil

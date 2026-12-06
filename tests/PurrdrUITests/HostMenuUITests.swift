@@ -138,6 +138,26 @@ final class HostMenuUITests: XCTestCase {
             off.tap()
             toggle.expectValue("0")
         }
+
+        step("Claude Code hook(#1002):確認對話框按下去真的會送出,開關跟著變") {
+            app.goBackOnePage()
+            app.goBackOnePage()
+            app.openHostAgent("claude")
+            let claude = app.switches["hostStatus.claudeHook.toggle"]
+            XCTAssertTrue(app.scrollIntoView(claude, search: .down, limit: 8, timeout: 10), "Claude Code 詳細頁沒有 hook 開關")
+            // Demo 主機的 hook 一開始就是開的:先關(關閉確認),再開(開啟確認)
+            claude.expectValue("1")
+            claude.tapSwitchControl()
+            let off = app.buttons["hostStatus.claudeHook.confirm"].firstMatch
+            XCTAssertTrue(off.waitUntilExists(timeout: 10), "關閉前沒有確認")
+            off.tap()
+            claude.expectValue("0")
+            claude.tapSwitchControl()
+            let confirm = app.buttons["hostStatus.claudeHook.confirmInstall"].firstMatch
+            XCTAssertTrue(confirm.waitUntilExists(timeout: 10), "開啟前沒有確認")
+            confirm.tap()
+            claude.expectValue("1")
+        }
     }
 
     /// 舊的 SSH 主機(舊版 app 升級上來、主機服務太舊):第一次開主機頁自動帶到安裝畫面,返回後不再自動問,
