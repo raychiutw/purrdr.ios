@@ -66,7 +66,7 @@ struct ConversationClaudeHookOfferTests {
 
         hooks.requestInstall()
         #expect(hooks.isConfirmingInstall)
-        await hooks.confirmInstall()
+        await hooks.acceptInstall()?.value
 
         #expect(hooks.content == .loaded(ClaudeHooksState(isActive: true, claudeFound: true)))
         #expect(setup.model.claudeHookOffer == nil)

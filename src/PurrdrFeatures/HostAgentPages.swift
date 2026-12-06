@@ -150,6 +150,7 @@ struct HostAgentDetailPage: View {
             await model.load()
             await integration?.refreshIfNeeded()
             // 從通知或深層連結直接進來時主機首頁沒讀過,這裡補讀一次(讀過就不重讀)。
+            if let claudeHooks, claudeHooks.needsLoad { await claudeHooks.refresh() }
             if let antigravityHooks, antigravityHooks.needsLoad { await antigravityHooks.refresh() }
         }
         // Agent 整合的同意畫面(#828):每台主機同意一次;對話框掛在觸發安裝的這一頁。
