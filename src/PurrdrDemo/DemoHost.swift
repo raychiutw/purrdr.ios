@@ -512,7 +512,8 @@ public actor DemoHost: HostChannel {
 /// 解析 `HerdrCommand.terminalSessionControl` 產生的指令。用解析出來的值重建一次並比對整個字串，
 /// 確保 Demo 只回應 client 真正會送的精確指令。
 struct DemoPaneControl {
-    static let knownTargets: Set<String> = ["w1:p1", "term_demo01"]
+    /// 終端機 Pane 認得的目標:ledger(完成)與 notes(工作中,#920 的終端機全螢幕測試要有工作中的聊天)。
+    static let knownTargets: Set<String> = ["w1:p1", "term_demo01", "w3:p1", "term_demo03"]
 
     var target: String
     var columns: Int

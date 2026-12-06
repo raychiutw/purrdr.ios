@@ -18,10 +18,10 @@ final class PaneTerminalUITests: XCTestCase {
 
     private let fullScreenChromeIDs = ["composer.attach", "conversation.working", "conversation.suggestion", "stopBar"]
 
-    /// 標題選單的按鈕:標題是系統導覽列按鈕(label 含標題與副標題),返回鈕除外。
+    /// 標題選單的按鈕:有選單時標題是導覽列上的按鈕,label 就是標題文字。
     @MainActor
-    private func titleMenu(_ app: XCUIApplication, containing text: String) -> XCUIElement {
-        app.navigationBars.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    private func titleMenu(_ app: XCUIApplication, title: String) -> XCUIElement {
+        app.navigationBars.buttons[title].firstMatch
     }
 
     /// 終端機全螢幕(#920):用「工作中」的聊天(notes,聊天裡一定有工作中膠囊與停止列)才測得出終端機畫面沒有這些;
@@ -42,7 +42,7 @@ final class PaneTerminalUITests: XCTestCase {
             XCTAssertFalse(app.element(id).exists, "終端機畫面不該有 \(id)")
         }
 
-        let menu = titleMenu(app, containing: "Working")
+        let menu = titleMenu(app, title: "Sync notes to Markdown")
         XCTAssertTrue(menu.waitUntilExists(timeout: 5), "標題不是選單按鈕:\(app.terminalHeader)")
         menu.tap()
         let stop = app.buttons["terminal.agent.stop"].firstMatch
@@ -68,7 +68,7 @@ final class PaneTerminalUITests: XCTestCase {
         XCTAssertTrue(app.waitForTerminalHeader(containing: "Done", timeout: 10), app.terminalHeader)
         XCTAssertFalse(app.element("conversation.suggestion").exists, "終端機畫面不該有建議卡")
 
-        let menu = titleMenu(app, containing: "Done")
+        let menu = titleMenu(app, title: "Tidy up the CSV export")
         XCTAssertTrue(menu.waitUntilExists(timeout: 5), "標題不是選單按鈕:\(app.terminalHeader)")
         menu.tap()
         let use = app.buttons["terminal.agent.suggestion"].firstMatch
@@ -211,10 +211,8 @@ final class PaneTerminalUITests: XCTestCase {
 
         // 聊天與終端機互切(#919):終端機頂列的聊天鈕回到對話,對話頂列的終端機鈕再進來。
         step("聊天鈕回到對話,終端機鈕再進終端機") {
-            let chat = app.buttons["chat.open"].firstMatch
-            XCTAssertTrue(chat.waitUntilExists(timeout: 10), "終端機頂列沒有聊天鈕")
-            XCTAssertEqual(chat.label, "Chat")
-            chat.tap()
+            // 標題成為選單後頂列變擠,聊天鈕可能收進「More」溢出選單。
+            app.tapToolbarItem("chat.open", overflowLabel: "Chat")
             XCTAssertTrue(app.descendants(matching: .any)["composer.text"].firstMatch.waitUntilExists(timeout: 10), "按聊天鈕沒有回到對話")
             XCTAssertTrue(screen.waitUntilGone(timeout: 10), "回到對話後終端機畫面還在")
             app.openConversationTerminal()
