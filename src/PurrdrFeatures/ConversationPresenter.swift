@@ -23,6 +23,11 @@ struct MarkdownBlockSource {
     var blocks: @MainActor (AgentText) -> [MarkdownBlock]
 }
 
+/// 引用 Agent 一段話的動作(#894):把內容放進輸入列。
+struct QuoteReplySource {
+    var quote: @MainActor (String) -> Void
+}
+
 /// 列內某個可展開區塊的狀態來源:有注入列展開狀態與列 id 時存時間軸，否則(其他畫面)用本地 `@State`。
 struct ExpansionState: DynamicProperty {
     let partID: String?
@@ -55,7 +60,7 @@ extension EnvironmentValues {
     /// Agent 文字的 Markdown 解析結果(時間軸快取);沒有注入時(其他畫面)才自己解析。
     @Entry var markdownBlocks: MarkdownBlockSource?
     /// 引用 Agent 的一段話(#894):把內容放進輸入列;沒有注入時(其他畫面)長按選單不顯示「引用」。
-    @Entry var quoteReply: (@MainActor (String) -> Void)?
+    @Entry var quoteReply: QuoteReplySource?
 }
 
 /// 對話畫面用的 sheet 內容(`sheet(item:)` 需要 Identifiable)。

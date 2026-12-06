@@ -45,7 +45,7 @@ struct MarkdownTextSegmentView: UIViewRepresentable {
     final class Coordinator: NSObject, UITextViewDelegate {
         var document: MarkdownTextDocument?
         var openURL: OpenURLAction?
-        var quoteReply: (@MainActor (String) -> Void)?
+        var quoteReply: QuoteReplySource?
 
         func textView(_ textView: UITextView, primaryActionFor textItem: UITextItem, defaultAction: UIAction) -> UIAction? {
             guard case .link(let url) = textItem.content else { return defaultAction }
@@ -67,7 +67,7 @@ struct MarkdownTextSegmentView: UIViewRepresentable {
             if let quoteReply {
                 // 引用選取的那段(#894):以 Markdown 原文轉成 `>` 引用,放進輸入列。
                 let quote = UIAction(title: String(localized: "Quote"), image: UIImage(systemName: "text.quote")) { _ in
-                    quoteReply(document.markdown(in: selection))
+                    quoteReply.quote(document.markdown(in: selection))
                 }
                 children.insert(quote, at: (editGroup.map { $0 + 1 } ?? children.endIndex) + 1)
             }
