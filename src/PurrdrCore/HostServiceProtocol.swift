@@ -64,6 +64,9 @@ extension HostServiceProtocol {
         case pushStatus(PushStatus)
         case pushInstall(PushInstall)
         case pushRemove(PushRemove)
+        case relayStatus(RelayStatus)
+        case relayInstall(RelayInstall)
+        case relayRemove(RelayRemove)
         case pushUpdateMuted(PushUpdateMuted)
         case pushTest(PushTest)
         case usageCodex(UsageCodex)
@@ -94,6 +97,9 @@ extension HostServiceProtocol {
         case agentIntegrationStatus(AgentIntegrationStatus)
         case agentIntegrationInstall(AgentIntegrationInstall)
         case agentIntegrationRestore(AgentIntegrationRestore)
+        case codexPaneTitleStatus(CodexPaneTitleStatus)
+        case codexPaneTitleInstall(CodexPaneTitleInstall)
+        case codexPaneTitleRestore(CodexPaneTitleRestore)
         case herdrThemeRead(HerdrThemeRead)
         case themeReferenceStatus(ThemeReferenceStatus)
         case themeReferenceInstall(ThemeReferenceInstall)
@@ -188,6 +194,9 @@ extension HostServiceProtocol {
             case "push.status": self = .pushStatus(try PushStatus(from: decoder))
             case "push.install": self = .pushInstall(try PushInstall(from: decoder))
             case "push.remove": self = .pushRemove(try PushRemove(from: decoder))
+            case "relay.status": self = .relayStatus(try RelayStatus(from: decoder))
+            case "relay.install": self = .relayInstall(try RelayInstall(from: decoder))
+            case "relay.remove": self = .relayRemove(try RelayRemove(from: decoder))
             case "push.update_muted": self = .pushUpdateMuted(try PushUpdateMuted(from: decoder))
             case "push.test": self = .pushTest(try PushTest(from: decoder))
             case "usage.codex": self = .usageCodex(try UsageCodex(from: decoder))
@@ -218,6 +227,9 @@ extension HostServiceProtocol {
             case "agent_integration.status": self = .agentIntegrationStatus(try AgentIntegrationStatus(from: decoder))
             case "agent_integration.install": self = .agentIntegrationInstall(try AgentIntegrationInstall(from: decoder))
             case "agent_integration.restore": self = .agentIntegrationRestore(try AgentIntegrationRestore(from: decoder))
+            case "codex_pane_title.status": self = .codexPaneTitleStatus(try CodexPaneTitleStatus(from: decoder))
+            case "codex_pane_title.install": self = .codexPaneTitleInstall(try CodexPaneTitleInstall(from: decoder))
+            case "codex_pane_title.restore": self = .codexPaneTitleRestore(try CodexPaneTitleRestore(from: decoder))
             case "herdr_theme.read": self = .herdrThemeRead(try HerdrThemeRead(from: decoder))
             case "theme_reference.status": self = .themeReferenceStatus(try ThemeReferenceStatus(from: decoder))
             case "theme_reference.install": self = .themeReferenceInstall(try ThemeReferenceInstall(from: decoder))
@@ -397,6 +409,15 @@ extension HostServiceProtocol {
             case .pushRemove(let message):
                 try container.encode("push.remove", forKey: .type)
                 try message.encode(to: encoder)
+            case .relayStatus(let message):
+                try container.encode("relay.status", forKey: .type)
+                try message.encode(to: encoder)
+            case .relayInstall(let message):
+                try container.encode("relay.install", forKey: .type)
+                try message.encode(to: encoder)
+            case .relayRemove(let message):
+                try container.encode("relay.remove", forKey: .type)
+                try message.encode(to: encoder)
             case .pushUpdateMuted(let message):
                 try container.encode("push.update_muted", forKey: .type)
                 try message.encode(to: encoder)
@@ -486,6 +507,15 @@ extension HostServiceProtocol {
                 try message.encode(to: encoder)
             case .agentIntegrationRestore(let message):
                 try container.encode("agent_integration.restore", forKey: .type)
+                try message.encode(to: encoder)
+            case .codexPaneTitleStatus(let message):
+                try container.encode("codex_pane_title.status", forKey: .type)
+                try message.encode(to: encoder)
+            case .codexPaneTitleInstall(let message):
+                try container.encode("codex_pane_title.install", forKey: .type)
+                try message.encode(to: encoder)
+            case .codexPaneTitleRestore(let message):
+                try container.encode("codex_pane_title.restore", forKey: .type)
                 try message.encode(to: encoder)
             case .herdrThemeRead(let message):
                 try container.encode("herdr_theme.read", forKey: .type)
@@ -619,7 +649,7 @@ extension HostServiceProtocol {
         /// 寫入類訊息(schema 的 `x-write`);唯讀裝置送出時被拒絕。
         public var isWrite: Bool {
             switch self {
-            case .paneSendKeys, .paneSendText, .agentPrompt, .paneTerminalInput, .paneTerminalResize, .paneTerminalScroll, .shellOpen, .shellAttach, .shellDetach, .shellInput, .shellResize, .shellClose, .pushInstall, .pushRemove, .pushUpdateMuted, .pushTest, .claudeUsageInstall, .claudeUsageRemove, .antigravityUsageInstall, .antigravityUsageRemove, .claudeHooksInstall, .claudeHooksRemove, .antigravityHooksInstall, .antigravityHooksRemove, .youShouldKnowAddKnown, .youShouldKnowRemoveKnown, .youShouldKnowKnewIt, .youShouldKnowDismiss, .youShouldKnowLearnMore, .youShouldKnowRestore, .agentIntegrationInstall, .agentIntegrationRestore, .themeReferenceInstall, .themeReferenceRemove, .codexLauncherInstall, .codexLauncherRemove, .authorizedKeyRestore, .permissionAnswer, .questionAnswer, .workspaceCreate, .workspaceRename, .tabRename, .tabCreate, .tabClose, .workspaceClose, .worktreeCreate, .agentStart, .fileUploadStart, .fileUploadChunk, .folderUploadStart, .folderUploadChunk, .devicesRevoke, .deviceApprovalAnswer, .hostServiceUpdate, .hostServiceSetAutoUpdate, .hostServiceSetChannel, .queueAdd, .queueRemove, .queueReorder: return true
+            case .paneSendKeys, .paneSendText, .agentPrompt, .paneTerminalInput, .paneTerminalResize, .paneTerminalScroll, .shellOpen, .shellAttach, .shellDetach, .shellInput, .shellResize, .shellClose, .pushInstall, .pushRemove, .relayInstall, .relayRemove, .pushUpdateMuted, .pushTest, .claudeUsageInstall, .claudeUsageRemove, .antigravityUsageInstall, .antigravityUsageRemove, .claudeHooksInstall, .claudeHooksRemove, .antigravityHooksInstall, .antigravityHooksRemove, .youShouldKnowAddKnown, .youShouldKnowRemoveKnown, .youShouldKnowKnewIt, .youShouldKnowDismiss, .youShouldKnowLearnMore, .youShouldKnowRestore, .agentIntegrationInstall, .agentIntegrationRestore, .codexPaneTitleInstall, .codexPaneTitleRestore, .themeReferenceInstall, .themeReferenceRemove, .codexLauncherInstall, .codexLauncherRemove, .authorizedKeyRestore, .permissionAnswer, .questionAnswer, .workspaceCreate, .workspaceRename, .tabRename, .tabCreate, .tabClose, .workspaceClose, .worktreeCreate, .agentStart, .fileUploadStart, .fileUploadChunk, .folderUploadStart, .folderUploadChunk, .devicesRevoke, .deviceApprovalAnswer, .hostServiceUpdate, .hostServiceSetAutoUpdate, .hostServiceSetChannel, .queueAdd, .queueRemove, .queueReorder: return true
             default: return false
             }
         }
@@ -677,6 +707,9 @@ extension HostServiceProtocol {
         case pushStatusResult(PushStatusResult)
         case pushInstallResult(PushInstallResult)
         case pushRemoveResult(PushRemoveResult)
+        case relayStatusResult(RelayStatusResult)
+        case relayInstallResult(RelayInstallResult)
+        case relayRemoveResult(RelayRemoveResult)
         case pushUpdateMutedResult(PushUpdateMutedResult)
         case pushTestResult(PushTestResult)
         case usageCodexResult(UsageCodexResult)
@@ -707,6 +740,9 @@ extension HostServiceProtocol {
         case agentIntegrationStatusResult(AgentIntegrationStatusResult)
         case agentIntegrationInstallResult(AgentIntegrationInstallResult)
         case agentIntegrationRestoreResult(AgentIntegrationRestoreResult)
+        case codexPaneTitleStatusResult(CodexPaneTitleStatusResult)
+        case codexPaneTitleInstallResult(CodexPaneTitleInstallResult)
+        case codexPaneTitleRestoreResult(CodexPaneTitleRestoreResult)
         case herdrThemeReadResult(HerdrThemeReadResult)
         case themeReferenceStatusResult(ThemeReferenceStatusResult)
         case themeReferenceInstallResult(ThemeReferenceInstallResult)
@@ -813,6 +849,9 @@ extension HostServiceProtocol {
             case "push.status.result": self = .pushStatusResult(try PushStatusResult(from: decoder))
             case "push.install.result": self = .pushInstallResult(try PushInstallResult(from: decoder))
             case "push.remove.result": self = .pushRemoveResult(try PushRemoveResult(from: decoder))
+            case "relay.status.result": self = .relayStatusResult(try RelayStatusResult(from: decoder))
+            case "relay.install.result": self = .relayInstallResult(try RelayInstallResult(from: decoder))
+            case "relay.remove.result": self = .relayRemoveResult(try RelayRemoveResult(from: decoder))
             case "push.update_muted.result": self = .pushUpdateMutedResult(try PushUpdateMutedResult(from: decoder))
             case "push.test.result": self = .pushTestResult(try PushTestResult(from: decoder))
             case "usage.codex.result": self = .usageCodexResult(try UsageCodexResult(from: decoder))
@@ -843,6 +882,9 @@ extension HostServiceProtocol {
             case "agent_integration.status.result": self = .agentIntegrationStatusResult(try AgentIntegrationStatusResult(from: decoder))
             case "agent_integration.install.result": self = .agentIntegrationInstallResult(try AgentIntegrationInstallResult(from: decoder))
             case "agent_integration.restore.result": self = .agentIntegrationRestoreResult(try AgentIntegrationRestoreResult(from: decoder))
+            case "codex_pane_title.status.result": self = .codexPaneTitleStatusResult(try CodexPaneTitleStatusResult(from: decoder))
+            case "codex_pane_title.install.result": self = .codexPaneTitleInstallResult(try CodexPaneTitleInstallResult(from: decoder))
+            case "codex_pane_title.restore.result": self = .codexPaneTitleRestoreResult(try CodexPaneTitleRestoreResult(from: decoder))
             case "herdr_theme.read.result": self = .herdrThemeReadResult(try HerdrThemeReadResult(from: decoder))
             case "theme_reference.status.result": self = .themeReferenceStatusResult(try ThemeReferenceStatusResult(from: decoder))
             case "theme_reference.install.result": self = .themeReferenceInstallResult(try ThemeReferenceInstallResult(from: decoder))
@@ -1044,6 +1086,15 @@ extension HostServiceProtocol {
             case .pushRemoveResult(let message):
                 try container.encode("push.remove.result", forKey: .type)
                 try message.encode(to: encoder)
+            case .relayStatusResult(let message):
+                try container.encode("relay.status.result", forKey: .type)
+                try message.encode(to: encoder)
+            case .relayInstallResult(let message):
+                try container.encode("relay.install.result", forKey: .type)
+                try message.encode(to: encoder)
+            case .relayRemoveResult(let message):
+                try container.encode("relay.remove.result", forKey: .type)
+                try message.encode(to: encoder)
             case .pushUpdateMutedResult(let message):
                 try container.encode("push.update_muted.result", forKey: .type)
                 try message.encode(to: encoder)
@@ -1133,6 +1184,15 @@ extension HostServiceProtocol {
                 try message.encode(to: encoder)
             case .agentIntegrationRestoreResult(let message):
                 try container.encode("agent_integration.restore.result", forKey: .type)
+                try message.encode(to: encoder)
+            case .codexPaneTitleStatusResult(let message):
+                try container.encode("codex_pane_title.status.result", forKey: .type)
+                try message.encode(to: encoder)
+            case .codexPaneTitleInstallResult(let message):
+                try container.encode("codex_pane_title.install.result", forKey: .type)
+                try message.encode(to: encoder)
+            case .codexPaneTitleRestoreResult(let message):
+                try container.encode("codex_pane_title.restore.result", forKey: .type)
                 try message.encode(to: encoder)
             case .herdrThemeReadResult(let message):
                 try container.encode("herdr_theme.read.result", forKey: .type)
@@ -1350,7 +1410,7 @@ extension HostServiceProtocol {
         public var homeDirectory: String?
         /// 主機 ID(0.56.0 起,raychiutw/purrdr.host#120):主機服務第一次啟動產生的隨機值，更新後不變，不論 HTTPS 或 SSH 都相同，app 用它認出同一台主機。不是權杖，不能拿來登入;存不了時省略，舊版主機也沒有這個欄位。
         public var hostId: String?
-        /// 主機服務支援的功能(0.56.0 起,raychiutw/purrdr.host#129):app 只在名稱出現時才用對應的新訊息。目前有 conversation_channel(0.56.0 起,raychiutw/purrdr.host#158、ADR-0024:conversation.open／update／older／close／previews／subagent／away,主機服務直接讀對話紀錄送已解析的訊息,不另存對話副本)、codex_launcher(0.56.0 起,raychiutw/purrdr.host#147:codex_launcher.*)、herdr_theme(0.56.0 起,raychiutw/purrdr.host#155:herdr_theme.read 與 theme_reference.*)、agent_requests(agent_requests.subscribe、permission.answer;Claude 的權限請求經 hook 送到裝置)與 agent_questions(0.56.0 起,raychiutw/purrdr.host#151:kind question 的請求與 question.answer;訂閱時以 kinds 要求才會收到)、workflow_parsed(0.56.0 起,raychiutw/purrdr.host#162:transcript.workflow_run 回主機解析好的 workflow 進度)、agent_integration(0.56.0 起,raychiutw/purrdr.host#169:agent_integration.status／install／restore)、directory_list_files(0.56.0 起,raychiutw/purrdr.host#171:directory.list 支援 include_files 與 entries)、you_should_know_actions(0.56.0 起,raychiutw/purrdr.host#172:you_should_know.dismiss／learn_more)。folder_upload(0.56.0 起,raychiutw/purrdr.host#174:folder.upload.start／chunk,上傳到任意資料夾)、pane_presence(0.56.0 起,#174:pane.report_presence)、slash_list_context(0.56.0 起,raychiutw/purrdr.host#176:slash.list 的 pane_id,多回專案層與 session 層的指令)、authorized_key_restore(0.56.0 起,raychiutw/purrdr.host#177:authorized_key.restore)。device_revoke_self(0.56.0 起,raychiutw/purrdr.host#182:device.revoke_self,裝置撤銷自己的權杖,SSH 橋接也能用)。update_channel(0.23.0 起,raychiutw/purrdr.host#190、ADR-0001:host_service.status.result 帶 channel,host_service.set_channel 切換更新頻道)。deny_reason(0.58.0 起,raychiutw/purrdr.host#199:permission.answer 的選填 message,decision 為 deny 時當作 Agent 收到的拒絕理由)。terminal_replay(0.58.0 起,raychiutw/purrdr.host#202:pane.terminal.replay,主機服務替開過的 Pane 終端機保留最近 10,000 行歷史與目前畫面，重連時以 pane.terminal.replay.chunk／end 取回)。host_identity(0.58.0 起,raychiutw/purrdr.host#204:welcome.host_identity 帶主機身分公鑰,hello 的選填 challenge 換簽章)。paged_tool_output(0.58.0 起,raychiutw/purrdr.host#200:截斷的工具結果帶 truncated 與 source,conversation.tool_output 以 source 分頁讀全文,單頁上限 1 MiB、照樣遮蔽機密)。login_shell(0.58.0 起,raychiutw/purrdr.host#208、ADR-0010:shell.open／attach／detach／input／resize／close／list,主機服務以 PTY 持有主機使用者的登入 Shell，app 只送按鍵 bytes，不能指定要執行的程式)。shell_activity(0.58.0 起,raychiutw/purrdr.host#203:agents.list 的 panes[].shell_activity 帶純終端機 Pane 的工作中／閒置,指令在前景跑完時沿用既有的完成推播)。device_approval(0.58.0 起，raychiutw/purrdr.host#205、ADR-0026:新裝置待核准——帶 device_approval 配對的裝置權杖先是待核准，由已核准且非唯讀的裝置以 device_approvals.subscribe 收請求、device_approval.answer 核准或拒絕;驗證碼只顯示在新裝置上，由核准的人輸入，見 DeviceApprovalAnswer)。push_status_key_hash(0.58.0 起，raychiutw/purrdr.host#214:push.status.result 在這支裝置已有推播配對時多回 key_hash，app 重裝後可據此先撤銷後台的舊配對)。push_preview(0.58.0 起，raychiutw/purrdr.host#215:push.install 的 pairing 與 push.update_muted 可帶 include_preview，開了才讓「完成」「需要你」的推播多帶最後回覆的開頭;push.status.result 回目前設定)。shell_input_modes(0.58.0 起，raychiutw/purrdr.host#209:登入 Shell 的輸入模式(DECCKM、Kitty 鍵盤協定等)變動時送 shell.input_modes，pane.terminal.replay.end 多帶 kitty_keyboard_flags;herdr Pane 拿不到程式設定的模式，不送)。codex_live(0.58.0 起，raychiutw/purrdr.host#206:conversation.open 的 live 與 conversation.live,主機服務接上 Codex TUI 所用的共用 app-server daemon，推送正在生成的回覆與即時層狀態;不支援時回報原因，對話照常從對話紀錄讀)。codex_approval(0.58.0 起,raychiutw/purrdr.host#211:Codex 共用 daemon 的核准與提問以 agent_requests 送到裝置)。antigravity_approval(0.58.0 起，raychiutw/purrdr.host#207:antigravity_hooks.status／install／remove,Antigravity 的指令經 PreToolUse hook 送到裝置核准，以 permission.answer 的 allow_once／deny 回答)。舊版主機沒有這個欄位，等於沒有任何功能。
+        /// 主機服務支援的功能(0.56.0 起,raychiutw/purrdr.host#129):app 只在名稱出現時才用對應的新訊息。目前有 conversation_channel(0.56.0 起,raychiutw/purrdr.host#158、ADR-0024:conversation.open／update／older／close／previews／subagent／away,主機服務直接讀對話紀錄送已解析的訊息,不另存對話副本)、codex_launcher(0.56.0 起,raychiutw/purrdr.host#147:codex_launcher.*)、herdr_theme(0.56.0 起,raychiutw/purrdr.host#155:herdr_theme.read 與 theme_reference.*)、agent_requests(agent_requests.subscribe、permission.answer;Claude 的權限請求經 hook 送到裝置)與 agent_questions(0.56.0 起,raychiutw/purrdr.host#151:kind question 的請求與 question.answer;訂閱時以 kinds 要求才會收到)、workflow_parsed(0.56.0 起,raychiutw/purrdr.host#162:transcript.workflow_run 回主機解析好的 workflow 進度)、agent_integration(0.56.0 起,raychiutw/purrdr.host#169:agent_integration.status／install／restore)、directory_list_files(0.56.0 起,raychiutw/purrdr.host#171:directory.list 支援 include_files 與 entries)、you_should_know_actions(0.56.0 起,raychiutw/purrdr.host#172:you_should_know.dismiss／learn_more)。folder_upload(0.56.0 起,raychiutw/purrdr.host#174:folder.upload.start／chunk,上傳到任意資料夾)、pane_presence(0.56.0 起,#174:pane.report_presence)、slash_list_context(0.56.0 起,raychiutw/purrdr.host#176:slash.list 的 pane_id,多回專案層與 session 層的指令)、authorized_key_restore(0.56.0 起,raychiutw/purrdr.host#177:authorized_key.restore)。device_revoke_self(0.56.0 起,raychiutw/purrdr.host#182:device.revoke_self,裝置撤銷自己的權杖,SSH 橋接也能用)。update_channel(0.23.0 起,raychiutw/purrdr.host#190、ADR-0001:host_service.status.result 帶 channel,host_service.set_channel 切換更新頻道)。deny_reason(0.58.0 起,raychiutw/purrdr.host#199:permission.answer 的選填 message,decision 為 deny 時當作 Agent 收到的拒絕理由)。terminal_replay(0.58.0 起,raychiutw/purrdr.host#202:pane.terminal.replay,主機服務替開過的 Pane 終端機保留最近 10,000 行歷史與目前畫面，重連時以 pane.terminal.replay.chunk／end 取回)。host_identity(0.58.0 起,raychiutw/purrdr.host#204:welcome.host_identity 帶主機身分公鑰,hello 的選填 challenge 換簽章)。paged_tool_output(0.58.0 起,raychiutw/purrdr.host#200:截斷的工具結果帶 truncated 與 source,conversation.tool_output 以 source 分頁讀全文,單頁上限 1 MiB、照樣遮蔽機密)。login_shell(0.58.0 起,raychiutw/purrdr.host#208、ADR-0010:shell.open／attach／detach／input／resize／close／list,主機服務以 PTY 持有主機使用者的登入 Shell，app 只送按鍵 bytes，不能指定要執行的程式)。shell_activity(0.58.0 起,raychiutw/purrdr.host#203:agents.list 的 panes[].shell_activity 帶純終端機 Pane 的工作中／閒置,指令在前景跑完時沿用既有的完成推播)。device_approval(0.58.0 起，raychiutw/purrdr.host#205、ADR-0026:新裝置待核准——帶 device_approval 配對的裝置權杖先是待核准，由已核准且非唯讀的裝置以 device_approvals.subscribe 收請求、device_approval.answer 核准或拒絕;驗證碼只顯示在新裝置上，由核准的人輸入，見 DeviceApprovalAnswer)。push_status_key_hash(0.58.0 起，raychiutw/purrdr.host#214:push.status.result 在這支裝置已有推播配對時多回 key_hash，app 重裝後可據此先撤銷後台的舊配對)。push_preview(0.58.0 起，raychiutw/purrdr.host#215:push.install 的 pairing 與 push.update_muted 可帶 include_preview，開了才讓「完成」「需要你」的推播多帶最後回覆的開頭;push.status.result 回目前設定)。shell_input_modes(0.58.0 起，raychiutw/purrdr.host#209:登入 Shell 的輸入模式(DECCKM、Kitty 鍵盤協定等)變動時送 shell.input_modes，pane.terminal.replay.end 多帶 kitty_keyboard_flags;herdr Pane 拿不到程式設定的模式，不送)。codex_live(0.58.0 起，raychiutw/purrdr.host#206:conversation.open 的 live 與 conversation.live,主機服務接上 Codex TUI 所用的共用 app-server daemon，推送正在生成的回覆與即時層狀態;不支援時回報原因，對話照常從對話紀錄讀)。codex_approval(0.58.0 起,raychiutw/purrdr.host#211:Codex 共用 daemon 的核准與提問以 agent_requests 送到裝置)。antigravity_approval(0.58.0 起，raychiutw/purrdr.host#207:antigravity_hooks.status／install／remove,Antigravity 的指令經 PreToolUse hook 送到裝置核准，以 permission.answer 的 allow_once／deny 回答)。relay_mode(0.58.0 起，raychiutw/purrdr.host#219:relay.status／install／remove 與經中繼服務連線;只有主機服務啟用中繼模式時才宣告)。codex_pane_title(raychiutw/purrdr.host#229、ADR-0028:codex_pane_title.status／install／restore，在 Codex 的 config.toml 標題設定加上 thread ID，主機服務才能把 Codex 的 Pane 對到正確的 thread)。舊版主機沒有這個欄位，等於沒有任何功能。
         public var features: [String]?
         public var hostIdentity: HostIdentity?
 
@@ -2387,7 +2447,7 @@ extension HostServiceProtocol {
 }
 
 extension HostServiceProtocol {
-    /// 登入 Shell 結束,attach 它的連線都會收到，之後這個 shell_id 不再有訊息。reason:exited(Shell 自己結束，例如使用者輸入 exit)、closed(shell.close)、idle(沒有裝置 attach 且閒置 24 小時)。主機服務重啟時全部結束，但連線也已斷，收不到這則。
+    /// 登入 Shell 結束,attach 它的連線都會收到，之後這個 shell_id 不再有訊息。reason:exited(Shell 自己結束，例如使用者輸入 exit)、closed(shell.close)、idle(沒有裝置 attach 且閒置 24 小時)、device_revoked(擁有這個 Shell 的裝置被撤銷)、shutdown(主機服務結束或重啟;連線通常也已斷，不一定收得到這則)。Shell 結束時，還握著它終端機的背景工作與 nohup 工作一併結束。
     public struct ShellClosed: Codable, Sendable, Equatable {
         public var shellId: String
         public var reason: String
@@ -3742,7 +3802,7 @@ extension HostServiceProtocol {
 }
 
 extension HostServiceProtocol {
-    /// 分頁讀工具結果的全文(0.58.0 起,raychiutw/purrdr.host#200;welcome.features 有 paged_tool_output 才能用)。訊息裡被截斷的工具結果(toolResult 片段帶 truncated: true)同時帶 source(不透明的來源位置,app 不解析、不修改,原樣帶回);主機服務用它回到對話紀錄找回原文。path 是產生這則訊息的對話紀錄,必須是這條連線可讀的(同 conversation.open;conversation.subagent 回的訊息來自父紀錄,path 仍是那份父紀錄);不是回 transcript_not_allowed。source 只能指向 path 那個檔案裡的一行,不符(被竄改、不屬於這個 path、那一行已被改寫或不是工具結果)回 invalid_message,不會讀到別處的內容。全文先遮蔽機密(同 messages 的 [REDACTED] 規則)再依 UTF-8 bytes 分頁,所以機密被頁界切開也不會留下片段;offset 與 total_bytes 都是遮蔽後全文的 bytes,offset 必須是上一頁的 next_offset(或 0),落在字元中間或超過全文回 invalid_message。每頁最多 1 MiB(max_bytes 超過時夾到 1 MiB,小於 4 時夾到 4),頁界不切在字元中間。
+    /// 分頁讀工具結果的全文(0.58.0 起,raychiutw/purrdr.host#200;welcome.features 有 paged_tool_output 才能用)。訊息裡被截斷的工具結果(toolResult 片段帶 truncated: true)同時帶 source(不透明的來源位置,app 不解析、不修改,原樣帶回);主機服務用它回到對話紀錄找回原文。path 是產生這則訊息的對話紀錄,必須是這條連線可讀的(同 conversation.open;conversation.subagent 回的訊息來自父紀錄,path 仍是那份父紀錄);不是回 transcript_not_allowed。source 只能指向 path 那個檔案裡的一行,不符(被竄改、不屬於這個 path、那一行已被改寫或不是工具結果)回 invalid_message,不會讀到別處的內容。全文先遮蔽機密(同 messages 的 [REDACTED] 規則)再依 UTF-8 bytes 分頁,所以機密被頁界切開也不會留下片段;offset 與 total_bytes 都是遮蔽後全文的 bytes,offset 必須是上一頁的 next_offset(或 0),落在字元中間或超過全文回 invalid_message。每頁最多 1 MiB(max_bytes 超過時夾到 1 MiB,小於 4096 時夾到 4096),頁界不切在字元中間。
     public struct ConversationToolOutput: Codable, Sendable, Equatable {
         public var requestId: String
         public var path: String
@@ -5315,6 +5375,183 @@ extension HostServiceProtocol {
             case requestId = "request_id"
             case deviceId = "device_id"
             case pairing
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 中繼模式(0.58.0 起,raychiutw/purrdr.host#219;welcome.features 有 relay_mode 才用):查這台主機的中繼配對與連線狀態。唯讀，唯讀裝置也可用。
+    public struct RelayStatus: Codable, Sendable, Equatable {
+        public var requestId: String
+
+        public init(requestId: String) {
+            self.requestId = requestId
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 設定中繼配對(比照 push.install:寫入類，唯讀裝置被拒絕;重送代表以這把金鑰重新配對)。主機服務存下金鑰與網址(只有本人可讀)，之後向後台領憑證並連上中繼服務。金鑰、網址不合格回 invalid_message。金鑰只寫進主機上的檔案，不記進 log 與稽核紀錄。
+    public struct RelayInstall: Codable, Sendable, Equatable {
+        public var requestId: String
+        public var pairing: RelayPairing
+
+        public init(requestId: String, pairing: RelayPairing) {
+            self.requestId = requestId
+            self.pairing = pairing
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+            case pairing
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 移除中繼配對(寫入類，唯讀裝置被拒絕):刪掉主機上的金鑰並斷開中繼連線。原本就沒有配對也算成功。後台那一側的撤銷由 app 以 key_hash 向後台做。
+    public struct RelayRemove: Codable, Sendable, Equatable {
+        public var requestId: String
+
+        public init(requestId: String) {
+            self.requestId = requestId
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 中繼配對:金鑰與兩個網址。不合格回 invalid_message。
+    public struct RelayPairing: Codable, Sendable, Equatable {
+        /// 中繼配對金鑰(64 位小寫 hex);後台以它的雜湊註冊配對。只寫進主機上的檔案，不記進 log 與稽核紀錄。
+        public var key: String
+        /// 後台 POST /v1/relay/host-ticket 的完整網址(https:// 開頭、不含空白與控制字元)。
+        public var ticketEndpoint: String
+        /// 中繼服務的 WebSocket 網址(wss:// 開頭、不含空白與控制字元)。
+        public var relayEndpoint: String
+
+        public init(key: String, ticketEndpoint: String, relayEndpoint: String) {
+            self.key = key
+            self.ticketEndpoint = ticketEndpoint
+            self.relayEndpoint = relayEndpoint
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case key
+            case ticketEndpoint = "ticket_endpoint"
+            case relayEndpoint = "relay_endpoint"
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 這台主機的中繼狀態。
+    public struct RelayStatusResult: Codable, Sendable, Equatable {
+        public var requestId: String
+        /// 這台主機設了中繼配對。
+        public var paired: Bool
+        /// 中繼模式的狀態(固定字串):not_configured(沒有配對，不連)、disabled(這個主機服務沒有啟用中繼模式，設了配對也不連)、connecting(領憑證或連線中)、connected(已連上中繼服務)、waiting(失敗，等退避後重試)。app 遇到不認得的值當成連不上。
+        public var state: String
+        /// 最近一次失敗的錯誤碼(固定字串，不含憑證或任何內容):relay_not_enabled、relay_quota_exhausted、relay_pairing_invalid、relay_unavailable、relay_ping_timeout、invalid_relay_ticket、relay_rejected、relay_unreachable。沒有失敗時省略。
+        public var lastError: String?
+        /// 目前經中繼服務連線中的 app 數(最多 3)。
+        public var apps: Int
+        /// 中繼配對金鑰的雜湊(32 bytes 的 SHA-256，小寫 hex，與後台 relay_pairings.key_hash 同算法);app 用它向後台撤銷。只有雜湊，不含金鑰或網址;沒有配對時省略。
+        public var keyHash: String?
+
+        public init(requestId: String, paired: Bool, state: String, lastError: String? = nil, apps: Int, keyHash: String? = nil) {
+            self.requestId = requestId
+            self.paired = paired
+            self.state = state
+            self.lastError = lastError
+            self.apps = apps
+            self.keyHash = keyHash
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+            case paired
+            case state
+            case lastError = "last_error"
+            case apps
+            case keyHash = "key_hash"
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 設定完成，帶設定後的中繼狀態(欄位同 relay.status.result;剛設定時 state 通常是 connecting)。
+    public struct RelayInstallResult: Codable, Sendable, Equatable {
+        public var requestId: String
+        /// 這台主機設了中繼配對。
+        public var paired: Bool
+        /// 中繼模式的狀態(固定字串):not_configured(沒有配對，不連)、disabled(這個主機服務沒有啟用中繼模式，設了配對也不連)、connecting(領憑證或連線中)、connected(已連上中繼服務)、waiting(失敗，等退避後重試)。app 遇到不認得的值當成連不上。
+        public var state: String
+        /// 最近一次失敗的錯誤碼(固定字串，不含憑證或任何內容):relay_not_enabled、relay_quota_exhausted、relay_pairing_invalid、relay_unavailable、relay_ping_timeout、invalid_relay_ticket、relay_rejected、relay_unreachable。沒有失敗時省略。
+        public var lastError: String?
+        /// 目前經中繼服務連線中的 app 數(最多 3)。
+        public var apps: Int
+        /// 中繼配對金鑰的雜湊(32 bytes 的 SHA-256，小寫 hex，與後台 relay_pairings.key_hash 同算法);app 用它向後台撤銷。只有雜湊，不含金鑰或網址;沒有配對時省略。
+        public var keyHash: String?
+
+        public init(requestId: String, paired: Bool, state: String, lastError: String? = nil, apps: Int, keyHash: String? = nil) {
+            self.requestId = requestId
+            self.paired = paired
+            self.state = state
+            self.lastError = lastError
+            self.apps = apps
+            self.keyHash = keyHash
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+            case paired
+            case state
+            case lastError = "last_error"
+            case apps
+            case keyHash = "key_hash"
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 移除完成，帶移除後的中繼狀態(欄位同 relay.status.result)。
+    public struct RelayRemoveResult: Codable, Sendable, Equatable {
+        public var requestId: String
+        /// 這台主機設了中繼配對。
+        public var paired: Bool
+        /// 中繼模式的狀態(固定字串):not_configured(沒有配對，不連)、disabled(這個主機服務沒有啟用中繼模式，設了配對也不連)、connecting(領憑證或連線中)、connected(已連上中繼服務)、waiting(失敗，等退避後重試)。app 遇到不認得的值當成連不上。
+        public var state: String
+        /// 最近一次失敗的錯誤碼(固定字串，不含憑證或任何內容):relay_not_enabled、relay_quota_exhausted、relay_pairing_invalid、relay_unavailable、relay_ping_timeout、invalid_relay_ticket、relay_rejected、relay_unreachable。沒有失敗時省略。
+        public var lastError: String?
+        /// 目前經中繼服務連線中的 app 數(最多 3)。
+        public var apps: Int
+        /// 中繼配對金鑰的雜湊(32 bytes 的 SHA-256，小寫 hex，與後台 relay_pairings.key_hash 同算法);app 用它向後台撤銷。只有雜湊，不含金鑰或網址;沒有配對時省略。
+        public var keyHash: String?
+
+        public init(requestId: String, paired: Bool, state: String, lastError: String? = nil, apps: Int, keyHash: String? = nil) {
+            self.requestId = requestId
+            self.paired = paired
+            self.state = state
+            self.lastError = lastError
+            self.apps = apps
+            self.keyHash = keyHash
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+            case paired
+            case state
+            case lastError = "last_error"
+            case apps
+            case keyHash = "key_hash"
         }
     }
 }
@@ -6954,6 +7191,174 @@ extension HostServiceProtocol {
 }
 
 extension HostServiceProtocol {
+    /// 查詢 Codex 的標題設定是否帶 thread ID(raychiutw/purrdr.host#229、ADR-0028;welcome.features 有 codex_pane_title 才能用)。主機服務把 Codex 的 Pane 對到 thread 靠標題裡的 thread ID(config.toml 的 [tui] terminal_title 含 thread-id);沒有這項設定時，連共用 daemon 的 Codex Pane 可能被 herdr 認錯。唯讀，唯讀裝置也可用，不改任何檔案。Codex 設定資料夾(CODEX_HOME 或 ~/.codex)不存在回 state codex_not_found(不是錯誤)，設定檔壞了或形狀不認得回 config_unreadable。
+    public struct CodexPaneTitleStatus: Codable, Sendable, Equatable {
+        public var requestId: String
+
+        public init(requestId: String) {
+            self.requestId = requestId
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// Codex 標題設定的現況。
+    public struct CodexPaneTitleStatusResult: Codable, Sendable, Equatable {
+        public var requestId: String
+        public var setting: CodexPaneTitleSetting
+
+        public init(requestId: String, setting: CodexPaneTitleSetting) {
+            self.requestId = requestId
+            self.setting = setting
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+            case setting
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    public struct CodexPaneTitleSetting: Codable, Sendable, Equatable {
+        public var state: CodexPaneTitleState
+        /// 安裝紀錄顯示 thread-id 是 Purrdr 加的(加之前設定裡沒有)且現在還在;只有這種才能用 codex_pane_title.restore 還原。
+        public var installedByPurrdr: Bool
+        /// Codex 的 config.toml 路徑;在家目錄底下時是相對家目錄、以 / 分隔的路徑(Windows 也是)，否則原樣(CODEX_HOME 指到別處時)。
+        public var path: String?
+
+        public init(state: CodexPaneTitleState, installedByPurrdr: Bool, path: String? = nil) {
+            self.state = state
+            self.installedByPurrdr = installedByPurrdr
+            self.path = path
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case state
+            case installedByPurrdr = "installed_by_purrdr"
+            case path
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// enabled:標題項目已含 thread-id;not_enabled:還沒有(可安裝);codex_not_found:Codex 設定資料夾不存在，無法安裝;config_unreadable:config.toml 不是合法 TOML 或 terminal_title 的形狀 Purrdr 無法安全修改，安裝會被拒。列舉容許未知值。
+    public enum CodexPaneTitleState: String, Codable, Sendable, CaseIterable {
+        case enabled
+        case notEnabled = "not_enabled"
+        case codexNotFound = "codex_not_found"
+        case configUnreadable = "config_unreadable"
+        /// 不認得的值(較新版本才有)。
+        case unrecognized
+
+        public init(from decoder: any Decoder) throws {
+            let value = try decoder.singleValueContainer().decode(String.self)
+            self = CodexPaneTitleState(rawValue: value) ?? .unrecognized
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 在 Codex 的標題設定加上 thread ID(raychiutw/purrdr.host#229、ADR-0028;welcome.features 有 codex_pane_title 才能用;需要使用者同意，app 先列出會改的檔案、取得同意才送)。直接編輯 config.toml([tui] terminal_title 陣列最後加一項 thread-id;沒有這個鍵時寫入 Codex 的預設標題項目 spinner、project 再加 thread-id，標題不會少掉原本看到的項目;[tui] 表不存在時新增)，使用者其他的鍵、註解、順序原樣保留，不用 -c(帶 -c 的 Codex 不連 daemon)。Codex 設定資料夾不存在回 codex_pane_title_config_not_found，不建立任何東西。重複安裝不會再改檔案。安裝前先記下原本的狀態(~/.purrdr/codex-pane-title/journal.json):原本就有 thread-id(使用者自己設的)，codex_pane_title.restore 不會移除。成功回新的狀態與 restart_required true(已經在跑的 Codex 不會更新標題，要重開)。失敗回可分類的錯誤碼、沒有半套紀錄:codex_pane_title_config_not_found、codex_pane_title_config_unsafe(不是合法 TOML 或 terminal_title 的形狀無法安全修改，檔案原封不動)、codex_pane_title_permission_denied、codex_pane_title_failed(message 是安全摘要:去控制字元、家目錄換成 ~、最多 400 字元)。
+    public struct CodexPaneTitleInstall: Codable, Sendable, Equatable {
+        public var requestId: String
+
+        public init(requestId: String) {
+            self.requestId = requestId
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 安裝完成。
+    public struct CodexPaneTitleInstallResult: Codable, Sendable, Equatable {
+        public var requestId: String
+        /// 安裝後重新讀到的狀態。
+        public var setting: CodexPaneTitleSetting
+        /// 永遠是 true:已經在跑的 Codex 不會更新標題，要重開才生效。
+        public var restartRequired: Bool
+
+        public init(requestId: String, setting: CodexPaneTitleSetting, restartRequired: Bool) {
+            self.requestId = requestId
+            self.setting = setting
+            self.restartRequired = restartRequired
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+            case setting
+            case restartRequired = "restart_required"
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 還原 Purrdr 加的 Codex 標題項目(raychiutw/purrdr.host#229、ADR-0028;welcome.features 有 codex_pane_title 才能用;需要使用者同意)。只移除安裝紀錄裡「加之前沒有」的那一項 thread-id，其餘原樣保留;沒有紀錄(不是 Purrdr 加的)或紀錄顯示加之前就有(使用者自己設的)時不動任何檔案，restored 為 false 並附 reason。原本沒有 terminal_title 鍵而由 Purrdr 寫入的，還原後留下 spinner、project(與沒有鍵時 Codex 的預設標題相同)。
+    public struct CodexPaneTitleRestore: Codable, Sendable, Equatable {
+        public var requestId: String
+
+        public init(requestId: String) {
+            self.requestId = requestId
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// 還原結果。
+    public struct CodexPaneTitleRestoreResult: Codable, Sendable, Equatable {
+        public var requestId: String
+        /// true:Purrdr 加的項目已移除;false:沒有動任何檔案，原因見 reason。
+        public var restored: Bool
+        /// restored 為 false 時才有。
+        public var reason: CodexPaneTitleRestoreSkipped?
+        /// 還原後(或沒動時)重新讀到的狀態。
+        public var setting: CodexPaneTitleSetting
+
+        public init(requestId: String, restored: Bool, reason: CodexPaneTitleRestoreSkipped? = nil, setting: CodexPaneTitleSetting) {
+            self.requestId = requestId
+            self.restored = restored
+            self.reason = reason
+            self.setting = setting
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case requestId = "request_id"
+            case restored
+            case reason
+            case setting
+        }
+    }
+}
+
+extension HostServiceProtocol {
+    /// not_installed_by_purrdr:安裝紀錄裡沒有(不是 Purrdr 加的);user_configured:安裝紀錄顯示加之前就有 thread-id，不移除(紀錄也一併清掉);already_removed:紀錄顯示是 Purrdr 加的，但設定裡已經沒有 thread-id(使用者自己移除了)，沒有動檔案，紀錄清掉。列舉容許未知值。
+    public enum CodexPaneTitleRestoreSkipped: String, Codable, Sendable, CaseIterable {
+        case notInstalledByPurrdr = "not_installed_by_purrdr"
+        case userConfigured = "user_configured"
+        case alreadyRemoved = "already_removed"
+        /// 不認得的值(較新版本才有)。
+        case unrecognized
+
+        public init(from decoder: any Decoder) throws {
+            let value = try decoder.singleValueContainer().decode(String.self)
+            self = CodexPaneTitleRestoreSkipped(rawValue: value) ?? .unrecognized
+        }
+    }
+}
+
+extension HostServiceProtocol {
     /// 讀 herdr 設定檔的主題(raychiutw/purrdr.host#155,0.56.0 起;welcome.features 有 herdr_theme 才能用)。唯讀，唯讀裝置也可用，主機服務絕不改 herdr 的設定。設定檔位置規則同快捷鍵安裝:HERDR_CONFIG_PATH、XDG_CONFIG_HOME/herdr、Windows 的 APPDATA 下的 herdr、macOS／Linux 的 ~/.config/herdr。設定檔不存在、沒有 [theme]、TOML 壞掉都是正常的回應(state),不是錯誤。
     public struct HerdrThemeRead: Codable, Sendable, Equatable {
         public var requestId: String
@@ -7143,7 +7548,7 @@ extension HostServiceProtocol {
 }
 
 extension HostServiceProtocol {
-    /// 安裝 Codex 啟動器(raychiutw/purrdr.host#147,0.56.0 起;需要使用者同意,app 先取得同意再送)。在 ~/.local/bin/codex 放一個 POSIX sh 啟動器:在 herdr 的 pane 裡執行時，把 pane 身分(HERDR_ENV、HERDR_PANE_ID、HERDR_SOCKET_PATH)以 -c shell_environment_policy.set.<名稱> 交給 PATH 上真正的 codex，其他參數原樣傳下去;重複的 --no-daemon 只留一個(app 與 herdr 建議的 alias 同時帶時不會讓 codex 啟動失敗)。~/.local/bin/codex 已有別的檔案(使用者自己的 codex)時不覆蓋，回 codex_launcher_exists。app 先前經 SSH 裝的啟動器(有安裝紀錄)直接接手、不重複安裝。安裝紀錄在 ~/.purrdr/codex-launcher/journal.json(與 app 相同格式，記下建立的資料夾)。已裝好時結果相同。Windows(0.56.0 起,raychiutw/purrdr.host#165)不放檔案，改在 PowerShell 7 與 Windows PowerShell 5.1 的 profile(文件資料夾底下的 PowerShell、WindowsPowerShell 資料夾,OneDrive 或其他磁碟的重新導向都跟著走;PowerShell 7 的不存在就建立並記錄，5.1 的只在原本就存在時才寫，因為它預設禁止執行指令碼，新建只會讓每次開啟都報錯)各加一段以 # >>> Purrdr Codex launcher >>> 與 # <<< Purrdr Codex launcher <<< 包起來的 codex 函式，只在 HERDR_ENV 為 1(herdr 的 Pane)時才定義:注入 Pane 身分(以 TOML 單引號字面字串，引號與路徑不被吃掉)、重複的 --no-daemon 只留一個，其餘參數原樣交給真正的 codex，找不到時印出說明並以 127 結束。只增刪自己的區塊，使用者其他內容不動;profile 裡已有標記區塊但不是 Purrdr 寫的時回 codex_launcher_exists;UTF-16 編碼的 profile、讀取後到寫入前被改過的 profile 不編輯(回 host_write_failed)。不涵蓋:以 -NoProfile 啟動的 PowerShell、cmd、Git Bash 的 Pane。PowerShell 會自己吃掉命令列上單獨的 --。寫入類:唯讀裝置回 read_only_device。
+    /// 安裝 Codex 啟動器(raychiutw/purrdr.host#147,0.56.0 起;需要使用者同意,app 先取得同意再送)。在 ~/.local/bin/codex 放一個 POSIX sh 啟動器:在 herdr 的 pane 裡執行時(HERDR_ENV 為 1 或有 HERDR_PANE_ID)，確保命令列有且只有一個 --no-daemon(使用者已帶就不重複，-- 之後的參數不動)再交給 PATH 上真正的 codex，其他參數原樣傳下去;pane 外原樣交給真的 codex、不加任何參數。固定不連共用 daemon 的原因:herdr 以 SessionStart hook 讀「跑這個 session 的程序」的環境變數認 pane，連 daemon 時跑 session 的是 daemon，繼承的是最先啟動它的那個 pane，其他 pane 的 session 會被報成那個 pane;不連 daemon 時就是 TUI 本身，pane 身分本來就在，不需要也不再以 -c 注入。0.58.0 起舊版(注入 -c shell_environment_policy.set.*)的啟動器與 profile 區塊，只要有安裝紀錄且內容沒被改過，install 會換成新版。~/.local/bin/codex 已有別的檔案(使用者自己的 codex)時不覆蓋，回 codex_launcher_exists。app 先前經 SSH 裝的啟動器(有安裝紀錄)直接接手、不重複安裝。安裝紀錄在 ~/.purrdr/codex-launcher/journal.json(與 app 相同格式，記下建立的資料夾)。已裝好時結果相同。Windows(0.56.0 起,raychiutw/purrdr.host#165)不放檔案，改在 PowerShell 7 與 Windows PowerShell 5.1 的 profile(文件資料夾底下的 PowerShell、WindowsPowerShell 資料夾,OneDrive 或其他磁碟的重新導向都跟著走;PowerShell 7 的不存在就建立並記錄，5.1 的只在原本就存在時才寫，因為它預設禁止執行指令碼，新建只會讓每次開啟都報錯)各加一段以 # >>> Purrdr Codex launcher >>> 與 # <<< Purrdr Codex launcher <<< 包起來的 codex 函式，只在 HERDR_ENV 為 1(herdr 的 Pane)時才定義:確保有且只有一個 --no-daemon(不注入 Pane 身分)，其餘參數原樣交給真正的 codex，找不到時印出說明並以 127 結束。只增刪自己的區塊，使用者其他內容不動;profile 裡已有標記區塊但不是 Purrdr 寫的時回 codex_launcher_exists;UTF-16 編碼的 profile、讀取後到寫入前被改過的 profile 不編輯(回 host_write_failed)。不涵蓋:以 -NoProfile 啟動的 PowerShell、cmd、Git Bash 的 Pane。PowerShell 會自己吃掉命令列上單獨的 --。寫入類:唯讀裝置回 read_only_device。
     public struct CodexLauncherInstall: Codable, Sendable, Equatable {
         public var requestId: String
 
@@ -7478,7 +7883,7 @@ extension HostServiceProtocol {
         public var decision: PermissionDecision
         /// decision 是 claude_option 時必填。
         public var optionIndex: Int?
-        /// 拒絕理由(0.58.0 起,raychiutw/purrdr.host#199;welcome.features 有 deny_reason 才送):decision 是 deny 時，主機服務把它當 Agent 收到的拒絕訊息(Claude 的 hook decision.message);沒帶或只有空白就用預設文字。其他 decision 忽略。選填，舊 app 不送。Codex 的核准(0.58.0 起,raychiutw/purrdr.host#211)沒有理由欄位:主機服務回 daemon 拒絕,理由另以一則使用者訊息送進同一輪(turn/steer),會出現在對話裡;沒帶就不送任何文字,結果見 PermissionAnswerResult.message_delivered。
+        /// 拒絕理由(0.58.0 起,raychiutw/purrdr.host#199;welcome.features 有 deny_reason 才送):decision 是 deny 時，主機服務把它當 Agent 收到的拒絕訊息(Claude 的 hook decision.message);沒帶或只有空白就用預設文字。去掉前後空白後最多 2000 個字元,超過回 invalid_message(請求仍在等,可以改用短一點的理由再答);三種 Agent 同一個上限。其他 decision 忽略。選填，舊 app 不送。Codex 的核准(0.58.0 起,raychiutw/purrdr.host#211)沒有理由欄位:主機服務回 daemon 拒絕,理由另以一則使用者訊息送進同一輪(turn/steer),會出現在對話裡;沒帶就不送任何文字,結果見 PermissionAnswerResult.message_delivered。
         public var message: String?
 
         public init(requestId: String, agentRequestId: String, decision: PermissionDecision, optionIndex: Int? = nil, message: String? = nil) {
@@ -8732,7 +9137,7 @@ extension HostServiceProtocol {
 }
 
 extension HostServiceProtocol {
-    /// 錯誤種類。WSS 收到 device_token_invalid／device_token_revoked 後，主機服務以 close code 4401 關閉連線;HTTPS 請求回 401。transcript_not_allowed:session 不是 herdr 目前回報的，或路徑不是這條連線定位過的(或其 session 資料夾 subagents/ 底下的 .jsonl);transcript_unsupported:這種 agent 的對話紀錄主機服務還讀不了;file_changed:file.read 時檔案已不是要求的版本;push_plugin_failed:herdr plugin list／install／uninstall 失敗(message 是 herdr 的輸出);push_not_paired:push.update_muted／push.test 時這支裝置在這台主機沒有推播配對(push.test 另含後台回 404／410);codex_not_found:usage.codex 找不到 codex 執行檔;codex_not_signed_in:Codex 沒以 ChatGPT 登入(或用 API key);codex_failed:codex app-server 回報失敗、沒有回應或回應看不懂(message 是原因);claude_not_found:claude_usage.install 時 Claude Code 的設定資料夾(~/.claude)不存在;claude_settings_not_json:Claude 的 settings.json 不是合法的 JSON 物件，沒有改動檔案(0.12.0 起);claude_cli_not_found:usage.claude 找不到 claude 執行檔;claude_not_signed_in:Claude Code 沒以 claude.ai 方案登入(API key、第三方供應商時方案用量不適用);claude_usage_failed:claude 的 get_usage 失敗、沒有回應或回應看不懂(message 是原因);antigravity_not_found:antigravity_usage.install 時 Antigravity 的設定資料夾(~/.gemini/antigravity-cli)不存在(0.56.0 起);antigravity_settings_not_json:Antigravity 的 settings.json 不是合法的 JSON 物件，沒有改動檔案(0.56.0 起);antigravity_unsupported:舊版保留的碼，0.56.0 起 Windows 也能安裝 Antigravity 的 status line 包裝，不會再回;host_write_failed:claude_usage.*／antigravity_usage.* 的檔案無法安全修改(安裝紀錄壞了、設定檔不是一般檔案或讀不到、讀取之後被改過;message 是原因);push_send_failed:push.test 連不上後台或後台回其他狀態碼(message 是後台的錯誤碼，例如 subscription_required、rate_limited、apns_failed;沒有錯誤碼時是 http <狀態碼> 或連線錯誤);device_unknown:devices.revoke 的 device_id 不是這台主機配對過的裝置;upload_too_large:上傳的總大小或分塊超過 x-maximum-file-size／x-maximum-file-chunk;host_service_not_installed:主機服務不是安裝好的那份，不能從 app 管理;update_in_progress:已有另一個更新在進行;update_failed:取不到最新版本、改不了設定或啟動不了更新程序(message 是原因);pane_changed:送出前比對 expected_session／expected_screen 不符，沒有送出;cwd_not_allowed:git.status／git.diff 的 cwd 不是 herdr 目前回報的 Agent 工作目錄;not_git_repository:cwd 不在 git repo 的工作目錄裡;queue_full:這個 pane 的 Send When Done 佇列已有 20 則;queue_item_unknown:queue.remove／queue.reorder 的 item_id 不在佇列裡;request_interrupted:帶 idempotency_key 的請求在主機服務重啟前沒做完，結果不明，app 先看畫面再決定要不要用新的識別碼重送(0.56.0 起);agent_argument_not_allowed:agent.start 的 args 有清單外的旗標或不合格的值(見 x-agent-start-arguments-description;message 只指出第幾個參數);bypass_permissions_disabled:主機關閉了 Claude 的略過權限(purrdr bypass-permissions deny),要求 bypassPermissions 時不啟動;transcript_too_large:transcript.window 沒給 max_bytes 時，往前讀到 16 MiB 仍湊不滿 lines 行(超大對話檔，#108;改給 max_bytes 取得上限內的部分，或減少 lines);agent_request_unknown:permission.answer 的 agent_request_id 不認得、已結束或是舊的(0.56.0 起);agent_request_terminal_only:題目只能在終端機回答(question.terminal_only 為 true)，裝置送 question.answer／permission.answer 時回它，請求仍在等(0.56.0 起);codex_launcher_exists:codex_launcher.install 時 ~/.local/bin/codex 已是使用者自己的檔案(Windows:profile 裡已有標記區塊但不是 Purrdr 寫的)，沒有覆蓋(0.56.0 起);codex_launcher_unsupported:這個平台還不能安裝 Codex 啟動器(0.56.0 起，保留給還不支援的平台;macOS、Linux、Windows 目前都支援，不會回這個碼);you_should_know_invalid_store:You Should Know 的 store 不是 JSON 物件，沒有改動檔案;you_should_know_conflict:you_should_know.add_known／remove_known 的 expected_version 不是目前的版本，或寫入前 store 被 plugin 改過，沒有寫入，app 重讀、重套再送一次即可(可重試);you_should_know_not_found:you_should_know.add_known／remove_known／knew_it 時找不到 store;you_should_know_note_changed:you_should_know.knew_it 時該 session 的註記已不是 app 畫面上那則(plugin 換了新的或已處理)，沒有寫入，app 重讀即可(不必重送);agent_integration_herdr_not_found:agent_integration.*(0.56.0 起，#169)時找不到 herdr 執行檔;agent_integration_herdr_too_old:herdr 沒有 integration 指令(版本太舊);agent_integration_agent_not_found:agent_integration.install 時該 Agent 的設定資料夾不存在;agent_integration_unsupported:這版 herdr 沒有這個 Agent 的整合;agent_integration_permission_denied:herdr 寫整合檔時權限不足;agent_integration_failed:其他 herdr integration 失敗(message 是輸出的安全摘要:去掉控制字元、家目錄換成 ~、最多 400 字元);shell_limit_reached:shell.open 時這支裝置已有 3 個登入 Shell(0.58.0 起，#208);shell_not_found:shell.attach／shell.close 的 shell_id 不存在、已結束或不是這支裝置開的(刻意不區分，不讓別的裝置探測)；device_pending_approval:這把裝置權杖還在等已核准的裝置核准(0.58.0 起，#205;只有帶 device_approval 配對的 app 會拿到待核准的權杖，WSS 以 4401 關閉，只能用 GET /v1/pair/status 查狀態);device_approval_closed:device_approval.answer 的 approval_id 不認得、已核准／拒絕／作廢(刻意不區分);device_approval_code_mismatch:device_approval.answer 核准時帶的 verification_code 與這筆待核准的不符，沒有核准，仍在等；其他 transcript_* 對應行為規格 §4.7 的缺席、不可讀、有歧義、已壓縮。hello.app_version 比 0.56.0 舊或沒給的連線只收 0.55.x 認得的碼:claude_cli_not_found 送 claude_not_found;agent_argument_not_allowed、bypass_permissions_disabled 送 invalid_message;claude_not_signed_in、claude_usage_failed、antigravity_*、codex_launcher_*、request_interrupted、agent_request_unknown、you_should_know_*、agent_integration_* 送 internal_error(message 不變);agent_request_terminal_only 送 invalid_message(message 不變);shell_limit_reached、shell_not_found 送 invalid_message(message 不變);device_pending_approval 送 device_token_invalid;device_approval_closed、device_approval_code_mismatch 送 invalid_message(message 不變)。
+    /// 錯誤種類。WSS 收到 device_token_invalid／device_token_revoked 後，主機服務以 close code 4401 關閉連線;HTTPS 請求回 401。transcript_not_allowed:session 不是 herdr 目前回報的，或路徑不是這條連線定位過的(或其 session 資料夾 subagents/ 底下的 .jsonl);transcript_unsupported:這種 agent 的對話紀錄主機服務還讀不了;file_changed:file.read 時檔案已不是要求的版本;push_plugin_failed:herdr plugin list／install／uninstall 失敗(message 是 herdr 的輸出);push_not_paired:push.update_muted／push.test 時這支裝置在這台主機沒有推播配對(push.test 另含後台回 404／410);codex_not_found:usage.codex 找不到 codex 執行檔;codex_not_signed_in:Codex 沒以 ChatGPT 登入(或用 API key);codex_failed:codex app-server 回報失敗、沒有回應或回應看不懂(message 是原因);claude_not_found:claude_usage.install 時 Claude Code 的設定資料夾(~/.claude)不存在;claude_settings_not_json:Claude 的 settings.json 不是合法的 JSON 物件，沒有改動檔案(0.12.0 起);claude_cli_not_found:usage.claude 找不到 claude 執行檔;claude_not_signed_in:Claude Code 沒以 claude.ai 方案登入(API key、第三方供應商時方案用量不適用);claude_usage_failed:claude 的 get_usage 失敗、沒有回應或回應看不懂(message 是原因);antigravity_not_found:antigravity_usage.install 時 Antigravity 的設定資料夾(~/.gemini/antigravity-cli)不存在(0.56.0 起);antigravity_settings_not_json:Antigravity 的 settings.json 不是合法的 JSON 物件，沒有改動檔案(0.56.0 起);antigravity_unsupported:舊版保留的碼，0.56.0 起 Windows 也能安裝 Antigravity 的 status line 包裝，不會再回;host_write_failed:claude_usage.*／antigravity_usage.* 的檔案無法安全修改(安裝紀錄壞了、設定檔不是一般檔案或讀不到、讀取之後被改過;message 是原因);push_send_failed:push.test 連不上後台或後台回其他狀態碼(message 是後台的錯誤碼，例如 subscription_required、rate_limited、apns_failed;沒有錯誤碼時是 http <狀態碼> 或連線錯誤);device_unknown:devices.revoke 的 device_id 不是這台主機配對過的裝置;upload_too_large:上傳的總大小或分塊超過 x-maximum-file-size／x-maximum-file-chunk;host_service_not_installed:主機服務不是安裝好的那份，不能從 app 管理;update_in_progress:已有另一個更新在進行;update_failed:取不到最新版本、改不了設定或啟動不了更新程序(message 是原因);pane_changed:送出前比對 expected_session／expected_screen 不符，沒有送出;cwd_not_allowed:git.status／git.diff 的 cwd 不是 herdr 目前回報的 Agent 工作目錄;not_git_repository:cwd 不在 git repo 的工作目錄裡;queue_full:這個 pane 的 Send When Done 佇列已有 20 則;queue_item_unknown:queue.remove／queue.reorder 的 item_id 不在佇列裡;request_interrupted:帶 idempotency_key 的請求在主機服務重啟前沒做完，結果不明，app 先看畫面再決定要不要用新的識別碼重送(0.56.0 起);agent_argument_not_allowed:agent.start 的 args 有清單外的旗標或不合格的值(見 x-agent-start-arguments-description;message 只指出第幾個參數);bypass_permissions_disabled:主機關閉了 Claude 的略過權限(purrdr bypass-permissions deny),要求 bypassPermissions 時不啟動;transcript_too_large:transcript.window 沒給 max_bytes 時，往前讀到 16 MiB 仍湊不滿 lines 行(超大對話檔，#108;改給 max_bytes 取得上限內的部分，或減少 lines);agent_request_unknown:permission.answer 的 agent_request_id 不認得、已結束或是舊的(0.56.0 起);agent_request_terminal_only:題目只能在終端機回答(question.terminal_only 為 true)，裝置送 question.answer／permission.answer 時回它，請求仍在等(0.56.0 起);codex_launcher_exists:codex_launcher.install 時 ~/.local/bin/codex 已是使用者自己的檔案(Windows:profile 裡已有標記區塊但不是 Purrdr 寫的)，沒有覆蓋(0.56.0 起);codex_launcher_unsupported:這個平台還不能安裝 Codex 啟動器(0.56.0 起，保留給還不支援的平台;macOS、Linux、Windows 目前都支援，不會回這個碼);you_should_know_invalid_store:You Should Know 的 store 不是 JSON 物件，沒有改動檔案;you_should_know_conflict:you_should_know.add_known／remove_known 的 expected_version 不是目前的版本，或寫入前 store 被 plugin 改過，沒有寫入，app 重讀、重套再送一次即可(可重試);you_should_know_not_found:you_should_know.add_known／remove_known／knew_it 時找不到 store;you_should_know_note_changed:you_should_know.knew_it 時該 session 的註記已不是 app 畫面上那則(plugin 換了新的或已處理)，沒有寫入，app 重讀即可(不必重送);agent_integration_herdr_not_found:agent_integration.*(0.56.0 起，#169)時找不到 herdr 執行檔;agent_integration_herdr_too_old:herdr 沒有 integration 指令(版本太舊);agent_integration_agent_not_found:agent_integration.install 時該 Agent 的設定資料夾不存在;agent_integration_unsupported:這版 herdr 沒有這個 Agent 的整合;agent_integration_permission_denied:herdr 寫整合檔時權限不足;agent_integration_failed:其他 herdr integration 失敗(message 是輸出的安全摘要:去掉控制字元、家目錄換成 ~、最多 400 字元);shell_limit_reached:shell.open 時這支裝置已有 3 個登入 Shell(0.58.0 起，#208);shell_not_found:shell.attach／shell.close 的 shell_id 不存在、已結束或不是這支裝置開的(刻意不區分，不讓別的裝置探測)；device_pending_approval:這把裝置權杖還在等已核准的裝置核准(0.58.0 起，#205;只有帶 device_approval 配對的 app 會拿到待核准的權杖，WSS 以 4401 關閉，只能用 GET /v1/pair/status 查狀態);device_approval_closed:device_approval.answer 的 approval_id 不認得、已核准／拒絕／作廢(刻意不區分);device_approval_code_mismatch:device_approval.answer 核准時帶的 verification_code 與這筆待核准的不符，沒有核准，仍在等；其他 transcript_* 對應行為規格 §4.7 的缺席、不可讀、有歧義、已壓縮。hello.app_version 比 0.56.0 舊或沒給的連線只收 0.55.x 認得的碼:claude_cli_not_found 送 claude_not_found;agent_argument_not_allowed、bypass_permissions_disabled 送 invalid_message;claude_not_signed_in、claude_usage_failed、antigravity_*、codex_launcher_*、request_interrupted、agent_request_unknown、you_should_know_*、agent_integration_*、codex_pane_title_* 送 internal_error(message 不變);agent_request_terminal_only 送 invalid_message(message 不變);shell_limit_reached、shell_not_found 送 invalid_message(message 不變);device_pending_approval 送 device_token_invalid;device_approval_closed、device_approval_code_mismatch 送 invalid_message(message 不變)。
     public enum ErrorCode: String, Codable, Sendable, CaseIterable {
         case invalidMessage = "invalid_message"
         case handshakeRequired = "handshake_required"
@@ -8803,6 +9208,10 @@ extension HostServiceProtocol {
         case agentIntegrationUnsupported = "agent_integration_unsupported"
         case agentIntegrationPermissionDenied = "agent_integration_permission_denied"
         case agentIntegrationFailed = "agent_integration_failed"
+        case codexPaneTitleConfigNotFound = "codex_pane_title_config_not_found"
+        case codexPaneTitleConfigUnsafe = "codex_pane_title_config_unsafe"
+        case codexPaneTitlePermissionDenied = "codex_pane_title_permission_denied"
+        case codexPaneTitleFailed = "codex_pane_title_failed"
         case internalError = "internal_error"
         /// 不認得的值(較新版本才有)。
         case unrecognized
