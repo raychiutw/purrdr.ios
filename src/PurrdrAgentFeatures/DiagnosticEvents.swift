@@ -54,6 +54,8 @@ public enum DiagnosticEvent: Sendable, Equatable {
     case conversationRead(error: String)
     /// 測試通知失敗(#815):`reason` 是固定代碼(通道錯誤附型別與種類),`value` 是 exit code、HTTP 狀態碼或耗時秒數;`detail` 只給 Console。
     case pushTest(reason: String, value: Int?, detail: String?)
+    /// 即時動態開啟結果(#988):`code` 與 `reason` 都是固定代碼(失敗時 `reason` 只是錯誤種類名),`value` 是開啟當下 `areActivitiesEnabled`(1 或 0)。
+    case liveActivity(code: String, reason: String?, value: Int?)
 
     /// Console 的 category(Console.app 以 subsystem `com.raychiu.purrdr` 篩選)。
     public var consoleCategory: String {
@@ -64,13 +66,14 @@ public enum DiagnosticEvent: Sendable, Equatable {
         case .answer: "answer"
         case .conversationRead: "conversation"
         case .pushTest: "push"
+        case .liveActivity: "liveactivity"
         }
     }
 
     public var host: String? {
         switch self {
         case .connected(let host, _, _), .dialFailed(let host, _, _, _, _), .dropped(let host, _, _, _, _, _): host
-        case .networkChanged, .foregroundDecision, .member, .answer, .conversationRead, .pushTest: nil
+        case .networkChanged, .foregroundDecision, .member, .answer, .conversationRead, .pushTest, .liveActivity: nil
         }
     }
 
@@ -86,13 +89,15 @@ public enum DiagnosticEvent: Sendable, Equatable {
         case .answer(let code, let reason): reason.map { "answer \(code): \($0)" } ?? "answer \(code)"
         case .conversationRead(let error): "read failed: \(error)"
         case .pushTest(let reason, let value, _): value.map { "test notification failed: \(reason) (\($0))" } ?? "test notification failed: \(reason)"
+        case .liveActivity(let code, let reason, let value):
+            "live activity \(code)" + (reason.map { ": \($0)" } ?? "") + (value.map { " (enabled=\($0))" } ?? "")
         }
     }
 
     /// 動態內容(Console 以 private 記錄)。
     public var consoleDetail: String? {
         switch self {
-        case .connected, .foregroundDecision, .answer, .conversationRead: nil
+        case .connected, .foregroundDecision, .answer, .conversationRead, .liveActivity: nil
         case .dialFailed(_, _, _, let detail, _): detail
         case .dropped(_, _, _, _, let detail, _): detail
         case .networkChanged(_, let detail): detail
@@ -231,6 +236,8 @@ public final class DiagnosticEvents: Sendable {
             return DiagnosticEventRecord(at: at, category: category, code: "read_failed", reason: error)
         case .pushTest(let reason, let value, _):
             return DiagnosticEventRecord(at: at, category: category, code: "push_test_failed", reason: reason, value: value)
+        case .liveActivity(let code, let reason, let value):
+            return DiagnosticEventRecord(at: at, category: category, code: code, reason: reason, value: value)
         }
     }
 

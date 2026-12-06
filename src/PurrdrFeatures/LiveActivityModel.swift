@@ -10,6 +10,10 @@ public protocol LiveActivityControlling: AnyObject {
     func apply(_ content: LiveActivityContentState, staleDate: Date?) async
     /// 結束即時動態(立即從鎖定畫面移除)。
     func end() async
+    /// 目前有沒有一張還在的活動(只有 `.active`／`.stale` 算;被使用者滑掉或系統結束的不算,#988)。
+    var hasActiveActivity: Bool { get }
+    /// 系統設定現在允不允許開即時動態(`ActivityAuthorizationInfo().areActivitiesEnabled`)。
+    var areActivitiesEnabled: Bool { get }
     /// 拿到新的活動權杖(hex;活動結束是 `nil`)時呼叫。
     var onToken: (@MainActor (String?) -> Void)? { get set }
 }
@@ -115,7 +119,11 @@ public final class LiveActivityModel {
                 isActivityRunning = false
                 await controller.end()
             }
+        } else if !controller.hasActiveActivity && !controller.areActivitiesEnabled {
+            // 活動已被滑掉或系統結束,而且系統設定不允許再開:不 request(控制器會記診斷)。
+            isActivityRunning = false
         } else {
+            // 活動被滑掉或結束後,內容有變才會走到這裡:`apply` 發現沒有活動就重新開一張(#988)。
             isActivityRunning = true
             await controller.apply(content, staleDate: nextEvaluation)
         }
