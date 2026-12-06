@@ -27,6 +27,8 @@ final class SystemLiveActivityController: LiveActivityControlling {
         case .stale: .stale
         case .ended: .ended
         case .dismissed: .dismissed
+        // `.pending`(還沒開始)這版不當成還在:我們只在前景開始,沒有排程開始的用法。
+        case .pending: .unknown
         @unknown default: .unknown
         }
     }
