@@ -45,7 +45,8 @@ final class PaneTerminalUITests: XCTestCase {
         let menu = titleMenu(app, title: "Sync notes to Markdown")
         XCTAssertTrue(menu.waitUntilExists(timeout: 5), "標題不是選單按鈕:\(app.terminalHeader)")
         menu.tap()
-        let stop = app.buttons["terminal.agent.stop"].firstMatch
+        // 系統選單的項目不帶 identifier,以標題找。
+        let stop = app.buttons["Stop"].firstMatch
         XCTAssertTrue(stop.waitUntilExists(timeout: 5), "標題選單沒有「停止」")
         stop.tap()
         XCTAssertTrue(app.waitForTerminalHeader(containing: "Done", timeout: 15), "停止後副標題沒變成完成:\(app.terminalHeader)")
@@ -71,7 +72,7 @@ final class PaneTerminalUITests: XCTestCase {
         let menu = titleMenu(app, title: "Tidy up the CSV export")
         XCTAssertTrue(menu.waitUntilExists(timeout: 5), "標題不是選單按鈕:\(app.terminalHeader)")
         menu.tap()
-        let use = app.buttons["terminal.agent.suggestion"].firstMatch
+        let use = app.buttons["Add a test for CSV export with commas in the memo"].firstMatch
         XCTAssertTrue(use.waitUntilExists(timeout: 5), "標題選單沒有建議")
         use.tap()
         let text = app.element("composer.text")
