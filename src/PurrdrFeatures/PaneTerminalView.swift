@@ -72,6 +72,9 @@ public struct TerminalSessionView: View {
     /// 往上捲時是否隱藏導覽列:只有 Pane 終端機(`NavigationBarHiding`),登入 Shell 沒有。
     private var hidesNavigationBar: Bool { (model as? any NavigationBarHiding)?.hidesNavigationBar ?? false }
 
+    /// 離開最新時才有「回到最新」(#922):只有 Pane 終端機(`LatestJumping`)。
+    private var latestJumper: (any LatestJumping)? { model as? any LatestJumping }
+
     public var body: some View {
         terminalContent
             .modifier(ClipboardRequestAlert(requests: clipboardRequests))
@@ -115,6 +118,14 @@ public struct TerminalSessionView: View {
             if keyBarPlacement == .overlay {
                 TerminalKeyBar(model: model, screen: screen, foldSplit: $foldSplit)
                     .onGeometryChange(for: Double.self, of: { Double($0.size.height) }) { keyBarHeight = $0 }
+            }
+        }
+        // 回到最新(#922):與聊天同一個元件與相對位置——內容底部正中、輸入區(按鍵列)上方。
+        // Pane 的按鍵列是蓋上去的,所以墊高它的高度;登入 Shell 的按鍵列在版面裡,不需要(也沒有這顆鈕)。
+        .overlay(alignment: .bottom) {
+            if let jumper = latestJumper, jumper.isAwayFromLatest {
+                JumpToLatestButton(identifier: "terminal.jumpToLatest") { jumper.jumpToLatest() }
+                    .padding(.bottom, keyBarPlacement == .overlay ? keyBarHeight : 0)
             }
         }
         .background(hostTheme?.terminal.map { SwiftUI.Color($0.background) } ?? SwiftUI.Color.black)
@@ -673,7 +684,13 @@ struct TerminalScreen: UIViewRepresentable {
         handle.screen = screen
         // 畫面更新(含游標移動)後由 `rangeChanged` 通知，把輸入元件移到游標格子。
         view.notifyUpdateChanges = true
-        model.attach { [weak view] bytes in view?.feed(byteArray: ArraySlice(bytes)) }
+        let jumper = model as? any LatestJumping
+        model.attach { [weak view] bytes in
+            guard let view else { return }
+            view.feed(byteArray: ArraySlice(bytes))
+            // alternate screen 的程式自己處理捲動,沒有「最新」可回(#922)。
+            jumper?.setProgramHandlesScroll(view.getTerminal().isCurrentBufferAlternate)
+        }
         return screen
     }
 

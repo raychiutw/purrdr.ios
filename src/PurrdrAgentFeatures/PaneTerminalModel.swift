@@ -8,7 +8,7 @@ import PurrdrCore
 /// herdr 不轉送終端機模式，模擬器自己編碼滑鼠或滾輪一定會錯)。
 @MainActor
 @Observable
-public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding {
+public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding, LatestJumping {
     public typealias Status = TerminalStatus
 
     /// 格數上限：herdr 會接受 5000 欄並回很大的 full frame。
@@ -43,7 +43,10 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding 
 
     /// 畫面回報目前是不是 alternate screen:程式自己處理捲動時沒有「最新」可回(#922)。
     public func setProgramHandlesScroll(_ handles: Bool) {
-        chrome.setProgramHandlesScroll(handles)
+        // 每份輸出都會回報:沒變就不寫,避免畫面無謂重繪。
+        var next = chrome
+        next.setProgramHandlesScroll(handles)
+        if next != chrome { chrome = next }
     }
 
     /// 回到最新:停掉慣性與排隊中的捲動,一則 `page_key` 往下把離開的列數一次捲回(herdr 夾在最底),按鈕與導覽列恢復。

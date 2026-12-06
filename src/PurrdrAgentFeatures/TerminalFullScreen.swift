@@ -21,6 +21,15 @@ public protocol NavigationBarHiding: AnyObject {
     func revealNavigationBar()
 }
 
+/// 可以「回到最新」的終端機 model(#922):只有 Pane 終端機;登入 Shell 在本機捲,模擬器自己處理。
+@MainActor
+public protocol LatestJumping: AnyObject {
+    var isAwayFromLatest: Bool { get }
+    func jumpToLatest()
+    /// 畫面回報目前是不是 alternate screen(程式自己處理捲動)。
+    func setProgramHandlesScroll(_ handles: Bool)
+}
+
 /// 終端機畫面的導覽列顯示狀態(#920):往上捲離開最底就隱藏,點一下或捲回最底(或打字)恢復。
 /// Pane 終端機沒有本機 scrollback,「最底」以送出的捲動列數累計。
 public struct TerminalChromeState: Equatable, Sendable {
