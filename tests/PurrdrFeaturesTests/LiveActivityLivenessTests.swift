@@ -1,7 +1,7 @@
 import PurrdrFeatures
 import Testing
 
-/// 重開即時動態的判斷(#988):真實控制器與測試替身共用這兩個純函式。
+/// 重開即時動態的判斷(#988):這兩個純函式由 app 的真實控制器使用,在這裡直接驗證(控制器本身需要真機)。
 @Suite("即時動態:還在嗎、要做什麼")
 struct LiveActivityLivenessTests {
     @Test("只有 active 與 stale 算還在;ended、dismissed、不認得的都不算")

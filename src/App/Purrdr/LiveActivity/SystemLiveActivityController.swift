@@ -13,6 +13,8 @@ final class SystemLiveActivityController: LiveActivityControlling {
     private var current: Activity<PurrdrActivityAttributes>?
     private var tokenTask: Task<Void, Never>?
     private let diagnostics: DiagnosticEvents?
+    /// `request_skipped_disabled` 只在狀態轉換時記一次。
+    private var skipLogGate = LiveActivitySkipLogGate()
 
     init(diagnostics: DiagnosticEvents? = nil) {
         self.diagnostics = diagnostics
@@ -39,7 +41,7 @@ final class SystemLiveActivityController: LiveActivityControlling {
         return Activity<PurrdrActivityAttributes>.activities.first(where: Self.isLive)
     }
 
-    func apply(_ content: LiveActivityContentState, staleDate: Date?) async {
+    func apply(_ content: LiveActivityContentState, staleDate: Date?) async -> LiveActivityApplyResult {
         let activityContent = ActivityContent(
             state: content, staleDate: staleDate, relevanceScore: content.needsYou > 0 ? 100 : 50)
         // 手上那張已被滑掉或結束:放掉(清 current、取消權杖訂閱、權杖交回 nil,後台不留失效權杖);
@@ -55,25 +57,34 @@ final class SystemLiveActivityController: LiveActivityControlling {
             hasLiveActivity: existing != nil, areActivitiesEnabled: ActivityAuthorizationInfo().areActivitiesEnabled)
         switch action {
         case .update:
-            guard let activity = existing else { return }
+            guard let activity = existing else { return .notRunning }
+            skipLogGate.reset()
             adopt(activity)
             // ActivityKit 的 update 是 nonisolated async;活動物件只在主執行緒持有與使用,這裡不會有並行存取。
             nonisolated(unsafe) let unsafeActivity = activity
             await unsafeActivity.update(activityContent)
+            return .running
         case .skippedDisabled:
-            // 使用者在系統設定關掉即時動態:不開。留診斷好分辨「系統不允許」與「app 沒要求」(沒有紀錄才是 app 沒要求)。
-            diagnostics?.record(.liveActivity(code: .requestSkippedDisabled, reason: nil))
+            // 使用者在系統設定關掉即時動態:不開。留診斷好分辨「系統不允許」與「app 沒要求」(沒有紀錄才是 app 沒要求);
+            // 連續被擋下只在第一次記,避免每次內容變化都洗版。
+            if skipLogGate.shouldRecordSkip() {
+                diagnostics?.record(.liveActivity(code: .requestSkippedDisabled, reason: nil))
+            }
+            return .notRunning
         case .request:
+            skipLogGate.reset()
             // 只能在前景開始;失敗(例如在背景)留給下一次前景。
             do {
                 let activity = try Activity.request(
                     attributes: PurrdrActivityAttributes(), content: activityContent, pushType: .token)
                 diagnostics?.record(.liveActivity(code: .requestOK, reason: nil))
                 adopt(activity)
+                return .running
             } catch {
                 // 只記錯誤的 domain 與代碼(種類,不含說明文字與內容)。
                 let nsError = error as NSError
                 diagnostics?.record(.liveActivity(code: .requestFailed, reason: "\(nsError.domain).\(nsError.code)"))
+                return .notRunning
             }
         }
     }
@@ -94,6 +105,8 @@ final class SystemLiveActivityController: LiveActivityControlling {
         guard tokenTask == nil else { return }
         tokenTask = Task { [weak self] in
             for await data in activity.pushTokenUpdates {
+                // 取消(活動被放掉或結束)後不再交出舊權杖,否則會排在 `onToken(nil)` 之後讓後台留著失效權杖。
+                guard !Task.isCancelled else { return }
                 let hex = data.map { String(format: "%02x", $0) }.joined()
                 self?.onToken?(hex)
             }
@@ -113,7 +126,7 @@ final class SystemWidgetReloader: WidgetReloading {
 @MainActor
 final class NoLiveActivityController: LiveActivityControlling {
     var onToken: (@MainActor (String?) -> Void)?
-    func apply(_ content: LiveActivityContentState, staleDate: Date?) async {}
+    func apply(_ content: LiveActivityContentState, staleDate: Date?) async -> LiveActivityApplyResult { .notRunning }
     func end() async {}
 }
 
