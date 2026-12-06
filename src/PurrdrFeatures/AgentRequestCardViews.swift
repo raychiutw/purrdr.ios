@@ -304,6 +304,7 @@ struct OtherAgentsWaitingSheet: View {
                 }
                 .padding(16)
             }
+            .appScrollTopEdge()
             .navigationTitle("Waiting for You")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
