@@ -7,7 +7,8 @@ import PurrdrNotificationContent
 @MainActor
 public protocol LiveActivityControlling: AnyObject {
     /// 開始或更新那一張即時動態;`staleDate` 是顯示中最早到期的時間。
-    func apply(_ content: LiveActivityContentState, staleDate: Date?) async
+    /// 回傳套用後那張還在不在(`.notRunning`:系統不允許或 `request` 失敗)。
+    func apply(_ content: LiveActivityContentState, staleDate: Date?) async -> LiveActivityApplyResult
     /// 結束即時動態(立即從鎖定畫面移除)。
     func end() async
     /// 拿到新的活動權杖(hex;活動結束是 `nil`)時呼叫。
@@ -116,8 +117,8 @@ public final class LiveActivityModel {
                 await controller.end()
             }
         } else {
-            isActivityRunning = true
-            await controller.apply(content, staleDate: nextEvaluation)
+            // 控制器回報活動已不在(被滑掉、系統不允許、request 失敗)就不算執行中,之後全部結束時不必再 end。
+            isActivityRunning = await controller.apply(content, staleDate: nextEvaluation) == .running
         }
     }
 

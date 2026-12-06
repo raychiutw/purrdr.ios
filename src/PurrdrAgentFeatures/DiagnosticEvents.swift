@@ -37,6 +37,16 @@ public enum DiagnosticTransport: String, Sendable, Equatable {
     case https
 }
 
+/// 即時動態開啟結果的診斷代碼(固定代碼,寫進診斷檔;#988)。沒有紀錄表示 app 沒要求開。
+public enum LiveActivityDiagnosticCode: String, Sendable, Equatable {
+    /// app 要開,系統成功開了。
+    case requestOK = "request_ok"
+    /// app 要開,`Activity.request` 丟錯(`reason` 是錯誤 domain.code)。
+    case requestFailed = "request_failed"
+    /// app 要開,但系統設定不允許(沒有呼叫 `Activity.request`)。
+    case requestSkippedDisabled = "request_skipped_disabled"
+}
+
 /// 一個診斷事件。`host` 是主機位址(只給 Console 用、標 private;診斷檔只寫匿名序號),`detail` 是動態描述(只給 Console、標 private)。
 public enum DiagnosticEvent: Sendable, Equatable {
     case connected(host: String, dial: Int, transport: DiagnosticTransport = .ssh)
@@ -54,6 +64,8 @@ public enum DiagnosticEvent: Sendable, Equatable {
     case conversationRead(error: String)
     /// 測試通知失敗(#815):`reason` 是固定代碼(通道錯誤附型別與種類),`value` 是 exit code、HTTP 狀態碼或耗時秒數;`detail` 只給 Console。
     case pushTest(reason: String, value: Int?, detail: String?)
+    /// 即時動態開啟結果(#988):`reason` 只有 `requestFailed` 帶,是錯誤的 domain.code。
+    case liveActivity(code: LiveActivityDiagnosticCode, reason: String?)
 
     /// Console 的 category(Console.app 以 subsystem `com.raychiu.purrdr` 篩選)。
     public var consoleCategory: String {
@@ -64,13 +76,14 @@ public enum DiagnosticEvent: Sendable, Equatable {
         case .answer: "answer"
         case .conversationRead: "conversation"
         case .pushTest: "push"
+        case .liveActivity: "liveactivity"
         }
     }
 
     public var host: String? {
         switch self {
         case .connected(let host, _, _), .dialFailed(let host, _, _, _, _), .dropped(let host, _, _, _, _, _): host
-        case .networkChanged, .foregroundDecision, .member, .answer, .conversationRead, .pushTest: nil
+        case .networkChanged, .foregroundDecision, .member, .answer, .conversationRead, .pushTest, .liveActivity: nil
         }
     }
 
@@ -86,13 +99,14 @@ public enum DiagnosticEvent: Sendable, Equatable {
         case .answer(let code, let reason): reason.map { "answer \(code): \($0)" } ?? "answer \(code)"
         case .conversationRead(let error): "read failed: \(error)"
         case .pushTest(let reason, let value, _): value.map { "test notification failed: \(reason) (\($0))" } ?? "test notification failed: \(reason)"
+        case .liveActivity(let code, let reason): "live activity \(code.rawValue)" + (reason.map { ": \($0)" } ?? "")
         }
     }
 
     /// 動態內容(Console 以 private 記錄)。
     public var consoleDetail: String? {
         switch self {
-        case .connected, .foregroundDecision, .answer, .conversationRead: nil
+        case .connected, .foregroundDecision, .answer, .conversationRead, .liveActivity: nil
         case .dialFailed(_, _, _, let detail, _): detail
         case .dropped(_, _, _, _, let detail, _): detail
         case .networkChanged(_, let detail): detail
@@ -231,6 +245,8 @@ public final class DiagnosticEvents: Sendable {
             return DiagnosticEventRecord(at: at, category: category, code: "read_failed", reason: error)
         case .pushTest(let reason, let value, _):
             return DiagnosticEventRecord(at: at, category: category, code: "push_test_failed", reason: reason, value: value)
+        case .liveActivity(let code, let reason):
+            return DiagnosticEventRecord(at: at, category: category, code: code.rawValue, reason: reason)
         }
     }
 
