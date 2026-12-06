@@ -57,6 +57,7 @@ public protocol PushPluginInstalling: Sendable {
     /// 移除這支裝置的推播配對;沒有其他裝置的配對、且外掛是 Purrdr 裝的，一併移除外掛。
     func remove() async throws
     /// 改寫這支裝置配對的靜音清單，其餘內容不變;沒有配對丟 `PushPluginError.notPaired`。
+    /// 名稱沿用主機服務的 `push.update_muted` 訊息:它同時改寫這支裝置配對檔的靜音清單與(可選的)「通知帶內容」旗標。
     /// `includePreview` 是 `nil` 時保留配對檔原本的「通知帶內容」設定(舊主機或單純改靜音);有值時一併改寫(#961,要主機服務有 `push_preview`)。
     func updateMuted(_ muted: Set<String>, includePreview: Bool?) async throws
     /// 外掛已安裝、版本落後 `PushPluginRelease.latestKnownVersion` 時更新(#432);回傳是否執行了更新。

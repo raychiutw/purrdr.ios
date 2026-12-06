@@ -60,6 +60,13 @@ extension PushPairingStore {
     public func keyHash(forHost host: String) -> String? { pairings[host] }
 }
 
+extension Set {
+    /// 依 `isMember` 加入或移除(兩個配對存放處共用)。
+    mutating func set(_ element: Element, isMember: Bool) {
+        if isMember { insert(element) } else { remove(element) }
+    }
+}
+
 /// 只在記憶體的紀錄(測試、UI 測試)。依會員分區(#405):沒有會員時讀到空的、寫入不留下。
 @MainActor
 public final class InMemoryPushPairingStore: PushPairingStore {
@@ -116,9 +123,8 @@ public final class InMemoryPushPairingStore: PushPairingStore {
     }
 
     public func setIncludePreview(_ includePreview: Bool, forKeyHash keyHash: String) {
-        update {
-            if includePreview { $0.previews.insert(keyHash) } else { $0.previews.remove(keyHash) }
-        }
+        update { $0.previews.set(keyHash, isMember: includePreview) }
+        onPairingsChanged?()
     }
 
     public func removePartition(of memberID: String) {
@@ -150,6 +156,8 @@ public final class UserDefaultsPushPairingStore: PushPairingStore {
     static let registeredTokensKey = "push.registeredTokens"
     static let kindsKey = "push.kinds"
     static let previewsKey = "push.includePreview"
+    /// 依會員分區存放的所有 key(清除、搬移分區時逐一處理)。
+    static let allKeys = [pairingsKey, registeredTokensKey, kindsKey, previewsKey]
 
     public init(defaults: UserDefaults = .standard, partition: MemberPartition) {
         self.defaults = defaults
@@ -211,12 +219,13 @@ public final class UserDefaultsPushPairingStore: PushPairingStore {
 
     public func setIncludePreview(_ includePreview: Bool, forKeyHash keyHash: String) {
         var stored = Set(read(Self.previewsKey, as: [String].self) ?? [])
-        if includePreview { stored.insert(keyHash) } else { stored.remove(keyHash) }
+        stored.set(keyHash, isMember: includePreview)
         write(stored.sorted(), Self.previewsKey)
+        onPairingsChanged?()
     }
 
     public func removePartition(of memberID: String) {
-        for base in [Self.pairingsKey, Self.registeredTokensKey, Self.kindsKey, Self.previewsKey] {
+        for base in Self.allKeys {
             defaults.removeObject(forKey: "\(base).\(memberID)")
         }
         onPairingsChanged?()
@@ -224,7 +233,7 @@ public final class UserDefaultsPushPairingStore: PushPairingStore {
 
     public func removeAllPartitions() {
         for key in defaults.dictionaryRepresentation().keys {
-            for base in [Self.pairingsKey, Self.registeredTokensKey, Self.kindsKey, Self.previewsKey] where key.hasPrefix("\(base).") {
+            for base in Self.allKeys where key.hasPrefix("\(base).") {
                 defaults.removeObject(forKey: key)
             }
         }
@@ -233,7 +242,7 @@ public final class UserDefaultsPushPairingStore: PushPairingStore {
 
     public func movePartition(from oldID: String, to newID: String) {
         guard oldID != newID else { return }
-        for base in [Self.pairingsKey, Self.registeredTokensKey, Self.kindsKey, Self.previewsKey] {
+        for base in Self.allKeys {
             defaults.set(defaults.object(forKey: "\(base).\(oldID)"), forKey: "\(base).\(newID)")
             defaults.removeObject(forKey: "\(base).\(oldID)")
         }

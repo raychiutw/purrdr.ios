@@ -29,18 +29,6 @@ public enum PushNotificationEnrichment {
         else { return Content(title: title, subtitle: subtitle) }
         return Content(title: title, subtitle: name)
     }
-
-    /// 「通知帶內容」(#961、purrdr.server#70):配對開著旗標時,後台把 Agent 最後一則回覆的開頭放在 `aps.alert.body`,
-    /// `loc-key` 留作備援。系統同時有兩者時顯示哪個以實機為準(#961 的阻擋項);Extension 在這裡取出預覽,
-    /// 有就把內文換成它(系統已經顯示 body 時是同一段文字,等於沒改)。沒有、空白或不是字串回 `nil`:維持 `loc-key` 的固定文字。
-    /// 旗標與機密偵測都在更上游(主機與後台)決定,這裡只做純文字替換,不查任何本機紀錄。
-    public static func previewBody(userInfo: [AnyHashable: Any]) -> String? {
-        guard let aps = userInfo["aps"] as? [AnyHashable: Any], let alert = aps["alert"] as? [AnyHashable: Any],
-              let body = alert["body"] as? String
-        else { return nil }
-        let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? nil : trimmed
-    }
 }
 
 /// 「配對雜湊 → 主機顯示名稱」對應表(不含金鑰或權杖),app 寫、extension 讀。

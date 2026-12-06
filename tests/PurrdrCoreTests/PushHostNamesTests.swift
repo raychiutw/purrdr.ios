@@ -108,21 +108,4 @@ struct PushHostNamesTests {
         store.save([:])
         #expect(store.load() == [:])
     }
-
-    // MARK: - 通知帶內容(#961):後台把預覽放在 aps.alert.body,loc-key 當備援
-
-    @Test("payload 的 aps.alert.body 有預覽:NSE 用它當內文")
-    func previewBodyFromPayload() {
-        let userInfo: [AnyHashable: Any] = ["aps": ["alert": ["body": "  已完成:把登入頁的錯誤訊息改成中文 ", "loc-key": "AGENT_DONE_BODY"]]]
-        #expect(PushNotificationEnrichment.previewBody(userInfo: userInfo) == "已完成:把登入頁的錯誤訊息改成中文")
-    }
-
-    @Test("沒有 body、body 空白或不是字串:不改內文(維持 loc-key 的固定文字)")
-    func noPreviewBody() {
-        #expect(PushNotificationEnrichment.previewBody(userInfo: ["aps": ["alert": ["loc-key": "AGENT_DONE_BODY"]]]) == nil)
-        #expect(PushNotificationEnrichment.previewBody(userInfo: ["aps": ["alert": ["body": "   "]]]) == nil)
-        #expect(PushNotificationEnrichment.previewBody(userInfo: ["aps": ["alert": ["body": 3]]]) == nil)
-        #expect(PushNotificationEnrichment.previewBody(userInfo: ["aps": ["alert": "Hello"]]) == nil)
-        #expect(PushNotificationEnrichment.previewBody(userInfo: [:]) == nil)
-    }
 }
