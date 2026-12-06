@@ -627,12 +627,6 @@ struct PaneTerminalModelTests {
         #expect(model.isDefaultFontSize)
     }
 
-    @Test("字級選單標題帶目前點數(#998)")
-    func menuTitleShowsCurrentLevel() {
-        #expect(FontSizeMenuText.currentLevel(13) == "Current: 13 pt")
-        #expect(FontSizeMenuText.currentLevel(14.4) == "Current: 14 pt")
-    }
-
     @Test("有偏好時大於預設上限也照偏好(#918)")
     func preferenceAboveDefaultCapWins() {
         let model = Self.makeModel(FakeHost(), fontSizeStore: InMemoryTerminalFontSizeStore(24), systemFontSize: { 21 })

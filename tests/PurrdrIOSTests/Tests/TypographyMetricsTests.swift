@@ -154,6 +154,12 @@ struct TypographyMetricsTests {
         #expect(UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large)).pointSize == 13)
     }
 
+    @Test("字級選單標題帶目前點數(#998)")
+    func fontSizeMenuTitleShowsCurrentLevel() {
+        #expect(FontSizeMenu.levelTitle(13) == "Current: 13 pt")
+        #expect(FontSizeMenu.levelTitle(14.4) == "Current: 14 pt")
+    }
+
     // MARK: - 量測
 
     /// 兩行與一行 Text 的高度差:第 n 行到第 n+1 行的距離。

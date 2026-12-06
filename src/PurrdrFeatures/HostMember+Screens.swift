@@ -199,11 +199,3 @@ extension TerminalFontSize {
         #endif
     }
 }
-
-/// 字級選單的文字(純邏輯,可在 `swift test` 驗證)。
-package enum FontSizeMenuText {
-    /// 選單區段標題:目前字級(點數取整)。
-    package static func currentLevel(_ size: Double) -> String {
-        String(localized: "Current: \(Int(size.rounded())) pt")
-    }
-}

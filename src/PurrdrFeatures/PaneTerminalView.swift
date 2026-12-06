@@ -338,7 +338,7 @@ struct FontSizeMenu: View {
 
     var body: some View {
         Menu {
-            Section(FontSizeMenuText.currentLevel(model.fontSize)) {
+            Section(Self.levelTitle(model.fontSize)) {
                 Button("Larger Text", systemImage: "textformat.size.larger") { model.adjustFontSize(by: 1) }
                     .disabled(model.fontSize >= TerminalFontSize.range.upperBound)
                 Button("Smaller Text", systemImage: "textformat.size.smaller") { model.adjustFontSize(by: -1) }
@@ -352,6 +352,11 @@ struct FontSizeMenu: View {
             Label("Text Size", systemImage: "textformat.size")
         }
         .accessibilityIdentifier("terminal.fontSize")
+    }
+
+    /// 選單區段標題:目前字級(點數取整)。
+    static func levelTitle(_ size: Double) -> String {
+        String(localized: "Current: \(Int(size.rounded())) pt")
     }
 }
 

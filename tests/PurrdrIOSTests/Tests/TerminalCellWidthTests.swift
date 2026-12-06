@@ -24,17 +24,20 @@ struct TerminalCellWidthTests {
     func cellWidthHasNoExtraTracking(size: Double) {
         let pixel = 1 / UIScreen.main.scale
         let width = cellWidth(size: size)
-        let natural = advance(TerminalTypography.font(size: size))
+        // 基準用獨立組出的系統等寬字(不經 TerminalTypography),字型被放大或加寬時才量得出差。
+        let natural = advance(UIFont.monospacedSystemFont(ofSize: size, weight: .regular))
         #expect(width >= natural - pixel / 2 && width <= natural + pixel, "size \(size):格寬 \(width)、advance \(natural)")
     }
 
-    @Test("預設字級(footnote)的終端機格寬不比聊天程式碼區塊(callout)寬")
-    func defaultTerminalIsNotLooserThanChatCode() {
+    @Test("預設字級就是系統預設字級下的 footnote(13pt),格寬不超過它的 advance 加一個像素")
+    func defaultSizeIsFootnoteAndTight() {
         let large = UITraitCollection(preferredContentSizeCategory: .large)
         let footnote = Double(UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: large).pointSize)
-        let chat = advance(UIFont.purrdr(.codeBlock, compatibleWith: large))
-        let terminal = cellWidth(size: footnote)
-        #expect(terminal <= chat, "終端機 \(terminal)、聊天 \(chat)")
+        #expect(TerminalFontSize.default == footnote)
+        #expect(footnote == 13)
+        let pixel = 1 / UIScreen.main.scale
+        let natural = advance(UIFont.monospacedSystemFont(ofSize: footnote, weight: .regular))
+        #expect(cellWidth(size: TerminalFontSize.default) <= natural + pixel)
     }
 }
 #endif
