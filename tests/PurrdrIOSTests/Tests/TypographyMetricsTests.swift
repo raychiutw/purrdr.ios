@@ -147,11 +147,17 @@ struct TypographyMetricsTests {
         #expect(TerminalTypography.cellHeight(fontSize: 28) == 34)
     }
 
-    @Test("終端機沒有偏好時的系統字級取 subheadline 點數(#918):系統預設字級下 15pt,比 callout 小一級")
-    func terminalDefaultFollowsSubheadline() {
-        let subheadline = Double(UIFont.preferredFont(forTextStyle: .subheadline).pointSize)
-        #expect(TerminalFontSize.subheadlinePoints() == subheadline)
-        #expect(UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large)).pointSize == 15)
+    @Test("終端機沒有偏好時的系統字級取 footnote 點數(#998):系統預設字級下 13pt,比 #918 的 subheadline 再小一級")
+    func terminalDefaultFollowsFootnote() {
+        let footnote = Double(UIFont.preferredFont(forTextStyle: .footnote).pointSize)
+        #expect(TerminalFontSize.footnotePoints() == footnote)
+        #expect(UIFont.preferredFont(forTextStyle: .footnote, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large)).pointSize == 13)
+    }
+
+    @Test("字級選單標題帶目前點數(#998)")
+    func fontSizeMenuTitleShowsCurrentLevel() {
+        #expect(FontSizeMenu.levelTitle(13) == "Current: 13 pt")
+        #expect(FontSizeMenu.levelTitle(14.4) == "Current: 14 pt")
     }
 
     // MARK: - 量測

@@ -200,14 +200,14 @@ struct LoginShellModelTests {
 
     // MARK: - 字級
 
-    @Test("沒有偏好時字級取 subheadline 點數，以 15pt 為上限，夾在 8–28pt(#918)")
-    func fontSizeFollowsSubheadlineWithoutPreference() {
+    @Test("沒有偏好時字級取 footnote 點數，以 13pt 為上限，夾在 8–28pt(#998)")
+    func fontSizeFollowsFootnoteWithoutPreference() {
         let model = LoginShellModel(channel: FakeHost(), title: "Studio Mac", systemFontSize: { 13 })
-        let xxxl = LoginShellModel(channel: FakeHost(), title: "Studio Mac", systemFontSize: { 21 })
+        let xxxl = LoginShellModel(channel: FakeHost(), title: "Studio Mac", systemFontSize: { 19 })
         let fallback = LoginShellModel(channel: FakeHost(), title: "Studio Mac")
         #expect(model.fontSize == 13)
-        #expect(xxxl.fontSize == 15)
-        #expect(fallback.fontSize == 15)
+        #expect(xxxl.fontSize == 13)
+        #expect(fallback.fontSize == 13)
     }
 
     @Test("有偏好時字級等於偏好值，不受系統文字大小變動影響；超出範圍的偏好夾回")
@@ -227,13 +227,13 @@ struct LoginShellModelTests {
     func adjustingWritesAndResetClearsPreference() {
         let store = InMemoryTerminalFontSizeStore()
         let model = LoginShellModel(
-            channel: FakeHost(), title: "Studio Mac", fontSizeStore: store, systemFontSize: { 14 })
+            channel: FakeHost(), title: "Studio Mac", fontSizeStore: store, systemFontSize: { 12 })
 
         model.adjustFontSize(by: -2)
-        #expect(model.fontSize == 12)
-        #expect(store.load() == 12)
+        #expect(model.fontSize == 10)
+        #expect(store.load() == 10)
         model.resetFontSize()
-        #expect(model.fontSize == 14)
+        #expect(model.fontSize == 12)
         #expect(store.load() == nil)
     }
 }

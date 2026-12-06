@@ -5308,6 +5308,17 @@
         }
       }
     },
+    "Current: %lld pt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前:%lld pt"
+          }
+        }
+      }
+    },
     "Daily notification limit reached" : {
       "extractionState" : "manual",
       "localizations" : {

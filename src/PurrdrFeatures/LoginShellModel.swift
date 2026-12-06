@@ -24,6 +24,7 @@ public final class LoginShellModel: TerminalSessionModel {
     public private(set) var modifiers: TerminalModifiers = []
     private var fontSizing: TerminalFontSizing
     public var fontSize: Double { fontSizing.current }
+    public var defaultFontSize: Double { fontSizing.defaultSize }
     public var notice: DisplayedError?
     public let title: String
     public var usesRemoteScroll: Bool { false }
