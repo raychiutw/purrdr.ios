@@ -138,6 +138,9 @@ struct ComposerBar: View {
             if model.isShellMode {
                 ShellModeHint()
             }
+            if model.sendsAsDenyReason {
+                DenyReasonHint { model.cancelDenyReason() }
+            }
             if let notice = model.notice {
                 SendNoticeView(notice: notice) { model.dismissNotice() }
             }
@@ -504,6 +507,31 @@ struct ShellModeHint: View {
             .padding(.vertical, 8)
             .background(.bar, in: RoundedRectangle(cornerRadius: 12))
             .accessibilityIdentifier("composer.shellHint")
+    }
+}
+
+/// 核准等待中(#976):輸入列的文字會當拒絕理由送出;可以取消、改成一般訊息。
+struct DenyReasonHint: View {
+    let cancel: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Label("Your message will deny this request and tell the agent why.", systemImage: "hand.raised")
+                .font(.footnote)
+                .foregroundStyle(.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Send as a Normal Message", action: cancel)
+                .font(.footnote.weight(.semibold))
+                .listAction()
+                .frame(minHeight: 44, alignment: .leading)
+                .accessibilityIdentifier("composer.denyReasonHint.cancel")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 12)
+        .padding(.top, 8)
+        .background(.bar, in: RoundedRectangle(cornerRadius: 12))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("composer.denyReasonHint")
     }
 }
 
