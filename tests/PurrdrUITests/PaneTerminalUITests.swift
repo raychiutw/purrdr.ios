@@ -16,6 +16,70 @@ final class PaneTerminalUITests: XCTestCase {
         return screen
     }
 
+    private let fullScreenChromeIDs = ["composer.attach", "conversation.working", "conversation.suggestion", "stopBar"]
+
+    /// 標題選單的按鈕:有選單時標題是導覽列上的按鈕,label 就是標題文字。
+    @MainActor
+    private func titleMenu(_ app: XCUIApplication, title: String) -> XCUIElement {
+        app.navigationBars.buttons[title].firstMatch
+    }
+
+    /// 終端機全螢幕(#920):用「工作中」的聊天(notes,聊天裡一定有工作中膠囊與停止列)才測得出終端機畫面沒有這些;
+    /// 停止從標題選單走,停下後副標題變成完成。
+    @MainActor
+    func testFullScreenTerminalHasNoChatChromeAndTitleMenuStops() {
+        let app = XCUIApplication.launchUITesting()
+        app.openConversation(paneID: "w3:p1")
+        // 前提:聊天裡確實有這些元素,下面的「不存在」才不是恆真。
+        for id in ["composer.attach", "conversation.working", "stopBar"] {
+            XCTAssertTrue(app.element(id).waitUntilExists(timeout: 10), "前提:聊天裡該有 \(id)")
+        }
+        app.openConversationTerminal()
+        let screen = app.descendants(matching: .any)["terminal.screen"].firstMatch
+        XCTAssertTrue(screen.waitUntilExists(timeout: 10), "沒有打開終端機")
+        XCTAssertTrue(app.waitForTerminalHeader(containing: "Working", timeout: 10), "副標題不是工作中:\(app.terminalHeader)")
+        for id in fullScreenChromeIDs {
+            XCTAssertFalse(app.element(id).exists, "終端機畫面不該有 \(id)")
+        }
+
+        let menu = titleMenu(app, title: "Sync notes to Markdown")
+        XCTAssertTrue(menu.waitUntilExists(timeout: 5), "標題不是選單按鈕:\(app.terminalHeader)")
+        menu.tap()
+        // 系統選單的項目不帶 identifier,以標題找。
+        let stop = app.buttons["Stop"].firstMatch
+        XCTAssertTrue(stop.waitUntilExists(timeout: 5), "標題選單沒有「停止」")
+        stop.tap()
+        XCTAssertTrue(app.waitForTerminalHeader(containing: "Done", timeout: 15), "停止後副標題沒變成完成:\(app.terminalHeader)")
+    }
+
+    /// 標題選單的建議(#920):ledger 完成且有建議;點了把文字填進聊天輸入框並切回聊天。
+    @MainActor
+    func testTitleMenuUsesSuggestionAndReturnsToChat() {
+        let app = XCUIApplication.launchUITestingConversation(paneID: "w1:p1")
+        // 註記與建議卡不同時出現:先略過註記。
+        XCTAssertTrue(app.element("youShouldKnow.note").waitUntilExists(timeout: 15), "ledger 沒有註記")
+        app.buttons["youShouldKnow.dismiss"].tap()
+        let allow = app.alerts.firstMatch.buttons["Allow"].firstMatch
+        XCTAssertTrue(allow.waitUntilExists(timeout: 5), "略過註記沒有詢問同意")
+        allow.tap()
+        XCTAssertTrue(app.element("conversation.suggestion").waitUntilExists(timeout: 15), "前提:聊天裡該有建議卡")
+
+        app.openConversationTerminal()
+        XCTAssertTrue(app.descendants(matching: .any)["terminal.screen"].firstMatch.waitUntilExists(timeout: 10), "沒有打開終端機")
+        XCTAssertTrue(app.waitForTerminalHeader(containing: "Done", timeout: 10), app.terminalHeader)
+        XCTAssertFalse(app.element("conversation.suggestion").exists, "終端機畫面不該有建議卡")
+
+        let menu = titleMenu(app, title: "Tidy up the CSV export")
+        XCTAssertTrue(menu.waitUntilExists(timeout: 5), "標題不是選單按鈕:\(app.terminalHeader)")
+        menu.tap()
+        let use = app.buttons["Add a test for CSV export with commas in the memo"].firstMatch
+        XCTAssertTrue(use.waitUntilExists(timeout: 5), "標題選單沒有建議")
+        use.tap()
+        let text = app.element("composer.text")
+        XCTAssertTrue(text.waitUntilExists(timeout: 10), "使用建議後沒有切回聊天")
+        XCTAssertEqual(text.value as? String, "Add a test for CSV export with commas in the memo", "建議沒有填進輸入框")
+    }
+
     @MainActor
     private func step(_ name: String, _ body: () -> Void) {
         XCTContext.runActivity(named: name) { _ in body() }
@@ -30,7 +94,8 @@ final class PaneTerminalUITests: XCTestCase {
 
         step("連線後標題列下方顯示狀態") {
             screen.expectValue(containing: "demo@purrdr ledger %")
-            XCTAssertTrue(app.waitForTerminalHeader(containing: "Connected", timeout: 10), "狀態不對:\(app.terminalHeader)")
+            // 連上後副標題是 Agent 狀態(#920);ledger 是完成。
+            XCTAssertTrue(app.waitForTerminalHeader(containing: "Done", timeout: 10), "狀態不對:\(app.terminalHeader)")
             XCTAssertTrue(app.terminalHeader.contains("Tidy up the CSV export"), "標題不對:\(app.terminalHeader)")
         }
 
@@ -140,17 +205,15 @@ final class PaneTerminalUITests: XCTestCase {
             XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10), "沒有進背景")
             app.activate()
 
-            XCTAssertTrue(app.waitForTerminalHeader(containing: "Connected", timeout: 10), "回到前景沒有自動接回:\(app.terminalHeader)")
+            XCTAssertTrue(app.waitForTerminalHeader(containing: "Done", timeout: 10), "回到前景沒有自動接回:\(app.terminalHeader)")
             XCTAssertFalse(app.buttons["terminal.reconnect"].exists, "自己放開的，回來不該要使用者按「重新連線」")
             screen.expectValue(containing: "demo@purrdr ledger %")
         }
 
         // 聊天與終端機互切(#919):終端機頂列的聊天鈕回到對話,對話頂列的終端機鈕再進來。
         step("聊天鈕回到對話,終端機鈕再進終端機") {
-            let chat = app.buttons["chat.open"].firstMatch
-            XCTAssertTrue(chat.waitUntilExists(timeout: 10), "終端機頂列沒有聊天鈕")
-            XCTAssertEqual(chat.label, "Chat")
-            chat.tap()
+            // 標題成為選單後頂列變擠,聊天鈕可能收進「More」溢出選單。
+            app.tapToolbarItem("chat.open", overflowLabel: "Chat")
             XCTAssertTrue(app.descendants(matching: .any)["composer.text"].firstMatch.waitUntilExists(timeout: 10), "按聊天鈕沒有回到對話")
             XCTAssertTrue(screen.waitUntilGone(timeout: 10), "回到對話後終端機畫面還在")
             app.openConversationTerminal()

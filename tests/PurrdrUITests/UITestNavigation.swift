@@ -507,7 +507,9 @@ extension XCUIApplication {
     /// 終端機的標題與副標題(系統導覽列的標題＋副標題,#621):名稱與連線狀態,以「 | 」連起來。
     @MainActor
     var terminalHeader: String {
-        navigationBars.firstMatch.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: " | ")
+        // 有標題選單(#920,Agent 狀態與停止、建議)時標題是按鈕,所以一併取。
+        let bar = navigationBars.firstMatch
+        return (bar.staticTexts.allElementsBoundByIndex + bar.buttons.allElementsBoundByIndex).map(\.label).joined(separator: " | ")
     }
 
     /// 等終端機的標題或狀態含指定文字。

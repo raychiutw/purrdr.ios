@@ -43,6 +43,11 @@ public struct TerminalSessionView: View {
     let hostPicker: HostPickerModel?
     /// 從聊天進來時回到該 Agent 對話的動作(#919);沒有對話的終端機(登入 Shell、單純的終端機 Pane)是 `nil`,不顯示聊天鈕。
     let openChat: (() -> Void)?
+    /// 這個 Pane 的 Agent 對話(從聊天進來時有;#920):頂列副標題顯示它的狀態,標題選單可停止與使用建議。
+    let agent: ConversationModel?
+    /// 使用建議後切回聊天。
+    let onUseSuggestion: (() -> Void)?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var screen = TerminalScreenHandle()
     @State private var isOnScreen = false
     @State private var clipboardRequests = ClipboardWriteRequests()
@@ -50,11 +55,19 @@ public struct TerminalSessionView: View {
     @Environment(\.hostTheme) private var hostTheme
     @Environment(\.paneWindowTitle) private var paneWindowTitle
 
-    public init(model: any TerminalSessionModel, hostPicker: HostPickerModel? = nil, openChat: (() -> Void)? = nil) {
+    public init(
+        model: any TerminalSessionModel, hostPicker: HostPickerModel? = nil,
+        agent: ConversationModel? = nil, openChat: (() -> Void)? = nil, onUseSuggestion: (() -> Void)? = nil
+    ) {
         self.model = model
         self.hostPicker = hostPicker
+        self.agent = agent
         self.openChat = openChat
+        self.onUseSuggestion = onUseSuggestion
     }
+
+    /// 往上捲時是否隱藏導覽列:只有 Pane 終端機(`NavigationBarHiding`),登入 Shell 沒有。
+    private var hidesNavigationBar: Bool { (model as? any NavigationBarHiding)?.hidesNavigationBar ?? false }
 
     public var body: some View {
         terminalContent
@@ -89,8 +102,25 @@ public struct TerminalSessionView: View {
         .environment(\.colorScheme, .dark)
         // 系統標題＋副標題(#621,同聊天頂列):名稱是標題、連線狀態只用文字當副標題,不自畫兩行標題與狀態點。
         .navigationTitle(paneWindowTitle ?? model.title)
-        .navigationSubtitle(model.statusText)
+        .modifier(TerminalSubtitle(agent: model.status == .connected ? agent : nil, connectionText: model.statusText))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarTitleMenu {
+            if let agent {
+                if agent.canStop {
+                    Button("Stop", systemImage: "stop.circle") { Task { await agent.stop() } }
+                        .accessibilityIdentifier("terminal.agent.stop")
+                }
+                if let suggestion = agent.suggestion {
+                    Button { _ = agent.acceptSuggestion(); onUseSuggestion?() } label: {
+                        Label(suggestion, systemImage: "text.badge.plus")
+                    }
+                    .accessibilityIdentifier("terminal.agent.suggestion")
+                }
+            }
+        }
+        // 往上捲時用系統的方式隱藏導覽列,點一下或捲回最底恢復;減少動態效果時直接切換(#920)。
+        .toolbarVisibility(hidesNavigationBar ? .hidden : .automatic, for: .navigationBar)
+        .animation(reduceMotion ? nil : .default, value: hidesNavigationBar)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if let hostPicker { HostMenuButton(model: hostPicker, identifier: "loginShell.host") }
@@ -100,6 +130,29 @@ public struct TerminalSessionView: View {
         }
         .toolbarBackground(.visible, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
+    }
+}
+
+/// 頂列副標題(#920):連上且有 Agent 時是它的狀態(「Working · 1m 43s」,工作中每秒更新),否則是連線狀態。
+/// 計時用 `TimelineView(.periodic)`(同停止列):App 不在前景時系統暫停,不自己 `.task` 加 sleep。
+/// 永遠包著 `TimelineView`(不工作時排程拉長),避免依狀態換結構、讓終端機畫面被重建。
+private struct TerminalSubtitle: ViewModifier {
+    let agent: ConversationModel?
+    let connectionText: String
+
+    func body(content: Content) -> some View {
+        let since = agent?.workingSince
+        let working = agent?.header.status == .working
+        // 不工作時排程拉長到每小時一次(同一個排程型別,結構不變)。
+        let schedule = PeriodicTimelineSchedule(from: since ?? .now, by: working && since != nil ? 1 : 3600)
+        TimelineView(schedule) { context in
+            content.navigationSubtitle(text(at: context.date, since: since))
+        }
+    }
+
+    private func text(at date: Date, since: Date?) -> String {
+        guard let agent else { return connectionText }
+        return TerminalAgentSubtitle.text(header: agent.header, workingSeconds: since.map { Int(date.timeIntervalSince($0)) })
     }
 }
 
@@ -655,6 +708,11 @@ struct TerminalScreen: UIViewRepresentable {
             tap.cancelsTouchesInView = true
             view.addGestureRecognizer(tap)
             tapToStopRecognizer = tap
+            // 導覽列被捲動隱藏時,點一下恢復(#920);不吃掉點擊,照常交給輸入元件。
+            let reveal = UITapGestureRecognizer(target: self, action: #selector(tapToReveal(_:)))
+            reveal.delegate = self
+            reveal.cancelsTouchesInView = false
+            view.addGestureRecognizer(reveal)
             // 捏合(兩指)與滑動(一指)預設就不會同時辨識。不能用 `require(toFail: pinch)`:
             // 一指時捏合要等手指離開才失敗，滑動被壓到放開才開始，一列都沒送出(#94)。
         }
@@ -685,6 +743,14 @@ struct TerminalScreen: UIViewRepresentable {
             default:
                 stopMomentum()
             }
+        }
+
+        @objc func tapToReveal(_ gesture: UITapGestureRecognizer) {
+            (model as? any NavigationBarHiding)?.revealNavigationBar()
+        }
+
+        func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            gesture is UITapGestureRecognizer && gesture !== tapToStopRecognizer
         }
 
         /// 慣性中點一下只停止:不轉成點擊、不叫出鍵盤。

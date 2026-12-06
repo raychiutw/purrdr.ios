@@ -510,7 +510,9 @@ struct ConversationScreen: View {
                 set: { if !$0 { closeTerminal() } }
             )) {
                 if let terminal {
-                    PaneTerminalView(model: terminal, openChat: { closeTerminal() })
+                    PaneTerminalView(
+                        model: terminal, agent: model, openChat: { closeTerminal() },
+                        onUseSuggestion: { closeTerminal() })  // 建議填進輸入框後切回聊天
                 }
             }
             #endif
