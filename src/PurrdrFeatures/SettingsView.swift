@@ -15,6 +15,8 @@ struct GeneralSettings {
     let appLock: AppLock?
     /// Demo 模式開關(#741);`nil` 時不顯示。
     var demo: DemoModeActions?
+    /// 即時動態(#987);`nil` 時不顯示。
+    var liveActivity: LiveActivityModel?
 }
 
 /// 「診斷記錄」:閃退(一律記)與「操作記錄」開關控制的聊天捲動卡頓、顯示給使用者的錯誤,只存在這支手機,使用者可分享給開發者、整份清除。

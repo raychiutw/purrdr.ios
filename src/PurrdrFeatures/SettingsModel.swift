@@ -41,6 +41,9 @@ public struct SettingsLinks: Sendable, Equatable {
         self.privacyPolicy = privacyPolicy
     }
 
+    /// 這支 app 的系統設定頁(iOS 的 `UIApplication.openSettingsURLString`;核心不 import UIKit,所以寫字面值)。
+    public static let systemSettings = URL(string: "app-settings:")!
+
     /// App Store 的撰寫評論頁(#37 故事 46)。
     public var writeReview: URL {
         var components = URLComponents()
@@ -171,6 +174,8 @@ public final class SettingsModel {
     // MARK: - 連結
 
     public func rateApp() { platform.open(links.writeReview) }
+    /// 開這支 app 的系統設定頁(即時動態被系統關掉時,給使用者去打開)。
+    public func openSystemSettings() { platform.open(SettingsLinks.systemSettings) }
     public func openSupport() { platform.open(links.support) }
     public func openPrivacyPolicy() { platform.open(links.privacyPolicy) }
 }

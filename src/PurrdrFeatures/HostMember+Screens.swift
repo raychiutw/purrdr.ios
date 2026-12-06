@@ -81,7 +81,7 @@ extension HostMember {
                 // 讀對話失敗的原因與作答結果記進診斷(#713;橫幅本身不說原因)。
                 diagnosticEvents: environment.diagnosticEvents(), agentIntegration: agentIntegrationModel(),
                 // 依序送出(#892):與這台主機的離線佇列同一條。
-                sendLane: environment.offlineQueues.lane(for: host)),
+                sendLane: environment.offlineQueues.lane(for: host), claudeHooks: claudeHooksModel()),
             // 模型目錄(#385、#783):主機快取(主機服務)→ 公開目錄 → 內建對照表。
             modelCatalog: ModelCatalogResolver(host: capabilities.modelCatalog.value, publicCatalog: environment.publicModelCatalog),
             readOnlyDevice: state.readOnly)
@@ -133,6 +133,15 @@ extension HostMember {
             provider: HostServiceAgentIntegration(connection: connection), consent: environment.agentIntegrationConsent,
             hostKey: host.storedValue, isReadOnly: { [state] in state.readOnly.isReadOnly })
         agentIntegration = model
+        return model
+    }
+
+    /// 這台主機的 Claude Code hook 設定 model(#989):每台主機只建一次;沒有主機服務連線(UI 測試的替身)時沒有。
+    private func claudeHooksModel() -> ClaudeHooksSettingsModel? {
+        if let claudeHooks { return claudeHooks }
+        guard let connection = capabilities.hostServiceConnection.value else { return nil }
+        let model = ClaudeHooksSettingsModel(connection: connection)
+        claudeHooks = model
         return model
     }
 

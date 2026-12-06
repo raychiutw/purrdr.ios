@@ -21,6 +21,16 @@ public enum HostCommandDeadline {
         standard + .milliseconds(bytes / 32)
     }
 
+    /// 沒有資源要開關的簡寫:`body` 在期限內沒做完就丟 `HostCommandError.deadlineExceeded`,不等 `body` 配合取消。
+    public static func run<Value: Sendable>(
+        _ deadline: Duration, includesOpening: Bool = false, sleep: @escaping Sleep,
+        body: @escaping @Sendable () async throws -> Value
+    ) async throws -> Value {
+        try await run(
+            deadline, includesOpening: includesOpening, sleep: sleep,
+            open: { () }, close: { _ in }, body: { _ in try await body() })
+    }
+
     /// 一次性主機操作的唯一計時入口：`open` 開好資源(通道、連線)後交給 `body`,結束就 `close`。
     ///
     /// `deadline` 預設從開好起算(開通道有自己的期限);`includesOpening` 時連開通道一起算(喚醒探測)。

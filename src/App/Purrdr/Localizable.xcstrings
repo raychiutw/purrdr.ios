@@ -941,6 +941,28 @@
         }
       }
     },
+    "1. Tap “Open Settings”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. 點「打開設定」。"
+          }
+        }
+      }
+    },
+    "2. Turn on “Live Activities”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2. 打開「即時動態」。"
+          }
+        }
+      }
+    },
     "22" : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
@@ -3383,6 +3405,17 @@
         }
       }
     },
+    "Claude Code’s settings don’t allow this. Check them on the host, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code 的設定不允許這樣做。請到主機上檢查設定，再試一次。"
+          }
+        }
+      }
+    },
     "Claude Code’s settings file couldn’t be changed. Check it on the host, then try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3412,6 +3445,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機上 Claude Code 的設定檔太大,Purrdr 不會修改。"
+          }
+        }
+      }
+    },
+    "Claude Code’s settings on this host don’t allow turning this on." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機上 Claude Code 的設定不允許開啟。"
           }
         }
       }
@@ -3555,6 +3599,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "關閉,之後在帳號頁繼續"
+          }
+        }
+      }
+    },
+    "Closed by you" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你已關掉這張"
           }
         }
       }
@@ -4241,6 +4296,17 @@
         }
       }
     },
+    "Couldn’t check whether phone replies are on for Claude." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法確認 Claude 的手機回答有沒有開啟。"
+          }
+        }
+      }
+    },
     "Couldn’t confirm delivery. The message may be stuck in the terminal." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4908,6 +4974,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法送出:%@"
+          }
+        }
+      }
+    },
+    "Couldn’t show. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有顯示成功,請再試一次"
           }
         }
       }
@@ -8031,6 +8108,17 @@
         }
       }
     },
+    "Live Activity" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "即時動態"
+          }
+        }
+      }
+    },
     "Load" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9043,6 +9131,17 @@
         }
       }
     },
+    "No agents to show" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前沒有需要顯示的 Agent"
+          }
+        }
+      }
+    },
     "No devices receive notifications yet." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9622,6 +9721,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "關閉"
+          }
+        }
+      }
+    },
+    "Off in Settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "系統設定裡已關閉"
           }
         }
       }
@@ -11053,6 +11163,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr Plus・已開通"
+          }
+        }
+      }
+    },
+    "Purrdr adds one small item to Claude Code on this computer. Then you can answer Claude’s questions and approve its requests from your phone. Nothing else changes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 會在這台主機的 Claude Code 加入一個小項目，之後你就能用手機回答 Claude 的提問、核准它的要求。其他設定都不會動。"
           }
         }
       }
@@ -13083,6 +13204,17 @@
         }
       }
     },
+    "Show Again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新顯示"
+          }
+        }
+      }
+    },
     "Show All" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13248,6 +13380,17 @@
         }
       }
     },
+    "Showing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示中"
+          }
+        }
+      }
+    },
     "Showing only the first part. The rest is too large to show here." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13299,6 +13442,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "顯示這支裝置的選項"
+          }
+        }
+      }
+    },
+    "Shows the Live Activity on the Lock Screen again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讓即時動態重新出現在鎖定畫面。"
           }
         }
       }
@@ -13541,6 +13695,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登入後才能使用通知。"
+          }
+        }
+      }
+    },
+    "Sign in to use this" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登入後才能使用"
           }
         }
       }
@@ -17288,6 +17453,17 @@
         }
       }
     },
+    "To answer Claude’s questions and approvals from your phone, turn on phone replies." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "想用手機回答 Claude 的提問與核准，請開啟手機回答。"
+          }
+        }
+      }
+    },
     "To answer questions here, allow Purrdr to set up %@ on the host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17695,6 +17871,28 @@
         }
       }
     },
+    "Turn On Phone Replies" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟手機回答"
+          }
+        }
+      }
+    },
+    "Turn On Phone Replies for Claude Code?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要為 Claude Code 開啟手機回答嗎？"
+          }
+        }
+      }
+    },
     "Turn On Usage Display" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17724,6 +17922,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟自動更新。"
+          }
+        }
+      }
+    },
+    "Turn this on to answer Claude Code’s questions and approve its requests from your phone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟後，就能用手機回答 Claude Code 的提問、核准它的要求。"
           }
         }
       }
