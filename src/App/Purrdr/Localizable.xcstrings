@@ -4197,6 +4197,17 @@
         }
       }
     },
+    "Couldn’t change whether notifications show a preview: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法變更通知是否顯示內容:%@"
+          }
+        }
+      }
+    },
     "Couldn’t change which notifications this host sends: %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6119,6 +6130,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "完成"
+          }
+        }
+      }
+    },
+    "Finished and Needs You notifications show the start of the agent’s last reply." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「完成」與「需要你」的通知會顯示 Agent 最後回覆的開頭。"
           }
         }
       }
@@ -8405,6 +8427,28 @@
         }
       }
     },
+    "Message Preview Off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知內容已關閉"
+          }
+        }
+      }
+    },
+    "Message Preview On" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知內容已開啟"
+          }
+        }
+      }
+    },
     "Messages in this chat appear here." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9483,13 +9527,13 @@
         }
       }
     },
-    "Notifications show only the workspace name, never what the agent said. On Windows hosts, notifications may be delayed." : {
+    "Notifications show only the workspace name unless you turn on message preview. On Windows hosts, notifications may be delayed." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "通知只會顯示 Workspace 名稱,不會顯示 Agent 說了什麼。Windows 主機的通知可能會延遲。"
+            "value" : "除非開啟通知內容,否則通知只會顯示 Workspace 名稱。Windows 主機的通知可能會延遲。"
           }
         }
       }
@@ -9501,6 +9545,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "現在可以使用 Agent 需要你時的通知與主機同步。請在每台主機分別開啟。"
+          }
+        }
+      }
+    },
+    "Notifications will show the start of the agent’s last reply. It goes through Purrdr and Apple. Other people may see it on your Lock Screen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知會顯示 Agent 最後回覆的開頭。內容會經過 Purrdr 與 Apple。其他人可能在你的鎖定畫面看到。"
           }
         }
       }
@@ -13057,6 +13112,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "顯示較少"
+          }
+        }
+      }
+    },
+    "Show Message Preview" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知顯示內容"
+          }
+        }
+      }
+    },
+    "Show Message Preview?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要讓通知顯示內容嗎?"
           }
         }
       }
@@ -17482,6 +17559,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要關閉 Claude Code hook 嗎？"
+          }
+        }
+      }
+    },
+    "Turn On" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟"
           }
         }
       }
