@@ -25,8 +25,8 @@ struct TerminalKeyBarObscuredIOSTests {
         window.rootViewController = controller
         window.makeKeyAndVisible()
         try await Task.sleep(for: .milliseconds(50))
-        // 把游標推到最底一列。
-        screen.terminalView.feed(text: String(repeating: "line\r\n", count: 80) + "$ ")
+        // 把游標移到最底一列(不捲出 scrollback:Pane 終端機沒有本機 scrollback,游標座標就在視窗內)。
+        screen.terminalView.feed(text: "\u{1B}[999;1H$ ")
         try await Task.sleep(for: .milliseconds(150))
         screen.terminalDisplayDidUpdate()
         screen.layoutIfNeeded()
