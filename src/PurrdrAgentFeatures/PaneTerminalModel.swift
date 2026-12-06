@@ -8,7 +8,7 @@ import PurrdrCore
 /// herdr 不轉送終端機模式，模擬器自己編碼滑鼠或滾輪一定會錯)。
 @MainActor
 @Observable
-public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding {
+public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding, LatestJumping, ProgramScrollReporting {
     public typealias Status = TerminalStatus
 
     /// 格數上限：herdr 會接受 5000 欄並回很大的 full frame。
@@ -29,6 +29,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding 
     public private(set) var modifiers: TerminalModifiers = []
     private var fontSizing: TerminalFontSizing
     public var fontSize: Double { fontSizing.current }
+    public var defaultFontSize: Double { fontSizing.defaultSize }
     /// 一次性的提示(例如貼上太大)。
     public var notice: DisplayedError?
     /// 按鍵、貼上的次數:畫面看到它變了就停掉放手後的慣性捲動,打字回到最新後不再被慣性捲回去。
@@ -37,6 +38,30 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding 
     private var chrome = TerminalChromeState()
     public var hidesNavigationBar: Bool { chrome.hidesNavigationBar }
     public func revealNavigationBar() { chrome.tapped() }
+    /// 離開最新(往上捲過):「回到最新」按鈕依它顯示(#922)。
+    public var isAwayFromLatest: Bool { chrome.isAwayFromLatest }
+
+    /// 畫面回報目前是不是 alternate screen:程式自己處理捲動時沒有「最新」可回(#922)。
+    public func setProgramHandlesScroll(_ handles: Bool) {
+        // 每份輸出都會回報:沒變就不寫,避免畫面無謂重繪。
+        var next = chrome
+        next.setProgramHandlesScroll(handles)
+        if next != chrome { chrome = next }
+    }
+
+    /// 回到最新送出的列數下限:位移是 app 自己算的,herdr 的滾輪一次可能不只捲 1 列(畫面會停在半途),
+    /// 所以不信位移、送夠大的列數,由 herdr 夾在最底(herdr 的歷史上限 10,000 行)。
+    package static let jumpToLatestMinimumLines = 10_000
+
+    /// 回到最新:`noteInput()` 讓 `inputSerial` 變動——畫面的慣性捲動每一幀先比對它,變了就停,
+    /// 不會再往上送;清掉排隊中的捲動;一則 `page_key` 往下捲回最底(列數見 `jumpToLatestMinimumLines`),按鈕與導覽列恢復。
+    public func jumpToLatest() {
+        let rows = chrome.rowsAwayFromLatest
+        clearPendingScrolls()
+        noteInput()
+        guard isInteractive, rows > 0 else { return }
+        outbox?.yield(.input(.scroll(.down, lines: max(rows, Self.jumpToLatestMinimumLines), column: 0, row: 0, source: .pageKey)))
+    }
 
     /// 按鍵或貼上:回到最新(慣性捲動停掉、導覽列恢復)。
     private func noteInput() {
@@ -408,6 +433,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding 
     /// 實體鍵盤 Page Up／Down:一則 `page_key` 捲動，herdr 依 Pane 狀態捲主機 scrollback `rows` 列或送 Page 鍵給程式。
     public func scrollPage(_ direction: TerminalInput.ScrollDirection, rows: Int) {
         guard isInteractive, rows > 0 else { return }
+        chrome.scrolled(direction, rows: rows)  // 實體鍵盤翻頁也算離開最新(#922)
         outbox?.yield(.input(.scroll(direction, lines: rows, column: 0, row: 0, source: .pageKey)))
     }
 

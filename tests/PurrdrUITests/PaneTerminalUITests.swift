@@ -138,6 +138,17 @@ final class PaneTerminalUITests: XCTestCase {
                 screen.swipeDown()
             }
             screen.expectValue(containing: "python export.py")
+            // 回到最新(#922):離開最新才出現,與聊天同一顆鈕(identifier 不同、標籤相同);點了一次回到最新並消失。
+            let latest = app.buttons["terminal.jumpToLatest"].firstMatch
+            XCTAssertTrue(latest.waitUntilExists(timeout: 5), "往上捲後沒有「回到最新」")
+            XCTAssertEqual(latest.label, "Jump to Latest")
+            latest.tap()
+            screen.expectValue(containing: "Wrote export/ledger-2026-11.csv")
+            XCTAssertTrue(UITestWait.until(timeout: 5) { !latest.exists }, "回到最新後按鈕沒有消失")
+            for _ in 0..<8 where (screen.value as? String)?.contains("python export.py") != true {
+                screen.swipeDown()
+            }
+            screen.expectValue(containing: "python export.py")
             // 慣性捲動中點一下只停止(不升起鍵盤):剛滑完可能還在滑,那時再點一次。
             screen.tap()
             if !app.waitForKeyboard(timeout: 3) { screen.tap() }

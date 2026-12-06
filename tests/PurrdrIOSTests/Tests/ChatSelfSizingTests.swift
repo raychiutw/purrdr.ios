@@ -219,6 +219,23 @@ struct ChatSelfSizingTests {
         #expect(Self.distanceFromBottom(rig.scroll) <= 1, "一次湊進後離最底還有 \(Self.distanceFromBottom(rig.scroll))pt")
     }
 
+    @Test("閱讀中一次接上很多內容:交給捲動決策者的離底距離是落定後的值,「跳到最新」不消失")
+    func readingBurstKeepsMeasuredDistanceFresh() async throws {
+        let rig = try await rig(lines: ConversationLayoutTests.lines + Self.heavyLines(100), paged: true)
+        defer { rig.mounted.chat.cancel(); rig.mounted.window.isHidden = true }
+        try await settle(rig)
+        try await scrollAsReader(rig, toY: rig.scroll.contentOffset.y - 1300)
+        try #require(!rig.controller.isFollowingLatest)
+        var mounted = rig.mounted
+        let before = rig.scroll.contentSize.height
+        for line in Self.heavyLines(20, firstIndex: 500) { await Self.layoutTests.push(line, to: &mounted) }
+        try await settle(rig)
+        let actual = Double(Self.distanceFromBottom(rig.scroll))
+        let measured = rig.controller.measuredDistanceFromBottomForTesting
+        print("SIZING readingBurst before=\(Int(before)) after=\(Int(rig.scroll.contentSize.height)) actual=\(Int(actual)) measured=\(Int(measured))")
+        #expect(abs(measured - actual) <= 1, "決策者的離底距離 \(measured),實際 \(actual)")
+    }
+
     @Test("超過一個讀取視窗的長對話(XXXL):往上補讀舊頁併入")
     func loadingOlderPage() async throws {
         let rig = try await rig(lines: ConversationLayoutTests.lines + Self.heavyLines(400), paged: true)
@@ -271,6 +288,29 @@ struct ChatSelfSizingTests {
         let drift = after - before.screenY
         print("SIZING olderDrift start=\(startFraction) anchor=\(before.id) before=\(Int(before.screenY)) after=\(Int(after)) drift=\(Int(drift)) older=\(rig.mounted.model.older) \(result)")
         return (drift, result, before.id)
+    }
+
+    @Test("往上補讀釘住閱讀錨後搜尋命中捲到某列:程式化捲動釋放釘住的錨(#923)")
+    func programmaticScrollReleasesPinnedAnchor() async throws {
+        let rig = try await rig(lines: ConversationLayoutTests.lines + Self.heavyLines(400), paged: true)
+        defer { rig.mounted.chat.cancel(); rig.mounted.window.isHidden = true }
+        try await settle(rig)
+        let top = -rig.scroll.adjustedContentInset.top
+        try await scrollAsReader(rig, toY: top + 2 * rig.scroll.bounds.height)
+        await rig.mounted.model.loadOlder()
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(rig.controller.pinnedAnchorForTesting != nil, "補讀舊頁後應釘住閱讀錨(前提)")
+
+        // 搜尋命中不是跟隨最新,套用內容時不會靠「候選為 nil」清掉釘住的錨,只有 perform 的接線能釋放它。
+        // 釋放後的內容套用會用新的畫面位置重新釘住,所以輪詢「曾經是 nil」,不看最終值。
+        let target = try #require(rig.mounted.model.items.dropLast(3).last?.id)
+        rig.controller.reveal(rowID: target)
+        var wasReleased = false
+        for _ in 0..<100 {
+            if rig.controller.pinnedAnchorForTesting == nil { wasReleased = true; break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(wasReleased, "程式化捲動後釘住的錨沒有釋放")
     }
 
     @Test("往上補讀舊頁(XXXL):停在頂端時錨點列位移為 0")

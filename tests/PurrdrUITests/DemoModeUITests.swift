@@ -5,6 +5,7 @@ import XCTest
 /// 主流程在 `DailySmokeUITests.testWelcomeNoHostsGuideAndDemo`(預設字級),這裡驗大字級與有真實主機的分支。
 final class DemoModeUITests: XCTestCase {
     static let xxxl = "UICTContentSizeCategoryXXXL"
+    static let ax5 = "UICTContentSizeCategoryAccessibilityXXXL"
     static let seededHost = "5EED0000-0000-4000-8000-000000000001"
 
     override func setUp() {
@@ -15,7 +16,8 @@ final class DemoModeUITests: XCTestCase {
     /// 每個 tab 的結束膠囊看得到、點得到(在 tab 膠囊上方);退出確認後沒有主機回導覽頁。
     @MainActor
     func testWelcomeLinkEntersDemoAndExitReturnsToWelcome() {
-        let app = XCUIApplication.launchUITesting(flags: [.uiTestingNoHosts, .showWelcome], contentSize: Self.xxxl)
+        // AX5(列最高、最可能被膠囊蓋住,#995):這次啟動同時檢查各 tab 最後一列能捲到膠囊上方並點到。
+        let app = XCUIApplication.launchUITesting(flags: [.uiTestingNoHosts, .showWelcome], contentSize: Self.ax5)
         let add = app.buttons["welcome.addHost"]
         let demo = app.buttons["welcome.demo"]
         XCTAssertTrue(app.scrollIntoView(add, search: .down, timeout: 10), "導覽頁沒有「Add Host」")
@@ -33,6 +35,7 @@ final class DemoModeUITests: XCTestCase {
             if tabBar.exists {
                 XCTAssertLessThanOrEqual(capsule.frame.maxY, tabBar.frame.minY + 1, "\(tab.rawValue) 的結束膠囊沒有在 tab 膠囊上方")
             }
+            app.assertLastRowClearsDemoCapsule(tab)
         }
 
         app.openTab(.chats)

@@ -198,8 +198,10 @@ extension XCUIApplication {
         let row = buttons["settings.nav.\(page)"].firstMatch
         scrollIntoView(row, search: .down)
         XCTAssertTrue(row.waitUntilExists(timeout: 10), "設定根頁沒有 \(page) 這一列", file: file, line: line)
-        // Demo 模式下 tab bar 上方有「結束 Demo」膠囊(系統 accessory),靠底的列即使 isHittable 也會被它蓋住、點下去變成開結束確認:
-        // 把列捲到最上面一個遮擋物之上再點。
+        // Demo 模式下 tab bar 上方有「結束 Demo」膠囊(系統 accessory)。系統已替它留出捲動空間(各 tab 捲到底,最後一列都在膠囊上方,
+        // 由 `assertLastRowClearsDemoCapsule` 在 Daily 與 DemoModeUITests 守住),所以這裡不是產品的遮擋問題;
+        // 只是內容捲動途中會從膠囊底下經過,`scrollIntoView` 一看到 isHittable 就停,列可能正好在膠囊後面、點下去變成開結束確認:
+        // 所以點之前把列捲到膠囊之上。
         let cover = buttons["demo.exit"].firstMatch
         for _ in 0..<4 where cover.exists && row.frame.maxY > cover.frame.minY - 8 {
             swipeUp()

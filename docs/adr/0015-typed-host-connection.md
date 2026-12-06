@@ -5,14 +5,14 @@
 ## 決策
 
 - `HostConnection` 新增六個型別化操作:`readSnapshot`、`sendKeys`、`sendText`、`readPaneScreen`、`locateTranscript`、`readTranscriptWindow`。
-- 每個操作有**預設實作**,走既有的 `HerdrClient` 與 `TranscriptReader`,所以 SSH(及 Demo、`FakeHostConnection` 沒設定型別化 stub 時)沿用 herdr NDJSON 與腳本格式,不必改。
+- 每個操作有**預設實作**,走既有的 `HerdrClient` 與 `TranscriptReader`,所以 SSH(及 Demo、`FakeHostConnection` 沒設定型別化 stub 時)沿用 herdr NDJSON 與腳本格式,不必改。(**已過時,#932**:ADR-0018、#783 之後 SSH 也經主機服務,沒有 herdr NDJSON 與腳本路徑。)
 - HTTPS(`HTTPSTypedOperations.swift`)覆寫成直接對應主機服務訊息(`agents.list`、`pane.send_keys`、`pane.send_text`、`pane.read`、`transcript.locate`、`transcript.window`),不再組回 herdr 或 SSH 腳本格式。期限、版本門檻(`HostServiceFeature`)與 `expected_session` 的行為與既有路徑一致。
 - 定位結果的檢查(位置是否安全、header 是否符合)抽成 `TranscriptReader.locatedFile(lines:for:)`,SSH 與 HTTPS 共用同一份,不各寫一次。
 - `FakeHostConnection` 提供型別化 stub 與 `typedCalls`;沒設定的操作走既有的 herdr 回放,舊測試不用改。
 
 ## 與 ADR-0010 的關係
 
-ADR-0010 的決定(單一 WSS、窄 API、不提供任意指令、主機取檔規則、配對與權杖)全部不變。本 ADR 只改 app 內部 `HostConnection` 介面的形狀:ADR-0010 說「herdr 請求在 HTTPS 換成主機服務協定」,現在這個換算由連線方式直接以領域型別完成,不經 herdr 位元組往返。SSH 仍是 herdr NDJSON 與主機腳本(ADR-0002 零安裝不變)。
+ADR-0010 的決定(單一 WSS、窄 API、不提供任意指令、主機取檔規則、配對與權杖)全部不變。本 ADR 只改 app 內部 `HostConnection` 介面的形狀:ADR-0010 說「herdr 請求在 HTTPS 換成主機服務協定」,現在這個換算由連線方式直接以領域型別完成,不經 herdr 位元組往返。SSH 仍是 herdr NDJSON 與主機腳本(ADR-0002 零安裝不變)。(**已過時,#932**:主機服務必裝後,SSH 只當傳輸,見 ADR-0018。)
 
 ## 遷移方式(expand–contract)
 

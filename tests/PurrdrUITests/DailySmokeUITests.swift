@@ -228,7 +228,15 @@ final class DailySmokeUITests: XCTestCase {
             // 核准卡在對話列表裡,展開結果後要捲到動作看得到才點。
             let allow = app.element("approval.allowOnce")
             XCTAssertTrue(app.revealInConversation(allow), "捲不到核准卡的「允許一次」")
-            allow.tap()
+            // 輸入列送出的文字當拒絕理由(#976):核准等待中輸入列上方說明,送出後卡片顯示已回答、輸入框清空。
+            XCTAssertTrue(app.element("composer.denyReasonHint").waitUntilExists(timeout: 5), "核准等待中輸入列沒有「當拒絕理由」的說明")
+            XCTAssertTrue(app.element("composer.denyReasonHint.cancel").exists, "說明上沒有改回一般訊息的按鈕")
+            let text = app.element("composer.text")
+            XCTAssertTrue(text.waitUntilExists(timeout: 5), "沒有輸入框")
+            text.tap()
+            text.typeEnglish("use rg instead")
+            app.element("composer.send").tap()
+            XCTAssertTrue(app.element("composer.denyReasonHint").waitUntilGone(timeout: 10), "送出後說明還在")
             let resolution = app.element("approval.resolution")
             XCTAssertTrue(resolution.waitUntilExists(timeout: 10), "沒有顯示已回答")
             XCTAssertEqual(resolution.label, "Answered.", "核准後的說明不對:\(resolution.label)")
@@ -577,6 +585,8 @@ final class DailySmokeUITests: XCTestCase {
                 app.openTab(tab)
                 XCTAssertTrue(app.demoExitCapsule.waitUntilExists(timeout: 10), "\(tab.rawValue) 沒有結束 Demo 的膠囊")
             }
+            // 最後一列要能捲到膠囊上方並點到(#995):Daily 只檢查 #987 撞到的設定 tab(預設字級);四個 tab 在 AX5 由 DemoModeUITests 檢查。
+            app.assertLastRowClearsDemoCapsule(.settings)
             XCTAssertFalse(app.buttons["hosts.demo.remove"].exists, "不該再有「移除範例主機」")
         }
         step("退出先確認,取消不退出;確認後沒有主機,回導覽頁") {

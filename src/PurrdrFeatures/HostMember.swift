@@ -108,7 +108,9 @@ package final class HostMember {
         uploader = capabilities.uploads
         gitChanges = capabilities.git
         sendWhenDoneHost = capabilities.sendWhenDone.value
-        agentRequests = capabilities.hostServiceConnection.value.map { AgentRequestsModel(host: $0, draftStore: environment.questionDrafts(host)) }
+        agentRequests = capabilities.hostServiceConnection.value.map { AgentRequestsModel(
+                host: $0, draftStore: environment.questionDrafts(host), hostSettingsURL: TopNavigationModel.settingsURL(for: host))
+        }
         deviceApprovals = capabilities.hostServiceConnection.value.map { DeviceApprovalsModel(host: $0) }
         let connection = capabilities.connection
         client = HerdrClient(connection: connection)

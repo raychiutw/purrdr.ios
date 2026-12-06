@@ -72,6 +72,9 @@ public struct TerminalSessionView: View {
     /// 往上捲時是否隱藏導覽列:只有 Pane 終端機(`NavigationBarHiding`),登入 Shell 沒有。
     private var hidesNavigationBar: Bool { (model as? any NavigationBarHiding)?.hidesNavigationBar ?? false }
 
+    /// 離開最新時才有「回到最新」(#922):只有 Pane 終端機(`LatestJumping`)。
+    private var latestJumper: (any LatestJumping)? { model as? any LatestJumping }
+
     public var body: some View {
         terminalContent
             .modifier(ClipboardRequestAlert(requests: clipboardRequests))
@@ -115,6 +118,14 @@ public struct TerminalSessionView: View {
             if keyBarPlacement == .overlay {
                 TerminalKeyBar(model: model, screen: screen, foldSplit: $foldSplit)
                     .onGeometryChange(for: Double.self, of: { Double($0.size.height) }) { keyBarHeight = $0 }
+            }
+        }
+        // 回到最新(#922):與聊天同一個元件與相對位置——內容底部正中、輸入區(按鍵列)上方。
+        // Pane 的按鍵列是蓋上去的,所以墊高它的高度;登入 Shell 的按鍵列在版面裡,不需要(也沒有這顆鈕)。
+        .overlay(alignment: .bottom) {
+            if let jumper = latestJumper, jumper.isAwayFromLatest {
+                JumpToLatestButton(identifier: "terminal.jumpToLatest") { jumper.jumpToLatest() }
+                    .padding(.bottom, keyBarPlacement == .overlay ? keyBarHeight : 0)
             }
         }
         .background(hostTheme?.terminal.map { SwiftUI.Color($0.background) } ?? SwiftUI.Color.black)
@@ -318,11 +329,16 @@ struct FontSizeMenu: View {
 
     var body: some View {
         Menu {
-            Button("Larger Text", systemImage: "textformat.size.larger") { model.adjustFontSize(by: 1) }
-                .disabled(model.fontSize >= TerminalFontSize.range.upperBound)
-            Button("Smaller Text", systemImage: "textformat.size.smaller") { model.adjustFontSize(by: -1) }
-                .disabled(model.fontSize <= TerminalFontSize.range.lowerBound)
-            Button("Default Size", systemImage: "arrow.counterclockwise") { model.resetFontSize() }
+            Section(Self.levelTitle(model.fontSize)) {
+                Button("Larger Text", systemImage: "textformat.size.larger") { model.adjustFontSize(by: 1) }
+                    .disabled(model.fontSize >= TerminalFontSize.range.upperBound)
+                Button("Smaller Text", systemImage: "textformat.size.smaller") { model.adjustFontSize(by: -1) }
+                    .disabled(model.fontSize <= TerminalFontSize.range.lowerBound)
+                // 系統的勾選項:目前就是預設大小時打勾,按下去回到預設(#998)。
+                Toggle("Default Size", systemImage: "arrow.counterclockwise", isOn: Binding(
+                    get: { model.isDefaultFontSize },
+                    set: { _ in model.resetFontSize() }))
+            }
         } label: {
             // 文字「Aa」(#991):交給系統工具列決定字型與按鈕尺寸(不設 frame、不設 font),
             // 與同一組的電腦圖示、聊天鈕同一種系統按鈕外觀。VoiceOver 念 Text Size。
@@ -330,6 +346,11 @@ struct FontSizeMenu: View {
                 .accessibilityLabel("Text Size")
         }
         .accessibilityIdentifier("terminal.fontSize")
+    }
+
+    /// 選單區段標題:目前字級(點數取整)。
+    static func levelTitle(_ size: Double) -> String {
+        String(localized: "Current: \(Int(size.rounded())) pt")
     }
 }
 
@@ -663,7 +684,13 @@ struct TerminalScreen: UIViewRepresentable {
         handle.screen = screen
         // 畫面更新(含游標移動)後由 `rangeChanged` 通知，把輸入元件移到游標格子。
         view.notifyUpdateChanges = true
-        model.attach { [weak view] bytes in view?.feed(byteArray: ArraySlice(bytes)) }
+        let reporter = model as? any ProgramScrollReporting
+        model.attach { [weak view] bytes in
+            guard let view else { return }
+            view.feed(byteArray: ArraySlice(bytes))
+            // alternate screen 的程式自己處理捲動,沒有「最新」可回(#922)。
+            reporter?.setProgramHandlesScroll(view.getTerminal().isCurrentBufferAlternate)
+        }
         return screen
     }
 
