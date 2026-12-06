@@ -307,6 +307,32 @@ final class HostsUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Studio Mac"].exists, "詳細頁的標題不是主機名稱")
     }
 
+    /// 分段連線診斷(#898):連不上的主機測試連線,顯示 headline、分段與下一步,原始原因收在「Details」。
+    @MainActor
+    func testUnreachableHostShowsConnectionDiagnosis() {
+        let app = XCUIApplication.launchUITesting(flags: [.seedHost, .seedUnreachableHost])
+        app.openHostDetail("Build Box")
+        app.overviewRow("hosts.connection").tap()
+        XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilExists(timeout: 5))
+
+        let test = app.buttons["Test Connection"].firstMatch
+        app.scrollIntoView(test, timeout: 5)
+        test.tap()
+
+        let result = app.descendants(matching: .any)["hostEditor.result"].firstMatch
+        XCTAssertTrue(result.waitUntilExists(timeout: 20), "沒有連線結果")
+        app.scrollIntoView(result, timeout: 5)
+        XCTAssertTrue(app.staticTexts["Can’t reach the computer"].firstMatch.exists, "headline 不是白話的連不到")
+        let segments = app.descendants(matching: .any)["hostEditor.diagnosis.segments"].firstMatch
+        XCTAssertTrue(segments.waitUntilExists(timeout: 5), "沒有分段狀態")
+        XCTAssertFalse(app.descendants(matching: .any)["hostEditor.details"].firstMatch.exists, "進階資訊應預設收合")
+
+        let details = app.descendants(matching: .any)["hostEditor.detailsToggle"].firstMatch
+        app.scrollIntoView(details, timeout: 5)
+        details.tap()
+        let raw = app.descendants(matching: .any).containing(NSPredicate(format: "label CONTAINS 'timedOut' OR value CONTAINS 'timedOut'")).firstMatch
+        XCTAssertTrue(raw.waitUntilExists(timeout: 5), "展開後沒有原始原因")
+    }
 }
 
 extension XCUIElement {

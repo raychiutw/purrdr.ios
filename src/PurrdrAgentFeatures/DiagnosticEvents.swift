@@ -66,6 +66,8 @@ public enum DiagnosticEvent: Sendable, Equatable {
     case pushTest(reason: String, value: Int?, detail: String?)
     /// 即時動態開啟結果(#988):`reason` 只有 `requestFailed` 帶,是錯誤的 domain.code。
     case liveActivity(code: LiveActivityDiagnosticCode, reason: String?)
+    /// Pane 終端機重播沒有成功(#902):`code` 是固定代碼(`replay_timeout`、`replay_failed`),不含內容。
+    case terminalReplay(code: String)
 
     /// Console 的 category(Console.app 以 subsystem `com.raychiu.purrdr` 篩選)。
     public var consoleCategory: String {
@@ -77,13 +79,14 @@ public enum DiagnosticEvent: Sendable, Equatable {
         case .conversationRead: "conversation"
         case .pushTest: "push"
         case .liveActivity: "liveactivity"
+        case .terminalReplay: "terminal"
         }
     }
 
     public var host: String? {
         switch self {
         case .connected(let host, _, _), .dialFailed(let host, _, _, _, _), .dropped(let host, _, _, _, _, _): host
-        case .networkChanged, .foregroundDecision, .member, .answer, .conversationRead, .pushTest, .liveActivity: nil
+        case .networkChanged, .foregroundDecision, .member, .answer, .conversationRead, .pushTest, .liveActivity, .terminalReplay: nil
         }
     }
 
@@ -100,13 +103,14 @@ public enum DiagnosticEvent: Sendable, Equatable {
         case .conversationRead(let error): "read failed: \(error)"
         case .pushTest(let reason, let value, _): value.map { "test notification failed: \(reason) (\($0))" } ?? "test notification failed: \(reason)"
         case .liveActivity(let code, let reason): "live activity \(code.rawValue)" + (reason.map { ": \($0)" } ?? "")
+        case .terminalReplay(let code): "terminal \(code)"
         }
     }
 
     /// 動態內容(Console 以 private 記錄)。
     public var consoleDetail: String? {
         switch self {
-        case .connected, .foregroundDecision, .answer, .conversationRead, .liveActivity: nil
+        case .connected, .foregroundDecision, .answer, .conversationRead, .liveActivity, .terminalReplay: nil
         case .dialFailed(_, _, _, let detail, _): detail
         case .dropped(_, _, _, _, let detail, _): detail
         case .networkChanged(_, let detail): detail
@@ -247,6 +251,8 @@ public final class DiagnosticEvents: Sendable {
             return DiagnosticEventRecord(at: at, category: category, code: "push_test_failed", reason: reason, value: value)
         case .liveActivity(let code, let reason):
             return DiagnosticEventRecord(at: at, category: category, code: code.rawValue, reason: reason)
+        case .terminalReplay(let code):
+            return DiagnosticEventRecord(at: at, category: category, code: code)
         }
     }
 

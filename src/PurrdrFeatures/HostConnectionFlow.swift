@@ -96,22 +96,29 @@ package struct HostConnectionDraft: Equatable {
 @Observable
 package final class HostConnectionFlow {
     package var phase: HostConnectionPhase = .editing {
-        didSet { if case .failed = phase {} else { failureDetails = nil } }
+        didSet { if case .failed = phase {} else { failureDetails = nil; failureDiagnosis = nil } }
     }
+    /// 連線失敗的分段診斷(#898):哪一段出問題、下一步;新增主機引導與主機編輯頁共用。其他失敗(儲存失敗等)沒有。
+    package private(set) var failureDiagnosis: ConnectionDiagnosis?
     /// 失敗說明裡不放的原始內容(函式庫的錯誤字串、herdr 的回覆):畫面收進預設收合的「詳細資訊」(#359)。
     package private(set) var failureDetails: String?
 
     private func fail(_ error: any Error, connection: HostConfiguration.ConnectionMethod, authentication: HostConfiguration.OpenSSHAuthentication? = nil) {
-        fail(DisplayedError(error: error, connection: connection, authentication: authentication), details: HostErrorText.details(for: error))
+        let diagnosis = ConnectionDiagnosis(method: connection, error: error)
+        fail(
+            DisplayedError(error: error, connection: connection, authentication: authentication),
+            details: diagnosis.rawReason, diagnosis: diagnosis)
     }
 
     private func fail(_ message: String, error: any Error) {
-        fail(DisplayedError(message, error: error), details: error.localizedDescription)
+        fail(DisplayedError(message, error: error), details: error.localizedDescription, diagnosis: nil)
     }
 
-    private func fail(_ message: DisplayedError, details: String?) {
+    /// 失敗狀態的唯一寫入點:說明、進階資訊與診斷一起設定。
+    private func fail(_ message: DisplayedError, details: String?, diagnosis: ConnectionDiagnosis?) {
         phase = .failed(message)
         failureDetails = details
+        failureDiagnosis = diagnosis
     }
 
     @ObservationIgnored private let store: any HostStore
