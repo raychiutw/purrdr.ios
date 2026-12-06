@@ -45,6 +45,8 @@ public struct OpenPrepare: Sendable, Equatable {
 
     public static let defaultHostTimeout: Duration = .seconds(1)
     public static let minimumDisplay: Duration = .milliseconds(150)
+    /// 準備超過這麼久才在工具列出現小型進度指示(HIG〈Progress indicators〉:很快完成就不要閃一下轉圈,#940)。
+    public static let progressDelay: Duration = .milliseconds(400)
 
     public let hostTimeout: Duration
     public private(set) var phase: Phase = .preparing
@@ -65,6 +67,9 @@ public struct OpenPrepare: Sendable, Equatable {
         return true
     }
 
+    /// 準備已超過 `progressDelay` 還沒完成(也不是失敗):工具列顯示小型進度指示。準備好就消失。
+    public private(set) var showsProgress = false
+
     /// 沒快取、主機超過上限仍沒內容:畫面可補「比平常慢」之類說明。
     public var isSlow: Bool { slow }
     private var slow = false
@@ -73,9 +78,18 @@ public struct OpenPrepare: Sendable, Equatable {
     public var nextWake: Date? {
         guard let startedAt, case .preparing = phase else { return nil }
         let minEnd = startedAt.addingTimeInterval(Self.seconds(Self.minimumDisplay))
-        if pending != nil { return minEnd }
-        let timeoutAt = startedAt.addingTimeInterval(Self.seconds(hostTimeout))
-        return slow ? nil : timeoutAt
+        let indicatorAt: Date? = showsProgress ? nil : startedAt.addingTimeInterval(Self.seconds(Self.progressDelay))
+        let other: Date?
+        if pending != nil {
+            other = minEnd
+        } else {
+            other = slow ? nil : startedAt.addingTimeInterval(Self.seconds(hostTimeout))
+        }
+        switch (indicatorAt, other) {
+        case let (a?, b?): return min(a, b)
+        case let (a?, nil): return a
+        case let (nil, b): return b
+        }
     }
 
     public mutating func apply(_ event: Event, at now: Date) {
@@ -114,6 +128,11 @@ public struct OpenPrepare: Sendable, Equatable {
         if hostDone, case .failed = phase { phase = .preparing }
         if let pending, elapsed >= Self.seconds(Self.minimumDisplay) {
             phase = .ready(pending)
+        }
+        if case .preparing = phase, elapsed >= Self.seconds(Self.progressDelay) {
+            showsProgress = true
+        } else if case .preparing = phase {} else {
+            showsProgress = false
         }
     }
 

@@ -32,7 +32,7 @@ struct StopBarWidthTests {
         #expect(full.width == bare.width)
     }
 
-    @Test("XXXL:寬度不變(macOS 的字型不隨字級縮放,字級放大的量測在 UI 測試)")
+    @Test("XXXL:寬度不變(實測 macOS 在 XXXL 高度不變、沒有真的放大,這條只守「不變」;字級確實放大的守門是下面的 AX 案例與 UI 測試)")
     func widthIsStableAtXXXL() {
         let bare = size(since: nil, subagents: 0, type: .xxxLarge)
         let full = size(since: Date(), subagents: 2, type: .xxxLarge)
@@ -49,6 +49,18 @@ struct StopBarWidthTests {
         #expect(bare.width == Self.proposedWidth)
         #expect(full.width == bare.width)
         #expect(full.height >= bare.height)
+    }
+
+    @Test("AX1～AX3:字級每一級都真的變大(先斷言高度變了),寬度仍不變")
+    func widthIsStableAtAccessibilitySizes() {
+        let large = size(since: nil, subagents: 0, type: .large)
+        for type in [DynamicTypeSize.accessibility1, .accessibility3] {
+            let bare = size(since: nil, subagents: 0, type: type)
+            let full = size(since: Date(), subagents: 1, type: type)
+            #expect(bare.height > large.height, "\(type) 字級沒有真的變大,斷言會恆真")
+            #expect(bare.width == Self.proposedWidth)
+            #expect(full.width == bare.width)
+        }
     }
 }
 #endif

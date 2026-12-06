@@ -628,6 +628,13 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
 
     private func perform(_ command: ConversationScrollDecider.Command) {
         switch command {
+        case .scrollToBottom, .scrollToRow, .pinToTopEdge:
+            // 決策者要求的程式化捲動:釘住的閱讀錨作廢(#923)。
+            anchorPin.releaseForProgrammaticScroll()
+        case .keepVisible:
+            break
+        }
+        switch command {
         case .scrollToBottom(let animated):
             scrollToBottom(animated: animated)
         case .scrollToRow(let id, let animated):
