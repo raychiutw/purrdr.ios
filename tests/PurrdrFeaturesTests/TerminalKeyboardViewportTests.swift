@@ -97,9 +97,12 @@ struct TerminalKeyboardViewportTests {
     func keyBarOverlayKeepsHeightAndRevealsCaret() {
         // 沒有 keyboardWillShow(iPad 外接鍵盤)時按鍵列照樣出現:容器高度沒變,終端機高度就不變。
         var viewport = TerminalKeyboardViewport()
-        let before = viewport.terminalHeight(container: portrait, keyboardVisible: false)
-        let after = viewport.terminalHeight(container: portrait, keyboardVisible: false)
-        #expect(before == after)
+        let height = viewport.terminalHeight(container: portrait, keyboardVisible: false)
+        #expect(height == portrait.height)
+        // 若按鍵列佔容器高度(舊作法),終端機高度會少一條按鍵列、格數跟著變。
+        var inline = TerminalKeyboardViewport()
+        let shrunk = inline.terminalHeight(container: Size(width: 400, height: 544), keyboardVisible: false)
+        #expect(shrunk != height)
 
         let visible = TerminalKeyboardViewport.visibleHeight(containerHeight: 600, obscuredBottom: 56)
         #expect(visible == 544)

@@ -52,7 +52,8 @@ public struct TerminalSessionView: View {
     @State private var isOnScreen = false
     /// Duo 折疊切分(#69)與按鍵列高度:放在外層,按鍵列隨鍵盤出現與收起時不歸零。
     @State private var foldSplit: TerminalKeyBarFoldSplit?
-    @State private var keyBarHeight: CGFloat = 0
+    @State private var keyBarHeight: Double = 0
+    @State private var keyboardButtonHeight: Double = 0
     @State private var clipboardRequests = ClipboardWriteRequests()
     /// 主機主題的終端機配色(#23);`nil` 時用預設深色。
     @Environment(\.hostTheme) private var hostTheme
@@ -106,7 +107,7 @@ public struct TerminalSessionView: View {
                 TerminalBanner(text: banner, model: model)
             }
             TerminalScreen(model: model, handle: screen, clipboardRequests: clipboardRequests, theme: hostTheme?.terminal,
-                           obscuredBottom: overlaysKeyBar && showsFullKeyBar ? keyBarHeight : 0)
+                           obscuredBottom: keyBarPresentation.obscuredBottom(overlays: overlaysKeyBar, keyBarHeight: keyBarHeight, keyboardButtonHeight: keyboardButtonHeight))
                 .padding(.horizontal, 4)
             // 登入 Shell 的格數本來就跟容器(鍵盤)走,按鍵列留在版面裡。
             if !overlaysKeyBar && showsFullKeyBar {
@@ -118,14 +119,15 @@ public struct TerminalSessionView: View {
         .overlay(alignment: .bottom) {
             if overlaysKeyBar && showsFullKeyBar {
                 TerminalKeyBar(model: model, screen: screen, foldSplit: $foldSplit)
-                    .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) { keyBarHeight = $0 }
+                    .onGeometryChange(for: Double.self, of: { Double($0.size.height) }) { keyBarHeight = $0 }
             }
         }
         .overlay(alignment: .bottomTrailing) {
             if !showsFullKeyBar {
+                // 單層圓鈕:鍵本身的實心底就是圓(44pt 膠囊),不再外包一層底。蓋在終端機上,高度計入遮擋,游標不被它擋住。
                 KeyboardToggle(screen: screen)
-                    .background(AppSurface.groupedRow, in: .circle)
                     .padding(12)
+                    .onGeometryChange(for: Double.self, of: { Double($0.size.height) }) { keyboardButtonHeight = $0 }
             }
         }
         .background(hostTheme?.terminal.map { SwiftUI.Color($0.background) } ?? SwiftUI.Color.black)
@@ -488,7 +490,6 @@ struct BarKeyButton: View {
             .contentShape(.rect)
         }
         .buttonStyle(TerminalKeyButtonStyle(isLocked: isLocked))
-        .padding(2)
         .disabled(!model.isInteractive)
         .accessibilityLabel(key.label)
         .accessibilityValue(key.modifier == nil ? "" : (isLocked ? "Locked" : "Off"))
@@ -512,7 +513,6 @@ struct PasteKey: View {
                 .contentShape(.rect)
         }
         .buttonStyle(TerminalKeyButtonStyle(isLocked: false))
-        .padding(2)
         .disabled(!model.isInteractive)
         .accessibilityLabel("Paste")
         .accessibilityIdentifier("terminal.key.paste")
@@ -532,7 +532,6 @@ struct KeyboardToggle: View {
                 .contentShape(.rect)
         }
         .buttonStyle(TerminalKeyButtonStyle(isLocked: false))
-        .padding(2)
         .accessibilityLabel(screen.isKeyboardVisible ? "Hide Keyboard" : "Show Keyboard")
         .accessibilityIdentifier("terminal.key.keyboard")
     }
@@ -556,12 +555,14 @@ struct TerminalKeyButtonStyle: ButtonStyle {
             configuration.label
                 .foregroundStyle(appearance.text == .primary ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondaryText))
                 .background(fillStyle(appearance.fill), in: .capsule)
+                // 相鄰的鍵不黏在一起。
+                .padding(2)
         }
 
         private func fillStyle(_ fill: TerminalKeyAppearance.Fill) -> AnyShapeStyle {
             switch fill {
             // 實心(不透明)填色:鍵面不受後方影響。
-            case .solid: AnyShapeStyle(AppSurface.terminalKey)
+            case .rest: AnyShapeStyle(AppSurface.terminalKey)
             case .pressed: AnyShapeStyle(AppSurface.terminalKeyPressed)
             case .locked: AnyShapeStyle(AppSurface.terminalKeyLocked)
             case .lockedPressed: AnyShapeStyle(AppSurface.terminalKeyLockedPressed)
@@ -610,7 +611,7 @@ struct TerminalScreen: UIViewRepresentable {
     /// 主機主題的配色;`nil` = 預設(黑底、淺灰字、SwiftTerm 的 ANSI 色)。
     var theme: TerminalTheme?
     /// 蓋在終端機底部的按鍵列高度(#921):算游標可見區域時扣掉,不影響終端機本身的高度與格數。
-    var obscuredBottom: CGFloat = 0
+    var obscuredBottom: Double = 0
     /// 系統「粗體文字」:終端機字型是固定大小的等寬系統字(使用者用 `Aa` 調整),不會自動變粗，要自己跟著換(#35)。
     @Environment(\.legibilityWeight) private var legibilityWeight
 
@@ -677,7 +678,7 @@ struct TerminalScreen: UIViewRepresentable {
             Self.apply(theme, to: view)
             context.coordinator.appliedTheme = theme
         }
-        if screen.obscuredBottom != Double(obscuredBottom) { screen.obscuredBottom = Double(obscuredBottom) }
+        if screen.obscuredBottom != obscuredBottom { screen.obscuredBottom = obscuredBottom }
         _ = context.environment.dynamicTypeSize  // 系統字級變了要重畫(沒有偏好時字級跟隨系統)
         let font = Self.font(model.fontSize, bold: legibilityWeight == .bold)
         if view.font.pointSize != font.pointSize || view.font.fontName != font.fontName {

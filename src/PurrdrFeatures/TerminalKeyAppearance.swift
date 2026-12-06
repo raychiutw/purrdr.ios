@@ -3,7 +3,7 @@ struct TerminalKeyAppearance: Equatable, Sendable {
     /// 文字色：終端機強制深色，`primary` 即白字。
     enum Text: Sendable { case primary, dimmed }
     /// 鍵的底色，由淺到深(全部不透明)。
-    enum Fill: Sendable { case solid, pressed, locked, lockedPressed }
+    enum Fill: Sendable { case rest, pressed, locked, lockedPressed }
 
     let text: Text
     let fill: Fill
@@ -15,7 +15,7 @@ struct TerminalKeyAppearance: Equatable, Sendable {
         case (true, true): fill = .lockedPressed
         case (true, false): fill = .locked
         case (false, true): fill = .pressed
-        case (false, false): fill = .solid
+        case (false, false): fill = .rest
         }
     }
 }
@@ -26,5 +26,15 @@ enum TerminalKeyBarPresentation: Equatable, Sendable {
 
     init(isKeyboardVisible: Bool) {
         self = isKeyboardVisible ? .fullBar : .keyboardButton
+    }
+
+    /// 蓋在終端機底部、會擋住游標的控制高度(#921):Pane 終端機(`overlays`)的按鍵列或右下鍵盤鈕;
+    /// 登入 Shell 的按鍵列在版面裡、不算。
+    func obscuredBottom(overlays: Bool, keyBarHeight: Double, keyboardButtonHeight: Double) -> Double {
+        guard overlays else { return 0 }
+        switch self {
+        case .fullBar: return keyBarHeight
+        case .keyboardButton: return keyboardButtonHeight
+        }
     }
 }

@@ -101,7 +101,20 @@ struct GlassLevelUsageTests {
         // 呈現規則只在一處用到,畫面不重複計算。
         #expect(view.count("TerminalKeyBarPresentation(") == 1)
         let bar = try #require(view.declaration("struct", "TerminalKeyBar"))
-        #expect(!bar.contains("@State*foldSplit"))
+        #expect(!bar.contains("@State"))
         #expect(bar.contains("@Binding"))
+    }
+
+    @Test("遮擋高度的接線(#921):畫面把按鍵列／鍵盤鈕高度交給終端機,終端機交給 visibleHeight;任一處改成 0 就紅")
+    func obscuredBottomWiring() throws {
+        let view = try SourceScan.file("PaneTerminalView.swift")
+        #expect(view.contains("obscuredBottom: keyBarPresentation.obscuredBottom(overlays: overlaysKeyBar, keyBarHeight: keyBarHeight, keyboardButtonHeight: keyboardButtonHeight)"))
+        #expect(view.contains("if screen.obscuredBottom != obscuredBottom { screen.obscuredBottom = obscuredBottom }"))
+        #expect(view.contains("TerminalKeyboardViewport.visibleHeight(containerHeight: bounds.height, obscuredBottom: obscuredBottom)"))
+        // 兩個遮擋來源都有量測,不寫死。
+        #expect(view.count("onGeometryChange(for: Double.self") == 2)
+        // 單層圓鈕:鍵盤鈕不再自己包一層底。
+        let toggle = try #require(view.declaration("struct", "KeyboardToggle"))
+        #expect(!toggle.contains(".background("))
     }
 }
