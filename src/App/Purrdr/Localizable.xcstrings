@@ -10160,7 +10160,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "點兩下全螢幕打開"
+            "value" : "以全螢幕打開送出的圖片。"
           }
         }
       }
@@ -12792,7 +12792,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "送出的圖片 %lld"
+            "value" : "送出的第 %lld 張圖片"
           }
         }
       }
