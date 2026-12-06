@@ -34,6 +34,22 @@ public protocol ProgramScrollReporting: AnyObject {
     func setProgramHandlesScroll(_ handles: Bool)
 }
 
+/// 畫面往 model 回報「本機 scrollback 位置」並登記「捲到最底」的接口(#902):主機認得重播的 Pane 終端機。
+@MainActor
+public protocol LocalScrollReporting: AnyObject {
+    func setLocalScrollOffset(rows: Int)
+    func attachLocalScroller(_ scroller: @escaping () -> Void)
+}
+
+/// 本機 scrollback 離最底幾列(#902):捲動視圖的內容高度、可視高度、目前位移與每列高度換算。
+public enum LocalScrollOffset {
+    public static func rowsAwayFromBottom(contentHeight: Double, viewportHeight: Double, offsetY: Double, cellHeight: Double) -> Int {
+        guard cellHeight > 0 else { return 0 }
+        let bottom = max(0, contentHeight - viewportHeight)
+        return max(0, Int(((bottom - offsetY) / cellHeight).rounded()))
+    }
+}
+
 /// Pane 終端機的捲動位置(#922,從 `TerminalChromeState` 拆出):沒有本機 scrollback,「離開最新」以送出的捲動列數累計。
 /// 導覽列顯示(`TerminalChromeState`)與「回到最新」按鈕共用它。
 public struct TerminalScrollPosition: Equatable, Sendable {
@@ -61,6 +77,12 @@ public struct TerminalScrollPosition: Equatable, Sendable {
     }
 
     public mutating func returnedToLatest() { offsetRows = 0 }
+
+    /// 本機 scrollback 的位置(#902):畫面直接回報離最底幾列,不是累計送出的列數。alternate screen 時沒有位移。
+    public mutating func setLocalOffset(rows: Int) {
+        guard !programHandlesScroll else { return }
+        offsetRows = max(0, rows)
+    }
 }
 
 /// 終端機畫面的導覽列顯示狀態(#920):往上捲離開最底就隱藏,點一下或捲回最底(或打字)恢復。
@@ -87,6 +109,13 @@ public struct TerminalChromeState: Equatable, Sendable {
         guard rows > 0 else { return }
         position.scrolled(direction, rows: rows)
         if direction == .up { revealedByTap = false }
+    }
+
+    /// 本機 scrollback 的位置(#902):往上離開最底才隱藏導覽列(點一下恢復的狀態保留到下次往上捲)。
+    public mutating func setLocalOffset(rows: Int) {
+        let before = position.offsetRows
+        position.setLocalOffset(rows: rows)
+        if position.offsetRows > before { revealedByTap = false }
     }
 
     public mutating func tapped() { revealedByTap = true }

@@ -645,8 +645,10 @@ struct TerminalScreen: UIViewRepresentable {
         view.inputAccessoryView = nil
         Self.apply(theme, to: view)
         context.coordinator.appliedTheme = theme
-        // Pane 終端機的本機 scrollback 是空的(herdr 每次都重畫整個 viewport):滑動改送 terminal.scroll。
-        // 登入 Shell 的 scrollback 在本機，由模擬器自己捲。
+        // Pane 終端機:主機認得重播時歷史在本機 scrollback(模擬器自己捲);不認得時 scrollback 是空的
+        // (herdr 每次都重畫整個 viewport),滑動改送 terminal.scroll。登入 Shell 的 scrollback 一直在本機。
+        // alternate screen 的程式(vim、less)自己處理捲動,滾輪送給程式(`usesRemoteScroll` 為真)。
+        if let lines = model.scrollbackLines { view.getTerminal().changeScrollback(lines) }
         view.isScrollEnabled = !model.usesRemoteScroll
         view.accessibilityIdentifier = "terminal.screen"
         // Pane 終端機:鍵盤升降不改格數(Pane 的尺寸不為鍵盤改變),只捲到游標;登入 Shell 照舊跟著容器。
@@ -685,6 +687,11 @@ struct TerminalScreen: UIViewRepresentable {
         // 畫面更新(含游標移動)後由 `rangeChanged` 通知，把輸入元件移到游標格子。
         view.notifyUpdateChanges = true
         let reporter = model as? any ProgramScrollReporting
+        (model as? any LocalScrollReporting)?.attachLocalScroller { [weak view] in
+            guard let view else { return }
+            let bottom = max(0, view.contentSize.height - view.bounds.height)
+            view.setContentOffset(CGPoint(x: view.contentOffset.x, y: bottom), animated: true)
+        }
         model.attach { [weak view] bytes in
             guard let view else { return }
             view.feed(byteArray: ArraySlice(bytes))
@@ -701,6 +708,9 @@ struct TerminalScreen: UIViewRepresentable {
             context.coordinator.appliedTheme = theme
         }
         if screen.obscuredBottom != obscuredBottom { screen.obscuredBottom = obscuredBottom }
+        // 本機捲動與遠端捲動隨連線與 alternate screen 切換(model 的 `usesRemoteScroll` 讀取會讓這裡跟著更新)。
+        let scrollsLocally = !model.usesRemoteScroll
+        if view.isScrollEnabled != scrollsLocally { view.isScrollEnabled = scrollsLocally }
         _ = context.environment.dynamicTypeSize  // 系統字級變了要重畫(沒有偏好時字級跟隨系統)
         let font = Self.font(model.fontSize, bold: legibilityWeight == .bold)
         if view.font.pointSize != font.pointSize || view.font.fontName != font.fontName {
@@ -758,7 +768,8 @@ struct TerminalScreen: UIViewRepresentable {
             let pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinch(_:)))
             pinch.delegate = self
             view.addGestureRecognizer(pinch)
-            guard model.usesRemoteScroll else { return }
+            // 登入 Shell 一直在本機捲,不裝遠端捲動的手勢;Pane 終端機裝上,是否生效看 `usesRemoteScroll`(gestureRecognizerShouldBegin)。
+            guard model is any LatestJumping else { return }
             let pan = UIPanGestureRecognizer(target: self, action: #selector(pan(_:)))
             pan.maximumNumberOfTouches = 1
             pan.delegate = self
@@ -781,6 +792,8 @@ struct TerminalScreen: UIViewRepresentable {
         func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
             if gesture === tapToStopRecognizer { return momentum != nil }
             guard let pan = gesture as? UIPanGestureRecognizer else { return true }
+            // 主機認得重播時由模擬器本機捲動;只有 alternate screen 或舊主機才由這裡送滾輪。
+            guard model.usesRemoteScroll else { return false }
             let velocity = pan.velocity(in: pan.view)
             return abs(velocity.y) >= abs(velocity.x)
         }
@@ -917,7 +930,15 @@ struct TerminalScreen: UIViewRepresentable {
 
         nonisolated func setTerminalTitle(source: TerminalView, title: String) {}
         nonisolated func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}
-        nonisolated func scrolled(source: TerminalView, position: Double) {}
+        nonisolated func scrolled(source: TerminalView, position: Double) {
+            MainActor.assumeIsolated {
+                guard let reporter = model as? any LocalScrollReporting, !model.usesRemoteScroll else { return }
+                let rows = LocalScrollOffset.rowsAwayFromBottom(
+                    contentHeight: source.contentSize.height, viewportHeight: source.bounds.height,
+                    offsetY: source.contentOffset.y, cellHeight: source.bounds.height / CGFloat(max(source.getTerminal().rows, 1)))
+                reporter.setLocalScrollOffset(rows: rows)
+            }
+        }
         nonisolated func bell(source: TerminalView) {}
         nonisolated func rangeChanged(source: TerminalView, startY: Int, endY: Int) {
             MainActor.assumeIsolated { (source.superview as? TerminalScreenContainer)?.terminalDisplayDidUpdate() }

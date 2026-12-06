@@ -8,7 +8,7 @@ import PurrdrCore
 /// herdr 不轉送終端機模式，模擬器自己編碼滑鼠或滾輪一定會錯)。
 @MainActor
 @Observable
-public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding, LatestJumping, ProgramScrollReporting {
+public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding, LatestJumping, ProgramScrollReporting, LocalScrollReporting {
     public typealias Status = TerminalStatus
 
     /// 格數上限：herdr 會接受 5000 欄並回很大的 full frame。
@@ -23,6 +23,11 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     package static let maxScrollRowsPerTick = 3
     package static let scrollTick: Duration = .milliseconds(33)
     package static let scrollExpiry: Duration = .milliseconds(200)
+
+    /// 本機 scrollback 的行數:與主機保存的歷史上限一致(purrdr.host#202)。
+    package static let scrollbackLines = 10_000
+    /// 重播內容前先重設模擬器(RIS):重連時畫面還留著上一段連線的內容與 scrollback,重播是完整的歷史,不能疊上去。
+    package static let replayReset = Data([0x1B, 0x63])
 
     public private(set) var status: Status = .waitingForSize
     /// 鎖定中的黏著修飾鍵。
@@ -41,12 +46,33 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     /// 離開最新(往上捲過):「回到最新」按鈕依它顯示(#922)。
     public var isAwayFromLatest: Bool { chrome.isAwayFromLatest }
 
+    /// 這條連線的重播已畫進本機 scrollback(#902):之後滑動由模擬器捲。重播失敗或主機不認得時是 `false`,維持逐列送 `terminal.scroll`。
+    private var isLocalScrollback = false
+    /// 畫面目前是 alternate screen:程式自己處理捲動,滾輪要送給程式(#922)。
+    private var programHandlesScroll = false
+    /// 畫面把本機捲到最底的動作(「回到最新」用)。
+    private var localScroller: (() -> Void)?
+
     /// 畫面回報目前是不是 alternate screen:程式自己處理捲動時沒有「最新」可回(#922)。
     public func setProgramHandlesScroll(_ handles: Bool) {
         // 每份輸出都會回報:沒變就不寫,避免畫面無謂重繪。
+        if programHandlesScroll != handles { programHandlesScroll = handles }
         var next = chrome
         next.setProgramHandlesScroll(handles)
         if next != chrome { chrome = next }
+    }
+
+    /// 畫面回報本機 scrollback 離最底幾列(#902):導覽列隱藏與「回到最新」依它。
+    public func setLocalScrollOffset(rows: Int) {
+        guard isLocalScrollback else { return }
+        var next = chrome
+        next.setLocalOffset(rows: rows)
+        if next != chrome { chrome = next }
+    }
+
+    /// 畫面登記「把本機捲到最底」的動作。
+    public func attachLocalScroller(_ scroller: @escaping () -> Void) {
+        localScroller = scroller
     }
 
     /// 回到最新送出的列數下限:位移是 app 自己算的,herdr 的滾輪一次可能不只捲 1 列(畫面會停在半途),
@@ -58,7 +84,12 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     public func jumpToLatest() {
         let rows = chrome.rowsAwayFromLatest
         clearPendingScrolls()
+        let wasLocal = isLocalScrollback && !programHandlesScroll
         noteInput()
+        if wasLocal {
+            localScroller?()
+            return
+        }
         guard isInteractive, rows > 0 else { return }
         outbox?.yield(.input(.scroll(.down, lines: max(rows, Self.jumpToLatestMinimumLines), column: 0, row: 0, source: .pageKey)))
     }
@@ -89,6 +120,8 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     private var resizeTask: Task<Void, Never>?
     private var renderer: ((Data) -> Void)?
     private var pending: [Data] = []
+    /// 重播還沒畫出前到的 frame:重播(完整歷史加畫面)要先畫,frame 接在後面,否則重設會把 frame 洗掉(#902)。
+    private var heldFrames: [Data]?
     /// 待送的捲動:每列一筆，記下排入時間以便過期丟棄。
     private var pendingScrolls: [PendingScroll] = []
     private var scrollPump: Task<Void, Never>?
@@ -150,8 +183,9 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     public var isInteractive: Bool { status == .connected && !isViewOnly }
     /// 這條連線是唯讀裝置的(HTTPS 以 observe 接上)。
     public private(set) var isViewOnly = false
-    /// 本機 scrollback 是空的(herdr 每次都重畫整個 viewport):滑動送 `terminal.scroll`。
-    public var usesRemoteScroll: Bool { true }
+    /// 主機認得重播(#902):歷史在本機 scrollback,單指滑動由模擬器原生捲動;alternate screen 的程式仍收滾輪。
+    public var usesRemoteScroll: Bool { !isLocalScrollback || programHandlesScroll }
+    public var scrollbackLines: Int? { Self.scrollbackLines }
     public var seesProgramModes: Bool { false }
     public var resizesWithKeyboard: Bool { false }
 
@@ -258,7 +292,18 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
                 self?.finish(.disconnected, generation: generation)
                 return
             }
-            if let self, self.generation == generation { self.isViewOnly = connection.isViewOnly }
+            if let self, self.generation == generation {
+                self.isViewOnly = connection.isViewOnly
+                // 主機認得重播:先擋住 frame,等重播畫出再放行(連線與重連都一樣)。
+                self.isLocalScrollback = false
+                self.heldFrames = connection.supportsReplay ? [] : nil
+            }
+            if connection.supportsReplay {
+                Task { [weak self] in
+                    let replay = try? await connection.replay()
+                    self?.applyReplay(replay, generation: generation)
+                }
+            }
             // 輸入依序寫出:同一條連線只有這一個寫入者。
             let writer = Task {
                 for await message in outgoing {
@@ -317,8 +362,20 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         }
     }
 
+    /// 重播回來:先重設再畫重播內容,接著補畫暫存的 frame;失敗(沒有重播)就只放行 frame,維持逐列捲動。
+    private func applyReplay(_ replay: TerminalReplay?, generation: Int) {
+        guard self.generation == generation, let held = heldFrames else { return }
+        heldFrames = nil
+        if let replay {
+            isLocalScrollback = true
+            deliver(Self.replayReset + replay.bytes)
+        }
+        held.forEach(deliver)
+    }
+
     private func finish(_ status: Status, generation: Int) {
         guard self.generation == generation else { return }
+        heldFrames = nil
         clearPendingScrolls()
         outbox?.finish()
         outbox = nil
@@ -326,6 +383,14 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     }
 
     private func render(_ bytes: Data) {
+        if heldFrames != nil {
+            heldFrames?.append(bytes)
+            return
+        }
+        deliver(bytes)
+    }
+
+    private func deliver(_ bytes: Data) {
         if let renderer {
             renderer(bytes)
             return
@@ -383,7 +448,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
 
     /// 單指滑過 `rows` 列:排進捲動佇列(合併、限速、過期丟棄)，每列仍送一則 `lines: 1`(vim、less 一則只算一格)。
     public func scroll(_ direction: TerminalInput.ScrollDirection, rows: Int, column: Int, row: Int) {
-        guard isInteractive, rows > 0 else { return }
+        guard isInteractive, rows > 0, usesRemoteScroll else { return }
         pendingScrolls.removeAll { $0.direction != direction }
         let enqueuedAt = now()
         let entry = PendingScroll(direction: direction, column: max(0, column), row: max(0, row), enqueuedAt: enqueuedAt)
@@ -432,7 +497,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
 
     /// 實體鍵盤 Page Up／Down:一則 `page_key` 捲動，herdr 依 Pane 狀態捲主機 scrollback `rows` 列或送 Page 鍵給程式。
     public func scrollPage(_ direction: TerminalInput.ScrollDirection, rows: Int) {
-        guard isInteractive, rows > 0 else { return }
+        guard isInteractive, rows > 0, usesRemoteScroll else { return }
         chrome.scrolled(direction, rows: rows)  // 實體鍵盤翻頁也算離開最新(#922)
         outbox?.yield(.input(.scroll(direction, lines: rows, column: 0, row: 0, source: .pageKey)))
     }
