@@ -325,13 +325,9 @@ struct FontSizeMenu: View {
             Button("Default Size", systemImage: "arrow.counterclockwise") { model.resetFontSize() }
         } label: {
             // 文字「Aa」(#991):交給系統工具列決定字型與按鈕尺寸(不設 frame、不設 font),
-            // 與同一組的電腦圖示、聊天鈕同一種系統按鈕外觀。用 Label:工具列只顯示圖示位置的「Aa」,
-            // VoiceOver 與溢出選單(compact 寬度時系統把整組收進 More)念與顯示的是標題 Text Size。
-            Label {
-                Text("Text Size")
-            } icon: {
-                Text(verbatim: "Aa")
-            }
+            // 與同一組的電腦圖示、聊天鈕同一種系統按鈕外觀。VoiceOver 念 Text Size。
+            Text(verbatim: "Aa")
+                .accessibilityLabel("Text Size")
         }
         .accessibilityIdentifier("terminal.fontSize")
     }

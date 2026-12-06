@@ -116,12 +116,13 @@ final class PaneTerminalUITests: XCTestCase {
             XCTAssertGreaterThanOrEqual(keyboardButton.frame.height.rounded(), 44)
             XCTAssertGreaterThan(keyboardButton.frame.minX, paste.frame.minX, "鍵盤鈕要在列尾最右邊")
             // 頂列字級按鈕(#991):iPhone 上從聊天進來的 Pane,系統把整組頂列按鈕收進 More(改版前就這樣,
-            // 實證見 PR);收進去後顯示標題 Text Size(不是「Aa」)。寬版面沒溢出時直接是按鈕,標籤同樣是 Text Size。
+            // 實證見 PR);收進去後項目標題是「Aa」(文字 label 的內容)。寬版面沒溢出時直接是按鈕,標籤是 Text Size。
+            // 工具列上顯示「Aa」由登入 Shell 的 UI 測試以文字辨識守住(那裡沒有溢出)。
             let overflow = app.buttons["OverflowBarButtonItem"].firstMatch
             if overflow.exists {
                 overflow.tap()
-                XCTAssertTrue(app.buttons["Text Size"].firstMatch.waitUntilExists(timeout: 5), "More 選單裡沒有 Text Size")
-                app.buttons["Text Size"].firstMatch.tap()
+                XCTAssertTrue(app.buttons["Aa"].firstMatch.waitUntilExists(timeout: 5), "More 選單裡沒有 Aa")
+                app.buttons["Aa"].firstMatch.tap()
                 XCTAssertTrue(app.buttons["Larger Text"].firstMatch.waitUntilExists(timeout: 5), "字級選單沒有放大")
                 app.buttons["Larger Text"].firstMatch.tap()
             } else {

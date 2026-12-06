@@ -164,9 +164,9 @@ struct GlassLevelUsageTests {
         let view = try SourceScan.file("PaneTerminalView.swift")
         let menu = try #require(view.declaration("struct", "FontSizeMenu"))
         #expect(menu.contains("Text(verbatim: \"Aa\")"))
-        // 溢出選單(compact 寬度時系統把整組收進 More)顯示的是 Label 的標題:要是 Text Size,不是「Aa」。
-        #expect(menu.contains("Label {"))
-        #expect(menu.contains("Text(\"Text Size\")"))
+        // 不用 Label:Label 在工具列會顯示標題 Text Size 而不是「Aa」(UI 測試以文字辨識發現,.labelStyle(.iconOnly) 也無效)。
+        #expect(menu.contains(".accessibilityLabel(\"Text Size\")"))
+        #expect(!menu.contains("Label {"))
         #expect(menu.contains(".accessibilityIdentifier(\"terminal.fontSize\")"))
         #expect(!menu.contains(".frame("))
         #expect(!menu.contains(".font("))
