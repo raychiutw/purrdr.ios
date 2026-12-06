@@ -662,6 +662,22 @@ struct AgentRequestsModelTests {
         #expect(!model.showsDenyReasonUpdateHint)
     }
 
+    @Test("拒絕並說明:更新提示的連結只在提示出現時才有,沒有主機頁就沒有")
+    func updateLinkFollowsHint() async throws {
+        let url = try #require(URL(string: "purrdr://settings/host/00000000-0000-4000-8000-000000000001"))
+        func link(features: [String], readOnly: Bool = false, url: URL? = url) async -> URL? {
+            let host = FakeHost(features: features, readOnly: readOnly)
+            let model = AgentRequestsModel(host: host, hostSettingsURL: url)
+            let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
+            defer { observing.cancel() }
+            return model.denyReasonUpdateLink
+        }
+        #expect(await link(features: ["agent_requests"]) == url)
+        #expect(await link(features: ["agent_requests", "deny_reason"]) == nil)
+        #expect(await link(features: ["agent_requests"], readOnly: true) == nil)
+        #expect(await link(features: ["agent_requests"], url: nil) == nil)
+    }
+
     @Test("拒絕並說明:理由只有空白就是一般拒絕")
     func blankReasonIsPlainDeny() async {
         let result = await Self.answerDeny("  \n ")

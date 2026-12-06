@@ -1,7 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
-import PurrdrFeatures
+@testable import PurrdrFeatures
 import PurrdrTestSupport
 import Synchronization
 import Testing
@@ -17,6 +17,7 @@ struct ConversationDenyReasonSendTests {
         let features: [String]
         let readOnly: Bool
         let delivered: Bool?
+        let answerError = Mutex<(any Error)?>(nil)
         let answers = Mutex<[PermissionChoice]>([])
         private let continuation = Mutex<AsyncThrowingStream<AgentRequestUpdate, any Error>.Continuation?>(nil)
         let subscribed = Mutex(false)
@@ -37,6 +38,7 @@ struct ConversationDenyReasonSendTests {
         }
         func answerPermission(agentRequestID: String, choice: PermissionChoice) async throws -> PermissionAnswerReceipt {
             answers.withLock { $0.append(choice) }
+            if let error = answerError.withLock({ $0 }) { throw error }
             return PermissionAnswerReceipt(reasonDelivered: delivered)
         }
         func answerQuestion(
@@ -46,6 +48,7 @@ struct ConversationDenyReasonSendTests {
             throw HostServiceError.unexpectedResponse
         }
         func push(_ update: AgentRequestUpdate) { continuation.withLock { $0 }?.yield(update) }
+        func end(throwing error: (any Error)? = HostServiceError.connectionLost) { continuation.withLock { $0 }?.finish(throwing: error) }
     }
 
     static let denyFeatures = ["agent_requests", "deny_reason"]
@@ -147,6 +150,85 @@ struct ConversationDenyReasonSendTests {
         #expect(f.setup.model.sendsAsDenyReason)
     }
 
+    // MARK: - 送不出去時依原因說明
+
+    private static func sendFailing(with error: any Error) async throws -> (model: ConversationModel, host: Host, requests: AgentRequestsModel) {
+        let f = try await fixture()
+        f.host.answerError.withLock { $0 = error }
+        f.setup.model.draft = "改用 rg"
+        await f.setup.model.send()
+        f.observing.cancel()
+        return (f.setup.model, f.host, f.requests)
+    }
+
+    @Test("送出時主機說這支裝置唯讀:說明唯讀(重試沒用),文字留著,卡片還在等")
+    func readOnlyFailureExplainsReadOnly() async throws {
+        let r = try await Self.sendFailing(with: HostServiceError.readOnlyDevice)
+        #expect(r.model.notice == .readOnlyDevice)
+        #expect(r.model.draft == "改用 rg")
+        #expect(r.requests.board.cards.first?.isAwaiting == true)
+        #expect(!r.model.sendsAsDenyReason, "唯讀後不該再走拒絕理由")
+    }
+
+    @Test("送出時連線中斷:說明連不上主機,不是「再試一次」")
+    func connectionFailureExplainsOffline() async throws {
+        let r = try await Self.sendFailing(with: HostServiceError.connectionLost)
+        #expect(r.model.notice == .offline)
+        #expect(r.model.draft == "改用 rg")
+    }
+
+    @Test("其他送出失敗:提示再試一次,文字留著")
+    func otherFailureAsksToRetry() async throws {
+        let r = try await Self.sendFailing(with: HostServiceError.unexpectedResponse)
+        #expect(r.model.notice == .denyReasonNotSent)
+        #expect(r.model.draft == "改用 rg")
+    }
+
+    @Test("送出時核准已結束(別處先答、逾時):說明已結束,文字留著、可改成一般訊息送")
+    func endedExplainsAndKeepsDraft() async throws {
+        let r = try await Self.sendFailing(with: AgentRequestError.gone)
+        #expect(r.model.notice == .denyReasonEnded)
+        #expect(r.model.draft == "改用 rg")
+        #expect(!r.model.sendsAsDenyReason, "卡片已結束,輸入列回到一般送出")
+    }
+
+    @Test("只能到終端機回答:說明到終端機,文字留著")
+    func terminalOnlyExplains() async throws {
+        let r = try await Self.sendFailing(with: AgentRequestError.terminalOnly)
+        #expect(r.model.notice == .denyReasonTerminalOnly)
+        #expect(r.model.draft == "改用 rg")
+    }
+
+    // MARK: - 指令不當理由
+
+    @Test("以 / 或 ! 開頭的文字是指令:不分流、輸入列說明消失;改成一般文字又回來")
+    func commandsAreNotReasons() async throws {
+        let f = try await Self.fixture()
+        defer { f.observing.cancel() }
+        for command in ["/model", "  /effort", "!ls", "!git status"] {
+            f.setup.model.draft = command
+            #expect(!f.setup.model.sendsAsDenyReason, "\(command) 不該當拒絕理由")
+        }
+        f.setup.model.draft = "不要用 /tmp,改用專案資料夾"
+        #expect(f.setup.model.sendsAsDenyReason)
+        f.setup.model.draft = ""
+        #expect(f.setup.model.sendsAsDenyReason)
+    }
+
+    @Test("核准等待時送出 !ls:照 shell 指令原路徑送出,不當拒絕理由")
+    func shellCommandKeepsOriginalPath() async throws {
+        let f = try await Self.fixture()
+        defer { f.observing.cancel() }
+        await Self.expectPlainSend(f.setup)
+        f.setup.model.draft = "!ls"
+
+        await f.setup.model.send()
+
+        #expect(f.host.answers.withLock { $0 }.isEmpty)
+        #expect(f.requests.board.cards.first?.isAwaiting == true)
+        #expect(f.setup.model.draft.isEmpty)
+    }
+
     // MARK: - 維持現狀的分支
 
     @Test("沒有等待中的核准:輸入列行為完全不變(照一般 prompt 送出)")
@@ -184,14 +266,59 @@ struct ConversationDenyReasonSendTests {
         #expect(!f.setup.model.sendsAsDenyReason)
     }
 
-    @Test("核准請求的連線離線:不走拒絕理由")
-    func offlineDoesNotRoute() async throws {
-        let host = Host()
-        let setup = try await ConversationSendTests.opened()
-        let requests = AgentRequestsModel(host: host)
-        setup.model.agentRequests = requests
-        // 還沒訂閱成功(features 未知、視為不能答):沒有拒絕理由路徑。
-        #expect(!setup.model.sendsAsDenyReason)
+    @Test("核准請求的連線離線(訂閱中斷):不走拒絕理由")
+    func requestsOfflineDoesNotRoute() async throws {
+        let f = try await Self.fixture()
+        #expect(f.setup.model.sendsAsDenyReason)
+        f.host.end()
+        await f.observing.value
+        #expect(!f.requests.isOnline)
+        #expect(!f.setup.model.sendsAsDenyReason)
+    }
+
+    @Test("聊天自己判定離線(讀不到快照):不走拒絕理由,離線佇列照舊接手")
+    func chatOfflineDoesNotRoute() async throws {
+        let queue = OfflineQueue(host: "demo", store: InMemoryOfflineQueueStore(), now: { Date() }) { _, _ in .delivered }
+        let f = try await Self.fixture { client, transcripts, drafts in
+            ConversationModel(
+                client: client, transcripts: transcripts, paneID: ConversationModelTests.paneID,
+                knownSessionID: ConversationModelTests.sessionID, cache: InMemoryConversationCache(),
+                clock: TestClock().clock, drafts: drafts, sendStages: SendStages(offlineQueue: OfflineQueueStep(queue: queue)),
+                sleep: RecordingSleeper().sleep)
+        }
+        defer { f.observing.cancel() }
+        #expect(f.setup.model.sendsAsDenyReason)
+        await OfflineQueueTests.goOffline(f.setup)
+        #expect(f.setup.model.isOffline)
+        #expect(!f.setup.model.sendsAsDenyReason)
+        f.setup.model.draft = "連上再送"
+
+        await f.setup.model.send()
+
+        #expect(f.host.answers.withLock { $0 }.isEmpty)
+        #expect(queue.entries.map(\.text) == ["連上再送"])
+    }
+
+    @Test("有附件時不走拒絕理由(理由只有文字),送出照一般訊息")
+    func attachmentsDoNotRoute() async throws {
+        let dependencies = ComposerAttachments.Dependencies(
+            uploader: FakeHostUploader(),
+            store: FileAttachmentStore(directory: FileManager.default.temporaryDirectory.appending(path: "purrdr-deny-\(UUID().uuidString)")),
+            makeName: { UploadFileName("img-1.jpg")! }, makeFileName: { _ in HostUploadName("a-b-c.txt")! }, videoCompressor: nil,
+            isOnCellular: { false })
+        let f = try await Self.fixture { client, transcripts, drafts in
+            // 草稿裡留著一個附件:model 建立時還原到輸入列。
+            drafts.saveAttachments(
+                [ComposerAttachment(kind: .file, fileName: HostUploadName("notes.txt")!, displayName: "notes.txt", byteCount: 5)],
+                chatKey: ConversationModelTests.paneID)
+            return ConversationModel(
+                client: client, transcripts: transcripts, paneID: ConversationModelTests.paneID,
+                knownSessionID: ConversationModelTests.sessionID, cache: InMemoryConversationCache(),
+                clock: TestClock().clock, drafts: drafts, images: dependencies, sleep: RecordingSleeper().sleep)
+        }
+        defer { f.observing.cancel() }
+        #expect(!f.setup.model.attachments.isEmpty)
+        #expect(!f.setup.model.sendsAsDenyReason)
     }
 
     @Test("別的 Pane 的核准卡不影響這個聊天")

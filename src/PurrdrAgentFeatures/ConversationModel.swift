@@ -583,14 +583,21 @@ public final class ConversationModel {
     @ObservationIgnored public var agentRequests: AgentRequestsModel?
     /// 這個聊天(Pane)等待中或剛結束的核准卡。
     public var approvalCard: AgentRequestCard? { agentRequests?.card(forPane: paneID) }
-    /// 使用者在這張核准卡上取消了「輸入列文字當拒絕理由」,改回一般送出(#976);只管這一張,下一張核准卡再回到拒絕理由。
+    /// 使用者在哪一張核准卡上取消了「輸入列文字當拒絕理由」(#976);只管那一張。請求識別碼不會重複,
+    /// 所以那張卡結束後留著的舊值不會誤傷下一張,不必另外清掉。
     public private(set) var plainSendApprovalID: String?
 
-    /// 輸入列送出的文字現在會當這個聊天核准卡的拒絕理由(#976)。離線(聊天連不上主機)、有附件、已取消時是 `nil`。
+    /// 這個聊天等著的核准卡,而且輸入列的文字有機會當它的拒絕理由(不看使用者取消與草稿內容):
+    /// 聊天連得上、沒有附件,加上 `AgentRequestsModel.denyReasonCard` 的條件(能答、有 `deny_reason`)。
+    private var awaitingDenyReasonCard: AgentRequestCard? {
+        guard !isOffline, attachments.isEmpty else { return nil }
+        return agentRequests?.denyReasonCard(forPane: paneID)
+    }
+
+    /// 輸入列現在的文字會當這個聊天核准卡的拒絕理由(#976)。使用者取消、或文字以 `!`(shell 指令)、`/`(slash 指令)
+    /// 開頭時是 `nil`:指令照原本的路徑處理,不會被當成理由(要寫以這兩個字開頭的理由,用核准卡的「Deny with Note…」)。
     public var denyReasonCard: AgentRequestCard? {
-        guard !isOffline, attachments.isEmpty, let card = agentRequests?.denyReasonCard(forPane: paneID),
-            card.id != plainSendApprovalID
-        else { return nil }
+        guard let card = awaitingDenyReasonCard, card.id != plainSendApprovalID, !Self.isCommandLike(draft) else { return nil }
         return card
     }
 
@@ -598,7 +605,12 @@ public final class ConversationModel {
 
     /// 取消「當作拒絕理由」:這張核准卡上輸入列改回一般送出(文字會送給 Agent)。
     public func cancelDenyReason() {
-        plainSendApprovalID = denyReasonCard?.id ?? plainSendApprovalID
+        plainSendApprovalID = awaitingDenyReasonCard?.id
+    }
+
+    private static func isCommandLike(_ text: String) -> Bool {
+        guard let first = text.drop(while: \.isWhitespace).first else { return false }
+        return first == "!" || first == "/"
     }
 
     /// 核准卡還在等時,畫面讀出的核准提示隱藏(同一件事不出兩張卡)。
@@ -1649,11 +1661,27 @@ public final class ConversationModel {
             notice = .denyReasonHasSecret
         case .terminalOnly:
             notice = .denyReasonTerminalOnly
-        case .failed, .blocked:
-            notice = .denyReasonNotSent
+        case .blocked(let availability):
+            notice = Self.denyReasonNotice(for: availability)
+        case .failed:
+            // 送出失敗時 model 會記下原因:改成唯讀或離線就照那個說明(重試沒用),其餘才是「再試一次」。
+            if requests.isReadOnly {
+                notice = .readOnlyDevice
+            } else if !requests.isOnline {
+                notice = .offline
+            } else {
+                notice = .denyReasonNotSent
+            }
         case .ended:
-            // 核准剛好結束:不再是拒絕理由,文字留著,使用者可以照一般訊息送出。
-            break
+            notice = .denyReasonEnded
+        }
+    }
+
+    private static func denyReasonNotice(for availability: AgentRequestAvailability) -> SendNotice {
+        switch availability {
+        case .readOnly: .readOnlyDevice
+        case .offline: .offline
+        case .canAnswer, .unsupported: .denyReasonNotSent
         }
     }
 
@@ -2669,8 +2697,10 @@ public enum SendNotice: Sendable, Equatable {
     case readOnlyDevice
     /// 核准等待中的輸入列文字像是含有密碼或金鑰:當拒絕理由的路徑擋下、什麼都沒送出(#976)。
     case denyReasonHasSecret
-    /// 拒絕理由沒有送出(連線問題、請求已結束等);文字留在輸入框(#976)。
+    /// 拒絕理由沒有送出(連線問題等,重試有機會成功);文字留在輸入框(#976)。
     case denyReasonNotSent
+    /// 送出時核准已經結束(別處先答了、逾時):理由沒有送出,文字留在輸入框,可改成一般訊息送(#976)。
+    case denyReasonEnded
     /// 這個核准只能到終端機回答,拒絕理由沒有送出(#976)。
     case denyReasonTerminalOnly
 }

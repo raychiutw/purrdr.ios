@@ -5011,13 +5011,13 @@
         }
       }
     },
-    "Couldn’t send your note. Try again." : {
+    "Couldn’t send your note. Check your connection, then try again." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "沒辦法送出你的說明，請再試一次。"
+            "value" : "沒辦法送出你的說明。請確認連線後再試一次。"
           }
         }
       }
@@ -15248,6 +15248,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Agent 已不再等這個回答。"
+          }
+        }
+      }
+    },
+    "The agent isn’t waiting for this approval anymore. Your note is still here; send it as a normal message if you like." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 已經不在等這個核准了。你的說明還在輸入框，想送的話可以改成一般訊息送出。"
           }
         }
       }

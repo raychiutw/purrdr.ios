@@ -38,9 +38,13 @@ public final class AgentRequestsModel {
     /// 有接草稿存放(正式組合要有:app 重開後提問草稿還在)。
     package var hasDraftStore: Bool { draftStore != nil }
 
-    public init(host: any AgentRequestHosting, draftStore: (any QuestionDraftStoring)? = nil) {
+    /// 這台主機的詳細頁連結(`purrdr://settings/host/<id>`):舊主機的提示接到那裡(主機服務區塊與更新說明);Demo 沒有。
+    @ObservationIgnored package let hostSettingsURL: URL?
+
+    public init(host: any AgentRequestHosting, draftStore: (any QuestionDraftStoring)? = nil, hostSettingsURL: URL? = nil) {
         self.host = host
         self.draftStore = draftStore
+        self.hostSettingsURL = hostSettingsURL
     }
 
     /// 主機服務能收發提問(`agent_questions`);沒有就只能到終端機回答。
@@ -166,6 +170,9 @@ public final class AgentRequestsModel {
         else { return nil }
         return card
     }
+
+    /// 提示更新主機服務時附的連結:只在提示出現時才有(`showsDenyReasonUpdateHint`),沒有主機頁就是 `nil`。
+    package var denyReasonUpdateLink: URL? { showsDenyReasonUpdateHint ? hostSettingsURL : nil }
 
     public func answer(_ choice: PermissionChoice, forPane paneID: String) async -> AnswerOutcome {
         guard let card = board.card(forPane: paneID), card.isAwaiting else { return .ended }
