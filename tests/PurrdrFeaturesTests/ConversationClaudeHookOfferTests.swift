@@ -5,13 +5,15 @@ import PurrdrTestSupport
 import Synchronization
 import Testing
 
-/// 提問或核准只能到終端機回答、Claude Code hook 又還沒開啟時(#989):聊天卡片要有「開啟 hook」入口,
+/// 提問或核准只能到終端機回答、Claude Code hook 又還沒開啟時(#989):聊天卡片要有「開啟」入口,
+/// 讀不到狀態時要說明並給「再試一次」(同 #949 的整合入口),
 /// 同意、唯讀與被鎖的規則沿用主機設定頁同一個 `ClaudeHooksSettingsModel`。
 @MainActor
 @Suite("聊天:Claude Code hook 的開啟入口", .timeLimit(.minutes(1)))
 struct ConversationClaudeHookOfferTests {
     private final class Box: Sendable {
         let value: Mutex<ClaudeHooksState>
+        let fails = Mutex(false)
         init(_ state: ClaudeHooksState) { value = Mutex(state) }
     }
 
@@ -21,7 +23,10 @@ struct ConversationClaudeHookOfferTests {
         var readOnly = false
 
         func isReadOnlyDevice() async throws -> Bool { readOnly }
-        func claudeHooksState() async throws -> ClaudeHooksState { state.value.withLock { $0 } }
+        func claudeHooksState() async throws -> ClaudeHooksState {
+            if state.fails.withLock({ $0 }) { throw HostServiceError.unexpectedResponse }
+            return state.value.withLock { $0 }
+        }
         func installClaudeHooks() async throws -> ClaudeHooksState {
             state.value.withLock {
                 $0 = ClaudeHooksState(isActive: true, claudeFound: true)
@@ -32,71 +37,137 @@ struct ConversationClaudeHookOfferTests {
     }
 
     private static func setup(
-        hooks: ClaudeHooksState, readOnly: Bool = false
-    ) throws -> (setup: ConversationAnswerTests.Setup, hooks: ClaudeHooksSettingsModel) {
-        let connection = HooksConnection(state: Box(hooks), readOnly: readOnly)
-        let model = ClaudeHooksSettingsModel(connection: connection)
-        let setup = try ConversationAnswerTests.setup(links: .init(claudeHooks: model))
-        return (setup, model)
+        hooks: ClaudeHooksState, readOnly: Bool = false, failing: Bool = false, integration: AgentIntegrationModel? = nil
+    ) throws -> (setup: ConversationAnswerTests.Setup, hooks: ClaudeHooksSettingsModel, box: Box) {
+        let box = Box(hooks)
+        box.fails.withLock { $0 = failing }
+        let model = ClaudeHooksSettingsModel(connection: HooksConnection(state: box, readOnly: readOnly))
+        let setup = try ConversationAnswerTests.setup(links: .init(agentIntegration: integration, claudeHooks: model))
+        return (setup, model, box)
     }
 
     private static let notInstalled = ClaudeHooksState(isActive: false, claudeFound: true)
 
-    @Test("hook 沒裝:提問畫面出現開啟入口,同意後才送出,開啟後入口消失")
-    func offersInstallThenHides() async throws {
-        let (setup, hooks) = try Self.setup(hooks: Self.notInstalled)
+    private static func prepared(_ setup: ConversationAnswerTests.Setup) async {
         await ConversationAnswerTests.expectPoll(setup, screen: "claude-ask-question")
         await setup.model.poll()
-        #expect(!setup.model.offersClaudeHook)
+        await setup.model.prepareClaudeHook()
+    }
+
+    @Test("hook 沒裝:提問畫面出現開啟入口,同意後才送出,開啟後入口消失")
+    func offersInstallThenHides() async throws {
+        let (setup, hooks, _) = try Self.setup(hooks: Self.notInstalled)
+        await ConversationAnswerTests.expectPoll(setup, screen: "claude-ask-question")
+        await setup.model.poll()
+        #expect(setup.model.claudeHookOffer == nil)
 
         await setup.model.prepareClaudeHook()
-        #expect(setup.model.offersClaudeHook)
+        #expect(setup.model.claudeHookOffer == .install)
 
         hooks.requestInstall()
         #expect(hooks.isConfirmingInstall)
         await hooks.confirmInstall()
 
         #expect(hooks.content == .loaded(ClaudeHooksState(isActive: true, claudeFound: true)))
-        #expect(!setup.model.offersClaudeHook)
+        #expect(setup.model.claudeHookOffer == nil)
     }
 
-    @Test("hook 已開啟:沒有開啟入口")
+    @Test("hook 已開啟:沒有入口")
     func activeShowsNothing() async throws {
-        let (setup, _) = try Self.setup(hooks: ClaudeHooksState(isActive: true, claudeFound: true))
-        await ConversationAnswerTests.expectPoll(setup, screen: "claude-ask-question")
-        await setup.model.poll()
-        await setup.model.prepareClaudeHook()
+        let (setup, _, _) = try Self.setup(hooks: ClaudeHooksState(isActive: true, claudeFound: true))
+        await Self.prepared(setup)
 
-        #expect(!setup.model.offersClaudeHook)
+        #expect(setup.model.claudeHookOffer == nil)
     }
 
-    @Test("唯讀裝置:沒有開啟入口")
+    @Test("唯讀裝置:沒有入口")
     func readOnlyShowsNothing() async throws {
-        let (setup, _) = try Self.setup(hooks: Self.notInstalled, readOnly: true)
-        await ConversationAnswerTests.expectPoll(setup, screen: "claude-ask-question")
-        await setup.model.poll()
-        await setup.model.prepareClaudeHook()
+        let (setup, _, _) = try Self.setup(hooks: Self.notInstalled, readOnly: true)
+        await Self.prepared(setup)
 
-        #expect(!setup.model.offersClaudeHook)
+        #expect(setup.model.claudeHookOffer == nil)
     }
 
-    @Test("設定被鎖:沒有開啟入口")
+    @Test("設定被鎖:沒有入口")
     func lockedShowsNothing() async throws {
-        let (setup, _) = try Self.setup(hooks: ClaudeHooksState(isActive: false, claudeFound: true, lockedReason: "disableAllHooks is set"))
-        await ConversationAnswerTests.expectPoll(setup, screen: "claude-ask-question")
-        await setup.model.poll()
-        await setup.model.prepareClaudeHook()
+        let (setup, _, _) = try Self.setup(hooks: ClaudeHooksState(isActive: false, claudeFound: true, lockedReason: "disableAllHooks is set"))
+        await Self.prepared(setup)
 
-        #expect(!setup.model.offersClaudeHook)
+        #expect(setup.model.claudeHookOffer == nil)
     }
 
-    @Test("沒有接 hook 設定(例如沒有主機服務連線):沒有入口")
-    func noModelNoOffer() async throws {
-        let setup = try ConversationAnswerTests.setup(links: .init())
-        await ConversationAnswerTests.expectPoll(setup, screen: "claude-ask-question")
-        await setup.model.poll()
-        await setup.model.prepareClaudeHook()
+    @Test("讀不到狀態:卡片顯示讀不到,再試一次成功後變成開啟入口")
+    func unreadableThenRetry() async throws {
+        let (setup, hooks, box) = try Self.setup(hooks: Self.notInstalled, failing: true)
+        await Self.prepared(setup)
 
-        #expect(!setup.model.offersClaudeHook)
+        #expect(setup.model.claudeHookOffer == .unreadable)
+
+        box.fails.withLock { $0 = false }
+        await setup.model.retryClaudeHook()
+
+        #expect(hooks.content == .loaded(Self.notInstalled))
+        #expect(setup.model.claudeHookOffer == .install)
+    }
+
+    @Test("讀不到狀態、重試仍失敗:維持讀不到,不會變成什麼都沒有")
+    func unreadableStaysUntilRecovered() async throws {
+        let (setup, _, _) = try Self.setup(hooks: Self.notInstalled, failing: true)
+        await Self.prepared(setup)
+
+        await setup.model.retryClaudeHook()
+
+        #expect(setup.model.claudeHookOffer == .unreadable)
+    }
+
+    @Test("Agent 整合還沒好:整合入口優先,hook 入口先不出現;裝好但要重開時仍不出現")
+    func integrationOfferTakesPriority() async throws {
+        let provider = ScriptedIntegration(status: [AgentIntegrationEntry(agent: .claude, state: .notInstalled)])
+        let integration = AgentIntegrationModel(
+            provider: provider, consent: InMemoryAgentIntegrationConsent(consented: []), hostKey: "host", isReadOnly: { false })
+        let (setup, _, _) = try Self.setup(hooks: Self.notInstalled, integration: integration)
+        await Self.prepared(setup)
+        await setup.model.prepareQuestionIntegration()
+
+        #expect(setup.model.questionIntegrationStatus == .needsInstall)
+        #expect(setup.model.claudeHookOffer == nil)
+
+        await setup.model.installIntegration()
+        await integration.confirmConsent()
+
+        #expect(setup.model.questionIntegrationStatus == .installed(restartRequired: true))
+        #expect(setup.model.claudeHookOffer == nil)
+    }
+
+    @Test("Agent 整合已是最新:hook 入口照常出現")
+    func integrationCurrentShowsHookOffer() async throws {
+        let provider = ScriptedIntegration(status: [AgentIntegrationEntry(agent: .claude, state: .current)])
+        let integration = AgentIntegrationModel(
+            provider: provider, consent: InMemoryAgentIntegrationConsent(consented: []), hostKey: "host", isReadOnly: { false })
+        let (setup, _, _) = try Self.setup(hooks: Self.notInstalled, integration: integration)
+        await Self.prepared(setup)
+        await setup.model.prepareQuestionIntegration()
+
+        #expect(setup.model.questionIntegrationStatus == nil)
+        #expect(setup.model.claudeHookOffer == .install)
+    }
+}
+
+/// 畫面接線守門:入口只依 `claudeHookOffer` 顯示,兩種卡片都有掛上,識別碼存在(沒有 app 宿主的 View 層替代)。
+@Suite("聊天:Claude Code hook 入口的畫面接線")
+struct ClaudeHookOfferWiringTests {
+    private static func file(_ name: String) throws -> SourceFile {
+        try #require(SourceScan.files(.features).first { $0.name.hasSuffix(name) }, "找不到 \(name)")
+    }
+
+    @Test("提問卡與核准卡都掛上入口;入口只在 install 或 unreadable 時畫東西")
+    func offerIsWiredIntoBothCards() throws {
+        #expect(try Self.file("NeedsYouCard.swift").contains("ClaudeHookOffer(conversation:"))
+        #expect(try Self.file("AgentRequestCardViews.swift").contains("ClaudeHookOffer(conversation:"))
+        let section = try Self.file("ClaudeHooksSection.swift")
+        #expect(section.contains("conversation.claudeHookOffer"))
+        for identifier in ["prompt.claudeHook.hint", "prompt.claudeHook.turnOn", "prompt.claudeHook.retry", "prompt.claudeHook.unreadable"] {
+            #expect(section.contains("\"\(identifier)\""), "缺少識別碼 \(identifier)")
+        }
     }
 }

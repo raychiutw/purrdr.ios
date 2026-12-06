@@ -4263,6 +4263,17 @@
         }
       }
     },
+    "Couldn’t check whether phone replies are on for Claude." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法確認 Claude 的手機回答有沒有開啟。"
+          }
+        }
+      }
+    },
     "Couldn’t confirm delivery. The message may be stuck in the terminal." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11068,13 +11079,13 @@
         }
       }
     },
-    "Purrdr adds one item to Claude Code on this host, so you can answer its questions and approve its requests from your phone. Nothing else is changed." : {
+    "Purrdr adds one small item to Claude Code on this computer. Then you can answer Claude’s questions and approve its requests from your phone. Nothing else changes." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Purrdr 會在這台主機的 Claude Code 加入一個項目，讓你用手機回答它的提問、核准它的要求。其他設定都不會動。"
+            "value" : "Purrdr 會在這台電腦的 Claude Code 加入一個小項目，之後你就能用手機回答 Claude 的提問、核准它的要求。其他設定都不會動。"
           }
         }
       }
@@ -17321,6 +17332,17 @@
         }
       }
     },
+    "To answer Claude’s questions and approvals from your phone, turn on phone replies." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "想用手機回答 Claude 的提問與核准，請開啟手機回答。"
+          }
+        }
+      }
+    },
     "To answer questions here, allow Purrdr to set up %@ on the host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17706,17 +17728,6 @@
         }
       }
     },
-    "Turn On Hook" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟 hook"
-          }
-        }
-      }
-    },
     "Turn On Notifications" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17739,6 +17750,28 @@
         }
       }
     },
+    "Turn On Phone Replies" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟手機回答"
+          }
+        }
+      }
+    },
+    "Turn On Phone Replies for Claude Code?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要為 Claude Code 開啟手機回答嗎？"
+          }
+        }
+      }
+    },
     "Turn On Usage Display" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17746,17 +17779,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟用量顯示"
-          }
-        }
-      }
-    },
-    "Turn On the Claude Code Hook?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要開啟 Claude Code hook 嗎？"
           }
         }
       }
@@ -17779,17 +17801,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟自動更新。"
-          }
-        }
-      }
-    },
-    "Turn on the Claude Code hook to answer from your phone." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟 Claude Code hook，就能用手機回答。"
           }
         }
       }

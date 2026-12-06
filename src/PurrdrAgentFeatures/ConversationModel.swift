@@ -1256,16 +1256,41 @@ public final class ConversationModel {
         }
     }
 
-    /// 這個聊天是 Claude Code、hook 還沒開啟而且能開啟(沒裝、沒被鎖、不是唯讀裝置)時為真:提問或核准卡給「開啟 hook」入口。
-    public var offersClaudeHook: Bool {
-        guard let hooks = claudeHooks, let kind = currentAgent?.kind, AgentID(herdrName: kind) == .claude else { return false }
-        return hooks.canInstall
+    /// 提問或核准卡上 Claude Code hook 入口的種類(#989)。
+    public enum ClaudeHookOffer: Equatable, Sendable {
+        /// 還沒開啟、能開啟:給「開啟」。
+        case install
+        /// 讀不到狀態(逾時、連不上):說明並給「再試一次」。
+        case unreadable
     }
 
-    /// 入口出現時讀一次 hook 狀態(讀過就不再讀)。
+    /// 這個聊天的 Agent 是 Claude Code。
+    private var isClaudeChat: Bool {
+        guard let kind = currentAgent?.kind else { return false }
+        return AgentID(herdrName: kind) == .claude
+    }
+
+    /// 提問或核准卡上的 hook 入口(#989)。規則:
+    /// - 只有 Claude Code 的聊天、而且有接 hook 設定;
+    /// - **Agent 整合入口優先**:整合還要處理(沒裝、安裝中、失敗、要重開、讀不到)時不出現,免得同時兩個「開啟」讓人困惑
+    ///   (沒有整合就沒有 session,先解決它;整合好了 hook 入口才接著出現);
+    /// - 能開啟 → `.install`;讀不到狀態 → `.unreadable`(說明並可再試一次);已開啟、唯讀、被鎖、沒有 Claude Code、主機服務太舊 → `nil`。
+    public var claudeHookOffer: ClaudeHookOffer? {
+        guard isClaudeChat, let hooks = claudeHooks, integrationOfferStatus == nil else { return nil }
+        if hooks.canInstall { return .install }
+        if hooks.loadFailed { return .unreadable }
+        return nil
+    }
+
+    /// 入口出現時讀一次 hook 狀態(讀過就不再讀;失敗用 `retryClaudeHook`)。
     public func prepareClaudeHook() async {
-        guard let hooks = claudeHooks, hooks.content == .loading, let kind = currentAgent?.kind, AgentID(herdrName: kind) == .claude else { return }
+        guard isClaudeChat, let hooks = claudeHooks, hooks.needsLoad else { return }
         await hooks.refresh()
+    }
+
+    /// 讀不到狀態時卡片上的「再試一次」。
+    public func retryClaudeHook() async {
+        await claudeHooks?.refresh()
     }
 
     /// 讀不到整合狀態的原因(卡片顯示用)。
