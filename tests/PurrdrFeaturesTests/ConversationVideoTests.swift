@@ -378,6 +378,24 @@ struct ConversationVideoTests {
         #expect(setup.model.cellularUploadWarning == nil)
     }
 
+    /// 確認對話框按下「Send Anyway」時先收起提醒(`dismissCellularWarning`),按鈕裡的 Task 才執行 `confirmCellularUpload()`(#1002)。
+    @Test("對話框先收起提醒再執行確認:仍照常上傳")
+    func confirmAfterDialogDismissedStillSends() async throws {
+        let size = ConversationModel.cellularWarningBytes + 1
+        let setup = try await Self.opened(compressor: FakeVideoCompressor(), onCellular: true)
+        await setup.model.addVideo(displayName: "Demo.mov") { try Self.source(size: size) }
+        setup.model.draft = "看這段"
+        await setup.model.send()
+        #expect(setup.model.cellularUploadWarning == size)
+
+        setup.model.dismissCellularWarning()
+        await setup.base.host.bridge.expect(ConversationImageTests.bridge, reply: ConversationSendTests.snapshot())
+        await setup.base.host.bridge.expect(ConversationImageTests.bridge, reply: ConversationSendTests.delivered)
+        await setup.model.confirmCellularUpload()
+
+        #expect(await setup.uploader.uploads.count == 1)
+    }
+
     @Test("Wi-Fi 或小影片:不提醒")
     func noWarningOnWiFiOrSmallVideo() async throws {
         let wifi = try await Self.opened(compressor: FakeVideoCompressor(), onCellular: false)
