@@ -2,23 +2,25 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 
-/// 終端機的進入點按鈕(Agent 對話的標題列、Agent 列表的滑動動作共用)。
-public struct PaneTerminalButton: View {
+/// 聊天與終端機互切的頂列按鈕(#919):聊天頂列是「終端機」、終端機畫面頂列是「聊天」。
+public struct PaneSwitchButton: View {
+    let target: PaneSwitchTarget
     let action: () -> Void
 
-    public init(action: @escaping () -> Void) {
+    public init(_ target: PaneSwitchTarget, action: @escaping () -> Void) {
+        self.target = target
         self.action = action
     }
 
     public var body: some View {
         Button(action: action) {
             Label {
-                Text("Terminal")
+                Text(target.title)
             } icon: {
-                Image(symbolName: TerminalSymbol.name)
+                Image(symbolName: target.symbol)
             }
         }
-        .accessibilityIdentifier("terminal.open")
+        .accessibilityIdentifier(target.identifier)
     }
 }
 
@@ -39,23 +41,46 @@ public struct TerminalSessionView: View {
     let model: any TerminalSessionModel
     /// 登入 Shell 的主機挑選鈕(#245);Pane 終端機沒有。
     let hostPicker: HostPickerModel?
+    /// 從聊天進來時回到該 Agent 對話的動作(#919);沒有對話的終端機(登入 Shell、單純的終端機 Pane)是 `nil`,不顯示聊天鈕。
+    let openChat: (() -> Void)?
+    /// 這個 Pane 的 Agent 對話(從聊天進來時有;#920):頂列副標題顯示它的狀態,標題選單可停止與使用建議。
+    let agent: ConversationModel?
+    /// 使用建議後切回聊天。
+    let onUseSuggestion: (() -> Void)?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var screen = TerminalScreenHandle()
     @State private var isOnScreen = false
+    /// Duo 折疊切分(#69)與按鍵列高度:放在外層,按鍵列隨鍵盤出現與收起時不歸零。
+    @State private var foldSplit: TerminalKeyBarFoldSplit?
+    @State private var keyBarHeight: Double = 0
     @State private var clipboardRequests = ClipboardWriteRequests()
     /// 主機主題的終端機配色(#23);`nil` 時用預設深色。
     @Environment(\.hostTheme) private var hostTheme
     @Environment(\.paneWindowTitle) private var paneWindowTitle
 
-    public init(model: any TerminalSessionModel, hostPicker: HostPickerModel? = nil) {
+    public init(
+        model: any TerminalSessionModel, hostPicker: HostPickerModel? = nil,
+        agent: ConversationModel? = nil, openChat: (() -> Void)? = nil, onUseSuggestion: (() -> Void)? = nil
+    ) {
         self.model = model
         self.hostPicker = hostPicker
+        self.agent = agent
+        self.openChat = openChat
+        self.onUseSuggestion = onUseSuggestion
     }
+
+    /// 往上捲時是否隱藏導覽列:只有 Pane 終端機(`NavigationBarHiding`),登入 Shell 沒有。
+    private var hidesNavigationBar: Bool { (model as? any NavigationBarHiding)?.hidesNavigationBar ?? false }
 
     public var body: some View {
         terminalContent
             .modifier(ClipboardRequestAlert(requests: clipboardRequests))
-            .modifier(TerminalLifecycle(model: model, screen: screen, isOnScreen: $isOnScreen))
+            .modifier(TerminalLifecycle(model: model, isOnScreen: $isOnScreen))
     }
+
+    /// 按鍵列常駐(#991):鍵盤升起或收起都顯示,最右邊的鍵盤鈕升起或收起鍵盤。
+    /// 鍵盤升降不改格數的終端機(Pane)用蓋的,會跟著容器改格數的(登入 Shell)用排的。
+    private var keyBarPlacement: TerminalKeyBarPlacement { TerminalKeyBarPlacement(resizesWithKeyboard: model.resizesWithKeyboard) }
 
     /// 終端機畫面與導覽列(拆出 body,避免型別推斷逾時)。
     private var terminalContent: some View {
@@ -76,20 +101,50 @@ public struct TerminalSessionView: View {
             if let banner = model.bannerText {
                 TerminalBanner(text: banner, model: model)
             }
-            TerminalScreen(model: model, handle: screen, clipboardRequests: clipboardRequests, theme: hostTheme?.terminal)
-                .padding(.horizontal, 4)
-            TerminalKeyBar(model: model, screen: screen)
+            TerminalScreen(model: model, handle: screen, clipboardRequests: clipboardRequests, theme: hostTheme?.terminal,
+                           obscuredBottom: keyBarPlacement.obscuredBottom(keyBarHeight: keyBarHeight))
+                .padding(.horizontal, TerminalScreenLayout.horizontalInset)
+            // 登入 Shell 的格數本來就跟容器(鍵盤)走,按鍵列留在版面裡(不蓋住最底列的游標)。
+            if keyBarPlacement == .inLayout {
+                TerminalKeyBar(model: model, screen: screen, foldSplit: $foldSplit)
+            }
+        }
+        // Pane 終端機:按鍵列常駐(#991),蓋在終端機底部、不佔容器高度(#921)——外接鍵盤時系統不發 keyboardWillShow,
+        // 容器若少一條按鍵列,格數會變、改到 Pane 尺寸。蓋住的高度交給終端機,游標被蓋住時上移到可見(鍵盤收起時也一樣)。
+        .overlay(alignment: .bottom) {
+            if keyBarPlacement == .overlay {
+                TerminalKeyBar(model: model, screen: screen, foldSplit: $foldSplit)
+                    .onGeometryChange(for: Double.self, of: { Double($0.size.height) }) { keyBarHeight = $0 }
+            }
         }
         .background(hostTheme?.terminal.map { SwiftUI.Color($0.background) } ?? SwiftUI.Color.black)
         .environment(\.colorScheme, .dark)
         // 系統標題＋副標題(#621,同聊天頂列):名稱是標題、連線狀態只用文字當副標題,不自畫兩行標題與狀態點。
         .navigationTitle(paneWindowTitle ?? model.title)
-        .navigationSubtitle(model.statusText)
+        .modifier(TerminalSubtitle(agent: model.status == .connected ? agent : nil, connectionText: model.statusText))
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarTitleMenu {
+            if let agent {
+                if agent.canStop {
+                    Button("Stop", systemImage: "stop.circle") { Task { await agent.stop() } }
+                        .accessibilityIdentifier("terminal.agent.stop")
+                }
+                if let suggestion = agent.suggestion {
+                    Button { _ = agent.acceptSuggestion(); onUseSuggestion?() } label: {
+                        Label(suggestion, systemImage: "text.badge.plus")
+                    }
+                    .accessibilityIdentifier("terminal.agent.suggestion")
+                }
+            }
+        }
+        // 往上捲時用系統的方式隱藏導覽列,點一下或捲回最底恢復;減少動態效果時直接切換(#920)。
+        .toolbarVisibility(hidesNavigationBar ? .hidden : .automatic, for: .navigationBar)
+        .animation(reduceMotion ? nil : .default, value: hidesNavigationBar)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if let hostPicker { HostMenuButton(model: hostPicker, identifier: "loginShell.host") }
                 FontSizeMenu(model: model)
+                if let openChat { PaneSwitchButton(.chat, action: openChat) }
             }
         }
         .toolbarBackground(.visible, for: .navigationBar)
@@ -97,11 +152,34 @@ public struct TerminalSessionView: View {
     }
 }
 
+/// 頂列副標題(#920):連上且有 Agent 時是它的狀態(「Working · 1m 43s」,工作中每秒更新),否則是連線狀態。
+/// 計時用 `TimelineView(.periodic)`(同停止列):App 不在前景時系統暫停,不自己 `.task` 加 sleep。
+/// 永遠包著 `TimelineView`(不工作時排程拉長),避免依狀態換結構、讓終端機畫面被重建。
+private struct TerminalSubtitle: ViewModifier {
+    let agent: ConversationModel?
+    let connectionText: String
+
+    func body(content: Content) -> some View {
+        let since = agent?.workingSince
+        let working = agent?.header.status == .working
+        // 不工作時排程拉長到每小時一次(同一個排程型別,結構不變)。
+        let schedule = PeriodicTimelineSchedule(from: since ?? .now, by: working && since != nil ? 1 : 3600)
+        TimelineView(schedule) { context in
+            content.navigationSubtitle(text(at: context.date, since: since))
+        }
+    }
+
+    private func text(at date: Date, since: Date?) -> String {
+        guard let agent else { return connectionText }
+        return TerminalAgentSubtitle.text(header: agent.header, workingSeconds: since.map { Int(date.timeIntervalSince($0)) })
+    }
+}
+
 /// 只在畫面顯示時持有 Pane 的尺寸(#357):離開畫面、進背景或鎖定立刻放開控制(電腦上的 Pane 還原成原尺寸),
-/// 回到畫面再以手機的格數重新接上;接上後終端機取得焦點。
+/// 回到畫面再以手機的格數重新接上。接上後不自動取得焦點(#918):進來多半只是要看,
+/// 點終端機(SwiftTerm 的點擊交給輸入元件)或鍵盤鈕才升起鍵盤。
 private struct TerminalLifecycle: ViewModifier {
     let model: any TerminalSessionModel
-    let screen: TerminalScreenHandle
     @Binding var isOnScreen: Bool
     @Environment(\.scenePhase) private var scenePhase
 
@@ -121,10 +199,6 @@ private struct TerminalLifecycle: ViewModifier {
             .onDisappear {
                 isOnScreen = false
                 BackgroundRelease.hangUp(model)
-            }
-            .onChange(of: model.status) { _, status in
-                // 接上後終端機取得焦點，鍵盤輸入直接送往遠端。
-                if status == .connected { screen.focus() }
             }
     }
 }
@@ -244,21 +318,34 @@ struct FontSizeMenu: View {
 
     var body: some View {
         Menu {
-            Button("Larger Text", systemImage: "textformat.size.larger") { model.adjustFontSize(by: 1) }
-                .disabled(model.fontSize >= TerminalFontSize.range.upperBound)
-            Button("Smaller Text", systemImage: "textformat.size.smaller") { model.adjustFontSize(by: -1) }
-                .disabled(model.fontSize <= TerminalFontSize.range.lowerBound)
-            Button("Default Size", systemImage: "arrow.counterclockwise") { model.resetFontSize() }
+            Section(Self.levelTitle(model.fontSize)) {
+                Button("Larger Text", systemImage: "textformat.size.larger") { model.adjustFontSize(by: 1) }
+                    .disabled(model.fontSize >= TerminalFontSize.range.upperBound)
+                Button("Smaller Text", systemImage: "textformat.size.smaller") { model.adjustFontSize(by: -1) }
+                    .disabled(model.fontSize <= TerminalFontSize.range.lowerBound)
+                // 系統的勾選項:目前就是預設大小時打勾,按下去回到預設(#998)。
+                Toggle("Default Size", systemImage: "arrow.counterclockwise", isOn: Binding(
+                    get: { model.isDefaultFontSize },
+                    set: { _ in model.resetFontSize() }))
+            }
         } label: {
-            Label("Text Size", systemImage: "textformat.size")
+            // 文字「Aa」(#991):交給系統工具列決定字型與按鈕尺寸(不設 frame、不設 font),
+            // 與同一組的電腦圖示、聊天鈕同一種系統按鈕外觀。VoiceOver 念 Text Size。
+            Text(verbatim: "Aa")
+                .accessibilityLabel("Text Size")
         }
         .accessibilityIdentifier("terminal.fontSize")
+    }
+
+    /// 選單區段標題:目前字級(點數取整)。
+    static func levelTitle(_ size: Double) -> String {
+        String(localized: "Current: \(Int(size.rounded())) pt")
     }
 }
 
 // MARK: - 按鍵列
 
-/// 按鍵列：單一玻璃容器(按鍵不各自做成玻璃)。左邊可橫捲的按鍵，Esc、Tab、Ctrl、Alt 排最前面，
+/// 按鍵列：不透明底加上緣分隔線、實心按鍵(#921,不用玻璃)。左邊可橫捲的按鍵，Esc、Tab、Ctrl、Alt 排最前面，
 /// 最窄的寬度也不用捲就看得到;列尾固定「貼上」與「收起鍵盤」兩顆鈕。
 struct TerminalKeyBar: View {
     let model: any TerminalSessionModel
@@ -282,17 +369,17 @@ struct TerminalKeyBar: View {
     ]
 
     /// iPhone Duo 直向折疊穿過按鍵列時的切分(#69);其他裝置與全開時是 `nil`。
-    @State private var foldSplit: TerminalKeyBarFoldSplit?
+    @Binding var foldSplit: TerminalKeyBarFoldSplit?
 
     var body: some View {
-        GlassEffectContainer {
+        VStack(spacing: 0) {
+            Divider()
             if let foldSplit {
                 HStack(spacing: 0) {
                     HStack(spacing: 0) {
                         keyScroller
                     }
                     .padding(.horizontal, 6)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 22))
                     .padding(.leading, 8)
                     .frame(width: foldSplit.leadingWidth)
                     SwiftUI.Color.clear
@@ -302,22 +389,22 @@ struct TerminalKeyBar: View {
                         actionKeys
                     }
                     .padding(.horizontal, 6)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 22))
                     .padding(.trailing, 8)
                     .frame(maxWidth: .infinity, alignment: .trailing)
                 }
+                .padding(.vertical, 6)
             } else {
                 HStack(spacing: 0) {
                     keyScroller
                     Divider().frame(height: 28)
                     actionKeys
                 }
-                .padding(.horizontal, 6)
-                .glassEffect(.regular, in: .rect(cornerRadius: 22))
-                .padding(.horizontal, 8)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 6)
             }
         }
-        .padding(.vertical, 6)
+        // 不透明底(#921):後方終端機文字不透出;不用玻璃。
+        .background(AppSurface.groupedRow)
         .background {
             // iOS 27.0 SDK(SwiftUI 8.0.84)沒有 `reservedRegions`,同一版編譯器分不出 SDK,所以以 SwiftUI 模組版本判斷。
             #if !os(iOS) || canImport(SwiftUI, _version: 8.0.85)
@@ -351,7 +438,7 @@ struct TerminalKeyBar: View {
     @ViewBuilder
     private var actionKeys: some View {
         PasteKey(model: model, screen: screen)
-        KeyboardToggle(screen: screen)
+        KeyboardToggle(screen: screen, isInteractive: model.isInteractive)
     }
 }
 
@@ -403,7 +490,7 @@ struct BarKeyButton: View {
             .contentShape(.rect)
         }
         .buttonStyle(TerminalKeyButtonStyle(isLocked: isLocked))
-        .disabled(!model.isInteractive)
+        .disabled(!TerminalKeyBarState.isEnabled(isInteractive: model.isInteractive))
         .accessibilityLabel(key.label)
         .accessibilityValue(key.modifier == nil ? "" : (isLocked ? "Locked" : "Off"))
         .accessibilityAddTraits(isLocked ? .isSelected : [])
@@ -426,7 +513,7 @@ struct PasteKey: View {
                 .contentShape(.rect)
         }
         .buttonStyle(TerminalKeyButtonStyle(isLocked: false))
-        .disabled(!model.isInteractive)
+        .disabled(!TerminalKeyBarState.isEnabled(isInteractive: model.isInteractive))
         .accessibilityLabel("Paste")
         .accessibilityIdentifier("terminal.key.paste")
     }
@@ -434,18 +521,22 @@ struct PasteKey: View {
 
 struct KeyboardToggle: View {
     let screen: TerminalScreenHandle
+    /// 唯讀或沒連上時不能輸入(`PaneTerminalModel.isInteractive`)。
+    let isInteractive: Bool
 
     var body: some View {
         Button {
             screen.toggleKeyboard()
         } label: {
-            Image(systemName: screen.isKeyboardVisible ? "keyboard.chevron.compact.down" : "keyboard")
+            Image(systemName: screen.hasInputFocus ? "keyboard.chevron.compact.down" : "keyboard")
                 .font(.body)
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(.rect)
         }
         .buttonStyle(TerminalKeyButtonStyle(isLocked: false))
-        .accessibilityLabel(screen.isKeyboardVisible ? "Hide Keyboard" : "Show Keyboard")
+        // 按鍵列常駐(#991):唯讀(或沒連上)時與其他鍵一起停用,不另設特例。
+        .disabled(!TerminalKeyBarState.isEnabled(isInteractive: isInteractive))
+        .accessibilityLabel(screen.hasInputFocus ? "Hide Keyboard" : "Show Keyboard")
         .accessibilityIdentifier("terminal.key.keyboard")
     }
 }
@@ -468,14 +559,17 @@ struct TerminalKeyButtonStyle: ButtonStyle {
             configuration.label
                 .foregroundStyle(appearance.text == .primary ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondaryText))
                 .background(fillStyle(appearance.fill), in: .capsule)
+                // 相鄰的鍵不黏在一起。
+                .padding(2)
         }
 
         private func fillStyle(_ fill: TerminalKeyAppearance.Fill) -> AnyShapeStyle {
             switch fill {
-            case .none: AnyShapeStyle(SwiftUI.Color.clear)
-            case .pressed: AnyShapeStyle(.fill.tertiary)
-            case .locked: AnyShapeStyle(.fill.secondary)
-            case .lockedPressed: AnyShapeStyle(.fill)
+            // 實心(不透明)填色:鍵面不受後方影響。
+            case .rest: AnyShapeStyle(AppSurface.terminalKey)
+            case .pressed: AnyShapeStyle(AppSurface.terminalKeyPressed)
+            case .locked: AnyShapeStyle(AppSurface.terminalKeyLocked)
+            case .lockedPressed: AnyShapeStyle(AppSurface.terminalKeyLockedPressed)
             }
         }
     }
@@ -488,12 +582,8 @@ struct TerminalKeyButtonStyle: ButtonStyle {
 @Observable
 final class TerminalScreenHandle {
     fileprivate weak var screen: TerminalScreenContainer?
-    private(set) var isKeyboardVisible = false
-
-    func focus() {
-        guard let input = screen?.textInput, !input.isFirstResponder else { return }
-        _ = input.becomeFirstResponder()
-    }
+    /// 輸入元件有焦點(軟體鍵盤升起,或外接鍵盤時系統不升起鍵盤但焦點仍在)。
+    private(set) var hasInputFocus = false
 
     func toggleKeyboard() {
         guard let input = screen?.textInput else { return }
@@ -515,7 +605,7 @@ final class TerminalScreenHandle {
     }
 
     fileprivate func focusChanged(_ focused: Bool) {
-        isKeyboardVisible = focused
+        hasInputFocus = focused
     }
 }
 
@@ -525,6 +615,8 @@ struct TerminalScreen: UIViewRepresentable {
     let clipboardRequests: ClipboardWriteRequests
     /// 主機主題的配色;`nil` = 預設(黑底、淺灰字、SwiftTerm 的 ANSI 色)。
     var theme: TerminalTheme?
+    /// 蓋在終端機底部的按鍵列高度(#921):算游標可見區域時扣掉,不影響終端機本身的高度與格數。
+    var obscuredBottom: Double = 0
     /// 系統「粗體文字」:終端機字型是固定大小的等寬系統字(使用者用 `Aa` 調整),不會自動變粗，要自己跟著換(#35)。
     @Environment(\.legibilityWeight) private var legibilityWeight
 
@@ -538,7 +630,7 @@ struct TerminalScreen: UIViewRepresentable {
         )
         let view = screen.terminalView
         view.terminalDelegate = context.coordinator
-        // 按鍵列由 SwiftUI 畫(玻璃容器);SwiftTerm 自帶的 accessory 關掉。
+        // 按鍵列由 SwiftUI 畫(不透明底);SwiftTerm 自帶的 accessory 關掉。
         view.inputAccessoryView = nil
         Self.apply(theme, to: view)
         context.coordinator.appliedTheme = theme
@@ -591,6 +683,7 @@ struct TerminalScreen: UIViewRepresentable {
             Self.apply(theme, to: view)
             context.coordinator.appliedTheme = theme
         }
+        if screen.obscuredBottom != obscuredBottom { screen.obscuredBottom = obscuredBottom }
         _ = context.environment.dynamicTypeSize  // 系統字級變了要重畫(沒有偏好時字級跟隨系統)
         let font = Self.font(model.fontSize, bold: legibilityWeight == .bold)
         if view.font.pointSize != font.pointSize || view.font.fontName != font.fontName {
@@ -658,6 +751,11 @@ struct TerminalScreen: UIViewRepresentable {
             tap.cancelsTouchesInView = true
             view.addGestureRecognizer(tap)
             tapToStopRecognizer = tap
+            // 導覽列被捲動隱藏時,點一下恢復(#920);不吃掉點擊,照常交給輸入元件。
+            let reveal = UITapGestureRecognizer(target: self, action: #selector(tapToReveal(_:)))
+            reveal.delegate = self
+            reveal.cancelsTouchesInView = false
+            view.addGestureRecognizer(reveal)
             // 捏合(兩指)與滑動(一指)預設就不會同時辨識。不能用 `require(toFail: pinch)`:
             // 一指時捏合要等手指離開才失敗，滑動被壓到放開才開始，一列都沒送出(#94)。
         }
@@ -688,6 +786,14 @@ struct TerminalScreen: UIViewRepresentable {
             default:
                 stopMomentum()
             }
+        }
+
+        @objc func tapToReveal(_ gesture: UITapGestureRecognizer) {
+            (model as? any NavigationBarHiding)?.revealNavigationBar()
+        }
+
+        func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
+            gesture is UITapGestureRecognizer && gesture !== tapToStopRecognizer
         }
 
         /// 慣性中點一下只停止:不轉成點擊、不叫出鍵盤。
@@ -818,6 +924,10 @@ final class TerminalScreenContainer: UIView {
             setNeedsLayout()
         }
     }
+    /// 蓋在底部的按鍵列高度(#921):只影響游標可見的區域,不改終端機高度與格數。
+    var obscuredBottom: Double = 0 {
+        didSet { if obscuredBottom != oldValue { setNeedsLayout() } }
+    }
     private var viewport = TerminalKeyboardViewport()
     private var keyboardVisible = false
     private var keyboardObservers: [any NSObjectProtocol] = []
@@ -871,7 +981,10 @@ final class TerminalScreenContainer: UIView {
         let rows = terminalView.getTerminal().rows
         let rowHeight = rows > 0 ? Double(height) / Double(rows) : nil
         let offset = TerminalKeyboardViewport.offset(
-            caretBottom: terminalView.caretFrame.maxY, visibleHeight: bounds.height, terminalHeight: height,
+            caretBottom: terminalView.caretFrame.maxY,
+            visibleHeight: TerminalKeyboardViewport.visibleHeight(
+                containerHeight: bounds.height, obscuredBottom: obscuredBottom),
+            terminalHeight: height,
             rowHeight: rowHeight)
         let frame = CGRect(x: 0, y: offset, width: bounds.width, height: height)
         if terminalView.frame != frame { terminalView.frame = frame }

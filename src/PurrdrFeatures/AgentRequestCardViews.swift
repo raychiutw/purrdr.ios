@@ -85,6 +85,12 @@ struct PermissionApprovalCard: View {
     var conversation: ConversationModel?
     @State private var sendingChoice: PermissionChoice?
     @State private var isTerminalOnly = false
+    /// 「拒絕並說明」:說明欄展開與輸入的文字(#900);送出前的機密偵測與送出後的提示。
+    @State private var isWritingReason = false
+    @State private var reason = ""
+    @State private var reasonNotice: String?
+    /// 送出失敗(連線問題等)的提示;下一次送出前清掉。
+    @State private var failureNotice: String?
 
     var body: some View {
         if let permission = card.request.permission {
@@ -135,10 +141,20 @@ struct PermissionApprovalCard: View {
                     AgentRequestNote(text: String(localized: "Answer this in the terminal."), identifier: "approval.terminalOnly")
                     if let conversation {
                         TerminalAnswerIntegrationOffer(model: conversation, requiresQuestionShape: false)
+                        ClaudeHookOffer(conversation: conversation)
                     }
                 }
                 row(String(localized: "Allow Once"), choice: .allowOnce, identifier: "approval.allowOnce")
                 row(String(localized: "Deny"), choice: .deny, identifier: "approval.deny")
+                if model.supportsDenyReason {
+                    denyWithReason
+                } else if model.showsDenyReasonUpdateHint {
+                    AgentRequestNote(
+                        text: String(localized: "Update the host service to explain why you’re denying."), identifier: "approval.denyReason.updateHint")
+                }
+                if let failureNotice {
+                    AgentRequestNote(text: failureNotice, identifier: "approval.failure")
+                }
                 ForEach(permission.options, id: \.index) { option in
                     row(ApprovalText.optionTitle(option), choice: .option(option.index), identifier: "approval.option.\(option.index)")
                 }
@@ -146,12 +162,64 @@ struct PermissionApprovalCard: View {
         }
     }
 
+    /// 拒絕並說明:點開出現說明欄,寫完送出;Agent 看到說明後會照著調整。
+    @ViewBuilder
+    private var denyWithReason: some View {
+        if isWritingReason {
+            VStack(alignment: .leading, spacing: 8) {
+                TextField("Tell the agent what to do instead", text: $reason, axis: .vertical)
+                    .lineLimit(2...5)
+                    .inputFieldTint()
+                    .padding(10)
+                    .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: NeedsYouCard.optionCornerRadius))
+                    .accessibilityIdentifier("approval.reason.field")
+                if let reasonNotice {
+                    AgentRequestNote(text: reasonNotice, identifier: "approval.reason.notice")
+                }
+                AgentRequestActionRow(
+                    title: String(localized: "Deny with Note"), isSending: sendingChoice != nil,
+                    isDisabled: sendingChoice != nil || reason.isEmpty,
+                    identifier: "approval.reason.send"
+                ) {
+                    sendReason()
+                }
+            }
+        } else {
+            AgentRequestActionRow(
+                title: String(localized: "Deny with Note…"), isSending: false, isDisabled: sendingChoice != nil,
+                identifier: "approval.denyWithReason"
+            ) {
+                isWritingReason = true
+            }
+        }
+    }
+
+    private func sendReason() {
+        submit(.denyWithReason(reason))
+    }
+
     private func row(_ title: String, choice: PermissionChoice, identifier: String) -> some View {
         AgentRequestActionRow(title: title, isSending: sendingChoice == choice, isDisabled: sendingChoice != nil, identifier: identifier) {
-            Task {
-                sendingChoice = choice
-                isTerminalOnly = await model.answer(choice, forPane: card.request.paneId) == .terminalOnly
-                sendingChoice = nil
+            submit(choice)
+        }
+    }
+
+    /// 所有回答共用的送出與回饋。卡片自己會因請求結束、離線或唯讀改變(`.ended`、`.blocked`),不需另外提示。
+    private func submit(_ choice: PermissionChoice) {
+        Task {
+            sendingChoice = choice
+            reasonNotice = nil
+            failureNotice = nil
+            let outcome = await model.answer(choice, forPane: card.request.paneId)
+            sendingChoice = nil
+            isTerminalOnly = outcome == .terminalOnly
+            switch outcome {
+            case .secretDetected:
+                reasonNotice = String(localized: "This note looks like it has a password or key. Remove it, or tap Deny.")
+            case .failed:
+                failureNotice = String(localized: "Couldn’t send your answer. Try again.")
+            case .sent, .sentReasonNotDelivered, .blocked, .ended, .terminalOnly:
+                break
             }
         }
     }
@@ -161,6 +229,7 @@ struct PermissionApprovalCard: View {
         switch resolution {
         case .answered: String(localized: "Answered.")
         case .answeredOnTerminal: String(localized: "Already answered on the host.")
+        case .deniedReasonNotDelivered: String(localized: "Denied, but your note didn’t reach the agent.")
         case .answeredElsewhere: String(localized: "Already answered on the host.")
         case .timedOut: String(localized: "Timed out. Answer on the screen below instead.")
         case .gone: String(localized: "The agent isn’t waiting for this anymore.")
@@ -179,5 +248,90 @@ struct AgentRequestsRunning: ViewModifier {
             guard scenePhase == .active else { return }
             await requests?.run()
         }
+    }
+}
+
+/// 輸入列上方的「另有 N 個 Agent 等你」(#893):同主機其他 Agent 有待回答的核准或提問時才出現,點開就地回答。
+struct OtherAgentsWaitingRow: View {
+    let requests: AgentRequestsModel
+    let paneID: String
+    /// 其他 Pane 在聊天列上的名稱(卡片上方標示是哪個 Agent)。
+    let label: (String) -> String
+    @State private var isPresented = false
+
+    var body: some View {
+        let count = requests.otherAwaitingCount(excludingPane: paneID)
+        if count > 0 {
+            Button {
+                isPresented = true
+            } label: {
+                Label {
+                    Text("Agents waiting for you: \(count) more")
+                } icon: {
+                    Image(systemName: "exclamationmark.circle.fill")
+                        .foregroundStyle(AgentStatus.blocked.tone.style)
+                }
+                .font(.footnote.weight(.semibold))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+            }
+            .buttonStyle(.plain)
+            .floatingGlass(in: Capsule())
+            .frame(maxWidth: .infinity)
+            .accessibilityIdentifier("conversation.otherAgentsWaiting")
+            .sheet(isPresented: $isPresented) {
+                OtherAgentsWaitingSheet(requests: requests, paneID: paneID, label: label)
+            }
+        }
+    }
+}
+
+/// 其他 Agent 等你回答的卡片,就地回答;全部答完自動收起。
+struct OtherAgentsWaitingSheet: View {
+    let requests: AgentRequestsModel
+    let paneID: String
+    let label: (String) -> String
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            let cards = requests.otherAwaitingCards(excludingPane: paneID)
+            ScrollView {
+                VStack(spacing: 12) {
+                    ForEach(cards) { card in
+                        VStack(alignment: .leading, spacing: 6) {
+                            // 多張卡時要看得出是哪個 Agent(workspace · Tab,與聊天列同一個名稱規則)。
+                            Text(verbatim: label(card.request.paneId))
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                                .accessibilityAddTraits(.isHeader)
+                                .accessibilityIdentifier("conversation.otherAgentsWaiting.label")
+                            if card.request.question != nil {
+                                QuestionCard(requests: requests, card: card)
+                            } else {
+                                PermissionApprovalCard(model: requests, card: card)
+                            }
+                        }
+                    }
+                }
+                .padding(16)
+            }
+            .appScrollTopEdge()
+            .navigationTitle("Waiting for You")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                        .accessibilityIdentifier("conversation.otherAgentsWaiting.done")
+                }
+            }
+            .onChange(of: cards.isEmpty) { _, isEmpty in
+                if isEmpty { dismiss() }
+            }
+        }
+        .appSheet(detents: [.medium, .large])
+        .accessibilityIdentifier("conversation.otherAgentsWaiting.sheet")
     }
 }

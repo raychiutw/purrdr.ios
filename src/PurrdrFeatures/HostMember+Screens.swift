@@ -19,14 +19,14 @@ extension HostMember {
     package func terminal(paneID: String, title: String) -> PaneTerminalModel {
         PaneTerminalModel(
             client: terminals, paneID: paneID, title: title, fontSizeStore: UserDefaultsTerminalFontSizeStore(),
-            calloutFontSize: TerminalFontSize.calloutPoints)
+            systemFontSize: TerminalFontSize.footnotePoints)
     }
 
     /// 這台主機的登入 Shell(標題是主機名稱;Demo 主機是回顯的 shell)。
     package func loginShell() -> LoginShellModel {
         LoginShellModel(
             channel: channel, title: environment.roster.name(of: host), fontSizeStore: UserDefaultsTerminalFontSizeStore(),
-            calloutFontSize: TerminalFontSize.calloutPoints)
+            systemFontSize: TerminalFontSize.footnotePoints)
     }
 
     /// 這台主機的檔案瀏覽(從家目錄開始);壓得小的檔案以 gzip 傳輸。
@@ -79,7 +79,9 @@ extension HostMember {
                 // 點進聊天的讀取量依這支裝置目前的網路類型(#656);每次讀取當下才問。
                 readLimits: { TranscriptReadLimits.limits(for: environment.trafficMeter()?.currentNetwork) },
                 // 讀對話失敗的原因與作答結果記進診斷(#713;橫幅本身不說原因)。
-                diagnosticEvents: environment.diagnosticEvents(), agentIntegration: agentIntegrationModel()),
+                diagnosticEvents: environment.diagnosticEvents(), agentIntegration: agentIntegrationModel(),
+                // 依序送出(#892):與這台主機的離線佇列同一條。
+                sendLane: environment.offlineQueues.lane(for: host), claudeHooks: claudeHooksModel()),
             // 模型目錄(#385、#783):主機快取(主機服務)→ 公開目錄 → 內建對照表。
             modelCatalog: ModelCatalogResolver(host: capabilities.modelCatalog.value, publicCatalog: environment.publicModelCatalog),
             readOnlyDevice: state.readOnly)
@@ -131,6 +133,15 @@ extension HostMember {
             provider: HostServiceAgentIntegration(connection: connection), consent: environment.agentIntegrationConsent,
             hostKey: host.storedValue, isReadOnly: { [state] in state.readOnly.isReadOnly })
         agentIntegration = model
+        return model
+    }
+
+    /// 這台主機的 Claude Code hook 設定 model(#989):每台主機只建一次;沒有主機服務連線(UI 測試的替身)時沒有。
+    private func claudeHooksModel() -> ClaudeHooksSettingsModel? {
+        if let claudeHooks { return claudeHooks }
+        guard let connection = capabilities.hostServiceConnection.value else { return nil }
+        let model = ClaudeHooksSettingsModel(connection: connection)
+        claudeHooks = model
         return model
     }
 
@@ -188,10 +199,10 @@ extension HostMember {
 }
 
 extension TerminalFontSize {
-    /// `callout` text style 在目前 Dynamic Type 下的點數(比聊天內文小一級):終端機沒有偏好時的預設字級。
-    static func calloutPoints() -> Double {
+    /// `footnote` text style 在目前 Dynamic Type 下的點數(#998,原 #918 用 subheadline):終端機沒有偏好時的預設字級(上限由 model 套用)。
+    static func footnotePoints() -> Double {
         #if canImport(UIKit)
-        Double(UIFont.preferredFont(forTextStyle: .callout).pointSize)
+        Double(UIFont.preferredFont(forTextStyle: .footnote).pointSize)
         #else
         TerminalFontSize.default
         #endif

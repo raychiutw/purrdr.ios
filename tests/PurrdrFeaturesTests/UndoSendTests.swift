@@ -33,7 +33,7 @@ actor SteppingSleeper {
 @Suite("送出可撤回")
 struct UndoSendTests {
     static func prompt(_ text: String = "整理 CSV 匯出") -> OutgoingPrompt {
-        OutgoingPrompt(text: text, paneID: "w1:p6", expectedSession: "s-1", createdAt: SendPipelineTests.start)
+        OutgoingPrompt(text: text, paneID: "w1:p6", expectedSession: "s-1", createdAt: SendPipelineTests.start, idempotencyKey: "k-1")
     }
 
     static func clock(_ sleeper: SteppingSleeper) -> SendPipelineClock {

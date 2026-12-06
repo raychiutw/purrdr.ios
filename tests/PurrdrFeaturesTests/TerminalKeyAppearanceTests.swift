@@ -4,12 +4,12 @@ import Testing
 /// 終端機按鍵列每顆鍵的外觀狀態(#241、hig-audit 11.2、11.3)。
 @Suite("終端機按鍵列外觀")
 struct TerminalKeyAppearanceTests {
-    @Test("可用的一般鍵：主要色文字、沒有底")
-    func enabledKeyUsesPrimaryTextWithoutFill() {
+    @Test("可用的一般鍵：主要色文字、實心底(按鍵列不透明,#921)")
+    func enabledKeyUsesPrimaryTextAndSolidRestFill() {
         let appearance = TerminalKeyAppearance(isLocked: false, isEnabled: true, isPressed: false)
 
         #expect(appearance.text == .primary)
-        #expect(appearance.fill == .none)
+        #expect(appearance.fill == .rest)
     }
 
     @Test("停用時文字變暗")
@@ -41,10 +41,34 @@ struct TerminalKeyAppearanceTests {
         #expect(appearance.fill == .lockedPressed)
     }
 
-    @Test("停用時不顯示按壓底")
+    @Test("停用時不顯示按壓底，仍是實心底")
     func disabledKeyIgnoresPress() {
         let appearance = TerminalKeyAppearance(isLocked: false, isEnabled: false, isPressed: true)
 
-        #expect(appearance.fill == .none)
+        #expect(appearance.fill == .rest)
+    }
+
+    @Test("Pane 終端機蓋在底部(不佔容器高度),登入 Shell 排進版面(#921)")
+    func placementFollowsResizeBehavior() {
+        #expect(TerminalKeyBarPlacement(resizesWithKeyboard: false) == .overlay)
+        #expect(TerminalKeyBarPlacement(resizesWithKeyboard: true) == .inLayout)
+    }
+
+    @Test("按鍵列常駐(#991):蓋在底部的(Pane)整列計入遮擋、不分鍵盤升起或收起;排進版面的(登入 Shell)不算")
+    func obscuredBottomIsKeyBarHeightWhenOverlay() {
+        #expect(TerminalKeyBarPlacement.overlay.obscuredBottom(keyBarHeight: 56) == 56)
+        #expect(TerminalKeyBarPlacement.inLayout.obscuredBottom(keyBarHeight: 56) == 0)
+        #expect(TerminalKeyBarPlacement.overlay.obscuredBottom(keyBarHeight: 0) == 0)
+    }
+
+    @Test("唯讀(或沒連上)時整排按鍵列停用,可輸入時可用(#991);按鍵、貼上、鍵盤鈕共用同一個判斷")
+    func keyBarEnablementFollowsInteractivity() {
+        #expect(TerminalKeyBarState.isEnabled(isInteractive: true))
+        #expect(!TerminalKeyBarState.isEnabled(isInteractive: false))
+    }
+
+    @Test("終端機兩側內距是具名常數(單一來源)")
+    func horizontalInsetIsNamed() {
+        #expect(TerminalScreenLayout.horizontalInset == 4)
     }
 }

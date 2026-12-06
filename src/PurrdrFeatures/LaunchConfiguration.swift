@@ -12,6 +12,8 @@ public struct LaunchConfiguration: Equatable, Sendable {
         case tailscaleCheck, transcriptPending
         case largeOutputOnPrompt, toolBurst
         case agentFiles, sentImages, antigravity
+        /// 工具輸出被摘錄截斷(#901):ledger 的對話有一則很長的輸出,展開後可「讀取全文」(Demo 主機分頁回傳)。
+        case longToolOutput
         case needsYouWithStatusBanner, needsYouLater
         case goesOffline
         /// 聊天用量讀取延遲幾秒才回應(#644):用量環先轉圈、之後換成結果。
@@ -21,7 +23,7 @@ public struct LaunchConfiguration: Equatable, Sendable {
 
         /// 優先順序(前面的贏);`standard` 不在內。
         public static let priorityOrder: [DemoScenario] = [
-            .tailscaleCheck, .transcriptPending, .largeOutputOnPrompt, .toolBurst, .agentFiles, .sentImages, .antigravity,
+            .tailscaleCheck, .transcriptPending, .largeOutputOnPrompt, .toolBurst, .agentFiles, .sentImages, .antigravity, .longToolOutput,
             .needsYouWithStatusBanner, .needsYouLater, .goesOffline, .usageReadDelayed, .agentIntegration,
         ]
 
@@ -36,6 +38,7 @@ public struct LaunchConfiguration: Equatable, Sendable {
             case .agentFiles: .demoAgentFiles
             case .sentImages: .demoSentImages
             case .antigravity: .demoAntigravity
+            case .longToolOutput: .demoLongToolOutput
             case .needsYouWithStatusBanner: .demoNeedsYouWithStatusBanner
             case .needsYouLater: .demoNeedsYouLater
             case .goesOffline: .demoGoesOffline
@@ -116,6 +119,8 @@ public struct LaunchConfiguration: Equatable, Sendable {
     public let recordsUITestingCrash: Bool
     /// `-uiTestingPlusOff`:模擬上架版(Purrdr Plus 編譯開關關閉,#676)。與會員情境互不影響;預設(沒帶)是 Debug 的開啟。
     public let disablesPlus: Bool
+    /// `-uiTestingLiveActivityOff`:模擬使用者在 iPhone 設定關掉即時動態(#987);要有 `-uiTesting`。
+    public let disablesLiveActivity: Bool
     /// 登入頁用測試登入(只看原始旗標,不受會員情境優先順序影響)。
     public let usesTestingSignIn: Bool
 
@@ -163,6 +168,7 @@ public struct LaunchConfiguration: Equatable, Sendable {
         pushTestFails = has(.uiTestingPushTestFails)
         recordsUITestingCrash = isUITesting && has(.uiTestingCrashRecord)
         disablesPlus = isUITesting && has(.uiTestingPlusOff)
+        disablesLiveActivity = isUITesting && has(.uiTestingLiveActivityOff)
         usesTestingSignIn = isUITesting
             && (has(.uiTestingNoMember) || has(.uiTestingLinkMerge))
     }

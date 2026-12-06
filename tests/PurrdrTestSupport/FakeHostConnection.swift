@@ -64,6 +64,18 @@ public actor FakeHostConnection: HostConnection {
 
     public func checksSendExpectations() async -> Bool { checksExpectations }
 
+    /// 扮演認得送出識別碼的主機服務(#892):`agent.prompt` 帶識別碼時先通知已送達(`request.accepted`),再照 stub 回結果。
+    private var acceptsSubmissions = false
+
+    public func setAcceptsSubmissions(_ accepts: Bool) {
+        acceptsSubmissions = accepts
+    }
+
+    public func supportsIdempotentSend() async -> Bool { acceptsSubmissions }
+
+    /// 每次 `agent.prompt` 帶的送出識別碼(沒帶是 `nil`),依送出順序。
+    public private(set) var promptKeys: [String?] = []
+
     /// 還沒被用掉的預期(stub 與事件訂閱)。
     public var unmetExpectations: [String] {
         unmetStubs + subscriptionExpectations.map { _ in "events.subscribe" }
@@ -330,6 +342,8 @@ public actor FakeHostConnection: HostConnection {
     public func sendPrompt(target: String, text: String, wait: Duration?, expecting: SendExpectation) async throws -> PromptReply {
         let call = "sendPrompt \(target) \(text)"
         let params: [String: Any] = ["target": target, "text": text].merging(expectationParams(expecting)) { $1 }
+        promptKeys.append(expecting.submission?.idempotencyKey)
+        if acceptsSubmissions, stubs[.agentPrompt]?.isEmpty == false { expecting.submission?.onAccepted() }
         if let reply = try await takeStub(.agentPrompt, as: PromptReply.self, call: call, params: params) { return reply }
         typedCalls.append(call)
         throw FakeHostConnectionError.unexpectedRequest(call)

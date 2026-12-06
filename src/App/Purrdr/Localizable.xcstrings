@@ -941,6 +941,28 @@
         }
       }
     },
+    "1. Tap “Open Settings”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. 點「打開設定」。"
+          }
+        }
+      }
+    },
+    "2. Turn on “Live Activities”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2. 打開「即時動態」。"
+          }
+        }
+      }
+    },
     "22" : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
@@ -1579,6 +1601,17 @@
         }
       }
     },
+    "Agents waiting for you: %lld more" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另有 %lld 個 Agent 等你"
+          }
+        }
+      }
+    },
     "Agents working now: %lld. They keep running, but Purrdr loses its connection to them." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2052,6 +2085,17 @@
         }
       }
     },
+    "Antigravity goes back to asking on the host. Your own Antigravity settings aren’t changed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity 會回到在主機上詢問。你自己的 Antigravity 設定不會變。"
+          }
+        }
+      }
+    },
     "Antigravity hasn’t reported plan usage yet" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2059,6 +2103,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Antigravity 還沒回報方案用量"
+          }
+        }
+      }
+    },
+    "Antigravity isn’t set up on this host. Open it there once, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機還沒有設定 Antigravity。請先在主機上開啟一次，再試一次。"
           }
         }
       }
@@ -2096,6 +2151,28 @@
         }
       }
     },
+    "Antigravity’s settings don’t allow this. Check them on the host, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity 的設定不允許這麼做。請在主機上檢查，再試一次。"
+          }
+        }
+      }
+    },
+    "Antigravity’s settings file couldn’t be changed. Check it on the host, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法修改 Antigravity 的設定檔。請在主機上檢查，再試一次。"
+          }
+        }
+      }
+    },
     "Antigravity’s settings on this host are damaged, so Purrdr left them unchanged. Fix them there and try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2114,6 +2191,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機上 Antigravity 的設定檔太大,Purrdr 不會修改。"
+          }
+        }
+      }
+    },
+    "Antigravity’s settings on this host don’t allow turning this on." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機上 Antigravity 的設定不允許開啟。"
           }
         }
       }
@@ -3372,6 +3460,17 @@
         }
       }
     },
+    "Claude Code’s settings don’t allow this. Check them on the host, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code 的設定不允許這樣做。請到主機上檢查設定，再試一次。"
+          }
+        }
+      }
+    },
     "Claude Code’s settings file couldn’t be changed. Check it on the host, then try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3401,6 +3500,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機上 Claude Code 的設定檔太大,Purrdr 不會修改。"
+          }
+        }
+      }
+    },
+    "Claude Code’s settings on this host don’t allow turning this on." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機上 Claude Code 的設定不允許開啟。"
           }
         }
       }
@@ -3544,6 +3654,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "關閉,之後在帳號頁繼續"
+          }
+        }
+      }
+    },
+    "Closed by you" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你已關掉這張"
           }
         }
       }
@@ -4197,6 +4318,17 @@
         }
       }
     },
+    "Couldn’t change whether notifications show a preview: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法變更通知是否顯示內容:%@"
+          }
+        }
+      }
+    },
     "Couldn’t change which notifications this host sends: %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4215,6 +4347,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法檢查這台主機的通知設定。請確認 herdr 正在那台主機上執行。%@"
+          }
+        }
+      }
+    },
+    "Couldn’t check whether phone replies are on for Claude." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法確認 Claude 的手機回答有沒有開啟。"
           }
         }
       }
@@ -4857,6 +5000,17 @@
         }
       }
     },
+    "Couldn’t send your answer. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有送出你的回答,請再試一次。"
+          }
+        }
+      }
+    },
     "Couldn’t send. Your answers are kept. Try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4875,6 +5029,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法送出:%@"
+          }
+        }
+      }
+    },
+    "Couldn’t show. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有顯示成功,請再試一次"
           }
         }
       }
@@ -5132,6 +5297,17 @@
         }
       }
     },
+    "Current: %lld pt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前:%lld pt"
+          }
+        }
+      }
+    },
     "Daily notification limit reached" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5276,6 +5452,17 @@
         }
       }
     },
+    "Delivered" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已送達"
+          }
+        }
+      }
+    },
     "Demo" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5309,6 +5496,17 @@
         }
       }
     },
+    "Denied, but your note didn’t reach the agent." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已拒絕,但說明沒有送到。"
+          }
+        }
+      }
+    },
     "Deny" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5316,6 +5514,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "拒絕"
+          }
+        }
+      }
+    },
+    "Deny with Note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拒絕並送出說明"
+          }
+        }
+      }
+    },
+    "Deny with Note…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拒絕並說明…"
           }
         }
       }
@@ -6068,6 +6288,17 @@
         }
       }
     },
+    "Finished and Needs You notifications show the start of the agent’s last reply." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「完成」與「需要你」的通知會顯示 Agent 最後回覆的開頭。"
+          }
+        }
+      }
+    },
     "First Message" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6240,6 +6471,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "網站上的完整說明"
+          }
+        }
+      }
+    },
+    "Full Output" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完整輸出"
           }
         }
       }
@@ -7921,6 +8163,17 @@
         }
       }
     },
+    "Live Activity" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "即時動態"
+          }
+        }
+      }
+    },
     "Load" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8346,6 +8599,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "訊息裡有像密鑰的內容"
+          }
+        }
+      }
+    },
+    "Message Preview Off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知內容已關閉"
+          }
+        }
+      }
+    },
+    "Message Preview On" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知內容已開啟"
           }
         }
       }
@@ -8911,6 +9186,17 @@
         }
       }
     },
+    "No agents to show" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前沒有需要顯示的 Agent"
+          }
+        }
+      }
+    },
     "No devices receive notifications yet." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9428,13 +9714,13 @@
         }
       }
     },
-    "Notifications show only the workspace name, never what the agent said. On Windows hosts, notifications may be delayed." : {
+    "Notifications show only the workspace name unless you turn on message preview. On Windows hosts, notifications may be delayed." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "通知只會顯示 Workspace 名稱,不會顯示 Agent 說了什麼。Windows 主機的通知可能會延遲。"
+            "value" : "除非開啟通知內容,否則通知只會顯示 Workspace 名稱。Windows 主機的通知可能會延遲。"
           }
         }
       }
@@ -9446,6 +9732,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "現在可以使用 Agent 需要你時的通知與主機同步。請在每台主機分別開啟。"
+          }
+        }
+      }
+    },
+    "Notifications will show the start of the agent’s last reply. It goes through Purrdr and Apple. Other people may see it on your Lock Screen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知會顯示 Agent 最後回覆的開頭。內容會經過 Purrdr 與 Apple。其他人可能在你的鎖定畫面看到。"
           }
         }
       }
@@ -9483,6 +9780,17 @@
         }
       }
     },
+    "Off in Settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "系統設定裡已關閉"
+          }
+        }
+      }
+    },
     "Off · Other devices here: %lld" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9490,6 +9798,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未開啟 · 另有 %lld 支裝置在這台開啟通知"
+          }
+        }
+      }
+    },
+    "Offline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "離線"
           }
         }
       }
@@ -9736,6 +10055,17 @@
         }
       }
     },
+    "Once on, every command Antigravity wants to run asks your phone first, even ones it would run on its own. While it waits for you, the host shows no question. If Antigravity’s own safety check still wants a command confirmed, it asks again on the host after you allow it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟後，Antigravity 要執行的每個指令都會先問手機，連它原本會自己執行的也一樣。等你回答時，主機上不會看到提問。如果 Antigravity 自己的安全檢查還是要你確認，你允許後它會再在主機上問一次。"
+          }
+        }
+      }
+    },
     "One line is added. Everything else stays." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9809,6 +10139,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟"
+          }
+        }
+      }
+    },
+    "Open Antigravity on this host once, then come back to this page." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先在主機上開啟一次 Antigravity，再回到這一頁。"
           }
         }
       }
@@ -10007,6 +10348,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟模型清單。"
+          }
+        }
+      }
+    },
+    "Opens the sent image full screen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以全螢幕打開送出的圖片。"
           }
         }
       }
@@ -10495,6 +10847,17 @@
         }
       }
     },
+    "Phone Approval" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手機核准"
+          }
+        }
+      }
+    },
     "Photo %lld" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10888,6 +11251,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr Plus・已開通"
+          }
+        }
+      }
+    },
+    "Purrdr adds one small item to Claude Code on this computer. Then you can answer Claude’s questions and approve its requests from your phone. Nothing else changes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 會在這台主機的 Claude Code 加入一個小項目，之後你就能用手機回答 Claude 的提問、核准它的要求。其他設定都不會動。"
           }
         }
       }
@@ -11411,6 +11785,28 @@
         }
       }
     },
+    "Quote" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "引用"
+          }
+        }
+      }
+    },
+    "Quote Message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "引用整則"
+          }
+        }
+      }
+    },
     "Rack" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11451,6 +11847,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "讀取"
+          }
+        }
+      }
+    },
+    "Read Full Output" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀取完整輸出"
           }
         }
       }
@@ -12621,6 +13028,17 @@
         }
       }
     },
+    "Sent image %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送出的第 %lld 張圖片"
+          }
+        }
+      }
+    },
     "Sent in order when done" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12896,6 +13314,17 @@
         }
       }
     },
+    "Show Again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新顯示"
+          }
+        }
+      }
+    },
     "Show All" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13006,6 +13435,28 @@
         }
       }
     },
+    "Show Message Preview" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知顯示內容"
+          }
+        }
+      }
+    },
+    "Show Message Preview?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要讓通知顯示內容嗎?"
+          }
+        }
+      }
+    },
     "Show Preview" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13035,6 +13486,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "顯示歡迎頁"
+          }
+        }
+      }
+    },
+    "Showing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示中"
+          }
+        }
+      }
+    },
+    "Showing only the first part. The rest is too large to show here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只顯示前面一部分,其餘太大,無法在這裡顯示。"
           }
         }
       }
@@ -13079,6 +13552,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "顯示這支裝置的選項"
+          }
+        }
+      }
+    },
+    "Shows the Live Activity on the Lock Screen again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讓即時動態重新出現在鎖定畫面。"
           }
         }
       }
@@ -13310,6 +13794,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登入後才能使用通知。"
+          }
+        }
+      }
+    },
+    "Sign in to use this" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登入後才能使用"
           }
         }
       }
@@ -13963,17 +14458,6 @@
         }
       }
     },
-    "Suggestion" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "建議"
-          }
-        }
-      }
-    },
     "Suggestion: %@, Fill In" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14267,6 +14751,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "點一下裝置可以重新命名,或只關閉它的通知(不會登出)。關閉後,那支裝置不再收到任何主機的通知,遺失的裝置也一樣。"
+          }
+        }
+      }
+    },
+    "Tell the agent what to do instead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "告訴 Agent 該怎麼做"
           }
         }
       }
@@ -15131,6 +15626,17 @@
         }
       }
     },
+    "The host restarted before this message finished. Check the chat before sending again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這則訊息送完前,主機重新啟動了。再送一次前,請先看看聊天內容。"
+          }
+        }
+      }
+    },
     "The host saved the file somewhere unexpected." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15886,6 +16392,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這支裝置以唯讀方式與主機服務配對，無法在這台主機開啟通知。"
+          }
+        }
+      }
+    },
+    "This device is paired read-only, so it can’t change phone approval." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置以唯讀配對，無法更改手機核准。"
           }
         }
       }
@@ -16738,6 +17255,17 @@
         }
       }
     },
+    "This note looks like it has a password or key. Remove it, or tap Deny." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這段說明好像含有密碼或金鑰。請刪掉,或直接按「拒絕」。"
+          }
+        }
+      }
+    },
     "This only removes the host from Purrdr. The host itself and the agents on it aren’t affected. Anything Purrdr added for this device on the host is put back." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17035,6 +17563,17 @@
         }
       }
     },
+    "To answer Claude’s questions and approvals from your phone, turn on phone replies." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "想用手機回答 Claude 的提問與核准，請開啟手機回答。"
+          }
+        }
+      }
+    },
     "To answer questions here, allow Purrdr to set up %@ on the host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17310,6 +17849,17 @@
         }
       }
     },
+    "Turn Off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉"
+          }
+        }
+      }
+    },
     "Turn Off Antigravity Plan Usage" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17387,6 +17937,17 @@
         }
       }
     },
+    "Turn Off Phone Approval?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要關閉手機核准嗎？"
+          }
+        }
+      }
+    },
     "Turn Off the Claude Code Hook?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17394,6 +17955,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要關閉 Claude Code hook 嗎？"
+          }
+        }
+      }
+    },
+    "Turn On" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟"
           }
         }
       }
@@ -17431,6 +18003,39 @@
         }
       }
     },
+    "Turn On Phone Approval?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要開啟手機核准嗎？"
+          }
+        }
+      }
+    },
+    "Turn On Phone Replies" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟手機回答"
+          }
+        }
+      }
+    },
+    "Turn On Phone Replies for Claude Code?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要為 Claude Code 開啟手機回答嗎？"
+          }
+        }
+      }
+    },
     "Turn On Usage Display" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17460,6 +18065,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟自動更新。"
+          }
+        }
+      }
+    },
+    "Turn this on to answer Claude Code’s questions and approve its requests from your phone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟後，就能用手機回答 Claude Code 的提問、核准它的要求。"
+          }
+        }
+      }
+    },
+    "Turn this on to approve or deny Antigravity’s commands from your phone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟後，可以在手機上允許或拒絕 Antigravity 的指令。"
           }
         }
       }
@@ -17915,6 +18542,28 @@
         }
       }
     },
+    "Update the host service to explain why you’re denying." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新主機服務後,拒絕時就能說明原因。"
+          }
+        }
+      }
+    },
+    "Update the host service to see thumbnails." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新主機服務後才看得到縮圖。"
+          }
+        }
+      }
+    },
     "Update the host service to turn on notifications. Run this on the host:" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17922,6 +18571,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請更新主機服務才能開啟通知。在主機上執行："
+          }
+        }
+      }
+    },
+    "Update the host service to use phone approval for Antigravity." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請更新主機服務，才能使用 Antigravity 的手機核准。"
           }
         }
       }
@@ -18373,6 +19033,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "等候核准"
+          }
+        }
+      }
+    },
+    "Waiting for You" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等你回答"
           }
         }
       }

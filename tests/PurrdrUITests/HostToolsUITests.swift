@@ -1,3 +1,5 @@
+import UIKit
+import Vision
 import XCTest
 
 /// 主機 tab 的登入 Shell 與檔案 tab(行為規格 F13):Demo 主機的回顯 shell 與記憶體裡的資料夾。
@@ -40,10 +42,37 @@ final class HostToolsUITests: XCTestCase {
         XCTAssertTrue(app.waitForTerminalHeader(containing: "Connected", timeout: 10), "狀態不對:\(app.terminalHeader)")
         XCTAssertTrue(app.terminalHeader.contains("Studio Mac"), "標題不是主機名稱:\(app.terminalHeader)")
 
-        // 鍵盤輸入直接寫進 PTY(Demo 的 shell 會回顯);接上後終端機自動取得焦點。
+        // 進入時不升起鍵盤(#918),點終端機才取得焦點;鍵盤輸入直接寫進 PTY(Demo 的 shell 會回顯)。
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "進入登入 Shell 時不該升起鍵盤")
+        screen.tap()
+        XCTAssertTrue(app.waitForKeyboard(timeout: 5), "點終端機後沒有升起鍵盤")
         app.typeEnglish("ls")
         screen.expectValue(containing: "demo@purrdr ~ % ls")
         XCTAssertTrue(app.buttons["terminal.key.esc"].firstMatch.isHittable, "按鍵列沒有出現")
+        // 登入 Shell 的按鍵列常駐、排進版面(#991):不蓋住游標那一列(輸出在按鍵列上緣之上)。
+        let barTop = app.buttons["terminal.key.esc"].firstMatch.frame.minY
+        XCTAssertLessThanOrEqual(screen.frame.maxY, barTop + 1, "登入 Shell 的終端機畫面被按鍵列蓋住")
+        // 字級「Aa」與同一組的電腦圖示是同一種系統工具列按鈕:高度一致(#991)。
+        let aa = app.buttons["terminal.fontSize"].firstMatch
+        XCTAssertTrue(aa.exists, "沒有字級按鈕")
+        // 畫面上顯示的是文字「Aa」(不是圖示),VoiceOver 念 Text Size。
+        XCTAssertEqual(aa.label, "Text Size")
+        // 無障礙樹只暴露標籤,看不到畫面上的字:對按鈕截圖做文字辨識,確認顯示的是「Aa」(不是圖示或 Text Size;曾因改用 Label 在工具列顯示成 Text Size,只有這個斷言抓得到)。
+        let recognized = Self.recognizedText(in: aa.screenshot().image)
+        XCTAssertTrue(recognized.contains { $0.localizedCaseInsensitiveContains("Aa") }, "頂列字級按鈕沒有顯示文字「Aa」,辨識到:\(recognized)")
+        XCTAssertEqual(aa.frame.height, app.buttons["loginShell.host"].firstMatch.frame.height, accuracy: 2, "「Aa」與其他頂列按鈕尺寸不同")
+        // 按鍵列常駐(#991):收起鍵盤後登入 Shell 的按鍵列仍在版面裡、最右邊是鍵盤鈕,終端機畫面不被它蓋住。
+        let keyboardButton = app.buttons["terminal.key.keyboard"].firstMatch
+        XCTAssertEqual(keyboardButton.label, "Hide Keyboard")
+        keyboardButton.tap()
+        XCTAssertTrue(app.waitForKeyboardToHide(timeout: 5), "按鍵盤鈕後沒有收起鍵盤")
+        XCTAssertEqual(keyboardButton.label, "Show Keyboard")
+        XCTAssertTrue(app.buttons["terminal.key.esc"].firstMatch.isHittable, "鍵盤收起後登入 Shell 的按鍵列要常駐")
+        XCTAssertTrue(app.buttons["terminal.key.paste"].firstMatch.isHittable)
+        XCTAssertGreaterThan(keyboardButton.frame.minX, app.buttons["terminal.key.paste"].firstMatch.frame.minX, "鍵盤鈕要在列尾最右邊")
+        XCTAssertLessThanOrEqual(screen.frame.maxY, app.buttons["terminal.key.esc"].firstMatch.frame.minY + 1, "收起鍵盤後終端機畫面被按鍵列蓋住")
+        keyboardButton.tap()
+        XCTAssertTrue(app.waitForKeyboard(timeout: 5), "再按鍵盤鈕沒有升起鍵盤")
 
         let picker = app.buttons["loginShell.host"].firstMatch
         XCTAssertTrue(picker.waitUntilExists(timeout: 10), "登入 Shell 沒有主機挑選鈕")
@@ -112,5 +141,15 @@ final class HostToolsUITests: XCTestCase {
         XCTAssertFalse(app.alerts.firstMatch.exists, "上傳結果不該彈 alert")
         app.buttons["Dismiss"].firstMatch.tap()
         XCTAssertTrue(notice.waitUntilGone(timeout: 5), "說明沒有關掉")
+    }
+
+    /// 以 Vision 辨識圖片中的文字行。
+    private static func recognizedText(in image: UIImage) -> [String] {
+        guard let cgImage = image.cgImage else { return [] }
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        try? VNImageRequestHandler(cgImage: cgImage).perform([request])
+        return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
     }
 }

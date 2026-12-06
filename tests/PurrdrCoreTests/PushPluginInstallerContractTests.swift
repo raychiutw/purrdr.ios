@@ -127,6 +127,58 @@ struct PushPluginInstallerContractTests {
         #expect(try await host.installer("aaaaaaaaaaaaaaaa").status().isPaired)
     }
 
+    @Test("通知帶內容:預設關;改設定後主機回報開;只改靜音不動它;可再關", arguments: kinds)
+    func previewFlagRoundTrips(kind: InstallerKind) async throws {
+        let host = try await kind.makeHost()
+        defer { Task { await host.stop() } }
+        let installer = host.installer("aaaaaaaaaaaaaaaa")
+        try await installer.install(pairing())
+
+        var status = try await installer.status()
+        #expect(status.supportsPreview)
+        #expect(status.includePreview == false)
+
+        try await installer.updateMuted(["s1"], includePreview: true)
+        status = try await installer.status()
+        #expect(status.includePreview == true)
+
+        try await installer.updateMuted(["s2"])
+        #expect(try await installer.status().includePreview == true)
+
+        try await installer.updateMuted(["s2"], includePreview: false)
+        #expect(try await installer.status().includePreview == false)
+    }
+
+    @Test("通知帶內容:安裝時就帶旗標(配對檔 preview=1)", arguments: kinds)
+    func installCarriesPreviewFlag(kind: InstallerKind) async throws {
+        let host = try await kind.makeHost()
+        defer { Task { await host.stop() } }
+        let installer = host.installer("aaaaaaaaaaaaaaaa")
+        var file = pairing()
+        file.includePreview = true
+
+        try await installer.install(file)
+
+        #expect(try await installer.status().includePreview == true)
+    }
+
+    @Test("舊版主機服務(沒有 push_preview):不支援,設定「通知帶內容」丟要更新主機服務,不送訊息")
+    func oldHostServiceCannotSetPreview() async throws {
+        let service = try await FakeHostService.start(.init(hostServiceVersion: FakeHostService.currentVersion))
+        let connection = HTTPSHostConnection(address: service.address, deviceToken: { "token-ok" })
+        defer { Task { await connection.disconnect(); await service.stop() } }
+        let installer = HostServicePushPluginInstaller(connection: connection, deviceID: PushDeviceID(rawValue: "aaaaaaaaaaaaaaaa")!)
+        try await installer.install(pairing())
+
+        let status = try await installer.status()
+        #expect(status.supportsPreview == false)
+        #expect(status.includePreview == nil)
+        await #expect(throws: HostServiceError.self) {
+            try await installer.updateMuted([], includePreview: true)
+        }
+        #expect(service.messages(ofType: "push.update_muted").isEmpty)
+    }
+
     @Test("外掛被手動移除後改靜音清單：不重裝外掛", arguments: kinds)
     func updatingMutedDoesNotReinstallPlugin(kind: InstallerKind) async throws {
         let host = try await kind.makeHost()
@@ -180,7 +232,7 @@ struct HostServicePushPluginTestHost: PushPluginTestHost {
     let connection: HTTPSHostConnection
 
     init() async throws {
-        service = try await FakeHostService.start(.init(hostServiceVersion: FakeHostService.currentVersion))
+        service = try await FakeHostService.start(.init(hostServiceVersion: FakeHostService.currentVersion, features: ["push_preview"]))
         connection = HTTPSHostConnection(address: service.address, deviceToken: { "token-ok" })
     }
 

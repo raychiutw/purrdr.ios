@@ -20,7 +20,7 @@
 | 1.8 | App Store Server Notifications:Production 與 Sandbox 都填 `https://purrdr-backend.lean-lean.workers.dev/v1/app-store/notifications`,Version 2 | 使用者 | ✅ 2026-11-19 |
 | 1.9 | App 資訊：類別(開發者工具／生產力工具)、隱私權政策網址、授權合約用 Apple 標準 EULA | 主 session | ⬜ |
 | 1.10 | 年齡分級問卷 | 主 session | ⬜ ⚠️ Agent 與終端機會顯示主機上任意文字，依問卷如實回答 |
-| 1.11 | App 隱私：照 `privacy-labels.md` 逐題填。**0.55.0 起(#709、ADR-0016／0017)**:類型與勾選不變，但「其他使用者內容」的說明要涵蓋推播主機的電腦名稱與圖示、通知種類、主機在線狀態(只存最新)與當日推播則數(不需要 Plus 也會蒐集);改過的隱私權政策要同步發佈(4.5),App Store Connect 的隱私答案在 0.55.0 送審前核對一次 | 主 session | ⬜ |
+| 1.11 | App 隱私：照 `privacy-labels.md` 逐題填。**0.55.0 起(#709、ADR-0016／0017)**:類型與勾選不變，但「其他使用者內容」的說明要涵蓋推播主機的電腦名稱與圖示、通知種類、主機在線狀態(只存最新)與當日推播則數(不需要 Plus 也會蒐集);改過的隱私權政策要同步發佈(4.5),App Store Connect 的隱私答案在 0.55.0 送審前核對一次。**0.58.0 起(#961)**:新增選用的「通知帶內容」(對話內容經後台與 APNs 轉送、不保存),類型與勾選不變,但說明要補上,逐項見 `privacy-labels.md`「0.58.0 更新」,**使用者親自在 App Store Connect 填寫** | 主 session | ⬜ |
 | 1.12 | 中繼資料(英文、繁中)、截圖(6.9 吋 iPhone、13 吋 iPad,在模擬器以 Demo 主機手動拍) | 主 session | ⬜ |
 | 1.15 | 供應地區：排除歐盟 27 國(DSA 貿易商狀態)與中國大陸(ICP 備案),共 147 個地區(`app-store-metadata.md`) | 主 session | ✅ |
 | 1.13 | 審查資訊：備註貼 `review-notes.md` 的英文段落、勾「不需要登入」、聯絡資訊 | 主 session | ⬜ |
@@ -32,7 +32,7 @@
 | 1.20 | 真機驗證一次:鎖定畫面與通知中心分組(同主機同 workspace 疊成一組、副標題是主機名稱、改主機名稱後新通知跟著變) | 使用者 | ⬜ |
 
 | 1.21 | 小工具與即時動態 Extension 的 App ID `com.raychiu.purrdr.widgets`(#763):匯出時雲端管理簽章用 API key 會自動註冊;若沒自動建立,手動新增並勾 App Groups = `group.com.raychiu.purrdr`;testflight-beta.yml 的 entitlements 檢查要看到 `widgets-app-group` | 使用者 | ⬜ |
-| 1.22 | 真機＋真後台驗證一次(#763):登入後有 Agent 在忙時鎖定畫面出現即時動態(最多 5 列、需要你排最前)、App 在背景時由後台推播更新、點「需要你」那列開到核准卡、桌面小工具同步、過期的列消失、登出後即時動態與小工具清空;確認後台的 `agentId` 與 app 的 pane id 一致 | 使用者 | ⬜ |
+| 1.22 | 真機＋真後台驗證一次(#763):登入後有 Agent 在忙時鎖定畫面出現即時動態(最多 5 列、需要你排最前)、App 在背景時由後台推播更新、點「需要你」那列開到核准卡、桌面小工具同步、過期的列消失、登出後即時動態與小工具清空;確認後台的 `agentId` 與 app 的 pane id 一致;設定 > 即時動態(#987):顯示中時狀態是「顯示中」、滑掉後變「已關閉」且不會自動重開、按「重新顯示」立刻再出現;到 iPhone 設定關掉即時動態後狀態是「已關閉(系統設定)」、按鈕停用、出現兩步說明,「打開設定」跳到 Purrdr 的系統設定頁;沒有 Agent 在忙時按「重新顯示」狀態是「目前沒有需要顯示的 Agent」;登出後顯示「登入後才能使用」 | 使用者 | ⬜ |
 
 ## 2. TestFlight CI
 

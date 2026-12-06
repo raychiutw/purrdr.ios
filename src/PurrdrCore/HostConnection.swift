@@ -32,6 +32,10 @@ public protocol HostConnection: Sendable {
     /// 主機會不會在送出前比對 `SendExpectation`(#304)。`false` 時 herdr 請求不帶比對欄位(SSH 主機、舊版主機服務)。
     func checksSendExpectations() async -> Bool
 
+    /// 主機認不認得送出識別碼(`idempotency_key`,#892):認得時斷線後可以用同一個識別碼自動重送,Agent 只收到一次。
+    /// 不認得的連線(測試用的 herdr wire 替身)照舊「連線層失敗不重送」。
+    func supportsIdempotentSend() async -> Bool
+
     // MARK: - 型別化操作(ADR-0015)
 
     /// 讀主機目前的全量狀態。SSH 以 herdr 的 `session.snapshot` 實作，HTTPS 直接對應 `agents.list`。
@@ -162,6 +166,9 @@ extension HostConnection {
 
     /// herdr 不認得比對欄位：SSH 主機的對象由送出前重讀的 snapshot 確認。
     public func checksSendExpectations() async -> Bool { false }
+
+    /// 沒有主機服務的連線不認得送出識別碼。
+    public func supportsIdempotentSend() async -> Bool { false }
 }
 
 /// 包住另一個主機連線、把每個操作轉給它的連線(測試與 UI 測試的替身用):只覆寫需要改的操作。
@@ -182,6 +189,7 @@ extension ForwardingHostConnection {
     public func hostServiceVersion() async throws -> String? { try await base.hostServiceVersion() }
     public func hostServiceID() async throws -> String? { try await base.hostServiceID() }
     public func checksSendExpectations() async -> Bool { await base.checksSendExpectations() }
+    public func supportsIdempotentSend() async -> Bool { await base.supportsIdempotentSend() }
     public func beginQuickDisconnectDetection() async { await base.beginQuickDisconnectDetection() }
     public func endQuickDisconnectDetection() async { await base.endQuickDisconnectDetection() }
     public func allowTailscaleCheckRetry() async { await base.allowTailscaleCheckRetry() }
@@ -267,14 +275,20 @@ public struct AgentStartRequest: Sendable, Equatable {
     public var resumeSession: String?
     /// herdr 等 agent 就緒的時間;我方期限再加 60 秒(見 `HerdrClient.startDeadline(timeout:)`)。
     public var timeout: Duration
+    /// 送出識別碼(#892):重送同一次啟動時沿用,主機服務不會再啟動一次。
+    public var idempotencyKey: String?
 
-    public init(name: String, kind: String, paneID: String, arguments: [String], resumeSession: String? = nil, timeout: Duration) {
+    public init(
+        name: String, kind: String, paneID: String, arguments: [String], resumeSession: String? = nil, timeout: Duration,
+        idempotencyKey: String? = nil
+    ) {
         self.name = name
         self.kind = kind
         self.paneID = paneID
         self.arguments = arguments
         self.resumeSession = resumeSession
         self.timeout = timeout
+        self.idempotencyKey = idempotencyKey
     }
 }
 

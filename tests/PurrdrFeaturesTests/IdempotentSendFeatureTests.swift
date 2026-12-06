@@ -1,0 +1,244 @@
+import Foundation
+import PurrdrAgentFeatures
+import PurrdrCore
+import PurrdrSSH
+import PurrdrTestSupport
+import Testing
+
+/// 冪等送出的畫面層(#892):識別碼在送出管線入口產生、隨離線佇列保存;回音區分「傳送中」與「已送達」;
+/// 重試沿用同一個識別碼(主機重啟後才換新的);同一個對話依序送出。
+@MainActor
+@Suite("冪等送出:聊天與離線佇列")
+struct IdempotentSendFeatureTests {
+    static let paneID = "w1:p6"
+    static let session = "00000000-0000-0000-0000-000000000001"
+    nonisolated static let start = Date(timeIntervalSince1970: 1_794_614_400)
+
+    static func snapshot() -> Data {
+        Fixtures.modifiedLine("session.snapshot.ndjson") { SnapshotEdit.agent(paneID, in: &$0) { $0["agent_status"] = "idle" } }
+    }
+
+    static func opened(lane: SendLane? = nil) async -> (FakeHostConnection, ConversationModel) {
+        let connection = FakeHostConnection()
+        let model = ConversationModel(
+            client: HerdrClient(connection: connection), transcripts: TranscriptReader(connection: connection), paneID: paneID,
+            knownSessionID: session, cache: InMemoryConversationCache(), clock: ConversationClock(now: { start }),
+            links: .init(sendLane: lane))
+        await connection.expect(.snapshot, wire: snapshot())
+        await model.poll()
+        return (connection, model)
+    }
+
+    /// 等條件成立(讓出主執行緒給背景 task)。
+    static func eventually(_ condition: @MainActor () async -> Bool) async -> Bool {
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: asyncWaitLimit)
+        while clock.now < deadline {
+            if await condition() { return true }
+            await Task.yield()
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+        return false
+    }
+
+    // MARK: - 聊天
+
+    @Test("送出帶送出識別碼;主機收下(結果還沒回)時回音就從「傳送中」變成「已送達」")
+    func echoShowsDeliveredOnAcceptance() async throws {
+        let (connection, model) = await Self.opened()
+        await connection.setAcceptsSubmissions(true)
+        await connection.expect(.snapshot, wire: Self.snapshot())
+        await connection.stub(.agentPrompt, PromptReply(writtenOnly: false))
+        await connection.hold("agent.prompt")
+        model.draft = "hi"
+
+        let sending = Task { await model.send() }
+        #expect(await Self.eventually { await connection.heldCount == 1 })
+        #expect(model.echoes.first?.state == .sent)
+        await connection.releaseHeld()
+        await sending.value
+
+        let keys = await connection.promptKeys
+        #expect(keys.count == 1)
+        #expect(keys.first??.isEmpty == false)
+        #expect(model.echoes.first?.idempotencyKey == keys.first ?? nil)
+    }
+
+    @Test("主機還沒收下:回音維持「傳送中」")
+    func echoStaysSendingUntilAccepted() async throws {
+        let (connection, model) = await Self.opened()
+        await connection.expect(.snapshot, wire: Self.snapshot())
+        await connection.stub(.agentPrompt, PromptReply(writtenOnly: false))
+        await connection.hold("agent.prompt")
+        model.draft = "hi"
+
+        let sending = Task { await model.send() }
+        #expect(await Self.eventually { await connection.heldCount == 1 })
+        #expect(model.echoes.first?.state == .sending)
+        await connection.releaseHeld()
+        await sending.value
+        #expect(model.echoes.first?.state == .sent)
+    }
+
+    @Test("無法確認後重試:沿用同一個送出識別碼(主機認得,不會交給 Agent 兩次)")
+    func retryReusesKey() async throws {
+        let (connection, model) = await Self.opened()
+        await connection.expect(.snapshot, wire: Self.snapshot())
+        await connection.stub(.agentPrompt, failure: HostServiceError.connectionLost)
+        model.draft = "做完了嗎"
+        await model.send()
+        let echo = try #require(model.echoes.first)
+        #expect(echo.state == .failed(.unconfirmed(.connectionLost)))
+
+        await connection.expect(.snapshot, wire: Self.snapshot())
+        await connection.stub(.agentPrompt, PromptReply(writtenOnly: false))
+        await model.retry(echoID: echo.id)
+
+        let keys = await connection.promptKeys
+        #expect(keys.count == 2)
+        #expect(keys[0] != nil)
+        #expect(keys[0] == keys[1])
+    }
+
+    @Test("主機重啟前沒做完:回音說明主機重啟;重試換新的送出識別碼")
+    func retryAfterHostRestartUsesNewKey() async throws {
+        let (connection, model) = await Self.opened()
+        await connection.expect(.snapshot, wire: Self.snapshot())
+        await connection.stub(.agentPrompt, failure: HerdrError.herdr(code: HerdrError.requestInterruptedCode, message: "restarted"))
+        model.draft = "做完了嗎"
+        await model.send()
+        let echo = try #require(model.echoes.first)
+        #expect(echo.state == .failed(.unconfirmed(.hostRestarted)))
+
+        await connection.expect(.snapshot, wire: Self.snapshot())
+        await connection.stub(.agentPrompt, PromptReply(writtenOnly: false))
+        await model.retry(echoID: echo.id)
+
+        let keys = await connection.promptKeys
+        #expect(keys.count == 2)
+        #expect(keys[1] != nil)
+        #expect(keys[0] != keys[1])
+    }
+
+    // MARK: - 送出管線與離線佇列
+
+    @Test("識別碼在送出管線入口產生,每則不同;步驟改過內容也保留")
+    func outgoingPromptHasKey() async {
+        let first = OutgoingPrompt(text: "a", paneID: Self.paneID, expectedSession: nil, createdAt: Self.start)
+        let second = OutgoingPrompt(text: "a", paneID: Self.paneID, expectedSession: nil, createdAt: Self.start)
+        #expect(!first.idempotencyKey.isEmpty)
+        #expect(first.idempotencyKey != second.idempotencyKey)
+
+        let pipeline = SendPipeline(steps: [SendStepClosure { prompt, _ in
+            var changed = prompt
+            changed.text = "改過"
+            return .proceed(changed)
+        }])
+        guard case .proceed(let prepared) = await pipeline.prepare(first) else { Issue.record("被擋下"); return }
+        #expect(prepared.idempotencyKey == first.idempotencyKey)
+    }
+
+    @Test("排進離線佇列的訊息保存識別碼;重連補送帶同一個識別碼")
+    func offlineQueueKeepsKey() async {
+        var keys: [String?] = []
+        let queue = OfflineQueue(host: "demo", store: InMemoryOfflineQueueStore(), now: { Self.start }) { _, destination in
+            keys.append(destination.idempotencyKey)
+            return .delivered
+        }
+        let prompt = OutgoingPrompt(text: "排隊", paneID: Self.paneID, expectedSession: "s-1", createdAt: Self.start, workspaceID: "w1")
+        queue.enqueue(prompt)
+        #expect(queue.entries.first?.idempotencyKey == prompt.idempotencyKey)
+
+        await queue.reconcile(with: HostSnapshot(version: "0.9.5", agents: [
+            Agent(paneID: Self.paneID, workspaceID: "w1", kind: "claude", status: .idle, session: AgentSessionReference(kind: "id", value: "s-1"))
+        ]))
+
+        #expect(keys == [prompt.idempotencyKey])
+    }
+
+    @Test("舊版存的離線佇列(沒有識別碼)讀得回來;補送時補一個識別碼")
+    func legacyQueueWithoutKeyLoads() async throws {
+        let blobs = ProtectedOfflineQueueStoreTests.MemoryBlobs()
+        let legacyEntry = #"[{"id":"7D3A9C1E-1111-4222-8333-944455556666","text":"舊的","paneID":"w1:p6","workspaceID":"w1","sessionID":"s-1","createdAt":"# +
+            "\(Self.start.timeIntervalSinceReferenceDate)}]"
+        blobs.seed(Data(legacyEntry.utf8), account: "demo")
+        let store = ProtectedOfflineQueueStore(blobs: blobs, legacy: ProtectedOfflineQueueStoreTests.emptyLegacy())
+        var keys: [String?] = []
+        let queue = OfflineQueue(host: "demo", store: store, now: { Self.start }) { _, destination in
+            keys.append(destination.idempotencyKey)
+            return .delivered
+        }
+        let entry = try #require(queue.entries.first)
+        #expect(entry.text == "舊的")
+        #expect(entry.idempotencyKey == nil)
+
+        await queue.reconcile(with: HostSnapshot(version: "0.9.5", agents: [
+            Agent(paneID: Self.paneID, workspaceID: "w1", kind: "claude", status: .idle, session: AgentSessionReference(kind: "id", value: "s-1"))
+        ]))
+
+        #expect(keys.count == 1)
+        #expect(keys.first??.isEmpty == false)
+    }
+
+    // MARK: - 依序送出
+
+    @Test("同一個對話依序送出:前一則送完,後一則才開始;不同對話不互等")
+    func laneSerializesPerPane() async {
+        let lane = SendLane()
+        var log: [String] = []
+        let gate = AsyncStream<Void>.makeStream()
+
+        let first = Task { @MainActor in
+            await lane.run(pane: "p1") {
+                log.append("first start")
+                for await _ in gate.stream { break }
+                log.append("first end")
+            }
+        }
+        #expect(await Self.eventually { log == ["first start"] })
+        let second = Task { @MainActor in
+            await lane.run(pane: "p1") { log.append("second") }
+        }
+        let other = Task { @MainActor in
+            await lane.run(pane: "p2") { log.append("other pane") }
+        }
+        await other.value
+        #expect(log == ["first start", "other pane"])
+
+        gate.continuation.yield()
+        await first.value
+        await second.value
+        #expect(log == ["first start", "other pane", "first end", "second"])
+    }
+
+    @Test("離線佇列補送與聊天送出共用同一條依序送出的線")
+    func offlineQueueUsesLane() async {
+        let lane = SendLane()
+        var log: [String] = []
+        let gate = AsyncStream<Void>.makeStream()
+        let queue = OfflineQueue(host: "demo", store: InMemoryOfflineQueueStore(), now: { Self.start }, lane: lane) { text, _ in
+            log.append(text)
+            return .delivered
+        }
+        queue.enqueue(OutgoingPrompt(text: "補送", paneID: Self.paneID, expectedSession: "s-1", createdAt: Self.start, workspaceID: "w1"))
+        let holding = Task { @MainActor in
+            await lane.run(pane: Self.paneID) {
+                log.append("聊天送出中")
+                for await _ in gate.stream { break }
+            }
+        }
+        #expect(await Self.eventually { log == ["聊天送出中"] })
+        let replay = Task { @MainActor in
+            await queue.reconcile(with: HostSnapshot(version: "0.9.5", agents: [
+                Agent(paneID: Self.paneID, workspaceID: "w1", kind: "claude", status: .idle, session: AgentSessionReference(kind: "id", value: "s-1"))
+            ]))
+        }
+        for _ in 0..<20 { await Task.yield() }
+        #expect(log == ["聊天送出中"])
+
+        gate.continuation.yield()
+        await holding.value
+        await replay.value
+        #expect(log == ["聊天送出中", "補送"])
+    }
+}

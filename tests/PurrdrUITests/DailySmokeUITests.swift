@@ -184,7 +184,14 @@ final class DailySmokeUITests: XCTestCase {
         step("終端機") {
             app.openConversationTerminal()
             XCTAssertTrue(app.descendants(matching: .any)["terminal.screen"].firstMatch.waitUntilExists(timeout: 10), "沒有打開終端機")
-            back(app)
+            // 互切(#919):終端機頂列的聊天鈕回到該 Agent 的對話,聊天頂列的終端機鈕念「Terminal」。
+            // 標題成為選單後頂列變擠(#920),聊天鈕可能收進「More」溢出選單,所以走 tapToolbarItem。
+            XCTAssertTrue(app.waitForTerminalHeader(containing: "Done", timeout: 10), app.terminalHeader)
+            app.tapToolbarItem("chat.open", overflowLabel: "Chat")
+            XCTAssertTrue(app.conversationBar.waitUntilExists(timeout: 10), "點聊天鈕後沒有回到對話")
+            let toTerminal = app.buttons["terminal.open"].firstMatch
+            XCTAssertTrue(toTerminal.waitUntilExists(timeout: 5), "回到對話後沒有終端機鈕")
+            XCTAssertEqual(toTerminal.label, "Terminal", "終端機鈕的 VoiceOver 標籤")
         }
         step("別的聊天變成需要你:橫幅出現,點了開 notes 的聊天") {
             let open = app.buttons["needsYou.banner.open"]
@@ -270,7 +277,9 @@ final class DailySmokeUITests: XCTestCase {
             let used = app.buttons["Used"].firstMatch
             XCTAssertTrue(app.scrollIntoView(used, search: .down) || used.exists, "聊天與輸入沒有用量顯示的「已用」(#389)")
             app.openSettingsTab()
-            XCTAssertTrue(app.buttons["settings.accountCard"].firstMatch.exists, "返回後沒有回到設定根頁")
+            // 根頁往下捲過(上一步把列捲到「結束 Demo」膠囊上方),帳號卡在畫面外時是 lazy,先捲回最上面。
+            let accountCard = app.buttons["settings.accountCard"].firstMatch
+            XCTAssertTrue(app.scrollIntoView(accountCard, search: .up) || accountCard.exists, "返回後沒有回到設定根頁")
         }
         step("新增聊天") {
             app.openNewChat()

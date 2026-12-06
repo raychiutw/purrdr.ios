@@ -49,7 +49,7 @@ struct DemoAgentRequestsTests {
         #expect(permission.paneId == "w2:p1")
         #expect(permission.permission?.toolName == "Bash")
 
-        try await connection.answerPermission(agentRequestID: permission.agentRequestId, choice: .allowOnce)
+        _ = try await connection.answerPermission(agentRequestID: permission.agentRequestId, choice: .allowOnce)
 
         let closed = try await Self.next(&updates)
         #expect(closed == .closed(id: permission.agentRequestId, outcome: .answered))

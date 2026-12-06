@@ -1,4 +1,5 @@
 import Foundation
+import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrHTTPS
 import Synchronization
@@ -14,9 +15,9 @@ struct HTTPSAgentRequestsTests {
 
     private static func start(
         features: [String]? = ["agent_requests"], readOnly: Bool = false, pending: String = pendingJSON, answerError: String? = nil,
-        questionResult: String = #"{"outcome":"adopted"}"#
+        questionResult: String = #"{"outcome":"adopted"}"#, messageDelivered: Bool? = nil
     ) -> (connection: HTTPSHostConnection, socket: RequestSocket) {
-        let socket = RequestSocket(features: features, readOnly: readOnly, pending: pending, answerError: answerError, questionResult: questionResult)
+        let socket = RequestSocket(features: features, readOnly: readOnly, pending: pending, answerError: answerError, questionResult: questionResult, messageDelivered: messageDelivered)
         return (HTTPSHostConnection(transport: socket, deviceToken: { "token-ok" }), socket)
     }
 
@@ -162,7 +163,7 @@ struct HTTPSAgentRequestsTests {
     func answerSendsDecision(choice: PermissionChoice, decision: String, optionIndex: Int?) async throws {
         let (connection, socket) = Self.start()
 
-        try await connection.answerPermission(agentRequestID: "a1", choice: choice)
+        _ = try await connection.answerPermission(agentRequestID: "a1", choice: choice)
 
         let sent = try #require(socket.messages(ofType: "permission.answer").first)
         #expect(sent["agent_request_id"] as? String == "a1")
@@ -170,12 +171,82 @@ struct HTTPSAgentRequestsTests {
         #expect(sent["option_index"] as? Int == optionIndex)
     }
 
+    @Test("拒絕並說明:decision 是 deny、message 照收到的理由送(去空白由 model 負責);一般拒絕不帶 message")
+    func denyWithReasonSendsMessage() async throws {
+        let (connection, socket) = Self.start()
+
+        _ = try await connection.answerPermission(agentRequestID: "a1", choice: .denyWithReason("改用 rg"))
+        _ = try await connection.answerPermission(agentRequestID: "a2", choice: .denyWithReason("  "))
+        _ = try await connection.answerPermission(agentRequestID: "a3", choice: .deny)
+
+        let sent = socket.messages(ofType: "permission.answer")
+        #expect(sent.count == 3)
+        #expect(sent[0]["decision"] as? String == "deny")
+        #expect(sent[0]["message"] as? String == "改用 rg")
+        #expect(sent[1]["message"] as? String == "  ")
+        #expect(sent[2]["message"] == nil)
+    }
+
+    @Test("message_delivered 帶進回條:false 是理由沒送到,沒有欄位是 nil")
+    func messageDeliveredReachesReceipt() async throws {
+        let (notDelivered, _) = Self.start(messageDelivered: false)
+        let (delivered, _) = Self.start(messageDelivered: true)
+        let (absent, _) = Self.start()
+
+        #expect(try await notDelivered.answerPermission(agentRequestID: "a1", choice: .denyWithReason("x")).reasonDelivered == false)
+        #expect(try await delivered.answerPermission(agentRequestID: "a1", choice: .denyWithReason("x")).reasonDelivered == true)
+        #expect(try await absent.answerPermission(agentRequestID: "a1", choice: .denyWithReason("x")).reasonDelivered == nil)
+    }
+
+    /// Antigravity 的 `run_command` 請求(purrdr.host#207):`options` 一律空,工具參數是 agy 的 `CommandLine`。
+    private static let antigravityPending = """
+    {"agent_request_id":"agy1","kind":"permission","pane_id":"w2:p1","session_id":"s","opened_at":1,\
+    "permission":{"tool_name":"run_command","tool_input_json":"{\\"CommandLine\\":\\"echo hello-probe\\",\\"WaitMsBeforeAsync\\":5000}","options":[]}}
+    """
+
+    @MainActor
+    @Test("Antigravity run_command 請求走完核准卡:預覽是指令、沒有 Claude 選項;允許一次、拒絕、拒絕並說明送對應欄位(#970)")
+    func antigravityRunCommandApprovalEndToEnd() async throws {
+        let (connection, socket) = Self.start(
+            features: ["agent_requests", "deny_reason", "antigravity_approval"], pending: Self.antigravityPending)
+        let model = AgentRequestsModel(host: connection)
+        let observing = Task { await model.observe() }
+        defer { observing.cancel() }
+        for _ in 0..<200 where !model.isLive { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(model.isLive)
+
+        let card = try #require(model.card(forPane: "w2:p1"))
+        let permission = try #require(card.request.permission)
+        #expect(permission.toolName == "run_command")
+        #expect(permission.options.isEmpty)
+        #expect(ApprovalText.inputPreview(permission.toolInputJson) == "echo hello-probe")
+        #expect(model.supportsDenyReason)
+
+        #expect(await model.answer(.denyWithReason("改用 ls"), forPane: "w2:p1") == .sent)
+        let sent = socket.messages(ofType: "permission.answer")
+        #expect(sent.count == 1)
+        #expect(sent[0]["agent_request_id"] as? String == "agy1")
+        #expect(sent[0]["decision"] as? String == "deny")
+        #expect(sent[0]["message"] as? String == "改用 ls")
+        #expect(sent[0]["option_index"] == nil)
+    }
+
+    @Test("Antigravity 請求直接回答:允許一次是 allow_once、拒絕是 deny 且不帶 message,都沒有 option_index")
+    func antigravityPlainAnswers() async throws {
+        let (connection, socket) = Self.start(pending: Self.antigravityPending)
+        _ = try await connection.answerPermission(agentRequestID: "agy1", choice: .allowOnce)
+        _ = try await connection.answerPermission(agentRequestID: "agy1", choice: .deny)
+        let sent = socket.messages(ofType: "permission.answer")
+        #expect(sent.map { $0["decision"] as? String } == ["allow_once", "deny"])
+        #expect(sent.allSatisfy { $0["option_index"] == nil && $0["message"] == nil })
+    }
+
     @Test("回答時請求已結束(agent_request_unknown):丟 gone")
     func answerAfterClosedIsGone() async throws {
         let (connection, _) = Self.start(answerError: "agent_request_unknown")
 
         await #expect(throws: AgentRequestError.gone) {
-            try await connection.answerPermission(agentRequestID: "a1", choice: .allowOnce)
+            _ = try await connection.answerPermission(agentRequestID: "a1", choice: .allowOnce)
         }
     }
 
@@ -183,7 +254,7 @@ struct HTTPSAgentRequestsTests {
     func answerTerminalOnlyThrowsTerminalOnly() async throws {
         let (permissionConnection, _) = Self.start(answerError: "agent_request_terminal_only")
         await #expect(throws: AgentRequestError.terminalOnly) {
-            try await permissionConnection.answerPermission(agentRequestID: "a1", choice: .allowOnce)
+            _ = try await permissionConnection.answerPermission(agentRequestID: "a1", choice: .allowOnce)
         }
         let (questionConnection, _) = Self.start(answerError: "agent_request_terminal_only")
         await #expect(throws: AgentRequestError.terminalOnly) {
@@ -196,7 +267,7 @@ struct HTTPSAgentRequestsTests {
         let (connection, _) = Self.start(answerError: "read_only_device")
 
         await #expect(throws: HostServiceError.readOnlyDevice) {
-            try await connection.answerPermission(agentRequestID: "a1", choice: .deny)
+            _ = try await connection.answerPermission(agentRequestID: "a1", choice: .deny)
         }
     }
 
@@ -217,12 +288,14 @@ private final class RequestSocket: HostServiceTransport, WebSocketSession {
     private let pending: String
     private let answerError: String?
     private let questionResult: String
+    private let messageDelivered: Bool?
     private let recorded = Mutex<[String]>([])
     private let streamID = Mutex<String?>(nil)
     private let mailbox = RequestMailbox()
 
-    init(features: [String]?, readOnly: Bool, pending: String, answerError: String?, questionResult: String) {
+    init(features: [String]?, readOnly: Bool, pending: String, answerError: String?, questionResult: String, messageDelivered: Bool? = nil) {
         self.questionResult = questionResult
+        self.messageDelivered = messageDelivered
         self.features = features
         self.readOnly = readOnly
         self.pending = pending
@@ -266,6 +339,7 @@ private final class RequestSocket: HostServiceTransport, WebSocketSession {
                 reply = ["type": "error", "code": answerError, "message": "x"]
             } else {
                 reply = ["type": "permission.answer.result", "agent_request_id": message["agent_request_id"] as? String ?? ""]
+                if let messageDelivered { reply["message_delivered"] = messageDelivered }
             }
         case "question.answer":
             if let answerError {

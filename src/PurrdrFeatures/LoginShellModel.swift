@@ -24,6 +24,7 @@ public final class LoginShellModel: TerminalSessionModel {
     public private(set) var modifiers: TerminalModifiers = []
     private var fontSizing: TerminalFontSizing
     public var fontSize: Double { fontSizing.current }
+    public var defaultFontSize: Double { fontSizing.defaultSize }
     public var notice: DisplayedError?
     public let title: String
     public var usesRemoteScroll: Bool { false }
@@ -48,9 +49,9 @@ public final class LoginShellModel: TerminalSessionModel {
         channel: any HostChannel, title: String, resizeDebounce: Duration = .milliseconds(250),
         sleep: @escaping Sleep = Sleeping.task,
         fontSizeStore: any TerminalFontSizeStore = InMemoryTerminalFontSizeStore(),
-        calloutFontSize: @escaping () -> Double = { TerminalFontSize.default }
+        systemFontSize: @escaping () -> Double = { TerminalFontSize.default }
     ) {
-        fontSizing = TerminalFontSizing(store: fontSizeStore, calloutFontSize: calloutFontSize)
+        fontSizing = TerminalFontSizing(store: fontSizeStore, systemFontSize: systemFontSize)
         self.channel = channel
         self.title = title
         self.resizeDebounce = resizeDebounce

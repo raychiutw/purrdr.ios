@@ -170,14 +170,18 @@ final class FakeHostService: Sendable {
     struct PushHost: Sendable {
         /// 裝置 id → 配對的靜音清單。
         var pairings: [String: [String]] = [:]
+        /// 開了「通知帶內容」的裝置(`include_preview`,#961)。
+        var previews: Set<String> = []
         var pluginInstalled = false
         var pluginInstalledByPurrdr = false
 
         func result(_ type: String, requestID: String?, deviceID: String) -> [String: Any] {
-            [
+            var result: [String: Any] = [
                 "type": type, "request_id": requestID as Any, "plugin_installed": pluginInstalled,
                 "paired": pairings[deviceID] != nil, "other_devices": pairings.keys.filter { $0 != deviceID }.count,
             ]
+            if type == "push.status.result", pairings[deviceID] != nil { result["include_preview"] = previews.contains(deviceID) }
+            return result
         }
     }
 
@@ -465,9 +469,10 @@ final class FakeHostService: Sendable {
             return [.text(Self.json(object))]
         case "usage.codex", "usage.claude", "usage.antigravity", "antigravity_usage.status", "antigravity_usage.install", "antigravity_usage.remove", "usage.session_context", "claude_usage.status", "claude_usage.install",
             "claude_usage.remove", "directory.list", "slash.list", "authorized_key.restore",
-            "claude_hooks.status", "claude_hooks.remove":
+            "claude_hooks.status", "claude_hooks.install", "claude_hooks.remove",
+            "antigravity_hooks.status", "antigravity_hooks.install", "antigravity_hooks.remove":
             if ["claude_usage.install", "claude_usage.remove", "antigravity_usage.install", "antigravity_usage.remove",
-                "claude_hooks.remove", "authorized_key.restore"].contains(type),
+                "claude_hooks.install", "claude_hooks.remove", "antigravity_hooks.install", "antigravity_hooks.remove", "authorized_key.restore"].contains(type),
                let token = Self.token(authorization), settings.readOnlyTokens.contains(token) {
                 return [.text(Self.error(requestID, "read_only_device"))]
             }
@@ -640,6 +645,9 @@ final class FakeHostService: Sendable {
                 // 已配對時只改靜音清單，不碰外掛(主機服務的規則)。
                 guard host.pairings[deviceID] != nil else { return errorReply("push_not_paired", "not paired") }
                 host.pairings[deviceID] = message["muted"] as? [String] ?? []
+                if let include = message["include_preview"] as? Bool {
+                    if include { host.previews.insert(deviceID) } else { host.previews.remove(deviceID) }
+                }
             case "push.install":
                 if !host.pluginInstalled {
                     if let failure = settings.pushInstallFailure { return errorReply("push_plugin_failed", failure) }
@@ -647,8 +655,14 @@ final class FakeHostService: Sendable {
                     host.pluginInstalledByPurrdr = true
                 }
                 host.pairings[deviceID] = muted
+                if (message["pairing"] as? [String: Any])?["include_preview"] as? Bool == true {
+                    host.previews.insert(deviceID)
+                } else {
+                    host.previews.remove(deviceID)
+                }
             case "push.remove":
                 host.pairings[deviceID] = nil
+                host.previews.remove(deviceID)
                 if host.pairings.isEmpty && host.pluginInstalledByPurrdr {
                     if let failure = settings.pushRemoveFailure { return errorReply("push_plugin_failed", failure) }
                     host.pluginInstalled = false

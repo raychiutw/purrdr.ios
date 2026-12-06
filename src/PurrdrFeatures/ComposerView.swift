@@ -94,6 +94,10 @@ struct ComposerBar: View {
                     // 輸入框被拿掉時系統不會回報失焦,自己清掉,讓讓位規則不以為鍵盤還在。
                     if shown { isFocused = false }
                 }
+                .onChange(of: model.composerFocusRequest) { _, _ in
+                    // 引用 Agent 的話後(#894):叫出鍵盤,使用者接著打字;面板開著時不搶焦點。
+                    if inlinePanel == nil { isFocused = true }
+                }
                 #if os(iOS)
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
                     guard let frame = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue,
@@ -542,6 +546,7 @@ extension SendNotice {
         case .unconfirmed(.connectionLost): String(localized: "The connection dropped while sending. The message may have arrived; check the chat before sending again.")
         case .unconfirmed(.mayBeInTerminal): String(localized: "Couldn’t confirm delivery. The message may be stuck in the terminal.")
         case .unconfirmed(.codexNoReceipt): String(localized: "Sent to Codex, but Codex hasn’t confirmed it yet. Check the host before trying again.")
+        case .unconfirmed(.hostRestarted): String(localized: "The host restarted before this message finished. Check the chat before sending again.")
         case .panelKeysFailed: String(localized: "Couldn’t send the keys to the host. Check the panel in the terminal.")
         case .modelSwitchFailed: String(localized: "Couldn’t switch the model. This chat keeps using its current model.")
         case .readOnlyDevice: String(localized: "This device is paired read-only, so it can’t send anything to this host.")
@@ -621,7 +626,7 @@ struct EchoBubbleView: View {
                 .font(.caption)
                 .foregroundStyle(.secondaryText)
         case .sent:
-            Text("Sent")
+            Text("Delivered")
                 .font(.caption)
                 .foregroundStyle(.secondaryText)
         case .failed(let failure):

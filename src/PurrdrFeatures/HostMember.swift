@@ -88,6 +88,8 @@ package final class HostMember {
     var codexLauncher: CodexLauncherModel?
     /// 這台主機的 Agent 整合(#828):設定頁、新增聊天、聊天卡片共用一份,成員重建時一起丟掉。
     var agentIntegration: AgentIntegrationModel?
+    /// 這台主機的 Claude Code hook 設定(#989):聊天卡片的開啟入口用,成員重建時一起丟掉。
+    var claudeHooks: ClaudeHooksSettingsModel?
 
     /// 成員只依能力組建立畫面 model(#563):不看連線方式。
     init(

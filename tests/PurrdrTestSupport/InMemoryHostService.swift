@@ -17,6 +17,7 @@ public final class InMemoryHostService: HostServiceTransport {
         var heldReplies: [HeldReply] = []
         var failures: [String: [HostServiceProtocol.ErrorMessage]] = [:]
         var openFailure: (any Error)?
+        var droppingAfterAccept: [String] = []
     }
 
     private struct HeldReply {
@@ -92,6 +93,11 @@ public final class InMemoryHostService: HostServiceTransport {
         state.withLock { $0.failures[operation, default: []].append(failure) }
     }
 
+    /// 下一個 `operation` 請求只回 `request.accepted`(主機已收下),接著斷線:結果沒回到手機(冪等送出,#892)。
+    public func dropAfterAccepting(_ operation: String) {
+        state.withLock { $0.droppingAfterAccept.append(operation) }
+    }
+
     /// 設了就讓之後開連線都丟這個錯(連不上主機);`nil` 回復正常。
     public func setOpenFailure(_ failure: (any Error)?) {
         state.withLock { $0.openFailure = failure }
@@ -108,7 +114,16 @@ public final class InMemoryHostService: HostServiceTransport {
 
     public func open(bearerToken: String) async throws -> any WebSocketSession {
         if let openFailure = state.withLock({ $0.openFailure }) { throw openFailure }
-        let session = InMemoryHostServiceSession(respond: { [self] message, session in respond(to: message, from: session) })
+        let session = InMemoryHostServiceSession(respond: { [self] message, session in
+            let replies = respond(to: message, from: session)
+            let drops = state.withLock { state -> Bool in
+                guard let index = state.droppingAfterAccept.firstIndex(of: message.operation) else { return false }
+                state.droppingAfterAccept.remove(at: index)
+                return true
+            }
+            guard drops else { return (replies, false) }
+            return (replies.filter { if case .requestAccepted = $0 { true } else { false } }, true)
+        })
         state.withLock {
             $0.openCount += 1
             $0.sessions.append(session)
@@ -148,12 +163,13 @@ public final class InMemoryHostService: HostServiceTransport {
 
 /// 一條記憶體連線:收協定訊息、把回應放進收件匣。
 final class InMemoryHostServiceSession: WebSocketSession {
-    private let respond: @Sendable (HostServiceProtocol.ClientMessage, InMemoryHostServiceSession) -> [HostServiceProtocol.ServerMessage]
+    /// 回應與回完之後要不要斷線。
+    private let respond: @Sendable (HostServiceProtocol.ClientMessage, InMemoryHostServiceSession) -> ([HostServiceProtocol.ServerMessage], Bool)
     private let inbox: AsyncStream<WebSocketMessage>
     private let outbox: AsyncStream<WebSocketMessage>.Continuation
     private let isClosed = Mutex(false)
 
-    init(respond: @escaping @Sendable (HostServiceProtocol.ClientMessage, InMemoryHostServiceSession) -> [HostServiceProtocol.ServerMessage]) {
+    init(respond: @escaping @Sendable (HostServiceProtocol.ClientMessage, InMemoryHostServiceSession) -> ([HostServiceProtocol.ServerMessage], Bool)) {
         self.respond = respond
         (inbox, outbox) = AsyncStream<WebSocketMessage>.makeStream()
     }
@@ -166,7 +182,9 @@ final class InMemoryHostServiceSession: WebSocketSession {
     func send(_ text: String) async throws {
         guard !isClosed.withLock({ $0 }) else { throw HostServiceError.connectionLost }
         guard let message = try? JSONDecoder().decode(HostServiceProtocol.ClientMessage.self, from: Data(text.utf8)) else { return }
-        for reply in respond(message, self) { deliver(reply) }
+        let (replies, drops) = respond(message, self)
+        for reply in replies { deliver(reply) }
+        if drops { await close() }
     }
 
     func receive() async throws -> WebSocketMessage {

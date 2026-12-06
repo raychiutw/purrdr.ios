@@ -24,7 +24,9 @@ public enum JournalMessageDecoder {
                 return .toolCall(id: object["id"] as? String, name: name, input: object["input"] as? String ?? "", path: object["path"] as? String)
             }
         case "toolResult":
-            return .toolResult(callID: object["callId"] as? String, text: text ?? "", isError: object["isError"] as? Bool ?? false)
+            // 截斷的結果才帶來源(truncated 與 source 同時有才算,#901)。
+            let source = (object["truncated"] as? Bool == true ? object["source"] as? String : nil).flatMap { $0.isEmpty ? nil : $0 }
+            return .toolResult(callID: object["callId"] as? String, text: text ?? "", isError: object["isError"] as? Bool ?? false, source: source)
         case "skill":
             if let name = object["name"] as? String { return .skill(name: name) }
         case "interruption":

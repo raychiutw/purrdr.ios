@@ -137,6 +137,8 @@ public final class ConversationModel {
     public let sessionStatusReader: (any ClaudeSessionStatusReading)?
     /// 這台主機的 Agent 整合(#828):沒有 session 時說明原因並提供安裝。
     public let agentIntegration: AgentIntegrationModel?
+    /// 這台主機的 Claude Code hook 設定(#989):提問或核准只能到終端機回答時,卡片給「開啟」入口;`nil` 時沒有入口。
+    public let claudeHooks: ClaudeHooksSettingsModel?
     /// 各 Agent 種類自己的 session 狀態來源(Antigravity 的 statusline 包裝,#448);沒有的種類用 `sessionStatusReader`。
     public let agentSessionStatusReaders: [AgentID: any ClaudeSessionStatusReading]
 
@@ -182,6 +184,28 @@ public final class ConversationModel {
     public func subagentModel(for card: SubagentCard) -> SubagentModel? {
         guard let path = transcriptPath, card.callID != nil else { return nil }
         return SubagentModel(transcripts: transcripts, parentTranscript: path, card: currentCard(card))
+    }
+
+    /// 被截斷的工具輸出的全文讀取(#901):快取與可用性規則在 `ToolOutputModels`。
+    public let toolOutputs = ToolOutputModels()
+
+    /// 能不能提供「讀取全文」(主機支援且對話紀錄已定位);沒有副作用,畫面計算中可呼叫。
+    public func canReadFullOutput() -> Bool { toolOutputs.canRead(path: transcriptPath) }
+
+    /// 這則輸出的讀取 model(使用者按「讀取全文」時才呼叫);不能讀時為 `nil`。
+    public func toolOutputModel(source: String) -> ToolOutputModel? {
+        let reader = transcripts
+        return toolOutputs.model(path: transcriptPath, source: source) { try await reader.toolOutputPage($0) }
+    }
+
+    /// 問主機有沒有宣告 `paged_tool_output`。
+    func refreshToolOutputSupport() async {
+        toolOutputs.supported = await transcripts.supportsPagedToolOutput()
+    }
+
+    /// 同主機另一個 Pane 在聊天列上的名稱(「另有 Agent 等你」的卡片標示是哪個 Agent,#893);查不到時是「Agent」。
+    public func paneLabel(_ otherPaneID: String) -> String {
+        AgentListProjection.displayLabel(paneID: otherPaneID, in: updates?.snapshot)
     }
 
     /// 卡片的箭頭能不能開(不建立 model)。
@@ -248,6 +272,14 @@ public final class ConversationModel {
         guard text == draft, !isComposingDraft else { return }
         slash.update(draft: draft, caret: caret)
     }
+    /// 引用 Agent 的一段話(#894):以 `>` 引用格式接在輸入框後面,使用者接著打字再送出。內容只有空白時不動。
+    public func quote(_ text: String) {
+        guard let appended = QuoteReply.appending(text, to: draft) else { return }
+        draft = appended
+        composerFocusRequest += 1
+    }
+    /// 要求輸入列取得焦點的次數(引用後遞增);輸入列看到變動就叫出鍵盤,不在畫面更新中改焦點。
+    public private(set) var composerFocusRequest = 0
     /// 輸入框正在組字(有 marked text)。組字中不拿暫時文字篩選 slash 選單(#138)。
     public var isComposingDraft = false {
         didSet {
@@ -576,6 +608,8 @@ public final class ConversationModel {
     private let drafts: DraftStore
     private let delivery: PromptDelivery
     private let safeSend: SafeSend
+    /// 同一個對話依序送出(#892)。
+    private let sendLane: SendLane
     /// 送出前依序經過的步驟(#299):機密偵測、撤回倒數、離線佇列…由建立者注入。
     private let sendPipeline: SendPipeline
     /// 送出管線裡的撤回倒數(#300):畫面以它在對話最下面畫出倒數中的訊息;沒有這個步驟時是 `nil`。
@@ -731,6 +765,8 @@ public final class ConversationModel {
         public var agentSessionStatusReaders: [AgentID: any ClaudeSessionStatusReading]
         /// 這台主機的 Agent 整合(#828):聊天讀不到 session 時說明並提供安裝;`nil` 時行為不變。
         public var agentIntegration: AgentIntegrationModel?
+        /// 這台主機的 Claude Code hook 設定(#989)。
+        public var claudeHooks: ClaudeHooksSettingsModel?
         public var onPromptDelivered: (@MainActor () -> Void)?
         public var awayStart: (@MainActor () -> Date?)?
         /// 點進聊天的步驟計時(#659);`nil` 時不量。
@@ -739,6 +775,8 @@ public final class ConversationModel {
         public var diagnosticEvents: DiagnosticEvents?
         /// 點進聊天的讀取限額(#656):每次讀取當下問,由平台注入的網路類型決定;沒給時用保守值。
         public var readLimits: @MainActor () -> TranscriptReadLimits
+        /// 同一台主機的依序送出(#892,與離線佇列共用):同一個對話一次只送一則;`nil` 時這個聊天自己一條。
+        public var sendLane: SendLane?
 
         public init(
             youShouldKnow: YouShouldKnowModel? = nil, agentFiles: AgentFileLoads? = nil,
@@ -746,8 +784,11 @@ public final class ConversationModel {
             agentSessionStatusReaders: [AgentID: any ClaudeSessionStatusReading] = [:],
             onPromptDelivered: (@MainActor () -> Void)? = nil, awayStart: (@MainActor () -> Date?)? = nil,
             operationTimings: OperationTimingSink? = nil, readLimits: @escaping @MainActor () -> TranscriptReadLimits = { .conservative },
-            diagnosticEvents: DiagnosticEvents? = nil, agentIntegration: AgentIntegrationModel? = nil
+            diagnosticEvents: DiagnosticEvents? = nil, agentIntegration: AgentIntegrationModel? = nil, sendLane: SendLane? = nil,
+            claudeHooks: ClaudeHooksSettingsModel? = nil
         ) {
+            self.claudeHooks = claudeHooks
+            self.sendLane = sendLane
             self.agentIntegration = agentIntegration
             self.diagnosticEvents = diagnosticEvents
             self.youShouldKnow = youShouldKnow
@@ -803,6 +844,7 @@ public final class ConversationModel {
         self.sleep = sleep
         delivery = PromptDelivery(client: client, sleep: sleep)
         safeSend = SafeSend(client: client, sleep: sleep)
+        sendLane = links.sendLane ?? SendLane()
         screens = PaneScreenRound(read: { format in try await client.readPane(paneID: paneID, format: format) })
         secretCheck = sendStages.secretCheck
         sendWhenDoneStep = sendStages.sendWhenDone
@@ -814,6 +856,7 @@ public final class ConversationModel {
         sessionStatusReader = links.sessionStatusReader
         agentSessionStatusReaders = links.agentSessionStatusReaders
         agentIntegration = links.agentIntegration
+        claudeHooks = links.claudeHooks
         onPromptDelivered = links.onPromptDelivered
         awayStart = links.awayStart
         sendPipeline = SendPipeline(steps: sendStages.steps, clock: SendPipelineClock(now: clock.now, sleep: sleep))
@@ -980,6 +1023,7 @@ public final class ConversationModel {
         await reopen()
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await self.reportPresence(sleep: sleep) }
+            group.addTask { await self.refreshToolOutputSupport() }
             group.addTask { await self.armLoadingIndicator(sleep: sleep) }
             group.addTask { await self.armLoadingSkeleton(sleep: sleep) }
             if let updates {
@@ -1221,6 +1265,43 @@ public final class ConversationModel {
         case .fine: return nil
         case let status: return status
         }
+    }
+
+    /// 提問或核准卡上 Claude Code hook 入口的種類(#989)。
+    public enum ClaudeHookOffer: Equatable, Sendable {
+        /// 還沒開啟、能開啟:給「開啟」。
+        case install
+        /// 讀不到狀態(逾時、連不上):說明並給「再試一次」。
+        case unreadable
+    }
+
+    /// 這個聊天的 Agent 是 Claude Code。
+    private var isClaudeChat: Bool {
+        guard let kind = currentAgent?.kind else { return false }
+        return AgentID(herdrName: kind) == .claude
+    }
+
+    /// 提問或核准卡上的 hook 入口(#989)。規則:
+    /// - 只有 Claude Code 的聊天、而且有接 hook 設定;
+    /// - **Agent 整合入口優先**:整合還要處理(沒裝、安裝中、失敗、要重開、讀不到)時不出現,免得同時兩個「開啟」讓人困惑
+    ///   (沒有整合就沒有 session,先解決它;整合好了 hook 入口才接著出現);
+    /// - 能開啟 → `.install`;讀不到狀態 → `.unreadable`(說明並可再試一次);已開啟、唯讀、被鎖、沒有 Claude Code、主機服務太舊 → `nil`。
+    public var claudeHookOffer: ClaudeHookOffer? {
+        guard isClaudeChat, let hooks = claudeHooks, integrationOfferStatus == nil else { return nil }
+        if hooks.canInstall { return .install }
+        if hooks.loadFailed { return .unreadable }
+        return nil
+    }
+
+    /// 入口出現時讀一次 hook 狀態(讀過就不再讀;失敗用 `retryClaudeHook`)。
+    public func prepareClaudeHook() async {
+        guard isClaudeChat, let hooks = claudeHooks, hooks.needsLoad else { return }
+        await hooks.refresh()
+    }
+
+    /// 讀不到狀態時卡片上的「再試一次」。
+    public func retryClaudeHook() async {
+        await claudeHooks?.refresh()
     }
 
     /// 讀不到整合狀態的原因(卡片顯示用)。
@@ -1572,10 +1653,17 @@ public final class ConversationModel {
         let echo = PromptEcho(
             id: UUID().uuidString, text: text, date: clock.now(), knownUserIDs: userMessageIDs,
             imageCount: sentImages.filter { $0.kind == .image }.count,
-            imageFiles: sentImages.filter { $0.kind == .image }.map(\.fileName.value)
+            imageFiles: sentImages.filter { $0.kind == .image }.map(\.fileName.value),
+            idempotencyKey: outgoing.idempotencyKey, expectedSession: outgoing.expectedSession
         )
         echoes.append(echo)
         rebuildEntries()
+        // 同一個對話依序送出:前一則(重試、離線佇列補送)還沒結束就先等,回音顯示「傳送中」。
+        await sendLane.run(pane: paneID) { await self.uploadAndSend(outgoing, echo: echo, attachments: sentImages) }
+    }
+
+    private func uploadAndSend(_ outgoing: OutgoingPrompt, echo: PromptEcho, attachments sentImages: [ComposerAttachment]) async {
+        let text = outgoing.text
         // 圖片先逐張上傳;任何一張失敗 → 整則不送，草稿與圖片保留(F6.5、F7)。
         let paths: [String]
         do {
@@ -1597,7 +1685,8 @@ public final class ConversationModel {
             rebuildEntries()
         }
         let prompt = UploadedImages.prompt(text: text, paths: paths)
-        let result = await safeSend.send(prompt, to: destination(expectedSession: outgoing.expectedSession))
+        let target = destination(expectedSession: outgoing.expectedSession, idempotencyKey: outgoing.idempotencyKey)
+        let result = await send(prompt, to: target, echoID: echo.id)
         apply(result, toEcho: echo.id, text: text, isRetry: false)
         // 附件收尾由附件 module 依安全送出的結果決定(沒送出就留著,已上傳的不重傳)。
         composerAttachments.settle(sent: sentImages, after: result)
@@ -1614,11 +1703,31 @@ public final class ConversationModel {
         let text = echoes[index].text
         // 重試送同樣文字與已上傳的路徑，不重傳(F6.5)。
         let prompt = UploadedImages.prompt(text: text, paths: echoes[index].imagePaths)
+        // 主機沒回覆(連線中斷)才沿用識別碼:主機認得就回第一次的結果,Agent 不會收到兩次。
+        // 其他失敗主機已經記下結果(含錯誤),沿用只會拿回同一個結果,要換新的。
+        if failure != .unconfirmed(.connectionLost) || echoes[index].idempotencyKey == nil {
+            echoes[index].idempotencyKey = PromptSubmission.makeKey()
+            echoes[index].expectedSession = boundSessionID ?? knownSessionID
+        }
+        let target = destination(expectedSession: echoes[index].expectedSession, idempotencyKey: echoes[index].idempotencyKey)
         echoes[index].state = .sending
         rebuildEntries()
         notice = nil
-        let result = await safeSend.send(prompt, to: destination(expectedSession: boundSessionID ?? knownSessionID))
+        let result = await sendLane.run(pane: paneID) { await self.send(prompt, to: target, echoID: echoID) }
         apply(result, toEcho: echoID, text: text, isRetry: true, previousFailure: failure)
+    }
+
+    /// 送出;主機收下(`request.accepted`)時回音先改成「已送達」,不等 Agent 的反應。
+    private func send(_ prompt: String, to target: SafeSend.Destination, echoID: String) async -> SafeSend.Result {
+        await safeSend.send(prompt, to: target, onAccepted: { [weak self] in
+            Task { @MainActor in self?.markAccepted(echoID: echoID) }
+        })
+    }
+
+    private func markAccepted(echoID: String) {
+        // 只動傳送中的:結果已經回來(失敗)就不蓋掉。
+        guard echoes.first(where: { $0.id == echoID })?.state == .sending else { return }
+        setEcho(echoID, state: .sent)
     }
 
     /// 停止(F6.7):一個 Esc,3 秒內確認離開 working;結果顯示在停止列(#220)。
@@ -1818,8 +1927,8 @@ public final class ConversationModel {
     // MARK: - 送出(內部)
 
     /// 送出目標:app 目前看到的 session 與輪詢得到的 Agent(讀不到新鮮快照時退回用)。
-    private func destination(expectedSession: String?) -> SafeSend.Destination {
-        SafeSend.Destination(paneID: paneID, expectedSession: expectedSession, fallback: currentAgent)
+    private func destination(expectedSession: String?, idempotencyKey: String? = nil) -> SafeSend.Destination {
+        SafeSend.Destination(paneID: paneID, expectedSession: expectedSession, fallback: currentAgent, idempotencyKey: idempotencyKey)
     }
 
     /// 什麼都沒送出的原因對應的畫面提示。
@@ -1853,6 +1962,12 @@ public final class ConversationModel {
             notice = Self.notice(for: reason)
             if reason == .readOnlyDevice { readOnlyState.observe(.sendRejected) }
             if isRetry {
+                // 主機回覆的拒絕會記在這個識別碼上,下次重試換新的。
+                switch reason {
+                case .needsAnswer, .rejected, .readOnlyDevice:
+                    if let index = echoes.firstIndex(where: { $0.id == id }) { echoes[index].idempotencyKey = nil }
+                case .agentGone, .conversationChanged: break
+                }
                 setEcho(id, state: .failed(previousFailure ?? .noResponse))
             } else {
                 removeEcho(id)

@@ -19,11 +19,11 @@ struct PaneTerminalModelTests {
         _ host: FakeHost, debounce: Duration = .milliseconds(30),
         sleep: @escaping Sleep = RecordingSleeper().sleep,
         fontSizeStore: any TerminalFontSizeStore = InMemoryTerminalFontSizeStore(),
-        calloutFontSize: @escaping () -> Double = { 16 }
+        systemFontSize: @escaping () -> Double = { 13 }
     ) -> PaneTerminalModel {
         PaneTerminalModel(client: PaneTerminalClient(channel: host), paneID: "w1:p1", title: "Tidy up the CSV export",
                           resizeDebounce: debounce, sleep: sleep, fontSizeStore: fontSizeStore,
-                          calloutFontSize: calloutFontSize)
+                          systemFontSize: systemFontSize)
     }
 
     /// 把錄製檔的 stdout 送進假主機。`finish: false` 時只送 frame(連線保持開著)。
@@ -590,21 +590,55 @@ struct PaneTerminalModelTests {
 
     // MARK: - 字級
 
-    @Test("沒有偏好時字級等於 callout 點數，夾在 8–28pt")
-    func fontSizeFollowsCalloutWithoutPreference() {
-        let tooSmall = Self.makeModel(FakeHost(), calloutFontSize: { 4 })
-        let tooLarge = Self.makeModel(FakeHost(), calloutFontSize: { 40 })
-        #expect(Self.makeModel(FakeHost(), calloutFontSize: { 17 }).fontSize == 17)
-        #expect(tooSmall.fontSize == 8)
-        #expect(tooLarge.fontSize == 28)
+    @Test("沒有偏好時字級取 footnote 點數，以系統預設字級下的 13pt 為上限，夾在 8–28pt(#998)")
+    func fontSizeFollowsFootnoteWithoutPreference() {
+        // 較小的系統文字大小照跟;XXXL(footnote 19pt)以上也只到 13pt,一屏看得到更多行、中文不鬆。
+        #expect(Self.makeModel(FakeHost(), systemFontSize: { 12 }).fontSize == 12)
+        #expect(Self.makeModel(FakeHost(), systemFontSize: { 19 }).fontSize == 13)
+        #expect(Self.makeModel(FakeHost(), systemFontSize: { 40 }).fontSize == 13)
+        #expect(Self.makeModel(FakeHost(), systemFontSize: { 4 }).fontSize == 8)
+        // 沒有 UIKit 時的備援是系統預設字級下的 footnote(13pt)。
+        #expect(TerminalFontSize.default == 13)
+        let fallback = PaneTerminalModel(
+            client: PaneTerminalClient(channel: FakeHost()), paneID: "w1:p1", title: "Tidy up the CSV export")
+        #expect(fallback.fontSize == 13)
     }
 
-    @Test("有偏好時字級等於偏好值，不受 callout 變動影響；超出範圍的偏好夾回")
+    @Test("已存的舊預設 15pt 偏好照舊不變小；沒存偏好的才吃新預設(#998)")
+    func savedFifteenPreferenceKept() {
+        let kept = Self.makeModel(FakeHost(), fontSizeStore: InMemoryTerminalFontSizeStore(15), systemFontSize: { 13 })
+        #expect(kept.fontSize == 15)
+        #expect(kept.isDefaultFontSize == false)
+        let fresh = Self.makeModel(FakeHost(), systemFontSize: { 13 })
+        #expect(fresh.fontSize == 13)
+        #expect(fresh.isDefaultFontSize)
+    }
+
+    @Test("選單的目前級:isDefaultFontSize 隨調整與預設大小切換(#998)")
+    func menuKnowsWhetherAtDefault() {
+        let model = Self.makeModel(FakeHost(), systemFontSize: { 13 })
+        #expect(model.defaultFontSize == 13)
+        #expect(model.isDefaultFontSize)
+        model.adjustFontSize(by: 1)
+        #expect(model.fontSize == 14)
+        #expect(model.isDefaultFontSize == false)
+        model.resetFontSize()
+        #expect(model.fontSize == 13)
+        #expect(model.isDefaultFontSize)
+    }
+
+    @Test("有偏好時大於預設上限也照偏好(#918)")
+    func preferenceAboveDefaultCapWins() {
+        let model = Self.makeModel(FakeHost(), fontSizeStore: InMemoryTerminalFontSizeStore(24), systemFontSize: { 21 })
+        #expect(model.fontSize == 24)
+    }
+
+    @Test("有偏好時字級等於偏好值，不受系統文字大小變動影響；超出範圍的偏好夾回")
     func storedPreferenceWinsOverCallout() {
         let store = InMemoryTerminalFontSizeStore(20)
-        var callout = 16.0
-        let model = Self.makeModel(FakeHost(), fontSizeStore: store, calloutFontSize: { callout })
-        callout = 24
+        var system = 15.0
+        let model = Self.makeModel(FakeHost(), fontSizeStore: store, systemFontSize: { system })
+        system = 12
         #expect(model.fontSize == 20)
 
         let outOfRange = Self.makeModel(FakeHost(), fontSizeStore: InMemoryTerminalFontSizeStore(99))
@@ -614,11 +648,11 @@ struct PaneTerminalModelTests {
     @Test("放大縮小寫入偏好並夾在 8–28pt")
     func adjustingWritesPreference() {
         let store = InMemoryTerminalFontSizeStore()
-        let model = Self.makeModel(FakeHost(), fontSizeStore: store, calloutFontSize: { 16 })
+        let model = Self.makeModel(FakeHost(), fontSizeStore: store, systemFontSize: { 12 })
 
         model.adjustFontSize(by: 1)
-        #expect(model.fontSize == 17)
-        #expect(store.load() == 17)
+        #expect(model.fontSize == 13)
+        #expect(store.load() == 13)
         model.setFontSize(40)
         #expect(model.fontSize == 28)
         #expect(store.load() == 28)
@@ -626,13 +660,13 @@ struct PaneTerminalModelTests {
         #expect(model.fontSize == 8)
     }
 
-    @Test("預設大小清除偏好並回到 callout")
+    @Test("預設大小清除偏好並回到 footnote 點數")
     func resetClearsPreference() {
         let store = InMemoryTerminalFontSizeStore(20)
-        let model = Self.makeModel(FakeHost(), fontSizeStore: store, calloutFontSize: { 16 })
+        let model = Self.makeModel(FakeHost(), fontSizeStore: store, systemFontSize: { 12 })
 
         model.resetFontSize()
-        #expect(model.fontSize == 16)
+        #expect(model.fontSize == 12)
         #expect(store.load() == nil)
     }
 

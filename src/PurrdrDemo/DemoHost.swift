@@ -29,6 +29,8 @@ public actor DemoHost: HostChannel {
         case toolBurst(after: Duration)
         /// 檔案情境(#224、#225、#228、#229):ledger 的對話換成寫檔、讀圖、提到主機路徑的那一段，卡片集中在畫面底部。
         case agentFiles
+        /// 工具輸出被截斷的情境(#901):ledger 的對話有一則被摘錄截斷的長輸出(全文由主機服務的 `conversation.tool_output` 分頁回傳)。
+        case longToolOutput
         /// 已送出圖片的情境(#428):ledger 的對話只有使用者送出的兩張圖(手機上沒有副本)——
         /// 一張還在主機的上傳資料夾(經主機取檔讀回縮圖)、一張已被主機清掉。
         case sentImages
@@ -90,6 +92,7 @@ public actor DemoHost: HostChannel {
         switch scenario {
         case .agentFiles: [DemoTranscripts.agentFiles, DemoTranscripts.weather]
         case .sentImages: [DemoTranscripts.sentImages, DemoTranscripts.weather]
+        case .longToolOutput: [DemoTranscripts.longToolOutput, DemoTranscripts.weather]
         case .antigravity: DemoTranscripts.sessions + [DemoAntigravity.session]
         default: DemoTranscripts.sessions
         }
@@ -203,6 +206,8 @@ public actor DemoHost: HostChannel {
         var pushPluginInstalled = false
         /// 已配對的裝置 id → 靜音清單。
         var pushPairings: [String: [String]] = [:]
+        /// 開了「通知帶內容」的裝置(#961;`push.install` 的 `include_preview`、`push.update_muted`)。
+        var pushPreviews: Set<String> = []
     }
 
     private(set) var protocolState = ProtocolState()
@@ -512,7 +517,8 @@ public actor DemoHost: HostChannel {
 /// 解析 `HerdrCommand.terminalSessionControl` 產生的指令。用解析出來的值重建一次並比對整個字串，
 /// 確保 Demo 只回應 client 真正會送的精確指令。
 struct DemoPaneControl {
-    static let knownTargets: Set<String> = ["w1:p1", "term_demo01"]
+    /// 終端機 Pane 認得的目標:ledger(完成)與 notes(工作中,#920 的終端機全螢幕測試要有工作中的聊天)。
+    static let knownTargets: Set<String> = ["w1:p1", "term_demo01", "w3:p1", "term_demo03"]
 
     var target: String
     var columns: Int
