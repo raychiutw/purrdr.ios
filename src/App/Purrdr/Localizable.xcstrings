@@ -10154,6 +10154,17 @@
         }
       }
     },
+    "Opens the sent image full screen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以全螢幕打開送出的圖片。"
+          }
+        }
+      }
+    },
     "Opens the terminal." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12771,6 +12782,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "送出與收到"
+          }
+        }
+      }
+    },
+    "Sent image %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送出的第 %lld 張圖片"
           }
         }
       }
@@ -18153,6 +18175,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新主機服務後,拒絕時就能說明原因。"
+          }
+        }
+      }
+    },
+    "Update the host service to see thumbnails." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新主機服務後才看得到縮圖。"
           }
         }
       }

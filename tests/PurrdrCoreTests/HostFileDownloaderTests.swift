@@ -150,7 +150,7 @@ final class ProgressLog: @unchecked Sendable {
 actor GatedHostFileFetcher: HostFileFetching {
     private let base: FakeHostFileFetcher
     private var isHolding = true
-    private var heldRead: CheckedContinuation<Void, Never>?
+    private var heldReads: [CheckedContinuation<Void, Never>] = []
     private var readHeldWaiters: [CheckedContinuation<Void, Never>] = []
 
     init(_ base: FakeHostFileFetcher) {
@@ -164,7 +164,7 @@ actor GatedHostFileFetcher: HostFileFetching {
     func read(_ target: HostFileTarget, version: HostFileVersion, offset: Int, length: Int) async throws -> Data {
         if isHolding, offset > 0 {
             await withCheckedContinuation { continuation in
-                heldRead = continuation
+                heldReads.append(continuation)
                 readHeldWaiters.forEach { $0.resume() }
                 readHeldWaiters = []
             }
@@ -174,13 +174,14 @@ actor GatedHostFileFetcher: HostFileFetching {
 
     /// 等到第二塊的讀取停住。
     func waitUntilReadIsHeld() async {
-        if heldRead != nil { return }
+        if !heldReads.isEmpty { return }
         await withCheckedContinuation { readHeldWaiters.append($0) }
     }
 
     func release() {
-        heldRead?.resume()
-        heldRead = nil
+        let reads = heldReads
+        heldReads = []
+        reads.forEach { $0.resume() }
     }
 
     func stopHolding() {
