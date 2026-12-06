@@ -122,7 +122,7 @@ struct ClaudeHookOffer: View {
                         .foregroundStyle(.secondaryText)
                         .accessibilityIdentifier("prompt.claudeHook.hint")
                     Button("Turn On Hook") { hooks.requestInstall() }
-                        .buttonStyle(.borderedProminent)
+                        .primaryInlineButton()
                         .accessibilityIdentifier("prompt.claudeHook.turnOn")
                         .claudeHooksConfirmation(hooks)
                     if let error = hooks.actionError {
