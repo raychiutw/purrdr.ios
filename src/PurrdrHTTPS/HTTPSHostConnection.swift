@@ -22,7 +22,7 @@ public actor HTTPSHostConnection: HostConnection {
     /// 要求快速偵測斷線的次數(聊天畫面可見)。
     private var quickDetectionRequests = 0
     private var currentHeartbeat: HostServiceHeartbeat { quickDetectionRequests > 0 ? quickHeartbeat : heartbeat }
-    let sleep: Sleep
+    private let sleep: Sleep
     private var session: HostServiceSession?
     private var welcome: HostServiceProtocol.Welcome?
     private var connecting: Task<HostServiceSession, any Error>?
@@ -491,6 +491,14 @@ public actor HTTPSHostConnection: HostConnection {
         // 照同步前讀成 `unrecognized` 的方式處理,各自的票再接上。
         case .unrecognized, .shellLimitReached, .shellNotFound, .devicePendingApproval, .deviceApprovalClosed, .deviceApprovalCodeMismatch: HerdrError.herdr(code: message.herdrCode ?? "unrecognized", message: message.message)
         }
+    }
+
+    /// 整段操作(含撥號、握手)的期限,不等卡住的撥號配合取消:到期立刻丟 `HostCommandError.deadlineExceeded`(#989)。
+    /// 與 `withDeadline` 不同:`withDeadline` 只管撥號之後的請求,而且到期後還等操作結束。
+    func withinDeadline<Value: Sendable>(
+        _ deadline: Duration, _ operation: @escaping @Sendable (HTTPSHostConnection) async throws -> Value
+    ) async throws -> Value {
+        try await HostCommandDeadline.run(deadline, includesOpening: true, sleep: sleep) { try await operation(self) }
     }
 
     /// 期限到丟 `HerdrError.deadlineExceeded`;外層取消丟 `CancellationError`。

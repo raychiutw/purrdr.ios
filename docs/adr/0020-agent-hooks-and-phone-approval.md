@@ -61,3 +61,11 @@
 - **Claude 的 `PreToolUse`**:電腦前的人看不到題目。
 - **Antigravity 的 `PreToolUse` 攔 `ask_question`、回 `deny` 夾帶答案**:hook 沒有代答欄位，等於假裝拒絕;未驗。
 - **主機啟動 `agy acp`**(T3 Code 的做法):可完整回答，但不能回答已在 Pane 裡跑的 TUI。
+
+## 更新(2026-12-06):單獨的「開啟 hook」入口(#989)
+
+原本 hook 只隨主機服務安裝(同一次同意),app 只有「關閉」;hook 沒裝成的主機(例如 0.56 之前配對的 SSH 主機)無處補裝。
+
+- **補上開啟入口**:`claude_hooks.install`(`ClaudeHooksManaging.installClaudeHooks`)。入口有兩處,共用同一個 `ClaudeHooksSettingsModel` 與確認對話框:主機設定頁的 hook 開關,以及聊天裡提問卡／核准卡退到「到終端機回答」時的 `ClaudeHookOffer`(只有 Claude Code、hook 沒開、設定沒被鎖、不是唯讀裝置時出現)。
+- **同意方式:使用者按下「開啟」後再確認一次,每次都問,不記住**。沒有沿用 Agent 整合的同意流程(`AgentIntegrationModel` 的每台主機同意一次、可「之後再說」、同意畫面列出會動到的檔案),原因:(1) 這是使用者主動點的一次性動作,不是要在背景補裝,記住同意沒有意義;(2) hook 只在 `~/.claude/settings.json` 加 Purrdr 自己的項目,對話框一句話就能說清楚,不需要檔案清單;(3) 與同一區塊既有的「關閉」確認一致。協定也要求「app 先取得同意再送」,這個確認就是它。唯讀與被鎖的規則在 model 的 `canInstall`。
+- **已知缺口**:主機服務 0.20.0 以前裝的 hook 沒有 `PermissionRequest` 那一筆(手機核准與提問要它)。`claude_hooks.status.result` 只有 `hooks_active`、`claude_found`、`locked_reason`,app 無從判斷「缺這一筆、需重裝」,這類主機看起來已啟用、沒有重裝入口;而 `claude_hooks.install` 的說明是「已裝好時不重複加」,重裝是否補上 `PermissionRequest` 也待 purrdr.host 確認。需要 purrdr.host 補狀態欄位(例如各 hook 事件是否齊全)。

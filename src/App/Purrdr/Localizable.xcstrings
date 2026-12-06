@@ -17783,6 +17783,17 @@
         }
       }
     },
+    "Turn on the Claude Code hook to answer from your phone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟 Claude Code hook，就能用手機回答。"
+          }
+        }
+      }
+    },
     "Turn this on to answer Claude Code’s questions and approve its requests from your phone." : {
       "extractionState" : "manual",
       "localizations" : {

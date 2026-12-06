@@ -137,6 +137,8 @@ public final class ConversationModel {
     public let sessionStatusReader: (any ClaudeSessionStatusReading)?
     /// 這台主機的 Agent 整合(#828):沒有 session 時說明原因並提供安裝。
     public let agentIntegration: AgentIntegrationModel?
+    /// 這台主機的 Claude Code hook 設定(#989):提問或核准只能到終端機回答時,卡片給「開啟」入口;`nil` 時沒有入口。
+    public let claudeHooks: ClaudeHooksSettingsModel?
     /// 各 Agent 種類自己的 session 狀態來源(Antigravity 的 statusline 包裝,#448);沒有的種類用 `sessionStatusReader`。
     public let agentSessionStatusReaders: [AgentID: any ClaudeSessionStatusReading]
 
@@ -755,6 +757,8 @@ public final class ConversationModel {
         public var agentSessionStatusReaders: [AgentID: any ClaudeSessionStatusReading]
         /// 這台主機的 Agent 整合(#828):聊天讀不到 session 時說明並提供安裝;`nil` 時行為不變。
         public var agentIntegration: AgentIntegrationModel?
+        /// 這台主機的 Claude Code hook 設定(#989)。
+        public var claudeHooks: ClaudeHooksSettingsModel?
         public var onPromptDelivered: (@MainActor () -> Void)?
         public var awayStart: (@MainActor () -> Date?)?
         /// 點進聊天的步驟計時(#659);`nil` 時不量。
@@ -772,8 +776,10 @@ public final class ConversationModel {
             agentSessionStatusReaders: [AgentID: any ClaudeSessionStatusReading] = [:],
             onPromptDelivered: (@MainActor () -> Void)? = nil, awayStart: (@MainActor () -> Date?)? = nil,
             operationTimings: OperationTimingSink? = nil, readLimits: @escaping @MainActor () -> TranscriptReadLimits = { .conservative },
-            diagnosticEvents: DiagnosticEvents? = nil, agentIntegration: AgentIntegrationModel? = nil, sendLane: SendLane? = nil
+            diagnosticEvents: DiagnosticEvents? = nil, agentIntegration: AgentIntegrationModel? = nil, sendLane: SendLane? = nil,
+            claudeHooks: ClaudeHooksSettingsModel? = nil
         ) {
+            self.claudeHooks = claudeHooks
             self.sendLane = sendLane
             self.agentIntegration = agentIntegration
             self.diagnosticEvents = diagnosticEvents
@@ -842,6 +848,7 @@ public final class ConversationModel {
         sessionStatusReader = links.sessionStatusReader
         agentSessionStatusReaders = links.agentSessionStatusReaders
         agentIntegration = links.agentIntegration
+        claudeHooks = links.claudeHooks
         onPromptDelivered = links.onPromptDelivered
         awayStart = links.awayStart
         sendPipeline = SendPipeline(steps: sendStages.steps, clock: SendPipelineClock(now: clock.now, sleep: sleep))
@@ -1247,6 +1254,18 @@ public final class ConversationModel {
         case .fine: return nil
         case let status: return status
         }
+    }
+
+    /// 這個聊天是 Claude Code、hook 還沒開啟而且能開啟(沒裝、沒被鎖、不是唯讀裝置)時為真:提問或核准卡給「開啟 hook」入口。
+    public var offersClaudeHook: Bool {
+        guard let hooks = claudeHooks, let kind = currentAgent?.kind, AgentID(herdrName: kind) == .claude else { return false }
+        return hooks.canInstall
+    }
+
+    /// 入口出現時讀一次 hook 狀態(讀過就不再讀)。
+    public func prepareClaudeHook() async {
+        guard let hooks = claudeHooks, hooks.content == .loading, let kind = currentAgent?.kind, AgentID(herdrName: kind) == .claude else { return }
+        await hooks.refresh()
     }
 
     /// 讀不到整合狀態的原因(卡片顯示用)。

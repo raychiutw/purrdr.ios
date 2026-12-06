@@ -3,7 +3,8 @@ import Observation
 import PurrdrCore
 
 /// 主機首頁的 Claude Code hook 設定(#784、#989):看有沒有裝、開啟、單獨關閉;開啟與關閉都要先確認，唯讀裝置不能改。
-/// 每個主機服務請求都有期限(`requestDeadline`):橋接卡住時轉成失敗、可重試，不會永遠停在載入中。
+/// 讀狀態(含先問唯讀,它走撥號、不經 hook 請求)、開啟、關閉都在同一個期限(`requestDeadline`)內:橋接卡住時轉成失敗、可重試，不會永遠停在載入中。
+/// 連線層的 hook 請求另有自己的期限(`HTTPSHostConnection`);兩者都是 20 秒,哪一個先到都轉成逾時。
 @MainActor
 @Observable
 public final class ClaudeHooksSettingsModel {
@@ -18,16 +19,24 @@ public final class ClaudeHooksSettingsModel {
 
     public private(set) var content: Content = .loading
     public private(set) var isReadOnly = false
-    /// 等使用者確認關閉。
-    public private(set) var isConfirmingTurnOff = false
-    /// 等使用者同意開啟。
-    public private(set) var isConfirmingInstall = false
+    /// 使用者要確認的動作。
+    public enum Confirmation: Equatable, Sendable {
+        /// 同意開啟。
+        case install
+        /// 確認關閉。
+        case turnOff
+    }
+
+    /// 正在等使用者確認的動作;沒有就是 `nil`。
+    public private(set) var confirmation: Confirmation?
+    public var isConfirmingInstall: Bool { confirmation == .install }
+    public var isConfirmingTurnOff: Bool { confirmation == .turnOff }
     public private(set) var isWorking = false
     /// 改設定失敗的說明。
     public private(set) var actionError: DisplayedError?
 
-    /// 讀狀態、開啟、關閉各自的期限(比連線層的 20 秒寬,只當最後一道保險:連線層沒擋到的卡住由這裡接住)。
-    public static let requestDeadline: Duration = .seconds(30)
+    /// 讀狀態、開啟、關閉各自的期限。
+    public static let requestDeadline = HostCommandDeadline.standard
 
     private let connection: any HostConnection & ClaudeHooksManaging
 
@@ -68,13 +77,13 @@ public final class ClaudeHooksSettingsModel {
 
     public func requestInstall() {
         guard canInstall else { return }
-        isConfirmingInstall = true
+        confirmation = .install
     }
 
     /// 使用者同意:送出安裝。主機回來仍沒裝上(例如設定被鎖)就說明原因,不假裝成功。
     public func confirmInstall() async {
-        guard isConfirmingInstall else { return }
-        isConfirmingInstall = false
+        guard confirmation == .install else { return }
+        confirmation = nil
         guard canInstall else { return }
         isWorking = true
         actionError = nil
@@ -93,13 +102,13 @@ public final class ClaudeHooksSettingsModel {
 
     public func requestTurnOff() {
         guard canTurnOff else { return }
-        isConfirmingTurnOff = true
+        confirmation = .turnOff
     }
 
     /// 使用者確認:送出關閉。
     public func confirm() async {
-        guard isConfirmingTurnOff else { return }
-        isConfirmingTurnOff = false
+        guard confirmation == .turnOff else { return }
+        confirmation = nil
         guard canTurnOff else { return }
         isWorking = true
         actionError = nil
@@ -112,19 +121,16 @@ public final class ClaudeHooksSettingsModel {
     }
 
     public func cancelConfirmation() {
-        isConfirmingTurnOff = false
-        isConfirmingInstall = false
+        confirmation = nil
     }
 
     /// 在期限內等結果;到期丟 `HostCommandError.deadlineExceeded`、不等卡住的請求配合取消。
     private func bounded<Value: Sendable>(
         _ operation: @escaping @Sendable (any HostConnection & ClaudeHooksManaging) async throws -> Value
     ) async throws -> Value {
-        try await HostCommandDeadline.run(
-            Self.requestDeadline, sleep: sleep,
-            open: { [connection] in connection }, close: { _ in }, body: operation)
+        let connection = connection
+        return try await HostCommandDeadline.run(Self.requestDeadline, sleep: sleep) { try await operation(connection) }
     }
-
     private static func text(for error: any Error) -> String {
         switch error {
         case ClaudeHooksError.claudeNotFound:

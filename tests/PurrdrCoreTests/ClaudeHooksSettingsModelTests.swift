@@ -20,6 +20,13 @@ struct ClaudeHooksSettingsModelTests {
     private final class Recorder: Sendable {
         private let state = Mutex<(hooks: ClaudeHooksState, calls: [String], installResult: ClaudeHooksState?)>((ClaudeHooksState(isActive: true, claudeFound: true), [], nil))
 
+        private let hangs = Mutex<(status: Bool, readOnly: Bool)>((false, false))
+
+        var hangsStatus: Bool { hangs.withLock { $0.status } }
+        var hangsReadOnly: Bool { hangs.withLock { $0.readOnly } }
+
+        func setHangs(status: Bool = false, readOnly: Bool = false) { hangs.withLock { $0 = (status, readOnly) } }
+
         var calls: [String] { state.withLock { $0.calls } }
 
         func record(_ call: String) { state.withLock { $0.calls.append(call) } }
@@ -39,8 +46,6 @@ struct ClaudeHooksSettingsModelTests {
         var readOnly = false
         var tooOld = false
         var removeHooksFails = false
-        /// 讀狀態永遠不返回(連 `Task.cancel` 也不理,模擬卡住的橋接)。
-        var statusHangs = false
         var installHooksFails = false
         var statusFails = false
 
@@ -49,11 +54,14 @@ struct ClaudeHooksSettingsModelTests {
             await withUnsafeContinuation { (_: UnsafeContinuation<Void, Never>) in }
         }
 
-        func isReadOnlyDevice() async throws -> Bool { readOnly }
+        func isReadOnlyDevice() async throws -> Bool {
+            if recorder.hangsReadOnly { await Self.hangForever() }
+            return readOnly
+        }
 
         func claudeHooksState() async throws -> ClaudeHooksState {
             if tooOld { throw HostServiceError.hostServiceUpdateRequired(.claudeHooks, installedVersion: "0.18.0") }
-            if statusHangs { await Self.hangForever() }
+            if recorder.hangsStatus { await Self.hangForever() }
             if statusFails { throw HostServiceError.unexpectedResponse }
             return recorder.hooks()
         }
@@ -74,13 +82,14 @@ struct ClaudeHooksSettingsModelTests {
     }
 
     private static func make(
-        readOnly: Bool = false, tooOld: Bool = false, removeHooksFails: Bool = false, installHooksFails: Bool = false, statusFails: Bool = false, statusHangs: Bool = false,
+        readOnly: Bool = false, tooOld: Bool = false, removeHooksFails: Bool = false, installHooksFails: Bool = false, statusFails: Bool = false, statusHangs: Bool = false, readOnlyHangs: Bool = false,
         sleep: @escaping Sleep = Sleeping.task, hooks: ClaudeHooksState? = nil
     ) -> (ClaudeHooksSettingsModel, Recorder) {
         let recorder = Recorder()
         if let hooks { recorder.setHooks(hooks) }
+        recorder.setHangs(status: statusHangs, readOnly: readOnlyHangs)
         let connection = HooksConnection(
-            recorder: recorder, readOnly: readOnly, tooOld: tooOld, removeHooksFails: removeHooksFails, statusHangs: statusHangs, installHooksFails: installHooksFails, statusFails: statusFails)
+            recorder: recorder, readOnly: readOnly, tooOld: tooOld, removeHooksFails: removeHooksFails, installHooksFails: installHooksFails, statusFails: statusFails)
         return (ClaudeHooksSettingsModel(connection: connection, sleep: sleep), recorder)
     }
 
@@ -196,17 +205,27 @@ struct ClaudeHooksSettingsModelTests {
         guard case .failed = model.content else { Issue.record("卡住的讀取要在期限到轉成失敗:\(model.content)"); return }
     }
 
-    @Test("讀取失敗後重試:卡住的主機恢復就讀得到")
+    @Test("先問唯讀就卡住(撥號卡住):同樣在期限到轉成失敗")
+    func readOnlyProbeHangTimesOut() async {
+        let sleeper = RecordingSleeper(fires: { _ in true })
+        let (model, _) = Self.make(readOnlyHangs: true, sleep: sleeper.sleep)
+
+        await model.refresh()
+
+        guard case .failed = model.content else { Issue.record("唯讀探測卡住也要轉成失敗:\(model.content)"); return }
+    }
+
+    @Test("同一個 model:卡住 → 逾時 → 主機恢復 → 重讀就讀得到")
     func retryAfterTimeout() async {
         let sleeper = RecordingSleeper(fires: { _ in true })
-        let (stuck, recorder) = Self.make(statusHangs: true, sleep: sleeper.sleep)
-        await stuck.refresh()
-        let (healthy, _) = Self.make(sleep: sleeper.sleep)
-        _ = recorder
+        let (model, recorder) = Self.make(statusHangs: true, sleep: sleeper.sleep)
+        await model.refresh()
+        guard case .failed = model.content else { Issue.record("第一次應逾時:\(model.content)"); return }
 
-        await healthy.refresh()
+        recorder.setHangs()
+        await model.refresh()
 
-        #expect(healthy.content == .loaded(ClaudeHooksState(isActive: true, claudeFound: true)))
+        #expect(model.content == .loaded(ClaudeHooksState(isActive: true, claudeFound: true)))
     }
 
     // MARK: - #989 開啟入口
