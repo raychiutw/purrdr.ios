@@ -567,6 +567,9 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         captureAnchor().map { (id: $0.rowID, screenY: $0.distanceFromVisibleTop + Double(collectionView.adjustedContentInset.top)) }
     }
 
+    /// 測試用:目前釘住的閱讀錨(程式化捲動後應為 nil)。
+    var pinnedAnchorForTesting: ChatListScrollAnchor? { anchorPin.anchor }
+
     /// 測試用:某一列目前在畫面上的 y。
     func screenY(ofRow id: String) -> Double? {
         guard let indexPath = dataSource.indexPath(for: id), let frame = layout.layoutAttributesForItem(at: indexPath)?.frame else { return nil }

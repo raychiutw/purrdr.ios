@@ -290,6 +290,29 @@ struct ChatSelfSizingTests {
         return (drift, result, before.id)
     }
 
+    @Test("往上補讀釘住閱讀錨後搜尋命中捲到某列:程式化捲動釋放釘住的錨(#923)")
+    func programmaticScrollReleasesPinnedAnchor() async throws {
+        let rig = try await rig(lines: ConversationLayoutTests.lines + Self.heavyLines(400), paged: true)
+        defer { rig.mounted.chat.cancel(); rig.mounted.window.isHidden = true }
+        try await settle(rig)
+        let top = -rig.scroll.adjustedContentInset.top
+        try await scrollAsReader(rig, toY: top + 2 * rig.scroll.bounds.height)
+        await rig.mounted.model.loadOlder()
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(rig.controller.pinnedAnchorForTesting != nil, "補讀舊頁後應釘住閱讀錨(前提)")
+
+        // 搜尋命中不是跟隨最新,套用內容時不會靠「候選為 nil」清掉釘住的錨,只有 perform 的接線能釋放它。
+        // 釋放後的內容套用會用新的畫面位置重新釘住,所以輪詢「曾經是 nil」,不看最終值。
+        let target = try #require(rig.mounted.model.items.dropLast(3).last?.id)
+        rig.controller.reveal(rowID: target)
+        var wasReleased = false
+        for _ in 0..<100 {
+            if rig.controller.pinnedAnchorForTesting == nil { wasReleased = true; break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(wasReleased, "程式化捲動後釘住的錨沒有釋放")
+    }
+
     @Test("往上補讀舊頁(XXXL):停在頂端時錨點列位移為 0")
     func olderPageKeepsAnchorAtTop() async throws {
         let r = try await olderPageDrift(startFraction: 0)

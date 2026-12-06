@@ -78,18 +78,11 @@ public struct OpenPrepare: Sendable, Equatable {
     public var nextWake: Date? {
         guard let startedAt, case .preparing = phase else { return nil }
         let minEnd = startedAt.addingTimeInterval(Self.seconds(Self.minimumDisplay))
-        let indicatorAt: Date? = showsProgress ? nil : startedAt.addingTimeInterval(Self.seconds(Self.progressDelay))
-        let other: Date?
-        if pending != nil {
-            other = minEnd
-        } else {
-            other = slow ? nil : startedAt.addingTimeInterval(Self.seconds(hostTimeout))
-        }
-        switch (indicatorAt, other) {
-        case let (a?, b?): return min(a, b)
-        case let (a?, nil): return a
-        case let (nil, b): return b
-        }
+        let progressAt = showsProgress ? nil : startedAt.addingTimeInterval(Self.seconds(Self.progressDelay))
+        let otherAt: Date? = pending != nil
+            ? minEnd
+            : (slow ? nil : startedAt.addingTimeInterval(Self.seconds(hostTimeout)))
+        return [progressAt, otherAt].compactMap { $0 }.min()
     }
 
     public mutating func apply(_ event: Event, at now: Date) {
@@ -129,9 +122,9 @@ public struct OpenPrepare: Sendable, Equatable {
         if let pending, elapsed >= Self.seconds(Self.minimumDisplay) {
             phase = .ready(pending)
         }
-        if case .preparing = phase, elapsed >= Self.seconds(Self.progressDelay) {
-            showsProgress = true
-        } else if case .preparing = phase {} else {
+        if case .preparing = phase {
+            if elapsed >= Self.seconds(Self.progressDelay) { showsProgress = true }
+        } else {
             showsProgress = false
         }
     }
