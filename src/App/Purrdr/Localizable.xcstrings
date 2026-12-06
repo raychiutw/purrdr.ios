@@ -10237,7 +10237,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在已經連著這台電腦的裝置上打開 Purrdr。"
+            "value" : "在已經連著這台主機的裝置上打開 Purrdr。"
           }
         }
       }
@@ -16655,7 +16655,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這支裝置已從那台電腦移除。重新取得配對碼再試一次。"
+            "value" : "這支裝置已從那台主機移除。重新取得配對碼再試一次。"
           }
         }
       }

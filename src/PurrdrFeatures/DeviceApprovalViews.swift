@@ -94,7 +94,7 @@ struct DeviceApprovalSheet: View {
     let model: DeviceApprovalsModel
 
     @State private var code = ""
-    @State private var notice: LocalizedStringKey?
+    @State private var notice: DisplayedError?
     @State private var isSending = false
     @FocusState private var focused: Bool
     @Environment(\.dismiss) private var dismiss
@@ -116,6 +116,7 @@ struct DeviceApprovalSheet: View {
                         .numericCodeEntry()
                         .font(.title2.monospacedDigit())
                         .focused($focused)
+                        .inputFieldTint()
                         .onChange(of: code) { _, new in
                             let digits = String(new.filter(\.isASCII).filter(\.isNumber).prefix(6))
                             if digits != new { code = digits }
@@ -128,31 +129,34 @@ struct DeviceApprovalSheet: View {
                 }
                 if let notice {
                     Section {
-                        Label(notice, systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(.orange)
+                        ErrorLabel(notice.text, area: "DeviceApprovalSheet", error: notice.descriptor)
                             .accessibilityIdentifier("approval.notice")
                     }
                 }
                 Section {
                     Button("Allow") { Task { await answer(approve: true) } }
+                        .listAction()
                         .disabled(!DeviceApprovalFeature.isValidCode(code) || isSending)
                         .accessibilityIdentifier("approval.allow")
                     Button("Don’t Allow", role: .destructive) { Task { await answer(approve: false) } }
+                        .destructiveListAction()
                         .disabled(isSending)
                         .accessibilityIdentifier("approval.deny")
                 }
             }
             .navigationTitle("New Device")
             .inlineNavigationTitle()
+            .hidesCollapsedTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Later") { dismiss() }
                         .accessibilityIdentifier("approval.later")
                 }
             }
+            .appSheetList()
             .onAppear { focused = true }
         }
-        .presentationDetents([.medium, .large])
+        .appSheet(detents: [.medium, .large])
         .interactiveDismissDisabled(isSending)
         .accessibilityIdentifier("approval.sheet")
     }
@@ -164,14 +168,14 @@ struct DeviceApprovalSheet: View {
         case .approved, .denied, .closed:
             break  // 請求離開清單,畫面自己收起來
         case .invalidCode:
-            notice = "Type the 6 digits shown on the other device."
+            notice = DisplayedError(String(localized: "Type the 6 digits shown on the other device."), category: "DeviceApproval", code: "invalidCode")
         case .codeMismatch:
-            notice = "That number doesn’t match. Check the other device and try again."
+            notice = DisplayedError(String(localized: "That number doesn’t match. Check the other device and try again."), category: "DeviceApproval", code: "codeMismatch")
             code = ""
         case .blocked:
-            notice = "You can’t answer this from this device."
+            notice = DisplayedError(String(localized: "You can’t answer this from this device."), category: "DeviceApproval", code: "blocked")
         case .failed:
-            notice = "Couldn’t send your answer. Try again."
+            notice = DisplayedError(String(localized: "Couldn’t send your answer. Try again."), category: "DeviceApproval", code: "failed")
         }
     }
 }
