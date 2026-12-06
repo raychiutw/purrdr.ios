@@ -941,6 +941,28 @@
         }
       }
     },
+    "1. Tap “Open Settings”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. 點「打開設定」。"
+          }
+        }
+      }
+    },
+    "2. Turn on “Live Activities”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2. 打開「即時動態」。"
+          }
+        }
+      }
+    },
     "22" : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
@@ -3559,6 +3581,17 @@
         }
       }
     },
+    "Closed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已關閉"
+          }
+        }
+      }
+    },
     "Cloud" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4908,6 +4941,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法送出:%@"
+          }
+        }
+      }
+    },
+    "Couldn’t show. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有顯示成功,請再試一次"
           }
         }
       }
@@ -8020,6 +8064,17 @@
         }
       }
     },
+    "Live Activity" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "即時動態"
+          }
+        }
+      }
+    },
     "Load" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9028,6 +9083,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 沒有 Agent。"
+          }
+        }
+      }
+    },
+    "No agents to show" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前沒有需要顯示的 Agent"
           }
         }
       }
@@ -13072,6 +13138,17 @@
         }
       }
     },
+    "Show Again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新顯示"
+          }
+        }
+      }
+    },
     "Show All" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13237,6 +13314,17 @@
         }
       }
     },
+    "Showing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示中"
+          }
+        }
+      }
+    },
     "Showing only the first part. The rest is too large to show here." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13288,6 +13376,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "顯示這支裝置的選項"
+          }
+        }
+      }
+    },
+    "Shows the Live Activity on the Lock Screen again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讓即時動態重新出現在鎖定畫面。"
           }
         }
       }
@@ -13530,6 +13629,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登入後才能使用通知。"
+          }
+        }
+      }
+    },
+    "Sign in to use this" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登入後才能使用"
           }
         }
       }
@@ -17724,6 +17834,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟自動更新。"
+          }
+        }
+      }
+    },
+    "Turned Off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已關閉(系統設定)"
           }
         }
       }
