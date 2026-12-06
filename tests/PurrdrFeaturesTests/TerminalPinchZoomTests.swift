@@ -11,7 +11,7 @@ import Testing
 struct TerminalPinchZoomTests {
     static func paneModel(store: InMemoryTerminalFontSizeStore = InMemoryTerminalFontSizeStore()) -> PaneTerminalModel {
         PaneTerminalModel(client: PaneTerminalClient(channel: FakeHost()), paneID: "w1:p1", title: "Pane",
-                          fontSizeStore: store, systemFontSize: { 14 })
+                          fontSizeStore: store, systemFontSize: { 12 })
     }
 
     @Test("捏合進行中字級不變、不寫偏好，只回報視覺倍率")
@@ -23,7 +23,7 @@ struct TerminalPinchZoomTests {
         zoom.begin()
         let visualScale = zoom.update(scale: 1.5)
 
-        #expect(model.fontSize == 14)
+        #expect(model.fontSize == 12)
         #expect(store.load() == nil)
         #expect(visualScale == 1.5)
     }
@@ -38,8 +38,8 @@ struct TerminalPinchZoomTests {
         _ = zoom.update(scale: 1.5)
         zoom.end(scale: 1.5)
 
-        #expect(model.fontSize == 21)
-        #expect(store.load() == 21)
+        #expect(model.fontSize == 18)
+        #expect(store.load() == 18)
     }
 
     @Test("結束的字級夾在範圍內，視覺倍率也不超出範圍")
@@ -48,7 +48,7 @@ struct TerminalPinchZoomTests {
         let zoom = TerminalPinchZoom(model: model)
 
         zoom.begin()
-        #expect(zoom.update(scale: 10) == TerminalFontSize.range.upperBound / 14)
+        #expect(zoom.update(scale: 10) == TerminalFontSize.range.upperBound / 12)
         zoom.end(scale: 10)
         #expect(model.fontSize == TerminalFontSize.range.upperBound)
 
@@ -66,7 +66,7 @@ struct TerminalPinchZoomTests {
         zoom.begin()
         zoom.cancel()
         zoom.end(scale: 2)
-        #expect(model.fontSize == 14)
+        #expect(model.fontSize == 12)
         #expect(store.load() == nil)
         #expect(zoom.update(scale: 2) == 1)
     }
@@ -75,7 +75,7 @@ struct TerminalPinchZoomTests {
     func fontSizeFollowsStore() {
         let store = InMemoryTerminalFontSizeStore()
         let model = Self.paneModel(store: store)
-        #expect(model.fontSize == 14)
+        #expect(model.fontSize == 12)
 
         store.save(22)
 
@@ -92,23 +92,23 @@ struct TerminalPinchZoomTests {
         zoom.end(scale: 1.02)
 
         #expect(store.load() == nil)
-        #expect(model.fontSize == 14)
+        #expect(model.fontSize == 12)
     }
 
     @Test("登入 Shell 行為一致，且與 Pane 終端機共用偏好")
     func loginShellBehavesTheSame() {
         let store = InMemoryTerminalFontSizeStore()
-        let shell = LoginShellModel(channel: FakeHost(), title: "Studio Mac", fontSizeStore: store, systemFontSize: { 14 })
+        let shell = LoginShellModel(channel: FakeHost(), title: "Studio Mac", fontSizeStore: store, systemFontSize: { 12 })
         let zoom = TerminalPinchZoom(model: shell)
 
         zoom.begin()
         _ = zoom.update(scale: 1.5)
-        #expect(shell.fontSize == 14)
+        #expect(shell.fontSize == 12)
         zoom.end(scale: 1.5)
 
-        #expect(shell.fontSize == 21)
-        #expect(store.load() == 21)
-        #expect(Self.paneModel(store: store).fontSize == 21)
+        #expect(shell.fontSize == 18)
+        #expect(store.load() == 18)
+        #expect(Self.paneModel(store: store).fontSize == 18)
     }
 }
 

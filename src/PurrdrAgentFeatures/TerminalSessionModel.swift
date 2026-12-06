@@ -36,6 +36,8 @@ public protocol TerminalSessionModel: AnyObject, Observable {
     /// 鎖定中的黏著修飾鍵。
     var modifiers: TerminalModifiers { get }
     var fontSize: Double { get }
+    /// 「預設大小」會回到的字級(沒有偏好時的字級):選單用它標出現在是不是預設。
+    var defaultFontSize: Double { get }
     /// 一次性的提示(例如貼上太大)。
     var notice: DisplayedError? { get set }
     /// 單指垂直滑動交給遠端(`scroll`);`false` 時終端機模擬器自己捲 scrollback。
@@ -94,25 +96,30 @@ extension TerminalSessionModel {
         press(key, adding: modifiers, applicationCursor: false)
     }
 
+    /// 目前字級就是預設(選單在「預設大小」打勾)。
+    public var isDefaultFontSize: Bool { fontSize == defaultFontSize }
+
     public func adjustFontSize(by delta: Double) {
         setFontSize(fontSize + delta)
     }
 }
 
 /// 字級範圍與預設:小於 8pt 讀不了;大於 28pt 直立 iPad 放不下 80 欄。
-/// 預設取 `subheadline` text style 的點數(#918,比原本的 `callout` 小一級),但不超過 `default`:
-/// 較大的系統文字大小(XXXL 的 subheadline 是 21pt)下一屏看不到幾行,要更大時用捏合或「大小」選單調。
-/// `default` 是系統預設字級下的 subheadline 15pt,也是沒有 UIKit 時的備援。
+/// 預設取 `footnote` text style 的點數(#998,比 #918 的 `subheadline` 再小一級),但不超過 `default`:
+/// 較大的系統文字大小下一屏看不到幾行,要更大時用捏合或「大小」選單調。
+/// `default` 是系統預設字級下的 footnote 13pt,也是沒有 UIKit 時的備援。
+/// 全形字(中文)固定佔兩格,格寬由字級決定,字級小一級中文看起來才不鬆(#998 量測:沒有額外字距)。
+/// 已存的字級偏好(捏合或選單調過)是絕對值、照舊;只有沒存偏好(含按過「預設大小」)的人預設才變小。
 public enum TerminalFontSize {
     public static let range: ClosedRange<Double> = 8...28
-    public static let `default`: Double = 15
+    public static let `default`: Double = 13
 
     package static func clamped(_ size: Double) -> Double {
         min(max(size, range.lowerBound), range.upperBound)
     }
 
-    /// 沒有偏好時的字級:跟著系統的 subheadline 點數,以 `default` 為上限。
-    package static func systemDefault(subheadline points: Double) -> Double {
+    /// 沒有偏好時的字級:跟著系統的 footnote 點數,以 `default` 為上限。
+    package static func systemDefault(footnote points: Double) -> Double {
         clamped(min(points, `default`))
     }
 }
@@ -161,7 +168,7 @@ public final class UserDefaultsTerminalFontSizeStore: TerminalFontSizeStore {
     }
 }
 
-/// 兩種終端機 model 共用的字級邏輯:偏好(每次從 store 讀)優先，沒有偏好就取 subheadline 點數(上限 `TerminalFontSize.default`),
+/// 兩種終端機 model 共用的字級邏輯:偏好(每次從 store 讀)優先，沒有偏好就取 footnote 點數(上限 `TerminalFontSize.default`),
 /// 一律夾在範圍內。
 @MainActor
 package struct TerminalFontSizing {
@@ -173,8 +180,13 @@ package struct TerminalFontSizing {
         self.systemFontSize = systemFontSize
     }
 
+    /// 沒有偏好時的字級(「預設大小」回到這裡)。
+    package var defaultSize: Double {
+        TerminalFontSize.systemDefault(footnote: systemFontSize())
+    }
+
     package var current: Double {
-        store.load().map(TerminalFontSize.clamped) ?? TerminalFontSize.systemDefault(subheadline: systemFontSize())
+        store.load().map(TerminalFontSize.clamped) ?? TerminalFontSize.systemDefault(footnote: systemFontSize())
     }
 
     package mutating func set(_ size: Double) {
