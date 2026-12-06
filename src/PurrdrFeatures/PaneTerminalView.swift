@@ -115,7 +115,7 @@ public struct TerminalSessionView: View {
                 if showsFullKeyBar {
                     TerminalKeyBar(model: model, screen: screen, foldSplit: $foldSplit)
                 } else {
-                    KeyboardToggle(screen: screen)
+                    KeyboardToggle(screen: screen, isInteractive: model.isInteractive)
                         .padding(12)
                         .frame(maxWidth: .infinity, alignment: .trailing)
                 }
@@ -132,7 +132,7 @@ public struct TerminalSessionView: View {
         .overlay(alignment: .bottomTrailing) {
             if keyBarPlacement == .overlay && !showsFullKeyBar {
                 // 單層圓鈕:鍵本身的實心底就是圓(44pt 膠囊),不再外包一層底。蓋在終端機上,高度計入遮擋,游標不被它擋住。
-                KeyboardToggle(screen: screen)
+                KeyboardToggle(screen: screen, isInteractive: model.isInteractive)
                     .padding(12)
                     .onGeometryChange(for: CGSize.self, of: { $0.size }) { keyboardButtonSize = $0 }
             }
@@ -445,7 +445,7 @@ struct TerminalKeyBar: View {
     @ViewBuilder
     private var actionKeys: some View {
         PasteKey(model: model, screen: screen)
-        KeyboardToggle(screen: screen)
+        KeyboardToggle(screen: screen, isInteractive: model.isInteractive)
     }
 }
 
@@ -528,6 +528,8 @@ struct PasteKey: View {
 
 struct KeyboardToggle: View {
     let screen: TerminalScreenHandle
+    /// 唯讀或沒連上時不能輸入(`PaneTerminalModel.isInteractive`)。
+    let isInteractive: Bool
 
     var body: some View {
         Button {
@@ -539,7 +541,10 @@ struct KeyboardToggle: View {
                 .contentShape(.rect)
         }
         .buttonStyle(TerminalKeyButtonStyle(isLocked: false))
+        .disabled(!TerminalKeyBarPresentation.keyboardToggleEnabled(isInteractive: isInteractive, hasInputFocus: screen.hasInputFocus))
         .accessibilityLabel(screen.hasInputFocus ? "Hide Keyboard" : "Show Keyboard")
+        // 鍵盤收起時 Esc、Tab、Ctrl 等鍵不在畫面上:VoiceOver 要知道點了會出現什麼。
+        .accessibilityHint(screen.hasInputFocus ? "" : String(localized: "Shows the keyboard and the Esc, Tab and Ctrl keys."))
         .accessibilityIdentifier("terminal.key.keyboard")
     }
 }

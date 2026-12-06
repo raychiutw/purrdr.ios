@@ -125,8 +125,22 @@ struct GlassLevelUsageTests {
         #expect(view.contains("if keyBarPlacement == .inLayout {"))
         #expect(view.contains("if keyBarPlacement == .overlay && showsFullKeyBar {"))
         #expect(view.contains("if keyBarPlacement == .overlay && !showsFullKeyBar {"))
-        // 單層圓鈕:鍵盤鈕不再自己包一層底。
+    }
+
+    @Test("鍵盤鈕是單層圓鈕(#921):宣告本身與每個呼叫端的修飾鏈都沒有 .background;唯讀時停用、有 VoiceOver 提示")
+    func keyboardToggleIsSingleLayerAndAccessible() throws {
+        let view = try SourceScan.file("PaneTerminalView.swift")
         let toggle = try #require(view.declaration("struct", "KeyboardToggle"))
         #expect(!toggle.contains(".background("))
+        #expect(toggle.contains(".disabled(!TerminalKeyBarPresentation.keyboardToggleEnabled("))
+        #expect(toggle.contains(".accessibilityHint("))
+        // 舊的雙層底寫在呼叫端:`KeyboardToggle(...).background(AppSurface.groupedRow, in: .circle)`。
+        let callSites = view.matches("KeyboardToggle(")
+        #expect(callSites.count == 3, "鍵盤鈕有 3 個呼叫端(版面內、蓋在上面、按鍵列尾端)")
+        for call in callSites {
+            let chain = view.all.modifierChain(after: call)
+            #expect(!chain.contains(".background("), "第 \(call.line) 行的鍵盤鈕呼叫後面接了 .background")
+            #expect(!chain.contains(".glassEffect("), "第 \(call.line) 行的鍵盤鈕呼叫後面接了 glassEffect")
+        }
     }
 }

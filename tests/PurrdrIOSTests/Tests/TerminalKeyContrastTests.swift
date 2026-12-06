@@ -10,12 +10,18 @@ import UIKit
 @Suite
 @MainActor
 struct TerminalKeyContrastTests {
-    private func resolved(_ color: SwiftUI.Color, _ style: UIUserInterfaceStyle) -> ThemeColor {
+    /// 解析成指定外觀下的 RGBA(各分量 0…1)。
+    private func rgba(_ color: SwiftUI.Color, _ style: UIUserInterfaceStyle) -> (r: CGFloat, g: CGFloat, b: CGFloat, a: CGFloat) {
         let ui = UIColor(color).resolvedColor(with: UITraitCollection(userInterfaceStyle: style))
         var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
         ui.getRed(&r, green: &g, blue: &b, alpha: &a)
+        return (r, g, b, a)
+    }
+
+    private func resolved(_ color: SwiftUI.Color, _ style: UIUserInterfaceStyle) -> ThemeColor {
+        let c = rgba(color, style)
         func byte(_ v: CGFloat) -> UInt8 { UInt8((v * 255).rounded()) }
-        return ThemeColor(red: byte(r), green: byte(g), blue: byte(b))
+        return ThemeColor(red: byte(c.r), green: byte(c.g), blue: byte(c.b))
     }
 
     private let fills: [(String, SwiftUI.Color)] = [
@@ -36,11 +42,9 @@ struct TerminalKeyContrastTests {
 
     /// 把 `color` 以它自己的透明度疊在 `base` 上(次要文字在深色是帶透明度的 `secondaryLabel`)。
     private func composited(_ color: SwiftUI.Color, over base: ThemeColor, _ style: UIUserInterfaceStyle) -> ThemeColor {
-        let ui = UIColor(color).resolvedColor(with: UITraitCollection(userInterfaceStyle: style))
-        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        ui.getRed(&r, green: &g, blue: &b, alpha: &a)
-        func mix(_ c: CGFloat, _ under: UInt8) -> UInt8 { UInt8((c * a * 255 + Double(under) * (1 - a)).rounded()) }
-        return ThemeColor(red: mix(r, base.red), green: mix(g, base.green), blue: mix(b, base.blue))
+        let c = rgba(color, style)
+        func mix(_ v: CGFloat, _ under: UInt8) -> UInt8 { UInt8((v * c.a * 255 + Double(under) * (1 - c.a)).rounded()) }
+        return ThemeColor(red: mix(c.r, base.red), green: mix(c.g, base.green), blue: mix(c.b, base.blue))
     }
 
     @Test("停用鍵的次要文字(只出現在 rest 底;讀 `.secondaryText` 本身的值)≥ 4.5:1")

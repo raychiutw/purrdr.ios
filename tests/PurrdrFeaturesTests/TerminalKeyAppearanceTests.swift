@@ -5,7 +5,7 @@ import Testing
 @Suite("終端機按鍵列外觀")
 struct TerminalKeyAppearanceTests {
     @Test("可用的一般鍵：主要色文字、實心底(按鍵列不透明,#921)")
-    func enabledKeyUsesPrimaryTextWithoutFill() {
+    func enabledKeyUsesPrimaryTextAndSolidRestFill() {
         let appearance = TerminalKeyAppearance(isLocked: false, isEnabled: true, isPressed: false)
 
         #expect(appearance.text == .primary)
@@ -77,5 +77,14 @@ struct TerminalKeyAppearanceTests {
         #expect(button.obscuredTrailingWidth(placement: .overlay, keyboardButtonWidth: 0) == 0)
         #expect(button.obscuredTrailingWidth(placement: .inLayout, keyboardButtonWidth: 72) == nil)
         #expect(TerminalKeyBarPresentation.fullBar.obscuredTrailingWidth(placement: .overlay, keyboardButtonWidth: 72) == nil)
+    }
+
+    @Test("唯讀(或沒連上)的裝置鍵盤鈕停用;已有焦點時仍能收起鍵盤")
+    func keyboardToggleDisabledWhenNotInteractive() {
+        typealias P = TerminalKeyBarPresentation
+        #expect(P.keyboardToggleEnabled(isInteractive: true, hasInputFocus: false))
+        #expect(P.keyboardToggleEnabled(isInteractive: true, hasInputFocus: true))
+        #expect(!P.keyboardToggleEnabled(isInteractive: false, hasInputFocus: false))
+        #expect(P.keyboardToggleEnabled(isInteractive: false, hasInputFocus: true))
     }
 }
