@@ -184,22 +184,22 @@ public final class ConversationModel {
         return SubagentModel(transcripts: transcripts, parentTranscript: path, card: currentCard(card))
     }
 
-    /// 被截斷的工具輸出的全文讀取(#901):同一個來源共用一份(關掉再開不重讀),最多留 3 份以限制記憶體;
-    /// 對話紀錄還沒定位時沒有。離開聊天時 model 隨之釋放,讀取由畫面的 task 取消。
+    /// 被截斷的工具輸出的全文讀取(#901):快取與可用性規則在 `ToolOutputModels`。
+    public let toolOutputs = ToolOutputModels()
+
+    /// 能不能提供「讀取全文」(主機支援且對話紀錄已定位);沒有副作用,畫面計算中可呼叫。
+    public func canReadFullOutput() -> Bool { toolOutputs.canRead(path: transcriptPath) }
+
+    /// 這則輸出的讀取 model(使用者按「讀取全文」時才呼叫);不能讀時為 `nil`。
     public func toolOutputModel(source: String) -> ToolOutputModel? {
-        guard let path = transcriptPath else { return nil }
-        if let existing = toolOutputModels[source] { return existing }
         let reader = transcripts
-        let created = ToolOutputModel { offset, maxBytes in
-            try await reader.toolOutputPage(path: path, source: source, offset: offset, maxBytes: maxBytes)
-        }
-        toolOutputModels[source] = created
-        toolOutputOrder.append(source)
-        if toolOutputOrder.count > 3 { toolOutputModels[toolOutputOrder.removeFirst()] = nil }
-        return created
+        return toolOutputs.model(path: transcriptPath, source: source) { try await reader.toolOutputPage($0) }
     }
-    @ObservationIgnored private var toolOutputModels: [String: ToolOutputModel] = [:]
-    @ObservationIgnored private var toolOutputOrder: [String] = []
+
+    /// 問主機有沒有宣告 `paged_tool_output`。
+    func refreshToolOutputSupport() async {
+        toolOutputs.supported = await transcripts.supportsPagedToolOutput()
+    }
 
     /// 卡片的箭頭能不能開(不建立 model)。
     public func canOpen(_ card: SubagentCard) -> Bool {
@@ -1000,6 +1000,7 @@ public final class ConversationModel {
         await reopen()
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await self.reportPresence(sleep: sleep) }
+            group.addTask { await self.refreshToolOutputSupport() }
             group.addTask { await self.armLoadingIndicator(sleep: sleep) }
             group.addTask { await self.armLoadingSkeleton(sleep: sleep) }
             if let updates {

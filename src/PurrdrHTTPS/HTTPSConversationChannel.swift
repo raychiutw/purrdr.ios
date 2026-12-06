@@ -127,15 +127,22 @@ extension HTTPSHostConnection: ConversationChannel {
         return result
     }
 
-    public func readToolOutput(path: String, source: String, offset: Int, maxBytes: Int) async throws -> ToolOutputPage {
-        guard TranscriptReader.isValidPath(path) else { throw TranscriptReadError.invalidReference }
-        let welcome = try await hostServiceInfo()
+    public func supportsPagedToolOutput() async -> Bool {
+        guard let welcome = try? await hostServiceInfo() else { return false }
+        return welcome.features?.contains("paged_tool_output") == true
+    }
+
+    public func readToolOutput(_ request: ToolOutputRequest) async throws -> ToolOutputPage {
+        guard TranscriptReader.isValidPath(request.path) else { throw TranscriptReadError.invalidReference }
         // 沒宣告旗標的舊主機不送請求:畫面維持摘錄。
-        guard welcome.features?.contains("paged_tool_output") == true else { throw HostServiceError.unsupported("conversation.tool_output") }
-        let size = min(max(maxBytes, 4), ToolOutputLimits.maximumPageBytes)
-        let reply = try await relocatingIfNeeded(path: path) {
+        guard await supportsPagedToolOutput() else { throw HostServiceError.unsupported("conversation.tool_output") }
+        let size = ToolOutputLimits.clampedPageBytes(request.maxBytes)
+        let reply = try await relocatingIfNeeded(path: request.path) {
             try await withDeadline(HostCommandDeadline.maximumRead) {
-                try await self.send { .conversationToolOutput(.init(requestId: $0, path: path, source: source, offset: max(offset, 0), maxBytes: size)) }
+                try await self.send {
+                    .conversationToolOutput(.init(
+                        requestId: $0, path: request.path, source: request.source, offset: max(request.offset, 0), maxBytes: size))
+                }
             }
         }
         guard case .conversationToolOutputResult(let result) = reply else { throw HostServiceError.unexpectedResponse }

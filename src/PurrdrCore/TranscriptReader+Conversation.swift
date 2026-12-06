@@ -29,10 +29,15 @@ extension TranscriptReader {
     }
 
     /// 分頁讀被截斷的工具結果全文(#901);連線沒有聊天通道或主機不支援時丟錯,畫面維持摘錄。
-    public func toolOutputPage(path: String, source: String, offset: Int, maxBytes: Int) async throws -> ToolOutputPage {
-        guard Self.isValidPath(path) else { throw TranscriptReadError.invalidReference }
-        let channel = try await requireConversationChannel()
-        return try await channel.readToolOutput(path: path, source: source, offset: offset, maxBytes: maxBytes)
+    public func toolOutputPage(_ request: ToolOutputRequest) async throws -> ToolOutputPage {
+        guard Self.isValidPath(request.path) else { throw TranscriptReadError.invalidReference }
+        return try await requireConversationChannel().readToolOutput(request)
+    }
+
+    /// 這條連線的主機支不支援分頁讀工具輸出(沒有聊天通道也是不支援)。
+    public func supportsPagedToolOutput() async -> Bool {
+        guard let channel = conversationChannel else { return false }
+        return await channel.supportsPagedToolOutput()
     }
 
     /// 離開期間的輪數與工作分鐘(由主機算);連線沒有聊天通道時丟需要更新主機服務。

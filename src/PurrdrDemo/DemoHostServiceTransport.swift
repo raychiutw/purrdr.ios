@@ -166,7 +166,7 @@ actor DemoHostServiceSession: WebSocketSession {
         case .conversationToolOutput(let request):
             // 只有 `-demoLongToolOutput` 的那則輸出有全文;其他來源與主機一樣當作不符。
             if request.source == DemoToolOutput.source,
-               let page = DemoToolOutput.page(offset: request.offset ?? 0, maxBytes: request.maxBytes ?? ToolOutputLimits.maximumPageBytes) {
+               let page = ToolOutputPage.slice(of: DemoToolOutput.full, offset: request.offset ?? 0, maxBytes: request.maxBytes ?? ToolOutputLimits.maximumPageBytes) {
                 reply(.conversationToolOutputResult(.init(
                     requestId: request.requestId, text: page.text, offset: page.offset, nextOffset: page.nextOffset, totalBytes: page.totalBytes)))
             } else {
@@ -460,7 +460,8 @@ actor DemoHostServiceSession: WebSocketSession {
         HostServiceProtocol.Welcome(
             requestId: hello.requestId, protocolVersion: HostServiceProtocol.version, hostServiceVersion: hostServiceVersion,
             herdr: .init(version: "0.9.5", protocol: 22, capabilities: []), readOnly: false, homeDirectory: homeDirectory,
->>>>>>> origin/integration/0.58.0
+            hostId: "demo-host", features: ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "agent_integration", "folder_upload", "pane_presence", "slash_list_context", "authorized_key_restore", "device_revoke_self", "deny_reason"])
+    }
 
     /// 對 `DemoHost` 的 herdr 通道送一個請求，結果交給 `makeReply`;herdr 回錯誤時照實轉成協定錯誤。
     private func answer(

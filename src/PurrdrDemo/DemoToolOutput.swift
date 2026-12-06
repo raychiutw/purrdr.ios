@@ -14,14 +14,4 @@ enum DemoToolOutput {
 
     /// 對話紀錄裡留的摘錄(開頭 20 行)。
     static let excerpt: String = full.split(separator: "\n", omittingEmptySubsequences: false).prefix(20).joined(separator: "\n")
-
-    /// 一頁(全文是 ASCII,所以 bytes 與字元一一對應,頁界不會切在字元中間)。
-    static func page(offset: Int, maxBytes: Int) -> ToolOutputPage? {
-        let bytes = Array(full.utf8)
-        guard offset >= 0, offset <= bytes.count else { return nil }
-        let end = min(offset + max(maxBytes, 4), bytes.count)
-        return ToolOutputPage(
-            text: String(decoding: bytes[offset..<end], as: UTF8.self), offset: offset,
-            nextOffset: end < bytes.count ? end : nil, totalBytes: bytes.count)
-    }
 }

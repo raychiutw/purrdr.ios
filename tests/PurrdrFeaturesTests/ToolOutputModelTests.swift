@@ -12,20 +12,23 @@ struct ToolOutputModelTests {
         let full: String
         var requests: [(offset: Int, maxBytes: Int)] = []
         var failOnce: [Int: any Error] = [:]
-        var gate: AsyncStream<Void>.Continuation?
+        var onRequest: (@Sendable (Int) -> Void)?
 
         init(_ full: String) { self.full = full }
 
+        /// 當次回應的覆寫(模擬主機不照規矩回)。
+        var override: (@Sendable (ToolOutputPage) -> ToolOutputPage)?
+
         func page(offset: Int, maxBytes: Int) async throws -> ToolOutputPage {
             requests.append((offset, maxBytes))
+            onRequest?(requests.count)
             if let error = failOnce.removeValue(forKey: offset) { throw error }
-            let bytes = Array(full.utf8)
-            let end = min(offset + maxBytes, bytes.count)
-            return ToolOutputPage(
-                text: String(decoding: bytes[offset..<end], as: UTF8.self), offset: offset,
-                nextOffset: end < bytes.count ? end : nil, totalBytes: bytes.count)
+            guard let page = ToolOutputPage.slice(of: full, offset: offset, maxBytes: maxBytes) else { throw Boom() }
+            return override?(page) ?? page
         }
     }
+
+    final class TaskBox: @unchecked Sendable { var task: Task<Void, Never>? }
 
     struct Boom: Error {}
 
@@ -78,15 +81,63 @@ struct ToolOutputModelTests {
         #expect(host.requests.map(\.offset) == [0, 10, 20, 20, 30])
     }
 
-    @Test("取消:停止請求,回到 idle,已載入的保留")
-    func cancelStopsLoading() async {
-        let host = Host(String(repeating: "z", count: 1000))
+    @Test("取消(讀到第三頁時):停止請求、回到 idle、前兩頁保留,再讀從第三頁繼續且不重複")
+    func cancelMidwayThenResume() async {
+        let host = Host(String(repeating: "z", count: 100))
         let model = model(host)
-        let task = Task { await model.load() }
-        task.cancel()
-        await task.value
+        let box = TaskBox()
+        host.onRequest = { count in if count == 3 { box.task?.cancel() } }
+        box.task = Task { await model.load() }
+        await box.task?.value
         #expect(model.phase == .idle)
-        #expect(host.requests.count < 100)
+        #expect(host.requests.map(\.offset) == [0, 10, 20])
+        #expect(model.loadedBytes == 20)
+        host.onRequest = nil
+        await model.load()
+        #expect(model.phase == .loaded)
+        #expect(model.chunks.joined() == host.full)
+        #expect(host.requests.map(\.offset) == [0, 10, 20, 20, 30, 40, 50, 60, 70, 80, 90])
+    }
+
+    @Test("頁沒有前進(next_offset 不大於 offset):失敗,這一頁不加進內容,修好後重試不重複")
+    func noProgressDoesNotAppend() async {
+        let host = Host(String(repeating: "q", count: 30))
+        host.override = { page in
+            page.offset == 10 ? ToolOutputPage(text: page.text, offset: page.offset, nextOffset: page.offset, totalBytes: page.totalBytes) : page
+        }
+        let model = model(host)
+        await model.load()
+        guard case .failed(let problem) = model.phase else { Issue.record("預期失敗"); return }
+        #expect(problem.descriptor.code == "noProgress")
+        #expect(model.loadedBytes == 10, "沒前進的那一頁不該算進去")
+        host.override = nil
+        await model.load()
+        #expect(model.phase == .loaded)
+        #expect(model.chunks.joined() == host.full, "重試不該重複一段文字")
+    }
+
+    @Test("頁的 offset 不是請求的:失敗、不加進內容")
+    func outOfOrderPageIsRejected() async {
+        let host = Host(String(repeating: "q", count: 30))
+        host.override = { page in
+            page.offset == 10 ? ToolOutputPage(text: "zzzzzzzzzz", offset: 99, nextOffset: 20, totalBytes: page.totalBytes) : page
+        }
+        let model = model(host)
+        await model.load()
+        guard case .failed(let problem) = model.phase else { Issue.record("預期失敗"); return }
+        #expect(problem.descriptor.code == "outOfOrder")
+        #expect(model.loadedBytes == 10)
+    }
+
+    @Test("長輸出(500 行)依 100 行一塊切,拼回原文")
+    func longOutputIsChunked() async {
+        let text = (1...500).map { "line \($0)" }.joined(separator: "\n") + "\n"
+        let host = Host(text)
+        let model = model(host, pageBytes: 1000)
+        await model.load()
+        #expect(model.phase == .loaded)
+        #expect(model.chunks.count == 5)
+        #expect(model.chunks.joined() == text)
     }
 
     @Test("空輸出:直接完成")

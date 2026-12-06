@@ -4,14 +4,16 @@ import PurrdrCore
 
 /// 把分頁收到的文字依行切成固定行數的區塊(給畫面一塊一個 `Text`,惰性顯示);頁界切在一行中間時,
 /// 殘行留到下一頁接上,所以區塊不會在行中間斷開。純值,在背景執行。
-struct ToolOutputChunker: Sendable {
+package struct ToolOutputChunker: Sendable {
     /// 每塊最多的行數。
-    static let linesPerChunk = 100
+    package static let linesPerChunk = 100
     private var carry = ""
     private var pendingLines: [Substring] = []
 
     /// 加入一頁;回傳湊滿的區塊。`final` 為真時殘行與不足一塊的行也交出。
-    mutating func append(_ text: String, final: Bool) -> [String] {
+    package init() {}
+
+    package mutating func append(_ text: String, final: Bool) -> [String] {
         let combined = carry + text
         var lines = combined.split(separator: "\n", omittingEmptySubsequences: false)
         // 最後一段若沒有換行結尾就是殘行(split 的最後一項);final 時它就是最後一行。
@@ -85,7 +87,7 @@ public final class ToolOutputModel {
         pageBytes: Int = ToolOutputModel.defaultPageBytes, memoryLimitBytes: Int = ToolOutputModel.defaultMemoryLimitBytes,
         readPage: @escaping PageReader
     ) {
-        self.pageBytes = min(max(pageBytes, 4), ToolOutputLimits.maximumPageBytes)
+        self.pageBytes = ToolOutputLimits.clampedPageBytes(pageBytes)
         self.memoryLimitBytes = memoryLimitBytes
         self.readPage = readPage
     }
@@ -101,7 +103,9 @@ public final class ToolOutputModel {
                 try Task.checkCancellation()
                 let page = try await readPage(nextOffset, pageBytes)
                 try Task.checkCancellation()
+                // 先驗證再收這一頁:有問題的頁不能留下半截內容(重試才不會重複一段)。
                 guard page.offset == nextOffset else { throw ToolOutputError.outOfOrder }
+                if let next = page.nextOffset, next <= nextOffset { throw ToolOutputError.noProgress }
                 let isLast = page.nextOffset == nil
                 let reachesLimit = !isLast && loadedBytes + page.text.utf8.count >= memoryLimitBytes
                 let final = isLast || reachesLimit
@@ -116,10 +120,7 @@ public final class ToolOutputModel {
                 chunks.append(contentsOf: newChunks)
                 loadedBytes += page.text.utf8.count
                 totalBytes = page.totalBytes
-                if let next = page.nextOffset {
-                    guard next > nextOffset else { throw ToolOutputError.noProgress }
-                    nextOffset = next
-                }
+                if let next = page.nextOffset { nextOffset = next }
                 if isLast {
                     phase = .loaded
                     return

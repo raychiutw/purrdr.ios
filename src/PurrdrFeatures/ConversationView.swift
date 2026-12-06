@@ -71,11 +71,7 @@ public struct ConversationView: View {
             }
             .environment(\.agentImages, AgentImageContext(
                 loads: model.agentFiles, scope: { [model] in model.fileAccessScope }, isAnchored: { [model] in model.hasFileAccessAnchor }))
-            .environment(\.delegationContext, DelegationContext(
-                workflowModel: { [model] in model.workflowModel(for: $0) },
-                canOpen: { [model] in model.canOpen($0) }
-            ))
-            .environment(\.toolOutputContext, ToolOutputContext(model: { [model] in model.toolOutputModel(source: $0) }))
+            .conversationCardContexts(model)
             .navigationDestination(for: DelegationRoute.self) { [model] route in
                 DelegationDestination(route: route, conversation: model)
             }
@@ -157,11 +153,7 @@ public struct ConversationView: View {
                 .environment(\.inlineSlashNames, model.inlineSlashNames)
                 .environment(\.agentImages, AgentImageContext(
                     loads: model.agentFiles, scope: { [model] in model.fileAccessScope }, isAnchored: { [model] in model.hasFileAccessAnchor }))
-                .environment(\.delegationContext, DelegationContext(
-                    workflowModel: { [model] in model.workflowModel(for: $0) },
-                    canOpen: { [model] in model.canOpen($0) }
-                ))
-                .environment(\.toolOutputContext, ToolOutputContext(model: { [model] in model.toolOutputModel(source: $0) }))
+                .conversationCardContexts(model)
                 .environment(\.conversationPresenter, ConversationPresenter(
                     previewFile: { previewFile = $0 },
                     viewImage: { viewerItem = $0 },
@@ -1026,5 +1018,19 @@ struct ConversationWorkingRow: View {
 
     var body: some View {
         WorkingIndicatorView(preview: model.livePreview)
+    }
+}
+
+extension View {
+    /// 卡片需要的對話層能力(委派卡、工具輸出全文);對話畫面與列(`UIHostingConfiguration`)都要注入,所以只寫一處。
+    fileprivate func conversationCardContexts(_ model: ConversationModel) -> some View {
+        environment(\.delegationContext, DelegationContext(
+            workflowModel: { [model] in model.workflowModel(for: $0) },
+            canOpen: { [model] in model.canOpen($0) }
+        ))
+        .environment(\.toolOutputContext, ToolOutputContext(
+            canRead: { [model] in model.canReadFullOutput() },
+            model: { [model] in model.toolOutputModel(source: $0) }
+        ))
     }
 }

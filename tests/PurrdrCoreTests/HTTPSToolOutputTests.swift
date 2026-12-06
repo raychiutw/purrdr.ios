@@ -19,7 +19,7 @@ struct HTTPSToolOutputTests {
             guard case .conversationToolOutput(let request) = message else { return [] }
             return [.conversationToolOutputResult(.init(requestId: request.requestId, text: "abc", offset: 5, nextOffset: 8, totalBytes: 20))]
         }
-        let page = try await Self.connection(over: service).readToolOutput(path: Self.path, source: "v1.opaque", offset: 5, maxBytes: 1024)
+        let page = try await Self.connection(over: service).readToolOutput(ToolOutputRequest(path: Self.path, source: "v1.opaque", offset: 5, maxBytes: 1024))
         #expect(page.text == "abc")
         #expect(page.nextOffset == 8)
         #expect(page.totalBytes == 20)
@@ -36,7 +36,7 @@ struct HTTPSToolOutputTests {
             guard case .conversationToolOutput(let request) = message else { return [] }
             return [.conversationToolOutputResult(.init(requestId: request.requestId, text: "", offset: 0, totalBytes: 0))]
         }
-        _ = try await Self.connection(over: service).readToolOutput(path: Self.path, source: "s", offset: 0, maxBytes: 10 << 20)
+        _ = try await Self.connection(over: service).readToolOutput(ToolOutputRequest(path: Self.path, source: "s", offset: 0, maxBytes: 10 << 20))
         guard case .conversationToolOutput(let request) = service.requests.last else { Issue.record("沒有請求"); return }
         #expect(request.maxBytes == 1 << 20)
     }
@@ -45,9 +45,30 @@ struct HTTPSToolOutputTests {
     func missingFlagDoesNotSend() async {
         let service = InMemoryHostService(features: ["conversation_channel"]) { _ in [] }
         await #expect(throws: (any Error).self) {
-            _ = try await Self.connection(over: service).readToolOutput(path: Self.path, source: "s", offset: 0, maxBytes: 1024)
+            _ = try await Self.connection(over: service).readToolOutput(ToolOutputRequest(path: Self.path, source: "s", offset: 0, maxBytes: 1024))
         }
         let sent = service.requests.contains { if case .conversationToolOutput = $0 { true } else { false } }
         #expect(!sent)
+    }
+
+    @Test("supportsPagedToolOutput:只看 welcome 的旗標")
+    func supportReflectsFlag() async {
+        let with = InMemoryHostService(features: ["conversation_channel", "paged_tool_output"]) { _ in [] }
+        let without = InMemoryHostService(features: ["conversation_channel"]) { _ in [] }
+        #expect(await Self.connection(over: with).supportsPagedToolOutput())
+        #expect(!(await Self.connection(over: without).supportsPagedToolOutput()))
+    }
+
+    @Test("ToolOutputPage.slice:依 UTF-8 bytes 切,頁界不切在字元中間,offset 落在字元中間回 nil")
+    func sliceRespectsCharacterBoundaries() {
+        let text = "ab中cd"  // a b [中=3 bytes] c d
+        let first = ToolOutputPage.slice(of: text, offset: 0, maxBytes: 4)
+        #expect(first?.text == "ab")
+        #expect(first?.nextOffset == 2)
+        #expect(first?.totalBytes == 7)
+        #expect(ToolOutputPage.slice(of: text, offset: 3, maxBytes: 4) == nil)
+        let last = ToolOutputPage.slice(of: text, offset: 2, maxBytes: 100)
+        #expect(last?.text == "中cd")
+        #expect(last?.nextOffset == nil)
     }
 }

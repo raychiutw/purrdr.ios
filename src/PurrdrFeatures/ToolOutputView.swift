@@ -4,6 +4,9 @@ import SwiftUI
 
 /// 被截斷的工具輸出要讀全文時,從對話取得讀取 model(`ConversationView` 注入;沒有注入的畫面沒有「讀取全文」)。
 struct ToolOutputContext {
+    /// 能不能提供「讀取全文」(沒有副作用,畫面計算中呼叫)。
+    var canRead: @MainActor () -> Bool = { false }
+    /// 按下「讀取全文」時才取得(建立)讀取 model。
     var model: @MainActor (String) -> ToolOutputModel? = { _ in nil }
 }
 
@@ -17,18 +20,22 @@ struct ToolOutputButton: View {
     let source: String
     @Environment(\.toolOutputContext) private var context
     @State private var showing = false
+    @State private var opened: ToolOutputModel?
 
     var body: some View {
-        if let model = context.model(source) {
+        if context.canRead() {
             Button {
-                showing = true
+                opened = context.model(source)
+                showing = opened != nil
             } label: {
                 Label("Read Full Output", systemImage: "text.alignleft")
                     .font(.footnote)
             }
             .listAction()
             .accessibilityIdentifier("conversation.toolOutput.readFull")
-            .presentedSheet(isPresented: $showing) { ToolOutputSheet(model: model) }
+            .presentedSheet(isPresented: $showing) {
+                if let opened { ToolOutputSheet(model: opened) }
+            }
         }
     }
 }
