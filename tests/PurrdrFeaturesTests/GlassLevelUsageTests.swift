@@ -105,14 +105,26 @@ struct GlassLevelUsageTests {
         #expect(bar.contains("@Binding"))
     }
 
-    @Test("遮擋高度的接線(#921):畫面把按鍵列／鍵盤鈕高度交給終端機,終端機交給 visibleHeight;任一處改成 0 就紅")
+    @Test("遮擋的接線(#921):量測回呼把值存進狀態、狀態交給終端機、終端機交給 visibleHeight;任一處改成 0 就紅")
     func obscuredBottomWiring() throws {
         let view = try SourceScan.file("PaneTerminalView.swift")
-        #expect(view.contains("obscuredBottom: keyBarPresentation.obscuredBottom(overlays: overlaysKeyBar, keyBarHeight: keyBarHeight, keyboardButtonHeight: keyboardButtonHeight)"))
+        // 量測回呼:按鍵列高度、鍵盤鈕尺寸(改成 0 會讓遮擋永遠是 0)。
+        #expect(view.contains("{ keyBarHeight = $0 }"))
+        #expect(view.contains("{ keyboardButtonSize = $0 }"))
+        #expect(view.count("onGeometryChange(for:") == 2)
+        // 狀態交給終端機。
+        #expect(view.contains("obscuredBottom: keyBarPresentation.obscuredBottom(placement: keyBarPlacement, keyBarHeight: keyBarHeight, keyboardButtonHeight: keyboardButtonSize.height)"))
+        #expect(view.contains("obscuredTrailingWidth: keyBarPresentation.obscuredTrailingWidth(placement: keyBarPlacement, keyboardButtonWidth: keyboardButtonSize.width)"))
         #expect(view.contains("if screen.obscuredBottom != obscuredBottom { screen.obscuredBottom = obscuredBottom }"))
-        #expect(view.contains("TerminalKeyboardViewport.visibleHeight(containerHeight: bounds.height, obscuredBottom: obscuredBottom)"))
-        // 兩個遮擋來源都有量測,不寫死。
-        #expect(view.count("onGeometryChange(for: Double.self") == 2)
+        #expect(view.contains("if screen.obscuredTrailingWidth != obscuredTrailingWidth { screen.obscuredTrailingWidth = obscuredTrailingWidth }"))
+        // 終端機交給 visibleHeight。
+        #expect(view.contains("containerHeight: bounds.height, obscuredBottom: obscuredBottom, obscuredTrailingWidth: obscuredTrailingWidth,"))
+        #expect(view.contains("containerWidth: bounds.width, caretMaxX: terminalView.caretFrame.maxX"))
+        // 放置位置由規則決定,畫面不寫死:Pane 蓋、登入 Shell 排進版面(含鍵盤鈕)。
+        #expect(view.contains("TerminalKeyBarPlacement(resizesWithKeyboard: model.resizesWithKeyboard)"))
+        #expect(view.contains("if keyBarPlacement == .inLayout {"))
+        #expect(view.contains("if keyBarPlacement == .overlay && showsFullKeyBar {"))
+        #expect(view.contains("if keyBarPlacement == .overlay && !showsFullKeyBar {"))
         // 單層圓鈕:鍵盤鈕不再自己包一層底。
         let toggle = try #require(view.declaration("struct", "KeyboardToggle"))
         #expect(!toggle.contains(".background("))

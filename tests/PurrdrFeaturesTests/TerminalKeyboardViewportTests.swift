@@ -99,11 +99,6 @@ struct TerminalKeyboardViewportTests {
         var viewport = TerminalKeyboardViewport()
         let height = viewport.terminalHeight(container: portrait, keyboardVisible: false)
         #expect(height == portrait.height)
-        // 若按鍵列佔容器高度(舊作法),終端機高度會少一條按鍵列、格數跟著變。
-        var inline = TerminalKeyboardViewport()
-        let shrunk = inline.terminalHeight(container: Size(width: 400, height: 544), keyboardVisible: false)
-        #expect(shrunk != height)
-
         let visible = TerminalKeyboardViewport.visibleHeight(containerHeight: 600, obscuredBottom: 56)
         #expect(visible == 544)
         #expect(TerminalKeyboardViewport.visibleHeight(containerHeight: 40, obscuredBottom: 56) == 0)
@@ -111,5 +106,20 @@ struct TerminalKeyboardViewportTests {
         let offset = TerminalKeyboardViewport.offset(caretBottom: 560, visibleHeight: visible, terminalHeight: 600)
         #expect(offset == -16)
         #expect(TerminalKeyboardViewport.offset(caretBottom: 560, visibleHeight: 600, terminalHeight: 600) == 0)
+    }
+
+    @Test("鍵盤鈕只擋右下一塊(#921):游標在鈕左邊不必為它上移,在它上方才上移")
+    func keyboardButtonOnlyObscuresItsOwnColumns() {
+        // 容器 400 寬、鈕擋右側 68pt、高 68pt。
+        func visible(caretMaxX: Double) -> Double {
+            TerminalKeyboardViewport.visibleHeight(
+                containerHeight: 600, obscuredBottom: 68, obscuredTrailingWidth: 68, containerWidth: 400, caretMaxX: caretMaxX)
+        }
+        #expect(visible(caretMaxX: 100) == 600)
+        #expect(visible(caretMaxX: 332) == 600)
+        #expect(visible(caretMaxX: 333) == 532)
+        #expect(visible(caretMaxX: 400) == 532)
+        // 沒有 trailing 寬度(按鍵列)整列都擋,不看游標的橫向位置。
+        #expect(TerminalKeyboardViewport.visibleHeight(containerHeight: 600, obscuredBottom: 56, containerWidth: 400, caretMaxX: 10) == 544)
     }
 }

@@ -50,17 +50,32 @@ struct TerminalKeyAppearanceTests {
 
     @Test("鍵盤升起才有完整按鍵列，收起時只剩鍵盤鈕(#921)")
     func presentationFollowsKeyboard() {
-        #expect(TerminalKeyBarPresentation(isKeyboardVisible: true) == .fullBar)
-        #expect(TerminalKeyBarPresentation(isKeyboardVisible: false) == .keyboardButton)
+        #expect(TerminalKeyBarPresentation(hasInputFocus: true) == .fullBar)
+        #expect(TerminalKeyBarPresentation(hasInputFocus: false) == .keyboardButton)
     }
 
-    @Test("蓋在底部的控制都計入遮擋:按鍵列、收起時的鍵盤鈕;登入 Shell 與沒有蓋住時不算")
+    @Test("Pane 終端機蓋在底部(不佔容器高度),登入 Shell 排進版面(#921)")
+    func placementFollowsResizeBehavior() {
+        #expect(TerminalKeyBarPlacement(resizesWithKeyboard: false) == .overlay)
+        #expect(TerminalKeyBarPlacement(resizesWithKeyboard: true) == .inLayout)
+    }
+
+    @Test("蓋在底部的控制都計入遮擋:按鍵列、收起時的鍵盤鈕;排進版面的(登入 Shell)不算")
     func obscuredBottomCoversKeyBarAndKeyboardButton() {
         let full = TerminalKeyBarPresentation.fullBar
         let button = TerminalKeyBarPresentation.keyboardButton
-        #expect(full.obscuredBottom(overlays: true, keyBarHeight: 56, keyboardButtonHeight: 60) == 56)
-        #expect(button.obscuredBottom(overlays: true, keyBarHeight: 56, keyboardButtonHeight: 60) == 60)
-        #expect(full.obscuredBottom(overlays: false, keyBarHeight: 56, keyboardButtonHeight: 60) == 0)
-        #expect(button.obscuredBottom(overlays: false, keyBarHeight: 56, keyboardButtonHeight: 60) == 0)
+        #expect(full.obscuredBottom(placement: .overlay, keyBarHeight: 56, keyboardButtonHeight: 60) == 56)
+        #expect(button.obscuredBottom(placement: .overlay, keyBarHeight: 56, keyboardButtonHeight: 60) == 60)
+        #expect(full.obscuredBottom(placement: .inLayout, keyBarHeight: 56, keyboardButtonHeight: 60) == 0)
+        #expect(button.obscuredBottom(placement: .inLayout, keyBarHeight: 56, keyboardButtonHeight: 60) == 0)
+    }
+
+    @Test("鍵盤鈕只擋右下一塊(扣掉終端機的水平內距);按鍵列整列都擋;排進版面的不擋")
+    func obscuredTrailingWidthOnlyForKeyboardButton() {
+        let button = TerminalKeyBarPresentation.keyboardButton
+        #expect(button.obscuredTrailingWidth(placement: .overlay, keyboardButtonWidth: 72) == 72 - TerminalKeyBarPresentation.terminalHorizontalInset)
+        #expect(button.obscuredTrailingWidth(placement: .overlay, keyboardButtonWidth: 0) == 0)
+        #expect(button.obscuredTrailingWidth(placement: .inLayout, keyboardButtonWidth: 72) == nil)
+        #expect(TerminalKeyBarPresentation.fullBar.obscuredTrailingWidth(placement: .overlay, keyboardButtonWidth: 72) == nil)
     }
 }
