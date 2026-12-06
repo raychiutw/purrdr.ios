@@ -2,23 +2,25 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 
-/// 終端機的進入點按鈕(Agent 對話的標題列、Agent 列表的滑動動作共用)。
-public struct PaneTerminalButton: View {
+/// 聊天與終端機互切的頂列按鈕(#919):聊天頂列是「終端機」、終端機畫面頂列是「聊天」。
+public struct PaneSwitchButton: View {
+    let target: PaneSwitchTarget
     let action: () -> Void
 
-    public init(action: @escaping () -> Void) {
+    public init(_ target: PaneSwitchTarget, action: @escaping () -> Void) {
+        self.target = target
         self.action = action
     }
 
     public var body: some View {
         Button(action: action) {
             Label {
-                Text("Terminal")
+                Text(target.title)
             } icon: {
-                Image(symbolName: TerminalSymbol.name)
+                Image(symbolName: target.symbol)
             }
         }
-        .accessibilityIdentifier("terminal.open")
+        .accessibilityIdentifier(target.identifier)
     }
 }
 
@@ -39,6 +41,8 @@ public struct TerminalSessionView: View {
     let model: any TerminalSessionModel
     /// 登入 Shell 的主機挑選鈕(#245);Pane 終端機沒有。
     let hostPicker: HostPickerModel?
+    /// 從聊天進來時回到該 Agent 對話的動作(#919);沒有對話的終端機(登入 Shell、單純的終端機 Pane)是 `nil`,不顯示聊天鈕。
+    let openChat: (() -> Void)?
     @State private var screen = TerminalScreenHandle()
     @State private var isOnScreen = false
     @State private var clipboardRequests = ClipboardWriteRequests()
@@ -46,9 +50,10 @@ public struct TerminalSessionView: View {
     @Environment(\.hostTheme) private var hostTheme
     @Environment(\.paneWindowTitle) private var paneWindowTitle
 
-    public init(model: any TerminalSessionModel, hostPicker: HostPickerModel? = nil) {
+    public init(model: any TerminalSessionModel, hostPicker: HostPickerModel? = nil, openChat: (() -> Void)? = nil) {
         self.model = model
         self.hostPicker = hostPicker
+        self.openChat = openChat
     }
 
     public var body: some View {
@@ -90,6 +95,7 @@ public struct TerminalSessionView: View {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if let hostPicker { HostMenuButton(model: hostPicker, identifier: "loginShell.host") }
                 FontSizeMenu(model: model)
+                if let openChat { PaneSwitchButton(.chat, action: openChat) }
             }
         }
         .toolbarBackground(.visible, for: .navigationBar)

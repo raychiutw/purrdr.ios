@@ -144,5 +144,17 @@ final class PaneTerminalUITests: XCTestCase {
             XCTAssertFalse(app.buttons["terminal.reconnect"].exists, "自己放開的，回來不該要使用者按「重新連線」")
             screen.expectValue(containing: "demo@purrdr ledger %")
         }
+
+        // 聊天與終端機互切(#919):終端機頂列的聊天鈕回到對話,對話頂列的終端機鈕再進來。
+        step("聊天鈕回到對話,終端機鈕再進終端機") {
+            let chat = app.buttons["chat.open"].firstMatch
+            XCTAssertTrue(chat.waitUntilExists(timeout: 10), "終端機頂列沒有聊天鈕")
+            XCTAssertEqual(chat.label, "Chat")
+            chat.tap()
+            XCTAssertTrue(app.descendants(matching: .any)["composer.text"].firstMatch.waitUntilExists(timeout: 10), "按聊天鈕沒有回到對話")
+            XCTAssertTrue(screen.waitUntilGone(timeout: 10), "回到對話後終端機畫面還在")
+            app.openConversationTerminal()
+            XCTAssertTrue(screen.waitUntilExists(timeout: 10), "按終端機鈕沒有再進終端機")
+        }
     }
 }
