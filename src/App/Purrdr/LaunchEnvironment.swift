@@ -107,6 +107,8 @@ extension LaunchConfiguration.DemoScenario {
         case .transcriptPending: .transcriptPending
         case .usageReadDelayed: .usageReadDelayed
         case .agentIntegration: .agentIntegration
+        case .deviceApproval: .deviceApproval
+        case .deviceApprovalReadOnly: .deviceApprovalReadOnly
         case .largeOutputOnPrompt: .largeOutputOnPrompt
         case .toolBurst: .toolBurst(after: .seconds(20))
         case .agentFiles: .agentFiles

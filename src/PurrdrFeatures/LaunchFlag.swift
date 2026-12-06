@@ -10,6 +10,8 @@ public enum LaunchFlag: String, CaseIterable, Sendable {
     case demoAgentIntegration = "-demoAgentIntegration"
     case demoAntigravity = "-demoAntigravity"
     case demoCompanions = "-demoCompanions"
+    case demoDeviceApproval = "-demoDeviceApproval"
+    case demoDeviceApprovalReadOnly = "-demoDeviceApprovalReadOnly"
     case demoGoesOffline = "-demoGoesOffline"
     case demoLargeOutputOnPrompt = "-demoLargeOutputOnPrompt"
     case demoLongToolOutput = "-demoLongToolOutput"

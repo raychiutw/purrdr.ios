@@ -14,7 +14,7 @@ public struct HostServicePairing: Sendable {
     public func pair(
         address: HostServiceAddress, pairingCode: String, deviceName: String, traffic: TrafficRecording? = nil
     ) async throws -> PairedDevice {
-        let body = try JSONEncoder().encode(HostServiceProtocol.PairRequest(pairingCode: pairingCode, deviceName: deviceName))
+        let body = try JSONEncoder().encode(HostServiceProtocol.PairRequest(pairingCode: pairingCode, deviceName: deviceName, deviceApproval: true))
         traffic?(.sent, body.count)
         let response = try await http.post(address.pairURL, bearerToken: nil, body: body)
         traffic?(.received, response.body.count)
@@ -23,7 +23,22 @@ public struct HostServicePairing: Sendable {
         guard let paired = try? JSONDecoder().decode(HostServiceProtocol.PairResponse.self, from: response.body) else {
             throw HostServiceError.notHostService
         }
-        return PairedDevice(deviceID: paired.deviceId, deviceToken: paired.deviceToken, readOnly: paired.readOnly)
+        return PairedDevice(
+            deviceID: paired.deviceId, deviceToken: paired.deviceToken, readOnly: paired.readOnly, approval: DeviceApproval(paired.approval))
+    }
+
+    /// 新裝置查自己的核准狀態(`GET /v1/pair/status`)。限流(429)與連不上丟錯誤,呼叫端稍後再問,不當成拒絕;
+    /// 權杖不認得或已撤銷(401)丟 `HostServiceError` 的需要配對種類。
+    public func approvalStatus(
+        address: HostServiceAddress, deviceToken: String, traffic: TrafficRecording? = nil
+    ) async throws -> DeviceApproval {
+        let response = try await http.get(address.pairStatusURL, bearerToken: deviceToken)
+        traffic?(.received, response.body.count)
+        guard response.status == 200 else { throw Self.error(from: response) }
+        guard let approval = try? JSONDecoder().decode(HostServiceProtocol.PairApproval.self, from: response.body) else {
+            throw HostServiceError.notHostService
+        }
+        return DeviceApproval(approval)
     }
 
     /// 請主機服務撤銷這支裝置的權杖(刪除主機時)。權杖已失效也算成功。

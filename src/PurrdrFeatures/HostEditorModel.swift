@@ -309,7 +309,7 @@ public final class HostEditorModel {
 
     // MARK: - 狀態
 
-    public var canTest: Bool { draft != nil && phase != .testing && phase != .updating }
+    public var canTest: Bool { draft != nil && phase != .testing && phase != .updating && !phase.isAwaitingApproval }
 
     /// 最近一次測試成功，而且之後沒有改過任何欄位。
     public var canSave: Bool { changesOnlyAppearance || flow.canSave(draft) }

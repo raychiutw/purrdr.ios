@@ -50,6 +50,10 @@ public actor DemoHost: HostChannel {
         /// Agent 整合沒裝(#828):`w2:p1`(weather-app)的 Claude Code 整合沒裝,所以快照沒有它的 session(聊天讀不到對話);
         /// 經主機服務安裝後整合變成最新,但 Agent 還在跑、session 要重開才有,所以快照照舊沒有。
         case agentIntegration
+        /// 新裝置核准(#904):一支叫「Ray 的 iPad」的新裝置在等核准(`DemoDeviceApproval`)。
+        case deviceApproval
+        /// 同上,但這支裝置是唯讀的(沒有核准動作)。
+        case deviceApprovalReadOnly
     }
 
     /// check mode 情境的驗證網址(不存在的示範網址)。
@@ -61,7 +65,7 @@ public actor DemoHost: HostChannel {
     /// Demo 不建立 workspace、worktree、tab、split(行為規格 F3.1)。
     public static let unsupportedMessage = "The demo host can’t create workspaces or worktrees. Add your own host to try this."
 
-    private let scenario: Scenario
+    let scenario: Scenario
 
     /// 送出 prompt 後各 session 接上的對話紀錄行(只在記憶體)。
     private var appended: [String: [TranscriptMessage]] = [:]
@@ -117,6 +121,7 @@ public actor DemoHost: HostChannel {
         state = initial.state
         appended = initial.appended
         protocolState.agentIntegrationMissing = scenario == .agentIntegration ? ["claude"] : []
+        protocolState.deviceApprovalPending = Self.initialDeviceApprovals(scenario)
     }
 
     /// 這個情境一開始的記憶體狀態。
@@ -150,6 +155,14 @@ public actor DemoHost: HostChannel {
         checkCancelledByUser = false
         protocolState = ProtocolState()
         protocolState.agentIntegrationMissing = scenario == .agentIntegration ? ["claude"] : []
+        protocolState.deviceApprovalPending = Self.initialDeviceApprovals(scenario)
+    }
+
+    private static func initialDeviceApprovals(_ scenario: Scenario) -> [HostServiceProtocol.DeviceApprovalRequest] {
+        switch scenario {
+        case .deviceApproval, .deviceApprovalReadOnly: [DemoDeviceApproval.request]
+        default: []
+        }
     }
 
     public func execute(_ command: String) async throws -> any ExecSession {
@@ -201,6 +214,10 @@ public actor DemoHost: HostChannel {
         /// 由 Purrdr 裝的整合(`agent_integration.restore` 只還原這些)。
         var agentIntegrationInstalledByPurrdr: Set<String> = []
         var youShouldKnow = DemoYouShouldKnowStore()
+        /// 還在等核准的新裝置(`device_approvals.subscribe`;只有 `deviceApproval` 情境一開始有一筆)。
+        var deviceApprovalPending: [HostServiceProtocol.DeviceApprovalRequest] = []
+        /// 驗證碼輸入錯的次數(滿 `DemoDeviceApproval.maximumMismatches` 次主機把請求作廢)。
+        var deviceApprovalMismatches = 0
         var uploads = 0
         /// 推播外掛是否已安裝(主頁開通知的 UI 測試,#246)。
         var pushPluginInstalled = false

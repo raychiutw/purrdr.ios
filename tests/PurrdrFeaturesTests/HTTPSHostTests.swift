@@ -20,8 +20,11 @@ final class FakeHostServiceHTTP: HostServiceHTTPSending, @unchecked Sendable {
 
     var requests: [Request] { lock.withLock { recorded } }
 
+    func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse { throw HostServiceError.unexpectedResponse }
+
     func post(_ url: URL, bearerToken: String?, body: Data?) async throws -> HostServiceHTTPResponse {
-        let fields = body.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: String] }
+        // 本文有布林欄位(`device_approval`,#904):只留字串欄位給既有的斷言。
+        let fields = body.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?.compactMapValues { $0 as? String }
         lock.withLock { recorded.append(Request(url: url, bearerToken: bearerToken, body: fields)) }
         if url.path() == "/v1/revoke" { return HostServiceHTTPResponse(status: 204, body: Data()) }
         switch fields?["pairing_code"] {
