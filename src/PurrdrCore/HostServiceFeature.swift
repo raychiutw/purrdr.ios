@@ -85,4 +85,6 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case deviceRevokeSelf
     /// 更新頻道 `host_service.status` 的 `channel` 與 `host_service.set_channel`(raychiutw/purrdr.host#190,0.23.0;以 `welcome.features` 的 `update_channel` 判斷)。
     case updateChannel
+    /// 推播「帶內容」`push.install`／`push.update_muted` 的 `include_preview`(raychiutw/purrdr.host#215;以 `welcome.features` 的 `push_preview` 判斷)。
+    case pushPreview
 }

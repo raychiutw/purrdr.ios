@@ -14,9 +14,9 @@ struct HTTPSAgentRequestsTests {
 
     private static func start(
         features: [String]? = ["agent_requests"], readOnly: Bool = false, pending: String = pendingJSON, answerError: String? = nil,
-        questionResult: String = #"{"outcome":"adopted"}"#
+        questionResult: String = #"{"outcome":"adopted"}"#, messageDelivered: Bool? = nil
     ) -> (connection: HTTPSHostConnection, socket: RequestSocket) {
-        let socket = RequestSocket(features: features, readOnly: readOnly, pending: pending, answerError: answerError, questionResult: questionResult)
+        let socket = RequestSocket(features: features, readOnly: readOnly, pending: pending, answerError: answerError, questionResult: questionResult, messageDelivered: messageDelivered)
         return (HTTPSHostConnection(transport: socket, deviceToken: { "token-ok" }), socket)
     }
 
@@ -162,7 +162,7 @@ struct HTTPSAgentRequestsTests {
     func answerSendsDecision(choice: PermissionChoice, decision: String, optionIndex: Int?) async throws {
         let (connection, socket) = Self.start()
 
-        try await connection.answerPermission(agentRequestID: "a1", choice: choice)
+        _ = try await connection.answerPermission(agentRequestID: "a1", choice: choice)
 
         let sent = try #require(socket.messages(ofType: "permission.answer").first)
         #expect(sent["agent_request_id"] as? String == "a1")
@@ -170,12 +170,39 @@ struct HTTPSAgentRequestsTests {
         #expect(sent["option_index"] as? Int == optionIndex)
     }
 
+    @Test("拒絕並說明:decision 是 deny、message 照收到的理由送(去空白由 model 負責);一般拒絕不帶 message")
+    func denyWithReasonSendsMessage() async throws {
+        let (connection, socket) = Self.start()
+
+        _ = try await connection.answerPermission(agentRequestID: "a1", choice: .denyWithReason("改用 rg"))
+        _ = try await connection.answerPermission(agentRequestID: "a2", choice: .denyWithReason("  "))
+        _ = try await connection.answerPermission(agentRequestID: "a3", choice: .deny)
+
+        let sent = socket.messages(ofType: "permission.answer")
+        #expect(sent.count == 3)
+        #expect(sent[0]["decision"] as? String == "deny")
+        #expect(sent[0]["message"] as? String == "改用 rg")
+        #expect(sent[1]["message"] as? String == "  ")
+        #expect(sent[2]["message"] == nil)
+    }
+
+    @Test("message_delivered 帶進回條:false 是理由沒送到,沒有欄位是 nil")
+    func messageDeliveredReachesReceipt() async throws {
+        let (notDelivered, _) = Self.start(messageDelivered: false)
+        let (delivered, _) = Self.start(messageDelivered: true)
+        let (absent, _) = Self.start()
+
+        #expect(try await notDelivered.answerPermission(agentRequestID: "a1", choice: .denyWithReason("x")).reasonDelivered == false)
+        #expect(try await delivered.answerPermission(agentRequestID: "a1", choice: .denyWithReason("x")).reasonDelivered == true)
+        #expect(try await absent.answerPermission(agentRequestID: "a1", choice: .denyWithReason("x")).reasonDelivered == nil)
+    }
+
     @Test("回答時請求已結束(agent_request_unknown):丟 gone")
     func answerAfterClosedIsGone() async throws {
         let (connection, _) = Self.start(answerError: "agent_request_unknown")
 
         await #expect(throws: AgentRequestError.gone) {
-            try await connection.answerPermission(agentRequestID: "a1", choice: .allowOnce)
+            _ = try await connection.answerPermission(agentRequestID: "a1", choice: .allowOnce)
         }
     }
 
@@ -183,7 +210,7 @@ struct HTTPSAgentRequestsTests {
     func answerTerminalOnlyThrowsTerminalOnly() async throws {
         let (permissionConnection, _) = Self.start(answerError: "agent_request_terminal_only")
         await #expect(throws: AgentRequestError.terminalOnly) {
-            try await permissionConnection.answerPermission(agentRequestID: "a1", choice: .allowOnce)
+            _ = try await permissionConnection.answerPermission(agentRequestID: "a1", choice: .allowOnce)
         }
         let (questionConnection, _) = Self.start(answerError: "agent_request_terminal_only")
         await #expect(throws: AgentRequestError.terminalOnly) {
@@ -196,7 +223,7 @@ struct HTTPSAgentRequestsTests {
         let (connection, _) = Self.start(answerError: "read_only_device")
 
         await #expect(throws: HostServiceError.readOnlyDevice) {
-            try await connection.answerPermission(agentRequestID: "a1", choice: .deny)
+            _ = try await connection.answerPermission(agentRequestID: "a1", choice: .deny)
         }
     }
 
@@ -217,12 +244,14 @@ private final class RequestSocket: HostServiceTransport, WebSocketSession {
     private let pending: String
     private let answerError: String?
     private let questionResult: String
+    private let messageDelivered: Bool?
     private let recorded = Mutex<[String]>([])
     private let streamID = Mutex<String?>(nil)
     private let mailbox = RequestMailbox()
 
-    init(features: [String]?, readOnly: Bool, pending: String, answerError: String?, questionResult: String) {
+    init(features: [String]?, readOnly: Bool, pending: String, answerError: String?, questionResult: String, messageDelivered: Bool? = nil) {
         self.questionResult = questionResult
+        self.messageDelivered = messageDelivered
         self.features = features
         self.readOnly = readOnly
         self.pending = pending
@@ -266,6 +295,7 @@ private final class RequestSocket: HostServiceTransport, WebSocketSession {
                 reply = ["type": "error", "code": answerError, "message": "x"]
             } else {
                 reply = ["type": "permission.answer.result", "agent_request_id": message["agent_request_id"] as? String ?? ""]
+                if let messageDelivered { reply["message_delivered"] = messageDelivered }
             }
         case "question.answer":
             if let answerError {

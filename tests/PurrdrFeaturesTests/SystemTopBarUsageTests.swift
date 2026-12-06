@@ -5,14 +5,28 @@ import Testing
 /// 工具列項目不自加寬度。守門原始碼,擋這些做法長回來。
 @Suite("系統頂列用法")
 struct SystemTopBarUsageTests {
-    @Test("不隱藏系統導覽列(toolbarVisibility(.hidden, for: .navigationBar))")
+    /// 明文放行的檔案:Pane 終端機畫面(DESIGN「終端機全螢幕」例外,#920)往上捲時以系統
+    /// `toolbarVisibility(…, for: .navigationBar)` 隱藏導覽列,點一下或捲回最底恢復;其他畫面一律不行。
+    private static let navigationBarHidingAllowed: Set<String> = ["PaneTerminalView.swift"]
+
+    @Test("不隱藏系統導覽列(任何 toolbarVisibility／toolbar(…, for: .navigationBar);只有終端機全螢幕明文放行)")
     func neverHidesNavigationBar() {
         let files = SourceScan.files(.features)
         #expect(files.count > 10, "找不到 src/PurrdrFeatures 的原始碼")
-        for file in files {
-            let hidden = file.contains(".toolbarVisibility(.hidden, for: .navigationBar)") || file.contains(".toolbar(.hidden, for: .navigationBar)")
+        for file in files where !Self.navigationBarHidingAllowed.contains(file.name) {
+            // 不論寫成字面 `.hidden` 或三元式、變數,只要對 navigationBar 設可見度就算。
+            let hidden = file.contains(".toolbarVisibility(") && file.contains("for: .navigationBar")
+                || file.contains(".toolbar(") && file.contains("for: .navigationBar")
+                    && (file.contains(".hidden") || file.contains(".visibility"))
             #expect(!hidden, "\(file.name) 隱藏了系統導覽列;頂列要用系統的 navigationTitle／toolbar／searchable")
         }
+    }
+
+    @Test("放行名單只有終端機全螢幕,且那個檔案真的有用到(沒用到就不該放行)")
+    func allowlistIsOnlyTerminalAndUsed() {
+        #expect(Self.navigationBarHidingAllowed == ["PaneTerminalView.swift"])
+        let terminal = SourceScan.files(.features).first { $0.name == "PaneTerminalView.swift" }
+        #expect(terminal?.contains(".toolbarVisibility(") == true, "放行的檔案已不隱藏導覽列,請移出放行名單")
     }
 
     @Test("頂列檔案不自畫:沒有漸層遮罩、捲動量測、floatingGlass 膠囊、自畫搜尋欄、自訂寬度")

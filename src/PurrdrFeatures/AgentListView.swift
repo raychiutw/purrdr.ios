@@ -507,15 +507,21 @@ struct ConversationScreen: View {
             #if canImport(UIKit)
             .navigationDestination(isPresented: Binding(
                 get: { terminal != nil },
-                set: {
-                    guard !$0 else { return }
-                    terminal = nil
-                    if let route, window?.openedTerminal == route { window?.openedTerminal = nil }
-                }
+                set: { if !$0 { closeTerminal() } }
             )) {
-                if let terminal { PaneTerminalView(model: terminal) }
+                if let terminal {
+                    PaneTerminalView(
+                        model: terminal, agent: model, openChat: { closeTerminal() },
+                        onUseSuggestion: { closeTerminal() })  // 建議填進輸入框後切回聊天
+                }
             }
             #endif
+    }
+
+    /// 關閉終端機畫面(返回或切回聊天):清掉 model 與視窗記的「已開終端機」。
+    private func closeTerminal() {
+        terminal = nil
+        if let route, window?.openedTerminal == route { window?.openedTerminal = nil }
     }
 
     private struct UsageLifecycleKey: Hashable {
@@ -533,7 +539,7 @@ struct ConversationScreen: View {
     @ViewBuilder
     private var terminalButton: some View {
         if makeTerminal != nil {
-            PaneTerminalButton { openTerminal() }
+            PaneSwitchButton(.terminal) { openTerminal() }
         }
     }
 
