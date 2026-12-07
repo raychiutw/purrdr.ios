@@ -53,34 +53,6 @@ struct HostServiceUnknownValueTests {
     }
 
     private static func panesResult(activity: String?) throws -> HostServiceProtocol.AgentsListResult {
-        let field = activity.map { #","shell_activity":"\#($0)""# } ?? ""
-        let json = #"{"type":"agents.list.result","request_id":"r1","workspaces":[{"workspace_id":"w1","label":"garden"}],"tabs":[{"tab_id":"w1:t1","workspace_id":"w1","label":"1"}],"panes":[{"pane_id":"w1:p1","workspace_id":"w1","tab_id":"w1:t1","focused":true,"agent_status":"unknown"\#(field)}],"agents":[]}"#
-        guard case .agentsListResult(let result) = try JSONDecoder().decode(HostServiceProtocol.ServerMessage.self, from: Data(json.utf8)) else {
-            throw HostServiceError.unexpectedResponse
-        }
-        return result
-    }
-
-    @Test("shell_activity:主機宣告能力時 idle／working 進 Pane;省略與不認得的值是 nil")
-    func shellActivityWithFeature() throws {
-        func activity(_ value: String?) throws -> ShellActivity? {
-            try HTTPSHostConnection.snapshot(from: Self.panesResult(activity: value), version: "0.0.0", shellActivityEnabled: true).panes.first?.shellActivity
-        }
-
-        #expect(try activity("idle") == .idle)
-        #expect(try activity("working") == .working)
-        #expect(try activity(nil) == nil)
-        #expect(try activity("napping") == nil)
-    }
-
-    @Test("shell_activity:主機沒宣告能力時完全忽略(舊主機不受影響)")
-    func shellActivityWithoutFeatureIsIgnored() throws {
-        let snapshot = HTTPSHostConnection.snapshot(from: try Self.panesResult(activity: "working"), version: "0.0.0", shellActivityEnabled: false)
-
-        #expect(snapshot.panes.map(\.shellActivity) == [nil])
-    }
-
-    private static func panesResult(activity: String?) throws -> HostServiceProtocol.AgentsListResult {
         let field = activity.map { ",\"shell_activity\":\"\($0)\"" } ?? ""
         let json = "{\"type\":\"agents.list.result\",\"request_id\":\"r1\",\"workspaces\":[{\"workspace_id\":\"w1\",\"label\":\"garden\"}],"
             + "\"tabs\":[{\"tab_id\":\"w1:t1\",\"workspace_id\":\"w1\",\"label\":\"1\"}],"
