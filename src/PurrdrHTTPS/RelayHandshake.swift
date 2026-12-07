@@ -34,7 +34,7 @@ public struct RelayHandshake {
 
     public let kemPublicKey: Data
     /// 解封裝得到的 shared secret(Noise 的 PSK);`receive` 之後才有。
-    public private(set) var kemSharedSecret = Data()
+    package private(set) var kemSharedSecret = Data()
     /// 兩端都要算出一模一樣的位元組;`receive` 之後才有。
     public private(set) var prologue = Data()
 
