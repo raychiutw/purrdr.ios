@@ -52,6 +52,9 @@ public final class AgentListModel {
     /// 讀不到時的錯誤類別與錯誤碼(操作記錄用,#689)。
     public var failureDescriptor: ErrorDescriptor? { updates.failureDescriptor }
 
+    /// 讀不到時的錯誤本身(主機詳細頁的分段診斷用)。
+    package var failureError: (any Error)? { updates.failureError }
+
     /// 最後一次成功讀到的 snapshot。讀取失敗時保留，列表不會變空。
     public var snapshot: HostSnapshot? { updates.snapshot }
 

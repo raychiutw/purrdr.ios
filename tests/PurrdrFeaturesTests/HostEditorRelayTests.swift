@@ -107,7 +107,7 @@ struct HostEditorRelayTests {
         #expect(noRuntime.selectableMethods == [.tailscaleSSH, .openSSH, .https])
     }
 
-    @Test("選了中繼模式:不問位址、Port 或配對碼,不能用連線測試儲存(啟用有自己的主要按鈕)")
+    @Test("選了中繼模式:不問位址、Port 或配對碼,不能用一般的儲存(啟用有自己的主要按鈕,它內含連線測試,通過才存,見 RelayActivationModelTests)")
     func fields() throws {
         let model = Self.activationEditor(host: try Self.httpsHost())
 
