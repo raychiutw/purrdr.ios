@@ -51,7 +51,7 @@ struct HostMergePushRevocationTests {
     func deletes() -> [String] { backend.requests.filter { $0.method == "DELETE" }.map(\.path) }
 
     func waitForDeletes(_ count: Int) async throws {
-        for _ in 0..<300 where deletes().count < count { try await Task.sleep(for: .milliseconds(10)) }
+        await pollWhile(interval: .milliseconds(10)) { deletes().count < count }
     }
 
     @Test("兩台都開過通知:被併入那組在後台撤銷，留下的保留自己的配對與種類")

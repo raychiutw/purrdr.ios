@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrTestSupport
 import PurrdrHTTPS
 import Synchronization
 import Testing
@@ -212,7 +213,7 @@ struct HTTPSAgentRequestsTests {
         let model = AgentRequestsModel(host: connection)
         let observing = Task { await model.observe() }
         defer { observing.cancel() }
-        for _ in 0..<200 where !model.isLive { try await Task.sleep(for: .milliseconds(10)) }
+        await pollWhile(interval: .milliseconds(10)) { !model.isLive }
         #expect(model.isLive)
 
         let card = try #require(model.card(forPane: "w2:p1"))

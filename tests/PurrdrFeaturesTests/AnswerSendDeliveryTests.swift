@@ -67,8 +67,8 @@ struct AnswerSendDeliveryTests {
         let option = try #require(setup.model.prompt?.options.first)
 
         let task = Task { await setup.model.answer(.option(option)) }
-        for _ in 0..<400 where await setup.connection.heldCount == 0 { try await Task.sleep(for: .milliseconds(5)) }
-        for _ in 0..<100 where setup.model.answerInFlight != nil { try await Task.sleep(for: .milliseconds(5)) }
+        await pollWhile(interval: .milliseconds(5)) { await setup.connection.heldCount == 0 }
+        await pollWhile(interval: .milliseconds(5)) { setup.model.answerInFlight != nil }
 
         let inFlight = setup.model.answerInFlight
         let notice = setup.model.answerNotice

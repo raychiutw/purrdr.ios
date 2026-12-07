@@ -75,7 +75,7 @@ struct HostConnectionFlowApprovalTests {
 
         let testing = Task { await flow.test(Self.draft) }
         // 第一次查詢之前(輪詢的等待被擋住時)畫面是等待核准,並顯示驗證碼。
-        for _ in 0..<400 where flow.phase != .awaitingApproval(code: "482913") { try await Task.sleep(for: .milliseconds(5)) }
+        await pollWhile(interval: .milliseconds(5)) { flow.phase != .awaitingApproval(code: "482913") }
         let shown = flow.phase
         await gate.open()
         await testing.value
@@ -147,7 +147,7 @@ struct HostConnectionFlowApprovalTests {
         let flow = await flow(http, sleep: RecordingSleeper().sleep)
 
         let testing = Task { await flow.test(Self.draft) }
-        for _ in 0..<400 where flow.phase != .awaitingApproval(code: "482913") { try await Task.sleep(for: .milliseconds(5)) }
+        await pollWhile(interval: .milliseconds(5)) { flow.phase != .awaitingApproval(code: "482913") }
         flow.cancelTest()
         testing.cancel()
         await testing.value
@@ -166,7 +166,7 @@ extension HostConnectionFlowApprovalTests {
         let http = ApprovalHTTP(pairApproval: Self.pending, statuses: [Self.pending])
         let flow = await flow(http, sleep: RecordingSleeper().sleep)
         let testing = Task { await flow.test(Self.draft) }
-        for _ in 0..<400 where flow.phase != .awaitingApproval(code: "482913") { try await Task.sleep(for: .milliseconds(5)) }
+        await pollWhile(interval: .milliseconds(5)) { flow.phase != .awaitingApproval(code: "482913") }
 
         flow.cancelTest()
         testing.cancel()

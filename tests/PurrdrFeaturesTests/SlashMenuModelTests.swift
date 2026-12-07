@@ -258,7 +258,7 @@ struct SlashMenuModelTests {
     }
 
     static func waitUntil(_ condition: @escaping () async -> Bool) async {
-        for _ in 0..<200 where !(await condition()) { try? await Task.sleep(for: .milliseconds(10)) }
+        await pollWhile(interval: .milliseconds(10)) { !(await condition()) }
     }
 
     static let partialCatalog = SlashCatalog(sections: catalog.sections, isComplete: false)
@@ -419,7 +419,7 @@ struct SlashMenuModelTests {
     actor Gate {
         private var opened = false
         func open() { opened = true }
-        func wait() async { while !opened { try? await Task.sleep(for: .milliseconds(5)) } }
+        func wait() async { await pollWhile(interval: .milliseconds(5)) { !opened } }
     }
 
     final class Ticks: @unchecked Sendable {

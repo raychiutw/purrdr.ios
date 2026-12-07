@@ -82,7 +82,7 @@ struct HostMergeDeviceTokenRevocationTests {
         }
 
         try await model.confirmPendingMerge()
-        for _ in 0..<300 where model.possibleOrphanDevices.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        await pollWhile(interval: .milliseconds(10)) { model.possibleOrphanDevices.isEmpty }
 
         #expect(asked == ["retired-token"])
         #expect(model.possibleOrphanDevices == [https.id])
