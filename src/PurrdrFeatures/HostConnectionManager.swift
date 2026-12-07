@@ -68,7 +68,7 @@ final class HostConnectionManager {
             do {
                 let exited: Bool = try await channel.runOnce(
                     WakeProbe.command, deadline: HostCommandDeadline.probe, includesOpening: true, sleep: Sleeping.task
-                ) { session in try await session.read().didExit }
+                ) { session in try await session.read().exitStatus != nil }
                 _ = exited
             } catch {
                 await channel.disconnect()
