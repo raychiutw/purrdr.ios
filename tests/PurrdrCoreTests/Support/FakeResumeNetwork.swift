@@ -160,6 +160,8 @@ final class FakeResumeWire: RelayWireSession, Sendable {
         var failingSends = false
         var closedByApp = false
         var pings = 0
+        /// 半開連線:ping 送得出去,但 pong 永遠不回(`sendPing` 一直等到被取消)。
+        var stallsPings = false
         var codec = RelayFrameCodec()
     }
 
@@ -217,12 +219,17 @@ final class FakeResumeWire: RelayWireSession, Sendable {
     }
 
     func sendPing() async throws {
-        let failing = state.withLock { state -> Bool in
+        let (failing, stalls) = state.withLock { state -> (Bool, Bool) in
             state.pings += 1
-            return state.dead && state.failingSends
+            return (state.dead && state.failingSends, state.stallsPings)
         }
         if failing { throw HostServiceError.connectionLost }
+        // 沒有 pong:等到呼叫端的期限取消它(契約:收到 pong 才返回)。
+        if stalls { try await Task.sleep(for: .seconds(3600)) }
     }
+
+    /// 之後的 ping 都收不到 pong(半開連線)。
+    func stallPings() { state.withLock { $0.stallsPings = true } }
 
     func close() async {
         let first = state.withLock { state -> Bool in
