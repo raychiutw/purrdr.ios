@@ -115,6 +115,7 @@ extension LaunchConfiguration.DemoScenario {
         case .codexTitleEnabled: .codexTitleEnabled
         case .codexTitleUserConfigured: .codexTitleUserConfigured
         case .codexTitleHostTooOld: .codexTitleHostTooOld
+        case .codexRequests: .codexRequests
         case .largeOutputOnPrompt: .largeOutputOnPrompt
         case .toolBurst: .toolBurst(after: .seconds(20))
         case .agentFiles: .agentFiles

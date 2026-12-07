@@ -66,6 +66,8 @@ public actor DemoHost: HostChannel {
         case codexTitleUserConfigured
         /// Codex 標題設定:主機服務沒宣告這項功能(`welcome.features` 沒有 `codex_pane_title`)。
         case codexTitleHostTooOld
+        /// Codex 手機核准與提問(#1048):`w3:p1`(notes,Codex)有一張 Bash 核准卡,答了之後接著一張提問卡。
+        case codexRequests
     }
 
     /// check mode 情境的驗證網址(不存在的示範網址)。
@@ -93,7 +95,7 @@ public actor DemoHost: HostChannel {
     private var answers = DemoAnswers()
 
     /// 手機核准與提問(`agent_requests`):各條連線共用。
-    nonisolated let agentRequests = DemoAgentRequests()
+    nonisolated let agentRequests: DemoAgentRequests
 
     /// 檔案瀏覽的資料夾(上傳只在記憶體)。
     private var folders = DemoFolders()
@@ -126,6 +128,7 @@ public actor DemoHost: HostChannel {
         sleep: @escaping Sleep = Sleeping.task
     ) {
         self.scenario = scenario
+        self.agentRequests = DemoAgentRequests(includesCodex: scenario == .codexRequests)
         self.tailscaleCheck = tailscaleCheck
         self.now = now
         self.sleep = sleep

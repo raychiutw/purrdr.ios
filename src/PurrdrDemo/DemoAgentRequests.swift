@@ -6,6 +6,8 @@ import PurrdrCore
 /// - weather-app(`w2:p1`)一開始就有一個 Bash 權限請求。
 /// - 在 ledger(`w1:p1`)送出觸發語:「ask one」→ 單題單選;「ask many」→ 多題、含多選與帶預覽的選項;
 ///   「ask race」→ 單題,送出時已被電腦先答(`answered_elsewhere` 與實際答案)。
+/// - `-demoCodexRequests` 情境(#1048):notes(Codex,`w3:p1`)一開始有一張 Bash 核准卡(選項一律空,帶工作資料夾);
+///   答了之後接著開一張提問卡(`discuss_available` 為 false、選項附描述)。拒絕並附理由時,主機回報理由沒送到 Codex。
 /// 範例文字是自己寫的;狀態只在記憶體。
 actor DemoAgentRequests {
     /// 推給訂閱者的變化。
@@ -26,14 +28,18 @@ actor DemoAgentRequests {
     }
 
     static let permissionRequestID = "demo-permission-bash"
+    static let codexPermissionRequestID = "demo-permission-codex"
+    static let codexQuestionRequestID = "demo-question-codex"
+    static let codexPaneID = "w3:p1"
     private static let sessionID = "d3m0d3m0-0000-4000-8000-000000000001"
 
     private var entries: [Entry] = []
     private var subscribers: [UUID: AsyncStream<Event>.Continuation] = [:]
     private var openedCount = 0
 
-    init() {
+    init(includesCodex: Bool = false) {
         entries = [Entry(request: Self.bashPermission(), isRace: false)]
+        if includesCodex { entries.append(Entry(request: Self.codexPermission(), isRace: false)) }
     }
 
     /// 目前還在等的請求。
@@ -79,7 +85,20 @@ actor DemoAgentRequests {
         let paneID = entries[index].request.paneId
         entries.remove(at: index)
         broadcast(.closed(id: id, outcome: .answered))
+        // Codex 的核准答完,接著問一題(演出多張卡依序出現)。
+        if id == Self.codexPermissionRequestID {
+            let question = HostServiceProtocol.AgentRequest(
+                agentRequestId: Self.codexQuestionRequestID, kind: .question, paneId: paneID, sessionId: Self.sessionID,
+                openedAt: Int(Date().timeIntervalSince1970), question: Self.codexQuestion)
+            entries.append(Entry(request: question, isRace: false))
+            broadcast(.opened(question))
+        }
         return paneID
+    }
+
+    /// 這張請求是 Codex 的(拒絕附理由時,主機回報理由沒送到 Codex)。
+    func isCodexRequest(_ id: String) -> Bool {
+        id == Self.codexPermissionRequestID || id == Self.codexQuestionRequestID
     }
 
     func answerQuestion(id: String, action: HostServiceProtocol.QuestionAction) -> QuestionReply? {
@@ -109,6 +128,26 @@ actor DemoAgentRequests {
             agentRequestId: permissionRequestID, kind: .permission, paneId: "w2:p1", sessionId: sessionID, openedAt: 1_796_169_600,
             permission: .init(toolName: "Bash", toolInputJson: #"{"command":"swift test --filter ForecastTests"}"#, options: []))
     }
+
+    /// Codex 的 shell 指令核准:工具名稱是 Bash、內容有完整指令與工作資料夾、沒有 Claude 的選項(欄位形狀取自 purrdr.host 的範例)。
+    private static func codexPermission() -> HostServiceProtocol.AgentRequest {
+        HostServiceProtocol.AgentRequest(
+            agentRequestId: codexPermissionRequestID, kind: .permission, paneId: codexPaneID, sessionId: sessionID, openedAt: 1_796_169_600,
+            permission: .init(
+                toolName: "Bash", toolInputJson: #"{"command":"/bin/zsh -lc 'swift test --filter NotesTests'","cwd":"/Users/demo/notes"}"#, options: []))
+    }
+
+    private static let codexQuestion = HostServiceProtocol.QuestionContent(
+        questions: [
+            .init(
+                question: "Which notes folder should the export use?", header: "Folder",
+                options: [
+                    .init(label: "Work", description: "Notes tagged for work."),
+                    .init(label: "Personal", description: "Everything else."),
+                ],
+                multiSelect: false)
+        ],
+        discussAvailable: false)
 
     private static let singleQuestion = HostServiceProtocol.QuestionContent(questions: [
         .init(

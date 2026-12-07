@@ -1674,6 +1674,8 @@ public final class ConversationModel {
             notice = .denyReasonHasSecret
         case .terminalOnly:
             notice = .denyReasonTerminalOnly
+        case .reasonTooLong:
+            notice = .denyReasonTooLong
         case .blocked(let availability):
             notice = Self.denyReasonNotice(for: availability)
         case .failed:
@@ -2716,6 +2718,8 @@ public enum SendNotice: Sendable, Equatable {
     case denyReasonEnded
     /// 這個核准只能到終端機回答,拒絕理由沒有送出(#976)。
     case denyReasonTerminalOnly
+    /// 主機拒收理由(超過字數上限):請求仍在等,文字留在輸入框,請使用者縮短。
+    case denyReasonTooLong
 }
 
 // MARK: - 觀察範圍的測試入口(#593)

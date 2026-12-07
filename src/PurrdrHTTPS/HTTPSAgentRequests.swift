@@ -82,6 +82,8 @@ extension HTTPSHostConnection: AgentRequestHosting {
         case .errorMessage(let message):
             if message.code == .agentRequestUnknown { throw AgentRequestError.gone }
             if message.code == .agentRequestTerminalOnly { throw AgentRequestError.terminalOnly }
+            // 帶理由的拒絕才會因理由過長被回 `invalid_message`(請求仍在等)。
+            if message.code == .invalidMessage, reason != nil { throw AgentRequestError.reasonRejected }
             throw Self.error(for: message)
         default:
             throw HostServiceError.unexpectedResponse
