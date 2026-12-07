@@ -28,6 +28,8 @@ public final class DeviceApprovalsModel {
         case closed
         /// 這支裝置現在不能答:什麼都沒送出。
         case blocked(Availability)
+        /// 這筆請求已有一次答覆在送出(連點):什麼都沒送出,以第一次的結果為準(#1065)。
+        case inProgress
         case failed
     }
 
@@ -51,6 +53,8 @@ public final class DeviceApprovalsModel {
 
     @ObservationIgnored private let host: any DeviceApprovalHosting
     @ObservationIgnored private var isRunning = false
+    /// 正在送出答覆的請求(#1065):連點時第二次不再送,否則第二次會走到 `.closed` 而誤報「已結束」。
+    @ObservationIgnored private var inFlight: Set<String> = []
     /// 輸入過錯誤驗證碼的請求:之後被主機作廢,就是「錯太多次」。
     @ObservationIgnored private var mismatched: Set<String> = []
 
@@ -118,6 +122,8 @@ public final class DeviceApprovalsModel {
 
     private func send(id: String, approve: Bool, code: String?) async -> AnswerOutcome {
         guard pending.contains(where: { $0.id == id }) else { return .closed }
+        guard inFlight.insert(id).inserted else { return .inProgress }
+        defer { inFlight.remove(id) }
         do {
             let outcome = try await host.answerDeviceApproval(id: id, approve: approve, verificationCode: code)
             remove(id)

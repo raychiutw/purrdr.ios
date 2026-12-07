@@ -711,24 +711,6 @@ struct AgentRequestsModelTests {
     }
     // MARK: Codex 核准與提問(#1048)
 
-    @Test("codex_approval:要 agent_requests 與 codex_approval 兩個旗標都有才算支援;沒有時沒有 Codex 卡(不是錯誤)")
-    func codexApprovalNeedsBothFlags() async {
-        let cases: [(features: [String], expected: Bool)] = [
-            (["agent_requests", "codex_approval"], true),
-            (["agent_requests"], false),
-            (["codex_approval"], false),
-            ([], false),
-        ]
-        for item in cases {
-            let host = FakeHost(features: item.features)
-            let model = AgentRequestsModel(host: host)
-            let observing = Task { await model.observe() }
-            await Self.waitWhile { model.features == nil }
-            #expect(model.supportsCodexApproval == item.expected, "\(item.features)")
-            observing.cancel()
-        }
-    }
-
     @Test("Codex 核准的請求(選項一律空):只有允許一次與拒絕;允許一次送 allow_once,不帶 Claude 選項")
     func codexPermissionHasNoOptions() async {
         let host = FakeHost(features: ["agent_requests", "deny_reason", "codex_approval"])
@@ -741,6 +723,22 @@ struct AgentRequestsModelTests {
         #expect(model.card(forPane: "w1:p1")?.request.permission?.options.isEmpty == true)
         #expect(await model.answer(.allowOnce, forPane: "w1:p1") == .sent)
         #expect(host.answers.withLock { $0.map(\.choice) } == [.allowOnce])
+        observing.cancel()
+    }
+
+    @Test("拒絕理由預檢(#1063):超過 2,000 字元不送主機;剛好 2,000 照送;單位是 Unicode 字元、去前後空白後")
+    func reasonLengthIsPrecheckedLocally() async {
+        let host = FakeHost(features: ["agent_requests", "deny_reason"])
+        let model = AgentRequestsModel(host: host)
+        let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
+
+        let tooLong = await model.answer(.denyWithReason(String(repeating: "長", count: 2_001)), forPane: "w1:p6")
+        #expect(tooLong == .reasonTooLong)
+        #expect(host.answers.withLock { $0 }.isEmpty)
+        #expect(model.card(forPane: "w1:p6")?.isAwaiting == true)
+
+        let padded = "  " + String(repeating: "a", count: 2_000) + "\n"
+        #expect(await model.answer(.denyWithReason(padded), forPane: "w1:p6") == .sent)
         observing.cancel()
     }
 

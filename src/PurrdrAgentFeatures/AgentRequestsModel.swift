@@ -158,13 +158,9 @@ public final class AgentRequestsModel {
         }
     }
 
-    /// 主機宣告會處理 Codex 的核准與提問(`codex_approval`,且有 `agent_requests`)。沒有時 Codex 的 Pane 維持「到終端機」。
-    /// 旗標不保證請求一定會來:沒收到請求不是錯誤,什麼都不顯示。
-    public var supportsCodexApproval: Bool {
-        features?.contains(AgentRequestFeature.codexApproval) == true && features?.contains(AgentRequestFeature.requests) == true
-    }
-
     /// 拒絕理由的字數上限(去掉前後空白後;主機服務對三種 Agent 同一個上限)。
+    /// 計數單位依 purrdr.host 協定(`permission.answer.message`):「去掉前後空白後最多 2000 個字元」,
+    /// 主機是 Rust `chars()`,即 Unicode 純量,所以端上數 `unicodeScalars`(不是 `Character`,組合字元不能少算)。
     public static let denyReasonCharacterLimit = 2_000
 
     /// 主機服務能收拒絕理由(`deny_reason`);沒有就不顯示說明欄,照舊拒絕。
@@ -196,6 +192,7 @@ public final class AgentRequestsModel {
             if reason.isEmpty || !supportsDenyReason {
                 choice = .deny
             } else {
+                guard reason.unicodeScalars.count <= Self.denyReasonCharacterLimit else { return .reasonTooLong }
                 let findings = SecretDetection.scan(reason)
                 guard findings.isEmpty else { return .secretDetected(findings) }
                 choice = .denyWithReason(reason)

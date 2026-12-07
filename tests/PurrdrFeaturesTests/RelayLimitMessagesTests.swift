@@ -18,7 +18,7 @@ struct RelayLimitMessagesTests {
         let text = HostErrorText.message(for: RelayConnectionError.quotaExhausted, connection: .relay)
         #expect(text.contains("paused for today"))
         #expect(text.contains("0:00 UTC"))
-        #expect(text.contains("computer’s settings"))
+        #expect(text.contains("host’s settings"))
         #expect(HostErrorText.message(for: RelayConnectionError.closed(code: 4429), connection: .relay) == text)
     }
 
@@ -26,14 +26,14 @@ struct RelayLimitMessagesTests {
     func deviceLimitText() {
         let text = HostErrorText.message(for: RelayConnectionError.deviceLimit, connection: .relay)
         #expect(text.contains("3 devices"))
-        #expect(text.contains("computer’s settings"))
+        #expect(text.contains("host’s settings"))
     }
 
     @Test("沒開通:說明已不再開通、改用別的方式連線")
     func notEnabledText() {
         let text = HostErrorText.message(for: RelayConnectionError.notEnabled, connection: .relay)
-        #expect(text.contains("isn’t available"))
-        #expect(text.contains("computer’s settings"))
+        #expect(text.contains("isn’t turned on"))
+        #expect(text.contains("host’s settings"))
     }
 
     @Test("每個中繼錯誤都有自己的說明,不落到通用的「Couldn’t reach this host」")
@@ -46,6 +46,23 @@ struct RelayLimitMessagesTests {
         for error in errors {
             #expect(HostErrorText.message(for: error, connection: .relay) != generic, "\(error)")
             #expect(HostErrorText.message(for: error) != generic, "\(error)")
+        }
+    }
+
+    @Test("說明與診斷出自同一份來源:說明含診斷的 headline 與每一步")
+    func messageAndDiagnosisShareOneSource() {
+        let errors: [RelayConnectionError] = [
+            .quotaExhausted, .deviceLimit, .notEnabled, .pairingInvalid, .overloaded, .unsupportedSuite, .unsupportedResumeVersion, .handshakeFailed,
+            .closed(code: nil), .closed(code: 4429),
+        ]
+        for error in errors {
+            let guidance = HostErrorText.relayGuidance(error)
+            let message = HostErrorText.message(for: error, connection: .relay)
+            let diagnosis = ConnectionDiagnosis(method: .relay, error: error)
+            #expect(diagnosis.headline == guidance.headline, "\(error)")
+            #expect(diagnosis.steps.map(\.text) == guidance.steps, "\(error)")
+            #expect(message.contains(guidance.headline), "\(error)")
+            for step in guidance.steps { #expect(message.contains(step), "\(error)") }
         }
     }
 
@@ -70,13 +87,13 @@ struct RelayLimitMessagesTests {
     private static let rows: [Row] = [
         Row(name: "額度用完", error: RelayConnectionError.quotaExhausted, failed: .relay, headline: "Relay Mode is paused for today", commands: []),
         Row(name: "4429 關閉", error: RelayConnectionError.closed(code: 4429), failed: .relay, headline: "Relay Mode is paused for today", commands: []),
-        Row(name: "裝置已滿", error: RelayConnectionError.deviceLimit, failed: .relay, headline: "This computer already has 3 devices connected", commands: []),
+        Row(name: "裝置已滿", error: RelayConnectionError.deviceLimit, failed: .relay, headline: "This host already has 3 devices connected", commands: []),
         Row(name: "沒開通", error: RelayConnectionError.notEnabled, failed: .relay, headline: "Relay Mode isn’t turned on for your account", commands: []),
         Row(name: "配對失效", error: RelayConnectionError.pairingInvalid, failed: .relay, headline: "Relay Mode needs to be set up again", commands: []),
         Row(name: "握手失敗", error: RelayConnectionError.handshakeFailed, failed: .relay, headline: "Can’t connect to the relay service", commands: []),
-        Row(name: "續傳版本太舊", error: RelayConnectionError.unsupportedResumeVersion, failed: .relay, headline: "Purrdr is too old for Relay Mode with this computer", commands: []),
-        Row(name: "主機忙碌", error: RelayConnectionError.overloaded, failed: .relayHost, headline: "The computer is busy", commands: []),
-        Row(name: "主機不在線", error: HostServiceError.unreachable, failed: .relayHost, headline: "The computer isn’t online", commands: ["purrdr status"]),
+        Row(name: "續傳版本太舊", error: RelayConnectionError.unsupportedResumeVersion, failed: .relay, headline: "Purrdr is too old for Relay Mode with this host", commands: []),
+        Row(name: "主機忙碌", error: RelayConnectionError.overloaded, failed: .relayHost, headline: "The host is busy", commands: []),
+        Row(name: "主機不在線", error: HostServiceError.unreachable, failed: .relayHost, headline: "The host isn’t online", commands: ["purrdr status"]),
         Row(name: "中途斷線", error: HostServiceError.connectionLost, failed: .network, headline: "The connection dropped", commands: []),
     ]
 
@@ -101,7 +118,7 @@ struct RelayLimitMessagesTests {
         let errors: [RelayConnectionError] = [.quotaExhausted, .deviceLimit, .notEnabled]
         for error in errors {
             let diagnosis = ConnectionDiagnosis(method: .relay, error: error)
-            #expect(diagnosis.steps.contains { $0.text.contains("computer’s settings") }, "\(error)")
+            #expect(diagnosis.steps.contains { $0.text.contains("host’s settings") }, "\(error)")
             #expect(!diagnosis.steps.contains { $0.text.contains("instead") })
         }
     }
@@ -111,7 +128,7 @@ struct RelayLimitMessagesTests {
         let diagnosis = ConnectionDiagnosis(method: .relay, error: RelayConnectionError.quotaExhausted)
         let titles = diagnosis.segments.map(\.title)
         #expect(titles.contains("Purrdr’s relay service"))
-        #expect(titles.contains("The computer on the relay"))
+        #expect(titles.contains("The host on the relay"))
     }
 
     // MARK: - 重連退避沿用冷卻
