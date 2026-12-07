@@ -131,7 +131,7 @@ public struct TerminalComposition: Sendable, Equatable {
 
 extension TerminalProgramModes {
     /// 方向鍵與 Home／End 要不要用 SS3;看不到模式時一律 CSI。
-    var applicationCursor: Bool {
+    package var applicationCursor: Bool {
         switch self {
         case .visible(let applicationCursor, _): applicationCursor
         case .hostReported(let modes): modes.applicationCursor
