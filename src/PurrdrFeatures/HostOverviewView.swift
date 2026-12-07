@@ -118,6 +118,7 @@ struct HostOverviewView: View {
                 HostIdentitySection(
                     overview: overview, hostID: hostID,
                     showsAdvanced: HostHomeLayout.showsAdvanced(overview, settings: hosts.member(for: .host(hostID)).settings()))
+                ConnectionOrderSection(hosts: hosts, hostID: hostID)
             }
         case .remove:
             if let hostID { removeSection(hostID) }
@@ -374,11 +375,16 @@ extension HostOverview {
     /// herdr 版本逐台顯示在這裡(設定 tab 不再顯示,#419);HTTPS 主機也要顯示。
     package var connectionSummary: String {
         var parts: [String] = []
-        switch connection {
-        case .tailscaleSSH: parts.append(String(localized: "Tailscale SSH"))
-        case .openSSH: parts.append(String(localized: "SSH"))
-        case .https: parts.append(String(localized: "HTTPS"))
-        case nil: break
+        if let activeRoute {
+            // 有多種連線方式時說明目前走哪一條(#899)。
+            parts.append(String(localized: "Currently via \(activeRoute.pathTitle)"))
+        } else {
+            switch connection {
+            case .tailscaleSSH: parts.append(String(localized: "Tailscale SSH"))
+            case .openSSH: parts.append(String(localized: "SSH"))
+            case .https: parts.append(String(localized: "HTTPS"))
+            case nil: break
+            }
         }
         if let address {
             parts.append(address.replacingOccurrences(of: "https://", with: ""))
