@@ -52,6 +52,8 @@ final class ChatListLayout: UICollectionViewFlowLayout {
     /// 跟隨最新時任何一列變高都保持底部不動;閱讀中只補頂緣在可見頂端上方的列(#765)。
     var isFollowingLatest = true
     var probe: ChatListSizingProbe?
+    /// 已確定高度不對、要重新自適應的列(hosted view 自己變高後):量到不同的高度時不看跟隨與否,一律重算。
+    var forcedInvalidation = Set<IndexPath>()
 
     override init() {
         super.init()
@@ -113,6 +115,9 @@ final class ChatListLayout: UICollectionViewFlowLayout {
         withOriginalAttributes originalAttributes: UICollectionViewLayoutAttributes
     ) -> Bool {
         let systemDecision = super.shouldInvalidateLayout(forPreferredLayoutAttributes: preferredAttributes, withOriginalAttributes: originalAttributes)
+        if forcedInvalidation.remove(preferredAttributes.indexPath) != nil, preferredAttributes.frame.height != originalAttributes.frame.height {
+            return true
+        }
         return ChatListLayoutMath.invalidatesForSelfSizing(
             oldHeight: Double(originalAttributes.frame.height), newHeight: Double(preferredAttributes.frame.height),
             isFollowingLatest: isFollowingLatest, systemDecision: systemDecision)

@@ -310,15 +310,25 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
 
     /// 只讓這些列失效:量到的高度作廢、layout 以(舊的)估計高度重排,畫面上的 cell 重新自適應,
     /// 位移補償照原本的規則(閱讀中補頂緣上方的列、跟隨最新貼底)。
+    /// hosted view 回報的高度常是首次排版的暫態(開啟時一列列穩定下來):這裡再量一次,
+    /// 與 cell 目前的高度真的不同才失效;沒顯示的列不處理(顯示時本來就會量)。
     private func remeasureRows(_ ids: Set<String>) {
         guard collectionView != nil else { return }
         var indexPaths: [IndexPath] = []
         for id in ids {
-            guard let indexPath = dataSource.indexPath(for: id) else { continue }
+            guard let indexPath = dataSource.indexPath(for: id), let cell = collectionView.cellForItem(at: indexPath) as? ChatListCell else {
+                continue
+            }
+            let needed = cell.contentView.systemLayoutSizeFitting(
+                CGSize(width: cell.bounds.width, height: UIView.layoutFittingCompressedSize.height),
+                withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel).height
+            guard abs(needed - cell.bounds.height) > 1 else { continue }
             heightStore.invalidate([id])
             indexPaths.append(indexPath)
         }
         guard !indexPaths.isEmpty else { return }
+        // 跟隨最新時 layout 只信系統的判斷;這幾列是已確定高度不對,量到新高度一定要採用。
+        layout.forcedInvalidation.formUnion(indexPaths)
         let context = UICollectionViewFlowLayoutInvalidationContext()
         context.invalidateItems(at: indexPaths)
         layout.invalidateLayout(with: context)
