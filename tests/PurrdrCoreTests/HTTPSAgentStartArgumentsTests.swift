@@ -104,6 +104,15 @@ struct HTTPSAgentStartArgumentsTests {
             try await Self.start(NewChatRequest(folder: "/x", agent: .claude, permissionMode: .bypassPermissions), on: disabled)
         }
     }
+
+    @Test("主機回 device_pending_approval:專屬錯誤,不是泛用 herdr 錯誤")
+    func pendingApprovalHasDedicatedError() async throws {
+        let pending = try await FakeHostService.start(.init(hostServiceVersion: "0.19.0", agentStartErrorCode: "device_pending_approval"))
+        defer { Task { await pending.stop() } }
+        await #expect(throws: HostServiceError.devicePendingApproval) {
+            try await Self.start(NewChatRequest(folder: "/x", agent: .claude), on: pending)
+        }
+    }
 }
 
 /// 開始前的確認(#795):略過權限與自動模式的文字分開,每次都問。

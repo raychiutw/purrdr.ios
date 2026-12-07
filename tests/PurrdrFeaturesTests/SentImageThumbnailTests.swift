@@ -55,3 +55,13 @@ struct SentImageThumbnailTests {
         #expect(await VideoFirstFrame.extract(from: bogus, maxPixels: 320) == nil)
     }
 }
+
+/// 沒有本機副本也沒有路徑的圖片(#1066):說明白話的原因,不是只剩「Image」字樣。
+@Suite("無法取得的圖片說明")
+struct UnavailableImageNoteTests {
+    @Test("說明是「這張圖片無法取得」,不是空字串或只有標籤")
+    func noteExplains() {
+        #expect(UnavailableImageNote.text == "This image isn’t available.")
+        #expect(UnavailableImageNote.text != "Image")
+    }
+}

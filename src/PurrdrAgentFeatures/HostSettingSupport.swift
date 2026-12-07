@@ -65,6 +65,28 @@ package struct HostSettingRequest<Connection: Sendable>: Sendable {
     }
 }
 
+/// 讀取序號(#1065):下拉重新整理與頁面出現的補讀可能並發,只有最後開始的那一次可以寫回狀態,較早開始、較晚回來的結果丟棄。
+package struct HostSettingRefreshSequence: Sendable {
+    private var latest = 0
+
+    package init() {}
+
+    /// 開始一次讀取,回傳它的號碼。
+    package mutating func begin() -> Int {
+        latest += 1
+        return latest
+    }
+
+    /// 這次讀取是不是最後開始的那一次。
+    package func isCurrent(_ ticket: Int) -> Bool { ticket == latest }
+}
+
+/// 三個設定項共用的唯讀判斷(#1065):讀不到唯讀與否時先當可寫,真的送出時由主機回 `readOnlyDevice` 再切成唯讀。
+/// 連線真的有問題時,同一次讀取的狀態請求也會失敗,畫面照樣顯示說明與「再試一次」。
+package func readOnlyOrWritable(_ connection: some HostConnection) async -> Bool {
+    (try? await connection.isReadOnlyDevice()) ?? false
+}
+
 /// 主機設定項的讀取介面(#1020):下拉重新整理要重讀、詳細頁(從通知或深層連結直接進來)要補讀。
 /// 新增設定項只要符合它並放進登記表(`HostSettingModels`),這兩處就自動涵蓋。
 @MainActor

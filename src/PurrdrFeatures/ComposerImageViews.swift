@@ -90,10 +90,7 @@ struct BubbleImagesView: View {
             } else if index < hostPaths.count, let path = hostPaths[index] {
                 HostSentImageView(path: path, index: index, layout: layout) { open(tapped: index) }
             } else {
-                Label("Image", systemImage: "photo")
-                    .font(.caption)
-                    .foregroundStyle(.secondaryText)
-                    .accessibilityLabel(Text("Image on the host"))
+                UnavailableImageView()
             }
         }
     }

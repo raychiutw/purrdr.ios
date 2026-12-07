@@ -267,8 +267,8 @@ struct DeviceApprovalSheet: View {
 
     private func show(_ outcome: DeviceApprovalsModel.AnswerOutcome) {
         switch outcome {
-        case .approved, .denied, .closed:
-            break  // 請求離開清單,畫面自己收起來
+        case .approved, .denied, .closed, .inProgress:
+            break  // 請求離開清單,畫面自己收起來(連點的第二次不提示,以第一次的結果為準)
         case .invalidCode:
             notice = DisplayedError(String(localized: "Type the 6 digits shown on the other device."), category: "DeviceApproval", code: "invalidCode")
         case .codeMismatch:

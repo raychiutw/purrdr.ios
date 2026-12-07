@@ -61,8 +61,8 @@ struct HostConnectionFlowHTTPSFailureTests {
     static let address = HostServiceAddress("studio.tail1234.ts.net:9443")!
     static let draft = HostConnectionDraft(name: "Studio", connection: .https(address, pairingCode: "K7QM-2XPA"))
 
-    static let unreachableText = "This address didn’t answer. Check the address and Port. On that computer, run purrdr status to see them."
-    static let notHostServiceText = "This address answered, but it isn’t Purrdr. Check the Port. On that computer, run purrdr status to see it."
+    static let unreachableText = "This address didn’t answer. Check the address and Port. On that host, run purrdr status to see them."
+    static let notHostServiceText = "This address answered, but it isn’t Purrdr. Check the Port. On that host, run purrdr status to see it."
 
     private func flow(
         http: any HostServiceHTTPSending, connections: HostServiceConnections = HostServiceConnections(),

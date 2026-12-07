@@ -41,6 +41,7 @@ public final class AntigravityHooksSettingsModel: HostSettingModel {
     public static let requestDeadline = HostCommandDeadline.standard
 
     private let request: HostSettingRequest<any HostConnection & AntigravityHooksManaging>
+    @ObservationIgnored private var refreshes = HostSettingRefreshSequence()
 
     public init(connection: any HostConnection & AntigravityHooksManaging, sleep: @escaping Sleep = Sleeping.task) {
         request = HostSettingRequest(connection: connection, sleep: sleep)
@@ -69,17 +70,21 @@ public final class AntigravityHooksSettingsModel: HostSettingModel {
 
     /// 讀狀態(畫面出現、下拉重新整理)。
     public func refresh() async {
+        let ticket = refreshes.begin()
         do {
             let (readOnly, state) = try await request.bounded { connection in
-                // 讀不到唯讀與否時不當成可寫:整個讀取失敗(顯示說明與「再試一次」),開關不會出現。
-                let readOnly = try await connection.isReadOnlyDevice()
+                // 三個設定項一致(#1065):讀不到唯讀與否時先當可寫(`readOnlyOrWritable`),送出時由主機拒絕。
+                let readOnly = await readOnlyOrWritable(connection)
                 return (readOnly, try await connection.antigravityHooksState())
             }
+            guard refreshes.isCurrent(ticket) else { return }
             isReadOnly = readOnly
             content = .loaded(state)
         } catch HostServiceError.hostServiceUpdateRequired {
+            guard refreshes.isCurrent(ticket) else { return }
             content = .needsNewerHostService
         } catch {
+            guard refreshes.isCurrent(ticket) else { return }
             content = .failed(DisplayedError(error: error))
         }
     }

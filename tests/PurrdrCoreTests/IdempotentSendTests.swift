@@ -125,6 +125,20 @@ struct IdempotentSendTests {
         #expect(await sleeper.requested == [.seconds(1)])
     }
 
+    @Test("重送進度(#1064):每次退避重送之前通知 onResend,第一次送出與主機收下都不算")
+    func resendProgressIsReported() async throws {
+        let service = InMemoryHostService { _ in [] }
+        service.setOpenFailure(HostServiceError.unreachable)
+        let sleeper = RecordingSleeper(fires: { _ in true })
+        let resends = Mutex(0)
+        let submission = PromptSubmission(idempotencyKey: "key-progress", onResend: { resends.withLock { $0 += 1 } })
+
+        _ = await PromptDelivery(client: HerdrClient(connection: Self.connection(service)), sleep: sleeper.sleep)
+            .send("hi", to: Self.claude, submission: submission)
+
+        #expect(resends.withLock { $0 } == 5)
+    }
+
     @Test("一直連不上:依退避排程重試,用完才回報無法確認")
     func givesUpAfterSchedule() async throws {
         let service = InMemoryHostService { _ in [] }

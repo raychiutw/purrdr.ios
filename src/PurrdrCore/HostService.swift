@@ -252,6 +252,8 @@ public enum HostServiceError: Error, Equatable, Sendable {
     case herdrUnavailable
     /// herdr 伺服器太舊，沒有這個功能。
     case herdrCapabilityMissing
+    /// 這支裝置在等主機上已連線的裝置核准(`device_pending_approval`)。
+    case devicePendingApproval
     /// 這支裝置配對成唯讀，不能做寫入類操作。
     case readOnlyDevice
     /// 要撤銷的裝置不是這台主機配對過的(`device_unknown`)。
