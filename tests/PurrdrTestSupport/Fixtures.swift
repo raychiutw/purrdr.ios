@@ -48,6 +48,9 @@ public enum Fixtures {
         return data
     }
 
+    /// 中繼握手測試向量(purrdr.host 的 `fixtures/relay-handshake/vectors.json` 原樣複本,#979;來源見 `Fixtures/README.md`)。
+    public static func relayHandshakeVectors() -> Data { file("relay-handshake/vectors.json") }
+
     /// 錄製檔第一行的 JSON,經 `modify` 改動後再序列化成一行(結尾換行)。
     public static func modifiedLine(_ name: String, herdr version: String = defaultHerdrVersion, modify: (inout [String: Any]) -> Void) -> Data {
         let data = data(name, herdr: version)
