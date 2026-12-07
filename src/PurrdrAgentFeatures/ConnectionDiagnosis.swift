@@ -197,7 +197,7 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
             return Finding(
                 kind: .relayHost, headline: String(localized: "The computer is busy"),
                 steps: [Step(String(localized: "Try again in a moment."))])
-        case .unsupportedSuite:
+        case .unsupportedSuite, .unsupportedResumeVersion:
             return Finding(
                 kind: .relay, headline: String(localized: "Purrdr is too old for Relay Mode with this computer"),
                 steps: [Step(String(localized: "Update Purrdr, then try again."))])

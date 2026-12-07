@@ -108,7 +108,7 @@ package enum HostErrorText {
             return String(localized: "Relay Mode needs to be set up again for this computer. In Hosts, open this computer and turn it on again.")
         case .overloaded:
             return String(localized: "The computer is busy right now. Try again in a moment.")
-        case .unsupportedSuite:
+        case .unsupportedSuite, .unsupportedResumeVersion:
             return String(localized: "This version of Purrdr is too old to use Relay Mode with this computer. Update Purrdr.")
         case .handshakeFailed:
             return String(localized: "Couldn’t make a secure connection through Relay Mode. Make sure this is the computer you added, then try again.")
