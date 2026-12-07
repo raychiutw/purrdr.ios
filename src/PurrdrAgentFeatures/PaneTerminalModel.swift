@@ -58,11 +58,14 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     }
 
     private var lastScreenText: String?
+    /// 實際解析過畫面文字的次數(測試接縫:驗證同一段文字不重複解析)。
+    package private(set) var screenParseCount = 0
 
     /// 畫面回報目前的畫面文字:每份輸出後呼叫,沒變就不解析也不寫。
     public func setScreenText(_ text: String) {
         guard text != lastScreenText else { return }
         lastScreenText = text
+        screenParseCount += 1
         let next = ClaudeStatusBar.parse(screen: text)
         if next != statusBar { statusBar = next }
         if next == nil, isStatusBarExpanded { isStatusBarExpanded = false }
