@@ -81,6 +81,11 @@ sed 's|<string>production</string>|<string>beta</string>|' "$app/Info.plist" > "
 expect_fail "掃描:Info.plist 的環境是 beta" sh scripts/scan-archive-for-stage.sh "$dirty"
 
 expect_fail "掃描:沒設變數時,執行檔含 stage 名稱樣式" env -u PURRDR_STAGE_BACKEND_URL sh scripts/scan-archive-for-stage.sh "$work/DirtyBinary.app"
+# 設了自訂網域(完整網址不含名稱樣式)時,仍要同時掃名稱樣式 purrdr-backend-stage。
+dirty="$work/DirtyNamePattern.app"
+cp -R "$app" "$dirty"
+printf 'binary https://purrdr-backend-stage.other.example end' > "$dirty/Purrdr"
+expect_fail "掃描:自訂 stage 網域時,執行檔仍含 stage 名稱樣式" env PURRDR_STAGE_BACKEND_URL=https://stage.custom.example sh scripts/scan-archive-for-stage.sh "$dirty"
 expect_fail "掃描:路徑不存在" sh scripts/scan-archive-for-stage.sh "$work/nope.app"
 
 exit "$fail"

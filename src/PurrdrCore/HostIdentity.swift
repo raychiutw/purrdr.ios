@@ -30,16 +30,25 @@ public enum HostIdentityVerifier {
     }
 
     private static func bytes(hex: String) -> Data? {
-        guard hex.utf8.count.isMultiple(of: 2) else { return nil }
+        let digits = Array(hex.utf8)
+        guard digits.count.isMultiple(of: 2) else { return nil }
         var result = Data()
-        var index = hex.startIndex
-        while index < hex.endIndex {
-            let next = hex.index(index, offsetBy: 2)
-            guard let byte = UInt8(hex[index..<next], radix: 16) else { return nil }
-            result.append(byte)
-            index = next
+        result.reserveCapacity(digits.count / 2)
+        for position in stride(from: 0, to: digits.count, by: 2) {
+            guard let high = nibble(digits[position]), let low = nibble(digits[position + 1]) else { return nil }
+            result.append(high << 4 | low)
         }
         return result
+    }
+
+    /// 只收 ASCII 十六進位字元(不依賴 Character 步進,多位元組字元不會讓位元組數與字元數對不上)。
+    private static func nibble(_ byte: UInt8) -> UInt8? {
+        switch byte {
+        case UInt8(ascii: "0")...UInt8(ascii: "9"): byte - UInt8(ascii: "0")
+        case UInt8(ascii: "a")...UInt8(ascii: "f"): byte - UInt8(ascii: "a") + 10
+        case UInt8(ascii: "A")...UInt8(ascii: "F"): byte - UInt8(ascii: "A") + 10
+        default: nil
+        }
     }
 }
 

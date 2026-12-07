@@ -35,16 +35,17 @@ public final class HostIdentityPinning: Sendable {
     /// 握手收到 welcome 後呼叫:驗簽章、比對 pin。擋下時丟錯誤;第一次看到就記下。
     func check(identity: HostServiceProtocol.HostIdentity?, challenge: String) throws {
         let presented = try identity.map { try HostIdentityVerifier.verify(identity: $0, challenge: challenge) }
-        let (pinned, notify): (HostKeyFingerprint?, (@Sendable (HostKeyFingerprint) -> Void)?) = state.withLock {
+        // 判斷與寫入 pin 在同一個鎖內,並行握手不會都得到 .remember 而接受不同身分。
+        let (decision, notify): (HostIdentityPolicy.Decision, (@Sendable (HostKeyFingerprint) -> Void)?) = state.withLock {
             $0.observed = presented
-            return ($0.pin, $0.onRemember)
+            let decision = HostIdentityPolicy.evaluate(presented: presented, pinned: $0.pin)
+            if case .remember(let fingerprint) = decision { $0.pin = fingerprint }
+            return (decision, $0.onRemember)
         }
-        switch HostIdentityPolicy.evaluate(presented: presented, pinned: pinned) {
+        switch decision {
         case .accept: break
         case .reject(let error): throw error
-        case .remember(let fingerprint):
-            state.withLock { $0.pin = fingerprint }
-            notify?(fingerprint)
+        case .remember(let fingerprint): notify?(fingerprint)
         }
     }
 }

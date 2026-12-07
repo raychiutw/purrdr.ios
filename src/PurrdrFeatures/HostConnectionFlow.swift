@@ -442,7 +442,7 @@ package final class HostConnectionFlow {
         let id = hostID
         if case .https(let address, let pairingCode) = tested.draft.connection {
             var host = kept(HostConfiguration(id: id, name: tested.draft.name, hostService: address))
-            host.hostIdentityPin = testedIdentity
+            if let testedIdentity { host.hostIdentityPin = testedIdentity }
             return saveHostService(host, pairingCode: pairingCode)
         }
         guard case .ssh(let ssh) = tested.draft.connection else { return nil }
