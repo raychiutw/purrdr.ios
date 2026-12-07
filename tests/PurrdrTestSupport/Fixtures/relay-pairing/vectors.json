@@ -130,7 +130,7 @@
   },
   "qr": {
     "inputs": {
-      "address": "https://studio.example-tailnet.ts.net",
+      "address": "https://studio.example.ts.net",
       "code": "K7QM-2XPA",
       "host_fingerprint": "300c9c9603b92a4b39ed3958bf9240114804db4fd373012c0ca47432d63425ae",
       "host_noise_public_key": "8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a",
@@ -138,8 +138,8 @@
       "relay_key_hash": "630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd"
     },
     "links": {
-      "relay_disabled": "purrdr://pair?address=https%3A%2F%2Fstudio.example-tailnet.ts.net&code=K7QM-2XPA",
-      "relay_enabled": "purrdr://pair?address=https%3A%2F%2Fstudio.example-tailnet.ts.net&code=K7QM-2XPA&relay_key_hash=630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd&host_fingerprint=300c9c9603b92a4b39ed3958bf9240114804db4fd373012c0ca47432d63425ae"
+      "relay_disabled": "purrdr://pair?address=https%3A%2F%2Fstudio.example.ts.net&code=K7QM-2XPA",
+      "relay_enabled": "purrdr://pair?address=https%3A%2F%2Fstudio.example.ts.net&code=K7QM-2XPA&relay_key_hash=630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd&host_fingerprint=300c9c9603b92a4b39ed3958bf9240114804db4fd373012c0ca47432d63425ae"
     },
     "parameters": {
       "host_fingerprint": "選填:主機 Noise 靜態公鑰(32 bytes 原始位元組)的 SHA-256,小寫 hex,64 字元",

@@ -22,7 +22,19 @@ final class FakePairingRelay: RelayWireConnecting, Sendable {
         case pingThenStatuses([RelayPairingStatus])
     }
 
+    /// 主機明文回覆裡的 `host_public_key`。
+    enum HostKeyReply: Sendable, Equatable {
+        /// 這台假主機真正的公鑰(主機正常行為)。
+        case actual
+        /// 不帶這個欄位(舊主機)。
+        case omitted
+        /// 宣告另一把公鑰(hex 原文;模擬中間人或 QR 指紋不符)。
+        case announced(String)
+    }
+
     struct Log: Sendable, Equatable {
+        /// 主機收到 Noise 第一則(app 通過指紋核對後才會送)。
+        var noiseMessage1Seen = false
         var connections = 0
         /// 握手後主機解開的所有加密訊息的明文(依序);配對連線只該有種類 11 一則。
         var plaintexts: [Data] = []
@@ -33,12 +45,16 @@ final class FakePairingRelay: RelayWireConnecting, Sendable {
     let hostStaticSecret: Data
     let relayURL: URL
     private let script: Script
+    private let hostKeyReply: HostKeyReply
     private let state = Mutex(Log())
     private let wireList = Mutex<[FakeRelayWire]>([])
 
-    init(hostStaticSecret: Data = Data(repeating: 0x42, count: 32), script: Script, relayURL: URL = URL(string: "wss://relay.example.test")!) {
+    init(hostStaticSecret: Data = Data(repeating: 0x42, count: 32), script: Script, hostKeyReply: HostKeyReply = .actual,
+        relayURL: URL = URL(string: "wss://relay.example.test")!
+    ) {
         self.hostStaticSecret = hostStaticSecret
         self.script = script
+        self.hostKeyReply = hostKeyReply
         self.relayURL = relayURL
     }
 
@@ -55,13 +71,19 @@ final class FakePairingRelay: RelayWireConnecting, Sendable {
         wireList.withLock { $0.append(wire) }
         let secret = hostStaticSecret
         let script = script
+        let keyField: String
+        switch hostKeyReply {
+        case .actual: keyField = #","host_public_key":"\#(hostPublicKey.map { String(format: "%02x", $0) }.joined())""#
+        case .omitted: keyField = ""
+        case .announced(let hex): keyField = #","host_public_key":"\#(hex)""#
+        }
         let record: @Sendable (@Sendable (inout Log) -> Void) -> Void = { [self] update in self.state.withLock { update(&$0) } }
-        Task { await Self.runHost(wire: wire, staticSecret: secret, script: script, record: record) }
+        Task { await Self.runHost(wire: wire, staticSecret: secret, script: script, keyField: keyField, record: record) }
         return wire
     }
 
     private static func runHost(
-        wire: FakeRelayWire, staticSecret: Data, script: Script, record: @escaping @Sendable (@Sendable (inout Log) -> Void) -> Void
+        wire: FakeRelayWire, staticSecret: Data, script: Script, keyField: String, record: @escaping @Sendable (@Sendable (inout Log) -> Void) -> Void
     ) async {
         var iterator = wire.toHost.makeAsyncIterator()
         guard let helloData = await iterator.next(),
@@ -72,12 +94,14 @@ final class FakePairingRelay: RelayWireConnecting, Sendable {
               let encapsulated = try? publicKey.encapsulate()
         else { return }
         let ciphertext = encapsulated.encapsulated
-        let reply = #"{"v":1,"suite":"\#(RelayHandshake.suite)","kem_ciphertext":"\#(ciphertext.base64EncodedString())"}"#
+        let reply = #"{"v":1,"suite":"\#(RelayHandshake.suite)","kem_ciphertext":"\#(ciphertext.base64EncodedString())"\#(keyField)}"#
         wire.deliver(.binary(Data(reply.utf8)))
         let prologue = RelayHandshake.prologue(
             version: 1, offered: suites, selected: RelayHandshake.suite, kemPublicKey: kemPublic, kemCiphertext: ciphertext)
         let sharedSecret = encapsulated.sharedSecret.withUnsafeBytes { Data($0) }
-        guard let message1 = await iterator.next(),
+        guard let message1 = await iterator.next() else { return }
+        record { $0.noiseMessage1Seen = true }
+        guard
               var responder = try? NoiseNKpsk0Responder(prologue: prologue, psk: sharedSecret, staticSecret: staticSecret),
               (try? responder.readMessage1(message1)) != nil,
               let (message2, transport) = try? responder.writeMessage2()

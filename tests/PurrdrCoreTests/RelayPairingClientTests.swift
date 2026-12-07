@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrCore
 import PurrdrHTTPS
+import PurrdrTestSupport
 import Testing
 
 /// 純中繼配對的連線端(#1044、ADR-0030):對假中繼(主機是獨立照規格寫的響應端)跑完整流程。
@@ -10,8 +11,8 @@ struct RelayPairingClientTests {
     private static let member = Member(id: "m1", identities: [], relayMode: true)
 
     private func invitation(for relay: FakePairingRelay, fingerprint: String? = nil) throws -> RelayPairingInvitation {
-        let print = fingerprint ?? RelayPairingInvitation.fingerprint(ofHostPublicKey: relay.hostPublicKey)
-        let link = "purrdr://pair?address=https%3A%2F%2Fstudio.example.ts.net&code=K7QM-2XPA&relay_key_hash=\(Self.keyHash)&host_fingerprint=\(print)"
+        let pinned = fingerprint ?? RelayPairingInvitation.fingerprint(ofHostPublicKey: relay.hostPublicKey)
+        let link = "purrdr://pair?address=https%3A%2F%2Fstudio.example.ts.net&code=K7QM-2XPA&relay_key_hash=\(Self.keyHash)&host_fingerprint=\(pinned)"
         let url = try #require(URL(string: link))
         return try #require(RelayPairingInvitation(link: url))
     }
@@ -40,7 +41,7 @@ struct RelayPairingClientTests {
 
         let statuses = try await collect(
             client(relay, tickets: tickets).pair(
-                invitation: try invitation(for: relay), hostPublicKey: relay.hostPublicKey, deviceName: "Ray 的 iPhone", member: Self.member))
+                invitation: try invitation(for: relay), deviceName: "Ray 的 iPhone", member: Self.member))
 
         #expect(statuses == [
             .pending(verificationCode: "123456", expiresAt: "2026-12-07T10:10:00Z"),
@@ -64,38 +65,66 @@ struct RelayPairingClientTests {
             let relay = FakePairingRelay(script: .statuses([terminal]))
             let statuses = try await collect(
                 client(relay, tickets: FakePairingTickets()).pair(
-                    invitation: try invitation(for: relay), hostPublicKey: relay.hostPublicKey, deviceName: "iPhone", member: Self.member))
+                    invitation: try invitation(for: relay), deviceName: "iPhone", member: Self.member))
             #expect(statuses == [terminal])
         }
     }
 
-    @Test("主機公鑰與 QR 指紋不符:擋下,不領憑證、不連線、不送配對請求")
-    func fingerprintMismatchBlocksEverything() async throws {
+    @Test("主機回覆的公鑰與 QR 指紋不符:中止,不送 Noise 第一則、不送配對請求,並關閉連線")
+    func fingerprintMismatchAbortsBeforeNoise() async throws {
         let relay = FakePairingRelay(script: .statuses([.approved(deviceToken: "x")]))
-        let tickets = FakePairingTickets()
         let wrongFingerprint = String(repeating: "00", count: 32)
 
         await #expect(throws: RelayPairingError.hostFingerprintMismatch) {
             _ = try await collect(
-                client(relay, tickets: tickets).pair(
-                    invitation: try invitation(for: relay, fingerprint: wrongFingerprint), hostPublicKey: relay.hostPublicKey,
-                    deviceName: "iPhone", member: Self.member))
+                client(relay, tickets: FakePairingTickets()).pair(
+                    invitation: try invitation(for: relay, fingerprint: wrongFingerprint), deviceName: "iPhone", member: Self.member))
         }
-        #expect(tickets.ticketsIssued == 0)
-        #expect(relay.log.connections == 0)
+        #expect(relay.log.noiseMessage1Seen == false)
         #expect(relay.log.plaintexts.isEmpty)
+        #expect(relay.log.closedByApp == 1)
     }
 
-    @Test("握手拿到的主機公鑰不是 QR 釘選的那把:握手失敗,不送配對請求")
-    func hostKeyNotMatchingHandshakeFails() async throws {
-        // 指紋與提供的公鑰相符,但假主機實際用另一把金鑰(中間人):Noise 握手必然失敗。
-        let relay = FakePairingRelay(hostStaticSecret: Data(repeating: 0x07, count: 32), script: .statuses([.approved(deviceToken: "x")]))
+    @Test("主機回覆沒有 host_public_key:無法開始握手,不送 Noise 第一則")
+    func missingHostKeyCannotStart() async throws {
+        let relay = FakePairingRelay(script: .statuses([.approved(deviceToken: "x")]), hostKeyReply: .omitted)
+
+        await #expect(throws: RelayPairingError.hostPublicKeyMissing) {
+            _ = try await collect(
+                client(relay, tickets: FakePairingTickets()).pair(
+                    invitation: try invitation(for: relay), deviceName: "iPhone", member: Self.member))
+        }
+        #expect(relay.log.noiseMessage1Seen == false)
+        #expect(relay.log.closedByApp == 1)
+    }
+
+    @Test("主機宣告另一把公鑰(中間人):指紋對不上,中止")
+    func announcedForeignKeyIsRejected() async throws {
+        let relay = FakePairingRelay(script: .statuses([]))
+        let other = FakePairingRelay(hostStaticSecret: Data(repeating: 0x07, count: 32), script: .statuses([]))
+        let foreign = other.hostPublicKey.map { String(format: "%02x", $0) }.joined()
+        let mitm = FakePairingRelay(script: .statuses([]), hostKeyReply: .announced(foreign))
+
+        await #expect(throws: RelayPairingError.hostFingerprintMismatch) {
+            _ = try await collect(
+                client(mitm, tickets: FakePairingTickets()).pair(
+                    invitation: try invitation(for: relay), deviceName: "iPhone", member: Self.member))
+        }
+        #expect(mitm.log.noiseMessage1Seen == false)
+    }
+
+    @Test("QR 指紋對得上但主機握手用的是另一把金鑰:Noise 驗證失敗,不送配對請求")
+    func handshakeWithDifferentKeyFails() async throws {
         let pinned = FakePairingRelay(hostStaticSecret: Data(repeating: 0x42, count: 32), script: .statuses([]))
+        let pinnedKey = pinned.hostPublicKey.map { String(format: "%02x", $0) }.joined()
+        // 回覆宣告被釘選的公鑰(指紋對得上),實際握手卻用另一把靜態金鑰。
+        let relay = FakePairingRelay(
+            hostStaticSecret: Data(repeating: 0x07, count: 32), script: .statuses([.approved(deviceToken: "x")]), hostKeyReply: .announced(pinnedKey))
 
         await #expect(throws: RelayConnectionError.handshakeFailed) {
             _ = try await collect(
                 client(relay, tickets: FakePairingTickets()).pair(
-                    invitation: try invitation(for: pinned), hostPublicKey: pinned.hostPublicKey, deviceName: "iPhone", member: Self.member))
+                    invitation: try invitation(for: pinned), deviceName: "iPhone", member: Self.member))
         }
         #expect(relay.log.plaintexts.isEmpty)
         #expect(relay.log.closedByApp == 1)
@@ -110,7 +139,7 @@ struct RelayPairingClientTests {
         await #expect(throws: RelayPairingError.invitationLacksRelay) {
             _ = try await collect(
                 client(relay, tickets: FakePairingTickets()).pair(
-                    invitation: bare, hostPublicKey: relay.hostPublicKey, deviceName: "iPhone", member: Self.member))
+                    invitation: bare, deviceName: "iPhone", member: Self.member))
         }
         #expect(relay.log.connections == 0)
     }
@@ -123,7 +152,7 @@ struct RelayPairingClientTests {
             await #expect(throws: RelayPairingError.relayNotEnabled) {
                 _ = try await collect(
                     client(relay, tickets: tickets).pair(
-                        invitation: try invitation(for: relay), hostPublicKey: relay.hostPublicKey, deviceName: "iPhone", member: member))
+                        invitation: try invitation(for: relay), deviceName: "iPhone", member: member))
             }
             #expect(tickets.ticketsIssued == 0)
         }
@@ -137,7 +166,7 @@ struct RelayPairingClientTests {
         await #expect(throws: RelayEndpointError.notProvisioned) {
             _ = try await collect(
                 client(relay, tickets: FakePairingTickets(relayURL: nil)).pair(
-                    invitation: try invitation(for: relay), hostPublicKey: relay.hostPublicKey, deviceName: "iPhone", member: Self.member))
+                    invitation: try invitation(for: relay), deviceName: "iPhone", member: Self.member))
         }
         #expect(relay.log.connections == 0)
     }
@@ -146,7 +175,7 @@ struct RelayPairingClientTests {
     func dropWhilePendingDoesNotReconnect() async throws {
         let relay = FakePairingRelay(script: .statusesThenClose([.pending(verificationCode: "123456", expiresAt: "2026-12-07T10:10:00Z")]))
         let stream = client(relay, tickets: FakePairingTickets()).pair(
-            invitation: try invitation(for: relay), hostPublicKey: relay.hostPublicKey, deviceName: "iPhone", member: Self.member)
+            invitation: try invitation(for: relay), deviceName: "iPhone", member: Self.member)
         var seen: [RelayPairingStatus] = []
         var failure: (any Error)?
 
@@ -169,7 +198,7 @@ struct RelayPairingClientTests {
         await #expect(throws: RelayPairingError.connectionLost) {
             _ = try await collect(
                 client(relay, tickets: FakePairingTickets()).pair(
-                    invitation: try invitation(for: relay), hostPublicKey: relay.hostPublicKey, deviceName: "iPhone", member: Self.member))
+                    invitation: try invitation(for: relay), deviceName: "iPhone", member: Self.member))
         }
     }
 
@@ -180,7 +209,7 @@ struct RelayPairingClientTests {
         await #expect(throws: RelayPairingError.unexpectedMessage) {
             _ = try await collect(
                 client(relay, tickets: FakePairingTickets()).pair(
-                    invitation: try invitation(for: relay), hostPublicKey: relay.hostPublicKey, deviceName: "iPhone", member: Self.member))
+                    invitation: try invitation(for: relay), deviceName: "iPhone", member: Self.member))
         }
         #expect(relay.log.closedByApp == 1)
     }
@@ -191,7 +220,7 @@ struct RelayPairingClientTests {
 
         let statuses = try await collect(
             client(relay, tickets: FakePairingTickets()).pair(
-                invitation: try invitation(for: relay), hostPublicKey: relay.hostPublicKey, deviceName: "iPhone", member: Self.member))
+                invitation: try invitation(for: relay), deviceName: "iPhone", member: Self.member))
 
         #expect(statuses == [.denied])
         #expect(relay.log.pongs == 1)
@@ -201,17 +230,16 @@ struct RelayPairingClientTests {
     func cancellingClosesTheWire() async throws {
         let relay = FakePairingRelay(script: .statuses([.pending(verificationCode: "123456", expiresAt: "2026-12-07T10:10:00Z")]))
         let stream = client(relay, tickets: FakePairingTickets()).pair(
-            invitation: try invitation(for: relay), hostPublicKey: relay.hostPublicKey, deviceName: "iPhone", member: Self.member)
+            invitation: try invitation(for: relay), deviceName: "iPhone", member: Self.member)
 
         let reader = Task {
             for try await _ in stream {}
         }
-        // 等到待核准送達,再取消。
-        for _ in 0..<200 where relay.log.plaintexts.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
-        try await Task.sleep(for: .milliseconds(100))
+        // 等到主機收到配對請求,再取消。
+        await pollWhile { relay.log.plaintexts.isEmpty }
         reader.cancel()
         _ = try? await reader.value
-        for _ in 0..<200 where relay.log.closedByApp == 0 { try await Task.sleep(for: .milliseconds(10)) }
+        await pollWhile { relay.log.closedByApp == 0 }
 
         #expect(relay.log.closedByApp == 1)
         #expect(relay.log.connections == 1)
