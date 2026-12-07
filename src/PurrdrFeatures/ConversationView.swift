@@ -445,7 +445,10 @@ public struct ConversationView: View {
             AgentIntegrationCard(
                 agentName: model.agentName, status: model.integrationStatus ?? .needsInstall,
                 canInstall: model.agentIntegration?.canInstall ?? false,
-                install: { Task { await model.installIntegration() } }
+                install: { Task { await model.installIntegration() } },
+                readFailure: model.integrationReadFailure,
+                retryStatus: { Task { await model.retryIntegrationStatus() } },
+                manualCommand: model.integrationManualCommand
             )
             .padding(.horizontal, 16)
             .agentIntegrationConsent(model.agentIntegration)

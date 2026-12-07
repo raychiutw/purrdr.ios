@@ -64,15 +64,35 @@ struct ConversationAgentIntegrationTests {
         #expect(setup.model.phase == .missingSession)
     }
 
-    @Test("讀不到整合狀態(主機服務太舊):照舊等待,不誤判")
-    func unreadableStatusKeepsOriginalBehavior() async throws {
+    @Test("讀不到整合狀態:不空等,顯示可行動的說明(#989)")
+    func unreadableStatusShowsActionableCard() async throws {
         let (setup, integration, provider) = try Self.setup(status: [])
-        provider.failStatus()
-        _ = integration
-        await Self.expectPoll(setup.host)
+        provider.failStatus(with: URLError(.timedOut))
+        await Self.expectPoll(setup.host, times: 2)
 
         await setup.model.poll()
+        setup.clock.advance(by: 100)
+        await setup.model.poll()
 
+        #expect(setup.model.phase == .needsIntegration)
+        #expect(setup.model.integrationStatus == .unknown)
+        #expect(integration.readFailure == .unreachable)
+        #expect(setup.model.integrationManualCommand == "herdr integration install claude")
+    }
+
+    @Test("讀不到整合狀態後讀得到了:回到正常流程")
+    func unreadableStatusRecovers() async throws {
+        let (setup, integration, provider) = try Self.setup(status: [AgentIntegrationEntry(agent: .claude, state: .current)])
+        provider.failStatus(with: URLError(.timedOut))
+        await Self.expectPoll(setup.host, times: 2)
+        await setup.model.poll()
+        #expect(setup.model.phase == .needsIntegration)
+
+        provider.recoverStatus()
+        await setup.model.retryIntegrationStatus()
+        await setup.model.poll()
+
+        #expect(integration.readFailure == nil)
         #expect(setup.model.phase == .waitingForSession)
     }
 
