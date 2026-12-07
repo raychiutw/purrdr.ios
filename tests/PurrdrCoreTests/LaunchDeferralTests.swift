@@ -43,7 +43,7 @@ struct LaunchDeferralTests {
         try? await Task.sleep(for: .milliseconds(200))
         #expect(store.saves == 0)
         gate.open()
-        for _ in 0..<100 where store.saves == 0 { try? await Task.sleep(for: .milliseconds(20)) }
+        try? await waitUntil { store.saves > 0 }
         #expect(store.saves == 1)
     }
 
