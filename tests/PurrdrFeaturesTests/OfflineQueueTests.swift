@@ -23,11 +23,13 @@ struct OfflineQueueTests {
     @MainActor
     final class Deliveries {
         var sent: [(text: String, paneID: String, expectedSession: String?)] = []
+        var keys: [String?] = []
         var outcome: SafeSend.Result = .delivered
 
         var deliver: @MainActor (String, SafeSend.Destination) async -> SafeSend.Result {
             { text, destination in
                 self.sent.append((text, destination.paneID, destination.expectedSession))
+                self.keys.append(destination.idempotencyKey)
                 return self.outcome
             }
         }
@@ -59,6 +61,22 @@ struct OfflineQueueTests {
         await queue.reconcile(with: Self.snapshot())
 
         #expect(deliveries.sent.map(\.expectedSession) == ["s-1"])
+    }
+
+    @Test("舊版存的項目沒有識別碼:補送時補的金鑰存回項目,下次補送沿用同一個(#1064)")
+    func legacyEntryKeyIsPersisted() async {
+        let store = InMemoryOfflineQueueStore()
+        store.save([QueuedPrompt(text: "舊資料", paneID: "w1:p6", workspaceID: "w1", sessionID: "s-1", createdAt: Self.start)], host: Self.host)
+        let deliveries = Deliveries()
+        deliveries.outcome = .notSent(.rejected("no"))
+        let queue = Self.queue(store: store, deliveries: deliveries)
+
+        await queue.reconcile(with: Self.snapshot())
+
+        let sentKey = deliveries.keys.first ?? nil
+        #expect(sentKey != nil)
+        #expect(queue.entries.first?.idempotencyKey == sentKey)
+        #expect(store.load(host: Self.host).first?.idempotencyKey == sentKey)
     }
 
     @Test("重連後的 Agent 列表：pane 與 session 都沒變、不到 10 分鐘，依序補送並移出佇列")

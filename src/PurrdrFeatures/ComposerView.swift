@@ -596,6 +596,8 @@ extension SendNotice {
         case .denyReasonNotSent: String(localized: "Couldn’t send your note. Check your connection, then try again.")
         case .denyReasonEnded: String(localized: "The agent isn’t waiting for this approval anymore. Your note is still here; send it as a normal message if you like.")
         case .denyReasonTerminalOnly: String(localized: "Answer this in the terminal.")
+        case .resending: String(localized: "The connection dropped. Sending again…")
+        case .denyReasonNotDelivered: String(localized: "Denied, but your note didn’t reach the agent. It’s back in the box; send it as a normal message if you like.")
         case .denyReasonTooLong: String(localized: "Your note is too long. Keep it under 2,000 characters, then send again.")
         case .attachmentLimit: String(localized: "You can attach up to 10 items to a message.")
         case .attachOffline: String(localized: "Attachments can be added once you’re connected.")
@@ -622,8 +624,8 @@ extension SendNotice {
         case .needsAnswer: "exclamationmark.circle"
         case .agentGone, .superseded: "xmark.bubble"
         case .readOnlyDevice: "lock"
-        case .denyReasonHasSecret, .denyReasonNotSent, .denyReasonTerminalOnly, .denyReasonEnded, .denyReasonTooLong: "exclamationmark.triangle"
-        case .offline: "wifi.slash"
+        case .denyReasonHasSecret, .denyReasonNotSent, .denyReasonTerminalOnly, .denyReasonEnded, .denyReasonTooLong, .denyReasonNotDelivered: "exclamationmark.triangle"
+        case .offline, .resending: "wifi.slash"
         case .rejected, .noResponse, .uploadFailed, .panelKeysFailed, .modelSwitchFailed: "exclamationmark.triangle"
         case .attachmentLimit, .imageUnreadable, .imageTooLarge: "photo"
         case .attachOffline: "wifi.slash"

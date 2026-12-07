@@ -5805,6 +5805,17 @@
         }
       }
     },
+    "Denied, but your note didn’t reach the agent. It’s back in the box; send it as a normal message if you like." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已拒絕,但說明沒有送到。說明已放回輸入框,需要的話可以當一般訊息再送。"
+          }
+        }
+      }
+    },
     "Deny" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16008,6 +16019,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "App Store 無法續訂,請更新付款方式,否則 Plus 會停止。"
+          }
+        }
+      }
+    },
+    "The connection dropped. Sending again…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連線中斷了,正在重新傳送…"
           }
         }
       }

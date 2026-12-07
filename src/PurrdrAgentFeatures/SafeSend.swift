@@ -85,13 +85,16 @@ public struct SafeSend: Sendable {
     }
 
     /// 確認目標後送出 `text`。`onAccepted`:目標帶送出識別碼、主機收下時呼叫(已送達,#892)。
-    public func send(_ text: String, to destination: Destination, onAccepted: @escaping @Sendable () -> Void = {}) async -> Result {
+    public func send(
+        _ text: String, to destination: Destination, onAccepted: @escaping @Sendable () -> Void = {},
+        onResend: @escaping @Sendable () -> Void = {}
+    ) async -> Result {
         let agent: Agent
         switch await freshAgent(for: destination) {
         case .success(let found): agent = found
         case .failure(let reason): return .notSent(reason)
         }
-        let submission = destination.idempotencyKey.map { PromptSubmission(idempotencyKey: $0, onAccepted: onAccepted) }
+        let submission = destination.idempotencyKey.map { PromptSubmission(idempotencyKey: $0, onAccepted: onAccepted, onResend: onResend) }
         let outcome = await delivery.send(text, to: agent, expectedSession: destination.expectedSession, submission: submission)
         return Result(outcome, agent: agent)
     }

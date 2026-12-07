@@ -133,7 +133,8 @@ public struct PromptDelivery: Sendable {
             try await client.prompt(target: target, text: text, wait: wait, expecting: expecting)
         }
         guard expecting.submission != nil else { return try await operation() }
-        return try await resendSchedule.resending(sleep: sleep, isSupported: { await client.supportsIdempotentSend() }, operation)
+        return try await resendSchedule.resending(sleep: sleep, isSupported: { await client.supportsIdempotentSend() },
+            onResend: { expecting.submission?.onResend() }, operation)
     }
 
     private func outcome(of error: HerdrError, agent: Agent) -> PromptOutcome {

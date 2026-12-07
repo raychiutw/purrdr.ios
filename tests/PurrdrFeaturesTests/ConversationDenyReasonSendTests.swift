@@ -19,6 +19,8 @@ struct ConversationDenyReasonSendTests {
         let delivered: Bool?
         let answerError = Mutex<(any Error)?>(nil)
         let answers = Mutex<[PermissionChoice]>([])
+        /// 送出回答前執行(測試用來模擬「送出期間使用者又打了字」)。
+        let beforeAnswer = Mutex<(@Sendable () async -> Void)?>(nil)
         private let continuation = Mutex<AsyncThrowingStream<AgentRequestUpdate, any Error>.Continuation?>(nil)
         let subscribed = Mutex(false)
 
@@ -38,6 +40,7 @@ struct ConversationDenyReasonSendTests {
         }
         func answerPermission(agentRequestID: String, choice: PermissionChoice) async throws -> PermissionAnswerReceipt {
             answers.withLock { $0.append(choice) }
+            if let hook = beforeAnswer.withLock({ $0 }) { await hook() }
             if let error = answerError.withLock({ $0 }) { throw error }
             return PermissionAnswerReceipt(reasonDelivered: delivered)
         }
@@ -128,7 +131,50 @@ struct ConversationDenyReasonSendTests {
         await f.setup.model.send()
 
         #expect(f.requests.board.cards.first?.resolution == .deniedReasonNotDelivered)
-        #expect(f.setup.model.draft.isEmpty)
+    }
+
+    @Test("理由沒送達(message_delivered:false):理由原文放回輸入框並說明,核准已結束所以改走一般送出(#1063)")
+    func reasonNotDeliveredPutsReasonBack() async throws {
+        let f = try await Self.fixture(host: Host(delivered: false))
+        defer { f.observing.cancel() }
+        f.setup.model.draft = "改用 rg"
+
+        await f.setup.model.send()
+
+        #expect(f.setup.model.draft == "改用 rg")
+        #expect(f.setup.model.notice == .denyReasonNotDelivered)
+        #expect(!f.setup.model.sendsAsDenyReason)
+    }
+
+    @Test("送出期間使用者新打的字保留,只清掉送出的那段(#1063)")
+    func typingDuringSendIsKept() async throws {
+        let f = try await Self.fixture()
+        defer { f.observing.cancel() }
+        let model = f.setup.model
+        f.host.beforeAnswer.withLock {
+            $0 = { @Sendable in await MainActor.run { model.draft = "新打的" } }
+        }
+        model.draft = "改用 rg"
+
+        await model.send()
+
+        #expect(f.host.answers.withLock { $0 } == [.denyWithReason("改用 rg")])
+        #expect(model.draft == "新打的")
+    }
+
+    @Test("理由超過 2,000 字:端上直接說明、不送主機,草稿留著(#1063)")
+    func overlongReasonIsNotSent() async throws {
+        let f = try await Self.fixture()
+        defer { f.observing.cancel() }
+        let long = String(repeating: "長", count: 2_001)
+        f.setup.model.draft = long
+
+        await f.setup.model.send()
+
+        #expect(f.host.answers.withLock { $0 }.isEmpty)
+        #expect(f.setup.model.notice == .denyReasonTooLong)
+        #expect(f.setup.model.draft == long)
+        #expect(f.requests.board.cards.first?.isAwaiting == true)
     }
 
     @Test("取消「當作拒絕理由」:這張卡改回一般送出;下一張核准卡再回到拒絕理由")
