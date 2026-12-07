@@ -178,6 +178,8 @@ public final class HostsModel {
     private let publicModelCatalog: (any PublicModelCatalogFetching)?
     /// 最新的主機服務版本(`checkHostServiceVersions` 從 `hostServiceUpdates.releases` 取得;取不到是 `nil`,#362)。
     private var latestHostServiceVersion: String?
+    /// beta app 啟動檢查的結果(#962):已加入 beta 頻道、落後最新 beta 的主機 → 要提示的 beta 版本。
+    private var betaHostServiceOffers: [UUID: String] = [:]
     /// 連線管理(#759):三種連線方式的 adapter(#563)、網路變化與回前景。
     private var connections: HostConnectionManager!
     /// 列表上每台主機的連線與 model(以主機身分)。
@@ -567,6 +569,23 @@ public final class HostsModel {
             if let version = try? await connection.hostServiceVersion() { ensureState(for: id).setHostServiceVersion(version) }
         }
         if let latest = await latest { latestHostServiceVersion = latest }
+        await checkBetaHostServices(targets)
+    }
+
+    /// beta app 啟動時(#962):已加入 beta 頻道的主機,拿最新 beta 比較已安裝版本。正式環境不做;任何一步取不到就不提示。
+    private func checkBetaHostServices(_ targets: [(UUID, any HostConnection)]) async {
+        guard BetaHostServiceCheck.shouldCheck(app: appEnvironment) else { return }
+        guard let latestBeta = await hostServiceUpdates.releases.latestVersion(channel: .beta) else { return }
+        var offers: [UUID: String] = [:]
+        for (id, connection) in targets {
+            guard let managing = connection as? any HostConnection & HostServiceManaging,
+                let status = try? await managing.hostServiceUpdateStatus()
+            else { continue }
+            let offered = BetaHostServiceCheck.offeredVersion(
+                installed: status.installedVersion, channel: status.channel, latestBeta: latestBeta)
+            if let offered { offers[id] = offered }
+        }
+        betaHostServiceOffers = offers
     }
 
     /// 這個 app 是 beta 還是正式版(#883):主機頁的更新頻道列依它決定有沒有「加入 beta」。
@@ -609,6 +628,7 @@ public final class HostsModel {
     }
 
     private func hostServiceUpdate(for id: UUID) -> String? {
+        if let beta = betaHostServiceOffers[id], state(for: id).dismissedUpdate != beta { return beta }
         guard let installed = state(for: id).hostServiceVersion,
             let offered = HostServiceUpdates.offeredVersion(installed: installed, latest: latestHostServiceVersion),
             state(for: id).dismissedUpdate != offered
