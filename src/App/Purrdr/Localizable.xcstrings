@@ -1173,17 +1173,6 @@
         }
       }
     },
-    "Anything still running in it will stop." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "還在執行的東西都會停止。"
-          }
-        }
-      }
-    },
     "AWS key" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2236,6 +2225,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機上 Antigravity 的設定不允許開啟。"
+          }
+        }
+      }
+    },
+    "Anything still running in it will stop." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還在執行的東西都會停止。"
           }
         }
       }
@@ -3670,17 +3670,6 @@
         }
       }
     },
-    "Close this terminal?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要關閉這個終端機嗎?"
-          }
-        }
-      }
-    },
     "Close Workspace" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3710,6 +3699,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要關閉 Tab「%@」嗎?"
+          }
+        }
+      }
+    },
+    "Close this terminal?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要關閉這個終端機嗎?"
           }
         }
       }
@@ -4073,6 +4073,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重新連線"
+          }
+        }
+      }
+    },
+    "Connect through Purrdr’s relay, with no Tailscale needed. Login Shell and Files aren’t available." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "經由 Purrdr 的中繼服務連線,不需要 Tailscale。無法使用登入 Shell 與檔案。"
           }
         }
       }
@@ -4451,17 +4462,6 @@
         }
       }
     },
-    "Couldn’t close the terminal. Try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法關閉終端機。請再試一次。"
-          }
-        }
-      }
-    },
     "Couldn’t Close Workspace" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4568,6 +4568,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法確認 Claude 的手機回答有沒有開啟。"
+          }
+        }
+      }
+    },
+    "Couldn’t close the terminal. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法關閉終端機。請再試一次。"
           }
         }
       }
@@ -12699,6 +12710,17 @@
         }
       }
     },
+    "Relay Mode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼模式"
+          }
+        }
+      }
+    },
     "Reload" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16881,17 +16903,6 @@
         }
       }
     },
-    "This device already has 3 terminals open. Close one first." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這支裝置已經開了 3 個終端機。請先關閉一個。"
-          }
-        }
-      }
-    },
     "This Device’s Key" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17057,39 +17068,6 @@
         }
       }
     },
-    "This computer couldn’t prove it’s the one you added, so Purrdr didn’t connect. Check the address, then try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台主機無法證明它就是你加入的那一台，所以 Purrdr 沒有連線。請檢查位址，再試一次。"
-          }
-        }
-      }
-    },
-    "This computer didn’t show who it is, so Purrdr didn’t connect. If you changed it on purpose, remove this host and add it again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台主機沒有出示它的身分，所以 Purrdr 沒有連線。如果你是刻意更動，請移除這台主機再重新加入。"
-          }
-        }
-      }
-    },
-    "This computer doesn’t look like the one you added, so Purrdr didn’t connect. If you reinstalled it on purpose, remove this host and add it again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台主機看起來不是你加入的那一台，所以 Purrdr 沒有連線。如果你是刻意重新安裝，請移除這台主機再重新加入。"
-          }
-        }
-      }
-    },
     "This chat changed on the host, so nothing was sent." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17156,6 +17134,28 @@
         }
       }
     },
+    "This computer couldn’t prove it’s the one you added, so Purrdr didn’t connect. Check the address, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機無法證明它就是你加入的那一台，所以 Purrdr 沒有連線。請檢查位址，再試一次。"
+          }
+        }
+      }
+    },
+    "This computer didn’t show who it is, so Purrdr didn’t connect. If you changed it on purpose, remove this host and add it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機沒有出示它的身分，所以 Purrdr 沒有連線。如果你是刻意更動，請移除這台主機再重新加入。"
+          }
+        }
+      }
+    },
     "This computer doesn’t have git yet. After you install it, tap Try Again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17163,6 +17163,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機還沒有 git。安裝後請點「再試一次」。"
+          }
+        }
+      }
+    },
+    "This computer doesn’t look like the one you added, so Purrdr didn’t connect. If you reinstalled it on purpose, remove this host and add it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機看起來不是你加入的那一台，所以 Purrdr 沒有連線。如果你是刻意重新安裝，請移除這台主機再重新加入。"
           }
         }
       }
@@ -17185,6 +17196,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這支裝置"
+          }
+        }
+      }
+    },
+    "This device already has 3 terminals open. Close one first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置已經開了 3 個終端機。請先關閉一個。"
           }
         }
       }
