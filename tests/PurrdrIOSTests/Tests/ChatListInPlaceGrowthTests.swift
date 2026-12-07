@@ -140,7 +140,7 @@ struct ChatListInPlaceGrowthTests {
         var last = (harness.scroll.contentSize.height, harness.scroll.contentOffset.y)
         let deadline = ContinuousClock.now + .seconds(maxSeconds)
         while stable < 8, ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(50))
+            try await chatListPause(.milliseconds(50))
             harness.window.layoutIfNeeded()
             let now = (harness.scroll.contentSize.height, harness.scroll.contentOffset.y)
             stable = now == last ? stable + 1 : 0
@@ -168,7 +168,7 @@ struct ChatListInPlaceGrowthTests {
 
     func expectNoOverlap(_ harness: Harness, _ name: String) async throws {
         try await settle(harness)
-        try await Task.sleep(for: .seconds(1))
+        try await chatListPause(.seconds(1))
         let second = ChatListOverlapTests.layoutProblems(window: harness.window, scroll: harness.scroll)
         #expect(second.isEmpty, "\(name):落定後仍有 \(second.count) 項版面違規:\(second.prefix(6).joined(separator: "; "))")
     }
@@ -183,7 +183,7 @@ struct ChatListInPlaceGrowthTests {
         defer { harness.window.isHidden = true }
         for lines in 2...Self.totalLines {
             harness.controller.update(content: Self.content(turns: 12, streamLines: lines))
-            try await Task.sleep(for: .milliseconds(120))
+            try await chatListPause(.milliseconds(120))
         }
         try await expectNoOverlap(harness, "followingStreaming")
     }
@@ -195,7 +195,7 @@ struct ChatListInPlaceGrowthTests {
         for lines in 2...Self.totalLines {
             let extra = lines > Self.totalLines / 2 ? (lines - Self.totalLines / 2) / 3 : 0
             harness.controller.update(content: Self.content(turns: 12, streamLines: lines, extra: extra))
-            try await Task.sleep(for: .milliseconds(120))
+            try await chatListPause(.milliseconds(120))
         }
         try await expectNoOverlap(harness, "followingStreamingAppends")
     }
@@ -206,7 +206,7 @@ struct ChatListInPlaceGrowthTests {
         defer { harness.window.isHidden = true }
         for lines in 2...Self.totalLines {
             harness.controller.update(content: Self.content(turns: 12, streamLines: lines))
-            try await Task.sleep(for: .milliseconds(120))
+            try await chatListPause(.milliseconds(120))
         }
         try await expectNoOverlap(harness, "followingStreamingDefault")
     }
@@ -218,7 +218,7 @@ struct ChatListInPlaceGrowthTests {
         try await scrollAsReader(harness, toY: harness.scroll.contentOffset.y - 500)
         for lines in 2...Self.totalLines {
             harness.controller.update(content: Self.content(turns: 12, streamLines: lines))
-            try await Task.sleep(for: .milliseconds(120))
+            try await chatListPause(.milliseconds(120))
         }
         try await expectNoOverlap(harness, "readingStreaming")
     }
@@ -229,7 +229,7 @@ struct ChatListInPlaceGrowthTests {
         defer { harness.window.isHidden = true }
         for lines in stride(from: 6, through: Self.totalLines, by: 3) {
             harness.controller.update(content: Self.content(turns: 12, streamLines: 3, editedMiddleLines: lines))
-            try await Task.sleep(for: .milliseconds(150))
+            try await chatListPause(.milliseconds(150))
         }
         try await expectNoOverlap(harness, "earlierRowGrowsFollowing")
     }
@@ -241,7 +241,7 @@ struct ChatListInPlaceGrowthTests {
         try await scrollAsReader(harness, toY: harness.scroll.contentOffset.y - 2500)
         for lines in stride(from: 6, through: Self.totalLines, by: 3) {
             harness.controller.update(content: Self.content(turns: 12, streamLines: 3, editedMiddleLines: lines))
-            try await Task.sleep(for: .milliseconds(150))
+            try await chatListPause(.milliseconds(150))
         }
         try await expectNoOverlap(harness, "earlierRowGrowsReading")
     }
@@ -274,7 +274,7 @@ struct ChatListInPlaceGrowthTests {
         for lines in 2...Self.totalLines {
             harness.controller.update(content: Self.content(turns: 6, streamLines: lines, growAfterTurn: 5))
             if lines == Self.totalLines / 2 { harness.gate.isGrown = true }
-            try await Task.sleep(for: .milliseconds(120))
+            try await chatListPause(.milliseconds(120))
         }
         try await expectNoOverlap(harness, "hostedGrowsStreaming")
     }

@@ -193,7 +193,7 @@ struct ChatSelfSizingTests {
         let result = try await measure(rig) {
             for line in extra {
                 await Self.layoutTests.push(line, to: &mounted)
-                try await Task.sleep(for: .milliseconds(120))
+                try await chatListPause(.milliseconds(120))
             }
         }
         print("SIZING followingAppends(20) \(result) distanceFromBottom=\(Self.distanceFromBottom(rig.scroll)) following=\(rig.controller.isFollowingLatest)")
@@ -280,7 +280,7 @@ struct ChatSelfSizingTests {
             for _ in 0..<12 {
                 series.append(Int(rig.controller.screenY(ofRow: before.id) ?? -999_999))
                 olderSeries.append(Int(rig.controller.screenY(ofRow: "older") ?? -999_999))
-                try await Task.sleep(for: .milliseconds(100))
+                try await chatListPause(.milliseconds(100))
             }
         }
         print("SIZING olderSeries \(series) olderRow=\(olderSeries) rowsAfter=\(rig.scroll.numberOfItems(inSection: 0))")
@@ -298,7 +298,7 @@ struct ChatSelfSizingTests {
         let top = -rig.scroll.adjustedContentInset.top
         try await scrollAsReader(rig, toY: top + 2 * rig.scroll.bounds.height)
         await rig.mounted.model.loadOlder()
-        try await Task.sleep(for: .milliseconds(300))
+        try await chatListPause(.milliseconds(300))
         #expect(rig.controller.pinnedAnchorForTesting != nil, "補讀舊頁後應釘住閱讀錨(前提)")
 
         // 搜尋命中不是跟隨最新,套用內容時不會靠「候選為 nil」清掉釘住的錨,只有 perform 的接線能釋放它。
