@@ -24,8 +24,11 @@ struct ChatListOverlapTests {
 
     /// 回傳所有違規的描述;空陣列代表版面正確。
     static func layoutProblems(_ rig: ChatSelfSizingTests.Rig) -> [String] {
-        let scroll = rig.scroll
-        rig.mounted.window.layoutIfNeeded()
+        layoutProblems(window: rig.mounted.window, scroll: rig.scroll)
+    }
+
+    static func layoutProblems(window: UIWindow, scroll: UICollectionView) -> [String] {
+        window.layoutIfNeeded()
         let layout = scroll.collectionViewLayout
         var problems: [String] = []
         let count = scroll.numberOfItems(inSection: 0)
@@ -57,7 +60,29 @@ struct ChatListOverlapTests {
                 problems.append("cell \(indexPath.item) 框高 \(Int(cell.frame.height)) 小於內容 \(Int(fitted))(溢出 \(Int(fitted - cell.frame.height))pt,疊到下一列)")
             }
         }
+        for indexPath in scroll.indexPathsForVisibleItems.sorted() {
+            guard let cell = scroll.cellForItem(at: indexPath) else { continue }
+            for textView in textViews(in: cell.contentView) {
+                let inCell = textView.convert(textView.bounds, to: cell)
+                if inCell.maxY > cell.bounds.height + 1 {
+                    problems.append("cell \(indexPath.item) 內文字元件底緣 \(Int(inCell.maxY)) 超出 cell 高度 \(Int(cell.bounds.height))")
+                }
+                if let segment = textView as? MarkdownSegmentTextView, textView.bounds.width > 0 {
+                    let needed = segment.readingSize(forWidth: textView.bounds.width).height
+                    if textView.bounds.height < needed - 1 {
+                        problems.append("cell \(indexPath.item) 文字元件高 \(Int(textView.bounds.height)) 小於文字需要的 \(Int(needed))(文字被截或溢出)")
+                    }
+                }
+            }
+        }
         return problems
+    }
+
+    static func textViews(in view: UIView) -> [UITextView] {
+        var found: [UITextView] = []
+        if let textView = view as? UITextView { found.append(textView) }
+        for child in view.subviews { found += textViews(in: child) }
+        return found
     }
 
     /// 落定後檢查一次,再多等 1 秒檢查第二次(排除「還在補量」的暫態;使用者看到的是不重新捲動就一直疊著)。
