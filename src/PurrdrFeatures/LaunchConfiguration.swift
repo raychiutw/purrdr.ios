@@ -20,7 +20,7 @@ public struct LaunchConfiguration: Equatable, Sendable {
         case usageReadDelayed
         /// Agent 整合沒裝(#828):weather-app 的 Claude Code 整合沒裝,聊天沒有 session,顯示「需要安裝整合」卡片。
         case agentIntegration
-        /// 新裝置核准(#904):有一支新裝置「Ray 的 iPad」在等這台 Demo 主機核准,驗證碼 `DemoDeviceApproval.code`。
+        /// 新裝置核准(#904):有一支新裝置「示範 iPad」在等這台 Demo 主機核准,驗證碼 `DemoDeviceApproval.code`。
         case deviceApproval
         /// 同上,但這支裝置是唯讀的:不出現核准畫面。
         case deviceApprovalReadOnly

@@ -392,7 +392,8 @@ private struct SettingsRootView: View {
     @Environment(\.usageSections) private var usage
 
     private var generalCategories: [GeneralSettingsCategory] {
-        GeneralSettingsCategory.categories(hasAppLock: settings.appLock != nil, hasDemo: settings.demo != nil)
+        GeneralSettingsCategory.categories(
+            hasLiveActivity: settings.liveActivity != nil, hasAppLock: settings.appLock != nil, hasDemo: settings.demo != nil)
     }
 
     var body: some View {

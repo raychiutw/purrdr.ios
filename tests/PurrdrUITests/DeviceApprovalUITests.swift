@@ -1,6 +1,6 @@
 import XCTest
 
-/// 新裝置核准的核准端畫面(#904):`-demoDeviceApproval` 讓 Demo 主機有一支叫「Ray 的 iPad」的新裝置在等核准,
+/// 新裝置核准的核准端畫面(#904):`-demoDeviceApproval` 讓 Demo 主機有一支叫「示範 iPad」的新裝置在等核准,
 /// 驗證碼 482913 只顯示在新裝置上,核准的人要輸入它。允許(含輸入錯一次)的主流程併在 `DailySmokeUITests`;
 /// 這裡是完整組:拒絕、稍後、錯太多次被作廢、唯讀沒有動作。
 final class DeviceApprovalUITests: XCTestCase {
@@ -13,8 +13,8 @@ final class DeviceApprovalUITests: XCTestCase {
     static func openSheet(_ app: XCUIApplication) -> XCUIElement {
         let field = app.textFields["deviceApproval.code"]
         XCTAssertTrue(field.waitUntilExists(timeout: 30), "沒有出現新裝置核准畫面")
-        XCTAssertTrue(app.staticTexts["“Ray 的 iPad” wants to use Demo."].exists || app.staticTexts.matching(
-            NSPredicate(format: "label CONTAINS 'Ray 的 iPad'")).firstMatch.exists, "核准畫面沒有說是哪支裝置")
+        XCTAssertTrue(app.staticTexts["“示範 iPad” wants to use Demo."].exists || app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS '示範 iPad'")).firstMatch.exists, "核准畫面沒有說是哪支裝置")
         return field
     }
 

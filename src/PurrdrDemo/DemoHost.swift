@@ -50,7 +50,7 @@ public actor DemoHost: HostChannel {
         /// Agent 整合沒裝(#828):`w2:p1`(weather-app)的 Claude Code 整合沒裝,所以快照沒有它的 session(聊天讀不到對話);
         /// 經主機服務安裝後整合變成最新,但 Agent 還在跑、session 要重開才有,所以快照照舊沒有。
         case agentIntegration
-        /// 新裝置核准(#904):一支叫「Ray 的 iPad」的新裝置在等核准(`DemoDeviceApproval`)。
+        /// 新裝置核准(#904):一支叫「示範 iPad」的新裝置在等核准(`DemoDeviceApproval`)。
         case deviceApproval
         /// 同上,但這支裝置是唯讀的(沒有核准動作)。
         case deviceApprovalReadOnly

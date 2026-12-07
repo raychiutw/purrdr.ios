@@ -26,7 +26,8 @@ public struct SharedHost: Sendable, Equatable {
         self.hostService = connectionMethod.usesHostService ? hostService : nil
     }
 
-    public init(_ host: HostConfiguration) {
+    /// 中繼主機不分享(連結不含憑證或金鑰,換一支裝置也用不了),回 `nil`。
+    public init?(sharing host: HostConfiguration) {
         switch host.connection {
         case .tailscaleSSH(let settings), .openSSH(let settings, _):
             self.init(
@@ -35,8 +36,7 @@ public struct SharedHost: Sendable, Equatable {
         case .https(let address):
             self.init(name: host.name, hostService: address)
         case .relay:
-            // 中繼主機不分享(`HostsModel.shareLink` 不會呼叫);保留不含任何設定的空殼。
-            self.init(name: host.name, endpoint: SSHEndpoint(host: "relay", port: 1, username: "relay"), connectionMethod: .relay)
+            return nil
         }
     }
 
@@ -62,8 +62,9 @@ public enum HostShareLinkError: Error, Equatable, Sendable {
 public enum HostShareLink {
     static let version = 1
 
-    public static func url(for host: HostConfiguration) -> URL {
-        url(for: SharedHost(host))
+    /// 分享連結;中繼主機沒有(`nil`)。
+    public static func url(sharing host: HostConfiguration) -> URL? {
+        SharedHost(sharing: host).map { url(for: $0) }
     }
 
     public static func url(for host: SharedHost) -> URL {

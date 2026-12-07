@@ -247,8 +247,12 @@ public final class HostsModel {
         questionDraftsDirectory: URL? = nil,
         diagnostics: DiagnosticLog = .system(category: "hosts"),
         publicModelCatalog: (any PublicModelCatalogFetching)? = nil, sleep: @escaping Sleep = Sleeping.task,
+        relayAvailability: @escaping @MainActor () -> Bool = { false },
+        deviceApprovalModels: (@MainActor (UUID) -> DeviceApprovalsModel?)? = nil,
         makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
     ) {
+        self.relayAvailability = relayAvailability
+        self.deviceApprovalModelOverride = deviceApprovalModels
         roster = HostRoster(store: store, hostIcons: hostIcons, companions: demoCompanions)
         self.sleep = sleep
         self.skeletonRowCounts = skeletonRowCounts
@@ -1048,8 +1052,8 @@ public final class HostsModel {
 
     /// 主機的分享連結(QR code 內容)。不含任何祕密。
     public func shareLink(for id: UUID) -> URL? {
-        // 中繼主機不提供分享連結(#979):連結不含憑證或金鑰,而中繼設定換一支裝置也用不了。
-        hosts.first { $0.id == id && $0.connectionMethod != .relay }.map(HostShareLink.url(for:))
+        // 中繼主機不提供分享連結(#979):連結不含憑證或金鑰,而中繼設定換一支裝置也用不了(`url(sharing:)` 回 `nil`)。
+        hosts.first { $0.id == id }.flatMap { HostShareLink.url(sharing: $0) }
     }
 
     /// 點了推播通知(純函式,不改畫面狀態)：轉成配對主機上該 Agent 的聊天目的地;主機服務通知回傳要開編輯頁的主機。所有主機都在同一個列表，所以不改選取中主機。
@@ -1104,8 +1108,8 @@ public final class HostsModel {
         return Self.deviceApprovalDestination(host: id, model: model)
     }
 
-    /// 測試換掉一台主機的核准 model(成員要真連線才有)。
-    @ObservationIgnored var deviceApprovalModelOverride: ((UUID) -> DeviceApprovalsModel?)?
+    /// 換掉一台主機的核准 model 的來源(只有建構時給,測試用:成員要真連線才有核准 model);`nil` 用成員自己的。
+    @ObservationIgnored let deviceApprovalModelOverride: (@MainActor (UUID) -> DeviceApprovalsModel?)?
 
     /// 點新裝置核准通知(#1016)要開什麼:只有「確定這支裝置能核准」才開核准畫面。
     /// 還沒讀完能力與唯讀(冷啟動、`run()` 還在連線)、唯讀、主機服務不支援都只開 app——核准提示等連上後自己會出現,不必搶在讀完前切畫面。
@@ -1128,8 +1132,8 @@ public final class HostsModel {
         return open(route, pairings: pushService.store)
     }
 
-    /// 中繼模式有沒有開通(#979):組合根接上會員狀態;沒接就是看不到。
-    public var relayAvailability: @MainActor () -> Bool = { false }
+    /// 中繼模式有沒有開通(#979):組合根在建構時接上會員狀態;沒接就是看不到。
+    public let relayAvailability: @MainActor () -> Bool
 
     /// 引導最後一頁判斷有沒有登入用的檢查(同推播開關)。沒有推播服務就當沒登入。
     var guideSignedInCheck: @MainActor () async -> Bool {

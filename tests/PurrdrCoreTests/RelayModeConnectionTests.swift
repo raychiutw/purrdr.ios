@@ -196,10 +196,16 @@ struct RelayModeConnectionTests {
     func shareLinkCarriesNoRelaySecrets() throws {
         let host = HostConfiguration(id: UUID(), name: "Relay", connection: .relay(try Self.address()))
 
-        let url = HostShareLink.url(for: host)
+        // 型別上就沒有:中繼主機不產生分享連結,也沒有同步形狀。
+        #expect(HostShareLink.url(sharing: host) == nil)
+        #expect(SharedHost(sharing: host) == nil)
+        #expect(SyncedHost(syncing: host, modifiedAt: Date()) == nil)
 
-        #expect(!url.absoluteString.contains(Self.keyHash))
-        #expect(!url.absoluteString.contains(Self.hostKey))
-        #expect(throws: HostShareLinkError.malformed) { _ = try HostShareLink.decode(url) }
+        // 別處產生、method 是中繼的連結,收到也不當成可匯入的主機。
+        let forged = HostShareLink.url(
+            for: SharedHost(name: "Relay", endpoint: SSHEndpoint(host: "x", port: 22, username: "u"), connectionMethod: .relay))
+        #expect(!forged.absoluteString.contains(Self.keyHash))
+        #expect(!forged.absoluteString.contains(Self.hostKey))
+        #expect(throws: HostShareLinkError.malformed) { _ = try HostShareLink.decode(forged) }
     }
 }

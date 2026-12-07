@@ -61,10 +61,9 @@ enum AppAssembly {
         push.launchGate = launchGate
         if let sender = environment.push.testSender { push.testNotifications = sender }
 
-        let hosts = HostsModel(environment.makeHosts(push))
-        if environment.startsInDemoMode { hosts.enterDemoMode() }
         // 「中繼模式」只對營運者開通的會員出現(#979)。
-        hosts.relayAvailability = { member.relayModeAvailable }
+        let hosts = HostsModel(environment.makeHosts(push), relayAvailability: { member.relayModeAvailable })
+        if environment.startsInDemoMode { hosts.enterDemoMode() }
         environment.relayNotEnabled.handler = { member.reportRelayNotEnabled() }
         hosts.haptics = SystemHaptics()
         hosts.diagnosticEvents = environment.diagnosticEvents
