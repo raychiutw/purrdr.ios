@@ -489,6 +489,11 @@ public actor HTTPSHostConnection: HostConnection {
         case .agentIntegrationUnsupported: AgentIntegrationError.unsupported
         case .agentIntegrationPermissionDenied: AgentIntegrationError.permissionDenied
         case .agentIntegrationFailed: AgentIntegrationError.failed(message.message)
+        // Codex 標題設定(purrdr.host#229、#1014):錯誤碼只在這裡對應一次(`host_write_failed` 要帶主機原因,由該操作自己處理)。
+        case .codexPaneTitleConfigNotFound: CodexPaneTitleError.configNotFound
+        case .codexPaneTitleConfigUnsafe: CodexPaneTitleError.configUnsafe
+        case .codexPaneTitlePermissionDenied: CodexPaneTitleError.permissionDenied
+        case .codexPaneTitleFailed: CodexPaneTitleError.failed(message.message)
         // 較新的主機服務才有的碼:保留主機的原文，不丟掉。0.58.0 協定新增、app 還沒對應操作的碼(登入 Shell、裝置核准)
         // 照同步前讀成 `unrecognized` 的方式處理,各自的票再接上。
         case .unrecognized, .shellLimitReached, .shellNotFound, .devicePendingApproval, .deviceApprovalClosed, .deviceApprovalCodeMismatch: HerdrError.herdr(code: message.herdrCode ?? "unrecognized", message: message.message)

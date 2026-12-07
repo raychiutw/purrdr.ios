@@ -321,6 +321,38 @@ actor DemoHostServiceSession: WebSocketSession {
                     requestId: request.requestId, restored: wasByPurrdr, reason: wasByPurrdr ? nil : .notInstalledByPurrdr,
                     integration: Self.integration(request.agent, missing: state.agentIntegrationMissing, byPurrdr: state.agentIntegrationInstalledByPurrdr)))
             }
+        case .codexPaneTitleStatus(let request):
+            await serve(request.requestId) {
+                .codexPaneTitleStatusResult(.init(requestId: request.requestId, setting: Self.codexSetting(await host.protocolState.codexTitle)))
+            }
+        case .codexPaneTitleInstall(let request):
+            await serve(request.requestId) {
+                if host.scenario == .codexTitleInstallFails {
+                    return .errorMessage(.init(
+                        requestId: request.requestId, code: .codexPaneTitlePermissionDenied, message: "permission denied"))
+                }
+                let current = await host.protocolState.codexTitle
+                switch current.state {
+                case .codexNotFound:
+                    return .errorMessage(.init(requestId: request.requestId, code: .codexPaneTitleConfigNotFound, message: "not found"))
+                case .configUnreadable:
+                    return .errorMessage(.init(requestId: request.requestId, code: .codexPaneTitleConfigUnsafe, message: "unsafe"))
+                case .notEnabled:
+                    await host.updateProtocolState { $0.codexTitle = .init(state: .enabled, installedByPurrdr: true) }
+                default: break
+                }
+                return .codexPaneTitleInstallResult(.init(
+                    requestId: request.requestId, setting: Self.codexSetting(await host.protocolState.codexTitle), restartRequired: true))
+            }
+        case .codexPaneTitleRestore(let request):
+            await serve(request.requestId) {
+                let before = await host.protocolState.codexTitle
+                let restored = before.state == .enabled && before.installedByPurrdr
+                if restored { await host.updateProtocolState { $0.codexTitle = .init(state: .notEnabled) } }
+                return .codexPaneTitleRestoreResult(.init(
+                    requestId: request.requestId, restored: restored, reason: restored ? nil : .notInstalledByPurrdr,
+                    setting: Self.codexSetting(await host.protocolState.codexTitle)))
+            }
         case .deviceApprovalsSubscribe(let request):
             let pending = await host.protocolState.deviceApprovalPending
             reply(.deviceApprovalsSubscribeResult(.init(requestId: request.requestId, streamId: request.streamId, pending: pending)))
@@ -462,6 +494,10 @@ actor DemoHostServiceSession: WebSocketSession {
         }
     }
 
+    private static func codexSetting(_ title: DemoHost.ProtocolState.CodexTitle) -> HostServiceProtocol.CodexPaneTitleSetting {
+        .init(state: title.state, installedByPurrdr: title.installedByPurrdr, path: ".codex/config.toml")
+    }
+
     private static func integration(_ agent: String, missing: Set<String>, byPurrdr: Set<String>) -> HostServiceProtocol.AgentIntegration {
         let isMissing = missing.contains(agent)
         return HostServiceProtocol.AgentIntegration(
@@ -471,6 +507,8 @@ actor DemoHostServiceSession: WebSocketSession {
 
     private static func welcome(for hello: HostServiceProtocol.Hello, scenario: DemoHost.Scenario) -> HostServiceProtocol.Welcome {
         var features = ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "agent_integration", "folder_upload", "pane_presence", "slash_list_context", "authorized_key_restore", "device_revoke_self", "deny_reason", "push_preview"]
+        // Codex 標題設定(#1014):只有 `codexTitleHostTooOld` 情境不宣告(演出主機服務太舊)。
+        if scenario != .codexTitleHostTooOld { features.append("codex_pane_title") }
         // 新裝置核准只在對應情境宣告(#904),其他情境的 Demo 主機沒有這項能力。
         let offersApproval = scenario == .deviceApproval || scenario == .deviceApprovalReadOnly
         if offersApproval { features.append(DeviceApprovalFeature.name) }

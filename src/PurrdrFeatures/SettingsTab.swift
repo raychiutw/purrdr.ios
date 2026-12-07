@@ -243,6 +243,7 @@ struct SettingsTab: View {
                         agent: agent, model: model, integration: hosts.member(for: selection).agentIntegrationModel(),
                         claudeHooks: route.hostID.flatMap { statusCache.models(for: $0, hosts: hosts)?.claudeHooks },
                         antigravityHooks: route.hostID.flatMap { statusCache.models(for: $0, hosts: hosts)?.antigravityHooks },
+                        codexTitle: route.hostID.flatMap { statusCache.models(for: $0, hosts: hosts)?.codexTitle },
                         isReadOnly: hosts.overview(for: selection)?.status == .readOnly)
                         .navigationTitle(Text(verbatim: model.row(for: agent)?.name ?? agent.canonicalName))
                         .hidesCollapsedTitle()

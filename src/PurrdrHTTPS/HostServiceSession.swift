@@ -507,7 +507,9 @@ extension HostServiceProtocol.ServerMessage {
         case .deviceApprovalClosed(let message): message.streamId
         // 0.58.0 協定的 Codex 即時推送(`conversation.open` 帶 `live` 才會有;app 還沒要求,沒有對應串流就略過)。
         case .conversationLive(let message): message.streamId
-        case .antigravityHooksStatusResult, .antigravityHooksInstallResult, .antigravityHooksRemoveResult,
+        // relay 尚未啟用,#979 之後才用:同步 purrdr.host fefbe959 連帶進來的 relay.* 型別,這裡只維持 switch 完整(回應、沒有串流),不開啟任何行為。
+        case .relayStatusResult, .relayInstallResult, .relayRemoveResult,
+            .antigravityHooksStatusResult, .antigravityHooksInstallResult, .antigravityHooksRemoveResult,
             .welcome, .agentsListResult, .paneSendKeysResult, .transcriptLocateResult, .transcriptWindowResult, .transcriptFollowResult,
             .transcriptWorkflowRunResult,
             .conversationOpenResult, .conversationOlderResult, .conversationCloseResult, .conversationPreviewsResult, .conversationSubagentResult, .conversationAwayResult,
@@ -549,6 +551,7 @@ extension HostServiceProtocol.ServerMessage {
              .queueReorderResult,
              .usageAntigravityResult, .antigravityUsageStatusResult, .antigravityUsageInstallResult, .antigravityUsageRemoveResult,
              .claudeHooksStatusResult, .claudeHooksInstallResult, .claudeHooksRemoveResult,
+             .codexPaneTitleStatusResult, .codexPaneTitleInstallResult, .codexPaneTitleRestoreResult,
              .agentRequestsSubscribeResult, .agentRequestsUnsubscribeResult, .permissionAnswerResult,
              .questionAnswerResult, .herdrThemeReadResult,
              .youShouldKnowReadResult, .youShouldKnowAddKnownResult, .youShouldKnowRemoveKnownResult, .youShouldKnowKnewItResult,
@@ -662,6 +665,9 @@ extension HostServiceProtocol.ServerMessage {
         case .claudeHooksStatusResult(let message): message.requestId
         case .claudeHooksInstallResult(let message): message.requestId
         case .claudeHooksRemoveResult(let message): message.requestId
+        case .codexPaneTitleStatusResult(let message): message.requestId
+        case .codexPaneTitleInstallResult(let message): message.requestId
+        case .codexPaneTitleRestoreResult(let message): message.requestId
         case .agentRequestsSubscribeResult(let message): message.requestId
         case .agentRequestsUnsubscribeResult(let message): message.requestId
         case .permissionAnswerResult(let message): message.requestId
@@ -695,6 +701,10 @@ extension HostServiceProtocol.ServerMessage {
         case .shellListResult(let message): message.requestId
         case .deviceApprovalsSubscribeResult(let message): message.requestId
         case .deviceApprovalAnswerResult(let message): message.requestId
+        // relay 尚未啟用,#979 之後才用(同上,只讓 switch 完整)。
+        case .relayStatusResult(let message): message.requestId
+        case .relayInstallResult(let message): message.requestId
+        case .relayRemoveResult(let message): message.requestId
         case .antigravityHooksStatusResult(let message): message.requestId
         case .antigravityHooksInstallResult(let message): message.requestId
         case .antigravityHooksRemoveResult(let message): message.requestId

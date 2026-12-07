@@ -143,6 +143,49 @@ struct HostServiceTransportContractTests {
         #expect(service.messages(ofType: "agent_integration.status").isEmpty)
     }
 
+    /// Codex 標題設定(#1014):查狀態、開啟、還原三個訊息在 HTTPS 與 SSH 橋接都送到主機、回應照樣解開(只用假主機服務)。
+    @Test("Codex 標題設定:查狀態、開啟、還原送出對應訊息", arguments: Route.allCases)
+    func codexPaneTitleStatusInstallRestore(route: Route) async throws {
+        let setting = { (state: String, byPurrdr: Bool) in #"{"state":"\#(state)","installed_by_purrdr":\#(byPurrdr),"path":".codex/config.toml"}"# }
+        let service = try await FakeHostService.start(.init(
+            usageReplies: [
+                "codex_pane_title.status": [#"{"type":"codex_pane_title.status.result","setting":\#(setting("not_enabled", false))}"#],
+                "codex_pane_title.install":
+                    [#"{"type":"codex_pane_title.install.result","setting":\#(setting("enabled", true)),"restart_required":true}"#],
+                "codex_pane_title.restore":
+                    [#"{"type":"codex_pane_title.restore.result","restored":true,"setting":\#(setting("not_enabled", false))}"#],
+            ],
+            features: ["codex_pane_title"]))
+        defer { Task { await service.stop() } }
+        let connected = try await Self.connect(route, to: service)
+
+        let before = try await connected.connection.codexPaneTitleSetting()
+        let installed = try await connected.connection.installCodexPaneTitle()
+        let restored = try await connected.connection.restoreCodexPaneTitle()
+        await connected.finish()
+
+        #expect(before.state == .notEnabled)
+        #expect(installed.setting.state == .enabled && installed.setting.installedByPurrdr && installed.restartRequired)
+        #expect(restored.restored && restored.setting.state == .notEnabled)
+        #expect(service.messages(ofType: "codex_pane_title.status").count == 1)
+        #expect(service.messages(ofType: "codex_pane_title.install").count == 1)
+        #expect(service.messages(ofType: "codex_pane_title.restore").count == 1)
+    }
+
+    @Test("Codex 標題設定:主機服務沒宣告 codex_pane_title 時不送訊息,丟需要更新", arguments: Route.allCases)
+    func codexPaneTitleOutdatedHostService(route: Route) async throws {
+        let service = try await FakeHostService.start()
+        defer { Task { await service.stop() } }
+        let connected = try await Self.connect(route, to: service)
+
+        var thrown: (any Error)?
+        do { _ = try await connected.connection.codexPaneTitleSetting() } catch { thrown = error }
+        await connected.finish()
+
+        guard case HostServiceError.hostServiceUpdateRequired(.codexPaneTitle, _)? = thrown else { Issue.record("應丟需要更新:\(String(describing: thrown))"); return }
+        #expect(service.messages(ofType: "codex_pane_title.status").isEmpty)
+    }
+
     @Test("唯讀裝置的寫入被拒絕", arguments: Route.allCases)
     func readOnlyDevice(route: Route) async throws {
         let service = try await FakeHostService.start(.init(readOnlyTokens: ["token-ok"]))

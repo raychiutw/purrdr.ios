@@ -109,6 +109,12 @@ extension LaunchConfiguration.DemoScenario {
         case .agentIntegration: .agentIntegration
         case .deviceApproval: .deviceApproval
         case .deviceApprovalReadOnly: .deviceApprovalReadOnly
+        case .codexTitleNotFound: .codexTitleNotFound
+        case .codexTitleUnreadable: .codexTitleUnreadable
+        case .codexTitleInstallFails: .codexTitleInstallFails
+        case .codexTitleEnabled: .codexTitleEnabled
+        case .codexTitleUserConfigured: .codexTitleUserConfigured
+        case .codexTitleHostTooOld: .codexTitleHostTooOld
         case .largeOutputOnPrompt: .largeOutputOnPrompt
         case .toolBurst: .toolBurst(after: .seconds(20))
         case .agentFiles: .agentFiles

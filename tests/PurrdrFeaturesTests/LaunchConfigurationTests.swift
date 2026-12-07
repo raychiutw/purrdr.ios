@@ -54,6 +54,9 @@ struct LaunchConfigurationTests {
             (.demoNeedsYouWithStatusBanner, .needsYouWithStatusBanner), (.demoNeedsYouLater, .needsYouLater),
             (.demoGoesOffline, .goesOffline), (.demoUsageReadDelayed, .usageReadDelayed), (.demoAgentIntegration, .agentIntegration),
             (.demoDeviceApproval, .deviceApproval), (.demoDeviceApprovalReadOnly, .deviceApprovalReadOnly),
+            (.demoCodexTitleNotFound, .codexTitleNotFound), (.demoCodexTitleUnreadable, .codexTitleUnreadable),
+            (.demoCodexTitleInstallFails, .codexTitleInstallFails), (.demoCodexTitleEnabled, .codexTitleEnabled),
+            (.demoCodexTitleUserConfigured, .codexTitleUserConfigured), (.demoCodexTitleHostTooOld, .codexTitleHostTooOld),
         ]
         #expect(table.count == LaunchConfiguration.DemoScenario.priorityOrder.count)
         for (flag, expected) in table { #expect(parse(flag).demoScenario == expected, "\(flag)") }

@@ -54,6 +54,18 @@ public actor DemoHost: HostChannel {
         case deviceApproval
         /// 同上,但這支裝置是唯讀的(沒有核准動作)。
         case deviceApprovalReadOnly
+        /// Codex 標題設定(#1014):主機上找不到 Codex(狀態 `codex_not_found`,不能開啟)。
+        case codexTitleNotFound
+        /// Codex 標題設定:設定檔讀不了(`config_unreadable`,不能開啟)。
+        case codexTitleUnreadable
+        /// Codex 標題設定:沒開,但開啟時寫入失敗(`codex_pane_title_permission_denied`)。
+        case codexTitleInstallFails
+        /// Codex 標題設定:一開始就已開啟(Purrdr 加的,可還原)。
+        case codexTitleEnabled
+        /// Codex 標題設定:一開始就已開啟,但是使用者自己設的(不是 Purrdr 加的,不能還原)。
+        case codexTitleUserConfigured
+        /// Codex 標題設定:主機服務沒宣告這項功能(`welcome.features` 沒有 `codex_pane_title`)。
+        case codexTitleHostTooOld
     }
 
     /// check mode 情境的驗證網址(不存在的示範網址)。
@@ -122,6 +134,7 @@ public actor DemoHost: HostChannel {
         appended = initial.appended
         protocolState.agentIntegrationMissing = scenario == .agentIntegration ? ["claude"] : []
         protocolState.deviceApprovalPending = Self.initialDeviceApprovals(scenario)
+        protocolState.codexTitle = Self.initialCodexTitle(scenario)
     }
 
     /// 這個情境一開始的記憶體狀態。
@@ -156,6 +169,18 @@ public actor DemoHost: HostChannel {
         protocolState = ProtocolState()
         protocolState.agentIntegrationMissing = scenario == .agentIntegration ? ["claude"] : []
         protocolState.deviceApprovalPending = Self.initialDeviceApprovals(scenario)
+        protocolState.codexTitle = Self.initialCodexTitle(scenario)
+    }
+
+    /// Codex 標題設定一開始的狀態(#1014):預設沒開(可開啟),三個情境各演一種不能開或會失敗的狀況。
+    private static func initialCodexTitle(_ scenario: Scenario) -> ProtocolState.CodexTitle {
+        switch scenario {
+        case .codexTitleNotFound: ProtocolState.CodexTitle(state: .codexNotFound)
+        case .codexTitleUnreadable: ProtocolState.CodexTitle(state: .configUnreadable)
+        case .codexTitleEnabled: ProtocolState.CodexTitle(state: .enabled, installedByPurrdr: true)
+        case .codexTitleUserConfigured: ProtocolState.CodexTitle(state: .enabled, installedByPurrdr: false)
+        default: ProtocolState.CodexTitle(state: .notEnabled)
+        }
     }
 
     private static func initialDeviceApprovals(_ scenario: Scenario) -> [HostServiceProtocol.DeviceApprovalRequest] {
@@ -213,6 +238,13 @@ public actor DemoHost: HostChannel {
         var agentIntegrationMissing: Set<String> = []
         /// 由 Purrdr 裝的整合(`agent_integration.restore` 只還原這些)。
         var agentIntegrationInstalledByPurrdr: Set<String> = []
+        /// Codex 標題設定(`codex_pane_title.*`,#1014)。
+        struct CodexTitle: Equatable {
+            var state: HostServiceProtocol.CodexPaneTitleState
+            /// 這一項是 Purrdr 加的(`restore` 只還原這種)。
+            var installedByPurrdr = false
+        }
+        var codexTitle = CodexTitle(state: .notEnabled)
         var youShouldKnow = DemoYouShouldKnowStore()
         /// 還在等核准的新裝置(`device_approvals.subscribe`;只有 `deviceApproval` 情境一開始有一筆)。
         var deviceApprovalPending: [HostServiceProtocol.DeviceApprovalRequest] = []
