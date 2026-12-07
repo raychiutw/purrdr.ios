@@ -509,6 +509,8 @@ actor DemoHostServiceSession: WebSocketSession {
         var features = ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "agent_integration", "folder_upload", "pane_presence", "slash_list_context", "authorized_key_restore", "device_revoke_self", "deny_reason", "push_preview"]
         // Codex 標題設定(#1014):只有 `codexTitleHostTooOld` 情境不宣告(演出主機服務太舊)。
         if scenario != .codexTitleHostTooOld { features.append("codex_pane_title") }
+        // Codex 手機核准(#1048):只有 `codexRequests` 情境宣告(其他情境的 Demo 主機不會有 Codex 請求)。
+        if scenario == .codexRequests { features.append("codex_approval") }
         // 新裝置核准只在對應情境宣告(#904),其他情境的 Demo 主機沒有這項能力。
         let offersApproval = scenario == .deviceApproval || scenario == .deviceApprovalReadOnly
         if offersApproval { features.append(DeviceApprovalFeature.name) }
@@ -1061,7 +1063,11 @@ actor DemoHostServiceSession: WebSocketSession {
         default: key = "3"
         }
         _ = try? await herdrRequest(method: "pane.send_keys", params: ["pane_id": paneID, "keys": [key]])
-        reply(.permissionAnswerResult(.init(requestId: request.requestId, agentRequestId: request.agentRequestId)))
+        // Codex 的拒絕理由是另以一則訊息送進同一輪:Demo 演出沒送到(`message_delivered: false`),畫面說明已拒絕但理由沒傳到。
+        let isCodex = await host.agentRequests.isCodexRequest(request.agentRequestId)
+        let reasonNotDelivered = isCodex && request.decision == .deny && request.message != nil
+        reply(.permissionAnswerResult(.init(
+            requestId: request.requestId, agentRequestId: request.agentRequestId, messageDelivered: reasonNotDelivered ? false : nil)))
     }
 
     private func answerQuestion(_ request: HostServiceProtocol.QuestionAnswer) async {

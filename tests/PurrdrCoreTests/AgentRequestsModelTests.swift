@@ -709,4 +709,68 @@ struct AgentRequestsModelTests {
         #expect(result.outcome == .blocked(.readOnly))
         #expect(result.sent.isEmpty)
     }
+    // MARK: Codex 核准與提問(#1048)
+
+    @Test("codex_approval:要 agent_requests 與 codex_approval 兩個旗標都有才算支援;沒有時沒有 Codex 卡(不是錯誤)")
+    func codexApprovalNeedsBothFlags() async {
+        let cases: [(features: [String], expected: Bool)] = [
+            (["agent_requests", "codex_approval"], true),
+            (["agent_requests"], false),
+            (["codex_approval"], false),
+            ([], false),
+        ]
+        for item in cases {
+            let host = FakeHost(features: item.features)
+            let model = AgentRequestsModel(host: host)
+            let observing = Task { await model.observe() }
+            await Self.waitWhile { model.features == nil }
+            #expect(model.supportsCodexApproval == item.expected, "\(item.features)")
+            observing.cancel()
+        }
+    }
+
+    @Test("Codex 核准的請求(選項一律空):只有允許一次與拒絕;允許一次送 allow_once,不帶 Claude 選項")
+    func codexPermissionHasNoOptions() async {
+        let host = FakeHost(features: ["agent_requests", "deny_reason", "codex_approval"])
+        let model = AgentRequestsModel(host: host)
+        let codex = HostServiceProtocol.AgentRequest(
+            agentRequestId: "c1", kind: .permission, paneId: "w1:p1", sessionId: "s", openedAt: 1,
+            permission: .init(toolName: "Bash", toolInputJson: #"{"command":"echo hi","cwd":"/tmp"}"#, options: []))
+        let observing = await Self.startObserving(model, host: host, pending: [codex])
+
+        #expect(model.card(forPane: "w1:p1")?.request.permission?.options.isEmpty == true)
+        #expect(await model.answer(.allowOnce, forPane: "w1:p1") == .sent)
+        #expect(host.answers.withLock { $0.map(\.choice) } == [.allowOnce])
+        observing.cancel()
+    }
+
+    @Test("拒絕理由過長(主機拒收):結果是 reasonTooLong,卡片仍在等、可改短再送")
+    func overlongReasonKeepsCardOpen() async {
+        let host = FakeHost(features: ["agent_requests", "deny_reason", "codex_approval"], answerError: AgentRequestError.reasonRejected)
+        let model = AgentRequestsModel(host: host)
+        let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
+
+        let first = await model.answer(.denyWithReason(String(repeating: "長", count: 2_001)), forPane: "w1:p6")
+
+        #expect(first == .reasonTooLong)
+        #expect(model.card(forPane: "w1:p6")?.isAwaiting == true)
+        host.answerError.withLock { $0 = nil }
+        #expect(await model.answer(.denyWithReason("改短"), forPane: "w1:p6") == .sent)
+        #expect(AgentRequestsModel.denyReasonCharacterLimit == 2_000)
+        observing.cancel()
+    }
+
+    @Test("Codex 的請求在 daemon 斷線或 Pane 消失時結束(gone):卡片撤下並退回看畫面")
+    func codexRequestGoneFallsBack() async {
+        let host = FakeHost(features: ["agent_requests", "codex_approval"])
+        let model = AgentRequestsModel(host: host)
+        let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
+
+        host.push(.closed(id: "a", outcome: .gone))
+        await Self.waitWhile { model.card(forPane: "w1:p6")?.isAwaiting != false }
+
+        #expect(model.card(forPane: "w1:p6")?.resolution == .gone)
+        #expect(model.card(forPane: "w1:p6")?.resolution?.fallsBackToScreen == true)
+        observing.cancel()
+    }
 }

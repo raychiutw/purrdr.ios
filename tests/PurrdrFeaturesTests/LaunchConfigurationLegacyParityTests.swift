@@ -24,6 +24,7 @@ struct LaunchConfigurationLegacyParityTests {
         ("-demoCodexTitleNotFound", .codexTitleNotFound), ("-demoCodexTitleUnreadable", .codexTitleUnreadable),
         ("-demoCodexTitleInstallFails", .codexTitleInstallFails), ("-demoCodexTitleEnabled", .codexTitleEnabled),
         ("-demoCodexTitleUserConfigured", .codexTitleUserConfigured), ("-demoCodexTitleHostTooOld", .codexTitleHostTooOld),
+        ("-demoCodexRequests", .codexRequests),
     ]
 
     /// 原 `makeMemberSession`／`uiTestingMemberBackend` 的判斷順序。

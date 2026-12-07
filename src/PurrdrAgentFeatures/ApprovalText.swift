@@ -22,6 +22,31 @@ public enum ApprovalText {
         return truncated(toolInputJSON)
     }
 
+    /// 指令類請求的工作資料夾(Codex 的 shell 指令帶 `cwd`);沒有指令或沒有 `cwd` 是 `nil`。
+    public static func workingFolder(_ toolInputJSON: String) -> String? {
+        guard let object = (try? JSONSerialization.jsonObject(with: Data(toolInputJSON.utf8))) as? [String: Any] else { return nil }
+        guard nonEmptyString(object["command"]) != nil || nonEmptyString(object["CommandLine"]) != nil else { return nil }
+        return nonEmptyString(object["cwd"])
+    }
+
+    /// 核准卡要顯示的內容:套用修改(`apply_patch`)列出要改的檔案路徑(每行一個),其他工具與 `inputPreview` 相同。
+    /// `apply_patch` 的欄位還沒有真實錄製,所以看不懂的形狀一律退回原文,不猜、不崩潰。
+    public static func preview(toolName: String, toolInputJSON: String) -> String {
+        guard toolName == "apply_patch", let paths = patchPaths(toolInputJSON), !paths.isEmpty else { return inputPreview(toolInputJSON) }
+        return truncated(paths.joined(separator: "\n"))
+    }
+
+    /// 修改的檔案路徑:`changes` 是以路徑為 key 的物件,或是每筆帶 `path`(`file_path`)的陣列;其他形狀是 `nil`。
+    private static func patchPaths(_ toolInputJSON: String) -> [String]? {
+        guard let object = (try? JSONSerialization.jsonObject(with: Data(toolInputJSON.utf8))) as? [String: Any] else { return nil }
+        if let changes = object["changes"] as? [String: Any] { return changes.keys.sorted() }
+        if let changes = object["changes"] as? [[String: Any]] {
+            let paths = changes.compactMap { nonEmptyString($0["path"]) ?? nonEmptyString($0["file_path"]) }
+            return paths.count == changes.count ? paths : nil
+        }
+        return nil
+    }
+
     /// Claude 選項的標題,例如「永遠允許 Bash(cargo test:*)」;看不懂就用編號。
     public static func optionTitle(_ option: HostServiceProtocol.PermissionOption) -> String {
         if let suggestion = (try? JSONSerialization.jsonObject(with: Data(option.suggestionJson.utf8))) as? [String: Any] {

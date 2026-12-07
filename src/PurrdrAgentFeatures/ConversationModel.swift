@@ -1261,7 +1261,8 @@ public final class ConversationModel {
         phase = now.timeIntervalSince(waitingSince ?? now) > 80 ? .missingSession : .waitingForSession
     }
 
-    /// 這個 Agent 的整合還沒好:讀過主機的狀態、而且沒裝、安裝中、失敗,或剛裝好等 Agent 重開。讀不到狀態時不算(維持舊行為)。
+    /// 這個 Agent 的整合還沒好:讀過主機的狀態、而且沒裝、安裝中、失敗,或剛裝好等 Agent 重開。
+    /// 讀不到狀態時(#989)也算:不空等 80 秒,顯示「讀不到」的說明、再試一次與可拷貝的指令(`readFailure` 有值才算,還沒讀過不算)。
     private func integrationBlocksSession(_ agent: Agent) async -> Bool {
         guard let integration = agentIntegration else { return false }
         let id = AgentID(herdrName: agent.kind)
@@ -1269,7 +1270,8 @@ public final class ConversationModel {
         await integration.refreshIfNeeded()
         switch integration.status(for: id) {
         case .needsInstall, .installing, .installed, .failed: return true
-        case .unknown, .fine: return false
+        case .unknown: return integration.readFailure != nil
+        case .fine: return false
         }
     }
 
@@ -1332,6 +1334,14 @@ public final class ConversationModel {
     /// 讀不到狀態時卡片上的「再試一次」。
     public func retryClaudeHook() async {
         await claudeHooks?.refresh()
+    }
+
+    /// 這個聊天的 Agent 在主機上自己安裝整合的指令(讀不到狀態時卡片給使用者拷貝,#989);沒有 Agent 或不能裝時為 `nil`。
+    public var integrationManualCommand: String? {
+        guard let kind = currentAgent?.kind, !kind.isEmpty else { return nil }
+        let id = AgentID(herdrName: kind)
+        guard AgentIntegrationCatalog.isInstallable(id) else { return nil }
+        return AgentIntegrationCatalog.manualCommand(for: id)
     }
 
     /// 讀不到整合狀態的原因(卡片顯示用)。
@@ -1664,6 +1674,8 @@ public final class ConversationModel {
             notice = .denyReasonHasSecret
         case .terminalOnly:
             notice = .denyReasonTerminalOnly
+        case .reasonTooLong:
+            notice = .denyReasonTooLong
         case .blocked(let availability):
             notice = Self.denyReasonNotice(for: availability)
         case .failed:
@@ -2706,6 +2718,8 @@ public enum SendNotice: Sendable, Equatable {
     case denyReasonEnded
     /// 這個核准只能到終端機回答,拒絕理由沒有送出(#976)。
     case denyReasonTerminalOnly
+    /// 主機拒收理由(超過字數上限):請求仍在等,文字留在輸入框,請使用者縮短。
+    case denyReasonTooLong
 }
 
 // MARK: - 觀察範圍的測試入口(#593)

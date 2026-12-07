@@ -31,6 +31,23 @@ public enum PushNotificationEnrichment {
     }
 }
 
+extension PushNotificationEnrichment {
+    /// 通知帶內容(#961、purrdr.server#70):後台在該配對開了 `includePreview` 時把預覽放進 `aps.alert.body`,
+    /// 同時保留 `loc-key` 當備援;兩者並存時 iOS 顯示 loc-key 解析後的固定文字,所以 NSE 把內文換成預覽。
+    /// 後台只有旗標開著才帶 `body`,所以有 `body` 就是使用者開了;沒有、空白、與目前內文相同時回 `nil`(不動)。
+    /// 上限 200 字元只是防線(後台已限制 100),純文字替換不增加記憶體負擔。
+    public static func previewBody(current: String, userInfo: [AnyHashable: Any]) -> String? {
+        guard let aps = userInfo["aps"] as? [AnyHashable: Any],
+              let alert = aps["alert"] as? [AnyHashable: Any],
+              let body = alert["body"] as? String
+        else { return nil }
+        let trimmed: String = body.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let capped: String = String(trimmed.prefix(200))
+        return capped == current ? nil : capped
+    }
+}
+
 /// 「配對雜湊 → 主機顯示名稱」對應表(不含金鑰或權杖),app 寫、extension 讀。
 public enum PushHostNameMap {
     /// 由配對(主機 id → 雜湊)與主機名稱(主機 id → 名稱)組出對應表;沒有名稱的配對略過。

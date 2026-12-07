@@ -64,3 +64,36 @@ package struct HostSettingRequest<Connection: Sendable>: Sendable {
         return try await HostCommandDeadline.run(deadline, sleep: sleep) { try await operation(connection) }
     }
 }
+
+/// 主機設定項的讀取介面(#1020):下拉重新整理要重讀、詳細頁(從通知或深層連結直接進來)要補讀。
+/// 新增設定項只要符合它並放進登記表(`HostSettingModels`),這兩處就自動涵蓋。
+@MainActor
+package protocol HostSettingModel: AnyObject {
+    /// 還沒讀過(仍在載入中)。
+    var needsLoad: Bool { get }
+    func refresh() async
+}
+
+/// 一台主機的設定項登記表(#1020):集中處理重讀與補讀。
+@MainActor
+package struct HostSettingModels {
+    package let models: [any HostSettingModel]
+
+    package init(_ models: [any HostSettingModel]) {
+        self.models = models
+    }
+
+    /// 全部重讀(下拉重新整理)。
+    package func refreshAll() async {
+        for model in models {
+            await model.refresh()
+        }
+    }
+
+    /// 只補讀還沒讀過的。
+    package func loadIfNeeded() async {
+        for model in models where model.needsLoad {
+            await model.refresh()
+        }
+    }
+}

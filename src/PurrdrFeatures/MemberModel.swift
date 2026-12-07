@@ -14,13 +14,22 @@ public final class MemberModel {
         case signedIn(Member)
     }
 
-    public private(set) var phase: Phase = .unknown
+    public private(set) var phase: Phase = .unknown {
+        didSet { if phase == .signedOut { relayWasTurnedOff = false } }
+    }
 
     /// 「中繼模式」連線方式要不要出現(#979):登入且營運者已開通。未登入、未開通、還沒確認都看不到。
     public var relayModeAvailable: Bool {
+        if relayWasTurnedOff { return false }
         if case .signedIn(let member) = phase { return RelayModeAvailability.isAvailable(for: member) }
         return false
     }
+
+    /// 後台說這位會員已不再開通中繼模式(領憑證回 `relay_not_enabled`,#980):選項隱藏,直到登出再登入。
+    public private(set) var relayWasTurnedOff = false
+
+    /// 領中繼憑證時被後台告知沒開通:隱藏中繼模式選項(畫面另以連線失敗說明「已不再開通」)。
+    public func reportRelayNotEnabled() { relayWasTurnedOff = true }
     /// 正在跟 Apple／Google／後台溝通;畫面據此停用按鈕、顯示進度。
     public private(set) var isWorking = false
     /// 已登入、但這一刻連不上 Purrdr 後台(#406):帳號頁顯示「暫時連不上,你仍是登入狀態」。連得上就消失。

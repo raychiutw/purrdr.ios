@@ -24,4 +24,17 @@ struct SpacesTabAccessibilityTests {
 
         #expect(ChatRowView.accessibilityText(tab) == "Shell, Terminal")
     }
+
+    @Test("終端機有 shell 活動:念出工作中或閒置")
+    func terminalTabWithShellActivity() {
+        func text(_ activity: ShellActivity?) -> String {
+            ChatRowView.accessibilityText(SpacesTab(
+                host: .demo, key: "w2:t1", title: "Shell", target: .pane(ChatRoute(host: .demo, paneID: "w2:p1")), avatar: .terminal,
+                shellActivity: activity))
+        }
+
+        #expect(text(.working) == "Shell, Terminal, Working")
+        #expect(text(.idle) == "Shell, Terminal, Idle")
+        #expect(text(nil) == "Shell, Terminal")
+    }
 }

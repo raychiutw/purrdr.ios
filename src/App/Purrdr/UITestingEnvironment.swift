@@ -78,6 +78,7 @@ enum UITestingEnvironment {
             // 關掉動畫,XCTest 每次互動前等動畫結束的 1 秒左右就不用等(#374);要驗動畫本身的測試帶 `-uiTestingAnimations`。
             disablesAnimations: configuration.disablesAnimations,
             memberSession: memberSession(configuration.member),
+            relayNotEnabled: RelayNotEnabledReporter(),
             partition: partition,
             // 轉移訂閱、撤銷其他裝置前確認是本人(#409);替身一律通過。
             deviceOwner: UITestingDeviceOwnerAuthenticator(),

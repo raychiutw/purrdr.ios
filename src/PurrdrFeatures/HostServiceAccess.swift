@@ -70,14 +70,18 @@ public struct RelayRuntime: Sendable {
     public var session: MemberSession
     public var deviceID: @Sendable () throws -> PushDeviceID
     public var connecting: any RelayWireConnecting
+    /// 後台說會員沒開通中繼模式時呼叫(組合根據此隱藏中繼模式選項,#980)。
+    public var onNotEnabled: (@Sendable () -> Void)?
 
     public init(
         session: MemberSession, deviceID: @escaping @Sendable () throws -> PushDeviceID,
-        connecting: any RelayWireConnecting = URLSessionRelayWireConnecting()
+        connecting: any RelayWireConnecting = URLSessionRelayWireConnecting(),
+        onNotEnabled: (@Sendable () -> Void)? = nil
     ) {
         self.session = session
         self.deviceID = deviceID
         self.connecting = connecting
+        self.onNotEnabled = onNotEnabled
     }
 
     /// 給 `HostServiceAccess(makeRelayConnection:)`:`HTTPSHostConnection` 加上中繼傳輸(同一份主機服務協定)。
@@ -93,13 +97,37 @@ public struct RelayRuntime: Sendable {
     }
 }
 
+/// 「會員沒開通中繼模式」的訊號(#980、#1047):中繼連線在背景執行緒領憑證時發現,組合根在會員 model 建好後才接上處理。
+/// `ProductionEnvironment` 建連線時還沒有 `MemberModel`,所以先給這個轉接盒,`AppAssembly` 再設 `handler`。
+public final class RelayNotEnabledReporter: Sendable {
+    private let handlerBox = Mutex<(@MainActor @Sendable () -> Void)?>(nil)
+
+    public init() {}
+
+    /// 在主執行緒執行的處理(例如 `member.reportRelayNotEnabled()`)。
+    public var handler: (@MainActor @Sendable () -> Void)? {
+        get { handlerBox.withLock { $0 } }
+        set { handlerBox.withLock { $0 = newValue } }
+    }
+
+    /// 給 `RelayRuntime(onNotEnabled:)`:可從任何執行緒呼叫,處理丟到主執行緒。
+    public var report: @Sendable () -> Void {
+        { [self] in
+            let handler = handler
+            Task { @MainActor in handler?() }
+        }
+    }
+}
+
 /// 連線時才讀裝置 id、領憑證(裝置 id 在 Keychain,讀取可能失敗)。
 private struct DeferredRelayTickets: RelayTicketProviding {
     let runtime: RelayRuntime
     let keyHash: String
 
     func ticket() async throws -> RelayTicketGrant {
-        try await MemberRelayTickets(session: runtime.session, keyHash: keyHash, deviceID: runtime.deviceID()).ticket()
+        try await MemberRelayTickets(
+            session: runtime.session, keyHash: keyHash, deviceID: runtime.deviceID(), onNotEnabled: runtime.onNotEnabled
+        ).ticket()
     }
 }
 

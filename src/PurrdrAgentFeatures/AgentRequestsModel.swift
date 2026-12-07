@@ -12,6 +12,8 @@ public final class AgentRequestsModel {
         case sent
         /// 已拒絕,但理由沒有送到 Agent(主機回 `message_delivered: false`,Codex 才會有)。
         case sentReasonNotDelivered
+        /// 主機拒收理由(太長);請求仍在等,卡片保持開著,請使用者縮短(`denyReasonCharacterLimit`)。
+        case reasonTooLong
         /// 理由像是含有密碼或金鑰,擋下、什麼都沒送;請使用者改寫或直接拒絕。
         case secretDetected([SecretFinding])
         /// 沒有送出:這支裝置現在不能答(唯讀、離線、主機服務不支援),也不排隊。
@@ -156,6 +158,15 @@ public final class AgentRequestsModel {
         }
     }
 
+    /// 主機宣告會處理 Codex 的核准與提問(`codex_approval`,且有 `agent_requests`)。沒有時 Codex 的 Pane 維持「到終端機」。
+    /// 旗標不保證請求一定會來:沒收到請求不是錯誤,什麼都不顯示。
+    public var supportsCodexApproval: Bool {
+        features?.contains(AgentRequestFeature.codexApproval) == true && features?.contains(AgentRequestFeature.requests) == true
+    }
+
+    /// 拒絕理由的字數上限(去掉前後空白後;主機服務對三種 Agent 同一個上限)。
+    public static let denyReasonCharacterLimit = 2_000
+
     /// 主機服務能收拒絕理由(`deny_reason`);沒有就不顯示說明欄,照舊拒絕。
     public var supportsDenyReason: Bool { features?.contains(AgentRequestFeature.denyReason) == true }
 
@@ -204,6 +215,8 @@ public final class AgentRequestsModel {
             return .ended
         } catch AgentRequestError.terminalOnly {
             return .terminalOnly
+        } catch AgentRequestError.reasonRejected {
+            return .reasonTooLong
         } catch HostServiceError.readOnlyDevice {
             isReadOnly = true
             return .failed

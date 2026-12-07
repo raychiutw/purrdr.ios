@@ -8,7 +8,7 @@ import PurrdrCore
 /// 讀狀態(含先問唯讀,它走撥號、不經設定請求)、開啟、還原都在同一個期限(`requestDeadline`)內:橋接卡住時轉成失敗、可重試。
 @MainActor
 @Observable
-public final class CodexPaneTitleSettingsModel {
+public final class CodexPaneTitleSettingsModel: HostSettingModel {
     public enum Content: Equatable, Sendable {
         case loading
         case loaded(CodexPaneTitleSetting)

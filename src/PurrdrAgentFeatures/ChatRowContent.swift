@@ -21,7 +21,7 @@ public struct ChatRowContent: Equatable, Sendable {
     }
 
     public var avatar: Avatar
-    /// 頭像右下角的狀態圓點;只有終端機的 Tab 沒有。
+    /// 頭像右下角的狀態圓點;只有終端機的 Tab 在主機提供 shell 活動(#1011)時才有。
     public var statusDot: AvatarStatusDot?
     public var lines: [Line]
     public var time: AgentRow.Time?
@@ -35,7 +35,7 @@ public struct ChatRowContent: Equatable, Sendable {
             statusDot = status.statusDot
         case .terminal:
             avatar = .terminal
-            statusDot = nil
+            statusDot = tab.shellActivity.map(Self.dot(for:))
         }
         let first = tab.tabName ?? tab.contentTitle
         let second = first == tab.contentTitle ? nil : tab.contentTitle
@@ -50,6 +50,14 @@ public struct ChatRowContent: Equatable, Sendable {
         self.lines = lines
         time = tab.agent?.time
         contextPercent = tab.agent?.progress?.contextPercent
+    }
+
+    /// 終端機列的圓點(#1011):沿用 Agent 的工作中(主色實心)與閒置(中性空心)。
+    package static func dot(for activity: ShellActivity) -> AvatarStatusDot {
+        switch activity {
+        case .working: AgentStatus.working.statusDot
+        case .idle: AgentStatus.idle.statusDot
+        }
     }
 
     /// 預覽文字:需要你時是「Waiting for your input」,使用者自己送出的加「You: 」;沒有訊息時 `nil`(不畫這一行)。

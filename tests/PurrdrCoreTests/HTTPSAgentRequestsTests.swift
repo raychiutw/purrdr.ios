@@ -242,6 +242,76 @@ struct HTTPSAgentRequestsTests {
         #expect(sent.allSatisfy { $0["option_index"] == nil && $0["message"] == nil })
     }
 
+    // MARK: - Codex(purrdr.host#211、#252:範例取自主機專案同步來的 examples)
+
+    /// 同步來的範例是整則 `agent_request.opened`;取出 `agent_request` 當待答清單的一項。
+    private static func codexPending(_ name: String) throws -> String {
+        let message = try JSONSerialization.jsonObject(with: HostServiceProtocolExampleTests.example(name)) as? [String: Any]
+        let request = try #require(message?["agent_request"])
+        return String(decoding: try JSONSerialization.data(withJSONObject: request), as: UTF8.self)
+    }
+
+    @MainActor
+    @Test("Codex 核准(主機範例):Bash 工具、可解出指令與工作資料夾、選項一律空、有 pane 與 session")
+    func codexPermissionFromHostExample() async throws {
+        let pending = try Self.codexPending("server.agent-request-opened-codex-permission.json")
+        let (connection, _) = Self.start(features: ["agent_requests", "deny_reason", "codex_approval"], pending: pending)
+        let model = AgentRequestsModel(host: connection)
+        let observing = Task { await model.observe() }
+        defer { observing.cancel() }
+        await pollWhile(interval: .milliseconds(10)) { !model.isLive }
+
+        #expect(model.supportsCodexApproval)
+        let card = try #require(model.card(forPane: "w1:p1"))
+        #expect(card.request.kind == .permission)
+        #expect(!card.request.sessionId.isEmpty)
+        let permission = try #require(card.request.permission)
+        #expect(permission.toolName == "Bash")
+        #expect(permission.options.isEmpty)
+        #expect(ApprovalText.preview(toolName: permission.toolName, toolInputJSON: permission.toolInputJson) == "/bin/zsh -lc 'echo hello'")
+        #expect(ApprovalText.workingFolder(permission.toolInputJson) == "/tmp/codex-fixture-work")
+    }
+
+    @MainActor
+    @Test("Codex 提問(主機範例):不顯示討論、沒有 terminal_only、單選、選項有描述、沒有預覽")
+    func codexQuestionFromHostExample() async throws {
+        let pending = try Self.codexPending("server.agent-request-opened-codex-question.json")
+        let (connection, _) = Self.start(features: ["agent_requests", "agent_questions", "codex_approval"], pending: pending)
+        let model = AgentRequestsModel(host: connection)
+        let observing = Task { await model.observe() }
+        defer { observing.cancel() }
+        await pollWhile(interval: .milliseconds(10)) { !model.isLive }
+
+        let card = try #require(model.awaitingQuestionCard(forPane: "w1:p1"))
+        let content = try #require(card.request.question)
+        #expect(content.discussAvailable == false)
+        #expect(content.terminalOnly == nil)
+        #expect(content.questions.count == 1)
+        let question = content.questions[0]
+        #expect(question.multiSelect == false)
+        #expect(question.options.map(\.label) == ["Red", "Blue"])
+        #expect(question.options.map(\.description) == ["Choose red.", "Choose blue."])
+        #expect(question.options.allSatisfy { $0.preview == nil })
+        #expect(model.questionCardModel(forRequest: card.id)?.offersDiscuss == false)
+    }
+
+    @Test("拒絕理由過長(主機回 invalid_message):丟 reasonRejected;沒帶理由的拒絕不當成理由問題")
+    func overlongDenyReasonIsRejected() async throws {
+        let (connection, _) = Self.start(answerError: "invalid_message")
+
+        await #expect(throws: AgentRequestError.reasonRejected) {
+            _ = try await connection.answerPermission(agentRequestID: "a1", choice: .denyWithReason(String(repeating: "長", count: 2_001)))
+        }
+        do {
+            _ = try await connection.answerPermission(agentRequestID: "a1", choice: .deny)
+            Issue.record("沒帶理由的拒絕收到 invalid_message 應該丟錯")
+        } catch let error as AgentRequestError {
+            Issue.record("不該是理由問題:\(error)")
+        } catch {
+            // 其他錯誤照舊
+        }
+    }
+
     @Test("回答時請求已結束(agent_request_unknown):丟 gone")
     func answerAfterClosedIsGone() async throws {
         let (connection, _) = Self.start(answerError: "agent_request_unknown")

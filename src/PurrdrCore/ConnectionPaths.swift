@@ -9,6 +9,8 @@ public enum ConnectionPathPolicy {
     public static let checkInterval: TimeInterval = 60
     /// 一條路徑失敗後,這麼久之內不再試它。
     public static let failureCooldown: TimeInterval = 300
+    /// 中繼模式沒開通(`relay_not_enabled`):這麼久之內不再重撥(營運者不會一分鐘內就開通)。
+    public static let relayNotEnabledCooldown: TimeInterval = 3600
 }
 
 /// 失敗的原因屬於「這條路不通」還是「換路也沒用」。
@@ -22,6 +24,8 @@ public enum ConnectionPathFailure {
             default: return false
             }
         }
+        // 中繼模式的限制(額度用完、裝置已滿、沒開通,#980):不自動換路,由使用者到主機設定改連線方式。
+        if let relay = error as? RelayConnectionError, relay.isLimit { return true }
         if let service = error as? HostServiceError {
             switch service {
             case .hostIdentityInvalid, .hostIdentityChanged, .hostIdentityMissing: return true
@@ -30,6 +34,20 @@ public enum ConnectionPathFailure {
             }
         }
         return false
+    }
+
+    /// 這個失敗之後多久不再重撥:中繼額度用完等到下一個 UTC 0:00,沒開通 1 小時,其餘 300 秒(#980)。
+    public static func cooldown(for error: (any Error)?, now: Date) -> TimeInterval {
+        guard let relay = error as? RelayConnectionError else { return ConnectionPathPolicy.failureCooldown }
+        if relay.isQuotaExhausted { return secondsUntilNextUTCMidnight(from: now) }
+        if relay == .notEnabled { return ConnectionPathPolicy.relayNotEnabledCooldown }
+        return ConnectionPathPolicy.failureCooldown
+    }
+
+    static func secondsUntilNextUTCMidnight(from now: Date) -> TimeInterval {
+        let day: TimeInterval = 86_400
+        let elapsed = now.timeIntervalSince1970.truncatingRemainder(dividingBy: day)
+        return day - (elapsed < 0 ? elapsed + day : elapsed)
     }
 }
 
