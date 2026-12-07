@@ -41,6 +41,7 @@ public final class ClaudeHooksSettingsModel: HostSettingModel {
     public static let requestDeadline = HostCommandDeadline.standard
 
     private let request: HostSettingRequest<any HostConnection & ClaudeHooksManaging>
+    @ObservationIgnored private var refreshes = HostSettingRefreshSequence()
 
     public init(connection: any HostConnection & ClaudeHooksManaging, sleep: @escaping Sleep = Sleeping.task) {
         request = HostSettingRequest(connection: connection, sleep: sleep)
@@ -63,16 +64,20 @@ public final class ClaudeHooksSettingsModel: HostSettingModel {
 
     /// 讀狀態(畫面出現、下拉重新整理)。
     public func refresh() async {
+        let ticket = refreshes.begin()
         do {
             let (readOnly, state) = try await request.bounded { connection in
-                let readOnly = (try? await connection.isReadOnlyDevice()) ?? false
+                let readOnly = await readOnlyOrWritable(connection)
                 return (readOnly, try await connection.claudeHooksState())
             }
+            guard refreshes.isCurrent(ticket) else { return }
             isReadOnly = readOnly
             content = .loaded(state)
         } catch HostServiceError.hostServiceUpdateRequired {
+            guard refreshes.isCurrent(ticket) else { return }
             content = .needsNewerHostService
         } catch {
+            guard refreshes.isCurrent(ticket) else { return }
             content = .failed(DisplayedError(error: error))
         }
     }

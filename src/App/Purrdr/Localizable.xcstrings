@@ -7724,17 +7724,6 @@
         }
       }
     },
-    "Image on the host" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "圖片在主機上"
-          }
-        }
-      }
-    },
     "Image previews aren’t available for this host yet." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18241,6 +18230,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這張圖片超過 20 MB。"
+          }
+        }
+      }
+    },
+    "This image isn’t available." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這張圖片無法取得。"
           }
         }
       }
