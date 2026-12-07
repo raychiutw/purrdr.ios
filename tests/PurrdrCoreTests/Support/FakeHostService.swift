@@ -188,6 +188,8 @@ final class FakeHostService: Sendable {
         var pairings: [String: [String]] = [:]
         /// 開了「通知帶內容」的裝置(`include_preview`,#961)。
         var previews: Set<String> = []
+        /// 關掉「shell 指令完成」推播的裝置(`notify_shell_done: false`,purrdr.host#246;預設開)。
+        var shellDoneOff: Set<String> = []
         /// 裝置 id → 配對密鑰的雜湊(`push.status.result.key_hash`,#955;只有 `push.install` 帶合格密鑰才有)。
         var keyHashes: [String: String] = [:]
         var pluginInstalled = false
@@ -200,6 +202,7 @@ final class FakeHostService: Sendable {
             ]
             if type == "push.status.result", pairings[deviceID] != nil {
                 result["include_preview"] = previews.contains(deviceID)
+                result["notify_shell_done"] = !shellDoneOff.contains(deviceID)
                 if let hash = keyHashes[deviceID] { result["key_hash"] = hash }
             }
             return result
@@ -727,6 +730,10 @@ final class FakeHostService: Sendable {
                 if let include = message["include_preview"] as? Bool {
                     if include { host.previews.insert(deviceID) } else { host.previews.remove(deviceID) }
                 }
+                // 沒帶就保留原值。
+                if let notify = message["notify_shell_done"] as? Bool {
+                    if notify { host.shellDoneOff.remove(deviceID) } else { host.shellDoneOff.insert(deviceID) }
+                }
             case "push.install":
                 if !host.pluginInstalled {
                     if let failure = settings.pushInstallFailure { return errorReply("push_plugin_failed", failure) }
@@ -741,10 +748,17 @@ final class FakeHostService: Sendable {
                 } else {
                     host.previews.remove(deviceID)
                 }
+                // 沒帶就是開。
+                if (message["pairing"] as? [String: Any])?["notify_shell_done"] as? Bool == false {
+                    host.shellDoneOff.insert(deviceID)
+                } else {
+                    host.shellDoneOff.remove(deviceID)
+                }
             case "push.remove":
                 host.pairings[deviceID] = nil
                 host.keyHashes[deviceID] = nil
                 host.previews.remove(deviceID)
+                host.shellDoneOff.remove(deviceID)
                 if host.pairings.isEmpty && host.pluginInstalledByPurrdr {
                     if let failure = settings.pushRemoveFailure { return errorReply("push_plugin_failed", failure) }
                     host.pluginInstalled = false

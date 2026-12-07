@@ -38,6 +38,27 @@ struct DemoPushTests {
         #expect(other.otherPairedDevices == 1)
     }
 
+    @Test("指令完成推播:預設開,可關可再開;重新配對帶出目前設定")
+    func shellDoneFlag() async throws {
+        let host = DemoHost()
+        try await Self.push(host).install(Self.file)
+        var status = try await Self.push(host).status()
+        #expect(status.supportsShellDone)
+        #expect(status.notifyShellDone == true)
+
+        try await Self.push(host).updateMuted([], includePreview: nil, notifyShellDone: false)
+        #expect(try await Self.push(host).status().notifyShellDone == false)
+
+        var off = Self.file
+        off.notifyShellDone = false
+        try await Self.push(host).install(off)
+        status = try await Self.push(host).status()
+        #expect(status.notifyShellDone == false)
+
+        try await Self.push(host).updateMuted([], includePreview: nil, notifyShellDone: true)
+        #expect(try await Self.push(host).status().notifyShellDone == true)
+    }
+
     @Test("移除最後一支裝置的配對:外掛一起移除;沒配對時改靜音回「沒有配對」")
     func removingLastPairingRemovesPlugin() async throws {
         let host = DemoHost()
