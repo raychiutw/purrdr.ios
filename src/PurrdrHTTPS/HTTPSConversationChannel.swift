@@ -129,7 +129,7 @@ extension HTTPSHostConnection: ConversationChannel {
 
     public func supportsPagedToolOutput() async -> Bool {
         guard let welcome = try? await hostServiceInfo() else { return false }
-        return welcome.features?.contains("paged_tool_output") == true
+        return HostServiceFeature.pagedToolOutput.isAdvertised(in: welcome.features)
     }
 
     public func readToolOutput(_ request: ToolOutputRequest) async throws -> ToolOutputPage {

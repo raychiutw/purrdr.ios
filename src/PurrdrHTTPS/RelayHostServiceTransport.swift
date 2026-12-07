@@ -2,7 +2,7 @@ import Foundation
 import PurrdrCore
 import Synchronization
 
-// 中繼模式的傳輸 adapter(#979;purrdr.server ADR-0018／0019、purrdr.host ADR-0027)。
+// 中繼模式的傳輸 adapter(#979;purrdr.server#ADR-0018、purrdr.server#ADR-0019、purrdr.host#ADR-0027)。
 // 對上仍是 `HostServiceTransport`:`HTTPSHostConnection` 與主機服務協定完全不知道中間隔了中繼服務。
 // 兩個對外的縫(seam),測試以假的中繼換掉,不連網路:
 // - `RelayTicketProviding`:向後台領 2 分鐘的中繼憑證(每次連線領一次);
@@ -140,7 +140,7 @@ public struct RelayHostServiceTransport: HostServiceTransport {
         return try handshake.finish(message2: message2)
     }
 
-    /// 握手之後:第一個加密訊息是裝置權杖(ADR-0027),緊接著接回請求,再等主機的接回回覆(ADR-0029)。
+    /// 握手之後:第一個加密訊息是裝置權杖(purrdr.host#ADR-0027),緊接著接回請求,再等主機的接回回覆(purrdr.host#ADR-0029)。
     private static func negotiate(
         over wire: any RelayWireSession, hostPublicKey: Data, token: String, request: RelayResumeRequest
     ) async throws -> RelayEstablishedLink {

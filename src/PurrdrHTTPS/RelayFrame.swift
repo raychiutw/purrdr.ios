@@ -1,6 +1,6 @@
 import Foundation
 
-/// 中繼傳輸模式的一個邏輯訊息(ADR-0027、接回與序號補送見 purrdr.host ADR-0029,#982):
+/// 中繼傳輸模式的一個邏輯訊息(purrdr.host#ADR-0027、接回與序號補送見 purrdr.host#ADR-0029,#982):
 /// 明文是 `[種類 1 byte][內容]`,再以 Noise 傳輸模式加密。
 public enum RelayFrame: Equatable, Sendable {
     /// 主機服務協定的一則 JSON 文字訊息(沒有序號:舊版或接回協商之前)。
