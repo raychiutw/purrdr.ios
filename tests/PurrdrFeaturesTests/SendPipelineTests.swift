@@ -19,6 +19,15 @@ struct SendPipelineTests {
         SendPipelineClock(now: { start.addingTimeInterval(5) }, sleep: sleeper.sleep)
     }
 
+    @Test("送出識別碼不參與相等:同內容、不同金鑰的兩個值相等(#1064)")
+    func idempotencyKeyIsNotPartOfEquality() {
+        let first = OutgoingPrompt(text: "hi", paneID: "w1:p6", expectedSession: "s-1", createdAt: Self.start, idempotencyKey: "k-1")
+        let second = OutgoingPrompt(text: "hi", paneID: "w1:p6", expectedSession: "s-1", createdAt: Self.start, idempotencyKey: "k-2")
+        let other = OutgoingPrompt(text: "bye", paneID: "w1:p6", expectedSession: "s-1", createdAt: Self.start, idempotencyKey: "k-1")
+        #expect(first == second)
+        #expect(first != other)
+    }
+
     @Test("沒有步驟：原樣通過")
     func noStepsPassesThrough() async {
         let pipeline = SendPipeline(steps: [], clock: Self.clock())

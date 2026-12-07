@@ -20,6 +20,8 @@ public struct SendPipelineClock: Sendable {
 }
 
 /// 要送給 Agent 的一則訊息(還在本機，經過管線的步驟後才交給主機)。
+///
+/// 相等只比內容與對象,**不比送出識別碼**(#1064):識別碼預設隨機,同內容的兩個值若因它不相等,靠 `==` 的比對或去重會悄悄失效。
 public struct OutgoingPrompt: Sendable, Equatable {
     /// 要送出的文字(已去掉前後空白;圖片路徑在交給主機時才加上)。
     public var text: String
@@ -44,6 +46,11 @@ public struct OutgoingPrompt: Sendable, Equatable {
         self.createdAt = createdAt
         self.workspaceID = workspaceID
         self.idempotencyKey = idempotencyKey
+    }
+
+    public static func == (lhs: OutgoingPrompt, rhs: OutgoingPrompt) -> Bool {
+        lhs.text == rhs.text && lhs.paneID == rhs.paneID && lhs.expectedSession == rhs.expectedSession
+            && lhs.createdAt == rhs.createdAt && lhs.workspaceID == rhs.workspaceID
     }
 }
 

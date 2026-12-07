@@ -1814,9 +1814,17 @@ public final class ConversationModel {
 
     /// 送出;主機收下(`request.accepted`)時回音先改成「已送達」,不等 Agent 的反應。
     private func send(_ prompt: String, to target: SafeSend.Destination, echoID: String) async -> SafeSend.Result {
-        await safeSend.send(prompt, to: target, onAccepted: { [weak self] in
-            Task { @MainActor in self?.markAccepted(echoID: echoID) }
-        })
+        // 斷線後自動重送期間(最久約 30 秒)顯示「重新傳送中」,讓使用者知道不是卡住(#1064)。
+        let result = await safeSend.send(
+            prompt, to: target,
+            onAccepted: { [weak self] in
+                Task { @MainActor in self?.markAccepted(echoID: echoID) }
+            },
+            onResend: { [weak self] in
+                Task { @MainActor in self?.notice = .resending }
+            })
+        if notice == .resending { notice = nil }
+        return result
     }
 
     private func markAccepted(echoID: String) {
@@ -2728,6 +2736,8 @@ public enum SendNotice: Sendable, Equatable {
     case denyReasonEnded
     /// 這個核准只能到終端機回答,拒絕理由沒有送出(#976)。
     case denyReasonTerminalOnly
+    /// 連線中斷後正在自動重送(#1064):以同一個送出識別碼重送,Agent 只會收到一次。
+    case resending
     /// 拒絕已送出,但主機說理由沒送到 Agent(#1063):理由原文放回輸入框,可當一般訊息再送。
     case denyReasonNotDelivered
     /// 理由超過字數上限(端上預檢或主機拒收):請求仍在等,文字留在輸入框,請使用者縮短。

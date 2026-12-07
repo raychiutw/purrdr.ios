@@ -16023,6 +16023,17 @@
         }
       }
     },
+    "The connection dropped. Sending again…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連線中斷了,正在重新傳送…"
+          }
+        }
+      }
+    },
     "The Demo host can’t start new chats. Add your own host to try this." : {
       "extractionState" : "manual",
       "localizations" : {
