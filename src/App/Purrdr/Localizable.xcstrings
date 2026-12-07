@@ -4055,6 +4055,17 @@
         }
       }
     },
+    "Company computers may flag a long encrypted connection to another country. Ask your IT team first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "公司主機的監控可能標記這條長時間連到海外的加密連線，請先問 IT"
+          }
+        }
+      }
+    },
     "Completed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7779,17 +7790,6 @@
         }
       }
     },
-    "In Hosts, open this computer and turn Relay Mode on again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "到「主機」開啟這台主機，再開啟一次中繼模式。"
-          }
-        }
-      }
-    },
     "In Use" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10826,6 +10826,17 @@
         }
       }
     },
+    "Open this computer’s settings in Hosts and choose another way to connect." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "到「主機」開啟這台主機的設定，改用其他連線方式。"
+          }
+        }
+      }
+    },
     "Open Workflow" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12952,13 +12963,13 @@
         }
       }
     },
-    "Relay Mode needs to be set up again for this computer. In Hosts, open this computer and turn it on again." : {
+    "Relay Mode needs to be set up again for this computer. Open its settings in Hosts and choose another way to connect." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台主機的中繼模式需要重新設定。到「主機」開啟這台主機，再開啟一次。"
+            "value" : "這台主機的中繼模式需要重新設定。到「主機」開啟這台主機的設定，改用其他連線方式。"
           }
         }
       }

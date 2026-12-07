@@ -105,7 +105,7 @@ package enum HostErrorText {
         case .notEnabled:
             return String(localized: "Relay Mode isn’t available for your account anymore. Open this computer’s settings in Hosts and choose another way to connect.")
         case .pairingInvalid:
-            return String(localized: "Relay Mode needs to be set up again for this computer. In Hosts, open this computer and turn it on again.")
+            return String(localized: "Relay Mode needs to be set up again for this computer. Open its settings in Hosts and choose another way to connect.")
         case .overloaded:
             return String(localized: "The computer is busy right now. Try again in a moment.")
         case .unsupportedSuite, .unsupportedResumeVersion:

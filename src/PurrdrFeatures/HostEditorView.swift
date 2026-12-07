@@ -221,7 +221,7 @@ struct HostEditorView: View {
             EmptyView()
         case .relay:
             VStack(alignment: .leading, spacing: 8) {
-                Text(verbatim: RelayModeAvailability.corporateMonitoringWarning)
+                Text("Company computers may flag a long encrypted connection to another country. Ask your IT team first.")
                     .accessibilityIdentifier("hostEditor.relayMonitoringWarning")
             }
         case .https:

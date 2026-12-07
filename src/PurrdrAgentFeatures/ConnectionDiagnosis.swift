@@ -192,7 +192,7 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
         case .pairingInvalid:
             return Finding(
                 kind: .relay, headline: String(localized: "Relay Mode needs to be set up again"),
-                steps: [Step(String(localized: "In Hosts, open this computer and turn Relay Mode on again."))])
+                steps: [Step(String(localized: "Open this computer’s settings in Hosts and choose another way to connect."))])
         case .overloaded:
             return Finding(
                 kind: .relayHost, headline: String(localized: "The computer is busy"),

@@ -127,11 +127,6 @@ public final class HostEditorModel {
         RelayModeAvailability.selectableMethods(relayAvailable: relayAvailable || existing?.connectionMethod == .relay)
     }
 
-    /// 選了中繼模式要顯示的提醒(公司主機的監控)。
-    public var relayMonitoringWarning: String? {
-        connectionMethod == .relay ? RelayModeAvailability.corporateMonitoringWarning : nil
-    }
-
     /// 目前連線方式要填的欄位;還沒選連線方式時沒有。
     public var connectionFields: [ConnectionField] {
         switch connectionMethod {
