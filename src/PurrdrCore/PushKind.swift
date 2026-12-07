@@ -83,6 +83,9 @@ public struct PushKindDefinition: Sendable, Equatable, Identifiable {
 
     public var id: String { kind.rawValue }
 
+    /// 使用者能不能自己開關:帳號層級、一律收的種類(`alwaysOn`)不能。種類開關與預設種類都只看這個。
+    public var isUserToggleable: Bool { !alwaysOn }
+
     public init(
         kind: PushKind, name: PushLocalizedText, description: PushLocalizedText, defaultOn: Bool,
         transports: Set<PushTransport>? = nil, minServiceVersion: HostServiceVersion? = nil,
@@ -160,14 +163,14 @@ public struct PushKindCatalog: Sendable, Equatable {
     /// 這台主機可選(含停用但看得到的)的種類:連線方式不符、沒有下一步的才隱藏。
     public func choices(installsViaHostService: Bool) -> [PushKindDefinition] {
         definitions.filter {
-            !$0.alwaysOn && $0.availability(installsViaHostService: installsViaHostService, hostServiceVersion: nil) != .unsupportedConnection
+            $0.isUserToggleable && $0.availability(installsViaHostService: installsViaHostService, hostServiceVersion: nil) != .unsupportedConnection
         }
     }
 
     /// 新配對預設要收的種類:預設開、而且這台主機現在就能用的。
     public func defaultKinds(installsViaHostService: Bool, hostServiceVersion: HostServiceVersion?) -> Set<PushKind> {
         Set(definitions.filter {
-            $0.defaultOn && !$0.alwaysOn && $0.availability(installsViaHostService: installsViaHostService, hostServiceVersion: hostServiceVersion).isAvailable
+            $0.defaultOn && $0.isUserToggleable && $0.availability(installsViaHostService: installsViaHostService, hostServiceVersion: hostServiceVersion).isAvailable
         }.map(\.kind))
     }
 }

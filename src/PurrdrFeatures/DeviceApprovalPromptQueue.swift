@@ -23,6 +23,11 @@ package struct DeviceApprovalPromptQueue: Sendable {
         postponed.insert(key)
     }
 
+    /// 點了那台主機的核准通知:那台主機按過「稍後」的請求重新出現,其他主機不受影響。
+    package mutating func reopen(host: HostSelection) {
+        postponed = postponed.filter { $0.host != host }
+    }
+
     /// 依序排好的請求裡,第一個沒被稍後的。
     package func next(in keys: [DeviceApprovalPromptKey]) -> DeviceApprovalPromptKey? {
         keys.first { !postponed.contains($0) }

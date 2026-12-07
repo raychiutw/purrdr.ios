@@ -69,19 +69,91 @@ struct PushRouteEventTests {
         #expect(model.open(route, pairings: InMemoryPushPairingStore()) == nil)
     }
 
-    @Test("新裝置核准(#1016):依配對開那台主機的核准畫面")
-    func deviceApprovalOpensApproval() {
-        let (model, pairings) = makeModel()
-        let route = PushRoute(userInfo: ["pairing": Self.paired, "event": "device_approval"])!
-        #expect(model.open(route, pairings: pairings) == .deviceApproval(HostsModelTests.studio.id))
+    // MARK: - 新裝置核准(#1016)
+
+    struct StubApprovalHost: DeviceApprovalHosting {
+        var features = ["device_approval"]
+        var readOnly = false
+        func hostFeatures() async throws -> [String] { features }
+        func isReadOnlyDevice() async throws -> Bool { readOnly }
+        func subscribeToDeviceApprovals() async throws -> AsyncThrowingStream<DeviceApprovalUpdate, any Error> {
+            AsyncThrowingStream { $0.finish() }
+        }
+        func answerDeviceApproval(id: String, approve: Bool, verificationCode: String?) async throws -> HostServiceProtocol.DeviceApprovalStatus {
+            .approved
+        }
     }
 
-    @Test("新裝置核准:配對不認得時退到選取中的已存主機,否則只開 app")
-    func deviceApprovalUnknownPairing() {
-        let (model, _) = makeModel()
+    /// 讀完能力與唯讀的核准 model。
+    func loadedApprovals(_ host: StubApprovalHost) async -> DeviceApprovalsModel {
+        let model = DeviceApprovalsModel(host: host)
+        await model.observe()
+        return model
+    }
+
+    func makeModel(approvals: DeviceApprovalsModel?, hosts: [HostConfiguration]? = nil) -> (HostsModel, InMemoryPushPairingStore) {
+        let (model, pairings) = makeModel()
+        model.deviceApprovalModelOverride = { _ in approvals }
+        return (model, pairings)
+    }
+
+    static let approvalRoute = PushRoute(keyHash: paired, paneID: nil, event: "device_approval")
+
+    @Test("新裝置核准:能核准的裝置,依配對開被點的那台主機")
+    func deviceApprovalOpensApproval() async {
+        let approvals = await loadedApprovals(StubApprovalHost())
+        let (model, pairings) = makeModel(approvals: approvals)
+        #expect(model.open(Self.approvalRoute, pairings: pairings) == .deviceApproval(HostsModelTests.studio.id))
+    }
+
+    @Test("新裝置核准:唯讀裝置只開 app")
+    func deviceApprovalReadOnlyOnlyOpensApp() async {
+        let approvals = await loadedApprovals(StubApprovalHost(readOnly: true))
+        let (model, pairings) = makeModel(approvals: approvals)
+        #expect(model.open(Self.approvalRoute, pairings: pairings) == nil)
+    }
+
+    @Test("新裝置核准:主機服務不支援只開 app")
+    func deviceApprovalUnsupportedOnlyOpensApp() async {
+        let approvals = await loadedApprovals(StubApprovalHost(features: []))
+        let (model, pairings) = makeModel(approvals: approvals)
+        #expect(model.open(Self.approvalRoute, pairings: pairings) == nil)
+    }
+
+    @Test("新裝置核准:能力與唯讀還沒讀完(冷啟動)只開 app,不搶在讀完前切畫面")
+    func deviceApprovalUnknownOnlyOpensApp() {
+        let (model, pairings) = makeModel(approvals: DeviceApprovalsModel(host: StubApprovalHost()))
+        #expect(model.open(Self.approvalRoute, pairings: pairings) == nil)
+    }
+
+    @Test("新裝置核准:配對不認得,選取中是已存主機就退到它")
+    func deviceApprovalUnknownPairingFallsBackToSelectedHost() async {
+        let approvals = await loadedApprovals(StubApprovalHost())
+        let (model, _) = makeModel(approvals: approvals)
+        model.select(.host(HostsModelTests.studio.id))
+        #expect(model.selection == .host(HostsModelTests.studio.id))
         let route = PushRoute(keyHash: "nope", paneID: nil, event: "device_approval")
-        let expected: PushDestination? = model.selection == .host(HostsModelTests.studio.id) ? .deviceApproval(HostsModelTests.studio.id) : nil
-        #expect(model.open(route, pairings: InMemoryPushPairingStore()) == expected)
+        #expect(model.open(route, pairings: InMemoryPushPairingStore()) == .deviceApproval(HostsModelTests.studio.id))
+    }
+
+    @Test("新裝置核准:配對不認得,選取中不是已存主機只開 app")
+    func deviceApprovalUnknownPairingWithoutSelectedHost() async {
+        let approvals = await loadedApprovals(StubApprovalHost())
+        let (model, _) = makeModel(approvals: approvals)
+        model.select(.demo)
+        #expect(model.selection != .host(HostsModelTests.studio.id))
+        let route = PushRoute(keyHash: "nope", paneID: nil, event: "device_approval")
+        #expect(model.open(route, pairings: InMemoryPushPairingStore()) == nil)
+    }
+
+    @Test("新裝置核准:沒有任何已存主機只開 app")
+    func deviceApprovalNoSavedHosts() async {
+        let approvals = await loadedApprovals(StubApprovalHost())
+        let model = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), makeChannel: ChannelFactory(FakeHost(), FakeHost()).make)
+        model.load()
+        model.deviceApprovalModelOverride = { _ in approvals }
+        let route = PushRoute(keyHash: "nope", paneID: nil, event: "device_approval")
+        #expect(model.open(route, pairings: InMemoryPushPairingStore()) == nil)
     }
 
     @Test("不認得的 event 行為不變:只開 app")
