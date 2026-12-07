@@ -289,6 +289,28 @@ public actor MemberSession {
         _ = try await authorized(BackendRequest(method: "DELETE", path: "/v1/members/me/push-devices/\(deviceID)"))
     }
 
+    // MARK: - 中繼模式(#979、purrdr.server#75、ADR-0019)
+
+    /// 領 app 的中繼憑證(2 分鐘有效,只在連上中繼服務那一刻驗證):`POST /v1/members/me/relay-tickets`。
+    /// 後台錯誤碼原樣丟出:`relay_not_enabled`(403)、`relay_quota_exhausted`(429)、`relay_device_limit`(409)、`relay_pairing_invalid`(404)、`relay_unavailable`(503)。
+    public func relayTicket(keyHash: String, deviceID: PushDeviceID) async throws -> String {
+        let body = try JSONEncoder().encode(["keyHash": keyHash, "deviceId": deviceID.backendValue])
+        let response = try await authorized(BackendRequest(method: "POST", path: "/v1/members/me/relay-tickets", body: body))
+        return try Wire.decode(Wire.RelayTicket.self, from: response).ticket
+    }
+
+    /// 註冊中繼配對(只送金鑰的雜湊):`POST /v1/members/me/relay-pairings`。未開通回 403 `relay_not_enabled`。
+    public func registerRelayPairing(keyHash: String, name: String?) async throws {
+        var fields = ["keyHash": keyHash]
+        if let name { fields["name"] = name }
+        _ = try await authorized(BackendRequest(method: "POST", path: "/v1/members/me/relay-pairings", body: try JSONEncoder().encode(fields)))
+    }
+
+    /// 撤銷中繼配對(冪等):`DELETE /v1/members/me/relay-pairings/{keyHash}`。
+    public func revokeRelayPairing(keyHash: String) async throws {
+        _ = try await authorized(BackendRequest(method: "DELETE", path: "/v1/members/me/relay-pairings/\(keyHash)"))
+    }
+
     // MARK: - 今日推播用量(#677)
 
     /// 今日推播上限、已送則數與下次歸零時間(需要會員登入,不需要訂閱)。
@@ -504,6 +526,8 @@ private enum Wire {
         var identities: [Identity]
         /// 今日推播用量(後台 purrdr.server#37 起;舊後台沒有)。
         var pushUsage: PushUsageBody?
+        /// 營運者開通的中繼模式(purrdr.server#66;舊後台沒有)。
+        var relayMode: Bool?
 
         struct Identity: Codable {
             var provider: String
@@ -518,8 +542,12 @@ private enum Wire {
                 guard let linkedAt = Wire.date(identity.linkedAt) else { throw BackendError.invalidResponse }
                 return MemberIdentity(method: method, email: identity.email, linkedAt: linkedAt)
             }
-            return Member(id: id, identities: identities)
+            return Member(id: id, identities: identities, relayMode: relayMode ?? false)
         }
+    }
+
+    struct RelayTicket: Decodable {
+        var ticket: String
     }
 
     struct SubscriptionEnvelope: Decodable {
@@ -607,6 +635,8 @@ private enum Wire {
             case .openSSH: "openssh"
             case .tailscaleSSH: "tailscale_ssh"
             case .https: "https"
+            // 中繼主機不同步(`HostSyncJournal.pendingChanges` 已濾掉),不會送出。
+            case .relay: "relay"
             }
             hostKeyFingerprint = host.hostKeyPin?.stored
             icon = host.icon

@@ -10,9 +10,11 @@ public struct HostConfiguration: Sendable, Hashable, Identifiable {
         case openSSH
         /// 經 Tailscale Serve 連到主機服務，用裝置權杖(ADR-0010)。不支援登入 Shell。
         case https
+        /// 中繼模式(#979):經 purrdr 的中繼服務連到主機服務,端對端加密(ADR-0027)。只開放給營運者開通的會員。不支援登入 Shell。
+        case relay
 
         /// 經主機服務連線(沒有 SSH 端點、herdr 設定與 host key pin)。只有種類、還沒有完整主機設定的地方(編輯器畫面、wire)用。
-        public var usesHostService: Bool { self == .https }
+        public var usesHostService: Bool { self == .https || self == .relay }
     }
 
     /// OpenSSH 主機用什麼登入。祕密(密碼、匯入的私鑰與 passphrase)不在主機設定裡，另存 Keychain。
@@ -44,12 +46,15 @@ public struct HostConfiguration: Sendable, Hashable, Identifiable {
         case openSSH(SSHSettings, authentication: OpenSSHAuthentication)
         /// 主機服務位址;裝置權杖不在這裡，另存 Keychain。
         case https(HostServiceAddress)
+        /// 中繼模式:配對雜湊與釘住的主機公鑰;裝置權杖另存 Keychain。
+        case relay(RelayAddress)
 
         public var method: ConnectionMethod {
             switch self {
             case .tailscaleSSH: .tailscaleSSH
             case .openSSH: .openSSH
             case .https: .https
+            case .relay: .relay
             }
         }
 
@@ -57,7 +62,7 @@ public struct HostConfiguration: Sendable, Hashable, Identifiable {
         public var ssh: SSHSettings? {
             switch self {
             case .tailscaleSSH(let settings), .openSSH(let settings, _): settings
-            case .https: nil
+            case .https, .relay: nil
             }
         }
 
@@ -70,6 +75,12 @@ public struct HostConfiguration: Sendable, Hashable, Identifiable {
         /// HTTPS 的主機服務位址;SSH 為 `nil`。
         public var hostService: HostServiceAddress? {
             if case .https(let address) = self { return address }
+            return nil
+        }
+
+        /// 中繼模式的設定;其他連線方式為 `nil`。
+        public var relay: RelayAddress? {
+            if case .relay(let address) = self { return address }
             return nil
         }
     }
@@ -141,6 +152,8 @@ public struct HostConfiguration: Sendable, Hashable, Identifiable {
     public var authentication: OpenSSHAuthentication? { connection.authentication }
     /// HTTPS 的主機服務位址;SSH 為 `nil`。
     public var hostService: HostServiceAddress? { connection.hostService }
+    /// 中繼模式的設定;其他連線方式為 `nil`。
+    public var relay: RelayAddress? { connection.relay }
 
     /// 有沒有登入 Shell 與檔案(SSH 才有)。
     public var supportsLoginShell: Bool { connection.ssh != nil }
@@ -158,7 +171,7 @@ extension HostConfiguration: Codable {
     }
 
     fileprivate enum ConnectionKeys: String, CodingKey {
-        case method, endpoint, herdr, hostKeyPin, authentication, hostService
+        case method, endpoint, herdr, hostKeyPin, authentication, hostService, relay
     }
 
     public init(from decoder: any Decoder) throws {
@@ -188,6 +201,7 @@ extension HostConfiguration: Codable {
         method: ConnectionMethod, fields: KeyedDecodingContainer<ConnectionKeys>, defaultAuthentication: OpenSSHAuthentication?
     ) throws -> Connection {
         if method == .https { return .https(try fields.decode(HostServiceAddress.self, forKey: .hostService)) }
+        if method == .relay { return .relay(try fields.decode(RelayAddress.self, forKey: .relay)) }
         let settings = SSHSettings(
             endpoint: try fields.decode(SSHEndpoint.self, forKey: .endpoint),
             herdr: try fields.decodeIfPresent(HerdrInstallation.self, forKey: .herdr) ?? HerdrInstallation(),
@@ -221,6 +235,7 @@ extension HostConfiguration: Codable {
         }
         try nested.encodeIfPresent(connection.authentication, forKey: .authentication)
         try nested.encodeIfPresent(connection.hostService, forKey: .hostService)
+        try nested.encodeIfPresent(connection.relay, forKey: .relay)
         try encodeLegacyFields(into: &container)
     }
 
@@ -252,6 +267,7 @@ extension HostConfiguration {
             }
             try nested.encodeIfPresent(alternate.authentication, forKey: .authentication)
             try nested.encodeIfPresent(alternate.hostService, forKey: .hostService)
+            try nested.encodeIfPresent(alternate.relay, forKey: .relay)
         }
     }
 

@@ -85,7 +85,7 @@ package enum HostErrorText {
             String(localized: "The host didn’t accept this device. Add this device’s key to the host again, and check the account name.")
         case (.openSSH?, _):
             String(localized: "The host didn’t accept this key. Make sure it was added to the host, and check the account name.")
-        case (nil, _), (.https?, _):
+        case (nil, _), (.https?, _), (.relay?, _):
             String(localized: "The host didn’t let this account sign in. Edit the host to check the account name and sign-in method.")
         }
     }

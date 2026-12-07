@@ -43,6 +43,11 @@ public struct SyncedHost: Sendable, Equatable {
             self.init(
                 id: host.id, name: host.name, endpoint: address.legacyEndpoint,
                 connectionMethod: .https, hostKeyPin: nil, hostService: address, icon: icon, modifiedAt: modifiedAt)
+        case .relay:
+            // 不同步中繼主機(`pendingChanges` 已濾掉);不會走到這裡,保留一個不含任何設定的空殼讓型別完整。
+            self.init(
+                id: host.id, name: host.name, endpoint: SSHEndpoint(host: "relay", port: 1, username: "relay"),
+                connectionMethod: .relay, hostKeyPin: nil, icon: icon, modifiedAt: modifiedAt)
         }
     }
 }
@@ -111,7 +116,8 @@ public struct HostSyncJournal: Sendable, Equatable, Codable {
     /// `icons` 是各主機圖示的存檔值。
     public mutating func pendingChanges(hosts: [HostConfiguration], icons: [UUID: String] = [:], now: Date) -> [HostSyncChange] {
         var changes: [HostSyncChange] = []
-        for host in hosts.sorted(by: { $0.id.uuidString < $1.id.uuidString }) {
+        // 中繼主機只存在這支裝置(沒有位址可同步,也不改後台與舊版 app 的格式,#979)。
+        for host in hosts.filter({ $0.connectionMethod != .relay }).sorted(by: { $0.id.uuidString < $1.id.uuidString }) {
             let modifiedAt = modified[host.id] ?? Self.milliseconds(now)
             modified[host.id] = modifiedAt
             if synced[host.id] != modifiedAt { changes.append(.upsert(SyncedHost(host, modifiedAt: modifiedAt, icon: icons[host.id]))) }
@@ -183,6 +189,9 @@ extension SyncedHost {
         case .https:
             guard let hostService else { return nil }
             host.connection = .https(hostService)
+        case .relay:
+            // 中繼主機不經後台同步:收到就當不完整的資料略過(舊後台或別的裝置不會送這種)。
+            return nil
         }
         return host
     }
@@ -192,6 +201,8 @@ extension SyncedHost {
         switch connectionMethod {
         case .https:
             return hostService != existing.hostService
+        case .relay:
+            return false
         case .tailscaleSSH, .openSSH:
             guard let saved = existing.ssh else { return true }
             return endpoint != saved.endpoint || hostKeyPin != saved.hostKeyPin
