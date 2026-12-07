@@ -13414,6 +13414,17 @@
         }
       }
     },
+    "Select Text" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選取文字"
+          }
+        }
+      }
+    },
     "Select a Chat" : {
       "extractionState" : "manual",
       "localizations" : {
