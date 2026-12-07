@@ -152,6 +152,8 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     private var outbox: AsyncStream<Outgoing>.Continuation?
     /// 每開一條新連線加一;舊連線晚到的事件依此丟棄。
     private var generation = 0
+    /// 目前這條連線的 frame `seq` 斷號偵測(#897);每次連線重置。
+    private var frameSequence = TerminalFrameSequence()
     /// 是自己放開的(離開畫面)，回來時 `resume()` 才接回;連線中斷、被接管都不算。
     private var isSuspended = false
     /// 目前這條連線的開啟與寫入:寫入者送完 release、結束後才算完成。
@@ -321,6 +323,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         generation += 1
         let generation = generation
         isSuspended = false
+        frameSequence.reset()
         status = .connecting
         sentSize = size
         let (outgoing, outbox) = AsyncStream<Outgoing>.makeStream()
@@ -380,6 +383,9 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     private func handle(_ event: PaneTerminalEvent) {
         switch event {
         case .frame(let frame):
+            if case .gap(let expected, let received) = frameSequence.observe(frame.seq) {
+                Self.reportFrameGap(expected: expected, received: received)
+            }
             if status == .connecting {
                 status = .connected
                 // 開啟期間尺寸變了：handshake 用的是舊格數，補送一次。
@@ -395,6 +401,13 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
                 ? String(localized: "herdr isn’t installed on this host.")
                 : (message.isEmpty ? String(localized: "Couldn’t open this Pane.") : message)), generation: generation)
         }
+    }
+
+    /// frame 斷號:debug build 直接 assert 抓出漏 frame;release 不受影響(#897)。
+    private static func reportFrameGap(expected: UInt64, received: UInt64) {
+        #if DEBUG
+        assertionFailure("Pane terminal frame seq gap: expected \(expected), received \(received)")
+        #endif
     }
 
     private static func status(for reason: TerminalCloseReason) -> Status {
