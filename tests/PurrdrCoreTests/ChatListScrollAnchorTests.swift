@@ -55,6 +55,18 @@ import Testing
         #expect(pin.resolve(candidate: other, at: 3.2, isPresent: { _ in true }) == other)
     }
 
+    @Test("補讀的頁還在讀時,釘住的錨不因超過釘住時間而作廢(#1097)")
+    func holdsPinWhileOlderPageLoads() {
+        var pin = ChatListAnchorPin()
+        let first = ChatListScrollAnchor(rowID: "m1", distanceFromVisibleTop: 725)
+        _ = pin.resolve(candidate: first, at: 0, isPresent: { _ in true })
+        let clamped = ChatListScrollAnchor(rowID: "m1", distanceFromVisibleTop: 50)
+        #expect(pin.restorable(rowID: "m1", at: 3, holdsPin: true) == first)
+        #expect(pin.resolve(candidate: clamped, at: 3, holdsPin: true, isPresent: { _ in true }) == first)
+        // 沒有在讀頁時照舊過期。
+        #expect(pin.resolve(candidate: clamped, at: 9, isPresent: { _ in true }) == clamped)
+    }
+
     @Test("列 id 對不上或過時就不還原")
     func restorableRequiresMatch() {
         var pin = ChatListAnchorPin()
