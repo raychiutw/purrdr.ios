@@ -282,14 +282,14 @@ final class FakeRelayHost: Sendable {
         // 權杖之後是接回請求(ADR-0029):回覆認得與否,認得就補送主機還欠 app 的。
         guard let second = await nextFrame(&iterator, &channel), case .resumeRequest(let request) = second else { return }
         let negotiated = relay.negotiate(request)
-        let box = Mutex(channel)
+        let box = ChannelBox(channel)
         send(.resumeReply(.accepted(resumed: negotiated.resumed, lastReceivedSeq: negotiated.lastReceived)), box)
         for item in negotiated.replay { send(.sequencedText(seq: item.seq, text: item.text), box) }
         await bridge(token: token, sessionID: request.sessionID, iterator: &iterator, box: box)
     }
 
-    private func send(_ frame: RelayFrame, _ box: Mutex<RelaySecureChannel>) {
-        let sealed: [Data] = box.withLock { (try? $0.seal(frame)) ?? [] }
+    private func send(_ frame: RelayFrame, _ box: ChannelBox) {
+        let sealed: [Data] = box.channel.withLock { (try? $0.seal(frame)) ?? [] }
         for part in sealed { wire.deliver(.binary(part)) }
     }
 
@@ -303,7 +303,7 @@ final class FakeRelayHost: Sendable {
     /// 解密 app 的有序號文字(去重後)轉給真的假主機服務,回覆編號後加密送回;沒有服務時只記錄收到的訊息。
     /// 服務連線只屬於這條連線:重連的接回測試用沒有服務的假中繼(接回的是序號與緩衝,不是主機服務的連線狀態)。
     private func bridge(
-        token: String, sessionID: String, iterator: inout AsyncStream<Data>.AsyncIterator, box: Mutex<RelaySecureChannel>
+        token: String, sessionID: String, iterator: inout AsyncStream<Data>.AsyncIterator, box: ChannelBox
     ) async {
         var upstream: (any WebSocketSession)?
         if let service {
@@ -320,7 +320,7 @@ final class FakeRelayHost: Sendable {
             }
         }
         while let data = await iterator.next() {
-            guard let frame = box.withLock({ try? $0.open(data) }) else { continue }
+            guard let frame = box.channel.withLock({ try? $0.open(data) }) else { continue }
             switch frame {
             case .sequencedText(let seq, let text):
                 if relay.arrive(sessionID: sessionID, seq: seq, text: text) == .deliver { try? await upstream?.send(text) }
@@ -374,4 +374,10 @@ struct NoiseNKpsk0Responder {
         let keys = state.split()
         return (message, NoiseTransport(handshakeHash: state.hash, sending: keys.responderToInitiator, receiving: keys.initiatorToResponder))
     }
+}
+
+/// Mutex 不能複製、不能當參數傳,包進 class 再傳。
+final class ChannelBox: Sendable {
+    let channel: Mutex<RelaySecureChannel>
+    init(_ value: RelaySecureChannel) { channel = Mutex(value) }
 }
