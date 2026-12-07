@@ -13,6 +13,7 @@ struct ConnectionDiagnosisTests {
     private struct Row: Sendable {
         var name: String
         var method: HostConfiguration.ConnectionMethod?
+        var host: String? = nil
         var error: any Error
         var failed: Kind
         var headline: String
@@ -26,7 +27,8 @@ struct ConnectionDiagnosisTests {
         Row(name: "Tailscale SSH 找不到主機", method: .tailscaleSSH, error: SSHConnectionError.hostNotFound, failed: .network, headline: cannotReach, commands: tailscaleCommands),
         Row(name: "Tailscale SSH 逾時", method: .tailscaleSSH, error: SSHConnectionError.timedOut, failed: .network, headline: cannotReach, commands: tailscaleCommands),
         Row(name: "OpenSSH 逾時不提 Tailscale", method: .openSSH, error: SSHConnectionError.timedOut, failed: .network, headline: cannotReach, commands: []),
-        Row(name: "Tailscale SSH 被拒絕", method: .tailscaleSSH, error: SSHConnectionError.connectionRefused, failed: .signIn, headline: "The computer didn’t let you in", commands: []),
+        Row(name: "Tailscale SSH 被拒絕", method: .tailscaleSSH, error: SSHConnectionError.connectionRefused, failed: .network, headline: "The computer isn’t accepting connections", commands: []),
+        Row(name: "OpenSSH 被拒絕不指向登入", method: .openSSH, error: SSHConnectionError.connectionRefused, failed: .network, headline: "The computer isn’t accepting connections", commands: []),
         Row(name: "OpenSSH 認證失敗", method: .openSSH, error: SSHConnectionError.authenticationFailed, failed: .signIn, headline: "The computer didn’t let you in", commands: []),
         Row(name: "SSH 中途斷線", method: .tailscaleSSH, error: SSHConnectionError.connectionLost, failed: .network, headline: "The connection dropped", commands: tailscaleCommands),
         Row(name: "SSH 主機服務沒裝", method: .openSSH, error: HostServiceBridgeError.notInstalled, failed: .purrdr, headline: "Purrdr isn’t installed on the computer", commands: []),
@@ -46,7 +48,7 @@ struct ConnectionDiagnosisTests {
     @Test("每個情境:失敗那段標失敗、前面正常、後面未知;headline 與指令對得上", arguments: rows.map(\.name))
     func table(name: String) throws {
         let row = try #require(Self.rows.first { $0.name == name })
-        let diagnosis = ConnectionDiagnosis(method: row.method, error: row.error)
+        let diagnosis = ConnectionDiagnosis(method: row.method, host: row.host, error: row.error)
         let kinds = diagnosis.segments.map(\.kind)
         let index = try #require(kinds.firstIndex(of: row.failed))
         for (position, segment) in diagnosis.segments.enumerated() {
@@ -61,7 +63,7 @@ struct ConnectionDiagnosisTests {
     @Test("手機這一段不會被判成失敗(沒有可靠的沒網路訊號)")
     func phoneNeverFails() {
         for row in Self.rows {
-            let diagnosis = ConnectionDiagnosis(method: row.method, error: row.error)
+            let diagnosis = ConnectionDiagnosis(method: row.method, host: row.host, error: row.error)
             #expect(diagnosis.segments.first { $0.kind == .phone }?.status == .ok, "\(row.name)")
         }
     }
@@ -106,14 +108,45 @@ struct ConnectionDiagnosisTests {
         #expect(!diagnosis.steps.contains { $0.text.contains("boom") })
     }
 
-    @Test("畫面文字不出現技術詞(SSH、herdr、Port、protocol、address)")
+    @Test("OpenSSH 在外面連:不說同一個網路,改提路由器;在家裡仍說同一個網路")
+    func openSSHOutside() {
+        let sameNetwork = String(localized: "Make sure this iPhone is on the same network as the computer.")
+        let router = String(localized: "Set up your router first so connections from outside can reach this host.")
+        for host in ["home.example.com", "203.0.113.7"] {
+            for error in [SSHConnectionError.timedOut, .unreachable, .connectionLost] {
+                let texts = ConnectionDiagnosis(method: .openSSH, host: host, error: error).steps.map(\.text)
+                #expect(!texts.contains(sameNetwork), "\(host) \(error)")
+                #expect(texts.contains(router), "\(host) \(error)")
+            }
+        }
+        for host in ["192.168.1.20", "10.0.0.5", "172.16.3.4", "studio.local", "studio", nil] as [String?] {
+            let texts = ConnectionDiagnosis(method: .openSSH, host: host, error: SSHConnectionError.timedOut).steps.map(\.text)
+            #expect(texts.contains(sameNetwork), "\(host ?? "nil")")
+            #expect(!texts.contains(router), "\(host ?? "nil")")
+        }
+    }
+
+    @Test("判斷在外面連:私有網段、區網名稱、Tailscale 不算")
+    func isOutside() {
+        let outside = ["home.example.com", "203.0.113.7", "172.32.0.1", "100.63.0.1", "100.128.0.1", "8.8.8.8"]
+        let inside = ["192.168.0.2", "10.1.2.3", "172.16.0.1", "172.31.255.1", "169.254.1.1", "127.0.0.1", "100.64.0.1",
+                      "100.101.102.103", "studio.local", "my-mac", "mac.tail1234.ts.net", "localhost", ""]
+        for host in outside { #expect(ConnectionDiagnosis.isOutside(host: host), "\(host)") }
+        for host in inside { #expect(!ConnectionDiagnosis.isOutside(host: host), "\(host)") }
+    }
+
+    @Test("畫面文字不出現技術詞(SSH、herdr、Port、protocol、address、Host Service)")
     func plainLanguage() {
-        let banned = ["SSH", "herdr", "Port", "protocol", "address", "sshd", "daemon"]
+        let banned = ["SSH", "herdr", "Port", "protocol", "address", "sshd", "daemon", "Host Service"]
+        // 例外:按鈕名稱「Install or Update the Host Service」要照畫面上的字說,否則使用者找不到。
+        let buttonName = "Install or Update the Host Service"
         for row in Self.rows {
-            let diagnosis = ConnectionDiagnosis(method: row.method, error: row.error)
+            let diagnosis = ConnectionDiagnosis(method: row.method, host: row.host, error: row.error)
             let texts = [diagnosis.headline] + diagnosis.steps.map(\.text) + diagnosis.segments.map(\.title)
             for text in texts {
-                for word in banned { #expect(!text.contains(word), "\(row.name):\(text)") }
+                for word in banned where !(word == "Host Service" && text.contains(buttonName)) {
+                    #expect(!text.contains(word), "\(row.name):\(text)")
+                }
             }
         }
     }

@@ -48,9 +48,12 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
 
     package var failedSegment: Segment? { segments.first { $0.status == .failed } }
 
-    /// - Parameter method: 連線方式;`nil` 時用兩種方式都適用的說法(當作 SSH 的段落)。
-    package init(method: HostConfiguration.ConnectionMethod?, error: any Error) {
-        let finding = Self.finding(for: error, method: method)
+    /// - Parameters:
+    ///   - method: 連線方式;`nil` 時用兩種方式都適用的說法(當作 SSH 的段落)。
+    ///   - host: SSH 主機的位址;用來判斷是不是在外面連(`isOutside(host:)`),不知道就當作不是。
+    package init(method: HostConfiguration.ConnectionMethod?, host: String? = nil, error: any Error) {
+        let outside = host.map(Self.isOutside(host:)) ?? false
+        let finding = Self.finding(for: error, method: method, outside: outside)
         let kinds = Self.kinds(for: method)
         segments = kinds.enumerated().map { position, kind in
             guard let failed = finding.kind, let index = kinds.firstIndex(of: failed) else {
@@ -75,20 +78,28 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
     }
 
     /// 唯一一處依錯誤分支:哪一段出問題、headline 與步驟。
-    private static func finding(for error: any Error, method: HostConfiguration.ConnectionMethod?) -> Finding {
+    private static func finding(for error: any Error, method: HostConfiguration.ConnectionMethod?, outside: Bool) -> Finding {
         switch error {
         case SSHConnectionError.hostNotFound, SSHConnectionError.timedOut, SSHConnectionError.unreachable,
              SSHConnectionError.channelRejected, SSHConnectionError.tailscaleCheckCancelled,
              SSHConnectionError.tailscaleCheckTimedOut, HostServiceError.notOnTailnet, HostServiceError.hostNotFound:
-            return unreachable(method)
+            return unreachable(method, outside: outside)
         case HostServiceError.unreachable where method != .https:
-            return unreachable(method)
+            return unreachable(method, outside: outside)
         case SSHConnectionError.connectionLost, HostServiceError.connectionLost:
             // 中途斷線不能斷定是哪一段:保守地歸網路,說「連線中斷」。
             return Finding(
                 kind: .network, headline: String(localized: "The connection dropped"),
-                steps: [Step(String(localized: "Try again."))] + reachSteps(method))
-        case SSHConnectionError.connectionRefused, SSHConnectionError.authenticationFailed,
+                steps: [Step(String(localized: "Try again."))] + reachSteps(method, outside: outside))
+        case SSHConnectionError.connectionRefused:
+            // 對方通常是沒開讓其他裝置連進來的功能,不是登入被拒。
+            return Finding(
+                kind: .network, headline: String(localized: "The computer isn’t accepting connections"),
+                steps: [
+                    Step(String(localized: "On the computer, turn on the setting that lets other devices connect.")),
+                    Step(String(localized: "Come back here and try again.")),
+                ])
+        case SSHConnectionError.authenticationFailed,
              SSHConnectionError.authenticationMethodNotAccepted, SSHConnectionError.hostKeyChanged,
              SSHConnectionError.hostKeyUnverified:
             return Finding(
@@ -127,7 +138,7 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
         default:
             return Finding(
                 kind: nil, headline: String(localized: "Can’t connect to the computer"),
-                steps: reachSteps(method))
+                steps: reachSteps(method, outside: outside))
         }
     }
 
@@ -137,13 +148,31 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
             steps: [Step(String(localized: "On the computer, run this to check Purrdr:"), command: "purrdr status")])
     }
 
-    private static func unreachable(_ method: HostConfiguration.ConnectionMethod?) -> Finding {
-        Finding(kind: .network, headline: String(localized: "Can’t reach the computer"), steps: reachSteps(method))
+    private static func unreachable(_ method: HostConfiguration.ConnectionMethod?, outside: Bool) -> Finding {
+        Finding(kind: .network, headline: String(localized: "Can’t reach the computer"), steps: reachSteps(method, outside: outside))
     }
 
-    private static func reachSteps(_ method: HostConfiguration.ConnectionMethod?) -> [Step] {
+    /// 位址看起來是在外面連(對外 IP 或網域):不是私有網段、`.local`、單一名稱,也不是 Tailscale。
+    /// 判斷不準時偏向「不是」,維持原本同一個網路的說法。
+    package static func isOutside(host: String) -> Bool {
+        let name = host.trimmingCharacters(in: .whitespaces).lowercased()
+        guard !name.isEmpty, name != "localhost", name.contains("."),
+              !name.hasSuffix(".local"), !name.hasSuffix(".lan"), !name.hasSuffix(".home"),
+              !name.hasSuffix(".ts.net") else { return false }
+        let octets = name.split(separator: ".", omittingEmptySubsequences: false).compactMap { Int($0) }
+        guard octets.count == 4, name.split(separator: ".").count == 4 else { return true }
+        switch (octets[0], octets[1]) {
+        case (10, _), (127, _), (192, 168), (169, 254), (172, 16...31), (100, 64...127): return false
+        default: return true
+        }
+    }
+
+    private static func reachSteps(_ method: HostConfiguration.ConnectionMethod?, outside: Bool = false) -> [Step] {
         let awake = Step(String(localized: "Make sure the computer is awake."))
         if method == .openSSH {
+            if outside {
+                return [awake, Step(String(localized: "Set up your router first so connections from outside can reach this host."))]
+            }
             return [awake, Step(String(localized: "Make sure this iPhone is on the same network as the computer."))]
         }
         return [
