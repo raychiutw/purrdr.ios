@@ -20,12 +20,12 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
         package var title: String {
             switch kind {
             case .phone: String(localized: "This iPhone")
-            case .network: String(localized: "Connection to the computer")
-            case .signIn: String(localized: "Signing in to the computer")
-            case .link: String(localized: "Purrdr’s link to the computer")
+            case .network: String(localized: "Connection to the host")
+            case .signIn: String(localized: "Signing in to the host")
+            case .link: String(localized: "Purrdr’s link to the host")
             case .relay: String(localized: "Purrdr’s relay service")
-            case .relayHost: String(localized: "The computer on the relay")
-            case .purrdr: String(localized: "Purrdr on the computer")
+            case .relayHost: String(localized: "The host on the relay")
+            case .purrdr: String(localized: "Purrdr on the host")
             case .agents: String(localized: "Your coding agents")
             }
         }
@@ -98,50 +98,50 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
         case SSHConnectionError.connectionRefused:
             // 對方通常是沒開讓其他裝置連進來的功能,不是登入被拒。
             return Finding(
-                kind: .network, headline: String(localized: "The computer isn’t accepting connections"),
+                kind: .network, headline: String(localized: "The host isn’t accepting connections"),
                 steps: [
-                    Step(String(localized: "On the computer, turn on the setting that lets other devices connect.")),
+                    Step(String(localized: "On the host, turn on the setting that lets other devices connect.")),
                     Step(String(localized: "Come back here and try again.")),
                 ])
         case SSHConnectionError.authenticationFailed,
              SSHConnectionError.authenticationMethodNotAccepted, SSHConnectionError.hostKeyChanged,
              SSHConnectionError.hostKeyUnverified:
             return Finding(
-                kind: .signIn, headline: String(localized: "The computer didn’t let you in"),
-                steps: [Step(String(localized: "Open this computer in Hosts and check how you sign in."))])
+                kind: .signIn, headline: String(localized: "The host didn’t let you in"),
+                steps: [Step(String(localized: "Open this host in Hosts and check how you sign in."))])
         case HostServiceError.unreachable, HostServiceError.notHostService:
             return Finding(
-                kind: .link, headline: String(localized: "The computer didn’t answer"),
+                kind: .link, headline: String(localized: "The host didn’t answer"),
                 steps: [
-                    Step(String(localized: "On the computer, run this to see where Purrdr is:"), command: "purrdr status"),
-                    Step(String(localized: "Enter what it shows in this computer’s settings.")),
+                    Step(String(localized: "On the host, run this to see where Purrdr is:"), command: "purrdr status"),
+                    Step(String(localized: "Enter what it shows in this host’s settings.")),
                 ])
         case HostServiceError.hostServiceNotRunning:
             return Finding(
-                kind: .purrdr, headline: String(localized: "Purrdr isn’t running on the computer"),
+                kind: .purrdr, headline: String(localized: "Purrdr isn’t running on the host"),
                 steps: [
-                    Step(String(localized: "On the computer, run this and follow what it says:"), command: "purrdr status"),
+                    Step(String(localized: "On the host, run this and follow what it says:"), command: "purrdr status"),
                     Step(String(localized: "Come back here and try again.")),
                 ])
         case HostServiceBridgeError.notInstalled:
             return Finding(
-                kind: .purrdr, headline: String(localized: "Purrdr isn’t installed on the computer"),
-                steps: [Step(String(localized: "In Hosts, open this computer and tap Install or Update the Host Service."))])
+                kind: .purrdr, headline: String(localized: "Purrdr isn’t installed on the host"),
+                steps: [Step(String(localized: "In Hosts, open this host and tap Install or Update the Host Service."))])
         case HostServiceBridgeError.updateRequired:
             return Finding(
-                kind: .purrdr, headline: String(localized: "Purrdr on the computer is out of date"),
-                steps: [Step(String(localized: "On the computer, run this:"), command: "purrdr-host-service update")])
+                kind: .purrdr, headline: String(localized: "Purrdr on the host is out of date"),
+                steps: [Step(String(localized: "On the host, run this:"), command: "purrdr-host-service update")])
         case is HostServiceBridgeError:
             return purrdrNotAnswering
         case is HostProbeError, HostServiceError.herdrUnavailable, HostServiceError.herdrCapabilityMissing:
             return Finding(
-                kind: .agents, headline: String(localized: "Your coding agents aren’t ready on the computer"),
-                steps: [Step(String(localized: "Open your coding agents on the computer, then try again."))])
-        case is HostServiceError:
-            return purrdrNotAnswering
+                kind: .agents, headline: String(localized: "Your coding agents aren’t ready on the host"),
+                steps: [Step(String(localized: "Open your coding agents on the host, then try again."))])
+        case let error as HostServiceError:
+            return identityFinding(for: error, method: method) ?? purrdrNotAnswering
         default:
             return Finding(
-                kind: nil, headline: String(localized: "Can’t connect to the computer"),
+                kind: nil, headline: String(localized: "Can’t connect to the host"),
                 steps: reachSteps(method, outside: outside))
         }
     }
@@ -154,10 +154,10 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
         switch error {
         case HostServiceError.unreachable, HostServiceError.hostNotFound, HostServiceError.notOnTailnet:
             return Finding(
-                kind: .relayHost, headline: String(localized: "The computer isn’t online"),
+                kind: .relayHost, headline: String(localized: "The host isn’t online"),
                 steps: [
-                    Step(String(localized: "Make sure the computer is awake and connected to the internet.")),
-                    Step(String(localized: "On the computer, run this to check Purrdr:"), command: "purrdr status"),
+                    Step(String(localized: "Make sure the host is awake and connected to the internet.")),
+                    Step(String(localized: "On the host, run this to check Purrdr:"), command: "purrdr status"),
                 ])
         case HostServiceError.connectionLost, SSHConnectionError.connectionLost:
             return Finding(
@@ -169,56 +169,70 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
     }
 
     private static func relayLimitFinding(_ error: RelayConnectionError) -> Finding {
-        if error.isQuotaExhausted {
-            return Finding(
-                kind: .relay, headline: String(localized: "Relay Mode is paused for today"),
-                steps: [
-                    Step(String(localized: "It comes back at 0:00 UTC.")),
-                    Step(String(localized: "To connect now, open this computer’s settings in Hosts and choose another way to connect.")),
-                ])
-        }
+        let guidance = HostErrorText.relayGuidance(error)
+        return Finding(
+            kind: guidance.concernsHost ? .relayHost : .relay, headline: guidance.headline,
+            steps: guidance.steps.map { Step($0) })
+    }
+
+    /// 配對、權杖與主機身分的錯誤:各自說清楚是哪一種,絕不說成「沒回應」(身分驗證失敗是安全訊號)。
+    /// 沒有對應說法的錯誤回 `nil`。
+    private static func identityFinding(for error: HostServiceError, method: HostConfiguration.ConnectionMethod?) -> Finding? {
+        let kind: Segment.Kind = method == .https ? .link : method == .relay ? .relay : .signIn
+        let connectAgain = Step(String(localized: "In Hosts, open this host to connect again."))
+        let removeAndAdd = Step(String(localized: "If you changed this host on purpose, remove it in Hosts and add it again."))
+        let checkFirst = Step(String(localized: "If you didn’t change it, don’t connect. Check the host first."))
         switch error {
-        case .deviceLimit:
+        case .pairingCodeInvalid:
+            return Finding(kind: kind, headline: String(localized: "This pairing code didn’t work"), steps: newCodeSteps)
+        case .pairingCodeExpired:
+            return Finding(kind: kind, headline: String(localized: "This pairing code expired"), steps: newCodeSteps)
+        case .notPaired:
+            return Finding(kind: kind, headline: String(localized: "This device isn’t connected to the host"), steps: [connectAgain])
+        case .deviceTokenInvalid:
+            return Finding(kind: kind, headline: String(localized: "The host doesn’t recognize this device"), steps: [connectAgain])
+        case .deviceTokenRevoked:
+            return Finding(kind: kind, headline: String(localized: "This device was removed from the host"), steps: [connectAgain])
+        case .devicePendingApproval:
             return Finding(
-                kind: .relay, headline: String(localized: "This computer already has 3 devices connected"),
-                steps: [
-                    Step(String(localized: "Disconnect Purrdr on another device, then try again.")),
-                    Step(String(localized: "Or open this computer’s settings in Hosts and choose another way to connect.")),
-                ])
-        case .notEnabled:
+                kind: kind, headline: String(localized: "This device is waiting for approval"),
+                steps: [Step(String(localized: "On a device already connected to this host, approve this one."))])
+        case .readOnlyDevice:
             return Finding(
-                kind: .relay, headline: String(localized: "Relay Mode isn’t turned on for your account"),
-                steps: [Step(String(localized: "Open this computer’s settings in Hosts and choose another way to connect."))])
-        case .pairingInvalid:
+                kind: kind, headline: String(localized: "This device can only view"),
+                steps: [Step(String(localized: "To send things from this device, connect it to the host again with a new pairing code."))])
+        case .protocolVersionUnsupported:
             return Finding(
-                kind: .relay, headline: String(localized: "Relay Mode needs to be set up again"),
-                steps: [Step(String(localized: "In Hosts, open this computer and turn Relay Mode on again."))])
-        case .overloaded:
+                kind: .purrdr, headline: String(localized: "Purrdr and the host don’t match"),
+                steps: [Step(String(localized: "Update Purrdr on this iPhone and on the host, then try again."))])
+        case .hostIdentityInvalid:
             return Finding(
-                kind: .relayHost, headline: String(localized: "The computer is busy"),
-                steps: [Step(String(localized: "Try again in a moment."))])
-        case .unsupportedSuite, .unsupportedResumeVersion:
-            return Finding(
-                kind: .relay, headline: String(localized: "Purrdr is too old for Relay Mode with this computer"),
-                steps: [Step(String(localized: "Update Purrdr, then try again."))])
-        case .handshakeFailed, .quotaExhausted, .closed:
-            return Finding(
-                kind: .relay, headline: String(localized: "Can’t connect to the relay service"),
-                steps: [
-                    Step(String(localized: "Try again.")),
-                    Step(String(localized: "If it keeps failing, check this computer is the one you added in Hosts.")),
-                ])
+                kind: kind, headline: String(localized: "This host couldn’t prove who it is"),
+                steps: [Step(String(localized: "Check that you’re connecting to the right host, then try again."))])
+        case .hostIdentityChanged:
+            return Finding(kind: kind, headline: String(localized: "This host doesn’t look like the one you added"), steps: [checkFirst, removeAndAdd])
+        case .hostIdentityMissing:
+            return Finding(kind: kind, headline: String(localized: "This host didn’t show who it is"), steps: [checkFirst, removeAndAdd])
+        default:
+            return nil
         }
+    }
+
+    private static var newCodeSteps: [Step] {
+        [
+            Step(String(localized: "On the host, run this to get a new code:"), command: "purrdr-host-service pair"),
+            Step(String(localized: "Enter the new code here.")),
+        ]
     }
 
     private static var purrdrNotAnswering: Finding {
         Finding(
-            kind: .purrdr, headline: String(localized: "Purrdr on the computer isn’t answering"),
-            steps: [Step(String(localized: "On the computer, run this to check Purrdr:"), command: "purrdr status")])
+            kind: .purrdr, headline: String(localized: "Purrdr on the host isn’t answering"),
+            steps: [Step(String(localized: "On the host, run this to check Purrdr:"), command: "purrdr status")])
     }
 
     private static func unreachable(_ method: HostConfiguration.ConnectionMethod?, outside: Bool) -> Finding {
-        Finding(kind: .network, headline: String(localized: "Can’t reach the computer"), steps: reachSteps(method, outside: outside))
+        Finding(kind: .network, headline: String(localized: "Can’t reach the host"), steps: reachSteps(method, outside: outside))
     }
 
     /// 位址看起來是在外面連(對外 IP 或網域):不是私有網段、`.local`、單一名稱,也不是 Tailscale。
@@ -238,17 +252,17 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
     }
 
     private static func reachSteps(_ method: HostConfiguration.ConnectionMethod?, outside: Bool = false) -> [Step] {
-        let awake = Step(String(localized: "Make sure the computer is awake."))
+        let awake = Step(String(localized: "Make sure the host is awake."))
         if method == .relay { return [Step(String(localized: "Check this iPhone’s internet connection.")), awake] }
         if method == .openSSH {
             if outside {
                 return [awake, Step(String(localized: "Set up your router first so connections from outside can reach this host."))]
             }
-            return [awake, Step(String(localized: "Make sure this iPhone is on the same network as the computer."))]
+            return [awake, Step(String(localized: "Make sure this iPhone is on the same network as the host."))]
         }
         return [
             Step(String(localized: "Turn on Tailscale on this iPhone.")), awake,
-            Step(String(localized: "On the computer, run this to check Tailscale is on:"), command: "tailscale status"),
+            Step(String(localized: "On the host, run this to check Tailscale is on:"), command: "tailscale status"),
         ]
     }
 

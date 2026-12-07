@@ -117,4 +117,13 @@ struct NewChatPermissionConfirmationTests {
             #expect(mode.confirmation == nil, "\(mode)")
         }
     }
+
+    @Test("主機回 device_pending_approval:專屬錯誤,不是泛用 herdr 錯誤")
+    func pendingApprovalHasDedicatedError() async throws {
+        let pending = try await FakeHostService.start(.init(hostServiceVersion: "0.19.0", agentStartErrorCode: "device_pending_approval"))
+        defer { Task { await pending.stop() } }
+        await #expect(throws: HostServiceError.devicePendingApproval) {
+            try await Self.start(NewChatRequest(folder: "/x", agent: .claude), on: pending)
+        }
+    }
 }
