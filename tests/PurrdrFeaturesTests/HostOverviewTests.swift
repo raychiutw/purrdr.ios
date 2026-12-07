@@ -129,6 +129,35 @@ struct HostOverviewTests {
         #expect(model.overview?.showsLoginShell == true)
     }
 
+    @Test("平常連不上:總頁的狀態帶分段診斷(與新增主機同一份來源),指出哪一段有問題;連得上時沒有")
+    func offlineCarriesSegmentedDiagnosis() async {
+        let connection = FakeHostConnection()
+        await connection.stub(.snapshot, failure: HostServiceError.unreachable)
+        let model = Self.httpsModel(connection: connection)
+        #expect(model.overview?.offlineDiagnosis == nil)
+
+        await model.agentList.load()
+
+        guard case .offline? = model.overview?.status else {
+            Issue.record("預期離線,實際是 \(String(describing: model.overview?.status))")
+            return
+        }
+        let diagnosis = model.overview?.offlineDiagnosis
+        #expect(diagnosis != nil)
+        #expect(diagnosis?.failedSegment != nil)
+        #expect(diagnosis?.segments.isEmpty == false)
+    }
+
+    @Test("連得上的主機沒有診斷")
+    func onlineHasNoDiagnosis() async {
+        let service = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")])
+        let model = Self.httpsModel(connection: service.connection())
+        await model.agentList.load()
+
+        #expect(model.overview?.status == .online)
+        #expect(model.overview?.offlineDiagnosis == nil)
+    }
+
     @Test("這支裝置還沒配對的 HTTPS 主機:要配對,不顯示用量、主機服務與登入 Shell")
     func unpairedHTTPS() {
         let model = Self.httpsModel(paired: false)

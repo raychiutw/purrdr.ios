@@ -448,8 +448,12 @@ public final class HostsModel {
         case .demo, .needsPairing, .needsReconfirmation, .herdrTooOld: false
         case .connecting, .online, .readOnly, .offline: true
         }
+        var offlineDiagnosis: ConnectionDiagnosis?
+        if case .offline = status, let error = list?.failureError {
+            offlineDiagnosis = ConnectionDiagnosis(method: method, host: configuration?.ssh?.endpoint.host, error: error)
+        }
         return HostOverview(
-            host: selected, name: name(of: selected), icon: icon(of: selected), status: status, connection: method,
+            offlineDiagnosis: offlineDiagnosis, host: selected, name: name(of: selected), icon: icon(of: selected), status: status, connection: method,
             herdrVersion: herdrVersion, address: configuration.flatMap { usesHostService ? adapter(for: $0).addressDescription(of: $0) : nil },
             showsUsage: hasUsageSource, showsHostService: pairedHostService,
             showsLoginShell: Self.showsLoginShell(configuration, isReady: isReady, state: id.map { state(for: $0) }),
@@ -1548,6 +1552,8 @@ public struct HostOverview: Equatable, Sendable {
         case herdrTooOld(version: String)
     }
 
+    /// 連不上時的分段診斷(與新增主機、編輯主機的連線失敗畫面同一份來源);不是離線或讀不到錯誤時 `nil`。
+    package var offlineDiagnosis: ConnectionDiagnosis?
     public var host: HostSelection
     public var name: String
     public var icon: HostIcon

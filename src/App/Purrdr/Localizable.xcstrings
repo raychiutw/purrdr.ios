@@ -4682,6 +4682,17 @@
         }
       }
     },
+    "Couldn’t connect through Relay Mode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法透過中繼模式連線"
+          }
+        }
+      }
+    },
     "Couldn’t download the helper. Check this host’s internet connection." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6817,6 +6828,17 @@
         }
       }
     },
+    "Find Out Why" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看原因"
+          }
+        }
+      }
+    },
     "Fingerprint" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7896,6 +7918,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "如果一直失敗，請到「主機」確認這是你加入的那台主機。"
+          }
+        }
+      }
+    },
+    "If it keeps failing, open this host in Settings, remove it, then add it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果一直失敗，請到「設定」開啟這台主機，移除後再重新加入。"
           }
         }
       }
@@ -9128,6 +9161,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mac mini"
+          }
+        }
+      }
+    },
+    "Make sure the host is awake and connected to the internet, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請確認主機沒有睡著、也連著網路，然後再試一次。"
           }
         }
       }
@@ -18003,6 +18047,17 @@
         }
       }
     },
+    "This host didn’t show who it is, so Purrdr didn’t connect. It may have been reset or set back to an older version. If that was on purpose, remove this host on this device and add it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機沒有表明身分，所以 Purrdr 沒有連線。主機可能被重設，或退回了舊版本。如果是你刻意這麼做的，請在這支裝置移除這台主機，再重新加入。"
+          }
+        }
+      }
+    },
     "This host doesn’t have git yet. After you install it, tap Try Again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18857,17 +18912,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機沒有出示它的身分"
-          }
-        }
-      }
-    },
-    "This host didn’t show who it is, so Purrdr didn’t connect. If you changed it on purpose, remove this host and add it again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台主機沒有出示它的身分，所以 Purrdr 沒有連線。如果你是刻意更動，請移除這台主機再重新加入。"
           }
         }
       }
@@ -22142,6 +22186,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的評論 · 第 %lld 行"
+          }
+        }
+      }
+    },
+    "Your current connection is unchanged." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你目前的連線設定沒有改變。"
           }
         }
       }
