@@ -63,6 +63,8 @@ enum AppAssembly {
 
         let hosts = HostsModel(environment.makeHosts(push))
         if environment.startsInDemoMode { hosts.enterDemoMode() }
+        // 「中繼模式」只對營運者開通的會員出現(#979)。
+        hosts.relayAvailability = { member.relayModeAvailable }
         hosts.haptics = SystemHaptics()
         hosts.diagnosticEvents = environment.diagnosticEvents
         let trafficMeter = TrafficMeter(store: environment.trafficStore, launchGate: launchGate)

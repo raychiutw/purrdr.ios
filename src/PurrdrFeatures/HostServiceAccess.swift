@@ -14,6 +14,8 @@ public struct HostServiceAccess {
     public let deviceName: String
     /// 依位址與權杖來源建立主機連線(權杖在撥號時才讀)。
     public let makeConnection: @MainActor (HostServiceAddress, @escaping @Sendable () throws -> String?) -> any HostConnection
+    /// 依中繼設定與權杖來源建立中繼模式的主機連線(#979);`nil`(沒有登入後台的組合、舊測試)時中繼主機一律以 `unsupported` 失敗,不連網路。
+    public let makeRelayConnection: (@MainActor (RelayAddress, @escaping @Sendable () throws -> String?) -> any HostConnection)?
     /// 取代 SSH 主機經橋接連主機服務的連線(測試替身用);`nil` 用真的 SSH 橋接。
     public let makeBridgeConnection: (@MainActor (HostConfiguration, any HostChannel) -> any HostConnection)?
     /// app 版本:握手(`hello.app_version`)帶給主機服務,SSH 橋接與 HTTPS 一樣;沒帶的連線只收到舊版認得的錯誤碼(#783)。
@@ -26,8 +28,10 @@ public struct HostServiceAccess {
             HTTPSHostConnection(address: $0, deviceToken: $1)
         },
         makeBridgeConnection: (@MainActor (HostConfiguration, any HostChannel) -> any HostConnection)? = nil,
+        makeRelayConnection: (@MainActor (RelayAddress, @escaping @Sendable () throws -> String?) -> any HostConnection)? = nil,
         appVersion: String? = nil
     ) {
+        self.makeRelayConnection = makeRelayConnection
         self.appVersion = appVersion
         self.tokens = tokens
         self.pairing = pairing
@@ -48,6 +52,56 @@ public struct HostServiceAccess {
         let tokens = tokens
         let id = host.id
         return makeConnection(address) { try tokens.deviceToken(for: id) }
+    }
+
+    /// 已存的中繼主機的連線:同一份主機服務協定與裝置權杖,傳輸換成中繼(#979)。
+    @MainActor
+    func connection(for host: HostConfiguration, relay: RelayAddress) -> any HostConnection {
+        guard let makeRelayConnection else { return FailingHostConnection(error: HostServiceError.unsupported("relay")) }
+        let tokens = tokens
+        let id = host.id
+        return makeRelayConnection(relay) { try tokens.deviceToken(for: id) }
+    }
+}
+
+/// 中繼模式在正式 app 的執行設定(#979):中繼服務網址(依 production／stage)、後台會員工作階段(領憑證)、這支裝置的推播裝置 id。
+/// 組合根有登入後台、也有中繼服務網址時才建立;沒建立時中繼主機以 `unsupported` 失敗,不連網路。
+public struct RelayRuntime: Sendable {
+    public var relayURL: URL
+    public var session: MemberSession
+    public var deviceID: @Sendable () throws -> PushDeviceID
+    public var connecting: any RelayWireConnecting
+
+    public init(
+        relayURL: URL, session: MemberSession, deviceID: @escaping @Sendable () throws -> PushDeviceID,
+        connecting: any RelayWireConnecting = URLSessionRelayWireConnecting()
+    ) {
+        self.relayURL = relayURL
+        self.session = session
+        self.deviceID = deviceID
+        self.connecting = connecting
+    }
+
+    /// 給 `HostServiceAccess(makeRelayConnection:)`:`HTTPSHostConnection` 加上中繼傳輸(同一份主機服務協定)。
+    public func connectionFactory(appVersion: String?) -> @MainActor (RelayAddress, @escaping @Sendable () throws -> String?) -> any HostConnection {
+        let runtime = self
+        return { address, token in
+            let tickets = DeferredRelayTickets(runtime: runtime, keyHash: address.keyHash)
+            return HTTPSHostConnection(
+                transport: RelayHostServiceTransport(
+                    relayURL: runtime.relayURL, hostPublicKey: address.hostPublicKeyData, tickets: tickets, connecting: runtime.connecting),
+                deviceToken: { try token() }, appVersion: appVersion)
+        }
+    }
+}
+
+/// 連線時才讀裝置 id、領憑證(裝置 id 在 Keychain,讀取可能失敗)。
+private struct DeferredRelayTickets: RelayTicketProviding {
+    let runtime: RelayRuntime
+    let keyHash: String
+
+    func ticket() async throws -> String {
+        try await MemberRelayTickets(session: runtime.session, keyHash: keyHash, deviceID: runtime.deviceID()).ticket()
     }
 }
 

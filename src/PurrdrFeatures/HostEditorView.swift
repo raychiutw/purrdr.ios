@@ -166,7 +166,7 @@ struct HostEditorView: View {
     private var connectionMethodSection: some View {
         Section {
             Picker("Connection", selection: $model.connectionMethod) {
-                ForEach(HostConfiguration.ConnectionMethod.editorOrder, id: \.self) { method in
+                ForEach(model.selectableMethods, id: \.self) { method in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: method.title)
                         Text(method.summary)
@@ -219,6 +219,11 @@ struct HostEditorView: View {
             Text("Tailscale knows it’s you, so no password or key is needed.")
         case .openSSH:
             EmptyView()
+        case .relay:
+            VStack(alignment: .leading, spacing: 8) {
+                Text(verbatim: RelayModeAvailability.corporateMonitoringWarning)
+                    .accessibilityIdentifier("hostEditor.relayMonitoringWarning")
+            }
         case .https:
             VStack(alignment: .leading, spacing: 8) {
                 if model.addressNeedsHTTPS {
@@ -576,15 +581,13 @@ extension HostEditorModel.Phase {
 }
 
 extension HostConfiguration.ConnectionMethod {
-    /// 加入主機頁卡片的順序。
-    static let editorOrder: [Self] = [.tailscaleSSH, .openSSH, .https]
-
     /// 畫面上的名稱，不翻譯(OpenSSH 對一般使用者太技術，稱「SSH」,#477;內部值 `openSSH` 不變)。
     var title: String {
         switch self {
         case .tailscaleSSH: "Tailscale SSH"
         case .openSSH: "SSH"
         case .https: "HTTPS"
+        case .relay: "Relay Mode"
         }
     }
 
@@ -594,6 +597,7 @@ extension HostConfiguration.ConnectionMethod {
         case .tailscaleSSH: "Tailscale confirms who you are. No password or key needed."
         case .openSSH: "Sign in to the host with a password or key."
         case .https: "Pair with the Purrdr host service. Login Shell and Files aren’t available."
+        case .relay: "Connect through Purrdr’s relay, with no Tailscale needed. Login Shell and Files aren’t available."
         }
     }
 }

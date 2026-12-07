@@ -34,6 +34,9 @@ public struct SharedHost: Sendable, Equatable {
                 hostKeyPin: settings.hostKeyPin)
         case .https(let address):
             self.init(name: host.name, hostService: address)
+        case .relay:
+            // 中繼主機不分享(`HostsModel.shareLink` 不會呼叫);保留不含任何設定的空殼。
+            self.init(name: host.name, endpoint: SSHEndpoint(host: "relay", port: 1, username: "relay"), connectionMethod: .relay)
         }
     }
 
@@ -87,6 +90,10 @@ public enum HostShareLink {
         else { throw HostShareLinkError.malformed }
         guard let header = try? JSONDecoder().decode(Header.self, from: data) else { throw HostShareLinkError.malformed }
         guard header.v == version else { throw HostShareLinkError.unsupportedVersion }
+        // 中繼主機不經連結分享(#979):連結不帶憑證或金鑰,收到這種連結也不當成可匯入的主機。
+        guard (try? JSONDecoder().decode(MethodOnly.self, from: data))?.method != HostConfiguration.ConnectionMethod.relay.rawValue else {
+            throw HostShareLinkError.malformed
+        }
         guard let wire = try? JSONDecoder().decode(Wire.self, from: data) else { throw HostShareLinkError.malformed }
         let name = wire.name.trimmingCharacters(in: .whitespaces)
         let host = wire.host.trimmingCharacters(in: .whitespaces)
@@ -112,6 +119,10 @@ public enum HostShareLink {
     }
 
     // MARK: - wire format(只在這裡)
+
+    private struct MethodOnly: Decodable {
+        var method: String?
+    }
 
     private struct Header: Decodable {
         var v: Int

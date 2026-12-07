@@ -15,6 +15,12 @@ public final class MemberModel {
     }
 
     public private(set) var phase: Phase = .unknown
+
+    /// 「中繼模式」連線方式要不要出現(#979):登入且營運者已開通。未登入、未開通、還沒確認都看不到。
+    public var relayModeAvailable: Bool {
+        if case .signedIn(let member) = phase { return RelayModeAvailability.isAvailable(for: member) }
+        return false
+    }
     /// 正在跟 Apple／Google／後台溝通;畫面據此停用按鈕、顯示進度。
     public private(set) var isWorking = false
     /// 已登入、但這一刻連不上 Purrdr 後台(#406):帳號頁顯示「暫時連不上,你仍是登入狀態」。連得上就消失。

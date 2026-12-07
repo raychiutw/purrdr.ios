@@ -1,0 +1,108 @@
+import Crypto
+import Foundation
+import PurrdrCore
+import PurrdrHTTPS
+import Synchronization
+import Testing
+
+/// 啟用中繼模式(#979):產生金鑰、向後台註冊雜湊、請主機安裝、記下主機公鑰。以替身驗證順序與失敗時不留半套設定。
+@Suite("中繼模式:啟用流程")
+struct RelayEnrollmentTests {
+    static let endpoints = RelayEndpoints(
+        hostTicket: URL(string: "https://backend.example.test/v1/relay/host-ticket")!, relay: URL(string: "wss://relay.example.test")!)
+    static let noiseKey = Data(repeating: 0x7A, count: 32)
+    static let fixedKey = Data((0..<32).map { UInt8($0) })
+
+    final class FakeHost: RelayHostInstalling, @unchecked Sendable {
+        let log = Mutex<[String]>([])
+        var installFails = false
+        var existingHash: String?
+        var noisePublicKey: Data? = RelayEnrollmentTests.noiseKey
+        var installedKey: String? { log.withLock { $0.first { $0.hasPrefix("install:") }.map { String($0.dropFirst(8)) } } }
+
+        func hostNoisePublicKey() async throws -> Data {
+            guard let noisePublicKey else { throw RelayEnrollmentError.hostLacksRelay }
+            return noisePublicKey
+        }
+
+        func installedKeyHash() async throws -> String? { existingHash }
+
+        func install(key: String, endpoints: RelayEndpoints) async throws {
+            log.withLock { $0.append("install:\(key)") }
+            if installFails { throw HostServiceError.connectionLost }
+        }
+    }
+
+    final class FakeBackend: RelayPairingRegistering {
+        let log = Mutex<[String]>([])
+        func register(keyHash: String, name: String?) async throws { log.withLock { $0.append("register:\(keyHash):\(name ?? "-")") } }
+        func revoke(keyHash: String) async throws { log.withLock { $0.append("revoke:\(keyHash)") } }
+    }
+
+    private func enrollment(_ host: FakeHost, _ backend: FakeBackend) -> RelayEnrollment {
+        RelayEnrollment(host: host, backend: backend, randomKey: { Self.fixedKey })
+    }
+
+    static var fixedHash: String { Data(SHA256.hash(data: fixedKey)).map { String(format: "%02x", $0) }.joined() }
+
+    @Test("啟用:後台只收到雜湊,主機收到金鑰,結果記下雜湊與主機公鑰")
+    func enrollsWithHashOnlyAtBackend() async throws {
+        let host = FakeHost()
+        let backend = FakeBackend()
+
+        let address = try await enrollment(host, backend).enroll(name: "Studio", endpoints: Self.endpoints)
+
+        #expect(address.keyHash == Self.fixedHash)
+        #expect(address.hostPublicKeyData == Self.noiseKey)
+        #expect(backend.log.withLock { $0 } == ["register:\(Self.fixedHash):Studio"])
+        let keyHex = Self.fixedKey.map { String(format: "%02x", $0) }.joined()
+        #expect(host.installedKey == keyHex)
+        // 金鑰本身不在後台的任何呼叫裡。
+        #expect(!backend.log.withLock { $0 }.joined().contains(keyHex))
+    }
+
+    @Test("主機沒裝上:撤銷剛註冊的雜湊,不留半套設定,錯誤照原樣丟出")
+    func installFailureRevokesBackendPairing() async throws {
+        let host = FakeHost()
+        host.installFails = true
+        let backend = FakeBackend()
+
+        await #expect(throws: HostServiceError.connectionLost) {
+            _ = try await enrollment(host, backend).enroll(name: nil, endpoints: Self.endpoints)
+        }
+        #expect(backend.log.withLock { $0 } == ["register:\(Self.fixedHash):-", "revoke:\(Self.fixedHash)"])
+    }
+
+    @Test("主機的主機服務沒支援中繼模式:不向後台註冊任何東西")
+    func hostWithoutRelayDoesNotTouchBackend() async throws {
+        let host = FakeHost()
+        host.noisePublicKey = nil
+        let backend = FakeBackend()
+
+        await #expect(throws: RelayEnrollmentError.hostLacksRelay) {
+            _ = try await enrollment(host, backend).enroll(name: nil, endpoints: Self.endpoints)
+        }
+        #expect(backend.log.withLock { $0 }.isEmpty)
+    }
+
+    @Test("重新啟用:換上新金鑰後撤銷舊的雜湊")
+    func reEnrollRevokesPreviousHash() async throws {
+        let host = FakeHost()
+        host.existingHash = String(repeating: "00", count: 32)
+        let backend = FakeBackend()
+
+        _ = try await enrollment(host, backend).enroll(name: nil, endpoints: Self.endpoints)
+
+        #expect(backend.log.withLock { $0 }.last == "revoke:\(String(repeating: "00", count: 32))")
+    }
+
+    @Test("刪除中繼主機:後台撤銷雜湊")
+    func removalRevokesBackendPairing() async throws {
+        let backend = FakeBackend()
+        let address = try #require(RelayAddress(keyHash: Self.fixedHash, hostPublicKey: String(repeating: "ab", count: 32)))
+
+        await enrollment(FakeHost(), backend).revoke(address)
+
+        #expect(backend.log.withLock { $0 } == ["revoke:\(Self.fixedHash)"])
+    }
+}

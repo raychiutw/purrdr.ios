@@ -263,6 +263,9 @@ public final class AddHostGuideModel {
             self.addressPolicy = addressPolicy
             presetName = shared.name
             switch shared.connectionMethod {
+            case .relay:
+                // 分享連結不帶中繼設定(沒有憑證或金鑰),匯入要回編輯器設定(#979)。
+                throw ShortcutError.needsEditor
             case .https:
                 guard let address = shared.hostService else { throw ShortcutError.needsEditor }
                 kind = .https

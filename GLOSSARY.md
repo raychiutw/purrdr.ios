@@ -28,6 +28,10 @@ _避免_:電腦(畫面與文件都不用,包含「這台電腦」「分享到電
 app 連上主機的方式，分成 **Tailscale SSH**(由 Tailscale 依 tailnet 身分放行，不需金鑰或密碼)、**OpenSSH**(主機自己的 sshd,用金鑰或密碼;畫面上只稱「SSH」,內部值 `openSSH` 與同步格式不變,#477)與 **HTTPS**(經 Tailscale Serve 連到主機服務，用裝置權杖)。**三種連線方式的功能一樣**:主機服務必裝(ADR-0018),SSH 只當傳輸(經橋接連主機服務),不再有「SSH 少一些功能」;登入 Shell 在主機服務有 `login_shell` 能力時三種都能開(purrdr.host#208),只有主機服務安裝與連線測試(以及主機服務太舊時登入 Shell 退回的 SSH PTY)是 SSH 專屬。
 _避免_:Transport、Auth mode(例外：網路傳輸層的型別沿用 `*Transport`,如 `URLSessionHostServiceTransport`、`PaneTerminalTransport`、`BackendTransport`,指收送位元組的那一層，不是連線方式)
 
+**中繼模式**(Relay Mode,#979、purrdr.server ADR-0018／0019、purrdr.host ADR-0027):
+第四種連線方式,經 purrdr 的中繼服務連到主機服務,不需要 Tailscale。只開放給營運者開通的會員(`GET /v1/members/me` 的 `relayMode`);沒開通或沒登入完全看不到。app 與主機之間端對端加密(外層 ML-KEM-768 加手寫的 Noise NKpsk0),中繼只看得到密文;握手後第一個加密訊息是裝置權杖,主機公鑰在啟用時釘住、之後不符一律擋下。主機設定只存配對金鑰的雜湊與釘住的主機公鑰(`RelayAddress`),金鑰只在主機上;中繼主機只存在這支裝置:不同步、不產生分享連結。不支援登入 Shell。選它時提醒「公司主機的監控可能標記這條長時間連到海外的加密連線,請先問 IT」。
+_避免_:Relay(單獨使用)
+
 **新增主機引導**(Add host guide):
 新增一台主機時一頁問一件事、帶使用者在主機上做好準備並填完連線設定的流程，最後測試連線。編輯已存的主機不經引導(用主機編輯頁)。畫面上 OpenSSH 只稱「SSH」(與 Tailscale SSH 並列時也是,#477;程式內部與註解仍可稱原生 SSH)。
 _避免_:精靈、Wizard、Onboarding(那是 app 第一次開啟的歡迎頁)
