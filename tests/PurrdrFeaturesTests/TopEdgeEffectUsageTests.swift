@@ -42,6 +42,7 @@ struct TopEdgeEffectUsageTests {
         "SlashMenuView.swift": "輸入列上方的 slash 浮動面板,不是頁面",
         "MarkdownView.swift": "訊息內的橫向捲動(程式碼、表格),不是頁面",
         "BlockedPromptView.swift": "訊息內的橫向捲動,不是頁面",
+        "TerminalStatusBarView.swift": "終端機底部狀態列展開卡片內的小捲動區(#931),不是頁面",
     ]
 
     static let applyMarkers = [".appPageTopEdge()", ".appScrollTopEdge()", ".appGroupedList()", ".appSheetList()", "hidesTopEdgeEffect()"]
