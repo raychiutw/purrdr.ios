@@ -133,7 +133,7 @@ struct RelayEnrollmentTests {
 
     @Test("中繼服務網址註冊後才取得:用註冊過的雜湊去要,主機收到那組網址")
     func endpointsResolvedAfterRegistration() async throws {
-        let host = FakeHost()
+        let host = FakeRelayInstallHost()
         let backend = FakeBackend()
         let asked = Mutex<[String]>([])
 
@@ -148,7 +148,7 @@ struct RelayEnrollmentTests {
 
     @Test("拿不到中繼服務網址:撤銷剛註冊的雜湊,不安裝到主機")
     func endpointFailureRevokesAndSkipsInstall() async throws {
-        let host = FakeHost()
+        let host = FakeRelayInstallHost()
         let backend = FakeBackend()
 
         await #expect(throws: RelayEndpointError.notProvisioned) {
