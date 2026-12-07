@@ -14,6 +14,9 @@ struct RelayActivationModelTests {
         var discarded: [RelayAddress] = []
         var enrollErrors: [any Error] = []
         var saveError: (any Error)?
+        var verifyError: (any Error)?
+        var verified: [RelayAddress] = []
+        var events: [String] = []
         var readOnly = false
     }
 
@@ -32,7 +35,13 @@ struct RelayActivationModelTests {
                 if !recorder.enrollErrors.isEmpty { throw recorder.enrollErrors.removeFirst() }
                 return Self.address
             },
+            verify: { address in
+                recorder.verified.append(address)
+                recorder.events.append("verify")
+                if let error = recorder.verifyError { throw error }
+            },
             save: { updated in
+                recorder.events.append("save")
                 if let error = recorder.saveError { throw error }
                 recorder.saved.append(updated)
             },
@@ -62,6 +71,38 @@ struct RelayActivationModelTests {
         #expect(model.activatedHost == saved)
         // 完成後不能再按(已經是中繼主機)。
         #expect(model.canActivate == false)
+    }
+
+    @Test("連線測試通過才存:先經中繼位址連線,再存")
+    func verifiesBeforeSaving() async throws {
+        let (model, recorder) = Self.model(host: try Self.httpsHost())
+
+        await model.activate(name: "Mac")
+
+        #expect(model.phase == .done)
+        #expect(recorder.verified == [Self.address])
+        #expect(recorder.events == ["verify", "save"])
+    }
+
+    @Test("中繼連不上:不存、撤掉剛登記的配對、原本連線設定不變,可重試")
+    func unreachableRelayKeepsOriginalConnection() async throws {
+        let recorder = Recorder()
+        recorder.verifyError = HostServiceError.unreachable
+        let host = try Self.httpsHost()
+        let (model, _) = Self.model(host: host, recorder: recorder)
+
+        await model.activate(name: "Mac")
+
+        #expect(model.phase == .problem(.relayUnreachable))
+        #expect(recorder.saved.isEmpty)
+        #expect(recorder.discarded == [Self.address])
+        #expect(model.activatedHost == nil)
+        #expect(model.canActivate)
+        // 重試:這次連得上就存下。
+        recorder.verifyError = nil
+        await model.activate(name: "Mac")
+        #expect(model.phase == .done)
+        #expect(recorder.saved.count == 1)
     }
 
     @Test("名稱欄空白:沿用原本的名稱")
