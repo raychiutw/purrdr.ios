@@ -29,7 +29,7 @@
     <div class="card">
       <p><strong>重點</strong></p>
       <ul>
-        <li>聊天、終端機與你傳給 Agent 的圖片，都是 App <strong>直接</strong>連到你自己的電腦(經你的 Tailscale 網路或 SSH),<strong>不經過我們的伺服器</strong>。</li>
+        <li>聊天、終端機與你傳給 Agent 的圖片，都是 App <strong>直接</strong>連到你自己的電腦(經你的 Tailscale 網路或 SSH),<strong>不經過我們的伺服器</strong>。唯一的例外是你自己選用「中繼模式」(只有我們開通的會員才看得到):內容經我們的中繼服務轉送,但是端對端加密,中繼只轉送密文、看不到內容;詳見第 2 節。</li>
         <li>你的電腦需要安裝 Purrdr 主機服務。它只讀 Agent 原本就存在你電腦上的對話紀錄，<strong>不另外保存事件日誌或對話副本</strong>;手機只快取你看過的內容。</li>
         <li>不需要帳號就能用聊天與終端機。只有要收推播通知、或訂閱 Purrdr Plus(主機同步)時才需要登入會員。</li>
         <li>沒有廣告、沒有分析或追蹤 SDK、不跨 App 或網站追蹤你，也不販售任何資料。</li>
@@ -63,7 +63,16 @@
       <li>你用相機拍攝或從相簿選取、要傳給 Agent 的圖片：上傳到主機的 <code>~/.purrdr/uploads/</code>。相簿使用系統的選取器，App 不需要也不會取得整個相簿的權限;相機只在你按下拍照或掃描主機配對 QR code 時使用,掃描的內容只在裝置上處理。</li>
       <li>你同意後才寫到主機上的檔案(例如推播外掛、主題參考檔、Claude 用量設定),都可以在 App 裡還原。</li>
     </ul>
-    <p>兩種連線方式的內容都<strong>不經過我們的伺服器</strong>。登入 Shell 與主機服務的安裝仍直接走 SSH。</p>
+    <p>這兩種連線方式的內容都<strong>不經過我們的伺服器</strong>。登入 Shell 與主機服務的安裝仍直接走 SSH。</p>
+
+    <h3>中繼模式(選用,只有我們開通的會員才看得到)</h3>
+    <p>中繼模式是第三種連線方式:不需要 Tailscale,App 與主機服務經 Purrdr 的中繼服務互連。只有我們為你的會員帳號開通後,App 才會出現這個選項。</p>
+    <ul>
+      <li><strong>內容端對端加密,中繼與後台看不到</strong>:對話、你送出的內容與終端機的輸入輸出在 App 與你的電腦之間先加密再送出;解密用的金鑰只在你的裝置與你的電腦上。中繼服務只轉送密文,不暫存訊息(對方不在線時直接丟棄)。</li>
+      <li><strong>中繼看得到的連線資料</strong>:連線時後台發給中繼一張 2 分鐘有效的憑證,內容只有隨機的匿名 ID、代表你那台主機的隨機房間 ID、角色、裝置代號與到期時間,不含你的 email 或登入身分。中繼會依匿名 ID 計算每天的訊息數(用來執行每日上限,UTC 0:00 歸零),也知道某個房間目前有哪幾條連線。中繼的日誌與監控只留聚合數字(目前連線數、關閉碼分佈、每日總訊息數)。</li>
+      <li><strong>後台另外保存</strong>:中繼配對金鑰的雜湊(金鑰本身只在你的電腦上)、你替那台主機取的顯示名稱,以及你的會員是否已開通與每日用量。你領憑證時 App 會帶這支裝置的推播裝置代號,後台用它與房間 ID 算出裝置代號。</li>
+      <li>App 會在設定裡顯示你今天已用多少訊息與每台主機的連線裝置數。</li>
+    </ul>
 
     <h3>對話內容不另存</h3>
     <p>主機服務直接讀 Agent 在你電腦上的對話紀錄，解析後送給手機，<strong>不另外保存事件日誌、對話副本或搜尋索引</strong>。你電腦上多出來的只有主機服務的設定與已配對裝置清單。手機只快取你看過的內容(見第 1 節)。Agent 自己刪除或改名對話紀錄時，這段對話就讀不到。</p>
@@ -138,7 +147,7 @@
     <ul>
       <li>沒有廣告，沒有第三方分析、當機回報或追蹤 SDK;不使用廣告識別碼(IDFA),不跨 App 或網站追蹤你。</li>
       <li>不販售、不出租、不分享你的資料給資料仲介。</li>
-      <li>不保存事件日誌或對話副本:沒有在你的電腦、我們的伺服器或任何第三方另存一份對話內容。</li>
+      <li>不保存事件日誌或對話副本:沒有在你的電腦、我們的伺服器或任何第三方另存一份對話內容。選用中繼模式時,內容端對端加密,我們的中繼只轉送密文、看不到也不保存。</li>
       <li>診斷記錄不會自動上傳,也沒有第三方當機回報或分析服務;只有你按「分享診斷記錄」並自己選擇寄給誰時,才會離開這支裝置。</li>
       <li>「拷貝診斷資訊」只在你按下時複製到剪貼簿，內容是 App 版本、iOS 版本、裝置種類、主機數量與 herdr 版本，不含主機名稱、位址、使用者名稱或對話;要不要寄給我們由你決定。</li>
     </ul>
@@ -183,7 +192,7 @@
     <div class="card">
       <p><strong>In short</strong></p>
       <ul>
-        <li>Chat, the terminal, and images you send to an agent go <strong>directly</strong> from the app to your own computer (over your Tailscale network or SSH) — <strong>never through our servers</strong>.</li>
+        <li>Chat, the terminal, and images you send to an agent go <strong>directly</strong> from the app to your own computer (over your Tailscale network or SSH) — <strong>never through our servers</strong>. The one exception is the optional Relay Mode (visible only to members we have enabled): content goes through our relay service, but it is end-to-end encrypted, so the relay only carries ciphertext and cannot read it. See section 2.</li>
         <li>Your computer needs the Purrdr host service. It only reads the conversation logs your agent already keeps on your computer and <strong>keeps no event log or copy of your conversations</strong>; the phone only caches what you have viewed.</li>
         <li>Chat and the terminal never need an account. You only sign in to get push notifications or to subscribe to Purrdr Plus (host sync).</li>
         <li>No ads, no analytics or tracking SDKs, no tracking across apps or websites, and we never sell data.</li>
@@ -217,7 +226,16 @@
       <li>Photos you take or pick to send to an agent, uploaded to <code>~/.purrdr/uploads/</code> on the host. Picking uses the system photo picker, so the app never needs access to your whole library; the camera is used only when you take a photo or scan a host pairing QR code, and scanned content is processed only on the device.</li>
       <li>Files the app writes to your host only after you agree (such as the notification plugin, a theme reference file, or Claude usage settings), each of which you can undo in the app.</li>
     </ul>
-    <p>With either connection method the content <strong>never passes through our servers</strong>. The login shell and installing the host service still go straight over SSH.</p>
+    <p>With these two connection methods the content <strong>never passes through our servers</strong>. The login shell and installing the host service still go straight over SSH.</p>
+
+    <h3>Relay Mode (optional, visible only to members we have enabled)</h3>
+    <p>Relay Mode is a third connection method that does not need Tailscale: the app and the host service connect to each other through Purrdr’s relay service. The option appears in the app only after we enable it for your member account.</p>
+    <ul>
+      <li><strong>Content is end-to-end encrypted; the relay and our backend cannot read it</strong>: conversations, what you send, and terminal input and output are encrypted between the app and your computer before they are sent. The key to decrypt them exists only on your device and your computer. The relay only carries ciphertext and stores no messages (if the other side is offline, they are dropped).</li>
+      <li><strong>Connection data the relay can see</strong>: when you connect, our backend gives the relay a ticket valid for 2 minutes. It holds only a random anonymous ID, a random room ID standing for that host, a role, a device code, and an expiry time — not your email or sign-in identity. The relay counts messages per anonymous ID each day (to enforce a daily limit, reset at 0:00 UTC) and knows which connections a room currently has. The relay’s logs and monitoring keep only aggregate numbers (current connection count, distribution of close codes, total daily messages).</li>
+      <li><strong>What our backend also keeps</strong>: a hash of the relay pairing key (the key itself exists only on your computer), the display name you gave that host, and whether your member account is enabled and its daily usage. When you request a ticket, the app sends this device’s push device code, and the backend combines it with the room ID to derive the device code.</li>
+      <li>The app shows how many messages you have used today and how many devices are connected to each host.</li>
+    </ul>
 
     <h3>Conversations are not stored separately</h3>
     <p>The host service reads your agent’s conversation logs on your computer and sends the parsed result to your phone. It <strong>keeps no event log, conversation copy, or search index</strong>. The only things it adds to your computer are its own settings and the list of paired devices. The phone caches only what you have viewed (see section 1). If the agent deletes or renames a conversation log, that conversation can no longer be read.</p>
@@ -292,7 +310,7 @@
     <ul>
       <li>No ads and no third-party analytics, crash reporting, or tracking SDKs. We don’t use the advertising identifier (IDFA) or track you across apps or websites.</li>
       <li>We don’t sell, rent, or share your data with data brokers.</li>
-      <li>We keep no event log or conversation copy: no extra copy of your conversations exists on your computer, on our servers, or with any third party.</li>
+      <li>We keep no event log or conversation copy: no extra copy of your conversations exists on your computer, on our servers, or with any third party. With the optional Relay Mode, content is end-to-end encrypted and our relay only carries ciphertext — it can neither read nor keep it.</li>
       <li>The diagnostic log is never uploaded automatically, and there is no third-party crash-reporting or analytics service; it leaves the device only if you tap “Share Diagnostic Log” and choose where to send it.</li>
       <li>“Copy Diagnostics” copies to your clipboard only when you tap it: the app version, iOS version, device type, number of hosts, and herdr version — never host names, addresses, user names, or conversations. Whether to send it to us is up to you.</li>
     </ul>
