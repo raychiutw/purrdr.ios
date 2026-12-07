@@ -61,6 +61,10 @@ public protocol TerminalSessionModel: AnyObject, Observable {
     func resume()
     /// 等放開控制送出(進背景時 App 要等它完成才能被系統凍結)。
     func released() async
+    /// 可以手動關閉這個終端機(主機服務持有的登入 Shell:離開只是放開,要關掉得自己關)。
+    var canCloseSession: Bool { get }
+    /// 手動關閉:主機終止這個終端機。
+    func closeSession()
     /// 鍵盤升降是否跟著改格數:登入 Shell 是;Pane 終端機不是(鍵盤只捲到游標，Pane 的尺寸不為鍵盤改變,#357)。
     var resizesWithKeyboard: Bool { get }
     /// 按鍵與貼上的次數(只增不減);畫面看到它變了就停掉放手後的慣性捲動。
@@ -86,6 +90,8 @@ extension TerminalSessionModel {
     /// 本機 scrollback 的行數;`nil` 是模擬器預設。
     public var scrollbackLines: Int? { nil }
     public func released() async {}
+    public var canCloseSession: Bool { false }
+    public func closeSession() {}
     public var resizesWithKeyboard: Bool { true }
     /// 登入 Shell 在本機捲動、沒有遠端慣性,不需要計數。
     public var inputSerial: Int { 0 }

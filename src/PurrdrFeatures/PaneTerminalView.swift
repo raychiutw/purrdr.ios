@@ -54,6 +54,8 @@ public struct TerminalSessionView: View {
     @State private var foldSplit: TerminalKeyBarFoldSplit?
     @State private var keyBarHeight: Double = 0
     @State private var clipboardRequests = ClipboardWriteRequests()
+    /// 手動關閉登入 Shell 的確認(主機服務持有的 shell 才有關閉鈕)。
+    @State private var confirmsClose = false
     /// 主機主題的終端機配色(#23);`nil` 時用預設深色。
     @Environment(\.hostTheme) private var hostTheme
     @Environment(\.paneWindowTitle) private var paneWindowTitle
@@ -84,6 +86,12 @@ public struct TerminalSessionView: View {
                 }
             }
             .modifier(TerminalLifecycle(model: model, isOnScreen: $isOnScreen))
+            .confirmationDialog("Close this terminal?", isPresented: $confirmsClose, titleVisibility: .visible) {
+                Button("Close Terminal", role: .destructive) { model.closeSession() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Anything still running in it will stop.")
+            }
     }
 
     /// 按鍵列常駐(#991):鍵盤升起或收起都顯示,最右邊的鍵盤鈕升起或收起鍵盤。
@@ -166,6 +174,11 @@ public struct TerminalSessionView: View {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if let hostPicker { HostMenuButton(model: hostPicker, identifier: "loginShell.host") }
                 FontSizeMenu(model: model)
+                if model.canCloseSession {
+                    Button { confirmsClose = true } label: { Image(systemName: "xmark.circle") }
+                        .accessibilityLabel("Close Terminal")
+                        .accessibilityIdentifier("terminal.close")
+                }
                 if let openChat { PaneSwitchButton(.chat, action: openChat) }
             }
         }
