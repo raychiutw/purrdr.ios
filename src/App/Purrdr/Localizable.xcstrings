@@ -4798,7 +4798,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "無法透過中繼模式建立安全連線。請確認這是你加入的那台電腦，再試一次。"
+            "value" : "無法透過中繼模式建立安全連線。請確認這是你加入的那台主機，再試一次。"
           }
         }
       }
@@ -7587,7 +7587,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "如果一直失敗，請到「主機」確認這是你加入的那台電腦。"
+            "value" : "如果一直失敗，請到「主機」確認這是你加入的那台主機。"
           }
         }
       }
@@ -7741,7 +7741,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "到「主機」開啟這台電腦，再開啟一次中繼模式。"
+            "value" : "到「主機」開啟這台主機，再開啟一次中繼模式。"
           }
         }
       }
@@ -8775,7 +8775,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請確認電腦沒有睡眠、而且連著網路。"
+            "value" : "請確認主機沒有睡眠、而且連著網路。"
           }
         }
       }
@@ -10832,7 +10832,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請到「主機」開啟這台電腦的設定，改用其他連線方式。"
+            "value" : "請到「主機」開啟這台主機的設定，改用其他連線方式。"
           }
         }
       }
@@ -11030,7 +11030,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "或到「主機」開啟這台電腦的設定，改用其他連線方式。"
+            "value" : "或到「主機」開啟這台主機的設定，改用其他連線方式。"
           }
         }
       }
@@ -12153,7 +12153,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這個版本的 Purrdr 太舊，無法用中繼模式連線這台電腦"
+            "value" : "這個版本的 Purrdr 太舊，無法用中繼模式連線這台主機"
           }
         }
       }
@@ -12870,7 +12870,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "中繼模式今日暫停，UTC 0:00 恢復。要現在連線，請到「主機」開啟這台電腦的設定，改用其他連線方式。"
+            "value" : "中繼模式今日暫停，UTC 0:00 恢復。要現在連線，請到「主機」開啟這台主機的設定，改用其他連線方式。"
           }
         }
       }
@@ -12881,7 +12881,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的帳號已不再開通中繼模式。請到「主機」開啟這台電腦的設定，改用其他連線方式。"
+            "value" : "你的帳號已不再開通中繼模式。請到「主機」開啟這台主機的設定，改用其他連線方式。"
           }
         }
       }
@@ -12914,7 +12914,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台電腦的中繼模式需要重新設定。到「主機」開啟這台電腦，再開啟一次。"
+            "value" : "這台主機的中繼模式需要重新設定。到「主機」開啟這台主機，再開啟一次。"
           }
         }
       }
@@ -16293,7 +16293,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "電腦忙碌中"
+            "value" : "主機忙碌中"
           }
         }
       }
@@ -16304,7 +16304,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "電腦現在忙碌中。稍等一下再試一次。"
+            "value" : "主機現在忙碌中。稍等一下再試一次。"
           }
         }
       }
@@ -16326,7 +16326,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "電腦不在線上"
+            "value" : "主機不在線上"
           }
         }
       }
@@ -16337,7 +16337,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台電腦目前不在中繼模式上。請確認它沒有睡眠、而且連著網路。"
+            "value" : "這台主機目前不在中繼模式上。請確認它沒有睡眠、而且連著網路。"
           }
         }
       }
@@ -16348,7 +16348,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "中繼上的電腦"
+            "value" : "中繼上的主機"
           }
         }
       }
@@ -17393,7 +17393,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台電腦已有 3 支裝置在連線"
+            "value" : "這台主機已有 3 支裝置在連線"
           }
         }
       }
@@ -17404,7 +17404,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台電腦已有 3 支裝置透過中繼模式在連線。請先中斷其中一支再試，或到「主機」開啟這台電腦的設定，改用其他連線方式。"
+            "value" : "這台主機已有 3 支裝置透過中繼模式在連線。請先中斷其中一支再試，或到「主機」開啟這台主機的設定，改用其他連線方式。"
           }
         }
       }
@@ -18681,7 +18681,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這個版本的 Purrdr 太舊，無法用中繼模式連線這台電腦。請更新 Purrdr。"
+            "value" : "這個版本的 Purrdr 太舊，無法用中繼模式連線這台主機。請更新 Purrdr。"
           }
         }
       }
@@ -18835,7 +18835,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要現在連線，請到「主機」開啟這台電腦的設定，改用其他連線方式。"
+            "value" : "要現在連線，請到「主機」開啟這台主機的設定，改用其他連線方式。"
           }
         }
       }
