@@ -2944,6 +2944,17 @@
         }
       }
     },
+    "Can’t connect to the relay service" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連不上中繼服務"
+          }
+        }
+      }
+    },
     "Can’t reach Purrdr for now. You’re still signed in." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3259,6 +3270,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請檢查連線後再試一次。"
+          }
+        }
+      }
+    },
+    "Check this iPhone’s internet connection." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請檢查這支 iPhone 的網路連線。"
           }
         }
       }
@@ -4770,6 +4792,17 @@
         }
       }
     },
+    "Couldn’t make a secure connection through Relay Mode. Make sure this is the computer you added, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法透過中繼模式建立安全連線。請確認這是你加入的那台主機，再試一次。"
+          }
+        }
+      }
+    },
     "Couldn’t make the helper start automatically." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5911,6 +5944,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要放棄這台主機的變更嗎?"
+          }
+        }
+      }
+    },
+    "Disconnect Purrdr on another device, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先在另一支裝置上中斷 Purrdr，再試一次。"
           }
         }
       }
@@ -7537,6 +7581,17 @@
         }
       }
     },
+    "If it keeps failing, check this computer is the one you added in Hosts." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果一直失敗，請到「主機」確認這是你加入的那台主機。"
+          }
+        }
+      }
+    },
     "If purrdr pair isn’t found, open a new terminal window, or run it with the full path printed at the end of the install." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7687,6 +7742,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在主機清單打開這台主機,點「安裝或更新主機服務」。"
+          }
+        }
+      }
+    },
+    "In Hosts, open this computer and turn Relay Mode on again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "到「主機」開啟這台主機，再開啟一次中繼模式。"
           }
         }
       }
@@ -7896,6 +7962,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "中斷 agent 目前這一輪。按住可強制結束。"
+          }
+        }
+      }
+    },
+    "It comes back at 0:00 UTC." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UTC 0:00 恢復。"
           }
         }
       }
@@ -8699,6 +8776,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mac mini"
+          }
+        }
+      }
+    },
+    "Make sure the computer is awake and connected to the internet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請確認主機沒有睡眠、而且連著網路。"
           }
         }
       }
@@ -10749,6 +10837,17 @@
         }
       }
     },
+    "Open this computer’s settings in Hosts and choose another way to connect." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請到「主機」開啟這台主機的設定，改用其他連線方式。"
+          }
+        }
+      }
+    },
     "Open your coding agents on the computer, then try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10932,6 +11031,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 的選項"
+          }
+        }
+      }
+    },
+    "Or open this computer’s settings in Hosts and choose another way to connect." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "或到「主機」開啟這台主機的設定，改用其他連線方式。"
           }
         }
       }
@@ -12048,6 +12158,17 @@
         }
       }
     },
+    "Purrdr is too old for Relay Mode with this computer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個版本的 Purrdr 太舊，無法用中繼模式連線這台主機"
+          }
+        }
+      }
+    },
     "Purrdr isn’t allowed to change Codex’s settings file on this host. Check the file’s permissions there, then try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12308,6 +12429,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 和主機的連結"
+          }
+        }
+      }
+    },
+    "Purrdr’s relay service" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 的中繼服務"
           }
         }
       }
@@ -12728,6 +12860,72 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "中繼模式"
+          }
+        }
+      }
+    },
+    "Relay Mode is paused for today" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼模式今日暫停"
+          }
+        }
+      }
+    },
+    "Relay Mode is paused for today. It comes back at 0:00 UTC. To connect now, open this computer’s settings in Hosts and choose another way to connect." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼模式今日暫停，UTC 0:00 恢復。要現在連線，請到「主機」開啟這台主機的設定，改用其他連線方式。"
+          }
+        }
+      }
+    },
+    "Relay Mode isn’t available for your account anymore. Open this computer’s settings in Hosts and choose another way to connect." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的帳號已不再開通中繼模式。請到「主機」開啟這台主機的設定，改用其他連線方式。"
+          }
+        }
+      }
+    },
+    "Relay Mode isn’t turned on for your account" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的帳號沒有開通中繼模式"
+          }
+        }
+      }
+    },
+    "Relay Mode needs to be set up again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼模式需要重新設定"
+          }
+        }
+      }
+    },
+    "Relay Mode needs to be set up again for this computer. In Hosts, open this computer and turn it on again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機的中繼模式需要重新設定。到「主機」開啟這台主機，再開啟一次。"
           }
         }
       }
@@ -16100,6 +16298,28 @@
         }
       }
     },
+    "The computer is busy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機忙碌中"
+          }
+        }
+      }
+    },
+    "The computer is busy right now. Try again in a moment." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機現在忙碌中。稍等一下再試一次。"
+          }
+        }
+      }
+    },
     "The computer isn’t accepting connections" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16107,6 +16327,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "主機沒有接受連線"
+          }
+        }
+      }
+    },
+    "The computer isn’t online" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機不在線上"
+          }
+        }
+      }
+    },
+    "The computer isn’t online through Relay Mode. Make sure it’s awake and connected to the internet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機目前不在中繼模式上。請確認它沒有睡眠、而且連著網路。"
+          }
+        }
+      }
+    },
+    "The computer on the relay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼上的主機"
           }
         }
       }
@@ -16151,6 +16404,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "連線中斷，請再試一次。"
+          }
+        }
+      }
+    },
+    "The connection through Relay Mode closed. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼模式的連線已關閉。請再試一次。"
           }
         }
       }
@@ -17130,6 +17394,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這會清除這支裝置上記錄的所有數據用量。"
+          }
+        }
+      }
+    },
+    "This computer already has 3 devices connected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機已有 3 支裝置在連線"
+          }
+        }
+      }
+    },
+    "This computer already has 3 devices connected through Relay Mode. Disconnect one and try again, or open this computer’s settings in Hosts and choose another way to connect." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機已有 3 支裝置透過中繼模式在連線。請先中斷其中一支再試，或到「主機」開啟這台主機的設定，改用其他連線方式。"
           }
         }
       }
@@ -18400,6 +18686,17 @@
         }
       }
     },
+    "This version of Purrdr is too old to use Relay Mode with this computer. Update Purrdr." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個版本的 Purrdr 太舊，無法用中繼模式連線這台主機。請更新 Purrdr。"
+          }
+        }
+      }
+    },
     "This video format can’t be played here." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18539,6 +18836,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要比對的話，請在那台主機執行："
+          }
+        }
+      }
+    },
+    "To connect now, open this computer’s settings in Hosts and choose another way to connect." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要現在連線，請到「主機」開啟這台主機的設定，改用其他連線方式。"
           }
         }
       }
@@ -18792,6 +19100,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重試 %@"
+          }
+        }
+      }
+    },
+    "Try again in a moment." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "稍等一下再試一次。"
           }
         }
       }
@@ -19463,6 +19782,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請先在主機上更新 Purrdr，再試一次。"
+          }
+        }
+      }
+    },
+    "Update Purrdr, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請更新 Purrdr，再試一次。"
           }
         }
       }

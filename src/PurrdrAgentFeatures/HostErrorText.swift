@@ -39,8 +39,10 @@ package enum HostErrorText {
             keyImportMessage(error)
         case let error as HostServiceBridgeError:
             bridgeMessage(error)
+        case let error as RelayConnectionError:
+            relayMessage(error)
         case let error as HostServiceError:
-            connection == .https ? hostServiceFlowMessage(error) : hostServiceMessage(error)
+            hostServiceText(error, connection: connection)
         default:
             commonMessage(for: error)
         }
@@ -87,6 +89,44 @@ package enum HostErrorText {
             String(localized: "The host didn’t accept this key. Make sure it was added to the host, and check the account name.")
         case (nil, _), (.https?, _), (.relay?, _):
             String(localized: "The host didn’t let this account sign in. Edit the host to check the account name and sign-in method.")
+        }
+    }
+
+    /// 中繼模式的限制與失敗(#980):一步一句、不寫技術名詞。
+    package static func relayMessage(_ error: RelayConnectionError) -> String {
+        if error.isQuotaExhausted {
+            return String(localized: "Relay Mode is paused for today. It comes back at 0:00 UTC. To connect now, open this computer’s settings in Hosts and choose another way to connect.")
+        }
+        switch error {
+        case .deviceLimit:
+            return String(localized: "This computer already has 3 devices connected through Relay Mode. Disconnect one and try again, or open this computer’s settings in Hosts and choose another way to connect.")
+        case .notEnabled:
+            return String(localized: "Relay Mode isn’t available for your account anymore. Open this computer’s settings in Hosts and choose another way to connect.")
+        case .pairingInvalid:
+            return String(localized: "Relay Mode needs to be set up again for this computer. In Hosts, open this computer and turn it on again.")
+        case .overloaded:
+            return String(localized: "The computer is busy right now. Try again in a moment.")
+        case .unsupportedSuite:
+            return String(localized: "This version of Purrdr is too old to use Relay Mode with this computer. Update Purrdr.")
+        case .handshakeFailed:
+            return String(localized: "Couldn’t make a secure connection through Relay Mode. Make sure this is the computer you added, then try again.")
+        case .quotaExhausted, .closed:
+            return String(localized: "The connection through Relay Mode closed. Try again.")
+        }
+    }
+
+    private static func hostServiceText(_ error: HostServiceError, connection: HostConfiguration.ConnectionMethod?) -> String {
+        if connection == .relay, let relay = relayHostServiceMessage(error) { return relay }
+        return connection == .https ? hostServiceFlowMessage(error) : hostServiceMessage(error)
+    }
+
+    /// 中繼模式下,主機服務錯誤裡「不是 Tailscale 的事」的說法;沒有特別的回 `nil`。
+    private static func relayHostServiceMessage(_ error: HostServiceError) -> String? {
+        switch error {
+        case .unreachable, .hostNotFound, .notOnTailnet:
+            String(localized: "The computer isn’t online through Relay Mode. Make sure it’s awake and connected to the internet.")
+        default:
+            nil
         }
     }
 

@@ -90,11 +90,14 @@ public struct MemberRelayTickets: RelayTicketProviding {
     private let session: MemberSession
     private let keyHash: String
     private let deviceID: PushDeviceID
+    private let onNotEnabled: (@Sendable () -> Void)?
 
-    public init(session: MemberSession, keyHash: String, deviceID: PushDeviceID) {
+    /// - Parameter onNotEnabled: 後台說這位會員沒有開通中繼模式時呼叫(上層據此隱藏中繼模式選項,#980)。
+    public init(session: MemberSession, keyHash: String, deviceID: PushDeviceID, onNotEnabled: (@Sendable () -> Void)? = nil) {
         self.session = session
         self.keyHash = keyHash
         self.deviceID = deviceID
+        self.onNotEnabled = onNotEnabled
     }
 
     public func ticket() async throws -> String {
@@ -104,7 +107,9 @@ public struct MemberRelayTickets: RelayTicketProviding {
             switch code {
             case "relay_quota_exhausted": throw RelayConnectionError.quotaExhausted
             case "relay_device_limit": throw RelayConnectionError.deviceLimit
-            case "relay_not_enabled": throw RelayConnectionError.notEnabled
+            case "relay_not_enabled":
+                onNotEnabled?()
+                throw RelayConnectionError.notEnabled
             case "relay_pairing_invalid": throw RelayConnectionError.pairingInvalid
             default: throw HostServiceError.unreachable
             }

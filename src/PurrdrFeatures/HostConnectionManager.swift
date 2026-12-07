@@ -76,9 +76,16 @@ final class HostConnectionManager {
                 throw error
             }
             await channel.disconnect()
-        case .relay:
-            // 中繼要領憑證與握手,不為探測另開;中繼網址由後台下發(#1047)接上前也不能用。
-            throw HostServiceError.unsupported("relay")
+        case .relay(let address):
+            // 經中繼的探測要領憑證、握手(額度用完與裝置已滿在這裡浮現,#980);沒接中繼執行環境時連線是 `unsupported`。
+            let connection = environment.hostService.connection(for: candidate, relay: address)
+            do {
+                _ = try await connection.hostServiceVersion()
+            } catch {
+                await connection.disconnect()
+                throw error
+            }
+            await connection.disconnect()
         }
     }
 
