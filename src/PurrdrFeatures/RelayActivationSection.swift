@@ -1,3 +1,4 @@
+import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 
@@ -48,7 +49,7 @@ struct RelayActivationSection: View {
                 .accessibilityIdentifier("hostEditor.relay.done")
         case .problem(let problem):
             VStack(alignment: .leading, spacing: 6) {
-                Text(verbatim: problem.headline)
+                ErrorLabel(problem.headline, area: "RelayActivation", error: ErrorDescriptor(category: "relay_activation", code: problem.recordCode))
                     .font(.headline)
                 ForEach(Array(problem.steps.enumerated()), id: \.offset) { _, step in
                     Text(verbatim: step)

@@ -19,6 +19,12 @@ struct RelayActivationModelTests {
 
     struct SaveFailure: Error {}
 
+    @Test("失敗顯示走 ErrorLabel:操作記錄用的錯誤碼只有案例名")
+    func problemRecordCodeIsTheCaseName() {
+        #expect(RelayActivationProblem.somethingWentWrong.recordCode == "somethingWentWrong")
+        #expect(RelayActivationProblem.hostNeedsUpdate.recordCode == "hostNeedsUpdate")
+    }
+
     static let address = RelayAddress(keyHash: String(repeating: "ab", count: 32), hostPublicKey: String(repeating: "cd", count: 32))!
 
     static func model(
