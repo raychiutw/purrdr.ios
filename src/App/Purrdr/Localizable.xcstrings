@@ -10353,6 +10353,17 @@
         }
       }
     },
+    "On the computer, turn on the setting that lets other devices connect." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在主機上，打開讓其他裝置連進來的設定。"
+          }
+        }
+      }
+    },
     "On the host, install the Purrdr host service and run the command below. Then scan the QR code it shows. Login Shell and Files aren’t available this way." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15953,6 +15964,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "主機不讓你登入"
+          }
+        }
+      }
+    },
+    "The computer isn’t accepting connections" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機沒有接受連線"
           }
         }
       }

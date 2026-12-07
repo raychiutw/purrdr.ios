@@ -103,8 +103,8 @@ package final class HostConnectionFlow {
     /// 失敗說明裡不放的原始內容(函式庫的錯誤字串、herdr 的回覆):畫面收進預設收合的「詳細資訊」(#359)。
     package private(set) var failureDetails: String?
 
-    private func fail(_ error: any Error, connection: HostConfiguration.ConnectionMethod, authentication: HostConfiguration.OpenSSHAuthentication? = nil) {
-        let diagnosis = ConnectionDiagnosis(method: connection, error: error)
+    private func fail(_ error: any Error, connection: HostConfiguration.ConnectionMethod, authentication: HostConfiguration.OpenSSHAuthentication? = nil, host: String? = nil) {
+        let diagnosis = ConnectionDiagnosis(method: connection, host: host, error: error)
         fail(
             DisplayedError(error: error, connection: connection, authentication: authentication),
             details: diagnosis.rawReason, diagnosis: diagnosis)
@@ -223,7 +223,7 @@ package final class HostConnectionFlow {
         case .failure(HostProbeError.herdrOutdated(let version)):
             phase = .needsUpdate(version)
         case .failure(let error):
-            fail(error, connection: ssh.method, authentication: ssh.authentication)
+            fail(error, connection: ssh.method, authentication: ssh.authentication, host: ssh.settings.endpoint.host)
         }
     }
 
@@ -417,7 +417,7 @@ package final class HostConnectionFlow {
             await channel.disconnect()
         } catch {
             await channel.disconnect()
-            fail(error, connection: ssh.method, authentication: ssh.authentication)
+            fail(error, connection: ssh.method, authentication: ssh.authentication, host: ssh.settings.endpoint.host)
             return false
         }
         guard outcome == .handedOff else {
