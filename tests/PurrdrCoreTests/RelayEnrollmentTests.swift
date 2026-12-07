@@ -14,7 +14,7 @@ struct RelayEnrollmentTests {
     static let noiseKey = Data(repeating: 0x7A, count: 32)
     static let fixedKey = Data((0..<32).map { UInt8($0) })
 
-    final class FakeHost: RelayHostInstalling, @unchecked Sendable {
+    final class FakeRelayInstallHost: RelayHostInstalling, @unchecked Sendable {
         let log = Mutex<[String]>([])
         var installFails = false
         var existingHash: String?
@@ -40,7 +40,7 @@ struct RelayEnrollmentTests {
         func revoke(keyHash: String) async throws { log.withLock { $0.append("revoke:\(keyHash)") } }
     }
 
-    private func enrollment(_ host: FakeHost, _ backend: FakeBackend) -> RelayEnrollment {
+    private func enrollment(_ host: FakeRelayInstallHost, _ backend: FakeBackend) -> RelayEnrollment {
         RelayEnrollment(host: host, backend: backend, randomKey: { Self.fixedKey })
     }
 
@@ -48,7 +48,7 @@ struct RelayEnrollmentTests {
 
     @Test("啟用:後台只收到雜湊,主機收到金鑰,結果記下雜湊與主機公鑰")
     func enrollsWithHashOnlyAtBackend() async throws {
-        let host = FakeHost()
+        let host = FakeRelayInstallHost()
         let backend = FakeBackend()
 
         let address = try await enrollment(host, backend).enroll(name: "Studio", endpoints: Self.endpoints)
@@ -64,7 +64,7 @@ struct RelayEnrollmentTests {
 
     @Test("主機沒裝上:撤銷剛註冊的雜湊,不留半套設定,錯誤照原樣丟出")
     func installFailureRevokesBackendPairing() async throws {
-        let host = FakeHost()
+        let host = FakeRelayInstallHost()
         host.installFails = true
         let backend = FakeBackend()
 
@@ -76,7 +76,7 @@ struct RelayEnrollmentTests {
 
     @Test("主機的主機服務沒支援中繼模式:不向後台註冊任何東西")
     func hostWithoutRelayDoesNotTouchBackend() async throws {
-        let host = FakeHost()
+        let host = FakeRelayInstallHost()
         host.noisePublicKey = nil
         let backend = FakeBackend()
 
@@ -88,7 +88,7 @@ struct RelayEnrollmentTests {
 
     @Test("重新啟用:換上新金鑰後撤銷舊的雜湊")
     func reEnrollRevokesPreviousHash() async throws {
-        let host = FakeHost()
+        let host = FakeRelayInstallHost()
         host.existingHash = String(repeating: "00", count: 32)
         let backend = FakeBackend()
 
@@ -163,7 +163,7 @@ struct RelayEnrollmentTests {
         let backend = FakeBackend()
         let address = try #require(RelayAddress(keyHash: Self.fixedHash, hostPublicKey: String(repeating: "ab", count: 32)))
 
-        await enrollment(FakeHost(), backend).revoke(address)
+        await enrollment(FakeRelayInstallHost(), backend).revoke(address)
 
         #expect(backend.log.withLock { $0 } == ["revoke:\(Self.fixedHash)"])
     }

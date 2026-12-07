@@ -63,7 +63,7 @@ struct TerminalStatusBarTests {
     @MainActor
     @Test("進入畫面時收起;點摘要展開、再點收起")
     func expandAndCollapse() {
-        let model = PaneTerminalModelTests.makeModel(FakeHost())
+        let model = PaneTerminalModelTests.makeModel(FakeHostConnection())
         #expect(model.statusBar == nil)
         model.setScreenText(PaneScreens.text("claude-statusline"))
         #expect(model.statusBar?.summary == "5h 28% · 7d 12% · ctx 41%")
@@ -77,7 +77,7 @@ struct TerminalStatusBarTests {
     @MainActor
     @Test("離開畫面(hangUp)再回來,狀態列是收起的")
     func leavingCollapses() {
-        let model = PaneTerminalModelTests.makeModel(FakeHost())
+        let model = PaneTerminalModelTests.makeModel(FakeHostConnection())
         model.setScreenText(PaneScreens.text("claude-statusline"))
         model.toggleStatusBar()
         model.hangUp()
@@ -87,7 +87,7 @@ struct TerminalStatusBarTests {
     @MainActor
     @Test("畫面上認不出狀態列(離開 Claude Code)就沒有摘要,也收起")
     func losingStatusBarCollapses() {
-        let model = PaneTerminalModelTests.makeModel(FakeHost())
+        let model = PaneTerminalModelTests.makeModel(FakeHostConnection())
         model.setScreenText(PaneScreens.text("claude-statusline"))
         model.toggleStatusBar()
         model.setScreenText("$ ")
@@ -98,7 +98,7 @@ struct TerminalStatusBarTests {
     @MainActor
     @Test("收起時新出現警告,摘要標警告;沒有警告就不標")
     func warningAppearsWhileCollapsed() {
-        let model = PaneTerminalModelTests.makeModel(FakeHost())
+        let model = PaneTerminalModelTests.makeModel(FakeHostConnection())
         model.setScreenText(PaneScreens.text("claude-statusline"))
         #expect(model.statusBar?.hasWarning == false)
         model.setScreenText(PaneScreens.text("claude-statusline-warning"))

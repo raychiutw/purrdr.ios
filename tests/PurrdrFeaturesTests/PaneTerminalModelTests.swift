@@ -26,6 +26,18 @@ struct PaneTerminalModelTests {
                           systemFontSize: systemFontSize)
     }
 
+    /// 同 `makeModel(_:)`,以假的主機連線(型別化的 Pane 終端機)接上,不經舊 SSH 假主機。
+    static func makeModel(
+        _ connection: FakeHostConnection, debounce: Duration = .milliseconds(30),
+        sleep: @escaping Sleep = RecordingSleeper().sleep,
+        fontSizeStore: any TerminalFontSizeStore = InMemoryTerminalFontSizeStore(),
+        systemFontSize: @escaping () -> Double = { 13 }
+    ) -> PaneTerminalModel {
+        PaneTerminalModel(client: PaneTerminalClient(connection: connection), paneID: "w1:p1", title: "Tidy up the CSV export",
+                          resizeDebounce: debounce, sleep: sleep, fontSizeStore: fontSizeStore,
+                          systemFontSize: systemFontSize)
+    }
+
     /// 把錄製檔的 stdout 送進假主機。`finish: false` 時只送 frame(連線保持開著)。
     static func replay(_ fixture: String, on host: FakeHost, execution: Int = 0, finish: Bool = true) async {
         for line in Fixtures.sessionControlLines(fixture) {
@@ -435,6 +447,44 @@ struct PaneTerminalModelTests {
         await host.send(.stdout(Fixtures.sessionControlLines("01-handshake-echo-release.stdout.ndjson")[0] + [0x0A]), toExecution: 0)
         await eventually { model.status == .connected }
         return model
+    }
+
+    /// 同 `connectedForScroll(_:clock:)`,以 `FakeHostConnection` 回放握手與第一個 frame。
+    static func connectedForScroll(_ connection: FakeHostConnection, clock: ScrollClock) async -> PaneTerminalModel {
+        await connection.expectPaneTerminal(replaying: "01-handshake-echo-release.stdout.ndjson")
+        let model = PaneTerminalModel(client: PaneTerminalClient(connection: connection), paneID: "w1:p1", title: "Tidy up the CSV export",
+                                      resizeDebounce: .milliseconds(30), sleep: RecordingSleeper().sleep, now: { clock.now })
+        model.viewDidResize(columns: 40, rows: 12)
+        await eventually { model.status == .connected }
+        return model
+    }
+
+    /// app 實際送出的一則捲動(型別化輸入)。
+    struct SentScroll: Equatable {
+        let direction: TerminalInput.ScrollDirection
+        let lines: Int
+        let source: TerminalInput.ScrollSource
+    }
+
+    static func sentScrollInputs(_ connection: FakeHostConnection) async -> [SentScroll] {
+        var result: [SentScroll] = []
+        for input in await connection.paneTerminalInputs {
+            if case .scroll(let direction, let lines, _, _, let source) = input {
+                result.append(SentScroll(direction: direction, lines: lines, source: source))
+            }
+        }
+        return result
+    }
+
+    /// 送一個 `~` 當終點,等它出現:之前排隊要送的捲動都已經送出(`FakeHostConnection` 版)。
+    static func waitForSentinel(_ connection: FakeHostConnection, _ model: PaneTerminalModel) async {
+        model.type(Data("~".utf8))
+        await eventually {
+            await connection.paneTerminalInputs.contains { input in
+                if case .bytes(let data) = input { return data.contains(0x7E) }
+                return false
+            }
+        }
     }
 
     /// 送一個 `~` 當終點，等它出現:之前排隊要送的捲動都已經送出。

@@ -9,7 +9,7 @@ import Testing
 @MainActor
 @Suite("新裝置核准 model", .timeLimit(.minutes(1)))
 struct DeviceApprovalsModelTests {
-    final class FakeHost: DeviceApprovalHosting {
+    final class FakeApprovalHost: DeviceApprovalHosting {
         let features: [String]
         let readOnly: Bool
         let answerError = Mutex<(any Error)?>(nil)
@@ -46,7 +46,7 @@ struct DeviceApprovalsModelTests {
         await pollWhile(interval: .milliseconds(10)) { condition() }
     }
 
-    private static func observe(_ model: DeviceApprovalsModel, host: FakeHost, pending: [DeviceApprovalRequest] = []) async -> Task<Void, Never> {
+    private static func observe(_ model: DeviceApprovalsModel, host: FakeApprovalHost, pending: [DeviceApprovalRequest] = []) async -> Task<Void, Never> {
         let task = Task { await model.observe() }
         await waitWhile { host.subscriptions.withLock({ $0 }) == 0 && !model.isSettledWithoutSubscription }
         if host.subscriptions.withLock({ $0 }) > 0 {
@@ -58,7 +58,7 @@ struct DeviceApprovalsModelTests {
 
     @Test("推來新裝置:出現在待核准清單,別處處理後消失")
     func openedThenClosed() async {
-        let host = FakeHost()
+        let host = FakeApprovalHost()
         let model = DeviceApprovalsModel(host: host)
         let task = await Self.observe(model, host: host, pending: [Self.request("a")])
         defer { task.cancel() }
@@ -75,7 +75,7 @@ struct DeviceApprovalsModelTests {
 
     @Test("同一筆重送(opened 兩次)只留一筆")
     func duplicateOpenedIsDeduplicated() async {
-        let host = FakeHost()
+        let host = FakeApprovalHost()
         let model = DeviceApprovalsModel(host: host)
         let task = await Self.observe(model, host: host)
         defer { task.cancel() }
@@ -90,7 +90,7 @@ struct DeviceApprovalsModelTests {
 
     @Test("核准:驗證碼不是 6 位數字就不送出")
     func invalidCodeIsNotSent() async {
-        let host = FakeHost()
+        let host = FakeApprovalHost()
         let model = DeviceApprovalsModel(host: host)
         let task = await Self.observe(model, host: host, pending: [Self.request("a")])
         defer { task.cancel() }
@@ -104,7 +104,7 @@ struct DeviceApprovalsModelTests {
 
     @Test("核准:送出驗證碼、成功後從清單拿掉")
     func approveSendsCodeAndRemoves() async {
-        let host = FakeHost()
+        let host = FakeApprovalHost()
         let model = DeviceApprovalsModel(host: host)
         let task = await Self.observe(model, host: host, pending: [Self.request("a")])
         defer { task.cancel() }
@@ -118,7 +118,7 @@ struct DeviceApprovalsModelTests {
 
     @Test("拒絕:不需要驗證碼、成功後從清單拿掉")
     func denyNeedsNoCode() async {
-        let host = FakeHost()
+        let host = FakeApprovalHost()
         let model = DeviceApprovalsModel(host: host)
         let task = await Self.observe(model, host: host, pending: [Self.request("a")])
         defer { task.cancel() }
@@ -131,7 +131,7 @@ struct DeviceApprovalsModelTests {
 
     @Test("驗證碼不符:請求仍留著,可再輸入")
     func codeMismatchKeepsRequest() async {
-        let host = FakeHost()
+        let host = FakeApprovalHost()
         host.answerError.withLock { $0 = DeviceApprovalError.codeMismatch }
         let model = DeviceApprovalsModel(host: host)
         let task = await Self.observe(model, host: host, pending: [Self.request("a")])
@@ -143,7 +143,7 @@ struct DeviceApprovalsModelTests {
 
     @Test("請求已結束:拿掉並回報 closed")
     func closedRemovesRequest() async {
-        let host = FakeHost()
+        let host = FakeApprovalHost()
         host.answerError.withLock { $0 = DeviceApprovalError.closed }
         let model = DeviceApprovalsModel(host: host)
         let task = await Self.observe(model, host: host, pending: [Self.request("a")])
@@ -155,7 +155,7 @@ struct DeviceApprovalsModelTests {
 
     @Test("唯讀裝置:不訂閱、沒有可核准的請求、答了也不送出")
     func readOnlyDeviceHasNoApprovalActions() async {
-        let host = FakeHost(readOnly: true)
+        let host = FakeApprovalHost(readOnly: true)
         let model = DeviceApprovalsModel(host: host)
         let task = await Self.observe(model, host: host)
         defer { task.cancel() }
@@ -169,7 +169,7 @@ struct DeviceApprovalsModelTests {
 
     @Test("主機服務沒有 device_approval:不支援,不訂閱")
     func unsupportedHost() async {
-        let host = FakeHost(features: [])
+        let host = FakeApprovalHost(features: [])
         let model = DeviceApprovalsModel(host: host)
         let task = await Self.observe(model, host: host)
         defer { task.cancel() }
@@ -180,7 +180,7 @@ struct DeviceApprovalsModelTests {
 
     @Test("驗證碼錯到被主機作廢:說明「輸入錯太多次」,請求拿掉")
     func tooManyWrongCodesExplainsTurnedAway() async {
-        let host = FakeHost()
+        let host = FakeApprovalHost()
         let model = DeviceApprovalsModel(host: host)
         let task = await Self.observe(model, host: host, pending: [Self.request("a", name: "Ray 的 iPad")])
         defer { task.cancel() }
@@ -198,7 +198,7 @@ struct DeviceApprovalsModelTests {
 
     @Test("主機先推 closed(denied):猜錯過的請求也說明輸入錯太多次")
     func closedPushAfterMismatchExplains() async {
-        let host = FakeHost()
+        let host = FakeApprovalHost()
         host.answerError.withLock { $0 = DeviceApprovalError.codeMismatch }
         let model = DeviceApprovalsModel(host: host)
         let task = await Self.observe(model, host: host, pending: [Self.request("a", name: "Ray 的 iPad")])
@@ -213,7 +213,7 @@ struct DeviceApprovalsModelTests {
 
     @Test("沒猜錯過就被結束(別處先處理或作廢):說明「這個請求已經結束」;別的請求結束不打擾")
     func closedWithoutMismatchExplainsAlreadyEnded() async {
-        let host = FakeHost()
+        let host = FakeApprovalHost()
         host.answerError.withLock { $0 = DeviceApprovalError.closed }
         let model = DeviceApprovalsModel(host: host)
         let task = await Self.observe(model, host: host, pending: [Self.request("a"), Self.request("b")])
@@ -279,7 +279,7 @@ struct DeviceApprovalsModelTests {
 
     @Test("唯讀判斷讀到、非唯讀、主機服務支援:可以開核准畫面")
     func notificationTapOpensWhenKnownNotReadOnly() async {
-        let host = FakeHost()
+        let host = FakeApprovalHost()
         let model = DeviceApprovalsModel(host: host)
         let task = await Self.observe(model, host: host)
         #expect(model.canOpenFromNotification)
