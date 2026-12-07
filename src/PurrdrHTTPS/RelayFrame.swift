@@ -86,6 +86,7 @@ public struct RelaySecureChannel: Sendable {
             return .text(text)
         case RelayFrame.Kind.ping: return .ping
         case RelayFrame.Kind.pong: return .pong
+        case RelayFrame.Kind.auth: return .auth(String(decoding: content, as: UTF8.self))
         case RelayFrame.Kind.close:
             guard content.count >= 2 else { throw RelayChannelError.corrupted }
             let code = UInt16(content[content.startIndex]) << 8 | UInt16(content[content.startIndex + 1])

@@ -126,7 +126,7 @@ struct RelayModeConnectionTests {
 
     @Test("舊版存的主機(沒有 relay 欄位)照常讀取,不受影響")
     func existingHostsAreUnaffected() throws {
-        let host = HostConfiguration(name: "Mac", hostService: try #require(HostServiceAddress("mac.tail1.ts.net")))
+        let host = HostConfiguration(name: "Mac", hostService: try #require(HostServiceAddress("mac.tail1234.ts.net")))
         let decoded = try JSONDecoder().decode(HostConfiguration.self, from: try JSONEncoder().encode(host))
         #expect(decoded == host)
         #expect(decoded.relay == nil)
@@ -137,7 +137,7 @@ struct RelayModeConnectionTests {
     @Test("主機同步不上傳中繼主機(沒有位址、不改後台格式);其他主機照常")
     func relayHostsAreNotSynced() throws {
         let relayHost = HostConfiguration(id: UUID(), name: "Relay", connection: .relay(try Self.address()))
-        let httpsHost = HostConfiguration(name: "Https", hostService: try #require(HostServiceAddress("mac.tail1.ts.net")))
+        let httpsHost = HostConfiguration(name: "Https", hostService: try #require(HostServiceAddress("mac.tail1234.ts.net")))
         var journal = HostSyncJournal()
 
         let changes = journal.pendingChanges(hosts: [relayHost, httpsHost], now: Date(timeIntervalSince1970: 1_000))

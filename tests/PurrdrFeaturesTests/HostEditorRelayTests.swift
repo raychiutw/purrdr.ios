@@ -59,7 +59,7 @@ struct HostEditorRelayTests {
 
     @Test("沒開通的會員既有的主機不受影響:HTTPS 主機照常")
     func existingHostsUnaffected() throws {
-        let https = HostConfiguration(name: "Mac", hostService: try #require(HostServiceAddress("mac.tail1.ts.net")))
+        let https = HostConfiguration(name: "Mac", hostService: try #require(HostServiceAddress("mac.tail1234.ts.net")))
         let model = Self.editor(editing: https)
 
         #expect(model.selectableMethods == [.tailscaleSSH, .openSSH, .https])
