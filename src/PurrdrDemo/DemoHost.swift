@@ -52,18 +52,6 @@ public actor DemoHost: HostChannel {
         case agentIntegration
         /// 新裝置核准(#904):一支叫「Ray 的 iPad」的新裝置在等核准(`DemoDeviceApproval`)。
         case deviceApproval
-        /// 同上,但這支裝置是唯讀的(沒有核准動作)。
-        case deviceApprovalReadOnly
-        /// Codex 標題設定(#1014):主機上找不到 Codex(狀態 `codex_not_found`,不能開啟)。
-        case codexTitleNotFound
-        /// Codex 標題設定:設定檔讀不了(`config_unreadable`,不能開啟)。
-        case codexTitleUnreadable
-        /// Codex 標題設定:沒開,但開啟時寫入失敗(`codex_pane_title_permission_denied`)。
-        case codexTitleInstallFails
-        /// Codex 標題設定:一開始就已開啟(Purrdr 加的,可還原)。
-        case codexTitleEnabled
-        /// Codex 標題設定:一開始就已開啟,但是使用者自己設的(不是 Purrdr 加的,不能還原)。
-        case codexTitleUserConfigured
         /// Codex 標題設定:主機服務沒宣告這項功能(`welcome.features` 沒有 `codex_pane_title`)。
         case codexTitleHostTooOld
         /// Codex 手機核准與提問(#1048):`w3:p1`(notes,Codex)有一張 Bash 核准卡,答了之後接著一張提問卡。
@@ -137,7 +125,7 @@ public actor DemoHost: HostChannel {
         appended = initial.appended
         protocolState.agentIntegrationMissing = scenario == .agentIntegration ? ["claude"] : []
         protocolState.deviceApprovalPending = Self.initialDeviceApprovals(scenario)
-        protocolState.codexTitle = Self.initialCodexTitle(scenario)
+        protocolState.codexTitle = ProtocolState.CodexTitle(state: .notEnabled)  // Codex 標題設定(#1014):預設沒開(可開啟)
     }
 
     /// 這個情境一開始的記憶體狀態。
@@ -172,23 +160,12 @@ public actor DemoHost: HostChannel {
         protocolState = ProtocolState()
         protocolState.agentIntegrationMissing = scenario == .agentIntegration ? ["claude"] : []
         protocolState.deviceApprovalPending = Self.initialDeviceApprovals(scenario)
-        protocolState.codexTitle = Self.initialCodexTitle(scenario)
-    }
-
-    /// Codex 標題設定一開始的狀態(#1014):預設沒開(可開啟),三個情境各演一種不能開或會失敗的狀況。
-    private static func initialCodexTitle(_ scenario: Scenario) -> ProtocolState.CodexTitle {
-        switch scenario {
-        case .codexTitleNotFound: ProtocolState.CodexTitle(state: .codexNotFound)
-        case .codexTitleUnreadable: ProtocolState.CodexTitle(state: .configUnreadable)
-        case .codexTitleEnabled: ProtocolState.CodexTitle(state: .enabled, installedByPurrdr: true)
-        case .codexTitleUserConfigured: ProtocolState.CodexTitle(state: .enabled, installedByPurrdr: false)
-        default: ProtocolState.CodexTitle(state: .notEnabled)
-        }
+        protocolState.codexTitle = ProtocolState.CodexTitle(state: .notEnabled)  // Codex 標題設定(#1014):預設沒開(可開啟)
     }
 
     private static func initialDeviceApprovals(_ scenario: Scenario) -> [HostServiceProtocol.DeviceApprovalRequest] {
         switch scenario {
-        case .deviceApproval, .deviceApprovalReadOnly: [DemoDeviceApproval.request]
+        case .deviceApproval: [DemoDeviceApproval.request]
         default: []
         }
     }
