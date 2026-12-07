@@ -229,7 +229,7 @@ struct HostEditorModelTests {
 
         let diagnosis = try #require(model.failureDiagnosis)
         #expect(diagnosis == ConnectionDiagnosis(method: model.connectionMethod, error: SSHConnectionError.connectionRefused))
-        #expect(diagnosis.failedSegment?.kind == .signIn)
+        #expect(diagnosis.failedSegment?.kind == .network)
         #expect(model.failureDetails == diagnosis.rawReason)
     }
 
