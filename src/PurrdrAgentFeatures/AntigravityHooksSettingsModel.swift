@@ -7,7 +7,7 @@ import PurrdrCore
 /// 連線層的 hook 請求另有自己的期限(`HTTPSHostConnection`);兩者都是 20 秒,哪一個先到都轉成逾時。
 @MainActor
 @Observable
-public final class AntigravityHooksSettingsModel {
+public final class AntigravityHooksSettingsModel: HostSettingModel {
     /// hook 區塊的內容。
     public enum Content: Equatable, Sendable {
         case loading
