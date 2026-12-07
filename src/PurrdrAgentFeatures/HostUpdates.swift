@@ -280,7 +280,7 @@ public final class HostUpdates {
 
     /// 1 秒起倍增、上限 30 秒。中繼模式的限制(額度用完、裝置已滿、沒開通)改等冷卻時間,不持續重撥(#980);
     /// 使用者按「再試一次」或網路恢復(`retryNow`)會提前結束等待。
-    package static func backoff(afterFailures failures: Int, error: (any Error)? = nil, now: Date = Date()) -> Duration {
+    nonisolated package static func backoff(afterFailures failures: Int, error: (any Error)? = nil, now: Date = Date()) -> Duration {
         if let relay = error as? RelayConnectionError, relay.isLimit {
             return .seconds(ConnectionPathFailure.cooldown(for: relay, now: now))
         }
