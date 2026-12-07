@@ -86,6 +86,7 @@ public struct TerminalSessionView: View {
                 }
             }
             .modifier(TerminalLifecycle(model: model, isOnScreen: $isOnScreen))
+            // confirmationDialog:anchor 原因:由導覽列的「關閉」按鈕(terminal.close)觸發,不是畫面內的 Button,掛在這個畫面上
             .confirmationDialog("Close this terminal?", isPresented: $confirmsClose, titleVisibility: .visible) {
                 Button("Close Terminal", role: .destructive) { model.closeSession() }
                 Button("Cancel", role: .cancel) {}
@@ -694,12 +695,15 @@ struct TerminalScreen: UIViewRepresentable {
             switch input {
             case .bytes(let bytes): model.type(bytes)
             case .key(let key, let modifiers, let applicationCursor): model.press(key, adding: modifiers, applicationCursor: applicationCursor)
-            case .paste(let text): model.paste(text, bracketed: view?.bracketedPasteMode ?? false)
+            case .paste(let text):
+                let bracketed: Bool = model.reportedInputModes?.bracketedPaste ?? view?.bracketedPasteMode ?? false
+                model.paste(text, bracketed: bracketed)
             }
         }
         // herdr 的串流不轉送終端機模式：Pane 終端機看不到，只有登入 Shell 讀模擬器。
         screen.textInput.programModes = { [model, weak view] in
             guard model.seesProgramModes, let view else { return .hiddenByHerdr }
+            if let reported = model.reportedInputModes { return .hostReported(reported) }
             return view.visibleProgramModes
         }
         screen.textInput.onScrollPageLocally = { [weak view] direction in

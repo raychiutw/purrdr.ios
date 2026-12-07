@@ -44,6 +44,8 @@ public final class LoginShellModel: TerminalSessionModel, TerminalTextSelecting 
     public let title: String
     public var usesRemoteScroll: Bool { false }
     public var seesProgramModes: Bool { true }
+    /// 主機服務回報的程式輸入模式(`shell.input_modes`);沒收到(舊主機服務、SSH 的 PTY)是 `nil`,改看模擬器的模式。
+    public private(set) var reportedInputModes: LoginShellInputModes?
 
     private let channel: any HostChannel
     /// 主機服務的登入 Shell;`nil` 只走 PTY。
@@ -320,14 +322,15 @@ public final class LoginShellModel: TerminalSessionModel, TerminalTextSelecting 
     private func handle(_ event: LoginShellEvent) -> TerminalStatus? {
         switch event {
         case .replay(let replay):
-            // 重設後餵歷史與目前畫面;格數是接上時帶的,與畫面一致。
+            // 重設後餵歷史與目前畫面;格數是接上時帶的,與畫面一致。模式等主機接著回報。
+            reportedInputModes = nil
             render(Data([0x1B, 0x63]) + replay.bytes)
             return nil
         case .output(let data):
             render(data)
             return nil
-        case .inputModes:
-            // 依程式模式送按鍵是另一張票(#907)。
+        case .inputModes(let modes):
+            reportedInputModes = modes
             return nil
         case .detached, .disconnected:
             // shell 仍在主機上,可以再接上。
@@ -419,7 +422,11 @@ public final class LoginShellModel: TerminalSessionModel, TerminalTextSelecting 
 
     public func press(_ key: TerminalKey, adding extraModifiers: TerminalModifiers, applicationCursor: Bool) {
         guard isInteractive else { return }
-        outbox?.yield(.bytes(modifiers.release(encoding: key, adding: extraModifiers, applicationCursor: applicationCursor)))
+        // 主機回報了模式就以它為準(DECCKM、Kitty 旗標);沒回報照畫面傳來的(模擬器的模式)。
+        let cursor: Bool = reportedInputModes?.applicationCursor ?? applicationCursor
+        let kittyFlags: Int = reportedInputModes?.kittyKeyboardFlags ?? 0
+        outbox?.yield(.bytes(modifiers.release(
+            encoding: key, adding: extraModifiers, applicationCursor: cursor, kittyFlags: kittyFlags)))
     }
 
     public func toggle(_ modifier: TerminalModifiers) {

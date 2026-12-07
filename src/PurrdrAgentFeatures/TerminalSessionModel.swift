@@ -48,6 +48,8 @@ public protocol TerminalSessionModel: AnyObject, Observable {
     var scrollbackLines: Int? { get }
     /// 終端機模擬器看得到遠端程式的模式(登入 Shell 的 PTY);Pane 終端機經 herdr,看不到。
     var seesProgramModes: Bool { get }
+    /// 主機回報的程式輸入模式(登入 Shell 經主機服務,#907);`nil` 是沒有(Pane 終端機、舊主機服務、SSH 的 PTY)。
+    var reportedInputModes: LoginShellInputModes? { get }
 
     /// 接上終端機模擬器。之前暫存的輸出依序補畫。
     func attach(_ renderer: @escaping (Data) -> Void)
@@ -85,6 +87,7 @@ public protocol TerminalSessionModel: AnyObject, Observable {
 }
 
 extension TerminalSessionModel {
+    public var reportedInputModes: LoginShellInputModes? { nil }
     public func resume() {}
     public var hasRemoteScrollGesture: Bool { false }
     /// 本機 scrollback 的行數;`nil` 是模擬器預設。
