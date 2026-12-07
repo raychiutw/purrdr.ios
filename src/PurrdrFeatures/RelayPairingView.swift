@@ -1,3 +1,4 @@
+import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 
@@ -67,7 +68,9 @@ struct RelayPairingView: View {
             Text("\(model.savedHost?.name ?? "") was added.")
                 .multilineTextAlignment(.center)
         case .problem(let problem):
-            header(symbol: "exclamationmark.triangle.fill", title: Text(verbatim: problem.headline))
+            ErrorLabel(problem.headline, area: "RelayPairing", error: ErrorDescriptor(category: "relay_pairing", code: problem.recordCode))
+                .font(.title2.weight(.semibold))
+                .multilineTextAlignment(.center)
             VStack(spacing: 6) {
                 ForEach(Array(problem.steps.enumerated()), id: \.offset) { _, step in
                     Text(verbatim: step)
@@ -130,8 +133,16 @@ struct RelayPairingView: View {
                     }
                     .primaryInlineButton()
                     .accessibilityIdentifier("relayPairing.scanAgain")
-                }
-                if problem.suggestsOtherMethods {
+                    if problem.suggestsOtherMethods {
+                        Button {
+                            dismiss()
+                        } label: {
+                            Text("Pair with HTTPS or SSH")
+                        }
+                        .secondaryInlineButton()
+                        .accessibilityIdentifier("relayPairing.otherMethods")
+                    }
+                } else if problem.suggestsOtherMethods {
                     Button {
                         dismiss()
                     } label: {

@@ -1,3 +1,4 @@
+import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrHTTPS
 import SwiftUI
@@ -53,11 +54,7 @@ struct RelayImportBlockedView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 44))
-                    .foregroundStyle(.tint)
-                    .accessibilityHidden(true)
-                Text(verbatim: problem.headline)
+                ErrorLabel(problem.headline, area: "RelayImport", error: ErrorDescriptor(category: "relay_pairing", code: problem.recordCode))
                     .font(.title2.weight(.semibold))
                     .multilineTextAlignment(.center)
                 ForEach(Array(problem.steps.enumerated()), id: \.offset) { _, step in

@@ -7,6 +7,11 @@ import PurrdrHTTPS
 /// 一種原因一則文案:標題一句話加一到兩步「接下來做什麼」,不寫技術名詞、不解釋原理(AGENTS.md「畫面文字給不熟悉技術的人看」)。
 /// 英文用 host,繁中用「主機」。`suggestsOtherMethods` 為真時畫面多放「改用 HTTPS 或 SSH 配對」的出口(#1046)。
 public enum RelayPairingProblem: Equatable, Sendable {
+    /// 操作記錄用的錯誤碼(只有案例名,不含秒數等值)。
+    var recordCode: String {
+        String(String(describing: self).prefix { $0 != "(" })
+    }
+
     // 主機回報的結束狀態與失敗原因。
     case wrongCode
     case tooManyAttempts(retryAfterSeconds: Int?)
