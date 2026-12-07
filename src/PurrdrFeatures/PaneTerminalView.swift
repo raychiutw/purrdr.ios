@@ -86,6 +86,7 @@ public struct TerminalSessionView: View {
                 }
             }
             .modifier(TerminalLifecycle(model: model, isOnScreen: $isOnScreen))
+            // confirmationDialog:anchor 原因:由導覽列的「關閉」按鈕(terminal.close)觸發,不是畫面內的 Button,掛在這個畫面上
             .confirmationDialog("Close this terminal?", isPresented: $confirmsClose, titleVisibility: .visible) {
                 Button("Close Terminal", role: .destructive) { model.closeSession() }
                 Button("Cancel", role: .cancel) {}
