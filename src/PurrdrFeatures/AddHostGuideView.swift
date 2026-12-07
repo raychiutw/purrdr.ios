@@ -148,7 +148,11 @@ struct AddHostGuideView: View {
         }
         .navigationDestination(isPresented: $showRelayPairing) {
             if let relay = model.relayPairing {
-                RelayPairingView(model: relay, onSaved: onAdded)
+                RelayPairingView(model: relay) { host in
+                    // 登記主機後離開引導:中繼配對核准後沒有後面的步驟,「完成」不能停在原頁(返回鈕在核准後是隱藏的)。
+                    onAdded(host)
+                    onSaved(host)
+                }
             }
         }
         // 進到測試連線那頁就開始測;失敗後按「再試一次」。
