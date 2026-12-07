@@ -43,6 +43,8 @@ public final class DeviceApprovalsModel {
     public private(set) var endedNotice: EndedNotice?
     public private(set) var features: [String]?
     public private(set) var isReadOnly = false
+    /// 唯讀與否已經讀到(讀失敗或還在讀都不算):點通知開核准畫面前必須為真(#1016)。
+    public private(set) var readOnlyKnown = false
     public private(set) var isOnline = true
     /// 訂閱成立、第一份清單已套用。
     public private(set) var isLive = false
@@ -64,7 +66,7 @@ public final class DeviceApprovalsModel {
 
     /// 點新裝置核准通知時能不能開核准畫面(#1016):能力與唯讀都讀完、而且這支裝置能核准;還沒讀完(未知)、唯讀、不支援一律不能。
     public var canOpenFromNotification: Bool {
-        features != nil && (availability == .canAnswer || availability == .offline)
+        readOnlyKnown && !isReadOnly && features != nil && (availability == .canAnswer || availability == .offline)
     }
 
     /// 現在這支裝置能處理的請求(唯讀、不支援時沒有)。
@@ -152,6 +154,7 @@ public final class DeviceApprovalsModel {
             let hostFeatures = try await host.hostFeatures()
             features = hostFeatures
             isReadOnly = try await host.isReadOnlyDevice()
+            readOnlyKnown = true
             guard hostFeatures.contains(DeviceApprovalFeature.name), !isReadOnly else { return false }
             let updates = try await host.subscribeToDeviceApprovals()
             isOnline = true
