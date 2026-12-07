@@ -9,7 +9,8 @@ extension HTTPSHostConnection {
             let welcome = try await self.hostServiceInfo()
             let reply = try await self.send(on: self.liveSession(), { .agentsList(.init(requestId: $0)) }, herdrMethod: "session.snapshot")
             guard case .agentsListResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
-            return Self.snapshot(from: result, version: welcome.herdr.version)
+            let shellActivityEnabled = welcome.features?.contains("shell_activity") == true
+            return Self.snapshot(from: result, version: welcome.herdr.version, shellActivityEnabled: shellActivityEnabled)
         }
     }
 
@@ -263,7 +264,8 @@ extension HTTPSHostConnection {
         return expectation
     }
 
-    static func snapshot(from result: HostServiceProtocol.AgentsListResult, version: String) -> HostSnapshot {
+    /// - Parameter shellActivityEnabled: `welcome.features` 有 `shell_activity`(#1011);沒宣告時忽略 `panes[].shell_activity`。
+    static func snapshot(from result: HostServiceProtocol.AgentsListResult, version: String, shellActivityEnabled: Bool = false) -> HostSnapshot {
         func nonEmpty(_ value: String?) -> String? { value.flatMap { $0.isEmpty ? nil : $0 } }
         let labels = Dictionary(result.workspaces.map { ($0.workspaceId, $0.label) }, uniquingKeysWith: { first, _ in first })
         // 主機服務沒回編號:以陣列順序(同 herdr)當編號,列表才排得出順序。
@@ -288,7 +290,8 @@ extension HTTPSHostConnection {
             panes: (result.panes ?? []).map { pane in
                 Pane(
                     id: pane.paneId, workspaceID: pane.workspaceId, tabID: pane.tabId, agentKind: nonEmpty(pane.agent),
-                    cwd: nonEmpty(pane.cwd), terminalTitle: nonEmpty(pane.terminalTitleStripped) ?? nonEmpty(pane.terminalTitle))
+                    cwd: nonEmpty(pane.cwd), terminalTitle: nonEmpty(pane.terminalTitleStripped) ?? nonEmpty(pane.terminalTitle),
+                    shellActivity: shellActivityEnabled ? Self.shellActivity(pane.shellActivity) : nil)
             },
             layouts: result.layouts.map { layouts in
                 layouts.map { layout in
@@ -300,5 +303,16 @@ extension HTTPSHostConnection {
                         })
                 }
             })
+    }
+}
+
+extension HTTPSHostConnection {
+    /// 主機服務的 shell 活動轉成領域值;省略與不認得的值是 `nil`(畫面不顯示)。
+    static func shellActivity(_ wire: HostServiceProtocol.ShellActivity?) -> ShellActivity? {
+        switch wire {
+        case .idle: .idle
+        case .working: .working
+        case .unrecognized, nil: nil
+        }
     }
 }

@@ -24,6 +24,27 @@ struct ChatRowContentTests {
             progress: percent.map { AgentProgress(contextPercent: $0) })
     }
 
+    private static func terminalTab(_ activity: ShellActivity?) -> SpacesTab {
+        SpacesTab(
+            host: .demo, key: "w1:t3", title: "npm", target: .pane(ChatRoute(host: .demo, paneID: "w1:p3")), avatar: .terminal,
+            tabName: "Tab 3", contentTitle: "npm", shellActivity: activity)
+    }
+
+    @Test("終端機列的狀態圓點:工作中是主色實心、閒置是中性空心、沒有資訊就沒有圓點")
+    func shellActivityDot() {
+        #expect(ChatRowContent(tab: Self.terminalTab(.working)).statusDot == AvatarStatusDot(tone: .accent, isFilled: true))
+        #expect(ChatRowContent(tab: Self.terminalTab(.idle)).statusDot == AvatarStatusDot(tone: .neutral, isFilled: false))
+        #expect(ChatRowContent(tab: Self.terminalTab(nil)).statusDot == nil)
+    }
+
+    @Test("Agent 的 Tab 不受 shell 活動影響")
+    func agentTabIgnoresShellActivity() {
+        var tab = Self.tab(status: .working)
+        tab.shellActivity = .idle
+
+        #expect(ChatRowContent(tab: tab).statusDot == AgentStatus.working.statusDot)
+    }
+
     @Test("第一行 Tab 名稱、第二行 session 標題、第三行預覽;右欄是時間與用量")
     func threeLines() {
         let content = ChatRowContent(tab: Self.tab(agent: Self.agent(percent: 64)))

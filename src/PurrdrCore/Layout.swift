@@ -30,11 +30,15 @@ public struct Pane: Sendable, Equatable, Identifiable {
     public var terminalTitle: String?
     /// herdr 重啟後無法還原這個 pane 的原因。
     public var restoreError: String?
+    /// 純終端機 Pane 的 shell 活動(#1011);有 Agent、主機沒宣告 `shell_activity` 或還沒查到時為 `nil`。
+    public var shellActivity: ShellActivity?
 
     public init(
         id: String, workspaceID: String, tabID: String, agentKind: String? = nil, cwd: String? = nil,
-        label: String? = nil, terminalTitle: String? = nil, restoreError: String? = nil
+        label: String? = nil, terminalTitle: String? = nil, restoreError: String? = nil,
+        shellActivity: ShellActivity? = nil
     ) {
+        self.shellActivity = shellActivity
         self.id = id
         self.workspaceID = workspaceID
         self.tabID = tabID
@@ -87,4 +91,10 @@ public struct GridRect: Sendable, Equatable {
         self.width = width
         self.height = height
     }
+}
+
+/// 純終端機 Pane 裡的指令狀態(#1011、purrdr.host#203):shell 在提示字元是閒置,有別的指令在前景執行是工作中。
+public enum ShellActivity: Sendable, Equatable {
+    case idle
+    case working
 }
