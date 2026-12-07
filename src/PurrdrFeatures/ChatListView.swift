@@ -329,9 +329,9 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         guard !indexPaths.isEmpty else { return }
         // 跟隨最新時 layout 只信系統的判斷;這幾列是已確定高度不對,量到新高度一定要採用。
         layout.forcedInvalidation.formUnion(indexPaths)
-        let context = UICollectionViewFlowLayoutInvalidationContext()
-        context.invalidateItems(at: indexPaths)
-        layout.invalidateLayout(with: context)
+        // 整份重排(與字級、寬度改變同一條已驗證的路徑):其他列的高度是量過的實際值,origin 一致;
+        // 只失效個別項目會讓 flow layout 的部分列用新高度、部分列用舊 origin(跟隨最新時實測列互相重疊)。
+        layout.invalidateLayout()
     }
 
     override func viewDidAppear(_ animated: Bool) {
