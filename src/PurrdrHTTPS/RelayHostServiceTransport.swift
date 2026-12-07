@@ -1,5 +1,6 @@
 import Foundation
 import PurrdrCore
+import Synchronization
 
 // 中繼模式的傳輸 adapter(#979;purrdr.server ADR-0018／0019、purrdr.host ADR-0027)。
 // 對上仍是 `HostServiceTransport`:`HTTPSHostConnection` 與主機服務協定完全不知道中間隔了中繼服務。
@@ -47,15 +48,19 @@ public struct RelayHostServiceTransport: HostServiceTransport {
     private let replay: RelayReplaySettings
     private let now: @Sendable () -> ContinuousClock.Instant
     private let sleep: Sleep
+    private let deadlineSleep: Sleep
 
     /// - Parameters:
     ///   - replay: 斷線補送的重送緩衝上限(預設與主機端一致:2 MiB、256 則、保留 30 秒)。
     ///   - now: 緩衝與重連期限的時鐘;`sleep` 是重連的等待(測試注入)。
+    ///   - deadlineSleep: 握手期限與心跳等 pong 的計時(測試注入;與 `sleep` 分開,因為重連退避常被測試設成立刻返回)。
     public init(
         hostPublicKey: Data, tickets: any RelayTicketProviding, connecting: any RelayWireConnecting,
         handshakeTimeout: Duration = .seconds(30), replay: RelayReplaySettings = RelayReplaySettings(),
-        now: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }, sleep: @escaping Sleep = Sleeping.task
+        now: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }, sleep: @escaping Sleep = Sleeping.task,
+        deadlineSleep: @escaping Sleep = Sleeping.task
     ) {
+        self.deadlineSleep = deadlineSleep
         self.replay = replay
         self.now = now
         self.sleep = sleep
@@ -70,40 +75,54 @@ public struct RelayHostServiceTransport: HostServiceTransport {
         let first = try await establish(bearerToken: bearerToken, request: RelayResumeRequest(sessionID: sessionID, lastReceivedSeq: 0))
         // 之後被中繼服務回收時,以同一個 session id 重連、接回(#982):上層看到的仍是同一條連線。
         return RelayResumableSession(
-            first: first, sessionID: sessionID, settings: replay, now: now, sleep: sleep,
+            first: first, sessionID: sessionID, settings: replay, now: now, sleep: sleep, deadlineSleep: deadlineSleep,
             plaintextError: { data in RelayHandshake.plaintextError(in: data).map { Self.hostServiceError(for: $0) } },
             reestablish: { request in try await self.establish(bearerToken: bearerToken, request: request) })
     }
 
-    /// 領憑證、連中繼服務、握手、送裝置權杖與接回請求、等接回回覆。整段受握手逾時限制。
+    /// 領憑證、連中繼服務、握手、送裝置權杖與接回請求、等接回回覆。整段(含領憑證與連線)受握手逾時限制;
+    /// 到期立刻返回並關閉 wire,不等卡住的 receive 配合取消(`HostCommandDeadline.run`,#1068)。
     private func establish(bearerToken: String, request: RelayResumeRequest) async throws -> RelayEstablishedLink {
-        let grant = try await tickets.ticket()
-        guard let relayURL = grant.relayURL else { throw RelayEndpointError.notProvisioned }
-        let wire = try await connecting.connect(to: relayURL, ticket: grant.ticket)
+        let attempt = RelayEstablishAttempt()
+        let tickets = self.tickets
+        let connecting = self.connecting
+        let hostPublicKey = self.hostPublicKey
         do {
-            return try await withThrowingTaskGroup(of: RelayEstablishedLink.self) { group in
-                group.addTask { try await Self.negotiate(over: wire, hostPublicKey: hostPublicKey, token: bearerToken, request: request) }
-                group.addTask {
-                    try await Task.sleep(for: handshakeTimeout)
-                    throw HostServiceError.unreachable
+            return try await HostCommandDeadline.run(handshakeTimeout, sleep: deadlineSleep) { () async throws -> RelayEstablishedLink in
+                let grant = try await tickets.ticket()
+                guard let relayURL = grant.relayURL else { throw RelayEndpointError.notProvisioned }
+                let wire = try await connecting.connect(to: relayURL, ticket: grant.ticket)
+                guard attempt.attach(wire) else {
+                    await wire.close()
+                    throw CancellationError()
                 }
-                defer { group.cancelAll() }
-                return try await group.next()!
+                let link = try await Self.negotiate(over: wire, hostPublicKey: hostPublicKey, token: bearerToken, request: request)
+                guard attempt.complete() else {
+                    await wire.close()
+                    throw CancellationError()
+                }
+                return link
             }
         } catch {
-            // 握手失敗、relay_device_limit、relay_overloaded 都要主動關閉,中繼才會釋放名額。
-            await wire.close()
+            // 握手失敗、逾時、取消、relay_device_limit、relay_overloaded 都要主動關閉,中繼才會釋放名額。
+            if let wire = attempt.abandon() { await wire.close() }
             throw Self.hostServiceError(for: error)
         }
     }
 
+    /// 握手與協商的失敗對應成上層認得的錯誤。確定性的失敗(裝置已滿、要更新 app、主機身分不符)
+    /// 與可重試的(主機忙、連線中斷)用不同的錯誤區分,重連迴圈才不會對前者轟炸。
     static func hostServiceError(for error: any Error) -> any Error {
-        switch error as? RelayHandshakeError {
-        case .deviceLimit: RelayConnectionError.deviceLimit
-        case .overloaded: RelayConnectionError.overloaded
-        case .unsupportedSuite: RelayConnectionError.unsupportedSuite
-        case .some: RelayConnectionError.handshakeFailed
-        case .none: error
+        if let command = error as? HostCommandError, command == .deadlineExceeded { return HostServiceError.unreachable }
+        guard let handshake = error as? RelayHandshakeError else { return error }
+        switch handshake {
+        case .deviceLimit: return RelayConnectionError.deviceLimit
+        case .overloaded: return RelayConnectionError.overloaded
+        case .unsupportedSuite: return RelayConnectionError.unsupportedSuite
+        case .unsupportedVersion: return RelayConnectionError.unsupportedResumeVersion
+        case .unexpectedSuite, .handshakeFailed: return RelayConnectionError.handshakeFailed
+        // 主機的其他明文錯誤、看不懂的回覆:可能是暫時的,維持可重試(重連有次數上限)。
+        case .hostRejected, .invalidReply: return HostServiceError.connectionLost
         }
     }
 
@@ -156,9 +175,49 @@ public struct RelayHostServiceTransport: HostServiceTransport {
             switch try await wire.receive() {
             case .binary(let data): return data
             case .control(let text):
-                if text.contains("\"dropped\"") || text.contains("\"down\"") { throw HostServiceError.unreachable }
+                if RelayControlNotice(parsing: text).meansHostUnreachable { throw HostServiceError.unreachable }
             case .closed(let code): throw RelayConnectionError.closed(code: code)
             }
+        }
+    }
+}
+
+/// 一次 `establish` 的 wire 與完成狀態:逾時或取消時要關掉已連上(甚至晚到)的 wire,成功交出後就不能再關。
+private final class RelayEstablishAttempt: Sendable {
+    private struct State {
+        var wire: (any RelayWireSession)?
+        var abandoned = false
+        var completed = false
+    }
+
+    private let state = Mutex(State())
+
+    /// 連上了;已經放棄就回 false(呼叫端自己關閉它)。
+    func attach(_ wire: any RelayWireSession) -> Bool {
+        state.withLock { state in
+            guard !state.abandoned else { return false }
+            state.wire = wire
+            return true
+        }
+    }
+
+    /// 協商完成、要把連線交出去;已經放棄就回 false。
+    func complete() -> Bool {
+        state.withLock { state in
+            guard !state.abandoned else { return false }
+            state.completed = true
+            return true
+        }
+    }
+
+    /// 失敗、逾時或取消:回傳還沒交出去的 wire 讓呼叫端關閉;已完成就沒有。
+    func abandon() -> (any RelayWireSession)? {
+        state.withLock { state in
+            guard !state.completed else { return nil }
+            state.abandoned = true
+            let wire = state.wire
+            state.wire = nil
+            return wire
         }
     }
 }

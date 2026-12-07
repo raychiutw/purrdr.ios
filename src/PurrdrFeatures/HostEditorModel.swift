@@ -127,11 +127,6 @@ public final class HostEditorModel {
         RelayModeAvailability.selectableMethods(relayAvailable: relayAvailable || existing?.connectionMethod == .relay)
     }
 
-    /// 選了中繼模式要顯示的提醒(公司主機的監控)。
-    public var relayMonitoringWarning: String? {
-        connectionMethod == .relay ? RelayModeAvailability.corporateMonitoringWarning : nil
-    }
-
     /// 目前連線方式要填的欄位;還沒選連線方式時沒有。
     public var connectionFields: [ConnectionField] {
         switch connectionMethod {
@@ -430,7 +425,7 @@ public final class HostEditorModel {
     /// 公鑰還沒取得時是空的。不需要密碼。
     public var deviceKeySteps: [AddHostGuideInstruction] {
         guard let key = devicePublicKey else { return [] }
-        return [AddHostGuideInstruction(text: String(localized: "On that computer, open Terminal. On Windows, open PowerShell."))]
+        return [AddHostGuideInstruction(text: String(localized: "On that host, open Terminal. On Windows, open PowerShell."))]
             + DeviceKeyOnboarding.commands(for: key, system: nil)
             + [AddHostGuideInstruction(text: String(localized: "Come back here and tap Test Connection."))]
     }

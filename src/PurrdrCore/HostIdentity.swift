@@ -29,7 +29,7 @@ public enum HostIdentityVerifier {
         return (0..<32).map { _ in String(format: "%02x", UInt8.random(in: 0...255, using: &generator)) }.joined()
     }
 
-    private static func bytes(hex: String) -> Data? {
+    package static func bytes(hex: String) -> Data? {
         let digits = Array(hex.utf8)
         guard digits.count.isMultiple(of: 2) else { return nil }
         var result = Data()

@@ -145,7 +145,7 @@ actor DemoAgentRequests {
                     .init(label: "Work", description: "Notes tagged for work."),
                     .init(label: "Personal", description: "Everything else."),
                 ],
-                multiSelect: false)
+                multiSelect: false, allowOther: false)
         ],
         discussAvailable: false)
 

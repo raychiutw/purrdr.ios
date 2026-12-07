@@ -137,7 +137,7 @@ public struct HostsDependencies {
 
 extension HostsModel {
     /// app 入口用的建構式:依賴一次給齊、沒有預設值。
-    public convenience init(_ dependencies: HostsDependencies, relayAvailability: @escaping @MainActor () -> Bool) {
+    public convenience init(_ dependencies: HostsDependencies, relayAvailability: @escaping @MainActor () -> Bool = { false }) {
         let stores = dependencies.stores
         let connectivity = dependencies.connectivity
         let services = dependencies.services

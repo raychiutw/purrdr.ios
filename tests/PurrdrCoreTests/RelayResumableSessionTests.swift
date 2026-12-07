@@ -64,7 +64,8 @@ struct RelayResumableSessionTests {
     }
 
     private func makeRig(
-        settings: RelayReplaySettings = RelayReplaySettings(), network: FakeResumeNetwork = FakeResumeNetwork()
+        settings: RelayReplaySettings = RelayReplaySettings(), network: FakeResumeNetwork = FakeResumeNetwork(),
+        pongTimeout: Duration = RelayResumableSession.pongTimeout
     ) async throws -> Rig {
         let clock = TestClock()
         let sleeper = RecordingSleeper(fires: { _ in true })
@@ -72,6 +73,7 @@ struct RelayResumableSessionTests {
         let first = try await network.establish(RelayResumeRequest(sessionID: id, lastReceivedSeq: 0))
         let session = RelayResumableSession(
             first: first, sessionID: id, settings: settings, now: { clock.now }, sleep: sleeper.sleep,
+            pongTimeout: pongTimeout,
             reestablish: { request in try await network.establish(request) })
         let reader = Reader()
         let task = Task { await reader.run(session) }
@@ -256,7 +258,7 @@ struct RelayResumableSessionTests {
     func retriesWithBackoff() async throws {
         let rig = try await makeRig()
         defer { Task { await rig.stop() } }
-        rig.network.failNextConnections(with: [HostServiceError.unreachable, RelayConnectionError.deviceLimit, HostServiceError.unreachable])
+        rig.network.failNextConnections(with: [HostServiceError.unreachable, RelayConnectionError.overloaded, HostServiceError.unreachable])
         try await rig.session.send("m1")
         try await waitUntil { rig.network.host.delivered.count == 1 }
 
@@ -282,8 +284,9 @@ struct RelayResumableSessionTests {
         #expect(await rig.sleeper.requested.count == RelayResumableSession.maximumReconnectAttempts - 1)
     }
 
-    @Test("額度用完、沒開通、配對失效:不重試,錯誤原樣交給上層", arguments: [
-        RelayConnectionError.quotaExhausted, .notEnabled, .pairingInvalid,
+    @Test("額度用完、沒開通、配對失效、裝置已滿、握手被拒、4429:不重試,錯誤原樣交給上層", arguments: [
+        RelayConnectionError.quotaExhausted, .notEnabled, .pairingInvalid, .deviceLimit, .handshakeFailed,
+        .unsupportedSuite, .unsupportedResumeVersion, .closed(code: 4429),
     ])
     func fatalErrorsAreNotRetried(error: RelayConnectionError) async throws {
         let rig = try await makeRig()
@@ -294,6 +297,32 @@ struct RelayResumableSessionTests {
 
         try await waitUntil { await rig.reader.failure != nil }
         #expect(await rig.reader.failure as? RelayConnectionError == error)
+        #expect(await rig.sleeper.requested.isEmpty)
+    }
+
+    @Test("主機忙(relay_overloaded)與一般的關閉碼可以重試:退避後接回,不丟錯")
+    func retryableErrorsAreRetried() async throws {
+        let rig = try await makeRig()
+        defer { Task { await rig.stop() } }
+        rig.network.failNextConnections(with: [RelayConnectionError.overloaded, RelayConnectionError.closed(code: 1006)])
+
+        rig.network.drop()
+
+        try await waitUntil { rig.network.connections == 2 }
+        #expect(await rig.sleeper.requested.count == 2)
+        #expect(await rig.reader.failure == nil)
+    }
+
+    @Test("取消穿過重連迴圈:不當成可重試")
+    func cancellationIsNotRetried() async throws {
+        let rig = try await makeRig()
+        defer { Task { await rig.stop() } }
+        rig.network.failNextConnections(with: [CancellationError()])
+
+        rig.network.drop()
+
+        try await waitUntil { await rig.reader.failure != nil }
+        #expect(await rig.reader.failure is CancellationError)
         #expect(await rig.sleeper.requested.isEmpty)
     }
 
@@ -346,6 +375,50 @@ struct RelayResumableSessionTests {
         try await rig.session.sendPing()
 
         rig.network.resume()
+    }
+
+    @Test("心跳等不到 pong(半開連線):逾時就關掉這條線並重連,訊息補送、不丟錯")
+    func missingPongTriggersReconnect() async throws {
+        let rig = try await makeRig(pongTimeout: .milliseconds(100))
+        defer { Task { await rig.stop() } }
+        rig.network.wires[0].stallPings()
+        try await rig.session.send("m1")
+        try await waitUntil { rig.network.host.delivered == ["m1"] }
+
+        try await rig.session.sendPing()
+
+        // 這條線被關掉、以同一個 session id 重連;之後送的訊息主機收得到。
+        #expect(rig.network.wires[0].closedByApp)
+        try await waitUntil { rig.network.requests.count == 2 }
+        try await rig.session.send("m2")
+        try await waitUntil { rig.network.host.delivered == ["m1", "m2"] }
+        #expect(await rig.reader.failure == nil)
+    }
+
+    @Test("pong 有回來:不重連")
+    func pongKeepsTheLink() async throws {
+        let rig = try await makeRig(pongTimeout: .milliseconds(100))
+        defer { Task { await rig.stop() } }
+
+        try await rig.session.sendPing()
+
+        #expect(rig.network.wires[0].pings == 1)
+        #expect(!rig.network.wires[0].closedByApp)
+        #expect(rig.network.requests.count == 1)
+    }
+
+    @Test("心跳被取消(上層逾時結束連線)時 sendPing 立刻丟取消,不當成斷線")
+    func cancelledPingThrowsCancellation() async throws {
+        let rig = try await makeRig(pongTimeout: .seconds(3600))
+        defer { Task { await rig.stop() } }
+        rig.network.wires[0].stallPings()
+
+        let ping = Task { try await rig.session.sendPing() }
+        try await waitUntil { rig.network.wires[0].pings == 1 }
+        ping.cancel()
+
+        await #expect(throws: CancellationError.self) { try await ping.value }
+        #expect(!rig.network.wires[0].closedByApp)
     }
 
     @Test("主動關閉:不再重連,收訊結束")

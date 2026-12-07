@@ -120,11 +120,6 @@ struct RelayModeConnectionTests {
         #expect(json == ["keyHash": Self.keyHash, "name": "Studio"])
     }
 
-    @Test("沒開通的會員:提醒文字固定,不含技術名詞")
-    func warningText() {
-        #expect(RelayModeAvailability.corporateMonitoringWarning.contains("先問 IT"))
-    }
-
     // MARK: - 主機設定
 
     @Test("中繼主機存進 Keychain 的 JSON 讀得回來;只有雜湊與公鑰,沒有金鑰或憑證")

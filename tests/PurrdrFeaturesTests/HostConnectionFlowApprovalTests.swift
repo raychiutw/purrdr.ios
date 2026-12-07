@@ -12,6 +12,7 @@ private final class ApprovalHTTP: HostServiceHTTPSending, @unchecked Sendable {
     private var statuses: [String]
     private(set) var statusPolls = 0
     private(set) var revokeCount = 0
+    private(set) var revokedTokens: [String] = []
     let pairBody: String
 
     init(pairApproval: String?, statuses: [String]) {
@@ -22,7 +23,10 @@ private final class ApprovalHTTP: HostServiceHTTPSending, @unchecked Sendable {
 
     func post(_ url: URL, bearerToken: String?, body: Data?) async throws -> HostServiceHTTPResponse {
         if url.path() == "/v1/revoke" {
-            lock.withLock { revokeCount += 1 }
+            lock.withLock {
+                revokeCount += 1
+                if let bearerToken { revokedTokens.append(bearerToken) }
+            }
             return HostServiceHTTPResponse(status: 204, body: Data())
         }
         return HostServiceHTTPResponse(status: 200, body: Data(pairBody.utf8))
@@ -76,6 +80,7 @@ struct HostConnectionFlowApprovalTests {
         let testing = Task { await flow.test(Self.draft) }
         // 第一次查詢之前(輪詢的等待被擋住時)畫面是等待核准,並顯示驗證碼。
         await pollWhile(interval: .milliseconds(5)) { flow.phase != .awaitingApproval(code: "482913") }
+        #expect(flow.phase == .awaitingApproval(code: "482913"))
         let shown = flow.phase
         await gate.open()
         await testing.value
@@ -148,6 +153,7 @@ struct HostConnectionFlowApprovalTests {
 
         let testing = Task { await flow.test(Self.draft) }
         await pollWhile(interval: .milliseconds(5)) { flow.phase != .awaitingApproval(code: "482913") }
+        #expect(flow.phase == .awaitingApproval(code: "482913"))
         flow.cancelTest()
         testing.cancel()
         await testing.value
@@ -158,8 +164,18 @@ struct HostConnectionFlowApprovalTests {
 }
 
 extension HostConnectionFlowApprovalTests {
-    /// 等一下讓不等待的撤銷請求有機會送出去(撤銷是不等待結果的背景請求)。
-    private func settle() async { try? await Task.sleep(for: .milliseconds(300)) }
+    private static let sentinelToken = "sentinel"
+
+    /// 撤銷是不等待結果的背景請求,「沒有撤銷」不能靠固定等待證明(慢於等待就恆真)。
+    /// 改在離開之後再排一個哨兵撤銷、等它到達:同一個背景池先排先跑,哨兵到了之前排的撤銷(若有)也已經送出,再斷言只有哨兵。
+    private func expectOnlySentinelRevoke(_ http: ApprovalHTTP) async {
+        let sentinel = Task {
+            _ = try? await http.post(URL(string: "https://host.test/v1/revoke")!, bearerToken: Self.sentinelToken, body: nil)
+        }
+        await sentinel.value
+        await pollWhile { http.revokeCount < 1 }
+        #expect(http.revokedTokens == [Self.sentinelToken])
+    }
 
     @Test("還在等核准時取消:不對主機送撤銷(待核准的權杖主機一律拒絕撤銷);請求留到 10 分鐘作廢")
     func cancelWhilePendingDoesNotRevoke() async throws {
@@ -167,14 +183,13 @@ extension HostConnectionFlowApprovalTests {
         let flow = await flow(http, sleep: RecordingSleeper().sleep)
         let testing = Task { await flow.test(Self.draft) }
         await pollWhile(interval: .milliseconds(5)) { flow.phase != .awaitingApproval(code: "482913") }
+        #expect(flow.phase == .awaitingApproval(code: "482913"))
 
         flow.cancelTest()
         testing.cancel()
         await testing.value
         flow.discardUnsavedPairing()
-        await settle()
-
-        #expect(http.revokeCount == 0)
+        await expectOnlySentinelRevoke(http)
     }
 
     @Test("拒絕或過期後離開:權杖主機已作廢,不再送撤銷")
@@ -184,9 +199,7 @@ extension HostConnectionFlowApprovalTests {
         await flow.test(Self.draft)
 
         flow.discardUnsavedPairing()
-        await settle()
-
-        #expect(http.revokeCount == 0)
+        await expectOnlySentinelRevoke(http)
     }
 
     @Test("已核准但沒儲存就離開:照舊請主機撤銷這把權杖")
@@ -196,9 +209,10 @@ extension HostConnectionFlowApprovalTests {
         await flow.test(Self.draft)
 
         flow.discardUnsavedPairing()
-        await settle()
+        await pollWhile { http.revokeCount < 1 }
 
         #expect(http.revokeCount == 1)
+        #expect(http.revokedTokens == ["token-new"])
     }
 }
 

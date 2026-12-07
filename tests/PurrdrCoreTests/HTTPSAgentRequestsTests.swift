@@ -281,7 +281,11 @@ struct HTTPSAgentRequestsTests {
         let content = try #require(card.request.question)
         #expect(content.discussAvailable == false)
         #expect(content.terminalOnly == nil)
-        #expect(content.questions.count == 1)
+        // 主機範例有兩題:第一題省略 allow_other(可自訂),第二題 allow_other:false(不可自訂)。
+        #expect(content.questions.count == 2)
+        #expect(content.questions[0].allowOther == nil)
+        #expect(content.questions[1].allowOther == false)
+        #expect(content.questions[1].options.map(\.label) == ["Yes", "No"])
         let question = content.questions[0]
         #expect(question.multiSelect == false)
         #expect(question.options.map(\.label) == ["Red", "Blue"])

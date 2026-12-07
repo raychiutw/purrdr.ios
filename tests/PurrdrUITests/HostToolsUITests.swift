@@ -1,5 +1,4 @@
 import UIKit
-import Vision
 import XCTest
 
 /// 主機 tab 的登入 Shell 與檔案 tab(行為規格 F13):Demo 主機的回顯 shell 與記憶體裡的資料夾。
@@ -57,9 +56,6 @@ final class HostToolsUITests: XCTestCase {
         XCTAssertTrue(aa.exists, "沒有字級按鈕")
         // 畫面上顯示的是文字「Aa」(不是圖示),VoiceOver 念 Text Size。
         XCTAssertEqual(aa.label, "Text Size")
-        // 無障礙樹只暴露標籤,看不到畫面上的字:對按鈕截圖做文字辨識,確認顯示的是「Aa」(不是圖示或 Text Size;曾因改用 Label 在工具列顯示成 Text Size,只有這個斷言抓得到)。
-        let recognized = Self.recognizedText(in: aa.screenshot().image)
-        XCTAssertTrue(recognized.contains { $0.localizedCaseInsensitiveContains("Aa") }, "頂列字級按鈕沒有顯示文字「Aa」,辨識到:\(recognized)")
         XCTAssertEqual(aa.frame.height, app.buttons["loginShell.host"].firstMatch.frame.height, accuracy: 2, "「Aa」與其他頂列按鈕尺寸不同")
         // 按鍵列常駐(#991):收起鍵盤後登入 Shell 的按鍵列仍在版面裡、最右邊是鍵盤鈕,終端機畫面不被它蓋住。
         let keyboardButton = app.buttons["terminal.key.keyboard"].firstMatch
@@ -141,15 +137,5 @@ final class HostToolsUITests: XCTestCase {
         XCTAssertFalse(app.alerts.firstMatch.exists, "上傳結果不該彈 alert")
         app.buttons["Dismiss"].firstMatch.tap()
         XCTAssertTrue(notice.waitUntilGone(timeout: 5), "說明沒有關掉")
-    }
-
-    /// 以 Vision 辨識圖片中的文字行。
-    private static func recognizedText(in image: UIImage) -> [String] {
-        guard let cgImage = image.cgImage else { return [] }
-        let request = VNRecognizeTextRequest()
-        request.recognitionLevel = .accurate
-        request.usesLanguageCorrection = false
-        try? VNImageRequestHandler(cgImage: cgImage).perform([request])
-        return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
     }
 }

@@ -581,4 +581,23 @@ final class HeldSleeper: Sendable {
             }
         }
     }
+
+    @Test("已送出圖片情境:使用者 prompt 是主機配對後的真實形狀(`[Image #N]` 文字、每張一個 `[Image: source: …]`、最後圖片計數),路徑由來源註記取得(#1077)")
+    func sentImagesPromptHasHostPairedShape() throws {
+        let first = try #require(DemoTranscripts.sentImages.messages.first)
+        let texts: [String] = first.parts.compactMap { part in
+            if case .text(let value) = part { return value }
+            return nil
+        }
+        let paths = [DemoHostFileFetcher.sentImagePath, DemoHostFileFetcher.clearedImagePath, DemoHostFileFetcher.secondSentImagePath]
+        #expect(texts.first == "Compare these exports.\n\n[Image #1] [Image #2] [Image #3]")
+        #expect(Array(texts.dropFirst()) == paths.map { "[Image: source: \($0)]" })
+        #expect(first.parts.last == .images(3))
+        #expect(!texts.contains { $0.hasPrefix("/") }, "文字裡不該留原始路徑行")
+        let items = Conversation.items(from: [first])
+        guard case .user(let bubble)? = items.first else { Issue.record("沒有使用者泡泡"); return }
+        #expect(bubble.text == "Compare these exports.")
+        #expect(bubble.imageCount == 3)
+        #expect(bubble.imagePaths == paths)
+    }
 }
