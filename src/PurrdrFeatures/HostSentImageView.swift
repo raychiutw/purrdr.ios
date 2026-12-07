@@ -4,7 +4,8 @@ import SwiftUI
 
 /// 使用者送出、手機上沒有副本的圖片(#428):經主機取檔從上傳資料夾讀回縮圖。規則與快取同 Agent 圖片卡片
 /// (自動載入 8 MiB、版本沒變只查狀態);超過上限顯示大小等點擊,被主機清掉顯示「主機上已找不到」,
-/// 主機服務太舊(0.13.0 之前，`HostServiceFeature.userUploadFetch`)或讀不到時退回「Image」字樣、不顯示錯誤說明。縮圖點開是共用的圖片檢視器。
+/// 主機服務太舊(0.13.0 之前，`HostServiceFeature.userUploadFetch`)顯示「更新主機服務」說明,讀取失敗顯示說明加「Try Again」(`SentImageDisplay`)。
+/// 沒有本機副本也沒有主機路徑的圖片是 `UnavailableImageView`(#1066)。縮圖點開是共用的圖片檢視器。
 struct HostSentImageView: View {
     let path: String
     /// 這是同一則訊息的第幾張(VoiceOver 念「Image N」)。
@@ -83,10 +84,7 @@ struct HostSentImageView: View {
                 .accessibilityLabel(Text("Loading image"))
                 .accessibilityIdentifier("conversation.sentImage.loading")
         } else {
-            Label("Image", systemImage: "photo")
-                .font(.caption)
-                .foregroundStyle(.secondaryText)
-                .accessibilityLabel(Text("Image on the host"))
+            UnavailableImageView()
         }
     }
 
@@ -108,5 +106,22 @@ struct HostSentImageView: View {
         guard !Task.isCancelled else { return }
         decodeFailed = !isDecoded
         decodeRevision += 1
+    }
+}
+
+/// 沒有本機副本、也沒有主機路徑(或載入狀態用盡)的圖片(#1066):白話說明,不只留「Image」字樣。沒有路徑就沒有東西可重試,所以沒有按鈕。
+struct UnavailableImageView: View {
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 4) {
+            Label("Image", systemImage: "photo")
+                .font(.caption)
+                .foregroundStyle(.secondaryText)
+            Text(UnavailableImageNote.text)
+                .font(.caption2)
+                .foregroundStyle(.secondaryText)
+                .multilineTextAlignment(.trailing)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("conversation.image.unavailable")
     }
 }

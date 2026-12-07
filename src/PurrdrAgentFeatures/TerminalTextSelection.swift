@@ -23,6 +23,18 @@ public protocol TerminalTextSelecting: AnyObject {
     func readHostText() async throws -> String
 }
 
+/// 本機 buffer 文字的整理:SwiftTerm 的 `getBufferAsData` 是否含畫面底部的空白列**未驗證**,
+/// 所以保守地只修剪結尾全空白的列(含最後的換行),不動內容中間與有字的列。
+package enum TerminalBufferText {
+    package static func trimmingTrailingBlankLines(_ text: String) -> String {
+        var lines: [Substring] = text.split(separator: "\n", omittingEmptySubsequences: false)
+        while let last = lines.last, last.allSatisfy({ $0 == " " || $0 == "\t" || $0 == "\r" }) {
+            lines.removeLast()
+        }
+        return lines.joined(separator: "\n")
+    }
+}
+
 /// 「選取文字」頁的 model:依來源取得整份文字,頁面唯讀、可自由選取與複製。
 @MainActor
 @Observable
@@ -45,7 +57,7 @@ public final class SelectableTextModel {
         error = nil
         switch source.textSource {
         case .localBuffer:
-            text = localText()
+            text = TerminalBufferText.trimmingTrailingBlankLines(localText())
         case .hostRead:
             do {
                 text = try await source.readHostText()

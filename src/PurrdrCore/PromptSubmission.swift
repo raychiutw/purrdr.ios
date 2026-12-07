@@ -10,9 +10,13 @@ public struct PromptSubmission: Sendable {
     /// 主機回 `request.accepted`(已送達)時呼叫;可能在任何執行緒、可能多次(每次重送)。
     public let onAccepted: @Sendable () -> Void
 
-    public init(idempotencyKey: String, onAccepted: @escaping @Sendable () -> Void = {}) {
+    /// 斷線後即將依退避排程重送時呼叫(每次重送前一次,第一次送出不算;#1064):畫面據此顯示「重新傳送中」。
+    public let onResend: @Sendable () -> Void
+
+    public init(idempotencyKey: String, onAccepted: @escaping @Sendable () -> Void = {}, onResend: @escaping @Sendable () -> Void = {}) {
         self.idempotencyKey = idempotencyKey
         self.onAccepted = onAccepted
+        self.onResend = onResend
     }
 
     /// 產生新的送出識別碼。
@@ -54,7 +58,7 @@ public struct PromptResendSchedule: Sendable, Equatable {
     /// 執行帶送出識別碼的請求:主機認得識別碼時,連線層失敗依排程等待後再做一次(每次內容必須相同);
     /// 次數用完、主機給了確定的回覆或取消時丟那個錯誤。
     public func resending<T: Sendable>(
-        sleep: Sleep, isSupported: @Sendable () async -> Bool, _ operation: @Sendable () async throws -> T
+        sleep: Sleep, isSupported: @Sendable () async -> Bool, onResend: @Sendable () -> Void = {}, _ operation: @Sendable () async throws -> T
     ) async throws -> T {
         var attempt = 1
         var supported: Bool?
@@ -65,6 +69,7 @@ public struct PromptResendSchedule: Sendable, Equatable {
                 guard Self.isResendable(error), let delay = delay(beforeAttempt: attempt + 1) else { throw error }
                 if supported == nil { supported = await isSupported() }
                 guard supported == true else { throw error }
+                onResend()
                 try await sleep(delay)
                 attempt += 1
             }

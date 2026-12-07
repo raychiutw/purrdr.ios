@@ -322,7 +322,7 @@ final class HostsUITests: XCTestCase {
         let result = app.descendants(matching: .any)["hostEditor.result"].firstMatch
         XCTAssertTrue(result.waitUntilExists(timeout: 20), "沒有連線結果")
         app.scrollIntoView(result, timeout: 5)
-        XCTAssertTrue(app.staticTexts["Can’t reach the computer"].firstMatch.exists, "headline 不是白話的連不到")
+        XCTAssertTrue(app.staticTexts["Can’t reach the host"].firstMatch.exists, "headline 不是白話的連不到")
         let segments = app.descendants(matching: .any)["hostEditor.diagnosis.segments"].firstMatch
         XCTAssertTrue(segments.waitUntilExists(timeout: 5), "沒有分段狀態")
         XCTAssertFalse(app.descendants(matching: .any)["hostEditor.details"].firstMatch.exists, "進階資訊應預設收合")

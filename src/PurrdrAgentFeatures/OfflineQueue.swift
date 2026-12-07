@@ -28,7 +28,7 @@ public struct QueuedPrompt: Codable, Equatable, Sendable, Identifiable {
     /// 沒有補送的原因;還在排隊時是 `nil`。
     public var problem: Problem?
     /// 送出識別碼(#892):補送時帶同一個值。舊版 app 存的沒有(`nil`),補送時才補一個。
-    public let idempotencyKey: String?
+    public var idempotencyKey: String?
 
     public init(
         id: UUID = UUID(), text: String, paneID: String, workspaceID: String?, sessionID: String?, createdAt: Date,
@@ -202,10 +202,14 @@ public final class OfflineQueue {
 
     /// 補送一則;送到回 `nil`。
     private func send(_ entry: QueuedPrompt, to agent: Agent) async -> QueuedPrompt.Problem? {
-        // 舊版存的沒有識別碼:這次補一個。
+        // 舊版存的沒有識別碼:補一個並存回項目,之後每次補送沿用同一個(#1064)。
+        let key = entry.idempotencyKey ?? PromptSubmission.makeKey()
+        if entry.idempotencyKey == nil, let index = entries.firstIndex(where: { $0.id == entry.id }) {
+            entries[index].idempotencyKey = key
+            save()
+        }
         let destination = SafeSend.Destination(
-            paneID: entry.paneID, expectedSession: entry.sessionID, fallback: agent,
-            idempotencyKey: entry.idempotencyKey ?? PromptSubmission.makeKey())
+            paneID: entry.paneID, expectedSession: entry.sessionID, fallback: agent, idempotencyKey: key)
         let deliver = deliver
         switch await lane.run(pane: entry.paneID, { await deliver(entry.text, destination) }) {
         case .delivered, .submittedCommand: return nil

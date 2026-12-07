@@ -20,28 +20,42 @@ struct ConnectionDiagnosisTests {
         var commands: [String]
     }
 
-    private static let cannotReach = "Can’t reach the computer"
+    private static let fingerprintA = HostKeyFingerprint(rawPublicKey: Data(repeating: 1, count: 32))
+    private static let fingerprintB = HostKeyFingerprint(rawPublicKey: Data(repeating: 2, count: 32))
+    private static let cannotReach = "Can’t reach the host"
     private static let tailscaleCommands = ["tailscale status"]
 
     private static let rows: [Row] = [
         Row(name: "Tailscale SSH 找不到主機", method: .tailscaleSSH, error: SSHConnectionError.hostNotFound, failed: .network, headline: cannotReach, commands: tailscaleCommands),
         Row(name: "Tailscale SSH 逾時", method: .tailscaleSSH, error: SSHConnectionError.timedOut, failed: .network, headline: cannotReach, commands: tailscaleCommands),
         Row(name: "OpenSSH 逾時不提 Tailscale", method: .openSSH, error: SSHConnectionError.timedOut, failed: .network, headline: cannotReach, commands: []),
-        Row(name: "Tailscale SSH 被拒絕", method: .tailscaleSSH, error: SSHConnectionError.connectionRefused, failed: .network, headline: "The computer isn’t accepting connections", commands: []),
-        Row(name: "OpenSSH 被拒絕不指向登入", method: .openSSH, error: SSHConnectionError.connectionRefused, failed: .network, headline: "The computer isn’t accepting connections", commands: []),
-        Row(name: "OpenSSH 認證失敗", method: .openSSH, error: SSHConnectionError.authenticationFailed, failed: .signIn, headline: "The computer didn’t let you in", commands: []),
+        Row(name: "Tailscale SSH 被拒絕", method: .tailscaleSSH, error: SSHConnectionError.connectionRefused, failed: .network, headline: "The host isn’t accepting connections", commands: []),
+        Row(name: "OpenSSH 被拒絕不指向登入", method: .openSSH, error: SSHConnectionError.connectionRefused, failed: .network, headline: "The host isn’t accepting connections", commands: []),
+        Row(name: "OpenSSH 認證失敗", method: .openSSH, error: SSHConnectionError.authenticationFailed, failed: .signIn, headline: "The host didn’t let you in", commands: []),
         Row(name: "SSH 中途斷線", method: .tailscaleSSH, error: SSHConnectionError.connectionLost, failed: .network, headline: "The connection dropped", commands: tailscaleCommands),
-        Row(name: "SSH 主機服務沒裝", method: .openSSH, error: HostServiceBridgeError.notInstalled, failed: .purrdr, headline: "Purrdr isn’t installed on the computer", commands: []),
-        Row(name: "SSH 主機服務太舊", method: .tailscaleSSH, error: HostServiceBridgeError.updateRequired, failed: .purrdr, headline: "Purrdr on the computer is out of date", commands: ["purrdr-host-service update"]),
-        Row(name: "SSH 橋接其他失敗", method: .tailscaleSSH, error: HostServiceBridgeError.failed(exitCode: 9, message: "x"), failed: .purrdr, headline: "Purrdr on the computer isn’t answering", commands: ["purrdr status"]),
-        Row(name: "SSH herdr 沒在跑", method: .tailscaleSSH, error: HostProbeError.serverNotRunning, failed: .agents, headline: "Your coding agents aren’t ready on the computer", commands: []),
+        Row(name: "SSH 主機服務沒裝", method: .openSSH, error: HostServiceBridgeError.notInstalled, failed: .purrdr, headline: "Purrdr isn’t installed on the host", commands: []),
+        Row(name: "SSH 主機服務太舊", method: .tailscaleSSH, error: HostServiceBridgeError.updateRequired, failed: .purrdr, headline: "Purrdr on the host is out of date", commands: ["purrdr-host-service update"]),
+        Row(name: "SSH 橋接其他失敗", method: .tailscaleSSH, error: HostServiceBridgeError.failed(exitCode: 9, message: "x"), failed: .purrdr, headline: "Purrdr on the host isn’t answering", commands: ["purrdr status"]),
+        Row(name: "SSH herdr 沒在跑", method: .tailscaleSSH, error: HostProbeError.serverNotRunning, failed: .agents, headline: "Your coding agents aren’t ready on the host", commands: []),
         Row(name: "HTTPS Tailscale 沒開", method: .https, error: HostServiceError.notOnTailnet, failed: .network, headline: cannotReach, commands: tailscaleCommands),
-        Row(name: "HTTPS 位址沒回應", method: .https, error: HostServiceError.unreachable, failed: .link, headline: "The computer didn’t answer", commands: ["purrdr status"]),
-        Row(name: "HTTPS 不是 Purrdr", method: .https, error: HostServiceError.notHostService, failed: .link, headline: "The computer didn’t answer", commands: ["purrdr status"]),
+        Row(name: "HTTPS 位址沒回應", method: .https, error: HostServiceError.unreachable, failed: .link, headline: "The host didn’t answer", commands: ["purrdr status"]),
+        Row(name: "HTTPS 不是 Purrdr", method: .https, error: HostServiceError.notHostService, failed: .link, headline: "The host didn’t answer", commands: ["purrdr status"]),
         Row(name: "HTTPS 中途斷線保守歸網路,不指向位址", method: .https, error: HostServiceError.connectionLost, failed: .network, headline: "The connection dropped", commands: tailscaleCommands),
-        Row(name: "HTTPS 主機服務沒在執行", method: .https, error: HostServiceError.hostServiceNotRunning, failed: .purrdr, headline: "Purrdr isn’t running on the computer", commands: ["purrdr status"]),
-        Row(name: "HTTPS 權杖失效", method: .https, error: HostServiceError.deviceTokenInvalid, failed: .purrdr, headline: "Purrdr on the computer isn’t answering", commands: ["purrdr status"]),
-        Row(name: "HTTPS herdr 不可用", method: .https, error: HostServiceError.herdrUnavailable, failed: .agents, headline: "Your coding agents aren’t ready on the computer", commands: []),
+        Row(name: "HTTPS 主機服務沒在執行", method: .https, error: HostServiceError.hostServiceNotRunning, failed: .purrdr, headline: "Purrdr isn’t running on the host", commands: ["purrdr status"]),
+        Row(name: "HTTPS 配對碼打錯", method: .https, error: HostServiceError.pairingCodeInvalid, failed: .link, headline: "This pairing code didn’t work", commands: ["purrdr-host-service pair"]),
+        Row(name: "HTTPS 配對碼過期", method: .https, error: HostServiceError.pairingCodeExpired, failed: .link, headline: "This pairing code expired", commands: ["purrdr-host-service pair"]),
+        Row(name: "HTTPS 還沒配對", method: .https, error: HostServiceError.notPaired, failed: .link, headline: "This device isn’t connected to the host", commands: []),
+        Row(name: "HTTPS 權杖失效", method: .https, error: HostServiceError.deviceTokenInvalid, failed: .link, headline: "The host doesn’t recognize this device", commands: []),
+        Row(name: "HTTPS 權杖已撤銷", method: .https, error: HostServiceError.deviceTokenRevoked, failed: .link, headline: "This device was removed from the host", commands: []),
+        Row(name: "HTTPS 等待核准", method: .https, error: HostServiceError.devicePendingApproval, failed: .link, headline: "This device is waiting for approval", commands: []),
+        Row(name: "HTTPS 唯讀裝置", method: .https, error: HostServiceError.readOnlyDevice, failed: .link, headline: "This device can only view", commands: []),
+        Row(name: "HTTPS 協定版本不符", method: .https, error: HostServiceError.protocolVersionUnsupported(supported: [1]), failed: .purrdr, headline: "Purrdr and the host don’t match", commands: []),
+        Row(name: "HTTPS 主機身分驗不過", method: .https, error: HostServiceError.hostIdentityInvalid, failed: .link, headline: "This host couldn’t prove who it is", commands: []),
+        Row(name: "HTTPS 主機身分改變", method: .https, error: HostServiceError.hostIdentityChanged(presented: fingerprintA, pinned: fingerprintB), failed: .link, headline: "This host doesn’t look like the one you added", commands: []),
+        Row(name: "HTTPS 主機沒出示身分", method: .https, error: HostServiceError.hostIdentityMissing(pinned: fingerprintB), failed: .link, headline: "This host didn’t show who it is", commands: []),
+        Row(name: "SSH 橋接的權杖失效走登入段", method: .tailscaleSSH, error: HostServiceError.deviceTokenInvalid, failed: .signIn, headline: "The host doesn’t recognize this device", commands: []),
+        Row(name: "中繼的配對碼打錯走中繼段", method: .relay, error: HostServiceError.pairingCodeInvalid, failed: .relay, headline: "This pairing code didn’t work", commands: ["purrdr-host-service pair"]),
+        Row(name: "HTTPS herdr 不可用", method: .https, error: HostServiceError.herdrUnavailable, failed: .agents, headline: "Your coding agents aren’t ready on the host", commands: []),
         Row(name: "沒有連線方式", method: nil, error: SSHConnectionError.timedOut, failed: .network, headline: cannotReach, commands: tailscaleCommands),
     ]
 
@@ -58,6 +72,47 @@ struct ConnectionDiagnosisTests {
         #expect(diagnosis.headline == row.headline)
         #expect(diagnosis.steps.compactMap(\.command) == row.commands)
         #expect(!diagnosis.steps.isEmpty)
+    }
+
+    @Test("配對、權杖與身分錯誤不說成「沒回應」,每種都有自己的說法")
+    func identityErrorsAreNeverNotAnswering() {
+        let errors: [HostServiceError] = [
+            .pairingCodeInvalid, .pairingCodeExpired, .notPaired, .deviceTokenInvalid, .deviceTokenRevoked, .devicePendingApproval,
+            .readOnlyDevice, .protocolVersionUnsupported(supported: [1]), .hostIdentityInvalid,
+            .hostIdentityChanged(presented: Self.fingerprintA, pinned: Self.fingerprintB), .hostIdentityMissing(pinned: Self.fingerprintB),
+        ]
+        let notAnswering = String(localized: "Purrdr on the host isn’t answering")
+        var headlines: Set<String> = []
+        for method in [HostConfiguration.ConnectionMethod.https, .tailscaleSSH, .openSSH, .relay] {
+            for error in errors {
+                let diagnosis = ConnectionDiagnosis(method: method, error: error)
+                #expect(diagnosis.headline != notAnswering, "\(method) \(error)")
+                #expect(diagnosis.failedSegment != nil, "\(method) \(error)")
+                if method == .https { headlines.insert(diagnosis.headline) }
+            }
+        }
+        #expect(headlines.count == errors.count, "每種錯誤的 headline 不重複")
+    }
+
+    @Test("其他主機服務錯誤仍是 Purrdr 沒回應(不誤改)")
+    func otherHostServiceErrorsStayNotAnswering() {
+        let diagnosis = ConnectionDiagnosis(method: .https, error: HostServiceError.unexpectedResponse)
+        #expect(diagnosis.headline == "Purrdr on the host isn’t answering")
+    }
+
+    @Test("診斷與錯誤說明的英文文字稱主機為 host,不稱 computer")
+    func englishSaysHostNotComputer() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        for name in ["ConnectionDiagnosis.swift", "HostErrorText.swift"] {
+            let url = root.appendingPathComponent("src/PurrdrAgentFeatures/\(name)")
+            let text = try String(contentsOf: url, encoding: .utf8)
+            for (index, line) in text.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
+                let code = line.trimmingCharacters(in: .whitespaces)
+                guard !code.hasPrefix("//"), code.localizedCaseInsensitiveContains("computer") else { continue }
+                // 例外:匯入私鑰說明裡的「your computer」是使用者自己的電腦,不是主機。
+                #expect(code.contains("On your computer, run this"), "\(name):\(index + 1) 英文請說 host:\(code)")
+            }
+        }
     }
 
     @Test("手機這一段不會被判成失敗(沒有可靠的沒網路訊號)")
@@ -82,12 +137,12 @@ struct ConnectionDiagnosisTests {
         for method in [HostConfiguration.ConnectionMethod.tailscaleSSH, .openSSH] {
             let diagnosis = ConnectionDiagnosis(method: method, error: error)
             #expect(diagnosis.failedSegment?.kind == .purrdr)
-            #expect(diagnosis.headline == String(localized: "Purrdr isn’t running on the computer"))
+            #expect(diagnosis.headline == String(localized: "Purrdr isn’t running on the host"))
             #expect(diagnosis.steps.compactMap(\.command) == ["purrdr status"])
         }
         // HTTPS 直連的 502 是同一個錯誤(`URLSessionHostServiceTransport` 把 502 換成它)。
         let https = ConnectionDiagnosis(method: .https, error: HostServiceError.hostServiceNotRunning)
-        #expect(https.headline == String(localized: "Purrdr isn’t running on the computer"))
+        #expect(https.headline == String(localized: "Purrdr isn’t running on the host"))
     }
 
     @Test("不認得的錯誤:全部未知,仍有 headline 與步驟")
@@ -110,7 +165,7 @@ struct ConnectionDiagnosisTests {
 
     @Test("OpenSSH 在外面連:不說同一個網路,改提路由器;在家裡仍說同一個網路")
     func openSSHOutside() {
-        let sameNetwork = String(localized: "Make sure this iPhone is on the same network as the computer.")
+        let sameNetwork = String(localized: "Make sure this iPhone is on the same network as the host.")
         let router = String(localized: "Set up your router first so connections from outside can reach this host.")
         for host in ["home.example.com", "203.0.113.7"] {
             for error in [SSHConnectionError.timedOut, .unreachable, .connectionLost] {

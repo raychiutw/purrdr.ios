@@ -206,17 +206,18 @@ struct AntigravityHooksSettingsModelTests {
         guard case .failed = model.content else { Issue.record("應轉成失敗:\(model.content)"); return }
     }
 
-    @Test("讀不到是不是唯讀裝置:不當成可寫,整個讀取失敗、不能開(#970 複審)")
-    func readOnlyProbeFailureIsConservative() async {
+    @Test("讀不到是不是唯讀裝置:與 Claude Code hook、Codex 標題一致,先當可寫(真的送出才由主機拒絕,#1065)")
+    func readOnlyProbeFailureIsTreatedAsWritable() async {
         let (model, recorder) = Self.make(readOnlyFails: true)
 
         await model.refresh()
 
-        guard case .failed = model.content else { Issue.record("應轉成失敗:\(model.content)"); return }
-        #expect(!model.canInstall)
+        #expect(model.content == .loaded(AntigravityHooksState(isActive: false, antigravityFound: true)))
+        #expect(!model.isReadOnly)
+        #expect(model.canInstall)
         model.requestInstall()
         await model.acceptInstall()?.value
-        #expect(recorder.calls.isEmpty)
+        #expect(recorder.calls.contains { $0.contains("install") })
     }
 
     @Test("找不到 Antigravity:isAntigravityMissing 為真、不能開;找得到就不是")

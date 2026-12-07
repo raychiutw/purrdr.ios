@@ -35,7 +35,7 @@ Optional message preview: in Settings tab > a real host > Host Notifications, "S
 Account deletion: Settings tab > account card > "Delete Member" at the bottom.
 
 PRIVACY
-Conversations and terminal sessions go only between the device and the user's computer; there is no Purrdr server in that path, so we cannot provide a shared test computer. The host service keeps no copy of conversations. Only an HTML preview that references them loads from jsDelivr, cdnjs, unpkg or Google Fonts.
+Conversations and terminal sessions go only between the device and the user's computer; there is no Purrdr server in that path, so we cannot provide a shared test computer. The one exception is an optional "Relay Mode" connection method that is hidden unless we enable it for a member account (so it does not appear for reviewers): content then passes through our relay service, but it is end-to-end encrypted between the app and the host service, so the relay and our backend only carry ciphertext and cannot read it. The relay sees only connection metadata (an anonymous member ID, a random room ID, a device code, and per-day message counts); our backend also keeps the relay pairing key's hash and the host's display name. The host service keeps no copy of conversations. Only an HTML preview that references them loads from jsDelivr, cdnjs, unpkg or Google Fonts.
 
 Contact: lean.lean@gmail.com
 ```
@@ -61,6 +61,7 @@ Contact: lean.lean@gmail.com
 | 上架版沒有訂閱與主機同步 | `PlusAvailability.assemble`;`scripts/plus-enabled.sh Release` 印 `NO` |
 | 刪除會員在帳號頁最下面 | `MemberView`(`member.delete`) |
 | CDN 只有 HTML 預覽引用時 | `HTMLPreviewPolicy.allowedHosts` |
+| 中繼模式只有營運者開通的會員看得到(審查員看不到);內容端對端加密、中繼只經手密文;中繼資料如實揭露 | `RelayModeAvailability`(`GET /v1/members/me` 的 `relayMode`);purrdr.server ADR-0019;`privacy-labels.md`「中繼模式更新」 |
 
 ## 送審前的前提(否則審查會卡在登入或訂閱)
 

@@ -30,3 +30,8 @@ struct SentImageDisplay {
 
     private var isLoaded: Bool { if case .loaded = state { true } else { false } }
 }
+
+/// 沒有本機副本也沒有主機路徑的圖片說明(#1066)。沒有路徑就沒有東西可以重試,所以只說明、不給按鈕;VoiceOver 與畫面同一句。
+enum UnavailableImageNote {
+    static var text: String { String(localized: "This image isn’t available.") }
+}
