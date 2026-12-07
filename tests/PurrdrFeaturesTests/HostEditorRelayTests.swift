@@ -5,6 +5,12 @@ import PurrdrTestSupport
 import Testing
 
 /// 編輯主機頁的中繼模式(#979):只對開通的會員出現;選了就顯示公司主機監控提醒;已存的中繼主機不受會員狀態影響。
+/// 測試裡可改的會員狀態(閉包讀它,不捕獲後再改區域變數)。
+@MainActor
+final class MemberBox {
+    var member: Member?
+}
+
 @MainActor
 @Suite("編輯主機:中繼模式")
 struct HostEditorRelayTests {
@@ -40,18 +46,18 @@ struct HostEditorRelayTests {
     func gateFollowsMember() {
         let enabled = Member(id: "m1", identities: [], relayMode: true)
         let notEnabled = Member(id: "m2", identities: [], relayMode: false)
-        var member: Member?
+        let box = MemberBox()
         let hosts = HostsModel(
-            store: MemoryHostStore(), demoChannel: InertHostChannel(), relayAvailability: { RelayModeAvailability.isAvailable(for: member) },
-            makeChannel: ChannelFactory().make)
+            store: MemoryHostStore(), demoChannel: InertHostChannel(),
+            relayAvailability: { RelayModeAvailability.isAvailable(for: box.member) }, makeChannel: ChannelFactory().make)
 
         #expect(hosts.relayAvailability() == false)
-        member = notEnabled
+        box.member = notEnabled
         #expect(hosts.relayAvailability() == false)
-        member = enabled
+        box.member = enabled
         #expect(hosts.relayAvailability() == true)
         #expect(hosts.screens.makeEditor().selectableMethods == [.tailscaleSSH, .openSSH, .https])
-        member = nil
+        box.member = nil
         #expect(hosts.relayAvailability() == false)
     }
 
