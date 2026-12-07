@@ -182,6 +182,8 @@ final class FakeHostService: Sendable {
         var pairings: [String: [String]] = [:]
         /// 開了「通知帶內容」的裝置(`include_preview`,#961)。
         var previews: Set<String> = []
+        /// 裝置 id → 配對密鑰的雜湊(`push.status.result.key_hash`,#955;只有 `push.install` 帶合格密鑰才有)。
+        var keyHashes: [String: String] = [:]
         var pluginInstalled = false
         var pluginInstalledByPurrdr = false
 
@@ -190,7 +192,10 @@ final class FakeHostService: Sendable {
                 "type": type, "request_id": requestID as Any, "plugin_installed": pluginInstalled,
                 "paired": pairings[deviceID] != nil, "other_devices": pairings.keys.filter { $0 != deviceID }.count,
             ]
-            if type == "push.status.result", pairings[deviceID] != nil { result["include_preview"] = previews.contains(deviceID) }
+            if type == "push.status.result", pairings[deviceID] != nil {
+                result["include_preview"] = previews.contains(deviceID)
+                if let hash = keyHashes[deviceID] { result["key_hash"] = hash }
+            }
             return result
         }
     }
@@ -692,6 +697,8 @@ final class FakeHostService: Sendable {
                     host.pluginInstalledByPurrdr = true
                 }
                 host.pairings[deviceID] = muted
+                host.keyHashes[deviceID] = (message["pairing"] as? [String: Any])?["key"].flatMap { $0 as? String }
+                    .flatMap { PushPairingKey(hex: $0)?.hash }
                 if (message["pairing"] as? [String: Any])?["include_preview"] as? Bool == true {
                     host.previews.insert(deviceID)
                 } else {
@@ -699,6 +706,7 @@ final class FakeHostService: Sendable {
                 }
             case "push.remove":
                 host.pairings[deviceID] = nil
+                host.keyHashes[deviceID] = nil
                 host.previews.remove(deviceID)
                 if host.pairings.isEmpty && host.pluginInstalledByPurrdr {
                     if let failure = settings.pushRemoveFailure { return errorReply("push_plugin_failed", failure) }

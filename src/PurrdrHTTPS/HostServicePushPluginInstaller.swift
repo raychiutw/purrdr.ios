@@ -25,7 +25,8 @@ public struct HostServicePushPluginInstaller: PushPluginInstalling {
         let supportsPreview = try await connection.hostServiceInfo().features?.contains("push_preview") == true
         return PushPluginStatus(
             user: nil, isPaired: result.paired, pluginInstalled: result.pluginInstalled, otherPairedDevices: result.otherDevices,
-            supportsPreview: supportsPreview, includePreview: supportsPreview ? result.includePreview : nil)
+            supportsPreview: supportsPreview, includePreview: supportsPreview ? result.includePreview : nil,
+            keyHash: result.keyHash)
     }
 
     public func install(_ pairing: PushPairingFile) async throws {

@@ -923,6 +923,11 @@ public final class PushModel {
         let device: PushDeviceIdentity
         do { device = try service.device() } catch { return stop(Self.deviceIDUnavailable(error)) }
         state = .turningOn
+        // 重裝或換 app 後主機上還留著舊配對、本機沒有紀錄:先撤銷後台的舊雜湊,新密鑰註冊後後台才不會有孤兒(#955)。
+        // 查不到狀態或主機不回報雜湊就照舊,不擋開啟。
+        if let stale = (try? await installer.status())?.keyHash, stale != service.store.keyHash(forHost: hostID) {
+            await service.revoke(keyHash: stale)
+        }
         let key = PushPairingKey.generate()
         let tokenHex = PushService.hex(deviceToken)
         let defaultKinds = service.settings.defaultKinds(for: kindContext)
