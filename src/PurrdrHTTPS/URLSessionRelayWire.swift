@@ -86,7 +86,7 @@ final class URLSessionRelayWire: RelayWireSession, @unchecked Sendable {
         session.finishTasksAndInvalidate()
     }
 
-    /// 升級被拒的 HTTP 狀態對應成中繼的明確錯誤(ADR-0019);其他當成連線中斷。
+    /// 升級被拒的 HTTP 狀態對應成中繼的明確錯誤(purrdr.server#ADR-0019);其他當成連線中斷。
     private static func map(response: URLResponse?) -> any Error {
         switch (response as? HTTPURLResponse)?.statusCode {
         case 429: RelayConnectionError.quotaExhausted

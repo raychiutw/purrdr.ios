@@ -93,4 +93,35 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case codexPaneTitle
     /// 新裝置核准 `device_approvals.subscribe`／`device_approval.answer`(raychiutw/purrdr.host#205)。只用來說明「哪個功能需要更新」;能力名稱(`welcome.features` 的字串)只寫在 `DeviceApprovalFeature.name` 一處。
     case deviceApproval
+    /// Pane 終端機重播 `pane.terminal.replay`(raychiutw/purrdr.host#202;`welcome.features` 的 `terminal_replay`)。
+    case terminalReplay
+    /// 截斷的工具結果分頁讀全文 `conversation.tool_output`(raychiutw/purrdr.host#200;`welcome.features` 的 `paged_tool_output`)。
+    case pagedToolOutput
+    /// 純終端機 Pane 的 shell 活動 `agents.list` 的 `panes[].shell_activity`(raychiutw/purrdr.host#203;`welcome.features` 的 `shell_activity`)。
+    case shellActivity
+    /// 中繼模式 `relay.status`／`install`／`remove` 與經中繼服務連線(raychiutw/purrdr.host#219;`welcome.features` 的 `relay_mode`)。
+    case relayMode
+
+    /// `welcome.features` 有沒有宣告這項能力(沒登記能力名稱的功能一律 `false`)。
+    public func isAdvertised(in features: [String]?) -> Bool {
+        guard let name = capabilityName else { return false }
+        return features?.contains(name) == true
+    }
+
+    /// 錯誤訊息用的名稱:有能力名稱用它,否則用 case 名稱。
+    public var capabilityLabel: String { capabilityName ?? rawValue }
+
+    /// `welcome.features` 裡的能力名稱;**這些字串只寫在這裡**(#1070),其他地方一律問它。
+    /// 沒有登記的功能(版本門檻已統一、不靠能力判斷)是 `nil`。
+    public var capabilityName: String? {
+        switch self {
+        case .terminalReplay: "terminal_replay"
+        case .pagedToolOutput: "paged_tool_output"
+        case .shellActivity: "shell_activity"
+        case .relayMode: "relay_mode"
+        case .codexPaneTitle: "codex_pane_title"
+        case .pushPreview: "push_preview"
+        default: nil
+        }
+    }
 }

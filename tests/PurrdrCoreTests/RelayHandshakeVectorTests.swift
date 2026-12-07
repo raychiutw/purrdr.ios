@@ -3,7 +3,7 @@ import PurrdrHTTPS
 import PurrdrTestSupport
 import Testing
 
-/// 中繼握手對拍(#979、purrdr.host ADR-0027):以 purrdr.host 的 `vectors.json` 逐欄比對 app 端的
+/// 中繼握手對拍(#979、purrdr.host#ADR-0027):以 purrdr.host 的 `vectors.json` 逐欄比對 app 端的
 /// ML-KEM-768 與手寫 Noise NKpsk0。向量固定所有亂數,所以每個位元組都要一致。
 @Suite("中繼握手:對拍 purrdr.host 的測試向量")
 struct RelayHandshakeVectorTests {

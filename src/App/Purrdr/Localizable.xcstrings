@@ -2625,6 +2625,17 @@
         }
       }
     },
+    "Back on %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 恢復。"
+          }
+        }
+      }
+    },
     "Back to Editing" : {
       "extractionState" : "manual",
       "localizations" : {

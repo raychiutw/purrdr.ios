@@ -3,7 +3,7 @@ import PurrdrHTTPS
 import PurrdrTestSupport
 import Testing
 
-/// 中繼接回與序號補送對拍(#982、purrdr.host ADR-0029):以 purrdr.host 的 `fixtures/relay-resume/vectors.json`
+/// 中繼接回與序號補送對拍(#982、purrdr.host#ADR-0029):以 purrdr.host 的 `fixtures/relay-resume/vectors.json`
 /// 逐案比對 app 端的框格式、重送緩衝、接收端去重與 ack 時機。向量是主機端手寫的規格,不是從實作算出來的。
 @Suite("中繼接回:對拍 purrdr.host 的測試向量")
 struct RelayResumeVectorTests {

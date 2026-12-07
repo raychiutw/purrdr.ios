@@ -5,7 +5,7 @@ import PurrdrTestSupport
 import Synchronization
 import Testing
 
-/// 中繼模式斷線後的序號補送與去重(#982、purrdr.host ADR-0029):對假主機(照規格扮演主機端的序號與重送緩衝)跑,
+/// 中繼模式斷線後的序號補送與去重(#982、purrdr.host#ADR-0029):對假主機(照規格扮演主機端的序號與重送緩衝)跑,
 /// 不連網路、不加密。斷線瞬間連續送訊息,驗證不漏、不重複。
 @Suite("中繼接回:斷線補送、去重與重新同步", .timeLimit(.minutes(1)))
 struct RelayResumableSessionTests {

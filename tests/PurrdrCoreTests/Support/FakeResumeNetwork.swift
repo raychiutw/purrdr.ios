@@ -12,7 +12,7 @@ struct PlainFrameChannel: RelayFrameChannel {
     mutating func open(_ ciphertext: Data) throws -> RelayFrame? { try codec.decode(ciphertext) }
 }
 
-/// 主機端的接回狀態(purrdr.host ADR-0029,測試替身):每個 session id 一份,跨多次連線存活。
+/// 主機端的接回狀態(purrdr.host#ADR-0029,測試替身):每個 session id 一份,跨多次連線存活。
 struct FakeHostSession {
     var sendBuffer = RelaySendBuffer()
     var receive = RelayReceiveState(now: ContinuousClock.now)
@@ -25,7 +25,7 @@ struct FakeHostSession {
     var lastAck: UInt64 = 0
 }
 
-/// 假的中繼網路與主機(不連網路、不加密):照 ADR-0029 扮演主機端的序號、重送緩衝與接回回覆,
+/// 假的中繼網路與主機(不連網路、不加密):照 purrdr.host#ADR-0029 扮演主機端的序號、重送緩衝與接回回覆,
 /// 測試用它讓 app 的 `RelayResumableSession` 經歷斷線瞬間、補送與去重。
 final class FakeResumeNetwork: Sendable {
     /// 重連時主機的行為。

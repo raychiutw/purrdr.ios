@@ -6,7 +6,7 @@ import Synchronization
 
 /// 假的中繼(#979):行程內、不連網路,同時扮演「後台發憑證」、「中繼服務」與「主機的握手層」。
 ///
-/// 主機這一端是獨立照 ADR-0027 寫的響應端(不重用 app 的發起端程式碼,只共用 Noise 原語),
+/// 主機這一端是獨立照 purrdr.host#ADR-0027 寫的響應端(不重用 app 的發起端程式碼,只共用 Noise 原語),
 /// 握手完成後把解密的文字轉給真的 `FakeHostService`(經 WebSocket),回覆再加密送回。
 /// 記錄 app 做了什麼(領了幾次憑證、第一個加密訊息的內容、有沒有主動關閉),測試以這些記錄守門。
 final class FakeRelay: RelayTicketProviding, RelayWireConnecting, Sendable {
@@ -44,7 +44,7 @@ final class FakeRelay: RelayTicketProviding, RelayWireConnecting, Sendable {
         (try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation: hostStaticSecret).publicKey.rawRepresentation) ?? Data()
     }
     private let service: FakeHostService?
-    /// 假主機端的接回狀態(ADR-0029):每個 session id 一份,跨連線存活。
+    /// 假主機端的接回狀態(purrdr.host#ADR-0029):每個 session id 一份,跨連線存活。
     private let hostSessions = Mutex<[String: FakeHostSession]>([:])
     private let wireList = Mutex<[FakeRelayWire]>([])
     /// 後台下發的中繼網址;`nil` 模擬舊後台或後台尚未開通中繼網址(回應沒有 `relayUrl`)。
@@ -206,7 +206,7 @@ final class FakeRelayWire: RelayWireSession, Sendable {
     func hostDisconnects() { fromHost.finish() }
 }
 
-/// 假主機的握手層(響應端,ADR-0027)。
+/// 假主機的握手層(響應端,purrdr.host#ADR-0027)。
 final class FakeRelayHost: Sendable {
     let staticSecret: Data
     let behavior: FakeRelay.Behavior
@@ -279,7 +279,7 @@ final class FakeRelayHost: Sendable {
             wire.deliver(.binary(plaintextError("relay_overloaded")))
             return
         }
-        // 權杖之後是接回請求(ADR-0029):回覆認得與否,認得就補送主機還欠 app 的。
+        // 權杖之後是接回請求(purrdr.host#ADR-0029):回覆認得與否,認得就補送主機還欠 app 的。
         guard let second = await nextFrame(&iterator, &channel), case .resumeRequest(let request) = second else { return }
         let negotiated = relay.negotiate(request)
         let box = ChannelBox(channel)
