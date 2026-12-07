@@ -46,6 +46,10 @@ public protocol TerminalSessionModel: AnyObject, Observable {
     var hasRemoteScrollGesture: Bool { get }
     /// 要求模擬器保留的本機 scrollback 行數(Pane 終端機對應主機保存的歷史上限);`nil` 用預設。
     var scrollbackLines: Int? { get }
+    /// 登入 Shell 撞到上限時,主機上這支裝置還開著的 shell(#1071),讓使用者挑一個關掉;其他終端機是空的。
+    var openShells: [LoginShellSummary] { get }
+    /// 關掉 `openShells` 裡的一個,成功後自動重新連線。
+    func closeOpenShell(id: String)
     /// 終端機模擬器看得到遠端程式的模式(登入 Shell 的 PTY);Pane 終端機經 herdr,看不到。
     var seesProgramModes: Bool { get }
     /// 主機回報的程式輸入模式(登入 Shell 經主機服務,#907);`nil` 是沒有(Pane 終端機、舊主機服務、SSH 的 PTY)。
@@ -92,6 +96,8 @@ extension TerminalSessionModel {
     public var hasRemoteScrollGesture: Bool { false }
     /// 本機 scrollback 的行數;`nil` 是模擬器預設。
     public var scrollbackLines: Int? { nil }
+    public var openShells: [LoginShellSummary] { [] }
+    public func closeOpenShell(id: String) {}
     public func released() async {}
     public var canCloseSession: Bool { false }
     public func closeSession() {}

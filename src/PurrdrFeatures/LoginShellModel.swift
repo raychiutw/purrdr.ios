@@ -26,7 +26,7 @@ public final class LoginShellSlot {
 /// scrollback 也在本機，所以滑動交給模擬器自己捲。
 @MainActor
 @Observable
-public final class LoginShellModel: TerminalSessionModel, TerminalTextSelecting {
+public final class LoginShellModel: TerminalSessionModel, TerminalTextSelecting, TerminalReplayRendering {
     /// 格數上限(與 Pane 終端機相同)。
     static let maxColumns = 500
     static let maxRows = 200
@@ -43,6 +43,10 @@ public final class LoginShellModel: TerminalSessionModel, TerminalTextSelecting 
     public var notice: DisplayedError?
     public let title: String
     public var usesRemoteScroll: Bool { false }
+    /// 本機 scrollback 與 Pane 終端機一致(#1071)。
+    public var scrollbackLines: Int? { PaneTerminalModel.scrollbackLines }
+    /// 撞到每支裝置 3 個的上限時,主機上還開著的 shell,讓使用者挑一個關掉。
+    public private(set) var openShells: [LoginShellSummary] = []
     public var seesProgramModes: Bool { true }
     /// 主機服務回報的程式輸入模式(`shell.input_modes`);沒收到(舊主機服務、SSH 的 PTY)是 `nil`,改看模擬器的模式。
     public private(set) var reportedInputModes: LoginShellInputModes?
@@ -61,6 +65,7 @@ public final class LoginShellModel: TerminalSessionModel, TerminalTextSelecting 
     private var generation = 0
     private var resizeTask: Task<Void, Never>?
     private var renderer: ((Data) -> Void)?
+    private var replayRenderer: ((TerminalReplay) -> Void)?
     private var pending: [Data] = []
     /// 開不起來的原因(主機的錯誤)。
     private var failure: String?
@@ -108,10 +113,18 @@ public final class LoginShellModel: TerminalSessionModel, TerminalTextSelecting 
         case .waitingForSize, .connecting, .connected: nil
         case .disconnected, .inUse, .takenOver:
             failure.map { String(localized: "Couldn’t open the terminal on this host. \($0)") }
-                ?? String(localized: "The connection to this host was lost. Reconnect to start again.")
+                ?? disconnectedText
         case .ended: String(localized: "The terminal session has ended.")
         case .unavailable(let reason): reason
         }
+    }
+
+    /// 連線中斷的說明:主機服務的 shell 還留在主機上(接回去就是原本那個),PTY 與還沒開成的才是重新開始。
+    private var disconnectedText: String {
+        if mode == .service, slot.shellID != nil {
+            return String(localized: "The connection was lost, but your terminal is still running on the host. Reconnect to pick up where you left off.")
+        }
+        return String(localized: "The connection to this host was lost. Reconnect to start again.")
     }
 
     /// 連線中斷或 shell 結束後都可以再開一個新的 shell(舊的 shell 已經不在了)。
@@ -125,6 +138,11 @@ public final class LoginShellModel: TerminalSessionModel, TerminalTextSelecting 
         let buffered = pending
         pending = []
         buffered.forEach(renderer)
+    }
+
+    /// 畫面登記重播的畫法:先重設、以重播的格數餵、再還原成手機的格數(與 Pane 終端機同一份套用邏輯)。
+    public func attachReplayRenderer(_ renderer: @escaping (TerminalReplay) -> Void) {
+        replayRenderer = renderer
     }
 
     public func viewDidResize(columns: Int, rows: Int) {
@@ -163,6 +181,10 @@ public final class LoginShellModel: TerminalSessionModel, TerminalTextSelecting 
     public func hangUp() {
         resizeTask?.cancel()
         generation += 1
+        if mode == .undecided, shells != nil, status == .connecting {
+            // 還在問主機有沒有 login_shell 就被放開:回到畫面時重新決定並接上(之前不會記成自己放開的)。
+            releasedByUs = true
+        }
         if mode == .service {
             releasedByUs = true
             let connection = connection
@@ -181,7 +203,7 @@ public final class LoginShellModel: TerminalSessionModel, TerminalTextSelecting 
 
     /// 回到畫面:主機服務的 shell 接回去(重播離開期間的輸出);PTY 不重連。
     public func resume() {
-        guard mode == .service, releasedByUs, status == .disconnected else { return }
+        guard mode == .service || mode == .undecided, releasedByUs, status == .disconnected else { return }
         connect()
     }
 
@@ -221,13 +243,43 @@ public final class LoginShellModel: TerminalSessionModel, TerminalTextSelecting 
     }
 
     private func closeFailed() {
+        // shell 還在:回到畫面或重新連線時接回去,不是新開一個。
+        releasedByUs = true
         notice = DisplayedError(
             String(localized: "Couldn’t close the terminal. Try again."), category: "Terminal", code: "loginShellCloseFailed")
         status = .disconnected
     }
 
+    /// 關掉主機上還開著的一個 shell(撞到上限時的出路),成功後重新連線;失敗留著清單並提示。
+    public func closeOpenShell(id: String) {
+        guard let shells else { return }
+        Task { [weak self] in
+            do {
+                try await shells.closeLoginShell(id: id)
+            } catch LoginShellError.notFound {
+                // 已經不在了,當作關掉。
+            } catch {
+                self?.notice = DisplayedError(
+                    String(localized: "Couldn’t close the terminal. Try again."), category: "Terminal", code: "loginShellCloseFailed")
+                return
+            }
+            guard let self else { return }
+            self.openShells.removeAll { $0.id == id }
+            if self.slot.shellID == id { self.slot.shellID = nil }
+            self.reconnect()
+        }
+    }
+
+    private func loadOpenShells(_ shells: any LoginShellHosting) {
+        Task { [weak self] in
+            let listed: [LoginShellSummary]? = try? await shells.listLoginShells()
+            self?.openShells = listed ?? []
+        }
+    }
+
     private func connect() {
         guard let size else { return }
+        openShells = []
         outbox?.finish()
         generation += 1
         let generation = generation
@@ -308,7 +360,12 @@ public final class LoginShellModel: TerminalSessionModel, TerminalTextSelecting 
     private static func obtain(
         _ shells: any LoginShellHosting, existing: String?, size: (columns: Int, rows: Int)
     ) async throws -> (LoginShellConnection, Bool) {
-        if let existing {
+        // 沒有記著的 id(app 重開)就找回主機上這支裝置最近一個沒人接著的 shell,不留下孤兒。
+        var target: String? = existing
+        if target == nil, let listed = try? await shells.listLoginShells() {
+            target = listed.filter { !$0.attached }.max { $0.openedAt < $1.openedAt }?.id
+        }
+        if let existing = target {
             do {
                 return (try await shells.attachLoginShell(id: existing, columns: size.columns, rows: size.rows), false)
             } catch LoginShellError.notFound {
@@ -324,7 +381,12 @@ public final class LoginShellModel: TerminalSessionModel, TerminalTextSelecting 
         case .replay(let replay):
             // 重設後餵歷史與目前畫面;格數是接上時帶的,與畫面一致。模式等主機接著回報。
             reportedInputModes = nil
-            render(Data([0x1B, 0x63]) + replay.bytes)
+            if let replayRenderer {
+                // 畫面先重設、以重播的格數餵、再還原手機的格數(歷史與畫面是主機那個格數排的)。
+                replayRenderer(replay)
+            } else {
+                render(PaneTerminalModel.replayReset + replay.bytes)
+            }
             return nil
         case .output(let data):
             render(data)
@@ -391,6 +453,7 @@ public final class LoginShellModel: TerminalSessionModel, TerminalTextSelecting 
         outbox = nil
         if let shellError = error as? LoginShellError, shellError == .limitReached {
             failure = String(localized: "This device already has 3 terminals open. Close one first.")
+            if let hosting = shells { loadOpenShells(hosting) }
         } else {
             failure = HostErrorText.message(for: error)
         }

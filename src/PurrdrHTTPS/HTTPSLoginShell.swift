@@ -44,6 +44,25 @@ extension HTTPSHostConnection: LoginShellHosting {
         }
     }
 
+    public func listLoginShells() async throws -> [LoginShellSummary] {
+        guard try await supportsLoginShell() else { throw HostServiceError.unsupported(Self.loginShellFeature) }
+        let session = try await liveSession()
+        let reply = try await withDeadline(HostCommandDeadline.standard) {
+            try await self.send(on: session) { .shellList(.init(requestId: $0)) }
+        }
+        guard case .shellListResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
+        return result.shells.map { LoginShellSummary(id: $0.shellId, openedAt: $0.openedAt, attached: $0.attached) }
+    }
+
+    public func closeLoginShell(id: String) async throws {
+        guard try await supportsLoginShell() else { throw HostServiceError.unsupported(Self.loginShellFeature) }
+        let session = try await liveSession()
+        let reply = try await withDeadline(HostCommandDeadline.standard) {
+            try await self.send(on: session) { .shellClose(.init(requestId: $0, shellId: id)) }
+        }
+        guard case .shellCloseResult = reply else { throw HostServiceError.unexpectedResponse }
+    }
+
     /// `shell.attach.result` 之後是重播分塊與結束標記(分塊 index 要從 0 連續、數量一致,否則視為不完整)。
     private static func readAttachReplay(
         session: HostServiceSession, id: String, columns: Int, rows: Int

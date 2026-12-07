@@ -15779,6 +15779,17 @@
         }
       }
     },
+    "Terminal %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "終端機 %lld"
+          }
+        }
+      }
+    },
     "Terminal Input" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16019,6 +16030,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "連線中斷了,正在重新傳送…"
+          }
+        }
+      }
+    },
+    "The connection was lost, but your terminal is still running on the host. Reconnect to pick up where you left off." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連線中斷了，但你的終端機還在主機上執行。重新連線就能接回原本的畫面。"
           }
         }
       }

@@ -172,6 +172,20 @@ struct HostOverviewTests {
         #expect(modelWithout.overview?.showsLoginShell == false)
     }
 
+    @Test("登入 Shell 挑選鈕:沒開過詳細頁也列出 HTTPS 主機;讀到沒有 login_shell 或唯讀就不列")
+    func loginShellPickerFollowsKnownFacts() async {
+        let unknown = Self.httpsModel(connection: InMemoryHostService(features: ["login_shell"]).connection())
+        #expect(unknown.screens.hostPicker(for: .loginShell).options.count == 1)
+
+        let without = Self.httpsModel(connection: InMemoryHostService().connection())
+        await without.refreshOverviewFacts()
+        #expect(without.screens.hostPicker(for: .loginShell).options.isEmpty)
+
+        let readOnly = Self.httpsModel(connection: InMemoryHostService(readOnly: true, features: ["login_shell"]).connection())
+        await readOnly.refreshOverviewFacts()
+        #expect(readOnly.screens.hostPicker(for: .loginShell).options.isEmpty)
+    }
+
     @Test("唯讀裝置沒有登入 Shell 入口,即使主機有 login_shell")
     func readOnlyHasNoLoginShell() async {
         let service = InMemoryHostService(readOnly: true, features: ["login_shell"])
@@ -186,7 +200,6 @@ struct HostOverviewTests {
         let model = Self.httpsModel(connection: service.connection())
         await model.refreshOverviewFacts()
         #expect(model.overview?.showsLoginShell == true)
-        #expect(!model.anyHostSupportsShell)
         #expect(!model.selectedHostSupportsFiles)
     }
 

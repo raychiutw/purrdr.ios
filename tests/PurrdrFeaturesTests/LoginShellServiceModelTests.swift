@@ -25,6 +25,10 @@ final class FakeLoginShells: LoginShellHosting, Sendable {
         var openError: (any Error)?
         var attachErrors: [String: LoginShellError] = [:]
         var closeError: (any Error)?
+        /// `shell.list` 回的清單與錯誤;`closedByID` 是 `closeLoginShell` 收到的 id。
+        var listed: [LoginShellSummary] = []
+        var listError: (any Error)?
+        var closedByID: [String] = []
         var replay = TerminalReplay(columns: 80, rows: 24, bytes: Data("history$ ".utf8))
         var continuations: [String: AsyncStream<LoginShellEvent>.Continuation] = [:]
     }
@@ -66,6 +70,21 @@ final class FakeLoginShells: LoginShellHosting, Sendable {
         if let failure { throw failure }
         let replay: TerminalReplay = state.withLock { $0.replay }
         return connection(id: id, replay: replay)
+    }
+
+    func listLoginShells() async throws -> [LoginShellSummary] {
+        let failure: (any Error)? = state.withLock { $0.listError }
+        if let failure { throw failure }
+        return state.withLock { $0.listed }
+    }
+
+    func closeLoginShell(id: String) async throws {
+        let failure: (any Error)? = state.withLock { $0.closeError }
+        if let failure { throw failure }
+        state.withLock { state in
+            state.closedByID.append(id)
+            state.listed.removeAll { $0.id == id }
+        }
     }
 
     private func connection(id: String, replay: TerminalReplay?) -> LoginShellConnection {
@@ -381,5 +400,125 @@ struct LoginShellServiceModelTests {
         await LoginShellModelTests.eventually { model.status == .disconnected }
 
         #expect(model.bannerText != nil)
+    }
+
+    // MARK: - #1071
+
+    @Test("app 重開(沒有記著的 id):接回主機上最近一個沒人接著的 shell,不另開新的")
+    func recoversOrphanAfterRestart() async throws {
+        let shells = FakeLoginShells()
+        shells.update {
+            $0.listed = [
+                LoginShellSummary(id: "old", openedAt: "2026-12-01T10:00:00Z", attached: false),
+                LoginShellSummary(id: "newer", openedAt: "2026-12-02T10:00:00Z", attached: false),
+                LoginShellSummary(id: "busy", openedAt: "2026-12-03T10:00:00Z", attached: true),
+            ]
+        }
+        let slot = LoginShellSlot()
+        let (model, _) = await Self.connected(shells, slot: slot)
+
+        #expect(shells.read { $0.attaches } == ["newer"])
+        #expect(shells.read { $0.opens.isEmpty })
+        #expect(slot.shellID == "newer")
+        #expect(model.status == .connected)
+    }
+
+    @Test("讀不到清單(舊主機服務、錯誤):照舊開新的")
+    func listFailureOpensNew() async throws {
+        let shells = FakeLoginShells()
+        shells.update { $0.listError = HostServiceError.unsupported("shell.list") }
+        let (model, _) = await Self.connected(shells)
+
+        #expect(shells.read { $0.opens.count } == 1)
+        #expect(model.status == .connected)
+    }
+
+    @Test("撞到上限:列出主機上還開著的 shell;關掉一個後自動重新連線")
+    func limitReachedOffersClosing() async throws {
+        let shells = FakeLoginShells()
+        shells.update {
+            $0.openError = LoginShellError.limitReached
+            $0.listed = [
+                LoginShellSummary(id: "a", openedAt: "2026-12-01T10:00:00Z", attached: true),
+                LoginShellSummary(id: "b", openedAt: "2026-12-02T10:00:00Z", attached: true),
+                LoginShellSummary(id: "c", openedAt: "2026-12-03T10:00:00Z", attached: true),
+            ]
+        }
+        let (model, _) = Self.model(shells)
+        model.viewDidResize(columns: 80, rows: 24)
+        await LoginShellModelTests.eventually { model.openShells.count == 3 }
+
+        shells.update { $0.openError = nil }
+        model.closeOpenShell(id: "a")
+        await LoginShellModelTests.eventually { model.status == .connected }
+
+        #expect(shells.read { $0.closedByID } == ["a"])
+        #expect(model.openShells.isEmpty)
+    }
+
+    @Test("關閉清單裡的 shell 失敗:留著清單、提示")
+    func closingOpenShellFailure() async throws {
+        let shells = FakeLoginShells()
+        shells.update {
+            $0.openError = LoginShellError.limitReached
+            $0.listed = [LoginShellSummary(id: "a", openedAt: "2026-12-01T10:00:00Z", attached: true)]
+        }
+        let (model, _) = Self.model(shells)
+        model.viewDidResize(columns: 80, rows: 24)
+        await LoginShellModelTests.eventually { model.openShells.count == 1 }
+
+        shells.update { $0.closeError = HostServiceError.unexpectedResponse }
+        model.closeOpenShell(id: "a")
+        await LoginShellModelTests.eventually { model.notice != nil }
+
+        #expect(model.openShells.count == 1)
+    }
+
+    @Test("本機 scrollback 與 Pane 終端機一致")
+    func scrollbackMatchesPane() {
+        let (model, _) = Self.model(FakeLoginShells())
+        #expect(model.scrollbackLines == PaneTerminalModel.scrollbackLines)
+    }
+
+    @Test("重播:畫面登記了重播的畫法就整份交給它(由它先 resize 再還原),不再送重設加 bytes")
+    func replayGoesToRenderer() async throws {
+        let shells = FakeLoginShells()
+        let slot = LoginShellSlot(shellID: "sh9")
+        let (model, rendered) = Self.model(shells, slot: slot)
+        var replays: [TerminalReplay] = []
+        model.attachReplayRenderer { replays.append($0) }
+
+        model.viewDidResize(columns: 80, rows: 24)
+        await LoginShellModelTests.eventually { model.status == .connected }
+
+        #expect(replays.count == 1)
+        #expect(replays.first?.columns == 80)
+        #expect(!rendered.text.contains("history$ "))
+    }
+
+    @Test("連線中斷但 shell 還在:說明是接回去,不是重新開始")
+    func disconnectedExplainsShellSurvives() async throws {
+        let shells = FakeLoginShells()
+        let (model, _) = await Self.connected(shells)
+
+        shells.push(.disconnected, to: "sh1")
+        await LoginShellModelTests.eventually { model.status == .disconnected }
+
+        #expect(model.bannerText?.contains("still running") == true)
+    }
+
+    @Test("關閉失敗後 shell 還在:回到畫面會接回去")
+    func closeFailureResumes() async throws {
+        let shells = FakeLoginShells()
+        let (model, _) = await Self.connected(shells)
+        shells.update { $0.closeError = HostServiceError.unexpectedResponse }
+
+        model.closeSession()
+        await LoginShellModelTests.eventually { model.notice != nil }
+        shells.update { $0.closeError = nil }
+        model.resume()
+        await LoginShellModelTests.eventually { model.status == .connected }
+
+        #expect(shells.read { $0.attaches } == ["sh1"])
     }
 }

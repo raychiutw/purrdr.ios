@@ -310,16 +310,19 @@ struct TerminalBanner: View {
     let model: any TerminalSessionModel
 
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack {
-                message
-                Spacer(minLength: 8)
-                action
+        VStack(alignment: .leading, spacing: 8) {
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    message
+                    Spacer(minLength: 8)
+                    action
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    message
+                    action
+                }
             }
-            VStack(alignment: .leading, spacing: 8) {
-                message
-                action
-            }
+            openShellRows
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
@@ -327,6 +330,21 @@ struct TerminalBanner: View {
         .background(AppSurface.card)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("terminal.banner")
+    }
+
+    /// 撞到終端機數量上限時,列出主機上還開著的,每個一顆「Close」(#1071)。
+    @ViewBuilder
+    private var openShellRows: some View {
+        ForEach(Array(model.openShells.enumerated()), id: \.element.id) { index, shell in
+            HStack {
+                Text("Terminal \(index + 1)")
+                    .font(.subheadline)
+                Spacer(minLength: 8)
+                Button("Close") { model.closeOpenShell(id: shell.id) }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("terminal.openShell.close.\(shell.id)")
+            }
+        }
     }
 
     private var message: some View {
@@ -788,7 +806,7 @@ struct TerminalScreen: UIViewRepresentable {
         if let statusBarHost = model as? any StatusBarHosting {
             screen.onScreenText = { [weak statusBarHost] text in statusBarHost?.setScreenText(text) }
         }
-        (model as? any LocalScrollReporting)?.attachReplayRenderer { [weak view] replay in
+        (model as? any TerminalReplayRendering)?.attachReplayRenderer { [weak view] replay in
             view?.getTerminal().feedReplay(replay)
         }
         (model as? any LocalScrollReporting)?.attachLocalScroller { [weak view] in

@@ -381,10 +381,7 @@ public final class HostsModel {
         member(for: host).planUsageSource(for: agent)
     }
 
-    /// 「⋯」選單要不要有登入 Shell 與檔案：有任何一台支援就有(挑選鈕能選;HTTPS 主機沒有，ADR-0010)。
-    public var anyHostSupportsShell: Bool { !hostOptions { $0.supportsLoginShell }.isEmpty }
-
-    /// 選取中主機沒有登入 Shell 與檔案(HTTPS 主機,ADR-0010)。檔案 tab 顯示「不支援」。
+    /// 選取中主機沒有檔案(HTTPS 主機的檔案 tab 仍只看 SSH,ADR-0010)。檔案 tab 顯示「不支援」。
     public var selectedHostSupportsFiles: Bool {
         guard case .host(let id) = selection, let host = hosts.first(where: { $0.id == id }) else { return true }
         return host.supportsLoginShell
@@ -456,9 +453,12 @@ public final class HostsModel {
             isSaved: configuration != nil)
     }
 
-    /// 登入 Shell 的主機挑選鈕列得出這台主機:SSH,或 HTTPS 且主機服務有 `login_shell`(檔案的挑選鈕仍只看 SSH)。
+    /// 登入 Shell 的主機挑選鈕列得出這台主機(檔案的挑選鈕仍只看 SSH):SSH 主機,或 HTTPS 主機且主機服務沒有被確認缺少 `login_shell`
+    /// (還沒讀到能力時先列出,不依賴開過主機詳細頁;真的沒有時開啟會說明);唯讀裝置不列(與主機詳細頁一致)。
     func offersLoginShell(_ host: HostConfiguration) -> Bool {
-        host.supportsLoginShell || state(for: host.id).hasLoginShell == true
+        let state = state(for: host.id)
+        if state.readOnly.isReadOnly { return false }
+        return host.supportsLoginShell || state.hasLoginShell != false
     }
 
     /// 登入 Shell 入口:SSH 主機,或 HTTPS 主機且主機服務有 `login_shell`;唯讀裝置沒有;範例主機有(`configuration` 為 `nil`)。
