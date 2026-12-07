@@ -496,7 +496,6 @@ struct DemoHostTailscaleCheckTests {
 
         await HerdrClient(connection: connection).allowTailscaleCheckRetry()
         let retried = Task { _ = try await HerdrClient(connection: connection).snapshot() }
-        try await Task.sleep(for: .milliseconds(500))
         try await eventually { prompts.prompts.compactMap { $0 }.count == 2 }
         await prompts.prompts.compactMap { $0 }.last?.cancel()
         await #expect(throws: SSHConnectionError.tailscaleCheckCancelled) { try await retried.value }
