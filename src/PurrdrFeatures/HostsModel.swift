@@ -210,6 +210,8 @@ public final class HostsModel {
     }
     /// 等待(HTTPS 偵測 Agent 的重試間隔);測試注入。
     private let sleep: Sleep
+    /// 多種連線方式時各主機目前走哪一條(#899)。
+    let connectionPaths = HostConnectionPaths()
     /// 各清單骨架的列數(上次的數量,#496)。
     private let skeletonRowCounts: any SkeletonRowCountStore
 
@@ -410,7 +412,7 @@ public final class HostsModel {
         let configuration: HostConfiguration?
         if case .host(let hostID) = selected {
             guard let found = hosts.first(where: { $0.id == hostID }) else { return nil }
-            configuration = found
+            configuration = connectionPaths.effective(found)
         } else {
             configuration = nil
         }
@@ -453,7 +455,7 @@ public final class HostsModel {
             showsUsage: hasUsageSource, showsHostService: pairedHostService,
             showsLoginShell: Self.showsLoginShell(configuration, isReady: isReady, state: id.map { state(for: $0) }),
             canShare: configuration != nil, hasHostSettings: configuration != nil && isReady,
-            isSaved: configuration != nil)
+            isSaved: configuration != nil, activeRoute: (configuration?.alternateConnections.isEmpty == false) ? method : nil)
     }
 
     /// 登入 Shell 的主機挑選鈕列得出這台主機:SSH,或 HTTPS 且主機服務有 `login_shell`(檔案的挑選鈕仍只看 SSH)。
@@ -612,7 +614,8 @@ public final class HostsModel {
 
     /// 主機編輯頁的主機服務與已配對裝置區塊(#290、#291)用的連線：已配對的 HTTPS 主機才有。
     public func hostStatusConnection(for id: UUID) -> (any HostConnection)? {
-        guard let host = hosts.first(where: { $0.id == id }), canConnect(host) else { return nil }
+        guard let stored = hosts.first(where: { $0.id == id }), canConnect(stored) else { return nil }
+        let host = connectionPaths.effective(stored)
         if host.ssh != nil { return connections.ssh.hostStatusConnection(for: host) }
         return connections.https.connection(for: host)
     }
@@ -764,6 +767,8 @@ public final class HostsModel {
         changeRecorder?.hostSaved(host.id)
         hosts = (try? sortedHosts()) ?? hosts
         refreshPairing()
+        // 設定改了:目前路徑從(可能新的)主要連線方式重新開始(#899)。
+        connectionPaths.forget(host.id)
         dropChannel(of: host.id)
         members[.host(host.id)] = nil
         if selectingHost { select(.host(host.id)) }
@@ -849,6 +854,7 @@ public final class HostsModel {
             let previous = hosts.first { $0.id == host.id }
             try store.save(host)
             if let previous, previous.connection != host.connection {
+                connectionPaths.forget(host.id)
                 dropChannel(of: host.id)
                 members[.host(host.id)] = nil
                 reselect = reselect || selection == .host(host.id)
@@ -892,6 +898,7 @@ public final class HostsModel {
         offlineQueues.discard(.host(id))
         hosts.removeAll { $0.id == id }
         let dropping = connections.drop(id)
+        connectionPaths.forget(id)
         members[.host(id)] = nil
         conversationPrefetcher?.forget(host: .host(id))
         preferences.removeAll(for: .host(id))
@@ -1228,6 +1235,8 @@ public final class HostsModel {
     /// 回到前景(#550):背景超過保留時間就丟棄重撥,沒超過沿用現有連線。
     public func sceneDidBecomeActive(at date: Date) async {
         await connections.sceneDidBecomeActive(at: date)
+        // 多種連線方式(#899):重撥沿用目前路徑;重撥後順便看有沒有更優先的路徑(檢查間隔內不重複)。
+        await evaluateConnectionPaths()
     }
 
     // MARK: - 內部
@@ -1364,15 +1373,17 @@ public final class HostsModel {
                 host: host, hostID: Self.demoID, capabilities: connections.demo.companionCapabilities(channel: companion.channel, hostService: companion.hostService),
                 preferences: preferences.store(for: host), push: pushService, environment: memberEnvironment)
         }
-        let configuration: HostConfiguration? = switch host {
+        let storedConfiguration: HostConfiguration? = switch host {
         case .demo: nil
         case .host(let id): hosts.first { $0.id == id }
         }
-        guard let configuration else {
+        guard let stored = storedConfiguration else {
             return HostMember(
                 host: host, hostID: Self.demoID, capabilities: connections.demo.demoHostCapabilities(),
                 preferences: preferences.store(for: host), push: pushService, environment: memberEnvironment)
         }
+        // 多種連線方式(#899):用目前路徑排第一的設定建連線;只有一種時原樣。
+        let configuration = connectionPaths.effective(stored)
         // 同步改了位址或 host key、使用者還沒重新確認:不開任何連線(#572)。
         let capabilities = configuration.needsReconfirmation
             ? SSHHostAdapter.blocked(configuration, consent: hostConsent)
@@ -1381,6 +1392,70 @@ public final class HostsModel {
             host: host, hostID: configuration.id.uuidString, capabilities: capabilities,
             preferences: preferences.store(for: host), push: pushService, environment: memberEnvironment, state: state(for: configuration.id),
             traits: adapter(for: configuration).traits)
+    }
+
+    // MARK: - 多種連線方式(#899)
+
+    /// 這台主機的連線方式,依撥號順序(主要在前);只有一種時是一個。
+    public func connectionMethods(of id: UUID) -> [HostConfiguration.ConnectionMethod] {
+        hosts.first { $0.id == id }?.connections.map(\.method) ?? []
+    }
+
+    /// 把某種連線方式往前(`-1`)或往後(`1`)移一格。
+    public func moveConnection(_ method: HostConfiguration.ConnectionMethod, by offset: Int, of id: UUID) {
+        guard let host = hosts.first(where: { $0.id == id }) else { return }
+        var order = host.connections.map(\.method)
+        guard let index = order.firstIndex(of: method), order.indices.contains(index + offset) else { return }
+        order.swapAt(index, index + offset)
+        saveConnections(host.reordered(order))
+    }
+
+    /// 移除一個備用連線方式;主要連線方式不能移除。
+    public func removeConnection(_ method: HostConfiguration.ConnectionMethod, of id: UUID) {
+        guard let host = hosts.first(where: { $0.id == id }), host.connectionMethod != method else { return }
+        saveConnections(host.removingAlternate(method))
+    }
+
+    /// 連線順序改了:存檔、這台的連線重建,目前路徑從新的順序重新開始。
+    private func saveConnections(_ host: HostConfiguration) {
+        do {
+            try store.save(host)
+        } catch {
+            diagnostics.error("Couldn’t save the connection order for host \(host.id): \(error)")
+            return
+        }
+        connectionPaths.forget(host.id)
+        didSave(host, selectingHost: false)
+    }
+
+    /// 檢查一遍有備用連線方式的主機(約每 60 秒由 `runConnectionPathMonitor` 呼叫):
+    /// 讀不到的依順序換路,連得上的探測更優先的路徑;換了才丟掉那台的舊連線並重建。
+    public func evaluateConnectionPaths() async {
+        guard !isDemoMode else { return }
+        for host in hosts where connectionPaths.hasAlternatives(host) && canConnect(host) {
+            let isFailing: Bool
+            if case .failed? = agentList.list(for: .host(host.id))?.phase { isFailing = true } else { isFailing = false }
+            let manager: HostConnectionManager = connections
+            let probe: ConnectionPathSelector.Attempt = { path in try await manager.probe(path, of: host) }
+            guard let method = await connectionPaths.evaluate(host: host, isFailing: isFailing, probe: probe) else { continue }
+            diagnostics.error("Host \(host.id) switched connection path to \(method.rawValue)")
+            dropChannel(of: host.id)
+            members[.host(host.id)] = nil
+            rebuildMembers()
+            agentList.retryNow()
+        }
+    }
+
+    /// 定期檢查連線路徑;等待用注入的 `sleep`。被取消就結束。
+    public func runConnectionPathMonitor() async {
+        while !Task.isCancelled {
+            await evaluateConnectionPaths()
+            do {
+                try await sleep(.seconds(ConnectionPathPolicy.checkInterval))
+            } catch {
+                return
+            }
+        }
     }
 
     /// 連線方式 → adapter:全 app 唯一依連線方式分派的地方。
@@ -1551,6 +1626,8 @@ public struct HostOverview: Equatable, Sendable {
     public var hasHostSettings: Bool
     /// 已存的主機(可編輯、移除);範例主機不是。
     public var isSaved: Bool
+    /// 有多種連線方式時目前走哪一條(主機首頁顯示「目前經 …」,#899);只有一種時是 `nil`。
+    public var activeRoute: HostConfiguration.ConnectionMethod?
 
     /// 狀態卡要不要畫骨架(#496):只有「第一次連線、還沒讀到任何內容」才畫;重連時(已有 herdr 版本)保留最後已知的內容。
     public var showsSkeleton: Bool { status == .connecting && herdrVersion == nil }
