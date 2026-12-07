@@ -57,6 +57,14 @@ public struct RelayEnrollment: Sendable {
 
     /// 啟用:成功回要存進主機設定的 `RelayAddress`。任何一步失敗都不留下半套設定(後台已註冊的雜湊會撤銷)。
     public func enroll(name: String?, endpoints: RelayEndpoints) async throws -> RelayAddress {
+        try await enroll(name: name, endpointsForKeyHash: { _ in endpoints })
+    }
+
+    /// 啟用,中繼服務網址要等雜湊註冊之後才拿得到(後台隨憑證下發,app 不內建網址):
+    /// 註冊後呼叫 `endpointsForKeyHash`;它失敗(例如後台還沒開通網址)同樣撤銷剛註冊的雜湊、不留半套設定。
+    public func enroll(
+        name: String?, endpointsForKeyHash: @Sendable (_ keyHash: String) async throws -> RelayEndpoints
+    ) async throws -> RelayAddress {
         let noisePublicKey = try await host.hostNoisePublicKey()
         let previousHash = try? await host.installedKeyHash()
         let key = randomKey()
@@ -66,6 +74,7 @@ public struct RelayEnrollment: Sendable {
         }
         try await backend.register(keyHash: keyHash, name: name)
         do {
+            let endpoints = try await endpointsForKeyHash(keyHash)
             try await host.install(key: Self.hex(key), endpoints: endpoints)
         } catch {
             // 主機沒裝上:後台那筆沒有用處,撤銷掉(撤銷失敗也不蓋掉原本的錯誤)。

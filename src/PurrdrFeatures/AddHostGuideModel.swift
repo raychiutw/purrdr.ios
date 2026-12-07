@@ -312,26 +312,11 @@ public final class AddHostGuideModel {
 
     /// 純中繼配對(#1045):「用中繼配對」入口的 model;沒接(Demo、測試、沒有中繼執行設定)就沒有入口。
     public private(set) var relayPairing: RelayPairingModel?
-    /// 匯入的 QR code 帶中繼欄位、且這個會員開通中繼模式:畫面一出現就接著中繼配對(#1045)。
-    public private(set) var relayInvitationToStart: RelayPairingInvitation?
-
     /// 「用中繼配對」要不要顯示:只有開通中繼模式的會員看得到。
     public var offersRelayPairing: Bool { relayPairing?.isOffered == true }
 
     package func attachRelayPairing(_ model: RelayPairingModel?) {
         relayPairing = model
-    }
-
-    /// 匯入連結帶中繼欄位且入口可用時,記下要自動開始的配對;交給畫面開始後清掉。
-    package func prepareRelayPairing(from url: URL) {
-        guard offersRelayPairing, let invitation = RelayPairingInvitation(link: url), invitation.relay != nil else { return }
-        relayInvitationToStart = invitation
-    }
-
-    /// 畫面已接手開始配對。
-    public func consumeRelayInvitation() -> RelayPairingInvitation? {
-        defer { relayInvitationToStart = nil }
-        return relayInvitationToStart
     }
 
     /// 接上 Agent 整合:存好主機(且主機服務就緒)後多一頁,問已啟用 Agent 的整合要不要現在安裝。沒接(Demo、測試)就照舊直接完成。

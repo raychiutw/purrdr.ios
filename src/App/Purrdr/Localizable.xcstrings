@@ -4682,6 +4682,17 @@
         }
       }
     },
+    "Couldn’t reach the host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連不到主機"
+          }
+        }
+      }
+    },
     "Couldn’t save files on this host. Check its free space and permissions." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4689,6 +4700,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法在這台主機上儲存檔案。請檢查剩餘空間與權限。"
+          }
+        }
+      }
+    },
+    "Couldn’t save this change on this device" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法把這項變更存在這支裝置上"
           }
         }
       }
@@ -8494,6 +8516,17 @@
         }
       }
     },
+    "Keep using your current connection." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請繼續使用目前的連線方式。"
+          }
+        }
+      }
+    },
     "Key" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11057,6 +11090,17 @@
         }
       }
     },
+    "Open Settings, sign in to your account, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請到設定登入你的帳號，再試一次。"
+          }
+        }
+      }
+    },
     "Open Shell" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11460,6 +11504,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已覆寫"
+          }
+        }
+      }
+    },
+    "Pair this device with the host again, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請重新讓這支裝置和主機配對，再試一次。"
+          }
+        }
+      }
+    },
+    "Pair this device with the host first" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先讓這支裝置和主機配對"
           }
         }
       }
@@ -12752,6 +12818,17 @@
         }
       }
     },
+    "Purrdr will connect to this host through its relay, with no Tailscale needed. Login Shell and Files won’t be available." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 會透過中繼連到這台主機，不需要 Tailscale。無法使用登入 Shell 和檔案。"
+          }
+        }
+      }
+    },
     "Purrdr will install a small notification helper on this host, as %@. Turning notifications off removes only this device; the helper is removed when the last device turns off." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13234,6 +13311,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "中繼模式"
+          }
+        }
+      }
+    },
+    "Relay Mode is on" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼模式已開啟"
           }
         }
       }
@@ -14037,6 +14125,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請在主機上顯示配對用的 QR code，然後掃描它。"
+          }
+        }
+      }
+    },
+    "Sign in to Purrdr first" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先登入 Purrdr"
+          }
+        }
+      }
+    },
+    "Sign in to use Relay Mode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登入才能使用中繼模式"
+          }
+        }
+      }
+    },
+    "Sign in, then scan the QR code again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先登入，再重新掃描 QR code。"
           }
         }
       }
@@ -16507,6 +16628,17 @@
         }
       }
     },
+    "The host needs an update first" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機要先更新"
+          }
+        }
+      }
+    },
     "The password you use to sign in to that host" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17585,6 +17717,17 @@
         }
       }
     },
+    "Then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "然後再試一次。"
+          }
+        }
+      }
+    },
     "There’s no such folder on the host. Check the location, or choose a folder on the host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17706,6 +17849,28 @@
         }
       }
     },
+    "This device can only look" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置只能查看"
+          }
+        }
+      }
+    },
+    "This device can’t change the host. Ask someone with full access to turn on Relay Mode." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置不能更改主機。請讓有完整權限的人開啟中繼模式。"
+          }
+        }
+      }
+    },
     "This device was removed from that host. Get a new pairing code to try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17761,6 +17926,17 @@
         }
       }
     },
+    "This host connects through Relay Mode." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機透過中繼模式連線。"
+          }
+        }
+      }
+    },
     "This host doesn’t have git yet. After you install it, tap Try Again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17790,6 +17966,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機已準備好。"
+          }
+        }
+      }
+    },
+    "This host isn’t paired with this device yet. Add it again with Relay Mode: tap + in Hosts, then choose Relay Mode." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機還沒和這支裝置配對。請用中繼模式重新加入：在「主機」點 +，然後選「中繼模式」。"
           }
         }
       }
@@ -19280,6 +19467,17 @@
         }
       }
     },
+    "This QR code pairs through Relay Mode, which needs your account." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個 QR code 要透過中繼模式配對，需要用到你的帳號。"
+          }
+        }
+      }
+    },
     "This repo’s worktree workspaces are still open. Close them first." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20072,6 +20270,17 @@
         }
       }
     },
+    "Turn On Relay Mode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟中繼模式"
+          }
+        }
+      }
+    },
     "Turn On Usage Display" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20189,6 +20398,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在關閉通知…"
+          }
+        }
+      }
+    },
+    "Turning on Relay Mode…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在開啟中繼模式…"
           }
         }
       }

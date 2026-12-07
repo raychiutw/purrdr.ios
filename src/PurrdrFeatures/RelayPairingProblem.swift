@@ -21,6 +21,8 @@ public enum RelayPairingProblem: Equatable, Sendable {
     case hostBusy
     case connectionLost
     case notEnabled
+    /// 沒登入:中繼模式要用帳號(QR code 走中繼配對時,#1045)。
+    case signInRequired
     case notReady
     case appTooOld
     case pairingInvalid
@@ -96,7 +98,8 @@ public enum RelayPairingProblem: Equatable, Sendable {
     /// 要不要多放「改用 HTTPS 或 SSH 配對」(#1046):這條路現在走不通,或要等很久。
     public var suggestsOtherMethods: Bool {
         switch self {
-        case .manualCodeNeedsQR, .qrLacksRelay, .hostCannotPairViaRelay, .notEnabled, .notReady, .quotaExhausted, .noApprovedDevice:
+        case .manualCodeNeedsQR, .qrLacksRelay, .hostCannotPairViaRelay, .notEnabled, .signInRequired, .notReady, .quotaExhausted,
+             .noApprovedDevice:
             return true
         default:
             return false
@@ -106,7 +109,8 @@ public enum RelayPairingProblem: Equatable, Sendable {
     /// 重新掃一次 QR code 有機會成功。
     public var canScanAgain: Bool {
         switch self {
-        case .manualCodeNeedsQR, .qrLacksRelay, .hostCannotPairViaRelay, .notEnabled, .appTooOld, .quotaExhausted, .noApprovedDevice:
+        case .manualCodeNeedsQR, .qrLacksRelay, .hostCannotPairViaRelay, .notEnabled, .signInRequired, .appTooOld, .quotaExhausted,
+             .noApprovedDevice:
             return false
         default:
             return true
@@ -128,6 +132,7 @@ public enum RelayPairingProblem: Equatable, Sendable {
         case .hostBusy: return String(localized: "The host is busy")
         case .connectionLost: return String(localized: "The connection dropped")
         case .notEnabled: return String(localized: "Relay Mode isn’t turned on for your account")
+        case .signInRequired: return String(localized: "Sign in to use Relay Mode")
         case .notReady: return String(localized: "Relay Mode isn’t ready yet")
         case .appTooOld: return String(localized: "Purrdr is too old to pair with this host")
         case .pairingInvalid: return String(localized: "This QR code is no longer valid")
@@ -177,6 +182,12 @@ public enum RelayPairingProblem: Equatable, Sendable {
             return [String(localized: "Scan the QR code again to start over.")]
         case .notEnabled:
             return [String(localized: "Pair with HTTPS or SSH instead.")]
+        case .signInRequired:
+            return [
+                String(localized: "This QR code pairs through Relay Mode, which needs your account."),
+                String(localized: "Sign in, then scan the QR code again."),
+                String(localized: "Or pair with HTTPS or SSH instead."),
+            ]
         case .notReady:
             return [String(localized: "Please try again later."), String(localized: "Or pair with HTTPS or SSH instead.")]
         case .appTooOld:

@@ -69,7 +69,7 @@ struct RelayPairingProblemTests {
     func everyProblemHasDistinctCopy() {
         let all: [RelayPairingProblem] = [
             .wrongCode, .tooManyAttempts(retryAfterSeconds: nil), .noApprovedDevice, .expired, .denied, .pairingUnavailable,
-            .deviceLimit, .quotaExhausted, .hostOffline, .hostBusy, .connectionLost, .notEnabled, .notReady, .appTooOld,
+            .deviceLimit, .quotaExhausted, .hostOffline, .hostBusy, .connectionLost, .notEnabled, .signInRequired, .notReady, .appTooOld,
             .pairingInvalid, .manualCodeNeedsQR, .qrLacksRelay, .hostCannotPairViaRelay, .wrongHost, .approvalIncomplete,
             .saveFailed, .somethingWentWrong,
         ]
@@ -90,6 +90,8 @@ struct RelayPairingProblemTests {
             #expect(problem.steps.joined().contains("HTTPS"))
         }
         #expect(RelayPairingProblem.notEnabled.suggestsOtherMethods)
+        #expect(RelayPairingProblem.signInRequired.suggestsOtherMethods)
+        #expect(!RelayPairingProblem.signInRequired.canScanAgain)
         #expect(RelayPairingProblem.quotaExhausted.suggestsOtherMethods)
         #expect(!RelayPairingProblem.wrongCode.suggestsOtherMethods)
         #expect(RelayPairingProblem.wrongCode.canScanAgain)

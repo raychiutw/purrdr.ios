@@ -65,22 +65,75 @@ struct HostEditorRelayTests {
         #expect(code.contains("hosts.relayMember"))
     }
 
-    @Test("開通的會員:中繼模式與其他方式並列,排在最後")
-    func shownWhenAvailable() {
-        let model = Self.editor()
-        model.relayAvailable = true
+    static func httpsHost() throws -> HostConfiguration {
+        HostConfiguration(name: "Mac", hostService: try #require(HostServiceAddress("mac.tail1234.ts.net")))
+    }
+
+    /// 編輯已存主機用的編輯器,附上假的啟用流程。
+    static func activationEditor(host: HostConfiguration, available: Bool = true, attached: Bool = true) -> HostEditorModel {
+        let model = editor(editing: host)
+        model.relayAvailable = available
+        if attached { model.relayActivation = RelayActivationModelTests.model(host: host).model }
+        return model
+    }
+
+    @Test("編輯已存主機、會員開通:中繼模式與其他方式並列,排在最後")
+    func shownWhenAvailable() throws {
+        let model = Self.activationEditor(host: try Self.httpsHost())
 
         #expect(model.selectableMethods == [.tailscaleSSH, .openSSH, .https, .relay])
     }
 
-    @Test("選中繼模式:不問位址、Port 或配對碼")
-    func fields() {
-        let model = Self.editor()
-        model.relayAvailable = true
+    @Test("沒開通(或未登入):編輯已存主機也完全看不到中繼模式")
+    func hiddenWhenUnavailable() throws {
+        let model = Self.activationEditor(host: try Self.httpsHost(), available: false)
+
+        #expect(model.selectableMethods == [.tailscaleSSH, .openSSH, .https])
+    }
+
+    @Test("新增主機的編輯器不列中繼模式(新增走引導的「用中繼配對」);沒有啟用流程時也不列")
+    func notOfferedWithoutActivation() throws {
+        let adding = Self.editor()
+        adding.relayAvailable = true
+        #expect(adding.selectableMethods == [.tailscaleSSH, .openSSH, .https])
+
+        let noRuntime = Self.activationEditor(host: try Self.httpsHost(), attached: false)
+        #expect(noRuntime.selectableMethods == [.tailscaleSSH, .openSSH, .https])
+    }
+
+    @Test("選了中繼模式:不問位址、Port 或配對碼,不能用連線測試儲存(啟用有自己的主要按鈕)")
+    func fields() throws {
+        let model = Self.activationEditor(host: try Self.httpsHost())
 
         model.connectionMethod = .relay
         #expect(model.connectionFields.isEmpty)
         #expect(model.canUpdateHerdr == false)
+        #expect(model.isChoosingRelayActivation)
+        #expect(model.canSave == false)
+        // 沒改名稱或圖示:離開時不問要不要放棄。
+        #expect(model.hasChanges == false)
+    }
+
+    @Test("選了中繼模式又改名:離開前會問要不要放棄,但不能經連線測試儲存")
+    func renameWhileChoosingRelay() throws {
+        let model = Self.activationEditor(host: try Self.httpsHost())
+        model.connectionMethod = .relay
+        model.name = "Studio"
+
+        #expect(model.hasChanges)
+        #expect(model.canSave == false)
+    }
+
+    @Test("已存的中繼主機:不是在選啟用,只能改名稱與圖示(不經連線測試)")
+    func existingRelayHostRenamesOnly() {
+        let host = Self.relayHost()
+        let model = Self.editor(editing: host)
+
+        #expect(model.isChoosingRelayActivation == false)
+        #expect(model.canSave == false)
+        model.name = "Renamed"
+        #expect(model.canSave)
+        #expect(model.changesOnlyAppearance)
     }
 
     @Test("已存的中繼主機:即使會員狀態暫時查不到,編輯時仍選得到自己的連線方式")

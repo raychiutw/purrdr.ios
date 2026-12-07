@@ -81,6 +81,8 @@ public final class RelayPairingModel {
     /// 開始配對(同一時間只有一個)。
     public func begin(_ invitation: RelayPairingInvitation) {
         task?.cancel()
+        // 先進連線中,畫面不會閃過「掃描」那一頁。
+        if isAvailable(), invitation.relay != nil { phase = .connecting }
         task = Task { await run(invitation) }
     }
 

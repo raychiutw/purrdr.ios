@@ -374,6 +374,22 @@ struct RelayPairingModelTests {
         #expect(pairing.invitations.isEmpty)
     }
 
+    @Test("開始配對:立刻進連線中,畫面不會閃過掃描頁;不可用時維持原狀")
+    func beginShowsConnectingImmediately() async throws {
+        let pairing = FakeRelayPairing()
+        pairing.keepsOpen = true
+        let model = Self.model(pairing)
+
+        model.begin(try Self.invitation())
+        #expect(model.phase == .connecting)
+        model.cancel()
+
+        let blocked = Self.model(FakeRelayPairing(), available: false)
+        blocked.begin(try Self.invitation())
+        #expect(blocked.phase == .idle)
+        blocked.cancel()
+    }
+
     @Test("重來:回到掃描前")
     func resetReturnsToIdle() async throws {
         let pairing = FakeRelayPairing()

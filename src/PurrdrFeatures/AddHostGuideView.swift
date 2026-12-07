@@ -153,11 +153,6 @@ struct AddHostGuideView: View {
         }
         // 進到測試連線那頁就開始測;失敗後按「再試一次」。
         .task(id: step) {
-            // 匯入的 QR code 帶中繼欄位:第一頁一出現就接著中繼配對(#1045)。
-            if page == 0, let invitation = model.consumeRelayInvitation(), let relay = model.relayPairing {
-                relay.begin(invitation)
-                showRelayPairing = true
-            }
             if step == .pair, !model.pairAddress.isEmpty { manualExpanded = true }
             if step == .test, model.phase == .editing, !model.awaitsTestConfirmation { await model.testConnection() }
             if step == .keySetup { await model.loadDeviceKey() }

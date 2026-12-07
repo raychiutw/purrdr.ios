@@ -122,10 +122,23 @@ public final class HostEditorModel {
     /// 會員有開通中繼模式(#979):才列出「中繼模式」。未登入、未開通都不列。
     public var relayAvailable = false
 
+    /// 已存主機改用中繼模式的啟用流程(#1045);沒有中繼執行設定的組合(UI 測試、沒登入後台)是 `nil`。
+    public var relayActivation: RelayActivationModel?
+
     /// 可選的連線方式(依畫面順序)。已存的中繼主機一律列出,不因為會員狀態暫時改變而選不到自己的方式。
+    /// 「中繼模式」只在編輯已存主機時列出(有啟用動作):新增主機走引導的「用中繼配對」(#1045)。
     public var selectableMethods: [HostConfiguration.ConnectionMethod] {
-        RelayModeAvailability.selectableMethods(relayAvailable: relayAvailable || existing?.connectionMethod == .relay)
+        let offersActivation = relayAvailable && isEditing && relayActivation != nil
+        return RelayModeAvailability.selectableMethods(relayAvailable: offersActivation || existing?.connectionMethod == .relay)
     }
+
+    /// 已存的(非中繼)主機選了「中繼模式」:下面顯示啟用說明與主要按鈕,不是位址欄位與連線測試。
+    public var isChoosingRelayActivation: Bool {
+        isEditing && connectionMethod == .relay && existing?.connectionMethod != .relay
+    }
+
+    /// 已存的中繼主機:連線沒有可編輯的欄位,只能改名稱與圖示。
+    private var isEditingRelayHost: Bool { existing?.connectionMethod == .relay && connectionMethod == .relay }
 
     /// 目前連線方式要填的欄位;還沒選連線方式時沒有。
     public var connectionFields: [ConnectionField] {
@@ -325,17 +338,28 @@ public final class HostEditorModel {
     public var canTest: Bool { draft != nil && phase != .testing && phase != .updating && !phase.isAwaitingApproval }
 
     /// 最近一次測試成功，而且之後沒有改過任何欄位。
-    public var canSave: Bool { changesOnlyAppearance || flow.canSave(draft) }
+    public var canSave: Bool {
+        // 啟用中繼模式有自己的主要按鈕;已存的中繼主機沒有連線測試,只能改名稱與圖示。
+        if isChoosingRelayActivation || isEditingRelayHost { return changesOnlyAppearance }
+        return changesOnlyAppearance || flow.canSave(draft)
+    }
 
     /// 有沒有未儲存的變更(按取消時要確認放棄)。
-    public var hasChanges: Bool { settingsChanged || icon != originalIcon }
+    public var hasChanges: Bool {
+        if isChoosingRelayActivation || isEditingRelayHost, let existing {
+            return icon != originalIcon || trimmedName != existing.name
+        }
+        return settingsChanged || icon != originalIcon
+    }
 
     /// 編輯既有主機時只改了圖示：不必測試連線，儲存也不動主機設定與連線。
     public var changesOnlyIcon: Bool { existing != nil && icon != originalIcon && !settingsChanged }
 
     /// 編輯既有主機時只改了名稱與(或)圖示(#392):不必測試連線,儲存也不動連線設定。名稱不能是空白。
     public var changesOnlyAppearance: Bool {
-        guard let existing, !trimmedName.isEmpty, !connectionChanged else { return false }
+        guard let existing, !trimmedName.isEmpty else { return false }
+        if isEditingRelayHost { return icon != originalIcon || trimmedName != existing.name }
+        guard !connectionChanged, !isChoosingRelayActivation else { return false }
         return icon != originalIcon || trimmedName != existing.name
     }
 
