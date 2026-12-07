@@ -588,9 +588,12 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     private func resolveAnchor() -> ChatListScrollAnchor? {
         let candidate = hasAppliedContent && !decider.isFollowingLatest ? captureAnchor() : nil
         return anchorPin.resolve(
-            candidate: candidate, at: ProcessInfo.processInfo.systemUptime,
+            candidate: candidate, at: ProcessInfo.processInfo.systemUptime, holdsPin: isOlderPageLoading,
             isPresent: { [self] id in dataSource.indexPath(for: id) != nil })
     }
+
+    /// 往上補讀的頁還在讀(控制器自己觸發的,或 model 的狀態是載入中):釘住的錨不過期(#1097)。
+    private var isOlderPageLoading: Bool { isLoadingOlder || model?.older == .loading }
 
     private func captureAnchor() -> ChatListScrollAnchor? {
         ChatListScrollAnchor.capture(rows: visibleRowFrames(), visibleTop: visibleTop, visibleBottom: visibleTop + visibleHeight)
@@ -701,7 +704,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         case .pinToTopEdge:
             setOffsetY(-collectionView.adjustedContentInset.top, animated: false)
         case .keepVisible(let rowID):
-            if let anchor = anchorPin.restorable(rowID: rowID, at: ProcessInfo.processInfo.systemUptime), !isUserDriven {
+            if let anchor = anchorPin.restorable(rowID: rowID, at: ProcessInfo.processInfo.systemUptime, holdsPin: isOlderPageLoading), !isUserDriven {
                 restore(anchor)
             }
         }

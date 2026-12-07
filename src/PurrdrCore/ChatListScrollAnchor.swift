@@ -46,12 +46,16 @@ public struct ChatListAnchorPin: Sendable, Equatable {
 
     /// 套用內容前呼叫:`candidate` 是此刻畫面量到的錨(跟隨最新時為 nil)。
     /// 回傳這次套用要維持的錨;沿用釘住的錨時 `candidate` 被忽略,`isPresent` 判斷釘住的列在新內容裡是否還在。
-    public mutating func resolve(candidate: ChatListScrollAnchor?, at now: TimeInterval, isPresent: (String) -> Bool) -> ChatListScrollAnchor? {
+    /// `holdsPin` 為 true(往上補讀的頁還在讀)時釘住不受時間限制:讀頁可能超過 `pinDuration`,頁到之前畫面被夾回可捲範圍,
+    /// 那時重新量的錨已經不是使用者原本的位置(#1097)。
+    public mutating func resolve(
+        candidate: ChatListScrollAnchor?, at now: TimeInterval, holdsPin: Bool = false, isPresent: (String) -> Bool
+    ) -> ChatListScrollAnchor? {
         guard let candidate else {
             anchor = nil
             return nil
         }
-        if let pinned = anchor, now - pinnedAt < Self.pinDuration, isPresent(pinned.rowID) {
+        if let pinned = anchor, holdsPin || now - pinnedAt < Self.pinDuration, isPresent(pinned.rowID) {
             pinnedAt = now
             return pinned
         }
@@ -61,8 +65,8 @@ public struct ChatListAnchorPin: Sendable, Equatable {
     }
 
     /// 決策者要求維持 `rowID` 時,可還原的錨(列對不上、已超過釘住時間就沒有)。
-    public func restorable(rowID: String, at now: TimeInterval) -> ChatListScrollAnchor? {
-        guard let anchor, anchor.rowID == rowID, now - pinnedAt < Self.pinDuration else { return nil }
+    public func restorable(rowID: String, at now: TimeInterval, holdsPin: Bool = false) -> ChatListScrollAnchor? {
+        guard let anchor, anchor.rowID == rowID, holdsPin || now - pinnedAt < Self.pinDuration else { return nil }
         return anchor
     }
 
