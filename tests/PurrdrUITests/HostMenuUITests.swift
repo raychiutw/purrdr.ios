@@ -371,4 +371,27 @@ extension XCUIElement {
         let control = switches.firstMatch
         (control.exists ? control : self).tap()
     }
+
+    /// 點這個元素,直到 `result` 出現(#972):點擊可能落在控制項還 disabled、鍵盤正在收起或重繪之前,
+    /// 沒有任何反應也不報錯;以「結果出現」當訊號,沒出現就等它可點後再點一次(最多 `attempts` 次)。
+    @MainActor
+    func tapSwitchUntil(_ result: XCUIElement, attempts: Int = 3, perAttempt: TimeInterval = 6) -> Bool {
+        for _ in 0..<attempts {
+            _ = UITestWait.until(timeout: 5) { existsWithoutIdle && isEnabled }
+            tapSwitchControl()
+            if result.waitUntilExists(timeout: perAttempt) { return true }
+        }
+        return false
+    }
+
+    /// 同上,給一般按鈕:點下去直到 `result` 出現。
+    @MainActor
+    func tapUntil(_ result: XCUIElement, attempts: Int = 3, perAttempt: TimeInterval = 5) -> Bool {
+        for _ in 0..<attempts {
+            _ = UITestWait.until(timeout: 5) { existsWithoutIdle && isHittable }
+            tap()
+            if result.waitUntilExists(timeout: perAttempt) { return true }
+        }
+        return false
+    }
 }
