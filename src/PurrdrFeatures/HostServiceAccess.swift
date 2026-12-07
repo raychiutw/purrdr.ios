@@ -272,7 +272,8 @@ extension HostServiceAccess {
     ) -> HostServiceAccess {
         let tokens = InMemoryDeviceTokenStore(tokens: Dictionary(pairedHosts.map { ($0, UITestingHostServiceConnection.token) }, uniquingKeysWith: { first, _ in first }))
         let pairing = HostServicePairing(http: UITestingHostServiceHTTP())
-        // 拆成獨立的具名常數:放在三元運算式裡,編譯器會當掉(failed to produce diagnostic)。
+        // 拆成獨立的具名變數:放在三元運算式裡,Xcode 27 的 iOS 編譯器會當掉(failed to produce diagnostic);
+        // 編譯器修好後可還原成三元寫法。
         var relayFake: (@MainActor (RelayAddress, @escaping @Sendable () throws -> String?) -> any HostConnection)?
         if relayFakes {
             relayFake = { _, deviceToken in
