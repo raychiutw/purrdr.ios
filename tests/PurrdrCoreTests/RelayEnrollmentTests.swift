@@ -96,6 +96,40 @@ struct RelayEnrollmentTests {
         #expect(backend.log.withLock { $0 }.last == "revoke:\(String(repeating: "00", count: 32))")
     }
 
+    /// 在已取消的 Task 裡呼叫會失敗(像真的 URLSession 請求);只有沒被取消時才記錄。
+    final class CancellationStrictBackend: RelayPairingRegistering {
+        let log = Mutex<[String]>([])
+        func register(keyHash: String, name: String?) async throws { log.withLock { $0.append("register:\(keyHash)") } }
+        func revoke(keyHash: String) async throws {
+            if Task.isCancelled { throw CancellationError() }
+            log.withLock { $0.append("revoke:\(keyHash)") }
+        }
+    }
+
+    final class SlowHost: RelayHostInstalling {
+        let started = Mutex<Bool>(false)
+        func hostNoisePublicKey() async throws -> Data { RelayEnrollmentTests.noiseKey }
+        func installedKeyHash() async throws -> String? { nil }
+        func install(key: String, endpoints: RelayEndpoints) async throws {
+            started.withLock { $0 = true }
+            try await Task.sleep(for: .seconds(60))
+        }
+    }
+
+    @Test("啟用途中被取消:丟出 CancellationError,後台那筆雜湊仍盡力撤銷(#1067)")
+    func cancelledEnrollStillRevokes() async throws {
+        let host = SlowHost()
+        let backend = CancellationStrictBackend()
+        let enrollment = RelayEnrollment(host: host, backend: backend, randomKey: { Self.fixedKey })
+        let task = Task { try await enrollment.enroll(name: nil, endpoints: Self.endpoints) }
+        for _ in 0..<500 where !host.started.withLock({ $0 }) { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(host.started.withLock { $0 })
+        task.cancel()
+
+        await #expect(throws: CancellationError.self) { _ = try await task.value }
+        #expect(backend.log.withLock { $0 } == ["register:\(Self.fixedHash)", "revoke:\(Self.fixedHash)"])
+    }
+
     @Test("刪除中繼主機:後台撤銷雜湊")
     func removalRevokesBackendPairing() async throws {
         let backend = FakeBackend()

@@ -69,17 +69,24 @@ public struct RelayEnrollment: Sendable {
             try await host.install(key: Self.hex(key), endpoints: endpoints)
         } catch {
             // 主機沒裝上:後台那筆沒有用處,撤銷掉(撤銷失敗也不蓋掉原本的錯誤)。
-            try? await backend.revoke(keyHash: keyHash)
+            await revokeBestEffort(keyHash)
             throw error
         }
         // 換掉舊的配對:舊雜湊在後台撤銷(主機已改用新金鑰)。
-        if let previousHash, previousHash != keyHash { try? await backend.revoke(keyHash: previousHash) }
+        if let previousHash, previousHash != keyHash { await revokeBestEffort(previousHash) }
         return address
     }
 
     /// 刪除中繼主機時:後台撤銷雜湊(金鑰從此領不到憑證);撤銷失敗不擋刪除。
     public func revoke(_ address: RelayAddress) async {
-        try? await backend.revoke(keyHash: address.keyHash)
+        await revokeBestEffort(address.keyHash)
+    }
+
+    /// 盡力撤銷:在獨立的 Task 裡送,所以呼叫端已被取消時請求也不會一開始就失敗(否則後台會留下孤兒雜湊)。
+    /// 撤銷本身失敗不往外丟。
+    private func revokeBestEffort(_ keyHash: String) async {
+        let backend = backend
+        await Task.detached { try? await backend.revoke(keyHash: keyHash) }.value
     }
 
     static func hex(_ data: Data) -> String { data.map { String(format: "%02x", $0) }.joined() }
@@ -113,8 +120,11 @@ public struct MemberRelayTickets: RelayTicketProviding {
             case "relay_pairing_invalid": throw RelayConnectionError.pairingInvalid
             default: throw HostServiceError.unreachable
             }
+        } catch is CancellationError {
+            throw CancellationError()
         } catch BackendError.signedOut {
-            throw RelayConnectionError.notEnabled
+            // 沒登入或登入失效不是「沒開通」:原樣交給上層(不通知隱藏中繼模式)。
+            throw BackendError.signedOut
         } catch {
             throw HostServiceError.unreachable
         }
