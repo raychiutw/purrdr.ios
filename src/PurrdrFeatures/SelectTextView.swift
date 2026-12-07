@@ -48,8 +48,7 @@ private struct SelectableTextBody: UIViewRepresentable {
         view.isSelectable = true
         view.alwaysBounceVertical = true
         view.adjustsFontForContentSizeCategory = true
-        let base = UIFont.monospacedSystemFont(ofSize: 13, weight: .regular)
-        view.font = UIFontMetrics(forTextStyle: .footnote).scaledFont(for: base)
+        view.font = UIFont.purrdr(.command)
         view.textContainerInset = UIEdgeInsets(top: 12, left: 12, bottom: 12, right: 12)
         view.backgroundColor = .clear
         return view
