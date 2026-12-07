@@ -94,6 +94,8 @@ struct HTTPSLoginShellTests {
         var events: [LoginShellEvent] = []
         for await event in shell.events { events.append(event) }
         #expect(events.isEmpty)
+        // detach 不等回應(post 即返回),輪詢到主機收到。
+        try await eventually { service.messages(ofType: "shell.detach").count >= 1 }
         #expect(service.messages(ofType: "shell.detach").count == 1)
         #expect(service.messages(ofType: "shell.close").isEmpty)
     }
