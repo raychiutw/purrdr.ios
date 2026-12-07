@@ -16925,6 +16925,39 @@
         }
       }
     },
+    "This computer couldn’t prove it’s the one you added, so Purrdr didn’t connect. Check the address, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台電腦無法證明它就是你加入的那一台，所以 Purrdr 沒有連線。請檢查位址，再試一次。"
+          }
+        }
+      }
+    },
+    "This computer didn’t show who it is, so Purrdr didn’t connect. If you changed it on purpose, remove this host and add it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台電腦沒有出示它的身分，所以 Purrdr 沒有連線。如果你是刻意更動，請移除這台主機再重新加入。"
+          }
+        }
+      }
+    },
+    "This computer doesn’t look like the one you added, so Purrdr didn’t connect. If you reinstalled it on purpose, remove this host and add it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台電腦看起來不是你加入的那一台，所以 Purrdr 沒有連線。如果你是刻意重新安裝，請移除這台主機再重新加入。"
+          }
+        }
+      }
+    },
     "This chat changed on the host, so nothing was sent." : {
       "extractionState" : "manual",
       "localizations" : {

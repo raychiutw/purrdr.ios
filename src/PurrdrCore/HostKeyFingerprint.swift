@@ -32,6 +32,11 @@ public struct HostKeyFingerprint: Sendable, Hashable, CustomStringConvertible {
         stored = Self.unpadded(Data(SHA256.hash(data: wireEncodedKey)).base64EncodedString())
     }
 
+    /// 從 32 位元組的原始公鑰(主機服務的 Ed25519 簽章公鑰,purrdr.ios#903)計算:SHA-256 的不補等號 base64。
+    public init(rawPublicKey: Data) {
+        self.init(wireEncodedKey: rawPublicKey)
+    }
+
     /// 讀回儲存的指紋。容忍 `SHA256:` 前綴與補位(舊資料);空的指紋永遠不是 pin,回傳 `nil`。
     public init?(stored: String) {
         var value = Substring(stored)

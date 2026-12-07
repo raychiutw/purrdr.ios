@@ -120,6 +120,10 @@ final class FakeHostService: Sendable {
         var hostID: String?
         /// `welcome` 回報的 `features`;`nil` 是範例的值(沒有)。
         var features: [String]?
+        /// 有值時 `welcome` 帶 `host_identity`(purrdr.ios#903),簽 `hello.challenge`;`nil` 是不帶(像舊版主機)。
+        var identityKey: Curve25519.Signing.PrivateKey?
+        /// 為 true 時簽章被竄改(模擬冒充)。
+        var tamperIdentitySignature = false
         /// `workspace.create` 以 `invalid_message` 拒絕的資料夾(主機上不存在)。
         var missingFolders: Set<String> = []
         /// 結構操作(`workspace.*`、`worktree.create`、`agent.start`)以 `herdr_error` 失敗：訊息種類 → herdr 錯誤碼。
@@ -403,6 +407,15 @@ final class FakeHostService: Sendable {
             if let hostID = settings.hostID { changing["host_id"] = hostID }
             if let features = settings.features { changing["features"] = features }
             if let home = settings.homeDirectory { changing["home_directory"] = home }
+            if let key = settings.identityKey, let challenge = message["challenge"] as? String,
+               let identity = try? HostIdentityVerifierTests.signed(by: key, challenge: challenge) {
+                var signature = identity.challengeSignature ?? ""
+                if settings.tamperIdentitySignature { signature = String(repeating: "00", count: 64) }
+                changing["host_identity"] = [
+                    "noise_public_key": identity.noisePublicKey, "signing_public_key": identity.signingPublicKey,
+                    "challenge_signature": signature,
+                ]
+            }
             return [.text(Self.example("server.welcome.json", requestID: requestID, changing: changing))]
         case "agents.list":
             switch settings.agentsReply {
