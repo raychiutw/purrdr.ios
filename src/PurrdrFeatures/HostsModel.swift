@@ -288,7 +288,8 @@ public final class HostsModel {
             makeChannel: makeChannel, credentials: credentials, hostService: hostService, pushService: pushService,
             traffic: HostTrafficWiring(meter: { [weak self] in self?.trafficMeter }), diagnostics: diagnostics,
             recordOperatingSystem: { [weak self] operatingSystem, id in self?.recordOperatingSystem(operatingSystem, for: id) },
-            consent: hostConsent, operationTimings: { [weak self] in self?.operationTimings })
+            consent: hostConsent, operationTimings: { [weak self] in self?.operationTimings },
+            recordHostIdentity: { [weak self] fingerprint, id in self?.recordHostIdentity(fingerprint, for: id) })
         connections = HostConnectionManager(
             environment: environment, demoChannel: demoChannel, demoFiles: demoFiles, demoConsent: demoConsent, agentList: agentList,
             pushService: pushService, diagnostics: diagnostics, demoHostService: demoHostService)
@@ -1357,6 +1358,18 @@ public final class HostsModel {
             try store.save(hosts[index])
         } catch {
             diagnostics.error("Couldn’t save the detected operating system (\(operatingSystem.rawValue)) for host \(id): \(error)")
+        }
+    }
+
+    /// 存下第一次連上時看到的主機身分(purrdr.ios#903)。已記下就不覆蓋(換身分要使用者移除再重新配對);
+    /// 不是使用者的修改,不通知主機同步。存不進去只留診斷紀錄,下次連上再記一次。
+    private func recordHostIdentity(_ fingerprint: HostKeyFingerprint, for id: UUID) {
+        guard let index = hosts.firstIndex(where: { $0.id == id }), hosts[index].hostIdentityPin == nil else { return }
+        hosts[index].hostIdentityPin = fingerprint
+        do {
+            try store.save(hosts[index])
+        } catch {
+            diagnostics.error("Couldn’t save the host identity for host \(id): \(error)")
         }
     }
 

@@ -40,11 +40,15 @@ public final class InMemoryHostService: HostServiceTransport {
     private let readOnly: Bool
     private let features: [String]
     private let handler: Handler
+    /// 握手時出示的主機身分(purrdr.ios#903):收到 `hello.challenge` 回 `welcome.host_identity`;`nil` 是不出示(舊版主機)。
+    private let hostIdentity: (@Sendable (String?) -> HostServiceProtocol.HostIdentity?)?
     private let state = Mutex(State())
 
     public init(hostServiceVersion: String = InMemoryHostService.currentHostServiceVersion, herdrVersion: String = "0.9.5", readOnly: Bool = false,
-        features: [String] = [], handler: @escaping Handler = { _ in [] }
+        features: [String] = [], handler: @escaping Handler = { _ in [] },
+        hostIdentity: (@Sendable (String?) -> HostServiceProtocol.HostIdentity?)? = nil
     ) {
+        self.hostIdentity = hostIdentity
         self.hostServiceVersion = hostServiceVersion
         self.herdrVersion = herdrVersion
         self.readOnly = readOnly
@@ -137,7 +141,7 @@ public final class InMemoryHostService: HostServiceTransport {
             return [.welcome(.init(
                 requestId: hello.requestId, protocolVersion: HostServiceProtocol.version, hostServiceVersion: hostServiceVersion,
                 herdr: .init(version: herdrVersion, protocol: 22, capabilities: []), readOnly: readOnly, homeDirectory: "/Users/demo",
-                hostId: "in-memory-host", features: features))]
+                hostId: "in-memory-host", features: features, hostIdentity: hostIdentity?(hello.challenge)))]
         }
         let operation = message.operation
         let injected = state.withLock { state -> HostServiceProtocol.ErrorMessage? in

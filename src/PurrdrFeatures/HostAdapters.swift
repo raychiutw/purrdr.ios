@@ -124,6 +124,8 @@ struct HostAdapterEnvironment {
     var consent: any HostWriteConsentStore
     /// 新增聊天／續接的步驟與 SSH 關鍵請求的耗時(#635);建立連線時讀。
     var operationTimings: @MainActor () -> OperationTimingSink? = { nil }
+    /// 第一次連上 HTTPS 主機時看到它的身分指紋:存回主機設定(purrdr.ios#903)。
+    var recordHostIdentity: @MainActor (HostKeyFingerprint, UUID) -> Void = { _, _ in }
 }
 
 /// 刪除主機時,adapter 收尾要用的資料(祕密與權杖在刪掉前先讀出來)。
@@ -617,6 +619,12 @@ final class HTTPSHostAdapter: HostAdapter {
         guard case .https(let address) = configuration.connection else { return nil }
         if let connection = connections[configuration.id] { return connection }
         let connection = environment.hostService.connection(for: configuration, address: address)
+        let record = environment.recordHostIdentity
+        let hostID = configuration.id
+        // 已記下的身分每次握手都驗;還沒記下的(舊版存的主機)在第一次看到時記下。
+        (connection as? HTTPSHostConnection)?.identityPinning.configure(
+            pin: configuration.needsReconfirmation ? nil : configuration.hostIdentityPin,
+            onRemember: { fingerprint in Task { @MainActor in record(fingerprint, hostID) } })
         environment.traffic.wire(connection, hostID: configuration.id)
         // 關鍵請求的耗時(#689):出口建立連線時讀,與 SSH 連線相同。
         (connection as? HTTPSHostConnection)?.attachTimings(environment.operationTimings())

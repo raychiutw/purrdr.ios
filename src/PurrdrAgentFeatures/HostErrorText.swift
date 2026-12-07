@@ -174,6 +174,12 @@ package enum HostErrorText {
             String(localized: "The host doesn’t allow that start option, so nothing was started. Start the chat without it.")
         case .bypassPermissionsDisabled:
             String(localized: "This host turned off skipping permission checks, so nothing was started. Pick another permission mode. Only someone at the host can turn it back on.")
+        case .hostIdentityInvalid:
+            String(localized: "This computer couldn’t prove it’s the one you added, so Purrdr didn’t connect. Check the address, then try again.")
+        case .hostIdentityChanged:
+            String(localized: "This computer doesn’t look like the one you added, so Purrdr didn’t connect. If you reinstalled it on purpose, remove this host and add it again.")
+        case .hostIdentityMissing:
+            String(localized: "This computer didn’t show who it is, so Purrdr didn’t connect. If you changed it on purpose, remove this host and add it again.")
         }
     }
 
