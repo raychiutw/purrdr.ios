@@ -95,7 +95,7 @@ struct RelayUsageModelTests {
     func text() {
         let usage = RelayDailyUsage(limit: 1000, used: 250, resetsAt: Self.utcMidnight, hosts: [])
         let text = RelayUsageText(usage, timeZone: Self.taipei, locale: Self.english)
-        #expect(text.summary == "Today 250 of 1000 messages")
+        #expect(text.summary == "Today 250 of 1,000 messages")
         #expect(text.resetTime.hasPrefix("8:00"))
         let full = RelayUsageText(
             RelayDailyUsage(limit: 1000, used: 1000, resetsAt: Self.utcMidnight, hosts: []), timeZone: Self.taipei, locale: Self.english)
