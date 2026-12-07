@@ -9,9 +9,7 @@ import Testing
 struct FakeHostUsageGuardTests {
     /// 相對於 `tests/` 的路徑。
     static let allowlist: Set<String> = [
-        "PurrdrCoreTests/AgentRequestsModelTests.swift",
         "PurrdrCoreTests/AgentsPaneTests.swift",
-        "PurrdrCoreTests/DeviceApprovalsModelTests.swift",
         "PurrdrCoreTests/FakeHostTests.swift",
         "PurrdrCoreTests/HostCommandDeadlineTests.swift",
         "PurrdrCoreTests/HostProbeTests.swift",
@@ -19,13 +17,10 @@ struct FakeHostUsageGuardTests {
         "PurrdrCoreTests/NewChatExistingWorkspaceTests.swift",
         "PurrdrCoreTests/NewChatLaunchTests.swift",
         "PurrdrCoreTests/OperationTimingTests.swift",
-        "PurrdrCoreTests/OtherAgentsWaitingTests.swift",
         "PurrdrCoreTests/PaneReadTests.swift",
         "PurrdrCoreTests/PaneTerminalClientTests.swift",
         "PurrdrCoreTests/PromptDeliveryTests.swift",
         "PurrdrCoreTests/PromptSuggestionTests.swift",
-        "PurrdrCoreTests/QuestionCardModelTests.swift",
-        "PurrdrCoreTests/RelayEnrollmentTests.swift",
         "PurrdrCoreTests/WakeProbeTests.swift",
         "PurrdrCoreTests/WindowsErrorTextTests.swift",
         "PurrdrCoreTests/WindowsHostChannelTests.swift",
@@ -33,7 +28,6 @@ struct FakeHostUsageGuardTests {
         "PurrdrCoreTests/WindowsHostScriptsTests.swift",
         "PurrdrFeaturesTests/AddHostGuideFailureAndNotificationTests.swift",
         "PurrdrFeaturesTests/AddHostGuideModelTests.swift",
-        "PurrdrFeaturesTests/AgentControlSwitcherTests.swift",
         "PurrdrFeaturesTests/AgentListHostFilterTests.swift",
         "PurrdrFeaturesTests/AgentListLiveUpdateTests.swift",
         "PurrdrFeaturesTests/AgentListModelTests.swift",
@@ -44,13 +38,11 @@ struct FakeHostUsageGuardTests {
         "PurrdrFeaturesTests/HostConnectionFlowTests.swift",
         "PurrdrFeaturesTests/HostEditorModelTests.swift",
         "PurrdrFeaturesTests/HostEditorOpenSSHTests.swift",
-        "PurrdrFeaturesTests/HostIdentityPinRecordingTests.swift",
         "PurrdrFeaturesTests/HostManagementTests.swift",
         "PurrdrFeaturesTests/HostServiceRemovalTests.swift",
         "PurrdrFeaturesTests/HostsModelTests.swift",
         "PurrdrFeaturesTests/HostSyncModelTests.swift",
         "PurrdrFeaturesTests/LoginShellModelTests.swift",
-        "PurrdrFeaturesTests/LoginShellServiceModelTests.swift",
         "PurrdrFeaturesTests/MultiHostTests.swift",
         "PurrdrFeaturesTests/NewChatAgentIntegrationTests.swift",
         "PurrdrFeaturesTests/NewChatExistingWorkspaceModelTests.swift",
@@ -60,8 +52,6 @@ struct FakeHostUsageGuardTests {
         "PurrdrFeaturesTests/PaneTerminalModelTests.swift",
         "PurrdrFeaturesTests/SpacesLayoutTests.swift",
         "PurrdrFeaturesTests/TailscaleCheckModelTests.swift",
-        "PurrdrFeaturesTests/TerminalBackToLatestTests.swift",
-        "PurrdrFeaturesTests/TerminalFullScreenTests.swift",
         "PurrdrFeaturesTests/TerminalPinchZoomTests.swift",
         "PurrdrFeaturesTests/TerminalStatusBarTests.swift",
         "PurrdrFeaturesTests/UnreadPinnedTests.swift",
@@ -70,7 +60,7 @@ struct FakeHostUsageGuardTests {
     ]
 
     /// 白名單上限:遷移只會讓它變小。
-    static let ceiling: Int = 58
+    static let ceiling: Int = 47
 
     private static let testsFolder: URL = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
 

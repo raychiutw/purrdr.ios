@@ -120,6 +120,45 @@ struct FakeShellTransport: LoginShellTransport {
     }
 }
 
+/// 只記下開過哪些 PTY、開好後送出一段輸出的通道(不執行指令):驗證「主機沒有 login_shell 時才開 SSH 的 PTY」。
+private final class PTYOpeningRecorder: HostChannel, @unchecked Sendable {
+    private let lock = NSLock()
+    private var opened: [PTYRequest] = []
+    private let output: Data
+
+    init(output: Data) {
+        self.output = output
+    }
+
+    var requests: [PTYRequest] {
+        lock.lock()
+        defer { lock.unlock() }
+        return opened
+    }
+
+    func execute(_ command: String) async throws -> any ExecSession {
+        throw HostServiceError.unsupported("recorder channel")
+    }
+
+    func openPTY(_ request: PTYRequest) async throws -> any PTYSession {
+        lock.lock()
+        opened.append(request)
+        lock.unlock()
+        let initial: Data = output
+        let stream = AsyncThrowingStream<Data, any Error> { continuation in
+            continuation.yield(initial)
+        }
+        return RecordedPTYSession(output: stream)
+    }
+}
+
+private struct RecordedPTYSession: PTYSession {
+    let output: AsyncThrowingStream<Data, any Error>
+    func write(_ data: Data) async throws {}
+    func resize(columns: Int, rows: Int) async throws {}
+    func close() async {}
+}
+
 /// 登入 Shell 經主機服務(purrdr.host#208):離開與斷線只放開、回來重播、手動關閉才結束;主機沒有能力時維持 SSH 的 PTY。
 @MainActor
 @Suite("登入 Shell(主機服務)")
@@ -130,7 +169,7 @@ struct LoginShellServiceModelTests {
     }
 
     static func model(
-        _ shells: FakeLoginShells, slot: LoginShellSlot = LoginShellSlot(), channel: any HostChannel = FakeHost()
+        _ shells: FakeLoginShells, slot: LoginShellSlot = LoginShellSlot(), channel: any HostChannel = InertHostChannel()
     ) -> (LoginShellModel, Rendered) {
         let model = LoginShellModel(
             channel: channel, title: "Build Box", shells: shells, slot: slot, resizeDebounce: .milliseconds(30),
@@ -150,7 +189,7 @@ struct LoginShellServiceModelTests {
     @Test("主機有 login_shell:以主機服務開(帶格數),不開 SSH 的 PTY;輸出畫到畫面、記下 shellID")
     func opensThroughHostService() async throws {
         let shells = FakeLoginShells()
-        let channel = FakeHost()
+        let channel = InertHostChannel()
         let slot = LoginShellSlot()
         let (model, rendered) = Self.model(shells, slot: slot, channel: channel)
 
@@ -160,7 +199,7 @@ struct LoginShellServiceModelTests {
         await LoginShellModelTests.eventually { rendered.text.contains("hello") }
 
         #expect(shells.read { $0.opens } == [.init(columns: 80, rows: 24)])
-        #expect(await channel.ptys.isEmpty)
+        // `InertHostChannel` 開 PTY 一律失敗:model 能連上就代表沒有去開 SSH 的 PTY。
         #expect(rendered.text.contains("hello"))
         #expect(slot.shellID == "sh1")
         #expect(model.canCloseSession)
@@ -170,14 +209,13 @@ struct LoginShellServiceModelTests {
     func fallsBackToPTY() async throws {
         let shells = FakeLoginShells()
         shells.update { $0.supported = false }
-        let channel = FakeHost()
-        await channel.expectPTY(PTYRequest(columns: 80, rows: 24), output: Data("sh$ ".utf8))
+        let channel = PTYOpeningRecorder(output: Data("sh$ ".utf8))
         let (model, _) = Self.model(shells, channel: channel)
 
         model.viewDidResize(columns: 80, rows: 24)
         await LoginShellModelTests.eventually { model.status == .connected }
 
-        #expect(await channel.ptys.count == 1)
+        #expect(channel.requests == [PTYRequest(columns: 80, rows: 24)])
         #expect(shells.read { $0.opens }.isEmpty)
         #expect(!model.canCloseSession)
     }

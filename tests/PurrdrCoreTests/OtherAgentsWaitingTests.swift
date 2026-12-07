@@ -8,7 +8,7 @@ import Testing
 @MainActor
 @Suite("另有 Agent 等你", .timeLimit(.minutes(1)))
 struct OtherAgentsWaitingTests {
-    private typealias FakeHost = AgentRequestsModelTests.FakeHost
+    private typealias FakeAgentRequestHost = AgentRequestsModelTests.FakeAgentRequestHost
 
     private static func question(_ id: String, pane: String) -> HostServiceProtocol.AgentRequest {
         HostServiceProtocol.AgentRequest(
@@ -17,8 +17,8 @@ struct OtherAgentsWaitingTests {
     }
 
     private static func ready(
-        host: FakeHost = FakeHost(), pending: [HostServiceProtocol.AgentRequest]
-    ) async -> (AgentRequestsModel, FakeHost, Task<Void, Never>) {
+        host: FakeAgentRequestHost = FakeAgentRequestHost(), pending: [HostServiceProtocol.AgentRequest]
+    ) async -> (AgentRequestsModel, FakeAgentRequestHost, Task<Void, Never>) {
         let model = AgentRequestsModel(host: host)
         let observing = Task { await model.observe() }
         await pollWhile { host.subscriptions.withLock({ $0 }) == 0 }
@@ -102,7 +102,7 @@ struct OtherAgentsWaitingTests {
     @Test("唯讀裝置:答不了,所以不顯示列(說明只在頂部橫幅)")
     func readOnlyShowsNothing() async {
         let (model, _, observing) = await Self.ready(
-            host: FakeHost(readOnly: true), pending: [AgentRequestBoardTests.permission("b", pane: "w1:p2")])
+            host: FakeAgentRequestHost(readOnly: true), pending: [AgentRequestBoardTests.permission("b", pane: "w1:p2")])
 
         #expect(model.availability == .readOnly)
         #expect(model.otherAwaitingCards(excludingPane: "w1:p1").isEmpty)

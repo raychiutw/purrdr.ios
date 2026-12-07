@@ -73,7 +73,7 @@ struct TerminalBackToLatestTests {
     @MainActor
     @Test("Pane 終端機:慣性捲動中(連續排入、尚未送完)只要有列送出就顯示按鈕")
     func awayWhileMomentumScrolling() async {
-        let host = FakeHost()
+        let host = FakeHostConnection()
         let model = await PaneTerminalModelTests.connectedForScroll(host, clock: PaneTerminalModelTests.ScrollClock())
         #expect(!model.isAwayFromLatest)
         model.scroll(.up, rows: 10, column: 0, row: 0)
@@ -83,7 +83,7 @@ struct TerminalBackToLatestTests {
     @MainActor
     @Test("Pane 終端機:回到最新送一則 page_key 往下、列數不小於下限(不信位移),並清掉排隊中的捲動與按鈕")
     func jumpToLatestSendsOnePageKeyDown() async {
-        let host = FakeHost()
+        let host = FakeHostConnection()
         let model = await PaneTerminalModelTests.connectedForScroll(host, clock: PaneTerminalModelTests.ScrollClock())
         model.scroll(.up, rows: 3, column: 0, row: 0)
         let serialBefore = model.inputSerial
@@ -92,29 +92,29 @@ struct TerminalBackToLatestTests {
         #expect(!model.hidesNavigationBar)
         #expect(model.inputSerial > serialBefore, "停掉放手後的慣性捲動")
         await PaneTerminalModelTests.waitForSentinel(host, model)
-        let lines = await PaneTerminalModelTests.sentLines(host)
-        let jumps = lines.filter { $0["type"] as? String == "terminal.scroll" && $0["source"] as? String == "page_key" }
+        let scrolls = await PaneTerminalModelTests.sentScrollInputs(host)
+        let jumps = scrolls.filter { $0.source == .pageKey }
         #expect(jumps.count == 1)
-        #expect(jumps.first?["direction"] as? String == "down")
+        #expect(jumps.first?.direction == .down)
         // herdr 滾輪一次可能不只捲 1 列,位移會偏小:送夠大的列數由 herdr 夾在最底,不依賴位移的精確度。
-        #expect((jumps.first?["lines"] as? Int ?? 0) >= PaneTerminalModel.jumpToLatestMinimumLines)
+        #expect((jumps.first?.lines ?? 0) >= PaneTerminalModel.jumpToLatestMinimumLines)
     }
 
     @MainActor
     @Test("Pane 終端機:本來就在最新時回到最新什麼都不送")
     func jumpWhenAtLatestSendsNothing() async {
-        let host = FakeHost()
+        let host = FakeHostConnection()
         let model = await PaneTerminalModelTests.connectedForScroll(host, clock: PaneTerminalModelTests.ScrollClock())
         model.jumpToLatest()
         await PaneTerminalModelTests.waitForSentinel(host, model)
-        let lines = await PaneTerminalModelTests.sentLines(host)
-        #expect(lines.filter { $0["type"] as? String == "terminal.scroll" }.isEmpty)
+        let scrolls = await PaneTerminalModelTests.sentScrollInputs(host)
+        #expect(scrolls.isEmpty)
     }
 
     @MainActor
     @Test("Pane 終端機:打字、貼上回到最新後按鈕消失")
     func typingAndPasteReturnToLatest() async {
-        let host = FakeHost()
+        let host = FakeHostConnection()
         let model = await PaneTerminalModelTests.connectedForScroll(host, clock: PaneTerminalModelTests.ScrollClock())
         model.scroll(.up, rows: 2, column: 0, row: 0)
         #expect(model.isAwayFromLatest)
@@ -130,7 +130,7 @@ struct TerminalBackToLatestTests {
     @MainActor
     @Test("Pane 終端機:畫面回報進入 alternate screen 後,捲動不顯示按鈕")
     func alternateScreenHidesButton() async {
-        let host = FakeHost()
+        let host = FakeHostConnection()
         let model = await PaneTerminalModelTests.connectedForScroll(host, clock: PaneTerminalModelTests.ScrollClock())
         model.setProgramHandlesScroll(true)
         model.scroll(.up, rows: 3, column: 0, row: 0)
@@ -140,20 +140,20 @@ struct TerminalBackToLatestTests {
     @MainActor
     @Test("Pane 終端機:位移算少時(herdr 一次捲多列)回到最新仍送夠大的列數")
     func jumpSendsEnoughLinesEvenWhenOffsetUndercounts() async {
-        let host = FakeHost()
+        let host = FakeHostConnection()
         let model = await PaneTerminalModelTests.connectedForScroll(host, clock: PaneTerminalModelTests.ScrollClock())
         model.scroll(.up, rows: 1, column: 0, row: 0)  // 位移只記 1 列
         model.jumpToLatest()
         await PaneTerminalModelTests.waitForSentinel(host, model)
-        let lines = await PaneTerminalModelTests.sentLines(host)
-        let jump = lines.first { $0["source"] as? String == "page_key" }
-        #expect((jump?["lines"] as? Int ?? 0) >= 1000)
+        let scrolls = await PaneTerminalModelTests.sentScrollInputs(host)
+        let jump = scrolls.first { $0.source == .pageKey }
+        #expect((jump?.lines ?? 0) >= 1000)
     }
 
     @MainActor
     @Test("Pane 終端機:實體鍵盤 Page Up 也算離開最新;Page Down 同列數回到最新")
     func pageKeyScrollCountsAsAway() async {
-        let host = FakeHost()
+        let host = FakeHostConnection()
         let model = await PaneTerminalModelTests.connectedForScroll(host, clock: PaneTerminalModelTests.ScrollClock())
         model.scrollPage(.up, rows: 12)
         #expect(model.isAwayFromLatest)
@@ -165,7 +165,7 @@ struct TerminalBackToLatestTests {
     @MainActor
     @Test("Pane 終端機:輸出交給畫面的回呼在主執行緒(畫面在回呼裡回報 alternate screen、改 model 狀態)")
     func rendererRunsOnMainThread() async {
-        let host = FakeHost()
+        let host = FakeHostConnection()
         let model = await PaneTerminalModelTests.connectedForScroll(host, clock: PaneTerminalModelTests.ScrollClock())
         var threads: [Bool] = []
         model.attach { _ in threads.append(Thread.isMainThread) }

@@ -68,26 +68,26 @@ struct TerminalFullScreenTests {
     @MainActor
     @Test("Pane 終端機:實際送出的捲動才計入最底;往上排 10 列只送出 3 列,再往下 3 列就回到最底")
     func chromeCountsOnlyScrollsActuallySent() async {
-        let host = FakeHost()
+        let host = FakeHostConnection()
         let clock = PaneTerminalModelTests.ScrollClock()
         let model = await PaneTerminalModelTests.connectedForScroll(host, clock: clock)
         #expect(!model.hidesNavigationBar)
 
         model.scroll(.up, rows: 10, column: 0, row: 0)
-        await PaneTerminalModelTests.eventually { await PaneTerminalModelTests.sentScrolls(host, direction: "up").count == 3 }
+        await PaneTerminalModelTests.eventually { await PaneTerminalModelTests.sentScrollInputs(host).filter { $0.direction == .up }.count == 3 }
         #expect(model.hidesNavigationBar, "往上送出 3 列,離開最底")
 
         // 換方向:排隊中沒送出的 7 列被丟掉,不該還記在位移裡。
         model.scroll(.down, rows: 3, column: 0, row: 0)
         model.flushScroll()
-        await PaneTerminalModelTests.eventually { await PaneTerminalModelTests.sentScrolls(host, direction: "down").count == 3 }
+        await PaneTerminalModelTests.eventually { await PaneTerminalModelTests.sentScrollInputs(host).filter { $0.direction == .down }.count == 3 }
         #expect(!model.hidesNavigationBar, "實際上 3 列上、3 列下,已回到最底")
     }
 
     @MainActor
     @Test("Pane 終端機:點一下恢復導覽列;打字回到最底")
     func paneModelRevealAndInput() async {
-        let host = FakeHost()
+        let host = FakeHostConnection()
         let model = await PaneTerminalModelTests.connectedForScroll(host, clock: PaneTerminalModelTests.ScrollClock())
         model.scroll(.up, rows: 2, column: 0, row: 0)
         await PaneTerminalModelTests.eventually { model.hidesNavigationBar }

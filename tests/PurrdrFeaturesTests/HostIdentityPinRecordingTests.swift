@@ -79,7 +79,7 @@ struct HostIdentityPinRecordingTests {
     @Test("同一段畫面文字重複送入:只解析一次;文字變了才再解析")
     func screenTextIsParsedOnlyWhenChanged() {
         let model = PaneTerminalModel(
-            client: PaneTerminalClient(channel: FakeHost()), paneID: "w1:p1", title: "Pane", sleep: RecordingSleeper().sleep)
+            client: PaneTerminalClient(channel: InertHostChannel()), paneID: "w1:p1", title: "Pane", sleep: RecordingSleeper().sleep)
 
         model.setScreenText("hello")
         model.setScreenText("hello")
