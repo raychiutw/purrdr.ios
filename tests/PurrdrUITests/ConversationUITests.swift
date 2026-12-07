@@ -47,6 +47,7 @@ final class ConversationUITests: XCTestCase {
         let option = app.element("question.option.0")
         XCTAssertTrue(option.waitUntilExists(timeout: 10), "允許後沒有接著出現提問卡")
         XCTAssertFalse(app.element("question.discuss").exists, "Codex 的提問不該有「先討論」")
+        XCTAssertFalse(app.element("question.custom").exists, "題目不能自訂答案時不該有「其他」輸入(allow_other=false)")
         option.tap()
         XCTAssertTrue(
             option.wait(for: NSPredicate(format: "exists == false"), timeout: 10), "選了選項後提問卡沒有結束")
