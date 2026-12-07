@@ -67,7 +67,10 @@ struct HostIdentityPinRecordingTests {
         let draft = HostConnectionDraft(name: "Studio", connection: .https(Self.address, pairingCode: nil))
 
         await flow.test(draft)
-        guard case .connected = flow.phase else { return Issue.record("沒有連上:\(flow.phase)") }
+        guard case .connected = flow.phase else {
+            Issue.record("沒有連上:\(flow.phase)")
+            return
+        }
         let saved = try #require(flow.save(draft))
 
         #expect(saved.hostIdentityPin == Self.oldPin)
