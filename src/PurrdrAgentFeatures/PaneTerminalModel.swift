@@ -57,8 +57,12 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         isStatusBarExpanded.toggle()
     }
 
-    /// 畫面回報目前的畫面文字:每份輸出後呼叫,沒變就不寫。
+    private var lastScreenText: String?
+
+    /// 畫面回報目前的畫面文字:每份輸出後呼叫,沒變就不解析也不寫。
     public func setScreenText(_ text: String) {
+        guard text != lastScreenText else { return }
+        lastScreenText = text
         let next = ClaudeStatusBar.parse(screen: text)
         if next != statusBar { statusBar = next }
         if next == nil, isStatusBarExpanded { isStatusBarExpanded = false }

@@ -154,11 +154,12 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
 
     /// 位址看起來是在外面連(對外 IP 或網域):不是私有網段、`.local`、單一名稱,也不是 Tailscale。
     /// 判斷不準時偏向「不是」,維持原本同一個網路的說法。
+    /// IPv6:ULA(fc00::/7)與 link-local(fe80::/10)是內網;其餘 IPv6 判斷不準,也視為不是。
     package static func isOutside(host: String) -> Bool {
         let name = host.trimmingCharacters(in: .whitespaces).lowercased()
-        guard !name.isEmpty, name != "localhost", name.contains("."),
-              !name.hasSuffix(".local"), !name.hasSuffix(".lan"), !name.hasSuffix(".home"),
-              !name.hasSuffix(".ts.net") else { return false }
+        let internalSuffixes = [".local", ".lan", ".home", ".internal", ".corp", ".ts.net"]
+        guard !name.isEmpty, name != "localhost", !name.contains(":"), name.contains("."),
+              !internalSuffixes.contains(where: name.hasSuffix) else { return false }
         let octets = name.split(separator: ".", omittingEmptySubsequences: false).compactMap { Int($0) }
         guard octets.count == 4, name.split(separator: ".").count == 4 else { return true }
         switch (octets[0], octets[1]) {

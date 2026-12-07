@@ -58,6 +58,21 @@ struct HostIdentityVerifierTests {
         #expect(throws: HostServiceError.hostIdentityInvalid) { try HostIdentityVerifier.verify(identity: identity, challenge: Self.challenge) }
     }
 
+    @Test("簽章或公鑰欄位含多位元組字元(如 é):丟 hostIdentityInvalid,不當機")
+    func multibyteHexFields() throws {
+        let valid = try Self.signed(by: Curve25519.Signing.PrivateKey())
+        for field in 0..<3 {
+            var identity = valid
+            switch field {
+            case 0: identity.challengeSignature = "é"
+            case 1: identity.signingPublicKey = "é" + String(identity.signingPublicKey.dropFirst(2))
+            default: identity.noisePublicKey = "ab" + "é"
+            }
+            #expect(throws: HostServiceError.hostIdentityInvalid) { try HostIdentityVerifier.verify(identity: identity, challenge: Self.challenge) }
+        }
+        #expect(throws: HostServiceError.hostIdentityInvalid) { try HostIdentityVerifier.verify(identity: valid, challenge: "é") }
+    }
+
     @Test("主機設定存取後保留記下的主機身分;舊資料沒有這個欄位時是 nil")
     func configurationRoundTripsPin() throws {
         var host = HostConfiguration(name: "Studio", hostService: HostServiceAddress("studio.tail1234.ts.net")!)

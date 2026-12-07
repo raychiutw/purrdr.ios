@@ -130,7 +130,9 @@ struct ConnectionDiagnosisTests {
     func isOutside() {
         let outside = ["home.example.com", "203.0.113.7", "172.32.0.1", "100.63.0.1", "100.128.0.1", "8.8.8.8"]
         let inside = ["192.168.0.2", "10.1.2.3", "172.16.0.1", "172.31.255.1", "169.254.1.1", "127.0.0.1", "100.64.0.1",
-                      "100.101.102.103", "studio.local", "my-mac", "mac.tail1234.ts.net", "localhost", ""]
+                      "100.101.102.103", "studio.local", "my-mac", "mac.tail1234.ts.net", "localhost", "",
+                      "nas.internal", "build.corp", "router.lan", "mac.home",
+                      "fc00::1", "fd12:3456::1", "fe80::1", "[fe80::1]", "2001:db8::1", "::ffff:8.8.8.8"]
         for host in outside { #expect(ConnectionDiagnosis.isOutside(host: host), "\(host)") }
         for host in inside { #expect(!ConnectionDiagnosis.isOutside(host: host), "\(host)") }
     }
