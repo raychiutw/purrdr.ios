@@ -22,6 +22,8 @@ public struct HostServiceAccess {
     public let relayPairingClient: RelayPairingClient?
     /// 中繼模式的執行設定(啟用已存主機用,#1045);沒有時不能啟用。
     public let relayRuntime: RelayRuntime?
+    /// UI 測試的假中繼(#1098):中繼配對與啟用走 `RelayUITestingFakes`,不連網路;正式 app 恆為 `false`。
+    package let usesRelayFakes: Bool
     /// app 版本:握手(`hello.app_version`)帶給主機服務,SSH 橋接與 HTTPS 一樣;沒帶的連線只收到舊版認得的錯誤碼(#783)。
     public let appVersion: String?
 
@@ -34,8 +36,9 @@ public struct HostServiceAccess {
         makeBridgeConnection: (@MainActor (HostConfiguration, any HostChannel) -> any HostConnection)? = nil,
         makeRelayConnection: (@MainActor (RelayAddress, @escaping @Sendable () throws -> String?) -> any HostConnection)? = nil,
         relayPairingClient: RelayPairingClient? = nil, relayRuntime: RelayRuntime? = nil,
-        appVersion: String? = nil
+        appVersion: String? = nil, usesRelayFakes: Bool = false
     ) {
+        self.usesRelayFakes = usesRelayFakes
         self.relayRuntime = relayRuntime
         self.relayPairingClient = relayPairingClient
         self.makeRelayConnection = makeRelayConnection
@@ -265,7 +268,7 @@ extension HostServiceAccess {
     public static func uiTesting(
         base: any HostConnection = FailingHostConnection(error: HostServiceError.unsupported("ui-testing")),
         hostServiceVersion: String = FixedHostServiceReleases.uiTestingLatestVersion, pairedHosts: [UUID] = [],
-        directory: (any DirectoryBrowsing)? = nil
+        directory: (any DirectoryBrowsing)? = nil, relayFakes: Bool = false
     ) -> HostServiceAccess {
         let tokens = InMemoryDeviceTokenStore(tokens: Dictionary(pairedHosts.map { ($0, UITestingHostServiceConnection.token) }, uniquingKeysWith: { first, _ in first }))
         let pairing = HostServicePairing(http: UITestingHostServiceHTTP())
@@ -284,7 +287,14 @@ extension HostServiceAccess {
                     hostService: UITestingHostServiceState(installedVersion: hostServiceVersion))
                 connection.rejectsOutdatedStatus = true
                 return connection
-            })
+            },
+            // 中繼主機(`-uiTestingRelayMode`,#1098)的連線也是同一個替身,畫面看到 Demo 的 Agent。
+            makeRelayConnection: relayFakes ? { _, deviceToken in
+                UITestingHostServiceConnection(
+                    base: base, deviceToken: deviceToken, directory: directory,
+                    hostService: UITestingHostServiceState(installedVersion: hostServiceVersion))
+            } : nil,
+            usesRelayFakes: relayFakes)
     }
 }
 

@@ -31,6 +31,8 @@ final class UITestingBackendTransport: BackendTransport {
     let linkFindsAnotherMember: Bool
     /// `-uiTestingNoMember`(#453):沒有會員的帳號。登入頁(`createMember: false`)回 404 `member_not_found`,加入頁照舊新建。
     let hasNoMember: Bool
+    /// `-uiTestingRelayMode`(#1098):營運者已替這個會員開通中繼模式(`GET /v1/members/me` 的 `relayMode`)。
+    let relayMode: Bool
     /// 這個會員已綁定 Google(連結或合併成功之後)。
     private let googleLinked = Mutex(false)
 
@@ -57,7 +59,11 @@ final class UITestingBackendTransport: BackendTransport {
         self.init(scenario: isPlusActive ? .active : .none, startsSignedIn: startsSignedIn)
     }
 
-    init(scenario: Scenario, startsSignedIn: Bool = true, linkFindsAnotherMember: Bool = false, hasNoMember: Bool = false) {
+    init(
+        scenario: Scenario, startsSignedIn: Bool = true, linkFindsAnotherMember: Bool = false, hasNoMember: Bool = false,
+        relayMode: Bool = false
+    ) {
+        self.relayMode = relayMode
         self.hasNoMember = hasNoMember
         self.scenario = scenario
         self.startsSignedIn = startsSignedIn
@@ -284,7 +290,8 @@ final class UITestingBackendTransport: BackendTransport {
         let body = googleLinked.withLock({ $0 })
             ? #"{"id":"ui-testing-member","identities":[{"provider":"apple","email":"ray@example.com","linkedAt":"2026-01-01T00:00:00.000Z"},{"provider":"google","email":"ray@example.org","linkedAt":"2026-01-02T00:00:00.000Z"}]}"#
             : Self.memberJSON
-        return String(body.dropLast()) + #","pushUsage":\#(Self.pushUsageJSON)}"#
+        let relay = relayMode ? #","relayMode":true"# : ""
+        return String(body.dropLast()) + relay + #","pushUsage":\#(Self.pushUsageJSON)}"#
     }
 
     /// 今日用量(#677):固定 23／100,下次歸零是下一個 UTC 0:00。併在會員快照(purrdr.server#37)。

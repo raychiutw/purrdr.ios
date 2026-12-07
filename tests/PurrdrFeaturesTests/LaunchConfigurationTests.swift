@@ -138,6 +138,13 @@ struct LaunchConfigurationTests {
         #expect(!none.simulatesFileUpload && !none.seedsOversizedClipboard && !none.seedsLargeImageClipboard && !none.promptsHostKey)
     }
 
+    @Test("中繼模式情境:只在 UI 測試生效,掃描替身的內容帶中繼欄位")
+    func relayMode() {
+        #expect(parse(.uiTesting, .uiTestingRelayMode).enablesRelayMode)
+        #expect(!parse(.uiTestingRelayMode).enablesRelayMode)
+        #expect(!parse(.uiTesting).enablesRelayMode)
+    }
+
     @Test("閱讀位移量測只在 UI 測試開啟")
     func readingDrift() {
         #expect(parse(.uiTesting).tracksReadingDrift)

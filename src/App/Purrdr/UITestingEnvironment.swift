@@ -45,7 +45,7 @@ enum UITestingEnvironment {
             hostNames: nil,
             testSender: UITestingPushTestSender(fails: configuration.pushTestFails))
         let inputSources = LaunchEnvironment.InputSources(
-            pairingCodeScan: pairingCodeScanSource(configuration.pairingScan),
+            pairingCodeScan: pairingCodeScanSource(configuration.pairingScan, relayMode: configuration.enablesRelayMode),
             recentPhotos: recentPhotoSource(configuration.recentPhotos),
             // `-uiTestingSimulatedVideo`:「影片」不開相簿挑選器(XCUITest 操作不了)(#474)。
             video: configuration.simulatesVideo ? .simulated : .system,
@@ -77,7 +77,7 @@ enum UITestingEnvironment {
         return LaunchEnvironment(
             // 關掉動畫,XCTest 每次互動前等動畫結束的 1 秒左右就不用等(#374);要驗動畫本身的測試帶 `-uiTestingAnimations`。
             disablesAnimations: configuration.disablesAnimations,
-            memberSession: memberSession(configuration.member),
+            memberSession: memberSession(configuration.member, relayMode: configuration.enablesRelayMode),
             relayNotEnabled: RelayNotEnabledReporter(),
             partition: partition,
             // 轉移訂閱、撤銷其他裝置前確認是本人(#409);替身一律通過。
@@ -146,7 +146,9 @@ enum UITestingEnvironment {
                     hostServiceVersion: configuration.hostServiceIsOutdated ? "0.0.1" : FixedHostServiceReleases.uiTestingLatestVersion,
                     pairedHosts: seeded.contains(.pairedHTTPS) ? [pairedHTTPSHost.id] : [],
                     // 檔案頁與資料夾瀏覽的內容來自 Demo 的主機服務(#783)。
-                    directory: HTTPSHostConnection(transport: DemoHostServiceTransport(host: demo), deviceToken: { "demo-device-token" })),
+                    directory: HTTPSHostConnection(transport: DemoHostServiceTransport(host: demo), deviceToken: { "demo-device-token" }),
+                    // `-uiTestingRelayMode`:中繼配對與啟用走假的,不連網路(#1098)。
+                    relayFakes: configuration.enablesRelayMode),
                 // 最新的主機服務版本固定,不連 GitHub(#362)。
                 hostServiceUpdates: HostServiceUpdates(releases: FixedHostServiceReleases.uiTesting, store: InMemoryHostServiceUpdateStore()),
                 tailscaleCheck: tailscaleCheck,
@@ -169,7 +171,7 @@ enum UITestingEnvironment {
 
     /// UI 測試模式:權杖只放記憶體(不碰 Keychain)、後台指向不存在的位址(不連網路)。
     /// 假後台的會員情境改用 app 的 `UITestingBackendTransport`(帳號頁的開通流程,#246)。
-    private static func memberSession(_ scenario: LaunchConfiguration.MemberScenario) -> MemberSession {
+    private static func memberSession(_ scenario: LaunchConfiguration.MemberScenario, relayMode: Bool) -> MemberSession {
         let deviceID: @Sendable () -> String? = { UITestingBackendTransport.thisDeviceID }
         switch scenario {
         case .loading:
@@ -182,19 +184,19 @@ enum UITestingEnvironment {
                 transport: URLSessionBackendTransport(baseURL: URL(string: "https://backend.invalid")!), tokenStore: InMemoryTokenStore(),
                 deviceID: deviceID, diagnostics: { _ in }, supportsSignInOnly: true)
         default:
-            let backend = backendTransport(scenario)
+            let backend = backendTransport(scenario, relayMode: relayMode)
             let tokens = backend.startsSignedIn ? InMemoryTokenStore(refreshToken: UITestingBackendTransport.refreshToken) : InMemoryTokenStore()
             return MemberSession(transport: backend, tokenStore: tokens, deviceID: deviceID, supportsSignInOnly: true)
         }
     }
 
     /// 假後台的各會員情境(只在 `scenario.usesFakeBackend` 時呼叫)。
-    private static func backendTransport(_ scenario: LaunchConfiguration.MemberScenario) -> UITestingBackendTransport {
+    private static func backendTransport(_ scenario: LaunchConfiguration.MemberScenario, relayMode: Bool) -> UITestingBackendTransport {
         switch scenario {
-        case .plus: UITestingBackendTransport(isPlusActive: true)
+        case .plus: UITestingBackendTransport(scenario: .active, relayMode: relayMode)
         // 帳號頁「登入方式」新增 Google 時發現它已屬另一個會員(合併確認,#410)。
         case .linkMerge: UITestingBackendTransport(scenario: .none, linkFindsAnotherMember: true)
-        case .member: UITestingBackendTransport(isPlusActive: false)
+        case .member: UITestingBackendTransport(scenario: .none, relayMode: relayMode)
         // 沒登入且這個帳號沒有會員:登入頁擋下並問要不要加入(#453)。
         case .noMember: UITestingBackendTransport(scenario: .none, startsSignedIn: false, hasNoMember: true)
         case .none, .loading: preconditionFailure("沒有假後台的會員情境")
@@ -221,11 +223,16 @@ enum UITestingEnvironment {
     }
 
     /// `-uiTestingPairingScan`:掃描畫面一開就像掃到配對 QR code;`-uiTestingCameraDenied`:沒有相機權限。
-    private static func pairingCodeScanSource(_ scan: LaunchConfiguration.PairingScan) -> PairingCodeScanSource {
+    /// `relayMode`(`-uiTestingRelayMode`):掃到的是帶中繼欄位的 QR code(#1098)。
+    private static func pairingCodeScanSource(_ scan: LaunchConfiguration.PairingScan, relayMode: Bool) -> PairingCodeScanSource {
         switch scan {
         case .cameraDenied: .simulatedCameraDenied
         case .camera: .camera
-        case .simulated: .simulated(payload: "purrdr://pair?address=https%3A%2F%2Fstudio.tail1234.ts.net%3A8443&code=K7QM-2XPA")
+        case .simulated:
+            .simulated(
+                payload: relayMode
+                    ? RelayUITestingFakes.simulatedScanPayload
+                    : "purrdr://pair?address=https%3A%2F%2Fstudio.tail1234.ts.net%3A8443&code=K7QM-2XPA")
         }
     }
 

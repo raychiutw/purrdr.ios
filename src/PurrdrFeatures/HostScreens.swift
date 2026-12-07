@@ -100,6 +100,7 @@ public struct HostScreens {
     /// 已存主機改用中繼模式的啟用流程(#1045);沒有中繼執行設定(沒登入後台的組合、UI 測試)時 `nil`。
     /// 已用 HTTPS 配對過(有裝置權杖)的主機經那條連線請主機服務登錄;SSH 主機與沒配對過的沒有裝置權杖,引導改走「用中繼配對」。
     public func makeRelayActivation(for host: HostConfiguration) -> RelayActivationModel? {
+        if hosts.hostService.usesRelayFakes { return makeFakeRelayActivation(for: host) }
         guard let runtime = hosts.hostService.relayRuntime else { return nil }
         let hosts = hosts
         var connection: HTTPSHostConnection?
@@ -119,17 +120,39 @@ public struct HostScreens {
             discard: { address in await runtime.discard(address) })
     }
 
+    /// UI 測試的假中繼(#1098):有裝置權杖的 HTTPS 主機可以啟用,啟用不碰主機與後台,存下來的主機連線方式換成中繼。
+    private func makeFakeRelayActivation(for host: HostConfiguration) -> RelayActivationModel {
+        let hosts = hosts
+        let hasToken = host.hostService != nil && (try? hosts.hostService.tokens.deviceToken(for: host.id)) != nil
+        return RelayActivationModel(
+            host: host, availability: hasToken ? .canActivate : .needsRelayPairing,
+            isAvailable: { hosts.relayAvailability() },
+            isReadOnly: { false },
+            enroll: { name in try await RelayUITestingFakes.enroll(name: name) },
+            save: { updated in try hosts.store.save(updated) },
+            discard: { _ in })
+    }
+
     /// 純中繼配對(#1045)的畫面 model;沒有中繼執行設定(沒登入後台的組合、UI 測試)時 `nil`,不顯示入口。
     /// 核准後把裝置權杖與中繼主機存下,再交給 `hosts.didSave` 以一般流程連線(由畫面的 `onSaved` 呼叫)。
     public func makeRelayPairing() -> RelayPairingModel? {
-        guard let client = hosts.hostService.relayPairingClient else { return nil }
         let hosts = hosts
-        return RelayPairingModel(
-            isAvailable: { hosts.relayAvailability() }, deviceName: hosts.hostService.deviceName,
-            pair: { invitation, deviceName, onHostPublicKey in
+        let pair: RelayPairingModel.Pair
+        if hosts.hostService.usesRelayFakes {
+            // UI 測試(#1098):配對碼決定結果,不連網路。
+            pair = { invitation, deviceName, onHostPublicKey in
+                RelayUITestingFakes.pair(invitation, deviceName: deviceName, onHostPublicKey: onHostPublicKey)
+            }
+        } else if let client = hosts.hostService.relayPairingClient {
+            pair = { invitation, deviceName, onHostPublicKey in
                 client.pair(
                     invitation: invitation, deviceName: deviceName, member: hosts.relayMember(), onHostPublicKey: onHostPublicKey)
-            },
+            }
+        } else {
+            return nil
+        }
+        return RelayPairingModel(
+            isAvailable: { hosts.relayAvailability() }, deviceName: hosts.hostService.deviceName, pair: pair,
             saveHost: { host, token in
                 let tokens = hosts.hostService.tokens
                 try tokens.setDeviceToken(token, for: host.id)
