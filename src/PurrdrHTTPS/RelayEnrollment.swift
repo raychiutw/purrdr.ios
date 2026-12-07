@@ -1,0 +1,171 @@
+import Crypto
+import Foundation
+import PurrdrCore
+
+// 啟用中繼模式(#979):在一台已經連得上的主機上(HTTPS 或 SSH 橋接,有寫入權限的裝置)
+// 產生中繼配對金鑰、向後台註冊雜湊、請主機服務安裝配對,並記下主機的 Noise 公鑰(身分釘選)。
+// 流程比照推播配對(purrdr.server ADR-0019):金鑰只在 app 產生一次、交給主機,app 之後只留雜湊。
+
+/// 中繼服務的對外網址(依 app 環境:production／stage;由組合根提供,不存在主機設定裡)。
+public struct RelayEndpoints: Sendable, Equatable {
+    /// 後台 `POST /v1/relay/host-ticket` 的完整網址(https);主機服務拿配對金鑰來領憑證。
+    public var hostTicket: URL
+    /// 中繼服務的 WebSocket 網址(wss)。
+    public var relay: URL
+
+    public init(hostTicket: URL, relay: URL) {
+        self.hostTicket = hostTicket
+        self.relay = relay
+    }
+}
+
+/// 主機這一端(經現有連線):安裝配對、讀主機的 Noise 公鑰。
+public protocol RelayHostInstalling: Sendable {
+    /// 主機的 Noise 靜態公鑰(32 bytes)。取自 `welcome.host_identity`,簽章已由主機身分釘選驗過。
+    /// 主機沒出示(舊版主機服務,或沒啟用中繼模式)丟 `RelayEnrollmentError.hostLacksRelay`。
+    func hostNoisePublicKey() async throws -> Data
+    /// 目前主機上已有的中繼配對金鑰雜湊;沒有是 `nil`。
+    func installedKeyHash() async throws -> String?
+    func install(key: String, endpoints: RelayEndpoints) async throws
+}
+
+/// 後台這一端:註冊與撤銷中繼配對(只送雜湊)。
+public protocol RelayPairingRegistering: Sendable {
+    func register(keyHash: String, name: String?) async throws
+    func revoke(keyHash: String) async throws
+}
+
+public enum RelayEnrollmentError: Error, Equatable, Sendable {
+    /// 這台主機的主機服務不支援中繼模式(太舊或沒啟用)。
+    case hostLacksRelay
+}
+
+public struct RelayEnrollment: Sendable {
+    private let host: any RelayHostInstalling
+    private let backend: any RelayPairingRegistering
+    private let randomKey: @Sendable () -> Data
+
+    /// - Parameter randomKey: 32 bytes 的亂數;只給測試固定。
+    public init(
+        host: any RelayHostInstalling, backend: any RelayPairingRegistering,
+        randomKey: @escaping @Sendable () -> Data = { Data(SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }) }
+    ) {
+        self.host = host
+        self.backend = backend
+        self.randomKey = randomKey
+    }
+
+    /// 啟用:成功回要存進主機設定的 `RelayAddress`。任何一步失敗都不留下半套設定(後台已註冊的雜湊會撤銷)。
+    public func enroll(name: String?, endpoints: RelayEndpoints) async throws -> RelayAddress {
+        let noisePublicKey = try await host.hostNoisePublicKey()
+        let previousHash = try? await host.installedKeyHash()
+        let key = randomKey()
+        let keyHash = Self.hex(Data(SHA256.hash(data: key)))
+        guard let address = RelayAddress(keyHash: keyHash, hostPublicKey: Self.hex(noisePublicKey)) else {
+            throw RelayEnrollmentError.hostLacksRelay
+        }
+        try await backend.register(keyHash: keyHash, name: name)
+        do {
+            try await host.install(key: Self.hex(key), endpoints: endpoints)
+        } catch {
+            // 主機沒裝上:後台那筆沒有用處,撤銷掉(撤銷失敗也不蓋掉原本的錯誤)。
+            try? await backend.revoke(keyHash: keyHash)
+            throw error
+        }
+        // 換掉舊的配對:舊雜湊在後台撤銷(主機已改用新金鑰)。
+        if let previousHash, previousHash != keyHash { try? await backend.revoke(keyHash: previousHash) }
+        return address
+    }
+
+    /// 刪除中繼主機時:後台撤銷雜湊(金鑰從此領不到憑證);撤銷失敗不擋刪除。
+    public func revoke(_ address: RelayAddress) async {
+        try? await backend.revoke(keyHash: address.keyHash)
+    }
+
+    static func hex(_ data: Data) -> String { data.map { String(format: "%02x", $0) }.joined() }
+}
+
+/// 後台領憑證的 adapter:每次連線領一次(2 分鐘有效)。
+public struct MemberRelayTickets: RelayTicketProviding {
+    private let session: MemberSession
+    private let keyHash: String
+    private let deviceID: PushDeviceID
+
+    public init(session: MemberSession, keyHash: String, deviceID: PushDeviceID) {
+        self.session = session
+        self.keyHash = keyHash
+        self.deviceID = deviceID
+    }
+
+    public func ticket() async throws -> String {
+        do {
+            return try await session.relayTicket(keyHash: keyHash, deviceID: deviceID)
+        } catch let BackendError.backend(_, code, _) {
+            switch code {
+            case "relay_quota_exhausted": throw RelayConnectionError.quotaExhausted
+            case "relay_device_limit": throw RelayConnectionError.deviceLimit
+            case "relay_not_enabled": throw RelayConnectionError.notEnabled
+            case "relay_pairing_invalid": throw RelayConnectionError.pairingInvalid
+            default: throw HostServiceError.unreachable
+            }
+        } catch BackendError.signedOut {
+            throw RelayConnectionError.notEnabled
+        } catch {
+            throw HostServiceError.unreachable
+        }
+    }
+}
+
+extension MemberSession: RelayPairingRegistering {
+    public func register(keyHash: String, name: String?) async throws { try await registerRelayPairing(keyHash: keyHash, name: name) }
+    public func revoke(keyHash: String) async throws { try await revokeRelayPairing(keyHash: keyHash) }
+}
+
+/// 主機服務這一端的真實實作:經現有的主機連線送 `relay.status`／`relay.install`(主機服務 0.58.0 起)。
+public struct HostServiceRelayInstaller: RelayHostInstalling {
+    let connection: HTTPSHostConnection
+
+    public init(connection: HTTPSHostConnection) { self.connection = connection }
+
+    public func hostNoisePublicKey() async throws -> Data {
+        let welcome = try await connection.hostServiceInfo()
+        guard welcome.features?.contains("relay_mode") == true, let identity = welcome.hostIdentity,
+              let key = Self.data(hex: identity.noisePublicKey), key.count == 32
+        else { throw RelayEnrollmentError.hostLacksRelay }
+        return key
+    }
+
+    public func installedKeyHash() async throws -> String? {
+        let connection = connection
+        let reply = try await connection.withDeadline(HostCommandDeadline.standard) {
+            try await connection.sendKeepingErrors { .relayStatus(.init(requestId: $0)) }
+        }
+        if case .errorMessage(let error) = reply { throw HTTPSHostConnection.error(for: error) }
+        guard case .relayStatusResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
+        return result.keyHash
+    }
+
+    public func install(key: String, endpoints: RelayEndpoints) async throws {
+        let connection = connection
+        let pairing = HostServiceProtocol.RelayPairing(
+            key: key, ticketEndpoint: endpoints.hostTicket.absoluteString, relayEndpoint: endpoints.relay.absoluteString)
+        let reply = try await connection.withDeadline(HostCommandDeadline.standard) {
+            try await connection.sendKeepingErrors { .relayInstall(.init(requestId: $0, pairing: pairing)) }
+        }
+        if case .errorMessage(let error) = reply { throw HTTPSHostConnection.error(for: error) }
+        guard case .relayInstallResult = reply else { throw HostServiceError.unexpectedResponse }
+    }
+
+    static func data(hex: String) -> Data? {
+        guard hex.utf8.count % 2 == 0 else { return nil }
+        var data = Data()
+        var index = hex.startIndex
+        while index < hex.endIndex {
+            let next = hex.index(index, offsetBy: 2)
+            guard let byte = UInt8(hex[index..<next], radix: 16) else { return nil }
+            data.append(byte)
+            index = next
+        }
+        return data
+    }
+}
