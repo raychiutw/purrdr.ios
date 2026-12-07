@@ -4,7 +4,7 @@ import SwiftUI
 
 /// 主機設定頁 Agent → Codex 的「Codex 標題設定」(#1014、purrdr.host#ADR-0028):看有沒有開、同意後開啟、還原。
 /// 開啟前每次都先確認並白話列出會改的檔案;還原不用再問。文字只給動作與結果,不談設定檔格式;設定檔路徑收在「Details」裡。
-/// 主機服務太舊(沒有這項功能)時整個區塊不出現,更新提示在主機服務區塊;唯讀裝置只看得到狀態。
+/// 主機服務沒宣告這項功能時不給開關與按鈕,只顯示更新提示與指令;讀取前整區不畫(不先閃出標題或骨架);唯讀裝置只看得到狀態。
 struct CodexPaneTitleSection: View {
     let model: CodexPaneTitleSettingsModel
 

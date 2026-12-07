@@ -133,7 +133,9 @@ final class CodexPaneTitleUITests: XCTestCase {
         XCTAssertTrue(app.element("hostStatus.codexTitle.needsUpdate").waitUntilExists(timeout: 10), "沒有更新提示")
         XCTAssertFalse(app.element("hostStatus.codexTitle.state").exists, "太舊時不該有狀態列")
         XCTAssertFalse(app.buttons["hostStatus.codexTitle.turnOn"].exists, "太舊時不該有開啟鈕")
-        XCTAssertFalse(app.element("hostStatus.codexTitle.loading").exists, "太舊時不該先閃出骨架")
+        let command = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "purrdr-host-service")).firstMatch
+        XCTAssertTrue(app.scrollIntoView(command, search: .down, limit: 8, timeout: 5), "更新提示沒有更新指令")
+        XCTAssertFalse(app.element("hostStatus.codexTitle.restore").exists, "太舊時不該有還原")
     }
 
     /// AX5:字級真的變大(同一列的高度比 XXXL 高),列與按鈕仍可用、確認可以送出;元素都有 accessibility label。

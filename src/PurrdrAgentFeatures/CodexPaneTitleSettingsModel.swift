@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import PurrdrCore
 
-/// 主機設定頁 Agent → Codex 的「Codex 標題設定」(#1014、purrdr.host#229、ADR-0028;比照 `ClaudeHooksSettingsModel`):
+/// 主機設定頁 Agent → Codex 的「Codex 標題設定」(#1014、purrdr.host#229、purrdr.host#ADR-0028;比照 `ClaudeHooksSettingsModel`):
 /// 看現在有沒有開、同意後開啟、還原成開啟之前。開啟前**每次**都要確認(不記住:改的是另一個工具的設定檔),還原不用再問
 /// (只移除 Purrdr 加的那一項);唯讀裝置只能看。
 /// 讀狀態(含先問唯讀,它走撥號、不經設定請求)、開啟、還原都在同一個期限(`requestDeadline`)內:橋接卡住時轉成失敗、可重試。

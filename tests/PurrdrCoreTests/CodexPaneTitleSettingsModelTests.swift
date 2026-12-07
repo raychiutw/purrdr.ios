@@ -216,7 +216,7 @@ struct CodexPaneTitleSettingsModelTests {
         }
     }
 
-    @Test("主機服務沒有這項功能:顯示需要更新(畫面不顯示這列)")
+    @Test("主機服務沒宣告這項功能:內容是需要更新(帶已安裝版本),不能開啟、不送任何寫入")
     func oldHostService() async {
         let (model, recorder) = Self.make(tooOld: true)
         await model.refresh()
