@@ -50,6 +50,7 @@ public final class CodexPaneTitleSettingsModel: HostSettingModel {
     public static let requestDeadline = HostCommandDeadline.standard
 
     private let request: HostSettingRequest<any HostConnection & CodexPaneTitleManaging>
+    @ObservationIgnored private var refreshes = HostSettingRefreshSequence()
 
     public init(connection: any HostConnection & CodexPaneTitleManaging, sleep: @escaping Sleep = Sleeping.task) {
         request = HostSettingRequest(connection: connection, sleep: sleep)
@@ -66,17 +67,21 @@ public final class CodexPaneTitleSettingsModel: HostSettingModel {
 
     /// 讀狀態(頁面出現、下拉重新整理)。
     public func refresh() async {
+        let ticket = refreshes.begin()
         do {
             let (readOnly, setting) = try await request.bounded { connection in
-                // 與 Claude Code hook 一致:讀不到唯讀與否時先當可寫,真的送出時才由主機回 `readOnlyDevice`、切成唯讀。
-                let readOnly = (try? await connection.isReadOnlyDevice()) ?? false
+                // 三個設定項一致:讀不到唯讀與否時先當可寫(`readOnlyOrWritable`)。
+                let readOnly = await readOnlyOrWritable(connection)
                 return (readOnly, try await connection.codexPaneTitleSetting())
             }
+            guard refreshes.isCurrent(ticket) else { return }
             isReadOnly = readOnly
             content = .loaded(setting)
         } catch HostServiceError.hostServiceUpdateRequired(_, let installed) {
+            guard refreshes.isCurrent(ticket) else { return }
             content = .needsNewerHostService(installedVersion: installed)
         } catch {
+            guard refreshes.isCurrent(ticket) else { return }
             content = .failed(DisplayedError(error: error))
         }
     }
