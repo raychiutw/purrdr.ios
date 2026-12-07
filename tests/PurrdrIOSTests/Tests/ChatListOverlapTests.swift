@@ -88,7 +88,7 @@ struct ChatListOverlapTests {
     /// 落定後檢查一次,再多等 1 秒檢查第二次(排除「還在補量」的暫態;使用者看到的是不重新捲動就一直疊著)。
     func expectNoOverlap(_ rig: ChatSelfSizingTests.Rig, _ name: String) async throws {
         try await helper.settle(rig)
-        try await Task.sleep(for: .seconds(1))
+        try await chatListPause(.seconds(1))
         let second = Self.layoutProblems(rig)
         #expect(second.isEmpty, "\(name):落定後仍有 \(second.count) 項版面違規:\(second.prefix(6).joined(separator: "; "))")
     }
@@ -107,7 +107,7 @@ struct ChatListOverlapTests {
         var mounted = rig.mounted
         for line in ChatSelfSizingTests.heavyLines(20, firstIndex: 500) {
             await push(line, &mounted)
-            try await Task.sleep(for: .milliseconds(120))
+            try await chatListPause(.milliseconds(120))
         }
         try await expectNoOverlap(rig, "followingAppends")
     }
@@ -131,7 +131,7 @@ struct ChatListOverlapTests {
         var mounted = rig.mounted
         for line in ChatSelfSizingTests.heavyLines(20, firstIndex: 500) {
             await push(line, &mounted)
-            try await Task.sleep(for: .milliseconds(120))
+            try await chatListPause(.milliseconds(120))
         }
         try await expectNoOverlap(rig, "readingAppends")
     }
