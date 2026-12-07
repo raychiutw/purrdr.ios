@@ -36,6 +36,22 @@ struct RelayLimitMessagesTests {
         #expect(text.contains("host’s settings"))
     }
 
+    @Test("已存中繼主機的身分對不上(握手失敗):說身分和之前記住的不一樣,下一步是移除再重新加入,不提供略過")
+    func pinMismatchExplainsIdentityChange() {
+        let text = HostErrorText.message(for: RelayConnectionError.handshakeFailed, connection: .relay)
+        #expect(text.contains("doesn’t look like the one you added"))
+        #expect(text.contains("remove it, then add it again"))
+        #expect(!text.localizedCaseInsensitiveContains("skip"))
+        #expect(!text.contains("Can’t connect to the relay service"))
+    }
+
+    @Test("HTTPS 主機已釘過身分卻不再出示:白話說明可能被重設或降版,下一步是移除再重新加入")
+    func missingIdentityExplainsNextStep() {
+        let text = HostErrorText.message(for: HostServiceError.hostIdentityMissing(pinned: HostKeyFingerprint(stored: "COBpO4JIzmE5SXJiDiFEv8QW0IgLEE4H3vB2W6wHLww")!), connection: .https)
+        #expect(text.contains("older version"))
+        #expect(text.contains("remove this host on this device and add it again"))
+    }
+
     @Test("每個中繼錯誤都有自己的說明,不落到通用的「Couldn’t reach this host」")
     func everyRelayErrorHasText() {
         let generic = String(localized: "Couldn’t reach this host. Try again.")
@@ -90,7 +106,7 @@ struct RelayLimitMessagesTests {
         Row(name: "裝置已滿", error: RelayConnectionError.deviceLimit, failed: .relay, headline: "This host already has 3 devices connected", commands: []),
         Row(name: "沒開通", error: RelayConnectionError.notEnabled, failed: .relay, headline: "Relay Mode isn’t turned on for your account", commands: []),
         Row(name: "配對失效", error: RelayConnectionError.pairingInvalid, failed: .relay, headline: "Relay Mode needs to be set up again", commands: []),
-        Row(name: "握手失敗", error: RelayConnectionError.handshakeFailed, failed: .relay, headline: "Can’t connect to the relay service", commands: []),
+        Row(name: "握手失敗", error: RelayConnectionError.handshakeFailed, failed: .relay, headline: "This host doesn’t look like the one you added", commands: []),
         Row(name: "續傳版本太舊", error: RelayConnectionError.unsupportedResumeVersion, failed: .relay, headline: "Purrdr is too old for Relay Mode with this host", commands: []),
         Row(name: "主機忙碌", error: RelayConnectionError.overloaded, failed: .relayHost, headline: "The host is busy", commands: []),
         Row(name: "主機不在線", error: HostServiceError.unreachable, failed: .relayHost, headline: "The host isn’t online", commands: ["purrdr status"]),
