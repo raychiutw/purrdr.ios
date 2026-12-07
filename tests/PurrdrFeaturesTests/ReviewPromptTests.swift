@@ -117,7 +117,7 @@ struct ReviewPromptTests {
     @Test("所有主機、所有聊天共用一份計數：不同聊天各送出一次，第 3 次就請求")
     func chatsShareOneCount() {
         let requests = Requests()
-        let hosts = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
+        let hosts = HostsModel(store: MemoryHostStore(), demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         hosts.reviewPrompt = Self.prompt(requests: requests)
         hosts.load()
 

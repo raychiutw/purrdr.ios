@@ -41,7 +41,7 @@ struct TailscaleCheckModelTests {
         store.hosts = [HostsModelTests.studio]
         let host = FakeHost()
         await host.failConnection(with: SSHConnectionError.tailscaleCheckCancelled)
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(host).make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory(host).make)
 
         model.load()
         await model.agentList.load()
@@ -55,7 +55,7 @@ struct TailscaleCheckModelTests {
         store.hosts = [HostsModelTests.studio]
         let host = FakeHost()
         await host.failConnection(with: SSHConnectionError.tailscaleCheckTimedOut)
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(host).make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory(host).make)
 
         model.load()
         await model.agentList.load()

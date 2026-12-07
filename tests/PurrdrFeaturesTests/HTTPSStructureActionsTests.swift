@@ -133,7 +133,7 @@ struct HTTPSStructureActionsTests {
         let ssh = HostConfiguration(name: "SSH", endpoint: SSHEndpoint(host: "studio-mac", username: "ray"))
         let store = MemoryHostStore()
         store.hosts = [https, ssh]
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
 
         #expect(!model.member(for: .host(https.id)).newChat().canBrowseFolders)
@@ -164,7 +164,7 @@ struct HTTPSStructureActionsTests {
         let second = HostConfiguration(name: "B", endpoint: SSHEndpoint(host: "b", username: "ray"))
         let store = MemoryHostStore()
         store.hosts = [first, second]
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
 
         #expect(model.screens.newChatHostPicker(preferring: .host(second.id)).selection == .host(second.id))

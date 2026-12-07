@@ -316,7 +316,7 @@ struct TopNavigationModelTests {
         let service = PushSettingsModelTests.makeService(
             backend: HTTPStub(), tokens: InMemoryTokenStore(), platform: FakePushPlatform(), store: pairings)
         let hosts = HostsModel(
-            store: store, demoChannel: FakeHost(), push: service, makeChannel: ChannelFactory(FakeHost(), FakeHost()).make)
+            store: store, demoChannel: InertHostChannel(), push: service, makeChannel: ChannelFactory().make)
         hosts.load()
         let approvals = DeviceApprovalsModel(host: PushRouteEventTests.StubApprovalHost())
         await approvals.observe()
@@ -485,7 +485,7 @@ struct TopNavigationModelTests {
     func lockedPushWaitsForUnlock() async {
         let lock = AppLock(authenticator: AppLockTests.ScriptedAuthenticator([.success]), defaults: AppLockTests.defaults(enabled: true))
         let model = TopNavigationModel(appLock: lock)
-        let hosts = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), makeChannel: ChannelFactory(FakeHost()).make)
+        let hosts = HostsModel(store: MemoryHostStore(), demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.sheet = .welcome
 
         model.openPush(PushRoute(keyHash: "abc", paneID: "w1:p1"), hosts: hosts)

@@ -23,7 +23,7 @@ struct HostRosterTests {
 
     @Test("名稱:已存主機取設定的名稱,Demo 是「Demo」,找不到是空字串,示範主機取它自己的名稱")
     func nameOfEachKindOfHost() throws {
-        let companion = DemoCompanionHost(id: UUID(), name: "Mini", icon: .default, channel: FakeHost())
+        let companion = DemoCompanionHost(id: UUID(), name: "Mini", icon: .default, channel: InertHostChannel())
         let (roster, _) = try Self.roster(companions: [companion])
         #expect(roster.name(of: .host(Self.studio.id)) == "Studio")
         #expect(roster.name(of: .demo) == String(localized: "Demo"))
@@ -95,7 +95,7 @@ struct HostMemberEnvironmentClosureTests {
 struct HostConnectionManagerTests {
     static func manager(list: MergedAgentListModel = MergedAgentListModel()) -> HostConnectionManager {
         HostConnectionManager(
-            environment: HostAdaptersTests().environment(), demoChannel: FakeHost(), agentList: list, pushService: nil,
+            environment: HostAdaptersTests().environment(), demoChannel: InertHostChannel(), agentList: list, pushService: nil,
             diagnostics: .system(category: "test"))
     }
 

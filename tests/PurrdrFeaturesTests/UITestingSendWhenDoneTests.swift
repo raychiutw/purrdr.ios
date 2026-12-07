@@ -41,7 +41,7 @@ struct UITestingSendWhenDoneTests {
         let store = MemoryHostStore()
         store.hosts = [configuration]
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(), hostService: .uiTesting(pairedHosts: [configuration.id]),
+            store: store, demoChannel: InertHostChannel(), hostService: .uiTesting(pairedHosts: [configuration.id]),
             makeChannel: ChannelFactory().make)
         model.load()
 

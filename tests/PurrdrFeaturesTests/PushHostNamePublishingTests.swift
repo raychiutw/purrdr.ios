@@ -28,7 +28,7 @@ struct PushHostNamePublishingTests {
                 endpoint: URL(string: "https://backend.test/v1/push")!, environment: .production,
                 pluginSource: "raychiutw/purrdr.host/host-plugin"),
             hostNames: sharing, isSignedIn: { true })
-        let model = HostsModel(store: store, demoChannel: FakeHost(), push: service, makeChannel: ChannelFactory().make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), push: service, makeChannel: ChannelFactory().make)
         model.load()
         return model
     }
@@ -48,7 +48,7 @@ struct PushHostNamePublishingTests {
                 pluginSource: "raychiutw/purrdr.host/host-plugin"),
             hostNames: sharing, isSignedIn: { true })
         service.launchGate = gate
-        let model = HostsModel(store: store, demoChannel: FakeHost(), push: service, makeChannel: ChannelFactory().make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), push: service, makeChannel: ChannelFactory().make)
         model.load()
         try model.rename(studio.id, to: "Studio 2")
         #expect(sharing.saved == [:])

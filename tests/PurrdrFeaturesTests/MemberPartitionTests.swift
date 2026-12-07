@@ -56,8 +56,8 @@ struct MemberPartitionTests {
 
     func makeSync() -> HostSyncModel {
         let hosts = HostsModel(
-            store: hostStore, demoChannel: FakeHost(), credentials: HostCredentials(secrets: EphemeralHostSecretStore(), deviceKey: EphemeralDeviceKey()),
-            hostService: HostServiceAccess(tokens: InMemoryDeviceTokenStore()), makeChannel: { _, _, _ in FakeHost() })
+            store: hostStore, demoChannel: InertHostChannel(), credentials: HostCredentials(secrets: EphemeralHostSecretStore(), deviceKey: EphemeralDeviceKey()),
+            hostService: HostServiceAccess(tokens: InMemoryDeviceTokenStore()), makeChannel: { _, _, _ in InertHostChannel() })
         hosts.load()
         return HostSyncModel(session: session, plus: SubscriptionModel(session: session, store: FakePlusStore()), hosts: hosts, store: syncStore)
     }

@@ -17,7 +17,7 @@ struct HostIdentityPinRecordingTests {
     private func makeModel(with host: HostConfiguration) -> (HostsModel, MemoryHostStore) {
         let store = MemoryHostStore()
         store.hosts = [host]
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(FakeHost()).make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
         return (model, store)
     }

@@ -29,7 +29,7 @@ struct HostThemeSelectionTests {
         consent.grant(HostWriteFeatureID.theme, host: Self.studio.id.uuidString)
         consent.grant(HostWriteFeatureID.theme, host: Self.lab.id.uuidString)
         model = HostsModel(
-            store: store, demoChannel: FakeHost(), hostConsent: consent, hostService: bridges.access(), makeChannel: bridges.make)
+            store: store, demoChannel: InertHostChannel(), hostConsent: consent, hostService: bridges.access(), makeChannel: bridges.make)
         model.load()
     }
 

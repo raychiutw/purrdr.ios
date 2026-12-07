@@ -27,9 +27,9 @@ struct PlusAvailabilityTests {
             transport: URLSessionBackendTransport(baseURL: backend.baseURL, session: backend.urlSession), tokenStore: InMemoryTokenStore())
         let syncStore = InMemoryHostSyncStore(partition: MemberPartition())
         let hosts = HostsModel(
-            store: MemoryHostStore(), demoChannel: FakeHost(),
+            store: MemoryHostStore(), demoChannel: InertHostChannel(),
             credentials: HostCredentials(secrets: EphemeralHostSecretStore(), deviceKey: EphemeralDeviceKey()),
-            hostService: HostServiceAccess(tokens: InMemoryDeviceTokenStore()), makeChannel: { _, _, _ in FakeHost() })
+            hostService: HostServiceAccess(tokens: InMemoryDeviceTokenStore()), makeChannel: { _, _, _ in InertHostChannel() })
 
         let off = PlusAvailability.disabled.assemble(
             session: session, store: FakePlusStore(), confirmOwner: { true }, hosts: hosts, hostSyncStore: syncStore)

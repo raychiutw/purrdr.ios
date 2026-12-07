@@ -45,7 +45,7 @@ struct HostServiceUpdateTests {
         connections: HostServiceConnections, dismissals: any HostServiceUpdateStore
     ) -> HostsModel {
         HostsModel(
-            store: store, demoChannel: FakeHost(), hostService: connections.access(tokens: tokens),
+            store: store, demoChannel: InertHostChannel(), hostService: connections.access(tokens: tokens),
             hostServiceUpdates: HostServiceUpdates(releases: releases, store: dismissals), push: pushService(),
             makeChannel: ChannelFactory().make)
     }

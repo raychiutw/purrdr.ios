@@ -20,7 +20,7 @@ struct HostManagementTests {
         let store = MemoryHostStore()
         store.hosts = hosts
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(), conversationCache: cache, selectionStore: selection,
+            store: store, demoChannel: InertHostChannel(), conversationCache: cache, selectionStore: selection,
             makeChannel: channels.make)
         return (model, store)
     }
@@ -28,12 +28,12 @@ struct HostManagementTests {
     @Test("選取中主機存在本機：重新啟動後選回同一台(不是第一台)")
     func selectionIsPersisted() {
         let selection = InMemoryHostSelectionStore()
-        let (first, _) = Self.model(hosts: [Self.studio, Self.linux], selection: selection, channels: ChannelFactory(FakeHost(), FakeHost()))
+        let (first, _) = Self.model(hosts: [Self.studio, Self.linux], selection: selection, channels: ChannelFactory())
         first.load()
         #expect(first.selection == .host(Self.linux.id), "依名稱排序，第一台是 Linux box")
 
         first.select(.host(Self.studio.id))
-        let (relaunched, _) = Self.model(hosts: [Self.studio, Self.linux], selection: selection, channels: ChannelFactory(FakeHost()))
+        let (relaunched, _) = Self.model(hosts: [Self.studio, Self.linux], selection: selection, channels: ChannelFactory())
         relaunched.load()
 
         #expect(relaunched.selection == .host(Self.studio.id))
@@ -42,7 +42,7 @@ struct HostManagementTests {
     @Test("存的選取是已刪除的主機：改選第一台剩餘主機")
     func staleSelectionFallsBack() {
         let selection = InMemoryHostSelectionStore(.host(UUID()))
-        let (model, _) = Self.model(hosts: [Self.studio], selection: selection, channels: ChannelFactory(FakeHost()))
+        let (model, _) = Self.model(hosts: [Self.studio], selection: selection, channels: ChannelFactory())
 
         model.load()
 
@@ -52,7 +52,7 @@ struct HostManagementTests {
 
     @Test("切換主機後再切回來，沿用那台主機的連線(不重新撥號);每台主機各自一條通道")
     func eachHostKeepsItsOwnChannel() {
-        let factory = ChannelFactory(FakeHost(), FakeHost())
+        let factory = ChannelFactory()
         let (model, _) = Self.model(hosts: [Self.studio, Self.linux], channels: factory)
         model.load()
 
@@ -64,7 +64,7 @@ struct HostManagementTests {
 
     @Test("重新命名：只改名稱並存回，選取與連線不變")
     func renameKeepsConnection() throws {
-        let factory = ChannelFactory(FakeHost())
+        let factory = ChannelFactory()
         let (model, store) = Self.model(hosts: [Self.studio], channels: factory)
         model.load()
 
@@ -79,7 +79,7 @@ struct HostManagementTests {
 
     @Test("名稱空白不能重新命名")
     func blankNameIsRejected() {
-        let (model, store) = Self.model(hosts: [Self.studio], channels: ChannelFactory(FakeHost()))
+        let (model, store) = Self.model(hosts: [Self.studio], channels: ChannelFactory())
         model.load()
 
         #expect(throws: HostManagementError.emptyName) { try model.rename(Self.studio.id, to: "   ") }
@@ -136,7 +136,7 @@ struct HostManagementTests {
         let access = HostServiceAccess(
             tokens: InMemoryDeviceTokenStore(tokens: storedToken.map { [office.id: $0] } ?? [:]), makeBridgeConnection: { _, _ in service.connection() })
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(), hostConsent: consent, credentials: HostCredentials(deviceKey: deviceKey),
+            store: store, demoChannel: InertHostChannel(), hostConsent: consent, credentials: HostCredentials(deviceKey: deviceKey),
             hostService: access, makeChannel: ChannelFactory(target, target).make)
         model.load()
         return (model, office, service, consent, target, deviceKey)
@@ -268,7 +268,7 @@ struct HostManagementTests {
             name: "Office", endpoint: SSHEndpoint(host: "office", username: "demo"), openSSH: .deviceKey, operatingSystem: .linux)
         let store = MemoryHostStore()
         store.hosts = [office]
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: factory.make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: factory.make)
         model.load()
 
         try await model.delete(office.id)
@@ -279,7 +279,7 @@ struct HostManagementTests {
     @Test("刪除最後一台主機：改選 Demo 主機並存起來")
     func deleteLastHostSelectsDemo() async throws {
         let selection = InMemoryHostSelectionStore()
-        let (model, store) = Self.model(hosts: [Self.studio], selection: selection, channels: ChannelFactory(FakeHost()))
+        let (model, store) = Self.model(hosts: [Self.studio], selection: selection, channels: ChannelFactory())
         model.load()
 
         try await model.delete(Self.studio.id)
@@ -291,7 +291,7 @@ struct HostManagementTests {
 
     @Test("刪除沒選取的主機：選取不變")
     func deleteOtherHostKeepsSelection() async throws {
-        let (model, _) = Self.model(hosts: [Self.studio, Self.linux], channels: ChannelFactory(FakeHost()))
+        let (model, _) = Self.model(hosts: [Self.studio, Self.linux], channels: ChannelFactory())
         model.load()
 
         try await model.delete(Self.studio.id)
@@ -301,7 +301,7 @@ struct HostManagementTests {
 
     @Test("刪除時儲存寫入失敗：主機留在清單，丟出錯誤讓畫面說明")
     func deleteFailureKeepsHost() async {
-        let (model, store) = Self.model(hosts: [Self.studio], channels: ChannelFactory(FakeHost()))
+        let (model, store) = Self.model(hosts: [Self.studio], channels: ChannelFactory())
         model.load()
         store.deleteError = SaveFailed()
 
@@ -354,7 +354,7 @@ struct HostManagementTests {
 
     @Test("分享連結：選取中主機的連結就是 HostShareLink 的內容")
     func shareLinkForHost() {
-        let (model, _) = Self.model(hosts: [Self.studio], channels: ChannelFactory(FakeHost()))
+        let (model, _) = Self.model(hosts: [Self.studio], channels: ChannelFactory())
         model.load()
 
         #expect(model.shareLink(for: Self.studio.id) == HostShareLink.url(for: Self.studio))

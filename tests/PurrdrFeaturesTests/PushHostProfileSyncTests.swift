@@ -224,7 +224,7 @@ struct PushHostProfileSyncTests {
         let service = service()
         let hostStore = MemoryHostStore()
         hostStore.hosts = [studio]
-        let hosts = HostsModel(store: hostStore, demoChannel: FakeHost(), push: service, makeChannel: ChannelsByAddress([:]).make)
+        let hosts = HostsModel(store: hostStore, demoChannel: InertHostChannel(), push: service, makeChannel: ChannelsByAddress([:]).make)
         hosts.load()
         await service.refreshAtLaunch()
         #expect(backend.requests(to: path).isEmpty, "名稱與圖示都一樣,啟動不重送")

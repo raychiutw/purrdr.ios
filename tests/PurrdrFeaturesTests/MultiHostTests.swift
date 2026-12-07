@@ -62,7 +62,7 @@ struct MultiHostTests {
         let store = MemoryHostStore()
         store.hosts = [studio, lab]
         return HostsModel(
-            store: store, demoChannel: FakeHost(), preferences: preferences, hostIcons: icons, hostService: channels.access(),
+            store: store, demoChannel: InertHostChannel(), preferences: preferences, hostIcons: icons, hostService: channels.access(),
             makeChannel: channels.make)
     }
 
@@ -239,7 +239,7 @@ struct MultiHostTests {
         let cache = InMemoryConversationCache()
         let store = MemoryHostStore()
         store.hosts = [Self.studio, Self.lab]
-        let model = HostsModel(store: store, demoChannel: FakeHost(), conversationCache: cache, makeChannel: BridgesByAddress([:]).make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), conversationCache: cache, makeChannel: BridgesByAddress([:]).make)
         model.load()
         let cached = CachedConversation(sessionID: Self.sessionA, messages: [], metadata: TranscriptMetadata(), path: "/t", cursor: 0, windowStart: 0)
         await model.conversationCache(for: .host(Self.studio.id)).save(cached, chatKey: "w1:pA")
