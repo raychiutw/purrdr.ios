@@ -2,6 +2,7 @@ import Crypto
 import Foundation
 import PurrdrCore
 import PurrdrHTTPS
+import PurrdrTestSupport
 import Synchronization
 
 /// 假的中繼(#979):行程內、不連網路,同時扮演「後台發憑證」、「中繼服務」與「主機的握手層」。
@@ -158,22 +159,15 @@ final class FakeRelay: RelayTicketProviding, RelayWireConnecting, Sendable {
 final class FakeRelayWire: RelayWireSession, Sendable {
     let toHost: AsyncStream<Data>
     private let toHostContinuation: AsyncStream<Data>.Continuation
-    private let inbox: Inbox
+    private let inbox: RelayWireInbox
     private let fromHost: AsyncStream<RelayWireMessage>.Continuation
     private let onClose: @Sendable () -> Void
     private let closed = Mutex(false)
 
-    /// 讀取端只有一個(app 的收訊迴圈),依序呼叫,所以不需要額外的鎖。
-    final class Inbox: @unchecked Sendable {
-        private var iterator: AsyncStream<RelayWireMessage>.AsyncIterator
-        init(_ stream: AsyncStream<RelayWireMessage>) { iterator = stream.makeAsyncIterator() }
-        func next() async -> RelayWireMessage? { await iterator.next() }
-    }
-
     init(onClose: @escaping @Sendable () -> Void) {
         (toHost, toHostContinuation) = AsyncStream<Data>.makeStream()
         let (incoming, continuation) = AsyncStream<RelayWireMessage>.makeStream()
-        inbox = Inbox(incoming)
+        inbox = RelayWireInbox(incoming)
         fromHost = continuation
         self.onClose = onClose
     }

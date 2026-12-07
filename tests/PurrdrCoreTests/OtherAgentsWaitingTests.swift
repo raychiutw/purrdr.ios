@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrTestSupport
 import Testing
 
 /// 聊天畫面「另有 N 個 Agent 等你」(#893):數量只算同主機其他 Pane 還在等的請求,回答後移除。
@@ -15,20 +16,14 @@ struct OtherAgentsWaitingTests {
             question: .init(questions: [.init(question: "Q", options: [.init(label: "甲")], multiSelect: false)], discussAvailable: nil))
     }
 
-    private static func waitWhile(_ condition: @MainActor () -> Bool) async {
-        for _ in 0..<500 where condition() {
-            try? await Task.sleep(for: .milliseconds(10))
-        }
-    }
-
     private static func ready(
         host: FakeHost = FakeHost(), pending: [HostServiceProtocol.AgentRequest]
     ) async -> (AgentRequestsModel, FakeHost, Task<Void, Never>) {
         let model = AgentRequestsModel(host: host)
         let observing = Task { await model.observe() }
-        await waitWhile { host.subscriptions.withLock({ $0 }) == 0 }
+        await pollWhile { host.subscriptions.withLock({ $0 }) == 0 }
         host.push(.snapshot(pending))
-        await waitWhile { !model.isLive }
+        await pollWhile { !model.isLive }
         return (model, host, observing)
     }
 
@@ -59,7 +54,7 @@ struct OtherAgentsWaitingTests {
         let (model, host, observing) = await Self.ready(pending: [AgentRequestBoardTests.permission("b", pane: "w1:p2")])
 
         host.push(.closed(id: "b", outcome: .answeredOnTerminal))
-        await Self.waitWhile { model.otherAwaitingCount(excludingPane: "w1:p1") != 0 }
+        await pollWhile { model.otherAwaitingCount(excludingPane: "w1:p1") != 0 }
 
         #expect(model.otherAwaitingCount(excludingPane: "w1:p1") == 0)
         observing.cancel()

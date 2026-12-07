@@ -22,14 +22,7 @@ public struct LaunchConfiguration: Equatable, Sendable {
         case agentIntegration
         /// 新裝置核准(#904):有一支新裝置「Ray 的 iPad」在等這台 Demo 主機核准,驗證碼 `DemoDeviceApproval.code`。
         case deviceApproval
-        /// 同上,但這支裝置是唯讀的:不出現核准畫面。
-        case deviceApprovalReadOnly
-        /// Codex 標題設定(#1014):找不到 Codex、設定檔讀不了、開啟時寫入失敗(Agent 設定頁的 Codex 一列)。
-        case codexTitleNotFound
-        case codexTitleUnreadable
-        case codexTitleInstallFails
-        case codexTitleEnabled
-        case codexTitleUserConfigured
+        /// Codex 標題設定(#1014):主機服務沒宣告這項功能(Agent 設定頁的 Codex 一列只有更新提示)。
         case codexTitleHostTooOld
         /// Codex 手機核准與提問(#1048):notes(Codex,`w3:p1`)一開始有一張 Bash 核准卡,答了之後接著一張提問卡;
         /// 拒絕並附理由時主機回報理由沒送到 Codex。
@@ -39,8 +32,7 @@ public struct LaunchConfiguration: Equatable, Sendable {
         public static let priorityOrder: [DemoScenario] = [
             .tailscaleCheck, .transcriptPending, .largeOutputOnPrompt, .toolBurst, .agentFiles, .sentImages, .antigravity, .longToolOutput,
             .needsYouWithStatusBanner, .needsYouLater, .goesOffline, .usageReadDelayed, .agentIntegration,
-            .deviceApproval, .deviceApprovalReadOnly, .codexTitleNotFound, .codexTitleUnreadable, .codexTitleInstallFails,
-            .codexTitleEnabled, .codexTitleUserConfigured, .codexTitleHostTooOld, .codexRequests,
+            .deviceApproval, .codexTitleHostTooOld, .codexRequests,
         ]
 
         /// 對應的啟動旗標;`standard` 沒有。
@@ -61,12 +53,6 @@ public struct LaunchConfiguration: Equatable, Sendable {
             case .usageReadDelayed: .demoUsageReadDelayed
             case .agentIntegration: .demoAgentIntegration
             case .deviceApproval: .demoDeviceApproval
-            case .deviceApprovalReadOnly: .demoDeviceApprovalReadOnly
-            case .codexTitleNotFound: .demoCodexTitleNotFound
-            case .codexTitleUnreadable: .demoCodexTitleUnreadable
-            case .codexTitleInstallFails: .demoCodexTitleInstallFails
-            case .codexTitleEnabled: .demoCodexTitleEnabled
-            case .codexTitleUserConfigured: .demoCodexTitleUserConfigured
             case .codexTitleHostTooOld: .demoCodexTitleHostTooOld
             case .codexRequests: .demoCodexRequests
             }
