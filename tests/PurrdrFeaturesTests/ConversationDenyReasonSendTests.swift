@@ -75,9 +75,9 @@ struct ConversationDenyReasonSendTests {
         let requests = AgentRequestsModel(host: host)
         setup.model.agentRequests = requests
         let observing = Task { await requests.observe() }
-        for _ in 0..<500 where !host.subscribed.withLock({ $0 }) { try? await Task.sleep(for: .milliseconds(10)) }
+        await pollWhile(interval: .milliseconds(10)) { !host.subscribed.withLock({ $0 }) }
         host.push(.snapshot(pending ?? [permission()]))
-        for _ in 0..<500 where !requests.isLive { try? await Task.sleep(for: .milliseconds(10)) }
+        await pollWhile(interval: .milliseconds(10)) { !requests.isLive }
         return Fixture(setup: setup, host: host, requests: requests, observing: observing)
     }
 
@@ -146,7 +146,7 @@ struct ConversationDenyReasonSendTests {
         #expect(await ConversationSendTests.promptRequests(f.setup).count == 1)
 
         f.host.push(.opened(Self.permission("b")))
-        for _ in 0..<500 where f.requests.board.card(forPane: ConversationModelTests.paneID)?.id != "b" { try? await Task.sleep(for: .milliseconds(10)) }
+        await pollWhile(interval: .milliseconds(10)) { f.requests.board.card(forPane: ConversationModelTests.paneID)?.id != "b" }
         #expect(f.setup.model.sendsAsDenyReason)
     }
 
@@ -352,7 +352,7 @@ struct ConversationDenyReasonSendTests {
 
         // 一般送出(沒有核准卡的另一個聊天狀態:取消改回)仍經過管線。
         f.host.push(.opened(Self.permission("b")))
-        for _ in 0..<500 where f.requests.board.card(forPane: ConversationModelTests.paneID)?.id != "b" { try? await Task.sleep(for: .milliseconds(10)) }
+        await pollWhile(interval: .milliseconds(10)) { f.requests.board.card(forPane: ConversationModelTests.paneID)?.id != "b" }
         f.setup.model.cancelDenyReason()
         await Self.expectPlainSend(f.setup)
         f.setup.model.draft = "一般訊息"

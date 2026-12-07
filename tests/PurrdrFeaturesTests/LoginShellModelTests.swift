@@ -13,17 +13,14 @@ struct LoginShellModelTests {
 
     /// 等非同步工作把狀態推到位(上限 `asyncWaitLimit`,條件一成立就返回)。逾時就讓後面的 `#expect` 失敗。
     static func eventually(_ condition: () async -> Bool) async {
-        let deadline = ContinuousClock.now + asyncWaitLimit
-        while await !condition(), ContinuousClock.now < deadline {
-            try? await Task.sleep(for: .milliseconds(5))
-        }
+        await pollWhile { !(await condition()) }
     }
 
     /// 等假主機上的 PTY 紀錄符合條件。
     static func eventually(_ host: FakeHost, _ condition: ([FakeHost.PTYOpening]) -> Bool) async {
-        let deadline = ContinuousClock.now + asyncWaitLimit
-        while await !condition(host.ptys), ContinuousClock.now < deadline {
-            try? await Task.sleep(for: .milliseconds(5))
+        await pollWhile {
+            let opened = await host.ptys
+            return !condition(opened)
         }
     }
 

@@ -28,23 +28,22 @@ public final class ClaudeHooksSettingsModel {
     }
 
     /// 正在等使用者確認的動作;沒有就是 `nil`。
-    public private(set) var confirmation: Confirmation?
+    public var confirmation: Confirmation? { actions.confirmation }
     public var isConfirmingInstall: Bool { confirmation == .install }
     public var isConfirmingTurnOff: Bool { confirmation == .turnOff }
-    public private(set) var isWorking = false
+    public var isWorking: Bool { actions.isWorking }
     /// 改設定失敗的說明。
-    public private(set) var actionError: DisplayedError?
+    public var actionError: DisplayedError? { actions.actionError }
+    /// 確認、處理中與失敗說明的共用狀態(#1020)。
+    private var actions = HostSettingActionState<Confirmation>()
 
     /// 讀狀態、開啟、關閉各自的期限。
     public static let requestDeadline = HostCommandDeadline.standard
 
-    private let connection: any HostConnection & ClaudeHooksManaging
-
-    private let sleep: Sleep
+    private let request: HostSettingRequest<any HostConnection & ClaudeHooksManaging>
 
     public init(connection: any HostConnection & ClaudeHooksManaging, sleep: @escaping Sleep = Sleeping.task) {
-        self.connection = connection
-        self.sleep = sleep
+        request = HostSettingRequest(connection: connection, sleep: sleep)
     }
 
     /// 有裝 hook、不是唯讀裝置、沒有動作進行中:才能關閉。
@@ -65,7 +64,7 @@ public final class ClaudeHooksSettingsModel {
     /// 讀狀態(畫面出現、下拉重新整理)。
     public func refresh() async {
         do {
-            let (readOnly, state) = try await bounded { connection in
+            let (readOnly, state) = try await request.bounded { connection in
                 let readOnly = (try? await connection.isReadOnlyDevice()) ?? false
                 return (readOnly, try await connection.claudeHooksState())
             }
@@ -86,7 +85,7 @@ public final class ClaudeHooksSettingsModel {
 
     public func requestInstall() {
         guard canInstall else { return }
-        confirmation = .install
+        actions.request(.install)
     }
 
     /// 使用者同意:送出安裝。主機回來仍沒裝上(例如設定被鎖)就說明原因,不假裝成功。
@@ -98,63 +97,51 @@ public final class ClaudeHooksSettingsModel {
     /// 若把動作丟進 `Task { await … }`,等它執行時確認已被收掉、`guard confirmation == …` 擋下而什麼都不送。
     @discardableResult
     public func acceptInstall() -> Task<Void, Never>? {
-        guard confirmation == .install else { return nil }
-        confirmation = nil
+        guard actions.accept(.install) else { return nil }
         return Task { await runInstall() }
     }
 
     private func runInstall() async {
         guard canInstall else { return }
-        isWorking = true
-        actionError = nil
-        defer { isWorking = false }
+        actions.begin()
+        defer { actions.finish() }
         do {
-            let state = try await bounded { try await $0.installClaudeHooks() }
+            let state = try await request.bounded { try await $0.installClaudeHooks() }
             content = .loaded(state)
             if !state.isActive {
                 let reason = String(localized: "Claude Code’s settings don’t allow this. Check them on the host, then try again.")
-                actionError = DisplayedError(reason, category: "ClaudeHooks", code: "hook_not_installed")
+                actions.fail(DisplayedError(reason, category: "ClaudeHooks", code: "hook_not_installed"))
             }
         } catch {
-            actionError = DisplayedError(Self.text(for: error), error: error)
+            actions.fail(DisplayedError(Self.text(for: error), error: error))
         }
     }
 
     public func requestTurnOff() {
         guard canTurnOff else { return }
-        confirmation = .turnOff
+        actions.request(.turnOff)
     }
 
     /// 使用者確認:送出關閉。同 `acceptInstall()`,給關閉的確認按鈕(#1002)。
     @discardableResult
     public func acceptTurnOff() -> Task<Void, Never>? {
-        guard confirmation == .turnOff else { return nil }
-        confirmation = nil
+        guard actions.accept(.turnOff) else { return nil }
         return Task { await runTurnOff() }
     }
 
     private func runTurnOff() async {
         guard canTurnOff else { return }
-        isWorking = true
-        actionError = nil
-        defer { isWorking = false }
+        actions.begin()
+        defer { actions.finish() }
         do {
-            content = .loaded(try await bounded { try await $0.removeClaudeHooks() })
+            content = .loaded(try await request.bounded { try await $0.removeClaudeHooks() })
         } catch {
-            actionError = DisplayedError(Self.text(for: error), error: error)
+            actions.fail(DisplayedError(Self.text(for: error), error: error))
         }
     }
 
     public func cancelConfirmation() {
-        confirmation = nil
-    }
-
-    /// 在期限內等結果;到期丟 `HostCommandError.deadlineExceeded`、不等卡住的請求配合取消。
-    private func bounded<Value: Sendable>(
-        _ operation: @escaping @Sendable (any HostConnection & ClaudeHooksManaging) async throws -> Value
-    ) async throws -> Value {
-        let connection = connection
-        return try await HostCommandDeadline.run(Self.requestDeadline, sleep: sleep) { try await operation(connection) }
+        actions.cancel()
     }
 
     private static func text(for error: any Error) -> String {

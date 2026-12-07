@@ -102,7 +102,7 @@ struct HostMergeModelTests {
 
         try await model.confirmPendingMerge()
 
-        for _ in 0..<100 where http.requests.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+        await pollWhile(interval: .milliseconds(20)) { http.requests.isEmpty }
         #expect(try tokens.deviceToken(for: ssh.id) == "kept-token")
         #expect(http.requests.map(\.bearerToken) == ["retired-token"], "被併入主機的權杖沒有撤銷")
         #expect(http.requests.first?.url.path() == "/v1/revoke")

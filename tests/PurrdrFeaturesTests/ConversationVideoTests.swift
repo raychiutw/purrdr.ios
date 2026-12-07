@@ -119,11 +119,11 @@ struct ConversationVideoTests {
         let adding = Task {
             await setup.model.addPickedVideo(displayName: "Demo.mov") {
                 // 挑選器不回應取消:一直等到放行才回傳。
-                while !release.withLock({ $0 }) { try? await Task.sleep(for: .milliseconds(5)) }
+                await pollWhile(interval: .milliseconds(5)) { !release.withLock({ $0 }) }
                 return VideoSourceFile(picked.file, discarding: picked.folder)
             }
         }
-        for _ in 0..<400 where setup.model.videoPreparation == nil { try await Task.sleep(for: .milliseconds(5)) }
+        await pollWhile(interval: .milliseconds(5)) { setup.model.videoPreparation == nil }
         #expect(setup.model.videoPreparation?.phase == .loading)
 
         setup.model.cancelVideoPreparation()
@@ -242,9 +242,9 @@ struct ConversationVideoTests {
         let source = try Self.source(size: Self.limit + 10)
 
         let adding = Task { await setup.model.addVideo(displayName: "Demo.mov") { source } }
-        for _ in 0..<400 where setup.model.videoPreparation?.phase != .shrinking { try await Task.sleep(for: .milliseconds(5)) }
+        await pollWhile(interval: .milliseconds(5)) { setup.model.videoPreparation?.phase != .shrinking }
         #expect(setup.model.videoPreparation?.phase == .shrinking)
-        for _ in 0..<400 where setup.model.videoPreparation?.fraction != 0.5 { try await Task.sleep(for: .milliseconds(5)) }
+        await pollWhile(interval: .milliseconds(5)) { setup.model.videoPreparation?.fraction != 0.5 }
         #expect(setup.model.videoPreparation?.fraction == 0.5)
 
         setup.model.cancelVideoPreparation()
@@ -306,7 +306,7 @@ struct ConversationVideoTests {
         setup.model.draft = "看這段錄影"
 
         let sending = Task { await setup.model.send() }
-        for _ in 0..<400 where setup.model.uploadProgress?.fraction != 0.5 { try await Task.sleep(for: .milliseconds(5)) }
+        await pollWhile(interval: .milliseconds(5)) { setup.model.uploadProgress?.fraction != 0.5 }
         #expect(setup.model.uploadProgress?.fraction == 0.5)
         #expect(setup.model.uploadProgress?.displayName == "Demo.mp4" || setup.model.uploadProgress?.displayName == "Demo.mov")
 

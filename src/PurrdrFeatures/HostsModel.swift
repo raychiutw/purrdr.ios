@@ -451,9 +451,24 @@ public final class HostsModel {
             host: selected, name: name(of: selected), icon: icon(of: selected), status: status, connection: method,
             herdrVersion: herdrVersion, address: configuration.flatMap { usesHostService ? adapter(for: $0).addressDescription(of: $0) : nil },
             showsUsage: hasUsageSource, showsHostService: pairedHostService,
-            showsLoginShell: (configuration?.supportsLoginShell ?? true) && isReady,
+            showsLoginShell: Self.showsLoginShell(configuration, isReady: isReady, state: id.map { state(for: $0) }),
             canShare: configuration != nil, hasHostSettings: configuration != nil && isReady,
             isSaved: configuration != nil)
+    }
+
+    /// 登入 Shell 的主機挑選鈕列得出這台主機:SSH,或 HTTPS 且主機服務有 `login_shell`(檔案的挑選鈕仍只看 SSH)。
+    func offersLoginShell(_ host: HostConfiguration) -> Bool {
+        host.supportsLoginShell || state(for: host.id).hasLoginShell == true
+    }
+
+    /// 登入 Shell 入口:SSH 主機,或 HTTPS 主機且主機服務有 `login_shell`;唯讀裝置沒有;範例主機有(`configuration` 為 `nil`)。
+    /// 檔案 tab 與「⋯」選單的判斷是另一回事,仍只看 `supportsLoginShell`(SSH)。
+    static func showsLoginShell(_ configuration: HostConfiguration?, isReady: Bool, state: HostState?) -> Bool {
+        guard isReady else { return false }
+        guard let configuration else { return true }
+        if state?.readOnly.isReadOnly == true { return false }
+        if configuration.supportsLoginShell { return true }
+        return state?.hasLoginShell == true
     }
 
     /// herdr 低於最低支援版本(`HerdrVersion.minimumSupported`);看不懂的版本字串不算太舊。
@@ -475,6 +490,10 @@ public final class HostsModel {
             ensureState(for: host.id).readOnly.replace(isReadOnly: readOnly)
         }
         if let version = try? await connection.hostServiceVersion() { ensureState(for: host.id).setHostServiceVersion(version) }
+        // HTTPS 主機的登入 Shell 入口看主機服務有沒有 login_shell(SSH 主機一直有入口)。
+        if host.ssh == nil, let hosting = connection as? any LoginShellHosting, let supported = try? await hosting.supportsLoginShell() {
+            ensureState(for: host.id).setHasLoginShell(supported)
+        }
     }
 
     /// 沒有任何主機可看(沒有已存主機、也還沒進入範例主機):檔案與主機 tab 顯示空狀態。

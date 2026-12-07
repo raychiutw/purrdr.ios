@@ -46,7 +46,7 @@ struct PendingPushRevocationTests {
         store.setKeyHash(Self.hash, forHost: "studio")
 
         service.forget(hostID: "studio", installer: FakePushPluginHost().installer(deviceID: Self.deviceID))
-        for _ in 0..<300 where pending().keyHashes.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        await pollWhile(interval: .milliseconds(10)) { pending().keyHashes.isEmpty }
         #expect(pending().keyHashes == [Self.hash])
 
         backend.on("DELETE", Self.path, .empty(204))

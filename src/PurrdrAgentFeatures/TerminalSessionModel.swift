@@ -48,6 +48,8 @@ public protocol TerminalSessionModel: AnyObject, Observable {
     var scrollbackLines: Int? { get }
     /// 終端機模擬器看得到遠端程式的模式(登入 Shell 的 PTY);Pane 終端機經 herdr,看不到。
     var seesProgramModes: Bool { get }
+    /// 主機回報的程式輸入模式(登入 Shell 經主機服務,#907);`nil` 是沒有(Pane 終端機、舊主機服務、SSH 的 PTY)。
+    var reportedInputModes: LoginShellInputModes? { get }
 
     /// 接上終端機模擬器。之前暫存的輸出依序補畫。
     func attach(_ renderer: @escaping (Data) -> Void)
@@ -61,6 +63,10 @@ public protocol TerminalSessionModel: AnyObject, Observable {
     func resume()
     /// 等放開控制送出(進背景時 App 要等它完成才能被系統凍結)。
     func released() async
+    /// 可以手動關閉這個終端機(主機服務持有的登入 Shell:離開只是放開,要關掉得自己關)。
+    var canCloseSession: Bool { get }
+    /// 手動關閉:主機終止這個終端機。
+    func closeSession()
     /// 鍵盤升降是否跟著改格數:登入 Shell 是;Pane 終端機不是(鍵盤只捲到游標，Pane 的尺寸不為鍵盤改變,#357)。
     var resizesWithKeyboard: Bool { get }
     /// 按鍵與貼上的次數(只增不減);畫面看到它變了就停掉放手後的慣性捲動。
@@ -81,11 +87,14 @@ public protocol TerminalSessionModel: AnyObject, Observable {
 }
 
 extension TerminalSessionModel {
+    public var reportedInputModes: LoginShellInputModes? { nil }
     public func resume() {}
     public var hasRemoteScrollGesture: Bool { false }
     /// 本機 scrollback 的行數;`nil` 是模擬器預設。
     public var scrollbackLines: Int? { nil }
     public func released() async {}
+    public var canCloseSession: Bool { false }
+    public func closeSession() {}
     public var resizesWithKeyboard: Bool { true }
     /// 登入 Shell 在本機捲動、沒有遠端慣性,不需要計數。
     public var inputSerial: Int { 0 }

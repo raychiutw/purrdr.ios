@@ -88,6 +88,8 @@ package final class HostMember {
     var offersHostTheme: Bool { capabilities.hostTheme.value != nil }
     /// 主機頁的 Codex 啟動器(#274):每台主機一份,成員重建(主機設定改了、刪除)時一起丟掉。
     var codexLauncher: CodexLauncherModel?
+    /// 這台主機的登入 Shell 記憶(purrdr.host#208):離開畫面後 shell 還在主機上,下次進來接回同一個;成員重建時一起丟掉。
+    let loginShellSlot = LoginShellSlot()
     /// 這台主機的 Agent 整合(#828):設定頁、新增聊天、聊天卡片共用一份,成員重建時一起丟掉。
     var agentIntegration: AgentIntegrationModel?
     /// 這台主機的 Claude Code hook 設定(#989):聊天卡片的開啟入口用,成員重建時一起丟掉。

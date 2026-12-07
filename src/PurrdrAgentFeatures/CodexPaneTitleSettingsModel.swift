@@ -35,11 +35,13 @@ public final class CodexPaneTitleSettingsModel {
     public private(set) var content: Content = .loading
     public private(set) var isReadOnly = false
     /// 正在等使用者確認的動作;沒有就是 `nil`。
-    public private(set) var confirmation: Confirmation?
+    public var confirmation: Confirmation? { actions.confirmation }
     public var isConfirmingInstall: Bool { confirmation == .install }
-    public private(set) var isWorking = false
+    public var isWorking: Bool { actions.isWorking }
     /// 改設定失敗的說明。
-    public private(set) var actionError: DisplayedError?
+    public var actionError: DisplayedError? { actions.actionError }
+    /// 確認、處理中與失敗說明的共用狀態(#1020)。
+    private var actions = HostSettingActionState<Confirmation>()
     /// 主機回報的失敗原因(原文,只給預設收合的「詳細資訊」);沒有就是 `nil`。
     public private(set) var actionDetail: String?
     public private(set) var notice: Notice?
@@ -47,12 +49,10 @@ public final class CodexPaneTitleSettingsModel {
     /// 讀狀態、開啟、還原各自的期限。
     public static let requestDeadline = HostCommandDeadline.standard
 
-    private let connection: any HostConnection & CodexPaneTitleManaging
-    private let sleep: Sleep
+    private let request: HostSettingRequest<any HostConnection & CodexPaneTitleManaging>
 
     public init(connection: any HostConnection & CodexPaneTitleManaging, sleep: @escaping Sleep = Sleeping.task) {
-        self.connection = connection
-        self.sleep = sleep
+        request = HostSettingRequest(connection: connection, sleep: sleep)
     }
 
     /// 還沒讀過(頁面出現時才讀一次)。
@@ -67,7 +67,7 @@ public final class CodexPaneTitleSettingsModel {
     /// 讀狀態(頁面出現、下拉重新整理)。
     public func refresh() async {
         do {
-            let (readOnly, setting) = try await bounded { connection in
+            let (readOnly, setting) = try await request.bounded { connection in
                 // 與 Claude Code hook 一致:讀不到唯讀與否時先當可寫,真的送出時才由主機回 `readOnlyDevice`、切成唯讀。
                 let readOnly = (try? await connection.isReadOnlyDevice()) ?? false
                 return (readOnly, try await connection.codexPaneTitleSetting())
@@ -95,7 +95,7 @@ public final class CodexPaneTitleSettingsModel {
 
     public func requestInstall() {
         guard canInstall else { return }
-        confirmation = .install
+        actions.request(.install)
     }
 
     /// 使用者同意:送出開啟。主機回來仍沒開上就說明,不假裝成功。
@@ -104,24 +104,23 @@ public final class CodexPaneTitleSettingsModel {
     /// 若把動作丟進 `Task { await … }`,等它執行時確認已被收掉、`guard confirmation == …` 擋下而什麼都不送。
     @discardableResult
     public func acceptInstall() -> Task<Void, Never>? {
-        guard confirmation == .install else { return nil }
-        confirmation = nil
+        guard actions.accept(.install) else { return nil }
         return Task { await runInstall() }
     }
 
     private func runInstall() async {
         guard canInstall else { return }
-        isWorking = true
+        actions.begin()
         clearResults()
-        defer { isWorking = false }
+        defer { actions.finish() }
         do {
-            let outcome = try await bounded { try await $0.installCodexPaneTitle() }
+            let outcome = try await request.bounded { try await $0.installCodexPaneTitle() }
             content = .loaded(outcome.setting)
             if outcome.setting.state == .enabled {
                 notice = outcome.restartRequired ? .restartCodex : nil
             } else {
                 let reason = String(localized: "Codex’s settings didn’t change. Check them on the host, then try again.")
-                actionError = DisplayedError(reason, category: "CodexPaneTitle", code: "not_enabled_after_install")
+                actions.fail(DisplayedError(reason, category: "CodexPaneTitle", code: "not_enabled_after_install"))
             }
         } catch {
             fail(error)
@@ -131,11 +130,11 @@ public final class CodexPaneTitleSettingsModel {
     /// 還原:不用再問,直接送。結果照實告訴使用者(沒動檔案時說明原因,不說成已還原)。
     public func restore() async {
         guard canRestore else { return }
-        isWorking = true
+        actions.begin()
         clearResults()
-        defer { isWorking = false }
+        defer { actions.finish() }
         do {
-            let outcome = try await bounded { try await $0.restoreCodexPaneTitle() }
+            let outcome = try await request.bounded { try await $0.restoreCodexPaneTitle() }
             content = .loaded(outcome.setting)
             notice = outcome.restored ? .restored : .restoreSkipped(outcome.skipped ?? .unknown)
         } catch {
@@ -144,7 +143,6 @@ public final class CodexPaneTitleSettingsModel {
     }
 
     private func clearResults() {
-        actionError = nil
         actionDetail = nil
         notice = nil
     }
@@ -155,7 +153,7 @@ public final class CodexPaneTitleSettingsModel {
             isReadOnly = true
             return
         }
-        actionError = DisplayedError(Self.text(for: error), error: error)
+        actions.fail(DisplayedError(Self.text(for: error), error: error))
         switch error {
         case CodexPaneTitleError.failed(let reason), CodexPaneTitleError.hostWriteFailed(let reason):
             actionDetail = reason.isEmpty ? nil : reason
@@ -165,15 +163,7 @@ public final class CodexPaneTitleSettingsModel {
     }
 
     public func cancelConfirmation() {
-        confirmation = nil
-    }
-
-    /// 在期限內等結果;到期丟 `HostCommandError.deadlineExceeded`、不等卡住的請求配合取消。
-    private func bounded<Value: Sendable>(
-        _ operation: @escaping @Sendable (any HostConnection & CodexPaneTitleManaging) async throws -> Value
-    ) async throws -> Value {
-        let connection = connection
-        return try await HostCommandDeadline.run(Self.requestDeadline, sleep: sleep) { try await operation(connection) }
+        actions.cancel()
     }
 
     private static func text(for error: any Error) -> String {

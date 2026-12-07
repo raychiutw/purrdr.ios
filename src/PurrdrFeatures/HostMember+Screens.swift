@@ -23,9 +23,11 @@ extension HostMember {
     }
 
     /// 這台主機的登入 Shell(標題是主機名稱;Demo 主機是回顯的 shell)。
+    /// 主機服務有 `login_shell` 時經主機服務(離開畫面只放開、回來接上同一個,記在 `loginShellSlot`),否則是 SSH 的 PTY。
     package func loginShell() -> LoginShellModel {
         LoginShellModel(
-            channel: channel, title: environment.roster.name(of: host), fontSizeStore: UserDefaultsTerminalFontSizeStore(),
+            channel: channel, title: environment.roster.name(of: host), shells: capabilities.hostServiceConnection.value,
+            slot: loginShellSlot, fontSizeStore: UserDefaultsTerminalFontSizeStore(),
             systemFontSize: TerminalFontSize.footnotePoints)
     }
 
