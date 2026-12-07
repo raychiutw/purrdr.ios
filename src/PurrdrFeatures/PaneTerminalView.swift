@@ -71,10 +71,10 @@ public struct TerminalSessionView: View {
         self.onUseSuggestion = onUseSuggestion
     }
 
-    /// 往上捲時是否隱藏導覽列:只有 Pane 終端機(`NavigationBarHiding`),登入 Shell 沒有。
+    /// 往上捲時是否隱藏導覽列(`NavigationBarHiding`):Pane 終端機與登入 Shell 一致(#1110)。
     private var hidesNavigationBar: Bool { (model as? any NavigationBarHiding)?.hidesNavigationBar ?? false }
 
-    /// 離開最新時才有「回到最新」(#922):只有 Pane 終端機(`LatestJumping`)。
+    /// 離開最新時才有「回到最新」(#922、#1110):Pane 終端機與登入 Shell 都有(`LatestJumping`)。
     private var latestJumper: (any LatestJumping)? { model as? any LatestJumping }
 
     public var body: some View {
@@ -141,7 +141,7 @@ public struct TerminalSessionView: View {
             .onGeometryChange(for: Double.self, of: { Double($0.size.height) }) { keyBarHeight = $0 }
         }
         // 回到最新(#922):與聊天同一個元件與相對位置——內容底部正中、輸入區(按鍵列)上方。
-        // Pane 的按鍵列是蓋上去的,所以墊高它的高度;登入 Shell 的按鍵列在版面裡,不需要(也沒有這顆鈕)。
+        // Pane 的按鍵列是蓋上去的,所以墊高它的高度;登入 Shell 的按鍵列在版面裡,不需要墊(`keyBarHeight` 為 0)。
         .overlay(alignment: .bottom) {
             if let jumper = latestJumper, jumper.isAwayFromLatest {
                 JumpToLatestButton(identifier: "terminal.jumpToLatest") { jumper.jumpToLatest() }
@@ -410,6 +410,7 @@ struct TerminalKeyBar: View {
         BarKey(id: "tab", title: "tab", label: String(localized: "Tab"), key: .tab),
         BarKey(id: "ctrl", title: "ctrl", label: String(localized: "Control"), modifier: .control),
         BarKey(id: "alt", title: "alt", label: String(localized: "Alt"), modifier: .alt),
+        BarKey(id: "shift", title: "shift", label: String(localized: "Shift"), modifier: .shift),
         BarKey(id: "left", symbol: "arrow.left", label: String(localized: "Left Arrow"), key: .left, repeatsWhenHeld: true),
         BarKey(id: "down", symbol: "arrow.down", label: String(localized: "Down Arrow"), key: .down, repeatsWhenHeld: true),
         BarKey(id: "up", symbol: "arrow.up", label: String(localized: "Up Arrow"), key: .up, repeatsWhenHeld: true),

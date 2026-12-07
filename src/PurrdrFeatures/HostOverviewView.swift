@@ -137,6 +137,13 @@ struct HostOverviewView: View {
                         .accessibilityElement(children: .combine)
                         .accessibilityAddTraits(.isStaticText)
                         .accessibilityIdentifier("hosts.tool.loginShell.unavailable")
+                } else if isReadOnly {
+                    // 唯讀裝置進不了登入 Shell(#1110):入口留著,用白話說明為什麼不能點。
+                    HostRowLabel(title: "Login Shell", subtitle: "This device can only look, so it can’t open a terminal on this host.")
+                        .foregroundStyle(.secondaryText)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityAddTraits(.isStaticText)
+                        .accessibilityIdentifier("hosts.tool.loginShell.readOnly")
                 } else {
                     NavigationLink(value: SettingsRoute.loginShell(overview.host)) {
                         HostRowLabel(title: "Login Shell")

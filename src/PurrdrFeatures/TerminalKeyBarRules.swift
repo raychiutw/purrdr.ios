@@ -1,3 +1,4 @@
+import PurrdrCore
 // 終端機按鍵列的規則(#921、#991):放置位置與可用狀態。純邏輯,畫面在 `PaneTerminalView.swift`。
 
 /// 按鍵列放在哪裡:Pane 終端機蓋在終端機底部(不佔容器高度、鍵盤升降不改格數),
@@ -20,4 +21,11 @@ enum TerminalKeyBarPlacement: Equatable, Sendable {
 /// 唯讀(或沒連上)的裝置整排一律停用,不另設特例。
 enum TerminalKeyBarState {
     static func isEnabled(isInteractive: Bool) -> Bool { isInteractive }
+}
+
+/// 按鍵列的黏著修飾鍵(#1110):純軟體鍵盤也能送 Shift+Enter(Kitty 鍵盤協定)與 Shift+Tab 等組合。
+enum TerminalKeyBarRules {
+    static let modifierKeys: [(id: String, modifier: TerminalModifiers)] = [
+        ("ctrl", .control), ("alt", .alt), ("shift", .shift),
+    ]
 }

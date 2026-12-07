@@ -23,6 +23,16 @@ public enum TerminalKey: Sendable, Equatable {
     case function(TerminalFunctionKey)
     case character(Character)
 
+    /// 軟體鍵盤打出的一個字元對應的按鍵(#1110):Return 與 Tab 是有編碼的按鍵(帶 Shift 等修飾時
+    /// 才能送 Kitty 的 `CSI 13;2 u`、`CSI Z`),其餘都是字元。
+    public init(typed character: Character) {
+        switch character {
+        case "\r", "\n", "\r\n": self = .enter
+        case "\t": self = .tab
+        default: self = .character(character)
+        }
+    }
+
     /// 依修飾鍵與 application cursor 模式編碼成要送給主機的 bytes(行為規格 §6.4;實體鍵盤才有的鍵用 xterm 編碼)。
     ///
     /// `kittyFlags` 是遠端以 Kitty 鍵盤協定開的旗標(登入 Shell 由主機回報;0 或沒有就是舊編碼):
