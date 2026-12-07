@@ -2,6 +2,7 @@ import Crypto
 import Foundation
 import PurrdrCore
 import PurrdrHTTPS
+import PurrdrTestSupport
 import Synchronization
 import Testing
 
@@ -112,7 +113,7 @@ struct RelayEnrollmentTests {
         func installedKeyHash() async throws -> String? { nil }
         func install(key: String, endpoints: RelayEndpoints) async throws {
             started.withLock { $0 = true }
-            try await Task.sleep(for: .seconds(60))
+            try await suspendUntilCancelled()
         }
     }
 
@@ -122,7 +123,7 @@ struct RelayEnrollmentTests {
         let backend = CancellationStrictBackend()
         let enrollment = RelayEnrollment(host: host, backend: backend, randomKey: { Self.fixedKey })
         let task = Task { try await enrollment.enroll(name: nil, endpoints: Self.endpoints) }
-        for _ in 0..<500 where !host.started.withLock({ $0 }) { try await Task.sleep(for: .milliseconds(10)) }
+        await pollWhile { !host.started.withLock { $0 } }
         #expect(host.started.withLock { $0 })
         task.cancel()
 

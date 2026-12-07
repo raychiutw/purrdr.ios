@@ -449,6 +449,9 @@ public actor MemberSession {
             response = try await transport.send(request)
         } catch let error as BackendError {
             throw error
+        } catch is CancellationError {
+            // 取消不是連不上:原樣丟出,呼叫端才能分辨(#1067)。
+            throw CancellationError()
         } catch {
             throw BackendError.unreachable
         }
