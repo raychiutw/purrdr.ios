@@ -1,3 +1,4 @@
+#if canImport(UIKit)
 import PurrdrAgentFeatures
 import SwiftUI
 import UIKit
@@ -62,3 +63,4 @@ private struct SelectableTextBody: UIViewRepresentable {
         view.scrollRangeToVisible(NSRange(location: max(0, length - 1), length: min(1, length)))
     }
 }
+#endif
