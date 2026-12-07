@@ -490,6 +490,8 @@ struct LoginShellServiceModelTests {
 
         model.viewDidResize(columns: 80, rows: 24)
         await LoginShellModelTests.eventually { model.status == .connected }
+        // 重播是連上之後從事件串流才處理的,要等它到。
+        await LoginShellModelTests.eventually { !replays.isEmpty }
 
         #expect(replays.count == 1)
         #expect(replays.first?.columns == 80)
