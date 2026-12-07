@@ -17,6 +17,8 @@ struct AgentIntegrationCard: View {
     /// 讀不到狀態(`.unknown`)時的原因與「再試一次」(#949);沒給就不顯示重試。
     var readFailure: AgentIntegrationModel.ReadFailure?
     var retryStatus: (() -> Void)?
+    /// 讀不到狀態時給使用者在主機上自己執行的指令(#989)。
+    var manualCommand: String?
 
     enum Context {
         case chatUnreadable
@@ -54,7 +56,7 @@ struct AgentIntegrationCard: View {
                         .accessibilityIdentifier("\(idPrefix).retry")
                 }
                 AgentIntegrationManualCommand(command: failure.manualCommand, idPrefix: idPrefix)
-            case .unknown where context == .terminalAnswer:
+            case .unknown where context == .terminalAnswer || retryStatus != nil:
                 // 讀不到狀態:說明原因並給「再試一次」,不是什麼都不顯示(#949)。
                 Label("Can’t Check \(agentName) Yet", systemImage: "wrench.and.screwdriver")
                     .font(.headline)
@@ -64,6 +66,9 @@ struct AgentIntegrationCard: View {
                     Button("Try Again", action: retryStatus)
                         .primaryInlineButton()
                         .accessibilityIdentifier("\(idPrefix).retryStatus")
+                }
+                if let manualCommand {
+                    AgentIntegrationManualCommand(command: manualCommand, idPrefix: idPrefix)
                 }
             case .needsInstall, .unknown, .fine:
                 Label("Set Up \(agentName)", systemImage: "wrench.and.screwdriver")
