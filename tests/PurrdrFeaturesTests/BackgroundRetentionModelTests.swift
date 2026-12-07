@@ -37,7 +37,7 @@ struct BackgroundRetentionModelTests {
         let factory = ChannelFactory(linux)
         let store = MemoryHostStore()
         store.hosts = [HostManagementTests.linux]
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: factory.make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: factory.make)
         model.load()
         let channelsBefore = factory.endpoints.count
         let scheduler = Scheduler()
@@ -68,7 +68,7 @@ struct BackgroundRetentionModelTests {
         await linux.expect(WakeProbe.command, reply: FakeReply())
         let store = MemoryHostStore()
         store.hosts = [HostManagementTests.linux]
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(linux).make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory(linux).make)
         model.load()
         let start = Date(timeIntervalSince1970: 5_000)
 
@@ -88,7 +88,7 @@ struct BackgroundRetentionModelTests {
                 SnapshotEdit.agent("w1:pA", in: &response) { $0["agent_status"] = "blocked" }
             },
         ])
-        let model = HostsModel(store: MemoryHostStore(), demoChannel: host, demoHostService: service, makeChannel: { _, _, _ in FakeHost() })
+        let model = HostsModel(store: MemoryHostStore(), demoChannel: host, demoHostService: service, makeChannel: { _, _, _ in InertHostChannel() })
         model.load()
         model.enterDemoMode()
         await model.agentList.load()

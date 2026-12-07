@@ -62,6 +62,8 @@ public struct SpacesTab: Identifiable, Equatable, Sendable {
     public var chatSessionIDs: [String]
     /// Tab 裡需要你(`effectiveStatus == .blocked`)的 Agent 的 pane(「需要你」段落用,#531)。
     public var blockedPaneIDs: [String]
+    /// 只有終端機的列:Pane 裡指令的工作中／閒置(#1011);有 Agent、主機沒提供時為 `nil`。
+    public var shellActivity: ShellActivity?
 
     public var id: String { "\(host.storedValue)/\(key)" }
 
@@ -89,8 +91,9 @@ public struct SpacesTab: Identifiable, Equatable, Sendable {
     public init(
         host: HostSelection, key: String, title: String, target: Target, avatar: Avatar = .terminal, tabName: String? = nil,
         searchTerms: [String] = [], contentTitle: String? = nil, agent: AgentRow? = nil, chatSessionIDs: [String] = [],
-        blockedPaneIDs: [String] = []
+        blockedPaneIDs: [String] = [], shellActivity: ShellActivity? = nil
     ) {
+        self.shellActivity = shellActivity
         self.chatSessionIDs = chatSessionIDs
         self.blockedPaneIDs = blockedPaneIDs
         self.contentTitle = contentTitle ?? title
@@ -210,7 +213,8 @@ extension AgentListProjection {
                 searchTerms: tabAgents.map { AgentRowText.title(for: $0, siblings: agents) }, contentTitle: contents,
                 agent: tabAgents.first.map { representative($0, siblings: agents, source: source, visible: visible) },
                 chatSessionIDs: tabAgents.compactMap(\.sessionID),
-                blockedPaneIDs: tabAgents.filter { $0.effectiveStatus == .blocked }.map(\.paneID))
+                blockedPaneIDs: tabAgents.filter { $0.effectiveStatus == .blocked }.map(\.paneID),
+                shellActivity: tabAgents.isEmpty ? shellActivity(of: tabPanes) : nil)
         }
         let known = Set(tabs.map(\.id))
         for pane in panes where tabID(of: pane).map({ !known.contains($0) }) ?? true {
@@ -223,9 +227,17 @@ extension AgentListProjection {
                 searchTerms: paneAgents.map { AgentRowText.title(for: $0, siblings: agents) },
                 agent: paneAgents.first.map { representative($0, siblings: agents, source: source, visible: visible) },
                 chatSessionIDs: paneAgents.compactMap(\.sessionID),
-                blockedPaneIDs: paneAgents.filter { $0.effectiveStatus == .blocked }.map(\.paneID)))
+                blockedPaneIDs: paneAgents.filter { $0.effectiveStatus == .blocked }.map(\.paneID),
+                shellActivity: paneAgents.isEmpty ? shellActivity(of: [pane]) : nil))
         }
         return rows
+    }
+
+    /// 一列裡終端機 Pane 的 shell 活動(#1011):任何一個工作中就是工作中,否則有閒置就是閒置,都沒有資訊是 `nil`。
+    private static func shellActivity(of panes: [Pane]) -> ShellActivity? {
+        let activities: [ShellActivity] = panes.compactMap(\.shellActivity)
+        if activities.contains(.working) { return .working }
+        return activities.isEmpty ? nil : .idle
     }
 
     /// 聊天列的代表 Agent(#502):與 Agents 列同樣的折算(狀態、未讀、離開期間、預覽、用量)。
@@ -252,6 +264,26 @@ extension AgentListProjection {
             return label
         }
         return String(localized: "Tab \(position)")
+    }
+
+    /// 某個 Pane 在聊天列上的名稱(#893):「workspace · 聊天列第一行」,沿用聊天列(`ChatRowContent`)的規則:
+    /// Tab 名稱,沒有名稱時「Tab N」;沒有 Tab 的 pane 是它的內容標題。snapshot 找不到這個 Pane 時 `nil`。
+    package static func paneLabel(paneID: String, in snapshot: HostSnapshot) -> String? {
+        let sections = allSpacesSections(sources: [Source(host: .demo, label: nil, snapshot: snapshot, previews: [:])], visible: [])
+        for section in sections {
+            guard let tab = section.tabs.first(where: { $0.agent?.paneID == paneID || $0.blockedPaneIDs.contains(paneID) || $0.target == .pane(ChatRoute(host: .demo, paneID: paneID)) }) else { continue }
+            let first = ChatRowContent(tab: tab).lines.first.flatMap { line -> String? in
+                if case .title(let text) = line { return text }
+                return nil
+            }
+            return [section.workspace, first].compactMap { $0 }.joined(separator: " · ")
+        }
+        return nil
+    }
+
+    /// 給畫面用的名稱:查不到(沒有快照或 snapshot 沒有這個 Pane)時是白話的「Agent」,不露出 Pane ID。
+    package static func displayLabel(paneID: String, in snapshot: HostSnapshot?) -> String {
+        snapshot.flatMap { paneLabel(paneID: paneID, in: $0) } ?? String(localized: "Agent")
     }
 
     /// 一個 Tab 在它的 workspace 裡的順序(1 起算);snapshot 沒有這個 Tab 時 `nil`。

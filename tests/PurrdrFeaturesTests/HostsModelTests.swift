@@ -16,7 +16,7 @@ struct HostsModelTests {
     @Test("Demo 模式中選 Demo 主機，Agent 列表讀 Demo 的資料")
     func noHostsUsesDemo() async {
         let service = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")])
-        let model = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), demoHostService: service, makeChannel: ChannelFactory().make)
+        let model = HostsModel(store: MemoryHostStore(), demoChannel: InertHostChannel(), demoHostService: service, makeChannel: ChannelFactory().make)
 
         model.load()
         model.enterDemoMode()
@@ -34,7 +34,7 @@ struct HostsModelTests {
         let service = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")])
         let factory = ChannelFactory(real)
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(), hostService: BridgesByAddress(["studio-mac": service.connection()]).access(),
+            store: store, demoChannel: InertHostChannel(), hostService: BridgesByAddress(["studio-mac": service.connection()]).access(),
             makeChannel: factory.make)
 
         model.load()
@@ -52,7 +52,7 @@ struct HostsModelTests {
     func backgroundLoadAppliesHostsAndMarksLoaded() async {
         let store = MemoryHostStore()
         store.hosts = [Self.studio]
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(FakeHost()).make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         #expect(!model.isLoaded)
         #expect(model.hosts.isEmpty)
 
@@ -72,7 +72,7 @@ struct HostsModelTests {
         let real = FakeHost()
         let service = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")])
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(), hostService: BridgesByAddress(["studio-mac": service.connection()]).access(),
+            store: store, demoChannel: InertHostChannel(), hostService: BridgesByAddress(["studio-mac": service.connection()]).access(),
             makeChannel: ChannelFactory(real).make)
 
         model.load()
@@ -90,7 +90,7 @@ struct HostsModelTests {
         store.hosts = [synced]
         let real = FakeHost()
         await real.expect(HerdrCommand.operatingSystem, reply: FakeReply(stdout: Data("MINGW64_NT-10.0-19045\n".utf8)))
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(real).make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory(real).make)
 
         model.load()
         await model.agentList.load()
@@ -109,7 +109,7 @@ struct HostsModelTests {
         let real = FakeHost()
         await real.expect(HerdrCommand.operatingSystem, reply: FakeReply(stdout: Data("Linux\n".utf8)))
         let log = RecordingDiagnosticLog()
-        let model = HostsModel(store: store, demoChannel: FakeHost(), diagnostics: log.log, makeChannel: ChannelFactory(real).make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), diagnostics: log.log, makeChannel: ChannelFactory(real).make)
         model.load()
         store.saveError = SaveFailed()
 
@@ -129,7 +129,7 @@ struct HostsModelTests {
         store.hosts = [synced]
         let real = FakeHost()
         await real.expect(HerdrCommand.operatingSystem, reply: FakeReply(stdout: Data("Linux\n".utf8)))
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(real).make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory(real).make)
 
         model.load()
         await model.agentList.load()
@@ -155,7 +155,7 @@ struct HostsModelTests {
         store.hosts = [Self.studio]
         let real = FakeHost()
         await real.expectPTY(PTYRequest(columns: 80, rows: 24))
-        let model = HostsModel(store: store, demoChannel: FakeHost(), hostService: Self.listingAccess(), makeChannel: ChannelFactory(real).make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), hostService: Self.listingAccess(), makeChannel: ChannelFactory(real).make)
         model.load()
 
         let shell = model.member(for: model.selection).loginShell()
@@ -192,7 +192,7 @@ struct HostsModelTests {
             }
         }
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(), hostService: HostServiceAccess(makeBridgeConnection: { _, _ in service.connection() }),
+            store: store, demoChannel: InertHostChannel(), hostService: HostServiceAccess(makeBridgeConnection: { _, _ in service.connection() }),
             makeChannel: ChannelFactory(real).make)
         model.load()
 
@@ -227,7 +227,7 @@ struct HostsModelTests {
             }
         }
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(), hostService: BridgesByAddress(["studio-mac": service.connection()]).access(),
+            store: store, demoChannel: InertHostChannel(), hostService: BridgesByAddress(["studio-mac": service.connection()]).access(),
             makeChannel: ChannelFactory(real).make)
         model.load()
 
@@ -255,7 +255,7 @@ struct HostsModelTests {
         plain.id = UUID()
         plain.name = "Linux box"
         store.hosts = [Self.studio, plain]
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(FakeHost()).make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
 
         model.load()
 
@@ -270,7 +270,7 @@ struct HostsModelTests {
         let store = MemoryHostStore()
         let real = FakeHost()
         let factory = ChannelFactory(real)
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: factory.make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: factory.make)
         model.load()
 
         store.hosts = [Self.studio]
@@ -294,7 +294,7 @@ struct HostsModelTests {
             DemoCompanionHost(id: UUID(), name: "Build Box", icon: .rack, channel: buildBox, hostService: InMemoryHostService.unreachable()),
         ]
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(), demoCompanions: companions, demoHostService: demoService, makeChannel: ChannelFactory(FakeHost()).make)
+            store: store, demoChannel: InertHostChannel(), demoCompanions: companions, demoHostService: demoService, makeChannel: ChannelFactory().make)
 
         model.load()
         model.enterDemoMode()
@@ -321,7 +321,7 @@ struct HostsModelTests {
         store.hosts = [Self.studio]
         let refused = FakeHost()
         await refused.failConnection(with: SSHConnectionError.timedOut)
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(refused).make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory(refused).make)
 
         model.load()
         await model.agentList.load()
@@ -340,7 +340,7 @@ struct HostsModelTests {
         flagged.needsReconfirmation = true
         let store = MemoryHostStore()
         store.hosts = [Self.studio, flagged]
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(FakeHost()).make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
 
         let flags = { (options: [HostOption]) in options.map { [$0.id: $0.needsReconfirmation] } }
@@ -356,7 +356,7 @@ struct HostsModelTests {
     func planUsageListsAllHosts() {
         let store = MemoryHostStore()
         store.hosts = [Self.studio, Self.httpsStudio]
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(FakeHost()).make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
 
         let usage = model.screens.planUsage()
@@ -376,7 +376,7 @@ struct HostsModelTests {
         let real = FakeHost()
         let hostConsent = InMemoryHostWriteConsentStore()
         hostConsent.grant("claude-usage", host: Self.httpsStudio.id.uuidString)
-        let model = HostsModel(store: store, demoChannel: FakeHost(), hostConsent: hostConsent, makeChannel: ChannelFactory(real).make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), hostConsent: hostConsent, makeChannel: ChannelFactory(real).make)
         model.load()
         let usage = model.screens.planUsage()
         usage.appeared()
@@ -396,7 +396,7 @@ struct HostsModelTests {
     func codexPlanUsageFollowsConnection() async {
         let store = MemoryHostStore()
         store.hosts = [Self.studio, Self.httpsStudio]
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(FakeHost()).make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
         let usage = model.screens.planUsage()
         usage.select(agent: .codex)
@@ -420,7 +420,7 @@ struct HostsModelTests {
         hostConsent.grant("claude-usage", host: Self.studio.id.uuidString)
         hostConsent.grant("theme", host: Self.studio.id.uuidString)
         hostConsent.grant("claude-usage", host: other.id.uuidString)
-        let model = HostsModel(store: store, demoChannel: FakeHost(), hostConsent: hostConsent, makeChannel: ChannelFactory(FakeHost(), FakeHost()).make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), hostConsent: hostConsent, makeChannel: ChannelFactory().make)
         model.load()
 
         try await model.delete(Self.studio.id)

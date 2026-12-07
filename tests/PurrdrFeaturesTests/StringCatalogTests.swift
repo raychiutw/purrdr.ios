@@ -172,12 +172,25 @@ struct StringCatalogTests {
         }
     }
 
-    /// 英文畫面文字維持 Host(GLOSSARY「用詞對應」):不用 Computer 稱呼主機。
-    /// 日常語意(「that computer」、電腦版面)不在此限。
-    @Test("英文畫面文字不用 Computer 稱呼主機(日常語意的小寫 computer 除外)")
+    /// 英文畫面文字維持 Host(GLOSSARY「用詞對應」):不用 computer 稱呼主機(大小寫都擋,#1079)。
+    /// 指使用者自己的電腦(不是被連的主機)的語境才可保留,逐 key 列在允許清單,只降不升。
+    static let ownComputerKeys: Set<String> = [
+        // 請使用者在自己的電腦上執行 ssh-keygen 移除私鑰密碼。
+        "This key has a passphrase, which isn’t supported. On your computer, run this, then paste the key again: ssh-keygen -p -N \"\" -f <key file>"
+    ]
+
+    @Test("英文畫面文字不用 computer 稱呼主機(自己電腦的語境以逐 key 允許清單保留)")
     func englishUsesHostWording() throws {
-        for entry in try Self.entries() {
-            #expect(!entry.key.contains("Computer"), "「\(entry.key)」用了 Computer,英文請說 host")
+        for entry in try Self.entries() where !Self.ownComputerKeys.contains(entry.key) {
+            #expect(!entry.key.localizedCaseInsensitiveContains("computer"), "「\(entry.key)」用了 computer,英文請說 host")
+        }
+    }
+
+    @Test("computer 允許清單的每個 key 都還在 catalog 裡(用不到就刪)")
+    func ownComputerKeysStillExist() throws {
+        let keys = Set(try Self.entries().map(\.key))
+        for key in Self.ownComputerKeys {
+            #expect(keys.contains(key), "允許清單的「\(key)」已不在 catalog,請移除")
         }
     }
 

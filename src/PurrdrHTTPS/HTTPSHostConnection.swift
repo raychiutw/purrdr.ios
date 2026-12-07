@@ -86,6 +86,9 @@ public actor HTTPSHostConnection: HostConnection {
         timingSink.attach(sink)
     }
 
+    /// 主機身分釘選(purrdr.ios#903):每次握手驗簽章並比對已釘的指紋;用 `configure` 設定 pin。
+    public nonisolated let identityPinning = HostIdentityPinning()
+
     /// 接上流量計量(#353)。
     public nonisolated func attachTraffic(_ recording: TrafficRecording?) {
         trafficSink.attach(recording)
@@ -116,6 +119,10 @@ public actor HTTPSHostConnection: HostConnection {
     public func checksSendExpectations() async -> Bool {
         HostServiceRequirement.isSatisfied(by: (try? await hostServiceVersion()) ?? nil)
     }
+
+    /// 送出識別碼(purrdr.host#133)在最低需求的主機服務(0.19.0)就有;更舊的主機服務本來就不能用(會請使用者更新)。
+    /// 不必先連上才知道:斷線時正是要靠它重送。
+    public func supportsIdempotentSend() async -> Bool { true }
 
     /// 主機服務版本不足時丟 `HostServiceError.hostServiceUpdateRequired`;門檻見 `HostServiceRequirement`。
     /// 一律在送出前、`withDeadline` 外呼叫(撥號與握手各有自己的期限)。
@@ -229,7 +236,9 @@ public actor HTTPSHostConnection: HostConnection {
             continuation.yield(.disconnected)
             continuation.finish()
         }
-        let transport = HostServiceTerminalTransport(session: opened.session, streamID: opened.result.streamId)
+        let supportsReplay = HostServiceFeature.terminalReplay.isAdvertised(in: try? await hostServiceInfo().features)
+        let transport = HostServiceTerminalTransport(
+            session: opened.session, streamID: opened.result.streamId, target: target, supportsReplay: supportsReplay)
         continuation.onTermination = { termination in
             relay.cancel()
             // 呼叫端不再讀：請主機結束 terminal 子行程，不留到 WSS 斷線。
@@ -298,11 +307,12 @@ public actor HTTPSHostConnection: HostConnection {
     /// 在這條連線送出請求(呼叫端先在連線上準備好，例如開好串流)。
     /// - Parameter herdrMethod: 換成這個訊息的 herdr method(錯誤依 method 解讀，見 `error(for:herdrMethod:)`)。
     func send(
-        on session: HostServiceSession, _ make: @Sendable (String) -> HostServiceProtocol.ClientMessage, herdrMethod: String? = nil
+        on session: HostServiceSession, _ make: @Sendable (String) -> HostServiceProtocol.ClientMessage, herdrMethod: String? = nil,
+        onAccepted: (@Sendable () -> Void)? = nil
     ) async throws -> HostServiceProtocol.ServerMessage {
         let reply: HostServiceProtocol.ServerMessage
         do {
-            reply = try await session.request(make)
+            reply = try await session.request(make, onAccepted: onAccepted)
         } catch {
             noteEnding(error, of: session)
             throw error
@@ -387,10 +397,13 @@ public actor HTTPSHostConnection: HostConnection {
         let opened = HostServiceSession(socket: socket, deviceToken: token, heartbeat: currentHeartbeat, sleep: sleep)
         await opened.start()
         let appVersion = appVersion
+        let challenge = HostIdentityVerifier.makeChallenge()
         let reply: HostServiceProtocol.ServerMessage
         do {
             reply = try await withDeadline(HostCommandDeadline.standard) {
-                try await opened.request { .hello(.init(requestId: $0, protocolVersion: HostServiceProtocol.version, appVersion: appVersion)) }
+                try await opened.request {
+                    .hello(.init(requestId: $0, protocolVersion: HostServiceProtocol.version, appVersion: appVersion, challenge: challenge))
+                }
             }
         } catch HerdrError.deadlineExceeded {
             await opened.close()
@@ -401,6 +414,12 @@ public actor HTTPSHostConnection: HostConnection {
         }
         switch reply {
         case .welcome(let welcome):
+            do {
+                try identityPinning.check(identity: welcome.hostIdentity, challenge: challenge)
+            } catch {
+                await opened.close()
+                throw error
+            }
             self.welcome = welcome
             return opened
         case .errorMessage(let error):
@@ -430,6 +449,9 @@ public actor HTTPSHostConnection: HostConnection {
         case .herdrCapabilityMissing: HostServiceError.herdrCapabilityMissing
         case .herdrError: HerdrError.herdr(code: message.herdrCode ?? "herdr_error", message: message.message)
         case .readOnlyDevice: HostServiceError.readOnlyDevice
+        // 登入 Shell(purrdr.host#208)。
+        case .shellLimitReached: LoginShellError.limitReached
+        case .shellNotFound: LoginShellError.notFound
         case .pairingCodeInvalid: HostServiceError.pairingCodeInvalid
         case .pairingCodeExpired: HostServiceError.pairingCodeExpired
         case .transcriptAbsent: TranscriptReadError.absent
@@ -459,8 +481,11 @@ public actor HTTPSHostConnection: HostConnection {
             .directoryNotFound, .directoryNotAllowed, .directoryUnreadable: HostServiceError.unexpectedResponse
         // 0.18 新增、這個版本還沒對應操作的碼:當成讀不懂的回應。
         case .claudeCliNotFound, .claudeNotSignedIn, .claudeUsageFailed, .antigravityNotFound, .antigravitySettingsNotJson, .antigravityUnsupported,
-            .requestInterrupted, .agentRequestUnknown, .agentRequestTerminalOnly:
+            .agentRequestUnknown, .agentRequestTerminalOnly:
             HostServiceError.unexpectedResponse
+        // 帶送出識別碼的請求在主機服務重啟前沒做完(#892):以 herdr 錯誤的形式交給送出規則(`PromptDelivery` 換成「主機重啟」),
+        // 其他操作照 herdr 拒絕顯示原文。
+        case .requestInterrupted: HerdrError.herdr(code: HerdrError.requestInterruptedCode, message: message.message)
         // Codex 啟動器(#796):~/.local/bin/codex 是使用者自己的檔案、Windows 不支援。
         case .codexLauncherExists: CodexLauncherError.codexAlreadyThere
         case .codexLauncherUnsupported: CodexLauncherError.unsupported
@@ -479,9 +504,24 @@ public actor HTTPSHostConnection: HostConnection {
         case .agentIntegrationUnsupported: AgentIntegrationError.unsupported
         case .agentIntegrationPermissionDenied: AgentIntegrationError.permissionDenied
         case .agentIntegrationFailed: AgentIntegrationError.failed(message.message)
-        // 較新的主機服務才有的碼:保留主機的原文，不丟掉。
-        case .unrecognized: HerdrError.herdr(code: message.herdrCode ?? "unrecognized", message: message.message)
+        // Codex 標題設定(purrdr.host#229、#1014):錯誤碼只在這裡對應一次(`host_write_failed` 要帶主機原因,由該操作自己處理)。
+        case .codexPaneTitleConfigNotFound: CodexPaneTitleError.configNotFound
+        case .codexPaneTitleConfigUnsafe: CodexPaneTitleError.configUnsafe
+        case .codexPaneTitlePermissionDenied: CodexPaneTitleError.permissionDenied
+        case .codexPaneTitleFailed: CodexPaneTitleError.failed(message.message)
+        // 較新的主機服務才有的碼:保留主機的原文，不丟掉。0.58.0 協定新增、app 還沒對應操作的碼(裝置核准)
+        // 照同步前讀成 `unrecognized` 的方式處理;待核准有專屬錯誤。
+        case .devicePendingApproval: HostServiceError.devicePendingApproval
+        case .unrecognized, .deviceApprovalClosed, .deviceApprovalCodeMismatch: HerdrError.herdr(code: message.herdrCode ?? "unrecognized", message: message.message)
         }
+    }
+
+    /// 整段操作(含撥號、握手)的期限,不等卡住的撥號配合取消:到期立刻丟 `HostCommandError.deadlineExceeded`(#989)。
+    /// 與 `withDeadline` 不同:`withDeadline` 只管撥號之後的請求,而且到期後還等操作結束。
+    func withinDeadline<Value: Sendable>(
+        _ deadline: Duration, _ operation: @escaping @Sendable (HTTPSHostConnection) async throws -> Value
+    ) async throws -> Value {
+        try await HostCommandDeadline.run(deadline, includesOpening: true, sleep: sleep) { try await operation(self) }
     }
 
     /// 期限到丟 `HerdrError.deadlineExceeded`;外層取消丟 `CancellationError`。
@@ -524,6 +564,35 @@ private enum DeadlineRace<Value: Sendable>: Sendable {
 struct HostServiceTerminalTransport: PaneTerminalTransport {
     let session: HostServiceSession
     let streamID: String
+    /// 開串流時的 target:重播要帶同一個(pane id 與 terminal id 在主機是各自的 model)。
+    let target: String
+    /// `welcome.features` 有 `terminal_replay`(#902)。
+    let supportsReplay: Bool
+
+    /// 重播:分塊 index 要從 0 連續、數量與結束標記一致,否則視為不完整丟錯誤(不拿一半的內容去畫)。
+    func replay() async throws -> TerminalReplay? {
+        guard supportsReplay else { return nil }
+        let target = target
+        let replies = try await session.requestReplies { .paneTerminalReplay(.init(requestId: $0, target: target)) }
+        var bytes = Data()
+        var chunks = 0
+        for try await message in replies {
+            switch message {
+            case .paneTerminalReplayChunk(let chunk):
+                guard chunk.index == chunks, let decoded = Data(base64Encoded: chunk.bytes) else { throw HostServiceError.unexpectedResponse }
+                bytes.append(decoded)
+                chunks += 1
+            case .paneTerminalReplayEnd(let end):
+                guard end.chunks == chunks else { throw HostServiceError.unexpectedResponse }
+                return TerminalReplay(columns: end.width, rows: end.height, bytes: bytes)
+            case .errorMessage(let error):
+                throw HTTPSHostConnection.error(for: error)
+            default:
+                continue
+            }
+        }
+        throw HostServiceError.unexpectedResponse
+    }
 
     func send(_ input: TerminalInput) async throws {
         let message: HostServiceProtocol.ClientMessage

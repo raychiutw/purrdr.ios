@@ -8,12 +8,34 @@ public enum AgentRequestUpdate: Sendable, Equatable {
     case closed(id: String, outcome: HostServiceProtocol.AgentRequestOutcome)
 }
 
+/// 主機服務 `welcome.features` 裡 Agent 請求相關的能力名稱。
+public enum AgentRequestFeature {
+    public static let requests = "agent_requests"
+    public static let questions = "agent_questions"
+    public static let denyReason = "deny_reason"
+    /// Codex 的核准與提問經共用 daemon 送到裝置(purrdr.host#211)。旗標只代表這個主機服務版本會處理,不保證請求會來
+    /// (Windows 與 `--no-daemon` 不會產生);沒收到請求不是錯誤。
+    public static let codexApproval = "codex_approval"
+}
+
 /// 權限請求的回答選擇。
 public enum PermissionChoice: Sendable, Equatable {
     case allowOnce
     case deny
+    /// 拒絕並附上理由(`welcome.features` 有 `deny_reason` 才送理由;主機收下後交給 Agent,Agent 依理由繼續這一輪,#900)。
+    case denyWithReason(String)
     /// Claude 提供的選項(`PermissionOption.index`)。
     case option(Int)
+}
+
+/// 權限回答送達主機後的回執。
+public struct PermissionAnswerReceipt: Sendable, Equatable {
+    /// 帶理由拒絕時,理由有沒有送到 Agent(`permission.answer.result.message_delivered`;Codex 才會有)。`nil` 是主機沒說。
+    public var reasonDelivered: Bool?
+
+    public init(reasonDelivered: Bool? = nil) {
+        self.reasonDelivered = reasonDelivered
+    }
 }
 
 /// 回答請求時主機已不在等。
@@ -21,6 +43,8 @@ public enum AgentRequestError: Error, Equatable, Sendable {
     case gone
     /// 題目只能在終端機回答(`agent_request_terminal_only`);請求仍在等。
     case terminalOnly
+    /// 主機拒收拒絕理由(`invalid_message`:去空白後超過 2000 個字元);請求仍在等,可以改用短一點的理由再答。
+    case reasonRejected
 }
 
 /// 能收 Agent 請求、回答權限的主機服務連線。
@@ -29,7 +53,7 @@ public protocol AgentRequestHosting: Sendable {
     func hostFeatures() async throws -> [String]
     func isReadOnlyDevice() async throws -> Bool
     func subscribeToAgentRequests() async throws -> AsyncThrowingStream<AgentRequestUpdate, any Error>
-    func answerPermission(agentRequestID: String, choice: PermissionChoice) async throws
+    func answerPermission(agentRequestID: String, choice: PermissionChoice) async throws -> PermissionAnswerReceipt
     /// 回答提問(`question.answer`)。請求已結束丟 `AgentRequestError.gone`;結果以對話紀錄為準。
     func answerQuestion(
         agentRequestID: String, action: HostServiceProtocol.QuestionAction,
@@ -41,6 +65,8 @@ public protocol AgentRequestHosting: Sendable {
 public enum AgentRequestResolution: Sendable, Equatable {
     case answered
     case answeredOnTerminal
+    /// 已拒絕,但帶的理由沒送到 Agent(#900)。
+    case deniedReasonNotDelivered
     /// 提問在這支裝置送出後,對話紀錄顯示實際答案與送出的不同(別處先答)。
     case answeredElsewhere(actual: [HostServiceProtocol.QuestionActualAnswer])
     case timedOut
@@ -50,7 +76,7 @@ public enum AgentRequestResolution: Sendable, Equatable {
     /// 結束後要退回看畫面、送按鍵處理(已回答的不用)。
     public var fallsBackToScreen: Bool {
         switch self {
-        case .answered, .answeredOnTerminal, .answeredElsewhere: false
+        case .answered, .answeredOnTerminal, .answeredElsewhere, .deniedReasonNotDelivered: false
         case .timedOut, .gone, .unconfirmed: true
         }
     }
@@ -89,7 +115,7 @@ public enum AgentRequestAvailability: Sendable, Equatable {
 
     /// 只看主機服務的能力、唯讀與連線,不看 Agent 種類。
     public static func resolve(features: [String]?, isReadOnly: Bool, isOnline: Bool) -> AgentRequestAvailability {
-        guard features?.contains("agent_requests") == true else { return .unsupported }
+        guard features?.contains(AgentRequestFeature.requests) == true else { return .unsupported }
         if !isOnline { return .offline }
         return isReadOnly ? .readOnly : .canAnswer
     }

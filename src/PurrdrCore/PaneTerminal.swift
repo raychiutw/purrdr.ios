@@ -15,6 +15,11 @@ public struct PaneTerminalClient: Sendable {
     public func control(target: String, columns: Int, rows: Int, takeover: Bool = false) async throws -> PaneTerminalConnection {
         try await connection.openPaneTerminal(target: target, columns: columns, rows: rows, takeover: takeover)
     }
+
+    /// 向主機讀這個 Pane 目前的純文字畫面(`pane.read`);「選取文字」在主機不認得重播(沒有本機歷史)時的文字來源(#896)。
+    public func readScreenText(paneID: String, lines: Int) async throws -> String {
+        try await connection.readPaneScreen(paneID: paneID, lines: lines, format: .text)
+    }
 }
 
 /// Pane 終端機連線底下的傳輸:主機服務的串流(SSH 主機經橋接)。
@@ -23,6 +28,28 @@ package protocol PaneTerminalTransport: Sendable {
     func send(_ input: TerminalInput) async throws
     /// 放開 controller 並結束這條連線。
     func release() async
+    /// 這條連線的主機認不認得重播(`terminal_replay`,#902);不認得時 `replay()` 一律回 `nil`。
+    var supportsReplay: Bool { get }
+    /// 向主機要這個 Pane 的終端機歷史與目前畫面(主機服務的 `pane.terminal.replay`)。
+    func replay() async throws -> TerminalReplay?
+}
+
+extension PaneTerminalTransport {
+    package func replay() async throws -> TerminalReplay? { nil }
+}
+
+/// 主機重播的 Pane 終端機內容(#902):餵進格數為 `columns`×`rows` 的新 terminal,就還原歷史、畫面與游標。
+public struct TerminalReplay: Sendable, Equatable {
+    public var columns: Int
+    public var rows: Int
+    /// 全部分塊依序串起來的 ANSI bytes(分塊可能切在跳脫序列中間,不能單獨解析)。
+    public var bytes: Data
+
+    public init(columns: Int, rows: Int, bytes: Data) {
+        self.columns = columns
+        self.rows = rows
+        self.bytes = bytes
+    }
 }
 
 /// 一條 Pane 終端機連線。`events` 結束時連線就結束了;要再接上得開新連線。
@@ -31,6 +58,8 @@ public actor PaneTerminalConnection {
     public nonisolated let events: AsyncStream<PaneTerminalEvent>
     /// 唯讀裝置(HTTPS 以 observe 接上):只能看，輸入會被主機拒絕。
     public nonisolated let isViewOnly: Bool
+    /// 主機認得重播(#902):畫面可以改用本機 scrollback,重連時消費重播。
+    public nonisolated var supportsReplay: Bool { transport.supportsReplay }
 
     private let transport: any PaneTerminalTransport
 
@@ -52,6 +81,11 @@ public actor PaneTerminalConnection {
         for chunk in TerminalInput.chunks(of: bytes) {
             try await send(chunk)
         }
+    }
+
+    /// 要這個 Pane 的歷史與目前畫面;主機不認得重播時回 `nil`。
+    public func replay() async throws -> TerminalReplay? {
+        try await transport.replay()
     }
 
     /// 放開 controller 並關閉連線。主機會恢復桌機的 pane 尺寸。

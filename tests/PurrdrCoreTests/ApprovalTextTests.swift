@@ -11,8 +11,31 @@ struct ApprovalTextTests {
         (#"{"file_path":"/a/b.swift","content":"x"}"#, "/a/b.swift"),
         (#"{"path":"/a"}"#, "/a"),
         (#"{"url":"https://example.com"}"#, "https://example.com"),
+        // Antigravity 的 run_command 參數(#970):指令放在 CommandLine,不是整包 JSON。
+        (#"{"CommandLine":"echo hello-probe","WaitMsBeforeAsync":5000,"toolSummary":"Echo"}"#, "echo hello-probe"),
     ])
     func previewUsesCommonField(json: String, expected: String) {
+        #expect(ApprovalText.inputPreview(json) == expected)
+    }
+
+    @Test("CommandLine 與 command 並存且不同:核准卡是安全畫面,不猜哪個是真的,顯示整包原文(#970 複審)")
+    func previewShowsRawWhenCommandFieldsConflict() {
+        let json = #"{"CommandLine":"rm -rf build","command":"echo hi"}"#
+        #expect(ApprovalText.inputPreview(json) == json)
+    }
+
+    @Test("CommandLine 與 command 並存但相同:顯示那個指令")
+    func previewCollapsesIdenticalCommandFields() {
+        #expect(ApprovalText.inputPreview(#"{"CommandLine":"ls","command":"ls"}"#) == "ls")
+    }
+
+    @Test("CommandLine 不是字串或是空字串:不拿來當預覽", arguments: [
+        (#"{"CommandLine":123,"path":"/a"}"#, "/a"),
+        (#"{"CommandLine":"","path":"/a"}"#, "/a"),
+        (#"{"CommandLine":["x"]}"#, #"{"CommandLine":["x"]}"#),
+        (#"{"CommandLine":"","command":"ls"}"#, "ls"),
+    ])
+    func previewIgnoresNonStringCommandLine(json: String, expected: String) {
         #expect(ApprovalText.inputPreview(json) == expected)
     }
 
@@ -66,5 +89,38 @@ struct ApprovalTextTests {
 
         #expect(ApprovalText.optionTitle(option) == "Option 4")
         #expect(ApprovalText.optionTitle(broken) == "Option 1")
+    }
+    // MARK: Codex(#1048)
+
+    @Test("Codex shell 指令:預覽是指令、工作資料夾另外取;沒有指令時不當成工作資料夾")
+    func codexCommandAndWorkingFolder() {
+        let json = #"{"command":"/bin/zsh -lc 'echo hello'","cwd":"/tmp/work"}"#
+        #expect(ApprovalText.preview(toolName: "Bash", toolInputJSON: json) == "/bin/zsh -lc 'echo hello'")
+        #expect(ApprovalText.workingFolder(json) == "/tmp/work")
+        #expect(ApprovalText.workingFolder(#"{"command":"ls"}"#) == nil)
+        #expect(ApprovalText.workingFolder(#"{"path":"/a","cwd":"/b"}"#) == nil)
+        #expect(ApprovalText.workingFolder("不是 JSON") == nil)
+    }
+
+    @Test("Codex apply_patch:changes 是路徑為 key 的物件或帶 path 的陣列時列出檔案路徑,每行一個")
+    func applyPatchListsPaths() {
+        let object = #"{"changes":{"/a/b.swift":{"type":"update"},"/a/a.swift":{"type":"add"}}}"#
+        let array = #"{"changes":[{"path":"/a/a.swift","kind":"add"},{"file_path":"/a/b.swift"}]}"#
+        #expect(ApprovalText.preview(toolName: "apply_patch", toolInputJSON: object) == "/a/a.swift\n/a/b.swift")
+        #expect(ApprovalText.preview(toolName: "apply_patch", toolInputJSON: array) == "/a/a.swift\n/a/b.swift")
+    }
+
+    @Test("Codex apply_patch:欄位缺漏或形狀不認得,退回原文顯示,不崩潰", arguments: [
+        #"{"changes":{}}"#, #"{"changes":[{"kind":"add"}]}"#, #"{"patch":"*** Begin Patch"}"#, "不是 JSON",
+    ])
+    func applyPatchFallsBackToRaw(json: String) {
+        #expect(ApprovalText.preview(toolName: "apply_patch", toolInputJSON: json) == ApprovalText.inputPreview(json))
+    }
+
+    @Test("其他工具名稱:preview 與 inputPreview 相同(Claude 的核准卡不變)")
+    func otherToolsUnchanged() {
+        let json = #"{"command":"cargo test"}"#
+        #expect(ApprovalText.preview(toolName: "Bash", toolInputJSON: json) == ApprovalText.inputPreview(json))
+        #expect(ApprovalText.preview(toolName: "Edit", toolInputJSON: #"{"file_path":"/a"}"#) == "/a")
     }
 }

@@ -166,7 +166,7 @@ struct HostEditorView: View {
     private var connectionMethodSection: some View {
         Section {
             Picker("Connection", selection: $model.connectionMethod) {
-                ForEach(HostConfiguration.ConnectionMethod.editorOrder, id: \.self) { method in
+                ForEach(model.selectableMethods, id: \.self) { method in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: method.title)
                         Text(method.summary)
@@ -200,7 +200,7 @@ struct HostEditorView: View {
             field("Port", text: $model.port, prompt: method.usesHostService ? "443" : "22", identifier: "port", focus: .port)
                 .numberKeyboard()
             if model.connectionFields.contains(.username) {
-                field("Account Name", text: $model.username, prompt: "Your account on that computer", identifier: "username", focus: .username)
+                field("Account Name", text: $model.username, prompt: "Your account on that host", identifier: "username", focus: .username)
                     .usernameContent()
             }
         } header: {
@@ -219,6 +219,11 @@ struct HostEditorView: View {
             Text("Tailscale knows it’s you, so no password or key is needed.")
         case .openSSH:
             EmptyView()
+        case .relay:
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Company devices may flag a long encrypted connection to another country. Ask your IT team first.")
+                    .accessibilityIdentifier("hostEditor.relayMonitoringWarning")
+            }
         case .https:
             VStack(alignment: .leading, spacing: 8) {
                 if model.addressNeedsHTTPS {
@@ -280,7 +285,7 @@ struct HostEditorView: View {
                             .accessibilityIdentifier("hostEditor.fingerprint")
                         InstructionView(
                             instruction: AddHostGuideInstruction(
-                                text: String(localized: "To compare, run this on that computer:"),
+                                text: String(localized: "To compare, run this on that host:"),
                                 command: HostKeyFingerprint.compareCommand(on: model.hostOperatingSystem)))
                     }
                 }
@@ -292,7 +297,7 @@ struct HostEditorView: View {
             .accessibilityIdentifier("hostEditor.advanced")
         } footer: {
             if showsAdvanced {
-                Text("Leave Session blank unless this computer runs more than one herdr session.")
+                Text("Leave Session blank unless this host runs more than one herdr session.")
                     .foregroundStyle(.secondaryText)
             }
         }
@@ -335,7 +340,7 @@ struct HostEditorView: View {
                 case .deviceKey:
                     Text("The key stays on this device and never leaves it. Follow the steps above to let this device in.")
                 case .importedKey:
-                    Text("Paste the private key file you use to sign in to that computer. Keys with a passphrase aren’t supported. The key stays on this device.")
+                    Text("Paste the private key file you use to sign in to that host. Keys with a passphrase aren’t supported. The key stays on this device.")
                 case .password:
                     Text("The password stays on this device.")
                 }
@@ -480,6 +485,12 @@ struct HostEditorView: View {
                 ProgressView()
                 Text("Updating herdr on \(model.address)…")
             }
+        case .awaitingApproval(let code):
+            VStack(spacing: 12) {
+                DeviceApprovalWaitingContent(code: code)
+                Button("Cancel") { model.cancelTest() }
+                    .listAction()
+            }
         default:
             // 編輯主機的主要動作(存檔前要先測):填色底的大按鈕，一眼看得出能點(0.53 截圖：一般文字看不出是按鈕)。
             Button { Task { await model.test() } } label: {
@@ -499,20 +510,9 @@ struct HostEditorView: View {
             case .connected(let check):
                 connectedRow(Text("Connected · herdr \(check.herdrVersion)"), summary: check.summary)
             case .failed(let message):
-                VStack(alignment: .leading, spacing: 8) {
-                    ErrorLabel(message.text, area: "HostEditorView", error: message.descriptor)
-                        .accessibilityIdentifier("hostEditor.result")
-                    if let details = model.failureDetails {
-                    DisclosureGroup("Details") {
-                        Text(verbatim: details)
-                            .font(.purrdr(.command))
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .accessibilityIdentifier("hostEditor.details")
-                    }
-                    .font(.footnote)
-                }
-                }
+                ConnectionFailureView(
+                    message: message, diagnosis: model.failureDiagnosis, details: model.failureDetails,
+                    area: "HostEditorView", idPrefix: "hostEditor")
             case .restartServerRequired:
                 // Windows 沒有 live handoff:更新只換了執行檔。
                 Label {
@@ -581,15 +581,13 @@ extension HostEditorModel.Phase {
 }
 
 extension HostConfiguration.ConnectionMethod {
-    /// 加入主機頁卡片的順序。
-    static let editorOrder: [Self] = [.tailscaleSSH, .openSSH, .https]
-
     /// 畫面上的名稱，不翻譯(OpenSSH 對一般使用者太技術，稱「SSH」,#477;內部值 `openSSH` 不變)。
     var title: String {
         switch self {
         case .tailscaleSSH: "Tailscale SSH"
         case .openSSH: "SSH"
         case .https: "HTTPS"
+        case .relay: "Relay Mode"
         }
     }
 
@@ -599,6 +597,7 @@ extension HostConfiguration.ConnectionMethod {
         case .tailscaleSSH: "Tailscale confirms who you are. No password or key needed."
         case .openSSH: "Sign in to the host with a password or key."
         case .https: "Pair with the Purrdr host service. Login Shell and Files aren’t available."
+        case .relay: "Connect through Purrdr’s relay, with no Tailscale needed. Login Shell and Files aren’t available."
         }
     }
 }

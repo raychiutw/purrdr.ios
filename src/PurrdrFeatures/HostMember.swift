@@ -73,6 +73,8 @@ package final class HostMember {
     let sendWhenDoneHost: (any SendWhenDoneHosting)?
     /// 這台主機的 Agent 請求(手機核准,#762);只有經主機服務的連線(HTTPS 與 SSH 橋接)有，其他是 `nil`。
     let agentRequests: AgentRequestsModel?
+    /// 這台主機的新裝置核准請求(#904);只有經主機服務的連線有，其他是 `nil`。
+    let deviceApprovals: DeviceApprovalsModel?
     /// 這台主機的能力組(adapter 交出,含每項沒有的原因)。
     let capabilities: HostCapabilities
     let environment: HostMemberEnvironment
@@ -86,8 +88,12 @@ package final class HostMember {
     var offersHostTheme: Bool { capabilities.hostTheme.value != nil }
     /// 主機頁的 Codex 啟動器(#274):每台主機一份,成員重建(主機設定改了、刪除)時一起丟掉。
     var codexLauncher: CodexLauncherModel?
+    /// 這台主機的登入 Shell 記憶(purrdr.host#208):離開畫面後 shell 還在主機上,下次進來接回同一個;成員重建時一起丟掉。
+    let loginShellSlot = LoginShellSlot()
     /// 這台主機的 Agent 整合(#828):設定頁、新增聊天、聊天卡片共用一份,成員重建時一起丟掉。
     var agentIntegration: AgentIntegrationModel?
+    /// 這台主機的 Claude Code hook 設定(#989):聊天卡片的開啟入口用,成員重建時一起丟掉。
+    var claudeHooks: ClaudeHooksSettingsModel?
 
     /// 成員只依能力組建立畫面 model(#563):不看連線方式。
     init(
@@ -104,7 +110,10 @@ package final class HostMember {
         uploader = capabilities.uploads
         gitChanges = capabilities.git
         sendWhenDoneHost = capabilities.sendWhenDone.value
-        agentRequests = capabilities.hostServiceConnection.value.map { AgentRequestsModel(host: $0, draftStore: environment.questionDrafts(host)) }
+        agentRequests = capabilities.hostServiceConnection.value.map { AgentRequestsModel(
+                host: $0, draftStore: environment.questionDrafts(host), hostSettingsURL: TopNavigationModel.settingsURL(for: host))
+        }
+        deviceApprovals = capabilities.hostServiceConnection.value.map { DeviceApprovalsModel(host: $0) }
         let connection = capabilities.connection
         client = HerdrClient(connection: connection)
         transcripts = TranscriptReader(connection: connection)

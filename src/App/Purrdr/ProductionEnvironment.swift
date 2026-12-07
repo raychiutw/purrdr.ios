@@ -46,9 +46,11 @@ enum ProductionEnvironment {
         // 舊版把「已進入範例主機」記在這裡;Demo 模式不持久化(#741),清掉殘留。
         UserDefaults.standard.removeObject(forKey: "demoHostEnabled")
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+        let relayNotEnabled = RelayNotEnabledReporter()
         return LaunchEnvironment(
             disablesAnimations: false,
             memberSession: session,
+            relayNotEnabled: relayNotEnabled,
             partition: partition,
             deviceOwner: SystemDeviceOwnerAuthenticator(),
             // StoreKit:在 Xcode 執行時,scheme 指定的 StoreKit 設定檔(src/App/Purrdr.storekit)提供商品,不連 App Store。
@@ -97,7 +99,12 @@ enum ProductionEnvironment {
                         hostService: .system(
                             deviceName: UIDevice.current.model,
                             appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
-                            diagnostics: diagnosticEvents),
+                            diagnostics: diagnosticEvents,
+                            // 中繼模式(#1047):用會員工作階段領憑證,中繼服務網址由後台隨憑證下發(production 與 stage 各自的值,app 不內建)。
+                            relay: RelayRuntime(
+                                session: session, deviceID: { try KeychainPushDeviceID().load() },
+                                // 後台說會員沒開通:隱藏中繼模式選項(#980);處理在 AppAssembly 接上。
+                                onNotEnabled: relayNotEnabled.report)),
                         // 最新的主機服務版本從 purrdr.host 的 GitHub Release 取得,主機服務發版時 app 不用改版號(#362)。
                         hostServiceUpdates: HostServiceUpdates(
                             releases: GitHubHostServiceReleases(), appEnvironment: BackendConfiguration.backend.environment,
@@ -123,7 +130,7 @@ enum ProductionEnvironment {
             seedTraffic: nil,
             // 成功送出幾次 prompt 後請求評分(#34)。
             liveActivity: LaunchEnvironment.LiveActivityParts(
-                controller: SystemLiveActivityController(), snapshot: UserDefaultsLiveActivitySnapshot(),
+                controller: SystemLiveActivityController(diagnostics: diagnosticEvents), snapshot: UserDefaultsLiveActivitySnapshot(),
                 widgets: SystemWidgetReloader()),
             reviewPrompt: ReviewPrompt(store: UserDefaultsReviewPromptStore(), appVersion: version) {
                 let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }

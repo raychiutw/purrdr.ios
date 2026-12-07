@@ -113,6 +113,7 @@ struct NeedsYouCard: View {
                     .foregroundStyle(.secondaryText)
                     .accessibilityIdentifier("prompt.terminalOnly")
                 TerminalAnswerIntegrationOffer(model: model)
+                ClaudeHookOffer(conversation: model)
             } else {
                 OptionGroup {
                     ForEach(prompt.options) { option in

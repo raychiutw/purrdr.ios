@@ -94,6 +94,10 @@ struct ComposerBar: View {
                     // 輸入框被拿掉時系統不會回報失焦,自己清掉,讓讓位規則不以為鍵盤還在。
                     if shown { isFocused = false }
                 }
+                .onChange(of: model.composerFocusRequest) { _, _ in
+                    // 引用 Agent 的話後(#894):叫出鍵盤,使用者接著打字;面板開著時不搶焦點。
+                    if inlinePanel == nil { isFocused = true }
+                }
                 #if os(iOS)
                 .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { note in
                     guard let frame = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue,
@@ -105,6 +109,7 @@ struct ComposerBar: View {
                 .confirmationDialog(
                     "Use mobile data?", isPresented: cellularWarningShown, titleVisibility: .visible
                 ) {
+                    // dialogTask:exempt confirmCellularUpload 不 guard 提醒狀態(cellularUploadWarning),自己設 cellularConfirmed 後照常送出(#1002) test:confirmAfterDialogDismissedStillSends
                     Button("Send Anyway") { Task { await model.confirmCellularUpload() } }
                     Button("Cancel", role: .cancel) { model.dismissCellularWarning() }
                 } message: {
@@ -133,6 +138,9 @@ struct ComposerBar: View {
             }
             if model.isShellMode {
                 ShellModeHint()
+            }
+            if model.sendsAsDenyReason {
+                DenyReasonHint { model.cancelDenyReason() }
             }
             if let notice = model.notice {
                 SendNoticeView(notice: notice) { model.dismissNotice() }
@@ -489,17 +497,55 @@ extension View {
 
 // MARK: - 提示
 
-/// Shell 模式提示(F6.4):Claude 聊天的草稿以 `!` 開頭時，說明這會在 agent 的 shell 執行，不會送給 Claude。
-struct ShellModeHint: View {
-    var body: some View {
-        Label("This runs on the host and won’t be sent to Claude.", systemImage: "terminal")
-            .font(.footnote)
-            .foregroundStyle(.secondaryText)
+/// 輸入列上方的提示卡外觀(Shell 模式、核准理由共用):整寬、`.bar` 底、圓角 12。
+private struct ComposerHintCard: ViewModifier {
+    func body(content: Content) -> some View {
+        content
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .background(.bar, in: RoundedRectangle(cornerRadius: 12))
+    }
+}
+
+/// 提示卡裡的說明文字(圖示加一句話)。
+private struct ComposerHintLabel: View {
+    let text: LocalizedStringKey
+    let symbol: String
+
+    var body: some View {
+        Label(text, systemImage: symbol)
+            .font(.footnote)
+            .foregroundStyle(.secondaryText)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Shell 模式提示(F6.4):Claude 聊天的草稿以 `!` 開頭時，說明這會在 agent 的 shell 執行，不會送給 Claude。
+struct ShellModeHint: View {
+    var body: some View {
+        ComposerHintLabel(text: "This runs on the host and won’t be sent to Claude.", symbol: "terminal")
+            .modifier(ComposerHintCard())
             .accessibilityIdentifier("composer.shellHint")
+    }
+}
+
+/// 核准等待中(#976):輸入列的文字會當拒絕理由送出;可以取消、改成一般訊息。
+struct DenyReasonHint: View {
+    let cancel: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ComposerHintLabel(text: "Your message will deny this request and tell the agent why.", symbol: "hand.raised")
+            Button("Send as a Normal Message", action: cancel)
+                .font(.footnote.weight(.semibold))
+                .listAction()
+                .frame(minHeight: 44, alignment: .leading)
+                .accessibilityIdentifier("composer.denyReasonHint.cancel")
+        }
+        .modifier(ComposerHintCard())
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("composer.denyReasonHint")
     }
 }
 
@@ -542,9 +588,17 @@ extension SendNotice {
         case .unconfirmed(.connectionLost): String(localized: "The connection dropped while sending. The message may have arrived; check the chat before sending again.")
         case .unconfirmed(.mayBeInTerminal): String(localized: "Couldn’t confirm delivery. The message may be stuck in the terminal.")
         case .unconfirmed(.codexNoReceipt): String(localized: "Sent to Codex, but Codex hasn’t confirmed it yet. Check the host before trying again.")
+        case .unconfirmed(.hostRestarted): String(localized: "The host restarted before this message finished. Check the chat before sending again.")
         case .panelKeysFailed: String(localized: "Couldn’t send the keys to the host. Check the panel in the terminal.")
         case .modelSwitchFailed: String(localized: "Couldn’t switch the model. This chat keeps using its current model.")
         case .readOnlyDevice: String(localized: "This device is paired read-only, so it can’t send anything to this host.")
+        case .denyReasonHasSecret: String(localized: "This note looks like it has a password or key. Remove it, then send again.")
+        case .denyReasonNotSent: String(localized: "Couldn’t send your note. Check your connection, then try again.")
+        case .denyReasonEnded: String(localized: "The agent isn’t waiting for this approval anymore. Your note is still here; send it as a normal message if you like.")
+        case .denyReasonTerminalOnly: String(localized: "Answer this in the terminal.")
+        case .resending: String(localized: "The connection dropped. Sending again…")
+        case .denyReasonNotDelivered: String(localized: "Denied, but your note didn’t reach the agent. It’s back in the box; send it as a normal message if you like.")
+        case .denyReasonTooLong: String(localized: "Your note is too long. Keep it under 2,000 characters, then send again.")
         case .attachmentLimit: String(localized: "You can attach up to 10 items to a message.")
         case .attachOffline: String(localized: "Attachments can be added once you’re connected.")
         case .imageUnreadable: String(localized: "Couldn’t read that image.")
@@ -570,7 +624,8 @@ extension SendNotice {
         case .needsAnswer: "exclamationmark.circle"
         case .agentGone, .superseded: "xmark.bubble"
         case .readOnlyDevice: "lock"
-        case .offline: "wifi.slash"
+        case .denyReasonHasSecret, .denyReasonNotSent, .denyReasonTerminalOnly, .denyReasonEnded, .denyReasonTooLong, .denyReasonNotDelivered: "exclamationmark.triangle"
+        case .offline, .resending: "wifi.slash"
         case .rejected, .noResponse, .uploadFailed, .panelKeysFailed, .modelSwitchFailed: "exclamationmark.triangle"
         case .attachmentLimit, .imageUnreadable, .imageTooLarge: "photo"
         case .attachOffline: "wifi.slash"
@@ -621,7 +676,7 @@ struct EchoBubbleView: View {
                 .font(.caption)
                 .foregroundStyle(.secondaryText)
         case .sent:
-            Text("Sent")
+            Text("Delivered")
                 .font(.caption)
                 .foregroundStyle(.secondaryText)
         case .failed(let failure):

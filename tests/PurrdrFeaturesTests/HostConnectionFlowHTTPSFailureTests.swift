@@ -44,12 +44,14 @@ private struct StallingHTTP: HostServiceHTTPSending {
         try await Task.sleep(for: .seconds(3600))
         throw CancellationError()
     }
+    func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse { throw HostServiceError.unexpectedResponse }
 }
 
 /// 回固定結果的 HTTP 傳輸。
 private struct CannedHTTP: HostServiceHTTPSending {
     var respond: @Sendable () throws -> HostServiceHTTPResponse
     func post(_ url: URL, bearerToken: String?, body: Data?) async throws -> HostServiceHTTPResponse { try respond() }
+    func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse { throw HostServiceError.unexpectedResponse }
 }
 
 /// #728:HTTPS 主機的連線測試要有期限，並分辨「連不到」「不是主機服務」「配對碼錯誤」。
@@ -59,8 +61,8 @@ struct HostConnectionFlowHTTPSFailureTests {
     static let address = HostServiceAddress("studio.tail1234.ts.net:9443")!
     static let draft = HostConnectionDraft(name: "Studio", connection: .https(address, pairingCode: "K7QM-2XPA"))
 
-    static let unreachableText = "This address didn’t answer. Check the address and Port. On that computer, run purrdr status to see them."
-    static let notHostServiceText = "This address answered, but it isn’t Purrdr. Check the Port. On that computer, run purrdr status to see it."
+    static let unreachableText = "This address didn’t answer. Check the address and Port. On that host, run purrdr status to see them."
+    static let notHostServiceText = "This address answered, but it isn’t Purrdr. Check the Port. On that host, run purrdr status to see it."
 
     private func flow(
         http: any HostServiceHTTPSending, connections: HostServiceConnections = HostServiceConnections(),
@@ -101,7 +103,7 @@ struct HostConnectionFlowHTTPSFailureTests {
         connections.connections = [connection]
         // 讀 Agent 列表被擋住之後期限才到(配對那一步不受影響)。
         let flow = flow(http: FakeHostServiceHTTP(), connections: connections) { _ in
-            while await connection.heldCount == 0 { try await Task.sleep(for: .milliseconds(5)) }
+            await pollWhile(interval: .milliseconds(5)) { await connection.heldCount == 0 }
         }
 
         await flow.test(Self.draft)

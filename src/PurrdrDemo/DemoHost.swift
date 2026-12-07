@@ -29,6 +29,8 @@ public actor DemoHost: HostChannel {
         case toolBurst(after: Duration)
         /// 檔案情境(#224、#225、#228、#229):ledger 的對話換成寫檔、讀圖、提到主機路徑的那一段，卡片集中在畫面底部。
         case agentFiles
+        /// 工具輸出被截斷的情境(#901):ledger 的對話有一則被摘錄截斷的長輸出(全文由主機服務的 `conversation.tool_output` 分頁回傳)。
+        case longToolOutput
         /// 已送出圖片的情境(#428):ledger 的對話只有使用者送出的兩張圖(手機上沒有副本)——
         /// 一張還在主機的上傳資料夾(經主機取檔讀回縮圖)、一張已被主機清掉。
         case sentImages
@@ -48,6 +50,12 @@ public actor DemoHost: HostChannel {
         /// Agent 整合沒裝(#828):`w2:p1`(weather-app)的 Claude Code 整合沒裝,所以快照沒有它的 session(聊天讀不到對話);
         /// 經主機服務安裝後整合變成最新,但 Agent 還在跑、session 要重開才有,所以快照照舊沒有。
         case agentIntegration
+        /// 新裝置核准(#904):一支叫「示範 iPad」的新裝置在等核准(`DemoDeviceApproval`)。
+        case deviceApproval
+        /// Codex 標題設定:主機服務沒宣告這項功能(`welcome.features` 沒有 `codex_pane_title`)。
+        case codexTitleHostTooOld
+        /// Codex 手機核准與提問(#1048):`w3:p1`(notes,Codex)有一張 Bash 核准卡,答了之後接著一張提問卡。
+        case codexRequests
     }
 
     /// check mode 情境的驗證網址(不存在的示範網址)。
@@ -59,7 +67,7 @@ public actor DemoHost: HostChannel {
     /// Demo 不建立 workspace、worktree、tab、split(行為規格 F3.1)。
     public static let unsupportedMessage = "The demo host can’t create workspaces or worktrees. Add your own host to try this."
 
-    private let scenario: Scenario
+    let scenario: Scenario
 
     /// 送出 prompt 後各 session 接上的對話紀錄行(只在記憶體)。
     private var appended: [String: [TranscriptMessage]] = [:]
@@ -75,7 +83,7 @@ public actor DemoHost: HostChannel {
     private var answers = DemoAnswers()
 
     /// 手機核准與提問(`agent_requests`):各條連線共用。
-    nonisolated let agentRequests = DemoAgentRequests()
+    nonisolated let agentRequests: DemoAgentRequests
 
     /// 檔案瀏覽的資料夾(上傳只在記憶體)。
     private var folders = DemoFolders()
@@ -90,6 +98,7 @@ public actor DemoHost: HostChannel {
         switch scenario {
         case .agentFiles: [DemoTranscripts.agentFiles, DemoTranscripts.weather]
         case .sentImages: [DemoTranscripts.sentImages, DemoTranscripts.weather]
+        case .longToolOutput: [DemoTranscripts.longToolOutput, DemoTranscripts.weather]
         case .antigravity: DemoTranscripts.sessions + [DemoAntigravity.session]
         default: DemoTranscripts.sessions
         }
@@ -107,6 +116,7 @@ public actor DemoHost: HostChannel {
         sleep: @escaping Sleep = Sleeping.task
     ) {
         self.scenario = scenario
+        self.agentRequests = DemoAgentRequests(includesCodex: scenario == .codexRequests)
         self.tailscaleCheck = tailscaleCheck
         self.now = now
         self.sleep = sleep
@@ -114,6 +124,8 @@ public actor DemoHost: HostChannel {
         state = initial.state
         appended = initial.appended
         protocolState.agentIntegrationMissing = scenario == .agentIntegration ? ["claude"] : []
+        protocolState.deviceApprovalPending = Self.initialDeviceApprovals(scenario)
+        protocolState.codexTitle = ProtocolState.CodexTitle(state: .notEnabled)  // Codex 標題設定(#1014):預設沒開(可開啟)
     }
 
     /// 這個情境一開始的記憶體狀態。
@@ -147,6 +159,15 @@ public actor DemoHost: HostChannel {
         checkCancelledByUser = false
         protocolState = ProtocolState()
         protocolState.agentIntegrationMissing = scenario == .agentIntegration ? ["claude"] : []
+        protocolState.deviceApprovalPending = Self.initialDeviceApprovals(scenario)
+        protocolState.codexTitle = ProtocolState.CodexTitle(state: .notEnabled)  // Codex 標題設定(#1014):預設沒開(可開啟)
+    }
+
+    private static func initialDeviceApprovals(_ scenario: Scenario) -> [HostServiceProtocol.DeviceApprovalRequest] {
+        switch scenario {
+        case .deviceApproval: [DemoDeviceApproval.request]
+        default: []
+        }
     }
 
     public func execute(_ command: String) async throws -> any ExecSession {
@@ -197,12 +218,25 @@ public actor DemoHost: HostChannel {
         var agentIntegrationMissing: Set<String> = []
         /// 由 Purrdr 裝的整合(`agent_integration.restore` 只還原這些)。
         var agentIntegrationInstalledByPurrdr: Set<String> = []
+        /// Codex 標題設定(`codex_pane_title.*`,#1014)。
+        struct CodexTitle: Equatable {
+            var state: HostServiceProtocol.CodexPaneTitleState
+            /// 這一項是 Purrdr 加的(`restore` 只還原這種)。
+            var installedByPurrdr = false
+        }
+        var codexTitle = CodexTitle(state: .notEnabled)
         var youShouldKnow = DemoYouShouldKnowStore()
+        /// 還在等核准的新裝置(`device_approvals.subscribe`;只有 `deviceApproval` 情境一開始有一筆)。
+        var deviceApprovalPending: [HostServiceProtocol.DeviceApprovalRequest] = []
+        /// 驗證碼輸入錯的次數(滿 `DemoDeviceApproval.maximumMismatches` 次主機把請求作廢)。
+        var deviceApprovalMismatches = 0
         var uploads = 0
         /// 推播外掛是否已安裝(主頁開通知的 UI 測試,#246)。
         var pushPluginInstalled = false
         /// 已配對的裝置 id → 靜音清單。
         var pushPairings: [String: [String]] = [:]
+        /// 開了「通知帶內容」的裝置(#961;`push.install` 的 `include_preview`、`push.update_muted`)。
+        var pushPreviews: Set<String> = []
     }
 
     private(set) var protocolState = ProtocolState()
@@ -512,7 +546,8 @@ public actor DemoHost: HostChannel {
 /// 解析 `HerdrCommand.terminalSessionControl` 產生的指令。用解析出來的值重建一次並比對整個字串，
 /// 確保 Demo 只回應 client 真正會送的精確指令。
 struct DemoPaneControl {
-    static let knownTargets: Set<String> = ["w1:p1", "term_demo01"]
+    /// 終端機 Pane 認得的目標:ledger(完成)與 notes(工作中,#920 的終端機全螢幕測試要有工作中的聊天)。
+    static let knownTargets: Set<String> = ["w1:p1", "term_demo01", "w3:p1", "term_demo03"]
 
     var target: String
     var columns: Int
@@ -671,10 +706,18 @@ private actor DemoPaneSession: ExecSession {
         return "\u{1B}[2J\u{1B}[H" + lines[start..<end].joined(separator: "\r\n")
     }
 
+    private static let statusBarScreen: String = {
+        let rule = String(repeating: "─", count: 60)
+        return ["", rule, "❯", rule, "  Opus 4.7 · ledger · main", "  5h 28% · 7d 12% · ctx 41% · $1.84",
+                "  ⏵⏵ accept edits on (shift+tab to cycle)", ""].joined(separator: "\r\n")
+    }()
+
     private static func run(_ command: String) -> String {
         switch command.trimmingCharacters(in: .whitespaces) {
         case "": ""
         case "ls": "README.md  export.py  ledger.csv\r\n"
+        // 演出 Claude Code 輸入框與狀態列(#931):終端機底部的狀態列收起成摘要。
+        case "statusbar": statusBarScreen
         case let other: "zsh: command not found: \(other.split(separator: " ").first ?? "")\r\n"
         }
     }

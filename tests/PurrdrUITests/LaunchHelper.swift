@@ -198,6 +198,20 @@ extension XCUIApplication {
         let row = buttons["settings.nav.\(page)"].firstMatch
         scrollIntoView(row, search: .down)
         XCTAssertTrue(row.waitUntilExists(timeout: 10), "設定根頁沒有 \(page) 這一列", file: file, line: line)
+        // Demo 模式下 tab bar 上方有「結束 Demo」膠囊(系統 accessory)。系統已替它留出捲動空間(各 tab 捲到底,最後一列都在膠囊上方,
+        // 由 `assertLastRowClearsDemoCapsule` 在 Daily 與 DemoModeUITests 守住),所以這裡不是產品的遮擋問題;
+        // 只是內容捲動途中會從膠囊底下經過,`scrollIntoView` 一看到 isHittable 就停,列可能正好在膠囊後面、點下去變成開結束確認:
+        // 所以點之前把列捲到膠囊之上。
+        let cover = buttons["demo.exit"].firstMatch
+        // 膠囊的存在與位置用 snapshot 一次取(先 exists 再讀 frame 是兩次查詢,膠囊剛好消失時第二次會報 "No matches found",AGENTS G8)。
+        func coverMinY() -> CGFloat? { try? cover.snapshot().frame.minY }
+        for _ in 0..<4 {
+            guard let minY = coverMinY(), row.frame.maxY > minY - 8 else { break }
+            swipeUp()
+        }
+        // 捲完仍被膠囊蓋住就明確失敗(否則 tap 會落在「結束 Demo」上、變成開結束確認)。
+        let finalCoverMinY = coverMinY()
+        XCTAssertFalse(finalCoverMinY.map { row.frame.maxY > $0 } ?? false, "\(page) 這一列被「結束 Demo」膠囊蓋住:\(row.frame) 膠囊上緣 \(String(describing: finalCoverMinY))", file: file, line: line)
         row.tap()
     }
 

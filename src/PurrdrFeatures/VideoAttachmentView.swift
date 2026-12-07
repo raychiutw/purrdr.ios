@@ -11,8 +11,8 @@ struct VideoFailureDisplay {
     var message: String {
         switch failure {
         case .tooLarge(let size):
-            String(localized: "Video is too large to play here (\(Int64(size).formatted(.byteCount(style: .file)))). Open it on the computer.")
-        case .missing: String(localized: "This video is no longer on the computer.")
+            String(localized: "Video is too large to play here (\(Int64(size).formatted(.byteCount(style: .file)))). Open it on the host.")
+        case .missing: String(localized: "This video is no longer on the host.")
         case .denied: String(localized: "Purrdr doesn’t open files in this location.")
         case .unsupportedHost: String(localized: "Video playback isn’t available for this host yet.")
         case .unsupportedFormat: String(localized: "This video format can’t be played here.")

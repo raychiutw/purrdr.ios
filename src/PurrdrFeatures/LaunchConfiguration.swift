@@ -12,17 +12,27 @@ public struct LaunchConfiguration: Equatable, Sendable {
         case tailscaleCheck, transcriptPending
         case largeOutputOnPrompt, toolBurst
         case agentFiles, sentImages, antigravity
+        /// 工具輸出被摘錄截斷(#901):ledger 的對話有一則很長的輸出,展開後可「讀取全文」(Demo 主機分頁回傳)。
+        case longToolOutput
         case needsYouWithStatusBanner, needsYouLater
         case goesOffline
         /// 聊天用量讀取延遲幾秒才回應(#644):用量環先轉圈、之後換成結果。
         case usageReadDelayed
         /// Agent 整合沒裝(#828):weather-app 的 Claude Code 整合沒裝,聊天沒有 session,顯示「需要安裝整合」卡片。
         case agentIntegration
+        /// 新裝置核准(#904):有一支新裝置「示範 iPad」在等這台 Demo 主機核准,驗證碼 `DemoDeviceApproval.code`。
+        case deviceApproval
+        /// Codex 標題設定(#1014):主機服務沒宣告這項功能(Agent 設定頁的 Codex 一列只有更新提示)。
+        case codexTitleHostTooOld
+        /// Codex 手機核准與提問(#1048):notes(Codex,`w3:p1`)一開始有一張 Bash 核准卡,答了之後接著一張提問卡;
+        /// 拒絕並附理由時主機回報理由沒送到 Codex。
+        case codexRequests
 
         /// 優先順序(前面的贏);`standard` 不在內。
         public static let priorityOrder: [DemoScenario] = [
-            .tailscaleCheck, .transcriptPending, .largeOutputOnPrompt, .toolBurst, .agentFiles, .sentImages, .antigravity,
+            .tailscaleCheck, .transcriptPending, .largeOutputOnPrompt, .toolBurst, .agentFiles, .sentImages, .antigravity, .longToolOutput,
             .needsYouWithStatusBanner, .needsYouLater, .goesOffline, .usageReadDelayed, .agentIntegration,
+            .deviceApproval, .codexTitleHostTooOld, .codexRequests,
         ]
 
         /// 對應的啟動旗標;`standard` 沒有。
@@ -36,11 +46,15 @@ public struct LaunchConfiguration: Equatable, Sendable {
             case .agentFiles: .demoAgentFiles
             case .sentImages: .demoSentImages
             case .antigravity: .demoAntigravity
+            case .longToolOutput: .demoLongToolOutput
             case .needsYouWithStatusBanner: .demoNeedsYouWithStatusBanner
             case .needsYouLater: .demoNeedsYouLater
             case .goesOffline: .demoGoesOffline
             case .usageReadDelayed: .demoUsageReadDelayed
             case .agentIntegration: .demoAgentIntegration
+            case .deviceApproval: .demoDeviceApproval
+            case .codexTitleHostTooOld: .demoCodexTitleHostTooOld
+            case .codexRequests: .demoCodexRequests
             }
         }
     }
@@ -116,6 +130,8 @@ public struct LaunchConfiguration: Equatable, Sendable {
     public let recordsUITestingCrash: Bool
     /// `-uiTestingPlusOff`:模擬上架版(Purrdr Plus 編譯開關關閉,#676)。與會員情境互不影響;預設(沒帶)是 Debug 的開啟。
     public let disablesPlus: Bool
+    /// `-uiTestingLiveActivityOff`:模擬使用者在 iPhone 設定關掉即時動態(#987);要有 `-uiTesting`。
+    public let disablesLiveActivity: Bool
     /// 登入頁用測試登入(只看原始旗標,不受會員情境優先順序影響)。
     public let usesTestingSignIn: Bool
 
@@ -163,6 +179,7 @@ public struct LaunchConfiguration: Equatable, Sendable {
         pushTestFails = has(.uiTestingPushTestFails)
         recordsUITestingCrash = isUITesting && has(.uiTestingCrashRecord)
         disablesPlus = isUITesting && has(.uiTestingPlusOff)
+        disablesLiveActivity = isUITesting && has(.uiTestingLiveActivityOff)
         usesTestingSignIn = isUITesting
             && (has(.uiTestingNoMember) || has(.uiTestingLinkMerge))
     }

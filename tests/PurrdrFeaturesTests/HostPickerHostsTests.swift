@@ -17,29 +17,21 @@ struct HostPickerHostsTests {
         let store = MemoryHostStore()
         store.hosts = [ssh, https]
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(), hostPicker: pickerStore,
+            store: store, demoChannel: InertHostChannel(), hostPicker: pickerStore,
             hostService: HostServiceConnections().access(tokens: InMemoryDeviceTokenStore(tokens: [https.id: "token-saved"])),
             makeChannel: ChannelFactory().make)
         model.load()
         return model
     }
 
-    @Test("登入 Shell 與檔案只列支援的主機：SSH 主機，不列 HTTPS 主機(Demo 模式外也不列範例主機)")
+    @Test("檔案只列 SSH 主機;登入 Shell 還沒讀到能力的 HTTPS 主機也列(不依賴開過詳細頁)。Demo 模式外不列範例主機")
     func shellToolsListOnlySupportedHosts() {
         let model = Self.model()
 
-        for scope in HostPickerScope.allCases {
-            #expect(model.screens.hostPicker(for: scope).options.map(\.name) == ["Studio"])
-        }
+        #expect(model.screens.hostPicker(for: .files).options.map(\.name) == ["Studio"])
+        #expect(model.screens.hostPicker(for: .loginShell).options.map(\.name).sorted() == ["Box", "Studio"])
     }
 
-    @Test("選取中主機是 HTTPS 主機時，「⋯」仍有登入 Shell 與檔案(挑選鈕能選其他台)")
-    func shellToolsOfferedWhileHTTPSHostSelected() {
-        let model = Self.model()
-        model.select(.host(Self.https.id))
-
-        #expect(model.anyHostSupportsShell)
-    }
 
     @Test("新增聊天列出所有主機(依名稱排序，與主機清單一致;Demo 模式外不列範例主機)")
     func newChatListsEveryHost() {
@@ -53,7 +45,7 @@ struct HostPickerHostsTests {
         let garage = HostConfiguration(name: "Garage", endpoint: SSHEndpoint(host: "garage-mac", username: "ray"))
         let store = MemoryHostStore()
         store.hosts = [Self.ssh, garage]
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
         model.select(.host(Self.ssh.id))
 

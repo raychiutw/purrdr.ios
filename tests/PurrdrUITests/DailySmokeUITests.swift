@@ -184,7 +184,14 @@ final class DailySmokeUITests: XCTestCase {
         step("終端機") {
             app.openConversationTerminal()
             XCTAssertTrue(app.descendants(matching: .any)["terminal.screen"].firstMatch.waitUntilExists(timeout: 10), "沒有打開終端機")
-            back(app)
+            // 互切(#919):終端機頂列的聊天鈕回到該 Agent 的對話,聊天頂列的終端機鈕念「Terminal」。
+            // 標題成為選單後頂列變擠(#920),聊天鈕可能收進「More」溢出選單,所以走 tapToolbarItem。
+            XCTAssertTrue(app.waitForTerminalHeader(containing: "Done", timeout: 10), app.terminalHeader)
+            app.tapToolbarItem("chat.open", overflowLabel: "Chat")
+            XCTAssertTrue(app.conversationBar.waitUntilExists(timeout: 10), "點聊天鈕後沒有回到對話")
+            let toTerminal = app.buttons["terminal.open"].firstMatch
+            XCTAssertTrue(toTerminal.waitUntilExists(timeout: 5), "回到對話後沒有終端機鈕")
+            XCTAssertEqual(toTerminal.label, "Terminal", "終端機鈕的 VoiceOver 標籤")
         }
         step("別的聊天變成需要你:橫幅出現,點了開 notes 的聊天") {
             let open = app.buttons["needsYou.banner.open"]
@@ -221,7 +228,15 @@ final class DailySmokeUITests: XCTestCase {
             // 核准卡在對話列表裡,展開結果後要捲到動作看得到才點。
             let allow = app.element("approval.allowOnce")
             XCTAssertTrue(app.revealInConversation(allow), "捲不到核准卡的「允許一次」")
-            allow.tap()
+            // 輸入列送出的文字當拒絕理由(#976):核准等待中輸入列上方說明,送出後卡片顯示已回答、輸入框清空。
+            XCTAssertTrue(app.element("composer.denyReasonHint").waitUntilExists(timeout: 5), "核准等待中輸入列沒有「當拒絕理由」的說明")
+            XCTAssertTrue(app.element("composer.denyReasonHint.cancel").exists, "說明上沒有改回一般訊息的按鈕")
+            let text = app.element("composer.text")
+            XCTAssertTrue(text.waitUntilExists(timeout: 5), "沒有輸入框")
+            text.tap()
+            text.typeEnglish("use rg instead")
+            app.element("composer.send").tap()
+            XCTAssertTrue(app.element("composer.denyReasonHint").waitUntilGone(timeout: 10), "送出後說明還在")
             let resolution = app.element("approval.resolution")
             XCTAssertTrue(resolution.waitUntilExists(timeout: 10), "沒有顯示已回答")
             XCTAssertEqual(resolution.label, "Answered.", "核准後的說明不對:\(resolution.label)")
@@ -233,7 +248,24 @@ final class DailySmokeUITests: XCTestCase {
     @MainActor
     func testTabsAndSignedOutAccount() {
         // `-uiTestingNoMember`:沒登入,Apple／Google 按鈕直接登入假後台;登入頁查無會員(404 member_not_found),加入頁照舊新建(#453)。
-        let app = XCUIApplication.launchUITesting(flags: [.uiTestingNoMember])
+        let app = XCUIApplication.launchUITesting(flags: [.uiTestingNoMember, .demoDeviceApproval])
+
+        // 新裝置核准(#904):開 app 就有一支新裝置在等。輸入 6 位數:先錯一次(說明不符)、再輸入新裝置畫面上的數字允許。
+        step("新裝置核准:輸入數字、錯一次、允許") {
+            let field = DeviceApprovalUITests.openSheet(app)
+            let allow = app.buttons["deviceApproval.allow"]
+            field.typeText("12345")
+            XCTAssertFalse(allow.isEnabled, "只有 5 位數就能允許")
+            field.typeText("6")
+            XCTAssertTrue(UITestWait.until(timeout: 5) { allow.isEnabled }, "輸入 6 位數後不能允許")
+            allow.tap()
+            XCTAssertTrue(app.descendants(matching: .any)["deviceApproval.notice"].waitUntilExists(timeout: 10), "輸入錯的數字沒有說明")
+            field.tap()
+            field.typeText("482913")
+            XCTAssertTrue(UITestWait.until(timeout: 5) { allow.isEnabled })
+            allow.tap()
+            XCTAssertTrue(app.buttons["deviceApproval.allow"].waitUntilGone(timeout: 10), "允許後畫面沒有收起來")
+        }
 
         step("沒有「⋯」選單,右上依 tab 不同") {
             XCTAssertTrue(app.buttons["toolbar.newChat"].firstMatch.waitUntilExists(timeout: 10), "聊天 tab 沒有新增聊天")
@@ -270,7 +302,9 @@ final class DailySmokeUITests: XCTestCase {
             let used = app.buttons["Used"].firstMatch
             XCTAssertTrue(app.scrollIntoView(used, search: .down) || used.exists, "聊天與輸入沒有用量顯示的「已用」(#389)")
             app.openSettingsTab()
-            XCTAssertTrue(app.buttons["settings.accountCard"].firstMatch.exists, "返回後沒有回到設定根頁")
+            // 根頁往下捲過(上一步把列捲到「結束 Demo」膠囊上方),帳號卡在畫面外時是 lazy,先捲回最上面。
+            let accountCard = app.buttons["settings.accountCard"].firstMatch
+            XCTAssertTrue(app.scrollIntoView(accountCard, search: .up) || accountCard.exists, "返回後沒有回到設定根頁")
         }
         step("新增聊天") {
             app.openNewChat()
@@ -499,6 +533,18 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(codex.waitUntilExists(timeout: 5), "Agent 詳細頁沒有 Codex 開關")
             XCTAssertTrue(codex.waitUntilExistsAndSettled(timeout: 5), "Codex 開關沒有穩定")
             XCTAssertEqual(codex.value as? String, "1", "既有主機升級後應預設開啟目前顯示用量的 Codex")
+            // Codex 標題設定(#1014):開啟前先確認、同意後開啟並提示重開,還原不再問。
+            let titleState = app.element("hostStatus.codexTitle.state")
+            XCTAssertTrue(app.scrollIntoView(titleState, search: .down, limit: 8, timeout: 10), "Codex 詳細頁沒有「Codex 標題設定」(#1014)")
+            app.buttons["hostStatus.codexTitle.turnOn"].tap()
+            let titleConfirm = app.buttons["hostStatus.codexTitle.confirmInstall"].firstMatch
+            XCTAssertTrue(titleConfirm.waitUntilExists(timeout: 10), "開啟 Codex 標題設定前沒有確認")
+            titleConfirm.tap()
+            XCTAssertTrue(app.buttons["hostStatus.codexTitle.restore"].waitUntilExists(timeout: 10), "開啟後沒有還原(#1014)")
+            XCTAssertTrue(app.element("hostStatus.codexTitle.notice").exists, "開啟後沒有提示要重開 Codex")
+            app.buttons["hostStatus.codexTitle.restore"].tap()
+            XCTAssertTrue(app.buttons["hostStatus.codexTitle.turnOn"].waitUntilExists(timeout: 10), "還原後沒有回到可開啟")
+            XCTAssertTrue(app.scrollIntoView(codex, search: .up, limit: 8, timeout: 5), "回不到 Codex 開關")
             // 等開關位置穩定再點,並以 value 確認真的關掉(#716)。
             XCTAssertTrue(codex.setSwitch(to: "0"), "Codex 開關沒有關掉")
             app.goBackOnePage()
@@ -568,6 +614,8 @@ final class DailySmokeUITests: XCTestCase {
                 app.openTab(tab)
                 XCTAssertTrue(app.demoExitCapsule.waitUntilExists(timeout: 10), "\(tab.rawValue) 沒有結束 Demo 的膠囊")
             }
+            // 最後一列要能捲到膠囊上方並點到(#995):Daily 只檢查 #987 撞到的設定 tab(預設字級);四個 tab 在 AX5 由 DemoModeUITests 檢查。
+            app.assertLastRowClearsDemoCapsule(.settings)
             XCTAssertFalse(app.buttons["hosts.demo.remove"].exists, "不該再有「移除範例主機」")
         }
         step("退出先確認,取消不退出;確認後沒有主機,回導覽頁") {

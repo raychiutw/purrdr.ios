@@ -119,6 +119,14 @@ public final class HostEditorModel {
     /// HTTPS 主機要輸入配對碼：新主機，或這支裝置還沒有它的裝置權杖(例如主機同步帶來的)。
     public var needsPairingCode: Bool { connectionMethod?.usesHostService == true && !hasStoredDeviceToken }
 
+    /// 會員有開通中繼模式(#979):才列出「中繼模式」。未登入、未開通都不列。
+    public var relayAvailable = false
+
+    /// 可選的連線方式(依畫面順序)。已存的中繼主機一律列出,不因為會員狀態暫時改變而選不到自己的方式。
+    public var selectableMethods: [HostConfiguration.ConnectionMethod] {
+        RelayModeAvailability.selectableMethods(relayAvailable: relayAvailable || existing?.connectionMethod == .relay)
+    }
+
     /// 目前連線方式要填的欄位;還沒選連線方式時沒有。
     public var connectionFields: [ConnectionField] {
         switch connectionMethod {
@@ -126,6 +134,8 @@ public final class HostEditorModel {
         case .tailscaleSSH?: [.address, .port, .username, .advanced]
         case .openSSH?: [.address, .port, .username, .signIn, .advanced]
         case .https?: [.address, .port, .pairingCode]
+        // 中繼模式沒有位址與 Port:由「啟用中繼模式」的動作設定,不問使用者技術欄位(#979)。
+        case .relay?: []
         }
     }
 
@@ -186,6 +196,9 @@ public final class HostEditorModel {
 
     /// 失敗說明的「詳細資訊」(原始錯誤內容;沒有時 `nil`,#359)。
     public var failureDetails: String? { flow.failureDetails }
+
+    /// 連線失敗的分段診斷(#898);其他失敗沒有。
+    package var failureDiagnosis: ConnectionDiagnosis? { flow.failureDiagnosis }
 
     /// 接上數據用量計量(#353):連線測試與配對的流量記在這台主機底下。
     package func attachTraffic(_ provider: @escaping (UUID) -> TrafficRecording) {
@@ -309,7 +322,7 @@ public final class HostEditorModel {
 
     // MARK: - 狀態
 
-    public var canTest: Bool { draft != nil && phase != .testing && phase != .updating }
+    public var canTest: Bool { draft != nil && phase != .testing && phase != .updating && !phase.isAwaitingApproval }
 
     /// 最近一次測試成功，而且之後沒有改過任何欄位。
     public var canSave: Bool { changesOnlyAppearance || flow.canSave(draft) }
@@ -412,7 +425,7 @@ public final class HostEditorModel {
     /// 公鑰還沒取得時是空的。不需要密碼。
     public var deviceKeySteps: [AddHostGuideInstruction] {
         guard let key = devicePublicKey else { return [] }
-        return [AddHostGuideInstruction(text: String(localized: "On that computer, open Terminal. On Windows, open PowerShell."))]
+        return [AddHostGuideInstruction(text: String(localized: "On that host, open Terminal. On Windows, open PowerShell."))]
             + DeviceKeyOnboarding.commands(for: key, system: nil)
             + [AddHostGuideInstruction(text: String(localized: "Come back here and tap Test Connection."))]
     }

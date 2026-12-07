@@ -37,6 +37,8 @@ struct HostNotificationsSection: View {
     let phase: MemberModel.Phase
     let openAccount: () -> Void
     let pair: (UUID) -> Void
+    /// 打開「通知帶內容」前的確認(#961)。
+    @State private var confirmingPreview = false
 
     private var needsSignIn: Bool { HostAccountRequirement.needsSignIn(.notifications, phase: phase) }
 
@@ -70,11 +72,12 @@ struct HostNotificationsSection: View {
             Text("Host Notifications")
                 .foregroundStyle(.secondaryText)
         } footer: {
-            Text("Notifications show only the workspace name, never what the agent said. On Windows hosts, notifications may be delayed.")
+            Text("Notifications show only the workspace name unless you turn on message preview. On Windows hosts, notifications may be delayed.")
                 .foregroundStyle(.secondaryText)
         }
         if let push, !needsSignIn, push.support == .supported, push.model.state == .on {
             kindsSection(push)
+            if push.model.supportsPreview { previewSection(push.model) }
             if push.model.canSendTestNotification, push.supportsTestNotification {
                 Section { HostPushTestRow(push: push) }
             }
@@ -159,6 +162,33 @@ struct HostNotificationsSection: View {
 
     // MARK: 種類(勾選列)
 
+    /// 「通知帶內容」(#961):預設關,打開前先確認(內容會經過 Purrdr 後台與 Apple,鎖定畫面可能被旁人看到)。
+    private func previewSection(_ model: PushModel) -> some View {
+        Section {
+            Toggle(isOn: Binding(
+                get: { model.includePreview },
+                set: { isOn in
+                    if isOn { confirmingPreview = true } else { Task { await model.setIncludePreview(false) } }
+                })
+            ) {
+                Text("Show Message Preview")
+            }
+            .disabled(model.isUpdatingPreview)
+            .accessibilityValue(model.includePreview ? Text("Message Preview On") : Text("Message Preview Off"))
+            .accessibilityIdentifier("hosts.notifications.preview")
+        } footer: {
+            Text("Finished and Needs You notifications show the start of the agent’s last reply.")
+                .foregroundStyle(.secondaryText)
+        }
+        .alert("Show Message Preview?", isPresented: $confirmingPreview) {
+            Button("Turn On") { Task { await model.setIncludePreview(true) } }
+                .accessibilityIdentifier("hosts.notifications.preview.confirm")
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Notifications will show the start of the agent’s last reply. It goes through Purrdr and Apple. Other people may see it on your Lock Screen.")
+        }
+    }
+
     private func kindsSection(_ push: HostPush) -> some View {
         Section {
             PushKindToggles(push: push)
@@ -217,6 +247,7 @@ extension HostOverview {
         case .tailscaleSSH: String(localized: "Tailscale SSH")
         case .openSSH: String(localized: "SSH")
         case .https: String(localized: "HTTPS")
+        case .relay: String(localized: "Relay Mode")
         case nil: ""
         }
     }

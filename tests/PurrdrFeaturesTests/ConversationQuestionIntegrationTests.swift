@@ -89,4 +89,29 @@ struct ConversationQuestionIntegrationTests {
         #expect(!integration.canInstall)
         #expect(provider.installed.isEmpty)
     }
+
+    @Test("Codex 的核准或提問卡:不出現整合入口(Codex 的請求走 agent_requests,畫面讀取退路也不需要整合),Claude 照舊")
+    func codexHidesIntegrationOffer() async throws {
+        let (setup, _, _) = try Self.setup(status: [
+            AgentIntegrationEntry(agent: .codex, state: .notInstalled),
+            AgentIntegrationEntry(agent: .claude, state: .notInstalled),
+        ])
+        await ConversationAnswerTests.expectPoll(setup, kind: "codex", screen: "codex-command")
+        await setup.model.poll()
+        await setup.model.prepareQuestionIntegration()
+
+        #expect(setup.model.prompt != nil)
+        #expect(setup.model.integrationOfferStatus == nil)
+        #expect(setup.model.questionIntegrationStatus == nil)
+    }
+
+    @Test("Claude 的核准卡退到終端機:整合入口照舊(對照 Codex 被擋)")
+    func claudeKeepsIntegrationOfferOnApproval() async throws {
+        let (setup, _, _) = try Self.setup(status: [AgentIntegrationEntry(agent: .claude, state: .notInstalled)])
+        await ConversationAnswerTests.expectPoll(setup, screen: "claude-bash")
+        await setup.model.poll()
+        await setup.model.prepareQuestionIntegration()
+
+        #expect(setup.model.integrationOfferStatus == .needsInstall)
+    }
 }

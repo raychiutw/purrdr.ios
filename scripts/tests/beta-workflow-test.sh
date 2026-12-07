@@ -17,6 +17,7 @@ expect_ok "目前的 beta workflow 通過" check "$wf"
 
 mutate() { name="$1"; script="$2"; sed "$script" "$wf" > "$work/m.yml"; expect_fail "mutation:$name" check "$work/m.yml"; }
 mutate "拿掉 beta 建置設定" 's/app-environment\.sh beta-settings/app-environment.sh Release/'
+mutate "stage 網址不是來自 Actions 變數" 's/vars\.PURRDR_STAGE_BACKEND_URL/vars.OTHER/'
 mutate "沒把 beta 設定帶進 xcodebuild" 's/"\${beta_settings\[@\]}"/PURRDR_X=1/'
 mutate "改成不在 master 觸發" 's/branches: \[master\]/branches: [develop]/'
 mutate "加回版號變動才上傳的 paths 篩選" 's/^    branches: \[master\]/    branches: [master]\

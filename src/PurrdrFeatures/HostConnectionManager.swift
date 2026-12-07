@@ -12,6 +12,7 @@ final class HostConnectionManager {
     let https: HTTPSHostAdapter
     let demo: DemoHostAdapter
     private let demoChannel: any HostChannel
+    private let environment: HostAdapterEnvironment
     private let agentList: MergedAgentListModel
     private let pushService: PushService?
     private let diagnostics: DiagnosticLog
@@ -25,6 +26,7 @@ final class HostConnectionManager {
         demoConsent: any HostWriteConsentStore = InMemoryHostWriteConsentStore(), agentList: MergedAgentListModel,
         pushService: PushService?, diagnostics: DiagnosticLog, demoHostService: (any HostServiceTransport)? = nil
     ) {
+        self.environment = environment
         ssh = SSHHostAdapter(environment: environment)
         https = HTTPSHostAdapter(environment: environment)
         demo = DemoHostAdapter(channel: demoChannel, files: demoFiles, consent: demoConsent, hostServiceTransport: demoHostService)
@@ -37,7 +39,8 @@ final class HostConnectionManager {
     /// 連線方式 → adapter:全 app 唯一依連線方式分派的地方。
     func adapter(for configuration: HostConfiguration) -> any HostAdapter {
         switch configuration.connection {
-        case .https: https
+        // 中繼模式也是經主機服務協定(`HTTPSHostConnection`),只有傳輸不同(#979)。
+        case .https, .relay: https
         case .tailscaleSSH, .openSSH: ssh
         }
     }

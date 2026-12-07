@@ -39,6 +39,9 @@ public protocol PushPairingStore: AnyObject {
     /// 這組配對要收的推播種類;沒記過(舊版 app 開的)是 `nil`。
     func kinds(forKeyHash keyHash: String) -> Set<PushKind>?
     func setKinds(_ kinds: Set<PushKind>?, forKeyHash keyHash: String)
+    /// 這組配對有沒有開「通知帶內容」(#961);沒記過是關(預設)。後台為準,啟動與進通知畫面時以後台的值寫回。
+    func includePreview(forKeyHash keyHash: String) -> Bool
+    func setIncludePreview(_ includePreview: Bool, forKeyHash keyHash: String)
     /// 清除某個會員的分區(登出、刪除會員或換會員時,#405)。
     func removePartition(of memberID: String)
     /// 清除所有會員的分區(登入已失效或冷啟動時沒有會員)。
@@ -57,6 +60,13 @@ extension PushPairingStore {
     public func keyHash(forHost host: String) -> String? { pairings[host] }
 }
 
+extension Set {
+    /// 依 `isMember` 加入或移除(兩個配對存放處共用)。
+    mutating func set(_ element: Element, isMember: Bool) {
+        if isMember { insert(element) } else { remove(element) }
+    }
+}
+
 /// 只在記憶體的紀錄(測試、UI 測試)。依會員分區(#405):沒有會員時讀到空的、寫入不留下。
 @MainActor
 public final class InMemoryPushPairingStore: PushPairingStore {
@@ -64,6 +74,7 @@ public final class InMemoryPushPairingStore: PushPairingStore {
         var pairings: [String: String] = [:]
         var registeredTokens: [String: String] = [:]
         var kinds: [String: Set<PushKind>] = [:]
+        var previews: Set<String> = []
     }
 
     private let partition: MemberPartition
@@ -88,6 +99,7 @@ public final class InMemoryPushPairingStore: PushPairingStore {
             if keyHash == nil, let old = records.pairings[host] {
                 records.registeredTokens[old] = nil
                 records.kinds[old] = nil
+                records.previews.remove(old)
             }
             records.pairings[host] = keyHash
         }
@@ -104,6 +116,15 @@ public final class InMemoryPushPairingStore: PushPairingStore {
 
     public func setKinds(_ kinds: Set<PushKind>?, forKeyHash keyHash: String) {
         update { $0.kinds[keyHash] = kinds }
+    }
+
+    public func includePreview(forKeyHash keyHash: String) -> Bool {
+        partition.memberID.flatMap { partitions[$0] }?.previews.contains(keyHash) ?? false
+    }
+
+    public func setIncludePreview(_ includePreview: Bool, forKeyHash keyHash: String) {
+        update { $0.previews.set(keyHash, isMember: includePreview) }
+        onPairingsChanged?()
     }
 
     public func removePartition(of memberID: String) {
@@ -134,6 +155,9 @@ public final class UserDefaultsPushPairingStore: PushPairingStore {
     static let pairingsKey = "push.pairings"
     static let registeredTokensKey = "push.registeredTokens"
     static let kindsKey = "push.kinds"
+    static let previewsKey = "push.includePreview"
+    /// 依會員分區存放的所有 key(清除、搬移分區時逐一處理)。
+    static let allKeys = [pairingsKey, registeredTokensKey, kindsKey, previewsKey]
 
     public init(defaults: UserDefaults = .standard, partition: MemberPartition) {
         self.defaults = defaults
@@ -159,6 +183,7 @@ public final class UserDefaultsPushPairingStore: PushPairingStore {
         if keyHash == nil, let old = pairings[host] {
             setRegisteredToken(nil, forKeyHash: old)
             setKinds(nil, forKeyHash: old)
+            setIncludePreview(false, forKeyHash: old)
         }
         pairings[host] = keyHash
         write(pairings, Self.pairingsKey)
@@ -187,8 +212,20 @@ public final class UserDefaultsPushPairingStore: PushPairingStore {
         write(stored, Self.kindsKey)
     }
 
+    /// 存成「開著的配對雜湊」陣列。
+    public func includePreview(forKeyHash keyHash: String) -> Bool {
+        read(Self.previewsKey, as: [String].self)?.contains(keyHash) ?? false
+    }
+
+    public func setIncludePreview(_ includePreview: Bool, forKeyHash keyHash: String) {
+        var stored = Set(read(Self.previewsKey, as: [String].self) ?? [])
+        stored.set(keyHash, isMember: includePreview)
+        write(stored.sorted(), Self.previewsKey)
+        onPairingsChanged?()
+    }
+
     public func removePartition(of memberID: String) {
-        for base in [Self.pairingsKey, Self.registeredTokensKey, Self.kindsKey] {
+        for base in Self.allKeys {
             defaults.removeObject(forKey: "\(base).\(memberID)")
         }
         onPairingsChanged?()
@@ -196,7 +233,7 @@ public final class UserDefaultsPushPairingStore: PushPairingStore {
 
     public func removeAllPartitions() {
         for key in defaults.dictionaryRepresentation().keys {
-            for base in [Self.pairingsKey, Self.registeredTokensKey, Self.kindsKey] where key.hasPrefix("\(base).") {
+            for base in Self.allKeys where key.hasPrefix("\(base).") {
                 defaults.removeObject(forKey: key)
             }
         }
@@ -205,7 +242,7 @@ public final class UserDefaultsPushPairingStore: PushPairingStore {
 
     public func movePartition(from oldID: String, to newID: String) {
         guard oldID != newID else { return }
-        for base in [Self.pairingsKey, Self.registeredTokensKey, Self.kindsKey] {
+        for base in Self.allKeys {
             defaults.set(defaults.object(forKey: "\(base).\(oldID)"), forKey: "\(base).\(newID)")
             defaults.removeObject(forKey: "\(base).\(oldID)")
         }
@@ -631,7 +668,9 @@ private struct DeviceBoundPushPluginInstaller: PushPluginInstalling {
     func status() async throws -> PushPluginStatus { try await resolved().status() }
     func install(_ pairing: PushPairingFile) async throws { try await resolved().install(pairing) }
     func remove() async throws { try await resolved().remove() }
-    func updateMuted(_ muted: Set<String>) async throws { try await resolved().updateMuted(muted) }
+    func updateMuted(_ muted: Set<String>, includePreview: Bool?) async throws {
+        try await resolved().updateMuted(muted, includePreview: includePreview)
+    }
     func updatePluginIfNeeded() async throws -> Bool { try await resolved().updatePluginIfNeeded() }
 }
 
@@ -679,6 +718,8 @@ public final class PushModel {
         case mutedSyncFailed(DisplayedError)
         /// 通知開著，但要收的種類沒改成(維持原本的);附原因。
         case kindsUpdateFailed(DisplayedError)
+        /// 「通知帶內容」沒改成;附原因。
+        case previewUpdateFailed(DisplayedError)
         case failed(DisplayedError)
     }
 
@@ -692,6 +733,12 @@ public final class PushModel {
     public private(set) var kinds: Set<PushKind> = PushModel.fallbackDefaultKinds
     /// 正在向後台改種類。
     public private(set) var isUpdatingKinds = false
+    /// 「通知帶內容」(#961):通知會顯示 Agent 最後一則回覆的開頭。預設關;開著時才有意義(通知開著)。
+    public private(set) var includePreview = false
+    /// 主機服務認得「通知帶內容」(上次查狀態的結果);舊版主機服務是 `false`,畫面不顯示開關。
+    public private(set) var supportsPreview = false
+    /// 正在改「通知帶內容」。
+    public private(set) var isUpdatingPreview = false
 
     /// 內建備援的預設種類(後台清單讀不到時,新開啟的主機收這些)。
     public static let fallbackDefaultKinds: Set<PushKind> = [.blocked, .done]
@@ -721,6 +768,7 @@ public final class PushModel {
         if let hostID, let store = service?.store, let keyHash = store.keyHash(forHost: hostID) {
             state = .on
             kinds = store.kinds(forKeyHash: keyHash) ?? Self.legacyKinds
+            includePreview = store.includePreview(forKeyHash: keyHash)
         }
         service?.track(self)
     }
@@ -738,16 +786,19 @@ public final class PushModel {
         if let keyHash = store.keyHash(forHost: hostID) {
             state = .on
             kinds = store.kinds(forKeyHash: keyHash) ?? Self.legacyKinds
+            includePreview = store.includePreview(forKeyHash: keyHash)
         } else {
             state = .off
             kinds = Self.fallbackDefaultKinds
+            includePreview = false
         }
     }
 
     /// 讀到後台的配對後:開著的主機以本機紀錄(已被後台的值取代)為準更新種類。
     package func reloadKinds() {
-        guard state == .on, let hostID, let store = service?.store, let keyHash = store.keyHash(forHost: hostID),
-              let stored = store.kinds(forKeyHash: keyHash) else { return }
+        guard state == .on, let hostID, let store = service?.store, let keyHash = store.keyHash(forHost: hostID) else { return }
+        if !isUpdatingPreview { includePreview = store.includePreview(forKeyHash: keyHash) }
+        guard let stored = store.kinds(forKeyHash: keyHash) else { return }
         kinds = stored
     }
 
@@ -872,6 +923,11 @@ public final class PushModel {
         let device: PushDeviceIdentity
         do { device = try service.device() } catch { return stop(Self.deviceIDUnavailable(error)) }
         state = .turningOn
+        // 重裝或換 app 後主機上還留著舊配對、本機沒有紀錄:先撤銷後台的舊雜湊,新密鑰註冊後後台才不會有孤兒(#955)。
+        // 查不到狀態或主機不回報雜湊就照舊,不擋開啟。
+        if let stale = (try? await installer.status())?.keyHash, stale != service.store.keyHash(forHost: hostID) {
+            await service.revoke(keyHash: stale)
+        }
         let key = PushPairingKey.generate()
         let tokenHex = PushService.hex(deviceToken)
         let defaultKinds = service.settings.defaultKinds(for: kindContext)
@@ -961,7 +1017,48 @@ public final class PushModel {
         }
         service.store.setKeyHash(nil, forHost: hostID)
         kinds = Self.fallbackDefaultKinds
+        includePreview = false
         state = .off
+    }
+
+    /// 使用者改「通知帶內容」(#961):兩處都要寫——後台的配對旗標(決定通知用預覽當內文)與主機的配對檔(決定主機送不送預覽)。
+    /// 打開時先寫後台、再寫主機(主機不送,後台旗標開著也沒有內容經過);主機失敗就把後台還原。
+    /// 關閉時先寫主機(立刻不再送內容)、再寫後台。失敗維持原狀並說明。
+    public func setIncludePreview(_ isOn: Bool) async {
+        guard state == .on, supportsPreview, !isUpdatingPreview, isOn != includePreview, let service, let installer, let hostID,
+              let keyHash = service.store.keyHash(forHost: hostID) else { return }
+        isUpdatingPreview = true
+        defer { isUpdatingPreview = false }
+        if case .previewUpdateFailed = problem { problem = nil }
+        let muted = muted()
+        do {
+            if isOn {
+                try await service.session.updatePushPairing(keyHash: keyHash, includePreview: true)
+                do {
+                    try await installer.updateMuted(muted, includePreview: true)
+                } catch {
+                    _ = try? await service.session.updatePushPairing(keyHash: keyHash, includePreview: false)
+                    throw error
+                }
+            } else {
+                try await installer.updateMuted(muted, includePreview: false)
+                try await service.session.updatePushPairing(keyHash: keyHash, includePreview: false)
+            }
+            service.store.setIncludePreview(isOn, forKeyHash: keyHash)
+            includePreview = isOn
+        } catch BackendError.signedOut {
+            problem = .needsSignIn
+        } catch PushPluginError.notPaired {
+            // 主機上已沒有這支裝置的配對(被手動移除):與改靜音時相同,回到關閉並撤銷後台配對。
+            service.store.setKeyHash(nil, forHost: hostID)
+            includePreview = false
+            state = .off
+            problem = nil
+            Task { await service.revoke(keyHash: keyHash) }
+        } catch {
+            problem = .previewUpdateFailed(DisplayedError(
+                String(localized: "Couldn’t change whether notifications show a preview: \(error.localizedDescription)"), error: error))
+        }
     }
 
     /// 查這台主機的推播狀態(另有幾支裝置開著)。查不到就維持上次的結果，不顯示錯誤。
@@ -985,6 +1082,7 @@ public final class PushModel {
     }
 
     private func record(_ status: PushPluginStatus) {
+        supportsPreview = status.supportsPreview
         otherDevices = status.otherPairedDevices
         pluginAlreadyInstalled = status.pluginInstalled
     }
@@ -1099,8 +1197,10 @@ extension PushService: PushSettingsBacking {
         guard let device = try? device(),
               let records = try? await session.pushPairings(deviceID: device.id) else { return }
         noteBackendPairings(records)
-        for record in records where !record.kinds.isEmpty && store.host(forKeyHash: record.keyHash) != nil {
-            store.setKinds(record.kinds, forKeyHash: record.keyHash)
+        for record in records where store.host(forKeyHash: record.keyHash) != nil {
+            // 「通知帶內容」以後台為準(重裝、別處改過);沒給種類的配對不覆蓋本機的種類。
+            store.setIncludePreview(record.includePreview, forKeyHash: record.keyHash)
+            if !record.kinds.isEmpty { store.setKinds(record.kinds, forKeyHash: record.keyHash) }
         }
         kindsChanged()
     }
@@ -1121,6 +1221,8 @@ public struct PushRoute: Equatable, Sendable {
     /// 主機離線／已恢復(#707,只有 HTTPS 主機):開那台主機的主機頁。
     public static let hostOfflineEvent = "host_offline"
     public static let hostRecoveredEvent = "host_recovered"
+    /// 新裝置待核准(#1016,purrdr.host#205):開那台主機的核准畫面。
+    public static let deviceApprovalEvent = "device_approval"
     /// 主機服務通知(#293)的 `event` 都以此開頭(如 `host_service_updated`):開那台主機的編輯頁。
     public static let hostServiceEventPrefix = "host_service"
     /// `usage_alert` 的根層 `agent`(herdr 的名稱或後台的 Claude／Codex)。

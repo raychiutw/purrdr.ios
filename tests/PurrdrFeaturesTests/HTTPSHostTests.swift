@@ -20,8 +20,11 @@ final class FakeHostServiceHTTP: HostServiceHTTPSending, @unchecked Sendable {
 
     var requests: [Request] { lock.withLock { recorded } }
 
+    func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse { throw HostServiceError.unexpectedResponse }
+
     func post(_ url: URL, bearerToken: String?, body: Data?) async throws -> HostServiceHTTPResponse {
-        let fields = body.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: String] }
+        // 本文有布林欄位(`device_approval`,#904):只留字串欄位給既有的斷言。
+        let fields = body.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?.compactMapValues { $0 as? String }
         lock.withLock { recorded.append(Request(url: url, bearerToken: bearerToken, body: fields)) }
         if url.path() == "/v1/revoke" { return HostServiceHTTPResponse(status: 204, body: Data()) }
         switch fields?["pairing_code"] {
@@ -180,7 +183,7 @@ struct HTTPSHostEditorTests {
 
     @Test("QR code 的配對連結帶入 HTTPS、位址與配對碼")
     func importsPairingLink() throws {
-        let model = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
+        let model = HostsModel(store: MemoryHostStore(), demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         let url = try #require(URL(string: "purrdr://pair?address=https%3A%2F%2Fstudio.tail1234.ts.net&code=K7QM-2XPA"))
 
         let editor = try model.screens.makeImportEditor(url)
@@ -193,7 +196,7 @@ struct HTTPSHostEditorTests {
 
     @Test("主機分享連結匯入 HTTPS 主機：帶入名稱與位址，要輸入這支裝置的配對碼才能測試")
     func importsHTTPSShareLink() throws {
-        let model = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
+        let model = HostsModel(store: MemoryHostStore(), demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         let link = HostShareLink.url(for: HostConfiguration(name: "Studio", hostService: Self.address))
 
         let editor = try model.screens.makeImportEditor(link)
@@ -321,7 +324,7 @@ struct HTTPSHostsModelTests {
         connections.connections = [await HostServiceConnections.healthy()]
         let channels = ChannelFactory()
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(),
+            store: store, demoChannel: InertHostChannel(),
             hostService: connections.access(tokens: InMemoryDeviceTokenStore(tokens: [host.id: "token-saved"])),
             makeChannel: channels.make)
 
@@ -343,7 +346,7 @@ struct HTTPSHostsModelTests {
         let store = MemoryHostStore()
         store.hosts = [unpaired, paired, ssh]
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(),
+            store: store, demoChannel: InertHostChannel(),
             hostService: HostServiceConnections().access(tokens: InMemoryDeviceTokenStore(tokens: [paired.id: "token-saved"])),
             makeChannel: ChannelFactory().make)
 
@@ -360,7 +363,7 @@ struct HTTPSHostsModelTests {
         let store = MemoryHostStore()
         store.hosts = [unpaired, ssh]
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(),
+            store: store, demoChannel: InertHostChannel(),
             hostService: HostServiceConnections().access(tokens: InMemoryDeviceTokenStore()),
             makeChannel: ChannelFactory().make)
 
@@ -375,7 +378,7 @@ struct HTTPSHostsModelTests {
         let store = MemoryHostStore()
         store.hosts = [unpaired]
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(),
+            store: store, demoChannel: InertHostChannel(),
             hostService: HostServiceConnections().access(tokens: InMemoryDeviceTokenStore()),
             makeChannel: ChannelFactory().make)
 
@@ -394,7 +397,7 @@ struct HTTPSHostsModelTests {
         // 第一條給列表上那台主機的連線，第二條給編輯器的連線測試。
         connections.connections = [await HostServiceConnections.healthy(), await HostServiceConnections.healthy()]
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(), hostService: connections.access(tokens: tokens), makeChannel: ChannelFactory().make)
+            store: store, demoChannel: InertHostChannel(), hostService: connections.access(tokens: tokens), makeChannel: ChannelFactory().make)
         model.load()
         #expect(model.rows.first?.needsPairing == true)
 
@@ -413,7 +416,7 @@ struct HTTPSHostsModelTests {
         let store = MemoryHostStore()
         store.hosts = [host]
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(),
+            store: store, demoChannel: InertHostChannel(),
             hostService: HostServiceConnections().access(tokens: InMemoryDeviceTokenStore(tokens: [host.id: "purrdr-device-token-secret"])),
             makeChannel: ChannelFactory().make)
         model.load()
@@ -438,7 +441,7 @@ struct HTTPSHostsModelTests {
         let tokens = InMemoryDeviceTokenStore(tokens: [host.id: "token-saved"])
         let http = FakeHostServiceHTTP()
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(), hostService: HostServiceConnections().access(tokens: tokens, http: http),
+            store: store, demoChannel: InertHostChannel(), hostService: HostServiceConnections().access(tokens: tokens, http: http),
             makeChannel: ChannelFactory().make)
         model.load()
 

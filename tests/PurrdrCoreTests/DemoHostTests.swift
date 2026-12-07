@@ -49,7 +49,7 @@ struct DemoHostTests {
 
         #expect(try await iterator.next() == .subscriptionStarted)
         let next = Task { try await iterator.next() }
-        try await Task.sleep(for: .milliseconds(50))
+        await Task.yield()
         // 串流沒有結束：取消前拿不到下一項。
         next.cancel()
         #expect(try await next.value == nil)
@@ -78,7 +78,7 @@ struct DemoHostTests {
     func pendingTranscriptScenarioNeverAnswers() async throws {
         let demo = DemoConversationReader(host: DemoHost(scenario: .transcriptPending))
         let locating = Task { try await demo.locate(sessionID: "d3m0d3m0-0000-4000-8000-000000000001", cwd: "/Users/demo/ledger") }
-        try await Task.sleep(for: .milliseconds(50))
+        await Task.yield()
         locating.cancel()
 
         await #expect(throws: (any Error).self) { _ = try await locating.value }
@@ -496,7 +496,6 @@ struct DemoHostTailscaleCheckTests {
 
         await HerdrClient(connection: connection).allowTailscaleCheckRetry()
         let retried = Task { _ = try await HerdrClient(connection: connection).snapshot() }
-        try await Task.sleep(for: .milliseconds(500))
         try await eventually { prompts.prompts.compactMap { $0 }.count == 2 }
         await prompts.prompts.compactMap { $0 }.last?.cancel()
         await #expect(throws: SSHConnectionError.tailscaleCheckCancelled) { try await retried.value }
@@ -581,5 +580,24 @@ final class HeldSleeper: Sendable {
                 continuation.resume()
             }
         }
+    }
+
+    @Test("已送出圖片情境:使用者 prompt 是主機配對後的真實形狀(`[Image #N]` 文字、每張一個 `[Image: source: …]`、最後圖片計數),路徑由來源註記取得(#1077)")
+    func sentImagesPromptHasHostPairedShape() throws {
+        let first = try #require(DemoTranscripts.sentImages.messages.first)
+        let texts: [String] = first.parts.compactMap { part in
+            if case .text(let value) = part { return value }
+            return nil
+        }
+        let paths = [DemoHostFileFetcher.sentImagePath, DemoHostFileFetcher.clearedImagePath, DemoHostFileFetcher.secondSentImagePath]
+        #expect(texts.first == "Compare these exports.\n\n[Image #1] [Image #2] [Image #3]")
+        #expect(Array(texts.dropFirst()) == paths.map { "[Image: source: \($0)]" })
+        #expect(first.parts.last == .images(3))
+        #expect(!texts.contains { $0.hasPrefix("/") }, "文字裡不該留原始路徑行")
+        let items = Conversation.items(from: [first])
+        guard case .user(let bubble)? = items.first else { Issue.record("沒有使用者泡泡"); return }
+        #expect(bubble.text == "Compare these exports.")
+        #expect(bubble.imageCount == 3)
+        #expect(bubble.imagePaths == paths)
     }
 }

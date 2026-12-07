@@ -14,7 +14,22 @@ public final class MemberModel {
         case signedIn(Member)
     }
 
-    public private(set) var phase: Phase = .unknown
+    public private(set) var phase: Phase = .unknown {
+        didSet { if phase == .signedOut { relayWasTurnedOff = false } }
+    }
+
+    /// 「中繼模式」連線方式要不要出現(#979):登入且營運者已開通。未登入、未開通、還沒確認都看不到。
+    public var relayModeAvailable: Bool {
+        if relayWasTurnedOff { return false }
+        if case .signedIn(let member) = phase { return RelayModeAvailability.isAvailable(for: member) }
+        return false
+    }
+
+    /// 後台說這位會員已不再開通中繼模式(領憑證回 `relay_not_enabled`,#980):選項隱藏,直到登出再登入。
+    public private(set) var relayWasTurnedOff = false
+
+    /// 領中繼憑證時被後台告知沒開通:隱藏中繼模式選項(畫面另以連線失敗說明「已不再開通」)。
+    public func reportRelayNotEnabled() { relayWasTurnedOff = true }
     /// 正在跟 Apple／Google／後台溝通;畫面據此停用按鈕、顯示進度。
     public private(set) var isWorking = false
     /// 已登入、但這一刻連不上 Purrdr 後台(#406):帳號頁顯示「暫時連不上,你仍是登入狀態」。連得上就消失。
@@ -67,6 +82,8 @@ public final class MemberModel {
 
     /// 登入中的裝置(#409):帳號頁列出並撤銷其他裝置。
     public let signInDevices: SignInDevicesModel
+    /// 中繼模式的今日用量(#981):帳號頁在會員已開通時顯示。
+    public let relayUsage: RelayUsageModel
 
     /// - Parameter confirmOwner: 撤銷其他裝置、新增與移除登入方式、合併等會改動帳號的操作前,要求裝置擁有者驗證;`nil` 時不驗證(只有測試)。
     /// - Parameter ownerVerificationAvailable: 這支裝置能不能驗證本人(有沒有設定密碼);`nil` 視為可以。
@@ -82,6 +99,7 @@ public final class MemberModel {
         self.localState = localState
         self.confirmOwner = confirmOwner
         signInDevices = SignInDevicesModel(session: session, confirmOwner: confirmOwner)
+        relayUsage = RelayUsageModel(session: session)
     }
 
     /// 啟動時讀取登入狀態;沒有登入過時不連後台。

@@ -1,5 +1,6 @@
 import Foundation
 import PurrdrCore
+import PurrdrTestSupport
 import PurrdrFeatures
 import Testing
 import Vision

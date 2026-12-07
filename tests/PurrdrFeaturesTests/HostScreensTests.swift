@@ -16,11 +16,11 @@ struct HostScreensTests {
 
     static func model() -> HostsModel { CurrentHostTests.model() }
 
-    @Test("登入 Shell 的主機挑選:只列支援的主機,HTTPS 主機不在內")
-    func loginShellPickerExcludesHTTPS() {
+    @Test("登入 Shell 的主機挑選:能力還沒讀到的 HTTPS 主機也列(不依賴開過詳細頁);確認沒有才不列(見 HostOverviewTests)")
+    func loginShellPickerListsUnknownHTTPS() {
         let options = Self.model().screens.hostPicker(for: .loginShell).options.map(\.id)
         #expect(options.contains(.host(Self.ssh.id)))
-        #expect(!options.contains(.host(Self.https.id)))
+        #expect(options.contains(.host(Self.https.id)))
     }
 
     @Test("新增聊天的主機挑選:所有已存主機都列(Demo 模式外不列範例主機);指定的主機優先,沒有就用選取中主機")

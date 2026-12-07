@@ -78,6 +78,7 @@ enum UITestingEnvironment {
             // 關掉動畫,XCTest 每次互動前等動畫結束的 1 秒左右就不用等(#374);要驗動畫本身的測試帶 `-uiTestingAnimations`。
             disablesAnimations: configuration.disablesAnimations,
             memberSession: memberSession(configuration.member),
+            relayNotEnabled: RelayNotEnabledReporter(),
             partition: partition,
             // 轉移訂閱、撤銷其他裝置前確認是本人(#409);替身一律通過。
             deviceOwner: UITestingDeviceOwnerAuthenticator(),
@@ -93,7 +94,7 @@ enum UITestingEnvironment {
             seedTraffic: seedTraffic,
             // 只在記憶體計數、不叫出系統的評分對話框(會擋住後面的操作)。
             liveActivity: LaunchEnvironment.LiveActivityParts(
-                controller: NoLiveActivityController(), snapshot: InMemoryLiveActivitySnapshot(), widgets: NoWidgetReloader()),
+                controller: NoLiveActivityController(areActivitiesEnabled: !configuration.disablesLiveActivity), snapshot: InMemoryLiveActivitySnapshot(), widgets: NoWidgetReloader()),
             reviewPrompt: ReviewPrompt(store: InMemoryReviewPromptStore(), appVersion: version) {},
             // 送出可撤回(#300):預設關閉(其他測試送出不等倒數);`-uiTestingUndoSend` 開 10 秒倒數。
             undoSendSeconds: undoSendSeconds,

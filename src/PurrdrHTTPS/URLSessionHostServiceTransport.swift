@@ -28,9 +28,17 @@ public struct URLSessionHostServiceTransport: WebSocketConnecting, HostServiceHT
         return URLSessionWebSocket(task: task, hostName: url.host())
     }
 
+    public func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse {
+        try await send(method: "GET", url, bearerToken: bearerToken, body: nil)
+    }
+
     public func post(_ url: URL, bearerToken: String?, body: Data?) async throws -> HostServiceHTTPResponse {
+        try await send(method: "POST", url, bearerToken: bearerToken, body: body)
+    }
+
+    private func send(method: String, _ url: URL, bearerToken: String?, body: Data?) async throws -> HostServiceHTTPResponse {
         var request = URLRequest(url: url, timeoutInterval: timeout)
-        request.httpMethod = "POST"
+        request.httpMethod = method
         if let bearerToken { request.setValue("Bearer \(bearerToken)", forHTTPHeaderField: "Authorization") }
         if let body {
             request.httpBody = body
@@ -73,8 +81,9 @@ public struct URLSessionHostServiceTransport: WebSocketConnecting, HostServiceHT
 }
 
 /// 拒絕所有重新導向(#574):請求帶著 Bearer 權杖，跟隨導向會把權杖送到別的主機。拒絕時呼叫端拿到 3xx 回應本身。
-private final class RedirectRefusingDelegate: NSObject, URLSessionTaskDelegate, Sendable {
-    func urlSession(
+/// 中繼的 WebSocket(`URLSessionRelayWire`)也用它(#1068)。
+package final class RedirectRefusingDelegate: NSObject, URLSessionTaskDelegate, Sendable {
+    package func urlSession(
         _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
         newRequest request: URLRequest, completionHandler: @escaping @Sendable (URLRequest?) -> Void
     ) {

@@ -13,17 +13,14 @@ struct LoginShellModelTests {
 
     /// 等非同步工作把狀態推到位(上限 `asyncWaitLimit`,條件一成立就返回)。逾時就讓後面的 `#expect` 失敗。
     static func eventually(_ condition: () async -> Bool) async {
-        let deadline = ContinuousClock.now + asyncWaitLimit
-        while await !condition(), ContinuousClock.now < deadline {
-            try? await Task.sleep(for: .milliseconds(5))
-        }
+        await pollWhile { !(await condition()) }
     }
 
     /// 等假主機上的 PTY 紀錄符合條件。
     static func eventually(_ host: FakeHost, _ condition: ([FakeHost.PTYOpening]) -> Bool) async {
-        let deadline = ContinuousClock.now + asyncWaitLimit
-        while await !condition(host.ptys), ContinuousClock.now < deadline {
-            try? await Task.sleep(for: .milliseconds(5))
+        await pollWhile {
+            let opened = await host.ptys
+            return !condition(opened)
         }
     }
 
@@ -200,21 +197,23 @@ struct LoginShellModelTests {
 
     // MARK: - 字級
 
-    @Test("沒有偏好時字級等於 callout 點數，夾在 8–28pt")
-    func fontSizeFollowsCalloutWithoutPreference() {
-        let model = LoginShellModel(channel: FakeHost(), title: "Studio Mac", calloutFontSize: { 17 })
-        let tooLarge = LoginShellModel(channel: FakeHost(), title: "Studio Mac", calloutFontSize: { 40 })
-        #expect(model.fontSize == 17)
-        #expect(tooLarge.fontSize == 28)
+    @Test("沒有偏好時字級取 footnote 點數，以 13pt 為上限，夾在 8–28pt(#998)")
+    func fontSizeFollowsFootnoteWithoutPreference() {
+        let model = LoginShellModel(channel: FakeHost(), title: "Studio Mac", systemFontSize: { 13 })
+        let xxxl = LoginShellModel(channel: FakeHost(), title: "Studio Mac", systemFontSize: { 19 })
+        let fallback = LoginShellModel(channel: FakeHost(), title: "Studio Mac")
+        #expect(model.fontSize == 13)
+        #expect(xxxl.fontSize == 13)
+        #expect(fallback.fontSize == 13)
     }
 
-    @Test("有偏好時字級等於偏好值，不受 callout 變動影響；超出範圍的偏好夾回")
+    @Test("有偏好時字級等於偏好值，不受系統文字大小變動影響；超出範圍的偏好夾回")
     func storedPreferenceWinsOverCallout() {
-        var callout = 16.0
+        var system = 15.0
         let model = LoginShellModel(
             channel: FakeHost(), title: "Studio Mac", fontSizeStore: InMemoryTerminalFontSizeStore(20),
-            calloutFontSize: { callout })
-        callout = 24
+            systemFontSize: { system })
+        system = 12
         let outOfRange = LoginShellModel(
             channel: FakeHost(), title: "Studio Mac", fontSizeStore: InMemoryTerminalFontSizeStore(2))
         #expect(model.fontSize == 20)
@@ -225,13 +224,13 @@ struct LoginShellModelTests {
     func adjustingWritesAndResetClearsPreference() {
         let store = InMemoryTerminalFontSizeStore()
         let model = LoginShellModel(
-            channel: FakeHost(), title: "Studio Mac", fontSizeStore: store, calloutFontSize: { 16 })
+            channel: FakeHost(), title: "Studio Mac", fontSizeStore: store, systemFontSize: { 12 })
 
         model.adjustFontSize(by: -2)
-        #expect(model.fontSize == 14)
-        #expect(store.load() == 14)
+        #expect(model.fontSize == 10)
+        #expect(store.load() == 10)
         model.resetFontSize()
-        #expect(model.fontSize == 16)
+        #expect(model.fontSize == 12)
         #expect(store.load() == nil)
     }
 }

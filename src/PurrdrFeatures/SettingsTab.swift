@@ -241,7 +241,7 @@ struct SettingsTab: View {
                 if let model = statusCache.agentSettings(for: selection, hosts: hosts) {
                     HostAgentDetailPage(
                         agent: agent, model: model, integration: hosts.member(for: selection).agentIntegrationModel(),
-                        claudeHooks: route.hostID.flatMap { statusCache.models(for: $0, hosts: hosts)?.claudeHooks },
+                        statusModels: route.hostID.flatMap { statusCache.models(for: $0, hosts: hosts) },
                         isReadOnly: hosts.overview(for: selection)?.status == .readOnly)
                         .navigationTitle(Text(verbatim: model.row(for: agent)?.name ?? agent.canonicalName))
                         .hidesCollapsedTitle()
@@ -286,6 +286,10 @@ struct SettingsTab: View {
                 }
             case .generalNotifications:
                 GeneralNotificationsPage(hosts: hosts, member: member, flow: flow)
+            case .liveActivity:
+                if let model = settings.liveActivity {
+                    LiveActivitySettingsPage(model: model, settings: settings.model)
+                }
             case .generalAppearance:
                 AppearanceSettingsPage(model: settings.model)
             case .chatAndInput:
@@ -388,7 +392,8 @@ private struct SettingsRootView: View {
     @Environment(\.usageSections) private var usage
 
     private var generalCategories: [GeneralSettingsCategory] {
-        GeneralSettingsCategory.categories(hasAppLock: settings.appLock != nil, hasDemo: settings.demo != nil)
+        GeneralSettingsCategory.categories(
+            hasLiveActivity: settings.liveActivity != nil, hasAppLock: settings.appLock != nil, hasDemo: settings.demo != nil)
     }
 
     var body: some View {
@@ -484,6 +489,7 @@ private struct GeneralCategoryLabel: View {
     var body: some View {
         switch category {
         case .notifications: Label("Notifications", systemImage: category.systemImage)
+        case .liveActivity: Label("Live Activity", systemImage: category.systemImage)
         case .appearance: Label("Appearance", systemImage: category.systemImage)
         case .chatAndInput: Label("Chat and Input", systemImage: category.systemImage)
         case .appLock: Label("App Lock", systemImage: category.systemImage)

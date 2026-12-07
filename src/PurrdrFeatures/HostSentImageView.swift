@@ -4,7 +4,8 @@ import SwiftUI
 
 /// 使用者送出、手機上沒有副本的圖片(#428):經主機取檔從上傳資料夾讀回縮圖。規則與快取同 Agent 圖片卡片
 /// (自動載入 8 MiB、版本沒變只查狀態);超過上限顯示大小等點擊,被主機清掉顯示「主機上已找不到」,
-/// 主機服務太舊(0.13.0 之前，`HostServiceFeature.userUploadFetch`)或讀不到時退回「Image」字樣、不顯示錯誤說明。縮圖點開是共用的圖片檢視器。
+/// 主機服務太舊(0.13.0 之前，`HostServiceFeature.userUploadFetch`)顯示「更新主機服務」說明,讀取失敗顯示說明加「Try Again」(`SentImageDisplay`)。
+/// 沒有本機副本也沒有主機路徑的圖片是 `UnavailableImageView`(#1066)。縮圖點開是共用的圖片檢視器。
 struct HostSentImageView: View {
     let path: String
     /// 這是同一則訊息的第幾張(VoiceOver 念「Image N」)。
@@ -19,20 +20,13 @@ struct HostSentImageView: View {
     @State private var decodeFailed = false
 
     private var state: AgentFileLoads.State? { context.loads?.states[path] }
-    private var display: AgentImageCardDisplay { AgentImageCardDisplay(state: state) }
+    private var display: SentImageDisplay { SentImageDisplay(state: state, decodeFailed: decodeFailed) }
     private var loadedVersion: HostFileVersion? { if case .loaded(_, let version) = state { version } else { nil } }
     private var thumbnail: AgentImageDecoder.Decoded? {
         _ = decodeRevision
         return AgentImageDecoder.cachedThumbnail(path: path, state: state, maxPixels: AgentImageDecoder.thumbnailPixels, in: context.loads)
     }
-    /// 還在載入或等解碼(被淘汰後重新解碼)時用佔位,不退回一行字。
-    private var isLoading: Bool {
-        switch state {
-        case nil, .loading: true
-        case .loaded: !decodeFailed
-        default: false
-        }
-    }
+    private var isLoading: Bool { display.isLoading }
     /// 佔位的大小:尺寸已知(解碼過或對話紀錄帶的)就用最終高度,否則固定比例。
     private var placeholderSize: CGSize {
         if layout.isGrid { return CGSize(width: BubbleImageLayout.tile, height: BubbleImageLayout.tile) }
@@ -60,10 +54,10 @@ struct HostSentImageView: View {
                     .clipShape(RoundedRectangle(cornerRadius: BubbleImageLayout.cornerRadius))
             }
             .buttonStyle(.pressableThumbnail(cornerRadius: BubbleImageLayout.cornerRadius))
-            .accessibilityLabel(Text("Image \(index + 1)"))
-            .accessibilityHint(Text("Opens the image full screen."))
+            .accessibilityLabel(Text("Sent image \(index + 1)"))
+            .accessibilityHint(Text("Opens the sent image full screen."))
             .accessibilityIdentifier("conversation.sentImage.thumbnail")
-        } else if let note = display.note, state != .unsupported {
+        } else if let note = display.note {
             VStack(alignment: .trailing, spacing: 4) {
                 Label("Image", systemImage: "photo")
                     .font(.caption)
@@ -77,6 +71,10 @@ struct HostSentImageView: View {
                     Button { Task { await load(userRequested: true) } } label: { HitTarget("Load Image") }
                         .accessibilityIdentifier("conversation.sentImage.load")
                 }
+                if display.offersRetry {
+                    Button { Task { await retry() } } label: { HitTarget("Try Again") }
+                        .accessibilityIdentifier("conversation.sentImage.retry")
+                }
             }
             .accessibilityElement(children: .contain)
         } else if isLoading {
@@ -86,16 +84,19 @@ struct HostSentImageView: View {
                 .accessibilityLabel(Text("Loading image"))
                 .accessibilityIdentifier("conversation.sentImage.loading")
         } else {
-            Label("Image", systemImage: "photo")
-                .font(.caption)
-                .foregroundStyle(.secondaryText)
-                .accessibilityLabel(Text("Image on the host"))
+            UnavailableImageView()
         }
     }
 
     private func load(userRequested: Bool) async {
         guard let loads = context.loads else { return }
         await loads.load(path, scope: context.scope(), userRequested: userRequested)
+    }
+
+    private func retry() async {
+        decodeFailed = false
+        await load(userRequested: true)
+        await decodeThumbnail()
     }
 
     private func decodeThumbnail() async {
@@ -105,5 +106,22 @@ struct HostSentImageView: View {
         guard !Task.isCancelled else { return }
         decodeFailed = !isDecoded
         decodeRevision += 1
+    }
+}
+
+/// 沒有本機副本、也沒有主機路徑(或載入狀態用盡)的圖片(#1066):白話說明,不只留「Image」字樣。沒有路徑就沒有東西可重試,所以沒有按鈕。
+struct UnavailableImageView: View {
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 4) {
+            Label("Image", systemImage: "photo")
+                .font(.caption)
+                .foregroundStyle(.secondaryText)
+            Text(UnavailableImageNote.text)
+                .font(.caption2)
+                .foregroundStyle(.secondaryText)
+                .multilineTextAlignment(.trailing)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("conversation.image.unavailable")
     }
 }

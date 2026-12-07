@@ -15,12 +15,18 @@ actor HostServiceSession {
     private var pending: [String: CheckedContinuation<HostServiceProtocol.ServerMessage, any Error>] = [:]
     /// 等待回應的開串流請求被放棄時要送的關閉訊息(請求識別碼 → 訊息):請求可能已到主機、主機已開了串流。
     private var closingOnAbandon: [String: String] = [:]
+    /// 等待回應中、帶送出識別碼的請求收到 `request.accepted`(主機已收下,#892)時要通知誰(請求識別碼 → 通知)。
+    private var acceptanceObservers: [String: @Sendable () -> Void] = [:]
     private var closeWaiters: [UUID: CheckedContinuation<any Error, Never>] = [:]
     /// 開著的串流(串流識別碼 → 收訊息的方式)。
     private var streams: [String: OpenStream] = [:]
     private var ending: (any Error)?
     /// 收 `queue.changed` 推送的觀察者(Send When Done,#305);推送不屬於任何串流，每個觀察者都收到。
     private var queueObservers: [UUID: AsyncThrowingStream<HostServiceProtocol.QueueChanged, any Error>.Continuation] = [:]
+    /// 回應是一串訊息的請求(Pane 終端機重播的分塊與結束標記,#902):請求識別碼 → 依序收訊息的方式。
+    private var replies: [String: Messages.Continuation] = [:]
+    /// 登入 Shell 的推送(`shell.output` 等,以 `shell_id` 識別、不屬於任何串流):每個觀察者都收到,自己依 `shell_id` 篩(purrdr.host#208)。
+    private var shellObservers: [UUID: Messages.Continuation] = [:]
     private var nextRequestNumber = 0
     private var nextStreamNumber = 0
     private var reader: Task<Void, Never>?
@@ -106,8 +112,11 @@ actor HostServiceSession {
     }
 
     /// 送出一個請求(`make` 拿到請求識別碼),等同一個識別碼的回應。外層取消時丟 `CancellationError`。
-    func request(_ make: @Sendable (String) -> HostServiceProtocol.ClientMessage) async throws -> HostServiceProtocol.ServerMessage {
-        try await request(make, stream: nil, closing: nil).reply
+    /// 帶送出識別碼的請求(`agent.prompt`、`agent.start`,#892)主機先回 `request.accepted`:那不是結果,只通知 `onAccepted`,繼續等結果。
+    func request(
+        _ make: @Sendable (String) -> HostServiceProtocol.ClientMessage, onAccepted: (@Sendable () -> Void)? = nil
+    ) async throws -> HostServiceProtocol.ServerMessage {
+        try await request(make, stream: nil, closing: nil, onAccepted: onAccepted).reply
     }
 
     /// 送出開啟串流的請求，串流識別碼是這個請求識別碼(Pane 終端機)。回應之後帶這個串流識別碼的訊息依序交給
@@ -134,6 +143,41 @@ actor HostServiceSession {
     struct StreamReply {
         var reply: HostServiceProtocol.ServerMessage
         var messages: Messages
+    }
+
+    /// 送出回應是一串訊息的請求(`pane.terminal.replay`):同一個請求識別碼的訊息依序交給 `messages`,
+    /// 結束標記(`isFinalReply`)或錯誤訊息之後結束;連線結束時以結束原因失敗。呼叫端不再讀就不再收。
+    func requestReplies(_ make: @Sendable (String) -> HostServiceProtocol.ClientMessage) throws -> Messages {
+        if let ending { throw ending }
+        nextRequestNumber += 1
+        let requestID = "r\(nextRequestNumber)"
+        let text = try Self.encode(make(requestID))
+        let (messages, continuation) = Messages.makeStream()
+        replies[requestID] = continuation
+        continuation.onTermination = { _ in Task { await self.stopReplies(requestID) } }
+        outgoingQueue.yield(text)
+        return messages
+    }
+
+    private func stopReplies(_ requestID: String) {
+        replies[requestID] = nil
+    }
+
+    /// 開始收登入 Shell 的推送(在送出 `shell.open`／`shell.attach` 之前呼叫,才不會漏掉緊接著到的輸出);連線結束時以結束原因失敗。
+    func observeShells() -> (id: UUID, messages: Messages) {
+        let (messages, continuation) = Messages.makeStream()
+        let id = UUID()
+        if let ending {
+            continuation.finish(throwing: ending)
+        } else {
+            shellObservers[id] = continuation
+        }
+        continuation.onTermination = { _ in Task { await self.stopObservingShells(id) } }
+        return (id, messages)
+    }
+
+    func stopObservingShells(_ id: UUID) {
+        shellObservers.removeValue(forKey: id)?.finish()
     }
 
     /// 開始收 `queue.changed` 推送;連線結束時以結束原因結束。呼叫端先開再讀佇列，才不會漏掉中間的變動。
@@ -163,7 +207,8 @@ actor HostServiceSession {
     private func request(
         _ make: @Sendable (String) -> HostServiceProtocol.ClientMessage,
         stream: Messages.Continuation?,
-        closing close: (@Sendable (String) -> HostServiceProtocol.ClientMessage)?
+        closing close: (@Sendable (String) -> HostServiceProtocol.ClientMessage)?,
+        onAccepted: (@Sendable () -> Void)? = nil
     ) async throws -> (requestID: String, reply: HostServiceProtocol.ServerMessage) {
         if let ending {
             stream?.finish(throwing: ending)
@@ -179,6 +224,7 @@ actor HostServiceSession {
                 guard !Task.isCancelled else { return continuation.resume(throwing: CancellationError()) }
                 pending[requestID] = continuation
                 closingOnAbandon[requestID] = closing
+                acceptanceObservers[requestID] = onAccepted
                 outgoingQueue.yield(text)
             }
         } onCancel: {
@@ -315,6 +361,7 @@ actor HostServiceSession {
     /// 請求被取消：還沒有回應時，開串流的請求另送關閉訊息。
     private func abandon(_ requestID: String) {
         let closing = closingOnAbandon.removeValue(forKey: requestID)
+        acceptanceObservers[requestID] = nil
         closeStream(requestID)
         guard let continuation = pending.removeValue(forKey: requestID) else { return }
         continuation.resume(throwing: CancellationError())
@@ -373,15 +420,29 @@ actor HostServiceSession {
             return
         }
         if let streamID = message.streamID { return push(message, to: streamID) }
+        if let requestID = message.requestID, let continuation = replies[requestID] {
+            continuation.yield(message)
+            if message.isFinalReply {
+                replies[requestID] = nil
+                continuation.finish()
+            }
+            return
+        }
         switch message {
         case .queueChanged(let change):
             for continuation in queueObservers.values { continuation.yield(change) }
+        case .shellOutput, .shellDetached, .shellClosed, .shellInputModes:
+            for continuation in shellObservers.values { continuation.yield(message) }
+        case .requestAccepted(let accepted):
+            // 主機已收下(#892):結果之後以同一個請求識別碼另外回,請求繼續等。
+            if pending[accepted.requestId] != nil { acceptanceObservers[accepted.requestId]?() }
         case .errorMessage(let error) where error.requestId == nil:
             // 權杖無效或已撤銷：主機服務接著會以 4401 關閉。
             if let rejection = HostServiceError(tokenRejection: error.code) { end(with: rejection, reason: .tokenRejected) }
         default:
             if let requestID = message.requestID {
                 closingOnAbandon[requestID] = nil
+                acceptanceObservers[requestID] = nil
                 pending.removeValue(forKey: requestID)?.resume(returning: message)
             }
         }
@@ -414,10 +475,17 @@ actor HostServiceSession {
         let requests = pending
         pending = [:]
         closingOnAbandon = [:]
+        acceptanceObservers = [:]
         for continuation in requests.values { continuation.resume(throwing: error) }
         let openStreams = streams
         streams = [:]
         for case .delivering(let continuation) in openStreams.values { continuation.finish(throwing: error) }
+        let repliers = replies
+        replies = [:]
+        for continuation in repliers.values { continuation.finish(throwing: error) }
+        let shells = shellObservers
+        shellObservers = [:]
+        for continuation in shells.values { continuation.finish(throwing: error) }
         let observers = queueObservers
         queueObservers = [:]
         for continuation in observers.values { continuation.finish(throwing: error) }
@@ -458,7 +526,15 @@ extension HostServiceProtocol.ServerMessage {
         case .paneTerminalClosed(let message): message.streamId
         case .agentRequestOpened(let message): message.streamId
         case .agentRequestClosed(let message): message.streamId
-        case .welcome, .agentsListResult, .paneSendKeysResult, .transcriptLocateResult, .transcriptWindowResult, .transcriptFollowResult,
+        // 裝置核准的推送屬於 `device_approvals.subscribe` 的串流(0.58.0 協定;app 還沒訂閱,沒有對應串流就略過)。
+        case .deviceApprovalOpened(let message): message.streamId
+        case .deviceApprovalClosed(let message): message.streamId
+        // 0.58.0 協定的 Codex 即時推送(`conversation.open` 帶 `live` 才會有;app 還沒要求,沒有對應串流就略過)。
+        case .conversationLive(let message): message.streamId
+        // relay 尚未啟用,#979 之後才用:同步 purrdr.host fefbe959 連帶進來的 relay.* 型別,這裡只維持 switch 完整(回應、沒有串流),不開啟任何行為。
+        case .relayStatusResult, .relayInstallResult, .relayRemoveResult,
+            .antigravityHooksStatusResult, .antigravityHooksInstallResult, .antigravityHooksRemoveResult,
+            .welcome, .agentsListResult, .paneSendKeysResult, .transcriptLocateResult, .transcriptWindowResult, .transcriptFollowResult,
             .transcriptWorkflowRunResult,
             .conversationOpenResult, .conversationOlderResult, .conversationCloseResult, .conversationPreviewsResult, .conversationSubagentResult, .conversationAwayResult,
              .transcriptUnfollowResult, .paneSendTextResult, .agentPromptResult, .eventsSubscribeResult, .eventsUnsubscribeResult,
@@ -499,6 +575,7 @@ extension HostServiceProtocol.ServerMessage {
              .queueReorderResult,
              .usageAntigravityResult, .antigravityUsageStatusResult, .antigravityUsageInstallResult, .antigravityUsageRemoveResult,
              .claudeHooksStatusResult, .claudeHooksInstallResult, .claudeHooksRemoveResult,
+             .codexPaneTitleStatusResult, .codexPaneTitleInstallResult, .codexPaneTitleRestoreResult,
              .agentRequestsSubscribeResult, .agentRequestsUnsubscribeResult, .permissionAnswerResult,
              .questionAnswerResult, .herdrThemeReadResult,
              .youShouldKnowReadResult, .youShouldKnowAddKnownResult, .youShouldKnowRemoveKnownResult, .youShouldKnowKnewItResult,
@@ -507,8 +584,22 @@ extension HostServiceProtocol.ServerMessage {
              .themeReferenceStatusResult, .themeReferenceInstallResult, .themeReferenceRemoveResult,
              .codexLauncherStatusResult, .codexLauncherInstallResult, .codexLauncherRemoveResult, .authorizedKeyRestoreResult,
              .requestAccepted,
+             // 0.58.0 協定新增、app 還沒送出對應請求的回應(各自的票再接上)。
+             .conversationToolOutputResult, .paneTerminalReplayChunk, .paneTerminalReplayEnd,
+             .shellOpenResult, .shellAttachResult, .shellCloseResult, .shellListResult,
+             .deviceApprovalsSubscribeResult, .deviceApprovalAnswerResult,
+             // 登入 Shell 的推送以 `shell_id` 識別,不是串流:app 還沒開 shell,略過。
+             .shellOutput, .shellDetached, .shellClosed, .shellInputModes,
              // 不屬於任何串流的推送：`deliver` 交給 `queue.changed` 的觀察者(Send When Done,#305)。
              .queueChanged: nil
+        }
+    }
+
+    /// 一串回應(`requestReplies`)的最後一則:結束標記,或這個請求的錯誤。
+    var isFinalReply: Bool {
+        switch self {
+        case .paneTerminalReplayEnd, .errorMessage: true
+        default: false
         }
     }
 
@@ -598,6 +689,9 @@ extension HostServiceProtocol.ServerMessage {
         case .claudeHooksStatusResult(let message): message.requestId
         case .claudeHooksInstallResult(let message): message.requestId
         case .claudeHooksRemoveResult(let message): message.requestId
+        case .codexPaneTitleStatusResult(let message): message.requestId
+        case .codexPaneTitleInstallResult(let message): message.requestId
+        case .codexPaneTitleRestoreResult(let message): message.requestId
         case .agentRequestsSubscribeResult(let message): message.requestId
         case .agentRequestsUnsubscribeResult(let message): message.requestId
         case .permissionAnswerResult(let message): message.requestId
@@ -622,9 +716,27 @@ extension HostServiceProtocol.ServerMessage {
         case .codexLauncherInstallResult(let message): message.requestId
         case .codexLauncherRemoveResult(let message): message.requestId
         case .authorizedKeyRestoreResult(let message): message.requestId
+        case .conversationToolOutputResult(let message): message.requestId
+        case .paneTerminalReplayChunk(let message): message.requestId
+        case .paneTerminalReplayEnd(let message): message.requestId
+        case .shellOpenResult(let message): message.requestId
+        case .shellAttachResult(let message): message.requestId
+        case .shellCloseResult(let message): message.requestId
+        case .shellListResult(let message): message.requestId
+        case .deviceApprovalsSubscribeResult(let message): message.requestId
+        case .deviceApprovalAnswerResult(let message): message.requestId
+        // relay 尚未啟用,#979 之後才用(同上,只讓 switch 完整)。
+        case .relayStatusResult(let message): message.requestId
+        case .relayInstallResult(let message): message.requestId
+        case .relayRemoveResult(let message): message.requestId
+        case .antigravityHooksStatusResult(let message): message.requestId
+        case .antigravityHooksInstallResult(let message): message.requestId
+        case .antigravityHooksRemoveResult(let message): message.requestId
+        // 登入 Shell 的推送以 `shell_id` 識別,不對應請求(app 還沒開 shell)。
+        case .shellOutput, .shellDetached, .shellClosed, .shellInputModes: nil
         // `queue.changed` 是這條連線的廣播，不對應請求也不屬於串流;Agent 請求的推送屬於串流、沒有請求。
         case .transcriptUpdate, .conversationUpdate, .subscribedEvent, .eventsEnded, .paneTerminalFrame, .paneTerminalClosed, .queueChanged,
-             .agentRequestOpened, .agentRequestClosed: nil
+             .agentRequestOpened, .agentRequestClosed, .deviceApprovalOpened, .deviceApprovalClosed, .conversationLive: nil
         }
     }
 }

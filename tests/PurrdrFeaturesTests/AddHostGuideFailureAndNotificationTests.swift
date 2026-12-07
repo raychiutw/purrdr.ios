@@ -35,39 +35,34 @@ struct AddHostGuideFailureAndNotificationTests {
         return model
     }
 
-    static func texts(_ model: AddHostGuideModel) -> String { model.failureReminders.joined(separator: "\n") }
-
-    @Test("Tailscale SSH 失敗:提醒兩邊開著 Tailscale、同一個帳號")
-    func tailscaleSSH() async {
+    @Test("連線失敗時帶出分段診斷(#898):斷線算網路那段,原始原因在進階資訊")
+    func failureCarriesDiagnosis() async throws {
         let model = await Self.failingModel(method: .tailscale)
-        guard case .failed = model.phase else { Issue.record("應該失敗:\(model.phase)"); return }
-        #expect(model.failureReminders.count == 1)
-        #expect(Self.texts(model).contains("Tailscale") && Self.texts(model).contains("same account"))
+        let diagnosis = try #require(model.failureDiagnosis)
+        #expect(diagnosis.failedSegment?.kind == .network)
+        #expect(model.failureDetails == diagnosis.rawReason)
+        #expect(diagnosis.rawReason?.isEmpty == false)
     }
 
-    @Test("原生 SSH 只在家裡:提醒同一個 Wi-Fi,並建議在外面用 Tailscale")
-    func nativeHome() async {
-        let model = await Self.failingModel(method: .native, location: .home)
-        #expect(Self.texts(model).contains("same Wi-Fi"))
-        #expect(Self.texts(model).contains("Tailscale"))
+    @Test("主機身分變了不是連線問題:不帶診斷")
+    func hostKeyChangedHasNoDiagnosis() async {
+        let changed = FakeHost()
+        await changed.failConnection(
+            with: SSHConnectionError.hostKeyChanged(presented: AddHostGuideModelTests.fingerprint, pinned: HostEditorModelTests.otherFingerprint))
+        let model = AddHostGuideModel(store: MemoryHostStore(), makeChannel: ChannelFactory(changed).make)
+        model.choose(.macOS)
+        model.choose(.ssh)
+        model.choose(.tailscale)
+        model.advance()
+        model.address = "studio-mac"
+        model.username = "ray"
+        model.advance()
+        await model.testConnection()
+        #expect(model.failureDiagnosis == nil)
     }
 
-    @Test("原生 SSH 透過 Tailscale:提醒 Tailscale 兩邊開著、同帳號,不提路由器與 Wi-Fi")
-    func nativeViaTailscale() async {
-        let model = await Self.failingModel(method: .native, location: .viaTailscale)
-        #expect(Self.texts(model).contains("same account"))
-        #expect(!Self.texts(model).contains("router") && !Self.texts(model).contains("Wi-Fi"))
-    }
-
-    @Test("原生 SSH 對外位址:提醒對外位址與路由器,並建議改用 Tailscale")
-    func nativeOutside() async {
-        let model = await Self.failingModel(method: .native, location: .outside)
-        #expect(Self.texts(model).contains("router"))
-        #expect(Self.texts(model).contains("Tailscale"))
-    }
-
-    @Test("HTTPS 失敗:提醒 Tailscale 兩邊開著同帳號、主機服務有在跑")
-    func https() async throws {
+    @Test("HTTPS 失敗也帶診斷,段落是 HTTPS 的(沒有登入、有 Purrdr 的連結)")
+    func httpsFailureCarriesDiagnosis() async throws {
         let rig = try await AddHostGuideHTTPSTests.rig()
         AddHostGuideHTTPSTests.atInstall(rig.model)
         rig.model.advance()
@@ -76,27 +71,9 @@ struct AddHostGuideFailureAndNotificationTests {
         rig.model.advance()
         await rig.model.testConnection()
         guard case .failed = rig.model.phase else { Issue.record("應該失敗:\(rig.model.phase)"); return }
-        let text = Self.texts(rig.model)
-        #expect(text.contains("same account") && text.contains("host service"))
-    }
-
-    @Test("沒失敗時沒有提醒;主機身分變了不是連線問題,也不提醒")
-    func noReminderWithoutFailure() async {
-        let model = AddHostGuideModel(store: MemoryHostStore(), makeChannel: ChannelFactory().make)
-        #expect(model.failureReminders.isEmpty)
-        let changed = FakeHost()
-        await changed.failConnection(
-            with: SSHConnectionError.hostKeyChanged(presented: AddHostGuideModelTests.fingerprint, pinned: HostEditorModelTests.otherFingerprint))
-        let model2 = AddHostGuideModel(store: MemoryHostStore(), makeChannel: ChannelFactory(changed).make)
-        model2.choose(.macOS)
-        model2.choose(.ssh)
-        model2.choose(.tailscale)
-        model2.advance()
-        model2.address = "studio-mac"
-        model2.username = "ray"
-        model2.advance()
-        await model2.testConnection()
-        #expect(model2.failureReminders.isEmpty)
+        let diagnosis = try #require(rig.model.failureDiagnosis)
+        #expect(diagnosis.segments.map(\.kind).contains(.link))
+        #expect(!diagnosis.segments.map(\.kind).contains(.signIn))
     }
 
     // MARK: - 最後一頁
@@ -153,7 +130,7 @@ struct AddHostGuideFailureAndNotificationTests {
     @Test("HostsModel 建的引導接上推播服務的 Plus 判斷:有 Plus 的會員在最後一頁看得到開關")
     func hostsModelGuideKnowsPlus() async throws {
         let hosts = HostsModel(
-            store: MemoryHostStore(), demoChannel: FakeHost(), push: HostServiceUpdateTests.pushService(),
+            store: MemoryHostStore(), demoChannel: InertHostChannel(), push: HostServiceUpdateTests.pushService(),
             makeChannel: ChannelFactory(await HostEditorModelTests.healthyHost()).make)
         let model = hosts.screens.makeAddHostGuide()
         model.attachHostServiceInstaller { _ in nil }  // 這題只看最後一頁的通知判斷,略過主機服務那一頁(#778)

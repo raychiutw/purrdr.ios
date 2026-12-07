@@ -1,0 +1,11 @@
+⏺ Done. The hourly forecast is cached for ten minutes:
+
+  1. Read the cache before calling the API.
+  2. Write the response with an expiry.
+
+────────────────────────────────────────────────────────────────────────────────
+❯
+────────────────────────────────────────────────────────────────────────────────
+  Opus 4.7 · weather-app · main
+  5h 28% · 7d 12% · ctx 41% · $1.84
+  ⏵⏵ accept edits on (shift+tab to cycle)

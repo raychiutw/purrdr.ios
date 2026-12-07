@@ -196,6 +196,22 @@ struct TranscriptFeedChannelTests {
         setup.feed.stopFollowing()
     }
 
+    @Test("rewind(主機 0.58.0 起也送 reset):往上翻過的舊頁也一起換掉,舊分支一則都不留")
+    func rewindResetDropsScrolledBackOldBranch() async throws {
+        let setup = await Self.setup(openPage: Page(reset: true, messages: [Self.json("old-2")], cursor: "c1", olderCursor: "o1"))
+        await setup.channel.setOlderPages([Page(reset: false, messages: [Self.json("old-1")])])
+        _ = await Self.opened(setup)
+        await setup.feed.loadOlder()
+        #expect(setup.feed.messages.map(\.id) == ["old-1", "old-2"])
+
+        // 使用者在電腦上 rewind 到較早的訊息重來:主機送目前分支的快照(reset)。
+        await setup.channel.push(Page(reset: true, messages: [Self.json("first"), Self.json("new-2")], cursor: "c9"))
+        try await waitUntil { await MainActor.run { setup.feed.messages.map(\.id) == ["first", "new-2"] } }
+        guard case .rebuild? = setup.recorder.deltas.last?.timeline else { Issue.record("rewind 的 reset 要整份換上"); return }
+        #expect(setup.feed.older == .reachedStart)
+        setup.feed.stopFollowing()
+    }
+
     @Test("往上翻:用 older_cursor 往前接,沒有游標就到頂停止")
     func loadOlderUsesOlderCursorUntilTop() async throws {
         let setup = await Self.setup(openPage: Page(reset: true, messages: [Self.json("c")], cursor: "c1", olderCursor: "o1"))

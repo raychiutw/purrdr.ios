@@ -20,11 +20,11 @@ struct DemoModeTests {
     ) -> HostsModel {
         let store = MemoryHostStore()
         store.hosts = saved
-        let companion = DemoCompanionHost(id: companionID, name: "Studio Mac", icon: .macMini, channel: FakeHost())
+        let companion = DemoCompanionHost(id: companionID, name: "Studio Mac", icon: .macMini, channel: InertHostChannel())
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(), demoCompanions: [companion],
+            store: store, demoChannel: InertHostChannel(), demoCompanions: [companion],
             selectionStore: selectionStore ?? InMemoryHostSelectionStore(selection),
-            currentHost: currentHostStore ?? InMemoryCurrentHostStore(currentHost), makeChannel: ChannelFactory(FakeHost()).make)
+            currentHost: currentHostStore ?? InMemoryCurrentHostStore(currentHost), makeChannel: ChannelFactory().make)
         model.load()
         return model
     }
@@ -127,7 +127,7 @@ struct DemoModeTests {
     @Test("Demo 模式中新增自己的主機:結束 Demo 模式,新主機立刻出現並被選取")
     func savingAHostEndsDemoMode() {
         let store = MemoryHostStore()
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(FakeHost()).make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
         model.enterDemoMode()
 
@@ -177,7 +177,7 @@ extension PushHostProfileSyncTests {
         backend.on("PATCH", Self.patchPath, Self.patched)
         let service = service()
         let model = HostsModel(
-            store: MemoryHostStore(), demoChannel: FakeHost(), push: service, makeChannel: ChannelFactory(FakeHost()).make)
+            store: MemoryHostStore(), demoChannel: InertHostChannel(), push: service, makeChannel: ChannelFactory().make)
         model.load()
         service.updateHostProfiles(["studio": Self.studio])
 

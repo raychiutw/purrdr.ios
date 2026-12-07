@@ -61,9 +61,12 @@ struct AgentRequestsModelTests {
             return stream
         }
 
-        func answerPermission(agentRequestID: String, choice: PermissionChoice) async throws {
+        let reasonDelivered = Mutex<Bool?>(nil)
+
+        func answerPermission(agentRequestID: String, choice: PermissionChoice) async throws -> PermissionAnswerReceipt {
             answers.withLock { $0.append((agentRequestID, choice)) }
             if let error = answerError.withLock({ $0 }) { throw error }
+            return PermissionAnswerReceipt(reasonDelivered: reasonDelivered.withLock { $0 })
         }
 
         func answerQuestion(
@@ -605,5 +608,167 @@ struct AgentRequestsModelTests {
         #expect(!withoutModel.supportsQuestions)
         withObserving.cancel()
         withoutObserving.cancel()
+    }
+
+    // MARK: 拒絕並說明(#900)
+
+    private static func answerDeny(_ text: String, features: [String] = ["agent_requests", "deny_reason"], readOnly: Bool = false, delivered: Bool? = nil)
+        async -> (outcome: AgentRequestsModel.AnswerOutcome, sent: [PermissionChoice], supports: Bool, resolution: AgentRequestResolution?)
+    {
+        let host = FakeHost(features: features, readOnly: readOnly)
+        host.reasonDelivered.withLock { $0 = delivered }
+        let model = AgentRequestsModel(host: host)
+        let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
+        let outcome = await model.answer(.denyWithReason(text), forPane: "w1:p6")
+        observing.cancel()
+        return (outcome, host.answers.withLock { $0.map(\.choice) }, model.supportsDenyReason, model.board.cards.first?.resolution)
+    }
+
+    @Test("拒絕並說明:主機宣告 deny_reason,理由(去頭尾空白)原樣送出")
+    func denyWithReasonSendsTrimmedReason() async {
+        let result = await Self.answerDeny("  改用 rg  ")
+        #expect(result.supports)
+        #expect(result.outcome == .sent)
+        #expect(result.sent == [.denyWithReason("改用 rg")])
+    }
+
+    @Test("拒絕並說明:舊主機沒宣告 deny_reason,照舊拒絕、不帶理由")
+    func oldHostFallsBackToPlainDeny() async {
+        let result = await Self.answerDeny("改用 rg", features: ["agent_requests"])
+        #expect(!result.supports)
+        #expect(result.outcome == .sent)
+        #expect(result.sent == [.deny])
+    }
+
+    @Test("拒絕並說明:舊主機只在能答時提示更新主機服務;新主機、唯讀、離線都不提示")
+    func updateHintOnlyForOldHostThatCanAnswer() async {
+        func hint(features: [String], readOnly: Bool = false) async -> Bool {
+            let host = FakeHost(features: features, readOnly: readOnly)
+            let model = AgentRequestsModel(host: host)
+            let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
+            defer { observing.cancel() }
+            return model.showsDenyReasonUpdateHint
+        }
+        #expect(await hint(features: ["agent_requests"]))
+        #expect(await !hint(features: ["agent_requests", "deny_reason"]))
+        #expect(await !hint(features: ["agent_requests"], readOnly: true))
+        // 離線(訂閱中斷):舊主機也不提示。
+        let host = FakeHost(features: ["agent_requests"])
+        let model = AgentRequestsModel(host: host)
+        let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
+        host.end(throwing: HostServiceError.connectionLost)
+        await observing.value
+        #expect(!model.isOnline)
+        #expect(!model.showsDenyReasonUpdateHint)
+    }
+
+    @Test("拒絕並說明:更新提示的連結只在提示出現時才有,沒有主機頁就沒有")
+    func updateLinkFollowsHint() async throws {
+        let url = try #require(URL(string: "purrdr://settings/host/00000000-0000-4000-8000-000000000001"))
+        func link(features: [String], readOnly: Bool = false, url: URL? = url) async -> URL? {
+            let host = FakeHost(features: features, readOnly: readOnly)
+            let model = AgentRequestsModel(host: host, hostSettingsURL: url)
+            let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
+            defer { observing.cancel() }
+            return model.denyReasonUpdateLink
+        }
+        #expect(await link(features: ["agent_requests"]) == url)
+        #expect(await link(features: ["agent_requests", "deny_reason"]) == nil)
+        #expect(await link(features: ["agent_requests"], readOnly: true) == nil)
+        #expect(await link(features: ["agent_requests"], url: nil) == nil)
+    }
+
+    @Test("拒絕並說明:理由只有空白就是一般拒絕")
+    func blankReasonIsPlainDeny() async {
+        let result = await Self.answerDeny("  \n ")
+        #expect(result.sent == [.deny])
+    }
+
+    @Test("拒絕並說明:理由含機密就擋下、什麼都不送")
+    func secretInReasonIsBlocked() async {
+        let result = await Self.answerDeny("用這組 password=hunter2hunter2 登入")
+        guard case .secretDetected(let findings) = result.outcome else {
+            Issue.record("預期 secretDetected,實際 \(result.outcome)")
+            return
+        }
+        #expect(!findings.isEmpty)
+        #expect(result.sent.isEmpty)
+    }
+
+    @Test("拒絕並說明:主機說理由沒送到,結果是已拒絕但理由沒送到")
+    func reasonNotDelivered() async {
+        let result = await Self.answerDeny("改用 rg", delivered: false)
+        #expect(result.outcome == .sentReasonNotDelivered)
+        #expect(result.resolution == .deniedReasonNotDelivered)
+        #expect(result.sent == [.denyWithReason("改用 rg")])
+    }
+
+    @Test("拒絕並說明:唯讀裝置不能答")
+    func readOnlyCannotDenyWithReason() async {
+        let result = await Self.answerDeny("改用 rg", readOnly: true)
+        #expect(result.outcome == .blocked(.readOnly))
+        #expect(result.sent.isEmpty)
+    }
+    // MARK: Codex 核准與提問(#1048)
+
+    @Test("Codex 核准的請求(選項一律空):只有允許一次與拒絕;允許一次送 allow_once,不帶 Claude 選項")
+    func codexPermissionHasNoOptions() async {
+        let host = FakeHost(features: ["agent_requests", "deny_reason", "codex_approval"])
+        let model = AgentRequestsModel(host: host)
+        let codex = HostServiceProtocol.AgentRequest(
+            agentRequestId: "c1", kind: .permission, paneId: "w1:p1", sessionId: "s", openedAt: 1,
+            permission: .init(toolName: "Bash", toolInputJson: #"{"command":"echo hi","cwd":"/tmp"}"#, options: []))
+        let observing = await Self.startObserving(model, host: host, pending: [codex])
+
+        #expect(model.card(forPane: "w1:p1")?.request.permission?.options.isEmpty == true)
+        #expect(await model.answer(.allowOnce, forPane: "w1:p1") == .sent)
+        #expect(host.answers.withLock { $0.map(\.choice) } == [.allowOnce])
+        observing.cancel()
+    }
+
+    @Test("拒絕理由預檢(#1063):超過 2,000 字元不送主機;剛好 2,000 照送;單位是 Unicode 字元、去前後空白後")
+    func reasonLengthIsPrecheckedLocally() async {
+        let host = FakeHost(features: ["agent_requests", "deny_reason"])
+        let model = AgentRequestsModel(host: host)
+        let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
+
+        let tooLong = await model.answer(.denyWithReason(String(repeating: "長", count: 2_001)), forPane: "w1:p6")
+        #expect(tooLong == .reasonTooLong)
+        #expect(host.answers.withLock { $0 }.isEmpty)
+        #expect(model.card(forPane: "w1:p6")?.isAwaiting == true)
+
+        let padded = "  " + String(repeating: "a", count: 2_000) + "\n"
+        #expect(await model.answer(.denyWithReason(padded), forPane: "w1:p6") == .sent)
+        observing.cancel()
+    }
+
+    @Test("拒絕理由過長(主機拒收):結果是 reasonTooLong,卡片仍在等、可改短再送")
+    func overlongReasonKeepsCardOpen() async {
+        let host = FakeHost(features: ["agent_requests", "deny_reason", "codex_approval"], answerError: AgentRequestError.reasonRejected)
+        let model = AgentRequestsModel(host: host)
+        let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
+
+        let first = await model.answer(.denyWithReason(String(repeating: "長", count: 2_001)), forPane: "w1:p6")
+
+        #expect(first == .reasonTooLong)
+        #expect(model.card(forPane: "w1:p6")?.isAwaiting == true)
+        host.answerError.withLock { $0 = nil }
+        #expect(await model.answer(.denyWithReason("改短"), forPane: "w1:p6") == .sent)
+        #expect(AgentRequestsModel.denyReasonCharacterLimit == 2_000)
+        observing.cancel()
+    }
+
+    @Test("Codex 的請求在 daemon 斷線或 Pane 消失時結束(gone):卡片撤下並退回看畫面")
+    func codexRequestGoneFallsBack() async {
+        let host = FakeHost(features: ["agent_requests", "codex_approval"])
+        let model = AgentRequestsModel(host: host)
+        let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
+
+        host.push(.closed(id: "a", outcome: .gone))
+        await Self.waitWhile { model.card(forPane: "w1:p6")?.isAwaiting != false }
+
+        #expect(model.card(forPane: "w1:p6")?.resolution == .gone)
+        #expect(model.card(forPane: "w1:p6")?.resolution?.fallsBackToScreen == true)
+        observing.cancel()
     }
 }

@@ -19,19 +19,21 @@ extension InMemoryHostService {
     /// 每次 `agents.list` 依序(握手回報的 herdr 版本取第一個 snapshot 的版本)回一個 snapshot,用完後一直回最後一個(不會讓請求等不到回應)。
     /// 其他請求交給 `otherwise`(預設不回應)。
     public static func serving(
-        snapshots: [HostSnapshot], readOnly: Bool = false, otherwise: @escaping Handler = { _ in [] }
+        snapshots: [HostSnapshot], readOnly: Bool = false,
+        otherwise: @escaping Handler = { _ in [] }, hostIdentity: (@Sendable (String?) -> HostServiceProtocol.HostIdentity?)? = nil
     ) -> InMemoryHostService {
         let remaining = SnapshotQueue(snapshots)
-        return InMemoryHostService(herdrVersion: snapshots[0].version, readOnly: readOnly) { message in
+        return InMemoryHostService(herdrVersion: snapshots[0].version, readOnly: readOnly, handler: { message in
             guard case .agentsList(let request) = message else { return otherwise(message) }
             let snapshot = remaining.next()
             return [.agentsListResult(.init(requestId: request.requestId, snapshot: snapshot))]
-        }
+        }, hostIdentity: hostIdentity)
     }
 
     /// 錄製的 herdr 回應行(`Fixtures.data(...)`)先由 SSH 解析層判讀成 snapshot,再由記憶體主機以 `agents.list` 回出(錯誤 envelope 不適用,判讀失敗直接中止)。
     public static func serving(
-        recordedSnapshots wires: [Data], readOnly: Bool = false, otherwise: @escaping Handler = { _ in [] }
+        recordedSnapshots wires: [Data], readOnly: Bool = false,
+        otherwise: @escaping Handler = { _ in [] }, hostIdentity: (@Sendable (String?) -> HostServiceProtocol.HostIdentity?)? = nil
     ) async -> InMemoryHostService {
         var snapshots: [HostSnapshot] = []
         for wire in wires {
@@ -41,7 +43,7 @@ extension InMemoryHostService {
                 fatalError("錄製的 snapshot 回應無法判讀:\(error)")
             }
         }
-        return serving(snapshots: snapshots, readOnly: readOnly, otherwise: otherwise)
+        return serving(snapshots: snapshots, readOnly: readOnly, otherwise: otherwise, hostIdentity: hostIdentity)
     }
 }
 
@@ -57,7 +59,8 @@ extension HostServiceProtocol.AgentsListResult {
                 .init(
                     paneId: pane.id, workspaceId: pane.workspaceID, tabId: pane.tabID, focused: false, cwd: pane.cwd, agent: pane.agentKind,
                     agentStatus: agentStatusByPane[pane.id].flatMap { HostServiceProtocol.AgentStatus(rawValue: $0.rawValue) } ?? .unknown,
-                    terminalTitleStripped: pane.terminalTitle)
+                    terminalTitleStripped: pane.terminalTitle,
+                    shellActivity: pane.shellActivity.map { $0 == .working ? HostServiceProtocol.ShellActivity.working : .idle })
             },
             layouts: snapshot.layouts?.map { layout in
                 .init(

@@ -17,9 +17,12 @@ struct LaunchConfigurationLegacyParityTests {
         ("-demoTailscaleCheck", .tailscaleCheck), ("-demoTranscriptPending", .transcriptPending),
         ("-demoLargeOutputOnPrompt", .largeOutputOnPrompt), ("-demoToolBurst", .toolBurst),
         ("-demoAgentFiles", .agentFiles), ("-demoSentImages", .sentImages),
-        ("-demoAntigravity", .antigravity), ("-demoNeedsYouWithStatusBanner", .needsYouWithStatusBanner),
+        ("-demoAntigravity", .antigravity), ("-demoLongToolOutput", .longToolOutput), ("-demoNeedsYouWithStatusBanner", .needsYouWithStatusBanner),
         ("-demoNeedsYouLater", .needsYouLater), ("-demoGoesOffline", .goesOffline), ("-demoUsageReadDelayed", .usageReadDelayed),
         ("-demoAgentIntegration", .agentIntegration),
+        ("-demoDeviceApproval", .deviceApproval),
+        ("-demoCodexTitleHostTooOld", .codexTitleHostTooOld),
+        ("-demoCodexRequests", .codexRequests),
     ]
 
     /// 原 `makeMemberSession`／`uiTestingMemberBackend` 的判斷順序。
@@ -72,6 +75,7 @@ struct LaunchConfigurationLegacyParityTests {
         ("-uiTestingPushTestFails", [], { $0.pushTestFails }),
         ("-uiTestingCrashRecord", ["-uiTesting"], { $0.recordsUITestingCrash }),
         ("-uiTestingPlusOff", ["-uiTesting"], { $0.disablesPlus }),
+        ("-uiTestingLiveActivityOff", ["-uiTesting"], { $0.disablesLiveActivity }),
         ("-uiTestingNoMember", ["-uiTesting"], { $0.usesTestingSignIn }),
         ("-uiTestingLinkMerge", ["-uiTesting"], { $0.usesTestingSignIn }),
     ]

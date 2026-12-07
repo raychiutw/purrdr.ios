@@ -20,6 +20,8 @@ public struct SendPipelineClock: Sendable {
 }
 
 /// 要送給 Agent 的一則訊息(還在本機，經過管線的步驟後才交給主機)。
+///
+/// 相等只比內容與對象,**不比送出識別碼**(#1064):識別碼預設隨機,同內容的兩個值若因它不相等,靠 `==` 的比對或去重會悄悄失效。
 public struct OutgoingPrompt: Sendable, Equatable {
     /// 要送出的文字(已去掉前後空白;圖片路徑在交給主機時才加上)。
     public var text: String
@@ -31,16 +33,24 @@ public struct OutgoingPrompt: Sendable, Equatable {
     public let createdAt: Date
     /// 對象所在的 Workspace(離線佇列重連後比對 pane 沒變,#301);不知道時是 `nil`。
     public let workspaceID: String?
+    /// 送出識別碼(#892):進管線時產生,步驟改內容也不變;排進離線佇列時一起保存,每次重送都帶同一個值。
+    public let idempotencyKey: String
 
     public init(
         text: String, paneID: String, expectedSession: String?, createdAt: Date,
-        workspaceID: String? = nil
+        workspaceID: String? = nil, idempotencyKey: String = PromptSubmission.makeKey()
     ) {
         self.text = text
         self.paneID = paneID
         self.expectedSession = expectedSession
         self.createdAt = createdAt
         self.workspaceID = workspaceID
+        self.idempotencyKey = idempotencyKey
+    }
+
+    public static func == (lhs: OutgoingPrompt, rhs: OutgoingPrompt) -> Bool {
+        lhs.text == rhs.text && lhs.paneID == rhs.paneID && lhs.expectedSession == rhs.expectedSession
+            && lhs.createdAt == rhs.createdAt && lhs.workspaceID == rhs.workspaceID
     }
 }
 

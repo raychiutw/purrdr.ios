@@ -63,6 +63,7 @@ public struct ConversationView: View {
                 show: { viewerItem = $0 }
             ))
             .environment(\.inlineSlashNames, model.inlineSlashNames)
+            .environment(\.quoteReply, QuoteReplySource(quote: { [model] in model.quote($0) }))
             .imageViewer(item: $viewerItem)
             .quickLookPreview($previewFile)
             .sheet(item: $presentedSheet) { $0.content }
@@ -71,10 +72,7 @@ public struct ConversationView: View {
             }
             .environment(\.agentImages, AgentImageContext(
                 loads: model.agentFiles, scope: { [model] in model.fileAccessScope }, isAnchored: { [model] in model.hasFileAccessAnchor }))
-            .environment(\.delegationContext, DelegationContext(
-                workflowModel: { [model] in model.workflowModel(for: $0) },
-                canOpen: { [model] in model.canOpen($0) }
-            ))
+            .conversationCardContexts(model)
             .navigationDestination(for: DelegationRoute.self) { [model] route in
                 DelegationDestination(route: route, conversation: model)
             }
@@ -156,10 +154,7 @@ public struct ConversationView: View {
                 .environment(\.inlineSlashNames, model.inlineSlashNames)
                 .environment(\.agentImages, AgentImageContext(
                     loads: model.agentFiles, scope: { [model] in model.fileAccessScope }, isAnchored: { [model] in model.hasFileAccessAnchor }))
-                .environment(\.delegationContext, DelegationContext(
-                    workflowModel: { [model] in model.workflowModel(for: $0) },
-                    canOpen: { [model] in model.canOpen($0) }
-                ))
+                .conversationCardContexts(model)
                 .environment(\.conversationPresenter, ConversationPresenter(
                     previewFile: { previewFile = $0 },
                     viewImage: { viewerItem = $0 },
@@ -171,6 +166,7 @@ public struct ConversationView: View {
                     setExpanded: { [model] in model.setExpanded($0, rowID: $1, partID: $2) }
                 ))
                 .environment(\.markdownBlocks, MarkdownBlockSource(blocks: { [model] in model.markdownBlocks(for: $0) }))
+                .environment(\.quoteReply, QuoteReplySource(quote: { [model] in model.quote($0) }))
                 .environment(\.hostTheme, hostTheme)
         )
     }
@@ -309,18 +305,7 @@ public struct ConversationView: View {
         }
         .overlay(alignment: .bottom) {
             if jumpToLatestVisible {
-                Button {
-                    listHandle.jumpToLatest()
-                } label: {
-                    Label("Jump to Latest", systemImage: "arrow.down")
-                        .labelStyle(.iconOnly)
-                }
-                // 系統玻璃按鈕(spec #612、#627):「減少透明度」由系統處理,不自加尺寸與玻璃。
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .controlSize(.large)
-                .padding(.bottom, 8)
-                .accessibilityIdentifier("conversation.jumpToLatest")
+                JumpToLatestButton(identifier: "conversation.jumpToLatest") { listHandle.jumpToLatest() }
             }
         }
         #else
@@ -460,7 +445,10 @@ public struct ConversationView: View {
             AgentIntegrationCard(
                 agentName: model.agentName, status: model.integrationStatus ?? .needsInstall,
                 canInstall: model.agentIntegration?.canInstall ?? false,
-                install: { Task { await model.installIntegration() } }
+                install: { Task { await model.installIntegration() } },
+                readFailure: model.integrationReadFailure,
+                retryStatus: { Task { await model.retryIntegrationStatus() } },
+                manualCommand: model.integrationManualCommand
             )
             .padding(.horizontal, 16)
             .agentIntegrationConsent(model.agentIntegration)
@@ -618,6 +606,7 @@ struct AgentMessageView: View {
                 AgentTurnHeaderView(header: turnHeader, date: text.date)
             }
             messageBody(blocks)
+                .environment(\.agentMessageMarkdown, text.markdown)
             if let openedPath {
                 HostPathOpenStatus(path: openedPath, loads: context.loads) {
                     context.loads?.cancelOpen(openedPath)
@@ -962,11 +951,17 @@ struct ToolStepView: View {
                 QuestionResultLinesView(lines: lines)
             } else if let result = call.result, !result.isEmpty {
                 DisclosureGroup(isExpanded: expanded) {
-                    Text(result.split(separator: "\n", omittingEmptySubsequences: false).prefix(12).joined(separator: "\n"))
-                        .font(.purrdr(.identifier))
-                        .foregroundStyle(.secondaryText)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(result.split(separator: "\n", omittingEmptySubsequences: false).prefix(12).joined(separator: "\n"))
+                            .font(.purrdr(.identifier))
+                            .foregroundStyle(.secondaryText)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        // 摘錄被主機截斷時才有(舊主機沒有來源,維持摘錄);展開後才出現,按了才請求全文(#901)。
+                        if let source = call.fullOutputSource {
+                            ToolOutputButton(source: source)
+                        }
+                    }
                 } label: {
                     callLabel(call)
                 }
@@ -1018,5 +1013,19 @@ struct ConversationWorkingRow: View {
 
     var body: some View {
         WorkingIndicatorView(preview: model.livePreview)
+    }
+}
+
+extension View {
+    /// 卡片需要的對話層能力(委派卡、工具輸出全文);對話畫面與列(`UIHostingConfiguration`)都要注入,所以只寫一處。
+    fileprivate func conversationCardContexts(_ model: ConversationModel) -> some View {
+        environment(\.delegationContext, DelegationContext(
+            workflowModel: { [model] in model.workflowModel(for: $0) },
+            canOpen: { [model] in model.canOpen($0) }
+        ))
+        .environment(\.toolOutputContext, ToolOutputContext(
+            canRead: { [model] in model.canReadFullOutput() },
+            model: { [model] in model.toolOutputModel(source: $0) }
+        ))
     }
 }

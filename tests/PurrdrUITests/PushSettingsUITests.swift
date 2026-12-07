@@ -46,6 +46,23 @@ final class PushSettingsUITests: XCTestCase {
         control.tap()
         daily.expectValue("0")
         XCTAssertTrue(app.switches["hosts.push.\(Self.seededHost).kind.blocked"].isEnabled)
+
+        // 通知帶內容(#961):預設關;打開前先確認,取消維持關;確認後開,再關回去。
+        let preview = app.switches["hosts.notifications.preview"]
+        XCTAssertTrue(app.scrollIntoView(preview, search: .down, limit: 10, timeout: 10), "沒有「通知帶內容」開關")
+        preview.expectValue("Message Preview Off")
+        preview.tapSwitchControl()
+        let cancel = app.alerts.buttons["Cancel"].firstMatch
+        XCTAssertTrue(cancel.waitUntilExists(timeout: 10), "打開通知帶內容前沒有確認")
+        cancel.tap()
+        preview.expectValue("Message Preview Off")
+        preview.tapSwitchControl()
+        let confirm = app.alerts.buttons["hosts.notifications.preview.confirm"].firstMatch
+        XCTAssertTrue(confirm.waitUntilExists(timeout: 10), "確認對話框沒有「Turn On」")
+        confirm.tap()
+        preview.expectValue("Message Preview On")
+        preview.tapSwitchControl()
+        preview.expectValue("Message Preview Off")
     }
 
     /// 測試通知失敗時,原因顯示在通知子頁的列上,不彈 alert。

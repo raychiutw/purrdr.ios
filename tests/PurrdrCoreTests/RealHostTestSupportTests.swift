@@ -82,7 +82,7 @@ struct RealHostTestSupportTests {
         let task = Task {
             try await RealHostCleanup.run { cleanup in
                 await cleanup.add { await order.append("cleaned") }
-                try await Task.sleep(for: .seconds(60))
+                try await suspendUntilCancelled()
             }
         }
         await Task.yield()

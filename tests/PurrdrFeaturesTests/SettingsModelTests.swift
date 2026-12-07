@@ -37,6 +37,14 @@ struct SettingsModelTests {
         )
     }
 
+    @Test("打開系統設定:經平台服務開這支 app 的系統設定頁(即時動態被系統關掉時用)")
+    func opensSystemSettingsThroughPlatform() {
+        let platform = RecordingPlatform()
+        Self.model(platform: platform).openSystemSettings()
+        #expect(platform.opened == [SettingsLinks.systemSettings])
+        #expect(SettingsLinks.systemSettings.absoluteString == "app-settings:")
+    }
+
     // MARK: - 捲動卡頓記錄
 
     static func hitchRecorder() -> DiagnosticRecorder {

@@ -124,6 +124,8 @@ struct HostAdapterEnvironment {
     var consent: any HostWriteConsentStore
     /// 新增聊天／續接的步驟與 SSH 關鍵請求的耗時(#635);建立連線時讀。
     var operationTimings: @MainActor () -> OperationTimingSink? = { nil }
+    /// 第一次連上 HTTPS 主機時看到它的身分指紋:存回主機設定(purrdr.ios#903)。
+    var recordHostIdentity: @MainActor (HostKeyFingerprint, UUID) -> Void = { _, _ in }
 }
 
 /// 刪除主機時,adapter 收尾要用的資料(祕密與權杖在刪掉前先讀出來)。
@@ -609,14 +611,25 @@ final class HTTPSHostAdapter: HostAdapter {
     var traits: HostAdapterTraits { .hostService }
 
     func addressDescription(of configuration: HostConfiguration) -> String {
+        // 中繼主機沒有位址可顯示(位址是中繼服務的,不是使用者的主機)。
         configuration.hostService?.description ?? ""
     }
 
-    /// 這台主機重用的連線(版本檢查、主機狀態頁、方案用量與能力組共用同一條);不是 HTTPS 主機時是 `nil`。
+    /// 這台主機重用的連線(版本檢查、主機狀態頁、方案用量與能力組共用同一條);不是 HTTPS 或中繼主機時是 `nil`。
     func connection(for configuration: HostConfiguration) -> (any HostConnection)? {
-        guard case .https(let address) = configuration.connection else { return nil }
         if let connection = connections[configuration.id] { return connection }
-        let connection = environment.hostService.connection(for: configuration, address: address)
+        let connection: any HostConnection
+        switch configuration.connection {
+        case .https(let address): connection = environment.hostService.connection(for: configuration, address: address)
+        case .relay(let relay): connection = environment.hostService.connection(for: configuration, relay: relay)
+        case .tailscaleSSH, .openSSH: return nil
+        }
+        let record = environment.recordHostIdentity
+        let hostID = configuration.id
+        // 已記下的身分每次握手都驗;還沒記下的(舊版存的主機)在第一次看到時記下。
+        (connection as? HTTPSHostConnection)?.identityPinning.configure(
+            pin: configuration.needsReconfirmation ? nil : configuration.hostIdentityPin,
+            onRemember: { fingerprint in Task { @MainActor in record(fingerprint, hostID) } })
         environment.traffic.wire(connection, hostID: configuration.id)
         // 關鍵請求的耗時(#689):出口建立連線時讀,與 SSH 連線相同。
         (connection as? HTTPSHostConnection)?.attachTimings(environment.operationTimings())

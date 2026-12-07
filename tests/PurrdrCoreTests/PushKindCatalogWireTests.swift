@@ -52,6 +52,20 @@ struct PushKindCatalogWireTests {
         #expect(backend.requests.first?.path == "/v1/push-kinds")
     }
 
+    @Test("alwaysOn:帳號層級種類解出 true;沒有欄位視為 false(#1016)")
+    func decodesAlwaysOn() async throws {
+        let json = #"""
+            {"kinds":[
+              {"code":"device_approval","name":{"en":"New device"},"alwaysOn":true,"defaultOn":true,"order":5},
+              {"code":"blocked","name":{"en":"Needs You"},"defaultOn":true,"order":10}
+            ]}
+            """#
+        let backend = Backend(["GET /v1/push-kinds": Self.ok(json)])
+        let catalog = try await makeSession(backend).pushKinds()
+        #expect(try #require(catalog.definition(for: PushKind("device_approval"))).alwaysOn)
+        #expect(try #require(catalog.definition(for: .blocked)).alwaysOn == false)
+    }
+
     @Test("後台多給欄位、讀不懂的項目與沒見過的種類：不讓整份清單壞掉，新種類照樣列出")
     func tolerantOfExtraAndMalformed() async throws {
         let json = #"""

@@ -234,7 +234,7 @@ public final class HostUpdates {
             failures += 1
             needsSnapshot = snapshot == nil
             do {
-                try await backoff(Self.backoff(afterFailures: failures))
+                try await backoff(Self.backoff(afterFailures: failures, error: lastFailure, now: now()))
             } catch {
                 return
             }
@@ -278,10 +278,17 @@ public final class HostUpdates {
     /// 沒有事件訂閱可用時重讀的間隔。
     package static let pollingInterval: Duration = .seconds(30)
 
-    /// 1 秒起倍增、上限 30 秒。
-    package static func backoff(afterFailures failures: Int) -> Duration {
-        .seconds(min(30, 1 << min(failures - 1, 5)))
+    /// 1 秒起倍增、上限 30 秒。中繼模式的限制(額度用完、裝置已滿、沒開通)改等冷卻時間,不持續重撥(#980);
+    /// 使用者按「再試一次」或網路恢復(`retryNow`)會提前結束等待。
+    nonisolated package static func backoff(afterFailures failures: Int, error: (any Error)? = nil, now: Date = Date()) -> Duration {
+        if let relay = error as? RelayConnectionError, relay.isLimit {
+            return .seconds(relay.retryDelay(now: now))
+        }
+        return .seconds(min(30, 1 << min(failures - 1, 5)))
     }
+
+    /// 最近一次讀不到的原因(退避時間依它決定)。
+    @ObservationIgnored private var lastFailure: (any Error)?
 
     private var agentPaneIDs: [String] { snapshot?.agents.map(\.paneID) ?? [] }
 
@@ -291,6 +298,7 @@ public final class HostUpdates {
         let fresh = try await client.snapshot()
         if snapshot != fresh { snapshot = fresh }
         isRestarting = false
+        lastFailure = nil
         if phase != .loaded { phase = .loaded }
         lastLoadedAt = now()
         for id in paneWatchers.keys { paneWatchers[id]?.publish(from: fresh) }
@@ -359,11 +367,12 @@ public final class HostUpdates {
             return
         }
         failureDescriptor = ErrorDescriptor(error)
+        lastFailure = error
         switch error {
         case HerdrError.herdr(_, let message):
             // 未知碼保留 herdr 原文(行為規格 §3.8)。
             phase = .failed(message)
-        case is SSHConnectionError, is HostServiceError:
+        case is SSHConnectionError, is HostServiceError, is RelayConnectionError:
             phase = .failed(HostErrorText.message(for: error))
         default:
             phase = .failed(String(localized: "Couldn’t read this host’s status."))

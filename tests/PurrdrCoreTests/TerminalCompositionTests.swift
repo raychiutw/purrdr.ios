@@ -342,4 +342,91 @@ struct TerminalCompositionTests {
         #expect(composition.handle(.key(.up), modifiers: [], modes: Self.normalScreen) == .send(.key(.up, modifiers: [])))
         #expect(composition.handle(.key(.end), modifiers: [], modes: Self.normalScreen) == .send(.key(.end, modifiers: [])))
     }
+
+    // MARK: 登入 Shell 依主機回報的模式(#907)
+
+    @Test("主機回報 DECCKM 時方向鍵帶 application cursor;切換後跟著變")
+    func hostReportedApplicationCursor() {
+        let composition = TerminalComposition()
+        let on = TerminalProgramModes.hostReported(LoginShellInputModes(applicationCursor: true))
+        let off = TerminalProgramModes.hostReported(LoginShellInputModes(applicationCursor: false))
+
+        #expect(composition.handle(.key(.up), modifiers: [], modes: on) == .send(.key(.up, modifiers: [], applicationCursor: true)))
+        #expect(composition.handle(.key(.up), modifiers: [], modes: off) == .send(.key(.up, modifiers: [], applicationCursor: false)))
+        #expect(on.applicationCursor)
+        #expect(!off.applicationCursor)
+    }
+
+    @Test("主機回報模式時 Page 鍵:一般畫面本機捲一頁,alternate screen 送遠端")
+    func hostReportedPageKeys() {
+        let composition = TerminalComposition()
+
+        #expect(composition.handle(.key(.pageUp), modifiers: [], modes: .hostReported(LoginShellInputModes()))
+            == .scrollPage(.up))
+        #expect(composition.handle(.key(.pageDown), modifiers: [], modes: .hostReported(LoginShellInputModes(altScreen: true)))
+            == .send(.key(.pageDown, modifiers: [], applicationCursor: false)))
+    }
+
+    @Test("Kitty 模式下 Shift+Return、Ctrl+Return 送出按鍵;沒修飾的 Return 交給系統;沒開 Kitty 的 Shift+Return 照舊交給系統")
+    func kittyReturn() {
+        let composition = TerminalComposition()
+        let kitty = TerminalProgramModes.hostReported(LoginShellInputModes(kittyKeyboardFlags: 1))
+        let plain = TerminalProgramModes.hostReported(LoginShellInputModes())
+
+        #expect(composition.handle(.returnKey, modifiers: .shift, modes: kitty) == .send(.key(.enter, modifiers: .shift)))
+        #expect(composition.handle(.returnKey, modifiers: .control, modes: kitty) == .send(.key(.enter, modifiers: .control)))
+        #expect(composition.handle(.returnKey, modifiers: [], modes: kitty) == .system)
+        #expect(composition.handle(.returnKey, modifiers: .shift, modes: plain) == .system)
+        #expect(composition.handle(.returnKey, modifiers: .shift, modes: .hiddenByHerdr) == .system)
+        #expect(composition.handle(.returnKey, modifiers: .alt, modes: plain) == .send(.bytes(Data([0x1B, 0x0D]))))
+    }
+
+    @Test("Kitty 模式下 Backspace 帶修飾送出按鍵,其他維持原樣")
+    func kittyBackspace() {
+        let composition = TerminalComposition()
+        let kitty = TerminalProgramModes.hostReported(LoginShellInputModes(kittyKeyboardFlags: 1))
+
+        #expect(composition.handle(.deleteBackward, modifiers: .control, modes: kitty) == .send(.key(.backspace, modifiers: .control)))
+        #expect(composition.handle(.deleteBackward, modifiers: [], modes: kitty) == .system)
+        #expect(composition.handle(.deleteBackward, modifiers: .alt, modes: Self.normalScreen) == .send(.bytes(Data([0x1B, 0x7F]))))
+    }
+
+    @Test("Kitty 旗標 8(全部按鍵送跳脫碼)下,無修飾的 Return 與 Backspace 也送 CSI u;只有旗標 1 時仍交給系統")
+    func kittyAllKeysPlainReturnAndBackspace() {
+        let composition = TerminalComposition()
+        let allKeys = TerminalProgramModes.hostReported(LoginShellInputModes(kittyKeyboardFlags: 8))
+        let both = TerminalProgramModes.hostReported(LoginShellInputModes(kittyKeyboardFlags: 9))
+        let disambiguate = TerminalProgramModes.hostReported(LoginShellInputModes(kittyKeyboardFlags: 1))
+
+        for modes in [allKeys, both] {
+            #expect(composition.handle(.returnKey, modifiers: [], modes: modes) == .send(.key(.enter, modifiers: [])))
+            #expect(composition.handle(.deleteBackward, modifiers: [], modes: modes) == .send(.key(.backspace, modifiers: [])))
+        }
+        #expect(composition.handle(.returnKey, modifiers: [], modes: disambiguate) == .system)
+        #expect(composition.handle(.deleteBackward, modifiers: [], modes: disambiguate) == .system)
+        // 編碼:旗標 8 下無修飾 Enter 是 CSI 13 u、Backspace 是 CSI 127 u。
+        #expect(TerminalKey.enter.bytes(kittyFlags: 8) == Data("\u{1B}[13u".utf8))
+        #expect(TerminalKey.backspace.bytes(kittyFlags: 8) == Data("\u{1B}[127u".utf8))
+        // 組字中仍交給輸入法。
+        var composing = TerminalComposition()
+        composing.setMarkedText("ㄅ")
+        #expect(composing.handle(.returnKey, modifiers: [], modes: allKeys) == .system)
+    }
+
+    @Test("組字期間 Kitty 的 Shift+Return 也不送,交給輸入法;Pane 終端機(看不到模式)的按鍵行為不變")
+    func composingAndPaneUnchanged() {
+        var composition = TerminalComposition()
+        composition.setMarkedText("ㄋㄧˇ")
+        let kitty = TerminalProgramModes.hostReported(LoginShellInputModes(kittyKeyboardFlags: 1))
+
+        #expect(composition.handle(.returnKey, modifiers: .shift, modes: kitty) == .system)
+        #expect(composition.handle(.deleteBackward, modifiers: .control, modes: kitty) == .system)
+
+        let idle = TerminalComposition()
+        #expect(TerminalProgramModes.hiddenByHerdr.kittyKeyboardFlags == 0)
+        #expect(idle.handle(.returnKey, modifiers: .shift, modes: .hiddenByHerdr) == .system)
+        #expect(idle.handle(.key(.up), modifiers: [], modes: .hiddenByHerdr) == .send(.key(.up, modifiers: [], applicationCursor: false)))
+        #expect(idle.handle(.key(.escape), modifiers: [], modes: .hiddenByHerdr) == .send(.key(.escape, modifiers: [], applicationCursor: false)))
+        #expect(idle.handle(.key(.pageUp), modifiers: [], modes: .hiddenByHerdr) == .sendPageKeyToHerdr(.up))
+    }
 }

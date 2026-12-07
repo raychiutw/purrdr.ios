@@ -19,7 +19,7 @@ struct CurrentHostTests {
         let store = MemoryHostStore()
         store.hosts = [ssh, https]
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(), currentHost: currentHost, planUsageSelection: planUsage,
+            store: store, demoChannel: InertHostChannel(), currentHost: currentHost, planUsageSelection: planUsage,
             hostService: HostServiceConnections().access(tokens: InMemoryDeviceTokenStore(tokens: [https.id: "token-saved"])),
             makeChannel: ChannelFactory().make)
         model.load()

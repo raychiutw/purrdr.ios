@@ -14,11 +14,19 @@ expect_fail() { name="$1"; shift; if "$@" >/dev/null 2>&1; then bad "$name(預�
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 project="src/App/Purrdr.xcodeproj/project.pbxproj"
-stage_url="$(sh scripts/app-environment.sh beta-settings | sed -n 's/.*PURRDR_BACKEND_URL=//p')"
+# stage 網址不放 repo(#958):測試用假值,經環境變數交給腳本。
+stage_url="https://purrdr-backend-stage.example.workers.dev"
+export PURRDR_STAGE_BACKEND_URL="$stage_url"
 
 # 1. 目前的專案:Release 是正式、不是 stage
 expect_ok "目前的 Release 是 production" sh scripts/app-environment.sh check-release
 [ "$(sh scripts/app-environment.sh Release | head -1)" = "PURRDR_APP_ENVIRONMENT=production" ] && pass "Release 環境值" || bad "Release 環境值"
+
+# 1b. 沒設 PURRDR_STAGE_BACKEND_URL 時 beta-settings 失敗;非 https 也失敗
+expect_fail "beta 設定:沒設 stage 網址" env -u PURRDR_STAGE_BACKEND_URL sh scripts/app-environment.sh beta-settings
+expect_fail "beta 設定:stage 網址不是 https" env PURRDR_STAGE_BACKEND_URL=http://x.example sh scripts/app-environment.sh beta-settings
+# repo 內不得出現 stage 完整網址(#958)
+if grep -rnE 'purrdr-backend-stage\.[a-z0-9-]+\.workers\.dev' --exclude-dir=.git --exclude-dir=.build --exclude-dir=.derivedData --exclude=app-environment-test.sh . >/dev/null 2>&1; then bad "repo 內含 stage 完整網址"; else pass "repo 內沒有 stage 完整網址"; fi
 
 # 2. beta 設定連 stage、環境是 beta
 case "$(sh scripts/app-environment.sh beta-settings)" in
@@ -39,6 +47,9 @@ expect_fail "mutation:Release 的環境是 beta" env PURRDR_PROJECT_FILE="$work/
 # 5. mutation:漏設 → 擋(不是剛好一筆就失敗)
 grep -v 'PURRDR_BACKEND_URL' "$project" > "$work/missing.pbxproj"
 expect_fail "mutation:漏設後台網址" env PURRDR_PROJECT_FILE="$work/missing.pbxproj" sh scripts/app-environment.sh check-release
+
+# 3b. mutation:Release 改成 stage 網址,沒設變數時也靠名稱樣式擋
+expect_fail "mutation:Release 是 stage 網址(沒設變數)" env -u PURRDR_STAGE_BACKEND_URL PURRDR_PROJECT_FILE="$work/all-stage.pbxproj" sh scripts/app-environment.sh check-release
 
 # 6. archive 掃描:乾淨的 .app 通過,Info.plist 或執行檔含 stage 網址就擋
 app="$work/Clean.app"
@@ -69,6 +80,12 @@ cp -R "$app" "$dirty"
 sed 's|<string>production</string>|<string>beta</string>|' "$app/Info.plist" > "$dirty/Info.plist"
 expect_fail "掃描:Info.plist 的環境是 beta" sh scripts/scan-archive-for-stage.sh "$dirty"
 
+expect_fail "掃描:沒設變數時,執行檔含 stage 名稱樣式" env -u PURRDR_STAGE_BACKEND_URL sh scripts/scan-archive-for-stage.sh "$work/DirtyBinary.app"
+# 設了自訂網域(完整網址不含名稱樣式)時,仍要同時掃名稱樣式 purrdr-backend-stage。
+dirty="$work/DirtyNamePattern.app"
+cp -R "$app" "$dirty"
+printf 'binary https://purrdr-backend-stage.other.example end' > "$dirty/Purrdr"
+expect_fail "掃描:自訂 stage 網域時,執行檔仍含 stage 名稱樣式" env PURRDR_STAGE_BACKEND_URL=https://stage.custom.example sh scripts/scan-archive-for-stage.sh "$dirty"
 expect_fail "掃描:路徑不存在" sh scripts/scan-archive-for-stage.sh "$work/nope.app"
 
 exit "$fail"

@@ -75,6 +75,18 @@ final class FakeHostService: Sendable {
         var supportedProtocolVersions: [Int] = [HostServiceProtocol.version]
         var agentsReply: AgentsReply = .example
         var paneTerminalReply: PaneTerminalReply = .replay("01-handshake-echo-release.stdout.ndjson")
+        /// `pane.terminal.replay` 的回應(#902):每個元素是一個分塊的原始 bytes;`nil` 是主機沒有這個 Pane 的 model(回 `invalid_message`)。
+        var terminalReplayChunks: [Data]?
+        /// 非 `nil` 時分塊的 index 用這組(模擬缺號、重複、亂序);`nil` 是 0 起連續。
+        var terminalReplayIndexes: [Int]?
+        /// 非 `nil` 時 `pane.terminal.replay.end` 宣稱的分塊數(模擬少送);`nil` 是實際數量。
+        var terminalReplayDeclaredChunks: Int?
+        /// 登入 Shell(`shell.*`,purrdr.host#208):開成功時給的 `shell_id`。
+        var shellID = "sh1"
+        /// `shell.attach` 的重播分塊;`shell.attach` 只認得 `shellID`,其他回 `shell_not_found`。
+        var shellReplayChunks: [Data] = []
+        /// 非 `nil` 時 `shell.open` 以這個錯誤碼失敗(例如 `shell_limit_reached`;唯讀裝置一律 `read_only_device`)。
+        var shellOpenErrorCode: String?
         var subscribeReply: SubscribeReply = .accept
         /// `false` 時不回 pong(模擬卡住的連線)。
         var answersPings = true
@@ -114,6 +126,10 @@ final class FakeHostService: Sendable {
         var hostID: String?
         /// `welcome` 回報的 `features`;`nil` 是範例的值(沒有)。
         var features: [String]?
+        /// 有值時 `welcome` 帶 `host_identity`(purrdr.ios#903),簽 `hello.challenge`;`nil` 是不帶(像舊版主機)。
+        var identityKey: Curve25519.Signing.PrivateKey?
+        /// 為 true 時簽章被竄改(模擬冒充)。
+        var tamperIdentitySignature = false
         /// `workspace.create` 以 `invalid_message` 拒絕的資料夾(主機上不存在)。
         var missingFolders: Set<String> = []
         /// 結構操作(`workspace.*`、`worktree.create`、`agent.start`)以 `herdr_error` 失敗：訊息種類 → herdr 錯誤碼。
@@ -170,14 +186,23 @@ final class FakeHostService: Sendable {
     struct PushHost: Sendable {
         /// 裝置 id → 配對的靜音清單。
         var pairings: [String: [String]] = [:]
+        /// 開了「通知帶內容」的裝置(`include_preview`,#961)。
+        var previews: Set<String> = []
+        /// 裝置 id → 配對密鑰的雜湊(`push.status.result.key_hash`,#955;只有 `push.install` 帶合格密鑰才有)。
+        var keyHashes: [String: String] = [:]
         var pluginInstalled = false
         var pluginInstalledByPurrdr = false
 
         func result(_ type: String, requestID: String?, deviceID: String) -> [String: Any] {
-            [
+            var result: [String: Any] = [
                 "type": type, "request_id": requestID as Any, "plugin_installed": pluginInstalled,
                 "paired": pairings[deviceID] != nil, "other_devices": pairings.keys.filter { $0 != deviceID }.count,
             ]
+            if type == "push.status.result", pairings[deviceID] != nil {
+                result["include_preview"] = previews.contains(deviceID)
+                if let hash = keyHashes[deviceID] { result["key_hash"] = hash }
+            }
+            return result
         }
     }
 
@@ -393,6 +418,15 @@ final class FakeHostService: Sendable {
             if let hostID = settings.hostID { changing["host_id"] = hostID }
             if let features = settings.features { changing["features"] = features }
             if let home = settings.homeDirectory { changing["home_directory"] = home }
+            if let key = settings.identityKey, let challenge = message["challenge"] as? String,
+               let identity = try? HostIdentityVerifierTests.signed(by: key, challenge: challenge) {
+                var signature = identity.challengeSignature ?? ""
+                if settings.tamperIdentitySignature { signature = String(repeating: "00", count: 64) }
+                changing["host_identity"] = [
+                    "noise_public_key": identity.noisePublicKey, "signing_public_key": identity.signingPublicKey,
+                    "challenge_signature": signature,
+                ]
+            }
             return [.text(Self.example("server.welcome.json", requestID: requestID, changing: changing))]
         case "agents.list":
             switch settings.agentsReply {
@@ -465,9 +499,12 @@ final class FakeHostService: Sendable {
             return [.text(Self.json(object))]
         case "usage.codex", "usage.claude", "usage.antigravity", "antigravity_usage.status", "antigravity_usage.install", "antigravity_usage.remove", "usage.session_context", "claude_usage.status", "claude_usage.install",
             "claude_usage.remove", "directory.list", "slash.list", "authorized_key.restore",
-            "claude_hooks.status", "claude_hooks.remove":
+            "claude_hooks.status", "claude_hooks.install", "claude_hooks.remove",
+            "antigravity_hooks.status", "antigravity_hooks.install", "antigravity_hooks.remove",
+            "codex_pane_title.status", "codex_pane_title.install", "codex_pane_title.restore":
             if ["claude_usage.install", "claude_usage.remove", "antigravity_usage.install", "antigravity_usage.remove",
-                "claude_hooks.remove", "authorized_key.restore"].contains(type),
+                "claude_hooks.install", "claude_hooks.remove", "antigravity_hooks.install", "antigravity_hooks.remove", "codex_pane_title.install", "codex_pane_title.restore",
+                "authorized_key.restore"].contains(type),
                let token = Self.token(authorization), settings.readOnlyTokens.contains(token) {
                 return [.text(Self.error(requestID, "read_only_device"))]
             }
@@ -572,6 +609,53 @@ final class FakeHostService: Sendable {
         case "pane.terminal.open":
             let readOnly = Self.token(authorization).map(settings.readOnlyTokens.contains) == true
             return openTerminal(streamID: requestID ?? "", readOnly: readOnly, reply: settings.paneTerminalReply)
+        case "pane.terminal.replay":
+            guard let chunks = settings.terminalReplayChunks else { return [.text(Self.error(requestID, "invalid_message"))] }
+            var outgoing: [Outgoing] = chunks.enumerated().map { index, bytes in
+                .text(Self.json([
+                    "type": "pane.terminal.replay.chunk", "request_id": requestID ?? "", "index": settings.terminalReplayIndexes.map { $0[index] } ?? index, "width": 40, "height": 12,
+                    "bytes": bytes.base64EncodedString(),
+                ]))
+            }
+            outgoing.append(.text(Self.json([
+                "type": "pane.terminal.replay.end", "request_id": requestID ?? "", "chunks": settings.terminalReplayDeclaredChunks ?? chunks.count,
+                "width": 40, "height": 12, "history_lines": 0, "cursor_row": 0, "cursor_column": 0,
+                "cursor_visible": true, "alt_screen": false, "mouse_mode": "none", "mouse_encoding": "default",
+                "application_cursor": false, "application_keypad": false, "bracketed_paste": false, "focus_reporting": false,
+                "alternate_scroll": true, "kitty_keyboard_flags": 0,
+            ])))
+            return outgoing
+        case "shell.open":
+            if let token = Self.token(authorization), settings.readOnlyTokens.contains(token) {
+                return [.text(Self.error(requestID, "read_only_device"))]
+            }
+            if let code = settings.shellOpenErrorCode { return [.text(Self.error(requestID, code))] }
+            return [.text(Self.json(["type": "shell.open.result", "request_id": requestID ?? "", "shell_id": settings.shellID]))]
+        case "shell.attach":
+            guard message["shell_id"] as? String == settings.shellID else { return [.text(Self.error(requestID, "shell_not_found"))] }
+            var outgoing: [Outgoing] = [.text(Self.json(["type": "shell.attach.result", "request_id": requestID ?? "", "shell_id": settings.shellID]))]
+            outgoing += settings.shellReplayChunks.enumerated().map { index, bytes in
+                .text(Self.json([
+                    "type": "pane.terminal.replay.chunk", "request_id": requestID ?? "", "index": index, "width": 40, "height": 12,
+                    "bytes": bytes.base64EncodedString(),
+                ]))
+            }
+            outgoing.append(.text(Self.json([
+                "type": "pane.terminal.replay.end", "request_id": requestID ?? "", "chunks": settings.shellReplayChunks.count,
+                "width": 40, "height": 12, "history_lines": 0, "cursor_row": 0, "cursor_column": 0,
+                "cursor_visible": true, "alt_screen": false, "mouse_mode": "none", "mouse_encoding": "default",
+                "application_cursor": true, "application_keypad": false, "bracketed_paste": true, "focus_reporting": false,
+                "alternate_scroll": true, "kitty_keyboard_flags": 0,
+            ])))
+            return outgoing
+        case "shell.close":
+            guard message["shell_id"] as? String == settings.shellID else { return [.text(Self.error(requestID, "shell_not_found"))] }
+            return [
+                .text(Self.json(["type": "shell.close.result", "request_id": requestID ?? ""])),
+                .text(Self.json(["type": "shell.closed", "shell_id": settings.shellID, "reason": "closed"])),
+            ]
+        case "shell.input", "shell.resize", "shell.detach":
+            return []
         case "pane.terminal.input", "pane.terminal.resize", "pane.terminal.scroll":
             if let token = Self.token(authorization), settings.readOnlyTokens.contains(token) {
                 return [.text(Self.error(nil, "read_only_device"))]
@@ -640,6 +724,9 @@ final class FakeHostService: Sendable {
                 // 已配對時只改靜音清單，不碰外掛(主機服務的規則)。
                 guard host.pairings[deviceID] != nil else { return errorReply("push_not_paired", "not paired") }
                 host.pairings[deviceID] = message["muted"] as? [String] ?? []
+                if let include = message["include_preview"] as? Bool {
+                    if include { host.previews.insert(deviceID) } else { host.previews.remove(deviceID) }
+                }
             case "push.install":
                 if !host.pluginInstalled {
                     if let failure = settings.pushInstallFailure { return errorReply("push_plugin_failed", failure) }
@@ -647,8 +734,17 @@ final class FakeHostService: Sendable {
                     host.pluginInstalledByPurrdr = true
                 }
                 host.pairings[deviceID] = muted
+                host.keyHashes[deviceID] = (message["pairing"] as? [String: Any])?["key"].flatMap { $0 as? String }
+                    .flatMap { PushPairingKey(hex: $0)?.hash }
+                if (message["pairing"] as? [String: Any])?["include_preview"] as? Bool == true {
+                    host.previews.insert(deviceID)
+                } else {
+                    host.previews.remove(deviceID)
+                }
             case "push.remove":
                 host.pairings[deviceID] = nil
+                host.keyHashes[deviceID] = nil
+                host.previews.remove(deviceID)
                 if host.pairings.isEmpty && host.pluginInstalledByPurrdr {
                     if let failure = settings.pushRemoveFailure { return errorReply("push_plugin_failed", failure) }
                     host.pluginInstalled = false

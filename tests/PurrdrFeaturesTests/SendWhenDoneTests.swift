@@ -17,7 +17,7 @@ struct SendWhenDoneTests {
     }
 
     static func prompt(_ text: String = "接著整理 commit", session: String? = "s-1") -> OutgoingPrompt {
-        OutgoingPrompt(text: text, paneID: paneID, expectedSession: session, createdAt: SendPipelineTests.start)
+        OutgoingPrompt(text: text, paneID: paneID, expectedSession: session, createdAt: SendPipelineTests.start, idempotencyKey: "k-1")
     }
 
     static func clock() -> SendPipelineClock {

@@ -41,7 +41,7 @@ struct HostMergeDeviceTokenRevocationTests {
         try tokens.setDeviceToken("kept-token", for: https.id)
         if let sshToken { try tokens.setDeviceToken(sshToken, for: ssh.id) }
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(),
+            store: store, demoChannel: InertHostChannel(),
             hostService: HostServiceAccess(tokens: tokens, pairing: HostServicePairing(http: FakeHostServiceHTTP())),
             makeChannel: ChannelFactory().make)
         model.load()
@@ -82,7 +82,7 @@ struct HostMergeDeviceTokenRevocationTests {
         }
 
         try await model.confirmPendingMerge()
-        for _ in 0..<300 where model.possibleOrphanDevices.isEmpty { try await Task.sleep(for: .milliseconds(10)) }
+        await pollWhile(interval: .milliseconds(10)) { model.possibleOrphanDevices.isEmpty }
 
         #expect(asked == ["retired-token"])
         #expect(model.possibleOrphanDevices == [https.id])
