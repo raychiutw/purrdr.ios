@@ -172,6 +172,175 @@ struct StringCatalogTests {
         }
     }
 
+    /// 繁體中文的標點用全形:中文字(含「」與全形括號)後面緊接半形 `,` `:` `?` `!` `;` 一律不行
+    /// (數字裡的逗號、時間 0:00、格式符不受影響,因為前面不是中文字)。
+    /// 下面是 0.58.0 之前 master 就有的舊字串(逐 key 允許,只降不升;改好就從清單刪掉),新字串不得再加。
+    static let halfWidthPunctuationLegacyKeys: Set<String> = [
+        "A member account unlocks Purrdr Plus, notifications from your agents, and a host list that syncs across iPhone, iPad, and Android.",
+        "A reminder when an agent has been waiting for you for a while.",
+        "Add a host to see its status, usage, and settings here.",
+        "After removing it, this host can’t be used in Purrdr until you reinstall the host service.",
+        "After you move it, the payment method and renewal date stay the same and future renewals go to this member. The original member loses Plus, and its notifications and host sync stop.",
+        "Agents working now: %lld. They keep running, but Purrdr loses its connection to them.",
+        "Already a member? Sign In",
+        "Antigravity’s settings on this host are too large, so Purrdr won’t change them.",
+        "Argument: %@",
+        "Both members have an active subscription, and a member can only have one. Cancel one of them first, then try again. Nothing was changed.",
+        "Both sign-in methods now sign in to the same member. Hosts and notification devices were combined.",
+        "Can’t reach the host, so the mode can’t be changed.",
+        "Can’t reach the host, so the model can’t be changed.",
+        "Changing this agent’s model from Purrdr isn’t verified yet. Change it in its terminal.",
+        "Claude Code was updating the notes at the same time. Nothing was changed; try again.",
+        "Claude Code’s settings on this host are too large, so Purrdr won’t change them.",
+        "Close tab “%@”?",
+        "Close “%@”?",
+        "Close. Continue in Account Later",
+        "Confirm it’s you to change your member account.",
+        "Couldn’t change which notifications this host sends: %@",
+        "Couldn’t load your devices. Try again.",
+        "Couldn’t notify Purrdr, so this device’s notification pairing may still be active. You can sign out anyway.",
+        "Couldn’t open the effort settings. Go back and try again, or check the terminal.",
+        "Couldn’t send: %@",
+        "Couldn’t sign out that device. Try again.",
+        "Couldn’t turn on notifications: %@",
+        "Couldn’t typeset this formula: %@",
+        "Couldn’t update muted chats on this host: %@",
+        "Couldn’t update the host: %@",
+        "Current: %@",
+        "Delete Member?",
+        "Discard this new chat?",
+        "Discard your changes to this host?",
+        "Double-tap and hold to show Workspace actions",
+        "Ended on %@. Notifications and host sync have stopped. Your data is still there.",
+        "Everything running in this tab will stop, including its agents. Chat history stays on the host.",
+        "Files need an SSH connection. This host connects through the host service.",
+        "First time here. We’ll set up Plus with you.",
+        "Higher effort answers more thoroughly, but takes longer and uses your quota faster. Changes become the default for new sessions.",
+        "Hosts: %lld",
+        "If this email already belongs to a member, you’ll be signed in to that member.",
+        "Install Codex Launcher?",
+        "It’s under %@. After you move it, the payment method and renewal date stay the same and future renewals go to this member. The original member loses Plus, and its notifications and host sync stop.",
+        "Join Beta?",
+        "Keep at least one. To get none, turn off notifications for this host. Devices that get notifications are managed in your account.",
+        "Members that both have an active subscription can’t be combined. Cancel one of them first.",
+        "Not a member yet? Join",
+        "Notifications and host sync belong to your Purrdr member account. Sign in first.",
+        "Notifications and host sync have stopped. Your data is still there.",
+        "Opens options to edit, reorder, or delete.",
+        "Other devices here: %lld",
+        "Pair with the Purrdr host service. Login Shell and Files aren’t available.",
+        "Paused: this chat changed on the host. Edit or delete the first message to continue.",
+        "Payment problem. Plus still works",
+        "Plan usage needs host service %@ or later. Update the host service on the host.",
+        "Purrdr can’t check your subscription right now. Try again when you’re online.",
+        "Purrdr is still checking your account. Try again in a moment.",
+        "Purrdr reads this host’s colors and adds a small note file, signed in as %@. It never changes your settings. Turning this off removes the file.",
+        "Purrdr reads this host’s colors and adds a small note file. It never changes your settings. Turning this off removes the file.",
+        "Queued message %lld: %@",
+        "Queues your message and sends it when the agent is done.",
+        "Remove %@?",
+        "Remove the host service?",
+        "Removed from this device, but the host couldn’t be reached, so the host service is still on it.",
+        "Revoke “%@”?",
+        "Scroll down to the latest message to read earlier ones again.",
+        "Showing: %@",
+        "Showing: All Hosts",
+        "Sign Out?",
+        "Sign out %@?",
+        "Signing out another device means it has to sign in again. To sign out this device, use Sign Out on the account page.",
+        "Signing out turns off notifications for this device and pauses host sync. Hosts and chats keep working — they don’t need a member account.",
+        "Signing out turns off notifications for this device. Hosts and chats keep working — they don’t need a member account.",
+        "Skip permission checks?",
+        "Start in Auto mode?",
+        "Subscribed through the App Store · Ends on %@. It won’t renew.",
+        "Switch Back to Stable?",
+        "Take Care of Your Subscription First",
+        "Tap a device to rename it or turn off its notifications without signing it out. Turning off a device stops its notifications from every host, even if it’s lost.",
+        "That message already left the queue. Refreshing the list.",
+        "That sign-in method already belongs to another member. Combine the two members into one? Both methods will then sign in to the same member, and their hosts and notification devices are combined.",
+        "The App Store couldn’t renew. Update your payment method by %@, or Plus will stop.",
+        "The App Store couldn’t renew. Update your payment method, or Plus will stop.",
+        "The agent is waiting for your reply. Answer first, then change the mode.",
+        "The agent is waiting for your reply. Answer first, then change the model.",
+        "The agent is working. Wait until it’s done to change the mode.",
+        "The host won’t go back to an older version right away. It switches when a new stable version comes out.",
+        "This account uses the same verified email as an existing member, so it now signs in to that member.",
+        "This agent doesn’t support changing the model from Purrdr. Change it in its terminal.",
+        "This chat isn’t ready yet, so the message can’t be queued. Try again in a moment.",
+        "This device can only look. It can’t send or answer.",
+        "This device is paired read-only, so it can’t change the mode.",
+        "This device is paired read-only, so it can’t change the model.",
+        "This device is paired read-only, so it can’t change the update channel.",
+        "This device is paired read-only, so it can’t queue messages.",
+        "This host came from another device. Enter its pairing code to use it here.",
+        "This host turned off skipping permission checks, so nothing was started. Pick another permission mode. Only someone at the host can turn it back on.",
+        "This host will get new versions earlier, but they may be less stable.",
+        "This is the last tab in “%@”, so the workspace closes too. Everything running in it will stop, including its agents. Chat history stays on the host.",
+        "This member already has a subscription, and a member can have only one. To move this one, cancel the other first and wait for its period to end.",
+        "This only removes the host from Purrdr. The host itself and the agents on it aren’t affected. Anything Purrdr added for this device on the host is put back.",
+        "This only removes the host from Purrdr. The host itself and the agents on it aren’t affected. Anything Purrdr added for this device on the host is put back.\nChoose “Remove Host and Host Service” to also remove the host service from the host. If the host can’t be reached, the host service stays on it.",
+        "This request is too long for a Windows host.",
+        "To see %@’s plan usage, turn on usage display for %@.",
+        "Tried %lld times, but the screen doesn’t show %@ mode. Try again, or check the terminal.",
+        "Update herdr?",
+        "Update the Purrdr host service on the host to choose folders here. For now, type the folder’s location.",
+        "Updated %@",
+        "Usage: %@ %lld%%",
+        "Usage: %@ %lld%% left",
+        "Use mobile data?",
+        "Video: %@",
+        "We couldn’t find a member for this account. Do you want to join?",
+        "What should the agent do?",
+        "You have Purrdr Plus through Google Play. Deleting your member account doesn’t cancel it, and Google will keep charging you. Go to Google Play to cancel it first, then continue.",
+        "You have Purrdr Plus through the App Store. Deleting your member account doesn’t cancel it, and Apple will keep charging you. Cancel the subscription first, then continue.",
+        "You: %@",
+        "Your member account, synced hosts, and notifications on all your devices will be deleted from the server. This can’t be undone.",
+        "Your subscription has ended, so notifications and host sync are paused. Renew it from the Purrdr Plus card above.",
+        "Your two old members were combined. Another subscription (%@) needs your attention: cancel it there to avoid paying twice.",
+    ]
+
+    static func hasHalfWidthPunctuationAfterChinese(_ text: String) -> Bool {
+        let halfWidth: Set<Character> = [",", ":", "?", "!", ";"]
+        var previous: Character?
+        for character in text {
+            if halfWidth.contains(character), let previous, Self.isChinese(previous) { return true }
+            previous = character
+        }
+        return false
+    }
+
+    static func isChinese(_ character: Character) -> Bool {
+        if "」』）".contains(character) { return true }
+        guard let value = character.unicodeScalars.first?.value else { return false }
+        return value >= 0x4E00 && value <= 0x9FFF
+    }
+
+    @Test("繁體中文標點用全形:中文字後不緊接半形 , : ? ! ;(舊字串以允許清單保留,只降不升)")
+    func chinesePunctuationIsFullWidth() throws {
+        for entry in try Self.entries() where !Self.halfWidthPunctuationLegacyKeys.contains(entry.key) {
+            for text in entry.chinese {
+                #expect(
+                    !Self.hasHalfWidthPunctuationAfterChinese(text),
+                    "「\(entry.key)」的繁體中文「\(text)」有半形標點,請改成全形(，：？！；)"
+                )
+            }
+        }
+    }
+
+    @Test("半形標點允許清單的每個 key 都還在 catalog 裡且仍違規(改好就刪)")
+    func halfWidthPunctuationLegacyKeysStillViolate() throws {
+        let entries = try Self.entries()
+        let byKey = Dictionary(uniqueKeysWithValues: entries.map { ($0.key, $0) })
+        for key in Self.halfWidthPunctuationLegacyKeys {
+            guard let entry = byKey[key] else {
+                Issue.record("允許清單的「\(key)」已不在 catalog,請移除")
+                continue
+            }
+            let violates = entry.chinese.contains { Self.hasHalfWidthPunctuationAfterChinese($0) }
+            #expect(violates, "「\(key)」的繁體中文已改好,請從允許清單移除")
+        }
+    }
+
     /// 英文畫面文字維持 Host(GLOSSARY「用詞對應」):不用 computer 稱呼主機(大小寫都擋,#1079)。
     /// 指使用者自己的電腦(不是被連的主機)的語境才可保留,逐 key 列在允許清單,只降不升。
     static let ownComputerKeys: Set<String> = [

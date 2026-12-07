@@ -3379,7 +3379,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請確認連的是正確的主機,再試一次。"
+            "value" : "請確認連的是正確的主機，再試一次。"
           }
         }
       }
@@ -3852,7 +3852,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要關閉這個終端機嗎?"
+            "value" : "要關閉這個終端機嗎？"
           }
         }
       }
@@ -3940,7 +3940,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 Purrdr 開的 Codex 聊天會顯示即時狀態,也能用手機核准。還原只會移除 Purrdr 加的項目。目前只有 Mac 主機有效。"
+            "value" : "在 Purrdr 開的 Codex 聊天會顯示即時狀態，也能用手機核准。還原只會移除 Purrdr 加的項目。目前只有 Mac 主機有效。"
           }
         }
       }
@@ -4050,7 +4050,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Codex 的設定沒有改到。請到主機上檢查,再試一次。"
+            "value" : "Codex 的設定沒有改到。請到主機上檢查，再試一次。"
           }
         }
       }
@@ -4061,7 +4061,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台主機上 Codex 的設定檔無法安全修改,所以不能開啟。請到主機上檢查設定檔。"
+            "value" : "這台主機上 Codex 的設定檔無法安全修改，所以不能開啟。請到主機上檢查設定檔。"
           }
         }
       }
@@ -4237,7 +4237,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "經由 Purrdr 的中繼服務連線,不需要 Tailscale。無法使用登入 Shell 與檔案。"
+            "value" : "經由 Purrdr 的中繼服務連線，不需要 Tailscale。無法使用登入 Shell 與檔案。"
           }
         }
       }
@@ -4743,7 +4743,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "無法變更通知是否顯示內容:%@"
+            "value" : "無法變更通知是否顯示內容：%@"
           }
         }
       }
@@ -5414,7 +5414,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "沒有送出你的回答,請再試一次。"
+            "value" : "沒有送出你的回答，請再試一次。"
           }
         }
       }
@@ -5458,7 +5458,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "沒有顯示成功,請再試一次"
+            "value" : "沒有顯示成功，請再試一次"
           }
         }
       }
@@ -5755,7 +5755,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "目前:%lld pt"
+            "value" : "目前：%lld pt"
           }
         }
       }
@@ -5954,7 +5954,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已拒絕,但說明沒有送到。"
+            "value" : "已拒絕，但說明沒有送到。"
           }
         }
       }
@@ -5965,7 +5965,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已拒絕,但說明沒有送到。說明已放回輸入框,需要的話可以當一般訊息再送。"
+            "value" : "已拒絕，但說明沒有送到。說明已放回輸入框，需要的話可以當一般訊息再送。"
           }
         }
       }
@@ -7010,7 +7010,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已滿。其中一台裝置斷線後,其他裝置才能連上。"
+            "value" : "已滿。其中一台裝置斷線後，其他裝置才能連上。"
           }
         }
       }
@@ -7906,7 +7906,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "如果是你刻意更動,請在「主機」中移除它,再重新加入。"
+            "value" : "如果是你刻意更動，請在「主機」中移除它，再重新加入。"
           }
         }
       }
@@ -7917,7 +7917,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "如果不是你改的,先不要連線,請先檢查主機。"
+            "value" : "如果不是你改的，先不要連線，請先檢查主機。"
           }
         }
       }
@@ -8016,7 +8016,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "位置:%@"
+            "value" : "位置：%@"
           }
         }
       }
@@ -8027,7 +8027,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在主機清單打開這台主機,點「安裝或更新主機服務」。"
+            "value" : "在主機清單打開這台主機，點「安裝或更新主機服務」。"
           }
         }
       }
@@ -8038,7 +8038,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在「主機」中開啟這台主機,重新連線。"
+            "value" : "在「主機」中開啟這台主機，重新連線。"
           }
         }
       }
@@ -8280,7 +8280,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這一項已經被移除了,所以沒有改動任何東西。"
+            "value" : "這一項已經被移除了，所以沒有改動任何東西。"
           }
         }
       }
@@ -10502,7 +10502,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "除非開啟通知內容,否則通知只會顯示 Workspace 名稱。Windows 主機的通知可能會延遲。"
+            "value" : "除非開啟通知內容，否則通知只會顯示 Workspace 名稱。Windows 主機的通知可能會延遲。"
           }
         }
       }
@@ -10645,7 +10645,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在那台主機上，以系統管理員身分開啟 PowerShell(在 PowerShell 上按右鍵，選「以系統管理員身分執行」)。"
+            "value" : "在那台主機上，以系統管理員身分開啟 PowerShell（在 PowerShell 上按右鍵，選「以系統管理員身分執行」）。"
           }
         }
       }
@@ -10799,7 +10799,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請在已連上這台主機的裝置上,核准這支裝置。"
+            "value" : "請在已連上這台主機的裝置上，核准這支裝置。"
           }
         }
       }
@@ -10832,7 +10832,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在主機上執行這行,照它說的做:"
+            "value" : "在主機上執行這行，照它說的做："
           }
         }
       }
@@ -10843,7 +10843,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在主機上執行這行,檢查 Purrdr:"
+            "value" : "在主機上執行這行，檢查 Purrdr:"
           }
         }
       }
@@ -10854,7 +10854,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在主機上執行這行,確認 Tailscale 有開:"
+            "value" : "在主機上執行這行，確認 Tailscale 有開："
           }
         }
       }
@@ -10865,7 +10865,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在主機上執行這行取得新的配對碼:"
+            "value" : "在主機上執行這行取得新的配對碼："
           }
         }
       }
@@ -10876,7 +10876,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在主機上執行這行,看 Purrdr 在哪裡:"
+            "value" : "在主機上執行這行，看 Purrdr 在哪裡："
           }
         }
       }
@@ -10887,7 +10887,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在主機上執行這行:"
+            "value" : "在主機上執行這行："
           }
         }
       }
@@ -11184,7 +11184,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在主機清單打開這台主機,檢查登入方式。"
+            "value" : "在主機清單打開這台主機，檢查登入方式。"
           }
         }
       }
@@ -12406,7 +12406,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Purrdr 無法安全修改 Codex 的設定檔,所以沒有改動任何東西。請到主機上檢查設定檔,再試一次。"
+            "value" : "Purrdr 無法安全修改 Codex 的設定檔，所以沒有改動任何東西。請到主機上檢查設定檔，再試一次。"
           }
         }
       }
@@ -12538,7 +12538,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Purrdr 無法寫入這台主機上 Codex 的設定檔。請到主機上確認檔案與它所在的資料夾可以修改,再試一次。"
+            "value" : "Purrdr 無法寫入這台主機上 Codex 的設定檔。請到主機上確認檔案與它所在的資料夾可以修改，再試一次。"
           }
         }
       }
@@ -12549,7 +12549,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這一項不是 Purrdr 加的,所以沒有改動任何東西。"
+            "value" : "這一項不是 Purrdr 加的，所以沒有改動任何東西。"
           }
         }
       }
@@ -12626,7 +12626,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Purrdr 沒有權限修改這台主機上 Codex 的設定檔。請到主機上檢查檔案權限,再試一次。"
+            "value" : "Purrdr 沒有權限修改這台主機上 Codex 的設定檔。請到主機上檢查檔案權限，再試一次。"
           }
         }
       }
@@ -12813,7 +12813,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Purrdr 會修改這台主機上的兩個檔案:Codex 的設定檔,以及一份 Purrdr 的小紀錄(之後才能還原)。只會加一項,你原本的設定都會保留。"
+            "value" : "Purrdr 會修改這台主機上的兩個檔案：Codex 的設定檔，以及一份 Purrdr 的小紀錄（之後才能還原）。只會加一項，你原本的設定都會保留。"
           }
         }
       }
@@ -14971,7 +14971,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要讓通知顯示內容嗎?"
+            "value" : "要讓通知顯示內容嗎？"
           }
         }
       }
@@ -15026,7 +15026,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "只顯示前面一部分,其餘太大,無法在這裡顯示。"
+            "value" : "只顯示前面一部分，其餘太大，無法在這裡顯示。"
           }
         }
       }
@@ -16590,7 +16590,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "連線中斷了,正在重新傳送…"
+            "value" : "連線中斷了，正在重新傳送…"
           }
         }
       }
@@ -17393,7 +17393,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這則訊息送完前,主機重新啟動了。再送一次前,請先看看聊天內容。"
+            "value" : "這則訊息送完前，主機重新啟動了。再送一次前，請先看看聊天內容。"
           }
         }
       }
@@ -18339,7 +18339,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這支裝置是唯讀配對,所以不能修改這項設定。"
+            "value" : "這支裝置是唯讀配對，所以不能修改這項設定。"
           }
         }
       }
@@ -18416,7 +18416,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這支裝置正在等待核准。請在已連上這台主機的裝置上,核准這支裝置。"
+            "value" : "這支裝置正在等待核准。請在已連上這台主機的裝置上，核准這支裝置。"
           }
         }
       }
@@ -19286,7 +19286,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這段說明好像含有密碼或金鑰。請刪掉,或直接按「拒絕」。"
+            "value" : "這段說明好像含有密碼或金鑰。請刪掉，或直接按「拒絕」。"
           }
         }
       }
@@ -19792,7 +19792,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要從這支裝置送出內容,請用新的配對碼重新連上主機。"
+            "value" : "要從這支裝置送出內容，請用新的配對碼重新連上主機。"
           }
         }
       }
@@ -19935,7 +19935,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "數字輸入錯太多次,「%@」沒有加入。它可以用新的配對碼再試一次。"
+            "value" : "數字輸入錯太多次，「%@」沒有加入。它可以用新的配對碼再試一次。"
           }
         }
       }
@@ -20199,7 +20199,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要開啟 Codex 標題設定嗎?"
+            "value" : "要開啟 Codex 標題設定嗎？"
           }
         }
       }
@@ -20364,7 +20364,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "開啟後,在 Purrdr 開的 Codex 聊天會顯示即時狀態,也能用手機核准。目前只有 Mac 主機有效。"
+            "value" : "開啟後，在 Purrdr 開的 Codex 聊天會顯示即時狀態，也能用手機核准。目前只有 Mac 主機有效。"
           }
         }
       }
@@ -20892,7 +20892,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "更新主機服務後,拒絕時就能說明原因。"
+            "value" : "更新主機服務後，拒絕時就能說明原因。"
           }
         }
       }
@@ -21365,7 +21365,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "影片太大,無法在這裡播放(%@)。請在主機上開啟。"
+            "value" : "影片太大，無法在這裡播放(%@)。請在主機上開啟。"
           }
         }
       }
@@ -22003,7 +22003,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這一項是你自己設的,所以 Purrdr 沒有動它。"
+            "value" : "這一項是你自己設的，所以 Purrdr 沒有動它。"
           }
         }
       }
@@ -22297,7 +22297,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "說明太長了,請縮短到 2,000 字以內再送出。"
+            "value" : "說明太長了，請縮短到 2,000 字以內再送出。"
           }
         }
       }
