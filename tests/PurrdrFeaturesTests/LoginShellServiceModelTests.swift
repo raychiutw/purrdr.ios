@@ -357,13 +357,13 @@ struct LoginShellServiceModelTests {
         #expect(shells.read { $0.attaches } == ["sh1"])
     }
 
-    @Test("主機放開這條連線(detached):也只是中斷,shell 留著")
+    @Test("主機放開這條連線(detached,非 too_slow):也只是中斷,shell 留著;too_slow 會自動接回(見 TerminalParityTests)")
     func detachedKeepsShell() async throws {
         let shells = FakeLoginShells()
         let slot = LoginShellSlot()
         let (model, _) = await Self.connected(shells, slot: slot)
 
-        shells.push(.detached(reason: "too_slow"), to: "sh1")
+        shells.push(.detached(reason: "other"), to: "sh1")
         await LoginShellModelTests.eventually { model.status == .disconnected }
 
         #expect(slot.shellID == "sh1")
