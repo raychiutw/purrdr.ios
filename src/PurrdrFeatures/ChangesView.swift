@@ -175,7 +175,7 @@ private struct ChangesProblemView: View {
         } description: {
             if case .hostServiceUpdateRequired(let installed) = problem {
                 HostServiceCommandRows(
-                    message: "Update the Purrdr host service to see changes. Run this on the computer:",
+                    message: "Update the Purrdr host service to see changes. Run this on the host:",
                     commands: HostServiceUpdates.commands(installed: installed ?? "0.0.0"), identifier: "changes.update")
             } else {
                 Text(verbatim: message)
@@ -211,7 +211,7 @@ private struct ChangesProblemView: View {
         case .unsupported: String(localized: "This host can’t show git changes yet.")
         case .notGitRepository: String(localized: "This folder isn’t tracked by git, so there are no changes to show.")
         case .agentMoved: String(localized: "The agent is no longer working in this folder. Go back and open the changes again.")
-        case .gitNotInstalled: String(localized: "This computer doesn’t have git yet. After you install it, tap Try Again.")
+        case .gitNotInstalled: String(localized: "This host doesn’t have git yet. After you install it, tap Try Again.")
         case .hostServiceUpdateRequired: ""
         case .failed: String(localized: "Check the connection and try again.")
         }

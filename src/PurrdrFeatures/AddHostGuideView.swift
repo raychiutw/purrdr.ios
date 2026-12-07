@@ -621,7 +621,7 @@ struct AddHostGuideView: View {
                             .accessibilityIdentifier("guide.fingerprint")
                         InstructionView(
                             instruction: AddHostGuideInstruction(
-                                text: String(localized: "To compare, run this on that computer:"),
+                                text: String(localized: "To compare, run this on that host:"),
                                 command: HostKeyFingerprint.compareCommand(on: model.system)))
                     }
                     .padding(.top, 6)
@@ -639,10 +639,10 @@ struct AddHostGuideView: View {
                 message: message, diagnosis: model.failureDiagnosis, details: model.failureDetails,
                 area: "AddHostGuideView", idPrefix: "guide")
         case .needsUpdate(let version):
-            ErrorLabel(String(localized: "herdr on that computer is too old. Update herdr there, then try again."), area: "AddHostGuideView", error: HostProbeError.herdrOutdated(version))
+            ErrorLabel(String(localized: "herdr on that host is too old. Update herdr there, then try again."), area: "AddHostGuideView", error: HostProbeError.herdrOutdated(version))
                 .accessibilityIdentifier("guide.result")
         case .restartServerRequired:
-            ErrorLabel(String(localized: "herdr is updated. Restart herdr on that computer, then try again."), area: "AddHostGuideView", error: ErrorDescriptor(category: "HerdrUpdateOutcome", code: "restartServerRequired"))
+            ErrorLabel(String(localized: "herdr is updated. Restart herdr on that host, then try again."), area: "AddHostGuideView", error: ErrorDescriptor(category: "HerdrUpdateOutcome", code: "restartServerRequired"))
                 .accessibilityIdentifier("guide.result")
         case .tested(let report):
             Text("herdr \(report.herdrVersion.description) · \(report.operatingSystem.displayName)")
@@ -694,7 +694,7 @@ struct AddHostGuideView: View {
             }
             if model.suggestsHostService {
                 Label(
-                    "Want send-when-done and stuck alerts? You can also install the host service on that computer.",
+                    "Want send-when-done and stuck alerts? You can also install the host service on that host.",
                     systemImage: "lock.shield")
                     .font(.footnote)
                     .foregroundStyle(.secondaryText)
@@ -811,15 +811,15 @@ struct AddHostGuideView: View {
         case .enable:
             primary("I’ve Turned It On", id: "guide.next", enabled: model.canAdvance) { model.advance() }
         case .location:
-            option("home", "Only at home", detail: "On the same Wi-Fi as that computer", symbol: "house") { model.choose(.home) }
+            option("home", "Only at home", detail: "On the same Wi-Fi as that host", symbol: "house") { model.choose(.home) }
             option(
                 "tailscale", "Anywhere, with Tailscale", detail: "Recommended when you’re away from home",
                 symbol: "sparkles") { model.choose(.viaTailscale) }
             option(
-                "outside", "Anywhere, with a public address", detail: "A public IP or domain name of that computer",
+                "outside", "Anywhere, with a public address", detail: "A public IP or domain name of that host",
                 symbol: "globe") { model.choose(.outside) }
         case .login:
-            option("password", "Password", detail: "The password you use to sign in to that computer", symbol: "textformat.abc") {
+            option("password", "Password", detail: "The password you use to sign in to that host", symbol: "textformat.abc") {
                 model.choose(authentication: .password)
             }
             option("deviceKey", "Key", detail: "Use a key made by this device", symbol: "key") {

@@ -336,7 +336,7 @@ public struct NewChatView: View {
         case .updateRequired(let commands):
             Section {
                 HostServiceCommandRows(
-                    message: "Update the Purrdr host service to resume past chats. Run this on the computer:",
+                    message: "Update the Purrdr host service to resume past chats. Run this on the host:",
                     commands: commands, identifier: "newChat.sessions.update")
             } header: {
                 Text("Chat").foregroundStyle(.secondaryText)

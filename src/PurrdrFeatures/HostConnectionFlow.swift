@@ -591,7 +591,7 @@ package enum DeviceApprovalFlowError: Error, Equatable {
         switch self {
         case .denied: String(localized: "The other device said no, so this one wasn’t added. Get a new pairing code to try again.")
         case .expired: String(localized: "No one said yes in time, so this device wasn’t added. Get a new pairing code to try again.")
-        case .revoked: String(localized: "This device was removed from that computer. Get a new pairing code to try again.")
+        case .revoked: String(localized: "This device was removed from that host. Get a new pairing code to try again.")
         }
     }
 }
