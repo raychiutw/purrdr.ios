@@ -37,7 +37,7 @@ struct AgentControlsModelChoiceLockTests {
 @Suite("Agent 控制:切換程序")
 struct AgentControlSwitcherTests {
     @MainActor
-    final class FakeHost: AgentControlSwitchingHost {
+    final class FakeControlSwitchHost: AgentControlSwitchingHost {
         var controls: AgentControls
         var isReadOnly = false
         var isOffline = false
@@ -86,7 +86,7 @@ struct AgentControlSwitcherTests {
             link: link)
     }
 
-    private static func make(_ host: FakeHost) -> AgentControlSwitcher {
+    private static func make(_ host: FakeControlSwitchHost) -> AgentControlSwitcher {
         let switcher = AgentControlSwitcher()
         switcher.host = host
         return switcher
@@ -94,7 +94,7 @@ struct AgentControlSwitcherTests {
 
     @Test("權限模式:按到畫面顯示目標為止(切換 2 次)")
     func reachesTarget() async {
-        let host = FakeHost(controls: Self.claudeControls())
+        let host = FakeControlSwitchHost(controls: Self.claudeControls())
         host.screenModes = [.normal, .acceptEdits, .plan]
         let switcher = Self.make(host)
         await switcher.setPermissionMode(.plan)
@@ -107,12 +107,12 @@ struct AgentControlSwitcherTests {
     @Test("權限模式:停用原因(離線、等你回覆、唯讀)一個鍵都不送")
     func locksSendNoKeys() async {
         for link in [AgentControls.Link(isOffline: true), AgentControls.Link(agentStatus: .blocked)] {
-            let host = FakeHost(controls: Self.claudeControls(link: link))
+            let host = FakeControlSwitchHost(controls: Self.claudeControls(link: link))
             host.screenModes = [.normal]
             await Self.make(host).setPermissionMode(.plan)
             #expect(host.keysSent.isEmpty)
         }
-        let readOnly = FakeHost(controls: Self.claudeControls(link: .init(isReadOnly: true)))
+        let readOnly = FakeControlSwitchHost(controls: Self.claudeControls(link: .init(isReadOnly: true)))
         readOnly.isReadOnly = true
         await Self.make(readOnly).setPermissionMode(.plan)
         #expect(readOnly.keysSent.isEmpty)
@@ -121,7 +121,7 @@ struct AgentControlSwitcherTests {
 
     @Test("權限模式:讀不到畫面記成 unreadable,不送鍵")
     func unreadable() async {
-        let host = FakeHost(controls: Self.claudeControls())
+        let host = FakeControlSwitchHost(controls: Self.claudeControls())
         let switcher = Self.make(host)
         await switcher.setPermissionMode(.plan)
         #expect(switcher.permissionModeFailure == .unreadable(target: .plan))
@@ -130,7 +130,7 @@ struct AgentControlSwitcherTests {
 
     @Test("模型:選定時移動游標再按 s(不是 Enter),不送數字")
     func chooseModelPressesS() async {
-        let host = FakeHost(controls: Self.claudeControls())
+        let host = FakeControlSwitchHost(controls: Self.claudeControls())
         let option = SlashPanelOption(index: 1, label: "Sonnet")
         let confirmS = SlashPanelAction(key: "s", label: "this session")
         let confirmEnter = SlashPanelAction(key: "enter", label: "default")
@@ -147,7 +147,7 @@ struct AgentControlSwitcherTests {
 
     @Test("模型:送不出 /model 時 sheet 關掉")
     func commandFailureClosesSheet() async {
-        let host = FakeHost(controls: Self.claudeControls())
+        let host = FakeControlSwitchHost(controls: Self.claudeControls())
         host.commandSucceeds = false
         let switcher = Self.make(host)
         await switcher.beginChoosingModel()
@@ -156,7 +156,7 @@ struct AgentControlSwitcherTests {
 
     @Test("模型:不能選(canChooseModel 為 false)時什麼都不送")
     func guardedByHost() async {
-        let host = FakeHost(controls: Self.claudeControls())
+        let host = FakeControlSwitchHost(controls: Self.claudeControls())
         host.canChooseModel = false
         let switcher = Self.make(host)
         await switcher.beginChoosingModel()
