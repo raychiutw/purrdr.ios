@@ -4077,6 +4077,17 @@
         }
       }
     },
+    "Company computers may flag a long encrypted connection to another country. Ask your IT team first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "公司主機的監控可能標記這條長時間連到海外的加密連線，請先問 IT"
+          }
+        }
+      }
+    },
     "Completed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7819,17 +7830,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在主機清單打開這台主機,點「安裝或更新主機服務」。"
-          }
-        }
-      }
-    },
-    "In Hosts, open this host and turn Relay Mode on again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "到「主機」開啟這台主機，再開啟一次中繼模式。"
           }
         }
       }

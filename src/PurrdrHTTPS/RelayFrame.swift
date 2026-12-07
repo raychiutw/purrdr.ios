@@ -47,7 +47,7 @@ public struct RelayResumeRequest: Equatable, Sendable {
 
     /// 欄位順序固定(`v`、`session_id`、`last_received_seq`),位元組與測試向量一致。
     var json: Data {
-        Data(#"{"v":\#(Self.version),"session_id":"\#(sessionID)","last_received_seq":\#(lastReceivedSeq)}"#.utf8)
+        Data(#"{"v":\#(Self.version),"session_id":\#(RelayJSON.quoted(sessionID)),"last_received_seq":\#(lastReceivedSeq)}"#.utf8)
     }
 }
 
@@ -132,6 +132,8 @@ package struct RelayFrameCodec: Sendable {
         case RelayFrame.Kind.sequencedPart, RelayFrame.Kind.sequencedEnd:
             guard content.count >= 8 else { throw rejectPartial() }
             let seq = Self.readSequence(content)
+            // 序號從 1 起;0 不是合法的訊息序號。
+            guard seq >= 1 else { throw rejectPartial() }
             guard partialKind == .none || partialKind == .sequenced(seq) else { throw rejectPartial() }
             partialKind = .sequenced(seq)
             return try collect(Data(content.dropFirst(8)), isLast: kind == RelayFrame.Kind.sequencedEnd) {
@@ -193,26 +195,37 @@ package struct RelayFrameCodec: Sendable {
         text.utf8.count == 32 && text.utf8.allSatisfy { ($0 >= 0x30 && $0 <= 0x39) || ($0 >= 0x61 && $0 <= 0x66) }
     }
 
+    /// 接回請求的線上格式;JSONDecoder 嚴格比對型別(true 不是整數、1 不是布林、小數不是整數、負數不是 UInt64)。
+    private struct RequestWire: Decodable {
+        var v: Int
+        var session_id: String?
+        var last_received_seq: UInt64?
+    }
+
+    private struct ReplyWire: Decodable {
+        struct ErrorBody: Decodable { var code: String? }
+        var v: Int
+        var error: ErrorBody?
+        var resumed: Bool?
+        var last_received_seq: UInt64?
+    }
+
     private static func decodeRequest(_ content: Data) throws -> RelayResumeRequest {
-        guard let object = try? JSONSerialization.jsonObject(with: content) as? [String: Any], let version = object["v"] as? Int
-        else { throw RelayChannelError.corrupted }
-        guard version == RelayResumeRequest.version else { throw RelayChannelError.unsupportedResumeVersion }
-        guard let sessionID = object["session_id"] as? String, isSessionID(sessionID),
-              let last = (object["last_received_seq"] as? NSNumber).flatMap({ UInt64(exactly: $0.int64Value) })
-        else { throw RelayChannelError.corrupted }
+        guard let wire = try? JSONDecoder().decode(RequestWire.self, from: content) else { throw RelayChannelError.corrupted }
+        guard wire.v == RelayResumeRequest.version else { throw RelayChannelError.unsupportedResumeVersion }
+        guard let sessionID = wire.session_id, isSessionID(sessionID), let last = wire.last_received_seq else {
+            throw RelayChannelError.corrupted
+        }
         return RelayResumeRequest(sessionID: sessionID, lastReceivedSeq: last)
     }
 
     private static func decodeReply(_ content: Data) throws -> RelayResumeReply {
-        guard let object = try? JSONSerialization.jsonObject(with: content) as? [String: Any], let version = object["v"] as? Int
-        else { throw RelayChannelError.corrupted }
-        if let error = object["error"] as? [String: Any] {
-            return .rejected(code: error["code"] as? String ?? "relay_resume_failed")
+        guard let wire = try? JSONDecoder().decode(ReplyWire.self, from: content) else { throw RelayChannelError.corrupted }
+        if let error = wire.error {
+            return .rejected(code: error.code ?? "relay_resume_failed")
         }
-        guard version == RelayResumeRequest.version else { return .rejected(code: "relay_unsupported_version") }
-        guard let resumed = object["resumed"] as? Bool,
-              let last = (object["last_received_seq"] as? NSNumber).flatMap({ UInt64(exactly: $0.int64Value) })
-        else { throw RelayChannelError.corrupted }
+        guard wire.v == RelayResumeRequest.version else { return .rejected(code: "relay_unsupported_version") }
+        guard let resumed = wire.resumed, let last = wire.last_received_seq else { throw RelayChannelError.corrupted }
         return .accepted(resumed: resumed, lastReceivedSeq: last)
     }
 
@@ -221,8 +234,31 @@ package struct RelayFrameCodec: Sendable {
         case .accepted(let resumed, let last):
             Data(#"{"v":1,"resumed":\#(resumed),"last_received_seq":\#(last)}"#.utf8)
         case .rejected(let code):
-            Data(#"{"v":1,"error":{"code":"\#(code)","message":"\#(code)"}}"#.utf8)
+            Data(#"{"v":1,"error":{"code":\#(RelayJSON.quoted(code)),"message":\#(RelayJSON.quoted(code))}}"#.utf8)
         }
+    }
+}
+
+/// 組 JSON 字串字面值用的最小轉義(引號、反斜線、控制字元)。
+enum RelayJSON {
+    static func quoted(_ text: String) -> String {
+        var result = "\""
+        for scalar in text.unicodeScalars {
+            switch scalar {
+            case "\"": result += "\\\""
+            case "\\": result += "\\\\"
+            case "\n": result += "\\n"
+            case "\r": result += "\\r"
+            case "\t": result += "\\t"
+            default:
+                if scalar.value < 0x20 {
+                    result += "\\u" + String(format: "%04x", scalar.value)
+                } else {
+                    result.unicodeScalars.append(scalar)
+                }
+            }
+        }
+        return result + "\""
     }
 }
 
@@ -250,6 +286,8 @@ public struct RelaySecureChannel: RelayFrameChannel, Sendable {
 
     /// 解一則密文;文字訊息還沒收完最後一段時回 `nil`。
     public mutating func open(_ ciphertext: Data) throws -> RelayFrame? {
+        // Noise 一則訊息最多 65535 bytes:更長的不是合法密文,不用先解密。
+        guard ciphertext.count <= 65535 else { throw RelayChannelError.corrupted }
         let plaintext: Data
         do { plaintext = try transport.decrypt(ciphertext) } catch { throw RelayChannelError.corrupted }
         return try codec.decode(plaintext)
