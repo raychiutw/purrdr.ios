@@ -106,7 +106,7 @@ struct HTTPSHostConnectionRaceTests {
     /// 一秒內的等待(心跳逾時)在 `latch` 打開後才結束;其他(期限、心跳間隔)一直等到被取消。
     private static func heartbeatTimeoutAfter(_ latch: Latch) -> Sleep {
         { duration in
-            guard duration <= .seconds(1) else { return try await Task.sleep(for: .seconds(3600)) }
+            guard duration <= .seconds(1) else { return try await suspendUntilCancelled() }
             await latch.wait()
             try Task.checkCancellation()
         }

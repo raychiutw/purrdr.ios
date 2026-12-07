@@ -6,8 +6,8 @@ import Testing
 /// 每批移除後把 `ceiling` 調低(只准調低);移除紀錄在 #703 的 PR。
 @Suite("測試實際等待守門", .timeLimit(.minutes(1)))
 struct ActualSleepGuardTests {
-    /// 目前 tests/ 底下(不含本檔)`Task.sleep` 的出現次數上限。第三批:輪詢迴圈統一成 `pollWhile`(PurrdrTestSupport,輪詢只剩一處)、3 處多餘的固定等待改 `Task.yield()`(215 → 173);第一批:移除 DemoHostTests 一處 500 ms 的多餘等待(後面的 `eventually` 本來就會輪詢)。
-    static let ceiling = 173
+    /// 目前 tests/ 底下(不含本檔)`Task.sleep` 的出現次數上限。第四批:永不返回的替身統一成 `suspendUntilCancelled()`(PurrdrTestSupport,不靠時間)、2 處輪詢迴圈改 `pollWhile`(173 → 163);第三批:輪詢迴圈統一成 `pollWhile`(PurrdrTestSupport,輪詢只剩一處)、3 處多餘的固定等待改 `Task.yield()`(215 → 173);第一批:移除 DemoHostTests 一處 500 ms 的多餘等待(後面的 `eventually` 本來就會輪詢)。
+    static let ceiling = 163
 
     private static var testsRoot: URL {
         URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()

@@ -64,6 +64,12 @@ public actor DebounceGate {
     }
 }
 
+/// 一直等到所在的 task 被取消,然後丟 `CancellationError`(永不返回的替身用,取代「睡一小時」的假等待;#703)。
+/// 不靠時間,所以不會在測試結束後留下計時。
+public func suspendUntilCancelled() async throws {
+    try await DebounceGate().sleep(.zero)
+}
+
 /// `condition` 為真的期間輪詢等待(一變成假就返回;超過 `limit` 也返回,由呼叫端接著的斷言報錯)。
 ///
 /// 取代各測試自己寫的 `for … where … { try await Task.sleep }` 迴圈:輪詢只在這一處(#703)。
