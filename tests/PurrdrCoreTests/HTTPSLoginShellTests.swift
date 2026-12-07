@@ -147,7 +147,7 @@ struct HTTPSLoginShellTests {
         var events = shell.events.makeAsyncIterator()
         #expect(await events.next() == .output(Data("mine".utf8)))
 
-        await service.endStreams()
+        service.endStreams()
         var rest: [LoginShellEvent] = []
         while let event = await events.next() { rest.append(event) }
         #expect(rest.last == .disconnected)
