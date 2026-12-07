@@ -271,6 +271,21 @@ final class PaneTerminalUITests: XCTestCase {
             XCTAssertTrue(notice.waitUntilGone(timeout: 5), "說明沒有關掉")
         }
 
+        // 長按「選取文字」(#896、#1072):開出本機 buffer 的文字頁,內容含畫面文字、結尾沒有空白列。
+        step("長按選取文字開出文字頁") {
+            screen.press(forDuration: 1.0)
+            let select = app.buttons["terminal.selectText"].firstMatch
+            XCTAssertTrue(select.waitUntilExists(timeout: 5), "長按沒有出現「Select Text」")
+            select.tap()
+            let text = app.descendants(matching: .any)["terminal.selectText.text"].firstMatch
+            XCTAssertTrue(text.waitUntilExists(timeout: 10), "沒有開出選取文字頁")
+            let value = (text.value as? String) ?? ""
+            XCTAssertTrue(value.contains("demo@purrdr ledger %"), "文字頁沒有畫面內容:\(value)")
+            XCTAssertEqual(value, value.trimmingCharacters(in: .whitespacesAndNewlines), "結尾不該有空白列")
+            app.buttons["terminal.selectText.done"].firstMatch.tap()
+            XCTAssertTrue(text.waitUntilGone(timeout: 5), "文字頁沒有關掉")
+        }
+
         // 只在畫面顯示時持有 Pane 的尺寸(#357):進背景(鎖定也是)放開控制,回到前景自動以手機的格數重新接上,不必按「重新連線」。
         step("進背景再回前景自動接回") {
             XCUIDevice.shared.press(.home)

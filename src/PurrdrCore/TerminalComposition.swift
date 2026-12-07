@@ -98,12 +98,12 @@ public struct TerminalComposition: Sendable, Equatable {
         guard !isComposing else { return .system }
         switch key {
         case .returnKey:
-            if modes.usesKittyEscapeCodes, !modifiers.isEmpty {
+            if modes.sendsKittyCode(modifiers: modifiers) {
                 return .send(.key(.enter, modifiers: modifiers, applicationCursor: modes.applicationCursor))
             }
             return modifiers.contains(.alt) ? .send(.bytes(Data([0x1B, 0x0D]))) : .system
         case .deleteBackward:
-            if modes.usesKittyEscapeCodes, !modifiers.isEmpty {
+            if modes.sendsKittyCode(modifiers: modifiers) {
                 return .send(.key(.backspace, modifiers: modifiers, applicationCursor: modes.applicationCursor))
             }
             return modifiers.contains(.alt) ? .send(.bytes(Data([0x1B, 0x7F]))) : .system
@@ -149,6 +149,12 @@ extension TerminalProgramModes {
 
     /// 旗標裡有 Kitty 的消歧(1)或全部按鍵送跳脫碼(8)。
     var usesKittyEscapeCodes: Bool { kittyKeyboardFlags & (1 | 8) != 0 }
+
+    /// Enter／Backspace 要不要送 Kitty 碼:有修飾時旗標 1 或 8 都送;無修飾只有旗標 8 送(旗標 1 時照舊交給系統)。
+    func sendsKittyCode(modifiers: TerminalModifiers) -> Bool {
+        guard usesKittyEscapeCodes else { return false }
+        return !modifiers.isEmpty || kittyKeyboardFlags & 8 != 0
+    }
 
     /// Page Up／Down 不直接送 `CSI 5~` 時的去向：看不到模式交給 herdr,一般畫面本機捲一頁。
     func pageKeyHandling(_ direction: TerminalInput.ScrollDirection) -> TerminalHardwareKeyHandling? {

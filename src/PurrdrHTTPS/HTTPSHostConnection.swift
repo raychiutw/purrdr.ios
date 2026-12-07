@@ -510,8 +510,9 @@ public actor HTTPSHostConnection: HostConnection {
         case .codexPaneTitlePermissionDenied: CodexPaneTitleError.permissionDenied
         case .codexPaneTitleFailed: CodexPaneTitleError.failed(message.message)
         // 較新的主機服務才有的碼:保留主機的原文，不丟掉。0.58.0 協定新增、app 還沒對應操作的碼(裝置核准)
-        // 照同步前讀成 `unrecognized` 的方式處理,各自的票再接上。
-        case .unrecognized, .devicePendingApproval, .deviceApprovalClosed, .deviceApprovalCodeMismatch: HerdrError.herdr(code: message.herdrCode ?? "unrecognized", message: message.message)
+        // 照同步前讀成 `unrecognized` 的方式處理;待核准有專屬錯誤。
+        case .devicePendingApproval: HostServiceError.devicePendingApproval
+        case .unrecognized, .deviceApprovalClosed, .deviceApprovalCodeMismatch: HerdrError.herdr(code: message.herdrCode ?? "unrecognized", message: message.message)
         }
     }
 

@@ -31,6 +31,23 @@ struct TerminalTextSelectionTests {
 
     struct Boom: Error {}
 
+    @Test("本機 buffer 文字只修剪結尾的空白列,不動中間的空行與有字的列")
+    func trimsOnlyTrailingBlankLines() {
+        let trim = TerminalBufferText.trimmingTrailingBlankLines
+        #expect(trim("a\nb\n   \n\n  ") == "a\nb")
+        #expect(trim("a\n\nb\n") == "a\n\nb")
+        #expect(trim("a  \nb  ") == "a  \nb  ")
+        #expect(trim("   \n\n") == "")
+        #expect(trim("") == "")
+    }
+
+    @Test("選取文字頁載入本機 buffer 時去掉結尾空白列")
+    func loadTrimsLocalBuffer() async {
+        let model = SelectableTextModel(source: StubSource(.localBuffer), localText: { "line-1\nline-2\n    \n\n" })
+        await model.load()
+        #expect(model.text == "line-1\nline-2")
+    }
+
     @Test("認得重播取本機 buffer,不認得退回主機")
     func resolveBySupport() {
         #expect(TerminalTextSource.resolve(replayRecognized: true) == .localBuffer)
