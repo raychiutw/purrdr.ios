@@ -392,10 +392,10 @@ struct TerminalKeyBar: View {
         BarKey(id: "tab", title: "tab", label: String(localized: "Tab"), key: .tab),
         BarKey(id: "ctrl", title: "ctrl", label: String(localized: "Control"), modifier: .control),
         BarKey(id: "alt", title: "alt", label: String(localized: "Alt"), modifier: .alt),
-        BarKey(id: "left", symbol: "arrow.left", label: String(localized: "Left Arrow"), key: .left),
-        BarKey(id: "down", symbol: "arrow.down", label: String(localized: "Down Arrow"), key: .down),
-        BarKey(id: "up", symbol: "arrow.up", label: String(localized: "Up Arrow"), key: .up),
-        BarKey(id: "right", symbol: "arrow.right", label: String(localized: "Right Arrow"), key: .right),
+        BarKey(id: "left", symbol: "arrow.left", label: String(localized: "Left Arrow"), key: .left, repeatsWhenHeld: true),
+        BarKey(id: "down", symbol: "arrow.down", label: String(localized: "Down Arrow"), key: .down, repeatsWhenHeld: true),
+        BarKey(id: "up", symbol: "arrow.up", label: String(localized: "Up Arrow"), key: .up, repeatsWhenHeld: true),
+        BarKey(id: "right", symbol: "arrow.right", label: String(localized: "Right Arrow"), key: .right, repeatsWhenHeld: true),
         BarKey(id: "slash", title: "/", label: String(localized: "Slash"), key: .character("/")),
         BarKey(id: "hyphen", title: "-", label: String(localized: "Hyphen"), key: .character("-")),
         BarKey(id: "pipe", title: "|", label: String(localized: "Vertical Bar"), key: .character("|")),
@@ -485,15 +485,18 @@ struct BarKey: Identifiable {
     var label: String
     var key: TerminalKey?
     var modifier: TerminalModifiers?
+    /// 長按連續送出(方向鍵,#897)。
+    var repeatsWhenHeld: Bool
 
     init(id: String, title: String? = nil, symbol: String? = nil, label: String,
-         key: TerminalKey? = nil, modifier: TerminalModifiers? = nil) {
+         key: TerminalKey? = nil, modifier: TerminalModifiers? = nil, repeatsWhenHeld: Bool = false) {
         self.id = id
         self.title = title
         self.symbol = symbol
         self.label = label
         self.key = key
         self.modifier = modifier
+        self.repeatsWhenHeld = repeatsWhenHeld
     }
 }
 
@@ -502,10 +505,19 @@ struct BarKeyButton: View {
     let model: any TerminalSessionModel
     let screen: TerminalScreenHandle
 
+    @State private var repeatTask: Task<Void, Never>?
+    /// 長按已經送過了:放開時那次點擊不再多送一次。
+    @State private var didRepeat = false
+    @GestureState private var isPressing = false
+
     private var isLocked: Bool { key.modifier.map(model.modifiers.contains) ?? false }
 
     var body: some View {
         Button {
+            if didRepeat {
+                didRepeat = false
+                return
+            }
             if let modifier = key.modifier {
                 model.toggle(modifier)
             } else if let terminalKey = key.key {
@@ -531,7 +543,45 @@ struct BarKeyButton: View {
         .accessibilityValue(key.modifier == nil ? "" : (isLocked ? "Locked" : "Off"))
         .accessibilityAddTraits(isLocked ? .isSelected : [])
         .accessibilityIdentifier("terminal.key.\(key.id)")
+        .simultaneousGesture(holdToRepeat, including: key.repeatsWhenHeld ? .all : .subviews)
+        .onChange(of: isPressing) { _, pressing in
+            if pressing { startRepeating() } else { stopRepeating() }
+        }
+        .onDisappear { stopRepeating() }
     }
+
+    /// 方向鍵長按 0.4 秒後開始連續送出(之後每 0.1 秒,節奏在核心 `KeyRepeatPolicy`),放開即停(#897)。
+    /// 長按成功後才接零距離拖曳來偵測放開:0.4 秒內手指一動就是捲動按鍵列,不受影響。
+    /// 手指離開或手勢被取消時 `isPressing`(GestureState)自動回 false,所以不漏停。
+    private var holdToRepeat: some Gesture {
+        LongPressGesture(minimumDuration: KeyRepeatPolicy.standard.initialDelay.seconds)
+            .sequenced(before: DragGesture(minimumDistance: 0))
+            .updating($isPressing) { value, state, _ in
+                if case .second(true, _) = value { state = true }
+            }
+    }
+
+    private func startRepeating() {
+        guard key.repeatsWhenHeld, let terminalKey = key.key,
+              TerminalKeyBarState.isEnabled(isInteractive: model.isInteractive) else { return }
+        guard repeatTask == nil else { return }
+        didRepeat = true
+        let screen = screen
+        let policy = KeyRepeatPolicy(initialDelay: .zero, interval: KeyRepeatPolicy.standard.interval)
+        repeatTask = Task { await KeyRepeat.run(policy: policy, sleep: Sleeping.task) { screen.pressKeyBarKey(terminalKey) } }
+    }
+
+    private func stopRepeating() {
+        repeatTask?.cancel()
+        repeatTask = nil
+        guard didRepeat else { return }
+        // 放開時 Button 可能接著送出一次點擊:晚一個回合才清掉旗標,讓那次點擊被略過。
+        Task { didRepeat = false }
+    }
+}
+
+private extension Duration {
+    var seconds: Double { Double(components.seconds) + Double(components.attoseconds) / 1e18 }
 }
 
 /// 貼上剪貼簿文字(可能觸發系統的「允許貼上」)。不用 `PasteButton`:它的點擊範圍撐不到 44×44 pt。

@@ -150,6 +150,8 @@ public struct TopNavigationView: View {
             .task {
                 for await signature in NetworkPaths.signatures() { hosts.networkPathChanged(signature) }
             }
+            // 多種連線方式(#899):每 60 秒檢查有沒有更優先的路徑、讀不到時依順序換路。
+            .task { await hosts.runConnectionPathMonitor() }
             .onChange(of: scenePhase) { _, phase in
                 switch phase {
                 case .background: hosts.sceneDidEnterBackground(at: .now)

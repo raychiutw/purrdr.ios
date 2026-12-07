@@ -99,7 +99,7 @@ public struct HostConfiguration: Sendable, Hashable, Identifiable {
     /// 主機服務的主機 ID(`welcome.host_id`):用來認出同一台主機，不是憑證。舊版主機沒有。不同步。
     public var hostServiceID: String?
     /// 合併進來的其他連線方式(每種方式最多一個，不含 `connection`)。
-    /// 目前只記錄、保留給同步與日後的備援連線:實際連線只用 `connection`(合併後沒有自動換方式),#780 的現況。
+    /// 撥號順序是 `connections`(主要在前);讀不到時依序換路、連上後探測更優先的路徑(#899,`ConnectionPathSelector`)。
     public var alternateConnections: [Connection]
     /// 使用者選擇「不合併」:不再被問，也不當合併候選。
     public var keepSeparate: Bool
@@ -144,6 +144,35 @@ public struct HostConfiguration: Sendable, Hashable, Identifiable {
     public var connections: [Connection] { [connection] + alternateConnections }
     /// 指定連線方式的連線;沒有就 `nil`。
     public func connection(for method: ConnectionMethod) -> Connection? { connections.first { $0.method == method } }
+
+    /// 依指定的連線方式順序重排(多路徑的撥號順序,#899):第一個成為主要連線方式。
+    /// 沒列到的方式接在後面、保持原順序;不存在的方式略過;重複的只算第一次。不增減連線方式,也不改任何位址。
+    public func reordered(_ methods: [ConnectionMethod]) -> HostConfiguration {
+        var order: [Connection] = []
+        for method in methods {
+            if let found = connection(for: method), !order.contains(where: { $0.method == method }) { order.append(found) }
+        }
+        order += connections.filter { candidate in !order.contains { $0.method == candidate.method } }
+        var host = self
+        host.connection = order[0]
+        host.alternateConnections = Array(order.dropFirst())
+        return host
+    }
+
+    /// 加上第二種(或第三種)連線方式,排在最後;這種方式已經有了就不動(每種方式最多一個)。
+    public func addingAlternate(_ added: Connection) -> HostConfiguration {
+        guard connection(for: added.method) == nil else { return self }
+        var host = self
+        host.alternateConnections.append(added)
+        return host
+    }
+
+    /// 移除某個備用連線方式;主要連線方式與不存在的方式不動。
+    public func removingAlternate(_ method: ConnectionMethod) -> HostConfiguration {
+        var host = self
+        host.alternateConnections.removeAll { $0.method == method }
+        return host
+    }
 
     public var connectionMethod: ConnectionMethod { connection.method }
     /// SSH 連線方式的欄位;HTTPS 為 `nil`。

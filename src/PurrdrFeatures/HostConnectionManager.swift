@@ -12,6 +12,7 @@ final class HostConnectionManager {
     let https: HTTPSHostAdapter
     let demo: DemoHostAdapter
     private let demoChannel: any HostChannel
+    private let environment: HostAdapterEnvironment
     private let agentList: MergedAgentListModel
     private let pushService: PushService?
     private let diagnostics: DiagnosticLog
@@ -25,6 +26,7 @@ final class HostConnectionManager {
         demoConsent: any HostWriteConsentStore = InMemoryHostWriteConsentStore(), agentList: MergedAgentListModel,
         pushService: PushService?, diagnostics: DiagnosticLog, demoHostService: (any HostServiceTransport)? = nil
     ) {
+        self.environment = environment
         ssh = SSHHostAdapter(environment: environment)
         https = HTTPSHostAdapter(environment: environment)
         demo = DemoHostAdapter(channel: demoChannel, files: demoFiles, consent: demoConsent, hostServiceTransport: demoHostService)
@@ -40,6 +42,40 @@ final class HostConnectionManager {
         // 中繼模式也是經主機服務協定(`HTTPSHostConnection`),只有傳輸不同(#979)。
         case .https, .relay: https
         case .tailscaleSSH, .openSSH: ssh
+        }
+    }
+
+    /// 探測一條路徑通不通(#899):另開一條臨時連線試一下就關,不碰這台主機現有的連線。
+    /// 錯誤原樣丟出(認證失敗、主機身分變更由 `ConnectionPathFailure` 判斷不換路)。
+    func probe(_ path: HostConfiguration.Connection, of host: HostConfiguration) async throws {
+        let candidate = host.reordered([path.method])
+        switch path {
+        case .https(let address):
+            let hostID = host.id
+            let tokens = environment.hostService.tokens
+            guard (try? tokens.deviceToken(for: hostID)) != nil else { throw ConnectionPathProbeError.notPairedOnThisDevice }
+            let connection = environment.hostService.connection(for: candidate, address: address)
+            (connection as? HTTPSHostConnection)?.identityPinning.configure(
+                pin: host.needsReconfirmation ? nil : host.hostIdentityPin, onRemember: { _ in })
+            do {
+                _ = try await connection.hostServiceVersion()
+            } catch {
+                await connection.disconnect()
+                throw error
+            }
+            await connection.disconnect()
+        case .tailscaleSSH(let settings), .openSSH(let settings, _):
+            let channel = environment.makeChannel(settings.endpoint, settings.hostKeyPin, environment.credentials.provider(for: candidate))
+            do {
+                let exited: Bool = try await channel.runOnce(
+                    WakeProbe.command, deadline: HostCommandDeadline.probe, includesOpening: true, sleep: Sleeping.task
+                ) { session in try await session.read().exitStatus != nil }
+                _ = exited
+            } catch {
+                await channel.disconnect()
+                throw error
+            }
+            await channel.disconnect()
         }
     }
 
