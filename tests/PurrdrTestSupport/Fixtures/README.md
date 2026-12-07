@@ -235,3 +235,4 @@ AskUserQuestion 的分頁頭與多選、Codex 的 `›` 游標與 `Would you lik
 |---|---|---|
 | `relay-handshake/vectors.json` | purrdr.host 的 `fixtures/relay-handshake/vectors.json` 原樣複本(2026-12-07,purrdr.host master,ADR-0027;**不要手改**,規格改了就重新複製並看該目錄 README) | app 端 ML-KEM-768 加手寫 Noise NKpsk0 逐欄對拍(`RelayHandshakeVectorTests`):KEM 公鑰、解封裝的 shared secret、prologue、Noise 第一則、handshake hash、傳輸模式第一個密文、降級與竄改案例 |
 | `relay-resume/vectors.json` | purrdr.host 的 `fixtures/relay-resume/vectors.json` 原樣複本(2026-12-07,purrdr.host master,ADR-0029;**不要手改**,規格改了就重新複製並看該目錄 README) | 中繼接回與序號補送逐案對拍(`RelayResumeVectorTests`):明文框位元組(接回請求／回覆、有序號文字、ack)、分段與格式錯誤的處理、重送緩衝(上限、過期、ack)、接收端去重、ack 時機 |
+| `relay-pairing/vectors.json` | purrdr.host 的 `fixtures/relay-pairing/vectors.json` 原樣複本(2026-12-07,purrdr.host PR #264 分支 `integration/relay-pairing-host` commit `f9e2d55`,ADR-0030;**待 purrdr.host 合併後改為同步來源**,不要手改) | 純中繼配對(#1044):QR 連結格式、種類 11／12 明文位元組與格式錯誤的處理(`RelayPairingVectorTests`);限流時序是主機端的規則,app 不實作 |

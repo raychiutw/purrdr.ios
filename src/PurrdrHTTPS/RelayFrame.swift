@@ -248,6 +248,16 @@ public struct RelaySecureChannel: RelayFrameChannel, Sendable {
         try RelayFrameCodec.encode(frame).map { try transport.encrypt($0) }
     }
 
+    /// 把一則已經組好的明文(`[種類 1 byte][內容]`)直接加密;給還沒有 `RelayFrame` 對應的種類用(純中繼配對的種類 11、12,#1044)。
+    package mutating func sealPlaintext(_ plaintext: Data) throws -> Data {
+        try transport.encrypt(plaintext)
+    }
+
+    /// 解一則密文成明文,不經框格式解碼(同上)。
+    package mutating func openPlaintext(_ ciphertext: Data) throws -> Data {
+        do { return try transport.decrypt(ciphertext) } catch { throw RelayChannelError.corrupted }
+    }
+
     /// 解一則密文;文字訊息還沒收完最後一段時回 `nil`。
     public mutating func open(_ ciphertext: Data) throws -> RelayFrame? {
         let plaintext: Data
