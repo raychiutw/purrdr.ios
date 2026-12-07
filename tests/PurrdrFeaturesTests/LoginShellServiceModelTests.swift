@@ -131,9 +131,7 @@ private final class PTYOpeningRecorder: HostChannel, @unchecked Sendable {
     }
 
     var requests: [PTYRequest] {
-        lock.lock()
-        defer { lock.unlock() }
-        return opened
+        lock.withLock { opened }
     }
 
     func execute(_ command: String) async throws -> any ExecSession {
@@ -141,9 +139,7 @@ private final class PTYOpeningRecorder: HostChannel, @unchecked Sendable {
     }
 
     func openPTY(_ request: PTYRequest) async throws -> any PTYSession {
-        lock.lock()
-        opened.append(request)
-        lock.unlock()
+        lock.withLock { opened.append(request) }
         let initial: Data = output
         let stream = AsyncThrowingStream<Data, any Error> { continuation in
             continuation.yield(initial)
