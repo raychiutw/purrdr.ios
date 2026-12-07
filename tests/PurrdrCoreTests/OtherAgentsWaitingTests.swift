@@ -54,7 +54,7 @@ struct OtherAgentsWaitingTests {
         let (model, host, observing) = await Self.ready(pending: [AgentRequestBoardTests.permission("b", pane: "w1:p2")])
 
         host.push(.closed(id: "b", outcome: .answeredOnTerminal))
-        await Self.waitWhile { model.otherAwaitingCount(excludingPane: "w1:p1") != 0 }
+        await pollWhile { model.otherAwaitingCount(excludingPane: "w1:p1") != 0 }
 
         #expect(model.otherAwaitingCount(excludingPane: "w1:p1") == 0)
         observing.cancel()
