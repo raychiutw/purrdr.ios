@@ -19,6 +19,10 @@ final class NotificationService: UNNotificationServiceExtension {
             hostNames: UserDefaultsPushHostNames().load())
         mutable.title = enriched.title
         mutable.subtitle = enriched.subtitle
+        // #961:後台帶了預覽(使用者在該主機開了「通知帶內容」)就把內文換成預覽。
+        if let preview = PushNotificationEnrichment.previewBody(current: mutable.body, userInfo: request.content.userInfo) {
+            mutable.body = preview
+        }
         contentHandler(mutable)
     }
 
