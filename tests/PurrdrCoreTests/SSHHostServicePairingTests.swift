@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrCore
 import PurrdrHTTPS
+import PurrdrTestSupport
 import Synchronization
 import Testing
 
@@ -153,7 +154,7 @@ struct SSHHostServicePairingTests {
                 // 第一次立刻逾時;之後的期限不會到。
                 sleep: { _ in
                     if expired.withLock({ state in defer { state = false }; return state }) { return }
-                    try await Task.sleep(for: .seconds(3_600))
+                    try await suspendUntilCancelled()
                 }),
             deviceName: "iPhone")
 

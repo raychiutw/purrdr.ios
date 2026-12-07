@@ -141,17 +141,13 @@ struct HTTPSAgentRequestsTests {
         let reader = Task {
             var updates = try await connection.subscribeToAgentRequests().makeAsyncIterator()
             _ = try await updates.next()
-            try await Task.sleep(for: .seconds(30))
+            try await suspendUntilCancelled()
         }
-        for _ in 0..<100 where socket.messages(ofType: "agent_requests.subscribe").isEmpty {
-            try await Task.sleep(for: .milliseconds(20))
-        }
+        await pollWhile(limit: .seconds(5)) { socket.messages(ofType: "agent_requests.subscribe").isEmpty }
         try await Task.sleep(for: .milliseconds(200))
 
         reader.cancel()
-        for _ in 0..<100 where socket.messages(ofType: "agent_requests.unsubscribe").isEmpty {
-            try await Task.sleep(for: .milliseconds(50))
-        }
+        await pollWhile(limit: .seconds(5)) { socket.messages(ofType: "agent_requests.unsubscribe").isEmpty }
 
         #expect(socket.messages(ofType: "agent_requests.unsubscribe").count == 1)
     }

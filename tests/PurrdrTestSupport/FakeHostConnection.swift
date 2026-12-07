@@ -741,7 +741,7 @@ private struct FakePaneTerminalTransport: PaneTerminalTransport {
         case .content(let replay): return replay
         case .failure: throw FakeHostConnectionError.unsupported
         case .hang:
-            try await Task.sleep(for: .seconds(3600))
+            try await suspendUntilCancelled()
             return nil
         }
     }

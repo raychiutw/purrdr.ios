@@ -39,7 +39,7 @@ struct HostScriptTimeLimitTests {
             """
         let session = try await host.execute(Self.posixCommand(HostScriptTimeLimit.posix(stuck, seconds: "2")))
         let stdinCloser = Task {
-            try await Task.sleep(for: .seconds(90))
+            try await suspendUntilCancelled()
             await session.closeStdin()
         }
         defer { stdinCloser.cancel() }
