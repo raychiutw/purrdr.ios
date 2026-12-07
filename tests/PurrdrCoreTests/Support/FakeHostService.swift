@@ -81,6 +81,12 @@ final class FakeHostService: Sendable {
         var terminalReplayIndexes: [Int]?
         /// 非 `nil` 時 `pane.terminal.replay.end` 宣稱的分塊數(模擬少送);`nil` 是實際數量。
         var terminalReplayDeclaredChunks: Int?
+        /// 登入 Shell(`shell.*`,purrdr.host#208):開成功時給的 `shell_id`。
+        var shellID = "sh1"
+        /// `shell.attach` 的重播分塊;`shell.attach` 只認得 `shellID`,其他回 `shell_not_found`。
+        var shellReplayChunks: [Data] = []
+        /// 非 `nil` 時 `shell.open` 以這個錯誤碼失敗(例如 `shell_limit_reached`;唯讀裝置一律 `read_only_device`)。
+        var shellOpenErrorCode: String?
         var subscribeReply: SubscribeReply = .accept
         /// `false` 時不回 pong(模擬卡住的連線)。
         var answersPings = true
@@ -601,6 +607,37 @@ final class FakeHostService: Sendable {
                 "alternate_scroll": true, "kitty_keyboard_flags": 0,
             ])))
             return outgoing
+        case "shell.open":
+            if let token = Self.token(authorization), settings.readOnlyTokens.contains(token) {
+                return [.text(Self.error(requestID, "read_only_device"))]
+            }
+            if let code = settings.shellOpenErrorCode { return [.text(Self.error(requestID, code))] }
+            return [.text(Self.json(["type": "shell.open.result", "request_id": requestID ?? "", "shell_id": settings.shellID]))]
+        case "shell.attach":
+            guard message["shell_id"] as? String == settings.shellID else { return [.text(Self.error(requestID, "shell_not_found"))] }
+            var outgoing: [Outgoing] = [.text(Self.json(["type": "shell.attach.result", "request_id": requestID ?? "", "shell_id": settings.shellID]))]
+            outgoing += settings.shellReplayChunks.enumerated().map { index, bytes in
+                .text(Self.json([
+                    "type": "pane.terminal.replay.chunk", "request_id": requestID ?? "", "index": index, "width": 40, "height": 12,
+                    "bytes": bytes.base64EncodedString(),
+                ]))
+            }
+            outgoing.append(.text(Self.json([
+                "type": "pane.terminal.replay.end", "request_id": requestID ?? "", "chunks": settings.shellReplayChunks.count,
+                "width": 40, "height": 12, "history_lines": 0, "cursor_row": 0, "cursor_column": 0,
+                "cursor_visible": true, "alt_screen": false, "mouse_mode": "none", "mouse_encoding": "default",
+                "application_cursor": true, "application_keypad": false, "bracketed_paste": true, "focus_reporting": false,
+                "alternate_scroll": true, "kitty_keyboard_flags": 0,
+            ])))
+            return outgoing
+        case "shell.close":
+            guard message["shell_id"] as? String == settings.shellID else { return [.text(Self.error(requestID, "shell_not_found"))] }
+            return [
+                .text(Self.json(["type": "shell.close.result", "request_id": requestID ?? ""])),
+                .text(Self.json(["type": "shell.closed", "shell_id": settings.shellID, "reason": "closed"])),
+            ]
+        case "shell.input", "shell.resize", "shell.detach":
+            return []
         case "pane.terminal.input", "pane.terminal.resize", "pane.terminal.scroll":
             if let token = Self.token(authorization), settings.readOnlyTokens.contains(token) {
                 return [.text(Self.error(nil, "read_only_device"))]

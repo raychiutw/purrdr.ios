@@ -25,6 +25,8 @@ actor HostServiceSession {
     private var queueObservers: [UUID: AsyncThrowingStream<HostServiceProtocol.QueueChanged, any Error>.Continuation] = [:]
     /// 回應是一串訊息的請求(Pane 終端機重播的分塊與結束標記,#902):請求識別碼 → 依序收訊息的方式。
     private var replies: [String: Messages.Continuation] = [:]
+    /// 登入 Shell 的推送(`shell.output` 等,以 `shell_id` 識別、不屬於任何串流):每個觀察者都收到,自己依 `shell_id` 篩(purrdr.host#208)。
+    private var shellObservers: [UUID: Messages.Continuation] = [:]
     private var nextRequestNumber = 0
     private var nextStreamNumber = 0
     private var reader: Task<Void, Never>?
@@ -159,6 +161,23 @@ actor HostServiceSession {
 
     private func stopReplies(_ requestID: String) {
         replies[requestID] = nil
+    }
+
+    /// 開始收登入 Shell 的推送(在送出 `shell.open`／`shell.attach` 之前呼叫,才不會漏掉緊接著到的輸出);連線結束時以結束原因失敗。
+    func observeShells() -> (id: UUID, messages: Messages) {
+        let (messages, continuation) = Messages.makeStream()
+        let id = UUID()
+        if let ending {
+            continuation.finish(throwing: ending)
+        } else {
+            shellObservers[id] = continuation
+        }
+        continuation.onTermination = { _ in Task { await self.stopObservingShells(id) } }
+        return (id, messages)
+    }
+
+    func stopObservingShells(_ id: UUID) {
+        shellObservers.removeValue(forKey: id)?.finish()
     }
 
     /// 開始收 `queue.changed` 推送;連線結束時以結束原因結束。呼叫端先開再讀佇列，才不會漏掉中間的變動。
@@ -412,6 +431,8 @@ actor HostServiceSession {
         switch message {
         case .queueChanged(let change):
             for continuation in queueObservers.values { continuation.yield(change) }
+        case .shellOutput, .shellDetached, .shellClosed, .shellInputModes:
+            for continuation in shellObservers.values { continuation.yield(message) }
         case .requestAccepted(let accepted):
             // 主機已收下(#892):結果之後以同一個請求識別碼另外回,請求繼續等。
             if pending[accepted.requestId] != nil { acceptanceObservers[accepted.requestId]?() }
@@ -462,6 +483,9 @@ actor HostServiceSession {
         let repliers = replies
         replies = [:]
         for continuation in repliers.values { continuation.finish(throwing: error) }
+        let shells = shellObservers
+        shellObservers = [:]
+        for continuation in shells.values { continuation.finish(throwing: error) }
         let observers = queueObservers
         queueObservers = [:]
         for continuation in observers.values { continuation.finish(throwing: error) }

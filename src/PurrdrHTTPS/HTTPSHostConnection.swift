@@ -437,6 +437,9 @@ public actor HTTPSHostConnection: HostConnection {
         case .herdrCapabilityMissing: HostServiceError.herdrCapabilityMissing
         case .herdrError: HerdrError.herdr(code: message.herdrCode ?? "herdr_error", message: message.message)
         case .readOnlyDevice: HostServiceError.readOnlyDevice
+        // 登入 Shell(purrdr.host#208)。
+        case .shellLimitReached: LoginShellError.limitReached
+        case .shellNotFound: LoginShellError.notFound
         case .pairingCodeInvalid: HostServiceError.pairingCodeInvalid
         case .pairingCodeExpired: HostServiceError.pairingCodeExpired
         case .transcriptAbsent: TranscriptReadError.absent
@@ -494,9 +497,9 @@ public actor HTTPSHostConnection: HostConnection {
         case .codexPaneTitleConfigUnsafe: CodexPaneTitleError.configUnsafe
         case .codexPaneTitlePermissionDenied: CodexPaneTitleError.permissionDenied
         case .codexPaneTitleFailed: CodexPaneTitleError.failed(message.message)
-        // 較新的主機服務才有的碼:保留主機的原文，不丟掉。0.58.0 協定新增、app 還沒對應操作的碼(登入 Shell、裝置核准)
+        // 較新的主機服務才有的碼:保留主機的原文，不丟掉。0.58.0 協定新增、app 還沒對應操作的碼(裝置核准)
         // 照同步前讀成 `unrecognized` 的方式處理,各自的票再接上。
-        case .unrecognized, .shellLimitReached, .shellNotFound, .devicePendingApproval, .deviceApprovalClosed, .deviceApprovalCodeMismatch: HerdrError.herdr(code: message.herdrCode ?? "unrecognized", message: message.message)
+        case .unrecognized, .devicePendingApproval, .deviceApprovalClosed, .deviceApprovalCodeMismatch: HerdrError.herdr(code: message.herdrCode ?? "unrecognized", message: message.message)
         }
     }
 
