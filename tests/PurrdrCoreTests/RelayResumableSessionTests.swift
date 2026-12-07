@@ -258,7 +258,7 @@ struct RelayResumableSessionTests {
     func retriesWithBackoff() async throws {
         let rig = try await makeRig()
         defer { Task { await rig.stop() } }
-        rig.network.failNextConnections(with: [HostServiceError.unreachable, RelayConnectionError.deviceLimit, HostServiceError.unreachable])
+        rig.network.failNextConnections(with: [HostServiceError.unreachable, RelayConnectionError.overloaded, HostServiceError.unreachable])
         try await rig.session.send("m1")
         try await waitUntil { rig.network.host.delivered.count == 1 }
 
