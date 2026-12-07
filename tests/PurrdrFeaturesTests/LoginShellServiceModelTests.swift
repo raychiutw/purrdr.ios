@@ -174,6 +174,54 @@ struct LoginShellServiceModelTests {
         #expect(shells.read { $0.sent } == Data("ls\r".utf8))
     }
 
+    @Test("主機回報 application cursor:方向鍵寫 SS3,關掉後回 CSI(#907)")
+    func hostReportedApplicationCursor() async throws {
+        let shells = FakeLoginShells()
+        let (model, _) = await Self.connected(shells)
+
+        shells.push(.inputModes(LoginShellInputModes(applicationCursor: true)), to: "sh1")
+        await LoginShellModelTests.eventually { model.reportedInputModes?.applicationCursor == true }
+        model.press(.up, adding: [], applicationCursor: false)
+        shells.push(.inputModes(LoginShellInputModes(applicationCursor: false)), to: "sh1")
+        await LoginShellModelTests.eventually { model.reportedInputModes?.applicationCursor == false }
+        model.press(.up, adding: [], applicationCursor: true)
+        let expected = Data("\u{1B}OA\u{1B}[A".utf8)
+        await LoginShellModelTests.eventually { shells.read { $0.sent }.count >= expected.count }
+
+        #expect(shells.read { $0.sent } == expected)
+    }
+
+    @Test("主機回報 Kitty 旗標:Shift+Enter 寫 CSI 13;2 u;旗標關掉後不再編碼(#907)")
+    func hostReportedKitty() async throws {
+        let shells = FakeLoginShells()
+        let (model, _) = await Self.connected(shells)
+
+        shells.push(.inputModes(LoginShellInputModes(kittyKeyboardFlags: 1)), to: "sh1")
+        await LoginShellModelTests.eventually { model.reportedInputModes?.kittyKeyboardFlags == 1 }
+        model.press(.enter, adding: .shift, applicationCursor: false)
+        shells.push(.inputModes(LoginShellInputModes(kittyKeyboardFlags: 0)), to: "sh1")
+        await LoginShellModelTests.eventually { model.reportedInputModes?.kittyKeyboardFlags == 0 }
+        model.press(.enter, adding: .shift, applicationCursor: false)
+        let expected = Data("\u{1B}[13;2u\r".utf8)
+        await LoginShellModelTests.eventually { shells.read { $0.sent }.count >= expected.count }
+
+        #expect(shells.read { $0.sent } == expected)
+    }
+
+    @Test("沒有 shell.input_modes 事件(舊主機服務):維持畫面傳來的編碼,沒有 Kitty")
+    func withoutReportedModesKeepsLegacyEncoding() async throws {
+        let shells = FakeLoginShells()
+        let (model, _) = await Self.connected(shells)
+
+        #expect(model.reportedInputModes == nil)
+        model.press(.up, adding: [], applicationCursor: true)
+        model.press(.enter, adding: .shift, applicationCursor: false)
+        let expected = Data("\u{1B}OA\r".utf8)
+        await LoginShellModelTests.eventually { shells.read { $0.sent }.count >= expected.count }
+
+        #expect(shells.read { $0.sent } == expected)
+    }
+
     @Test("離開畫面(掛斷):只放開,不關閉;shellID 留著")
     func hangUpDetaches() async throws {
         let shells = FakeLoginShells()

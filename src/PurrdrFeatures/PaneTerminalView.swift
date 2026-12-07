@@ -694,12 +694,15 @@ struct TerminalScreen: UIViewRepresentable {
             switch input {
             case .bytes(let bytes): model.type(bytes)
             case .key(let key, let modifiers, let applicationCursor): model.press(key, adding: modifiers, applicationCursor: applicationCursor)
-            case .paste(let text): model.paste(text, bracketed: view?.bracketedPasteMode ?? false)
+            case .paste(let text):
+                let bracketed: Bool = model.reportedInputModes?.bracketedPaste ?? view?.bracketedPasteMode ?? false
+                model.paste(text, bracketed: bracketed)
             }
         }
         // herdr 的串流不轉送終端機模式：Pane 終端機看不到，只有登入 Shell 讀模擬器。
         screen.textInput.programModes = { [model, weak view] in
             guard model.seesProgramModes, let view else { return .hiddenByHerdr }
+            if let reported = model.reportedInputModes { return .hostReported(reported) }
             return view.visibleProgramModes
         }
         screen.textInput.onScrollPageLocally = { [weak view] direction in
