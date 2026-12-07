@@ -73,7 +73,8 @@ struct RelayPairingModelTests {
     static func invitation(relay: Bool = true) throws -> RelayPairingInvitation {
         var link = "purrdr://pair?address=https%3A%2F%2Fstudio.example.ts.net&code=K7QM-2XPA"
         if relay { link += "&relay_key_hash=\(keyHash)&host_fingerprint=\(fingerprint)" }
-        return try #require(RelayPairingInvitation(link: try #require(URL(string: link))))
+        let url = try #require(URL(string: link))
+        return try #require(RelayPairingInvitation(link: url))
     }
 
     final class Saved {
