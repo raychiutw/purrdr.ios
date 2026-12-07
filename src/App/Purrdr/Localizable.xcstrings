@@ -1056,7 +1056,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "手動輸入的代碼無法用在中繼模式。"
+            "value" : "手動輸入的配對碼無法用在中繼模式。"
           }
         }
       }
@@ -3357,7 +3357,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請對照主機上的代碼，或重新掃描 QR code。"
+            "value" : "請對照主機上的配對碼，或重新掃描 QR code。"
           }
         }
       }
@@ -16436,7 +16436,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這組代碼不對"
+            "value" : "這組配對碼不對"
           }
         }
       }
@@ -20419,7 +20419,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "改為輸入代碼"
+            "value" : "改為輸入配對碼"
           }
         }
       }
