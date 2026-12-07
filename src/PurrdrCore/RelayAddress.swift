@@ -65,3 +65,37 @@ public enum RelayModeAvailability {
     /// 選中繼模式時顯示的提醒(公司主機的監控可能標記這條長時間連到海外的加密連線)。
     public static let corporateMonitoringWarning = "公司主機的監控可能標記這條長時間連到海外的加密連線，請先問 IT"
 }
+
+/// 後台發的中繼憑證加上這個環境的中繼服務網址(#1047,purrdr.server#87)。
+public struct RelayTicketGrant: Sendable, Equatable {
+    public let ticket: String
+    /// 後台下發的 `relayUrl`;`nil` 代表後台沒給或不合規格(後台尚未開通中繼網址)。
+    public let relayURL: URL?
+
+    public init(ticket: String, relayURL: URL?) {
+        self.ticket = ticket
+        self.relayURL = relayURL
+    }
+}
+
+/// 後台下發的中繼網址規格(purrdr.server#87、purrdr.host#258):`wss://<網域>`,不帶路徑、query、fragment、帳密,
+/// **直接用它連線、不再拼路徑**。app 不內建任何預設網址(production 與 stage 各自取後台給的值)。
+public enum RelayURL {
+    /// 合規回傳網址,否則 `nil`(後台本來就會把不合規的值整個省略,這裡再擋一次)。
+    public static func validated(_ text: String?) -> URL? {
+        guard let text, !text.isEmpty, text.utf8.allSatisfy({ $0 > 0x20 && $0 < 0x7f }),
+              let components = URLComponents(string: text), let url = components.url
+        else { return nil }
+        guard components.scheme?.lowercased() == "wss", let host = components.host, !host.isEmpty,
+              components.user == nil, components.password == nil, components.query == nil, components.fragment == nil,
+              components.path.isEmpty, !text.contains("?"), !text.contains("#"), !text.hasSuffix("/")
+        else { return nil }
+        return url
+    }
+}
+
+/// 中繼服務的網址還拿不到(#1047):連線端不猜網址,明確失敗;畫面文字由上層決定。
+public enum RelayEndpointError: Error, Equatable, Sendable {
+    /// 後台沒下發 `relayUrl`(舊後台,或營運者還沒開通中繼網址)。
+    case notProvisioned
+}

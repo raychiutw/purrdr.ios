@@ -97,7 +97,9 @@ enum ProductionEnvironment {
                         hostService: .system(
                             deviceName: UIDevice.current.model,
                             appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String,
-                            diagnostics: diagnosticEvents),
+                            diagnostics: diagnosticEvents,
+                            // 中繼模式(#1047):用會員工作階段領憑證,中繼服務網址由後台隨憑證下發(production 與 stage 各自的值,app 不內建)。
+                            relay: RelayRuntime(session: session, deviceID: { try KeychainPushDeviceID().load() })),
                         // 最新的主機服務版本從 purrdr.host 的 GitHub Release 取得,主機服務發版時 app 不用改版號(#362)。
                         hostServiceUpdates: HostServiceUpdates(
                             releases: GitHubHostServiceReleases(), appEnvironment: BackendConfiguration.backend.environment,
