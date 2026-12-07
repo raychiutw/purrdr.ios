@@ -49,7 +49,7 @@ struct DemoHostTests {
 
         #expect(try await iterator.next() == .subscriptionStarted)
         let next = Task { try await iterator.next() }
-        try await Task.sleep(for: .milliseconds(50))
+        await Task.yield()
         // 串流沒有結束：取消前拿不到下一項。
         next.cancel()
         #expect(try await next.value == nil)
@@ -78,7 +78,7 @@ struct DemoHostTests {
     func pendingTranscriptScenarioNeverAnswers() async throws {
         let demo = DemoConversationReader(host: DemoHost(scenario: .transcriptPending))
         let locating = Task { try await demo.locate(sessionID: "d3m0d3m0-0000-4000-8000-000000000001", cwd: "/Users/demo/ledger") }
-        try await Task.sleep(for: .milliseconds(50))
+        await Task.yield()
         locating.cancel()
 
         await #expect(throws: (any Error).self) { _ = try await locating.value }

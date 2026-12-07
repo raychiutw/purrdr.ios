@@ -191,12 +191,8 @@ struct TailscaleCheckChannelTests {
 
 /// 輪詢到條件成立(上限 `asyncWaitLimit`;條件一成立就返回)。
 func eventually(_ condition: () -> Bool, sourceLocation: SourceLocation = #_sourceLocation) async throws {
-    let deadline = ContinuousClock.now + asyncWaitLimit
-    while ContinuousClock.now < deadline {
-        if condition() { return }
-        try await Task.sleep(for: .milliseconds(20))
-    }
-    Issue.record("等不到條件成立", sourceLocation: sourceLocation)
+    await pollWhile(interval: .milliseconds(20)) { !condition() }
+    if !condition() { Issue.record("等不到條件成立", sourceLocation: sourceLocation) }
 }
 
 /// 記錄主機通道回報的 check mode 提示(`nil` = 收起)。

@@ -107,7 +107,7 @@ struct NewChatShellTests {
         service.hold("sessions.list")
 
         let refresh = Task { await model.refreshSessions() }
-        for _ in 0..<200 where service.requests(of: "sessions.list").isEmpty { try? await Task.sleep(for: .milliseconds(5)) }
+        await pollWhile(interval: .milliseconds(5)) { service.requests(of: "sessions.list").isEmpty }
         model.selection = .shell
         service.releaseHeld()
         await refresh.value

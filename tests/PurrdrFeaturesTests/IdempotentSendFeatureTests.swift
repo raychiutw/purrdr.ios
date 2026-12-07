@@ -31,14 +31,8 @@ struct IdempotentSendFeatureTests {
 
     /// 等條件成立(讓出主執行緒給背景 task)。
     static func eventually(_ condition: @MainActor () async -> Bool) async -> Bool {
-        let clock = ContinuousClock()
-        let deadline = clock.now.advanced(by: asyncWaitLimit)
-        while clock.now < deadline {
-            if await condition() { return true }
-            await Task.yield()
-            try? await Task.sleep(for: .milliseconds(5))
-        }
-        return false
+        await pollWhile { !(await condition()) }
+        return await condition()
     }
 
     // MARK: - 聊天

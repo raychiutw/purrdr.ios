@@ -80,7 +80,7 @@ struct FakeHostConnectionTypedStubTests {
         await connection.hold("pane.read")
 
         let read = Task { try await connection.readPaneScreen(paneID: "w1:p1", lines: 40, format: .text) }
-        while await connection.heldCount == 0 { try await Task.sleep(for: .milliseconds(5)) }
+        await pollWhile(interval: .milliseconds(5)) { await connection.heldCount == 0 }
         await connection.releaseHeld()
 
         #expect(try await read.value == "screen")

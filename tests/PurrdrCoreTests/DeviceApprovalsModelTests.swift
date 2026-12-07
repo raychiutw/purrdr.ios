@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrTestSupport
 import Synchronization
 import Testing
 
@@ -42,7 +43,7 @@ struct DeviceApprovalsModelTests {
     }
 
     private static func waitWhile(_ condition: @MainActor () -> Bool) async {
-        for _ in 0..<500 where condition() { try? await Task.sleep(for: .milliseconds(10)) }
+        await pollWhile(interval: .milliseconds(10)) { condition() }
     }
 
     private static func observe(_ model: DeviceApprovalsModel, host: FakeHost, pending: [DeviceApprovalRequest] = []) async -> Task<Void, Never> {

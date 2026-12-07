@@ -252,7 +252,7 @@ struct SSHBridgeWebSocketTests {
         let (socket, _) = try await Self.open(peer)
 
         let waiting = Task { try await socket.receive() }
-        try await Task.sleep(for: .milliseconds(50))
+        await Task.yield()
         waiting.cancel()
         let outcome = await waiting.result
         peer.send(opcode: 0x1, Data("after".utf8))

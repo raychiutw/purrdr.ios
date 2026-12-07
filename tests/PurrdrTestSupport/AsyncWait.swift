@@ -63,3 +63,18 @@ public actor DebounceGate {
         waiting.removeValue(forKey: id)?.resume(throwing: CancellationError())
     }
 }
+
+/// `condition` 為真的期間輪詢等待(一變成假就返回;超過 `limit` 也返回,由呼叫端接著的斷言報錯)。
+///
+/// 取代各測試自己寫的 `for … where … { try await Task.sleep }` 迴圈:輪詢只在這一處(#703)。
+/// 條件在呼叫端的隔離區(例如 `@MainActor` 測試)執行;所在的 task 被取消時立刻返回。
+public func pollWhile(
+    limit: Duration = asyncWaitLimit, interval: Duration = .milliseconds(5),
+    isolation: isolated (any Actor)? = #isolation, _ condition: () async -> Bool
+) async {
+    let deadline = ContinuousClock.now + limit
+    while await condition() {
+        guard ContinuousClock.now < deadline, !Task.isCancelled else { return }
+        try? await Task.sleep(for: interval)
+    }
+}
