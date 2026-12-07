@@ -4,8 +4,23 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrSSH
 
-/// 登入 Shell(行為規格 F13、GLOSSARY):對主機開 PTY(`pty-req` + `shell`),由 sshd 以登入模式執行使用者預設的 shell,
-/// 背後沒有 herdr Pane。尺寸改變以 `window-change` 送出(去抖 250 ms)。
+/// 一台主機的登入 Shell 記憶(purrdr.host#208):離開畫面只是放開,shell 繼續在主機上跑;
+/// 這裡記著它的 id,下次進畫面(新的 model)接上同一個。每台主機一份,放在 `HostMember` 上。
+@MainActor
+public final class LoginShellSlot {
+    public var shellID: String?
+
+    public init(shellID: String? = nil) {
+        self.shellID = shellID
+    }
+}
+
+/// 登入 Shell(行為規格 F13、GLOSSARY):背後沒有 herdr Pane。
+///
+/// 主機服務有 `login_shell` 能力時(SSH 與 HTTPS 一樣)shell 由主機服務持有:離開畫面、進背景、斷線只是放開,
+/// 回來接上並重播離開期間的輸出,手動關閉(`closeSession()`)才結束。
+/// 沒有能力時維持舊做法:對主機開 PTY(`pty-req` + `shell`),由 sshd 以登入模式執行使用者預設的 shell,掛斷就結束。
+/// 尺寸改變以 `window-change` 送出(去抖 250 ms)。
 ///
 /// 跟 Pane 終端機不同:bytes 直接進出 PTY,終端機模擬器看得到程式的模式(bracketed paste、滑鼠),
 /// scrollback 也在本機，所以滑動交給模擬器自己捲。
@@ -31,6 +46,9 @@ public final class LoginShellModel: TerminalSessionModel, TerminalTextSelecting 
     public var seesProgramModes: Bool { true }
 
     private let channel: any HostChannel
+    /// 主機服務的登入 Shell;`nil` 只走 PTY。
+    private let shells: (any LoginShellHosting)?
+    private let slot: LoginShellSlot
     private let resizeDebounce: Duration
     /// 去抖用的等待;測試注入假的。
     private let sleep: Sleep
@@ -44,15 +62,28 @@ public final class LoginShellModel: TerminalSessionModel, TerminalTextSelecting 
     private var pending: [Data] = []
     /// 開不起來的原因(主機的錯誤)。
     private var failure: String?
+    /// 這次連線走哪一條路;開連線時才決定(要問主機有沒有 `login_shell`)。
+    private var mode: Mode = .undecided
+    private var connection: LoginShellConnection?
+    /// 是我們自己放開的(離開畫面、進背景),`resume()` 才會接回去。
+    private var releasedByUs = false
+    private var detachTask: Task<Void, Never>?
+
+    private enum Mode {
+        case undecided, service, pty
+    }
 
     public init(
-        channel: any HostChannel, title: String, resizeDebounce: Duration = .milliseconds(250),
+        channel: any HostChannel, title: String, shells: (any LoginShellHosting)? = nil, slot: LoginShellSlot = LoginShellSlot(),
+        resizeDebounce: Duration = .milliseconds(250),
         sleep: @escaping Sleep = Sleeping.task,
         fontSizeStore: any TerminalFontSizeStore = InMemoryTerminalFontSizeStore(),
         systemFontSize: @escaping () -> Double = { TerminalFontSize.default }
     ) {
         fontSizing = TerminalFontSizing(store: fontSizeStore, systemFontSize: systemFontSize)
         self.channel = channel
+        self.shells = shells
+        self.slot = slot
         self.title = title
         self.resizeDebounce = resizeDebounce
         self.sleep = sleep
@@ -126,17 +157,71 @@ public final class LoginShellModel: TerminalSessionModel, TerminalTextSelecting 
 
     public func takeOver() {}
 
-    /// 掛斷：關閉 PTY(主機送 SIGHUP 給 shell)。不會自動重連。
+    /// 掛斷。主機服務的 shell:只放開(shell 繼續跑,`resume()` 接回來);PTY:關閉(主機送 SIGHUP 給 shell),不會自動重連。
     public func hangUp() {
         resizeTask?.cancel()
         generation += 1
-        outbox?.yield(.close)
+        if mode == .service {
+            releasedByUs = true
+            let connection = connection
+            self.connection = nil
+            detachTask = Task { await connection?.detach() }
+        } else {
+            outbox?.yield(.close)
+        }
         outbox?.finish()
         outbox = nil
         switch status {
         case .connecting, .connected: status = .disconnected
         default: break
         }
+    }
+
+    /// 回到畫面:主機服務的 shell 接回去(重播離開期間的輸出);PTY 不重連。
+    public func resume() {
+        guard mode == .service, releasedByUs, status == .disconnected else { return }
+        connect()
+    }
+
+    /// 等放開送出(進背景時 App 要等它完成才能被系統凍結)。
+    public func released() async {
+        await detachTask?.value
+    }
+
+    // MARK: - 手動關閉
+
+    /// 可以手動關閉:只有主機服務的 shell(PTY 掛斷就結束了)。
+    public var canCloseSession: Bool { mode == .service && connection != nil && status == .connected }
+
+    /// 手動關閉:主機終止這個 shell。失敗時 shell 還在,留著 id 並提示,可以重新連線再試。
+    public func closeSession() {
+        guard canCloseSession, let connection else { return }
+        resizeTask?.cancel()
+        generation += 1
+        self.connection = nil
+        outbox?.finish()
+        outbox = nil
+        status = .disconnected
+        Task { [weak self] in
+            do {
+                try await connection.close()
+                self?.closedByUs()
+            } catch {
+                self?.closeFailed()
+            }
+        }
+    }
+
+    private func closedByUs() {
+        slot.shellID = nil
+        releasedByUs = false
+        status = .ended
+    }
+
+    private func closeFailed() {
+        notice = DisplayedError(
+            String(localized: "Couldn’t close the terminal. Try again."), category: "Terminal", code: "loginShellCloseFailed")
+        status = .disconnected
     }
 
     private func connect() {
@@ -147,49 +232,153 @@ public final class LoginShellModel: TerminalSessionModel, TerminalTextSelecting 
         status = .connecting
         failure = nil
         sentSize = size
+        releasedByUs = false
         let (outgoing, outbox) = AsyncStream<Outgoing>.makeStream()
         self.outbox = outbox
-        let channel = channel
+        let shells = shells
+        let existing = slot.shellID
         Task { [weak self] in
-            let session: any PTYSession
-            do {
-                session = try await channel.openPTY(PTYRequest(columns: size.columns, rows: size.rows))
-            } catch {
-                self?.failed(error, generation: generation)
-                return
+            // 主機服務有 login_shell 才走它;問不到就當沒有,維持 PTY。
+            var supported = false
+            if let shells { supported = (try? await shells.supportsLoginShell()) ?? false }
+            guard let self, self.generation == generation else { return }
+            if supported, let shells {
+                self.mode = .service
+                await self.runService(shells, existing: existing, size: size, outgoing: outgoing, generation: generation)
+            } else {
+                self.mode = .pty
+                await self.runPTY(size: size, outgoing: outgoing, generation: generation)
             }
-            guard let self, self.generation == generation else {
-                await session.close()
-                return
-            }
-            self.status = .connected
-            // 開啟期間尺寸變了：pty-req 用的是舊格數，補送一次。
-            self.sendResizeIfNeeded()
-            // 輸入依序寫出:同一個 PTY 只有這一個寫入者。
-            let writer = Task {
-                for await message in outgoing {
-                    switch message {
-                    case .bytes(let data): try? await session.write(data)
-                    case .resize(let columns, let rows): try? await session.resize(columns: columns, rows: rows)
-                    case .close: await session.close()
-                    }
+        }
+    }
+
+    // MARK: 主機服務的 shell
+
+    private func runService(
+        _ shells: any LoginShellHosting, existing: String?, size: (columns: Int, rows: Int),
+        outgoing: AsyncStream<Outgoing>, generation: Int
+    ) async {
+        let obtained: (LoginShellConnection, Bool)
+        do {
+            obtained = try await Self.obtain(shells, existing: existing, size: size)
+        } catch {
+            failed(error, generation: generation)
+            return
+        }
+        let connection = obtained.0
+        let startedNew = obtained.1
+        guard self.generation == generation else {
+            await connection.detach()
+            return
+        }
+        self.connection = connection
+        slot.shellID = connection.id
+        // 原本的 shell 已經不在了:舊畫面不能留著疊在新 shell 上。
+        if existing != nil, startedNew { render(Data([0x1B, 0x63])) }
+        status = .connected
+        sendResizeIfNeeded()
+        let writer = Task {
+            for await message in outgoing {
+                switch message {
+                case .bytes(let data): try? await connection.send(bytes: data)
+                case .resize(let columns, let rows): try? await connection.resize(columns: columns, rows: rows)
+                case .close: break
                 }
             }
-            var ended: TerminalStatus = .ended
+        }
+        var ending: TerminalStatus = .disconnected
+        for await event in connection.events {
+            guard self.generation == generation else { break }
+            if let result = handle(event) {
+                ending = result
+                break
+            }
+        }
+        writer.cancel()
+        guard self.generation == generation, status == .connected else { return }
+        outbox?.finish()
+        outbox = nil
+        self.connection = nil
+        status = ending
+    }
+
+    /// 接上開著的 shell;沒有、或主機說它不在了(`notFound`)就開新的。回傳是不是新開的。
+    private static func obtain(
+        _ shells: any LoginShellHosting, existing: String?, size: (columns: Int, rows: Int)
+    ) async throws -> (LoginShellConnection, Bool) {
+        if let existing {
             do {
-                for try await chunk in session.output {
-                    guard self.generation == generation else { break }
-                    self.render(chunk)
+                return (try await shells.attachLoginShell(id: existing, columns: size.columns, rows: size.rows), false)
+            } catch LoginShellError.notFound {
+                // 落到下面開新的。
+            }
+        }
+        return (try await shells.openLoginShell(columns: size.columns, rows: size.rows), true)
+    }
+
+    /// 處理一則事件;回傳非 `nil` 表示連線到此結束,以那個狀態收尾。
+    private func handle(_ event: LoginShellEvent) -> TerminalStatus? {
+        switch event {
+        case .replay(let replay):
+            // 重設後餵歷史與目前畫面;格數是接上時帶的,與畫面一致。
+            render(Data([0x1B, 0x63]) + replay.bytes)
+            return nil
+        case .output(let data):
+            render(data)
+            return nil
+        case .inputModes:
+            // 依程式模式送按鍵是另一張票(#907)。
+            return nil
+        case .detached, .disconnected:
+            // shell 仍在主機上,可以再接上。
+            return .disconnected
+        case .closed:
+            slot.shellID = nil
+            return .ended
+        }
+    }
+
+    // MARK: SSH 的 PTY
+
+    private func runPTY(size: (columns: Int, rows: Int), outgoing: AsyncStream<Outgoing>, generation: Int) async {
+        let session: any PTYSession
+        do {
+            session = try await channel.openPTY(PTYRequest(columns: size.columns, rows: size.rows))
+        } catch {
+            failed(error, generation: generation)
+            return
+        }
+        guard self.generation == generation else {
+            await session.close()
+            return
+        }
+        status = .connected
+        // 開啟期間尺寸變了：pty-req 用的是舊格數，補送一次。
+        sendResizeIfNeeded()
+        // 輸入依序寫出:同一個 PTY 只有這一個寫入者。
+        let writer = Task {
+            for await message in outgoing {
+                switch message {
+                case .bytes(let data): try? await session.write(data)
+                case .resize(let columns, let rows): try? await session.resize(columns: columns, rows: rows)
+                case .close: await session.close()
                 }
-            } catch {
-                ended = .disconnected
             }
-            writer.cancel()
-            if self.generation == generation, self.status == .connected {
-                self.outbox?.finish()
-                self.outbox = nil
-                self.status = ended
+        }
+        var ended: TerminalStatus = .ended
+        do {
+            for try await chunk in session.output {
+                guard self.generation == generation else { break }
+                render(chunk)
             }
+        } catch {
+            ended = .disconnected
+        }
+        writer.cancel()
+        if self.generation == generation, status == .connected {
+            outbox?.finish()
+            outbox = nil
+            status = ended
         }
     }
 
@@ -197,7 +386,11 @@ public final class LoginShellModel: TerminalSessionModel, TerminalTextSelecting 
         guard self.generation == generation else { return }
         outbox?.finish()
         outbox = nil
-        failure = HostErrorText.message(for: error)
+        if let shellError = error as? LoginShellError, shellError == .limitReached {
+            failure = String(localized: "This device already has 3 terminals open. Close one first.")
+        } else {
+            failure = HostErrorText.message(for: error)
+        }
         status = .disconnected
     }
 

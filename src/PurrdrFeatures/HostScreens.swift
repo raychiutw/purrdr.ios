@@ -49,9 +49,11 @@ public struct HostScreens {
             cache: hosts.crossHostUsageCache)
     }
 
-    /// 登入 Shell、檔案的主機挑選鈕(#245):只列支援的主機(HTTPS 主機沒有，ADR-0010),預設上次選的電腦或選取中主機。
+    /// 登入 Shell、檔案的主機挑選鈕(#245):只列支援的主機,預設上次選的電腦或選取中主機。
+    /// 檔案只有 SSH 主機;登入 Shell 還包括主機服務有 `login_shell` 的 HTTPS 主機。
     public func hostPicker(for scope: HostPickerScope, preferring: HostSelection? = nil) -> HostPickerModel {
-        let options = hosts.hostOptions { $0.supportsLoginShell }
+        let hosts = hosts
+        let options = hosts.hostOptions { scope == .loginShell ? hosts.offersLoginShell($0) : $0.supportsLoginShell }
         return .remembering(scope, options: options, fallback: hosts.selection, store: hosts.hostPickerStore, preferring: preferring)
     }
 

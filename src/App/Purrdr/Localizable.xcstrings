@@ -1173,6 +1173,17 @@
         }
       }
     },
+    "Anything still running in it will stop." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還在執行的東西都會停止。"
+          }
+        }
+      }
+    },
     "AWS key" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3648,6 +3659,28 @@
         }
       }
     },
+    "Close Terminal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉終端機"
+          }
+        }
+      }
+    },
+    "Close this terminal?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要關閉這個終端機嗎?"
+          }
+        }
+      }
+    },
     "Close Workspace" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4403,6 +4436,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法關閉 Tab"
+          }
+        }
+      }
+    },
+    "Couldn’t close the terminal. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法關閉終端機。請再試一次。"
           }
         }
       }
@@ -16789,6 +16833,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這支裝置"
+          }
+        }
+      }
+    },
+    "This device already has 3 terminals open. Close one first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置已經開了 3 個終端機。請先關閉一個。"
           }
         }
       }

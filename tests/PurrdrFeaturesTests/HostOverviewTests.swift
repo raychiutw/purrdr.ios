@@ -158,6 +158,38 @@ struct HostOverviewTests {
         #expect(overview?.connectionSummary.contains("buildbox.tail1234.ts.net") == true)
     }
 
+    @Test("已配對的 HTTPS 主機:主機服務有 login_shell 才有登入 Shell(讀到能力之後);沒有就不顯示")
+    func httpsLoginShellFollowsFeature() async {
+        let with = InMemoryHostService(features: ["login_shell"])
+        let modelWith = Self.httpsModel(connection: with.connection())
+        #expect(modelWith.overview?.showsLoginShell == false, "還沒讀到能力前不顯示")
+        await modelWith.refreshOverviewFacts()
+        #expect(modelWith.overview?.showsLoginShell == true)
+
+        let without = InMemoryHostService()
+        let modelWithout = Self.httpsModel(connection: without.connection())
+        await modelWithout.refreshOverviewFacts()
+        #expect(modelWithout.overview?.showsLoginShell == false)
+    }
+
+    @Test("唯讀裝置沒有登入 Shell 入口,即使主機有 login_shell")
+    func readOnlyHasNoLoginShell() async {
+        let service = InMemoryHostService(readOnly: true, features: ["login_shell"])
+        let model = Self.httpsModel(connection: service.connection())
+        await model.refreshOverviewFacts()
+        #expect(model.overview?.showsLoginShell == false)
+    }
+
+    @Test("登入 Shell 入口不影響「⋯」選單與檔案 tab 的判斷(仍只看 SSH)")
+    func filesAndMenuUnchanged() async {
+        let service = InMemoryHostService(features: ["login_shell"])
+        let model = Self.httpsModel(connection: service.connection())
+        await model.refreshOverviewFacts()
+        #expect(model.overview?.showsLoginShell == true)
+        #expect(!model.anyHostSupportsShell)
+        #expect(!model.selectedHostSupportsFiles)
+    }
+
     @Test("唯讀裝置配對的 HTTPS 主機:線上·唯讀")
     func readOnlyHTTPS() async {
         let service = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")], readOnly: true)
