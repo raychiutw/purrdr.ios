@@ -436,15 +436,15 @@ public final class AddHostGuideModel {
             switch system {
             case .macOS?:
                 [AddHostGuideInstruction(
-                    text: String(localized: "On that computer, open System Settings, go to General, then Sharing, and turn on Remote Login."))]
+                    text: String(localized: "On that host, open System Settings, go to General, then Sharing, and turn on Remote Login."))]
             case .linux?:
                 [AddHostGuideInstruction(
-                    text: String(localized: "On that computer, open Terminal, paste this line, then press Enter."),
+                    text: String(localized: "On that host, open Terminal, paste this line, then press Enter."),
                     command: Self.linuxEnableSSH)]
             case .windows?:
                 [
                     AddHostGuideInstruction(
-                        text: String(localized: "On that computer, open PowerShell as an administrator (right-click it and choose Run as administrator).")),
+                        text: String(localized: "On that host, open PowerShell as an administrator (right-click it and choose Run as administrator).")),
                     AddHostGuideInstruction(
                         text: String(localized: "Paste this line, then press Enter."), command: Self.windowsEnableSSH),
                 ]
@@ -460,7 +460,7 @@ public final class AddHostGuideModel {
     private var tailscaleSSHInstallInstructions: [AddHostGuideInstruction] {
         guard system == .macOS else {
             return [AddHostGuideInstruction(
-                text: String(localized: "Open a terminal on that computer, then install Tailscale and sign in."),
+                text: String(localized: "Open a terminal on that host, then install Tailscale and sign in."),
                 link: Self.tailscaleLinuxDownload, linkTitle: String(localized: "Linux Download Page"))]
         }
         return [
@@ -552,8 +552,8 @@ public final class AddHostGuideModel {
     /// 密碼頁的提示。密碼路徑不提到金鑰;匯入私鑰才說。
     public var credentialPrompt: String {
         authentication == .importedKey
-            ? String(localized: "Paste the private key you already use for that computer.")
-            : String(localized: "Type the password you use to sign in to that computer.")
+            ? String(localized: "Paste the private key you already use for that host.")
+            : String(localized: "Type the password you use to sign in to that host.")
     }
 
     /// 填主機頁的提醒(對外連線要先設定路由器)。
@@ -583,7 +583,7 @@ public final class AddHostGuideModel {
                 text: String(localized: "On this iPhone, install Tailscale and sign in."),
                 link: Self.tailscaleAppStore, linkTitle: String(localized: "App Store")),
             AddHostGuideInstruction(
-                text: String(localized: "On that computer, install Tailscale and sign in with the same account."),
+                text: String(localized: "On that host, install Tailscale and sign in with the same account."),
                 link: Self.tailscaleDownload, linkTitle: String(localized: "Download Page")),
             AddHostGuideInstruction(
                 text: String(localized: "In the Tailscale admin console, open the DNS page and turn on MagicDNS and HTTPS Certificates."),
@@ -654,7 +654,7 @@ public final class AddHostGuideModel {
     public var pairInstructions: [AddHostGuideInstruction] {
         [
             AddHostGuideInstruction(
-                text: String(localized: "Paste this line too. A QR code appears on that computer."), command: "purrdr pair"),
+                text: String(localized: "Paste this line too. A QR code appears on that host."), command: "purrdr pair"),
             AddHostGuideInstruction(
                 text: String(localized: "If purrdr pair isn’t found, open a new terminal window, or run it with the full path printed at the end of the install.")),
         ]
@@ -690,14 +690,14 @@ public final class AddHostGuideModel {
             }
             return AddHostGuideInstruction(
                 text: isWindows
-                    ? String(localized: "On that computer, open PowerShell, paste this line, press Enter, and type the numbers that appear here.")
-                    : String(localized: "On that computer, open Terminal, paste this line, press Enter, and type the numbers that appear here."),
+                    ? String(localized: "On that host, open PowerShell, paste this line, press Enter, and type the numbers that appear here.")
+                    : String(localized: "On that host, open Terminal, paste this line, press Enter, and type the numbers that appear here."),
                 command: command)
         case .username:
             return AddHostGuideInstruction(
                 text: isWindows
-                    ? String(localized: "On that computer, open PowerShell, paste this line, press Enter, and type the name that appears here.")
-                    : String(localized: "On that computer, open Terminal, paste this line, press Enter, and type the name that appears here."),
+                    ? String(localized: "On that host, open PowerShell, paste this line, press Enter, and type the name that appears here.")
+                    : String(localized: "On that host, open Terminal, paste this line, press Enter, and type the name that appears here."),
                 command: isWindows ? "$env:USERNAME" : "whoami")
         case .port, .pairAddress, .pairPort, .pairingCode, .password, .privateKey:
             return nil

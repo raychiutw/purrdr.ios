@@ -200,7 +200,7 @@ struct HostEditorView: View {
             field("Port", text: $model.port, prompt: method.usesHostService ? "443" : "22", identifier: "port", focus: .port)
                 .numberKeyboard()
             if model.connectionFields.contains(.username) {
-                field("Account Name", text: $model.username, prompt: "Your account on that computer", identifier: "username", focus: .username)
+                field("Account Name", text: $model.username, prompt: "Your account on that host", identifier: "username", focus: .username)
                     .usernameContent()
             }
         } header: {
@@ -285,7 +285,7 @@ struct HostEditorView: View {
                             .accessibilityIdentifier("hostEditor.fingerprint")
                         InstructionView(
                             instruction: AddHostGuideInstruction(
-                                text: String(localized: "To compare, run this on that computer:"),
+                                text: String(localized: "To compare, run this on that host:"),
                                 command: HostKeyFingerprint.compareCommand(on: model.hostOperatingSystem)))
                     }
                 }
@@ -297,7 +297,7 @@ struct HostEditorView: View {
             .accessibilityIdentifier("hostEditor.advanced")
         } footer: {
             if showsAdvanced {
-                Text("Leave Session blank unless this computer runs more than one herdr session.")
+                Text("Leave Session blank unless this host runs more than one herdr session.")
                     .foregroundStyle(.secondaryText)
             }
         }
@@ -340,7 +340,7 @@ struct HostEditorView: View {
                 case .deviceKey:
                     Text("The key stays on this device and never leaves it. Follow the steps above to let this device in.")
                 case .importedKey:
-                    Text("Paste the private key file you use to sign in to that computer. Keys with a passphrase aren’t supported. The key stays on this device.")
+                    Text("Paste the private key file you use to sign in to that host. Keys with a passphrase aren’t supported. The key stays on this device.")
                 case .password:
                     Text("The password stays on this device.")
                 }
