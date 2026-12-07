@@ -30,7 +30,7 @@ struct TerminalStatusBarView: View {
                 }
                 // 一行摘要:XXXL 字級也只截斷、不換行撐高。
                 Text(verbatim: bar.summary)
-                    .font(.footnote.monospaced())
+                    .font(.purrdr(.command))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                     .truncationMode(.tail)
@@ -69,7 +69,7 @@ struct TerminalStatusBarView: View {
             // 原樣逐行:不換行、不重新排版,太寬時橫向捲動。
             ScrollView([.horizontal, .vertical]) {
                 Text(verbatim: bar.lines.joined(separator: "\n"))
-                    .font(.footnote.monospaced())
+                    .font(.purrdr(.command))
                     .foregroundStyle(.primary)
                     .fixedSize(horizontal: true, vertical: true)
                     .padding(.horizontal, 14)
