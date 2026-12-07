@@ -20,6 +20,7 @@ struct PushLegacyPairingTests {
     let store = InMemoryPushPairingStore()
     let host = FakePushPluginHost(user: "ray")
     let pushService: PushService
+    let pending = InMemoryPendingPushRevocations()
 
     init() throws {
         try tokens.setRefreshToken("refresh-1")
@@ -31,7 +32,7 @@ struct PushLegacyPairingTests {
         pushService = PushService(
             session: session, platform: platform, store: store, device: PushDeviceIdentity(id: Self.deviceID, name: "iPhone", model: .iPhone),
             configuration: PushConfiguration(endpoint: Self.endpoint, environment: .production, pluginSource: "raychiutw/purrdr.host/host-plugin"),
-            isSignedIn: { true })
+            pendingRevocations: pending, isSignedIn: { true })
     }
 
     /// 主機上留著舊腳本裝的配對與外掛;回傳舊配對的後台雜湊。
@@ -82,10 +83,11 @@ struct PushLegacyPairingTests {
         #expect(host.pairing(deviceID: Self.deviceID)?.key.hash == legacyHash)
     }
 
-    @Test("本機紀錄不在(重裝)、主機有舊配對:關閉狀態;開啟時以新密鑰覆寫主機上的舊配對,外掛不重裝")
-    func reinstallOverwritesLegacyPairing() async throws {
+    @Test("本機紀錄不在(重裝)、主機有舊配對:開啟前先撤銷後台的舊雜湊,以新密鑰覆寫,外掛不重裝(#955)")
+    func reinstallRevokesLegacyPairing() async throws {
         let legacyHash = try await seedLegacyPairing()
         backend.on("POST", "/v1/members/me/push-pairings", .json(201, #"{"registered":true}"#))
+        backend.on("DELETE", "/v1/members/me/push-pairings/\(legacyHash)", .json(204, ""))
         let model = model()
         #expect(model.state == .off)
 
@@ -98,8 +100,35 @@ struct PushLegacyPairingTests {
         #expect(newHash != legacyHash)
         #expect(host.pairing(deviceID: Self.deviceID)?.key.hash == newHash)
         #expect(host.pluginInstalled)
-        // 已知限制:app 不知道舊配對的雜湊(主機服務的 push.status 不回密鑰),所以不會撤銷後台的舊配對。
+        let revoke = try #require(backend.requests(to: "/v1/members/me/push-pairings/\(legacyHash)").first)
+        #expect(revoke.method == "DELETE")
+        #expect(backend.requests(to: "/v1/members/me/push-pairings/\(newHash)").isEmpty)
+    }
+
+    @Test("舊主機服務不回報雜湊:照舊覆寫,不撤銷(已知限制)")
+    func hostWithoutKeyHashDoesNotRevoke() async throws {
+        let legacyHash = try await seedLegacyPairing()
+        host.setReportsKeyHash(false)
+        backend.on("POST", "/v1/members/me/push-pairings", .json(201, #"{"registered":true}"#))
+        let model = model()
+        await model.requestOn()
+        await model.confirm()
+
+        #expect(model.state == .on)
         #expect(backend.requests(to: "/v1/members/me/push-pairings/\(legacyHash)").isEmpty)
+    }
+
+    @Test("撤銷舊雜湊失敗:不擋開啟,進待撤銷清單")
+    func revokeFailureDoesNotBlockTurningOn() async throws {
+        let legacyHash = try await seedLegacyPairing()
+        backend.on("POST", "/v1/members/me/push-pairings", .json(201, #"{"registered":true}"#))
+        backend.on("DELETE", "/v1/members/me/push-pairings/\(legacyHash)", .json(500, #"{"error":"boom"}"#))
+        let model = model()
+        await model.requestOn()
+        await model.confirm()
+
+        #expect(model.state == .on)
+        #expect(pending.keyHashes.contains(legacyHash))
     }
 }
 #endif

@@ -15,6 +15,7 @@ public final class FakePushPluginHost: Sendable {
         var updateMutedFailure: (any Error & Sendable)?
         /// 主機服務有沒有 `push_preview`(#961);預設有。
         var supportsPreview = true
+        var reportsKeyHash = true
         var calls: [String] = []
     }
 
@@ -69,6 +70,11 @@ public final class FakePushPluginHost: Sendable {
         state.withLock { $0.supportsPreview = supported }
     }
 
+    /// 模擬舊版主機服務(沒有 `push_status_key_hash`):查狀態不回雜湊。
+    public func setReportsKeyHash(_ reports: Bool) {
+        state.withLock { $0.reportsKeyHash = reports }
+    }
+
     /// 之後的改靜音清單丟出 `failure`;`nil` 恢復。
     public func setUpdateMutedFailure(_ failure: (any Error & Sendable)?) {
         state.withLock { $0.updateMutedFailure = failure }
@@ -90,7 +96,8 @@ public final class FakePushPluginHost: Sendable {
                     user: user, isPaired: state.pairings[deviceID] != nil, pluginInstalled: state.pluginInstalled,
                     otherPairedDevices: state.pairings.keys.filter { $0 != deviceID }.count,
                     supportsPreview: state.supportsPreview,
-                    includePreview: state.supportsPreview ? state.pairings[deviceID]?.includePreview : nil)
+                    includePreview: state.supportsPreview ? state.pairings[deviceID]?.includePreview : nil,
+                    keyHash: state.reportsKeyHash ? state.pairings[deviceID]?.key.hash : nil)
             }
         }
 
