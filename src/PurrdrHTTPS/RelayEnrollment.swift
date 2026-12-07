@@ -4,7 +4,7 @@ import PurrdrCore
 
 // 啟用中繼模式(#979):在一台已經連得上的主機上(HTTPS 或 SSH 橋接,有寫入權限的裝置)
 // 產生中繼配對金鑰、向後台註冊雜湊、請主機服務安裝配對,並記下主機的 Noise 公鑰(身分釘選)。
-// 流程比照推播配對(purrdr.server ADR-0019):金鑰只在 app 產生一次、交給主機,app 之後只留雜湊。
+// 流程比照推播配對(purrdr.server#ADR-0019):金鑰只在 app 產生一次、交給主機,app 之後只留雜湊。
 
 /// 中繼服務的對外網址(依 app 環境:production／stage;由組合根提供,不存在主機設定裡)。
 public struct RelayEndpoints: Sendable, Equatable {
@@ -144,7 +144,7 @@ public struct HostServiceRelayInstaller: RelayHostInstalling {
 
     public func hostNoisePublicKey() async throws -> Data {
         let welcome = try await connection.hostServiceInfo()
-        guard welcome.features?.contains("relay_mode") == true, let identity = welcome.hostIdentity,
+        guard HostServiceFeature.relayMode.isAdvertised(in: welcome.features), let identity = welcome.hostIdentity,
               let key = Self.data(hex: identity.noisePublicKey), key.count == 32
         else { throw RelayEnrollmentError.hostLacksRelay }
         return key

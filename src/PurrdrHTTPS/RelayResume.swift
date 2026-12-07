@@ -1,6 +1,6 @@
 import Foundation
 
-// 中繼通道的接回與序號補送的純邏輯(#982、purrdr.host ADR-0029):重送緩衝、接收端去重與 ack 時機、session id。
+// 中繼通道的接回與序號補送的純邏輯(#982、purrdr.host#ADR-0029):重送緩衝、接收端去重與 ack 時機、session id。
 // 沒有 I/O、沒有 task;時間以參數傳入,測試不用真的等。規則與主機端相同(各自一組序號,從 1 起),
 // 以 purrdr.host 的 `fixtures/relay-resume/vectors.json` 對拍(`RelayResumeVectorTests`)。
 

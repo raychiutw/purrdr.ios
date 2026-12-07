@@ -1,6 +1,6 @@
 import Foundation
 
-/// 中繼模式(Relay Mode,GLOSSARY)主機的連線設定(#979、purrdr.server ADR-0018／0019、purrdr.host ADR-0027)。
+/// 中繼模式(Relay Mode,GLOSSARY)主機的連線設定(#979、purrdr.server#ADR-0018、purrdr.server#ADR-0019、purrdr.host#ADR-0027)。
 ///
 /// 只放**不是祕密**的東西:中繼配對金鑰本身只在主機上(app 只留它的雜湊,用來向後台領憑證);
 /// 裝置權杖另存 Keychain;中繼服務的網址依 app 環境(production／stage)決定,不存在主機設定裡。

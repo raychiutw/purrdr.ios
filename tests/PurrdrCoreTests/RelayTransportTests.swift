@@ -4,7 +4,7 @@ import PurrdrHTTPS
 import PurrdrTestSupport
 import Testing
 
-/// 中繼傳輸(#979):對假中繼(`FakeRelay`)跑。假中繼的主機端是獨立照 ADR-0027 寫的響應端,後面接真的假主機服務。
+/// 中繼傳輸(#979):對假中繼(`FakeRelay`)跑。假中繼的主機端是獨立照 purrdr.host#ADR-0027 寫的響應端,後面接真的假主機服務。
 @Suite("中繼傳輸:握手、權杖、主動關閉", .timeLimit(.minutes(1)))
 struct RelayTransportTests {
     private func transport(

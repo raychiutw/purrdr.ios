@@ -1,7 +1,7 @@
 import Crypto
 import Foundation
 
-/// 手寫的 Noise Protocol Framework(rev 34)`Noise_NKpsk0_25519_ChaChaPoly_SHA256`(#979、purrdr.host ADR-0027)。
+/// 手寫的 Noise Protocol Framework(rev 34)`Noise_NKpsk0_25519_ChaChaPoly_SHA256`(#979、purrdr.host#ADR-0027)。
 ///
 /// 沒有 Swift 現成的 Noise 套件,所以只用 swift-crypto 的原語(X25519、ChaChaPoly、SHA-256、HMAC)組合。
 /// 實作以 purrdr.host 的 `vectors.json` 逐位元組對拍(`RelayHandshakeVectorTests`),不另外宣稱通用。

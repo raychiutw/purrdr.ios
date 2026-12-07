@@ -236,7 +236,7 @@ public actor HTTPSHostConnection: HostConnection {
             continuation.yield(.disconnected)
             continuation.finish()
         }
-        let supportsReplay = (try? await hostServiceInfo().features?.contains("terminal_replay")) == true
+        let supportsReplay = HostServiceFeature.terminalReplay.isAdvertised(in: try? await hostServiceInfo().features)
         let transport = HostServiceTerminalTransport(
             session: opened.session, streamID: opened.result.streamId, target: target, supportsReplay: supportsReplay)
         continuation.onTermination = { termination in

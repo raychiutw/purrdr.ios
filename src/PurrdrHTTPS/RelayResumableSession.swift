@@ -1,7 +1,7 @@
 import Foundation
 import PurrdrCore
 
-// 中繼模式斷線後的序號補送與去重(#982;purrdr.host ADR-0029,中繼服務本身不暫存任何訊息)。
+// 中繼模式斷線後的序號補送與去重(#982;purrdr.host#ADR-0029,中繼服務本身不暫存任何訊息)。
 //
 // 中繼服務會回收 WebSocket,主機與 app 常在同一瞬間斷線、1–8 秒內重連;重連後連線與 Noise 都是全新的。
 // 這裡讓上層(`HostServiceSession`)看到的仍是同一條 `WebSocketSession`:

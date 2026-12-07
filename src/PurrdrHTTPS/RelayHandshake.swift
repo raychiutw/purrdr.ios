@@ -1,7 +1,7 @@
 import Crypto
 import Foundation
 
-/// 中繼端對端握手失敗的原因(#979、purrdr.host ADR-0027)。
+/// 中繼端對端握手失敗的原因(#979、purrdr.host#ADR-0027)。
 public enum RelayHandshakeError: Error, Equatable, Sendable {
     /// 主機沒有任何 app 提供的 suite(`relay_unsupported_suite`):請使用者更新 app;**不退回**較弱的組合。
     case unsupportedSuite(supported: [String])
@@ -23,7 +23,7 @@ public enum RelayHandshakeError: Error, Equatable, Sendable {
 /// app 端(發起端)的握手:明文協商(hello、主機回覆)加 ML-KEM-768 加 Noise NKpsk0。不碰網路,一步一步呼叫。
 public struct RelayHandshake {
     public static let version = 1
-    /// 目前唯一的 suite(後量子)。日後加非後量子 suite 要使用者明確同意,且排在它後面(ADR-0027)。
+    /// 目前唯一的 suite(後量子)。日後加非後量子 suite 要使用者明確同意,且排在它後面(purrdr.host#ADR-0027)。
     public static let suite = "mlkem768-nkpsk0-x25519-chachapoly-sha256-v1"
     private static let prologuePrefix = Data("purrdr-relay-prologue-v1\0".utf8)
 
@@ -63,7 +63,7 @@ public struct RelayHandshake {
         return string.replacingOccurrences(of: "\\/", with: "/")
     }
 
-    /// prologue 的編碼(ADR-0027):前綴、版本、suites 個數、每個 suite、選定的 suite、kem 公鑰、kem 密文;
+    /// prologue 的編碼(purrdr.host#ADR-0027):前綴、版本、suites 個數、每個 suite、選定的 suite、kem 公鑰、kem 密文;
     /// 數字 u32 大端,變長欄位前接 u32 大端長度。**用 app 自己送出的 suites**,不是中繼轉給主機的那份。
     package static func prologue(version: Int, offered: [String], selected: String, kemPublicKey: Data, kemCiphertext: Data) -> Data {
         func u32(_ value: Int) -> Data { withUnsafeBytes(of: UInt32(value).bigEndian) { Data($0) } }

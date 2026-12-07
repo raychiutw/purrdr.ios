@@ -9,7 +9,7 @@ extension HTTPSHostConnection {
             let welcome = try await self.hostServiceInfo()
             let reply = try await self.send(on: self.liveSession(), { .agentsList(.init(requestId: $0)) }, herdrMethod: "session.snapshot")
             guard case .agentsListResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
-            let shellActivityEnabled = welcome.features?.contains("shell_activity") == true
+            let shellActivityEnabled = HostServiceFeature.shellActivity.isAdvertised(in: welcome.features)
             return Self.snapshot(from: result, version: welcome.herdr.version, shellActivityEnabled: shellActivityEnabled)
         }
     }
