@@ -3984,7 +3984,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台主機還沒設定 Codex。請先在主機上開一次 Codex,再回到這一頁。"
+            "value" : "這台主機還沒設定 Codex。請先在主機上開一次 Codex，再回到這一頁。"
           }
         }
       }
@@ -3995,7 +3995,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台主機還沒設定 Codex。請先在主機上開一次 Codex,再試一次。"
+            "value" : "這台主機還沒設定 Codex。請先在主機上開一次 Codex，再試一次。"
           }
         }
       }
@@ -4678,6 +4678,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法確認是你本人"
+          }
+        }
+      }
+    },
+    "Couldn’t connect through Relay Mode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法透過中繼模式連線"
           }
         }
       }
@@ -6817,6 +6828,17 @@
         }
       }
     },
+    "Find Out Why" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看原因"
+          }
+        }
+      }
+    },
     "Fingerprint" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7911,6 +7933,17 @@
         }
       }
     },
+    "If it keeps failing, open this host in Settings, remove it, then add it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果一直失敗，請到「設定」開啟這台主機，移除後再重新加入。"
+          }
+        }
+      }
+    },
     "If it keeps failing, update Purrdr and the host service." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8764,7 +8797,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "除非這台主機執行多個 herdr session,否則 Session 留空即可。"
+            "value" : "除非這台主機執行多個 herdr session，否則 Session 留空即可。"
           }
         }
       }
@@ -9139,6 +9172,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mac mini"
+          }
+        }
+      }
+    },
+    "Make sure the host is awake and connected to the internet, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請確認主機沒有睡著、也連著網路，然後再試一次。"
           }
         }
       }
@@ -10700,7 +10744,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在那台主機裝 Tailscale,用同一個帳號登入。"
+            "value" : "在那台主機裝 Tailscale，用同一個帳號登入。"
           }
         }
       }
@@ -11272,7 +11316,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在主機上打開你的 coding agent,然後再試一次。"
+            "value" : "在主機上打開你的 coding agent，然後再試一次。"
           }
         }
       }
@@ -12527,7 +12571,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Purrdr 無法判斷這項是否已開啟。請更新 Purrdr,再試一次。"
+            "value" : "Purrdr 無法判斷這項是否已開啟。請更新 Purrdr，再試一次。"
           }
         }
       }
@@ -17596,6 +17640,17 @@
         }
       }
     },
+    "The previous terminal has ended. This is a new one." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "原本的終端機已經結束，這是新的終端機。"
+          }
+        }
+      }
+    },
     "The program in this pane has exited." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18010,6 +18065,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機透過中繼模式連線。"
+          }
+        }
+      }
+    },
+    "This host didn’t show who it is, so Purrdr didn’t connect. It may have been reset or set back to an older version. If that was on purpose, remove this host on this device and add it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機沒有表明身分，所以 Purrdr 沒有連線。主機可能被重設，或退回了舊版本。如果是你刻意這麼做的，請在這支裝置移除這台主機，再重新加入。"
           }
         }
       }
@@ -18868,17 +18934,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機沒有出示它的身分"
-          }
-        }
-      }
-    },
-    "This host didn’t show who it is, so Purrdr didn’t connect. If you changed it on purpose, remove this host and add it again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台主機沒有出示它的身分，所以 Purrdr 沒有連線。如果你是刻意更動，請移除這台主機再重新加入。"
           }
         }
       }
@@ -20144,7 +20199,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "用範例對話試用 Purrdr,不會連到任何主機。"
+            "value" : "用範例對話試用 Purrdr，不會連到任何主機。"
           }
         }
       }
@@ -20859,7 +20914,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請更新這支 iPhone 與主機上的 Purrdr,再試一次。"
+            "value" : "請更新這支 iPhone 與主機上的 Purrdr，再試一次。"
           }
         }
       }
@@ -22153,6 +22208,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的評論 · 第 %lld 行"
+          }
+        }
+      }
+    },
+    "Your current connection is unchanged." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你目前的連線設定沒有改變。"
           }
         }
       }

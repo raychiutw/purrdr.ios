@@ -116,6 +116,17 @@ public struct HostScreens {
                 guard let paired else { throw HostServiceError.notPaired }
                 return try await runtime.enroll(on: paired, name: name)
             },
+            verify: { address in
+                // 沿用連線測試同款的輕量讀取:經中繼讀一次 Agent 列表,用完就斷線。
+                let connection = hosts.hostService.connection(for: host, relay: address)
+                do {
+                    _ = try await HerdrClient(connection: connection).snapshot()
+                    await connection.disconnect()
+                } catch {
+                    await connection.disconnect()
+                    throw error
+                }
+            },
             save: { updated in try hosts.store.save(updated) },
             discard: { address in await runtime.discard(address) })
     }
@@ -129,6 +140,7 @@ public struct HostScreens {
             isAvailable: { hosts.relayAvailability() },
             isReadOnly: { false },
             enroll: { name in try await RelayUITestingFakes.enroll(name: name) },
+            verify: { _ in },
             save: { updated in try hosts.store.save(updated) },
             discard: { _ in })
     }
