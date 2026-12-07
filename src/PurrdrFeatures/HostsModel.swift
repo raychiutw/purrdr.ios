@@ -1020,11 +1020,12 @@ public final class HostsModel {
         // 方案用量(#794):開所有主機用量頁(同一帳號在多台主機合併成一列)。
         // 配對不認得(主機已移除)時退到選取中的已存主機;都沒有就只開 app。
         if route.event == PushRoute.usageAlertEvent {
-            if let hostID = pairings.host(forKeyHash: route.keyHash), let id = UUID(uuidString: hostID), hosts.contains(where: { $0.id == id }) {
-                return .allUsage
-            }
-            if case .host(let id) = selection, hosts.contains(where: { $0.id == id }) { return .allUsage }
-            return nil
+            return (pairedHostID(of: route, pairings: pairings) ?? selectedSavedHostID) == nil ? nil : .allUsage
+        }
+        // 新裝置核准(#1016):開被點通知那台主機的核准畫面;配對不認得時同上退到選取中的已存主機。
+        if route.event == PushRoute.deviceApprovalEvent {
+            guard let id = pairedHostID(of: route, pairings: pairings) ?? selectedSavedHostID else { return nil }
+            return deviceApprovalDestination(host: id)
         }
         // 即時動態與小工具(#763):沒有推播配對的主機,配對欄位是 `local:<主機 id>`。
         let resolvedHostID = route.keyHash.hasPrefix(LiveActivityRules.localPairingPrefix)
@@ -1041,6 +1042,34 @@ public final class HostsModel {
         }
         guard let paneID = route.paneID else { return nil }
         return .chat(ChatRoute(host: .host(id), paneID: paneID))
+    }
+
+    /// 通知配對對得上、而且還在列表上的主機。
+    private func pairedHostID(of route: PushRoute, pairings: any PushPairingStore) -> UUID? {
+        pairings.host(forKeyHash: route.keyHash).flatMap(UUID.init(uuidString:)).flatMap { id in
+            hosts.contains(where: { $0.id == id }) ? id : nil
+        }
+    }
+
+    /// 選取中的主機(是已存主機才算);配對不認得時的退路。
+    private var selectedSavedHostID: UUID? {
+        if case .host(let id) = selection, hosts.contains(where: { $0.id == id }) { return id }
+        return nil
+    }
+
+    private func deviceApprovalDestination(host id: UUID) -> PushDestination? {
+        let model = deviceApprovalModelOverride.map { $0(id) } ?? members[.host(id)]?.deviceApprovals
+        return Self.deviceApprovalDestination(host: id, model: model)
+    }
+
+    /// 測試換掉一台主機的核准 model(成員要真連線才有)。
+    @ObservationIgnored var deviceApprovalModelOverride: ((UUID) -> DeviceApprovalsModel?)?
+
+    /// 點新裝置核准通知(#1016)要開什麼:只有「確定這支裝置能核准」才開核准畫面。
+    /// 還沒讀完能力與唯讀(冷啟動、`run()` 還在連線)、唯讀、主機服務不支援都只開 app——核准提示等連上後自己會出現,不必搶在讀完前切畫面。
+    static func deviceApprovalDestination(host id: UUID, model: DeviceApprovalsModel?) -> PushDestination? {
+        guard let model, model.canOpenFromNotification else { return nil }
+        return .deviceApproval(id)
     }
 
     /// 啟動時：這支裝置被別支關閉了就把「通知」區塊改回關閉，之後才補註冊(APNs token 換了、舊版 app 的配對)。
@@ -1373,6 +1402,8 @@ public enum PushDestination: Equatable, Sendable {
     case hostPage(UUID)
     /// 方案用量通知(#794):開所有主機用量頁。
     case allUsage
+    /// 新裝置待核准通知(#1016):收起畫面回聊天,由最上層的核准提示開出那台主機的核准畫面。
+    case deviceApproval(UUID)
 }
 
 /// 一台主機的推播開關(帳號頁「通知」區塊的一列)。

@@ -53,4 +53,17 @@ struct DeviceApprovalPromptQueueTests {
         queue.postpone(all[0])
         #expect(queue.next(in: all) == nil)
     }
+
+    @Test("點了某台主機的核准通知(#1016):只有那台稍後過的請求重新出現,另一台的不動")
+    func reopenOnlyAffectsTappedHost() {
+        var queue = DeviceApprovalPromptQueue()
+        let all = Self.keys((Self.studio, "a"), (Self.box, "b"))
+        queue.postpone(all[0])
+        queue.postpone(all[1])
+        #expect(queue.next(in: all) == nil)
+        queue.reopen(host: Self.studio)
+        #expect(queue.next(in: all) == all[0])
+        queue.postpone(all[0])
+        #expect(queue.next(in: all) == nil)
+    }
 }

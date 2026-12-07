@@ -126,7 +126,8 @@ public final class PushSettingsModel {
             let availability = definition.availability(
                 installsViaHostService: context.installsViaHostService, hostServiceVersion: context.hostServiceVersion,
                 pluginVersion: context.pluginVersion)
-            guard availability != .unsupportedConnection else { return nil }
+            // 帳號層級、一律收的種類(#1016)不是開關。
+            guard availability != .unsupportedConnection, definition.isUserToggleable else { return nil }
             return PushKindChoice(
                 kind: definition.kind, title: definition.name.resolved(preferredLanguages: languages),
                 details: definition.description.resolved(preferredLanguages: languages), availability: availability)

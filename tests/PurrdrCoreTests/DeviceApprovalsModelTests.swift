@@ -227,4 +227,61 @@ struct DeviceApprovalsModelTests {
         model.dismissEndedNotice()
         #expect(model.endedNotice == nil)
     }
+
+    // MARK: - 點通知能不能開核准畫面(#1016):唯讀判斷讀到之前一律不能
+
+    /// `isReadOnlyDevice()` 可以卡住或丟錯的主機。
+    final class SlowReadOnlyHost: DeviceApprovalHosting {
+        let failsReadOnly: Bool
+        let started = Mutex<Bool>(false)
+        private let gate = Mutex<CheckedContinuation<Void, Never>?>(nil)
+
+        init(failsReadOnly: Bool = false) { self.failsReadOnly = failsReadOnly }
+
+        func hostFeatures() async throws -> [String] { ["device_approval"] }
+        func isReadOnlyDevice() async throws -> Bool {
+            if failsReadOnly { throw HostServiceError.unreachable }
+            started.withLock { $0 = true }
+            await withCheckedContinuation { continuation in gate.withLock { $0 = continuation } }
+            return true
+        }
+        func subscribeToDeviceApprovals() async throws -> AsyncThrowingStream<DeviceApprovalUpdate, any Error> {
+            AsyncThrowingStream { $0.finish() }
+        }
+        func answerDeviceApproval(id: String, approve: Bool, verificationCode: String?) async throws -> HostServiceProtocol.DeviceApprovalStatus {
+            .approved
+        }
+        func release() { gate.withLock { $0 }?.resume(); gate.withLock { $0 = nil } }
+    }
+
+    @Test("features 已讀到、唯讀還在 await:不能開核准畫面;讀到唯讀後仍不能")
+    func notificationTapWaitsForReadOnlyAnswer() async {
+        let host = SlowReadOnlyHost()
+        let model = DeviceApprovalsModel(host: host)
+        let task = Task { await model.observe() }
+        await Self.waitWhile { !host.started.withLock { $0 } }
+        #expect(model.features != nil)
+        #expect(!model.canOpenFromNotification)
+        host.release()
+        await task.value
+        #expect(model.isReadOnly)
+        #expect(!model.canOpenFromNotification)
+    }
+
+    @Test("isReadOnlyDevice 丟錯:視為未知,不能開核准畫面")
+    func notificationTapIgnoresFailedReadOnlyRead() async {
+        let model = DeviceApprovalsModel(host: SlowReadOnlyHost(failsReadOnly: true))
+        await model.observe()
+        #expect(model.features != nil)
+        #expect(!model.canOpenFromNotification)
+    }
+
+    @Test("唯讀判斷讀到、非唯讀、主機服務支援:可以開核准畫面")
+    func notificationTapOpensWhenKnownNotReadOnly() async {
+        let host = FakeHost()
+        let model = DeviceApprovalsModel(host: host)
+        let task = await Self.observe(model, host: host)
+        #expect(model.canOpenFromNotification)
+        task.cancel()
+    }
 }

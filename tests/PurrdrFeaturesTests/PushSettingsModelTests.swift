@@ -77,6 +77,23 @@ struct PushSettingsModelTests {
         #expect(choices.allSatisfy { $0.availability == .available })
     }
 
+    @Test("alwaysOn 的種類不出現在開關裡,也不進新配對的預設種類(#1016)")
+    func alwaysOnKindsAreNotToggles() async {
+        let json = #"""
+            {"kinds":[
+              {"code":"device_approval","name":{"en":"New device"},"description":{"en":"x"},"alwaysOn":true,"defaultOn":true,"order":5},
+              {"code":"blocked","name":{"en":"Needs You"},"description":{"en":"y"},"defaultOn":true,"order":10}
+            ]}
+            """#
+        backend.on("GET", "/v1/push-kinds", .json(200, json))
+        let settings = settings()
+        await settings.load()
+
+        let context = PushKindContext(installsViaHostService: true, hostServiceVersion: HostServiceVersion(0, 16, 0))
+        #expect(settings.choices(for: context).map(\.kind.rawValue) == ["blocked"])
+        #expect(settings.defaultKinds(for: context) == [.blocked])
+    }
+
     @Test("繁中系統顯示後台的繁中名稱與說明")
     func choicesInTraditionalChinese() async {
         backend.on("GET", "/v1/push-kinds", .json(200, Self.catalogJSON))

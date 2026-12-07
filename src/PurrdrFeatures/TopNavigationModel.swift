@@ -50,6 +50,8 @@ public final class TopNavigationModel {
     public var pendingHostEditor: UUID?
     /// 要開所有主機用量頁(點了方案用量通知或聊天面板的入口);設定 tab 開啟後清掉。
     public var pendingAllUsage = false
+    /// 點了新裝置核准通知(#1016):核准提示看到它變動,就讓那台主機按過「稍後」的請求重新出現。`count` 讓連點同一台也算變動。
+    public private(set) var deviceApprovalReopen = DeviceApprovalReopen(host: nil, count: 0)
     /// 等著開新增主機引導(Agent 列表沒有主機時的「新增主機」,#332)。設定 tab 出現時推入，之後清掉。
     public var pendingAddHost = false
     /// 等著開詳細頁的主機(`purrdr://settings/host/<id>`,#851)。設定 tab 出現時推入，之後清掉。
@@ -294,6 +296,9 @@ public final class TopNavigationModel {
         case .accountNotifications: openAccount()
         case .hostPage(let id): openHostEditor(id)
         case .allUsage: openAllUsage()
+        case .deviceApproval(let id):
+            tab = .chats
+            deviceApprovalReopen = DeviceApprovalReopen(host: .host(id), count: deviceApprovalReopen.count + 1)
         case nil: break
         }
     }
@@ -444,4 +449,10 @@ public struct NewChatPreselection: Equatable, Sendable {
         self.host = host
         self.workspaceID = workspaceID
     }
+}
+
+/// 點新裝置核准通知的信號(#1016):哪一台、第幾次。
+public struct DeviceApprovalReopen: Equatable, Sendable {
+    public var host: HostSelection?
+    public var count: Int
 }

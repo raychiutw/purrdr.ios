@@ -113,6 +113,10 @@ public final class SystemPushPlatform: PushPlatform {
     static let hostRecoveredBody = String(
         localized: "Your computer is back online.", comment: "「主機已恢復」推播內文(後台 APNs payload 的 loc-key)")
 
+    /// 新裝置待核准(`event: "device_approval"`,#1016):內文 `loc-key`,沒有 `loc-args`;副標題是後台配對名稱。
+    static let deviceApprovalBody = String(
+        localized: "A new device wants to join your host.", comment: "「新裝置要加入」推播內文(後台 APNs payload 的 loc-key)")
+
     /// 測試通知(#328,`event: "test"`):標題 `title-loc-key` 帶主機名稱(`loc-args`),沒有名稱時用不帶參數的版本。
     static func testTitle(hostName: String) -> String {
         String(localized: "Test: \(hostName) needs you", comment: "測試通知標題(後台 APNs payload 的 title-loc-key,%@ 是主機清單上的主機名稱)")

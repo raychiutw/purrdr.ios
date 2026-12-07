@@ -1,7 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
-import PurrdrFeatures
+@testable import PurrdrFeatures
 import PurrdrTestSupport
 import Testing
 
@@ -291,6 +291,47 @@ struct TopNavigationModelTests {
         #expect(model.tab == .settings)
         #expect(model.pendingHostEditor == id)
         #expect(model.sheet == nil)
+    }
+
+    @Test("點新裝置核准通知(#1016):收起 sheet、回聊天 tab,信號指向被點的那台主機")
+    func deviceApprovalNotificationReopensPrompt() {
+        let model = TopNavigationModel()
+        model.tab = .files
+        model.sheet = .welcome
+        let id = UUID()
+        model.openPushDestination(.deviceApproval(id))
+        #expect(model.tab == .chats)
+        #expect(model.sheet == nil)
+        #expect(model.deviceApprovalReopen == DeviceApprovalReopen(host: .host(id), count: 1))
+        model.openPushDestination(.deviceApproval(id))
+        #expect(model.deviceApprovalReopen.count == 2)
+    }
+
+    @Test("App 鎖定中點新裝置核准通知:解鎖後才切 tab 與重開提示(#1016)")
+    func deviceApprovalNotificationWaitsForUnlock() async throws {
+        let store = MemoryHostStore()
+        store.hosts = [HostsModelTests.studio]
+        let pairings = InMemoryPushPairingStore()
+        pairings.setKeyHash("abc", forHost: HostsModelTests.studio.id.uuidString)
+        let service = PushSettingsModelTests.makeService(
+            backend: HTTPStub(), tokens: InMemoryTokenStore(), platform: FakePushPlatform(), store: pairings)
+        let hosts = HostsModel(
+            store: store, demoChannel: FakeHost(), push: service, makeChannel: ChannelFactory(FakeHost(), FakeHost()).make)
+        hosts.load()
+        let approvals = DeviceApprovalsModel(host: PushRouteEventTests.StubApprovalHost())
+        await approvals.observe()
+        hosts.deviceApprovalModelOverride = { _ in approvals }
+
+        let lock = AppLock(authenticator: AppLockTests.ScriptedAuthenticator([.success]), defaults: AppLockTests.defaults(enabled: true))
+        let navigation = TopNavigationModel(appLock: lock)
+        navigation.tab = .files
+        navigation.openPush(PushRoute(keyHash: "abc", paneID: nil, event: "device_approval"), hosts: hosts)
+        #expect(navigation.tab == .files)
+        #expect(navigation.deviceApprovalReopen.count == 0)
+
+        await lock.unlock()
+        #expect(navigation.tab == .chats)
+        #expect(navigation.deviceApprovalReopen == DeviceApprovalReopen(host: .host(HostsModelTests.studio.id), count: 1))
     }
 
     @Test("點方案用量通知(#794):切到設定 tab 並開所有主機用量頁")

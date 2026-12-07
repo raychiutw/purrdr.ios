@@ -1117,6 +1117,18 @@
         }
       }
     },
+    "A new device wants to join your host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有新裝置想加入你的主機。"
+          }
+        }
+      },
+      "comment" : "「新裝置要加入」推播內文(後台 APNs payload 的 loc-key)"
+    },
     "A new file" : {
       "extractionState" : "manual",
       "localizations" : {
