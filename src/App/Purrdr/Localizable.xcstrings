@@ -2625,6 +2625,17 @@
         }
       }
     },
+    "Back on %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 恢復。"
+          }
+        }
+      }
+    },
     "Back to Editing" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4077,13 +4088,13 @@
         }
       }
     },
-    "Company computers may flag a long encrypted connection to another country. Ask your IT team first." : {
+    "Company devices may flag a long encrypted connection to another country. Ask your IT team first." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "公司主機的監控可能標記這條長時間連到海外的加密連線，請先問 IT"
+            "value" : "公司裝置的監控可能標記這條長時間連到海外的加密連線，請先問 IT"
           }
         }
       }

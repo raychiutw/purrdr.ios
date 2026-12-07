@@ -22,7 +22,7 @@ public struct HostServicePushPluginInstaller: PushPluginInstalling {
             .pushStatus(.init(requestId: $0, deviceId: deviceID))
         }
         guard case .pushStatusResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
-        let supportsPreview = try await connection.hostServiceInfo().features?.contains("push_preview") == true
+        let supportsPreview = HostServiceFeature.pushPreview.isAdvertised(in: try await connection.hostServiceInfo().features)
         return PushPluginStatus(
             user: nil, isPaired: result.paired, pluginInstalled: result.pluginInstalled, otherPairedDevices: result.otherDevices,
             supportsPreview: supportsPreview, includePreview: supportsPreview ? result.includePreview : nil,
@@ -67,7 +67,7 @@ public struct HostServicePushPluginInstaller: PushPluginInstalling {
     /// 主機服務沒宣告 `push_preview`(舊版)時不能設定「通知帶內容」。
     private func requirePreview() async throws {
         let welcome = try await connection.hostServiceInfo()
-        guard welcome.features?.contains("push_preview") == true else {
+        guard HostServiceFeature.pushPreview.isAdvertised(in: welcome.features) else {
             throw HostServiceError.hostServiceUpdateRequired(.pushPreview, installedVersion: welcome.hostServiceVersion)
         }
     }

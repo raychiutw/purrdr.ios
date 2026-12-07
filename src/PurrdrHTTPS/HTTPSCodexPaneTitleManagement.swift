@@ -4,9 +4,6 @@ import PurrdrCore
 /// Codex 標題設定的管理(#1014、purrdr.host#229、purrdr.host#ADR-0028):主機服務的 `welcome.features` 要有 `codex_pane_title`,
 /// 沒有就不送出、丟 hostServiceUpdateRequired(舊主機不認得這組訊息;不退回 SSH)。
 extension HTTPSHostConnection: CodexPaneTitleManaging {
-    /// `welcome.features` 裡 Codex 標題設定的名稱。
-    static let codexPaneTitleFeature = "codex_pane_title"
-
     public func codexPaneTitleSetting() async throws -> CodexPaneTitleSetting {
         let reply = try await sendCodexPaneTitle { .codexPaneTitleStatus(.init(requestId: $0)) }
         guard case .codexPaneTitleStatusResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
@@ -32,7 +29,7 @@ extension HTTPSHostConnection: CodexPaneTitleManaging {
     ) async throws -> HostServiceProtocol.ServerMessage {
         let reply = try await withinDeadline(HostCommandDeadline.standard) { connection in
             let welcome = try await connection.hostServiceInfo()
-            guard welcome.features?.contains(Self.codexPaneTitleFeature) == true else {
+            guard HostServiceFeature.codexPaneTitle.isAdvertised(in: welcome.features) else {
                 throw HostServiceError.hostServiceUpdateRequired(.codexPaneTitle, installedVersion: welcome.hostServiceVersion)
             }
             return try await connection.sendKeepingErrors(make)

@@ -19,6 +19,16 @@ public final class RelayUsageModel {
         self.session = session
     }
 
+    /// 只有已開通中繼模式的會員才讀(#1070);其他會員不送請求,並清掉舊值。
+    public func load(for member: Member?) async {
+        guard member?.relayMode == true else {
+            usage = nil
+            problem = nil
+            return
+        }
+        await load()
+    }
+
     public func load() async {
         do {
             usage = try await session.relayUsage()
@@ -37,11 +47,14 @@ public struct RelayUsageText: Equatable, Sendable {
     public var usage: RelayDailyUsage
     public var timeZone: TimeZone
     public var locale: Locale
+    /// 判斷「重置是不是今天」用的現在時刻(測試固定;畫面用目前時間)。
+    public var now: Date
 
-    public init(_ usage: RelayDailyUsage, timeZone: TimeZone = .current, locale: Locale = .current) {
+    public init(_ usage: RelayDailyUsage, timeZone: TimeZone = .current, locale: Locale = .current, now: Date = Date()) {
         self.usage = usage
         self.timeZone = timeZone
         self.locale = locale
+        self.now = now
     }
 
     /// 「今日 250 / 1000 則」;用完時「今日已暫停」。
@@ -55,13 +68,30 @@ public struct RelayUsageText: Equatable, Sendable {
         switch usage.level {
         case .normal: nil
         case .nearLimit: String(localized: "Almost used up for today.")
-        case .exhausted: String(localized: "Back at \(resetTime).")
+        case .exhausted:
+            resetsToday
+                ? String(localized: "Back at \(resetTime).")
+                : String(localized: "Back on \(resetDateTime).")
         }
     }
 
     /// 「8:00 歸零」(手機時區;後台以 UTC 0:00 歸零)。
     public var resetNote: String {
         String(localized: "Resets at \(resetTime)")
+    }
+
+    /// 歸零是不是手機時區的今天(不是的話說明要帶日期,避免跨日語意模糊)。
+    public var resetsToday: Bool {
+        var calendar = locale.calendar
+        calendar.timeZone = timeZone
+        return calendar.isDate(usage.resetsAt, inSameDayAs: now)
+    }
+
+    /// 歸零的日期與時刻(例如「Nov 28 at 8:00 AM」)。
+    public var resetDateTime: String {
+        var style = Date.FormatStyle(locale: locale, timeZone: timeZone).month(.abbreviated).day().hour().minute()
+        style.calendar = locale.calendar
+        return usage.resetsAt.formatted(style)
     }
 
     /// 歸零的時刻(只有時間,例如台灣 UTC 0:00 是早上 8:00)。

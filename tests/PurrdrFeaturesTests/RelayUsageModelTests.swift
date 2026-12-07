@@ -102,6 +102,46 @@ struct RelayUsageModelTests {
         #expect(full.summary == "Paused for today")
     }
 
+    @Test("非中繼會員:不呼叫後台的用量請求,也清掉舊值")
+    func nonRelayMemberMakesNoRequest() async {
+        backend.on("GET", "/v1/members/me", .json(200, Self.member(Self.enabled)))
+        let model = model()
+        await model.load()
+        #expect(model.usage != nil)
+        let before = backend.requests(to: "/v1/members/me").count
+        await model.load(for: Member(id: "member-1", identities: [], relayMode: false))
+        await model.load(for: nil)
+        #expect(backend.requests(to: "/v1/members/me").count == before)
+        #expect(model.usage == nil)
+        #expect(model.loadFailed == false)
+    }
+
+    @Test("中繼會員:照常讀用量")
+    func relayMemberLoads() async {
+        backend.on("GET", "/v1/members/me", .json(200, Self.member(Self.enabled)))
+        let model = model()
+        await model.load(for: Member(id: "member-1", identities: [], relayMode: true))
+        #expect(model.usage?.used == 250)
+        #expect(backend.requests(to: "/v1/members/me").count == 1)
+    }
+
+    @Test("用完的說明:當天重置只有時間,非當天重置含日期")
+    func exhaustedHintIncludesDateWhenNotToday() {
+        let full = RelayDailyUsage(limit: 1000, used: 1000, resetsAt: Self.utcMidnight, hosts: [])
+        // 台灣 2026-11-27 20:00(UTC 12:00):重置是台灣 11/28 8:00,不是同一天。
+        let evening = Self.utcMidnight.addingTimeInterval(-12 * 3600)
+        let tomorrow = RelayUsageText(full, timeZone: Self.taipei, locale: Self.english, now: evening)
+        let hint = tomorrow.hint ?? ""
+        #expect(hint.contains("Nov 28"))
+        #expect(hint.contains("8:00"))
+        // 台灣 2026-11-28 07:00(UTC 前一天 23:00 之後不算;改用同一天內的早晨)重置在同一天:只有時間。
+        let sameDay = RelayUsageText(
+            RelayDailyUsage(limit: 1000, used: 1000, resetsAt: Self.utcMidnight.addingTimeInterval(1 * 3600), hosts: []),
+            timeZone: Self.taipei, locale: Self.english, now: Self.utcMidnight.addingTimeInterval(-3600))
+        #expect(sameDay.hint?.contains("Nov") == false)
+        #expect(sameDay.hint?.contains("9:00") == true)
+    }
+
     @Test("主機列文字:名稱沒取時用預設名稱;裝置數 / 上限")
     func hostText() {
         let named = RelayHostUsageText(RelayHostUsage(name: "Studio Mac", devices: 2, deviceLimit: 3))

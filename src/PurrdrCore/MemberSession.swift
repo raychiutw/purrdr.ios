@@ -289,7 +289,7 @@ public actor MemberSession {
         _ = try await authorized(BackendRequest(method: "DELETE", path: "/v1/members/me/push-devices/\(deviceID)"))
     }
 
-    // MARK: - 中繼模式(#979、purrdr.server#75、ADR-0019)
+    // MARK: - 中繼模式(#979、purrdr.server#75、purrdr.server#ADR-0019)
 
     /// 領 app 的中繼憑證(2 分鐘有效,只在連上中繼服務那一刻驗證):`POST /v1/members/me/relay-tickets`。
     /// 回應的選填 `relayUrl` 是這個環境(production／stage)的中繼服務網址(#1047):app 不內建網址,有就直接用它連線;
