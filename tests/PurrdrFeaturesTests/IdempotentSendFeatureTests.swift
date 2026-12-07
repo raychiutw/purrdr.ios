@@ -114,6 +114,64 @@ struct IdempotentSendFeatureTests {
         #expect(keys[0] != keys[1])
     }
 
+    @Test("斷線後重試遇到對話已變更:回音標記可改送;使用者點選後以新識別碼、新 session 送到目前的對話")
+    func redirectToCurrentConversationAfterChange() async throws {
+        let (connection, model) = await Self.opened()
+        await connection.expect(.snapshot, wire: Self.snapshot())
+        await connection.stub(.agentPrompt, failure: HostServiceError.connectionLost)
+        model.draft = "做完了嗎"
+        await model.send()
+        let echo = try #require(model.echoes.first)
+        #expect(echo.state == .failed(.unconfirmed(.connectionLost)))
+
+        let otherSession = "00000000-0000-0000-0000-0000000000dd"
+        let changed = Fixtures.modifiedLine("session.snapshot.ndjson") {
+            SnapshotEdit.agent(Self.paneID, in: &$0) {
+                $0["agent_status"] = "idle"
+                $0["agent_session"] = ["source": "herdr:claude", "agent": "claude", "kind": "id", "value": otherSession]
+            }
+        }
+        await connection.expect(.snapshot, wire: changed)
+        await model.retry(echoID: echo.id)
+        let afterRetry = try #require(model.echoes.first)
+        #expect(afterRetry.state == .failed(.unconfirmed(.connectionLost)))
+        #expect(afterRetry.offersRedirect)
+        #expect(await connection.promptKeys.count == 1)  // 重試被擋下,什麼都沒送
+
+        await connection.expect(.snapshot, wire: changed)
+        await model.poll()  // 平常 2 秒一輪:畫面已經讀到目前的對話
+        await connection.expect(.snapshot, wire: changed)
+        await connection.stub(.agentPrompt, PromptReply(writtenOnly: false))
+        await model.redirectToCurrentConversation(echoID: echo.id)
+
+        let keys = await connection.promptKeys
+        try #require(keys.count == 2)
+        #expect(keys[1] != nil)
+        #expect(keys[0] != keys[1])
+        let after = try #require(model.echoes.first)
+        #expect(after.state == .sent)
+        #expect(after.expectedSession == otherSession)
+        #expect(!after.offersRedirect)
+    }
+
+    @Test("沒有點「改送到目前的對話」:對話已變更時不會自動把舊訊息送進新對話")
+    func noAutomaticRedirect() async throws {
+        let (connection, model) = await Self.opened()
+        await connection.expect(.snapshot, wire: Self.snapshot())
+        await connection.stub(.agentPrompt, failure: HostServiceError.connectionLost)
+        model.draft = "舊的"
+        await model.send()
+        let echo = try #require(model.echoes.first)
+        let changed = Fixtures.modifiedLine("session.snapshot.ndjson") {
+            SnapshotEdit.agent(Self.paneID, in: &$0) {
+                $0["agent_session"] = ["source": "herdr:claude", "agent": "claude", "kind": "id", "value": "00000000-0000-0000-0000-0000000000dd"]
+            }
+        }
+        await connection.expect(.snapshot, wire: changed)
+        await model.retry(echoID: echo.id)
+        #expect(await connection.promptKeys.count == 1)
+    }
+
     // MARK: - 送出管線與離線佇列
 
     @Test("識別碼在送出管線入口產生,每則不同;步驟改過內容也保留")
@@ -148,6 +206,64 @@ struct IdempotentSendFeatureTests {
         ]))
 
         #expect(keys == [prompt.idempotencyKey])
+    }
+
+    @Test("離線佇列標「可能已送出」後放回輸入框、原文再送:沿用原識別碼與 session(主機認得就不會送兩次)")
+    func putBackMaybeSentKeepsKey() async throws {
+        let deliveries = OfflineQueueTests.Deliveries()
+        deliveries.outcome = .unconfirmed(.connectionLost)
+        let queue = OfflineQueue(host: "demo", store: InMemoryOfflineQueueStore(), now: { Self.start }, deliver: deliveries.deliver)
+        let connection = FakeHostConnection()
+        let model = ConversationModel(
+            client: HerdrClient(connection: connection), transcripts: TranscriptReader(connection: connection), paneID: Self.paneID,
+            knownSessionID: Self.session, cache: InMemoryConversationCache(), clock: ConversationClock(now: { Self.start }),
+            sendStages: SendStages(offlineQueue: OfflineQueueStep(queue: queue)))
+        let prompt = OutgoingPrompt(text: "可能已送出", paneID: Self.paneID, expectedSession: Self.session, createdAt: Self.start, workspaceID: "w1")
+        queue.enqueue(prompt)
+        await queue.reconcile(with: HostSnapshot(version: "0.9.5", agents: [
+            Agent(paneID: Self.paneID, workspaceID: "w1", kind: "claude", status: .idle, session: AgentSessionReference(kind: "id", value: Self.session))
+        ]))
+        let entry = try #require(queue.entries.first)
+        #expect(entry.problem == .mayHaveBeenSent)
+
+        await connection.expect(.snapshot, wire: Self.snapshot())
+        await model.poll()
+        model.putBack(entry.id)
+        #expect(model.draft == "可能已送出")
+        await connection.expect(.snapshot, wire: Self.snapshot())
+        await connection.stub(.agentPrompt, PromptReply(writtenOnly: false))
+        await model.send()
+
+        let keys = await connection.promptKeys
+        #expect(keys == [prompt.idempotencyKey])
+    }
+
+    @Test("放回後改過文字再送:換新的識別碼(內容不同,不能沿用)")
+    func putBackThenEditedUsesNewKey() async throws {
+        let deliveries = OfflineQueueTests.Deliveries()
+        deliveries.outcome = .unconfirmed(.connectionLost)
+        let queue = OfflineQueue(host: "demo", store: InMemoryOfflineQueueStore(), now: { Self.start }, deliver: deliveries.deliver)
+        let connection = FakeHostConnection()
+        let model = ConversationModel(
+            client: HerdrClient(connection: connection), transcripts: TranscriptReader(connection: connection), paneID: Self.paneID,
+            knownSessionID: Self.session, cache: InMemoryConversationCache(), clock: ConversationClock(now: { Self.start }),
+            sendStages: SendStages(offlineQueue: OfflineQueueStep(queue: queue)))
+        let prompt = OutgoingPrompt(text: "原文", paneID: Self.paneID, expectedSession: Self.session, createdAt: Self.start, workspaceID: "w1")
+        queue.enqueue(prompt)
+        await queue.reconcile(with: HostSnapshot(version: "0.9.5", agents: [
+            Agent(paneID: Self.paneID, workspaceID: "w1", kind: "claude", status: .idle, session: AgentSessionReference(kind: "id", value: Self.session))
+        ]))
+        await connection.expect(.snapshot, wire: Self.snapshot())
+        await model.poll()
+        model.putBack(try #require(queue.entries.first).id)
+        model.draft = "改過的原文"
+        await connection.expect(.snapshot, wire: Self.snapshot())
+        await connection.stub(.agentPrompt, PromptReply(writtenOnly: false))
+        await model.send()
+
+        let keys = await connection.promptKeys
+        #expect(keys.count == 1)
+        #expect(keys.first != .some(prompt.idempotencyKey))
     }
 
     @Test("舊版存的離線佇列(沒有識別碼)讀得回來;補送時補一個識別碼")

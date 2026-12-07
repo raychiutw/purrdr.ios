@@ -60,6 +60,17 @@ struct TranscriptFeedChannelTests {
             heldOpens = []
         }
 
+        private var holdsOlder = false
+        private var heldOlder: [CheckedContinuation<Void, Never>] = []
+        /// 之後的 older 讀取停住,直到 `releaseOlder()`(模擬往上翻的請求在途中)。
+        func holdOlderCalls() { holdsOlder = true }
+        func releaseOlder() {
+            holdsOlder = false
+            heldOlder.forEach { $0.resume() }
+            heldOlder = []
+        }
+        var heldOlderCount: Int { heldOlder.count }
+
         func setOlderPages(_ pages: [Page]) { olderPages = pages }
         func setOpenError(_ error: (any Error)?) { openError = error }
         func setOpenPage(_ page: Page) { openPage = page }
@@ -86,6 +97,7 @@ struct TranscriptFeedChannelTests {
 
         func readOlderConversation(path: String, cursor: String, limit: Int, maxBytes: Int?) async throws -> Page {
             olderCursors.append(cursor)
+            if holdsOlder { await withCheckedContinuation { heldOlder.append($0) } }
             return olderPages.isEmpty ? Page(reset: false, messages: []) : olderPages.removeFirst()
         }
 
@@ -208,6 +220,26 @@ struct TranscriptFeedChannelTests {
         await setup.channel.push(Page(reset: true, messages: [Self.json("first"), Self.json("new-2")], cursor: "c9"))
         try await waitUntil { await MainActor.run { setup.feed.messages.map(\.id) == ["first", "new-2"] } }
         guard case .rebuild? = setup.recorder.deltas.last?.timeline else { Issue.record("rewind 的 reset 要整份換上"); return }
+        #expect(setup.feed.older == .reachedStart)
+        setup.feed.stopFollowing()
+    }
+
+    @Test("往上翻在途中遇到 rewind 的 reset:舊分支的那一頁回來時丟掉,不接回新分支前面")
+    func inFlightOlderPageIsDroppedAfterReset() async throws {
+        let setup = await Self.setup(openPage: Page(reset: true, messages: [Self.json("old-2")], cursor: "c1", olderCursor: "o1"))
+        await setup.channel.setOlderPages([Page(reset: false, messages: [Self.json("old-1")])])
+        _ = await Self.opened(setup)
+        await setup.channel.holdOlderCalls()
+
+        let loading = Task { await setup.feed.loadOlder() }
+        try await waitUntil { await setup.channel.heldOlderCount == 1 }
+        // 往上翻還沒回來時,主機送 rewind 後的新分支快照(reset)。
+        await setup.channel.push(Page(reset: true, messages: [Self.json("first"), Self.json("new-2")], cursor: "c9"))
+        try await waitUntil { await MainActor.run { setup.feed.messages.map(\.id) == ["first", "new-2"] } }
+        await setup.channel.releaseOlder()
+        await loading.value
+
+        #expect(setup.feed.messages.map(\.id) == ["first", "new-2"])
         #expect(setup.feed.older == .reachedStart)
         setup.feed.stopFollowing()
     }

@@ -238,9 +238,11 @@ public struct ConversationView: View {
                     .environment(\.expansionRowID, row.id)
                     .modifier(SearchHighlight(model: model, rowID: row.id))
             case .echo(let echo):
-                EchoBubbleView(echo: echo) {
+                EchoBubbleView(echo: echo, retry: {
                     Task { await model.retry(echoID: echo.id) }
-                }
+                }, redirect: {
+                    Task { await model.redirectToCurrentConversation(echoID: echo.id) }
+                })
             }
         case .pending(let item):
             // 待送項目(#347):離線排隊、做完再送、撤回倒數統一從 `pendingItems` 讀，接在最後一則訊息後面。

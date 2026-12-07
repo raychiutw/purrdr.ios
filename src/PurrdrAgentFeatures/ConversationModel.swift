@@ -652,9 +652,19 @@ public final class ConversationModel {
 
     /// 放回輸入框：拿出佇列，文字接在目前的草稿前面(不蓋掉新打的)。
     public func putBack(_ id: QueuedPrompt.ID) {
-        guard let text = offlineQueue?.takeBack(id) else { return }
-        putBackInDraft(text)
+        guard let entry = offlineQueue?.takeBackEntry(id) else { return }
+        putBackInDraft(entry.text)
+        // 「可能已送出」的訊息:使用者原文再送時沿用原識別碼與 session(改過文字就是另一則,換新的)。
+        carriedSend = entry.problem == .mayHaveBeenSent ? entry.idempotencyKey.map { CarriedSend(text: entry.text, key: $0, session: entry.sessionID) } : nil
     }
+
+    private struct CarriedSend {
+        let text: String
+        let key: String
+        let session: String?
+    }
+    /// 放回輸入框的「可能已送出」訊息的原識別碼;下一次送出文字完全相同時沿用,否則丟棄。
+    private var carriedSend: CarriedSend?
 
     /// 取消排隊中的訊息，或刪除沒送出的。
     public func deleteQueued(_ id: QueuedPrompt.ID) {
@@ -1726,9 +1736,18 @@ public final class ConversationModel {
             updateWorkingSince()
         }
         notice = nil
-        let outgoing = OutgoingPrompt(
-            text: text, paneID: paneID, expectedSession: boundSessionID ?? knownSessionID, createdAt: clock.now(),
-            workspaceID: currentAgent?.workspaceID)
+        let carried = carriedSend
+        carriedSend = nil
+        let outgoing: OutgoingPrompt
+        if let carried, carried.text == text {
+            outgoing = OutgoingPrompt(
+                text: text, paneID: paneID, expectedSession: carried.session, createdAt: clock.now(),
+                workspaceID: currentAgent?.workspaceID, idempotencyKey: carried.key)
+        } else {
+            outgoing = OutgoingPrompt(
+                text: text, paneID: paneID, expectedSession: boundSessionID ?? knownSessionID, createdAt: clock.now(),
+                workspaceID: currentAgent?.workspaceID)
+        }
         // 連線狀態在步驟輪到時才讀:撤回倒數期間可能斷線或恢復。
         switch await sendPipeline.prepare(outgoing, isHostReachable: { [weak self] in !(self?.isOffline ?? false) }) {
         case .proceed(let prepared):
@@ -1804,6 +1823,27 @@ public final class ConversationModel {
             echoes[index].idempotencyKey = PromptSubmission.makeKey()
             echoes[index].expectedSession = boundSessionID ?? knownSessionID
         }
+        let target = destination(expectedSession: echoes[index].expectedSession, idempotencyKey: echoes[index].idempotencyKey)
+        echoes[index].state = .sending
+        rebuildEntries()
+        notice = nil
+        let result = await sendLane.run(pane: paneID) { await self.send(prompt, to: target, echoID: echoID) }
+        apply(result, toEcho: echoID, text: text, isRetry: true, previousFailure: failure)
+    }
+
+    /// 重試被「對話已變更」擋下後,使用者明確點「改送到目前的對話」:同一段文字以新識別碼、目前的 session 送出。
+    /// 不會自動發生——舊訊息進哪個對話由使用者決定。
+    public func redirectToCurrentConversation(echoID: String) async {
+        guard let index = echoes.firstIndex(where: { $0.id == echoID }), case .failed(let failure) = echoes[index].state,
+            echoes[index].offersRedirect
+        else { return }
+        let text = echoes[index].text
+        let prompt = UploadedImages.prompt(text: text, paths: echoes[index].imagePaths)
+        // 換成目前的對話:新識別碼(主機沒有為這個對話記過它)與目前的 session。
+        echoes[index].idempotencyKey = PromptSubmission.makeKey()
+        // 以最新讀到的 Agent 的 session 為準(送出前主機比對的就是它);還沒讀到才退回綁定的。
+        echoes[index].expectedSession = currentAgent?.sessionID ?? boundSessionID ?? knownSessionID
+        echoes[index].offersRedirect = false
         let target = destination(expectedSession: echoes[index].expectedSession, idempotencyKey: echoes[index].idempotencyKey)
         echoes[index].state = .sending
         rebuildEntries()
@@ -2069,7 +2109,10 @@ public final class ConversationModel {
                 switch reason {
                 case .needsAnswer, .rejected, .readOnlyDevice:
                     if let index = echoes.firstIndex(where: { $0.id == id }) { echoes[index].idempotencyKey = nil }
-                case .agentGone, .conversationChanged: break
+                case .agentGone: break
+                case .conversationChanged:
+                    // 識別碼與失敗狀態保留;提供使用者一鍵「改送到目前的對話」(不自動)。
+                    if let index = echoes.firstIndex(where: { $0.id == id }) { echoes[index].offersRedirect = true }
                 }
                 setEcho(id, state: .failed(previousFailure ?? .noResponse))
             } else {

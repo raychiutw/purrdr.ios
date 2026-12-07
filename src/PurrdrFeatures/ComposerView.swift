@@ -644,6 +644,8 @@ extension SendNotice {
 struct EchoBubbleView: View {
     let echo: PromptEcho
     let retry: () -> Void
+    /// 對話已變更時的「改送到目前的對話」(使用者點選才送)。
+    var redirect: (() -> Void)?
     @Environment(\.bubbleImages) private var context
 
     var body: some View {
@@ -686,6 +688,11 @@ struct EchoBubbleView: View {
                 Button(action: retry) { HitTarget("Retry") }
                     .font(.caption.weight(.semibold))
                     .accessibilityIdentifier("conversation.echo.retry")
+            }
+            if echo.offersRedirect, let redirect {
+                Button(action: redirect) { HitTarget("Send to Current Chat") }
+                    .font(.caption.weight(.semibold))
+                    .accessibilityIdentifier("conversation.echo.redirect")
             }
         }
     }

@@ -27,6 +27,8 @@ public struct PromptEcho: Sendable, Equatable, Identifiable {
     public var idempotencyKey: String?
     /// 第一次送出時帶給主機比對的 session:沿用識別碼重試時內容要完全相同(主機服務比對整則訊息)。
     public var expectedSession: String?
+    /// 重試時發現對話已變更(對象 pane 換成另一個對話):畫面提供「改送到目前的對話」,由使用者點選才送(不自動)。
+    public var offersRedirect = false
 
     public init(
         id: String, text: String, date: Date, state: State = .sending, knownUserIDs: Set<String>, imageCount: Int = 0,

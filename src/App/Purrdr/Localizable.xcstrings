@@ -7290,6 +7290,17 @@
         }
       }
     },
+    "Send to Current Chat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改送到目前的對話"
+          }
+        }
+      }
+    },
     "herdr is updated. Restart herdr on that host, then try again." : {
       "extractionState" : "manual",
       "localizations" : {

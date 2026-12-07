@@ -133,6 +133,14 @@ public final class OfflineQueue {
         return entry.text
     }
 
+    /// 放回輸入框並交出整筆項目(含送出識別碼與當時的 session):「可能已送出」的訊息原文再送時要沿用它們,
+    /// 主機才認得是同一則、不會交給 Agent 兩次。
+    public func takeBackEntry(_ id: QueuedPrompt.ID) -> QueuedPrompt? {
+        guard let entry = entries.first(where: { $0.id == id }) else { return nil }
+        remove(id)
+        return entry
+    }
+
     /// 收到一份 Agent 列表(主機更新來源或聊天自己讀的快照):有排隊中的訊息就比對、補送。同時只跑一次。
     public func receive(_ snapshot: HostSnapshot) {
         guard reconciling == nil, entries.contains(where: { $0.problem == nil || $0.problem == .needsAnswer }) else { return }
