@@ -85,7 +85,7 @@ struct RelayPairingView: View {
                 .font(.system(size: 44))
                 .foregroundStyle(.tint)
                 .accessibilityHidden(true)
-            Text(title)
+            title
                 .font(.title2.weight(.semibold))
                 .multilineTextAlignment(.center)
         }
