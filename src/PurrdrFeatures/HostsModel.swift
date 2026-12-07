@@ -1135,6 +1135,9 @@ public final class HostsModel {
     /// 中繼模式有沒有開通(#979):組合根在建構時接上會員狀態;沒接就是看不到。
     public let relayAvailability: @MainActor () -> Bool
 
+    /// 目前登入的會員(純中繼配對的連線端依它的 `relayMode` 把關,#1045);組合根接上,沒接就是未登入。
+    public var relayMember: @MainActor () -> Member? = { nil }
+
     /// 引導最後一頁判斷有沒有登入用的檢查(同推播開關)。沒有推播服務就當沒登入。
     var guideSignedInCheck: @MainActor () async -> Bool {
         { [pushService] in

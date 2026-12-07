@@ -310,6 +310,15 @@ public final class AddHostGuideModel {
         makeHostServiceInstaller = make
     }
 
+    /// 純中繼配對(#1045):「用中繼配對」入口的 model;沒接(Demo、測試、沒有中繼執行設定)就沒有入口。
+    public private(set) var relayPairing: RelayPairingModel?
+    /// 「用中繼配對」要不要顯示:只有開通中繼模式的會員看得到。
+    public var offersRelayPairing: Bool { relayPairing?.isOffered == true }
+
+    package func attachRelayPairing(_ model: RelayPairingModel?) {
+        relayPairing = model
+    }
+
     /// 接上 Agent 整合:存好主機(且主機服務就緒)後多一頁,問已啟用 Agent 的整合要不要現在安裝。沒接(Demo、測試)就照舊直接完成。
     package func attachAgentIntegration(
         _ make: @escaping @MainActor (HostConfiguration) -> (model: AgentIntegrationModel, enabled: () -> Set<AgentID>)?

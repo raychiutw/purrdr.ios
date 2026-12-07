@@ -154,6 +154,13 @@ struct SettingsTab: View {
                 } onAdded: { hosts.didSave($0) } hostPush: { id in
                     hosts.hostPushes.first { $0.host == .host(id) }
                 } onPair: { flow.openPairing(of: $0) }
+            case .relayImport(let url):
+                RelayImportScreen(
+                    decision: hosts.screens.relayImportDecision(for: url), make: hosts.screens.makeRelayPairing,
+                    onSaved: { host in
+                        hosts.didSave(host)
+                        finish()
+                    }, onSignIn: { flow.requestSignIn() }, onOtherMethods: { flow.path = [.addHost] })
             case .pairGuide(let id):
                 AddHostGuideScreen(
                     make: {
@@ -344,6 +351,11 @@ struct SettingsTab: View {
     private func openPendingImport() {
         guard let url = importURL else { return }
         importURL = nil
+        // 帶中繼欄位的配對 QR code:只走中繼配對這一條路,不經 HTTPS 測試頁、不消耗配對碼(#1045)。
+        if hosts.screens.relayImportDecision(for: url) != .notRelay {
+            flow.path = [.relayImport(url)]
+            return
+        }
         flow.path = [(try? hosts.screens.makeImportGuide(url)) != nil ? .importGuide(url) : .importFailed]
     }
 

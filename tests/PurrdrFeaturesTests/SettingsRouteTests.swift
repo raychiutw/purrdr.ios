@@ -16,6 +16,7 @@ struct SettingsRouteTests {
             "host": .host(.host(id)),
             "addHost": .addHost,
             "importGuide": .importGuide(importURL),
+            "relayImport": .relayImport(importURL),
             "importFailed": .importFailed,
             "pairGuide": .pairGuide(id),
             "connectionSettings": .connectionSettings(id),
@@ -154,7 +155,7 @@ struct SettingsRouteTests {
         ] {
             #expect(route.parent == host)
         }
-        for route in [SettingsRoute.allUsage, .addHost, .importGuide(Self.importURL), .importFailed] {
+        for route in [SettingsRoute.allUsage, .addHost, .importGuide(Self.importURL), .relayImport(Self.importURL), .importFailed] {
             #expect(route.parent == nil)
         }
     }

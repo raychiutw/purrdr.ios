@@ -18,6 +18,10 @@ public struct HostServiceAccess {
     public let makeRelayConnection: (@MainActor (RelayAddress, @escaping @Sendable () throws -> String?) -> any HostConnection)?
     /// 取代 SSH 主機經橋接連主機服務的連線(測試替身用);`nil` 用真的 SSH 橋接。
     public let makeBridgeConnection: (@MainActor (HostConfiguration, any HostChannel) -> any HostConnection)?
+    /// 純中繼配對的連線端(#1045);沒有中繼執行設定(沒登入後台的組合、UI 測試)時 `nil`。
+    public let relayPairingClient: RelayPairingClient?
+    /// 中繼模式的執行設定(啟用已存主機用,#1045);沒有時不能啟用。
+    public let relayRuntime: RelayRuntime?
     /// app 版本:握手(`hello.app_version`)帶給主機服務,SSH 橋接與 HTTPS 一樣;沒帶的連線只收到舊版認得的錯誤碼(#783)。
     public let appVersion: String?
 
@@ -29,8 +33,11 @@ public struct HostServiceAccess {
         },
         makeBridgeConnection: (@MainActor (HostConfiguration, any HostChannel) -> any HostConnection)? = nil,
         makeRelayConnection: (@MainActor (RelayAddress, @escaping @Sendable () throws -> String?) -> any HostConnection)? = nil,
+        relayPairingClient: RelayPairingClient? = nil, relayRuntime: RelayRuntime? = nil,
         appVersion: String? = nil
     ) {
+        self.relayRuntime = relayRuntime
+        self.relayPairingClient = relayPairingClient
         self.makeRelayConnection = makeRelayConnection
         self.appVersion = appVersion
         self.tokens = tokens
@@ -72,12 +79,15 @@ public struct RelayRuntime: Sendable {
     public var connecting: any RelayWireConnecting
     /// 後台說會員沒開通中繼模式時呼叫(組合根據此隱藏中繼模式選項,#980)。
     public var onNotEnabled: (@Sendable () -> Void)?
+    /// 後台 `POST /v1/relay/host-ticket` 的完整網址(依環境);啟用已存主機的中繼模式時交給主機服務(#1045)。沒給就不能啟用。
+    public var hostTicketURL: URL?
 
     public init(
         session: MemberSession, deviceID: @escaping @Sendable () throws -> PushDeviceID,
         connecting: any RelayWireConnecting = URLSessionRelayWireConnecting(),
-        onNotEnabled: (@Sendable () -> Void)? = nil
+        onNotEnabled: (@Sendable () -> Void)? = nil, hostTicketURL: URL? = nil
     ) {
+        self.hostTicketURL = hostTicketURL
         self.session = session
         self.deviceID = deviceID
         self.connecting = connecting
@@ -95,6 +105,42 @@ public struct RelayRuntime: Sendable {
                 deviceToken: { try token() }, appVersion: appVersion)
         }
     }
+}
+
+extension RelayRuntime {
+    /// 啟用已存的 HTTPS 主機的中繼模式(#1045):經那條既有連線請主機服務登錄,後台註冊雜湊。
+    public func enroll(on connection: HTTPSHostConnection, name: String?) async throws -> RelayAddress {
+        let runtime = self
+        let enrollment = RelayEnrollment(host: HostServiceRelayInstaller(connection: connection), backend: session)
+        return try await enrollment.enroll(name: name) { keyHash in
+            // 中繼服務網址由後台隨憑證下發:雜湊註冊後才領得到。
+            guard let hostTicket = runtime.hostTicketURL else { throw RelayEndpointError.notProvisioned }
+            let grant = try await MemberRelayTickets(
+                session: runtime.session, keyHash: keyHash, deviceID: runtime.deviceID(), onNotEnabled: runtime.onNotEnabled
+            ).ticket()
+            guard let relay = grant.relayURL else { throw RelayEndpointError.notProvisioned }
+            return RelayEndpoints(hostTicket: hostTicket, relay: relay)
+        }
+    }
+
+    /// 刪掉沒存成的啟用:後台撤銷那組雜湊(主機上的設定留著,下次啟用會換掉)。
+    public func discard(_ address: RelayAddress) async {
+        await RelayEnrollment(host: NoRelayHost(), backend: session).revoke(address)
+    }
+
+    /// 純中繼配對的連線端(#1045):領憑證用會員工作階段與這支裝置的 id,連線用同一個中繼連線器。
+    public func pairingClient() -> RelayPairingClient {
+        let runtime = self
+        return RelayPairingClient(
+            tickets: { keyHash in DeferredRelayTickets(runtime: runtime, keyHash: keyHash) }, connecting: connecting)
+    }
+}
+
+/// 只為了用 `RelayEnrollment.revoke`:不碰主機。
+private struct NoRelayHost: RelayHostInstalling {
+    func hostNoisePublicKey() async throws -> Data { throw RelayEnrollmentError.hostLacksRelay }
+    func installedKeyHash() async throws -> String? { nil }
+    func install(key: String, endpoints: RelayEndpoints) async throws {}
 }
 
 /// 「會員沒開通中繼模式」的訊號(#980、#1047):中繼連線在背景執行緒領憑證時發現,組合根在會員 model 建好後才接上處理。
@@ -206,7 +252,8 @@ extension HostServiceAccess {
             HTTPSHostConnection(
                 address: address, deviceToken: token, appVersion: appVersion,
                 diagnostics: diagnostics.map { HTTPSConnectionLog.events($0, host: address.hostName) })
-        }, makeRelayConnection: relay?.connectionFactory(appVersion: appVersion), appVersion: appVersion)
+        }, makeRelayConnection: relay?.connectionFactory(appVersion: appVersion),
+            relayPairingClient: relay?.pairingClient(), relayRuntime: relay, appVersion: appVersion)
     }
 
     /// UI 測試：不連網路、權杖只在記憶體。配對碼 `K7QM-2XPA` 換得權杖、`R3AD-0NLY` 換得唯讀權杖、`OLD0-CODE` 過期、其他不對;

@@ -1,0 +1,209 @@
+import Foundation
+import PurrdrCore
+import PurrdrHTTPS
+@testable import PurrdrFeatures
+import Testing
+
+/// 已存主機改用中繼模式(#1045):選了 → 一頁說明 → 一個主要按鈕 → 進度 → 完成;不能做的原因白話說明,沒有備援連線。
+@MainActor
+@Suite("中繼模式:啟用已存主機")
+struct RelayActivationModelTests {
+    final class Recorder {
+        var enrolledNames: [String] = []
+        var saved: [HostConfiguration] = []
+        var discarded: [RelayAddress] = []
+        var enrollErrors: [any Error] = []
+        var saveError: (any Error)?
+        var readOnly = false
+    }
+
+    struct SaveFailure: Error {}
+
+    static let address = RelayAddress(keyHash: String(repeating: "ab", count: 32), hostPublicKey: String(repeating: "cd", count: 32))!
+
+    static func model(
+        host: HostConfiguration, availability: RelayActivationModel.Availability = .canActivate, available: Bool = true,
+        recorder: Recorder = Recorder()
+    ) -> (model: RelayActivationModel, recorder: Recorder) {
+        let model = RelayActivationModel(
+            host: host, availability: availability, isAvailable: { available }, isReadOnly: { recorder.readOnly },
+            enroll: { name in
+                recorder.enrolledNames.append(name)
+                if !recorder.enrollErrors.isEmpty { throw recorder.enrollErrors.removeFirst() }
+                return Self.address
+            },
+            save: { updated in
+                if let error = recorder.saveError { throw error }
+                recorder.saved.append(updated)
+            },
+            discard: { address in recorder.discarded.append(address) })
+        return (model, recorder)
+    }
+
+    static func httpsHost() throws -> HostConfiguration {
+        HostConfiguration(name: "Mac", hostService: try #require(HostServiceAddress("mac.tail1234.ts.net")))
+    }
+
+    @Test("啟用:經那條連線登錄後,同一台主機(同 id、沿用裝置權杖)的連線方式換成中繼,名稱用編輯頁的")
+    func activatesAndSwitchesConnection() async throws {
+        let host = try Self.httpsHost()
+        let (model, recorder) = Self.model(host: host)
+
+        #expect(model.isOffered)
+        #expect(model.canActivate)
+        await model.activate(name: "  Studio  ")
+
+        #expect(model.phase == .done)
+        #expect(recorder.enrolledNames == ["Studio"])
+        let saved = try #require(recorder.saved.first)
+        #expect(saved.id == host.id)
+        #expect(saved.name == "Studio")
+        #expect(saved.connection == .relay(Self.address))
+        #expect(model.activatedHost == saved)
+        // 完成後不能再按(已經是中繼主機)。
+        #expect(model.canActivate == false)
+    }
+
+    @Test("名稱欄空白:沿用原本的名稱")
+    func blankNameKeepsOriginal() async throws {
+        let (model, recorder) = Self.model(host: try Self.httpsHost())
+
+        await model.activate(name: "   ")
+
+        #expect(recorder.enrolledNames == ["Mac"])
+        #expect(recorder.saved.first?.name == "Mac")
+    }
+
+    @Test("沒有裝置權杖(SSH 主機、沒配對過):不能直接啟用,不送任何請求,改走「用中繼配對」")
+    func withoutDeviceTokenNeedsRelayPairing() async throws {
+        let (model, recorder) = Self.model(host: try Self.httpsHost(), availability: .needsRelayPairing)
+
+        #expect(model.canActivate == false)
+        await model.activate(name: "Mac")
+
+        #expect(model.phase == .explaining)
+        #expect(recorder.enrolledNames.isEmpty)
+        #expect(recorder.saved.isEmpty)
+    }
+
+    @Test("未登入或沒開通:不顯示、也不能啟用")
+    func hiddenAndInertWhenUnavailable() async throws {
+        let (model, recorder) = Self.model(host: try Self.httpsHost(), available: false)
+
+        #expect(model.isOffered == false)
+        await model.activate(name: "Mac")
+
+        #expect(model.phase == .problem(.notEnabled))
+        #expect(recorder.enrolledNames.isEmpty)
+    }
+
+    @Test("已經是中繼主機:不再提供啟用")
+    func relayHostIsNotOffered() {
+        let host = HostConfiguration(name: "Studio", connection: .relay(Self.address))
+        let (model, _) = Self.model(host: host)
+
+        #expect(model.isOffered == false)
+    }
+
+    @Test("唯讀裝置:說明這支裝置只能看,停用按鈕,不送請求")
+    func readOnlyDeviceIsDisabledWithExplanation() async throws {
+        let recorder = Recorder()
+        recorder.readOnly = true
+        let (model, _) = Self.model(host: try Self.httpsHost(), recorder: recorder)
+
+        await model.prepare()
+        #expect(model.phase == .problem(.readOnlyDevice))
+        #expect(model.canActivate == false)
+        await model.activate(name: "Mac")
+
+        #expect(recorder.enrolledNames.isEmpty)
+    }
+
+    @Test("失敗:說明原因、不存任何東西;可重試的失敗再按一次就成功")
+    func failureThenRetry() async throws {
+        let recorder = Recorder()
+        recorder.enrollErrors = [HostServiceError.unreachable]
+        let (model, _) = Self.model(host: try Self.httpsHost(), recorder: recorder)
+
+        await model.activate(name: "Mac")
+        #expect(model.phase == .problem(.hostOffline))
+        #expect(recorder.saved.isEmpty)
+        #expect(model.canActivate)
+
+        await model.activate(name: "Mac")
+        #expect(model.phase == .done)
+        #expect(recorder.saved.count == 1)
+    }
+
+    @Test("不能靠重試解決的失敗(要更新、要重新配對):停用按鈕")
+    func nonRetryableFailureDisablesButton() async throws {
+        let recorder = Recorder()
+        recorder.enrollErrors = [RelayEnrollmentError.hostLacksRelay]
+        let (model, _) = Self.model(host: try Self.httpsHost(), recorder: recorder)
+
+        await model.activate(name: "Mac")
+
+        #expect(model.phase == .problem(.hostNeedsUpdate))
+        #expect(model.canActivate == false)
+    }
+
+    @Test("取消:回到說明頁,不顯示錯誤")
+    func cancellationReturnsToExplaining() async throws {
+        let recorder = Recorder()
+        recorder.enrollErrors = [CancellationError()]
+        let (model, _) = Self.model(host: try Self.httpsHost(), recorder: recorder)
+
+        await model.activate(name: "Mac")
+
+        #expect(model.phase == .explaining)
+    }
+
+    @Test("存不進這支裝置:撤銷剛登錄的配對,說明存檔失敗")
+    func saveFailureDiscardsEnrollment() async throws {
+        let recorder = Recorder()
+        recorder.saveError = SaveFailure()
+        let (model, _) = Self.model(host: try Self.httpsHost(), recorder: recorder)
+
+        await model.activate(name: "Mac")
+
+        #expect(model.phase == .problem(.saveFailed))
+        #expect(recorder.discarded == [Self.address])
+        #expect(model.activatedHost == nil)
+    }
+
+    @Test("各種錯誤對應到白話說明")
+    func errorsMapToProblems() {
+        let cases: [(any Error, RelayActivationProblem)] = [
+            (RelayEnrollmentError.hostLacksRelay, .hostNeedsUpdate),
+            (HostServiceError.hostServiceUpdateRequired(.relayMode, installedVersion: nil), .hostNeedsUpdate),
+            (HostServiceError.unsupported("relay.install"), .hostNeedsUpdate),
+            (HostServiceError.readOnlyDevice, .readOnlyDevice),
+            (HostServiceError.notPaired, .hostNeedsPairing),
+            (HostServiceError.deviceTokenInvalid, .hostNeedsPairing),
+            (HostServiceError.unreachable, .hostOffline),
+            (HostServiceError.connectionLost, .hostOffline),
+            (BackendError.signedOut, .signedOut),
+            (BackendError.backend(status: 403, code: "relay_not_enabled", message: ""), .notEnabled),
+            (RelayConnectionError.notEnabled, .notEnabled),
+            (BackendError.unreachable, .notReady),
+            (RelayEndpointError.notProvisioned, .notReady),
+            (SaveFailure(), .somethingWentWrong),
+        ]
+        for (error, expected) in cases {
+            #expect(RelayActivationProblem(error: error) == expected, "\(error)")
+        }
+    }
+
+    @Test("每種失敗都有標題與步驟,標題彼此不同")
+    func everyProblemHasCopy() {
+        let all: [RelayActivationProblem] = [
+            .notEnabled, .signedOut, .readOnlyDevice, .hostNeedsUpdate, .hostNeedsPairing, .hostOffline, .notReady, .saveFailed,
+            .somethingWentWrong,
+        ]
+        #expect(Set(all.map(\.headline)).count == all.count)
+        for problem in all {
+            #expect(!problem.headline.isEmpty)
+            #expect(!problem.steps.isEmpty)
+        }
+    }
+}

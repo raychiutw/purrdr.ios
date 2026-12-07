@@ -131,6 +131,33 @@ struct RelayEnrollmentTests {
         #expect(backend.log.withLock { $0 } == ["register:\(Self.fixedHash)", "revoke:\(Self.fixedHash)"])
     }
 
+    @Test("中繼服務網址註冊後才取得:用註冊過的雜湊去要,主機收到那組網址")
+    func endpointsResolvedAfterRegistration() async throws {
+        let host = FakeRelayInstallHost()
+        let backend = FakeBackend()
+        let asked = Mutex<[String]>([])
+
+        _ = try await enrollment(host, backend).enroll(name: "Studio") { keyHash in
+            asked.withLock { $0.append(keyHash) }
+            return Self.endpoints
+        }
+
+        #expect(asked.withLock { $0 } == [Self.fixedHash])
+        #expect(host.installedKey != nil)
+    }
+
+    @Test("拿不到中繼服務網址:撤銷剛註冊的雜湊,不安裝到主機")
+    func endpointFailureRevokesAndSkipsInstall() async throws {
+        let host = FakeRelayInstallHost()
+        let backend = FakeBackend()
+
+        await #expect(throws: RelayEndpointError.notProvisioned) {
+            _ = try await enrollment(host, backend).enroll(name: nil) { _ in throw RelayEndpointError.notProvisioned }
+        }
+        #expect(host.installedKey == nil)
+        #expect(backend.log.withLock { $0 } == ["register:\(Self.fixedHash):-", "revoke:\(Self.fixedHash)"])
+    }
+
     @Test("刪除中繼主機:後台撤銷雜湊")
     func removalRevokesBackendPairing() async throws {
         let backend = FakeBackend()

@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import PurrdrCore
 import PurrdrHTTPS
 import PurrdrTestSupport
@@ -54,6 +55,28 @@ struct RelayPairingClientTests {
         #expect(request == RelayPairingRequest(pairingCode: "K7QM-2XPA", deviceName: "Ray 的 iPhone", deviceApproval: true))
         // 結束狀態之後 app 主動關閉,中繼才會釋放名額。
         #expect(log.closedByApp == 1)
+    }
+
+    @Test("握手核對指紋通過後交出主機公鑰(核准後存成身分釘選,#1045);指紋不符時不交出")
+    func hostPublicKeyHandedOverAfterFingerprintCheck() async throws {
+        let relay = FakePairingRelay(script: .statuses([.approved(deviceToken: "t")]))
+        let received = Mutex<[Data]>([])
+
+        _ = try await collect(
+            client(relay, tickets: FakePairingTickets()).pair(
+                invitation: try invitation(for: relay), deviceName: "iPhone", member: Self.member,
+                onHostPublicKey: { key in received.withLock { $0.append(key) } }))
+        #expect(received.withLock { $0 } == [relay.hostPublicKey])
+
+        let mismatched = FakePairingRelay(script: .statuses([]))
+        let none = Mutex<[Data]>([])
+        await #expect(throws: RelayPairingError.hostFingerprintMismatch) {
+            _ = try await collect(
+                client(mismatched, tickets: FakePairingTickets()).pair(
+                    invitation: try invitation(for: mismatched, fingerprint: String(repeating: "00", count: 32)), deviceName: "iPhone",
+                    member: Self.member, onHostPublicKey: { key in none.withLock { $0.append(key) } }))
+        }
+        #expect(none.withLock { $0 }.isEmpty)
     }
 
     @Test("被拒絕、過期、失敗:各自是結束狀態")

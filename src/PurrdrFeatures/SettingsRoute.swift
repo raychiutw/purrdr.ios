@@ -11,6 +11,8 @@ enum SettingsRoute: Hashable {
     case addHost
     /// 新增主機引導的捷徑(#344):匯入連結直接到測試連線／配對。
     case importGuide(URL)
+    /// 帶中繼欄位的配對 QR code(#1045):直接中繼配對,不經 HTTPS 測試頁;入口不可用時說明原因與下一步。
+    case relayImport(URL)
     /// 匯入的連結不是 Purrdr 主機，或是新版 app 做的。
     case importFailed
     /// 配對引導:同步來還沒配對的主機直接到配對。
@@ -74,7 +76,7 @@ enum SettingsRoute: Hashable {
     var title: SettingsRouteTitle {
         switch self {
         case .host(let selection): .hostName(selection)
-        case .addHost, .importGuide: .text("Add Host")
+        case .addHost, .importGuide, .relayImport: .text("Add Host")
         case .importFailed: .text("Can’t Add This Host")
         case .pairGuide: .text("Enter Pairing Code")
         case .connectionSettings: .text("Connection Settings")
@@ -112,7 +114,7 @@ enum SettingsRoute: Hashable {
     /// 父路由;`nil` 是設定根頁。
     var parent: SettingsRoute? {
         switch self {
-        case .host, .addHost, .importGuide, .importFailed, .allUsage, .account,
+        case .host, .addHost, .importGuide, .relayImport, .importFailed, .allUsage, .account,
             .generalNotifications, .liveActivity, .generalAppearance, .chatAndInput, .appLock, .demoMode, .support, .about:
             nil
         case .plus, .pushDevices, .signInMethods, .signInDevices, .accountEntry: .account
@@ -133,7 +135,7 @@ enum SettingsRoute: Hashable {
             .hostServiceUpdate(let id), .hostServiceInstall(let id), .hostService(let id), .pairedDevices(let id),
             .hostName(let id), .appearance(let id), .advanced(let id):
             id
-        case .host(.demo), .loginShell(.demo), .notifications(.demo), .agents(.demo), .agent(.demo, _), .addHost, .importGuide, .importFailed,
+        case .host(.demo), .loginShell(.demo), .notifications(.demo), .agents(.demo), .agent(.demo, _), .addHost, .importGuide, .relayImport, .importFailed,
             .allUsage, .account, .plus, .pushDevices, .signInMethods, .signInDevices, .accountEntry,
             .generalNotifications, .liveActivity, .generalAppearance, .chatAndInput, .appLock, .demoMode, .support, .about:
             nil

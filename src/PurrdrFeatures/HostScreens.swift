@@ -78,7 +78,9 @@ public struct HostScreens {
             icon: editing.map { hosts.icon(for: $0.id) } ?? .default, saveIcon: { [weak hosts] in hosts?.setIcon($0, for: $1) },
             renameHost: { [weak hosts] id, name in try hosts?.rename(id, to: name) }, makeChannel: hosts.makeChannel)
         if editing == nil, let method { editor.connectionMethod = method }
+        // 已存主機可改用中繼模式(#1045:有啟用動作);新增主機走引導的「用中繼配對」。
         editor.relayAvailable = hosts.relayAvailability()
+        editor.relayActivation = editing.flatMap { makeRelayActivation(for: $0) }
         editor.attachTraffic(hosts.trafficProvider)
         return editor
     }
@@ -91,7 +93,54 @@ public struct HostScreens {
         guide.attachTraffic(hosts.trafficProvider)
         guide.attachHostServiceInstaller { [hosts] in hosts.hostServiceInstaller(for: $0) }
         guide.attachAgentIntegration { [hosts] in hosts.agentIntegrationOffer(for: $0) }
+        guide.attachRelayPairing(makeRelayPairing())
         return guide
+    }
+
+    /// 已存主機改用中繼模式的啟用流程(#1045);沒有中繼執行設定(沒登入後台的組合、UI 測試)時 `nil`。
+    /// 已用 HTTPS 配對過(有裝置權杖)的主機經那條連線請主機服務登錄;SSH 主機與沒配對過的沒有裝置權杖,引導改走「用中繼配對」。
+    public func makeRelayActivation(for host: HostConfiguration) -> RelayActivationModel? {
+        guard let runtime = hosts.hostService.relayRuntime else { return nil }
+        let hosts = hosts
+        var connection: HTTPSHostConnection?
+        if let address = host.hostService, (try? hosts.hostService.tokens.deviceToken(for: host.id)) != nil {
+            connection = hosts.hostService.connection(for: host, address: address) as? HTTPSHostConnection
+        }
+        let paired = connection
+        return RelayActivationModel(
+            host: host, availability: paired == nil ? .needsRelayPairing : .canActivate,
+            isAvailable: { hosts.relayAvailability() },
+            isReadOnly: { (try? await paired?.isReadOnlyDevice()) ?? false },
+            enroll: { name in
+                guard let paired else { throw HostServiceError.notPaired }
+                return try await runtime.enroll(on: paired, name: name)
+            },
+            save: { updated in try hosts.store.save(updated) },
+            discard: { address in await runtime.discard(address) })
+    }
+
+    /// 純中繼配對(#1045)的畫面 model;沒有中繼執行設定(沒登入後台的組合、UI 測試)時 `nil`,不顯示入口。
+    /// 核准後把裝置權杖與中繼主機存下,再交給 `hosts.didSave` 以一般流程連線(由畫面的 `onSaved` 呼叫)。
+    public func makeRelayPairing() -> RelayPairingModel? {
+        guard let client = hosts.hostService.relayPairingClient else { return nil }
+        let hosts = hosts
+        return RelayPairingModel(
+            isAvailable: { hosts.relayAvailability() }, deviceName: hosts.hostService.deviceName,
+            pair: { invitation, deviceName, onHostPublicKey in
+                client.pair(
+                    invitation: invitation, deviceName: deviceName, member: hosts.relayMember(), onHostPublicKey: onHostPublicKey)
+            },
+            saveHost: { host, token in
+                let tokens = hosts.hostService.tokens
+                try tokens.setDeviceToken(token, for: host.id)
+                do {
+                    try hosts.store.save(host)
+                } catch {
+                    // 主機沒存成:不要留下沒有主機的權杖。
+                    try? tokens.setDeviceToken(nil, for: host.id)
+                    throw error
+                }
+            })
     }
 
     /// 匯入連結(主機分享連結、配對 QR code)開的引導,資料已齊時直接到測試連線(#344);引導接不了(原生 SSH、壞連結)時丟錯。
@@ -102,7 +151,14 @@ public struct HostScreens {
         guide.attachTraffic(hosts.trafficProvider)
         guide.attachHostServiceInstaller { [hosts] in hosts.hostServiceInstaller(for: $0) }
         guide.attachAgentIntegration { [hosts] in hosts.agentIntegrationOffer(for: $0) }
+        guide.attachRelayPairing(makeRelayPairing())
         return guide
+    }
+
+    /// 帶中繼欄位的配對 QR code(`purrdr://pair?…&relay_key_hash=…`)怎麼走(#1045):
+    /// 入口可用就直接中繼配對(不經 HTTPS 測試頁、不消耗配對碼);不可用就說明原因與下一步;沒有中繼欄位維持 HTTPS 配對。
+    public func relayImportDecision(for url: URL) -> RelayImportDecision {
+        RelayImportDecision.decide(link: url, isSignedIn: hosts.relayMember() != nil, relayAvailable: hosts.relayAvailability())
     }
 
     /// 同步來、這支裝置還沒配對的 HTTPS 主機:直接到配對步驟(#344)。

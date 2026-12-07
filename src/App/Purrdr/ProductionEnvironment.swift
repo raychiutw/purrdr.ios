@@ -104,7 +104,9 @@ enum ProductionEnvironment {
                             relay: RelayRuntime(
                                 session: session, deviceID: { try KeychainPushDeviceID().load() },
                                 // 後台說會員沒開通:隱藏中繼模式選項(#980);處理在 AppAssembly 接上。
-                                onNotEnabled: relayNotEnabled.report)),
+                                onNotEnabled: relayNotEnabled.report,
+                                // 啟用已存主機的中繼模式時,主機服務用它向後台領中繼憑證(#1045)。
+                                hostTicketURL: BackendConfiguration.backend.baseURL.appending(path: "v1/relay/host-ticket"))),
                         // 最新的主機服務版本從 purrdr.host 的 GitHub Release 取得,主機服務發版時 app 不用改版號(#362)。
                         hostServiceUpdates: HostServiceUpdates(
                             releases: GitHubHostServiceReleases(), appEnvironment: BackendConfiguration.backend.environment,

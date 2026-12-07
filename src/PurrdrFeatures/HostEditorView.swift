@@ -66,7 +66,9 @@ struct HostEditorView: View {
 
             connectionMethodSection
 
-            if let method = model.connectionMethod {
+            if model.connectionMethod == .relay {
+                relaySection
+            } else if let method = model.connectionMethod {
                 connectionSection(method)
                 if model.connectionFields.contains(.pairingCode) {
                     pairingSection
@@ -79,7 +81,8 @@ struct HostEditorView: View {
                 }
             }
 
-            if model.connectionMethod != nil {
+            // 中繼模式沒有連線測試:啟用有自己的主要按鈕,已存的中繼主機只能改名稱與圖示(#1045)。
+            if model.connectionMethod != nil, model.connectionMethod != .relay {
                 Section {
                     testStatus
                 } footer: {
@@ -156,6 +159,23 @@ struct HostEditorView: View {
                 } else {
                     Text("This host has herdr \(version.description). Purrdr needs \(HerdrVersion.minimumSupported.description) or later. Update herdr on the host, then test the connection again.")
                 }
+            }
+        }
+    }
+
+    /// 中繼模式(#1045):已存的非中繼主機選了它是啟用說明與按鈕;已是中繼的主機只說明目前狀態。
+    @ViewBuilder
+    private var relaySection: some View {
+        if model.isChoosingRelayActivation, let activation = model.relayActivation {
+            RelayActivationSection(model: activation, name: model.name, onActivated: onSaved)
+        } else {
+            Section {
+                Text("This host connects through Relay Mode.")
+                    .accessibilityIdentifier("hostEditor.relay.current")
+            } footer: {
+                Text("Company devices may flag a long encrypted connection to another country. Ask your IT team first.")
+                    .foregroundStyle(.secondaryText)
+                    .accessibilityIdentifier("hostEditor.relayMonitoringWarning")
             }
         }
     }

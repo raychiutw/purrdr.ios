@@ -42,8 +42,10 @@ public struct RelayPairingClient: Sendable {
     ///
     /// - Parameters:
     ///   - member: 目前的會員;`relayMode` 不是 true 時不連線。
+    ///   - onHostPublicKey: 握手核對指紋通過後呼叫一次,交出主機的 Noise 公鑰(32 bytes);呼叫端核准後要存成中繼主機的身分釘選(#1045)。
     public func pair(
-        invitation: RelayPairingInvitation, deviceName: String, member: Member?
+        invitation: RelayPairingInvitation, deviceName: String, member: Member?,
+        onHostPublicKey: (@Sendable (Data) -> Void)? = nil
     ) -> AsyncThrowingStream<RelayPairingStatus, any Error> {
         let (stream, continuation) = AsyncThrowingStream<RelayPairingStatus, any Error>.makeStream()
         guard RelayModeAvailability.isAvailable(for: member) else {
@@ -58,7 +60,9 @@ public struct RelayPairingClient: Sendable {
         let source = tickets(relay.keyHash)
         let task = Task {
             do {
-                try await run(request: request, fingerprint: relay.hostFingerprint, tickets: source, continuation: continuation)
+                try await run(
+                    request: request, fingerprint: relay.hostFingerprint, tickets: source, continuation: continuation,
+                    onHostPublicKey: onHostPublicKey)
                 continuation.finish()
             } catch {
                 continuation.finish(throwing: error)
@@ -70,14 +74,16 @@ public struct RelayPairingClient: Sendable {
 
     private func run(
         request: RelayPairingRequest, fingerprint: String, tickets: any RelayTicketProviding,
-        continuation: AsyncThrowingStream<RelayPairingStatus, any Error>.Continuation
+        continuation: AsyncThrowingStream<RelayPairingStatus, any Error>.Continuation,
+        onHostPublicKey: (@Sendable (Data) -> Void)?
     ) async throws {
         let grant = try await tickets.ticket()
         guard let url = grant.relayURL else { throw RelayEndpointError.notProvisioned }
         let wire = try await connecting.connect(to: url, ticket: grant.ticket)
         let channel: RelaySecureChannel
         do {
-            channel = try await Self.establish(wire: wire, fingerprint: fingerprint, request: request, timeout: handshakeTimeout)
+            channel = try await Self.establish(
+                wire: wire, fingerprint: fingerprint, request: request, timeout: handshakeTimeout, onHostPublicKey: onHostPublicKey)
         } catch {
             // 握手失敗、名額已滿都要主動關閉,中繼才會釋放名額。
             await wire.close()
@@ -94,11 +100,14 @@ public struct RelayPairingClient: Sendable {
 
     /// 握手,再送種類 11。整段受握手逾時限制。
     private static func establish(
-        wire: any RelayWireSession, fingerprint: String, request: RelayPairingRequest, timeout: Duration
+        wire: any RelayWireSession, fingerprint: String, request: RelayPairingRequest, timeout: Duration,
+        onHostPublicKey: (@Sendable (Data) -> Void)?
     ) async throws -> RelaySecureChannel {
         try await withThrowingTaskGroup(of: RelaySecureChannel.self) { group in
             group.addTask {
-                var channel = try await handshake(over: wire, fingerprint: fingerprint)
+                let established = try await handshake(over: wire, fingerprint: fingerprint)
+                var channel = established.channel
+                onHostPublicKey?(established.hostPublicKey)
                 let sealed = try channel.sealPlaintext(RelayPairingCodec.encode(request))
                 try await wire.send(sealed)
                 return channel
@@ -114,16 +123,21 @@ public struct RelayPairingClient: Sendable {
     }
 
     /// 明文協商三步加 Noise 兩則;主機公鑰取自第 2 步的 `host_public_key`,先以 QR 指紋核對(`RelayPairingHandshake.swift`)。
-    private static func handshake(over wire: any RelayWireSession, fingerprint: String) async throws -> RelaySecureChannel {
+    private static func handshake(
+        over wire: any RelayWireSession, fingerprint: String
+    ) async throws -> (channel: RelaySecureChannel, hostPublicKey: Data) {
         var handshake = try RelayHandshake()
         try await wire.send(Data(handshake.hello.utf8))
         let reply = try await RelayHostServiceTransport.nextBinary(from: wire)
         if let failure = RelayHandshake.plaintextError(in: reply) { throw failure }
-        let message1 = try handshake.receive(reply: String(decoding: reply, as: UTF8.self), expectedHostFingerprint: fingerprint)
+        let replyText = String(decoding: reply, as: UTF8.self)
+        let message1 = try handshake.receive(reply: replyText, expectedHostFingerprint: fingerprint)
+        // 指紋已核對通過,回覆裡一定有合格的公鑰。
+        let hostKey = RelayHandshake.hostPublicKey(inReply: replyText) ?? Data()
         try await wire.send(message1)
         let message2 = try await RelayHostServiceTransport.nextBinary(from: wire)
         if let failure = RelayHandshake.plaintextError(in: message2) { throw failure }
-        return try handshake.finish(message2: message2)
+        return (try handshake.finish(message2: message2), hostKey)
     }
 
     /// 讀種類 12 直到結束狀態;ping 回 pong,close 或連線中斷(在結束狀態之前)是 `connectionLost`。

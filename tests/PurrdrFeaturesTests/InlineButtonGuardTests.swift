@@ -115,6 +115,8 @@ struct InlineButtonGuardTests {
         "ChangesView.swift": (2, "載入失敗的重試與送出審查意見是不同狀態"),
         "HostOverviewView.swift": (3, "主機狀態 switch 的不同分支,一次只會出現一顆"),
         "NewChatView.swift": (2, "開始新聊天與資料夾載入失敗的重試是不同狀態"),
+        "RelayImportScreen.swift": (2, "登入與改用 HTTPS 或 SSH 是不同原因的互斥分支,一次只有一顆主要按鈕"),
+        "RelayPairingView.swift": (4, "掃描、完成、再掃一次、改用 HTTPS 或 SSH 分屬不同階段(switch 的不同分支),同階段只有一顆"),
         "PaneTerminalView.swift": (2, "Take Over 與 Reconnect 是 if／else 的互斥分支"),
     ]
 
