@@ -78,6 +78,11 @@ public struct TerminalSessionView: View {
     public var body: some View {
         terminalContent
             .modifier(ClipboardRequestAlert(requests: clipboardRequests))
+            .sheet(item: $screen.selectTextRequest) { request in
+                if let source = model as? any TerminalTextSelecting {
+                    SelectTextView(model: SelectableTextModel(source: source, localText: { request.localText }))
+                }
+            }
             .modifier(TerminalLifecycle(model: model, isOnScreen: $isOnScreen))
     }
 
@@ -594,6 +599,12 @@ struct TerminalKeyButtonStyle: ButtonStyle {
 
 // MARK: - 終端機畫面
 
+/// 「選取文字」頁的一次開啟(#896):`id` 讓每次長按都開新的一頁。
+struct SelectTextRequest: Identifiable {
+    let id = UUID()
+    let localText: String
+}
+
 /// 讓按鍵列操作終端機畫面的焦點與鍵盤。
 @MainActor
 @Observable
@@ -601,6 +612,8 @@ final class TerminalScreenHandle {
     fileprivate weak var screen: TerminalScreenContainer?
     /// 輸入元件有焦點(軟體鍵盤升起,或外接鍵盤時系統不升起鍵盤但焦點仍在)。
     private(set) var hasInputFocus = false
+    /// 長按選單的「選取文字」(#896):設了就由外層開出文字頁;`localText` 是開頁當下本機 buffer 的文字(登入 Shell 與有本機歷史的 Pane)。
+    var selectTextRequest: SelectTextRequest?
 
     func toggleKeyboard() {
         guard let input = screen?.textInput else { return }
@@ -695,6 +708,12 @@ struct TerminalScreen: UIViewRepresentable {
             }
         }
         context.coordinator.install(on: view)
+        // 長按「選取文字」(#896):本機 buffer 的文字在長按當下取(整份歷史加畫面)。
+        context.coordinator.onSelectText = { [weak view, handle] in
+            guard let view else { return }
+            let text = String(decoding: view.getTerminal().getBufferAsData(), as: UTF8.self)
+            handle.selectTextRequest = SelectTextRequest(localText: text)
+        }
         handle.screen = screen
         // 畫面更新(含游標移動)後由 `rangeChanged` 通知，把輸入元件移到游標格子。
         view.notifyUpdateChanges = true
@@ -759,7 +778,7 @@ struct TerminalScreen: UIViewRepresentable {
     }
 
     @MainActor
-    final class Coordinator: NSObject, TerminalViewDelegate, UIGestureRecognizerDelegate {
+    final class Coordinator: NSObject, TerminalViewDelegate, UIGestureRecognizerDelegate, UIContextMenuInteractionDelegate {
         let model: any TerminalSessionModel
         var appliedTheme: TerminalTheme?
         private var stepper = TerminalScrollStepper(rowHeight: TerminalTypography.cellHeight(fontSize: 13))
@@ -775,6 +794,8 @@ struct TerminalScreen: UIViewRepresentable {
         private let pinchZoom: TerminalPinchZoom
 
         let clipboardRequests: ClipboardWriteRequests
+        /// 長按選單的「選取文字」(#896);由 `makeUIView` 設定。
+        var onSelectText: (() -> Void)?
 
         init(model: any TerminalSessionModel, clipboardRequests: ClipboardWriteRequests) {
             self.model = model
@@ -783,6 +804,9 @@ struct TerminalScreen: UIViewRepresentable {
         }
 
         func install(on view: PurrdrTerminalView) {
+            if model is any TerminalTextSelecting {
+                view.addInteraction(UIContextMenuInteraction(delegate: self))
+            }
             let pinch = UIPinchGestureRecognizer(target: self, action: #selector(pinch(_:)))
             pinch.delegate = self
             view.addGestureRecognizer(pinch)
@@ -804,6 +828,16 @@ struct TerminalScreen: UIViewRepresentable {
             view.addGestureRecognizer(reveal)
             // 捏合(兩指)與滑動(一指)預設就不會同時辨識。不能用 `require(toFail: pinch)`:
             // 一指時捏合要等手指離開才失敗，滑動被壓到放開才開始，一列都沒送出(#94)。
+        }
+
+        func contextMenuInteraction(_ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint) -> UIContextMenuConfiguration? {
+            UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { [weak self] _ in
+                let select = UIAction(title: String(localized: "Select Text"), image: UIImage(systemName: "text.cursor")) { _ in
+                    self?.onSelectText?()
+                }
+                select.accessibilityIdentifier = "terminal.selectText"
+                return UIMenu(children: [select])
+            }
         }
 
         /// 只接手垂直滑動;水平滑動留給系統(例如返回手勢)。

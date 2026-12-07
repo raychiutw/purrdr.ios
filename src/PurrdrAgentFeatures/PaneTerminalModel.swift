@@ -8,7 +8,7 @@ import PurrdrCore
 /// herdr 不轉送終端機模式，模擬器自己編碼滑鼠或滾輪一定會錯)。
 @MainActor
 @Observable
-public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding, LatestJumping, ProgramScrollReporting, LocalScrollReporting, StatusBarHosting {
+public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding, LatestJumping, ProgramScrollReporting, LocalScrollReporting, StatusBarHosting, TerminalTextSelecting {
     public typealias Status = TerminalStatus
 
     /// 格數上限：herdr 會接受 5000 欄並回很大的 full frame。
@@ -90,6 +90,16 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         var next = chrome
         next.setLocalOffset(rows: rows)
         if next != chrome { chrome = next }
+    }
+
+    /// 「選取文字」的來源(#896):重播已畫進本機 scrollback 就取本機 buffer(含歷史),否則退回主機 `pane.read`。
+    public var textSource: TerminalTextSource { TerminalTextSource.resolve(replayRecognized: isLocalScrollback) }
+
+    /// 退回主機讀畫面時要的行數(只含主機當下保存的最近內容)。
+    package static let hostReadLines = 2_000
+
+    public func readHostText() async throws -> String {
+        try await client.readScreenText(paneID: paneID, lines: Self.hostReadLines)
     }
 
     public func attachReplayRenderer(_ renderer: @escaping (TerminalReplay) -> Void) {

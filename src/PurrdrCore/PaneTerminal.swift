@@ -15,6 +15,11 @@ public struct PaneTerminalClient: Sendable {
     public func control(target: String, columns: Int, rows: Int, takeover: Bool = false) async throws -> PaneTerminalConnection {
         try await connection.openPaneTerminal(target: target, columns: columns, rows: rows, takeover: takeover)
     }
+
+    /// 向主機讀這個 Pane 目前的純文字畫面(`pane.read`);「選取文字」在主機不認得重播(沒有本機歷史)時的文字來源(#896)。
+    public func readScreenText(paneID: String, lines: Int) async throws -> String {
+        try await connection.readPaneScreen(paneID: paneID, lines: lines, format: .text)
+    }
 }
 
 /// Pane 終端機連線底下的傳輸:主機服務的串流(SSH 主機經橋接)。
