@@ -53,7 +53,6 @@ struct FakeHostUsageGuardTests {
         "PurrdrFeaturesTests/SpacesLayoutTests.swift",
         "PurrdrFeaturesTests/TailscaleCheckModelTests.swift",
         "PurrdrFeaturesTests/TerminalPinchZoomTests.swift",
-        "PurrdrFeaturesTests/TerminalStatusBarTests.swift",
         "PurrdrFeaturesTests/UnreadPinnedTests.swift",
         "PurrdrFeaturesTests/WorkspaceActionsModelTests.swift",
         "PurrdrTestSupport/RoutingHost.swift",
