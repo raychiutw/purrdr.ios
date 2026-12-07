@@ -119,6 +119,19 @@ public final class HostEditorModel {
     /// HTTPS 主機要輸入配對碼：新主機，或這支裝置還沒有它的裝置權杖(例如主機同步帶來的)。
     public var needsPairingCode: Bool { connectionMethod?.usesHostService == true && !hasStoredDeviceToken }
 
+    /// 會員有開通中繼模式(#979):才列出「中繼模式」。未登入、未開通都不列。
+    public var relayAvailable = false
+
+    /// 可選的連線方式(依畫面順序)。已存的中繼主機一律列出,不因為會員狀態暫時改變而選不到自己的方式。
+    public var selectableMethods: [HostConfiguration.ConnectionMethod] {
+        RelayModeAvailability.selectableMethods(relayAvailable: relayAvailable || existing?.connectionMethod == .relay)
+    }
+
+    /// 選了中繼模式要顯示的提醒(公司主機的監控)。
+    public var relayMonitoringWarning: String? {
+        connectionMethod == .relay ? RelayModeAvailability.corporateMonitoringWarning : nil
+    }
+
     /// 目前連線方式要填的欄位;還沒選連線方式時沒有。
     public var connectionFields: [ConnectionField] {
         switch connectionMethod {
@@ -126,6 +139,8 @@ public final class HostEditorModel {
         case .tailscaleSSH?: [.address, .port, .username, .advanced]
         case .openSSH?: [.address, .port, .username, .signIn, .advanced]
         case .https?: [.address, .port, .pairingCode]
+        // 中繼模式沒有位址與 Port:由「啟用中繼模式」的動作設定,不問使用者技術欄位(#979)。
+        case .relay?: []
         }
     }
 

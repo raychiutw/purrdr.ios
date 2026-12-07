@@ -1028,7 +1028,8 @@ public final class HostsModel {
 
     /// 主機的分享連結(QR code 內容)。不含任何祕密。
     public func shareLink(for id: UUID) -> URL? {
-        hosts.first { $0.id == id }.map(HostShareLink.url(for:))
+        // 中繼主機不提供分享連結(#979):連結不含憑證或金鑰,而中繼設定換一支裝置也用不了。
+        hosts.first { $0.id == id && $0.connectionMethod != .relay }.map(HostShareLink.url(for:))
     }
 
     /// 點了推播通知(純函式,不改畫面狀態)：轉成配對主機上該 Agent 的聊天目的地;主機服務通知回傳要開編輯頁的主機。所有主機都在同一個列表，所以不改選取中主機。
@@ -1106,6 +1107,9 @@ public final class HostsModel {
         guard let pushService else { return nil }
         return open(route, pairings: pushService.store)
     }
+
+    /// 中繼模式有沒有開通(#979):組合根接上會員狀態;沒接就是看不到。
+    public var relayAvailability: @MainActor () -> Bool = { false }
 
     /// 引導最後一頁判斷有沒有登入用的檢查(同推播開關)。沒有推播服務就當沒登入。
     var guideSignedInCheck: @MainActor () async -> Bool {

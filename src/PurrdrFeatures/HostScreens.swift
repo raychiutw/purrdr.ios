@@ -76,6 +76,7 @@ public struct HostScreens {
             icon: editing.map { hosts.icon(for: $0.id) } ?? .default, saveIcon: { [weak hosts] in hosts?.setIcon($0, for: $1) },
             renameHost: { [weak hosts] id, name in try hosts?.rename(id, to: name) }, makeChannel: hosts.makeChannel)
         if editing == nil, let method { editor.connectionMethod = method }
+        editor.relayAvailable = hosts.relayAvailability()
         editor.attachTraffic(hosts.trafficProvider)
         return editor
     }

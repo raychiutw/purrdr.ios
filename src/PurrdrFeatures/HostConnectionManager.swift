@@ -37,7 +37,8 @@ final class HostConnectionManager {
     /// 連線方式 → adapter:全 app 唯一依連線方式分派的地方。
     func adapter(for configuration: HostConfiguration) -> any HostAdapter {
         switch configuration.connection {
-        case .https: https
+        // 中繼模式也是經主機服務協定(`HTTPSHostConnection`),只有傳輸不同(#979)。
+        case .https, .relay: https
         case .tailscaleSSH, .openSSH: ssh
         }
     }

@@ -247,6 +247,7 @@ extension HostOverview {
         case .tailscaleSSH: String(localized: "Tailscale SSH")
         case .openSSH: String(localized: "SSH")
         case .https: String(localized: "HTTPS")
+        case .relay: String(localized: "Relay Mode")
         case nil: ""
         }
     }

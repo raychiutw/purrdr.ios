@@ -378,6 +378,7 @@ extension HostOverview {
         case .tailscaleSSH: parts.append(String(localized: "Tailscale SSH"))
         case .openSSH: parts.append(String(localized: "SSH"))
         case .https: parts.append(String(localized: "HTTPS"))
+        case .relay: parts.append(String(localized: "Relay Mode"))
         case nil: break
         }
         if let address {
