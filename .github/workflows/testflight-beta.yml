@@ -1,7 +1,7 @@
 name: TestFlight（beta build）
 
 # beta build(連 stage 後台;#910、ADR-0026):合併進 master 就自動 archive 並上傳 TestFlight,不看版本號有沒有變。
-# 環境與後台網址以 scripts/app-environment.sh beta-settings 覆寫 build 設定(PURRDR_APP_ENVIRONMENT=beta、PURRDR_BACKEND_URL=stage)。
+# 環境與後台網址以 scripts/app-environment.sh beta-settings 覆寫 build 設定(PURRDR_APP_ENVIRONMENT=beta、PURRDR_BACKEND_URL=Actions 變數 PURRDR_STAGE_BACKEND_URL)。
 # 上架用的正式 build 只走手動的 testflight-production.yml;beta build 不建立 GitHub Release(避免與正式版 tag 衝突)。
 # build 號用 GITHUB_RUN_ID(與正式 build 共用同一個單調遞增的號碼,同版本也不會撞號)。
 # 上傳做法參照 raychiutw/my-money.ios 與 raychiutw/vocaby 的 TestFlight workflow。
@@ -78,6 +78,7 @@ jobs:
     environment: testflight
     env:
       APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+      PURRDR_STAGE_BACKEND_URL: ${{ vars.PURRDR_STAGE_BACKEND_URL }}
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
@@ -110,6 +111,7 @@ jobs:
           : "${ASC_KEY_ID:?testflight environment 缺少 secret ASC_KEY_ID}"
           : "${ASC_ISSUER_ID:?testflight environment 缺少 secret ASC_ISSUER_ID}"
           : "${ASC_PRIVATE_KEY:?testflight environment 缺少 secret ASC_PRIVATE_KEY}"
+          : "${PURRDR_STAGE_BACKEND_URL:?缺少 GitHub Actions 變數 PURRDR_STAGE_BACKEND_URL(stage 後台的 https 網址,#958)}"
 
           key_path="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
           archive_path="$RUNNER_TEMP/Purrdr.xcarchive"
