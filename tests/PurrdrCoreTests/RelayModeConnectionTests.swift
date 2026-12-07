@@ -80,7 +80,7 @@ struct RelayModeConnectionTests {
             #""relayUrl":"ws://relay.example.test""#, #""relayUrl":"https://relay.example.test""#,
             #""relayUrl":"wss://relay.example.test/v1/ws""#, #""relayUrl":"wss://relay.example.test/""#,
             #""relayUrl":"wss://relay.example.test?x=1""#, #""relayUrl":"wss://relay.example.test#frag""#,
-            #""relayUrl":"wss://user:pw@relay.example.com""#, #""relayUrl":"wss://""#, #""relayUrl":"""#,
+            #""relayUrl":"wss://user:pw@example.com""#, #""relayUrl":"wss://""#, #""relayUrl":"""#,
             #""relayUrl":null"#, #""relayUrl":7"#,
         ]
         for field in invalid {
