@@ -45,50 +45,6 @@ final class HostConnectionManager {
         }
     }
 
-    /// 探測一條路徑通不通(#899):另開一條臨時連線試一下就關,不碰這台主機現有的連線。
-    /// 錯誤原樣丟出(認證失敗、主機身分變更由 `ConnectionPathFailure` 判斷不換路)。
-    func probe(_ path: HostConfiguration.Connection, of host: HostConfiguration) async throws {
-        let candidate = host.reordered([path.method])
-        switch path {
-        case .https(let address):
-            let hostID = host.id
-            let tokens = environment.hostService.tokens
-            guard (try? tokens.deviceToken(for: hostID)) != nil else { throw ConnectionPathProbeError.notPairedOnThisDevice }
-            let connection = environment.hostService.connection(for: candidate, address: address)
-            (connection as? HTTPSHostConnection)?.identityPinning.configure(
-                pin: host.needsReconfirmation ? nil : host.hostIdentityPin, onRemember: { _ in })
-            do {
-                _ = try await connection.hostServiceVersion()
-            } catch {
-                await connection.disconnect()
-                throw error
-            }
-            await connection.disconnect()
-        case .tailscaleSSH(let settings), .openSSH(let settings, _):
-            let channel = environment.makeChannel(settings.endpoint, settings.hostKeyPin, environment.credentials.provider(for: candidate))
-            do {
-                let exited: Bool = try await channel.runOnce(
-                    WakeProbe.command, deadline: HostCommandDeadline.probe, includesOpening: true, sleep: Sleeping.task
-                ) { session in try await session.read().exitStatus != nil }
-                _ = exited
-            } catch {
-                await channel.disconnect()
-                throw error
-            }
-            await channel.disconnect()
-        case .relay(let address):
-            // 經中繼的探測要領憑證、握手(額度用完與裝置已滿在這裡浮現,#980);沒接中繼執行環境時連線是 `unsupported`。
-            let connection = environment.hostService.connection(for: candidate, relay: address)
-            do {
-                _ = try await connection.hostServiceVersion()
-            } catch {
-                await connection.disconnect()
-                throw error
-            }
-            await connection.disconnect()
-        }
-    }
-
     /// 關閉這台主機的連線(各 adapter 各自處理自己的)。
     @discardableResult
     func drop(_ id: UUID) -> [Task<Void, Never>?] {

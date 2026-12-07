@@ -4242,17 +4242,6 @@
         }
       }
     },
-    "Connection Order" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "連線順序"
-          }
-        }
-      }
-    },
     "Connection Settings" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5613,17 +5602,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "目前:%lld pt"
-          }
-        }
-      }
-    },
-    "Currently via %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "目前經 %@"
           }
         }
       }
@@ -11079,17 +11057,6 @@
         }
       }
     },
-    "Options for %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 的選項"
-          }
-        }
-      }
-    },
     "Or open this computer’s settings in Hosts and choose another way to connect." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12407,17 +12374,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 會先測試連線，再儲存主機。"
-          }
-        }
-      }
-    },
-    "Purrdr tries these from top to bottom. To add another way to connect, add this computer again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Purrdr 會由上到下依序嘗試。要加另一種連線方式,請再新增一次這台主機。"
           }
         }
       }
@@ -21872,13 +21828,13 @@
         }
       }
     },
-    "“%@” and “%@” look like the same computer. Merge them to use either connection from one host?" : {
+    "“%@” and “%@” look like the same computer. Merge them into one host? Purrdr keeps the connection settings of “%@”." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「%@」和「%@」看起來是同一台主機。要合併起來，用兩種連線方式都能連嗎？"
+            "value" : "「%@」和「%@」看起來是同一台主機。要合併成一台嗎？連線設定會沿用「%@」的。"
           }
         }
       }

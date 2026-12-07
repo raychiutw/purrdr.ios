@@ -150,8 +150,6 @@ public struct TopNavigationView: View {
             .task {
                 for await signature in NetworkPaths.signatures() { hosts.networkPathChanged(signature) }
             }
-            // 多種連線方式(#899):每 60 秒檢查有沒有更優先的路徑、讀不到時依順序換路。
-            .task { await hosts.runConnectionPathMonitor() }
             .onChange(of: scenePhase) { _, phase in
                 switch phase {
                 case .background: hosts.sceneDidEnterBackground(at: .now)
@@ -343,7 +341,7 @@ private struct RootTabs<Chats: View>: View {
             Button("Keep Separate", role: .cancel) { try? hosts.declinePendingMerge() }
                 .accessibilityIdentifier("hosts.merge.decline")
         } message: { pending in
-            Text("“\(pending.addedName)” and “\(pending.keptName)” look like the same computer. Merge them to use either connection from one host?")
+            Text("“\(pending.addedName)” and “\(pending.keptName)” look like the same computer. Merge them into one host? Purrdr keeps the connection settings of “\(pending.keptName)”.")
         }
         .alert("Key left on the host", isPresented: leftBehindPrompt, presenting: hosts.deviceKeyLeftBehind) { leftBehind in
             Button("Copy Command") {

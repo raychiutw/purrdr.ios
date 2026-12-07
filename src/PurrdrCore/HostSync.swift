@@ -179,7 +179,6 @@ extension SyncedHost {
         var host = existing ?? HostConfiguration(id: id, name: name, connection: .tailscaleSSH(.init(endpoint: endpoint)))
         host.name = name
         if let existing, changesAddress(of: existing) { host.needsReconfirmation = true }
-        let previous = host.connection
         let herdr = host.ssh?.herdr ?? HerdrInstallation()
         let settings = HostConfiguration.SSHSettings(endpoint: endpoint, herdr: herdr, hostKeyPin: hostKeyPin)
         switch connectionMethod {
@@ -193,14 +192,6 @@ extension SyncedHost {
         case .relay:
             // 中繼主機不經後台同步:收到就當不完整的資料略過(舊後台或別的裝置不會送這種)。
             return nil
-        }
-        // 多路徑(#899):同步只帶主要連線方式,沒有新的 wire 欄位。主要方式換了(別支裝置重排)時,
-        // 這支裝置原本的主要方式留在備用,不丟;備用裡與新主要方式重複的拿掉。
-        host.alternateConnections.removeAll { $0.method == host.connection.method }
-        if existing != nil, previous.method != host.connection.method,
-            !host.alternateConnections.contains(where: { $0.method == previous.method })
-        {
-            host.alternateConnections.append(previous)
         }
         return host
     }

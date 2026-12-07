@@ -431,9 +431,8 @@ package final class HostConnectionFlow {
     private func kept(_ host: HostConfiguration) -> HostConfiguration {
         var host = host
         host.enabledAgents = existing?.enabledAgents
-        // 多種連線方式(#899):編輯主要連線方式不洗掉備用的;與新的主要方式相同種類的拿掉(每種方式最多一個)。
-        let primaryMethod = host.connection.method
-        host.alternateConnections = (existing?.alternateConnections ?? []).filter { $0.method != primaryMethod }
+        // 備用連線欄位只記錄、不使用:編輯時原樣保留,不洗掉舊版 app 讀得到的值。
+        host.alternateConnections = existing?.alternateConnections ?? []
         return host
     }
 

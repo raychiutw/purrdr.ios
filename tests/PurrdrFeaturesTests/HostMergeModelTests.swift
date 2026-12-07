@@ -74,7 +74,7 @@ struct HostMergeModelTests {
         #expect(model.pendingMerge == PendingHostMerge(keptID: ssh.id, keptName: "Studio Mac", addedID: https.id, addedName: https.name))
     }
 
-    @Test("確認合併:兩種連線方式都在、被併入的主機刪除、同步收到刪除")
+    @Test("確認合併:保留既有連線方式、不記備用連線、被併入的主機刪除、同步收到刪除")
     func confirmMergesAndDeletesRetiredHost() async throws {
         let model = makeModel(hosts: [ssh, https])
         try model.learnHostServiceID(Self.sharedHostID, for: ssh.id)
@@ -85,7 +85,8 @@ struct HostMergeModelTests {
         let kept = try #require(model.hosts.first)
         #expect(model.hosts.count == 1)
         #expect(store.hosts.map(\.id) == [ssh.id])
-        #expect(kept.connections.map(\.method) == [.openSSH, .https])
+        #expect(kept.connectionMethod == .openSSH)
+        #expect(kept.alternateConnections.isEmpty)
         #expect(kept.enabledAgents == [Self.claude])
         #expect(model.pendingMerge == nil)
         #expect(recorder.deleted == [https.id])
