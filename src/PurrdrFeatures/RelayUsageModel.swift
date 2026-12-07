@@ -1,15 +1,17 @@
 import Foundation
 import Observation
+import PurrdrAgentFeatures
 import PurrdrCore
 
 /// 帳號頁的中繼模式用量(#981):進頁讀一次、下拉重新整理再讀;不輪詢。
 /// `usage` 只在會員已開通中繼模式時有值——沒開通就是 `nil`,畫面整區不顯示。
-/// 讀不到時保留上次的值並把 `loadFailed` 設為 true(畫面說明),讀成功就清掉。
+/// 讀不到時保留上次的值並設 `problem`(畫面說明),讀成功就清掉。
 @MainActor
 @Observable
 public final class RelayUsageModel {
     public private(set) var usage: RelayDailyUsage?
-    public private(set) var loadFailed = false
+    public private(set) var problem: DisplayedError?
+    public var loadFailed: Bool { problem != nil }
 
     private let session: MemberSession
 
@@ -20,12 +22,12 @@ public final class RelayUsageModel {
     public func load() async {
         do {
             usage = try await session.relayUsage()
-            loadFailed = false
+            problem = nil
         } catch BackendError.signedOut {
             usage = nil
-            loadFailed = false
+            problem = nil
         } catch {
-            loadFailed = true
+            problem = DisplayedError(String(localized: "Couldn’t update Relay Mode usage. Pull down to try again."), error: error)
         }
     }
 }

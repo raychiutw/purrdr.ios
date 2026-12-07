@@ -1,3 +1,4 @@
+import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 
@@ -14,10 +15,8 @@ struct RelayUsageSection: View {
                     RelayHostUsageRow(host: host)
                 }
             }
-            if model.loadFailed {
-                ErrorLabel(
-                    String(localized: "Couldn’t update Relay Mode usage. Pull down to try again."), area: "RelayUsage",
-                    error: ErrorDescriptor(category: "RelayUsage", code: "loadFailed"))
+            if let problem = model.problem {
+                ErrorLabel(problem.text, area: "RelayUsage", error: problem.descriptor)
                     .accessibilityIdentifier("account.relayUsage.problem")
             }
         } header: {
