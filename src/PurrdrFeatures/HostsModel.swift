@@ -1373,11 +1373,11 @@ public final class HostsModel {
                 host: host, hostID: Self.demoID, capabilities: connections.demo.companionCapabilities(channel: companion.channel, hostService: companion.hostService),
                 preferences: preferences.store(for: host), push: pushService, environment: memberEnvironment)
         }
-        let configuration: HostConfiguration? = switch host {
+        let storedConfiguration: HostConfiguration? = switch host {
         case .demo: nil
         case .host(let id): hosts.first { $0.id == id }
         }
-        guard let stored = configuration else {
+        guard let stored = storedConfiguration else {
             return HostMember(
                 host: host, hostID: Self.demoID, capabilities: connections.demo.demoHostCapabilities(),
                 preferences: preferences.store(for: host), push: pushService, environment: memberEnvironment)
