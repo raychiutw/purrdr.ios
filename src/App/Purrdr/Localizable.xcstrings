@@ -19362,7 +19362,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "更新主機服務才能使用 Codex 標題設定。請在電腦上執行:"
+            "value" : "更新主機服務才能使用 Codex 標題設定。請在主機上執行："
           }
         }
       }
