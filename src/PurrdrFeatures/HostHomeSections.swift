@@ -78,6 +78,7 @@ struct HostNotificationsSection: View {
         if let push, !needsSignIn, push.support == .supported, push.model.state == .on {
             kindsSection(push)
             if push.model.supportsPreview { previewSection(push.model) }
+            if push.model.supportsShellDone { shellDoneSection(push.model) }
             if push.model.canSendTestNotification, push.supportsTestNotification {
                 Section { HostPushTestRow(push: push) }
             }
@@ -186,6 +187,31 @@ struct HostNotificationsSection: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Notifications will show the start of the agent’s last reply. It goes through Purrdr and Apple. Other people may see it on your Lock Screen.")
+        }
+    }
+
+    /// 「指令完成」(purrdr.host#246):終端機裡的指令跑完時的通知。預設開;唯讀裝置不能改(停用並說明)。
+    private func shellDoneSection(_ model: PushModel) -> some View {
+        let isReadOnly = hosts.overview(for: host)?.status == .readOnly
+        return Section {
+            Toggle(isOn: Binding(
+                get: { model.notifyShellDone },
+                set: { isOn in Task { await model.setNotifyShellDone(isOn) } })
+            ) {
+                Text("Command Finished")
+            }
+            .disabled(model.isUpdatingShellDone || isReadOnly)
+            .accessibilityValue(model.notifyShellDone ? Text("Command Finished Notifications On") : Text("Command Finished Notifications Off"))
+            .accessibilityIdentifier("hosts.notifications.shellDone")
+        } footer: {
+            if isReadOnly {
+                Text("This device can only view this host, so it can’t change this.")
+                    .foregroundStyle(.secondaryText)
+                    .accessibilityIdentifier("hosts.notifications.shellDone.readOnly")
+            } else {
+                Text("Get a notification when a command in a terminal finishes.")
+                    .foregroundStyle(.secondaryText)
+            }
         }
     }
 

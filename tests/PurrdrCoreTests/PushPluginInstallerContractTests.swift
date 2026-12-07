@@ -171,6 +171,41 @@ struct PushPluginInstallerContractTests {
         #expect(try await installer.status().includePreview == false)
     }
 
+    @Test("指令完成推播:預設開;關掉後主機回報關;只改靜音不動它;可再開", arguments: kinds)
+    func shellDoneFlagRoundTrips(kind: InstallerKind) async throws {
+        let host = try await kind.makeHost()
+        defer { Task { await host.stop() } }
+        let installer = host.installer("aaaaaaaaaaaaaaaa")
+        try await installer.install(pairing())
+
+        var status = try await installer.status()
+        #expect(status.supportsShellDone)
+        #expect(status.notifyShellDone == true)
+
+        try await installer.updateMuted(["s1"], includePreview: nil, notifyShellDone: false)
+        #expect(try await installer.status().notifyShellDone == false)
+
+        try await installer.updateMuted(["s2"])
+        #expect(try await installer.status().notifyShellDone == false)
+
+        try await installer.updateMuted(["s2"], includePreview: nil, notifyShellDone: true)
+        status = try await installer.status()
+        #expect(status.notifyShellDone == true)
+    }
+
+    @Test("指令完成推播:重新配對時帶出使用者目前設定(關著就維持關)", arguments: kinds)
+    func reinstallCarriesShellDoneSetting(kind: InstallerKind) async throws {
+        let host = try await kind.makeHost()
+        defer { Task { await host.stop() } }
+        let installer = host.installer("aaaaaaaaaaaaaaaa")
+        var file = pairing()
+        file.notifyShellDone = false
+
+        try await installer.install(file)
+
+        #expect(try await installer.status().notifyShellDone == false)
+    }
+
     @Test("通知帶內容:安裝時就帶旗標(配對檔 preview=1)", arguments: kinds)
     func installCarriesPreviewFlag(kind: InstallerKind) async throws {
         let host = try await kind.makeHost()
@@ -254,7 +289,7 @@ struct HostServicePushPluginTestHost: PushPluginTestHost {
     let connection: HTTPSHostConnection
 
     init() async throws {
-        service = try await FakeHostService.start(.init(hostServiceVersion: FakeHostService.currentVersion, features: ["push_preview"]))
+        service = try await FakeHostService.start(.init(hostServiceVersion: FakeHostService.currentVersion, features: ["push_preview", "push_shell_done"]))
         connection = HTTPSHostConnection(address: service.address, deviceToken: { "token-ok" })
     }
 

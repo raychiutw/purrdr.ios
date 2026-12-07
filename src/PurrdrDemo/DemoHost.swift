@@ -237,6 +237,8 @@ public actor DemoHost: HostChannel {
         var pushPairings: [String: [String]] = [:]
         /// 開了「通知帶內容」的裝置(#961;`push.install` 的 `include_preview`、`push.update_muted`)。
         var pushPreviews: Set<String> = []
+        /// 關掉「指令完成」推播的裝置(purrdr.host#246;預設開)。
+        var pushShellDoneOff: Set<String> = []
     }
 
     private(set) var protocolState = ProtocolState()

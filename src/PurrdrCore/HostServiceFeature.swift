@@ -87,6 +87,8 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case updateChannel
     /// 推播「帶內容」`push.install`／`push.update_muted` 的 `include_preview`(raychiutw/purrdr.host#215;以 `welcome.features` 的 `push_preview` 判斷)。
     case pushPreview
+    /// 推播「shell 指令完成」可單獨關閉 `push.install`／`push.update_muted` 的 `notify_shell_done`(raychiutw/purrdr.host#246;以 `welcome.features` 的 `push_shell_done` 判斷)。
+    case pushShellDone
     /// Antigravity 手機核准 hook `antigravity_hooks.status`／`install`／`remove`(raychiutw/purrdr.host#207;以 `welcome.features` 的 `antigravity_approval` 判斷)。
     case antigravityApproval
     /// Codex 標題設定 `codex_pane_title.status`／`install`／`restore`(raychiutw/purrdr.host#229、purrdr.host#ADR-0028;以 `welcome.features` 的 `codex_pane_title` 判斷)。
@@ -121,6 +123,7 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
         case .relayMode: "relay_mode"
         case .codexPaneTitle: "codex_pane_title"
         case .pushPreview: "push_preview"
+        case .pushShellDone: "push_shell_done"
         default: nil
         }
     }

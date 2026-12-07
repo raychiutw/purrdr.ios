@@ -406,13 +406,15 @@ actor DemoHostServiceSession: WebSocketSession {
         case .slashList(let request):
             await serve(request.requestId) { .slashListResult(DemoSlashList.result(requestID: request.requestId, paneID: request.paneId)) }
         case .pushStatus(let request):
-            await serve(request.requestId) { await { let push = await Self.pushState(host, device: request.deviceId); return .pushStatusResult(.init(requestId: request.requestId, pluginInstalled: push.installed, paired: push.paired, otherDevices: push.others, includePreview: push.paired ? push.preview : nil)) }() }
+            await serve(request.requestId) { await { let push = await Self.pushState(host, device: request.deviceId); return .pushStatusResult(.init(requestId: request.requestId, pluginInstalled: push.installed, paired: push.paired, otherDevices: push.others, includePreview: push.paired ? push.preview : nil, notifyShellDone: push.paired ? push.shellDone : nil)) }() }
         case .pushInstall(let request):
             await serve(request.requestId) {
                 await host.updateProtocolState {
                     $0.pushPluginInstalled = true
                     $0.pushPairings[request.deviceId] = request.pairing.muted ?? []
                     if request.pairing.includePreview == true { $0.pushPreviews.insert(request.deviceId) } else { $0.pushPreviews.remove(request.deviceId) }
+                    // 沒帶就是開。
+                    if request.pairing.notifyShellDone == false { $0.pushShellDoneOff.insert(request.deviceId) } else { $0.pushShellDoneOff.remove(request.deviceId) }
                 }
                 return await { let push = await Self.pushState(host, device: request.deviceId); return .pushInstallResult(.init(requestId: request.requestId, pluginInstalled: push.installed, paired: push.paired, otherDevices: push.others)) }()
             }
@@ -421,6 +423,7 @@ actor DemoHostServiceSession: WebSocketSession {
                 await host.updateProtocolState {
                     $0.pushPairings[request.deviceId] = nil
                     $0.pushPreviews.remove(request.deviceId)
+                    $0.pushShellDoneOff.remove(request.deviceId)
                     // 最後一支裝置移除時,外掛一起移除(與主機服務相同)。
                     if $0.pushPairings.isEmpty { $0.pushPluginInstalled = false }
                 }
@@ -436,6 +439,9 @@ actor DemoHostServiceSession: WebSocketSession {
                     // 沒給(只改靜音)保留原設定。
                     if let includePreview = request.includePreview {
                         if includePreview { $0.pushPreviews.insert(request.deviceId) } else { $0.pushPreviews.remove(request.deviceId) }
+                    }
+                    if let notify = request.notifyShellDone {
+                        if notify { $0.pushShellDoneOff.remove(request.deviceId) } else { $0.pushShellDoneOff.insert(request.deviceId) }
                     }
                 }
                 return await { let push = await Self.pushState(host, device: request.deviceId); return .pushUpdateMutedResult(.init(requestId: request.requestId, pluginInstalled: push.installed, paired: push.paired, otherDevices: push.others)) }()
@@ -502,7 +508,7 @@ actor DemoHostServiceSession: WebSocketSession {
     }
 
     private static func welcome(for hello: HostServiceProtocol.Hello, scenario: DemoHost.Scenario) -> HostServiceProtocol.Welcome {
-        var features = ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "agent_integration", "folder_upload", "pane_presence", "slash_list_context", "authorized_key_restore", "device_revoke_self", "deny_reason", "push_preview"]
+        var features = ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "agent_integration", "folder_upload", "pane_presence", "slash_list_context", "authorized_key_restore", "device_revoke_self", "deny_reason", "push_preview", "push_shell_done"]
         // Codex 標題設定(#1014):只有 `codexTitleHostTooOld` 情境不宣告(演出主機服務太舊)。
         if scenario != .codexTitleHostTooOld { features.append("codex_pane_title") }
         // Codex 手機核准(#1048):只有 `codexRequests` 情境宣告(其他情境的 Demo 主機不會有 Codex 請求)。
@@ -907,11 +913,11 @@ actor DemoHostServiceSession: WebSocketSession {
 
     /// 先確認連得到主機，再回 `makeReply` 的結果。
     /// 推播外掛的狀態(四種 `push.*` 結果同一個形狀):外掛裝了沒、這支裝置配對了沒、其他配對的裝置數。
-    private static func pushState(_ host: DemoHost, device: String) async -> (installed: Bool, paired: Bool, others: Int, preview: Bool) {
+    private static func pushState(_ host: DemoHost, device: String) async -> (installed: Bool, paired: Bool, others: Int, preview: Bool, shellDone: Bool) {
         let state = await host.protocolState
         return (
             state.pushPluginInstalled, state.pushPairings[device] != nil, state.pushPairings.keys.filter { $0 != device }.count,
-            state.pushPreviews.contains(device))
+            state.pushPreviews.contains(device), !state.pushShellDoneOff.contains(device))
     }
 
     private func serve(_ requestID: String, _ makeReply: () async throws -> HostServiceProtocol.ServerMessage) async {

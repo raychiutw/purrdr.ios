@@ -4066,6 +4066,39 @@
         }
       }
     },
+    "Command Finished" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "指令完成"
+          }
+        }
+      }
+    },
+    "Command Finished Notifications Off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "指令完成通知已關閉"
+          }
+        }
+      }
+    },
+    "Command Finished Notifications On" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "指令完成通知已開啟"
+          }
+        }
+      }
+    },
     "Commands" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4524,6 +4557,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要複製到剪貼簿嗎？"
+          }
+        }
+      }
+    },
+    "Couldn’t change command-finished notifications: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法變更指令完成通知：%@"
           }
         }
       }
@@ -6912,6 +6956,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "產生"
+          }
+        }
+      }
+    },
+    "Get a notification when a command in a terminal finishes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "終端機裡的指令跑完時通知你。"
           }
         }
       }
@@ -17317,6 +17372,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這支裝置"
+          }
+        }
+      }
+    },
+    "This device can only view this host, so it can’t change this." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置只能查看這台主機，不能更改這項設定。"
           }
         }
       }
