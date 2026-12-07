@@ -116,26 +116,6 @@ public struct RelayHostServiceTransport: HostServiceTransport {
     }
 }
 
-/// 中繼模式特有的連線失敗(診斷與重連策略用;畫面文字由上層決定)。
-public enum RelayConnectionError: Error, Equatable, Sendable {
-    /// 這台主機已有 3 支 app 在連線(#980 的畫面處理)。
-    case deviceLimit
-    /// 主機處理不及丟掉這條連線;要重連重新握手。
-    case overloaded
-    case unsupportedSuite
-    case handshakeFailed
-    /// 今日額度用完(後台 `relay_quota_exhausted`、中繼服務 429;UTC 0:00 恢復,#980 的畫面處理)。
-    case quotaExhausted
-    /// 會員沒有開通中繼模式(`relay_not_enabled`)。
-    case notEnabled
-    /// 配對金鑰不認得或已撤銷(`relay_pairing_invalid`):要重新啟用。
-    case pairingInvalid
-    /// 中繼服務關閉連線(4429 是今日額度用完,#980)。
-    case closed(code: Int?)
-
-    public var requiresAppUpdate: Bool { self == .unsupportedSuite }
-}
-
 /// 握手完成後的一條連線,對上是文字訊息的 `WebSocketSession`。加解密狀態集中在 actor 裡。
 actor RelayChannelSession: WebSocketSession {
     private let wire: any RelayWireSession

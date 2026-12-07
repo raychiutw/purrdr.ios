@@ -10,7 +10,7 @@ import PurrdrCore
 /// 手機端沒有可靠的「沒網路」訊號(錯誤型別看不出來),所以手機這一段不會被判成失敗。
 package struct ConnectionDiagnosis: Equatable, Sendable {
     package struct Segment: Equatable, Sendable {
-        package enum Kind: Equatable, Sendable { case phone, network, signIn, link, purrdr, agents }
+        package enum Kind: Equatable, Sendable { case phone, network, signIn, link, relay, relayHost, purrdr, agents }
         package enum Status: Equatable, Sendable { case ok, failed, unknown }
 
         package var kind: Kind
@@ -23,6 +23,8 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
             case .network: String(localized: "Connection to the computer")
             case .signIn: String(localized: "Signing in to the computer")
             case .link: String(localized: "Purrdr’s link to the computer")
+            case .relay: String(localized: "Purrdr’s relay service")
+            case .relayHost: String(localized: "The computer on the relay")
             case .purrdr: String(localized: "Purrdr on the computer")
             case .agents: String(localized: "Your coding agents")
             }
@@ -68,7 +70,8 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
 
     /// 段落順序;HTTPS 沒有登入這一段,換成 Purrdr 自己的連結。
     private static func kinds(for method: HostConfiguration.ConnectionMethod?) -> [Segment.Kind] {
-        [.phone, .network, method == .https ? .link : .signIn, .purrdr, .agents]
+        if method == .relay { return [.phone, .network, .relay, .relayHost, .purrdr, .agents] }
+        return [.phone, .network, method == .https ? .link : .signIn, .purrdr, .agents]
     }
 
     private struct Finding {
@@ -79,6 +82,7 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
 
     /// 唯一一處依錯誤分支:哪一段出問題、headline 與步驟。
     private static func finding(for error: any Error, method: HostConfiguration.ConnectionMethod?, outside: Bool) -> Finding {
+        if let relay = relayFinding(for: error, method: method) { return relay }
         switch error {
         case SSHConnectionError.hostNotFound, SSHConnectionError.timedOut, SSHConnectionError.unreachable,
              SSHConnectionError.channelRejected, SSHConnectionError.tailscaleCheckCancelled,
@@ -142,6 +146,68 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
         }
     }
 
+    /// 中繼模式(#980):手機 → 網路 → 中繼服務(憑證、連線)→ 電腦在不在線上 → 電腦上的 Purrdr。
+    /// 中繼的錯誤(任何連線方式都一樣說),或連線方式是中繼時的連線錯誤;其他錯誤交給一般規則。
+    private static func relayFinding(for error: any Error, method: HostConfiguration.ConnectionMethod?) -> Finding? {
+        if let relay = error as? RelayConnectionError { return relayLimitFinding(relay) }
+        guard method == .relay else { return nil }
+        switch error {
+        case HostServiceError.unreachable, HostServiceError.hostNotFound, HostServiceError.notOnTailnet:
+            return Finding(
+                kind: .relayHost, headline: String(localized: "The computer isn’t online"),
+                steps: [
+                    Step(String(localized: "Make sure the computer is awake and connected to the internet.")),
+                    Step(String(localized: "On the computer, run this to check Purrdr:"), command: "purrdr status"),
+                ])
+        case HostServiceError.connectionLost, SSHConnectionError.connectionLost:
+            return Finding(
+                kind: .network, headline: String(localized: "The connection dropped"),
+                steps: [Step(String(localized: "Try again.")), Step(String(localized: "Check this iPhone’s internet connection."))])
+        default:
+            return nil
+        }
+    }
+
+    private static func relayLimitFinding(_ error: RelayConnectionError) -> Finding {
+        if error.isQuotaExhausted {
+            return Finding(
+                kind: .relay, headline: String(localized: "Relay Mode is paused for today"),
+                steps: [
+                    Step(String(localized: "It comes back at 0:00 UTC.")),
+                    Step(String(localized: "To connect now, use another way to connect to this computer.")),
+                ])
+        }
+        switch error {
+        case .deviceLimit:
+            return Finding(
+                kind: .relay, headline: String(localized: "This computer already has 3 devices connected"),
+                steps: [Step(String(localized: "Disconnect Purrdr on another device, then try again."))])
+        case .notEnabled:
+            return Finding(
+                kind: .relay, headline: String(localized: "Relay Mode isn’t turned on for your account"),
+                steps: [Step(String(localized: "Use another way to connect to this computer."))])
+        case .pairingInvalid:
+            return Finding(
+                kind: .relay, headline: String(localized: "Relay Mode needs to be set up again"),
+                steps: [Step(String(localized: "In Hosts, open this computer and turn Relay Mode on again."))])
+        case .overloaded:
+            return Finding(
+                kind: .relayHost, headline: String(localized: "The computer is busy"),
+                steps: [Step(String(localized: "Try again in a moment."))])
+        case .unsupportedSuite:
+            return Finding(
+                kind: .relay, headline: String(localized: "Purrdr is too old for Relay Mode with this computer"),
+                steps: [Step(String(localized: "Update Purrdr, then try again."))])
+        case .handshakeFailed, .quotaExhausted, .closed:
+            return Finding(
+                kind: .relay, headline: String(localized: "Can’t connect to the relay service"),
+                steps: [
+                    Step(String(localized: "Try again.")),
+                    Step(String(localized: "If it keeps failing, check this computer is the one you added in Hosts.")),
+                ])
+        }
+    }
+
     private static var purrdrNotAnswering: Finding {
         Finding(
             kind: .purrdr, headline: String(localized: "Purrdr on the computer isn’t answering"),
@@ -170,6 +236,7 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
 
     private static func reachSteps(_ method: HostConfiguration.ConnectionMethod?, outside: Bool = false) -> [Step] {
         let awake = Step(String(localized: "Make sure the computer is awake."))
+        if method == .relay { return [Step(String(localized: "Check this iPhone’s internet connection.")), awake] }
         if method == .openSSH {
             if outside {
                 return [awake, Step(String(localized: "Set up your router first so connections from outside can reach this host."))]

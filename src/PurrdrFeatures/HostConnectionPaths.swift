@@ -10,6 +10,7 @@ import SwiftUI
 final class HostConnectionPaths {
     private var selectors: [UUID: ConnectionPathSelector] = [:]
     private var active: [UUID: HostConfiguration.ConnectionMethod] = [:]
+    private var switchReasons: [UUID: any Error] = [:]
     private let now: @Sendable () -> Date
 
     init(now: @escaping @Sendable () -> Date = { Date() }) { self.now = now }
@@ -33,6 +34,14 @@ final class HostConnectionPaths {
     func forget(_ id: UUID) {
         active[id] = nil
         selectors[id] = nil
+        switchReasons[id] = nil
+    }
+
+    /// 上一次換路時,原本那條路徑為什麼讀不到(取走後清掉);換路的畫面說明用(#980)。
+    func takeSwitchReason(of id: UUID) -> (any Error)? {
+        let reason = switchReasons[id]
+        switchReasons[id] = nil
+        return reason
     }
 
     /// 檢查一次。`isFailing` 是這條連線現在讀不到:依順序重撥(失敗的路徑進冷卻),通了的那條成為目前路徑;
@@ -46,6 +55,7 @@ final class HostConnectionPaths {
         let selector = selector(for: host.id)
         await selector.adopt(current)
         let chosen: HostConfiguration.ConnectionMethod?
+        var currentFailure: (any Error)?
         if isFailing {
             // 先探測目前這條路:認證失敗、主機身分變更這類原因不換路;探測通了表示不是路徑的問題,也不換。
             if let currentPath = host.connection(for: current) {
@@ -54,15 +64,17 @@ final class HostConnectionPaths {
                     return nil
                 } catch {
                     if ConnectionPathFailure.blocksFallback(error) { return nil }
+                    currentFailure = error
                 }
             }
-            await selector.reportFailure(of: current)
+            await selector.reportFailure(of: current, error: currentFailure)
             chosen = try? await selector.dial(paths: host.connections, attempt: probe).method
         } else {
             chosen = await selector.probeBetterPath(paths: host.connections, attempt: probe)?.method
         }
         guard let chosen, chosen != current else { return nil }
         active[host.id] = chosen
+        switchReasons[host.id] = currentFailure
         return chosen
     }
 

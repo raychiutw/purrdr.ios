@@ -71,15 +71,19 @@ public struct RelayRuntime: Sendable {
     public var session: MemberSession
     public var deviceID: @Sendable () throws -> PushDeviceID
     public var connecting: any RelayWireConnecting
+    /// 後台說會員沒開通中繼模式時呼叫(組合根據此隱藏中繼模式選項,#980)。
+    public var onNotEnabled: (@Sendable () -> Void)?
 
     public init(
         relayURL: URL, session: MemberSession, deviceID: @escaping @Sendable () throws -> PushDeviceID,
-        connecting: any RelayWireConnecting = URLSessionRelayWireConnecting()
+        connecting: any RelayWireConnecting = URLSessionRelayWireConnecting(),
+        onNotEnabled: (@Sendable () -> Void)? = nil
     ) {
         self.relayURL = relayURL
         self.session = session
         self.deviceID = deviceID
         self.connecting = connecting
+        self.onNotEnabled = onNotEnabled
     }
 
     /// 給 `HostServiceAccess(makeRelayConnection:)`:`HTTPSHostConnection` 加上中繼傳輸(同一份主機服務協定)。
@@ -101,7 +105,9 @@ private struct DeferredRelayTickets: RelayTicketProviding {
     let keyHash: String
 
     func ticket() async throws -> String {
-        try await MemberRelayTickets(session: runtime.session, keyHash: keyHash, deviceID: runtime.deviceID()).ticket()
+        try await MemberRelayTickets(
+            session: runtime.session, keyHash: keyHash, deviceID: runtime.deviceID(), onNotEnabled: runtime.onNotEnabled
+        ).ticket()
     }
 }
 

@@ -94,6 +94,14 @@ struct HostOverviewView: View {
         switch section {
         case .status:
             HostStatusRow(overview: overview, retry: retry, pair: pair, update: { if let hostID { openRoute(.connectionSettings(hostID)) } })
+            if let hostID, let notice = hosts.connectionPathNotices[hostID] {
+                // 自動離開中繼模式(額度用完等)時的一句說明(#980)。
+                Section {
+                    Text(verbatim: notice)
+                        .foregroundStyle(.secondaryText)
+                        .accessibilityIdentifier("hosts.path.notice")
+                }
+            }
         case .usage:
             if let usage {
                 HostUsageSection(model: usage.planUsage(overview.host, nil), refresh: usageRefresh)
