@@ -13,11 +13,12 @@ struct HostCapabilityNameTests {
         #expect(HostServiceFeature.relayMode.capabilityName == "relay_mode")
         #expect(HostServiceFeature.codexPaneTitle.capabilityName == "codex_pane_title")
         #expect(HostServiceFeature.pushPreview.capabilityName == "push_preview")
+        #expect(HostServiceFeature.pushShellDone.capabilityName == "push_shell_done")
     }
 
     /// 這些能力名稱不能再以字面值出現在程式裡,一律問 `capabilityName`。
     static let guarded: [String] = [
-        "terminal_replay", "paged_tool_output", "shell_activity", "relay_mode", "codex_pane_title", "push_preview",
+        "terminal_replay", "paged_tool_output", "shell_activity", "relay_mode", "codex_pane_title", "push_preview", "push_shell_done",
     ]
 
     /// 協定型別(codegen 產生)、單一來源本身,以及 Demo 主機(扮演主機端、必須自己宣告名稱字串)。

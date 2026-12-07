@@ -22,11 +22,14 @@ public struct HostServicePushPluginInstaller: PushPluginInstalling {
             .pushStatus(.init(requestId: $0, deviceId: deviceID))
         }
         guard case .pushStatusResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
-        let supportsPreview = HostServiceFeature.pushPreview.isAdvertised(in: try await connection.hostServiceInfo().features)
+        let features = try await connection.hostServiceInfo().features
+        let supportsPreview = HostServiceFeature.pushPreview.isAdvertised(in: features)
+        let supportsShellDone = HostServiceFeature.pushShellDone.isAdvertised(in: features)
         return PushPluginStatus(
             user: nil, isPaired: result.paired, pluginInstalled: result.pluginInstalled, otherPairedDevices: result.otherDevices,
             supportsPreview: supportsPreview, includePreview: supportsPreview ? result.includePreview : nil,
-            keyHash: result.keyHash)
+            keyHash: result.keyHash,
+            supportsShellDone: supportsShellDone, notifyShellDone: supportsShellDone ? result.notifyShellDone : nil)
     }
 
     public func install(_ pairing: PushPairingFile) async throws {
@@ -34,9 +37,14 @@ public struct HostServicePushPluginInstaller: PushPluginInstalling {
         let deviceID = deviceID.rawValue
         // 只在開著時才帶(預設關,不帶欄位);主機服務不認得就不能開。
         if pairing.includePreview { try await requirePreview() }
+        // 主機認得「指令完成」開關時一律明確帶出目前設定(重新配對不能悄悄變回預設的開);
+        // 不認得時不帶欄位,要關閉就不能照辦。
+        let supportsShellDone = HostServiceFeature.pushShellDone.isAdvertised(in: try await connection.hostServiceInfo().features)
+        if !pairing.notifyShellDone, !supportsShellDone { try await requireShellDone() }
         let message = HostServiceProtocol.PushPairing(
             endpoint: pairing.endpoint.absoluteString, key: pairing.key.hex, muted: pairing.writableMuted,
-            includePreview: pairing.includePreview ? true : nil)
+            includePreview: pairing.includePreview ? true : nil,
+            notifyShellDone: supportsShellDone ? pairing.notifyShellDone : nil)
         // 外掛還沒安裝時主機服務會 git clone,期限同 SSH 的下載。
         let reply = try await request(HostCommandDeadline.download, failure: PushPluginError.pluginInstallFailed) {
             .pushInstall(.init(requestId: $0, deviceId: deviceID, pairing: message))
@@ -53,13 +61,14 @@ public struct HostServicePushPluginInstaller: PushPluginInstalling {
         guard case .pushRemoveResult = reply else { throw HostServiceError.unexpectedResponse }
     }
 
-    public func updateMuted(_ muted: Set<String>, includePreview: Bool?) async throws {
+    public func updateMuted(_ muted: Set<String>, includePreview: Bool?, notifyShellDone: Bool?) async throws {
         try await requirePush()
         if includePreview != nil { try await requirePreview() }
+        if notifyShellDone != nil { try await requireShellDone() }
         let deviceID = deviceID.rawValue
         let muted = muted.sorted()
         let reply = try await request(HostCommandDeadline.standard, failure: PushPluginError.pluginListFailed) {
-            .pushUpdateMuted(.init(requestId: $0, deviceId: deviceID, muted: muted, includePreview: includePreview))
+            .pushUpdateMuted(.init(requestId: $0, deviceId: deviceID, muted: muted, includePreview: includePreview, notifyShellDone: notifyShellDone))
         }
         guard case .pushUpdateMutedResult = reply else { throw HostServiceError.unexpectedResponse }
     }
@@ -69,6 +78,14 @@ public struct HostServicePushPluginInstaller: PushPluginInstalling {
         let welcome = try await connection.hostServiceInfo()
         guard HostServiceFeature.pushPreview.isAdvertised(in: welcome.features) else {
             throw HostServiceError.hostServiceUpdateRequired(.pushPreview, installedVersion: welcome.hostServiceVersion)
+        }
+    }
+
+    /// 主機服務沒宣告 `push_shell_done`(舊版)時不能設定「指令完成」推播。
+    private func requireShellDone() async throws {
+        let welcome = try await connection.hostServiceInfo()
+        guard HostServiceFeature.pushShellDone.isAdvertised(in: welcome.features) else {
+            throw HostServiceError.hostServiceUpdateRequired(.pushShellDone, installedVersion: welcome.hostServiceVersion)
         }
     }
 

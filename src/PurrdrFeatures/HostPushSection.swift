@@ -211,7 +211,7 @@ extension PushModel.Problem {
         switch self {
         case .failed, .demoHost: false
         case .needsSignIn, .permissionDenied, .unsupportedDevice, .hostServiceOutdated, .deviceIDUnavailable, .mutedSyncFailed,
-             .kindsUpdateFailed, .previewUpdateFailed: true
+             .kindsUpdateFailed, .previewUpdateFailed, .shellDoneUpdateFailed: true
         }
     }
 }
@@ -256,7 +256,7 @@ struct PushProblemRow: View {
             ErrorLabel(shown.text, area: "HostPush", error: shown.descriptor)
                 .accessibilityIdentifier("settings.push.problem")
         case .failed(let message), .mutedSyncFailed(let message), .kindsUpdateFailed(let message),
-             .previewUpdateFailed(let message):
+             .previewUpdateFailed(let message), .shellDoneUpdateFailed(let message):
             ErrorLabel(message.text, area: "HostPush", error: message.descriptor)
                 .accessibilityIdentifier("settings.push.problem")
         }

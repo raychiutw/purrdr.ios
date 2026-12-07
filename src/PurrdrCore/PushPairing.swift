@@ -54,6 +54,7 @@ public struct PushPairingKey: Sendable, Equatable, CustomStringConvertible {
 /// key=<64 位 hex>
 /// muted=<session 值>          (每個靜音的聊天一行，可以沒有)
 /// preview=1                   (「通知帶內容」開著才有;沒有這行就是關)
+/// shell_done=off              (「指令完成」推播關閉才有;沒有這行就是開,purrdr.host#246)
 /// ```
 public struct PushPairingFile: Sendable, Equatable {
     public var endpoint: URL
@@ -62,12 +63,15 @@ public struct PushPairingFile: Sendable, Equatable {
     public var muted: Set<String>
     /// 「通知帶內容」(#961):開了才讓「完成」「需要你」的推播多帶 Agent 最後一則回覆的開頭。預設關。
     public var includePreview: Bool
+    /// 「指令完成」(純 shell Pane 的指令跑完)要不要推播(purrdr.host#246)。預設開;只管 shell 的完成推播,Agent 的不受影響。
+    public var notifyShellDone: Bool
 
-    public init(endpoint: URL, key: PushPairingKey, muted: Set<String> = [], includePreview: Bool = false) {
+    public init(endpoint: URL, key: PushPairingKey, muted: Set<String> = [], includePreview: Bool = false, notifyShellDone: Bool = true) {
         self.endpoint = endpoint
         self.key = key
         self.muted = muted
         self.includePreview = includePreview
+        self.notifyShellDone = notifyShellDone
     }
 
     static let header = "purrdr-push 1"
@@ -76,7 +80,8 @@ public struct PushPairingFile: Sendable, Equatable {
         // session 值會被寫成一行;含換行或 `=` 以外的控制字元的值不寫(herdr 的 session 值是 id 或路徑)。
         let mutedLines = writableMuted.map { "muted=\($0)" }
         let previewLines = includePreview ? ["preview=1"] : []
-        let lines = [Self.header, "endpoint=\(endpoint.absoluteString)", "key=\(key.hex)"] + mutedLines + previewLines
+        let shellDoneLines = notifyShellDone ? [] : ["shell_done=off"]
+        let lines = [Self.header, "endpoint=\(endpoint.absoluteString)", "key=\(key.hex)"] + mutedLines + previewLines + shellDoneLines
         return Data((lines.joined(separator: "\n") + "\n").utf8)
     }
 
@@ -88,6 +93,7 @@ public struct PushPairingFile: Sendable, Equatable {
         var key: PushPairingKey?
         var muted: Set<String> = []
         var includePreview = false
+        var notifyShellDone = true
         for line in lines.dropFirst() {
             guard let separator = line.firstIndex(of: "=") else { continue }
             let value = String(line[line.index(after: separator)...])
@@ -96,11 +102,12 @@ public struct PushPairingFile: Sendable, Equatable {
             case "key": key = PushPairingKey(hex: value)
             case "muted": muted.insert(value)
             case "preview": includePreview = value == "1"
+            case "shell_done": notifyShellDone = value != "off"
             default: continue
             }
         }
         guard let endpoint, let key else { return nil }
-        self.init(endpoint: endpoint, key: key, muted: muted, includePreview: includePreview)
+        self.init(endpoint: endpoint, key: key, muted: muted, includePreview: includePreview, notifyShellDone: notifyShellDone)
     }
 
     /// 寫得進配對檔的靜音清單(排序;含控制字元的值不寫)。

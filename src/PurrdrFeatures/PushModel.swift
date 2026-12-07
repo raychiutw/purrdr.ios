@@ -668,8 +668,8 @@ private struct DeviceBoundPushPluginInstaller: PushPluginInstalling {
     func status() async throws -> PushPluginStatus { try await resolved().status() }
     func install(_ pairing: PushPairingFile) async throws { try await resolved().install(pairing) }
     func remove() async throws { try await resolved().remove() }
-    func updateMuted(_ muted: Set<String>, includePreview: Bool?) async throws {
-        try await resolved().updateMuted(muted, includePreview: includePreview)
+    func updateMuted(_ muted: Set<String>, includePreview: Bool?, notifyShellDone: Bool?) async throws {
+        try await resolved().updateMuted(muted, includePreview: includePreview, notifyShellDone: notifyShellDone)
     }
     func updatePluginIfNeeded() async throws -> Bool { try await resolved().updatePluginIfNeeded() }
 }
@@ -720,6 +720,8 @@ public final class PushModel {
         case kindsUpdateFailed(DisplayedError)
         /// 「通知帶內容」沒改成;附原因。
         case previewUpdateFailed(DisplayedError)
+        /// 「指令完成」推播沒改成;附原因。
+        case shellDoneUpdateFailed(DisplayedError)
         case failed(DisplayedError)
     }
 
@@ -739,6 +741,12 @@ public final class PushModel {
     public private(set) var supportsPreview = false
     /// 正在改「通知帶內容」。
     public private(set) var isUpdatingPreview = false
+    /// 「指令完成」(purrdr.host#246):純 shell Pane 的指令跑完時推播。預設開;以主機上的值為準(查狀態時讀回),重新配對時帶出目前的值。
+    public private(set) var notifyShellDone = true
+    /// 主機服務認得「指令完成」開關(上次查狀態的結果);舊版主機服務是 `false`,畫面不顯示開關。
+    public private(set) var supportsShellDone = false
+    /// 正在改「指令完成」。
+    public private(set) var isUpdatingShellDone = false
 
     /// 內建備援的預設種類(後台清單讀不到時,新開啟的主機收這些)。
     public static let fallbackDefaultKinds: Set<PushKind> = [.blocked, .done]
@@ -943,7 +951,7 @@ public final class PushModel {
             return stop(.failed(DisplayedError(Self.describe(error), error: error)))
         }
         do {
-            let file = PushPairingFile(endpoint: service.configuration.endpoint, key: key, muted: muted())
+            let file = PushPairingFile(endpoint: service.configuration.endpoint, key: key, muted: muted(), notifyShellDone: notifyShellDone)
             try await installer.install(file)
         } catch {
             await service.revoke(keyHash: key.hash)
@@ -1061,6 +1069,28 @@ public final class PushModel {
         }
     }
 
+    /// 使用者改「指令完成」推播(purrdr.host#246):只寫主機(每支裝置各自一個開關,後台不知道);其餘(靜音、帶內容)原樣不動。
+    /// 失敗維持原狀並說明;主機上已沒有這支裝置的配對時與改靜音相同,回到關閉並撤銷後台配對。
+    public func setNotifyShellDone(_ isOn: Bool) async {
+        guard state == .on, supportsShellDone, !isUpdatingShellDone, isOn != notifyShellDone, let service, let installer, let hostID else { return }
+        isUpdatingShellDone = true
+        defer { isUpdatingShellDone = false }
+        if case .shellDoneUpdateFailed = problem { problem = nil }
+        do {
+            try await installer.updateMuted(muted(), includePreview: nil, notifyShellDone: isOn)
+            notifyShellDone = isOn
+        } catch PushPluginError.notPaired {
+            guard let keyHash = service.store.keyHash(forHost: hostID) else { return }
+            service.store.setKeyHash(nil, forHost: hostID)
+            state = .off
+            problem = nil
+            Task { await service.revoke(keyHash: keyHash) }
+        } catch {
+            problem = .shellDoneUpdateFailed(DisplayedError(
+                String(localized: "Couldn’t change command-finished notifications: \(error.localizedDescription)"), error: error))
+        }
+    }
+
     /// 查這台主機的推播狀態(另有幾支裝置開著)。查不到就維持上次的結果，不顯示錯誤。
     public func refreshStatus() async {
         guard let installer, hostID != nil, let status = try? await installer.status() else { return }
@@ -1083,6 +1113,9 @@ public final class PushModel {
 
     private func record(_ status: PushPluginStatus) {
         supportsPreview = status.supportsPreview
+        supportsShellDone = status.supportsShellDone
+        // 主機回報了(已有配對)就以它為準;沒配對時維持使用者目前的設定,重新配對才帶得出去。
+        if status.supportsShellDone, let reported = status.notifyShellDone, !isUpdatingShellDone { notifyShellDone = reported }
         otherDevices = status.otherPairedDevices
         pluginAlreadyInstalled = status.pluginInstalled
     }
