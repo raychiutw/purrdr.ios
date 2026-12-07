@@ -23,6 +23,12 @@ public final class HostUpdates {
     /// 最近一次讀取失敗的類別與錯誤碼(#689;不含訊息原文),給畫面的操作記錄用;不是失敗狀態時 `nil`。
     public private(set) var failureDescriptor: ErrorDescriptor?
 
+    /// 最近一次讀取失敗的錯誤(主機詳細頁的分段診斷用);不是失敗狀態時 `nil`。
+    package var failureError: (any Error)? {
+        if case .failed = phase { return lastFailure }
+        return nil
+    }
+
     /// 回前景重撥中且手上有快取(#550):列表的「連線中」前幾秒不顯示。
     public private(set) var isQuietReconnect = false
 

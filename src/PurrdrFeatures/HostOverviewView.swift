@@ -273,11 +273,29 @@ struct HostStatusRow: View {
                         }
                     }
                     action
+                    offlineDiagnosis
                 }
             }
             .padding(.vertical, 4)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("hosts.status")
+        }
+    }
+
+    /// 連不上時的分段診斷(#890):與新增主機、編輯主機的連線失敗畫面同一個元件;進階資訊預設收起,點開才顯示。
+    @ViewBuilder
+    private var offlineDiagnosis: some View {
+        if let diagnosis = overview.offlineDiagnosis {
+            DisclosureGroup {
+                ConnectionFailureView(
+                    message: DisplayedError(diagnosis.headline, category: "ConnectionDiagnosis", code: diagnosis.failedSegment.map { String(describing: $0.kind) } ?? "unknown"),
+                    diagnosis: diagnosis, details: diagnosis.rawReason, area: "HostOverviewView", idPrefix: "hostOverview")
+                    .padding(.top, 6)
+            } label: {
+                Text("Find Out Why")
+                    .accessibilityIdentifier("hosts.status.diagnosisToggle")
+            }
+            .font(.footnote)
         }
     }
 

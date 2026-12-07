@@ -448,8 +448,12 @@ public final class HostsModel {
         case .demo, .needsPairing, .needsReconfirmation, .herdrTooOld: false
         case .connecting, .online, .readOnly, .offline: true
         }
+        var offlineDiagnosis: ConnectionDiagnosis?
+        if case .offline = status, let error = list?.failureError {
+            offlineDiagnosis = ConnectionDiagnosis(method: method, host: configuration?.ssh?.endpoint.host, error: error)
+        }
         return HostOverview(
-            host: selected, name: name(of: selected), icon: icon(of: selected), status: status, connection: method,
+            offlineDiagnosis: offlineDiagnosis, host: selected, name: name(of: selected), icon: icon(of: selected), status: status, connection: method,
             herdrVersion: herdrVersion, address: configuration.flatMap { usesHostService ? adapter(for: $0).addressDescription(of: $0) : nil },
             showsUsage: hasUsageSource, showsHostService: pairedHostService,
             showsLoginShell: Self.showsLoginShell(configuration, isReady: isReady, state: id.map { state(for: $0) }),
@@ -460,6 +464,8 @@ public final class HostsModel {
     /// 登入 Shell 的主機挑選鈕列得出這台主機(檔案的挑選鈕仍只看 SSH):SSH 主機,或 HTTPS 主機且主機服務沒有被確認缺少 `login_shell`
     /// (還沒讀到能力時先列出,不依賴開過主機詳細頁;真的沒有時開啟會說明);唯讀裝置不列(與主機詳細頁一致)。
     func offersLoginShell(_ host: HostConfiguration) -> Bool {
+        // 中繼主機不支援登入 Shell(終端機資料量大、也不屬中繼的用途),不論主機宣告什麼都不列。
+        if host.connectionMethod == .relay { return false }
         let state = state(for: host.id)
         if state.readOnly.isReadOnly { return false }
         return host.supportsLoginShell || state.hasLoginShell != false
@@ -470,6 +476,8 @@ public final class HostsModel {
     static func showsLoginShell(_ configuration: HostConfiguration?, isReady: Bool, state: HostState?) -> Bool {
         guard isReady else { return false }
         guard let configuration else { return true }
+        // 中繼主機一律沒有登入 Shell 入口(#1112)。
+        if configuration.connectionMethod == .relay { return false }
         // 唯讀裝置也列出入口(#1110):主機詳細頁顯示它不能開的白話說明,不是整個藏起來。
         if configuration.supportsLoginShell { return true }
         return state?.hasLoginShell == true
@@ -495,7 +503,7 @@ public final class HostsModel {
         }
         if let version = try? await connection.hostServiceVersion() { ensureState(for: host.id).setHostServiceVersion(version) }
         // HTTPS 主機的登入 Shell 入口看主機服務有沒有 login_shell(SSH 主機一直有入口)。
-        if host.ssh == nil, let hosting = connection as? any LoginShellHosting, let supported = try? await hosting.supportsLoginShell() {
+        if host.ssh == nil, host.connectionMethod != .relay, let hosting = connection as? any LoginShellHosting, let supported = try? await hosting.supportsLoginShell() {
             ensureState(for: host.id).setHasLoginShell(supported)
         }
     }
@@ -1545,6 +1553,8 @@ public struct HostOverview: Equatable, Sendable {
         case herdrTooOld(version: String)
     }
 
+    /// 連不上時的分段診斷(與新增主機、編輯主機的連線失敗畫面同一份來源);不是離線或讀不到錯誤時 `nil`。
+    package var offlineDiagnosis: ConnectionDiagnosis?
     public var host: HostSelection
     public var name: String
     public var icon: HostIcon

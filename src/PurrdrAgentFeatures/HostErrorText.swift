@@ -136,7 +136,15 @@ package enum HostErrorText {
             return RelayGuidance(
                 concernsHost: false, headline: String(localized: "Purrdr is too old for Relay Mode with this host"),
                 steps: [String(localized: "Update Purrdr, then try again.")])
-        case .handshakeFailed, .quotaExhausted, .closed:
+        case .handshakeFailed:
+            // 已存的中繼主機釘住的公鑰對不上也走這裡(握手失敗):說成「身分和之前記住的不一樣」,不提供略過。
+            return RelayGuidance(
+                concernsHost: false, headline: String(localized: "This host doesn’t look like the one you added"),
+                steps: [
+                    String(localized: "Try again."),
+                    String(localized: "If it keeps failing, open this host in Settings, remove it, then add it again."),
+                ])
+        case .quotaExhausted, .closed:
             return RelayGuidance(
                 concernsHost: false, headline: String(localized: "Can’t connect to the relay service"),
                 steps: [
@@ -259,7 +267,7 @@ package enum HostErrorText {
         case .hostIdentityChanged:
             String(localized: "This host doesn’t look like the one you added, so Purrdr didn’t connect. If you reinstalled it on purpose, remove this host and add it again.")
         case .hostIdentityMissing:
-            String(localized: "This host didn’t show who it is, so Purrdr didn’t connect. If you changed it on purpose, remove this host and add it again.")
+            String(localized: "This host didn’t show who it is, so Purrdr didn’t connect. It may have been reset or set back to an older version. If that was on purpose, remove this host on this device and add it again.")
         }
     }
 

@@ -30,8 +30,13 @@ public struct RelayPairingClient: Sendable {
     private let tickets: Tickets
     private let connecting: any RelayWireConnecting
     private let handshakeTimeout: Duration
+    private let deadlineSleep: Sleep
 
-    public init(tickets: @escaping Tickets, connecting: any RelayWireConnecting, handshakeTimeout: Duration = .seconds(30)) {
+    public init(
+        tickets: @escaping Tickets, connecting: any RelayWireConnecting, handshakeTimeout: Duration = .seconds(30),
+        deadlineSleep: @escaping Sleep = Sleeping.task
+    ) {
+        self.deadlineSleep = deadlineSleep
         self.tickets = tickets
         self.connecting = connecting
         self.handshakeTimeout = handshakeTimeout
@@ -77,47 +82,48 @@ public struct RelayPairingClient: Sendable {
         continuation: AsyncThrowingStream<RelayPairingStatus, any Error>.Continuation,
         onHostPublicKey: (@Sendable (Data) -> Void)?
     ) async throws {
-        let grant = try await tickets.ticket()
-        guard let url = grant.relayURL else { throw RelayEndpointError.notProvisioned }
-        let wire = try await connecting.connect(to: url, ticket: grant.ticket)
-        let channel: RelaySecureChannel
+        let attempt = RelayEstablishAttempt()
+        let connecting = self.connecting
+        let timeout = handshakeTimeout
+        let deadlineSleep = self.deadlineSleep
         do {
-            channel = try await Self.establish(
-                wire: wire, fingerprint: fingerprint, request: request, timeout: handshakeTimeout, onHostPublicKey: onHostPublicKey)
+            // 取消時主動關閉 wire:URLSession 的 receive 不理會取消,只有關閉才會讓卡住的讀取返回(#1068)。
+            try await withTaskCancellationHandler {
+                let channel = try await Self.establish(
+                    attempt: attempt, tickets: tickets, connecting: connecting, fingerprint: fingerprint, request: request,
+                    timeout: timeout, sleep: deadlineSleep, onHostPublicKey: onHostPublicKey)
+                guard let wire = attempt.currentWire else { throw CancellationError() }
+                try await Self.readStatuses(wire: wire, channel: channel, continuation: continuation)
+            } onCancel: {
+                Task { if let wire = attempt.abandon() { await wire.close() } }
+            }
+            // 結束狀態之後主動關閉,中繼才會釋放名額。
+            if let wire = attempt.abandon() { await wire.close() }
         } catch {
-            // 握手失敗、名額已滿都要主動關閉,中繼才會釋放名額。
-            await wire.close()
+            // 握手失敗、逾時、取消、名額已滿都要主動關閉,中繼才會釋放名額。
+            if let wire = attempt.abandon() { await wire.close() }
             throw RelayHostServiceTransport.hostServiceError(for: error)
-        }
-        do {
-            try await Self.readStatuses(wire: wire, channel: channel, continuation: continuation)
-            await wire.close()
-        } catch {
-            await wire.close()
-            throw error
         }
     }
 
-    /// 握手,再送種類 11。整段受握手逾時限制。
+    /// 領憑證、連中繼、握手,再送種類 11。整段受握手逾時限制;到期立刻返回,不等卡住的 receive 配合取消(`HostCommandDeadline.run`)。
     private static func establish(
-        wire: any RelayWireSession, fingerprint: String, request: RelayPairingRequest, timeout: Duration,
-        onHostPublicKey: (@Sendable (Data) -> Void)?
+        attempt: RelayEstablishAttempt, tickets: any RelayTicketProviding, connecting: any RelayWireConnecting, fingerprint: String,
+        request: RelayPairingRequest, timeout: Duration, sleep: @escaping Sleep, onHostPublicKey: (@Sendable (Data) -> Void)?
     ) async throws -> RelaySecureChannel {
-        try await withThrowingTaskGroup(of: RelaySecureChannel.self) { group in
-            group.addTask {
-                let established = try await handshake(over: wire, fingerprint: fingerprint)
-                var channel = established.channel
-                onHostPublicKey?(established.hostPublicKey)
-                let sealed = try channel.sealPlaintext(RelayPairingCodec.encode(request))
-                try await wire.send(sealed)
-                return channel
+        try await HostCommandDeadline.run(timeout, sleep: sleep) { () async throws -> RelaySecureChannel in
+            let grant = try await tickets.ticket()
+            guard let url = grant.relayURL else { throw RelayEndpointError.notProvisioned }
+            let wire = try await connecting.connect(to: url, ticket: grant.ticket)
+            guard attempt.attach(wire) else {
+                await wire.close()
+                throw CancellationError()
             }
-            group.addTask {
-                try await Task.sleep(for: timeout)
-                throw HostServiceError.unreachable
-            }
-            defer { group.cancelAll() }
-            guard let channel = try await group.next() else { throw HostServiceError.unreachable }
+            let established = try await handshake(over: wire, fingerprint: fingerprint)
+            var channel = established.channel
+            onHostPublicKey?(established.hostPublicKey)
+            let sealed = try channel.sealPlaintext(RelayPairingCodec.encode(request))
+            try await wire.send(sealed)
             return channel
         }
     }

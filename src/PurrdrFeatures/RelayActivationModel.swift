@@ -5,6 +5,11 @@ import PurrdrHTTPS
 
 /// 啟用已存主機的中繼模式沒成功時,要對使用者說的話(#1045):一則標題加一到兩步,不寫技術名詞。
 public enum RelayActivationProblem: Equatable, Sendable {
+    /// 操作記錄用的錯誤碼(只有案例名)。
+    var recordCode: String {
+        String(String(describing: self).prefix { $0 != "(" })
+    }
+
     case notEnabled
     case signedOut
     case readOnlyDevice
@@ -13,6 +18,8 @@ public enum RelayActivationProblem: Equatable, Sendable {
     case hostOffline
     case notReady
     case saveFailed
+    /// 登記好了,但經中繼連不上這台主機(連線測試沒過);原本的連線設定沒動。
+    case relayUnreachable
     case somethingWentWrong
 
     public init(error: any Error) {
@@ -60,6 +67,7 @@ public enum RelayActivationProblem: Equatable, Sendable {
         case .hostOffline: return String(localized: "Couldn’t reach the host")
         case .notReady: return String(localized: "Relay Mode isn’t ready yet")
         case .saveFailed: return String(localized: "Couldn’t save this change on this device")
+        case .relayUnreachable: return String(localized: "Couldn’t connect through Relay Mode")
         case .somethingWentWrong: return String(localized: "Something went wrong")
         }
     }
@@ -85,6 +93,11 @@ public enum RelayActivationProblem: Equatable, Sendable {
             return [String(localized: "Please try again later.")]
         case .saveFailed:
             return [String(localized: "Try again.")]
+        case .relayUnreachable:
+            return [
+                String(localized: "Your current connection is unchanged."),
+                String(localized: "Make sure the host is awake and connected to the internet, then try again."),
+            ]
         case .somethingWentWrong:
             return [String(localized: "Try again."), String(localized: "If it keeps failing, update Purrdr and the host service.")]
         }
@@ -94,7 +107,7 @@ public enum RelayActivationProblem: Equatable, Sendable {
     public var canRetry: Bool {
         switch self {
         case .notEnabled, .signedOut, .readOnlyDevice, .hostNeedsUpdate, .hostNeedsPairing: return false
-        case .hostOffline, .notReady, .saveFailed, .somethingWentWrong: return true
+        case .hostOffline, .notReady, .saveFailed, .relayUnreachable, .somethingWentWrong: return true
         }
     }
 }
@@ -102,7 +115,7 @@ public enum RelayActivationProblem: Equatable, Sendable {
 /// 已存主機改用中繼模式(#1045):選了 → 一頁白話說明 → 一個主要按鈕 → 進度 → 完成。
 ///
 /// 只有已用 HTTPS 配對過、這支裝置有裝置權杖的主機能直接啟用:經那條既有連線請主機服務登錄中繼,
-/// 完成後這台主機的連線方式換成中繼(沒有備援連線、不自動切換),裝置權杖沿用。
+/// 登記後先以中繼位址連線測試,通過才把這台主機的連線方式換成中繼(沒有備援連線、不自動切換),裝置權杖沿用。
 /// SSH 主機與沒配對過的主機沒有裝置權杖,改走「用中繼配對」(新增主機時掃 QR code)。
 @MainActor
 @Observable
@@ -131,6 +144,7 @@ public final class RelayActivationModel {
     @ObservationIgnored private let isAvailable: @MainActor () -> Bool
     @ObservationIgnored private let isReadOnly: @MainActor () async -> Bool
     @ObservationIgnored private let enroll: @MainActor (_ name: String) async throws -> RelayAddress
+    @ObservationIgnored private let verify: @MainActor (_ address: RelayAddress) async throws -> Void
     @ObservationIgnored private let save: @MainActor (_ host: HostConfiguration) throws -> Void
     @ObservationIgnored private let discard: @MainActor (_ address: RelayAddress) async -> Void
 
@@ -138,6 +152,7 @@ public final class RelayActivationModel {
         host: HostConfiguration, availability: Availability, isAvailable: @escaping @MainActor () -> Bool,
         isReadOnly: @escaping @MainActor () async -> Bool,
         enroll: @escaping @MainActor (_ name: String) async throws -> RelayAddress,
+        verify: @escaping @MainActor (_ address: RelayAddress) async throws -> Void,
         save: @escaping @MainActor (_ host: HostConfiguration) throws -> Void,
         discard: @escaping @MainActor (_ address: RelayAddress) async -> Void
     ) {
@@ -146,6 +161,7 @@ public final class RelayActivationModel {
         self.isAvailable = isAvailable
         self.isReadOnly = isReadOnly
         self.enroll = enroll
+        self.verify = verify
         self.save = save
         self.discard = discard
     }
@@ -188,6 +204,18 @@ public final class RelayActivationModel {
                 return
             }
             phase = .problem(RelayActivationProblem(error: error))
+            return
+        }
+        // 連線測試通過才存(#979):先經這個中繼位址實際連一次,連不上就撤掉剛登記的配對、原本的連線設定不動。
+        do {
+            try await verify(address)
+        } catch {
+            await discard(address)
+            if Task.isCancelled || error is CancellationError {
+                phase = .explaining
+                return
+            }
+            phase = .problem(.relayUnreachable)
             return
         }
         var updated = host

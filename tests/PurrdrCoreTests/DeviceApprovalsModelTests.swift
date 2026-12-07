@@ -36,6 +36,8 @@ struct DeviceApprovalsModelTests {
             return approve ? .approved : .denied
         }
         func push(_ update: DeviceApprovalUpdate) { continuation.withLock { $0 }?.yield(update) }
+        /// 結束訂閱串流(模擬連線中斷)。
+        func endSubscription() { continuation.withLock { $0 }?.finish() }
     }
 
     static func request(_ id: String, name: String = "Ray 的 iPad") -> DeviceApprovalRequest {
@@ -274,6 +276,26 @@ struct DeviceApprovalsModelTests {
         let model = DeviceApprovalsModel(host: SlowReadOnlyHost(failsReadOnly: true))
         await model.observe()
         #expect(model.features != nil)
+        #expect(!model.canOpenFromNotification)
+    }
+
+    @Test("離線(訂閱中斷)但已知非唯讀且支援:仍可開核准畫面(畫面自己說明離線)")
+    func notificationTapOpensWhileOffline() async {
+        let host = FakeApprovalHost()
+        let model = DeviceApprovalsModel(host: host)
+        let task = await Self.observe(model, host: host)
+        host.endSubscription()
+        await task.value
+        #expect(model.availability == .offline)
+        #expect(model.canOpenFromNotification)
+    }
+
+    @Test("主機服務不支援核准:不能開核准畫面")
+    func notificationTapIgnoresUnsupportedHost() async {
+        let host = FakeApprovalHost(features: [])
+        let model = DeviceApprovalsModel(host: host)
+        await model.observe()
+        #expect(model.availability == .unsupported)
         #expect(!model.canOpenFromNotification)
     }
 

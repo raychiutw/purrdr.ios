@@ -335,7 +335,12 @@ public final class LoginShellModel: TerminalSessionModel, TerminalTextSelecting,
         self.connection = connection
         slot.shellID = connection.id
         // 原本的 shell 已經不在了:舊畫面不能留著疊在新 shell 上。
-        if existing != nil, startedNew { render(Data([0x1B, 0x63])) }
+        if existing != nil, startedNew {
+            render(Data([0x1B, 0x63]))
+            // 畫面被清掉了,用一句話說明(主機服務重啟或 shell 已被關掉時會發生)。
+            notice = DisplayedError(
+                String(localized: "The previous terminal has ended. This is a new one."), category: "Terminal", code: "loginShellRestarted")
+        }
         status = .connected
         sendResizeIfNeeded()
         let writer = Task {
