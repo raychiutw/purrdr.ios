@@ -299,6 +299,10 @@ struct AccountView: View {
                 }
                 plusSection(plus: plus)
             }
+            if signedInMember?.relayMode == true {
+                // 只有營運者開通的會員看得到(#981);沒開通整區不出現。
+                RelayUsageSection(model: model.relayUsage)
+            }
             if signedInMember != nil, let pushDevices {
                 // 訂閱到期也顯示：仍可遠端關閉遺失的裝置。
                 Section {
@@ -367,7 +371,9 @@ struct AccountView: View {
         .task(id: signedInMember?.id) {
             await plus?.refresh()
             await model.signInDevices.load()
+            await model.relayUsage.load()
         }
+        .refreshable { await model.relayUsage.load() }
         .manageSubscriptions(isPresented: $managingSubscription)
         .pushDevicesLoading(signedInMember != nil ? pushDevices : nil, notifyingHostNames: notifyingHostNames)
         .alert(plus?.notice?.title ?? "", isPresented: subscriptionNoticePresented, presenting: plus?.notice) { _ in

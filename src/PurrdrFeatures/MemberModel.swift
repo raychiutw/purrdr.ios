@@ -73,6 +73,8 @@ public final class MemberModel {
 
     /// 登入中的裝置(#409):帳號頁列出並撤銷其他裝置。
     public let signInDevices: SignInDevicesModel
+    /// 中繼模式的今日用量(#981):帳號頁在會員已開通時顯示。
+    public let relayUsage: RelayUsageModel
 
     /// - Parameter confirmOwner: 撤銷其他裝置、新增與移除登入方式、合併等會改動帳號的操作前,要求裝置擁有者驗證;`nil` 時不驗證(只有測試)。
     /// - Parameter ownerVerificationAvailable: 這支裝置能不能驗證本人(有沒有設定密碼);`nil` 視為可以。
@@ -88,6 +90,7 @@ public final class MemberModel {
         self.localState = localState
         self.confirmOwner = confirmOwner
         signInDevices = SignInDevicesModel(session: session, confirmOwner: confirmOwner)
+        relayUsage = RelayUsageModel(session: session)
     }
 
     /// 啟動時讀取登入狀態;沒有登入過時不連後台。

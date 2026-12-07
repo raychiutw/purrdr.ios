@@ -615,6 +615,17 @@
         }
       }
     },
+    "%lld of %lld devices" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld／%2$lld 台裝置"
+          }
+        }
+      }
+    },
     "%lld of %lld done" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1773,6 +1784,17 @@
         }
       }
     },
+    "Almost used up for today." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天的額度快用完了。"
+          }
+        }
+      }
+    },
     "Already Linked" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2577,6 +2599,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "返回"
+          }
+        }
+      }
+    },
+    "Back at %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 恢復。"
           }
         }
       }
@@ -5353,6 +5386,17 @@
         }
       }
     },
+    "Couldn’t update Relay Mode usage. Pull down to try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法更新中繼模式的用量。下拉再試一次。"
+          }
+        }
+      }
+    },
     "Couldn’t update herdr. Try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6736,6 +6780,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "完整輸出"
+          }
+        }
+      }
+    },
+    "Full. Another device can connect once one disconnects." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已滿。其中一台裝置斷線後,其他裝置才能連上。"
           }
         }
       }
@@ -11273,6 +11328,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "路徑：%@"
+          }
+        }
+      }
+    },
+    "Paused for today" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日已暫停"
           }
         }
       }
@@ -18609,6 +18675,17 @@
         }
       }
     },
+    "Today %lld of %lld messages" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日 %1$lld／%2$lld 則訊息"
+          }
+        }
+      }
+    },
     "Today’s limit reached" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19314,6 +19391,17 @@
       }
     },
     "Unnamed Host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未命名的主機"
+          }
+        }
+      }
+    },
+    "Unnamed host" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
