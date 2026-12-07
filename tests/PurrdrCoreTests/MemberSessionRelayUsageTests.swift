@@ -48,7 +48,7 @@ struct MemberSessionRelayUsageTests {
     func malformedDoesNotBreakMember() async throws {
         let session = try makeSession(backend(#","relayMode":true,"relayUsage":{"limit":"many"}"#))
         #expect(try await session.relayUsage() == nil)
-        #expect(try await session.currentMember().relayMode)
+        #expect(try await session.currentMember()?.relayMode == true)
     }
 
     @Test("一台主機的資料壞掉只略過那一台")
