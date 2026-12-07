@@ -24,6 +24,43 @@ final class PaneTerminalUITests: XCTestCase {
         app.navigationBars.buttons[title].firstMatch
     }
 
+    /// Claude Code 狀態列預設收起(#931):Demo shell 輸入 `statusbar` 畫出輸入框與狀態列。
+    /// 進入時沒有摘要(認不出)→ 畫出後是收起的摘要 → 點開展開、點「收起」縮回 → 離開再回來又是收起。
+    @MainActor
+    func testStatusBarStartsCollapsedAndExpandsInPlace() {
+        let app = XCUIApplication.launchUITesting()
+        let screen = openTerminal(app)
+        let summary = app.buttons["terminal.statusBar.summary"].firstMatch
+        XCTAssertFalse(summary.exists, "認不出狀態列時不該有摘要")
+        screen.expectValue(containing: "demo@purrdr ledger %")
+        screen.tap()
+        XCTAssertTrue(app.waitForKeyboard(timeout: 5), "點終端機後沒有升起鍵盤")
+        app.typeEnglish("statusbar\n")
+        XCTAssertTrue(summary.waitUntilExists(timeout: 10), "狀態列出現後沒有摘要")
+        XCTAssertEqual(summary.value as? String, "Collapsed, No warnings")
+        XCTAssertGreaterThanOrEqual(summary.frame.height.rounded(), 44)
+        XCTAssertFalse(app.element("terminal.statusBar.card").exists, "預設要收起")
+
+        summary.tap()
+        XCTAssertTrue(app.element("terminal.statusBar.card").waitUntilExists(timeout: 5), "點摘要後沒有展開")
+        let collapse = app.buttons["terminal.statusBar.collapse"].firstMatch
+        XCTAssertTrue(collapse.exists)
+        XCTAssertGreaterThanOrEqual(collapse.frame.height.rounded(), 44)
+        // 展開時終端機內容往上推、不被卡片蓋住:輸入框那行(❯)仍在畫面文字裡,且卡片在鍵盤列上方。
+        screen.expectValue(containing: "❯")
+        collapse.tap()
+        XCTAssertTrue(UITestWait.until(timeout: 5) { !app.element("terminal.statusBar.card").exists }, "點「收起」後沒有縮回")
+
+        // 離開再回來:從收起開始(先展開再離開,驗證不記住)。
+        summary.tap()
+        XCTAssertTrue(app.element("terminal.statusBar.card").waitUntilExists(timeout: 5))
+        app.tapToolbarItem("chat.open", overflowLabel: "Chat")
+        XCTAssertTrue(app.conversationBar.waitUntilExists(timeout: 10))
+        app.openConversationTerminal()
+        XCTAssertTrue(app.descendants(matching: .any)["terminal.screen"].firstMatch.waitUntilExists(timeout: 10))
+        XCTAssertFalse(app.element("terminal.statusBar.card").exists, "回來時狀態列要是收起的")
+    }
+
     /// 終端機全螢幕(#920):用「工作中」的聊天(notes,聊天裡一定有工作中膠囊與停止列)才測得出終端機畫面沒有這些;
     /// 停止從標題選單走,停下後副標題變成完成。
     @MainActor

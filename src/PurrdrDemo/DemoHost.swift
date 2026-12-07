@@ -726,10 +726,18 @@ private actor DemoPaneSession: ExecSession {
         return "\u{1B}[2J\u{1B}[H" + lines[start..<end].joined(separator: "\r\n")
     }
 
+    private static let statusBarScreen: String = {
+        let rule = String(repeating: "─", count: 60)
+        return ["", rule, "❯", rule, "  Opus 4.7 · ledger · main", "  5h 28% · 7d 12% · ctx 41% · $1.84",
+                "  ⏵⏵ accept edits on (shift+tab to cycle)", ""].joined(separator: "\r\n")
+    }()
+
     private static func run(_ command: String) -> String {
         switch command.trimmingCharacters(in: .whitespaces) {
         case "": ""
         case "ls": "README.md  export.py  ledger.csv\r\n"
+        // 演出 Claude Code 輸入框與狀態列(#931):終端機底部的狀態列收起成摘要。
+        case "statusbar": statusBarScreen
         case let other: "zsh: command not found: \(other.split(separator: " ").first ?? "")\r\n"
         }
     }

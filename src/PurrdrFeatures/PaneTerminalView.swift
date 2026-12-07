@@ -115,17 +115,23 @@ public struct TerminalSessionView: View {
         // Pane 終端機:按鍵列常駐(#991),蓋在終端機底部、不佔容器高度(#921)——外接鍵盤時系統不發 keyboardWillShow,
         // 容器若少一條按鍵列,格數會變、改到 Pane 尺寸。蓋住的高度交給終端機,游標被蓋住時上移到可見(鍵盤收起時也一樣)。
         .overlay(alignment: .bottom) {
-            if keyBarPlacement == .overlay {
-                TerminalKeyBar(model: model, screen: screen, foldSplit: $foldSplit)
-                    .onGeometryChange(for: Double.self, of: { Double($0.size.height) }) { keyBarHeight = $0 }
+            // 狀態列(#931)在按鍵列上方、同一個蓋在底部的容器:展開時把內容往上推(游標被蓋住就上移),不改格數。
+            VStack(spacing: 0) {
+                if let host = model as? any StatusBarHosting, let bar = host.statusBar {
+                    TerminalStatusBarView(bar: bar, isExpanded: host.isStatusBarExpanded) { host.toggleStatusBar() }
+                }
+                if keyBarPlacement == .overlay {
+                    TerminalKeyBar(model: model, screen: screen, foldSplit: $foldSplit)
+                }
             }
+            .onGeometryChange(for: Double.self, of: { Double($0.size.height) }) { keyBarHeight = $0 }
         }
         // 回到最新(#922):與聊天同一個元件與相對位置——內容底部正中、輸入區(按鍵列)上方。
         // Pane 的按鍵列是蓋上去的,所以墊高它的高度;登入 Shell 的按鍵列在版面裡,不需要(也沒有這顆鈕)。
         .overlay(alignment: .bottom) {
             if let jumper = latestJumper, jumper.isAwayFromLatest {
                 JumpToLatestButton(identifier: "terminal.jumpToLatest") { jumper.jumpToLatest() }
-                    .padding(.bottom, keyBarPlacement == .overlay ? keyBarHeight : 0)
+                    .padding(.bottom, keyBarHeight)
             }
         }
         .background(hostTheme?.terminal.map { SwiftUI.Color($0.background) } ?? SwiftUI.Color.black)
@@ -693,6 +699,9 @@ struct TerminalScreen: UIViewRepresentable {
         // 畫面更新(含游標移動)後由 `rangeChanged` 通知，把輸入元件移到游標格子。
         view.notifyUpdateChanges = true
         let reporter = model as? any ProgramScrollReporting
+        if let statusBarHost = model as? any StatusBarHosting {
+            screen.onScreenText = { [weak statusBarHost] text in statusBarHost?.setScreenText(text) }
+        }
         (model as? any LocalScrollReporting)?.attachReplayRenderer { [weak view] replay in
             view?.getTerminal().feedReplay(replay)
         }
@@ -1041,6 +1050,21 @@ final class TerminalScreenContainer: UIView {
     func terminalDisplayDidUpdate() {
         layoutTerminalAgainstKeyboard()
         placeTextInput()
+        scheduleScreenTextReport()
+    }
+
+    /// 畫面文字有變時回報(#931 狀態列辨識):同一輪更新合併成一次,在排版之後讀。
+    var onScreenText: ((String) -> Void)?
+    private var isScreenReportQueued = false
+
+    private func scheduleScreenTextReport() {
+        guard onScreenText != nil, !isScreenReportQueued else { return }
+        isScreenReportQueued = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            isScreenReportQueued = false
+            onScreenText?(terminalView.accessibilityValue ?? "")
+        }
     }
 
     /// 字級改變後，等 SwiftTerm 重新排版再把輸入元件移到游標格子。
