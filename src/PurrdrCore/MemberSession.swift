@@ -737,6 +737,7 @@ private enum Wire {
         var minServiceVersion: String?
         var minPluginVersion: String?
         var order: Double?
+        var alwaysOn: Bool?
 
         func domain() -> PushKindDefinition? {
             guard !code.isEmpty else { return nil }
@@ -751,7 +752,7 @@ private enum Wire {
                 transports: (transports ?? []).isEmpty ? nil : Set(parsed),
                 minServiceVersion: minServiceVersion.flatMap(HostServiceVersion.init),
                 minPluginVersion: minPluginVersion.flatMap(HostServiceVersion.init),
-                order: order.map { Int(max(0, min($0, 1_000_000))) } ?? Int.max)
+                order: order.map { Int(max(0, min($0, 1_000_000))) } ?? Int.max, alwaysOn: alwaysOn ?? false)
         }
     }
 

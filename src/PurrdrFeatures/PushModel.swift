@@ -1216,6 +1216,8 @@ public struct PushRoute: Equatable, Sendable {
     /// 主機離線／已恢復(#707,只有 HTTPS 主機):開那台主機的主機頁。
     public static let hostOfflineEvent = "host_offline"
     public static let hostRecoveredEvent = "host_recovered"
+    /// 新裝置待核准(#1016,purrdr.host#205):開那台主機的核准畫面。
+    public static let deviceApprovalEvent = "device_approval"
     /// 主機服務通知(#293)的 `event` 都以此開頭(如 `host_service_updated`):開那台主機的編輯頁。
     public static let hostServiceEventPrefix = "host_service"
     /// `usage_alert` 的根層 `agent`(herdr 的名稱或後台的 Claude／Codex)。

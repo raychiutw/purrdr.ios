@@ -78,13 +78,15 @@ public struct PushKindDefinition: Sendable, Equatable, Identifiable {
     /// 需要的主機外掛最低版本(只對 SSH 主機有意義)。
     public var minPluginVersion: HostServiceVersion?
     public var order: Int
+    /// 帳號層級、一律收的種類(如 `device_approval`,#1016):不看配對的種類、不給使用者開關。後台沒給當作 false。
+    public var alwaysOn: Bool
 
     public var id: String { kind.rawValue }
 
     public init(
         kind: PushKind, name: PushLocalizedText, description: PushLocalizedText, defaultOn: Bool,
         transports: Set<PushTransport>? = nil, minServiceVersion: HostServiceVersion? = nil,
-        minPluginVersion: HostServiceVersion? = nil, order: Int
+        minPluginVersion: HostServiceVersion? = nil, order: Int, alwaysOn: Bool = false
     ) {
         self.kind = kind
         self.name = name
@@ -94,6 +96,7 @@ public struct PushKindDefinition: Sendable, Equatable, Identifiable {
         self.minServiceVersion = minServiceVersion
         self.minPluginVersion = minPluginVersion
         self.order = order
+        self.alwaysOn = alwaysOn
     }
 
     /// 這個種類在某台主機能不能開。
@@ -157,14 +160,14 @@ public struct PushKindCatalog: Sendable, Equatable {
     /// 這台主機可選(含停用但看得到的)的種類:連線方式不符、沒有下一步的才隱藏。
     public func choices(installsViaHostService: Bool) -> [PushKindDefinition] {
         definitions.filter {
-            $0.availability(installsViaHostService: installsViaHostService, hostServiceVersion: nil) != .unsupportedConnection
+            !$0.alwaysOn && $0.availability(installsViaHostService: installsViaHostService, hostServiceVersion: nil) != .unsupportedConnection
         }
     }
 
     /// 新配對預設要收的種類:預設開、而且這台主機現在就能用的。
     public func defaultKinds(installsViaHostService: Bool, hostServiceVersion: HostServiceVersion?) -> Set<PushKind> {
         Set(definitions.filter {
-            $0.defaultOn && $0.availability(installsViaHostService: installsViaHostService, hostServiceVersion: hostServiceVersion).isAvailable
+            $0.defaultOn && !$0.alwaysOn && $0.availability(installsViaHostService: installsViaHostService, hostServiceVersion: hostServiceVersion).isAvailable
         }.map(\.kind))
     }
 }

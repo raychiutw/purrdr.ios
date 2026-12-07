@@ -1027,6 +1027,12 @@ public final class HostsModel {
             return nil
         }
         // 即時動態與小工具(#763):沒有推播配對的主機,配對欄位是 `local:<主機 id>`。
+        if route.event == PushRoute.deviceApprovalEvent, pairings.host(forKeyHash: route.keyHash) == nil,
+           !route.keyHash.hasPrefix(LiveActivityRules.localPairingPrefix) {
+            // 配對不認得(主機已移除或重新配對):退到選取中的已存主機。
+            if case .host(let id) = selection, hosts.contains(where: { $0.id == id }) { return deviceApprovalDestination(host: id) }
+            return nil
+        }
         let resolvedHostID = route.keyHash.hasPrefix(LiveActivityRules.localPairingPrefix)
             ? String(route.keyHash.dropFirst(LiveActivityRules.localPairingPrefix.count)) : pairings.host(forKeyHash: route.keyHash)
         guard let hostID = resolvedHostID, let id = UUID(uuidString: hostID),
@@ -1034,6 +1040,7 @@ public final class HostsModel {
         if let event = route.event {
             switch event {
             case PushRoute.hostOfflineEvent, PushRoute.hostRecoveredEvent: return .hostPage(id)
+            case PushRoute.deviceApprovalEvent: return deviceApprovalDestination(host: id)
             case _ where event.hasPrefix(PushRoute.hostServiceEventPrefix): return .hostEditor(id)
             // 不認得的 event(後台新增、這版 app 還不懂):只開 app。
             default: return nil
@@ -1041,6 +1048,12 @@ public final class HostsModel {
         }
         guard let paneID = route.paneID else { return nil }
         return .chat(ChatRoute(host: .host(id), paneID: paneID))
+    }
+
+    /// 點新裝置核准通知(#1016):唯讀裝置不能核准,只開 app;否則交給最上層的核准提示(沒有請求時它不會出現)。
+    private func deviceApprovalDestination(host id: UUID) -> PushDestination? {
+        if members[.host(id)]?.deviceApprovals?.isReadOnly == true { return nil }
+        return .deviceApproval(id)
     }
 
     /// 啟動時：這支裝置被別支關閉了就把「通知」區塊改回關閉，之後才補註冊(APNs token 換了、舊版 app 的配對)。
@@ -1373,6 +1386,8 @@ public enum PushDestination: Equatable, Sendable {
     case hostPage(UUID)
     /// 方案用量通知(#794):開所有主機用量頁。
     case allUsage
+    /// 新裝置待核准通知(#1016):收起畫面回聊天,由最上層的核准提示開出那台主機的核准畫面。
+    case deviceApproval(UUID)
 }
 
 /// 一台主機的推播開關(帳號頁「通知」區塊的一列)。

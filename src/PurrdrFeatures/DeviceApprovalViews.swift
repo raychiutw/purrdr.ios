@@ -47,6 +47,8 @@ struct DeviceApprovalWaitingContent: View {
 /// 在最上層等新裝置核准請求:有就開出核准畫面(#904)。主機沒有、唯讀裝置、舊主機服務都不出現。
 struct DeviceApprovalPrompts: ViewModifier {
     let sources: [DeviceApprovalSource]
+    /// 點了核准通知的次數;變動時讓「稍後」過的請求重新出現(#1016)。
+    let reopenCount: Int
     @Environment(\.scenePhase) private var scenePhase
     @State private var queue = DeviceApprovalPromptQueue()
     /// 畫面上正在顯示的那一個(由它自己的內容出現時回報):收起時處理的是它,而不是此刻排第一的那筆。
@@ -97,6 +99,7 @@ struct DeviceApprovalPrompts: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .onChange(of: reopenCount) { queue = DeviceApprovalPromptQueue() }
             .background {
                 ForEach(sources) { source in
                     Color.clear
@@ -139,8 +142,8 @@ struct DeviceApprovalPrompts: ViewModifier {
 }
 
 extension View {
-    func deviceApprovalPrompts(_ sources: [DeviceApprovalSource]) -> some View {
-        modifier(DeviceApprovalPrompts(sources: sources))
+    func deviceApprovalPrompts(_ sources: [DeviceApprovalSource], reopenCount: Int = 0) -> some View {
+        modifier(DeviceApprovalPrompts(sources: sources, reopenCount: reopenCount))
     }
 }
 

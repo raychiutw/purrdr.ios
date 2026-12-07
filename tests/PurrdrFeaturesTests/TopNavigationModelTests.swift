@@ -293,6 +293,18 @@ struct TopNavigationModelTests {
         #expect(model.sheet == nil)
     }
 
+    @Test("點新裝置核准通知(#1016):收起 sheet、回聊天 tab,並要求核准提示重新出現")
+    func deviceApprovalNotificationReopensPrompt() {
+        let model = TopNavigationModel()
+        model.tab = .files
+        model.sheet = .welcome
+        let before = model.deviceApprovalReopenCount
+        model.openPushDestination(.deviceApproval(UUID()))
+        #expect(model.tab == .chats)
+        #expect(model.sheet == nil)
+        #expect(model.deviceApprovalReopenCount == before + 1)
+    }
+
     @Test("點方案用量通知(#794):切到設定 tab 並開所有主機用量頁")
     func planUsageNotificationOpensAllUsage() {
         let model = TopNavigationModel()

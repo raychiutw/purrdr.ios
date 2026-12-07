@@ -69,6 +69,27 @@ struct PushRouteEventTests {
         #expect(model.open(route, pairings: InMemoryPushPairingStore()) == nil)
     }
 
+    @Test("新裝置核准(#1016):依配對開那台主機的核准畫面")
+    func deviceApprovalOpensApproval() {
+        let (model, pairings) = makeModel()
+        let route = PushRoute(userInfo: ["pairing": Self.paired, "event": "device_approval"])!
+        #expect(model.open(route, pairings: pairings) == .deviceApproval(HostsModelTests.studio.id))
+    }
+
+    @Test("新裝置核准:配對不認得時退到選取中的已存主機,否則只開 app")
+    func deviceApprovalUnknownPairing() {
+        let (model, _) = makeModel()
+        let route = PushRoute(keyHash: "nope", paneID: nil, event: "device_approval")
+        let expected: PushDestination? = model.selection == .host(HostsModelTests.studio.id) ? .deviceApproval(HostsModelTests.studio.id) : nil
+        #expect(model.open(route, pairings: InMemoryPushPairingStore()) == expected)
+    }
+
+    @Test("不認得的 event 行為不變:只開 app")
+    func unknownEventStillOnlyOpensApp() {
+        let (model, pairings) = makeModel()
+        #expect(model.open(PushRoute(keyHash: Self.paired, paneID: nil, event: "device_approval_v2"), pairings: pairings) == nil)
+    }
+
     @Test("每日上限:開帳號頁通知區塊")
     func dailyLimit() {
         let (model, pairings) = makeModel()
