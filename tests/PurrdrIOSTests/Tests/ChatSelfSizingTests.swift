@@ -286,6 +286,9 @@ struct ChatSelfSizingTests {
         print("SIZING olderSeries \(series) olderRow=\(olderSeries) rowsAfter=\(rig.scroll.numberOfItems(inSection: 0))")
         let after = try #require(rig.controller.screenY(ofRow: before.id), "錨點列在補讀後消失")
         let drift = after - before.screenY
+        let probeCounts = rig.controller.sizingProbe.counts
+        print("SIZING [DEBUG-1097] counts remeasure=\(probeCounts.remeasureInvalidations) restores=\(probeCounts.restores) skipped=\(probeCounts.skippedRestores) applies=\(probeCounts.applies)")
+        for line in rig.controller.sizingProbe.trace { print("SIZING [DEBUG-1097] trace \(line)") }
         print("SIZING olderDrift start=\(startFraction) anchor=\(before.id) before=\(Int(before.screenY)) after=\(Int(after)) drift=\(Int(drift)) older=\(rig.mounted.model.older) \(result)")
         return (drift, result, before.id)
     }

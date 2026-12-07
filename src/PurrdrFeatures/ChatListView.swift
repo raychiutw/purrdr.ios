@@ -329,6 +329,8 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         guard !indexPaths.isEmpty else { return }
         // 跟隨最新時 layout 只信系統的判斷;這幾列是已確定高度不對,量到新高度一定要採用。
         layout.forcedInvalidation.formUnion(indexPaths)
+        sizingProbe.counts.remeasureInvalidations += 1  // [DEBUG-1097]
+        debugTrace("remeasure rows=\(indexPaths.count)")  // [DEBUG-1097]
         // 整份重排(與字級、寬度改變同一條已驗證的路徑):其他列的高度是量過的實際值,origin 一致;
         // 只失效個別項目會讓 flow layout 的部分列用新高度、部分列用舊 origin(跟隨最新時實測列互相重疊)。
         layout.invalidateLayout()
@@ -517,8 +519,11 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         heightStore.prune(keeping: Set(newContent.ids))
         hitchMonitor?.note(.batchApply)
         hitchMonitor?.note(.reconfigure(count: reconfigureIDs.count))
+        debugTrace("apply.before rows=\(newContent.ids.count) anchor=\(anchor?.rowID ?? "nil") dist=\(anchor.map { Int($0.distanceFromVisibleTop) } ?? 0) pinned=\(anchorPin.anchor != nil)")  // [DEBUG-1097]
         dataSource.apply(snapshot, animatingDifferences: false)
         collectionView.layoutIfNeeded()
+        sizingProbe.counts.applies += 1  // [DEBUG-1097]
+        debugTrace("apply.after")  // [DEBUG-1097]
         decider.receive(.contentApplied(anchorRowID: anchor?.rowID))
         if needsInitial {
             needsInitialScroll = true
@@ -626,6 +631,12 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     /// 測試用:目前釘住的閱讀錨(程式化捲動後應為 nil)。
     var pinnedAnchorForTesting: ChatListScrollAnchor? { anchorPin.anchor }
 
+    /// [DEBUG-1097] 記一筆事件軌跡:內容高度、offset、釘住的錨此刻的畫面位置。
+    private func debugTrace(_ event: String) {
+        let pinned: String = anchorPin.anchor.flatMap { pin in screenY(ofRow: pin.rowID).map { "\(pin.rowID)@\(Int($0))" } } ?? "-"
+        sizingProbe.note("\(event) | h=\(Int(collectionView.contentSize.height)) off=\(Int(collectionView.contentOffset.y)) pinY=\(pinned)")
+    }
+
     /// 測試用:某一列目前在畫面上的 y。
     func screenY(ofRow id: String) -> Double? {
         guard let indexPath = dataSource.indexPath(for: id), let frame = layout.layoutAttributesForItem(at: indexPath)?.frame else { return nil }
@@ -702,7 +713,12 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
             setOffsetY(-collectionView.adjustedContentInset.top, animated: false)
         case .keepVisible(let rowID):
             if let anchor = anchorPin.restorable(rowID: rowID, at: ProcessInfo.processInfo.systemUptime), !isUserDriven {
+                sizingProbe.counts.restores += 1  // [DEBUG-1097]
                 restore(anchor)
+                debugTrace("restore row=\(rowID)")  // [DEBUG-1097]
+            } else {
+                sizingProbe.counts.skippedRestores += 1  // [DEBUG-1097]
+                debugTrace("restore.skipped row=\(rowID) restorable=\(anchorPin.restorable(rowID: rowID, at: ProcessInfo.processInfo.systemUptime) != nil) userDriven=\(isUserDriven)")  // [DEBUG-1097]
             }
         }
     }

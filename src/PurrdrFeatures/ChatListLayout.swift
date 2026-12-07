@@ -20,11 +20,20 @@ final class ChatListSizingProbe {
         var programmaticOffsetPoints = 0.0
         /// 自適應直接用了已知高度(沒有量)的次數。
         var cacheHits = 0
+        /// [DEBUG-1097] 診斷:往上補讀後錨點位移的成因取證,查出根因後移除。
+        var remeasureInvalidations = 0
+        var restores = 0
+        var applies = 0
+        var skippedRestores = 0
     }
 
-    private(set) var counts = Counts()
+    /// [DEBUG-1097] 事件軌跡(最多 80 筆):apply／restore／remeasure 發生時的內容高度、offset 與錨點位置。
+    private(set) var trace: [String] = []
+    func note(_ event: String) { if trace.count < 80 { trace.append(event) } }
 
-    func reset() { counts = Counts() }
+    var counts = Counts()  // [DEBUG-1097] 原為 private(set)
+
+    func reset() { counts = Counts(); trace = [] }
 
     func noteFit(milliseconds: Double, heightChanged: Bool) {
         counts.fits += 1
