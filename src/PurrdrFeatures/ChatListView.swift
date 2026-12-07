@@ -226,7 +226,15 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
             cell.heightStore = self.heightStore
             cell.rowID = id
             cell.rowKind = rowContent.kind
-            cell.contentConfiguration = UIHostingConfiguration { hosted }
+            cell.lastFittedHeight = nil
+            cell.onHostedHeightChange = { [weak self] id in self?.scheduleRemeasure(id) }
+            // 列內容沒變、hosted view 自己變高(圖片載入、展開、非同步區塊)時,UIKit 不一定重新量測:
+            // 回報 hosted view 的實際高度,與 cell 最後一次量到的高度不同就排一次重量(`scheduleRemeasure`)。
+            cell.contentConfiguration = UIHostingConfiguration {
+                hosted.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { [weak cell] height in
+                    cell?.hostedHeightReported(height)
+                }
+            }
                 .margins(.all, 0)
                 .margins(.horizontal, 16)
             cell.backgroundConfiguration = .clear()
@@ -276,6 +284,44 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         isLeaving = false
         model?.setLeaving(false)
         applyPendingContentIfSafe()
+        if !remeasureIDs.isEmpty { scheduleRemeasure(nil) }
+    }
+
+    // MARK: - hosted view 自己變高後重量
+
+    private var remeasureIDs = Set<String>()
+    private var remeasureTask: Task<Void, Never>?
+
+    /// 某一列的 hosted view 高度與 cell 最後量到的不同:下一輪(不在 SwiftUI 的更新裡)讓那一列重新自適應。
+    /// 同一輪的多列合併成一次;離開畫面期間先留著,回來再做。
+    private func scheduleRemeasure(_ id: String?) {
+        if let id { remeasureIDs.insert(id) }
+        guard remeasureTask == nil, !remeasureIDs.isEmpty else { return }
+        remeasureTask = Task { [weak self] in
+            await Task.yield()
+            guard !Task.isCancelled, let self else { return }
+            remeasureTask = nil
+            guard !isLeaving else { return }
+            let ids = remeasureIDs
+            remeasureIDs = []
+            remeasureRows(ids)
+        }
+    }
+
+    /// 只讓這些列失效:量到的高度作廢、layout 以(舊的)估計高度重排,畫面上的 cell 重新自適應,
+    /// 位移補償照原本的規則(閱讀中補頂緣上方的列、跟隨最新貼底)。
+    private func remeasureRows(_ ids: Set<String>) {
+        guard collectionView != nil else { return }
+        var indexPaths: [IndexPath] = []
+        for id in ids {
+            guard let indexPath = dataSource.indexPath(for: id) else { continue }
+            heightStore.invalidate([id])
+            indexPaths.append(indexPath)
+        }
+        guard !indexPaths.isEmpty else { return }
+        let context = UICollectionViewFlowLayoutInvalidationContext()
+        context.invalidateItems(at: indexPaths)
+        layout.invalidateLayout(with: context)
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -1007,6 +1053,15 @@ final class ChatListCell: UICollectionViewCell {
     var heightStore: ChatListHeightStore?
     var rowID: String?
     var rowKind = "entry"
+    /// 最近一次自適應給 layout 的高度(還沒量過是 nil);hosted view 回報的高度與它不同就是變高或變矮了。
+    var lastFittedHeight: Double?
+    var onHostedHeightChange: ((String) -> Void)?
+
+    /// SwiftUI 的 hosted view 回報目前高度。
+    func hostedHeightReported(_ height: CGFloat) {
+        guard let rowID, let fitted = lastFittedHeight, abs(Double(height) - fitted) > 1 else { return }
+        onHostedHeightChange?(rowID)
+    }
 
     override var safeAreaInsets: UIEdgeInsets {
         UIEdgeInsets(top: 0, left: super.safeAreaInsets.left, bottom: 0, right: super.safeAreaInsets.right)
@@ -1019,6 +1074,7 @@ final class ChatListCell: UICollectionViewCell {
         // 已顯示的 cell 一律重量:展開、圖片載入等內部變化要量得到。
         if let rowID, let known = heightStore?.knownHeight(for: rowID), (superview as? UICollectionView)?.indexPath(for: self) == nil {
             attributes.size = CGSize(width: layoutAttributes.size.width, height: CGFloat(known))
+            lastFittedHeight = known
             probe?.noteCacheHit()
             return attributes
         }
@@ -1031,6 +1087,7 @@ final class ChatListCell: UICollectionViewCell {
             CGSize(width: layoutAttributes.size.width, height: UIView.layoutFittingCompressedSize.height),
             withHorizontalFittingPriority: .required, verticalFittingPriority: .fittingSizeLevel)
         attributes.size = CGSize(width: layoutAttributes.size.width, height: fitted.height)
+        lastFittedHeight = Double(fitted.height)
         if let rowID { heightStore?.record(id: rowID, kind: rowKind, height: Double(fitted.height)) }
         probe?.noteFit(
             milliseconds: Double(DispatchTime.now().uptimeNanoseconds &- started) / 1_000_000,

@@ -168,12 +168,9 @@ struct ChatListInPlaceGrowthTests {
 
     func expectNoOverlap(_ harness: Harness, _ name: String) async throws {
         try await settle(harness)
-        let first = ChatListOverlapTests.layoutProblems(window: harness.window, scroll: harness.scroll)
         try await Task.sleep(for: .seconds(1))
         let second = ChatListOverlapTests.layoutProblems(window: harness.window, scroll: harness.scroll)
-        print("OVERLAP \(name) first=\(first.count) second=\(second.count) offset=\(Int(harness.scroll.contentOffset.y)) content=\(Int(harness.scroll.contentSize.height)) following=\(harness.controller.isFollowingLatest)")
-        for problem in second.prefix(12) { print("OVERLAP   \(name): \(problem)") }
-        #expect(second.isEmpty, "\(name):落定後仍有 \(second.count) 項版面違規,例如 \(second.first ?? "")")
+        #expect(second.isEmpty, "\(name):落定後仍有 \(second.count) 項版面違規:\(second.prefix(6).joined(separator: "; "))")
     }
 
     static let totalLines = streamDocument.components(separatedBy: "\n").count
