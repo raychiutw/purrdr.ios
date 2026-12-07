@@ -319,6 +319,7 @@ struct LoginShellServiceModelTests {
         #expect(shells.read { $0.attaches } == ["sh1"])
         #expect(shells.read { $0.opens }.count == 1)
         #expect(second.status == .connected)
+        #expect(second.notice == nil)
     }
 
     @Test("接上時主機說 shell 已不在(notFound):開一個新的")
@@ -336,6 +337,8 @@ struct LoginShellServiceModelTests {
         #expect(shells.read { $0.opens }.count == 2)
         #expect(slot.shellID == "sh2")
         #expect(model.status == .connected)
+        // 舊 shell 已經不在、畫面被清掉:要用一句話告訴使用者這是新的終端機。
+        #expect(model.notice?.text == String(localized: "The previous terminal has ended. This is a new one."))
     }
 
     @Test("連線斷了(disconnected):shell 還在主機上,可重新連線並接回原本的")

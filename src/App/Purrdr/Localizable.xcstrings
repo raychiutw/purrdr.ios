@@ -17585,6 +17585,17 @@
         }
       }
     },
+    "The previous terminal has ended. This is a new one." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "原本的終端機已經結束，這是新的終端機。"
+          }
+        }
+      }
+    },
     "The program in this pane has exited." : {
       "extractionState" : "manual",
       "localizations" : {
