@@ -3890,6 +3890,17 @@
         }
       }
     },
+    "Collapse" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收起"
+          }
+        }
+      }
+    },
     "Collapsed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9517,6 +9528,17 @@
         }
       }
     },
+    "No warnings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有警告"
+          }
+        }
+      }
+    },
     "None" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14140,6 +14162,17 @@
         }
       }
     },
+    "Shows the full status bar" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示完整狀態列"
+          }
+        }
+      }
+    },
     "Shows the messages from while you were away" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14829,6 +14862,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "狀態"
+          }
+        }
+      }
+    },
+    "Status Bar" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "狀態列"
           }
         }
       }
@@ -19914,6 +19958,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "想先改設定嗎？展開這一區。"
+          }
+        }
+      }
+    },
+    "Warning" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "警告"
           }
         }
       }
