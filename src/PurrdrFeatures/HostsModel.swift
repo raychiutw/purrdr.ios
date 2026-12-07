@@ -1383,7 +1383,7 @@ public final class HostsModel {
 
     /// 存下第一次連上時看到的主機身分(purrdr.ios#903)。已記下就不覆蓋(換身分要使用者移除再重新配對);
     /// 不是使用者的修改,不通知主機同步。存不進去只留診斷紀錄,下次連上再記一次。
-    private func recordHostIdentity(_ fingerprint: HostKeyFingerprint, for id: UUID) {
+    package func recordHostIdentity(_ fingerprint: HostKeyFingerprint, for id: UUID) {
         // 還沒記下身分才記;需要重新確認時(換了位址)舊 pin 已作廢,重新確認看到的身分要能覆寫它。
         guard let index = hosts.firstIndex(where: { $0.id == id }),
               hosts[index].hostIdentityPin == nil || hosts[index].needsReconfirmation else { return }

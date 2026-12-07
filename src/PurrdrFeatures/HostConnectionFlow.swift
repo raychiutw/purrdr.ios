@@ -442,7 +442,8 @@ package final class HostConnectionFlow {
         let id = hostID
         if case .https(let address, let pairingCode) = tested.draft.connection {
             var host = kept(HostConfiguration(id: id, name: tested.draft.name, hostService: address))
-            if let testedIdentity { host.hostIdentityPin = testedIdentity }
+            // 測試連線沒回報身分(連線沒有釘選機制)時保留已存且仍有效的 pin;有回報才更新。
+            host.hostIdentityPin = testedIdentity ?? identityPin(for: address)
             return saveHostService(host, pairingCode: pairingCode)
         }
         guard case .ssh(let ssh) = tested.draft.connection else { return nil }
