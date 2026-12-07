@@ -92,9 +92,14 @@ struct PaneTerminalLocalScrollTests {
         rig.model.scroll(.up, rows: 5, column: 0, row: 0)
         rig.model.scrollPage(.up, rows: 12)
         rig.model.flushScroll()
-        try? await Task.sleep(for: .milliseconds(60))
+        // 輸入依序進同一個佇列:再送一個哨兵按鍵,等它到達後,先前若有捲動請求一定已在它前面(取代固定等待)。
+        let sentinel = Data("x".utf8)
+        rig.model.type(sentinel)
+        await pollWhile { await !rig.connection.paneTerminalInputs.contains(.bytes(sentinel)) }
 
-        #expect(await rig.connection.paneTerminalInputs.filter { if case .scroll = $0 { true } else { false } }.isEmpty)
+        let inputs = await rig.connection.paneTerminalInputs
+        #expect(inputs.contains(.bytes(sentinel)))
+        #expect(inputs.filter { if case .scroll = $0 { true } else { false } }.isEmpty)
     }
 
     @Test("alternate screen 的程式(vim、less)仍收到滾輪:不走本機捲動")

@@ -165,20 +165,14 @@ final class FakeResumeWire: RelayWireSession, Sendable {
         var codec = RelayFrameCodec()
     }
 
-    final class Inbox: @unchecked Sendable {
-        private var iterator: AsyncStream<RelayWireMessage>.AsyncIterator
-        init(_ stream: AsyncStream<RelayWireMessage>) { iterator = stream.makeAsyncIterator() }
-        func next() async -> RelayWireMessage? { await iterator.next() }
-    }
-
     private let state = Mutex(State())
-    private let inbox: Inbox
+    private let inbox: RelayWireInbox
     private let continuation: AsyncStream<RelayWireMessage>.Continuation
     private let onAppFrame: @Sendable (FakeResumeWire, Data) -> Void
 
     init(onAppFrame: @escaping @Sendable (FakeResumeWire, Data) -> Void) {
         let (stream, continuation) = AsyncStream<RelayWireMessage>.makeStream()
-        inbox = Inbox(stream)
+        inbox = RelayWireInbox(stream)
         self.continuation = continuation
         self.onAppFrame = onAppFrame
     }
