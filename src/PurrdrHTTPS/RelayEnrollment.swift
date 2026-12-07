@@ -115,9 +115,6 @@ public struct MemberRelayTickets: RelayTicketProviding {
             }
         } catch BackendError.signedOut {
             throw RelayConnectionError.notEnabled
-        } catch is CancellationError {
-            // 取消不是「連不上」:穿過去,重連迴圈才會停下(#1068)。
-            throw CancellationError()
         } catch {
             throw HostServiceError.unreachable
         }

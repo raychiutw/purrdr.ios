@@ -225,7 +225,7 @@ final class FakeResumeWire: RelayWireSession, Sendable {
         }
         if failing { throw HostServiceError.connectionLost }
         // 沒有 pong:等到呼叫端的期限取消它(契約:收到 pong 才返回)。
-        if stalls { try await Task.sleep(for: .seconds(3600)) }
+        if stalls { try await suspendUntilCancelled() }
     }
 
     /// 之後的 ping 都收不到 pong(半開連線)。

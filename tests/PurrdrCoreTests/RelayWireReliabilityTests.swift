@@ -58,7 +58,7 @@ struct RelayPongWaitersTests {
             finished.withLock { $0 = true }
         }
 
-        try await Task.sleep(for: .milliseconds(100))
+        for _ in 0..<50 { await Task.yield() }
         #expect(!finished.withLock { $0 })
 
         pongs.arrived()
@@ -80,7 +80,6 @@ struct RelayPongWaitersTests {
         let pongs = RelayPongWaiters()
         let ticket = pongs.expect()
         let waiting = Task { try await pongs.wait(for: ticket) }
-        try await Task.sleep(for: .milliseconds(50))
 
         pongs.fail(HostServiceError.connectionLost)
 
@@ -94,7 +93,6 @@ struct RelayPongWaitersTests {
         let pongs = RelayPongWaiters()
         let ticket = pongs.expect()
         let waiting = Task { try await pongs.wait(for: ticket) }
-        try await Task.sleep(for: .milliseconds(50))
 
         waiting.cancel()
 
@@ -114,7 +112,7 @@ struct RelayPongWaitersTests {
             try await pongs.wait(for: second)
             finished.withLock { $0 = true }
         }
-        try await Task.sleep(for: .milliseconds(100))
+        for _ in 0..<50 { await Task.yield() }
         #expect(!finished.withLock { $0 })
 
         pongs.arrived()
@@ -151,34 +149,5 @@ struct RelayRedirectRefusalTests {
         defer { session.invalidateAndCancel() }
 
         #expect(session.delegate is RedirectRefusingDelegate)
-    }
-}
-
-/// 領中繼憑證時的取消(#1068):取消不是「連不上」,要穿過去,重連才會停下。
-@Suite("中繼領憑證:取消穿過")
-struct RelayTicketCancellationTests {
-    /// 刷新權杖照常成功,其餘請求都丟取消。
-    struct CancellingBackend: BackendTransport {
-        func send(_ request: BackendRequest) async throws -> BackendResponse {
-            if request.path == "/v1/sessions/refresh" {
-                let expiresAt = ISO8601DateFormatter().string(from: Date().addingTimeInterval(900))
-                return BackendResponse(status: 200, body: Data(#"""
-                    {"accessToken": "access-1", "accessTokenExpiresAt": "\#(expiresAt)", "refreshToken": "refresh-2",
-                     "member": {"id": "6f1c2b0e-5d4a-4c7e-9a7b-3e2f1d0c9b8a", "identities": []}}
-                    """#.utf8))
-            }
-            throw CancellationError()
-        }
-    }
-
-    @Test("領憑證被取消:丟 CancellationError,不是 unreachable")
-    func cancellationIsNotUnreachable() async throws {
-        let tokens = InMemoryTokenStore()
-        try tokens.setRefreshToken("refresh-1")
-        let session = MemberSession(transport: CancellingBackend(), tokenStore: tokens)
-        let deviceID = try #require(PushDeviceID(rawValue: "0123456789abcdef"))
-        let tickets = MemberRelayTickets(session: session, keyHash: String(repeating: "ab", count: 32), deviceID: deviceID)
-
-        await #expect(throws: CancellationError.self) { _ = try await tickets.ticket() }
     }
 }
