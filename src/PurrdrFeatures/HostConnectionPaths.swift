@@ -47,6 +47,15 @@ final class HostConnectionPaths {
         await selector.adopt(current)
         let chosen: HostConfiguration.ConnectionMethod?
         if isFailing {
+            // 先探測目前這條路:認證失敗、主機身分變更這類原因不換路;探測通了表示不是路徑的問題,也不換。
+            if let currentPath = host.connection(for: current) {
+                do {
+                    try await probe(currentPath)
+                    return nil
+                } catch {
+                    if ConnectionPathFailure.blocksFallback(error) { return nil }
+                }
+            }
             await selector.reportFailure(of: current)
             chosen = try? await selector.dial(paths: host.connections, attempt: probe).method
         } else {
