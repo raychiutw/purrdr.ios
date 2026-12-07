@@ -31,6 +31,8 @@ package enum HostErrorText {
             connection == .openSSH
                 ? String(localized: "The host refused the connection. Check that Remote Login is on.")
                 : String(localized: "The host refused the connection. Check that Tailscale is on, on the host.")
+        case RelayEndpointError.notProvisioned:
+            String(localized: "Relay Mode isn’t ready yet. Please try again later.")
         case HostCredentialError.missingSecret:
             String(localized: "This host’s password or key isn’t on this device. Edit the host and enter it again.")
         case DeviceKeyError.secureEnclaveUnavailable:
@@ -106,7 +108,7 @@ package enum HostErrorText {
             return String(localized: "Relay Mode needs to be set up again for this computer. In Hosts, open this computer and turn it on again.")
         case .overloaded:
             return String(localized: "The computer is busy right now. Try again in a moment.")
-        case .unsupportedSuite:
+        case .unsupportedSuite, .unsupportedResumeVersion:
             return String(localized: "This version of Purrdr is too old to use Relay Mode with this computer. Update Purrdr.")
         case .handshakeFailed:
             return String(localized: "Couldn’t make a secure connection through Relay Mode. Make sure this is the computer you added, then try again.")

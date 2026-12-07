@@ -8,8 +8,9 @@ import PurrdrCore
 // - `RelayWireConnecting`:以憑證連上中繼服務的 WebSocket(只收送二進位訊息與中繼的文字通知)。
 
 /// 向後台領中繼憑證(`POST /v1/members/me/relay-tickets`)。憑證內容不進 log。
+/// 回的 `relayURL` 是後台下發的中繼網址(#1047),直接當連線網址。
 public protocol RelayTicketProviding: Sendable {
-    func ticket() async throws -> String
+    func ticket() async throws -> RelayTicketGrant
 }
 
 /// 中繼服務 WebSocket 上收到的東西。
@@ -36,19 +37,28 @@ public protocol RelayWireConnecting: Sendable {
     func connect(to url: URL, ticket: String) async throws -> any RelayWireSession
 }
 
-/// 中繼模式的傳輸。`hostPublicKey` 是 app 配對時釘住的主機身分(X25519,32 bytes);不符的主機握手必然失敗。
+/// 中繼模式的傳輸。中繼服務網址不內建:每次連線領憑證時由後台下發(`relayUrl`,#1047),沒有就 `RelayEndpointError.notProvisioned`。
+/// `hostPublicKey` 是 app 配對時釘住的主機身分(X25519,32 bytes);不符的主機握手必然失敗。
 public struct RelayHostServiceTransport: HostServiceTransport {
-    private let relayURL: URL
     private let hostPublicKey: Data
     private let tickets: any RelayTicketProviding
     private let connecting: any RelayWireConnecting
     private let handshakeTimeout: Duration
+    private let replay: RelayReplaySettings
+    private let now: @Sendable () -> ContinuousClock.Instant
+    private let sleep: Sleep
 
+    /// - Parameters:
+    ///   - replay: 斷線補送的重送緩衝上限(預設與主機端一致:2 MiB、256 則、保留 30 秒)。
+    ///   - now: 緩衝與重連期限的時鐘;`sleep` 是重連的等待(測試注入)。
     public init(
-        relayURL: URL, hostPublicKey: Data, tickets: any RelayTicketProviding, connecting: any RelayWireConnecting,
-        handshakeTimeout: Duration = .seconds(30)
+        hostPublicKey: Data, tickets: any RelayTicketProviding, connecting: any RelayWireConnecting,
+        handshakeTimeout: Duration = .seconds(30), replay: RelayReplaySettings = RelayReplaySettings(),
+        now: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }, sleep: @escaping Sleep = Sleeping.task
     ) {
-        self.relayURL = relayURL
+        self.replay = replay
+        self.now = now
+        self.sleep = sleep
         self.hostPublicKey = hostPublicKey
         self.tickets = tickets
         self.connecting = connecting
@@ -56,11 +66,23 @@ public struct RelayHostServiceTransport: HostServiceTransport {
     }
 
     public func open(bearerToken: String) async throws -> any WebSocketSession {
-        let ticket = try await tickets.ticket()
-        let wire = try await connecting.connect(to: relayURL, ticket: ticket)
+        let sessionID = RelaySessionID.random()
+        let first = try await establish(bearerToken: bearerToken, request: RelayResumeRequest(sessionID: sessionID, lastReceivedSeq: 0))
+        // 之後被中繼服務回收時,以同一個 session id 重連、接回(#982):上層看到的仍是同一條連線。
+        return RelayResumableSession(
+            first: first, sessionID: sessionID, settings: replay, now: now, sleep: sleep,
+            plaintextError: { data in RelayHandshake.plaintextError(in: data).map { Self.hostServiceError(for: $0) } },
+            reestablish: { request in try await self.establish(bearerToken: bearerToken, request: request) })
+    }
+
+    /// 領憑證、連中繼服務、握手、送裝置權杖與接回請求、等接回回覆。整段受握手逾時限制。
+    private func establish(bearerToken: String, request: RelayResumeRequest) async throws -> RelayEstablishedLink {
+        let grant = try await tickets.ticket()
+        guard let relayURL = grant.relayURL else { throw RelayEndpointError.notProvisioned }
+        let wire = try await connecting.connect(to: relayURL, ticket: grant.ticket)
         do {
-            let channel = try await withThrowingTaskGroup(of: RelaySecureChannel.self) { group in
-                group.addTask { try await Self.handshake(over: wire, hostPublicKey: hostPublicKey) }
+            return try await withThrowingTaskGroup(of: RelayEstablishedLink.self) { group in
+                group.addTask { try await Self.negotiate(over: wire, hostPublicKey: hostPublicKey, token: bearerToken, request: request) }
                 group.addTask {
                     try await Task.sleep(for: handshakeTimeout)
                     throw HostServiceError.unreachable
@@ -68,10 +90,6 @@ public struct RelayHostServiceTransport: HostServiceTransport {
                 defer { group.cancelAll() }
                 return try await group.next()!
             }
-            let session = RelayChannelSession(wire: wire, channel: channel)
-            // 握手後第一個加密訊息一定是裝置權杖(ADR-0027)。
-            try await session.sendFirst(.auth(bearerToken))
-            return session
         } catch {
             // 握手失敗、relay_device_limit、relay_overloaded 都要主動關閉,中繼才會釋放名額。
             await wire.close()
@@ -103,6 +121,35 @@ public struct RelayHostServiceTransport: HostServiceTransport {
         return try handshake.finish(message2: message2)
     }
 
+    /// 握手之後:第一個加密訊息是裝置權杖(ADR-0027),緊接著接回請求,再等主機的接回回覆(ADR-0029)。
+    private static func negotiate(
+        over wire: any RelayWireSession, hostPublicKey: Data, token: String, request: RelayResumeRequest
+    ) async throws -> RelayEstablishedLink {
+        var channel = try await handshake(over: wire, hostPublicKey: hostPublicKey)
+        for frame in [RelayFrame.auth(token), .resumeRequest(request)] {
+            for ciphertext in try channel.seal(frame) { try await wire.send(ciphertext) }
+        }
+        while true {
+            let data = try await nextBinary(from: wire)
+            let frame: RelayFrame?
+            do { frame = try channel.open(data) } catch {
+                // 解不開:可能是主機的明文錯誤(`relay_overloaded`),或通道壞了。
+                if let plain = RelayHandshake.plaintextError(in: data) { throw plain }
+                throw HostServiceError.connectionLost
+            }
+            switch frame {
+            case .resumeReply(.accepted(let resumed, let last)):
+                return RelayEstablishedLink(wire: wire, channel: channel, resumed: resumed, peerLastReceived: last)
+            case .resumeReply(.rejected(let code)):
+                throw code == "relay_unsupported_version" ? RelayConnectionError.unsupportedResumeVersion : RelayConnectionError.handshakeFailed
+            case .close: throw HostServiceError.connectionLost
+            case .ping:
+                for ciphertext in try channel.seal(.pong) { try await wire.send(ciphertext) }
+            default: break
+            }
+        }
+    }
+
     /// 下一則二進位資料;中繼的通知略過(主機不在線時 `dropped` 代表等不到回覆)。
     static func nextBinary(from wire: any RelayWireSession) async throws -> Data {
         while true {
@@ -113,69 +160,5 @@ public struct RelayHostServiceTransport: HostServiceTransport {
             case .closed(let code): throw RelayConnectionError.closed(code: code)
             }
         }
-    }
-}
-
-/// 握手完成後的一條連線,對上是文字訊息的 `WebSocketSession`。加解密狀態集中在 actor 裡。
-actor RelayChannelSession: WebSocketSession {
-    private let wire: any RelayWireSession
-    private var channel: RelaySecureChannel
-
-    init(wire: any RelayWireSession, channel: RelaySecureChannel) {
-        self.wire = wire
-        self.channel = channel
-    }
-
-    func sendFirst(_ frame: RelayFrame) async throws { try await transmit(frame) }
-
-    private func transmit(_ frame: RelayFrame) async throws {
-        for ciphertext in try channel.seal(frame) { try await wire.send(ciphertext) }
-    }
-
-    func send(_ text: String) async throws {
-        do { try await transmit(.text(text)) } catch { throw HostServiceError.connectionLost }
-    }
-
-    func receive() async throws -> WebSocketMessage {
-        while true {
-            let message: RelayWireMessage
-            do { message = try await wire.receive() } catch { throw HostServiceError.connectionLost }
-            switch message {
-            case .closed(let code): return .closed(code: code)
-            case .control(let text):
-                // 主機離線:這條連線等不到任何東西,當成斷線讓上層退避重連。
-                if text.contains("\"peer\"") && text.contains("\"down\"") {
-                    await wire.close()
-                    return .closed(code: nil)
-                }
-            case .binary(let data):
-                let frame: RelayFrame?
-                do { frame = try channel.open(data) } catch {
-                    // 解不開:可能是主機的明文錯誤(`relay_overloaded`),或通道壞了。都要主動關閉 WebSocket。
-                    await wire.close()
-                    if let plain = RelayHandshake.plaintextError(in: data) {
-                        throw RelayHostServiceTransport.hostServiceError(for: plain)
-                    }
-                    throw HostServiceError.connectionLost
-                }
-                switch frame {
-                case .text(let text): return .text(text)
-                case .ping: try? await transmit(.pong)
-                case .pong, .auth, .none: break
-                case .close(let code, _):
-                    await wire.close()
-                    return .closed(code: Int(code))
-                }
-            }
-        }
-    }
-
-    func sendPing() async throws {
-        do { try await wire.sendPing() } catch { throw HostServiceError.connectionLost }
-    }
-
-    func close() async {
-        try? await transmit(.close(code: 1000, reason: ""))
-        await wire.close()
     }
 }

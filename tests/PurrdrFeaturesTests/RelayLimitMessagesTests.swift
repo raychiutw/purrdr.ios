@@ -40,7 +40,7 @@ struct RelayLimitMessagesTests {
     func everyRelayErrorHasText() {
         let generic = String(localized: "Couldn’t reach this host. Try again.")
         let errors: [RelayConnectionError] = [
-            .quotaExhausted, .deviceLimit, .notEnabled, .pairingInvalid, .overloaded, .unsupportedSuite, .handshakeFailed,
+            .quotaExhausted, .deviceLimit, .notEnabled, .pairingInvalid, .overloaded, .unsupportedSuite, .unsupportedResumeVersion, .handshakeFailed,
             .closed(code: nil), .closed(code: 1006),
         ]
         for error in errors {
@@ -74,6 +74,7 @@ struct RelayLimitMessagesTests {
         Row(name: "沒開通", error: RelayConnectionError.notEnabled, failed: .relay, headline: "Relay Mode isn’t turned on for your account", commands: []),
         Row(name: "配對失效", error: RelayConnectionError.pairingInvalid, failed: .relay, headline: "Relay Mode needs to be set up again", commands: []),
         Row(name: "握手失敗", error: RelayConnectionError.handshakeFailed, failed: .relay, headline: "Can’t connect to the relay service", commands: []),
+        Row(name: "續傳版本太舊", error: RelayConnectionError.unsupportedResumeVersion, failed: .relay, headline: "Purrdr is too old for Relay Mode with this computer", commands: []),
         Row(name: "主機忙碌", error: RelayConnectionError.overloaded, failed: .relayHost, headline: "The computer is busy", commands: []),
         Row(name: "主機不在線", error: HostServiceError.unreachable, failed: .relayHost, headline: "The computer isn’t online", commands: ["purrdr status"]),
         Row(name: "中途斷線", error: HostServiceError.connectionLost, failed: .network, headline: "The connection dropped", commands: []),

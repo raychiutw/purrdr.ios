@@ -27,11 +27,15 @@ final class FakeRelay: RelayTicketProviding, RelayWireConnecting, Sendable {
         var ticketsIssued = 0
         var connections = 0
         var tickets: [String] = []
+        /// 每條連線連去的網址(後台下發的 `relayUrl`,不是 app 內建的)。
+        var connectedURLs: [URL] = []
         /// 主機解開的第一個加密訊息(裝置權杖);沒握手成功就是 `nil`。
         var firstEncryptedFrame: RelayFrame?
         /// app 主動關閉 WebSocket 的次數。
         var closedByApp = 0
         var helloSeen: String?
+        /// 主機收到的接回請求(依連線順序);重連時 session id 相同(#982)。
+        var resumeRequests: [RelayResumeRequest] = []
     }
 
     let hostStaticSecret: Data
@@ -40,6 +44,11 @@ final class FakeRelay: RelayTicketProviding, RelayWireConnecting, Sendable {
         (try? Curve25519.KeyAgreement.PrivateKey(rawRepresentation: hostStaticSecret).publicKey.rawRepresentation) ?? Data()
     }
     private let service: FakeHostService?
+    /// 假主機端的接回狀態(ADR-0029):每個 session id 一份,跨連線存活。
+    private let hostSessions = Mutex<[String: FakeHostSession]>([:])
+    private let wireList = Mutex<[FakeRelayWire]>([])
+    /// 後台下發的中繼網址;`nil` 模擬舊後台或後台尚未開通中繼網址(回應沒有 `relayUrl`)。
+    let relayURL: URL?
     private let state = Mutex(State())
 
     struct State {
@@ -48,36 +57,97 @@ final class FakeRelay: RelayTicketProviding, RelayWireConnecting, Sendable {
         var ticketFailure: (any Error)?
     }
 
-    init(hostStaticSecret: Data = Data(repeating: 0x42, count: 32), service: FakeHostService? = nil) {
+    init(
+        hostStaticSecret: Data = Data(repeating: 0x42, count: 32), service: FakeHostService? = nil,
+        relayURL: URL? = URL(string: "wss://relay.example.test")
+    ) {
         self.hostStaticSecret = hostStaticSecret
         self.service = service
+        self.relayURL = relayURL
     }
 
     var log: Log { state.withLock { $0.log } }
+    /// 每條連線的 app 端線(測試用它模擬中繼回收連線:`deliver(.closed(code: 1006))`)。
+    var wires: [FakeRelayWire] { wireList.withLock { $0 } }
+    /// 假主機交給服務處理的 app 訊息(已去重、依序)。
+    var hostDelivered: [String] { hostSessions.withLock { $0.values.first?.delivered ?? [] } }
+    /// 假主機收到的有序號框的序號(含重送的)。
+    var hostArrivals: [UInt64] { hostSessions.withLock { $0.values.first?.arrivals ?? [] } }
+
+    /// 接回協商:主機認得 session 且補得回來才算接回;否則是全新的 session。
+    func negotiate(_ request: RelayResumeRequest) -> (resumed: Bool, lastReceived: UInt64, replay: [(seq: UInt64, text: String)]) {
+        state.withLock { $0.log.resumeRequests.append(request) }
+        return hostSessions.withLock { sessions in
+            var session = sessions[request.sessionID]
+            var replay: [(seq: UInt64, text: String)]?
+            if var known = session {
+                replay = known.sendBuffer.replay(after: request.lastReceivedSeq, at: ContinuousClock.now)
+                if replay != nil { known.sendBuffer.acknowledge(through: request.lastReceivedSeq) }
+                session = known
+            }
+            let resumed = session != nil && replay != nil
+            if !resumed { session = FakeHostSession() }
+            sessions[request.sessionID] = session
+            return (resumed, session?.receive.lastReceived ?? 0, resumed ? replay ?? [] : [])
+        }
+    }
+
+    /// app 的一則有序號訊息到了:去重,回這則該怎麼處理。
+    func arrive(sessionID: String, seq: UInt64, text: String) -> RelayArrival {
+        hostSessions.withLock { sessions in
+            guard var session = sessions[sessionID] else { return .gap }
+            session.arrivals.append(seq)
+            let arrival = session.receive.arrive(seq)
+            if arrival == .deliver { session.delivered.append(text) }
+            sessions[sessionID] = session
+            return arrival
+        }
+    }
+
+    func acknowledge(sessionID: String, through: UInt64) {
+        hostSessions.withLock { sessions in
+            guard var session = sessions[sessionID] else { return }
+            session.sendBuffer.acknowledge(through: through)
+            sessions[sessionID] = session
+        }
+    }
+
+    /// 主機要送給 app 的訊息:進重送緩衝,回它的序號。
+    func pushFromHost(sessionID: String, text: String) -> UInt64 {
+        hostSessions.withLock { sessions in
+            var session = sessions[sessionID] ?? FakeHostSession()
+            let seq = session.sendBuffer.push(text, at: ContinuousClock.now)
+            sessions[sessionID] = session
+            return seq
+        }
+    }
 
     /// 下一條連線的行為(依序取用,沒有就是 `normal`)。
     func enqueue(_ behavior: Behavior) { state.withLock { $0.behaviors.append(behavior) } }
     /// 領憑證失敗(例如額度用完)。
     func failTickets(with error: (any Error)?) { state.withLock { $0.ticketFailure = error } }
 
-    func ticket() async throws -> String {
-        try state.withLock { state in
+    func ticket() async throws -> RelayTicketGrant {
+        let relayURL = relayURL
+        return try state.withLock { state in
             if let failure = state.ticketFailure { throw failure }
             state.log.ticketsIssued += 1
             let ticket = "fake-ticket-\(state.log.ticketsIssued)"
             state.log.tickets.append(ticket)
-            return ticket
+            return RelayTicketGrant(ticket: ticket, relayURL: relayURL)
         }
     }
 
     func connect(to url: URL, ticket: String) async throws -> any RelayWireSession {
         let behavior: Behavior = state.withLock {
             $0.log.connections += 1
+            $0.log.connectedURLs.append(url)
             return $0.behaviors.isEmpty ? .normal : $0.behaviors.removeFirst()
         }
         let wire = FakeRelayWire(onClose: { [self] in self.state.withLock { $0.log.closedByApp += 1 } })
+        wireList.withLock { $0.append(wire) }
         let host = FakeRelayHost(
-            staticSecret: hostStaticSecret, behavior: behavior, service: service, wire: wire,
+            staticSecret: hostStaticSecret, behavior: behavior, service: service, wire: wire, relay: self,
             record: { [self] update in self.state.withLock { update(&$0.log) } })
         Task { await host.run() }
         return wire
@@ -142,16 +212,18 @@ final class FakeRelayHost: Sendable {
     let behavior: FakeRelay.Behavior
     let service: FakeHostService?
     let wire: FakeRelayWire
+    let relay: FakeRelay
     let record: @Sendable (@Sendable (inout FakeRelay.Log) -> Void) -> Void
 
     init(
-        staticSecret: Data, behavior: FakeRelay.Behavior, service: FakeHostService?, wire: FakeRelayWire,
+        staticSecret: Data, behavior: FakeRelay.Behavior, service: FakeHostService?, wire: FakeRelayWire, relay: FakeRelay,
         record: @escaping @Sendable (@Sendable (inout FakeRelay.Log) -> Void) -> Void
     ) {
         self.staticSecret = staticSecret
         self.behavior = behavior
         self.service = service
         self.wire = wire
+        self.relay = relay
         self.record = record
     }
 
@@ -207,7 +279,18 @@ final class FakeRelayHost: Sendable {
             wire.deliver(.binary(plaintextError("relay_overloaded")))
             return
         }
-        await bridge(token: token, iterator: &iterator, channel: &channel)
+        // 權杖之後是接回請求(ADR-0029):回覆認得與否,認得就補送主機還欠 app 的。
+        guard let second = await nextFrame(&iterator, &channel), case .resumeRequest(let request) = second else { return }
+        let negotiated = relay.negotiate(request)
+        let box = ChannelBox(channel)
+        send(.resumeReply(.accepted(resumed: negotiated.resumed, lastReceivedSeq: negotiated.lastReceived)), box)
+        for item in negotiated.replay { send(.sequencedText(seq: item.seq, text: item.text), box) }
+        await bridge(token: token, sessionID: request.sessionID, iterator: &iterator, box: box)
+    }
+
+    private func send(_ frame: RelayFrame, _ box: ChannelBox) {
+        let sealed: [Data] = box.channel.withLock { (try? $0.seal(frame)) ?? [] }
+        for part in sealed { wire.deliver(.binary(part)) }
     }
 
     private func nextFrame(_ iterator: inout AsyncStream<Data>.AsyncIterator, _ channel: inout RelaySecureChannel) async -> RelayFrame? {
@@ -217,29 +300,40 @@ final class FakeRelayHost: Sendable {
         return nil
     }
 
-    /// 解密 app 的文字轉給真的假主機服務,回覆再加密送回。
-    private func bridge(token: String, iterator: inout AsyncStream<Data>.AsyncIterator, channel: inout RelaySecureChannel) async {
-        guard let service else {
-            while await nextFrame(&iterator, &channel) != nil {}
-            return
+    /// 解密 app 的有序號文字(去重後)轉給真的假主機服務,回覆編號後加密送回;沒有服務時只記錄收到的訊息。
+    /// 服務連線只屬於這條連線:重連的接回測試用沒有服務的假中繼(接回的是序號與緩衝,不是主機服務的連線狀態)。
+    private func bridge(
+        token: String, sessionID: String, iterator: inout AsyncStream<Data>.AsyncIterator, box: ChannelBox
+    ) async {
+        var upstream: (any WebSocketSession)?
+        if let service {
+            upstream = try? await URLSessionHostServiceTransport().connect(to: service.address.webSocketURL, bearerToken: token)
+            if upstream == nil { return }
         }
-        guard let upstream = try? await URLSessionHostServiceTransport().connect(to: service.address.webSocketURL, bearerToken: token)
-        else { return }
-        let box = Mutex(channel)
-        let wire = self.wire
-        let pump = Task {
+        let relay = self.relay
+        let pump = Task { [upstream] in
+            guard let upstream else { return }
             while let message = try? await upstream.receive() {
                 guard case .text(let text) = message else { break }
-                let sealed = box.withLock { try? $0.seal(.text(text)) } ?? []
-                for part in sealed { wire.deliver(.binary(part)) }
+                let seq = relay.pushFromHost(sessionID: sessionID, text: text)
+                self.send(.sequencedText(seq: seq, text: text), box)
             }
         }
         while let data = await iterator.next() {
-            guard let frame = box.withLock({ try? $0.open(data) }) else { continue }
-            if case .text(let text) = frame { try? await upstream.send(text) }
+            guard let frame = box.channel.withLock({ try? $0.open(data) }) else { continue }
+            switch frame {
+            case .sequencedText(let seq, let text):
+                if relay.arrive(sessionID: sessionID, seq: seq, text: text) == .deliver { try? await upstream?.send(text) }
+            case .ack(let through):
+                relay.acknowledge(sessionID: sessionID, through: through)
+            case .ping:
+                send(.pong, box)
+            default:
+                break
+            }
         }
         pump.cancel()
-        await upstream.close()
+        await upstream?.close()
     }
 }
 
@@ -280,4 +374,10 @@ struct NoiseNKpsk0Responder {
         let keys = state.split()
         return (message, NoiseTransport(handshakeHash: state.hash, sending: keys.responderToInitiator, receiving: keys.initiatorToResponder))
     }
+}
+
+/// Mutex 不能複製、不能當參數傳,包進 class 再傳。
+final class ChannelBox: Sendable {
+    let channel: Mutex<RelaySecureChannel>
+    init(_ value: RelaySecureChannel) { channel = Mutex(value) }
 }

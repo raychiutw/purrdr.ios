@@ -52,12 +52,44 @@ struct RelayModeConnectionTests {
             200, #"{"ticket":"t.k.n","expiresAt":"2026-12-07T10:02:00.000Z"}"#)])
         let deviceID = try #require(PushDeviceID(rawValue: "0123456789abcdef"))
 
-        let ticket = try await session(backend).relayTicket(keyHash: Self.keyHash, deviceID: deviceID)
+        let grant = try await session(backend).relayTicket(keyHash: Self.keyHash, deviceID: deviceID)
 
-        #expect(ticket == "t.k.n")
+        #expect(grant.ticket == "t.k.n")
+        // 沒有 relayUrl(舊後台、後台尚未開通中繼網址):不猜網址,交給連線端當成「還沒開通」。
+        #expect(grant.relayURL == nil)
         let body = try #require(backend.requests.first?.body)
         let json = try #require(try JSONSerialization.jsonObject(with: body) as? [String: String])
         #expect(json == ["keyHash": Self.keyHash, "deviceId": deviceID.backendValue])
+    }
+
+    @Test("領憑證:回應的 relayUrl 原樣當連線網址(production 與 stage 各自取後台給的值)")
+    func ticketCarriesRelayURL() async throws {
+        let deviceID = try #require(PushDeviceID(rawValue: "0123456789abcdef"))
+        for url in ["wss://purrdr-relay.example.workers.dev", "wss://relay-stage.example.test"] {
+            let body = #"{"ticket":"t.k.n","expiresAt":"2026-12-07T10:02:00.000Z","relayUrl":"\#(url)"}"#
+            let backend = FakeBackend(["POST /v1/members/me/relay-tickets": MemberSessionPushDevicesTests.json(200, body)])
+            let grant = try await session(backend).relayTicket(keyHash: Self.keyHash, deviceID: deviceID)
+            #expect(grant.relayURL?.absoluteString == url)
+        }
+    }
+
+    @Test("領憑證:relayUrl 不合規格(不是 wss、帶路徑、query、fragment、帳密、空字串、null、不是字串)一律當作沒有")
+    func invalidRelayURLIsTreatedAsMissing() async throws {
+        let deviceID = try #require(PushDeviceID(rawValue: "0123456789abcdef"))
+        let invalid = [
+            #""relayUrl":"ws://relay.example.test""#, #""relayUrl":"https://relay.example.test""#,
+            #""relayUrl":"wss://relay.example.test/v1/ws""#, #""relayUrl":"wss://relay.example.test/""#,
+            #""relayUrl":"wss://relay.example.test?x=1""#, #""relayUrl":"wss://relay.example.test#frag""#,
+            #""relayUrl":"wss://user:pw@example.com""#, #""relayUrl":"wss://""#, #""relayUrl":"""#,
+            #""relayUrl":null"#, #""relayUrl":7"#,
+        ]
+        for field in invalid {
+            let body = #"{"ticket":"t.k.n","expiresAt":"2026-12-07T10:02:00.000Z",\#(field)}"#
+            let backend = FakeBackend(["POST /v1/members/me/relay-tickets": MemberSessionPushDevicesTests.json(200, body)])
+            let grant = try await session(backend).relayTicket(keyHash: Self.keyHash, deviceID: deviceID)
+            #expect(grant.ticket == "t.k.n", "憑證本身照常取得: \(field)")
+            #expect(grant.relayURL == nil, "\(field)")
+        }
     }
 
     @Test("領憑證失敗:後台的錯誤碼原樣丟出(額度、裝置數、未開通、配對失效)")

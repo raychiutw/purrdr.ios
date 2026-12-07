@@ -7,12 +7,65 @@ import Testing
 /// 中繼傳輸(#979):對假中繼(`FakeRelay`)跑。假中繼的主機端是獨立照 ADR-0027 寫的響應端,後面接真的假主機服務。
 @Suite("中繼傳輸:握手、權杖、主動關閉", .timeLimit(.minutes(1)))
 struct RelayTransportTests {
-    static let relayURL = URL(string: "wss://relay.example.test")!
-
-    private func transport(_ relay: FakeRelay, hostKey: Data? = nil, timeout: Duration = .seconds(5)) -> RelayHostServiceTransport {
+    private func transport(
+        _ relay: FakeRelay, hostKey: Data? = nil, timeout: Duration = .seconds(5), sleep: @escaping Sleep = Sleeping.task
+    ) -> RelayHostServiceTransport {
         RelayHostServiceTransport(
-            relayURL: Self.relayURL, hostPublicKey: hostKey ?? relay.hostPublicKey, tickets: relay, connecting: relay,
-            handshakeTimeout: timeout)
+            hostPublicKey: hostKey ?? relay.hostPublicKey, tickets: relay, connecting: relay, handshakeTimeout: timeout, sleep: sleep)
+    }
+
+    @Test("握手後依序送裝置權杖與接回請求(同一個 session id,第一次連線最後序號 0),主機回覆後才開始收送")
+    func resumeRequestFollowsTheToken() async throws {
+        let relay = FakeRelay()
+        let session = try await transport(relay).open(bearerToken: "t")
+        await session.close()
+
+        let requests = relay.log.resumeRequests
+        #expect(requests.count == 1)
+        #expect(requests.first?.lastReceivedSeq == 0)
+        #expect(requests.first?.sessionID.count == 32)
+    }
+
+    @Test("中繼回收連線:每次重連領新憑證,以同一個 session id 接回;斷線瞬間送的訊息補送,主機不漏不重複")
+    func reconnectsAndResumesAfterTheRelayRecyclesTheConnection() async throws {
+        let relay = FakeRelay()
+        let sleeper = RecordingSleeper(fires: { _ in true })
+        let session = try await transport(relay, sleep: sleeper.sleep).open(bearerToken: "t")
+        let reader = Task { _ = try? await session.receive() }
+        try await session.send("m1")
+        try await waitUntil { relay.hostDelivered == ["m1"] }
+
+        // 中繼回收(1006):app 還沒發現前又送了一則。
+        relay.wires[0].deliver(.closed(code: 1006))
+        try await session.send("m2")
+
+        try await waitUntil { relay.log.connections == 2 && relay.log.resumeRequests.count == 2 && relay.hostDelivered == ["m1", "m2"] }
+        let requests = relay.log.resumeRequests
+        #expect(requests.count == 2)
+        #expect(Set(requests.map(\.sessionID)).count == 1)
+        #expect(relay.log.ticketsIssued == 2)
+        #expect(relay.hostArrivals == [1, 2])
+        reader.cancel()
+        await session.close()
+    }
+
+    @Test("連到後台下發的 relayUrl:production 與 stage 各自取後台給的值,不拼路徑")
+    func connectsToTheURLTheBackendGave() async throws {
+        for url in ["wss://purrdr-relay.example.workers.dev", "wss://relay-stage.example.test"] {
+            let relay = FakeRelay(relayURL: URL(string: url))
+            let session = try await transport(relay).open(bearerToken: "t")
+            await session.close()
+            #expect(relay.log.connectedURLs.map(\.absoluteString) == [url])
+        }
+    }
+
+    @Test("後台沒給 relayUrl(舊後台、尚未開通):明確失敗、不連線、不猜網址")
+    func missingRelayURLFailsWithoutConnecting() async throws {
+        let relay = FakeRelay(relayURL: nil)
+
+        await #expect(throws: RelayEndpointError.notProvisioned) { _ = try await transport(relay).open(bearerToken: "t") }
+        #expect(relay.log.connections == 0)
+        #expect(relay.log.connectedURLs.isEmpty)
     }
 
     @Test("經中繼取 Agent 列表:每次連線領一次憑證,握手後第一個加密訊息是裝置權杖")
@@ -79,13 +132,12 @@ struct RelayTransportTests {
         #expect(relay.log.closedByApp == 1)
     }
 
-    @Test("relay_overloaded(連線中途的明文錯誤):app 主動關閉,錯誤交給上層重連")
+    @Test("relay_overloaded(權杖之後的明文錯誤):app 主動關閉,錯誤交給上層重連")
     func overloadedClosesSocket() async throws {
         let relay = FakeRelay()
         relay.enqueue(.overloadedAfterAuth)
-        let session = try await transport(relay).open(bearerToken: "t")
 
-        await #expect(throws: RelayConnectionError.overloaded) { _ = try await session.receive() }
+        await #expect(throws: RelayConnectionError.overloaded) { _ = try await transport(relay).open(bearerToken: "t") }
         #expect(relay.log.closedByApp == 1)
         #expect(relay.log.firstEncryptedFrame == .auth("t"))
     }

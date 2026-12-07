@@ -8,6 +8,8 @@ public enum RelayConnectionError: Error, Equatable, Sendable {
     /// 主機處理不及丟掉這條連線;要重連重新握手。
     case overloaded
     case unsupportedSuite
+    /// 主機不認得 app 的接回協定版本(`relay_unsupported_version`,#982):app 太舊或太新,不重試。
+    case unsupportedResumeVersion
     case handshakeFailed
     /// 今日額度用完(後台 `relay_quota_exhausted`、中繼服務 429;UTC 0:00 恢復,#980 的畫面處理)。
     case quotaExhausted
@@ -18,7 +20,7 @@ public enum RelayConnectionError: Error, Equatable, Sendable {
     /// 中繼服務關閉連線(4429 是今日額度用完,#980)。
     case closed(code: Int?)
 
-    public var requiresAppUpdate: Bool { self == .unsupportedSuite }
+    public var requiresAppUpdate: Bool { self == .unsupportedSuite || self == .unsupportedResumeVersion }
 
     /// 中繼服務在額度用完時關閉連線用的 close code。
     public static let quotaCloseCode = 4429

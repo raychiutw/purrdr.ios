@@ -49,6 +49,8 @@ struct LaunchEnvironment {
 
     var disablesAnimations: Bool
     var memberSession: MemberSession
+    /// 中繼連線發現會員沒開通時的訊號(#980):`AppAssembly` 接到會員 model。
+    var relayNotEnabled: RelayNotEnabledReporter
     var partition: MemberPartition
     var deviceOwner: any DeviceOwnerAuthenticating
     var plusStore: any PlusStore

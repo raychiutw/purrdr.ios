@@ -12963,6 +12963,17 @@
         }
       }
     },
+    "Relay Mode isn’t ready yet. Please try again later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼模式還沒開通，請稍後再試。"
+          }
+        }
+      }
+    },
     "Relay Mode isn’t turned on for your account" : {
       "extractionState" : "manual",
       "localizations" : {

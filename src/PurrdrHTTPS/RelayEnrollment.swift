@@ -100,7 +100,7 @@ public struct MemberRelayTickets: RelayTicketProviding {
         self.onNotEnabled = onNotEnabled
     }
 
-    public func ticket() async throws -> String {
+    public func ticket() async throws -> RelayTicketGrant {
         do {
             return try await session.relayTicket(keyHash: keyHash, deviceID: deviceID)
         } catch let BackendError.backend(_, code, _) {

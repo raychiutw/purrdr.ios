@@ -64,10 +64,9 @@ public struct HostServiceAccess {
     }
 }
 
-/// 中繼模式在正式 app 的執行設定(#979):中繼服務網址(依 production／stage)、後台會員工作階段(領憑證)、這支裝置的推播裝置 id。
-/// 組合根有登入後台、也有中繼服務網址時才建立;沒建立時中繼主機以 `unsupported` 失敗,不連網路。
+/// 中繼模式在正式 app 的執行設定(#979、#1047):後台會員工作階段(領憑證;中繼服務網址由後台隨憑證下發,依 production／stage 各自的值)、這支裝置的推播裝置 id。
+/// 沒建立時(沒有登入後台的組合)中繼主機以 `unsupported` 失敗,不連網路。
 public struct RelayRuntime: Sendable {
-    public var relayURL: URL
     public var session: MemberSession
     public var deviceID: @Sendable () throws -> PushDeviceID
     public var connecting: any RelayWireConnecting
@@ -75,11 +74,10 @@ public struct RelayRuntime: Sendable {
     public var onNotEnabled: (@Sendable () -> Void)?
 
     public init(
-        relayURL: URL, session: MemberSession, deviceID: @escaping @Sendable () throws -> PushDeviceID,
+        session: MemberSession, deviceID: @escaping @Sendable () throws -> PushDeviceID,
         connecting: any RelayWireConnecting = URLSessionRelayWireConnecting(),
         onNotEnabled: (@Sendable () -> Void)? = nil
     ) {
-        self.relayURL = relayURL
         self.session = session
         self.deviceID = deviceID
         self.connecting = connecting
@@ -93,8 +91,30 @@ public struct RelayRuntime: Sendable {
             let tickets = DeferredRelayTickets(runtime: runtime, keyHash: address.keyHash)
             return HTTPSHostConnection(
                 transport: RelayHostServiceTransport(
-                    relayURL: runtime.relayURL, hostPublicKey: address.hostPublicKeyData, tickets: tickets, connecting: runtime.connecting),
+                    hostPublicKey: address.hostPublicKeyData, tickets: tickets, connecting: runtime.connecting),
                 deviceToken: { try token() }, appVersion: appVersion)
+        }
+    }
+}
+
+/// 「會員沒開通中繼模式」的訊號(#980、#1047):中繼連線在背景執行緒領憑證時發現,組合根在會員 model 建好後才接上處理。
+/// `ProductionEnvironment` 建連線時還沒有 `MemberModel`,所以先給這個轉接盒,`AppAssembly` 再設 `handler`。
+public final class RelayNotEnabledReporter: Sendable {
+    private let handlerBox = Mutex<(@MainActor @Sendable () -> Void)?>(nil)
+
+    public init() {}
+
+    /// 在主執行緒執行的處理(例如 `member.reportRelayNotEnabled()`)。
+    public var handler: (@MainActor @Sendable () -> Void)? {
+        get { handlerBox.withLock { $0 } }
+        set { handlerBox.withLock { $0 = newValue } }
+    }
+
+    /// 給 `RelayRuntime(onNotEnabled:)`:可從任何執行緒呼叫,處理丟到主執行緒。
+    public var report: @Sendable () -> Void {
+        { [self] in
+            let handler = handler
+            Task { @MainActor in handler?() }
         }
     }
 }
@@ -104,7 +124,7 @@ private struct DeferredRelayTickets: RelayTicketProviding {
     let runtime: RelayRuntime
     let keyHash: String
 
-    func ticket() async throws -> String {
+    func ticket() async throws -> RelayTicketGrant {
         try await MemberRelayTickets(
             session: runtime.session, keyHash: keyHash, deviceID: runtime.deviceID(), onNotEnabled: runtime.onNotEnabled
         ).ticket()
@@ -178,12 +198,15 @@ struct UnsupportedHostChannel: HostChannel {
 extension HostServiceAccess {
     /// 正式 app:權杖存 Keychain,連線經 `URLSession`(系統 TLS)。
     /// - Parameter diagnostics: 連線診斷(#689):Console category `https`;沒有就不記。
-    public static func system(deviceName: String, appVersion: String?, diagnostics: DiagnosticEvents? = nil) -> HostServiceAccess {
+    /// - Parameter relay: 中繼模式的執行設定(#1047:領憑證的會員工作階段與裝置 id,中繼網址由後台下發);`nil` 時中繼主機以 `unsupported` 失敗。
+    public static func system(
+        deviceName: String, appVersion: String?, diagnostics: DiagnosticEvents? = nil, relay: RelayRuntime? = nil
+    ) -> HostServiceAccess {
         HostServiceAccess(tokens: KeychainDeviceTokenStore(), deviceName: deviceName, makeConnection: { address, token in
             HTTPSHostConnection(
                 address: address, deviceToken: token, appVersion: appVersion,
                 diagnostics: diagnostics.map { HTTPSConnectionLog.events($0, host: address.hostName) })
-        }, appVersion: appVersion)
+        }, makeRelayConnection: relay?.connectionFactory(appVersion: appVersion), appVersion: appVersion)
     }
 
     /// UI 測試：不連網路、權杖只在記憶體。配對碼 `K7QM-2XPA` 換得權杖、`R3AD-0NLY` 換得唯讀權杖、`OLD0-CODE` 過期、其他不對;

@@ -292,11 +292,14 @@ public actor MemberSession {
     // MARK: - 中繼模式(#979、purrdr.server#75、ADR-0019)
 
     /// 領 app 的中繼憑證(2 分鐘有效,只在連上中繼服務那一刻驗證):`POST /v1/members/me/relay-tickets`。
+    /// 回應的選填 `relayUrl` 是這個環境(production／stage)的中繼服務網址(#1047):app 不內建網址,有就直接用它連線;
+    /// 沒有(舊後台、後台尚未開通)或不合規格(`RelayURL.validated`)時 `relayURL` 是 `nil`,連線端明確失敗、不猜網址。
     /// 後台錯誤碼原樣丟出:`relay_not_enabled`(403)、`relay_quota_exhausted`(429)、`relay_device_limit`(409)、`relay_pairing_invalid`(404)、`relay_unavailable`(503)。
-    public func relayTicket(keyHash: String, deviceID: PushDeviceID) async throws -> String {
+    public func relayTicket(keyHash: String, deviceID: PushDeviceID) async throws -> RelayTicketGrant {
         let body = try JSONEncoder().encode(["keyHash": keyHash, "deviceId": deviceID.backendValue])
         let response = try await authorized(BackendRequest(method: "POST", path: "/v1/members/me/relay-tickets", body: body))
-        return try Wire.decode(Wire.RelayTicket.self, from: response).ticket
+        let decoded = try Wire.decode(Wire.RelayTicket.self, from: response)
+        return RelayTicketGrant(ticket: decoded.ticket, relayURL: RelayURL.validated(decoded.relayUrl))
     }
 
     /// 註冊中繼配對(只送金鑰的雜湊):`POST /v1/members/me/relay-pairings`。未開通回 403 `relay_not_enabled`。
@@ -563,6 +566,16 @@ private enum Wire {
 
     struct RelayTicket: Decodable {
         var ticket: String
+        /// 後台選填、`wss://<網域>`;缺席、null 或不是字串都當沒有(格式由 `RelayURL.validated` 檢查)。
+        var relayUrl: String?
+
+        private enum CodingKeys: String, CodingKey { case ticket, relayUrl }
+
+        init(from decoder: any Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            ticket = try container.decode(String.self, forKey: .ticket)
+            relayUrl = try? container.decodeIfPresent(String.self, forKey: .relayUrl)
+        }
     }
 
     struct SubscriptionEnvelope: Decodable {
