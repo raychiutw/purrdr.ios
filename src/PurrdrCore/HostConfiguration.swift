@@ -8,9 +8,9 @@ public struct HostConfiguration: Sendable, Hashable, Identifiable {
         case tailscaleSSH
         /// 主機自己的 sshd,用金鑰或密碼登入。
         case openSSH
-        /// 經 Tailscale Serve 連到主機服務，用裝置權杖(ADR-0010)。不支援登入 Shell。
+        /// 經 Tailscale Serve 連到主機服務，用裝置權杖(ADR-0010)。登入 Shell 經主機服務的 `login_shell`。
         case https
-        /// 中繼模式(#979):經 purrdr 的中繼服務連到主機服務,端對端加密(purrdr.host#ADR-0027)。只開放給營運者開通的會員。不支援登入 Shell。
+        /// 中繼模式(#979):經 purrdr 的中繼服務連到主機服務,端對端加密(purrdr.host#ADR-0027)。只開放給營運者開通的會員。
         case relay
 
         /// 經主機服務連線(沒有 SSH 端點、herdr 設定與 host key pin)。只有種類、還沒有完整主機設定的地方(編輯器畫面、wire)用。

@@ -155,13 +155,14 @@ enum SettingsRoute: Hashable {
 enum GeneralSettingsCategory: Equatable, CaseIterable {
     case notifications, liveActivity, appearance, chatAndInput, appLock, demoMode
 
-    /// 這個版本有的分類,順序固定;App 鎖與 Demo 入口沒有時不列。
-    static func categories(hasAppLock: Bool, hasDemo: Bool) -> [GeneralSettingsCategory] {
+    /// 這個版本有的分類,順序固定;即時動態、App 鎖與 Demo 入口沒有 model 時不列(不留空白頁)。
+    static func categories(hasLiveActivity: Bool, hasAppLock: Bool, hasDemo: Bool) -> [GeneralSettingsCategory] {
         allCases.filter { category in
             switch category {
+            case .liveActivity: hasLiveActivity
             case .appLock: hasAppLock
             case .demoMode: hasDemo
-            case .notifications, .liveActivity, .appearance, .chatAndInput: true
+            case .notifications, .appearance, .chatAndInput: true
             }
         }
     }

@@ -33,7 +33,8 @@ public struct SyncedHost: Sendable, Equatable {
     }
 
     /// HTTPS 主機的位址欄位是主機服務的主機名稱與埠(後台 wire 必填)。
-    public init(_ host: HostConfiguration, modifiedAt: Date, icon: String? = nil) {
+    /// 中繼主機只存在這支裝置(沒有位址可同步),回 `nil`。
+    public init?(syncing host: HostConfiguration, modifiedAt: Date, icon: String? = nil) {
         switch host.connection {
         case .tailscaleSSH(let settings), .openSSH(let settings, _):
             self.init(
@@ -44,10 +45,7 @@ public struct SyncedHost: Sendable, Equatable {
                 id: host.id, name: host.name, endpoint: address.legacyEndpoint,
                 connectionMethod: .https, hostKeyPin: nil, hostService: address, icon: icon, modifiedAt: modifiedAt)
         case .relay:
-            // 不同步中繼主機(`pendingChanges` 已濾掉);不會走到這裡,保留一個不含任何設定的空殼讓型別完整。
-            self.init(
-                id: host.id, name: host.name, endpoint: SSHEndpoint(host: "relay", port: 1, username: "relay"),
-                connectionMethod: .relay, hostKeyPin: nil, icon: icon, modifiedAt: modifiedAt)
+            return nil
         }
     }
 }
@@ -120,7 +118,8 @@ public struct HostSyncJournal: Sendable, Equatable, Codable {
         for host in hosts.filter({ $0.connectionMethod != .relay }).sorted(by: { $0.id.uuidString < $1.id.uuidString }) {
             let modifiedAt = modified[host.id] ?? Self.milliseconds(now)
             modified[host.id] = modifiedAt
-            if synced[host.id] != modifiedAt { changes.append(.upsert(SyncedHost(host, modifiedAt: modifiedAt, icon: icons[host.id]))) }
+            guard synced[host.id] != modifiedAt, let change = SyncedHost(syncing: host, modifiedAt: modifiedAt, icon: icons[host.id]) else { continue }
+            changes.append(.upsert(change))
         }
         for id in deleted.sorted(by: { $0.uuidString < $1.uuidString }) {
             changes.append(.delete(id))

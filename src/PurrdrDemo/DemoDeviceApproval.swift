@@ -9,6 +9,6 @@ enum DemoDeviceApproval {
     static let maximumMismatches = 5
 
     static let request = HostServiceProtocol.DeviceApprovalRequest(
-        approvalId: "demo-approval-1", deviceName: "Ray 的 iPad", readOnly: false,
+        approvalId: "demo-approval-1", deviceName: "示範 iPad", readOnly: false,
         requestedAt: "2026-12-06T10:00:00Z", expiresAt: "2026-12-06T10:10:00Z")
 }

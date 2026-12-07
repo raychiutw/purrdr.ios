@@ -315,12 +315,12 @@ struct TopNavigationModelTests {
         pairings.setKeyHash("abc", forHost: HostsModelTests.studio.id.uuidString)
         let service = PushSettingsModelTests.makeService(
             backend: HTTPStub(), tokens: InMemoryTokenStore(), platform: FakePushPlatform(), store: pairings)
-        let hosts = HostsModel(
-            store: store, demoChannel: InertHostChannel(), push: service, makeChannel: ChannelFactory().make)
-        hosts.load()
         let approvals = DeviceApprovalsModel(host: PushRouteEventTests.StubApprovalHost())
         await approvals.observe()
-        hosts.deviceApprovalModelOverride = { _ in approvals }
+        let hosts = HostsModel(
+            store: store, demoChannel: InertHostChannel(), push: service, deviceApprovalModels: { _ in approvals },
+            makeChannel: ChannelFactory().make)
+        hosts.load()
 
         let lock = AppLock(authenticator: AppLockTests.ScriptedAuthenticator([.success]), defaults: AppLockTests.defaults(enabled: true))
         let navigation = TopNavigationModel(appLock: lock)

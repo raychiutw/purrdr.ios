@@ -10,6 +10,25 @@ public protocol LoginShellHosting: Sendable {
     /// 接上開著的登入 Shell:事件的第一則是重播(歷史與目前畫面),之後是新輸出。
     /// 已結束或不是這支裝置開的丟 `LoginShellError.notFound`。
     func attachLoginShell(id: String, columns: Int, rows: Int) async throws -> LoginShellConnection
+    /// 這支裝置開的、還在跑的登入 Shell(`shell.list`;別的裝置開的看不到)。app 重開後靠它找回沒關的 shell。
+    func listLoginShells() async throws -> [LoginShellSummary]
+    /// 不接上就關閉指定的 shell(`shell.close`):找不到丟 `LoginShellError.notFound`。
+    func closeLoginShell(id: String) async throws
+}
+
+/// 主機上一個還在跑的登入 Shell 的摘要(`shell.list`)。
+public struct LoginShellSummary: Sendable, Equatable, Identifiable {
+    public var id: String
+    /// RFC 3339(UTC)。
+    public var openedAt: String
+    /// 目前有沒有連線 attach(可能是這支裝置自己別的連線)。
+    public var attached: Bool
+
+    public init(id: String, openedAt: String, attached: Bool) {
+        self.id = id
+        self.openedAt = openedAt
+        self.attached = attached
+    }
 }
 
 public enum LoginShellError: Error, Equatable, Sendable {

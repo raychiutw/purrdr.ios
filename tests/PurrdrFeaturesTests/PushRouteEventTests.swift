@@ -12,12 +12,13 @@ import Testing
 struct PushRouteEventTests {
     static let paired = "abc"
 
-    func makeModel() -> (HostsModel, InMemoryPushPairingStore) {
+    func makeModel(deviceApprovals: (@MainActor (UUID) -> DeviceApprovalsModel?)? = nil) -> (HostsModel, InMemoryPushPairingStore) {
         let store = MemoryHostStore()
         store.hosts = [HostsModelTests.studio]
         let pairings = InMemoryPushPairingStore()
         pairings.setKeyHash(Self.paired, forHost: HostsModelTests.studio.id.uuidString)
-        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
+        let model = HostsModel(
+            store: store, demoChannel: InertHostChannel(), deviceApprovalModels: deviceApprovals, makeChannel: ChannelFactory().make)
         model.load()
         return (model, pairings)
     }
@@ -92,9 +93,7 @@ struct PushRouteEventTests {
     }
 
     func makeModel(approvals: DeviceApprovalsModel?, hosts: [HostConfiguration]? = nil) -> (HostsModel, InMemoryPushPairingStore) {
-        let (model, pairings) = makeModel()
-        model.deviceApprovalModelOverride = { _ in approvals }
-        return (model, pairings)
+        return makeModel(deviceApprovals: { _ in approvals })
     }
 
     static let approvalRoute = PushRoute(keyHash: paired, paneID: nil, event: "device_approval")
@@ -149,9 +148,10 @@ struct PushRouteEventTests {
     @Test("新裝置核准:沒有任何已存主機只開 app")
     func deviceApprovalNoSavedHosts() async {
         let approvals = await loadedApprovals(StubApprovalHost())
-        let model = HostsModel(store: MemoryHostStore(), demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
+        let model = HostsModel(
+            store: MemoryHostStore(), demoChannel: InertHostChannel(), deviceApprovalModels: { _ in approvals },
+            makeChannel: ChannelFactory().make)
         model.load()
-        model.deviceApprovalModelOverride = { _ in approvals }
         let route = PushRoute(keyHash: "nope", paneID: nil, event: "device_approval")
         #expect(model.open(route, pairings: InMemoryPushPairingStore()) == nil)
     }

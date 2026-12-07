@@ -43,13 +43,18 @@ public protocol ProgramScrollReporting: AnyObject {
     func setProgramHandlesScroll(_ handles: Bool)
 }
 
-/// 畫面往 model 回報「本機 scrollback 位置」並登記「捲到最底」的接口(#902):主機認得重播的 Pane 終端機。
+/// 畫面登記「重播」的畫法(#1071):重播要以重播的格數餵進模擬器、再還原成手機的格數(Pane 終端機與登入 Shell 共用)。
 @MainActor
-public protocol LocalScrollReporting: AnyObject {
-    func setLocalScrollOffset(rows: Int)
-    func attachLocalScroller(_ scroller: @escaping () -> Void)
+public protocol TerminalReplayRendering: AnyObject {
     /// 畫面登記重播的畫法(以重播的格數餵);沒登記時重播以 bytes 交給一般的輸出回呼。
     func attachReplayRenderer(_ renderer: @escaping (TerminalReplay) -> Void)
+}
+
+/// 畫面往 model 回報「本機 scrollback 位置」並登記「捲到最底」的接口(#902):主機認得重播的 Pane 終端機。
+@MainActor
+public protocol LocalScrollReporting: TerminalReplayRendering {
+    func setLocalScrollOffset(rows: Int)
+    func attachLocalScroller(_ scroller: @escaping () -> Void)
     /// 實體鍵盤 Page Up/Down 要捲本機緩衝(本機捲動中);否則交給 herdr。
     var scrollsPagesLocally: Bool { get }
 }
