@@ -523,7 +523,15 @@ struct DemoHostServiceTransportTests {
         let host = DemoHost(scenario: .goesOffline(after: .milliseconds(50)))
         let connection = makeConnection(host: host)
         let file = try await connection.locateTranscript(ledgerLocation)
-        try await Task.sleep(for: .milliseconds(400))
+        // 斷網是持續的狀態(isOffline 一旦成立不會回復):讀到出錯就代表已斷網,不必固定等 400 ms。
+        try await waitUntil {
+            do {
+                _ = try await connection.readTranscriptWindow(path: file.path, end: file.size, lines: 3, maxBytes: 0)
+                return false
+            } catch {
+                return true
+            }
+        }
 
         await #expect(throws: (any Error).self) {
             _ = try await connection.readTranscriptWindow(path: file.path, end: file.size, lines: 3, maxBytes: 0)

@@ -64,14 +64,6 @@ struct InMemoryHostServiceTests {
         return [.paneReadResult(.init(requestId: request.requestId, text: "ok", screen: "ok", truncated: false))]
     }
 
-    private static func waitUntil(_ condition: @Sendable () -> Bool) async throws {
-        let deadline = ContinuousClock.now + asyncWaitLimit
-        while !condition() {
-            guard ContinuousClock.now < deadline else { Issue.record("等不到條件成立"); return }
-            try await Task.sleep(for: .milliseconds(5))
-        }
-    }
-
     @Test("hold:該操作的請求被停住不回應,releaseHeld 後才回到呼叫端")
     func heldRequestCompletesOnlyAfterRelease() async throws {
         let service = InMemoryHostService(handler: Self.paneReadHandler)
@@ -79,7 +71,7 @@ struct InMemoryHostServiceTests {
         service.hold("pane.read")
 
         let reading = Task { try await connection.readPaneScreen(paneID: "w1:p1", lines: 5, format: .text) }
-        try await Self.waitUntil { service.heldCount == 1 }
+        try await waitUntil { service.heldCount == 1 }
         #expect(service.requests(of: "pane.read").count == 1)
 
         service.releaseHeld()
@@ -107,7 +99,7 @@ struct InMemoryHostServiceTests {
         #expect(service.heldCount == 0)
 
         let held = Task { try await connection.readPaneScreen(paneID: "w1:p1", lines: 5, format: .text) }
-        try await Self.waitUntil { service.heldCount == 1 }
+        try await waitUntil { service.heldCount == 1 }
         service.releaseHeld()
         _ = try await held.value
 

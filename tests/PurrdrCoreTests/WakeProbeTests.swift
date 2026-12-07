@@ -11,7 +11,7 @@ struct WakeProbeTests {
         let host = FakeHost()
         await host.expect(WakeProbe.command, reply: FakeReply())
 
-        let alive = await WakeProbe(channel: host, sleep: { _ in try await Task.sleep(for: .seconds(30)) }).run()
+        let alive = await WakeProbe(channel: host, sleep: RecordingSleeper().sleep).run()
 
         #expect(alive)
         #expect(await host.disconnectCount == 0)
@@ -38,7 +38,7 @@ struct WakeProbeTests {
         let host = FakeHost()
         await host.failConnection(with: SSHConnectionError.connectionLost)
 
-        let alive = await WakeProbe(channel: host, sleep: { _ in try await Task.sleep(for: .seconds(30)) }).run()
+        let alive = await WakeProbe(channel: host, sleep: RecordingSleeper().sleep).run()
 
         #expect(!alive)
         #expect(await host.disconnectCount == 1)
