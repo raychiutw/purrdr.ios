@@ -49,6 +49,7 @@ struct AddHostGuideView: View {
     @State private var showOtherWays = false
     @State private var scanning = false
     @State private var manualExpanded = false
+    @State private var showRelayPairing = false
     @Environment(\.pairingCodeScanSource) private var scanSource
     @FocusState private var focus: AddHostGuideModel.Field?
 
@@ -145,8 +146,18 @@ struct AddHostGuideView: View {
             AddHostGuideView(
                 model: model, page: page + 1, onSaved: onSaved, onAdded: onAdded, hostPush: hostPush, onPair: onPair)
         }
+        .navigationDestination(isPresented: $showRelayPairing) {
+            if let relay = model.relayPairing {
+                RelayPairingView(model: relay, onSaved: onAdded)
+            }
+        }
         // 進到測試連線那頁就開始測;失敗後按「再試一次」。
         .task(id: step) {
+            // 匯入的 QR code 帶中繼欄位:第一頁一出現就接著中繼配對(#1045)。
+            if page == 0, let invitation = model.consumeRelayInvitation(), let relay = model.relayPairing {
+                relay.begin(invitation)
+                showRelayPairing = true
+            }
             if step == .pair, !model.pairAddress.isEmpty { manualExpanded = true }
             if step == .test, model.phase == .editing, !model.awaitsTestConfirmation { await model.testConnection() }
             if step == .keySetup { await model.loadDeviceKey() }
@@ -765,6 +776,13 @@ struct AddHostGuideView: View {
             } else {
                 sshOption
                 httpsOption
+            }
+            // 純中繼配對(#1045):只對開通中繼模式的會員顯示。
+            if model.offersRelayPairing {
+                option(
+                    "relay", "Relay Mode", detail: "Scan a QR code from your host. No Tailscale needed.",
+                    symbol: "antenna.radiowaves.left.and.right"
+                ) { showRelayPairing = true }
             }
         case .tailscale:
             primary("I’ve Got Tailscale on Both", id: "guide.next", enabled: true) { model.advance() }

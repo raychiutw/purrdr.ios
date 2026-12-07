@@ -23,6 +23,14 @@ extension RelayHandshake {
         return try receive(reply: reply, hostPublicKey: key)
     }
 
+    /// 明文回覆裡的 `host_public_key`(64 位小寫 hex)的原始位元組;沒有或格式不對回 `nil`。
+    static func hostPublicKey(inReply reply: String) -> Data? {
+        guard let object = try? JSONSerialization.jsonObject(with: Data(reply.utf8)) as? [String: Any],
+              let text = object["host_public_key"] as? String
+        else { return nil }
+        return lowercaseHex32(text)
+    }
+
     private static func lowercaseHex32(_ text: String) -> Data? {
         guard text.utf8.count == 64, text.utf8.allSatisfy({ ($0 >= 0x30 && $0 <= 0x39) || ($0 >= 0x61 && $0 <= 0x66) }) else { return nil }
         var data = Data()

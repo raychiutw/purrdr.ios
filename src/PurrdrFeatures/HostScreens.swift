@@ -78,7 +78,7 @@ public struct HostScreens {
             icon: editing.map { hosts.icon(for: $0.id) } ?? .default, saveIcon: { [weak hosts] in hosts?.setIcon($0, for: $1) },
             renameHost: { [weak hosts] id, name in try hosts?.rename(id, to: name) }, makeChannel: hosts.makeChannel)
         if editing == nil, let method { editor.connectionMethod = method }
-        editor.relayAvailable = hosts.relayAvailability()
+        // 編輯器還沒有「啟用中繼模式」的動作,選了會是死路(#1067):中繼入口只在新增主機引導的「用中繼配對」(#1045)。
         editor.attachTraffic(hosts.trafficProvider)
         return editor
     }
@@ -91,7 +91,32 @@ public struct HostScreens {
         guide.attachTraffic(hosts.trafficProvider)
         guide.attachHostServiceInstaller { [hosts] in hosts.hostServiceInstaller(for: $0) }
         guide.attachAgentIntegration { [hosts] in hosts.agentIntegrationOffer(for: $0) }
+        guide.attachRelayPairing(makeRelayPairing())
         return guide
+    }
+
+    /// 純中繼配對(#1045)的畫面 model;沒有中繼執行設定(沒登入後台的組合、UI 測試)時 `nil`,不顯示入口。
+    /// 核准後把裝置權杖與中繼主機存下,再交給 `hosts.didSave` 以一般流程連線(由畫面的 `onSaved` 呼叫)。
+    public func makeRelayPairing() -> RelayPairingModel? {
+        guard let client = hosts.hostService.relayPairingClient else { return nil }
+        let hosts = hosts
+        return RelayPairingModel(
+            isAvailable: { hosts.relayAvailability() }, deviceName: hosts.hostService.deviceName,
+            pair: { invitation, deviceName, onHostPublicKey in
+                client.pair(
+                    invitation: invitation, deviceName: deviceName, member: hosts.relayMember(), onHostPublicKey: onHostPublicKey)
+            },
+            saveHost: { host, token in
+                let tokens = hosts.hostService.tokens
+                try tokens.setDeviceToken(token, for: host.id)
+                do {
+                    try hosts.store.save(host)
+                } catch {
+                    // 主機沒存成:不要留下沒有主機的權杖。
+                    try? tokens.setDeviceToken(nil, for: host.id)
+                    throw error
+                }
+            })
     }
 
     /// 匯入連結(主機分享連結、配對 QR code)開的引導,資料已齊時直接到測試連線(#344);引導接不了(原生 SSH、壞連結)時丟錯。
@@ -102,6 +127,8 @@ public struct HostScreens {
         guide.attachTraffic(hosts.trafficProvider)
         guide.attachHostServiceInstaller { [hosts] in hosts.hostServiceInstaller(for: $0) }
         guide.attachAgentIntegration { [hosts] in hosts.agentIntegrationOffer(for: $0) }
+        guide.attachRelayPairing(makeRelayPairing())
+        guide.prepareRelayPairing(from: url)
         return guide
     }
 

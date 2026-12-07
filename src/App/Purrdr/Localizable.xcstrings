@@ -1050,6 +1050,17 @@
         }
       }
     },
+    "A code typed by hand can’t be used with Relay Mode." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手動輸入的代碼無法用在中繼模式。"
+          }
+        }
+      }
+    },
     "A Codex launcher that Purrdr didn’t add is already on this host, so Purrdr left it unchanged." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1057,6 +1068,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機已經有一個不是 Purrdr 加入的 Codex 啟動器，Purrdr 沒有更動它。"
+          }
+        }
+      }
+    },
+    "A device you already use said no." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你已在使用的裝置拒絕了。"
           }
         }
       }
@@ -1191,6 +1213,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "讓手機和 Agent 溝通的小程式。"
+          }
+        }
+      }
+    },
+    "After that, you can add more devices this way." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "之後就能用這個方式加入其他裝置。"
+          }
+        }
+      }
+    },
+    "Approved, but the pairing didn’t finish" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已核准，但配對沒有完成"
           }
         }
       }
@@ -3307,6 +3351,17 @@
         }
       }
     },
+    "Check the code on the host, or scan the QR code again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請對照主機上的代碼，或重新掃描 QR code。"
+          }
+        }
+      }
+    },
     "Check This Host Again" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4242,6 +4297,17 @@
         }
       }
     },
+    "Connecting to your host…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在連到你的主機…"
+          }
+        }
+      }
+    },
     "Connecting…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4623,6 +4689,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法在這台主機上儲存檔案。請檢查剩餘空間與權限。"
+          }
+        }
+      }
+    },
+    "Couldn’t save this host on this device" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法把這台主機存在這支裝置上"
           }
         }
       }
@@ -5551,6 +5628,28 @@
         }
       }
     },
+    "Create a new QR code on the host you want to add, then scan it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在你要加入的主機上產生新的 QR code，再掃描一次。"
+          }
+        }
+      }
+    },
+    "Create a new QR code on the host, then scan it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在主機上產生新的 QR code，再掃描一次。"
+          }
+        }
+      }
+    },
     "Create Your Member Account" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6010,6 +6109,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要放棄這台主機的變更嗎?"
+          }
+        }
+      }
+    },
+    "Disconnect Purrdr on another device, then scan the QR code again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先在另一支裝置上中斷 Purrdr 的連線，再重新掃描 QR code。"
           }
         }
       }
@@ -6681,6 +6791,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "第一則訊息"
+          }
+        }
+      }
+    },
+    "First pair one device with this host using HTTPS or SSH." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先用 HTTPS 或 SSH 配對第一支裝置。"
           }
         }
       }
@@ -7702,6 +7823,17 @@
         }
       }
     },
+    "If it keeps failing, update Purrdr and the host service." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果一直失敗，請更新 Purrdr 和主機服務。"
+          }
+        }
+      }
+    },
     "If purrdr pair isn’t found, open a new terminal window, or run it with the full path printed at the end of the install." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7731,6 +7863,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "同一個 email 已經是會員時,會直接登入那個會員。"
+          }
+        }
+      }
+    },
+    "If this is your device, scan the QR code again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果這是你的裝置，請重新掃描 QR code。"
           }
         }
       }
@@ -8923,6 +9066,17 @@
         }
       }
     },
+    "Make sure the Purrdr host service is running on it, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請確認主機上的 Purrdr 主機服務正在執行，再試一次。"
+          }
+        }
+      }
+    },
     "Make sure this iPhone is on the same network as the host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9832,6 +9986,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有警告"
+          }
+        }
+      }
+    },
+    "Nobody approved this device in time." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有人在時間內核准這支裝置。"
           }
         }
       }
@@ -11178,6 +11343,17 @@
         }
       }
     },
+    "Or pair with HTTPS or SSH instead." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "或是改用 HTTPS 或 SSH 配對。"
+          }
+        }
+      }
+    },
     "Or paste this on the host:" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11284,6 +11460,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已覆寫"
+          }
+        }
+      }
+    },
+    "Pair with HTTPS or SSH" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改用 HTTPS 或 SSH 配對"
+          }
+        }
+      }
+    },
+    "Pair with HTTPS or SSH instead." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請改用 HTTPS 或 SSH 配對。"
+          }
+        }
+      }
+    },
+    "Pair with Relay Mode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用中繼模式配對"
           }
         }
       }
@@ -11762,6 +11971,17 @@
         }
       }
     },
+    "Please try again later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請稍後再試。"
+          }
+        }
+      }
+    },
     "Plus gives you notifications and host sync. Chat and terminal aren’t affected." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11945,6 +12165,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 已鎖定"
+          }
+        }
+      }
+    },
+    "Purrdr is too old to pair with this host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個版本的 Purrdr 太舊，無法和這台主機配對"
           }
         }
       }
@@ -13018,6 +13249,17 @@
         }
       }
     },
+    "Relay Mode isn’t ready yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼模式還沒準備好"
+          }
+        }
+      }
+    },
     "Relay Mode isn’t ready yet. Please try again later." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13036,6 +13278,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的帳號沒有開通中繼模式"
+          }
+        }
+      }
+    },
+    "Relay Mode needs the QR code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼模式需要掃描 QR code"
           }
         }
       }
@@ -13707,6 +13960,94 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "執行中…"
+          }
+        }
+      }
+    },
+    "Scan a QR code from your host. No Tailscale needed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "掃描主機上的 QR code。不需要 Tailscale。"
+          }
+        }
+      }
+    },
+    "Scan Again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新掃描"
+          }
+        }
+      }
+    },
+    "Scan the QR code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "掃描 QR code"
+          }
+        }
+      }
+    },
+    "Scan the QR code again to start over." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請重新掃描 QR code，從頭來過。"
+          }
+        }
+      }
+    },
+    "Scan the QR code again to try once more." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請重新掃描 QR code，再試一次。"
+          }
+        }
+      }
+    },
+    "Scan the QR code again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請重新掃描 QR code。"
+          }
+        }
+      }
+    },
+    "Show the pairing QR code on your host, then scan it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在主機上顯示配對用的 QR code，然後掃描它。"
+          }
+        }
+      }
+    },
+    "Something went wrong" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "發生問題了"
           }
         }
       }
@@ -15968,6 +16309,17 @@
         }
       }
     },
+    "That code didn’t work" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這組代碼不對"
+          }
+        }
+      }
+    },
     "That Workspace was closed on the host. Choose another one, or start a new Workspace." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16144,6 +16496,17 @@
         }
       }
     },
+    "The host can’t pair right now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機現在無法配對"
+          }
+        }
+      }
+    },
     "The password you use to sign in to that host" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16206,6 +16569,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機已有 Purrdr 通知幫手。主機服務會把這支裝置加進去。關閉通知只會移除這支裝置。"
+          }
+        }
+      }
+    },
+    "The request was declined" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請求被拒絕了"
           }
         }
       }
@@ -17167,6 +17541,17 @@
         }
       }
     },
+    "Then scan the QR code again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "然後重新掃描 QR code。"
+          }
+        }
+      }
+    },
     "Then sign in." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17354,6 +17739,17 @@
         }
       }
     },
+    "This host can’t pair through Relay Mode yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機還不能用中繼模式配對"
+          }
+        }
+      }
+    },
     "This host can’t run the Purrdr helper." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17372,6 +17768,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機還沒有 git。安裝後請點「再試一次」。"
+          }
+        }
+      }
+    },
+    "This host has no device to approve yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機還沒有可以核准的裝置"
           }
         }
       }
@@ -18840,6 +19247,39 @@
         }
       }
     },
+    "This QR code doesn’t match the host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個 QR code 和主機對不上"
+          }
+        }
+      }
+    },
+    "This QR code doesn’t work with Relay Mode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個 QR code 無法用在中繼模式"
+          }
+        }
+      }
+    },
+    "This QR code is no longer valid" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個 QR code 已失效"
+          }
+        }
+      }
+    },
     "This repo’s worktree workspaces are still open. Close them first." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19005,6 +19445,28 @@
         }
       }
     },
+    "Time left: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剩餘時間：%@"
+          }
+        }
+      }
+    },
+    "Time ran out" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "時間到了"
+          }
+        }
+      }
+    },
     "Timed out. Answer in the terminal instead." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19100,6 +19562,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "為了標記註記，Purrdr 會更新這台主機上 Claude Code 的註記。可以在設定中復原 Purrdr 的變更。"
+          }
+        }
+      }
+    },
+    "To pair now, use HTTPS or SSH instead." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "想現在配對，請改用 HTTPS 或 SSH。"
           }
         }
       }
@@ -19243,6 +19716,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "檔案太大，無法在這裡預覽(%@)。請在主機上開啟。"
+          }
+        }
+      }
+    },
+    "Too many tries" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "試太多次了"
           }
         }
       }
@@ -19705,6 +20189,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在關閉通知…"
+          }
+        }
+      }
+    },
+    "Type a Code Instead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改為輸入代碼"
           }
         }
       }
@@ -20226,6 +20721,17 @@
         }
       }
     },
+    "Update the Purrdr host service on the host, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請更新主機上的 Purrdr 主機服務，再試一次。"
+          }
+        }
+      }
+    },
     "Update the Purrdr host service to resume past chats. Run this on the host:" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20662,6 +21168,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "影片:%@"
+          }
+        }
+      }
+    },
+    "Wait %lld seconds, then scan the QR code again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請等 %lld 秒，再重新掃描 QR code。"
+          }
+        }
+      }
+    },
+    "Wait a moment, then scan the QR code again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請稍等一下，再重新掃描 QR code。"
           }
         }
       }

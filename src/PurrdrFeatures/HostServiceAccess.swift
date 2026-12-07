@@ -18,6 +18,8 @@ public struct HostServiceAccess {
     public let makeRelayConnection: (@MainActor (RelayAddress, @escaping @Sendable () throws -> String?) -> any HostConnection)?
     /// 取代 SSH 主機經橋接連主機服務的連線(測試替身用);`nil` 用真的 SSH 橋接。
     public let makeBridgeConnection: (@MainActor (HostConfiguration, any HostChannel) -> any HostConnection)?
+    /// 純中繼配對的連線端(#1045);沒有中繼執行設定(沒登入後台的組合、UI 測試)時 `nil`。
+    public let relayPairingClient: RelayPairingClient?
     /// app 版本:握手(`hello.app_version`)帶給主機服務,SSH 橋接與 HTTPS 一樣;沒帶的連線只收到舊版認得的錯誤碼(#783)。
     public let appVersion: String?
 
@@ -29,8 +31,10 @@ public struct HostServiceAccess {
         },
         makeBridgeConnection: (@MainActor (HostConfiguration, any HostChannel) -> any HostConnection)? = nil,
         makeRelayConnection: (@MainActor (RelayAddress, @escaping @Sendable () throws -> String?) -> any HostConnection)? = nil,
+        relayPairingClient: RelayPairingClient? = nil,
         appVersion: String? = nil
     ) {
+        self.relayPairingClient = relayPairingClient
         self.makeRelayConnection = makeRelayConnection
         self.appVersion = appVersion
         self.tokens = tokens
@@ -94,6 +98,15 @@ public struct RelayRuntime: Sendable {
                     hostPublicKey: address.hostPublicKeyData, tickets: tickets, connecting: runtime.connecting),
                 deviceToken: { try token() }, appVersion: appVersion)
         }
+    }
+}
+
+extension RelayRuntime {
+    /// 純中繼配對的連線端(#1045):領憑證用會員工作階段與這支裝置的 id,連線用同一個中繼連線器。
+    public func pairingClient() -> RelayPairingClient {
+        let runtime = self
+        return RelayPairingClient(
+            tickets: { keyHash in DeferredRelayTickets(runtime: runtime, keyHash: keyHash) }, connecting: connecting)
     }
 }
 
@@ -206,7 +219,8 @@ extension HostServiceAccess {
             HTTPSHostConnection(
                 address: address, deviceToken: token, appVersion: appVersion,
                 diagnostics: diagnostics.map { HTTPSConnectionLog.events($0, host: address.hostName) })
-        }, makeRelayConnection: relay?.connectionFactory(appVersion: appVersion), appVersion: appVersion)
+        }, makeRelayConnection: relay?.connectionFactory(appVersion: appVersion),
+            relayPairingClient: relay?.pairingClient(), appVersion: appVersion)
     }
 
     /// UI 測試：不連網路、權杖只在記憶體。配對碼 `K7QM-2XPA` 換得權杖、`R3AD-0NLY` 換得唯讀權杖、`OLD0-CODE` 過期、其他不對;

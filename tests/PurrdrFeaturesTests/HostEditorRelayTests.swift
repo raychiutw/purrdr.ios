@@ -26,17 +26,43 @@ struct HostEditorRelayTests {
         #expect(model.selectableMethods == [.tailscaleSSH, .openSSH, .https])
     }
 
-    @Test("0.58.0:主機清單的中繼閘門預設關,app 組裝也不接開通狀態(#1067)")
-    func gateStaysClosedInThisRelease() throws {
+    @Test("主機清單的中繼閘門預設關:沒接會員狀態(預設)就看不到任何中繼入口")
+    func gateClosedByDefault() {
         let hosts = HostsModel(store: MemoryHostStore(), demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
-        #expect(hosts.relayAvailability() == false)
 
+        #expect(hosts.relayAvailability() == false)
+        #expect(hosts.relayMember() == nil)
+        #expect(hosts.screens.makeRelayPairing() == nil)
+        #expect(hosts.screens.makeEditor().selectableMethods == [.tailscaleSSH, .openSSH, .https])
+    }
+
+    @Test("閘門跟會員狀態走:開通才開,未登入或未開通都關;編輯器不因此多出還沒有啟用動作的「中繼模式」(#1067)")
+    func gateFollowsMember() {
+        let enabled = Member(id: "m1", identities: [], relayMode: true)
+        let notEnabled = Member(id: "m2", identities: [], relayMode: false)
+        var member: Member?
+        let hosts = HostsModel(
+            store: MemoryHostStore(), demoChannel: InertHostChannel(), relayAvailability: { RelayModeAvailability.isAvailable(for: member) },
+            makeChannel: ChannelFactory().make)
+
+        #expect(hosts.relayAvailability() == false)
+        member = notEnabled
+        #expect(hosts.relayAvailability() == false)
+        member = enabled
+        #expect(hosts.relayAvailability() == true)
+        #expect(hosts.screens.makeEditor().selectableMethods == [.tailscaleSSH, .openSSH, .https])
+        member = nil
+        #expect(hosts.relayAvailability() == false)
+    }
+
+    @Test("app 組裝:relayAvailability 與 relayMember 接到會員 model,不再固定關閉")
+    func assemblyWiresMemberGate() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let assembly = try String(contentsOf: root.appendingPathComponent("src/App/Purrdr/AppAssembly.swift"), encoding: .utf8)
-        let assigned = assembly.split(separator: "\n").contains { line in
-            !line.trimmingCharacters(in: .whitespaces).hasPrefix("//") && line.contains("relayAvailability =")
-        }
-        #expect(!assigned, "編輯器還沒有中繼啟用動作,先不要接 relayAvailability")
+        let code = assembly.split(separator: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }.joined(separator: "\n")
+
+        #expect(code.contains("relayAvailability: { member.relayModeAvailable }"))
+        #expect(code.contains("hosts.relayMember"))
     }
 
     @Test("開通的會員:中繼模式與其他方式並列,排在最後")

@@ -61,9 +61,12 @@ enum AppAssembly {
         push.launchGate = launchGate
         if let sender = environment.push.testSender { push.testNotifications = sender }
 
-        // 0.58.0 不露出「中繼模式」(#1067):編輯器還沒有啟用動作,選了會是死路。
-        // 刻意不給 `relayAvailability`(建構式預設 `{ false }`);純中繼配對流程(#1044–#1046)完成後再傳 `{ member.relayModeAvailable }`。
-        let hosts = HostsModel(environment.makeHosts(push))
+        // 「中繼模式」入口(#1045):只有登入且營運者已開通的會員看得到;未登入、未開通、還沒確認都沒有任何中繼入口。
+        let hosts = HostsModel(environment.makeHosts(push), relayAvailability: { member.relayModeAvailable })
+        hosts.relayMember = {
+            if case .signedIn(let signedIn) = member.phase { return signedIn }
+            return nil
+        }
         if environment.startsInDemoMode { hosts.enterDemoMode() }
         environment.relayNotEnabled.handler = { member.reportRelayNotEnabled() }
         hosts.haptics = SystemHaptics()
