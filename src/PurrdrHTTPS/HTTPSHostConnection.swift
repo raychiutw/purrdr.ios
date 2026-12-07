@@ -86,6 +86,9 @@ public actor HTTPSHostConnection: HostConnection {
         timingSink.attach(sink)
     }
 
+    /// 主機身分釘選(purrdr.ios#903):每次握手驗簽章並比對已釘的指紋;用 `configure` 設定 pin。
+    public nonisolated let identityPinning = HostIdentityPinning()
+
     /// 接上流量計量(#353)。
     public nonisolated func attachTraffic(_ recording: TrafficRecording?) {
         trafficSink.attach(recording)
@@ -394,10 +397,13 @@ public actor HTTPSHostConnection: HostConnection {
         let opened = HostServiceSession(socket: socket, deviceToken: token, heartbeat: currentHeartbeat, sleep: sleep)
         await opened.start()
         let appVersion = appVersion
+        let challenge = HostIdentityVerifier.makeChallenge()
         let reply: HostServiceProtocol.ServerMessage
         do {
             reply = try await withDeadline(HostCommandDeadline.standard) {
-                try await opened.request { .hello(.init(requestId: $0, protocolVersion: HostServiceProtocol.version, appVersion: appVersion)) }
+                try await opened.request {
+                    .hello(.init(requestId: $0, protocolVersion: HostServiceProtocol.version, appVersion: appVersion, challenge: challenge))
+                }
             }
         } catch HerdrError.deadlineExceeded {
             await opened.close()
@@ -408,6 +414,12 @@ public actor HTTPSHostConnection: HostConnection {
         }
         switch reply {
         case .welcome(let welcome):
+            do {
+                try identityPinning.check(identity: welcome.hostIdentity, challenge: challenge)
+            } catch {
+                await opened.close()
+                throw error
+            }
             self.welcome = welcome
             return opened
         case .errorMessage(let error):

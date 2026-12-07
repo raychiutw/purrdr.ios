@@ -28,6 +28,15 @@ public protocol LatestJumping: AnyObject {
     func jumpToLatest()
 }
 
+/// 有 Claude Code 狀態列收起／展開的終端機 model(#931):只有 Pane 終端機。畫面把目前的畫面文字交給它辨識。
+@MainActor
+public protocol StatusBarHosting: AnyObject {
+    var statusBar: ClaudeStatusBar? { get }
+    var isStatusBarExpanded: Bool { get }
+    func toggleStatusBar()
+    func setScreenText(_ text: String)
+}
+
 /// 畫面往 model 回報「程式自己處理捲動」(alternate screen)的接口(#922);與 `LatestJumping`(model 給畫面的狀態與動作)方向相反,分開。
 @MainActor
 public protocol ProgramScrollReporting: AnyObject {

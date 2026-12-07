@@ -14,10 +14,13 @@ public struct PushPluginStatus: Sendable, Equatable {
     public var supportsPreview: Bool
     /// 主機上這支裝置的配對檔有沒有開「通知帶內容」;沒有配對或主機沒回報是 `nil`。
     public var includePreview: Bool?
+    /// 主機上這支裝置配對密鑰的雜湊(#955,`welcome.features` 有 `push_status_key_hash`);app 重裝後用它撤銷後台的舊配對。
+    /// 沒有配對或主機不回報是 `nil`。
+    public var keyHash: String?
 
     public init(
         user: String?, isPaired: Bool, pluginInstalled: Bool, otherPairedDevices: Int = 0,
-        supportsPreview: Bool = false, includePreview: Bool? = nil
+        supportsPreview: Bool = false, includePreview: Bool? = nil, keyHash: String? = nil
     ) {
         self.user = user
         self.isPaired = isPaired
@@ -25,6 +28,7 @@ public struct PushPluginStatus: Sendable, Equatable {
         self.otherPairedDevices = otherPairedDevices
         self.supportsPreview = supportsPreview
         self.includePreview = includePreview
+        self.keyHash = keyHash
     }
 }
 

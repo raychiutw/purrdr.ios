@@ -126,6 +126,10 @@ final class FakeHostService: Sendable {
         var hostID: String?
         /// `welcome` 回報的 `features`;`nil` 是範例的值(沒有)。
         var features: [String]?
+        /// 有值時 `welcome` 帶 `host_identity`(purrdr.ios#903),簽 `hello.challenge`;`nil` 是不帶(像舊版主機)。
+        var identityKey: Curve25519.Signing.PrivateKey?
+        /// 為 true 時簽章被竄改(模擬冒充)。
+        var tamperIdentitySignature = false
         /// `workspace.create` 以 `invalid_message` 拒絕的資料夾(主機上不存在)。
         var missingFolders: Set<String> = []
         /// 結構操作(`workspace.*`、`worktree.create`、`agent.start`)以 `herdr_error` 失敗：訊息種類 → herdr 錯誤碼。
@@ -184,6 +188,8 @@ final class FakeHostService: Sendable {
         var pairings: [String: [String]] = [:]
         /// 開了「通知帶內容」的裝置(`include_preview`,#961)。
         var previews: Set<String> = []
+        /// 裝置 id → 配對密鑰的雜湊(`push.status.result.key_hash`,#955;只有 `push.install` 帶合格密鑰才有)。
+        var keyHashes: [String: String] = [:]
         var pluginInstalled = false
         var pluginInstalledByPurrdr = false
 
@@ -192,7 +198,10 @@ final class FakeHostService: Sendable {
                 "type": type, "request_id": requestID as Any, "plugin_installed": pluginInstalled,
                 "paired": pairings[deviceID] != nil, "other_devices": pairings.keys.filter { $0 != deviceID }.count,
             ]
-            if type == "push.status.result", pairings[deviceID] != nil { result["include_preview"] = previews.contains(deviceID) }
+            if type == "push.status.result", pairings[deviceID] != nil {
+                result["include_preview"] = previews.contains(deviceID)
+                if let hash = keyHashes[deviceID] { result["key_hash"] = hash }
+            }
             return result
         }
     }
@@ -409,6 +418,15 @@ final class FakeHostService: Sendable {
             if let hostID = settings.hostID { changing["host_id"] = hostID }
             if let features = settings.features { changing["features"] = features }
             if let home = settings.homeDirectory { changing["home_directory"] = home }
+            if let key = settings.identityKey, let challenge = message["challenge"] as? String,
+               let identity = try? HostIdentityVerifierTests.signed(by: key, challenge: challenge) {
+                var signature = identity.challengeSignature ?? ""
+                if settings.tamperIdentitySignature { signature = String(repeating: "00", count: 64) }
+                changing["host_identity"] = [
+                    "noise_public_key": identity.noisePublicKey, "signing_public_key": identity.signingPublicKey,
+                    "challenge_signature": signature,
+                ]
+            }
             return [.text(Self.example("server.welcome.json", requestID: requestID, changing: changing))]
         case "agents.list":
             switch settings.agentsReply {
@@ -716,6 +734,8 @@ final class FakeHostService: Sendable {
                     host.pluginInstalledByPurrdr = true
                 }
                 host.pairings[deviceID] = muted
+                host.keyHashes[deviceID] = (message["pairing"] as? [String: Any])?["key"].flatMap { $0 as? String }
+                    .flatMap { PushPairingKey(hex: $0)?.hash }
                 if (message["pairing"] as? [String: Any])?["include_preview"] as? Bool == true {
                     host.previews.insert(deviceID)
                 } else {
@@ -723,6 +743,7 @@ final class FakeHostService: Sendable {
                 }
             case "push.remove":
                 host.pairings[deviceID] = nil
+                host.keyHashes[deviceID] = nil
                 host.previews.remove(deviceID)
                 if host.pairings.isEmpty && host.pluginInstalledByPurrdr {
                     if let failure = settings.pushRemoveFailure { return errorReply("push_plugin_failed", failure) }

@@ -83,6 +83,8 @@ jobs:
     environment: testflight
     env:
       APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+      # 只給 archive 後的 stage 掃描用(#958);沒設時掃描退回名稱樣式。
+      PURRDR_STAGE_BACKEND_URL: ${{ vars.PURRDR_STAGE_BACKEND_URL }}
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}

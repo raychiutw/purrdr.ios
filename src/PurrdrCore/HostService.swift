@@ -284,6 +284,12 @@ public enum HostServiceError: Error, Equatable, Sendable {
     case agentArgumentNotAllowed
     /// 主機關閉了 Claude 的略過權限(`bypass_permissions_disabled`);沒有啟動。只能在主機上重新開啟。
     case bypassPermissionsDisabled
+    /// 主機出示的身分簽章驗不過(purrdr.ios#903):不是這台主機的服務,或簽章被竄改。
+    case hostIdentityInvalid
+    /// 主機的身分和第一次配對時記下的不一樣(purrdr.ios#903);不能一鍵略過。
+    case hostIdentityChanged(presented: HostKeyFingerprint, pinned: HostKeyFingerprint)
+    /// 已記下主機身分,但這次主機沒有出示(purrdr.ios#903)。
+    case hostIdentityMissing(pinned: HostKeyFingerprint)
 
     /// 要重新配對才能再連(權杖無效或已撤銷);不自動重連。
     public var requiresPairing: Bool {

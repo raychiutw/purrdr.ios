@@ -118,7 +118,7 @@ let package = Package(
         // 假主機與錄製回應：核心與畫面 model 的測試共用(Seam 1)。
         .target(
             name: "PurrdrTestSupport",
-            dependencies: ["PurrdrCore", "PurrdrSSH", "PurrdrHTTPS"],
+            dependencies: ["PurrdrCore", "PurrdrSSH", "PurrdrHTTPS", .product(name: "Crypto", package: "swift-crypto")],
             path: "tests/PurrdrTestSupport",
             resources: [.copy("Fixtures")],
             swiftSettings: strictSettings

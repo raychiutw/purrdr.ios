@@ -273,22 +273,11 @@ struct HostServiceTransportContractTests {
         let client = HerdrClient(connection: connected.connection)
 
         _ = try await client.snapshot()
-        try await Self.waitUntil { service.log.pings >= 3 }
+        try await waitUntil { service.log.pings >= 3 }
         _ = try await client.snapshot()
         await connected.finish()
 
         #expect(service.log.connections == 1)
-    }
-
-    private static func waitUntil(_ condition: @Sendable () -> Bool) async throws {
-        let deadline = ContinuousClock.now + asyncWaitLimit
-        while !condition() {
-            guard ContinuousClock.now < deadline else {
-                Issue.record("等待逾時")
-                return
-            }
-            try await Task.sleep(for: .milliseconds(10))
-        }
     }
 }
 

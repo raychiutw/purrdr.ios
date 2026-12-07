@@ -3890,6 +3890,17 @@
         }
       }
     },
+    "Collapse" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收起"
+          }
+        }
+      }
+    },
     "Collapsed" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9517,6 +9528,17 @@
         }
       }
     },
+    "No warnings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有警告"
+          }
+        }
+      }
+    },
     "None" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10327,6 +10349,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在主機上執行這行:"
+          }
+        }
+      }
+    },
+    "On the computer, turn on the setting that lets other devices connect." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在主機上，打開讓其他裝置連進來的設定。"
           }
         }
       }
@@ -13381,6 +13414,17 @@
         }
       }
     },
+    "Select Text" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選取文字"
+          }
+        }
+      }
+    },
     "Select a Chat" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14140,6 +14184,17 @@
         }
       }
     },
+    "Shows the full status bar" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示完整狀態列"
+          }
+        }
+      }
+    },
     "Shows the messages from while you were away" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14829,6 +14884,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "狀態"
+          }
+        }
+      }
+    },
+    "Status Bar" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "狀態列"
           }
         }
       }
@@ -15913,6 +15979,17 @@
         }
       }
     },
+    "The computer isn’t accepting connections" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機沒有接受連線"
+          }
+        }
+      }
+    },
     "The connection dropped" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16877,6 +16954,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這段對話還無法顯示。請在主機上更新這個 Agent 的 herdr 整合，再重新開啟聊天。"
+          }
+        }
+      }
+    },
+    "This computer couldn’t prove it’s the one you added, so Purrdr didn’t connect. Check the address, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機無法證明它就是你加入的那一台，所以 Purrdr 沒有連線。請檢查位址，再試一次。"
+          }
+        }
+      }
+    },
+    "This computer didn’t show who it is, so Purrdr didn’t connect. If you changed it on purpose, remove this host and add it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機沒有出示它的身分，所以 Purrdr 沒有連線。如果你是刻意更動，請移除這台主機再重新加入。"
+          }
+        }
+      }
+    },
+    "This computer doesn’t look like the one you added, so Purrdr didn’t connect. If you reinstalled it on purpose, remove this host and add it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機看起來不是你加入的那一台，所以 Purrdr 沒有連線。如果你是刻意重新安裝，請移除這台主機再重新加入。"
           }
         }
       }
@@ -19914,6 +20024,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "想先改設定嗎？展開這一區。"
+          }
+        }
+      }
+    },
+    "Warning" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "警告"
           }
         }
       }

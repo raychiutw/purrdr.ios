@@ -8,7 +8,7 @@ import PurrdrCore
 /// herdr 不轉送終端機模式，模擬器自己編碼滑鼠或滾輪一定會錯)。
 @MainActor
 @Observable
-public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding, LatestJumping, ProgramScrollReporting, LocalScrollReporting {
+public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding, LatestJumping, ProgramScrollReporting, LocalScrollReporting, StatusBarHosting, TerminalTextSelecting {
     public typealias Status = TerminalStatus
 
     /// 格數上限：herdr 會接受 5000 欄並回很大的 full frame。
@@ -48,6 +48,29 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     /// 離開最新(往上捲過):「回到最新」按鈕依它顯示(#922)。
     public var isAwayFromLatest: Bool { chrome.isAwayFromLatest }
 
+    /// 畫面上認出的 Claude Code 狀態列(#931);認不出是 `nil`。
+    public private(set) var statusBar: ClaudeStatusBar?
+    /// 狀態列是否展開:每次進入畫面都從收起開始,不記住。
+    public private(set) var isStatusBarExpanded = false
+    public func toggleStatusBar() {
+        guard statusBar != nil else { return }
+        isStatusBarExpanded.toggle()
+    }
+
+    private var lastScreenText: String?
+    /// 實際解析過畫面文字的次數(測試接縫:驗證同一段文字不重複解析)。
+    package private(set) var screenParseCount = 0
+
+    /// 畫面回報目前的畫面文字:每份輸出後呼叫,沒變就不解析也不寫。
+    public func setScreenText(_ text: String) {
+        guard text != lastScreenText else { return }
+        lastScreenText = text
+        screenParseCount += 1
+        let next = ClaudeStatusBar.parse(screen: text)
+        if next != statusBar { statusBar = next }
+        if next == nil, isStatusBarExpanded { isStatusBarExpanded = false }
+    }
+
     /// 這條連線的重播已畫進本機 scrollback(#902):之後滑動由模擬器捲。重播失敗或主機不認得時是 `false`,維持逐列送 `terminal.scroll`。
     private var isLocalScrollback = false
     private var replayRenderer: ((TerminalReplay) -> Void)?
@@ -70,6 +93,16 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         var next = chrome
         next.setLocalOffset(rows: rows)
         if next != chrome { chrome = next }
+    }
+
+    /// 「選取文字」的來源(#896):重播已畫進本機 scrollback 就取本機 buffer(含歷史),否則退回主機 `pane.read`。
+    public var textSource: TerminalTextSource { TerminalTextSource.resolve(replayRecognized: isLocalScrollback) }
+
+    /// 退回主機讀畫面時要的行數(只含主機當下保存的最近內容)。
+    package static let hostReadLines = 2_000
+
+    public func readHostText() async throws -> String {
+        try await client.readScreenText(paneID: paneID, lines: Self.hostReadLines)
     }
 
     public func attachReplayRenderer(_ renderer: @escaping (TerminalReplay) -> Void) {
@@ -263,6 +296,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
     /// 放開控制:送 release、關閉通道,Pane 在電腦上還原成原本的尺寸(離開畫面、App 進背景或鎖定)。
     /// 回到畫面時由 `resume()` 重新套用。
     public func hangUp() {
+        isStatusBarExpanded = false
         resizeTask?.cancel()
         replayTask?.cancel()
         replayDeadlineTask?.cancel()
