@@ -282,7 +282,7 @@ public final class HostUpdates {
     /// 使用者按「再試一次」或網路恢復(`retryNow`)會提前結束等待。
     nonisolated package static func backoff(afterFailures failures: Int, error: (any Error)? = nil, now: Date = Date()) -> Duration {
         if let relay = error as? RelayConnectionError, relay.isLimit {
-            return .seconds(ConnectionPathFailure.cooldown(for: relay, now: now))
+            return .seconds(relay.retryDelay(now: now))
         }
         return .seconds(min(30, 1 << min(failures - 1, 5)))
     }

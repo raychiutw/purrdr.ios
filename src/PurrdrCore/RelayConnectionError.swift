@@ -1,7 +1,7 @@
 import Foundation
 
-/// 中繼模式特有的連線失敗(診斷、換路與重連策略用;畫面文字由 `HostErrorText` 決定)。
-/// 放在核心:`ConnectionPathFailure`(換路規則)與畫面說明(`HostErrorText`、`ConnectionDiagnosis`)都要認得它。
+/// 中繼模式特有的連線失敗(診斷與重連等待用;畫面文字由 `HostErrorText` 決定)。
+/// 放在核心:重連等待(`retryDelay`)與畫面說明(`HostErrorText`、`ConnectionDiagnosis`)都要認得它。
 public enum RelayConnectionError: Error, Equatable, Sendable {
     /// 這台主機已有 3 支 app 在連線(#980 的畫面處理)。
     case deviceLimit
@@ -30,8 +30,21 @@ public enum RelayConnectionError: Error, Equatable, Sendable {
         self == .quotaExhausted || self == .closed(code: Self.quotaCloseCode)
     }
 
-    /// 額度用完、裝置已滿或沒開通:換個時間或換個連線方式才會好,app 不自動換路也不持續重撥。
+    /// 額度用完、裝置已滿或沒開通:換個時間或由使用者到主機設定改連線方式才會好,app 不持續重撥、不自動換連線方式。
     public var isLimit: Bool {
         isQuotaExhausted || self == .deviceLimit || self == .notEnabled
+    }
+
+    /// 這個失敗之後多久再重撥:額度用完等到下一個 UTC 0:00,沒開通 1 小時,其餘 300 秒(#980)。
+    public func retryDelay(now: Date) -> TimeInterval {
+        if isQuotaExhausted { return Self.secondsUntilNextUTCMidnight(from: now) }
+        if self == .notEnabled { return 3600 }
+        return 300
+    }
+
+    static func secondsUntilNextUTCMidnight(from now: Date) -> TimeInterval {
+        let day: TimeInterval = 86_400
+        let elapsed = now.timeIntervalSince1970.truncatingRemainder(dividingBy: day)
+        return day - (elapsed < 0 ? elapsed + day : elapsed)
     }
 }

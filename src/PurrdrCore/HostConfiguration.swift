@@ -98,8 +98,8 @@ public struct HostConfiguration: Sendable, Hashable, Identifiable {
     public var needsReconfirmation: Bool
     /// 主機服務的主機 ID(`welcome.host_id`):用來認出同一台主機，不是憑證。舊版主機沒有。不同步。
     public var hostServiceID: String?
-    /// 合併進來的其他連線方式(每種方式最多一個，不含 `connection`)。
-    /// 撥號順序是 `connections`(主要在前);讀不到時依序換路、連上後探測更優先的路徑(#899,`ConnectionPathSelector`)。
+    /// 只記錄、不做備援連線(2026-12-07 決定:連線方式由使用者主動設定,連不上就說明原因,不自動換路)。
+    /// 欄位留著讓 Keychain 與同步的 encode／decode 不破壞舊版 app 讀取;沒有任何程式寫入新值或讀它來換路。
     public var alternateConnections: [Connection]
     /// 使用者選擇「不合併」:不再被問，也不當合併候選。
     public var keepSeparate: Bool
@@ -138,40 +138,6 @@ public struct HostConfiguration: Sendable, Hashable, Identifiable {
     /// HTTPS 主機。
     public init(id: UUID = UUID(), name: String, hostService: HostServiceAddress) {
         self.init(id: id, name: name, connection: .https(hostService))
-    }
-
-    /// 主要連線方式加上合併進來的其他方式。
-    public var connections: [Connection] { [connection] + alternateConnections }
-    /// 指定連線方式的連線;沒有就 `nil`。
-    public func connection(for method: ConnectionMethod) -> Connection? { connections.first { $0.method == method } }
-
-    /// 依指定的連線方式順序重排(多路徑的撥號順序,#899):第一個成為主要連線方式。
-    /// 沒列到的方式接在後面、保持原順序;不存在的方式略過;重複的只算第一次。不增減連線方式,也不改任何位址。
-    public func reordered(_ methods: [ConnectionMethod]) -> HostConfiguration {
-        var order: [Connection] = []
-        for method in methods {
-            if let found = connection(for: method), !order.contains(where: { $0.method == method }) { order.append(found) }
-        }
-        order += connections.filter { candidate in !order.contains { $0.method == candidate.method } }
-        var host = self
-        host.connection = order[0]
-        host.alternateConnections = Array(order.dropFirst())
-        return host
-    }
-
-    /// 加上第二種(或第三種)連線方式,排在最後;這種方式已經有了就不動(每種方式最多一個)。
-    public func addingAlternate(_ added: Connection) -> HostConfiguration {
-        guard connection(for: added.method) == nil else { return self }
-        var host = self
-        host.alternateConnections.append(added)
-        return host
-    }
-
-    /// 移除某個備用連線方式;主要連線方式與不存在的方式不動。
-    public func removingAlternate(_ method: ConnectionMethod) -> HostConfiguration {
-        var host = self
-        host.alternateConnections.removeAll { $0.method == method }
-        return host
     }
 
     public var connectionMethod: ConnectionMethod { connection.method }
@@ -327,14 +293,15 @@ public enum HostMerge {
         guard let hostServiceID = added.hostServiceID, !added.keepSeparate else { return nil }
         return hosts.first {
             $0.id != added.id && $0.hostServiceID == hostServiceID && !$0.keepSeparate
-                && $0.connection(for: added.connectionMethod) == nil
+                && $0.connectionMethod != added.connectionMethod
         }
     }
 
-    /// 把 `added` 的連線方式併進 `existing`:保留既有主機的 id、名稱、Agent 設定與主要連線方式。
+    /// 把 `added` 併進 `existing`:保留既有主機的 id、名稱、Agent 設定與連線方式(不再記備用連線,連線方式由使用者主動設定);
+    /// 既有主機沒有主機身分釘選時沿用 `added` 的(#903),不丟掉已記下的身分。
     public static func merged(_ existing: HostConfiguration, with added: HostConfiguration) -> Result {
         var host = existing
-        host.alternateConnections += added.connections.filter { host.connection(for: $0.method) == nil }
+        host.hostIdentityPin = existing.hostIdentityPin ?? added.hostIdentityPin
         host.hostServiceID = existing.hostServiceID ?? added.hostServiceID
         return Result(host: host, retiredID: added.id)
     }
