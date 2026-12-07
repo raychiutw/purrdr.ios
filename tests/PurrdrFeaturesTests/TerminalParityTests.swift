@@ -92,6 +92,7 @@ struct TerminalParityTests {
     @Test("唯讀裝置:登入 Shell 入口留著(畫面顯示說明,不是整個藏起來)")
     func readOnlyDeviceStillListsLoginShell() {
         let state = HostState()
+        state.setHasLoginShell(true)
         state.readOnly.replace(isReadOnly: true)
         let host = HostConfiguration(name: "Build Box", hostService: HostServiceAddress("buildbox.tail1234.ts.net")!)
 
