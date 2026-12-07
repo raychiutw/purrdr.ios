@@ -391,6 +391,28 @@ struct TerminalCompositionTests {
         #expect(composition.handle(.deleteBackward, modifiers: .alt, modes: Self.normalScreen) == .send(.bytes(Data([0x1B, 0x7F]))))
     }
 
+    @Test("Kitty 旗標 8(全部按鍵送跳脫碼)下,無修飾的 Return 與 Backspace 也送 CSI u;只有旗標 1 時仍交給系統")
+    func kittyAllKeysPlainReturnAndBackspace() {
+        let composition = TerminalComposition()
+        let allKeys = TerminalProgramModes.hostReported(LoginShellInputModes(kittyKeyboardFlags: 8))
+        let both = TerminalProgramModes.hostReported(LoginShellInputModes(kittyKeyboardFlags: 9))
+        let disambiguate = TerminalProgramModes.hostReported(LoginShellInputModes(kittyKeyboardFlags: 1))
+
+        for modes in [allKeys, both] {
+            #expect(composition.handle(.returnKey, modifiers: [], modes: modes) == .send(.key(.enter, modifiers: [])))
+            #expect(composition.handle(.deleteBackward, modifiers: [], modes: modes) == .send(.key(.backspace, modifiers: [])))
+        }
+        #expect(composition.handle(.returnKey, modifiers: [], modes: disambiguate) == .system)
+        #expect(composition.handle(.deleteBackward, modifiers: [], modes: disambiguate) == .system)
+        // 編碼:旗標 8 下無修飾 Enter 是 CSI 13 u、Backspace 是 CSI 127 u。
+        #expect(TerminalKey.enter.bytes(kittyFlags: 8) == Data("\u{1B}[13u".utf8))
+        #expect(TerminalKey.backspace.bytes(kittyFlags: 8) == Data("\u{1B}[127u".utf8))
+        // 組字中仍交給輸入法。
+        var composing = TerminalComposition()
+        _ = composing.setMarkedText("ㄅ")
+        #expect(composing.handle(.returnKey, modifiers: [], modes: allKeys) == .system)
+    }
+
     @Test("組字期間 Kitty 的 Shift+Return 也不送,交給輸入法;Pane 終端機(看不到模式)的按鍵行為不變")
     func composingAndPaneUnchanged() {
         var composition = TerminalComposition()
