@@ -36,6 +36,6 @@ Codex 0.157.0 起,TUI 預設連到同一個使用者的**共用 app-server daemo
 ## Consequences
 
 - **Purrdr 自己開的 Codex Pane 目前拿不到即時層**:主機服務的 `agent.start` 與 Codex 啟動器照 herdr 建議固定帶 `--no-daemon`(purrdr.host `structure_operations.rs`),那些 TUI 不在 daemon 裡,即時層會回報 `thread_not_in_daemon`。要讓它們也有即時層,得另開票重新評估 `--no-daemon`(herdr#4649 與 Pane 身分)。使用者自己在 Pane 裡以預設方式跑的 Codex 才有即時層。
-- App 要處理 `conversation.live` 的草稿(以 item id 取代、`turn_completed` 或 `unavailable` 時丟掉)與不支援時的提示(purrdr.ios#905)。
+- ~~App 要處理 `conversation.live` 的草稿(以 item id 取代、`turn_completed` 或 `unavailable` 時丟掉)與不支援時的提示(purrdr.ios#905)。~~ **更新(2026-12-07)**:purrdr.ios#905 已 wontfix,**app 端不做 `conversation.live` 的草稿處理**,全 repo 沒有消費者;草稿的合併規則(以 item id 取代、`turn_completed` 或 `unavailable` 時丟掉)只是主機服務端與協定的約定。
 - 尚未以真 Codex TUI 對照:TUI 實際送的 `initialize` 與 `thread/resume` 參數、TUI 跑一輪時第三個 client 收到的事件,都只以腳本 client 的錄製驗證(purrdr.host 的 fixture 說明);上線前要用真 TUI 驗一次。
 - Windows 目前不接即時層(回報 `unsupported_platform`)。
