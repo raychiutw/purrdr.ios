@@ -39,7 +39,7 @@ struct RelayTransportTests {
         relay.wires[0].deliver(.closed(code: 1006))
         try await session.send("m2")
 
-        try await waitUntil { relay.log.connections == 2 && relay.hostDelivered == ["m1", "m2"] }
+        try await waitUntil { relay.log.connections == 2 && relay.log.resumeRequests.count == 2 && relay.hostDelivered == ["m1", "m2"] }
         let requests = relay.log.resumeRequests
         #expect(requests.count == 2)
         #expect(Set(requests.map(\.sessionID)).count == 1)
