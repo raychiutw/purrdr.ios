@@ -134,7 +134,9 @@ private struct QuestionPageView: View {
             ForEach(question.options.indices, id: \.self) { option in
                 optionRow(option)
             }
-            customEntry
+            if model.session.allowsCustomText(of: index) {
+                customEntry
+            }
         }
         .onAppear { isCustomOpen = !model.session.customText(of: index).isEmpty }
     }

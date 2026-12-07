@@ -49,6 +49,12 @@ public struct QuestionAnswerSession: Sendable, Equatable, Codable {
         return !selectedOptions[question].isEmpty || (customActive[question] && !trimmedText(question).isEmpty)
     }
 
+    /// 這題能不能自行輸入:主機明確回報 `allow_other == false`(Codex 有選項且不允許自訂)才不行,省略視為可以。
+    public func allowsCustomText(of question: Int) -> Bool {
+        guard questions.indices.contains(question) else { return false }
+        return questions[question].allowOther != false
+    }
+
     public func isSelected(option: Int, in question: Int) -> Bool {
         questions.indices.contains(question) && selectedOptions[question].contains(option)
     }
@@ -103,7 +109,7 @@ public struct QuestionAnswerSession: Sendable, Equatable, Codable {
 
     /// 自行輸入。多選與勾選並存;單選時取代已選(沒有文字就不算答案)。
     public mutating func setCustomText(_ text: String, of question: Int) {
-        guard questions.indices.contains(question) else { return }
+        guard questions.indices.contains(question), allowsCustomText(of: question) else { return }
         customTexts[question] = text
         let hasText = !trimmedText(question).isEmpty
         customActive[question] = hasText
