@@ -272,6 +272,15 @@ extension HostServiceAccess {
     ) -> HostServiceAccess {
         let tokens = InMemoryDeviceTokenStore(tokens: Dictionary(pairedHosts.map { ($0, UITestingHostServiceConnection.token) }, uniquingKeysWith: { first, _ in first }))
         let pairing = HostServicePairing(http: UITestingHostServiceHTTP())
+        // 拆成獨立的具名常數:放在三元運算式裡,編譯器會當掉(failed to produce diagnostic)。
+        var relayFake: (@MainActor (RelayAddress, @escaping @Sendable () throws -> String?) -> any HostConnection)?
+        if relayFakes {
+            relayFake = { _, deviceToken in
+                UITestingHostServiceConnection(
+                    base: base, deviceToken: deviceToken, directory: directory,
+                    hostService: UITestingHostServiceState(installedVersion: hostServiceVersion))
+            }
+        }
         return HostServiceAccess(
             tokens: tokens, pairing: pairing, deviceName: "iPhone",
             makeConnection: { _, deviceToken in
@@ -289,11 +298,7 @@ extension HostServiceAccess {
                 return connection
             },
             // 中繼主機(`-uiTestingRelayMode`,#1098)的連線也是同一個替身,畫面看到 Demo 的 Agent。
-            makeRelayConnection: relayFakes ? { _, deviceToken in
-                UITestingHostServiceConnection(
-                    base: base, deviceToken: deviceToken, directory: directory,
-                    hostService: UITestingHostServiceState(installedVersion: hostServiceVersion))
-            } : nil,
+            makeRelayConnection: relayFake,
             usesRelayFakes: relayFakes)
     }
 }
