@@ -72,6 +72,17 @@ struct ConversationClaudeHookOfferTests {
         #expect(setup.model.claudeHookOffer == nil)
     }
 
+    @Test("Codex 的聊天:Claude Code hook 入口不出現(只對 Claude Code),即使 hook 沒裝、也不會去讀狀態(#1048)")
+    func codexChatNeverOffersClaudeHook() async throws {
+        let (setup, hooks, _) = try Self.setup(hooks: Self.notInstalled)
+        await ConversationAnswerTests.expectPoll(setup, kind: "codex", screen: nil)
+        await setup.model.poll()
+        await setup.model.prepareClaudeHook()
+
+        #expect(setup.model.claudeHookOffer == nil)
+        #expect(hooks.needsLoad, "Codex 的聊天不該為 Claude hook 讀主機狀態")
+    }
+
     @Test("hook 已開啟:沒有入口")
     func activeShowsNothing() async throws {
         let (setup, _, _) = try Self.setup(hooks: ClaudeHooksState(isActive: true, claudeFound: true))

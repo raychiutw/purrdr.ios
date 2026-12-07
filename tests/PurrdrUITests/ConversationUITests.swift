@@ -30,6 +30,28 @@ final class ConversationUITests: XCTestCase {
             row.wait(for: NSPredicate(format: "exists == false"), timeout: 10), "回答後列沒有消失")
     }
 
+    /// Codex 手機核准與提問(#1048,`-demoCodexRequests`):notes(Codex,w3:p1)一開始有 Bash 核准卡——
+    /// 有指令與工作資料夾、只有「允許一次」與「拒絕」(沒有 Claude 的選項);允許後接著一張提問卡——選項在、沒有「先討論」;
+    /// 選一個選項後卡片結束(會改 notes 的狀態,不併進日常組)。
+    @MainActor
+    func testCodexApprovalThenQuestionCards() {
+        let app = XCUIApplication.launchUITestingConversation(paneID: "w3:p1", flags: [.demoCodexRequests])
+        let allow = app.element("approval.allowOnce")
+        XCTAssertTrue(allow.waitUntilExists(timeout: 15), "Codex 的聊天沒有核准卡")
+        XCTAssertTrue(app.element("approval.input").exists, "核准卡沒有顯示指令")
+        XCTAssertTrue(app.element("approval.workingFolder").exists, "核准卡沒有顯示工作資料夾")
+        XCTAssertTrue(app.element("approval.deny").exists, "核准卡沒有「拒絕」")
+        XCTAssertFalse(app.element("approval.option.0").exists, "Codex 的核准不該有 Claude 的選項")
+        allow.tap()
+
+        let option = app.element("question.option.0")
+        XCTAssertTrue(option.waitUntilExists(timeout: 10), "允許後沒有接著出現提問卡")
+        XCTAssertFalse(app.element("question.discuss").exists, "Codex 的提問不該有「先討論」")
+        option.tap()
+        XCTAssertTrue(
+            option.wait(for: NSPredicate(format: "exists == false"), timeout: 10), "選了選項後提問卡沒有結束")
+    }
+
     /// 送出的訊息：還沒確認的回音，或對話紀錄已確認的使用者泡泡(追蹤可能立刻讀到，#165)。
     @MainActor
     private func sentMessage(_ text: String, in app: XCUIApplication) -> XCUIElement {

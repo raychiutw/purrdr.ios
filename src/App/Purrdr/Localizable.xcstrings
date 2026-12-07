@@ -7669,6 +7669,17 @@
         }
       }
     },
+    "In %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位置:%@"
+          }
+        }
+      }
+    },
     "In Hosts, open this computer and tap Install or Update the Host Service." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20912,6 +20923,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的訊息。%@"
+          }
+        }
+      }
+    },
+    "Your note is too long. Keep it under 2,000 characters, then send again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "說明太長了,請縮短到 2,000 字以內再送出。"
           }
         }
       }

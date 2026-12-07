@@ -13,6 +13,9 @@ public enum AgentRequestFeature {
     public static let requests = "agent_requests"
     public static let questions = "agent_questions"
     public static let denyReason = "deny_reason"
+    /// Codex 的核准與提問經共用 daemon 送到裝置(purrdr.host#211)。旗標只代表這個主機服務版本會處理,不保證請求會來
+    /// (Windows 與 `--no-daemon` 不會產生);沒收到請求不是錯誤。
+    public static let codexApproval = "codex_approval"
 }
 
 /// 權限請求的回答選擇。
@@ -40,6 +43,8 @@ public enum AgentRequestError: Error, Equatable, Sendable {
     case gone
     /// 題目只能在終端機回答(`agent_request_terminal_only`);請求仍在等。
     case terminalOnly
+    /// 主機拒收拒絕理由(`invalid_message`:去空白後超過 2000 個字元);請求仍在等,可以改用短一點的理由再答。
+    case reasonRejected
 }
 
 /// 能收 Agent 請求、回答權限的主機服務連線。

@@ -199,6 +199,15 @@ struct ConversationDenyReasonSendTests {
         #expect(r.model.draft == "改用 rg")
     }
 
+    @Test("理由過長(主機拒收):說明字數上限,文字留著,卡片還在等、輸入列仍走拒絕理由(#1048)")
+    func overlongReasonExplainsLimit() async throws {
+        let r = try await Self.sendFailing(with: AgentRequestError.reasonRejected)
+        #expect(r.model.notice == .denyReasonTooLong)
+        #expect(r.model.draft == "改用 rg")
+        #expect(r.requests.board.cards.first?.isAwaiting == true)
+        #expect(r.model.sendsAsDenyReason)
+    }
+
     // MARK: - 指令不當理由
 
     @Test("以 / 或 ! 開頭的文字是指令:不分流、輸入列說明消失;改成一般文字又回來")

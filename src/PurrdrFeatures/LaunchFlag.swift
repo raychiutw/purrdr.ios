@@ -9,6 +9,7 @@ public enum LaunchFlag: String, CaseIterable, Sendable {
     case demoAgentFiles = "-demoAgentFiles"
     case demoAgentIntegration = "-demoAgentIntegration"
     case demoAntigravity = "-demoAntigravity"
+    case demoCodexRequests = "-demoCodexRequests"
     case demoCodexTitleEnabled = "-demoCodexTitleEnabled"
     case demoCodexTitleHostTooOld = "-demoCodexTitleHostTooOld"
     case demoCodexTitleUserConfigured = "-demoCodexTitleUserConfigured"

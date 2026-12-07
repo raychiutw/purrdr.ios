@@ -112,7 +112,7 @@ struct PermissionApprovalCard: View {
 
     @ViewBuilder
     private func details(_ permission: HostServiceProtocol.PermissionContent) -> some View {
-        let preview = ApprovalText.inputPreview(permission.toolInputJson)
+        let preview = ApprovalText.preview(toolName: permission.toolName, toolInputJSON: permission.toolInputJson)
         if !preview.isEmpty {
             ScrollView(.horizontal) {
                 Text(verbatim: preview)
@@ -123,6 +123,14 @@ struct PermissionApprovalCard: View {
             }
             .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 8))
             .accessibilityIdentifier("approval.input")
+        }
+        // Codex 的 shell 指令帶工作資料夾:讓人知道指令會在哪裡跑。
+        if let folder = ApprovalText.workingFolder(permission.toolInputJson) {
+            Text("In \(folder)")
+                .font(.footnote)
+                .foregroundStyle(.secondaryText)
+                .textSelection(.enabled)
+                .accessibilityIdentifier("approval.workingFolder")
         }
     }
 
@@ -223,6 +231,8 @@ struct PermissionApprovalCard: View {
             switch outcome {
             case .secretDetected:
                 reasonNotice = String(localized: "This note looks like it has a password or key. Remove it, or tap Deny.")
+            case .reasonTooLong:
+                reasonNotice = String(localized: "Your note is too long. Keep it under 2,000 characters, then send again.")
             case .failed:
                 failureNotice = String(localized: "Couldn’t send your answer. Try again.")
             case .sent, .sentReasonNotDelivered, .blocked, .ended, .terminalOnly:

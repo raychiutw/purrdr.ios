@@ -1,4 +1,5 @@
 import Foundation
+import PurrdrAgentFeatures
 import PurrdrCore
 @testable import PurrdrDemo
 import PurrdrHTTPS
@@ -122,5 +123,66 @@ struct DemoAgentRequestsTests {
         await #expect(throws: AgentRequestError.gone) {
             _ = try await connection.answerQuestion(agentRequestID: request.agentRequestId, action: .answer, answers: [], note: nil)
         }
+    }
+    // MARK: Codex 情境(#1048)
+
+    private func makeCodexConnection() -> HTTPSHostConnection {
+        HTTPSHostConnection(
+            transport: DemoHostServiceTransport(host: DemoHost(scenario: .codexRequests, sleep: { _ in })), deviceToken: { "demo-device-token" })
+    }
+
+    @Test("Codex 情境:握手宣告 codex_approval;其他情境不宣告")
+    func codexScenarioAdvertisesCodexApproval() async throws {
+        #expect(try await makeCodexConnection().hostFeatures().contains("codex_approval"))
+        #expect(try await makeConnection().hostFeatures().contains("codex_approval") == false)
+    }
+
+    @Test("Codex 情境:notes(w3:p1)一開始有 Bash 核准,選項空、指令與工作資料夾可解;其他情境沒有")
+    func codexScenarioStartsWithBashPermission() async throws {
+        var updates = try await makeCodexConnection().subscribeToAgentRequests().makeAsyncIterator()
+        let pending = try await Self.snapshot(&updates)
+        let codex = try #require(pending.first { $0.paneId == "w3:p1" })
+        #expect(codex.kind == .permission)
+        let permission = try #require(codex.permission)
+        #expect(permission.toolName == "Bash")
+        #expect(permission.options.isEmpty)
+        #expect(ApprovalText.workingFolder(permission.toolInputJson) != nil)
+
+        var plain = try await makeConnection().subscribeToAgentRequests().makeAsyncIterator()
+        #expect(try await Self.snapshot(&plain).contains { $0.paneId == "w3:p1" } == false)
+    }
+
+    @Test("Codex 情境:答了核准後接著開一張提問(不顯示討論、選項有描述);答完提問結束")
+    func codexPermissionThenQuestion() async throws {
+        let connection = makeCodexConnection()
+        var updates = try await connection.subscribeToAgentRequests().makeAsyncIterator()
+        let pending = try await Self.snapshot(&updates)
+        let permission = try #require(pending.first { $0.paneId == "w3:p1" })
+
+        _ = try await connection.answerPermission(agentRequestID: permission.agentRequestId, choice: .allowOnce)
+        #expect(try await Self.next(&updates) == .closed(id: permission.agentRequestId, outcome: .answered))
+        let question = try await Self.opened(&updates)
+        #expect(question.kind == .question)
+        #expect(question.paneId == "w3:p1")
+        let content = try #require(question.question)
+        #expect(content.discussAvailable == false)
+        #expect(content.terminalOnly == nil)
+        #expect(content.questions[0].options.allSatisfy { $0.description != nil })
+
+        let result = try await connection.answerQuestion(
+            agentRequestID: question.agentRequestId, action: .answer, answers: [.init(selected: ["Work"])], note: nil)
+        #expect(result.outcome == .adopted)
+    }
+
+    @Test("Codex 情境:拒絕並附理由,主機回報理由沒送到 Codex;一般拒絕沒有這個欄位")
+    func codexDenyReasonNotDelivered() async throws {
+        let withReason = makeCodexConnection()
+        _ = try await withReason.subscribeToAgentRequests()
+        let receipt = try await withReason.answerPermission(agentRequestID: DemoAgentRequests.codexPermissionRequestID, choice: .denyWithReason("改跑別的"))
+        #expect(receipt.reasonDelivered == false)
+
+        let plain = makeCodexConnection()
+        _ = try await plain.subscribeToAgentRequests()
+        #expect(try await plain.answerPermission(agentRequestID: DemoAgentRequests.codexPermissionRequestID, choice: .deny).reasonDelivered == nil)
     }
 }

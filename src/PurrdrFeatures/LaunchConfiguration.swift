@@ -31,13 +31,16 @@ public struct LaunchConfiguration: Equatable, Sendable {
         case codexTitleEnabled
         case codexTitleUserConfigured
         case codexTitleHostTooOld
+        /// Codex 手機核准與提問(#1048):notes(Codex,`w3:p1`)一開始有一張 Bash 核准卡,答了之後接著一張提問卡;
+        /// 拒絕並附理由時主機回報理由沒送到 Codex。
+        case codexRequests
 
         /// 優先順序(前面的贏);`standard` 不在內。
         public static let priorityOrder: [DemoScenario] = [
             .tailscaleCheck, .transcriptPending, .largeOutputOnPrompt, .toolBurst, .agentFiles, .sentImages, .antigravity, .longToolOutput,
             .needsYouWithStatusBanner, .needsYouLater, .goesOffline, .usageReadDelayed, .agentIntegration,
             .deviceApproval, .deviceApprovalReadOnly, .codexTitleNotFound, .codexTitleUnreadable, .codexTitleInstallFails,
-            .codexTitleEnabled, .codexTitleUserConfigured, .codexTitleHostTooOld,
+            .codexTitleEnabled, .codexTitleUserConfigured, .codexTitleHostTooOld, .codexRequests,
         ]
 
         /// 對應的啟動旗標;`standard` 沒有。
@@ -65,6 +68,7 @@ public struct LaunchConfiguration: Equatable, Sendable {
             case .codexTitleEnabled: .demoCodexTitleEnabled
             case .codexTitleUserConfigured: .demoCodexTitleUserConfigured
             case .codexTitleHostTooOld: .demoCodexTitleHostTooOld
+            case .codexRequests: .demoCodexRequests
             }
         }
     }
