@@ -76,6 +76,9 @@ final class HostConnectionManager {
                 throw error
             }
             await channel.disconnect()
+        case .relay:
+            // 中繼要領憑證與握手,不為探測另開;中繼網址由後台下發(#1047)接上前也不能用。
+            throw HostServiceError.unsupported("relay")
         }
     }
 
