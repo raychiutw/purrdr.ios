@@ -125,6 +125,7 @@ struct TerminalParityTests {
         #expect(shells.read { $0.attaches } == ["sh1"])
         await LoginShellModelTests.eventually { model.status == .connected }
         #expect(model.status == .connected)
+        #expect(model.notice == nil, "shell 還在,不顯示「原本的終端機已結束」(#1113)")
     }
 
     @Test("連續 too_slow 時,接回成功(收到重播)後退避從頭算")
