@@ -1662,16 +1662,24 @@ public final class ConversationModel {
         await submit(text)
     }
 
-    /// 把輸入列的文字當核准的拒絕理由送出(#976)。理由送出(含主機說沒送到 Agent)才清輸入框;
-    /// 機密、連線問題、請求已結束時文字留著、說明原因,不提供「仍要送出」。
+    /// 把輸入列的文字當核准的拒絕理由送出(#976、#1063)。與一般送出一樣先清掉送出的那段文字,
+    /// 送出期間新打的字因此不會被吃掉;沒送出(機密、連線問題、請求已結束、過長)或主機說理由沒送到 Agent 時,
+    /// 理由原文放回輸入框(接在新打的字前面)並說明原因,不提供「仍要送出」。
     private func sendAsDenyReason(_ text: String) async {
         guard let requests = agentRequests else { return }
         isSending = true
         defer { isSending = false }
         notice = nil
-        switch await requests.answer(.denyWithReason(text), forPane: paneID) {
-        case .sent, .sentReasonNotDelivered:
-            draft = ""
+        draft = ""
+        let outcome: AgentRequestsModel.AnswerOutcome = await requests.answer(.denyWithReason(text), forPane: paneID)
+        if outcome == .sent { return }
+        putBackInDraft(text)
+        switch outcome {
+        case .sent:
+            break
+        case .sentReasonNotDelivered:
+            // 拒絕已送出、核准已結束,輸入列回到一般送出;理由放回讓使用者能當一般訊息再送。
+            notice = .denyReasonNotDelivered
         case .secretDetected:
             notice = .denyReasonHasSecret
         case .terminalOnly:
@@ -2720,7 +2728,9 @@ public enum SendNotice: Sendable, Equatable {
     case denyReasonEnded
     /// 這個核准只能到終端機回答,拒絕理由沒有送出(#976)。
     case denyReasonTerminalOnly
-    /// 主機拒收理由(超過字數上限):請求仍在等,文字留在輸入框,請使用者縮短。
+    /// 拒絕已送出,但主機說理由沒送到 Agent(#1063):理由原文放回輸入框,可當一般訊息再送。
+    case denyReasonNotDelivered
+    /// 理由超過字數上限(端上預檢或主機拒收):請求仍在等,文字留在輸入框,請使用者縮短。
     case denyReasonTooLong
 }
 

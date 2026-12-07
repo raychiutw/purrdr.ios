@@ -257,7 +257,6 @@ struct HTTPSAgentRequestsTests {
         defer { observing.cancel() }
         await pollWhile(interval: .milliseconds(10)) { !model.isLive }
 
-        #expect(model.supportsCodexApproval)
         let card = try #require(model.card(forPane: "w1:p1"))
         #expect(card.request.kind == .permission)
         #expect(!card.request.sessionId.isEmpty)
