@@ -59,7 +59,8 @@ extension HostServiceProtocol.AgentsListResult {
                 .init(
                     paneId: pane.id, workspaceId: pane.workspaceID, tabId: pane.tabID, focused: false, cwd: pane.cwd, agent: pane.agentKind,
                     agentStatus: agentStatusByPane[pane.id].flatMap { HostServiceProtocol.AgentStatus(rawValue: $0.rawValue) } ?? .unknown,
-                    terminalTitleStripped: pane.terminalTitle)
+                    terminalTitleStripped: pane.terminalTitle,
+                    shellActivity: pane.shellActivity.map { $0 == .working ? HostServiceProtocol.ShellActivity.working : .idle })
             },
             layouts: snapshot.layouts?.map { layout in
                 .init(

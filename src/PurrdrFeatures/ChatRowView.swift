@@ -128,6 +128,11 @@ struct ChatRowView: View {
             parts += [AgentID(herdrName: kind).displayName, String(localized: status.title)]
         case .terminal:
             parts += [String(localized: "Terminal")]
+            switch tab.shellActivity {
+            case .working: parts.append(String(localized: AgentStatus.working.title))
+            case .idle: parts.append(String(localized: AgentStatus.idle.title))
+            case nil: break
+            }
         }
         if let agent = tab.agent {
             parts += [
