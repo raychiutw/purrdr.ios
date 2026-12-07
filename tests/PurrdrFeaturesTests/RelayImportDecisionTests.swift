@@ -1,5 +1,6 @@
 import Foundation
 import PurrdrCore
+import PurrdrHTTPS
 @testable import PurrdrFeatures
 import PurrdrTestSupport
 import Testing
