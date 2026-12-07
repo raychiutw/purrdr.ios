@@ -161,16 +161,6 @@ public struct HostServiceRelayInstaller: RelayHostInstalling {
         guard case .relayInstallResult = reply else { throw HostServiceError.unexpectedResponse }
     }
 
-    static func data(hex: String) -> Data? {
-        guard hex.utf8.count % 2 == 0 else { return nil }
-        var data = Data()
-        var index = hex.startIndex
-        while index < hex.endIndex {
-            let next = hex.index(index, offsetBy: 2)
-            guard let byte = UInt8(hex[index..<next], radix: 16) else { return nil }
-            data.append(byte)
-            index = next
-        }
-        return data
-    }
+    /// 嚴格的 ASCII 十六進位解碼(與主機身分驗證共用同一份,不收正負號與非 ASCII)。
+    static func data(hex: String) -> Data? { HostIdentityVerifier.bytes(hex: hex) }
 }
