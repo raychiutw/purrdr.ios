@@ -21,9 +21,11 @@ struct HostConnectionFlowIdentityPinTests {
     private func flow(
         store: MemoryHostStore, existing: HostConfiguration? = nil, identity: HostIdentityFixture?, tokens: InMemoryDeviceTokenStore = InMemoryDeviceTokenStore()
     ) async -> HostConnectionFlow {
+        let provider: (@Sendable (String?) -> HostServiceProtocol.HostIdentity?)? = identity.map { fixture in
+            { @Sendable (challenge: String?) -> HostServiceProtocol.HostIdentity? in fixture.identity(challenge: challenge) }
+        }
         let service = await InMemoryHostService.serving(
-            recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")], hostIdentity: identity.map { fixture in { fixture.identity(challenge: $0) } }
-        )
+            recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")], hostIdentity: provider)
         let access = HostServiceAccess(tokens: tokens, pairing: HostServicePairing(http: PairOnlyHTTP()), deviceName: "iPhone") { _, _ in
             service.connection()
         }
@@ -40,7 +42,10 @@ struct HostConnectionFlowIdentityPinTests {
         let draft = HostConnectionDraft(name: "Studio", connection: .https(Self.address, pairingCode: "K7QM-2XPA"))
 
         await flow.test(draft)
-        guard case .connected = flow.phase else { return Issue.record("沒有連上:\(flow.phase)") }
+        guard case .connected = flow.phase else {
+            Issue.record("沒有連上:\(flow.phase)")
+            return
+        }
         let saved = try #require(flow.save(draft))
 
         #expect(saved.hostIdentityPin == fixture.fingerprint)
@@ -74,7 +79,10 @@ struct HostConnectionFlowIdentityPinTests {
 
         await flow.test(draft)
 
-        guard case .failed = flow.phase else { return Issue.record("應該失敗:\(flow.phase)") }
+        guard case .failed = flow.phase else {
+            Issue.record("應該失敗:\(flow.phase)")
+            return
+        }
         #expect(flow.save(draft) == nil)
     }
 
@@ -85,7 +93,10 @@ struct HostConnectionFlowIdentityPinTests {
         let draft = HostConnectionDraft(name: "Studio", connection: .https(Self.address, pairingCode: "K7QM-2XPA"))
 
         await flow.test(draft)
-        guard case .connected = flow.phase else { return Issue.record("沒有連上:\(flow.phase)") }
+        guard case .connected = flow.phase else {
+            Issue.record("沒有連上:\(flow.phase)")
+            return
+        }
         let saved = try #require(flow.save(draft))
 
         #expect(saved.hostIdentityPin == nil)

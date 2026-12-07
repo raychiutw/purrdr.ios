@@ -7,7 +7,7 @@ import Testing
 @Suite("測試實際等待守門", .timeLimit(.minutes(1)))
 struct ActualSleepGuardTests {
     /// 目前 tests/ 底下(不含本檔)`Task.sleep` 的出現次數上限。第一批:移除 DemoHostTests 一處 500 ms 的多餘等待(後面的 `eventually` 本來就會輪詢)。
-    static let ceiling = 222
+    static let ceiling = 215
 
     private static var testsRoot: URL {
         URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
