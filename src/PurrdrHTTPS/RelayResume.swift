@@ -11,8 +11,9 @@ public struct RelayReplaySettings: Equatable, Sendable {
     public var retention: Duration
 
     public init(bytes: Int = 2 * 1024 * 1024, frames: Int = 256, retention: Duration = .seconds(30)) {
-        self.bytes = bytes
-        self.frames = frames
+        // 負值沒有意義(緩衝清不空會無窮迴圈),夾成 0:每則都立刻丟掉。
+        self.bytes = max(0, bytes)
+        self.frames = max(0, frames)
         self.retention = retention
     }
 }
@@ -33,7 +34,13 @@ public struct RelaySendBuffer: Sendable {
     /// 已經不在緩衝裡的最大序號(被 ack、被丟掉或過期);對方回報的最後序號比它小就補不回來。
     private var discardedThrough: UInt64 = 0
 
-    public init(settings: RelayReplaySettings = RelayReplaySettings()) { self.settings = settings }
+    public init(settings: RelayReplaySettings = RelayReplaySettings()) {
+        // 欄位是 `var`,建構後可能被改成負值:這裡再夾一次。
+        var clamped = settings
+        clamped.bytes = max(0, settings.bytes)
+        clamped.frames = max(0, settings.frames)
+        self.settings = clamped
+    }
 
     /// 最後送出的序號(還沒送過是 0)。
     public var lastSent: UInt64 { nextSeq - 1 }

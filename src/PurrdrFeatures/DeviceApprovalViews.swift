@@ -20,7 +20,7 @@ struct DeviceApprovalWaitingContent: View {
                 .controlSize(.large)
             Text("Waiting for approval")
                 .font(.headline)
-            Text("Open Purrdr on a device you already use with this computer.")
+            Text("Open Purrdr on a device you already use with this host.")
                 .multilineTextAlignment(.center)
             if let code {
                 Text("When it asks, type this number:")

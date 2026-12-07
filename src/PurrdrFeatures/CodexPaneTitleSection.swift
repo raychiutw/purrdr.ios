@@ -14,7 +14,7 @@ struct CodexPaneTitleSection: View {
             // 連得上、但主機服務沒宣告這項功能:不給開關與按鈕,只給更新提示(不退回 SSH)。
             section {
                 HostServiceCommandRows(
-                    message: "Update the host service to use the Codex title setting. Run this on the computer:",
+                    message: "Update the host service to use the Codex title setting. Run this on the host:",
                     commands: HostServiceUpdates.commands(installed: installed ?? "0.0.0"), identifier: "hostStatus.codexTitle.needsUpdate")
             }
         case .loading:

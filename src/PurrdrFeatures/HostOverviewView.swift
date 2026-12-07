@@ -284,7 +284,7 @@ struct HostStatusRow: View {
 
     private var subtitle: Text {
         switch overview.status {
-        case .demo: Text("Try Purrdr with sample conversations. Nothing connects to a computer.")
+        case .demo: Text("Try Purrdr with sample conversations. Nothing connects to a host.")
         case .connecting, .online: Text(verbatim: connectionText)
         case .readOnly: Text("This device can only look. It can’t send or answer.")
         case .offline(let message, let last):

@@ -103,4 +103,28 @@ struct UploadedImagesTests {
         ])])
         #expect(preview?.text == "Look")
     }
+
+    @Test("新格式:主機把配對的 isMeta 來源註記併回 prompt,路徑在圖片計數之前;只有 `[Image #N]` 沒有路徑行也取得到(#1077)")
+    func pairedSourceNotes() throws {
+        let a = "/var/folders/zz/demo/T/purrdr-uploads-501/a-1.png"
+        let b = #"C:\Users\Demo User\AppData\Local\Temp\purrdr-uploads\b-2.jpg"#
+        let bubble = try #require(bubble([
+            .text("Compare\n\n[Image #1] [Image #2]"), .text("[Image: source: \(a)]"), .text("[Image: source: \(b)]"), .images(2),
+        ]))
+        #expect(bubble.text == "Compare")
+        #expect(bubble.imageCount == 2)
+        #expect(bubble.imagePaths == [a, b])
+    }
+
+    @Test("新舊格式並存:同一路徑出現在路徑行與來源註記只算一次;沒有來源的舊紀錄(只有圖片計數)沒有路徑但仍算張數")
+    func mixedAndPathless() throws {
+        let path = "/tmp/purrdr-uploads-501/a-1.png"
+        let mixed = try #require(bubble([.text("Hi\n\n\(path)"), .text("[Image: source: \(path)]"), .images(1)]))
+        #expect(mixed.imagePaths == [path])
+        #expect(mixed.imageCount == 1)
+        let pathless = try #require(bubble([.text("Hi\n\n[Image #1]"), .images(1)]))
+        #expect(pathless.text == "Hi")
+        #expect(pathless.imageCount == 1)
+        #expect(pathless.imagePaths.isEmpty)
+    }
 }

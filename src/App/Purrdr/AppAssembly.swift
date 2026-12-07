@@ -63,8 +63,8 @@ enum AppAssembly {
 
         let hosts = HostsModel(environment.makeHosts(push))
         if environment.startsInDemoMode { hosts.enterDemoMode() }
-        // 「中繼模式」只對營運者開通的會員出現(#979)。
-        hosts.relayAvailability = { member.relayModeAvailable }
+        // 0.58.0 不露出「中繼模式」(#1067):編輯器還沒有啟用動作,選了會是死路。
+        // 刻意不接 `hosts.relayAvailability`(預設關);純中繼配對流程(#1044–#1046)完成後再接 `member.relayModeAvailable`。
         environment.relayNotEnabled.handler = { member.reportRelayNotEnabled() }
         hosts.haptics = SystemHaptics()
         hosts.diagnosticEvents = environment.diagnosticEvents

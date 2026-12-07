@@ -1,7 +1,7 @@
 import XCTest
 
-/// Codex 標題設定(#1014):設定 › 主機 › Agent › Codex 的一列。開啟前每次都先確認並說明會改的檔案、同意前不改;
-/// 還原不用再問;找不到 Codex、設定檔讀不了、寫入失敗各自有白話說明。XXXL 字級。
+/// Codex 標題設定(#1014):設定 › 主機 › Agent › Codex 的一列。開啟前每次都先確認並說明會改的檔案、同意前不改;還原不用再問。XXXL 字級。
+/// 找不到 Codex、設定檔讀不了、寫入失敗、已開啟(Purrdr 或使用者設的)各狀態的規則由 `CodexPaneTitleSettingsModelTests` 守住(#1076:UI 測試不重複驗規則)。
 final class CodexPaneTitleUITests: XCTestCase {
     static let xxxl = "UICTContentSizeCategoryXXXL"
     static let ax5 = "UICTContentSizeCategoryAccessibilityXXXL"
@@ -72,55 +72,6 @@ final class CodexPaneTitleUITests: XCTestCase {
             XCTAssertTrue(stateLabel(app).hasSuffix("Off"), "還原後應是沒開:\(stateLabel(app))")
             XCTAssertFalse(app.buttons["hostStatus.codexTitle.confirmInstall"].exists, "還原不該再問")
         }
-    }
-
-    @MainActor
-    func testCodexNotFoundExplainsAndOffersNothing() {
-        let app = openCodexDetail([.demoCodexTitleNotFound])
-
-        XCTAssertTrue(app.element("hostStatus.codexTitle.missing").waitUntilExists(timeout: 10), "找不到 Codex 沒有說明")
-        XCTAssertFalse(app.buttons["hostStatus.codexTitle.turnOn"].exists, "找不到 Codex 不該能開啟")
-    }
-
-    @MainActor
-    func testUnreadableConfigExplainsAndOffersNothing() {
-        let app = openCodexDetail([.demoCodexTitleUnreadable])
-
-        XCTAssertTrue(app.element("hostStatus.codexTitle.unreadable").waitUntilExists(timeout: 10), "設定檔讀不了沒有說明")
-        XCTAssertFalse(app.buttons["hostStatus.codexTitle.turnOn"].exists, "設定檔讀不了不該能開啟")
-    }
-
-    @MainActor
-    func testInstallFailureShowsReasonAndStaysOff() {
-        let app = openCodexDetail([.demoCodexTitleInstallFails])
-
-        app.buttons["hostStatus.codexTitle.turnOn"].tap()
-        app.buttons["hostStatus.codexTitle.confirmInstall"].firstMatch.tap()
-
-        XCTAssertTrue(app.element("hostStatus.codexTitle.actionError").waitUntilExists(timeout: 10), "寫入失敗沒有說明")
-        XCTAssertTrue(stateLabel(app).hasSuffix("Off"), "失敗後仍應是沒開:\(stateLabel(app))")
-        XCTAssertTrue(app.buttons["hostStatus.codexTitle.turnOn"].exists, "失敗後要能再試一次")
-    }
-
-    @MainActor
-    func testAlreadyEnabledByPurrdrOffersRestoreOnly() {
-        let app = openCodexDetail([.demoCodexTitleEnabled])
-
-        XCTAssertTrue(app.buttons["hostStatus.codexTitle.restore"].waitUntilExists(timeout: 10), "已開啟(Purrdr 加的)沒有還原")
-        XCTAssertTrue(stateLabel(app).hasSuffix("On"), "起始應是已開啟:\(stateLabel(app))")
-        XCTAssertFalse(app.buttons["hostStatus.codexTitle.turnOn"].exists, "已開啟不該再有開啟鈕")
-        app.buttons["hostStatus.codexTitle.restore"].tap()
-        XCTAssertTrue(app.buttons["hostStatus.codexTitle.turnOn"].waitUntilExists(timeout: 10), "還原後沒有回到可開啟")
-    }
-
-    @MainActor
-    func testUserConfiguredCannotBeRestored() {
-        let app = openCodexDetail([.demoCodexTitleUserConfigured])
-
-        XCTAssertTrue(app.element("hostStatus.codexTitle.onHint").waitUntilExists(timeout: 10), "沒有已開啟的說明")
-        XCTAssertTrue(stateLabel(app).hasSuffix("On"), "起始應是已開啟:\(stateLabel(app))")
-        XCTAssertFalse(app.buttons["hostStatus.codexTitle.restore"].exists, "使用者自己設的不該能還原")
-        XCTAssertFalse(app.buttons["hostStatus.codexTitle.turnOn"].exists, "已開啟不該再有開啟鈕")
     }
 
     /// 主機連得上、但主機服務沒宣告這項功能:不給開關與按鈕,只有更新提示與指令(不退回 SSH)。

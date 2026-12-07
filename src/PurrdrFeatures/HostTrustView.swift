@@ -28,7 +28,7 @@ struct HostTrustView: View {
                             .accessibilityIdentifier("hostTrust.fingerprint")
                         InstructionView(
                             instruction: AddHostGuideInstruction(
-                                text: String(localized: "To check it yourself, run this on that computer and compare:"),
+                                text: String(localized: "To check it yourself, run this on that host and compare:"),
                                 command: HostKeyFingerprint.compareCommand(on: operatingSystem)))
                     }
                     .accessibilityIdentifier("hostTrust.details")

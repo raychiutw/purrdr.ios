@@ -33,6 +33,9 @@ package struct RelayEstablishedLink: Sendable {
 package actor RelayResumableSession: WebSocketSession {
     /// 一次斷線最多重連幾次(含第一次立刻重連);間隔從 0.5 秒倍增、上限 4 秒,總長不超過緩衝保留時間。
     package static let maximumReconnectAttempts = 12
+    /// 心跳送出 ping 後等 pong 的上限:比聊天畫面的快速心跳逾時(5 秒)短,半開的連線由這裡先發現並重連,
+    /// 不必等上層把整條連線當成斷線。
+    package static let pongTimeout: Duration = .seconds(4)
 
     private struct Active {
         var wire: any RelayWireSession
@@ -44,6 +47,8 @@ package actor RelayResumableSession: WebSocketSession {
     private let settings: RelayReplaySettings
     private let now: @Sendable () -> ContinuousClock.Instant
     private let sleep: Sleep
+    private let deadlineSleep: Sleep
+    private let pongTimeoutDuration: Duration
     private let plaintextError: @Sendable (Data) -> (any Error)?
     private let reestablish: @Sendable (RelayResumeRequest) async throws -> RelayEstablishedLink
 
@@ -63,6 +68,8 @@ package actor RelayResumableSession: WebSocketSession {
         first: RelayEstablishedLink, sessionID: String, settings: RelayReplaySettings = RelayReplaySettings(),
         now: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now },
         sleep: @escaping Sleep = Sleeping.task,
+        deadlineSleep: @escaping Sleep = Sleeping.task,
+        pongTimeout: Duration = RelayResumableSession.pongTimeout,
         plaintextError: @escaping @Sendable (Data) -> (any Error)? = { _ in nil },
         reestablish: @escaping @Sendable (RelayResumeRequest) async throws -> RelayEstablishedLink
     ) {
@@ -70,6 +77,8 @@ package actor RelayResumableSession: WebSocketSession {
         self.settings = settings
         self.now = now
         self.sleep = sleep
+        self.deadlineSleep = deadlineSleep
+        self.pongTimeoutDuration = pongTimeout
         self.plaintextError = plaintextError
         self.reestablish = reestablish
         buffer = RelaySendBuffer(settings: settings)
@@ -115,20 +124,24 @@ package actor RelayResumableSession: WebSocketSession {
                 }
             case .control(let text):
                 // 主機離線(`peer down`):這條線等不到東西,重連(主機回來後 1–8 秒內接得回)。
-                if text.contains("\"peer\"") && text.contains("\"down\"") { await linkFailed(active.generation) }
+                if RelayControlNotice(parsing: text) == .peerDown { await linkFailed(active.generation) }
             case .binary(let data):
                 if let delivered = try await handle(data, on: active.generation) { return delivered }
             }
         }
     }
 
-    /// 心跳:斷線重連期間不當成失敗(重連自己有期限)。
+    /// 心跳:等到 pong 才算(`WebSocketSession.sendPing` 的契約);`pongTimeout` 內沒有 pong 就當這條線半開,
+    /// 關掉它並重連、補送。斷線重連期間不當成失敗(重連自己有期限)。
     package func sendPing() async throws {
         guard let active = link else { return }
         // 順便補送還沒確認的 ack,對方才能丟掉緩衝。
         if received.hasUnacknowledged { enqueueAck() }
         await drain()
-        do { try await active.wire.sendPing() } catch {
+        let wire = active.wire
+        do {
+            try await HostCommandDeadline.run(pongTimeoutDuration, sleep: deadlineSleep) { try await wire.sendPing() }
+        } catch {
             if error is CancellationError { throw error }
             await linkFailed(active.generation)
         }
@@ -253,12 +266,18 @@ package actor RelayResumableSession: WebSocketSession {
         await active.wire.close()
     }
 
-    /// 重連的錯誤是否重試也沒用(額度、沒開通、配對失效、版本不合、拿不到中繼網址、被取消)。
-    private static func isFatal(_ error: any Error) -> Bool {
+    /// 重連的錯誤是否重試也沒用(額度、裝置已滿、沒開通、配對失效、版本不合、握手被拒、拿不到中繼網址、被取消)。
+    static func isFatal(_ error: any Error) -> Bool {
         if error is CancellationError || error is RelayEndpointError { return true }
-        switch error as? RelayConnectionError {
-        case .quotaExhausted?, .notEnabled?, .pairingInvalid?, .unsupportedSuite?, .unsupportedResumeVersion?: return true
-        default: return false
+        guard let relay = error as? RelayConnectionError else { return false }
+        switch relay {
+        // 裝置已滿、確定性的握手失敗(主機身分不符、被拒)重試也不會好,不轟炸(#980)。
+        case .quotaExhausted, .notEnabled, .pairingInvalid, .unsupportedSuite, .unsupportedResumeVersion, .deviceLimit, .handshakeFailed:
+            return true
+        // 4429 是額度用完的明確結束;其他關閉碼(例如被回收的 1006)可以重試。
+        case .closed(let code): return code == RelayConnectionError.quotaCloseCode
+        // 主機忙:重連有次數上限。
+        case .overloaded: return false
         }
     }
 

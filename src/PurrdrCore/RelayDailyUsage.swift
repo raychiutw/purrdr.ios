@@ -31,7 +31,8 @@ public struct RelayDailyUsage: Sendable, Equatable {
     /// 80% 起算接近上限;上限為 0 或已用完是用完。
     public var level: RelayUsageLevel {
         if used >= limit { return .exhausted }
-        if used * 5 >= limit * 4 { return .nearLimit }
+        // 80% 起算;用 128 位元整數,後台給極大值也不會溢位。
+        if Int128(used) * 5 >= Int128(limit) * 4 { return .nearLimit }
         return .normal
     }
 }

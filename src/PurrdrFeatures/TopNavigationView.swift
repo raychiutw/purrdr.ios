@@ -341,7 +341,7 @@ private struct RootTabs<Chats: View>: View {
             Button("Keep Separate", role: .cancel) { try? hosts.declinePendingMerge() }
                 .accessibilityIdentifier("hosts.merge.decline")
         } message: { pending in
-            Text("“\(pending.addedName)” and “\(pending.keptName)” look like the same computer. Merge them into one host? Purrdr keeps the connection settings of “\(pending.keptName)”.")
+            Text("“\(pending.addedName)” and “\(pending.keptName)” look like the same host. Merge them into one host? Purrdr keeps the connection settings of “\(pending.keptName)”.")
         }
         .alert("Key left on the host", isPresented: leftBehindPrompt, presenting: hosts.deviceKeyLeftBehind) { leftBehind in
             Button("Copy Command") {

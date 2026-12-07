@@ -127,7 +127,7 @@ package enum HostErrorText {
         case .pairingInvalid:
             return RelayGuidance(
                 concernsHost: false, headline: String(localized: "Relay Mode needs to be set up again"),
-                steps: [String(localized: "In Hosts, open this host and turn Relay Mode on again.")])
+                steps: [String(localized: "Open this host’s settings in Hosts and choose another way to connect.")])
         case .overloaded:
             return RelayGuidance(
                 concernsHost: true, headline: String(localized: "The host is busy"),

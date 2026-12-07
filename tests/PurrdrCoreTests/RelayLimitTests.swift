@@ -38,6 +38,34 @@ struct RelayLimitTests {
         #expect(RelayConnectionError.quotaExhausted.retryDelay(now: midnight) == 86_400)
     }
 
+    @Test("領憑證時沒登入:原樣丟 signedOut,不當成沒開通、不通知上層(#1067)")
+    func signedOutIsNotNotEnabled() async throws {
+        let backend = MemberSessionPushDevicesTests.FakeBackend([:])
+        let session = MemberSession(transport: backend, tokenStore: InMemoryTokenStore())
+        let deviceID = try #require(PushDeviceID(rawValue: "0123456789abcdef"))
+        let notEnabledCalls = Mutex<Int>(0)
+        let tickets = MemberRelayTickets(
+            session: session, keyHash: String(repeating: "ab", count: 32), deviceID: deviceID,
+            onNotEnabled: { notEnabledCalls.withLock { $0 += 1 } })
+
+        await #expect(throws: BackendError.signedOut) { _ = try await tickets.ticket() }
+        #expect(notEnabledCalls.withLock { $0 } == 0)
+    }
+
+    @Test("領憑證時被取消:丟 CancellationError,不轉成連不上(#1067)")
+    func cancellationIsNotUnreachable() async throws {
+        struct Cancelling: BackendTransport {
+            func send(_ request: BackendRequest) async throws -> BackendResponse { throw CancellationError() }
+        }
+        let tokens = InMemoryTokenStore()
+        try tokens.setRefreshToken("refresh-1")
+        let session = MemberSession(transport: Cancelling(), tokenStore: tokens)
+        let deviceID = try #require(PushDeviceID(rawValue: "0123456789abcdef"))
+        let tickets = MemberRelayTickets(session: session, keyHash: String(repeating: "ab", count: 32), deviceID: deviceID)
+
+        await #expect(throws: CancellationError.self) { _ = try await tickets.ticket() }
+    }
+
     @Test("領憑證的錯誤碼對應:額度、裝置已滿、沒開通、配對失效;沒開通時通知上層")
     func ticketErrorCodes() async throws {
         let table: [(String, Int, RelayConnectionError)] = [

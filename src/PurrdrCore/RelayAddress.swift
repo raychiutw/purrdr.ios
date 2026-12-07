@@ -61,9 +61,6 @@ public enum RelayModeAvailability {
     public static func selectableMethods(relayAvailable: Bool) -> [HostConfiguration.ConnectionMethod] {
         [.tailscaleSSH, .openSSH, .https] + (relayAvailable ? [.relay] : [])
     }
-
-    /// 選中繼模式時顯示的提醒(公司主機的監控可能標記這條長時間連到海外的加密連線)。
-    public static let corporateMonitoringWarning = "公司主機的監控可能標記這條長時間連到海外的加密連線，請先問 IT"
 }
 
 /// 後台發的中繼憑證加上這個環境的中繼服務網址(#1047,purrdr.server#87)。
