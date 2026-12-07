@@ -424,7 +424,7 @@ struct OfflineQueueTests {
         let snapshot = Fixtures.data("session.snapshot.ndjson")
         let service = await Self.promptingService(snapshots: [snapshot, snapshot])
         let model = HostsModel(
-            store: MemoryHostStore(), demoChannel: FakeHost(), demoHostService: service, offlineQueues: InMemoryOfflineQueueStore(),
+            store: MemoryHostStore(), demoChannel: InertHostChannel(), demoHostService: service, offlineQueues: InMemoryOfflineQueueStore(),
             makeChannel: ChannelFactory().make)
         model.load()
         model.enterDemoMode()
@@ -452,7 +452,7 @@ struct OfflineQueueTests {
         }
         let service = await Self.promptingService(snapshots: [first, changed])
         let model = HostsModel(
-            store: MemoryHostStore(), demoChannel: FakeHost(), demoHostService: service, offlineQueues: InMemoryOfflineQueueStore(),
+            store: MemoryHostStore(), demoChannel: InertHostChannel(), demoHostService: service, offlineQueues: InMemoryOfflineQueueStore(),
             makeChannel: ChannelFactory().make)
         model.load()
         model.enterDemoMode()
@@ -470,7 +470,7 @@ struct OfflineQueueTests {
 
     @Test("主機：同一台主機的聊天共用一份佇列")
     func conversationsShareHostQueue() {
-        let model = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
+        let model = HostsModel(store: MemoryHostStore(), demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
         model.enterDemoMode()
         let chat = model.member(for: .demo).conversation(ChatRoute(host: .demo, paneID: "w1:p1"), sessionID: nil)
@@ -483,7 +483,7 @@ struct OfflineQueueTests {
         let blobs = ProtectedOfflineQueueStoreTests.MemoryBlobs()
         let legacy = ProtectedOfflineQueueStoreTests.emptyLegacy()
         let store = ProtectedOfflineQueueStore(blobs: blobs, legacy: legacy)
-        let model = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), offlineQueues: store, makeChannel: ChannelFactory().make)
+        let model = HostsModel(store: MemoryHostStore(), demoChannel: InertHostChannel(), offlineQueues: store, makeChannel: ChannelFactory().make)
         model.load()
         model.offlineQueue(for: .demo).enqueue(OutgoingPrompt(
             text: "正式組合也在", paneID: ConversationModelTests.paneID, expectedSession: ConversationModelTests.sessionID,
@@ -493,7 +493,7 @@ struct OfflineQueueTests {
         #expect(!blobs.accounts.isEmpty)
         #expect(legacy.hosts.isEmpty)
         let relaunched = HostsModel(
-            store: MemoryHostStore(), demoChannel: FakeHost(),
+            store: MemoryHostStore(), demoChannel: InertHostChannel(),
             offlineQueues: ProtectedOfflineQueueStore(blobs: blobs, legacy: legacy), makeChannel: ChannelFactory().make)
         relaunched.load()
         #expect(relaunched.offlineQueue(for: .demo).entries.map(\.text) == ["正式組合也在"])

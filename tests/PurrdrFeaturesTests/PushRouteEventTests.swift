@@ -17,7 +17,7 @@ struct PushRouteEventTests {
         store.hosts = [HostsModelTests.studio]
         let pairings = InMemoryPushPairingStore()
         pairings.setKeyHash(Self.paired, forHost: HostsModelTests.studio.id.uuidString)
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(FakeHost(), FakeHost()).make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
         return (model, pairings)
     }
@@ -149,7 +149,7 @@ struct PushRouteEventTests {
     @Test("新裝置核准:沒有任何已存主機只開 app")
     func deviceApprovalNoSavedHosts() async {
         let approvals = await loadedApprovals(StubApprovalHost())
-        let model = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), makeChannel: ChannelFactory(FakeHost(), FakeHost()).make)
+        let model = HostsModel(store: MemoryHostStore(), demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
         model.deviceApprovalModelOverride = { _ in approvals }
         let route = PushRoute(keyHash: "nope", paneID: nil, event: "device_approval")

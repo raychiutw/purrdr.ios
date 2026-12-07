@@ -20,8 +20,8 @@ struct HostOverviewTests {
         let service = FakeHostConnection()
         if loading { await service.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson")) }
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(), hostService: BridgesByAddress(["studio-mac": service]).access(),
-            makeChannel: ChannelFactory(FakeHost()).make)
+            store: store, demoChannel: InertHostChannel(), hostService: BridgesByAddress(["studio-mac": service]).access(),
+            makeChannel: ChannelFactory().make)
         model.load()
         return model
     }
@@ -35,7 +35,7 @@ struct HostOverviewTests {
         connections.connections = [connection]
         let tokens = InMemoryDeviceTokenStore(tokens: paired ? [buildBox.id: "token"] : [:])
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(), hostService: connections.access(tokens: tokens), sleep: sleep, makeChannel: ChannelFactory().make)
+            store: store, demoChannel: InertHostChannel(), hostService: connections.access(tokens: tokens), sleep: sleep, makeChannel: ChannelFactory().make)
         model.load()
         return model
     }
@@ -48,7 +48,7 @@ struct HostOverviewTests {
                 name: "Home", endpoint: SSHEndpoint(host: "home-mac", username: "demo"), openSSH: .password, operatingSystem: .macOS,
                 hostKeyPin: HostsModelTests.pin)
         ]
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
         #expect(model.overview?.connection == .openSSH)
         #expect(model.overview?.connectionSummary.hasPrefix("SSH") == true)
@@ -57,14 +57,14 @@ struct HostOverviewTests {
 
     @Test("沒有任何主機也沒有範例主機時沒有總頁")
     func noHostHasNoOverview() {
-        let model = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
+        let model = HostsModel(store: MemoryHostStore(), demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
         #expect(model.overview == nil)
     }
 
     @Test("範例主機:只有範例狀態與模擬登入 Shell(App Review 用,#434),沒有用量、分享與主機服務")
     func demoHost() {
-        let model = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
+        let model = HostsModel(store: MemoryHostStore(), demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
         model.enterDemoMode()
         let overview = model.overview
@@ -210,7 +210,7 @@ struct HostOverviewTests {
         connections.connections = [connection]
         let tokens = InMemoryDeviceTokenStore(tokens: [pending.id: "token"])
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(), hostService: connections.access(tokens: tokens), makeChannel: ChannelFactory().make)
+            store: store, demoChannel: InertHostChannel(), hostService: connections.access(tokens: tokens), makeChannel: ChannelFactory().make)
         model.load()
 
         await model.agentList.load()

@@ -37,7 +37,7 @@ struct BetaHostServiceCheckModelTests {
         let connections = HostServiceConnections()
         connections.connections = [BetaManagedConnection(base: FakeHostConnection(), version: installed, channel: channel)]
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(), hostService: connections.access(tokens: tokens),
+            store: store, demoChannel: InertHostChannel(), hostService: connections.access(tokens: tokens),
             hostServiceUpdates: HostServiceUpdates(
                 releases: ChannelReleases(stable: "0.22.0", beta: "0.23.0-beta.2"), appEnvironment: app,
                 store: InMemoryHostServiceUpdateStore()),

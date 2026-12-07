@@ -206,7 +206,7 @@ struct NewChatModelTests {
 
     @Test("沒送出的第一則訊息放進新聊天的輸入框(草稿)")
     func unsentMessageBecomesDraft() {
-        let hosts = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), makeChannel: { _, _, _ in FakeHost() })
+        let hosts = HostsModel(store: MemoryHostStore(), demoChannel: InertHostChannel(), makeChannel: { _, _, _ in InertHostChannel() })
         hosts.enterDemoMode()
         let route = ChatRoute(host: .demo, paneID: "w4:p1")
 

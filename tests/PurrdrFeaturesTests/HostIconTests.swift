@@ -60,7 +60,7 @@ struct HostIconTests {
     func editorChangesOnlyIcon() {
         let store = MemoryHostStore()
         store.hosts = [HostsModelTests.studio]
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
         model.setIcon(.laptop, for: HostsModelTests.studio.id)
         let editor = model.screens.makeEditor(editing: HostsModelTests.studio)
@@ -82,7 +82,7 @@ struct HostIconTests {
     func iconWithOtherChangesStillNeedsTest() {
         let store = MemoryHostStore()
         store.hosts = [HostsModelTests.studio]
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
         let editor = model.screens.makeEditor(editing: HostsModelTests.studio)
 
@@ -100,7 +100,7 @@ struct HostIconTests {
     func renamingOnlyDoesNotNeedTest() {
         let store = MemoryHostStore()
         store.hosts = [HostsModelTests.studio]
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
         let editor = model.screens.makeEditor(editing: HostsModelTests.studio)
 
@@ -121,7 +121,7 @@ struct HostIconTests {
     func emptyNameCannotSave() {
         let store = MemoryHostStore()
         store.hosts = [HostsModelTests.studio]
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
         let editor = model.screens.makeEditor(editing: HostsModelTests.studio)
 
@@ -135,7 +135,7 @@ struct HostIconTests {
     func newHostSavesChosenIcon() async throws {
         let store = MemoryHostStore()
         let factory = ChannelFactory(await HostEditorModelTests.unverifiedHost(), await HostEditorModelTests.healthyHost())
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: factory.make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: factory.make)
         model.load()
         let editor = model.screens.makeEditor()
         #expect(editor.icon == .default)

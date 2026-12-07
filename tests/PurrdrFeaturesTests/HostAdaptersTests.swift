@@ -20,7 +20,7 @@ struct HostAdaptersTests {
         let access = connection.map { fake in HostServiceAccess(tokens: InMemoryDeviceTokenStore()) { _, _ in fake } }
             ?? HostServiceAccess(tokens: InMemoryDeviceTokenStore())
         return HostAdapterEnvironment(
-            makeChannel: { _, _, _ in FakeHost() }, credentials: HostCredentials(), hostService: access, pushService: nil,
+            makeChannel: { _, _, _ in InertHostChannel() }, credentials: HostCredentials(), hostService: access, pushService: nil,
             traffic: HostTrafficWiring(meter: { nil }), diagnostics: .system(category: "test"),
             recordOperatingSystem: { _, _ in }, consent: InMemoryHostWriteConsentStore())
     }
@@ -38,7 +38,7 @@ struct HostAdaptersTests {
     func sshBridgeCarriesAppVersion() async {
         let access = HostServiceAccess(tokens: InMemoryDeviceTokenStore(), appVersion: "7.7.7")
         let adapter = SSHHostAdapter(environment: HostAdapterEnvironment(
-            makeChannel: { _, _, _ in FakeHost() }, credentials: HostCredentials(), hostService: access, pushService: nil,
+            makeChannel: { _, _, _ in InertHostChannel() }, credentials: HostCredentials(), hostService: access, pushService: nil,
             traffic: HostTrafficWiring(meter: { nil }), diagnostics: .system(category: "test"),
             recordOperatingSystem: { _, _ in }, consent: InMemoryHostWriteConsentStore()))
         let connection = adapter.capabilities(for: Self.sshHost).hostServiceConnection.value
@@ -56,7 +56,7 @@ struct HostAdaptersTests {
     @Test("SSH 主機的替身橋接連線(沒實作這些能力):每項都說明原因,不退回 SSH 腳本(#783)")
     func sshWithPlainBridgeExplainsGaps() {
         let environment = HostAdapterEnvironment(
-            makeChannel: { _, _, _ in FakeHost() }, credentials: HostCredentials(),
+            makeChannel: { _, _, _ in InertHostChannel() }, credentials: HostCredentials(),
             hostService: HostServiceAccess(
                 tokens: InMemoryDeviceTokenStore(), makeConnection: { _, _ in FakeHostConnection() },
                 makeBridgeConnection: { _, _ in FakeHostConnection() }),

@@ -17,7 +17,7 @@ struct HostPickerHostsTests {
         let store = MemoryHostStore()
         store.hosts = [ssh, https]
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(), hostPicker: pickerStore,
+            store: store, demoChannel: InertHostChannel(), hostPicker: pickerStore,
             hostService: HostServiceConnections().access(tokens: InMemoryDeviceTokenStore(tokens: [https.id: "token-saved"])),
             makeChannel: ChannelFactory().make)
         model.load()
@@ -53,7 +53,7 @@ struct HostPickerHostsTests {
         let garage = HostConfiguration(name: "Garage", endpoint: SSHEndpoint(host: "garage-mac", username: "ray"))
         let store = MemoryHostStore()
         store.hosts = [Self.ssh, garage]
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
         model.select(.host(Self.ssh.id))
 

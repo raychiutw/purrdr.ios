@@ -57,7 +57,7 @@ struct ConnectionRecoveryTests {
     static func hostsModel(_ channels: FakeHost...) -> HostsModel {
         let store = MemoryHostStore()
         store.hosts = [HostManagementTests.studio, HostManagementTests.linux]
-        return HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(channels).make)
+        return HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory(channels).make)
     }
 
     @Test("網路路徑改變(Wi-Fi↔行動網路、Tailscale 上下線):丟棄所有主機的連線，下一個指令在新路由上撥號;第一次回報只記錄")
@@ -86,7 +86,7 @@ struct ConnectionRecoveryTests {
         let log = RecordingDiagnosticLog()
         let store = MemoryHostStore()
         store.hosts = [HostManagementTests.linux]
-        let model = HostsModel(store: store, demoChannel: FakeHost(), diagnostics: log.log, makeChannel: ChannelFactory([FakeHost()]).make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), diagnostics: log.log, makeChannel: ChannelFactory([FakeHost()]).make)
         model.load()
 
         await model.networkPathChanged("satisfied|wifi")?.value
@@ -102,7 +102,7 @@ struct ConnectionRecoveryTests {
     func networkPathSetsListOffline() async throws {
         let store = MemoryHostStore()
         store.hosts = [HostManagementTests.linux]
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory([FakeHost()]).make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory([FakeHost()]).make)
         model.load()
 
         await model.networkPathChanged("unsatisfied|")?.value
@@ -118,7 +118,7 @@ struct ConnectionRecoveryTests {
         let linux = FakeHost()
         let store = MemoryHostStore()
         store.hosts = [HostManagementTests.linux]
-        let model = HostsModel(store: store, demoChannel: FakeHost(), diagnostics: log.log, makeChannel: ChannelFactory([linux]).make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), diagnostics: log.log, makeChannel: ChannelFactory([linux]).make)
         model.load()
         let start = Date(timeIntervalSince1970: 1_000)
 
@@ -150,7 +150,7 @@ struct ConnectionRecoveryTests {
         let linux = FakeHost()
         let store = MemoryHostStore()
         store.hosts = [HostManagementTests.linux]
-        let model = HostsModel(store: store, demoChannel: FakeHost(), diagnostics: log.log, makeChannel: ChannelFactory([linux]).make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), diagnostics: log.log, makeChannel: ChannelFactory([linux]).make)
         model.load()
         let start = Date(timeIntervalSince1970: 1_000)
 

@@ -41,7 +41,7 @@ struct HostMergeDeviceTokenRevocationTests {
         try tokens.setDeviceToken("kept-token", for: https.id)
         if let sshToken { try tokens.setDeviceToken(sshToken, for: ssh.id) }
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(),
+            store: store, demoChannel: InertHostChannel(),
             hostService: HostServiceAccess(tokens: tokens, pairing: HostServicePairing(http: FakeHostServiceHTTP())),
             makeChannel: ChannelFactory().make)
         model.load()

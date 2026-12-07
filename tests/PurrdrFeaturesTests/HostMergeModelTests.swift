@@ -45,7 +45,7 @@ struct HostMergeModelTests {
                 pluginSource: "raychiutw/purrdr.host/host-plugin"),
             isSignedIn: { true })
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(), hostIcons: icons, credentials: HostCredentials(secrets: secrets),
+            store: store, demoChannel: InertHostChannel(), hostIcons: icons, credentials: HostCredentials(secrets: secrets),
             hostService: HostServiceAccess(tokens: tokens, pairing: HostServicePairing(http: http)), push: service, makeChannel: ChannelFactory().make)
         model.changeRecorder = recorder
         model.load()
@@ -174,7 +174,7 @@ struct HostMergeModelTests {
         known.hostServiceID = Self.sharedHostID
         store.hosts = [known]
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(),
+            store: store, demoChannel: InertHostChannel(),
             hostService: HostServiceAccess(
                 tokens: InMemoryDeviceTokenStore(tokens: [https.id: "token"]), makeConnection: { _, _ in IdentifiedConnection() }),
             makeChannel: ChannelFactory().make)

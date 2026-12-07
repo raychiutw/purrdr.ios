@@ -41,7 +41,7 @@ struct HostMergePushRevocationTests {
                 endpoint: URL(string: "https://backend.test/v1/push")!, environment: .production,
                 pluginSource: "raychiutw/purrdr.host/host-plugin"),
             isSignedIn: { true })
-        let model = HostsModel(store: store, demoChannel: FakeHost(), push: service, makeChannel: ChannelFactory().make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), push: service, makeChannel: ChannelFactory().make)
         model.load()
         try model.learnHostServiceID(Self.sharedHostID, for: ssh.id)
         try model.learnHostServiceID(Self.sharedHostID, for: https.id)
