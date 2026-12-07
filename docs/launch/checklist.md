@@ -45,7 +45,7 @@
 | 2.4 | 發版前遞增 `MARKETING_VERSION`(專案 6 處:app、Notification Service Extension、UI 測試 × Debug/Release;每次上傳都要比上一版大) | 主 session | ⬜ |
 | 2.5 | 第一次上傳後：確認 Apple 沒寄 ITMS-91053(privacy manifest 缺 required reason API)等警告信;有就補 `src/App/Purrdr/PrivacyInfo.xcprivacy`(0.55.2 已補開機時間 35F9.1、檔案時間戳 C617.1、UserDefaults CA92.1／1C8F.1,extension 有自己的 `PrivacyInfo.xcprivacy`;`PrivacyManifestTests` 掃 `src/` 守門,**新增用到這類 API 的程式要同步宣告**) | 主 session | ⬜ |
 | 2.6 | TestFlight 內部群組「內部測試」,開啟自動分發，加入測試者 | 主 session | ✅ |
-| 2.8 | beta build(#910):合併進 `master` 後 Actions 的「TestFlight（beta build）」會自動跑。**stage 後台建好之前(#912)不要依賴 beta build**:stage 網址是依命名規則推的、未證實(`scripts/app-environment.sh` 的 `STAGE_BACKEND_URL`),第一次 beta build 要在 TestFlight 安裝後實機確認:設定頁版本文字帶 `beta`、帳號頁能連到 stage 後台;不通就先修網址。beta 與正式 build 版號可能相同,build 號都是 `GITHUB_RUN_ID`(正式的比較大)。 | 使用者 | ⬜ |
+| 2.8 | beta build(#910):合併進 `master` 後 Actions 的「TestFlight（beta build）」會自動跑。**stage 後台建好之前(#912)不要依賴 beta build**:stage 網址不在 repo,來自 GitHub Actions 變數 `PURRDR_STAGE_BACKEND_URL`(Settings > Secrets and variables > Actions > Variables,值是 stage 後台的 https 網址,沒設 beta build 會直接失敗;#958),第一次 beta build 要在 TestFlight 安裝後實機確認:設定頁版本文字帶 `beta`、帳號頁能連到 stage 後台;不通就先修網址。beta 與正式 build 版號可能相同,build 號都是 `GITHUB_RUN_ID`(正式的比較大)。 | 使用者 | ⬜ |
 | 2.7 | 驗收:TestFlight 能從 CI 收到 build(`wait-for-testflight.rb` 回報 ready for internal testing) | 主 session | ⬜ |
 
 ## 2B. 正式 build 與送審前的 TestFlight 驗證(#911、ADR-0026)

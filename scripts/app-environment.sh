@@ -10,10 +10,11 @@
 # 不是剛好一筆設定就失敗(漏設或重複設定都不接受)。
 set -eu
 
-# stage 後台(purrdr.server 的 env.stage,worker 名稱 purrdr-backend-stage,見該 repo 的 docs/backend.md「stage 環境」)。
-# **未證實**:這個網址是依命名規則推得,stage 後台建好前(#912)沒有實測過;第一次 beta build 要實機確認(docs/launch/checklist.md 2.8)。
-# stage 網址只寫在這裡,不寫進 app 原始碼:正式 build 才不會把它編進執行檔。
-STAGE_BACKEND_URL="https://purrdr-backend-stage.lean-lean.workers.dev"
+# stage 後台(purrdr.server 的 env.stage,worker 名稱樣式 purrdr-backend-stage,見該 repo 的 docs/backend.md「stage 環境」)。
+# 完整網址不放在 repo(#958):由環境變數 PURRDR_STAGE_BACKEND_URL 提供,CI 來自 GitHub Actions 變數
+# (Settings > Secrets and variables > Actions > Variables)。不寫進 app 原始碼:正式 build 才不會把它編進執行檔。
+# 沒設時,beta-settings 失敗;check-release 與 archive 掃描仍以名稱樣式「stage」把關。
+STAGE_BACKEND_URL="${PURRDR_STAGE_BACKEND_URL:-}"
 
 project="${PURRDR_PROJECT_FILE:-src/App/Purrdr.xcodeproj/project.pbxproj}"
 
@@ -44,6 +45,17 @@ setting() { # 設定名稱 設定檔 [commit]
 
 case "${1:?用法:$0 <Debug|Release|check-release|beta-settings> [commit]}" in
   beta-settings)
+    case "$STAGE_BACKEND_URL" in
+      https://*) ;;
+      "")
+        echo "沒有 PURRDR_STAGE_BACKEND_URL:請在 GitHub Actions 變數設定 stage 後台的 https 網址(#958)" >&2
+        exit 1
+        ;;
+      *)
+        echo "PURRDR_STAGE_BACKEND_URL 不是 https 網址" >&2
+        exit 1
+        ;;
+    esac
     echo "PURRDR_APP_ENVIRONMENT=beta PURRDR_BACKEND_URL=$STAGE_BACKEND_URL"
     ;;
   check-release)
@@ -54,8 +66,12 @@ case "${1:?用法:$0 <Debug|Release|check-release|beta-settings> [commit]}" in
       echo "Release 的 PURRDR_APP_ENVIRONMENT 是 $environment,上架版必須是 production(ADR-0026)" >&2
       exit 1
     fi
+    if [ -n "$STAGE_BACKEND_URL" ] && [ "${url#"$STAGE_BACKEND_URL"}" != "$url" ]; then
+      echo "Release 的 PURRDR_BACKEND_URL 是 stage 網址,上架版不能連 stage(ADR-0026)" >&2
+      exit 1
+    fi
     case "$url" in
-      "$STAGE_BACKEND_URL"*|*stage*)
+      *stage*)
         echo "Release 的 PURRDR_BACKEND_URL 是 $url,上架版不能連 stage(ADR-0026)" >&2
         exit 1
         ;;
