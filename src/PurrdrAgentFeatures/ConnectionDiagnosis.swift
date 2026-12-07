@@ -174,18 +174,21 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
                 kind: .relay, headline: String(localized: "Relay Mode is paused for today"),
                 steps: [
                     Step(String(localized: "It comes back at 0:00 UTC.")),
-                    Step(String(localized: "To connect now, use another way to connect to this computer.")),
+                    Step(String(localized: "To connect now, open this computer’s settings in Hosts and choose another way to connect.")),
                 ])
         }
         switch error {
         case .deviceLimit:
             return Finding(
                 kind: .relay, headline: String(localized: "This computer already has 3 devices connected"),
-                steps: [Step(String(localized: "Disconnect Purrdr on another device, then try again."))])
+                steps: [
+                    Step(String(localized: "Disconnect Purrdr on another device, then try again.")),
+                    Step(String(localized: "Or open this computer’s settings in Hosts and choose another way to connect.")),
+                ])
         case .notEnabled:
             return Finding(
                 kind: .relay, headline: String(localized: "Relay Mode isn’t turned on for your account"),
-                steps: [Step(String(localized: "Use another way to connect to this computer."))])
+                steps: [Step(String(localized: "Open this computer’s settings in Hosts and choose another way to connect."))])
         case .pairingInvalid:
             return Finding(
                 kind: .relay, headline: String(localized: "Relay Mode needs to be set up again"),

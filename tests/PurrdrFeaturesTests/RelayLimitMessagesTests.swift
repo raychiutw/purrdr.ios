@@ -18,6 +18,7 @@ struct RelayLimitMessagesTests {
         let text = HostErrorText.message(for: RelayConnectionError.quotaExhausted, connection: .relay)
         #expect(text.contains("paused for today"))
         #expect(text.contains("0:00 UTC"))
+        #expect(text.contains("computer’s settings"))
         #expect(HostErrorText.message(for: RelayConnectionError.closed(code: 4429), connection: .relay) == text)
     }
 
@@ -25,12 +26,14 @@ struct RelayLimitMessagesTests {
     func deviceLimitText() {
         let text = HostErrorText.message(for: RelayConnectionError.deviceLimit, connection: .relay)
         #expect(text.contains("3 devices"))
+        #expect(text.contains("computer’s settings"))
     }
 
     @Test("沒開通:說明已不再開通、改用別的方式連線")
     func notEnabledText() {
         let text = HostErrorText.message(for: RelayConnectionError.notEnabled, connection: .relay)
         #expect(text.contains("isn’t available"))
+        #expect(text.contains("computer’s settings"))
     }
 
     @Test("每個中繼錯誤都有自己的說明,不落到通用的「Couldn’t reach this host」")
@@ -92,6 +95,16 @@ struct RelayLimitMessagesTests {
         #expect(!diagnosis.steps.isEmpty)
     }
 
+    @Test("三種限制的下一步都指向主機設定,不說自動改用別的連線")
+    func limitStepsPointToHostSettings() {
+        let errors: [RelayConnectionError] = [.quotaExhausted, .deviceLimit, .notEnabled]
+        for error in errors {
+            let diagnosis = ConnectionDiagnosis(method: .relay, error: error)
+            #expect(diagnosis.steps.contains { $0.text.contains("computer’s settings") }, "\(error)")
+            #expect(!diagnosis.steps.contains { $0.text.contains("instead") })
+        }
+    }
+
     @Test("中繼段落有自己的名稱")
     func segmentTitles() {
         let diagnosis = ConnectionDiagnosis(method: .relay, error: RelayConnectionError.quotaExhausted)
@@ -100,25 +113,25 @@ struct RelayLimitMessagesTests {
         #expect(titles.contains("The computer on the relay"))
     }
 
-    // MARK: - 自動改走的提示
+    // MARK: - 重連退避沿用冷卻
 
-    @Test("從中繼改走別條:額度用完時說今日暫停,並指名改走的方式")
-    func switchNoticeForQuota() throws {
-        let text = try #require(ConnectionPathSwitchNotice.text(from: .relay, to: .https, reason: RelayConnectionError.quotaExhausted))
-        #expect(text.contains("paused for today"))
-        #expect(text.contains("HTTPS"))
+    private static let tenAM = Date(timeIntervalSince1970: 1_796_637_600)
+
+    @Test("額度用完:重連退避等到下一個 UTC 0:00,不持續重撥")
+    func backoffWaitsForQuota() {
+        let wait = HostUpdates.backoff(afterFailures: 1, error: RelayConnectionError.quotaExhausted, now: Self.tenAM)
+        #expect(wait == .seconds(14 * 3600))
+        let closed = HostUpdates.backoff(afterFailures: 9, error: RelayConnectionError.closed(code: 4429), now: Self.tenAM)
+        #expect(closed == .seconds(14 * 3600))
     }
 
-    @Test("從中繼改走別條:其他原因說連不上中繼")
-    func switchNoticeForOtherFailure() throws {
-        let text = try #require(ConnectionPathSwitchNotice.text(from: .relay, to: .tailscaleSSH, reason: RelayConnectionError.deviceLimit))
-        #expect(!text.contains("paused for today"))
-        #expect(text.contains("Tailscale SSH"))
-    }
-
-    @Test("不是從中繼換走的,不提示(既有行為不變)")
-    func noNoticeWhenNotLeavingRelay() {
-        #expect(ConnectionPathSwitchNotice.text(from: .https, to: .tailscaleSSH, reason: SSHConnectionError.timedOut) == nil)
+    @Test("裝置已滿 300 秒、沒開通 1 小時;其他錯誤維持原本的指數退避")
+    func backoffForOtherLimits() {
+        #expect(HostUpdates.backoff(afterFailures: 1, error: RelayConnectionError.deviceLimit, now: Self.tenAM) == .seconds(300))
+        #expect(HostUpdates.backoff(afterFailures: 1, error: RelayConnectionError.notEnabled, now: Self.tenAM) == .seconds(3600))
+        #expect(HostUpdates.backoff(afterFailures: 1, error: HostServiceError.unreachable, now: Self.tenAM) == .seconds(1))
+        #expect(HostUpdates.backoff(afterFailures: 3, error: nil, now: Self.tenAM) == .seconds(4))
+        #expect(HostUpdates.backoff(afterFailures: 20, error: HostServiceError.unreachable, now: Self.tenAM) == .seconds(30))
     }
 }
 

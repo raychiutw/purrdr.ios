@@ -4682,17 +4682,6 @@
         }
       }
     },
-    "Couldn’t connect through Relay Mode, so Purrdr is connecting with %@ instead." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法透過中繼模式連線，所以 Purrdr 改用 %@ 連線。"
-          }
-        }
-      }
-    },
     "Couldn’t download the file." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10837,6 +10826,17 @@
         }
       }
     },
+    "Open this computer’s settings in Hosts and choose another way to connect." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請到「主機」開啟這台電腦的設定，改用其他連線方式。"
+          }
+        }
+      }
+    },
     "Open your coding agents on the computer, then try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11020,6 +11020,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 的選項"
+          }
+        }
+      }
+    },
+    "Or open this computer’s settings in Hosts and choose another way to connect." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "或到「主機」開啟這台電腦的設定，改用其他連線方式。"
           }
         }
       }
@@ -12853,35 +12864,24 @@
         }
       }
     },
-    "Relay Mode is paused for today, so Purrdr is connecting with %@ instead." : {
+    "Relay Mode is paused for today. It comes back at 0:00 UTC. To connect now, open this computer’s settings in Hosts and choose another way to connect." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "中繼模式今日暫停，所以 Purrdr 改用 %@ 連線。"
+            "value" : "中繼模式今日暫停，UTC 0:00 恢復。要現在連線，請到「主機」開啟這台電腦的設定，改用其他連線方式。"
           }
         }
       }
     },
-    "Relay Mode is paused for today. It comes back at 0:00 UTC. To connect now, use another way to connect to this computer." : {
+    "Relay Mode isn’t available for your account anymore. Open this computer’s settings in Hosts and choose another way to connect." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "中繼模式今日暫停，UTC 0:00 恢復。要現在連線，請改用這台電腦的其他連線方式。"
-          }
-        }
-      }
-    },
-    "Relay Mode isn’t available for your account anymore. Use another way to connect to this computer." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的帳號已不再開通中繼模式。請改用其他方式連線這台電腦。"
+            "value" : "你的帳號已不再開通中繼模式。請到「主機」開啟這台電腦的設定，改用其他連線方式。"
           }
         }
       }
@@ -17398,13 +17398,13 @@
         }
       }
     },
-    "This computer already has 3 devices connected through Relay Mode. Disconnect one, then try again." : {
+    "This computer already has 3 devices connected through Relay Mode. Disconnect one and try again, or open this computer’s settings in Hosts and choose another way to connect." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台電腦已有 3 支裝置透過中繼模式在連線。請先中斷其中一支，再試一次。"
+            "value" : "這台電腦已有 3 支裝置透過中繼模式在連線。請先中斷其中一支再試，或到「主機」開啟這台電腦的設定，改用其他連線方式。"
           }
         }
       }
@@ -18829,13 +18829,13 @@
         }
       }
     },
-    "To connect now, use another way to connect to this computer." : {
+    "To connect now, open this computer’s settings in Hosts and choose another way to connect." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要現在連線，請改用這台電腦的其他連線方式。"
+            "value" : "要現在連線，請到「主機」開啟這台電腦的設定，改用其他連線方式。"
           }
         }
       }
@@ -20222,17 +20222,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用這支裝置產生的金鑰"
-          }
-        }
-      }
-    },
-    "Use another way to connect to this computer." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請改用其他方式連線這台電腦。"
           }
         }
       }

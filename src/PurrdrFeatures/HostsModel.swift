@@ -769,7 +769,6 @@ public final class HostsModel {
         refreshPairing()
         // 設定改了:目前路徑從(可能新的)主要連線方式重新開始(#899)。
         connectionPaths.forget(host.id)
-        connectionPathNotices[host.id] = nil
         dropChannel(of: host.id)
         members[.host(host.id)] = nil
         if selectingHost { select(.host(host.id)) }
@@ -900,7 +899,6 @@ public final class HostsModel {
         hosts.removeAll { $0.id == id }
         let dropping = connections.drop(id)
         connectionPaths.forget(id)
-        connectionPathNotices[id] = nil
         members[.host(id)] = nil
         conversationPrefetcher?.forget(host: .host(id))
         preferences.removeAll(for: .host(id))
@@ -1135,9 +1133,6 @@ public final class HostsModel {
         guard let pushService else { return nil }
         return open(route, pairings: pushService.store)
     }
-
-    /// 自動離開中繼模式時給使用者的一句說明(#980),依主機 id;換回或主機改了連線順序就清掉。
-    public private(set) var connectionPathNotices: [UUID: String] = [:]
 
     /// 中繼模式有沒有開通(#979):組合根接上會員狀態;沒接就是看不到。
     public var relayAvailability: @MainActor () -> Bool = { false }
@@ -1446,11 +1441,8 @@ public final class HostsModel {
             if case .failed? = agentList.list(for: .host(host.id))?.phase { isFailing = true } else { isFailing = false }
             let manager: HostConnectionManager = connections
             let probe: ConnectionPathSelector.Attempt = { path in try await manager.probe(path, of: host) }
-            let previous = connectionPaths.activeMethod(of: host)
             guard let method = await connectionPaths.evaluate(host: host, isFailing: isFailing, probe: probe) else { continue }
             diagnostics.error("Host \(host.id) switched connection path to \(method.rawValue)")
-            let reason = connectionPaths.takeSwitchReason(of: host.id)
-            connectionPathNotices[host.id] = ConnectionPathSwitchNotice.text(from: previous, to: method, reason: reason)
             dropChannel(of: host.id)
             members[.host(host.id)] = nil
             rebuildMembers()

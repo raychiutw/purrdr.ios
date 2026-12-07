@@ -21,50 +21,40 @@ struct RelayLimitFallbackTests {
         #expect(!RelayConnectionError.deviceLimit.isQuotaExhausted)
     }
 
-    @Test("限制類錯誤都不擋換路(換條路就可能通)")
-    func doNotBlockFallback() {
+    @Test("限制類錯誤不自動換路:請使用者到主機設定自己改(連 dial 都不往下試)")
+    func limitsBlockAutomaticSwitching() {
         let errors: [RelayConnectionError] = [.quotaExhausted, .deviceLimit, .notEnabled, .closed(code: 4429)]
         for error in errors {
-            #expect(!ConnectionPathFailure.blocksFallback(error), "\(error)")
+            #expect(ConnectionPathFailure.blocksFallback(error), "\(error)")
         }
+        // 一般的中繼連線失敗(握手、關閉)維持原本的多路徑行為。
+        #expect(!ConnectionPathFailure.blocksFallback(RelayConnectionError.handshakeFailed))
+        #expect(!ConnectionPathFailure.blocksFallback(RelayConnectionError.closed(code: 1006)))
     }
 
-    @Test("額度用完:冷卻到下一個 UTC 0:00,之後恢復;其他失敗維持預設冷卻")
-    func quotaCooldownEndsAtUTCMidnight() {
-        var book = ConnectionPathBook()
-        book.recordFailure(.relay, now: Self.tenAM, error: RelayConnectionError.quotaExhausted)
-        #expect(book.isCoolingDown(.relay, now: Self.tenAM.addingTimeInterval(13 * 3600 + 59 * 60)))
-        #expect(!book.isCoolingDown(.relay, now: Self.tenAM.addingTimeInterval(14 * 3600)))
-
-        var other = ConnectionPathBook()
-        other.recordFailure(.relay, now: Self.tenAM, error: RelayConnectionError.deviceLimit)
-        #expect(other.isCoolingDown(.relay, now: Self.tenAM.addingTimeInterval(ConnectionPathPolicy.failureCooldown - 1)))
-        #expect(!other.isCoolingDown(.relay, now: Self.tenAM.addingTimeInterval(ConnectionPathPolicy.failureCooldown)))
-    }
-
-    @Test("沒開通中繼:冷卻一小時,不每分鐘重試")
-    func notEnabledCooldown() {
-        var book = ConnectionPathBook()
-        book.recordFailure(.relay, now: Self.tenAM, error: RelayConnectionError.notEnabled)
-        #expect(book.isCoolingDown(.relay, now: Self.tenAM.addingTimeInterval(3599)))
-        #expect(!book.isCoolingDown(.relay, now: Self.tenAM.addingTimeInterval(3600)))
-    }
-
-    @Test("中繼額度用完時自動改走備用連線,且之後不再先撥中繼")
-    func fallsBackFromRelayWhenQuotaExhausted() async throws {
+    @Test("中繼額度用完:撥號丟出錯誤、不試備用連線")
+    func dialDoesNotFallBackOnQuota() async {
         let selector = ConnectionPathSelector(now: { Self.tenAM })
         let tried = Mutex<[HostConfiguration.ConnectionMethod]>([])
         let attempt: ConnectionPathSelector.Attempt = { path in
             tried.withLock { $0.append(path.method) }
             if path.method == .relay { throw RelayConnectionError.quotaExhausted }
         }
-        let chosen = try await selector.dial(paths: [Self.relay, Self.https], attempt: attempt)
-        #expect(chosen.method == .https)
-        #expect(tried.withLock { $0 } == [.relay, .https])
+        await #expect(throws: RelayConnectionError.quotaExhausted) {
+            _ = try await selector.dial(paths: [Self.relay, Self.https], attempt: attempt)
+        }
+        #expect(tried.withLock { $0 } == [.relay])
+    }
 
-        tried.withLock { $0 = [] }
-        _ = try await selector.dial(paths: [Self.relay, Self.https], attempt: attempt)
-        #expect(tried.withLock { $0 } == [.https])
+    @Test("冷卻時間:額度用完到下一個 UTC 0:00,沒開通 1 小時,裝置已滿與其他 300 秒")
+    func cooldowns() {
+        #expect(ConnectionPathFailure.cooldown(for: RelayConnectionError.quotaExhausted, now: Self.tenAM) == 14 * 3600)
+        #expect(ConnectionPathFailure.cooldown(for: RelayConnectionError.closed(code: 4429), now: Self.tenAM) == 14 * 3600)
+        #expect(ConnectionPathFailure.cooldown(for: RelayConnectionError.notEnabled, now: Self.tenAM) == 3600)
+        #expect(ConnectionPathFailure.cooldown(for: RelayConnectionError.deviceLimit, now: Self.tenAM) == ConnectionPathPolicy.failureCooldown)
+        #expect(ConnectionPathFailure.cooldown(for: HostServiceError.unreachable, now: Self.tenAM) == ConnectionPathPolicy.failureCooldown)
+        let midnight = Date(timeIntervalSince1970: 1_796_601_600)
+        #expect(ConnectionPathFailure.cooldown(for: RelayConnectionError.quotaExhausted, now: midnight) == 86_400)
     }
 
     @Test("領憑證的錯誤碼對應:額度、裝置已滿、沒開通、配對失效;沒開通時通知上層")

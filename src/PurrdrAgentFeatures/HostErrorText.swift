@@ -95,13 +95,13 @@ package enum HostErrorText {
     /// 中繼模式的限制與失敗(#980):一步一句、不寫技術名詞。
     package static func relayMessage(_ error: RelayConnectionError) -> String {
         if error.isQuotaExhausted {
-            return String(localized: "Relay Mode is paused for today. It comes back at 0:00 UTC. To connect now, use another way to connect to this computer.")
+            return String(localized: "Relay Mode is paused for today. It comes back at 0:00 UTC. To connect now, open this computer’s settings in Hosts and choose another way to connect.")
         }
         switch error {
         case .deviceLimit:
-            return String(localized: "This computer already has 3 devices connected through Relay Mode. Disconnect one, then try again.")
+            return String(localized: "This computer already has 3 devices connected through Relay Mode. Disconnect one and try again, or open this computer’s settings in Hosts and choose another way to connect.")
         case .notEnabled:
-            return String(localized: "Relay Mode isn’t available for your account anymore. Use another way to connect to this computer.")
+            return String(localized: "Relay Mode isn’t available for your account anymore. Open this computer’s settings in Hosts and choose another way to connect.")
         case .pairingInvalid:
             return String(localized: "Relay Mode needs to be set up again for this computer. In Hosts, open this computer and turn it on again.")
         case .overloaded:

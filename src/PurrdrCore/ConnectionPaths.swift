@@ -9,7 +9,7 @@ public enum ConnectionPathPolicy {
     public static let checkInterval: TimeInterval = 60
     /// 一條路徑失敗後,這麼久之內不再試它。
     public static let failureCooldown: TimeInterval = 300
-    /// 中繼模式沒開通(`relay_not_enabled`):這麼久之內不再試它(營運者不會一分鐘內就開通)。
+    /// 中繼模式沒開通(`relay_not_enabled`):這麼久之內不再重撥(營運者不會一分鐘內就開通)。
     public static let relayNotEnabledCooldown: TimeInterval = 3600
 }
 
@@ -24,6 +24,8 @@ public enum ConnectionPathFailure {
             default: return false
             }
         }
+        // 中繼模式的限制(額度用完、裝置已滿、沒開通,#980):不自動換路,由使用者到主機設定改連線方式。
+        if let relay = error as? RelayConnectionError, relay.isLimit { return true }
         if let service = error as? HostServiceError {
             switch service {
             case .hostIdentityInvalid, .hostIdentityChanged, .hostIdentityMissing: return true
@@ -34,7 +36,7 @@ public enum ConnectionPathFailure {
         return false
     }
 
-    /// 這個失敗之後多久不再試這條路:中繼額度用完要等到下一個 UTC 0:00(#980),沒開通等一小時,其餘用預設冷卻。
+    /// 這個失敗之後多久不再重撥:中繼額度用完等到下一個 UTC 0:00,沒開通 1 小時,其餘 300 秒(#980)。
     public static func cooldown(for error: (any Error)?, now: Date) -> TimeInterval {
         guard let relay = error as? RelayConnectionError else { return ConnectionPathPolicy.failureCooldown }
         if relay.isQuotaExhausted { return secondsUntilNextUTCMidnight(from: now) }
@@ -51,23 +53,22 @@ public enum ConnectionPathFailure {
 
 /// 各路徑的失敗冷卻與探測時間(純值,時間由呼叫端傳入)。路徑以連線方式辨識(每種方式最多一條)。
 public struct ConnectionPathBook: Sendable, Equatable {
-    private var coolingUntil: [HostConfiguration.ConnectionMethod: Date] = [:]
+    private var failedAt: [HostConfiguration.ConnectionMethod: Date] = [:]
     private var lastCheck: Date?
 
     public init() {}
 
     public func isCoolingDown(_ method: HostConfiguration.ConnectionMethod, now: Date) -> Bool {
-        guard let until = coolingUntil[method] else { return false }
-        return now < until
+        guard let failed = failedAt[method] else { return false }
+        return now.timeIntervalSince(failed) < ConnectionPathPolicy.failureCooldown
     }
 
-    /// 記下一條路徑失敗;冷卻多久依失敗原因(`ConnectionPathFailure.cooldown`),沒給原因用預設。
-    public mutating func recordFailure(_ method: HostConfiguration.ConnectionMethod, now: Date, error: (any Error)? = nil) {
-        coolingUntil[method] = now.addingTimeInterval(ConnectionPathFailure.cooldown(for: error, now: now))
+    public mutating func recordFailure(_ method: HostConfiguration.ConnectionMethod, now: Date) {
+        failedAt[method] = now
     }
 
     public mutating func recordSuccess(_ method: HostConfiguration.ConnectionMethod) {
-        coolingUntil[method] = nil
+        failedAt[method] = nil
     }
 
     /// 撥號順序:沒在冷卻的依原順序在前,冷卻中的排在後面(全部都在冷卻時仍照原順序試,不會完全不撥)。
@@ -116,7 +117,7 @@ public actor ConnectionPathSelector {
                 return path
             } catch {
                 if ConnectionPathFailure.blocksFallback(error) { throw error }
-                book.recordFailure(path.method, now: now(), error: error)
+                book.recordFailure(path.method, now: now())
                 if firstError == nil { firstError = error }
             }
         }
@@ -129,8 +130,8 @@ public actor ConnectionPathSelector {
     }
 
     /// 目前這條路徑在連線中失敗(由連線層回報):進冷卻。
-    public func reportFailure(of method: HostConfiguration.ConnectionMethod, error: (any Error)? = nil) {
-        book.recordFailure(method, now: now(), error: error)
+    public func reportFailure(of method: HostConfiguration.ConnectionMethod) {
+        book.recordFailure(method, now: now())
     }
 
     /// 連上後定期呼叫:距上次檢查不到 60 秒就什麼都不做;否則探測比目前更優先的路徑,
@@ -147,7 +148,7 @@ public actor ConnectionPathSelector {
                 return path
             } catch {
                 if ConnectionPathFailure.blocksFallback(error) { return nil }
-                book.recordFailure(path.method, now: now(), error: error)
+                book.recordFailure(path.method, now: now())
             }
         }
         return nil

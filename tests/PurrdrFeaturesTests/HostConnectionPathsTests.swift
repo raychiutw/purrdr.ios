@@ -123,24 +123,6 @@ struct HostConnectionPathsTests {
         #expect(paths.activeMethod(of: removed) == .https)
     }
 
-    @Test("中繼額度用完:換成備用連線,留下失敗原因給畫面說明;原因取走後清掉(#980)")
-    func relayQuotaSwitchesAndKeepsReason() async throws {
-        let clock = Clock()
-        let probe = Probe()
-        let paths = HostConnectionPaths(now: { clock.now })
-        let relay = HostConfiguration.Connection.relay(
-            try #require(RelayAddress(keyHash: String(repeating: "ab", count: 32), hostPublicKey: String(repeating: "cd", count: 32))))
-        let https = HostConfiguration.Connection.https(HostServiceAddress("studio.tail1234.ts.net")!)
-        let host = HostConfiguration(name: "Studio", connection: relay, alternateConnections: [https])
-        probe.fail(.relay, with: RelayConnectionError.quotaExhausted)
-
-        let method = await paths.evaluate(host: host, isFailing: true, probe: probe.run)
-
-        #expect(method == .https)
-        #expect(paths.takeSwitchReason(of: host.id) as? RelayConnectionError == .quotaExhausted)
-        #expect(paths.takeSwitchReason(of: host.id) == nil)
-    }
-
     @Test("主機總覽:有備用連線方式時顯示目前經哪一條")
     func summaryShowsActiveRoute() {
         var overview = HostOverview(

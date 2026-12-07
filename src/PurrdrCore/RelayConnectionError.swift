@@ -27,4 +27,9 @@ public enum RelayConnectionError: Error, Equatable, Sendable {
     public var isQuotaExhausted: Bool {
         self == .quotaExhausted || self == .closed(code: Self.quotaCloseCode)
     }
+
+    /// 額度用完、裝置已滿或沒開通:換個時間或換個連線方式才會好,app 不自動換路也不持續重撥。
+    public var isLimit: Bool {
+        isQuotaExhausted || self == .deviceLimit || self == .notEnabled
+    }
 }
