@@ -297,13 +297,36 @@ struct StringCatalogTests {
         "Your member account, synced hosts, and notifications on all your devices will be deleted from the server. This can’t be undone.",
         "Your subscription has ended, so notifications and host sync are paused. Renew it from the Purrdr Plus card above.",
         "Your two old members were combined. Another subscription (%@) needs your attention: cancel it there to avoid paying twice.",
+        "Allow camera access for Purrdr in Settings to scan the pairing QR code, or enter the address and pairing code yourself.",
+        "Creates a git worktree on a new branch from “%@” and opens it as its own workspace, so its files aren’t shared with other chats in the same repo.",
+        "Purrdr changes the Antigravity status line on %@ so it saves plan usage. You can turn it off and restore the original anytime.",
+        "Purrdr changes the Claude Code status line on %@ so it saves plan usage. You can turn it off and restore the original anytime.",
+        "Purrdr couldn’t be reached. You’re still signed in.",
+        "Read, answer, and steer the coding agents that herdr runs on your host, and open a terminal into it, from your iPhone or iPad.",
+        "Run this in Terminal on the host, signed in as %@. On a Mac, also turn on Remote Login in System Settings › General › Sharing.",
+        "Subscribed through Google Play. Manage it in Google Play. To switch to the App Store, cancel in Google Play first and wait for the current period to end.",
+        "The tab in “%@”. herdr on the host will be renamed too.",
+        "This device is paired read-only. You can watch this pane but not type.",
+        "This host has herdr %@. Purrdr needs %@ or later. Update herdr on the host, then test the connection again.",
+        "This pane no longer has an agent. Your message wasn’t sent.",
+        "This sends Control-C. Tool calls in progress may be interrupted.",
+        "Today’s notifications are used up, including test notifications. Try again tomorrow.",
+        "Use Antigravity once on %@, then pull down to refresh.",
+        "Use Claude Code once on %@, then pull down to refresh.",
+        "Your member account and its data were deleted. If you subscribed to Purrdr Plus, cancel it in Settings › Apple Account › Subscriptions so you aren’t charged again.",
     ]
 
     static func hasHalfWidthPunctuationAfterChinese(_ text: String) -> Bool {
         let halfWidth: Set<Character> = [",", ":", "?", "!", ";"]
         var previous: Character?
-        for character in text {
-            if halfWidth.contains(character), let previous, Self.isChinese(previous) { return true }
+        var characters = Array(text)
+        characters.append(" ")
+        for (index, character) in characters.dropLast().enumerated() {
+            if halfWidth.contains(character) {
+                // 中文字後接半形標點;或英文字、數字、括號後的半形標點緊接中文(例:「Tailscale,用同一個…」)。
+                if let previous, Self.isChinese(previous) { return true }
+                if Self.isChinese(characters[index + 1]) { return true }
+            }
             previous = character
         }
         return false
@@ -315,7 +338,7 @@ struct StringCatalogTests {
         return value >= 0x4E00 && value <= 0x9FFF
     }
 
-    @Test("繁體中文標點用全形:中文字後不緊接半形 , : ? ! ;(舊字串以允許清單保留,只降不升)")
+    @Test("繁體中文標點用全形:中文字後、或緊接中文字前不用半形 , : ? ! ;(舊字串以允許清單保留,只降不升)")
     func chinesePunctuationIsFullWidth() throws {
         for entry in try Self.entries() where !Self.halfWidthPunctuationLegacyKeys.contains(entry.key) {
             for text in entry.chinese {

@@ -3984,7 +3984,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台主機還沒設定 Codex。請先在主機上開一次 Codex,再回到這一頁。"
+            "value" : "這台主機還沒設定 Codex。請先在主機上開一次 Codex，再回到這一頁。"
           }
         }
       }
@@ -3995,7 +3995,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台主機還沒設定 Codex。請先在主機上開一次 Codex,再試一次。"
+            "value" : "這台主機還沒設定 Codex。請先在主機上開一次 Codex，再試一次。"
           }
         }
       }
@@ -8753,7 +8753,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "除非這台主機執行多個 herdr session,否則 Session 留空即可。"
+            "value" : "除非這台主機執行多個 herdr session，否則 Session 留空即可。"
           }
         }
       }
@@ -10689,7 +10689,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在那台主機裝 Tailscale,用同一個帳號登入。"
+            "value" : "在那台主機裝 Tailscale，用同一個帳號登入。"
           }
         }
       }
@@ -11261,7 +11261,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在主機上打開你的 coding agent,然後再試一次。"
+            "value" : "在主機上打開你的 coding agent，然後再試一次。"
           }
         }
       }
@@ -12516,7 +12516,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Purrdr 無法判斷這項是否已開啟。請更新 Purrdr,再試一次。"
+            "value" : "Purrdr 無法判斷這項是否已開啟。請更新 Purrdr，再試一次。"
           }
         }
       }
@@ -17585,6 +17585,17 @@
         }
       }
     },
+    "The previous terminal has ended. This is a new one." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "原本的終端機已經結束，這是新的終端機。"
+          }
+        }
+      }
+    },
     "The program in this pane has exited." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20133,7 +20144,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "用範例對話試用 Purrdr,不會連到任何主機。"
+            "value" : "用範例對話試用 Purrdr，不會連到任何主機。"
           }
         }
       }
@@ -20848,7 +20859,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請更新這支 iPhone 與主機上的 Purrdr,再試一次。"
+            "value" : "請更新這支 iPhone 與主機上的 Purrdr，再試一次。"
           }
         }
       }

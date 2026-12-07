@@ -526,7 +526,7 @@ extension HostServiceProtocol.ServerMessage {
         case .paneTerminalClosed(let message): message.streamId
         case .agentRequestOpened(let message): message.streamId
         case .agentRequestClosed(let message): message.streamId
-        // 裝置核准的推送屬於 `device_approvals.subscribe` 的串流(0.58.0 協定;app 還沒訂閱,沒有對應串流就略過)。
+        // 裝置核准的推送屬於 `device_approvals.subscribe` 的串流(0.58.0 協定;由 `HTTPSDeviceApprovals` 訂閱,沒有對應串流就略過)。
         case .deviceApprovalOpened(let message): message.streamId
         case .deviceApprovalClosed(let message): message.streamId
         // 0.58.0 協定的 Codex 即時推送(`conversation.open` 帶 `live` 才會有;app 還沒要求,沒有對應串流就略過)。

@@ -5,6 +5,11 @@ import PurrdrHTTPS
 
 /// 啟用已存主機的中繼模式沒成功時,要對使用者說的話(#1045):一則標題加一到兩步,不寫技術名詞。
 public enum RelayActivationProblem: Equatable, Sendable {
+    /// 操作記錄用的錯誤碼(只有案例名)。
+    var recordCode: String {
+        String(String(describing: self).prefix { $0 != "(" })
+    }
+
     case notEnabled
     case signedOut
     case readOnlyDevice

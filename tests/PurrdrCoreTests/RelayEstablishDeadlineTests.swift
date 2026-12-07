@@ -171,6 +171,21 @@ struct RelayEstablishDeadlineTests {
         #expect(relay.log.closedByApp == 1)
     }
 
+    @Test("握手剛完成(complete 之後)期限或取消才搶到結果:abandon 仍交出 wire 讓呼叫端關閉,不留名額")
+    func abandonAfterCompleteStillHandsBackTheWire() async throws {
+        let attempt = RelayEstablishAttempt()
+        let wire = StubbornWire()
+        #expect(attempt.attach(wire))
+        #expect(attempt.complete())
+
+        // complete 之後 closure 不會再丟錯;catch 走到就代表結果被期限或取消搶走、連線不會交給呼叫端。
+        let handedBack = attempt.abandon()
+
+        #expect(handedBack != nil)
+        await handedBack?.close()
+        #expect(wire.closes == 1)
+    }
+
     @Test("主機的其他明文錯誤碼:可重試的連線中斷(不是確定性的握手失敗)")
     func unknownHostRejectionIsRetryable() async throws {
         let relay = FakeRelay()

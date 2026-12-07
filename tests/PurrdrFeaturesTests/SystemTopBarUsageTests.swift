@@ -14,17 +14,23 @@ struct SystemTopBarUsageTests {
         let files = SourceScan.files(.features)
         #expect(files.count > 10, "找不到 src/PurrdrFeatures 的原始碼")
         for file in files where !Self.navigationBarHidingAllowed.contains(file.name) {
-            // 不論寫成字面 `.hidden` 或三元式、變數,只要對 navigationBar 設可見度就算。
-            let hidden = file.contains(".toolbarVisibility(") && file.contains("for: .navigationBar")
-                || file.contains(".toolbar(") && file.contains("for: .navigationBar")
-                    && (file.contains(".hidden") || file.contains(".visibility"))
-            #expect(!hidden, "\(file.name) 隱藏了系統導覽列;頂列要用系統的 navigationTitle／toolbar／searchable")
+            #expect(!Self.hidesNavigationBar(file), "\(file.name) 隱藏了系統導覽列;頂列要用系統的 navigationTitle／toolbar／searchable")
         }
+    }
+
+    /// 不論寫成字面 `.hidden` 或三元式、變數,只要對 navigationBar 設可見度就算。
+    private static func hidesNavigationBar(_ file: SourceFile) -> Bool {
+        file.contains(".toolbarVisibility(") && file.contains("for: .navigationBar")
+            || file.contains(".toolbar(") && file.contains("for: .navigationBar")
+                && (file.contains(".hidden") || file.contains(".visibility"))
     }
 
     @Test("放行名單只有終端機全螢幕,且那個檔案真的有用到(沒用到就不該放行)")
     func allowlistIsOnlyTerminalAndUsed() {
-        #expect(Self.navigationBarHidingAllowed == ["PaneTerminalView.swift"])
+        // 對原始碼掃描的結果比對(不是拿常數比自己的字面值):實際隱藏導覽列的檔案只有終端機畫面。
+        let hiding = Set(SourceScan.files(.features).filter(Self.hidesNavigationBar).map(\.name))
+        #expect(hiding == ["PaneTerminalView.swift"], "實際隱藏導覽列的檔案:\(hiding.sorted())")
+        #expect(Self.navigationBarHidingAllowed == hiding)
         let terminal = SourceScan.files(.features).first { $0.name == "PaneTerminalView.swift" }
         #expect(terminal?.contains(".toolbarVisibility(") == true, "放行的檔案已不隱藏導覽列,請移出放行名單")
     }

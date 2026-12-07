@@ -182,18 +182,19 @@ public struct RelayHostServiceTransport: HostServiceTransport {
     }
 }
 
-/// 一次 `establish` 的 wire 與完成狀態:逾時或取消時要關掉已連上(甚至晚到)的 wire,成功交出後就不能再關。
-private final class RelayEstablishAttempt: Sendable {
+/// 一次 `establish` 的 wire 與完成狀態:逾時或取消時要關掉已連上(甚至晚到)的 wire;成功交出的路徑不經 catch,所以不會誤關。
+package final class RelayEstablishAttempt: Sendable {
     private struct State {
         var wire: (any RelayWireSession)?
         var abandoned = false
-        var completed = false
     }
 
     private let state = Mutex(State())
 
+    package init() {}
+
     /// 連上了;已經放棄就回 false(呼叫端自己關閉它)。
-    func attach(_ wire: any RelayWireSession) -> Bool {
+    package func attach(_ wire: any RelayWireSession) -> Bool {
         state.withLock { state in
             guard !state.abandoned else { return false }
             state.wire = wire
@@ -202,18 +203,17 @@ private final class RelayEstablishAttempt: Sendable {
     }
 
     /// 協商完成、要把連線交出去;已經放棄就回 false。
-    func complete() -> Bool {
-        state.withLock { state in
-            guard !state.abandoned else { return false }
-            state.completed = true
-            return true
-        }
+    package func complete() -> Bool {
+        state.withLock { !$0.abandoned }
     }
 
-    /// 失敗、逾時或取消:回傳還沒交出去的 wire 讓呼叫端關閉;已完成就沒有。
-    func abandon() -> (any RelayWireSession)? {
+    /// 目前連上、還沒被放棄的 wire。
+    package var currentWire: (any RelayWireSession)? { state.withLock { $0.abandoned ? nil : $0.wire } }
+
+    /// 失敗、逾時或取消:回傳連上的 wire 讓呼叫端關閉。
+    /// `complete()` 之後期限或取消才搶到結果時也一樣要關:closure 不會再丟錯,走到 catch 就代表 link 被競賽丟棄、沒有交給呼叫端。
+    package func abandon() -> (any RelayWireSession)? {
         state.withLock { state in
-            guard !state.completed else { return nil }
             state.abandoned = true
             let wire = state.wire
             state.wire = nil
