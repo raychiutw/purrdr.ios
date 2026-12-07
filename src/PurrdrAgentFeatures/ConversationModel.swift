@@ -1292,7 +1292,9 @@ public final class ConversationModel {
     public var integrationOfferStatus: AgentIntegrationStatus? {
         guard let integration = agentIntegration, let kind = currentAgent?.kind, !kind.isEmpty else { return nil }
         let id = AgentID(herdrName: kind)
-        guard AgentIntegrationCatalog.isInstallable(id) else { return nil }
+        // Codex 的核准與提問走 agent_requests(沒有時畫面讀取也能答),不需要 herdr 整合:卡片上不提供入口。
+        // 聊天讀不到對話時的整合提示卡與設定頁 Agent 列另有入口,不受影響。
+        guard id != .codex, AgentIntegrationCatalog.isInstallable(id) else { return nil }
         switch integration.status(for: id) {
         case .fine: return nil
         case let status: return status
