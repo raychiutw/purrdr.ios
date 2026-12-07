@@ -409,7 +409,7 @@ struct TerminalCompositionTests {
         #expect(TerminalKey.backspace.bytes(kittyFlags: 8) == Data("\u{1B}[127u".utf8))
         // 組字中仍交給輸入法。
         var composing = TerminalComposition()
-        _ = composing.setMarkedText("ㄅ")
+        composing.setMarkedText("ㄅ")
         #expect(composing.handle(.returnKey, modifiers: [], modes: allKeys) == .system)
     }
 
