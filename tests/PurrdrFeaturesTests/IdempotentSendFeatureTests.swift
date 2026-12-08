@@ -329,6 +329,56 @@ struct IdempotentSendFeatureTests {
         #expect(await connection.promptKeys == [prompts[0].idempotencyKey, prompts[1].idempotencyKey])
     }
 
+    @Test("放回 T、改送 T'、之後再送 T:T 用新識別碼(舊識別碼只在放回到下一次送出之間有效)")
+    func staleCarriedKeyIsNotReusedLater() async throws {
+        let (connection, model, prompts) = try await Self.modelWithMaybeSentPutBack(texts: ["好"], step: nil)
+        for text in ["好,但請先跑測試", "好"] {
+            await connection.expect(.snapshot, wire: Self.snapshot())
+            await connection.stub(.agentPrompt, PromptReply(writtenOnly: false))
+            model.draft = text
+            await model.send()
+        }
+
+        let keys = await connection.promptKeys
+        try #require(keys.count == 2)
+        #expect(keys[0] != prompts[0].idempotencyKey)
+        #expect(keys[1] != prompts[0].idempotencyKey)
+    }
+
+    @Test("同文字兩筆都放回:先放回的先用、各用一次,第三次送同樣的字換新識別碼")
+    func sameTextPutBacksAreUsedInOrder() async throws {
+        let (connection, model, prompts) = try await Self.modelWithMaybeSentPutBack(texts: ["繼續", "繼續"], step: nil)
+        for _ in 0..<3 {
+            await connection.expect(.snapshot, wire: Self.snapshot())
+            await connection.stub(.agentPrompt, PromptReply(writtenOnly: false))
+            model.draft = "繼續"
+            await model.send()
+        }
+
+        let keys = await connection.promptKeys
+        try #require(keys.count == 3)
+        #expect(Set(keys.prefix(2)) == Set(prompts.map(\.idempotencyKey)))
+        #expect(!prompts.map(\.idempotencyKey).contains(keys[2] ?? ""))
+    }
+
+    @Test("放回的筆數有上限:超過時丟最舊的,最舊那則再送換新識別碼")
+    func carriedKeysAreBounded() async throws {
+        let texts = (1...(ConversationModel.carriedSendLimit + 2)).map { "第\($0)則" }
+        let (connection, model, prompts) = try await Self.modelWithMaybeSentPutBack(texts: texts, step: nil)
+
+        // 先送最新的一則(仍沿用),再送最舊的(已被丟掉,換新識別碼;不符的送出會清掉整批,所以順序不能反)。
+        for index in [texts.count - 1, 0] {
+            await connection.expect(.snapshot, wire: Self.snapshot())
+            await connection.stub(.agentPrompt, PromptReply(writtenOnly: false))
+            model.draft = texts[index]
+            await model.send()
+        }
+        let keys = await connection.promptKeys
+        try #require(keys.count == 2)
+        #expect(keys[0] == prompts[texts.count - 1].idempotencyKey)
+        #expect(keys[1] != prompts[0].idempotencyKey)
+    }
+
     @Test("舊版存的離線佇列(沒有識別碼)讀得回來;補送時補一個識別碼")
     func legacyQueueWithoutKeyLoads() async throws {
         let blobs = ProtectedOfflineQueueStoreTests.MemoryBlobs()

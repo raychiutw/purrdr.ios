@@ -655,18 +655,22 @@ public final class ConversationModel {
         guard let entry = offlineQueue?.takeBackEntry(id) else { return }
         putBackInDraft(entry.text)
         // 「可能已送出」的訊息:使用者原文再送時沿用原識別碼與 session(改過文字就是另一則,換新的)。
-        // 以文字為鍵保存多筆:連續放回幾則時各留各的;只有「可能已送出」的才記。
+        // 依放回順序保存(FIFO,同文字多筆各留各的,先放回的先用);只有「可能已送出」的才記,最多 `carriedSendLimit` 筆。
         if entry.problem == .mayHaveBeenSent, let key = entry.idempotencyKey {
-            carriedSends[entry.text] = CarriedSend(key: key, session: entry.sessionID)
+            carriedSends.append(CarriedSend(text: entry.text, key: key, session: entry.sessionID))
+            if carriedSends.count > Self.carriedSendLimit { carriedSends.removeFirst(carriedSends.count - Self.carriedSendLimit) }
         }
     }
 
     private struct CarriedSend {
+        let text: String
         let key: String
         let session: String?
     }
-    /// 放回輸入框的「可能已送出」訊息的原識別碼;下一次送出文字完全相同時沿用,否則丟棄。
-    private var carriedSends: [String: CarriedSend] = [:]
+    public static let carriedSendLimit = 8
+    /// 放回輸入框的「可能已送出」訊息的原識別碼。只在放回到使用者下一次送出之間有效:
+    /// 下一次送出的文字等於某筆放回項就沿用最早那筆,不等於任何一筆就整批丟棄(改過文字就是另一則,之後同樣的字也不能誤用)。
+    private var carriedSends: [CarriedSend] = []
 
     /// 取消排隊中的訊息，或刪除沒送出的。
     public func deleteQueued(_ id: QueuedPrompt.ID) {
@@ -1739,7 +1743,8 @@ public final class ConversationModel {
         }
         notice = nil
         // 沿用的識別碼要等管線通過(或離線佇列接手)才算用掉:被擋下而放回草稿時留著,再送仍是同一則。
-        let carried = carriedSends[text]
+        let carried = carriedSends.first { $0.text == text }
+        if carried == nil { carriedSends.removeAll() }
         let outgoing: OutgoingPrompt
         if let carried {
             outgoing = OutgoingPrompt(
@@ -1753,11 +1758,11 @@ public final class ConversationModel {
         // 連線狀態在步驟輪到時才讀:撤回倒數期間可能斷線或恢復。
         switch await sendPipeline.prepare(outgoing, isHostReachable: { [weak self] in !(self?.isOffline ?? false) }) {
         case .proceed(let prepared):
-            carriedSends[text] = nil
+            if let carried { carriedSends.removeAll { $0.key == carried.key } }
             await deliver(prepared)
         case .halt(let halt):
             // 離線佇列接手時(不放回草稿),佇列保存的 OutgoingPrompt 已帶這個識別碼,在這裡用掉。
-            if !halt.restoresDraft { carriedSends[text] = nil }
+            if !halt.restoresDraft, let carried { carriedSends.removeAll { $0.key == carried.key } }
             // 放回的是使用者打的原文(不是步驟改過的);步驟等待期間(撤回倒數)又打了字時，原文放在前面、不蓋掉新打的。
             if halt.restoresDraft { putBackInDraft(text) }
         }
