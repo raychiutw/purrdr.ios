@@ -72,6 +72,7 @@ struct LaunchConfigurationLegacyParityTests {
         ("-uiTestingOversizedClipboard", ["-uiTesting"], { $0.seedsOversizedClipboard }),
         ("-uiTestingLargeImageClipboard", ["-uiTesting"], { $0.seedsLargeImageClipboard }),
         ("-uiTestingAppLock", [], { $0.appLockEnabled }),
+        ("-showOtherAgentsWaiting", ["-uiTesting"], { $0.revealsOtherAgentsWaiting }),
         ("-uiTestingHostKeyPrompt", [], { $0.promptsHostKey }),
         ("-uiTestingPushTestFails", [], { $0.pushTestFails }),
         ("-uiTestingCrashRecord", ["-uiTesting"], { $0.recordsUITestingCrash }),

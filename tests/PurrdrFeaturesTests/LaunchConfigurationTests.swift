@@ -134,6 +134,10 @@ struct LaunchConfigurationTests {
         #expect(config.simulatesVideo && config.appLockEnabled && config.pushTestFails)
         #expect(config.simulatesFileUpload && config.seedsOversizedClipboard && config.seedsLargeImageClipboard)
         #expect(config.seededHosts.contains(.pairedHTTPS))
+        // 「另有 Agent 等你」列:UI 測試預設隱藏(Demo 的 weather-app 一直在等核准,會把每個聊天往上推),要帶旗標才顯示;正式環境一律顯示。
+        #expect(parse(.uiTesting).hidesOtherAgentsWaiting)
+        #expect(!parse(.uiTesting, .showOtherAgentsWaiting).hidesOtherAgentsWaiting)
+        #expect(!parse().hidesOtherAgentsWaiting)
         let none = parse(.uiTesting)
         #expect(!none.showsDemoCompanions && !none.selectsDemo && !none.hasNoHosts && !none.showsWelcome)
         #expect(!none.simulatesFileUpload && !none.seedsOversizedClipboard && !none.seedsLargeImageClipboard && !none.promptsHostKey)

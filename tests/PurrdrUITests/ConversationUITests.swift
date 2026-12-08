@@ -11,11 +11,16 @@ final class ConversationUITests: XCTestCase {
         XCUIApplication.launchUITestingConversation(paneID: "w1:p1")
     }
 
+    @MainActor
+    private func openLedgerShowingOtherAgentsWaiting() -> XCUIApplication {
+        XCUIApplication.launchUITestingConversation(paneID: "w1:p1", flags: [.showOtherAgentsWaiting])
+    }
+
     /// 另有 Agent 等你(#893):Demo 的 weather-app 有待核准的 Bash 權限,在 ledger 的輸入列上方出現列,
     /// 點開就地允許後列消失(會改 weather-app 的狀態,不併進日常組)。
     @MainActor
     func testOtherAgentsWaitingRowAnswersInPlace() {
-        let app = openLedger()
+        let app = openLedgerShowingOtherAgentsWaiting()
         let row = app.element("conversation.otherAgentsWaiting")
         XCTAssertTrue(row.waitUntilExists(timeout: 15), "有其他 Agent 待核准時沒有「另有 Agent 等你」列")
         row.tap()
