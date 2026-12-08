@@ -266,6 +266,69 @@ struct IdempotentSendFeatureTests {
         #expect(keys.first != .some(prompt.idempotencyKey))
     }
 
+    /// 離線佇列裡一則「可能已送出」的訊息,放回輸入框後的聊天(管線多一個自訂步驟)。
+    static func modelWithMaybeSentPutBack(
+        texts: [String], step: (any SendStep)?
+    ) async throws -> (FakeHostConnection, ConversationModel, [OutgoingPrompt]) {
+        let deliveries = OfflineQueueTests.Deliveries()
+        deliveries.outcome = .unconfirmed(.connectionLost)
+        let queue = OfflineQueue(host: "demo", store: InMemoryOfflineQueueStore(), now: { start }, deliver: deliveries.deliver)
+        let connection = FakeHostConnection()
+        let model = ConversationModel(
+            client: HerdrClient(connection: connection), transcripts: TranscriptReader(connection: connection), paneID: paneID,
+            knownSessionID: session, cache: InMemoryConversationCache(), clock: ConversationClock(now: { start }),
+            sendStages: SendStages(offlineQueue: OfflineQueueStep(queue: queue), custom: step.map { [$0] } ?? []))
+        let prompts = texts.map { OutgoingPrompt(text: $0, paneID: paneID, expectedSession: session, createdAt: start, workspaceID: "w1") }
+        prompts.forEach { queue.enqueue($0) }
+        await queue.reconcile(with: HostSnapshot(version: "0.9.5", agents: [
+            Agent(paneID: paneID, workspaceID: "w1", kind: "claude", status: .idle, session: AgentSessionReference(kind: "id", value: session))
+        ]))
+        await connection.expect(.snapshot, wire: snapshot())
+        await model.poll()
+        for entry in queue.entries { model.putBack(entry.id) }
+        return (connection, model, prompts)
+    }
+
+    @Test("放回後第一次送出被管線擋下(機密偵測、撤回)而放回草稿:再送仍沿用原識別碼,Agent 只收到一次")
+    func putBackKeySurvivesPipelineHalt() async throws {
+        var halts = 1
+        let haltOnce = SendStepClosure { prompt, _ in
+            if halts > 0 {
+                halts -= 1
+                return .halt(SendHalt(restoresDraft: true))
+            }
+            return .proceed(prompt)
+        }
+        let (connection, model, prompts) = try await Self.modelWithMaybeSentPutBack(texts: ["可能已送出"], step: haltOnce)
+
+        await model.send()  // 被擋下,草稿放回
+        #expect(model.draft == "可能已送出")
+        #expect(await connection.promptKeys.isEmpty)
+
+        await connection.expect(.snapshot, wire: Self.snapshot())
+        await connection.stub(.agentPrompt, PromptReply(writtenOnly: false))
+        await model.send()
+
+        #expect(await connection.promptKeys == [prompts[0].idempotencyKey])
+    }
+
+    @Test("連續放回兩則「可能已送出」:各自保留自己的識別碼")
+    func twoPutBacksKeepTheirOwnKeys() async throws {
+        let (connection, model, prompts) = try await Self.modelWithMaybeSentPutBack(texts: ["第一則", "第二則"], step: nil)
+        #expect(model.draft.contains("第一則") && model.draft.contains("第二則"))
+
+        await connection.expect(.snapshot, wire: Self.snapshot())
+        await connection.stub(.agentPrompt, PromptReply(writtenOnly: false))
+        model.draft = "第一則"
+        await model.send()
+        await connection.expect(.snapshot, wire: Self.snapshot())
+        await connection.stub(.agentPrompt, PromptReply(writtenOnly: false))
+        model.draft = "第二則"
+        await model.send()
+
+        #expect(await connection.promptKeys == [prompts[0].idempotencyKey, prompts[1].idempotencyKey])
+    }
+
     @Test("舊版存的離線佇列(沒有識別碼)讀得回來;補送時補一個識別碼")
     func legacyQueueWithoutKeyLoads() async throws {
         let blobs = ProtectedOfflineQueueStoreTests.MemoryBlobs()

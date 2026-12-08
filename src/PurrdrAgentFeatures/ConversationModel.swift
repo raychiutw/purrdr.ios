@@ -655,16 +655,18 @@ public final class ConversationModel {
         guard let entry = offlineQueue?.takeBackEntry(id) else { return }
         putBackInDraft(entry.text)
         // 「可能已送出」的訊息:使用者原文再送時沿用原識別碼與 session(改過文字就是另一則,換新的)。
-        carriedSend = entry.problem == .mayHaveBeenSent ? entry.idempotencyKey.map { CarriedSend(text: entry.text, key: $0, session: entry.sessionID) } : nil
+        // 以文字為鍵保存多筆:連續放回幾則時各留各的;只有「可能已送出」的才記。
+        if entry.problem == .mayHaveBeenSent, let key = entry.idempotencyKey {
+            carriedSends[entry.text] = CarriedSend(key: key, session: entry.sessionID)
+        }
     }
 
     private struct CarriedSend {
-        let text: String
         let key: String
         let session: String?
     }
     /// 放回輸入框的「可能已送出」訊息的原識別碼;下一次送出文字完全相同時沿用,否則丟棄。
-    private var carriedSend: CarriedSend?
+    private var carriedSends: [String: CarriedSend] = [:]
 
     /// 取消排隊中的訊息，或刪除沒送出的。
     public func deleteQueued(_ id: QueuedPrompt.ID) {
@@ -1736,10 +1738,10 @@ public final class ConversationModel {
             updateWorkingSince()
         }
         notice = nil
-        let carried = carriedSend
-        carriedSend = nil
+        // 沿用的識別碼要等管線通過(或離線佇列接手)才算用掉:被擋下而放回草稿時留著,再送仍是同一則。
+        let carried = carriedSends[text]
         let outgoing: OutgoingPrompt
-        if let carried, carried.text == text {
+        if let carried {
             outgoing = OutgoingPrompt(
                 text: text, paneID: paneID, expectedSession: carried.session, createdAt: clock.now(),
                 workspaceID: currentAgent?.workspaceID, idempotencyKey: carried.key)
@@ -1751,8 +1753,11 @@ public final class ConversationModel {
         // 連線狀態在步驟輪到時才讀:撤回倒數期間可能斷線或恢復。
         switch await sendPipeline.prepare(outgoing, isHostReachable: { [weak self] in !(self?.isOffline ?? false) }) {
         case .proceed(let prepared):
+            carriedSends[text] = nil
             await deliver(prepared)
         case .halt(let halt):
+            // 離線佇列接手時(不放回草稿),佇列保存的 OutgoingPrompt 已帶這個識別碼,在這裡用掉。
+            if !halt.restoresDraft { carriedSends[text] = nil }
             // 放回的是使用者打的原文(不是步驟改過的);步驟等待期間(撤回倒數)又打了字時，原文放在前面、不蓋掉新打的。
             if halt.restoresDraft { putBackInDraft(text) }
         }
