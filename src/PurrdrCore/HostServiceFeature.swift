@@ -103,6 +103,9 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
     case shellActivity
     /// 中繼模式 `relay.status`／`install`／`remove` 與經中繼服務連線(raychiutw/purrdr.host#219;`welcome.features` 的 `relay_mode`)。
     case relayMode
+    /// 主機檔案管理(spec #1131、#1134):瀏覽、下載、刪除、重新命名、移動、複製、編輯。與「主機取檔」(`fileFetch`)是兩種權限。
+    /// 能力名稱**暫定,待 purrdr.host 協定確認**;只寫在 `capabilityName` 一處。
+    case fileManagement
 
     /// `welcome.features` 有沒有宣告這項能力(沒登記能力名稱的功能一律 `false`)。
     public func isAdvertised(in features: [String]?) -> Bool {
@@ -121,6 +124,8 @@ public enum HostServiceFeature: String, Sendable, Hashable, CaseIterable {
         case .pagedToolOutput: "paged_tool_output"
         case .shellActivity: "shell_activity"
         case .relayMode: "relay_mode"
+        // 暫定,待 purrdr.host 協定確認(#1134):確認後只改這一行。
+        case .fileManagement: "file_management"
         case .codexPaneTitle: "codex_pane_title"
         case .pushPreview: "push_preview"
         case .pushShellDone: "push_shell_done"

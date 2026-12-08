@@ -7389,13 +7389,57 @@
         }
       }
     },
-    "This Host Can’t Manage Files Here Yet" : {
+    "Update the Host Service to Manage Files" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台主機還不能在這裡管理檔案"
+            "value" : "更新主機服務才能管理檔案"
+          }
+        }
+      }
+    },
+    "Update the Purrdr host service to manage files. Run this on the host:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新 Purrdr 主機服務後才能管理檔案。請在主機上執行："
+          }
+        }
+      }
+    },
+    "File Management Is Off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "檔案管理還沒開啟"
+          }
+        }
+      }
+    },
+    "Turn on File Management for this host in Settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請到「設定」分頁，開啟這台主機的檔案管理。"
+          }
+        }
+      }
+    },
+    "Check that the host is on, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請確認主機已開機，再試一次。"
           }
         }
       }
@@ -7418,17 +7462,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機可能已被移除。請返回繼續。"
-          }
-        }
-      }
-    },
-    "This will be available in a later version." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "之後的版本會開放。"
           }
         }
       }
