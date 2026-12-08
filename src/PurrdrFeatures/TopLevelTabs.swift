@@ -74,14 +74,12 @@ struct FilesTab: View {
                     title: "No Hosts", systemImage: "folder",
                     message: "Add a host to browse its files.", identifier: "files.noHost")
                     .topBarPage(unavailableContent(picker: nil))
-            } else if !hosts.selectedHostSupportsFiles {
-                TabUnavailableView(
-                    title: "This Host Can’t Manage Files Here Yet", systemImage: "folder",
-                    message: "This will be available in a later version.",
-                    identifier: "files.unsupported")
-                    .topBarPage(unavailableContent(picker: hosts.screens.selectedHostPicker()))
             } else {
-                FilesScreen(hosts: hosts, picker: hosts.screens.selectedHostPicker(), actions: actions, path: $folderPath)
+                FileManagementGateView(
+                    gate: hosts.selectedFileManagementGate,
+                    unavailableContent: { unavailableContent(picker: hosts.screens.selectedHostPicker()) },
+                    available: { FilesScreen(hosts: hosts, picker: hosts.screens.selectedHostPicker(), actions: actions, path: $folderPath) })
+                    .id(hosts.selection)
             }
         }
     }
@@ -105,6 +103,53 @@ struct TrafficTab: View {
     var body: some View {
         NavigationStack {
             DataUsageScreen(make: { hosts.screens.dataUsage() })
+        }
+    }
+}
+
+/// 檔案 tab 的閘門畫面(#1134):依 `FileManagementGate.state` 顯示檔案、檢查中、需要更新主機服務、開關沒開或無法連線。
+/// 進來與回到前景都重新判斷;文字白話、只給可拷貝的指令。
+private struct FileManagementGateView<Available: View>: View {
+    let gate: FileManagementGate
+    let unavailableContent: () -> TopBarContent
+    let available: () -> Available
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        Group {
+            switch gate.state {
+            case .available:
+                available()
+            case .checking:
+                ProgressView()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityIdentifier("files.checking")
+                    .topBarPage(unavailableContent())
+            case .needsNewerHostService(let installed):
+                ContentUnavailableView {
+                    Label("Update the Host Service to Manage Files", systemImage: "folder")
+                } description: {
+                    HostServiceCommandRows(
+                        message: "Update the Purrdr host service to manage files. Run this on the host:",
+                        commands: HostServiceUpdates.commands(installed: installed ?? "0.0.0"), identifier: "files.update")
+                }
+                .accessibilityIdentifier("files.unsupported")
+                .topBarPage(unavailableContent())
+            case .switchedOff:
+                TabUnavailableView(
+                    title: "File Management Is Off", systemImage: "folder",
+                    message: "Turn on File Management for this host in Settings.", identifier: "files.switchedOff")
+                    .topBarPage(unavailableContent())
+            case .offline:
+                TabUnavailableView(
+                    title: "Can’t Reach This Host", systemImage: "wifi.slash",
+                    message: "Check that the host is on, then try again.", identifier: "files.offline")
+                    .topBarPage(unavailableContent())
+            }
+        }
+        .task { await gate.refresh() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { Task { await gate.refresh() } }
         }
     }
 }

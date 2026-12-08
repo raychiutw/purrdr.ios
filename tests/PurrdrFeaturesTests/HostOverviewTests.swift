@@ -223,13 +223,12 @@ struct HostOverviewTests {
         #expect(model.overview?.showsLoginShell == true)
     }
 
-    @Test("登入 Shell 入口不影響「⋯」選單與檔案 tab 的判斷(仍只看 SSH)")
+    @Test("登入 Shell 入口不影響「⋯」選單")
     func filesAndMenuUnchanged() async {
         let service = InMemoryHostService(features: ["login_shell"])
         let model = Self.httpsModel(connection: service.connection())
         await model.refreshOverviewFacts()
         #expect(model.overview?.showsLoginShell == true)
-        #expect(!model.selectedHostSupportsFiles)
     }
 
     @Test("唯讀裝置配對的 HTTPS 主機:線上·唯讀")

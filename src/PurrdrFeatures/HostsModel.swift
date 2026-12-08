@@ -385,11 +385,8 @@ public final class HostsModel {
         member(for: host).planUsageSource(for: agent)
     }
 
-    /// 選取中主機沒有檔案(HTTPS 主機的檔案 tab 仍只看 SSH,ADR-0010)。檔案 tab 顯示「不支援」。
-    public var selectedHostSupportsFiles: Bool {
-        guard case .host(let id) = selection, let host = hosts.first(where: { $0.id == id }) else { return true }
-        return host.supportsLoginShell
-    }
+    /// 選取中主機的檔案管理閘門(#1134):檔案 tab 看它決定顯示檔案、需要更新主機服務、開關沒開或無法連線。
+    var selectedFileManagementGate: FileManagementGate { member(for: selection).fileManagementGate }
 
     /// 選取中主機的總覽(沒有主機可看時是 `nil`)。
     public var overview: HostOverview? { overview(for: selection) }

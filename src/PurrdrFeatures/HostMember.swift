@@ -77,6 +77,8 @@ package final class HostMember {
     let deviceApprovals: DeviceApprovalsModel?
     /// 這台主機的能力組(adapter 交出,含每項沒有的原因)。
     let capabilities: HostCapabilities
+    /// 檔案 tab 的閘門(#1134):看主機服務的檔案管理能力;成員重建時一起丟掉。
+    let fileManagementGate: FileManagementGate
     let environment: HostMemberEnvironment
     /// 這台主機的連線方式性質(經不經主機服務、怎麼偵測 Agent):由建立成員的一側依 adapter 交進來。
     let traits: HostAdapterTraits
@@ -107,6 +109,7 @@ package final class HostMember {
         let channel = capabilities.channel
         self.channel = channel
         self.capabilities = capabilities
+        fileManagementGate = FileManagementGate(reader: capabilities.hostServiceConnection.value)
         uploader = capabilities.uploads
         gitChanges = capabilities.git
         sendWhenDoneHost = capabilities.sendWhenDone.value
