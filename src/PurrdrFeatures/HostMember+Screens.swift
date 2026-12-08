@@ -37,10 +37,13 @@ extension HostMember {
         // 主機檔案管理(#1137):檔案 tab 只有閘門通過(主機服務宣告 `file_management`)才進得來,清單與預覽走 `files.*`;
         // 沒有主機服務連線的組合退回原本的資料夾清單,沒有預覽與允許的根目錄。
         let files = capabilities.hostServiceConnection.value
-        return FolderBrowserModel(
+        let model = FolderBrowserModel(
             listing: files.map { HostFilesFolderListing(files: $0) } ?? capabilities.folderListing.value ?? UnavailableFolderListing(),
             folders: folders, hostName: environment.roster.name(of: host), skeletonRowCounts: environment.skeletonRowCounts,
             files: files, downloader: files.map { HostFilesDownloader(files: $0, directory: filesBrowseDirectory) })
+        // 文字檔編輯(#1140):唯讀裝置不提供。
+        model.textEditing = files.map { TextEditingCoordinator(editor: $0, isReadOnly: { [state] in state.readOnly.isReadOnly }) }
+        return model
     }
 
     /// 把文字放進這台主機某個聊天的輸入框(草稿):新增聊天沒送出的第一則訊息(#272)。

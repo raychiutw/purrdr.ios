@@ -23218,6 +23218,226 @@
           }
         }
       }
+    },
+    "Download" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下載"
+          }
+        }
+      }
+    },
+    "Discard your changes?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要捨棄你的修改嗎?"
+          }
+        }
+      }
+    },
+    "Reload and discard your changes?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要重新載入並捨棄你的修改嗎?"
+          }
+        }
+      }
+    },
+    "Your edits will be replaced by what’s on the host now." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的修改會被主機上現在的內容取代。"
+          }
+        }
+      }
+    },
+    "Save as a New File" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另存成新檔案"
+          }
+        }
+      }
+    },
+    "File name" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "檔案名稱"
+          }
+        }
+      }
+    },
+    "Can’t Edit This File" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法編輯這個檔案"
+          }
+        }
+      }
+    },
+    "This device can only view files, so you can’t make changes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置只能查看檔案,不能修改。"
+          }
+        }
+      }
+    },
+    "This file was changed on the host while you were editing. Your changes haven’t been saved." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你編輯的時候,主機上的這個檔案被改過了。你的修改還沒有儲存。"
+          }
+        }
+      }
+    },
+    "Save as…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另存…"
+          }
+        }
+      }
+    },
+    "This file is over 1 MB, so it can only be downloaded." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個檔案超過 1 MB,只能下載。"
+          }
+        }
+      }
+    },
+    "This file isn’t plain text, so it can only be downloaded." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個檔案不是純文字,只能下載。"
+          }
+        }
+      }
+    },
+    "Saved" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已儲存"
+          }
+        }
+      }
+    },
+    "Saved as “%@”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已另存為「%@」"
+          }
+        }
+      }
+    },
+    "This file name can’t be used." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不能使用這個檔案名稱。"
+          }
+        }
+      }
+    },
+    "Choose a different name. A file with this name is already there." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請換一個名稱,已經有同名的檔案了。"
+          }
+        }
+      }
+    },
+    "The text is over 1 MB, which is more than Purrdr can save here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "文字超過 1 MB,Purrdr 無法在這裡儲存。"
+          }
+        }
+      }
+    },
+    "This file isn’t on the host anymore." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上已經沒有這個檔案了。"
+          }
+        }
+      }
+    },
+    "The host doesn’t let Purrdr change this file." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機不允許 Purrdr 修改這個檔案。"
+          }
+        }
+      }
+    },
+    "This file isn’t in a folder Purrdr can manage." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個檔案不在 Purrdr 可以管理的資料夾裡。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

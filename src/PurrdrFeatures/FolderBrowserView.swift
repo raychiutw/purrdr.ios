@@ -37,6 +37,7 @@ struct FolderBrowserView: View {
         @Bindable var model = model
         page
             .quickLookPreview($model.previewFile)
+            .textEditingSheet(model)
             .sheet(isPresented: $showsAllowedFolders) { AllowedFoldersView(model: model) }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.item]) { result in
                 guard case .success(let url) = result else { return }
@@ -228,6 +229,7 @@ struct FolderBrowserView: View {
                             entry: entry, route: model.childPath(for: entry).map { FolderRoute(path: $0) },
                             onSelect: model.canPreview(entry) ? { model.startPreview(entry) } : nil,
                             isBusy: model.previewing == entry.name)
+                            .textEditMenu(entry, in: model)
                     }
                 } header: { breadcrumbBar }
                 if model.hasMore { loadMoreSection }
