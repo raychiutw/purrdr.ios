@@ -34,6 +34,49 @@ struct HostFoldersTests {
         #expect(uploader.uploads.isEmpty)
     }
 
+    @Test("放寬單檔上限(主機檔案管理 #1138):25 MB 以上照送,超過放寬後的上限仍拒絕")
+    func customMaximumSize() async throws {
+        let uploader = RecordingUploader()
+        let folders = HostFolders(transport: uploader, maximumSize: 30_000_000)
+
+        _ = try await folders.upload(Data(count: HostFolders.maximumUploadSize + 1), named: "big.bin", to: "/Users/demo")
+        #expect(uploader.uploads.count == 1)
+
+        await #expect(throws: HostFolderError.tooLarge) {
+            _ = try await folders.upload(Data(count: 30_000_001), named: "huge.bin", to: "/Users/demo")
+        }
+        #expect(uploader.uploads.count == 1)
+    }
+
+    @Test("上傳進度:開始前回報 0,傳輸替身回報的進度原樣轉給呼叫端")
+    func reportsProgress() async throws {
+        final class Log: @unchecked Sendable {
+            private let lock = NSLock()
+            private var values: [[Int]] = []
+            func add(_ sent: Int, _ total: Int) { lock.withLock { values.append([sent, total]) } }
+            var all: [[Int]] { lock.withLock { values } }
+        }
+        struct ProgressUploader: FolderUploading {
+            func uploadToFolder(_ upload: FolderUpload, payload: Data) async throws -> FolderUploadOutcome {
+                FolderUploadOutcome(path: "\(upload.folder)/\(upload.name)", renamed: false)
+            }
+
+            func uploadToFolder(
+                _ upload: FolderUpload, payload: Data, progress: (@Sendable (Int, Int) -> Void)?
+            ) async throws -> FolderUploadOutcome {
+                progress?(payload.count / 2, payload.count)
+                progress?(payload.count, payload.count)
+                return try await uploadToFolder(upload, payload: payload)
+            }
+        }
+        let log = Log()
+        let folders = HostFolders(transport: ProgressUploader())
+
+        _ = try await folders.upload(Data(count: 100), named: "a.bin", to: "/Users/demo") { sent, total in log.add(sent, total) }
+
+        #expect(log.all == [[0, 100], [50, 100], [100, 100]])
+    }
+
     @Test("檔名不可為空、`.`、`..`,不可含 `/`、NUL、換行;什麼都不送")
     func rejectsInvalidNames() async throws {
         let uploader = RecordingUploader()
