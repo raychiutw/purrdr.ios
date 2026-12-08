@@ -76,8 +76,8 @@ struct FilesTab: View {
                     .topBarPage(unavailableContent(picker: nil))
             } else if !hosts.selectedHostSupportsFiles {
                 TabUnavailableView(
-                    title: "Files Aren’t Available", systemImage: "folder",
-                    message: "Files need an SSH connection. This host connects through the host service.",
+                    title: "This Host Can’t Manage Files Here Yet", systemImage: "folder",
+                    message: "This will be available in a later version.",
                     identifier: "files.unsupported")
                     .topBarPage(unavailableContent(picker: hosts.screens.selectedHostPicker()))
             } else {
