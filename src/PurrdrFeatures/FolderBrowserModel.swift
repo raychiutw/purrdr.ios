@@ -75,6 +75,10 @@ public final class FolderBrowserModel {
     /// QuickLook 預覽用的下載(`files.download`);沒有時檔案列不能預覽。
     private let downloader: HostFilesDownloader?
     private var previewTask: Task<Void, Never>?
+    /// 寫入類動作(#1141):刪除、重新命名、新增資料夾、移動、複製與多選批次;沒有主機服務連線時是 `nil`。
+    private let fileOperationsBackend: (any HostFileOperating)?
+    private let isReadOnlyDevice: @MainActor () -> Bool
+    public private(set) var fileOperations: FileOperationsModel?
     /// 上傳與下載的設定(#1138):連線方式決定直連或中繼的大小規則、可放大上限的下載器。
     private let transferSetup: FileTransferSetup
     @ObservationIgnored private var cachedTransfer: FileTransferModel?
@@ -89,15 +93,19 @@ public final class FolderBrowserModel {
         listing: any HostFolderListing, folders: HostFolders, hostName: String,
         skeletonRowCounts: any SkeletonRowCountStore = InMemorySkeletonRowCountStore(),
         files: (any HostFileManaging)? = nil, downloader: HostFilesDownloader? = nil,
+        operations: (any HostFileOperating)? = nil, isReadOnly: @escaping @MainActor () -> Bool = { false },
         transferSetup: FileTransferSetup = FileTransferSetup()
     ) {
         self.transferSetup = transferSetup
         self.listing = listing
         self.files = files
         self.downloader = downloader
+        fileOperationsBackend = operations
+        isReadOnlyDevice = isReadOnly
         self.folders = folders
         self.hostName = hostName
         self.skeletonRowCounts = skeletonRowCounts
+        fileOperations = makeFileOperations()
     }
 
     /// 從指定資料夾開始的一層(push 進來的下一層,#620):沿用主機、家目錄與骨架列數,路徑一開始就有,麵包屑不必等載入。
@@ -105,6 +113,8 @@ public final class FolderBrowserModel {
         listing = parent.listing
         files = parent.files
         downloader = parent.downloader
+        fileOperationsBackend = parent.fileOperationsBackend
+        isReadOnlyDevice = parent.isReadOnlyDevice
         transferSetup = parent.transferSetup
         folders = parent.folders
         hostName = parent.hostName
@@ -112,6 +122,20 @@ public final class FolderBrowserModel {
         home = parent.home
         textEditing = parent.textEditing
         self.path = path
+        fileOperations = makeFileOperations()
+    }
+
+    /// 這一層的寫入動作 model(每一層各自的選取狀態;目前資料夾與已載入的項目都讀這個 model)。
+    private func makeFileOperations() -> FileOperationsModel? {
+        guard let backend = fileOperationsBackend else { return nil }
+        return FileOperationsModel(
+            operations: backend, browser: files, isReadOnly: isReadOnlyDevice,
+            currentPath: { [weak self] in self?.path },
+            loadedEntries: { [weak self] in
+                guard let self, case .loaded(let listing) = phase else { return [] }
+                return listing.entries
+            },
+            reload: { [weak self] in await self?.load() })
     }
 
     /// 點資料夾推入的下一層。

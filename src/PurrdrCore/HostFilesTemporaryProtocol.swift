@@ -176,3 +176,35 @@ public protocol HostFileManaging: Sendable {
     /// 下載檔案的一塊。第一塊(`offset` 為 0)不帶 `version`,之後每塊帶上一塊回報的版本。
     func filesDownload(path: String, offset: Int, length: Int, version: String?) async throws -> HostFilesDownloadChunk
 }
+
+// MARK: - 寫入類(#1141:刪除、重新命名、新增資料夾、移動、複製)
+
+/// 批次動作(`files.delete`、`files.move`、`files.copy`)一個項目的結果,順序同請求。
+public struct HostFilesItemResult: Sendable, Equatable, Codable {
+    /// 原樣回傳請求的路徑。
+    public var path: String
+    public var ok: Bool
+    /// `ok` 為 false 時的失敗原因(`files_*` 之一的穩定字串)。
+    public var errorCode: String?
+    /// 只有 move／copy 成功時有:實際落地的路徑。
+    public var destinationPath: String?
+    /// 只有 `files.delete` 的 `dry_run` 有:這一項底下的檔案數。
+    public var files: Int?
+    /// 只有 `files.delete` 的 `dry_run` 有:這一項底下的資料夾數。
+    public var directories: Int?
+
+    public init(path: String, ok: Bool, errorCode: String? = nil, destinationPath: String? = nil, files: Int? = nil, directories: Int? = nil) {
+        self.path = path
+        self.ok = ok
+        self.errorCode = errorCode
+        self.destinationPath = destinationPath
+        self.files = files
+        self.directories = directories
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case path, ok, files, directories
+        case errorCode = "error_code"
+        case destinationPath = "destination_path"
+    }
+}

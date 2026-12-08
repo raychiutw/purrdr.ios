@@ -43,6 +43,7 @@ extension HostMember {
             listing: files.map { HostFilesFolderListing(files: $0) } ?? capabilities.folderListing.value ?? UnavailableFolderListing(),
             folders: folders, hostName: environment.roster.name(of: host), skeletonRowCounts: environment.skeletonRowCounts,
             files: files, downloader: files.map { HostFilesDownloader(files: $0, directory: filesBrowseDirectory) },
+            operations: files, isReadOnly: { [state] in state.readOnly.isReadOnly },
             transferSetup: FileTransferSetup(
                 downloader: files.map {
                     HostFilesDownloader(files: $0, directory: filesBrowseDirectory, maximumBytes: HostFileTransferPolicy.absoluteMaximum)
