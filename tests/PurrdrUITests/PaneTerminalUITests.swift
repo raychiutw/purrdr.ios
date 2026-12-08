@@ -360,7 +360,7 @@ final class PaneTerminalUITests: XCTestCase {
             XCTAssertTrue(notice.waitUntilGone(timeout: 5), "說明沒有關掉")
         }
 
-        // 長按「選取文字」(#896、#1072):開出本機 buffer 的文字頁,內容含畫面文字、結尾沒有空白列。
+        // 長按「選取文字」(#896、#1072):Demo 主機沒宣告 terminal_replay,走主機 pane.read;文字頁內容含畫面文字、結尾沒有空白列。
         step("長按選取文字開出文字頁") {
             screen.press(forDuration: 1.0)
             let select = app.buttons["terminal.selectText"].firstMatch
