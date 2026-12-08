@@ -306,7 +306,7 @@ final class PaneTerminalUITests: XCTestCase {
         step("鍵盤輸入由終端機輸入元件接管") {
             let input = app.descendants(matching: .any)["terminal.input"].firstMatch
             XCTAssertTrue(input.waitUntilExists(timeout: 5), "沒有終端機輸入元件")
-            XCTAssertEqual(input.value(forKey: "hasKeyboardFocus") as? Bool, true, "輸入元件要是焦點")
+            XCTAssertTrue(input.wait(timeout: 5) { $0.hasKeyboardFocus }, "輸入元件要是焦點")
 
             app.typeEnglish("s")  // 前一段已打了 l
             screen.expectValue(containing: "demo@purrdr ledger % ls")
@@ -316,10 +316,10 @@ final class PaneTerminalUITests: XCTestCase {
             let keyboard = app.buttons["terminal.key.keyboard"].firstMatch
             keyboard.tap()
             XCTAssertEqual(keyboard.label, "Show Keyboard")
-            XCTAssertEqual(input.value(forKey: "hasKeyboardFocus") as? Bool, false, "收起鍵盤後輸入元件不是焦點")
+            XCTAssertTrue(input.wait(timeout: 5) { !$0.hasKeyboardFocus }, "收起鍵盤後輸入元件不是焦點")
             XCTAssertTrue(app.buttons["terminal.key.esc"].firstMatch.isHittable, "收起鍵盤後按鍵列要常駐(#991)")
             keyboard.tap()
-            XCTAssertEqual(input.value(forKey: "hasKeyboardFocus") as? Bool, true, "叫出鍵盤後輸入元件回到焦點")
+            XCTAssertTrue(input.wait(timeout: 5) { $0.hasKeyboardFocus }, "叫出鍵盤後輸入元件回到焦點")
             XCTAssertTrue(app.buttons["terminal.key.esc"].firstMatch.isHittable, "叫出鍵盤後按鍵列仍在(#991)")
             app.typeEnglish("x")
             screen.expectValue(containing: "ls^[x")
@@ -360,7 +360,7 @@ final class PaneTerminalUITests: XCTestCase {
             XCTAssertTrue(notice.waitUntilGone(timeout: 5), "說明沒有關掉")
         }
 
-        // 長按「選取文字」(#896、#1072):開出本機 buffer 的文字頁,內容含畫面文字、結尾沒有空白列。
+        // 長按「選取文字」(#896、#1072):Demo 主機沒宣告 terminal_replay,走主機 pane.read;文字頁內容含畫面文字、結尾沒有空白列。
         step("長按選取文字開出文字頁") {
             screen.press(forDuration: 1.0)
             let select = app.buttons["terminal.selectText"].firstMatch
