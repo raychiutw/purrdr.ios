@@ -213,7 +213,6 @@ struct StringCatalogTests {
         "Double-tap and hold to show Workspace actions",
         "Ended on %@. Notifications and host sync have stopped. Your data is still there.",
         "Everything running in this tab will stop, including its agents. Chat history stays on the host.",
-        "Files need an SSH connection. This host connects through the host service.",
         "First time here. We’ll set up Plus with you.",
         "Higher effort answers more thoroughly, but takes longer and uses your quota faster. Changes become the default for new sessions.",
         "Hosts: %lld",
