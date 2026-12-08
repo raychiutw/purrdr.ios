@@ -75,7 +75,8 @@ final class HostToolsUITests: XCTestCase {
         XCTAssertTrue(picker.label.contains("Studio Mac"), "預設不是進來的那台主機:\(picker.label)")
         picker.tap()
         XCTAssertTrue(app.buttons["Build Box"].firstMatch.waitUntilExists(timeout: 5), "主機選單沒有 Build Box")
-        XCTAssertFalse(app.buttons["Studio HTTPS"].exists, "HTTPS 主機不支援登入 Shell,不該列出")
+        // 登入 Shell 走主機服務(#1071):HTTPS 主機還沒讀到能力時先列出(開啟時才說明有沒有);只有確認缺少 login_shell 或中繼主機才不列。
+        XCTAssertTrue(app.buttons["Studio HTTPS"].exists, "還沒讀到能力的 HTTPS 主機應列在登入 Shell 的主機選單")
         app.buttons["Build Box"].firstMatch.tap()
 
         XCTAssertTrue(app.waitForTerminalHeader(containing: "Build Box", timeout: 10), "沒有換到 Build Box:\(app.terminalHeader)")

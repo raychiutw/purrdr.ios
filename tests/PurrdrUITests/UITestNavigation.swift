@@ -445,7 +445,7 @@ extension XCUIApplication {
 struct ConversationLayout {
     /// 蓋在對話底部的元素:提問期間頁籤與動作(`question.dock`,#807)取代輸入列;Demo 模式的結束膠囊(`demo.exit`,#741)浮在最下面。
     static let coverIdentifiers = [
-        "conversation.suggestion", "youShouldKnow.note", "youShouldKnow.compact", "stopBar.stop", "composer.text", "question.dock", "demo.exit",
+        "conversation.suggestion", "youShouldKnow.note", "youShouldKnow.compact", "stopBar.stop", "composer.text", "composer.denyReasonHint", "question.dock", "demo.exit",
     ]
     /// 蓋在對話頂端的元素(跨聊天「需要你」橫幅在導覽列下面,#530):列表內容在它底下捲過,點到會變成點橫幅(換去別的聊天)。
     static let topCoverIdentifiers = ["needsYou.banner"]
