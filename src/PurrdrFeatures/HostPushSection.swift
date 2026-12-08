@@ -268,26 +268,8 @@ struct HostServicePushUpdateRow: View {
     let update: HostServiceUpdateCommands
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label("Update the host service to turn on notifications. Run this on the host:", systemImage: "arrow.down.circle")
-            command(String(localized: "macOS and Linux"), update.posix)
-            command(String(localized: "Windows (PowerShell)"), update.windows)
-        }
-        .accessibilityIdentifier("hosts.push.hostServiceUpdate")
-    }
-
-    private func command(_ title: String, _ command: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(verbatim: title)
-                .font(.subheadline)
-                .foregroundStyle(.secondaryText)
-            Text(verbatim: command)
-                .font(.purrdr(.command))
-                .textSelection(.enabled)
-            Button("Copy Command", systemImage: "document.on.document") { Clipboard.copy(command) }
-                .buttonStyle(.borderless)
-                .listAction()
-        }
+        HostServiceCommandRows(
+            message: HostServiceUpdateHint.notificationsCommand, commands: update, identifier: "hosts.push.hostServiceUpdate")
     }
 }
 

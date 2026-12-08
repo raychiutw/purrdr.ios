@@ -32,6 +32,33 @@ struct AgentSetupPresentationTests {
         #expect(!AgentSetupPresentation.needsSetup(row(enabled: true, detection: .detected), status: .installing))
     }
 
+    @Test("沒偵測到或已停用的列有徽章,需要設定優先(W2)")
+    func badges() {
+        let failure = AgentIntegrationFailure(reason: .other, detail: nil, manualCommand: "x")
+        #expect(AgentSetupPresentation.badge(row(enabled: true, detection: .detected), status: .needsInstall) == .needsSetup)
+        #expect(AgentSetupPresentation.badge(row(enabled: true, detection: .detected), status: .failed(failure)) == .needsSetup)
+        #expect(AgentSetupPresentation.badge(row(enabled: true, detection: .notDetected), status: .needsInstall) == .notDetected)
+        #expect(AgentSetupPresentation.badge(row(enabled: false, detection: .notDetected), status: nil) == .notDetected)
+        #expect(AgentSetupPresentation.badge(row(enabled: false, detection: .detected), status: .needsInstall) == .turnedOff)
+        #expect(AgentSetupPresentation.badge(row(enabled: false, detection: .checking), status: nil) == .turnedOff)
+        #expect(AgentSetupPresentation.badge(row(enabled: true, detection: .detected), status: .fine) == nil)
+        #expect(AgentSetupPresentation.badge(row(enabled: true, detection: .checking), status: nil) == nil)
+    }
+
+    @Test("「需要你更新主機服務」的提示文字集中在 HostServiceUpdateHint(D10)")
+    func updateHintsCentralized() throws {
+        let dir = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("src/PurrdrFeatures")
+        for name in ["CodexPaneTitleSection", "AntigravityHooksSection", "HostPushSection", "NewChatView", "TopLevelTabs", "ChangesView"] {
+            let source = try String(contentsOf: dir.appendingPathComponent("\(name).swift"), encoding: .utf8)
+            #expect(!source.contains("Update the host service to"), "\(name) 應改讀 HostServiceUpdateHint")
+            #expect(!source.contains("Update the Purrdr host service to"), "\(name) 應改讀 HostServiceUpdateHint")
+        }
+        #expect(HostServiceUpdateHint.notificationsCommand.hasSuffix("Run this on the host:"))
+        #expect(HostServiceUpdateHint.codexTitleCommand.hasSuffix("Run this on the host:"))
+    }
+
     @Test("整合安裝文案集中在 AgentIntegrationCopy:三種情境各有說明,標題共用")
     func copyIsCentralized() {
         let chat = AgentIntegrationCopy.explanation(.chatUnreadable, agentName: "Claude Code", canInstall: true)

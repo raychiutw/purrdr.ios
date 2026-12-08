@@ -23,6 +23,39 @@ package enum HostServiceUpdateHint {
         String(localized: "Send When Done needs a newer Purrdr host service. In Settings > Hosts, open this host to install or update it.")
     }
 
+    // 「請在主機上執行更新指令」那一類提示(附可拷貝的指令,元件是 `HostServiceCommandRows`):
+    // 全 app 同一句型「Update … Run this on the host:」,文字只在這裡(D10、#1150 補完)。
+
+    /// 通知頁:主機服務太舊不能開通知。
+    package static var notificationsCommand: String {
+        String(localized: "Update the host service to turn on notifications. Run this on the host:")
+    }
+
+    /// Codex 標題設定。
+    package static var codexTitleCommand: String {
+        String(localized: "Update the host service to use the Codex title setting. Run this on the host:")
+    }
+
+    /// 新增聊天:接續過去的聊天。
+    package static var resumeChatsCommand: String {
+        String(localized: "Update the Purrdr host service to resume past chats. Run this on the host:")
+    }
+
+    /// 檔案分頁。
+    package static var manageFilesCommand: String {
+        String(localized: "Update the Purrdr host service to manage files. Run this on the host:")
+    }
+
+    /// Git 變更頁。
+    package static var seeChangesCommand: String {
+        String(localized: "Update the Purrdr host service to see changes. Run this on the host:")
+    }
+
+    /// Antigravity 的手機核准(沒有版本資訊,只說明要更新)。
+    package static var antigravityApproval: String {
+        String(localized: "Update the host service to use phone approval for Antigravity.")
+    }
+
     /// 主機服務版本不足的錯誤說明(`HostErrorText` 用);知道已裝版本時一併告知。
     package static func updateRequired(installedVersion: String?) -> String {
         if let installedVersion {

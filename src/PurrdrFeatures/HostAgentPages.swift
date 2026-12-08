@@ -78,13 +78,7 @@ struct HostAgentsPage: View {
                         }
                         .accessibilityIdentifier("hosts.agents.\(row.agent.canonicalName)")
                         NavigationLink(value: SettingsRoute.agent(host, row.agent)) {
-                            if needsSetup(row) {
-                                Label("Needs Setup", systemImage: "exclamationmark.circle")
-                                    .foregroundStyle(.orange)
-                                    .accessibilityIdentifier("hosts.agents.row.\(row.agent.canonicalName).needsSetup")
-                            } else {
-                                Text("Details")
-                            }
+                            badge(for: row)
                         }
                         .accessibilityIdentifier("hosts.agents.row.\(row.agent.canonicalName)")
                     }
@@ -100,9 +94,26 @@ struct HostAgentsPage: View {
         .accessibilityIdentifier("hosts.agents.page")
     }
 
-    private func needsSetup(_ row: HostAgentSettingsModel.Row) -> Bool {
-        guard let integration else { return false }
-        return AgentSetupPresentation.needsSetup(row, status: integration.status(for: row.agent))
+    /// 列的狀態徽章(W2):需要設定(橙)、沒偵測到、已停用(次要色);都不是就顯示「Details」。
+    @ViewBuilder
+    private func badge(for row: HostAgentSettingsModel.Row) -> some View {
+        let id = "hosts.agents.row.\(row.agent.canonicalName)"
+        switch AgentSetupPresentation.badge(row, status: integration?.status(for: row.agent)) {
+        case .needsSetup:
+            Label("Needs Setup", systemImage: "exclamationmark.circle")
+                .foregroundStyle(.orange)
+                .accessibilityIdentifier("\(id).needsSetup")
+        case .notDetected:
+            Label("Not found", systemImage: "questionmark.circle")
+                .foregroundStyle(.secondaryText)
+                .accessibilityIdentifier("\(id).notDetected")
+        case .turnedOff:
+            Label("Off", systemImage: "circle.slash")
+                .foregroundStyle(.secondaryText)
+                .accessibilityIdentifier("\(id).off")
+        case nil:
+            Text("Details")
+        }
     }
 }
 

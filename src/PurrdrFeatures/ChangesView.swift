@@ -175,7 +175,7 @@ private struct ChangesProblemView: View {
         } description: {
             if case .hostServiceUpdateRequired(let installed) = problem {
                 HostServiceCommandRows(
-                    message: "Update the Purrdr host service to see changes. Run this on the host:",
+                    message: HostServiceUpdateHint.seeChangesCommand,
                     commands: HostServiceUpdates.commands(installed: installed ?? "0.0.0"), identifier: "changes.update")
             } else {
                 Text(verbatim: message)

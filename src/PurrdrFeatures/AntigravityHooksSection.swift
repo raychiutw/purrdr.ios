@@ -13,7 +13,7 @@ struct AntigravityHooksSection: View {
         switch model.content {
         case .needsNewerHostService:
             section {
-                Text("Update the host service to use phone approval for Antigravity.")
+                Text(verbatim: HostServiceUpdateHint.antigravityApproval)
                     .foregroundStyle(.secondaryText)
                     .accessibilityIdentifier("hostStatus.antigravityHook.needsUpdate")
             }
