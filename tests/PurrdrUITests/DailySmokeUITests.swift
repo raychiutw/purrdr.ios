@@ -282,6 +282,18 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.tabBars.firstMatch.exists, "下一層沒有保留 tab bar")
             app.navigationBars.buttons.element(boundBy: 0).tap()
             XCTAssertTrue(app.buttons["files.row.ledger"].firstMatch.waitUntilExists(timeout: 10), "返回沒有回到第一層")
+            // 主機檔案管理(#1137):點檔案以 QuickLook 預覽(經 files.download 分塊下載),關閉後回到列表;允許的根目錄只看、附可拷貝的指令。
+            let readme = app.descendants(matching: .any)["files.row.README.md"].firstMatch
+            XCTAssertTrue(readme.waitUntilExists(timeout: 10), "家目錄沒有 README.md")
+            readme.tap()
+            let preview = app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH %@", "README")).firstMatch
+            XCTAssertTrue(preview.waitUntilExists(timeout: 15), "點檔案沒有以 QuickLook 預覽")
+            let done = preview.buttons["Done"].firstMatch
+            (done.exists ? done : preview.buttons.firstMatch).tap()
+            XCTAssertTrue(app.buttons["files.allowedFolders"].firstMatch.waitUntilExists(timeout: 10), "預覽關閉後沒有回到列表")
+            app.buttons["files.allowedFolders"].firstMatch.tap()
+            XCTAssertTrue(app.element("files.allowed.command").waitUntilExists(timeout: 10), "沒有顯示允許的資料夾與設定指令")
+            app.buttons["files.allowed.done"].firstMatch.tap()
             app.openHostDetail()
             XCTAssertFalse(app.buttons["toolbar.account"].firstMatch.exists, "設定 tab 不放帳號鈕(#848)")
             // Demo 模式中設定 tab 的主機清單只有範例主機:只有範例狀態與登入 Shell,沒有「移除範例主機」;結束只靠退出膠囊(#392、#434、#741)。

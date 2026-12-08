@@ -1,6 +1,7 @@
 import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrSSH
+import QuickLook
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -28,11 +29,15 @@ struct FolderBrowserView: View {
     /// 第一層(家目錄)的路徑:點麵包屑的這一段就是清空導覽路徑。
     let rootPath: String?
     @State private var importing = false
+    @State private var showsAllowedFolders = false
     @Environment(\.fileUploadSource) private var fileUploadSource
     @FocusState private var searchFocused: Bool
 
     var body: some View {
+        @Bindable var model = model
         page
+            .quickLookPreview($model.previewFile)
+            .sheet(isPresented: $showsAllowedFolders) { AllowedFoldersView(model: model) }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.item]) { result in
                 guard case .success(let url) = result else { return }
                 Task { await model.upload(fileAt: url) }
@@ -166,6 +171,26 @@ struct FolderBrowserView: View {
                 .listRowSeparator(.hidden)
             }
             .appGroupedList()
+        case .outOfScope:
+            List {
+                Section { EmptyView() } header: { breadcrumbBar }
+                ContentUnavailableView {
+                    Label("Can’t Open This Folder", systemImage: "lock")
+                } description: {
+                    Text("This folder is outside the folders you allowed for file management.")
+                } actions: {
+                    if model.offersAllowedFolders {
+                        Button("Show Allowed Folders") { showsAllowedFolders = true }
+                            .primaryInlineButton()
+                            .accessibilityIdentifier("files.outOfScope.showAllowed")
+                    }
+                }
+                .accessibilityIdentifier("files.outOfScope")
+                .frame(maxWidth: .infinity)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
+            }
+            .appGroupedList()
         case .loaded(let listing):
             List {
                 if let notice = model.notice {
@@ -193,11 +218,19 @@ struct FolderBrowserView: View {
                         .accessibilityIdentifier("files.renamedNotice")
                     }
                 }
+                Section { controls }
+                if let name = model.previewing {
+                    Section { previewProgress(name: name) }
+                }
                 Section {
                     ForEach(model.visibleEntries, id: \.name) { entry in
-                        FolderEntryRow(entry: entry, route: model.childPath(for: entry).map { FolderRoute(path: $0) })
+                        FolderEntryRow(
+                            entry: entry, route: model.childPath(for: entry).map { FolderRoute(path: $0) },
+                            onSelect: model.canPreview(entry) ? { model.startPreview(entry) } : nil,
+                            isBusy: model.previewing == entry.name)
                     }
                 } header: { breadcrumbBar }
+                if model.hasMore { loadMoreSection }
                 if listing.entries.isEmpty {
                     ContentUnavailableView("This Folder Is Empty", systemImage: "folder")
                         .accessibilityIdentifier("files.empty")
@@ -219,6 +252,99 @@ struct FolderBrowserView: View {
     }
 }
 
+extension FolderBrowserView {
+    /// 排序與允許的根目錄(列表最上面一列):資料夾永遠在前;搜尋只看已載入的項目。
+    @ViewBuilder
+    fileprivate var controls: some View {
+        HStack {
+            Menu {
+                ForEach(FolderBrowserModel.SortKey.allCases, id: \.self) { key in
+                    Button { // listAction:exempt 排序選單的項目,選單是系統畫的、不吃 List 的 tint
+                        model.sort(by: key)
+                    } label: {
+                        if model.sortKey == key {
+                            Label(key.title, systemImage: model.sortAscending ? "chevron.up" : "chevron.down")
+                        } else {
+                            Text(key.title)
+                        }
+                    }
+                    .accessibilityIdentifier("files.sort.\(key.rawValue)")
+                }
+            } label: {
+                Label("Sort", systemImage: "arrow.up.arrow.down")
+            }
+            .listAction()
+            .accessibilityIdentifier("files.sort")
+            Spacer(minLength: 8)
+            if model.offersAllowedFolders {
+                Button("Allowed Folders", systemImage: "folder.badge.gearshape") { showsAllowedFolders = true }
+                    .listAction()
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("files.allowedFolders")
+            }
+        }
+        .frame(minHeight: 44)
+    }
+
+    /// 預覽的檔案下載中:進度與取消。
+    fileprivate func previewProgress(name: String) -> some View {
+        HStack {
+            if let progress = model.previewProgress, progress.total > 0 {
+                ProgressView(value: Double(progress.received), total: Double(progress.total))
+                    .frame(maxWidth: 80)
+            } else {
+                ProgressView()
+            }
+            Text("Preparing “\(name)”…")
+                .lineLimit(2)
+                .truncationMode(.middle)
+            Spacer(minLength: 8)
+            Button("Cancel") { model.cancelPreview() }
+                .listAction()
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier("files.preview.cancel")
+        }
+        .accessibilityIdentifier("files.preview.progress")
+    }
+
+    /// 還有下一頁:捲到這裡自動載入(沒在搜尋時),也可以手動點;搜尋時說明只搜得到已載入的項目。
+    fileprivate var loadMoreSection: some View {
+        Section {
+            Button {
+                Task { await model.loadMore() }
+            } label: {
+                if model.isLoadingMore {
+                    ProgressView()
+                        .frame(maxWidth: .infinity)
+                } else {
+                    Text("Load More")
+                }
+            }
+            .listAction()
+            .disabled(model.isLoadingMore)
+            .accessibilityIdentifier("files.loadMore")
+            .onAppear {
+                if !model.isSearching { Task { await model.loadMore() } }
+            }
+        } footer: {
+            if model.searchIsPartial {
+                Text("Search only covers the items loaded so far.")
+                    .accessibilityIdentifier("files.searchPartial")
+            }
+        }
+    }
+}
+
+extension FolderBrowserModel.SortKey {
+    fileprivate var title: LocalizedStringKey {
+        switch self {
+        case .name: "Name"
+        case .modified: "Date Modified"
+        case .size: "Size"
+        }
+    }
+}
+
 /// 一個項目:圖示、名稱、檔案的大小與修改時間。資料夾與 symlink 是系統 `NavigationLink`(列尾的 > 與按壓態都由系統給),
 /// `route` 是點了往下推的導覽值;沒有 route(檔案、不能打開的項目、骨架)就是不能點的列。
 struct FolderEntryRow<Route: Hashable>: View {
@@ -226,11 +352,25 @@ struct FolderEntryRow<Route: Hashable>: View {
     /// UI 測試的識別字開頭(檔案頁 `files.row.`、新增聊天的資料夾瀏覽 `folderPicker.row.`)。
     var identifierPrefix = "files.row."
     let route: Route?
+    /// 點檔案(預覽);沒有時檔案列不能點。
+    var onSelect: (() -> Void)?
+    /// 這一列正在處理(預覽下載中):列尾顯示轉圈。
+    var isBusy = false
 
     var body: some View {
         if (entry.kind == .folder || entry.kind == .symlink), let route {
             NavigationLink(value: route) { FolderEntryLabel(entry: entry) }
                 .accessibilityIdentifier("\(identifierPrefix)\(entry.name)")
+        } else if entry.kind == .file, let onSelect {
+            Button(action: onSelect) {
+                HStack {
+                    FolderEntryLabel(entry: entry)
+                    if isBusy { ProgressView() }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("\(identifierPrefix)\(entry.name)")
         } else {
             FolderEntryLabel(entry: entry)
                 .accessibilityIdentifier("\(identifierPrefix)\(entry.name)")

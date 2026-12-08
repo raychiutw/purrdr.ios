@@ -77,6 +77,8 @@ actor DemoHostServiceSession: WebSocketSession {
 
     func send(_ text: String) async throws {
         guard !isClosed else { throw HostServiceError.connectionLost }
+        // 主機檔案管理(`files.*`):協定型別還沒 vendor 同步進來,先以原始 JSON 處理(見 `HostFilesTemporaryProtocol.swift`)。
+        if let files = Self.filesRequest(in: text) { return await answerFiles(files) }
         guard let message = try? JSONDecoder().decode(HostServiceProtocol.ClientMessage.self, from: Data(text.utf8)) else {
             return reply(.errorMessage(.init(code: .invalidMessage, message: "invalid message")))
         }
@@ -1097,6 +1099,116 @@ actor DemoHostServiceSession: WebSocketSession {
         return .directoryListResult(.init(
             requestId: request.requestId, path: path, directories: items.filter(\.isFolder).map(\.name).sorted(), truncated: false,
             entries: entries))
+    }
+
+    // MARK: - 主機檔案管理(`files.*`,#1137;暫用原始 JSON,待 vendor 同步後改走型別化訊息)
+
+    /// Demo 允許的根目錄:只有 Demo 的家目錄。
+    private static let filesRoot = DemoFolders.home
+    private static let filesPageSize = 200
+    private static let filesChunkBytes = 192 * 1024
+    private static let filesMaximumBytes = 25 * 1024 * 1024
+
+    private static func filesRequest(in text: String) -> [String: Any]? {
+        guard text.contains("\"files."),
+              let object = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any],
+              let type = object["type"] as? String, type.hasPrefix("files.") else { return nil }
+        return object
+    }
+
+    private func replyRaw(_ object: [String: Any]) {
+        guard !isClosed, let data = try? JSONSerialization.data(withJSONObject: object) else { return }
+        outbox.yield(.text(String(decoding: data, as: UTF8.self)))
+    }
+
+    private func replyFilesError(_ requestID: String?, _ code: String) {
+        var object: [String: Any] = ["type": "error", "code": code, "message": code]
+        if let requestID { object["request_id"] = requestID }
+        replyRaw(object)
+    }
+
+    private func answerFiles(_ request: [String: Any]) async {
+        let requestID = request["request_id"] as? String
+        do {
+            try await host.ensureReachable()
+        } catch {
+            return await fail(requestID, error)
+        }
+        guard let requestID else { return replyFilesError(nil, "invalid_message") }
+        switch request["type"] as? String {
+        case "files.roots":
+            replyRaw([
+                "type": "files.roots.result", "request_id": requestID,
+                "roots": [["path": Self.filesRoot, "is_default": true]],
+                "add_command_example": "purrdr file-roots add /path/to/folder",
+                "limits": [
+                    "list_page_size": Self.filesPageSize, "download_chunk_bytes": Self.filesChunkBytes,
+                    "text_maximum_bytes": 1_048_576, "file_maximum_bytes": Self.filesMaximumBytes,
+                ],
+            ])
+        case "files.list":
+            await listFiles(request, requestID: requestID)
+        case "files.download":
+            await downloadFile(request, requestID: requestID)
+        default:
+            // 還沒實作的 `files.*`(之後的票):主機認得、這個版本還不能執行。
+            replyFilesError(requestID, "files_unsupported")
+        }
+    }
+
+    /// 路徑去掉尾端斜線;不是絕對路徑、含 `.` 或 `..` 段落回 `nil`。
+    private static func normalizedFilesPath(_ raw: String?) -> String? {
+        guard var path = raw, HostPathSyntax.isAbsolute(path) else { return nil }
+        while path.count > 1, path.hasSuffix("/") { path.removeLast() }
+        guard !HostPathSyntax.components(path).contains(where: { $0 == "." || $0 == ".." }) else { return nil }
+        return path
+    }
+
+    private static func isInsideFilesRoot(_ path: String) -> Bool {
+        path == filesRoot || path.hasPrefix(filesRoot + "/")
+    }
+
+    private func listFiles(_ request: [String: Any], requestID: String) async {
+        guard let path = Self.normalizedFilesPath(request["path"] as? String) else { return replyFilesError(requestID, "invalid_message") }
+        guard Self.isInsideFilesRoot(path) else { return replyFilesError(requestID, "files_out_of_scope") }
+        guard let items = await host.directoryItems(at: path) else { return replyFilesError(requestID, "files_not_found") }
+        let sorted = items.sorted { $0.name.lowercased() == $1.name.lowercased() ? $0.name < $1.name : $0.name.lowercased() < $1.name.lowercased() }
+        let limit = min(request["limit"] as? Int ?? Self.filesPageSize, Self.filesPageSize)
+        let start = (request["cursor"] as? String).flatMap(Int.init) ?? 0
+        let page = sorted.dropFirst(start).prefix(max(limit, 1))
+        let entries: [[String: Any]] = page.map { item in
+            var entry: [String: Any] = ["name": item.name, "is_directory": item.isFolder, "modified_at": DemoFolders.modifiedAt]
+            if !item.isFolder { entry["size"] = item.size }
+            return entry
+        }
+        var reply: [String: Any] = ["type": "files.list.result", "request_id": requestID, "path": path, "entries": entries]
+        if start + page.count < sorted.count { reply["next_cursor"] = String(start + page.count) }
+        replyRaw(reply)
+    }
+
+    /// Demo 的檔案沒有真的內容:下載回一段固定的說明文字(大小以這段文字為準)。
+    private static func demoFileBody(named name: String) -> Data {
+        Data("Demo file: \(name)\nThis is sample content shown by the Demo host.\n".utf8)
+    }
+
+    private func downloadFile(_ request: [String: Any], requestID: String) async {
+        guard let path = Self.normalizedFilesPath(request["path"] as? String),
+              let offset = request["offset"] as? Int, offset >= 0, let length = request["length"] as? Int, length > 0
+        else { return replyFilesError(requestID, "invalid_message") }
+        guard Self.isInsideFilesRoot(path), let parent = HostPathSyntax.parent(of: path) else { return replyFilesError(requestID, "files_out_of_scope") }
+        guard let name = HostPathSyntax.lastComponent(path).map(String.init),
+              let item = await host.directoryItems(at: parent)?.first(where: { $0.name == name })
+        else { return replyFilesError(requestID, "files_not_found") }
+        guard !item.isFolder else { return replyFilesError(requestID, "files_not_file") }
+        let body = Self.demoFileBody(named: name)
+        let version = "demo-\(body.count)"
+        if let sent = request["version"] as? String, sent != version { return replyFilesError(requestID, "files_version_mismatch") }
+        let end = min(offset + min(length, Self.filesChunkBytes), body.count)
+        let chunk = offset < body.count ? body.subdata(in: offset..<end) : Data()
+        replyRaw([
+            "type": "files.download.result", "request_id": requestID, "path": path, "offset": offset,
+            "bytes": chunk.base64EncodedString(), "size": body.count, "version": version, "end_of_file": end >= body.count,
+        ])
     }
 
     // MARK: - You Should Know(#783)
