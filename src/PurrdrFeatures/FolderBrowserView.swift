@@ -234,8 +234,8 @@ struct FolderBrowserView: View {
                             entry: entry, route: model.childPath(for: entry).map { FolderRoute(path: $0) },
                             onSelect: model.canPreview(entry) ? { model.startPreview(entry) } : nil,
                             isBusy: model.previewing == entry.name)
-                            .fileRowOperations(model.fileOperations, entry: entry)
-                            .textEditMenu(entry, in: model)
+                            // 長按選單只能有一個 `contextMenu`:文字編輯的「Edit」(#1140)併進寫入動作的選單。
+                            .fileRowOperations(model.fileOperations, entry: entry, edit: model.editAction(for: entry))
                             .fileDownloadAction(model, entry: entry)
                     }
                 } header: { breadcrumbBar }

@@ -124,9 +124,9 @@ extension FileOperationsModel.Outcome {
 extension View {
     /// 一個項目列的寫入動作:長按選單、滑動、多選時的勾選。沒有寫入能力(`nil`)時原樣。
     @ViewBuilder
-    func fileRowOperations(_ operations: FileOperationsModel?, entry: FolderEntry) -> some View {
+    func fileRowOperations(_ operations: FileOperationsModel?, entry: FolderEntry, edit: (() -> Void)? = nil) -> some View {
         if let operations {
-            modifier(FileRowOperations(operations: operations, entry: entry))
+            modifier(FileRowOperations(operations: operations, entry: entry, edit: edit))
         } else {
             self
         }
@@ -146,6 +146,8 @@ extension View {
 private struct FileRowOperations: ViewModifier {
     let operations: FileOperationsModel
     let entry: FolderEntry
+    /// 文字檔編輯(#1140)的入口;不能編輯的列是 `nil`。
+    let edit: (() -> Void)?
 
     func body(content: Content) -> some View {
         let selecting = operations.isSelecting
@@ -173,6 +175,10 @@ private struct FileRowOperations: ViewModifier {
             }
             .contextMenu {
                 if !selecting {
+                    if let edit {
+                        Button("Edit", systemImage: "square.and.pencil", action: edit)
+                            .accessibilityIdentifier("files.edit.\(entry.name)")
+                    }
                     Button("Rename", systemImage: "pencil") { operations.beginRename(entry.name) }
                         .disabled(!operations.canAct)
                     Button("Move…", systemImage: "folder") { operations.beginTransfer(.move, names: [entry.name]) }
@@ -420,6 +426,16 @@ private struct DestinationPickerSheet: View {
                 ) { Task { await operations.confirmTransfer() } }
             }
             .task { await picker.load() }
+        }
+    }
+}
+
+extension FolderBrowserModel {
+    /// 這一列的文字編輯入口(#1140):併進寫入動作的長按選單(兩個 `contextMenu` 不會合併);不能編輯的列是 `nil`。
+    func editAction(for entry: FolderEntry) -> (() -> Void)? {
+        guard let coordinator = textEditing, coordinator.offersEdit(entry), let path = filePath(for: entry) else { return nil }
+        return { [self] in
+            coordinator.edit(path: path, size: entry.size, download: { startPreview(entry) }, onSaved: { await load() })
         }
     }
 }
