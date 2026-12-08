@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Purrdr 設定動線稽核</title>
+<style>
+:root { --bg:#fff; --fg:#1c1c1e; --muted:#636366; --card:#f2f2f7; --line:#d1d1d6; --acc:#0b7a5c; --bad:#c2271b; --warn:#a85d00; --ok:#1c7a4a; --blue:#1d5fbf; --orange:#a85d00; }
+@media (prefers-color-scheme: dark) { :root { --bg:#000; --fg:#f2f2f7; --muted:#a1a1a6; --card:#1c1c1e; --line:#3a3a3c; --acc:#5fd3ad; --bad:#ff7a70; --warn:#ffb340; --ok:#6fd99a; --blue:#7fb2ff; --orange:#ffb340; } }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",sans-serif; }
+header.top { padding:28px 24px 8px; max-width:1180px; margin:auto; }
+h1 { margin:0 0 4px; font-size:26px; } h2 { margin:40px 0 10px; font-size:21px; border-bottom:1px solid var(--line); padding-bottom:6px; }
+main { max-width:1180px; margin:auto; padding:0 24px 80px; }
+nav.toc { position:sticky; top:0; background:var(--bg); border-bottom:1px solid var(--line); padding:8px 24px; z-index:5; }
+nav.toc a { margin-right:14px; color:var(--acc); text-decoration:none; font-size:14px; white-space:nowrap; }
+.muted { color:var(--muted); } code { font:12.5px ui-monospace,Menlo,monospace; background:var(--card); padding:1px 5px; border-radius:4px; }
+.stats { display:flex; flex-wrap:wrap; gap:10px; margin:12px 0; }
+.stat { background:var(--card); border-radius:12px; padding:10px 16px; min-width:110px; text-align:center; }
+.stat .n { font-size:28px; font-weight:700; } .stat.total .n { color:var(--acc); }
+.sv-h .n { color:var(--bad); } .sv-m .n { color:var(--warn); }
+table { width:100%; border-collapse:collapse; margin:10px 0; font-size:13.5px; }
+th,td { text-align:left; vertical-align:top; padding:7px 9px; border-bottom:1px solid var(--line); }
+th { background:var(--card); position:sticky; top:38px; }
+td ul { margin:0; padding-left:18px; }
+.table-wrap { overflow-x:auto; }
+.pill { border-radius:999px; padding:1px 9px; font-size:12px; font-weight:600; border:1px solid currentColor; white-space:nowrap; }
+.pill.ok { color:var(--ok); } .pill.warn { color:var(--warn); } .pill.bad { color:var(--bad); }
+.sitemap { overflow:auto; border:1px solid var(--line); border-radius:12px; padding:8px; background:var(--card); max-height:760px; }
+.sitemap svg { display:block; }
+.sitemap .edge { stroke:var(--line); stroke-width:1.4; }
+.sitemap .node rect { fill:var(--bg); stroke:var(--line); }
+.sitemap .node.tab rect { stroke:var(--blue); stroke-width:1.6; fill:var(--card); }
+.sitemap .node.sheet rect { stroke:var(--orange); stroke-dasharray:4 3; }
+.sitemap .node.has-issue rect { stroke:var(--bad); stroke-width:1.6; }
+.sitemap text { fill:var(--fg); font-size:12px; font-family:inherit; }
+.sitemap .badge { fill:var(--bad); font-size:10.5px; font-weight:700; }
+.legend span { margin-right:14px; font-size:13px; }
+.filters { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; align-items:center; }
+.filters button { border:1px solid var(--line); background:var(--card); color:var(--fg); padding:5px 13px; border-radius:999px; cursor:pointer; font:inherit; font-size:13.5px; }
+.filters button[aria-pressed="true"] { background:var(--acc); color:var(--bg); border-color:var(--acc); }
+.issue { border:1px solid var(--line); border-radius:12px; padding:12px 16px; margin:12px 0; background:var(--card); }
+.issue.pending { border-style:dashed; }
+.issue header { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.issue h3 { flex-basis:100%; margin:4px 0 0; font-size:16px; }
+.issue .id { font-weight:700; font-family:ui-monospace,Menlo,monospace; }
+.issue .sev { border-radius:6px; padding:0 8px; font-size:12.5px; font-weight:700; color:#fff; }
+.sev.sh { background:#c2271b; } .sev.sm { background:#a85d00; } .sev.sl { background:#636366; }
+.issue .cat { font-size:12.5px; color:var(--muted); } .issue .pend { font-size:12.5px; color:var(--warn); font-weight:700; }
+dl { margin:8px 0 0; } dt { font-weight:700; font-size:13px; color:var(--muted); margin-top:6px; } dd { margin:0; word-break:break-word; }
+.hidden { display:none; }
+.st { border-radius:6px; padding:0 8px; font-size:12.5px; font-weight:700; border:1px solid currentColor; }
+.st-ok { color:var(--ok); } .st-fix { color:var(--blue); } .st-pend { color:var(--warn); } .st-wd { color:var(--muted); }
+.pk { font-size:12.5px; font-weight:700; color:var(--acc); }
+.pkg dd ul { margin:0; padding-left:18px; }
+.pkg a { color:var(--acc); margin-right:8px; }
+.note { background:var(--card); border-left:4px solid var(--acc); padding:8px 14px; border-radius:6px; }
+</style>
+</head>
+<body>
+<header class="top">
+<h1>Purrdr 設定功能動線稽核</h1>
+<div class="muted">2026-12-08 · 唯讀稽核:以原始碼為一手來源(附 <code>檔案:行號</code>),未在模擬器操作 · 對應 <code>docs/research/settings-flow-audit.md</code></div>
+</header>
+<nav class="toc"><a href="#summary">摘要</a><a href="#sitemap">Sitemap</a><a href="#back">返回動線</a><a href="#agent">Agent 設定</a><a href="#matrix">資料散落</a><a href="#balance">餘額顯示</a><a href="#issues" data-tab="issues">問題清單</a><a href="#packages" data-tab="packages">工作包</a><a href="#hig" data-tab="hig">HIG 依據</a></nav>
+<main>
+<section id="summary"><h2>摘要與統計</h2>
+<p>共 <b>33</b> 項:錯誤的動線 10、重複的功能 11、不對的功能 8、文件過時 4;沒有「高」,最值得先修的是中度的落點錯誤(F1–F4)與用量顯示(W1、W3、D4)。</p>
+<div class="stats"><div class="stat"><div class="n">10</div><div>錯誤的動線</div></div><div class="stat"><div class="n">11</div><div>重複的功能</div></div><div class="stat"><div class="n">8</div><div>不對的功能</div></div><div class="stat"><div class="n">4</div><div>文件過時</div></div><div class="stat"><div class="n">2</div><div>待驗證</div></div><div class="stat total"><div class="n">33</div><div>總數</div></div></div><div class="stats"><div class="stat sv-h"><div class="n">0</div><div>嚴重度 高</div></div><div class="stat sv-m"><div class="n">13</div><div>嚴重度 中</div></div><div class="stat sv-l"><div class="n">20</div><div>嚴重度 低</div></div></div>
+<p><b>第二輪(2026-12-08)</b>:已讀取 Apple 官方 HIG 與 SwiftUI 文件並重新核實全部項目;狀態:已核實 29、已更正 2、待驗證 2、撤回 0。已更正:W4、W6。建議皆附 HIG 依據與取捨,並整併為 7 個工作包。</p>
+<div class="note"><b>對使用者原話的對應</b><br>
+「回上一頁錯誤」→ F1(儲存後回根頁)、F2(推播落在編輯器)、F3(通知裝置捷徑返回錯層)、F4、F5、F6。<br>
+「agent 設定重複」→ D5、W2、D11(啟用/整合/Hook 三件事,安裝介面 5 入口 3 元件,啟用開關在第 4 層)。<br>
+「資料顯示散落」→ 資料散落矩陣、D4、D7、D8、D10、D6。<br>
+「聊天輸入有餘額顯示方式」→ 輸入列內沒有餘額元件;指的是設定 &gt; 聊天與輸入的「用量顯示:已用/剩餘」(W3),且聊天列表 Context 小環不跟它(W1)。</div>
+<p class="muted"><b>驗證限制</b>:本機沒有 iOS 平台,未跑 UI 測試;嘗試 <code>swift test --filter SettingsRouteTests|SettingsFlowTests</code> 在沙箱內停在 SwiftPM 套件解析階段,沒有取得結果。返回目標皆由程式碼與 NavigationStack 路徑推演。待驗證項目:F8、F10。</p>
+</section>
+
+<section id="sitemap"><h2>Sitemap</h2>
+<p class="legend"><span style="color:var(--blue)">▭ tab</span><span>▭ 頁(push)</span><span style="color:var(--orange)">┅ sheet / 疊層</span><span style="color:var(--bad)">▭ 紅框=有問題(右側為編號)</span></p>
+<div class="sitemap"><svg viewBox="0 0 1020 1370" width="1020" height="1370" role="img" aria-label="Purrdr sitemap">
+<path class="edge" d="M24 32 V51.0 H260" fill="none"/>
+<path class="edge" d="M274 62 V81.0 H510" fill="none"/>
+<path class="edge" d="M524 92 V111.0 H760" fill="none"/>
+<path class="edge" d="M524 92 V141.0 H760" fill="none"/>
+<path class="edge" d="M524 92 V171.0 H760" fill="none"/>
+<path class="edge" d="M274 62 V201.0 H510" fill="none"/>
+<path class="edge" d="M274 62 V231.0 H510" fill="none"/>
+<path class="edge" d="M24 272 V291.0 H260" fill="none"/>
+<path class="edge" d="M24 332 V351.0 H260" fill="none"/>
+<path class="edge" d="M274 362 V381.0 H510" fill="none"/>
+<path class="edge" d="M24 422 V441.0 H260" fill="none"/>
+<path class="edge" d="M274 452 V471.0 H510" fill="none"/>
+<path class="edge" d="M274 452 V501.0 H510" fill="none"/>
+<path class="edge" d="M274 452 V531.0 H510" fill="none"/>
+<path class="edge" d="M274 452 V561.0 H510" fill="none"/>
+<path class="edge" d="M24 422 V591.0 H260" fill="none"/>
+<path class="edge" d="M274 602 V621.0 H510" fill="none"/>
+<path class="edge" d="M274 602 V651.0 H510" fill="none"/>
+<path class="edge" d="M274 602 V681.0 H510" fill="none"/>
+<path class="edge" d="M524 692 V711.0 H760" fill="none"/>
+<path class="edge" d="M274 602 V741.0 H510" fill="none"/>
+<path class="edge" d="M524 752 V771.0 H760" fill="none"/>
+<path class="edge" d="M524 752 V801.0 H760" fill="none"/>
+<path class="edge" d="M274 602 V831.0 H510" fill="none"/>
+<path class="edge" d="M274 602 V861.0 H510" fill="none"/>
+<path class="edge" d="M274 602 V891.0 H510" fill="none"/>
+<path class="edge" d="M24 422 V921.0 H260" fill="none"/>
+<path class="edge" d="M24 422 V951.0 H260" fill="none"/>
+<path class="edge" d="M24 422 V981.0 H260" fill="none"/>
+<path class="edge" d="M24 422 V1011.0 H260" fill="none"/>
+<path class="edge" d="M274 1022 V1041.0 H510" fill="none"/>
+<path class="edge" d="M24 422 V1071.0 H260" fill="none"/>
+<path class="edge" d="M24 422 V1101.0 H260" fill="none"/>
+<path class="edge" d="M24 422 V1131.0 H260" fill="none"/>
+<path class="edge" d="M24 422 V1161.0 H260" fill="none"/>
+<path class="edge" d="M24 422 V1191.0 H260" fill="none"/>
+<path class="edge" d="M24 1232 V1251.0 H260" fill="none"/>
+<path class="edge" d="M24 1232 V1281.0 H260" fill="none"/>
+<path class="edge" d="M24 1232 V1311.0 H260" fill="none"/>
+<path class="edge" d="M24 1232 V1341.0 H260" fill="none"/>
+<g class="node tab"><rect x="10" y="10" width="232" height="22" rx="6"/><text x="18" y="25">聊天 tab</text>
+</g>
+<g class="node page"><rect x="260" y="40" width="232" height="22" rx="6"/><text x="268" y="55">聊天列表(Spaces)</text>
+</g>
+<g class="node page"><rect x="510" y="70" width="232" height="22" rx="6"/><text x="518" y="85">對話(隱藏 tab bar)</text>
+</g>
+<g class="node sheet has-issue"><rect x="760" y="100" width="232" height="22" rx="6"/><text x="768" y="115">聊天面板:用量與 Context</text>
+<text class="badge" x="986" y="115" text-anchor="end">F5</text>
+</g>
+<g class="node sheet"><rect x="760" y="130" width="232" height="22" rx="6"/><text x="768" y="145">「⋯」選單各 sheet</text>
+</g>
+<g class="node page"><rect x="760" y="160" width="232" height="22" rx="6"/><text x="768" y="175">Pane 終端機 / Git 變更 / 版面圖 / Subagent</text>
+</g>
+<g class="node page"><rect x="510" y="190" width="232" height="22" rx="6"/><text x="518" y="205">新增聊天(push)</text>
+</g>
+<g class="node page"><rect x="510" y="220" width="232" height="22" rx="6"/><text x="518" y="235">版面圖</text>
+</g>
+<g class="node tab"><rect x="10" y="250" width="232" height="22" rx="6"/><text x="18" y="265">檔案 tab</text>
+</g>
+<g class="node page"><rect x="260" y="280" width="232" height="22" rx="6"/><text x="268" y="295">檔案瀏覽(逐層資料夾)</text>
+</g>
+<g class="node tab"><rect x="10" y="310" width="232" height="22" rx="6"/><text x="18" y="325">流量 tab</text>
+</g>
+<g class="node page"><rect x="260" y="340" width="232" height="22" rx="6"/><text x="268" y="355">流量摘要</text>
+</g>
+<g class="node sheet"><rect x="510" y="370" width="232" height="22" rx="6"/><text x="518" y="385">期間/分類 sheet</text>
+</g>
+<g class="node tab"><rect x="10" y="400" width="232" height="22" rx="6"/><text x="18" y="415">設定 tab</text>
+</g>
+<g class="node page has-issue"><rect x="260" y="430" width="232" height="22" rx="6"/><text x="268" y="445">帳號(account)</text>
+<text class="badge" x="486" y="445" text-anchor="end">F4</text>
+</g>
+<g class="node page has-issue"><rect x="510" y="460" width="232" height="22" rx="6"/><text x="518" y="475">Purrdr Plus</text>
+<text class="badge" x="736" y="475" text-anchor="end">D2</text>
+</g>
+<g class="node page has-issue"><rect x="510" y="490" width="232" height="22" rx="6"/><text x="518" y="505">通知裝置</text>
+<text class="badge" x="736" y="505" text-anchor="end">D1 F3</text>
+</g>
+<g class="node page"><rect x="510" y="520" width="232" height="22" rx="6"/><text x="518" y="535">登入方式 / 已登入裝置</text>
+</g>
+<g class="node page"><rect x="510" y="550" width="232" height="22" rx="6"/><text x="518" y="565">登入/加入流程</text>
+</g>
+<g class="node page has-issue"><rect x="260" y="580" width="232" height="22" rx="6"/><text x="268" y="595">主機詳細頁(host)</text>
+<text class="badge" x="486" y="595" text-anchor="end">F2 F8</text>
+</g>
+<g class="node page has-issue"><rect x="510" y="610" width="232" height="22" rx="6"/><text x="518" y="625">連線設定</text>
+<text class="badge" x="736" y="625" text-anchor="end">F1 F2</text>
+</g>
+<g class="node page has-issue"><rect x="510" y="640" width="232" height="22" rx="6"/><text x="518" y="655">通知(子頁)</text>
+<text class="badge" x="736" y="655" text-anchor="end">F6 D8</text>
+</g>
+<g class="node page has-issue"><rect x="510" y="670" width="232" height="22" rx="6"/><text x="518" y="685">Agent 列表</text>
+<text class="badge" x="736" y="685" text-anchor="end">W2</text>
+</g>
+<g class="node page has-issue"><rect x="760" y="700" width="232" height="22" rx="6"/><text x="768" y="715">Agent 詳細(啟用/整合/Hook)</text>
+<text class="badge" x="986" y="715" text-anchor="end">D5 D11</text>
+</g>
+<g class="node page has-issue"><rect x="510" y="730" width="232" height="22" rx="6"/><text x="518" y="745">主機服務</text>
+<text class="badge" x="736" y="745" text-anchor="end">D10</text>
+</g>
+<g class="node page has-issue"><rect x="760" y="760" width="232" height="22" rx="6"/><text x="768" y="775">已配對裝置</text>
+<text class="badge" x="986" y="775" text-anchor="end">D6</text>
+</g>
+<g class="node page has-issue"><rect x="760" y="790" width="232" height="22" rx="6"/><text x="768" y="805">怎麼更新 / 安裝或更新</text>
+<text class="badge" x="986" y="805" text-anchor="end">F6 F8</text>
+</g>
+<g class="node page has-issue"><rect x="510" y="820" width="232" height="22" rx="6"/><text x="518" y="835">名稱 / 外觀 / 進階</text>
+<text class="badge" x="736" y="835" text-anchor="end">D3</text>
+</g>
+<g class="node page"><rect x="510" y="850" width="232" height="22" rx="6"/><text x="518" y="865">登入 Shell(隱藏 tab bar)</text>
+</g>
+<g class="node page has-issue"><rect x="510" y="880" width="232" height="22" rx="6"/><text x="518" y="895">分享 / 配對引導</text>
+<text class="badge" x="736" y="895" text-anchor="end">F1</text>
+</g>
+<g class="node page has-issue"><rect x="260" y="910" width="232" height="22" rx="6"/><text x="268" y="925">新增主機引導(多頁)</text>
+<text class="badge" x="486" y="925" text-anchor="end">F10</text>
+</g>
+<g class="node page has-issue"><rect x="260" y="940" width="232" height="22" rx="6"/><text x="268" y="955">匯入引導 / 匯入失敗</text>
+<text class="badge" x="486" y="955" text-anchor="end">F10</text>
+</g>
+<g class="node page has-issue"><rect x="260" y="970" width="232" height="22" rx="6"/><text x="268" y="985">所有主機用量</text>
+<text class="badge" x="486" y="985" text-anchor="end">F5 W6</text>
+</g>
+<g class="node page has-issue"><rect x="260" y="1000" width="232" height="22" rx="6"/><text x="268" y="1015">一般:通知(逐台)</text>
+<text class="badge" x="486" y="1015" text-anchor="end">F3 D3</text>
+</g>
+<g class="node page has-issue"><rect x="510" y="1030" width="232" height="22" rx="6"/><text x="518" y="1045">→ 主機通知子頁(同上)</text>
+<text class="badge" x="736" y="1045" text-anchor="end">F6</text>
+</g>
+<g class="node page has-issue"><rect x="260" y="1060" width="232" height="22" rx="6"/><text x="268" y="1075">一般:外觀(App)</text>
+<text class="badge" x="486" y="1075" text-anchor="end">D3</text>
+</g>
+<g class="node page has-issue"><rect x="260" y="1090" width="232" height="22" rx="6"/><text x="268" y="1105">一般:聊天與輸入(含用量顯示)</text>
+<text class="badge" x="486" y="1105" text-anchor="end">W3 D4</text>
+</g>
+<g class="node page"><rect x="260" y="1120" width="232" height="22" rx="6"/><text x="268" y="1135">一般:App 鎖 / Demo 模式</text>
+</g>
+<g class="node page has-issue"><rect x="260" y="1150" width="232" height="22" rx="6"/><text x="268" y="1165">支援</text>
+<text class="badge" x="486" y="1165" text-anchor="end">D3</text>
+</g>
+<g class="node page"><rect x="260" y="1180" width="232" height="22" rx="6"/><text x="268" y="1195">關於 &gt; 第三方授權</text>
+</g>
+<g class="node tab"><rect x="10" y="1210" width="232" height="22" rx="6"/><text x="18" y="1225">全域 sheet / 疊層</text>
+</g>
+<g class="node sheet has-issue"><rect x="260" y="1240" width="232" height="22" rx="6"/><text x="268" y="1255">Plus 付費牆 sheet(purrdr://plus)</text>
+<text class="badge" x="486" y="1255" text-anchor="end">D2</text>
+</g>
+<g class="node sheet"><rect x="260" y="1270" width="232" height="22" rx="6"/><text x="268" y="1285">歡迎頁 sheet</text>
+</g>
+<g class="node sheet"><rect x="260" y="1300" width="232" height="22" rx="6"/><text x="268" y="1315">Demo 退出膠囊與確認</text>
+</g>
+<g class="node sheet"><rect x="260" y="1330" width="232" height="22" rx="6"/><text x="268" y="1345">合併主機確認 alert</text>
+</g>
+</svg></div>
+<p class="muted">tab 與設定樹以 <code>TopLevelTab</code>(TopNavigationModel.swift:411-420)與 <code>SettingsRoute</code>(SettingsRoute.swift:6-62)為準;各節點的多個入口見下一節兩張表。</p>
+</section>
+
+<section id="back"><h2>返回動線</h2>
+<p>設定 tab 是單一 <code>NavigationStack(path:)</code>(SettingsTab.swift:44),返回由 path 決定;<code>SettingsRoute.parent</code> 只被測試使用(F6)。tab bar 只在登入 Shell 隱藏(SettingsRoute.swift:208)。</p>
+<h3>逐路由</h3><div class="table-wrap"><table class=""><thead><tr><th>路由</th><th>進入點</th><th>宣告 parent</th><th>實際返回</th><th>判定</th><th>備註</th></tr></thead><tbody>
+<tr><td>host(sel)</td><td>根頁主機列(NavigationLink);purrdr://settings/host/&lt;id&gt;(path=[host])</td><td>根頁</td><td>根頁</td><td><span class="pill ok">一致</span></td><td>推播 offline/recovered 本應到此(F2)</td></tr>
+<tr><td>addHost</td><td>根頁「＋」與「Add Host」列;pendingAddHost(聊天/檔案空狀態、歡迎頁)</td><td>根頁</td><td>根頁;完成→根頁</td><td><span class="pill ok">一致</span></td><td>跨 tab 來源不回(F5)</td></tr>
+<tr><td>importGuide / importFailed</td><td>purrdr://host?d=… 與 purrdr://pair?…(path=[…])</td><td>根頁</td><td>根頁</td><td><span class="pill ok">一致</span></td><td>進入時覆蓋整個堆疊(F10)</td></tr>
+<tr><td>pairGuide(id)</td><td>主機頁「輸入配對碼」;通知子頁 append;openPairing([host, pairGuide])</td><td>host</td><td>主機頁(或通知子頁);完成→根頁</td><td><span class="pill bad">錯誤</span></td><td>宣告父=host 與通知子頁來源不符;完成後 finish→根頁(F1、F6)</td></tr>
+<tr><td>connectionSettings(id)</td><td>主機頁「Connection Settings」;「Check Host」;推播 hostEditor/hostPage</td><td>host</td><td>主機頁;儲存→根頁</td><td><span class="pill bad">錯誤</span></td><td>F1、F2</td></tr>
+<tr><td>share(id)</td><td>主機頁 Tools &gt;「Share…」</td><td>host</td><td>主機頁</td><td><span class="pill ok">一致</span></td><td></td></tr>
+<tr><td>loginShell(sel)</td><td>主機頁 Tools &gt;「Login Shell」</td><td>host</td><td>主機頁</td><td><span class="pill ok">一致</span></td><td>唯一隱藏 tab bar 的設定路由(SettingsRoute.swift:208)</td></tr>
+<tr><td>hostServiceUpdate(id)</td><td>主機服務子頁「How to Update」;主機頁自動詢問</td><td>host</td><td>主機服務子頁(或主機頁,視來源)</td><td><span class="pill warn">有疑慮</span></td><td>宣告父=host 與手動來源不符(F6);自動詢問見 F8</td></tr>
+<tr><td>hostServiceInstall(id)</td><td>主機服務子頁「Install or Update」;自動詢問</td><td>host</td><td>同上</td><td><span class="pill warn">有疑慮</span></td><td>同上</td></tr>
+<tr><td>allUsage</td><td>根頁「Usage on All Hosts」;用量推播;聊天面板按鈕</td><td>根頁</td><td>根頁</td><td><span class="pill warn">有疑慮</span></td><td>跨 tab 來源不回(F5)</td></tr>
+<tr><td>account</td><td>根頁帳號卡;每日上限推播(path=[account]);requestSignIn append</td><td>根頁</td><td>根頁;requestSignIn 來源→登入後回原頁</td><td><span class="pill ok">一致</span></td><td>F4 落點問題</td></tr>
+<tr><td>plus</td><td>帳號頁 Plus 卡、主機同步「Needs Plus」(append)</td><td>account</td><td>帳號頁</td><td><span class="pill ok">一致</span></td><td>另有 sheet 版本(D2)</td></tr>
+<tr><td>pushDevices</td><td>帳號頁列;一般&gt;通知捷徑(path=[account, pushDevices])</td><td>account</td><td>帳號頁(捷徑來源本應回通知頁)</td><td><span class="pill bad">錯誤</span></td><td>F3、D1</td></tr>
+<tr><td>signInMethods / signInDevices</td><td>帳號頁列</td><td>account</td><td>帳號頁</td><td><span class="pill ok">一致</span></td><td></td></tr>
+<tr><td>accountEntry(page)</td><td>帳號頁(未登入)選擇頁;由 AccountEntryFlow 驅動</td><td>account</td><td>帳號頁(第 2 步起不可返回,拉回流程狀態)</td><td><span class="pill ok">一致</span></td><td>SettingsFlowTests 涵蓋</td></tr>
+<tr><td>notifications(sel)</td><td>主機頁「Notifications」;一般&gt;通知逐台</td><td>host</td><td>主機頁,或一般&gt;通知</td><td><span class="pill warn">有疑慮</span></td><td>F6;兩個來源</td></tr>
+<tr><td>agents(sel)</td><td>主機頁「Agent」</td><td>host</td><td>主機頁</td><td><span class="pill ok">一致</span></td><td></td></tr>
+<tr><td>agent(sel, id)</td><td>Agent 列表列</td><td>agents</td><td>Agent 列表</td><td><span class="pill ok">一致</span></td><td>第 4 層</td></tr>
+<tr><td>hostService(id)</td><td>主機頁「Host Service」</td><td>host</td><td>主機頁</td><td><span class="pill ok">一致</span></td><td></td></tr>
+<tr><td>pairedDevices(id)</td><td>主機服務子頁「Paired Devices」</td><td>hostService</td><td>主機服務子頁</td><td><span class="pill ok">一致</span></td><td>SettingsRouteTests 涵蓋</td></tr>
+<tr><td>hostName(id)</td><td>主機頁「Name」</td><td>host</td><td>主機頁(return 儲存→removeLast;離開時再存)</td><td><span class="pill ok">一致</span></td><td>與連線設定行為不同(F1)</td></tr>
+<tr><td>appearance(id) / advanced(id)</td><td>主機頁「Appearance」「Advanced」</td><td>host</td><td>主機頁</td><td><span class="pill ok">一致</span></td><td></td></tr>
+<tr><td>generalNotifications / generalAppearance / chatAndInput / appLock / demoMode / support / about</td><td>根頁「一般」「支援」「關於」</td><td>根頁</td><td>根頁</td><td><span class="pill ok">一致</span></td><td>about 內第三方授權為 NavigationLink(GeneralSettingsPages.swift:250)</td></tr>
+</tbody></table></div>
+<h3>深層連結、推播與程式觸發</h3><div class="table-wrap"><table class=""><thead><tr><th>入口</th><th>來源</th><th>落點</th><th>返回到</th><th>判定</th><th>問題</th></tr></thead><tbody>
+<tr><td>purrdr://settings</td><td>TopNavigationModel.swift:349-357</td><td>只切到設定 tab,堆疊不變</td><td>保留原頁</td><td><span class="pill warn">有疑慮</span></td><td>F7</td></tr>
+<tr><td>purrdr://settings/host/&lt;id&gt;</td><td>TopNavigationModel.swift:352-355;SettingsTab.swift:371-376</td><td>path=[host]</td><td>根頁</td><td><span class="pill ok">一致</span></td><td></td></tr>
+<tr><td>purrdr://plus</td><td>TopNavigationModel.swift:362-365</td><td>Plus 付費牆 sheet(不在設定堆疊)</td><td>關閉 sheet</td><td><span class="pill warn">有疑慮</span></td><td>D2</td></tr>
+<tr><td>purrdr://host?d=… / purrdr://pair?…</td><td>TopNavigationModel.swift:387-392;SettingsTab.swift:340-344</td><td>path=[importGuide | importFailed]</td><td>根頁</td><td><span class="pill warn">有疑慮</span></td><td>F10</td></tr>
+<tr><td>purrdr://chats、小工具、Live Activity</td><td>TopNavigationModel.swift:358-361;TopNavigationView.swift:121-128</td><td>切到聊天 tab / 開聊天</td><td>—</td><td><span class="pill ok">一致</span></td><td></td></tr>
+<tr><td>推播:Agent 需要你/完成</td><td>HostsModel.swift:1034-1037;TopNavigationModel.swift:290-292</td><td>聊天 tab 開聊天</td><td>返回到聊天列表</td><td><span class="pill ok">一致</span></td><td></td></tr>
+<tr><td>推播:host_offline / host_recovered(.hostPage)</td><td>HostsModel.swift:1030;TopNavigationModel.swift:295</td><td>path=[host, connectionSettings]</td><td>主機頁</td><td><span class="pill bad">錯誤</span></td><td>F2</td></tr>
+<tr><td>推播:host_service*(.hostEditor)</td><td>HostsModel.swift:1031;TopNavigationModel.swift:293</td><td>path=[host, connectionSettings]</td><td>主機頁</td><td><span class="pill bad">錯誤</span></td><td>F2(應落在主機服務子頁)</td></tr>
+<tr><td>推播:daily_limit_reached(.accountNotifications)</td><td>HostsModel.swift:1013;TopNavigationModel.swift:294</td><td>path=[account]</td><td>根頁</td><td><span class="pill bad">錯誤</span></td><td>F4</td></tr>
+<tr><td>推播:usage_alert(.allUsage)</td><td>HostsModel.swift:1016-1023;TopNavigationModel.swift:296</td><td>path=[allUsage]</td><td>根頁(不回聊天)</td><td><span class="pill warn">有疑慮</span></td><td>F5</td></tr>
+<tr><td>推播:test</td><td>HostsModel.swift:1011</td><td>只開 app(不換 tab)</td><td>—</td><td><span class="pill ok">一致</span></td><td></td></tr>
+<tr><td>SettingsFlow.openPairing(新增主機引導最後一頁)</td><td>SettingsRoute.swift:244-246</td><td>path=[host, pairGuide]</td><td>主機頁</td><td><span class="pill ok">一致</span></td><td>完成後見 F1</td></tr>
+<tr><td>SettingsFlow.requestSignIn(主機通知「Sign In」)</td><td>SettingsRoute.swift:264-276</td><td>append(.account),登入完成 prefix(depth) 回原頁</td><td>原頁</td><td><span class="pill ok">一致</span></td><td>SettingsFlowTests.swift:110-166 涵蓋</td></tr>
+<tr><td>一般&gt;通知&gt;「通知裝置」</td><td>GeneralSettingsPages.swift:45;SettingsRoute.swift:259-261</td><td>path=[account, pushDevices]</td><td>帳號頁</td><td><span class="pill bad">錯誤</span></td><td>F3</td></tr>
+<tr><td>Option-Command-,</td><td>TopNavigationModel.swift:321-324</td><td>切設定 tab</td><td>保留原頁</td><td><span class="pill warn">有疑慮</span></td><td>F7</td></tr>
+</tbody></table></div>
+<h3>現有測試覆蓋</h3>
+<ul><li>已守住:<code>SettingsFlowTests</code>(openEditor、openPairing、openAccount、requestSignIn、plusActivated)、<code>SettingsRouteTests</code>(宣告的 parent、tab bar)、<code>PushRouteEventTests</code>。</li>
+<li><b>沒守住</b>:連線設定/配對「儲存」後的落點(F1;UI 測試沒人按 <code>hostEditor.save</code>)、通知裝置捷徑返回(F3)、<code>.hostPage</code> 真實落點(F2;測試名稱與斷言相反)、跨 tab 返回(F5)、自動更新詢問在更深頁(F8)。</li></ul>
+</section>
+
+<section id="agent"><h2>Agent 設定比較</h2><div class="table-wrap"><table class=""><thead><tr><th>位置</th><th>元件</th><th>控制什麼</th><th>資料來源</th><th>重複/矛盾</th></tr></thead><tbody>
+<tr><td>設定 &gt; 主機 &gt; Agent(列表頁)</td><td>HostAgentsRow / HostAgentsPage(HostAgentPages.swift:20-37、:61-99)</td><td>檢視:各 Agent On/Off、頁尾說明</td><td>HostConfiguration.enabledAgents(HostRoster.swift:87-97)</td><td>列只顯示 On/Off,不能切;無整合徽章</td></tr>
+<tr><td>設定 &gt; 主機 &gt; Agent &gt; &lt;Agent&gt;</td><td>HostAgentDetailPage(HostAgentPages.swift:102-152)</td><td>啟用開關、偵測結果、整合列、Claude Code Hook</td><td>enabledAgents;AgentIntegrationModel;ClaudeHooksSettingsModel</td><td>第 4 層才能切啟用;整合列只在「啟用+偵測到+非 fine/unknown」出現(:128-130)</td></tr>
+<tr><td>新增主機引導 Step.agentIntegration</td><td>AddHostGuideView.swift:335-357</td><td>列出「已啟用且需安裝」的 Agent,一鍵安裝/之後再說</td><td>同一個 AgentIntegrationModel;啟用由偵測預設(HostAgentSettings.initial)</td><td>引導內沒有「選擇啟用哪些 Agent」的步驟</td></tr>
+<tr><td>聊天 .needsIntegration</td><td>ConversationView.swift:458-467 AgentIntegrationCard</td><td>卡片:安裝、失敗再試、手動指令</td><td>同上</td><td>第三種外觀,文案不同</td></tr>
+<tr><td>提問卡 / 核准卡</td><td>AgentRequestCardViews.swift:137;AgentIntegrationViews.swift:249-265</td><td>同一張卡(context=.terminalAnswer)</td><td>同上</td><td>#949 新增入口</td></tr>
+<tr><td>新增聊天</td><td>NewChatModel.swift:226、:442-487;HostMember+Screens.swift:95</td><td>Agent 選單只列啟用者;啟動前整合未就緒則阻擋並提示</td><td>enabledAgents + AgentIntegrationModel</td><td>啟用與整合各擋一次</td></tr>
+<tr><td>設定 &gt; 主機 &gt; 用量區 Agent 選擇</td><td>HostUsageSection.swift:39-48(usage.agent 勾選列)</td><td>選擇看哪個 Agent 的用量(非設定,資料來自啟用清單)</td><td>PlanUsageModel.agents ← enabledAgents(HostsModel.swift:367)</td><td>外觀與設定列相同(inline 勾選),易被誤認為「啟用」開關</td></tr>
+<tr><td>設定 &gt; 主機 &gt; 用量區「Turn On Usage Display」</td><td>HostUsageSection.swift:98-111</td><td>每個 Agent 允許修改主機以讀用量</td><td>UsageSectionModel 同意狀態</td><td>D4:名稱與 一般&gt;聊天與輸入&gt;用量顯示 相撞</td></tr>
+<tr><td>設定 &gt; 一般</td><td>GeneralSettingsPages.swift</td><td>沒有任何 Agent 設定(正確)</td><td>—</td><td>—</td></tr>
+</tbody></table></div>
+<p>資料來源只有兩個:<code>enabledAgents</code>(本機,不同步)與每台主機一份的 <code>AgentIntegrationModel</code>,沒有互相矛盾的真相;重複的是呈現:整合狀態三種外觀、五個入口,啟用開關在最深一層(D5、W2、D11)。</p></section>
+
+<section id="matrix"><h2>資料散落矩陣</h2><div class="table-wrap"><table class=""><thead><tr><th>資料</th><th>出現位置</th><th>觀察</th></tr></thead><tbody>
+<tr><td>方案用量(額度)</td><td><ul><li>設定 &gt; 主機詳細頁「Plan Usage」:HostUsageSection + UsageRingCard(HostUsageSection.swift:35-75)</li><li>設定根頁 &gt; Usage on All Hosts:CrossHostUsageView(同帳號合併,有 email 開關;CrossHostUsageView.swift:20-110)</li><li>聊天面板「Plan Usage · 主機」:UsageContentView + UsageRingCard(ConversationUsageViews.swift:61-160)</li><li>聊天頂列用量環:UsageRingButton + UsageSummary(只取最高一項;UsageSummary.swift)</li><li>設定 &gt; 一般 &gt; 聊天與輸入「Usage Display」(已用/剩餘;GeneralSettingsPages.swift:153-165)</li></ul></td><td>圓環卡三處共用元件;頂列環另算「最需注意一項」,週期名稱不同(Weekly vs Weekly Limit)。偏好放在聊天與輸入。聊天列表 Context 小環不跟設定(W1)。</td></tr>
+<tr><td>Context(上下文)</td><td><ul><li>聊天列表每列 ContextMeter(永遠已用 %;AgentProgressViews.swift:18)</li><li>聊天面板「This Chat」Context 卡(跟 Display;含 tokens)</li><li>頂列環(Context 是候選之一)</li></ul></td><td>同一個數字三種呈現,只有列表不跟「已用/剩餘」(W1)。</td></tr>
+<tr><td>每日推播上限</td><td><ul><li>主機通知子頁每台一列 PushUsageRow(「Today N of M」+ 歸零時間;HostHomeSections.swift:60)</li><li>每日上限推播 → 帳號頁(無此資訊;F4)</li></ul></td><td>帳號層級資料掛在每台主機頁(D8),格式與其他用量不同。</td></tr>
+<tr><td>網路流量</td><td><ul><li>流量 tab(DataUsageView:本次/今日/期間/分類)</li><li>聊天上傳影片的行動數據警告(ComposerView.swift:111)</li></ul></td><td>概念獨立,但英文文案用 data usage(W8)。</td></tr>
+<tr><td>主機狀態與版本</td><td><ul><li>設定根頁主機列:圓點+狀態標題(SettingsHostRow,SettingsTab.swift:551-569)</li><li>主機詳細頁狀態列:標題+副標(連線方式、位址、herdr 版本;HostOverviewView.swift:240-335、:372-391)</li><li>連線設定列右側:連線方式(HostHomeSections.swift:192-195)</li><li>聊天 offline「Reconnecting…」橫幅、錯誤文案(HostErrorText)</li></ul></td><td>herdr 版本只在詳細頁副標;文案裡仍指「Hosts」(W4)。</td></tr>
+<tr><td>主機服務版本與更新</td><td><ul><li>主機頁「Host Service」列右側版本(HostSubpages.swift:13-21)</li><li>主機服務子頁:版本、自動更新、怎麼更新、安裝(HostSubpages.swift:26-91)</li><li>更新說明頁 HostServiceUpdateView / 安裝頁 HostServiceInstallScreen</li><li>通知子頁更新列(HostPushSection.swift:266)</li><li>用量區、聊天面板、新增聊天資料夾、Send When Done 各自的「需要更新」說明(D7)</li><li>自動詢問(HostOverviewView.swift:84-90)</li></ul></td><td>至少 8 種文案、5 個入口,狀態列沒有「有新版」徽章(D10)。</td></tr>
+<tr><td>通知</td><td><ul><li>設定 &gt; 一般 &gt; 通知:各主機 On/Off 清單+通知裝置捷徑(GeneralSettingsPages.swift:19-63)</li><li>主機頁「Notifications」列 → 子頁:開關、種類、測試、今日上限、其他裝置數(HostAgentPages.swift:6-58、HostHomeSections.swift:34-174)</li><li>帳號 &gt; Notification Devices(清單、改名、遠端關閉)</li><li>Plus 頁功能列「Notifications:Off / N hosts」「Notification Devices:N devices」(PlusFeatures.swift:44-58)</li><li>新增主機引導最後一頁 HostPushRow(AddHostGuideView.swift:690)</li></ul></td><td>開關只有一處(主機通知子頁),但狀態被 4 處重述;裝置管理三個入口(D1)。</td></tr>
+<tr><td>裝置清單</td><td><ul><li>主機服務 &gt; Paired Devices(撤銷別支裝置)</li><li>帳號 &gt; Notification Devices</li><li>帳號 &gt; Signed-In Devices</li><li>主機通知頁「Other devices here: N」</li></ul></td><td>四種名稱相近(D6)。</td></tr>
+<tr><td>帳號與 Plus</td><td><ul><li>設定根頁帳號卡(名稱、Purrdr Plus · Active / Member)</li><li>帳號頁 Plus 卡與 Host Sync 區</li><li>設定內 Plus 頁(.plus 路由)與 purrdr://plus sheet(兩套,D2)</li><li>主機通知頁/一般通知「Sign-In Required」</li></ul></td><td>狀態來源同一個(AccountState),呈現位置多。</td></tr>
+</tbody></table></div></section>
+
+<section id="balance"><h2>餘額 / 用量顯示盤點</h2><div class="table-wrap"><table class=""><thead><tr><th>位置</th><th>檔案</th><th>呈現方式</th><th>問題</th></tr></thead><tbody>
+<tr><td>設定 &gt; 一般 &gt; 聊天與輸入 &gt; Usage Display</td><td>GeneralSettingsPages.swift:153-165</td><td>全域偏好 Used/Remaining(存 PlanUsageModel.Display.storageKey;預設已用,PlanUsageModel.swift:193-195)</td><td>詞彙「用量顯示」與主機頁「開啟用量顯示」相撞(D4);放在輸入頁不直覺(W3)</td></tr>
+<tr><td>聊天頂列用量環 UsageRingButton</td><td>ConversationUsageViews.swift:8-56;UsageSummary.swift</td><td>環填滿=顯示的百分比;顏色依已用;只顯示最高一項;VoiceOver「Usage: Weekly Limit 7% left」</td><td>remaining 模式下環越空越紅(方向與顏色相反,建議在說明/VoiceOver 補強);週期名稱與圓環卡不同(D9)</td></tr>
+<tr><td>聊天面板 UsageContentView</td><td>ConversationUsageViews.swift:61-160</td><td>This Chat Context 卡(tokens)+ Plan Usage 圓環卡 + Updated 時間 + 所有主機用量入口</td><td>無 context 資料時有兩種不同說明字串(tokens used / hasn’t reported);DESIGN 面板標題寫「Usage &amp; Context」</td></tr>
+<tr><td>主機詳細頁 Plan Usage</td><td>HostUsageSection.swift</td><td>圓環卡 + Agent 勾選列 + 用量選項</td><td>下拉才查詢,文案「Uses data, not tokens」</td></tr>
+<tr><td>所有主機用量</td><td>CrossHostUsageView.swift</td><td>同帳號合併的圓環卡 + email 遮罩開關</td><td>空狀態沒有指引(W6)</td></tr>
+<tr><td>聊天列表 ContextMeter</td><td>AgentProgressViews.swift:18-42</td><td>小環+已用 %,不跟設定</td><td>W1</td></tr>
+<tr><td>今日推播上限 PushUsageRow</td><td>HostHomeSections.swift:60;HostPushSection.swift:341</td><td>「Today N of M」+「Resets at …」,達上限橙字</td><td>第三種格式;每台主機重複(D8)</td></tr>
+<tr><td>模型/effort 說明</td><td>ModelCapsule.swift:268、:348-349</td><td>「uses your quota faster」「3.5× or more usage」</td><td>詞彙 quota/usage(W7)</td></tr>
+<tr><td>聊天輸入列 ComposerView</td><td>ComposerView.swift</td><td>沒有任何餘額/額度元件(只有送出前的行動數據警告 :111)</td><td>結論:使用者說的「聊天輸入的餘額顯示方式」對應的是設定 W3,不是輸入列內元件</td></tr>
+</tbody></table></div>
+<p>與 GLOSSARY「用量圓環卡」對照:圓環卡(主機頁、面板、所有主機用量)共用元件、規範一致;不符之處:聊天列表 ContextMeter 不依設定(W1)、頂列環與圓環卡週期名稱不同(D9)、今日推播上限格式不同且重複(D8)、文件「7 天」對程式 Weekly(X4)。</p></section>
+
+<section id="issues"><h2>問題清單</h2>
+<div class="filters" role="group" aria-label="篩選">
+<span class="muted">類別:</span>
+<button data-f="cat" data-v="all" aria-pressed="true">全部</button>
+<button data-f="cat" data-v="F" aria-pressed="false">錯誤的動線 (10)</button><button data-f="cat" data-v="D" aria-pressed="false">重複的功能 (11)</button><button data-f="cat" data-v="W" aria-pressed="false">不對的功能 (8)</button><button data-f="cat" data-v="X" aria-pressed="false">文件過時 (4)</button>
+<span class="muted">狀態:</span>
+<button data-f="st" data-v="all" aria-pressed="true">全部</button>
+<button data-f="st" data-v="已核實" aria-pressed="false">已核實 (29)</button><button data-f="st" data-v="已更正" aria-pressed="false">已更正 (2)</button><button data-f="st" data-v="待驗證" aria-pressed="false">待驗證 (2)</button>
+<span class="muted">嚴重度:</span>
+<button data-f="sev" data-v="all" aria-pressed="true">全部</button>
+<button data-f="sev" data-v="高" aria-pressed="false">高 (0)</button><button data-f="sev" data-v="中" aria-pressed="false">中 (13)</button><button data-f="sev" data-v="低" aria-pressed="false">低 (20)</button>
+<button data-f="pend" data-v="1" aria-pressed="false">只看待驗證 (2)</button>
+<span class="muted" id="count"></span>
+</div>
+<article class="issue" data-cat="F" data-sev="中" data-pending="0" data-status="已核實" id="F1"><header><span class="id">F1</span><span class="sev sm">中</span><span class="cat">錯誤的動線</span><span class="st st-ok">已核實</span><span class="pk">P1</span><h3>儲存連線設定、完成配對後一律清空路徑回「設定根頁」,不是回主機詳細頁</h3></header><dl><dt>證據</dt><dd>src/PurrdrFeatures/SettingsTab.swift:39-41(finish 設 path=[]);:147、:153、:163(新增/匯入/配對引導完成);:176、:178(連線設定儲存、改圖示)。對照 :265(名稱頁 close=removeLast,回主機頁)。UI 測試只檢查有「儲存」鈕,沒人按它(tests/PurrdrUITests/HostsUITests.swift:163、HostMenuUITests.swift:197)。</dd><dt>重現 / 推演</dt><dd>設定 &gt; 某台主機 &gt; 連線設定 &gt; 改位址 &gt; 右上「儲存」。預期:回到該主機詳細頁(上一層)。實際:路徑被清空,落在設定根頁;同一台主機的「名稱」頁儲存卻回主機頁,行為不一致。配對引導(主機頁「輸入配對碼」)完成後同樣落在根頁。</dd><dt>狀態與核實</dt><dd>讀 SettingsTab.swift:39-41 finish()=path=[];:147、:153、:163、:176、:178 皆呼叫它;對照 :265 名稱頁 close=removeLast。純程式推演即可證明落點,UI 測試仍沒人按 hostEditor.save。</dd><dt>建議(依 HIG)</dt><dd>儲存/完成後退回「引導或編輯頁的上一層」:從主機詳細頁進入的連線設定/配對,儲存後回該主機詳細頁;只有從設定根頁開的新增主機引導才回根頁。實作是 path.removeLast(到主機頁為止),不要整條清空。</dd><dt>HIG 依據</dt><dd>Toolbars、SwiftUI NavigationStack(開發者文件)</dd><dt>取捨</dt><dd>優點:與名稱頁一致、符合 Back「retrace their steps」。代價:finish() 需知道進入深度,要在 SettingsFlow 記入口或以 path 內容判斷(path 的最後一個 .host 之前截斷)。</dd><dt>原建議(第一輪)</dt><dd class="muted">finish() 改成「退回到引導/編輯頁的父層」(path 移除到主機詳細頁為止),只有新增主機引導(來自根頁)才回根頁;補一條 SettingsFlow 單元測試與一條 UI 測試,按下儲存後斷言落點。</dd></dl></article><article class="issue" data-cat="F" data-sev="中" data-pending="0" data-status="已核實" id="F2"><header><span class="id">F2</span><span class="sev sm">中</span><span class="cat">錯誤的動線</span><span class="st st-ok">已核實</span><span class="pk">P2</span><h3>推播「主機離線/已恢復」(.hostPage) 與「主機服務」通知都落在連線設定編輯器,不是主機詳細頁或主機服務頁</h3></header><dl><dt>證據</dt><dd>src/PurrdrFeatures/TopNavigationModel.swift:293-295(.hostEditor 與 .hostPage 都呼叫 openHostEditor);SettingsRoute.swift:239-241(openEditor: path=[host, connectionSettings]);HostsModel.swift:1030、:1363-1367(註解寫「開那台主機的主機頁」);tests/PurrdrFeaturesTests/TopNavigationModelTests.swift:285-293 名稱寫「開那台主機的頁面」卻斷言 pendingHostEditor == id,等於把錯誤行為固化。已有正確的路徑 pendingSettingsHost(TopNavigationModel.swift:352-355、SettingsTab.swift:371-376)沒被使用。</dd><dt>重現 / 推演</dt><dd>收到「主機恢復連線」推播,點它。預期:設定 &gt; 該主機詳細頁(看狀態)。實際:開到「連線設定」表單(連線方式、位址、配對碼、測試連線)。「host_service」開頭的通知(新版主機服務)同樣落在連線設定,而版本與更新在「主機服務」子頁。</dd><dt>狀態與核實</dt><dd>TopNavigationModel.swift:293-295 兩者都 openHostEditor;SettingsRoute.swift:239-241 path=[host, connectionSettings];TopNavigationModelTests.swift:285-293 的測試名「開那台主機的頁面」斷言卻是 pendingHostEditor(測試與敘述相反);PushRouteEventTests.swift:62 只驗到 PushDestination。</dd><dt>建議(依 HIG)</dt><dd>「主機離線/已恢復」落到主機詳細頁(狀態在那裡),host_service 通知落到「主機服務」子頁(path=[host, hostService]);連線設定編輯器只留給「改連線」的明確入口。</dd><dt>HIG 依據</dt><dd>SwiftUI NavigationStack(開發者文件)、Toolbars</dd><dt>取捨</dt><dd>優點:使用者看到推播講的事;Back 回到設定根頁。代價:需新增 host_service 落點與測試;與 AGENTS 對 .hostEditor 的註解要同步。</dd><dt>原建議(第一輪)</dt><dd class="muted">.hostPage 改走 pendingSettingsHost;host_service 事件新增落點到 .hostService(id) 子頁(path=[host, hostService]);修正測試斷言與 PushDestination 註解。</dd></dl></article><article class="issue" data-cat="F" data-sev="中" data-pending="0" data-status="已核實" id="F3"><header><span class="id">F3</span><span class="sev sm">中</span><span class="cat">錯誤的動線</span><span class="st st-ok">已核實</span><span class="pk">P1</span><h3>一般設定 &gt; 通知 &gt;「通知裝置」捷徑重置整個路徑,返回去帳號頁而不是通知頁</h3></header><dl><dt>證據</dt><dd>src/PurrdrFeatures/GeneralSettingsPages.swift:45(flow.openPushDevices());SettingsRoute.swift:259-261(path=[.account, .pushDevices]);守門測試 SettingsRouteTests.swift:188-194 只要求 pushDevices 是葉子。</dd><dt>重現 / 推演</dt><dd>設定 &gt; 通知 &gt; 點「Notification Devices」。預期:推入通知裝置頁,返回回到「通知」。實際:路徑換成 [帳號, 通知裝置];按返回先到「帳號」(使用者沒去過),通知頁已從堆疊消失,再按一次才回設定根頁。</dd><dt>狀態與核實</dt><dd>GeneralSettingsPages.swift:45 呼叫 openPushDevices();SettingsRoute.swift:259-261 path=[.account,.pushDevices],路徑換掉為程式可證。</dd><dt>建議(依 HIG)</dt><dd>「通知裝置」捷徑改 append(.pushDevices),Back 回「通知」頁;未登入才先 requestSignIn。</dd><dt>HIG 依據</dt><dd>Toolbars、SwiftUI NavigationStack(開發者文件)</dd><dt>取捨</dt><dd>優點:最小改動且符合 Back。代價:SettingsRouteTests 要放寬「深度與其他入口一致」的守門(它守的是設計而不是使用者體驗)。</dd><dt>原建議(第一輪)</dt><dd class="muted">改成在現有路徑 append(.pushDevices)(它是葉子,沒有登入以外的前置條件);「深度與其他入口一致」不應高於「返回回到來處」。</dd></dl></article><article class="issue" data-cat="F" data-sev="中" data-pending="0" data-status="已核實" id="F4"><header><span class="id">F4</span><span class="sev sm">中</span><span class="cat">錯誤的動線</span><span class="st st-ok">已核實</span><span class="pk">P2</span><h3>每日上限推播(daily_limit_reached)開到帳號頁,但帳號頁已沒有今日用量</h3></header><dl><dt>證據</dt><dd>src/PurrdrFeatures/HostsModel.swift:1013(→ .accountNotifications);TopNavigationModel.swift:294(openAccount);只有 HostHomeSections.swift:60 顯示 PushUsageRow(主機通知子頁);MemberView.swift 帳號頁全文沒有 PushUsage;HostsModel.swift:1364-1365 註解仍寫「帳號頁『通知』區塊有今日用量」。</dd><dt>重現 / 推演</dt><dd>收到「已達每日上限」推播並點擊。預期:看到今日用量與歸零時間。實際:落在帳號頁(帳號資料、Plus、通知裝置…),找不到「今日 N / 100 則」;要自己走 設定 &gt; 主機 &gt; 通知 才看得到。</dd><dt>狀態與核實</dt><dd>grep PushUsage:只有 HostHomeSections.swift:60 的 PushUsageRow 使用,MemberView.swift 沒有;HostsModel 把 daily_limit_reached 對到 .accountNotifications。</dd><dt>建議(依 HIG)</dt><dd>落點改為「今日用量」所在處。先決定 D8 後再定:若今日上限提到帳號層級(設定 &gt; 通知 或帳號頁),落點就是那裡;若維持在主機通知頁,落點改 .hostPage 的通知子頁。</dd><dt>HIG 依據</dt><dd>Managing notifications、Settings</dd><dt>取捨</dt><dd>優點:點推播就看到答案。代價:依 D8 的決定,可能新增帳號層級小區塊。</dd><dt>原建議(第一輪)</dt><dd class="muted">落點改為「今日用量」所在處,或把今日上限提到帳號頁/設定 &gt; 通知(帳號層級資料不該放在每台主機頁,見 D8)。</dd></dl></article><article class="issue" data-cat="F" data-sev="低" data-pending="0" data-status="已核實" id="F5"><header><span class="id">F5</span><span class="sev sl">低</span><span class="cat">錯誤的動線</span><span class="st st-ok">已核實</span><span class="pk">P2</span><h3>跨 tab 跳進設定後沒有「回到原處」的出口,堆疊殘留</h3></header><dl><dt>證據</dt><dd>src/PurrdrFeatures/ConversationUsageViews.swift:96-102(面板按「Usage on All Hosts」:dismiss 後 openAllUsage);TopNavigationModel.swift:258-283(openAddHost / openAccount / openAllUsage 只設 pending 旗標並 tab=.settings);SettingsTab.swift:352-356(path=[.allUsage])。</dd><dt>重現 / 推演</dt><dd>在聊天面板點「Usage on All Hosts」。預期:看完可回聊天。實際:切到設定 tab,返回鈕回到設定根頁;之後使用者再點設定 tab,仍看到殘留的「所有主機用量」頁。檔案/聊天空狀態的「新增主機」、用量推播同理。</dd><dt>狀態與核實</dt><dd>入口只設 pending 旗標並 tab=.settings,堆疊殘留可由程式推演;是否算缺陷屬設計決定(見建議)。</dd><dt>建議(依 HIG)</dt><dd>不實作「返回聊天」:跨 tab 入口是「前往另一處」,依 tab 慣例 tab 各自保留堆疊;在 DESIGN 寫明並讓入口在設定根頁不殘留(回到根頁時清掉由外部入口推入的深頁,或下次切回設定 tab 時還原根頁)。</dd><dt>HIG 依據</dt><dd>SwiftUI NavigationStack(開發者文件)、SwiftUI NavigationPath(開發者文件)、Modality</dd><dt>取捨</dt><dd>取捨:HIG 沒有跨 tab 返回的規範(Navigation and search 頁僅有索引,無內文可引);屬產品決定,故需 ADR。優點:行為可預期。代價:殘留堆疊與「清掉」兩者各有使用者抱怨風險,建議採「保留」並明文。</dd><dt>原建議(第一輪)</dt><dd class="muted">屬設計取捨(ADR-0025 單一路徑模型沒定義跨 tab 返回)。二擇一:在 DESIGN 明寫為預期行為;或跨 tab 入口記住來源 tab,堆疊回到根頁時還原。</dd></dl></article><article class="issue" data-cat="F" data-sev="低" data-pending="0" data-status="已核實" id="F6"><header><span class="id">F6</span><span class="sev sl">低</span><span class="cat">錯誤的動線</span><span class="st st-ok">已核實</span><span class="pk">P1</span><h3>SettingsRoute.parent / title 只有測試在用,生產程式不讀;宣告的父頁與實際 push 來源不一致,測試守的是宣告不是行為</h3></header><dl><dt>證據</dt><dd>src/PurrdrFeatures/SettingsRoute.swift:72-107(title)、:110-124(parent);全專案 src/ 沒有任何讀取(只有 hidesTabBar:208、hostID、hostSelection 被用)。不一致例:.notifications 宣告父=host,但可從 一般 &gt; 通知 進入(GeneralSettingsPages.swift:34);.hostServiceUpdate/.hostServiceInstall 宣告父=host,實際從主機服務子頁進入(HostSubpages.swift:64、:74);.pairGuide 宣告父=host,通知頁也 append(SettingsTab.swift:231)。守門:tests/PurrdrFeaturesTests/SettingsRouteTests.swift:144-158。</dd><dt>重現 / 推演</dt><dd>推演:設定 &gt; 通知 &gt; 某主機 &gt; 通知子頁,返回鍵實際回到「通知」清單(NavigationStack 的 path),但 parent 宣告為主機詳細頁。</dd><dt>狀態與核實</dt><dd>grep:src/ 內沒有讀取 SettingsRoute.parent/title 的生產程式碼,只有 SettingsRouteTests.swift:65-83 使用。</dd><dt>建議(依 HIG)</dt><dd>刪除 SettingsRoute.parent(與只服務測試的 title),以 NavigationStack path 為唯一真相;守門測試改測 SettingsFlow 的實際落點。</dd><dt>HIG 依據</dt><dd>SwiftUI NavigationStack(開發者文件)、SwiftUI NavigationPath(開發者文件)</dd><dt>取捨</dt><dd>優點:消除模型與畫面分叉。代價:要改寫 SettingsRouteTests(它目前守的是宣告)。若想保留階層用於麵包屑/restore,則改成由 path 推導。</dd><dt>原建議(第一輪)</dt><dd class="muted">二擇一:刪除 parent/title(讓 NavigationStack path 為唯一真相),或讓 path 由 parent 鏈推導並以它驅動 navigationTitle,避免「模型與畫面分叉」。</dd></dl></article><article class="issue" data-cat="F" data-sev="低" data-pending="0" data-status="已核實" id="F7"><header><span class="id">F7</span><span class="sev sl">低</span><span class="cat">錯誤的動線</span><span class="st st-ok">已核實</span><span class="pk">P1</span><h3>purrdr://settings 與 Option-Command-, 只切 tab,不重設設定堆疊;purrdr://settings/host/&lt;id&gt; 卻會重設</h3></header><dl><dt>證據</dt><dd>src/PurrdrFeatures/TopNavigationModel.swift:349-357、:321-324;SettingsTab.swift:371-376(path=[.host])。</dd><dt>重現 / 推演</dt><dd>已在 設定 &gt; 主機 &gt; Agent &gt; Claude Code,從外部點 purrdr://settings:停在 Claude Code 頁(不回根頁)。點 purrdr://settings/host/&lt;id&gt;:堆疊被換成該主機頁。</dd><dt>狀態與核實</dt><dd>TopNavigationModel.swift:349-357 切 tab 不碰 path;:321-324 settings/host/&lt;id&gt; 設 pendingSettingsHost,SettingsTab.swift:371-376 重設 path。</dd><dt>建議(依 HIG)</dt><dd>維持「切 tab 保留堆疊」(iOS 慣例),把 purrdr://settings/host/&lt;id&gt; 視為「明確要求跳到某頁」所以重設——在 DESIGN 寫明這個區別即可。</dd><dt>HIG 依據</dt><dd>SwiftUI NavigationStack(開發者文件)、Settings</dd><dt>取捨</dt><dd>優點:零程式變更。代價:文件承擔一致性。</dd><dt>原建議(第一輪)</dt><dd class="muted">在 DESIGN 寫明(切 tab 保留堆疊是 iOS 慣例);或讓兩者一致。</dd></dl></article><article class="issue pending" data-cat="F" data-sev="低" data-pending="1" data-status="待驗證" id="F8"><header><span class="id">F8</span><span class="sev sl">低</span><span class="cat">錯誤的動線</span><span class="st st-pend">待驗證</span><span class="pk">P1</span><h3>「舊主機各問一次」的自動更新詢問可能蓋在使用者已進入的更深頁面上</h3></header><dl><dt>證據</dt><dd>src/PurrdrFeatures/HostOverviewView.swift:65-67、:84-90(onChange 觸發 openRoute → SettingsTab.swift:129 的 flow.path.append);主機詳細頁留在 NavigationStack 內,被蓋住時不會 onDisappear。</dd><dt>重現 / 推演</dt><dd>推演:進舊主機詳細頁,主機服務還在 .loading 時立刻進「Agent」子頁;狀態讀完變成 needsNewerHostService,onChange 在底層頁面觸發,append(.hostServiceInstall) 蓋到 Agent 頁上。</dd><dt>狀態與核實</dt><dd>程式推演成立(HostOverviewView.swift:65-67 的 onChange(initial:true) 在底層頁也會觸發、openRoute=flow.path.append,SettingsTab.swift:129),但有 shouldAutoPromptHostServiceUpgrade 只問一次的保護,且狀態更新時機取決於 runtime。驗證:模擬器連舊版主機服務(&lt; 0.19.0)的 SSH 主機,進主機頁後立刻進 Agent 子頁,看是否在 Agent 頁上蓋出更新頁;或寫 HostOverviewView 的 onChange 單元測試(需抽出判斷)。</dd><dt>建議(依 HIG)</dt><dd>自動更新詢問加條件「目前最上層是這台主機詳細頁」(flow.path.last == .host(id));否則延後到回到該頁時。</dd><dt>HIG 依據</dt><dd>SwiftUI NavigationStack(開發者文件)、Modality</dd><dt>取捨</dt><dd>優點:不蓋在使用者正在看的頁上。代價:使用者可能一直在子頁而晚點才看到詢問(已有設定頁的紅點/更新列可補)。</dd><dt>原建議(第一輪)</dt><dd class="muted">觸發條件加上「目前最上層是這個主機頁」(例如傳入 flow.path.last == .host(id))。</dd></dl></article><article class="issue" data-cat="F" data-sev="低" data-pending="0" data-status="已核實" id="F9"><header><span class="id">F9</span><span class="sev sl">低</span><span class="cat">錯誤的動線</span><span class="st st-ok">已核實</span><span class="pk">P1</span><h3>目的頁在 model 取不到時畫出空白頁(只有返回鈕)</h3></header><dl><dt>證據</dt><dd>src/PurrdrFeatures/SettingsTab.swift:123、:182、:192、:210、:235、:241、:250、:256、:262、:272、:282(if let … 沒有 else)。</dd><dt>重現 / 推演</dt><dd>推演:在某主機的子頁時,該主機被另一台裝置同步刪除或權杖重置,畫面變成空白頁。</dd><dt>狀態與核實</dt><dd>靜態缺陷成立:SettingsTab.swift:123 等 11 處 if let 皆沒有 else(已逐一讀 :123-134、:182-186)。觸發情境(主機被同步刪除時人在子頁)屬 runtime,嚴重度維持低。</dd><dt>建議(依 HIG)</dt><dd>model 取不到時顯示統一的「這台主機已不在了」空狀態並自動退回根頁,而不是空白頁。</dd><dt>HIG 依據</dt><dd>SwiftUI NavigationStack(開發者文件)、Tab bars</dd><dt>取捨</dt><dd>HIG 要求空狀態要說明原因(Tab bars:「If a section is empty, explain why」)。代價:11 處 destination 要改成共用 ViewBuilder。</dd><dt>原建議(第一輪)</dt><dd class="muted">給統一的「這台主機已不在了」狀態並自動退回根頁。</dd></dl></article><article class="issue pending" data-cat="F" data-sev="低" data-pending="1" data-status="待驗證" id="F10"><header><span class="id">F10</span><span class="sev sl">低</span><span class="cat">錯誤的動線</span><span class="st st-pend">待驗證</span><span class="pk">P2</span><h3>新增主機引導的內部頁與「刪除會員前的訂閱說明」不在 flow.path,深層連結會直接丟掉進行中的流程</h3></header><dl><dt>證據</dt><dd>src/PurrdrFeatures/AddHostGuideView.swift:69、:144(navigationDestination(isPresented:));MemberView.swift:379;SettingsTab.swift:340-376(各 openPending* 直接 path=[…])。</dd><dt>重現 / 推演</dt><dd>推演:在新增主機引導填到一半,從外部點 purrdr://pair?…:引導被換成匯入引導,已填欄位遺失,沒有確認。另外 flow.browsingHost/isOnAccount/tabBarHidden 看不到最深一層。</dd><dt>狀態與核實</dt><dd>navigationDestination(isPresented:) 在 AddHostGuideView.swift:69、:144 為 view 內部狀態,SettingsTab 的 openPending* 直接 path=[…] 的事實已核實;「引導被換成匯入引導且欄位遺失」需 UI 重現。驗證:UI 測試 -seedHost 後開新增主機引導、填位址,再用 xcrun simctl openurl 開 purrdr://pair?…。</dd><dt>建議(依 HIG)</dt><dd>外部連結進來時若新增主機引導進行中,先詢問是否放棄,或暫存連結到引導結束。</dd><dt>HIG 依據</dt><dd>Modality、Sheets</dd><dt>取捨</dt><dd>優點:不無聲丟資料(HIG Modality:「avoid data loss by getting confirmation before closing a modal view」)。代價:新增一個確認狀態。需先以 UI 重現(待驗證)。</dd><dt>原建議(第一輪)</dt><dd class="muted">外部連結進來前若目前在引導中,先詢問,或把連結暫存到引導結束。</dd></dl></article><article class="issue" data-cat="D" data-sev="中" data-pending="0" data-status="已核實" id="D1"><header><span class="id">D1</span><span class="sev sm">中</span><span class="cat">重複的功能</span><span class="st st-ok">已核實</span><span class="pk">P5</span><h3>「通知裝置」有三個入口,且標題與列同名重複</h3></header><dl><dt>證據</dt><dd>帳號頁列 MemberView.swift:304-314(區塊標題與列文字都是 Notification Devices);Plus 付費牆 sheet 功能列 TopNavigationView.swift:99-104 + PlusFeatures.swift:72-81(canRename 硬寫 true);一般 &gt; 通知捷徑 GeneralSettingsPages.swift:43-58。設定 tab 內的 Plus 頁刻意不給入口(SettingsTab.swift:95-102,destination: nil)。</dd><dt>重現 / 推演</dt><dd>三條路進同一頁,各自的返回行為不同(見 F3);Plus sheet 與帳號頁對 canRename 的判斷不同(sheet 恆 true,帳號頁用 hasPlus,SettingsTab.swift:214)。</dd><dt>狀態與核實</dt><dd>三個入口與 canRename 的差異皆讀碼確認:MemberView 帳號頁(canRename: hasPlus,SettingsTab.swift:214)、TopNavigationView.swift:99-104(canRename: true)、GeneralSettingsPages.swift:43-58。「sheet 對未登入者行為」已從主張中移除。</dd><dt>建議(依 HIG)</dt><dd>保留一個入口(帳號頁);一般 &gt; 通知改成說明文字加「在帳號頁管理」;Plus 頁維持說明列、不給入口,也不在 sheet 內 push。</dd><dt>HIG 依據</dt><dd>Managing notifications、Lists and tables、Modality</dd><dt>取捨</dt><dd>HIG 要求 app 內可管理通知設定(已滿足);重複入口並非必要。代價:一般 &gt; 通知少一個捷徑,多走一步。</dd><dt>原建議(第一輪)</dt><dd class="muted">保留帳號頁一個入口;一般 &gt; 通知改成說明文字加連到帳號;Plus 頁只做說明。</dd></dl></article><article class="issue" data-cat="D" data-sev="中" data-pending="0" data-status="已核實" id="D2"><header><span class="id">D2</span><span class="sev sm">中</span><span class="cat">重複的功能</span><span class="st st-ok">已核實</span><span class="pk">P5</span><h3>Purrdr Plus 有兩套畫面:設定 tab 內的 .plus 路由,與 purrdr://plus 開的 sheet</h3></header><dl><dt>證據</dt><dd>TopNavigationModel.swift:362-365(sheet=.plus);TopNavigationView.swift:90-115(PlusSheet + 功能列目的頁);SettingsTab.swift:209-212、MemberView.swift:434、HostSyncSection.swift:31(SettingsRoute.plus)。PlusFeatures.swift:3、:71 註解仍是舊設計。</dd><dt>重現 / 推演</dt><dd>同一個 PlusView 掛在兩個容器,PlusFeatureLinks 設定不同(sheet 有目的頁,設定內沒有)。使用者從連結進入與從帳號進入看到的功能列行為不一樣;sheet 內沒有回到帳號的路。</dd><dt>狀態與核實</dt><dd>TopNavigationModel.swift:362-365 設 sheet=.plus;SettingsTab.swift:209-212 另有 .plus 路由。</dd><dt>建議(依 HIG)</dt><dd>purrdr://plus 切到設定 tab 並推入 .plus 路由,刪除 sheet 版本;或反過來只保留 sheet 且不在 sheet 內 push 子頁。二擇一,我建議前者(ADR-0025 已把帳號搬進設定 tab)。</dd><dt>HIG 依據</dt><dd>Sheets、Modality</dd><dt>取捨</dt><dd>優點:單一路徑,符合「單一 sheet、單一路徑」。代價:付費牆是轉換關鍵,sheet 的曝光與關閉簡單,改為頁面需評估轉換;需要 ADR(修改 #619 與 ADR-0025 的邊界)。</dd><dt>原建議(第一輪)</dt><dd class="muted">purrdr://plus 改成「切到設定 tab 並推入 帳號 &gt; Plus」,刪除 sheet 版本;或明定 sheet 為唯一付費牆。</dd></dl></article><article class="issue" data-cat="D" data-sev="中" data-pending="0" data-status="已核實" id="D3"><header><span class="id">D3</span><span class="sev sm">中</span><span class="cat">重複的功能</span><span class="st st-ok">已核實</span><span class="pk">P5</span><h3>同名頁:Notifications ×3、Appearance ×2、Support ×2,返回鈕與大標題無法區分</h3></header><dl><dt>證據</dt><dd>SettingsRoute.swift:72-107 title:.notifications / .generalNotifications 皆為 Notifications、.appearance / .generalAppearance 皆為 Appearance;GeneralSettingsPages.swift:214(Support 頁內又有一列 Support)。</dd><dt>重現 / 推演</dt><dd>設定 &gt; 通知 &gt; 主機 &gt; 通知:連續兩層都叫 Notifications;主機的 Appearance(圖示與主題色)與 App 的 Appearance(深淺色)同名卻是不同東西。</dd><dt>狀態與核實</dt><dd>同名標題由 SettingsRoute.swift:72-107 與各頁 navigationTitle 讀得;AGENTS #739 令收合小標題隱藏,更難分辨。</dd><dt>建議(依 HIG)</dt><dd>主機層級的 Notifications、Appearance 在標題加主機名稱或「主機」前綴(例:「主機通知」);Support 兩處合併或改名。</dd><dt>HIG 依據</dt><dd>Toolbars、Lists and tables</dd><dt>取捨</dt><dd>優點:#739 隱藏小標題後仍可區分。代價:需補 zh-Hant 字串與 UI 測試識別碼不變。</dd><dt>原建議(第一輪)</dt><dd class="muted">主機層級改稱「主機通知」「主機外觀」;Support 頁內的「Support」列改「聯絡支援」。</dd></dl></article><article class="issue" data-cat="D" data-sev="中" data-pending="0" data-status="已核實" id="D4"><header><span class="id">D4</span><span class="sev sm">中</span><span class="cat">重複的功能</span><span class="st st-ok">已核實</span><span class="pk">P3</span><h3>「用量顯示」一詞兩義</h3></header><dl><dt>證據</dt><dd>HostUsageSection.swift:105(按鈕 Turn On Usage Display:允許修改主機以取得方案用量);GeneralSettingsPages.swift:153-165(Usage Display:已用/剩餘)。GLOSSARY 與 DESIGN 兩個都用「用量顯示」。</dd><dt>重現 / 推演</dt><dd>使用者找「剩餘額度顯示方式」時,會誤入主機頁「開啟用量顯示」;反之亦然。</dd><dt>狀態與核實</dt><dd>「用量顯示」在 GENERAL 設定(已用/剩餘)與 HostUsageSection 的「開啟用量顯示」(同意讀取)兩義,皆讀碼確認。</dd><dt>建議(依 HIG)</dt><dd>把「同意讀取用量」改名「開啟用量讀取」,與「用量顯示:已用/剩餘」(顯示偏好)分開用語;同時 GLOSSARY 增一條。</dd><dt>HIG 依據</dt><dd>Settings、Toggles</dd><dt>取捨</dt><dd>優點:一詞一義。代價:字串遷移與 GLOSSARY/ADR 引用更新。</dd><dt>原建議(第一輪)</dt><dd class="muted">把前者改名「開啟用量讀取」,後者保留「用量顯示:已用/剩餘」。</dd></dl></article><article class="issue" data-cat="D" data-sev="中" data-pending="0" data-status="已核實" id="D5"><header><span class="id">D5</span><span class="sev sm">中</span><span class="cat">重複的功能</span><span class="st st-ok">已核實</span><span class="pk">P4</span><h3>Agent「啟用」與「整合」是兩套設定,整合安裝介面散在 5 個入口、3 個元件</h3></header><dl><dt>證據</dt><dd>啟用:HostAgentPages.swift:114(Toggle);整合列 AgentIntegrationRow(AgentIntegrationViews.swift:180-222,用於 HostAgentPages.swift:131 與 AddHostGuideView.swift:348);聊天卡 AgentIntegrationCard(ConversationView.swift:458-467);提問/核准卡 TerminalAnswerIntegrationOffer(AgentIntegrationViews.swift:249-265、AgentRequestCardViews.swift:137);新增聊天阻擋 NewChatModel.swift:226、:442-487。另有 Claude Code Hook(HostAgentPages.swift:138-140)。</dd><dt>重現 / 推演</dt><dd>同一個 AgentIntegrationModel(每台主機一份)被三種外觀包裝,文案各自不同(「Needs setup to show its chats」「Set Up X」「Purrdr can’t show this chat yet…」)。啟用只能在第 4 層切(見 W2)。</dd><dt>狀態與核實</dt><dd>各引用行號皆讀到對應元件;兩個資料來源(enabledAgents、AgentIntegrationModel)確認無矛盾。</dd><dt>建議(依 HIG)</dt><dd>Agent 列表頁直接放啟用開關(列上 switch)與「需要設定」狀態文字,細節與 Hook 收進詳細頁的「進階」;整合安裝的文案集中成一份。</dd><dt>HIG 依據</dt><dd>Disclosure controls、Toggles、Lists and tables</dd><dt>取捨</dt><dd>優點:常用在最上層、進階預設收起(Disclosure controls)。代價:列表列要讀每台主機的整合狀態(多一次讀取);AgentIntegrationCard 等 3 個元件需共用文案層。</dd><dt>原建議(第一輪)</dt><dd class="muted">維持單一 model;文案集中成一份、列表頁加「需要設定」徽章;Hook 與整合同在 Agent 詳細頁的同一區。</dd></dl></article><article class="issue" data-cat="D" data-sev="低" data-pending="0" data-status="已核實" id="D6"><header><span class="id">D6</span><span class="sev sl">低</span><span class="cat">重複的功能</span><span class="st st-ok">已核實</span><span class="pk">P5</span><h3>四種「裝置」清單名稱相近</h3></header><dl><dt>證據</dt><dd>主機服務 &gt; Paired Devices(SettingsRoute.swift:56-57,HostSubpages.swift:79-83);帳號 &gt; Notification Devices(MemberView.swift:304);帳號 &gt; Signed-In Devices(MemberView.swift:331-337);通知頁 Other devices here(HostHomeSections.swift:134)。</dd><dt>重現 / 推演</dt><dd>使用者要撤銷遺失的手機時不知該去哪一個。</dd><dt>狀態與核實</dt><dd>四種裝置清單名稱由程式碼字串確認。</dd><dt>建議(依 HIG)</dt><dd>四種「裝置」清單改名拉開:通知裝置、已配對裝置、這支裝置的金鑰、裝置權杖(依實際內容)並在 GLOSSARY 定義。</dd><dt>HIG 依據</dt><dd>Lists and tables、Toolbars</dd><dt>取捨</dt><dd>優點:列名可辨。代價:純文案,低風險。</dd><dt>原建議(第一輪)</dt><dd class="muted">各頁標題加一句用途,或在帳號頁以單一「我的裝置」彙整。</dd></dl></article><article class="issue" data-cat="D" data-sev="低" data-pending="0" data-status="已核實" id="D7"><header><span class="id">D7</span><span class="sev sl">低</span><span class="cat">重複的功能</span><span class="st st-ok">已核實</span><span class="pk">P6</span><h3>「主機服務太舊」提示至少 8 種文案,其中 2 處逐字重複</h3></header><dl><dt>證據</dt><dd>PlanUsageText.swift:28;HostUsageSection.swift:120 與 ConversationUsageViews.swift:135(逐字相同);HostServiceSection.swift:252-254;HostPushSection.swift:67、:271、:202;HostHomeSections.swift:127;HostErrorText.swift:134、:150-152;NewChatView.swift:103;SendWhenDoneViews.swift:26。</dd><dt>重現 / 推演</dt><dd>更新說明與動作入口不一致;其中 HostErrorText 指向不存在的「Hosts」(見 W4)。</dd><dt>狀態與核實</dt><dd>文案分布由 grep 重數;HostErrorText 內即有 10 條「In Hosts…」(見 W4 更正),逐字重複的兩處(HostUsageSection.swift:120 與 ConversationUsageViews.swift:135)確認。</dd><dt>建議(依 HIG)</dt><dd>「主機服務太舊」文案收斂成兩種(一句行動版 + 進階詳情),集中在一個產生處(HostServiceUpdateText),逐字重複的兩處共用。</dd><dt>HIG 依據</dt><dd>Lists and tables、Disclosure controls</dd><dt>取捨</dt><dd>優點:列文字簡短、進階收起;符合 AGENTS「畫面文字給不熟悉技術的人看」。代價:各處測試的字串斷言要更新。</dd><dt>原建議(第一輪)</dt><dd class="muted">集中成一個 HostServiceUpdateHint 元件/文案,動作入口固定為「主機頁 &gt; 主機服務」。</dd></dl></article><article class="issue" data-cat="D" data-sev="中" data-pending="0" data-status="已核實" id="D8"><header><span class="id">D8</span><span class="sev sm">中</span><span class="cat">重複的功能</span><span class="st st-ok">已核實</span><span class="pk">P3</span><h3>帳號層級的「今日推播上限」在每台主機的通知頁重複顯示</h3></header><dl><dt>證據</dt><dd>HostHomeSections.swift:60(每台主機頁各畫一次 PushUsageRow,同一個後台數字);PushUsageModel.swift:8-18(單一 model,與主機無關)。一般 &gt; 通知頁與帳號頁都沒有。</dd><dt>重現 / 推演</dt><dd>有 3 台主機就看到 3 次相同的「Today 23 of 100」,而且是唯一的 N of M 格式,跟其他用量的百分比不同。</dd><dt>狀態與核實</dt><dd>PushUsageRow 只在 HostHomeSections.swift:60 以每台主機的 pushUsage 顯示(同一個帳號層級資料)。</dd><dt>建議(依 HIG)</dt><dd>今日推播上限是帳號層級資料,只在一處顯示(建議設定 &gt; 通知或帳號頁),主機通知頁不重複;F4 的推播落點跟著它。</dd><dt>HIG 依據</dt><dd>Settings、Managing notifications</dd><dt>取捨</dt><dd>優點:消除重複與「資料放錯層」。代價:每台主機通知頁少一行(需產品確認使用者是否習慣在主機頁看)。</dd><dt>原建議(第一輪)</dt><dd class="muted">移到帳號頁或 設定 &gt; 通知 一處;主機通知頁只在達上限時顯示警示。</dd></dl></article><article class="issue" data-cat="D" data-sev="低" data-pending="0" data-status="已核實" id="D9"><header><span class="id">D9</span><span class="sev sl">低</span><span class="cat">重複的功能</span><span class="st st-ok">已核實</span><span class="pk">P3</span><h3>用量週期名稱有三套</h3></header><dl><dt>證據</dt><dd>PlanUsageText.swift:39-41(5 Hours / Weekly);UsageSummary.swift:21-26(Context / Current Session / Weekly Limit);DESIGN.md、AGENTS.md 寫「7 天」。</dd><dt>重現 / 推演</dt><dd>同一個用量,圓環卡寫 Weekly、頂列環的 VoiceOver 寫 Weekly Limit。</dd><dt>狀態與核實</dt><dd>週期名稱三套由 PlanUsageText 與頂列環字串讀得。</dd><dt>建議(依 HIG)</dt><dd>頂列環、圓環卡、面板統一週期名稱(5 小時/每週…),共用一個 PlanPeriodName。</dd><dt>HIG 依據</dt><dd>Gauges</dd><dt>取捨</dt><dd>優點:同一概念同一標籤(Gauges:succinct labels)。代價:觸動多處字串與 VoiceOver 文案。</dd><dt>原建議(第一輪)</dt><dd class="muted">統一一份名稱表(圓環卡與頂列環共用)。</dd></dl></article><article class="issue" data-cat="D" data-sev="低" data-pending="0" data-status="已核實" id="D10"><header><span class="id">D10</span><span class="sev sl">低</span><span class="cat">重複的功能</span><span class="st st-ok">已核實</span><span class="pk">P6</span><h3>主機服務版本/更新資訊分散在 5 處,狀態列沒有「有新版」提示</h3></header><dl><dt>證據</dt><dd>主機頁「主機服務」列右側版本(HostSubpages.swift:13);子頁版本與更新(HostServiceSection.swift);更新說明頁 HostServiceUpdateView.swift;通知頁 HostServicePushUpdateRow(HostPushSection.swift:266);自動詢問(HostOverviewView.swift:84-90)。</dd><dt>重現 / 推演</dt><dd>使用者要更新時有時被導到說明頁、有時到安裝流程,入口不統一。</dd><dt>狀態與核實</dt><dd>分散處讀碼確認。</dd><dt>建議(依 HIG)</dt><dd>主機服務的版本/更新資訊收成主機詳細頁一處;狀態列加一個「有新版」小提示即可,其餘進詳細頁。</dd><dt>HIG 依據</dt><dd>Lists and tables、Disclosure controls</dd><dt>取捨</dt><dd>優點:少處同步。代價:要保留 SSH 與 HTTPS 的不同指令。</dd><dt>原建議(第一輪)</dt><dd class="muted">主機頁狀態列加一個「有新版」提示,所有更新入口導向同一頁。</dd></dl></article><article class="issue" data-cat="D" data-sev="低" data-pending="0" data-status="已核實" id="D11"><header><span class="id">D11</span><span class="sev sl">低</span><span class="cat">重複的功能</span><span class="st st-ok">已核實</span><span class="pk">P4</span><h3>Claude Code Hook 與 herdr 整合是兩套安裝,同在 Claude 詳細頁</h3></header><dl><dt>證據</dt><dd>HostAgentPages.swift:128-140;ClaudeHooksSection.swift:5-8 註解仍寫「主機首頁的 Claude Code hook 區塊」。</dd><dt>重現 / 推演</dt><dd>使用者看到兩個「Claude Code 需要設定」類的區塊,不知道差別。</dd><dt>狀態與核實</dt><dd>HostAgentPages.swift:138-140 的 Hook 與 :131 的整合列同在 Claude 詳細頁。</dd><dt>建議(依 HIG)</dt><dd>Hook 與整合同放 Agent 詳細頁的「進階」區,各自一個說明列;兩者安裝同意仍分開(ADR-0020)。</dd><dt>HIG 依據</dt><dd>Disclosure controls、Toggles</dd><dt>取捨</dt><dd>優點:同一頁、預設收起。代價:兩套同意不能合併,畫面仍要分開說明。</dd><dt>原建議(第一輪)</dt><dd class="muted">合併說明:整合=讓聊天讀得到;Hook=手機核准。</dd></dl></article><article class="issue" data-cat="W" data-sev="中" data-pending="0" data-status="已核實" id="W1"><header><span class="id">W1</span><span class="sev sm">中</span><span class="cat">不對的功能</span><span class="st st-ok">已核實</span><span class="pk">P3</span><h3>聊天列表的 Context 小環不跟「已用/剩餘」設定走,與面板、頂列環相反</h3></header><dl><dt>證據</dt><dd>src/PurrdrFeatures/AgentProgressViews.swift:18-39(ContextMeter 永遠顯示已用百分比);ChatRowView.swift:114-115;對照 ContextRingCardContent.swift:24、UsageSummary.swift:37 都依 Display。</dd><dt>重現 / 推演</dt><dd>設定「用量顯示」選「剩餘」:列表某聊天顯示 42%(已用),進聊天面板同一個 Context 卡顯示 58% left。</dd><dt>狀態與核實</dt><dd>AgentProgressViews.swift:18-39 ContextMeter 不讀 Display;ContextRingCardContent.swift:24、UsageSummary.swift:37 讀 Display。</dd><dt>建議(依 HIG)</dt><dd>ContextMeter 讀同一個 Display 偏好(已用/剩餘),與面板、頂列環一致。</dd><dt>HIG 依據</dt><dd>Gauges</dd><dt>取捨</dt><dd>優點:同一偏好同一行為。代價:列表小環在「剩餘」時語意要確認(圖形方向)。</dd><dt>原建議(第一輪)</dt><dd class="muted">ContextMeter 讀 UsageDisplaySetting,或在列上標示「已用」。</dd></dl></article><article class="issue" data-cat="W" data-sev="中" data-pending="0" data-status="已核實" id="W2"><header><span class="id">W2</span><span class="sev sm">中</span><span class="cat">不對的功能</span><span class="st st-ok">已核實</span><span class="pk">P4</span><h3>Agent 的整合狀態只在第 4 層、且只有「已啟用且已偵測」才出現;列表頁看不出誰需要設定</h3></header><dl><dt>證據</dt><dd>HostAgentPages.swift:70-84(列表列只顯示 On/Off);:128-135(整合列條件 row.isEnabled &amp;&amp; detected &amp;&amp; status 非 fine/unknown)。</dd><dt>重現 / 推演</dt><dd>停用或未偵測到的 Agent 沒有任何地方能看到/安裝它的整合;而啟用開關要進到第 4 層才能切(設定 &gt; 主機 &gt; Agent &gt; Claude Code)。</dd><dt>狀態與核實</dt><dd>整合狀態只在 HostAgentPages 第 4 層出現的條件由程式碼讀得(已啟用且已偵測)。</dd><dt>建議(依 HIG)</dt><dd>啟用開關放在 Agent 列表頁的列上;需要整合設定時,在列的副標顯示「需要設定」,點進去才是整合細節。</dd><dt>HIG 依據</dt><dd>Toggles、Disclosure controls、Lists and tables</dd><dt>取捨</dt><dd>優點:使用者在第 3 層就看得到誰需要設定。代價:列表列要有狀態(讀取成本、離線時的顯示)。</dd><dt>原建議(第一輪)</dt><dd class="muted">列表頁直接放開關與「需要設定」徽章;整合列不依啟用狀態隱藏(改成停用態說明)。</dd></dl></article><article class="issue" data-cat="W" data-sev="中" data-pending="0" data-status="已核實" id="W3"><header><span class="id">W3</span><span class="sev sm">中</span><span class="cat">不對的功能</span><span class="st st-ok">已核實</span><span class="pk">P3</span><h3>「用量顯示:已用/剩餘」放在「聊天與輸入」,與輸入無關;聊天輸入列本身沒有餘額元件</h3></header><dl><dt>證據</dt><dd>GeneralSettingsPages.swift:153-165;DESIGN.md「用量顯示在聊天與輸入」;ComposerView.swift 無用量元件(只有 :111 行動數據警告)。</dd><dt>重現 / 推演</dt><dd>使用者說的「聊天輸入有餘額顯示方式」即指此偏好:要進 設定 &gt; 聊天與輸入 才找得到,而它影響 主機頁、所有主機用量、聊天面板、頂列環。</dd><dt>狀態與核實</dt><dd>GeneralSettingsPages.swift:153-165 在「聊天與輸入」;ComposerView 沒有用量元件(僅 :111 行動數據警告)。</dd><dt>建議(依 HIG)</dt><dd>把「已用/剩餘」移到用到它的畫面:所有主機用量頁頂(或圓環卡上的就地選單),從設定 &gt; 聊天與輸入移除;聊天輸入列維持不放餘額元件(用量環已在頂列)。</dd><dt>HIG 依據</dt><dd>Settings、Toggles</dd><dt>取捨</dt><dd>HIG:task-specific 選項優先放在畫面內。代價:AGENTS/DESIGN 對「用量顯示在聊天與輸入」的規範要修;UI 測試與字串識別碼會動;需 ADR。</dd><dt>原建議(第一輪)</dt><dd class="muted">移到「用量」專屬位置(所有主機用量頁頂,或獨立的「用量」一般分類)。</dd></dl></article><article class="issue" data-cat="W" data-sev="低" data-pending="0" data-status="已更正" id="W4"><header><span class="id">W4</span><span class="sev sl">低</span><span class="cat">不對的功能</span><span class="st st-fix">已更正</span><span class="pk">P6</span><h3>錯誤文案指向已不存在的「Hosts」入口</h3></header><dl><dt>證據</dt><dd>src/PurrdrAgentFeatures/HostErrorText.swift:110、:112、:124、:126、:128、:150、:152(In Hosts, open this host …)。 (第二輪補)HostErrorText.swift 另有 :116、:183、:185 共 10 條;設定根頁區塊標題「Hosts」仍存在(SettingsTab.swift:425)。</dd><dt>重現 / 推演</dt><dd>主機 tab 已改設定 tab(ADR-0025),使用者照字面找不到「Hosts」。</dd><dt>狀態與核實</dt><dd>原主張「指向已不存在的『Hosts』入口」過強:設定根頁仍有名為「Hosts」的區塊標題(SettingsTab.swift:425、GeneralSettingsPages.swift:40),所以文字不是死路;真正問題是缺「設定 &gt;」前綴,且舊 tab 名稱 Hosts 已不存在(ADR-0025)。另證據補齊:HostErrorText.swift 共 10 條(:110、:112、:116、:124、:126、:128、:150、:152、:183、:185),原只列 7 條。嚴重度中→低。</dd><dt>建議(依 HIG)</dt><dd>把「In Hosts, open this host…」改成「在 設定 &gt; Hosts &gt; 這台主機」(帶完整路徑),或只說「打開這台主機」。</dd><dt>HIG 依據</dt><dd>Lists and tables</dd><dt>取捨</dt><dd>已更正後降為低:文字不是死路,只是不完整。代價:10 條 zh-Hant 一併改。</dd><dt>原建議(第一輪)</dt><dd class="muted">改為「在 設定 &gt; 主機 &gt; 這台主機」。</dd></dl></article><article class="issue" data-cat="W" data-sev="低" data-pending="0" data-status="已核實" id="W5"><header><span class="id">W5</span><span class="sev sl">低</span><span class="cat">不對的功能</span><span class="st st-ok">已核實</span><span class="pk">P5</span><h3>一般 &gt; 通知列出所有主機,主機詳細頁卻在特定狀態隱藏「通知」列</h3></header><dl><dt>證據</dt><dd>GeneralSettingsPages.swift:33-38(ForEach hosts.hostPushes);HostHomeLayout.swift:59、:70-76(needsPairing/needsReconfirmation/herdrTooOld 不顯示通知列)。</dd><dt>重現 / 推演</dt><dd>兩處入口顯示的主機集合不同;從一般進去的子頁對這些狀態顯示「先配對」(HostHomeSections.swift:99-106),可用但不一致。</dd><dt>狀態與核實</dt><dd>HostHomeLayout.swift:70-76 reachableForNotifications 為純函式:needsPairing/needsReconfirmation/herdrTooOld 不顯示通知列;GeneralSettingsPages.swift:33-38 無此過濾。</dd><dt>建議(依 HIG)</dt><dd>一般 &gt; 通知的主機清單與主機詳細頁使用同一個 HostHomeLayout 判斷,不可用的主機列出但停用並說原因(或不列)。</dd><dt>HIG 依據</dt><dd>Managing notifications、Lists and tables</dd><dt>取捨</dt><dd>優點:兩處一致、說明原因(Tab bars 的「explain why」精神)。代價:一般 &gt; 通知頁要引入 HostHomeLayout 判斷。</dd><dt>原建議(第一輪)</dt><dd class="muted">統一由同一個判斷決定。</dd></dl></article><article class="issue" data-cat="W" data-sev="低" data-pending="0" data-status="已更正" id="W6"><header><span class="id">W6</span><span class="sev sl">低</span><span class="cat">不對的功能</span><span class="st st-fix">已更正</span><span class="pk">P3</span><h3>「所有主機用量」空狀態沒有指引去開啟用量讀取</h3></header><dl><dt>證據</dt><dd>CrossHostUsageView.swift:44-50(只寫「No plan usage yet. Pull down…」);開啟動作只在主機頁 HostUsageSection.swift:98-111。</dd><dt>重現 / 推演</dt><dd>推演:所有 Agent 都沒開用量讀取時,頁面寫「再下拉」而下拉無效。</dd><dt>狀態與核實</dt><dd>空狀態文字與開啟入口位置(CrossHostUsageView.swift:44-50、HostUsageSection.swift:98-111)已核實;原寫「下拉無效」是推演,已降為「文字沒有指引、原因可能是尚未開啟用量讀取」,不再斷言下拉無效。</dd><dt>建議(依 HIG)</dt><dd>空狀態改成說明原因並給入口:「尚未開啟用量讀取:到主機頁開啟」,附連結到該主機。</dd><dt>HIG 依據</dt><dd>Tab bars、Toggles</dd><dt>取捨</dt><dd>優點:有行動。代價:需知哪些主機/Agent 尚未開啟(model 已有 hasAnyPlanUsageSource)。</dd><dt>原建議(第一輪)</dt><dd class="muted">空狀態加「到主機頁開啟用量」連結。</dd></dl></article><article class="issue" data-cat="W" data-sev="低" data-pending="0" data-status="已核實" id="W7"><header><span class="id">W7</span><span class="sev sl">低</span><span class="cat">不對的功能</span><span class="st st-ok">已核實</span><span class="pk">P7</span><h3>詞彙:模型面板寫「quota」,與 GLOSSARY「用量(不是額度)」決定不一致</h3></header><dl><dt>證據</dt><dd>ModelCapsule.swift:268;GLOSSARY.md「畫面稱『用量』(取代先前『額度』的決定)」。</dd><dt>狀態與核實</dt><dd>字串位置讀碼確認,GLOSSARY 規定對照。</dd><dt>建議(依 HIG)</dt><dd>字串「quota」改「用量」,依 GLOSSARY。</dd><dt>HIG 依據</dt><dd>Gauges</dd><dt>取捨</dt><dd>純文案。</dd><dt>原建議(第一輪)</dt><dd class="muted">改用 usage。</dd></dl></article><article class="issue" data-cat="W" data-sev="低" data-pending="0" data-status="已核實" id="W8"><header><span class="id">W8</span><span class="sev sl">低</span><span class="cat">不對的功能</span><span class="st st-ok">已核實</span><span class="pk">P7</span><h3>詞彙:流量頁英文文案用「data usage」,GLOSSARY 規定傳輸量稱「流量」、「用量」只指訂閱</h3></header><dl><dt>證據</dt><dd>DataUsageView.swift:203、:209;GLOSSARY.md 用量段。</dd><dt>狀態與核實</dt><dd>同上。</dd><dt>建議(依 HIG)</dt><dd>流量頁英文改用 traffic/data transfer 一類詞,「用量」只指訂閱。</dd><dt>HIG 依據</dt><dd>Lists and tables</dd><dt>取捨</dt><dd>純文案;zh-Hant 已是「流量」。</dd><dt>原建議(第一輪)</dt><dd class="muted">英文改 traffic;型別名可不動。</dd></dl></article><article class="issue" data-cat="X" data-sev="低" data-pending="0" data-status="已核實" id="X1"><header><span class="id">X1</span><span class="sev sl">低</span><span class="cat">文件過時</span><span class="st st-ok">已核實</span><span class="pk">P7</span><h3>文件說「主機服務區只有已配對的 HTTPS 主機」,程式碼已含 SSH 主機</h3></header><dl><dt>證據</dt><dd>HostsModel.swift:430-431(「SSH 主機也經橋接用主機服務…已存且已確認的主機都有『主機服務』區」);HostsModel.swift:1456(欄位註解仍寫已配對 HTTPS);AGENTS.md、DESIGN.md、GLOSSARY『主機首頁』。</dd><dt>狀態與核實</dt><dd>HostsModel.swift:430-431 與 :1456 註解互相矛盾;AGENTS 的說明落後。</dd><dt>建議(依 HIG)</dt><dd>更新 AGENTS/DESIGN/GLOSSARY 與 HostsModel.swift:1456 註解:主機服務區含 SSH 主機。</dd><dt>HIG 依據</dt><dd>Settings</dd><dt>取捨</dt><dd>純文件。</dd><dt>原建議(第一輪)</dt><dd class="muted">更新三份文件與欄位註解。</dd></dl></article><article class="issue" data-cat="X" data-sev="低" data-pending="0" data-status="已核實" id="X2"><header><span class="id">X2</span><span class="sev sl">低</span><span class="cat">文件過時</span><span class="st st-ok">已核實</span><span class="pk">P7</span><h3>多處註解/文件落後於實作</h3></header><dl><dt>證據</dt><dd>HostsModel.swift:1360-1367(「開主機 sheet」「帳號 sheet」「主機 tab」);PlusFeatures.swift:3、:71;ClaudeHooksSection.swift:5;AGENTS.md『主機首頁「主機通知」區(HostNotificationsSection)』實為導覽列加子頁(HostAgentPages.swift:6-58);AGENTS.md『引導接不了的路徑以 handoff 轉去編輯頁』在 src/ 沒有對應程式。</dd><dt>狀態與核實</dt><dd>各處過時註解讀碼確認。</dd><dt>建議(依 HIG)</dt><dd>一次清過期註解與文件。</dd><dt>HIG 依據</dt><dd>Settings</dd><dt>取捨</dt><dd>純文件。</dd><dt>原建議(第一輪)</dt><dd class="muted">一次性清理。</dd></dl></article><article class="issue" data-cat="X" data-sev="低" data-pending="0" data-status="已核實" id="X3"><header><span class="id">X3</span><span class="sev sl">低</span><span class="cat">文件過時</span><span class="st st-ok">已核實</span><span class="pk">P7</span><h3>「用量顯示」預設值:程式與註解不一致</h3></header><dl><dt>證據</dt><dd>SettingsModel.swift:79(註解:預設剩餘);PlanUsageModel.swift:192-195(沒存過是「已用」,#420)。</dd><dt>狀態與核實</dt><dd>SettingsModel.swift:79 註解寫預設剩餘,PlanUsageModel.swift:192-195 沒存過是已用(#420)。</dd><dt>建議(依 HIG)</dt><dd>改註解為「預設已用」,或把預設改成剩餘(產品決定),兩者一致即可。</dd><dt>HIG 依據</dt><dd>Settings</dd><dt>取捨</dt><dd>純註解;若改預設會動既有使用者的畫面。</dd><dt>原建議(第一輪)</dt><dd class="muted">改註解。</dd></dl></article><article class="issue" data-cat="X" data-sev="低" data-pending="0" data-status="已核實" id="X4"><header><span class="id">X4</span><span class="sev sl">低</span><span class="cat">文件過時</span><span class="st st-ok">已核實</span><span class="pk">P7</span><h3>DESIGN/AGENTS 稱圓環卡週期為「7 天」,程式為 Weekly</h3></header><dl><dt>證據</dt><dd>PlanUsageText.swift:39-41;DESIGN.md、AGENTS.md「7 天」。</dd><dt>狀態與核實</dt><dd>DESIGN/AGENTS「7 天」對程式 Weekly 字串確認。</dd><dt>建議(依 HIG)</dt><dd>文件改「每週」或程式改「7 天」,一次統一。</dd><dt>HIG 依據</dt><dd>Gauges</dd><dt>取捨</dt><dd>純文案。</dd><dt>原建議(第一輪)</dt><dd class="muted">擇一統一(見 D9)。</dd></dl></article>
+</section>
+
+<section id="packages"><h2>工作包</h2>
+<p class="muted">把互相牽動的問題整成可交付的工作包,供後續 to-spec 切票;每個問題只屬於一個包。</p>
+<article class="issue pkg"><header><span class="id">P1</span><h3>返回目標正規化</h3></header><dl><dt>涵蓋</dt><dd><a href="#F1" data-go="F1">F1</a>、<a href="#F3" data-go="F3">F3</a>、<a href="#F6" data-go="F6">F6</a>、<a href="#F7" data-go="F7">F7</a>、<a href="#F8" data-go="F8">F8</a>、<a href="#F9" data-go="F9">F9</a></dd><dt>範圍</dt><dd>SettingsFlow 的 finish/openPushDevices 改為「退回上一層」;刪 SettingsRoute.parent/title;自動更新詢問限最上層;destination 取不到時共用空狀態。</dd><dt>驗收</dt><dd><ul><li>連線設定儲存、配對完成、改圖示後落在主機詳細頁(UI 測試按下 hostEditor.save 並斷言)</li><li>通知 &gt; 通知裝置 的 Back 回「通知」(SettingsFlowTests)</li><li>grep 無 parent/title 生產讀取;SettingsRouteTests 改測落點</li><li>取不到主機的子頁顯示空狀態並退回(單元測試)</li><li>F8 先用模擬器驗證後再定是否保留</li></ul></dd><dt>是否需要 ADR</dt><dd>否(在 ADR-0025 內);F6 若保留 parent 作麵包屑則補一句 ADR-0025 註記</dd></dl></article><article class="issue pkg"><header><span class="id">P2</span><h3>外部入口與推播落點</h3></header><dl><dt>涵蓋</dt><dd><a href="#F2" data-go="F2">F2</a>、<a href="#F4" data-go="F4">F4</a>、<a href="#F5" data-go="F5">F5</a>、<a href="#F10" data-go="F10">F10</a></dd><dt>範圍</dt><dd>PushDestination 落點表:hostPage→主機詳細頁、host_service→主機服務子頁、daily_limit_reached→今日用量所在處;跨 tab 返回語意;引導進行中的外部連結處理。</dd><dt>驗收</dt><dd><ul><li>PushRouteEventTests + TopNavigationModelTests 的落點斷言與實際一致(含修正測試名)</li><li>點每種推播的返回鍵回設定根頁</li><li>引導進行中開 purrdr://pair 會詢問(UI 測試)</li><li>DESIGN 有一張「入口 &gt; 落點 &gt; 返回」表</li></ul></dd><dt>是否需要 ADR</dt><dd>是:新 ADR(或 ADR-0025 補遺)定義跨 tab 返回與外部入口落點原則</dd></dl></article><article class="issue pkg"><header><span class="id">P3</span><h3>用量:單一來源、詞彙與呈現</h3></header><dl><dt>涵蓋</dt><dd><a href="#D4" data-go="D4">D4</a>、<a href="#D8" data-go="D8">D8</a>、<a href="#D9" data-go="D9">D9</a>、<a href="#W1" data-go="W1">W1</a>、<a href="#W3" data-go="W3">W3</a>、<a href="#W6" data-go="W6">W6</a></dd><dt>範圍</dt><dd>「開啟用量讀取」與「用量顯示」分詞;偏好搬到所有主機用量頁;ContextMeter 跟偏好;今日上限一處顯示;週期名稱統一;空狀態給入口。</dd><dt>驗收</dt><dd><ul><li>設定 &gt; 聊天與輸入不再有已用/剩餘;所有主機用量頁頂可切換並即時反映到列表小環、面板、頂列環</li><li>全 app 週期名稱只有一組,GLOSSARY 更新</li><li>今日上限只出現一處,F4 落點對得上</li><li>空狀態文字含下一步</li></ul></dd><dt>是否需要 ADR</dt><dd>是:移動設定位置與詞彙,GLOSSARY 加註並寫 ADR(與 HIG Settings 的 task-specific 建議對齊)</dd></dl></article><article class="issue pkg"><header><span class="id">P4</span><h3>Agent 設定單一呈現</h3></header><dl><dt>涵蓋</dt><dd><a href="#D5" data-go="D5">D5</a>、<a href="#D11" data-go="D11">D11</a>、<a href="#W2" data-go="W2">W2</a></dd><dt>範圍</dt><dd>列表頁:啟用開關 + 需要設定狀態;詳細頁:整合與 Hook 在進階;文案集中。</dd><dt>驗收</dt><dd><ul><li>Agent 列表頁一眼看出哪個 Agent 需要設定</li><li>整合安裝文案只有一份來源(3 個元件共用)</li><li>Hook 與整合同在進階區,同意流程不變(ADR-0020 測試維持綠)</li><li>AgentIntegrationUITests 與 Daily 步驟仍通過</li></ul></dd><dt>是否需要 ADR</dt><dd>建議補一段 ADR 補遺(只動呈現,不動 ADR-0020 同意規則)</dd></dl></article><article class="issue pkg"><header><span class="id">P5</span><h3>命名與重複入口</h3></header><dl><dt>涵蓋</dt><dd><a href="#D1" data-go="D1">D1</a>、<a href="#D2" data-go="D2">D2</a>、<a href="#D3" data-go="D3">D3</a>、<a href="#D6" data-go="D6">D6</a>、<a href="#W5" data-go="W5">W5</a></dd><dt>範圍</dt><dd>通知裝置單一入口;Plus 單一路徑;同名頁改名;「裝置」清單用語;一般 &gt; 通知與主機頁同一判斷。</dd><dt>驗收</dt><dd><ul><li>通知裝置只剩帳號頁入口(一般 &gt; 通知為說明文字)</li><li>purrdr://plus 只有一種呈現且 sheet 內不再 push 子頁</li><li>每個層級沒有兩個同名標題(SourceScan 測試)</li><li>zh-Hant 字串齊全(strings.sh check)</li></ul></dd><dt>是否需要 ADR</dt><dd>是:D2 改動 #619 與 ADR-0025 的 Plus 呈現,需 ADR</dd></dl></article><article class="issue pkg"><header><span class="id">P6</span><h3>主機服務更新提示收斂</h3></header><dl><dt>涵蓋</dt><dd><a href="#D7" data-go="D7">D7</a>、<a href="#D10" data-go="D10">D10</a>、<a href="#W4" data-go="W4">W4</a></dd><dt>範圍</dt><dd>文案集中產生;主機詳細頁一處呈現版本/更新;HostErrorText 補完整路徑。</dd><dt>驗收</dt><dd><ul><li>「主機服務太舊」文案產生處只有一個</li><li>HostErrorText 十條字串帶完整路徑</li><li>主機詳細頁以外只剩小提示</li></ul></dd><dt>是否需要 ADR</dt><dd>否</dd></dl></article><article class="issue pkg"><header><span class="id">P7</span><h3>文件與詞彙清理</h3></header><dl><dt>涵蓋</dt><dd><a href="#X1" data-go="X1">X1</a>、<a href="#X2" data-go="X2">X2</a>、<a href="#X3" data-go="X3">X3</a>、<a href="#X4" data-go="X4">X4</a>、<a href="#W7" data-go="W7">W7</a>、<a href="#W8" data-go="W8">W8</a></dd><dt>範圍</dt><dd>AGENTS/DESIGN/GLOSSARY 與註解對齊程式;quota/data usage 詞彙。</dd><dt>驗收</dt><dd><ul><li>文件與註解不再與程式矛盾(grep 驗收)</li><li>X3 預設值二選一且一致</li><li>StringCatalogTests 的 GLOSSARY 避用詞通過</li></ul></dd><dt>是否需要 ADR</dt><dd>否</dd></dl></article></section>
+
+<section id="hig"><h2>Apple HIG 依據</h2>
+<p class="muted">讀取日期 2026-12-08。HTML 頁面需 JavaScript 才有內文,改讀官方 JSON 端點;<code>docs/research/apple-hig-drover-chat.md</code> 只當對照。位址為純文字,本頁不載入任何外部資源。</p>
+<div class="table-wrap"><table class=""><thead><tr><th>頁面</th><th>位址</th><th>實際讀到的原文</th><th>與本 repo 規範</th></tr></thead><tbody>
+<tr><td>Tab bars</td><td><code>developer.apple.com/design/human-interface-guidelines/tab-bars</code></td><td>“Make sure the tab bar is visible when people navigate to different sections of your app. If you hide the tab bar, people can forget which area of the app they’re in. The exception is when a modal view covers the tab bar.” / “Don’t disable or hide tab bar buttons, even when their content is unavailable… If a section is empty, explain why its content is unavailable.”</td><td>有衝突:聊天畫面隱藏 tab bar(Daily 的「對話隱藏 tab bar,返回後回來」)與設定的登入 Shell 隱藏(SettingsRoute.hidesTabBar:208,ADR-0025 明文允許)。HIG 的例外只有 modal 遮住時。建議維持(全螢幕閱讀與終端機是常見取捨),但在 DESIGN 記為「有意偏離 HIG」。</td></tr>
+<tr><td>Settings</td><td><code>developer.apple.com/design/human-interface-guidelines/settings</code></td><td>“Minimize the number of settings you offer.” / “Respect people’s systemwide settings and avoid including redundant versions of them… an app can detect whether people are currently using Dark Mode.” / “When possible, prefer letting people modify task-specific options without going to your settings area… showing or hiding parts of the current view…” / “Put general, infrequently changed settings in your custom settings area.” / “…standard Command-Comma (,) keyboard shortcut to open an app’s settings.”</td><td>三處衝突:(1) 設定 &gt; 一般 &gt; 外觀的淺色/深色(AGENTS #246 AppearancePreference)是系統設定的重複版本;(2) 「用量顯示:已用/剩餘」放在設定,屬 task-specific、HIG 建議放在用到它的畫面(W3);(3) 設定快捷鍵用 Option-Command-,(AGENTS/DESIGN:Command-, 是 iPadOS 系統的「Settings…」),與 HIG 字面的 Command-Comma 不同——HIG 此句針對實體鍵盤的 app 設定,在 iPadOS 有系統佔用,屬合理偏離。</td></tr>
+<tr><td>Toolbars</td><td><code>developer.apple.com/design/human-interface-guidelines/toolbars</code></td><td>“Use the standard Back and Close buttons. People know that the standard Back button lets them retrace their steps through a hierarchy of information, and the standard Close button closes a modal view.” / “Provide a useful title for each window. A title helps people confirm their location as they navigate your app.”</td><td>輕微衝突:AGENTS #739 讓頁面大標題收合後不留小標題(hidesCollapsedTitle)、聊天頂端沒有標題;HIG 認為標題幫助人確認所在位置。同名頁(D3)因此更難分辨。建議:同名頁用不同標題(D3),不必推翻 #739。</td></tr>
+<tr><td>Sheets</td><td><code>developer.apple.com/design/human-interface-guidelines/sheets</code></td><td>“The Back button lets people navigate to a previous step in a multi-step flow or to a parent view in a hierarchy. It isn’t intended to dismiss a sheet.” / “Display only one sheet at a time from the main interface… If closing a sheet takes people back to another sheet, they can lose track of where they are.” / “Avoid showing all three buttons — Cancel, Done, and Back — together.”</td><td>有衝突:Plus 付費牆 sheet 內再 push 功能頁(TopNavigationView.swift:99-104,AGENTS #619「功能列往右推入對應的頁面」)在 sheet 內形成階層,與 HIG 與 Modality 的「sheet 內只有單一路徑」緊張;同時存在設定 tab 內的 .plus 路由(D2)。</td></tr>
+<tr><td>Modality</td><td><code>developer.apple.com/design/human-interface-guidelines/modality</code></td><td>“Present content modally only when there’s a clear benefit.” / “Take care to avoid creating a modal experience that feels like an app within your app. In particular, presenting a hierarchy of views within a modal task can make people forget how to retrace their steps. If a modal task must contain subviews, provide a single path through the hierarchy.”</td><td>同 Sheets:Plus sheet 內的子頁(D2);其餘 sheet(新增主機引導、歡迎頁)是單一路徑,無衝突。</td></tr>
+<tr><td>Managing notifications</td><td><code>developer.apple.com/design/human-interface-guidelines/managing-notifications</code></td><td>“Make sure people can manage their notification settings within your app… you must also provide an in-app settings screen that lets people change their choice.”</td><td>無衝突:app 內本來就有通知設定。含意:整併 D1/W5 的入口時,不能讓任何一種通知設定在 app 內失去可達的入口。</td></tr>
+<tr><td>Disclosure controls</td><td><code>developer.apple.com/design/human-interface-guidelines/disclosure-controls</code></td><td>“Use a disclosure control to hide details until they’re relevant. Place controls that people are most likely to use at the top of the disclosure hierarchy so they’re always visible, with more advanced functionality hidden by default.” / “Use no more than one disclosure button in a single view.”</td><td>無衝突:與 AGENTS「進階資訊預設收起」一致。含意:Agent 頁把常用的「啟用」放最上層可見,Hook 與整合細節收進進階(D5/W2/D11);D7 的長說明同理。</td></tr>
+<tr><td>Lists and tables</td><td><code>developer.apple.com/design/human-interface-guidelines/lists-and-tables</code></td><td>“Keep item text succinct so row content is comfortable to read.” / “In general, a table that helps people navigate through a hierarchy persistently highlights the selected row to clarify the path people are taking.” / “If you need to let people drill into a list or table row’s subviews, use a disclosure indicator accessory control.”</td><td>無衝突。含意:列的副標要簡短(D7 的長文案);同層列名要能分辨(D3、D6);要讓使用者「往下鑽」的用導覽列(chevron),不要用 info 鈕。</td></tr>
+<tr><td>Toggles</td><td><code>developer.apple.com/design/human-interface-guidelines/toggles</code></td><td>“Use a toggle to help people choose between two opposing values that affect the state of content or a view… if you need to support other types of actions — such as choosing from a list of items — use a different component.” / “Use the switch toggle style only in a list row.”</td><td>無衝突。含意:Agent 啟用開關放在列表列上(W2)正確;「已用/剩餘」是兩個對立值,可用 toggle 或就地選單,不需要進設定頁(W3)。</td></tr>
+<tr><td>Gauges</td><td><code>developer.apple.com/design/human-interface-guidelines/gauges</code></td><td>“Write succinct labels that describe the current value and both endpoints of the range… VoiceOver reads the visible labels to help people understand the gauge without seeing the screen.”</td><td>無衝突。含意:同一種「用量」環在不同畫面應用同一組標籤與週期名稱(W1、D9)。</td></tr>
+<tr><td>SwiftUI NavigationStack(開發者文件)</td><td><code>developer.apple.com/documentation/swiftui/navigationstack</code></td><td>“People can add views to the top of the stack… and remove views using built-in, platform-appropriate controls, like a Back button or a swipe gesture.” / “…your code can share control of the state by initializing the stack with a binding to a collection of data values… The stack adds items to the collection as it adds views to the stack and removes items when it removes views.”</td><td>無衝突,是技術依據:path 就是返回的唯一真相;程式「換掉整條 path」(path = […])等於改寫使用者的返回歷史,只應用在使用者預期「跳到另一處」的入口。</td></tr>
+<tr><td>SwiftUI NavigationPath(開發者文件)</td><td><code>developer.apple.com/documentation/swiftui/navigationpath</code></td><td>“…use the path’s codable property to get a serializable representation of the path. Use that representation to save and restore the contents of the stack.”</td><td>無衝突。含意:若要做 F5 的「跨 tab 入口記住來源」或狀態還原,應以 path 的可序列化形式為準,不另建平行的 parent 模型(F6)。</td></tr>
+</tbody></table></div>
+<h3>讀不到或未引用的頁面</h3><ul><li>Navigation bars(<code>developer.apple.com/design/human-interface-guidelines/navigation-bars</code>):JSON 端點與頁面皆 404(此頁已併入 Toolbars),無法讀取;返回鈕與標題的規範改引 Toolbars。</li><li>Going back(假設頁名)(<code>developer.apple.com/design/human-interface-guidelines/going-back</code>):404,頁面不存在,未引用。</li><li>Navigation and search(<code>developer.apple.com/design/human-interface-guidelines/navigation-and-search</code>):只讀到索引頁(列出 Tab bars、Sidebars、Search fields 等連結與一句摘要),沒有內文規範,未作為依據。</li><li>Charts / Notifications(個別頁)(<code>developer.apple.com/design/human-interface-guidelines/charts</code>):已取得但與本稽核無直接對應,未引用。</li></ul>
+<h3>HIG 與現有規範的衝突</h3><div class="table-wrap"><table class=""><thead><tr><th>HIG</th><th>本 repo</th><th>建議</th></tr></thead><tbody>
+<tr><td>Tab bars:不要隱藏 tab bar</td><td>聊天畫面與登入 Shell 隱藏 tab bar(ADR-0025、DESIGN)</td><td>維持,記為有意偏離</td></tr>
+<tr><td>Settings:避免重複系統設定</td><td>設定 &gt; 一般 &gt; 外觀的淺色/深色(AGENTS #246)</td><td>建議檢討:改為跟隨系統,或在 DESIGN 說明保留理由</td></tr>
+<tr><td>Settings:task-specific 選項放在畫面內</td><td>「用量顯示:已用/剩餘」在設定(W3)</td><td>建議搬到用量畫面(P3)</td></tr>
+<tr><td>Settings:Command-Comma</td><td>Option-Command-, 開設定(iPadOS 系統佔用 Command-,)</td><td>合理偏離,維持</td></tr>
+<tr><td>Sheets / Modality:單一路徑、不要 sheet 內階層</td><td>Plus sheet 內 push 功能頁(#619)</td><td>建議二擇一(P5/D2)</td></tr>
+<tr><td>Toolbars:標題幫助確認位置</td><td>收合後不留小標題(#739)</td><td>維持;以同名頁改名彌補(D3)</td></tr>
+</tbody></table></div></section>
+</main>
+<script>
+(function() {
+  var state = {cat:'all', sev:'all', st:'all', pend:false};
+  var btns = document.querySelectorAll('.filters button');
+  var tabs = ['issues','packages','hig'];
+  function showTab(t) {
+    tabs.forEach(function(x) { var e = document.getElementById(x); if (e) e.classList.toggle('hidden', x !== t); });
+    document.querySelectorAll('nav.toc a[data-tab]').forEach(function(a) { a.style.fontWeight = a.dataset.tab === t ? '700' : '400'; });
+  }
+  document.querySelectorAll('nav.toc a[data-tab]').forEach(function(a) { a.addEventListener('click', function(ev) { showTab(a.dataset.tab); }); });
+  document.querySelectorAll('a[data-go]').forEach(function(a) { a.addEventListener('click', function() { showTab('issues'); }); });
+  showTab('issues');
+  var cards = document.querySelectorAll('.issue');
+  function apply() {
+    var shown = 0;
+    cards.forEach(function(c) {
+      var ok = (state.cat==='all' || c.dataset.cat===state.cat) &&
+               (state.sev==='all' || c.dataset.sev===state.sev) &&
+               (state.st==='all' || c.dataset.status===state.st) &&
+               (!state.pend || c.dataset.pending==='1');
+      c.classList.toggle('hidden', !ok);
+      if (ok) shown++;
+    });
+    document.getElementById('count').textContent = '顯示 ' + shown + ' / ' + cards.length;
+  }
+  btns.forEach(function(b) {
+    b.addEventListener('click', function() {
+      var f = b.dataset.f, v = b.dataset.v;
+      if (f === 'pend') { state.pend = !state.pend; b.setAttribute('aria-pressed', state.pend); }
+      else {
+        state[f] = v;
+        btns.forEach(function(x) { if (x.dataset.f === f) x.setAttribute('aria-pressed', x.dataset.v === v); });
+      }
+      apply();
+    });
+  });
+  apply();
+})();
+</script>
+</body>
+</html>
