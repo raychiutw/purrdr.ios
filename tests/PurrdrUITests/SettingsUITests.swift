@@ -134,9 +134,9 @@ final class SettingsUITests: XCTestCase {
         XCTAssertTrue(app.chatListReady.waitUntilExists(timeout: 10), "沒有看到列表")
         app.openSettingsPage("chatAndInput")
         XCTAssertTrue(app.navigationBars["聊天與輸入"].waitUntilExists(timeout: 5), "聊天與輸入頁標題不是繁體中文")
-        let usageDisplay = app.staticTexts["用量顯示"]
-        app.scrollIntoView(usageDisplay, search: .down)
-        XCTAssertTrue(usageDisplay.waitUntilExists(timeout: 5), "聊天與輸入沒有「用量顯示」")
+        let usageReading = app.staticTexts["用量顯示"]
+        app.scrollIntoView(usageReading, search: .down)
+        XCTAssertTrue(usageReading.waitUntilExists(timeout: 5), "聊天與輸入沒有「用量顯示」")
         app.openSettingsPage("support")
         let rate = app.buttons["為 Purrdr 評分"]
         app.scrollIntoView(rate, search: .down)

@@ -12,21 +12,21 @@ struct UsageDisplayToggleWiringTests {
     @Test("app 組裝時設定與主機共用同一份用量顯示設定")
     func assemblyShareOneSetting() throws {
         let assembly = try SourceScan.file("AppAssembly.swift", in: .app)
-        #expect(assembly.contains("usageDisplay: hosts.usageDisplay"))
+        #expect(assembly.contains("usageReading: hosts.usageReading"))
         let production = try SourceScan.file("ProductionEnvironment.swift", in: .app)
-        #expect(production.contains("usageDisplay: UsageDisplaySetting(defaults: .standard)"))
+        #expect(production.contains("usageReading: UsageDisplaySetting(defaults: .standard)"))
     }
 
     @Test("主機首頁用量區、聊天面板與跨主機用量都讀同一份設定")
     func screensReadSharedSetting() throws {
         let context = try SourceScan.file("UsageSectionContext.swift")
-        #expect(context.contains("display: hosts.usageDisplay"))
+        #expect(context.contains("display: hosts.usageReading"))
         let screens = try SourceScan.file("HostMember+Screens.swift")
-        #expect(screens.contains("display: environment.usageDisplay"))
+        #expect(screens.contains("display: environment.usageReading"))
         let list = try SourceScan.file("AgentListView.swift")
         #expect(list.contains("usageContext?.display.display"))
         let settingsTab = try SourceScan.file("SettingsTab.swift")
-        #expect(settingsTab.contains("display: hosts.usageDisplay"))
+        #expect(settingsTab.contains("display: hosts.usageReading"))
         let crossHost = try SourceScan.file("CrossHostUsageView.swift")
         #expect(crossHost.contains("display: display.display"))
     }

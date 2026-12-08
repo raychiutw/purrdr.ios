@@ -23,7 +23,7 @@ struct SettingsModelTests {
     static func model(
         platform: RecordingPlatform = RecordingPlatform(), hostCount: Int = 1,
         defaults: UserDefaults = UserDefaults(suiteName: "settings-\(UUID().uuidString)")!,
-        appStoreID: String = "6740000000", usageDisplay: UsageDisplaySetting = UsageDisplaySetting(),
+        appStoreID: String = "6740000000", usageReading: UsageDisplaySetting = UsageDisplaySetting(),
         hitchRecorder: DiagnosticRecorder? = nil
     ) -> SettingsModel {
         SettingsModel(
@@ -33,7 +33,7 @@ struct SettingsModelTests {
                 support: URL(string: "https://example.com/support")!,
                 privacyPolicy: URL(string: "https://example.com/privacy")!
             ),
-            usageDisplay: usageDisplay, hitchRecorder: hitchRecorder
+            usageReading: usageReading, hitchRecorder: hitchRecorder
         )
     }
 

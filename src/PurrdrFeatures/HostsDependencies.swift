@@ -14,7 +14,7 @@ public struct HostsStores {
     public var selection: any HostSelectionStore
     public var currentHost: any CurrentHostStore
     public var planUsageSelection: any PlanUsageSelectionStore
-    public var usageDisplay: UsageDisplaySetting
+    public var usageReading: UsageDisplaySetting
     public var hostPicker: any HostPickerStore
     public var chatPreferences: any HostChatPreferencesStore
     public var hostIcons: any HostIconStore
@@ -32,7 +32,7 @@ public struct HostsStores {
 
     public init(
         hosts: any HostStore, selection: any HostSelectionStore, currentHost: any CurrentHostStore,
-        planUsageSelection: any PlanUsageSelectionStore, usageDisplay: UsageDisplaySetting, hostPicker: any HostPickerStore,
+        planUsageSelection: any PlanUsageSelectionStore, usageReading: UsageDisplaySetting, hostPicker: any HostPickerStore,
         chatPreferences: any HostChatPreferencesStore, hostIcons: any HostIconStore, conversationCache: any ConversationCache,
         skeletonRowCounts: any SkeletonRowCountStore, offlineQueues: any OfflineQueueStore,
         hostConsent: any HostWriteConsentStore, demoConsent: any HostWriteConsentStore,
@@ -42,7 +42,7 @@ public struct HostsStores {
         self.selection = selection
         self.currentHost = currentHost
         self.planUsageSelection = planUsageSelection
-        self.usageDisplay = usageDisplay
+        self.usageReading = usageReading
         self.hostPicker = hostPicker
         self.chatPreferences = chatPreferences
         self.hostIcons = hostIcons
@@ -146,7 +146,7 @@ extension HostsModel {
             demoCompanions: dependencies.demo.companions, demoReset: dependencies.demo.reset, demoHostService: dependencies.demo.hostService,
             conversationCache: stores.conversationCache,
             preferences: stores.chatPreferences, hostIcons: stores.hostIcons, selectionStore: stores.selection,
-            currentHost: stores.currentHost, planUsageSelection: stores.planUsageSelection, usageDisplay: stores.usageDisplay,
+            currentHost: stores.currentHost, planUsageSelection: stores.planUsageSelection, usageReading: stores.usageReading,
             hostPicker: stores.hostPicker, demoConsent: stores.demoConsent, hostConsent: stores.hostConsent,
             credentials: connectivity.credentials, hostService: connectivity.hostService,
             hostServiceUpdates: connectivity.hostServiceUpdates, push: services.push, tailscaleCheck: connectivity.tailscaleCheck,

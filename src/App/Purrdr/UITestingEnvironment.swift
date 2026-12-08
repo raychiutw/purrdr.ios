@@ -127,7 +127,7 @@ enum UITestingEnvironment {
             stores: HostsStores(
                 hosts: EphemeralHostStore(hosts: seededHosts(seeded)), selection: InMemoryHostSelectionStore(configuration.selectsDemo ? .demo : nil),
                 currentHost: InMemoryCurrentHostStore(), planUsageSelection: InMemoryPlanUsageSelectionStore(),
-                usageDisplay: UsageDisplaySetting(), hostPicker: InMemoryHostPickerStore(),
+                usageReading: UsageDisplaySetting(), hostPicker: InMemoryHostPickerStore(),
                 // 每次啟動都從空白的釘選、靜音與主機圖示開始,不讀寫這台模擬器的 UserDefaults。
                 chatPreferences: InMemoryHostChatPreferencesStore(), hostIcons: InMemoryHostIconStore(),
                 conversationCache: MemoryFrontedConversationCache(base: InMemoryConversationCache()),
