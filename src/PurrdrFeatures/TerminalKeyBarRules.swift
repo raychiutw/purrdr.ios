@@ -25,7 +25,12 @@ enum TerminalKeyBarState {
 
 /// 按鍵列的黏著修飾鍵(#1110):純軟體鍵盤也能送 Shift+Enter(Kitty 鍵盤協定)與 Shift+Tab 等組合。
 enum TerminalKeyBarRules {
-    static let modifierKeys: [(id: String, modifier: TerminalModifiers)] = [
-        ("ctrl", .control), ("alt", .alt), ("shift", .shift),
-    ]
+    /// 按鍵列的修飾鍵順序、顯示文字與無障礙標籤;`TerminalKeyBar.keys` 由這份產生(不在畫面另外手寫)。
+    static var modifierKeys: [(id: String, title: String, label: String, modifier: TerminalModifiers)] {
+        [
+            ("ctrl", "ctrl", String(localized: "Control"), .control),
+            ("alt", "alt", String(localized: "Alt"), .alt),
+            ("shift", "shift", String(localized: "Shift"), .shift),
+        ]
+    }
 }

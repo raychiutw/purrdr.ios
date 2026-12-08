@@ -405,12 +405,18 @@ struct TerminalKeyBar: View {
     let model: any TerminalSessionModel
     let screen: TerminalScreenHandle
 
-    static let keys: [BarKey] = [
+    /// 按鍵列的全部按鍵:修飾鍵(Ctrl、Alt、Shift)由 `TerminalKeyBarRules.modifierKeys` 產生,插在 Tab 之後。
+    static let keys: [BarKey] = {
+        var keys = fixedKeys
+        keys.insert(contentsOf: TerminalKeyBarRules.modifierKeys.map {
+            BarKey(id: $0.id, title: $0.title, label: $0.label, modifier: $0.modifier)
+        }, at: 2)
+        return keys
+    }()
+
+    private static let fixedKeys: [BarKey] = [
         BarKey(id: "esc", title: "esc", label: String(localized: "Escape"), key: .escape),
         BarKey(id: "tab", title: "tab", label: String(localized: "Tab"), key: .tab),
-        BarKey(id: "ctrl", title: "ctrl", label: String(localized: "Control"), modifier: .control),
-        BarKey(id: "alt", title: "alt", label: String(localized: "Alt"), modifier: .alt),
-        BarKey(id: "shift", title: "shift", label: String(localized: "Shift"), modifier: .shift),
         BarKey(id: "left", symbol: "arrow.left", label: String(localized: "Left Arrow"), key: .left, repeatsWhenHeld: true),
         BarKey(id: "down", symbol: "arrow.down", label: String(localized: "Down Arrow"), key: .down, repeatsWhenHeld: true),
         BarKey(id: "up", symbol: "arrow.up", label: String(localized: "Up Arrow"), key: .up, repeatsWhenHeld: true),
