@@ -256,7 +256,8 @@ final class AddHostGuideUITests: XCTestCase {
             let fingerprint = String(repeating: "b", count: 64)
             app.open(URL(string: "purrdr://pair?address=https%3A%2F%2Fother.tail1234.ts.net%3A8443&code=DENY-0001&relay_key_hash=\(hash)&host_fingerprint=\(fingerprint)")!)
             XCTAssertTrue(app.element("relayPairing.problem").waitUntilExists(timeout: 30), "被拒後沒有顯示說明\n\(app.debugDescription)")
-            XCTAssertTrue(app.buttons["relayPairing.otherMethods"].exists, "被拒的說明沒有「改用 HTTPS 或 SSH 配對」")
+            // 被拒的出口是「重新掃描」(`RelayPairingProblem.denied`:canScanAgain、不建議改用其他方式;「改用 HTTPS 或 SSH」只給入口根本不可用的說明頁)。
+            XCTAssertTrue(app.buttons["relayPairing.scanAgain"].exists, "被拒的說明沒有「重新掃描」\n\(app.debugDescription)")
             XCTAssertFalse(app.buttons["relayPairing.done"].exists)
         }
     }

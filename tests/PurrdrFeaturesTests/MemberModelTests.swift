@@ -39,6 +39,19 @@ struct MemberModelTests {
         #expect(backend.requests.isEmpty)
     }
 
+    @Test("restoreIfUnknown:還沒確認才讀,已確認不再連後台(中繼配對連結冷啟動要先知道有沒有登入)")
+    func restoreIfUnknownReadsOnlyOnce() async {
+        let model = makeModel()
+        #expect(model.phase == .unknown)
+
+        await model.restoreIfUnknown()
+        #expect(model.phase == .signedOut)
+        let afterFirst = backend.requests.count
+
+        await model.restoreIfUnknown()
+        #expect(backend.requests.count == afterFirst)
+    }
+
     @Test("用 Sign in with Apple 登入成為會員，更新權杖存起來")
     func signInWithApple() async throws {
         backend.on("POST", "/v1/sessions", .json(200, Replies.session(refreshToken: "refresh-1", member: Replies.appleMember)))
