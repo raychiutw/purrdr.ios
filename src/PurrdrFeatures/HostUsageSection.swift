@@ -97,12 +97,12 @@ struct HostUsageSection: View {
             EmptyView()
         case .needsConsent, .confirming:
             VStack(alignment: .leading, spacing: 8) {
-                Text("To see \(copy.shortName)’s plan usage, turn on usage display for \(hostName).")
+                Text("To see \(copy.shortName)’s plan usage, turn on usage reading for \(hostName).")
                     .foregroundStyle(.secondaryText)
                 Button {
                     Task { await model.requestConsent() }
                 } label: {
-                    Text("Turn On Usage Display")
+                    Text("Turn On Usage Reading")
                         .fontWeight(.semibold)
                         .frame(minHeight: 44)
                 }

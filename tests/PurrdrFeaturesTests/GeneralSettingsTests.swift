@@ -98,7 +98,7 @@ struct GeneralSettingsSplitUsageTests {
     func settingsStayOnSettingsModel() throws {
         let page = try SourceScan.file("GeneralSettingsPages.swift")
         for binding in [
-            "$model.appearance", "$model.planUsageDisplay", "$model.returnSends", "$model.hapticsEnabled", "$model.undoSendSeconds",
+            "$model.appearance", "$model.returnSends", "$model.hapticsEnabled", "$model.undoSendSeconds",
         ] {
             #expect(page.contains(binding), "少了 \(binding)")
         }

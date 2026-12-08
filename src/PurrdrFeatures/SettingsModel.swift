@@ -79,14 +79,6 @@ public final class SettingsModel {
         didSet { appearance.store(in: defaults) }
     }
 
-    /// 方案用量顯示已用或剩餘(#393;全域偏好,預設已用,#420)。存在 `PlanUsageModel.Display.storageKey`,方案用量畫面出現時讀。
-    public var planUsageDisplay: PlanUsageModel.Display {
-        didSet {
-            planUsageDisplay.store(in: defaults)
-            usageDisplay.display = planUsageDisplay
-        }
-    }
-
     /// 送出可撤回的秒數(#300;預設 3、0–10,0 為關閉)。存在 `UndoSendSettings.secondsKey`,下一則送出就生效。
     public var undoSendSeconds: Int {
         didSet {
@@ -104,7 +96,7 @@ public final class SettingsModel {
     /// 分享按鈕按下後沒有記錄可分享(畫面顯示一行說明)。
     public private(set) var hitchLogIsEmpty = false
 
-    /// 用量區與 context 讀的全 app 共用設定(#389);設定 tab 改了(`planUsageDisplay`)同步過去。
+    /// 用量區與 context 讀的全 app 共用設定(#389);所有主機用量頁改它(ADR-0028)。
     public let usageDisplay: UsageDisplaySetting
 
     private let app: AppInfo
@@ -130,7 +122,6 @@ public final class SettingsModel {
         returnSends = defaults.object(forKey: ComposerSettings.returnSendsKey) as? Bool ?? true
         hapticsEnabled = HapticSettings.isEnabled(defaults)
         appearance = AppearancePreference.stored(in: defaults)
-        planUsageDisplay = PlanUsageModel.Display.stored(in: defaults)
         undoSendSeconds = UndoSendSettings.seconds(in: defaults)
     }
 
