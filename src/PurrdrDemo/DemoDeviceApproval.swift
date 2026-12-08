@@ -11,4 +11,9 @@ enum DemoDeviceApproval {
     static let request = HostServiceProtocol.DeviceApprovalRequest(
         approvalId: "demo-approval-1", deviceName: "示範 iPad", readOnly: false,
         requestedAt: "2026-12-06T10:00:00Z", expiresAt: "2026-12-06T10:10:00Z")
+
+    /// `deviceApprovalMany` 情境的第二筆(#1117):第一筆處理完才輪到它。
+    static let secondRequest = HostServiceProtocol.DeviceApprovalRequest(
+        approvalId: "demo-approval-2", deviceName: "示範 iPhone", readOnly: false,
+        requestedAt: "2026-12-06T10:01:00Z", expiresAt: "2026-12-06T10:11:00Z")
 }

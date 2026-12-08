@@ -110,6 +110,7 @@ extension LaunchConfiguration.DemoScenario {
         case .usageReadDelayed: .usageReadDelayed
         case .agentIntegration: .agentIntegration
         case .deviceApproval: .deviceApproval
+        case .deviceApprovalMany: .deviceApprovalMany
         case .codexTitleHostTooOld: .codexTitleHostTooOld
         case .codexRequests: .codexRequests
         case .largeOutputOnPrompt: .largeOutputOnPrompt
