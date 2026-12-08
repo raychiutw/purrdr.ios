@@ -40,7 +40,8 @@ extension HostMember {
         return FolderBrowserModel(
             listing: files.map { HostFilesFolderListing(files: $0) } ?? capabilities.folderListing.value ?? UnavailableFolderListing(),
             folders: folders, hostName: environment.roster.name(of: host), skeletonRowCounts: environment.skeletonRowCounts,
-            files: files, downloader: files.map { HostFilesDownloader(files: $0, directory: filesBrowseDirectory) })
+            files: files, downloader: files.map { HostFilesDownloader(files: $0, directory: filesBrowseDirectory) },
+            operations: files, isReadOnly: { [state] in state.readOnly.isReadOnly })
     }
 
     /// 把文字放進這台主機某個聊天的輸入框(草稿):新增聊天沒送出的第一則訊息(#272)。

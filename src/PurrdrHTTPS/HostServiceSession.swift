@@ -125,6 +125,8 @@ actor HostServiceSession {
     enum RawField: Sendable, Equatable {
         case string(String)
         case int(Int)
+        case bool(Bool)
+        case strings([String])
     }
 
     /// 送出協定型別(codegen 的 `ClientMessage`)還沒有的訊息,等同一個請求識別碼的回應,原樣交回 JSON(包含主機的錯誤訊息,由呼叫端解讀)。
@@ -138,6 +140,8 @@ actor HostServiceSession {
             switch value {
             case .string(let text): object[key] = text
             case .int(let number): object[key] = number
+            case .bool(let flag): object[key] = flag
+            case .strings(let list): object[key] = list
             }
         }
         let text = String(decoding: try JSONSerialization.data(withJSONObject: object), as: UTF8.self)

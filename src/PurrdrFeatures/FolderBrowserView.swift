@@ -38,6 +38,7 @@ struct FolderBrowserView: View {
         page
             .quickLookPreview($model.previewFile)
             .sheet(isPresented: $showsAllowedFolders) { AllowedFoldersView(model: model) }
+            .fileOperationsPresentations(model.fileOperations)
             .fileImporter(isPresented: $importing, allowedContentTypes: [.item]) { result in
                 guard case .success(let url) = result else { return }
                 Task { await model.upload(fileAt: url) }
@@ -219,6 +220,9 @@ struct FolderBrowserView: View {
                     }
                 }
                 Section { controls }
+                if let operations = model.fileOperations {
+                    FileOperationsSection(operations: operations, visibleNames: model.visibleEntries.map(\.name))
+                }
                 if let name = model.previewing {
                     Section { previewProgress(name: name) }
                 }
@@ -228,6 +232,7 @@ struct FolderBrowserView: View {
                             entry: entry, route: model.childPath(for: entry).map { FolderRoute(path: $0) },
                             onSelect: model.canPreview(entry) ? { model.startPreview(entry) } : nil,
                             isBusy: model.previewing == entry.name)
+                            .fileRowOperations(model.fileOperations, entry: entry)
                     }
                 } header: { breadcrumbBar }
                 if model.hasMore { loadMoreSection }
