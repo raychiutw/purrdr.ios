@@ -25,6 +25,11 @@ swift test --filter RealHostServiceEndToEndTests
 
 不要在本機把主機服務「安裝」起來:harness 直接以子行程啟動執行檔，用暫存資料夾，不碰使用者的家目錄、設定與服務管理。
 
+## 觸發時機
+
+- `pull_request` 只對**往 `master` 的 PR** 觸發(與 `ci.yml` 一致):往整合分支的 ticket PR 不跑 E2E,整合分支往 `master` 的 PR 仍跑。目的是省 macOS runner(免費方案同時只有 5 個 job),見 raychiutw/purrdr.host#305。`workflow_dispatch` 與每日排程不變。
+- **E2E 目前不是 `master` 的 required check**(master 分支保護的 required checks 只有 CI 的六項)。若日後改為 required,被 `branches` 過濾而跳過的 workflow 不會回報 check,在 required 下會停在 Pending,擋住往整合分支的 PR;屆時要另外處理(例如改成永遠觸發、在 job 層以條件跳過)。參考:[Troubleshooting required status checks](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/collaborating-on-repositories-with-code-quality-features/troubleshooting-required-status-checks)。
+
 ## 主機端版本策略
 
 - **固定版本(PR 必過)**:`vendor/purrdr-host/VERSION` 的 `host_service_version`，從 `raychiutw/purrdr.host` 的 GitHub Release(`host-service-v<版本>`)取預編譯執行檔，核對 `SHA256SUMS` 與 `--version`。協定型別、schema 與這個執行檔同源(`scripts/sync-purrdr-host.sh`)，所以 app 與固定版本不合就紅。
