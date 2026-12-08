@@ -20,6 +20,11 @@ final class ConversationUsageLoadingUITests: XCTestCase {
             throw XCTSkip("載入窗(6 秒)已過,這次無法驗證載入中的位置;skip 次數多時回頭檢查窗長")
         }
         let loadingFrame = ring.frame
+        // #1123:頂列同一時間只有一個轉圈——進入聊天進度指示與用量環的載入轉圈不並存。
+        XCTAssertFalse(
+            app.element("conversation.openProgress").exists && app.element("conversation.usage.loading").exists,
+            "進入聊天進度指示與用量環載入轉圈不可同時存在")
+        XCTAssertTrue(ring.isHittable, "頂列用量環的點擊框要有效")
 
         // 載入期間仍可開面板。
         ring.tap()

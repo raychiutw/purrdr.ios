@@ -452,7 +452,7 @@ struct ConversationScreen: View {
             .toolbar {
                 // 右上角一顆玻璃膠囊 [用量環｜終端機｜⋯](#513、#844,同一個 ToolbarItemGroup 由系統合成):「⋯」是 Git 變更、顯示版面(#381)。
                 ToolbarItemGroup(placement: .primaryAction) {
-                    // 進入聊天準備超過約 0.4 秒才出現(#940);用量環自己的載入轉圈不受影響。
+                    // 進入聊天準備超過約 0.4 秒才出現(#940);此時用量環讓出轉圈、顯示空軌道(#1123),頂列同一時間只有一個轉圈。
                     if model.showsOpenProgress {
                         ProgressView().accessibilityIdentifier("conversation.openProgress")
                     }
@@ -571,7 +571,8 @@ struct ConversationScreen: View {
     private var usageRingState: UsageRingState {
         UsageRingState.make(
             summary: usageSummary, isContextLoading: model.isSessionStatusLoading,
-            isPlanLoading: usageSection?.entries.contains { $0.state == .loading } ?? false)
+            isPlanLoading: usageSection?.entries.contains { $0.state == .loading } ?? false,
+            showsOpenProgress: model.showsOpenProgress)
     }
 
     /// 聊天在畫面上才查方案用量,離開或進背景就停(沒有來源的 Agent 種類不查)。
