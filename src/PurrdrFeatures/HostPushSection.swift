@@ -70,7 +70,7 @@ struct HostPushRow: View {
             switch model.state {
             case .on:
                 if model.otherDevices > 0 {
-                    Text("Notifications On · Other devices here: \(model.otherDevices)")
+                    Text("Notifications On · Other devices getting notifications: \(model.otherDevices)")
                 } else {
                     Text("Notifications On")
                 }
@@ -82,7 +82,7 @@ struct HostPushRow: View {
                 if case .failed(let shown) = model.problem {
                     ErrorLabel(String(localized: "\(shown.text) Tap the switch to try again."), area: "HostPush", error: shown.descriptor)
                 } else if model.otherDevices > 0 {
-                    Text("Off · Other devices here: \(model.otherDevices)")
+                    Text("Off · Other devices getting notifications: \(model.otherDevices)")
                 } else if push.installsViaHostService {
                     Text("Off")
                 } else {

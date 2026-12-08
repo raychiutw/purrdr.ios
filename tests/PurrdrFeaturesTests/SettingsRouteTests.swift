@@ -67,7 +67,6 @@ struct SettingsRouteTests {
         let paths: [[SettingsRoute]] = [
             [.host(host), .agents(host), .agent(host, .codex)],
             [.host(host), .hostService(Self.hostID), .pairedDevices(Self.hostID)],
-            [.generalNotifications, .pushDevices],
             [.account, .pushDevices],
         ]
         for path in paths {

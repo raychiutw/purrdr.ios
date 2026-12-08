@@ -201,9 +201,9 @@ final class SettingsFlow {
         path = [.account]
     }
 
-    /// 一般設定通知頁的「通知裝置」捷徑:接在目前路徑後面,返回回到「通知」(#1145)。
-    func openPushDevices() {
-        path.append(.pushDevices)
+    /// 開 Purrdr Plus 頁(`purrdr://plus`,ADR-0030):換成只有 Plus 頁的路徑,返回回設定根頁。
+    func openPlus() {
+        path = [.plus]
     }
 
     /// 存好或配對完成:退回上一層(從主機詳細頁進來就回到那台主機,#1145)。沒有上一層時什麼也不做。

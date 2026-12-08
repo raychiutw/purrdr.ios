@@ -1,0 +1,32 @@
+# ADR-0030:Purrdr Plus 單一路徑(設定 tab 的 .plus 路由),通知裝置只留帳號頁入口
+
+日期:2026-12-08
+狀態:已決定(spec #1144 的 P5,票 #1149;使用者 2026-12-08 以「都做」採用稽核建議的方向)。更新 #619 的「Plus 頁功能列往右推入對應頁面」與 ADR-0025 的「付費牆仍是 sheet」;不改 ADR-0025 其餘決策。
+
+## 背景
+
+設定動線稽核(`docs/research/settings-flow-audit.md`,D1、D2、D3、D6、W5)發現:
+
+- Purrdr Plus 有兩套畫面:設定 tab 內的 `.plus` 路由,與 `purrdr://plus` 開的 sheet。同一個 `PlusView` 掛在兩個容器,功能列行為不同(sheet 內有通知裝置目的頁、設定內沒有),sheet 內又再 push 子頁,也沒有回到帳號的路。HIG〈Sheets〉〈Modality〉:modal 任務若必須有子畫面,只給單一路徑;sheet 內不做階層。
+- 「通知裝置」有三個入口(帳號頁、Plus sheet 功能列、一般 > 通知捷徑),返回行為各不相同,`canRename` 的判斷也不一致(sheet 恆為 true)。
+- 同層同名:主機層級與 App 層級的「通知」「外觀」同名;支援頁裡又有一列「支援」。收合後不留小標題(#739),返回鈕與大標題無法區分。
+- 「裝置」清單用語相近:已配對裝置、通知裝置、登入中的裝置、「這台主機上其他裝置」。
+- 一般 > 通知列出所有主機,主機詳細頁卻在需要配對、重新確認或 herdr 太舊時隱藏「通知」列。
+
+## 決策
+
+- **Plus 單一路徑**:Purrdr Plus 只有設定 tab 的 `.plus` 路由一種呈現。`purrdr://plus` 切到設定 tab、堆疊換成只有 Plus 頁(`TopNavigationModel.openPlus`、`SettingsFlow.openPlus`),返回回設定根頁;`TopLevelSheet.plus` 與 `PlusSheet` 刪除,`TopLevelSheet` 只剩歡迎頁。Plus 關閉(#676)時 `purrdr://plus` 仍不動作。Plus 頁的功能列(通知、主機同步、通知裝置)一律只是說明,**不再 push 子頁**(更新 #619:Plus 頁功能列不再是「列尾 `>` 一律 push」的例外)。
+  - 取捨:付費牆從 sheet 變成頁面,關閉不再是一鍵(要返回);曝光路徑少了 sheet 的獨立感。以「單一路徑、少一套要維護的畫面」為優先;若日後轉換率資料顯示需要,再另開 ADR 評估(訂閱頁本身不受影響)。
+- **通知裝置只留帳號頁入口**(`member.pushDevices`):一般 > 通知改成說明文字(「要管理收通知的裝置,請到帳號」),不再有捷徑,`SettingsFlow.openPushDevices` 刪除;帳號頁該區塊的標題改「Notifications」,不再與列同名。通知裝置的改名維持 Plus 才有(`canRename: hasPlus`),不再有第二處硬寫 true。
+- **同層不同名**:主機層級的頁與列標題加「主機」前綴:「Host Notifications／主機通知」「Host Appearance／主機外觀」;App 層級(設定 > 一般)維持「Notifications／通知」「Appearance／外觀」;支援頁內開網頁的那列改「Contact Support／聯絡支援」。`SettingsNamingTests` 以原始碼掃描守門:設定 tab 的頁標題不得重複。
+- **「裝置」清單用語**:已配對裝置(主機服務底下,撤銷別支裝置)、通知裝置(帳號頁)、登入中的裝置(帳號頁)三者名稱維持並已互相區分;通知頁的「Other devices here」改「Other devices getting notifications／這台主機上其他收通知的裝置」,不再與「已配對裝置」混淆。
+- **一般 > 通知與主機頁同一個判斷**:列出的主機用 `HostHomeLayout.listsInNotifications`(即 `reachableForNotifications`),需要配對、重新確認、herdr 太舊與範例主機都不列,與主機詳細頁「通知」列的出現條件一致。
+
+## 不在本 ADR 決定(等使用者確認)
+
+- 設定 > 一般 > 外觀(淺色／深色)是否改為跟隨系統:HIG〈Settings〉建議尊重系統設定、避免重複版本。**建議但未實作**,利弊見票 #1149 與 PR 說明。
+
+## 後果
+
+- DESIGN.md「Purrdr Plus 頁」「列尾 `>` 一律 push」與 AGENTS.md 的深層連結段落同步更新。
+- UI 測試:付費牆不再有 `plus.close`,改以返回鈕回設定根頁;Plus 頁通知裝置列點了不推頁。

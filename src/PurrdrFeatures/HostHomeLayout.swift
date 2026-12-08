@@ -75,6 +75,11 @@ enum HostHomeLayout {
         }
     }
 
+    /// 設定 > 一般 > 通知列不列這台主機:與主機詳細頁的「通知」列同一個判斷(W5);沒有總覽(主機不在了)也不列。
+    static func listsInNotifications(_ status: HostOverview.Status?) -> Bool {
+        status.map(reachableForNotifications) ?? false
+    }
+
     static func showsShare(_ overview: HostOverview) -> Bool {
         reachableForNotifications(overview.status) && overview.canShare
     }

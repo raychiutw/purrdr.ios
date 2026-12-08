@@ -85,13 +85,14 @@ struct GeneralSettingsSplitUsageTests {
         }
     }
 
-    @Test("通知頁:每台主機一列推入那台主機的通知子頁,通知裝置捷徑接在目前路徑後")
+    @Test("通知頁:每台主機一列推入那台主機的通知子頁,通知裝置只有說明文字、沒有捷徑(D1,ADR-0030)")
     func notificationsOverview() throws {
         let page = try SourceScan.file("GeneralSettingsPages.swift")
         #expect(page.contains("SettingsRoute.notifications("))
-        #expect(page.contains("flow.openPushDevices()"))
-        let routes = try SourceScan.file("SettingsRoute.swift")
-        #expect(routes.contains("func openPushDevices()"))
+        #expect(!page.contains("openPushDevices"))
+        #expect(!page.contains("SettingsRoute.pushDevices"))
+        #expect(!(try SourceScan.file("SettingsRoute.swift")).contains("func openPushDevices()"))
+        #expect(page.contains("HostHomeLayout.listsInNotifications"), "與主機詳細頁同一個判斷(W5)")
     }
 
     @Test("設定值仍綁同一個 SettingsModel(偏好的 UserDefaults 不變)")

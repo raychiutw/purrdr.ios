@@ -315,7 +315,7 @@ struct AccountView: View {
                     // 今日推播上限是帳號層級的數字,只在這裡顯示一次(ADR-0028)。
                     if let usage = hosts?.pushUsage?.usage { PushUsageRow(usage: usage) }
                 } header: {
-                    Text("Notification Devices")
+                    Text("Notifications")
                         .foregroundStyle(.secondaryText)
                 }
             }

@@ -12,7 +12,7 @@ import SwiftUI
 public struct PlusView: View {
     let model: SubscriptionModel
     let member: MemberModel
-    /// 「你的 Plus 包含」列尾的目前狀態與點擊去向;沒有時(例如設定頁開的付費牆)只列說明。
+    /// 「你的 Plus 包含」列尾的目前狀態;沒有時只列說明。
     let features: PlusFeatureLinks?
     @State private var selectedPlanID: String?
     @State private var signingIn = false
@@ -71,10 +71,6 @@ public struct PlusView: View {
         .appSheetList()
         .accessibilityIdentifier("plus.list")
         .disabled(model.isWorking)
-        // 功能列推入的頁面(#619)。
-        .navigationDestination(for: PlusFeature.self) { feature in
-            features?.destination?(feature)
-        }
         .navigationTitle("Purrdr Plus")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -163,7 +159,7 @@ public struct PlusView: View {
         return "\(plan.pricePerPeriod) · \(subscription.summary)"
     }
 
-    /// 功能列:已訂閱時帶目前狀態、點了去帳號頁對應設定;付費牆只列說明(每期提供的內容,App Store 3.1.2)。
+    /// 功能列:已訂閱時帶目前狀態;一律只是說明、不可點(每期提供的內容,App Store 3.1.2)。
     private func featuresSection(showsStatus: Bool) -> some View {
         Section {
             ForEach(PlusFeature.allCases) { feature in
@@ -185,17 +181,10 @@ public struct PlusView: View {
     @ViewBuilder
     private func featureRow(_ feature: PlusFeature, showsStatus: Bool) -> some View {
         let value = showsStatus ? features?.status.value(for: feature) : nil
-        if showsStatus, features?.destination != nil, feature.isInteractive {
-            // 往右 push 對應的頁面(#619);列尾的 > 由 NavigationLink 給。通知與主機同步沒有頁面(在主機 tab 設定,#742),只是說明。
-            NavigationLink(value: feature) {
-                PlusFeatureRow(symbol: feature.symbol, title: feature.title, detail: feature.detail(subscribed: showsStatus), value: value)
-            }
-            .accessibilityIdentifier("plus.feature.\(feature.rawValue)")
-        } else {
-            PlusFeatureRow(symbol: feature.symbol, title: feature.title, detail: feature.detail(subscribed: showsStatus), value: value)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier(feature == .notifications && !showsStatus ? "plus.benefits" : "plus.feature.\(feature.rawValue)")
-        }
+        // 功能列一律只是說明(ADR-0030):Plus 頁不再往右推入子頁,通知在主機詳細頁設定、通知裝置與主機同步只在帳號頁。
+        PlusFeatureRow(symbol: feature.symbol, title: feature.title, detail: feature.detail(subscribed: showsStatus), value: value)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier(feature == .notifications && !showsStatus ? "plus.benefits" : "plus.feature.\(feature.rawValue)")
     }
 
     @ViewBuilder
@@ -294,31 +283,6 @@ public struct PlusView: View {
         }
     }
 
-}
-
-/// 從頂層選單開啟的 Purrdr Plus sheet:付費牆加上「完成」(付費牆一律可以關閉)。
-public struct PlusSheet: View {
-    let model: SubscriptionModel
-    let member: MemberModel
-    let features: PlusFeatureLinks?
-    @Environment(\.dismiss) private var dismiss
-
-    public init(model: SubscriptionModel, member: MemberModel) {
-        self.init(model: model, member: member, features: nil)
-    }
-
-    init(model: SubscriptionModel, member: MemberModel, features: PlusFeatureLinks?) {
-        self.model = model
-        self.member = member
-        self.features = features
-    }
-
-    public var body: some View {
-        NavigationStack {
-            PlusView(model: model, member: member, features: features)
-                .toolbar { SheetCloseToolbar(identifier: "plus.close") }
-        }
-    }
 }
 
 /// Purrdr 的對外連結(付費牆、設定頁共用)。

@@ -91,22 +91,10 @@ public struct TopNavigationView: View {
             .tailscaleCheckPrompt(hosts.tailscaleCheck)
             // 新裝置要加入這台電腦時,請這支已核准的裝置確認(#904)。
             .deviceApprovalPrompts(hosts.deviceApprovalSources, reopen: navigation.deviceApprovalReopen)
-            // 付費牆與歡迎頁是 sheet;同一時間只開一個(`navigation.sheet`)。
+            // 歡迎頁是 sheet(付費牆在設定 tab,ADR-0030);同一時間只開一個(`navigation.sheet`)。
             .sheet(item: $navigation.sheet) { sheet in
                 Group {
                 switch sheet {
-                case .plus:
-                    if let plus {
-                        PlusSheet(model: plus, member: member, features: PlusFeatureLinks(
-                            status: PlusFeatureStatus(
-                                notifyingHostCount: hosts.hostPushes.notifyingHostNames.count,
-                                deviceCount: hosts.pushDevices.flatMap { $0.hasLoaded ? $0.devices.count : nil }),
-                            // 功能列往右推入對應的頁面(#619),不換成帳號 sheet。
-                            destination: { feature in
-                                AnyView(PlusFeatureDestination(
-                                    feature: feature, pushDevices: hosts.pushDevices, canRename: true))
-                            }))
-                    }
                 case .welcome:
                     WelcomeView {
                         // 開啟 Demo 模式(#741):只剩範例主機,回到列表。
@@ -322,6 +310,7 @@ private struct RootTabs<Chats: View>: View {
                     hosts: hosts, member: member, plus: plus, hostSync: hostSync, importURL: $navigation.pendingHostImport,
                     hostServiceID: $navigation.pendingHostService, addHost: $navigation.pendingAddHost, openAllUsage: $navigation.pendingAllUsage,
                     openHostID: $navigation.pendingSettingsHost, openAccountPage: $navigation.pendingAccount,
+                    openPlusPage: $navigation.pendingPlus,
                     settings: generalSettings)
                     .tint(ProminentFillStyle())
             }

@@ -50,11 +50,10 @@ final class PlusUITests: XCTestCase {
         XCTAssertTrue(app.buttons["account.entry.join"].exists)
         app.buttons["member.signIn.cancel"].tap()
 
-        // 深層連結開的是付費牆 sheet(#246),xmark 關掉就回到列表。
-        let done = app.buttons["plus.close"]
-        XCTAssertTrue(done.waitUntilExists(timeout: 5))
-        done.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["spaces.tab.demo/w2:t1"].firstMatch.waitUntilExists(timeout: 5))
+        // 深層連結開的是設定 tab 裡推入的 Purrdr Plus 頁(ADR-0030),不是 sheet:返回回設定根頁,不再有關閉鈕。
+        XCTAssertFalse(app.buttons["plus.close"].exists, "付費牆不該再是 sheet")
+        app.buttons["BackButton"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["settings.accountCard"].firstMatch.waitUntilExists(timeout: 5), "返回沒有回到設定根頁")
 
         // 登入頁(預設字級):同樣的按鈕量測,加上標題與簡短說明、不放舊版的功能說明文字。
         app.openSignInFromAccount()
@@ -150,10 +149,11 @@ final class PlusUITests: XCTestCase {
         XCTAssertFalse(app.switches["account.push.\(PushSettingsUITests.seededHost)"].exists, "Plus 頁不該有主機通知開關")
         XCTAssertFalse(app.descendants(matching: .any)["sheet.account"].firstMatch.exists, "點功能列不該換成帳號 sheet")
 
+        // 通知裝置列也只是說明(ADR-0030):通知裝置只從帳號頁進,點了不推頁。
         let devices2 = app.descendants(matching: .any)["plus.feature.devices"].firstMatch
-        XCTAssertTrue(app.scrollIntoView(devices2, search: .down, limit: 8), "返回後沒有回到 Plus 頁")
+        XCTAssertTrue(app.scrollIntoView(devices2, search: .down, limit: 8), "沒有通知裝置功能列")
         devices2.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["account.pushDevices"].firstMatch.waitUntilExists(timeout: 10), "點通知裝置沒有推入裝置頁")
+        XCTAssertFalse(app.descendants(matching: .any)["account.pushDevices"].firstMatch.waitUntilExists(timeout: 2), "Plus 頁的通知裝置列不該推頁")
     }
 
 

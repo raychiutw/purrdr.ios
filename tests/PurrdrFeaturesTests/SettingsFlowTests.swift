@@ -84,16 +84,16 @@ struct SettingsFlowTests {
         #expect(flow.path.isEmpty)
     }
 
-    @Test("一般 > 通知 >「通知裝置」:接在目前路徑後面,返回回到「通知」(F3)")
-    func pushDevicesShortcutKeepsPath() {
+    @Test("purrdr://plus:換成只有 Purrdr Plus 頁的路徑,返回回設定根頁(ADR-0030)")
+    func openPlusReplacesPath() {
         let flow = SettingsFlow()
         flow.path = [.generalNotifications]
 
-        flow.openPushDevices()
+        flow.openPlus()
 
-        #expect(flow.path == [.generalNotifications, .pushDevices])
+        #expect(flow.path == [.plus])
         flow.path.removeLast()
-        #expect(flow.path == [.generalNotifications])
+        #expect(flow.path.isEmpty)
     }
 
     @Test("主機被移除後:該主機的子頁連同它之後的畫面一起退回,留下之前的頁(F9)")

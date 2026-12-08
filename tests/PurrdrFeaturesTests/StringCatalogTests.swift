@@ -226,7 +226,6 @@ struct StringCatalogTests {
         "Notifications and host sync belong to your Purrdr member account. Sign in first.",
         "Notifications and host sync have stopped. Your data is still there.",
         "Opens options to edit, reorder, or delete.",
-        "Other devices here: %lld",
         "Pair with the Purrdr host service. Login Shell and Files aren’t available.",
         "Paused: this chat changed on the host. Edit or delete the first message to continue.",
         "Payment problem. Plus still works",
