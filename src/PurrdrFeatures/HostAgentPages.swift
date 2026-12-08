@@ -9,7 +9,7 @@ struct HostNotificationsRow: View {
     var body: some View {
         Section {
             NavigationLink(value: SettingsRoute.notifications(host)) {
-                HostRowLabel(title: "Notifications")
+                HostRowLabel(title: "Host Notifications")
             }
             .accessibilityIdentifier("hosts.notifications")
         }

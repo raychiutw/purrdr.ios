@@ -15,11 +15,16 @@ private struct SettingsPageList<Content: View>: View {
     }
 }
 
-/// 通知頁(#853):所有主機的通知狀態,點一台進那台主機的通知子頁;通知裝置只從帳號頁進,這裡的捷徑切過去。
+/// 通知頁(#853):所有主機的通知狀態,點一台進那台主機的通知子頁。
+/// 列出的主機與主機詳細頁「通知」列同一個判斷(`HostHomeLayout.listsInNotifications`,W5);
+/// 通知裝置只從帳號頁進,這裡只有說明文字、沒有捷徑(ADR-0030)。
 struct GeneralNotificationsPage: View {
     let hosts: HostsModel
     let member: MemberModel
-    let flow: SettingsFlow
+
+    private var listedPushes: [HostPush] {
+        hosts.hostPushes.filter { HostHomeLayout.listsInNotifications(hosts.overview(for: $0.host)?.status) }
+    }
 
     private var needsSignIn: Bool { HostAccountRequirement.needsSignIn(.notifications, phase: member.phase) }
 
@@ -30,7 +35,7 @@ struct GeneralNotificationsPage: View {
                     ContentUnavailableView("No Hosts", systemImage: "desktopcomputer")
                         .listRowBackground(Color.clear)
                 }
-                ForEach(hosts.hostPushes) { push in
+                ForEach(listedPushes) { push in
                     NavigationLink(value: SettingsRoute.notifications(push.host)) {
                         HostNotificationRow(push: push, needsSignIn: needsSignIn)
                     }
@@ -39,22 +44,9 @@ struct GeneralNotificationsPage: View {
             } header: {
                 Text("Hosts")
                     .foregroundStyle(.secondaryText)
-            }
-            if member.phase.isSignedIn, hosts.pushDevices != nil {
-                Section {
-                    Button { flow.openPushDevices() } label: {
-                        HStack {
-                            Text("Notification Devices")
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(.tertiary)
-                                .accessibilityHidden(true)
-                        }
-                    }
-                    .listAction()
-                    .accessibilityIdentifier("settings.notifications.devices")
-                }
+            } footer: {
+                Text("To manage the devices that get notifications, open Account.")
+                    .foregroundStyle(.secondaryText)
             }
         }
         .navigationTitle("Notifications")
@@ -197,7 +189,7 @@ struct SupportSettingsPage: View {
                 Button("Rate Purrdr", systemImage: "star") { model.rateApp() }
                     .listAction()
                     .accessibilityIdentifier("settings.rate")
-                Button("Support", systemImage: "questionmark.circle") { model.openSupport() }
+                Button("Contact Support", systemImage: "questionmark.circle") { model.openSupport() }
                     .listAction()
                     .accessibilityIdentifier("settings.support")
                 Button(

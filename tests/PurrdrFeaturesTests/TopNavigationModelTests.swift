@@ -119,14 +119,18 @@ struct TopNavigationModelTests {
         #expect(model.pendingAddHost)
     }
 
-    @Test("深層連結 purrdr://plus 開啟 Purrdr Plus 付費牆 sheet")
-    func plusDeepLinkOpensPaywall() throws {
+    @Test("深層連結 purrdr://plus 切到設定 tab 開 Purrdr Plus 頁,不開 sheet(ADR-0030)")
+    func plusDeepLinkOpensPlusPageInSettings() throws {
         let model = TopNavigationModel()
+        model.sheet = .welcome
 
         let handled = model.open(try #require(URL(string: "purrdr://plus")))
 
         #expect(handled)
-        #expect(model.sheet == .plus)
+        #expect(model.tab == .settings)
+        #expect(model.pendingPlus)
+        #expect(model.sheet == nil)
+        #expect(TopLevelSheet(rawValue: "plus") == nil, "付費牆不再是 sheet")
     }
 
     @Test("Plus 關閉(#676):purrdr://plus 不動作、不改任何狀態,也不當成已處理")
@@ -138,6 +142,7 @@ struct TopNavigationModelTests {
         let handled = model.open(try #require(URL(string: "purrdr://plus")))
 
         #expect(!handled)
+        #expect(!model.pendingPlus)
         #expect(model.sheet == .welcome)
     }
 

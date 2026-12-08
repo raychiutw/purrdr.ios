@@ -33,10 +33,10 @@ final class SignInUITests: XCTestCase {
         XCTAssertTrue(
             app.descendants(matching: .any)["plus.benefits"].firstMatch.waitUntilExists(timeout: 15), "沒有每期內容(AX 最大字級)")
         PlusUITests.assertPaywallDisclosures(in: app, size: "AX 最大字級", selectedPrice: "$39.99")
-        let close = app.buttons["plus.close"]
-        XCTAssertTrue(close.waitUntilExists(timeout: 5), "AX 字級下付費牆沒有關閉鈕")
-        close.tap()
-        XCTAssertTrue(app.chatListReady.waitUntilExists(timeout: 10), "關閉付費牆後沒有回到列表")
+        let back = app.buttons["BackButton"].firstMatch
+        XCTAssertTrue(back.waitUntilExists(timeout: 5), "AX 字級下付費牆(設定 tab 的 Plus 頁)沒有返回鈕")
+        back.tap()
+        XCTAssertTrue(app.buttons["settings.accountCard"].firstMatch.waitUntilExists(timeout: 10), "返回沒有回到設定根頁")
 
         // 未登入時帳號鈕開的是「登入或加入」選擇頁(#408),不是帳號頁。
         app.openAccount()

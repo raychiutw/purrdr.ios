@@ -21,9 +21,7 @@ struct PlusHostSyncDisclosureTests {
     @Test("功能列包含主機同步,而且只是說明:不可點、沒有列尾狀態")
     func hostSyncIsInformationalRow() {
         #expect(PlusFeature.allCases.contains(.hostSync))
-        #expect(!PlusFeature.hostSync.isInteractive)
         #expect(PlusFeatureStatus(notifyingHostCount: 1, deviceCount: 1).value(for: .hostSync) == nil)
-        #expect(PlusFeature.devices.isInteractive)
     }
 
     @Test("未訂閱說明同步主機,已訂閱說明到帳號頁開啟(主機分頁已不存在,#853)")
@@ -46,6 +44,7 @@ struct PlusHostSyncDisclosureTests {
         #expect(account.contains("HostSyncRows("), "帳號頁有主機同步")
         #expect(account.contains("hostSync"))
         let view = try SourceScan.file("PlusView.swift")
-        #expect(view.contains("feature.isInteractive"), "只有 isInteractive 的功能列才能用 NavigationLink")
+        #expect(!view.contains("NavigationLink"), "Plus 頁的功能列一律只是說明,不推子頁(ADR-0030)")
+        #expect(!view.contains("PlusSheet"), "付費牆只有設定 tab 的 Plus 頁一種呈現(ADR-0030)")
     }
 }

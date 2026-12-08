@@ -58,6 +58,8 @@ public final class TopNavigationModel {
     public var pendingSettingsHost: UUID?
     /// 要開帳號頁(點了每日上限通知、`purrdr://` 之外的入口,#852)。設定 tab 出現時推入，之後清掉。
     public var pendingAccount = false
+    /// 要開 Purrdr Plus 頁(`purrdr://plus`,ADR-0030)。設定 tab 出現時推入，之後清掉。
+    public var pendingPlus = false
 
     /// 對話欄顯示的 Agent(主機 + pane id,#39)。iPhone 與窄視窗時是推入的對話。
     public var selectedChat: ChatRoute? {
@@ -277,6 +279,13 @@ public final class TopNavigationModel {
         sheet = nil
     }
 
+    /// 開 Purrdr Plus 頁:切到設定 tab,由設定 tab 在它的堆疊推入 `.plus` 路由(ADR-0030)。
+    public func openPlus() {
+        pendingPlus = true
+        tab = .settings
+        sheet = nil
+    }
+
     /// 開所有主機用量頁:切到設定 tab。
     public func openAllUsage() {
         pendingAllUsage = true
@@ -366,8 +375,9 @@ public final class TopNavigationModel {
             tab = .chats
         case "plus":
             // 付費牆(#246):未加入會員也能從連結看方案。Plus 關閉(#676)時什麼都不做。
+            // 只有一種呈現(ADR-0030):切到設定 tab 推入 Purrdr Plus 頁,不再開 sheet。
             guard offersPlus else { return false }
-            sheet = .plus
+            openPlus()
         case "testing-content-size":
             // UI 測試不重啟換 Dynamic Type:`purrdr://testing-content-size?category=<類別>`,沒帶就回到系統字級。
             guard allowsTestingLinks else { return false }
@@ -432,8 +442,6 @@ public enum TopLevelTab: String, CaseIterable, Identifiable, Hashable, Sendable 
 
 /// 以 sheet 開啟的畫面(不是 tab)。
 public enum TopLevelSheet: String, Identifiable, Sendable {
-    /// Purrdr Plus 的付費牆與訂閱摘要(#28)。
-    case plus
     /// 第一次開啟的歡迎頁(#34)。
     case welcome
 

@@ -10573,13 +10573,13 @@
         }
       }
     },
-    "Notifications On · Other devices here: %lld" : {
+    "Notifications On · Other devices getting notifications: %lld" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已開啟 · 另有 %lld 支裝置在這台開啟通知"
+            "value" : "已開啟 · 另有 %lld 支裝置在這台主機收通知"
           }
         }
       }
@@ -10738,13 +10738,13 @@
         }
       }
     },
-    "Off · Other devices here: %lld" : {
+    "Off · Other devices getting notifications: %lld" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未開啟 · 另有 %lld 支裝置在這台開啟通知"
+            "value" : "未開啟 · 另有 %lld 支裝置在這台主機收通知"
           }
         }
       }
@@ -11640,13 +11640,13 @@
         }
       }
     },
-    "Other devices here: %lld" : {
+    "Other devices getting notifications: %lld" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台主機上其他裝置:%lld 支"
+            "value" : "這台主機上其他收通知的裝置：%lld 支"
           }
         }
       }
@@ -23039,6 +23039,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "設定 > 主機"
+          }
+        }
+      }
+    },
+    "Host Appearance" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機外觀"
+          }
+        }
+      }
+    },
+    "Contact Support" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "聯絡支援"
+          }
+        }
+      }
+    },
+    "To manage the devices that get notifications, open Account." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要管理收通知的裝置，請到「帳號」。"
           }
         }
       }

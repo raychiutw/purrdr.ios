@@ -133,7 +133,7 @@ struct HostNotificationsSection: View {
             case .turningOff: return Text("Turning off notifications…")
             case .checking, .confirming, .turningOn: return Text("Setting up notifications…")
             case .on:
-                return push.model.otherDevices > 0 ? Text("Other devices here: \(push.model.otherDevices)") : nil
+                return push.model.otherDevices > 0 ? Text("Other devices getting notifications: \(push.model.otherDevices)") : nil
             case .off:
                 if case .failed(let shown) = push.model.problem { return Text("\(shown.text) Tap the switch to try again.") }
                 return nil
@@ -248,7 +248,7 @@ struct HostIdentitySection: View {
             }
             .accessibilityIdentifier("hosts.connection")
             NavigationLink(value: SettingsRoute.appearance(hostID)) {
-                HostRowLabel(title: "Appearance")
+                HostRowLabel(title: "Host Appearance")
             }
             .accessibilityIdentifier("hosts.appearance")
             if showsAdvanced {

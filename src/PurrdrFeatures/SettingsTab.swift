@@ -26,6 +26,8 @@ struct SettingsTab: View {
     @Binding var openHostID: UUID?
     /// 要直接開帳號頁(點了每日上限通知);開啟後清掉。
     @Binding var openAccountPage: Bool
+    /// 要直接開 Purrdr Plus 頁(`purrdr://plus`,ADR-0030);開啟後清掉。
+    @Binding var openPlusPage: Bool
     /// 一般設定各頁、支援與關於用的 App 設定內容(#853)。
     let settings: GeneralSettings
 
@@ -67,7 +69,9 @@ struct SettingsTab: View {
         .onAppear(perform: openPendingHost)
         .onChange(of: openHostID) { openPendingHost() }
         .onAppear(perform: openPendingAccount)
+        .onAppear(perform: openPendingPlus)
         .onChange(of: openAccountPage) { openPendingAccount() }
+        .onChange(of: openPlusPage) { openPendingPlus() }
     }
 
     // MARK: - 帳號
@@ -93,13 +97,12 @@ struct SettingsTab: View {
         if flow.entryPagesOnPath != shownEntryPath { flow.showEntryPages(shownEntryPath) }
     }
 
-    /// 帳號頁的 Purrdr Plus 頁:功能列只是說明(通知裝置只有帳號頁一個父路由)。
+    /// 設定 tab 的 Purrdr Plus 頁(`purrdr://plus` 也開這頁,ADR-0030):功能列只是說明。
     private var plusFeatures: PlusFeatureLinks {
         PlusFeatureLinks(
             status: PlusFeatureStatus(
                 notifyingHostCount: hosts.hostPushes.notifyingHostNames.count,
-                deviceCount: hosts.pushDevices.flatMap { $0.hasLoaded ? $0.devices.count : nil }),
-            destination: nil)
+                deviceCount: hosts.pushDevices.flatMap { $0.hasLoaded ? $0.devices.count : nil }))
     }
 
     private var accountPage: some View {
@@ -249,7 +252,7 @@ struct SettingsTab: View {
                 HostNotificationsPage(
                     hosts: hosts, host: selection, member: member, openAccount: { flow.requestSignIn() },
                     pair: { flow.path.append(.pairGuide($0)) })
-                    .navigationTitle("Notifications")
+                    .navigationTitle("Host Notifications")
                     .hidesCollapsedTitle()
             case .agents(let selection):
                 if let model = statusCache.agentSettings(for: selection, hosts: hosts) {
@@ -305,7 +308,7 @@ struct SettingsTab: View {
                         hosts: hosts, hostID: id, settings: settings,
                         canChangeHostSettings: HostHomeLayout.showsAdvanced(overview, settings: settings),
                         isReadOnly: overview.status == .readOnly)
-                        .navigationTitle("Appearance")
+                        .navigationTitle("Host Appearance")
                         .hidesCollapsedTitle()
                 } else {
                     SettingsPageUnavailable()
@@ -319,7 +322,7 @@ struct SettingsTab: View {
                     SettingsPageUnavailable()
                 }
             case .generalNotifications:
-                GeneralNotificationsPage(hosts: hosts, member: member, flow: flow)
+                GeneralNotificationsPage(hosts: hosts, member: member)
             case .liveActivity:
                 if let model = settings.liveActivity {
                     LiveActivitySettingsPage(model: model, settings: settings.model)
@@ -412,6 +415,12 @@ struct SettingsTab: View {
         guard openAccountPage else { return }
         openAccountPage = false
         flow.openAccount()
+    }
+
+    private func openPendingPlus() {
+        guard openPlusPage else { return }
+        openPlusPage = false
+        flow.openPlus()
     }
 
     private func openPendingEditor() {
