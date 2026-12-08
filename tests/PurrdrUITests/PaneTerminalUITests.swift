@@ -38,10 +38,11 @@ final class PaneTerminalUITests: XCTestCase {
         }
 
         // 把某顆鍵捲進畫面(捲過頭就拉回;小幅拖避免慣性衝過頭)。
+        let paste = app.buttons["terminal.key.paste"].firstMatch
         func bringIntoView(_ key: XCUIElement) {
             rewind()
             var guardCount = 0
-            while !key.isHittable && guardCount < 12 {
+            while !(key.isHittable && key.frame.midX < paste.frame.minX - 24) && guardCount < 12 {
                 if key.frame.midX > window.width / 2 {
                     drag(window.width * 0.45, window.width * 0.3, velocity: .default)
                 } else {
@@ -49,7 +50,7 @@ final class PaneTerminalUITests: XCTestCase {
                 }
                 guardCount += 1
             }
-            XCTAssertTrue(key.isHittable, "\(key.identifier) 鍵捲不進畫面")
+            XCTAssertTrue(key.isHittable && key.frame.midX < paste.frame.minX - 24, "\(key.identifier) 鍵捲不進畫面")
         }
 
         // 每一顆會捲動的鍵(含長按連發的方向鍵)都當起手點,以它的實際座標慢拖(慢到足以先過長按門檻)。
