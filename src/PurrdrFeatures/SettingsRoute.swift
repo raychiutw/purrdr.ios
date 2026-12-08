@@ -181,9 +181,9 @@ final class SettingsFlow {
         path.append(.host(selection))
     }
 
-    /// 從外部(主機服務通知)開那台主機的編輯器:換掉原本推入的畫面。
-    func openEditor(of id: UUID) {
-        path = [.host(.host(id)), .connectionSettings(id)]
+    /// 從外部(主機服務通知)開那台主機的「主機服務」子頁:換掉原本推入的畫面,返回回到主機詳細頁(#1146、ADR-0029)。
+    func openHostService(of id: UUID) {
+        path = [.host(.host(id)), .hostService(id)]
     }
 
     /// 引導最後一頁的「Pair This Host First」:換成那台主機的配對引導。

@@ -320,7 +320,7 @@ private struct RootTabs<Chats: View>: View {
             Tab("Settings", systemImage: "gearshape.fill", value: TopLevelTab.settings) {
                 SettingsTab(
                     hosts: hosts, member: member, plus: plus, hostSync: hostSync, importURL: $navigation.pendingHostImport,
-                    editHostID: $navigation.pendingHostEditor, addHost: $navigation.pendingAddHost, openAllUsage: $navigation.pendingAllUsage,
+                    hostServiceID: $navigation.pendingHostService, addHost: $navigation.pendingAddHost, openAllUsage: $navigation.pendingAllUsage,
                     openHostID: $navigation.pendingSettingsHost, openAccountPage: $navigation.pendingAccount,
                     settings: generalSettings)
                     .tint(ProminentFillStyle())

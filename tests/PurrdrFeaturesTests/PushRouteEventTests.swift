@@ -162,16 +162,16 @@ struct PushRouteEventTests {
         #expect(model.open(PushRoute(keyHash: Self.paired, paneID: nil, event: "device_approval_v2"), pairings: pairings) == nil)
     }
 
-    @Test("每日上限:開帳號頁通知區塊")
+    @Test("每日上限:開帳號頁(今日上限在帳號頁,ADR-0028)")
     func dailyLimit() {
         let (model, pairings) = makeModel()
         #expect(model.open(PushRoute(keyHash: Self.paired, paneID: nil, event: "daily_limit_reached"), pairings: pairings) == .accountNotifications)
     }
 
-    @Test("主機服務通知(host_service 開頭):開主機編輯頁", arguments: ["host_service_updated", "host_service_update_available"])
-    func hostServiceOpensEditor(event: String) {
+    @Test("主機服務通知(host_service 開頭):開主機服務子頁", arguments: ["host_service_updated", "host_service_update_available"])
+    func hostServiceOpensHostServicePage(event: String) {
         let (model, pairings) = makeModel()
-        #expect(model.open(PushRoute(keyHash: Self.paired, paneID: nil, event: event), pairings: pairings) == .hostEditor(HostsModelTests.studio.id))
+        #expect(model.open(PushRoute(keyHash: Self.paired, paneID: nil, event: event), pairings: pairings) == .hostService(HostsModelTests.studio.id))
     }
 
     @Test("未知 event:只開 app,不開任何畫面(有 pane 也一樣)")

@@ -17,7 +17,7 @@ struct SettingsTab: View {
     /// 等著匯入的主機分享連結(深層連結帶進來的);開啟後清掉。
     @Binding var importURL: URL?
     /// 等著開編輯頁的主機(點了主機服務通知);開啟後清掉。
-    @Binding var editHostID: UUID?
+    @Binding var hostServiceID: UUID?
     /// 要直接開新增主機引導(Agent 列表空狀態的「新增主機」);開啟後清掉。
     @Binding var addHost: Bool
     /// 要直接開所有主機用量頁(點了方案用量通知或聊天面板的入口);開啟後清掉。
@@ -58,8 +58,8 @@ struct SettingsTab: View {
         .onChange(of: hosts.hosts.map(\.id)) { _, ids in flow.pruneMissingHosts(existing: Set(ids)) }
         .onAppear(perform: openPendingImport)
         .onChange(of: importURL) { openPendingImport() }
-        .onAppear(perform: openPendingEditor)
-        .onChange(of: editHostID) { openPendingEditor() }
+        .onAppear(perform: openPendingHostService)
+        .onChange(of: hostServiceID) { openPendingHostService() }
         .onAppear(perform: openPendingAdd)
         .onChange(of: addHost) { openPendingAdd() }
         .onAppear(perform: openPendingAllUsage)
@@ -414,11 +414,11 @@ struct SettingsTab: View {
         flow.openAccount()
     }
 
-    private func openPendingEditor() {
-        guard let id = editHostID else { return }
-        editHostID = nil
+    private func openPendingHostService() {
+        guard let id = hostServiceID else { return }
+        hostServiceID = nil
         guard hosts.canOpenInSettings(id) else { return }
-        flow.openEditor(of: id)
+        flow.openHostService(of: id)
     }
 
     private func openPendingHost() {
