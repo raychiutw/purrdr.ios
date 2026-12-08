@@ -153,6 +153,10 @@ public final class RelayActivationModel {
     /// - Parameters:
     ///   - verifyDeadline: 連線測試的期限(#1116);到了視為連不上。
     ///   - sleep: 期限的計時(測試注入)。
+    /// 連線測試的預設期限:涵蓋中繼握手逾時,再加一個標準指令期限給握手之後的那次讀取;
+    /// 比握手逾時短的話,握手慢但會成功的連線會被誤判連不上(#1116)。
+    public static let defaultVerifyDeadline: Duration = RelayHostServiceTransport.defaultHandshakeTimeout + HostCommandDeadline.standard
+
     public init(
         host: HostConfiguration, availability: Availability, isAvailable: @escaping @MainActor () -> Bool,
         isReadOnly: @escaping @MainActor () async -> Bool,
@@ -160,7 +164,7 @@ public final class RelayActivationModel {
         verify: @escaping @MainActor (_ address: RelayAddress) async throws -> Void,
         save: @escaping @MainActor (_ host: HostConfiguration) throws -> Void,
         discard: @escaping @MainActor (_ address: RelayAddress) async -> Void,
-        verifyDeadline: Duration = HostCommandDeadline.standard, sleep: @escaping Sleep = Sleeping.task
+        verifyDeadline: Duration = RelayActivationModel.defaultVerifyDeadline, sleep: @escaping Sleep = Sleeping.task
     ) {
         self.verifyDeadline = verifyDeadline
         self.sleep = sleep

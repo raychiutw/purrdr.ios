@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrCore
 import PurrdrHTTPS
+import Synchronization
 @testable import PurrdrFeatures
 import Testing
 
@@ -154,7 +155,8 @@ struct RelayActivationModelTests {
         let model = RelayActivationModel(
             host: try Self.httpsHost(), availability: .canActivate, isAvailable: { true }, isReadOnly: { false },
             enroll: { _ in Self.address },
-            verify: { _ in try await Task.sleep(for: .seconds(3600)) },
+            // 沒有期限時 verify 5 秒後會成功,測試以「失敗」而不是卡死呈現迴歸。
+            verify: { _ in try await Task.sleep(for: .seconds(5)) },
             save: { recorder.saved.append($0) },
             discard: { recorder.discarded.append($0) },
             verifyDeadline: .seconds(1), sleep: { _ in })
@@ -165,6 +167,40 @@ struct RelayActivationModelTests {
         #expect(recorder.discarded == [Self.address])
         #expect(recorder.saved.isEmpty)
         #expect(model.canActivate)
+    }
+
+    /// 虛擬時鐘:`advance` 讓過去的時間「流逝」,計時器睡到它走到期限才醒(不真的等)。
+    final class VirtualClock: Sendable {
+        private let elapsed = Mutex(Duration.zero)
+        var now: Duration { elapsed.withLock { $0 } }
+        func advance(_ amount: Duration) { elapsed.withLock { $0 += amount } }
+        func sleep(_ deadline: Duration) async throws {
+            while now < deadline { try await Task.sleep(for: .milliseconds(5)) }
+        }
+    }
+
+    @Test("預設期限涵蓋中繼握手逾時:握手花 25 秒才成功的慢連線不被誤判連不上(#1116)")
+    func slowButSuccessfulHandshakeIsNotMisjudged() async throws {
+        #expect(RelayActivationModel.defaultVerifyDeadline > RelayHostServiceTransport.defaultHandshakeTimeout)
+        let clock = VirtualClock()
+        let recorder = Recorder()
+        let model = RelayActivationModel(
+            host: try Self.httpsHost(), availability: .canActivate, isAvailable: { true }, isReadOnly: { false },
+            enroll: { _ in Self.address },
+            verify: { _ in
+                clock.advance(.seconds(25))
+                // 給期限計時器機會醒來:期限比 25 秒短的話它會先贏。
+                try await Task.sleep(for: .milliseconds(150))
+            },
+            save: { recorder.saved.append($0) },
+            discard: { recorder.discarded.append($0) },
+            sleep: { try await clock.sleep($0) })
+
+        await model.activate(name: "Mac")
+
+        #expect(model.phase == .done)
+        #expect(recorder.discarded.isEmpty)
+        #expect(recorder.saved.count == 1)
     }
 
     @Test("名稱欄空白:沿用原本的名稱")

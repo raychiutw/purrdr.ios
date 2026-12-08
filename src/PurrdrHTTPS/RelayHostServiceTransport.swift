@@ -41,6 +41,9 @@ public protocol RelayWireConnecting: Sendable {
 /// 中繼模式的傳輸。中繼服務網址不內建:每次連線領憑證時由後台下發(`relayUrl`,#1047),沒有就 `RelayEndpointError.notProvisioned`。
 /// `hostPublicKey` 是 app 配對時釘住的主機身分(X25519,32 bytes);不符的主機握手必然失敗。
 public struct RelayHostServiceTransport: HostServiceTransport {
+    /// 握手(含領憑證與連線)的預設期限;用中繼連線測試的期限以它為底(#1116),不另寫數字。
+    public static let defaultHandshakeTimeout: Duration = .seconds(30)
+
     private let hostPublicKey: Data
     private let tickets: any RelayTicketProviding
     private let connecting: any RelayWireConnecting
@@ -58,7 +61,7 @@ public struct RelayHostServiceTransport: HostServiceTransport {
     ///   - afterComplete: 測試縫:協商完成、`complete()` 通過之後、交出連線之前呼叫,讓測試決定性地重現「期限在這之後才搶到結果」(#1116)。
     public init(
         hostPublicKey: Data, tickets: any RelayTicketProviding, connecting: any RelayWireConnecting,
-        handshakeTimeout: Duration = .seconds(30), replay: RelayReplaySettings = RelayReplaySettings(),
+        handshakeTimeout: Duration = RelayHostServiceTransport.defaultHandshakeTimeout, replay: RelayReplaySettings = RelayReplaySettings(),
         now: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }, sleep: @escaping Sleep = Sleeping.task,
         deadlineSleep: @escaping Sleep = Sleeping.task, afterComplete: @escaping @Sendable () async -> Void = {}
     ) {
