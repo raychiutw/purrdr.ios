@@ -65,6 +65,9 @@ public final class FolderBrowserModel {
     /// 家目錄(第一次列出的資料夾):麵包屑以「~」代表。
     private var home: String?
 
+    /// 文字檔編輯(#1140):主機服務有檔案管理時由 `HostMember` 接上;`nil` 是不提供編輯。
+    package var textEditing: TextEditingCoordinator?
+
     /// 清單經主機服務(`directory.list`,#783)。
     private let listing: any HostFolderListing
     /// 主機檔案管理(`files.roots`;沒有主機服務時是 `nil`,不顯示允許的根目錄)。
@@ -107,11 +110,15 @@ public final class FolderBrowserModel {
         hostName = parent.hostName
         skeletonRowCounts = parent.skeletonRowCounts
         home = parent.home
+        textEditing = parent.textEditing
         self.path = path
     }
 
     /// 點資料夾推入的下一層。
     package func child(at path: String) -> FolderBrowserModel { FolderBrowserModel(child: path, of: self) }
+
+    /// 這一列的完整路徑(給文字檔編輯用);還沒列出時是 `nil`。
+    package func filePath(for entry: FolderEntry) -> String? { navigation.child(entry.name) }
 
     /// 可以看允許的根目錄(主機服務有檔案管理)。
     public var offersAllowedFolders: Bool { files != nil }

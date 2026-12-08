@@ -30,7 +30,7 @@ extension HTTPSHostConnection: HostFileManaging {
 
     // MARK: - 內部
 
-    private func filesRequest<Reply: Decodable & Sendable>(
+    func filesRequest<Reply: Decodable & Sendable>(
         _ type: String, _ fields: [String: HostServiceSession.RawField]
     ) async throws -> Reply {
         let session = try await liveSession()

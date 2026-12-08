@@ -148,3 +148,88 @@ struct HTTPSHostFileManagementTests {
         #expect(page.entries.isEmpty)
     }
 }
+
+/// 文字檔編輯(#1140、purrdr.host#304):`files.text.read`、`files.text.write` 的線上格式與錯誤碼。
+@Suite("HTTPS 主機文字檔編輯")
+struct HTTPSHostTextEditingTests {
+    private static func start(_ replies: [String: [String]]) async throws -> FakeHostService {
+        try await FakeHostService.start(.init(fileReplies: replies))
+    }
+
+    private static func connection(_ service: FakeHostService) -> HTTPSHostConnection {
+        HTTPSHostConnection(address: service.address, deviceToken: { "token-ok" })
+    }
+
+    @Test("files.text.read:送路徑,回文字、版本與大小")
+    func read() async throws {
+        let service = try await Self.start([
+            "files.text.read": [#"{"type":"files.text.read.result","path":"/Users/demo/a.txt","text":"héllo\n","version":"7-99","size":7}"#],
+        ])
+        defer { Task { await service.stop() } }
+
+        let file = try await Self.connection(service).filesTextRead(path: "/Users/demo/a.txt")
+
+        #expect(file == HostTextFile(path: "/Users/demo/a.txt", text: "héllo\n", version: "7-99", size: 7))
+        let sent = try #require(service.messages(ofType: "files.text.read").first)
+        #expect(sent["path"] as? String == "/Users/demo/a.txt")
+    }
+
+    @Test("files.text.write:帶 expected_version;status written 回新版本")
+    func writeWithVersion() async throws {
+        let service = try await Self.start([
+            "files.text.write": [#"{"type":"files.text.write.result","path":"/Users/demo/a.txt","status":"written","version":"8-100","size":8}"#],
+        ])
+        defer { Task { await service.stop() } }
+
+        let outcome = try await Self.connection(service).filesTextWrite(path: "/Users/demo/a.txt", text: "new", expectedVersion: "7-99")
+
+        #expect(outcome == .written(version: "8-100", size: 8))
+        let sent = try #require(service.messages(ofType: "files.text.write").first)
+        #expect(sent["text"] as? String == "new")
+        #expect(sent["expected_version"] as? String == "7-99")
+    }
+
+    @Test("files.text.write:不帶版本是新增檔案,不送 expected_version")
+    func writeNewFile() async throws {
+        let service = try await Self.start([
+            "files.text.write": [#"{"type":"files.text.write.result","path":"/Users/demo/b.txt","status":"written","version":"3-1","size":3}"#],
+        ])
+        defer { Task { await service.stop() } }
+
+        _ = try await Self.connection(service).filesTextWrite(path: "/Users/demo/b.txt", text: "abc", expectedVersion: nil)
+
+        let sent = try #require(service.messages(ofType: "files.text.write").first)
+        #expect(sent["expected_version"] == nil)
+    }
+
+    @Test("files.text.write:version_mismatch 是結果、不是錯誤,帶目前版本")
+    func versionMismatchIsAResult() async throws {
+        let service = try await Self.start([
+            "files.text.write": [#"{"type":"files.text.write.result","path":"/Users/demo/a.txt","status":"version_mismatch","version":"9-101","size":20}"#],
+        ])
+        defer { Task { await service.stop() } }
+
+        let outcome = try await Self.connection(service).filesTextWrite(path: "/Users/demo/a.txt", text: "x", expectedVersion: "7-99")
+
+        #expect(outcome == .versionMismatch(currentVersion: "9-101", size: 20))
+    }
+
+    @Test("錯誤碼:files_not_utf8、files_too_large、files_already_exists")
+    func errors() async throws {
+        let service = try await Self.start([
+            "files.text.read": [
+                #"{"type":"error","code":"files_not_utf8","message":"not utf-8"}"#,
+                #"{"type":"error","code":"files_too_large","message":"too large"}"#,
+            ],
+            "files.text.write": [#"{"type":"error","code":"files_already_exists","message":"exists"}"#],
+        ])
+        defer { Task { await service.stop() } }
+        let connection = Self.connection(service)
+
+        await #expect(throws: HostTextError.notUTF8) { try await connection.filesTextRead(path: "/Users/demo/a.bin") }
+        await #expect(throws: HostFilesError.tooLarge) { try await connection.filesTextRead(path: "/Users/demo/big.txt") }
+        await #expect(throws: HostTextError.alreadyExists) {
+            try await connection.filesTextWrite(path: "/Users/demo/a.txt", text: "x", expectedVersion: nil)
+        }
+    }
+}

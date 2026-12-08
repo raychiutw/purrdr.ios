@@ -1,7 +1,7 @@
 import PurrdrCore
 import SwiftUI
 
-/// 檔案頁的上傳與下載畫面(#1138):底部的進度列(取消)、經中繼傳大檔前的確認、下載完成後的分享 sheet,以及檔案列的「下載並分享」。
+/// 檔案頁的上傳與下載畫面(#1138):底部的進度列(取消)、經中繼傳大檔前的確認、下載完成後的分享 sheet,以及檔案列的「下載並分享」滑動動作。
 /// 全部掛在 `FileTransferModel` 上,檔案頁只接一行 `.fileTransfer(_:)`。
 extension View {
     /// 進度列、中繼額度確認與分享 sheet。
@@ -9,12 +9,13 @@ extension View {
         modifier(FileTransferModifier(transfer: transfer))
     }
 
-    /// 檔案列長按選單:下載並分享(只有一般檔案、有下載能力時)。
+    /// 檔案列往右滑的「下載並分享」(只有一般檔案、有下載能力時)。用滑動而不是長按選單:長按選單已被文字編輯等動作使用,兩個 `contextMenu` 不會合併。
     @ViewBuilder
-    func fileDownloadMenu(_ model: FolderBrowserModel, entry: FolderEntry) -> some View {
+    func fileDownloadAction(_ model: FolderBrowserModel, entry: FolderEntry) -> some View {
         if model.canDownload(entry) {
-            contextMenu {
+            swipeActions(edge: .leading) {
                 Button("Download and Share", systemImage: "square.and.arrow.down") { model.startDownload(entry) }
+                    .tint(.accentColor)
                     .disabled(model.transfer.isBusy)
                     .accessibilityIdentifier("files.download.\(entry.name)")
             }

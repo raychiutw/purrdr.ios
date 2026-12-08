@@ -39,7 +39,7 @@ extension HostMember {
         // 主機檔案管理(#1137):檔案 tab 只有閘門通過(主機服務宣告 `file_management`)才進得來,清單與預覽走 `files.*`;
         // 沒有主機服務連線的組合退回原本的資料夾清單,沒有預覽與允許的根目錄。
         let files = capabilities.hostServiceConnection.value
-        return FolderBrowserModel(
+        let model = FolderBrowserModel(
             listing: files.map { HostFilesFolderListing(files: $0) } ?? capabilities.folderListing.value ?? UnavailableFolderListing(),
             folders: folders, hostName: environment.roster.name(of: host), skeletonRowCounts: environment.skeletonRowCounts,
             files: files, downloader: files.map { HostFilesDownloader(files: $0, directory: filesBrowseDirectory) },
@@ -48,6 +48,9 @@ extension HostMember {
                     HostFilesDownloader(files: $0, directory: filesBrowseDirectory, maximumBytes: HostFileTransferPolicy.absoluteMaximum)
                 },
                 route: transferRoute))
+        // 文字檔編輯(#1140):唯讀裝置不提供。
+        model.textEditing = files.map { TextEditingCoordinator(editor: $0, isReadOnly: { [state] in state.readOnly.isReadOnly }) }
+        return model
     }
 
     /// 檔案傳輸走哪條路的大小規則(#1138):中繼模式主機走中繼,其餘(含 Demo)直連。
