@@ -1064,7 +1064,7 @@ public final class HostsModel {
         hosts.first { $0.id == id }.flatMap { HostShareLink.url(sharing: $0) }
     }
 
-    /// 點了推播通知(純函式,不改畫面狀態)：轉成配對主機上該 Agent 的聊天目的地;主機服務通知回傳要開編輯頁的主機。所有主機都在同一個列表，所以不改選取中主機。
+    /// 點了推播通知(純函式,不改畫面狀態)：轉成配對主機上該 Agent 的聊天目的地;主機服務通知回傳要開主機服務子頁的主機。所有主機都在同一個列表，所以不改選取中主機。
     /// 不認得的配對(主機已移除)不動。
     @discardableResult
     public func open(_ route: PushRoute, pairings: any PushPairingStore) -> PushDestination? {
@@ -1089,7 +1089,7 @@ public final class HostsModel {
         if let event = route.event {
             switch event {
             case PushRoute.hostOfflineEvent, PushRoute.hostRecoveredEvent: return .hostPage(id)
-            case _ where event.hasPrefix(PushRoute.hostServiceEventPrefix): return .hostEditor(id)
+            case _ where event.hasPrefix(PushRoute.hostServiceEventPrefix): return .hostService(id)
             // 不認得的 event(後台新增、這版 app 還不懂):只開 app。
             default: return nil
             }
@@ -1469,11 +1469,11 @@ extension [HostPush] {
 public enum PushDestination: Equatable, Sendable {
     /// 開了這個 Agent 的聊天。
     case chat(ChatRoute)
-    /// 要開這台主機的編輯頁(主機服務通知);由畫面推入設定 tab 的主機編輯頁。
-    case hostEditor(UUID)
-    /// 每日通知上限通知(#675):開所有主機用量頁(今日用量)。
+    /// 要開這台主機的「主機服務」子頁(主機服務通知,#1146、ADR-0029);設定 tab 路徑是 [主機詳細頁, 主機服務]。
+    case hostService(UUID)
+    /// 每日通知上限通知(#675):開帳號頁(今日上限在帳號頁「通知裝置」區,ADR-0028)。
     case accountNotifications
-    /// 主機離線／已恢復(#707):開那台主機的主機頁(設定 tab 推入該主機)。
+    /// 主機離線／已恢復(#707):開那台主機的詳細頁(不是連線設定編輯器,#1146、ADR-0029)。
     case hostPage(UUID)
     /// 方案用量通知(#794):開所有主機用量頁。
     case allUsage

@@ -34,14 +34,16 @@ struct SettingsFlowTests {
         #expect(flow.browsingHost == nil)
     }
 
-    @Test("從通知開主機編輯頁(#293):換掉原本推入的畫面，留那台主機的詳細頁與它的連線設定")
-    func openingEditorFromNotificationReplacesPath() {
+    @Test("從主機服務通知(#293、#1146):換掉原本推入的畫面，留那台主機的詳細頁與它的主機服務子頁")
+    func openingHostServiceFromNotificationReplacesPath() {
         let flow = SettingsFlow()
         flow.path = [.addHost]
 
-        flow.openEditor(of: Self.studioID)
+        flow.openHostService(of: Self.studioID)
 
-        #expect(flow.path == [.host(.host(Self.studioID)), .connectionSettings(Self.studioID)])
+        #expect(flow.path == [.host(.host(Self.studioID)), .hostService(Self.studioID)])
+        flow.finishCurrentPage()
+        #expect(flow.path == [.host(.host(Self.studioID))], "返回回到主機詳細頁,不是設定根頁")
     }
 
     @Test("新增主機引導最後一頁點「Pair This Host First」:換成那台主機的配對引導")
@@ -57,7 +59,7 @@ struct SettingsFlowTests {
     @Test("連線設定儲存後退回上一層:回到那台主機的詳細頁,不是設定根頁(F1)")
     func finishingConnectionSettingsReturnsToHost() {
         let flow = SettingsFlow()
-        flow.path = [.host(.host(Self.studioID)), .connectionSettings(Self.studioID)]
+        flow.path = [.host(.host(Self.studioID)), .hostService(Self.studioID)]
 
         flow.finishCurrentPage()
 

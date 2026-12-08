@@ -46,8 +46,8 @@ public final class TopNavigationModel {
     public var newChatPreselection: NewChatPreselection?
     /// 等著匯入的主機分享連結(`purrdr://host?d=…`)或主機配對連結(`purrdr://pair?…`)。設定 tab 出現時帶入新增主機編輯器，之後清掉。
     public var pendingHostImport: URL?
-    /// 等著開編輯頁的主機(點了主機服務通知,#293)。設定 tab 出現時推入它的編輯器，之後清掉。
-    public var pendingHostEditor: UUID?
+    /// 等著開「主機服務」子頁的主機(點了主機服務通知,#293、#1146)。設定 tab 出現時推入[主機詳細頁, 主機服務]，之後清掉。
+    public var pendingHostService: UUID?
     /// 要開所有主機用量頁(點了方案用量通知或聊天面板的入口);設定 tab 開啟後清掉。
     public var pendingAllUsage = false
     /// 點了新裝置核准通知(#1016):核准提示看到它變動,就讓那台主機按過「稍後」的請求重新出現。`count` 讓連點同一台也算變動。
@@ -265,9 +265,16 @@ public final class TopNavigationModel {
         sheet = nil
     }
 
-    /// 點了主機服務通知：選設定 tab 並推入那台主機的編輯頁(主機服務區塊在那裡)。
-    public func openHostEditor(_ id: UUID) {
-        pendingHostEditor = id
+    /// 點了主機服務通知:選設定 tab 並推入那台主機的「主機服務」子頁(版本與更新在那裡,#1146、ADR-0029)。
+    public func openHostService(_ id: UUID) {
+        pendingHostService = id
+        tab = .settings
+        sheet = nil
+    }
+
+    /// 點了主機離線／已恢復通知:選設定 tab 並推入那台主機的詳細頁(狀態在那裡,#1146、ADR-0029)。
+    public func openHostPage(_ id: UUID) {
+        pendingSettingsHost = id
         tab = .settings
         sheet = nil
     }
@@ -294,16 +301,16 @@ public final class TopNavigationModel {
     }
 
     /// 點了通知(#668):收起 sheet;聊天類通知(已開出聊天)一律切回聊天 tab,不論目前在哪個 tab;
-    /// 主機服務通知開那台主機的編輯頁;每日上限通知切到設定 tab 開帳號頁;測試通知(`nil`)只收起 sheet、不換 tab。
+    /// 主機服務通知開那台主機的主機服務子頁、主機離線／恢復開主機詳細頁;每日上限通知切到設定 tab 開帳號頁;測試通知(`nil`)只收起 sheet、不換 tab。
     public func openPushDestination(_ destination: PushDestination?) {
         sheet = nil
         switch destination {
         case .chat(let route):
             tab = .chats
             openChat(route)
-        case .hostEditor(let id): openHostEditor(id)
+        case .hostService(let id): openHostService(id)
         case .accountNotifications: openAccount()
-        case .hostPage(let id): openHostEditor(id)
+        case .hostPage(let id): openHostPage(id)
         case .allUsage: openAllUsage()
         case .deviceApproval(let id):
             tab = .chats
