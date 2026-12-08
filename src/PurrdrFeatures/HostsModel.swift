@@ -471,13 +471,14 @@ public final class HostsModel {
         return host.supportsLoginShell || state.hasLoginShell != false
     }
 
-    /// 登入 Shell 入口:SSH 主機,或 HTTPS 主機且主機服務有 `login_shell`;唯讀裝置沒有;範例主機有(`configuration` 為 `nil`)。
+    /// 登入 Shell 入口:SSH 主機,或 HTTPS 主機且主機服務有 `login_shell`;唯讀裝置也有入口(畫面停用並說明,#1110);範例主機有(`configuration` 為 `nil`)。
     /// 檔案 tab 與「⋯」選單的判斷是另一回事,仍只看 `supportsLoginShell`(SSH)。
     static func showsLoginShell(_ configuration: HostConfiguration?, isReady: Bool, state: HostState?) -> Bool {
         guard isReady else { return false }
         guard let configuration else { return true }
+        // 中繼主機一律沒有登入 Shell 入口(#1112)。
         if configuration.connectionMethod == .relay { return false }
-        if state?.readOnly.isReadOnly == true { return false }
+        // 唯讀裝置也列出入口(#1110):主機詳細頁顯示它不能開的白話說明,不是整個藏起來。
         if configuration.supportsLoginShell { return true }
         return state?.hasLoginShell == true
     }

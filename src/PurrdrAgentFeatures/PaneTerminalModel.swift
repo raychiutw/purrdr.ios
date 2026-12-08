@@ -501,7 +501,7 @@ public final class PaneTerminalModel: TerminalSessionModel, NavigationBarHiding,
         clearPendingScrolls()
         noteInput()
         if !modifiers.isEmpty, let text = String(data: data, encoding: .utf8), text.count == 1, let character = text.first {
-            press(.character(character))
+            press(TerminalKey(typed: character))
             return
         }
         outbox?.yield(.bytes(data))
