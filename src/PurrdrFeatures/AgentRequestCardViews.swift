@@ -278,11 +278,12 @@ struct OtherAgentsWaitingRow: View {
     let paneID: String
     /// 其他 Pane 在聊天列上的名稱(卡片上方標示是哪個 Agent)。
     let label: (String) -> String
+    @Environment(\.hidesOtherAgentsWaiting) private var hidden
     @State private var isPresented = false
 
     var body: some View {
         let count = requests.otherAwaitingCount(excludingPane: paneID)
-        if count > 0 {
+        if count > 0, !hidden {
             Button {
                 isPresented = true
             } label: {
