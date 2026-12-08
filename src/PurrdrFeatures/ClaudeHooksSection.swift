@@ -38,14 +38,14 @@ struct ClaudeHooksSection: View {
             content()
             if let error = model.actionError {
                 ErrorLabel(error.text, area: "ClaudeHooksSection", error: error.descriptor)
-                    .font(.footnote)
+                    .font(.footnote) // help:exempt 錯誤訊息,非說明
                     .accessibilityIdentifier("hostStatus.claudeHook.actionError")
             }
         } header: {
             Text("Claude Code Hook")
                 .foregroundStyle(.secondaryText)
-        } footer: {
-            footer
+        } footer: { // help:exempt 停用原因
+            footerNote
         }
     }
 
@@ -62,16 +62,12 @@ struct ClaudeHooksSection: View {
     }
 
     @ViewBuilder
-    private var footer: some View {
+    private var footerNote: some View {
         if case .loaded(let state) = model.content, !state.isActive, !model.isReadOnly {
             if state.lockedReason != nil {
                 Text("Claude Code’s settings on this host don’t allow turning this on.")
                     .foregroundStyle(.secondaryText)
                     .accessibilityIdentifier("hostStatus.claudeHook.locked")
-            } else {
-                Text("Turn this on to answer Claude Code’s questions and approve its requests from your phone.")
-                    .foregroundStyle(.secondaryText)
-                    .accessibilityIdentifier("hostStatus.claudeHook.offHint")
             }
         } else if model.isReadOnly, case .loaded = model.content {
             Text("This device is paired read-only, so it can’t change the Claude Code hook.")
@@ -130,7 +126,7 @@ struct ClaudeHookOffer: View {
                             .claudeHooksConfirmation(hooks)
                         if let error = hooks.actionError {
                             ErrorLabel(error.text, area: "ClaudeHookOffer", error: error.descriptor)
-                                .font(.footnote)
+                                .font(.footnote) // help:exempt 錯誤訊息,非說明
                                 .accessibilityIdentifier("prompt.claudeHook.error")
                         }
                     }

@@ -55,7 +55,7 @@ struct HostUsageSection: View {
                     }
                 if let message = model.message {
                     ErrorLabel(message.text, area: "HostUsage", error: message.descriptor)
-                        .font(.footnote)
+                        .font(.footnote) // help:exempt 錯誤訊息,非說明
                         .accessibilityIdentifier("usage.message")
                 }
                 if model.canTurnOff { options }
@@ -72,8 +72,8 @@ struct HostUsageSection: View {
                     Spacer()
                     HelpInfoButton(topic: .usageReading)
                 }
-            } footer: {
-                footer
+            } footer: { // help:exempt 資料更新時間,非說明
+                footerNote
             }
         }
     }
@@ -189,19 +189,10 @@ struct HostUsageSection: View {
 
     // MARK: 說明
 
-    /// 查詢方式(DESIGN.md)與來源說明。
+    /// 資料更新時間(查詢方式的說明改放 `HelpTopic.usageReading`)。
     @ViewBuilder
-    private var footer: some View {
+    private var footerNote: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if let cost = model.cost {
-                Group {
-                    if cost.refreshesAutomatically {
-                        Label("Uses no tokens or data · Refreshes automatically while open", systemImage: "arrow.clockwise")
-                    } else {
-                        Label("Uses data, not tokens · Pull down to check again", systemImage: "hand.draw")
-                    }
-                }
-            }
             if case .loaded(let usage) = model.state, !model.cards.isEmpty {
                 copy.footnote(PlanUsagePresentation.asOf(usage, now: .now))
             }

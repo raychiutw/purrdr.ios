@@ -50,7 +50,7 @@ public struct PlusView: View {
                 Section {
                     Label("Purrdr Plus is on", systemImage: "checkmark.circle.fill")
                         .font(.headline)
-                } footer: {
+                } footer: { // help:exempt 購買確認狀態
                     Text("Your purchase is confirmed with Apple. Purrdr will finish confirming it the next time it’s online.")
                 }
                 .accessibilityIdentifier("plus.provisional")
@@ -135,7 +135,7 @@ public struct PlusView: View {
                     .listAction()
                     .accessibilityIdentifier("plus.manage")
             }
-        } footer: {
+        } footer: { // help:exempt (b) 訂閱計費揭露(App Store 3.1.2)
             if subscription.store == .appStore {
                 Text("Billed by Apple. If you cancel, you can use Purrdr Plus until the end of the current period.")
             } else {
@@ -167,14 +167,6 @@ public struct PlusView: View {
             }
         } header: {
             Text(showsStatus ? "Your Plus Includes" : "Purrdr Plus Includes")
-        } footer: {
-            Group {
-                if !showsStatus {
-                    Text("Chat, terminal, and the Demo host don’t need a subscription.")
-                }
-            }
-            // 系統預設的 footer 顏色在這頁的底色上對比不足(稽核「Contrast nearly passed」),改用 App 的次要文字色。
-            .foregroundStyle(.secondaryText)
         }
     }
 
@@ -219,7 +211,7 @@ public struct PlusView: View {
                 subscribeButton
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
-            } footer: {
+            } footer: { // help:exempt (b) 訂閱條款就地揭露(App Store 3.1.2)
                 if let plan = selectedPlan {
                     Text(plan.disclosure)
                         .fixedSize(horizontal: false, vertical: true)
@@ -364,7 +356,7 @@ struct PlusFeatureRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                 Text(detail)
-                    .font(.footnote)
+                    .font(.footnote) // help:exempt (b) 每期提供內容的揭露(App Store 3.1.2)
                     .foregroundStyle(.secondaryText)
             }
             Spacer(minLength: 8)

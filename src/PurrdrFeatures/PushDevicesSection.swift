@@ -46,9 +46,11 @@ struct PushDevicesView: View {
                         model.pendingAction = .turnOff(device)
                     }
                 }
-            } footer: {
-                Text("Tap a device to rename it or turn off its notifications without signing it out. Turning off a device stops its notifications from every host, even if it’s lost.")
-                    .foregroundStyle(.secondaryText)
+            } header: {
+                HStack {
+                    Spacer()
+                    HelpInfoButton(topic: .pushDevices)
+                }
             }
         }
         .appGroupedList()

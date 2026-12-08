@@ -62,7 +62,7 @@ struct HostServiceSection<Extra: View>: View {
         } header: {
             Text("Host Service")
                 .foregroundStyle(.secondaryText)
-        } footer: {
+        } footer: { // help:exempt 唯讀裝置的停用原因
             if model.isReadOnly, case .loaded = model.content {
                 Text("This device is paired read-only, so it can’t update the host service or change automatic updates.")
                     .foregroundStyle(.secondaryText)
@@ -123,7 +123,7 @@ struct HostServiceSection<Extra: View>: View {
             .accessibilityIdentifier("hostStatus.hostService.autoUpdate")
         if let error = model.autoUpdateError {
             ErrorLabel(error.text, area: "HostServiceSection", error: error.descriptor)
-                .font(.footnote)
+                .font(.footnote) // help:exempt 錯誤訊息,非說明
                 .accessibilityIdentifier("hostStatus.hostService.autoUpdateError")
         }
         if let row = model.channelRow {
@@ -139,7 +139,7 @@ struct HostServiceSection<Extra: View>: View {
                     }
                 }
                 Text(verbatim: last.result)
-                    .font(.footnote)
+                    .font(.footnote) // help:exempt 更新結果,非說明
                     .foregroundStyle(.secondaryText)
             }
             .accessibilityElement(children: .combine)
@@ -174,13 +174,13 @@ struct HostServiceSection<Extra: View>: View {
         }
         if model.isReadOnly {
             Text("This device is paired read-only, so it can’t change the update channel.")
-                .font(.footnote)
+                .font(.footnote) // help:exempt 唯讀裝置的停用原因
                 .foregroundStyle(.secondaryText)
                 .accessibilityIdentifier("hostStatus.hostService.channel.readOnly")
         }
         if let error = model.channelError {
             ErrorLabel(error.text, area: "HostServiceSection", error: error.descriptor)
-                .font(.footnote)
+                .font(.footnote) // help:exempt 錯誤訊息,非說明
                 .accessibilityIdentifier("hostStatus.hostService.channel.error")
         }
     }

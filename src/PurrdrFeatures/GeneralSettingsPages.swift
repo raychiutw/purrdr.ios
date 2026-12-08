@@ -44,9 +44,6 @@ struct GeneralNotificationsPage: View {
             } header: {
                 Text("Hosts")
                     .foregroundStyle(.secondaryText)
-            } footer: {
-                Text("To manage the devices that get notifications, open Account.")
-                    .foregroundStyle(.secondaryText)
             }
         }
         .navigationTitle("Notifications")
@@ -65,7 +62,7 @@ private struct HostNotificationRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: push.name)
                 status
-                    .font(.footnote)
+                    .font(.footnote) // help:exempt 通知狀態文字,非說明
                     .foregroundStyle(.secondaryText)
             }
         }
@@ -100,9 +97,6 @@ struct AppearanceSettingsPage: View {
                 .pickerStyle(.inline)
                 .labelsHidden()
                 .accessibilityIdentifier("settings.appearance")
-            } footer: {
-                Text("Automatic follows your device’s Light or Dark setting.")
-                    .foregroundStyle(.secondaryText)
             }
         }
         .navigationTitle("Appearance")
@@ -137,9 +131,6 @@ struct ChatAndInputSettingsPage: View {
                 .accessibilityValue(Text(model.undoSendSeconds == 0
                     ? String(localized: "Off") : String(localized: "\(model.undoSendSeconds) seconds")))
                 .accessibilityIdentifier("settings.undoSend")
-            } footer: {
-                Text("After you send, the message waits this long so you can undo it.")
-                    .foregroundStyle(.secondaryText)
             }
         }
         .navigationTitle("Chat and Input")
@@ -198,7 +189,7 @@ struct SupportSettingsPage: View {
                 ) { model.copyDiagnostics() }
                     .listAction()
                     .accessibilityIdentifier("settings.copyDiagnostics")
-            } footer: {
+            } footer: { // help:exempt 隱私揭露:複製的診斷資料包含什麼(UI 測試守住)
                 // 隱私揭露(複製的診斷資料包含什麼)保留;其他功能說明依原型拿掉(#276)。
                 Text("Diagnostics include the app version, iOS version, and number of hosts — never host names, addresses, account names, or conversations.")
                     .foregroundStyle(.secondaryText)

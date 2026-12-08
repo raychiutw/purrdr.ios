@@ -33,9 +33,11 @@ struct HostShareView: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
-            } footer: {
-                Text("Includes the address and account. Passwords and keys are never shared.")
-                    .foregroundStyle(.secondaryText)
+            } header: {
+                HStack {
+                    Spacer()
+                    HelpInfoButton(topic: .hostSharing)
+                }
             }
             Section {
                 ShareLink(item: link, subject: Text(name)) {

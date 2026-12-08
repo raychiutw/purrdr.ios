@@ -68,11 +68,12 @@ struct HostNotificationsSection: View {
                 }
             }
         } header: {
-            Text("Host Notifications")
-                .foregroundStyle(.secondaryText)
-        } footer: {
-            Text("Notifications show only the workspace name unless you turn on message preview. On Windows hosts, notifications may be delayed.")
-                .foregroundStyle(.secondaryText)
+            HStack {
+                Text("Host Notifications")
+                    .foregroundStyle(.secondaryText)
+                Spacer()
+                HelpInfoButton(topic: .notificationPrivacy)
+            }
         }
         if let push, !needsSignIn, push.support == .supported, push.model.state == .on {
             kindsSection(push)
@@ -115,7 +116,7 @@ struct HostNotificationsSection: View {
             .accessibilityIdentifier("hosts.notifications.toggle")
             if let status = statusText(push) {
                 status
-                    .font(.footnote)
+                    .font(.footnote) // help:exempt 狀態文字,非說明
                     .foregroundStyle(.secondaryText)
                     .accessibilityIdentifier("hosts.notifications.status")
             }
@@ -175,9 +176,6 @@ struct HostNotificationsSection: View {
             .disabled(model.isUpdatingPreview)
             .accessibilityValue(model.includePreview ? Text("Message Preview On") : Text("Message Preview Off"))
             .accessibilityIdentifier("hosts.notifications.preview")
-        } footer: {
-            Text("Finished and Needs You notifications show the start of the agent’s last reply.")
-                .foregroundStyle(.secondaryText)
         }
         .alert("Show Message Preview?", isPresented: $confirmingPreview) {
             Button("Turn On") { Task { await model.setIncludePreview(true) } }
@@ -201,7 +199,7 @@ struct HostNotificationsSection: View {
             .disabled(model.isUpdatingShellDone || isReadOnly)
             .accessibilityValue(model.notifyShellDone ? Text("Command Finished Notifications On") : Text("Command Finished Notifications Off"))
             .accessibilityIdentifier("hosts.notifications.shellDone")
-        } footer: {
+        } footer: { // help:exempt 唯讀裝置的停用原因
             if isReadOnly {
                 Text("This device can only view this host, so it can’t change this.")
                     .foregroundStyle(.secondaryText)
@@ -220,9 +218,6 @@ struct HostNotificationsSection: View {
             Text("Notification Types")
                 .foregroundStyle(.secondaryText)
                 .accessibilityIdentifier("hosts.notifications.kinds")
-        } footer: {
-            Text("Keep at least one. To get none, turn off notifications for this host. Devices that get notifications are managed in your account.")
-                .foregroundStyle(.secondaryText)
         }
     }
 }
