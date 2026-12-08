@@ -132,7 +132,7 @@ struct UsageContentView: View {
         if let section {
             if section.isUnsupported {
                 note(
-                    Text("Plan usage needs host service \(HostServiceRequirement.minimumVersion.description) or later. Update the host service on the host."),
+                    Text(verbatim: HostServiceUpdateHint.planUsage(minimum: HostServiceRequirement.minimumVersion.description)),
                     identifier: "usage.sheet.unsupported")
             } else {
                 ForEach(section.entries) { entry in

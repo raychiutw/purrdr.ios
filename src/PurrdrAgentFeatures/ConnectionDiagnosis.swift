@@ -108,7 +108,7 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
              SSHConnectionError.hostKeyUnverified:
             return Finding(
                 kind: .signIn, headline: String(localized: "The host didn’t let you in"),
-                steps: [Step(String(localized: "Open this host in Hosts and check how you sign in."))])
+                steps: [Step(String(localized: "Open this host in Settings > Hosts and check how you sign in."))])
         case HostServiceError.unreachable, HostServiceError.notHostService:
             return Finding(
                 kind: .link, headline: String(localized: "The host didn’t answer"),
@@ -126,7 +126,7 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
         case HostServiceBridgeError.notInstalled:
             return Finding(
                 kind: .purrdr, headline: String(localized: "Purrdr isn’t installed on the host"),
-                steps: [Step(String(localized: "In Hosts, open this host and tap Install or Update the Host Service."))])
+                steps: [Step(String(localized: "In Settings > Hosts, open this host and tap Install or Update the Host Service."))])
         case HostServiceBridgeError.updateRequired:
             return Finding(
                 kind: .purrdr, headline: String(localized: "Purrdr on the host is out of date"),
@@ -179,8 +179,8 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
     /// 沒有對應說法的錯誤回 `nil`。
     private static func identityFinding(for error: HostServiceError, method: HostConfiguration.ConnectionMethod?) -> Finding? {
         let kind: Segment.Kind = method == .https ? .link : method == .relay ? .relay : .signIn
-        let connectAgain = Step(String(localized: "In Hosts, open this host to connect again."))
-        let removeAndAdd = Step(String(localized: "If you changed this host on purpose, remove it in Hosts and add it again."))
+        let connectAgain = Step(String(localized: "In Settings > Hosts, open this host to connect again."))
+        let removeAndAdd = Step(String(localized: "If you changed this host on purpose, remove it in Settings > Hosts and add it again."))
         let checkFirst = Step(String(localized: "If you didn’t change it, don’t connect. Check the host first."))
         switch error {
         case .pairingCodeInvalid:

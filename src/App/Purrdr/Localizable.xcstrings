@@ -4924,13 +4924,13 @@
         }
       }
     },
-    "Couldn’t connect Purrdr to this host. Try again, or open this host in Hosts and tap Install or Update the Host Service." : {
+    "Couldn’t connect Purrdr to this host. Try again, or open this host in Settings > Hosts and tap Install or Update the Host Service." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Purrdr 連不上這台主機。請再試一次，或到「主機」分頁開啟這台主機，點「安裝或更新主機服務」。"
+            "value" : "Purrdr 連不上這台主機。請再試一次，或到「設定 > 主機」開啟這台主機，點「安裝或更新主機服務」。"
           }
         }
       }
@@ -7955,13 +7955,13 @@
         }
       }
     },
-    "If it keeps failing, check this host is the one you added in Hosts." : {
+    "If it keeps failing, check this host is the one you added in Settings > Hosts." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "如果一直失敗，請到「主機」確認這是你加入的那台主機。"
+            "value" : "如果一直失敗，請到「設定 > 主機」確認這是你加入的那台主機。"
           }
         }
       }
@@ -8032,13 +8032,13 @@
         }
       }
     },
-    "If you changed this host on purpose, remove it in Hosts and add it again." : {
+    "If you changed this host on purpose, remove it in Settings > Hosts and add it again." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "如果是你刻意更動，請在「主機」中移除它，再重新加入。"
+            "value" : "如果是你刻意更動，請在「設定 > 主機」中移除它，再重新加入。"
           }
         }
       }
@@ -8153,24 +8153,24 @@
         }
       }
     },
-    "In Hosts, open this host and tap Install or Update the Host Service." : {
+    "In Settings > Hosts, open this host and tap Install or Update the Host Service." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在主機清單打開這台主機，點「安裝或更新主機服務」。"
+            "value" : "在「設定 > 主機」打開這台主機，點「安裝或更新主機服務」。"
           }
         }
       }
     },
-    "In Hosts, open this host to connect again." : {
+    "In Settings > Hosts, open this host to connect again." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在「主機」中開啟這台主機，重新連線。"
+            "value" : "在「設定 > 主機」中開啟這台主機，重新連線。"
           }
         }
       }
@@ -11321,24 +11321,24 @@
         }
       }
     },
-    "Open this host in Hosts and check how you sign in." : {
+    "Open this host in Settings > Hosts and check how you sign in." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在主機清單打開這台主機，檢查登入方式。"
+            "value" : "在「設定 > 主機」打開這台主機，檢查登入方式。"
           }
         }
       }
     },
-    "Open this host’s settings in Hosts and choose another way to connect." : {
+    "Open Settings > Hosts, pick this host, and choose another way to connect." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請到「主機」開啟這台主機的設定，改用其他連線方式。"
+            "value" : "請到「設定 > 主機」開啟這台主機的設定，改用其他連線方式。"
           }
         }
       }
@@ -11519,13 +11519,13 @@
         }
       }
     },
-    "Or open this host’s settings in Hosts and choose another way to connect." : {
+    "Or open Settings > Hosts, pick this host, and choose another way to connect." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "或到「主機」開啟這台主機的設定，改用其他連線方式。"
+            "value" : "或到「設定 > 主機」開啟這台主機的設定，改用其他連線方式。"
           }
         }
       }
@@ -12158,13 +12158,13 @@
         }
       }
     },
-    "Plan usage needs host service %@ or later. Update the host service on the host." : {
+    "Plan usage needs host service %@ or later. In Settings > Hosts, open this host to update it." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要看用量,請先把主機服務更新到 %@ 以上。更新方式在主機上操作。"
+            "value" : "要看用量，請先把主機服務更新到 %@ 以上。在「設定 > 主機」打開這台主機來更新。"
           }
         }
       }
@@ -12807,13 +12807,13 @@
         }
       }
     },
-    "Purrdr isn’t set up on this host yet. In Hosts, open this host and tap Install or Update the Host Service." : {
+    "Purrdr isn’t set up on this host yet. In Settings > Hosts, open this host and tap Install or Update the Host Service." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台主機還沒設定好 Purrdr。請到「主機」分頁開啟這台主機，點「安裝或更新主機服務」。"
+            "value" : "這台主機還沒設定好 Purrdr。請到「設定 > 主機」開啟這台主機，點「安裝或更新主機服務」。"
           }
         }
       }
@@ -12862,13 +12862,13 @@
         }
       }
     },
-    "Purrdr on this host is out of date. In Hosts, open this host and tap Install or Update the Host Service." : {
+    "Purrdr on this host is out of date. In Settings > Hosts, open this host and tap Install or Update the Host Service." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台主機上的 Purrdr 版本太舊。請到「主機」分頁開啟這台主機，點「安裝或更新主機服務」。"
+            "value" : "這台主機上的 Purrdr 版本太舊。請到「設定 > 主機」開啟這台主機，點「安裝或更新主機服務」。"
           }
         }
       }
@@ -14591,13 +14591,13 @@
         }
       }
     },
-    "Send When Done needs the Purrdr host service on this host. Install or update it first." : {
+    "Send When Done needs a newer Purrdr host service. In Settings > Hosts, open this host to install or update it." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「做完再送」需要這台主機裝有主機服務。請先安裝或更新。"
+            "value" : "「做完再送」需要較新的主機服務。在「設定 > 主機」打開這台主機，安裝或更新。"
           }
         }
       }
@@ -17431,13 +17431,13 @@
         }
       }
     },
-    "The host doesn’t recognize this device anymore. In Hosts, open this host to connect again." : {
+    "The host doesn’t recognize this device anymore. In Settings > Hosts, open this host to connect again." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台主機已不認得這支裝置。請到「主機」分頁開啟這台主機，重新連線。"
+            "value" : "這台主機已不認得這支裝置。請到「設定 > 主機」開啟這台主機，重新連線。"
           }
         }
       }
@@ -18619,13 +18619,13 @@
         }
       }
     },
-    "This device isn’t connected to this host. In Hosts, open this host to connect again." : {
+    "This device isn’t connected to this host. In Settings > Hosts, open this host to connect again." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這支裝置還沒連上這台主機。請到「主機」分頁開啟這台主機，重新連線。"
+            "value" : "這支裝置還沒連上這台主機。請到「設定 > 主機」開啟這台主機，重新連線。"
           }
         }
       }
@@ -18663,13 +18663,13 @@
         }
       }
     },
-    "This device was removed from the host. In Hosts, open this host to connect again." : {
+    "This device was removed from the host. In Settings > Hosts, open this host to connect again." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這支裝置已被這台主機移除。請到「主機」分頁開啟這台主機，重新連線。"
+            "value" : "這支裝置已被這台主機移除。請到「設定 > 主機」開啟這台主機，重新連線。"
           }
         }
       }
@@ -19048,13 +19048,13 @@
         }
       }
     },
-    "This host hasn’t been confirmed yet. Test the connection in Hosts." : {
+    "This host hasn’t been confirmed yet. Test the connection in Settings > Hosts." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "還沒有確認這台主機，請到「主機」測試連線。"
+            "value" : "還沒有確認這台主機，請到「設定 > 主機」測試連線。"
           }
         }
       }
@@ -19081,13 +19081,13 @@
         }
       }
     },
-    "This host looks different from before. If you didn’t reinstall or reset it, stop and check it in Hosts." : {
+    "This host looks different from before. If you didn’t reinstall or reset it, stop and check it in Settings > Hosts." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這台主機看起來和之前不一樣。如果你沒有重新安裝或重置它，請停下來，到「主機」檢查。"
+            "value" : "這台主機看起來和之前不一樣。如果你沒有重新安裝或重置它，請停下來，到「設定 > 主機」檢查。"
           }
         }
       }
@@ -19423,24 +19423,24 @@
         }
       }
     },
-    "This needs a newer Purrdr host service (this host has %@). In Hosts, open this host to update the host service." : {
+    "This needs a newer Purrdr host service (this host has %@). In Settings > Hosts, open this host to update the host service." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這項功能需要較新的主機服務（這台主機是 %@）。請到「主機」分頁開啟這台主機來更新主機服務。"
+            "value" : "這項功能需要較新的主機服務（這台主機是 %@）。請到「設定 > 主機」開啟這台主機來更新主機服務。"
           }
         }
       }
     },
-    "This needs a newer Purrdr host service. In Hosts, open this host to update the host service." : {
+    "This needs a newer Purrdr host service. In Settings > Hosts, open this host to update the host service." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這項功能需要較新的主機服務。請到「主機」分頁開啟這台主機來更新主機服務。"
+            "value" : "這項功能需要較新的主機服務。請到「設定 > 主機」開啟這台主機來更新主機服務。"
           }
         }
       }
@@ -19918,13 +19918,13 @@
         }
       }
     },
-    "To connect now, open this host’s settings in Hosts and choose another way to connect." : {
+    "To connect now, open Settings > Hosts, pick this host, and choose another way to connect." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要現在連線，請到「主機」開啟這台主機的設定，改用其他連線方式。"
+            "value" : "要現在連線，請到「設定 > 主機」開啟這台主機的設定，改用其他連線方式。"
           }
         }
       }
@@ -21029,13 +21029,13 @@
         }
       }
     },
-    "Update the Purrdr host service on the host to choose folders here. For now, type the folder’s location." : {
+    "To choose folders here, open this host in Settings > Hosts and update the Purrdr host service. For now, type the folder’s location." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "更新主機上的 Purrdr 主機服務後,就能在這裡選資料夾。目前請先輸入資料夾的位置。"
+            "value" : "要在這裡選資料夾，請在「設定 > 主機」打開這台主機，更新 Purrdr 主機服務。目前請先輸入資料夾的位置。"
           }
         }
       }
@@ -23020,6 +23020,17 @@
       "extractionState" : "manual",
       "shouldTranslate" : false,
       "localizations" : {}
+    },
+    "Settings > Hosts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定 > 主機"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
