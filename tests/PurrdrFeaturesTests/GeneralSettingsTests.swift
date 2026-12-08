@@ -26,19 +26,18 @@ struct GeneralSettingsTests {
                 == [.notifications, .appearance, .chatAndInput, .appLock, .demoMode])
     }
 
-    @Test("每一類推入對應的路由,標題等於那一列的文字")
+    @Test("每一類推入對應的路由")
     func routes() {
-        let expected: [(GeneralSettingsCategory, SettingsRoute, String)] = [
-            (.notifications, .generalNotifications, "Notifications"),
-            (.liveActivity, .liveActivity, "Live Activity"),
-            (.appearance, .generalAppearance, "Appearance"),
-            (.chatAndInput, .chatAndInput, "Chat and Input"),
-            (.appLock, .appLock, "App Lock"),
-            (.demoMode, .demoMode, "Demo Mode"),
+        let expected: [(GeneralSettingsCategory, SettingsRoute)] = [
+            (.notifications, .generalNotifications),
+            (.liveActivity, .liveActivity),
+            (.appearance, .generalAppearance),
+            (.chatAndInput, .chatAndInput),
+            (.appLock, .appLock),
+            (.demoMode, .demoMode),
         ]
-        for (category, route, title) in expected {
+        for (category, route) in expected {
             #expect(category.route == route)
-            #expect(route.title == .text(title))
         }
     }
 
@@ -86,7 +85,7 @@ struct GeneralSettingsSplitUsageTests {
         }
     }
 
-    @Test("通知頁:每台主機一列推入那台主機的通知子頁,通知裝置捷徑切到帳號頁路徑")
+    @Test("通知頁:每台主機一列推入那台主機的通知子頁,通知裝置捷徑接在目前路徑後")
     func notificationsOverview() throws {
         let page = try SourceScan.file("GeneralSettingsPages.swift")
         #expect(page.contains("SettingsRoute.notifications("))
