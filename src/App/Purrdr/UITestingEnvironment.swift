@@ -71,7 +71,8 @@ enum UITestingEnvironment {
         }
         let viewFlags = LaunchEnvironment.ViewFlags(
             allowsTestingLinks: true, usesTestingSignIn: configuration.usesTestingSignIn,
-            tracksReadingDrift: configuration.tracksReadingDrift)
+            tracksReadingDrift: configuration.tracksReadingDrift,
+            hidesOtherAgentsWaiting: configuration.hidesOtherAgentsWaiting)
         let hitchLog = DiagnosticLogFile(
             directory: FileManager.default.temporaryDirectory.appending(path: "purrdr-ui-testing-hitch-\(UUID().uuidString)"))
         return LaunchEnvironment(

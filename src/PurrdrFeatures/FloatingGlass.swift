@@ -15,6 +15,8 @@ extension EnvironmentValues {
     @Entry public var allowsTestingLinks = false
     /// UI 測試用:聊天列表量測閱讀位移(驗收用)。由 composition root 依 `LaunchConfiguration.tracksReadingDrift` 注入。
     @Entry public var tracksReadingDrift = false
+    /// UI 測試用:隱藏聊天底部「另有 Agent 等你」列(#893)。由 composition root 依 `LaunchConfiguration.hidesOtherAgentsWaiting` 注入。
+    @Entry public var hidesOtherAgentsWaiting = false
 }
 
 extension View {

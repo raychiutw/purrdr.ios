@@ -128,6 +128,11 @@ public struct LaunchConfiguration: Equatable, Sendable {
     /// `-uiTestingHostKeyPrompt`:還沒有 host key pin 的 SSH 主機第一次連線時出示未信任的 host key,走到「信任這台主機?」(#613)。
     public let promptsHostKey: Bool
     public let appLockEnabled: Bool
+    /// `-showOtherAgentsWaiting`(需 `-uiTesting`):顯示聊天底部「另有 N 個 Agent 等你」列(#893)。UI 測試預設隱藏——
+    /// Demo 的 weather-app 一直在等核准,這列會把每個 ledger 聊天往上推、擠掉第一則訊息。
+    public let revealsOtherAgentsWaiting: Bool
+    /// UI 測試且沒帶 `-showOtherAgentsWaiting` 時隱藏那一列;正式環境一律顯示。
+    public var hidesOtherAgentsWaiting: Bool { isUITesting && !revealsOtherAgentsWaiting }
     public let pushTestFails: Bool
     /// 預放一筆「上次異常結束」的閃退記錄(#632)。
     public let recordsUITestingCrash: Bool
@@ -181,6 +186,7 @@ public struct LaunchConfiguration: Equatable, Sendable {
         seedsLargeImageClipboard = isUITesting && has(.uiTestingLargeImageClipboard)
         promptsHostKey = has(.uiTestingHostKeyPrompt)
         appLockEnabled = has(.uiTestingAppLock)
+        revealsOtherAgentsWaiting = isUITesting && has(.showOtherAgentsWaiting)
         pushTestFails = has(.uiTestingPushTestFails)
         recordsUITestingCrash = isUITesting && has(.uiTestingCrashRecord)
         disablesPlus = isUITesting && has(.uiTestingPlusOff)

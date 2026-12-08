@@ -31,6 +31,7 @@ public enum LaunchFlag: String, CaseIterable, Sendable {
     case seedUnpairedHTTPSHost = "-seedUnpairedHTTPSHost"
     case seedUnreachableHost = "-seedUnreachableHost"
     case selectDemo = "-selectDemo"
+    case showOtherAgentsWaiting = "-showOtherAgentsWaiting"
     case showWelcome = "-showWelcome"
     case uiTesting = "-uiTesting"
     case uiTestingAnimations = "-uiTestingAnimations"
