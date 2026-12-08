@@ -446,7 +446,7 @@ final class DailySmokeUITests: XCTestCase {
     }
 
     /// 模擬上架版(Purrdr Plus 編譯開關關閉,#678):帳號頁有登入與設定,沒有 Plus 卡、付費牆入口與主機同步,也沒有主機通知(#742);
-    /// 主機首頁的通知區看得到今日上限、沒有主機同步;新增主機引導最後一頁照常有通知開關。
+    /// 帳號頁看得到今日上限、主機通知區沒有,主機首頁沒有主機同步;新增主機引導最後一頁照常有通知開關。
     @MainActor
     func testStoreBuildAccount() {
         let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusOff, .uiTestingMember, .seedHost])
@@ -454,6 +454,10 @@ final class DailySmokeUITests: XCTestCase {
             app.openAccountSheet()
             XCTAssertTrue(app.element("member.pushDevices").exists || app.scrollSheet("sheet.account", to: app.element("member.pushDevices"), search: .both, timeout: 5), "上架版帳號頁沒有通知裝置")
             XCTAssertFalse(app.element("account.notifications").exists, "帳號頁不該有通知列(通知在主機首頁)")
+            // 今日推播上限是帳號層級,只在帳號頁一處(ADR-0028;#1147,尚未跑過)。
+            let dailyLimit = app.descendants(matching: .any)["hosts.push.usage"].firstMatch
+            XCTAssertTrue(dailyLimit.waitUntilExists(timeout: 10) || app.scrollSheet("sheet.account", to: dailyLimit, search: .both, timeout: 5), "帳號頁沒有今日上限")
+            XCTAssertTrue(dailyLimit.label.contains("23") && dailyLimit.label.contains("100"), "今日上限列內容不對:\(dailyLimit.label)")
             XCTAssertFalse(app.element("account.plusCard").exists, "上架版不該有 Plus 卡")
             XCTAssertFalse(app.element("account.plusCard.status").exists, "上架版不該有 Plus 卡")
             XCTAssertFalse(app.buttons["account.plusCard.primary"].exists, "上架版不該有開通 Plus 的按鈕")
@@ -463,12 +467,10 @@ final class DailySmokeUITests: XCTestCase {
             app.closeAccountSheet()
             XCTAssertTrue(app.tabBars.firstMatch.waitUntilExists(timeout: 5), "關閉後 tab bar 沒有回來")
         }
-        step("主機首頁的通知區看得到今日上限,沒有主機同步與付費牆") {
+        step("主機首頁的通知區沒有今日上限(只在帳號頁),也沒有主機同步與付費牆") {
             app.openHostDetail()
             app.openHostNotifications()
-            let summary = app.descendants(matching: .any)["hosts.push.usage"].firstMatch
-            XCTAssertTrue(app.scrollIntoView(summary, search: .down, limit: 10, timeout: 10), "主機首頁沒有今日上限")
-            XCTAssertTrue(summary.label.contains("23") && summary.label.contains("100"), "今日上限列內容不對:\(summary.label)")
+            XCTAssertFalse(app.descendants(matching: .any)["hosts.push.usage"].firstMatch.exists, "主機通知區不該重複今日上限")
             app.goBackOnePage()
             XCTAssertFalse(app.element("hosts.sync").exists || app.element("hosts.sync.signIn").exists, "上架版主機首頁不該有主機同步")
             XCTAssertFalse(app.element("plus.benefits").exists, "上架版不該有付費牆")

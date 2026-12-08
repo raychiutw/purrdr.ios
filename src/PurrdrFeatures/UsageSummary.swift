@@ -21,8 +21,8 @@ public struct UsageSummary: Equatable, Sendable {
         public var name: String {
             switch self {
             case .context: String(localized: "Context")
-            case .currentSession: String(localized: "Current Session")
-            case .weekly: String(localized: "Weekly Limit")
+            case .currentSession: String(localized: PlanUsage.Period.Kind.fiveHour.name)
+            case .weekly: String(localized: PlanUsage.Period.Kind.week.name)
             }
         }
     }

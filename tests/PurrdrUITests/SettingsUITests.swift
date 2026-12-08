@@ -43,14 +43,14 @@ final class SettingsUITests: XCTestCase {
         XCTAssertFalse(showAgain.isEnabled, "沒登入時「重新顯示」要停用")
         app.buttons["BackButton"].firstMatch.tap()
 
-        // 聊天與輸入:Return 送出、觸覺、送出可撤回(0–10 秒的 Stepper,說明在註腳)、用量顯示。
+        // 聊天與輸入:Return 送出、觸覺、送出可撤回(0–10 秒的 Stepper,說明在註腳)。
         app.openSettingsPage("chatAndInput")
         XCTAssertTrue(app.staticTexts["Keyboard and Haptics"].firstMatch.waitUntilExists(timeout: 5), "聊天與輸入沒有「鍵盤與觸覺」")
         let undoSend = app.steppers["settings.undoSend"].firstMatch
         app.scrollIntoView(undoSend, search: .down)
         XCTAssertTrue(undoSend.exists, "聊天與輸入沒有送出可撤回")
         XCTAssertTrue(app.staticTexts["After you send, the message waits this long so you can undo it."].firstMatch.exists)
-        for identifier in ["settings.returnSends", "settings.haptics", "settings.planUsageDisplay"] {
+        for identifier in ["settings.returnSends", "settings.haptics"] {
             let entry = app.element(identifier)
             app.scrollIntoView(entry, search: .both)
             XCTAssertTrue(entry.waitUntilExists(timeout: 5), "聊天與輸入沒有 \(identifier)")

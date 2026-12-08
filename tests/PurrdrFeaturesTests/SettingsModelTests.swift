@@ -155,27 +155,7 @@ struct SettingsModelTests {
         #expect(Self.model(defaults: defaults).appearance == .dark)
     }
 
-    @Test("用量顯示預設已用,改了存起來;既有偏好(剩餘)不受影響;方案用量畫面的 model 讀同一個 key(#420)")
-    func planUsageDisplayDefaultsUsedAndPersists() {
-        let defaults = UserDefaults(suiteName: "settings-\(UUID().uuidString)")!
-        let model = Self.model(defaults: defaults)
-        #expect(model.planUsageDisplay == .used)
-
-        model.planUsageDisplay = .remaining
-        #expect(Self.model(defaults: defaults).planUsageDisplay == .remaining)
-
-        model.planUsageDisplay = .used
-
-        #expect(Self.model(defaults: defaults).planUsageDisplay == .used)
-        let hostID = HostSelection.host(UUID())
-        let usage = PlanUsageModel(
-            hosts: [HostOption(id: hostID, name: "Mac")], fallback: hostID, store: InMemoryPlanUsageSelectionStore(),
-            defaults: defaults
-        ) { _, _ in nil }
-        #expect(usage.display == .used)
-    }
-
-    @Test("方案用量畫面開著期間在設定改了用量顯示,下次出現就跟著變")
+    @Test("方案用量畫面開著期間在所有主機用量頁改了用量顯示,下次出現就跟著變")
     func planUsageReadsDisplayAgainWhenAppearing() {
         let defaults = UserDefaults(suiteName: "settings-\(UUID().uuidString)")!
         PlanUsageModel.Display.remaining.store(in: defaults)
@@ -186,21 +166,11 @@ struct SettingsModelTests {
         ) { _, _ in nil }
         #expect(usage.display == .remaining)
 
-        Self.model(defaults: defaults).planUsageDisplay = .used
+        PlanUsageModel.Display.used.store(in: defaults)
         usage.appeared()
 
         #expect(usage.display == .used)
         usage.disappeared()
-    }
-
-    @Test("設定 tab 改用量顯示,全 app 共用的用量顯示設定(用量區與 context)立即跟著變(#389)")
-    func planUsageDisplayUpdatesSharedSetting() {
-        let defaults = UserDefaults(suiteName: "settings-\(UUID().uuidString)")!
-        let shared = UsageDisplaySetting(defaults: defaults)
-        let model = Self.model(defaults: defaults, usageDisplay: shared)
-        #expect(shared.display == .used)
-        model.planUsageDisplay = .remaining
-        #expect(shared.display == .remaining)
     }
 
     @Test("版本字顯示 app 版本與 build")

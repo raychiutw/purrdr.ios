@@ -59,7 +59,6 @@ struct HostNotificationsSection: View {
                     title: "Sign-In Required", message: "Sign in to your account to get notifications from this host.",
                     identifier: "hosts.notifications.signIn", signIn: openAccount)
             } else if let push {
-                if let usage = hosts.pushUsage?.usage { PushUsageRow(usage: usage) }
                 switchRows(push)
                 if case .needsHostService(_, let update) = push.support {
                     HostServicePushUpdateRow(update: update)
@@ -87,7 +86,6 @@ struct HostNotificationsSection: View {
 
     private func load() async {
         guard !needsSignIn else { return }
-        await hosts.pushUsage?.load()
         // 只查已開啟的主機:未開啟的不為了顯示裝置數另開連線。
         if let push, push.support == .supported, push.model.state == .on {
             await push.model.refreshKindSettings()

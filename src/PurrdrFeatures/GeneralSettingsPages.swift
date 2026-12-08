@@ -149,20 +149,6 @@ struct ChatAndInputSettingsPage: View {
                 Text("After you send, the message waits this long so you can undo it.")
                     .foregroundStyle(.secondaryText)
             }
-
-            // 方案用量顯示已用或剩餘(#393;全域,方案用量畫面沿用)。
-            Section {
-                Picker("Usage Display", selection: $model.planUsageDisplay) {
-                    Text("Used").tag(PlanUsageModel.Display.used)
-                    Text("Remaining").tag(PlanUsageModel.Display.remaining)
-                }
-                .pickerStyle(.inline)
-                .labelsHidden()
-                .accessibilityIdentifier("settings.planUsageDisplay")
-            } header: {
-                Text("Usage Display")
-                    .foregroundStyle(.secondaryText)
-            }
         }
         .navigationTitle("Chat and Input")
         .hidesCollapsedTitle()

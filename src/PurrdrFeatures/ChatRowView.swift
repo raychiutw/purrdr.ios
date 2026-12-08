@@ -12,6 +12,7 @@ struct ChatRowView: View {
     /// 「需要你」段落裡最新轉變那一列尾端的「剛剛」(#531);其他列 `nil`。
     var justNowText: String?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.usageSections) private var usageContext
 
     /// 設計稿標註:上內距 14、下內距 16、左右 16。
     static let rowInsets = EdgeInsets(top: 14, leading: 16, bottom: 16, trailing: 16)
@@ -112,7 +113,7 @@ struct ChatRowView: View {
                         .foregroundStyle(Color.secondaryText)
                 }
                 if let percent = content.contextPercent {
-                    ContextMeter(percent: percent)
+                    ContextMeter(percent: percent, display: usageContext?.display.display ?? .used)
                 }
             }
             .frame(minWidth: isStacked ? nil : 58, alignment: isStacked ? .leading : .trailing)
