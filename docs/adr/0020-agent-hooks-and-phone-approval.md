@@ -95,3 +95,12 @@ Codex 的共用 app-server daemon 讓主機服務能收到 Codex 的核准與提
 - **Claude Code 專屬的維持專屬**:hook 開啟入口以 Agent 種類判斷(`isClaudeChat`),Codex 的聊天不出現、也不去讀 hook 狀態。
 - **Demo**:`-demoCodexRequests`(`DemoHost.Scenario.codexRequests`):notes(Codex,`w3:p1`)一開始有一張 Bash 核准卡,答了之後接著一張提問卡;拒絕並附理由時回報理由沒送到。UI 測試 `ConversationUITests.testCodexApprovalThenQuestionCards`。
 - **未驗證**:真 Codex(macOS、共用 daemon)的核准與提問、兩邊先答先贏,待使用者實機驗證。
+
+## 補遺(2026-12-08):Agent 設定單一呈現(#1148、spec #1144)
+
+**只改呈現位置,不改同意規則**:Agent 整合(每台主機同意一次、「之後再說」被記住、`AgentIntegrationModel` 狀態機)與各種 hook 的確認(每次都問、不記住)都照舊,上面所有決定不變。
+
+- **啟用開關在 Agent 列表頁**(設定 > 主機 > Agent):每種 Agent 一組,列上就是 switch;下一列進詳細頁,整合沒裝或剛裝失敗時(已啟用且偵測到)直接標「Needs Setup」,不必進到第 4 層才看得到(`AgentSetupPresentation.needsSetup`)。
+- **詳細頁的整合與 hook 同在預設收起的「Advanced」**:整合列(`AgentIntegrationRow`)、Claude Code hook、Antigravity 手機核准、Codex 標題設定同一區;兩套安裝的同意仍分開,不合併。需要設定、安裝中或裝好等重開時預設展開,使用者點過就照使用者的。
+- **整合安裝文案只有一份來源**:`AgentIntegrationCopy`(標題、各情境說明、唯讀說明、重開提示)。聊天卡片 `AgentIntegrationCard`、提問／核准卡入口 `TerminalAnswerIntegrationOffer`(重用同一張卡)與設定頁整合列共用它;失敗原因與手動指令仍由 `AgentIntegrationModel` 給。
+- 聊天(動線 C)、新增聊天(動線 B)、新增主機引導的位置與行為不變。
