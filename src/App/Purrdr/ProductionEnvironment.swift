@@ -79,7 +79,7 @@ enum ProductionEnvironment {
                 return HostsDependencies(
                     stores: HostsStores(
                         hosts: KeychainHostStore(), selection: UserDefaultsHostSelectionStore(), currentHost: UserDefaultsCurrentHostStore(),
-                        planUsageSelection: UserDefaultsPlanUsageSelectionStore(), usageReading: UsageDisplaySetting(defaults: .standard),
+                        planUsageSelection: UserDefaultsPlanUsageSelectionStore(), usageDisplay: UsageDisplaySetting(defaults: .standard),
                         hostPicker: UserDefaultsHostPickerStore(), chatPreferences: UserDefaultsHostChatPreferencesStore(),
                         hostIcons: UserDefaultsHostIconStore(), conversationCache: cache, skeletonRowCounts: skeletonRowCounts,
                         // 離線佇列存在 Keychain(僅此裝置、不進備份),App 重開仍在(#301、#575)。

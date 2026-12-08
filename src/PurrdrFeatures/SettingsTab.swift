@@ -217,7 +217,7 @@ struct SettingsTab: View {
             case .loginShell(let selection):
                 LoginShellTool(hosts: hosts, host: selection)
             case .allUsage:
-                CrossHostUsageView(model: hosts.screens.crossHostUsage(), display: hosts.usageReading)
+                CrossHostUsageView(model: hosts.screens.crossHostUsage(), display: hosts.usageDisplay)
             case .account:
                 accountPage
             case .plus:

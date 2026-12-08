@@ -28,7 +28,7 @@ struct OpenAllUsageAction {
 extension UsageSectionContext {
     init(hosts: HostsModel) {
         self.init(
-            display: hosts.usageReading,
+            display: hosts.usageDisplay,
             section: { hosts.member(for: $0).usageSection(agents: $1, detectsInstallation: $2) },
             planUsage: { hosts.screens.planUsage(host: $0, agent: $1) })
     }

@@ -110,7 +110,7 @@ extension HostMember {
         let enabled = environment.roster.enabledAgents(on: host)
         let shown = agents.filter { HostAgentSettings.showsUsage(of: $0, enabled: enabled) }
         return UsageSectionModel(
-            hostName: environment.roster.name(of: host), agents: shown, display: environment.usageReading, detectsInstallation: detectsInstallation
+            hostName: environment.roster.name(of: host), agents: shown, display: environment.usageDisplay, detectsInstallation: detectsInstallation
         ) { [self] agent in
             planUsageSource(for: agent)
         }

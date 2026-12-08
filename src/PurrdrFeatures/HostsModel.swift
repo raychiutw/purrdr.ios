@@ -153,7 +153,7 @@ public final class HostsModel {
     /// 所有主機用量最後讀到的值(連不上時顯示上次的值)。
     let crossHostUsageCache = CrossHostUsageCache()
     /// 用量的「已用／剩餘」全域設定(#389):主機首頁用量區、context 與設定共用同一份。
-    public let usageReading: UsageDisplaySetting
+    public let usageDisplay: UsageDisplaySetting
     /// 登入 Shell、檔案上次選的電腦(#245)。
     let hostPickerStore: any HostPickerStore
     private let demoChannel: any HostChannel
@@ -233,7 +233,7 @@ public final class HostsModel {
         selectionStore: any HostSelectionStore = InMemoryHostSelectionStore(),
         currentHost currentHostStore: any CurrentHostStore = InMemoryCurrentHostStore(),
         planUsageSelection: any PlanUsageSelectionStore = InMemoryPlanUsageSelectionStore(),
-        usageReading: UsageDisplaySetting = UsageDisplaySetting(),
+        usageDisplay: UsageDisplaySetting = UsageDisplaySetting(),
         hostPicker hostPickerStore: any HostPickerStore = InMemoryHostPickerStore(),
         demoConsent: any HostWriteConsentStore = InMemoryHostWriteConsentStore(),
         hostConsent: any HostWriteConsentStore = InMemoryHostWriteConsentStore(), credentials: HostCredentials = HostCredentials(),
@@ -260,7 +260,7 @@ public final class HostsModel {
         self.selectionStore = selectionStore
         self.currentHostStore = currentHostStore
         self.planUsageSelection = planUsageSelection
-        self.usageReading = usageReading
+        self.usageDisplay = usageDisplay
         self.hostPickerStore = hostPickerStore
         self.demoChannel = demoChannel
         self.demoFiles = demoFiles
@@ -312,7 +312,7 @@ public final class HostsModel {
             publicModelCatalog: publicModelCatalog,
             reviewPrompt: { [weak self] in self?.reviewPrompt },
             skeletonRowCounts: skeletonRowCounts,
-            usageReading: usageReading,
+            usageDisplay: usageDisplay,
             hostConsent: hostConsent,
             agentIntegrationConsent: agentIntegrationConsent,
             questionDrafts: { host in

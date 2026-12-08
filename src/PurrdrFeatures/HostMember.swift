@@ -26,7 +26,7 @@ struct HostMemberEnvironment {
     var publicModelCatalog: (any PublicModelCatalogFetching)?
     var reviewPrompt: @MainActor () -> ReviewPrompt? = { nil }
     var skeletonRowCounts: any SkeletonRowCountStore = InMemorySkeletonRowCountStore()
-    var usageReading = UsageDisplaySetting()
+    var usageDisplay = UsageDisplaySetting()
     var hostConsent: any HostWriteConsentStore = InMemoryHostWriteConsentStore()
     /// 各主機的 Agent 整合同意與「之後再說」(#828)。
     var agentIntegrationConsent: any AgentIntegrationConsentStoring = InMemoryAgentIntegrationConsent()

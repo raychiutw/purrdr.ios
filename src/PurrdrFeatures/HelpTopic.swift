@@ -11,21 +11,21 @@ import Foundation
 /// 英文是 key,繁體中文在 String Catalog。新增主題:加一個 case、標題與內容,畫面用 `HelpInfoButton(topic:)`,
 /// 再跑 `scripts/strings.sh sync` 補 zh-Hant;`HelpTopicCatalogTests` 擋缺翻譯與沒人用的孤兒主題。
 enum HelpTopic: String, CaseIterable, Identifiable {
-    case usageReading
+    case usageDisplay
 
     var id: String { rawValue }
 
     /// 說明頁標題,也是「!」鈕 VoiceOver 名稱裡的主題。
     var title: LocalizedStringResource {
         switch self {
-        case .usageReading: "Plan Usage"
+        case .usageDisplay: "Plan Usage"
         }
     }
 
     /// 說明頁內容,一段一句,不寫技術名詞與原理。
     var paragraphs: [LocalizedStringResource] {
         switch self {
-        case .usageReading: [
+        case .usageDisplay: [
             "Plan usage is read from your host. It shows how much of your Agent plan you have used.",
             "Checking it doesn’t use any of your tokens.",
             "Pull down to check again.",

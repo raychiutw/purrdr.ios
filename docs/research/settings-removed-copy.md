@@ -9,7 +9,7 @@ spec #1152、票 #1153(格式與守門)、#1154(逐頁清理)。設定畫面預�
 - **原位置**寫「檔名:區塊或識別碼」,例如 `HostUsageSection.swift:用量區 footer`;行號會過期,不寫。
 - **處置**只有兩種,`SettingsHelpCopyGuardTests` 會檢查格式:
   - `刪除`:移除、不進說明頁。
-  - `進說明頁:<主題>`:改由「!」鈕開出,`<主題>` 是 `HelpTopic` 的 case 名稱(例如 `進說明頁:usageReading`),該主題必須存在。
+  - `進說明頁:<主題>`:改由「!」鈕開出,`<主題>` 是 `HelpTopic` 的 case 名稱(例如 `進說明頁:usageDisplay`),該主題必須存在。
 - 準則 (b) 法規必須就地揭露、(c) 主機上要做的步驟 **原位保留**,不進這份清單,也不進說明頁。保留時在該行寫 `// help:exempt <原因>`。
 - 移除文案的同一個 PR 要:把這裡補上、跑 `scripts/strings.sh sync` 清掉不再用的 String Catalog key、把 `SettingsHelpCopyGuardTests.baseline` 對應頁面的數字調低。
 

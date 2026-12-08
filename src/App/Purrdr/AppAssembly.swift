@@ -127,7 +127,7 @@ enum AppAssembly {
         return SettingsModel(
             // 主機數只算已存的主機,不含 Demo。
             app: app, hostCount: { hosts.hosts.count }, defaults: .standard,
-            platform: SystemPlatformServices(), links: AppStoreConfiguration.settingsLinks, usageReading: hosts.usageReading,
+            platform: SystemPlatformServices(), links: AppStoreConfiguration.settingsLinks, usageDisplay: hosts.usageDisplay,
             hitchRecorder: hitchRecorder
         )
     }

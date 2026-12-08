@@ -97,7 +97,7 @@ public final class SettingsModel {
     public private(set) var hitchLogIsEmpty = false
 
     /// 用量區與 context 讀的全 app 共用設定(#389);所有主機用量頁改它(ADR-0028)。
-    public let usageReading: UsageDisplaySetting
+    public let usageDisplay: UsageDisplaySetting
 
     private let app: AppInfo
     private let hostCount: @MainActor () -> Int
@@ -108,12 +108,12 @@ public final class SettingsModel {
 
     public init(
         app: AppInfo, hostCount: @escaping @MainActor () -> Int, defaults: UserDefaults,
-        platform: any PlatformServices, links: SettingsLinks, usageReading: UsageDisplaySetting = UsageDisplaySetting(),
+        platform: any PlatformServices, links: SettingsLinks, usageDisplay: UsageDisplaySetting = UsageDisplaySetting(),
         hitchRecorder: DiagnosticRecorder? = nil
     ) {
         self.hitchRecorder = hitchRecorder
         recordsHitches = hitchRecorder?.isEnabled ?? false
-        self.usageReading = usageReading
+        self.usageDisplay = usageDisplay
         self.app = app
         self.hostCount = hostCount
         self.defaults = defaults

@@ -522,12 +522,12 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.scrollIntoView(codexCard, search: .both, limit: 10, timeout: 10), "主機 tab 的用量區沒有 Codex 5 小時圓環卡")
             XCTAssertTrue(codexCard.label.contains("Resets"), "圓環卡沒有重置時間:\(codexCard.label)")
             // 「!」說明鈕(#1153,未在本機執行):用量區標題尾端點開單一路徑說明頁,按「完成」關閉、回到原處。
-            let help = app.buttons["help.usageReading"]
+            let help = app.buttons["help.usageDisplay"]
             XCTAssertTrue(app.scrollIntoView(help, search: .up, limit: 10, timeout: 5), "用量區沒有「!」說明鈕")
             help.tap()
-            XCTAssertTrue(app.element("help.sheet.usageReading").waitUntilExists(timeout: 5), "點「!」沒有開出說明頁")
+            XCTAssertTrue(app.element("help.sheet.usageDisplay").waitUntilExists(timeout: 5), "點「!」沒有開出說明頁")
             app.buttons["help.done"].tap()
-            XCTAssertTrue(app.element("help.sheet.usageReading").waitUntilGone(timeout: 5), "按「完成」說明頁沒有關閉")
+            XCTAssertTrue(app.element("help.sheet.usageDisplay").waitUntilGone(timeout: 5), "按「完成」說明頁沒有關閉")
             XCTAssertTrue(help.waitUntilExists(timeout: 5), "關掉說明頁後沒有回到用量區")
             // 沒有 Plus 也能用通知(#675):不再鎖定;沒登入帳號時通知區是「需要登入帳號」(#742)。
             XCTAssertFalse(app.buttons["hosts.tool.notifications.locked"].exists, "通知不再需要 Plus,不該鎖定")
