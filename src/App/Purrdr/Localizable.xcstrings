@@ -7323,6 +7323,28 @@
         }
       }
     },
+    "This Page Isn’t Available" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個頁面無法使用"
+          }
+        }
+      }
+    },
+    "The host may have been removed. Go back to continue." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機可能已被移除。請返回繼續。"
+          }
+        }
+      }
+    },
     "This will be available in a later version." : {
       "extractionState" : "manual",
       "localizations" : {

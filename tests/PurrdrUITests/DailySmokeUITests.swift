@@ -567,7 +567,12 @@ final class DailySmokeUITests: XCTestCase {
             connection.tap()
             XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilExists(timeout: 5), "沒有開出連線設定")
             XCTAssertFalse(app.textFields["hostEditor.name"].exists, "連線設定不該有名稱欄")
-            back(app)
+            // #1145:儲存後退回上一層(那台主機的詳細頁),不是設定根頁。
+            let save = app.buttons["hostEditor.save"]
+            XCTAssertTrue(save.waitUntilExists(timeout: 5), "連線設定右上沒有儲存")
+            save.tap()
+            XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilGone(timeout: 5), "儲存後沒有離開連線設定")
+            XCTAssertTrue(connection.waitUntilExists(timeout: 5), "儲存後沒有回到主機詳細頁")
             XCTAssertTrue(app.scrollIntoView(app.buttons["hosts.delete"], search: .down, limit: 14, timeout: 5), "首頁最底沒有移除主機")
         }
         step("數據用量摘要") {
