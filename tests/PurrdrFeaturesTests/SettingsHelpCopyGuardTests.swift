@@ -21,9 +21,9 @@ struct SettingsHelpCopyGuardTests {
     /// 檔名 → 目前允許的(未豁免)說明數量。不在表內的頁面基準是 0。
     /// 2026-12-08 對 `integration/0.59.0` 的現況(票 2 #1154 逐頁清空;以 `footer:`、`.font(.footnote／.caption／.caption2)` 計數)。
     static let baseline: [String: Int] = [
-        "AccountEntryViews.swift": 4, "AgentIntegrationViews.swift": 7, "AntigravityHooksSection.swift": 3,
+        "AccountEntryViews.swift": 4, "AgentIntegrationViews.swift": 6, "AntigravityHooksSection.swift": 3,
         "ClaudeHooksSection.swift": 4, "CodexPaneTitleSection.swift": 6, "DevicePublicKeyView.swift": 2,
-        "GeneralSettingsPages.swift": 4, "HostAgentPages.swift": 3, "HostEditorView.swift": 7, "HostHomeSections.swift": 5,
+        "GeneralSettingsPages.swift": 4, "HostAgentPages.swift": 2, "HostEditorView.swift": 7, "HostHomeSections.swift": 5,
         "HostOverviewView.swift": 6, "HostServiceInstallView.swift": 2, "HostServiceSection.swift": 5, "HostShareView.swift": 1,
         "HostSubpages.swift": 2, "HostSyncSection.swift": 1, "HostUsageSection.swift": 3, "MemberView.swift": 6,
         "PermissionModeSection.swift": 3, "PlusView.swift": 5, "PushDevicesSection.swift": 1, "RelayActivationSection.swift": 1,
