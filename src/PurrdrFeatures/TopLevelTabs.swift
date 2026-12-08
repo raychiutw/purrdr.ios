@@ -130,7 +130,7 @@ private struct FileManagementGateView<Available: View>: View {
                     Label("Update the Host Service to Manage Files", systemImage: "folder")
                 } description: {
                     HostServiceCommandRows(
-                        message: "Update the Purrdr host service to manage files. Run this on the host:",
+                        message: HostServiceUpdateHint.manageFilesCommand,
                         commands: HostServiceUpdates.commands(installed: installed ?? "0.0.0"), identifier: "files.update")
                 }
                 .accessibilityIdentifier("files.unsupported")
