@@ -112,7 +112,10 @@ struct DeviceApprovalPrompts: ViewModifier {
             .sheet(item: Binding(get: { presented }, set: { if $0 == nil { dismissShown() } })) { item in
                 switch item {
                 case .request(let pending):
-                    DeviceApprovalSheet(hostName: pending.source.name, request: pending.request, model: pending.source.model)
+                    DeviceApprovalSheet(hostName: pending.source.name, request: pending.request, model: pending.source.model,
+                                        onLater: { queue.postpone(pending.key) })
+                        // 同一個 sheet 換成下一筆請求時內容不會重建、onAppear 不會再來:以請求身分重建,`shown` 才跟著換(#1117)。
+                        .id(pending.key)
                         .onAppear { shown = .request(pending.key) }
                 case .ended(let source, let notice):
                     DeviceApprovalEndedSheet(message: Self.message(for: notice)) { source.model.dismissEndedNotice() }
@@ -181,6 +184,8 @@ struct DeviceApprovalSheet: View {
     let hostName: String
     let request: DeviceApprovalRequest
     let model: DeviceApprovalsModel
+    /// 按「稍後」:明確記下這一筆自己(不靠畫面收起時才回推是哪一筆,sheet 換下一筆的過程中那個回推會落空,#1117)。
+    var onLater: () -> Void = {}
 
     @State private var code = ""
     @State private var notice: DisplayedError?
@@ -241,7 +246,7 @@ struct DeviceApprovalSheet: View {
             .hidesCollapsedTitle()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Later") { dismiss() }
+                    Button("Later") { onLater(); dismiss() }
                         .accessibilityIdentifier("deviceApproval.later")
                 }
             }

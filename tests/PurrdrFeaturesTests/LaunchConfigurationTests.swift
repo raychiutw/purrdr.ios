@@ -54,6 +54,7 @@ struct LaunchConfigurationTests {
             (.demoNeedsYouWithStatusBanner, .needsYouWithStatusBanner), (.demoNeedsYouLater, .needsYouLater),
             (.demoGoesOffline, .goesOffline), (.demoUsageReadDelayed, .usageReadDelayed), (.demoAgentIntegration, .agentIntegration),
             (.demoDeviceApproval, .deviceApproval),
+            (.demoDeviceApprovalMany, .deviceApprovalMany),
             (.demoCodexTitleHostTooOld, .codexTitleHostTooOld),
             (.demoCodexRequests, .codexRequests),
         ]

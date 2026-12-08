@@ -52,6 +52,8 @@ public actor DemoHost: HostChannel {
         case agentIntegration
         /// 新裝置核准(#904):一支叫「示範 iPad」的新裝置在等核准(`DemoDeviceApproval`)。
         case deviceApproval
+        /// 新裝置核准(#1117):同時有兩支新裝置在等(「示範 iPad」「示範 iPhone」),給「拒絕一支、第二支按稍後」併在同一次啟動的 UI 測試。
+        case deviceApprovalMany
         /// Codex 標題設定:主機服務沒宣告這項功能(`welcome.features` 沒有 `codex_pane_title`)。
         case codexTitleHostTooOld
         /// Codex 手機核准與提問(#1048):`w3:p1`(notes,Codex)有一張 Bash 核准卡,答了之後接著一張提問卡。
@@ -166,6 +168,7 @@ public actor DemoHost: HostChannel {
     private static func initialDeviceApprovals(_ scenario: Scenario) -> [HostServiceProtocol.DeviceApprovalRequest] {
         switch scenario {
         case .deviceApproval: [DemoDeviceApproval.request]
+        case .deviceApprovalMany: [DemoDeviceApproval.request, DemoDeviceApproval.secondRequest]
         default: []
         }
     }
