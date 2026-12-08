@@ -22884,6 +22884,17 @@
         }
       }
     },
+    "Shift" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shift"
+          }
+        }
+      }
+    },
     "sk- key" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22902,6 +22913,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 登入時使用的帳號"
+          }
+        }
+      }
+    },
+    "This device can only look, so it can’t open a terminal on this host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置只能查看，所以無法在這台主機上開啟終端機。"
           }
         }
       }

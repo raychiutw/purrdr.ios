@@ -32,6 +32,25 @@ struct KeyRepeatTests {
         let result = await run(allowed: 0, policy: .standard)
         #expect(result.sent == 0)
     }
+
+    /// 連發途中條件不成立(model 變 non-interactive、進背景):下一次送出前就停,不必等取消。
+    @Test func stopsBeforeSendingOnceNoLongerActive() async {
+        let log = Log()
+        let sleep: Sleep = { duration in
+            // 永遠不取消:停止只能靠 isActive。超過上限就丟取消避免測試跑不完(那代表沒停)。
+            guard log.recordWait(duration) <= 20 else { throw CancellationError() }
+        }
+        await KeyRepeat.run(policy: .standard, sleep: sleep, isActive: { log.sends < 2 }) { log.recordSend() }
+        #expect(log.sends == 2)
+        #expect(log.waits.count == 3, "第三次醒來發現不再有效就結束,不再等第四次")
+    }
+
+    @Test func notActiveFromTheStartSendsNothing() async {
+        let log = Log()
+        let sleep: Sleep = { duration in guard log.recordWait(duration) <= 5 else { throw CancellationError() } }
+        await KeyRepeat.run(policy: .standard, sleep: sleep, isActive: { false }) { log.recordSend() }
+        #expect(log.sends == 0)
+    }
 }
 
 private final class Log: @unchecked Sendable {

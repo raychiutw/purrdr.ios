@@ -71,10 +71,10 @@ public struct TerminalSessionView: View {
         self.onUseSuggestion = onUseSuggestion
     }
 
-    /// 往上捲時是否隱藏導覽列:只有 Pane 終端機(`NavigationBarHiding`),登入 Shell 沒有。
+    /// 往上捲時是否隱藏導覽列(`NavigationBarHiding`):Pane 終端機與登入 Shell 一致(#1110)。
     private var hidesNavigationBar: Bool { (model as? any NavigationBarHiding)?.hidesNavigationBar ?? false }
 
-    /// 離開最新時才有「回到最新」(#922):只有 Pane 終端機(`LatestJumping`)。
+    /// 離開最新時才有「回到最新」(#922、#1110):Pane 終端機與登入 Shell 都有(`LatestJumping`)。
     private var latestJumper: (any LatestJumping)? { model as? any LatestJumping }
 
     public var body: some View {
@@ -141,7 +141,7 @@ public struct TerminalSessionView: View {
             .onGeometryChange(for: Double.self, of: { Double($0.size.height) }) { keyBarHeight = $0 }
         }
         // 回到最新(#922):與聊天同一個元件與相對位置——內容底部正中、輸入區(按鍵列)上方。
-        // Pane 的按鍵列是蓋上去的,所以墊高它的高度;登入 Shell 的按鍵列在版面裡,不需要(也沒有這顆鈕)。
+        // Pane 的按鍵列是蓋上去的,所以墊高它的高度;登入 Shell 的按鍵列在版面裡,不需要墊(`keyBarHeight` 為 0)。
         .overlay(alignment: .bottom) {
             if let jumper = latestJumper, jumper.isAwayFromLatest {
                 JumpToLatestButton(identifier: "terminal.jumpToLatest") { jumper.jumpToLatest() }
@@ -405,12 +405,19 @@ struct TerminalKeyBar: View {
     let model: any TerminalSessionModel
     let screen: TerminalScreenHandle
 
-    static let keys: [BarKey] = [
+    /// 按鍵列的全部按鍵:修飾鍵(Ctrl、Alt、Shift)由 `TerminalKeyBarRules.modifierKeys` 產生。順序:esc、tab、enter(常用的靠前,不必捲就按得到)、ctrl/alt/shift、方向鍵…;修飾鍵插在 Enter 之後(index 3)。
+    static let keys: [BarKey] = {
+        var keys = fixedKeys
+        keys.insert(contentsOf: TerminalKeyBarRules.modifierKeys.map {
+            BarKey(id: $0.id, title: $0.title, label: $0.label, modifier: $0.modifier)
+        }, at: 3)
+        return keys
+    }()
+
+    private static let fixedKeys: [BarKey] = [
         BarKey(id: "esc", title: "esc", label: String(localized: "Escape"), key: .escape),
         BarKey(id: "tab", title: "tab", label: String(localized: "Tab"), key: .tab),
         BarKey(id: "enter", symbol: "return", label: String(localized: "Return"), key: .enter),
-        BarKey(id: "ctrl", title: "ctrl", label: String(localized: "Control"), modifier: .control),
-        BarKey(id: "alt", title: "alt", label: String(localized: "Alt"), modifier: .alt),
         BarKey(id: "left", symbol: "arrow.left", label: String(localized: "Left Arrow"), key: .left, repeatsWhenHeld: true),
         BarKey(id: "down", symbol: "arrow.down", label: String(localized: "Down Arrow"), key: .down, repeatsWhenHeld: true),
         BarKey(id: "up", symbol: "arrow.up", label: String(localized: "Up Arrow"), key: .up, repeatsWhenHeld: true),
@@ -527,6 +534,7 @@ struct BarKeyButton: View {
     @State private var repeatTask: Task<Void, Never>?
     /// 長按已經送過了:放開時那次點擊不再多送一次。
     @State private var didRepeat = false
+    @Environment(\.scenePhase) private var scenePhase
 
     private var isLocked: Bool { key.modifier.map(model.modifiers.contains) ?? false }
 
@@ -564,6 +572,8 @@ struct BarKeyButton: View {
         .accessibilityAddTraits(isLocked ? .isSelected : [])
         .accessibilityIdentifier("terminal.key.\(key.id)")
         .onDisappear { stopRepeating() }
+        // 進背景不繼續連發(主執行緒更新規則,AGENTS.md #492)。
+        .onChange(of: scenePhase) { _, phase in if phase != .active { stopRepeating() } }
     }
 
     /// 方向鍵長按 0.4 秒後開始連續送出(之後每 0.1 秒,節奏在核心 `KeyRepeatPolicy`),放開即停(#897)。
@@ -581,7 +591,10 @@ struct BarKeyButton: View {
             do { try await Sleeping.task(KeyRepeatPolicy.standard.initialDelay) } catch { return }
             guard !Task.isCancelled else { return }
             didRepeat = true
-            await KeyRepeat.run(policy: policy, sleep: Sleeping.task) { screen.pressKeyBarKey(terminalKey) }
+            // 每次送出前再確認還能輸入(唯讀、斷線就停),不只靠放開或畫面消失取消(#1121)。
+            await KeyRepeat.run(policy: policy, sleep: Sleeping.task, isActive: { TerminalKeyBarState.isEnabled(isInteractive: model.isInteractive) }) {
+                screen.pressKeyBarKey(terminalKey)
+            }
         }
     }
 

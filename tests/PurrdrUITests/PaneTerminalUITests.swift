@@ -53,7 +53,7 @@ final class PaneTerminalUITests: XCTestCase {
         }
 
         // 每一顆會捲動的鍵(含長按連發的方向鍵)都當起手點,以它的實際座標慢拖(慢到足以先過長按門檻)。
-        for id in ["esc", "tab", "enter", "ctrl", "left", "down", "up", "right", "slash"] {
+        for id in ["esc", "tab", "enter", "ctrl", "alt", "shift", "left", "down", "up", "right", "slash"] {
             let key = app.buttons["terminal.key.\(id)"].firstMatch
             bringIntoView(key)
             let x = key.frame.midX
@@ -273,7 +273,7 @@ final class PaneTerminalUITests: XCTestCase {
 
         step("按鍵列每顆都有標籤且至少 44pt") {
             let expected = [
-                "esc": "Escape", "tab": "Tab", "enter": "Return", "ctrl": "Control", "alt": "Alt",
+                "esc": "Escape", "tab": "Tab", "enter": "Return", "ctrl": "Control", "alt": "Alt", "shift": "Shift",
                 "left": "Left Arrow", "down": "Down Arrow", "up": "Up Arrow", "right": "Right Arrow",
                 "slash": "Slash", "hyphen": "Hyphen", "pipe": "Vertical Bar", "tilde": "Tilde",
                 "home": "Home", "end": "End",
@@ -295,8 +295,8 @@ final class PaneTerminalUITests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(key.frame.width.rounded(), 44, "\(id) 鈕太窄")
                 XCTAssertGreaterThanOrEqual(key.frame.height.rounded(), 44, "\(id) 鈕太矮")
             }
-            // 最窄的寬度下 Esc、Tab、Ctrl、Alt 不用捲就看得到。
-            for id in ["esc", "tab", "ctrl", "alt"] {
+            // 最窄的寬度下 Esc、Tab、Enter、Ctrl 不用捲就看得到(Enter 與 Shift 加入後,Alt 起要捲)。
+            for id in ["esc", "tab", "enter", "ctrl"] {
                 XCTAssertTrue(app.buttons["terminal.key.\(id)"].firstMatch.isHittable, "\(id) 要不捲就點得到")
             }
         }

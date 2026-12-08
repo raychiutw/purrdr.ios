@@ -215,12 +215,12 @@ struct HostOverviewTests {
         #expect(readOnly.screens.hostPicker(for: .loginShell).options.isEmpty)
     }
 
-    @Test("唯讀裝置沒有登入 Shell 入口,即使主機有 login_shell")
-    func readOnlyHasNoLoginShell() async {
+    @Test("唯讀裝置的登入 Shell 入口留著(畫面停用並說明,#1110),主機有 login_shell 時")
+    func readOnlyKeepsLoginShellEntry() async {
         let service = InMemoryHostService(readOnly: true, features: ["login_shell"])
         let model = Self.httpsModel(connection: service.connection())
         await model.refreshOverviewFacts()
-        #expect(model.overview?.showsLoginShell == false)
+        #expect(model.overview?.showsLoginShell == true)
     }
 
     @Test("登入 Shell 入口不影響「⋯」選單與檔案 tab 的判斷(仍只看 SSH)")
