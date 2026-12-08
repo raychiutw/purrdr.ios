@@ -22855,6 +22855,127 @@
           }
         }
       }
+    },
+    "File Management" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "檔案管理"
+          }
+        }
+      }
+    },
+    "Turn On File Management" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟檔案管理"
+          }
+        }
+      }
+    },
+    "Turn this on to see and manage the files on this host from this device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟後,就能在這支裝置上查看並管理這台主機的檔案。"
+          }
+        }
+      }
+    },
+    "This device will be able to" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置將可以"
+          }
+        }
+      }
+    },
+    "Look through the folders you allow on the host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "瀏覽主機上你允許的資料夾"
+          }
+        }
+      }
+    },
+    "Download and upload files" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下載與上傳檔案"
+          }
+        }
+      }
+    },
+    "This device can only look, so it can only browse and download." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置只能查看,所以只能瀏覽與下載。"
+          }
+        }
+      }
+    },
+    "Rename, move, copy and delete files" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新命名、移動、複製與刪除檔案"
+          }
+        }
+      }
+    },
+    "Deleted files are gone for good." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪除的檔案無法復原。"
+          }
+        }
+      }
+    },
+    "Keys, passwords and other private files are never shown." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "金鑰、密碼等私密檔案一律不會顯示。"
+          }
+        }
+      }
+    },
+    "Agree and Turn On" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同意並開啟"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

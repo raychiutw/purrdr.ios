@@ -189,6 +189,7 @@ public final class HostsModel {
     /// 真主機的主機寫入同意(以主機 id 為鍵);移除主機時清除。
     private let hostConsent: any HostWriteConsentStore
     private let agentIntegrationConsent: any AgentIntegrationConsentStoring
+    private let fileManagementSettings: any FileManagementSettingsStoring
     private var questionDraftsDirectory: URL?
 
     /// 一台主機的提問草稿資料夾:每台主機各自一個(`pruneDrafts` 只認自己看板上的請求)。
@@ -244,6 +245,7 @@ public final class HostsModel {
         skeletonRowCounts: any SkeletonRowCountStore = InMemorySkeletonRowCountStore(),
         offlineQueues: any OfflineQueueStore = InMemoryOfflineQueueStore(),
         agentIntegrationConsent: any AgentIntegrationConsentStoring = InMemoryAgentIntegrationConsent(),
+        fileManagementSettings: any FileManagementSettingsStoring = InMemoryFileManagementSettings(),
         questionDraftsDirectory: URL? = nil,
         diagnostics: DiagnosticLog = .system(category: "hosts"),
         publicModelCatalog: (any PublicModelCatalogFetching)? = nil, sleep: @escaping Sleep = Sleeping.task,
@@ -282,6 +284,7 @@ public final class HostsModel {
         self.demoConsent = demoConsent
         self.hostConsent = hostConsent
         self.agentIntegrationConsent = agentIntegrationConsent
+        self.fileManagementSettings = fileManagementSettings
         self.pushService = pushService
         pushDevices = pushService.map(PushDevicesModel.init(service:))
         pushUsage = pushService.map(PushUsageModel.init(service:))
@@ -315,6 +318,7 @@ public final class HostsModel {
             usageDisplay: usageDisplay,
             hostConsent: hostConsent,
             agentIntegrationConsent: agentIntegrationConsent,
+            fileManagementSettings: fileManagementSettings,
             questionDrafts: { host in
                 guard case .host(let id) = host else { return nil }
                 return questionDraftsDirectory.map { FileQuestionDraftStore(directory: Self.questionDraftsFolder($0, host: id)) }
@@ -897,6 +901,7 @@ public final class HostsModel {
         }
         hostConsent.revokeAll(host: id.uuidString)
         agentIntegrationConsent.forget(hostKey: HostSelection.host(id).storedValue)
+        fileManagementSettings.forget(hostKey: HostSelection.host(id).storedValue)
         if let questionDraftsDirectory { try? FileManager.default.removeItem(at: Self.questionDraftsFolder(questionDraftsDirectory, host: id)) }
         // 刪除主機也清掉它的離線佇列(#301)。
         offlineQueues.discard(.host(id))

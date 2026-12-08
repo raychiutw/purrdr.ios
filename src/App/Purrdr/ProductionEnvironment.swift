@@ -88,6 +88,8 @@ enum ProductionEnvironment {
                         hostConsent: UserDefaultsHostWriteConsentStore(), demoConsent: InMemoryHostWriteConsentStore(),
                         // Agent 整合的同意與「之後再說」:每台主機一次,存在這支裝置(#828)。
                         agentIntegrationConsent: UserDefaultsAgentIntegrationConsent(),
+                        // 檔案管理的開關與同意:每台主機一份,存在這支裝置(#1136)。
+                        fileManagementSettings: UserDefaultsFileManagementSettings(),
                         // 提問草稿(ADR-0020):app 重開還在,每台主機一個資料夾。
                         questionDraftsDirectory: URL.applicationSupportDirectory.appending(path: "QuestionDrafts", directoryHint: .isDirectory)),
                     demo: HostsDemo(

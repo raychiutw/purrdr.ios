@@ -133,7 +133,8 @@ enum UITestingEnvironment {
                 conversationCache: MemoryFrontedConversationCache(base: InMemoryConversationCache()),
                 skeletonRowCounts: InMemorySkeletonRowCountStore(), offlineQueues: InMemoryOfflineQueueStore(),
                 hostConsent: InMemoryHostWriteConsentStore(), demoConsent: InMemoryHostWriteConsentStore(),
-                agentIntegrationConsent: InMemoryAgentIntegrationConsent()),
+                agentIntegrationConsent: InMemoryAgentIntegrationConsent(),
+                fileManagementSettings: InMemoryFileManagementSettings()),
             demo: HostsDemo(
                 channel: demo, files: DemoHostFileFetcher(),
                 // 示範主機在 UI 測試要明確開啟(`-demoCompanions`),其他測試的列表才不會多出它們的列(正式的 Demo 模式一律有)。

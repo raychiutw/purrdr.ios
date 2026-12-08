@@ -32,8 +32,16 @@ struct HostHomeLayoutTests {
 
     @Test("沒有登入 Shell 也不能分享時整個工具區不出現")
     func toolsHiddenWhenEmpty() {
-        let none = Self.overview(showsLoginShell: false, canShare: false)
+        let none = Self.overview(showsLoginShell: false, canShare: false, isSaved: false)
         #expect(!HostHomeLayout.sections(for: none).contains(.tools))
+    }
+
+    @Test("已存且連得上的主機:沒有登入 Shell 也不能分享時,工具區仍因檔案管理開關出現(#1136)")
+    func toolsKeptForFileManagement() {
+        let saved = Self.overview(showsLoginShell: false, canShare: false)
+        #expect(HostHomeLayout.sections(for: saved).contains(.tools))
+        let unpaired = Self.overview(status: .needsPairing, connection: .https, showsLoginShell: false, canShare: false)
+        #expect(!HostHomeLayout.sections(for: unpaired).contains(.tools))
     }
 
     @Test("連不上的主機:沿用現有規則,Agent 設定不出現、通知與工具仍在")
