@@ -230,7 +230,7 @@ struct StringCatalogTests {
         "Pair with the Purrdr host service. Login Shell and Files aren’t available.",
         "Paused: this chat changed on the host. Edit or delete the first message to continue.",
         "Payment problem. Plus still works",
-        "Plan usage needs host service %@ or later. Update the host service on the host.",
+        "Plan usage needs host service %@ or later. In Settings > Hosts, open this host to update it.",
         "Purrdr can’t check your subscription right now. Try again when you’re online.",
         "Purrdr is still checking your account. Try again in a moment.",
         "Purrdr reads this host’s colors and adds a small note file, signed in as %@. It never changes your settings. Turning this off removes the file.",

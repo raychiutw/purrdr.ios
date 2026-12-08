@@ -109,7 +109,7 @@ package enum HostErrorText {
                 concernsHost: false, headline: String(localized: "Relay Mode is paused for today"),
                 steps: [
                     String(localized: "It comes back at 0:00 UTC."),
-                    String(localized: "To connect now, open this host’s settings in Hosts and choose another way to connect."),
+                    String(localized: "To connect now, open Settings > Hosts, pick this host, and choose another way to connect."),
                 ])
         }
         switch error {
@@ -118,16 +118,16 @@ package enum HostErrorText {
                 concernsHost: false, headline: String(localized: "This host already has 3 devices connected"),
                 steps: [
                     String(localized: "Disconnect Purrdr on another device, then try again."),
-                    String(localized: "Or open this host’s settings in Hosts and choose another way to connect."),
+                    String(localized: "Or open Settings > Hosts, pick this host, and choose another way to connect."),
                 ])
         case .notEnabled:
             return RelayGuidance(
                 concernsHost: false, headline: String(localized: "Relay Mode isn’t turned on for your account"),
-                steps: [String(localized: "Open this host’s settings in Hosts and choose another way to connect.")])
+                steps: [String(localized: "Open Settings > Hosts, pick this host, and choose another way to connect.")])
         case .pairingInvalid:
             return RelayGuidance(
                 concernsHost: false, headline: String(localized: "Relay Mode needs to be set up again"),
-                steps: [String(localized: "Open this host’s settings in Hosts and choose another way to connect.")])
+                steps: [String(localized: "Open Settings > Hosts, pick this host, and choose another way to connect.")])
         case .overloaded:
             return RelayGuidance(
                 concernsHost: true, headline: String(localized: "The host is busy"),
@@ -149,7 +149,7 @@ package enum HostErrorText {
                 concernsHost: false, headline: String(localized: "Can’t connect to the relay service"),
                 steps: [
                     String(localized: "Try again."),
-                    String(localized: "If it keeps failing, check this host is the one you added in Hosts."),
+                    String(localized: "If it keeps failing, check this host is the one you added in Settings > Hosts."),
                 ])
         }
     }
@@ -193,13 +193,13 @@ package enum HostErrorText {
     package static func bridgeMessage(_ error: HostServiceBridgeError) -> String {
         switch error {
         case .notInstalled:
-            String(localized: "Purrdr isn’t set up on this host yet. In Hosts, open this host and tap Install or Update the Host Service.")
+            String(localized: "Purrdr isn’t set up on this host yet. In Settings > Hosts, open this host and tap Install or Update the Host Service.")
         case .updateRequired:
-            String(localized: "Purrdr on this host is out of date. In Hosts, open this host and tap Install or Update the Host Service.")
+            String(localized: "Purrdr on this host is out of date. In Settings > Hosts, open this host and tap Install or Update the Host Service.")
         case .pairingTimedOut:
             String(localized: "This host didn’t finish connecting in time. Make sure it’s on, then try again.")
         case .failed:
-            String(localized: "Couldn’t connect Purrdr to this host. Try again, or open this host in Hosts and tap Install or Update the Host Service.")
+            String(localized: "Couldn’t connect Purrdr to this host. Try again, or open this host in Settings > Hosts and tap Install or Update the Host Service.")
         }
     }
 
@@ -207,11 +207,11 @@ package enum HostErrorText {
     package static func hostServiceMessage(_ error: HostServiceError) -> String {
         switch error {
         case .notPaired:
-            String(localized: "This device isn’t connected to this host. In Hosts, open this host to connect again.")
+            String(localized: "This device isn’t connected to this host. In Settings > Hosts, open this host to connect again.")
         case .deviceTokenInvalid:
-            String(localized: "The host doesn’t recognize this device anymore. In Hosts, open this host to connect again.")
+            String(localized: "The host doesn’t recognize this device anymore. In Settings > Hosts, open this host to connect again.")
         case .deviceTokenRevoked:
-            String(localized: "This device was removed from the host. In Hosts, open this host to connect again.")
+            String(localized: "This device was removed from the host. In Settings > Hosts, open this host to connect again.")
         case .pairingCodeInvalid:
             String(localized: "This pairing code isn’t valid or was already used. On the host, run purrdr-host-service pair again for a new code.")
         case .pairingCodeExpired:
@@ -235,9 +235,9 @@ package enum HostErrorText {
         case .unsupported:
             String(localized: "This isn’t available on this host yet.")
         case .hostServiceUpdateRequired(_, let installedVersion?):
-            String(localized: "This needs a newer Purrdr host service (this host has \(installedVersion)). In Hosts, open this host to update the host service.")
+            HostServiceUpdateHint.updateRequired(installedVersion: installedVersion)
         case .hostServiceUpdateRequired(_, nil):
-            String(localized: "This needs a newer Purrdr host service. In Hosts, open this host to update the host service.")
+            HostServiceUpdateHint.updateRequired(installedVersion: nil)
         case .hostNotFound:
             String(localized: "Couldn’t find this host. Check the address, and that Tailscale is on for this device.")
         case .notOnTailnet:
@@ -274,9 +274,9 @@ package enum HostErrorText {
     private static func commonMessage(for error: any Error) -> String {
         switch error {
         case SSHConnectionError.hostKeyChanged:
-            String(localized: "This host looks different from before. If you didn’t reinstall or reset it, stop and check it in Hosts.")
+            String(localized: "This host looks different from before. If you didn’t reinstall or reset it, stop and check it in Settings > Hosts.")
         case SSHConnectionError.hostKeyUnverified:
-            String(localized: "This host hasn’t been confirmed yet. Test the connection in Hosts.")
+            String(localized: "This host hasn’t been confirmed yet. Test the connection in Settings > Hosts.")
         case SSHConnectionError.hostNotFound:
             String(localized: "Couldn’t find this host. Check the address, and that Tailscale is on for this device.")
         case SSHConnectionError.timedOut:
