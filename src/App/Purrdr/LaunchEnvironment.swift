@@ -18,7 +18,7 @@ struct LaunchEnvironment {
         var allowsTestingLinks: Bool
         var usesTestingSignIn: Bool
         var tracksReadingDrift: Bool
-        var hidesOtherAgentsWaiting = false
+        var hidesOtherAgentsWaiting: Bool
     }
 
     /// 平台輸入來源(掃描、相簿、影片)。

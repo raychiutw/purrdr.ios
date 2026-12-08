@@ -101,7 +101,7 @@ struct PurrdrApp: App {
                     .transaction { if root.disablesAnimations { $0.disablesAnimations = true; $0.animation = nil } }
                     .appLockCover(root.appLock)
                     .environment(\.tracksReadingDrift, root.viewFlags.tracksReadingDrift)
-            .environment(\.hidesOtherAgentsWaiting, root.viewFlags.hidesOtherAgentsWaiting)
+                    .environment(\.hidesOtherAgentsWaiting, root.viewFlags.hidesOtherAgentsWaiting)
             }
         }
     }
