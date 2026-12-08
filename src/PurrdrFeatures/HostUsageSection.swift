@@ -70,7 +70,7 @@ struct HostUsageSection: View {
                         }
                         .onDisappear { model.disappeared() }
                     Spacer()
-                    HelpInfoButton(topic: .usageDisplay)
+                    HelpInfoButton(topic: .usageReading)
                 }
             } footer: {
                 footer
