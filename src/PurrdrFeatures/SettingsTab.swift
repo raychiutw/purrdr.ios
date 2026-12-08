@@ -460,7 +460,7 @@ private struct SettingsRootView: View {
                 if let message = actionError ?? hosts.loadError {
                     Section {
                         ErrorLabel(message.text, area: "Settings", error: message.descriptor)
-                            .font(.footnote)
+                            .font(.footnote) // help:exempt 錯誤訊息,非說明
                             .accessibilityIdentifier("hosts.error")
                     }
                 }
@@ -580,7 +580,7 @@ private struct AccountCardRow: View {
                     title
                         .fontWeight(.semibold)
                     subtitle
-                        .font(.footnote)
+                        .font(.footnote) // help:exempt 帳號列副標(身分資料),非說明
                         .foregroundStyle(.secondaryText)
                 }
             }
@@ -623,7 +623,7 @@ private struct SettingsHostRow: View {
                 HStack(spacing: 6) {
                     HostStatusIndicator(status: overview.status)
                     overview.status.titleText
-                        .font(.footnote)
+                        .font(.footnote) // help:exempt 主機狀態文字,非說明
                         .foregroundStyle(.secondaryText)
                 }
             }

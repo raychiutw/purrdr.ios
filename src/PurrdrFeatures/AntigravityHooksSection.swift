@@ -44,14 +44,14 @@ struct AntigravityHooksSection: View {
             content()
             if let error = model.actionError {
                 ErrorLabel(error.text, area: "AntigravityHooksSection", error: error.descriptor)
-                    .font(.footnote)
+                    .font(.footnote) // help:exempt 錯誤訊息,非說明
                     .accessibilityIdentifier("hostStatus.antigravityHook.actionError")
             }
         } header: {
             Text("Phone Approval")
                 .foregroundStyle(.secondaryText)
-        } footer: {
-            footer
+        } footer: { // help:exempt 停用原因與主機上的步驟
+            footerNote
         }
     }
 
@@ -88,7 +88,7 @@ struct AntigravityHooksSection: View {
     }
 
     @ViewBuilder
-    private var footer: some View {
+    private var footerNote: some View {
         if model.isAntigravityMissing {
             Text("Open Antigravity on this host once, then come back to this page.")
                 .foregroundStyle(.secondaryText)
@@ -98,10 +98,6 @@ struct AntigravityHooksSection: View {
                 Text("Antigravity’s settings on this host don’t allow turning this on.")
                     .foregroundStyle(.secondaryText)
                     .accessibilityIdentifier("hostStatus.antigravityHook.locked")
-            } else {
-                Text("Turn this on to approve or deny Antigravity’s commands from your phone.")
-                    .foregroundStyle(.secondaryText)
-                    .accessibilityIdentifier("hostStatus.antigravityHook.offHint")
             }
         } else if model.isReadOnly, case .loaded = model.content {
             Text("This device is paired read-only, so it can’t change phone approval.")

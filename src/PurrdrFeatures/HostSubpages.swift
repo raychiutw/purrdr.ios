@@ -144,7 +144,7 @@ struct HostNamePage: View {
                         .focused($focused)
                         .onSubmit { if save() { close() } }
                         .accessibilityIdentifier("hosts.name")
-                } footer: {
+                } footer: { // help:exempt 名稱驗證錯誤,非說明
                     if let problem = model.problem {
                         Text(verbatim: problem)
                             .accessibilityIdentifier("hosts.name.problem")
@@ -215,7 +215,7 @@ struct HostAdvancedPage: View {
                 if isReadOnly {
                     Section {
                         Text("Read-only devices can’t change this")
-                            .font(.footnote)
+                            .font(.footnote) // help:exempt 唯讀裝置的停用原因
                             .foregroundStyle(.secondaryText)
                             .accessibilityIdentifier("hosts.readOnly")
                     }

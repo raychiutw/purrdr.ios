@@ -20,10 +20,11 @@ struct RelayActivationSection: View {
                 Text("This host isn’t paired with this device yet. Add it again with Relay Mode: tap + in Hosts, then choose Relay Mode.")
                     .accessibilityIdentifier("hostEditor.relay.needsPairing")
             }
-        } footer: {
-            Text("Company devices may flag a long encrypted connection to another country. Ask your IT team first.")
-                .foregroundStyle(.secondaryText)
-                .accessibilityIdentifier("hostEditor.relayMonitoringWarning")
+        } header: {
+            HStack {
+                Spacer()
+                HelpInfoButton(topic: .relayMonitoring)
+            }
         }
         .task { await model.prepare() }
         .onChange(of: model.phase) { _, phase in

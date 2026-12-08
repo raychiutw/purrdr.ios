@@ -43,7 +43,7 @@ struct PermissionModeSection: View {
                     ProgressView().controlSize(.mini)
                 }
             }
-        } footer: {
+        } footer: { // help:exempt 停用原因
             if let lock = model.permissionModeLock {
                 Text(lock.explanation)
                     .accessibilityIdentifier("permissionMode.lock")
@@ -52,7 +52,7 @@ struct PermissionModeSection: View {
         if let failure = model.permissionModeFailure {
             Section {
                 ErrorLabel(failure.text, area: "PermissionMode", error: failure)
-                    .font(.footnote)
+                    .font(.footnote) // help:exempt 錯誤訊息,非說明
                     .accessibilityIdentifier("permissionMode.failure")
                 if failure.target != nil {
                     Button("Try Again") {
@@ -112,8 +112,6 @@ struct ApprovalPolicySection: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("approvalPolicy.row")
-        } footer: {
-            Text("This is set on the host and can’t be changed here.")
         }
     }
 

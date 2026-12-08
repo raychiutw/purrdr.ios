@@ -38,17 +38,17 @@ struct CodexPaneTitleSection: View {
             content()
             if let notice = model.notice {
                 Text(noticeText(notice))
-                    .font(.footnote)
+                    .font(.footnote) // help:exempt 操作結果,非說明
                     .accessibilityIdentifier("hostStatus.codexTitle.notice")
             }
             if let error = model.actionError {
                 ErrorLabel(error.text, area: "CodexPaneTitleSection", error: error.descriptor)
-                    .font(.footnote)
+                    .font(.footnote) // help:exempt 錯誤訊息,非說明
                     .accessibilityIdentifier("hostStatus.codexTitle.actionError")
                 if let detail = model.actionDetail {
                     DisclosureGroup("Details") {
                         Text(verbatim: detail)
-                            .font(.footnote)
+                            .font(.footnote) // help:exempt 技術細節(Disclosure 收起),非說明
                             .foregroundStyle(.secondaryText)
                             .textSelection(.enabled)
                             .accessibilityIdentifier("hostStatus.codexTitle.actionDetail")
@@ -59,8 +59,8 @@ struct CodexPaneTitleSection: View {
         } header: {
             Text("Codex Title Setting")
                 .foregroundStyle(.secondaryText)
-        } footer: {
-            footer
+        } footer: { // help:exempt 停用原因與主機上的步驟
+            footerNote
         }
     }
 
@@ -96,7 +96,7 @@ struct CodexPaneTitleSection: View {
         if let path = setting.path {
             DisclosureGroup("Details") {
                 Text(verbatim: path)
-                    .font(.footnote)
+                    .font(.footnote) // help:exempt 技術細節(Disclosure 收起),非說明
                     .foregroundStyle(.secondaryText)
                     .textSelection(.enabled)
                     .accessibilityIdentifier("hostStatus.codexTitle.path")
@@ -127,7 +127,7 @@ struct CodexPaneTitleSection: View {
     }
 
     @ViewBuilder
-    private var footer: some View {
+    private var footerNote: some View {
         if case .loaded(let setting) = model.content {
             if model.isReadOnly {
                 Text("This device is paired read-only, so it can’t change this setting.")
@@ -135,14 +135,8 @@ struct CodexPaneTitleSection: View {
                     .accessibilityIdentifier("hostStatus.codexTitle.readOnly")
             } else {
                 switch setting.state {
-                case .notEnabled:
-                    Text("Turn this on to see live status and approve requests from your phone for Codex chats you start in Purrdr. For now this only works on Mac hosts.")
-                        .foregroundStyle(.secondaryText)
-                        .accessibilityIdentifier("hostStatus.codexTitle.offHint")
-                case .enabled:
-                    Text("Codex chats you start in Purrdr show live status and can be approved from your phone. Restoring removes only what Purrdr added. For now this only works on Mac hosts.")
-                        .foregroundStyle(.secondaryText)
-                        .accessibilityIdentifier("hostStatus.codexTitle.onHint")
+                case .notEnabled, .enabled:
+                    EmptyView()
                 case .codexNotFound:
                     Text("Codex isn’t set up on this host. Open Codex there once, then come back to this page.")
                         .foregroundStyle(.secondaryText)

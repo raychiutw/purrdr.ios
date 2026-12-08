@@ -40,7 +40,7 @@ struct HitchLogSection: View {
         } header: {
             Text("Diagnostic Log")
                 .foregroundStyle(.secondaryText)
-        } footer: {
+        } footer: { // help:exempt 狀態:按了分享卻沒有記錄時的結果,非說明
             // 只在按了分享卻沒有記錄時說一句(不是功能說明)。
             if model.hitchLogIsEmpty {
                 Text("Nothing recorded yet.")

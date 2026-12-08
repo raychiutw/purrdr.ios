@@ -270,7 +270,7 @@ Purrdr 的 UI 與 UX 規範。依據是 Apple HIG(研究與逐畫面檢核清單
 - **符號**:HIG 標準資訊鈕 `info.circle`(2026-12-08 使用者同意,不用驚嘆號;資訊鈕是系統使用者已認得的「更多資訊」記號,驚嘆號會被讀成警告)。放在列尾或區塊標題尾端,`HelpInfoButton(topic:)`;可點範圍 ≥ 44×44 pt,圖示次要色(不用主色、不靠顏色傳達),按壓回饋沿用 `pressableRow`。VoiceOver 名稱含主題(「關於『用量』的說明」)。
 - **說明頁**:單一路徑的 sheet(`HelpSheet`),一個主題一頁,**不在 sheet 內再推頁或再開 sheet**(HIG Sheets:「Display only one sheet at a time」;Modality:階層只提供單一路徑),右上 ✓「完成」(`ModalConfirmToolbar`)關閉;內容一段一句、不寫原理與技術名詞(AGENTS.md「畫面文字給不熟悉技術的人看」);進階資訊另用 Disclosure controls 預設收起。
 - **內容集中**在 `HelpTopic` 目錄(en 為 key,zh-Hant 在 String Catalog),不散落在各畫面;`HelpTopicCatalogTests` 擋缺翻譯與沒人用的孤兒主題。
-- **守門**:`SettingsHelpCopyGuardTests` 掃設定頁,不得新增 `footer:` 或 `.font(.footnote／.caption)` 灰色說明;例外在該行寫 `// help:exempt <原因>`;對現有頁面有基準(只能降不能升),由 #1154 逐頁清空。
+- **守門**:`SettingsHelpCopyGuardTests` 掃設定頁,不得新增 `footer:` 或 `.font(.footnote／.caption)` 灰色說明;例外在該行寫 `// help:exempt <原因>`;基準已由 #1154 清空(`baseline` 為空):留下的狀態與錯誤文字、停用原因、(b)(c) 都在該行寫 `// help:exempt <原因>`;說明主題目前有用量、通知隱私、主機同步、分享主機、中繼模式、通知裝置(`HelpTopic`)。
 - 範圍外:聊天、檔案、流量 tab 的說明文字。
 
 ## 通用規則

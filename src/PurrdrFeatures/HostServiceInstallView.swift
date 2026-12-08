@@ -57,7 +57,7 @@ struct HostServiceInstallView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(Self.title(of: change))
                         Text(Self.detail(of: change))
-                            .font(.footnote)
+                            .font(.footnote) // help:exempt 同意畫面列出會在主機上改動的項目
                             .foregroundStyle(.secondaryText)
                     }
                     .accessibilityElement(children: .combine)
@@ -65,9 +65,6 @@ struct HostServiceInstallView: View {
                 }
             } header: {
                 Text("Purrdr will set up this host:")
-            } footer: {
-                Text("You can remove it later from the host page.")
-                    .accessibilityIdentifier("hostServiceInstall.removeLater")
             }
             if model.workingAgents > 0 {
                 Section {

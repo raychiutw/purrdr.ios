@@ -89,11 +89,6 @@ struct HostAgentsPage: View {
                         .accessibilityIdentifier("hosts.agents.row.\(row.agent.canonicalName)")
                     }
                 }
-                Section {
-                } footer: {
-                    Text("Turned-on Agents show their usage and can start new chats on this host. When you add a host, Purrdr finds the Agents on it. You can also turn on one it didn’t find.")
-                        .foregroundStyle(.secondaryText)
-                }
             }
             .listRowBackground(AppSurface.groupedRow)
         }
@@ -135,7 +130,7 @@ struct HostAgentDetailPage: View {
                         }
                         if let detection = detectionText(row.detection) {
                             detection
-                                .font(.footnote)
+                                .font(.footnote) // help:exempt 偵測狀態,非說明
                                 .foregroundStyle(.secondaryText)
                                 .accessibilityIdentifier("hosts.agents.\(agent.canonicalName).detection")
                         }

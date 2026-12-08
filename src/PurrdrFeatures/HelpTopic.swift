@@ -12,6 +12,11 @@ import Foundation
 /// 再跑 `scripts/strings.sh sync` 補 zh-Hant;`HelpTopicCatalogTests` 擋缺翻譯與沒人用的孤兒主題。
 enum HelpTopic: String, CaseIterable, Identifiable {
     case usageReading
+    case notificationPrivacy
+    case hostSync
+    case hostSharing
+    case relayMonitoring
+    case pushDevices
 
     var id: String { rawValue }
 
@@ -19,6 +24,11 @@ enum HelpTopic: String, CaseIterable, Identifiable {
     var title: LocalizedStringResource {
         switch self {
         case .usageReading: "Plan Usage"
+        case .notificationPrivacy: "Notification Privacy"
+        case .hostSync: "Host Sync"
+        case .hostSharing: "Sharing a Host"
+        case .relayMonitoring: "Relay Mode and Company Devices"
+        case .pushDevices: "Notification Devices"
         }
     }
 
@@ -29,6 +39,28 @@ enum HelpTopic: String, CaseIterable, Identifiable {
             "Plan usage is read from your host. It shows how much of your Agent plan you have used.",
             "Checking it doesn’t use any of your tokens.",
             "Pull down to check again.",
+        ]
+        case .notificationPrivacy: [
+            "Notifications show only the workspace name unless you turn on message preview.",
+            "With message preview on, Finished and Needs You notifications show the start of the agent’s last reply.",
+            "On Windows hosts, notifications may be delayed.",
+        ]
+        case .hostSync: [
+            "Your hosts’ names, addresses, accounts, and icons sync to your other devices through your Purrdr member account.",
+            "Passwords and keys never leave this device.",
+            "Host Sync requires Purrdr Plus.",
+        ]
+        case .hostSharing: [
+            "The code includes the host’s address and account.",
+            "Passwords and keys are never shared.",
+        ]
+        case .relayMonitoring: [
+            "Company devices may flag a long encrypted connection to another country.",
+            "Ask your IT team first.",
+        ]
+        case .pushDevices: [
+            "Tap a device to rename it or turn off its notifications without signing it out.",
+            "Turning off a device stops its notifications from every host, even if it’s lost.",
         ]
         }
     }

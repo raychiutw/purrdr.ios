@@ -1,6 +1,182 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Notification Privacy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知隱私"
+          }
+        }
+      }
+    },
+    "Notifications show only the workspace name unless you turn on message preview." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "除非開啟「通知顯示內容」，否則通知只會顯示 Workspace 名稱。"
+          }
+        }
+      }
+    },
+    "With message preview on, Finished and Needs You notifications show the start of the agent’s last reply." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟後，「完成」與「需要你」的通知會顯示 Agent 最後回覆的開頭。"
+          }
+        }
+      }
+    },
+    "On Windows hosts, notifications may be delayed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Windows 主機的通知可能會延遲。"
+          }
+        }
+      }
+    },
+    "Your hosts’ names, addresses, accounts, and icons sync to your other devices through your Purrdr member account." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機的名稱、位址、帳號與圖示會透過你的 Purrdr 會員同步到你的其他裝置。"
+          }
+        }
+      }
+    },
+    "Passwords and keys never leave this device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "密碼與金鑰永遠不會離開這台裝置。"
+          }
+        }
+      }
+    },
+    "Host Sync requires Purrdr Plus." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機同步需要 Purrdr Plus。"
+          }
+        }
+      }
+    },
+    "Sharing a Host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "分享主機"
+          }
+        }
+      }
+    },
+    "The code includes the host’s address and account." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QR code 包含主機的位址與帳號。"
+          }
+        }
+      }
+    },
+    "Passwords and keys are never shared." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "絕不分享密碼與金鑰。"
+          }
+        }
+      }
+    },
+    "Relay Mode and Company Devices" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼模式與公司裝置"
+          }
+        }
+      }
+    },
+    "Company devices may flag a long encrypted connection to another country." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "公司裝置的監控可能標記這條長時間連到海外的加密連線。"
+          }
+        }
+      }
+    },
+    "Ask your IT team first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先問 IT。"
+          }
+        }
+      }
+    },
+    "Tap a device to rename it or turn off its notifications without signing it out." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "點一下裝置可以重新命名，或只關閉它的通知(不會登出)。"
+          }
+        }
+      }
+    },
+    "Turning off a device stops its notifications from every host, even if it’s lost." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉後，那支裝置不再收到任何主機的通知，遺失的裝置也一樣。"
+          }
+        }
+      }
+    },
+    "On the host, install the Purrdr host service and run the command below. Then scan the QR code it shows." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在主機上安裝主機服務，並執行下面的指令，再掃描它顯示的 QR code。"
+          }
+        }
+      }
+    },
     "Checking it doesn’t use any of your tokens." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1624,17 +1800,6 @@
         }
       }
     },
-    "After you send, the message waits this long so you can undo it." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "送出後訊息會先等這段時間，讓你可以撤回。"
-          }
-        }
-      }
-    },
     "After you sign in, a small helper on your host tells you when an agent needs you. Chat and the terminal work without it." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1642,17 +1807,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登入後，主機上的小幫手會在 Agent 需要你時通知你。不裝也能聊天、開終端機。"
-          }
-        }
-      }
-    },
-    "After you sign in, you go straight to Account." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登入後直接回到帳號頁。"
           }
         }
       }
@@ -2680,17 +2834,6 @@
         }
       }
     },
-    "Automatic follows your device’s Light or Dark setting." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「自動」跟著裝置的深淺色設定。"
-          }
-        }
-      }
-    },
     "Available once connected" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3340,17 +3483,6 @@
         }
       }
     },
-    "Chat and terminal don’t need a member account or subscription." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "聊天與終端機不需要會員或訂閱。"
-          }
-        }
-      }
-    },
     "Chat, Terminal, and the Demo Host" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3358,28 +3490,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "聊天、終端機與 範例主機"
-          }
-        }
-      }
-    },
-    "Chat, terminal, and host management don’t need a member account." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "聊天、終端機與主機管理不需要會員。"
-          }
-        }
-      }
-    },
-    "Chat, terminal, and the Demo host don’t need a subscription." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "聊天、終端機與 範例主機不需要訂閱。"
           }
         }
       }
@@ -3578,17 +3688,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "可複選"
-          }
-        }
-      }
-    },
-    "Choose how Purrdr connects, then fill in the connection details." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "先選連線方式，再填連線資料。"
           }
         }
       }
@@ -3989,17 +4088,6 @@
         }
       }
     },
-    "Codex chats you start in Purrdr show live status and can be approved from your phone. Restoring removes only what Purrdr added. For now this only works on Mac hosts." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在 Purrdr 開的 Codex 聊天會顯示即時狀態，也能用手機核准。還原只會移除 Purrdr 加的項目。目前只有 Mac 主機有效。"
-          }
-        }
-      }
-    },
     "Codex couldn’t get plan usage: %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4227,17 +4315,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "評論"
-          }
-        }
-      }
-    },
-    "Company devices may flag a long encrypted connection to another country. Ask your IT team first." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "公司裝置的監控可能標記這條長時間連到海外的加密連線，請先問 IT"
           }
         }
       }
@@ -6531,17 +6608,6 @@
         }
       }
     },
-    "Email addresses stay on this device. The same account on several hosts is shown once." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "電子郵件只留在這支裝置上。同一個帳號在多台主機上只列一次。"
-          }
-        }
-      }
-    },
     "Empty formula" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6868,17 +6934,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "完成"
-          }
-        }
-      }
-    },
-    "Finished and Needs You notifications show the start of the agent’s last reply." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「完成」與「需要你」的通知會顯示 Agent 最後回覆的開頭。"
           }
         }
       }
@@ -8032,17 +8087,6 @@
         }
       }
     },
-    "If this email already belongs to a member, you’ll be signed in to that member." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "同一個 email 已經是會員時,會直接登入那個會員。"
-          }
-        }
-      }
-    },
     "If this is your device, scan the QR code again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8248,17 +8292,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在 Tailscale 管理主控台開啟 DNS 頁，打開 MagicDNS 與 HTTPS Certificates。"
-          }
-        }
-      }
-    },
-    "Includes the address and account. Passwords and keys are never shared." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "包含位址與帳號。絕不分享密碼與金鑰。"
           }
         }
       }
@@ -8648,28 +8681,6 @@
         }
       }
     },
-    "Keep at least one sign-in method. Adding or removing one asks you to confirm it’s you." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請至少保留一種登入方式。新增或移除都會要求確認是你本人。"
-          }
-        }
-      }
-    },
-    "Keep at least one. To get none, turn off notifications for this host. Devices that get notifications are managed in your account." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "至少要留一種。要完全不收通知,請關閉這台主機的通知。收通知的裝置在帳號頁管理。"
-          }
-        }
-      }
-    },
     "Keep using your current connection." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8831,28 +8842,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "深入了解"
-          }
-        }
-      }
-    },
-    "Leave blank to keep the saved key." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "留白即保留已儲存的金鑰。"
-          }
-        }
-      }
-    },
-    "Leave Session blank unless this host runs more than one herdr session." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "除非這台主機執行多個 herdr session，否則 Session 留空即可。"
           }
         }
       }
@@ -10661,17 +10650,6 @@
         }
       }
     },
-    "Notifications show only the workspace name unless you turn on message preview. On Windows hosts, notifications may be delayed." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "除非開啟通知內容，否則通知只會顯示 Workspace 名稱。Windows 主機的通知可能會延遲。"
-          }
-        }
-      }
-    },
     "Notifications when an agent needs you and host sync are now available. Turn them on for each host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10976,17 +10954,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在那台 Mac 上要用 Tailscale 的開源 tailscaled 版本。Standalone 版與 Mac App Store 版都不能讓其他裝置用 Tailscale SSH 連進來。"
-          }
-        }
-      }
-    },
-    "On the host, install the Purrdr host service and run the command below. Then scan the QR code it shows. Login Shell and Files aren’t available this way." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在主機上安裝主機服務，並執行下面的指令，再掃描它顯示的 QR code。這種連線方式沒有登入 Shell 與檔案。"
           }
         }
       }
@@ -11724,17 +11691,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用中繼模式配對"
-          }
-        }
-      }
-    },
-    "Paste the private key file you use to sign in to that host. Keys with a passphrase aren’t supported. The key stays on this device." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "貼上你用來登入那台主機的私鑰檔。不支援設了密碼的金鑰。金鑰只留在這支裝置。"
           }
         }
       }
@@ -12946,17 +12902,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 支援 macOS、Linux 與 Windows 主機。"
-          }
-        }
-      }
-    },
-    "Purrdr tests the connection before saving the host." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Purrdr 會先測試連線，再儲存主機。"
           }
         }
       }
@@ -15669,17 +15614,6 @@
         }
       }
     },
-    "Signing out another device means it has to sign in again. To sign out this device, use Sign Out on the account page." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登出其他裝置後,它需要重新登入。要登出這支裝置,請用帳號頁的「登出」。"
-          }
-        }
-      }
-    },
     "Signing out turns off notifications for this device and pauses host sync. Hosts and chats keep working — they don’t need a member account." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16373,17 +16307,6 @@
         }
       }
     },
-    "Tailscale knows it’s you, so no password or key is needed." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tailscale 認得你，不需要密碼或金鑰。"
-          }
-        }
-      }
-    },
     "Tailscale needs no password or key. Otherwise, Purrdr makes a key on this iPhone or iPad for you to add to the host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16468,17 +16391,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "點一根長條查看那天的用量。"
-          }
-        }
-      }
-    },
-    "Tap a device to rename it or turn off its notifications without signing it out. Turning off a device stops its notifications from every host, even if it’s lost." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "點一下裝置可以重新命名,或只關閉它的通知(不會登出)。關閉後,那支裝置不再收到任何主機的通知,遺失的裝置也一樣。"
           }
         }
       }
@@ -17651,28 +17563,6 @@
         }
       }
     },
-    "The key stays on this device and never leaves it. Add its public key to each host you sign in to." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "金鑰只留在這支裝置，不會離開。請把它的公鑰加到你要登入的每台主機。"
-          }
-        }
-      }
-    },
-    "The key stays on this device and never leaves it. Follow the steps above to let this device in." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "金鑰只留在這支裝置，不會離開。照上面的步驟讓這支裝置登入。"
-          }
-        }
-      }
-    },
     "The other device said no, so this one wasn’t added. Get a new pairing code to try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17691,17 +17581,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "另一個會員"
-          }
-        }
-      }
-    },
-    "The password stays on this device." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "密碼只留在這支裝置。"
           }
         }
       }
@@ -19236,17 +19115,6 @@
         }
       }
     },
-    "This is set on the host and can’t be changed here." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這是在主機上設定的，無法在這裡更改。"
-          }
-        }
-      }
-    },
     "This is the first time Purrdr connects to %@. Trust this host?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20534,39 +20402,6 @@
         }
       }
     },
-    "Turn this on to answer Claude Code’s questions and approve its requests from your phone." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟後，就能用手機回答 Claude Code 的提問、核准它的要求。"
-          }
-        }
-      }
-    },
-    "Turn this on to approve or deny Antigravity’s commands from your phone." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟後，可以在手機上允許或拒絕 Antigravity 的指令。"
-          }
-        }
-      }
-    },
-    "Turn this on to see live status and approve requests from your phone for Codex chats you start in Purrdr. For now this only works on Mac hosts." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟後，在 Purrdr 開的 Codex 聊天會顯示即時狀態，也能用手機核准。目前只有 Mac 主機有效。"
-          }
-        }
-      }
-    },
     "Turned on. Codex chats that are already open need to be reopened." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20574,17 +20409,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已開啟。已經開著的 Codex 聊天要重新開才會生效。"
-          }
-        }
-      }
-    },
-    "Turned-on Agents show their usage and can start new chats on this host. When you add a host, Purrdr finds the Agents on it. You can also turn on one it didn’t find." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟的 Agent 會顯示用量，也能在這台主機開新聊天。新增主機時，Purrdr 會找出主機上的 Agent；沒找到的也可以自己打開。"
           }
         }
       }
@@ -21502,28 +21326,6 @@
         }
       }
     },
-    "Uses data, not tokens · Pull down to check again" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "需要傳輸、不耗 token · 下拉才重新查詢"
-          }
-        }
-      }
-    },
-    "Uses no tokens or data · Refreshes automatically while open" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "不耗 token 與傳輸 · 畫面開著時自動重整"
-          }
-        }
-      }
-    },
     "Version" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22096,28 +21898,6 @@
         }
       }
     },
-    "You can remove it later from the host page." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "之後可以在主機頁移除。"
-          }
-        }
-      }
-    },
-    "You can remove it later. Other agents on this host are set up the same way without asking again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你之後可以移除。這台主機上的其他 Agent 會用同樣方式設定，不會再詢問。"
-          }
-        }
-      }
-    },
     "You can still use this folder." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22390,17 +22170,6 @@
         }
       }
     },
-    "Your hosts’ names, addresses, accounts, and icons sync to your other devices through your Purrdr member account. Passwords and keys never leave this device. Requires Purrdr Plus." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "主機的名稱、位址、帳號與圖示會透過你的 Purrdr 會員同步到你的其他裝置。密碼與金鑰永遠不會離開這台裝置。需要 Purrdr Plus。"
-          }
-        }
-      }
-    },
     "Your member account and its data were deleted. If you subscribed to Purrdr Plus, cancel it in Settings › Apple Account › Subscriptions so you aren’t charged again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22551,17 +22320,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的兩個舊會員已合併。另一個訂閱(%@)標為待處理:請在該商店取消,避免重複付費。"
-          }
-        }
-      }
-    },
-    "You’ll confirm it’s you before the members are combined." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "合併前會先確認是你本人。"
           }
         }
       }
@@ -23061,17 +22819,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "聯絡支援"
-          }
-        }
-      }
-    },
-    "To manage the devices that get notifications, open Account." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要管理收通知的裝置，請到「帳號」。"
           }
         }
       }

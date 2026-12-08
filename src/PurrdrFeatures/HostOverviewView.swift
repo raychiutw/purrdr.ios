@@ -35,7 +35,7 @@ struct HostOverviewView: View {
                 if let message = actionError ?? hosts.loadError {
                     Section {
                         ErrorLabel(message.text, area: "HostOverview", error: message.descriptor)
-                            .font(.footnote)
+                            .font(.footnote) // help:exempt 錯誤訊息,非說明
                             .accessibilityIdentifier("hosts.error")
                     }
                 }
@@ -233,7 +233,7 @@ struct HostRowLabel: View {
                 Text(title)
                 if let subtitle {
                     Text(subtitle)
-                        .font(.footnote)
+                        .font(.footnote) // help:exempt 列的資料副標,非說明
                         .foregroundStyle(.secondaryText)
                 }
             }
@@ -268,7 +268,7 @@ struct HostStatusRow: View {
                             title
                                 .font(.headline)
                             subtitle
-                                .font(.footnote)
+                                .font(.footnote) // help:exempt 主機狀態,非說明
                                 .foregroundStyle(.secondaryText)
                         }
                     }
@@ -295,7 +295,7 @@ struct HostStatusRow: View {
                 Text("Find Out Why")
                     .accessibilityIdentifier("hosts.status.diagnosisToggle")
             }
-            .font(.footnote)
+            .font(.footnote) // help:exempt 診斷動作的標籤,非說明
         }
     }
 
@@ -346,7 +346,7 @@ struct HostStatusRow: View {
         case .herdrTooOld:
             if overview.connection?.usesHostService == true {
                 Text("Update herdr on the host.")
-                    .font(.footnote)
+                    .font(.footnote) // help:exempt (c) 使用者要到主機上做的步驟
                     .foregroundStyle(.secondaryText)
             } else {
                 Button("Update herdr", action: update)
@@ -371,7 +371,7 @@ struct HostStatusIndicator: View {
             ProgressView().controlSize(.small)
         case .offline, .needsPairing, .needsReconfirmation, .herdrTooOld:
             Image(systemName: ErrorLabel.symbolName)
-                .font(.caption)
+                .font(.caption) // help:exempt 錯誤圖示,非說明
                 .foregroundStyle(.red)
                 .accessibilityHidden(true)
         }

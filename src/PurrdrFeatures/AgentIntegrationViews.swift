@@ -94,7 +94,7 @@ struct AgentIntegrationManualCommand: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Or paste this on the host:")
-                .font(.footnote)
+                .font(.footnote) // help:exempt (c) 主機上的步驟
                 .foregroundStyle(.secondaryText)
             Text(verbatim: command)
                 .font(.purrdr(.command))
@@ -121,8 +121,6 @@ struct AgentIntegrationConsentSheet: View {
                 Section {
                     Text("Purrdr will set up \(Self.name(of: agent)) on this host so its chats show up here.")
                         .accessibilityIdentifier("agentIntegration.consent.summary")
-                } footer: {
-                    Text("You can remove it later. Other agents on this host are set up the same way without asking again.")
                 }
                 Section("What changes on the host") {
                     ForEach(AgentIntegrationCatalog.touchedFiles(for: agent), id: \.path) { file in
@@ -130,7 +128,7 @@ struct AgentIntegrationConsentSheet: View {
                             Text(verbatim: file.path)
                                 .font(.purrdr(.command))
                             Text(file.isNew ? "A new file" : "One line is added. Everything else stays.")
-                                .font(.footnote)
+                                .font(.footnote) // help:exempt 同意內容:會在主機上改動的檔案
                                 .foregroundStyle(.secondaryText)
                         }
                         .accessibilityElement(children: .combine)
@@ -184,10 +182,10 @@ struct AgentIntegrationRow: View {
                 }
             case .installed:
                 Label(AgentIntegrationCopy.restart(.settings, agentName: agentName), systemImage: "checkmark.circle")
-                    .font(.footnote)
+                    .font(.footnote) // help:exempt 狀態,非說明
             case .failed(let failure):
                 Text(failure.message)
-                    .font(.footnote)
+                    .font(.footnote) // help:exempt 錯誤訊息,非說明
                 if canInstall && failure.reason != .readOnly {
                     Button("Try Again", action: install)
                         .listAction()
@@ -195,7 +193,7 @@ struct AgentIntegrationRow: View {
                 AgentIntegrationManualCommand(command: failure.manualCommand, idPrefix: "hosts.agents.\(agent.canonicalName).integration")
             case .needsInstall, .unknown, .fine:
                 Text(AgentIntegrationCopy.explanation(.settings, agentName: agentName, canInstall: canInstall))
-                    .font(.footnote)
+                    .font(.footnote) // help:exempt 寫入主機前要設定什麼的說明(同意前)
                     .foregroundStyle(.secondaryText)
                 if canInstall {
                     Button(AgentIntegrationCopy.setUpTitle(agentName: agentName), action: install)

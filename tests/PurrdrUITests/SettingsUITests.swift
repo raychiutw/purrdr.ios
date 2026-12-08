@@ -49,7 +49,6 @@ final class SettingsUITests: XCTestCase {
         let undoSend = app.steppers["settings.undoSend"].firstMatch
         app.scrollIntoView(undoSend, search: .down)
         XCTAssertTrue(undoSend.exists, "聊天與輸入沒有送出可撤回")
-        XCTAssertTrue(app.staticTexts["After you send, the message waits this long so you can undo it."].firstMatch.exists)
         for identifier in ["settings.returnSends", "settings.haptics"] {
             let entry = app.element(identifier)
             app.scrollIntoView(entry, search: .both)
@@ -85,7 +84,6 @@ final class SettingsUITests: XCTestCase {
         // 外觀即時生效(#322):在外觀頁切換,頁面本身立刻變深或變淺;切回自動回到系統的深淺色。
         // 以頁面截圖的平均亮度判斷(accessibility 樹看不到深淺色)。`-uiTesting` 每次啟動都清掉偏好,最後切回自動只是為了驗證它。
         app.openSettingsPage("appearance")
-        XCTAssertTrue(app.staticTexts["Automatic follows your device’s Light or Dark setting."].firstMatch.waitUntilExists(timeout: 5))
         XCTAssertTrue(app.buttons["Automatic"].waitUntilExists(timeout: 5))
         let sheet = app.windows.firstMatch
         let system = luminance(of: sheet)

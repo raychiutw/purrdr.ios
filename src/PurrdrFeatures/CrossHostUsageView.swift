@@ -74,7 +74,7 @@ struct CrossHostUsageView: View {
         } header: {
             Text(verbatim: title(for: account))
                 .foregroundStyle(.secondaryText)
-        } footer: {
+        } footer: { // help:exempt 資料狀態(更新時間、主機),非說明
             footer(for: account)
         }
     }
@@ -112,9 +112,6 @@ struct CrossHostUsageView: View {
         Section {
             Toggle("Show Email Addresses", isOn: $showsEmail)
                 .accessibilityIdentifier("crossHostUsage.showEmail")
-        } footer: {
-            Text("Email addresses stay on this device. The same account on several hosts is shown once.")
-                .foregroundStyle(.secondaryText)
         }
     }
 }

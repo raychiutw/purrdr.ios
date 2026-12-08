@@ -24,9 +24,6 @@ struct DevicePublicKeyView: View {
             } header: {
                 Text("Public Key")
                     .foregroundStyle(.secondaryText)
-            } footer: {
-                Text("The key stays on this device and never leaves it. Add its public key to each host you sign in to.")
-                    .foregroundStyle(.secondaryText)
             }
 
             Section {
@@ -52,7 +49,7 @@ struct DevicePublicKeyView: View {
                 } header: {
                     Text(platform.title)
                         .foregroundStyle(.secondaryText)
-                } footer: {
+                } footer: { // help:exempt (c) 主機上的步驟
                     Text(platform.footer(username: username))
                         .foregroundStyle(.secondaryText)
                 }
