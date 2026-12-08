@@ -9,6 +9,11 @@ public enum RelayImportDecision: Equatable, Sendable {
     case pair(RelayPairingInvitation)
     case blocked(RelayPairingProblem)
 
+    /// 這個連結帶中繼欄位嗎(不看會員狀態)。
+    public static func isRelayLink(_ link: URL) -> Bool {
+        RelayPairingInvitation(link: link)?.relay != nil
+    }
+
     public static func decide(link: URL, isSignedIn: Bool, relayAvailable: Bool) -> RelayImportDecision {
         guard let invitation = RelayPairingInvitation(link: link), invitation.relay != nil else { return .notRelay }
         if relayAvailable { return .pair(invitation) }

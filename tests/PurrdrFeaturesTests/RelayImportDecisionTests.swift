@@ -46,6 +46,13 @@ struct RelayImportDecisionTests {
         #expect(RelayImportDecision.decide(link: share, isSignedIn: true, relayAvailable: true) == .notRelay)
     }
 
+    @Test("isRelayLink:只看有沒有中繼欄位")
+    func isRelayLinkOnlyLooksAtRelayFields() {
+        #expect(RelayImportDecision.isRelayLink(Self.relayLink))
+        #expect(!RelayImportDecision.isRelayLink(Self.plainLink))
+        #expect(!RelayImportDecision.isRelayLink(URL(string: "purrdr://host?d=abc")!))
+    }
+
     @Test("主機清單接上:未接會員狀態(預設)的帶中繼欄位連結是「請先登入」,不走 HTTPS")
     func hostsModelDefaultBlocksRelayLinks() {
         let hosts = HostsModel(store: MemoryHostStore(), demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)

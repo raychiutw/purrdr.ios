@@ -352,8 +352,12 @@ struct SettingsTab: View {
         guard let url = importURL else { return }
         importURL = nil
         // 帶中繼欄位的配對 QR code:只走中繼配對這一條路,不經 HTTPS 測試頁、不消耗配對碼(#1045)。
-        if hosts.screens.relayImportDecision(for: url) != .notRelay {
-            flow.path = [.relayImport(url)]
+        // 中繼入口依會員狀態決定;冷啟動時還沒進過設定 tab,會員狀態可能還沒讀,先讀完再判斷(否則已登入也被當成未登入)。
+        if RelayImportDecision.isRelayLink(url) {
+            Task {
+                await member.restoreIfUnknown()
+                flow.path = [.relayImport(url)]
+            }
             return
         }
         flow.path = [(try? hosts.screens.makeImportGuide(url)) != nil ? .importGuide(url) : .importFailed]
