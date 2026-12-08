@@ -235,16 +235,17 @@ struct TopNavigationModelTests {
         #expect(model.pendingHostImport == link)
     }
 
-    @Test("點主機服務通知(#293):選設定 tab,帶著要開編輯頁的主機")
-    func hostServiceNotificationOpensHostEditor() {
+    @Test("點主機服務通知(#293、#1146):選設定 tab,帶著要開主機服務子頁的主機")
+    func hostServiceNotificationOpensHostService() {
         let model = TopNavigationModel()
         model.tab = .files
         let hostID = UUID()
 
-        model.openHostEditor(hostID)
+        model.openHostService(hostID)
 
         #expect(model.tab == .settings)
-        #expect(model.pendingHostEditor == hostID)
+        #expect(model.pendingHostService == hostID)
+        #expect(model.pendingSettingsHost == nil)
     }
 
     @Test("點聊天類通知(#668):不在聊天 tab 也切回聊天 tab、收起 sheet")
@@ -279,17 +280,18 @@ struct TopNavigationModelTests {
         #expect(model.tab == .settings)
         #expect(model.pendingAccount)
         #expect(model.sheet == nil)
-        #expect(model.pendingHostEditor == nil)
+        #expect(model.pendingHostService == nil)
     }
 
-    @Test("點主機離線／已恢復通知(#707):切到設定 tab 並開那台主機的頁面")
+    @Test("點主機離線／已恢復通知(#707、#1146):切到設定 tab 並開那台主機的詳細頁(不是連線設定或主機服務子頁)")
     func hostPageNotification() {
         let model = TopNavigationModel()
         let id = UUID()
         model.sheet = .welcome
         model.openPushDestination(.hostPage(id))
         #expect(model.tab == .settings)
-        #expect(model.pendingHostEditor == id)
+        #expect(model.pendingSettingsHost == id)
+        #expect(model.pendingHostService == nil)
         #expect(model.sheet == nil)
     }
 
@@ -342,7 +344,7 @@ struct TopNavigationModelTests {
         model.openPushDestination(.allUsage)
         #expect(model.tab == .settings)
         #expect(model.pendingAllUsage)
-        #expect(model.pendingHostEditor == nil)
+        #expect(model.pendingHostService == nil)
         #expect(model.sheet == nil)
     }
 
@@ -355,13 +357,13 @@ struct TopNavigationModelTests {
         #expect(model.pendingAllUsage)
     }
 
-    @Test("點主機服務通知走主機編輯頁(#668 不變)")
+    @Test("點主機服務通知走主機服務子頁(#668、#1146)")
     func hostServiceNotificationViaDestination() {
         let model = TopNavigationModel()
         let id = UUID()
-        model.openPushDestination(.hostEditor(id))
+        model.openPushDestination(.hostService(id))
         #expect(model.tab == .settings)
-        #expect(model.pendingHostEditor == id)
+        #expect(model.pendingHostService == id)
     }
 
     @Test(

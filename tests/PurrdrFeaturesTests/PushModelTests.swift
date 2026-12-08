@@ -1098,7 +1098,7 @@ struct PushRouteTests {
 
         let destination = model.open(PushRoute(keyHash: "abc", paneID: nil, event: event), pairings: pairings)
 
-        #expect(destination == .hostEditor(HostsModelTests.studio.id))
+        #expect(destination == .hostService(HostsModelTests.studio.id))
         #expect(model.selection == .demo)
     }
 
