@@ -312,6 +312,8 @@ struct AccountView: View {
                         }
                     }
                     .accessibilityIdentifier("member.pushDevices")
+                    // 今日推播上限是帳號層級的數字,只在這裡顯示一次(ADR-0028)。
+                    if let usage = hosts?.pushUsage?.usage { PushUsageRow(usage: usage) }
                 } header: {
                     Text("Notification Devices")
                         .foregroundStyle(.secondaryText)
@@ -416,6 +418,7 @@ struct AccountView: View {
         await plus?.refresh()
         await model.signInDevices.load()
         await model.relayUsage.load(for: signedInMember)
+        await hosts?.pushUsage?.load()
     }
 
     private func startDeletion() {
