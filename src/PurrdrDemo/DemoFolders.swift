@@ -30,6 +30,13 @@ struct DemoFolders {
             Item(name: "ledger.py", isFolder: false, size: 6_532),
         ],
         "/Users/demo/ledger/reports": [],
+        // 聊天檔案卡片「在檔案中顯示」的落點(`-demoAgentFiles` 的 CSVExport.swift 在這裡);不列在 ledger 的清單裡,瀏覽家目錄的畫面不變。
+        "/Users/demo/ledger/Sources": [
+            Item(name: "Ledger", isFolder: true, size: 96),
+        ],
+        "/Users/demo/ledger/Sources/Ledger": [
+            Item(name: "CSVExport.swift", isFolder: false, size: 1_204),
+        ],
         "/Users/demo/notes": [
             Item(name: "inbox.md", isFolder: false, size: 912),
         ],

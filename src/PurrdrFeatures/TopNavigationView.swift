@@ -75,11 +75,19 @@ public struct TopNavigationView: View {
         return OpenAllUsageAction { [navigation] in navigation.openAllUsage() }
     }
 
+    /// 聊天檔案卡片的「在檔案中顯示」(#1142):資料來源是各主機成員的,動作是切到檔案 tab 並開到那個資料夾。
+    private var revealInFilesContext: RevealInFilesContext {
+        RevealInFilesContext(
+            source: { [hosts] in hosts.member(for: $0).revealInFilesSource },
+            reveal: { [navigation, hosts] in navigation.revealInFiles(host: $0, routes: $1, hosts: hosts) })
+    }
+
     public var body: some View {
         @Bindable var navigation = navigation
         tabs
             .environment(\.usageSections, UsageSectionContext(hosts: hosts))
             .environment(\.openAllUsage, openAllUsageAction)
+            .environment(\.revealInFiles, revealInFilesContext)
             // 對話頂部的跨聊天「需要你」橫幅(#530):點了把目前的聊天換成那個聊天。
             .registersAsMainWindow()
             // `openWindow` 是環境值、只能在 View 裡取得:進畫面時交給 `RootActions`,之後閉包不必隨 body 重建。
@@ -298,7 +306,7 @@ private struct RootTabs<Chats: View>: View {
             }
             .badge(badge.count)
             Tab("Files", systemImage: "folder.fill", value: TopLevelTab.files) {
-                FilesTab(hosts: hosts, addHost: { navigation.openAddHost() })
+                FilesTab(hosts: hosts, addHost: { navigation.openAddHost() }, reveal: $navigation.pendingFilesReveal)
                     .tint(ProminentFillStyle())
             }
             Tab("Traffic", systemImage: "arrow.up.arrow.down.circle.fill", value: TopLevelTab.traffic) {

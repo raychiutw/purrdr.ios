@@ -87,6 +87,9 @@ package final class HostMember {
     private(set) lazy var fileManagementSwitch = FileManagementSwitchModel(
         store: environment.fileManagementSettings, hostKey: host.storedValue,
         isReadOnly: { [state] in state.readOnly.isReadOnly }, didChange: { [fileManagementGate] in Task { await fileManagementGate.refresh() } })
+    /// 聊天檔案卡片的「在檔案中顯示」資料來源(#1142):閘門狀態加允許的根目錄;成員重建時一起丟掉。
+    private(set) lazy var revealInFilesSource = RevealInFilesSource(
+        gate: fileManagementGate, reader: capabilities.hostServiceConnection.value)
     let environment: HostMemberEnvironment
     /// 這台主機的連線方式性質(經不經主機服務、怎麼偵測 Agent):由建立成員的一側依 adapter 交進來。
     let traits: HostAdapterTraits

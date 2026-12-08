@@ -228,8 +228,16 @@ struct AgentFileOpenDisplay {
 struct AgentFileCardView: View {
     let card: AgentFileCard
     @Environment(\.agentImages) private var context
+    @Environment(\.usageHost) private var host
+    @Environment(\.revealInFiles) private var revealInFiles
     @State private var previewFile: URL?
     @State private var showsDetails = false
+
+    /// 「在檔案中顯示」要推入的資料夾路徑鏈(#1142);不該顯示時是 `nil`。
+    private var revealRoutes: [String]? {
+        guard let host, let revealInFiles else { return nil }
+        return revealInFiles.source(host).folderRoutes(forFile: card.file.path)
+    }
 
     private var display: AgentFileCardDisplay { AgentFileCardDisplay(file: card.file) }
     private var openDisplay: AgentFileOpenDisplay { AgentFileOpenDisplay(state: context.loads?.opens[card.file.path]) }
@@ -290,6 +298,9 @@ struct AgentFileCardView: View {
         .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 18))
         .listContextMenu {
             Button("Details", systemImage: "info.circle") { showsDetails = true }
+            if let host, let revealRoutes, let revealInFiles {
+                Button("Show in Files", systemImage: "folder") { revealInFiles.reveal(host, revealRoutes) }
+            }
             Button("Copy Path", systemImage: "document.on.document") { Clipboard.copy(card.file.path) }
             if let content = display.copyableContent {
                 Button("Copy Content", systemImage: "document.on.document") { Clipboard.copy(content) }
@@ -302,6 +313,9 @@ struct AgentFileCardView: View {
         .accessibilityAction(named: Text("Details")) { showsDetails = true }
         .accessibilityAction(named: Text("Copy Path")) { Clipboard.copy(card.file.path) }
         .accessibilityIdentifier("conversation.agentFile")
+        .task {
+            if let host, let revealInFiles { await revealInFiles.source(host).prepare() }
+        }
         .presentedQuickLook($previewFile)
         .presentedSheet(isPresented: $showsDetails) { AgentFileDetailsSheet(card: card, display: display) }
     }

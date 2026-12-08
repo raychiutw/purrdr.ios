@@ -15152,6 +15152,17 @@
         }
       }
     },
+    "Show in Files" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在檔案中顯示"
+          }
+        }
+      }
+    },
     "Show Welcome" : {
       "extractionState" : "manual",
       "localizations" : {

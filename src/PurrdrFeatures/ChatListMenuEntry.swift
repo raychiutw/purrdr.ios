@@ -22,6 +22,7 @@ extension ChatListMenuItem {
     var presentation: Presentation {
         switch self {
         case .details: Presentation(title: String(localized: "Details"), symbolName: "info.circle")
+        case .revealInFiles: Presentation(title: String(localized: "Show in Files"), symbolName: "folder")
         case .copyPath: Presentation(title: String(localized: "Copy Path"), symbolName: Self.copySymbolName)
         case .copyContent: Presentation(title: String(localized: "Copy Content"), symbolName: Self.copySymbolName)
         case .share: Presentation(title: String(localized: "Share"), symbolName: "square.and.arrow.up")
