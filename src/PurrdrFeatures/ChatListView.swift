@@ -690,10 +690,13 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
 
     private func perform(_ command: ConversationScrollDecider.Command) {
         switch command {
-        case .scrollToBottom, .scrollToRow, .pinToTopEdge:
-            // 決策者要求的程式化捲動:釘住的閱讀錨作廢(#923)。
+        case .scrollToBottom, .scrollToRow:
+            // 決策者要求的程式化捲動(跳到最新、搜尋命中):釘住的閱讀錨作廢(#923)。
             anchorPin.releaseForProgrammaticScroll()
-        case .keepVisible:
+        case .keepVisible, .pinToTopEdge:
+            // `.pinToTopEdge` 只是上方 inset 改變後維持貼頂的維護動作,不是新的捲動目標:
+            // 往上補讀(載入中頁首列出現、inset 改變)時它會先於 `.keepVisible` 到,釋放釘住的錨
+            // 會讓之後的還原失效,補讀後錨點列位移整段(#1097)。
             break
         }
         switch command {
