@@ -102,13 +102,13 @@ public final class MemberModel {
         relayUsage = RelayUsageModel(session: session)
     }
 
-    /// 啟動時讀取登入狀態;沒有登入過時不連後台。
-    /// 還沒確認會員狀態(`.unknown`)才讀一次;已確認就不動。給「要先知道有沒有登入才能決定」的入口用(例如點開中繼配對連結,
+    /// 還沒確認會員狀態(`.unknown`)才讀一次;已確認(已登入或未登入)就不動。給「要先知道有沒有登入才能決定」的入口用(例如點開中繼配對連結,
     /// 這時使用者可能還沒進過設定 tab、帳號卡的讀取還沒跑,不先讀會把已登入的會員當成未登入)。
     public func restoreIfUnknown() async {
         if phase == .unknown { await restore() }
     }
 
+    /// 啟動時讀取登入狀態;沒有登入過時不連後台。
     /// 連不上或後台暫時出錯時**不登出**(#406):本機有上次讀到的會員就維持登入、標成 `isConnectionLimited`;
     /// 沒有(升級前登入的)就維持 `.unknown` 並提示。只有後台明確拒絕才回到未登入。
     public func restore() async {
