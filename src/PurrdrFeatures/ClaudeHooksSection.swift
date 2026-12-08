@@ -100,7 +100,7 @@ extension View {
             Button("Cancel", role: .cancel) { model.cancelConfirmation() }
         } message: {
             if model.isConfirmingInstall {
-                Text("Purrdr adds one small item to Claude Code on this host. Then you can answer Claude’s questions and approve its requests from your phone. Nothing else changes.")
+                Text("This lets Claude Code on this host send its questions and approvals to your phone. Purrdr only adds its own item. Your other settings stay the same.")
             } else {
                 Text("Purrdr stops getting live replies and approval requests from Claude Code. Your own Claude Code settings aren’t changed.")
             }

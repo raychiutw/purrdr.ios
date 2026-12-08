@@ -16,6 +16,64 @@ final class PaneTerminalUITests: XCTestCase {
         return screen
     }
 
+    /// 按鍵列左右滑(#1119):不論從哪一顆鍵開始、快滑或按著慢拖,按鍵列都要跟著手指捲動,不能卡在半途。
+    /// 量法:「end」鍵的 minX 位移(按鍵列是 HStack,畫面外的鍵仍有真實座標)。起手點用視窗座標,不依賴會捲出畫面的鍵。
+    @MainActor
+    func testKeyBarScrollsFromAnyKeyAndNeverSticks() {
+        let app = XCUIApplication.launchUITesting()
+        _ = openTerminal(app)
+        let end = app.buttons["terminal.key.end"].firstMatch
+        XCTAssertTrue(end.exists, "沒有 end 鍵")
+        let window = app.windows.firstMatch.frame
+        let barY = app.buttons["terminal.key.paste"].firstMatch.frame.midY
+
+        func point(_ x: CGFloat) -> XCUICoordinate {
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: barY))
+        }
+        func drag(_ fromX: CGFloat, _ toX: CGFloat, hold: TimeInterval = 0, velocity: XCUIGestureVelocity) {
+            point(fromX).press(forDuration: hold, thenDragTo: point(toX), withVelocity: velocity, thenHoldForDuration: 0)
+        }
+        func rewind() {
+            for _ in 0..<3 { drag(window.width * 0.1, window.width * 0.6, velocity: .fast) }
+        }
+
+        // 把某顆鍵捲進畫面(捲過頭就拉回;小幅拖避免慣性衝過頭)。
+        func bringIntoView(_ key: XCUIElement) {
+            rewind()
+            var guardCount = 0
+            while !key.isHittable && guardCount < 12 {
+                if key.frame.midX > window.width / 2 {
+                    drag(window.width * 0.45, window.width * 0.3, velocity: .default)
+                } else {
+                    drag(window.width * 0.3, window.width * 0.45, velocity: .default)
+                }
+                guardCount += 1
+            }
+            XCTAssertTrue(key.isHittable, "\(key.identifier) 鍵捲不進畫面")
+        }
+
+        // 每一顆會捲動的鍵(含長按連發的方向鍵)都當起手點,以它的實際座標慢拖(慢到足以先過長按門檻)。
+        for id in ["esc", "tab", "enter", "ctrl", "left", "down", "up", "right", "slash"] {
+            let key = app.buttons["terminal.key.\(id)"].firstMatch
+            bringIntoView(key)
+            let x = key.frame.midX
+            let before = end.frame.minX
+            let distance = min(120, x - 5)
+            drag(x, x - distance, velocity: .slow)
+            let moved = before - end.frame.minX
+            XCTAssertGreaterThan(moved, distance / 2, "從 \(id)(x=\(x))起手慢拖 \(distance)pt,按鍵列只捲了 \(moved)pt(卡住)")
+        }
+
+        // 方向鍵上按著 0.6 秒(進入連發)再拖,放手後按鍵列仍要能捲。
+        let left = app.buttons["terminal.key.left"].firstMatch
+        bringIntoView(left)
+        let leftX = left.frame.midX
+        drag(leftX, leftX - 60, hold: 0.6, velocity: .slow)
+        let before = end.frame.minX
+        drag(window.width * 0.45, window.width * 0.2, velocity: .default)
+        XCTAssertLessThan(end.frame.minX, before - 40, "長按方向鍵再拖之後,按鍵列沒有捲動(卡住)")
+    }
+
     private let fullScreenChromeIDs = ["composer.attach", "conversation.working", "conversation.suggestion", "stopBar"]
 
     /// 標題選單的按鈕:有選單時標題是導覽列上的按鈕,label 就是標題文字。
@@ -215,7 +273,7 @@ final class PaneTerminalUITests: XCTestCase {
 
         step("按鍵列每顆都有標籤且至少 44pt") {
             let expected = [
-                "esc": "Escape", "tab": "Tab", "ctrl": "Control", "alt": "Alt",
+                "esc": "Escape", "tab": "Tab", "enter": "Return", "ctrl": "Control", "alt": "Alt",
                 "left": "Left Arrow", "down": "Down Arrow", "up": "Up Arrow", "right": "Right Arrow",
                 "slash": "Slash", "hyphen": "Hyphen", "pipe": "Vertical Bar", "tilde": "Tilde",
                 "home": "Home", "end": "End",
@@ -276,6 +334,18 @@ final class PaneTerminalUITests: XCTestCase {
             app.typeEnglish("c")
             screen.expectValue(containing: "^C")
             XCTAssertEqual(ctrl.value as? String, "Off", "送出後 Ctrl 要放開")
+        }
+
+        // 按鍵列的 Enter(#1119):貼上或收起軟體鍵盤後也能送出;送出 Return 後 shell 多一行提示。
+        step("按鍵列 Enter 送出 Return") {
+            func promptCount() -> Int {
+                ((screen.value as? String) ?? "").components(separatedBy: "demo@purrdr ledger %").count - 1
+            }
+            let before = promptCount()
+            let enter = app.buttons["terminal.key.enter"].firstMatch
+            XCTAssertTrue(enter.isHittable, "Enter 鍵要點得到")
+            enter.tap()
+            XCTAssertTrue(UITestWait.until(timeout: 10) { promptCount() > before }, "按 Enter 後 shell 沒有新的提示行")
         }
 
         // 貼上失敗的說明顯示在終端機上方、不彈 alert(#625、#626):`-uiTestingOversizedClipboard` 讓剪貼簿一開始就超過貼上上限
