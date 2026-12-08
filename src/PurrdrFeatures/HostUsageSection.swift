@@ -121,7 +121,7 @@ struct HostUsageSection: View {
         case .turningOff:
             progress(copy.restoringTitle)
         case .unsupportedConnection:
-            Text("Plan usage needs host service \(HostServiceRequirement.minimumVersion.description) or later. Update the host service on the host.")
+            Text(verbatim: HostServiceUpdateHint.planUsage(minimum: HostServiceRequirement.minimumVersion.description))
                 .foregroundStyle(.secondaryText)
                 .frame(minHeight: 44, alignment: .leading)
                 .accessibilityIdentifier("usage.unsupported")

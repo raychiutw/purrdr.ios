@@ -48,7 +48,7 @@ public struct DataUsageView: View {
                 // 統計還沒開始:系統空狀態,不只寫在註腳(#626)。
                 Section {
                     ContentUnavailableView(
-                        "No Data Usage Yet", systemImage: "chart.bar",
+                        "No Traffic Yet", systemImage: "chart.bar",
                         description: Text("Once Purrdr talks to your hosts, the data it sends and receives shows up here."))
                         .accessibilityIdentifier("dataUsage.empty")
                         .plainRow()
@@ -200,7 +200,7 @@ public struct DataUsageView: View {
                     .accessibilityIdentifier("dataUsage.resetConfirm")
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("This clears all data usage recorded on this device.")
+                Text("This clears all traffic recorded on this device.")
             }
     }
 
@@ -497,7 +497,7 @@ private struct DataUsageChartDescriptor: AXChartDescriptorRepresentable {
         let peak = max(Double(bars.map(\.total).max() ?? 0), 1)
         let xAxis = AXCategoricalDataAxisDescriptor(title: String(localized: "Day"), categoryOrder: labels)
         let yAxis = AXNumericDataAxisDescriptor(
-            title: String(localized: "Data Usage"), range: 0...peak, gridlinePositions: []
+            title: String(localized: "Traffic"), range: 0...peak, gridlinePositions: []
         ) { DataUsageFormat.bytes(Int($0)) }
         var kinds: [DataUsageSegment.Kind] = []
         for kind in bars.flatMap({ $0.segments.map(\.kind) }) where !kinds.contains(kind) { kinds.append(kind) }
@@ -509,7 +509,7 @@ private struct DataUsageChartDescriptor: AXChartDescriptorRepresentable {
                 })
         }
         return AXChartDescriptor(
-            title: String(localized: "Data Usage"), summary: nil, xAxis: xAxis, yAxis: yAxis, additionalAxes: [],
+            title: String(localized: "Traffic"), summary: nil, xAxis: xAxis, yAxis: yAxis, additionalAxes: [],
             series: series.isEmpty ? [AXDataSeriesDescriptor(name: String(localized: "Total"), isContinuous: false, dataPoints: [])] : series)
     }
 }

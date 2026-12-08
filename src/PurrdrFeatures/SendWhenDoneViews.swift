@@ -23,7 +23,7 @@ extension SendWhenDoneAvailability {
         switch self {
         case .available: nil
         case .needsHostService:
-            String(localized: "Send When Done needs the Purrdr host service on this host. Install or update it first.")
+            HostServiceUpdateHint.sendWhenDone
         case .readOnlyDevice:
             String(localized: "This device is paired read-only, so it can’t queue messages.")
         }

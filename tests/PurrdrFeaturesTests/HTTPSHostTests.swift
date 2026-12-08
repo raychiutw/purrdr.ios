@@ -528,7 +528,7 @@ struct HTTPSDeviceTokenRejectionTests {
     func outdatedHostServiceAsksForUpdate() {
         let message = HostErrorText.message(for: HostServiceError.hostServiceUpdateRequired(.fileFetch, installedVersion: "0.3.0"))
 
-        #expect(message == String(localized: "This needs a newer Purrdr host service (this host has 0.3.0). In Hosts, open this host to update the host service."))
+        #expect(message == String(localized: "This needs a newer Purrdr host service (this host has 0.3.0). In Settings > Hosts, open this host to update the host service."))
         #expect(message != HostErrorText.message(for: HostServiceError.unsupported("file.stat")))
     }
 
@@ -536,7 +536,7 @@ struct HTTPSDeviceTokenRejectionTests {
     func outdatedHostServiceWithoutVersion() {
         let message = HostErrorText.message(for: HostServiceError.hostServiceUpdateRequired(.fileFetch, installedVersion: nil))
 
-        #expect(message == String(localized: "This needs a newer Purrdr host service. In Hosts, open this host to update the host service."))
+        #expect(message == String(localized: "This needs a newer Purrdr host service. In Settings > Hosts, open this host to update the host service."))
     }
 }
 
