@@ -181,4 +181,13 @@ struct ClaudeHookOfferWiringTests {
             #expect(section.contains("\"\(identifier)\""), "缺少識別碼 \(identifier)")
         }
     }
+
+    @Test("同意文字:用使用者定案的白話,不寫原理(#1119)")
+    func consentCopyIsPlain() throws {
+        let section = try Self.file("ClaudeHooksSection.swift")
+        let text = section.tokens.map(\.text).joined(separator: " ")
+        #expect(text.contains("This lets Claude Code on this host send its questions and approvals to your phone."))
+        #expect(text.contains("Purrdr only adds its own item. Your other settings stay the same."))
+        #expect(!text.contains("Purrdr adds one small item to Claude Code on this host"))
+    }
 }

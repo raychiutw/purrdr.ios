@@ -114,6 +114,22 @@ struct TerminalParityTests {
         #expect(model.modifiers.isEmpty)
     }
 
+    @Test("按鍵列的 Enter 鍵(經 press,不帶實體修飾鍵)套用黏著 Shift:Kitty 模式送 CSI 13;2 u,送完放開(#1121)")
+    func keyBarEnterAppliesStickyShift() async {
+        let shells = FakeLoginShells()
+        let (model, _) = await LoginShellServiceModelTests.connected(shells)
+        shells.push(.inputModes(LoginShellInputModes(kittyKeyboardFlags: 1)), to: "sh1")
+        await LoginShellModelTests.eventually { model.reportedInputModes?.kittyKeyboardFlags == 1 }
+
+        model.toggle(.shift)
+        model.press(.enter, adding: [], applicationCursor: false)
+        let expected = Data("\u{1B}[13;2u".utf8)
+        await LoginShellModelTests.eventually { shells.read { $0.sent }.count >= expected.count }
+
+        #expect(shells.read { $0.sent } == expected)
+        #expect(model.modifiers.isEmpty)
+    }
+
     @Test("沒有 Kitty 的程式:Shift+Return 照舊送 Enter")
     func softShiftReturnWithoutKitty() async {
         let shells = FakeLoginShells()

@@ -16,11 +16,16 @@ public struct KeyRepeatPolicy: Sendable, Equatable {
 
 public enum KeyRepeat {
     /// 等 `initialDelay` 送一次,之後每 `interval` 送一次,直到 task 被取消(放開)。時鐘由 `sleep` 注入。
-    public static func run(policy: KeyRepeatPolicy, sleep: Sleep, send: @MainActor @Sendable () -> Void) async {
+    /// `isActive` 每次送出前再問一次(#1121):變成 false(唯讀、斷線、進背景)就結束,不靠呼叫端剛好取消。
+    public static func run(
+        policy: KeyRepeatPolicy, sleep: Sleep, isActive: @MainActor @Sendable () -> Bool = { true },
+        send: @MainActor @Sendable () -> Void
+    ) async {
         var wait = policy.initialDelay
         while !Task.isCancelled {
             do { try await sleep(wait) } catch { return }
             if Task.isCancelled { return }
+            guard await isActive() else { return }
             await send()
             wait = policy.interval
         }

@@ -405,18 +405,19 @@ struct TerminalKeyBar: View {
     let model: any TerminalSessionModel
     let screen: TerminalScreenHandle
 
-    /// 按鍵列的全部按鍵:修飾鍵(Ctrl、Alt、Shift)由 `TerminalKeyBarRules.modifierKeys` 產生,插在 Tab 之後。
+    /// 按鍵列的全部按鍵:修飾鍵(Ctrl、Alt、Shift)由 `TerminalKeyBarRules.modifierKeys` 產生。順序:esc、tab、enter(常用的靠前,不必捲就按得到)、ctrl/alt/shift、方向鍵…;修飾鍵插在 Enter 之後(index 3)。
     static let keys: [BarKey] = {
         var keys = fixedKeys
         keys.insert(contentsOf: TerminalKeyBarRules.modifierKeys.map {
             BarKey(id: $0.id, title: $0.title, label: $0.label, modifier: $0.modifier)
-        }, at: 2)
+        }, at: 3)
         return keys
     }()
 
     private static let fixedKeys: [BarKey] = [
         BarKey(id: "esc", title: "esc", label: String(localized: "Escape"), key: .escape),
         BarKey(id: "tab", title: "tab", label: String(localized: "Tab"), key: .tab),
+        BarKey(id: "enter", symbol: "return", label: String(localized: "Return"), key: .enter),
         BarKey(id: "left", symbol: "arrow.left", label: String(localized: "Left Arrow"), key: .left, repeatsWhenHeld: true),
         BarKey(id: "down", symbol: "arrow.down", label: String(localized: "Down Arrow"), key: .down, repeatsWhenHeld: true),
         BarKey(id: "up", symbol: "arrow.up", label: String(localized: "Up Arrow"), key: .up, repeatsWhenHeld: true),
@@ -533,7 +534,7 @@ struct BarKeyButton: View {
     @State private var repeatTask: Task<Void, Never>?
     /// 長按已經送過了:放開時那次點擊不再多送一次。
     @State private var didRepeat = false
-    @GestureState private var isPressing = false
+    @Environment(\.scenePhase) private var scenePhase
 
     private var isLocked: Bool { key.modifier.map(model.modifiers.contains) ?? false }
 
@@ -562,38 +563,39 @@ struct BarKeyButton: View {
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(.rect)
         }
-        .buttonStyle(TerminalKeyButtonStyle(isLocked: isLocked))
+        .buttonStyle(TerminalKeyButtonStyle(isLocked: isLocked, onPressChange: key.repeatsWhenHeld ? { pressing in
+            if pressing { startRepeating() } else { stopRepeating() }
+        } : nil))
         .disabled(!TerminalKeyBarState.isEnabled(isInteractive: model.isInteractive))
         .accessibilityLabel(key.label)
         .accessibilityValue(key.modifier == nil ? "" : (isLocked ? "Locked" : "Off"))
         .accessibilityAddTraits(isLocked ? .isSelected : [])
         .accessibilityIdentifier("terminal.key.\(key.id)")
-        .simultaneousGesture(holdToRepeat, including: key.repeatsWhenHeld ? .all : .subviews)
-        .onChange(of: isPressing) { _, pressing in
-            if pressing { startRepeating() } else { stopRepeating() }
-        }
         .onDisappear { stopRepeating() }
+        // 進背景不繼續連發(主執行緒更新規則,AGENTS.md #492)。
+        .onChange(of: scenePhase) { _, phase in if phase != .active { stopRepeating() } }
     }
 
     /// 方向鍵長按 0.4 秒後開始連續送出(之後每 0.1 秒,節奏在核心 `KeyRepeatPolicy`),放開即停(#897)。
-    /// 長按成功後才接零距離拖曳來偵測放開:0.4 秒內手指一動就是捲動按鍵列,不受影響。
-    /// 手指離開或手勢被取消時 `isPressing`(GestureState)自動回 false,所以不漏停。
-    private var holdToRepeat: some Gesture {
-        LongPressGesture(minimumDuration: KeyRepeatPolicy.standard.initialDelay.seconds)
-            .sequenced(before: DragGesture(minimumDistance: 0))
-            .updating($isPressing) { value, state, _ in
-                if case .second(true, _) = value { state = true }
-            }
-    }
-
+    /// 以按鈕的按下狀態(`ButtonStyleConfiguration.isPressed`)驅動,**不加額外手勢**(#1119):
+    /// 之前的「長按接零距離拖曳」手勢在手指慢拖時搶走觸控,從方向鍵起手的左右滑會卡住不捲;
+    /// 按鈕的觸控在 ScrollView 開始捲動時會被取消(isPressed 回 false),所以捲動不受影響、連發也會停。
     private func startRepeating() {
         guard key.repeatsWhenHeld, let terminalKey = key.key,
               TerminalKeyBarState.isEnabled(isInteractive: model.isInteractive) else { return }
         guard repeatTask == nil else { return }
-        didRepeat = true
         let screen = screen
         let policy = KeyRepeatPolicy(initialDelay: .zero, interval: KeyRepeatPolicy.standard.interval)
-        repeatTask = Task { await KeyRepeat.run(policy: policy, sleep: Sleeping.task) { screen.pressKeyBarKey(terminalKey) } }
+        repeatTask = Task {
+            // 按住滿初始延遲才算長按;之前放開(或被捲動取消)就不連發,也不吃掉放開時的那次點擊。
+            do { try await Sleeping.task(KeyRepeatPolicy.standard.initialDelay) } catch { return }
+            guard !Task.isCancelled else { return }
+            didRepeat = true
+            // 每次送出前再確認還能輸入(唯讀、斷線就停),不只靠放開或畫面消失取消(#1121)。
+            await KeyRepeat.run(policy: policy, sleep: Sleeping.task, isActive: { TerminalKeyBarState.isEnabled(isInteractive: model.isInteractive) }) {
+                screen.pressKeyBarKey(terminalKey)
+            }
+        }
     }
 
     private func stopRepeating() {
@@ -603,10 +605,6 @@ struct BarKeyButton: View {
         // 放開時 Button 可能接著送出一次點擊:晚一個回合才清掉旗標,讓那次點擊被略過。
         Task { didRepeat = false }
     }
-}
-
-private extension Duration {
-    var seconds: Double { Double(components.seconds) + Double(components.attoseconds) / 1e18 }
 }
 
 /// 貼上剪貼簿文字(可能觸發系統的「允許貼上」)。不用 `PasteButton`:它的點擊範圍撐不到 44×44 pt。
@@ -655,14 +653,17 @@ struct KeyboardToggle: View {
 /// 按鍵列的鍵：停用變暗、按下有底、鎖定用中性填色(`TerminalKeyAppearance`)。終端機強制深色，主要色即白字。
 struct TerminalKeyButtonStyle: ButtonStyle {
     let isLocked: Bool
+    /// 按下狀態改變時通知(方向鍵長按連發用,#1119)。
+    var onPressChange: ((Bool) -> Void)?
 
     func makeBody(configuration: Configuration) -> some View {
-        KeyBody(configuration: configuration, isLocked: isLocked)
+        KeyBody(configuration: configuration, isLocked: isLocked, onPressChange: onPressChange)
     }
 
     private struct KeyBody: View {
         let configuration: ButtonStyleConfiguration
         let isLocked: Bool
+        let onPressChange: ((Bool) -> Void)?
         @Environment(\.isEnabled) private var isEnabled
 
         var body: some View {
@@ -672,6 +673,7 @@ struct TerminalKeyButtonStyle: ButtonStyle {
                 .background(fillStyle(appearance.fill), in: .capsule)
                 // 相鄰的鍵不黏在一起。
                 .padding(2)
+                .onChange(of: configuration.isPressed) { _, pressing in onPressChange?(pressing) }
         }
 
         private func fillStyle(_ fill: TerminalKeyAppearance.Fill) -> AnyShapeStyle {

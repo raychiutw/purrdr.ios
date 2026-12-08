@@ -12323,13 +12323,13 @@
         }
       }
     },
-    "Purrdr adds one small item to Claude Code on this host. Then you can answer Claude’s questions and approve its requests from your phone. Nothing else changes." : {
+    "This lets Claude Code on this host send its questions and approvals to your phone. Purrdr only adds its own item. Your other settings stay the same." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Purrdr 會在這台主機的 Claude Code 加入一個小項目，之後你就能用手機回答 Claude 的提問、核准它的要求。其他設定都不會動。"
+            "value" : "這會讓這台主機上的 Claude Code 把提問與核准傳到手機。Purrdr 只會新增自己的項目，不會改你的其他設定。"
           }
         }
       }
@@ -14015,6 +14015,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "續接"
+          }
+        }
+      }
+    },
+    "Return" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Return 鍵"
           }
         }
       }
