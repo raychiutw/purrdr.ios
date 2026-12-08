@@ -245,6 +245,17 @@ Purrdr 的 UI 與 UX 規範。依據是 Apple HIG(研究與逐畫面檢核清單
 
 - **網路流量**(原稱數據用量,#354、spec #337,原型 `prototype/green-and-host-icons` 的 `prototypes/data-usage/` 版面 1):「流量」tab(頁面大標題「流量」,與 tab 名稱一致;英文 Traffic,圖表標題與說明維持 Data Usage / 網路流量;原本設定頁的入口移除)。只算 Purrdr 與各台主機之間的傳輸量(SSH／HTTPS 送出與收到),主機上其他程式不算,頁面最下面一句說明。**主機範圍在頂列電腦圖示**(流量頁沒有「＋」,單顆電腦圖示圓鈕;選單是「所有主機」或某一台,改的就是全 app 的目前主機(#334);有目前主機時圖示右上角有小圓點;主機選擇維持選單,見「選擇控制」例外)。由上到下:整頁是系統 `List`(#627;主機列尾 > 與分隔線由系統給、重設是 destructive 列、說明是 section footer);兩個卡片底色(`AppSurface.card`,不用玻璃)摘要方塊「這次開啟」「今天」(總量大字,下一行「行動網路 N」);期間(今天／7 天／30 天,預設 30 天)與分類(加總／Wi-Fi 與行動網路／送出與收到,預設加總)兩顆系統膠囊按鈕(`.bordered` + `.buttonBorderShape(.capsule)`,內容層不用玻璃,點開是 `.inline` 勾選列 sheet,不用分段控制);長條圖卡片(內容層,`.background.secondary`,不用玻璃);各台主機的用量列(期間內,多到少,選了某台只列那台,點一台往右 push 主機明細頁看收到、送出、行動網路與 30 天合計(#619,左上「<」返回、tab bar 保留));「重設統計」(紅字,先確認)與說明(統計只存在這支裝置、從哪天開始算)。**長條圖**(Swift Charts,一天一根,堆疊、兩段之間留縫,圖例在圖上方,點一根在圖下方看那天的日期、總量與各段的數字):兩階綠(`AccessibleColors.dataUsageCellular`／`dataUsageWifi`,見「流量圖兩階綠」:行動網路是主色、Wi-Fi 是同色相另一階,淺色 Wi-Fi 較淺、深色較暗;「送出與收到」同用這兩色:收到＝行動網路色、送出＝Wi-Fi 色);有線、VPN 等「其他」網路有量才多一段灰色;**文字一律中性字色**(顏色只用在圖形,圖例與數字另有文字,不只靠顏色分辨);VoiceOver 每一段念「日期,類別 用量」。iPad 內容最寬 640pt。**已刪除的主機**:歷史用量仍算在「所有主機」,列表標示「已刪除的主機」(spec 故事 21 擇一)。
 
+## 說明文字與「!」鈕(#1153、spec #1152)
+
+設定相關畫面(設定 tab、主機詳細頁與子頁、帳號、Plus)**預設不顯示說明文字**:只留標籤、狀態與要使用者做的動作,不加列尾 footer 與灰色小字。
+
+- **保留準則**(只有三種留下,其餘移除並記進 `docs/research/settings-removed-copy.md`):(a) 不讀就可能做錯事或遺失資料(破壞性動作、權限、隱私、費用)→ 放進「!」說明頁;(b) 法規或 App Review 必須就地揭露的內容(例如 Plus 訂閱條款,App Store 3.1.2)→ **原位保留,不進說明頁**;(c) 使用者要到主機上做的步驟(一步一句加可拷貝指令)→ **原位保留**。
+- **符號**:HIG 標準資訊鈕 `info.circle`(2026-12-08 使用者同意,不用驚嘆號;資訊鈕是系統使用者已認得的「更多資訊」記號,驚嘆號會被讀成警告)。放在列尾或區塊標題尾端,`HelpInfoButton(topic:)`;可點範圍 ≥ 44×44 pt,圖示次要色(不用主色、不靠顏色傳達),按壓回饋沿用 `pressableRow`。VoiceOver 名稱含主題(「關於『用量』的說明」)。
+- **說明頁**:單一路徑的 sheet(`HelpSheet`),一個主題一頁,**不在 sheet 內再推頁或再開 sheet**(HIG Sheets:「Display only one sheet at a time」;Modality:階層只提供單一路徑),右上 ✓「完成」(`ModalConfirmToolbar`)關閉;內容一段一句、不寫原理與技術名詞(AGENTS.md「畫面文字給不熟悉技術的人看」);進階資訊另用 Disclosure controls 預設收起。
+- **內容集中**在 `HelpTopic` 目錄(en 為 key,zh-Hant 在 String Catalog),不散落在各畫面;`HelpTopicCatalogTests` 擋缺翻譯與沒人用的孤兒主題。
+- **守門**:`SettingsHelpCopyGuardTests` 掃設定頁,不得新增 `footer:` 或 `.font(.footnote／.caption)` 灰色說明;例外在該行寫 `// help:exempt <原因>`;對現有頁面有基準(只能降不能升),由 #1154 逐頁清空。
+- 範圍外:聊天、檔案、流量 tab 的說明文字。
+
 ## 通用規則
 
 - 文字一律用 text style,支援到 AX5 不截斷(例外：鍵盤出現時讓位成一行的 You should know 註記與建議提示詞，見上方「鍵盤出現時的讓位」;另有 Spaces 的段落標題(上限 accessibility1)與頂列搜尋欄內容(上限 xxxLarge,高度本來就有 1.45 倍上限)封頂放大,避免放大鏡圖示比膠囊大、標題折成好幾行);觸控目標 ≥ 44×44 pt。

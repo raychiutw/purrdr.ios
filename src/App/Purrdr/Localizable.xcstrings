@@ -1,6 +1,50 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Checking it doesn’t use any of your tokens." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看用量不會消耗你的 token。"
+          }
+        }
+      }
+    },
+    "Help about “%@”" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關於「%@」的說明"
+          }
+        }
+      }
+    },
+    "Plan usage is read from your host. It shows how much of your Agent plan you have used." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用量由你的主機讀取，顯示你的 Agent 方案已經用了多少。"
+          }
+        }
+      }
+    },
+    "Pull down to check again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下拉即可重新檢查。"
+          }
+        }
+      }
+    },
     "" : {
       "extractionState" : "manual",
       "shouldTranslate" : false,

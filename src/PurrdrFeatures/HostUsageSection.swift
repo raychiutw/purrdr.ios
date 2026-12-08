@@ -61,13 +61,17 @@ struct HostUsageSection: View {
                 if model.canTurnOff { options }
             } header: {
                 // 查詢的生命週期掛在標題上:區塊在畫面上才查,離開或進背景就停(Section 本身沒有單一的出現與消失)。
-                Text("Plan Usage")
-                    .foregroundStyle(.secondaryText)
-                    .task(id: scenePhase == .active) {
-                        refresh.action = { [model] in await model.refresh() }
-                        if scenePhase == .active { model.appeared() } else { model.disappeared() }
-                    }
-                    .onDisappear { model.disappeared() }
+                HStack {
+                    Text("Plan Usage")
+                        .foregroundStyle(.secondaryText)
+                        .task(id: scenePhase == .active) {
+                            refresh.action = { [model] in await model.refresh() }
+                            if scenePhase == .active { model.appeared() } else { model.disappeared() }
+                        }
+                        .onDisappear { model.disappeared() }
+                    Spacer()
+                    HelpInfoButton(topic: .usageDisplay)
+                }
             } footer: {
                 footer
             }
