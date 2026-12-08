@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrCore
 import PurrdrHTTPS
+import Synchronization
 @testable import PurrdrFeatures
 import Testing
 
@@ -21,6 +22,11 @@ struct RelayActivationModelTests {
     }
 
     struct SaveFailure: Error {}
+
+    final class Box<Value>: @unchecked Sendable {
+        var value: Value
+        init(_ value: Value) { self.value = value }
+    }
 
     @Test("失敗顯示走 ErrorLabel:操作記錄用的錯誤碼只有案例名")
     func problemRecordCodeIsTheCaseName() {
@@ -108,6 +114,92 @@ struct RelayActivationModelTests {
         recorder.verifyError = nil
         await model.activate(name: "Mac")
         #expect(model.phase == .done)
+        #expect(recorder.saved.count == 1)
+    }
+
+    @Test("連線測試中被取消:撤銷配對在不受取消影響的情境執行,後台不留殘留配對(#1116)")
+    func cancelDuringVerifyStillDiscardsOutsideTheCancelledTask() async throws {
+        let recorder = Recorder()
+        let discardSawCancellation = Box<Bool?>(nil)
+        let verifying = Box(false)
+        let model = RelayActivationModel(
+            host: try Self.httpsHost(), availability: .canActivate, isAvailable: { true }, isReadOnly: { false },
+            enroll: { _ in Self.address },
+            verify: { _ in
+                verifying.value = true
+                // 等到被取消才丟錯(模擬 verify 的底層請求被取消)。
+                while !Task.isCancelled { try await Task.sleep(for: .milliseconds(5)) }
+                throw CancellationError()
+            },
+            save: { recorder.saved.append($0) },
+            discard: { address in
+                // 若撤銷仍跑在已取消的 Task 裡,底層請求會立刻被取消、後台配對殘留。
+                discardSawCancellation.value = Task.isCancelled
+                recorder.discarded.append(address)
+            })
+
+        let running = Task { await model.activate(name: "Mac") }
+        while !verifying.value { try await Task.sleep(for: .milliseconds(5)) }
+        running.cancel()
+        await running.value
+
+        #expect(recorder.discarded == [Self.address])
+        #expect(discardSawCancellation.value == false)
+        #expect(recorder.saved.isEmpty)
+        #expect(model.phase == .explaining)
+    }
+
+    @Test("連線測試卡住:有自己的逾時,視為連不上:撤掉配對、不存、可重試(#1116)")
+    func verifyHasItsOwnDeadline() async throws {
+        let recorder = Recorder()
+        let model = RelayActivationModel(
+            host: try Self.httpsHost(), availability: .canActivate, isAvailable: { true }, isReadOnly: { false },
+            enroll: { _ in Self.address },
+            // 沒有期限時 verify 5 秒後會成功,測試以「失敗」而不是卡死呈現迴歸。
+            verify: { _ in try await Task.sleep(for: .seconds(5)) },
+            save: { recorder.saved.append($0) },
+            discard: { recorder.discarded.append($0) },
+            verifyDeadline: .seconds(1), sleep: { _ in })
+
+        await model.activate(name: "Mac")
+
+        #expect(model.phase == .problem(.relayUnreachable))
+        #expect(recorder.discarded == [Self.address])
+        #expect(recorder.saved.isEmpty)
+        #expect(model.canActivate)
+    }
+
+    /// 虛擬時鐘:`advance` 讓過去的時間「流逝」,計時器睡到它走到期限才醒(不真的等)。
+    final class VirtualClock: Sendable {
+        private let elapsed = Mutex(Duration.zero)
+        var now: Duration { elapsed.withLock { $0 } }
+        func advance(_ amount: Duration) { elapsed.withLock { $0 += amount } }
+        func sleep(_ deadline: Duration) async throws {
+            while now < deadline { try await Task.sleep(for: .milliseconds(5)) }
+        }
+    }
+
+    @Test("預設期限涵蓋中繼握手逾時:握手花 25 秒才成功的慢連線不被誤判連不上(#1116)")
+    func slowButSuccessfulHandshakeIsNotMisjudged() async throws {
+        #expect(RelayActivationModel.defaultVerifyDeadline > RelayHostServiceTransport.defaultHandshakeTimeout)
+        let clock = VirtualClock()
+        let recorder = Recorder()
+        let model = RelayActivationModel(
+            host: try Self.httpsHost(), availability: .canActivate, isAvailable: { true }, isReadOnly: { false },
+            enroll: { _ in Self.address },
+            verify: { _ in
+                clock.advance(.seconds(25))
+                // 給期限計時器機會醒來:期限比 25 秒短的話它會先贏。
+                try await Task.sleep(for: .milliseconds(150))
+            },
+            save: { recorder.saved.append($0) },
+            discard: { recorder.discarded.append($0) },
+            sleep: { try await clock.sleep($0) })
+
+        await model.activate(name: "Mac")
+
+        #expect(model.phase == .done)
+        #expect(recorder.discarded.isEmpty)
         #expect(recorder.saved.count == 1)
     }
 

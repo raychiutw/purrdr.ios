@@ -147,6 +147,15 @@ public final class RelayActivationModel {
     @ObservationIgnored private let verify: @MainActor (_ address: RelayAddress) async throws -> Void
     @ObservationIgnored private let save: @MainActor (_ host: HostConfiguration) throws -> Void
     @ObservationIgnored private let discard: @MainActor (_ address: RelayAddress) async -> Void
+    @ObservationIgnored private let verifyDeadline: Duration
+    @ObservationIgnored private let sleep: Sleep
+
+    /// - Parameters:
+    ///   - verifyDeadline: 連線測試的期限(#1116);到了視為連不上。
+    ///   - sleep: 期限的計時(測試注入)。
+    /// 連線測試的預設期限:涵蓋中繼握手逾時,再加一個標準指令期限給握手之後的那次讀取;
+    /// 比握手逾時短的話,握手慢但會成功的連線會被誤判連不上(#1116)。
+    public static let defaultVerifyDeadline: Duration = RelayHostServiceTransport.defaultHandshakeTimeout + HostCommandDeadline.standard
 
     public init(
         host: HostConfiguration, availability: Availability, isAvailable: @escaping @MainActor () -> Bool,
@@ -154,8 +163,11 @@ public final class RelayActivationModel {
         enroll: @escaping @MainActor (_ name: String) async throws -> RelayAddress,
         verify: @escaping @MainActor (_ address: RelayAddress) async throws -> Void,
         save: @escaping @MainActor (_ host: HostConfiguration) throws -> Void,
-        discard: @escaping @MainActor (_ address: RelayAddress) async -> Void
+        discard: @escaping @MainActor (_ address: RelayAddress) async -> Void,
+        verifyDeadline: Duration = RelayActivationModel.defaultVerifyDeadline, sleep: @escaping Sleep = Sleeping.task
     ) {
+        self.verifyDeadline = verifyDeadline
+        self.sleep = sleep
         self.host = host
         self.availability = availability
         self.isAvailable = isAvailable
@@ -207,10 +219,13 @@ public final class RelayActivationModel {
             return
         }
         // 連線測試通過才存(#979):先經這個中繼位址實際連一次,連不上就撤掉剛登記的配對、原本的連線設定不動。
+        // 連線測試有自己的期限(#1116):卡住不能讓使用者一直停在處理中,逾時當作連不上。
+        let verify = self.verify
         do {
-            try await verify(address)
+            try await HostCommandDeadline.run(verifyDeadline, sleep: sleep) { try await verify(address) }
         } catch {
-            await discard(address)
+            // 撤銷不能跟著取消(#1116):已取消的 Task 裡底層請求會立刻被取消、後台配對殘留,所以放到不繼承取消的獨立 Task。
+            await revoke(address)
             if Task.isCancelled || error is CancellationError {
                 phase = .explaining
                 return
@@ -225,11 +240,17 @@ public final class RelayActivationModel {
             try save(updated)
         } catch {
             // 沒存成:不要在後台留著這組配對。
-            await discard(address)
+            await revoke(address)
             phase = .problem(.saveFailed)
             return
         }
         activatedHost = updated
         phase = .done
+    }
+
+    /// 撤銷剛登記的配對,在不繼承取消的獨立 Task 裡做完才返回。
+    private func revoke(_ address: RelayAddress) async {
+        let discard = self.discard
+        await Task { @MainActor in await discard(address) }.value
     }
 }

@@ -186,6 +186,26 @@ struct RelayEstablishDeadlineTests {
         #expect(wire.closes == 1)
     }
 
+    @Test("完整競賽:握手協商完成、complete() 通過之後期限才搶到結果:wire 仍被關閉,不留名額(#1116)")
+    func deadlineWinningAfterCompleteStillClosesTheWire() async throws {
+        let relay = FakeRelay()
+        let gate = Gate()
+        let transport = RelayHostServiceTransport(
+            hostPublicKey: relay.hostPublicKey, tickets: relay, connecting: relay, handshakeTimeout: .seconds(3600),
+            deadlineSleep: { _ in await gate.wait() },
+            afterComplete: {
+                // complete() 已通過:此刻讓期限到,並等競賽把工作取消(期限贏了),closure 之後才返回 link。
+                gate.release()
+                for _ in 0..<500 where !Task.isCancelled { try? await Task.sleep(for: .milliseconds(10)) }
+            })
+
+        await #expect(throws: HostServiceError.unreachable) { _ = try await transport.open(bearerToken: "t") }
+
+        // 連線已握手成功(主機看到接回請求),但結果被期限搶走、沒有交給呼叫端:app 必須主動關閉。
+        #expect(relay.log.resumeRequests.count == 1)
+        try await waitUntil { relay.log.closedByApp == 1 }
+    }
+
     @Test("主機的其他明文錯誤碼:可重試的連線中斷(不是確定性的握手失敗)")
     func unknownHostRejectionIsRetryable() async throws {
         let relay = FakeRelay()
