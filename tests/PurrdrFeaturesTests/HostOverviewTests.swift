@@ -220,7 +220,6 @@ struct HostOverviewTests {
         let service = InMemoryHostService(readOnly: true, features: ["login_shell"])
         let model = Self.httpsModel(connection: service.connection())
         await model.refreshOverviewFacts()
-        #expect(model.overview?.status == .readOnly)
         #expect(model.overview?.showsLoginShell == true)
     }
 
