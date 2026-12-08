@@ -660,7 +660,7 @@ final class HostStatusCache {
         agentSettingsCache[id] = nil
     }
 
-    /// 已配對 HTTPS 主機才有。
+    /// 已存且已確認的主機(HTTPS 與 SSH 橋接)才有。
     func models(for id: UUID, hosts: HostsModel) -> HostStatusModels? {
         if let existing = cache[id] { return existing }
         guard let connection = hosts.hostStatusConnection(for: id), let host = hosts.hosts.first(where: { $0.id == id }) else { return nil }

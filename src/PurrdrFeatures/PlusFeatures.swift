@@ -68,7 +68,7 @@ struct PlusFeatureLinks {
 }
 
 /// Plus 功能列推入的頁面:通知裝置。帳號頁與從頂層開的付費牆共用。
-/// 通知列只顯示狀態、不推頁(通知在主機 tab 的主機首頁設定,#742),所以只有通知裝置有目的頁。
+/// 通知列只顯示狀態、不推頁(通知在設定 tab 的主機詳細頁設定,#742),所以只有通知裝置有目的頁。
 struct PlusFeatureDestination: View {
     let feature: PlusFeature
     let pushDevices: PushDevicesModel?

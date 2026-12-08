@@ -2,7 +2,7 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 
-/// 主機 tab 總頁的主機服務(#290)、已配對裝置(#291)與 Claude Code hook(#784)model(spec #281;只有已配對的 HTTPS 主機)。
+/// 主機詳細頁的主機服務(#290)、已配對裝置(#291)與 Claude Code hook(#784)model(spec #281;已存且已確認的主機都有,含 SSH 橋接)。
 @MainActor
 final class HostStatusModels {
     let hostService: HostServiceStatusModel?

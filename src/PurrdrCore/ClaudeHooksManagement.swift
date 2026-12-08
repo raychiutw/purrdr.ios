@@ -1,6 +1,6 @@
 import Foundation
 
-/// 從 app 管理主機服務的 Claude Code hook(#784,raychiutw/purrdr.host#128)。HTTPS 主機才有。
+/// 從 app 管理主機服務的 Claude Code hook(#784,raychiutw/purrdr.host#128)。HTTPS 與 SSH 橋接的主機都有。
 public protocol ClaudeHooksManaging: Sendable {
     /// `claude_hooks.status`:Claude Code hook 目前有沒有裝。
     func claudeHooksState() async throws -> ClaudeHooksState
