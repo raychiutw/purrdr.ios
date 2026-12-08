@@ -7,7 +7,14 @@ import PurrdrCore
 /// 收滿回實際寫入的路徑與 `renamed`(同名自動改名,永不覆寫)。錯誤碼對應核心的 `HostFolderError`。
 extension HTTPSHostConnection: FolderUploading {
     public func uploadToFolder(_ upload: FolderUpload, payload: Data) async throws -> FolderUploadOutcome {
-        guard upload.originalSize <= HostFolders.maximumUploadSize, payload.count <= HostFolders.maximumUploadSize else {
+        try await uploadToFolder(upload, payload: payload, progress: nil)
+    }
+
+    public func uploadToFolder(
+        _ upload: FolderUpload, payload: Data, progress: (@Sendable (_ sent: Int, _ total: Int) -> Void)?
+    ) async throws -> FolderUploadOutcome {
+        // 單檔硬上限 1 GiB(主機檔案管理 #1138);直連／中繼的實際上限由呼叫端的 `HostFileTransferPolicy` 先判斷,主機另外也會擋。
+        guard upload.originalSize <= HostFileTransferPolicy.absoluteMaximum, payload.count <= HostFileTransferPolicy.absoluteMaximum else {
             throw HostFolderError.tooLarge
         }
         let welcome = try await hostServiceInfo()
@@ -16,7 +23,7 @@ extension HTTPSHostConnection: FolderUploading {
         }
         do {
             return try await withDeadline(HostCommandDeadline.upload(bytes: payload.count * 4 / 3)) {
-                try await self.transferToFolder(upload, payload: payload)
+                try await self.transferToFolder(upload, payload: payload, progress: progress)
             }
         } catch HerdrError.deadlineExceeded {
             throw HostFolderError.deadlineExceeded
@@ -25,7 +32,9 @@ extension HTTPSHostConnection: FolderUploading {
         }
     }
 
-    private func transferToFolder(_ upload: FolderUpload, payload: Data) async throws -> FolderUploadOutcome {
+    private func transferToFolder(
+        _ upload: FolderUpload, payload: Data, progress: (@Sendable (Int, Int) -> Void)?
+    ) async throws -> FolderUploadOutcome {
         let encoding: HostServiceProtocol.FolderUploadEncoding = upload.encoding == .gzip ? .gzip : .identity
         let started = try await exchangeFolderUpload {
             .folderUploadStart(.init(
@@ -45,6 +54,7 @@ extension HTTPSHostConnection: FolderUploading {
             guard case .folderUploadChunkResult(let result) = reply, result.received == end else {
                 throw HostServiceError.unexpectedResponse
             }
+            progress?(end, payload.count)
             if end == payload.count {
                 guard let path = result.path else { throw HostServiceError.unexpectedResponse }
                 return FolderUploadOutcome(path: path, renamed: result.renamed ?? false)

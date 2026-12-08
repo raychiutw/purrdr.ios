@@ -65,6 +65,9 @@ public final class FolderBrowserModel {
     /// 家目錄(第一次列出的資料夾):麵包屑以「~」代表。
     private var home: String?
 
+    /// 文字檔編輯(#1140):主機服務有檔案管理時由 `HostMember` 接上;`nil` 是不提供編輯。
+    package var textEditing: TextEditingCoordinator?
+
     /// 清單經主機服務(`directory.list`,#783)。
     private let listing: any HostFolderListing
     /// 主機檔案管理(`files.roots`;沒有主機服務時是 `nil`,不顯示允許的根目錄)。
@@ -76,6 +79,9 @@ public final class FolderBrowserModel {
     private let fileOperationsBackend: (any HostFileOperating)?
     private let isReadOnlyDevice: @MainActor () -> Bool
     public private(set) var fileOperations: FileOperationsModel?
+    /// 上傳與下載的設定(#1138):連線方式決定直連或中繼的大小規則、可放大上限的下載器。
+    private let transferSetup: FileTransferSetup
+    @ObservationIgnored private var cachedTransfer: FileTransferModel?
     /// 上傳到目前的資料夾(主機服務的 `folder.upload.*`,#783)。
     private let folders: HostFolders
     /// 每次載入加一;晚到的舊結果丟棄。
@@ -87,8 +93,10 @@ public final class FolderBrowserModel {
         listing: any HostFolderListing, folders: HostFolders, hostName: String,
         skeletonRowCounts: any SkeletonRowCountStore = InMemorySkeletonRowCountStore(),
         files: (any HostFileManaging)? = nil, downloader: HostFilesDownloader? = nil,
-        operations: (any HostFileOperating)? = nil, isReadOnly: @escaping @MainActor () -> Bool = { false }
+        operations: (any HostFileOperating)? = nil, isReadOnly: @escaping @MainActor () -> Bool = { false },
+        transferSetup: FileTransferSetup = FileTransferSetup()
     ) {
+        self.transferSetup = transferSetup
         self.listing = listing
         self.files = files
         self.downloader = downloader
@@ -107,10 +115,12 @@ public final class FolderBrowserModel {
         downloader = parent.downloader
         fileOperationsBackend = parent.fileOperationsBackend
         isReadOnlyDevice = parent.isReadOnlyDevice
+        transferSetup = parent.transferSetup
         folders = parent.folders
         hostName = parent.hostName
         skeletonRowCounts = parent.skeletonRowCounts
         home = parent.home
+        textEditing = parent.textEditing
         self.path = path
         fileOperations = makeFileOperations()
     }
@@ -130,6 +140,9 @@ public final class FolderBrowserModel {
 
     /// 點資料夾推入的下一層。
     package func child(at path: String) -> FolderBrowserModel { FolderBrowserModel(child: path, of: self) }
+
+    /// 這一列的完整路徑(給文字檔編輯用);還沒列出時是 `nil`。
+    package func filePath(for entry: FolderEntry) -> String? { navigation.child(entry.name) }
 
     /// 可以看允許的根目錄(主機服務有檔案管理)。
     public var offersAllowedFolders: Bool { files != nil }
@@ -325,24 +338,35 @@ public final class FolderBrowserModel {
 
     // MARK: - 上傳
 
-    /// 上傳文件挑選器選到的檔案(先看大小，超過上限就不讀)。
+    /// 上傳與下載(#1138):進度、取消、中繼額度確認與分享都在這個 model,檔案頁的提示與清單重新整理經這個 model 回來。
+    public var transfer: FileTransferModel {
+        if let cachedTransfer { return cachedTransfer }
+        let model = FileTransferModel(
+            folders: folders, downloader: transferSetup.downloader, route: transferSetup.route,
+            hostMaximum: { [weak self] in
+                guard case .loaded(let roots)? = self?.allowedFolders else { return nil }
+                return roots.limits.fileMaximumBytes
+            },
+            reportError: { [weak self] in self?.notice = $0 },
+            reportRenamed: { [weak self] in self?.renamedUpload = $0 },
+            didUpload: { [weak self] in await self?.load() })
+        cachedTransfer = model
+        return model
+    }
+
+    /// 上傳文件挑選器選到的檔案到目前的資料夾(大小規則與進度見 `FileTransferModel`)。
     public func upload(fileAt url: URL) async {
-        let scoped = url.startAccessingSecurityScopedResource()
-        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-        let name = url.lastPathComponent
-        guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize else {
-            notice = DisplayedError(String(localized: "Couldn’t read this file."), category: "FolderBrowser", code: "fileUnreadable")
-            return
-        }
-        guard size <= HostFolders.maximumUploadSize else {
-            notice = DisplayedError(Self.message(for: HostFolderError.tooLarge), error: HostFolderError.tooLarge)
-            return
-        }
-        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else {
-            notice = DisplayedError(String(localized: "Couldn’t read this file."), category: "FolderBrowser", code: "fileUnreadable")
-            return
-        }
-        await upload(data, named: name)
+        guard let path else { return }
+        transfer.startUpload(fileAt: url, to: path)
+    }
+
+    /// 這一列可以下載分享:一般檔案、而且有下載能力。
+    public func canDownload(_ entry: FolderEntry) -> Bool { entry.kind == .file && transfer.canDownload }
+
+    /// 下載到快取並分享(`transfer.shareFile`)。
+    public func startDownload(_ entry: FolderEntry) {
+        guard canDownload(entry), let target = navigation.child(entry.name) else { return }
+        transfer.startDownload(path: target, name: entry.name, size: Int(entry.size))
     }
 
     /// 上傳到目前的資料夾，成功後重新整理清單。主機上已有同名項目時拒絕(永不覆寫)。
