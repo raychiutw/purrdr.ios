@@ -357,7 +357,8 @@ struct IdempotentSendFeatureTests {
 
         let keys = await connection.promptKeys
         try #require(keys.count == 3)
-        #expect(Set(keys.prefix(2)) == Set(prompts.map(\.idempotencyKey)))
+        #expect(keys[0] == prompts[0].idempotencyKey)
+        #expect(keys[1] == prompts[1].idempotencyKey)
         #expect(!prompts.map(\.idempotencyKey).contains(keys[2] ?? ""))
     }
 
