@@ -79,7 +79,7 @@ public final class SettingsModel {
         didSet { appearance.store(in: defaults) }
     }
 
-    /// 方案用量顯示已用或剩餘(#393;全域偏好,預設剩餘)。存在 `PlanUsageModel.Display.storageKey`,方案用量畫面出現時讀。
+    /// 方案用量顯示已用或剩餘(#393;全域偏好,預設已用,#420)。存在 `PlanUsageModel.Display.storageKey`,方案用量畫面出現時讀。
     public var planUsageDisplay: PlanUsageModel.Display {
         didSet {
             planUsageDisplay.store(in: defaults)

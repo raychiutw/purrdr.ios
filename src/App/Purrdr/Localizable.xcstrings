@@ -5860,17 +5860,6 @@
         }
       }
     },
-    "Data Usage" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "網路流量"
-          }
-        }
-      }
-    },
     "Day" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7499,7 +7488,7 @@
         }
       }
     },
-    "Higher effort answers more thoroughly, but takes longer and uses your quota faster. Changes become the default for new sessions." : {
+    "Higher effort answers more thoroughly, but takes longer and uses your plan usage faster. Changes become the default for new sessions." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
@@ -9902,7 +9891,7 @@
         }
       }
     },
-    "No Data Usage Yet" : {
+    "No Traffic Yet" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
@@ -18355,13 +18344,13 @@
         }
       }
     },
-    "This clears all data usage recorded on this device." : {
+    "This clears all traffic recorded on this device." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這會清除這支裝置上記錄的所有數據用量。"
+            "value" : "這會清除這支裝置上記錄的所有流量。"
           }
         }
       }

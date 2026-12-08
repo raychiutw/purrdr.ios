@@ -214,7 +214,7 @@ struct StringCatalogTests {
         "Ended on %@. Notifications and host sync have stopped. Your data is still there.",
         "Everything running in this tab will stop, including its agents. Chat history stays on the host.",
         "First time here. We’ll set up Plus with you.",
-        "Higher effort answers more thoroughly, but takes longer and uses your quota faster. Changes become the default for new sessions.",
+        "Higher effort answers more thoroughly, but takes longer and uses your plan usage faster. Changes become the default for new sessions.",
         "Hosts: %lld",
         "If this email already belongs to a member, you’ll be signed in to that member.",
         "Install Codex Launcher?",

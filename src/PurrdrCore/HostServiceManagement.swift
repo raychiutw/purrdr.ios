@@ -1,6 +1,6 @@
 import Foundation
 
-/// 從 app 管理主機服務(#290,raychiutw/purrdr.host#18):查更新狀態、立即更新、開關自動更新。HTTPS 主機才有。
+/// 從 app 管理主機服務(#290,raychiutw/purrdr.host#18):查更新狀態、立即更新、開關自動更新。HTTPS 與 SSH 橋接的主機都有。
 public protocol HostServiceManaging: Sendable {
     /// `host_service.status`。
     func hostServiceUpdateStatus() async throws -> HostServiceUpdateStatus

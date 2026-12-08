@@ -2,7 +2,7 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 
-/// 主機首頁的 Claude Code hook 區塊(#784):看有沒有裝、單獨關閉;關閉先確認，唯讀裝置停用並在註腳說明。
+/// 主機詳細頁的 Claude Code hook 區塊(#784):看有沒有裝、單獨關閉;關閉先確認，唯讀裝置停用並在註腳說明。
 /// 主機服務太舊(沒有這項功能)或主機上沒有 Claude Code 時整個區塊不出現，更新提示在主機服務區塊。
 struct ClaudeHooksSection: View {
     let model: ClaudeHooksSettingsModel
