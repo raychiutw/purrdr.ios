@@ -1,5 +1,7 @@
+import Crypto
 import Foundation
 import PurrdrCore
+import PurrdrFeatures
 import PurrdrHTTPS
 import Synchronization
 import Testing
@@ -36,12 +38,83 @@ struct HostServiceRelayInstallTests {
     }
 }
 
+/// 經 `RelayRuntime.enroll` 的啟用路徑:後台沒下發中繼網址(`relayUrl` 缺席)就是還沒開通,
+/// 要在啟用前擋下(`notProvisioned`),主機服務不會收到 `relay.install`,後台剛註冊的雜湊也要撤銷。
+@Suite("中繼模式:啟用路徑與後台下發的網址", .timeLimit(.minutes(1)))
+struct RelayRuntimeEnrollProvisioningTests {
+    typealias FakeBackend = MemberSessionPushDevicesTests.FakeBackend
+
+    private static func enroll(ticketBody: String) async throws -> (socket: RelayInstallSocket, backend: FakeBackend, result: Result<RelayAddress, any Error>) {
+        let backend = FakeBackend([
+            "POST /v1/members/me/relay-tickets": MemberSessionPushDevicesTests.json(200, ticketBody)
+        ])
+        let tokens = InMemoryTokenStore()
+        try tokens.setRefreshToken("refresh-1")
+        let session = MemberSession(transport: backend, tokenStore: tokens)
+        let deviceID = try #require(PushDeviceID(rawValue: "0123456789abcdef"))
+        let runtime = RelayRuntime(
+            session: session, deviceID: { deviceID },
+            hostTicketURL: URL(string: "https://api.example.com/v1/relay/host-ticket")!)
+        let socket = RelayInstallSocket(
+            reply: #"{"type":"relay.install.result","paired":true,"state":"connecting","apps":0}"#,
+            identityKey: Curve25519.Signing.PrivateKey())
+        let connection = HTTPSHostConnection(transport: socket, deviceToken: { "token-ok" })
+        do {
+            return (socket, backend, .success(try await runtime.enroll(on: connection, name: "Studio")))
+        } catch {
+            return (socket, backend, .failure(error))
+        }
+    }
+
+    @Test("後台沒下發 relayUrl:丟 notProvisioned、主機服務沒收到 relay.install、後台雜湊撤銷")
+    func missingRelayURLStopsBeforeInstall() async throws {
+        let ticket = #"{"ticket":"t.k.n","expiresAt":"2026-12-07T10:02:00.000Z"}"#
+        let (socket, backend, result) = try await Self.enroll(ticketBody: ticket)
+
+        guard case .failure(let error) = result else { Issue.record("應該失敗,卻成功了"); return }
+        #expect(error as? RelayEndpointError == .notProvisioned)
+        #expect(socket.messages(ofType: "relay.install").isEmpty)
+        #expect(backend.requests.contains { $0.method == "POST" && $0.path == "/v1/members/me/relay-pairings" })
+        #expect(backend.requests.contains { $0.method == "DELETE" && $0.path.hasPrefix("/v1/members/me/relay-pairings/") })
+    }
+
+    @Test("後台有下發 relayUrl:送出 relay.install(對照組,確認上一條不是因為流程根本沒走到)")
+    func presentRelayURLInstalls() async throws {
+        let ticket = #"{"ticket":"t.k.n","expiresAt":"2026-12-07T10:02:00.000Z","relayUrl":"wss://relay.example.com"}"#
+        let (socket, _, result) = try await Self.enroll(ticketBody: ticket)
+
+        guard case .success = result else { Issue.record("應該成功: \(result)"); return }
+        #expect(socket.messages(ofType: "relay.install").count == 1)
+    }
+}
+
 private final class RelayInstallSocket: HostServiceTransport, WebSocketSession {
     private let reply: String
+    private let identityKey: Curve25519.Signing.PrivateKey?
     private let recorded = Mutex<[String]>([])
     private let mailbox = RelayInstallMailbox()
+    private static let noiseKey = String(repeating: "cd", count: 32)
 
-    init(reply: String) { self.reply = reply }
+    init(reply: String, identityKey: Curve25519.Signing.PrivateKey? = nil) {
+        self.reply = reply
+        self.identityKey = identityKey
+    }
+
+    private static func hex(_ bytes: some Sequence<UInt8>) -> String { bytes.map { String(format: "%02x", $0) }.joined() }
+
+    /// 依協定簽 `purrdr-host-identity-v1` + NUL + 挑戰 + Noise 公鑰。
+    private func identity(challenge: String) throws -> [String: Any]? {
+        guard let identityKey, let challengeBytes = HostIdentityVerifier.bytes(hex: challenge),
+              let noise = HostIdentityVerifier.bytes(hex: Self.noiseKey) else { return nil }
+        var message = Data("purrdr-host-identity-v1".utf8)
+        message.append(0)
+        message.append(challengeBytes)
+        message.append(noise)
+        return [
+            "noise_public_key": Self.noiseKey, "signing_public_key": Self.hex(identityKey.publicKey.rawRepresentation),
+            "challenge_signature": Self.hex(try identityKey.signature(for: message)),
+        ]
+    }
 
     func messages(ofType type: String) -> [[String: Any]] {
         recorded.withLock { $0 }.compactMap { try? JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any] }
@@ -61,6 +134,9 @@ private final class RelayInstallSocket: HostServiceTransport, WebSocketSession {
                 "herdr": ["version": "0.9.5", "protocol": 22, "capabilities": [String]()] as [String: Any], "read_only": false,
                 "features": ["relay_mode"],
             ]
+            if let identity = try identity(challenge: message["challenge"] as? String ?? "") { out["host_identity"] = identity }
+        } else if type == "relay.status" {
+            out = ["type": "relay.status.result", "paired": false, "state": "not_configured", "apps": 0]
         } else {
             guard type == "relay.install",
                   let object = try JSONSerialization.jsonObject(with: Data(reply.utf8)) as? [String: Any] else { return }
