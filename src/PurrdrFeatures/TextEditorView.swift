@@ -1,35 +1,11 @@
 import PurrdrCore
 import SwiftUI
 
-/// 檔案頁的文字檔編輯入口(#1140):列的長按選單「Edit」與編輯器 sheet。兩處在檔案頁只各接一行。
+/// 檔案頁的文字檔編輯入口(#1140):編輯器 sheet(「Edit」在列的長按選單,見 `FolderBrowserModel.editAction`)。
 extension View {
-    /// 檔案列的長按選單:一般檔案、非唯讀裝置才有「Edit」。
-    func textEditMenu(_ entry: FolderEntry, in model: FolderBrowserModel) -> some View {
-        modifier(TextEditMenu(entry: entry, model: model))
-    }
-
     /// 文字檔編輯器的 sheet。
     func textEditingSheet(_ model: FolderBrowserModel) -> some View {
         modifier(TextEditingSheet(model: model))
-    }
-}
-
-private struct TextEditMenu: ViewModifier {
-    let entry: FolderEntry
-    let model: FolderBrowserModel
-
-    func body(content: Content) -> some View {
-        if let coordinator = model.textEditing, coordinator.offersEdit(entry), let path = model.filePath(for: entry) {
-            content.contextMenu {
-                Button("Edit", systemImage: "square.and.pencil") {
-                    coordinator.edit(
-                        path: path, size: entry.size, download: { model.startPreview(entry) }, onSaved: { await model.load() })
-                }
-                .accessibilityIdentifier("files.edit.\(entry.name)")
-            }
-        } else {
-            content
-        }
     }
 }
 
@@ -50,8 +26,14 @@ private struct TextEditingSheet: ViewModifier {
 
         var body: some View {
             content.sheet(item: $coordinator.editing) { editor in
-                TextEditorView(model: editor, onDownload: { coordinator.download?() }, onClose: { coordinator.editing = nil })
+                TextEditorView(model: editor, onDownload: download, onClose: { coordinator.editing = nil })
             }
+        }
+
+        /// 只能下載(超過 1 MiB 或不是 UTF-8):先開始下載、再收起編輯器,下載完成的分享面板才不會和編輯器 sheet 搶著呈現。
+        private func download() {
+            coordinator.download?()
+            coordinator.editing = nil
         }
     }
 }

@@ -57,6 +57,8 @@ struct TabUnavailableView: View {
 struct FilesTab: View {
     let hosts: HostsModel
     let addHost: () -> Void
+    /// 聊天檔案卡片的「在檔案中顯示」(#1142):套用後清掉。
+    @Binding var reveal: FilesRevealRequest?
 
     /// 資料夾的導覽路徑(#620):第一層是家目錄,每往下一層資料夾推一個 `FolderRoute`。
     @State private var folderPath: [FolderRoute] = []
@@ -82,6 +84,15 @@ struct FilesTab: View {
                     .id(hosts.selection)
             }
         }
+        .task(id: reveal) { applyReveal() }
+    }
+
+    /// 把「在檔案中顯示」的資料夾路徑鏈整條換成導覽路徑(ADR-0029:路徑 = 返回鏈);主機不是選取中的就不動。
+    private func applyReveal() {
+        guard let request = reveal else { return }
+        reveal = nil
+        guard request.host == hosts.selection else { return }
+        folderPath = request.routes.map { FolderRoute(path: $0) }
     }
 
     /// 還不能瀏覽檔案時的頂列:同一個版型,上傳停用。

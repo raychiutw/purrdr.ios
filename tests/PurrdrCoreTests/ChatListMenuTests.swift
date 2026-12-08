@@ -15,6 +15,16 @@ struct ChatListMenuTests {
         #expect(ChatListMenuPlan.items(for: .file(hasCopyableContent: false, hasShareableFile: true)) == [.details, .copyPath, .share])
     }
 
+    @Test("檔案卡片:能在檔案中顯示時,「在檔案中顯示」排在詳細之後(#1142)")
+    func fileCardRevealInFiles() {
+        #expect(
+            ChatListMenuPlan.items(for: .file(hasCopyableContent: false, hasShareableFile: false, canRevealInFiles: true))
+                == [.details, .revealInFiles, .copyPath])
+        #expect(
+            ChatListMenuPlan.items(for: .file(hasCopyableContent: true, hasShareableFile: true, canRevealInFiles: true))
+                == [.details, .revealInFiles, .copyPath, .copyContent, .share])
+    }
+
     @Test("圖片卡片只有複製路徑")
     func imageCardItems() {
         #expect(ChatListMenuPlan.items(for: .image) == [.copyPath])

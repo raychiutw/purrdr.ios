@@ -48,6 +48,9 @@ public final class TopNavigationModel {
     public var pendingHostImport: URL?
     /// 等著開「主機服務」子頁的主機(點了主機服務通知,#293、#1146)。設定 tab 出現時推入[主機詳細頁, 主機服務]，之後清掉。
     public var pendingHostService: UUID?
+    /// 要檔案 tab 開到哪個資料夾(聊天檔案卡片的「在檔案中顯示」,#1142);檔案 tab 套用後清掉。
+    package var pendingFilesReveal: FilesRevealRequest?
+    private var filesRevealSerial = 0
     /// 要開所有主機用量頁(點了方案用量通知或聊天面板的入口);設定 tab 開啟後清掉。
     public var pendingAllUsage = false
     /// 點了新裝置核准通知(#1016):核准提示看到它變動,就讓那台主機按過「稍後」的請求重新出現。`count` 讓連點同一台也算變動。
@@ -291,6 +294,16 @@ public final class TopNavigationModel {
         pendingPlus = true
         tab = .settings
         sheet = nil
+    }
+
+    /// 在檔案中顯示(#1142、ADR-0029):選取那台主機、切到檔案 tab,資料夾路徑鏈整條換掉(返回一層一層退回)。
+    /// 跨 tab 入口不記來源 tab,要回聊天就點聊天 tab。
+    package func revealInFiles(host: HostSelection, routes: [String], hosts: HostsModel) {
+        sheet = nil
+        if hosts.selection != host { hosts.select(host) }
+        filesRevealSerial += 1
+        pendingFilesReveal = FilesRevealRequest(host: host, routes: routes, serial: filesRevealSerial)
+        tab = .files
     }
 
     /// 開所有主機用量頁:切到設定 tab。
