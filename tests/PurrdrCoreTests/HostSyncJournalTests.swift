@@ -1,5 +1,6 @@
 import Foundation
 import PurrdrCore
+import PurrdrTestSupport
 import Testing
 
 /// 主機同步的修改紀錄(#30):哪些變更要上傳、後台的結果怎麼併回這支裝置。

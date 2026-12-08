@@ -30,6 +30,8 @@ public struct TopNavigationView: View {
     let welcome: WelcomeModel?
     /// App 鎖(#284);推播開啟的導航等解鎖後才執行。`nil` 時沒有 App 鎖。
     let appLock: AppLock?
+    /// 即時動態(#987);`nil` 時設定沒有那一列。
+    let liveActivity: LiveActivityModel?
     /// 啟動提示「上次 Purrdr 意外關閉」(#632);`nil` 時不提示。
     let crashNotice: CrashNoticeModel?
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -41,7 +43,7 @@ public struct TopNavigationView: View {
     public init(
         hosts: HostsModel, member: MemberModel, settings: SettingsModel, plus: SubscriptionModel? = nil,
         hostSync: HostSyncModel? = nil, notifications: PushNotificationRouter? = nil, welcome: WelcomeModel? = nil,
-        appLock: AppLock? = nil,
+        appLock: AppLock? = nil, liveActivity: LiveActivityModel? = nil,
         crashNotice: CrashNoticeModel? = nil,
         allowsTestingLinks: Bool = false
     ) {
@@ -58,6 +60,7 @@ public struct TopNavigationView: View {
         #endif
         self.welcome = welcome
         self.appLock = appLock
+        self.liveActivity = liveActivity
         self.hostSync = hostSync
         self.hosts = hosts
         self.member = member
@@ -86,6 +89,8 @@ public struct TopNavigationView: View {
             // 選單列與快捷鍵作用在有焦點的視窗(`PurrdrCommands`)。
             .modifier(WindowCommandsModifier(navigation: navigation, hosts: hosts))
             .tailscaleCheckPrompt(hosts.tailscaleCheck)
+            // 新裝置要加入這台電腦時,請這支已核准的裝置確認(#904)。
+            .deviceApprovalPrompts(hosts.deviceApprovalSources, reopen: navigation.deviceApprovalReopen)
             // 付費牆與歡迎頁是 sheet;同一時間只開一個(`navigation.sheet`)。
             .sheet(item: $navigation.sheet) { sheet in
                 Group {
@@ -273,7 +278,8 @@ public struct TopNavigationView: View {
             model: settings, openWelcome: { navigation.showWelcome() }, appLock: appLock,
             demo: DemoModeActions(
                 hosts: hosts, start: { navigation.startDemoMode(hosts: hosts) },
-                end: { endDemoMode() }))
+                end: { endDemoMode() }),
+            liveActivity: liveActivity)
     }
 }
 
@@ -335,7 +341,7 @@ private struct RootTabs<Chats: View>: View {
             Button("Keep Separate", role: .cancel) { try? hosts.declinePendingMerge() }
                 .accessibilityIdentifier("hosts.merge.decline")
         } message: { pending in
-            Text("“\(pending.addedName)” and “\(pending.keptName)” look like the same computer. Merge them to use either connection from one host?")
+            Text("“\(pending.addedName)” and “\(pending.keptName)” look like the same host. Merge them into one host? Purrdr keeps the connection settings of “\(pending.keptName)”.")
         }
         .alert("Key left on the host", isPresented: leftBehindPrompt, presenting: hosts.deviceKeyLeftBehind) { leftBehind in
             Button("Copy Command") {

@@ -16,12 +16,23 @@ final class FakeLiveActivityController: LiveActivityControlling {
     var endCount = 0
     var onToken: (@MainActor (String?) -> Void)?
 
-    func apply(_ content: LiveActivityContentState, staleDate: Date?) async {
+    /// 下一次 `apply` 要回報的結果(預設有一張還在)。
+    var nextResult: LiveActivityApplyResult = .running
+
+    func apply(_ content: LiveActivityContentState, staleDate: Date?) async -> LiveActivityApplyResult {
         applied.append(content)
         staleDates.append(staleDate)
+        hasLiveActivity = nextResult == .running
+        return nextResult
     }
 
     func end() async { endCount += 1 }
+
+    /// 系統設定有沒有允許(測試改它模擬使用者到 iPhone 設定關掉)。
+    var areActivitiesEnabled = true
+    /// 鎖定畫面上有沒有一張還在的(`apply` 回 `.running` 時為真;測試改它模擬滑掉)。
+    var hasLiveActivity = false
+    var onActivityEnded: (@MainActor () -> Void)?
 }
 
 @MainActor
@@ -85,6 +96,23 @@ struct LiveActivityModelTests {
         clock.now += 60
         await model.update([Self.agent("p1", .blocked)])
         #expect(controller.applied.last?.rows.first?.updatedAt == clock.now)
+    }
+
+    @Test("apply 回報活動已不在(被滑掉或系統不允許),之後全部結束時不再呼叫 end(#988)")
+    func notRunningResultResetsRunningFlag() async {
+        let model = model()
+        controller.nextResult = .notRunning
+        await model.update([Self.agent("p1", .working)])
+        await model.update([])
+        #expect(controller.endCount == 0)
+    }
+
+    @Test("apply 回報還在,全部結束時才呼叫 end")
+    func runningResultKeepsRunningFlag() async {
+        let model = model()
+        await model.update([Self.agent("p1", .working)])
+        await model.update([])
+        #expect(controller.endCount == 1)
     }
 
     @Test("內容沒變不重複更新;變了才更新,小工具跟著重載")

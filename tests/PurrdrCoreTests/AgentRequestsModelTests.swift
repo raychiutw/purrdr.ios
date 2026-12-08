@@ -9,7 +9,7 @@ import Testing
 @Suite("Agent 請求 model", .timeLimit(.minutes(1)))
 struct AgentRequestsModelTests {
     /// 腳本化的主機服務:能力、唯讀與推送都由測試控制。
-    final class FakeHost: AgentRequestHosting {
+    final class FakeAgentRequestHost: AgentRequestHosting {
         let features: [String]
         let readOnly: Bool
         let subscribeError: (any Error)?
@@ -61,9 +61,12 @@ struct AgentRequestsModelTests {
             return stream
         }
 
-        func answerPermission(agentRequestID: String, choice: PermissionChoice) async throws {
+        let reasonDelivered = Mutex<Bool?>(nil)
+
+        func answerPermission(agentRequestID: String, choice: PermissionChoice) async throws -> PermissionAnswerReceipt {
             answers.withLock { $0.append((agentRequestID, choice)) }
             if let error = answerError.withLock({ $0 }) { throw error }
+            return PermissionAnswerReceipt(reasonDelivered: reasonDelivered.withLock { $0 })
         }
 
         func answerQuestion(
@@ -93,7 +96,7 @@ struct AgentRequestsModelTests {
     }
 
     /// 開始觀察並等到訂閱的第一份清單套用完。
-    private static func startObserving(_ model: AgentRequestsModel, host: FakeHost, pending: [HostServiceProtocol.AgentRequest] = []) async -> Task<Void, Never> {
+    private static func startObserving(_ model: AgentRequestsModel, host: FakeAgentRequestHost, pending: [HostServiceProtocol.AgentRequest] = []) async -> Task<Void, Never> {
         let observing = Task { await model.observe() }
         await Self.waitWhile { host.subscriptions.withLock({ $0 }) == 0 }
         host.push(.snapshot(pending))
@@ -103,7 +106,7 @@ struct AgentRequestsModelTests {
 
     @Test("推來權限請求:那個 Pane 有等待中的卡,畫面讀出的核准提示隱藏")
     func openedShowsCardAndHidesScreenPrompt() async {
-        let host = FakeHost()
+        let host = FakeAgentRequestHost()
         let model = AgentRequestsModel(host: host)
         let observing = await Self.startObserving(model, host: host)
 
@@ -118,7 +121,7 @@ struct AgentRequestsModelTests {
 
     @Test("答:送出選擇、卡片標成已回答")
     func answerSendsAndMarksAnswered() async {
-        let host = FakeHost()
+        let host = FakeAgentRequestHost()
         let model = AgentRequestsModel(host: host)
         let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
 
@@ -133,7 +136,7 @@ struct AgentRequestsModelTests {
 
     @Test("唯讀裝置不能答:不送出,卡片仍在等")
     func readOnlyCannotAnswer() async {
-        let host = FakeHost(readOnly: true)
+        let host = FakeAgentRequestHost(readOnly: true)
         let model = AgentRequestsModel(host: host)
         let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
 
@@ -148,7 +151,7 @@ struct AgentRequestsModelTests {
 
     @Test("離線不能答:串流中斷後不送出也不排隊")
     func offlineCannotAnswer() async {
-        let host = FakeHost()
+        let host = FakeAgentRequestHost()
         let model = AgentRequestsModel(host: host)
         let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
 
@@ -164,7 +167,7 @@ struct AgentRequestsModelTests {
 
     @Test("連不上就訂閱失敗:標成離線")
     func subscribeFailureMarksOffline() async {
-        let host = FakeHost(subscribeError: HostServiceError.unreachable)
+        let host = FakeAgentRequestHost(subscribeError: HostServiceError.unreachable)
         let model = AgentRequestsModel(host: host)
 
         await model.observe()
@@ -175,7 +178,7 @@ struct AgentRequestsModelTests {
 
     @Test("主機服務沒宣告 agent_requests:不訂閱、沒有卡、畫面讀出的提示照舊")
     func unsupportedHostHasNoCards() async {
-        let host = FakeHost(features: ["herdr_theme"])
+        let host = FakeAgentRequestHost(features: ["herdr_theme"])
         let model = AgentRequestsModel(host: host)
 
         await model.observe()
@@ -188,7 +191,7 @@ struct AgentRequestsModelTests {
 
     @Test("被 TUI 先答:同一張卡更新、不再能答、也不隱藏畫面提示")
     func answeredOnTerminalUpdatesCard() async {
-        let host = FakeHost()
+        let host = FakeAgentRequestHost()
         let model = AgentRequestsModel(host: host)
         let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
 
@@ -204,7 +207,7 @@ struct AgentRequestsModelTests {
 
     @Test("逾時:卡片結束並退回看畫面(畫面讀出的提示接手)")
     func timeoutFallsBackToScreen() async {
-        let host = FakeHost()
+        let host = FakeAgentRequestHost()
         let model = AgentRequestsModel(host: host)
         let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
 
@@ -218,7 +221,7 @@ struct AgentRequestsModelTests {
 
     @Test("回答時請求已結束(被別處答掉):不當成成功;之後的結束通知以主機為準")
     func answerRacingTerminalIsEnded() async {
-        let host = FakeHost(answerError: AgentRequestError.gone)
+        let host = FakeAgentRequestHost(answerError: AgentRequestError.gone)
         let model = AgentRequestsModel(host: host)
         let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
 
@@ -233,7 +236,7 @@ struct AgentRequestsModelTests {
 
     @Test("權限回答被主機回只能在終端機回答:terminalOnly,卡片仍在等、不當成已結束")
     func answerTerminalOnlyKeepsCardAwaiting() async {
-        let host = FakeHost(answerError: AgentRequestError.terminalOnly)
+        let host = FakeAgentRequestHost(answerError: AgentRequestError.terminalOnly)
         let model = AgentRequestsModel(host: host)
         let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
 
@@ -246,7 +249,7 @@ struct AgentRequestsModelTests {
 
     @Test("提問回答被主機回只能在終端機回答:terminalOnly,卡片仍在等")
     func questionTerminalOnlyFromHostKeepsCardAwaiting() async {
-        let host = FakeHost(questionError: AgentRequestError.terminalOnly)
+        let host = FakeAgentRequestHost(questionError: AgentRequestError.terminalOnly)
         let model = AgentRequestsModel(host: host)
         let observing = await Self.startObserving(model, host: host, pending: [Self.question("q1")])
 
@@ -259,7 +262,7 @@ struct AgentRequestsModelTests {
 
     @Test("回答被主機拒絕唯讀:之後都是唯讀")
     func answerRejectedAsReadOnlyLatches() async {
-        let host = FakeHost(answerError: HostServiceError.readOnlyDevice)
+        let host = FakeAgentRequestHost(answerError: HostServiceError.readOnlyDevice)
         let model = AgentRequestsModel(host: host)
         let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
 
@@ -274,7 +277,7 @@ struct AgentRequestsModelTests {
 
     @Test("回答時連線斷了:標成離線、卡片仍在等,不自動重送")
     func answerConnectionLostGoesOffline() async {
-        let host = FakeHost(answerError: HostServiceError.connectionLost)
+        let host = FakeAgentRequestHost(answerError: HostServiceError.connectionLost)
         let model = AgentRequestsModel(host: host)
         let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
 
@@ -288,7 +291,7 @@ struct AgentRequestsModelTests {
 
     @Test("沒有那個 Pane 的卡:不送出")
     func noCardNothingSent() async {
-        let host = FakeHost()
+        let host = FakeAgentRequestHost()
         let model = AgentRequestsModel(host: host)
         let observing = await Self.startObserving(model, host: host)
 
@@ -301,7 +304,7 @@ struct AgentRequestsModelTests {
 
     @Test("run:串流中斷後等一下重新訂閱,新的清單取代舊的")
     func runResubscribesAfterDrop() async {
-        let host = FakeHost()
+        let host = FakeAgentRequestHost()
         let model = AgentRequestsModel(host: host)
         let slept = Mutex(0)
         let running = Task { await model.run(sleep: { _ in slept.withLock { $0 += 1 } }) }
@@ -341,7 +344,7 @@ struct AgentRequestsModelTests {
 
     @Test("提問:送出整組答案,採用後卡片標成已回答")
     func questionAdoptedMarksAnswered() async {
-        let host = FakeHost()
+        let host = FakeAgentRequestHost()
         let model = AgentRequestsModel(host: host)
         let observing = await Self.startObserving(model, host: host, pending: [Self.question("q1")])
 
@@ -355,7 +358,7 @@ struct AgentRequestsModelTests {
 
     @Test("提問:先討論帶說明、取消提問不帶答案")
     func questionDiscussAndCancelAreForwarded() async {
-        let host = FakeHost()
+        let host = FakeAgentRequestHost()
         let model = AgentRequestsModel(host: host)
         let observing = await Self.startObserving(model, host: host, pending: [Self.question("q1"), Self.question("q2", pane: "w1:p7")])
 
@@ -372,7 +375,7 @@ struct AgentRequestsModelTests {
     @Test("提問:已在電腦上被別處答掉,卡片顯示實際答案,之後的結束通知不蓋掉它")
     func questionAnsweredElsewhereKeepsActualAnswers() async {
         let actual = [HostServiceProtocol.QuestionActualAnswer(question: "Q", answer: "乙")]
-        let host = FakeHost(questionOutcome: .answeredElsewhere, actualAnswers: actual)
+        let host = FakeAgentRequestHost(questionOutcome: .answeredElsewhere, actualAnswers: actual)
         let model = AgentRequestsModel(host: host)
         let observing = await Self.startObserving(model, host: host, pending: [Self.question("q1")])
 
@@ -387,10 +390,10 @@ struct AgentRequestsModelTests {
 
     @Test("提問:題目已不在(gone)或還沒確認(unconfirmed):卡片退回看畫面,不自動重送")
     func questionGoneAndUnconfirmedFallBackWithoutResend() async {
-        let goneHost = FakeHost(questionOutcome: .gone)
+        let goneHost = FakeAgentRequestHost(questionOutcome: .gone)
         let goneModel = AgentRequestsModel(host: goneHost)
         let goneObserving = await Self.startObserving(goneModel, host: goneHost, pending: [Self.question("q1")])
-        let unconfirmedHost = FakeHost(questionOutcome: .unconfirmed, leftoverInput: true)
+        let unconfirmedHost = FakeAgentRequestHost(questionOutcome: .unconfirmed, leftoverInput: true)
         let unconfirmedModel = AgentRequestsModel(host: unconfirmedHost)
         let unconfirmedObserving = await Self.startObserving(unconfirmedModel, host: unconfirmedHost, pending: [Self.question("q1")])
 
@@ -409,10 +412,10 @@ struct AgentRequestsModelTests {
 
     @Test("提問:唯讀與離線不能送、也不排隊;只能到終端機回答的題目不送")
     func questionBlockedWhenReadOnlyOfflineOrTerminalOnly() async {
-        let readOnlyHost = FakeHost(readOnly: true)
+        let readOnlyHost = FakeAgentRequestHost(readOnly: true)
         let readOnlyModel = AgentRequestsModel(host: readOnlyHost)
         let readOnlyObserving = await Self.startObserving(readOnlyModel, host: readOnlyHost, pending: [Self.question("q1")])
-        let terminalHost = FakeHost()
+        let terminalHost = FakeAgentRequestHost()
         let terminalModel = AgentRequestsModel(host: terminalHost)
         let terminalObserving = await Self.startObserving(terminalModel, host: terminalHost, pending: [Self.question("q1", terminalOnly: true)])
 
@@ -432,13 +435,13 @@ struct AgentRequestsModelTests {
 
     @Test("提問:送出時請求已結束 → ended;被拒唯讀 → 之後都是唯讀;斷線 → 離線且卡片仍在等")
     func questionSendErrorsMapToOutcomes() async {
-        let goneHost = FakeHost(questionError: AgentRequestError.gone)
+        let goneHost = FakeAgentRequestHost(questionError: AgentRequestError.gone)
         let goneModel = AgentRequestsModel(host: goneHost)
         let goneObserving = await Self.startObserving(goneModel, host: goneHost, pending: [Self.question("q1")])
-        let readOnlyHost = FakeHost(questionError: HostServiceError.readOnlyDevice)
+        let readOnlyHost = FakeAgentRequestHost(questionError: HostServiceError.readOnlyDevice)
         let readOnlyModel = AgentRequestsModel(host: readOnlyHost)
         let readOnlyObserving = await Self.startObserving(readOnlyModel, host: readOnlyHost, pending: [Self.question("q1")])
-        let lostHost = FakeHost(questionError: HostServiceError.connectionLost)
+        let lostHost = FakeAgentRequestHost(questionError: HostServiceError.connectionLost)
         let lostModel = AgentRequestsModel(host: lostHost)
         let lostObserving = await Self.startObserving(lostModel, host: lostHost, pending: [Self.question("q1")])
 
@@ -460,7 +463,7 @@ struct AgentRequestsModelTests {
 
     @Test("沒有這張卡或不是提問:不送出")
     func answerQuestionWithoutQuestionCardSendsNothing() async {
-        let host = FakeHost()
+        let host = FakeAgentRequestHost()
         let model = AgentRequestsModel(host: host)
         let observing = await Self.startObserving(model, host: host, pending: [Self.permission("p1")])
 
@@ -475,7 +478,7 @@ struct AgentRequestsModelTests {
 
     @Test("提問期間不能送一般訊息;結束後可以;權限卡不影響")
     func pendingQuestionBlocksMessageSending() async {
-        let host = FakeHost()
+        let host = FakeAgentRequestHost()
         let model = AgentRequestsModel(host: host)
         let observing = await Self.startObserving(model, host: host, pending: [Self.question("q1"), Self.permission("p1", pane: "w1:p7")])
 
@@ -495,7 +498,7 @@ struct AgentRequestsModelTests {
         let store = MemoryDraftStore()
         let draft = QuestionAnswerSession(content: Self.question("a").question!)
         for id in ["a", "b", "c", "d"] { store.save(draft, requestID: id) }
-        let host = FakeHost()
+        let host = FakeAgentRequestHost()
         let model = AgentRequestsModel(host: host, draftStore: store)
         let pending = [
             Self.question("a", pane: "w1:p1"), Self.question("b", pane: "w1:p2"),
@@ -517,7 +520,7 @@ struct AgentRequestsModelTests {
     func staleSnapshotDeletesDraft() async {
         let store = MemoryDraftStore()
         store.save(QuestionAnswerSession(content: Self.question("a").question!), requestID: "a")
-        let host = FakeHost()
+        let host = FakeAgentRequestHost()
         let model = AgentRequestsModel(host: host, draftStore: store)
         let observing = await Self.startObserving(model, host: host, pending: [Self.question("a")])
 
@@ -534,7 +537,7 @@ struct AgentRequestsModelTests {
         let content = Self.question("x").question!
         store.save(QuestionAnswerSession(content: content), requestID: "old")
         store.save(QuestionAnswerSession(content: content), requestID: "a")
-        let host = FakeHost()
+        let host = FakeAgentRequestHost()
         let model = AgentRequestsModel(host: host, draftStore: store)
 
         let observing = await Self.startObserving(model, host: host, pending: [Self.question("a")])
@@ -546,7 +549,7 @@ struct AgentRequestsModelTests {
     @Test("草稿:存了再還原(重開還在);題目形狀變了就從頭來;已結束的提問不再存")
     func draftRestoresOnlyWhenShapeMatches() async {
         let store = MemoryDraftStore()
-        let host = FakeHost()
+        let host = FakeAgentRequestHost()
         let model = AgentRequestsModel(host: host, draftStore: store)
         let observing = await Self.startObserving(model, host: host, pending: [Self.question("a")])
         let card = model.board.cards[0]
@@ -569,7 +572,7 @@ struct AgentRequestsModelTests {
 
     @Test("同一個 Pane 有多個提問:一次一張、先到先答,標示第幾個與來源")
     func queuedQuestionsAreAnsweredOneAtATime() async {
-        let host = FakeHost()
+        let host = FakeAgentRequestHost()
         let model = AgentRequestsModel(host: host)
         let first = Self.question("q1")
         var second = Self.question("q2")
@@ -594,10 +597,10 @@ struct AgentRequestsModelTests {
 
     @Test("主機沒宣告 agent_questions:不支援提問(畫面顯示到終端機回答)")
     func questionSupportFollowsCapability() async {
-        let withHost = FakeHost()
+        let withHost = FakeAgentRequestHost()
         let withModel = AgentRequestsModel(host: withHost)
         let withObserving = await Self.startObserving(withModel, host: withHost)
-        let withoutHost = FakeHost(features: ["agent_requests"])
+        let withoutHost = FakeAgentRequestHost(features: ["agent_requests"])
         let withoutModel = AgentRequestsModel(host: withoutHost)
         let withoutObserving = await Self.startObserving(withoutModel, host: withoutHost)
 
@@ -605,5 +608,167 @@ struct AgentRequestsModelTests {
         #expect(!withoutModel.supportsQuestions)
         withObserving.cancel()
         withoutObserving.cancel()
+    }
+
+    // MARK: 拒絕並說明(#900)
+
+    private static func answerDeny(_ text: String, features: [String] = ["agent_requests", "deny_reason"], readOnly: Bool = false, delivered: Bool? = nil)
+        async -> (outcome: AgentRequestsModel.AnswerOutcome, sent: [PermissionChoice], supports: Bool, resolution: AgentRequestResolution?)
+    {
+        let host = FakeAgentRequestHost(features: features, readOnly: readOnly)
+        host.reasonDelivered.withLock { $0 = delivered }
+        let model = AgentRequestsModel(host: host)
+        let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
+        let outcome = await model.answer(.denyWithReason(text), forPane: "w1:p6")
+        observing.cancel()
+        return (outcome, host.answers.withLock { $0.map(\.choice) }, model.supportsDenyReason, model.board.cards.first?.resolution)
+    }
+
+    @Test("拒絕並說明:主機宣告 deny_reason,理由(去頭尾空白)原樣送出")
+    func denyWithReasonSendsTrimmedReason() async {
+        let result = await Self.answerDeny("  改用 rg  ")
+        #expect(result.supports)
+        #expect(result.outcome == .sent)
+        #expect(result.sent == [.denyWithReason("改用 rg")])
+    }
+
+    @Test("拒絕並說明:舊主機沒宣告 deny_reason,照舊拒絕、不帶理由")
+    func oldHostFallsBackToPlainDeny() async {
+        let result = await Self.answerDeny("改用 rg", features: ["agent_requests"])
+        #expect(!result.supports)
+        #expect(result.outcome == .sent)
+        #expect(result.sent == [.deny])
+    }
+
+    @Test("拒絕並說明:舊主機只在能答時提示更新主機服務;新主機、唯讀、離線都不提示")
+    func updateHintOnlyForOldHostThatCanAnswer() async {
+        func hint(features: [String], readOnly: Bool = false) async -> Bool {
+            let host = FakeAgentRequestHost(features: features, readOnly: readOnly)
+            let model = AgentRequestsModel(host: host)
+            let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
+            defer { observing.cancel() }
+            return model.showsDenyReasonUpdateHint
+        }
+        #expect(await hint(features: ["agent_requests"]))
+        #expect(await !hint(features: ["agent_requests", "deny_reason"]))
+        #expect(await !hint(features: ["agent_requests"], readOnly: true))
+        // 離線(訂閱中斷):舊主機也不提示。
+        let host = FakeAgentRequestHost(features: ["agent_requests"])
+        let model = AgentRequestsModel(host: host)
+        let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
+        host.end(throwing: HostServiceError.connectionLost)
+        await observing.value
+        #expect(!model.isOnline)
+        #expect(!model.showsDenyReasonUpdateHint)
+    }
+
+    @Test("拒絕並說明:更新提示的連結只在提示出現時才有,沒有主機頁就沒有")
+    func updateLinkFollowsHint() async throws {
+        let url = try #require(URL(string: "purrdr://settings/host/00000000-0000-4000-8000-000000000001"))
+        func link(features: [String], readOnly: Bool = false, url: URL? = url) async -> URL? {
+            let host = FakeAgentRequestHost(features: features, readOnly: readOnly)
+            let model = AgentRequestsModel(host: host, hostSettingsURL: url)
+            let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
+            defer { observing.cancel() }
+            return model.denyReasonUpdateLink
+        }
+        #expect(await link(features: ["agent_requests"]) == url)
+        #expect(await link(features: ["agent_requests", "deny_reason"]) == nil)
+        #expect(await link(features: ["agent_requests"], readOnly: true) == nil)
+        #expect(await link(features: ["agent_requests"], url: nil) == nil)
+    }
+
+    @Test("拒絕並說明:理由只有空白就是一般拒絕")
+    func blankReasonIsPlainDeny() async {
+        let result = await Self.answerDeny("  \n ")
+        #expect(result.sent == [.deny])
+    }
+
+    @Test("拒絕並說明:理由含機密就擋下、什麼都不送")
+    func secretInReasonIsBlocked() async {
+        let result = await Self.answerDeny("用這組 password=hunter2hunter2 登入")
+        guard case .secretDetected(let findings) = result.outcome else {
+            Issue.record("預期 secretDetected,實際 \(result.outcome)")
+            return
+        }
+        #expect(!findings.isEmpty)
+        #expect(result.sent.isEmpty)
+    }
+
+    @Test("拒絕並說明:主機說理由沒送到,結果是已拒絕但理由沒送到")
+    func reasonNotDelivered() async {
+        let result = await Self.answerDeny("改用 rg", delivered: false)
+        #expect(result.outcome == .sentReasonNotDelivered)
+        #expect(result.resolution == .deniedReasonNotDelivered)
+        #expect(result.sent == [.denyWithReason("改用 rg")])
+    }
+
+    @Test("拒絕並說明:唯讀裝置不能答")
+    func readOnlyCannotDenyWithReason() async {
+        let result = await Self.answerDeny("改用 rg", readOnly: true)
+        #expect(result.outcome == .blocked(.readOnly))
+        #expect(result.sent.isEmpty)
+    }
+    // MARK: Codex 核准與提問(#1048)
+
+    @Test("Codex 核准的請求(選項一律空):只有允許一次與拒絕;允許一次送 allow_once,不帶 Claude 選項")
+    func codexPermissionHasNoOptions() async {
+        let host = FakeAgentRequestHost(features: ["agent_requests", "deny_reason", "codex_approval"])
+        let model = AgentRequestsModel(host: host)
+        let codex = HostServiceProtocol.AgentRequest(
+            agentRequestId: "c1", kind: .permission, paneId: "w1:p1", sessionId: "s", openedAt: 1,
+            permission: .init(toolName: "Bash", toolInputJson: #"{"command":"echo hi","cwd":"/tmp"}"#, options: []))
+        let observing = await Self.startObserving(model, host: host, pending: [codex])
+
+        #expect(model.card(forPane: "w1:p1")?.request.permission?.options.isEmpty == true)
+        #expect(await model.answer(.allowOnce, forPane: "w1:p1") == .sent)
+        #expect(host.answers.withLock { $0.map(\.choice) } == [.allowOnce])
+        observing.cancel()
+    }
+
+    @Test("拒絕理由預檢(#1063):超過 2,000 字元不送主機;剛好 2,000 照送;單位是 Unicode 字元、去前後空白後")
+    func reasonLengthIsPrecheckedLocally() async {
+        let host = FakeAgentRequestHost(features: ["agent_requests", "deny_reason"])
+        let model = AgentRequestsModel(host: host)
+        let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
+
+        let tooLong = await model.answer(.denyWithReason(String(repeating: "長", count: 2_001)), forPane: "w1:p6")
+        #expect(tooLong == .reasonTooLong)
+        #expect(host.answers.withLock { $0 }.isEmpty)
+        #expect(model.card(forPane: "w1:p6")?.isAwaiting == true)
+
+        let padded = "  " + String(repeating: "a", count: 2_000) + "\n"
+        #expect(await model.answer(.denyWithReason(padded), forPane: "w1:p6") == .sent)
+        observing.cancel()
+    }
+
+    @Test("拒絕理由過長(主機拒收):結果是 reasonTooLong,卡片仍在等、可改短再送")
+    func overlongReasonKeepsCardOpen() async {
+        let host = FakeAgentRequestHost(features: ["agent_requests", "deny_reason", "codex_approval"], answerError: AgentRequestError.reasonRejected)
+        let model = AgentRequestsModel(host: host)
+        let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
+
+        let first = await model.answer(.denyWithReason(String(repeating: "長", count: 2_001)), forPane: "w1:p6")
+
+        #expect(first == .reasonTooLong)
+        #expect(model.card(forPane: "w1:p6")?.isAwaiting == true)
+        host.answerError.withLock { $0 = nil }
+        #expect(await model.answer(.denyWithReason("改短"), forPane: "w1:p6") == .sent)
+        #expect(AgentRequestsModel.denyReasonCharacterLimit == 2_000)
+        observing.cancel()
+    }
+
+    @Test("Codex 的請求在 daemon 斷線或 Pane 消失時結束(gone):卡片撤下並退回看畫面")
+    func codexRequestGoneFallsBack() async {
+        let host = FakeAgentRequestHost(features: ["agent_requests", "codex_approval"])
+        let model = AgentRequestsModel(host: host)
+        let observing = await Self.startObserving(model, host: host, pending: [Self.permission("a")])
+
+        host.push(.closed(id: "a", outcome: .gone))
+        await Self.waitWhile { model.card(forPane: "w1:p6")?.isAwaiting != false }
+
+        #expect(model.card(forPane: "w1:p6")?.resolution == .gone)
+        #expect(model.card(forPane: "w1:p6")?.resolution?.fallsBackToScreen == true)
+        observing.cancel()
     }
 }

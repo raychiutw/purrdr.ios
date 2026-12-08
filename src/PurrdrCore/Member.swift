@@ -5,10 +5,13 @@ public struct Member: Equatable, Sendable {
     public var id: String
     /// 已連結的登入方式，每種最多一個。
     public var identities: [MemberIdentity]
+    /// 營運者是否替這位會員開通中繼模式(`GET /v1/members/me` 的 `relayMode`,purrdr.server#66);舊後台沒有這個欄位時是 `false`。
+    public var relayMode: Bool
 
-    public init(id: String, identities: [MemberIdentity]) {
+    public init(id: String, identities: [MemberIdentity], relayMode: Bool = false) {
         self.id = id
         self.identities = identities
+        self.relayMode = relayMode
     }
 
     public func identity(_ method: SignInMethod) -> MemberIdentity? {

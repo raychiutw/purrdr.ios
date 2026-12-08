@@ -21,11 +21,14 @@ public struct SafeSend: Sendable {
         public var expectedSession: String?
         /// 讀不到新鮮快照時退回使用的 Agent(輪詢得到的那份)。
         public var fallback: Agent?
+        /// 送出識別碼(#892):有值時主機收下會通知、斷線後以它自動重送;`nil` 照舊不重送。
+        public var idempotencyKey: String?
 
-        public init(paneID: String, expectedSession: String?, fallback: Agent? = nil) {
+        public init(paneID: String, expectedSession: String?, fallback: Agent? = nil, idempotencyKey: String? = nil) {
             self.paneID = paneID
             self.expectedSession = expectedSession
             self.fallback = fallback
+            self.idempotencyKey = idempotencyKey
         }
     }
 
@@ -81,14 +84,19 @@ public struct SafeSend: Sendable {
         delivery = PromptDelivery(client: client, sleep: sleep)
     }
 
-    /// 確認目標後送出 `text`。
-    public func send(_ text: String, to destination: Destination) async -> Result {
+    /// 確認目標後送出 `text`。`onAccepted`:目標帶送出識別碼、主機收下時呼叫(已送達,#892)。
+    public func send(
+        _ text: String, to destination: Destination, onAccepted: @escaping @Sendable () -> Void = {},
+        onResend: @escaping @Sendable () -> Void = {}
+    ) async -> Result {
         let agent: Agent
         switch await freshAgent(for: destination) {
         case .success(let found): agent = found
         case .failure(let reason): return .notSent(reason)
         }
-        return Result(await delivery.send(text, to: agent, expectedSession: destination.expectedSession), agent: agent)
+        let submission = destination.idempotencyKey.map { PromptSubmission(idempotencyKey: $0, onAccepted: onAccepted, onResend: onResend) }
+        let outcome = await delivery.send(text, to: agent, expectedSession: destination.expectedSession, submission: submission)
+        return Result(outcome, agent: agent)
     }
 
     private func freshAgent(for destination: Destination) async -> Swift.Result<Agent, NotSent> {

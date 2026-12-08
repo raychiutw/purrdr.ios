@@ -2,6 +2,7 @@ import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrHTTPS
+import PurrdrTestSupport
 import Testing
 
 /// 本機診斷(聊天列表不重整):真主機服務 + 本機真 herdr 的具名 session,app 的 HTTPS 連線與主機更新來源。
@@ -37,7 +38,7 @@ struct RealHerdrTabRefreshTests {
         let device = try await service.pairDevice()
         let connection = service.connection(token: device.deviceToken)
         // 停掉定期重讀:計時永遠不到(等同 0.55.3)。
-        let never: Sleep = { _ in try await Task.sleep(for: .seconds(3_600)) }
+        let never: Sleep = { _ in try await suspendUntilCancelled() }
         let updates = periodicResync
             ? HostUpdates(client: HerdrClient(connection: connection))
             : HostUpdates(client: HerdrClient(connection: connection), resyncSleep: never)

@@ -54,7 +54,7 @@ struct PurrdrApp: App {
             Group {
                 if hosts.isLoaded {                    TopNavigationView(
                         hosts: hosts, member: root.member, settings: root.settings, plus: root.plus, hostSync: root.hostSync, notifications: PushAppDelegate.router,
-                        welcome: root.welcome, appLock: root.appLock, crashNotice: root.crashNotice,
+                        welcome: root.welcome, appLock: root.appLock, liveActivity: root.liveActivity.activityModel, crashNotice: root.crashNotice,
                         allowsTestingLinks: root.viewFlags.allowsTestingLinks)
                 } else {
                     ProgressView()
@@ -77,6 +77,7 @@ struct PurrdrApp: App {
             .environment(\.allowsTestingLinks, root.viewFlags.allowsTestingLinks)
             .environment(\.usesTestingSignIn, root.viewFlags.usesTestingSignIn)
             .environment(\.tracksReadingDrift, root.viewFlags.tracksReadingDrift)
+            .environment(\.hidesOtherAgentsWaiting, root.viewFlags.hidesOtherAgentsWaiting)
         }
         .commands { PurrdrCommands() }
         .onChange(of: scenePhase, initial: true) { _, phase in
@@ -100,6 +101,7 @@ struct PurrdrApp: App {
                     .transaction { if root.disablesAnimations { $0.disablesAnimations = true; $0.animation = nil } }
                     .appLockCover(root.appLock)
                     .environment(\.tracksReadingDrift, root.viewFlags.tracksReadingDrift)
+                    .environment(\.hidesOtherAgentsWaiting, root.viewFlags.hidesOtherAgentsWaiting)
             }
         }
     }

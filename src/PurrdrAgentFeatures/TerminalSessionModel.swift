@@ -36,12 +36,24 @@ public protocol TerminalSessionModel: AnyObject, Observable {
     /// 鎖定中的黏著修飾鍵。
     var modifiers: TerminalModifiers { get }
     var fontSize: Double { get }
+    /// 「預設大小」會回到的字級(沒有偏好時的字級):選單用它標出現在是不是預設。
+    var defaultFontSize: Double { get }
     /// 一次性的提示(例如貼上太大)。
     var notice: DisplayedError? { get set }
     /// 單指垂直滑動交給遠端(`scroll`);`false` 時終端機模擬器自己捲 scrollback。
     var usesRemoteScroll: Bool { get }
+    /// 有「把單指滑動送給主機」的手勢(Pane 終端機;是否生效看 `usesRemoteScroll`)。登入 Shell 一直在本機捲,沒有。
+    var hasRemoteScrollGesture: Bool { get }
+    /// 要求模擬器保留的本機 scrollback 行數(Pane 終端機對應主機保存的歷史上限);`nil` 用預設。
+    var scrollbackLines: Int? { get }
+    /// 登入 Shell 撞到上限時,主機上這支裝置還開著的 shell(#1071),讓使用者挑一個關掉;其他終端機是空的。
+    var openShells: [LoginShellSummary] { get }
+    /// 關掉 `openShells` 裡的一個,成功後自動重新連線。
+    func closeOpenShell(id: String)
     /// 終端機模擬器看得到遠端程式的模式(登入 Shell 的 PTY);Pane 終端機經 herdr,看不到。
     var seesProgramModes: Bool { get }
+    /// 主機回報的程式輸入模式(登入 Shell 經主機服務,#907);`nil` 是沒有(Pane 終端機、舊主機服務、SSH 的 PTY)。
+    var reportedInputModes: LoginShellInputModes? { get }
 
     /// 接上終端機模擬器。之前暫存的輸出依序補畫。
     func attach(_ renderer: @escaping (Data) -> Void)
@@ -55,6 +67,10 @@ public protocol TerminalSessionModel: AnyObject, Observable {
     func resume()
     /// 等放開控制送出(進背景時 App 要等它完成才能被系統凍結)。
     func released() async
+    /// 可以手動關閉這個終端機(主機服務持有的登入 Shell:離開只是放開,要關掉得自己關)。
+    var canCloseSession: Bool { get }
+    /// 手動關閉:主機終止這個終端機。
+    func closeSession()
     /// 鍵盤升降是否跟著改格數:登入 Shell 是;Pane 終端機不是(鍵盤只捲到游標，Pane 的尺寸不為鍵盤改變,#357)。
     var resizesWithKeyboard: Bool { get }
     /// 按鍵與貼上的次數(只增不減);畫面看到它變了就停掉放手後的慣性捲動。
@@ -75,8 +91,16 @@ public protocol TerminalSessionModel: AnyObject, Observable {
 }
 
 extension TerminalSessionModel {
+    public var reportedInputModes: LoginShellInputModes? { nil }
     public func resume() {}
+    public var hasRemoteScrollGesture: Bool { false }
+    /// 本機 scrollback 的行數;`nil` 是模擬器預設。
+    public var scrollbackLines: Int? { nil }
+    public var openShells: [LoginShellSummary] { [] }
+    public func closeOpenShell(id: String) {}
     public func released() async {}
+    public var canCloseSession: Bool { false }
+    public func closeSession() {}
     public var resizesWithKeyboard: Bool { true }
     /// 登入 Shell 在本機捲動、沒有遠端慣性,不需要計數。
     public var inputSerial: Int { 0 }
@@ -94,19 +118,31 @@ extension TerminalSessionModel {
         press(key, adding: modifiers, applicationCursor: false)
     }
 
+    /// 目前字級就是預設(選單在「預設大小」打勾)。
+    public var isDefaultFontSize: Bool { fontSize == defaultFontSize }
+
     public func adjustFontSize(by delta: Double) {
         setFontSize(fontSize + delta)
     }
 }
 
 /// 字級範圍與預設:小於 8pt 讀不了;大於 28pt 直立 iPad 放不下 80 欄。
-/// 預設取 `callout` text style 的點數(比聊天內文小一級);`default` 是系統預設字級下的 16pt，沒有 UIKit 時的備援。
+/// 預設取 `footnote` text style 的點數(#998,比 #918 的 `subheadline` 再小一級),但不超過 `default`:
+/// 較大的系統文字大小下一屏看不到幾行,要更大時用捏合或「大小」選單調。
+/// `default` 是系統預設字級下的 footnote 13pt,也是沒有 UIKit 時的備援。
+/// 全形字(中文)固定佔兩格,格寬由字級決定,字級小一級中文看起來才不鬆(#998 量測:沒有額外字距)。
+/// 已存的字級偏好(捏合或選單調過)是絕對值、照舊;只有沒存偏好(含按過「預設大小」)的人預設才變小。
 public enum TerminalFontSize {
     public static let range: ClosedRange<Double> = 8...28
-    public static let `default`: Double = 16
+    public static let `default`: Double = 13
 
     package static func clamped(_ size: Double) -> Double {
         min(max(size, range.lowerBound), range.upperBound)
+    }
+
+    /// 沒有偏好時的字級:跟著系統的 footnote 點數,以 `default` 為上限。
+    package static func systemDefault(footnote points: Double) -> Double {
+        clamped(min(points, `default`))
     }
 }
 
@@ -154,19 +190,25 @@ public final class UserDefaultsTerminalFontSizeStore: TerminalFontSizeStore {
     }
 }
 
-/// 兩種終端機 model 共用的字級邏輯:偏好(每次從 store 讀)優先，沒有偏好就取 `callout` 點數，一律夾在範圍內。
+/// 兩種終端機 model 共用的字級邏輯:偏好(每次從 store 讀)優先，沒有偏好就取 footnote 點數(上限 `TerminalFontSize.default`),
+/// 一律夾在範圍內。
 @MainActor
 package struct TerminalFontSizing {
     private let store: any TerminalFontSizeStore
-    private let calloutFontSize: () -> Double
+    private let systemFontSize: () -> Double
 
-    package init(store: any TerminalFontSizeStore, calloutFontSize: @escaping () -> Double) {
+    package init(store: any TerminalFontSizeStore, systemFontSize: @escaping () -> Double) {
         self.store = store
-        self.calloutFontSize = calloutFontSize
+        self.systemFontSize = systemFontSize
+    }
+
+    /// 沒有偏好時的字級(「預設大小」回到這裡)。
+    package var defaultSize: Double {
+        TerminalFontSize.systemDefault(footnote: systemFontSize())
     }
 
     package var current: Double {
-        TerminalFontSize.clamped(store.load() ?? calloutFontSize())
+        store.load().map(TerminalFontSize.clamped) ?? TerminalFontSize.systemDefault(footnote: systemFontSize())
     }
 
     package mutating func set(_ size: Double) {

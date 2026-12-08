@@ -11,6 +11,8 @@ enum SettingsRoute: Hashable {
     case addHost
     /// 新增主機引導的捷徑(#344):匯入連結直接到測試連線／配對。
     case importGuide(URL)
+    /// 帶中繼欄位的配對 QR code(#1045):直接中繼配對,不經 HTTPS 測試頁;入口不可用時說明原因與下一步。
+    case relayImport(URL)
     /// 匯入的連結不是 Purrdr 主機，或是新版 app 做的。
     case importFailed
     /// 配對引導:同步來還沒配對的主機直接到配對。
@@ -55,6 +57,8 @@ enum SettingsRoute: Hashable {
     case advanced(UUID)
     /// 一般設定:所有主機的通知總覽與通知裝置捷徑(#853)。
     case generalNotifications
+    /// 一般設定:即時動態的狀態與「重新顯示」(#987)。
+    case liveActivity
     /// 一般設定:App 外觀(#853)。
     case generalAppearance
     /// 一般設定:Return 送出、觸覺、送出可撤回、用量顯示(#853)。
@@ -72,7 +76,7 @@ enum SettingsRoute: Hashable {
     var title: SettingsRouteTitle {
         switch self {
         case .host(let selection): .hostName(selection)
-        case .addHost, .importGuide: .text("Add Host")
+        case .addHost, .importGuide, .relayImport: .text("Add Host")
         case .importFailed: .text("Can’t Add This Host")
         case .pairGuide: .text("Enter Pairing Code")
         case .connectionSettings: .text("Connection Settings")
@@ -97,6 +101,7 @@ enum SettingsRoute: Hashable {
         case .appearance: .text("Appearance")
         case .advanced: .text("Advanced")
         case .generalNotifications: .text("Notifications")
+        case .liveActivity: .text("Live Activity")
         case .generalAppearance: .text("Appearance")
         case .chatAndInput: .text("Chat and Input")
         case .appLock: .text("App Lock")
@@ -109,8 +114,8 @@ enum SettingsRoute: Hashable {
     /// 父路由;`nil` 是設定根頁。
     var parent: SettingsRoute? {
         switch self {
-        case .host, .addHost, .importGuide, .importFailed, .allUsage, .account,
-            .generalNotifications, .generalAppearance, .chatAndInput, .appLock, .demoMode, .support, .about:
+        case .host, .addHost, .importGuide, .relayImport, .importFailed, .allUsage, .account,
+            .generalNotifications, .liveActivity, .generalAppearance, .chatAndInput, .appLock, .demoMode, .support, .about:
             nil
         case .plus, .pushDevices, .signInMethods, .signInDevices, .accountEntry: .account
         case .pairGuide(let id), .connectionSettings(let id), .share(let id), .hostServiceUpdate(let id),
@@ -130,9 +135,9 @@ enum SettingsRoute: Hashable {
             .hostServiceUpdate(let id), .hostServiceInstall(let id), .hostService(let id), .pairedDevices(let id),
             .hostName(let id), .appearance(let id), .advanced(let id):
             id
-        case .host(.demo), .loginShell(.demo), .notifications(.demo), .agents(.demo), .agent(.demo, _), .addHost, .importGuide, .importFailed,
+        case .host(.demo), .loginShell(.demo), .notifications(.demo), .agents(.demo), .agent(.demo, _), .addHost, .importGuide, .relayImport, .importFailed,
             .allUsage, .account, .plus, .pushDevices, .signInMethods, .signInDevices, .accountEntry,
-            .generalNotifications, .generalAppearance, .chatAndInput, .appLock, .demoMode, .support, .about:
+            .generalNotifications, .liveActivity, .generalAppearance, .chatAndInput, .appLock, .demoMode, .support, .about:
             nil
         }
     }
@@ -150,12 +155,13 @@ enum SettingsRoute: Hashable {
 
 /// 設定根頁「一般」區的分類(#853):通知、外觀、聊天與輸入、App 鎖、Demo 模式,每類點進去是一頁短頁。
 enum GeneralSettingsCategory: Equatable, CaseIterable {
-    case notifications, appearance, chatAndInput, appLock, demoMode
+    case notifications, liveActivity, appearance, chatAndInput, appLock, demoMode
 
-    /// 這個版本有的分類,順序固定;App 鎖與 Demo 入口沒有時不列。
-    static func categories(hasAppLock: Bool, hasDemo: Bool) -> [GeneralSettingsCategory] {
+    /// 這個版本有的分類,順序固定;即時動態、App 鎖與 Demo 入口沒有 model 時不列(不留空白頁)。
+    static func categories(hasLiveActivity: Bool, hasAppLock: Bool, hasDemo: Bool) -> [GeneralSettingsCategory] {
         allCases.filter { category in
             switch category {
+            case .liveActivity: hasLiveActivity
             case .appLock: hasAppLock
             case .demoMode: hasDemo
             case .notifications, .appearance, .chatAndInput: true
@@ -166,6 +172,7 @@ enum GeneralSettingsCategory: Equatable, CaseIterable {
     var route: SettingsRoute {
         switch self {
         case .notifications: .generalNotifications
+        case .liveActivity: .liveActivity
         case .appearance: .generalAppearance
         case .chatAndInput: .chatAndInput
         case .appLock: .appLock
@@ -176,6 +183,7 @@ enum GeneralSettingsCategory: Equatable, CaseIterable {
     var systemImage: String {
         switch self {
         case .notifications: "bell"
+        case .liveActivity: "platter.filled.bottom.iphone"
         case .appearance: "circle.lefthalf.filled"
         case .chatAndInput: "keyboard"
         case .appLock: "lock"
@@ -187,6 +195,7 @@ enum GeneralSettingsCategory: Equatable, CaseIterable {
     var identifier: String {
         switch self {
         case .notifications: "settings.nav.notifications"
+        case .liveActivity: "settings.nav.liveActivity"
         case .appearance: "settings.nav.appearance"
         case .chatAndInput: "settings.nav.chatAndInput"
         case .appLock: "settings.nav.appLock"

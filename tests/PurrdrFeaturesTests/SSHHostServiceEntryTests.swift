@@ -40,8 +40,8 @@ struct SSHHostServiceEntryTests {
         store.hosts = [studio]
         let bridge = ManagedBridge(base: FakeHostConnection(), status: status)
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(), hostService: BridgesByAddress(["studio-mac": bridge]).access(),
-            makeChannel: ChannelFactory(FakeHost()).make)
+            store: store, demoChannel: InertHostChannel(), hostService: BridgesByAddress(["studio-mac": bridge]).access(),
+            makeChannel: ChannelFactory().make)
         model.load()
         return model
     }
@@ -127,9 +127,9 @@ struct SSHHostServiceEntryTests {
         let tokens = InMemoryDeviceTokenStore(tokens: [Self.studio.id: "revoked-token"])
         let bridge = ManagedBridge(base: FakeHostConnection(), status: .failure(HostServiceError.deviceTokenRevoked))
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(),
+            store: store, demoChannel: InertHostChannel(),
             hostService: HostServiceAccess(tokens: tokens, makeBridgeConnection: { _, _ in bridge }),
-            makeChannel: ChannelFactory(FakeHost()).make)
+            makeChannel: ChannelFactory().make)
         model.load()
         let service = try #require(HostStatusCache().models(for: Self.studio.id, hosts: model)?.hostService)
         await service.refresh()
@@ -151,7 +151,7 @@ struct SSHHostServiceEntryTests {
         let store = MemoryHostStore()
         store.hosts = [Self.studio]
         let bridges = BridgesByAddress(["studio-mac": SendWhenDoneBridge(base: FakeHostConnection())])
-        let model = HostsModel(store: store, demoChannel: FakeHost(), hostService: bridges.access(), makeChannel: ChannelFactory(FakeHost()).make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), hostService: bridges.access(), makeChannel: ChannelFactory().make)
         model.load()
         #expect(model.member(for: .host(Self.studio.id)).sendWhenDoneHost != nil)
     }
@@ -173,8 +173,8 @@ struct SSHHostServiceEntryTests {
         store.hosts = [Self.studio, other]
         let bridges = BridgesByAddress(["studio-mac": InMemoryHostService.unreachable().connection(), "lab": InMemoryHostService.unreachable().connection()])
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(), hostService: bridges.access(), questionDraftsDirectory: root,
-            makeChannel: ChannelFactory(FakeHost()).make)
+            store: store, demoChannel: InertHostChannel(), hostService: bridges.access(), questionDraftsDirectory: root,
+            makeChannel: ChannelFactory().make)
         model.load()
 
         let session = QuestionAnswerSession(content: .init(questions: []))

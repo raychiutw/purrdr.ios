@@ -22,6 +22,15 @@ struct UsageRingStateTests {
         #expect(UsageRingState.make(summary: nil, isContextLoading: false, isPlanLoading: false) == .empty)
     }
 
+    @Test("進入聊天進度指示在轉時(#1123):用量環不轉、顯示空軌道;進度指示消失後用量仍在讀才轉")
+    func yieldsToOpenProgress() {
+        #expect(UsageRingState.make(summary: nil, isContextLoading: true, isPlanLoading: true, showsOpenProgress: true) == .empty)
+        #expect(UsageRingState.make(summary: Self.summary, isContextLoading: true, isPlanLoading: false, showsOpenProgress: true) == .empty)
+        #expect(UsageRingState.make(summary: nil, isContextLoading: true, isPlanLoading: true, showsOpenProgress: false) == .loading)
+        // 讀完的值不受影響。
+        #expect(UsageRingState.make(summary: Self.summary, isContextLoading: false, isPlanLoading: false, showsOpenProgress: true) == .value(Self.summary))
+    }
+
     @Test("載入用系統 ProgressView,不自畫動畫")
     func usesSystemProgressView() throws {
         let views = try SourceScan.file("ConversationUsageViews.swift")

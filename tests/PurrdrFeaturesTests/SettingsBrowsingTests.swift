@@ -24,7 +24,7 @@ struct SettingsBrowsingTests {
     static func model(hosts: [HostConfiguration]) -> HostsModel {
         let store = MemoryHostStore()
         store.hosts = hosts
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(FakeHost()).make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
         return model
     }

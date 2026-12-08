@@ -35,6 +35,8 @@ public enum TerminalProgramModes: Sendable, Equatable {
     case visible(applicationCursor: Bool, alternateScreen: Bool)
     /// herdr 的串流不轉送模式(Pane 終端機)。
     case hiddenByHerdr
+    /// 登入 Shell 經主機服務:主機回報的輸入模式(`shell.input_modes`,#907)。
+    case hostReported(LoginShellInputModes)
 }
 
 /// 終端機輸入法的組字狀態：決定哪些輸入要送到遠端(組字期間一律不送)。
@@ -96,8 +98,14 @@ public struct TerminalComposition: Sendable, Equatable {
         guard !isComposing else { return .system }
         switch key {
         case .returnKey:
+            if modes.sendsKittyCode(modifiers: modifiers) {
+                return .send(.key(.enter, modifiers: modifiers, applicationCursor: modes.applicationCursor))
+            }
             return modifiers.contains(.alt) ? .send(.bytes(Data([0x1B, 0x0D]))) : .system
         case .deleteBackward:
+            if modes.sendsKittyCode(modifiers: modifiers) {
+                return .send(.key(.backspace, modifiers: modifiers, applicationCursor: modes.applicationCursor))
+            }
             return modifiers.contains(.alt) ? .send(.bytes(Data([0x1B, 0x7F]))) : .system
         case .key(let terminalKey):
             switch terminalKey {
@@ -123,11 +131,29 @@ public struct TerminalComposition: Sendable, Equatable {
 
 extension TerminalProgramModes {
     /// 方向鍵與 Home／End 要不要用 SS3;看不到模式時一律 CSI。
-    var applicationCursor: Bool {
+    package var applicationCursor: Bool {
         switch self {
         case .visible(let applicationCursor, _): applicationCursor
+        case .hostReported(let modes): modes.applicationCursor
         case .hiddenByHerdr: false
         }
+    }
+
+    /// 遠端以 Kitty 鍵盤協定開的旗標;看不到模式或模擬器模式(舊主機服務)一律 0,維持舊編碼。
+    public var kittyKeyboardFlags: Int {
+        switch self {
+        case .hostReported(let modes): modes.kittyKeyboardFlags
+        case .visible, .hiddenByHerdr: 0
+        }
+    }
+
+    /// 旗標裡有 Kitty 的消歧(1)或全部按鍵送跳脫碼(8)。
+    var usesKittyEscapeCodes: Bool { kittyKeyboardFlags & (1 | 8) != 0 }
+
+    /// Enter／Backspace 要不要送 Kitty 碼:有修飾時旗標 1 或 8 都送;無修飾只有旗標 8 送(旗標 1 時照舊交給系統)。
+    func sendsKittyCode(modifiers: TerminalModifiers) -> Bool {
+        guard usesKittyEscapeCodes else { return false }
+        return !modifiers.isEmpty || kittyKeyboardFlags & 8 != 0
     }
 
     /// Page Up／Down 不直接送 `CSI 5~` 時的去向：看不到模式交給 herdr,一般畫面本機捲一頁。
@@ -136,6 +162,7 @@ extension TerminalProgramModes {
         case .hiddenByHerdr: .sendPageKeyToHerdr(direction)
         case .visible(false, false): .scrollPage(direction)
         case .visible: nil
+        case .hostReported(let modes): modes.applicationCursor || modes.altScreen ? nil : .scrollPage(direction)
         }
     }
 }

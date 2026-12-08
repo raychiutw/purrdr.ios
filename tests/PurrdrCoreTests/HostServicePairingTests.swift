@@ -50,6 +50,7 @@ struct HostServicePairingTests {
     struct StubHTTP: HostServiceHTTPSending {
         var response: HostServiceHTTPResponse
         func post(_ url: URL, bearerToken: String?, body: Data?) async throws -> HostServiceHTTPResponse { response }
+        func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse { throw HostServiceError.unexpectedResponse }
     }
 
     final class Recorded: @unchecked Sendable {
@@ -145,8 +146,11 @@ struct HostServicePairingTests {
         let paired = try await HostServicePairing().pair(address: service.address, pairingCode: "K7QM-2XPA", deviceName: "Ray 的 iPhone")
 
         #expect(paired == PairedDevice(deviceID: "5f3a9c2e81d04b7a", deviceToken: "token-paired", readOnly: false))
-        let body = try #require(service.log.pairRequests.first.flatMap { try JSONSerialization.jsonObject(with: $0) as? [String: String] })
-        #expect(body == ["pairing_code": "K7QM-2XPA", "device_name": "Ray 的 iPhone"])
+        let body = try #require(service.log.pairRequests.first.flatMap { try JSONSerialization.jsonObject(with: $0) as? [String: Any] })
+        #expect(body["pairing_code"] as? String == "K7QM-2XPA")
+        #expect(body["device_name"] as? String == "Ray 的 iPhone")
+        // 新版 app 一律宣告認得待核准流程(#904)。
+        #expect(body["device_approval"] as? Bool == true)
     }
 
     @Test(

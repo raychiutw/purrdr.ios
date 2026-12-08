@@ -277,10 +277,7 @@ struct SubscriptionModelTests {
 
     /// 等到條件成立(上限 `asyncWaitLimit`;條件一成立就返回)。
     private func waitUntil(_ condition: @MainActor () -> Bool) async throws {
-        let deadline = ContinuousClock.now + asyncWaitLimit
-        while !condition(), ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        await pollWhile(interval: .milliseconds(10)) { !condition() }
         #expect(condition())
     }
 }

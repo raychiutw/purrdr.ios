@@ -20,11 +20,11 @@
 | 1.8 | App Store Server Notifications:Production 與 Sandbox 都填 `https://purrdr-backend.lean-lean.workers.dev/v1/app-store/notifications`,Version 2 | 使用者 | ✅ 2026-11-19 |
 | 1.9 | App 資訊：類別(開發者工具／生產力工具)、隱私權政策網址、授權合約用 Apple 標準 EULA | 主 session | ⬜ |
 | 1.10 | 年齡分級問卷 | 主 session | ⬜ ⚠️ Agent 與終端機會顯示主機上任意文字，依問卷如實回答 |
-| 1.11 | App 隱私：照 `privacy-labels.md` 逐題填。**0.55.0 起(#709、ADR-0016／0017)**:類型與勾選不變，但「其他使用者內容」的說明要涵蓋推播主機的電腦名稱與圖示、通知種類、主機在線狀態(只存最新)與當日推播則數(不需要 Plus 也會蒐集);改過的隱私權政策要同步發佈(4.5),App Store Connect 的隱私答案在 0.55.0 送審前核對一次 | 主 session | ⬜ |
+| 1.11 | App 隱私：照 `privacy-labels.md` 逐題填。**0.55.0 起(#709、ADR-0016／0017)**:類型與勾選不變，但「其他使用者內容」的說明要涵蓋推播主機的電腦名稱與圖示、通知種類、主機在線狀態(只存最新)與當日推播則數(不需要 Plus 也會蒐集);改過的隱私權政策要同步發佈(4.5),App Store Connect 的隱私答案在 0.55.0 送審前核對一次。**0.58.0 起(#961)**:新增選用的「通知帶內容」(對話內容經後台與 APNs 轉送、不保存),類型與勾選不變,但說明要補上,逐項見 `privacy-labels.md`「0.58.0 更新」,**使用者親自在 App Store Connect 填寫** | 主 session | ⬜ |
 | 1.12 | 中繼資料(英文、繁中)、截圖(6.9 吋 iPhone、13 吋 iPad,在模擬器以 Demo 主機手動拍) | 主 session | ⬜ |
 | 1.15 | 供應地區：排除歐盟 27 國(DSA 貿易商狀態)與中國大陸(ICP 備案),共 147 個地區(`app-store-metadata.md`) | 主 session | ✅ |
 | 1.13 | 審查資訊：備註貼 `review-notes.md` 的英文段落、勾「不需要登入」、聯絡資訊 | 主 session | ⬜ |
-| 1.14 | 出口合規(2026-11-16 決定 A 案):`ITSAppUsesNonExemptEncryption = NO` 維持。理由：app **只用作業系統提供的加密**——CryptoKit(swift-crypto 在 Apple 平台轉呼叫 CryptoKit;swift-nio-ssh 的金鑰交換、AES-GCM、簽章都走它)、CommonCrypto、系統 TLS(URLSession)。已移除自寫的 bcrypt／Blowfish 與 `_CryptoExtras`(AES-CTR);有 passphrase 的 OpenSSH 私鑰改成明確錯誤，請使用者先 `ssh-keygen -p -N "" -f <私鑰>` 移除 passphrase。**日後不可再引入非系統加密**(自寫演算法、`_CryptoExtras`、OpenSSL／libsodium 等),否則要重新評估出口合規 | 本 repo | ✅ |
+| 1.14 | 出口合規(2026-11-16 決定 A 案):`ITSAppUsesNonExemptEncryption = NO` 維持。理由：app **只用作業系統提供的加密**——CryptoKit(swift-crypto 在 Apple 平台轉呼叫 CryptoKit;swift-nio-ssh 的金鑰交換、AES-GCM、簽章都走它)、CommonCrypto、系統 TLS(URLSession)。已移除自寫的 bcrypt／Blowfish 與 `_CryptoExtras`(AES-CTR);有 passphrase 的 OpenSSH 私鑰改成明確錯誤，請使用者先 `ssh-keygen -p -N "" -f <私鑰>` 移除 passphrase。**2026-12-07 中繼模式(#979)已決定(維護者)**:原語仍全是系統的(CryptoKit 的 X25519、ChaChaPoly、SHA-256、HMAC,以及 iOS 26 CryptoKit 的 ML-KEM-768),沒有 `_CryptoExtras` 或第三方加密;Noise NKpsk0 是 app 內以這些系統原語組成的握手協定、不是自寫的密碼演算法,所以**維持 `ITSAppUsesNonExemptEncryption = NO`、不另申報,`project.pbxproj` 不動**。**日後不可再引入非系統加密**(自寫演算法、`_CryptoExtras`、OpenSSL／libsodium 等),否則要重新評估出口合規 | 本 repo | ✅ |
 | 1.16 | App Group `group.com.raychiu.purrdr`(Certificates, Identifiers & Profiles → Identifiers → App Groups → 新增;主機名稱對應表給 Notification Service Extension 讀,#431) | 使用者(Apple Developer 網站) | ✅ 2026-11-22(由 Claude 在使用者的瀏覽器登入狀態下操作) |
 | 1.17 | App ID `com.raychiu.purrdr` 的 App Groups capability 勾選並設定 `group.com.raychiu.purrdr`(App ID 一旦改了 capability,要讓雲端管理簽章重新產生描述檔) | 使用者 | ✅ 2026-11-22(由 Claude 在使用者的瀏覽器登入狀態下操作) |
 | 1.18 | Notification Service Extension 的 App ID `com.raychiu.purrdr.notification-service`:匯出時雲端管理簽章用 API key 會自動註冊;若沒自動建立,手動新增並勾 App Groups = `group.com.raychiu.purrdr`(不需要 Push Notifications capability) | 使用者 | ✅ 2026-11-22(由 Claude 在使用者的瀏覽器登入狀態下操作) |
@@ -32,7 +32,8 @@
 | 1.20 | 真機驗證一次:鎖定畫面與通知中心分組(同主機同 workspace 疊成一組、副標題是主機名稱、改主機名稱後新通知跟著變) | 使用者 | ⬜ |
 
 | 1.21 | 小工具與即時動態 Extension 的 App ID `com.raychiu.purrdr.widgets`(#763):匯出時雲端管理簽章用 API key 會自動註冊;若沒自動建立,手動新增並勾 App Groups = `group.com.raychiu.purrdr`;testflight-beta.yml 的 entitlements 檢查要看到 `widgets-app-group` | 使用者 | ⬜ |
-| 1.22 | 真機＋真後台驗證一次(#763):登入後有 Agent 在忙時鎖定畫面出現即時動態(最多 5 列、需要你排最前)、App 在背景時由後台推播更新、點「需要你」那列開到核准卡、桌面小工具同步、過期的列消失、登出後即時動態與小工具清空;確認後台的 `agentId` 與 app 的 pane id 一致 | 使用者 | ⬜ |
+| 1.22 | 真機＋真後台驗證一次(#763):登入後有 Agent 在忙時鎖定畫面出現即時動態(最多 5 列、需要你排最前)、App 在背景時由後台推播更新、點「需要你」那列開到核准卡、桌面小工具同步、過期的列消失、登出後即時動態與小工具清空;確認後台的 `agentId` 與 app 的 pane id 一致;設定 > 即時動態(#987):顯示中時狀態是「顯示中」、滑掉後變「已關閉」且不會自動重開、按「重新顯示」立刻再出現;到 iPhone 設定關掉即時動態後狀態是「已關閉(系統設定)」、按鈕停用、出現兩步說明,「打開設定」跳到 Purrdr 的系統設定頁;沒有 Agent 在忙時按「重新顯示」狀態是「目前沒有需要顯示的 Agent」;登出後顯示「登入後才能使用」 | 使用者 | ⬜ |
+| 1.23 | 真機＋真後台驗證一次(#1016,需 purrdr.server#85 已部署):新裝置用核准配對碼連線 → 已核准的裝置收到「新裝置要加入」推播(time-sensitive、副標題是主機名稱);點它在鎖定中先解鎖、解鎖後開出核准畫面(按過「稍後」的請求也會重新出現);App 在背景、冷啟動各點一次;唯讀裝置點了只開 app;主機首頁「主機通知」區的種類裡沒有「新裝置」開關 | 使用者 | ⬜ |
 
 ## 2. TestFlight CI
 
@@ -44,7 +45,7 @@
 | 2.4 | 發版前遞增 `MARKETING_VERSION`(專案 6 處:app、Notification Service Extension、UI 測試 × Debug/Release;每次上傳都要比上一版大) | 主 session | ⬜ |
 | 2.5 | 第一次上傳後：確認 Apple 沒寄 ITMS-91053(privacy manifest 缺 required reason API)等警告信;有就補 `src/App/Purrdr/PrivacyInfo.xcprivacy`(0.55.2 已補開機時間 35F9.1、檔案時間戳 C617.1、UserDefaults CA92.1／1C8F.1,extension 有自己的 `PrivacyInfo.xcprivacy`;`PrivacyManifestTests` 掃 `src/` 守門,**新增用到這類 API 的程式要同步宣告**) | 主 session | ⬜ |
 | 2.6 | TestFlight 內部群組「內部測試」,開啟自動分發，加入測試者 | 主 session | ✅ |
-| 2.8 | beta build(#910):合併進 `master` 後 Actions 的「TestFlight（beta build）」會自動跑。**stage 後台建好之前(#912)不要依賴 beta build**:stage 網址是依命名規則推的、未證實(`scripts/app-environment.sh` 的 `STAGE_BACKEND_URL`),第一次 beta build 要在 TestFlight 安裝後實機確認:設定頁版本文字帶 `beta`、帳號頁能連到 stage 後台;不通就先修網址。beta 與正式 build 版號可能相同,build 號都是 `GITHUB_RUN_ID`(正式的比較大)。 | 使用者 | ⬜ |
+| 2.8 | beta build(#910):合併進 `master` 後 Actions 的「TestFlight（beta build）」會自動跑。**stage 後台建好之前(#912)不要依賴 beta build**:stage 網址不在 repo,來自 GitHub Actions 變數 `PURRDR_STAGE_BACKEND_URL`(Settings > Secrets and variables > Actions > Variables,值是 stage 後台的 https 網址,沒設 beta build 會直接失敗;#958),第一次 beta build 要在 TestFlight 安裝後實機確認:設定頁版本文字帶 `beta`、帳號頁能連到 stage 後台;不通就先修網址。beta 與正式 build 版號可能相同,build 號都是 `GITHUB_RUN_ID`(正式的比較大)。 | 使用者 | ⬜ |
 | 2.7 | 驗收:TestFlight 能從 CI 收到 build(`wait-for-testflight.rb` 回報 ready for internal testing) | 主 session | ⬜ |
 
 ## 2B. 正式 build 與送審前的 TestFlight 驗證(#911、ADR-0026)

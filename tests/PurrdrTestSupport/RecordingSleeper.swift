@@ -29,6 +29,6 @@ public actor RecordingSleeper {
             try Task.checkCancellation()
             return
         }
-        try await Task.sleep(for: .seconds(3600))
+        try await suspendUntilCancelled()
     }
 }

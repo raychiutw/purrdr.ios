@@ -48,4 +48,72 @@ public protocol ConversationChannel: Sendable {
 
     /// workflow 進度(由主機解析)。
     func readWorkflowRun(sessionFolder: String, runID: String, knownChecksum: String?) async throws -> HostServiceProtocol.TranscriptWorkflowRunResult
+
+    /// 分頁讀被截斷的工具結果全文(`conversation.tool_output`,主機宣告 `paged_tool_output` 才有,#901)。
+    func readToolOutput(_ request: ToolOutputRequest) async throws -> ToolOutputPage
+
+    /// 主機有沒有宣告 `paged_tool_output`;沒有時畫面不提供「讀取全文」,維持摘錄。
+    func supportsPagedToolOutput() async -> Bool
+}
+
+extension ConversationChannel {
+    /// 沒有實作的通道(測試替身、舊連線)視為主機不支援,維持摘錄。
+    public func readToolOutput(_ request: ToolOutputRequest) async throws -> ToolOutputPage {
+        throw HostServiceError.unsupported("conversation.tool_output")
+    }
+
+    public func supportsPagedToolOutput() async -> Bool { false }
+}
+
+/// 讀一頁工具結果全文的請求:`source` 是訊息帶的不透明來源,`offset` 是 0 或上一頁的 `nextOffset`。
+public struct ToolOutputRequest: Sendable, Equatable {
+    public var path: String
+    public var source: String
+    public var offset: Int
+    public var maxBytes: Int
+
+    public init(path: String, source: String, offset: Int, maxBytes: Int) {
+        self.path = path
+        self.source = source
+        self.offset = offset
+        self.maxBytes = maxBytes
+    }
+}
+
+/// 工具結果全文的一頁(遮蔽機密後依 UTF-8 bytes 切;`offset`、`totalBytes` 都是 bytes)。
+public struct ToolOutputPage: Sendable, Equatable {
+    public var text: String
+    public var offset: Int
+    /// 下一頁的 offset;`nil` 是最後一頁。
+    public var nextOffset: Int?
+    public var totalBytes: Int
+
+    public init(text: String, offset: Int, nextOffset: Int?, totalBytes: Int) {
+        self.text = text
+        self.offset = offset
+        self.nextOffset = nextOffset
+        self.totalBytes = totalBytes
+    }
+
+    /// 依主機的規則(UTF-8 bytes、頁界不切在字元中間)從全文切一頁;offset 超出或落在字元中間回 `nil`。
+    /// Demo 主機與測試替身共用。
+    public static func slice(of full: String, offset: Int, maxBytes: Int) -> ToolOutputPage? {
+        let bytes = Array(full.utf8)
+        guard offset >= 0, offset <= bytes.count else { return nil }
+        if offset < bytes.count, bytes[offset] & 0xC0 == 0x80 { return nil }
+        var end = min(offset + ToolOutputLimits.clampedPageBytes(maxBytes), bytes.count)
+        while end > offset, end < bytes.count, bytes[end] & 0xC0 == 0x80 { end -= 1 }
+        return ToolOutputPage(
+            text: String(decoding: bytes[offset..<end], as: UTF8.self), offset: offset,
+            nextOffset: end < bytes.count ? end : nil, totalBytes: bytes.count)
+    }
+}
+
+/// 工具輸出分頁的上限(host#200:單頁最多 1 MiB,最少 4 bytes)。
+public enum ToolOutputLimits {
+    public static let maximumPageBytes = 1 << 20
+    public static let minimumPageBytes = 4
+
+    /// 單頁大小夾到主機接受的範圍(app 與主機各夾一次,只有這一處定義)。
+    public static func clampedPageBytes(_ bytes: Int) -> Int { min(max(bytes, minimumPageBytes), maximumPageBytes) }
 }

@@ -49,6 +49,7 @@ struct AddHostGuideView: View {
     @State private var showOtherWays = false
     @State private var scanning = false
     @State private var manualExpanded = false
+    @State private var showRelayPairing = false
     @Environment(\.pairingCodeScanSource) private var scanSource
     @FocusState private var focus: AddHostGuideModel.Field?
 
@@ -144,6 +145,15 @@ struct AddHostGuideView: View {
         .navigationDestination(isPresented: nextPagePresented) {
             AddHostGuideView(
                 model: model, page: page + 1, onSaved: onSaved, onAdded: onAdded, hostPush: hostPush, onPair: onPair)
+        }
+        .navigationDestination(isPresented: $showRelayPairing) {
+            if let relay = model.relayPairing {
+                RelayPairingView(model: relay) { host in
+                    // 登記主機後離開引導:中繼配對核准後沒有後面的步驟,「完成」不能停在原頁(返回鈕在核准後是隱藏的)。
+                    onAdded(host)
+                    onSaved(host)
+                }
+            }
         }
         // 進到測試連線那頁就開始測;失敗後按「再試一次」。
         .task(id: step) {
@@ -285,6 +295,7 @@ struct AddHostGuideView: View {
         case .confirmHostKey: "First time connecting to this host"
         case .failed, .needsUpdate, .restartServerRequired: "Couldn’t connect"
         case .hostKeyChanged: "This host looks different"
+        case .awaitingApproval: "One more step"
         case .tested, .connected: "Connected"
         default: "Connecting…"
         }
@@ -620,7 +631,7 @@ struct AddHostGuideView: View {
                             .accessibilityIdentifier("guide.fingerprint")
                         InstructionView(
                             instruction: AddHostGuideInstruction(
-                                text: String(localized: "To compare, run this on that computer:"),
+                                text: String(localized: "To compare, run this on that host:"),
                                 command: HostKeyFingerprint.compareCommand(on: model.system)))
                     }
                     .padding(.top, 6)
@@ -634,32 +645,14 @@ struct AddHostGuideView: View {
             ErrorLabel(String(localized: "This host’s identity is different from the one you trusted before. Someone may be intercepting the connection. Don’t continue unless you changed this host yourself."), area: "AddHostGuideView", error: SSHConnectionError.hostKeyChanged(presented: presented, pinned: pinned))
                 .accessibilityIdentifier("guide.result")
         case .failed(let message):
-            VStack(alignment: .leading, spacing: 10) {
-                ErrorLabel(message.text, area: "AddHostGuideView", error: message.descriptor)
-                    .accessibilityIdentifier("guide.result")
-                if let details = model.failureDetails {
-                    DisclosureGroup("Details") {
-                        Text(verbatim: details)
-                            .font(.purrdr(.command))
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .accessibilityIdentifier("guide.details")
-                    }
-                    .font(.footnote)
-                }
-                ForEach(model.failureReminders, id: \.self) { reminder in
-                    Label(reminder, systemImage: "lightbulb")
-                        .font(.footnote)
-                        .foregroundStyle(.secondaryText)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .accessibilityIdentifier("guide.reminder")
-            }
+            ConnectionFailureView(
+                message: message, diagnosis: model.failureDiagnosis, details: model.failureDetails,
+                area: "AddHostGuideView", idPrefix: "guide")
         case .needsUpdate(let version):
-            ErrorLabel(String(localized: "herdr on that computer is too old. Update herdr there, then try again."), area: "AddHostGuideView", error: HostProbeError.herdrOutdated(version))
+            ErrorLabel(String(localized: "herdr on that host is too old. Update herdr there, then try again."), area: "AddHostGuideView", error: HostProbeError.herdrOutdated(version))
                 .accessibilityIdentifier("guide.result")
         case .restartServerRequired:
-            ErrorLabel(String(localized: "herdr is updated. Restart herdr on that computer, then try again."), area: "AddHostGuideView", error: ErrorDescriptor(category: "HerdrUpdateOutcome", code: "restartServerRequired"))
+            ErrorLabel(String(localized: "herdr is updated. Restart herdr on that host, then try again."), area: "AddHostGuideView", error: ErrorDescriptor(category: "HerdrUpdateOutcome", code: "restartServerRequired"))
                 .accessibilityIdentifier("guide.result")
         case .tested(let report):
             Text("herdr \(report.herdrVersion.description) · \(report.operatingSystem.displayName)")
@@ -671,6 +664,9 @@ struct AddHostGuideView: View {
                 .font(.footnote)
                 .foregroundStyle(.secondaryText)
                 .accessibilityIdentifier("guide.result")
+        case .awaitingApproval(let code):
+            DeviceApprovalWaitingContent(code: code)
+                .padding(.top, 24)
         default:
             ProgressView()
                 .controlSize(.large)
@@ -708,7 +704,7 @@ struct AddHostGuideView: View {
             }
             if model.suggestsHostService {
                 Label(
-                    "Want send-when-done and stuck alerts? You can also install the host service on that computer.",
+                    "Want send-when-done and stuck alerts? You can also install the host service on that host.",
                     systemImage: "lock.shield")
                     .font(.footnote)
                     .foregroundStyle(.secondaryText)
@@ -780,6 +776,13 @@ struct AddHostGuideView: View {
                 sshOption
                 httpsOption
             }
+            // 純中繼配對(#1045):只對開通中繼模式的會員顯示。
+            if model.offersRelayPairing {
+                option(
+                    "relay", "Relay Mode", detail: "Scan a QR code from your host. No Tailscale needed.",
+                    symbol: "antenna.radiowaves.left.and.right"
+                ) { showRelayPairing = true }
+            }
         case .tailscale:
             primary("I’ve Got Tailscale on Both", id: "guide.next", enabled: true) { model.advance() }
         case .install:
@@ -825,15 +828,15 @@ struct AddHostGuideView: View {
         case .enable:
             primary("I’ve Turned It On", id: "guide.next", enabled: model.canAdvance) { model.advance() }
         case .location:
-            option("home", "Only at home", detail: "On the same Wi-Fi as that computer", symbol: "house") { model.choose(.home) }
+            option("home", "Only at home", detail: "On the same Wi-Fi as that host", symbol: "house") { model.choose(.home) }
             option(
                 "tailscale", "Anywhere, with Tailscale", detail: "Recommended when you’re away from home",
                 symbol: "sparkles") { model.choose(.viaTailscale) }
             option(
-                "outside", "Anywhere, with a public address", detail: "A public IP or domain name of that computer",
+                "outside", "Anywhere, with a public address", detail: "A public IP or domain name of that host",
                 symbol: "globe") { model.choose(.outside) }
         case .login:
-            option("password", "Password", detail: "The password you use to sign in to that computer", symbol: "textformat.abc") {
+            option("password", "Password", detail: "The password you use to sign in to that host", symbol: "textformat.abc") {
                 model.choose(authentication: .password)
             }
             option("deviceKey", "Key", detail: "Use a key made by this device", symbol: "key") {

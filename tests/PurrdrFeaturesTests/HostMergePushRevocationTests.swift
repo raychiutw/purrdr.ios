@@ -41,7 +41,7 @@ struct HostMergePushRevocationTests {
                 endpoint: URL(string: "https://backend.test/v1/push")!, environment: .production,
                 pluginSource: "raychiutw/purrdr.host/host-plugin"),
             isSignedIn: { true })
-        let model = HostsModel(store: store, demoChannel: FakeHost(), push: service, makeChannel: ChannelFactory().make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), push: service, makeChannel: ChannelFactory().make)
         model.load()
         try model.learnHostServiceID(Self.sharedHostID, for: ssh.id)
         try model.learnHostServiceID(Self.sharedHostID, for: https.id)
@@ -51,7 +51,7 @@ struct HostMergePushRevocationTests {
     func deletes() -> [String] { backend.requests.filter { $0.method == "DELETE" }.map(\.path) }
 
     func waitForDeletes(_ count: Int) async throws {
-        for _ in 0..<300 where deletes().count < count { try await Task.sleep(for: .milliseconds(10)) }
+        await pollWhile(interval: .milliseconds(10)) { deletes().count < count }
     }
 
     @Test("兩台都開過通知:被併入那組在後台撤銷，留下的保留自己的配對與種類")

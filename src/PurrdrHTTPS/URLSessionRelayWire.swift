@@ -1,0 +1,175 @@
+import Foundation
+import PurrdrCore
+import Synchronization
+
+/// 以 `URLSessionWebSocketTask`(系統 TLS)連中繼服務的 WebSocket(#979):`Authorization: Bearer <憑證>`,只收送二進位訊息;
+/// 中繼服務的控制通知(文字 JSON)原樣交給上層。連線被拒(401、409 `relay_device_limit`、429 額度用完)到第一次收送才知道。
+/// 升級請求帶 Bearer 憑證,所以拒絕所有重新導向(#574 的做法,#1068)。
+public struct URLSessionRelayWireConnecting: RelayWireConnecting {
+    public init() {}
+
+    public func connect(to url: URL, ticket: String) async throws -> any RelayWireSession {
+        var request = URLRequest(url: url)
+        request.setValue("Bearer \(ticket)", forHTTPHeaderField: "Authorization")
+        let session = Self.makeSession()
+        let task = session.webSocketTask(with: request)
+        // 與主機服務的 WebSocket 一致的訊息上限。
+        task.maximumMessageSize = 64 << 20
+        task.resume()
+        return URLSessionRelayWire(task: task, session: session)
+    }
+
+    /// 連中繼服務用的 URLSession:不跟隨重新導向(憑證不能被帶到別的主機)。
+    package static func makeSession() -> URLSession {
+        URLSession(configuration: .ephemeral, delegate: RedirectRefusingDelegate(), delegateQueue: nil)
+    }
+}
+
+final class URLSessionRelayWire: RelayWireSession, @unchecked Sendable {
+    private let task: URLSessionWebSocketTask
+    private let session: URLSession
+    private let pongs = RelayPongWaiters()
+
+    init(task: URLSessionWebSocketTask, session: URLSession) {
+        self.task = task
+        self.session = session
+    }
+
+    func send(_ data: Data) async throws {
+        do { try await task.send(.data(data)) } catch { throw Self.map(response: task.response) }
+    }
+
+    func receive() async throws -> RelayWireMessage {
+        while true {
+            let message: URLSessionWebSocketTask.Message
+            do {
+                message = try await task.receive()
+            } catch {
+                if task.closeCode != .invalid, task.closeCode != .noStatusReceived {
+                    pongs.fail(HostServiceError.connectionLost)
+                    return .closed(code: task.closeCode.rawValue)
+                }
+                let failure = Self.map(response: task.response)
+                pongs.fail(failure)
+                throw failure
+            }
+            switch message {
+            case .data(let data):
+                return .binary(data)
+            case .string(let text):
+                // 協定 ping 的回覆(中繼自動回 `pong`):交給等待的心跳,不往上層傳。
+                if text == RelayPongWaiters.pongText {
+                    pongs.arrived()
+                } else {
+                    return .control(text)
+                }
+            @unknown default:
+                throw HostServiceError.unexpectedResponse
+            }
+        }
+    }
+
+    /// 送協定 ping,收到 `pong` 才返回(`WebSocketSession.sendPing` 的契約);沒回應時由呼叫端的期限收掉。
+    func sendPing() async throws {
+        let ticket = pongs.expect()
+        do {
+            try await task.send(.string("ping"))
+        } catch {
+            throw Self.map(response: task.response)
+        }
+        try await pongs.wait(for: ticket)
+    }
+
+    func close() async {
+        pongs.fail(HostServiceError.connectionLost)
+        task.cancel(with: .normalClosure, reason: nil)
+        session.finishTasksAndInvalidate()
+    }
+
+    /// 升級被拒的 HTTP 狀態對應成中繼的明確錯誤(purrdr.server#ADR-0019);其他當成連線中斷。
+    private static func map(response: URLResponse?) -> any Error {
+        switch (response as? HTTPURLResponse)?.statusCode {
+        case 429: RelayConnectionError.quotaExhausted
+        case 409: RelayConnectionError.deviceLimit
+        case 401: RelayConnectionError.pairingInvalid
+        case 503: HostServiceError.unreachable
+        default: HostServiceError.connectionLost
+        }
+    }
+}
+
+/// 等 `pong` 的心跳:每次 `sendPing` 在送出之前先 `expect()` 取號(pong 早到也算),pong 到了就放行號碼不超過已收到數的等待;
+/// 連線失敗或關閉時全部以錯誤結束;呼叫端取消時立刻結束。
+package final class RelayPongWaiters: Sendable {
+    package static let pongText = "pong"
+
+    private struct State {
+        var sent = 0
+        var received = 0
+        var waiting: [Int: CheckedContinuation<Void, any Error>] = [:]
+        var cancelled: Set<Int> = []
+        var failure: (any Error)?
+    }
+
+    private let state = Mutex(State())
+
+    package init() {}
+
+    /// 登記一次 ping(在送出之前);回傳這次要等的號碼。
+    package func expect() -> Int {
+        state.withLock { state in
+            state.sent += 1
+            return state.sent
+        }
+    }
+
+    /// 等這個號碼的 pong;連線失敗丟那個錯誤,取消丟 `CancellationError`。
+    package func wait(for ticket: Int) async throws {
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+                let immediate: Result<Void, any Error>? = state.withLock { state in
+                    if let failure = state.failure { return .failure(failure) }
+                    if state.cancelled.remove(ticket) != nil { return .failure(CancellationError()) }
+                    if state.received >= ticket { return .success(()) }
+                    state.waiting[ticket] = continuation
+                    return nil
+                }
+                if let immediate { continuation.resume(with: immediate) }
+            }
+        } onCancel: {
+            cancel(ticket)
+        }
+    }
+
+    /// 收到一個 `pong`。
+    package func arrived() {
+        var ready: [CheckedContinuation<Void, any Error>] = []
+        state.withLock { state in
+            state.received += 1
+            for ticket in Array(state.waiting.keys) where ticket <= state.received {
+                if let continuation = state.waiting.removeValue(forKey: ticket) { ready.append(continuation) }
+            }
+        }
+        for continuation in ready { continuation.resume() }
+    }
+
+    /// 連線失敗或關閉:等待中的全部以這個錯誤結束,之後的等待也立刻失敗。
+    package func fail(_ error: any Error) {
+        var all: [CheckedContinuation<Void, any Error>] = []
+        state.withLock { state in
+            if state.failure == nil { state.failure = error }
+            all = Array(state.waiting.values)
+            state.waiting = [:]
+        }
+        for continuation in all { continuation.resume(throwing: error) }
+    }
+
+    private func cancel(_ ticket: Int) {
+        let continuation: CheckedContinuation<Void, any Error>? = state.withLock { state in
+            if let waiting = state.waiting.removeValue(forKey: ticket) { return waiting }
+            state.cancelled.insert(ticket)
+            return nil
+        }
+        continuation?.resume(throwing: CancellationError())
+    }
+}

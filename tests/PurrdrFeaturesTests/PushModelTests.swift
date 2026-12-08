@@ -430,7 +430,7 @@ struct PushModelTests {
         let hostStore = MemoryHostStore()
         hostStore.hosts = [MultiHostTests.studio, MultiHostTests.lab]
         store.setKeyHash(String(repeating: "0", count: 64), forHost: MultiHostTests.lab.id.uuidString)
-        let hosts = HostsModel(store: hostStore, demoChannel: FakeHost(), push: service(), makeChannel: ChannelsByAddress([:]).make)
+        let hosts = HostsModel(store: hostStore, demoChannel: InertHostChannel(), push: service(), makeChannel: ChannelsByAddress([:]).make)
         hosts.load()
         hosts.select(.host(MultiHostTests.studio.id))
 
@@ -445,10 +445,10 @@ struct PushModelTests {
         let hostStore = MemoryHostStore()
         let https = HostConfiguration(name: "Box", hostService: HostServiceAddress("box.tail1234.ts.net")!)
         hostStore.hosts = [MultiHostTests.studio, https]
-        let companion = DemoCompanionHost(id: UUID(), name: "Studio Mac", icon: .macMini, channel: FakeHost())
+        let companion = DemoCompanionHost(id: UUID(), name: "Studio Mac", icon: .macMini, channel: InertHostChannel())
         // 已在這支裝置配對(沒有權杖的是「需要先配對」,見 HostServiceUpdateTests)。
         let hosts = HostsModel(
-            store: hostStore, demoChannel: FakeHost(), demoCompanions: [companion],
+            store: hostStore, demoChannel: InertHostChannel(), demoCompanions: [companion],
             hostService: HostServiceAccess(tokens: InMemoryDeviceTokenStore(tokens: [https.id: "token-saved"])), push: service(),
             makeChannel: ChannelsByAddress([:]).make)
         hosts.load()
@@ -474,7 +474,7 @@ struct PushModelTests {
         hostStore.hosts = [box]
         let tokens = InMemoryDeviceTokenStore(tokens: [box.id: "token-saved"])
         let hosts = HostsModel(
-            store: hostStore, demoChannel: FakeHost(), hostService: HostServiceAccess(tokens: tokens) { _, _ in FakeHostConnection() },
+            store: hostStore, demoChannel: InertHostChannel(), hostService: HostServiceAccess(tokens: tokens) { _, _ in FakeHostConnection() },
             push: service(), makeChannel: ChannelsByAddress([:]).make)
         hosts.load()
 
@@ -485,12 +485,12 @@ struct PushModelTests {
     func notifyingHostsListsHostsThatAreOn() {
         let hostStore = MemoryHostStore()
         hostStore.hosts = [MultiHostTests.studio, MultiHostTests.lab]
-        let hosts = HostsModel(store: hostStore, demoChannel: FakeHost(), push: service(), makeChannel: ChannelsByAddress([:]).make)
+        let hosts = HostsModel(store: hostStore, demoChannel: InertHostChannel(), push: service(), makeChannel: ChannelsByAddress([:]).make)
         hosts.load()
         #expect(hosts.notifyingHostNames.isEmpty)
 
         store.setKeyHash(String(repeating: "0", count: 64), forHost: MultiHostTests.studio.id.uuidString)
-        let reloaded = HostsModel(store: hostStore, demoChannel: FakeHost(), push: service(), makeChannel: ChannelsByAddress([:]).make)
+        let reloaded = HostsModel(store: hostStore, demoChannel: InertHostChannel(), push: service(), makeChannel: ChannelsByAddress([:]).make)
         reloaded.load()
 
         #expect(reloaded.notifyingHostNames == ["Studio"])
@@ -1023,7 +1023,7 @@ struct PushRouteTests {
         store.hosts = [HostsModelTests.studio]
         let pairings = InMemoryPushPairingStore()
         pairings.setKeyHash("abc", forHost: HostsModelTests.studio.id.uuidString)
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(FakeHost(), FakeHost()).make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
         model.select(.demo)
 
@@ -1037,7 +1037,7 @@ struct PushRouteTests {
     func opensActivityRowOfUnpairedHost() {
         let store = MemoryHostStore()
         store.hosts = [HostsModelTests.studio]
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(FakeHost(), FakeHost()).make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
         let local = LiveActivityRules.localPairing(hostID: HostsModelTests.studio.id.uuidString)
 
@@ -1092,7 +1092,7 @@ struct PushRouteTests {
         store.hosts = [HostsModelTests.studio]
         let pairings = InMemoryPushPairingStore()
         pairings.setKeyHash("abc", forHost: HostsModelTests.studio.id.uuidString)
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(FakeHost(), FakeHost()).make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
         model.select(.demo)
 
@@ -1104,7 +1104,7 @@ struct PushRouteTests {
 
     @Test("主機服務通知的配對已不認得(主機已移除):不開任何畫面")
     func hostServiceEventForUnknownPairingOpensNothing() {
-        let model = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), makeChannel: ChannelFactory(FakeHost()).make)
+        let model = HostsModel(store: MemoryHostStore(), demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
 
         let destination = model.open(
@@ -1130,7 +1130,7 @@ struct PushRouteTests {
         store.hosts = [HostsModelTests.studio]
         let pairings = InMemoryPushPairingStore()
         pairings.setKeyHash("abc", forHost: HostsModelTests.studio.id.uuidString)
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(FakeHost(), FakeHost()).make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
 
         let known = model.open(PushRoute(keyHash: "abc", paneID: nil, event: "daily_limit_reached"), pairings: pairings)
@@ -1156,7 +1156,7 @@ struct PushRouteTests {
         store.hosts = [HostsModelTests.studio]
         let pairings = InMemoryPushPairingStore()
         pairings.setKeyHash("abc", forHost: HostsModelTests.studio.id.uuidString)
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(FakeHost(), FakeHost()).make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
         model.select(.demo)
 
@@ -1187,7 +1187,7 @@ struct PushRouteTests {
         store.hosts = [HostsModelTests.studio]
         let pairings = InMemoryPushPairingStore()
         pairings.setKeyHash("abc", forHost: HostsModelTests.studio.id.uuidString)
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(FakeHost(), FakeHost()).make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
 
         let destination = model.open(PushRoute(keyHash: "abc", paneID: "w2:p1"), pairings: pairings)
@@ -1210,7 +1210,7 @@ struct PushRouteTests {
         store.hosts = [HostsModelTests.studio]
         let pairings = InMemoryPushPairingStore()
         pairings.setKeyHash("abc", forHost: HostsModelTests.studio.id.uuidString)
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(FakeHost(), FakeHost()).make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
 
         let destination = route.flatMap { model.open($0, pairings: pairings) }
@@ -1220,7 +1220,7 @@ struct PushRouteTests {
 
     @Test("不認得的配對(主機已移除)不切換")
     func unknownPairingIsIgnored() {
-        let model = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), makeChannel: ChannelFactory(FakeHost()).make)
+        let model = HostsModel(store: MemoryHostStore(), demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
 
         let destination = model.open(PushRoute(keyHash: "nope", paneID: "w2:p1"), pairings: InMemoryPushPairingStore())

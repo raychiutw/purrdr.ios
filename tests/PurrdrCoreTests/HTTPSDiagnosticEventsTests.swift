@@ -24,14 +24,6 @@ struct HTTPSDiagnosticEventsTests {
             diagnostics: recorder.sink)
     }
 
-    private static func waitUntil(_ condition: @escaping @Sendable () -> Bool) async throws {
-        for _ in 0..<500 {
-            if condition() { return }
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        Issue.record("等不到條件成立")
-    }
-
     @Test("第一個操作撥號成功:記一筆 connected,撥號序號從 1 起", .timeLimit(.minutes(1)))
     func connectedOnFirstOperation() async throws {
         let service = try await FakeHostService.start()
@@ -55,7 +47,7 @@ struct HTTPSDiagnosticEventsTests {
         _ = try await HerdrClient(connection: connection).subscribe([])
 
         gate.open()
-        try await Self.waitUntil { recorder.hasDropped }
+        try await waitUntil { recorder.hasDropped }
 
         guard case .dropped(let dial, let reason, _)? = recorder.events.last else { Issue.record("沒有中斷事件"); return }
         #expect(dial == 1)
@@ -73,7 +65,7 @@ struct HTTPSDiagnosticEventsTests {
 
         service.revoke("token-ok")
         _ = try? await client.snapshot()
-        try await Self.waitUntil { recorder.hasDropped }
+        try await waitUntil { recorder.hasDropped }
 
         guard case .dropped(_, let reason, _)? = recorder.events.last else { Issue.record("沒有中斷事件"); return }
         #expect(reason == .tokenRejected)
@@ -105,7 +97,7 @@ struct HTTPSDiagnosticEventsTests {
         _ = try await HerdrClient(connection: connection).snapshot()
 
         await service.dropConnections()
-        try await Self.waitUntil { recorder.hasDropped }
+        try await waitUntil { recorder.hasDropped }
 
         guard case .dropped(let dial, let reason, let lifetime)? = recorder.events.last else { Issue.record("沒有中斷事件"); return }
         #expect(dial == 1)

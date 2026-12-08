@@ -64,6 +64,18 @@ public actor FakeHostConnection: HostConnection {
 
     public func checksSendExpectations() async -> Bool { checksExpectations }
 
+    /// 扮演認得送出識別碼的主機服務(#892):`agent.prompt` 帶識別碼時先通知已送達(`request.accepted`),再照 stub 回結果。
+    private var acceptsSubmissions = false
+
+    public func setAcceptsSubmissions(_ accepts: Bool) {
+        acceptsSubmissions = accepts
+    }
+
+    public func supportsIdempotentSend() async -> Bool { acceptsSubmissions }
+
+    /// 每次 `agent.prompt` 帶的送出識別碼(沒帶是 `nil`),依送出順序。
+    public private(set) var promptKeys: [String?] = []
+
     /// 還沒被用掉的預期(stub 與事件訂閱)。
     public var unmetExpectations: [String] {
         unmetStubs + subscriptionExpectations.map { _ in "events.subscribe" }
@@ -330,6 +342,8 @@ public actor FakeHostConnection: HostConnection {
     public func sendPrompt(target: String, text: String, wait: Duration?, expecting: SendExpectation) async throws -> PromptReply {
         let call = "sendPrompt \(target) \(text)"
         let params: [String: Any] = ["target": target, "text": text].merging(expectationParams(expecting)) { $1 }
+        promptKeys.append(expecting.submission?.idempotencyKey)
+        if acceptsSubmissions, stubs[.agentPrompt]?.isEmpty == false { expecting.submission?.onAccepted() }
         if let reply = try await takeStub(.agentPrompt, as: PromptReply.self, call: call, params: params) { return reply }
         typedCalls.append(call)
         throw FakeHostConnectionError.unexpectedRequest(call)
@@ -568,13 +582,26 @@ public actor FakeHostConnection: HostConnection {
     public private(set) var paneTerminalOpenings: [PaneTerminalOpening] = []
     /// app 對 Pane 終端機送出的輸入(不含 release),依送出順序。
     public private(set) var paneTerminalInputs: [TerminalInput] = []
-    private var paneTerminalExpectations: [(fixture: String, readOnly: Bool)] = []
+    private var paneTerminalExpectations: [(fixture: String, readOnly: Bool, replay: PaneTerminalReplayStub?)] = []
+    /// app 向主機要過的重播次數(#902)。
+    public private(set) var paneTerminalReplayRequests = 0
 
     /// 下一次開 Pane 終端機時，回放 `session-control/<fixture>` 的 frame(不送 `terminal.closed`,保持開著);
     /// `readOnly` 是唯讀裝置(主機服務以 observe 接上)。release 時以 detached 結束。
-    public func expectPaneTerminal(replaying fixture: String, readOnly: Bool = false) {
-        paneTerminalExpectations.append((fixture, readOnly))
+    /// `replay` 有值時主機認得重播(#902):`replay()` 回它(`.failure` 是主機沒有這個 Pane 的 model)。
+    public func expectPaneTerminal(replaying fixture: String, readOnly: Bool = false, replay: PaneTerminalReplayStub? = nil) {
+        paneTerminalExpectations.append((fixture, readOnly, replay))
     }
+
+    /// 重播的假回應(#902)。
+    public enum PaneTerminalReplayStub: Sendable {
+        case content(TerminalReplay)
+        case failure
+        /// 主機宣告認得重播卻一直不回結束標記。
+        case hang
+    }
+
+    func recordReplayRequest() { paneTerminalReplayRequests += 1 }
 
     public func openPaneTerminal(target: String, columns: Int, rows: Int, takeover: Bool) async throws -> PaneTerminalConnection {
         paneTerminalOpenings.append(PaneTerminalOpening(target: target, columns: columns, rows: rows, takeover: takeover))
@@ -585,7 +612,7 @@ public actor FakeHostConnection: HostConnection {
             guard let frame = Self.frame(line) else { continue }
             continuation.yield(.frame(frame))
         }
-        let transport = FakePaneTerminalTransport(onSend: { input in await self.record(input) }, onRelease: {
+        let transport = FakePaneTerminalTransport(replayStub: expectation.replay, onReplayRequest: { await self.recordReplayRequest() }, onSend: { input in await self.record(input) }, onRelease: {
             await self.waitWhileReleasesHeld()
             continuation.yield(.closed(.detached))
             continuation.finish()
@@ -692,6 +719,8 @@ public struct PaneTerminalOpening: Sendable, Equatable {
 }
 
 private struct FakePaneTerminalTransport: PaneTerminalTransport {
+    let replayStub: FakeHostConnection.PaneTerminalReplayStub?
+    let onReplayRequest: @Sendable () async -> Void
     let onSend: @Sendable (TerminalInput) async -> Void
     let onRelease: @Sendable () async -> Void
 
@@ -701,6 +730,20 @@ private struct FakePaneTerminalTransport: PaneTerminalTransport {
 
     func release() async {
         await onRelease()
+    }
+
+    var supportsReplay: Bool { replayStub != nil }
+
+    func replay() async throws -> TerminalReplay? {
+        guard let replayStub else { return nil }
+        await onReplayRequest()
+        switch replayStub {
+        case .content(let replay): return replay
+        case .failure: throw FakeHostConnectionError.unsupported
+        case .hang:
+            try await suspendUntilCancelled()
+            return nil
+        }
     }
 }
 

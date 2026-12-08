@@ -452,7 +452,7 @@ struct ConversationScreen: View {
             .toolbar {
                 // 右上角一顆玻璃膠囊 [用量環｜終端機｜⋯](#513、#844,同一個 ToolbarItemGroup 由系統合成):「⋯」是 Git 變更、顯示版面(#381)。
                 ToolbarItemGroup(placement: .primaryAction) {
-                    // 進入聊天準備超過約 0.4 秒才出現(#940);用量環自己的載入轉圈不受影響。
+                    // 進入聊天準備超過約 0.4 秒才出現(#940);此時用量環讓出轉圈、顯示空軌道(#1123),頂列同一時間只有一個轉圈。
                     if model.showsOpenProgress {
                         ProgressView().accessibilityIdentifier("conversation.openProgress")
                     }
@@ -511,15 +511,21 @@ struct ConversationScreen: View {
             #if canImport(UIKit)
             .navigationDestination(isPresented: Binding(
                 get: { terminal != nil },
-                set: {
-                    guard !$0 else { return }
-                    terminal = nil
-                    if let route, window?.openedTerminal == route { window?.openedTerminal = nil }
-                }
+                set: { if !$0 { closeTerminal() } }
             )) {
-                if let terminal { PaneTerminalView(model: terminal) }
+                if let terminal {
+                    PaneTerminalView(
+                        model: terminal, agent: model, openChat: { closeTerminal() },
+                        onUseSuggestion: { closeTerminal() })  // 建議填進輸入框後切回聊天
+                }
             }
             #endif
+    }
+
+    /// 關閉終端機畫面(返回或切回聊天):清掉 model 與視窗記的「已開終端機」。
+    private func closeTerminal() {
+        terminal = nil
+        if let route, window?.openedTerminal == route { window?.openedTerminal = nil }
     }
 
     private struct UsageLifecycleKey: Hashable {
@@ -537,7 +543,7 @@ struct ConversationScreen: View {
     @ViewBuilder
     private var terminalButton: some View {
         if makeTerminal != nil {
-            PaneTerminalButton { openTerminal() }
+            PaneSwitchButton(.terminal) { openTerminal() }
         }
     }
 
@@ -565,7 +571,8 @@ struct ConversationScreen: View {
     private var usageRingState: UsageRingState {
         UsageRingState.make(
             summary: usageSummary, isContextLoading: model.isSessionStatusLoading,
-            isPlanLoading: usageSection?.entries.contains { $0.state == .loading } ?? false)
+            isPlanLoading: usageSection?.entries.contains { $0.state == .loading } ?? false,
+            showsOpenProgress: model.showsOpenProgress)
     }
 
     /// 聊天在畫面上才查方案用量,離開或進背景就停(沒有來源的 Agent 種類不查)。

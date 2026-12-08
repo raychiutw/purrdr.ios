@@ -12,11 +12,20 @@ struct SendPipelineTests {
     nonisolated static let start = Date(timeIntervalSince1970: 1_794_614_400)
 
     static func prompt(_ text: String = "整理 CSV 匯出") -> OutgoingPrompt {
-        OutgoingPrompt(text: text, paneID: "w1:p6", expectedSession: "s-1", createdAt: start)
+        OutgoingPrompt(text: text, paneID: "w1:p6", expectedSession: "s-1", createdAt: start, idempotencyKey: "k-1")
     }
 
     static func clock(sleeper: RecordingSleeper = RecordingSleeper()) -> SendPipelineClock {
         SendPipelineClock(now: { start.addingTimeInterval(5) }, sleep: sleeper.sleep)
+    }
+
+    @Test("送出識別碼不參與相等:同內容、不同金鑰的兩個值相等(#1064)")
+    func idempotencyKeyIsNotPartOfEquality() {
+        let first = OutgoingPrompt(text: "hi", paneID: "w1:p6", expectedSession: "s-1", createdAt: Self.start, idempotencyKey: "k-1")
+        let second = OutgoingPrompt(text: "hi", paneID: "w1:p6", expectedSession: "s-1", createdAt: Self.start, idempotencyKey: "k-2")
+        let other = OutgoingPrompt(text: "bye", paneID: "w1:p6", expectedSession: "s-1", createdAt: Self.start, idempotencyKey: "k-1")
+        #expect(first == second)
+        #expect(first != other)
     }
 
     @Test("沒有步驟：原樣通過")
@@ -44,7 +53,7 @@ struct SendPipelineTests {
         let result = await pipeline.prepare(Self.prompt("hi"))
 
         #expect(seen == ["a:hi", "b:hi!"])
-        #expect(result == .proceed(OutgoingPrompt(text: "hi!", paneID: "w1:p6", expectedSession: "s-1", createdAt: Self.start)))
+        #expect(result == .proceed(OutgoingPrompt(text: "hi!", paneID: "w1:p6", expectedSession: "s-1", createdAt: Self.start, idempotencyKey: "k-1")))
     }
 
     @Test("步驟擋下：後面的步驟不執行，結果帶擋下的原因")

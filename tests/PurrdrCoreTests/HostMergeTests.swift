@@ -56,8 +56,8 @@ struct HostMergeTests {
         #expect(HostMerge.candidate(for: Self.httpsHost(), among: [kept]) == nil)
     }
 
-    @Test("合併後保留原主機的身分與設定，兩種連線方式都在")
-    func mergedKeepsExistingAndBothConnections() {
+    @Test("合併後保留原主機的身分、設定與連線方式,不記備用連線")
+    func mergedKeepsExistingAndRecordsNoAlternates() {
         let existing = Self.sshHost(agents: [AgentID(herdrName: "claude")])
         let added = Self.httpsHost()
 
@@ -68,20 +68,45 @@ struct HostMergeTests {
         #expect(result.host.enabledAgents == [AgentID(herdrName: "claude")])
         #expect(result.host.connection == existing.connection)
         #expect(result.host.connectionMethod == .openSSH)
-        #expect(result.host.connections.map(\.method) == [.openSSH, .https])
-        #expect(result.host.connection(for: .https) == added.connection)
+        #expect(result.host.alternateConnections.isEmpty)
         #expect(result.retiredID == added.id)
         #expect(result.host.hostServiceID == Self.sharedHostID)
     }
 
-    @Test("合併後存檔再讀回來，兩種連線方式仍在")
+    @Test("合併保留身分釘選:既有的優先,既有沒有才沿用被併入的")
+    func mergedKeepsHostIdentityPin() throws {
+        let pinA = HostKeyFingerprint(rawPublicKey: Data(repeating: 1, count: 32))
+        let pinB = HostKeyFingerprint(rawPublicKey: Data(repeating: 2, count: 32))
+        var added = Self.httpsHost()
+        added.hostIdentityPin = pinB
+
+        #expect(HostMerge.merged(Self.sshHost(), with: added).host.hostIdentityPin == pinB)
+
+        var existing = Self.sshHost()
+        existing.hostIdentityPin = pinA
+        #expect(HostMerge.merged(existing, with: added).host.hostIdentityPin == pinA)
+
+        #expect(HostMerge.merged(Self.sshHost(), with: Self.httpsHost()).host.hostIdentityPin == nil)
+    }
+
+    @Test("舊版存的備用連線欄位原樣保留(讀回、寫出不變)")
+    func alternateConnectionsFieldRoundTrips() throws {
+        var host = Self.sshHost()
+        host.alternateConnections = [Self.httpsHost().connection]
+
+        let decoded = try JSONDecoder().decode(HostConfiguration.self, from: JSONEncoder().encode(host))
+
+        #expect(decoded == host)
+        #expect(decoded.alternateConnections.map(\.method) == [.https])
+    }
+
+    @Test("合併後存檔再讀回來")
     func mergedSurvivesCodableRoundTrip() throws {
         let merged = HostMerge.merged(Self.sshHost(), with: Self.httpsHost()).host
 
         let decoded = try JSONDecoder().decode(HostConfiguration.self, from: JSONEncoder().encode(merged))
 
         #expect(decoded == merged)
-        #expect(decoded.connections.map(\.method) == [.openSSH, .https])
     }
 
     @Test("舊版存的主機(沒有主機 ID、沒有第二種連線)讀得進來")
@@ -95,7 +120,7 @@ struct HostMergeTests {
         let decoded = try JSONDecoder().decode(HostConfiguration.self, from: JSONSerialization.data(withJSONObject: object))
 
         #expect(decoded.hostServiceID == nil)
-        #expect(decoded.connections.count == 1)
+        #expect(decoded.alternateConnections.isEmpty)
         #expect(!decoded.keepSeparate)
     }
 }

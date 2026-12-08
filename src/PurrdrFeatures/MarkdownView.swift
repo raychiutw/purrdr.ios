@@ -67,7 +67,7 @@ struct MarkdownView: View {
                         authorPrefix: index == 0 ? authorPrefix : nil,
                         accessibilityIdentifier: paragraphIdentifier)
                 case .block(let block):
-                    BlockView(block: block)
+                    BlockView(block: block).quoteMessageMenu()
                 }
             }
             #else
@@ -78,6 +78,27 @@ struct MarkdownView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+}
+
+/// 程式碼、表格、引用、水平線這些非文字區塊:長按出「引用整則」(#894)。文字區由 `MarkdownTextSegmentView` 的選取選單處理,
+/// 所以這個 contextMenu 只掛在非文字區塊上,不會跟文字選取的長按搶手勢。
+private struct QuoteMessageMenu: ViewModifier {
+    @Environment(\.quoteReply) private var quoteReply
+    @Environment(\.agentMessageMarkdown) private var messageMarkdown
+
+    func body(content: Content) -> some View {
+        if let quoteReply, let messageMarkdown {
+            content.contextMenu {
+                Button("Quote Message", systemImage: "text.quote") { quoteReply.quote(messageMarkdown) }
+            }
+        } else {
+            content
+        }
+    }
+}
+
+private extension View {
+    func quoteMessageMenu() -> some View { modifier(QuoteMessageMenu()) }
 }
 
 private struct BlockView: View {

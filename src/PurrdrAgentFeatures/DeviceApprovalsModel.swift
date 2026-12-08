@@ -1,0 +1,199 @@
+import Foundation
+import Observation
+import PurrdrCore
+
+/// 一台主機的新裝置核准(核准端)畫面 model(#904):訂閱主機服務推來的待核准裝置、決定這支裝置能不能核准、送出核准或拒絕。
+///
+/// 驗證碼只顯示在新裝置上,不會送到這裡:核准的人要把新裝置畫面上的 6 位數輸入進來,由主機核對。
+@MainActor
+@Observable
+public final class DeviceApprovalsModel {
+    public enum Availability: Sendable, Equatable {
+        case canAnswer
+        case offline
+        /// 唯讀裝置不能核准或拒絕。
+        case readOnly
+        /// 主機服務沒宣告 `device_approval`。
+        case unsupported
+    }
+
+    public enum AnswerOutcome: Sendable, Equatable {
+        case approved
+        case denied
+        /// 驗證碼不是 6 位數字:什麼都沒送出。
+        case invalidCode
+        /// 驗證碼不對:請求仍在等,可再輸入(猜錯太多次主機會作廢)。
+        case codeMismatch
+        /// 送出時請求已結束(別處先處理、作廢或猜錯太多次)。
+        case closed
+        /// 這支裝置現在不能答:什麼都沒送出。
+        case blocked(Availability)
+        /// 這筆請求已有一次答覆在送出(連點):什麼都沒送出,以第一次的結果為準(#1065)。
+        case inProgress
+        case failed
+    }
+
+    /// 請求被結束時要告訴核准的人的說明(畫面顯示後呼叫 `dismissEndedNotice()`)。
+    public enum EndedNotice: Sendable, Equatable {
+        /// 驗證碼輸入錯太多次,主機把這筆作廢、新裝置被擋下。
+        case tooManyWrongCodes(deviceName: String)
+        /// 送出時請求已經結束(別處先處理或時間到)。
+        case alreadyEnded
+    }
+
+    public private(set) var pending: [DeviceApprovalRequest] = []
+    public private(set) var endedNotice: EndedNotice?
+    public private(set) var features: [String]?
+    public private(set) var isReadOnly = false
+    /// 唯讀與否已經讀到(讀失敗或還在讀都不算):點通知開核准畫面前必須為真(#1016)。
+    public private(set) var readOnlyKnown = false
+    public private(set) var isOnline = true
+    /// 訂閱成立、第一份清單已套用。
+    public private(set) var isLive = false
+
+    @ObservationIgnored private let host: any DeviceApprovalHosting
+    @ObservationIgnored private var isRunning = false
+    /// 正在送出答覆的請求(#1065):連點時第二次不再送,否則第二次會走到 `.closed` 而誤報「已結束」。
+    @ObservationIgnored private var inFlight: Set<String> = []
+    /// 輸入過錯誤驗證碼的請求:之後被主機作廢,就是「錯太多次」。
+    @ObservationIgnored private var mismatched: Set<String> = []
+
+    public init(host: any DeviceApprovalHosting) {
+        self.host = host
+    }
+
+    public var availability: Availability {
+        guard features?.contains(DeviceApprovalFeature.name) == true else { return .unsupported }
+        if !isOnline { return .offline }
+        return isReadOnly ? .readOnly : .canAnswer
+    }
+
+    /// 點新裝置核准通知時能不能開核准畫面(#1016):能力與唯讀都讀完、而且這支裝置能核准;還沒讀完(未知)、唯讀、不支援一律不能。
+    public var canOpenFromNotification: Bool {
+        readOnlyKnown && !isReadOnly && features != nil && (availability == .canAnswer || availability == .offline)
+    }
+
+    /// 現在這支裝置能處理的請求(唯讀、不支援時沒有)。
+    public var actionable: [DeviceApprovalRequest] {
+        availability == .canAnswer ? pending : []
+    }
+
+    /// 知道不會訂閱(唯讀或不支援):等待者不必再等清單。
+    public var isSettledWithoutSubscription: Bool {
+        features != nil && (availability == .unsupported || availability == .readOnly)
+    }
+
+    /// 載入能力與唯讀,訂閱並套用推送,直到串流結束。
+    public func observe() async {
+        _ = await observeOnce()
+    }
+
+    /// 一直觀察;串流中斷或連不上就等一下再試(間隔加倍,上限 30 秒)。唯讀、主機服務不支援就不再試。同一個 model 只跑一份。
+    public func run(sleep: @escaping Sleep = Sleeping.task) async {
+        guard !isRunning else { return }
+        isRunning = true
+        defer { isRunning = false }
+        var delay = Duration.seconds(1)
+        while !Task.isCancelled {
+            let wasLive = await observeOnce()
+            if Task.isCancelled || isSettledWithoutSubscription { return }
+            delay = wasLive ? .seconds(1) : min(delay * 2, .seconds(30))
+            do { try await sleep(delay) } catch { return }
+        }
+    }
+
+    /// 核准:要帶新裝置畫面上的 6 位數驗證碼。
+    public func approve(id: String, code: String) async -> AnswerOutcome {
+        let current = availability
+        guard current == .canAnswer else { return .blocked(current) }
+        let trimmed = code.trimmingCharacters(in: .whitespaces)
+        guard DeviceApprovalFeature.isValidCode(trimmed) else { return .invalidCode }
+        return await send(id: id, approve: true, code: trimmed)
+    }
+
+    /// 拒絕(不需要驗證碼)。
+    public func deny(id: String) async -> AnswerOutcome {
+        let current = availability
+        guard current == .canAnswer else { return .blocked(current) }
+        return await send(id: id, approve: false, code: nil)
+    }
+
+    public func dismissEndedNotice() { endedNotice = nil }
+
+    private func send(id: String, approve: Bool, code: String?) async -> AnswerOutcome {
+        guard pending.contains(where: { $0.id == id }) else { return .closed }
+        guard inFlight.insert(id).inserted else { return .inProgress }
+        defer { inFlight.remove(id) }
+        do {
+            let outcome = try await host.answerDeviceApproval(id: id, approve: approve, verificationCode: code)
+            remove(id)
+            return outcome == .approved ? .approved : .denied
+        } catch DeviceApprovalError.codeMismatch {
+            mismatched.insert(id)
+            return .codeMismatch
+        } catch DeviceApprovalError.closed {
+            endedNotice = mismatched.contains(id)
+                ? .tooManyWrongCodes(deviceName: name(of: id))
+                : .alreadyEnded
+            remove(id)
+            return .closed
+        } catch HostServiceError.readOnlyDevice {
+            isReadOnly = true
+            return .blocked(.readOnly)
+        } catch {
+            return .failed
+        }
+    }
+
+    private func name(of id: String) -> String {
+        pending.first { $0.id == id }?.deviceName ?? ""
+    }
+
+    private func remove(_ id: String) {
+        pending.removeAll { $0.id == id }
+        mismatched.remove(id)
+    }
+
+    private func observeOnce() async -> Bool {
+        var wasLive = false
+        do {
+            let hostFeatures = try await host.hostFeatures()
+            features = hostFeatures
+            isReadOnly = try await host.isReadOnlyDevice()
+            readOnlyKnown = true
+            guard hostFeatures.contains(DeviceApprovalFeature.name), !isReadOnly else { return false }
+            let updates = try await host.subscribeToDeviceApprovals()
+            isOnline = true
+            for try await update in updates {
+                apply(update)
+                if case .snapshot = update {
+                    isLive = true
+                    wasLive = true
+                }
+            }
+        } catch {
+            if error is CancellationError { return wasLive }
+        }
+        if !Task.isCancelled {
+            isOnline = false
+            isLive = false
+        }
+        return wasLive
+    }
+
+    private func apply(_ update: DeviceApprovalUpdate) {
+        switch update {
+        case .snapshot(let requests):
+            pending = requests
+        case .opened(let request):
+            // 重送時以識別碼去重。
+            if !pending.contains(where: { $0.id == request.id }) { pending.append(request) }
+        case .closed(let id, let outcome):
+            // 輸入錯過驗證碼、最後被拒絕:是猜錯太多次被主機作廢。
+            if outcome == .denied, mismatched.contains(id) {
+                endedNotice = .tooManyWrongCodes(deviceName: name(of: id))
+            }
+            remove(id)
+        }
+    }
+}

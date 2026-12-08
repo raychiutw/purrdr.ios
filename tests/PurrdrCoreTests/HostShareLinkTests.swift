@@ -1,5 +1,6 @@
 import Foundation
 import PurrdrCore
+import PurrdrTestSupport
 import Testing
 
 /// 主機分享連結(QR code 與分享連結匯出匯入主機設定)。內容永不含私鑰或密碼。

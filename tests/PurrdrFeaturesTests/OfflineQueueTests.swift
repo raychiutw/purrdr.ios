@@ -23,11 +23,13 @@ struct OfflineQueueTests {
     @MainActor
     final class Deliveries {
         var sent: [(text: String, paneID: String, expectedSession: String?)] = []
+        var keys: [String?] = []
         var outcome: SafeSend.Result = .delivered
 
         var deliver: @MainActor (String, SafeSend.Destination) async -> SafeSend.Result {
             { text, destination in
                 self.sent.append((text, destination.paneID, destination.expectedSession))
+                self.keys.append(destination.idempotencyKey)
                 return self.outcome
             }
         }
@@ -59,6 +61,22 @@ struct OfflineQueueTests {
         await queue.reconcile(with: Self.snapshot())
 
         #expect(deliveries.sent.map(\.expectedSession) == ["s-1"])
+    }
+
+    @Test("舊版存的項目沒有識別碼:補送時補的金鑰存回項目,下次補送沿用同一個(#1064)")
+    func legacyEntryKeyIsPersisted() async {
+        let store = InMemoryOfflineQueueStore()
+        store.save([QueuedPrompt(text: "舊資料", paneID: "w1:p6", workspaceID: "w1", sessionID: "s-1", createdAt: Self.start)], host: Self.host)
+        let deliveries = Deliveries()
+        deliveries.outcome = .notSent(.rejected("no"))
+        let queue = Self.queue(store: store, deliveries: deliveries)
+
+        await queue.reconcile(with: Self.snapshot())
+
+        let sentKey = deliveries.keys.first ?? nil
+        #expect(sentKey != nil)
+        #expect(queue.entries.first?.idempotencyKey == sentKey)
+        #expect(store.load(host: Self.host).first?.idempotencyKey == sentKey)
     }
 
     @Test("重連後的 Agent 列表：pane 與 session 都沒變、不到 10 分鐘，依序補送並移出佇列")
@@ -424,7 +442,7 @@ struct OfflineQueueTests {
         let snapshot = Fixtures.data("session.snapshot.ndjson")
         let service = await Self.promptingService(snapshots: [snapshot, snapshot])
         let model = HostsModel(
-            store: MemoryHostStore(), demoChannel: FakeHost(), demoHostService: service, offlineQueues: InMemoryOfflineQueueStore(),
+            store: MemoryHostStore(), demoChannel: InertHostChannel(), demoHostService: service, offlineQueues: InMemoryOfflineQueueStore(),
             makeChannel: ChannelFactory().make)
         model.load()
         model.enterDemoMode()
@@ -452,7 +470,7 @@ struct OfflineQueueTests {
         }
         let service = await Self.promptingService(snapshots: [first, changed])
         let model = HostsModel(
-            store: MemoryHostStore(), demoChannel: FakeHost(), demoHostService: service, offlineQueues: InMemoryOfflineQueueStore(),
+            store: MemoryHostStore(), demoChannel: InertHostChannel(), demoHostService: service, offlineQueues: InMemoryOfflineQueueStore(),
             makeChannel: ChannelFactory().make)
         model.load()
         model.enterDemoMode()
@@ -470,7 +488,7 @@ struct OfflineQueueTests {
 
     @Test("主機：同一台主機的聊天共用一份佇列")
     func conversationsShareHostQueue() {
-        let model = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
+        let model = HostsModel(store: MemoryHostStore(), demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
         model.enterDemoMode()
         let chat = model.member(for: .demo).conversation(ChatRoute(host: .demo, paneID: "w1:p1"), sessionID: nil)
@@ -483,7 +501,7 @@ struct OfflineQueueTests {
         let blobs = ProtectedOfflineQueueStoreTests.MemoryBlobs()
         let legacy = ProtectedOfflineQueueStoreTests.emptyLegacy()
         let store = ProtectedOfflineQueueStore(blobs: blobs, legacy: legacy)
-        let model = HostsModel(store: MemoryHostStore(), demoChannel: FakeHost(), offlineQueues: store, makeChannel: ChannelFactory().make)
+        let model = HostsModel(store: MemoryHostStore(), demoChannel: InertHostChannel(), offlineQueues: store, makeChannel: ChannelFactory().make)
         model.load()
         model.offlineQueue(for: .demo).enqueue(OutgoingPrompt(
             text: "正式組合也在", paneID: ConversationModelTests.paneID, expectedSession: ConversationModelTests.sessionID,
@@ -493,7 +511,7 @@ struct OfflineQueueTests {
         #expect(!blobs.accounts.isEmpty)
         #expect(legacy.hosts.isEmpty)
         let relaunched = HostsModel(
-            store: MemoryHostStore(), demoChannel: FakeHost(),
+            store: MemoryHostStore(), demoChannel: InertHostChannel(),
             offlineQueues: ProtectedOfflineQueueStore(blobs: blobs, legacy: legacy), makeChannel: ChannelFactory().make)
         relaunched.load()
         #expect(relaunched.offlineQueue(for: .demo).entries.map(\.text) == ["正式組合也在"])

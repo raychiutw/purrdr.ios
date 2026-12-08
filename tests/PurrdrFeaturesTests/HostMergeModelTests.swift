@@ -45,7 +45,7 @@ struct HostMergeModelTests {
                 pluginSource: "raychiutw/purrdr.host/host-plugin"),
             isSignedIn: { true })
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(), hostIcons: icons, credentials: HostCredentials(secrets: secrets),
+            store: store, demoChannel: InertHostChannel(), hostIcons: icons, credentials: HostCredentials(secrets: secrets),
             hostService: HostServiceAccess(tokens: tokens, pairing: HostServicePairing(http: http)), push: service, makeChannel: ChannelFactory().make)
         model.changeRecorder = recorder
         model.load()
@@ -74,7 +74,7 @@ struct HostMergeModelTests {
         #expect(model.pendingMerge == PendingHostMerge(keptID: ssh.id, keptName: "Studio Mac", addedID: https.id, addedName: https.name))
     }
 
-    @Test("確認合併:兩種連線方式都在、被併入的主機刪除、同步收到刪除")
+    @Test("確認合併:保留既有連線方式、不記備用連線、被併入的主機刪除、同步收到刪除")
     func confirmMergesAndDeletesRetiredHost() async throws {
         let model = makeModel(hosts: [ssh, https])
         try model.learnHostServiceID(Self.sharedHostID, for: ssh.id)
@@ -85,7 +85,8 @@ struct HostMergeModelTests {
         let kept = try #require(model.hosts.first)
         #expect(model.hosts.count == 1)
         #expect(store.hosts.map(\.id) == [ssh.id])
-        #expect(kept.connections.map(\.method) == [.openSSH, .https])
+        #expect(kept.connectionMethod == .openSSH)
+        #expect(kept.alternateConnections.isEmpty)
         #expect(kept.enabledAgents == [Self.claude])
         #expect(model.pendingMerge == nil)
         #expect(recorder.deleted == [https.id])
@@ -102,7 +103,7 @@ struct HostMergeModelTests {
 
         try await model.confirmPendingMerge()
 
-        for _ in 0..<100 where http.requests.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+        await pollWhile(interval: .milliseconds(20)) { http.requests.isEmpty }
         #expect(try tokens.deviceToken(for: ssh.id) == "kept-token")
         #expect(http.requests.map(\.bearerToken) == ["retired-token"], "被併入主機的權杖沒有撤銷")
         #expect(http.requests.first?.url.path() == "/v1/revoke")
@@ -174,7 +175,7 @@ struct HostMergeModelTests {
         known.hostServiceID = Self.sharedHostID
         store.hosts = [known]
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(),
+            store: store, demoChannel: InertHostChannel(),
             hostService: HostServiceAccess(
                 tokens: InMemoryDeviceTokenStore(tokens: [https.id: "token"]), makeConnection: { _, _ in IdentifiedConnection() }),
             makeChannel: ChannelFactory().make)

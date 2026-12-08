@@ -17,9 +17,13 @@ struct LaunchConfigurationLegacyParityTests {
         ("-demoTailscaleCheck", .tailscaleCheck), ("-demoTranscriptPending", .transcriptPending),
         ("-demoLargeOutputOnPrompt", .largeOutputOnPrompt), ("-demoToolBurst", .toolBurst),
         ("-demoAgentFiles", .agentFiles), ("-demoSentImages", .sentImages),
-        ("-demoAntigravity", .antigravity), ("-demoNeedsYouWithStatusBanner", .needsYouWithStatusBanner),
+        ("-demoAntigravity", .antigravity), ("-demoLongToolOutput", .longToolOutput), ("-demoNeedsYouWithStatusBanner", .needsYouWithStatusBanner),
         ("-demoNeedsYouLater", .needsYouLater), ("-demoGoesOffline", .goesOffline), ("-demoUsageReadDelayed", .usageReadDelayed),
         ("-demoAgentIntegration", .agentIntegration),
+        ("-demoDeviceApproval", .deviceApproval),
+        ("-demoDeviceApprovalMany", .deviceApprovalMany),
+        ("-demoCodexTitleHostTooOld", .codexTitleHostTooOld),
+        ("-demoCodexRequests", .codexRequests),
     ]
 
     /// 原 `makeMemberSession`／`uiTestingMemberBackend` 的判斷順序。
@@ -68,10 +72,13 @@ struct LaunchConfigurationLegacyParityTests {
         ("-uiTestingOversizedClipboard", ["-uiTesting"], { $0.seedsOversizedClipboard }),
         ("-uiTestingLargeImageClipboard", ["-uiTesting"], { $0.seedsLargeImageClipboard }),
         ("-uiTestingAppLock", [], { $0.appLockEnabled }),
+        ("-showOtherAgentsWaiting", ["-uiTesting"], { $0.revealsOtherAgentsWaiting }),
         ("-uiTestingHostKeyPrompt", [], { $0.promptsHostKey }),
         ("-uiTestingPushTestFails", [], { $0.pushTestFails }),
         ("-uiTestingCrashRecord", ["-uiTesting"], { $0.recordsUITestingCrash }),
         ("-uiTestingPlusOff", ["-uiTesting"], { $0.disablesPlus }),
+        ("-uiTestingLiveActivityOff", ["-uiTesting"], { $0.disablesLiveActivity }),
+        ("-uiTestingRelayMode", ["-uiTesting"], { $0.enablesRelayMode }),
         ("-uiTestingNoMember", ["-uiTesting"], { $0.usesTestingSignIn }),
         ("-uiTestingLinkMerge", ["-uiTesting"], { $0.usesTestingSignIn }),
     ]

@@ -123,6 +123,9 @@ package final class TranscriptFeed {
     package private(set) var older: ConversationModel.Older = .reachedStart
     /// 每次綁定新 session 遞增;晚到的舊 session 結果直接丟棄(R-B07)。
     package private(set) var generation = 0
+    /// 整份換上(`reset`:快照、rewind)的次數。往前翻的請求在途中遇到整份換上時,回來的舊分支那一頁要丟掉。
+    /// 不併進 `generation`:追蹤串流與開啟流程用 `generation` 判斷「這個 session 還是不是它」,整份換上時它們仍然有效。
+    private var resetEpoch = 0
 
     /// 游標只放記憶體、原樣帶回、不解讀、不寫入快取檔。
     private var channelCursor: String?
@@ -439,6 +442,7 @@ package final class TranscriptFeed {
             metadata = ConversationPageDecoding.metadata(applying: snapshotPage, to: metadata)
             progress = ConversationPageDecoding.progress(applying: snapshotPage, to: progress)
             if replacing {
+                resetEpoch &+= 1
                 recent = ConversationPageDecoding.merge(decoded, into: []).merged
                 olderMessages = []
                 olderCursor = page.olderCursor
@@ -477,6 +481,7 @@ package final class TranscriptFeed {
     /// 開啟視窗沒有可讀訊息但前面還有:一頁一頁往前讀到有為止(#418 的通道版),有頁數上限。
     private func backfillChannelUntilMessages(_ channel: any ConversationChannel, path: String, generation: Int) async throws {
         var pages = 0
+        let epoch = resetEpoch
         let limits = readLimits()
         defer { if pages > 0, isCurrent(generation) { emitRebuild() } }
         while !Self.hasReadableMessage(in: olderMessages + recent), older == .available, let cursor = olderCursor,
@@ -488,8 +493,8 @@ package final class TranscriptFeed {
                 try await channel.readOlderConversation(
                     path: path, cursor: cursor, limit: lines, maxBytes: limits.maxBytes > 0 ? limits.maxBytes : nil)
             }
-            guard isCurrent(generation) else { return }
-            await prependChannelPage(page, generation: generation, intoWindow: true)
+            guard isCurrent(generation), epoch == resetEpoch else { return }
+            await prependChannelPage(page, generation: generation, epoch: epoch, intoWindow: true)
         }
     }
 
@@ -497,31 +502,34 @@ package final class TranscriptFeed {
     private func loadOlderViaChannel(_ channel: any ConversationChannel) async {
         guard older == .available, let path = file?.path, let cursor = olderCursor else { return }
         let generation = generation
+        let epoch = resetEpoch
         let maxBytes = readLimits().maxBytes
         older = .loading
         emit(.none)
         do {
             let page = try await channel.readOlderConversation(
                 path: path, cursor: cursor, limit: pageLines, maxBytes: maxBytes > 0 ? maxBytes : nil)
-            guard isCurrent(generation) else { return }
-            await prependChannelPage(page, generation: generation)
+            guard isCurrent(generation), epoch == resetEpoch else { return }
+            await prependChannelPage(page, generation: generation, epoch: epoch)
         } catch {
-            guard isCurrent(generation) else { return }
+            guard isCurrent(generation), epoch == resetEpoch else { return }
             older = .available
             emit(.none)
         }
     }
 
     /// 把往前翻的一頁接在最前面;主機回 `reset`(游標對不上)時整份換上。
-    private func prependChannelPage(_ page: HostServiceProtocol.ConversationPage, generation: Int, intoWindow: Bool = false) async {
+    private func prependChannelPage(
+        _ page: HostServiceProtocol.ConversationPage, generation: Int, epoch: Int, intoWindow: Bool = false
+    ) async {
         if page.reset {
             await applyChannelPage(page, replacing: true, generation: generation)
             return
         }
         await applyGate.run {
-            guard isCurrent(generation) else { return }
+            guard isCurrent(generation), epoch == resetEpoch else { return }
             let decoded = await TranscriptProcessing.decodeChannelPage(page, probe: onTranscriptWork)
-            guard isCurrent(generation) else { return }
+            guard isCurrent(generation), epoch == resetEpoch else { return }
             let known = Set((olderMessages + recent).map(\.id))
             let olderPage = ConversationPageDecoding.merge(decoded, into: []).merged.filter { !known.contains($0.id) }
             let hasOlder = page.olderCursor != nil

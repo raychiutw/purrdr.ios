@@ -6,7 +6,6 @@
 set -eu
 
 target="${1:?用法:$0 <.xcarchive 或 .app 路徑>}"
-here="$(cd "$(dirname "$0")" && pwd)"
 
 if [ ! -e "$target" ]; then
   echo "找不到 $target" >&2
@@ -19,8 +18,10 @@ case "$target" in
 esac
 [ -d "$root" ] || { echo "找不到 app 內容:$root" >&2; exit 1; }
 
-stage_url="$(sh "$here/app-environment.sh" beta-settings | sed -n 's/.*PURRDR_BACKEND_URL=//p')"
-stage_host="${stage_url#https://}"
+# stage 完整網址來自環境變數 PURRDR_STAGE_BACKEND_URL(#958,不放 repo);沒設時只掃名稱樣式 purrdr-backend-stage。
+stage_host="${PURRDR_STAGE_BACKEND_URL:-purrdr-backend-stage}"
+stage_host="${stage_host#https://}"
+stage_host="${stage_host%%/*}"
 
 # app 本體的 Info.plist(不是資源 bundle 或 extension 裡的)。
 if [ -f "$root/Info.plist" ]; then

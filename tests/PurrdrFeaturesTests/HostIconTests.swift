@@ -38,7 +38,6 @@ struct HostIconTests {
     @Test("選擇器用的符號都是系統有的 SF Symbol")
     func pickerSymbolsExist() {
         for icon in HostIcon.allCases {
-            guard !TerminalSymbol.isCustom(icon.pickerSymbol) else { continue }
             #expect(NSImage(systemSymbolName: icon.pickerSymbol, accessibilityDescription: nil) != nil, "\(icon.pickerSymbol)")
         }
     }
@@ -61,7 +60,7 @@ struct HostIconTests {
     func editorChangesOnlyIcon() {
         let store = MemoryHostStore()
         store.hosts = [HostsModelTests.studio]
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
         model.setIcon(.laptop, for: HostsModelTests.studio.id)
         let editor = model.screens.makeEditor(editing: HostsModelTests.studio)
@@ -83,7 +82,7 @@ struct HostIconTests {
     func iconWithOtherChangesStillNeedsTest() {
         let store = MemoryHostStore()
         store.hosts = [HostsModelTests.studio]
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
         let editor = model.screens.makeEditor(editing: HostsModelTests.studio)
 
@@ -101,7 +100,7 @@ struct HostIconTests {
     func renamingOnlyDoesNotNeedTest() {
         let store = MemoryHostStore()
         store.hosts = [HostsModelTests.studio]
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
         let editor = model.screens.makeEditor(editing: HostsModelTests.studio)
 
@@ -122,7 +121,7 @@ struct HostIconTests {
     func emptyNameCannotSave() {
         let store = MemoryHostStore()
         store.hosts = [HostsModelTests.studio]
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory().make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
         model.load()
         let editor = model.screens.makeEditor(editing: HostsModelTests.studio)
 
@@ -136,7 +135,7 @@ struct HostIconTests {
     func newHostSavesChosenIcon() async throws {
         let store = MemoryHostStore()
         let factory = ChannelFactory(await HostEditorModelTests.unverifiedHost(), await HostEditorModelTests.healthyHost())
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: factory.make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: factory.make)
         model.load()
         let editor = model.screens.makeEditor()
         #expect(editor.icon == .default)
@@ -156,12 +155,30 @@ struct HostIconTests {
         #expect(HostIcon.noIcon.pushSymbol == nil)
     }
 
-    @Test("終端機圖示只定義在一處:自訂符號,不再是 apple.terminal")
+    @Test("終端機圖示只定義在一處:系統符號 apple.terminal,沒有自訂符號")
     func terminalSymbolIsDefinedOnce() {
-        #expect(TerminalSymbol.name == "terminal.mac")
-        #expect(TerminalSymbol.isCustom(TerminalSymbol.name))
-        #expect(!TerminalSymbol.isCustom("cloud"))
+        #expect(TerminalSymbol.name == "apple.terminal")
         #expect(HostIcon.terminal.symbol == TerminalSymbol.name)
         #expect(HostIcon.terminal.pickerSymbol == TerminalSymbol.name)
+        #expect(HostIcon.terminal.pushSymbol == TerminalSymbol.name)
+    }
+
+    #if canImport(AppKit)
+    @Test("終端機與聊天切換鈕的符號都是系統有的 SF Symbol")
+    func paneSwitchSymbolsExist() {
+        for target in [PaneSwitchTarget.terminal, .chat] {
+            #expect(NSImage(systemSymbolName: target.symbol, accessibilityDescription: nil) != nil, "\(target.symbol)")
+        }
+    }
+    #endif
+
+    @Test("聊天與終端機互切:畫面用的標題就是 title(終端機念「Terminal」、聊天鈕念「Chat」),符號與識別碼各自固定")
+    func paneSwitchTargets() {
+        #expect(PaneSwitchTarget.terminal.symbol == "apple.terminal")
+        #expect(String(localized: PaneSwitchTarget.terminal.title) == "Terminal")
+        #expect(PaneSwitchTarget.terminal.identifier == "terminal.open")
+        #expect(PaneSwitchTarget.chat.symbol == "bubble.left")
+        #expect(String(localized: PaneSwitchTarget.chat.title) == "Chat")
+        #expect(PaneSwitchTarget.chat.identifier == "chat.open")
     }
 }

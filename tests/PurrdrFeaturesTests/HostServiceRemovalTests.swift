@@ -111,7 +111,7 @@ struct HostServiceRemovalTests {
     static func model(_ real: FakeHost, hosts: [HostConfiguration]) -> (HostsModel, MemoryHostStore) {
         let store = MemoryHostStore()
         store.hosts = hosts
-        let model = HostsModel(store: store, demoChannel: FakeHost(), makeChannel: ChannelFactory(real).make)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory(real).make)
         model.load()
         return (model, store)
     }

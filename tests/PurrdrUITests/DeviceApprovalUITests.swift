@@ -1,0 +1,44 @@
+import XCTest
+
+/// 新裝置核准的核准端畫面(#904):`-demoDeviceApproval` 讓 Demo 主機有一支叫「示範 iPad」的新裝置在等核准,
+/// 驗證碼 482913 只顯示在新裝置上,核准的人要輸入它。允許(含輸入錯一次)的主流程併在 `DailySmokeUITests`;
+/// 這裡是完整組:拒絕、稍後(`-demoDeviceApprovalMany` 兩支新裝置,併成一次啟動,#1117)。輸入錯誤與錯滿被作廢、唯讀沒有動作的規則由 `DeviceApprovalsModelTests` 守住(#1076)。
+final class DeviceApprovalUITests: XCTestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    /// 等核准畫面出現,回傳它的輸入框;`device` 是畫面上說的那支新裝置。
+    @MainActor
+    static func openSheet(_ app: XCUIApplication, device: String = "示範 iPad") -> XCUIElement {
+        let field = app.textFields["deviceApproval.code"]
+        XCTAssertTrue(field.waitUntilExists(timeout: 30), "沒有出現新裝置核准畫面")
+        XCTAssertTrue(app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS %@", device)).firstMatch.exists, "核准畫面沒有說是哪支裝置:\(device)")
+        return field
+    }
+
+    /// 兩支新裝置在等:先拒絕第一支(不用輸入驗證碼,輪到第二支)、第二支按稍後(畫面收起來、請求仍在等,這次不會再跳出)。
+    @MainActor
+    func testDenyThenLaterWithTwoPendingDevices() {
+        let app = XCUIApplication.launchUITesting(flags: [.demoDeviceApprovalMany])
+
+        // 拒絕:不用輸入驗證碼。
+        _ = Self.openSheet(app)
+        XCTAssertFalse(app.buttons["deviceApproval.allow"].isEnabled, "還沒輸入驗證碼就能允許")
+        app.buttons["deviceApproval.deny"].tap()
+        // 第一支處理完,輪到第二支(畫面換成「示範 iPhone」,不是原本那張還留著)。
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "示範 iPhone")).firstMatch
+            .waitUntilExists(timeout: 10), "拒絕後沒有輪到第二支新裝置")
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "示範 iPad")).firstMatch.exists,
+                       "拒絕後第一支的畫面還在")
+        _ = Self.openSheet(app, device: "示範 iPhone")
+
+        // 稍後:畫面收起來,不是拒絕;這次不會再跳出(兩支都不會)。
+        app.buttons["deviceApproval.later"].tap()
+        XCTAssertTrue(app.buttons["deviceApproval.later"].waitUntilGone(timeout: 10), "稍後沒有收起畫面")
+        XCTAssertFalse(app.buttons["deviceApproval.deny"].exists)
+        XCTAssertFalse(app.textFields["deviceApproval.code"].waitUntilExists(timeout: 3), "收起後又自己跳出來")
+        XCTAssertTrue(app.buttons["toolbar.newChat"].firstMatch.waitUntilExists(timeout: 10))
+    }
+}

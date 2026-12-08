@@ -33,7 +33,8 @@ public struct SyncedHost: Sendable, Equatable {
     }
 
     /// HTTPS 主機的位址欄位是主機服務的主機名稱與埠(後台 wire 必填)。
-    public init(_ host: HostConfiguration, modifiedAt: Date, icon: String? = nil) {
+    /// 中繼主機只存在這支裝置(沒有位址可同步),回 `nil`。
+    public init?(syncing host: HostConfiguration, modifiedAt: Date, icon: String? = nil) {
         switch host.connection {
         case .tailscaleSSH(let settings), .openSSH(let settings, _):
             self.init(
@@ -43,6 +44,8 @@ public struct SyncedHost: Sendable, Equatable {
             self.init(
                 id: host.id, name: host.name, endpoint: address.legacyEndpoint,
                 connectionMethod: .https, hostKeyPin: nil, hostService: address, icon: icon, modifiedAt: modifiedAt)
+        case .relay:
+            return nil
         }
     }
 }
@@ -111,10 +114,12 @@ public struct HostSyncJournal: Sendable, Equatable, Codable {
     /// `icons` 是各主機圖示的存檔值。
     public mutating func pendingChanges(hosts: [HostConfiguration], icons: [UUID: String] = [:], now: Date) -> [HostSyncChange] {
         var changes: [HostSyncChange] = []
-        for host in hosts.sorted(by: { $0.id.uuidString < $1.id.uuidString }) {
+        // 中繼主機只存在這支裝置(沒有位址可同步,也不改後台與舊版 app 的格式,#979)。
+        for host in hosts.filter({ $0.connectionMethod != .relay }).sorted(by: { $0.id.uuidString < $1.id.uuidString }) {
             let modifiedAt = modified[host.id] ?? Self.milliseconds(now)
             modified[host.id] = modifiedAt
-            if synced[host.id] != modifiedAt { changes.append(.upsert(SyncedHost(host, modifiedAt: modifiedAt, icon: icons[host.id]))) }
+            guard synced[host.id] != modifiedAt, let change = SyncedHost(syncing: host, modifiedAt: modifiedAt, icon: icons[host.id]) else { continue }
+            changes.append(.upsert(change))
         }
         for id in deleted.sorted(by: { $0.uuidString < $1.uuidString }) {
             changes.append(.delete(id))
@@ -183,6 +188,9 @@ extension SyncedHost {
         case .https:
             guard let hostService else { return nil }
             host.connection = .https(hostService)
+        case .relay:
+            // 中繼主機不經後台同步:收到就當不完整的資料略過(舊後台或別的裝置不會送這種)。
+            return nil
         }
         return host
     }
@@ -192,6 +200,8 @@ extension SyncedHost {
         switch connectionMethod {
         case .https:
             return hostService != existing.hostService
+        case .relay:
+            return false
         case .tailscaleSSH, .openSSH:
             guard let saved = existing.ssh else { return true }
             return endpoint != saved.endpoint || hostKeyPin != saved.hostKeyPin

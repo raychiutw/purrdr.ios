@@ -16,7 +16,7 @@ struct SpacesViewTests {
         let wire = modify.map { Fixtures.modifiedLine("session.snapshot.ndjson", modify: $0) } ?? Fixtures.data("session.snapshot.ndjson")
         let service = await InMemoryHostService.serving(recordedSnapshots: [wire])
         let model = HostsModel(
-            store: MemoryHostStore(), demoChannel: FakeHost(), demoHostService: service, makeChannel: { _, _, _ in FakeHost() })
+            store: MemoryHostStore(), demoChannel: InertHostChannel(), demoHostService: service, makeChannel: { _, _, _ in InertHostChannel() })
         model.load()
         model.enterDemoMode()
         await model.agentList.load()

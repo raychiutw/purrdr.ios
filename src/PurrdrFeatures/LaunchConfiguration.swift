@@ -12,17 +12,29 @@ public struct LaunchConfiguration: Equatable, Sendable {
         case tailscaleCheck, transcriptPending
         case largeOutputOnPrompt, toolBurst
         case agentFiles, sentImages, antigravity
+        /// 工具輸出被摘錄截斷(#901):ledger 的對話有一則很長的輸出,展開後可「讀取全文」(Demo 主機分頁回傳)。
+        case longToolOutput
         case needsYouWithStatusBanner, needsYouLater
         case goesOffline
         /// 聊天用量讀取延遲幾秒才回應(#644):用量環先轉圈、之後換成結果。
         case usageReadDelayed
         /// Agent 整合沒裝(#828):weather-app 的 Claude Code 整合沒裝,聊天沒有 session,顯示「需要安裝整合」卡片。
         case agentIntegration
+        /// 新裝置核准(#904):有一支新裝置「示範 iPad」在等這台 Demo 主機核准,驗證碼 `DemoDeviceApproval.code`。
+        case deviceApproval
+        /// 新裝置核准(#1117):「示範 iPad」與「示範 iPhone」兩支同時在等(多筆待核准請求)。
+        case deviceApprovalMany
+        /// Codex 標題設定(#1014):主機服務沒宣告這項功能(Agent 設定頁的 Codex 一列只有更新提示)。
+        case codexTitleHostTooOld
+        /// Codex 手機核准與提問(#1048):notes(Codex,`w3:p1`)一開始有一張 Bash 核准卡,答了之後接著一張提問卡;
+        /// 拒絕並附理由時主機回報理由沒送到 Codex。
+        case codexRequests
 
         /// 優先順序(前面的贏);`standard` 不在內。
         public static let priorityOrder: [DemoScenario] = [
-            .tailscaleCheck, .transcriptPending, .largeOutputOnPrompt, .toolBurst, .agentFiles, .sentImages, .antigravity,
+            .tailscaleCheck, .transcriptPending, .largeOutputOnPrompt, .toolBurst, .agentFiles, .sentImages, .antigravity, .longToolOutput,
             .needsYouWithStatusBanner, .needsYouLater, .goesOffline, .usageReadDelayed, .agentIntegration,
+            .deviceApproval, .deviceApprovalMany, .codexTitleHostTooOld, .codexRequests,
         ]
 
         /// 對應的啟動旗標;`standard` 沒有。
@@ -36,11 +48,16 @@ public struct LaunchConfiguration: Equatable, Sendable {
             case .agentFiles: .demoAgentFiles
             case .sentImages: .demoSentImages
             case .antigravity: .demoAntigravity
+            case .longToolOutput: .demoLongToolOutput
             case .needsYouWithStatusBanner: .demoNeedsYouWithStatusBanner
             case .needsYouLater: .demoNeedsYouLater
             case .goesOffline: .demoGoesOffline
             case .usageReadDelayed: .demoUsageReadDelayed
             case .agentIntegration: .demoAgentIntegration
+            case .deviceApproval: .demoDeviceApproval
+            case .deviceApprovalMany: .demoDeviceApprovalMany
+            case .codexTitleHostTooOld: .demoCodexTitleHostTooOld
+            case .codexRequests: .demoCodexRequests
             }
         }
     }
@@ -111,11 +128,20 @@ public struct LaunchConfiguration: Equatable, Sendable {
     /// `-uiTestingHostKeyPrompt`:還沒有 host key pin 的 SSH 主機第一次連線時出示未信任的 host key,走到「信任這台主機?」(#613)。
     public let promptsHostKey: Bool
     public let appLockEnabled: Bool
+    /// `-showOtherAgentsWaiting`(需 `-uiTesting`):顯示聊天底部「另有 N 個 Agent 等你」列(#893)。UI 測試預設隱藏——
+    /// Demo 的 weather-app 一直在等核准,這列會把每個 ledger 聊天往上推、擠掉第一則訊息。
+    public let revealsOtherAgentsWaiting: Bool
+    /// UI 測試且沒帶 `-showOtherAgentsWaiting` 時隱藏那一列;正式環境一律顯示。
+    public var hidesOtherAgentsWaiting: Bool { isUITesting && !revealsOtherAgentsWaiting }
     public let pushTestFails: Bool
     /// 預放一筆「上次異常結束」的閃退記錄(#632)。
     public let recordsUITestingCrash: Bool
     /// `-uiTestingPlusOff`:模擬上架版(Purrdr Plus 編譯開關關閉,#676)。與會員情境互不影響;預設(沒帶)是 Debug 的開啟。
     public let disablesPlus: Bool
+    /// `-uiTestingLiveActivityOff`:模擬使用者在 iPhone 設定關掉即時動態(#987);要有 `-uiTesting`。
+    public let disablesLiveActivity: Bool
+    /// `-uiTestingRelayMode`:假後台的會員已開通中繼模式、中繼配對與啟用用假的(不連網路),配對碼 `K7QM-2XPA` 核准、`DENY-0001` 被拒(#1098);要有 `-uiTesting`。
+    public let enablesRelayMode: Bool
     /// 登入頁用測試登入(只看原始旗標,不受會員情境優先順序影響)。
     public let usesTestingSignIn: Bool
 
@@ -160,9 +186,12 @@ public struct LaunchConfiguration: Equatable, Sendable {
         seedsLargeImageClipboard = isUITesting && has(.uiTestingLargeImageClipboard)
         promptsHostKey = has(.uiTestingHostKeyPrompt)
         appLockEnabled = has(.uiTestingAppLock)
+        revealsOtherAgentsWaiting = isUITesting && has(.showOtherAgentsWaiting)
         pushTestFails = has(.uiTestingPushTestFails)
         recordsUITestingCrash = isUITesting && has(.uiTestingCrashRecord)
         disablesPlus = isUITesting && has(.uiTestingPlusOff)
+        disablesLiveActivity = isUITesting && has(.uiTestingLiveActivityOff)
+        enablesRelayMode = isUITesting && has(.uiTestingRelayMode)
         usesTestingSignIn = isUITesting
             && (has(.uiTestingNoMember) || has(.uiTestingLinkMerge))
     }

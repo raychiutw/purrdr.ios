@@ -8,11 +8,13 @@ public struct HostConfiguration: Sendable, Hashable, Identifiable {
         case tailscaleSSH
         /// 主機自己的 sshd,用金鑰或密碼登入。
         case openSSH
-        /// 經 Tailscale Serve 連到主機服務，用裝置權杖(ADR-0010)。不支援登入 Shell。
+        /// 經 Tailscale Serve 連到主機服務，用裝置權杖(ADR-0010)。登入 Shell 經主機服務的 `login_shell`。
         case https
+        /// 中繼模式(#979):經 purrdr 的中繼服務連到主機服務,端對端加密(purrdr.host#ADR-0027)。只開放給營運者開通的會員。
+        case relay
 
         /// 經主機服務連線(沒有 SSH 端點、herdr 設定與 host key pin)。只有種類、還沒有完整主機設定的地方(編輯器畫面、wire)用。
-        public var usesHostService: Bool { self == .https }
+        public var usesHostService: Bool { self == .https || self == .relay }
     }
 
     /// OpenSSH 主機用什麼登入。祕密(密碼、匯入的私鑰與 passphrase)不在主機設定裡，另存 Keychain。
@@ -44,12 +46,15 @@ public struct HostConfiguration: Sendable, Hashable, Identifiable {
         case openSSH(SSHSettings, authentication: OpenSSHAuthentication)
         /// 主機服務位址;裝置權杖不在這裡，另存 Keychain。
         case https(HostServiceAddress)
+        /// 中繼模式:配對雜湊與釘住的主機公鑰;裝置權杖另存 Keychain。
+        case relay(RelayAddress)
 
         public var method: ConnectionMethod {
             switch self {
             case .tailscaleSSH: .tailscaleSSH
             case .openSSH: .openSSH
             case .https: .https
+            case .relay: .relay
             }
         }
 
@@ -57,7 +62,7 @@ public struct HostConfiguration: Sendable, Hashable, Identifiable {
         public var ssh: SSHSettings? {
             switch self {
             case .tailscaleSSH(let settings), .openSSH(let settings, _): settings
-            case .https: nil
+            case .https, .relay: nil
             }
         }
 
@@ -70,6 +75,12 @@ public struct HostConfiguration: Sendable, Hashable, Identifiable {
         /// HTTPS 的主機服務位址;SSH 為 `nil`。
         public var hostService: HostServiceAddress? {
             if case .https(let address) = self { return address }
+            return nil
+        }
+
+        /// 中繼模式的設定;其他連線方式為 `nil`。
+        public var relay: RelayAddress? {
+            if case .relay(let address) = self { return address }
             return nil
         }
     }
@@ -87,17 +98,22 @@ public struct HostConfiguration: Sendable, Hashable, Identifiable {
     public var needsReconfirmation: Bool
     /// 主機服務的主機 ID(`welcome.host_id`):用來認出同一台主機，不是憑證。舊版主機沒有。不同步。
     public var hostServiceID: String?
-    /// 合併進來的其他連線方式(每種方式最多一個，不含 `connection`)。
-    /// 目前只記錄、保留給同步與日後的備援連線:實際連線只用 `connection`(合併後沒有自動換方式),#780 的現況。
+    /// 只記錄、不做備援連線(2026-12-07 決定:連線方式由使用者主動設定,連不上就說明原因,不自動換路)。
+    /// 欄位留著讓 Keychain 與同步的 encode／decode 不破壞舊版 app 讀取;沒有任何程式寫入新值或讀它來換路。
     public var alternateConnections: [Connection]
     /// 使用者選擇「不合併」:不再被問，也不當合併候選。
     public var keepSeparate: Bool
+    /// HTTPS 主機的身分釘選(purrdr.ios#903):第一次配對時記下的主機身分公鑰指紋,之後每次連線都要對得上。
+    /// `nil` 是還沒記下(舊版主機服務不出示身分,或 0.58 之前存的主機:下次連上時記下)。只存在這支裝置,不同步。
+    public var hostIdentityPin: HostKeyFingerprint?
 
     public init(
         id: UUID = UUID(), name: String, connection: Connection, operatingSystem: HostOperatingSystem? = nil,
         enabledAgents: Set<AgentID>? = nil, needsReconfirmation: Bool = false,
-        hostServiceID: String? = nil, alternateConnections: [Connection] = [], keepSeparate: Bool = false
+        hostServiceID: String? = nil, alternateConnections: [Connection] = [], keepSeparate: Bool = false,
+        hostIdentityPin: HostKeyFingerprint? = nil
     ) {
+        self.hostIdentityPin = hostIdentityPin
         self.id = id
         self.name = name
         self.connection = connection
@@ -124,11 +140,6 @@ public struct HostConfiguration: Sendable, Hashable, Identifiable {
         self.init(id: id, name: name, connection: .https(hostService))
     }
 
-    /// 主要連線方式加上合併進來的其他方式。
-    public var connections: [Connection] { [connection] + alternateConnections }
-    /// 指定連線方式的連線;沒有就 `nil`。
-    public func connection(for method: ConnectionMethod) -> Connection? { connections.first { $0.method == method } }
-
     public var connectionMethod: ConnectionMethod { connection.method }
     /// SSH 連線方式的欄位;HTTPS 為 `nil`。
     public var ssh: SSHSettings? { connection.ssh }
@@ -136,6 +147,8 @@ public struct HostConfiguration: Sendable, Hashable, Identifiable {
     public var authentication: OpenSSHAuthentication? { connection.authentication }
     /// HTTPS 的主機服務位址;SSH 為 `nil`。
     public var hostService: HostServiceAddress? { connection.hostService }
+    /// 中繼模式的設定;其他連線方式為 `nil`。
+    public var relay: RelayAddress? { connection.relay }
 
     /// 有沒有登入 Shell 與檔案(SSH 才有)。
     public var supportsLoginShell: Bool { connection.ssh != nil }
@@ -148,12 +161,12 @@ public struct HostConfiguration: Sendable, Hashable, Identifiable {
 extension HostConfiguration: Codable {
     fileprivate enum CodingKeys: String, CodingKey {
         case id, name, operatingSystem, connection, enabledAgents, needsReconfirmation
-        case hostServiceID, alternateConnections, keepSeparate
+        case hostServiceID, alternateConnections, keepSeparate, hostIdentityPin
         case endpoint, connectionMethod, authentication, herdr, hostKeyPin, hostService
     }
 
     fileprivate enum ConnectionKeys: String, CodingKey {
-        case method, endpoint, herdr, hostKeyPin, authentication, hostService
+        case method, endpoint, herdr, hostKeyPin, authentication, hostService, relay
     }
 
     public init(from decoder: any Decoder) throws {
@@ -165,6 +178,7 @@ extension HostConfiguration: Codable {
         needsReconfirmation = try container.decodeIfPresent(Bool.self, forKey: .needsReconfirmation) ?? false
         hostServiceID = try container.decodeIfPresent(String.self, forKey: .hostServiceID)
         keepSeparate = try container.decodeIfPresent(Bool.self, forKey: .keepSeparate) ?? false
+        hostIdentityPin = try container.decodeIfPresent(HostKeyFingerprint.self, forKey: .hostIdentityPin)
         alternateConnections = try Self.decodeAlternates(from: container)
         if container.contains(.connection) {
             let nested = try container.nestedContainer(keyedBy: ConnectionKeys.self, forKey: .connection)
@@ -182,6 +196,7 @@ extension HostConfiguration: Codable {
         method: ConnectionMethod, fields: KeyedDecodingContainer<ConnectionKeys>, defaultAuthentication: OpenSSHAuthentication?
     ) throws -> Connection {
         if method == .https { return .https(try fields.decode(HostServiceAddress.self, forKey: .hostService)) }
+        if method == .relay { return .relay(try fields.decode(RelayAddress.self, forKey: .relay)) }
         let settings = SSHSettings(
             endpoint: try fields.decode(SSHEndpoint.self, forKey: .endpoint),
             herdr: try fields.decodeIfPresent(HerdrInstallation.self, forKey: .herdr) ?? HerdrInstallation(),
@@ -204,6 +219,7 @@ extension HostConfiguration: Codable {
         if needsReconfirmation { try container.encode(true, forKey: .needsReconfirmation) }
         try container.encodeIfPresent(hostServiceID, forKey: .hostServiceID)
         if keepSeparate { try container.encode(true, forKey: .keepSeparate) }
+        try container.encodeIfPresent(hostIdentityPin, forKey: .hostIdentityPin)
         try encodeAlternates(into: &container)
         var nested = container.nestedContainer(keyedBy: ConnectionKeys.self, forKey: .connection)
         try nested.encode(connection.method, forKey: .method)
@@ -214,6 +230,7 @@ extension HostConfiguration: Codable {
         }
         try nested.encodeIfPresent(connection.authentication, forKey: .authentication)
         try nested.encodeIfPresent(connection.hostService, forKey: .hostService)
+        try nested.encodeIfPresent(connection.relay, forKey: .relay)
         try encodeLegacyFields(into: &container)
     }
 
@@ -245,6 +262,7 @@ extension HostConfiguration {
             }
             try nested.encodeIfPresent(alternate.authentication, forKey: .authentication)
             try nested.encodeIfPresent(alternate.hostService, forKey: .hostService)
+            try nested.encodeIfPresent(alternate.relay, forKey: .relay)
         }
     }
 
@@ -275,14 +293,15 @@ public enum HostMerge {
         guard let hostServiceID = added.hostServiceID, !added.keepSeparate else { return nil }
         return hosts.first {
             $0.id != added.id && $0.hostServiceID == hostServiceID && !$0.keepSeparate
-                && $0.connection(for: added.connectionMethod) == nil
+                && $0.connectionMethod != added.connectionMethod
         }
     }
 
-    /// 把 `added` 的連線方式併進 `existing`:保留既有主機的 id、名稱、Agent 設定與主要連線方式。
+    /// 把 `added` 併進 `existing`:保留既有主機的 id、名稱、Agent 設定與連線方式(不再記備用連線,連線方式由使用者主動設定);
+    /// 既有主機沒有主機身分釘選時沿用 `added` 的(#903),不丟掉已記下的身分。
     public static func merged(_ existing: HostConfiguration, with added: HostConfiguration) -> Result {
         var host = existing
-        host.alternateConnections += added.connections.filter { host.connection(for: $0.method) == nil }
+        host.hostIdentityPin = existing.hostIdentityPin ?? added.hostIdentityPin
         host.hostServiceID = existing.hostServiceID ?? added.hostServiceID
         return Result(host: host, retiredID: added.id)
     }

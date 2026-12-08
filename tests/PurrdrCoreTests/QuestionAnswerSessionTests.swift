@@ -26,6 +26,38 @@ struct QuestionAnswerSessionTests {
         #expect(session.answerItems() == [.init(selected: ["乙"])])
     }
 
+    @Test("allow_other 為 false:不顯示自行輸入,輸入的文字也不算答案;省略或 true 照舊可自訂")
+    func allowOtherFalseHidesCustomEntry() {
+        let closed: HostServiceProtocol.Question = .init(
+            question: "Q1", options: [.init(label: "甲")], multiSelect: false, allowOther: false)
+        let open: HostServiceProtocol.Question = .init(
+            question: "Q2", options: [.init(label: "甲")], multiSelect: false, allowOther: true)
+        var session = Self.session([closed, open, Self.question("Q3")])
+
+        #expect(!session.allowsCustomText(of: 0))
+        #expect(session.allowsCustomText(of: 1))
+        #expect(session.allowsCustomText(of: 2))
+
+        session.setCustomText("自己的答案", of: 0)
+        #expect(session.customText(of: 0).isEmpty)
+        #expect(!session.isAnswered(0))
+        #expect(session.answerItems()[0] == .init(selected: nil, text: nil))
+
+        session.setCustomText("可以", of: 1)
+        #expect(session.isAnswered(1))
+    }
+
+    @Test("allow_other 解碼:false、true 與省略")
+    func allowOtherDecoding() throws {
+        func decode(_ extra: String) throws -> HostServiceProtocol.Question {
+            let json = "{\"question\":\"Q\",\"options\":[],\"multi_select\":false\(extra)}"
+            return try JSONDecoder().decode(HostServiceProtocol.Question.self, from: Data(json.utf8))
+        }
+        #expect(try decode(",\"allow_other\":false").allowOther == false)
+        #expect(try decode(",\"allow_other\":true").allowOther == true)
+        #expect(try decode("").allowOther == nil)
+    }
+
     @Test("單題單選打字:要按送出才送(打字後才出現送出鈕)")
     func singleQuestionCustomTextNeedsSendButton() {
         var session = Self.session([Self.question("Q1")])

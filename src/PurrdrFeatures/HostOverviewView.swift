@@ -137,6 +137,13 @@ struct HostOverviewView: View {
                         .accessibilityElement(children: .combine)
                         .accessibilityAddTraits(.isStaticText)
                         .accessibilityIdentifier("hosts.tool.loginShell.unavailable")
+                } else if isReadOnly {
+                    // 唯讀裝置進不了登入 Shell(#1110):入口留著,用白話說明為什麼不能點。
+                    HostRowLabel(title: "Login Shell", subtitle: "This device can only look, so it can’t open a terminal on this host.")
+                        .foregroundStyle(.secondaryText)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityAddTraits(.isStaticText)
+                        .accessibilityIdentifier("hosts.tool.loginShell.readOnly")
                 } else {
                     NavigationLink(value: SettingsRoute.loginShell(overview.host)) {
                         HostRowLabel(title: "Login Shell")
@@ -266,11 +273,29 @@ struct HostStatusRow: View {
                         }
                     }
                     action
+                    offlineDiagnosis
                 }
             }
             .padding(.vertical, 4)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("hosts.status")
+        }
+    }
+
+    /// 連不上時的分段診斷(#890):與新增主機、編輯主機的連線失敗畫面同一個元件;進階資訊預設收起,點開才顯示。
+    @ViewBuilder
+    private var offlineDiagnosis: some View {
+        if let diagnosis = overview.offlineDiagnosis {
+            DisclosureGroup {
+                ConnectionFailureView(
+                    message: DisplayedError(diagnosis.headline, category: "ConnectionDiagnosis", code: diagnosis.failedSegment.map { String(describing: $0.kind) } ?? "unknown"),
+                    diagnosis: diagnosis, details: diagnosis.rawReason, area: "HostOverviewView", idPrefix: "hostOverview")
+                    .padding(.top, 6)
+            } label: {
+                Text("Find Out Why")
+                    .accessibilityIdentifier("hosts.status.diagnosisToggle")
+            }
+            .font(.footnote)
         }
     }
 
@@ -284,7 +309,7 @@ struct HostStatusRow: View {
 
     private var subtitle: Text {
         switch overview.status {
-        case .demo: Text("Try Purrdr with sample conversations. Nothing connects to a computer.")
+        case .demo: Text("Try Purrdr with sample conversations. Nothing connects to a host.")
         case .connecting, .online: Text(verbatim: connectionText)
         case .readOnly: Text("This device can only look. It can’t send or answer.")
         case .offline(let message, let last):
@@ -378,6 +403,7 @@ extension HostOverview {
         case .tailscaleSSH: parts.append(String(localized: "Tailscale SSH"))
         case .openSSH: parts.append(String(localized: "SSH"))
         case .https: parts.append(String(localized: "HTTPS"))
+        case .relay: parts.append(String(localized: "Relay Mode"))
         case nil: break
         }
         if let address {

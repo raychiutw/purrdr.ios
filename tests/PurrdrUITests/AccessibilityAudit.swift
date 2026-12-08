@@ -154,6 +154,19 @@ final class AccessibilityAuditContext {
         }
     }
 
+    /// 浮在對話上方的玻璃容器:核准的拒絕理由提示卡(`.bar` 材質)與 Demo 退出膠囊(tab bar 上方的系統 bottom accessory)。
+    /// 只用在對比規則(量截圖);觸控目標與截斷一律照常檢查。
+    lazy var floatingGlassFrames: [CGRect] = ["composer.denyReasonHint", "demo.exit"].compactMap { identifier in
+        let element = app.descendants(matching: .any)[identifier].firstMatch
+        return element.exists && !element.frame.isEmpty ? element.frame : nil
+    }
+
+    /// 元素(以中線判斷)在浮動玻璃容器裡。
+    func isInFloatingGlass(_ frame: CGRect) -> Bool {
+        let middle = CGPoint(x: frame.midX, y: frame.midY)
+        return floatingGlassFrames.contains { $0.contains(middle) }
+    }
+
     /// 印出這次判斷用的玻璃區域(稽核紀錄)。
     func describeBars() -> String {
         "導覽列 \(navigationBars) 底部 \(bottomBars) slash \(String(describing: slashMenu)) 視窗 \(window)"
@@ -221,6 +234,14 @@ enum AccessibilityAuditExclusions {
         ) { issue, context in
             guard let element = issue.element, element.elementType == .staticText,
                   context.isInBottomEdgeBand(element.frame) else { return false }
+            return (measuredTextContrast(element) ?? 0) >= 4.5
+        },
+        Rule(
+            types: .contrast,
+            reason: "浮動玻璃容器(拒絕理由提示卡、Demo 退出膠囊)裡的文字:audit 取樣到底下模糊的對話內容,"
+                + "但元素截圖實際量到的文字對背景 ≥ 4.5:1(截圖量測見 `measuredTextContrast`,量不到或不足一律算失敗);只管對比,觸控目標與截斷不排除"
+        ) { issue, context in
+            guard let element = issue.element, context.isInFloatingGlass(element.frame) else { return false }
             return (measuredTextContrast(element) ?? 0) >= 4.5
         },
         Rule(

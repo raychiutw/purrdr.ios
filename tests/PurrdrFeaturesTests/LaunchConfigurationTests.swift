@@ -28,6 +28,13 @@ struct LaunchConfigurationTests {
         #expect(!parse(.uiTestingAnimations).disablesAnimations)
     }
 
+    @Test("-uiTestingLiveActivityOff 模擬系統設定關掉即時動態;沒帶 -uiTesting 不生效")
+    func liveActivityOffFlag() {
+        #expect(parse(.uiTesting, .uiTestingLiveActivityOff).disablesLiveActivity)
+        #expect(!parse(.uiTesting).disablesLiveActivity)
+        #expect(!parse(.uiTestingLiveActivityOff).disablesLiveActivity)
+    }
+
     @Test("-uiTestingPlusOff 模擬上架版(Plus 關閉),與會員情境互不影響;沒帶 -uiTesting 不生效")
     func plusOffFlag() {
         #expect(parse(.uiTesting, .uiTestingPlusOff).disablesPlus)
@@ -43,9 +50,13 @@ struct LaunchConfigurationTests {
         let table: [(LaunchFlag, LaunchConfiguration.DemoScenario)] = [
             (.demoTailscaleCheck, .tailscaleCheck), (.demoTranscriptPending, .transcriptPending),
             (.demoLargeOutputOnPrompt, .largeOutputOnPrompt), (.demoToolBurst, .toolBurst),
-            (.demoAgentFiles, .agentFiles), (.demoSentImages, .sentImages), (.demoAntigravity, .antigravity),
+            (.demoAgentFiles, .agentFiles), (.demoSentImages, .sentImages), (.demoAntigravity, .antigravity), (.demoLongToolOutput, .longToolOutput),
             (.demoNeedsYouWithStatusBanner, .needsYouWithStatusBanner), (.demoNeedsYouLater, .needsYouLater),
             (.demoGoesOffline, .goesOffline), (.demoUsageReadDelayed, .usageReadDelayed), (.demoAgentIntegration, .agentIntegration),
+            (.demoDeviceApproval, .deviceApproval),
+            (.demoDeviceApprovalMany, .deviceApprovalMany),
+            (.demoCodexTitleHostTooOld, .codexTitleHostTooOld),
+            (.demoCodexRequests, .codexRequests),
         ]
         #expect(table.count == LaunchConfiguration.DemoScenario.priorityOrder.count)
         for (flag, expected) in table { #expect(parse(flag).demoScenario == expected, "\(flag)") }
@@ -123,9 +134,20 @@ struct LaunchConfigurationTests {
         #expect(config.simulatesVideo && config.appLockEnabled && config.pushTestFails)
         #expect(config.simulatesFileUpload && config.seedsOversizedClipboard && config.seedsLargeImageClipboard)
         #expect(config.seededHosts.contains(.pairedHTTPS))
+        // 「另有 Agent 等你」列:UI 測試預設隱藏(Demo 的 weather-app 一直在等核准,會把每個聊天往上推),要帶旗標才顯示;正式環境一律顯示。
+        #expect(parse(.uiTesting).hidesOtherAgentsWaiting)
+        #expect(!parse(.uiTesting, .showOtherAgentsWaiting).hidesOtherAgentsWaiting)
+        #expect(!parse().hidesOtherAgentsWaiting)
         let none = parse(.uiTesting)
         #expect(!none.showsDemoCompanions && !none.selectsDemo && !none.hasNoHosts && !none.showsWelcome)
         #expect(!none.simulatesFileUpload && !none.seedsOversizedClipboard && !none.seedsLargeImageClipboard && !none.promptsHostKey)
+    }
+
+    @Test("中繼模式情境:只在 UI 測試生效,掃描替身的內容帶中繼欄位")
+    func relayMode() {
+        #expect(parse(.uiTesting, .uiTestingRelayMode).enablesRelayMode)
+        #expect(!parse(.uiTestingRelayMode).enablesRelayMode)
+        #expect(!parse(.uiTesting).enablesRelayMode)
     }
 
     @Test("閱讀位移量測只在 UI 測試開啟")

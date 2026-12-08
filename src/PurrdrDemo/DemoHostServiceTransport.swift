@@ -119,7 +119,7 @@ actor DemoHostServiceSession: WebSocketSession {
     private func handle(_ message: HostServiceProtocol.ClientMessage) async {
         switch message {
         case .hello(let hello):
-            reply(.welcome(Self.welcome(for: hello)))
+            reply(.welcome(Self.welcome(for: hello, scenario: host.scenario)))
         case .agentsList(let request):
             await answer(request.requestId, method: "session.snapshot", params: [:]) { result in
                 guard let snapshot = result["snapshot"] as? [String: Any] else { return nil }
@@ -163,6 +163,15 @@ actor DemoHostServiceSession: WebSocketSession {
             await conversationOpen(request)
         case .conversationOlder(let request):
             await conversationOlder(request)
+        case .conversationToolOutput(let request):
+            // 只有 `-demoLongToolOutput` 的那則輸出有全文;其他來源與主機一樣當作不符。
+            if request.source == DemoToolOutput.source,
+               let page = ToolOutputPage.slice(of: DemoToolOutput.full, offset: request.offset ?? 0, maxBytes: request.maxBytes ?? ToolOutputLimits.maximumPageBytes) {
+                reply(.conversationToolOutputResult(.init(
+                    requestId: request.requestId, text: page.text, offset: page.offset, nextOffset: page.nextOffset, totalBytes: page.totalBytes)))
+            } else {
+                await fail(request.requestId, TranscriptReadError.invalidReference)
+            }
         case .conversationClose(let request):
             transcriptFollows.removeValue(forKey: request.streamId)?.cancel()
             reply(.conversationCloseResult(.init(requestId: request.requestId)))
@@ -312,6 +321,39 @@ actor DemoHostServiceSession: WebSocketSession {
                     requestId: request.requestId, restored: wasByPurrdr, reason: wasByPurrdr ? nil : .notInstalledByPurrdr,
                     integration: Self.integration(request.agent, missing: state.agentIntegrationMissing, byPurrdr: state.agentIntegrationInstalledByPurrdr)))
             }
+        case .codexPaneTitleStatus(let request):
+            await serve(request.requestId) {
+                .codexPaneTitleStatusResult(.init(requestId: request.requestId, setting: Self.codexSetting(await host.protocolState.codexTitle)))
+            }
+        case .codexPaneTitleInstall(let request):
+            await serve(request.requestId) {
+                let current = await host.protocolState.codexTitle
+                switch current.state {
+                case .codexNotFound:
+                    return .errorMessage(.init(requestId: request.requestId, code: .codexPaneTitleConfigNotFound, message: "not found"))
+                case .configUnreadable:
+                    return .errorMessage(.init(requestId: request.requestId, code: .codexPaneTitleConfigUnsafe, message: "unsafe"))
+                case .notEnabled:
+                    await host.updateProtocolState { $0.codexTitle = .init(state: .enabled, installedByPurrdr: true) }
+                default: break
+                }
+                return .codexPaneTitleInstallResult(.init(
+                    requestId: request.requestId, setting: Self.codexSetting(await host.protocolState.codexTitle), restartRequired: true))
+            }
+        case .codexPaneTitleRestore(let request):
+            await serve(request.requestId) {
+                let before = await host.protocolState.codexTitle
+                let restored = before.state == .enabled && before.installedByPurrdr
+                if restored { await host.updateProtocolState { $0.codexTitle = .init(state: .notEnabled) } }
+                return .codexPaneTitleRestoreResult(.init(
+                    requestId: request.requestId, restored: restored, reason: restored ? nil : .notInstalledByPurrdr,
+                    setting: Self.codexSetting(await host.protocolState.codexTitle)))
+            }
+        case .deviceApprovalsSubscribe(let request):
+            let pending = await host.protocolState.deviceApprovalPending
+            reply(.deviceApprovalsSubscribeResult(.init(requestId: request.requestId, streamId: request.streamId, pending: pending)))
+        case .deviceApprovalAnswer(let request):
+            await answerDeviceApproval(request)
         case .agentRequestsSubscribe(let request):
             await subscribeToRequests(request)
         case .agentRequestsUnsubscribe(let request):
@@ -364,12 +406,15 @@ actor DemoHostServiceSession: WebSocketSession {
         case .slashList(let request):
             await serve(request.requestId) { .slashListResult(DemoSlashList.result(requestID: request.requestId, paneID: request.paneId)) }
         case .pushStatus(let request):
-            await serve(request.requestId) { await { let push = await Self.pushState(host, device: request.deviceId); return .pushStatusResult(.init(requestId: request.requestId, pluginInstalled: push.installed, paired: push.paired, otherDevices: push.others)) }() }
+            await serve(request.requestId) { await { let push = await Self.pushState(host, device: request.deviceId); return .pushStatusResult(.init(requestId: request.requestId, pluginInstalled: push.installed, paired: push.paired, otherDevices: push.others, includePreview: push.paired ? push.preview : nil, notifyShellDone: push.paired ? push.shellDone : nil)) }() }
         case .pushInstall(let request):
             await serve(request.requestId) {
                 await host.updateProtocolState {
                     $0.pushPluginInstalled = true
                     $0.pushPairings[request.deviceId] = request.pairing.muted ?? []
+                    if request.pairing.includePreview == true { $0.pushPreviews.insert(request.deviceId) } else { $0.pushPreviews.remove(request.deviceId) }
+                    // 沒帶就是開。
+                    if request.pairing.notifyShellDone == false { $0.pushShellDoneOff.insert(request.deviceId) } else { $0.pushShellDoneOff.remove(request.deviceId) }
                 }
                 return await { let push = await Self.pushState(host, device: request.deviceId); return .pushInstallResult(.init(requestId: request.requestId, pluginInstalled: push.installed, paired: push.paired, otherDevices: push.others)) }()
             }
@@ -377,6 +422,8 @@ actor DemoHostServiceSession: WebSocketSession {
             await serve(request.requestId) {
                 await host.updateProtocolState {
                     $0.pushPairings[request.deviceId] = nil
+                    $0.pushPreviews.remove(request.deviceId)
+                    $0.pushShellDoneOff.remove(request.deviceId)
                     // 最後一支裝置移除時,外掛一起移除(與主機服務相同)。
                     if $0.pushPairings.isEmpty { $0.pushPluginInstalled = false }
                 }
@@ -387,7 +434,16 @@ actor DemoHostServiceSession: WebSocketSession {
                 guard await host.protocolState.pushPairings[request.deviceId] != nil else {
                     return .errorMessage(.init(requestId: request.requestId, code: .pushNotPaired, message: "not paired"))
                 }
-                await host.updateProtocolState { $0.pushPairings[request.deviceId] = request.muted }
+                await host.updateProtocolState {
+                    $0.pushPairings[request.deviceId] = request.muted
+                    // 沒給(只改靜音)保留原設定。
+                    if let includePreview = request.includePreview {
+                        if includePreview { $0.pushPreviews.insert(request.deviceId) } else { $0.pushPreviews.remove(request.deviceId) }
+                    }
+                    if let notify = request.notifyShellDone {
+                        if notify { $0.pushShellDoneOff.remove(request.deviceId) } else { $0.pushShellDoneOff.insert(request.deviceId) }
+                    }
+                }
                 return await { let push = await Self.pushState(host, device: request.deviceId); return .pushUpdateMutedResult(.init(requestId: request.requestId, pluginInstalled: push.installed, paired: push.paired, otherDevices: push.others)) }()
             }
         // Workspace 與 Tab 的操作(#458、#537):Demo 的 herdr 支援改名、關閉、新增 Tab 與啟動 Agent,照轉;
@@ -440,6 +496,10 @@ actor DemoHostServiceSession: WebSocketSession {
         }
     }
 
+    private static func codexSetting(_ title: DemoHost.ProtocolState.CodexTitle) -> HostServiceProtocol.CodexPaneTitleSetting {
+        .init(state: title.state, installedByPurrdr: title.installedByPurrdr, path: ".codex/config.toml")
+    }
+
     private static func integration(_ agent: String, missing: Set<String>, byPurrdr: Set<String>) -> HostServiceProtocol.AgentIntegration {
         let isMissing = missing.contains(agent)
         return HostServiceProtocol.AgentIntegration(
@@ -447,11 +507,19 @@ actor DemoHostServiceSession: WebSocketSession {
             installedByPurrdr: byPurrdr.contains(agent))
     }
 
-    private static func welcome(for hello: HostServiceProtocol.Hello) -> HostServiceProtocol.Welcome {
-        HostServiceProtocol.Welcome(
+    private static func welcome(for hello: HostServiceProtocol.Hello, scenario: DemoHost.Scenario) -> HostServiceProtocol.Welcome {
+        var features = ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "agent_integration", "folder_upload", "pane_presence", "slash_list_context", "authorized_key_restore", "device_revoke_self", "deny_reason", "push_preview", "push_shell_done"]
+        // Codex 標題設定(#1014):只有 `codexTitleHostTooOld` 情境不宣告(演出主機服務太舊)。
+        if scenario != .codexTitleHostTooOld { features.append("codex_pane_title") }
+        // Codex 手機核准(#1048):只有 `codexRequests` 情境宣告(其他情境的 Demo 主機不會有 Codex 請求)。
+        if scenario == .codexRequests { features.append("codex_approval") }
+        // 新裝置核准只在對應情境宣告(#904),其他情境的 Demo 主機沒有這項能力。
+        let offersApproval = scenario == .deviceApproval || scenario == .deviceApprovalMany
+        if offersApproval { features.append(DeviceApprovalFeature.name) }
+        return HostServiceProtocol.Welcome(
             requestId: hello.requestId, protocolVersion: HostServiceProtocol.version, hostServiceVersion: hostServiceVersion,
             herdr: .init(version: "0.9.5", protocol: 22, capabilities: []), readOnly: false, homeDirectory: homeDirectory,
-            hostId: "demo-host", features: ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "you_should_know_actions", "agent_integration", "folder_upload", "pane_presence", "slash_list_context", "authorized_key_restore", "device_revoke_self"])
+            hostId: "demo-host", features: features)
     }
 
     /// 對 `DemoHost` 的 herdr 通道送一個請求，結果交給 `makeReply`;herdr 回錯誤時照實轉成協定錯誤。
@@ -845,9 +913,11 @@ actor DemoHostServiceSession: WebSocketSession {
 
     /// 先確認連得到主機，再回 `makeReply` 的結果。
     /// 推播外掛的狀態(四種 `push.*` 結果同一個形狀):外掛裝了沒、這支裝置配對了沒、其他配對的裝置數。
-    private static func pushState(_ host: DemoHost, device: String) async -> (installed: Bool, paired: Bool, others: Int) {
+    private static func pushState(_ host: DemoHost, device: String) async -> (installed: Bool, paired: Bool, others: Int, preview: Bool, shellDone: Bool) {
         let state = await host.protocolState
-        return (state.pushPluginInstalled, state.pushPairings[device] != nil, state.pushPairings.keys.filter { $0 != device }.count)
+        return (
+            state.pushPluginInstalled, state.pushPairings[device] != nil, state.pushPairings.keys.filter { $0 != device }.count,
+            state.pushPreviews.contains(device), !state.pushShellDoneOff.contains(device))
     }
 
     private func serve(_ requestID: String, _ makeReply: () async throws -> HostServiceProtocol.ServerMessage) async {
@@ -940,6 +1010,32 @@ actor DemoHostServiceSession: WebSocketSession {
             requestId: request.requestId, streamId: request.streamId, pending: await host.agentRequests.pending())))
     }
 
+    /// 核准要輸入新裝置畫面上的驗證碼:不對就說不符,錯滿次數主機把請求作廢;拒絕直接結束這筆。
+    private func answerDeviceApproval(_ request: HostServiceProtocol.DeviceApprovalAnswer) async {
+        func fail(_ code: HostServiceProtocol.ErrorCode, _ message: String) {
+            reply(.errorMessage(.init(requestId: request.requestId, code: code, message: message)))
+        }
+        let state = await host.protocolState
+        guard state.deviceApprovalPending.contains(where: { $0.approvalId == request.approvalId }) else {
+            return fail(.deviceApprovalClosed, "approval closed")
+        }
+        if request.approve, request.verificationCode != DemoDeviceApproval.code {
+            let mismatches = state.deviceApprovalMismatches + 1
+            let closes = mismatches >= DemoDeviceApproval.maximumMismatches
+            await host.updateProtocolState {
+                $0.deviceApprovalMismatches = mismatches
+                if closes { $0.deviceApprovalPending.removeAll() }
+            }
+            return closes ? fail(.deviceApprovalClosed, "approval closed") : fail(.deviceApprovalCodeMismatch, "code mismatch")
+        }
+        await host.updateProtocolState {
+            $0.deviceApprovalPending.removeAll { $0.approvalId == request.approvalId }
+            $0.deviceApprovalMismatches = 0
+        }
+        reply(.deviceApprovalAnswerResult(.init(
+            requestId: request.requestId, approvalId: request.approvalId, outcome: request.approve ? .approved : .denied)))
+    }
+
     private func unsubscribeFromRequests(_ request: HostServiceProtocol.AgentRequestsUnsubscribe) async {
         if let stream = requestStreams.removeValue(forKey: request.streamId) {
             stream.forwarding.cancel()
@@ -969,7 +1065,11 @@ actor DemoHostServiceSession: WebSocketSession {
         default: key = "3"
         }
         _ = try? await herdrRequest(method: "pane.send_keys", params: ["pane_id": paneID, "keys": [key]])
-        reply(.permissionAnswerResult(.init(requestId: request.requestId, agentRequestId: request.agentRequestId)))
+        // Codex 的拒絕理由是另以一則訊息送進同一輪:Demo 演出沒送到(`message_delivered: false`),畫面說明已拒絕但理由沒傳到。
+        let isCodex = await host.agentRequests.isCodexRequest(request.agentRequestId)
+        let reasonNotDelivered = isCodex && request.decision == .deny && request.message != nil
+        reply(.permissionAnswerResult(.init(
+            requestId: request.requestId, agentRequestId: request.agentRequestId, messageDelivered: reasonNotDelivered ? false : nil)))
     }
 
     private func answerQuestion(_ request: HostServiceProtocol.QuestionAnswer) async {

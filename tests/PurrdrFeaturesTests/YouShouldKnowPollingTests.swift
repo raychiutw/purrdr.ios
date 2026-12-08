@@ -31,9 +31,7 @@ struct YouShouldKnowPollingTests {
     }
 
     private func waitUntil(_ condition: () async -> Bool) async throws {
-        for _ in 0..<2000 where !(await condition()) {
-            try await Task.sleep(for: .milliseconds(5))
-        }
+        await pollWhile { !(await condition()) }
         #expect(await condition())
     }
 

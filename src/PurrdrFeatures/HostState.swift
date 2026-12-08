@@ -21,7 +21,14 @@ package final class HostState {
     /// 這支裝置是否配對成唯讀:聊天與主機總頁共用這一份,任一處偵測到唯讀兩邊都切換。
     package let readOnly = ReadOnlyDeviceTracker()
 
+    /// 主機服務有沒有 `login_shell` 能力(HTTPS 主機連上、讀過握手後才知道;還沒讀到是 `nil`,SSH 與 Demo 主機不看這個)。
+    package private(set) var hasLoginShell: Bool?
+
     package init() {}
+
+    package func setHasLoginShell(_ supported: Bool?) {
+        hasLoginShell = supported
+    }
 
     package func dismissUpdate(_ offered: String?) {
         dismissedUpdate = offered

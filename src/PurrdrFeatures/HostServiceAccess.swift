@@ -14,8 +14,16 @@ public struct HostServiceAccess {
     public let deviceName: String
     /// 依位址與權杖來源建立主機連線(權杖在撥號時才讀)。
     public let makeConnection: @MainActor (HostServiceAddress, @escaping @Sendable () throws -> String?) -> any HostConnection
+    /// 依中繼設定與權杖來源建立中繼模式的主機連線(#979);`nil`(沒有登入後台的組合、舊測試)時中繼主機一律以 `unsupported` 失敗,不連網路。
+    public let makeRelayConnection: (@MainActor (RelayAddress, @escaping @Sendable () throws -> String?) -> any HostConnection)?
     /// 取代 SSH 主機經橋接連主機服務的連線(測試替身用);`nil` 用真的 SSH 橋接。
     public let makeBridgeConnection: (@MainActor (HostConfiguration, any HostChannel) -> any HostConnection)?
+    /// 純中繼配對的連線端(#1045);沒有中繼執行設定(沒登入後台的組合、UI 測試)時 `nil`。
+    public let relayPairingClient: RelayPairingClient?
+    /// 中繼模式的執行設定(啟用已存主機用,#1045);沒有時不能啟用。
+    public let relayRuntime: RelayRuntime?
+    /// UI 測試的假中繼(#1098):中繼配對與啟用走 `RelayUITestingFakes`,不連網路;正式 app 恆為 `false`。
+    package let usesRelayFakes: Bool
     /// app 版本:握手(`hello.app_version`)帶給主機服務,SSH 橋接與 HTTPS 一樣;沒帶的連線只收到舊版認得的錯誤碼(#783)。
     public let appVersion: String?
 
@@ -26,8 +34,14 @@ public struct HostServiceAccess {
             HTTPSHostConnection(address: $0, deviceToken: $1)
         },
         makeBridgeConnection: (@MainActor (HostConfiguration, any HostChannel) -> any HostConnection)? = nil,
-        appVersion: String? = nil
+        makeRelayConnection: (@MainActor (RelayAddress, @escaping @Sendable () throws -> String?) -> any HostConnection)? = nil,
+        relayPairingClient: RelayPairingClient? = nil, relayRuntime: RelayRuntime? = nil,
+        appVersion: String? = nil, usesRelayFakes: Bool = false
     ) {
+        self.usesRelayFakes = usesRelayFakes
+        self.relayRuntime = relayRuntime
+        self.relayPairingClient = relayPairingClient
+        self.makeRelayConnection = makeRelayConnection
         self.appVersion = appVersion
         self.tokens = tokens
         self.pairing = pairing
@@ -48,6 +62,122 @@ public struct HostServiceAccess {
         let tokens = tokens
         let id = host.id
         return makeConnection(address) { try tokens.deviceToken(for: id) }
+    }
+
+    /// 已存的中繼主機的連線:同一份主機服務協定與裝置權杖,傳輸換成中繼(#979)。
+    @MainActor
+    func connection(for host: HostConfiguration, relay: RelayAddress) -> any HostConnection {
+        guard let makeRelayConnection else { return FailingHostConnection(error: HostServiceError.unsupported("relay")) }
+        let tokens = tokens
+        let id = host.id
+        return makeRelayConnection(relay) { try tokens.deviceToken(for: id) }
+    }
+}
+
+/// 中繼模式在正式 app 的執行設定(#979、#1047):後台會員工作階段(領憑證;中繼服務網址由後台隨憑證下發,依 production／stage 各自的值)、這支裝置的推播裝置 id。
+/// 沒建立時(沒有登入後台的組合)中繼主機以 `unsupported` 失敗,不連網路。
+public struct RelayRuntime: Sendable {
+    public var session: MemberSession
+    public var deviceID: @Sendable () throws -> PushDeviceID
+    public var connecting: any RelayWireConnecting
+    /// 後台說會員沒開通中繼模式時呼叫(組合根據此隱藏中繼模式選項,#980)。
+    public var onNotEnabled: (@Sendable () -> Void)?
+    /// 後台 `POST /v1/relay/host-ticket` 的完整網址(依環境);啟用已存主機的中繼模式時交給主機服務(#1045)。沒給就不能啟用。
+    public var hostTicketURL: URL?
+
+    public init(
+        session: MemberSession, deviceID: @escaping @Sendable () throws -> PushDeviceID,
+        connecting: any RelayWireConnecting = URLSessionRelayWireConnecting(),
+        onNotEnabled: (@Sendable () -> Void)? = nil, hostTicketURL: URL? = nil
+    ) {
+        self.hostTicketURL = hostTicketURL
+        self.session = session
+        self.deviceID = deviceID
+        self.connecting = connecting
+        self.onNotEnabled = onNotEnabled
+    }
+
+    /// 給 `HostServiceAccess(makeRelayConnection:)`:`HTTPSHostConnection` 加上中繼傳輸(同一份主機服務協定)。
+    public func connectionFactory(appVersion: String?) -> @MainActor (RelayAddress, @escaping @Sendable () throws -> String?) -> any HostConnection {
+        let runtime = self
+        return { address, token in
+            let tickets = DeferredRelayTickets(runtime: runtime, keyHash: address.keyHash)
+            return HTTPSHostConnection(
+                transport: RelayHostServiceTransport(
+                    hostPublicKey: address.hostPublicKeyData, tickets: tickets, connecting: runtime.connecting),
+                deviceToken: { try token() }, appVersion: appVersion)
+        }
+    }
+}
+
+extension RelayRuntime {
+    /// 啟用已存的 HTTPS 主機的中繼模式(#1045):經那條既有連線請主機服務登錄,後台註冊雜湊。
+    public func enroll(on connection: HTTPSHostConnection, name: String?) async throws -> RelayAddress {
+        let runtime = self
+        let enrollment = RelayEnrollment(host: HostServiceRelayInstaller(connection: connection), backend: session)
+        return try await enrollment.enroll(name: name) { keyHash in
+            // 中繼服務網址由後台隨憑證下發:雜湊註冊後才領得到。
+            guard let hostTicket = runtime.hostTicketURL else { throw RelayEndpointError.notProvisioned }
+            let grant = try await MemberRelayTickets(
+                session: runtime.session, keyHash: keyHash, deviceID: runtime.deviceID(), onNotEnabled: runtime.onNotEnabled
+            ).ticket()
+            // 後台還沒下發中繼網址就是還沒開通:先擋下,不把配對裝到主機上。
+            guard grant.relayURL != nil else { throw RelayEndpointError.notProvisioned }
+            return RelayEndpoints(hostTicket: hostTicket)
+        }
+    }
+
+    /// 刪掉沒存成的啟用:後台撤銷那組雜湊(主機上的設定留著,下次啟用會換掉)。
+    public func discard(_ address: RelayAddress) async {
+        await RelayEnrollment(host: NoRelayHost(), backend: session).revoke(address)
+    }
+
+    /// 純中繼配對的連線端(#1045):領憑證用會員工作階段與這支裝置的 id,連線用同一個中繼連線器。
+    public func pairingClient() -> RelayPairingClient {
+        let runtime = self
+        return RelayPairingClient(
+            tickets: { keyHash in DeferredRelayTickets(runtime: runtime, keyHash: keyHash) }, connecting: connecting)
+    }
+}
+
+/// 只為了用 `RelayEnrollment.revoke`:不碰主機。
+private struct NoRelayHost: RelayHostInstalling {
+    func hostNoisePublicKey() async throws -> Data { throw RelayEnrollmentError.hostLacksRelay }
+    func installedKeyHash() async throws -> String? { nil }
+    func install(key: String, endpoints: RelayEndpoints) async throws {}
+}
+
+/// 「會員沒開通中繼模式」的訊號(#980、#1047):中繼連線在背景執行緒領憑證時發現,組合根在會員 model 建好後才接上處理。
+/// `ProductionEnvironment` 建連線時還沒有 `MemberModel`,所以先給這個轉接盒,`AppAssembly` 再設 `handler`。
+public final class RelayNotEnabledReporter: Sendable {
+    private let handlerBox = Mutex<(@MainActor @Sendable () -> Void)?>(nil)
+
+    public init() {}
+
+    /// 在主執行緒執行的處理(例如 `member.reportRelayNotEnabled()`)。
+    public var handler: (@MainActor @Sendable () -> Void)? {
+        get { handlerBox.withLock { $0 } }
+        set { handlerBox.withLock { $0 = newValue } }
+    }
+
+    /// 給 `RelayRuntime(onNotEnabled:)`:可從任何執行緒呼叫,處理丟到主執行緒。
+    public var report: @Sendable () -> Void {
+        { [self] in
+            let handler = handler
+            Task { @MainActor in handler?() }
+        }
+    }
+}
+
+/// 連線時才讀裝置 id、領憑證(裝置 id 在 Keychain,讀取可能失敗)。
+private struct DeferredRelayTickets: RelayTicketProviding {
+    let runtime: RelayRuntime
+    let keyHash: String
+
+    func ticket() async throws -> RelayTicketGrant {
+        try await MemberRelayTickets(
+            session: runtime.session, keyHash: keyHash, deviceID: runtime.deviceID(), onNotEnabled: runtime.onNotEnabled
+        ).ticket()
     }
 }
 
@@ -118,12 +248,16 @@ struct UnsupportedHostChannel: HostChannel {
 extension HostServiceAccess {
     /// 正式 app:權杖存 Keychain,連線經 `URLSession`(系統 TLS)。
     /// - Parameter diagnostics: 連線診斷(#689):Console category `https`;沒有就不記。
-    public static func system(deviceName: String, appVersion: String?, diagnostics: DiagnosticEvents? = nil) -> HostServiceAccess {
+    /// - Parameter relay: 中繼模式的執行設定(#1047:領憑證的會員工作階段與裝置 id,中繼網址由後台下發);`nil` 時中繼主機以 `unsupported` 失敗。
+    public static func system(
+        deviceName: String, appVersion: String?, diagnostics: DiagnosticEvents? = nil, relay: RelayRuntime? = nil
+    ) -> HostServiceAccess {
         HostServiceAccess(tokens: KeychainDeviceTokenStore(), deviceName: deviceName, makeConnection: { address, token in
             HTTPSHostConnection(
                 address: address, deviceToken: token, appVersion: appVersion,
                 diagnostics: diagnostics.map { HTTPSConnectionLog.events($0, host: address.hostName) })
-        }, appVersion: appVersion)
+        }, makeRelayConnection: relay?.connectionFactory(appVersion: appVersion),
+            relayPairingClient: relay?.pairingClient(), relayRuntime: relay, appVersion: appVersion)
     }
 
     /// UI 測試：不連網路、權杖只在記憶體。配對碼 `K7QM-2XPA` 換得權杖、`R3AD-0NLY` 換得唯讀權杖、`OLD0-CODE` 過期、其他不對;
@@ -135,10 +269,20 @@ extension HostServiceAccess {
     public static func uiTesting(
         base: any HostConnection = FailingHostConnection(error: HostServiceError.unsupported("ui-testing")),
         hostServiceVersion: String = FixedHostServiceReleases.uiTestingLatestVersion, pairedHosts: [UUID] = [],
-        directory: (any DirectoryBrowsing)? = nil
+        directory: (any DirectoryBrowsing)? = nil, relayFakes: Bool = false
     ) -> HostServiceAccess {
         let tokens = InMemoryDeviceTokenStore(tokens: Dictionary(pairedHosts.map { ($0, UITestingHostServiceConnection.token) }, uniquingKeysWith: { first, _ in first }))
         let pairing = HostServicePairing(http: UITestingHostServiceHTTP())
+        // 拆成獨立的具名變數:放在三元運算式裡,Xcode 27 的 iOS 編譯器會當掉(failed to produce diagnostic);
+        // 編譯器修好後可還原成三元寫法。
+        var relayFake: (@MainActor (RelayAddress, @escaping @Sendable () throws -> String?) -> any HostConnection)?
+        if relayFakes {
+            relayFake = { _, deviceToken in
+                UITestingHostServiceConnection(
+                    base: base, deviceToken: deviceToken, directory: directory,
+                    hostService: UITestingHostServiceState(installedVersion: hostServiceVersion))
+            }
+        }
         return HostServiceAccess(
             tokens: tokens, pairing: pairing, deviceName: "iPhone",
             makeConnection: { _, deviceToken in
@@ -154,12 +298,30 @@ extension HostServiceAccess {
                     hostService: UITestingHostServiceState(installedVersion: hostServiceVersion))
                 connection.rejectsOutdatedStatus = true
                 return connection
-            })
+            },
+            // 中繼主機(`-uiTestingRelayMode`,#1098)的連線也是同一個替身,畫面看到 Demo 的 Agent。
+            makeRelayConnection: relayFake,
+            usesRelayFakes: relayFakes)
     }
 }
 
 /// UI 測試的配對與撤銷：照協定回應，不連網路。
-private struct UITestingHostServiceHTTP: HostServiceHTTPSending {
+private final class UITestingHostServiceHTTP: HostServiceHTTPSending, @unchecked Sendable {
+    /// 待核准情境的配對碼(#904):配對後先是待核准並顯示驗證碼 `pendingApprovalCode`,查詢兩次後被核准。
+    static let pendingApprovalPairingCode = "PEND-0001"
+    static let pendingApprovalCode = "482913"
+    private let lock = NSLock()
+    private var statusPolls = 0
+
+    func get(_ url: URL, bearerToken: String?) async throws -> HostServiceHTTPResponse {
+        guard url.path() == "/v1/pair/status" else { throw HostServiceError.unexpectedResponse }
+        let polls = lock.withLock { statusPolls += 1; return statusPolls }
+        let approval: HostServiceProtocol.PairApproval = polls >= 2
+            ? .init(status: .approved)
+            : .init(status: .pending, verificationCode: Self.pendingApprovalCode, expiresAt: "2099-01-01T00:00:00Z")
+        return HostServiceHTTPResponse(status: 200, body: try JSONEncoder().encode(approval))
+    }
+
     func post(_ url: URL, bearerToken: String?, body: Data?) async throws -> HostServiceHTTPResponse {
         if url.path() == "/v1/revoke" { return HostServiceHTTPResponse(status: 204, body: Data()) }
         let code = body.flatMap { try? JSONDecoder().decode(HostServiceProtocol.PairRequest.self, from: $0) }?.pairingCode
@@ -170,6 +332,11 @@ private struct UITestingHostServiceHTTP: HostServiceHTTPSending {
         case UITestingHostServiceConnection.readOnlyPairingCode:
             let paired = HostServiceProtocol.PairResponse(
                 deviceId: "ui-testing-read-only", deviceToken: UITestingHostServiceConnection.readOnlyToken, readOnly: true)
+            return HostServiceHTTPResponse(status: 200, body: try JSONEncoder().encode(paired))
+        case Self.pendingApprovalPairingCode:
+            let paired = HostServiceProtocol.PairResponse(
+                deviceId: "ui-testing-pending", deviceToken: UITestingHostServiceConnection.token, readOnly: false,
+                approval: .init(status: .pending, verificationCode: Self.pendingApprovalCode, expiresAt: "2099-01-01T00:00:00Z"))
             return HostServiceHTTPResponse(status: 200, body: try JSONEncoder().encode(paired))
         case "OLD0-CODE":
             return try Self.error(.pairingCodeExpired)
@@ -414,6 +581,8 @@ final class UITestingHostServiceState: Sendable {
     private let revokedDevices = Mutex<Set<String>>([])
     /// Claude Code hook 是否已裝(#784):預設已裝。
     let hookActive = Mutex<Bool>(true)
+    /// Antigravity 手機核准是否已開(#970):預設未開。
+    let antigravityHookActive = Mutex<Bool>(false)
 
     init(installedVersion: String) {
         state = Mutex((installedVersion, true))
@@ -478,9 +647,54 @@ extension UITestingHostServiceConnection: ClaudeHooksManaging {
         ClaudeHooksState(isActive: hostService.hookActive.withLock { $0 }, claudeFound: true)
     }
 
+    func installClaudeHooks() async throws -> ClaudeHooksState {
+        try await requireWritable()
+        hostService.hookActive.withLock { $0 = true }
+        return ClaudeHooksState(isActive: true, claudeFound: true)
+    }
+
     func removeClaudeHooks() async throws -> ClaudeHooksState {
         try await requireWritable()
         hostService.hookActive.withLock { $0 = false }
         return ClaudeHooksState(isActive: false, claudeFound: true)
+    }
+}
+
+/// UI 測試的 Codex 標題設定(#1014):交給 Demo 主機的主機服務(記憶體,各情境演出不同狀態);唯讀權杖的寫入被拒。
+extension UITestingHostServiceConnection: CodexPaneTitleManaging {
+    func codexPaneTitleSetting() async throws -> CodexPaneTitleSetting {
+        guard let base = base as? any CodexPaneTitleManaging else { throw HostServiceError.unsupported(HostServiceFeature.codexPaneTitle.capabilityLabel) }
+        return try await base.codexPaneTitleSetting()
+    }
+
+    func installCodexPaneTitle() async throws -> CodexPaneTitleInstallOutcome {
+        try await requireWritable()
+        guard let base = base as? any CodexPaneTitleManaging else { throw HostServiceError.unsupported(HostServiceFeature.codexPaneTitle.capabilityLabel) }
+        return try await base.installCodexPaneTitle()
+    }
+
+    func restoreCodexPaneTitle() async throws -> CodexPaneTitleRestoreOutcome {
+        try await requireWritable()
+        guard let base = base as? any CodexPaneTitleManaging else { throw HostServiceError.unsupported(HostServiceFeature.codexPaneTitle.capabilityLabel) }
+        return try await base.restoreCodexPaneTitle()
+    }
+}
+
+/// UI 測試的 Antigravity 手機核准管理(#970):記憶體裡的狀態;唯讀權杖的寫入被拒。
+extension UITestingHostServiceConnection: AntigravityHooksManaging {
+    func antigravityHooksState() async throws -> AntigravityHooksState {
+        AntigravityHooksState(isActive: hostService.antigravityHookActive.withLock { $0 }, antigravityFound: true)
+    }
+
+    func installAntigravityHooks() async throws -> AntigravityHooksState {
+        try await requireWritable()
+        hostService.antigravityHookActive.withLock { $0 = true }
+        return AntigravityHooksState(isActive: true, antigravityFound: true)
+    }
+
+    func removeAntigravityHooks() async throws -> AntigravityHooksState {
+        try await requireWritable()
+        hostService.antigravityHookActive.withLock { $0 = false }
+        return AntigravityHooksState(isActive: false, antigravityFound: true)
     }
 }

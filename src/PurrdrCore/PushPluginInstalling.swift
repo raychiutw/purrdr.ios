@@ -10,12 +10,32 @@ public struct PushPluginStatus: Sendable, Equatable {
     public var pluginInstalled: Bool
     /// 這台主機上其他裝置的推播配對數(不含這支)。
     public var otherPairedDevices: Int
+    /// 主機服務認得「通知帶內容」(`welcome.features` 有 `push_preview`,#961);舊主機是 `false`,畫面不顯示開關。
+    public var supportsPreview: Bool
+    /// 主機上這支裝置的配對檔有沒有開「通知帶內容」;沒有配對或主機沒回報是 `nil`。
+    public var includePreview: Bool?
+    /// 主機服務認得「指令完成」推播開關(`welcome.features` 有 `push_shell_done`,purrdr.host#246);舊主機是 `false`,畫面不顯示開關。
+    public var supportsShellDone: Bool
+    /// 主機上這支裝置有沒有開「指令完成」推播;沒有配對或主機沒回報是 `nil`。
+    public var notifyShellDone: Bool?
+    /// 主機上這支裝置配對密鑰的雜湊(#955,`welcome.features` 有 `push_status_key_hash`);app 重裝後用它撤銷後台的舊配對。
+    /// 沒有配對或主機不回報是 `nil`。
+    public var keyHash: String?
 
-    public init(user: String?, isPaired: Bool, pluginInstalled: Bool, otherPairedDevices: Int = 0) {
+    public init(
+        user: String?, isPaired: Bool, pluginInstalled: Bool, otherPairedDevices: Int = 0,
+        supportsPreview: Bool = false, includePreview: Bool? = nil, keyHash: String? = nil,
+        supportsShellDone: Bool = false, notifyShellDone: Bool? = nil
+    ) {
         self.user = user
         self.isPaired = isPaired
         self.pluginInstalled = pluginInstalled
         self.otherPairedDevices = otherPairedDevices
+        self.supportsPreview = supportsPreview
+        self.includePreview = includePreview
+        self.supportsShellDone = supportsShellDone
+        self.notifyShellDone = notifyShellDone
+        self.keyHash = keyHash
     }
 }
 
@@ -48,7 +68,10 @@ public protocol PushPluginInstalling: Sendable {
     /// 移除這支裝置的推播配對;沒有其他裝置的配對、且外掛是 Purrdr 裝的，一併移除外掛。
     func remove() async throws
     /// 改寫這支裝置配對的靜音清單，其餘內容不變;沒有配對丟 `PushPluginError.notPaired`。
-    func updateMuted(_ muted: Set<String>) async throws
+    /// 名稱沿用主機服務的 `push.update_muted` 訊息:它同時改寫這支裝置配對檔的靜音清單與(可選的)「通知帶內容」旗標。
+    /// `includePreview` 是 `nil` 時保留配對檔原本的「通知帶內容」設定(舊主機或單純改靜音);有值時一併改寫(#961,要主機服務有 `push_preview`)。
+    /// `notifyShellDone`(purrdr.host#246,要主機服務有 `push_shell_done`)同理:`nil` 保留主機上原值,有值時一併改寫。
+    func updateMuted(_ muted: Set<String>, includePreview: Bool?, notifyShellDone: Bool?) async throws
     /// 外掛已安裝、版本落後 `PushPluginRelease.latestKnownVersion` 時更新(#432);回傳是否執行了更新。
     /// 沒裝外掛不代裝;預設不做事(主機服務自己每輪更新，HTTPS 不需要)。失敗丟 `PushPluginError.pluginUpdateFailed`。
     func updatePluginIfNeeded() async throws -> Bool
@@ -56,6 +79,16 @@ public protocol PushPluginInstalling: Sendable {
 
 extension PushPluginInstalling {
     public func updatePluginIfNeeded() async throws -> Bool { false }
+
+    /// 改靜音清單與「通知帶內容」,「指令完成」維持原樣。
+    public func updateMuted(_ muted: Set<String>, includePreview: Bool?) async throws {
+        try await updateMuted(muted, includePreview: includePreview, notifyShellDone: nil)
+    }
+
+    /// 只改靜音清單,「通知帶內容」與「指令完成」維持原樣。
+    public func updateMuted(_ muted: Set<String>) async throws {
+        try await updateMuted(muted, includePreview: nil, notifyShellDone: nil)
+    }
 }
 
 /// app 認得的推播外掛版本(purrdr.host 0.16.0 發行的 0.3.0);外掛有新版時隨 app 遞增。

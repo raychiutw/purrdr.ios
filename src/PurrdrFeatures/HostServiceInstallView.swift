@@ -22,7 +22,7 @@ struct HostServiceInstallView: View {
                 done
             case .declined:
                 Section {
-                    Text("Nothing was changed on this computer. Purrdr needs the helper to connect.")
+                    Text("Nothing was changed on this host. Purrdr needs the helper to connect.")
                         .accessibilityIdentifier("hostServiceInstall.declined")
                     Button("Try Again") { Task { await model.check() } }
                         .listAction()
@@ -64,7 +64,7 @@ struct HostServiceInstallView: View {
                     .accessibilityIdentifier("hostServiceInstall.change.\(String(describing: change))")
                 }
             } header: {
-                Text("Purrdr will set up this computer:")
+                Text("Purrdr will set up this host:")
             } footer: {
                 Text("You can remove it later from the host page.")
                     .accessibilityIdentifier("hostServiceInstall.removeLater")
@@ -91,7 +91,7 @@ struct HostServiceInstallView: View {
 
     private var done: some View {
         Section {
-            Label("This computer is ready.", systemImage: "checkmark.circle")
+            Label("This host is ready.", systemImage: "checkmark.circle")
                 .accessibilityIdentifier("hostServiceInstall.done")
             Button("Continue", action: finish)
                 .listAction()
@@ -132,7 +132,7 @@ struct HostServiceInstallView: View {
     static func detail(of change: HostServiceInstallChange) -> LocalizedStringKey {
         switch change {
         case .hostService: "A small app that lets your phone talk to your agents."
-        case .autostart: "It starts by itself when you sign in to this computer."
+        case .autostart: "It starts by itself when you sign in to this host."
         case .agentHooks: "Lets you approve Claude Code on your phone."
         }
     }
@@ -142,10 +142,10 @@ struct HostServiceInstallView: View {
         case .consentRequired: "Your approval is needed first."
         case .autostartFailed: "Couldn’t make the helper start automatically."
         case .portTaken: "Another app is using the helper’s address."
-        case .cannotWrite: "Couldn’t save files on this computer. Check its free space and permissions."
-        case .unsupportedHost: "This computer can’t run the Purrdr helper."
-        case .downloadFailed: "Couldn’t download the helper. Check this computer’s internet connection."
-        case .other: "Something went wrong while setting up this computer."
+        case .cannotWrite: "Couldn’t save files on this host. Check its free space and permissions."
+        case .unsupportedHost: "This host can’t run the Purrdr helper."
+        case .downloadFailed: "Couldn’t download the helper. Check this host’s internet connection."
+        case .other: "Something went wrong while setting up this host."
         }
     }
 }

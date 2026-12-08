@@ -165,7 +165,7 @@ struct ComposerAttachmentsTests {
         let task = Task { @MainActor in
             await setup.attachments.addPickedVideo(displayName: "Demo.mov", isReadOnly: false) { VideoSourceFile(try Self.videoSource(size: limit + 1)) }
         }
-        while setup.attachments.videoPreparation?.phase != .shrinking { try await Task.sleep(for: .milliseconds(5)) }
+        await pollWhile(interval: .milliseconds(5)) { setup.attachments.videoPreparation?.phase != .shrinking }
         setup.attachments.cancelVideoPreparation()
         await task.value
         #expect(setup.attachments.items.isEmpty)
@@ -247,7 +247,7 @@ struct ComposerAttachmentsTests {
         let setup = Self.make(uploader: uploader)
         await setup.attachments.addFile(named: "a.txt", size: 1, isReadOnly: false) { Data("a".utf8) }
         let task = Task { @MainActor in try await setup.attachments.upload() }
-        while setup.attachments.uploadProgress == nil { try await Task.sleep(for: .milliseconds(5)) }
+        await pollWhile(interval: .milliseconds(5)) { setup.attachments.uploadProgress == nil }
         setup.attachments.cancelUpload()
         await #expect(throws: CancellationError.self) { try await task.value }
         #expect(setup.attachments.items.count == 1)

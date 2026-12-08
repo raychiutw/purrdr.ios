@@ -178,6 +178,8 @@ public final class HostsModel {
     private let publicModelCatalog: (any PublicModelCatalogFetching)?
     /// 最新的主機服務版本(`checkHostServiceVersions` 從 `hostServiceUpdates.releases` 取得;取不到是 `nil`,#362)。
     private var latestHostServiceVersion: String?
+    /// beta app 啟動檢查的結果(#962):已加入 beta 頻道、落後最新 beta 的主機 → 要提示的 beta 版本。
+    private var betaHostServiceOffers: [UUID: String] = [:]
     /// 連線管理(#759):三種連線方式的 adapter(#563)、網路變化與回前景。
     private var connections: HostConnectionManager!
     /// 列表上每台主機的連線與 model(以主機身分)。
@@ -245,8 +247,12 @@ public final class HostsModel {
         questionDraftsDirectory: URL? = nil,
         diagnostics: DiagnosticLog = .system(category: "hosts"),
         publicModelCatalog: (any PublicModelCatalogFetching)? = nil, sleep: @escaping Sleep = Sleeping.task,
+        relayAvailability: @escaping @MainActor () -> Bool = { false },
+        deviceApprovalModels: (@MainActor (UUID) -> DeviceApprovalsModel?)? = nil,
         makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel
     ) {
+        self.relayAvailability = relayAvailability
+        self.deviceApprovalModelOverride = deviceApprovalModels
         roster = HostRoster(store: store, hostIcons: hostIcons, companions: demoCompanions)
         self.sleep = sleep
         self.skeletonRowCounts = skeletonRowCounts
@@ -288,7 +294,8 @@ public final class HostsModel {
             makeChannel: makeChannel, credentials: credentials, hostService: hostService, pushService: pushService,
             traffic: HostTrafficWiring(meter: { [weak self] in self?.trafficMeter }), diagnostics: diagnostics,
             recordOperatingSystem: { [weak self] operatingSystem, id in self?.recordOperatingSystem(operatingSystem, for: id) },
-            consent: hostConsent, operationTimings: { [weak self] in self?.operationTimings })
+            consent: hostConsent, operationTimings: { [weak self] in self?.operationTimings },
+            recordHostIdentity: { [weak self] fingerprint, id in self?.recordHostIdentity(fingerprint, for: id) })
         connections = HostConnectionManager(
             environment: environment, demoChannel: demoChannel, demoFiles: demoFiles, demoConsent: demoConsent, agentList: agentList,
             pushService: pushService, diagnostics: diagnostics, demoHostService: demoHostService)
@@ -343,6 +350,12 @@ public final class HostsModel {
             }
         }
     }
+    /// 列表上每台主機的新裝置核准來源(#904):有請求時由畫面最上層的提示開出核准畫面。
+    public var deviceApprovalSources: [DeviceApprovalSource] {
+        listedHosts.compactMap { host in
+            members[host]?.deviceApprovals.map { DeviceApprovalSource(host: host, name: name(of: host), model: $0) }
+        }
+    }
     /// 這支裝置已開啟通知的主機名稱(依列表順序);至少一台就算步驟卡的「開啟通知」完成。
     public var notifyingHostNames: [String] {
         hostPushes.notifyingHostNames
@@ -372,10 +385,7 @@ public final class HostsModel {
         member(for: host).planUsageSource(for: agent)
     }
 
-    /// 「⋯」選單要不要有登入 Shell 與檔案：有任何一台支援就有(挑選鈕能選;HTTPS 主機沒有，ADR-0010)。
-    public var anyHostSupportsShell: Bool { !hostOptions { $0.supportsLoginShell }.isEmpty }
-
-    /// 選取中主機沒有登入 Shell 與檔案(HTTPS 主機,ADR-0010)。檔案 tab 顯示「不支援」。
+    /// 選取中主機沒有檔案(HTTPS 主機的檔案 tab 仍只看 SSH,ADR-0010)。檔案 tab 顯示「不支援」。
     public var selectedHostSupportsFiles: Bool {
         guard case .host(let id) = selection, let host = hosts.first(where: { $0.id == id }) else { return true }
         return host.supportsLoginShell
@@ -438,13 +448,39 @@ public final class HostsModel {
         case .demo, .needsPairing, .needsReconfirmation, .herdrTooOld: false
         case .connecting, .online, .readOnly, .offline: true
         }
+        var offlineDiagnosis: ConnectionDiagnosis?
+        if case .offline = status, let error = list?.failureError {
+            offlineDiagnosis = ConnectionDiagnosis(method: method, host: configuration?.ssh?.endpoint.host, error: error)
+        }
         return HostOverview(
-            host: selected, name: name(of: selected), icon: icon(of: selected), status: status, connection: method,
+            offlineDiagnosis: offlineDiagnosis, host: selected, name: name(of: selected), icon: icon(of: selected), status: status, connection: method,
             herdrVersion: herdrVersion, address: configuration.flatMap { usesHostService ? adapter(for: $0).addressDescription(of: $0) : nil },
             showsUsage: hasUsageSource, showsHostService: pairedHostService,
-            showsLoginShell: (configuration?.supportsLoginShell ?? true) && isReady,
+            showsLoginShell: Self.showsLoginShell(configuration, isReady: isReady, state: id.map { state(for: $0) }),
             canShare: configuration != nil, hasHostSettings: configuration != nil && isReady,
             isSaved: configuration != nil)
+    }
+
+    /// 登入 Shell 的主機挑選鈕列得出這台主機(檔案的挑選鈕仍只看 SSH):SSH 主機,或 HTTPS 主機且主機服務沒有被確認缺少 `login_shell`
+    /// (還沒讀到能力時先列出,不依賴開過主機詳細頁;真的沒有時開啟會說明);唯讀裝置不列(與主機詳細頁一致)。
+    func offersLoginShell(_ host: HostConfiguration) -> Bool {
+        // 中繼主機不支援登入 Shell(終端機資料量大、也不屬中繼的用途),不論主機宣告什麼都不列。
+        if host.connectionMethod == .relay { return false }
+        let state = state(for: host.id)
+        if state.readOnly.isReadOnly { return false }
+        return host.supportsLoginShell || state.hasLoginShell != false
+    }
+
+    /// 登入 Shell 入口:SSH 主機,或 HTTPS 主機且主機服務有 `login_shell`;唯讀裝置也有入口(畫面停用並說明,#1110);範例主機有(`configuration` 為 `nil`)。
+    /// 檔案 tab 與「⋯」選單的判斷是另一回事,仍只看 `supportsLoginShell`(SSH)。
+    static func showsLoginShell(_ configuration: HostConfiguration?, isReady: Bool, state: HostState?) -> Bool {
+        guard isReady else { return false }
+        guard let configuration else { return true }
+        // 中繼主機一律沒有登入 Shell 入口(#1112)。
+        if configuration.connectionMethod == .relay { return false }
+        // 唯讀裝置也列出入口(#1110):主機詳細頁顯示它不能開的白話說明,不是整個藏起來。
+        if configuration.supportsLoginShell { return true }
+        return state?.hasLoginShell == true
     }
 
     /// herdr 低於最低支援版本(`HerdrVersion.minimumSupported`);看不懂的版本字串不算太舊。
@@ -466,6 +502,10 @@ public final class HostsModel {
             ensureState(for: host.id).readOnly.replace(isReadOnly: readOnly)
         }
         if let version = try? await connection.hostServiceVersion() { ensureState(for: host.id).setHostServiceVersion(version) }
+        // HTTPS 主機的登入 Shell 入口看主機服務有沒有 login_shell(SSH 主機一直有入口)。
+        if host.ssh == nil, host.connectionMethod != .relay, let hosting = connection as? any LoginShellHosting, let supported = try? await hosting.supportsLoginShell() {
+            ensureState(for: host.id).setHasLoginShell(supported)
+        }
     }
 
     /// 沒有任何主機可看(沒有已存主機、也還沒進入範例主機):檔案與主機 tab 顯示空狀態。
@@ -560,6 +600,23 @@ public final class HostsModel {
             if let version = try? await connection.hostServiceVersion() { ensureState(for: id).setHostServiceVersion(version) }
         }
         if let latest = await latest { latestHostServiceVersion = latest }
+        await checkBetaHostServices(targets)
+    }
+
+    /// beta app 啟動時(#962):已加入 beta 頻道的主機,拿最新 beta 比較已安裝版本。正式環境不做;任何一步取不到就不提示。
+    private func checkBetaHostServices(_ targets: [(UUID, any HostConnection)]) async {
+        guard BetaHostServiceCheck.shouldCheck(app: appEnvironment) else { return }
+        guard let latestBeta = await hostServiceUpdates.releases.latestVersion(channel: .beta) else { return }
+        var offers: [UUID: String] = [:]
+        for (id, connection) in targets {
+            guard let managing = connection as? any HostConnection & HostServiceManaging,
+                let status = try? await managing.hostServiceUpdateStatus()
+            else { continue }
+            let offered = BetaHostServiceCheck.offeredVersion(
+                installed: status.installedVersion, channel: status.channel, latestBeta: latestBeta)
+            if let offered { offers[id] = offered }
+        }
+        betaHostServiceOffers = offers
     }
 
     /// 這個 app 是 beta 還是正式版(#883):主機頁的更新頻道列依它決定有沒有「加入 beta」。
@@ -567,7 +624,8 @@ public final class HostsModel {
 
     /// 主機編輯頁的主機服務與已配對裝置區塊(#290、#291)用的連線：已配對的 HTTPS 主機才有。
     public func hostStatusConnection(for id: UUID) -> (any HostConnection)? {
-        guard let host = hosts.first(where: { $0.id == id }), canConnect(host) else { return nil }
+        guard let stored = hosts.first(where: { $0.id == id }), canConnect(stored) else { return nil }
+        let host = stored
         if host.ssh != nil { return connections.ssh.hostStatusConnection(for: host) }
         return connections.https.connection(for: host)
     }
@@ -602,6 +660,7 @@ public final class HostsModel {
     }
 
     private func hostServiceUpdate(for id: UUID) -> String? {
+        if let beta = betaHostServiceOffers[id], state(for: id).dismissedUpdate != beta { return beta }
         guard let installed = state(for: id).hostServiceVersion,
             let offered = HostServiceUpdates.offeredVersion(installed: installed, latest: latestHostServiceVersion),
             state(for: id).dismissedUpdate != offered
@@ -1001,7 +1060,8 @@ public final class HostsModel {
 
     /// 主機的分享連結(QR code 內容)。不含任何祕密。
     public func shareLink(for id: UUID) -> URL? {
-        hosts.first { $0.id == id }.map(HostShareLink.url(for:))
+        // 中繼主機不提供分享連結(#979):連結不含憑證或金鑰,而中繼設定換一支裝置也用不了(`url(sharing:)` 回 `nil`)。
+        hosts.first { $0.id == id }.flatMap { HostShareLink.url(sharing: $0) }
     }
 
     /// 點了推播通知(純函式,不改畫面狀態)：轉成配對主機上該 Agent 的聊天目的地;主機服務通知回傳要開編輯頁的主機。所有主機都在同一個列表，所以不改選取中主機。
@@ -1014,11 +1074,12 @@ public final class HostsModel {
         // 方案用量(#794):開所有主機用量頁(同一帳號在多台主機合併成一列)。
         // 配對不認得(主機已移除)時退到選取中的已存主機;都沒有就只開 app。
         if route.event == PushRoute.usageAlertEvent {
-            if let hostID = pairings.host(forKeyHash: route.keyHash), let id = UUID(uuidString: hostID), hosts.contains(where: { $0.id == id }) {
-                return .allUsage
-            }
-            if case .host(let id) = selection, hosts.contains(where: { $0.id == id }) { return .allUsage }
-            return nil
+            return (pairedHostID(of: route, pairings: pairings) ?? selectedSavedHostID) == nil ? nil : .allUsage
+        }
+        // 新裝置核准(#1016):開被點通知那台主機的核准畫面;配對不認得時同上退到選取中的已存主機。
+        if route.event == PushRoute.deviceApprovalEvent {
+            guard let id = pairedHostID(of: route, pairings: pairings) ?? selectedSavedHostID else { return nil }
+            return deviceApprovalDestination(host: id)
         }
         // 即時動態與小工具(#763):沒有推播配對的主機,配對欄位是 `local:<主機 id>`。
         let resolvedHostID = route.keyHash.hasPrefix(LiveActivityRules.localPairingPrefix)
@@ -1037,6 +1098,34 @@ public final class HostsModel {
         return .chat(ChatRoute(host: .host(id), paneID: paneID))
     }
 
+    /// 通知配對對得上、而且還在列表上的主機。
+    private func pairedHostID(of route: PushRoute, pairings: any PushPairingStore) -> UUID? {
+        pairings.host(forKeyHash: route.keyHash).flatMap(UUID.init(uuidString:)).flatMap { id in
+            hosts.contains(where: { $0.id == id }) ? id : nil
+        }
+    }
+
+    /// 選取中的主機(是已存主機才算);配對不認得時的退路。
+    private var selectedSavedHostID: UUID? {
+        if case .host(let id) = selection, hosts.contains(where: { $0.id == id }) { return id }
+        return nil
+    }
+
+    private func deviceApprovalDestination(host id: UUID) -> PushDestination? {
+        let model = deviceApprovalModelOverride.map { $0(id) } ?? members[.host(id)]?.deviceApprovals
+        return Self.deviceApprovalDestination(host: id, model: model)
+    }
+
+    /// 換掉一台主機的核准 model 的來源(只有建構時給,測試用:成員要真連線才有核准 model);`nil` 用成員自己的。
+    @ObservationIgnored let deviceApprovalModelOverride: (@MainActor (UUID) -> DeviceApprovalsModel?)?
+
+    /// 點新裝置核准通知(#1016)要開什麼:只有「確定這支裝置能核准」才開核准畫面。
+    /// 還沒讀完能力與唯讀(冷啟動、`run()` 還在連線)、唯讀、主機服務不支援都只開 app——核准提示等連上後自己會出現,不必搶在讀完前切畫面。
+    static func deviceApprovalDestination(host id: UUID, model: DeviceApprovalsModel?) -> PushDestination? {
+        guard let model, model.canOpenFromNotification else { return nil }
+        return .deviceApproval(id)
+    }
+
     /// 啟動時：這支裝置被別支關閉了就把「通知」區塊改回關閉，之後才補註冊(APNs token 換了、舊版 app 的配對)。
     public func refreshPushRegistrations() async {
         // Demo 模式不註冊推播(#741);結束後補做。
@@ -1050,6 +1139,12 @@ public final class HostsModel {
         guard let pushService else { return nil }
         return open(route, pairings: pushService.store)
     }
+
+    /// 中繼模式有沒有開通(#979):組合根在建構時接上會員狀態;沒接就是看不到。
+    public let relayAvailability: @MainActor () -> Bool
+
+    /// 目前登入的會員(純中繼配對的連線端依它的 `relayMode` 把關,#1045);組合根接上,沒接就是未登入。
+    public var relayMember: @MainActor () -> Member? = { nil }
 
     /// 引導最後一頁判斷有沒有登入用的檢查(同推播開關)。沒有推播服務就當沒登入。
     var guideSignedInCheck: @MainActor () async -> Bool {
@@ -1289,15 +1384,16 @@ public final class HostsModel {
                 host: host, hostID: Self.demoID, capabilities: connections.demo.companionCapabilities(channel: companion.channel, hostService: companion.hostService),
                 preferences: preferences.store(for: host), push: pushService, environment: memberEnvironment)
         }
-        let configuration: HostConfiguration? = switch host {
+        let storedConfiguration: HostConfiguration? = switch host {
         case .demo: nil
         case .host(let id): hosts.first { $0.id == id }
         }
-        guard let configuration else {
+        guard let stored = storedConfiguration else {
             return HostMember(
                 host: host, hostID: Self.demoID, capabilities: connections.demo.demoHostCapabilities(),
                 preferences: preferences.store(for: host), push: pushService, environment: memberEnvironment)
         }
+        let configuration = stored
         // 同步改了位址或 host key、使用者還沒重新確認:不開任何連線(#572)。
         let capabilities = configuration.needsReconfirmation
             ? SSHHostAdapter.blocked(configuration, consent: hostConsent)
@@ -1322,6 +1418,20 @@ public final class HostsModel {
             try store.save(hosts[index])
         } catch {
             diagnostics.error("Couldn’t save the detected operating system (\(operatingSystem.rawValue)) for host \(id): \(error)")
+        }
+    }
+
+    /// 存下第一次連上時看到的主機身分(purrdr.ios#903)。已記下就不覆蓋(換身分要使用者移除再重新配對);
+    /// 不是使用者的修改,不通知主機同步。存不進去只留診斷紀錄,下次連上再記一次。
+    package func recordHostIdentity(_ fingerprint: HostKeyFingerprint, for id: UUID) {
+        // 還沒記下身分才記;需要重新確認時(換了位址)舊 pin 已作廢,重新確認看到的身分要能覆寫它。
+        guard let index = hosts.firstIndex(where: { $0.id == id }),
+              hosts[index].hostIdentityPin == nil || hosts[index].needsReconfirmation else { return }
+        hosts[index].hostIdentityPin = fingerprint
+        do {
+            try store.save(hosts[index])
+        } catch {
+            diagnostics.error("Couldn’t save the host identity for host \(id): \(error)")
         }
     }
 
@@ -1367,6 +1477,8 @@ public enum PushDestination: Equatable, Sendable {
     case hostPage(UUID)
     /// 方案用量通知(#794):開所有主機用量頁。
     case allUsage
+    /// 新裝置待核准通知(#1016):收起畫面回聊天,由最上層的核准提示開出那台主機的核准畫面。
+    case deviceApproval(UUID)
 }
 
 /// 一台主機的推播開關(帳號頁「通知」區塊的一列)。
@@ -1441,6 +1553,8 @@ public struct HostOverview: Equatable, Sendable {
         case herdrTooOld(version: String)
     }
 
+    /// 連不上時的分段診斷(與新增主機、編輯主機的連線失敗畫面同一份來源);不是離線或讀不到錯誤時 `nil`。
+    package var offlineDiagnosis: ConnectionDiagnosis?
     public var host: HostSelection
     public var name: String
     public var icon: HostIcon

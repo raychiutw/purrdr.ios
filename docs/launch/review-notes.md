@@ -31,10 +31,11 @@ Not possible in Demo Mode: creating a new workspace (the app says so), and notif
 
 NOTIFICATIONS AND ACCOUNT (OPTIONAL, FREE)
 Chat, the terminal, and Demo Mode never need an account. Push notifications, the Live Activity and the widget updates sent while the app is closed need a free member account: Settings tab > account card > Sign in with Apple (Google is also offered). Notifications are turned on per host (Settings tab > a real host > Host Notifications), so they cannot be tried in Demo Mode. This version has no in-app purchases or subscriptions.
+Optional message preview: in Settings tab > a real host > Host Notifications, "Show Message Preview" (off by default, asks for confirmation) makes the Finished and Needs You notifications show the start of the agent's last reply. That text goes through the Purrdr server and Apple's push service and is not stored. It needs a real host, so it cannot be tried in Demo Mode.
 Account deletion: Settings tab > account card > "Delete Member" at the bottom.
 
 PRIVACY
-Conversations and terminal sessions go only between the device and the user's computer; there is no Purrdr server in that path, so we cannot provide a shared test computer. The host service keeps no copy of conversations. Only an HTML preview that references them loads from jsDelivr, cdnjs, unpkg or Google Fonts.
+Conversations and terminal sessions go only between the device and the user's computer; there is no Purrdr server in that path, so we cannot provide a shared test computer. The one exception is an optional "Relay Mode" connection method that is hidden unless we enable it for a member account (so it does not appear for reviewers): content then passes through our relay service, but it is end-to-end encrypted between the app and the host service, so the relay and our backend only carry ciphertext and cannot read it. The relay sees only connection metadata (an anonymous member ID, a random room ID, a device code, and per-day message counts); our backend also keeps the relay pairing key's hash and the host's display name. The host service keeps no copy of conversations. Only an HTML preview that references them loads from jsDelivr, cdnjs, unpkg or Google Fonts.
 
 Contact: lean.lean@gmail.com
 ```
@@ -60,6 +61,7 @@ Contact: lean.lean@gmail.com
 | 上架版沒有訂閱與主機同步 | `PlusAvailability.assemble`;`scripts/plus-enabled.sh Release` 印 `NO` |
 | 刪除會員在帳號頁最下面 | `MemberView`(`member.delete`) |
 | CDN 只有 HTML 預覽引用時 | `HTMLPreviewPolicy.allowedHosts` |
+| 中繼模式只有營運者開通的會員看得到(審查員看不到);內容端對端加密、中繼只經手密文;中繼資料如實揭露 | `RelayModeAvailability`(`GET /v1/members/me` 的 `relayMode`);purrdr.server ADR-0019;`privacy-labels.md`「中繼模式更新」 |
 
 ## 送審前的前提(否則審查會卡在登入或訂閱)
 

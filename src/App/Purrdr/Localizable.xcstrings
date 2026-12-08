@@ -253,6 +253,17 @@
         }
       }
     },
+    "%@. %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@。%2$@"
+          }
+        }
+      }
+    },
     "%@: %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -615,6 +626,17 @@
         }
       }
     },
+    "%lld of %lld devices" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld／%2$lld 台裝置"
+          }
+        }
+      }
+    },
     "%lld of %lld done" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -941,6 +963,28 @@
         }
       }
     },
+    "1. Tap “Open Settings”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1. 點「打開設定」。"
+          }
+        }
+      }
+    },
+    "2. Turn on “Live Activities”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2. 打開「即時動態」。"
+          }
+        }
+      }
+    },
     "22" : {
       "extractionState" : "manual",
       "shouldTranslate" : false,
@@ -984,6 +1028,17 @@
         }
       }
     },
+    "6-digit number" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "6 位數字"
+          }
+        }
+      }
+    },
     "7 Days" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -995,6 +1050,17 @@
         }
       }
     },
+    "A code typed by hand can’t be used with Relay Mode." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手動輸入的配對碼無法用在中繼模式。"
+          }
+        }
+      }
+    },
     "A Codex launcher that Purrdr didn’t add is already on this host, so Purrdr left it unchanged." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1002,6 +1068,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機已經有一個不是 Purrdr 加入的 Codex 啟動器，Purrdr 沒有更動它。"
+          }
+        }
+      }
+    },
+    "A device you already use said no." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你已在使用的裝置拒絕了。"
           }
         }
       }
@@ -1084,6 +1161,18 @@
         }
       }
     },
+    "A new device wants to join your host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有新裝置想加入你的主機。"
+          }
+        }
+      },
+      "comment" : "「新裝置要加入」推播內文(後台 APNs payload 的 loc-key)"
+    },
     "A new file" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1095,7 +1184,7 @@
         }
       }
     },
-    "A public IP or domain name of that computer" : {
+    "A public IP or domain name of that host" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
@@ -1124,6 +1213,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "讓手機和 Agent 溝通的小程式。"
+          }
+        }
+      }
+    },
+    "After that, you can add more devices this way." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "之後就能用這個方式加入其他裝置。"
+          }
+        }
+      }
+    },
+    "Approved, but the pairing didn’t finish" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已核准，但配對沒有完成"
           }
         }
       }
@@ -1579,6 +1690,17 @@
         }
       }
     },
+    "Agents waiting for you: %lld more" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另有 %lld 個 Agent 等你"
+          }
+        }
+      }
+    },
     "Agents working now: %lld. They keep running, but Purrdr loses its connection to them." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1713,6 +1835,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "快完成了"
+          }
+        }
+      }
+    },
+    "Almost used up for today." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今天的額度快用完了。"
           }
         }
       }
@@ -2052,6 +2185,17 @@
         }
       }
     },
+    "Antigravity goes back to asking on the host. Your own Antigravity settings aren’t changed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity 會回到在主機上詢問。你自己的 Antigravity 設定不會變。"
+          }
+        }
+      }
+    },
     "Antigravity hasn’t reported plan usage yet" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2059,6 +2203,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Antigravity 還沒回報方案用量"
+          }
+        }
+      }
+    },
+    "Antigravity isn’t set up on this host. Open it there once, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機還沒有設定 Antigravity。請先在主機上開啟一次，再試一次。"
           }
         }
       }
@@ -2096,6 +2251,28 @@
         }
       }
     },
+    "Antigravity’s settings don’t allow this. Check them on the host, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity 的設定不允許這麼做。請在主機上檢查，再試一次。"
+          }
+        }
+      }
+    },
+    "Antigravity’s settings file couldn’t be changed. Check it on the host, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法修改 Antigravity 的設定檔。請在主機上檢查，再試一次。"
+          }
+        }
+      }
+    },
     "Antigravity’s settings on this host are damaged, so Purrdr left them unchanged. Fix them there and try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2114,6 +2291,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機上 Antigravity 的設定檔太大,Purrdr 不會修改。"
+          }
+        }
+      }
+    },
+    "Antigravity’s settings on this host don’t allow turning this on." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機上 Antigravity 的設定不允許開啟。"
+          }
+        }
+      }
+    },
+    "Anything still running in it will stop." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還在執行的東西都會停止。"
           }
         }
       }
@@ -2455,6 +2654,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "返回"
+          }
+        }
+      }
+    },
+    "Back at %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 恢復。"
+          }
+        }
+      }
+    },
+    "Back on %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 恢復。"
           }
         }
       }
@@ -2811,6 +3032,28 @@
         }
       }
     },
+    "Can’t connect to the host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連不上這台主機"
+          }
+        }
+      }
+    },
+    "Can’t connect to the relay service" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連不上中繼服務"
+          }
+        }
+      }
+    },
     "Can’t reach Purrdr for now. You’re still signed in." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2818,6 +3061,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "暫時連不上 Purrdr，你仍是登入狀態。"
+          }
+        }
+      }
+    },
+    "Can’t reach the host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連不到這台主機"
           }
         }
       }
@@ -2873,6 +3127,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法連上主機，訊息沒有送出。"
+          }
+        }
+      }
+    },
+    "Can’t turn on. Check Codex’s settings file on the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法開啟。請到主機上檢查 Codex 的設定檔。"
           }
         }
       }
@@ -3086,6 +3351,17 @@
         }
       }
     },
+    "Check the code on the host, or scan the QR code again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請對照主機上的配對碼，或重新掃描 QR code。"
+          }
+        }
+      }
+    },
     "Check This Host Again" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3097,13 +3373,13 @@
         }
       }
     },
-    "Check that the address is the one the outside world uses, and that your router lets connections reach that computer." : {
+    "Check that you’re connecting to the right host, then try again." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "確認這個位址是外面連得到的位址，而且路由器有讓外面的連線進得到那台主機。"
+            "value" : "請確認連的是正確的主機，再試一次。"
           }
         }
       }
@@ -3115,6 +3391,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請檢查連線後再試一次。"
+          }
+        }
+      }
+    },
+    "Check this iPhone’s internet connection." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請檢查這支 iPhone 的網路連線。"
           }
         }
       }
@@ -3372,6 +3659,17 @@
         }
       }
     },
+    "Claude Code’s settings don’t allow this. Check them on the host, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claude Code 的設定不允許這樣做。請到主機上檢查設定，再試一次。"
+          }
+        }
+      }
+    },
     "Claude Code’s settings file couldn’t be changed. Check it on the host, then try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3401,6 +3699,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機上 Claude Code 的設定檔太大,Purrdr 不會修改。"
+          }
+        }
+      }
+    },
+    "Claude Code’s settings on this host don’t allow turning this on." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機上 Claude Code 的設定不允許開啟。"
           }
         }
       }
@@ -3493,6 +3802,17 @@
         }
       }
     },
+    "Close Terminal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉終端機"
+          }
+        }
+      }
+    },
     "Close Workspace" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3526,6 +3846,17 @@
         }
       }
     },
+    "Close this terminal?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要關閉這個終端機嗎？"
+          }
+        }
+      }
+    },
     "Close “%@”?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3544,6 +3875,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "關閉,之後在帳號頁繼續"
+          }
+        }
+      }
+    },
+    "Closed by you" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你已關掉這張"
           }
         }
       }
@@ -3581,6 +3923,28 @@
         }
       }
     },
+    "Codex Title Setting" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex 標題設定"
+          }
+        }
+      }
+    },
+    "Codex chats you start in Purrdr show live status and can be approved from your phone. Restoring removes only what Purrdr added. For now this only works on Mac hosts." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Purrdr 開的 Codex 聊天會顯示即時狀態，也能用手機核准。還原只會移除 Purrdr 加的項目。目前只有 Mac 主機有效。"
+          }
+        }
+      }
+    },
     "Codex couldn’t get plan usage: %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3614,6 +3978,28 @@
         }
       }
     },
+    "Codex isn’t set up on this host. Open Codex there once, then come back to this page." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機還沒設定 Codex。請先在主機上開一次 Codex，再回到這一頁。"
+          }
+        }
+      }
+    },
+    "Codex isn’t set up on this host. Open Codex there once, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機還沒設定 Codex。請先在主機上開一次 Codex，再試一次。"
+          }
+        }
+      }
+    },
     "Codex isn’t signed in on this host. Sign in there with the command below." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3621,6 +4007,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機上的 Codex 還沒登入。請在那台主機執行下面的指令登入。"
+          }
+        }
+      }
+    },
+    "Codex not found" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "找不到 Codex"
           }
         }
       }
@@ -3643,6 +4040,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Codex 已縮短這個聊天，這裡無法顯示。請在主機上開啟這個聊天查看。"
+          }
+        }
+      }
+    },
+    "Codex’s settings didn’t change. Check them on the host, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex 的設定沒有改到。請到主機上檢查，再試一次。"
+          }
+        }
+      }
+    },
+    "Codex’s settings file on this host can’t be changed safely, so this can’t be turned on. Check the file there." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機上 Codex 的設定檔無法安全修改，所以不能開啟。請到主機上檢查設定檔。"
+          }
+        }
+      }
+    },
+    "Collapse" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收起"
           }
         }
       }
@@ -3680,6 +4110,50 @@
         }
       }
     },
+    "Come back here and try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "回到這裡再試一次。"
+          }
+        }
+      }
+    },
+    "Command Finished" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "指令完成"
+          }
+        }
+      }
+    },
+    "Command Finished Notifications Off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "指令完成通知已關閉"
+          }
+        }
+      }
+    },
+    "Command Finished Notifications On" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "指令完成通知已開啟"
+          }
+        }
+      }
+    },
     "Commands" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3698,6 +4172,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "評論"
+          }
+        }
+      }
+    },
+    "Company devices may flag a long encrypted connection to another country. Ask your IT team first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "公司裝置的監控可能標記這條長時間連到海外的加密連線，請先問 IT"
           }
         }
       }
@@ -3779,6 +4264,17 @@
         }
       }
     },
+    "Connect through Purrdr’s relay, with no Tailscale needed. Login Shell and Files aren’t available." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "經由 Purrdr 的中繼服務連線，不需要 Tailscale。無法使用登入 Shell 與檔案。"
+          }
+        }
+      }
+    },
     "Connect to Wi-Fi or cellular data to see your agents. Purrdr reconnects automatically." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3834,6 +4330,17 @@
         }
       }
     },
+    "Connecting to your host…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在連到你的主機…"
+          }
+        }
+      }
+    },
     "Connecting…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3885,6 +4392,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "連線設定"
+          }
+        }
+      }
+    },
+    "Connection to the host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "和主機的連線"
           }
         }
       }
@@ -4109,6 +4627,17 @@
         }
       }
     },
+    "Couldn’t change command-finished notifications: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法變更指令完成通知：%@"
+          }
+        }
+      }
+    },
     "Couldn’t Check" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4153,6 +4682,28 @@
         }
       }
     },
+    "Couldn’t connect through Relay Mode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法透過中繼模式連線"
+          }
+        }
+      }
+    },
+    "Couldn’t download the helper. Check this host’s internet connection." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法下載小幫手。請檢查這台主機的網路連線。"
+          }
+        }
+      }
+    },
     "Couldn’t Finish" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4186,6 +4737,50 @@
         }
       }
     },
+    "Couldn’t reach the host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連不到主機"
+          }
+        }
+      }
+    },
+    "Couldn’t save files on this host. Check its free space and permissions." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法在這台主機上儲存檔案。請檢查剩餘空間與權限。"
+          }
+        }
+      }
+    },
+    "Couldn’t save this change on this device" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法把這項變更存在這支裝置上"
+          }
+        }
+      }
+    },
+    "Couldn’t save this host on this device" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法把這台主機存在這支裝置上"
+          }
+        }
+      }
+    },
     "Couldn’t Set Up %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4193,6 +4788,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法設定 %@"
+          }
+        }
+      }
+    },
+    "Couldn’t change whether notifications show a preview: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法變更通知是否顯示內容：%@"
           }
         }
       }
@@ -4215,6 +4821,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法檢查這台主機的通知設定。請確認 herdr 正在那台主機上執行。%@"
+          }
+        }
+      }
+    },
+    "Couldn’t check whether phone replies are on for Claude." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法確認 Claude 的手機回答有沒有開啟。"
+          }
+        }
+      }
+    },
+    "Couldn’t close the terminal. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法關閉終端機。請再試一次。"
           }
         }
       }
@@ -4303,17 +4931,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法下載檔案。"
-          }
-        }
-      }
-    },
-    "Couldn’t download the helper. Check this computer’s internet connection." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法下載小幫手。請檢查這台主機的網路連線。"
           }
         }
       }
@@ -4725,17 +5342,6 @@
         }
       }
     },
-    "Couldn’t save files on this computer. Check its free space and permissions." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法在這台主機上儲存檔案。請檢查剩餘空間與權限。"
-          }
-        }
-      }
-    },
     "Couldn’t save synced hosts on this device. %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4857,6 +5463,28 @@
         }
       }
     },
+    "Couldn’t send your answer. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有送出你的回答，請再試一次。"
+          }
+        }
+      }
+    },
+    "Couldn’t send your note. Check your connection, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒辦法送出你的說明。請確認連線後再試一次。"
+          }
+        }
+      }
+    },
     "Couldn’t send. Your answers are kept. Try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4875,6 +5503,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法送出:%@"
+          }
+        }
+      }
+    },
+    "Couldn’t show. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有顯示成功，請再試一次"
           }
         }
       }
@@ -4952,6 +5591,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法排版這個數學式:%@"
+          }
+        }
+      }
+    },
+    "Couldn’t update Relay Mode usage. Pull down to try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法更新中繼模式的用量。下拉再試一次。"
           }
         }
       }
@@ -5055,6 +5705,28 @@
         }
       }
     },
+    "Create a new QR code on the host you want to add, then scan it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在你要加入的主機上產生新的 QR code，再掃描一次。"
+          }
+        }
+      }
+    },
+    "Create a new QR code on the host, then scan it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在主機上產生新的 QR code，再掃描一次。"
+          }
+        }
+      }
+    },
     "Create Your Member Account" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5128,6 +5800,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "目前:%@"
+          }
+        }
+      }
+    },
+    "Current: %lld pt" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前：%lld pt"
           }
         }
       }
@@ -5276,6 +5959,17 @@
         }
       }
     },
+    "Delivered" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已送達"
+          }
+        }
+      }
+    },
     "Demo" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5309,6 +6003,28 @@
         }
       }
     },
+    "Denied, but your note didn’t reach the agent." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已拒絕，但說明沒有送到。"
+          }
+        }
+      }
+    },
+    "Denied, but your note didn’t reach the agent. It’s back in the box; send it as a normal message if you like." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已拒絕，但說明沒有送到。說明已放回輸入框，需要的話可以當一般訊息再送。"
+          }
+        }
+      }
+    },
     "Deny" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5316,6 +6032,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "拒絕"
+          }
+        }
+      }
+    },
+    "Deny with Note" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拒絕並送出說明"
+          }
+        }
+      }
+    },
+    "Deny with Note…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拒絕並說明…"
           }
         }
       }
@@ -5448,6 +6186,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要放棄這台主機的變更嗎?"
+          }
+        }
+      }
+    },
+    "Disconnect Purrdr on another device, then scan the QR code again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先在另一支裝置上中斷 Purrdr 的連線，再重新掃描 QR code。"
+          }
+        }
+      }
+    },
+    "Disconnect Purrdr on another device, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先在另一支裝置上中斷 Purrdr，再試一次。"
           }
         }
       }
@@ -5870,6 +6630,28 @@
         }
       }
     },
+    "Enter the new code here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把新的配對碼輸入這裡。"
+          }
+        }
+      }
+    },
+    "Enter what it shows in this host’s settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "把它顯示的內容填進這台主機的設定。"
+          }
+        }
+      }
+    },
     "Esc" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5991,28 +6773,6 @@
         }
       }
     },
-    "Files Aren’t Available" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "無法使用檔案"
-          }
-        }
-      }
-    },
-    "Files need an SSH connection. This host connects through the host service." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "檔案需要 SSH 連線,這台主機是經主機服務連線的。"
-          }
-        }
-      }
-    },
     "Files over 25 MB can’t be uploaded." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6046,6 +6806,17 @@
         }
       }
     },
+    "Find Out Why" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查看原因"
+          }
+        }
+      }
+    },
     "Fingerprint" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6068,6 +6839,17 @@
         }
       }
     },
+    "Finished and Needs You notifications show the start of the agent’s last reply." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「完成」與「需要你」的通知會顯示 Agent 最後回覆的開頭。"
+          }
+        }
+      }
+    },
     "First Message" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6075,6 +6857,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "第一則訊息"
+          }
+        }
+      }
+    },
+    "First pair one device with this host using HTTPS or SSH." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先用 HTTPS 或 SSH 配對第一支裝置。"
           }
         }
       }
@@ -6244,6 +7037,28 @@
         }
       }
     },
+    "Full Output" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完整輸出"
+          }
+        }
+      }
+    },
+    "Full. Another device can connect once one disconnects." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已滿。其中一台裝置斷線後，其他裝置才能連上。"
+          }
+        }
+      }
+    },
     "Game Console" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6284,6 +7099,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "產生"
+          }
+        }
+      }
+    },
+    "Get a notification when a command in a terminal finishes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "終端機裡的指令跑完時通知你。"
           }
         }
       }
@@ -6460,6 +7286,61 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "了解"
+          }
+        }
+      }
+    },
+    "Send to Current Chat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改送到目前的對話"
+          }
+        }
+      }
+    },
+    "This Host Can’t Manage Files Here Yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機還不能在這裡管理檔案"
+          }
+        }
+      }
+    },
+    "This will be available in a later version." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "之後的版本會開放。"
+          }
+        }
+      }
+    },
+    "herdr is updated. Restart herdr on that host, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "herdr 已更新。請在那台主機重新啟動 herdr，再試一次。"
+          }
+        }
+      }
+    },
+    "herdr on that host is too old. Update herdr there, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "那台主機的 herdr 太舊了。請在那台主機更新 herdr，再試一次。"
           }
         }
       }
@@ -7041,6 +7922,39 @@
         }
       }
     },
+    "If it keeps failing, check this host is the one you added in Hosts." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果一直失敗，請到「主機」確認這是你加入的那台主機。"
+          }
+        }
+      }
+    },
+    "If it keeps failing, open this host in Settings, remove it, then add it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果一直失敗，請到「設定」開啟這台主機，移除後再重新加入。"
+          }
+        }
+      }
+    },
+    "If it keeps failing, update Purrdr and the host service." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果一直失敗，請更新 Purrdr 和主機服務。"
+          }
+        }
+      }
+    },
     "If purrdr pair isn’t found, open a new terminal window, or run it with the full path printed at the end of the install." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7070,6 +7984,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "同一個 email 已經是會員時,會直接登入那個會員。"
+          }
+        }
+      }
+    },
+    "If this is your device, scan the QR code again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果這是你的裝置，請重新掃描 QR code。"
+          }
+        }
+      }
+    },
+    "If you changed this host on purpose, remove it in Hosts and add it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果是你刻意更動，請在「主機」中移除它，再重新加入。"
+          }
+        }
+      }
+    },
+    "If you didn’t change it, don’t connect. Check the host first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果不是你改的，先不要連線，請先檢查主機。"
           }
         }
       }
@@ -7129,17 +8076,6 @@
         }
       }
     },
-    "Image on the host" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "圖片在主機上"
-          }
-        }
-      }
-    },
     "Image previews aren’t available for this host yet." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7169,6 +8105,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "匯入的金鑰"
+          }
+        }
+      }
+    },
+    "In %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位置：%@"
+          }
+        }
+      }
+    },
+    "In Hosts, open this host and tap Install or Update the Host Service." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在主機清單打開這台主機，點「安裝或更新主機服務」。"
+          }
+        }
+      }
+    },
+    "In Hosts, open this host to connect again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在「主機」中開啟這台主機，重新連線。"
           }
         }
       }
@@ -7382,13 +8351,46 @@
         }
       }
     },
-    "It starts by itself when you sign in to this computer." : {
+    "It comes back at 0:00 UTC." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "UTC 0:00 恢復。"
+          }
+        }
+      }
+    },
+    "It starts by itself when you sign in to this host." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "登入這台主機時會自己啟動。"
+          }
+        }
+      }
+    },
+    "It was already removed, so nothing was changed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這一項已經被移除了，所以沒有改動任何東西。"
+          }
+        }
+      }
+    },
+    "It will only be able to look, not change anything." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它只能查看，不能更改任何東西。"
           }
         }
       }
@@ -7613,6 +8615,17 @@
         }
       }
     },
+    "Keep using your current connection." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請繼續使用目前的連線方式。"
+          }
+        }
+      }
+    },
     "Key" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7734,6 +8747,17 @@
         }
       }
     },
+    "Later" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "稍後"
+          }
+        }
+      }
+    },
     "Latest Version" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7756,17 +8780,6 @@
         }
       }
     },
-    "Leave Session blank unless this computer runs more than one herdr session." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "除非這台主機執行多個 herdr session,否則 Session 留空即可。"
-          }
-        }
-      }
-    },
     "Leave blank to keep the saved key." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7774,6 +8787,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "留白即保留已儲存的金鑰。"
+          }
+        }
+      }
+    },
+    "Leave Session blank unless this host runs more than one herdr session." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "除非這台主機執行多個 herdr session，否則 Session 留空即可。"
           }
         }
       }
@@ -7917,6 +8941,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Linux 下載頁"
+          }
+        }
+      }
+    },
+    "Live Activity" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "即時動態"
           }
         }
       }
@@ -8097,6 +9132,17 @@
         }
       }
     },
+    "Look at the other device. Type the number it shows." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "看一下另一支裝置，輸入它顯示的數字。"
+          }
+        }
+      }
+    },
     "Low" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8130,24 +9176,57 @@
         }
       }
     },
-    "Make sure Tailscale is turned on, on both this iPhone and that computer, and signed in with the same account." : {
+    "Make sure the host is awake and connected to the internet, then try again." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "確認這支 iPhone 和那台主機都開著 Tailscale，而且登入同一個帳號。"
+            "value" : "請確認主機沒有睡著、也連著網路，然後再試一次。"
           }
         }
       }
     },
-    "Make sure the Purrdr host service is installed and running on that computer." : {
+    "Make sure the host is awake and connected to the internet." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "確認那台主機已經裝好主機服務，而且正在執行。"
+            "value" : "請確認主機沒有睡眠、而且連著網路。"
+          }
+        }
+      }
+    },
+    "Make sure the host is awake." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認主機沒有睡著。"
+          }
+        }
+      }
+    },
+    "Make sure the Purrdr host service is running on it, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請確認主機上的 Purrdr 主機服務正在執行，再試一次。"
+          }
+        }
+      }
+    },
+    "Make sure this iPhone is on the same network as the host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認這支 iPhone 和主機在同一個網路。"
           }
         }
       }
@@ -8346,6 +9425,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "訊息裡有像密鑰的內容"
+          }
+        }
+      }
+    },
+    "Message Preview Off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知內容已關閉"
+          }
+        }
+      }
+    },
+    "Message Preview On" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知內容已開啟"
           }
         }
       }
@@ -8621,6 +9722,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新的對話"
+          }
+        }
+      }
+    },
+    "New Device" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新裝置"
           }
         }
       }
@@ -8911,6 +10023,17 @@
         }
       }
     },
+    "No agents to show" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前沒有需要顯示的 Agent"
+          }
+        }
+      }
+    },
     "No devices receive notifications yet." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -8940,6 +10063,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已停止追蹤 · 重新載入以再次檢查"
+          }
+        }
+      }
+    },
+    "No one said yes in time, so this device wasn’t added. Get a new pairing code to try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "時間內沒有人同意，所以這支裝置沒有加入。重新取得配對碼再試一次。"
           }
         }
       }
@@ -8984,6 +10118,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有訂閱"
+          }
+        }
+      }
+    },
+    "No warnings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有警告"
+          }
+        }
+      }
+    },
+    "Nobody approved this device in time." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有人在時間內核准這支裝置。"
           }
         }
       }
@@ -9175,6 +10331,17 @@
         }
       }
     },
+    "Not checked" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未檢查"
+          }
+        }
+      }
+    },
     "Not found" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9252,13 +10419,24 @@
         }
       }
     },
-    "Nothing was changed on this computer. Purrdr needs the helper to connect." : {
+    "Nothing was changed on this host. Purrdr needs the helper to connect." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機沒有任何改動。Purrdr 需要小幫手才能連線。"
+          }
+        }
+      }
+    },
+    "Nothing was changed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "沒有改動任何東西。"
           }
         }
       }
@@ -9428,13 +10606,13 @@
         }
       }
     },
-    "Notifications show only the workspace name, never what the agent said. On Windows hosts, notifications may be delayed." : {
+    "Notifications show only the workspace name unless you turn on message preview. On Windows hosts, notifications may be delayed." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "通知只會顯示 Workspace 名稱,不會顯示 Agent 說了什麼。Windows 主機的通知可能會延遲。"
+            "value" : "除非開啟通知內容，否則通知只會顯示 Workspace 名稱。Windows 主機的通知可能會延遲。"
           }
         }
       }
@@ -9446,6 +10624,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "現在可以使用 Agent 需要你時的通知與主機同步。請在每台主機分別開啟。"
+          }
+        }
+      }
+    },
+    "Notifications will show the start of the agent’s last reply. It goes through Purrdr and Apple. Other people may see it on your Lock Screen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知會顯示 Agent 最後回覆的開頭。內容會經過 Purrdr 與 Apple。其他人可能在你的鎖定畫面看到。"
           }
         }
       }
@@ -9483,6 +10672,17 @@
         }
       }
     },
+    "Off in Settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "系統設定裡已關閉"
+          }
+        }
+      }
+    },
     "Off · Other devices here: %lld" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9490,6 +10690,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未開啟 · 另有 %lld 支裝置在這台開啟通知"
+          }
+        }
+      }
+    },
+    "Offline" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "離線"
           }
         }
       }
@@ -9523,6 +10734,127 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在 %@"
+          }
+        }
+      }
+    },
+    "On that host, install Tailscale and sign in with the same account." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台主機裝 Tailscale，用同一個帳號登入。"
+          }
+        }
+      }
+    },
+    "On that host, open PowerShell as an administrator (right-click it and choose Run as administrator)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台主機上，以系統管理員身分開啟 PowerShell（在 PowerShell 上按右鍵，選「以系統管理員身分執行」）。"
+          }
+        }
+      }
+    },
+    "On that host, open PowerShell, paste this line, press Enter, and type the name that appears here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台主機打開 PowerShell，貼上這行，按 Enter，把出現的名稱填進來。"
+          }
+        }
+      }
+    },
+    "On that host, open PowerShell, paste this line, press Enter, and type the numbers that appear here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台主機打開 PowerShell，貼上這行，按 Enter，把出現的數字填進來。"
+          }
+        }
+      }
+    },
+    "On that host, open PowerShell, paste this line, then press Enter." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台主機打開 PowerShell，貼上這行，按 Enter。"
+          }
+        }
+      }
+    },
+    "On that host, open System Settings, go to General, then Sharing, and turn on Remote Login." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台主機打開「系統設定」，進入「一般」，再進入「共享」，打開「遠端登入」。"
+          }
+        }
+      }
+    },
+    "On that host, open Terminal, paste this line, press Enter, and type the name that appears here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台主機打開「終端機」，貼上這行，按 Enter，把出現的名稱填進來。"
+          }
+        }
+      }
+    },
+    "On that host, open Terminal, paste this line, press Enter, and type the numbers that appear here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台主機打開「終端機」，貼上這行，按 Enter，把出現的數字填進來。"
+          }
+        }
+      }
+    },
+    "On that host, open Terminal, paste this line, then press Enter." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台主機打開終端機，貼上這行，按 Enter。"
+          }
+        }
+      }
+    },
+    "On that host, open Terminal. On Windows, open PowerShell." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台主機打開「終端機」。Windows 請打開 PowerShell。"
+          }
+        }
+      }
+    },
+    "On the same Wi-Fi as that host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "和那台主機連同一個 Wi-Fi"
           }
         }
       }
@@ -9571,6 +10903,17 @@
         }
       }
     },
+    "On a device already connected to this host, approve this one." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在已連上這台主機的裝置上，核准這支裝置。"
+          }
+        }
+      }
+    },
     "On that Mac, use Tailscale’s open source tailscaled variant. The Standalone and Mac App Store versions can’t be a Tailscale SSH server." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9578,116 +10921,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在那台 Mac 上要用 Tailscale 的開源 tailscaled 版本。Standalone 版與 Mac App Store 版都不能讓其他裝置用 Tailscale SSH 連進來。"
-          }
-        }
-      }
-    },
-    "On that computer, install Tailscale and sign in with the same account." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在那台主機裝 Tailscale,用同一個帳號登入。"
-          }
-        }
-      }
-    },
-    "On that computer, open PowerShell as an administrator (right-click it and choose Run as administrator)." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在那台主機上，以系統管理員身分開啟 PowerShell(在 PowerShell 上按右鍵，選「以系統管理員身分執行」)。"
-          }
-        }
-      }
-    },
-    "On that computer, open PowerShell, paste this line, press Enter, and type the name that appears here." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在那台主機打開 PowerShell，貼上這行，按 Enter，把出現的名稱填進來。"
-          }
-        }
-      }
-    },
-    "On that computer, open PowerShell, paste this line, press Enter, and type the numbers that appear here." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在那台主機打開 PowerShell，貼上這行，按 Enter，把出現的數字填進來。"
-          }
-        }
-      }
-    },
-    "On that computer, open PowerShell, paste this line, then press Enter." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在那台主機打開 PowerShell，貼上這行，按 Enter。"
-          }
-        }
-      }
-    },
-    "On that computer, open System Settings, go to General, then Sharing, and turn on Remote Login." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在那台主機打開「系統設定」，進入「一般」，再進入「共享」，打開「遠端登入」。"
-          }
-        }
-      }
-    },
-    "On that computer, open Terminal, paste this line, press Enter, and type the name that appears here." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在那台主機打開「終端機」，貼上這行，按 Enter，把出現的名稱填進來。"
-          }
-        }
-      }
-    },
-    "On that computer, open Terminal, paste this line, press Enter, and type the numbers that appear here." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在那台主機打開「終端機」，貼上這行，按 Enter，把出現的數字填進來。"
-          }
-        }
-      }
-    },
-    "On that computer, open Terminal, paste this line, then press Enter." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在那台主機打開終端機，貼上這行，按 Enter。"
-          }
-        }
-      }
-    },
-    "On that computer, open Terminal. On Windows, open PowerShell." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在那台主機打開「終端機」。Windows 請打開 PowerShell。"
           }
         }
       }
@@ -9703,13 +10936,79 @@
         }
       }
     },
-    "On the same Wi-Fi as that computer" : {
+    "On the host, run this and follow what it says:" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "和那台主機連同一個 Wi-Fi"
+            "value" : "在主機上執行這行，照它說的做："
+          }
+        }
+      }
+    },
+    "On the host, run this to check Purrdr:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在主機上執行這行，檢查 Purrdr:"
+          }
+        }
+      }
+    },
+    "On the host, run this to check Tailscale is on:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在主機上執行這行，確認 Tailscale 有開："
+          }
+        }
+      }
+    },
+    "On the host, run this to get a new code:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在主機上執行這行取得新的配對碼："
+          }
+        }
+      }
+    },
+    "On the host, run this to see where Purrdr is:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在主機上執行這行，看 Purrdr 在哪裡："
+          }
+        }
+      }
+    },
+    "On the host, run this:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在主機上執行這行："
+          }
+        }
+      }
+    },
+    "On the host, turn on the setting that lets other devices connect." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在主機上，打開讓其他裝置連進來的設定。"
           }
         }
       }
@@ -9736,6 +11035,17 @@
         }
       }
     },
+    "Once on, every command Antigravity wants to run asks your phone first, even ones it would run on its own. While it waits for you, the host shows no question. If Antigravity’s own safety check still wants a command confirmed, it asks again on the host after you allow it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟後，Antigravity 要執行的每個指令都會先問手機，連它原本會自己執行的也一樣。等你回答時，主機上不會看到提問。如果 Antigravity 自己的安全檢查還是要你確認，你允許後它會再在主機上問一次。"
+          }
+        }
+      }
+    },
     "One line is added. Everything else stays." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9743,6 +11053,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "只會加一行，其他內容都不動。"
+          }
+        }
+      }
+    },
+    "One more step" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還差一步"
           }
         }
       }
@@ -9791,6 +11112,17 @@
         }
       }
     },
+    "Only say yes if this is your device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只有這是你自己的裝置時才按允許。"
+          }
+        }
+      }
+    },
     "Only the file mode or an empty file changed." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9813,6 +11145,39 @@
         }
       }
     },
+    "Open a terminal on that host, then install Tailscale and sign in." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在那台主機開啟終端機，安裝 Tailscale 並登入。"
+          }
+        }
+      }
+    },
+    "Open Antigravity on this host once, then come back to this page." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先在主機上開啟一次 Antigravity，再回到這一頁。"
+          }
+        }
+      }
+    },
+    "Open Purrdr on a device you already use with this host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在已經連著這台主機的裝置上打開 Purrdr。"
+          }
+        }
+      }
+    },
     "Open Settings" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9831,6 +11196,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "到「設定」分頁，選一台主機，在那裡開啟通知。"
+          }
+        }
+      }
+    },
+    "Open Settings, sign in to your account, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請到設定登入你的帳號，再試一次。"
           }
         }
       }
@@ -9901,17 +11277,6 @@
         }
       }
     },
-    "Open a terminal on that computer, then install Tailscale and sign in." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在那台主機開啟終端機，安裝 Tailscale 並登入。"
-          }
-        }
-      }
-    },
     "Open in New Window" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9919,6 +11284,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在新視窗打開"
+          }
+        }
+      }
+    },
+    "Open this host in Hosts and check how you sign in." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在主機清單打開這台主機，檢查登入方式。"
+          }
+        }
+      }
+    },
+    "Open this host’s settings in Hosts and choose another way to connect." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請到「主機」開啟這台主機的設定，改用其他連線方式。"
+          }
+        }
+      }
+    },
+    "Open your coding agents on the host, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在主機上打開你的 coding agent，然後再試一次。"
           }
         }
       }
@@ -10011,6 +11409,17 @@
         }
       }
     },
+    "Opens the sent image full screen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以全螢幕打開送出的圖片。"
+          }
+        }
+      }
+    },
     "Opens the terminal." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10073,6 +11482,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "9 以後的選項無法從這裡輸入，請在終端機回答。"
+          }
+        }
+      }
+    },
+    "Or open this host’s settings in Hosts and choose another way to connect." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "或到「主機」開啟這台主機的設定，改用其他連線方式。"
+          }
+        }
+      }
+    },
+    "Or pair with HTTPS or SSH instead." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "或是改用 HTTPS 或 SSH 配對。"
           }
         }
       }
@@ -10183,6 +11614,94 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已覆寫"
+          }
+        }
+      }
+    },
+    "Pair this device with the host again, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請重新讓這支裝置和主機配對，再試一次。"
+          }
+        }
+      }
+    },
+    "Pair this device with the host first" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先讓這支裝置和主機配對"
+          }
+        }
+      }
+    },
+    "Pair with HTTPS or SSH" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改用 HTTPS 或 SSH 配對"
+          }
+        }
+      }
+    },
+    "Pair with HTTPS or SSH instead." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請改用 HTTPS 或 SSH 配對。"
+          }
+        }
+      }
+    },
+    "Pair with Relay Mode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用中繼模式配對"
+          }
+        }
+      }
+    },
+    "Paste the private key file you use to sign in to that host. Keys with a passphrase aren’t supported. The key stays on this device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "貼上你用來登入那台主機的私鑰檔。不支援設了密碼的金鑰。金鑰只留在這支裝置。"
+          }
+        }
+      }
+    },
+    "Paste the private key you already use for that host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "貼上你原本用來登入那台主機的私鑰。"
+          }
+        }
+      }
+    },
+    "Paste this line too. A QR code appears on that host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再貼上這一行。那台主機的畫面會出現 QR code。"
           }
         }
       }
@@ -10341,28 +11860,6 @@
         }
       }
     },
-    "Paste the private key file you use to sign in to that computer. Keys with a passphrase aren’t supported. The key stays on this device." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "貼上你用來登入那台主機的私鑰檔。不支援設了密碼的金鑰。金鑰只留在這支裝置。"
-          }
-        }
-      }
-    },
-    "Paste the private key you already use for that computer." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "貼上你原本用來登入那台主機的私鑰。"
-          }
-        }
-      }
-    },
     "Paste this line to have Tailscale manage SSH connections from your Tailscale network, then press Enter." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10370,17 +11867,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "貼上這行並按 Enter，讓 Tailscale 管理從你的 Tailscale 網路進來的 SSH 連線。"
-          }
-        }
-      }
-    },
-    "Paste this line too. A QR code appears on that computer." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "再貼上這一行。那台主機的畫面會出現 QR code。"
           }
         }
       }
@@ -10414,6 +11900,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "路徑：%@"
+          }
+        }
+      }
+    },
+    "Paused for today" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日已暫停"
           }
         }
       }
@@ -10491,6 +11988,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "權限"
+          }
+        }
+      }
+    },
+    "Phone Approval" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手機核准"
           }
         }
       }
@@ -10639,6 +12147,17 @@
         }
       }
     },
+    "Please try again later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請稍後再試。"
+          }
+        }
+      }
+    },
     "Plus gives you notifications and host sync. Chat and terminal aren’t affected." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10749,6 +12268,17 @@
         }
       }
     },
+    "Problem" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有問題"
+          }
+        }
+      }
+    },
     "Project" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10793,6 +12323,17 @@
         }
       }
     },
+    "This lets Claude Code on this host send its questions and approvals to your phone. Purrdr only adds its own item. Your other settings stay the same." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這會讓這台主機上的 Claude Code 把提問與核准傳到手機。Purrdr 只會新增自己的項目，不會改你的其他設定。"
+          }
+        }
+      }
+    },
     "Purrdr Is Locked" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10800,6 +12341,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 已鎖定"
+          }
+        }
+      }
+    },
+    "Purrdr is too old to pair with this host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個版本的 Purrdr 太舊，無法和這台主機配對"
           }
         }
       }
@@ -10892,6 +12444,17 @@
         }
       }
     },
+    "Purrdr and the host don’t match" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 與主機的版本不相符"
+          }
+        }
+      }
+    },
     "Purrdr can’t check your subscription right now. Try again when you’re online." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10947,6 +12510,17 @@
         }
       }
     },
+    "Purrdr can’t safely change Codex’s settings file, so nothing was changed. Check the file on the host, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 無法安全修改 Codex 的設定檔，所以沒有改動任何東西。請到主機上檢查設定檔，再試一次。"
+          }
+        }
+      }
+    },
     "Purrdr can’t safely update the notes file on this host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10987,6 +12561,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 還無法顯示這個聊天。這支裝置只能查看，請改用可以做變更的裝置來設定。"
+          }
+        }
+      }
+    },
+    "Purrdr can’t tell whether this is on. Update Purrdr, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 無法判斷這項是否已開啟。請更新 Purrdr，再試一次。"
           }
         }
       }
@@ -11057,6 +12642,28 @@
         }
       }
     },
+    "Purrdr couldn’t write to Codex’s settings file on this host. Check that the file and its folder can be changed there, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 無法寫入這台主機上 Codex 的設定檔。請到主機上確認檔案與它所在的資料夾可以修改，再試一次。"
+          }
+        }
+      }
+    },
+    "Purrdr didn’t add this, so nothing was changed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這一項不是 Purrdr 加的，所以沒有改動任何東西。"
+          }
+        }
+      }
+    },
     "Purrdr doesn’t open files in this location." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11112,6 +12719,39 @@
         }
       }
     },
+    "Purrdr is too old for Relay Mode with this host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個版本的 Purrdr 太舊，無法用中繼模式連線這台主機"
+          }
+        }
+      }
+    },
+    "Purrdr isn’t allowed to change Codex’s settings file on this host. Check the file’s permissions there, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 沒有權限修改這台主機上 Codex 的設定檔。請到主機上檢查檔案權限，再試一次。"
+          }
+        }
+      }
+    },
+    "Purrdr isn’t installed on the host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上還沒安裝 Purrdr"
+          }
+        }
+      }
+    },
     "Purrdr isn’t installed on this host yet." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11119,6 +12759,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機還沒安裝 Purrdr。"
+          }
+        }
+      }
+    },
+    "Purrdr isn’t running on the host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上的 Purrdr 沒在執行"
           }
         }
       }
@@ -11141,6 +12792,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 需要 herdr 0.9.5 以上。"
+          }
+        }
+      }
+    },
+    "Purrdr on the host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上的 Purrdr"
+          }
+        }
+      }
+    },
+    "Purrdr on the host is out of date" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上的 Purrdr 太舊了"
+          }
+        }
+      }
+    },
+    "Purrdr on the host isn’t answering" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機上的 Purrdr 沒有回應"
           }
         }
       }
@@ -11233,6 +12917,28 @@
         }
       }
     },
+    "Purrdr will change two files on this host: Codex’s settings file, and a small Purrdr note so this can be undone later. It adds one item and keeps your other settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 會修改這台主機上的兩個檔案：Codex 的設定檔，以及一份 Purrdr 的小紀錄（之後才能還原）。只會加一項，你原本的設定都會保留。"
+          }
+        }
+      }
+    },
+    "Purrdr will connect to this host through its relay, with no Tailscale needed. Login Shell and Files won’t be available." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 會透過中繼連到這台主機，不需要 Tailscale。無法使用登入 Shell 和檔案。"
+          }
+        }
+      }
+    },
     "Purrdr will install a small notification helper on this host, as %@. Turning notifications off removes only this device; the helper is removed when the last device turns off." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11255,7 +12961,7 @@
         }
       }
     },
-    "Purrdr will set up this computer:" : {
+    "Purrdr will set up this host:" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
@@ -11273,6 +12979,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "之後如果這台主機的身分變了，Purrdr 會擋下來提醒你。"
+          }
+        }
+      }
+    },
+    "Purrdr’s link to the host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 和主機的連結"
+          }
+        }
+      }
+    },
+    "Purrdr’s relay service" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 的中繼服務"
           }
         }
       }
@@ -11411,6 +13139,28 @@
         }
       }
     },
+    "Quote" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "引用"
+          }
+        }
+      }
+    },
+    "Quote Message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "引用整則"
+          }
+        }
+      }
+    },
     "Rack" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11451,6 +13201,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "讀取"
+          }
+        }
+      }
+    },
+    "Read Full Output" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讀取完整輸出"
           }
         }
       }
@@ -11649,6 +13410,94 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重新整理"
+          }
+        }
+      }
+    },
+    "Relay Mode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼模式"
+          }
+        }
+      }
+    },
+    "Relay Mode is on" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼模式已開啟"
+          }
+        }
+      }
+    },
+    "Relay Mode is paused for today" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼模式今日暫停"
+          }
+        }
+      }
+    },
+    "Relay Mode isn’t ready yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼模式還沒準備好"
+          }
+        }
+      }
+    },
+    "Relay Mode isn’t ready yet. Please try again later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼模式還沒開通，請稍後再試。"
+          }
+        }
+      }
+    },
+    "Relay Mode isn’t turned on for your account" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的帳號沒有開通中繼模式"
+          }
+        }
+      }
+    },
+    "Relay Mode needs the QR code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼模式需要掃描 QR code"
+          }
+        }
+      }
+    },
+    "Relay Mode needs to be set up again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼模式需要重新設定"
           }
         }
       }
@@ -11972,6 +13821,17 @@
         }
       }
     },
+    "Request Ended" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請求已結束"
+          }
+        }
+      }
+    },
     "Require Face ID" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12093,6 +13953,17 @@
         }
       }
     },
+    "Restore" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還原"
+          }
+        }
+      }
+    },
     "Restore Purchases" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12100,6 +13971,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "恢復購買項目"
+          }
+        }
+      }
+    },
+    "Restored. Settings you added yourself were left alone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已還原。你自己加的設定沒有動。"
           }
         }
       }
@@ -12133,6 +14015,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "續接"
+          }
+        }
+      }
+    },
+    "Return" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Return 鍵"
           }
         }
       }
@@ -12280,6 +14173,138 @@
         }
       }
     },
+    "Scan a QR code from your host. No Tailscale needed." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "掃描主機上的 QR code。不需要 Tailscale。"
+          }
+        }
+      }
+    },
+    "Scan Again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新掃描"
+          }
+        }
+      }
+    },
+    "Scan the QR code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "掃描 QR code"
+          }
+        }
+      }
+    },
+    "Scan the QR code again to start over." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請重新掃描 QR code，從頭來過。"
+          }
+        }
+      }
+    },
+    "Scan the QR code again to try once more." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請重新掃描 QR code，再試一次。"
+          }
+        }
+      }
+    },
+    "Scan the QR code again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請重新掃描 QR code。"
+          }
+        }
+      }
+    },
+    "Show the pairing QR code on your host, then scan it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在主機上顯示配對用的 QR code，然後掃描它。"
+          }
+        }
+      }
+    },
+    "Sign in to Purrdr first" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先登入 Purrdr"
+          }
+        }
+      }
+    },
+    "Sign in to use Relay Mode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登入才能使用中繼模式"
+          }
+        }
+      }
+    },
+    "Sign in, then scan the QR code again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先登入，再重新掃描 QR code。"
+          }
+        }
+      }
+    },
+    "Something went wrong" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "發生問題了"
+          }
+        }
+      }
+    },
+    "Something went wrong while setting up this host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定這台主機時發生問題。"
+          }
+        }
+      }
+    },
     "SSH" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12423,6 +14448,17 @@
         }
       }
     },
+    "Select Text" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選取文字"
+          }
+        }
+      }
+    },
     "Select a Chat" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12533,6 +14569,17 @@
         }
       }
     },
+    "Send as a Normal Message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改成一般訊息送出"
+          }
+        }
+      }
+    },
     "Sending" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12617,6 +14664,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "送出與收到"
+          }
+        }
+      }
+    },
+    "Sent image %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送出的第 %lld 張圖片"
           }
         }
       }
@@ -12896,6 +14954,17 @@
         }
       }
     },
+    "Show Again" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新顯示"
+          }
+        }
+      }
+    },
     "Show All" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13006,6 +15075,28 @@
         }
       }
     },
+    "Show Message Preview" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通知顯示內容"
+          }
+        }
+      }
+    },
+    "Show Message Preview?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要讓通知顯示內容嗎？"
+          }
+        }
+      }
+    },
     "Show Preview" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13035,6 +15126,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "顯示歡迎頁"
+          }
+        }
+      }
+    },
+    "Showing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示中"
+          }
+        }
+      }
+    },
+    "Showing only the first part. The rest is too large to show here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只顯示前面一部分，其餘太大，無法在這裡顯示。"
           }
         }
       }
@@ -13083,6 +15196,17 @@
         }
       }
     },
+    "Shows the Live Activity on the Lock Screen again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "讓即時動態重新出現在鎖定畫面。"
+          }
+        }
+      }
+    },
     "Shows the background agents" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13090,6 +15214,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "顯示背景 Agent"
+          }
+        }
+      }
+    },
+    "Shows the full status bar" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示完整狀態列"
           }
         }
       }
@@ -13314,6 +15449,17 @@
         }
       }
     },
+    "Sign in to use this" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登入後才能使用"
+          }
+        }
+      }
+    },
     "Sign in to your account to get notifications from this host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13457,6 +15603,17 @@
         }
       }
     },
+    "Signing in to the host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登入主機"
+          }
+        }
+      }
+    },
     "Signing out another device means it has to sign in again. To sign out this device, use Sign Out on the account page." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13578,13 +15735,13 @@
         }
       }
     },
-    "Something went wrong while setting up this computer." : {
+    "Something went wrong while changing Codex’s settings. Try again in a moment." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "設定這台主機時發生問題。"
+            "value" : "修改 Codex 設定時出了問題。請稍後再試一次。"
           }
         }
       }
@@ -13750,6 +15907,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "狀態"
+          }
+        }
+      }
+    },
+    "Status Bar" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "狀態列"
           }
         }
       }
@@ -13959,17 +16127,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "訂閱已轉移"
-          }
-        }
-      }
-    },
-    "Suggestion" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "建議"
           }
         }
       }
@@ -14271,6 +16428,17 @@
         }
       }
     },
+    "Tell the agent what to do instead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "告訴 Agent 該怎麼做"
+          }
+        }
+      }
+    },
     "Terminal" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14278,6 +16446,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "終端機"
+          }
+        }
+      }
+    },
+    "Terminal %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "終端機 %lld"
           }
         }
       }
@@ -14372,6 +16551,17 @@
         }
       }
     },
+    "That code didn’t work" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這組配對碼不對"
+          }
+        }
+      }
+    },
     "That Workspace was closed on the host. Choose another one, or start a new Workspace." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14434,6 +16624,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "那則訊息已不在佇列裡,正在重新整理。"
+          }
+        }
+      }
+    },
+    "That number doesn’t match. Check the other device and try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "數字不一樣。看一下另一支裝置再試一次。"
           }
         }
       }
@@ -14504,6 +16705,28 @@
         }
       }
     },
+    "The connection dropped. Sending again…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連線中斷了，正在重新傳送…"
+          }
+        }
+      }
+    },
+    "The connection was lost, but your terminal is still running on the host. Reconnect to pick up where you left off." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連線中斷了，但你的終端機還在主機上執行。重新連線就能接回原本的畫面。"
+          }
+        }
+      }
+    },
     "The Demo host can’t start new chats. Add your own host to try this." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14511,6 +16734,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "範例主機無法開始新對話。請新增你自己的主機再試。"
+          }
+        }
+      }
+    },
+    "The host can’t pair right now" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機現在無法配對"
+          }
+        }
+      }
+    },
+    "The host needs an update first" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機要先更新"
+          }
+        }
+      }
+    },
+    "The password you use to sign in to that host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你登入那台主機用的密碼"
           }
         }
       }
@@ -14566,6 +16822,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機已有 Purrdr 通知幫手。主機服務會把這支裝置加進去。關閉通知只會移除這支裝置。"
+          }
+        }
+      }
+    },
+    "The request was declined" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請求被拒絕了"
           }
         }
       }
@@ -14735,6 +17002,17 @@
         }
       }
     },
+    "The agent isn’t waiting for this approval anymore. Your note is still here; send it as a normal message if you like." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agent 已經不在等這個核准了。你的說明還在輸入框，想送的話可以改成一般訊息送出。"
+          }
+        }
+      }
+    },
     "The agent moved to another folder" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14786,6 +17064,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "回答可能沒有送達。請查看 Agent 後再試一次。"
+          }
+        }
+      }
+    },
+    "The connection dropped" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連線中斷了"
           }
         }
       }
@@ -15021,6 +17310,17 @@
         }
       }
     },
+    "The host didn’t answer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機沒有回應"
+          }
+        }
+      }
+    },
     "The host didn’t answer in time. Make sure it’s awake and Tailscale is on for both devices." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15065,6 +17365,17 @@
         }
       }
     },
+    "The host didn’t let you in" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機不讓你登入"
+          }
+        }
+      }
+    },
     "The host doesn’t allow that start option, so nothing was started. Start the chat without it." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15072,6 +17383,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "主機不允許這個啟動選項，所以沒有開始。不帶它再開始一次。"
+          }
+        }
+      }
+    },
+    "The host doesn’t recognize this device" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機不認得這支裝置"
           }
         }
       }
@@ -15087,6 +17409,17 @@
         }
       }
     },
+    "The host is busy" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機忙碌中"
+          }
+        }
+      }
+    },
     "The host is reachable, but the Purrdr host service isn’t running. Start it on the host, then try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15098,6 +17431,39 @@
         }
       }
     },
+    "The host isn’t accepting connections" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機沒有接受連線"
+          }
+        }
+      }
+    },
+    "The host isn’t online" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主機不在線上"
+          }
+        }
+      }
+    },
+    "The host isn’t online through Relay Mode. Make sure it’s awake and connected to the internet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機目前不在中繼模式上。請確認它沒有睡眠、而且連著網路。"
+          }
+        }
+      }
+    },
     "The host needs curl to send a test notification." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15105,6 +17471,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "主機需要有 curl 才能傳送測試通知。"
+          }
+        }
+      }
+    },
+    "The host on the relay" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼上的主機"
           }
         }
       }
@@ -15127,6 +17504,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "主機拒絕了連線。請確認那台主機開著 Tailscale。"
+          }
+        }
+      }
+    },
+    "The host restarted before this message finished. Check the chat before sending again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這則訊息送完前，主機重新啟動了。再送一次前，請先看看聊天內容。"
           }
         }
       }
@@ -15230,6 +17618,17 @@
         }
       }
     },
+    "The other device said no, so this one wasn’t added. Get a new pairing code to try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另一支裝置不同意，所以這支裝置沒有加入。重新取得配對碼再試一次。"
+          }
+        }
+      }
+    },
     "The other member" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15252,13 +17651,13 @@
         }
       }
     },
-    "The password you use to sign in to that computer" : {
+    "The previous terminal has ended. This is a new one." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你登入那台主機用的密碼"
+            "value" : "原本的終端機已經結束，這是新的終端機。"
           }
         }
       }
@@ -15406,6 +17805,17 @@
         }
       }
     },
+    "Then scan the QR code again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "然後重新掃描 QR code。"
+          }
+        }
+      }
+    },
     "Then sign in." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15435,6 +17845,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "之後它們的聊天就會顯示在 Purrdr。你也可以晚點再設定。"
+          }
+        }
+      }
+    },
+    "Then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "然後再試一次。"
           }
         }
       }
@@ -15560,6 +17981,50 @@
         }
       }
     },
+    "This device can only look" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置只能查看"
+          }
+        }
+      }
+    },
+    "This device can’t change the host. Ask someone with full access to turn on Relay Mode." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置不能更改主機。請讓有完整權限的人開啟中繼模式。"
+          }
+        }
+      }
+    },
+    "This device can only view this host, so it can’t change this." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置只能查看這台主機，不能更改這項設定。"
+          }
+        }
+      }
+    },
+    "This device was removed from that host. Get a new pairing code to try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置已從那台主機移除。重新取得配對碼再試一次。"
+          }
+        }
+      }
+    },
     "This Device’s Key" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15578,6 +18043,94 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個資料夾是空的"
+          }
+        }
+      }
+    },
+    "This host can’t pair through Relay Mode yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機還不能用中繼模式配對"
+          }
+        }
+      }
+    },
+    "This host can’t run the Purrdr helper." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機無法執行 Purrdr 小幫手。"
+          }
+        }
+      }
+    },
+    "This host connects through Relay Mode." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機透過中繼模式連線。"
+          }
+        }
+      }
+    },
+    "This host didn’t show who it is, so Purrdr didn’t connect. It may have been reset or set back to an older version. If that was on purpose, remove this host on this device and add it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機沒有表明身分，所以 Purrdr 沒有連線。主機可能被重設，或退回了舊版本。如果是你刻意這麼做的，請在這支裝置移除這台主機，再重新加入。"
+          }
+        }
+      }
+    },
+    "This host doesn’t have git yet. After you install it, tap Try Again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機還沒有 git。安裝後請點「再試一次」。"
+          }
+        }
+      }
+    },
+    "This host has no device to approve yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機還沒有可以核准的裝置"
+          }
+        }
+      }
+    },
+    "This host is ready." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機已準備好。"
+          }
+        }
+      }
+    },
+    "This host isn’t paired with this device yet. Add it again with Relay Mode: tap + in Hosts, then choose Relay Mode." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機還沒和這支裝置配對。請用中繼模式重新加入：在「主機」點 +，然後選「中繼模式」。"
           }
         }
       }
@@ -15615,7 +18168,7 @@
         }
       }
     },
-    "This address answered, but it isn’t Purrdr. Check the Port. On that computer, run purrdr status to see it." : {
+    "This address answered, but it isn’t Purrdr. Check the Port. On that host, run purrdr status to see it." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
@@ -15626,7 +18179,7 @@
         }
       }
     },
-    "This address didn’t answer. Check the address and Port. On that computer, run purrdr status to see them." : {
+    "This address didn’t answer. Check the address and Port. On that host, run purrdr status to see them." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
@@ -15780,39 +18333,6 @@
         }
       }
     },
-    "This computer can’t run the Purrdr helper." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台主機無法執行 Purrdr 小幫手。"
-          }
-        }
-      }
-    },
-    "This computer doesn’t have git yet. After you install it, tap Try Again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台主機還沒有 git。安裝後請點「再試一次」。"
-          }
-        }
-      }
-    },
-    "This computer is ready." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這台主機已準備好。"
-          }
-        }
-      }
-    },
     "This device" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15820,6 +18340,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這支裝置"
+          }
+        }
+      }
+    },
+    "This device already has 3 terminals open. Close one first." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置已經開了 3 個終端機。請先關閉一個。"
           }
         }
       }
@@ -15857,6 +18388,17 @@
         }
       }
     },
+    "This device can only view" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置只能查看"
+          }
+        }
+      }
+    },
     "This device can’t create a key. Import a key or use a password." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15886,6 +18428,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這支裝置以唯讀方式與主機服務配對，無法在這台主機開啟通知。"
+          }
+        }
+      }
+    },
+    "This device is paired read-only, so it can’t change phone approval." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置以唯讀配對，無法更改手機核准。"
           }
         }
       }
@@ -15930,6 +18483,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這支裝置是唯讀配對,不能更換更新頻道。"
+          }
+        }
+      }
+    },
+    "This device is paired read-only, so it can’t change this setting." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置是唯讀配對，所以不能修改這項設定。"
           }
         }
       }
@@ -15989,6 +18553,39 @@
         }
       }
     },
+    "This device is waiting for approval" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置正在等待核准"
+          }
+        }
+      }
+    },
+    "This device is waiting for approval. On a device already connected to this host, approve this one." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置正在等待核准。請在已連上這台主機的裝置上，核准這支裝置。"
+          }
+        }
+      }
+    },
+    "This device isn’t connected to the host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置還沒連上這台主機"
+          }
+        }
+      }
+    },
     "This device isn’t connected to this host. In Hosts, open this host to connect again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16018,6 +18615,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這支裝置將不再收到任何主機的通知。之後可以在「通知」逐台重新開啟。"
+          }
+        }
+      }
+    },
+    "This device was removed from the host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置已從主機移除"
           }
         }
       }
@@ -16187,6 +18795,17 @@
         }
       }
     },
+    "This host already has 3 devices connected" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機已有 3 支裝置在連線"
+          }
+        }
+      }
+    },
     "This host asks you to sign in to Tailscale again. Purrdr continues on its own after you sign in." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16286,6 +18905,28 @@
         }
       }
     },
+    "This host couldn’t prove it’s the one you added, so Purrdr didn’t connect. Check the address, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機無法證明它就是你加入的那一台，所以 Purrdr 沒有連線。請檢查位址，再試一次。"
+          }
+        }
+      }
+    },
+    "This host couldn’t prove who it is" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機無法證明它的身分"
+          }
+        }
+      }
+    },
     "This host didn’t finish connecting in time. Make sure it’s on, then try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16293,6 +18934,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機沒有及時連上。請確認它已開機，再試一次。"
+          }
+        }
+      }
+    },
+    "This host didn’t show who it is" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機沒有出示它的身分"
           }
         }
       }
@@ -16326,6 +18978,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機已經沒有那支裝置，請重新整理列表。"
+          }
+        }
+      }
+    },
+    "This host doesn’t look like the one you added" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機看起來不是你加入的那台"
+          }
+        }
+      }
+    },
+    "This host doesn’t look like the one you added, so Purrdr didn’t connect. If you reinstalled it on purpose, remove this host and add it again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機看起來不是你加入的那一台，所以 Purrdr 沒有連線。如果你是刻意重新安裝，請移除這台主機再重新加入。"
           }
         }
       }
@@ -16440,13 +19114,13 @@
         }
       }
     },
-    "This iPhone and that computer must be on the same Wi-Fi." : {
+    "This iPhone" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這支 iPhone 和那台主機要連同一個 Wi-Fi。"
+            "value" : "這支 iPhone"
           }
         }
       }
@@ -16469,6 +19143,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這張圖片超過 20 MB。"
+          }
+        }
+      }
+    },
+    "This image isn’t available." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這張圖片無法取得。"
           }
         }
       }
@@ -16738,6 +19423,28 @@
         }
       }
     },
+    "This note looks like it has a password or key. Remove it, or tap Deny." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這段說明好像含有密碼或金鑰。請刪掉，或直接按「拒絕」。"
+          }
+        }
+      }
+    },
+    "This note looks like it has a password or key. Remove it, then send again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這段說明好像含有密碼或金鑰。請先刪掉再送出。"
+          }
+        }
+      }
+    },
     "This only removes the host from Purrdr. The host itself and the agents on it aren’t affected. Anything Purrdr added for this device on the host is put back." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16756,6 +19463,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這只會把主機從 Purrdr 移除,主機本身與上面的 Agent 不受影響,Purrdr 為這支裝置在主機上加的東西會還原。\n選「同時移除主機服務」會一併移除主機上的主機服務;如果連不上主機,主機服務會留在主機上。"
+          }
+        }
+      }
+    },
+    "This pairing code didn’t work" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這組配對碼無法使用"
+          }
+        }
+      }
+    },
+    "This pairing code expired" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這組配對碼已過期"
           }
         }
       }
@@ -16848,6 +19577,50 @@
         }
       }
     },
+    "This QR code doesn’t match the host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個 QR code 和主機對不上"
+          }
+        }
+      }
+    },
+    "This QR code doesn’t work with Relay Mode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個 QR code 無法用在中繼模式"
+          }
+        }
+      }
+    },
+    "This QR code is no longer valid" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個 QR code 已失效"
+          }
+        }
+      }
+    },
+    "This QR code pairs through Relay Mode, which needs your account." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個 QR code 要透過中繼模式配對，需要用到你的帳號。"
+          }
+        }
+      }
+    },
     "This repo’s worktree workspaces are still open. Close them first." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16855,6 +19628,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個 repo 的 worktree Workspace 還開著，請先關閉它們。"
+          }
+        }
+      }
+    },
+    "This request has already ended." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個請求已經結束了。"
           }
         }
       }
@@ -16947,7 +19731,7 @@
         }
       }
     },
-    "This video is no longer on the computer." : {
+    "This video is no longer on the host." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
@@ -17002,6 +19786,28 @@
         }
       }
     },
+    "Time left: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "剩餘時間：%@"
+          }
+        }
+      }
+    },
+    "Time ran out" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "時間到了"
+          }
+        }
+      }
+    },
     "Timed out. Answer in the terminal instead." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17035,6 +19841,17 @@
         }
       }
     },
+    "To answer Claude’s questions and approvals from your phone, turn on phone replies." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "想用手機回答 Claude 的提問與核准，請開啟手機回答。"
+          }
+        }
+      }
+    },
     "To answer questions here, allow Purrdr to set up %@ on the host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17046,7 +19863,7 @@
         }
       }
     },
-    "To check it yourself, run this on that computer and compare:" : {
+    "To check it yourself, run this on that host and compare:" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
@@ -17057,13 +19874,24 @@
         }
       }
     },
-    "To compare, run this on that computer:" : {
+    "To compare, run this on that host:" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "要比對的話，請在那台主機執行："
+          }
+        }
+      }
+    },
+    "To connect now, open this host’s settings in Hosts and choose another way to connect." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要現在連線，請到「主機」開啟這台主機的設定，改用其他連線方式。"
           }
         }
       }
@@ -17079,6 +19907,17 @@
         }
       }
     },
+    "To pair now, use HTTPS or SSH instead." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "想現在配對，請改用 HTTPS 或 SSH。"
+          }
+        }
+      }
+    },
     "To see %@’s plan usage, turn on usage display for %@." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17086,6 +19925,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要看到 %@ 的用量,需要在 %@ 上啟用用量顯示。"
+          }
+        }
+      }
+    },
+    "To send things from this device, connect it to the host again with a new pairing code." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要從這支裝置送出內容，請用新的配對碼重新連上主機。"
           }
         }
       }
@@ -17130,6 +19980,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "今日 %1$lld／%2$lld 則"
+          }
+        }
+      }
+    },
+    "Today %lld of %lld messages" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今日 %1$lld／%2$lld 則訊息"
           }
         }
       }
@@ -17196,6 +20057,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "檔案太大，無法在這裡預覽(%@)。請在主機上開啟。"
+          }
+        }
+      }
+    },
+    "Too many tries" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "試太多次了"
+          }
+        }
+      }
+    },
+    "Too many wrong numbers, so “%@” wasn’t added. It can try again with a new pairing code." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "數字輸入錯太多次，「%@」沒有加入。它可以用新的配對碼再試一次。"
           }
         }
       }
@@ -17288,17 +20171,6 @@
         }
       }
     },
-    "Try Purrdr with sample conversations. Nothing connects to a computer." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "用範例對話試用 Purrdr,不會連到任何主機。"
-          }
-        }
-      }
-    },
     "Try again %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17306,6 +20178,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重試 %@"
+          }
+        }
+      }
+    },
+    "Try again in a moment." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "稍等一下再試一次。"
+          }
+        }
+      }
+    },
+    "Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再試一次。"
+          }
+        }
+      }
+    },
+    "Try Purrdr with sample conversations. Nothing connects to a host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用範例對話試用 Purrdr，不會連到任何主機。"
+          }
+        }
+      }
+    },
+    "Turn Off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉"
           }
         }
       }
@@ -17387,6 +20303,17 @@
         }
       }
     },
+    "Turn Off Phone Approval?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要關閉手機核准嗎？"
+          }
+        }
+      }
+    },
     "Turn Off the Claude Code Hook?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17394,6 +20321,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要關閉 Claude Code hook 嗎？"
+          }
+        }
+      }
+    },
+    "Turn On" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟"
+          }
+        }
+      }
+    },
+    "Turn On Codex Title Setting?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要開啟 Codex 標題設定嗎？"
           }
         }
       }
@@ -17431,6 +20380,50 @@
         }
       }
     },
+    "Turn On Phone Approval?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要開啟手機核准嗎？"
+          }
+        }
+      }
+    },
+    "Turn On Phone Replies" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟手機回答"
+          }
+        }
+      }
+    },
+    "Turn On Phone Replies for Claude Code?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要為 Claude Code 開啟手機回答嗎？"
+          }
+        }
+      }
+    },
+    "Turn On Relay Mode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟中繼模式"
+          }
+        }
+      }
+    },
     "Turn On Usage Display" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17438,6 +20431,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟用量顯示"
+          }
+        }
+      }
+    },
+    "Turn On…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟…"
           }
         }
       }
@@ -17464,6 +20468,61 @@
         }
       }
     },
+    "Turn on Tailscale on this iPhone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在這支 iPhone 上開啟 Tailscale。"
+          }
+        }
+      }
+    },
+    "Turn this on to answer Claude Code’s questions and approve its requests from your phone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟後，就能用手機回答 Claude Code 的提問、核准它的要求。"
+          }
+        }
+      }
+    },
+    "Turn this on to approve or deny Antigravity’s commands from your phone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟後，可以在手機上允許或拒絕 Antigravity 的指令。"
+          }
+        }
+      }
+    },
+    "Turn this on to see live status and approve requests from your phone for Codex chats you start in Purrdr. For now this only works on Mac hosts." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟後，在 Purrdr 開的 Codex 聊天會顯示即時狀態，也能用手機核准。目前只有 Mac 主機有效。"
+          }
+        }
+      }
+    },
+    "Turned on. Codex chats that are already open need to be reopened." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已開啟。已經開著的 Codex 聊天要重新開才會生效。"
+          }
+        }
+      }
+    },
     "Turned-on Agents show their usage and can start new chats on this host. When you add a host, Purrdr finds the Agents on it. You can also turn on one it didn’t find." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17482,6 +20541,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在關閉通知…"
+          }
+        }
+      }
+    },
+    "Turning on Relay Mode…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在開啟中繼模式…"
+          }
+        }
+      }
+    },
+    "Type a Code Instead" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改為輸入配對碼"
+          }
+        }
+      }
+    },
+    "Type the 6 digits shown on the other device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請輸入另一支裝置上顯示的 6 位數字。"
           }
         }
       }
@@ -17508,7 +20600,7 @@
         }
       }
     },
-    "Type the password you use to sign in to that computer." : {
+    "Type the password you use to sign in to that host." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
@@ -17673,6 +20765,17 @@
         }
       }
     },
+    "Unnamed host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未命名的主機"
+          }
+        }
+      }
+    },
     "Unpin" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17816,6 +20919,28 @@
         }
       }
     },
+    "Update Purrdr on this iPhone and on the host, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請更新這支 iPhone 與主機上的 Purrdr，再試一次。"
+          }
+        }
+      }
+    },
+    "Update Purrdr, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請更新 Purrdr，再試一次。"
+          }
+        }
+      }
+    },
     "Update herdr" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17860,6 +20985,17 @@
         }
       }
     },
+    "Update the host service to use the Codex title setting. Run this on the host:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新主機服務才能使用 Codex 標題設定。請在主機上執行："
+          }
+        }
+      }
+    },
     "Update the Purrdr host service on the host to choose folders here. For now, type the folder’s location." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17867,28 +21003,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "更新主機上的 Purrdr 主機服務後,就能在這裡選資料夾。目前請先輸入資料夾的位置。"
-          }
-        }
-      }
-    },
-    "Update the Purrdr host service to resume past chats. Run this on the computer:" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更新主機服務才能續接過去的聊天。請在主機上執行："
-          }
-        }
-      }
-    },
-    "Update the Purrdr host service to see changes. Run this on the computer:" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更新主機服務才能查看變更。請在主機上執行："
           }
         }
       }
@@ -17915,6 +21029,28 @@
         }
       }
     },
+    "Update the host service to explain why you’re denying." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新主機服務後，拒絕時就能說明原因。"
+          }
+        }
+      }
+    },
+    "Update the host service to see thumbnails." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新主機服務後才看得到縮圖。"
+          }
+        }
+      }
+    },
     "Update the host service to turn on notifications. Run this on the host:" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17926,6 +21062,17 @@
         }
       }
     },
+    "Update the host service to use phone approval for Antigravity." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請更新主機服務，才能使用 Antigravity 的手機核准。"
+          }
+        }
+      }
+    },
     "Update the host service?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -17933,6 +21080,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要更新主機服務嗎？"
+          }
+        }
+      }
+    },
+    "Update the Purrdr host service on the host, then try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請更新主機上的 Purrdr 主機服務，再試一次。"
+          }
+        }
+      }
+    },
+    "Update the Purrdr host service to resume past chats. Run this on the host:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新主機服務才能續接過去的聊天。請在主機上執行："
+          }
+        }
+      }
+    },
+    "Update the Purrdr host service to see changes. Run this on the host:" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新主機服務才能查看變更。請在主機上執行："
           }
         }
       }
@@ -18322,13 +21502,13 @@
         }
       }
     },
-    "Video is too large to play here (%@). Open it on the computer." : {
+    "Video is too large to play here (%@). Open it on the host." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "影片太大,無法在這裡播放(%@)。請在主機上開啟。"
+            "value" : "影片太大，無法在這裡播放(%@)。請在主機上開啟。"
           }
         }
       }
@@ -18355,6 +21535,28 @@
         }
       }
     },
+    "Wait %lld seconds, then scan the QR code again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請等 %lld 秒，再重新掃描 QR code。"
+          }
+        }
+      }
+    },
+    "Wait a moment, then scan the QR code again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請稍等一下，再重新掃描 QR code。"
+          }
+        }
+      }
+    },
     "Waiting %lld of %lld · From session %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18373,6 +21575,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "等候核准"
+          }
+        }
+      }
+    },
+    "Waiting for You" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等你回答"
+          }
+        }
+      }
+    },
+    "Waiting for approval" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等待同意"
           }
         }
       }
@@ -18421,7 +21645,7 @@
         }
       }
     },
-    "Want send-when-done and stuck alerts? You can also install the host service on that computer." : {
+    "Want send-when-done and stuck alerts? You can also install the host service on that host." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
@@ -18439,6 +21663,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "想先改設定嗎？展開這一區。"
+          }
+        }
+      }
+    },
+    "Warning" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "警告"
           }
         }
       }
@@ -18553,13 +21788,13 @@
         }
       }
     },
-    "When you’re away from home, Tailscale is the easiest way to connect." : {
+    "When it asks, type this number:" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在外面連線時，用 Tailscale 最簡單。"
+            "value" : "它詢問時，輸入這個數字："
           }
         }
       }
@@ -18850,6 +22085,17 @@
         }
       }
     },
+    "You can’t answer this from this device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置不能回答這個請求。"
+          }
+        }
+      }
+    },
     "You can’t send to this agent right now." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18890,6 +22136,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你有透過 App Store 的 Purrdr Plus。刪除會員不會取消訂閱,Apple 會繼續收費。請先取消訂閱,再繼續刪除。"
+          }
+        }
+      }
+    },
+    "You set this up yourself, so Purrdr left it as it is." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這一項是你自己設的，所以 Purrdr 沒有動它。"
           }
         }
       }
@@ -18944,6 +22201,17 @@
       },
       "comment" : "「方案用量快用完」推播內文(後台 APNs payload 的 loc-key,第一個 %@ 是 Agent 名稱、第二個是門檻百分比)"
     },
+    "Your account on that host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你在那台主機上的帳號"
+          }
+        }
+      }
+    },
     "Your Comment · Line %lld" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -18954,6 +22222,41 @@
           }
         }
       }
+    },
+    "Your current connection is unchanged." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你目前的連線設定沒有改變。"
+          }
+        }
+      }
+    },
+    "Your host appears to be offline." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的主機似乎已離線。"
+          }
+        }
+      },
+      "comment" : "「主機離線」推播內文(後台 APNs payload 的 loc-key)"
+    },
+    "Your host is back online." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的主機已恢復連線。"
+          }
+        }
+      },
+      "comment" : "「主機已恢復」推播內文(後台 APNs payload 的 loc-key)"
     },
     "Your Plus Includes" : {
       "extractionState" : "manual",
@@ -18988,17 +22291,6 @@
         }
       }
     },
-    "Your account on that computer" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你在那台主機上的帳號"
-          }
-        }
-      }
-    },
     "Your answer was used." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19021,29 +22313,27 @@
         }
       }
     },
-    "Your computer appears to be offline." : {
+    "Your coding agents" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的主機似乎已離線。"
+            "value" : "你的 coding agent"
           }
         }
-      },
-      "comment" : "「主機離線」推播內文(後台 APNs payload 的 loc-key)"
+      }
     },
-    "Your computer is back online." : {
+    "Your coding agents aren’t ready on the host" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你的主機已恢復連線。"
+            "value" : "主機上的 coding agent 還沒準備好"
           }
         }
-      },
-      "comment" : "「主機已恢復」推播內文(後台 APNs payload 的 loc-key)"
+      }
     },
     "Your file %@" : {
       "extractionState" : "manual",
@@ -19100,6 +22390,17 @@
         }
       }
     },
+    "Your message will deny this request and tell the agent why." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你送出的文字會拒絕這個請求，並告訴 Agent 原因。"
+          }
+        }
+      }
+    },
     "Your message, not sent yet. %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19140,6 +22441,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的訊息。%@"
+          }
+        }
+      }
+    },
+    "Your note is too long. Keep it under 2,000 characters, then send again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "說明太長了，請縮短到 2,000 字以內再送出。"
           }
         }
       }
@@ -19413,17 +22725,6 @@
         }
       }
     },
-    "herdr is updated. Restart herdr on that computer, then try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "herdr 已更新。請在那台主機重新啟動 herdr，再試一次。"
-          }
-        }
-      }
-    },
     "herdr is updated. Restart herdr on this host to use the new version, then test the connection again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19464,17 +22765,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機沒有在執行 herdr。請在那台主機開啟 herdr 後再測試一次。"
-          }
-        }
-      }
-    },
-    "herdr on that computer is too old. Update herdr there, then try again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "那台主機的 herdr 太舊了。請在那台主機更新 herdr，再試一次。"
           }
         }
       }
@@ -19594,6 +22884,17 @@
         }
       }
     },
+    "Shift" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shift"
+          }
+        }
+      }
+    },
     "sk- key" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19612,6 +22913,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Purrdr 登入時使用的帳號"
+          }
+        }
+      }
+    },
+    "This device can only look, so it can’t open a terminal on this host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置只能查看，所以無法在這台主機上開啟終端機。"
           }
         }
       }
@@ -19649,13 +22961,24 @@
         }
       }
     },
-    "“%@” and “%@” look like the same computer. Merge them to use either connection from one host?" : {
+    "“%@” and “%@” look like the same host. Merge them into one host? Purrdr keeps the connection settings of “%@”." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「%@」和「%@」看起來是同一台主機。要合併起來，用兩種連線方式都能連嗎？"
+            "value" : "「%@」和「%@」看起來是同一台主機。要合併成一台嗎？連線設定會沿用「%@」的。"
+          }
+        }
+      }
+    },
+    "“%@” wants to use %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」想要使用 %@。"
           }
         }
       }

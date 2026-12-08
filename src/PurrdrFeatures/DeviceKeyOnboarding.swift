@@ -13,8 +13,8 @@ enum DeviceKeyOnboarding {
     /// 「在那台電腦開終端機、貼上這一行、按 Enter」:Windows 是 PowerShell,其他是 Terminal。
     static func pasteLineText(onWindows: Bool) -> String {
         onWindows
-            ? String(localized: "On that computer, open PowerShell, paste this line, then press Enter.")
-            : String(localized: "On that computer, open Terminal, paste this line, then press Enter.")
+            ? String(localized: "On that host, open PowerShell, paste this line, then press Enter.")
+            : String(localized: "On that host, open Terminal, paste this line, then press Enter.")
     }
 
     /// 把公鑰加進電腦的指令步驟。`system` 已知時只給那個系統的(Windows 另附管理員帳號的版本);

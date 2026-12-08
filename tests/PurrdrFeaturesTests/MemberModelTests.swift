@@ -39,6 +39,52 @@ struct MemberModelTests {
         #expect(backend.requests.isEmpty)
     }
 
+    @Test("restoreIfUnknown:還沒確認(.unknown)才讀,讀完變成已確認")
+    func restoreIfUnknownReadsWhenUnknown() async throws {
+        try tokens.setRefreshToken("refresh-0")
+        backend.on("POST", "/v1/sessions/refresh", .json(200, Replies.session(accessToken: "access-2", refreshToken: "refresh-2", member: Replies.appleMember)))
+        backend.on("GET", "/v1/members/me", .json(200, #"{"member": \#(Replies.appleMember)}"#))
+        let model = makeModel()
+        #expect(model.phase == .unknown)
+
+        await model.restoreIfUnknown()
+
+        #expect(model.phase == .signedIn(Replies.expectedAppleMember))
+        #expect(backend.requests(to: "/v1/members/me").count == 1)
+    }
+
+    @Test("restoreIfUnknown:已登入(.signedIn)時不再連後台")
+    func restoreIfUnknownSkipsWhenSignedIn() async throws {
+        try tokens.setRefreshToken("refresh-0")
+        backend.on("POST", "/v1/sessions/refresh", .json(200, Replies.session(accessToken: "access-2", refreshToken: "refresh-2", member: Replies.appleMember)))
+        backend.on("GET", "/v1/members/me", .json(200, #"{"member": \#(Replies.appleMember)}"#))
+        let model = makeModel()
+        await model.restoreIfUnknown()
+        let before = backend.requests.count
+        #expect(before > 0)
+
+        await model.restoreIfUnknown()
+
+        #expect(backend.requests.count == before)
+        #expect(model.phase == .signedIn(Replies.expectedAppleMember))
+    }
+
+    @Test("restoreIfUnknown:已確認未登入(.signedOut)時不再讀,即使之後本機多了權杖")
+    func restoreIfUnknownSkipsWhenSignedOut() async throws {
+        let model = makeModel()
+        await model.restoreIfUnknown()
+        #expect(model.phase == .signedOut)
+        // 之後本機有了權杖:若又讀一次,phase 會變成已登入、請求數會增加。
+        try tokens.setRefreshToken("refresh-0")
+        backend.on("POST", "/v1/sessions/refresh", .json(200, Replies.session(accessToken: "access-2", refreshToken: "refresh-2", member: Replies.appleMember)))
+        backend.on("GET", "/v1/members/me", .json(200, #"{"member": \#(Replies.appleMember)}"#))
+
+        await model.restoreIfUnknown()
+
+        #expect(model.phase == .signedOut)
+        #expect(backend.requests.isEmpty)
+    }
+
     @Test("用 Sign in with Apple 登入成為會員，更新權杖存起來")
     func signInWithApple() async throws {
         backend.on("POST", "/v1/sessions", .json(200, Replies.session(refreshToken: "refresh-1", member: Replies.appleMember)))

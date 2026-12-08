@@ -37,6 +37,8 @@ extension PaneTerminalConnection {
 
 /// 輸入寫進 control 的 stdin。
 private struct ExecSessionTerminalTransport: PaneTerminalTransport {
+    var supportsReplay: Bool { false }
+
     let session: any ExecSession
     let reader: Task<Void, Never>
 

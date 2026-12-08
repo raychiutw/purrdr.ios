@@ -299,6 +299,10 @@ struct AccountView: View {
                 }
                 plusSection(plus: plus)
             }
+            if signedInMember?.relayMode == true {
+                // 只有營運者開通的會員看得到(#981);沒開通整區不出現。
+                RelayUsageSection(model: model.relayUsage)
+            }
             if signedInMember != nil, let pushDevices {
                 // 訂閱到期也顯示：仍可遠端關閉遺失的裝置。
                 Section {
@@ -364,10 +368,8 @@ struct AccountView: View {
         .appGroupedList()
         .accessibilityIdentifier("sheet.account")
         .disabled(model.isWorking)
-        .task(id: signedInMember?.id) {
-            await plus?.refresh()
-            await model.signInDevices.load()
-        }
+        .task(id: signedInMember?.id) { await loadAccountPage() }
+        .refreshable { await loadAccountPage() }
         .manageSubscriptions(isPresented: $managingSubscription)
         .pushDevicesLoading(signedInMember != nil ? pushDevices : nil, notifyingHostNames: notifyingHostNames)
         .alert(plus?.notice?.title ?? "", isPresented: subscriptionNoticePresented, presenting: plus?.notice) { _ in
@@ -409,6 +411,13 @@ struct AccountView: View {
     }
 
     /// 刪除會員:有仍會扣款的訂閱先處理訂閱(Apple／Google 會繼續收費),沒有才直接問刪除確認(#412)。
+    /// 進頁與下拉重新整理讀同一組資料(#1070);中繼用量只有開通中繼模式的會員才讀。
+    private func loadAccountPage() async {
+        await plus?.refresh()
+        await model.signInDevices.load()
+        await model.relayUsage.load(for: signedInMember)
+    }
+
     private func startDeletion() {
         if let notice = DeletionSubscriptionNotice(subscription: plus?.subscription) {
             deletionSubscription = notice

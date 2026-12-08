@@ -311,9 +311,16 @@ public actor NewChatLauncher {
         }
         let message = request.message.trimmingCharacters(in: .whitespacesAndNewlines)
         guard ready, !message.isEmpty else { return NewChatStarted(workspace: workspace, sentMessage: false) }
-        // 不等 agent 開始工作：送出後聊天畫面自己跟上(送不到時丟錯誤，不重送，§7.3)。
+        // 不等 agent 開始工作：送出後聊天畫面自己跟上。第一則訊息帶送出識別碼(#892):斷線後沿用同一個重送,Agent 只收到一次。
+        let expectation = SendExpectation(submission: PromptSubmission(idempotencyKey: PromptSubmission.makeKey()))
         do {
-            _ = try await step(prefix, "prompt") { try await client.prompt(target: workspace.rootPaneID, text: message, wait: nil) }
+            let client = client
+            let sleep = sleep
+            _ = try await step(prefix, "prompt") {
+                try await PromptResendSchedule.standard.resending(sleep: sleep, isSupported: { await client.supportsIdempotentSend() }) {
+                    try await client.prompt(target: workspace.rootPaneID, text: message, wait: nil, expecting: expectation)
+                }
+            }
         } catch HerdrError.herdr(code: "agent_not_ready", _), HerdrError.herdr(code: "agent_blocked", _) {
             // agent 還沒就緒(herdr:agent … is not an active named agent)或停在問題上:什麼都沒送出，訊息留給聊天輸入框。
             return NewChatStarted(workspace: workspace, sentMessage: false)
@@ -404,10 +411,20 @@ public actor NewChatLauncher {
         var retries = 0
         while true {
             do {
+                // 送出識別碼(#892):斷線後沿用同一個重送,主機服務不會啟動兩次。主機的回覆(含 agent_pane_busy)
+                // 會記在識別碼上,所以每一輪換新的。
+                let key = PromptSubmission.makeKey()
+                let client = client
+                let arguments = request.agentArguments
+                let resume = Self.hostServiceResumeSession(for: request)
                 // launch_pending:agent 還在啟動(例如停在資料夾信任問題),視同還沒就緒。
-                let ready = try await client.startAgent(
-                    name: name, kind: request.agent.canonicalName, paneID: workspace.rootPaneID,
-                    arguments: request.agentArguments, resumeSession: Self.hostServiceResumeSession(for: request), timeout: Self.agentTimeout)
+                let ready = try await PromptResendSchedule.standard.resending(
+                    sleep: sleep, isSupported: { await client.supportsIdempotentSend() }
+                ) {
+                    try await client.startAgent(
+                        name: name, kind: request.agent.canonicalName, paneID: workspace.rootPaneID,
+                        arguments: arguments, resumeSession: resume, timeout: Self.agentTimeout, idempotencyKey: key)
+                }
                 return ready ? .ready : .launchPending
             } catch HerdrError.herdr(code: "agent_not_ready", _) {
                 // agent 已經起來，但停在啟動問題(例如資料夾信任):在聊天裡回答。

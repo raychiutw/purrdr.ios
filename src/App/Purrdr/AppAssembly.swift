@@ -61,8 +61,14 @@ enum AppAssembly {
         push.launchGate = launchGate
         if let sender = environment.push.testSender { push.testNotifications = sender }
 
-        let hosts = HostsModel(environment.makeHosts(push))
+        // 「中繼模式」入口(#1045):只有登入且營運者已開通的會員看得到;未登入、未開通、還沒確認都沒有任何中繼入口。
+        let hosts = HostsModel(environment.makeHosts(push), relayAvailability: { member.relayModeAvailable })
+        hosts.relayMember = {
+            if case .signedIn(let signedIn) = member.phase { return signedIn }
+            return nil
+        }
         if environment.startsInDemoMode { hosts.enterDemoMode() }
+        environment.relayNotEnabled.handler = { member.reportRelayNotEnabled() }
         hosts.haptics = SystemHaptics()
         hosts.diagnosticEvents = environment.diagnosticEvents
         let trafficMeter = TrafficMeter(store: environment.trafficStore, launchGate: launchGate)

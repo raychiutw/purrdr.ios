@@ -4,6 +4,8 @@ import Foundation
 public protocol ClaudeHooksManaging: Sendable {
     /// `claude_hooks.status`:Claude Code hook 目前有沒有裝。
     func claudeHooksState() async throws -> ClaudeHooksState
+    /// `claude_hooks.install`(寫入類):安裝 hook(#989;主機服務隨安裝帶的 hook 沒裝成時的補裝入口)。設定被鎖時不安裝，回帶 `lockedReason` 的狀態。
+    func installClaudeHooks() async throws -> ClaudeHooksState
     /// `claude_hooks.remove`(寫入類):單獨還原 hook，主機服務其餘功能不受影響。
     func removeClaudeHooks() async throws -> ClaudeHooksState
 }

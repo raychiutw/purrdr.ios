@@ -18,6 +18,7 @@ struct LaunchEnvironment {
         var allowsTestingLinks: Bool
         var usesTestingSignIn: Bool
         var tracksReadingDrift: Bool
+        var hidesOtherAgentsWaiting: Bool
     }
 
     /// 平台輸入來源(掃描、相簿、影片)。
@@ -49,6 +50,8 @@ struct LaunchEnvironment {
 
     var disablesAnimations: Bool
     var memberSession: MemberSession
+    /// 中繼連線發現會員沒開通時的訊號(#980):`AppAssembly` 接到會員 model。
+    var relayNotEnabled: RelayNotEnabledReporter
     var partition: MemberPartition
     var deviceOwner: any DeviceOwnerAuthenticating
     var plusStore: any PlusStore
@@ -107,11 +110,16 @@ extension LaunchConfiguration.DemoScenario {
         case .transcriptPending: .transcriptPending
         case .usageReadDelayed: .usageReadDelayed
         case .agentIntegration: .agentIntegration
+        case .deviceApproval: .deviceApproval
+        case .deviceApprovalMany: .deviceApprovalMany
+        case .codexTitleHostTooOld: .codexTitleHostTooOld
+        case .codexRequests: .codexRequests
         case .largeOutputOnPrompt: .largeOutputOnPrompt
         case .toolBurst: .toolBurst(after: .seconds(20))
         case .agentFiles: .agentFiles
         case .sentImages: .sentImages
         case .antigravity: .antigravity
+        case .longToolOutput: .longToolOutput
         case .needsYouWithStatusBanner: .needsYouWithStatusBanner(after: .seconds(3))
         case .needsYouLater: .needsYouLater(after: .seconds(3))
         case .goesOffline: .goesOffline(after: .seconds(1))

@@ -13,6 +13,11 @@ public final class FakePushPluginHost: Sendable {
         var installFailure: String?
         var statusFailure: PushPluginError?
         var updateMutedFailure: (any Error & Sendable)?
+        /// 主機服務有沒有 `push_preview`(#961);預設有。
+        var supportsPreview = true
+        /// 主機服務有沒有 `push_shell_done`(purrdr.host#246);預設有。
+        var supportsShellDone = true
+        var reportsKeyHash = true
         var calls: [String] = []
     }
 
@@ -62,6 +67,21 @@ public final class FakePushPluginHost: Sendable {
         state.withLock { $0.pairings[deviceID.rawValue] }
     }
 
+    /// 模擬舊版主機服務(沒有 `push_preview`):查狀態回報不支援,改設定丟更新提示。
+    public func setSupportsPreview(_ supported: Bool) {
+        state.withLock { $0.supportsPreview = supported }
+    }
+
+    /// 模擬舊版主機服務(沒有 `push_shell_done`):查狀態回報不支援,改設定丟更新提示。
+    public func setSupportsShellDone(_ supported: Bool) {
+        state.withLock { $0.supportsShellDone = supported }
+    }
+
+    /// 模擬舊版主機服務(沒有 `push_status_key_hash`):查狀態不回雜湊。
+    public func setReportsKeyHash(_ reports: Bool) {
+        state.withLock { $0.reportsKeyHash = reports }
+    }
+
     /// 之後的改靜音清單丟出 `failure`;`nil` 恢復。
     public func setUpdateMutedFailure(_ failure: (any Error & Sendable)?) {
         state.withLock { $0.updateMutedFailure = failure }
@@ -81,13 +101,21 @@ public final class FakePushPluginHost: Sendable {
                 if let failure = state.statusFailure { throw failure }
                 return PushPluginStatus(
                     user: user, isPaired: state.pairings[deviceID] != nil, pluginInstalled: state.pluginInstalled,
-                    otherPairedDevices: state.pairings.keys.filter { $0 != deviceID }.count)
+                    otherPairedDevices: state.pairings.keys.filter { $0 != deviceID }.count,
+                    supportsPreview: state.supportsPreview,
+                    includePreview: state.supportsPreview ? state.pairings[deviceID]?.includePreview : nil,
+                    keyHash: state.reportsKeyHash ? state.pairings[deviceID]?.key.hash : nil,
+                    supportsShellDone: state.supportsShellDone,
+                    notifyShellDone: state.supportsShellDone ? state.pairings[deviceID]?.notifyShellDone : nil)
             }
         }
 
         func install(_ pairing: PushPairingFile) async throws {
             try host.state.withLock { state in
                 state.calls.append("install \(deviceID)")
+                if !pairing.notifyShellDone, !state.supportsShellDone {
+                    throw HostServiceError.hostServiceUpdateRequired(.pushShellDone, installedVersion: nil)
+                }
                 if !state.pluginInstalled {
                     if let message = state.installFailure { throw PushPluginError.pluginInstallFailed(message) }
                     state.pluginInstalled = true
@@ -113,12 +141,23 @@ public final class FakePushPluginHost: Sendable {
             return true
         }
 
-        func updateMuted(_ muted: Set<String>) async throws {
+        func updateMuted(_ muted: Set<String>, includePreview: Bool?, notifyShellDone: Bool?) async throws {
             try host.state.withLock { state in
-                state.calls.append("updateMuted \(deviceID)")
+                var call = "updateMuted \(deviceID)"
+                if let includePreview { call += " preview=\(includePreview)" }
+                if let notifyShellDone { call += " shellDone=\(notifyShellDone)" }
+                state.calls.append(call)
                 if let failure = state.updateMutedFailure { throw failure }
                 guard state.pairings[deviceID] != nil else { throw PushPluginError.notPaired }
+                if includePreview != nil, !state.supportsPreview {
+                    throw HostServiceError.hostServiceUpdateRequired(.pushPreview, installedVersion: nil)
+                }
+                if notifyShellDone != nil, !state.supportsShellDone {
+                    throw HostServiceError.hostServiceUpdateRequired(.pushShellDone, installedVersion: nil)
+                }
                 state.pairings[deviceID]?.muted = muted
+                if let notifyShellDone { state.pairings[deviceID]?.notifyShellDone = notifyShellDone }
+                if let includePreview { state.pairings[deviceID]?.includePreview = includePreview }
             }
         }
     }

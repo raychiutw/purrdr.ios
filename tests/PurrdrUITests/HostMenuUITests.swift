@@ -113,6 +113,53 @@ final class HostMenuUITests: XCTestCase {
         }
     }
 
+    /// Antigravity 手機核准(#970):設定 › 主機 › Agent › Antigravity 的開關,開啟前先講清楚「主機上看不到提問」,同意後才開;關閉也要確認。
+    @MainActor
+    func testAntigravityPhoneApprovalConsentAndToggle() {
+        let app = XCUIApplication.launchUITesting(flags: [.seedPairedHTTPSHost], contentSize: Self.xxxl)
+        app.openHostDetail()
+        app.openHostAgent("agy")
+
+        let toggle = app.switches["hostStatus.antigravityHook.toggle"]
+        XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 8, timeout: 10), "Antigravity 詳細頁沒有手機核准開關")
+        toggle.expectValue("0")
+
+        step("開啟前先同意:說明指令會先問手機、主機上看不到提問;同意後才開") {
+            toggle.tapSwitchControl()
+            let confirm = app.buttons["hostStatus.antigravityHook.confirmInstall"].firstMatch
+            XCTAssertTrue(confirm.waitUntilExists(timeout: 10), "開啟前沒有同意畫面")
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "no question")).firstMatch.exists, "同意畫面沒有說明主機上看不到提問")
+            XCTAssertEqual(toggle.value as? String, "0", "同意前不該已經開啟")
+            confirm.tap()
+            toggle.expectValue("1")
+            toggle.tapSwitchControl()
+            let off = app.buttons["hostStatus.antigravityHook.confirm"].firstMatch
+            XCTAssertTrue(off.waitUntilExists(timeout: 10), "關閉前沒有確認")
+            off.tap()
+            toggle.expectValue("0")
+        }
+
+        step("Claude Code hook(#1002):確認對話框按下去真的會送出,開關跟著變") {
+            app.goBackOnePage()
+            app.goBackOnePage()
+            app.openHostAgent("claude")
+            let claude = app.switches["hostStatus.claudeHook.toggle"]
+            XCTAssertTrue(app.scrollIntoView(claude, search: .down, limit: 8, timeout: 10), "Claude Code 詳細頁沒有 hook 開關")
+            // Demo 主機的 hook 一開始就是開的:先關(關閉確認),再開(開啟確認)
+            claude.expectValue("1")
+            claude.tapSwitchControl()
+            let off = app.buttons["hostStatus.claudeHook.confirm"].firstMatch
+            XCTAssertTrue(off.waitUntilExists(timeout: 10), "關閉前沒有確認")
+            off.tap()
+            claude.expectValue("0")
+            claude.tapSwitchControl()
+            let confirm = app.buttons["hostStatus.claudeHook.confirmInstall"].firstMatch
+            XCTAssertTrue(confirm.waitUntilExists(timeout: 10), "開啟前沒有確認")
+            confirm.tap()
+            claude.expectValue("1")
+        }
+    }
+
     /// 舊的 SSH 主機(舊版 app 升級上來、主機服務太舊):第一次開主機頁自動帶到安裝畫面,返回後不再自動問,
     /// 主機服務頁仍有「安裝或更新主機服務」入口(#778、#779)。
     @MainActor
@@ -323,5 +370,28 @@ extension XCUIElement {
     func tapSwitchControl() {
         let control = switches.firstMatch
         (control.exists ? control : self).tap()
+    }
+
+    /// 點這個元素,直到 `result` 出現(#972):點擊可能落在控制項還 disabled、鍵盤正在收起或重繪之前,
+    /// 沒有任何反應也不報錯;以「結果出現」當訊號,沒出現就等它可點後再點一次(最多 `attempts` 次)。
+    @MainActor
+    func tapSwitchUntil(_ result: XCUIElement, attempts: Int = 3, perAttempt: TimeInterval = 6) -> Bool {
+        for _ in 0..<attempts {
+            _ = UITestWait.until(timeout: 5) { existsWithoutIdle && isEnabled }
+            tapSwitchControl()
+            if result.waitUntilExists(timeout: perAttempt) { return true }
+        }
+        return false
+    }
+
+    /// 同上,給一般按鈕:點下去直到 `result` 出現。
+    @MainActor
+    func tapUntil(_ result: XCUIElement, attempts: Int = 3, perAttempt: TimeInterval = 5) -> Bool {
+        for _ in 0..<attempts {
+            _ = UITestWait.until(timeout: 5) { existsWithoutIdle && isHittable }
+            tap()
+            if result.waitUntilExists(timeout: perAttempt) { return true }
+        }
+        return false
     }
 }

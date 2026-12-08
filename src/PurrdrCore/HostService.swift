@@ -112,6 +112,9 @@ public struct HostServiceAddress: Sendable, Hashable, Codable, CustomStringConve
     /// 裝置撤銷自己的權杖(`POST /v1/revoke`)。
     public var revokeURL: URL { url.appending(path: "v1/revoke") }
 
+    /// 新裝置查自己的核准狀態(`GET /v1/pair/status`,0.58.0 起)。
+    public var pairStatusURL: URL { url.appending(path: "v1/pair/status") }
+
     public var description: String { url.absoluteString }
 
     public init(from decoder: any Decoder) throws {
@@ -170,11 +173,40 @@ public struct PairedDevice: Sendable, Equatable {
     public var deviceToken: String
     /// 唯讀裝置的寫入類操作會被主機服務拒絕。
     public var readOnly: Bool
+    /// 新裝置核准(#904):剛配對的權杖是否還在等已核准的裝置確認。第一台裝置、舊版主機服務與走 SSH 配對的是 `.approved`。
+    public var approval: DeviceApproval
 
-    public init(deviceID: String, deviceToken: String, readOnly: Bool) {
+    public init(deviceID: String, deviceToken: String, readOnly: Bool, approval: DeviceApproval = .approved) {
         self.deviceID = deviceID
         self.deviceToken = deviceToken
         self.readOnly = readOnly
+        self.approval = approval
+    }
+}
+
+/// 這支裝置的權杖在主機上的核准狀態(purrdr.host#205;GLOSSARY「待核准裝置」)。
+public enum DeviceApproval: Sendable, Equatable {
+    /// 等已核准的裝置確認:`code` 是要顯示在這支裝置上的 6 位數驗證碼(核准的人在另一支裝置輸入它),`expiresAt` 是作廢時間(RFC 3339)。
+    case pending(code: String?, expiresAt: String?)
+    case approved
+    /// 被已核准的裝置拒絕(猜錯驗證碼太多次也算):權杖已失效。
+    case denied
+    /// 10 分鐘內沒人核准:權杖已失效。
+    case expired
+
+    public var isPending: Bool { if case .pending = self { true } else { false } }
+    /// 權杖已失效,要重新配對。
+    public var isClosedWithoutApproval: Bool { self == .denied || self == .expired }
+
+    public init(_ approval: HostServiceProtocol.PairApproval?) {
+        guard let approval else { self = .approved; return }
+        switch approval.status {
+        // 不認得的新狀態當作還在等:不誤放行,主機的 10 分鐘作廢仍會讓它結束。
+        case .pending, .unrecognized: self = .pending(code: approval.verificationCode, expiresAt: approval.expiresAt)
+        case .approved: self = .approved
+        case .denied: self = .denied
+        case .expired: self = .expired
+        }
     }
 }
 
@@ -220,6 +252,8 @@ public enum HostServiceError: Error, Equatable, Sendable {
     case herdrUnavailable
     /// herdr 伺服器太舊，沒有這個功能。
     case herdrCapabilityMissing
+    /// 這支裝置在等主機上已連線的裝置核准(`device_pending_approval`)。
+    case devicePendingApproval
     /// 這支裝置配對成唯讀，不能做寫入類操作。
     case readOnlyDevice
     /// 要撤銷的裝置不是這台主機配對過的(`device_unknown`)。
@@ -252,6 +286,12 @@ public enum HostServiceError: Error, Equatable, Sendable {
     case agentArgumentNotAllowed
     /// 主機關閉了 Claude 的略過權限(`bypass_permissions_disabled`);沒有啟動。只能在主機上重新開啟。
     case bypassPermissionsDisabled
+    /// 主機出示的身分簽章驗不過(purrdr.ios#903):不是這台主機的服務,或簽章被竄改。
+    case hostIdentityInvalid
+    /// 主機的身分和第一次配對時記下的不一樣(purrdr.ios#903);不能一鍵略過。
+    case hostIdentityChanged(presented: HostKeyFingerprint, pinned: HostKeyFingerprint)
+    /// 已記下主機身分,但這次主機沒有出示(purrdr.ios#903)。
+    case hostIdentityMissing(pinned: HostKeyFingerprint)
 
     /// 要重新配對才能再連(權杖無效或已撤銷);不自動重連。
     public var requiresPairing: Bool {

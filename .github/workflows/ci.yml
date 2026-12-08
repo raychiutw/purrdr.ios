@@ -1,7 +1,10 @@
 name: CI
 
 on:
+  # 只有往 master 的 PR 跑(整合分支的票 PR 靠兩軸審查加本機測試,最後整合分支一起驗);
+  # 發版 workflow 以 workflow_call 呼叫。
   pull_request:
+    branches: [master]
   workflow_call:
 
 permissions:
@@ -44,9 +47,36 @@ jobs:
           fi
           xcodebuild -showComponent MetalToolchain
 
+      # SwiftPM 建置快取(#702):只在 CI 自己跑 PR 時寫入(下面 save 的條件),被 testflight workflow 以 workflow_call 呼叫時只讀不寫,
+      # 且 PR 寫的快取只有該 PR 的 ref 讀得到,不會流進 master 的發版流程。內容是編譯產物與遠端套件原始碼,不含簽章與 secrets。
+      # key 含 Xcode build 版本、Swift 版本、Package.swift 與 Package.resolved(後者被 git 忽略,存在時才算進去)。
+      - name: 快取 key 的工具鏈版本(package)
+        id: toolchain-package
+        run: |
+          echo "xcode=$(xcodebuild -version | tr '\n' ' ' | tr -c 'A-Za-z0-9.\n' '_')" >> "$GITHUB_OUTPUT"
+          echo "swift=$(swift --version 2>&1 | head -1 | tr -c 'A-Za-z0-9.\n' '_')" >> "$GITHUB_OUTPUT"
+
+      - name: 還原 SwiftPM 建置快取
+        id: spm-cache-package
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .build
+          key: spm-${{ runner.os }}-${{ runner.arch }}-package-${{ steps.toolchain-package.outputs.xcode }}-${{ steps.toolchain-package.outputs.swift }}-${{ hashFiles('Package.swift', '**/Package.resolved') }}
+          restore-keys: |
+            spm-${{ runner.os }}-${{ runner.arch }}-package-${{ steps.toolchain-package.outputs.xcode }}-${{ steps.toolchain-package.outputs.swift }}-
+
       # warning 當 error 寫在 Package.swift(只對 macOS 套用)。
       - name: swift test
         run: swift test
+
+      - name: 儲存 SwiftPM 建置快取
+        if: ${{ success() && github.event_name == 'pull_request' && steps.spm-cache-package.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .build
+          key: ${{ steps.spm-cache-package.outputs.cache-primary-key }}
 
   # 與 package job 平行(原本跟 swift test 串在同一個 job,是 CI 最慢的一段:4～5 分 + 5 分)。
   # import check 抓「沒宣告依賴卻 import」,例如 Features import Demo、上層功能 import PurrdrSSH(#89)。
@@ -71,8 +101,35 @@ jobs:
           fi
           xcodebuild -showComponent MetalToolchain
 
+      # SwiftPM 建置快取(#702):只在 CI 自己跑 PR 時寫入(下面 save 的條件),被 testflight workflow 以 workflow_call 呼叫時只讀不寫,
+      # 且 PR 寫的快取只有該 PR 的 ref 讀得到,不會流進 master 的發版流程。內容是編譯產物與遠端套件原始碼,不含簽章與 secrets。
+      # key 含 Xcode build 版本、Swift 版本、Package.swift 與 Package.resolved(後者被 git 忽略,存在時才算進去)。
+      - name: 快取 key 的工具鏈版本(import-check)
+        id: toolchain-import-check
+        run: |
+          echo "xcode=$(xcodebuild -version | tr '\n' ' ' | tr -c 'A-Za-z0-9.\n' '_')" >> "$GITHUB_OUTPUT"
+          echo "swift=$(swift --version 2>&1 | head -1 | tr -c 'A-Za-z0-9.\n' '_')" >> "$GITHUB_OUTPUT"
+
+      - name: 還原 SwiftPM 建置快取
+        id: spm-cache-import-check
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .build
+          key: spm-${{ runner.os }}-${{ runner.arch }}-import-check-${{ steps.toolchain-import-check.outputs.xcode }}-${{ steps.toolchain-import-check.outputs.swift }}-${{ hashFiles('Package.swift', '**/Package.resolved') }}
+          restore-keys: |
+            spm-${{ runner.os }}-${{ runner.arch }}-import-check-${{ steps.toolchain-import-check.outputs.xcode }}-${{ steps.toolchain-import-check.outputs.swift }}-
+
       - name: swift build(native,import check)
         run: swift build --build-system native --build-tests --explicit-target-dependency-import-check error
+
+      - name: 儲存 SwiftPM 建置快取
+        if: ${{ success() && github.event_name == 'pull_request' && steps.spm-cache-import-check.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .build
+          key: ${{ steps.spm-cache-import-check.outputs.cache-primary-key }}
 
   # 與 package job 平行:package 以 iOS 編譯、數 warning、檢查 String Catalog(原本跟 swift test 串在同一個 job)。
   package-ios:
@@ -94,6 +151,26 @@ jobs:
             xcodebuild -downloadComponent MetalToolchain
           fi
           xcodebuild -showComponent MetalToolchain
+
+      # SwiftPM 建置快取(#702):只在 CI 自己跑 PR 時寫入(下面 save 的條件),被 testflight workflow 以 workflow_call 呼叫時只讀不寫,
+      # 且 PR 寫的快取只有該 PR 的 ref 讀得到,不會流進 master 的發版流程。內容是編譯產物與遠端套件原始碼,不含簽章與 secrets。
+      # key 含 Xcode build 版本、Swift 版本、Package.swift 與 Package.resolved(後者被 git 忽略,存在時才算進去)。
+      - name: 快取 key 的工具鏈版本(package-ios)
+        id: toolchain-package-ios
+        run: |
+          echo "xcode=$(xcodebuild -version | tr '\n' ' ' | tr -c 'A-Za-z0-9.\n' '_')" >> "$GITHUB_OUTPUT"
+          echo "swift=$(swift --version 2>&1 | head -1 | tr -c 'A-Za-z0-9.\n' '_')" >> "$GITHUB_OUTPUT"
+
+      - name: 還原 SwiftPM 建置快取
+        id: spm-cache-package-ios
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .derivedData/package/Build
+            .derivedData/package/SourcePackages
+          key: spm-${{ runner.os }}-${{ runner.arch }}-package-ios-${{ steps.toolchain-package-ios.outputs.xcode }}-${{ steps.toolchain-package-ios.outputs.swift }}-${{ hashFiles('Package.swift', '**/Package.resolved') }}
+          restore-keys: |
+            spm-${{ runner.os }}-${{ runner.arch }}-package-ios-${{ steps.toolchain-package-ios.outputs.xcode }}-${{ steps.toolchain-package-ios.outputs.swift }}-
 
       # Xcode 建置 app 時會把 package 的 warning 壓掉，所以另外在 package 根目錄以 iOS 編譯一次。
       # 不能用 SWIFT_TREAT_WARNINGS_AS_ERRORS=YES:它也會套到 SwiftTerm、swift-nio 這類遠端 package,
@@ -122,6 +199,15 @@ jobs:
       # 畫面字串(編譯器抽出)都在 String Catalog 且有繁體中文(#32)。用上一步的 derivedData,不另外建置。
       - name: 檢查 String Catalog
         run: scripts/strings.sh check .derivedData/package
+
+      - name: 儲存 SwiftPM 建置快取
+        if: ${{ success() && github.event_name == 'pull_request' && steps.spm-cache-package-ios.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .derivedData/package/Build
+            .derivedData/package/SourcePackages
+          key: ${{ steps.spm-cache-package-ios.outputs.cache-primary-key }}
 
   # 主機端在 raychiutw/purrdr.host:協定型別、schema 與 examples、主機服務版本是同步來的副本(scripts/sync-purrdr-host.sh)。
   # 依 vendor/purrdr-host/VERSION 記的 commit 重新取回比對，確認沒被手改、也沒漏同步。
@@ -213,6 +299,26 @@ jobs:
           fi
           xcodebuild -showComponent MetalToolchain
 
+      # SwiftPM 建置快取(#702):只在 CI 自己跑 PR 時寫入(下面 save 的條件),被 testflight workflow 以 workflow_call 呼叫時只讀不寫,
+      # 且 PR 寫的快取只有該 PR 的 ref 讀得到,不會流進 master 的發版流程。內容是編譯產物與遠端套件原始碼,不含簽章與 secrets。
+      # key 含 Xcode build 版本、Swift 版本、Package.swift 與 Package.resolved(後者被 git 忽略,存在時才算進去)。
+      - name: 快取 key 的工具鏈版本(app)
+        id: toolchain-app
+        run: |
+          echo "xcode=$(xcodebuild -version | tr '\n' ' ' | tr -c 'A-Za-z0-9.\n' '_')" >> "$GITHUB_OUTPUT"
+          echo "swift=$(swift --version 2>&1 | head -1 | tr -c 'A-Za-z0-9.\n' '_')" >> "$GITHUB_OUTPUT"
+
+      - name: 還原 SwiftPM 建置快取
+        id: spm-cache-app
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .derivedData/Build
+            .derivedData/SourcePackages
+          key: spm-${{ runner.os }}-${{ runner.arch }}-app-${{ steps.toolchain-app.outputs.xcode }}-${{ steps.toolchain-app.outputs.swift }}-${{ hashFiles('Package.swift', '**/Package.resolved') }}
+          restore-keys: |
+            spm-${{ runner.os }}-${{ runner.arch }}-app-${{ steps.toolchain-app.outputs.xcode }}-${{ steps.toolchain-app.outputs.swift }}-
+
       # -skipPackagePluginValidation:同 package job,SwiftTerm 的 build-tool plugin 在命令列無法手動信任。
       - name: xcodebuild build
         run: >
@@ -231,6 +337,15 @@ jobs:
           echo "warningCount=$warnings"
           jq -r '.warnings[]? | "::warning::\(.message)"' build-results.json
           test "$warnings" -eq 0
+
+      - name: 儲存 SwiftPM 建置快取
+        if: ${{ success() && github.event_name == 'pull_request' && steps.spm-cache-app.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .derivedData/Build
+            .derivedData/SourcePackages
+          key: ${{ steps.spm-cache-app.outputs.cache-primary-key }}
 
       - name: 上傳建置結果
         if: failure()

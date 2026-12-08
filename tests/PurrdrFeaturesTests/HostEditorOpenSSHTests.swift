@@ -256,9 +256,9 @@ struct OpenSSHHostConnectionTests {
         let host = HostEditorOpenSSHTests.existing
         let store = MemoryHostStore()
         store.hosts = [host]
-        let factory = ChannelFactory(FakeHost())
+        let factory = ChannelFactory()
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(), credentials: HostCredentials(secrets: secrets, deviceKey: EphemeralDeviceKey()),
+            store: store, demoChannel: InertHostChannel(), credentials: HostCredentials(secrets: secrets, deviceKey: EphemeralDeviceKey()),
             makeChannel: factory.make)
 
         model.load()
@@ -277,8 +277,8 @@ struct OpenSSHHostConnectionTests {
         let store = MemoryHostStore()
         store.hosts = [host]
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(), credentials: HostCredentials(secrets: secrets, deviceKey: EphemeralDeviceKey()),
-            makeChannel: ChannelFactory(FakeHost()).make)
+            store: store, demoChannel: InertHostChannel(), credentials: HostCredentials(secrets: secrets, deviceKey: EphemeralDeviceKey()),
+            makeChannel: ChannelFactory().make)
         model.load()
 
         try await model.delete(host.id)
@@ -295,8 +295,8 @@ struct OpenSSHHostConnectionTests {
         let store = MemoryHostStore()
         store.hosts = [host]
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(), credentials: HostCredentials(secrets: secrets, deviceKey: EphemeralDeviceKey()),
-            makeChannel: ChannelFactory(FakeHost()).make)
+            store: store, demoChannel: InertHostChannel(), credentials: HostCredentials(secrets: secrets, deviceKey: EphemeralDeviceKey()),
+            makeChannel: ChannelFactory().make)
         model.load()
 
         await #expect(throws: SaveFailed.self) { try await model.delete(host.id) }

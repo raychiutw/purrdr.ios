@@ -21,7 +21,12 @@ public enum HostConnectionPhase: Equatable {
     case tested(HostProbeReport)
     /// HTTPS 主機：配對(或用存著的權杖)後連上主機服務。
     case connected(HostServiceCheck)
+    /// HTTPS 主機:新裝置等已核准的裝置確認(#904)。`code` 是要給另一支裝置上的人看的 6 位數驗證碼。
+    case awaitingApproval(code: String?)
     case failed(DisplayedError)
+
+    /// 停在新裝置核准的等待(#904)。
+    public var isAwaitingApproval: Bool { if case .awaitingApproval = self { true } else { false } }
 }
 
 /// HTTPS 主機的連線測試結果。
@@ -91,22 +96,29 @@ package struct HostConnectionDraft: Equatable {
 @Observable
 package final class HostConnectionFlow {
     package var phase: HostConnectionPhase = .editing {
-        didSet { if case .failed = phase {} else { failureDetails = nil } }
+        didSet { if case .failed = phase {} else { failureDetails = nil; failureDiagnosis = nil } }
     }
+    /// 連線失敗的分段診斷(#898):哪一段出問題、下一步;新增主機引導與主機編輯頁共用。其他失敗(儲存失敗等)沒有。
+    package private(set) var failureDiagnosis: ConnectionDiagnosis?
     /// 失敗說明裡不放的原始內容(函式庫的錯誤字串、herdr 的回覆):畫面收進預設收合的「詳細資訊」(#359)。
     package private(set) var failureDetails: String?
 
-    private func fail(_ error: any Error, connection: HostConfiguration.ConnectionMethod, authentication: HostConfiguration.OpenSSHAuthentication? = nil) {
-        fail(DisplayedError(error: error, connection: connection, authentication: authentication), details: HostErrorText.details(for: error))
+    private func fail(_ error: any Error, connection: HostConfiguration.ConnectionMethod, authentication: HostConfiguration.OpenSSHAuthentication? = nil, host: String? = nil) {
+        let diagnosis = ConnectionDiagnosis(method: connection, host: host, error: error)
+        fail(
+            DisplayedError(error: error, connection: connection, authentication: authentication),
+            details: diagnosis.rawReason, diagnosis: diagnosis)
     }
 
     private func fail(_ message: String, error: any Error) {
-        fail(DisplayedError(message, error: error), details: error.localizedDescription)
+        fail(DisplayedError(message, error: error), details: error.localizedDescription, diagnosis: nil)
     }
 
-    private func fail(_ message: DisplayedError, details: String?) {
+    /// 失敗狀態的唯一寫入點:說明、進階資訊與診斷一起設定。
+    private func fail(_ message: DisplayedError, details: String?, diagnosis: ConnectionDiagnosis?) {
         phase = .failed(message)
         failureDetails = details
+        failureDiagnosis = diagnosis
     }
 
     @ObservationIgnored private let store: any HostStore
@@ -124,6 +136,8 @@ package final class HostConnectionFlow {
     @ObservationIgnored private var tested: (draft: HostConnectionDraft, operatingSystem: HostOperatingSystem?)?
     /// 這次流程中配對拿到的權杖(配對碼只能用一次，再測沿用)。
     @ObservationIgnored private var pairing: Pairing?
+    /// 最近一次成功的 HTTPS 連線測試之後要記下的主機身分指紋(purrdr.ios#903):已存且位址沒變的沿用,第一次配對是這次看到的。
+    @ObservationIgnored private var testedIdentity: HostKeyFingerprint?
     @ObservationIgnored package private(set) var attempt = 0
 
     /// 數據用量(#353):依這台主機的 id 取得計量入口;連線測試、更新 herdr、配對與撤銷的流量記在即將儲存(或已存)的這台主機底下。
@@ -209,7 +223,7 @@ package final class HostConnectionFlow {
         case .failure(HostProbeError.herdrOutdated(let version)):
             phase = .needsUpdate(version)
         case .failure(let error):
-            fail(error, connection: ssh.method, authentication: ssh.authentication)
+            fail(error, connection: ssh.method, authentication: ssh.authentication, host: ssh.settings.endpoint.host)
         }
     }
 
@@ -219,10 +233,21 @@ package final class HostConnectionFlow {
         let current = beginAttempt()
         phase = .testing
         let result: Result<HostServiceCheck, any Error>
+        var identity: HostKeyFingerprint?
         do {
-            let testToken = try await withTestDeadline { try await self.deviceToken(address: address, pairingCode: pairingCode) }
+            var pairedToken = try await withTestDeadline { try await self.deviceToken(address: address, pairingCode: pairingCode) }
+            // 新裝置核准(#904):權杖還在等已核准的裝置確認時,停在「等待核准」直到有結果;不受連線測試的期限限制。
+            if case .pending(let code, _) = pairedToken.approval {
+                guard try await awaitApproval(address: address, deviceToken: pairedToken.deviceToken, code: code, attempt: current) else { return }
+                pairedToken.approval = .approved
+                phase = .testing
+            }
+            let testToken = pairedToken
             let connection = hostService.makeConnection(address) { testToken.deviceToken }
             (connection as? HTTPSHostConnection)?.attachTraffic(recorder)
+            // 主機身分釘選(purrdr.ios#903):已存、位址沒變、不用重新確認的主機要對得上記下的指紋;其餘是第一次配對,記下這次看到的。
+            let pinning = (connection as? HTTPSHostConnection)?.identityPinning
+            pinning?.configure(pin: identityPin(for: address))
             let snapshot: HostSnapshot
             do {
                 snapshot = try await withTestDeadline { try await HerdrClient(connection: connection).snapshot() }
@@ -233,6 +258,7 @@ package final class HostConnectionFlow {
             }
             // 與 SSH 的連線測試相同的最低版本;主機服務不代為更新，請使用者在主機上更新。
             if let version = HerdrVersion(snapshot.version), version < .minimumSupported { throw HostProbeError.herdrOutdated(version) }
+            identity = pinning?.pin
             result = .success(HostServiceCheck(
                 herdrVersion: snapshot.version, agentCount: snapshot.agents.count, readOnly: testToken.readOnly))
         } catch {
@@ -242,12 +268,24 @@ package final class HostConnectionFlow {
         switch result {
         case .success(let check):
             tested = (draft, nil)
+            testedIdentity = identity
             phase = .connected(check)
         case .failure(HostProbeError.herdrOutdated(let version)):
             phase = .needsUpdate(version)
+        // 身分和記下的不一樣:沿用 SSH 的「主機身分變了」畫面,不能略過(purrdr.ios#903)。
+        case .failure(HostServiceError.hostIdentityChanged(let presented, let pinned)):
+            phase = .hostKeyChanged(presented: presented, pinned: pinned)
+        case .failure(let error as DeviceApprovalFlowError):
+            fail(error.message, error: error)
         case .failure(let error):
             fail(error, connection: .https)
         }
+    }
+
+    /// 這個位址要比對的已記下身分:已存的主機、位址沒變、不用重新確認才有;換了位址或新主機是第一次配對。
+    private func identityPin(for address: HostServiceAddress) -> HostKeyFingerprint? {
+        guard let existing, !existing.needsReconfirmation, existing.hostService == address else { return nil }
+        return existing.hostIdentityPin
     }
 
     /// HTTPS 連線測試每一步(配對、讀 Agent 列表)的期限(#728)。與 `HostCommandDeadline.probe`(10 秒)同風格，
@@ -282,19 +320,59 @@ package final class HostConnectionFlow {
             return TestToken(deviceToken: token, readOnly: nil)
         }
         if let pairing, pairing.address == address, pairing.code == code {
-            return TestToken(deviceToken: pairing.device.deviceToken, readOnly: pairing.device.readOnly)
+            return TestToken(deviceToken: pairing.device.deviceToken, readOnly: pairing.device.readOnly, approval: pairing.device.approval)
         }
         let device = try await hostService.pairing.pair(
             address: address, pairingCode: code, deviceName: hostService.deviceName, traffic: recorder)
         discardUnsavedPairing()
         pairing = Pairing(address: address, code: code, device: device)
-        return TestToken(deviceToken: device.deviceToken, readOnly: device.readOnly)
+        return TestToken(deviceToken: device.deviceToken, readOnly: device.readOnly, approval: device.approval)
+    }
+
+    /// 新裝置核准輪詢的間隔(主機的查詢入口有限流,不要太密)。
+    package nonisolated static let approvalPollInterval: Duration = .seconds(2)
+    /// 輪詢次數上限:主機 10 分鐘後作廢,多留一點緩衝;到了還沒結果就當作過期。
+    private static let approvalPollLimit = 330
+
+    /// 等這把權杖被核准。核准回 `true`;被取消或使用者換了流程回 `false`(不改畫面);拒絕、過期、權杖失效丟 `DeviceApprovalFlowError`。
+    /// 查詢暫時失敗(連不上、限流)不當成結果,繼續等。
+    private func awaitApproval(address: HostServiceAddress, deviceToken: String, code: String?, attempt current: Int) async throws -> Bool {
+        phase = .awaitingApproval(code: code)
+        var shownCode = code
+        for _ in 0..<Self.approvalPollLimit {
+            do { try await sleep(Self.approvalPollInterval) } catch { return false }
+            guard !Task.isCancelled, current == attempt else { return false }
+            let status: DeviceApproval
+            do {
+                status = try await hostService.pairing.approvalStatus(address: address, deviceToken: deviceToken, traffic: recorder)
+            } catch {
+                if (error as? HostServiceError)?.requiresPairing == true { throw DeviceApprovalFlowError.revoked }
+                continue
+            }
+            guard current == attempt else { return false }
+            switch status {
+            case .approved:
+                if var pairing { pairing.device.approval = .approved; self.pairing = pairing }
+                return true
+            case .denied: throw DeviceApprovalFlowError.denied
+            case .expired: throw DeviceApprovalFlowError.expired
+            case .pending(let newCode, _):
+                if let newCode, newCode != shownCode {
+                    shownCode = newCode
+                    phase = .awaitingApproval(code: newCode)
+                }
+            }
+        }
+        throw DeviceApprovalFlowError.expired
     }
 
     /// 配對拿到的權杖沒存下來(取消、離開流程):請主機撤銷，主機不留沒用的權杖。
     package func discardUnsavedPairing() {
         guard let pairing, !pairing.isSaved else { return }
         self.pairing = nil
+        // 還在等核准、或已被拒絕／過期的權杖,主機一律拒絕撤銷(只能查核准狀態):
+        // 取消就只停止輪詢、本機丟掉,請求留在主機上,10 分鐘後自行作廢。
+        guard pairing.device.approval == .approved else { return }
         hostService.revokeWithoutWaiting(pairing.device.deviceToken, at: pairing.address, traffic: recorder)
     }
 
@@ -339,7 +417,7 @@ package final class HostConnectionFlow {
             await channel.disconnect()
         } catch {
             await channel.disconnect()
-            fail(error, connection: ssh.method, authentication: ssh.authentication)
+            fail(error, connection: ssh.method, authentication: ssh.authentication, host: ssh.settings.endpoint.host)
             return false
         }
         guard outcome == .handedOff else {
@@ -353,6 +431,8 @@ package final class HostConnectionFlow {
     private func kept(_ host: HostConfiguration) -> HostConfiguration {
         var host = host
         host.enabledAgents = existing?.enabledAgents
+        // 備用連線欄位只記錄、不使用:編輯時原樣保留,不洗掉舊版 app 讀得到的值。
+        host.alternateConnections = existing?.alternateConnections ?? []
         return host
     }
 
@@ -363,7 +443,10 @@ package final class HostConnectionFlow {
         guard canSave(draft), let tested else { return nil }
         let id = hostID
         if case .https(let address, let pairingCode) = tested.draft.connection {
-            return saveHostService(kept(HostConfiguration(id: id, name: tested.draft.name, hostService: address)), pairingCode: pairingCode)
+            var host = kept(HostConfiguration(id: id, name: tested.draft.name, hostService: address))
+            // 測試連線沒回報身分(連線沒有釘選機制)時保留已存且仍有效的 pin;有回報才更新。
+            host.hostIdentityPin = testedIdentity ?? identityPin(for: address)
+            return saveHostService(host, pairingCode: pairingCode)
         }
         guard case .ssh(let ssh) = tested.draft.connection else { return nil }
         let host = kept(HostConfiguration(id: id, name: tested.draft.name, connection: ssh.connection, operatingSystem: tested.operatingSystem))
@@ -455,6 +538,7 @@ package final class HostConnectionFlow {
     private struct TestToken {
         var deviceToken: String
         var readOnly: Bool?
+        var approval: DeviceApproval = .approved
     }
 }
 
@@ -492,5 +576,22 @@ private final class TestDeadlineRace<Value: Sendable>: @unchecked Sendable {
         lock.unlock()
         toCancel.forEach { $0.cancel() }
         continuation.resume(with: result)
+    }
+}
+
+/// 新裝置沒有被核准的結果(#904):權杖已失效,要拿新的配對碼重來。
+package enum DeviceApprovalFlowError: Error, Equatable {
+    case denied
+    case expired
+    /// 等待期間權杖被主機撤銷或不認得。
+    case revoked
+
+    /// 給使用者看的一句話與下一步。
+    package var message: String {
+        switch self {
+        case .denied: String(localized: "The other device said no, so this one wasn’t added. Get a new pairing code to try again.")
+        case .expired: String(localized: "No one said yes in time, so this device wasn’t added. Get a new pairing code to try again.")
+        case .revoked: String(localized: "This device was removed from that host. Get a new pairing code to try again.")
+        }
     }
 }

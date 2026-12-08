@@ -119,11 +119,11 @@ struct ConversationVideoTests {
         let adding = Task {
             await setup.model.addPickedVideo(displayName: "Demo.mov") {
                 // 挑選器不回應取消:一直等到放行才回傳。
-                while !release.withLock({ $0 }) { try? await Task.sleep(for: .milliseconds(5)) }
+                await pollWhile(interval: .milliseconds(5)) { !release.withLock({ $0 }) }
                 return VideoSourceFile(picked.file, discarding: picked.folder)
             }
         }
-        for _ in 0..<400 where setup.model.videoPreparation == nil { try await Task.sleep(for: .milliseconds(5)) }
+        await pollWhile(interval: .milliseconds(5)) { setup.model.videoPreparation == nil }
         #expect(setup.model.videoPreparation?.phase == .loading)
 
         setup.model.cancelVideoPreparation()
@@ -242,9 +242,9 @@ struct ConversationVideoTests {
         let source = try Self.source(size: Self.limit + 10)
 
         let adding = Task { await setup.model.addVideo(displayName: "Demo.mov") { source } }
-        for _ in 0..<400 where setup.model.videoPreparation?.phase != .shrinking { try await Task.sleep(for: .milliseconds(5)) }
+        await pollWhile(interval: .milliseconds(5)) { setup.model.videoPreparation?.phase != .shrinking }
         #expect(setup.model.videoPreparation?.phase == .shrinking)
-        for _ in 0..<400 where setup.model.videoPreparation?.fraction != 0.5 { try await Task.sleep(for: .milliseconds(5)) }
+        await pollWhile(interval: .milliseconds(5)) { setup.model.videoPreparation?.fraction != 0.5 }
         #expect(setup.model.videoPreparation?.fraction == 0.5)
 
         setup.model.cancelVideoPreparation()
@@ -306,7 +306,7 @@ struct ConversationVideoTests {
         setup.model.draft = "看這段錄影"
 
         let sending = Task { await setup.model.send() }
-        for _ in 0..<400 where setup.model.uploadProgress?.fraction != 0.5 { try await Task.sleep(for: .milliseconds(5)) }
+        await pollWhile(interval: .milliseconds(5)) { setup.model.uploadProgress?.fraction != 0.5 }
         #expect(setup.model.uploadProgress?.fraction == 0.5)
         #expect(setup.model.uploadProgress?.displayName == "Demo.mp4" || setup.model.uploadProgress?.displayName == "Demo.mov")
 
@@ -376,6 +376,24 @@ struct ConversationVideoTests {
 
         #expect(await setup.uploader.uploads.count == 1)
         #expect(setup.model.cellularUploadWarning == nil)
+    }
+
+    /// 確認對話框按下「Send Anyway」時先收起提醒(`dismissCellularWarning`),按鈕裡的 Task 才執行 `confirmCellularUpload()`(#1002)。
+    @Test("對話框先收起提醒再執行確認:仍照常上傳")
+    func confirmAfterDialogDismissedStillSends() async throws {
+        let size = ConversationModel.cellularWarningBytes + 1
+        let setup = try await Self.opened(compressor: FakeVideoCompressor(), onCellular: true)
+        await setup.model.addVideo(displayName: "Demo.mov") { try Self.source(size: size) }
+        setup.model.draft = "看這段"
+        await setup.model.send()
+        #expect(setup.model.cellularUploadWarning == size)
+
+        setup.model.dismissCellularWarning()
+        await setup.base.host.bridge.expect(ConversationImageTests.bridge, reply: ConversationSendTests.snapshot())
+        await setup.base.host.bridge.expect(ConversationImageTests.bridge, reply: ConversationSendTests.delivered)
+        await setup.model.confirmCellularUpload()
+
+        #expect(await setup.uploader.uploads.count == 1)
     }
 
     @Test("Wi-Fi 或小影片:不提醒")

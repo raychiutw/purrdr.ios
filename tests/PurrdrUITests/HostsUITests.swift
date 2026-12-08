@@ -255,6 +255,18 @@ final class HostsUITests: XCTestCase {
             app.openSettingsTab()
             XCTAssertTrue(app.settingsHostRow("Studio Mac").waitUntilExists(timeout: 10), "設定根頁沒有匯入的主機")
         }
+
+        // 帶中繼欄位的配對 QR code:沒登入時不落到 HTTPS 頁、不消耗配對碼,而是說明要先登入(#1045、#1098)。
+        step("中繼 QR 在未登入時顯示說明頁") {
+            let hash = String(repeating: "a", count: 64)
+            let fingerprint = String(repeating: "b", count: 64)
+            app.open(URL(string: "purrdr://pair?address=https%3A%2F%2Fstudio.tail1234.ts.net%3A8443&code=K7QM-2XPA&relay_key_hash=\(hash)&host_fingerprint=\(fingerprint)")!)
+            XCTAssertTrue(app.element("relayImport.blocked").waitUntilExists(timeout: 15), "沒有顯示中繼配對的說明頁\n\(app.debugDescription)")
+            XCTAssertTrue(app.buttons["relayImport.signIn"].exists, "沒登入的說明頁沒有「登入」")
+            XCTAssertFalse(app.buttons["guide.confirmTest"].exists, "不該落到 HTTPS 的測試連線頁")
+            app.buttons["relayImport.otherMethods"].tap()
+            XCTAssertTrue(app.buttons["guide.option.macOS"].waitUntilExists(timeout: 5), "「改用 HTTPS 或 SSH 配對」沒有開出新增主機引導")
+        }
     }
 
     /// 設定 tab(#851):根頁列出所有主機,點一列推入詳細頁(標題是主機名稱)、返回回到根頁;沒有頭像與電腦圖示選單。
@@ -307,6 +319,32 @@ final class HostsUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Studio Mac"].exists, "詳細頁的標題不是主機名稱")
     }
 
+    /// 分段連線診斷(#898):連不上的主機測試連線,顯示 headline、分段與下一步,原始原因收在「Details」。
+    @MainActor
+    func testUnreachableHostShowsConnectionDiagnosis() {
+        let app = XCUIApplication.launchUITesting(flags: [.seedHost, .seedUnreachableHost])
+        app.openHostDetail("Build Box")
+        app.overviewRow("hosts.connection").tap()
+        XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilExists(timeout: 5))
+
+        let test = app.buttons["Test Connection"].firstMatch
+        app.scrollIntoView(test, timeout: 5)
+        test.tap()
+
+        let result = app.descendants(matching: .any)["hostEditor.result"].firstMatch
+        XCTAssertTrue(result.waitUntilExists(timeout: 20), "沒有連線結果")
+        app.scrollIntoView(result, timeout: 5)
+        XCTAssertTrue(app.staticTexts["Can’t reach the host"].firstMatch.exists, "headline 不是白話的連不到")
+        let segments = app.descendants(matching: .any)["hostEditor.diagnosis.segments"].firstMatch
+        XCTAssertTrue(segments.waitUntilExists(timeout: 5), "沒有分段狀態")
+        XCTAssertFalse(app.descendants(matching: .any)["hostEditor.details"].firstMatch.exists, "進階資訊應預設收合")
+
+        let details = app.descendants(matching: .any)["hostEditor.detailsToggle"].firstMatch
+        app.scrollIntoView(details, timeout: 5)
+        details.tap()
+        let raw = app.descendants(matching: .any).containing(NSPredicate(format: "label CONTAINS 'timedOut' OR value CONTAINS 'timedOut'")).firstMatch
+        XCTAssertTrue(raw.waitUntilExists(timeout: 5), "展開後沒有原始原因")
+    }
 }
 
 extension XCUIElement {

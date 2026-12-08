@@ -119,6 +119,27 @@ public final class HostEditorModel {
     /// HTTPS 主機要輸入配對碼：新主機，或這支裝置還沒有它的裝置權杖(例如主機同步帶來的)。
     public var needsPairingCode: Bool { connectionMethod?.usesHostService == true && !hasStoredDeviceToken }
 
+    /// 會員有開通中繼模式(#979):才列出「中繼模式」。未登入、未開通都不列。
+    public var relayAvailable = false
+
+    /// 已存主機改用中繼模式的啟用流程(#1045);沒有中繼執行設定的組合(UI 測試、沒登入後台)是 `nil`。
+    public var relayActivation: RelayActivationModel?
+
+    /// 可選的連線方式(依畫面順序)。已存的中繼主機一律列出,不因為會員狀態暫時改變而選不到自己的方式。
+    /// 「中繼模式」只在編輯已存主機時列出(有啟用動作):新增主機走引導的「用中繼配對」(#1045)。
+    public var selectableMethods: [HostConfiguration.ConnectionMethod] {
+        let offersActivation = relayAvailable && isEditing && relayActivation != nil
+        return RelayModeAvailability.selectableMethods(relayAvailable: offersActivation || existing?.connectionMethod == .relay)
+    }
+
+    /// 已存的(非中繼)主機選了「中繼模式」:下面顯示啟用說明與主要按鈕,不是位址欄位與連線測試。
+    public var isChoosingRelayActivation: Bool {
+        isEditing && connectionMethod == .relay && existing?.connectionMethod != .relay
+    }
+
+    /// 已存的中繼主機:連線沒有可編輯的欄位,只能改名稱與圖示。
+    private var isEditingRelayHost: Bool { existing?.connectionMethod == .relay && connectionMethod == .relay }
+
     /// 目前連線方式要填的欄位;還沒選連線方式時沒有。
     public var connectionFields: [ConnectionField] {
         switch connectionMethod {
@@ -126,6 +147,8 @@ public final class HostEditorModel {
         case .tailscaleSSH?: [.address, .port, .username, .advanced]
         case .openSSH?: [.address, .port, .username, .signIn, .advanced]
         case .https?: [.address, .port, .pairingCode]
+        // 中繼模式沒有位址與 Port:由「啟用中繼模式」的動作設定,不問使用者技術欄位(#979)。
+        case .relay?: []
         }
     }
 
@@ -186,6 +209,9 @@ public final class HostEditorModel {
 
     /// 失敗說明的「詳細資訊」(原始錯誤內容;沒有時 `nil`,#359)。
     public var failureDetails: String? { flow.failureDetails }
+
+    /// 連線失敗的分段診斷(#898);其他失敗沒有。
+    package var failureDiagnosis: ConnectionDiagnosis? { flow.failureDiagnosis }
 
     /// 接上數據用量計量(#353):連線測試與配對的流量記在這台主機底下。
     package func attachTraffic(_ provider: @escaping (UUID) -> TrafficRecording) {
@@ -309,20 +335,31 @@ public final class HostEditorModel {
 
     // MARK: - 狀態
 
-    public var canTest: Bool { draft != nil && phase != .testing && phase != .updating }
+    public var canTest: Bool { draft != nil && phase != .testing && phase != .updating && !phase.isAwaitingApproval }
 
     /// 最近一次測試成功，而且之後沒有改過任何欄位。
-    public var canSave: Bool { changesOnlyAppearance || flow.canSave(draft) }
+    public var canSave: Bool {
+        // 啟用中繼模式有自己的主要按鈕;已存的中繼主機沒有連線測試,只能改名稱與圖示。
+        if isChoosingRelayActivation || isEditingRelayHost { return changesOnlyAppearance }
+        return changesOnlyAppearance || flow.canSave(draft)
+    }
 
     /// 有沒有未儲存的變更(按取消時要確認放棄)。
-    public var hasChanges: Bool { settingsChanged || icon != originalIcon }
+    public var hasChanges: Bool {
+        if isChoosingRelayActivation || isEditingRelayHost, let existing {
+            return icon != originalIcon || trimmedName != existing.name
+        }
+        return settingsChanged || icon != originalIcon
+    }
 
     /// 編輯既有主機時只改了圖示：不必測試連線，儲存也不動主機設定與連線。
     public var changesOnlyIcon: Bool { existing != nil && icon != originalIcon && !settingsChanged }
 
     /// 編輯既有主機時只改了名稱與(或)圖示(#392):不必測試連線,儲存也不動連線設定。名稱不能是空白。
     public var changesOnlyAppearance: Bool {
-        guard let existing, !trimmedName.isEmpty, !connectionChanged else { return false }
+        guard let existing, !trimmedName.isEmpty else { return false }
+        if isEditingRelayHost { return icon != originalIcon || trimmedName != existing.name }
+        guard !connectionChanged, !isChoosingRelayActivation else { return false }
         return icon != originalIcon || trimmedName != existing.name
     }
 
@@ -412,7 +449,7 @@ public final class HostEditorModel {
     /// 公鑰還沒取得時是空的。不需要密碼。
     public var deviceKeySteps: [AddHostGuideInstruction] {
         guard let key = devicePublicKey else { return [] }
-        return [AddHostGuideInstruction(text: String(localized: "On that computer, open Terminal. On Windows, open PowerShell."))]
+        return [AddHostGuideInstruction(text: String(localized: "On that host, open Terminal. On Windows, open PowerShell."))]
             + DeviceKeyOnboarding.commands(for: key, system: nil)
             + [AddHostGuideInstruction(text: String(localized: "Come back here and tap Test Connection."))]
     }

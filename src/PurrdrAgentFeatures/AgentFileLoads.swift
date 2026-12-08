@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import PurrdrCore
+import Synchronization
 
 /// 聊天裡圖片卡片的載入狀態(#225)與點開檔案的下載(#228),每台主機一份(快取跨聊天共用)。畫面在卡片出現時呼叫 `load`,離開畫面時取消。
 @MainActor
@@ -33,6 +34,7 @@ public final class AgentFileLoads {
     public private(set) var opens: [String: OpenState] = [:]
     private let downloader: HostFileDownloader
     private var openTasks: [String: Task<HostFileDownloader.Outcome, Never>] = [:]
+    private var thumbnailTasks: [String: ThumbnailDownload] = [:]
 
     /// - Parameter downloadDirectory: 點開的檔案下載到這裡(app 傳這台主機在 Caches 底下的資料夾)。
     public init(fetcher: any HostFileFetching, downloadDirectory: URL = AgentFileLoads.defaultDownloadDirectory) {
@@ -66,8 +68,10 @@ public final class AgentFileLoads {
         openTasks[path]?.cancel()
         opens[path] = .downloading(received: 0, total: 0)
         let downloader = downloader
+        let thumbnail = thumbnailTasks[path]?.task
         let task = Task { [weak self] in
-            await downloader.download(path, scope: scope) { received, total in
+            _ = await thumbnail?.value
+            return await downloader.download(path, scope: scope) { received, total in
                 Task { @MainActor in self?.reportProgress(path, received: received, total: total) }
             }
         }
@@ -83,6 +87,77 @@ public final class AgentFileLoads {
         case .unavailable(let problem):
             opens[path] = Shown(problem).map(OpenState.init)
             return nil
+        }
+    }
+
+    /// 縮圖用的下載(#937):下載到快取、回檔案 URL,但不寫 `opens`、不取消也不被使用者點開的下載取代;失敗無聲回 `nil`。
+    /// 同一個路徑同時只下載一份(避免兩份寫同一個快取檔):
+    /// - 已有進行中的點開下載:等它的結果,不另開一份;
+    /// - 已有進行中的縮圖下載:共用它;
+    /// - 使用者之後點開:`open` 先等縮圖那份完成(之後只查狀態)。
+    /// 呼叫端被取消(列消失)時,自己開的那份下載一併取消;共用別人那份的不取消它。
+    public func fetchForThumbnail(_ path: String, scope: HostFileAccessScope) async -> URL? {
+        if let opening = openTasks[path] {
+            guard case .downloaded(let file, _) = await opening.value else { return nil }
+            return file
+        }
+        let download: ThumbnailDownload
+        if let running = thumbnailTasks[path] {
+            download = running
+        } else {
+            let downloader = downloader
+            let task = Task { () -> URL? in
+                guard case .downloaded(let file, _) = await downloader.download(path, scope: scope, progress: { _, _ in }) else { return nil }
+                return file
+            }
+            download = ThumbnailDownload(task: task)
+            thumbnailTasks[path] = download
+        }
+        // 引用計數(#1065):下載是共用的,只有最後一個等待者也離開(被取消)才取消它,先走的不連累還在等的。
+        let waiter = download.join()
+        let file = await withTaskCancellationHandler { await download.task.value } onCancel: { waiter.leave() }
+        waiter.leave()
+        // 等待期間同一路徑可能已登記新的下載,只清掉自己這份。
+        if thumbnailTasks[path] === download { thumbnailTasks[path] = nil }
+        return file
+    }
+
+    /// 一份共用的縮圖下載與它的等待者計數(#1065)。
+    private final class ThumbnailDownload: Sendable {
+        let task: Task<URL?, Never>
+        private let waiters = Mutex<Int>(0)
+
+        init(task: Task<URL?, Never>) { self.task = task }
+
+        /// 多一個等待者;回傳的 `Waiter` 離開一次只算一次。
+        func join() -> Waiter {
+            waiters.withLock { $0 += 1 }
+            return Waiter(download: self)
+        }
+
+        fileprivate func leaveOnce() {
+            let remaining = waiters.withLock { count -> Int in
+                count -= 1
+                return count
+            }
+            if remaining <= 0 { task.cancel() }
+        }
+
+        final class Waiter: Sendable {
+            private let download: ThumbnailDownload
+            private let left = Mutex<Bool>(false)
+
+            fileprivate init(download: ThumbnailDownload) { self.download = download }
+
+            /// 取消或正常結束都會呼叫;只有第一次有效。
+            func leave() {
+                let first = left.withLock { done -> Bool in
+                    if done { return false }
+                    done = true
+                    return true
+                }
+                if first { download.leaveOnce() }
+            }
         }
     }
 

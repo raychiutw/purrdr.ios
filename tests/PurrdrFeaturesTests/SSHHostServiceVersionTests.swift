@@ -22,9 +22,9 @@ struct SSHHostServiceVersionTests {
         store.hosts = [studio]
         let bridge = InMemoryHostService(hostServiceVersion: installed).connection()
         let model = HostsModel(
-            store: store, demoChannel: FakeHost(), hostService: BridgesByAddress(["studio-mac": bridge]).access(),
+            store: store, demoChannel: InertHostChannel(), hostService: BridgesByAddress(["studio-mac": bridge]).access(),
             hostServiceUpdates: HostServiceUpdates(releases: FixedHostServiceReleases(latest), store: dismissals),
-            makeChannel: ChannelFactory(FakeHost()).make)
+            makeChannel: ChannelFactory().make)
         model.load()
         return model
     }

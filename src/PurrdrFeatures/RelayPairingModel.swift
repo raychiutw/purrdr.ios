@@ -1,0 +1,234 @@
+import Foundation
+import Observation
+import PurrdrCore
+import PurrdrHTTPS
+import Synchronization
+
+/// 純中繼配對的畫面 model(#1045、#1046、purrdr.host ADR-0030):掃到帶中繼欄位的 QR 後,只靠中繼完成配對。
+///
+/// 只管狀態與文案:連線與握手在 `RelayPairingClient`(PurrdrHTTPS),這裡吃它的狀態串流,依狀態自動前進(不需手動重新整理)。
+/// 核准後把裝置權杖與中繼主機一起存下(`saveHost`),之後走一般流程連線。
+/// 條件不符(手動輸入短碼、QR 沒有中繼欄位、主機沒有純中繼配對能力)時不送配對請求,直接引導改用 HTTPS 或 SSH(#1046)。
+@MainActor
+@Observable
+public final class RelayPairingModel {
+    public enum Phase: Equatable, Sendable {
+        /// 還沒掃 QR code。
+        case idle
+        /// 連線與握手中,還沒有驗證碼。
+        case connecting
+        /// 等已核准的裝置核准;`expiresAt` 是主機給的到期時間(讀不懂時 `nil`,只顯示等待)。
+        case pending(verificationCode: String, expiresAt: Date?)
+        case approved
+        case problem(RelayPairingProblem)
+    }
+
+    /// 開始配對:依 QR 與裝置名稱取得狀態串流;握手通過時呼叫第三個參數交出主機公鑰(正式是 `RelayPairingClient.pair`)。
+    public typealias Pair = @MainActor (
+        _ invitation: RelayPairingInvitation, _ deviceName: String, _ onHostPublicKey: @escaping @Sendable (Data) -> Void
+    ) -> AsyncThrowingStream<RelayPairingStatus, any Error>
+
+    /// 存下核准後的中繼主機與它的裝置權杖(權杖先寫,存不進去就整個失敗)。
+    public typealias SaveHost = @MainActor (_ host: HostConfiguration, _ deviceToken: String) throws -> Void
+
+    public private(set) var phase: Phase = .idle
+    /// 剩餘秒數(只在 `pending` 且有到期時間時有值),由 `runCountdown()` 更新。
+    public private(set) var remainingSeconds: Int?
+    /// 核准並存好的主機。
+    public private(set) var savedHost: HostConfiguration?
+
+    @ObservationIgnored private let pair: Pair
+    @ObservationIgnored private let saveHost: SaveHost
+    @ObservationIgnored private let isAvailable: @MainActor () -> Bool
+    @ObservationIgnored private let deviceName: String
+    @ObservationIgnored private let now: @Sendable () -> Date
+    @ObservationIgnored private let sleep: Sleep
+    @ObservationIgnored private var task: Task<Void, Never>?
+
+    public init(
+        isAvailable: @escaping @MainActor () -> Bool, deviceName: String, pair: @escaping Pair, saveHost: @escaping SaveHost,
+        now: @escaping @Sendable () -> Date = { Date() }, sleep: @escaping Sleep = Sleeping.task
+    ) {
+        self.isAvailable = isAvailable
+        self.deviceName = deviceName
+        self.pair = pair
+        self.saveHost = saveHost
+        self.now = now
+        self.sleep = sleep
+    }
+
+    /// 正在等已核准的裝置核准(倒數只在這時跑)。
+    public var isWaitingForApproval: Bool {
+        if case .pending = phase { return true }
+        return false
+    }
+
+    /// 這個入口要不要顯示:只有開通中繼模式的會員看得到(#1045)。
+    public var isOffered: Bool { isAvailable() }
+
+    // MARK: - 入口
+
+    /// 掃到(或貼上)的內容:不是配對連結回 `false`(掃描器繼續掃);是就開始配對。
+    @discardableResult
+    public func scan(_ text: String) -> Bool {
+        guard let url = URL(string: text.trimmingCharacters(in: .whitespacesAndNewlines)),
+              let invitation = RelayPairingInvitation(link: url)
+        else { return false }
+        begin(invitation)
+        return true
+    }
+
+    /// 開始配對(同一時間只有一個)。
+    public func begin(_ invitation: RelayPairingInvitation) {
+        task?.cancel()
+        // 先進連線中,畫面不會閃過「掃描」那一頁。
+        if isAvailable(), invitation.relay != nil { phase = .connecting }
+        task = Task { await run(invitation) }
+    }
+
+    /// 使用者不掃 QR、要手動輸入短碼(#1046):中繼配對沒有這條路,不送任何請求,引導改用 HTTPS 或 SSH。
+    public func useManualCode() {
+        task?.cancel()
+        remainingSeconds = nil
+        phase = .problem(.manualCodeNeedsQR)
+    }
+
+    /// 回到掃描前(「再掃一次」)。
+    public func reset() {
+        cancel()
+        remainingSeconds = nil
+        phase = .idle
+    }
+
+    /// 離開畫面:放掉串流,連線會主動關閉,中繼才會釋放名額。
+    public func cancel() {
+        task?.cancel()
+        task = nil
+    }
+
+    /// 等目前這次配對結束(測試用)。
+    package func settled() async {
+        await task?.value
+    }
+
+    // MARK: - 流程
+
+    /// 跑完一次配對。
+    public func run(_ invitation: RelayPairingInvitation) async {
+        guard isAvailable() else {
+            phase = .problem(.notEnabled)
+            return
+        }
+        guard let relay = invitation.relay else {
+            phase = .problem(.qrLacksRelay)
+            return
+        }
+        savedHost = nil
+        remainingSeconds = nil
+        phase = .connecting
+        let hostKey = HostKeyBox()
+        let stream = pair(invitation, deviceName) { key in hostKey.set(key) }
+        do {
+            for try await status in stream {
+                if Task.isCancelled { return }
+                if handle(status, invitation: invitation, relay: relay, hostKey: hostKey.value) { return }
+            }
+            if Task.isCancelled { return }
+            // 串流在結束狀態之前就結束了。
+            phase = .problem(.connectionLost)
+        } catch {
+            if Task.isCancelled || error is CancellationError { return }
+            phase = .problem(RelayPairingProblem(error: error))
+        }
+    }
+
+    /// 處理一則狀態;回 `true` 表示這是結束狀態。
+    private func handle(
+        _ status: RelayPairingStatus, invitation: RelayPairingInvitation, relay: RelayPairingInvitation.Relay, hostKey: Data?
+    ) -> Bool {
+        switch status {
+        case .pending(let code, let expiresAt):
+            let expires = Self.date(fromRFC3339: expiresAt)
+            phase = .pending(verificationCode: code, expiresAt: expires)
+            remainingSeconds = expires.map { Self.secondsLeft(until: $0, now: now()) }
+            return false
+        case .approved(let token):
+            finishApproved(token: token, invitation: invitation, relay: relay, hostKey: hostKey)
+            return true
+        case .denied:
+            phase = .problem(.denied)
+            return true
+        case .expired:
+            phase = .problem(.expired)
+            return true
+        case .failed(let reason, let retryAfterMs):
+            phase = .problem(RelayPairingProblem(failure: reason, retryAfterMs: retryAfterMs))
+            return true
+        }
+    }
+
+    private func finishApproved(token: String?, invitation: RelayPairingInvitation, relay: RelayPairingInvitation.Relay, hostKey: Data?) {
+        remainingSeconds = nil
+        guard let token, !token.isEmpty else {
+            phase = .problem(.approvalIncomplete)
+            return
+        }
+        guard let hostKey, let address = RelayAddress(keyHash: relay.keyHash, hostPublicKey: Self.hex(hostKey)) else {
+            phase = .problem(.somethingWentWrong)
+            return
+        }
+        let host = HostConfiguration(name: Self.hostName(for: invitation), connection: .relay(address))
+        do {
+            try saveHost(host, token)
+            savedHost = host
+            phase = .approved
+        } catch {
+            phase = .problem(.saveFailed)
+        }
+    }
+
+    // MARK: - 倒數
+
+    /// 每秒更新剩餘秒數,直到不再等核准。**只在畫面可見且 app 在前景時呼叫**(進背景不推進、不寫狀態);
+    /// 到期時間到了不自己判失敗,等主機的 `expired` 狀態。
+    public func runCountdown() async {
+        while case .pending(_, let expiresAt?) = phase {
+            remainingSeconds = Self.secondsLeft(until: expiresAt, now: now())
+            do { try await sleep(.seconds(1)) } catch { return }
+        }
+    }
+
+    static func secondsLeft(until date: Date, now: Date) -> Int {
+        max(0, Int(date.timeIntervalSince(now).rounded(.up)))
+    }
+
+    /// 「m:ss」。
+    public static func clockText(seconds: Int) -> String {
+        let clamped = max(0, seconds)
+        return "\(clamped / 60):\(String(format: "%02d", clamped % 60))"
+    }
+
+    static func date(fromRFC3339 text: String) -> Date? {
+        let plain = ISO8601DateFormatter()
+        plain.formatOptions = [.withInternetDateTime]
+        if let date = plain.date(from: text) { return date }
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return fractional.date(from: text)
+    }
+
+    private static func hostName(for invitation: RelayPairingInvitation) -> String {
+        HostServiceAddress(invitation.address)?.hostName ?? String(localized: "Host")
+    }
+
+    /// 握手在背景執行緒交出主機公鑰,核准時在主執行緒讀。
+    private final class HostKeyBox: Sendable {
+        private let storage = Mutex<Data?>(nil)
+        var value: Data? { storage.withLock { $0 } }
+        func set(_ key: Data) { storage.withLock { $0 = key } }
+    }
+
+    private static func hex(_ data: Data) -> String {
+        data.map { String(format: "%02x", $0) }.joined()
+    }
+}

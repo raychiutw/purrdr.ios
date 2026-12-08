@@ -11,6 +11,53 @@ final class ConversationUITests: XCTestCase {
         XCUIApplication.launchUITestingConversation(paneID: "w1:p1")
     }
 
+    @MainActor
+    private func openLedgerShowingOtherAgentsWaiting() -> XCUIApplication {
+        XCUIApplication.launchUITestingConversation(paneID: "w1:p1", flags: [.showOtherAgentsWaiting])
+    }
+
+    /// 另有 Agent 等你(#893):Demo 的 weather-app 有待核准的 Bash 權限,在 ledger 的輸入列上方出現列,
+    /// 點開就地允許後列消失(會改 weather-app 的狀態,不併進日常組)。
+    @MainActor
+    func testOtherAgentsWaitingRowAnswersInPlace() {
+        let app = openLedgerShowingOtherAgentsWaiting()
+        let row = app.element("conversation.otherAgentsWaiting")
+        XCTAssertTrue(row.waitUntilExists(timeout: 15), "有其他 Agent 待核准時沒有「另有 Agent 等你」列")
+        row.tap()
+        XCTAssertTrue(app.element("conversation.otherAgentsWaiting.sheet").waitUntilExists(timeout: 5), "點列沒有開出 sheet")
+        let label = app.element("conversation.otherAgentsWaiting.label")
+        XCTAssertTrue(label.waitUntilExists(timeout: 5), "卡片上方沒有標示是哪個 Agent")
+        XCTAssertTrue(label.label.contains("weather-app"), "標示不是那個 Agent 的 workspace:\(label.label)")
+        let allow = app.element("approval.allowOnce")
+        XCTAssertTrue(allow.waitUntilExists(timeout: 5), "sheet 裡沒有核准卡")
+        allow.tap()
+        XCTAssertTrue(
+            row.wait(for: NSPredicate(format: "exists == false"), timeout: 10), "回答後列沒有消失")
+    }
+
+    /// Codex 手機核准與提問(#1048,`-demoCodexRequests`):notes(Codex,w3:p1)一開始有 Bash 核准卡——
+    /// 有指令與工作資料夾、只有「允許一次」與「拒絕」(沒有 Claude 的選項);允許後接著一張提問卡——選項在、沒有「先討論」;
+    /// 選一個選項後卡片結束(會改 notes 的狀態,不併進日常組)。
+    @MainActor
+    func testCodexApprovalThenQuestionCards() {
+        let app = XCUIApplication.launchUITestingConversation(paneID: "w3:p1", flags: [.demoCodexRequests])
+        let allow = app.element("approval.allowOnce")
+        XCTAssertTrue(allow.waitUntilExists(timeout: 15), "Codex 的聊天沒有核准卡")
+        XCTAssertTrue(app.element("approval.input").exists, "核准卡沒有顯示指令")
+        XCTAssertTrue(app.element("approval.workingFolder").exists, "核准卡沒有顯示工作資料夾")
+        XCTAssertTrue(app.element("approval.deny").exists, "核准卡沒有「拒絕」")
+        XCTAssertFalse(app.element("approval.option.0").exists, "Codex 的核准不該有 Claude 的選項")
+        allow.tap()
+
+        let option = app.element("question.option.0")
+        XCTAssertTrue(option.waitUntilExists(timeout: 10), "允許後沒有接著出現提問卡")
+        XCTAssertFalse(app.element("question.discuss").exists, "Codex 的提問不該有「先討論」")
+        XCTAssertFalse(app.element("question.custom").exists, "題目不能自訂答案時不該有「其他」輸入(allow_other=false)")
+        option.tap()
+        XCTAssertTrue(
+            option.wait(for: NSPredicate(format: "exists == false"), timeout: 10), "選了選項後提問卡沒有結束")
+    }
+
     /// 送出的訊息：還沒確認的回音，或對話紀錄已確認的使用者泡泡(追蹤可能立刻讀到，#165)。
     @MainActor
     private func sentMessage(_ text: String, in app: XCUIApplication) -> XCUIElement {
@@ -237,6 +284,39 @@ final class ConversationUITests: XCTestCase {
         (done.exists ? done : bar.buttons.firstMatch).tap()
     }
 
+    /// 被截斷的工具輸出(#901,單一啟動):展開後「讀取全文」,全文在 sheet 分頁讀回(超過摘錄的行也看得到),關閉後回到對話。
+    /// 分頁、失敗重試、取消與上限由 `ToolOutputModelTests` 守。
+    @MainActor
+    func testToolOutputReadFull() {
+        let app = XCUIApplication.launchUITestingConversation(paneID: "w1:p1", flags: [.demoLongToolOutput])
+        XCTAssertTrue(app.conversationList.waitUntilExists(timeout: 10), "對話沒有開啟")
+        dismissNote(in: app)
+
+        let run = app.element("conversation.toolRun")
+        XCTAssertTrue(app.revealInConversation(run), "沒有工具串")
+        XCTAssertFalse(app.buttons["Read Full Output"].exists, "展開前不該有「讀取全文」")
+        run.tap()
+        let step = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Bash")).firstMatch
+        XCTAssertTrue(step.waitUntilExists(timeout: 5), "展開工具串後沒有 Bash 步驟")
+        step.tap()
+        // 列內的子元素繼承工具串的 identifier,所以用標題找。
+        let readFull = app.buttons["Read Full Output"]
+        XCTAssertTrue(app.revealInConversation(readFull), "截斷的輸出展開後沒有「讀取全文」")
+        readFull.tap()
+
+        XCTAssertTrue(app.element("conversation.toolOutput.text").waitUntilExists(timeout: 10), "沒有開出全文畫面")
+        XCTAssertTrue(app.element("conversation.toolOutput.loading").waitUntilGone(timeout: 30), "全文一直在載入")
+        XCTAssertFalse(app.element("conversation.toolOutput.limited").exists, "不該超過上限")
+        XCTAssertFalse(app.element("conversation.toolOutput.retry").exists, "不該失敗")
+        // 第 50 行在摘錄(20 行)之外:全文讀回來才看得到。
+        XCTAssertTrue(
+            app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "step 0050 compiling module")).firstMatch.waitUntilExists(timeout: 5),
+            "全文沒有摘錄之外的行")
+        app.element("conversation.toolOutput.close").tap()
+        XCTAssertTrue(app.element("conversation.toolOutput.text").waitUntilGone(timeout: 5), "關不掉全文畫面")
+        XCTAssertTrue(app.conversationList.exists)
+    }
+
     /// 檔案情境(單一啟動,原本 6 個測試合併,#374):檔案卡片(#224)、圖片卡片與全螢幕檢視(#225、#330)、
     /// 點開檔案以 QuickLook 預覽並可分享(#228)、訊息內主機路徑在 app 內開(#229)。
     /// 超過上限與已刪除的說明在 model 測試(`AgentFileOpenTests.openFailures`)。
@@ -413,6 +493,48 @@ final class ConversationUITests: XCTestCase {
         XCTAssertTrue(pasted.contains("quoted.\n\nAll 7 tests pass"), "兩段之間不是空一行:\(pasted)")
         clearDraft(text)
         app.dismissKeyboard()
+    }
+
+    /// 引用回覆(#894):文字長按照舊出選取選單(整則引用的 contextMenu 沒有搶走手勢),「引用整則」把整則訊息以 `>` 格式放進輸入列並叫出鍵盤;
+    /// 程式碼區塊長按出「引用整則」。
+    @MainActor
+    func testQuoteReplyFromAgentMessage() {
+        let app = XCUIApplication.launchUITestingConversation(paneID: "w1:p1")
+        let text = app.element("composer.text")
+        XCTAssertTrue(text.waitUntilExists(timeout: 10), "沒有輸入框")
+        text.tap()
+        text.typeEnglish("show preview")
+        XCTAssertTrue(app.waitForKeyboard(), "鍵盤沒有叫出來")
+        app.element("composer.send").tap()
+        app.dismissKeyboard()
+
+        let intro = agentParagraph(containing: "Here is a sample", in: app)
+        XCTAssertTrue(app.revealInConversation(intro), "沒有 show preview 的回覆")
+        intro.press(forDuration: 1.0)
+        XCTAssertTrue(app.menuItems["Copy"].firstMatch.waitUntilExists(timeout: 5), "長按文字沒有出現選取選單(被 contextMenu 搶走?)")
+        let selectAll = editMenuItem("Select All", in: app)
+        XCTAssertTrue(selectAll.exists, "選取選單沒有「Select All」")
+        selectAll.tap()
+        XCTAssertTrue(app.menuItems["Copy"].firstMatch.waitUntilExists(timeout: 5), "全選後沒有再出現選單")
+        // 翻頁後的項目在這台系統上是按鈕(不是 menuItems)。
+        let quoteMessage = app.buttons["Quote Message"].firstMatch
+        let nextPage = app.buttons["Next Page"].firstMatch
+        for _ in 0..<4 where !quoteMessage.waitUntilExists(timeout: 1) && nextPage.exists { nextPage.tap() }
+        XCTAssertTrue(quoteMessage.exists, "選單沒有「Quote Message」")
+        quoteMessage.tap()
+
+        XCTAssertTrue(app.waitForKeyboard(), "引用後輸入列沒有自動取得焦點")
+        text.expectValue(containing: "> Here is a sample of what a chat can show.", timeout: 5)
+        text.expectValue(containing: "> func total(_ amounts: [Int]) -> Int {", timeout: 5)
+        clearDraft(text)
+        app.dismissKeyboard()
+
+        // 程式碼區塊:長按文字本身是系統的文字選取(照舊);長按區塊的標題列(語言名稱那一行)出「引用整則」。
+        let header = app.staticTexts["swift"].firstMatch
+        XCTAssertTrue(app.revealInConversation(header), "沒有程式碼區塊的標題列")
+        header.press(forDuration: 1.0)
+        let codeQuote = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Quote Message")).firstMatch
+        XCTAssertTrue(codeQuote.waitUntilExists(timeout: 5), "長按程式碼區塊沒有「Quote Message」")
     }
 
     /// 編輯選單的項目:不在目前這一頁就按「下一頁」翻過去(像使用者一樣),最多翻 4 頁。

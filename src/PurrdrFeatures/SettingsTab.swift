@@ -154,6 +154,13 @@ struct SettingsTab: View {
                 } onAdded: { hosts.didSave($0) } hostPush: { id in
                     hosts.hostPushes.first { $0.host == .host(id) }
                 } onPair: { flow.openPairing(of: $0) }
+            case .relayImport(let url):
+                RelayImportScreen(
+                    decision: hosts.screens.relayImportDecision(for: url), make: hosts.screens.makeRelayPairing,
+                    onSaved: { host in
+                        hosts.didSave(host)
+                        finish()
+                    }, onSignIn: { flow.requestSignIn() }, onOtherMethods: { flow.path = [.addHost] })
             case .pairGuide(let id):
                 AddHostGuideScreen(
                     make: {
@@ -241,7 +248,7 @@ struct SettingsTab: View {
                 if let model = statusCache.agentSettings(for: selection, hosts: hosts) {
                     HostAgentDetailPage(
                         agent: agent, model: model, integration: hosts.member(for: selection).agentIntegrationModel(),
-                        claudeHooks: route.hostID.flatMap { statusCache.models(for: $0, hosts: hosts)?.claudeHooks },
+                        statusModels: route.hostID.flatMap { statusCache.models(for: $0, hosts: hosts) },
                         isReadOnly: hosts.overview(for: selection)?.status == .readOnly)
                         .navigationTitle(Text(verbatim: model.row(for: agent)?.name ?? agent.canonicalName))
                         .hidesCollapsedTitle()
@@ -286,6 +293,10 @@ struct SettingsTab: View {
                 }
             case .generalNotifications:
                 GeneralNotificationsPage(hosts: hosts, member: member, flow: flow)
+            case .liveActivity:
+                if let model = settings.liveActivity {
+                    LiveActivitySettingsPage(model: model, settings: settings.model)
+                }
             case .generalAppearance:
                 AppearanceSettingsPage(model: settings.model)
             case .chatAndInput:
@@ -340,6 +351,15 @@ struct SettingsTab: View {
     private func openPendingImport() {
         guard let url = importURL else { return }
         importURL = nil
+        // 帶中繼欄位的配對 QR code:只走中繼配對這一條路,不經 HTTPS 測試頁、不消耗配對碼(#1045)。
+        // 中繼入口依會員狀態決定;冷啟動時還沒進過設定 tab,會員狀態可能還沒讀,先讀完再判斷(否則已登入也被當成未登入)。
+        if RelayImportDecision.isRelayLink(url) {
+            Task {
+                await member.restoreIfUnknown()
+                flow.path = [.relayImport(url)]
+            }
+            return
+        }
         flow.path = [(try? hosts.screens.makeImportGuide(url)) != nil ? .importGuide(url) : .importFailed]
     }
 
@@ -388,7 +408,8 @@ private struct SettingsRootView: View {
     @Environment(\.usageSections) private var usage
 
     private var generalCategories: [GeneralSettingsCategory] {
-        GeneralSettingsCategory.categories(hasAppLock: settings.appLock != nil, hasDemo: settings.demo != nil)
+        GeneralSettingsCategory.categories(
+            hasLiveActivity: settings.liveActivity != nil, hasAppLock: settings.appLock != nil, hasDemo: settings.demo != nil)
     }
 
     var body: some View {
@@ -484,6 +505,7 @@ private struct GeneralCategoryLabel: View {
     var body: some View {
         switch category {
         case .notifications: Label("Notifications", systemImage: category.systemImage)
+        case .liveActivity: Label("Live Activity", systemImage: category.systemImage)
         case .appearance: Label("Appearance", systemImage: category.systemImage)
         case .chatAndInput: Label("Chat and Input", systemImage: category.systemImage)
         case .appLock: Label("App Lock", systemImage: category.systemImage)

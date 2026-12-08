@@ -263,6 +263,9 @@ public final class AddHostGuideModel {
             self.addressPolicy = addressPolicy
             presetName = shared.name
             switch shared.connectionMethod {
+            case .relay:
+                // 分享連結不帶中繼設定(沒有憑證或金鑰),匯入要回編輯器設定(#979)。
+                throw ShortcutError.needsEditor
             case .https:
                 guard let address = shared.hostService else { throw ShortcutError.needsEditor }
                 kind = .https
@@ -294,6 +297,9 @@ public final class AddHostGuideModel {
     /// 失敗說明的「詳細資訊」(原始錯誤內容;沒有時 `nil`,#359)。
     public var failureDetails: String? { flow.failureDetails }
 
+    /// 連線失敗的分段診斷(#898);其他失敗沒有。
+    package var failureDiagnosis: ConnectionDiagnosis? { flow.failureDiagnosis }
+
     /// 接上數據用量計量(#353):連線測試與配對的流量記在這台新主機底下。
     package func attachTraffic(_ provider: @escaping (UUID) -> TrafficRecording) {
         flow.traffic = provider
@@ -302,6 +308,15 @@ public final class AddHostGuideModel {
     /// 接上主機服務安裝器:存好 SSH 主機後多一頁檢查與徵求安裝同意。沒接(Demo、測試)就照舊直接完成。
     package func attachHostServiceInstaller(_ make: @escaping @MainActor (HostConfiguration) -> HostServiceInstaller?) {
         makeHostServiceInstaller = make
+    }
+
+    /// 純中繼配對(#1045):「用中繼配對」入口的 model;沒接(Demo、測試、沒有中繼執行設定)就沒有入口。
+    public private(set) var relayPairing: RelayPairingModel?
+    /// 「用中繼配對」要不要顯示:只有開通中繼模式的會員看得到。
+    public var offersRelayPairing: Bool { relayPairing?.isOffered == true }
+
+    package func attachRelayPairing(_ model: RelayPairingModel?) {
+        relayPairing = model
     }
 
     /// 接上 Agent 整合:存好主機(且主機服務就緒)後多一頁,問已啟用 Agent 的整合要不要現在安裝。沒接(Demo、測試)就照舊直接完成。
@@ -430,15 +445,15 @@ public final class AddHostGuideModel {
             switch system {
             case .macOS?:
                 [AddHostGuideInstruction(
-                    text: String(localized: "On that computer, open System Settings, go to General, then Sharing, and turn on Remote Login."))]
+                    text: String(localized: "On that host, open System Settings, go to General, then Sharing, and turn on Remote Login."))]
             case .linux?:
                 [AddHostGuideInstruction(
-                    text: String(localized: "On that computer, open Terminal, paste this line, then press Enter."),
+                    text: String(localized: "On that host, open Terminal, paste this line, then press Enter."),
                     command: Self.linuxEnableSSH)]
             case .windows?:
                 [
                     AddHostGuideInstruction(
-                        text: String(localized: "On that computer, open PowerShell as an administrator (right-click it and choose Run as administrator).")),
+                        text: String(localized: "On that host, open PowerShell as an administrator (right-click it and choose Run as administrator).")),
                     AddHostGuideInstruction(
                         text: String(localized: "Paste this line, then press Enter."), command: Self.windowsEnableSSH),
                 ]
@@ -454,7 +469,7 @@ public final class AddHostGuideModel {
     private var tailscaleSSHInstallInstructions: [AddHostGuideInstruction] {
         guard system == .macOS else {
             return [AddHostGuideInstruction(
-                text: String(localized: "Open a terminal on that computer, then install Tailscale and sign in."),
+                text: String(localized: "Open a terminal on that host, then install Tailscale and sign in."),
                 link: Self.tailscaleLinuxDownload, linkTitle: String(localized: "Linux Download Page"))]
         }
         return [
@@ -546,8 +561,8 @@ public final class AddHostGuideModel {
     /// 密碼頁的提示。密碼路徑不提到金鑰;匯入私鑰才說。
     public var credentialPrompt: String {
         authentication == .importedKey
-            ? String(localized: "Paste the private key you already use for that computer.")
-            : String(localized: "Type the password you use to sign in to that computer.")
+            ? String(localized: "Paste the private key you already use for that host.")
+            : String(localized: "Type the password you use to sign in to that host.")
     }
 
     /// 填主機頁的提醒(對外連線要先設定路由器)。
@@ -577,7 +592,7 @@ public final class AddHostGuideModel {
                 text: String(localized: "On this iPhone, install Tailscale and sign in."),
                 link: Self.tailscaleAppStore, linkTitle: String(localized: "App Store")),
             AddHostGuideInstruction(
-                text: String(localized: "On that computer, install Tailscale and sign in with the same account."),
+                text: String(localized: "On that host, install Tailscale and sign in with the same account."),
                 link: Self.tailscaleDownload, linkTitle: String(localized: "Download Page")),
             AddHostGuideInstruction(
                 text: String(localized: "In the Tailscale admin console, open the DNS page and turn on MagicDNS and HTTPS Certificates."),
@@ -648,7 +663,7 @@ public final class AddHostGuideModel {
     public var pairInstructions: [AddHostGuideInstruction] {
         [
             AddHostGuideInstruction(
-                text: String(localized: "Paste this line too. A QR code appears on that computer."), command: "purrdr pair"),
+                text: String(localized: "Paste this line too. A QR code appears on that host."), command: "purrdr pair"),
             AddHostGuideInstruction(
                 text: String(localized: "If purrdr pair isn’t found, open a new terminal window, or run it with the full path printed at the end of the install.")),
         ]
@@ -684,14 +699,14 @@ public final class AddHostGuideModel {
             }
             return AddHostGuideInstruction(
                 text: isWindows
-                    ? String(localized: "On that computer, open PowerShell, paste this line, press Enter, and type the numbers that appear here.")
-                    : String(localized: "On that computer, open Terminal, paste this line, press Enter, and type the numbers that appear here."),
+                    ? String(localized: "On that host, open PowerShell, paste this line, press Enter, and type the numbers that appear here.")
+                    : String(localized: "On that host, open Terminal, paste this line, press Enter, and type the numbers that appear here."),
                 command: command)
         case .username:
             return AddHostGuideInstruction(
                 text: isWindows
-                    ? String(localized: "On that computer, open PowerShell, paste this line, press Enter, and type the name that appears here.")
-                    : String(localized: "On that computer, open Terminal, paste this line, press Enter, and type the name that appears here."),
+                    ? String(localized: "On that host, open PowerShell, paste this line, press Enter, and type the name that appears here.")
+                    : String(localized: "On that host, open Terminal, paste this line, press Enter, and type the name that appears here."),
                 command: isWindows ? "$env:USERNAME" : "whoami")
         case .port, .pairAddress, .pairPort, .pairingCode, .password, .privateKey:
             return nil
@@ -809,28 +824,6 @@ public final class AddHostGuideModel {
     }
 
     // MARK: - 失敗提醒與最後一頁
-
-    /// 連線失敗(`phase == .failed`)時依前面的選擇給的提醒:同一個 Wi-Fi?Tailscale 兩邊開著且同帳號?對外位址與路由器?
-    /// 在外面連時另加建議用 Tailscale。主機身分變了、herdr 太舊等不是連線問題,不提醒。
-    public var failureReminders: [String] {
-        guard case .failed = phase else { return [] }
-        let tailscale = String(localized: "Make sure Tailscale is turned on, on both this iPhone and that computer, and signed in with the same account.")
-        let preferTailscale = String(localized: "When you’re away from home, Tailscale is the easiest way to connect.")
-        if kind == .https {
-            return [tailscale, String(localized: "Make sure the Purrdr host service is installed and running on that computer.")]
-        }
-        switch (sshMethod, location) {
-        case (.native?, .home?):
-            return [String(localized: "This iPhone and that computer must be on the same Wi-Fi."), preferTailscale]
-        case (.native?, .outside?):
-            return [
-                String(localized: "Check that the address is the one the outside world uses, and that your router lets connections reach that computer."),
-                preferTailscale,
-            ]
-        default:
-            return [tailscale]
-        }
-    }
 
     /// 最後一頁:登入了就給這台主機的開啟通知開關,沒登入就一行登入提示(不需要 Purrdr Plus)。儲存完成前不提供。
     public func loadNotificationOffer() async {

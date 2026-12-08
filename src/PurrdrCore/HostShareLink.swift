@@ -26,7 +26,8 @@ public struct SharedHost: Sendable, Equatable {
         self.hostService = connectionMethod.usesHostService ? hostService : nil
     }
 
-    public init(_ host: HostConfiguration) {
+    /// 中繼主機不分享(連結不含憑證或金鑰,換一支裝置也用不了),回 `nil`。
+    public init?(sharing host: HostConfiguration) {
         switch host.connection {
         case .tailscaleSSH(let settings), .openSSH(let settings, _):
             self.init(
@@ -34,6 +35,8 @@ public struct SharedHost: Sendable, Equatable {
                 hostKeyPin: settings.hostKeyPin)
         case .https(let address):
             self.init(name: host.name, hostService: address)
+        case .relay:
+            return nil
         }
     }
 
@@ -59,8 +62,9 @@ public enum HostShareLinkError: Error, Equatable, Sendable {
 public enum HostShareLink {
     static let version = 1
 
-    public static func url(for host: HostConfiguration) -> URL {
-        url(for: SharedHost(host))
+    /// 分享連結;中繼主機沒有(`nil`)。
+    public static func url(sharing host: HostConfiguration) -> URL? {
+        SharedHost(sharing: host).map { url(for: $0) }
     }
 
     public static func url(for host: SharedHost) -> URL {
@@ -87,6 +91,10 @@ public enum HostShareLink {
         else { throw HostShareLinkError.malformed }
         guard let header = try? JSONDecoder().decode(Header.self, from: data) else { throw HostShareLinkError.malformed }
         guard header.v == version else { throw HostShareLinkError.unsupportedVersion }
+        // 中繼主機不經連結分享(#979):連結不帶憑證或金鑰,收到這種連結也不當成可匯入的主機。
+        guard (try? JSONDecoder().decode(MethodOnly.self, from: data))?.method != HostConfiguration.ConnectionMethod.relay.rawValue else {
+            throw HostShareLinkError.malformed
+        }
         guard let wire = try? JSONDecoder().decode(Wire.self, from: data) else { throw HostShareLinkError.malformed }
         let name = wire.name.trimmingCharacters(in: .whitespaces)
         let host = wire.host.trimmingCharacters(in: .whitespaces)
@@ -112,6 +120,10 @@ public enum HostShareLink {
     }
 
     // MARK: - wire format(只在這裡)
+
+    private struct MethodOnly: Decodable {
+        var method: String?
+    }
 
     private struct Header: Decodable {
         var v: Int

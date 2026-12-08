@@ -9,7 +9,8 @@ extension HTTPSHostConnection {
             let welcome = try await self.hostServiceInfo()
             let reply = try await self.send(on: self.liveSession(), { .agentsList(.init(requestId: $0)) }, herdrMethod: "session.snapshot")
             guard case .agentsListResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
-            return Self.snapshot(from: result, version: welcome.herdr.version)
+            let shellActivityEnabled = HostServiceFeature.shellActivity.isAdvertised(in: welcome.features)
+            return Self.snapshot(from: result, version: welcome.herdr.version, shellActivityEnabled: shellActivityEnabled)
         }
     }
 
@@ -154,7 +155,8 @@ extension HTTPSHostConnection {
         let reply = try await perform(.agentStart, deadline: HerdrClient.startDeadline(timeout: request.timeout)) {
             .agentStart(.init(
                 requestId: $0, paneId: request.paneID, name: request.name, kind: request.kind, permissionMode: fields.mode,
-                args: fields.args.isEmpty ? nil : fields.args, resumeSession: request.resumeSession, timeoutMs: timeoutMs))
+                args: fields.args.isEmpty ? nil : fields.args, resumeSession: request.resumeSession, timeoutMs: timeoutMs,
+                idempotencyKey: request.idempotencyKey))
         }
         guard case .agentStartResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
         return !result.launchPending
@@ -176,8 +178,12 @@ extension HTTPSHostConnection {
     public func sendPrompt(target: String, text: String, wait: Duration?, expecting: SendExpectation) async throws -> PromptReply {
         let expectedSession = await checkedExpectation(expecting).session
         let promptWait = wait.map { HostServiceProtocol.PromptWait(until: [.working, .blocked], timeoutMs: Self.milliseconds($0)) }
-        let reply = try await perform(.agentPrompt, deadline: HerdrClient.promptDeadline(wait: wait)) {
-            .agentPrompt(.init(requestId: $0, paneId: target, text: text, wait: promptWait, expectedSession: expectedSession))
+        // 送出識別碼(#892):主機先回 `request.accepted`(已送達)再回結果;重送同一個識別碼不會再交給 Agent。
+        let submission = expecting.submission
+        let reply = try await perform(.agentPrompt, deadline: HerdrClient.promptDeadline(wait: wait), onAccepted: submission?.onAccepted) {
+            .agentPrompt(.init(
+                requestId: $0, paneId: target, text: text, wait: promptWait, expectedSession: expectedSession,
+                idempotencyKey: submission?.idempotencyKey))
         }
         guard case .agentPromptResult(let result) = reply else { throw HostServiceError.unexpectedResponse }
         return PromptReply(
@@ -186,7 +192,7 @@ extension HTTPSHostConnection {
 
     /// 送出一個 herdr method 對應的主機服務訊息:先檢查版本門檻(送出前),再在期限內握手並送出。
     private func perform(
-        _ method: HerdrMethod, deadline: Duration = HostCommandDeadline.standard,
+        _ method: HerdrMethod, deadline: Duration = HostCommandDeadline.standard, onAccepted: (@Sendable () -> Void)? = nil,
         _ make: @escaping @Sendable (String) -> HostServiceProtocol.ClientMessage
     ) async throws -> HostServiceProtocol.ServerMessage {
         if let feature = method.requiredFeature { try await requireHostService(feature) }
@@ -195,7 +201,7 @@ extension HTTPSHostConnection {
         return try await OperationTimer.measure("https.request \(method.rawValue)", sink: sink) {
             try await withDeadline(deadline) {
                 _ = try await self.hostServiceInfo()
-                return try await self.send(on: self.liveSession(), make, herdrMethod: method.rawValue)
+                return try await self.send(on: self.liveSession(), make, herdrMethod: method.rawValue, onAccepted: onAccepted)
             }
         }
     }
@@ -250,11 +256,16 @@ extension HTTPSHostConnection {
 
     /// 主機會比對時才帶比對欄位(與 `HerdrClient` 相同)。
     private func checkedExpectation(_ expectation: SendExpectation) async -> SendExpectation {
-        guard !expectation.isEmpty, await checksSendExpectations() else { return .none }
+        guard !expectation.isEmpty else { return .none }
+        // 帶送出識別碼的請求每次重送內容都要相同(主機服務比對整則訊息),不依當下連不連得上決定帶不帶;
+        // 認得識別碼的主機服務(最低需求以上)都會比對。
+        if expectation.submission != nil { return expectation }
+        guard await checksSendExpectations() else { return .none }
         return expectation
     }
 
-    static func snapshot(from result: HostServiceProtocol.AgentsListResult, version: String) -> HostSnapshot {
+    /// - Parameter shellActivityEnabled: `welcome.features` 有 `shell_activity`(#1011);沒宣告時忽略 `panes[].shell_activity`。
+    static func snapshot(from result: HostServiceProtocol.AgentsListResult, version: String, shellActivityEnabled: Bool = false) -> HostSnapshot {
         func nonEmpty(_ value: String?) -> String? { value.flatMap { $0.isEmpty ? nil : $0 } }
         let labels = Dictionary(result.workspaces.map { ($0.workspaceId, $0.label) }, uniquingKeysWith: { first, _ in first })
         // 主機服務沒回編號:以陣列順序(同 herdr)當編號,列表才排得出順序。
@@ -279,7 +290,8 @@ extension HTTPSHostConnection {
             panes: (result.panes ?? []).map { pane in
                 Pane(
                     id: pane.paneId, workspaceID: pane.workspaceId, tabID: pane.tabId, agentKind: nonEmpty(pane.agent),
-                    cwd: nonEmpty(pane.cwd), terminalTitle: nonEmpty(pane.terminalTitleStripped) ?? nonEmpty(pane.terminalTitle))
+                    cwd: nonEmpty(pane.cwd), terminalTitle: nonEmpty(pane.terminalTitleStripped) ?? nonEmpty(pane.terminalTitle),
+                    shellActivity: shellActivityEnabled ? Self.shellActivity(pane.shellActivity) : nil)
             },
             layouts: result.layouts.map { layouts in
                 layouts.map { layout in
@@ -291,5 +303,16 @@ extension HTTPSHostConnection {
                         })
                 }
             })
+    }
+}
+
+extension HTTPSHostConnection {
+    /// 主機服務的 shell 活動轉成領域值;省略與不認得的值是 `nil`(畫面不顯示)。
+    static func shellActivity(_ wire: HostServiceProtocol.ShellActivity?) -> ShellActivity? {
+        switch wire {
+        case .idle: .idle
+        case .working: .working
+        case .unrecognized, nil: nil
+        }
     }
 }
