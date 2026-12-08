@@ -34,9 +34,13 @@ extension HostMember {
     /// 這台主機的檔案瀏覽(從家目錄開始);壓得小的檔案以 gzip 傳輸。
     package func folderBrowser() -> FolderBrowserModel {
         let folders = HostFolders(transport: capabilities.folderUploader, deflate: SystemDeflate())
+        // 主機檔案管理(#1137):檔案 tab 只有閘門通過(主機服務宣告 `file_management`)才進得來,清單與預覽走 `files.*`;
+        // 沒有主機服務連線的組合退回原本的資料夾清單,沒有預覽與允許的根目錄。
+        let files = capabilities.hostServiceConnection.value
         return FolderBrowserModel(
-            listing: capabilities.folderListing.value ?? UnavailableFolderListing(), folders: folders,
-            hostName: environment.roster.name(of: host), skeletonRowCounts: environment.skeletonRowCounts)
+            listing: files.map { HostFilesFolderListing(files: $0) } ?? capabilities.folderListing.value ?? UnavailableFolderListing(),
+            folders: folders, hostName: environment.roster.name(of: host), skeletonRowCounts: environment.skeletonRowCounts,
+            files: files, downloader: files.map { HostFilesDownloader(files: $0, directory: filesBrowseDirectory) })
     }
 
     /// 把文字放進這台主機某個聊天的輸入框(草稿):新增聊天沒送出的第一則訊息(#272)。

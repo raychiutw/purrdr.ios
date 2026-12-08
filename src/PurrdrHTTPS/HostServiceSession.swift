@@ -27,6 +27,8 @@ actor HostServiceSession {
     private var replies: [String: Messages.Continuation] = [:]
     /// 登入 Shell 的推送(`shell.output` 等,以 `shell_id` 識別、不屬於任何串流):每個觀察者都收到,自己依 `shell_id` 篩(purrdr.host#208)。
     private var shellObservers: [UUID: Messages.Continuation] = [:]
+    /// 協定型別還沒有的訊息(`files.*`)的請求(請求識別碼 → 等回應的方式),回應是原始 JSON。待 vendor 同步後改走型別化的 `pending`。
+    private var rawPending: [String: CheckedContinuation<Data, any Error>] = [:]
     private var nextRequestNumber = 0
     private var nextStreamNumber = 0
     private var reader: Task<Void, Never>?
@@ -117,6 +119,41 @@ actor HostServiceSession {
         _ make: @Sendable (String) -> HostServiceProtocol.ClientMessage, onAccepted: (@Sendable () -> Void)? = nil
     ) async throws -> HostServiceProtocol.ServerMessage {
         try await request(make, stream: nil, closing: nil, onAccepted: onAccepted).reply
+    }
+
+    /// 送給 `requestRaw` 的欄位值(只有字串與整數)。
+    enum RawField: Sendable, Equatable {
+        case string(String)
+        case int(Int)
+    }
+
+    /// 送出協定型別(codegen 的 `ClientMessage`)還沒有的訊息,等同一個請求識別碼的回應,原樣交回 JSON(包含主機的錯誤訊息,由呼叫端解讀)。
+    /// 暫用:`files.*` 等 purrdr.host 的協定同步進來後改走型別化的 `request`。外層取消時丟 `CancellationError`。
+    func requestRaw(type: String, fields: [String: RawField]) async throws -> Data {
+        if let ending { throw ending }
+        nextRequestNumber += 1
+        let requestID = "r\(nextRequestNumber)"
+        var object: [String: Any] = ["type": type, "request_id": requestID]
+        for (key, value) in fields {
+            switch value {
+            case .string(let text): object[key] = text
+            case .int(let number): object[key] = number
+            }
+        }
+        let text = String(decoding: try JSONSerialization.data(withJSONObject: object), as: UTF8.self)
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                guard !Task.isCancelled else { return continuation.resume(throwing: CancellationError()) }
+                rawPending[requestID] = continuation
+                outgoingQueue.yield(text)
+            }
+        } onCancel: {
+            Task { await self.abandonRaw(requestID) }
+        }
+    }
+
+    private func abandonRaw(_ requestID: String) {
+        rawPending.removeValue(forKey: requestID)?.resume(throwing: CancellationError())
     }
 
     /// 送出開啟串流的請求，串流識別碼是這個請求識別碼(Pane 終端機)。回應之後帶這個串流識別碼的訊息依序交給
@@ -405,6 +442,12 @@ actor HostServiceSession {
     }
 
     private func deliver(_ text: String) {
+        // 暫用型別的請求(`requestRaw`)在等回應時,先依請求識別碼交給它(只有有請求在等才多解一次識別碼)。
+        if !rawPending.isEmpty,
+           let requestID = (try? JSONDecoder().decode(RequestIDOnly.self, from: Data(text.utf8)))?.requestId,
+           let continuation = rawPending.removeValue(forKey: requestID) {
+            return continuation.resume(returning: Data(text.utf8))
+        }
         var data = Data(text.utf8)
         var decoded = try? JSONDecoder().decode(HostServiceProtocol.ServerMessage.self, from: data)
         if decoded == nil {
@@ -477,6 +520,9 @@ actor HostServiceSession {
         closingOnAbandon = [:]
         acceptanceObservers = [:]
         for continuation in requests.values { continuation.resume(throwing: error) }
+        let rawRequests = rawPending
+        rawPending = [:]
+        for continuation in rawRequests.values { continuation.resume(throwing: error) }
         let openStreams = streams
         streams = [:]
         for case .delivering(let continuation) in openStreams.values { continuation.finish(throwing: error) }

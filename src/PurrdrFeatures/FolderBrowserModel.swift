@@ -4,7 +4,9 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import PurrdrSSH
 
-/// 檔案瀏覽(行為規格 F13):列出主機的資料夾(從家目錄開始)、打開資料夾、上一層、上傳檔案到目前的資料夾。
+/// 檔案瀏覽(行為規格 F13、主機檔案管理 #1137):列出主機的資料夾(從預設根目錄開始,分頁)、打開資料夾、上一層、排序、
+/// 搜尋已載入的項目、QuickLook 預覽檔案、查看允許的根目錄、上傳檔案到目前的資料夾。
+/// 後面的票(#1138、#1140、#1141)在同一個 model 加動作:列表狀態在 `phase`,動作走各自的方法與 `notice`,不動這裡的載入流程。
 ///
 /// 每檔上限 25 MB:上傳前先看檔案大小，超過就不讀檔、不送指令。
 @MainActor
@@ -14,6 +16,26 @@ public final class FolderBrowserModel {
         case loading
         case loaded(FolderListing)
         case failed(DisplayedError)
+        /// 路徑不在允許的根目錄內(`files_out_of_scope`):畫面說明並列出允許的根目錄。
+        case outOfScope
+    }
+
+    /// 排序的欄位。資料夾永遠排在檔案前面,同值時依名稱。
+    public enum SortKey: String, CaseIterable, Sendable {
+        case name, modified, size
+    }
+
+    /// 允許的根目錄(只看,手機不能改)的讀取狀態。
+    public enum AllowedFolders: Equatable {
+        case loading
+        case loaded(HostFilesRoots)
+        case failed(DisplayedError)
+    }
+
+    /// 預覽下載的進度(bytes)。
+    public struct PreviewProgress: Equatable, Sendable {
+        public var received: Int
+        public var total: Int
     }
 
     public private(set) var phase: Phase = .loading
@@ -26,14 +48,30 @@ public final class FolderBrowserModel {
     /// 上傳時主機已有同名項目、自動改名後的檔名(永不覆寫);畫面顯示一則說明,可關閉。
     public var renamedUpload: String?
     public let hostName: String
-    /// 頂列搜尋欄的字串(#500):只比對目前資料夾的項目名稱;換資料夾就清掉。
+    /// 頂列搜尋欄的字串(#500):只比對目前資料夾**已載入**的項目名稱(沒有主機端搜尋);換資料夾就清掉。
     public var query = ""
+    public var sortKey: SortKey = .name
+    public var sortAscending = true
+    /// 正在載入下一頁。
+    public private(set) var isLoadingMore = false
+    /// 這個資料夾允許的根目錄清單(`loadAllowedFolders()` 讀);還沒讀是 `nil`。
+    public private(set) var allowedFolders: AllowedFolders?
+    /// 正在下載準備預覽的檔名;沒有是 `nil`。
+    public private(set) var previewing: String?
+    public private(set) var previewProgress: PreviewProgress?
+    /// 預覽下載好的檔案(畫面綁 `quickLookPreview`;系統關掉預覽時設回 `nil`)。
+    public var previewFile: URL?
 
     /// 家目錄(第一次列出的資料夾):麵包屑以「~」代表。
     private var home: String?
 
     /// 清單經主機服務(`directory.list`,#783)。
     private let listing: any HostFolderListing
+    /// 主機檔案管理(`files.roots`;沒有主機服務時是 `nil`,不顯示允許的根目錄)。
+    private let files: (any HostFileManaging)?
+    /// QuickLook 預覽用的下載(`files.download`);沒有時檔案列不能預覽。
+    private let downloader: HostFilesDownloader?
+    private var previewTask: Task<Void, Never>?
     /// 上傳到目前的資料夾(主機服務的 `folder.upload.*`,#783)。
     private let folders: HostFolders
     /// 每次載入加一;晚到的舊結果丟棄。
@@ -43,9 +81,12 @@ public final class FolderBrowserModel {
 
     public init(
         listing: any HostFolderListing, folders: HostFolders, hostName: String,
-        skeletonRowCounts: any SkeletonRowCountStore = InMemorySkeletonRowCountStore()
+        skeletonRowCounts: any SkeletonRowCountStore = InMemorySkeletonRowCountStore(),
+        files: (any HostFileManaging)? = nil, downloader: HostFilesDownloader? = nil
     ) {
         self.listing = listing
+        self.files = files
+        self.downloader = downloader
         self.folders = folders
         self.hostName = hostName
         self.skeletonRowCounts = skeletonRowCounts
@@ -54,6 +95,8 @@ public final class FolderBrowserModel {
     /// 從指定資料夾開始的一層(push 進來的下一層,#620):沿用主機、家目錄與骨架列數,路徑一開始就有,麵包屑不必等載入。
     private init(child path: String, of parent: FolderBrowserModel) {
         listing = parent.listing
+        files = parent.files
+        downloader = parent.downloader
         folders = parent.folders
         hostName = parent.hostName
         skeletonRowCounts = parent.skeletonRowCounts
@@ -63,6 +106,9 @@ public final class FolderBrowserModel {
 
     /// 點資料夾推入的下一層。
     package func child(at path: String) -> FolderBrowserModel { FolderBrowserModel(child: path, of: self) }
+
+    /// 可以看允許的根目錄(主機服務有檔案管理)。
+    public var offersAllowedFolders: Bool { files != nil }
 
     /// 點這個項目要推入的資料夾路徑;檔案與還沒列出時是 `nil`。
     package func childPath(for entry: FolderEntry) -> String? {
@@ -74,11 +120,59 @@ public final class FolderBrowserModel {
 
     private var trimmedQuery: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    /// 目前資料夾要顯示的項目:沒搜尋是全部,有搜尋是名稱含搜尋字串的(不分大小寫)。
+    /// 目前資料夾要顯示的項目:沒搜尋是已載入的全部,有搜尋是名稱含搜尋字串的(不分大小寫);依 `sortKey` 排序(資料夾在前)。
     public var visibleEntries: [FolderEntry] {
         guard case .loaded(let listing) = phase else { return [] }
-        guard isSearching else { return listing.entries }
-        return listing.entries.filter { $0.name.localizedCaseInsensitiveContains(trimmedQuery) }
+        let matching = isSearching ? listing.entries.filter { $0.name.localizedCaseInsensitiveContains(trimmedQuery) } : listing.entries
+        return sorted(matching)
+    }
+
+    /// 還有下一頁沒載入。
+    public var hasMore: Bool {
+        guard case .loaded(let listing) = phase else { return false }
+        return listing.nextCursor != nil
+    }
+
+    /// 正在搜尋、而且還有沒載入的項目:搜尋只看已載入的,畫面提示並給「載入更多」。
+    public var searchIsPartial: Bool { isSearching && hasMore }
+
+    /// 同一個欄位再點一次反向,換欄位從由小到大開始。
+    public func sort(by key: SortKey) {
+        if sortKey == key {
+            sortAscending.toggle()
+        } else {
+            sortKey = key
+            sortAscending = true
+        }
+    }
+
+    private func sorted(_ entries: [FolderEntry]) -> [FolderEntry] {
+        let ascending = sortAscending
+        switch sortKey {
+        case .name:
+            return entries.sorted { a, b in
+                if (a.kind == .folder) != (b.kind == .folder) { return a.kind == .folder }
+                return ascending ? FolderListing.order(a, b) : FolderListing.order(b, a)
+            }
+        case .size:
+            return entries.sorted { a, b in
+                if (a.kind == .folder) != (b.kind == .folder) { return a.kind == .folder }
+                if a.size != b.size { return ascending ? a.size < b.size : a.size > b.size }
+                return FolderListing.order(a, b)
+            }
+        case .modified:
+            let dated = entries.map { (entry: $0, date: Self.date(of: $0.modified)) }
+            return dated.sorted { a, b in
+                if (a.entry.kind == .folder) != (b.entry.kind == .folder) { return a.entry.kind == .folder }
+                if a.date != b.date { return ascending ? a.date < b.date : a.date > b.date }
+                return FolderListing.order(a.entry, b.entry)
+            }.map(\.entry)
+        }
+    }
+
+    /// 沒有修改時間的排最舊。
+    private static func date(of components: DateComponents?) -> Date {
+        components.flatMap { Calendar.current.date(from: $0) } ?? .distantPast
     }
 
     /// 載入骨架的列數:取上次列出的項目數(#496)。
@@ -126,7 +220,82 @@ public final class FolderBrowserModel {
         } catch {
             guard self.generation == generation else { return }
             if let target { path = target }
-            phase = .failed(DisplayedError(Self.message(for: error), error: error))
+            if case HostFilesError.outOfScope = error {
+                phase = .outOfScope
+            } else {
+                phase = .failed(DisplayedError(Self.message(for: error), error: error))
+            }
+        }
+    }
+
+    // MARK: - 分頁
+
+    /// 載入下一頁並接在已載入的項目後面(同名的略過);失敗時留著游標、提示可以再試。
+    public func loadMore() async {
+        guard case .loaded(let current) = phase, let cursor = current.nextCursor, let path, !isLoadingMore else { return }
+        isLoadingMore = true
+        defer { isLoadingMore = false }
+        let generation = generation
+        do {
+            let next = try await listing.list(path, cursor: cursor)
+            guard self.generation == generation, case .loaded(let latest) = phase else { return }
+            var seen = Set(latest.entries.map(\.name))
+            let added = next.entries.filter { seen.insert($0.name).inserted }
+            phase = .loaded(FolderListing(path: latest.path, entries: latest.entries + added, nextCursor: next.nextCursor))
+        } catch {
+            guard self.generation == generation else { return }
+            notice = DisplayedError(Self.message(for: error), error: error)
+        }
+    }
+
+    // MARK: - 允許的根目錄
+
+    /// 讀這台主機允許的根目錄與設定指令範例(沒有主機服務時什麼都不做)。
+    public func loadAllowedFolders() async {
+        guard let files else { return }
+        allowedFolders = .loading
+        do {
+            allowedFolders = .loaded(try await files.filesRoots())
+        } catch {
+            if error is CancellationError { allowedFolders = nil; return }
+            allowedFolders = .failed(DisplayedError(Self.message(for: error), error: error))
+        }
+    }
+
+    // MARK: - 預覽
+
+    /// 這一列點了可以預覽:一般檔案、而且有下載能力。
+    public func canPreview(_ entry: FolderEntry) -> Bool { entry.kind == .file && downloader != nil }
+
+    /// 點檔案:下載到快取後交給 QuickLook(`previewFile`)。同時只預覽一個;資料夾、symlink 與沒有下載能力時不動作。
+    public func startPreview(_ entry: FolderEntry) {
+        guard entry.kind == .file, downloader != nil, previewTask == nil else { return }
+        previewTask = Task {
+            await preview(entry)
+            previewTask = nil
+        }
+    }
+
+    /// 取消預覽下載(不再送下一塊)。
+    public func cancelPreview() { previewTask?.cancel() }
+
+    private func preview(_ entry: FolderEntry) async {
+        guard let downloader, let target = navigation.child(entry.name) else { return }
+        previewing = entry.name
+        previewProgress = nil
+        defer {
+            previewing = nil
+            previewProgress = nil
+        }
+        do {
+            let file = try await downloader.download(target) { [weak self] received, total in
+                Task { @MainActor in self?.previewProgress = PreviewProgress(received: received, total: total) }
+            }
+            previewFile = file
+        } catch is CancellationError {
+            // 使用者取消:不提示。
+        } catch {
+            notice = DisplayedError(Self.message(for: error), error: error)
         }
     }
 
@@ -170,6 +339,20 @@ public final class FolderBrowserModel {
 
     static func message(for error: any Error) -> String {
         switch error {
+        case HostFilesError.notFound:
+            String(localized: "This folder isn’t on the host anymore.")
+        case HostFilesError.notDirectory:
+            String(localized: "This isn’t a folder.")
+        case HostFilesError.notFile:
+            String(localized: "This isn’t a file.")
+        case HostFilesError.permissionDenied:
+            String(localized: "The host doesn’t let Purrdr open this.")
+        case HostFilesError.tooLarge:
+            String(localized: "This file is too large to preview.")
+        case HostFilesError.versionMismatch:
+            String(localized: "The file changed while it was loading. Try again.")
+        case HostFilesError.outOfScope:
+            String(localized: "This folder isn’t one Purrdr can manage.")
         case HostFolderError.cannotOpen(let detail):
             detail.isEmpty
                 ? String(localized: "Couldn’t open this folder.")

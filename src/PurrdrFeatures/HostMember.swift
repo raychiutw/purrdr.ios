@@ -81,6 +81,8 @@ package final class HostMember {
     let capabilities: HostCapabilities
     /// 檔案 tab 的閘門(#1134):看主機服務的檔案管理能力;成員重建時一起丟掉。
     let fileManagementGate: FileManagementGate
+    /// 檔案 tab 預覽下載的快取資料夾(#1137)。
+    let filesBrowseDirectory: URL
     /// 這台主機的檔案管理開關(#1136):每台主機只建一次;撥動後重新判斷檔案 tab 的閘門。
     private(set) lazy var fileManagementSwitch = FileManagementSwitchModel(
         store: environment.fileManagementSettings, hostKey: host.storedValue,
@@ -147,6 +149,9 @@ package final class HostMember {
         if push.state == .on { Task { await push.updatePluginIfNeeded() } }
         actions.mutedChanged = { muted in Task { await push.syncMuted(muted) } }
         sessionStatus = capabilities.sessionStatus
+        // 檔案 tab 預覽下載的資料夾(#1137):在這台主機的下載資料夾底下,刪除主機時一起清。
+        filesBrowseDirectory = AgentFileLoads.defaultDownloadDirectory
+            .appending(path: hostID, directoryHint: .isDirectory).appending(path: "browse", directoryHint: .isDirectory)
         // 點開的檔案依主機分資料夾，刪除主機時一起清(#228)。
         agentFiles = AgentFileLoads(
             fetcher: capabilities.files,
