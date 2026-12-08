@@ -14,7 +14,7 @@ public struct ClaudeStatusBar: Equatable, Sendable {
 
     public static func parse(screen: String) -> ClaudeStatusBar? {
         let rows = screen.split(separator: "\n", omittingEmptySubsequences: false)
-            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .map { $0.trimmingCharacters(in: padding) }
         guard let bottomRule = inputBoxBottomRule(in: rows) else { return nil }
         let lines = rows[(bottomRule + 1)...].filter { !$0.isEmpty }
         let content = lines.filter { $0.lowercased() != "? for shortcuts" }
@@ -22,6 +22,10 @@ public struct ClaudeStatusBar: Equatable, Sendable {
         return ClaudeStatusBar(
             lines: Array(lines), summary: summary(of: Array(lines)), hasWarning: lines.contains(where: isWarning))
     }
+
+    /// 行首尾的空白。SwiftTerm 的空格子在畫面文字裡是 NUL(`\0`),不是空白:分隔線折行後短的那半行、輸入列後面都帶 NUL 尾巴,
+    /// 不一起去掉就認不出輸入框(終端機比分隔線窄時狀態列不出現)。
+    private static let padding = CharacterSet.whitespaces.union(CharacterSet(charactersIn: "\u{0}"))
 
     /// 最後一個輸入框(分隔線、輸入列、分隔線)的下分隔線位置。
     private static func inputBoxBottomRule(in rows: [String]) -> Int? {

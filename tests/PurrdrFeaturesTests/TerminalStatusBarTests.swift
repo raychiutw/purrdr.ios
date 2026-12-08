@@ -18,6 +18,20 @@ struct TerminalStatusBarTests {
         #expect(!bar.hasWarning)
     }
 
+    @Test("空格子(SwiftTerm 的 NUL)不影響辨識:分隔線折行後短的那半行、輸入列都帶 NUL 尾巴")
+    func toleratesNullPaddedCells() throws {
+        let pad = String(repeating: "\u{0}", count: 20)
+        let rule = String(repeating: "─", count: 49)
+        let screen = [
+            "demo@purrdr ledger % statusbar" + pad,
+            rule, "───────────" + pad, "❯" + pad, rule, "───────────" + pad,
+            "  Opus 4.7 · ledger · main" + pad, "  5h 28% · 7d 12% · ctx 41% · $1.84" + pad,
+        ].joined(separator: "\n")
+        let bar = try #require(ClaudeStatusBar.parse(screen: screen))
+        #expect(bar.summary == "5h 28% · 7d 12% · ctx 41%")
+        #expect(bar.lines.allSatisfy { !$0.contains("\u{0}") })
+    }
+
     @Test("摘要是一行,只挑用量與 Context")
     func summaryKeepsUsageAndContext() throws {
         let bar = try #require(ClaudeStatusBar.parse(screen: PaneScreens.text("claude-statusline")))
