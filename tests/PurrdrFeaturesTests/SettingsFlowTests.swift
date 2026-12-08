@@ -54,6 +54,83 @@ struct SettingsFlowTests {
         #expect(flow.path == [.host(.host(Self.studioID)), .pairGuide(Self.studioID)])
     }
 
+    @Test("連線設定儲存後退回上一層:回到那台主機的詳細頁,不是設定根頁(F1)")
+    func finishingConnectionSettingsReturnsToHost() {
+        let flow = SettingsFlow()
+        flow.path = [.host(.host(Self.studioID)), .connectionSettings(Self.studioID)]
+
+        flow.finishCurrentPage()
+
+        #expect(flow.path == [.host(.host(Self.studioID))])
+    }
+
+    @Test("配對完成退回上一層:從通知子頁進來就回通知子頁(F1)")
+    func finishingPairingReturnsToWhereItStarted() {
+        let flow = SettingsFlow()
+        let host = HostSelection.host(Self.studioID)
+        flow.path = [.host(host), .notifications(host), .pairGuide(Self.studioID)]
+
+        flow.finishCurrentPage()
+
+        #expect(flow.path == [.host(host), .notifications(host)])
+    }
+
+    @Test("沒有上一層時退回只是回根頁,不會崩")
+    func finishingAtRootIsHarmless() {
+        let flow = SettingsFlow()
+        flow.finishCurrentPage()
+        #expect(flow.path.isEmpty)
+    }
+
+    @Test("一般 > 通知 >「通知裝置」:接在目前路徑後面,返回回到「通知」(F3)")
+    func pushDevicesShortcutKeepsPath() {
+        let flow = SettingsFlow()
+        flow.path = [.generalNotifications]
+
+        flow.openPushDevices()
+
+        #expect(flow.path == [.generalNotifications, .pushDevices])
+        flow.path.removeLast()
+        #expect(flow.path == [.generalNotifications])
+    }
+
+    @Test("主機被移除後:該主機的子頁連同它之後的畫面一起退回,留下之前的頁(F9)")
+    func missingHostPagesArePruned() {
+        let flow = SettingsFlow()
+        let host = HostSelection.host(Self.studioID)
+        let other = UUID(uuidString: "6F1C2B3A-0000-4000-8000-000000000009")!
+        flow.path = [.host(.host(other)), .host(host), .agents(host), .agent(host, .codex)]
+
+        flow.pruneMissingHosts(existing: [other])
+
+        #expect(flow.path == [.host(.host(other))])
+    }
+
+    @Test("範例主機與沒有主機的頁不受影響")
+    func pruneKeepsDemoAndHostlessPages() {
+        let flow = SettingsFlow()
+        flow.path = [.host(.demo), .agents(.demo), .allUsage]
+
+        flow.pruneMissingHosts(existing: [])
+
+        #expect(flow.path == [.host(.demo), .agents(.demo), .allUsage])
+    }
+
+    @Test("取不到 model 的目的頁:共用說明頁,不再有空白頁(F9)")
+    func destinationsShareUnavailableState() throws {
+        let tab = try SourceScan.file("SettingsTab.swift")
+        #expect(tab.contains("SettingsPageUnavailable"))
+        #expect(tab.contains("pruneMissingHosts"))
+    }
+
+    @Test("SettingsRoute 不留沒有生產讀取的 parent 與 title(F6)")
+    func routeHasNoUnusedParentOrTitle() throws {
+        let route = try SourceScan.file("SettingsRoute.swift")
+        #expect(!route.contains("var parent:"))
+        #expect(!route.contains("var title:"))
+        #expect(!route.contains("SettingsRouteTitle"))
+    }
+
     @Test("刪除先跳確認：要求刪除不會刪，確認後才刪那台並收起確認")
     func deletionWaitsForConfirmation() async throws {
         let flow = SettingsFlow()
