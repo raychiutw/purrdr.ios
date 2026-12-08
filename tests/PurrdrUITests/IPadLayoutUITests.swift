@@ -125,7 +125,9 @@ final class IPadLayoutUITests: XCTestCase {
             // AX5 時列表最上面的大標題(#66)換行變高，`reveal` 會把列表往上拖，列的上半段停在導覽列的玻璃底下
             // (中線剛好在 scroll edge effect 外，排除規則判斷不到)，audit 量到被模糊的那一塊。AX5 只等列出現、
             // 不捲動，稽核的是列表最上面(含大標題)的樣子。
-            XCTAssertTrue(size == nil ? app.reveal(row) : row.waitUntilExists(timeout: 15), "沒有看到 Agent 列表")
+            // AX5 的列表每列很高,w2 的列在第一個畫面外(LazyVStack 沒排出來,不存在於無障礙樹):等第一個工作區的段落標題。
+            let listAnchor = size == nil ? row : app.element("spaces.section.demo/w1")
+            XCTAssertTrue(size == nil ? app.reveal(row) : listAnchor.waitUntilExists(timeout: 15), "沒有看到 Agent 列表")
             if size == nil {
                 row.tap()
                 XCTAssertTrue(app.element("composer.text").waitUntilExists(timeout: 15), "對話沒有開在對話欄")

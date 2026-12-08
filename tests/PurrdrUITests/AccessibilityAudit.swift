@@ -72,7 +72,10 @@ final class AccessibilityAuditContext {
         if guidePanel.exists, !guidePanel.frame.isEmpty {
             frames.append(CGRect(x: window.minX, y: guidePanel.frame.minY, width: window.width, height: window.maxY - guidePanel.frame.minY))
         }
-        for identifier in ["composer.text", "terminal.key.esc"] {
+        // 核准的拒絕理由提示卡(`composer.denyReasonHint`)是輸入列上方同一層浮動的 `.bar` 玻璃,底下是會捲動的對話,
+        // 與輸入列同類:audit 量到的是被模糊的那一塊(「Send as a Normal Message」鈕 44pt 觸控目標已達標,只剩對比被誤報)。
+        // Demo 模式的退出膠囊(`demo.exit`,tab bar 上方的系統 bottom accessory 玻璃)同理;AX5 的列表沒有輸入列,不列它「·」會被誤報。
+        for identifier in ["composer.denyReasonHint", "composer.text", "terminal.key.esc", "demo.exit"] {
             let element = app.descendants(matching: .any)[identifier].firstMatch
             if element.exists {
                 // 輸入列／按鍵列整條：元素上緣往下到視窗底。

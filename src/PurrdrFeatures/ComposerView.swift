@@ -537,11 +537,11 @@ struct DenyReasonHint: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ComposerHintLabel(text: "Your message will deny this request and tell the agent why.", symbol: "hand.raised")
-            Button("Send as a Normal Message", action: cancel)
-                .font(.footnote.weight(.semibold))
-                .listAction()
-                .frame(minHeight: 44, alignment: .leading)
-                .accessibilityIdentifier("composer.denyReasonHint.cancel")
+            // 44pt 要放在按鈕的 label 裡(frame 在按鈕外面只撐版面,觸控目標與 accessibility 節點仍是文字那 16pt)。
+            Button(action: cancel) { HitTarget("Send as a Normal Message") }
+            .font(.footnote.weight(.semibold))
+            .listAction()
+            .accessibilityIdentifier("composer.denyReasonHint.cancel")
         }
         .modifier(ComposerHintCard())
         .accessibilityElement(children: .contain)
