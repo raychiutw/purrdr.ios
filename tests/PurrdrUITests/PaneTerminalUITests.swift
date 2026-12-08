@@ -27,8 +27,7 @@ final class PaneTerminalUITests: XCTestCase {
     /// Claude Code 狀態列預設收起(#931):Demo shell 輸入 `statusbar` 畫出輸入框與狀態列。
     /// 進入時沒有摘要(認不出)→ 畫出後是收起的摘要 → 點開展開、點「收起」縮回 → 離開再回來又是收起。
     @MainActor
-    func testStatusBarStartsCollapsedAndExpandsInPlace() {
-        let app = XCUIApplication.launchUITesting()
+    private func statusBarStartsCollapsedAndExpandsInPlace(_ app: XCUIApplication) {
         let screen = openTerminal(app)
         let summary = app.buttons["terminal.statusBar.summary"].firstMatch
         XCTAssertFalse(summary.exists, "認不出狀態列時不該有摘要")
@@ -64,8 +63,7 @@ final class PaneTerminalUITests: XCTestCase {
     /// 終端機全螢幕(#920):用「工作中」的聊天(notes,聊天裡一定有工作中膠囊與停止列)才測得出終端機畫面沒有這些;
     /// 停止從標題選單走,停下後副標題變成完成。
     @MainActor
-    func testFullScreenTerminalHasNoChatChromeAndTitleMenuStops() {
-        let app = XCUIApplication.launchUITesting()
+    private func fullScreenTerminalHasNoChatChromeAndTitleMenuStops(_ app: XCUIApplication) {
         app.openConversation(paneID: "w3:p1")
         // 前提:聊天裡確實有這些元素,下面的「不存在」才不是恆真。
         for id in ["composer.attach", "conversation.working", "stopBar"] {
@@ -87,6 +85,26 @@ final class PaneTerminalUITests: XCTestCase {
         XCTAssertTrue(stop.waitUntilExists(timeout: 5), "標題選單沒有「停止」")
         stop.tap()
         XCTAssertTrue(app.waitForTerminalHeader(containing: "Done", timeout: 15), "停止後副標題沒變成完成:\(app.terminalHeader)")
+    }
+
+    /// 狀態列收起/展開(#931)與全螢幕終端機(#920)併成一次啟動(同旗標、同入口,AGENTS.md 精簡規則):
+    /// 先在 ledger 的終端機驗狀態列,再回聊天、返回列表,接著開 notes 的聊天驗全螢幕與標題選單停止。
+    /// 被併條目:`testStatusBarStartsCollapsedAndExpandsInPlace`、`testFullScreenTerminalHasNoChatChromeAndTitleMenuStops`。
+    @MainActor
+    func testStatusBarThenFullScreenTerminal() {
+        let app = XCUIApplication.launchUITesting()
+        XCTContext.runActivity(named: "狀態列預設收起、就地展開") { _ in
+            statusBarStartsCollapsedAndExpandsInPlace(app)
+        }
+        XCTContext.runActivity(named: "回到聊天、返回列表") { _ in
+            // 狀態列測試最後停在 ledger 的終端機:先回對話,再返回列表,下一段才能從列表開 notes。
+            app.tapToolbarItem("chat.open", overflowLabel: "Chat")
+            XCTAssertTrue(app.conversationBar.waitUntilExists(timeout: 10), "回到對話失敗")
+            app.buttons["BackButton"].firstMatch.tap()
+        }
+        XCTContext.runActivity(named: "全螢幕終端機沒有聊天元件、標題選單停止") { _ in
+            fullScreenTerminalHasNoChatChromeAndTitleMenuStops(app)
+        }
     }
 
     /// 標題選單的建議(#920):ledger 完成且有建議;點了把文字填進聊天輸入框並切回聊天。
