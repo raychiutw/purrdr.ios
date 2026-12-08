@@ -369,8 +369,8 @@ final class PaneTerminalUITests: XCTestCase {
             let text = app.descendants(matching: .any)["terminal.selectText.text"].firstMatch
             XCTAssertTrue(text.waitUntilExists(timeout: 10), "沒有開出選取文字頁")
             let value = (text.value as? String) ?? ""
-            XCTAssertTrue(value.contains("demo@purrdr ledger %"), "文字頁沒有畫面內容:\(value)")
-            XCTAssertEqual(value, value.trimmingCharacters(in: .whitespacesAndNewlines), "結尾不該有空白列")
+            // Demo 主機沒有宣告 terminal_replay,來源是主機的 pane.read(Agent 畫面);本機 buffer 路徑由 TerminalTextSelectionTests 守。
+            XCTAssertTrue(value.contains("All set."), "文字頁沒有畫面內容:\(value)")
             app.buttons["terminal.selectText.done"].firstMatch.tap()
             XCTAssertTrue(text.waitUntilGone(timeout: 5), "文字頁沒有關掉")
         }
