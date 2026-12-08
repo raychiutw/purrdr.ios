@@ -186,57 +186,18 @@ struct RelayEstablishDeadlineTests {
         #expect(wire.closes == 1)
     }
 
-    /// 包住假中繼的 wire:收到第三則二進位資料(接回回覆,也就是 `negotiate` 的最後一步)時,
-    /// 先讓期限到,等到這次競賽已經把握手工作取消(期限贏了),才把回覆交出去。
-    /// 於是 closure 仍會走完 `complete()` 並返回 link,但結果已被期限搶走。
-    final class DeadlineWinsAfterNegotiation: RelayWireSession, Sendable {
-        private let inner: any RelayWireSession
-        private let fireDeadline: @Sendable () -> Void
-        private let binaryCount = Mutex(0)
-
-        init(_ inner: any RelayWireSession, fireDeadline: @escaping @Sendable () -> Void) {
-            self.inner = inner
-            self.fireDeadline = fireDeadline
-        }
-
-        func send(_ data: Data) async throws { try await inner.send(data) }
-
-        func receive() async throws -> RelayWireMessage {
-            let message = try await inner.receive()
-            guard case .binary = message else { return message }
-            let count = binaryCount.withLock { value in
-                value += 1
-                return value
-            }
-            if count == 3 {
-                fireDeadline()
-                // 等期限的結果落定:競賽取消了這個工作(最多等 5 秒,避免測試卡死)。
-                for _ in 0..<500 where !Task.isCancelled { try? await Task.sleep(for: .milliseconds(10)) }
-            }
-            return message
-        }
-
-        func sendPing() async throws { try await inner.sendPing() }
-        func close() async { await inner.close() }
-    }
-
-    struct WrappingConnecting: RelayWireConnecting {
-        let relay: FakeRelay
-        let fireDeadline: @Sendable () -> Void
-
-        func connect(to url: URL, ticket: String) async throws -> any RelayWireSession {
-            DeadlineWinsAfterNegotiation(try await relay.connect(to: url, ticket: ticket), fireDeadline: fireDeadline)
-        }
-    }
-
     @Test("完整競賽:握手協商完成、complete() 通過之後期限才搶到結果:wire 仍被關閉,不留名額(#1116)")
     func deadlineWinningAfterCompleteStillClosesTheWire() async throws {
         let relay = FakeRelay()
         let gate = Gate()
         let transport = RelayHostServiceTransport(
-            hostPublicKey: relay.hostPublicKey, tickets: relay,
-            connecting: WrappingConnecting(relay: relay, fireDeadline: { gate.release() }),
-            handshakeTimeout: .seconds(3600), deadlineSleep: { _ in await gate.wait() })
+            hostPublicKey: relay.hostPublicKey, tickets: relay, connecting: relay, handshakeTimeout: .seconds(3600),
+            deadlineSleep: { _ in await gate.wait() },
+            afterComplete: {
+                // complete() 已通過:此刻讓期限到,並等競賽把工作取消(期限贏了),closure 之後才返回 link。
+                gate.release()
+                for _ in 0..<500 where !Task.isCancelled { try? await Task.sleep(for: .milliseconds(10)) }
+            })
 
         await #expect(throws: HostServiceError.unreachable) { _ = try await transport.open(bearerToken: "t") }
 

@@ -49,17 +49,20 @@ public struct RelayHostServiceTransport: HostServiceTransport {
     private let now: @Sendable () -> ContinuousClock.Instant
     private let sleep: Sleep
     private let deadlineSleep: Sleep
+    private let afterComplete: @Sendable () async -> Void
 
     /// - Parameters:
     ///   - replay: 斷線補送的重送緩衝上限(預設與主機端一致:2 MiB、256 則、保留 30 秒)。
     ///   - now: 緩衝與重連期限的時鐘;`sleep` 是重連的等待(測試注入)。
     ///   - deadlineSleep: 握手期限與心跳等 pong 的計時(測試注入;與 `sleep` 分開,因為重連退避常被測試設成立刻返回)。
+    ///   - afterComplete: 測試縫:協商完成、`complete()` 通過之後、交出連線之前呼叫,讓測試決定性地重現「期限在這之後才搶到結果」(#1116)。
     public init(
         hostPublicKey: Data, tickets: any RelayTicketProviding, connecting: any RelayWireConnecting,
         handshakeTimeout: Duration = .seconds(30), replay: RelayReplaySettings = RelayReplaySettings(),
         now: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }, sleep: @escaping Sleep = Sleeping.task,
-        deadlineSleep: @escaping Sleep = Sleeping.task
+        deadlineSleep: @escaping Sleep = Sleeping.task, afterComplete: @escaping @Sendable () async -> Void = {}
     ) {
+        self.afterComplete = afterComplete
         self.deadlineSleep = deadlineSleep
         self.replay = replay
         self.now = now
@@ -87,6 +90,7 @@ public struct RelayHostServiceTransport: HostServiceTransport {
         let tickets = self.tickets
         let connecting = self.connecting
         let hostPublicKey = self.hostPublicKey
+        let afterComplete = self.afterComplete
         do {
             return try await HostCommandDeadline.run(handshakeTimeout, sleep: deadlineSleep) { () async throws -> RelayEstablishedLink in
                 let grant = try await tickets.ticket()
@@ -101,6 +105,7 @@ public struct RelayHostServiceTransport: HostServiceTransport {
                     await wire.close()
                     throw CancellationError()
                 }
+                await afterComplete()
                 return link
             }
         } catch {
