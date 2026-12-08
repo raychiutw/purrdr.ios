@@ -12,7 +12,7 @@ struct TopNavigationModelTests {
     func settingsDeepLinkSwitchesToSettingsTab() throws {
         let model = TopNavigationModel()
         model.tab = .files
-        model.sheet = .plus
+        model.sheet = .welcome
 
         let handled = model.open(try #require(URL(string: "purrdr://settings")))
 
@@ -25,7 +25,7 @@ struct TopNavigationModelTests {
     @Test("鍵盤 ⌥⌘, 切到設定 tab 時一併收起 sheet(#848)")
     func settingsShortcutDismissesSheet() {
         let model = TopNavigationModel()
-        model.sheet = .plus
+        model.sheet = .welcome
 
         model.perform(.settings, visibleAgents: [])
 
@@ -37,7 +37,7 @@ struct TopNavigationModelTests {
     func openAccountSelectsSettingsTab() {
         let model = TopNavigationModel()
         model.tab = .files
-        model.sheet = .plus
+        model.sheet = .welcome
 
         model.openAccount()
 
@@ -55,7 +55,7 @@ struct TopNavigationModelTests {
     func settingsHostDeepLink() throws {
         let model = TopNavigationModel()
         model.tab = .files
-        model.sheet = .plus
+        model.sheet = .welcome
         let id = UUID()
 
         let handled = model.open(try #require(URL(string: "purrdr://settings/host/\(id.uuidString)")))
