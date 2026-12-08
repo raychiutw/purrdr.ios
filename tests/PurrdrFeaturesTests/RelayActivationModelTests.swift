@@ -1,6 +1,7 @@
 import Foundation
 import PurrdrCore
 import PurrdrHTTPS
+import PurrdrTestSupport
 import Synchronization
 @testable import PurrdrFeatures
 import Testing
@@ -128,7 +129,7 @@ struct RelayActivationModelTests {
             verify: { _ in
                 verifying.value = true
                 // 等到被取消才丟錯(模擬 verify 的底層請求被取消)。
-                while !Task.isCancelled { try await Task.sleep(for: .milliseconds(5)) }
+                try? await suspendUntilCancelled()
                 throw CancellationError()
             },
             save: { recorder.saved.append($0) },
@@ -139,7 +140,7 @@ struct RelayActivationModelTests {
             })
 
         let running = Task { await model.activate(name: "Mac") }
-        while !verifying.value { try await Task.sleep(for: .milliseconds(5)) }
+        await pollWhile { !verifying.value }
         running.cancel()
         await running.value
 
@@ -155,8 +156,8 @@ struct RelayActivationModelTests {
         let model = RelayActivationModel(
             host: try Self.httpsHost(), availability: .canActivate, isAvailable: { true }, isReadOnly: { false },
             enroll: { _ in Self.address },
-            // 沒有期限時 verify 5 秒後會成功,測試以「失敗」而不是卡死呈現迴歸。
-            verify: { _ in try await Task.sleep(for: .seconds(5)) },
+            // 沒有期限時 verify 2 秒後會成功,測試以「失敗」而不是卡死呈現迴歸。
+            verify: { _ in await pollWhile(limit: .seconds(2)) { true } },
             save: { recorder.saved.append($0) },
             discard: { recorder.discarded.append($0) },
             verifyDeadline: .seconds(1), sleep: { _ in })
@@ -173,9 +174,15 @@ struct RelayActivationModelTests {
     final class VirtualClock: Sendable {
         private let elapsed = Mutex(Duration.zero)
         var now: Duration { elapsed.withLock { $0 } }
+        private let checkCount = Mutex(0)
+        /// 計時器看過時間的次數(`advance` 之後等它再看兩次,就知道期限計時器已經有機會醒來)。
+        var checks: Int { checkCount.withLock { $0 } }
         func advance(_ amount: Duration) { elapsed.withLock { $0 += amount } }
         func sleep(_ deadline: Duration) async throws {
-            while now < deadline { try await Task.sleep(for: .milliseconds(5)) }
+            await pollWhile {
+                checkCount.withLock { $0 += 1 }
+                return now < deadline
+            }
         }
     }
 
@@ -189,8 +196,9 @@ struct RelayActivationModelTests {
             enroll: { _ in Self.address },
             verify: { _ in
                 clock.advance(.seconds(25))
-                // 給期限計時器機會醒來:期限比 25 秒短的話它會先贏。
-                try await Task.sleep(for: .milliseconds(150))
+                // 給期限計時器機會醒來:期限比 25 秒短的話它會先贏(等它在新時間下至少檢查兩次,不靠固定時間)。
+                let seen = clock.checks
+                await pollWhile(limit: .seconds(2)) { clock.checks < seen + 2 }
             },
             save: { recorder.saved.append($0) },
             discard: { recorder.discarded.append($0) },

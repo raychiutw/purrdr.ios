@@ -196,7 +196,7 @@ struct RelayEstablishDeadlineTests {
             afterComplete: {
                 // complete() 已通過:此刻讓期限到,並等競賽把工作取消(期限贏了),closure 之後才返回 link。
                 gate.release()
-                for _ in 0..<500 where !Task.isCancelled { try? await Task.sleep(for: .milliseconds(10)) }
+                await pollWhile { !Task.isCancelled }
             })
 
         await #expect(throws: HostServiceError.unreachable) { _ = try await transport.open(bearerToken: "t") }

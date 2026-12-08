@@ -54,6 +54,9 @@ public struct RelayHostServiceTransport: HostServiceTransport {
     private let deadlineSleep: Sleep
     private let afterComplete: @Sendable () async -> Void
 
+    /// `afterComplete` 的預設:什麼都不做(具名常數,不用 closure 字面值當預設,#703)。
+    public static let noAfterComplete: @Sendable () async -> Void = { @Sendable in }
+
     /// - Parameters:
     ///   - replay: 斷線補送的重送緩衝上限(預設與主機端一致:2 MiB、256 則、保留 30 秒)。
     ///   - now: 緩衝與重連期限的時鐘;`sleep` 是重連的等待(測試注入)。
@@ -63,7 +66,7 @@ public struct RelayHostServiceTransport: HostServiceTransport {
         hostPublicKey: Data, tickets: any RelayTicketProviding, connecting: any RelayWireConnecting,
         handshakeTimeout: Duration = RelayHostServiceTransport.defaultHandshakeTimeout, replay: RelayReplaySettings = RelayReplaySettings(),
         now: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }, sleep: @escaping Sleep = Sleeping.task,
-        deadlineSleep: @escaping Sleep = Sleeping.task, afterComplete: @escaping @Sendable () async -> Void = {}
+        deadlineSleep: @escaping Sleep = Sleeping.task, afterComplete: @escaping @Sendable () async -> Void = RelayHostServiceTransport.noAfterComplete
     ) {
         self.afterComplete = afterComplete
         self.deadlineSleep = deadlineSleep

@@ -74,7 +74,7 @@ struct HostConnectionFlowApprovalTests {
         let http = ApprovalHTTP(pairApproval: Self.pending, statuses: [Self.pending, Self.pending, #"{"status":"approved"}"#])
         let gate = PollGate()
         let flow = await flow(http, sleep: { duration in
-            if duration == Self.poll { await gate.pass() } else { try await Task.sleep(for: .seconds(3600)) }
+            if duration == Self.poll { await gate.pass() } else { try await suspendUntilCancelled() }
         })
 
         let testing = Task { await flow.test(Self.draft) }
