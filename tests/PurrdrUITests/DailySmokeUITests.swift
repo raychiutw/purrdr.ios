@@ -527,11 +527,14 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.overviewRow("hosts.tool.loginShell").exists, "首頁沒有登入 Shell")
         }
         step("主機的 Agent 設定在首頁:關掉 Codex 後用量區不再列、新增聊天不再出現 Codex(#477、#742)") {
-            app.openHostAgent("codex")
+            // 啟用開關在 Agent 列表頁的列上(#1148),整合與 Hook 在詳細頁的 Advanced。
+            app.openHostAgentsList()
             let codex = app.switches["hosts.agents.codex"]
-            XCTAssertTrue(codex.waitUntilExists(timeout: 5), "Agent 詳細頁沒有 Codex 開關")
+            XCTAssertTrue(codex.waitUntilExists(timeout: 5), "Agent 列表頁沒有 Codex 開關")
             XCTAssertTrue(codex.waitUntilExistsAndSettled(timeout: 5), "Codex 開關沒有穩定")
             XCTAssertEqual(codex.value as? String, "1", "既有主機升級後應預設開啟目前顯示用量的 Codex")
+            app.goBackOnePage()
+            app.openHostAgent("codex")
             // Codex 標題設定(#1014):開啟前先確認、同意後開啟並提示重開,還原不再問。
             let titleState = app.element("hostStatus.codexTitle.state")
             XCTAssertTrue(app.scrollIntoView(titleState, search: .down, limit: 8, timeout: 10), "Codex 詳細頁沒有「Codex 標題設定」(#1014)")
@@ -543,10 +546,10 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.element("hostStatus.codexTitle.notice").exists, "開啟後沒有提示要重開 Codex")
             app.buttons["hostStatus.codexTitle.restore"].tap()
             XCTAssertTrue(app.buttons["hostStatus.codexTitle.turnOn"].waitUntilExists(timeout: 10), "還原後沒有回到可開啟")
-            XCTAssertTrue(app.scrollIntoView(codex, search: .up, limit: 8, timeout: 5), "回不到 Codex 開關")
-            // 等開關位置穩定再點,並以 value 確認真的關掉(#716)。
-            XCTAssertTrue(codex.setSwitch(to: "0"), "Codex 開關沒有關掉")
             app.goBackOnePage()
+            // 等開關位置穩定再點,並以 value 確認真的關掉(#716)。
+            XCTAssertTrue(codex.waitUntilExistsAndSettled(timeout: 5), "回不到 Codex 開關")
+            XCTAssertTrue(codex.setSwitch(to: "0"), "Codex 開關沒有關掉")
             app.goBackOnePage()
             XCTAssertTrue(app.scrollIntoView(app.element("usage.card.claudeCode.fiveHour"), search: .up, limit: 12, timeout: 5), "Claude 用量被一起關掉了")
             XCTAssertFalse(app.element("usage.card.codex.fiveHour").waitUntilExists(timeout: 2), "關掉 Codex 後用量區還列著它")

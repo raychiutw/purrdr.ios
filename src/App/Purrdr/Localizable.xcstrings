@@ -1795,6 +1795,17 @@
         }
       }
     },
+    "Allow Purrdr to set up %@ on the host so its chats show up here." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請允許 Purrdr 在主機上設定 %@，這樣它的聊天才會顯示在這裡。"
+          }
+        }
+      }
+    },
     "Allow Once" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9682,13 +9693,13 @@
         }
       }
     },
-    "Needs setup to show its chats" : {
+    "Needs Setup" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "需要設定才能顯示它的聊天"
+            "value" : "需要設定"
           }
         }
       }

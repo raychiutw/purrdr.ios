@@ -104,11 +104,11 @@ final class HostMenuUITests: XCTestCase {
             XCTAssertFalse(app.alerts.firstMatch.exists, "測試通知結果不該彈 alert")
         }
 
-        step("Agent:設定 › 主機 › Agent › Codex 四層推入,關掉 Codex") {
+        step("Agent:設定 › 主機 › Agent 列表頁直接關掉 Codex(#1148:開關在列表列上)") {
             app.goBackOnePage()
-            app.openHostAgent("codex")
+            app.openHostAgentsList()
             let codex = app.switches["hosts.agents.codex"]
-            XCTAssertTrue(codex.waitUntilExists(timeout: 5), "Agent 詳細頁沒有 Codex 開關")
+            XCTAssertTrue(codex.waitUntilExists(timeout: 5), "Agent 列表頁沒有 Codex 開關")
             XCTAssertTrue(codex.setSwitch(to: "0"), "Codex 開關沒有關掉")
         }
     }
