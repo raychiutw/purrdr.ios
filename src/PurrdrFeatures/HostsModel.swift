@@ -508,7 +508,7 @@ public final class HostsModel {
         }
     }
 
-    /// 沒有任何主機可看(沒有已存主機、也還沒進入範例主機):檔案與主機 tab 顯示空狀態。
+    /// 沒有任何主機可看(沒有已存主機、也還沒進入範例主機):檔案 tab 顯示空狀態。
     public var hasNoHostToShow: Bool { hosts.isEmpty && !isDemoMode }
 
     /// 這台主機能不能在既有 Workspace 新增聊天(Workspace 標題選單的「在此新增聊天」)。
@@ -622,7 +622,7 @@ public final class HostsModel {
     /// 這個 app 是 beta 還是正式版(#883):主機頁的更新頻道列依它決定有沒有「加入 beta」。
     public var appEnvironment: AppEnvironment { hostServiceUpdates.appEnvironment }
 
-    /// 主機編輯頁的主機服務與已配對裝置區塊(#290、#291)用的連線：已配對的 HTTPS 主機才有。
+    /// 主機編輯頁的主機服務與已配對裝置區塊(#290、#291)用的連線：已存且已確認的主機(HTTPS 與 SSH 橋接)才有。
     public func hostStatusConnection(for id: UUID) -> (any HostConnection)? {
         guard let stored = hosts.first(where: { $0.id == id }), canConnect(stored) else { return nil }
         let host = stored
@@ -1469,11 +1469,11 @@ extension [HostPush] {
 public enum PushDestination: Equatable, Sendable {
     /// 開了這個 Agent 的聊天。
     case chat(ChatRoute)
-    /// 要開這台主機的編輯頁(主機服務通知);由畫面開主機 sheet。
+    /// 要開這台主機的編輯頁(主機服務通知);由畫面推入設定 tab 的主機編輯頁。
     case hostEditor(UUID)
-    /// 每日通知上限通知(#675):開帳號頁(「通知」區塊有今日用量);由畫面開帳號 sheet。
+    /// 每日通知上限通知(#675):開所有主機用量頁(今日用量)。
     case accountNotifications
-    /// 主機離線／已恢復(#707):開那台主機的主機頁(主機 tab 推入該主機)。
+    /// 主機離線／已恢復(#707):開那台主機的主機頁(設定 tab 推入該主機)。
     case hostPage(UUID)
     /// 方案用量通知(#794):開所有主機用量頁。
     case allUsage
@@ -1534,7 +1534,7 @@ public struct HostSettings: Equatable {
 }
 
 
-/// 主機 tab 的單台主機總頁(#392):目前選取主機的狀態與各區塊要不要出現。
+/// 設定 tab 的主機詳細頁(#392):目前選取主機的狀態與各區塊要不要出現。
 public struct HostOverview: Equatable, Sendable {
     public enum Status: Equatable, Sendable {
         /// 範例主機:不連任何電腦。
@@ -1566,7 +1566,7 @@ public struct HostOverview: Equatable, Sendable {
     /// HTTPS 主機的主機服務位址。
     public var address: String?
     public var showsUsage: Bool
-    /// 已配對 HTTPS 主機:主機服務版本、更新與已配對裝置。
+    /// 已存且已確認的主機(HTTPS 與 SSH 橋接):主機服務版本、更新與已配對裝置。
     public var showsHostService: Bool
     public var showsLoginShell: Bool
     public var canShare: Bool
