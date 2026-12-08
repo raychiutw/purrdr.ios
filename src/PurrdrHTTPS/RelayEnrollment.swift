@@ -6,16 +6,14 @@ import PurrdrCore
 // 產生中繼配對金鑰、向後台註冊雜湊、請主機服務安裝配對,並記下主機的 Noise 公鑰(身分釘選)。
 // 流程比照推播配對(purrdr.server#ADR-0019):金鑰只在 app 產生一次、交給主機,app 之後只留雜湊。
 
-/// 中繼服務的對外網址(依 app 環境:production／stage;由組合根提供,不存在主機設定裡)。
+/// 交給主機服務的後台網址(依 app 環境:production／stage;由組合根提供,不存在主機設定裡)。
+/// 中繼服務的網址只由後台隨憑證下發,不交給主機服務(purrdr.host#293)。
 public struct RelayEndpoints: Sendable, Equatable {
     /// 後台 `POST /v1/relay/host-ticket` 的完整網址(https);主機服務拿配對金鑰來領憑證。
     public var hostTicket: URL
-    /// 中繼服務的 WebSocket 網址(wss)。
-    public var relay: URL
 
-    public init(hostTicket: URL, relay: URL) {
+    public init(hostTicket: URL) {
         self.hostTicket = hostTicket
-        self.relay = relay
     }
 }
 
@@ -172,7 +170,7 @@ public struct HostServiceRelayInstaller: RelayHostInstalling {
     public func install(key: String, endpoints: RelayEndpoints) async throws {
         let connection = connection
         let pairing = HostServiceProtocol.RelayPairing(
-            key: key, ticketEndpoint: endpoints.hostTicket.absoluteString, relayEndpoint: endpoints.relay.absoluteString)
+            key: key, ticketEndpoint: endpoints.hostTicket.absoluteString)
         let reply = try await connection.withDeadline(HostCommandDeadline.standard) {
             try await connection.sendKeepingErrors { .relayInstall(.init(requestId: $0, pairing: pairing)) }
         }

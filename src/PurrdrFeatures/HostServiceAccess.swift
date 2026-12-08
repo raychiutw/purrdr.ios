@@ -121,8 +121,9 @@ extension RelayRuntime {
             let grant = try await MemberRelayTickets(
                 session: runtime.session, keyHash: keyHash, deviceID: runtime.deviceID(), onNotEnabled: runtime.onNotEnabled
             ).ticket()
-            guard let relay = grant.relayURL else { throw RelayEndpointError.notProvisioned }
-            return RelayEndpoints(hostTicket: hostTicket, relay: relay)
+            // 後台還沒下發中繼網址就是還沒開通:先擋下,不把配對裝到主機上。
+            guard grant.relayURL != nil else { throw RelayEndpointError.notProvisioned }
+            return RelayEndpoints(hostTicket: hostTicket)
         }
     }
 

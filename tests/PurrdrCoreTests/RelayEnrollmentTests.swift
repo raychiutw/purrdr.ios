@@ -10,7 +10,7 @@ import Testing
 @Suite("中繼模式:啟用流程")
 struct RelayEnrollmentTests {
     static let endpoints = RelayEndpoints(
-        hostTicket: URL(string: "https://backend.example.test/v1/relay/host-ticket")!, relay: URL(string: "wss://relay.example.test")!)
+        hostTicket: URL(string: "https://backend.example.test/v1/relay/host-ticket")!)
     static let noiseKey = Data(repeating: 0x7A, count: 32)
     static let fixedKey = Data((0..<32).map { UInt8($0) })
 
