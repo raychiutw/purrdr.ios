@@ -1,9 +1,9 @@
 #if os(macOS)
 import Foundation
-import PurrdrAgentFeatures
 import PurrdrCore
 import Testing
 
+@testable import PurrdrAgentFeatures
 @testable import PurrdrFeatures
 
 /// Agent 設定單一呈現(#1148、ADR-0020 補遺):列表列的「需要設定」判斷與整合安裝文案的單一來源。
