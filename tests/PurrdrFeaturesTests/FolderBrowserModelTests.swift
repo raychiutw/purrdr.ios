@@ -54,7 +54,8 @@ struct FolderBrowserModelTests {
     }
 
     static func model(_ tree: Tree, uploader: Uploader = Uploader()) -> FolderBrowserModel {
-        FolderBrowserModel(listing: tree, folders: HostFolders(transport: uploader), hostName: "Studio Mac")
+        FolderBrowserModel(
+            listing: tree, folders: HostFolders(transport: uploader, maximumSize: HostFileTransferPolicy.absoluteMaximum), hostName: "Studio Mac")
     }
 
     static func listed(_ model: FolderBrowserModel) -> [String] {
@@ -242,21 +243,17 @@ struct FolderBrowserModelTests {
         #expect(tree.requested == [nil, "/Users/demo"], "上傳完成後重新列出目前的資料夾")
     }
 
-    @Test("超過 25 MB 的檔案拒絕上傳：不讀檔、不送出，說明上限")
+    @Test("直連超過 200 MiB 的檔案拒絕上傳：不讀檔、不送出，說明上限")
     func rejectsLargeFileBeforeReading() async throws {
         let uploader = Uploader()
         let model = Self.model(Self.tree(), uploader: uploader)
         await model.load()
-        let file = FileManager.default.temporaryDirectory.appending(path: "purrdr-big-\(UUID().uuidString).bin")
-        #expect(FileManager.default.createFile(atPath: file.path, contents: nil))
+        let file = try FileTransferModelTests.sparseFile(bytes: HostFileTransferPolicy.directMaximum + 1)
         defer { try? FileManager.default.removeItem(at: file) }
-        let handle = try FileHandle(forWritingTo: file)
-        try handle.truncate(atOffset: UInt64(HostFolders.maximumUploadSize + 1))
-        try handle.close()
 
         await model.upload(fileAt: file)
 
-        #expect(model.notice?.text == "Files over 25 MB can’t be uploaded.")
+        #expect(model.notice?.text == "Purrdr can’t transfer files over 200 MiB.")
         #expect(uploader.uploads.isEmpty)
     }
 

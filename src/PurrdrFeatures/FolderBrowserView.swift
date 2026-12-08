@@ -37,6 +37,7 @@ struct FolderBrowserView: View {
         @Bindable var model = model
         page
             .quickLookPreview($model.previewFile)
+            .fileTransfer(model.transfer)
             .sheet(isPresented: $showsAllowedFolders) { AllowedFoldersView(model: model) }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.item]) { result in
                 guard case .success(let url) = result else { return }
@@ -101,13 +102,13 @@ struct FolderBrowserView: View {
 
     @ViewBuilder
     private var uploadControl: some View {
-        if let name = model.uploading {
+        if let name = model.uploading ?? model.transfer.uploadingName {
             ProgressView()
                 .accessibilityLabel(Text("Uploading \(name)"))
                 .accessibilityIdentifier("files.uploading")
         } else {
             TopBarPlusButton(title: "Upload File", identifier: "files.upload") { startUpload() }
-                .disabled(model.path == nil)
+                .disabled(model.path == nil || model.transfer.isBusy)
         }
     }
 
@@ -228,6 +229,7 @@ struct FolderBrowserView: View {
                             entry: entry, route: model.childPath(for: entry).map { FolderRoute(path: $0) },
                             onSelect: model.canPreview(entry) ? { model.startPreview(entry) } : nil,
                             isBusy: model.previewing == entry.name)
+                        .fileDownloadMenu(model, entry: entry)
                     }
                 } header: { breadcrumbBar }
                 if model.hasMore { loadMoreSection }

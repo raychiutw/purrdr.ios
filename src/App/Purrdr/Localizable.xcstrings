@@ -23218,6 +23218,138 @@
           }
         }
       }
+    },
+    "Download and Share" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下載並分享"
+          }
+        }
+      }
+    },
+    "Use Relay Quota?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要使用中繼額度嗎？"
+          }
+        }
+      }
+    },
+    "“%@” is %@. Sending it through the relay uses part of your relay quota." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%1$@」大小為 %2$@。經中繼傳送會用掉一部分中繼額度。"
+          }
+        }
+      }
+    },
+    "“%@” is %@. Downloading it through the relay uses part of your relay quota." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%1$@」大小為 %2$@。經中繼下載會用掉一部分中繼額度。"
+          }
+        }
+      }
+    },
+    "Sending “%@”…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在傳送「%@」…"
+          }
+        }
+      }
+    },
+    "Downloading “%@”…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在下載「%@」…"
+          }
+        }
+      }
+    },
+    "Purrdr can’t transfer files over 200 MiB." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 無法傳輸超過 200 MiB 的檔案。"
+          }
+        }
+      }
+    },
+    "Files over 50 MiB can’t go through the relay. Connect to this host directly to transfer larger files." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "超過 50 MiB 的檔案無法經中繼傳輸。請改用直接連線來傳較大的檔案。"
+          }
+        }
+      }
+    },
+    "This host only accepts files up to %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機只接受不超過 %@ 的檔案。"
+          }
+        }
+      }
+    },
+    "Couldn’t transfer this file." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法傳輸這個檔案。"
+          }
+        }
+      }
+    },
+    "This file is too large to send." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個檔案太大，無法傳送。"
+          }
+        }
+      }
+    },
+    "This file is too large to download." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這個檔案太大，無法下載。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
