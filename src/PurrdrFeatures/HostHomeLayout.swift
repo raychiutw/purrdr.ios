@@ -58,7 +58,7 @@ enum HostHomeLayout {
         }
         if reachableForNotifications(overview.status) { result.append(.notifications) }
         if showsAgents(overview) { result.append(.agents) }
-        if overview.showsLoginShell || showsShare(overview) { result.append(.tools) }
+        if overview.showsLoginShell || showsShare(overview) || showsFileManagement(overview) { result.append(.tools) }
         if overview.showsHostService { result.append(.hostService) }
         if overview.isSaved {
             result.append(.host)
@@ -82,6 +82,11 @@ enum HostHomeLayout {
 
     static func showsShare(_ overview: HostOverview) -> Bool {
         reachableForNotifications(overview.status) && overview.canShare
+    }
+
+    /// 檔案管理開關(#1136):已存的主機、連得上時才有(範例主機沒有);唯讀裝置也能開(只瀏覽與下載)。
+    static func showsFileManagement(_ overview: HostOverview) -> Bool {
+        overview.isSaved && reachableForNotifications(overview.status)
     }
 
     /// Agent 開關:要連得上(離線時不給改)且主機有主機設定。

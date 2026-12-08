@@ -27,6 +27,8 @@ public struct HostsStores {
     public var demoConsent: any HostWriteConsentStore
     /// 各主機的 Agent 整合同意與「之後再說」(#828)。
     public var agentIntegrationConsent: any AgentIntegrationConsentStoring
+    /// 各主機的檔案管理開關與同意(#1136)。
+    public var fileManagementSettings: any FileManagementSettingsStoring
     /// 提問草稿的根資料夾(每台主機一個子資料夾);`nil` 不存。
     public var questionDraftsDirectory: URL?
 
@@ -36,7 +38,8 @@ public struct HostsStores {
         chatPreferences: any HostChatPreferencesStore, hostIcons: any HostIconStore, conversationCache: any ConversationCache,
         skeletonRowCounts: any SkeletonRowCountStore, offlineQueues: any OfflineQueueStore,
         hostConsent: any HostWriteConsentStore, demoConsent: any HostWriteConsentStore,
-        agentIntegrationConsent: any AgentIntegrationConsentStoring, questionDraftsDirectory: URL? = nil
+        agentIntegrationConsent: any AgentIntegrationConsentStoring, fileManagementSettings: any FileManagementSettingsStoring,
+        questionDraftsDirectory: URL? = nil
     ) {
         self.hosts = hosts
         self.selection = selection
@@ -52,6 +55,7 @@ public struct HostsStores {
         self.hostConsent = hostConsent
         self.demoConsent = demoConsent
         self.agentIntegrationConsent = agentIntegrationConsent
+        self.fileManagementSettings = fileManagementSettings
         self.questionDraftsDirectory = questionDraftsDirectory
     }
 }
@@ -151,7 +155,8 @@ extension HostsModel {
             credentials: connectivity.credentials, hostService: connectivity.hostService,
             hostServiceUpdates: connectivity.hostServiceUpdates, push: services.push, tailscaleCheck: connectivity.tailscaleCheck,
             attachmentStore: services.attachmentStore, skeletonRowCounts: stores.skeletonRowCounts,
-            offlineQueues: stores.offlineQueues, agentIntegrationConsent: stores.agentIntegrationConsent, questionDraftsDirectory: stores.questionDraftsDirectory,
+            offlineQueues: stores.offlineQueues, agentIntegrationConsent: stores.agentIntegrationConsent,
+            fileManagementSettings: stores.fileManagementSettings, questionDraftsDirectory: stores.questionDraftsDirectory,
             diagnostics: services.diagnostics,
             publicModelCatalog: services.publicModelCatalog, sleep: services.sleep, relayAvailability: relayAvailability,
             makeChannel: connectivity.makeChannel)

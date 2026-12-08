@@ -151,6 +151,9 @@ struct HostOverviewView: View {
                     .accessibilityIdentifier("hosts.tool.loginShell")
                 }
             }
+            if HostHomeLayout.showsFileManagement(overview) {
+                FileManagementSwitchRow(model: hosts.member(for: overview.host).fileManagementSwitch)
+            }
             if let hostID, HostHomeLayout.showsShare(overview) {
                 NavigationLink(value: SettingsRoute.share(hostID)) {
                     HostRowLabel(title: "Share…")
