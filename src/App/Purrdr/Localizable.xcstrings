@@ -15999,6 +15999,17 @@
         }
       }
     },
+    "Still can’t reach this chat. Try again in a moment." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還是連不上這個聊天，請稍後再試。"
+          }
+        }
+      }
+    },
     "Stop" : {
       "extractionState" : "manual",
       "localizations" : {
