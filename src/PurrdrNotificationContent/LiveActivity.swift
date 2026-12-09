@@ -4,7 +4,8 @@ import Foundation
 ///
 /// 放在「無依賴」的 target:Widget extension 記憶體很小,只連結這裡,不能帶整個 PurrdrCore。
 /// 欄位名稱與型別必須和後台推來的 `content-state` 一致(`updatedAt` 是 Unix 秒的整數)。
-/// **刻意沒有標題、workspace 或任何對話內容欄位**(spec 故事 64):型別上就放不進去。
+/// **刻意沒有對話內容或對話標題欄位**(spec 故事 64):型別上就放不進去。
+/// `workspace`、`tab` 是使用者自己取的名稱(ADR-0032,#1227),後台有帶才有。
 
 /// 一列的狀態。後台只送 `running`、`waiting`(需要你)、`done`;不認得的值(較新版本才有)當 `unknown`,不讓整份失敗。
 public enum LiveActivityRowState: String, Codable, Sendable, Equatable {
@@ -34,8 +35,15 @@ public struct LiveActivityRow: Codable, Sendable, Equatable, Hashable, Identifia
     public var approvalId: String?
     /// 最後一次回報的時間(Unix 秒)。
     public var updatedAt: Int
+    /// Workspace 名稱(使用者取的);後台沒帶(舊後台或主機還沒送)是 `nil`。
+    public var workspace: String?
+    /// Tab 名稱(使用者取的);沒帶是 `nil`。
+    public var tab: String?
 
-    public init(id: String, agent: String, state: LiveActivityRowState, host: String?, pairing: String, approvalId: String?, updatedAt: Int) {
+    public init(
+        id: String, agent: String, state: LiveActivityRowState, host: String?, pairing: String, approvalId: String?, updatedAt: Int,
+        workspace: String? = nil, tab: String? = nil
+    ) {
         self.id = id
         self.agent = agent
         self.state = state
@@ -43,6 +51,8 @@ public struct LiveActivityRow: Codable, Sendable, Equatable, Hashable, Identifia
         self.pairing = pairing
         self.approvalId = approvalId
         self.updatedAt = updatedAt
+        self.workspace = workspace
+        self.tab = tab
     }
 
     // 沒有值也要編出 `null`(後台約定每個欄位都在)。
@@ -55,14 +65,16 @@ public struct LiveActivityRow: Codable, Sendable, Equatable, Hashable, Identifia
         try container.encode(pairing, forKey: .pairing)
         try container.encode(approvalId, forKey: .approvalId)
         try container.encode(updatedAt, forKey: .updatedAt)
+        try container.encodeIfPresent(workspace, forKey: .workspace)
+        try container.encodeIfPresent(tab, forKey: .tab)
     }
 }
 
 /// 一張即時動態(也是小工具)的完整內容。
 public struct LiveActivityContentState: Codable, Sendable, Equatable, Hashable {
-    /// 最多 5 列,排序好的。
+    /// 最多 3 列,排序好的。
     public var rows: [LiveActivityRow]
-    /// 超過 5 列而沒顯示的數量。
+    /// 超過上限而沒顯示的數量。
     public var hidden: Int
     /// 全部「需要你」的數量(含沒顯示的)。
     public var needsYou: Int
@@ -80,7 +92,7 @@ public struct LiveActivityContentState: Codable, Sendable, Equatable, Hashable {
 
 /// 合成與過期規則(與後台 `src/live-activity.ts` 相同,#54)。
 public enum LiveActivityRules {
-    public static let maximumRows = 5
+    public static let maximumRows = 3
     /// 各狀態從最後一次回報算起的壽命(秒):執行中 2 小時、等待中 24 小時、完成 15 分。
     public static func lifetime(of state: LiveActivityRowState) -> Int {
         switch state {
@@ -108,7 +120,7 @@ public enum LiveActivityRules {
         }
     }
 
-    /// 過期的列先拿掉(不佔名額);需要你優先,其次執行中、完成;同狀態新的在前,再依 id;只留前 5 列。
+    /// 過期的列先拿掉(不佔名額);需要你優先,其次執行中、完成;同狀態新的在前,再依 id;只留前 3 列(ADR-0032;順序與聊天排序的 `ChatStatusOrder` 一致,`LiveActivityRowTextTests` 比對)。
     public static func compose(_ rows: [LiveActivityRow], now: Int) -> LiveActivityContentState {
         let live = rows.filter { !isExpired($0, now: now) }
         let sorted = live.sorted { lhs, rhs in
@@ -145,6 +157,35 @@ public enum LiveActivityRules {
     private static let agentNames: [String: String] = ["claude": "Claude Code", "codex": "Codex", "agy": "Antigravity"]
 
     public static func agentName(_ code: String) -> String { agentNames[code] ?? code }
+
+    /// 這幾列是不是來自多台主機(依推播配對分):只有一台就不必在每列寫主機名稱。
+    public static func showsHost(in rows: [LiveActivityRow]) -> Bool {
+        Set(rows.map(\.pairing)).count > 1
+    }
+
+    /// 一列要顯示的兩行字。
+    public struct RowText: Equatable, Sendable {
+        public var title: String
+        public var detail: String
+    }
+
+    /// 每列欄位(ADR-0032):標題 Tab 名稱,副標題「主機 · Workspace · Agent 短名」(只有一台主機時省略主機)。
+    /// 後台沒帶 Tab 與 Workspace(舊後台、主機還沒送)時退回舊顯示:Agent 全名與主機;只缺 Tab 時標題用 Agent 全名。
+    public static func text(for row: LiveActivityRow, showsHost: Bool) -> RowText {
+        func clean(_ value: String?) -> String? {
+            let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return trimmed.isEmpty ? nil : trimmed
+        }
+        let tab = clean(row.tab), workspace = clean(row.workspace)
+        guard tab != nil || workspace != nil else {
+            return RowText(title: agentName(row.agent), detail: row.host.flatMap(clean) ?? "")
+        }
+        var parts: [String] = []
+        if showsHost, let host = clean(row.host) { parts.append(PushChatFields.hostName(host)) }
+        if let workspace { parts.append(workspace) }
+        parts.append(PushChatFields.agentShortName(raw: row.agent))
+        return RowText(title: tab ?? agentName(row.agent), detail: parts.joined(separator: " · "))
+    }
 }
 
 /// 點即時動態或小工具的一列時開啟的連結:`purrdr://activity?pairing=…&id=…[&approval=…]`。

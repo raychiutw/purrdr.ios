@@ -28,23 +28,25 @@ extension LiveActivityRowState {
     }
 }
 
-/// 一列:狀態圖示、Agent 名稱、電腦名稱(可能沒有)、狀態文字。點了開到那個 Agent(「需要你」開到核准卡)。
+/// 一列:狀態圖示、Tab 名稱、「主機 · Workspace · Agent 短名」、狀態文字。每一列各自能點:
+/// 開到那個聊天(「需要你」且有核准卡開到核准卡)。後台沒帶名稱時退回 Agent 全名與主機。
 struct AgentRowView: View {
     let row: LiveActivityRow
     var showsHost = true
 
     var body: some View {
+        let text = LiveActivityRules.text(for: row, showsHost: showsHost)
         Link(destination: LiveActivityLink(row: row).url) {
             HStack(spacing: 8) {
                 Image(systemName: row.state.symbolName)
                     .foregroundStyle(row.state.color)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(verbatim: LiveActivityRules.agentName(row.agent))
+                    Text(verbatim: text.title)
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
-                    if showsHost, let host = row.host {
-                        Text(verbatim: host)
+                    if !text.detail.isEmpty {
+                        Text(verbatim: text.detail)
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
@@ -57,12 +59,12 @@ struct AgentRowView: View {
                     .lineLimit(1)
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: "\(LiveActivityRules.agentName(row.agent)), \(String(localized: row.state.label))"))
+            .accessibilityLabel(Text(verbatim: [text.title, text.detail, String(localized: row.state.label)].filter { !$0.isEmpty }.joined(separator: ", ")))
         }
     }
 }
 
-/// 一張卡:最多 5 列,多的一行說明。沒有 Agent 時一句話。
+/// 一張卡:最多 3 列,多的一行說明。沒有 Agent 時一句話。
 struct AgentCardView: View {
     let content: LiveActivityContentState
     var maximumRows = LiveActivityRules.maximumRows
@@ -75,12 +77,17 @@ struct AgentCardView: View {
         } else {
             VStack(alignment: .leading, spacing: 6) {
                 if content.needsYou > 0 {
-                    Text("\(content.needsYou) need you")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.orange)
+                    // 標題開聊天列表。
+                    Link(destination: LiveActivityLink.overviewURL) {
+                        Text("\(content.needsYou) need you")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.orange)
+                    }
                 }
-                ForEach(content.rows.prefix(maximumRows)) { row in
-                    AgentRowView(row: row)
+                let shown = Array(content.rows.prefix(maximumRows))
+                let showsHost = LiveActivityRules.showsHost(in: shown)
+                ForEach(shown) { row in
+                    AgentRowView(row: row, showsHost: showsHost)
                 }
                 let extra = content.hidden + max(0, content.rows.count - maximumRows)
                 if extra > 0 {
