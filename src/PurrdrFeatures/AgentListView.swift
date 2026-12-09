@@ -181,12 +181,6 @@ public struct AgentListView: View {
                 model: makeConversation(route, model.sessionID(of: route)),
                 makeTerminal: makeTerminal.map { make in
                     { @MainActor paneID, title in make(ChatRoute(host: route.host, paneID: paneID), title) }
-                },
-                layoutSnapshot: { [model] in model.snapshot(for: route.host) },
-                openLayoutTarget: { target in
-                    switch target {
-                    case .chat(let paneID), .terminal(let paneID): window?.openChat(ChatRoute(host: route.host, paneID: paneID))
-                    }
                 })
             .environment(\.usageHost, route.host)
             // 進入與離開對話各記一次開啟時間;開著時不算未讀(行為規格 F2.6)。
