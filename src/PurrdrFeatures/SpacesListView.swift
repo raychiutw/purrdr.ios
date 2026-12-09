@@ -55,7 +55,7 @@ struct SpacesSectionsContent: View {
     private var pinnedSection: some View {
         Section {
             ForEach(pinned) { tab in
-                actionableRow(tab)
+                actionableRow(tab, justNow: tab.id == model.justNowTabID)
             }
         } header: {
             Text("Pinned")
@@ -76,7 +76,7 @@ struct SpacesSectionsContent: View {
     }
 
     private func chatRow(_ tab: SpacesTab, justNow: Bool) -> some View {
-        ChatRowView(content: ChatRowContent(tab: tab), justNowText: justNow ? NeedsYouSection.justNowText : nil)
+        ChatRowView(content: ChatRowContent(tab: tab), justNowText: justNow ? JustNowLabel.text : nil)
     }
 
     @ViewBuilder

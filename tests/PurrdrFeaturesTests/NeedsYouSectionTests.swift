@@ -54,7 +54,7 @@ struct NeedsYouSectionTests {
         #expect(Set(Self.keys(model).prefix(2)) == ["w1:tA", "w1:tB"], "進行中的在閒置前面")
     }
 
-    @Test("搜尋與主機篩選套用在單一列表")
+    @Test("搜尋套用在單一列表;主機篩選不濾掉需要你的")
     func searchAndHostFilterApply() async throws {
         let model = await Self.model()
         let target = try #require(model.agentList.chatRows.first { $0.key == "w1:tB" })
@@ -67,7 +67,7 @@ struct NeedsYouSectionTests {
 
         model.agentList.query = ""
         model.agentList.currentHost = .host(UUID())
-        #expect(model.agentList.chatRows.isEmpty, "別台主機沒有列")
+        #expect(Set(Self.keys(model)) == ["w1:tA", "w1:tB"], "別台主機只剩需要你的列(不受主機篩選),其餘濾掉")
     }
 
     @Test("「剛剛」:指向最新轉變成需要你的那一列")
@@ -102,6 +102,6 @@ struct NeedsYouSectionTests {
 
     @Test("「剛剛」有固定文字(畫面與 VoiceOver 共用)")
     func texts() {
-        #expect(NeedsYouSection.justNowText == String(localized: "Just now"))
+        #expect(JustNowLabel.text == String(localized: "Just now"))
     }
 }

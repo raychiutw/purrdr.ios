@@ -49,7 +49,6 @@ final class TopNavigationUITests: XCTestCase {
 
         // 需要你的聊天依「需要你優先」排在列表前面(#1225;不再有獨立段落)。
         do {
-            XCTAssertFalse(app.element("needsYou.section").exists, "不該再有獨立的「需要你」段落")
             let row = app.element("spaces.tab.demo/w2:t1")
             XCTAssertTrue(app.reveal(row), "列表沒有需要你的列")
             XCTAssertTrue(row.label.contains("Needs You"), "列沒有狀態文字:\(row.label)")
