@@ -165,6 +165,9 @@ struct MemberForegroundRefreshTests {
         await model.refreshIfStale()
 
         #expect(model.phase == .signedOut)
+        // 登入失效與操作失敗(`run`)一致:提示「已登出」、清掉連不上旗標(共用 `leaveMember`)。
+        #expect(model.notice == .signedOut)
+        #expect(model.isConnectionLimited == false)
     }
 
     @Test("後台關閉後營運者重新開通:隱藏旗標解除")

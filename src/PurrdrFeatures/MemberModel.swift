@@ -17,8 +17,10 @@ public final class MemberModel {
     public private(set) var phase: Phase = .unknown {
         didSet {
             if phase == .signedOut { relayWasTurnedOff = false }
+            // 只有「從沒登入變成登入」才通知;已登入換成另一份會員資料不算。
             if case .signedIn = phase {
-                if case .signedIn = oldValue {} else { onSignedIn?() }
+                if case .signedIn = oldValue { return }
+                onSignedIn?()
             }
         }
     }
@@ -141,10 +143,18 @@ public final class MemberModel {
                 phase = .signedIn(member)
                 localState?.activate(member)
             } else {
-                phase = .signedOut
-                localState?.discardAll()
+                leaveMember()
             }
         }
+    }
+
+    /// 回到未登入:清掉本機的會員分區狀態與「暫時連不上」。`notice` 只有登入失效(後台明確拒絕)才帶;
+    /// 後台答「沒有這位會員」(`nil`)是正常的未登入,不提示。啟動讀取、操作失敗與回前景重讀共用。
+    private func leaveMember(notice: MemberNotice? = nil) {
+        phase = .signedOut
+        isConnectionLimited = false
+        localState?.discardAll()
+        if let notice { self.notice = notice }
     }
 
     /// 回前景重讀的最短間隔(#1194)。
@@ -168,10 +178,7 @@ public final class MemberModel {
         do {
             member = try await session.currentMember()
         } catch BackendError.signedOut {
-            phase = .signedOut
-            isConnectionLimited = false
-            localState?.discardAll()
-            notice = .signedOut
+            leaveMember(notice: .signedOut)
             return
         } catch {
             return
@@ -179,9 +186,7 @@ public final class MemberModel {
         // 讀的期間使用者可能已登出或換了另一位會員登入:不是同一位就丟棄這份快照。
         guard case .signedIn(let latest) = phase, latest.id == current.id else { return }
         guard let member else {
-            phase = .signedOut
-            isConnectionLimited = false
-            localState?.discardAll()
+            leaveMember()
             return
         }
         isConnectionLimited = false
@@ -388,10 +393,7 @@ public final class MemberModel {
             // 後台答得上來:不再是暫時連不上(restore 靠本機快照撐住時例外)。
             isConnectionLimited = endedLimited
         } catch BackendError.signedOut {
-            phase = .signedOut
-            isConnectionLimited = false
-            localState?.discardAll()
-            notice = .signedOut
+            leaveMember(notice: .signedOut)
         } catch BackendError.subscriptionInUse {
             notice = .subscriptionInUse
         } catch BackendError.mergeRequired {
