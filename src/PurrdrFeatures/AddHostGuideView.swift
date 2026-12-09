@@ -739,9 +739,9 @@ struct AddHostGuideView: View {
             // 已排除是字級被固定:按鈕實際有放大(78pt、121pt、折行 183pt),且只拿掉 ViewThatFits 稽核就轉綠。
             // 不量測、不回寫狀態:fixedSize 取 ScrollView 的內容理想高度,frame(maxHeight:) 先把它限在 360,
             // 所以首幀就貼合內容,放不下才在面板內捲動。
-            ScrollView { panelStack }
+            ScrollView { panelStack.frame(maxWidth: .infinity) }
                 .scrollBounceBehavior(.basedOnSize)
-                .frame(maxHeight: 360)
+                .frame(maxWidth: .infinity, maxHeight: 360)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(14)
             .frame(maxWidth: 560)

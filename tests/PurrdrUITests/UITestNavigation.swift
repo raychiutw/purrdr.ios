@@ -248,12 +248,14 @@ extension XCUIApplication {
         let row = buttons["Enter It Manually"].firstMatch
         XCTAssertTrue(row.waitUntilExists(timeout: 5), "沒有「Enter It Manually」", file: file, line: line)
         let panel = descendants(matching: .any)["guide.panel"].firstMatch
-        for _ in 0..<4 where panel.exists && row.frame.maxY > panel.frame.minY - 8 {
-            let overlap = row.frame.maxY - panel.frame.minY + 40
+        // `guide.panel` 是面板裡的 ScrollView(#1204),玻璃本身比它上緣再往上一個內距(14pt):以玻璃上緣計算蓋住的範圍。
+        let glassInset: CGFloat = 14
+        for _ in 0..<4 where panel.exists && row.frame.maxY > panel.frame.minY - glassInset - 8 {
+            let overlap = row.frame.maxY - (panel.frame.minY - glassInset) + 40
             let start = windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45))
             start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -overlap)))
         }
-        XCTAssertFalse(panel.exists && row.frame.maxY > panel.frame.minY, "「Enter It Manually」被底部面板蓋住:\(row.frame) \(panel.frame)", file: file, line: line)
+        XCTAssertFalse(panel.exists && row.frame.maxY > panel.frame.minY - glassInset, "「Enter It Manually」被底部面板蓋住:\(row.frame) \(panel.frame)", file: file, line: line)
         row.tap()
         XCTAssertTrue(textFields["guide.field.pairAddress"].waitUntilExists(timeout: 5), "「Enter It Manually」沒有展開", file: file, line: line)
     }
