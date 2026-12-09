@@ -26,6 +26,35 @@ struct HostSignInPrompt: View {
     }
 }
 
+/// 中繼主機在會員沒登入時的狀態(#1208 B):一句說明加兩個動作,一步一句,不寫技術名詞。
+/// 「改用其他連線方式」不需要先登入:開連線設定,選回 Tailscale 或 SSH(先前的設定會預填)。
+struct RelaySignedOutStatusRow: View {
+    let name: String
+    let signIn: () -> Void
+    let switchConnection: () -> Void
+
+    var body: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("Relay Mode needs you signed in", systemImage: ErrorLabel.symbolName)
+                    .font(.headline)
+                Text("Sign in to your account to connect to \(name) through Relay Mode.")
+                    .font(.footnote) // help:exempt 主機狀態,非說明
+                    .foregroundStyle(.secondaryText)
+                Button("Sign In", action: signIn)
+                    .primaryInlineButton()
+                    .accessibilityIdentifier("hosts.relay.signIn")
+                Button("Use Another Way to Connect", action: switchConnection)
+                    .secondaryInlineButton()
+                    .accessibilityIdentifier("hosts.relay.switchConnection")
+            }
+            .padding(.vertical, 4)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("hosts.status")
+        }
+    }
+}
+
 // MARK: - 主機通知
 
 /// 主機通知區:這台主機的通知開關、要收的種類(展開)與測試通知。通知只在這裡設定(帳號與設定裡沒有)。

@@ -68,6 +68,8 @@ struct HostEditorView: View {
 
             connectionMethodSection
 
+            if !model.previousConnectionMethods.isEmpty { previousConnectionSection }
+
             if model.connectionMethod == .relay {
                 relaySection
             } else if let method = model.connectionMethod {
@@ -202,6 +204,24 @@ struct HostEditorView: View {
         } header: {
             Text("Connection")
                 .foregroundStyle(.secondaryText)
+        }
+    }
+
+    /// 先前使用的連線方式(#1208 C):進階資訊,預設收起;點開才看。選回那一種時位址與帳號已預填,只需確認並測試連線。
+    private var previousConnectionSection: some View {
+        Section {
+            DisclosureGroup {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Previously used: \(model.previousConnectionMethods.map(\.title).joined(separator: ", "))")
+                    Text("Pick one above. Its details are filled in. Tap Test Connection to use it.")
+                        .foregroundStyle(.secondaryText)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("hostEditor.previousConnection.detail")
+            } label: {
+                Text("Before Relay Mode")
+            }
+            .accessibilityIdentifier("hostEditor.previousConnection")
         }
     }
 

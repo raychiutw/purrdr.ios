@@ -15,8 +15,16 @@ public final class MemberModel {
     }
 
     public private(set) var phase: Phase = .unknown {
-        didSet { if phase == .signedOut { relayWasTurnedOff = false } }
+        didSet {
+            if phase == .signedOut { relayWasTurnedOff = false }
+            if case .signedIn = phase {
+                if case .signedIn = oldValue {} else { onSignedIn?() }
+            }
+        }
     }
+
+    /// 從沒登入(或還在確認)變成登入時呼叫(#1208):中繼主機因為沒登入連不上時,登入後立刻重連、不必重開 app。組合根接上。
+    @ObservationIgnored public var onSignedIn: (@MainActor () -> Void)?
 
     /// 「中繼模式」連線方式要不要出現(#979):登入且營運者已開通。未登入、未開通、還沒確認都看不到。
     public var relayModeAvailable: Bool {

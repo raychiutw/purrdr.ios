@@ -150,6 +150,11 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
     /// 中繼的錯誤(任何連線方式都一樣說),或連線方式是中繼時的連線錯誤;其他錯誤交給一般規則。
     private static func relayFinding(for error: any Error, method: HostConfiguration.ConnectionMethod?) -> Finding? {
         if let relay = error as? RelayConnectionError { return relayLimitFinding(relay) }
+        // 沒登入或登入失效(#1208):中繼服務這一段需要會員身分,不是連不上。
+        if let backend = error as? BackendError, backend == .signedOut {
+            let guidance = HostErrorText.relaySignedOutGuidance
+            return Finding(kind: .relay, headline: guidance.headline, steps: guidance.steps.map { Step($0) })
+        }
         guard method == .relay else { return nil }
         switch error {
         case HostServiceError.unreachable, HostServiceError.hostNotFound, HostServiceError.notOnTailnet:

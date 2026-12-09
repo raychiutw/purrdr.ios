@@ -93,7 +93,14 @@ struct HostOverviewView: View {
     private func sectionView(_ section: HostHomeSection) -> some View {
         switch section {
         case .status:
-            HostStatusRow(overview: overview, retry: retry, pair: pair, update: { if let hostID { openRoute(.connectionSettings(hostID)) } })
+            if HostAccountRequirement.relayHostNeedsSignIn(connection: overview.connection, phase: member.phase) {
+                // 中繼主機沒登入(#1208 B):說明需要登入,給「登入」與「改用其他連線方式」兩條路。
+                RelaySignedOutStatusRow(
+                    name: overview.name, signIn: openAccount,
+                    switchConnection: { if let hostID { openRoute(.connectionSettings(hostID)) } })
+            } else {
+                HostStatusRow(overview: overview, retry: retry, pair: pair, update: { if let hostID { openRoute(.connectionSettings(hostID)) } })
+            }
         case .usage:
             if let usage {
                 HostUsageSection(model: usage.planUsage(overview.host, nil), refresh: usageRefresh)

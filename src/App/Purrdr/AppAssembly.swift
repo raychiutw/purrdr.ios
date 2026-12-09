@@ -67,6 +67,8 @@ enum AppAssembly {
             if case .signedIn(let signedIn) = member.phase { return signedIn }
             return nil
         }
+        // 登入後立刻重連(#1208):中繼主機沒登入時連不上,登入後不必重開 app。
+        member.onSignedIn = { hosts.agentList.retryNow() }
         if environment.startsInDemoMode { hosts.enterDemoMode() }
         environment.relayNotEnabled.handler = { member.reportRelayNotEnabled() }
         hosts.haptics = SystemHaptics()

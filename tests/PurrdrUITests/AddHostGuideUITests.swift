@@ -244,6 +244,14 @@ final class AddHostGuideUITests: XCTestCase {
             XCTAssertTrue(transport.label.contains("Relay Mode"), "啟用後應顯示中繼模式:\(transport.label)")
             app.overviewRow("hosts.connection").tap()
             XCTAssertTrue(app.descendants(matching: .any)["hostEditor.relay.current"].firstMatch.waitUntilExists(timeout: 15), "啟用後這台主機沒有變成中繼模式\n\(app.debugDescription)")
+            // 先前的連線設定還在(#1208):有「先前使用」提示;選回 HTTPS 位址已預填,不必重新輸入。
+            XCTAssertTrue(app.descendants(matching: .any)["hostEditor.previousConnection"].firstMatch.waitUntilExists(timeout: 5), "中繼主機沒有先前使用的提示")
+            let https = app.descendants(matching: .any)["hostEditor.method.https"].firstMatch
+            XCTAssertTrue(app.scrollIntoView(https, search: .up, limit: 6, timeout: 5) || https.exists, "找不到 HTTPS 選項")
+            https.tap()
+            let address = app.textFields["hostEditor.address"]
+            XCTAssertTrue(app.scrollIntoView(address, search: .down, limit: 6, timeout: 5) || address.exists, "選回 HTTPS 沒有出現位址欄")
+            XCTAssertFalse((address.value as? String ?? "").isEmpty, "選回 HTTPS 位址沒有預填")
             app.goBackOnePage()
         }
     }

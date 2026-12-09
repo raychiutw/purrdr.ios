@@ -43,6 +43,8 @@ package enum HostErrorText {
             bridgeMessage(error)
         case let error as RelayConnectionError:
             relayMessage(error)
+        case BackendError.signedOut:
+            relaySignedOutMessage
         case let error as HostServiceError:
             hostServiceText(error, connection: connection)
         default:
@@ -152,6 +154,22 @@ package enum HostErrorText {
                     String(localized: "If it keeps failing, check this host is the one you added in Settings > Hosts."),
                 ])
         }
+    }
+
+    /// 中繼模式每次連線都要登入帳號(#1208 B):沒登入或登入失效時不是「連不上」,說明要登入,並給不登入的出路。
+    package static var relaySignedOutGuidance: RelayGuidance {
+        RelayGuidance(
+            concernsHost: false, headline: String(localized: "Relay Mode needs you signed in"),
+            steps: [
+                String(localized: "Open Settings, tap Account, and sign in."),
+                String(localized: "Or open Settings > Hosts, pick this host, and choose another way to connect."),
+            ])
+    }
+
+    package static var relaySignedOutMessage: String {
+        let guidance = relaySignedOutGuidance
+        let steps = guidance.steps.joined(separator: " ")
+        return String(localized: "\(guidance.headline). \(steps)")
     }
 
     /// 中繼模式失敗的一句話說明:headline 加上步驟。

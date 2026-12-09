@@ -192,6 +192,8 @@ extension SyncedHost {
             // 中繼主機不經後台同步:收到就當不完整的資料略過(舊後台或別的裝置不會送這種)。
             return nil
         }
+        // 換成這種連線方式了:同種類的先前連線(#1208)不再需要。
+        host.alternateConnections.removeAll { $0.method == host.connection.method }
         return host
     }
 

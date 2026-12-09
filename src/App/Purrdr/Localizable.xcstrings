@@ -24098,6 +24098,83 @@
           }
         }
       }
+    },
+    "Relay Mode needs you signed in" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼模式需要登入帳號"
+          }
+        }
+      }
+    },
+    "Open Settings, tap Account, and sign in." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開「設定」，點「帳號」，登入。"
+          }
+        }
+      }
+    },
+    "Sign in to your account to connect to %@ through Relay Mode." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登入帳號，才能透過中繼模式連到 %@。"
+          }
+        }
+      }
+    },
+    "Use Another Way to Connect" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改用其他連線方式"
+          }
+        }
+      }
+    },
+    "Previously used: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先前使用：%@"
+          }
+        }
+      }
+    },
+    "Pick one above. Its details are filled in. Tap Test Connection to use it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從上面選一個，設定已經帶入。點「測試連線」就能使用。"
+          }
+        }
+      }
+    },
+    "Before Relay Mode" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用中繼模式之前"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
