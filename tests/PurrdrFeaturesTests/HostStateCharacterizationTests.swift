@@ -126,3 +126,58 @@ struct HostStateCharacterizationTests {
         #expect(model.rows.first?.hostServiceUpdate == nil)
     }
 }
+
+@MainActor
+@Suite("切換連線方式(#1211):舊線永久關閉、新線主動探測")
+struct ConnectionSwitchTests {
+    @Test("儲存新的連線設定:舊連線立即關閉,新連線立刻有期限地探測、結果寫入 connectionProbes(不等輪詢)")
+    func switchClosesOldAndProbesNew() async throws {
+        let old = FakeHostConnection()
+        await old.setHostServiceVersion("0.9.0")
+        let replacement = FakeHostConnection()
+        await replacement.setHostServiceVersion("0.9.0")
+        let connections = HostServiceConnections()
+        connections.connections = [old, replacement]
+        let paired = HostStateCharacterizationTests.paired
+        let model = HostStateCharacterizationTests.model(hosts: [paired], tokens: [paired.id: "token"], connections: connections)
+        await model.checkHostServiceVersions()
+        #expect(old.disconnectCount == 0)
+
+        var moved = paired
+        moved.connection = .https(HostServiceAddress("new.tail1234.ts.net")!)
+        model.didSave(moved)
+
+        try await waitUntil { model.connectionProbes[paired.id] != nil }
+        #expect(old.disconnectCount >= 1)
+        guard case .connected? = model.connectionProbes[paired.id] else {
+            Issue.record("探測應成功: \(String(describing: model.connectionProbes[paired.id]))")
+            return
+        }
+        #expect(connections.addresses.last?.description.contains("new") == true)
+    }
+
+    @Test("新連線連不上:探測結果是失敗並附白話原因,不自動換回舊連線")
+    func failedProbeReportsReasonWithoutFallback() async throws {
+        let old = FakeHostConnection()
+        await old.setHostServiceVersion("0.9.0")
+        let broken = FakeHostConnection()
+        await broken.setHostServiceVersionFailure(HostServiceError.unreachable)
+        let connections = HostServiceConnections()
+        connections.connections = [old, broken]
+        let paired = HostStateCharacterizationTests.paired
+        let model = HostStateCharacterizationTests.model(hosts: [paired], tokens: [paired.id: "token"], connections: connections)
+        await model.checkHostServiceVersions()
+
+        var moved = paired
+        moved.connection = .https(HostServiceAddress("new.tail1234.ts.net")!)
+        model.didSave(moved)
+
+        try await waitUntil { model.connectionProbes[paired.id] != nil }
+        guard case .failed(let displayed)? = model.connectionProbes[paired.id] else {
+            Issue.record("探測應失敗")
+            return
+        }
+        #expect(!displayed.text.isEmpty)
+        #expect(model.hosts.first { $0.id == paired.id }?.connection == moved.connection)
+    }
+}

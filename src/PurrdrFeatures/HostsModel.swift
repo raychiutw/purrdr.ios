@@ -836,7 +836,7 @@ public final class HostsModel {
     /// 儲存的連線方式改了:記 `connection_switched`、立刻對新連線做一次有期限的探測(`probe_*`),結果寫入 `connectionProbes`,
     /// 並讓列表立刻重連(不等退避)。舊連線已由 `dropChannel` 永久關閉。
     private func probeAfterSwitch(of host: HostConfiguration, from previous: HostConfiguration?, closed: Task<Void, Never>?) {
-        guard let previous, previous.connectionMethod != host.connectionMethod else { return }
+        guard let previous, previous.connection != host.connection else { return }
         let id = host.id
         let label = Self.diagnosticLabel(of: host)
         let to = Self.transportCode(of: host).rawValue
