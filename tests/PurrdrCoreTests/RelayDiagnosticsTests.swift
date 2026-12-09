@@ -166,7 +166,7 @@ struct RelayDiagnosticsTests {
         await #expect(throws: RelayConnectionError.deviceLimit) {
             _ = try await self.transport(relay, context: recorder.context()).open(bearerToken: "t")
         }
-        #expect(try #require(recorder.first("dial_failed")).reason == "relay.deviceLimit")
+        #expect(try #require(recorder.first("dial_failed")).reason == "handshake.deviceLimit")
     }
 
     @Test("請求逾時:request_timeout 帶距連線建立的毫秒與等待中請求數")

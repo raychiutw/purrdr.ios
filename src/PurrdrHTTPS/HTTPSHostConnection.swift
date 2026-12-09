@@ -574,7 +574,7 @@ public actor HTTPSHostConnection: HostConnection {
         if let relayDiagnostics, case .failure(let error) = outcome, case HerdrError.deadlineExceeded = error, let session {
             // 請求逾時(只記):請求種類、距上次收到資料與距連線建立多久。
             let snapshot = await session.timeoutSnapshot()
-            var fields = ["since_open_ms": snapshot.sinceOpenMs, "pending": snapshot.pending, "deadline_ms": Int(deadline.components.seconds * 1000)]
+            var fields = ["since_open_ms": snapshot.sinceOpenMs, "pending": snapshot.pending, "deadline_ms": Int(deadline.components.seconds * 1000 + deadline.components.attoseconds / 1_000_000_000_000_000)]
             if let idle = snapshot.sinceInboundMs { fields["since_frame_ms"] = idle }
             relayDiagnostics.emit(RelayDiagnosticEvent("request_timeout", reason: snapshot.kind ?? "unknown", value: snapshot.sinceInboundMs, fields: fields))
         }
