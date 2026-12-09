@@ -132,7 +132,7 @@ struct RelayDiagnosticsTests {
         #expect(recorder.first("close_during_reconnect") != nil)
 
         gate.release()
-        try await Task.sleep(for: .milliseconds(200))
+        for _ in 0..<100 { await Task.yield() }
         #expect(recorder.first("orphaned_after_close") == nil)
         #expect(relay.log.connections == 1)
         #expect(recorder.all("closed").last?.fields["live"] == 0)

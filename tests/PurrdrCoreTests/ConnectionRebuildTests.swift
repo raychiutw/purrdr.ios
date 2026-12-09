@@ -54,6 +54,12 @@ struct ConnectionRebuildTests {
             diagnostics: context, hostSilenceTimeout: silence)
     }
 
+    /// 等背景工作走一小段(不靠固定的睡眠:輪詢到時間為止)。
+    private func settle(_ duration: Duration) async {
+        let end = ContinuousClock.now + duration
+        await pollWhile(interval: .milliseconds(10)) { ContinuousClock.now < end }
+    }
+
     // MARK: - A:取消殘留連線
 
     @Test("重連途中關閉再開新 session:殘留的重連不會再連進房間,新連線不被 4000 踢掉")
@@ -66,12 +72,12 @@ struct ConnectionRebuildTests {
         let reader = Task { _ = try? await first.receive() }
         relay.wires[0].deliver(.closed(code: 1006))
         // 重連卡在領憑證(第 2 次);此時關閉並開新 session(第 3 次領憑證)。
-        try await Task.sleep(for: .milliseconds(100))
+        await settle(.milliseconds(100))
         await first.close()
         let second = try await transport.open(bearerToken: "t")
 
         tickets.gate.release()
-        try await Task.sleep(for: .milliseconds(200))
+        await settle(.milliseconds(200))
 
         #expect(relay.log.replacedKicks == 0)
         #expect(relay.log.connections == 2)
@@ -90,13 +96,13 @@ struct ConnectionRebuildTests {
         let connection = HTTPSHostConnection(
             transport: transport(relay, tickets: tickets), deviceToken: { "token-ok" }, relayDiagnostics: Recorder().context())
         let firstDial = Task { try? await connection.hostServiceInfo() }
-        try await Task.sleep(for: .milliseconds(100))
+        await settle(.milliseconds(100))
 
         await connection.disconnect()
         let info = try await connection.hostServiceInfo()
         tickets.gate.release()
         _ = await firstDial.value
-        try await Task.sleep(for: .milliseconds(200))
+        await settle(.milliseconds(200))
 
         #expect(!info.hostServiceVersion.isEmpty)
         #expect(relay.log.replacedKicks == 0)
@@ -214,10 +220,10 @@ struct ConnectionRebuildTests {
         let reader = Task { _ = try? await session.receive() }
 
         // 主機服務每 15 秒 ping:收到就重算,不判沉默。
-        try await Task.sleep(for: .milliseconds(100))
+        await settle(.milliseconds(100))
         clock.advance(.seconds(30))
         relay.hostSendsPing()
-        try await Task.sleep(for: .milliseconds(150))
+        await settle(.milliseconds(150))
         clock.advance(.seconds(30))
         try await session.sendPing()
         #expect(recorder.first("host_silent") == nil)
