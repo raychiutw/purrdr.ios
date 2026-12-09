@@ -24193,7 +24193,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在主機上產生新的配對碼,不要選唯讀。"
+            "value" : "在主機上產生新的配對碼，不要選唯讀。"
           }
         }
       }

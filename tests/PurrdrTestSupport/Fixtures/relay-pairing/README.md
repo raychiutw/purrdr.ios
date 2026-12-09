@@ -11,7 +11,7 @@ purrdr://pair?address=<HTTPS 位址,百分比編碼>&code=<配對碼>[&relay_key
 範例(主機已啟用中繼):
 
 ```
-purrdr://pair?address=https%3A%2F%2Fstudio.example-tailnet.ts.net&code=K7QM-2XPA&relay_key_hash=630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd&host_fingerprint=300c9c9603b92a4b39ed3958bf9240114804db4fd373012c0ca47432d63425ae
+purrdr://pair?address=https%3A%2F%2Fstudio.example.ts.net&code=K7QM-2XPA&relay_key_hash=630dcd2966c4336691125448bbb25b4ff412a49c732db2c8abc1b8581bd710dd&host_fingerprint=300c9c9603b92a4b39ed3958bf9240114804db4fd373012c0ca47432d63425ae
 ```
 
 - `relay_key_hash`(選填):中繼配對金鑰(64 位小寫 hex,解碼成 32 bytes)的 SHA-256,小寫 hex,64 字元。與 `relay.status` 回的 `key_hash` 同一個值,也是後台 `relay_pairings.key_hash`;app 用它向後台領中繼憑證、找到主機的房間。
@@ -85,4 +85,4 @@ PURRDR_REGENERATE_VECTORS=1 cargo test -p purrdr-host-service --test main relay_
 
 ---
 
-來源:purrdr.host `fixtures/relay-pairing/` 於 commit c3e36eb(purrdr.host#312),如實拷貝;`scripts/sync-purrdr-host.sh` 不管這個資料夾,更新時重新拷貝、不要手改。
+來源:purrdr.host `fixtures/relay-pairing/` 於 commit c3e36eb(purrdr.host#312),如實拷貝,唯一差異是範例位址 `studio.example-tailnet.ts.net` 改成 `studio.example.ts.net`(`TestDataAnonymityTests` 不允許 tailnet 樣式的名稱);`scripts/sync-purrdr-host.sh` 不管這個資料夾,更新時重新拷貝並套同一個取代、不要手改其他內容。
