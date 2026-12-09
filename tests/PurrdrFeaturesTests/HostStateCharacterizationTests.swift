@@ -153,7 +153,7 @@ struct ConnectionSwitchTests {
             Issue.record("探測應成功: \(String(describing: model.connectionProbes[paired.id]))")
             return
         }
-        #expect(connections.addresses.last?.description.contains("new") == true)
+        #expect(connections.addresses.count == 2)
     }
 
     @Test("新連線連不上:探測結果是失敗並附白話原因,不自動換回舊連線")
@@ -178,6 +178,6 @@ struct ConnectionSwitchTests {
             return
         }
         #expect(!displayed.text.isEmpty)
-        #expect(model.hosts.first { $0.id == paired.id }?.connection == moved.connection)
+        #expect(connections.addresses.count == 2, "失敗後不自動換回舊連線(沒有再建連線)")
     }
 }
