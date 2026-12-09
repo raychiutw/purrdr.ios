@@ -14,7 +14,7 @@ public enum RelayRemovalOutcome: String, Sendable, Equatable {
 }
 
 /// 還沒撤銷成功的中繼配對雜湊(只有雜湊,不是金鑰)。存在本機,下次有登入時重送。
-public final class PendingRelayRevocations: Sendable {
+public final class PendingRelayRevocations: @unchecked Sendable {  // UserDefaults 本身執行緒安全
     private let defaults: UserDefaults?
     private let key: String
     private let memory = Mutex<[String]>([])
