@@ -16,6 +16,7 @@ public enum RelayPairingProblem: Equatable, Sendable {
     case wrongCode
     case tooManyAttempts(retryAfterSeconds: Int?)
     case noApprovedDevice
+    case noApproverAvailable
     case expired
     case denied
     case pairingUnavailable
@@ -47,6 +48,7 @@ public enum RelayPairingProblem: Equatable, Sendable {
         case .invalidPairingCode: self = .wrongCode
         case .rateLimited: self = .tooManyAttempts(retryAfterSeconds: retryAfterMs.map { max(1, ($0 + 999) / 1000) })
         case .noApprovedDevice: self = .noApprovedDevice
+        case .noApproverAvailable: self = .noApproverAvailable
         case .unsupportedVersion: self = .hostCannotPairViaRelay
         case .invalidMessage: self = .somethingWentWrong
         case .pairingUnavailable: self = .pairingUnavailable
@@ -104,7 +106,7 @@ public enum RelayPairingProblem: Equatable, Sendable {
     public var suggestsOtherMethods: Bool {
         switch self {
         case .manualCodeNeedsQR, .qrLacksRelay, .hostCannotPairViaRelay, .notEnabled, .signInRequired, .notReady, .quotaExhausted,
-             .noApprovedDevice:
+             .noApprovedDevice, .noApproverAvailable:
             return true
         default:
             return false
@@ -128,6 +130,7 @@ public enum RelayPairingProblem: Equatable, Sendable {
         case .wrongCode: return String(localized: "That code didn’t work")
         case .tooManyAttempts: return String(localized: "Too many tries")
         case .noApprovedDevice: return String(localized: "This host has no device to approve yet")
+        case .noApproverAvailable: return String(localized: "No device on this host can approve yet")
         case .expired: return String(localized: "Time ran out")
         case .denied: return String(localized: "The request was declined")
         case .pairingUnavailable: return String(localized: "The host can’t pair right now")
@@ -165,6 +168,12 @@ public enum RelayPairingProblem: Equatable, Sendable {
             return [
                 String(localized: "First pair one device with this host using HTTPS or SSH."),
                 String(localized: "After that, you can add more devices this way."),
+            ]
+        case .noApproverAvailable:
+            return [
+                String(localized: "On the host, create a new pairing code. Don’t choose read-only."),
+                String(localized: "Then scan the new QR code."),
+                String(localized: "Or pair this phone with SSH instead."),
             ]
         case .expired:
             return [String(localized: "Nobody approved this device in time."), String(localized: "Scan the QR code again to start over.")]

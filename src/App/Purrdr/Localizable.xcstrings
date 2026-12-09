@@ -22987,6 +22987,50 @@
       "extractionState" : "manual",
       "shouldTranslate" : false,
       "localizations" : {}
+    },
+    "No device on this host can approve yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機上沒有能核准的裝置"
+          }
+        }
+      }
+    },
+    "On the host, create a new pairing code. Don’t choose read-only." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在主機上產生新的配對碼，不要選唯讀。"
+          }
+        }
+      }
+    },
+    "Then scan the new QR code." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "然後掃新的 QR code。"
+          }
+        }
+      }
+    },
+    "Or pair this phone with SSH instead." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "或改用 SSH 配對這支手機。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
