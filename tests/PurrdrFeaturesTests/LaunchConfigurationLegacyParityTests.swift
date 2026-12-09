@@ -77,6 +77,7 @@ struct LaunchConfigurationLegacyParityTests {
         ("-uiTestingPushTestFails", [], { $0.pushTestFails }),
         ("-uiTestingCrashRecord", ["-uiTesting"], { $0.recordsUITestingCrash }),
         ("-uiTestingPlusOff", ["-uiTesting"], { $0.disablesPlus }),
+        ("-uiTestingFileManagementOff", ["-uiTesting"], { $0.fileManagementStartsOff }),
         ("-uiTestingLiveActivityOff", ["-uiTesting"], { $0.disablesLiveActivity }),
         ("-uiTestingRelayMode", ["-uiTesting"], { $0.enablesRelayMode }),
         ("-uiTestingNoMember", ["-uiTesting"], { $0.usesTestingSignIn }),

@@ -138,6 +138,8 @@ public struct LaunchConfiguration: Equatable, Sendable {
     public let recordsUITestingCrash: Bool
     /// `-uiTestingPlusOff`:模擬上架版(Purrdr Plus 編譯開關關閉,#676)。與會員情境互不影響;預設(沒帶)是 Debug 的開啟。
     public let disablesPlus: Bool
+    /// `-uiTestingFileManagementOff`:檔案管理開關維持預設關(#1251,UI 測試預設視為已開啟);要有 `-uiTesting`。
+    public let fileManagementStartsOff: Bool
     /// `-uiTestingLiveActivityOff`:模擬使用者在 iPhone 設定關掉即時動態(#987);要有 `-uiTesting`。
     public let disablesLiveActivity: Bool
     /// `-uiTestingRelayMode`:假後台的會員已開通中繼模式、中繼配對與啟用用假的(不連網路),配對碼 `K7QM-2XPA` 核准、`DENY-0001` 被拒(#1098);要有 `-uiTesting`。
@@ -190,6 +192,7 @@ public struct LaunchConfiguration: Equatable, Sendable {
         pushTestFails = has(.uiTestingPushTestFails)
         recordsUITestingCrash = isUITesting && has(.uiTestingCrashRecord)
         disablesPlus = isUITesting && has(.uiTestingPlusOff)
+        fileManagementStartsOff = isUITesting && has(.uiTestingFileManagementOff)
         disablesLiveActivity = isUITesting && has(.uiTestingLiveActivityOff)
         enablesRelayMode = isUITesting && has(.uiTestingRelayMode)
         usesTestingSignIn = isUITesting
