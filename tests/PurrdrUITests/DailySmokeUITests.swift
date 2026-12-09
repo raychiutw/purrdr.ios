@@ -357,8 +357,8 @@ final class DailySmokeUITests: XCTestCase {
             let summary = app.descendants(matching: .any)["fileManagement.consent.summary"].firstMatch
             XCTAssertTrue(summary.waitUntilExists(timeout: 10), "第一次進檔案 tab 沒有自動跳出同意畫面")
             let later = app.buttons["fileManagement.consent.later"].firstMatch
-            summary.swipeUp()
-            XCTAssertTrue(later.waitUntilExists(timeout: 10), "同意畫面沒有「之後再說」")
+            // 拉不到全高時(偶發)再拉一次。
+            XCTAssertTrue(UITestWait.until(timeout: 15) { if !later.exists { summary.swipeUp() }; return later.exists }, "同意畫面沒有「之後再說」")
             later.tap()
             XCTAssertTrue(later.waitUntilGone(timeout: 10), "「之後再說」後同意畫面沒收起來")
             let enable = app.buttons["files.switchedOff.enable"].firstMatch
@@ -366,9 +366,8 @@ final class DailySmokeUITests: XCTestCase {
             enable.tap()
             let summaryAgain = app.descendants(matching: .any)["fileManagement.consent.summary"].firstMatch
             XCTAssertTrue(summaryAgain.waitUntilExists(timeout: 10), "按下開啟沒有跳出同意畫面")
-            summaryAgain.swipeUp()
             let agree = app.buttons["fileManagement.consent.agree"].firstMatch
-            XCTAssertTrue(agree.waitUntilExists(timeout: 10), "同意畫面沒有「同意並開啟」")
+            XCTAssertTrue(UITestWait.until(timeout: 15) { if !agree.exists { summaryAgain.swipeUp() }; return agree.exists }, "同意畫面沒有「同意並開啟」")
             agree.tap()
             XCTAssertTrue(app.buttons["files.upload"].firstMatch.waitUntilExists(timeout: 10), "同意後檔案 tab 沒有上傳")
             XCTAssertFalse(app.buttons["toolbar.account"].firstMatch.exists, "檔案 tab 不放帳號鈕(#852)")
