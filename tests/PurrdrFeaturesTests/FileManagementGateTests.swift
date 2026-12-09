@@ -67,11 +67,11 @@ struct FileManagementGateTests {
 
     @Test("開關之後打開:重新判斷就可用,不必重新連線")
     func switchTurnedOnLater() async {
-        var on = false
-        let gate = Self.gate(features: Self.advertising, isSwitchedOn: { on })
+        let on = SwitchBox()
+        let gate = Self.gate(features: Self.advertising, isSwitchedOn: { on.isOn })
         await gate.refresh()
         #expect(gate.state == .switchedOff)
-        on = true
+        on.isOn = true
         await gate.refresh()
         #expect(gate.state == .available)
     }
@@ -92,6 +92,10 @@ struct FileManagementGateTests {
         service.result = .success(.available)
         await gate.refresh()
         #expect(gate.state == .available)
+    }
+
+    final class SwitchBox: @unchecked Sendable {
+        var isOn = false
     }
 
     final class FlakyReader: FileManagementCapabilityReading, @unchecked Sendable {
