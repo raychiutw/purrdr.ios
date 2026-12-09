@@ -387,6 +387,7 @@ public actor HTTPSHostConnection: HostConnection {
             let connectedAt = clock.now
             diagnostics?(.connected(dial: dial))
             let relay = relayDiagnostics
+            let diagnostics = self.diagnostics
             if diagnostics != nil || relay != nil {
                 let lastEndCode = lastEndCode
                 await opened.observeEnd { reason in
