@@ -58,6 +58,6 @@ struct UsageSingleSourceTests {
     @Test("所有主機用量頁的空狀態給下一步")
     func emptyStateHasNextStep() throws {
         let view = try SourceScan.file("CrossHostUsageView.swift")
-        #expect(view.contains(#""*turn on usage reading*""#))
+        #expect(view.contains(#""*Turn on usage reading*""#))
     }
 }

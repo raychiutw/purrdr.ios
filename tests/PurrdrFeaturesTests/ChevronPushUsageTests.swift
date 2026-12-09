@@ -45,10 +45,10 @@ struct ChevronPushUsageTests {
         #expect(usage.contains(".navigationDestination(for: DataUsageHostRoute.self)"))
     }
 
-    @Test("Plus 功能列推入對應頁,不換成帳號 sheet,也不自己畫 >")
+    @Test("Plus 功能列是純說明列(#853、#1154):不推頁、不換成帳號 sheet,也不自己畫 >")
     func plusFeatureRowsPush() throws {
         let plus = try SourceScan.file("PlusView.swift")
-        #expect(plus.contains("NavigationLink(value: feature)"))
+        #expect(!plus.contains("NavigationLink"), "功能列只說明,不推頁")
         #expect(!plus.contains(#""chevron.right""#), "> 由 NavigationLink 給")
         let top = try SourceScan.file("TopNavigationView.swift")
         #expect(!top.contains("navigation.sheet = .member }))"), "付費牆的功能列不再換成帳號 sheet")
