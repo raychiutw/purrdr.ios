@@ -51,6 +51,7 @@ struct HostEditorView: View {
             if showsIdentity {
                 Section {
                     field("Name", text: $model.name, prompt: "Studio Mac", identifier: "name", focus: .name)
+                        .disabled(model.isIdentityLocked)
                 } header: {
                     Text("Host")
                         .foregroundStyle(.secondaryText)
@@ -58,6 +59,7 @@ struct HostEditorView: View {
 
                 Section {
                     HostIconGrid(selection: $model.icon)
+                        .disabled(model.isIdentityLocked)
                 } header: {
                     Text("Icon")
                         .foregroundStyle(.secondaryText)
@@ -65,6 +67,8 @@ struct HostEditorView: View {
             }
 
             connectionMethodSection
+
+            if !model.previousConnectionMethods.isEmpty { previousConnectionSection }
 
             if model.connectionMethod == .relay {
                 relaySection
@@ -85,9 +89,6 @@ struct HostEditorView: View {
             if model.connectionMethod != nil, model.connectionMethod != .relay {
                 Section {
                     testStatus
-                } footer: {
-                    Text("Purrdr tests the connection before saving the host.")
-                        .foregroundStyle(.secondaryText)
                 }
             }
         }
@@ -170,12 +171,12 @@ struct HostEditorView: View {
             RelayActivationSection(model: activation, name: model.name, onActivated: onSaved)
         } else {
             Section {
-                Text("This host connects through Relay Mode.")
-                    .accessibilityIdentifier("hostEditor.relay.current")
-            } footer: {
-                Text("Company devices may flag a long encrypted connection to another country. Ask your IT team first.")
-                    .foregroundStyle(.secondaryText)
-                    .accessibilityIdentifier("hostEditor.relayMonitoringWarning")
+                HStack {
+                    Text("This host connects through Relay Mode.")
+                        .accessibilityIdentifier("hostEditor.relay.current")
+                    Spacer()
+                    HelpInfoButton(topic: .relayMonitoring)
+                }
             }
         }
     }
@@ -199,14 +200,28 @@ struct HostEditorView: View {
             }
             .pickerStyle(.inline)
             .labelsHidden()
+            .disabled(model.isIdentityLocked)
         } header: {
             Text("Connection")
                 .foregroundStyle(.secondaryText)
-        } footer: {
-            if model.connectionMethod == nil {
-                Text("Choose how Purrdr connects, then fill in the connection details.")
-                    .foregroundStyle(.secondaryText)
+        }
+    }
+
+    /// 先前使用的連線方式(#1208 C):進階資訊,預設收起;點開才看。選回那一種時位址與帳號已預填,只需確認並測試連線。
+    private var previousConnectionSection: some View {
+        Section {
+            DisclosureGroup {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Previously used: \(model.previousConnectionMethods.map(\.title).joined(separator: ", "))")
+                    Text("Pick one above. Its details are filled in. Tap Test Connection to use it.")
+                        .foregroundStyle(.secondaryText)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("hostEditor.previousConnection.detail")
+            } label: {
+                Text("Before Relay Mode")
             }
+            .accessibilityIdentifier("hostEditor.previousConnection")
         }
     }
 
@@ -226,7 +241,7 @@ struct HostEditorView: View {
         } header: {
             Text("Connection Details")
                 .foregroundStyle(.secondaryText)
-        } footer: {
+        } footer: { // help:exempt (c) 主機上的步驟與位址錯誤
             connectionFooter(method)
                 .foregroundStyle(.secondaryText)
         }
@@ -235,14 +250,12 @@ struct HostEditorView: View {
     @ViewBuilder
     private func connectionFooter(_ method: HostConfiguration.ConnectionMethod) -> some View {
         switch method {
-        case .tailscaleSSH:
-            Text("Tailscale knows it’s you, so no password or key is needed.")
-        case .openSSH:
+        case .tailscaleSSH, .openSSH:
             EmptyView()
         case .relay:
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Company devices may flag a long encrypted connection to another country. Ask your IT team first.")
-                    .accessibilityIdentifier("hostEditor.relayMonitoringWarning")
+            HStack {
+                Spacer()
+                HelpInfoButton(topic: .relayMonitoring)
             }
         case .https:
             VStack(alignment: .leading, spacing: 8) {
@@ -251,7 +264,7 @@ struct HostEditorView: View {
                         .foregroundStyle(.red)
                         .accessibilityIdentifier("hostEditor.addressNeedsHTTPS")
                 }
-                Text("On the host, install the Purrdr host service and run the command below. Then scan the QR code it shows. Login Shell and Files aren’t available this way.")
+                Text("On the host, install the Purrdr host service and run the command below. Then scan the QR code it shows.")
                 InstructionView(instruction: AddHostGuideInstruction(text: String(localized: "Run this on the host:"), command: HostEditorModel.hostServicePairCommand))
                 Link("How to Install the Host Service", destination: PurrdrLinks.hostServiceGuide)
                     .accessibilityIdentifier("hostEditor.hostServiceGuide")
@@ -315,11 +328,6 @@ struct HostEditorView: View {
                 Text("Details")
             }
             .accessibilityIdentifier("hostEditor.advanced")
-        } footer: {
-            if showsAdvanced {
-                Text("Leave Session blank unless this host runs more than one herdr session.")
-                    .foregroundStyle(.secondaryText)
-            }
         }
     }
 
@@ -354,18 +362,6 @@ struct HostEditorView: View {
         } header: {
             Text("Sign In")
                 .foregroundStyle(.secondaryText)
-        } footer: {
-            Group {
-                switch model.authentication {
-                case .deviceKey:
-                    Text("The key stays on this device and never leaves it. Follow the steps above to let this device in.")
-                case .importedKey:
-                    Text("Paste the private key file you use to sign in to that host. Keys with a passphrase aren’t supported. The key stays on this device.")
-                case .password:
-                    Text("The password stays on this device.")
-                }
-            }
-            .foregroundStyle(.secondaryText)
         }
     }
 
@@ -440,11 +436,6 @@ struct HostEditorView: View {
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { privateKeyFrame = $0 }
                     .accessibilityLabel("Private Key")
                     .accessibilityIdentifier("hostEditor.privateKey")
-                if model.privateKeyText.isEmpty && model.hasStoredSecret {
-                    Text("Leave blank to keep the saved key.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondaryText)
-                }
             }
             .id(HostEditorModel.InputField.privateKey)
             .task(id: model.privateKeyText) {

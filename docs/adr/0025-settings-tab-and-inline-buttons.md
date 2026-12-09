@@ -28,5 +28,7 @@
 ## Consequences
 
 - 最常用的主機頁從第 1 層變第 2 層，多點一下。
-- 導覽路徑模型要重做，`HostPageKind.depth` 的守門改為「每個路由有標題與父路由」。
+- 導覽路徑模型要重做，`HostPageKind.depth` 的守門改為「返回一律退回 NavigationStack path 的上一層」(#1145 刪除 `SettingsRoute.parent`／`title`:沒有生產讀取,宣告的父頁與實際 push 來源不一致,path 是唯一真相)。
 - DESIGN.md(tab、tab bar 規則、設定、主機首頁、按鈕、Liquid Glass 節)與 GLOSSARY.md(設定、主機首頁、選取中主機)要同步改寫。
+
+補遺(2026-12-08):外部入口(推播、深層連結)的落點與跨 tab 返回語意見 [ADR-0029](0029-cross-tab-back-and-external-entry-landing.md)。

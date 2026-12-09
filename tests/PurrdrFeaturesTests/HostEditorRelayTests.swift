@@ -130,6 +130,21 @@ struct HostEditorRelayTests {
         #expect(model.canSave == false)
     }
 
+    @Test("啟用完成後(#1205):名稱、圖示與連線方式鎖住(主機已存下,改了不會套用);完成前與已存的中繼主機照常可改")
+    func fieldsLockOnceActivationDone() async throws {
+        let model = Self.activationEditor(host: try Self.httpsHost())
+        #expect(model.isIdentityLocked == false)
+        model.connectionMethod = .relay
+        #expect(model.isIdentityLocked == false)
+
+        await model.relayActivation?.activate(name: "Mac")
+        #expect(model.relayActivation?.phase == .done)
+        #expect(model.isIdentityLocked)
+
+        // 已存的中繼主機沒有啟用流程,名稱與圖示照常可改。
+        #expect(Self.editor(editing: Self.relayHost()).isIdentityLocked == false)
+    }
+
     @Test("已存的中繼主機:不是在選啟用,只能改名稱與圖示(不經連線測試)")
     func existingRelayHostRenamesOnly() {
         let host = Self.relayHost()

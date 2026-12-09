@@ -480,8 +480,9 @@ final class FakeHostService: Sendable {
                 locatedPaths.withLock { _ = $0[connection, default: []].insert(path) }
             }
             return [.text(Self.json(object))]
-        case "file.stat", "file.read":
-            // 依序取用;只剩一則時一直回它。
+case "file.stat", "file.read", "files.roots", "files.list", "files.download", "files.text.read", "files.text.write",
+             "files.delete", "files.rename", "files.mkdir", "files.move", "files.copy":
+            // 依序取用;只剩一則時一直回它。`files.*`(主機檔案管理,#1137)的回應也是原始 JSON(錯誤回應寫 `{"type":"error","code":"files_…"}`)。
             let reply = state.withLock { state -> String? in
                 guard let queue = state.settings.fileReplies[type], let first = queue.first else { return nil }
                 if queue.count > 1 { state.settings.fileReplies[type] = Array(queue.dropFirst()) }

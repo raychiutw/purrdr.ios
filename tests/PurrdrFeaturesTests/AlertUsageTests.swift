@@ -9,6 +9,7 @@ import Testing
 struct AlertUsageTests {
     /// 每個檔案允許的 `.alert(` 數量(都是需要決定、擋住流程或要輸入文字的);沒列的檔案不允許有 alert。
     static let alertAllowance: [String: Int] = [
+        "ExternalEntryAlert.swift": 1,  // 新增主機引導進行中收到外部連結:要不要放棄引導(連結觸發、沒有按鈕可錨定,#1163)
         "PlusView.swift": 1,  // 要先登入、購買失敗等需確認的訂閱結果
         "HostEditorView.swift": 2,  // 主機身分變了、更新 herdr
         "PaneTerminalView.swift": 1,  // 終端機要寫入剪貼簿的同意
@@ -21,6 +22,8 @@ struct AlertUsageTests {
         "WorkspaceActionsViews.swift": 2,  // 重新命名(輸入文字)、關閉失敗
         "CodexLauncherSection.swift": 1,  // Codex 啟動器同意
         "DemoModeViews.swift": 1,  // 開啟與結束 Demo 模式的確認(開啟會收起真實主機,#741)
+        "FileOperationsViews.swift": 1,  // 永久刪除的確認(沒有垃圾桶;選單、滑動與多選三個入口共用同一個兩段確認,資料夾先列數量)
+        "TextEditorView.swift": 1,  // 另存新檔的檔名(輸入文字)
         "TopNavigationView.swift": 3,  // 結束 Demo 模式的確認(退出膠囊,#741)、同一台主機要不要合併(要使用者決定,#780)、刪除主機後公鑰還留在主機上(主機已刪,沒有頁面可放說明;附拷貝清除指令,#869)
     ]
 

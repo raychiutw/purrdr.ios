@@ -196,6 +196,15 @@ final class AddHostGuideUITests: XCTestCase {
             app.buttons["guide.option.ssh"].tapWhenReady()
             app.buttons["guide.option.tailscale"].tapWhenReady()
             XCTAssertTrue(app.buttons["guide.next"].waitUntilExists(timeout: 5))
+            // #1204:面板高度貼合內容、不是固定 360(預設字級只有一顆按鈕,遠小於 360);AX5 放不下時在面板內捲動,按鈕仍點得到。
+            let panelHeight = app.descendants(matching: .any)["guide.panel"].firstMatch.frame.height
+            if size == nil {
+                XCTAssertLessThan(panelHeight, 250, "預設字級的面板要貼合內容")
+                XCTAssertGreaterThan(app.buttons["guide.next"].frame.width, 300, "面板內的主要按鈕要撐滿面板寬度(不是縮成膠囊)")
+            } else {
+                XCTAssertLessThanOrEqual(panelHeight, 360 + 28 + 1, "AX5 的面板高度上限 360(含內距)")
+                XCTAssertTrue(app.buttons["guide.next"].isHittable, "AX5 下 guide.next 要點得到(可捲到)")
+            }
             try audit(app, "新增主機引導(開啟 SSH)", contentSize: size)
             app.buttons["guide.next"].tap()
             XCTAssertTrue(app.textFields["guide.field.address"].waitUntilExists(timeout: 5))
@@ -213,6 +222,9 @@ final class AddHostGuideUITests: XCTestCase {
 
         step("編輯頁啟用中繼模式") {
             app.openHostDetail("Studio")
+            // 狀態卡的連線方式一行(#1200):啟用前是 Tailscale。
+            XCTAssertTrue(app.staticTexts["hosts.status.transport"].waitUntilExists(timeout: 15), "狀態卡沒有連線方式一行")
+            XCTAssertTrue(app.staticTexts["hosts.status.transport"].label.contains("Tailscale"), "啟用前應顯示 Tailscale:\(app.staticTexts["hosts.status.transport"].label)")
             app.overviewRow("hosts.connection").tap()
             XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilExists(timeout: 5))
             // 會員資料是啟動後才讀到:開通後才列出「中繼模式」。
@@ -222,10 +234,33 @@ final class AddHostGuideUITests: XCTestCase {
             let activate = app.buttons["hostEditor.relay.activate"]
             XCTAssertTrue(app.scrollIntoView(activate, search: .down, limit: 6, timeout: 5), "選了中繼模式沒有出現啟用按鈕")
             activate.tap()
-            // 啟用完成就存下並回到設定根頁;再開這台主機的連線設定,看到它已經是中繼模式。
+            // 啟用完成後停在編輯頁(#1198):看得到完成狀態,按「Done」才回主機頁。
+            XCTAssertTrue(app.descendants(matching: .any)["hostEditor.relay.done"].firstMatch.waitUntilExists(timeout: 30), "啟用成功後沒有停在原頁顯示完成\n\(app.debugDescription)")
+            XCTAssertFalse(app.buttons["hostEditor.relay.activate"].exists, "完成後啟用鈕還在")
+            XCTAssertTrue(app.navigationBars["Connection Settings"].exists, "完成後不該自動離開編輯頁")
+            // 主機已存下(#1205):連線設定頁沒有名稱與圖示欄(改名在「名稱」子頁),連線方式選項鎖住,不讓人以為改了會套用。
+            XCTAssertFalse(app.descendants(matching: .any)["hostEditor.name"].firstMatch.exists, "連線設定頁不該有名稱欄")
+            let otherMethod = app.descendants(matching: .any)["hostEditor.method.https"].firstMatch
+            XCTAssertTrue(app.scrollIntoView(otherMethod, search: .up, limit: 6, timeout: 5) || otherMethod.exists, "找不到連線方式選項")
+            XCTAssertFalse(otherMethod.isEnabled, "完成後連線方式選項還能改")
+            let finish = app.buttons["hostEditor.relay.finish"]
+            XCTAssertTrue(app.scrollIntoView(finish, search: .down, limit: 6, timeout: 5), "完成後沒有「Done」按鈕")
+            finish.tap()
+            // 已存下並回到主機頁;再開這台主機的連線設定,看到它已經是中繼模式。
             app.openHostDetail("Studio")
+            let transport = app.staticTexts["hosts.status.transport"]
+            XCTAssertTrue(transport.waitUntilExists(timeout: 15), "啟用後狀態卡沒有連線方式一行")
+            XCTAssertTrue(transport.label.contains("Relay Mode"), "啟用後應顯示中繼模式:\(transport.label)")
             app.overviewRow("hosts.connection").tap()
             XCTAssertTrue(app.descendants(matching: .any)["hostEditor.relay.current"].firstMatch.waitUntilExists(timeout: 15), "啟用後這台主機沒有變成中繼模式\n\(app.debugDescription)")
+            // 先前的連線設定還在(#1208):有「先前使用」提示;選回 HTTPS 位址已預填,不必重新輸入。
+            XCTAssertTrue(app.descendants(matching: .any)["hostEditor.previousConnection"].firstMatch.waitUntilExists(timeout: 5), "中繼主機沒有先前使用的提示")
+            let https = app.descendants(matching: .any)["hostEditor.method.https"].firstMatch
+            XCTAssertTrue(app.scrollIntoView(https, search: .up, limit: 6, timeout: 5) || https.exists, "找不到 HTTPS 選項")
+            https.tap()
+            let address = app.textFields["hostEditor.address"]
+            XCTAssertTrue(app.scrollIntoView(address, search: .down, limit: 6, timeout: 5) || address.exists, "選回 HTTPS 沒有出現位址欄")
+            XCTAssertFalse((address.value as? String ?? "").isEmpty, "選回 HTTPS 位址沒有預填")
             app.goBackOnePage()
         }
     }
@@ -260,6 +295,48 @@ final class AddHostGuideUITests: XCTestCase {
             XCTAssertTrue(app.buttons["relayPairing.scanAgain"].exists, "被拒的說明沒有「重新掃描」\n\(app.debugDescription)")
             XCTAssertFalse(app.buttons["relayPairing.done"].exists)
         }
+    }
+
+    /// 引導進行中收到 `purrdr://pair` 連結(F10、#1163、ADR-0029 第三節):已填位址時先問,選「繼續新增」保留已填內容,
+    /// 再收到一次選「放棄並新增那台主機」才換成匯入頁。走真實接線(`openPendingImport` → `SettingsFlow` → 引導畫面登記)。
+    @MainActor
+    func testExternalLinkDuringGuideAsksBeforeDiscarding() {
+        let app = XCUIApplication.launchUITesting(flags: [])
+        let link = URL(string: "purrdr://pair?address=https%3A%2F%2Fstudio.tail1234.ts.net&code=K7QM-2XPA")!
+        openGuide(app)
+        app.buttons["guide.option.macOS"].tapWhenReady()
+        app.buttons["guide.option.ssh"].tapWhenReady()
+        app.buttons["guide.option.tailscale"].tapWhenReady()
+        app.buttons["guide.next"].tapWhenReady()
+        let address = app.textFields["guide.field.address"]
+        XCTAssertTrue(address.waitUntilExists(timeout: 5))
+        address.tap()
+        address.typeEnglish("my-mac")
+
+        openLinkInBackground(app, link)
+        let alert = app.alerts["Discard the Host You’re Adding?"]
+        XCTAssertTrue(alert.waitUntilExists(timeout: 10), "引導進行中收到連結沒有先問\n\(app.debugDescription)")
+        XCTAssertTrue(alert.staticTexts.matching(NSPredicate(format: "label CONTAINS 'won’t be kept'")).firstMatch.exists, "沒有說明連結不會保留")
+        alert.buttons["Keep Adding"].tap()
+        XCTAssertTrue(alert.waitUntilGone(timeout: 5))
+        XCTAssertEqual(app.textFields["guide.field.address"].value as? String, "my-mac", "選繼續新增後已填內容不見了")
+        XCTAssertFalse(app.staticTexts["guide.target"].exists, "選繼續新增卻換成了匯入頁")
+
+        openLinkInBackground(app, link)
+        XCTAssertTrue(alert.waitUntilExists(timeout: 10), "第二次收到連結沒有再問")
+        alert.buttons["Discard and Add That Host"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["guide.target"].waitUntilExists(timeout: 10), "選放棄後沒有進入匯入頁\n\(app.debugDescription)")
+        XCTAssertFalse(app.textFields["guide.field.address"].exists)
+    }
+
+    /// 以系統開連結(不重新啟動 app,畫面狀態保留);`XCUIApplication.open` 會重啟 app、丟掉進行中的引導。
+    @MainActor
+    private func openLinkInBackground(_ app: XCUIApplication, _ url: URL) {
+        XCUIDevice.shared.system.open(url)
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let confirm = springboard.alerts.buttons["Open"]
+        if confirm.waitForExistence(timeout: 5) { confirm.tap() }
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "app 沒有回到前景")
     }
 
     @MainActor

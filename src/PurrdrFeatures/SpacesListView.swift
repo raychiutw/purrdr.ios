@@ -2,14 +2,13 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 
-/// Spaces(#275,原型 purrdr-screens 定案版;#501 起是聊天 tab 唯一的呈現):每個「主機圖示 主機 · workspace」一段，段內每個 Tab 一列(名稱與 ›)。
+/// 聊天列表(#275、#501;#1224 起是單一列表,ADR-0032):所有主機的 Tab 排成一份列表,一列一個 Tab,主機與 Workspace 在列的第二行。
 ///
 /// 點 Tab:只有一個 pane 直接開(以 `ChatRoute` 導覽，Agent 開對話、其他開 Pane 終端機，iPad 是對話欄選取);
-/// 多個 pane 開那個 Tab 的版面圖選 Pane。長按是 workspace 的動作(版面圖、重新命名、新 worktree、關閉)。
+/// 多個 pane 開那個 Tab 的版面圖選 Pane。長按選單含在此新增聊天、重新命名、關閉(Tab 與 Workspace)、版面圖、新 worktree。
 struct SpacesSectionsContent: View {
-    /// 列表最上面的「需要你」段落(#531);沒有時 `nil`。
-    var needsYou: NeedsYouSection?
-    let sections: [SpacesSection]
+    /// 最上面的「已釘選」組(#1226):沒有釘選時是空的、整組不畫。
+    var pinned: [SpacesTab] = []
     let model: MergedAgentListModel
     let presentation: WorkspacePresentation
     /// 把 Tab 開在新視窗(支援多視窗時才有)。
@@ -19,50 +18,86 @@ struct SpacesSectionsContent: View {
     var canNewChatInWorkspace: ((HostSelection) -> Bool)?
     @Environment(\.pushesChatsByPath) private var pushesByPath
     @Environment(\.usesSidebarSelection) private var usesSelection
+    /// 滿 3 筆時要加入第 4 筆:等使用者挑一筆換掉(#1228)。
+    @State private var replacingLiveActivity: SpacesTab?
 
     var body: some View {
-        if let needsYou {
-            needsYouSection(needsYou)
+        if model.liveActivity.showsHint {
+            LiveActivityHintSection(selection: model.liveActivity)
         }
-        ForEach(sections) { section in
-            Section {
-                ForEach(section.tabs) { tab in
-                    tabRow(tab, host: section.host)
-                        .workspaceActionsMenu(
-                            workspaceTarget(section),
-                            tab: TabTarget(tabID: tab.key, snapshot: model.snapshot(for: section.host), workspaceLabel: section.workspace),
-                            host: section.host, snapshot: model.snapshot(for: section.host), presentation: presentation,
-                            chats: TabChatActions(actions: model.actions(for: section.host), sessionIDs: tab.chatSessionIDs),
-                            openInNewWindow: newWindowAction(tab, host: section.host),
-                            actions: model.actions(for: section.host))
-                        .accessibilityIdentifier("spaces.tab.\(tab.id)")
-                }
-            } header: {
-                SpacesSectionHeader(section: section)
-                    .workspaceHeaderMenu(
-                        workspaceTarget(section), host: section.host, snapshot: model.snapshot(for: section.host),
-                        isReadOnly: model.actions(for: section.host)?.isReadOnly ?? false, presentation: presentation,
-                        newChatHere: newChatHere(section), actions: model.actions(for: section.host))
+        if !pinned.isEmpty {
+            pinnedSection
+        }
+        // 單一列表(#1224、ADR-0032):沒有 Workspace 或主機的段落標題,一筆聊天就是一個 Tab;
+        // 原本標題上的「在此新增聊天、重新命名、關閉」在列的長按選單。
+        // 已釘選的列在最上面的「已釘選」組,這裡不重複列。
+        Section {
+            ForEach(model.chatRows) { tab in
+                actionableRow(tab, justNow: tab.id == model.justNowTabID)
             }
+        }
+        // confirmationDialog:anchor 從列的長按選單觸發,沒有單一的按鈕可掛,掛在列表區塊(iOS 26 是置中的 popover)
+        .confirmationDialog(
+            "Live Activity Is Full", isPresented: Binding(get: { replacingLiveActivity != nil }, set: { if !$0 { replacingLiveActivity = nil } }),
+            titleVisibility: .visible, presenting: replacingLiveActivity
+        ) { tab in
+            // 同步呼叫(不經 Task):對話框在按鈕動作之後才收掉狀態(#1002)。
+            ForEach(model.liveActivity.activeChoices, id: \.self) { old in
+                Button(old.title) { model.liveActivity.replace(old, with: Self.liveActivityChoice(for: tab)) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { tab in
+            Text("Choose a chat to replace with “\(tab.title)”.")
         }
     }
 
-    /// 最上面的「需要你」段落(#531):點了開那個聊天(顏色只上在標題的符號,不上整列底色,DESIGN.md);最新轉變的一列尾端標「剛剛」。這些列同時留在原本的段落。
-    private func needsYouSection(_ needsYou: NeedsYouSection) -> some View {
+    static func liveActivityChoice(for tab: SpacesTab) -> LiveActivityChoice {
+        LiveActivityChoice(host: tab.host.storedValue, tab: tab.key, title: tab.title)
+    }
+
+    /// 長按選單的「即時動態」項目:只有有 Agent 聊天的 Tab 才有(終端機沒有狀態可顯示)。
+    private func liveActivityAction(_ tab: SpacesTab) -> LiveActivityTabAction? {
+        guard tab.agent != nil else { return nil }
+        return LiveActivityTabAction(
+            selection: model.liveActivity, choice: Self.liveActivityChoice(for: tab), requestReplace: { replacingLiveActivity = tab })
+    }
+
+    /// 一列加上長按選單與左滑動作(釘選與一般列共用)。
+    /// Workspace 資訊取自 Tab 自己(投影時填入),所以不受主機篩選影響。
+    private func actionableRow(_ tab: SpacesTab, justNow: Bool = false) -> some View {
+        let host = tab.host
+        let workspaceID = tab.workspaceID ?? ""
+        let workspace = tab.workspace ?? workspaceID
+        return tabRow(tab, host: host, justNow: justNow)
+            .workspaceActionsMenu(
+                WorkspaceTarget(workspaceID: workspaceID, label: workspace, snapshot: model.snapshot(for: host)),
+                tab: TabTarget(tabID: tab.key, snapshot: model.snapshot(for: host), workspaceLabel: workspace),
+                host: host, snapshot: model.snapshot(for: host), presentation: presentation,
+                chats: TabChatActions(actions: model.actions(for: host), sessionIDs: tab.chatSessionIDs),
+                openInNewWindow: newWindowAction(tab, host: host),
+                actions: model.actions(for: host),
+                newChatHere: newChatHere(host: host, workspaceID: workspaceID), includesWorkspaceActions: true,
+                liveActivity: liveActivityAction(tab))
+            .accessibilityIdentifier("spaces.tab.\(tab.id)")
+    }
+
+    /// 最上面的「已釘選」組(#1226、ADR-0032):不受主機篩選與排序影響,依釘選順序;列在自己的主機與 Workspace 之下操作。
+    private var pinnedSection: some View {
         Section {
-            ForEach(needsYou.rows) { row in
-                tabRow(row.tab, host: row.tab.host, justNow: row.isJustNow)
-                    .accessibilityIdentifier("needsYou.tab.\(row.tab.id)")
+            ForEach(pinned) { tab in
+                actionableRow(tab, justNow: tab.id == model.justNowTabID)
             }
         } header: {
-            NeedsYouSectionHeader(count: needsYou.rows.count)
+            Text("Pinned")
+                .accessibilityIdentifier("pinned.header")
         }
     }
 
+
     /// 這台主機支援時,標題選單的「在此新增聊天」動作。
-    private func newChatHere(_ section: SpacesSection) -> (() -> Void)? {
-        guard let newChatInWorkspace, canNewChatInWorkspace?(section.host) == true else { return nil }
-        return { newChatInWorkspace(section.host, section.workspaceID) }
+    private func newChatHere(host: HostSelection, workspaceID: String) -> (() -> Void)? {
+        guard let newChatInWorkspace, canNewChatInWorkspace?(host) == true else { return nil }
+        return { newChatInWorkspace(host, workspaceID) }
     }
 
     private func newWindowAction(_ tab: SpacesTab, host: HostSelection) -> (() -> Void)? {
@@ -70,12 +105,8 @@ struct SpacesSectionsContent: View {
         return { openInNewWindow(opening.isTerminal ? .terminal : .chat, ChatRoute(host: host, paneID: opening.paneID), opening.title) }
     }
 
-    private func workspaceTarget(_ section: SpacesSection) -> WorkspaceTarget {
-        WorkspaceTarget(workspaceID: section.workspaceID, label: section.workspace, snapshot: model.snapshot(for: section.host))
-    }
-
     private func chatRow(_ tab: SpacesTab, justNow: Bool) -> some View {
-        ChatRowView(content: ChatRowContent(tab: tab), justNowText: justNow ? NeedsYouSection.justNowText : nil)
+        ChatRowView(content: ChatRowContent(tab: tab), justNowText: justNow ? JustNowLabel.text : nil)
     }
 
     @ViewBuilder
@@ -110,52 +141,6 @@ struct SpacesSectionsContent: View {
             .accessibilityLabel(Text(verbatim: ChatRowView.accessibilityText(tab, justNow: justNow)))
             .accessibilityHint(Text("Shows this tab’s layout."))
         }
-    }
-}
-
-/// 「需要你」段落標題(#531):橙色 `!` 符號與「N 個聊天需要你」(標為 header,VoiceOver 念得到)。
-private struct NeedsYouSectionHeader: View {
-    let count: Int
-
-    var body: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Color.orange).accessibilityHidden(true)
-            Text(verbatim: NeedsYouSection.title(count: count))
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .font(.subheadline.weight(.semibold))
-        .dynamicTypeSize(...AgentStatusAvatar.largestTypeSize)
-        .foregroundStyle(Color.secondaryText)
-        .textCase(nil)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
-        .accessibilityIdentifier("needsYou.section")
-    }
-}
-
-/// 段落標題：主機圖示與「主機 · workspace」(標為 header,VoiceOver 可以在 workspace 之間跳)。
-private struct SpacesSectionHeader: View {
-    let section: SpacesSection
-
-    var body: some View {
-        HStack(spacing: 6) {
-            HostIconBadge(section.hostIcon, diameter: 20)
-            Text(verbatim: "\(section.hostName) · \(section.workspace)")
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        // 固定的次要文字色(系統 section header 的灰色對比不到 4.5:1,audit「nearly passed」);不轉大寫。
-        .font(.subheadline)
-        // 段落標題是分組用的次要文字:放大到 accessibility1 為止(與頭像同上限),AX5 不會折成好幾行。
-        .dynamicTypeSize(...AgentStatusAvatar.largestTypeSize)
-        .foregroundStyle(Color.secondaryText)
-        .textCase(nil)
-        // 整列寬都能長按(標題的長按選單,#456)。
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
-        .accessibilityIdentifier("spaces.section.\(section.id)")
     }
 }
 

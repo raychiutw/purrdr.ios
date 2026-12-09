@@ -12,6 +12,7 @@ struct ChatRowView: View {
     /// 「需要你」段落裡最新轉變那一列尾端的「剛剛」(#531);其他列 `nil`。
     var justNowText: String?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.usageSections) private var usageContext
 
     /// 設計稿標註:上內距 14、下內距 16、左右 16。
     static let rowInsets = EdgeInsets(top: 14, leading: 16, bottom: 16, trailing: 16)
@@ -57,11 +58,29 @@ struct ChatRowView: View {
         switch line {
         case .title(let text):
             // 按鈕列的 label 會被 tint 染成主色;`.primary` 在按鈕裡解析成 tint,要用 `Color.primary`。
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(verbatim: text)
+                    .font(.headline)
+                    .foregroundStyle(Color.primary)
+                    .lineLimit(lineLimit)
+                    .fixedSize(horizontal: false, vertical: isStacked)
+                if content.isPinned {
+                    // 釘選圖示(#1226):只是視覺標示,VoiceOver 由列的句子念「Pinned」。
+                    Image(systemName: "pin.fill")
+                        .font(.caption)
+                        .foregroundStyle(Color.secondaryText)
+                        .accessibilityHidden(true)
+                        .accessibilityIdentifier("chatRow.pinned")
+                }
+            }
+        case .location(let text):
+            // 單一列表(#1224)第二行:主機 · Workspace · Agent 短名;一般字級一行,AX 字級折行不截斷。
             Text(verbatim: text)
-                .font(.headline)
-                .foregroundStyle(Color.primary)
+                .font(.subheadline)
+                .foregroundStyle(Color.secondaryText)
                 .lineLimit(lineLimit)
                 .fixedSize(horizontal: false, vertical: isStacked)
+                .accessibilityIdentifier("chatRow.location")
         case .detail(let badge, let sessionTitle):
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 if let badge {
@@ -95,7 +114,7 @@ struct ChatRowView: View {
     /// 右欄:時間,下方是用量環與百分比(對 VoiceOver 隱藏,念在列的句子裡)。
     @ViewBuilder
     private var trailingColumn: some View {
-        if content.time != nil || content.contextPercent != nil || justNowText != nil {
+        if content.time != nil || content.contextPercent != nil || justNowText != nil || content.statusText != nil {
             let layout = isStacked ? AnyLayout(HStackLayout(spacing: 10)) : AnyLayout(VStackLayout(alignment: .trailing, spacing: 8))
             layout {
                 if let justNowText {
@@ -106,13 +125,20 @@ struct ChatRowView: View {
                         .background(Color.orange.opacity(0.3), in: Capsule())
                         .accessibilityIdentifier("chatRow.justNow")
                 }
+                if let statusText = content.statusText {
+                    Text(verbatim: statusText)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color.secondaryText)
+                        .lineLimit(lineLimit)
+                        .accessibilityIdentifier("chatRow.status")
+                }
                 if let time = content.time {
                     Text(time.text())
                         .font(.footnote)
                         .foregroundStyle(Color.secondaryText)
                 }
                 if let percent = content.contextPercent {
-                    ContextMeter(percent: percent)
+                    ContextMeter(percent: percent, display: usageContext?.display.display ?? .used)
                 }
             }
             .frame(minWidth: isStacked ? nil : 58, alignment: isStacked ? .leading : .trailing)
@@ -123,6 +149,11 @@ struct ChatRowView: View {
     static func accessibilityText(_ tab: SpacesTab, justNow: Bool = false) -> String {
         let first = tab.tabName ?? tab.contentTitle
         var parts: [String?] = [first, first == tab.contentTitle ? nil : tab.contentTitle]
+        if tab.pinnedAt != nil { parts.append(String(localized: "Pinned")) }
+        // 單一列表(#1224):一列一句,念完整主機名(縮寫只給畫面)與 Workspace;沒有段落標題,所以沒有 VoiceOver 標題轉子。
+        if let hostName = tab.hostName, let workspace = tab.workspace {
+            parts.append(String(localized: "On \(hostName), \(workspace)"))
+        }
         switch tab.avatar {
         case .agent(let kind, let status):
             parts += [AgentID(herdrName: kind).displayName, String(localized: status.title)]
@@ -141,7 +172,7 @@ struct ChatRowView: View {
                 agent.progress?.contextPercent.map { String(localized: "Context \($0)%") },
             ]
         }
-        if justNow { parts.append(NeedsYouSection.justNowText) }
+        if justNow { parts.append(JustNowLabel.text) }
         return parts.compactMap { $0 }.joined(separator: ", ")
     }
 }
@@ -149,13 +180,16 @@ struct ChatRowView: View {
 extension ChatRowContent {
     /// 骨架畫面(#496)的佔位列內容:假資料撐出同樣的三行與右欄,`.skeleton` 畫成灰塊。
     static func placeholder(_ index: Int) -> ChatRowContent {
-        ChatRowContent(tab: SpacesTab(
+        var tab = SpacesTab(
             host: .demo, key: "placeholder-\(index)", title: "Agent name placeholder",
             target: .pane(ChatRoute(host: .demo, paneID: "placeholder-\(index)")), avatar: .agent(kind: AgentID.claude.canonicalName, status: .idle),
             tabName: "Tab name",
             agent: AgentRow(
                 paneID: "placeholder-\(index)", title: "Agent name placeholder", subtitle: "",
                 preview: .message("The latest message from this agent", fromYou: false), time: .now, status: .idle,
-                progress: AgentProgress(contextPercent: 50))))
+                progress: AgentProgress(contextPercent: 50)))
+        tab.hostName = "Host name"
+        tab.workspace = "Workspace"
+        return ChatRowContent(tab: tab)
     }
 }

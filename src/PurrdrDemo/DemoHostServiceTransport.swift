@@ -491,6 +491,16 @@ actor DemoHostServiceSession: WebSocketSession {
         case .deviceRevokeSelf(let request):
             // Demo 沒有真的權杖:收下即可。
             await serve(request.requestId) { .deviceRevokeSelfResult(.init(requestId: request.requestId, deviceId: "demo-device")) }
+        case .filesRoots(let request): await answerFiles(request.requestId) { self.filesRoots(request) }
+        case .filesList(let request): await answerFiles(request.requestId) { await self.filesList(request) }
+        case .filesDownload(let request): await answerFiles(request.requestId) { await self.filesDownload(request) }
+        case .filesDelete(let request): await answerFiles(request.requestId) { await self.filesDelete(request) }
+        case .filesRename(let request): await answerFiles(request.requestId) { await self.filesRename(request) }
+        case .filesMkdir(let request): await answerFiles(request.requestId) { await self.filesMkdir(request) }
+        case .filesMove(let request): await answerFiles(request.requestId) { await self.filesTransfer(request.requestId, request.paths, request.destinationDirectory, copying: false) }
+        case .filesCopy(let request): await answerFiles(request.requestId) { await self.filesTransfer(request.requestId, request.paths, request.destinationDirectory, copying: true) }
+        case .filesTextRead(let request): await answerFiles(request.requestId) { await self.filesTextRead(request) }
+        case .filesTextWrite(let request): await answerFiles(request.requestId) { await self.filesTextWrite(request) }
         default:
             replyUnsupported(requestID: Self.requestID(of: message))
         }
@@ -508,7 +518,7 @@ actor DemoHostServiceSession: WebSocketSession {
     }
 
     private static func welcome(for hello: HostServiceProtocol.Hello, scenario: DemoHost.Scenario) -> HostServiceProtocol.Welcome {
-        var features = ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "agent_integration", "folder_upload", "pane_presence", "slash_list_context", "authorized_key_restore", "device_revoke_self", "deny_reason", "push_preview", "push_shell_done"]
+        var features = ["herdr_theme", "agent_requests", "agent_questions", "codex_launcher", "conversation_channel", "paged_tool_output", "you_should_know_actions", "agent_integration", "folder_upload", "file_management", "pane_presence", "slash_list_context", "authorized_key_restore", "device_revoke_self", "deny_reason", "push_preview", "push_shell_done"]
         // Codex 標題設定(#1014):只有 `codexTitleHostTooOld` 情境不宣告(演出主機服務太舊)。
         if scenario != .codexTitleHostTooOld { features.append("codex_pane_title") }
         // Codex 手機核准(#1048):只有 `codexRequests` 情境宣告(其他情境的 Demo 主機不會有 Codex 請求)。
@@ -1097,6 +1107,152 @@ actor DemoHostServiceSession: WebSocketSession {
         return .directoryListResult(.init(
             requestId: request.requestId, path: path, directories: items.filter(\.isFolder).map(\.name).sorted(), truncated: false,
             entries: entries))
+    }
+
+    // MARK: - 主機檔案管理(`files.*`,#1131)
+
+    /// Demo 允許的根目錄:只有 Demo 的家目錄。
+    private static let filesRoot = DemoFolders.home
+    private static let filesLimits = HostServiceProtocol.FilesLimits(
+        listPageSize: 200, downloadChunkBytes: 192 * 1024, textMaximumBytes: 1_048_576, fileMaximumBytes: 25 * 1024 * 1024)
+
+    private func filesError(_ requestID: String, _ code: HostServiceProtocol.ErrorCode) -> HostServiceProtocol.ServerMessage {
+        .errorMessage(.init(requestId: requestID, code: code, message: code.rawValue))
+    }
+
+    /// 先確認 Demo 主機連得上(離線情境),再回覆 `files.*` 的結果。
+    private func answerFiles(_ requestID: String, _ make: () async -> HostServiceProtocol.ServerMessage) async {
+        do {
+            try await host.ensureReachable()
+        } catch {
+            return await fail(requestID, error)
+        }
+        reply(await make())
+    }
+
+    /// 路徑去掉尾端斜線;不是絕對路徑、含 `.` 或 `..` 段落回 `nil`。
+    private static func normalizedFilesPath(_ raw: String) -> String? {
+        var path = raw
+        guard HostPathSyntax.isAbsolute(path) else { return nil }
+        while path.count > 1, path.hasSuffix("/") { path.removeLast() }
+        guard !HostPathSyntax.components(path).contains(where: { $0 == "." || $0 == ".." }) else { return nil }
+        return path
+    }
+
+    private static func isInsideFilesRoot(_ path: String) -> Bool {
+        path == filesRoot || path.hasPrefix(filesRoot + "/")
+    }
+
+    private func filesRoots(_ request: HostServiceProtocol.FilesRoots) -> HostServiceProtocol.ServerMessage {
+        .filesRootsResult(.init(
+            requestId: request.requestId, roots: [.init(path: Self.filesRoot, isDefault: true)],
+            addCommandExample: "purrdr file-roots add /path/to/folder", limits: Self.filesLimits))
+    }
+
+    private func filesList(_ request: HostServiceProtocol.FilesList) async -> HostServiceProtocol.ServerMessage {
+        guard let path = Self.normalizedFilesPath(request.path) else { return filesError(request.requestId, .invalidMessage) }
+        guard Self.isInsideFilesRoot(path) else { return filesError(request.requestId, .filesOutOfScope) }
+        guard let items = await host.directoryItems(at: path) else { return filesError(request.requestId, .filesNotFound) }
+        let sorted = items.sorted { $0.name.lowercased() == $1.name.lowercased() ? $0.name < $1.name : $0.name.lowercased() < $1.name.lowercased() }
+        let limit = min(request.limit ?? Self.filesLimits.listPageSize, Self.filesLimits.listPageSize)
+        let start = request.cursor.flatMap(Int.init) ?? 0
+        let page = sorted.dropFirst(start).prefix(max(limit, 1))
+        let entries = page.map {
+            HostServiceProtocol.DirectoryEntry(
+                name: $0.name, isDirectory: $0.isFolder, size: $0.isFolder ? nil : $0.size, modifiedAt: DemoFolders.modifiedAt)
+        }
+        return .filesListResult(.init(
+            requestId: request.requestId, path: path, entries: entries,
+            nextCursor: start + page.count < sorted.count ? String(start + page.count) : nil))
+    }
+
+    private func filesDownload(_ request: HostServiceProtocol.FilesDownload) async -> HostServiceProtocol.ServerMessage {
+        guard let path = Self.normalizedFilesPath(request.path), request.offset >= 0, request.length > 0
+        else { return filesError(request.requestId, .invalidMessage) }
+        guard Self.isInsideFilesRoot(path) else { return filesError(request.requestId, .filesOutOfScope) }
+        let found = await host.withFolders { folders in
+            (folders.item(at: path), folders.body(at: path), folders.downloadVersion(at: path))
+        }
+        guard let item = found.0 else { return filesError(request.requestId, .filesNotFound) }
+        guard !item.isFolder, let body = found.1, let version = found.2 else { return filesError(request.requestId, .filesNotFile) }
+        if let sent = request.version, sent != version { return filesError(request.requestId, .filesVersionMismatch) }
+        let end = min(request.offset + min(request.length, Self.filesLimits.downloadChunkBytes), body.count)
+        let chunk = request.offset < body.count ? body.subdata(in: request.offset..<end) : Data()
+        return .filesDownloadResult(.init(
+            requestId: request.requestId, path: path, offset: request.offset, bytes: chunk.base64EncodedString(), size: body.count,
+            version: version, endOfFile: end >= body.count))
+    }
+
+    /// 範圍檢查後的路徑;不在 Demo 的根目錄內回 `nil`(呼叫端回 `files_out_of_scope`)。
+    private static func scopedPath(_ raw: String) -> String? {
+        guard let path = normalizedFilesPath(raw), isInsideFilesRoot(path) else { return nil }
+        return path
+    }
+
+    private static func itemResult(_ path: String, _ failure: HostServiceProtocol.ErrorCode?, destination: String? = nil) -> HostServiceProtocol.FilesItemResult {
+        .init(path: path, ok: failure == nil, errorCode: failure, destinationPath: failure == nil ? destination : nil)
+    }
+
+    private func filesDelete(_ request: HostServiceProtocol.FilesDelete) async -> HostServiceProtocol.ServerMessage {
+        let dryRun = request.dryRun == true
+        let results = await host.withFolders { folders in
+            request.paths.map { raw -> HostServiceProtocol.FilesItemResult in
+                guard let path = Self.scopedPath(raw), path != Self.filesRoot else { return Self.itemResult(raw, .filesOutOfScope) }
+                guard let counts = folders.counts(at: path) else { return Self.itemResult(raw, .filesNotFound) }
+                if dryRun { return .init(path: raw, ok: true, files: counts.files, directories: counts.directories) }
+                return Self.itemResult(raw, folders.delete(path))
+            }
+        }
+        return .filesDeleteResult(.init(requestId: request.requestId, results: results))
+    }
+
+    private func filesRename(_ request: HostServiceProtocol.FilesRename) async -> HostServiceProtocol.ServerMessage {
+        guard HostFileName.problem(with: request.newName) == nil else { return filesError(request.requestId, .invalidMessage) }
+        guard let path = Self.scopedPath(request.path), path != Self.filesRoot else { return filesError(request.requestId, .filesOutOfScope) }
+        let outcome = await host.withFolders { $0.rename(path, to: request.newName) }
+        if let failure = outcome.failure { return filesError(request.requestId, failure) }
+        return .filesRenameResult(.init(requestId: request.requestId, path: path, newPath: outcome.newPath))
+    }
+
+    private func filesMkdir(_ request: HostServiceProtocol.FilesMkdir) async -> HostServiceProtocol.ServerMessage {
+        guard let path = Self.scopedPath(request.path) else { return filesError(request.requestId, .filesOutOfScope) }
+        if let failure = await host.withFolders({ $0.makeDirectory(path) }) { return filesError(request.requestId, failure) }
+        return .filesMkdirResult(.init(requestId: request.requestId, path: path))
+    }
+
+    private func filesTransfer(_ requestID: String, _ paths: [String], _ destinationDirectory: String, copying: Bool) async -> HostServiceProtocol.ServerMessage {
+        guard let destination = Self.scopedPath(destinationDirectory) else { return filesError(requestID, .filesOutOfScope) }
+        let results = await host.withFolders { folders in
+            paths.map { raw -> HostServiceProtocol.FilesItemResult in
+                guard let path = Self.scopedPath(raw), path != Self.filesRoot else { return Self.itemResult(raw, .filesOutOfScope) }
+                let outcome = folders.transfer(path, into: destination, copying: copying)
+                return Self.itemResult(raw, outcome.failure, destination: outcome.path)
+            }
+        }
+        return copying ? .filesCopyResult(.init(requestId: requestID, results: results)) : .filesMoveResult(.init(requestId: requestID, results: results))
+    }
+
+    private func filesTextRead(_ request: HostServiceProtocol.FilesTextRead) async -> HostServiceProtocol.ServerMessage {
+        guard let path = Self.scopedPath(request.path) else { return filesError(request.requestId, .filesOutOfScope) }
+        let found = await host.withFolders { ($0.item(at: path), $0.body(at: path)) }
+        guard let item = found.0 else { return filesError(request.requestId, .filesNotFound) }
+        guard !item.isFolder, let body = found.1 else { return filesError(request.requestId, .filesNotFile) }
+        if DemoFolders.isBinary(name: item.name) { return filesError(request.requestId, .filesNotUtf8) }
+        let text = String(decoding: body, as: UTF8.self)
+        return .filesTextReadResult(.init(requestId: request.requestId, path: path, text: text, version: DemoFolders.textVersion(of: text), size: body.count))
+    }
+
+    private func filesTextWrite(_ request: HostServiceProtocol.FilesTextWrite) async -> HostServiceProtocol.ServerMessage {
+        guard let path = Self.scopedPath(request.path) else { return filesError(request.requestId, .filesOutOfScope) }
+        if request.text.utf8.count > Self.filesLimits.textMaximumBytes { return filesError(request.requestId, .filesTooLarge) }
+        switch await host.withFolders({ $0.writeText(request.text, to: path, expectedVersion: request.expectedVersion) }) {
+        case .written(let version, let size):
+            return .filesTextWriteResult(.init(requestId: request.requestId, path: path, status: .written, version: version, size: size))
+        case .versionMismatch(let version, let size):
+            return .filesTextWriteResult(.init(requestId: request.requestId, path: path, status: .versionMismatch, version: version, size: size))
+        case .failed(let failure):
+            return filesError(request.requestId, failure)
+        }
     }
 
     // MARK: - You Should Know(#783)

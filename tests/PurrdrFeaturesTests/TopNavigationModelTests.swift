@@ -12,7 +12,7 @@ struct TopNavigationModelTests {
     func settingsDeepLinkSwitchesToSettingsTab() throws {
         let model = TopNavigationModel()
         model.tab = .files
-        model.sheet = .plus
+        model.sheet = .welcome
 
         let handled = model.open(try #require(URL(string: "purrdr://settings")))
 
@@ -25,7 +25,7 @@ struct TopNavigationModelTests {
     @Test("鍵盤 ⌥⌘, 切到設定 tab 時一併收起 sheet(#848)")
     func settingsShortcutDismissesSheet() {
         let model = TopNavigationModel()
-        model.sheet = .plus
+        model.sheet = .welcome
 
         model.perform(.settings, visibleAgents: [])
 
@@ -37,7 +37,7 @@ struct TopNavigationModelTests {
     func openAccountSelectsSettingsTab() {
         let model = TopNavigationModel()
         model.tab = .files
-        model.sheet = .plus
+        model.sheet = .welcome
 
         model.openAccount()
 
@@ -55,7 +55,7 @@ struct TopNavigationModelTests {
     func settingsHostDeepLink() throws {
         let model = TopNavigationModel()
         model.tab = .files
-        model.sheet = .plus
+        model.sheet = .welcome
         let id = UUID()
 
         let handled = model.open(try #require(URL(string: "purrdr://settings/host/\(id.uuidString)")))
@@ -119,14 +119,18 @@ struct TopNavigationModelTests {
         #expect(model.pendingAddHost)
     }
 
-    @Test("深層連結 purrdr://plus 開啟 Purrdr Plus 付費牆 sheet")
-    func plusDeepLinkOpensPaywall() throws {
+    @Test("深層連結 purrdr://plus 切到設定 tab 開 Purrdr Plus 頁,不開 sheet(ADR-0030)")
+    func plusDeepLinkOpensPlusPageInSettings() throws {
         let model = TopNavigationModel()
+        model.sheet = .welcome
 
         let handled = model.open(try #require(URL(string: "purrdr://plus")))
 
         #expect(handled)
-        #expect(model.sheet == .plus)
+        #expect(model.tab == .settings)
+        #expect(model.pendingPlus)
+        #expect(model.sheet == nil)
+        #expect(TopLevelSheet(rawValue: "plus") == nil, "付費牆不再是 sheet")
     }
 
     @Test("Plus 關閉(#676):purrdr://plus 不動作、不改任何狀態,也不當成已處理")
@@ -138,6 +142,7 @@ struct TopNavigationModelTests {
         let handled = model.open(try #require(URL(string: "purrdr://plus")))
 
         #expect(!handled)
+        #expect(!model.pendingPlus)
         #expect(model.sheet == .welcome)
     }
 
@@ -235,16 +240,17 @@ struct TopNavigationModelTests {
         #expect(model.pendingHostImport == link)
     }
 
-    @Test("點主機服務通知(#293):選設定 tab,帶著要開編輯頁的主機")
-    func hostServiceNotificationOpensHostEditor() {
+    @Test("點主機服務通知(#293、#1146):選設定 tab,帶著要開主機服務子頁的主機")
+    func hostServiceNotificationOpensHostService() {
         let model = TopNavigationModel()
         model.tab = .files
         let hostID = UUID()
 
-        model.openHostEditor(hostID)
+        model.openHostService(hostID)
 
         #expect(model.tab == .settings)
-        #expect(model.pendingHostEditor == hostID)
+        #expect(model.pendingHostService == hostID)
+        #expect(model.pendingSettingsHost == nil)
     }
 
     @Test("點聊天類通知(#668):不在聊天 tab 也切回聊天 tab、收起 sheet")
@@ -279,17 +285,18 @@ struct TopNavigationModelTests {
         #expect(model.tab == .settings)
         #expect(model.pendingAccount)
         #expect(model.sheet == nil)
-        #expect(model.pendingHostEditor == nil)
+        #expect(model.pendingHostService == nil)
     }
 
-    @Test("點主機離線／已恢復通知(#707):切到設定 tab 並開那台主機的頁面")
+    @Test("點主機離線／已恢復通知(#707、#1146):切到設定 tab 並開那台主機的詳細頁(不是連線設定或主機服務子頁)")
     func hostPageNotification() {
         let model = TopNavigationModel()
         let id = UUID()
         model.sheet = .welcome
         model.openPushDestination(.hostPage(id))
         #expect(model.tab == .settings)
-        #expect(model.pendingHostEditor == id)
+        #expect(model.pendingSettingsHost == id)
+        #expect(model.pendingHostService == nil)
         #expect(model.sheet == nil)
     }
 
@@ -342,7 +349,7 @@ struct TopNavigationModelTests {
         model.openPushDestination(.allUsage)
         #expect(model.tab == .settings)
         #expect(model.pendingAllUsage)
-        #expect(model.pendingHostEditor == nil)
+        #expect(model.pendingHostService == nil)
         #expect(model.sheet == nil)
     }
 
@@ -355,13 +362,13 @@ struct TopNavigationModelTests {
         #expect(model.pendingAllUsage)
     }
 
-    @Test("點主機服務通知走主機編輯頁(#668 不變)")
+    @Test("點主機服務通知走主機服務子頁(#668、#1146)")
     func hostServiceNotificationViaDestination() {
         let model = TopNavigationModel()
         let id = UUID()
-        model.openPushDestination(.hostEditor(id))
+        model.openPushDestination(.hostService(id))
         #expect(model.tab == .settings)
-        #expect(model.pendingHostEditor == id)
+        #expect(model.pendingHostService == id)
     }
 
     @Test(

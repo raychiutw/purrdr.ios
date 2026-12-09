@@ -86,6 +86,31 @@ struct RelayActivationModelTests {
         #expect(model.canActivate == false)
     }
 
+    @Test("完成(#1198):成功後停留在完成狀態,按「完成」才交出已存下的主機;之後不能再啟用")
+    func finishHandsOverHostOnlyOnDone() async throws {
+        let (model, _) = Self.model(host: try Self.httpsHost())
+
+        #expect(model.finish() == nil)
+        await model.activate(name: "Mac")
+
+        #expect(model.phase == .done)
+        let finished = try #require(model.finish())
+        #expect(finished == model.activatedHost)
+        #expect(model.canActivate == false)
+    }
+
+    @Test("完成(#1198):失敗時沒有東西可完成")
+    func finishIsNilOnProblem() async throws {
+        let recorder = Recorder()
+        recorder.verifyError = SaveFailure()
+        let (model, _) = Self.model(host: try Self.httpsHost(), recorder: recorder)
+
+        await model.activate(name: "Mac")
+
+        #expect(model.phase == .problem(.relayUnreachable))
+        #expect(model.finish() == nil)
+    }
+
     @Test("連線測試通過才存:先經中繼位址連線,再存")
     func verifiesBeforeSaving() async throws {
         let (model, recorder) = Self.model(host: try Self.httpsHost())

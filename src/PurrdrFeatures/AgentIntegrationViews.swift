@@ -20,10 +20,7 @@ struct AgentIntegrationCard: View {
     /// 讀不到狀態時給使用者在主機上自己執行的指令(#989)。
     var manualCommand: String?
 
-    enum Context {
-        case chatUnreadable
-        case terminalAnswer
-    }
+    typealias Context = AgentIntegrationCopy.Context
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -37,12 +34,8 @@ struct AgentIntegrationCard: View {
             case .installed:
                 Label("Almost Done", systemImage: "checkmark.circle")
                     .font(.headline)
-                Text(
-                    context == .terminalAnswer
-                        ? "Close \(agentName) on the host, then open it again. Questions can be answered here after that."
-                        : "Close \(agentName) on the host, then open it again. This chat shows up when it’s back."
-                )
-                .accessibilityIdentifier("\(idPrefix).restart")
+                Text(AgentIntegrationCopy.restart(context, agentName: agentName))
+                    .accessibilityIdentifier("\(idPrefix).restart")
             case .failed(let failure):
                 ErrorLabel(
                     String(localized: "Couldn’t Set Up \(agentName)"), area: "AgentIntegration",
@@ -71,25 +64,17 @@ struct AgentIntegrationCard: View {
                     AgentIntegrationManualCommand(command: manualCommand, idPrefix: idPrefix)
                 }
             case .needsInstall, .unknown, .fine:
-                Label("Set Up \(agentName)", systemImage: "wrench.and.screwdriver")
+                Label(AgentIntegrationCopy.setUpTitle(agentName: agentName), systemImage: "wrench.and.screwdriver")
                     .font(.headline)
                 if canInstall {
-                    Text(
-                        context == .terminalAnswer
-                            ? "To answer questions here, allow Purrdr to set up \(agentName) on the host."
-                            : "Purrdr can’t show this chat yet. Allow Purrdr to set up \(agentName) on the host."
-                    )
-                    .accessibilityIdentifier("\(idPrefix).explanation")
+                    Text(AgentIntegrationCopy.explanation(context, agentName: agentName, canInstall: true))
+                        .accessibilityIdentifier("\(idPrefix).explanation")
                     Button("Set Up", action: install)
                         .primaryInlineButton()
                         .accessibilityIdentifier("\(idPrefix).install")
                 } else {
-                    Text(
-                        context == .terminalAnswer
-                            ? "This device can only look, so set it up from a device that can make changes."
-                            : "Purrdr can’t show this chat yet. This device can only look, so set it up from a device that can make changes."
-                    )
-                    .accessibilityIdentifier("\(idPrefix).readOnly")
+                    Text(AgentIntegrationCopy.explanation(context, agentName: agentName, canInstall: false))
+                        .accessibilityIdentifier("\(idPrefix).readOnly")
                 }
             }
         }
@@ -109,7 +94,7 @@ struct AgentIntegrationManualCommand: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Or paste this on the host:")
-                .font(.footnote)
+                .font(.footnote) // help:exempt (c) 主機上的步驟
                 .foregroundStyle(.secondaryText)
             Text(verbatim: command)
                 .font(.purrdr(.command))
@@ -136,8 +121,6 @@ struct AgentIntegrationConsentSheet: View {
                 Section {
                     Text("Purrdr will set up \(Self.name(of: agent)) on this host so its chats show up here.")
                         .accessibilityIdentifier("agentIntegration.consent.summary")
-                } footer: {
-                    Text("You can remove it later. Other agents on this host are set up the same way without asking again.")
                 }
                 Section("What changes on the host") {
                     ForEach(AgentIntegrationCatalog.touchedFiles(for: agent), id: \.path) { file in
@@ -145,7 +128,7 @@ struct AgentIntegrationConsentSheet: View {
                             Text(verbatim: file.path)
                                 .font(.purrdr(.command))
                             Text(file.isNew ? "A new file" : "One line is added. Everything else stays.")
-                                .font(.footnote)
+                                .font(.footnote) // help:exempt 同意內容:會在主機上改動的檔案
                                 .foregroundStyle(.secondaryText)
                         }
                         .accessibilityElement(children: .combine)
@@ -198,27 +181,23 @@ struct AgentIntegrationRow: View {
                     Text("Setting up \(agentName)…")
                 }
             case .installed:
-                Label("Set up. Close \(agentName) on the host and open it again.", systemImage: "checkmark.circle")
-                    .font(.footnote)
+                Label(AgentIntegrationCopy.restart(.settings, agentName: agentName), systemImage: "checkmark.circle")
+                    .font(.footnote) // help:exempt 狀態,非說明
             case .failed(let failure):
                 Text(failure.message)
-                    .font(.footnote)
+                    .font(.footnote) // help:exempt 錯誤訊息,非說明
                 if canInstall && failure.reason != .readOnly {
                     Button("Try Again", action: install)
                         .listAction()
                 }
                 AgentIntegrationManualCommand(command: failure.manualCommand, idPrefix: "hosts.agents.\(agent.canonicalName).integration")
             case .needsInstall, .unknown, .fine:
-                Text("Needs setup to show its chats")
-                    .font(.footnote)
+                Text(AgentIntegrationCopy.explanation(.settings, agentName: agentName, canInstall: canInstall))
+                    .font(.footnote) // help:exempt 寫入主機前要設定什麼的說明(同意前)
                     .foregroundStyle(.secondaryText)
                 if canInstall {
-                    Button("Set Up \(agentName)", action: install)
+                    Button(AgentIntegrationCopy.setUpTitle(agentName: agentName), action: install)
                         .listAction()
-                } else {
-                    Text("This device can only look. Set it up from a device that can make changes.")
-                        .font(.footnote)
-                        .foregroundStyle(.secondaryText)
                 }
             }
         }

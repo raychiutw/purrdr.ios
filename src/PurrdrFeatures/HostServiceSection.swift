@@ -62,7 +62,7 @@ struct HostServiceSection<Extra: View>: View {
         } header: {
             Text("Host Service")
                 .foregroundStyle(.secondaryText)
-        } footer: {
+        } footer: { // help:exempt 唯讀裝置的停用原因
             if model.isReadOnly, case .loaded = model.content {
                 Text("This device is paired read-only, so it can’t update the host service or change automatic updates.")
                     .foregroundStyle(.secondaryText)
@@ -123,7 +123,7 @@ struct HostServiceSection<Extra: View>: View {
             .accessibilityIdentifier("hostStatus.hostService.autoUpdate")
         if let error = model.autoUpdateError {
             ErrorLabel(error.text, area: "HostServiceSection", error: error.descriptor)
-                .font(.footnote)
+                .font(.footnote) // help:exempt 錯誤訊息,非說明
                 .accessibilityIdentifier("hostStatus.hostService.autoUpdateError")
         }
         if let row = model.channelRow {
@@ -139,7 +139,7 @@ struct HostServiceSection<Extra: View>: View {
                     }
                 }
                 Text(verbatim: last.result)
-                    .font(.footnote)
+                    .font(.footnote) // help:exempt 更新結果,非說明
                     .foregroundStyle(.secondaryText)
             }
             .accessibilityElement(children: .combine)
@@ -174,13 +174,13 @@ struct HostServiceSection<Extra: View>: View {
         }
         if model.isReadOnly {
             Text("This device is paired read-only, so it can’t change the update channel.")
-                .font(.footnote)
+                .font(.footnote) // help:exempt 唯讀裝置的停用原因
                 .foregroundStyle(.secondaryText)
                 .accessibilityIdentifier("hostStatus.hostService.channel.readOnly")
         }
         if let error = model.channelError {
             ErrorLabel(error.text, area: "HostServiceSection", error: error.descriptor)
-                .font(.footnote)
+                .font(.footnote) // help:exempt 錯誤訊息,非說明
                 .accessibilityIdentifier("hostStatus.hostService.channel.error")
         }
     }
@@ -189,20 +189,7 @@ struct HostServiceSection<Extra: View>: View {
     private func updateRow(_ status: HostServiceUpdateStatus) -> some View {
         switch model.update {
         case .idle:
-            Button {
-                confirmsUpdate = true
-            } label: {
-                Label("Update to \(status.latestVersion ?? "")", systemImage: "arrow.down.circle")
-            }
-            .disabled(!model.canUpdate)
-            .accessibilityIdentifier("hostStatus.hostService.update")
-            .confirmationDialog("Update the host service?", isPresented: $confirmsUpdate, titleVisibility: .visible) {
-                Button("Update") { Task { await model.updateNow() } }
-                    .accessibilityIdentifier("hostStatus.hostService.update.confirm")
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text(HostServiceUpdateConfirmation.message(workingAgents: workingAgents))
-            }
+            updateButton(status)
         case .starting:
             progress(Text("Starting the update…"))
         case .waitingForRestart(let version):
@@ -213,15 +200,44 @@ struct HostServiceSection<Extra: View>: View {
             outcome(
                 Text("\(version) didn’t start, so \(runningVersion) was put back."), symbol: "arrow.uturn.backward.circle.fill",
                 tint: .orange)
+            retryButton(status)
         case .upToDate(let version):
             outcome(Text("Already up to date (\(version))."), symbol: "checkmark.circle.fill", tint: .tint)
         case .unconfirmed(let version):
             outcome(
                 Text("Couldn’t confirm the update to \(version). Pull to refresh to check again."), symbol: "questionmark.circle.fill",
                 tint: .orange)
+            retryButton(status)
         case .failed(let message):
             ErrorLabel(message.text, area: "HostServiceSection", error: message.descriptor)
                 .accessibilityIdentifier("hostStatus.hostService.updateResult")
+            retryButton(status)
+        }
+    }
+
+    /// 結果列旁的更新按鈕:已退回、無法確認、失敗後主機仍有可更新的版本時,要能再試(#1231)。
+    @ViewBuilder
+    private func retryButton(_ status: HostServiceUpdateStatus) -> some View {
+        if status.updateAvailable {
+            updateButton(status)
+        }
+    }
+
+    @ViewBuilder
+    private func updateButton(_ status: HostServiceUpdateStatus) -> some View {
+        Button {
+            confirmsUpdate = true
+        } label: {
+            Label("Update to \(status.latestVersion ?? "")", systemImage: "arrow.down.circle")
+        }
+        .disabled(!model.canUpdate)
+        .accessibilityIdentifier("hostStatus.hostService.update")
+        .confirmationDialog("Update the host service?", isPresented: $confirmsUpdate, titleVisibility: .visible) {
+            Button("Update") { Task { await model.updateNow() } }
+                .accessibilityIdentifier("hostStatus.hostService.update.confirm")
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text(HostServiceUpdateConfirmation.message(workingAgents: workingAgents))
         }
     }
 

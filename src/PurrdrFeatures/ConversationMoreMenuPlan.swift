@@ -5,9 +5,9 @@ import PurrdrCore
 /// 聊天「⋯」選單的項目清單(#515):哪些項目出現、副標寫什麼、停用與原因,畫面只負責畫。
 struct ConversationMoreMenuPlan: Equatable {
     enum Item: Hashable {
-        case usage, permissionMode, model, sendWhenDone
+        case usage, permissionMode, model
         case todos, backgroundAgents
-        case gitChanges, layout
+        case gitChanges
     }
 
     struct Entry: Equatable, Identifiable {
@@ -25,15 +25,11 @@ struct ConversationMoreMenuPlan: Equatable {
         var permissionModeSubtitle: String?
         var hasModel = false
         var modelSubtitle: String?
-        var hasSendWhenDone = false
-        var queuedCount = 0
-        var sendWhenDoneIsOn = false
         var todoDone = 0
         var todoTotal = 0
         var hasBackgroundAgents = false
         var runningBackgroundAgents = 0
         var isReadOnlyDevice = false
-        var canShowLayout = false
         var gitSubtitle: String?
         var gitIsEnabled = true
     }
@@ -53,12 +49,6 @@ struct ConversationMoreMenuPlan: Equatable {
         if input.hasModel {
             first.append(entry(.model, input.modelSubtitle, disabledReason: readOnly))
         }
-        if input.hasSendWhenDone {
-            let subtitle = input.queuedCount > 0
-                ? String(localized: "\(input.queuedCount) queued")
-                : input.sendWhenDoneIsOn ? String(localized: "On") : String(localized: "Off")
-            first.append(entry(.sendWhenDone, subtitle, disabledReason: readOnly))
-        }
 
         var second: [Entry] = []
         if input.todoTotal > 0 {
@@ -71,7 +61,6 @@ struct ConversationMoreMenuPlan: Equatable {
         var third: [Entry] = []
         third.append(
             entry(.gitChanges, input.gitSubtitle, disabledReason: input.gitIsEnabled ? nil : input.gitSubtitle))
-        if input.canShowLayout { third.append(entry(.layout, String(localized: "This tab’s pane layout"))) }
 
         groups = [first, second, third].filter { !$0.isEmpty }
     }

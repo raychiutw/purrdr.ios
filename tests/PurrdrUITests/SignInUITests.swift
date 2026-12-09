@@ -16,10 +16,9 @@ final class SignInUITests: XCTestCase {
         XCTAssertTrue(app.chatListReady.waitUntilExists(timeout: 15))
 
         // AX 最大字級不爆版:段落標題與列都還在畫面上。
-        let header = app.element("needsYou.section")
-        XCTAssertTrue(header.waitUntilExists(timeout: 15), "AX 字級沒有「需要你」段落")
-        XCTAssertTrue(app.element("needsYou.tab.demo/w2:t1").waitUntilExists(timeout: 5), "AX 字級段落裡沒有列")
-        XCTAssertLessThanOrEqual(header.frame.maxX, app.frame.maxX + 1, "標題超出畫面寬度")
+        let row = app.element("spaces.tab.demo/w2:t1")
+        XCTAssertTrue(app.reveal(row), "AX 字級列表裡沒有需要你的列")
+        XCTAssertLessThanOrEqual(row.frame.maxX, app.frame.maxX + 1, "列超出畫面寬度")
 
         // AX 字級下 4 個 tab 都在 tab bar 上,帳號與新增聊天仍可從工具列(或溢出選單)點到。
         for tab in [AppTab.chats, .files, .traffic, .settings] {
@@ -33,10 +32,10 @@ final class SignInUITests: XCTestCase {
         XCTAssertTrue(
             app.descendants(matching: .any)["plus.benefits"].firstMatch.waitUntilExists(timeout: 15), "沒有每期內容(AX 最大字級)")
         PlusUITests.assertPaywallDisclosures(in: app, size: "AX 最大字級", selectedPrice: "$39.99")
-        let close = app.buttons["plus.close"]
-        XCTAssertTrue(close.waitUntilExists(timeout: 5), "AX 字級下付費牆沒有關閉鈕")
-        close.tap()
-        XCTAssertTrue(app.chatListReady.waitUntilExists(timeout: 10), "關閉付費牆後沒有回到列表")
+        let back = app.buttons["BackButton"].firstMatch
+        XCTAssertTrue(back.waitUntilExists(timeout: 5), "AX 字級下付費牆(設定 tab 的 Plus 頁)沒有返回鈕")
+        back.tap()
+        XCTAssertTrue(app.buttons["settings.accountCard"].firstMatch.waitUntilExists(timeout: 10), "返回沒有回到設定根頁")
 
         // 未登入時帳號鈕開的是「登入或加入」選擇頁(#408),不是帳號頁。
         app.openAccount()

@@ -26,6 +26,35 @@ struct HostSignInPrompt: View {
     }
 }
 
+/// 中繼主機在會員沒登入時的狀態(#1208 B):一句說明加兩個動作,一步一句,不寫技術名詞。
+/// 「改用其他連線方式」不需要先登入:開連線設定,選回 Tailscale 或 SSH(先前的設定會預填)。
+struct RelaySignedOutStatusRow: View {
+    let name: String
+    let signIn: () -> Void
+    let switchConnection: () -> Void
+
+    var body: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("Relay Mode needs you signed in", systemImage: ErrorLabel.symbolName)
+                    .font(.headline)
+                Text("Sign in to your account to connect to \(name) through Relay Mode.")
+                    .font(.footnote) // help:exempt 主機狀態,非說明
+                    .foregroundStyle(.secondaryText)
+                Button("Sign In", action: signIn)
+                    .primaryInlineButton()
+                    .accessibilityIdentifier("hosts.relay.signIn")
+                Button("Use Another Way to Connect", action: switchConnection)
+                    .secondaryInlineButton()
+                    .accessibilityIdentifier("hosts.relay.switchConnection")
+            }
+            .padding(.vertical, 4)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("hosts.status")
+        }
+    }
+}
+
 // MARK: - 主機通知
 
 /// 主機通知區:這台主機的通知開關、要收的種類(展開)與測試通知。通知只在這裡設定(帳號與設定裡沒有)。
@@ -59,7 +88,6 @@ struct HostNotificationsSection: View {
                     title: "Sign-In Required", message: "Sign in to your account to get notifications from this host.",
                     identifier: "hosts.notifications.signIn", signIn: openAccount)
             } else if let push {
-                if let usage = hosts.pushUsage?.usage { PushUsageRow(usage: usage) }
                 switchRows(push)
                 if case .needsHostService(_, let update) = push.support {
                     HostServicePushUpdateRow(update: update)
@@ -69,11 +97,12 @@ struct HostNotificationsSection: View {
                 }
             }
         } header: {
-            Text("Host Notifications")
-                .foregroundStyle(.secondaryText)
-        } footer: {
-            Text("Notifications show only the workspace name unless you turn on message preview. On Windows hosts, notifications may be delayed.")
-                .foregroundStyle(.secondaryText)
+            HStack {
+                Text("Host Notifications")
+                    .foregroundStyle(.secondaryText)
+                Spacer()
+                HelpInfoButton(topic: .notificationPrivacy)
+            }
         }
         if let push, !needsSignIn, push.support == .supported, push.model.state == .on {
             kindsSection(push)
@@ -87,7 +116,6 @@ struct HostNotificationsSection: View {
 
     private func load() async {
         guard !needsSignIn else { return }
-        await hosts.pushUsage?.load()
         // 只查已開啟的主機:未開啟的不為了顯示裝置數另開連線。
         if let push, push.support == .supported, push.model.state == .on {
             await push.model.refreshKindSettings()
@@ -117,7 +145,7 @@ struct HostNotificationsSection: View {
             .accessibilityIdentifier("hosts.notifications.toggle")
             if let status = statusText(push) {
                 status
-                    .font(.footnote)
+                    .font(.footnote) // help:exempt 狀態文字,非說明
                     .foregroundStyle(.secondaryText)
                     .accessibilityIdentifier("hosts.notifications.status")
             }
@@ -135,7 +163,7 @@ struct HostNotificationsSection: View {
             case .turningOff: return Text("Turning off notifications…")
             case .checking, .confirming, .turningOn: return Text("Setting up notifications…")
             case .on:
-                return push.model.otherDevices > 0 ? Text("Other devices here: \(push.model.otherDevices)") : nil
+                return push.model.otherDevices > 0 ? Text("Other devices getting notifications: \(push.model.otherDevices)") : nil
             case .off:
                 if case .failed(let shown) = push.model.problem { return Text("\(shown.text) Tap the switch to try again.") }
                 return nil
@@ -177,9 +205,6 @@ struct HostNotificationsSection: View {
             .disabled(model.isUpdatingPreview)
             .accessibilityValue(model.includePreview ? Text("Message Preview On") : Text("Message Preview Off"))
             .accessibilityIdentifier("hosts.notifications.preview")
-        } footer: {
-            Text("Finished and Needs You notifications show the start of the agent’s last reply.")
-                .foregroundStyle(.secondaryText)
         }
         .alert("Show Message Preview?", isPresented: $confirmingPreview) {
             Button("Turn On") { Task { await model.setIncludePreview(true) } }
@@ -203,7 +228,7 @@ struct HostNotificationsSection: View {
             .disabled(model.isUpdatingShellDone || isReadOnly)
             .accessibilityValue(model.notifyShellDone ? Text("Command Finished Notifications On") : Text("Command Finished Notifications Off"))
             .accessibilityIdentifier("hosts.notifications.shellDone")
-        } footer: {
+        } footer: { // help:exempt 唯讀裝置的停用原因
             if isReadOnly {
                 Text("This device can only view this host, so it can’t change this.")
                     .foregroundStyle(.secondaryText)
@@ -222,9 +247,6 @@ struct HostNotificationsSection: View {
             Text("Notification Types")
                 .foregroundStyle(.secondaryText)
                 .accessibilityIdentifier("hosts.notifications.kinds")
-        } footer: {
-            Text("Keep at least one. To get none, turn off notifications for this host. Devices that get notifications are managed in your account.")
-                .foregroundStyle(.secondaryText)
         }
     }
 }
@@ -250,7 +272,7 @@ struct HostIdentitySection: View {
             }
             .accessibilityIdentifier("hosts.connection")
             NavigationLink(value: SettingsRoute.appearance(hostID)) {
-                HostRowLabel(title: "Appearance")
+                HostRowLabel(title: "Host Appearance")
             }
             .accessibilityIdentifier("hosts.appearance")
             if showsAdvanced {

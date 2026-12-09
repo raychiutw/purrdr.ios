@@ -317,6 +317,33 @@ final class ConversationUITests: XCTestCase {
         XCTAssertTrue(app.conversationList.exists)
     }
 
+    /// 檔案卡片的「在檔案中顯示」(#1142):長按卡片選單切到檔案 tab、開到所在資料夾(返回鏈:ledger › Sources › Ledger),
+    /// 資料夾裡看得到那個檔案;一層一層返回回到家目錄。顯示條件在 `RevealInFilesRuleTests`。
+    @MainActor
+    func testRevealInFilesFromAgentFileCard() {
+        let app = XCUIApplication.launchUITestingConversation(paneID: "w1:p1", flags: [.demoAgentFiles])
+        XCTAssertTrue(app.conversationList.waitUntilExists(timeout: 10), "對話沒有開啟")
+        dismissNote(in: app)
+
+        let edited = app.element("conversation.agentFile.row", labelPrefix: "Edited file CSVExport.swift, Code")
+        XCTAssertTrue(app.revealInConversation(edited), "沒有修改卡片")
+        // 允許的根目錄要先讀到(卡片出現時背景讀取)才有這一項;選單在長按當下組出,所以先等一下。
+        Thread.sleep(forTimeInterval: 2)
+        edited.press(forDuration: 1.0)
+        let reveal = app.buttons["Show in Files"].firstMatch
+        XCTAssertTrue(reveal.waitUntilExists(timeout: 10), "長按選單沒有「Show in Files」")
+        reveal.tap()
+
+        XCTAssertTrue(app.buttons["files.upload"].firstMatch.waitUntilExists(timeout: 10), "沒有切到檔案 tab")
+        XCTAssertTrue(app.navigationBars["Ledger"].waitUntilExists(timeout: 10), "沒有開到檔案所在的資料夾")
+        XCTAssertTrue(app.descendants(matching: .any)["files.row.CSVExport.swift"].firstMatch.waitUntilExists(timeout: 10), "資料夾裡沒有那個檔案")
+        // 返回鏈:Ledger → Sources → ledger → 家目錄。
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["Sources"].waitUntilExists(timeout: 10), "返回沒有回到上一層(Sources)")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["ledger"].waitUntilExists(timeout: 10), "返回沒有回到 ledger")
+    }
+
     /// 檔案情境(單一啟動,原本 6 個測試合併,#374):檔案卡片(#224)、圖片卡片與全螢幕檢視(#225、#330)、
     /// 點開檔案以 QuickLook 預覽並可分享(#228)、訊息內主機路徑在 app 內開(#229)。
     /// 超過上限與已刪除的說明在 model 測試(`AgentFileOpenTests.openFailures`)。

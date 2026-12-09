@@ -182,11 +182,6 @@ struct ChoosePage<Value: Hashable>: View {
             Section {
                 ChoiceRow(title: "Sign In", detail: "Already a member", identifier: "account.entry.signIn", value: value(.signIn))
                 ChoiceRow(title: "Join as a Member", detail: "First time here. We’ll set up Plus with you.", identifier: "account.entry.join", value: value(.join))
-            } footer: {
-                Text("Chat, terminal, and host management don’t need a member account.")
-                    .frame(maxWidth: .infinity)
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(.secondaryText)
             }
         }
         .appSheetList()
@@ -237,18 +232,11 @@ private struct AccountAuthPage: View {
             .padding(.horizontal)
             .padding(.top, 16)
         }
-            .appScrollTopEdge()
         // 識別碼掛在 ScrollView 本身:掛在 safeAreaBar 外層會蓋掉登入鈕自己的識別碼。
         .accessibilityIdentifier(isSignUp ? "account.entry.joinPage" : "account.entry.signInPage")
         .safeAreaBar(edge: .bottom) {
             VStack(spacing: 8) {
                 SignInButtons(model: model, linking: false, methods: SignInMethod.allCases, copy: copy)
-                Text(isSignUp
-                    ? "If this email already belongs to a member, you’ll be signed in to that member."
-                    : "After you sign in, you go straight to Account.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondaryText)
-                    .multilineTextAlignment(.center)
                 Button(isSignUp ? "Already a member? Sign In" : "Not a member yet? Join") {
                     if isSignUp { entry.switchToSignIn() } else { entry.switchToJoin() }
                 }
@@ -320,7 +308,7 @@ struct JoinFlowPages: View {
                     ForEach(plus.plans) { plan in
                         PlanRow(plan: plan, isSelected: plan.id == selectedPlan?.id) { selectedPlanID = plan.id }
                     }
-                } footer: {
+                } footer: { // help:exempt (b) 訂閱條款就地揭露(App Store 3.1.2)
                     if let plan = selectedPlan {
                         Text(plan.disclosure)
                             .foregroundStyle(.secondaryText)
@@ -355,7 +343,7 @@ struct JoinFlowPages: View {
                     Link("Terms of Use", destination: PurrdrLinks.termsOfUse)
                     Link("Privacy Policy", destination: PurrdrLinks.privacyPolicy)
                 }
-                .font(.footnote)
+                .font(.footnote) // help:exempt (b) 使用條款與隱私權政策連結
                 .buttonStyle(.borderless)
                 .lineLimit(2)
                 .frame(minHeight: 44)
@@ -456,7 +444,6 @@ struct JoinFlowPages: View {
             .padding(.horizontal)
             .accessibilityElement(children: .combine)
         }
-            .appScrollTopEdge()
         .accessibilityIdentifier(created ? "account.join.doneCreated" : "account.join.done")
         .safeAreaBar(edge: .bottom) {
             primaryButton("Get Started") { entry.finish() }

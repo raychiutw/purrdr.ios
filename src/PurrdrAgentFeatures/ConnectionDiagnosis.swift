@@ -108,7 +108,7 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
              SSHConnectionError.hostKeyUnverified:
             return Finding(
                 kind: .signIn, headline: String(localized: "The host didn’t let you in"),
-                steps: [Step(String(localized: "Open this host in Hosts and check how you sign in."))])
+                steps: [Step(String(localized: "Open this host in Settings > Hosts and check how you sign in."))])
         case HostServiceError.unreachable, HostServiceError.notHostService:
             return Finding(
                 kind: .link, headline: String(localized: "The host didn’t answer"),
@@ -126,7 +126,7 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
         case HostServiceBridgeError.notInstalled:
             return Finding(
                 kind: .purrdr, headline: String(localized: "Purrdr isn’t installed on the host"),
-                steps: [Step(String(localized: "In Hosts, open this host and tap Install or Update the Host Service."))])
+                steps: [Step(String(localized: "In Settings > Hosts, open this host and tap Install or Update the Host Service."))])
         case HostServiceBridgeError.updateRequired:
             return Finding(
                 kind: .purrdr, headline: String(localized: "Purrdr on the host is out of date"),
@@ -150,6 +150,11 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
     /// 中繼的錯誤(任何連線方式都一樣說),或連線方式是中繼時的連線錯誤;其他錯誤交給一般規則。
     private static func relayFinding(for error: any Error, method: HostConfiguration.ConnectionMethod?) -> Finding? {
         if let relay = error as? RelayConnectionError { return relayLimitFinding(relay) }
+        // 沒登入或登入失效(#1208):中繼服務這一段需要會員身分,不是連不上。
+        if let backend = error as? BackendError, backend == .signedOut {
+            let guidance = HostErrorText.relaySignedOutGuidance
+            return Finding(kind: .relay, headline: guidance.headline, steps: guidance.steps.map { Step($0) })
+        }
         guard method == .relay else { return nil }
         switch error {
         case HostServiceError.unreachable, HostServiceError.hostNotFound, HostServiceError.notOnTailnet:
@@ -179,8 +184,8 @@ package struct ConnectionDiagnosis: Equatable, Sendable {
     /// 沒有對應說法的錯誤回 `nil`。
     private static func identityFinding(for error: HostServiceError, method: HostConfiguration.ConnectionMethod?) -> Finding? {
         let kind: Segment.Kind = method == .https ? .link : method == .relay ? .relay : .signIn
-        let connectAgain = Step(String(localized: "In Hosts, open this host to connect again."))
-        let removeAndAdd = Step(String(localized: "If you changed this host on purpose, remove it in Hosts and add it again."))
+        let connectAgain = Step(String(localized: "In Settings > Hosts, open this host to connect again."))
+        let removeAndAdd = Step(String(localized: "If you changed this host on purpose, remove it in Settings > Hosts and add it again."))
         let checkFirst = Step(String(localized: "If you didn’t change it, don’t connect. Check the host first."))
         switch error {
         case .pairingCodeInvalid:

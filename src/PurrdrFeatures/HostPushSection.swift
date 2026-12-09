@@ -70,7 +70,7 @@ struct HostPushRow: View {
             switch model.state {
             case .on:
                 if model.otherDevices > 0 {
-                    Text("Notifications On · Other devices here: \(model.otherDevices)")
+                    Text("Notifications On · Other devices getting notifications: \(model.otherDevices)")
                 } else {
                     Text("Notifications On")
                 }
@@ -82,7 +82,7 @@ struct HostPushRow: View {
                 if case .failed(let shown) = model.problem {
                     ErrorLabel(String(localized: "\(shown.text) Tap the switch to try again."), area: "HostPush", error: shown.descriptor)
                 } else if model.otherDevices > 0 {
-                    Text("Off · Other devices here: \(model.otherDevices)")
+                    Text("Off · Other devices getting notifications: \(model.otherDevices)")
                 } else if push.installsViaHostService {
                     Text("Off")
                 } else {
@@ -139,12 +139,12 @@ struct HostPushTestRow: View {
             switch model.testNotification {
             case .sent:
                 Label("Sent. It should arrive on this device in a moment.", systemImage: "checkmark.circle.fill")
-                    .font(.footnote)
+                    .font(.footnote) // help:exempt 操作結果,非說明
                     .foregroundStyle(.secondaryText)
                     .accessibilityIdentifier("hosts.push.\(push.host.storedValue).test.result")
             case .failed(let shown):
                 ErrorLabel(shown.text, area: "PushTest", error: shown.descriptor)
-                    .font(.footnote)
+                    .font(.footnote) // help:exempt 錯誤訊息,非說明
                     .accessibilityIdentifier("hosts.push.\(push.host.storedValue).test.result")
             case .idle, .sending:
                 EmptyView()
@@ -172,12 +172,12 @@ struct PushKindToggles: View {
                     Text(verbatim: choice.title)
                     if !choice.details.isEmpty {
                         Text(verbatim: choice.details)
-                            .font(.footnote)
+                            .font(.footnote) // help:exempt 通知種類本身的名稱說明(來自後台清單)
                             .foregroundStyle(.secondaryText)
                     }
                     if let reason = PushKindReason.text(choice.availability) {
                         reason
-                            .font(.footnote)
+                            .font(.footnote) // help:exempt 停用原因
                             .foregroundStyle(.secondaryText)
                             .accessibilityIdentifier("hosts.push.\(push.host.storedValue).kind.\(choice.kind.rawValue).reason")
                     }
@@ -268,26 +268,8 @@ struct HostServicePushUpdateRow: View {
     let update: HostServiceUpdateCommands
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Label("Update the host service to turn on notifications. Run this on the host:", systemImage: "arrow.down.circle")
-            command(String(localized: "macOS and Linux"), update.posix)
-            command(String(localized: "Windows (PowerShell)"), update.windows)
-        }
-        .accessibilityIdentifier("hosts.push.hostServiceUpdate")
-    }
-
-    private func command(_ title: String, _ command: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(verbatim: title)
-                .font(.subheadline)
-                .foregroundStyle(.secondaryText)
-            Text(verbatim: command)
-                .font(.purrdr(.command))
-                .textSelection(.enabled)
-            Button("Copy Command", systemImage: "document.on.document") { Clipboard.copy(command) }
-                .buttonStyle(.borderless)
-                .listAction()
-        }
+        HostServiceCommandRows(
+            message: HostServiceUpdateHint.notificationsCommand, commands: update, identifier: "hosts.push.hostServiceUpdate")
     }
 }
 

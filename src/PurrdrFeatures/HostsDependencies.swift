@@ -13,6 +13,8 @@ public struct HostsStores {
     public var hosts: any HostStore
     public var selection: any HostSelectionStore
     public var currentHost: any CurrentHostStore
+    /// 聊天排序(#1225)。
+    public var chatSort: any ChatSortStore
     public var planUsageSelection: any PlanUsageSelectionStore
     public var usageDisplay: UsageDisplaySetting
     public var hostPicker: any HostPickerStore
@@ -27,20 +29,26 @@ public struct HostsStores {
     public var demoConsent: any HostWriteConsentStore
     /// 各主機的 Agent 整合同意與「之後再說」(#828)。
     public var agentIntegrationConsent: any AgentIntegrationConsentStoring
+    /// 各主機的檔案管理開關與同意(#1136)。
+    public var fileManagementSettings: any FileManagementSettingsStoring
+    /// 各聊天上次用的模式(聊天或終端機,#1193)。
+    public var chatModes: any ChatModeStoring
     /// 提問草稿的根資料夾(每台主機一個子資料夾);`nil` 不存。
     public var questionDraftsDirectory: URL?
 
     public init(
-        hosts: any HostStore, selection: any HostSelectionStore, currentHost: any CurrentHostStore,
+        hosts: any HostStore, selection: any HostSelectionStore, currentHost: any CurrentHostStore, chatSort: any ChatSortStore,
         planUsageSelection: any PlanUsageSelectionStore, usageDisplay: UsageDisplaySetting, hostPicker: any HostPickerStore,
         chatPreferences: any HostChatPreferencesStore, hostIcons: any HostIconStore, conversationCache: any ConversationCache,
         skeletonRowCounts: any SkeletonRowCountStore, offlineQueues: any OfflineQueueStore,
         hostConsent: any HostWriteConsentStore, demoConsent: any HostWriteConsentStore,
-        agentIntegrationConsent: any AgentIntegrationConsentStoring, questionDraftsDirectory: URL? = nil
+        agentIntegrationConsent: any AgentIntegrationConsentStoring, fileManagementSettings: any FileManagementSettingsStoring,
+        chatModes: any ChatModeStoring = InMemoryChatModes(), questionDraftsDirectory: URL? = nil
     ) {
         self.hosts = hosts
         self.selection = selection
         self.currentHost = currentHost
+        self.chatSort = chatSort
         self.planUsageSelection = planUsageSelection
         self.usageDisplay = usageDisplay
         self.hostPicker = hostPicker
@@ -52,6 +60,8 @@ public struct HostsStores {
         self.hostConsent = hostConsent
         self.demoConsent = demoConsent
         self.agentIntegrationConsent = agentIntegrationConsent
+        self.fileManagementSettings = fileManagementSettings
+        self.chatModes = chatModes
         self.questionDraftsDirectory = questionDraftsDirectory
     }
 }
@@ -146,12 +156,13 @@ extension HostsModel {
             demoCompanions: dependencies.demo.companions, demoReset: dependencies.demo.reset, demoHostService: dependencies.demo.hostService,
             conversationCache: stores.conversationCache,
             preferences: stores.chatPreferences, hostIcons: stores.hostIcons, selectionStore: stores.selection,
-            currentHost: stores.currentHost, planUsageSelection: stores.planUsageSelection, usageDisplay: stores.usageDisplay,
+            currentHost: stores.currentHost, chatSort: stores.chatSort, planUsageSelection: stores.planUsageSelection, usageDisplay: stores.usageDisplay,
             hostPicker: stores.hostPicker, demoConsent: stores.demoConsent, hostConsent: stores.hostConsent,
             credentials: connectivity.credentials, hostService: connectivity.hostService,
             hostServiceUpdates: connectivity.hostServiceUpdates, push: services.push, tailscaleCheck: connectivity.tailscaleCheck,
             attachmentStore: services.attachmentStore, skeletonRowCounts: stores.skeletonRowCounts,
-            offlineQueues: stores.offlineQueues, agentIntegrationConsent: stores.agentIntegrationConsent, questionDraftsDirectory: stores.questionDraftsDirectory,
+            offlineQueues: stores.offlineQueues, agentIntegrationConsent: stores.agentIntegrationConsent,
+            fileManagementSettings: stores.fileManagementSettings, chatModes: stores.chatModes, questionDraftsDirectory: stores.questionDraftsDirectory,
             diagnostics: services.diagnostics,
             publicModelCatalog: services.publicModelCatalog, sleep: services.sleep, relayAvailability: relayAvailability,
             makeChannel: connectivity.makeChannel)

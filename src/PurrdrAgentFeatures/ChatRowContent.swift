@@ -9,7 +9,9 @@ public struct ChatRowContent: Equatable, Sendable {
     public enum Line: Equatable, Sendable {
         /// 第一行:Tab 名稱(17pt Semibold);沒有 Tab 的 pane 是它的內容標題。
         case title(String)
-        /// 第二行:開頭是「離開期間」小標籤(有才有),後面是 session 標題(次要色)。
+        /// 第二行(單一列表,#1224):「主機 · Workspace · Agent 短名」(縮寫規則在 `ChatRowLabels`)。
+        case location(String)
+        /// 開頭是「離開期間」小標籤(有才有),後面是 session 標題(次要色)。
         case detail(awayBadge: String?, sessionTitle: String?)
         /// 第三行:預覽(次要色)。
         case preview(String)
@@ -25,14 +27,20 @@ public struct ChatRowContent: Equatable, Sendable {
     public var statusDot: AvatarStatusDot?
     public var lines: [Line]
     public var time: AgentRow.Time?
+    /// 右欄的狀態文字(Agent 的列才有;終端機沒有)。
+    public var statusText: String?
     /// 用量環的 context 百分比。
     public var contextPercent: Int?
+    /// 已釘選(#1226):標題後顯示釘選圖示,VoiceOver 念「已釘選」。
+    public var isPinned = false
 
     public init(tab: SpacesTab) {
+        isPinned = tab.pinnedAt != nil
         switch tab.avatar {
         case .agent(let kind, let status):
             avatar = .agent(kind: kind)
             statusDot = status.statusDot
+            statusText = String(localized: status.title)
         case .terminal:
             avatar = .terminal
             statusDot = tab.shellActivity.map(Self.dot(for:))
@@ -40,12 +48,18 @@ public struct ChatRowContent: Equatable, Sendable {
         let first = tab.tabName ?? tab.contentTitle
         let second = first == tab.contentTitle ? nil : tab.contentTitle
         var lines: [Line] = [.title(first)]
-        let badge = tab.agent.flatMap { $0.isAway ? Self.awayBadgeText(turns: $0.awayTurns) : nil }
-        if badge != nil || second != nil {
-            lines.append(.detail(awayBadge: badge, sessionTitle: second))
-        }
-        if let agent = tab.agent, let text = Self.previewText(agent.preview) {
-            lines.append(.preview(text))
+        if let hostName = tab.hostName, let workspace = tab.workspace {
+            // 單一列表(#1224、ADR-0032):兩行式——Tab 名稱與位置。session 標題、預覽與「離開期間」標籤不在列上(預覽在聊天內看)。
+            let agent: AgentID? = if case .agent(let kind, _) = tab.avatar { AgentID(herdrName: kind) } else { nil }
+            lines.append(.location(ChatRowLabels.location(hostName: hostName, workspace: workspace, agent: agent)))
+        } else {
+            let badge = tab.agent.flatMap { $0.isAway ? Self.awayBadgeText(turns: $0.awayTurns) : nil }
+            if badge != nil || second != nil {
+                lines.append(.detail(awayBadge: badge, sessionTitle: second))
+            }
+            if let agent = tab.agent, let text = Self.previewText(agent.preview) {
+                lines.append(.preview(text))
+            }
         }
         self.lines = lines
         time = tab.agent?.time

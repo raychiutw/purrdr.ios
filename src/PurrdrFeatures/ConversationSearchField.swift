@@ -48,7 +48,6 @@ private struct ConversationSearchResults: View {
             }
                 .buttonStyle(.plain)
         }
-            .appScrollTopEdge()
             .accessibilityIdentifier("conversation.searchResults")
             .overlay {
                 if matches.isEmpty {

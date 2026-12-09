@@ -569,9 +569,6 @@ extension HostServiceProtocol.ServerMessage {
         case .conversationLive(let message): message.streamId
         // relay 尚未啟用,#979 之後才用:同步 purrdr.host fefbe959 連帶進來的 relay.* 型別,這裡只維持 switch 完整(回應、沒有串流),不開啟任何行為。
         case .relayStatusResult, .relayInstallResult, .relayRemoveResult,
-            // 檔案管理(files.*)結果沒有串流。
-            .filesRootsResult, .filesListResult, .filesDownloadResult, .filesDeleteResult, .filesRenameResult,
-            .filesMkdirResult, .filesMoveResult, .filesCopyResult, .filesTextReadResult, .filesTextWriteResult,
             .antigravityHooksStatusResult, .antigravityHooksInstallResult, .antigravityHooksRemoveResult,
             .welcome, .agentsListResult, .paneSendKeysResult, .transcriptLocateResult, .transcriptWindowResult, .transcriptFollowResult,
             .transcriptWorkflowRunResult,
@@ -627,6 +624,9 @@ extension HostServiceProtocol.ServerMessage {
              .conversationToolOutputResult, .paneTerminalReplayChunk, .paneTerminalReplayEnd,
              .shellOpenResult, .shellAttachResult, .shellCloseResult, .shellListResult,
              .deviceApprovalsSubscribeResult, .deviceApprovalAnswerResult,
+             // 主機檔案管理(files.*)的回應:沒有串流。
+             .filesRootsResult, .filesListResult, .filesDownloadResult, .filesDeleteResult, .filesRenameResult, .filesMkdirResult,
+             .filesMoveResult, .filesCopyResult, .filesTextReadResult, .filesTextWriteResult,
              // 登入 Shell 的推送以 `shell_id` 識別,不是串流:app 還沒開 shell,略過。
              .shellOutput, .shellDetached, .shellClosed, .shellInputModes,
              // 不屬於任何串流的推送：`deliver` 交給 `queue.changed` 的觀察者(Send When Done,#305)。
@@ -698,17 +698,6 @@ extension HostServiceProtocol.ServerMessage {
         case .folderUploadChunkResult(let message): message.requestId
         case .paneReportPresenceResult(let message): message.requestId
         case .devicesListResult(let message): message.requestId
-        // 檔案管理(files.*,purrdr.host#304)的結果:app 還沒有對應畫面,只在這裡補請求識別碼讓協定同步後編得過。
-        case .filesRootsResult(let message): message.requestId
-        case .filesListResult(let message): message.requestId
-        case .filesDownloadResult(let message): message.requestId
-        case .filesDeleteResult(let message): message.requestId
-        case .filesRenameResult(let message): message.requestId
-        case .filesMkdirResult(let message): message.requestId
-        case .filesMoveResult(let message): message.requestId
-        case .filesCopyResult(let message): message.requestId
-        case .filesTextReadResult(let message): message.requestId
-        case .filesTextWriteResult(let message): message.requestId
         case .devicesRevokeResult(let message): message.requestId
         case .deviceRevokeSelfResult(let message): message.requestId
         case .hostServiceStatusResult(let message): message.requestId
@@ -775,6 +764,16 @@ extension HostServiceProtocol.ServerMessage {
         case .shellListResult(let message): message.requestId
         case .deviceApprovalsSubscribeResult(let message): message.requestId
         case .deviceApprovalAnswerResult(let message): message.requestId
+        case .filesRootsResult(let message): message.requestId
+        case .filesListResult(let message): message.requestId
+        case .filesDownloadResult(let message): message.requestId
+        case .filesDeleteResult(let message): message.requestId
+        case .filesRenameResult(let message): message.requestId
+        case .filesMkdirResult(let message): message.requestId
+        case .filesMoveResult(let message): message.requestId
+        case .filesCopyResult(let message): message.requestId
+        case .filesTextReadResult(let message): message.requestId
+        case .filesTextWriteResult(let message): message.requestId
         // relay 尚未啟用,#979 之後才用(同上,只讓 switch 完整)。
         case .relayStatusResult(let message): message.requestId
         case .relayInstallResult(let message): message.requestId

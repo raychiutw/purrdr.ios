@@ -15,11 +15,16 @@ private struct SettingsPageList<Content: View>: View {
     }
 }
 
-/// 通知頁(#853):所有主機的通知狀態,點一台進那台主機的通知子頁;通知裝置只從帳號頁進,這裡的捷徑切過去。
+/// 通知頁(#853):所有主機的通知狀態,點一台進那台主機的通知子頁。
+/// 列出的主機與主機詳細頁「通知」列同一個判斷(`HostHomeLayout.listsInNotifications`,W5);
+/// 通知裝置只從帳號頁進,這裡只有說明文字、沒有捷徑(ADR-0030)。
 struct GeneralNotificationsPage: View {
     let hosts: HostsModel
     let member: MemberModel
-    let flow: SettingsFlow
+
+    private var listedPushes: [HostPush] {
+        hosts.hostPushes.filter { HostHomeLayout.listsInNotifications(hosts.overview(for: $0.host)?.status) }
+    }
 
     private var needsSignIn: Bool { HostAccountRequirement.needsSignIn(.notifications, phase: member.phase) }
 
@@ -30,7 +35,7 @@ struct GeneralNotificationsPage: View {
                     ContentUnavailableView("No Hosts", systemImage: "desktopcomputer")
                         .listRowBackground(Color.clear)
                 }
-                ForEach(hosts.hostPushes) { push in
+                ForEach(listedPushes) { push in
                     NavigationLink(value: SettingsRoute.notifications(push.host)) {
                         HostNotificationRow(push: push, needsSignIn: needsSignIn)
                     }
@@ -39,22 +44,6 @@ struct GeneralNotificationsPage: View {
             } header: {
                 Text("Hosts")
                     .foregroundStyle(.secondaryText)
-            }
-            if member.phase.isSignedIn, hosts.pushDevices != nil {
-                Section {
-                    Button { flow.openPushDevices() } label: {
-                        HStack {
-                            Text("Notification Devices")
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(.tertiary)
-                                .accessibilityHidden(true)
-                        }
-                    }
-                    .listAction()
-                    .accessibilityIdentifier("settings.notifications.devices")
-                }
             }
         }
         .navigationTitle("Notifications")
@@ -73,7 +62,7 @@ private struct HostNotificationRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: push.name)
                 status
-                    .font(.footnote)
+                    .font(.footnote) // help:exempt 通知狀態文字,非說明
                     .foregroundStyle(.secondaryText)
             }
         }
@@ -108,9 +97,6 @@ struct AppearanceSettingsPage: View {
                 .pickerStyle(.inline)
                 .labelsHidden()
                 .accessibilityIdentifier("settings.appearance")
-            } footer: {
-                Text("Automatic follows your device’s Light or Dark setting.")
-                    .foregroundStyle(.secondaryText)
             }
         }
         .navigationTitle("Appearance")
@@ -145,23 +131,6 @@ struct ChatAndInputSettingsPage: View {
                 .accessibilityValue(Text(model.undoSendSeconds == 0
                     ? String(localized: "Off") : String(localized: "\(model.undoSendSeconds) seconds")))
                 .accessibilityIdentifier("settings.undoSend")
-            } footer: {
-                Text("After you send, the message waits this long so you can undo it.")
-                    .foregroundStyle(.secondaryText)
-            }
-
-            // 方案用量顯示已用或剩餘(#393;全域,方案用量畫面沿用)。
-            Section {
-                Picker("Usage Display", selection: $model.planUsageDisplay) {
-                    Text("Used").tag(PlanUsageModel.Display.used)
-                    Text("Remaining").tag(PlanUsageModel.Display.remaining)
-                }
-                .pickerStyle(.inline)
-                .labelsHidden()
-                .accessibilityIdentifier("settings.planUsageDisplay")
-            } header: {
-                Text("Usage Display")
-                    .foregroundStyle(.secondaryText)
             }
         }
         .navigationTitle("Chat and Input")
@@ -211,7 +180,7 @@ struct SupportSettingsPage: View {
                 Button("Rate Purrdr", systemImage: "star") { model.rateApp() }
                     .listAction()
                     .accessibilityIdentifier("settings.rate")
-                Button("Support", systemImage: "questionmark.circle") { model.openSupport() }
+                Button("Contact Support", systemImage: "questionmark.circle") { model.openSupport() }
                     .listAction()
                     .accessibilityIdentifier("settings.support")
                 Button(
@@ -220,7 +189,7 @@ struct SupportSettingsPage: View {
                 ) { model.copyDiagnostics() }
                     .listAction()
                     .accessibilityIdentifier("settings.copyDiagnostics")
-            } footer: {
+            } footer: { // help:exempt 隱私揭露:複製的診斷資料包含什麼(UI 測試守住)
                 // 隱私揭露(複製的診斷資料包含什麼)保留;其他功能說明依原型拿掉(#276)。
                 Text("Diagnostics include the app version, iOS version, and number of hosts — never host names, addresses, account names, or conversations.")
                     .foregroundStyle(.secondaryText)

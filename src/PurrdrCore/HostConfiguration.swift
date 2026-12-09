@@ -98,8 +98,10 @@ public struct HostConfiguration: Sendable, Hashable, Identifiable {
     public var needsReconfirmation: Bool
     /// 主機服務的主機 ID(`welcome.host_id`):用來認出同一台主機，不是憑證。舊版主機沒有。不同步。
     public var hostServiceID: String?
-    /// 只記錄、不做備援連線(2026-12-07 決定:連線方式由使用者主動設定,連不上就說明原因,不自動換路)。
-    /// 欄位留著讓 Keychain 與同步的 encode／decode 不破壞舊版 app 讀取;沒有任何程式寫入新值或讀它來換路。
+    /// 先前使用的連線設定(#1208):改用中繼模式時把原本的連線記在這裡,選回其他連線方式時預填編輯器。
+    /// **只記錄、不做備援連線**(2026-12-07 決定:連線方式由使用者主動設定,連不上就說明原因,不自動換路);
+    /// 只存位址、Port、使用者、登入方式的選擇與 host key 指紋,不存密碼、私鑰或裝置權杖(祕密與權杖另存 Keychain)。
+    /// 每一種連線方式最多一筆、不含中繼;不經主機同步與分享連結(沒有 wire 欄位)。
     public var alternateConnections: [Connection]
     /// 使用者選擇「不合併」:不再被問，也不當合併候選。
     public var keepSeparate: Bool
@@ -279,6 +281,39 @@ extension HostConfiguration {
     }
 }
 
+extension HostConfiguration {
+    /// 改用另一種連線方式(#1208 C):`connection` 換成新的;從非中繼換成中繼時,原本的連線記進先前連線(同種類只留最新一筆),
+    /// 換成非中繼時,同種類的先前連線清掉(已經用上了,不堆疊)。只記設定、不備援。
+    public func switchingConnection(to newConnection: Connection) -> HostConfiguration {
+        var host = self
+        if newConnection.method == .relay, connection.method != .relay {
+            host = recordingPrevious(connection)
+        }
+        host.connection = newConnection
+        if newConnection.method != .relay {
+            host.alternateConnections.removeAll { $0.method == newConnection.method }
+        }
+        return host
+    }
+
+    /// 記下先前使用的連線設定(中繼不記;同種類取代)。
+    func recordingPrevious(_ previous: Connection) -> HostConfiguration {
+        guard previous.method != .relay else { return self }
+        var host = self
+        host.alternateConnections.removeAll { $0.method == previous.method }
+        host.alternateConnections.append(previous)
+        return host
+    }
+
+    /// 這種連線方式先前的設定;沒有紀錄是 `nil`。
+    public func previousConnection(_ method: ConnectionMethod) -> Connection? {
+        alternateConnections.first { $0.method == method }
+    }
+
+    /// 有先前設定的連線方式(依記錄順序)。
+    public var previousConnectionMethods: [ConnectionMethod] { alternateConnections.map(\.method) }
+}
+
 /// 同一台主機用兩種連線方式各加一次(ADR-0018「主機 ID」):由主機 ID 認出，使用者確認後才合併，不自動合併。
 public enum HostMerge {
     /// 合併的結果。`retiredID` 是併入後不再單獨存在的主機;呼叫端要把它的祕密與裝置權杖搬到 `host.id` 再刪除它。
@@ -297,12 +332,16 @@ public enum HostMerge {
         }
     }
 
-    /// 把 `added` 併進 `existing`:保留既有主機的 id、名稱、Agent 設定與連線方式(不再記備用連線,連線方式由使用者主動設定);
+    /// 把 `added` 併進 `existing`:保留既有主機的 id、名稱、Agent 設定與連線方式(連線方式由使用者主動設定;只有既有的是中繼主機時,把併入的連線記成先前連線);
     /// 既有主機沒有主機身分釘選時沿用 `added` 的(#903),不丟掉已記下的身分。
     public static func merged(_ existing: HostConfiguration, with added: HostConfiguration) -> Result {
         var host = existing
         host.hostIdentityPin = existing.hostIdentityPin ?? added.hostIdentityPin
         host.hostServiceID = existing.hostServiceID ?? added.hostServiceID
+        // 既有的是中繼主機:併入的連線設定記成先前連線,之後改回其他連線方式可以預填(#1208);只記錄、不備援。
+        if existing.connectionMethod == .relay, added.connectionMethod != .relay {
+            host = host.recordingPrevious(added.connection)
+        }
         return Result(host: host, retiredID: added.id)
     }
 

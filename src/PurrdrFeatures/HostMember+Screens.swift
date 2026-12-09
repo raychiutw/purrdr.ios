@@ -33,10 +33,41 @@ extension HostMember {
 
     /// 這台主機的檔案瀏覽(從家目錄開始);壓得小的檔案以 gzip 傳輸。
     package func folderBrowser() -> FolderBrowserModel {
-        let folders = HostFolders(transport: capabilities.folderUploader, deflate: SystemDeflate())
-        return FolderBrowserModel(
-            listing: capabilities.folderListing.value ?? UnavailableFolderListing(), folders: folders,
-            hostName: environment.roster.name(of: host), skeletonRowCounts: environment.skeletonRowCounts)
+        // 單檔上限放寬到硬上限;直連與中繼的實際上限與提示由 `FileTransferModel` 依 `HostFileTransferPolicy` 先判斷(#1138)。
+        let folders = HostFolders(
+            transport: capabilities.folderUploader, deflate: SystemDeflate(), maximumSize: HostFileTransferPolicy.absoluteMaximum)
+        // 主機檔案管理(#1137):檔案 tab 只有閘門通過(主機服務宣告 `file_management`)才進得來,清單與預覽走 `files.*`;
+        // 沒有主機服務連線的組合退回原本的資料夾清單,沒有預覽與允許的根目錄。
+        let files = capabilities.hostServiceConnection.value
+        let model = FolderBrowserModel(
+            listing: files.map { HostFilesFolderListing(files: $0) } ?? capabilities.folderListing.value ?? UnavailableFolderListing(),
+            folders: folders, hostName: environment.roster.name(of: host), skeletonRowCounts: environment.skeletonRowCounts,
+            files: files, downloader: files.map { HostFilesDownloader(files: $0, directory: filesBrowseDirectory, usesHostChunkLimit: true) },
+            operations: files, isReadOnly: { [state] in state.readOnly.isReadOnly },
+            transferSetup: FileTransferSetup(
+                downloader: files.map {
+                    HostFilesDownloader(
+                        files: $0, directory: filesBrowseDirectory, maximumBytes: HostFileTransferPolicy.absoluteMaximum,
+                        usesHostChunkLimit: true)
+                },
+                route: transferRoute))
+        // 文字檔編輯(#1140):唯讀裝置不提供。
+        // 編輯上限優先用 `files.roots` 回報的 `limits.textMaximumBytes`,還沒讀到才退回常數。
+        model.textEditing = files.map {
+            TextEditingCoordinator(
+                editor: $0, isReadOnly: { [state] in state.readOnly.isReadOnly },
+                hostTextMaximumBytes: { [weak model] in
+                    guard case .loaded(let roots)? = model?.allowedFolders else { return nil }
+                    return roots.limits.textMaximumBytes
+                })
+        }
+        return model
+    }
+
+    /// 檔案傳輸走哪條路的大小規則(#1138):中繼模式主機走中繼,其餘(含 Demo)直連。
+    private var transferRoute: HostFileTransferPolicy.Route {
+        guard case .host(let id) = host, let method = environment.roster.configuration(for: id)?.connectionMethod else { return .direct }
+        return HostFileTransferPolicy.Route(method)
     }
 
     /// 把文字放進這台主機某個聊天的輸入框(草稿):新增聊天沒送出的第一則訊息(#272)。
@@ -169,7 +200,7 @@ extension HostMember {
             current: { roster.enabledAgents(on: selection) })
     }
 
-    /// 這台主機能不能在既有 Workspace 新增聊天(Workspace 標題選單的「在此新增聊天」,也是新增聊天能不能選既有 Workspace 的條件)。
+    /// 這台主機能不能在既有 Workspace 新增聊天(列長按選單的「在此新增聊天」,也是新增聊天能不能選既有 Workspace 的條件)。
     /// HTTPS 主機要主機服務 0.15.0 起(`tab.create`);還不知道版本(還沒連上)時先提供,送出時版本不足會說明要更新主機服務。
     var supportsNewChatInWorkspace: Bool {
         guard traits.usesHostService, case .host = host else { return true }

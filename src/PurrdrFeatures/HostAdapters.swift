@@ -126,6 +126,8 @@ struct HostAdapterEnvironment {
     var operationTimings: @MainActor () -> OperationTimingSink? = { nil }
     /// 第一次連上 HTTPS 主機時看到它的身分指紋:存回主機設定(purrdr.ios#903)。
     var recordHostIdentity: @MainActor (HostKeyFingerprint, UUID) -> Void = { _, _ in }
+    /// 刪除中繼主機後,後台配對撤銷的結果(#1216):寫診斷事件用;參數是主機 id 與固定代碼。
+    var relayRemovalReport: @MainActor (UUID, RelayRemovalOutcome) -> Void = { _, _ in }
     /// 共用層診斷(#1211、#1219):三種傳輸的連線都接上它(host 只換成匿名序號)。
     var eventContext: @MainActor (_ host: String, _ transport: RelayTransportKind) -> RelayDiagnosticsContext? = { _, _ in nil }
 }
@@ -712,6 +714,7 @@ final class HTTPSHostAdapter: HostAdapter {
     /// 先刪推播配對再撤銷權杖(主機離線時權杖留在主機上,可在主機上撤銷);臨時連線用讀出的權杖。
     @discardableResult
     func cleanUpAfterRemoval(_ removal: HostRemoval) -> Task<DeviceKeyLeftBehind?, Never>? {
+        if case .relay(let relay) = removal.configuration.connection { return cleanUpRelay(removal, relay: relay) }
         guard case .https(let address) = removal.configuration.connection, let deviceToken = removal.deviceToken else { return nil }
         let host = removal.configuration
         let pairing = environment.hostService.pairing
@@ -727,6 +730,44 @@ final class HTTPSHostAdapter: HostAdapter {
             await connection.disconnect()
             try? await pairing.revoke(address: address, deviceToken: deviceToken, traffic: recorder)
         }
+        return nil
+    }
+}
+
+extension HTTPSHostAdapter {
+    /// 刪除中繼主機(#1216):不等待地依序做——主機上的推播配對(`push.remove`)、這支裝置的權杖(`device.revoke_self`),
+    /// 這兩步要經中繼連線,所以放在後台中繼配對撤銷之前;最後撤銷後台配對。任何一步失敗都不擋刪除。
+    /// 沒有後台工作階段(沒登入後台的組合)沒有憑證可撤銷:略過並記診斷。
+    private func cleanUpRelay(_ removal: HostRemoval, relay: RelayAddress) -> Task<DeviceKeyLeftBehind?, Never>? {
+        let host = removal.configuration
+        let access = environment.hostService
+        let report = environment.relayRemovalReport
+        let hostID = host.id
+        guard let runtime = access.relayRuntime else {
+            report(hostID, .skippedSignedOut)
+            return nil
+        }
+        let cleanup = RelayRemovalCleanup(
+            revoke: { try await runtime.session.revoke(keyHash: $0) }, pending: access.pendingRelayRevocations,
+            report: { outcome in Task { @MainActor in report(hostID, outcome) } })
+        let recorder = environment.traffic.recorder(for: hostID)
+        var hostSteps: (@Sendable () async -> Void)?
+        if let deviceToken = removal.deviceToken,
+            let connection = access.makeRelayConnection?(relay, { deviceToken }) as? HTTPSHostConnection
+        {
+            connection.attachTraffic(recorder)
+            let pushService = environment.pushService
+            let pushRemoval = pushService.flatMap { service in
+                service.store.keyHash(forHost: hostID.uuidString) != nil
+                    ? service.forget(hostID: hostID.uuidString, installer: service.hostServiceInstaller(connection: connection)) : nil
+            }
+            hostSteps = {
+                await pushRemoval?.value
+                _ = try? await HostServiceDeviceRevokeSelf(connection: connection).revoke()
+                await connection.disconnect()
+            }
+        }
+        Task { await cleanup.run(keyHash: relay.keyHash, hostSteps: hostSteps) }
         return nil
     }
 }

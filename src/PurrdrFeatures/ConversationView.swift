@@ -17,6 +17,9 @@ public struct ConversationView: View {
     @Environment(\.hitchRecorder) private var hitchRecorder
     @Environment(\.tracksReadingDrift) private var tracksReadingDrift
     @Environment(\.hostTheme) private var hostTheme
+    /// 檔案卡片的「在檔案中顯示」(#1142):對話所在的主機與切到檔案 tab 的動作。
+    @Environment(\.usageHost) private var usageHost
+    @Environment(\.revealInFiles) private var revealInFiles
     /// 列表的呼叫口(「跳到最新」、輸入列重排)與最近量到的可見高度。
     @State private var listHandle = ChatListHandle()
     /// 「跳到最新」是否已顯示(跟隨中延遲顯示,#476)。
@@ -44,7 +47,6 @@ public struct ConversationView: View {
 
     public var body: some View {
         content
-            .appPageTopEdge()
             .modifier(ConversationNavigationTitle(model: model))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -155,6 +157,8 @@ public struct ConversationView: View {
                 .environment(\.agentImages, AgentImageContext(
                     loads: model.agentFiles, scope: { [model] in model.fileAccessScope }, isAnchored: { [model] in model.hasFileAccessAnchor }))
                 .conversationCardContexts(model)
+                .environment(\.usageHost, usageHost)
+                .environment(\.revealInFiles, revealInFiles)
                 .environment(\.conversationPresenter, ConversationPresenter(
                     previewFile: { previewFile = $0 },
                     viewImage: { viewerItem = $0 },
@@ -185,8 +189,12 @@ public struct ConversationView: View {
         case .agentFile(let card):
             let display = AgentFileCardDisplay(file: card.file)
             let shareableFile = AgentFileOpenDisplay(state: model.agentFiles?.opens[card.file.path]).shareableFile
-            let kind = ChatListMenuKind.file(hasCopyableContent: display.copyableContent != nil, hasShareableFile: shareableFile != nil)
-            return ChatListMenuPlan.items(for: kind).map { menuEntry($0, card: card, display: display, shareableFile: shareableFile) }
+            let revealRoutes = revealInFilesRoutes(for: card.file.path)
+            let kind = ChatListMenuKind.file(
+                hasCopyableContent: display.copyableContent != nil, hasShareableFile: shareableFile != nil, canRevealInFiles: revealRoutes != nil)
+            return ChatListMenuPlan.items(for: kind).map {
+                menuEntry($0, card: card, display: display, shareableFile: shareableFile, revealRoutes: revealRoutes)
+            }
         case .shell(let run):
             let output = ShellRunDisplay(run: run).copyableOutput
             return ChatListMenuPlan.items(for: .shell(hasCopyableOutput: output != nil)).map { menuItem in
@@ -210,8 +218,20 @@ public struct ConversationView: View {
         }
     }
 
-    private func menuEntry(_ menuItem: ChatListMenuItem, card: AgentFileCard, display: AgentFileCardDisplay, shareableFile: URL? = nil) -> ChatListMenuEntry {
+    /// 「在檔案中顯示」要推入的資料夾路徑鏈(#1142);不該顯示(沒有注入、閘門沒過、不在允許的根目錄內)時是 `nil`。
+    private func revealInFilesRoutes(for path: String) -> [String]? {
+        guard let host = usageHost, let reveal = revealInFiles else { return nil }
+        return reveal.source(host).folderRoutes(forFile: path)
+    }
+
+    private func menuEntry(
+        _ menuItem: ChatListMenuItem, card: AgentFileCard, display: AgentFileCardDisplay, shareableFile: URL? = nil, revealRoutes: [String]? = nil
+    ) -> ChatListMenuEntry {
         switch menuItem {
+        case .revealInFiles:
+            ChatListMenuEntry(item: menuItem) {
+                if let host = usageHost, let revealRoutes { revealInFiles?.reveal(host, revealRoutes) }
+            }
         case .details:
             ChatListMenuEntry(item: menuItem) { presentedSheet = ConversationSheetContent(content: AnyView(AgentFileDetailsSheet(card: card, display: display))) }
         case .copyContent:

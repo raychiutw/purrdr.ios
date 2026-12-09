@@ -435,6 +435,9 @@ public actor DemoHost: HostChannel {
     /// 檔案頁與資料夾瀏覽看到的資料夾內容(含上傳的檔案);不存在是 `nil`。
     func directoryItems(at path: String) -> [DemoFolders.Item]? { folders.items(at: path) }
 
+    /// 主機檔案管理(`files.*`)讀寫 Demo 的資料夾樹。
+    func withFolders<Result>(_ body: (inout DemoFolders) -> Result) -> Result { body(&folders) }
+
     /// 上傳到資料夾(`folder.upload.*`):記下檔案(內容不保存);資料夾不存在是 `nil`,同名自動改名。
     func recordFolderUpload(folder: String, name: String, size: Int) -> FolderUploadOutcome? {
         folders.recordUpload(folder: folder, name: name, size: size)

@@ -46,8 +46,11 @@ public final class TopNavigationModel {
     public var newChatPreselection: NewChatPreselection?
     /// 等著匯入的主機分享連結(`purrdr://host?d=…`)或主機配對連結(`purrdr://pair?…`)。設定 tab 出現時帶入新增主機編輯器，之後清掉。
     public var pendingHostImport: URL?
-    /// 等著開編輯頁的主機(點了主機服務通知,#293)。設定 tab 出現時推入它的編輯器，之後清掉。
-    public var pendingHostEditor: UUID?
+    /// 等著開「主機服務」子頁的主機(點了主機服務通知,#293、#1146)。設定 tab 出現時推入[主機詳細頁, 主機服務]，之後清掉。
+    public var pendingHostService: UUID?
+    /// 要檔案 tab 開到哪個資料夾(聊天檔案卡片的「在檔案中顯示」,#1142);檔案 tab 套用後清掉。
+    package var pendingFilesReveal: FilesRevealRequest?
+    private var filesRevealSerial = 0
     /// 要開所有主機用量頁(點了方案用量通知或聊天面板的入口);設定 tab 開啟後清掉。
     public var pendingAllUsage = false
     /// 點了新裝置核准通知(#1016):核准提示看到它變動,就讓那台主機按過「稍後」的請求重新出現。`count` 讓連點同一台也算變動。
@@ -58,6 +61,8 @@ public final class TopNavigationModel {
     public var pendingSettingsHost: UUID?
     /// 要開帳號頁(點了每日上限通知、`purrdr://` 之外的入口,#852)。設定 tab 出現時推入，之後清掉。
     public var pendingAccount = false
+    /// 要開 Purrdr Plus 頁(`purrdr://plus`,ADR-0030)。設定 tab 出現時推入，之後清掉。
+    public var pendingPlus = false
 
     /// 對話欄顯示的 Agent(主機 + pane id,#39)。iPhone 與窄視窗時是推入的對話。
     public var selectedChat: ChatRoute? {
@@ -263,9 +268,16 @@ public final class TopNavigationModel {
         sheet = nil
     }
 
-    /// 點了主機服務通知：選設定 tab 並推入那台主機的編輯頁(主機服務區塊在那裡)。
-    public func openHostEditor(_ id: UUID) {
-        pendingHostEditor = id
+    /// 點了主機服務通知:選設定 tab 並推入那台主機的「主機服務」子頁(版本與更新在那裡,#1146、ADR-0029)。
+    public func openHostService(_ id: UUID) {
+        pendingHostService = id
+        tab = .settings
+        sheet = nil
+    }
+
+    /// 點了主機離線／已恢復通知:選設定 tab 並推入那台主機的詳細頁(狀態在那裡,#1146、ADR-0029)。
+    public func openHostPage(_ id: UUID) {
+        pendingSettingsHost = id
         tab = .settings
         sheet = nil
     }
@@ -277,6 +289,23 @@ public final class TopNavigationModel {
         sheet = nil
     }
 
+    /// 開 Purrdr Plus 頁:切到設定 tab,由設定 tab 在它的堆疊推入 `.plus` 路由(ADR-0030)。
+    public func openPlus() {
+        pendingPlus = true
+        tab = .settings
+        sheet = nil
+    }
+
+    /// 在檔案中顯示(#1142、ADR-0029):選取那台主機、切到檔案 tab,資料夾路徑鏈整條換掉(返回一層一層退回)。
+    /// 跨 tab 入口不記來源 tab,要回聊天就點聊天 tab。
+    package func revealInFiles(host: HostSelection, routes: [String], hosts: HostsModel) {
+        sheet = nil
+        if hosts.selection != host { hosts.select(host) }
+        filesRevealSerial += 1
+        pendingFilesReveal = FilesRevealRequest(host: host, routes: routes, serial: filesRevealSerial)
+        tab = .files
+    }
+
     /// 開所有主機用量頁:切到設定 tab。
     public func openAllUsage() {
         pendingAllUsage = true
@@ -285,16 +314,16 @@ public final class TopNavigationModel {
     }
 
     /// 點了通知(#668):收起 sheet;聊天類通知(已開出聊天)一律切回聊天 tab,不論目前在哪個 tab;
-    /// 主機服務通知開那台主機的編輯頁;每日上限通知切到設定 tab 開帳號頁;測試通知(`nil`)只收起 sheet、不換 tab。
+    /// 主機服務通知開那台主機的主機服務子頁、主機離線／恢復開主機詳細頁;每日上限通知切到設定 tab 開帳號頁;測試通知(`nil`)只收起 sheet、不換 tab。
     public func openPushDestination(_ destination: PushDestination?) {
         sheet = nil
         switch destination {
         case .chat(let route):
             tab = .chats
             openChat(route)
-        case .hostEditor(let id): openHostEditor(id)
+        case .hostService(let id): openHostService(id)
         case .accountNotifications: openAccount()
-        case .hostPage(let id): openHostEditor(id)
+        case .hostPage(let id): openHostPage(id)
         case .allUsage: openAllUsage()
         case .deviceApproval(let id):
             tab = .chats
@@ -309,7 +338,7 @@ public final class TopNavigationModel {
         isNewChatOpen = true
     }
 
-    /// Workspace 標題選單的「在此新增聊天」:推入新增聊天,預選那台主機與 Workspace。
+    /// 列長按選單的「在此新增聊天」:推入新增聊天,預選那台主機與 Workspace。
     public func startNewChat(inWorkspace workspaceID: String, on host: HostSelection) {
         openNewChat()
         newChatPreselection = NewChatPreselection(host: host, workspaceID: workspaceID)
@@ -366,8 +395,9 @@ public final class TopNavigationModel {
             tab = .chats
         case "plus":
             // 付費牆(#246):未加入會員也能從連結看方案。Plus 關閉(#676)時什麼都不做。
+            // 只有一種呈現(ADR-0030):切到設定 tab 推入 Purrdr Plus 頁,不再開 sheet。
             guard offersPlus else { return false }
-            sheet = .plus
+            openPlus()
         case "testing-content-size":
             // UI 測試不重啟換 Dynamic Type:`purrdr://testing-content-size?category=<類別>`,沒帶就回到系統字級。
             guard allowsTestingLinks else { return false }
@@ -432,8 +462,6 @@ public enum TopLevelTab: String, CaseIterable, Identifiable, Hashable, Sendable 
 
 /// 以 sheet 開啟的畫面(不是 tab)。
 public enum TopLevelSheet: String, Identifiable, Sendable {
-    /// Purrdr Plus 的付費牆與訂閱摘要(#28)。
-    case plus
     /// 第一次開啟的歡迎頁(#34)。
     case welcome
 

@@ -312,8 +312,10 @@ struct AccountView: View {
                         }
                     }
                     .accessibilityIdentifier("member.pushDevices")
+                    // 今日推播上限是帳號層級的數字,只在這裡顯示一次(ADR-0028)。
+                    if let usage = hosts?.pushUsage?.usage { PushUsageRow(usage: usage) }
                 } header: {
-                    Text("Notification Devices")
+                    Text("Notifications")
                         .foregroundStyle(.secondaryText)
                 }
             }
@@ -416,6 +418,7 @@ struct AccountView: View {
         await plus?.refresh()
         await model.signInDevices.load()
         await model.relayUsage.load(for: signedInMember)
+        await hosts?.pushUsage?.load()
     }
 
     private func startDeletion() {
@@ -446,11 +449,12 @@ struct AccountView: View {
                 .accessibilityIdentifier("account.hostSync.plus")
             }
         } header: {
-            Text("Host Sync")
-                .foregroundStyle(.secondaryText)
-        } footer: {
-            Text(HostSyncRows.footer)
-                .foregroundStyle(.secondaryText)
+            HStack {
+                Text("Host Sync")
+                    .foregroundStyle(.secondaryText)
+                Spacer()
+                HelpInfoButton(topic: .hostSync)
+            }
         }
     }
 
@@ -461,9 +465,6 @@ struct AccountView: View {
                 perform: { perform($0, plus: plus) }, manage: { managingSubscription = true })
         } header: {
             Text("Purrdr Plus")
-                .foregroundStyle(.secondaryText)
-        } footer: {
-            Text("Chat and terminal don’t need a member account or subscription.")
                 .foregroundStyle(.secondaryText)
         }
     }
@@ -519,9 +520,6 @@ struct SignInDevicesView: View {
                     // 整頁第一次載入:骨架(#626)。
                     RowsSkeleton(identifier: "account.signInDevices.loading")
                 }
-            } footer: {
-                Text("Signing out another device means it has to sign in again. To sign out this device, use Sign Out on the account page.")
-                    .foregroundStyle(.secondaryText)
             }
         }
         .appGroupedList()
@@ -724,8 +722,6 @@ struct SignInMethodsView: View {
                         }
                     }
                 }
-            } footer: {
-                Text("Keep at least one sign-in method. Adding or removing one asks you to confirm it’s you.")
             }
 
             let unlinked = SignInMethod.allCases.filter { member.identity($0) == nil }
@@ -777,14 +773,11 @@ struct MergeConfirmView: View {
                         .accessibilityIdentifier("member.merge.current")
                     MergeSideRow(title: "The other member", side: summary.other)
                         .accessibilityIdentifier("member.merge.other")
-                } footer: {
+                } footer: { // help:exempt 不能合併的原因(停用原因)
                     if !summary.canMerge {
                         Text("Members that both have an active subscription can’t be combined. Cancel one of them first.")
                             .accessibilityIdentifier("member.merge.blocked")
                     }
-                }
-                Section {} footer: {
-                    Text("You’ll confirm it’s you before the members are combined.")
                 }
             }
             .appGroupedList()

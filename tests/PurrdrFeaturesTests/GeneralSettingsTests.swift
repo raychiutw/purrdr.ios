@@ -26,19 +26,18 @@ struct GeneralSettingsTests {
                 == [.notifications, .appearance, .chatAndInput, .appLock, .demoMode])
     }
 
-    @Test("每一類推入對應的路由,標題等於那一列的文字")
+    @Test("每一類推入對應的路由")
     func routes() {
-        let expected: [(GeneralSettingsCategory, SettingsRoute, String)] = [
-            (.notifications, .generalNotifications, "Notifications"),
-            (.liveActivity, .liveActivity, "Live Activity"),
-            (.appearance, .generalAppearance, "Appearance"),
-            (.chatAndInput, .chatAndInput, "Chat and Input"),
-            (.appLock, .appLock, "App Lock"),
-            (.demoMode, .demoMode, "Demo Mode"),
+        let expected: [(GeneralSettingsCategory, SettingsRoute)] = [
+            (.notifications, .generalNotifications),
+            (.liveActivity, .liveActivity),
+            (.appearance, .generalAppearance),
+            (.chatAndInput, .chatAndInput),
+            (.appLock, .appLock),
+            (.demoMode, .demoMode),
         ]
-        for (category, route, title) in expected {
+        for (category, route) in expected {
             #expect(category.route == route)
-            #expect(route.title == .text(title))
         }
     }
 
@@ -86,20 +85,21 @@ struct GeneralSettingsSplitUsageTests {
         }
     }
 
-    @Test("通知頁:每台主機一列推入那台主機的通知子頁,通知裝置捷徑切到帳號頁路徑")
+    @Test("通知頁:每台主機一列推入那台主機的通知子頁,通知裝置只有說明文字、沒有捷徑(D1,ADR-0030)")
     func notificationsOverview() throws {
         let page = try SourceScan.file("GeneralSettingsPages.swift")
         #expect(page.contains("SettingsRoute.notifications("))
-        #expect(page.contains("flow.openPushDevices()"))
-        let routes = try SourceScan.file("SettingsRoute.swift")
-        #expect(routes.contains("func openPushDevices()"))
+        #expect(!page.contains("openPushDevices"))
+        #expect(!page.contains("SettingsRoute.pushDevices"))
+        #expect(!(try SourceScan.file("SettingsRoute.swift")).contains("func openPushDevices()"))
+        #expect(page.contains("HostHomeLayout.listsInNotifications"), "與主機詳細頁同一個判斷(W5)")
     }
 
     @Test("設定值仍綁同一個 SettingsModel(偏好的 UserDefaults 不變)")
     func settingsStayOnSettingsModel() throws {
         let page = try SourceScan.file("GeneralSettingsPages.swift")
         for binding in [
-            "$model.appearance", "$model.planUsageDisplay", "$model.returnSends", "$model.hapticsEnabled", "$model.undoSendSeconds",
+            "$model.appearance", "$model.returnSends", "$model.hapticsEnabled", "$model.undoSendSeconds",
         ] {
             #expect(page.contains(binding), "少了 \(binding)")
         }

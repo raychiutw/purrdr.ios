@@ -265,7 +265,7 @@ private struct EffortPage: View {
     }
 
     private var explanation: some View {
-        Text("Higher effort answers more thoroughly, but takes longer and uses your quota faster. Changes become the default for new sessions.")
+        Text("Higher effort answers more thoroughly, but takes longer and uses your plan usage faster. Changes become the default for new sessions.")
     }
 
     private func selection(_ slider: SlashPanelSlider) -> Binding<Int> {

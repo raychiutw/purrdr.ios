@@ -79,6 +79,7 @@ enum ProductionEnvironment {
                 return HostsDependencies(
                     stores: HostsStores(
                         hosts: KeychainHostStore(), selection: UserDefaultsHostSelectionStore(), currentHost: UserDefaultsCurrentHostStore(),
+                        chatSort: UserDefaultsChatSortStore(),
                         planUsageSelection: UserDefaultsPlanUsageSelectionStore(), usageDisplay: UsageDisplaySetting(defaults: .standard),
                         hostPicker: UserDefaultsHostPickerStore(), chatPreferences: UserDefaultsHostChatPreferencesStore(),
                         hostIcons: UserDefaultsHostIconStore(), conversationCache: cache, skeletonRowCounts: skeletonRowCounts,
@@ -88,6 +89,10 @@ enum ProductionEnvironment {
                         hostConsent: UserDefaultsHostWriteConsentStore(), demoConsent: InMemoryHostWriteConsentStore(),
                         // Agent 整合的同意與「之後再說」:每台主機一次,存在這支裝置(#828)。
                         agentIntegrationConsent: UserDefaultsAgentIntegrationConsent(),
+                        // 檔案管理的開關與同意:每台主機一份,存在這支裝置(#1136)。
+                        fileManagementSettings: UserDefaultsFileManagementSettings(),
+                        // 每個聊天上次用的模式(聊天或終端機):存在這支裝置(#1193)。
+                        chatModes: UserDefaultsChatModes(),
                         // 提問草稿(ADR-0020):app 重開還在,每台主機一個資料夾。
                         questionDraftsDirectory: URL.applicationSupportDirectory.appending(path: "QuestionDrafts", directoryHint: .isDirectory)),
                     demo: HostsDemo(
@@ -134,7 +139,7 @@ enum ProductionEnvironment {
             // 成功送出幾次 prompt 後請求評分(#34)。
             liveActivity: LaunchEnvironment.LiveActivityParts(
                 controller: SystemLiveActivityController(diagnostics: diagnosticEvents), snapshot: UserDefaultsLiveActivitySnapshot(),
-                widgets: SystemWidgetReloader()),
+                widgets: SystemWidgetReloader(), choices: UserDefaultsLiveActivityChoiceStore(isExistingUser: UserDefaults.standard.object(forKey: "welcomeSeen") != nil)),
             reviewPrompt: ReviewPrompt(store: UserDefaultsReviewPromptStore(), appVersion: version) {
                 let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
                 guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first else { return }

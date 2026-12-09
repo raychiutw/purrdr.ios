@@ -32,10 +32,13 @@ public struct FolderListing: Sendable, Equatable {
     public var path: String
     /// 資料夾在前,再依名稱。
     public var entries: [FolderEntry]
+    /// 還有下一頁時的游標(不透明字串,原樣帶回去);沒有下一頁是 `nil`。只有主機檔案管理(`files.list`)分頁。
+    public var nextCursor: String?
 
-    public init(path: String, entries: [FolderEntry]) {
+    public init(path: String, entries: [FolderEntry], nextCursor: String? = nil) {
         self.path = path
         self.entries = entries
+        self.nextCursor = nextCursor
     }
 
     /// 主機服務 `directory.list`(帶 `include_files`)的結果。`timeZone` 決定修改時間的年月日時分(預設用這支裝置的時區)。
@@ -55,7 +58,7 @@ public struct FolderListing: Sendable, Equatable {
     }
 
     /// 資料夾在前，再依名稱(不分大小寫)。
-    static func order(_ a: FolderEntry, _ b: FolderEntry) -> Bool {
+    package static func order(_ a: FolderEntry, _ b: FolderEntry) -> Bool {
         if (a.kind == .folder) != (b.kind == .folder) { return a.kind == .folder }
         let (x, y) = (a.name.lowercased(), b.name.lowercased())
         return x == y ? a.name < b.name : x < y
@@ -65,6 +68,14 @@ public struct FolderListing: Sendable, Equatable {
 /// 列出主機上一個資料夾的內容(檔案頁):`path` 為 `nil` 時是家目錄。實作是主機服務(`HostServiceFolderListing`)。
 public protocol HostFolderListing: Sendable {
     func list(_ path: String?) async throws -> FolderListing
+    /// 下一頁(`cursor` 是上一頁的 `nextCursor`;`nil` 是第一頁)。不分頁的實作不用寫:預設只回第一頁。
+    func list(_ path: String?, cursor: String?) async throws -> FolderListing
+}
+
+extension HostFolderListing {
+    public func list(_ path: String?, cursor: String?) async throws -> FolderListing {
+        try await list(path)
+    }
 }
 
 public enum HostFolderError: Error, Equatable {

@@ -1,7 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
-import PurrdrFeatures
+@testable import PurrdrFeatures
 import PurrdrTestSupport
 import Testing
 
@@ -223,13 +223,12 @@ struct HostOverviewTests {
         #expect(model.overview?.showsLoginShell == true)
     }
 
-    @Test("登入 Shell 入口不影響「⋯」選單與檔案 tab 的判斷(仍只看 SSH)")
+    @Test("登入 Shell 入口不影響「⋯」選單")
     func filesAndMenuUnchanged() async {
         let service = InMemoryHostService(features: ["login_shell"])
         let model = Self.httpsModel(connection: service.connection())
         await model.refreshOverviewFacts()
         #expect(model.overview?.showsLoginShell == true)
-        #expect(!model.selectedHostSupportsFiles)
     }
 
     @Test("唯讀裝置配對的 HTTPS 主機:線上·唯讀")
@@ -282,5 +281,29 @@ struct HostOverviewTests {
         await model.agentList.load()
         #expect(model.overview?.status == .herdrTooOld(version: "0.9.3"))
         #expect(model.overview?.showsUsage == false)
+    }
+}
+
+
+@Suite("主機狀態卡的連線方式一行(#1200)")
+struct HostTransportLineTests {
+    private func overview(_ connection: HostConfiguration.ConnectionMethod?, _ status: HostOverview.Status) -> HostOverview {
+        HostOverview(
+            host: .host(UUID()), name: "Studio Mac", icon: .default, status: status, connection: connection, herdrVersion: nil,
+            address: nil, showsUsage: false, showsHostService: false, showsLoginShell: false, canShare: false,
+            hasHostSettings: true, isSaved: true)
+    }
+
+    @Test("連線方式 × 狀態")
+    func table() {
+        #expect(overview(.relay, .online).transportLine == "Connected through Relay Mode")
+        #expect(overview(.relay, .readOnly).transportLine == "Connected through Relay Mode")
+        #expect(overview(.https, .online).transportLine == "Connected through Tailscale")
+        #expect(overview(.tailscaleSSH, .online).transportLine == "Connected through Tailscale")
+        #expect(overview(.https, .connecting).transportLine == "Connecting through Tailscale…")
+        #expect(overview(.relay, .offline(message: "x", lastConnected: nil)).transportLine == "Set to connect through Relay Mode")
+        #expect(overview(.openSSH, .online).transportLine == "Connected through SSH")
+        #expect(overview(.relay, .needsPairing).transportLine == nil)
+        #expect(overview(nil, .demo).transportLine == nil)
     }
 }

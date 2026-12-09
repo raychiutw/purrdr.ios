@@ -132,7 +132,7 @@ struct UsageContentView: View {
         if let section {
             if section.isUnsupported {
                 note(
-                    Text("Plan usage needs host service \(HostServiceRequirement.minimumVersion.description) or later. Update the host service on the host."),
+                    Text(verbatim: HostServiceUpdateHint.planUsage(minimum: HostServiceRequirement.minimumVersion.description)),
                     identifier: "usage.sheet.unsupported")
             } else {
                 ForEach(section.entries) { entry in
@@ -162,7 +162,7 @@ struct UsageContentView: View {
             note(Text("\(entry.agent.planUsageShortName) hasn’t reported plan usage yet."), identifier: "usage.sheet.noData")
         case .needsEnable:
             note(
-                Text("To see \(entry.agent.planUsageShortName)’s plan usage, turn on usage display for \(hostName)."), identifier: "usage.sheet.needsEnable")
+                Text("To see \(entry.agent.planUsageShortName)’s plan usage, turn on usage reading for \(hostName)."), identifier: "usage.sheet.needsEnable")
         case .failed(let failure):
             note(Text(verbatim: failure.text), identifier: "usage.sheet.failed")
         }

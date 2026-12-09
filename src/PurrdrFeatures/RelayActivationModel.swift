@@ -115,7 +115,8 @@ public enum RelayActivationProblem: Equatable, Sendable {
 /// 已存主機改用中繼模式(#1045):選了 → 一頁白話說明 → 一個主要按鈕 → 進度 → 完成。
 ///
 /// 只有已用 HTTPS 配對過、這支裝置有裝置權杖的主機能直接啟用:經那條既有連線請主機服務登錄中繼,
-/// 登記後先以中繼位址連線測試,通過才把這台主機的連線方式換成中繼(沒有備援連線、不自動切換),裝置權杖沿用。
+/// 登記後先以中繼位址連線測試,通過才把這台主機的連線方式換成中繼(沒有備援連線、不自動切換),裝置權杖沿用;
+/// 原本的連線設定記進先前連線(`HostConfiguration.alternateConnections`,只記錄),之後改回其他連線方式時預填(#1208)。
 /// SSH 主機與沒配對過的主機沒有裝置權杖,改走「用中繼配對」(新增主機時掃 QR code)。
 @MainActor
 @Observable
@@ -252,9 +253,9 @@ public final class RelayActivationModel {
             phase = .problem(.relayUnreachable)
             return
         }
-        var updated = host
+        // 原本的連線設定記進先前連線(#1208):之後改回去時預填。只記設定;裝置權杖沿用、不撤銷,祕密不動。
+        var updated = host.switchingConnection(to: .relay(address))
         updated.name = finalName
-        updated.connection = .relay(address)
         do {
             try save(updated)
             record("save_ok", since: started)
@@ -269,6 +270,12 @@ public final class RelayActivationModel {
         activatedHost = updated
         record("activation_done", since: started)
         phase = .done
+    }
+
+    /// 使用者在完成畫面按「完成」(#1198):交出已存下的主機,由編輯頁回到主機頁;還沒完成就沒有。
+    /// 已經在 `activate` 存下了,所以系統返回鍵不需要再儲存,效果與按「完成」相同。
+    public func finish() -> HostConfiguration? {
+        phase == .done ? activatedHost : nil
     }
 
     /// 診斷(#1211):只記固定代碼與毫秒(從 `since` 起算)。

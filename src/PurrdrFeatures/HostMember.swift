@@ -30,6 +30,8 @@ struct HostMemberEnvironment {
     var hostConsent: any HostWriteConsentStore = InMemoryHostWriteConsentStore()
     /// 各主機的 Agent 整合同意與「之後再說」(#828)。
     var agentIntegrationConsent: any AgentIntegrationConsentStoring = InMemoryAgentIntegrationConsent()
+    /// 各主機的檔案管理開關、同意與「之後再說」(#1136)。
+    var fileManagementSettings: any FileManagementSettingsStoring = InMemoryFileManagementSettings()
     /// 各主機的提問草稿存放(ADR-0020、#807):每台主機各自一個資料夾(`pruneDrafts` 只清這台看板上沒有的草稿);`nil` 是不存(測試、Demo)。
     var questionDrafts: @MainActor (HostSelection) -> (any QuestionDraftStoring)? = { _ in nil }
 
@@ -77,6 +79,17 @@ package final class HostMember {
     let deviceApprovals: DeviceApprovalsModel?
     /// 這台主機的能力組(adapter 交出,含每項沒有的原因)。
     let capabilities: HostCapabilities
+    /// 檔案 tab 的閘門(#1134):看主機服務的檔案管理能力;成員重建時一起丟掉。
+    let fileManagementGate: FileManagementGate
+    /// 檔案 tab 預覽下載的快取資料夾(#1137)。
+    let filesBrowseDirectory: URL
+    /// 這台主機的檔案管理開關(#1136):每台主機只建一次;撥動後重新判斷檔案 tab 的閘門。
+    private(set) lazy var fileManagementSwitch = FileManagementSwitchModel(
+        store: environment.fileManagementSettings, hostKey: host.storedValue,
+        isReadOnly: { [state] in state.readOnly.isReadOnly }, didChange: { [fileManagementGate] in Task { await fileManagementGate.refresh() } })
+    /// 聊天檔案卡片的「在檔案中顯示」資料來源(#1142):閘門狀態加允許的根目錄;成員重建時一起丟掉。
+    private(set) lazy var revealInFilesSource = RevealInFilesSource(
+        gate: fileManagementGate, reader: capabilities.hostServiceConnection.value)
     let environment: HostMemberEnvironment
     /// 這台主機的連線方式性質(經不經主機服務、怎麼偵測 Agent):由建立成員的一側依 adapter 交進來。
     let traits: HostAdapterTraits
@@ -107,6 +120,10 @@ package final class HostMember {
         let channel = capabilities.channel
         self.channel = channel
         self.capabilities = capabilities
+        let fileManagementSettings = environment.fileManagementSettings
+        let fileManagementKey = host.storedValue
+        fileManagementGate = FileManagementGate(
+            reader: capabilities.hostServiceConnection.value, isSwitchedOn: { fileManagementSettings.isOn(hostKey: fileManagementKey) })
         uploader = capabilities.uploads
         gitChanges = capabilities.git
         sendWhenDoneHost = capabilities.sendWhenDone.value
@@ -135,6 +152,9 @@ package final class HostMember {
         if push.state == .on { Task { await push.updatePluginIfNeeded() } }
         actions.mutedChanged = { muted in Task { await push.syncMuted(muted) } }
         sessionStatus = capabilities.sessionStatus
+        // 檔案 tab 預覽下載的資料夾(#1137):在這台主機的下載資料夾底下,刪除主機時一起清。
+        filesBrowseDirectory = AgentFileLoads.defaultDownloadDirectory
+            .appending(path: hostID, directoryHint: .isDirectory).appending(path: "browse", directoryHint: .isDirectory)
         // 點開的檔案依主機分資料夾，刪除主機時一起清(#228)。
         agentFiles = AgentFileLoads(
             fetcher: capabilities.files,

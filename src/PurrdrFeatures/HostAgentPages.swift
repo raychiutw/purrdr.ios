@@ -9,7 +9,7 @@ struct HostNotificationsRow: View {
     var body: some View {
         Section {
             NavigationLink(value: SettingsRoute.notifications(host)) {
-                HostRowLabel(title: "Notifications")
+                HostRowLabel(title: "Host Notifications")
             }
             .accessibilityIdentifier("hosts.notifications")
         }
@@ -57,7 +57,8 @@ struct HostNotificationsPage: View {
     }
 }
 
-/// Agent 列表子頁(#854):這台主機的每種 Agent,點一種再進一層。開著的才顯示用量、才能在這台主機新增聊天。
+/// Agent 列表子頁(#854、#1148):每種 Agent 一組——啟用開關在最上層(列上 switch),
+/// 下一列進詳細頁,需要設定時直接標「Needs Setup」(讀這台主機的整合狀態)。開著的才顯示用量、才能在這台主機新增聊天。
 struct HostAgentsPage: View {
     let host: HostSelection
     let model: HostAgentSettingsModel
@@ -66,25 +67,21 @@ struct HostAgentsPage: View {
     var body: some View {
         List {
             Group {
-                Section {
-                    ForEach(model.rows) { row in
-                        NavigationLink(value: SettingsRoute.agent(host, row.agent)) {
+                ForEach(model.rows) { row in
+                    Section {
+                        Toggle(isOn: Binding(get: { row.isEnabled }, set: { model.setEnabled(row.agent, $0) })) {
                             HStack(spacing: 12) {
                                 AgentKindAvatar(kind: AgentID(herdrName: row.agent.canonicalName))
                                     .accessibilityHidden(true)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(verbatim: row.name)
-                                    (row.isEnabled ? Text("On") : Text("Off"))
-                                        .font(.footnote)
-                                        .foregroundStyle(.secondaryText)
-                                }
+                                Text(verbatim: row.name)
                             }
+                        }
+                        .accessibilityIdentifier("hosts.agents.\(row.agent.canonicalName)")
+                        NavigationLink(value: SettingsRoute.agent(host, row.agent)) {
+                            badge(for: row)
                         }
                         .accessibilityIdentifier("hosts.agents.row.\(row.agent.canonicalName)")
                     }
-                } footer: {
-                    Text("Turned-on Agents show their usage and can start new chats on this host. When you add a host, Purrdr finds the Agents on it. You can also turn on one it didn’t find.")
-                        .foregroundStyle(.secondaryText)
                 }
             }
             .listRowBackground(AppSurface.groupedRow)
@@ -96,9 +93,33 @@ struct HostAgentsPage: View {
         }
         .accessibilityIdentifier("hosts.agents.page")
     }
+
+    /// 列的狀態徽章(W2):需要設定(橙)、沒偵測到、已停用(次要色);都不是就顯示「Details」。
+    @ViewBuilder
+    private func badge(for row: HostAgentSettingsModel.Row) -> some View {
+        let id = "hosts.agents.row.\(row.agent.canonicalName)"
+        switch AgentSetupPresentation.badge(row, status: integration?.status(for: row.agent)) {
+        case .needsSetup:
+            Label("Needs Setup", systemImage: "exclamationmark.circle")
+                .foregroundStyle(.orange)
+                .accessibilityIdentifier("\(id).needsSetup")
+        case .notDetected:
+            Label("Not found", systemImage: "questionmark.circle")
+                .foregroundStyle(.secondaryText)
+                .accessibilityIdentifier("\(id).notDetected")
+        case .turnedOff:
+            Label("Off", systemImage: "circle.slash")
+                .foregroundStyle(.secondaryText)
+                .accessibilityIdentifier("\(id).off")
+        case nil:
+            Text("Details")
+        }
+    }
 }
 
-/// 某種 Agent 的詳細頁(#854,第 4 層):啟用開關、偵測結果、整合狀態;Claude Code 另有 Hook 與手機核准(ADR-0020),Antigravity 另有手機核准(#970)。
+/// 某種 Agent 的詳細頁(#854,第 4 層;#1148):上面是偵測結果,整合與 Hook(ADR-0020:Claude Code 的 Hook、
+/// Antigravity 的手機核准、Codex 標題設定)收在預設收起的「Advanced」裡;需要設定時預設展開。
+/// 啟用開關在上一層的列表頁,這裡不重複。
 struct HostAgentDetailPage: View {
     let agent: AgentID
     let model: HostAgentSettingsModel
@@ -106,43 +127,61 @@ struct HostAgentDetailPage: View {
     let statusModels: HostStatusModels?
     let isReadOnly: Bool
 
+    @State private var advancedExpanded: Bool?
+
     var body: some View {
         List {
             Group {
                 if let row = model.row(for: agent) {
                     Section {
-                        Toggle(isOn: Binding(get: { row.isEnabled }, set: { model.setEnabled(agent, $0) })) {
-                            HStack(spacing: 12) {
-                                AgentKindAvatar(kind: AgentID(herdrName: agent.canonicalName))
-                                    .accessibilityHidden(true)
-                                Text(verbatim: row.name)
-                            }
+                        HStack(spacing: 12) {
+                            AgentKindAvatar(kind: AgentID(herdrName: agent.canonicalName))
+                                .accessibilityHidden(true)
+                            Text(verbatim: row.name)
                         }
-                        .accessibilityIdentifier("hosts.agents.\(agent.canonicalName)")
                         if let detection = detectionText(row.detection) {
                             detection
-                                .font(.footnote)
+                                .font(.footnote) // help:exempt 偵測狀態,非說明
                                 .foregroundStyle(.secondaryText)
                                 .accessibilityIdentifier("hosts.agents.\(agent.canonicalName).detection")
                         }
-                        if let integration, row.isEnabled, row.detection == .detected, integration.status(for: agent) != .fine,
-                            integration.status(for: agent) != .unknown
-                        {
-                            AgentIntegrationRow(
-                                agentName: row.name, status: integration.status(for: agent),
-                                canInstall: integration.canInstall && !isReadOnly,
-                                install: { Task { await integration.requestInstall(agent) } }, agent: agent)
+                    }
+                    Section {
+                        Button {
+                            advancedExpanded = !isExpanded(row)
+                        } label: {
+                            HStack {
+                                Text("Advanced")
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .rotationEffect(.degrees(isExpanded(row) ? 90 : 0))
+                                    .foregroundStyle(.secondaryText)
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        .listAction()
+                        .accessibilityValue(isExpanded(row) ? Text("Expanded") : Text("Collapsed"))
+                        .accessibilityIdentifier("hosts.agents.advanced")
+                    }
+                    if isExpanded(row) {
+                        if let integration, showsIntegration(row, integration) {
+                            Section {
+                                AgentIntegrationRow(
+                                    agentName: row.name, status: integration.status(for: agent),
+                                    canInstall: integration.canInstall && !isReadOnly,
+                                    install: { Task { await integration.requestInstall(agent) } }, agent: agent)
+                            }
+                        }
+                        if agent == .claude, let claudeHooks = statusModels?.claudeHooks {
+                            ClaudeHooksSection(model: claudeHooks)
+                        }
+                        if agent == .agy, let antigravityHooks = statusModels?.antigravityHooks {
+                            AntigravityHooksSection(model: antigravityHooks)
+                        }
+                        if agent == .codex, let codexTitle = statusModels?.codexTitle {
+                            CodexPaneTitleSection(model: codexTitle)
                         }
                     }
-                }
-                if agent == .claude, let claudeHooks = statusModels?.claudeHooks {
-                    ClaudeHooksSection(model: claudeHooks)
-                }
-                if agent == .agy, let antigravityHooks = statusModels?.antigravityHooks {
-                    AntigravityHooksSection(model: antigravityHooks)
-                }
-                if agent == .codex, let codexTitle = statusModels?.codexTitle {
-                    CodexPaneTitleSection(model: codexTitle)
                 }
             }
             .listRowBackground(AppSurface.groupedRow)
@@ -157,6 +196,19 @@ struct HostAgentDetailPage: View {
         // Agent 整合的同意畫面(#828):每台主機同意一次;對話框掛在觸發安裝的這一頁。
         .agentIntegrationConsent(integration)
         .accessibilityIdentifier("hosts.agents.detail")
+    }
+
+    /// 使用者點過就照使用者的;沒點過時,需要設定(或安裝中、剛裝好要重開)就預設展開。
+    private func isExpanded(_ row: HostAgentSettingsModel.Row) -> Bool {
+        if let advancedExpanded { return advancedExpanded }
+        guard let integration else { return false }
+        return AgentSetupPresentation.needsSetup(row, status: integration.status(for: agent)) || showsIntegration(row, integration)
+    }
+
+    /// 整合列的出現條件(同改版前):已啟用、偵測到、狀態不是最新或讀不到。
+    private func showsIntegration(_ row: HostAgentSettingsModel.Row, _ integration: AgentIntegrationModel) -> Bool {
+        row.isEnabled && row.detection == .detected && integration.status(for: agent) != .fine
+            && integration.status(for: agent) != .unknown
     }
 
     private func detectionText(_ detection: HostAgentSettingsModel.Detection) -> Text? {

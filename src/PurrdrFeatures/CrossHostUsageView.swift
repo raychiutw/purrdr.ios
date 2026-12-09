@@ -16,6 +16,7 @@ struct CrossHostUsageView: View {
 
     var body: some View {
         List {
+            displaySection
             if model.accounts.isEmpty {
                 emptyState
             } else {
@@ -37,6 +38,18 @@ struct CrossHostUsageView: View {
 
     // MARK: 內容
 
+    /// 「用量顯示:已用／剩餘」(ADR-0028):全 app 唯一的入口,直接寫共用設定,主機首頁、聊天面板、頂列環與列表小環立即跟著變。
+    private var displaySection: some View {
+        Section {
+            Picker("Usage Display", selection: Binding(get: { display.display }, set: { display.display = $0 })) {
+                Text("Used").tag(PlanUsageModel.Display.used)
+                Text("Remaining").tag(PlanUsageModel.Display.remaining)
+            }
+            .pickerStyle(.inline)
+            .accessibilityIdentifier("crossHostUsage.display")
+        }
+    }
+
     private var emptyState: some View {
         Section {
             if model.isLoading {
@@ -44,7 +57,7 @@ struct CrossHostUsageView: View {
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .accessibilityIdentifier("crossHostUsage.loading")
             } else {
-                Text("No plan usage yet. Pull down to check again.")
+                Text("No plan usage yet. Turn on usage reading from a host’s page in Settings, then pull down to check again.")
                     .foregroundStyle(.secondaryText)
                     .accessibilityIdentifier("crossHostUsage.empty")
             }
@@ -61,7 +74,7 @@ struct CrossHostUsageView: View {
         } header: {
             Text(verbatim: title(for: account))
                 .foregroundStyle(.secondaryText)
-        } footer: {
+        } footer: { // help:exempt 資料狀態(更新時間、主機),非說明
             footer(for: account)
         }
     }
@@ -99,9 +112,6 @@ struct CrossHostUsageView: View {
         Section {
             Toggle("Show Email Addresses", isOn: $showsEmail)
                 .accessibilityIdentifier("crossHostUsage.showEmail")
-        } footer: {
-            Text("Email addresses stay on this device. The same account on several hosts is shown once.")
-                .foregroundStyle(.secondaryText)
         }
     }
 }

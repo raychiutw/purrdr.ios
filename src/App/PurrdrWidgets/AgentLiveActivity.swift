@@ -3,19 +3,19 @@ import PurrdrNotificationContent
 import SwiftUI
 import WidgetKit
 
-/// 鎖定畫面與動態島的即時動態:一張卡看最多 5 個 Agent,「需要你」優先;只能點開,沒有任何按鈕動作。
+/// 鎖定畫面與動態島的即時動態:一張卡看最多 3 個 Agent(每列各自能點,空白處開聊天列表),「需要你」優先;只能點開,沒有任何按鈕動作。
 struct AgentLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: PurrdrActivityAttributes.self) { context in
             AgentCardView(content: context.state)
                 .padding()
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .widgetURL(context.state.rows.first.map { LiveActivityLink(row: $0).url } ?? LiveActivityLink.overviewURL)
+                .widgetURL(LiveActivityLink.overviewURL)
                 .activityBackgroundTint(nil)
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.center) {
-                    AgentCardView(content: context.state, maximumRows: 3)
+                    AgentCardView(content: context.state, maximumRows: LiveActivityRules.maximumRows)
                 }
             } compactLeading: {
                 Image(systemName: context.state.needsYou > 0 ? "exclamationmark.bubble.fill" : "ellipsis.circle.fill")
@@ -29,7 +29,7 @@ struct AgentLiveActivity: Widget {
                     .foregroundStyle(context.state.needsYou > 0 ? Color.orange : Color.blue)
                     .accessibilityLabel(Text(context.state.needsYou > 0 ? "\(context.state.needsYou) need you" : "Agents are working"))
             }
-            .widgetURL(context.state.rows.first.map { LiveActivityLink(row: $0).url } ?? LiveActivityLink.overviewURL)
+            .widgetURL(LiveActivityLink.overviewURL)
         }
     }
 }

@@ -17,7 +17,7 @@ struct SettingsTab: View {
     /// 等著匯入的主機分享連結(深層連結帶進來的);開啟後清掉。
     @Binding var importURL: URL?
     /// 等著開編輯頁的主機(點了主機服務通知);開啟後清掉。
-    @Binding var editHostID: UUID?
+    @Binding var hostServiceID: UUID?
     /// 要直接開新增主機引導(Agent 列表空狀態的「新增主機」);開啟後清掉。
     @Binding var addHost: Bool
     /// 要直接開所有主機用量頁(點了方案用量通知或聊天面板的入口);開啟後清掉。
@@ -26,6 +26,8 @@ struct SettingsTab: View {
     @Binding var openHostID: UUID?
     /// 要直接開帳號頁(點了每日上限通知);開啟後清掉。
     @Binding var openAccountPage: Bool
+    /// 要直接開 Purrdr Plus 頁(`purrdr://plus`,ADR-0030);開啟後清掉。
+    @Binding var openPlusPage: Bool
     /// 一般設定各頁、支援與關於用的 App 設定內容(#853)。
     let settings: GeneralSettings
 
@@ -34,8 +36,11 @@ struct SettingsTab: View {
     @State private var entry = AccountEntryFlow()
     @State private var statusCache = HostStatusCache()
     @State private var actionError: DisplayedError?
+    /// 這支裝置剛做過購買或恢復購買。冷啟動時 Plus 狀態讀回來也是 hasPlus 由 false 變 true,
+    /// 但那不是剛開通,不能把 `purrdr://plus` 剛開的 Plus 頁收掉(訂閱管理入口在那裡,App Store 3.1.2)。
+    @State private var plusTracker = PlusActivationTracker()
 
-    /// 存好或完成引導後回到根頁。
+    /// 新增主機引導完成、刪除主機後回到根頁;連線設定與配對完成改退回上一層(`flow.finishCurrentPage()`)。
     private func finish() {
         flow.path = []
     }
@@ -54,11 +59,18 @@ struct SettingsTab: View {
         .onChange(of: flow.entryPagesOnPath) { _, pages in applyEntryPagesFromStack(pages) }
         .onChange(of: flow.isOnAccount) { _, isOnAccount in if !isOnAccount { entry.reset() } }
         .onChange(of: isEntryFinished) { _, finished in if finished { flow.signInFinished() } }
-        .onChange(of: hasPlus) { previous, current in if !previous, current { flow.plusActivated() } }
+        .onChange(of: plus?.isWorking == true) { _, working in
+            plusTracker.workChanged(isWorking: working, hasPlus: hasPlus)
+        }
+        .onChange(of: hasPlus) { previous, current in
+            if plusTracker.hasPlusChanged(from: previous, to: current) { flow.plusActivated() }
+        }
+        .onChange(of: hosts.hosts.map(\.id)) { _, ids in flow.pruneMissingHosts(existing: Set(ids)) }
+        .externalEntryAlert(flow: flow)
         .onAppear(perform: openPendingImport)
         .onChange(of: importURL) { openPendingImport() }
-        .onAppear(perform: openPendingEditor)
-        .onChange(of: editHostID) { openPendingEditor() }
+        .onAppear(perform: openPendingHostService)
+        .onChange(of: hostServiceID) { openPendingHostService() }
         .onAppear(perform: openPendingAdd)
         .onChange(of: addHost) { openPendingAdd() }
         .onAppear(perform: openPendingAllUsage)
@@ -66,7 +78,9 @@ struct SettingsTab: View {
         .onAppear(perform: openPendingHost)
         .onChange(of: openHostID) { openPendingHost() }
         .onAppear(perform: openPendingAccount)
+        .onAppear(perform: openPendingPlus)
         .onChange(of: openAccountPage) { openPendingAccount() }
+        .onChange(of: openPlusPage) { openPendingPlus() }
     }
 
     // MARK: - 帳號
@@ -92,13 +106,12 @@ struct SettingsTab: View {
         if flow.entryPagesOnPath != shownEntryPath { flow.showEntryPages(shownEntryPath) }
     }
 
-    /// 帳號頁的 Purrdr Plus 頁:功能列只是說明(通知裝置只有帳號頁一個父路由)。
+    /// 設定 tab 的 Purrdr Plus 頁(`purrdr://plus` 也開這頁,ADR-0030):功能列只是說明。
     private var plusFeatures: PlusFeatureLinks {
         PlusFeatureLinks(
             status: PlusFeatureStatus(
                 notifyingHostCount: hosts.hostPushes.notifyingHostNames.count,
-                deviceCount: hosts.pushDevices.flatMap { $0.hasLoaded ? $0.devices.count : nil }),
-            destination: nil)
+                deviceCount: hosts.pushDevices.flatMap { $0.hasLoaded ? $0.devices.count : nil }))
     }
 
     private var accountPage: some View {
@@ -148,12 +161,14 @@ struct SettingsTab: View {
                 } onAdded: { hosts.didSave($0) } hostPush: { id in
                     hosts.hostPushes.first { $0.host == .host(id) }
                 } onPair: { flow.openPairing(of: $0) }
+                .registered(in: flow)
             case .importGuide(let url):
                 AddHostGuideScreen(make: { (try? hosts.screens.makeImportGuide(url)) ?? hosts.screens.makeAddHostGuide() }) { _ in
                     finish()
                 } onAdded: { hosts.didSave($0) } hostPush: { id in
                     hosts.hostPushes.first { $0.host == .host(id) }
                 } onPair: { flow.openPairing(of: $0) }
+                .registered(in: flow)
             case .relayImport(let url):
                 RelayImportScreen(
                     decision: hosts.screens.relayImportDecision(for: url), make: hosts.screens.makeRelayPairing,
@@ -167,10 +182,11 @@ struct SettingsTab: View {
                         hosts.hosts.first { $0.id == id }.flatMap { try? hosts.screens.makePairingGuide(for: $0) } ?? hosts.screens.makeAddHostGuide()
                     }
                 ) { _ in
-                    finish()
+                    flow.finishCurrentPage()
                 } onAdded: { hosts.didSave($0) } hostPush: { id in
                     hosts.hostPushes.first { $0.host == .host(id) }
                 } onPair: { flow.openPairing(of: $0) }
+                .registered(in: flow)
             case .connectionSettings:
                 // 連線設定:連線方式、位址、登入、配對碼與測試連線;名稱與圖示在詳細頁改。
                 HostEditorView(
@@ -180,9 +196,9 @@ struct SettingsTab: View {
                     // 編輯已存主機不改選取中主機(在設定瀏覽的不一定是選取中那台)。
                     hosts.didSave(host, selectingHost: route.hostID == nil)
                     statusCache.invalidate(host.id)
-                    finish()
+                    flow.finishCurrentPage()
                 } onIconSaved: {
-                    finish()
+                    flow.finishCurrentPage()
                 }
                 .appPageContentWidth()
             case .hostServiceUpdate(let id):
@@ -194,6 +210,8 @@ struct SettingsTab: View {
                         flow.path.removeLast()
                     }
                     .appPageContentWidth()
+                } else {
+                    SettingsPageUnavailable()
                 }
             case .hostServiceInstall(let id):
                 if let installer = hosts.hosts.first(where: { $0.id == id }).flatMap({ hosts.hostServiceInstaller(for: $0) }) {
@@ -201,11 +219,15 @@ struct SettingsTab: View {
                         installer: installer, workingAgentCount: { @MainActor in hosts.workingAgentCount(on: id) }
                     ) { flow.path.removeLast() }
                         .appPageContentWidth()
+                } else {
+                    SettingsPageUnavailable()
                 }
             case .share(let id):
                 if let host = hosts.hosts.first(where: { $0.id == id }), let link = hosts.shareLink(for: id) {
                     HostShareView(name: host.name, link: link)
                         .appPageContentWidth()
+                } else {
+                    SettingsPageUnavailable()
                 }
             case .loginShell(let selection):
                 LoginShellTool(hosts: hosts, host: selection)
@@ -216,14 +238,20 @@ struct SettingsTab: View {
             case .plus:
                 if let plus {
                     PlusView(model: plus, member: member, features: plusFeatures)
+                } else {
+                    SettingsPageUnavailable()
                 }
             case .pushDevices:
                 if let pushDevices = hosts.pushDevices {
                     PushDevicesView(model: pushDevices, canRename: hasPlus)
+                } else {
+                    SettingsPageUnavailable()
                 }
             case .signInMethods:
                 if case .signedIn(let signedInMember) = member.phase {
                     SignInMethodsView(model: member, member: signedInMember)
+                } else {
+                    SettingsPageUnavailable()
                 }
             case .signInDevices:
                 SignInDevicesView(model: member.signInDevices)
@@ -236,13 +264,15 @@ struct SettingsTab: View {
                 HostNotificationsPage(
                     hosts: hosts, host: selection, member: member, openAccount: { flow.requestSignIn() },
                     pair: { flow.path.append(.pairGuide($0)) })
-                    .navigationTitle("Notifications")
+                    .navigationTitle("Host Notifications")
                     .hidesCollapsedTitle()
             case .agents(let selection):
                 if let model = statusCache.agentSettings(for: selection, hosts: hosts) {
                     HostAgentsPage(host: selection, model: model, integration: hosts.member(for: selection).agentIntegrationModel())
                         .navigationTitle("Agent")
                         .hidesCollapsedTitle()
+                } else {
+                    SettingsPageUnavailable()
                 }
             case .agent(let selection, let agent):
                 if let model = statusCache.agentSettings(for: selection, hosts: hosts) {
@@ -252,18 +282,24 @@ struct SettingsTab: View {
                         isReadOnly: hosts.overview(for: selection)?.status == .readOnly)
                         .navigationTitle(Text(verbatim: model.row(for: agent)?.name ?? agent.canonicalName))
                         .hidesCollapsedTitle()
+                } else {
+                    SettingsPageUnavailable()
                 }
             case .hostService(let id):
                 if let models = statusCache.models(for: id, hosts: hosts) {
                     HostServicePage(hosts: hosts, hostID: id, models: models)
                         .navigationTitle("Host Service")
                         .hidesCollapsedTitle()
+                } else {
+                    SettingsPageUnavailable()
                 }
             case .pairedDevices(let id):
                 if let devices = statusCache.models(for: id, hosts: hosts)?.pairedDevices {
                     PairedDevicesPage(model: devices)
                         .navigationTitle("Paired Devices")
                         .hidesCollapsedTitle()
+                } else {
+                    SettingsPageUnavailable()
                 }
             case .hostName(let id):
                 if let overview = hosts.overview(for: .host(id)) {
@@ -274,6 +310,8 @@ struct SettingsTab: View {
                     onSaved: { actionError = nil })
                         .navigationTitle("Name")
                         .hidesCollapsedTitle()
+                } else {
+                    SettingsPageUnavailable()
                 }
             case .appearance(let id):
                 if let overview = hosts.overview(for: .host(id)) {
@@ -282,20 +320,26 @@ struct SettingsTab: View {
                         hosts: hosts, hostID: id, settings: settings,
                         canChangeHostSettings: HostHomeLayout.showsAdvanced(overview, settings: settings),
                         isReadOnly: overview.status == .readOnly)
-                        .navigationTitle("Appearance")
+                        .navigationTitle("Host Appearance")
                         .hidesCollapsedTitle()
+                } else {
+                    SettingsPageUnavailable()
                 }
             case .advanced(let id):
                 if let overview = hosts.overview(for: .host(id)) {
                     HostAdvancedPage(settings: hosts.member(for: .host(id)).settings(), isReadOnly: overview.status == .readOnly)
                         .navigationTitle("Advanced")
                         .hidesCollapsedTitle()
+                } else {
+                    SettingsPageUnavailable()
                 }
             case .generalNotifications:
-                GeneralNotificationsPage(hosts: hosts, member: member, flow: flow)
+                GeneralNotificationsPage(hosts: hosts, member: member)
             case .liveActivity:
                 if let model = settings.liveActivity {
                     LiveActivitySettingsPage(model: model, settings: settings.model)
+                } else {
+                    SettingsPageUnavailable()
                 }
             case .generalAppearance:
                 AppearanceSettingsPage(model: settings.model)
@@ -304,10 +348,14 @@ struct SettingsTab: View {
             case .appLock:
                 if let appLock = settings.appLock {
                     AppLockSettingsPage(lock: appLock)
+                } else {
+                    SettingsPageUnavailable()
                 }
             case .demoMode:
                 if let demo = settings.demo {
                     DemoModeSettingsPage(demo: demo)
+                } else {
+                    SettingsPageUnavailable()
                 }
             case .support:
                 SupportSettingsPage(model: settings.model, openWelcome: settings.openWelcome)
@@ -356,11 +404,11 @@ struct SettingsTab: View {
         if RelayImportDecision.isRelayLink(url) {
             Task {
                 await member.restoreIfUnknown()
-                flow.path = [.relayImport(url)]
+                flow.openExternalImport([.relayImport(url)])
             }
             return
         }
-        flow.path = [(try? hosts.screens.makeImportGuide(url)) != nil ? .importGuide(url) : .importFailed]
+        flow.openExternalImport([(try? hosts.screens.makeImportGuide(url)) != nil ? .importGuide(url) : .importFailed])
     }
 
     private func openPendingAdd() {
@@ -381,11 +429,17 @@ struct SettingsTab: View {
         flow.openAccount()
     }
 
-    private func openPendingEditor() {
-        guard let id = editHostID else { return }
-        editHostID = nil
+    private func openPendingPlus() {
+        guard openPlusPage else { return }
+        openPlusPage = false
+        flow.openPlus()
+    }
+
+    private func openPendingHostService() {
+        guard let id = hostServiceID else { return }
+        hostServiceID = nil
         guard hosts.canOpenInSettings(id) else { return }
-        flow.openEditor(of: id)
+        flow.openHostService(of: id)
     }
 
     private func openPendingHost() {
@@ -418,7 +472,7 @@ private struct SettingsRootView: View {
                 if let message = actionError ?? hosts.loadError {
                     Section {
                         ErrorLabel(message.text, area: "Settings", error: message.descriptor)
-                            .font(.footnote)
+                            .font(.footnote) // help:exempt 錯誤訊息,非說明
                             .accessibilityIdentifier("hosts.error")
                     }
                 }
@@ -538,7 +592,7 @@ private struct AccountCardRow: View {
                     title
                         .fontWeight(.semibold)
                     subtitle
-                        .font(.footnote)
+                        .font(.footnote) // help:exempt 帳號列副標(身分資料),非說明
                         .foregroundStyle(.secondaryText)
                 }
             }
@@ -581,7 +635,7 @@ private struct SettingsHostRow: View {
                 HStack(spacing: 6) {
                     HostStatusIndicator(status: overview.status)
                     overview.status.titleText
-                        .font(.footnote)
+                        .font(.footnote) // help:exempt 主機狀態文字,非說明
                         .foregroundStyle(.secondaryText)
                 }
             }
@@ -627,7 +681,7 @@ final class HostStatusCache {
         agentSettingsCache[id] = nil
     }
 
-    /// 已配對 HTTPS 主機才有。
+    /// 已存且已確認的主機(HTTPS 與 SSH 橋接)才有。
     func models(for id: UUID, hosts: HostsModel) -> HostStatusModels? {
         if let existing = cache[id] { return existing }
         guard let connection = hosts.hostStatusConnection(for: id), let host = hosts.hosts.first(where: { $0.id == id }) else { return nil }
@@ -638,5 +692,16 @@ final class HostStatusCache {
             acknowledgeOrphan: { [weak hosts] in hosts?.acknowledgePossibleOrphan(on: id) })
         cache[id] = models
         return models
+    }
+}
+
+/// 目的頁取不到它要的資料時(例如主機已被移除):說明原因,不留空白頁(#1145)。
+/// 主機被移除會由 `SettingsFlow.pruneMissingHosts` 退回上一層。
+struct SettingsPageUnavailable: View {
+    var body: some View {
+        ContentUnavailableView(
+            "This Page Isn’t Available", systemImage: "questionmark.folder",
+            description: Text("The host may have been removed. Go back to continue."))
+            .accessibilityIdentifier("settings.pageUnavailable")
     }
 }

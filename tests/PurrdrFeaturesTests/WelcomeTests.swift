@@ -44,7 +44,7 @@ struct WelcomeTests {
         navigation.launched(welcome: WelcomeModel(store: InMemoryWelcomeStore(hasSeen: true)))
         #expect(navigation.sheet == nil)
 
-        navigation.sheet = .plus
+        navigation.sheet = .welcome
         navigation.showWelcome()
         #expect(navigation.sheet == .welcome)
     }
@@ -69,7 +69,7 @@ struct WelcomeTests {
         let navigation = TopNavigationModel()
         navigation.startDemoMode(hosts: empty)
         navigation.tab = .files
-        navigation.sheet = .plus
+        navigation.sheet = .welcome
 
         navigation.endDemoMode(hosts: empty)
 
@@ -83,7 +83,7 @@ struct WelcomeTests {
         saved.load()
         navigation.startDemoMode(hosts: saved)
         navigation.tab = .settings
-        navigation.sheet = .plus
+        navigation.sheet = .welcome
 
         navigation.endDemoMode(hosts: saved)
 

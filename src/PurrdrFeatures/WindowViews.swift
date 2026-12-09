@@ -4,7 +4,7 @@ import SwiftUI
 
 // MARK: - 對話欄
 
-/// 兩欄的對話欄：選取的 Agent 對話(可再推入它的終端機);沒選時「選一個對話」(行為規格 F20)。
+/// 兩欄的對話欄：選取的 Agent 對話(可切到它的終端機模式);沒選時「選一個對話」(行為規格 F20)。
 struct WindowDetail: View {
     let hosts: HostsModel
     let navigation: TopNavigationModel
@@ -52,12 +52,8 @@ struct WindowDetailContent: View {
             ConversationScreen(
                 model: hosts.member(for: route.host).conversation(route, sessionID: hosts.agentList.sessionID(of: route)),
                 makeTerminal: { hosts.member(for: route.host).terminal(paneID: $0, title: $1) }, window: navigation, route: route,
-                layoutSnapshot: { hosts.agentList.snapshot(for: route.host) },
-                openLayoutTarget: { target in
-                    switch target {
-                    case .chat(let paneID), .terminal(let paneID): navigation.openChat(ChatRoute(host: route.host, paneID: paneID))
-                    }
-                })
+                // 上次用的模式(聊天或終端機,#1193);切換時即時記下。
+                initialMode: hosts.chatMode(for: route), modeChanged: { hosts.setChatMode($0, for: route) })
                 .environment(\.usageHost, route.host)
         } else {
             ContentUnavailableView("Select a Chat", systemImage: "bubble.left.and.bubble.right")
@@ -114,7 +110,8 @@ private struct PaneWindowContent: View {
         case .chat:
             ConversationScreen(
                 model: hosts.member(for: route.host).conversation(route, sessionID: window.sessionID),
-                makeTerminal: { hosts.member(for: route.host).terminal(paneID: $0, title: $1) })
+                makeTerminal: { hosts.member(for: route.host).terminal(paneID: $0, title: $1) },
+                initialMode: hosts.chatMode(for: route), modeChanged: { hosts.setChatMode($0, for: route) })
             .environment(\.usageHost, route.host)
             // 「需要你」橫幅(#539):自己的聊天不算;點了在主視窗開那個聊天並帶到前面,沒有主視窗就開新的 Pane 視窗。
             .environment(\.needsYouBanner, NeedsYouBannerContext(merged: hosts.agentList, windowChat: route, open: openFromBanner))

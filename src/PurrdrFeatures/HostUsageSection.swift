@@ -55,21 +55,25 @@ struct HostUsageSection: View {
                     }
                 if let message = model.message {
                     ErrorLabel(message.text, area: "HostUsage", error: message.descriptor)
-                        .font(.footnote)
+                        .font(.footnote) // help:exempt 錯誤訊息,非說明
                         .accessibilityIdentifier("usage.message")
                 }
                 if model.canTurnOff { options }
             } header: {
                 // 查詢的生命週期掛在標題上:區塊在畫面上才查,離開或進背景就停(Section 本身沒有單一的出現與消失)。
-                Text("Plan Usage")
-                    .foregroundStyle(.secondaryText)
-                    .task(id: scenePhase == .active) {
-                        refresh.action = { [model] in await model.refresh() }
-                        if scenePhase == .active { model.appeared() } else { model.disappeared() }
-                    }
-                    .onDisappear { model.disappeared() }
-            } footer: {
-                footer
+                HStack {
+                    Text("Plan Usage")
+                        .foregroundStyle(.secondaryText)
+                        .task(id: scenePhase == .active) {
+                            refresh.action = { [model] in await model.refresh() }
+                            if scenePhase == .active { model.appeared() } else { model.disappeared() }
+                        }
+                        .onDisappear { model.disappeared() }
+                    Spacer()
+                    HelpInfoButton(topic: .usageReading)
+                }
+            } footer: { // help:exempt 資料更新時間,非說明
+                footerNote
             }
         }
     }
@@ -97,12 +101,12 @@ struct HostUsageSection: View {
             EmptyView()
         case .needsConsent, .confirming:
             VStack(alignment: .leading, spacing: 8) {
-                Text("To see \(copy.shortName)’s plan usage, turn on usage display for \(hostName).")
+                Text("To see \(copy.shortName)’s plan usage, turn on usage reading for \(hostName).")
                     .foregroundStyle(.secondaryText)
                 Button {
                     Task { await model.requestConsent() }
                 } label: {
-                    Text("Turn On Usage Display")
+                    Text("Turn On Usage Reading")
                         .fontWeight(.semibold)
                         .frame(minHeight: 44)
                 }
@@ -117,7 +121,7 @@ struct HostUsageSection: View {
         case .turningOff:
             progress(copy.restoringTitle)
         case .unsupportedConnection:
-            Text("Plan usage needs host service \(HostServiceRequirement.minimumVersion.description) or later. Update the host service on the host.")
+            Text(verbatim: HostServiceUpdateHint.planUsage(minimum: HostServiceRequirement.minimumVersion.description))
                 .foregroundStyle(.secondaryText)
                 .frame(minHeight: 44, alignment: .leading)
                 .accessibilityIdentifier("usage.unsupported")
@@ -185,19 +189,10 @@ struct HostUsageSection: View {
 
     // MARK: 說明
 
-    /// 查詢方式(DESIGN.md)與來源說明。
+    /// 資料更新時間(查詢方式的說明改放 `HelpTopic.usageReading`)。
     @ViewBuilder
-    private var footer: some View {
+    private var footerNote: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if let cost = model.cost {
-                Group {
-                    if cost.refreshesAutomatically {
-                        Label("Uses no tokens or data · Refreshes automatically while open", systemImage: "arrow.clockwise")
-                    } else {
-                        Label("Uses data, not tokens · Pull down to check again", systemImage: "hand.draw")
-                    }
-                }
-            }
             if case .loaded(let usage) = model.state, !model.cards.isEmpty {
                 copy.footnote(PlanUsagePresentation.asOf(usage, now: .now))
             }

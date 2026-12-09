@@ -86,7 +86,35 @@ public final class HostEditorModel {
         set {
             chosenMethod = newValue
             if let newValue, !isPortEdited { portText = String(newValue.defaultPort) }
+            if let newValue { applyPreviousConnection(for: newValue) }
         }
+    }
+
+    /// 已存的中繼主機改選其他連線方式(#1208 C):用改用中繼前記下的設定預填位址、Port、帳號與登入方式,
+    /// 使用者只要確認並測試連線;沒有紀錄就維持空白。只預填一次(同一個畫面再切回去不覆蓋使用者改過的內容)。
+    private func applyPreviousConnection(for method: HostConfiguration.ConnectionMethod) {
+        guard let existing, existing.connectionMethod == .relay, method != .relay, !prefilled.contains(method),
+              let previous = existing.previousConnection(method) else { return }
+        prefilled.insert(method)
+        if let settings = previous.ssh {
+            address = settings.endpoint.host
+            loadPort(settings.endpoint.port)
+            username = settings.endpoint.username
+            herdrPath = settings.herdr.path == "herdr" ? "" : settings.herdr.path
+            herdrSession = settings.herdr.session ?? ""
+            authentication = previous.authentication ?? .deviceKey
+        } else if let hostService = previous.hostService {
+            loadHostService(hostService)
+        }
+    }
+
+    /// 已用先前連線預填過的連線方式。
+    private var prefilled: Set<HostConfiguration.ConnectionMethod> = []
+
+    /// 已存的中繼主機先前使用過的連線方式(#1208):編輯頁用白話提示「先前使用:…」,沒有紀錄是空的。
+    public var previousConnectionMethods: [HostConfiguration.ConnectionMethod] {
+        guard existing?.connectionMethod == .relay else { return [] }
+        return existing?.previousConnectionMethods ?? []
     }
     /// OpenSSH 的登入方式。預設用這支裝置的金鑰。
     public var authentication: HostConfiguration.OpenSSHAuthentication = .deviceKey
@@ -136,6 +164,9 @@ public final class HostEditorModel {
     public var isChoosingRelayActivation: Bool {
         isEditing && connectionMethod == .relay && existing?.connectionMethod != .relay
     }
+
+    /// 中繼啟用完成後(#1205):主機已在連線測試通過時存下,畫面上的名稱、圖示與連線方式再改不會套用,所以鎖住、不誤導。
+    public var isIdentityLocked: Bool { isChoosingRelayActivation && relayActivation?.phase == .done }
 
     /// 已存的中繼主機:連線沒有可編輯的欄位,只能改名稱與圖示。
     private var isEditingRelayHost: Bool { existing?.connectionMethod == .relay && connectionMethod == .relay }
@@ -391,7 +422,10 @@ public final class HostEditorModel {
 
     /// 編輯既有主機、登入方式沒變時，可以不重新輸入祕密。
     public var hasStoredSecret: Bool {
-        existing?.connectionMethod == .openSSH && existing?.authentication == authentication && authentication != .deviceKey
+        guard authentication != .deviceKey else { return false }
+        if existing?.connectionMethod == .openSSH { return existing?.authentication == authentication }
+        // 改用中繼前是 OpenSSH(#1208):祕密還在,登入方式沒變就沿用。
+        return existing?.connectionMethod == .relay && existing?.previousConnection(.openSSH)?.authentication == authentication
     }
 
     /// 目前信任的指紋(已存或剛確認)。顯示用。

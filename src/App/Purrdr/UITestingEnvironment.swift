@@ -95,7 +95,8 @@ enum UITestingEnvironment {
             seedTraffic: seedTraffic,
             // 只在記憶體計數、不叫出系統的評分對話框(會擋住後面的操作)。
             liveActivity: LaunchEnvironment.LiveActivityParts(
-                controller: NoLiveActivityController(areActivitiesEnabled: !configuration.disablesLiveActivity), snapshot: InMemoryLiveActivitySnapshot(), widgets: NoWidgetReloader()),
+                controller: NoLiveActivityController(areActivitiesEnabled: !configuration.disablesLiveActivity), snapshot: InMemoryLiveActivitySnapshot(), widgets: NoWidgetReloader(),
+                choices: InMemoryLiveActivityChoiceStore(LiveActivityChoices(hintAcknowledged: true))),
             reviewPrompt: ReviewPrompt(store: InMemoryReviewPromptStore(), appVersion: version) {},
             // 送出可撤回(#300):預設關閉(其他測試送出不等倒數);`-uiTestingUndoSend` 開 10 秒倒數。
             undoSendSeconds: undoSendSeconds,
@@ -126,14 +127,18 @@ enum UITestingEnvironment {
         return HostsDependencies(
             stores: HostsStores(
                 hosts: EphemeralHostStore(hosts: seededHosts(seeded)), selection: InMemoryHostSelectionStore(configuration.selectsDemo ? .demo : nil),
-                currentHost: InMemoryCurrentHostStore(), planUsageSelection: InMemoryPlanUsageSelectionStore(),
+                currentHost: InMemoryCurrentHostStore(), chatSort: InMemoryChatSortStore(), planUsageSelection: InMemoryPlanUsageSelectionStore(),
                 usageDisplay: UsageDisplaySetting(), hostPicker: InMemoryHostPickerStore(),
                 // 每次啟動都從空白的釘選、靜音與主機圖示開始,不讀寫這台模擬器的 UserDefaults。
                 chatPreferences: InMemoryHostChatPreferencesStore(), hostIcons: InMemoryHostIconStore(),
                 conversationCache: MemoryFrontedConversationCache(base: InMemoryConversationCache()),
                 skeletonRowCounts: InMemorySkeletonRowCountStore(), offlineQueues: InMemoryOfflineQueueStore(),
                 hostConsent: InMemoryHostWriteConsentStore(), demoConsent: InMemoryHostWriteConsentStore(),
-                agentIntegrationConsent: InMemoryAgentIntegrationConsent()),
+                agentIntegrationConsent: InMemoryAgentIntegrationConsent(),
+                // 檔案管理開關預設關(ADR-0031);UI 測試的檔案流程預設視為已開啟。
+                fileManagementSettings: InMemoryFileManagementSettings(defaultsOn: true),
+                // 每次啟動都從「沒有記錄(聊天)」開始(#1193)。
+                chatModes: InMemoryChatModes()),
             demo: HostsDemo(
                 channel: demo, files: DemoHostFileFetcher(),
                 // 示範主機在 UI 測試要明確開啟(`-demoCompanions`),其他測試的列表才不會多出它們的列(正式的 Demo 模式一律有)。

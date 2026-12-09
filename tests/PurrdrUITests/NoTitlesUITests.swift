@@ -4,6 +4,9 @@ import XCTest
 /// 一律在 XXXL 字級驗(使用者的字級);「導覽列裡沒有靜態文字」就是沒有標題與副標題。
 final class NoTitlesUITests: XCTestCase {
     private static let xxxl = "UICTContentSizeCategoryXXXL"
+    /// 聊天列表是兩行式的列(#1224),Demo 只有三列,XXXL 一個畫面放得下、列表不會捲動,大標題就不會收合;
+    /// 驗「收合後不留小標題」要內容真的超過一個畫面,所以用輔助使用字級(AX5)。
+    private static let ax5 = "UICTContentSizeCategoryAccessibilityXXXL"
 
     override func setUp() {
         continueAfterFailure = false
@@ -59,12 +62,18 @@ final class NoTitlesUITests: XCTestCase {
     }
 
     /// 第一階 tab(聊天):最上面有大標題,往下捲、大標題收合後導覽列沒有文字,捲回最上面大標題回來。
+    /// 字級用 AX5:內容要超過一個畫面才捲得動(XXXL 的三列放得下,見 `ax5`)。
     @MainActor
-    func testFirstLevelTabHasNoCollapsedTitleAtXXXL() {
-        let app = XCUIApplication.launchUITesting(contentSize: Self.xxxl)
+    func testFirstLevelTabHasNoCollapsedTitleAtAX5() {
+        let app = XCUIApplication.launchUITesting(contentSize: Self.ax5)
         XCTAssertTrue(app.topBarTitle("Chats").waitUntilExists(timeout: 15), "最上面沒有大標題")
         let list = app.collectionViews.firstMatch
+        let firstRow = app.element("spaces.tab.demo/w1:t1")
+        let topBefore = (try? firstRow.snapshot())?.frame.minY
         for _ in 0..<4 { list.swipeUp() }
+        // 前提:列表真的捲動了(否則大標題本來就不會收合,斷言會恆真或恆假)。
+        let topAfter = (try? firstRow.snapshot())?.frame.minY
+        XCTAssertNotEqual(topBefore, topAfter, "列表沒有捲動,測試前提不成立")
         XCTAssertTrue(UITestWait.until(timeout: 5) { !app.topBarTitle("Chats").exists }, "往下捲後導覽列還留著標題:\(navigationTexts(app))")
         for _ in 0..<8 { list.swipeDown() }
         XCTAssertTrue(app.topBarTitle("Chats").waitUntilExists(timeout: 5), "捲回最上面大標題沒有回來")

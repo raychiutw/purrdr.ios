@@ -3,8 +3,16 @@ import Observation
 import PurrdrAgentFeatures
 import PurrdrCore
 
-/// 設定 tab 內 push 的畫面(ADR-0025):單一路徑模型,每個路由有標題與父路由。
+/// 設定 tab 內 push 的畫面(ADR-0025):單一路徑模型;「返回」的唯一真相是 NavigationStack 的 path,不另養父路由或標題(#1145)。
 enum SettingsRoute: Hashable {
+    /// 新增主機引導的各種入口(引導頁本身,不含其他設定頁)。
+    var isHostGuide: Bool {
+        switch self {
+        case .addHost, .importGuide, .pairGuide: true
+        default: false
+        }
+    }
+
     /// 主機詳細頁(標題是主機名稱);在設定瀏覽主機不改選取中主機。
     case host(HostSelection)
     /// 新增主機引導(#341)。
@@ -71,61 +79,6 @@ enum SettingsRoute: Hashable {
     case support
     /// 關於:版本、隱私權政策、授權(#853)。
     case about
-
-    /// 頁面標題:等於父頁上點進來的那一列的文字。
-    var title: SettingsRouteTitle {
-        switch self {
-        case .host(let selection): .hostName(selection)
-        case .addHost, .importGuide, .relayImport: .text("Add Host")
-        case .importFailed: .text("Can’t Add This Host")
-        case .pairGuide: .text("Enter Pairing Code")
-        case .connectionSettings: .text("Connection Settings")
-        case .share: .text("Share…")
-        case .hostServiceUpdate: .text("How to Update the Host Service")
-        case .hostServiceInstall: .text("Install or Update the Host Service")
-        case .loginShell: .text("Login Shell")
-        case .allUsage: .text("Usage on All Hosts")
-        case .account: .text("Account")
-        case .plus: .text("Purrdr Plus")
-        case .pushDevices: .text("Notification Devices")
-        case .signInMethods: .text("Sign-In Methods")
-        case .signInDevices: .text("Signed-In Devices")
-        case .accountEntry(.signIn): .text("Sign In")
-        case .accountEntry: .text("Join as a Member")
-        case .notifications: .text("Notifications")
-        case .agents: .text("Agent")
-        case .agent(_, let agent): .agentName(agent)
-        case .hostService: .text("Host Service")
-        case .pairedDevices: .text("Paired Devices")
-        case .hostName: .text("Name")
-        case .appearance: .text("Appearance")
-        case .advanced: .text("Advanced")
-        case .generalNotifications: .text("Notifications")
-        case .liveActivity: .text("Live Activity")
-        case .generalAppearance: .text("Appearance")
-        case .chatAndInput: .text("Chat and Input")
-        case .appLock: .text("App Lock")
-        case .demoMode: .text("Demo Mode")
-        case .support: .text("Support")
-        case .about: .text("About")
-        }
-    }
-
-    /// 父路由;`nil` 是設定根頁。
-    var parent: SettingsRoute? {
-        switch self {
-        case .host, .addHost, .importGuide, .relayImport, .importFailed, .allUsage, .account,
-            .generalNotifications, .liveActivity, .generalAppearance, .chatAndInput, .appLock, .demoMode, .support, .about:
-            nil
-        case .plus, .pushDevices, .signInMethods, .signInDevices, .accountEntry: .account
-        case .pairGuide(let id), .connectionSettings(let id), .share(let id), .hostServiceUpdate(let id),
-            .hostServiceInstall(let id), .hostService(let id), .hostName(let id), .appearance(let id), .advanced(let id):
-            .host(.host(id))
-        case .pairedDevices(let id): .hostService(id)
-        case .loginShell(let selection), .notifications(let selection), .agents(let selection): .host(selection)
-        case .agent(let selection, _): .agents(selection)
-        }
-    }
 
     /// 路由所屬的主機 id(範例主機與沒有主機的頁面是 `nil`)。
     var hostID: UUID? {
@@ -204,14 +157,6 @@ enum GeneralSettingsCategory: Equatable, CaseIterable {
     }
 }
 
-/// 路由的標題:固定文字(英文 key,由畫面本地化)或某台主機的名稱。
-enum SettingsRouteTitle: Equatable {
-    case text(String)
-    case hostName(HostSelection)
-    /// Agent 的顯示名稱(例如 Claude Code)。
-    case agentName(AgentID)
-}
-
 extension SettingsRoute: HidesTabBarOnPush {
     /// 只有登入 Shell 隱藏;其餘頁保留 tab bar。
     var hidesTabBar: Bool {
@@ -231,6 +176,38 @@ final class SettingsFlow {
         }
     }
 
+    /// 目前畫面上的新增主機引導(由引導畫面登記;弱參照,畫面離開後自然失效)。
+    weak var activeGuide: AddHostGuideModel?
+    /// 引導進行中收到外部連結、等使用者決定是否放棄引導時,連結要換成的路徑(F10、#1163)。
+    var pendingExternalEntry: [SettingsRoute]?
+
+    /// 路徑停在新增主機引導(含匯入、配對引導)而且使用者已填了東西。
+    var isGuideInProgress: Bool {
+        guard let last = path.last, last.isHostGuide else { return false }
+        return activeGuide?.hasProgress == true
+    }
+
+    /// 外部連結(`purrdr://pair`、`purrdr://host`)要開引導:引導進行中先問,沒進度就照原行為換路徑。
+    func openExternalImport(_ route: [SettingsRoute]) {
+        if isGuideInProgress {
+            pendingExternalEntry = route
+        } else {
+            path = route
+        }
+    }
+
+    /// 使用者選放棄目前引導、開連結。
+    func acceptExternalEntry() {
+        guard let route = pendingExternalEntry else { return }
+        pendingExternalEntry = nil
+        path = route
+    }
+
+    /// 使用者選繼續目前引導:連結丟掉。
+    func keepGuideAgainstExternalEntry() {
+        pendingExternalEntry = nil
+    }
+
     /// 要求登入時原頁以上(含)的層數;登入完成時退回這麼多層。`nil` 是沒有登入要求。
     private var signInReturnDepth: Int?
 
@@ -244,9 +221,9 @@ final class SettingsFlow {
         path.append(.host(selection))
     }
 
-    /// 從外部(主機服務通知)開那台主機的編輯器:換掉原本推入的畫面。
-    func openEditor(of id: UUID) {
-        path = [.host(.host(id)), .connectionSettings(id)]
+    /// 從外部(主機服務通知)開那台主機的「主機服務」子頁:換掉原本推入的畫面,返回回到主機詳細頁(#1146、ADR-0029)。
+    func openHostService(of id: UUID) {
+        path = [.host(.host(id)), .hostService(id)]
     }
 
     /// 引導最後一頁的「Pair This Host First」:換成那台主機的配對引導。
@@ -264,9 +241,21 @@ final class SettingsFlow {
         path = [.account]
     }
 
-    /// 一般設定通知頁的「通知裝置」捷徑:通知裝置只從帳號頁進,深度與其他入口一致,所以換成帳號頁的路徑。
-    func openPushDevices() {
-        path = [.account, .pushDevices]
+    /// 開 Purrdr Plus 頁(`purrdr://plus`,ADR-0030):換成只有 Plus 頁的路徑,返回回設定根頁。
+    func openPlus() {
+        path = [.plus]
+    }
+
+    /// 存好或配對完成:退回上一層(從主機詳細頁進來就回到那台主機,#1145)。沒有上一層時什麼也不做。
+    func finishCurrentPage() {
+        if !path.isEmpty { path.removeLast() }
+    }
+
+    /// 主機被移除(例如另一台裝置同步刪掉)時,把那台主機的子頁連同之後的畫面一起退回(#1145)。
+    /// 範例主機與沒有主機的頁不受影響。
+    func pruneMissingHosts(existing: Set<UUID>) {
+        guard let index = path.firstIndex(where: { route in route.hostID.map { !existing.contains($0) } ?? false }) else { return }
+        path = Array(path.prefix(index))
     }
 
     /// 需要登入的入口(主機頁通知與主機同步的「登入」):在同一個堆疊推入帳號頁,登入完成後回到原頁。
@@ -330,4 +319,28 @@ final class SettingsFlow {
 struct HostDeletionRequest: Equatable {
     var id: UUID
     var name: String
+}
+
+
+/// 「hasPlus 由 false 變 true 時,要不要把 Plus 頁收回」的判斷(從 `SettingsTab` 的 onChange 抽出,可單測)。
+/// 只有這支裝置做過購買或恢復購買才收回:冷啟動時 Plus 狀態非同步讀回也是 false 變 true,
+/// 那不是剛開通,不能收掉 `purrdr://plus` 剛開的 Plus 頁(訂閱管理入口在那裡,App Store 3.1.2)。
+struct PlusActivationTracker: Equatable {
+    private(set) var workSeen = false
+
+    /// `plus?.isWorking` 改變。開始做事就記下;做完(含失敗、取消)仍沒有 Plus 就重設,
+    /// 免得之後讀回訂閱被當成剛開通。
+    mutating func workChanged(isWorking: Bool, hasPlus: Bool) {
+        if isWorking {
+            workSeen = true
+        } else if !hasPlus {
+            workSeen = false
+        }
+    }
+
+    /// `hasPlus` 改變。回傳是否該收回 Plus 頁;不論結果都重設。
+    mutating func hasPlusChanged(from previous: Bool, to current: Bool) -> Bool {
+        defer { workSeen = false }
+        return !previous && current && workSeen
+    }
 }

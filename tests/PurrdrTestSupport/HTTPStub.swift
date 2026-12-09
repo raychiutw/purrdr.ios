@@ -71,6 +71,10 @@ public final class HTTPStub: Sendable {
 
     /// 這個方法與路徑的請求依序得到這些回應，用完之後一直回最後一個。
     public func on(_ method: String, _ path: String, _ replies: Reply...) {
+        on(method, path, replies: replies)
+    }
+
+    public func on(_ method: String, _ path: String, replies: [Reply]) {
         state.withLock { $0.routes["\(method) \(path)"] = replies }
     }
 

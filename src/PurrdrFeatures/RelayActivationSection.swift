@@ -2,13 +2,13 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 
-/// 編輯已存主機時選了「中繼模式」(#1045):一段白話說明、一個主要按鈕、進度,完成後回到主機頁。
+/// 編輯已存主機時選了「中繼模式」(#1045):一段白話說明、一個主要按鈕、進度,完成後停在原頁、按「Done」才回到主機頁(#1198)。
 /// 文字一步一句,不寫技術名詞;狀態與文案在 `RelayActivationModel`。
 struct RelayActivationSection: View {
     @Bindable var model: RelayActivationModel
     /// 主機名稱欄目前的內容(空白用原本的名稱)。
     let name: String
-    /// 啟用完成、已存下:交給編輯頁的儲存後動作(回到主機頁)。
+    /// 使用者按「Done」:交給編輯頁的儲存後動作(回到主機頁)。
     let onActivated: (HostConfiguration) -> Void
 
     var body: some View {
@@ -20,15 +20,13 @@ struct RelayActivationSection: View {
                 Text("This host isn’t paired with this device yet. Add it again with Relay Mode: tap + in Hosts, then choose Relay Mode.")
                     .accessibilityIdentifier("hostEditor.relay.needsPairing")
             }
-        } footer: {
-            Text("Company devices may flag a long encrypted connection to another country. Ask your IT team first.")
-                .foregroundStyle(.secondaryText)
-                .accessibilityIdentifier("hostEditor.relayMonitoringWarning")
+        } header: {
+            HStack {
+                Spacer()
+                HelpInfoButton(topic: .relayMonitoring)
+            }
         }
         .task { await model.prepare() }
-        .onChange(of: model.phase) { _, phase in
-            if phase == .done, let host = model.activatedHost { onActivated(host) }
-        }
     }
 
     @ViewBuilder
@@ -45,8 +43,14 @@ struct RelayActivationSection: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("hostEditor.relay.working")
         case .done:
-            Label("Relay Mode is on", systemImage: "checkmark.circle.fill")
-                .accessibilityIdentifier("hostEditor.relay.done")
+            VStack(alignment: .leading, spacing: 6) {
+                Label("Relay Mode is on", systemImage: "checkmark.circle.fill")
+                    .font(.headline)
+                Text("This host now connects through Relay Mode.")
+                Text("It’s saved. To change the name, tap Done, then open Name on the host page.")
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("hostEditor.relay.done")
         case .problem(let problem):
             VStack(alignment: .leading, spacing: 6) {
                 ErrorLabel(problem.headline, area: "RelayActivation", error: ErrorDescriptor(category: "relay_activation", code: problem.recordCode))
@@ -58,13 +62,23 @@ struct RelayActivationSection: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("hostEditor.relay.problem")
         }
-        Button {
-            Task { await model.activate(name: name) }
-        } label: {
-            Text("Turn On Relay Mode")
+        if model.phase == .done {
+            Button {
+                if let host = model.finish() { onActivated(host) }
+            } label: {
+                Text("Done")
+            }
+            .listAction()
+            .accessibilityIdentifier("hostEditor.relay.finish")
+        } else {
+            Button {
+                Task { await model.activate(name: name) }
+            } label: {
+                Text("Turn On Relay Mode")
+            }
+            .listAction()
+            .disabled(!model.canActivate)
+            .accessibilityIdentifier("hostEditor.relay.activate")
         }
-        .listAction()
-        .disabled(!model.canActivate)
-        .accessibilityIdentifier("hostEditor.relay.activate")
     }
 }

@@ -11,9 +11,9 @@ struct ChevronPushUsageTests {
         #expect(!layout.contains("*SpacesLayoutSheet*"), "版面圖不再是 sheet")
         #expect(!layout.contains("*SheetCloseToolbar*"), "下一頁左上是系統返回,不放關閉鈕")
         #expect(layout.contains("struct SpacesLayoutPage"))
+        // 聊天「⋯」選單的「顯示版面」已移除(#1193):版面圖只剩列表長按選單的入口。
         let list = try SourceScan.file("AgentListView.swift")
-        #expect(!list.contains(".sheet(isPresented: $showsLayout"), "聊天的「顯示版面」要 push")
-        #expect(list.contains(".navigationDestination(isPresented: $showsLayout)"))
+        #expect(!list.contains("*showsLayout*"), "聊天畫面不再有顯示版面")
         let actions = try SourceScan.file("WorkspaceActionsViews.swift")
         #expect(!actions.contains("case layout("), "列表的版面圖不再走 sheet 列舉")
         #expect(!actions.contains("navigationDestination(item:"), "版面圖與聊天只用路徑的單一目的地機制(#641)")
@@ -45,10 +45,10 @@ struct ChevronPushUsageTests {
         #expect(usage.contains(".navigationDestination(for: DataUsageHostRoute.self)"))
     }
 
-    @Test("Plus 功能列推入對應頁,不換成帳號 sheet,也不自己畫 >")
+    @Test("Plus 功能列是純說明列(#853、#1154):不推頁、不換成帳號 sheet,也不自己畫 >")
     func plusFeatureRowsPush() throws {
         let plus = try SourceScan.file("PlusView.swift")
-        #expect(plus.contains("NavigationLink(value: feature)"))
+        #expect(!plus.contains("NavigationLink"), "功能列只說明,不推頁")
         #expect(!plus.contains(#""chevron.right""#), "> 由 NavigationLink 給")
         let top = try SourceScan.file("TopNavigationView.swift")
         #expect(!top.contains("navigation.sheet = .member }))"), "付費牆的功能列不再換成帳號 sheet")

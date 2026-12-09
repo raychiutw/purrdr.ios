@@ -200,11 +200,11 @@ struct LiveActivityModelTests {
         withExtendedLifetime(model) {}
     }
 
-    @Test("內容只有狀態:Agent 列的標題、workspace 不會出現在小工具內容裡")
-    func rowMappingDropsTitleAndWorkspace() async throws {
+    @Test("內容沒有對話內容:Agent 列的標題、副標題、預覽不會出現在小工具內容裡;Workspace 與 Tab 名稱(使用者取的)有帶")
+    func rowMappingDropsTitleButKeepsNames() async throws {
         let row = AgentRow(
-            host: Self.studio, paneID: "w1:p1", kind: "claude", title: "SECRET-TITLE", workspace: "SECRET-WORKSPACE", subtitle: "SECRET-SUBTITLE",
-            preview: .none, time: nil, status: .blocked)
+            host: Self.studio, paneID: "w1:p1", kind: "claude", title: "SECRET-TITLE", workspace: "ledger", subtitle: "SECRET-SUBTITLE",
+            preview: .message("SECRET-PREVIEW", fromYou: false), time: nil, status: .blocked, tabName: "修 bug")
         let agent = try #require(LiveActivityAgent(row: row, hostName: "書房", pairing: "k1"))
         let model = model()
         await model.update([agent])
@@ -212,6 +212,8 @@ struct LiveActivityModelTests {
         let text = String(decoding: data, as: UTF8.self)
         #expect(!text.contains("SECRET"))
         #expect(text.contains("w1:p1"))
+        let saved = try #require(snapshot.load()?.rows.first)
+        #expect(saved.workspace == "ledger" && saved.tab == "修 bug")
     }
 
     @Test("沒有推播配對的主機也能顯示:配對欄位改用主機識別,點開時找得到")
@@ -243,7 +245,7 @@ struct LiveActivityModelTests {
     func overviewLinkOpensChats() {
         let navigation = TopNavigationModel()
         navigation.tab = .settings
-        navigation.sheet = .plus
+        navigation.sheet = .welcome
         #expect(navigation.open(LiveActivityLink.overviewURL))
         #expect(navigation.tab == .chats)
         #expect(navigation.sheet == nil)

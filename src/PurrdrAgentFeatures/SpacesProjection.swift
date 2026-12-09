@@ -64,6 +64,12 @@ public struct SpacesTab: Identifiable, Equatable, Sendable {
     public var blockedPaneIDs: [String]
     /// 只有終端機的列:Pane 裡指令的工作中／閒置(#1011);有 Agent、主機沒提供時為 `nil`。
     public var shellActivity: ShellActivity?
+    /// 單一列表(#1224)第二行用:所在主機的名稱與 Workspace(投影時填入;沒填就不畫位置行)。
+    public var hostName: String?
+    public var workspaceID: String?
+    public var workspace: String?
+    /// 釘選時間(#1226):這個 Tab 底下所有 Agent 的聊天都已釘選才有值(取最晚的那一個,即「整個 Tab 釘上」的時間);否則 `nil`。
+    public var pinnedAt: Date?
 
     public var id: String { "\(host.storedValue)/\(key)" }
 
@@ -91,8 +97,9 @@ public struct SpacesTab: Identifiable, Equatable, Sendable {
     public init(
         host: HostSelection, key: String, title: String, target: Target, avatar: Avatar = .terminal, tabName: String? = nil,
         searchTerms: [String] = [], contentTitle: String? = nil, agent: AgentRow? = nil, chatSessionIDs: [String] = [],
-        blockedPaneIDs: [String] = [], shellActivity: ShellActivity? = nil
+        pinnedAt: Date? = nil, blockedPaneIDs: [String] = [], shellActivity: ShellActivity? = nil
     ) {
+        self.pinnedAt = pinnedAt
         self.shellActivity = shellActivity
         self.chatSessionIDs = chatSessionIDs
         self.blockedPaneIDs = blockedPaneIDs
@@ -175,8 +182,15 @@ extension AgentListProjection {
                 guard !tabs.isEmpty else { return nil }
                 let agent = agentsByWorkspace[workspaceID]?.first
                 let label = labels[workspaceID].flatMap { $0 } ?? agent.map(AgentRowText.workspaceName) ?? workspaceID
+                let located = tabs.map { tab -> SpacesTab in
+                    var tab = tab
+                    tab.hostName = source.name
+                    tab.workspaceID = workspaceID
+                    tab.workspace = label
+                    return tab
+                }
                 return SpacesSection(
-                    host: source.host, hostName: source.name, hostIcon: source.icon, workspaceID: workspaceID, workspace: label, tabs: tabs)
+                    host: source.host, hostName: source.name, hostIcon: source.icon, workspaceID: workspaceID, workspace: label, tabs: located)
             }
         }
     }
@@ -213,6 +227,7 @@ extension AgentListProjection {
                 searchTerms: tabAgents.map { AgentRowText.title(for: $0, siblings: agents) }, contentTitle: contents,
                 agent: tabAgents.first.map { representative($0, siblings: agents, source: source, visible: visible) },
                 chatSessionIDs: tabAgents.compactMap(\.sessionID),
+                pinnedAt: pinnedAt(of: tabAgents.compactMap(\.sessionID), in: source.preferences),
                 blockedPaneIDs: tabAgents.filter { $0.effectiveStatus == .blocked }.map(\.paneID),
                 shellActivity: tabAgents.isEmpty ? shellActivity(of: tabPanes) : nil)
         }
@@ -227,10 +242,26 @@ extension AgentListProjection {
                 searchTerms: paneAgents.map { AgentRowText.title(for: $0, siblings: agents) },
                 agent: paneAgents.first.map { representative($0, siblings: agents, source: source, visible: visible) },
                 chatSessionIDs: paneAgents.compactMap(\.sessionID),
+                pinnedAt: pinnedAt(of: paneAgents.compactMap(\.sessionID), in: source.preferences),
                 blockedPaneIDs: paneAgents.filter { $0.effectiveStatus == .blocked }.map(\.paneID),
                 shellActivity: paneAgents.isEmpty ? shellActivity(of: [pane]) : nil))
         }
         return rows
+    }
+
+    /// 一個 Tab 的釘選時間(#1226):沒有 session 的不能釘;全部 session 都釘了才算,取最晚的釘選時間。
+    package static func pinnedAt(of sessionIDs: [String], in preferences: ChatPreferences) -> Date? {
+        guard !sessionIDs.isEmpty else { return nil }
+        let dates = sessionIDs.compactMap { preferences.pinned[$0] }
+        return dates.count == sessionIDs.count ? dates.max() : nil
+    }
+
+    /// 已釘選組(#1226、ADR-0032):挑出已釘選的 Tab,依釘選時間舊→新(同時間依原本的順序)。
+    /// 呼叫端傳入「不受主機篩選」的全部 Tab;這裡不看狀態、不看排序。
+    package static func pinnedTabs(from tabs: [SpacesTab]) -> [SpacesTab] {
+        tabs.enumerated().compactMap { index, tab in tab.pinnedAt.map { ($0, index, tab) } }
+            .sorted { ($0.0, $0.1) < ($1.0, $1.1) }
+            .map(\.2)
     }
 
     /// 一列裡終端機 Pane 的 shell 活動(#1011):任何一個工作中就是工作中,否則有閒置就是閒置,都沒有資訊是 `nil`。

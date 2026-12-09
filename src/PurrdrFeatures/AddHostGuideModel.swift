@@ -736,6 +736,15 @@ public final class AddHostGuideModel {
         step = previous
     }
 
+    /// 使用者已經在引導裡做了事(超過第一頁,或填了位址、配對碼、帳號、密碼、私鑰),還沒存好:
+    /// 外部連結要取代引導前先問(F10、#1163)。第一頁什麼都沒填、或已存好主機不算。
+    public var hasProgress: Bool {
+        guard savedHost == nil else { return false }
+        if pages.count > 1 { return true }
+        let typed = [address, pairAddress, pairingCode, username, password, privateKey]
+        return typed.contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
     /// 取消整個引導:停掉進行中的測試。不留下沒存的主機。
     public func cancel() {
         flow.cancelTest()

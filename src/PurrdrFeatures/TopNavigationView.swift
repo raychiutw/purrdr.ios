@@ -75,11 +75,19 @@ public struct TopNavigationView: View {
         return OpenAllUsageAction { [navigation] in navigation.openAllUsage() }
     }
 
+    /// 聊天檔案卡片的「在檔案中顯示」(#1142):資料來源是各主機成員的,動作是切到檔案 tab 並開到那個資料夾。
+    private var revealInFilesContext: RevealInFilesContext {
+        RevealInFilesContext(
+            source: { [hosts] in hosts.member(for: $0).revealInFilesSource },
+            reveal: { [navigation, hosts] in navigation.revealInFiles(host: $0, routes: $1, hosts: hosts) })
+    }
+
     public var body: some View {
         @Bindable var navigation = navigation
         tabs
             .environment(\.usageSections, UsageSectionContext(hosts: hosts))
             .environment(\.openAllUsage, openAllUsageAction)
+            .environment(\.revealInFiles, revealInFilesContext)
             // 對話頂部的跨聊天「需要你」橫幅(#530):點了把目前的聊天換成那個聊天。
             .registersAsMainWindow()
             // `openWindow` 是環境值、只能在 View 裡取得:進畫面時交給 `RootActions`,之後閉包不必隨 body 重建。
@@ -91,22 +99,10 @@ public struct TopNavigationView: View {
             .tailscaleCheckPrompt(hosts.tailscaleCheck)
             // 新裝置要加入這台電腦時,請這支已核准的裝置確認(#904)。
             .deviceApprovalPrompts(hosts.deviceApprovalSources, reopen: navigation.deviceApprovalReopen)
-            // 付費牆與歡迎頁是 sheet;同一時間只開一個(`navigation.sheet`)。
+            // 歡迎頁是 sheet(付費牆在設定 tab,ADR-0030);同一時間只開一個(`navigation.sheet`)。
             .sheet(item: $navigation.sheet) { sheet in
                 Group {
                 switch sheet {
-                case .plus:
-                    if let plus {
-                        PlusSheet(model: plus, member: member, features: PlusFeatureLinks(
-                            status: PlusFeatureStatus(
-                                notifyingHostCount: hosts.hostPushes.notifyingHostNames.count,
-                                deviceCount: hosts.pushDevices.flatMap { $0.hasLoaded ? $0.devices.count : nil }),
-                            // 功能列往右推入對應的頁面(#619),不換成帳號 sheet。
-                            destination: { feature in
-                                AnyView(PlusFeatureDestination(
-                                    feature: feature, pushDevices: hosts.pushDevices, canRename: true))
-                            }))
-                    }
                 case .welcome:
                     WelcomeView {
                         // 開啟 Demo 模式(#741):只剩範例主機,回到列表。
@@ -310,7 +306,7 @@ private struct RootTabs<Chats: View>: View {
             }
             .badge(badge.count)
             Tab("Files", systemImage: "folder.fill", value: TopLevelTab.files) {
-                FilesTab(hosts: hosts, addHost: { navigation.openAddHost() })
+                FilesTab(hosts: hosts, addHost: { navigation.openAddHost() }, reveal: $navigation.pendingFilesReveal)
                     .tint(ProminentFillStyle())
             }
             Tab("Traffic", systemImage: "arrow.up.arrow.down.circle.fill", value: TopLevelTab.traffic) {
@@ -320,8 +316,9 @@ private struct RootTabs<Chats: View>: View {
             Tab("Settings", systemImage: "gearshape.fill", value: TopLevelTab.settings) {
                 SettingsTab(
                     hosts: hosts, member: member, plus: plus, hostSync: hostSync, importURL: $navigation.pendingHostImport,
-                    editHostID: $navigation.pendingHostEditor, addHost: $navigation.pendingAddHost, openAllUsage: $navigation.pendingAllUsage,
+                    hostServiceID: $navigation.pendingHostService, addHost: $navigation.pendingAddHost, openAllUsage: $navigation.pendingAllUsage,
                     openHostID: $navigation.pendingSettingsHost, openAccountPage: $navigation.pendingAccount,
+                    openPlusPage: $navigation.pendingPlus,
                     settings: generalSettings)
                     .tint(ProminentFillStyle())
             }
@@ -509,6 +506,15 @@ struct CurrentHostMenu: View {
             Text("Hosts")
         }
         .accessibilityIdentifier("currentHost.picker")
+        Picker(selection: $list.chatSort) {
+            ForEach(ChatSortOrder.allCases) { order in
+                Text(order.title).tag(order)
+            }
+        } label: {
+            Text("Sort Chats")
+        }
+        .pickerStyle(.inline)
+        .accessibilityIdentifier("chatSort.picker")
         if let addHost {
             Divider()
             Button("Add Host…", systemImage: "plus", action: addHost)

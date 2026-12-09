@@ -37,6 +37,18 @@ public final class HostServiceStatusModel {
         case unconfirmed(to: String)
         case failed(DisplayedError)
 
+        /// 結束狀態的回饋已經過時(只在主機有可更新的版本時才問):
+        /// - 成功、已是最新:所指的是已安裝版本,最新版不同就過時。
+        /// - 已退回、無法確認:所指的是更新目標,可能仍是最新版,所以不由 model 清掉,畫面在結果列旁並列更新按鈕(#1231)。
+        /// - 失敗:沒有版本,有新版就清掉(含 `setChannel` 內的重讀)。
+        func isStale(latest: String?) -> Bool {
+            switch self {
+            case .idle, .starting, .waitingForRestart, .rolledBack, .unconfirmed: false
+            case .succeeded(let version), .upToDate(let version): version != latest
+            case .failed: true
+            }
+        }
+
         public var isBusy: Bool {
             switch self {
             case .starting, .waitingForRestart: true
@@ -114,8 +126,17 @@ public final class HostServiceStatusModel {
         return status.updateAvailable
     }
 
-    /// 讀狀態(畫面出現、下拉重新整理)。
+    /// 讀狀態(畫面出現、下拉重新整理)。結束狀態的回饋(成功、已退回…)遇到比它更新的版本就退場,
+    /// 換回更新按鈕(#1231);進行中的階段不動。
     public func refresh() async {
+        await reload()
+        if case .loaded(let status) = content, status.updateAvailable, update.isStale(latest: status.latestVersion) {
+            update = .idle
+        }
+    }
+
+    /// 只重讀狀態、不處理更新階段(`updateNow` 收尾用:剛得到的結果要保留)。
+    private func reload() async {
         isReadOnly = (try? await connection.isReadOnlyDevice()) ?? false
         needsRepairing = false
         do {
@@ -147,7 +168,7 @@ public final class HostServiceStatusModel {
             switch try await connection.updateHostService() {
             case .upToDate(let version):
                 update = .upToDate(version: version)
-                await refresh()
+                await reload()
                 return
             case .started(_, let to):
                 target = to
@@ -158,7 +179,7 @@ public final class HostServiceStatusModel {
         }
         update = .waitingForRestart(to: target)
         update = await waitForRestart(to: target, previousAttempt: before.lastUpdate)
-        await refresh()
+        await reload()
     }
 
     /// 開關自動更新;畫面顯示主機回報的值。

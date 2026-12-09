@@ -100,7 +100,7 @@ public struct NewChatView: View {
                     if !model.canBrowseFolders {
                         if model.folderBrowsingNeedsUpdate {
                             // 主機服務太舊(#731):退回手動輸入,說明要更新。
-                            Text("Update the Purrdr host service on the host to choose folders here. For now, type the folder’s location.")
+                            Text(verbatim: HostServiceUpdateHint.folderBrowsing)
                                 .accessibilityIdentifier("newChat.updateHostServiceHint")
                         } else {
                             Text("Type the folder’s location on the host.")
@@ -336,7 +336,7 @@ public struct NewChatView: View {
         case .updateRequired(let commands):
             Section {
                 HostServiceCommandRows(
-                    message: "Update the Purrdr host service to resume past chats. Run this on the host:",
+                    message: HostServiceUpdateHint.resumeChatsCommand,
                     commands: commands, identifier: "newChat.sessions.update")
             } header: {
                 Text("Chat").foregroundStyle(.secondaryText)

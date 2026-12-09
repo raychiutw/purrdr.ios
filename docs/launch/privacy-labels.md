@@ -8,7 +8,7 @@ App Store Connect → App → App 隱私權。每題附依據(程式位置)。�
 - **只在裝置上**的資料不算(主機設定、祕密、金鑰、偏好)。
 - **經 SSH 直接送到使用者自己電腦**的資料不算：我們與第三方都拿不到(對話、prompt、終端機、圖片)。
 - **經中繼服務轉送但端對端加密**的資料不算:中繼與後台只拿到密文、沒有金鑰(對話、prompt、終端機);但連線的中繼資料(下方「中繼模式更新」)要如實說明。
-- **只在轉送當下處理、不保存**的不算(推播經過後台的 workspace 名稱、狀態、pane id)。
+- **只在轉送當下處理、不保存**的不算(推播經過後台的 workspace 名稱、狀態、pane id)。**即時動態例外**(0.59.0):後台會保存使用者選的項目與每個 Agent 的 workspace 名稱、Tab 名稱(`live_activity_agents.workspace`／`tab`)直到過期或配對、會員刪除,見下方「0.59.0 即時動態更新」。
 
 ## 第 1 題：你或第三方夥伴是否會從這個 App 蒐集資料?
 
@@ -30,7 +30,7 @@ App Store Connect → App → App 隱私權。每題附依據(程式位置)。�
 | 使用資料 → 產品互動、廣告資料、其他 | 否 | 沒有分析;評分提示計數只在 UserDefaults | `src/PurrdrFeatures/ReviewPrompt.swift` |
 | 位置 | 否 | 不使用定位 | 全 repo 沒有 CoreLocation |
 | 健康與健身、財務資訊、聯絡人、敏感資訊、瀏覽紀錄、搜尋紀錄 | 否 | — | — |
-| 其他資料 | 否 | 推播的 workspace 名稱／狀態／pane id 只在轉送當下處理、不保存(見上方判斷基準);「傳送測試通知」帶的電腦名稱同樣只用在該則通知標題、不保存，**不需新增申報**(2026-11-21 檢查：隱私標籤不變，隱私權政策第 5 節已補說明) | `raychiutw/purrdr.server` 的 `README.md`「推播」 |
+| 其他資料 | 否 | 推播的 workspace 名稱／狀態／pane id 只在轉送當下處理、不保存(見上方判斷基準;即時動態另有保存,見「0.59.0 即時動態更新」);「傳送測試通知」帶的電腦名稱同樣只用在該則通知標題、不保存，**不需新增申報**(2026-11-21 檢查：隱私標籤不變，隱私權政策第 5 節已補說明) | `raychiutw/purrdr.server` 的 `README.md`「推播」 |
 
 > 需人工判斷的一點:後台開啟了 Cloudflare Workers Logs(`raychiutw/purrdr.server` 的 `wrangler.jsonc` 的 `observability.enabled`),Cloudflare 會短期保存請求紀錄(可能含 IP 位址)用於除錯。
 > 這是服務供應商為提供服務而處理、只用於維運與除錯，沒有拿來推算位置、也不連結到會員，所以此處**不申報**「粗略位置」或「其他診斷資料」。
@@ -114,3 +114,9 @@ App Store Connect → App → App 隱私權。每題附依據(程式位置)。�
 - **App Store Connect 要做的事**:類型與勾選不變;若有自由說明欄,補「選用的中繼模式:內容端對端加密,中繼服務只轉送密文;後台保存中繼配對金鑰的雜湊、主機顯示名稱與每日用量」。**由使用者在 App Store Connect 親自核對填寫**(`checklist.md` 1.11)。
 - **需人工判斷**:Cloudflare 對 Worker 請求的基礎設施層紀錄(可能含 IP)與上方 Workers Logs 的判斷相同,屬服務供應商為維運處理;中繼 Worker 的 observability 設定與保存期限無法從本 repo 確認,請在上線前對照 purrdr.server 的中繼 Worker 設定。
 - **隱私權政策**(`docs/site/purrdr/privacy/`)第 1 節重點、第 2 節「中繼模式」小節、第 7 節已補(中英);**網站要同步發佈**(`checklist.md` 4.5),生效日期發佈時再核對。
+
+## 0.59.0 即時動態更新(使用者選最多 3 筆,ADR-0032)
+
+- 後台(`raychiutw/purrdr.server` 的 `migrations/0024_live_activity_names.sql`、`0025_live_activity_lists.sql`、`src/live-activity.ts`,2026-12-10 讀 master 確認)**會保存**:每個 Agent 的 workspace 名稱與 Tab 名稱(使用者自己取的名稱,每次回報覆蓋、不帶就清成空,不進 log)、這支裝置選的最多 3 筆項目(配對雜湊加 Agent 識別碼加順序);主機名稱取自推播配對的記錄(本來就有,見 ADR-0016)。保存期限:Agent 列過期即刪(完成 15 分鐘、執行中 2 小時、需要你 24 小時),項目清單與配對撤銷、關閉即時動態、會員刪除一併刪除。
+- 不含對話內容與 session 標題。這些名稱併入「其他使用者內容」(連結到使用者、用途 App 功能),**類型與勾選不變**;隱私權政策第 5 節與 App Group 說明已補。
+

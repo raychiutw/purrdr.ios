@@ -148,6 +148,7 @@ public final class HostsModel {
     private let offlineQueues: HostOfflineQueues
     private let selectionStore: any HostSelectionStore
     private let currentHostStore: any CurrentHostStore
+    private let chatSortStore: any ChatSortStore
     /// 用量區上次選的 Agent(用量區固定是那台主機)。
     let planUsageSelection: any PlanUsageSelectionStore
     /// 所有主機用量最後讀到的值(連不上時顯示上次的值)。
@@ -189,7 +190,20 @@ public final class HostsModel {
     /// 真主機的主機寫入同意(以主機 id 為鍵);移除主機時清除。
     private let hostConsent: any HostWriteConsentStore
     private let agentIntegrationConsent: any AgentIntegrationConsentStoring
+    private let fileManagementSettings: any FileManagementSettingsStoring
+    /// 每個聊天上次用的模式(聊天或終端機,#1193)。
+    private let chatModes: any ChatModeStoring
     private var questionDraftsDirectory: URL?
+
+    /// 這個聊天上次用的模式(#1193);沒有記錄是聊天。
+    func chatMode(for route: ChatRoute) -> ChatPaneMode {
+        chatModes.mode(hostKey: route.host.storedValue, paneID: route.paneID)
+    }
+
+    /// 切換模式時即時記下(#1193)。
+    func setChatMode(_ mode: ChatPaneMode, for route: ChatRoute) {
+        chatModes.setMode(mode, hostKey: route.host.storedValue, paneID: route.paneID)
+    }
 
     /// 一台主機的提問草稿資料夾:每台主機各自一個(`pruneDrafts` 只認自己看板上的請求)。
     nonisolated static func questionDraftsFolder(_ root: URL, host id: UUID) -> URL {
@@ -232,6 +246,7 @@ public final class HostsModel {
         hostIcons: any HostIconStore = InMemoryHostIconStore(),
         selectionStore: any HostSelectionStore = InMemoryHostSelectionStore(),
         currentHost currentHostStore: any CurrentHostStore = InMemoryCurrentHostStore(),
+        chatSort chatSortStore: any ChatSortStore = InMemoryChatSortStore(),
         planUsageSelection: any PlanUsageSelectionStore = InMemoryPlanUsageSelectionStore(),
         usageDisplay: UsageDisplaySetting = UsageDisplaySetting(),
         hostPicker hostPickerStore: any HostPickerStore = InMemoryHostPickerStore(),
@@ -244,6 +259,8 @@ public final class HostsModel {
         skeletonRowCounts: any SkeletonRowCountStore = InMemorySkeletonRowCountStore(),
         offlineQueues: any OfflineQueueStore = InMemoryOfflineQueueStore(),
         agentIntegrationConsent: any AgentIntegrationConsentStoring = InMemoryAgentIntegrationConsent(),
+        fileManagementSettings: any FileManagementSettingsStoring = InMemoryFileManagementSettings(),
+        chatModes: any ChatModeStoring = InMemoryChatModes(),
         questionDraftsDirectory: URL? = nil,
         diagnostics: DiagnosticLog = .system(category: "hosts"),
         publicModelCatalog: (any PublicModelCatalogFetching)? = nil, sleep: @escaping Sleep = Sleeping.task,
@@ -259,6 +276,7 @@ public final class HostsModel {
         agentList = MergedAgentListModel(skeletonRowCounts: skeletonRowCounts)
         self.selectionStore = selectionStore
         self.currentHostStore = currentHostStore
+        self.chatSortStore = chatSortStore
         self.planUsageSelection = planUsageSelection
         self.usageDisplay = usageDisplay
         self.hostPickerStore = hostPickerStore
@@ -282,6 +300,8 @@ public final class HostsModel {
         self.demoConsent = demoConsent
         self.hostConsent = hostConsent
         self.agentIntegrationConsent = agentIntegrationConsent
+        self.fileManagementSettings = fileManagementSettings
+        self.chatModes = chatModes
         self.pushService = pushService
         pushDevices = pushService.map(PushDevicesModel.init(service:))
         pushUsage = pushService.map(PushUsageModel.init(service:))
@@ -296,6 +316,7 @@ public final class HostsModel {
             recordOperatingSystem: { [weak self] operatingSystem, id in self?.recordOperatingSystem(operatingSystem, for: id) },
             consent: hostConsent, operationTimings: { [weak self] in self?.operationTimings },
             recordHostIdentity: { [weak self] fingerprint, id in self?.recordHostIdentity(fingerprint, for: id) },
+            relayRemovalReport: { [weak self] id, outcome in self?.recordRelayRemoval(outcome, for: id) },
             eventContext: { [weak self] host, transport in
                 self.map { RelayConnectionLog.context($0.diagnosticEvents, host: host, transport: transport) }
             })
@@ -318,6 +339,7 @@ public final class HostsModel {
             usageDisplay: usageDisplay,
             hostConsent: hostConsent,
             agentIntegrationConsent: agentIntegrationConsent,
+            fileManagementSettings: fileManagementSettings,
             questionDrafts: { host in
                 guard case .host(let id) = host else { return nil }
                 return questionDraftsDirectory.map { FileQuestionDraftStore(directory: Self.questionDraftsFolder($0, host: id)) }
@@ -326,6 +348,8 @@ public final class HostsModel {
         rebuildMembers()
         agentList.selectHost = { [weak self] host in self?.select(host) }
         // Demo 模式中的目前主機不存:結束後要還原成進入前的(#741)。
+        agentList.chatSort = chatSortStore.load()
+        agentList.chatSortDidChange = { order in chatSortStore.save(order) }
         agentList.currentHostDidChange = { [weak self] host in
             guard let self, !isDemoMode else { return }
             currentHostStore.save(host)
@@ -388,11 +412,8 @@ public final class HostsModel {
         member(for: host).planUsageSource(for: agent)
     }
 
-    /// 選取中主機沒有檔案(HTTPS 主機的檔案 tab 仍只看 SSH,ADR-0010)。檔案 tab 顯示「不支援」。
-    public var selectedHostSupportsFiles: Bool {
-        guard case .host(let id) = selection, let host = hosts.first(where: { $0.id == id }) else { return true }
-        return host.supportsLoginShell
-    }
+    /// 選取中主機的檔案管理閘門(#1134):檔案 tab 看它決定顯示檔案、需要更新主機服務、開關沒開或無法連線。
+    var selectedFileManagementGate: FileManagementGate { member(for: selection).fileManagementGate }
 
     /// 選取中主機的總覽(沒有主機可看時是 `nil`)。
     public var overview: HostOverview? { overview(for: selection) }
@@ -511,10 +532,10 @@ public final class HostsModel {
         }
     }
 
-    /// 沒有任何主機可看(沒有已存主機、也還沒進入範例主機):檔案與主機 tab 顯示空狀態。
+    /// 沒有任何主機可看(沒有已存主機、也還沒進入範例主機):檔案 tab 顯示空狀態。
     public var hasNoHostToShow: Bool { hosts.isEmpty && !isDemoMode }
 
-    /// 這台主機能不能在既有 Workspace 新增聊天(Workspace 標題選單的「在此新增聊天」)。
+    /// 這台主機能不能在既有 Workspace 新增聊天(列長按選單的「在此新增聊天」)。
     /// 也是新增聊天能不能選既有 Workspace 的條件。HTTPS 主機要主機服務 0.15.0 起(`tab.create`);
     /// 已知版本不足時不提供,還不知道版本(還沒連上)時先提供,送出時版本不足會說明要更新主機服務。
     public func supportsNewChatInWorkspace(_ host: HostSelection) -> Bool {
@@ -625,7 +646,7 @@ public final class HostsModel {
     /// 這個 app 是 beta 還是正式版(#883):主機頁的更新頻道列依它決定有沒有「加入 beta」。
     public var appEnvironment: AppEnvironment { hostServiceUpdates.appEnvironment }
 
-    /// 主機編輯頁的主機服務與已配對裝置區塊(#290、#291)用的連線：已配對的 HTTPS 主機才有。
+    /// 主機編輯頁的主機服務與已配對裝置區塊(#290、#291)用的連線：已存且已確認的主機(HTTPS 與 SSH 橋接)才有。
     public func hostStatusConnection(for id: UUID) -> (any HostConnection)? {
         guard let stored = hosts.first(where: { $0.id == id }), canConnect(stored) else { return nil }
         let host = stored
@@ -742,6 +763,7 @@ public final class HostsModel {
             hosts = loaded
             refreshPairing()
             loadError = nil
+            retryPendingRelayRevocations()
         case .failure(let error):
             loadError = DisplayedError(
                 String(localized: "Couldn’t read saved hosts on this device. \(error.localizedDescription)"), error: error)
@@ -1007,6 +1029,8 @@ public final class HostsModel {
         }
         hostConsent.revokeAll(host: id.uuidString)
         agentIntegrationConsent.forget(hostKey: HostSelection.host(id).storedValue)
+        fileManagementSettings.forget(hostKey: HostSelection.host(id).storedValue)
+        chatModes.forget(hostKey: HostSelection.host(id).storedValue)
         if let questionDraftsDirectory { try? FileManager.default.removeItem(at: Self.questionDraftsFolder(questionDraftsDirectory, host: id)) }
         // 刪除主機也清掉它的離線佇列(#301)。
         offlineQueues.discard(.host(id))
@@ -1149,6 +1173,18 @@ public final class HostsModel {
             store.setKinds(kinds, forKeyHash: keyHash)
         }
         if hostIcons.icon(for: keptID) == nil, let icon = hostIcons.icon(for: retiredID) { hostIcons.setIcon(icon, for: keptID) }
+        // 檔案管理的開關與同意(#1136):兩台是同一台主機,使用者對這台主機的同意仍有效,所以沿用 Agent 整合的規則——
+        // 留下的主機自己有任何紀錄就以它為準(不蓋掉),完全沒有才沿用被併入的;被併入的那份之後由 `remove` 清掉。
+        let keptKey = HostSelection.host(keptID).storedValue
+        let retiredKey = HostSelection.host(retiredID).storedValue
+        let keptHasRecord =
+            fileManagementSettings.isOn(hostKey: keptKey) || fileManagementSettings.hasConsent(hostKey: keptKey)
+            || fileManagementSettings.isDeferred(hostKey: keptKey)
+        if !keptHasRecord {
+            if fileManagementSettings.hasConsent(hostKey: retiredKey) { fileManagementSettings.recordConsent(hostKey: keptKey) }
+            if fileManagementSettings.isOn(hostKey: retiredKey) { fileManagementSettings.setOn(true, hostKey: keptKey) }
+            if fileManagementSettings.isDeferred(hostKey: retiredKey) { fileManagementSettings.setDeferred(true, hostKey: keptKey) }
+        }
         let keyFeature = HostWriteFeatureID.authorizedKey
         if hostConsent.isGranted(keyFeature, host: retiredID.uuidString) { hostConsent.grant(keyFeature, host: keptID.uuidString) }
     }
@@ -1171,7 +1207,7 @@ public final class HostsModel {
         hosts.first { $0.id == id }.flatMap { HostShareLink.url(sharing: $0) }
     }
 
-    /// 點了推播通知(純函式,不改畫面狀態)：轉成配對主機上該 Agent 的聊天目的地;主機服務通知回傳要開編輯頁的主機。所有主機都在同一個列表，所以不改選取中主機。
+    /// 點了推播通知(純函式,不改畫面狀態)：轉成配對主機上該 Agent 的聊天目的地;主機服務通知回傳要開主機服務子頁的主機。所有主機都在同一個列表，所以不改選取中主機。
     /// 不認得的配對(主機已移除)不動。
     @discardableResult
     public func open(_ route: PushRoute, pairings: any PushPairingStore) -> PushDestination? {
@@ -1196,7 +1232,7 @@ public final class HostsModel {
         if let event = route.event {
             switch event {
             case PushRoute.hostOfflineEvent, PushRoute.hostRecoveredEvent: return .hostPage(id)
-            case _ where event.hasPrefix(PushRoute.hostServiceEventPrefix): return .hostEditor(id)
+            case _ where event.hasPrefix(PushRoute.hostServiceEventPrefix): return .hostService(id)
             // 不認得的 event(後台新增、這版 app 還不懂):只開 app。
             default: return nil
             }
@@ -1529,6 +1565,24 @@ public final class HostsModel {
         }
     }
 
+    /// 刪除中繼主機後後台配對撤銷的結果(#1216),依發生順序;只在這次執行期間記著(診斷事件的 `revoked` 用這組固定代碼)。
+    package private(set) var relayRemovalOutcomes: [(host: UUID, outcome: RelayRemovalOutcome)] = []
+
+    package func recordRelayRemoval(_ outcome: RelayRemovalOutcome, for id: UUID) {
+        relayRemovalOutcomes.append((id, outcome))
+        // 只記主機 id 與固定代碼,不記名稱、位址或配對雜湊。
+        diagnostics.error("Relay pairing revoke on removing host \(id): \(outcome.rawValue)")
+    }
+
+    /// 重送上次刪除中繼主機時沒撤銷成功的後台配對(#1216);沒有待撤銷的、沒有後台工作階段時什麼都不做。
+    private func retryPendingRelayRevocations() {
+        let pending = hostService.pendingRelayRevocations
+        guard !pending.keyHashes.isEmpty, let runtime = hostService.relayRuntime else { return }
+        let cleanup = RelayRemovalCleanup(
+            revoke: { try await runtime.session.revoke(keyHash: $0) }, pending: pending, report: { _ in })
+        Task { await cleanup.retryPending() }
+    }
+
     /// 存下第一次連上時看到的主機身分(purrdr.ios#903)。已記下就不覆蓋(換身分要使用者移除再重新配對);
     /// 不是使用者的修改,不通知主機同步。存不進去只留診斷紀錄,下次連上再記一次。
     package func recordHostIdentity(_ fingerprint: HostKeyFingerprint, for id: UUID) {
@@ -1577,11 +1631,11 @@ extension [HostPush] {
 public enum PushDestination: Equatable, Sendable {
     /// 開了這個 Agent 的聊天。
     case chat(ChatRoute)
-    /// 要開這台主機的編輯頁(主機服務通知);由畫面開主機 sheet。
-    case hostEditor(UUID)
-    /// 每日通知上限通知(#675):開帳號頁(「通知」區塊有今日用量);由畫面開帳號 sheet。
+    /// 要開這台主機的「主機服務」子頁(主機服務通知,#1146、ADR-0029);設定 tab 路徑是 [主機詳細頁, 主機服務]。
+    case hostService(UUID)
+    /// 每日通知上限通知(#675):開帳號頁(今日上限在帳號頁「通知裝置」區,ADR-0028)。
     case accountNotifications
-    /// 主機離線／已恢復(#707):開那台主機的主機頁(主機 tab 推入該主機)。
+    /// 主機離線／已恢復(#707):開那台主機的詳細頁(不是連線設定編輯器,#1146、ADR-0029)。
     case hostPage(UUID)
     /// 方案用量通知(#794):開所有主機用量頁。
     case allUsage
@@ -1642,7 +1696,7 @@ public struct HostSettings: Equatable {
 }
 
 
-/// 主機 tab 的單台主機總頁(#392):目前選取主機的狀態與各區塊要不要出現。
+/// 設定 tab 的主機詳細頁(#392):目前選取主機的狀態與各區塊要不要出現。
 public struct HostOverview: Equatable, Sendable {
     public enum Status: Equatable, Sendable {
         /// 範例主機:不連任何電腦。
@@ -1674,7 +1728,7 @@ public struct HostOverview: Equatable, Sendable {
     /// HTTPS 主機的主機服務位址。
     public var address: String?
     public var showsUsage: Bool
-    /// 已配對 HTTPS 主機:主機服務版本、更新與已配對裝置。
+    /// 已存且已確認的主機(HTTPS 與 SSH 橋接):主機服務版本、更新與已配對裝置。
     public var showsHostService: Bool
     public var showsLoginShell: Bool
     public var canShare: Bool

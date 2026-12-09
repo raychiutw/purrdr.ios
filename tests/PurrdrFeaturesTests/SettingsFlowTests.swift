@@ -1,4 +1,5 @@
 import Foundation
+import PurrdrAgentFeatures
 import PurrdrCore
 @testable import PurrdrFeatures
 import Testing
@@ -34,14 +35,16 @@ struct SettingsFlowTests {
         #expect(flow.browsingHost == nil)
     }
 
-    @Test("從通知開主機編輯頁(#293):換掉原本推入的畫面，留那台主機的詳細頁與它的連線設定")
-    func openingEditorFromNotificationReplacesPath() {
+    @Test("從主機服務通知(#293、#1146):換掉原本推入的畫面，留那台主機的詳細頁與它的主機服務子頁")
+    func openingHostServiceFromNotificationReplacesPath() {
         let flow = SettingsFlow()
         flow.path = [.addHost]
 
-        flow.openEditor(of: Self.studioID)
+        flow.openHostService(of: Self.studioID)
 
-        #expect(flow.path == [.host(.host(Self.studioID)), .connectionSettings(Self.studioID)])
+        #expect(flow.path == [.host(.host(Self.studioID)), .hostService(Self.studioID)])
+        flow.finishCurrentPage()
+        #expect(flow.path == [.host(.host(Self.studioID))], "返回回到主機詳細頁,不是設定根頁")
     }
 
     @Test("新增主機引導最後一頁點「Pair This Host First」:換成那台主機的配對引導")
@@ -52,6 +55,83 @@ struct SettingsFlowTests {
         flow.openPairing(of: Self.studioID)
 
         #expect(flow.path == [.host(.host(Self.studioID)), .pairGuide(Self.studioID)])
+    }
+
+    @Test("連線設定儲存後退回上一層:回到那台主機的詳細頁,不是設定根頁(F1)")
+    func finishingConnectionSettingsReturnsToHost() {
+        let flow = SettingsFlow()
+        flow.path = [.host(.host(Self.studioID)), .hostService(Self.studioID)]
+
+        flow.finishCurrentPage()
+
+        #expect(flow.path == [.host(.host(Self.studioID))])
+    }
+
+    @Test("配對完成退回上一層:從通知子頁進來就回通知子頁(F1)")
+    func finishingPairingReturnsToWhereItStarted() {
+        let flow = SettingsFlow()
+        let host = HostSelection.host(Self.studioID)
+        flow.path = [.host(host), .notifications(host), .pairGuide(Self.studioID)]
+
+        flow.finishCurrentPage()
+
+        #expect(flow.path == [.host(host), .notifications(host)])
+    }
+
+    @Test("沒有上一層時退回只是回根頁,不會崩")
+    func finishingAtRootIsHarmless() {
+        let flow = SettingsFlow()
+        flow.finishCurrentPage()
+        #expect(flow.path.isEmpty)
+    }
+
+    @Test("purrdr://plus:換成只有 Purrdr Plus 頁的路徑,返回回設定根頁(ADR-0030)")
+    func openPlusReplacesPath() {
+        let flow = SettingsFlow()
+        flow.path = [.generalNotifications]
+
+        flow.openPlus()
+
+        #expect(flow.path == [.plus])
+        flow.path.removeLast()
+        #expect(flow.path.isEmpty)
+    }
+
+    @Test("主機被移除後:該主機的子頁連同它之後的畫面一起退回,留下之前的頁(F9)")
+    func missingHostPagesArePruned() {
+        let flow = SettingsFlow()
+        let host = HostSelection.host(Self.studioID)
+        let other = UUID(uuidString: "6F1C2B3A-0000-4000-8000-000000000009")!
+        flow.path = [.host(.host(other)), .host(host), .agents(host), .agent(host, .codex)]
+
+        flow.pruneMissingHosts(existing: [other])
+
+        #expect(flow.path == [.host(.host(other))])
+    }
+
+    @Test("範例主機與沒有主機的頁不受影響")
+    func pruneKeepsDemoAndHostlessPages() {
+        let flow = SettingsFlow()
+        flow.path = [.host(.demo), .agents(.demo), .allUsage]
+
+        flow.pruneMissingHosts(existing: [])
+
+        #expect(flow.path == [.host(.demo), .agents(.demo), .allUsage])
+    }
+
+    @Test("取不到 model 的目的頁:共用說明頁,不再有空白頁(F9)")
+    func destinationsShareUnavailableState() throws {
+        let tab = try SourceScan.file("SettingsTab.swift")
+        #expect(tab.contains("SettingsPageUnavailable"))
+        #expect(tab.contains("pruneMissingHosts"))
+    }
+
+    @Test("SettingsRoute 不留沒有生產讀取的 parent 與 title(F6)")
+    func routeHasNoUnusedParentOrTitle() throws {
+        let route = try SourceScan.file("SettingsRoute.swift")
+        #expect(!route.contains("var parent:"))
+        #expect(!route.contains("var title:"))
+        #expect(!route.contains("SettingsRouteTitle"))
     }
 
     @Test("刪除先跳確認：要求刪除不會刪，確認後才刪那台並收起確認")
@@ -220,5 +300,76 @@ struct SettingsFlowTests {
         #expect(flow.isOnAccount)
         flow.path = [.host(.host(Self.studioID))]
         #expect(!flow.isOnAccount)
+    }
+
+    /// 舊行為(冷啟動 hasPlus 由 false 變 true 就收)會讓前兩條紅:沒做過購買卻收回。
+    private func settle(_ tracker: inout PlusActivationTracker, path: [SettingsRoute], from: Bool, to: Bool) -> [SettingsRoute] {
+        let flow = SettingsFlow()
+        flow.path = path
+        if tracker.hasPlusChanged(from: from, to: to) { flow.plusActivated() }
+        return flow.path
+    }
+
+    @Test("冷啟動深層連結:沒做過購買,hasPlus 讀回 false 變 true,不收回剛開的 Plus 頁")
+    func coldStartRestoreKeepsPlusPage() {
+        var tracker = PlusActivationTracker()
+        #expect(settle(&tracker, path: [.account, .plus], from: false, to: true) == [.account, .plus])
+    }
+
+    @Test("沒做過購買時 isWorking 一直是 false:讀回訂閱仍不收回")
+    func idleWorkChangeDoesNotArm() {
+        var tracker = PlusActivationTracker()
+        tracker.workChanged(isWorking: false, hasPlus: false)
+        #expect(settle(&tracker, path: [.account, .plus], from: false, to: true) == [.account, .plus])
+    }
+
+    @Test("購買流程後:isWorking 看過,hasPlus 轉真,收回 Plus 頁")
+    func purchaseThenActivationPops() {
+        var tracker = PlusActivationTracker()
+        tracker.workChanged(isWorking: true, hasPlus: false)
+        tracker.workChanged(isWorking: true, hasPlus: false)
+        #expect(settle(&tracker, path: [.account, .plus], from: false, to: true) == [.account])
+    }
+
+    @Test("恢復購買與購買相同:isWorking 看過後 hasPlus 轉真就收回")
+    func restoreThenActivationPops() {
+        var tracker = PlusActivationTracker()
+        tracker.workChanged(isWorking: true, hasPlus: false)
+        tracker.workChanged(isWorking: false, hasPlus: true)
+        #expect(tracker.workSeen)
+        #expect(settle(&tracker, path: [.account, .plus], from: false, to: true) == [.account])
+    }
+
+    @Test("做完事 hasPlus 仍 false(購買失敗、取消、恢復不到):重設,之後讀回訂閱不收回")
+    func failedWorkResetsSeen() {
+        var tracker = PlusActivationTracker()
+        tracker.workChanged(isWorking: true, hasPlus: false)
+        tracker.workChanged(isWorking: false, hasPlus: false)
+        #expect(settle(&tracker, path: [.account, .plus], from: false, to: true) == [.account, .plus])
+    }
+
+    @Test("path 不在 Plus 頁時不動(即使做過購買)")
+    func notOnPlusPageStays() {
+        var tracker = PlusActivationTracker()
+        tracker.workChanged(isWorking: true, hasPlus: false)
+        #expect(settle(&tracker, path: [.account, .pushDevices], from: false, to: true) == [.account, .pushDevices])
+    }
+
+    @Test("hasPlus 沒變、或由 true 變 false:不收回,且重設")
+    func unchangedOrLostDoesNotPop() {
+        var tracker = PlusActivationTracker()
+        tracker.workChanged(isWorking: true, hasPlus: true)
+        #expect(settle(&tracker, path: [.account, .plus], from: true, to: true) == [.account, .plus])
+        tracker.workChanged(isWorking: true, hasPlus: true)
+        #expect(settle(&tracker, path: [.account, .plus], from: true, to: false) == [.account, .plus])
+        #expect(tracker.workSeen == false)
+    }
+
+    @Test("收回後重設:下一次 false 變 true(例如之後又讀回)不再收")
+    func resetsAfterActivation() {
+        var tracker = PlusActivationTracker()
+        tracker.workChanged(isWorking: true, hasPlus: false)
+        _ = settle(&tracker, path: [.account, .plus], from: false, to: true)
+        #expect(settle(&tracker, path: [.account, .plus], from: false, to: true) == [.account, .plus])
     }
 }

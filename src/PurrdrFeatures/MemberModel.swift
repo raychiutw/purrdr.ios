@@ -15,8 +15,18 @@ public final class MemberModel {
     }
 
     public private(set) var phase: Phase = .unknown {
-        didSet { if phase == .signedOut { relayWasTurnedOff = false } }
+        didSet {
+            if phase == .signedOut { relayWasTurnedOff = false }
+            // 只有「從沒登入變成登入」才通知;已登入換成另一份會員資料不算。
+            if case .signedIn = phase {
+                if case .signedIn = oldValue { return }
+                onSignedIn?()
+            }
+        }
     }
+
+    /// 從沒登入(或還在確認)變成登入時呼叫(#1208):中繼主機因為沒登入連不上時,登入後立刻重連、不必重開 app。組合根接上。
+    @ObservationIgnored public var onSignedIn: (@MainActor () -> Void)?
 
     /// 「中繼模式」連線方式要不要出現(#979):登入且營運者已開通。未登入、未開通、還沒確認都看不到。
     public var relayModeAvailable: Bool {
@@ -75,6 +85,9 @@ public final class MemberModel {
     /// 新增、移除登入方式與合併前,要求裝置擁有者驗證(Face ID／Touch ID／密碼);`nil` 時不驗證(只有測試)。
     private let confirmOwner: (@MainActor @Sendable () async -> Bool)?
 
+    private var lastMemberRead: Date?
+    private var isRefreshingInBackground = false
+    private let now: @MainActor @Sendable () -> Date
     private let ownerVerificationAvailable: (@MainActor @Sendable () -> Bool)?
 
     /// 這支裝置能驗證本人(Face ID／Touch ID／密碼);沒設密碼時是 `false`,帳號操作只靠二次確認對話框把關。
@@ -91,8 +104,10 @@ public final class MemberModel {
     public init(
         session: MemberSession, google: GoogleSignIn, localState: MemberLocalState? = nil,
         confirmOwner: (@MainActor @Sendable () async -> Bool)? = nil,
-        ownerVerificationAvailable: (@MainActor @Sendable () -> Bool)? = nil
+        ownerVerificationAvailable: (@MainActor @Sendable () -> Bool)? = nil,
+        now: @escaping @MainActor @Sendable () -> Date = { Date() }
     ) {
+        self.now = now
         self.ownerVerificationAvailable = ownerVerificationAvailable
         self.session = session
         self.google = google
@@ -112,6 +127,7 @@ public final class MemberModel {
     /// 連不上或後台暫時出錯時**不登出**(#406):本機有上次讀到的會員就維持登入、標成 `isConnectionLimited`;
     /// 沒有(升級前登入的)就維持 `.unknown` 並提示。只有後台明確拒絕才回到未登入。
     public func restore() async {
+        lastMemberRead = now()
         await run {
             let member: Member?
             do {
@@ -127,9 +143,57 @@ public final class MemberModel {
                 phase = .signedIn(member)
                 localState?.activate(member)
             } else {
-                phase = .signedOut
-                localState?.discardAll()
+                leaveMember()
             }
+        }
+    }
+
+    /// 回到未登入:清掉本機的會員分區狀態與「暫時連不上」。`notice` 只有登入失效(後台明確拒絕)才帶;
+    /// 後台答「沒有這位會員」(`nil`)是正常的未登入,不提示。啟動讀取、操作失敗與回前景重讀共用。
+    private func leaveMember(notice: MemberNotice? = nil) {
+        phase = .signedOut
+        isConnectionLimited = false
+        localState?.discardAll()
+        if let notice { self.notice = notice }
+    }
+
+    /// 回前景重讀的最短間隔(#1194)。
+    public static let foregroundRefreshInterval: TimeInterval = 60
+
+    /// 回前景時重讀會員資料(#1194):後台側的變更(開通中繼等)不必登出再登入。
+    /// 整體 scenePhase 改變時呼叫(#1194):只有轉成 active 才重讀,背景與 inactive 不推進(#492)。
+    public func foregroundChanged(isActive: Bool) async {
+        if isActive { await refreshIfStale() }
+    }
+
+    /// 只在已登入、距上次讀取(啟動讀取或上次重讀)超過 `foregroundRefreshInterval` 時才讀。
+    /// 靜默:連不上、逾時、5xx 都保留登入與快照,不標 `isConnectionLimited`、不提示;只有登入失效(401 `invalid_refresh_token`)才登出。
+    public func refreshIfStale() async {
+        guard case .signedIn(let current) = phase, !isWorking, !isRefreshingInBackground else { return }
+        if let last = lastMemberRead, now().timeIntervalSince(last) < Self.foregroundRefreshInterval { return }
+        isRefreshingInBackground = true
+        defer { isRefreshingInBackground = false }
+        lastMemberRead = now()
+        let member: Member?
+        do {
+            member = try await session.currentMember()
+        } catch BackendError.signedOut {
+            leaveMember(notice: .signedOut)
+            return
+        } catch {
+            return
+        }
+        // 讀的期間使用者可能已登出或換了另一位會員登入:不是同一位就丟棄這份快照。
+        guard case .signedIn(let latest) = phase, latest.id == current.id else { return }
+        guard let member else {
+            leaveMember()
+            return
+        }
+        isConnectionLimited = false
+        if member.relayMode { relayWasTurnedOff = false }
+        if member != current {
+            phase = .signedIn(member)
+            localState?.activate(member)
         }
     }
 
@@ -329,10 +393,7 @@ public final class MemberModel {
             // 後台答得上來:不再是暫時連不上(restore 靠本機快照撐住時例外)。
             isConnectionLimited = endedLimited
         } catch BackendError.signedOut {
-            phase = .signedOut
-            isConnectionLimited = false
-            localState?.discardAll()
-            notice = .signedOut
+            leaveMember(notice: .signedOut)
         } catch BackendError.subscriptionInUse {
             notice = .subscriptionInUse
         } catch BackendError.mergeRequired {

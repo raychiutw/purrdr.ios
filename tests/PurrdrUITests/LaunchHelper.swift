@@ -299,17 +299,29 @@ extension XCUIApplication {
         XCTAssertTrue(element("hosts.notifications.page").waitUntilExists(timeout: 10), "沒有開出通知子頁", file: file, line: line)
     }
 
-    /// 主機詳細頁 → 「Agent」列 → 某種 Agent(`canonicalName`,例如 `codex`),推入第 4 層 Agent 詳細頁(#854)。
+    /// 主機詳細頁 → 「Agent」列,停在 Agent 列表頁(每種 Agent 的啟用開關 `hosts.agents.<名稱>` 在這一頁,#1148)。
     @MainActor
-    func openHostAgent(_ canonicalName: String, file: StaticString = #filePath, line: UInt = #line) {
+    func openHostAgentsList(file: StaticString = #filePath, line: UInt = #line) {
         let agents = element("hosts.agents")
         XCTAssertTrue(scrollIntoView(agents, search: .down, limit: 12, timeout: 5), "主機頁沒有 Agent 列", file: file, line: line)
         agents.tap()
         XCTAssertTrue(element("hosts.agents.page").waitUntilExists(timeout: 10), "沒有開出 Agent 列表", file: file, line: line)
+    }
+
+    /// 主機詳細頁 → 「Agent」列 → 某種 Agent(`canonicalName`,例如 `codex`),推入第 4 層 Agent 詳細頁(#854)。
+    /// 整合與 Hook 在詳細頁預設收起的「Advanced」(#1148);`expandAdvanced` 為真時把它展開(沒展開才點)。
+    @MainActor
+    func openHostAgent(_ canonicalName: String, expandAdvanced: Bool = true, file: StaticString = #filePath, line: UInt = #line) {
+        openHostAgentsList(file: file, line: line)
         let row = element("hosts.agents.row.\(canonicalName)")
         XCTAssertTrue(row.waitUntilExists(timeout: 10), "Agent 列表沒有 \(canonicalName)", file: file, line: line)
         row.tap()
         XCTAssertTrue(element("hosts.agents.detail").waitUntilExists(timeout: 10), "沒有開出 Agent 詳細頁", file: file, line: line)
+        if expandAdvanced {
+            let advanced = buttons["hosts.agents.advanced"]
+            XCTAssertTrue(advanced.waitUntilExists(timeout: 5), "Agent 詳細頁沒有 Advanced", file: file, line: line)
+            if (advanced.value as? String) == "Collapsed" { advanced.tap() }
+        }
     }
 
     /// 返回上一頁(導覽列左上的返回鈕)。
@@ -377,14 +389,14 @@ extension XCUIApplication {
         navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
 
-    /// 打開對話右上角的「更多」選單並回傳其中的項目(`changes.open`、`layout.show`,#381;終端機在頂列,用 `openConversationTerminal`,#844)。
+    /// 打開對話右上角的「更多」選單並回傳其中的項目(`changes.open`,#381;做完再送與顯示版面已移除,#1193;終端機在頂列,用 `openConversationTerminal`,#844)。
     @MainActor
     func conversationMoreItem(_ identifier: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         // 系統選單分段後不帶項目的 identifier,以標題(英文)找。
         let titles = [
             "menu.usage": "Usage & Context", "menu.permissionMode": "Permission Mode", "menu.model": "Model & Effort",
-            "menu.sendWhenDone": "Send When Done", "menu.todos": "Todos", "menu.backgroundAgents": "Background Agents",
-            "changes.open": "Git Changes", "layout.show": "Show Layout",
+            "menu.todos": "Todos", "menu.backgroundAgents": "Background Agents",
+            "changes.open": "Git Changes",
         ]
         let item = buttons.matching(NSPredicate(format: "identifier == %@ OR label BEGINSWITH %@", identifier, (titles[identifier] ?? identifier) + ",")).firstMatch
         // 選單內容在打開當下就定了:項目依聊天讀到的狀態(Agent 種類、模型)出現,還沒讀到就收起來重開。
