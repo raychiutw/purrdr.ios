@@ -100,9 +100,21 @@ struct LiveActivityRowTextTests {
                 let composed = LiveActivityRules.compose([rhs, lhs], now: Self.now).rows.first?.id == "a"
                 let shared = ChatStatusOrder.isOrderedBefore(
                     (ChatStatusOrder.tier(of: sa), .date(Date(timeIntervalSince1970: TimeInterval(lhs.updatedAt)))),
-                    (ChatStatusOrder.tier(of: sb), .date(Date(timeIntervalSince1970: TimeInterval(rhs.updatedAt))))) ?? true
+                    (ChatStatusOrder.tier(of: sb), .date(Date(timeIntervalSince1970: TimeInterval(rhs.updatedAt))))) 
+                #expect(shared != nil)
                 #expect(composed == shared, "\(a) vs \(b)")
             }
+        }
+    }
+
+    @Test("同狀態同時間:共用規則回 nil(相等),列依 id 固定順序")
+    func tiesBreakById() {
+        for (state, status) in [(LiveActivityRowState.waiting, AgentStatus.blocked), (.running, .working), (.done, .done)] {
+            let time = AgentRow.Time.date(Date(timeIntervalSince1970: TimeInterval(Self.now)))
+            let shared = ChatStatusOrder.isOrderedBefore((ChatStatusOrder.tier(of: status), time), (ChatStatusOrder.tier(of: status), time))
+            #expect(shared == nil, "\(state)")
+            let ids = LiveActivityRules.compose([Self.row("b", state), Self.row("a", state)], now: Self.now).rows.map(\.id)
+            #expect(ids == ["a", "b"], "\(state)")
         }
     }
 }
