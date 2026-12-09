@@ -50,7 +50,15 @@ extension HostMember {
                 },
                 route: transferRoute))
         // 文字檔編輯(#1140):唯讀裝置不提供。
-        model.textEditing = files.map { TextEditingCoordinator(editor: $0, isReadOnly: { [state] in state.readOnly.isReadOnly }) }
+        // 編輯上限優先用 `files.roots` 回報的 `limits.textMaximumBytes`,還沒讀到才退回常數。
+        model.textEditing = files.map {
+            TextEditingCoordinator(
+                editor: $0, isReadOnly: { [state] in state.readOnly.isReadOnly },
+                hostTextMaximumBytes: { [weak model] in
+                    guard case .loaded(let roots)? = model?.allowedFolders else { return nil }
+                    return roots.limits.textMaximumBytes
+                })
+        }
         return model
     }
 

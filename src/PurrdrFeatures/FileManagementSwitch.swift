@@ -51,7 +51,7 @@ public final class InMemoryFileManagementSettings: FileManagementSettingsStoring
     }
 }
 
-/// 存在 `UserDefaults`(本機、不同步)。
+/// 存在 `UserDefaults`(本機、不同步)。`@unchecked Sendable`:UserDefaults 執行緒安全但本機 Xcode 無法確認 SDK 是否標 Sendable,沿用 repo 其他 UserDefaults 存放(`UserDefaultsAgentIntegrationConsent` 等)的寫法,每個旗標各自一個 key、沒有讀改寫。
 public struct UserDefaultsFileManagementSettings: FileManagementSettingsStoring, @unchecked Sendable {
     private let defaults: UserDefaults
 

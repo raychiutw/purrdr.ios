@@ -15,11 +15,20 @@ public final class TextEditingCoordinator {
 
     private let editor: any HostTextEditing
     private let isReadOnly: @MainActor () -> Bool
+    private let hostTextMaximumBytes: @MainActor () -> Int?
 
-    public init(editor: any HostTextEditing, isReadOnly: @escaping @MainActor () -> Bool) {
+    /// - Parameter hostTextMaximumBytes: 主機回報的文字檔上限(`files.roots` 的 `limits.textMaximumBytes`);還沒讀到回 `nil`,退回常數 `HostTextLimits.maximumBytes`。
+    public init(
+        editor: any HostTextEditing, isReadOnly: @escaping @MainActor () -> Bool,
+        hostTextMaximumBytes: @escaping @MainActor () -> Int? = { nil }
+    ) {
         self.editor = editor
         self.isReadOnly = isReadOnly
+        self.hostTextMaximumBytes = hostTextMaximumBytes
     }
+
+    /// 編輯上限:優先用主機回報的,沒讀到才用常數。
+    public var maximumBytes: Int { hostTextMaximumBytes() ?? HostTextLimits.maximumBytes }
 
     /// 這一列提供「編輯」:一般檔案、而且不是唯讀裝置。超過上限的也提供,打開後說明只能下載。
     public func offersEdit(_ entry: FolderEntry) -> Bool { entry.kind == .file && !isReadOnly() }
@@ -30,6 +39,6 @@ public final class TextEditingCoordinator {
     ) {
         guard editing == nil else { return }
         self.download = download
-        editing = TextFileEditorModel(path: path, knownSize: size, editor: editor, isReadOnly: isReadOnly, onSaved: onSaved)
+        editing = TextFileEditorModel(path: path, knownSize: size, editor: editor, isReadOnly: isReadOnly, maximumBytes: maximumBytes, onSaved: onSaved)
     }
 }

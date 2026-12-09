@@ -33,7 +33,7 @@ struct HostMergeModelTests {
 
     let http = FakeHostServiceHTTP()
 
-    func makeModel(hosts: [HostConfiguration]) -> HostsModel {
+    func makeModel(hosts: [HostConfiguration], fileManagement: InMemoryFileManagementSettings = InMemoryFileManagementSettings()) -> HostsModel {
         store.hosts = hosts
         let service = PushService(
             session: MemberSession(
@@ -46,7 +46,7 @@ struct HostMergeModelTests {
             isSignedIn: { true })
         let model = HostsModel(
             store: store, demoChannel: InertHostChannel(), hostIcons: icons, credentials: HostCredentials(secrets: secrets),
-            hostService: HostServiceAccess(tokens: tokens, pairing: HostServicePairing(http: http)), push: service, makeChannel: ChannelFactory().make)
+            hostService: HostServiceAccess(tokens: tokens, pairing: HostServicePairing(http: http)), push: service, fileManagementSettings: fileManagement, makeChannel: ChannelFactory().make)
         model.changeRecorder = recorder
         model.load()
         return model
@@ -131,6 +131,39 @@ struct HostMergeModelTests {
         #expect(pairings.registeredTokens["hash-https"] == "apns-token")
         #expect(pairings.kinds(forKeyHash: "hash-https") == [.blocked])
         #expect(model.icon(for: ssh.id) == .cloud)
+    }
+
+    @Test("檔案管理:留下的主機沒有紀錄時沿用被併入的開關與同意;被併入的紀錄清掉")
+    func confirmAdoptsFileManagementSettings() async throws {
+        let retiredKey = HostSelection.host(https.id).storedValue
+        let keptKey = HostSelection.host(ssh.id).storedValue
+        let settings = InMemoryFileManagementSettings(on: [retiredKey], consented: [retiredKey])
+        let model = makeModel(hosts: [ssh, https], fileManagement: settings)
+        try model.learnHostServiceID(Self.sharedHostID, for: ssh.id)
+        try model.learnHostServiceID(Self.sharedHostID, for: https.id)
+
+        try await model.confirmPendingMerge()
+
+        #expect(settings.isOn(hostKey: keptKey))
+        #expect(settings.hasConsent(hostKey: keptKey))
+        #expect(!settings.isOn(hostKey: retiredKey))
+        #expect(!settings.hasConsent(hostKey: retiredKey))
+    }
+
+    @Test("檔案管理:留下的主機自己有紀錄就不被蓋掉")
+    func confirmKeepsOwnFileManagementSettings() async throws {
+        let retiredKey = HostSelection.host(https.id).storedValue
+        let keptKey = HostSelection.host(ssh.id).storedValue
+        let settings = InMemoryFileManagementSettings(on: [retiredKey], consented: [keptKey, retiredKey])
+        let model = makeModel(hosts: [ssh, https], fileManagement: settings)
+        try model.learnHostServiceID(Self.sharedHostID, for: ssh.id)
+        try model.learnHostServiceID(Self.sharedHostID, for: https.id)
+
+        try await model.confirmPendingMerge()
+
+        #expect(settings.hasConsent(hostKey: keptKey))
+        #expect(!settings.isOn(hostKey: keptKey))
+        #expect(!settings.hasConsent(hostKey: retiredKey))
     }
 
     @Test("留下的主機自己的推播配對與設定不被蓋掉")

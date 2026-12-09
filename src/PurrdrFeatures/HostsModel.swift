@@ -1044,6 +1044,18 @@ public final class HostsModel {
             store.setKinds(kinds, forKeyHash: keyHash)
         }
         if hostIcons.icon(for: keptID) == nil, let icon = hostIcons.icon(for: retiredID) { hostIcons.setIcon(icon, for: keptID) }
+        // 檔案管理的開關與同意(#1136):兩台是同一台主機,使用者對這台主機的同意仍有效,所以沿用 Agent 整合的規則——
+        // 留下的主機自己有任何紀錄就以它為準(不蓋掉),完全沒有才沿用被併入的;被併入的那份之後由 `remove` 清掉。
+        let keptKey = HostSelection.host(keptID).storedValue
+        let retiredKey = HostSelection.host(retiredID).storedValue
+        let keptHasRecord =
+            fileManagementSettings.isOn(hostKey: keptKey) || fileManagementSettings.hasConsent(hostKey: keptKey)
+            || fileManagementSettings.isDeferred(hostKey: keptKey)
+        if !keptHasRecord {
+            if fileManagementSettings.hasConsent(hostKey: retiredKey) { fileManagementSettings.recordConsent(hostKey: keptKey) }
+            if fileManagementSettings.isOn(hostKey: retiredKey) { fileManagementSettings.setOn(true, hostKey: keptKey) }
+            if fileManagementSettings.isDeferred(hostKey: retiredKey) { fileManagementSettings.setDeferred(true, hostKey: keptKey) }
+        }
         let keyFeature = HostWriteFeatureID.authorizedKey
         if hostConsent.isGranted(keyFeature, host: retiredID.uuidString) { hostConsent.grant(keyFeature, host: keptID.uuidString) }
     }
