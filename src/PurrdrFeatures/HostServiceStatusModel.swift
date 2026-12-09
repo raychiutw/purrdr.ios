@@ -37,6 +37,16 @@ public final class HostServiceStatusModel {
         case unconfirmed(to: String)
         case failed(DisplayedError)
 
+        /// 結束狀態的回饋已經過時:主機現在有比它所指的版本更新的版本(`failed` 沒有版本,有新版就算)。
+        func isStale(latest: String) -> Bool {
+            switch self {
+            case .idle, .starting, .waitingForRestart: false
+            case .succeeded(let version), .upToDate(let version): version != latest
+            case .rolledBack(let version, _), .unconfirmed(let version): version != latest
+            case .failed: true
+            }
+        }
+
         public var isBusy: Bool {
             switch self {
             case .starting, .waitingForRestart: true
@@ -114,8 +124,17 @@ public final class HostServiceStatusModel {
         return status.updateAvailable
     }
 
-    /// 讀狀態(畫面出現、下拉重新整理)。
+    /// 讀狀態(畫面出現、下拉重新整理)。結束狀態的回饋(成功、已退回…)遇到比它更新的版本就退場,
+    /// 換回更新按鈕(#1231);進行中的階段不動。
     public func refresh() async {
+        await reload()
+        if let latest = Self.newerVersion(in: content), update.isStale(latest: latest) {
+            update = .idle
+        }
+    }
+
+    /// 只重讀狀態、不處理更新階段(`updateNow` 收尾用:剛得到的結果要保留)。
+    private func reload() async {
         isReadOnly = (try? await connection.isReadOnlyDevice()) ?? false
         needsRepairing = false
         do {
@@ -147,7 +166,7 @@ public final class HostServiceStatusModel {
             switch try await connection.updateHostService() {
             case .upToDate(let version):
                 update = .upToDate(version: version)
-                await refresh()
+                await reload()
                 return
             case .started(_, let to):
                 target = to
@@ -158,7 +177,7 @@ public final class HostServiceStatusModel {
         }
         update = .waitingForRestart(to: target)
         update = await waitForRestart(to: target, previousAttempt: before.lastUpdate)
-        await refresh()
+        await reload()
     }
 
     /// 開關自動更新;畫面顯示主機回報的值。
@@ -208,6 +227,11 @@ public final class HostServiceStatusModel {
             }
         }
         return .unconfirmed(to: target)
+    }
+
+    private static func newerVersion(in content: Content) -> String? {
+        guard case .loaded(let status) = content, status.updateAvailable else { return nil }
+        return status.latestVersion
     }
 
     private static func content(for error: any Error) -> Content {

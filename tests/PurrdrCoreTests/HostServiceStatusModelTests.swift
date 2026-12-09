@@ -116,6 +116,39 @@ struct HostServiceStatusModelTests {
         #expect(!model.canUpdate)
     }
 
+    /// 安裝 0.19.1、又有新版 0.19.2。
+    nonisolated static let newerAvailable = #"""
+        {"type":"host_service.status.result","installed_version":"0.19.1","latest_version":"0.19.2","update_available":true,"auto_update":true,
+         "last_update":{"checked_at":"2026-11-20T09:00:00Z","result":"updated 0.19.0 -> 0.19.1"}}
+        """#
+
+    @Test("更新成功後重新整理讀到更新的版本:完成回饋退場、回到更新按鈕(#1231)")
+    func newerVersionAfterSuccessBringsBackUpdateButton() async throws {
+        let service = try await Self.start()
+        defer { Task { await service.stop() } }
+        let model = Self.model(service) { attempt in
+            if attempt == 2 {
+                service.update {
+                    $0.hostServiceVersion = "0.19.1"
+                    $0.hostServiceStatusReply = Self.current
+                }
+            }
+        }
+        await model.refresh()
+        await model.updateNow()
+        #expect(model.update == .succeeded(version: "0.19.1"))
+
+        // 成功後沒有更新的版本:重新整理仍保留回饋。
+        await model.refresh()
+        #expect(model.update == .succeeded(version: "0.19.1"))
+
+        service.update { $0.hostServiceStatusReply = Self.newerAvailable }
+        await model.refresh()
+
+        #expect(model.update == .idle)
+        #expect(model.canUpdate)
+    }
+
     @Test("立即更新後新版起不來：重新連線仍是舊版、狀態出現這次的退回，顯示已退回")
     func updateRolledBack() async throws {
         let service = try await Self.start()
