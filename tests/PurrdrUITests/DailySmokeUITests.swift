@@ -68,6 +68,20 @@ final class DailySmokeUITests: XCTestCase {
             // 聊天只有 Spaces(#501):沒有 Agents／Spaces 切換。
             XCTAssertFalse(app.buttons["agentList.mode"].exists, "聊天不該有檢視切換鈕")
         }
+        step("聊天排序:需要你優先(預設)與最近活動") {
+            let weather = app.element("spaces.tab.demo/w2:t1")
+            let notes = app.element("spaces.tab.demo/w3:t1")
+            XCTAssertTrue(app.reveal(weather) && app.reveal(notes) && app.reveal(ledger), "列表沒有三個 Demo 聊天")
+            // 預設:需要你的(weather-app、notes〔3 秒後變需要你,時間為空〕)在完成(ledger)前面。
+            XCTAssertLessThan(weather.frame.minY, ledger.frame.minY, "預設排序:需要你的聊天沒有在完成前面")
+            XCTAssertLessThan(notes.frame.minY, ledger.frame.minY, "預設排序:需要你的聊天沒有在完成前面")
+            app.buttons["toolbar.currentHost"].firstMatch.tap()
+            let recent = app.buttons["Recent Activity"].firstMatch
+            XCTAssertTrue(recent.waitUntilExists(timeout: 5), "電腦圖示選單沒有聊天排序")
+            recent.tap()
+            // 最近活動:最近有訊息的 ledger 排到需要你的前面(不再依狀態)。
+            XCTAssertTrue(UITestWait.until(timeout: 5) { ledger.exists && notes.exists && ledger.frame.minY < notes.frame.minY }, "最近活動排序沒有照最近訊息排")
+        }
         step("打開聊天並送出") {
             XCTAssertTrue(app.reveal(ledger))
             ledger.tap()

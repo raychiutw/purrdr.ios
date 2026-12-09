@@ -27,7 +27,7 @@ struct SpacesSectionsContent: View {
         // 單一列表(#1224、ADR-0032):沒有 Workspace 或主機的段落標題,一筆聊天就是一個 Tab;
         // 原本標題上的「在此新增聊天、重新命名、關閉」在列的長按選單。
         Section {
-            ForEach(sections.flatMap { section in section.tabs.map { (section, $0) } }, id: \.1.id) { section, tab in
+            ForEach(sortedRows, id: \.1.id) { section, tab in
                 tabRow(tab, host: section.host)
                     .workspaceActionsMenu(
                         workspaceTarget(section),
@@ -40,6 +40,13 @@ struct SpacesSectionsContent: View {
                     .accessibilityIdentifier("spaces.tab.\(tab.id)")
             }
         }
+    }
+
+    /// 依聊天排序(#1225)排好的 (段落, Tab);段落只用來找 Workspace 操作。
+    private var sortedRows: [(SpacesSection, SpacesTab)] {
+        let pairs = sections.flatMap { section in section.tabs.map { (section, $0) } }
+        let sectionByTab = Dictionary(pairs.map { ($0.1.id, $0.0) }, uniquingKeysWith: { first, _ in first })
+        return ChatSort.ordered(pairs.map(\.1), by: model.chatSort).compactMap { tab in sectionByTab[tab.id].map { ($0, tab) } }
     }
 
     /// 最上面的「需要你」段落(#531):點了開那個聊天(顏色只上在標題的符號,不上整列底色,DESIGN.md);最新轉變的一列尾端標「剛剛」。這些列同時留在原本的段落。

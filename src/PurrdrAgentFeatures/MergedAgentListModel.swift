@@ -114,6 +114,15 @@ public final class MergedAgentListModel {
             if let currentHost { selectHost?(currentHost) }
         }
     }
+    /// 聊天排序(#1225):列表(已釘選組以外)的排列方式,存本機;不屬於目前主機。
+    public var chatSort: ChatSortOrder = .default {
+        didSet {
+            guard chatSort != oldValue else { return }
+            chatSortDidChange?(chatSort)
+        }
+    }
+    /// 聊天排序改變時通知(主機清單接上,存到本機)。
+    public var chatSortDidChange: (@MainActor (ChatSortOrder) -> Void)?
     /// 跨聊天「需要你」通知的輸出(返回鈕小點等);由 app 層(`PurrdrApp` 的 scenePhase)以 `needsYou.drive(observing:isActive:)` 驅動(整個 app 唯一的接線點,#530、#589);列表段落(#531)只讀輸出。
     public let needsYou = NeedsYouNotifications()
 
