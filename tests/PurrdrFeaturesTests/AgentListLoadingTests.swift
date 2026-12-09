@@ -207,7 +207,8 @@ struct AgentListLoadingTests {
         ], selected: Self.lab)
         let loading = Task { await model.load() }
         defer { loading.cancel() }
-        try await waitUntil { await stuck.heldCount == 1 && fresh.heldCount == 1 }
+        try await waitUntil { await stuck.heldCount == 1 }
+        try await waitUntil { await fresh.heldCount == 1 }
 
         clock.advance(seconds: 10)
         #expect(model.rebuildStuckConnections(now: clock.now) == 0, "未滿 15 秒不重建")
@@ -215,7 +216,8 @@ struct AgentListLoadingTests {
 
         clock.advance(seconds: 6)
         #expect(model.rebuildStuckConnections(now: clock.now) == 2, "超過 15 秒的主機都重建")
-        try await waitUntil { await stuck.disconnectCount == 1 && fresh.disconnectCount == 1 }
+        try await waitUntil { await stuck.disconnectCount == 1 }
+        try await waitUntil { await fresh.disconnectCount == 1 }
         #expect(model.hostStatuses(at: clock.now).map(\.state) == [.connecting, .connecting], "重建後從頭計時")
 
         clock.advance(seconds: 5)
