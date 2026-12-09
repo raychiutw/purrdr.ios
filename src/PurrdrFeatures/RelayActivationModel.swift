@@ -150,6 +150,7 @@ public final class RelayActivationModel {
     @ObservationIgnored private let discard: @MainActor (_ address: RelayAddress) async -> Void
     @ObservationIgnored private let verifyDeadline: Duration
     @ObservationIgnored private let sleep: Sleep
+    @ObservationIgnored private let diagnostics: RelayDiagnosticsContext?
 
     /// - Parameters:
     ///   - verifyDeadline: 連線測試的期限(#1116);到了視為連不上。
@@ -165,8 +166,10 @@ public final class RelayActivationModel {
         verify: @escaping @MainActor (_ address: RelayAddress) async throws -> Void,
         save: @escaping @MainActor (_ host: HostConfiguration) throws -> Void,
         discard: @escaping @MainActor (_ address: RelayAddress) async -> Void,
-        verifyDeadline: Duration = RelayActivationModel.defaultVerifyDeadline, sleep: @escaping Sleep = Sleeping.task
+        verifyDeadline: Duration = RelayActivationModel.defaultVerifyDeadline, sleep: @escaping Sleep = Sleeping.task,
+        diagnostics: RelayDiagnosticsContext? = nil
     ) {
+        self.diagnostics = diagnostics
         self.verifyDeadline = verifyDeadline
         self.sleep = sleep
         self.host = host
@@ -202,36 +205,51 @@ public final class RelayActivationModel {
     public func activate(name: String) async {
         guard canActivate else { return }
         guard isAvailable() else {
+            record("activation_blocked", reason: RelayActivationProblem.notEnabled.recordCode)
             phase = .problem(.notEnabled)
             return
         }
+        let started = ContinuousClock.now
+        record("activation_started")
         phase = .working
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let finalName = trimmed.isEmpty ? host.name : trimmed
         let address: RelayAddress
         do {
             address = try await enroll(finalName)
+            record("enroll_done", since: started)
         } catch {
             if Task.isCancelled || error is CancellationError {
+                record("activation_cancelled", stage: "enroll", since: started)
                 phase = .explaining
                 return
             }
-            phase = .problem(RelayActivationProblem(error: error))
+            let problem = RelayActivationProblem(error: error)
+            record("activation_problem", reason: problem.recordCode, stage: "enroll", since: started)
+            phase = .problem(problem)
             return
         }
         // 連線測試通過才存(#979):先經這個中繼位址實際連一次,連不上就撤掉剛登記的配對、原本的連線設定不動。
         // 連線測試有自己的期限(#1116):卡住不能讓使用者一直停在處理中,逾時當作連不上。
         // 主機剛登記完還要一下子才連上中繼:傳輸層在握手階段留在連線裡等主機上線(#1197),這裡不重試。
         let verify = self.verify
+        let verifyStarted = ContinuousClock.now
+        record("verify_started")
         do {
             try await HostCommandDeadline.run(verifyDeadline, sleep: sleep) { try await verify(address) }
+            record("verify_ok", since: verifyStarted)
         } catch {
+            let cancelled = Task.isCancelled || error is CancellationError
+            record(
+                cancelled ? "verify_cancelled" : "verify_failed", reason: RelayDiagnosticsContext.reason(of: error), stage: "verify",
+                since: verifyStarted)
             // 撤銷不能跟著取消(#1116):已取消的 Task 裡底層請求會立刻被取消、後台配對殘留,所以放到不繼承取消的獨立 Task。
             await revoke(address)
-            if Task.isCancelled || error is CancellationError {
+            if cancelled {
                 phase = .explaining
                 return
             }
+            record("activation_problem", reason: RelayActivationProblem.relayUnreachable.recordCode, stage: "verify", since: started)
             phase = .problem(.relayUnreachable)
             return
         }
@@ -240,13 +258,17 @@ public final class RelayActivationModel {
         updated.name = finalName
         do {
             try save(updated)
+            record("save_ok", since: started)
         } catch {
             // 沒存成:不要在後台留著這組配對。
+            record("save_failed", reason: RelayDiagnosticsContext.reason(of: error), stage: "save", since: started)
             await revoke(address)
+            record("activation_problem", reason: RelayActivationProblem.saveFailed.recordCode, stage: "save", since: started)
             phase = .problem(.saveFailed)
             return
         }
         activatedHost = updated
+        record("activation_done", since: started)
         phase = .done
     }
 
@@ -254,6 +276,13 @@ public final class RelayActivationModel {
     /// 已經在 `activate` 存下了,所以系統返回鍵不需要再儲存,效果與按「完成」相同。
     public func finish() -> HostConfiguration? {
         phase == .done ? activatedHost : nil
+    }
+
+    /// 診斷(#1211):只記固定代碼與毫秒(從 `since` 起算)。
+    private func record(_ code: String, reason: String? = nil, stage: String? = nil, since: ContinuousClock.Instant? = nil) {
+        guard let diagnostics else { return }
+        let value = since.map { diagnostics.milliseconds(since: $0) }
+        diagnostics.emit(RelayDiagnosticEvent(code, reason: reason, stage: stage, value: value))
     }
 
     /// 撤銷剛登記的配對,在不繼承取消的獨立 Task 裡做完才返回。

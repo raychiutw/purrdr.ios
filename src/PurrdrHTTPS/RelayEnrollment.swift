@@ -42,12 +42,16 @@ public struct RelayEnrollment: Sendable {
     private let host: any RelayHostInstalling
     private let backend: any RelayPairingRegistering
     private let randomKey: @Sendable () -> Data
+    private let diagnostics: RelayDiagnosticsContext?
 
     /// - Parameter randomKey: 32 bytes 的亂數;只給測試固定。
+    /// - Parameter diagnostics: 啟用各階段(主機公鑰、註冊、安裝、撤銷)的診斷(#1211);沒給就不記。
     public init(
         host: any RelayHostInstalling, backend: any RelayPairingRegistering,
-        randomKey: @escaping @Sendable () -> Data = { Data(SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }) }
+        randomKey: @escaping @Sendable () -> Data = { Data(SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }) },
+        diagnostics: RelayDiagnosticsContext? = nil
     ) {
+        self.diagnostics = diagnostics
         self.host = host
         self.backend = backend
         self.randomKey = randomKey
@@ -63,37 +67,70 @@ public struct RelayEnrollment: Sendable {
     public func enroll(
         name: String?, endpointsForKeyHash: @Sendable (_ keyHash: String) async throws -> RelayEndpoints
     ) async throws -> RelayAddress {
-        let noisePublicKey = try await host.hostNoisePublicKey()
-        let previousHash = try? await host.installedKeyHash()
+        let host = self.host
+        let backend = self.backend
+        let noisePublicKey = try await step("host_key") { try await host.hostNoisePublicKey() }
+        let previousHash = try? await step("previous_hash") { try await host.installedKeyHash() }
         let key = randomKey()
         let keyHash = Self.hex(Data(SHA256.hash(data: key)))
         guard let address = RelayAddress(keyHash: keyHash, hostPublicKey: Self.hex(noisePublicKey)) else {
             throw RelayEnrollmentError.hostLacksRelay
         }
-        try await backend.register(keyHash: keyHash, name: name)
+        try await step("register") { try await backend.register(keyHash: keyHash, name: name) }
         do {
-            let endpoints = try await endpointsForKeyHash(keyHash)
-            try await host.install(key: Self.hex(key), endpoints: endpoints)
+            let endpoints = try await step("endpoints") { try await endpointsForKeyHash(keyHash) }
+            try await step("install") { try await host.install(key: Self.hex(key), endpoints: endpoints) }
         } catch {
             // 主機沒裝上:後台那筆沒有用處,撤銷掉(撤銷失敗也不蓋掉原本的錯誤)。
-            await revokeBestEffort(keyHash)
+            await revokeBestEffort(keyHash, purpose: "enroll_cleanup")
             throw error
         }
         // 換掉舊的配對:舊雜湊在後台撤銷(主機已改用新金鑰)。
-        if let previousHash, previousHash != keyHash { await revokeBestEffort(previousHash) }
+        if let previousHash, previousHash != keyHash { await revokeBestEffort(previousHash, purpose: "replace_previous") }
         return address
     }
 
     /// 刪除中繼主機時:後台撤銷雜湊(金鑰從此領不到憑證);撤銷失敗不擋刪除。
-    public func revoke(_ address: RelayAddress) async {
-        await revokeBestEffort(address.keyHash)
+    /// - Parameter purpose: 診斷用的固定代碼(`discard`、`delete_host`…),說明為什麼撤銷。
+    public func revoke(_ address: RelayAddress, purpose: String = "discard") async {
+        await revokeBestEffort(address.keyHash, purpose: purpose)
     }
 
     /// 盡力撤銷:在獨立的 Task 裡送,所以呼叫端已被取消時請求也不會一開始就失敗(否則後台會留下孤兒雜湊)。
     /// 撤銷本身失敗不往外丟。
-    private func revokeBestEffort(_ keyHash: String) async {
+    private func revokeBestEffort(_ keyHash: String, purpose: String) async {
         let backend = backend
-        await Task.detached { try? await backend.revoke(keyHash: keyHash) }.value
+        let diagnostics = diagnostics
+        await Task.detached {
+            let start = diagnostics?.now
+            do {
+                try await backend.revoke(keyHash: keyHash)
+                diagnostics?.emit(RelayDiagnosticEvent(
+                    "revoke_ok", reason: purpose, value: start.flatMap { diagnostics?.milliseconds(since: $0) }))
+            } catch {
+                diagnostics?.emit(RelayDiagnosticEvent(
+                    "revoke_failed", reason: RelayDiagnosticsContext.reason(of: error), stage: purpose,
+                    value: start.flatMap { diagnostics?.milliseconds(since: $0) },
+                    fields: RelayDiagnosticsContext.status(of: error).map { ["status": $0] } ?? [:]))
+            }
+        }.value
+    }
+
+    /// 啟用的一個階段:記開始、成功(毫秒)或失敗(固定原因代碼,不含錯誤原文)。
+    private func step<Value>(_ stage: String, _ body: () async throws -> Value) async throws -> Value {
+        guard let diagnostics else { return try await body() }
+        let start = diagnostics.now
+        diagnostics.emit(RelayDiagnosticEvent("enroll_stage_started", stage: stage))
+        do {
+            let value = try await body()
+            diagnostics.emit(RelayDiagnosticEvent("enroll_stage_ok", stage: stage, value: diagnostics.milliseconds(since: start)))
+            return value
+        } catch {
+            diagnostics.emit(RelayDiagnosticEvent(
+                "enroll_stage_failed", reason: RelayDiagnosticsContext.reason(of: error), stage: stage,
+                value: diagnostics.milliseconds(since: start), fields: RelayDiagnosticsContext.status(of: error).map { ["status": $0] } ?? [:]))
+            throw error
+        }
     }
 
     static func hex(_ data: Data) -> String { data.map { String(format: "%02x", $0) }.joined() }
@@ -105,9 +142,15 @@ public struct MemberRelayTickets: RelayTicketProviding {
     private let keyHash: String
     private let deviceID: PushDeviceID
     private let onNotEnabled: (@Sendable () -> Void)?
+    private let diagnostics: RelayDiagnosticsContext?
 
     /// - Parameter onNotEnabled: 後台說這位會員沒有開通中繼模式時呼叫(上層據此隱藏中繼模式選項,#980)。
-    public init(session: MemberSession, keyHash: String, deviceID: PushDeviceID, onNotEnabled: (@Sendable () -> Void)? = nil) {
+    /// - Parameter diagnostics: 領憑證的開始、成功、失敗(HTTP 狀態碼與固定原因代碼,#1211);沒給就不記。
+    public init(
+        session: MemberSession, keyHash: String, deviceID: PushDeviceID, onNotEnabled: (@Sendable () -> Void)? = nil,
+        diagnostics: RelayDiagnosticsContext? = nil
+    ) {
+        self.diagnostics = diagnostics
         self.session = session
         self.keyHash = keyHash
         self.deviceID = deviceID
@@ -115,9 +158,31 @@ public struct MemberRelayTickets: RelayTicketProviding {
     }
 
     public func ticket() async throws -> RelayTicketGrant {
+        guard let diagnostics else { return try await fetchTicket() }
+        let start = diagnostics.now
+        diagnostics.emit(RelayDiagnosticEvent("ticket_started", fields: ["issued": diagnostics.nextTicket()]))
+        do {
+            let grant = try await fetchTicket()
+            diagnostics.emit(RelayDiagnosticEvent(
+                "ticket_ok", value: diagnostics.milliseconds(since: start), fields: ["provisioned": grant.relayURL == nil ? 0 : 1]))
+            return grant
+        } catch {
+            diagnostics.emit(RelayDiagnosticEvent(
+                "ticket_failed", reason: RelayDiagnosticsContext.reason(of: error), value: diagnostics.milliseconds(since: start),
+                fields: RelayDiagnosticsContext.status(of: error).map { ["status": $0] } ?? [:]))
+            throw error
+        }
+    }
+
+    private func fetchTicket() async throws -> RelayTicketGrant {
         do {
             return try await session.relayTicket(keyHash: keyHash, deviceID: deviceID)
-        } catch let BackendError.backend(_, code, _) {
+        } catch let BackendError.backend(status, code, message) {
+            // 後台的 HTTP 狀態碼與錯誤碼(只收已知的中繼錯誤碼,其他一律 `other`;不記訊息原文)。
+            diagnostics?.emit(RelayDiagnosticEvent(
+                "ticket_backend_error",
+                reason: RelayDiagnosticsContext.backendCode(of: BackendError.backend(status: status, code: code, message: message)),
+                fields: ["status": status]))
             switch code {
             case "relay_quota_exhausted": throw RelayConnectionError.quotaExhausted
             case "relay_device_limit": throw RelayConnectionError.deviceLimit

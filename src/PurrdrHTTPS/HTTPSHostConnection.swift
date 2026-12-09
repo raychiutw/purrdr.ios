@@ -29,6 +29,15 @@ public actor HTTPSHostConnection: HostConnection {
     private var rejection: RejectedToken?
     /// 連線診斷(#689):撥號、握手、結束原因與壽命。
     private let diagnostics: HTTPSConnectionDiagnostics?
+    /// 中繼模式的診斷(#1211):請求逾時、重建 session;只有中繼連線給。
+    private let diagnosticsHolder: Mutex<RelayDiagnosticsContext?>
+    private var relayDiagnostics: RelayDiagnosticsContext? { diagnosticsHolder.withLock { $0 } }
+    private let lastEndCode = LastEndCode()
+    /// 重建的退避(#1211、#1219):被中繼取代(4000)與連上後等不到 welcome 都不立刻重撥。
+    private let redialBackoff = RedialBackoff()
+    private let welcomeTimeout: Duration
+    private let clockNow: @Sendable () -> ContinuousClock.Instant
+    private var hasOpenedBefore = false
     /// 耗時記錄的出口(建立後才接上也算)。
     let timingSink = TimingSinkHolder()
     private var dialCount = 0
@@ -69,9 +78,14 @@ public actor HTTPSHostConnection: HostConnection {
     public init(
         transport: any HostServiceTransport, deviceToken: @escaping @Sendable () async throws -> String?, appVersion: String? = nil,
         heartbeat: HostServiceHeartbeat = .standard, quickHeartbeat: HostServiceHeartbeat = .quick, sleep: @escaping Sleep = Sleeping.task,
-        traffic: TrafficRecording? = nil, diagnostics: HTTPSConnectionDiagnostics? = nil
+        traffic: TrafficRecording? = nil, diagnostics: HTTPSConnectionDiagnostics? = nil,
+        relayDiagnostics: RelayDiagnosticsContext? = nil, welcomeTimeout: Duration = HTTPSHostConnection.defaultWelcomeTimeout,
+        now: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }
     ) {
+        self.welcomeTimeout = welcomeTimeout
+        clockNow = now
         self.diagnostics = diagnostics
+        diagnosticsHolder = Mutex(relayDiagnostics)
         trafficSink = TrafficSink(traffic)
         self.deviceToken = deviceToken
         self.transport = MeteredHostServiceTransport(base: transport, sink: trafficSink)
@@ -79,6 +93,15 @@ public actor HTTPSHostConnection: HostConnection {
         self.heartbeat = heartbeat
         self.quickHeartbeat = quickHeartbeat
         self.sleep = sleep
+    }
+
+    /// 連上(加密通道建立)後等主機服務 welcome 的期限(#1211):逾時就拆掉連線、由上層重建。
+    public static let defaultWelcomeTimeout: Duration = HostCommandDeadline.standard
+
+    /// 接上共用層的診斷(#1211、#1219):三種傳輸(HTTPS、SSH 橋接、中繼)的連線都經這裡記撥號、welcome、請求逾時與結束。
+    /// 要在第一次撥號之前接上。
+    public nonisolated func attachDiagnostics(_ context: RelayDiagnosticsContext?) {
+        diagnosticsHolder.withLock { $0 = context }
     }
 
     /// 接上關鍵請求的耗時記錄(#689);沒接時不記。
@@ -276,10 +299,24 @@ public actor HTTPSHostConnection: HostConnection {
         await transport.allowTailscaleCheckRetry()
     }
 
+    /// 永久關閉(連線方式改變、主機刪除,#1211):取消進行中的撥號並關閉連線,之後這個物件不再撥號
+    /// (還握著它的舊輪詢不會以舊權杖重新連線)。
+    public func retire() async {
+        retired = true
+        await disconnect()
+    }
+
+    private var retired = false
+
     public func disconnect() async {
         let current = session
         session = nil
         welcome = nil
+        // 使用者或網路變更要求的重撥不受退避限制;進行中的撥號一併取消(不留殘留連線,#1211)。
+        redialBackoff.reset()
+        let dialing = connecting
+        connecting = nil
+        dialing?.cancel()
         // 主機服務在連線結束時停止這條連線的所有追蹤。
         transcriptFollows = [:]
         previewLocations = [:]
@@ -348,6 +385,7 @@ public actor HTTPSHostConnection: HostConnection {
     }
 
     func liveSession() async throws -> HostServiceSession {
+        if retired { throw HostServiceError.connectionLost }
         if let session, await session.isOpen { return session }
         if let connecting { return try await connecting.value }
         guard let token = try await deviceToken() else { throw HostServiceError.notPaired }
@@ -355,9 +393,11 @@ public actor HTTPSHostConnection: HostConnection {
         if let session, await session.isOpen { return session }
         if let connecting { return try await connecting.value }
         if let rejection, rejection.deviceToken == token { throw rejection.error }
+        // 退避期間直接明確失敗(不停在「連線中」,也不立刻重撥互踢)。
+        if let failure = redialBackoff.blockingError(at: clockNow()) { throw failure }
         let opening = Task { try await self.open(deviceToken: token) }
         connecting = opening
-        defer { connecting = nil }
+        defer { if connecting == opening { connecting = nil } }
         do {
             let opened = try await opening.value
             session = opened
@@ -376,37 +416,83 @@ public actor HTTPSHostConnection: HostConnection {
         let dial = dialCount
         let clock = ContinuousClock()
         let start = clock.now
+        // 中繼的撥號各階段由中繼傳輸自己記;HTTPS 與 SSH 橋接在這裡記(固定代碼與毫秒)。
+        let shared = relayDiagnostics.flatMap { $0.transport == .relay ? nil : $0 }
+        shared?.emit(RelayDiagnosticEvent("dial_started", fields: ["dial": dial]))
         do {
             let opened = try await dialAndHandshake(deviceToken: token)
             let connectedAt = clock.now
             diagnostics?(.connected(dial: dial))
-            if let diagnostics {
+            let relay = relayDiagnostics
+            if let shared {
+                shared.emit(RelayDiagnosticEvent(
+                    "connected", value: (clock.now - start).milliseconds, fields: ["dial": dial, "live": shared.wireConnected()]))
+            }
+            let diagnostics = self.diagnostics
+            do {
+                let lastEndCode = lastEndCode
+                let backoff = redialBackoff
+                let clockNow = self.clockNow
                 await opened.observeEnd { reason in
-                    diagnostics(.dropped(dial: dial, reason: reason, lifetime: clock.now - connectedAt))
+                    if opened.wasReplaced {
+                        // 被別的連線取代(4000):這支 app 是被取代方,退避後才重撥(壽命夠長就從頭算)。
+                        let delay = backoff.noteReplaced(at: clockNow(), lifetime: clock.now - connectedAt)
+                        relay?.emit(RelayDiagnosticEvent("replaced_backoff", value: delay.milliseconds))
+                    }
+                    diagnostics?(.dropped(dial: dial, reason: reason, lifetime: clock.now - connectedAt))
+                    if let shared {
+                        shared.emit(RelayDiagnosticEvent(
+                            "closed", reason: reason.relayDiagnosticCode, value: (clock.now - connectedAt).milliseconds,
+                            fields: ["dial": dial, "live": shared.wireClosed()]))
+                    }
+                    if let relay {
+                        lastEndCode.set(reason.relayDiagnosticCode)
+                        let parts = (clock.now - connectedAt).components
+                        relay.emit(RelayDiagnosticEvent(
+                            "session_ended", reason: reason.relayDiagnosticCode, value: Int(parts.seconds * 1000 + parts.attoseconds / 1_000_000_000_000_000),
+                            fields: ["dial": dial]))
+                    }
                 }
             }
+            if let relay, hasOpenedBefore {
+                // 上一條 session 結束後換了一條全新的(不是接回):聊天用游標、列表重新同步。
+                relay.emit(RelayDiagnosticEvent("session_rebuilt", reason: lastEndCode.value ?? "unknown", fields: ["dial": dial]))
+            }
+            hasOpenedBefore = true
             return opened
         } catch {
             diagnostics?(.dialFailed(dial: dial, error: HTTPSConnectionEvent.kind(of: error), elapsed: clock.now - start))
+            shared?.emit(RelayDiagnosticEvent(
+                "dial_failed", reason: RelayDiagnosticsContext.reason(of: error), value: (clock.now - start).milliseconds, fields: ["dial": dial]))
             throw error
         }
     }
 
     private func dialAndHandshake(deviceToken token: String) async throws -> HostServiceSession {
         let socket = try await transport.open(bearerToken: token)
+        if Task.isCancelled {
+            await socket.close()
+            throw CancellationError()
+        }
         let opened = HostServiceSession(socket: socket, deviceToken: token, heartbeat: currentHeartbeat, sleep: sleep)
+        if relayDiagnostics != nil { await opened.enableRequestDiagnostics() }
         await opened.start()
+        let welcomeStart = clockNow()
         let appVersion = appVersion
         let challenge = HostIdentityVerifier.makeChallenge()
         let reply: HostServiceProtocol.ServerMessage
         do {
-            reply = try await withDeadline(HostCommandDeadline.standard) {
+            reply = try await withDeadline(welcomeTimeout) {
                 try await opened.request {
                     .hello(.init(requestId: $0, protocolVersion: HostServiceProtocol.version, appVersion: appVersion, challenge: challenge))
                 }
             }
         } catch HerdrError.deadlineExceeded {
-            await opened.close()
+            // 連上了、主機服務卻沒回 welcome(#1211):記下、拆掉連線,連續發生時退避(上層照既有的重試重建)。
+            let waited = (clockNow() - welcomeStart).milliseconds
+            let count = redialBackoff.noteWelcomeTimeout(at: clockNow())
+            relayDiagnostics?.emit(RelayDiagnosticEvent("welcome_timeout", value: waited, fields: ["consecutive": count]))
+            Task { await opened.close() }
             throw HostServiceError.unreachable
         } catch {
             await opened.close()
@@ -421,6 +507,8 @@ public actor HTTPSHostConnection: HostConnection {
                 throw error
             }
             self.welcome = welcome
+            redialBackoff.noteWelcome()
+            relayDiagnostics?.emit(RelayDiagnosticEvent("welcome_ok", value: (clockNow() - welcomeStart).milliseconds))
             return opened
         case .errorMessage(let error):
             await opened.close()
@@ -552,6 +640,13 @@ public actor HTTPSHostConnection: HostConnection {
             }
             return .failure(Task.isCancelled ? CancellationError() : HerdrError.deadlineExceeded)
         }
+        if let relayDiagnostics, case .failure(let error) = outcome, case HerdrError.deadlineExceeded = error, let session {
+            // 請求逾時(只記):請求種類、距上次收到資料與距連線建立多久。
+            let snapshot = await session.timeoutSnapshot()
+            var fields = ["since_open_ms": snapshot.sinceOpenMs, "pending": snapshot.pending, "deadline_ms": Int(deadline.components.seconds * 1000 + deadline.components.attoseconds / 1_000_000_000_000_000)]
+            if let idle = snapshot.sinceInboundMs { fields["since_frame_ms"] = idle }
+            relayDiagnostics.emit(RelayDiagnosticEvent("request_timeout", reason: snapshot.kind ?? "unknown", value: snapshot.sinceInboundMs, fields: fields))
+        }
         return try outcome.get()
     }
 }
@@ -657,4 +752,62 @@ final class TimingSinkHolder: Sendable {
     }
 
     var current: OperationTimingSink? { box.withLock { $0 }?.sink }
+}
+
+
+extension Duration {
+    var milliseconds: Int { Int(components.seconds * 1000 + components.attoseconds / 1_000_000_000_000_000) }
+}
+
+/// 重建的退避(#1211、#1219):連續被取代(4000)或連上後等不到 welcome 時,下一次撥號要等一段時間;
+/// 期間的撥號直接失敗(明確的錯誤,不停在「連線中」)。退避 5 秒起倍增、上限 60 秒;成功收到 welcome 或使用者重撥(`disconnect`)歸零。
+final class RedialBackoff: Sendable {
+    static let base: Duration = .seconds(5)
+    static let ceiling: Duration = .seconds(60)
+    /// 連線活超過這麼久才被取代,視為新的一輪(不累計)。
+    static let healthyLifetime: Duration = .seconds(60)
+
+    private struct State {
+        var replaced = 0
+        var welcomeTimeouts = 0
+        var blockedUntil: ContinuousClock.Instant?
+        var error: HostServiceError = .unreachable
+    }
+
+    private let state = Mutex(State())
+
+    static func delay(step: Int) -> Duration { min(base * (1 << min(max(step - 1, 0), 4)), ceiling) }
+
+    /// 被取代:回這次的退避長度。
+    func noteReplaced(at now: ContinuousClock.Instant, lifetime: Duration) -> Duration {
+        state.withLock { state in
+            state.replaced = lifetime >= Self.healthyLifetime ? 1 : state.replaced + 1
+            let wait = Self.delay(step: state.replaced)
+            state.blockedUntil = now.advanced(by: wait)
+            state.error = .connectionLost
+            return wait
+        }
+    }
+
+    /// 連上後等不到 welcome:第一次立刻可重撥,之後退避。回連續次數。
+    func noteWelcomeTimeout(at now: ContinuousClock.Instant) -> Int {
+        state.withLock { state in
+            state.welcomeTimeouts += 1
+            if state.welcomeTimeouts >= 2 {
+                state.blockedUntil = now.advanced(by: Self.delay(step: state.welcomeTimeouts - 1))
+                state.error = .unreachable
+            }
+            return state.welcomeTimeouts
+        }
+    }
+
+    func noteWelcome() { reset() }
+    func reset() { state.withLock { $0 = State() } }
+
+    func blockingError(at now: ContinuousClock.Instant) -> HostServiceError? {
+        state.withLock { state in
+            guard let until = state.blockedUntil, now < until else { return nil }
+            return state.error
+        }
+    }
 }

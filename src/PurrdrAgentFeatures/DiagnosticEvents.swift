@@ -68,6 +68,10 @@ public enum DiagnosticEvent: Sendable, Equatable {
     case liveActivity(code: LiveActivityDiagnosticCode, reason: String?)
     /// Pane 終端機重播沒有成功(#902):`code` 是固定代碼(`replay_timeout`、`replay_failed`),不含內容。
     case terminalReplay(code: String)
+    /// 中繼模式的事件(#1211):`code`、`stage`、`reason` 都是固定代碼,`wire` 是連線序號,`value` 是毫秒或次數,`fields` 是其他數字。
+    /// `host` 只用來換成匿名序號(位址雜湊;Console 標 private),不寫進診斷檔。
+    /// 三種傳輸共用層的事件也走這裡,`fields["transport"]` 是傳輸代碼:1 = HTTPS、2 = SSH(經主機服務橋接)、3 = 中繼(`RelayTransportKind`)。
+    case relay(host: String?, code: String, stage: String?, reason: String?, wire: Int?, value: Int?, fields: [String: Int])
 
     /// Console 的 category(Console.app 以 subsystem `com.raychiu.purrdr` 篩選)。
     public var consoleCategory: String {
@@ -80,12 +84,14 @@ public enum DiagnosticEvent: Sendable, Equatable {
         case .pushTest: "push"
         case .liveActivity: "liveactivity"
         case .terminalReplay: "terminal"
+        case .relay: "relay"
         }
     }
 
     public var host: String? {
         switch self {
         case .connected(let host, _, _), .dialFailed(let host, _, _, _, _), .dropped(let host, _, _, _, _, _): host
+        case .relay(let host, _, _, _, _, _, _): host
         case .networkChanged, .foregroundDecision, .member, .answer, .conversationRead, .pushTest, .liveActivity, .terminalReplay: nil
         }
     }
@@ -104,13 +110,19 @@ public enum DiagnosticEvent: Sendable, Equatable {
         case .pushTest(let reason, let value, _): value.map { "test notification failed: \(reason) (\($0))" } ?? "test notification failed: \(reason)"
         case .liveActivity(let code, let reason): "live activity \(code.rawValue)" + (reason.map { ": \($0)" } ?? "")
         case .terminalReplay(let code): "terminal \(code)"
+        case .relay(_, let code, let stage, let reason, let wire, let value, let fields):
+            ["relay \(code)"]
+                .appending(stage.map { "stage=\($0)" }).appending(reason.map { "reason=\($0)" })
+                .appending(wire.map { "wire=\($0)" }).appending(value.map { "value=\($0)" })
+                .appending(contentsOf: fields.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" })
+                .joined(separator: " ")
         }
     }
 
     /// 動態內容(Console 以 private 記錄)。
     public var consoleDetail: String? {
         switch self {
-        case .connected, .foregroundDecision, .answer, .conversationRead, .liveActivity, .terminalReplay: nil
+        case .connected, .foregroundDecision, .answer, .conversationRead, .liveActivity, .terminalReplay, .relay: nil
         case .dialFailed(_, _, _, let detail, _): detail
         case .dropped(_, _, _, _, let detail, _): detail
         case .networkChanged(_, let detail): detail
@@ -136,10 +148,18 @@ public struct DiagnosticEventRecord: Equatable, Sendable {
     /// 主機在這份檔案裡的匿名序號(「主機 2」的 2)。
     public var host: Int?
     public var dial: Int?
+    /// 中繼事件的階段代碼(固定代碼)與其他數字(連線存活數、嘗試次數、HTTP 狀態碼…)。
+    public var stage: String?
+    public var fields: [String: Int]
     /// 事件的數值:中斷時是連線壽命秒數、網路切換是丟棄的連線數、回前景是背景秒數。
     public var value: Int?
 
-    public init(at: Date, category: String, code: String, reason: String? = nil, host: Int? = nil, dial: Int? = nil, value: Int? = nil) {
+    public init(
+        at: Date, category: String, code: String, reason: String? = nil, host: Int? = nil, dial: Int? = nil, value: Int? = nil,
+        stage: String? = nil, fields: [String: Int] = [:]
+    ) {
+        self.stage = stage
+        self.fields = fields
         self.at = at
         self.category = category
         self.code = code
@@ -253,6 +273,9 @@ public final class DiagnosticEvents: Sendable {
             return DiagnosticEventRecord(at: at, category: category, code: code.rawValue, reason: reason)
         case .terminalReplay(let code):
             return DiagnosticEventRecord(at: at, category: category, code: code)
+        case .relay(_, let code, let stage, let reason, let wire, let value, let fields):
+            return DiagnosticEventRecord(
+                at: at, category: category, code: code, reason: reason, host: host, dial: wire, value: value, stage: stage, fields: fields)
         }
     }
 
@@ -262,7 +285,7 @@ public final class DiagnosticEvents: Sendable {
         let text = event.consoleFixedText
         let detail = event.consoleDetail ?? ""
         switch event {
-        case .connected, .foregroundDecision, .member(_, nil):
+        case .connected, .foregroundDecision, .member(_, nil), .relay:
             if let host = event.host {
                 logger.notice("\(host, privacy: .private): \(text, privacy: .public)")
             } else {
@@ -276,4 +299,9 @@ public final class DiagnosticEvents: Sendable {
             }
         }
     }
+}
+
+private extension Array where Element == String {
+    func appending(_ element: String?) -> [String] { element.map { self + [$0] } ?? self }
+    func appending(contentsOf elements: [String]) -> [String] { self + elements }
 }

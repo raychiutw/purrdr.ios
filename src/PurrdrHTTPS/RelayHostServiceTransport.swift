@@ -43,6 +43,8 @@ public protocol RelayWireConnecting: Sendable {
 public struct RelayHostServiceTransport: HostServiceTransport {
     /// 握手(含領憑證與連線)的預設期限;用中繼連線測試的期限以它為底(#1116),不另寫數字。
     public static let defaultHandshakeTimeout: Duration = .seconds(30)
+    /// 主機沉默期限(#1211):見 `RelayResumableSession.hostSilenceTimeout`。
+    public static let defaultHostSilenceTimeout: Duration = .seconds(45)
 
     private let hostPublicKey: Data
     private let tickets: any RelayTicketProviding
@@ -53,6 +55,8 @@ public struct RelayHostServiceTransport: HostServiceTransport {
     private let sleep: Sleep
     private let deadlineSleep: Sleep
     private let afterComplete: @Sendable () async -> Void
+    private let diagnostics: RelayDiagnosticsContext?
+    private let hostSilenceTimeout: Duration
 
     /// `afterComplete` 的預設:什麼都不做(具名常數,不用 closure 字面值當預設,#703)。
     public static let noAfterComplete: @Sendable () async -> Void = { @Sendable in }
@@ -66,8 +70,11 @@ public struct RelayHostServiceTransport: HostServiceTransport {
         hostPublicKey: Data, tickets: any RelayTicketProviding, connecting: any RelayWireConnecting,
         handshakeTimeout: Duration = RelayHostServiceTransport.defaultHandshakeTimeout, replay: RelayReplaySettings = RelayReplaySettings(),
         now: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }, sleep: @escaping Sleep = Sleeping.task,
-        deadlineSleep: @escaping Sleep = Sleeping.task, afterComplete: @escaping @Sendable () async -> Void = RelayHostServiceTransport.noAfterComplete
+        deadlineSleep: @escaping Sleep = Sleeping.task, afterComplete: @escaping @Sendable () async -> Void = RelayHostServiceTransport.noAfterComplete,
+        diagnostics: RelayDiagnosticsContext? = nil, hostSilenceTimeout: Duration = RelayHostServiceTransport.defaultHostSilenceTimeout
     ) {
+        self.hostSilenceTimeout = hostSilenceTimeout
+        self.diagnostics = diagnostics
         self.afterComplete = afterComplete
         self.deadlineSleep = deadlineSleep
         self.replay = replay
@@ -87,6 +94,7 @@ public struct RelayHostServiceTransport: HostServiceTransport {
         // 之後被中繼服務回收時,以同一個 session id 重連、接回(#982):上層看到的仍是同一條連線。
         return RelayResumableSession(
             first: first, sessionID: sessionID, settings: replay, now: now, sleep: sleep, deadlineSleep: deadlineSleep,
+            hostSilenceTimeout: hostSilenceTimeout, diagnostics: diagnostics,
             plaintextError: { data in RelayHandshake.plaintextError(in: data).map { Self.hostServiceError(for: $0) } },
             reestablish: { request in try await self.establish(bearerToken: bearerToken, request: request) })
     }
@@ -97,31 +105,61 @@ public struct RelayHostServiceTransport: HostServiceTransport {
         bearerToken: String, request: RelayResumeRequest, waitsForHost: Bool = false
     ) async throws -> RelayEstablishedLink {
         let attempt = RelayEstablishAttempt()
+        let trace = diagnostics.map { RelayWireTrace(context: $0) }
+        trace?.emit("dial_started", fields: ["reconnect": waitsForHost ? 0 : 1])
         let tickets = self.tickets
         let connecting = self.connecting
         let hostPublicKey = self.hostPublicKey
         let afterComplete = self.afterComplete
         do {
-            return try await HostCommandDeadline.run(handshakeTimeout, sleep: deadlineSleep) { () async throws -> RelayEstablishedLink in
-                let grant = try await tickets.ticket()
-                guard let relayURL = grant.relayURL else { throw RelayEndpointError.notProvisioned }
-                let wire = try await connecting.connect(to: relayURL, ticket: grant.ticket)
-                guard attempt.attach(wire) else {
-                    await wire.close()
-                    throw CancellationError()
+            // 取消要「同步」記到 attempt:`HostCommandDeadline.run` 是在背景任務裡才取消內層操作,放行卡住的領憑證若搶在那之前,
+            // 內層的 `Task.checkCancellation()` 看不到取消、會連進房間把新連線以 4000 踢掉(#1211)。
+            return try await withTaskCancellationHandler {
+                try await HostCommandDeadline.run(handshakeTimeout, sleep: deadlineSleep) { () async throws -> RelayEstablishedLink in
+                    let grant = try await tickets.ticket()
+                    // 已被取消(`close()`、斷線重撥):不再連進房間。
+                    try Task.checkCancellation()
+                    if attempt.isAbandoned { throw CancellationError() }
+                    guard let relayURL = grant.relayURL else { throw RelayEndpointError.notProvisioned }
+                    trace?.enter("connect")
+                    let wire = try await connecting.connect(to: relayURL, ticket: grant.ticket)
+                    trace?.emit("wire_opened", stage: "connect", value: trace?.elapsedMilliseconds)
+                    guard attempt.attach(wire) else {
+                        await wire.close()
+                        throw CancellationError()
+                    }
+                    let link = try await Self.negotiate(
+                        over: wire, hostPublicKey: hostPublicKey, token: bearerToken, request: request, waitsForHost: waitsForHost, trace: trace)
+                    guard attempt.complete() else {
+                        await wire.close()
+                        throw CancellationError()
+                    }
+                    await afterComplete()
+                    if let trace {
+                        let live = trace.context.wireConnected()
+                        trace.emit(
+                            "connected", value: trace.elapsedMilliseconds, fields: ["resumed": link.resumed ? 1 : 0, "live": live])
+                    }
+                    return link
                 }
-                let link = try await Self.negotiate(
-                    over: wire, hostPublicKey: hostPublicKey, token: bearerToken, request: request, waitsForHost: waitsForHost)
-                guard attempt.complete() else {
-                    await wire.close()
-                    throw CancellationError()
-                }
-                await afterComplete()
-                return link
+            } onCancel: {
+                attempt.markCancelled()
             }
         } catch {
             // 握手失敗、逾時、取消、relay_device_limit、relay_overloaded 都要主動關閉,中繼才會釋放名額。
             if let wire = attempt.abandon() { await wire.close() }
+            if let trace {
+                var fields: [String: Int] = ["live": trace.context.live]
+                if case RelayConnectionError.closed(let code?) = error { fields["code"] = code }
+                let reason = RelayDiagnosticsContext.reason(of: error)
+                trace.emit("dial_failed", reason: reason, stage: trace.stage, value: trace.elapsedMilliseconds, fields: fields)
+                // 握手期限到:說明卡在哪一階段(等主機上線、等回覆…)。
+                if reason == "deadline" { trace.emit("handshake_timeout", stage: trace.stage, value: trace.elapsedMilliseconds) }
+                // 被同一支裝置的新連線取代(4000):這條還沒協商完就被踢。
+                if case RelayConnectionError.closed(code: 4000) = error {
+                    trace.emit("replaced", stage: trace.stage, value: trace.elapsedMilliseconds, fields: ["negotiating": 1])
+                }
+            }
             throw Self.hostServiceError(for: error)
         }
     }
@@ -144,19 +182,26 @@ public struct RelayHostServiceTransport: HostServiceTransport {
 
     /// 明文協商三步加 Noise 兩則,回加密通道。
     private static func handshake(
-        over wire: any RelayWireSession, hostPublicKey: Data, waitsForHost: Bool
+        over wire: any RelayWireSession, hostPublicKey: Data, waitsForHost: Bool, trace: RelayWireTrace? = nil
     ) async throws -> RelaySecureChannel {
-        try await waitForHost(on: wire, patient: waitsForHost)
+        try await waitForHost(on: wire, patient: waitsForHost, trace: trace)
+        trace?.enter("hello")
+        let helloAt = trace?.elapsedMilliseconds
         var handshake = try RelayHandshake()
         try await wire.send(Data(handshake.hello.utf8))
+        trace?.emit("hello_sent", stage: "hello")
         let reply = try await nextBinary(from: wire)
+        trace?.emit("hello_reply", stage: "hello", value: trace.map { $0.elapsedMilliseconds - (helloAt ?? 0) })
         if let failure = RelayHandshake.plaintextError(in: reply) { throw failure }
+        trace?.enter("noise")
         let message1 = try handshake.receive(reply: String(decoding: reply, as: UTF8.self), hostPublicKey: hostPublicKey)
         try await wire.send(message1)
         let message2 = try await nextBinary(from: wire)
         // 主機在第二步之前拒絕時回的是明文錯誤,不是 Noise 訊息。
         if let failure = RelayHandshake.plaintextError(in: message2) { throw failure }
-        return try handshake.finish(message2: message2)
+        let channel = try handshake.finish(message2: message2)
+        trace?.emit("noise_ok", stage: "noise", value: trace?.elapsedMilliseconds)
+        return channel
     }
 
     /// 送 hello 之前先確認主機在線(#1197)。中繼在 app 連上時一定先送一則 `peer` 通知,連線保持;
@@ -164,11 +209,15 @@ public struct RelayHostServiceTransport: HostServiceTransport {
     /// 要等主機進房時的 `peer up`。`patient` 為 false(重連)時 `peer down` 直接當連不上。
     /// 等待沒有自己的期限:受 `establish` 的握手逾時約束(到期丟 `unreachable` 並關線),取消時也立刻結束。
     /// 其他通知(`dropped` 等)略過:這時還沒送過任何資料。
-    private static func waitForHost(on wire: any RelayWireSession, patient: Bool) async throws {
+    private static func waitForHost(on wire: any RelayWireSession, patient: Bool, trace: RelayWireTrace? = nil) async throws {
+        trace?.enter("host_wait")
+        trace?.emit("host_wait_started", stage: "host_wait", fields: ["patient": patient ? 1 : 0])
         while true {
             switch try await wire.receive() {
             case .control(let text):
-                switch RelayControlNotice(parsing: text) {
+                let notice = RelayControlNotice(parsing: text)
+                trace?.emit("host_notice", reason: notice.diagnosticCode, stage: "host_wait", value: trace?.elapsedMilliseconds)
+                switch notice {
                 case .peerUp: return
                 case .peerDown: if !patient { throw HostServiceError.unreachable }
                 case .dropped, .unknown: break
@@ -181,24 +230,34 @@ public struct RelayHostServiceTransport: HostServiceTransport {
 
     /// 握手之後:第一個加密訊息是裝置權杖(purrdr.host#ADR-0027),緊接著接回請求,再等主機的接回回覆(purrdr.host#ADR-0029)。
     private static func negotiate(
-        over wire: any RelayWireSession, hostPublicKey: Data, token: String, request: RelayResumeRequest, waitsForHost: Bool
+        over wire: any RelayWireSession, hostPublicKey: Data, token: String, request: RelayResumeRequest, waitsForHost: Bool,
+        trace: RelayWireTrace? = nil
     ) async throws -> RelayEstablishedLink {
-        var channel = try await handshake(over: wire, hostPublicKey: hostPublicKey, waitsForHost: waitsForHost)
+        var channel = try await handshake(over: wire, hostPublicKey: hostPublicKey, waitsForHost: waitsForHost, trace: trace)
+        trace?.enter("resume")
         for frame in [RelayFrame.auth(token), .resumeRequest(request)] {
             for ciphertext in try channel.seal(frame) { try await wire.send(ciphertext) }
         }
+        trace?.emit("auth_sent", stage: "resume")
+        let negotiationStart = trace?.elapsedMilliseconds ?? 0
         while true {
             let data = try await nextBinary(from: wire)
             let frame: RelayFrame?
             do { frame = try channel.open(data) } catch {
                 // 解不開:可能是主機的明文錯誤(`relay_overloaded`),或通道壞了。
                 if let plain = RelayHandshake.plaintextError(in: data) { throw plain }
+                trace?.emit("decrypt_failed", stage: "resume")
                 throw HostServiceError.connectionLost
             }
             switch frame {
             case .resumeReply(.accepted(let resumed, let last)):
-                return RelayEstablishedLink(wire: wire, channel: channel, resumed: resumed, peerLastReceived: last)
+                trace?.emit(
+                    "resume_reply", stage: "resume", value: trace.map { $0.elapsedMilliseconds - negotiationStart },
+                    fields: ["resumed": resumed ? 1 : 0])
+                return RelayEstablishedLink(
+                    wire: wire, channel: channel, resumed: resumed, peerLastReceived: last, wireSeq: trace?.wire, openedAt: trace?.context.now)
             case .resumeReply(.rejected(let code)):
+                trace?.emit("resume_rejected", reason: code == "relay_unsupported_version" ? "unsupported_version" : "rejected", stage: "resume")
                 throw code == "relay_unsupported_version" ? RelayConnectionError.unsupportedResumeVersion : RelayConnectionError.handshakeFailed
             case .close: throw HostServiceError.connectionLost
             case .ping:
@@ -244,6 +303,14 @@ package final class RelayEstablishAttempt: Sendable {
     /// 協商完成、要把連線交出去;已經放棄就回 false。
     package func complete() -> Bool {
         state.withLock { !$0.abandoned }
+    }
+
+    /// 已被放棄或取消。
+    package var isAbandoned: Bool { state.withLock { $0.abandoned } }
+
+    /// 外層取消:同步標記放棄(不關 wire;連上的 wire 仍由 `abandon()` 交回關閉)。
+    package func markCancelled() {
+        state.withLock { $0.abandoned = true }
     }
 
     /// 目前連上、還沒被放棄的 wire。

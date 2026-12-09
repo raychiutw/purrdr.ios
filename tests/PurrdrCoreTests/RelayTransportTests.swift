@@ -7,8 +7,9 @@ import Testing
 /// 中繼傳輸(#979):對假中繼(`FakeRelay`)跑。假中繼的主機端是獨立照 purrdr.host#ADR-0027 寫的響應端,後面接真的假主機服務。
 @Suite("中繼傳輸:握手、權杖、主動關閉", .timeLimit(.minutes(1)))
 struct RelayTransportTests {
+    /// 預設握手期限放寬到 120 秒:這些測試不是在驗逾時,期限只是安全網;5 秒在負載重的 CI 上會讓正常握手被誤判為 unreachable。要驗逾時的測試自己傳 `timeout:`。
     private func transport(
-        _ relay: FakeRelay, hostKey: Data? = nil, timeout: Duration = .seconds(5), sleep: @escaping Sleep = Sleeping.task
+        _ relay: FakeRelay, hostKey: Data? = nil, timeout: Duration = .seconds(120), sleep: @escaping Sleep = Sleeping.task
     ) -> RelayHostServiceTransport {
         RelayHostServiceTransport(
             hostPublicKey: hostKey ?? relay.hostPublicKey, tickets: relay, connecting: relay, handshakeTimeout: timeout, sleep: sleep)

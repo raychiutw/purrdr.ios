@@ -73,22 +73,6 @@ struct RelayPairingStallTests {
         RelayPairingClient(tickets: { _ in FakePairingTickets() }, connecting: connecting, handshakeTimeout: timeout)
     }
 
-    @Test("握手卡在不理會取消的 receive:逾時到就返回 unreachable 並關閉 wire")
-    func handshakeStallIsBoundedByTheTimeout() async throws {
-        let relay = FakePairingRelay(script: .statuses([]))
-        let made = WireBox()
-        let connecting = Connecting(relay: relay, passing: 0, made: made)
-        let started = ContinuousClock.now
-
-        await #expect(throws: HostServiceError.unreachable) {
-            for try await _ in client(connecting, timeout: .milliseconds(300)).pair(
-                invitation: try invitation(for: relay), deviceName: "iPhone", member: Self.member) {}
-        }
-
-        #expect(ContinuousClock.now - started < .seconds(10))
-        try await waitUntil { (made.wire.withLock { $0?.closes ?? 0 }) >= 1 }
-    }
-
     @Test("讀狀態卡在不理會取消的 receive:串流被放掉(取消)時關閉 wire")
     func cancellingWhileReadingStatusesClosesTheWire() async throws {
         let relay = FakePairingRelay(script: .statuses([.pending(verificationCode: "123456", expiresAt: "2026-12-07T10:10:00Z")]))

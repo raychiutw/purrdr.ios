@@ -17,6 +17,59 @@ public final class HostUpdates {
             if phase == .loading, oldValue != .loading { connectingSince = now() }
             if phase != .loading { isQuietReconnect = false }
             if case .failed = phase {} else { failureDescriptor = nil }
+            if diagnosticsObserver != nil, oldValue != phase { notePhaseChange() }
+        }
+    }
+
+    /// 診斷事件(#1211,只有中繼主機接上):連線狀態轉換、連線中超過 15 秒、被吞掉的失敗。只記固定代碼與毫秒,不改任何行為。
+    public enum Diagnostic: Sendable, Equatable {
+        /// 狀態轉換:`to` 是 `connecting`／`connected`／`failed`;`afterMilliseconds` 是上一個狀態停留多久。
+        case phase(to: String, afterMilliseconds: Int)
+        /// 一直停在連線中超過 `stuckThreshold`。
+        case connectingStuck(elapsedMilliseconds: Int)
+        /// 重新開始(再試一次、回前景)時吞掉的那次失敗(`reason` 是錯誤的固定代碼)。
+        case failureSwallowed(reason: String)
+    }
+
+    /// 連線中多久算「卡住」。
+    public static let stuckThreshold: Duration = .seconds(15)
+
+    @ObservationIgnored public var diagnosticsObserver: (@MainActor (Diagnostic) -> Void)? {
+        didSet {
+            phaseChangedAt = ContinuousClock.now
+            if phase == .loading { armStuckTimer() }
+        }
+    }
+    @ObservationIgnored private var phaseChangedAt = ContinuousClock.now
+    @ObservationIgnored private var stuckTimer: Task<Void, Never>?
+
+    private func milliseconds(_ duration: Duration) -> Int {
+        Int(duration.components.seconds * 1000 + duration.components.attoseconds / 1_000_000_000_000_000)
+    }
+
+    private func notePhaseChange() {
+        let now = ContinuousClock.now
+        let name: String
+        switch phase {
+        case .loading: name = "connecting"
+        case .loaded: name = "connected"
+        case .failed: name = "failed"
+        }
+        diagnosticsObserver?(.phase(to: name, afterMilliseconds: milliseconds(now - phaseChangedAt)))
+        phaseChangedAt = now
+        stuckTimer?.cancel()
+        stuckTimer = nil
+        if phase == .loading { armStuckTimer() }
+    }
+
+    private func armStuckTimer() {
+        stuckTimer?.cancel()
+        let since = phaseChangedAt
+        let sleep = self.sleep
+        stuckTimer = Task { [weak self] in
+            try? await sleep(Self.stuckThreshold)
+            guard !Task.isCancelled, let self, self.phase == .loading else { return }
+            self.diagnosticsObserver?(.connectingStuck(elapsedMilliseconds: self.milliseconds(ContinuousClock.now - since)))
         }
     }
 
@@ -264,6 +317,9 @@ public final class HostUpdates {
         switch phase {
         case .failed:
             phase = .loading
+            // 拆掉再建(#1211):失敗時連線可能還「開著」(半死),不重用它。
+            let client = client
+            Task { await client.disconnect() }
         case .loading:
             connectingSince = now()
             isRestarting = true
@@ -370,6 +426,8 @@ public final class HostUpdates {
     private func fail(with error: any Error) {
         if isRestarting {
             isRestarting = false
+            let descriptor = ErrorDescriptor(error)
+            diagnosticsObserver?(.failureSwallowed(reason: "\(descriptor.category).\(descriptor.code)"))
             return
         }
         failureDescriptor = ErrorDescriptor(error)

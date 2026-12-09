@@ -1,5 +1,6 @@
 import Foundation
 import PurrdrCore
+import Synchronization
 
 /// 一條到主機服務的 WSS 連線：送出的請求帶請求識別碼，回應依識別碼交回呼叫端(可同時有多個請求);
 /// 帶串流識別碼的推送都經同一張登記表(`streams`):事件與 Pane 終端機依序交給呼叫端的串流，
@@ -13,6 +14,11 @@ actor HostServiceSession {
     let deviceToken: String
     private let socket: any WebSocketSession
     private var pending: [String: CheckedContinuation<HostServiceProtocol.ServerMessage, any Error>] = [:]
+    /// 診斷(#1211,只有中繼連線開):等待中的請求種類(固定的協定訊息案例名)、連線建立與最近收到資料的時間。
+    private var tracksRequests = false
+    private var pendingKinds: [String: (number: Int, kind: String)] = [:]
+    private let openedAt = ContinuousClock.now
+    private var lastInboundAt: ContinuousClock.Instant?
     /// 等待回應的開串流請求被放棄時要送的關閉訊息(請求識別碼 → 訊息):請求可能已到主機、主機已開了串流。
     private var closingOnAbandon: [String: String] = [:]
     /// 等待回應中、帶送出識別碼的請求收到 `request.accepted`(主機已收下,#892)時要通知誰(請求識別碼 → 通知)。
@@ -29,6 +35,9 @@ actor HostServiceSession {
     private var shellObservers: [UUID: Messages.Continuation] = [:]
     private var nextRequestNumber = 0
     private var nextStreamNumber = 0
+    /// 對端以關閉碼 4000 結束(被同一支裝置的另一條連線取代,#1211);在通知結束原因之前設好。
+    private let replaced = Mutex(false)
+    nonisolated var wasReplaced: Bool { replaced.withLock { $0 } }
     private var reader: Task<Void, Never>?
     private var writer: Task<Void, Never>?
     /// 待送的訊息(請求與串流上的輸入),由同一個寫入者依呼叫順序送出(例如關掉串流不會比開串流先到主機)。
@@ -216,7 +225,12 @@ actor HostServiceSession {
         }
         nextRequestNumber += 1
         let requestID = "r\(nextRequestNumber)"
-        let text = try Self.encode(make(requestID))
+        let message = make(requestID)
+        let text = try Self.encode(message)
+        if tracksRequests {
+            if pendingKinds.count > 64 { pendingKinds = pendingKinds.filter { pending[$0.key] != nil } }
+            pendingKinds[requestID] = (nextRequestNumber, Self.kind(of: message))
+        }
         let closing = try close.map { try Self.encode($0(requestID)) }
         if let stream { streams[requestID] = .delivering(stream) }
         let reply: HostServiceProtocol.ServerMessage = try await withTaskCancellationHandler {
@@ -252,6 +266,24 @@ actor HostServiceSession {
         }
     }
 
+    /// 開始記錄等待中的請求與最近收到資料的時間(診斷用,不改任何行為)。
+    func enableRequestDiagnostics() { tracksRequests = true }
+
+    /// 請求逾時時的診斷快照:最早送出、還在等的請求種類、距上次收到資料與距連線建立的毫秒、等待中的請求數。
+    func timeoutSnapshot() -> (kind: String?, sinceInboundMs: Int?, sinceOpenMs: Int, pending: Int) {
+        let now = ContinuousClock.now
+        func milliseconds(_ duration: Duration) -> Int {
+            Int(duration.components.seconds * 1000 + duration.components.attoseconds / 1_000_000_000_000_000)
+        }
+        let oldest = pendingKinds.filter { pending[$0.key] != nil }.values.min { $0.number < $1.number }
+        return (oldest?.kind, lastInboundAt.map { milliseconds(now - $0) }, milliseconds(now - openedAt), pending.count)
+    }
+
+    /// 協定訊息的種類代碼:列舉案例名(固定、不含內容)。
+    private static func kind(of message: HostServiceProtocol.ClientMessage) -> String {
+        Mirror(reflecting: message).children.first?.label ?? "unknown"
+    }
+
     /// 連線結束時通知一次(握手完成後才接上;已經結束就立刻通知)。
     func observeEnd(_ observer: @escaping @Sendable (HTTPSDropReason) -> Void) {
         if let endReason { return observer(endReason) }
@@ -262,6 +294,8 @@ actor HostServiceSession {
         end(with: HostServiceError.connectionLost, reason: .disconnectRequested)
         await socket.close()
     }
+
+    static let replacedCloseCode = 4000
 
     /// 一個暫存串流最多積壓的推送數;超過就丟掉整個串流(呼叫端重新開始)。
     static let maximumPendingStreamMessages = 256
@@ -383,11 +417,13 @@ actor HostServiceSession {
             }
             switch message {
             case .closed(let code):
+                if code == Self.replacedCloseCode { replaced.withLock { $0 = true } }
                 let unauthorized = code == Self.unauthorizedCloseCode
                 end(
                     with: unauthorized ? HostServiceError.deviceTokenInvalid : HostServiceError.connectionLost,
                     reason: unauthorized ? .tokenRejected : .closedByPeer)
             case .text(let text):
+                if tracksRequests { lastInboundAt = ContinuousClock.now }
                 deliver(text)
             }
         }
@@ -533,6 +569,9 @@ extension HostServiceProtocol.ServerMessage {
         case .conversationLive(let message): message.streamId
         // relay 尚未啟用,#979 之後才用:同步 purrdr.host fefbe959 連帶進來的 relay.* 型別,這裡只維持 switch 完整(回應、沒有串流),不開啟任何行為。
         case .relayStatusResult, .relayInstallResult, .relayRemoveResult,
+            // 檔案管理(files.*)結果沒有串流。
+            .filesRootsResult, .filesListResult, .filesDownloadResult, .filesDeleteResult, .filesRenameResult,
+            .filesMkdirResult, .filesMoveResult, .filesCopyResult, .filesTextReadResult, .filesTextWriteResult,
             .antigravityHooksStatusResult, .antigravityHooksInstallResult, .antigravityHooksRemoveResult,
             .welcome, .agentsListResult, .paneSendKeysResult, .transcriptLocateResult, .transcriptWindowResult, .transcriptFollowResult,
             .transcriptWorkflowRunResult,
@@ -662,6 +701,17 @@ extension HostServiceProtocol.ServerMessage {
         case .folderUploadChunkResult(let message): message.requestId
         case .paneReportPresenceResult(let message): message.requestId
         case .devicesListResult(let message): message.requestId
+        // 檔案管理(files.*,purrdr.host#304)的結果:app 還沒有對應畫面,只在這裡補請求識別碼讓協定同步後編得過。
+        case .filesRootsResult(let message): message.requestId
+        case .filesListResult(let message): message.requestId
+        case .filesDownloadResult(let message): message.requestId
+        case .filesDeleteResult(let message): message.requestId
+        case .filesRenameResult(let message): message.requestId
+        case .filesMkdirResult(let message): message.requestId
+        case .filesMoveResult(let message): message.requestId
+        case .filesCopyResult(let message): message.requestId
+        case .filesTextReadResult(let message): message.requestId
+        case .filesTextWriteResult(let message): message.requestId
         case .devicesRevokeResult(let message): message.requestId
         case .deviceRevokeSelfResult(let message): message.requestId
         case .hostServiceStatusResult(let message): message.requestId

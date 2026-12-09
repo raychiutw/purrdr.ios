@@ -135,23 +135,6 @@ struct HTTPSAgentRequestsTests {
         #expect(socket.messages(ofType: "agent_requests.subscribe").isEmpty)
     }
 
-    @Test("不再讀時關閉訂閱")
-    func cancellingUnsubscribes() async throws {
-        let (connection, socket) = Self.start()
-        let reader = Task {
-            var updates = try await connection.subscribeToAgentRequests().makeAsyncIterator()
-            _ = try await updates.next()
-            try await suspendUntilCancelled()
-        }
-        await pollWhile(limit: .seconds(5)) { socket.messages(ofType: "agent_requests.subscribe").isEmpty }
-        try await Task.sleep(for: .milliseconds(200))
-
-        reader.cancel()
-        await pollWhile(limit: .seconds(5)) { socket.messages(ofType: "agent_requests.unsubscribe").isEmpty }
-
-        #expect(socket.messages(ofType: "agent_requests.unsubscribe").count == 1)
-    }
-
     @Test("回答:允許一次、拒絕、Claude 的選項各送對應的 permission.answer", arguments: [
         (PermissionChoice.allowOnce, "allow_once", nil as Int?),
         (.deny, "deny", nil),

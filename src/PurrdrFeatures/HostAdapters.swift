@@ -128,6 +128,8 @@ struct HostAdapterEnvironment {
     var recordHostIdentity: @MainActor (HostKeyFingerprint, UUID) -> Void = { _, _ in }
     /// 刪除中繼主機後,後台配對撤銷的結果(#1216):寫診斷事件用;參數是主機 id 與固定代碼。
     var relayRemovalReport: @MainActor (UUID, RelayRemovalOutcome) -> Void = { _, _ in }
+    /// 共用層診斷(#1211、#1219):三種傳輸的連線都接上它(host 只換成匿名序號)。
+    var eventContext: @MainActor (_ host: String, _ transport: RelayTransportKind) -> RelayDiagnosticsContext? = { _, _ in nil }
 }
 
 /// 刪除主機時,adapter 收尾要用的資料(祕密與權杖在刪掉前先讀出來)。
@@ -313,8 +315,14 @@ final class SSHHostAdapter: HostAdapter {
     private var channels: [UUID: any HostChannel] = [:]
     /// 列表、事件與主機狀態用的主機服務連線(經 SSH 橋接),每台主機一條,隨通道一起丟掉。
     private var hostServiceConnections: [UUID: any HostConnection] = [:]
+    private var openedAt: [UUID: ContinuousClock.Instant] = [:]
 
     init(environment: HostAdapterEnvironment) { self.environment = environment }
+
+    /// 這台主機目前的主機服務連線建立多久了(毫秒);沒有連線是 `nil`。
+    func aliveMilliseconds(of id: UUID) -> Int? {
+        openedAt[id].map { Int(($0.duration(to: .now)) / .milliseconds(1)) }
+    }
 
     var liveChannels: [UUID: any HostChannel] { channels }
     var traits: HostAdapterTraits { .ssh }
@@ -369,6 +377,7 @@ final class SSHHostAdapter: HostAdapter {
         if let makeBridgeConnection = environment.hostService.makeBridgeConnection {
             let replaced = makeBridgeConnection(host, channel)
             hostServiceConnections[host.id] = replaced
+            openedAt[host.id] = .now
             return replaced
         }
         let execute: SSHBridgeHostServiceTransport.Execute = { try await channel.execute($0) }
@@ -378,9 +387,11 @@ final class SSHHostAdapter: HostAdapter {
         let connection = HTTPSHostConnection(
             transport: SSHBridgeHostServiceTransport(execute: execute), deviceToken: { try await token.token() },
             appVersion: environment.hostService.appVersion)
+        connection.attachDiagnostics(environment.eventContext(host.id.uuidString, .ssh))
         environment.traffic.wire(connection, hostID: host.id)
         connection.attachTimings(environment.operationTimings())
         hostServiceConnections[host.id] = connection
+        openedAt[host.id] = .now
         return connection
     }
 
@@ -410,8 +421,9 @@ final class SSHHostAdapter: HostAdapter {
     func drop(_ id: UUID) -> Task<Void, Never>? {
         guard let channel = channels.removeValue(forKey: id) else { return nil }
         let hostService = hostServiceConnections.removeValue(forKey: id)
+        openedAt[id] = nil
         return Task {
-            await hostService?.disconnect()
+            if let https = hostService as? HTTPSHostConnection { await https.retire() } else { await hostService?.disconnect() }
             await channel.disconnect()
         }
     }
@@ -605,8 +617,14 @@ final class SSHHostAdapter: HostAdapter {
 final class HTTPSHostAdapter: HostAdapter {
     private let environment: HostAdapterEnvironment
     private var connections: [UUID: any HostConnection] = [:]
+    private var openedAt: [UUID: ContinuousClock.Instant] = [:]
 
     init(environment: HostAdapterEnvironment) { self.environment = environment }
+
+    /// 這台主機目前的連線建立多久了(毫秒);沒有連線是 `nil`。切換連線方式時記進診斷(`old_alive_ms`)。
+    func aliveMilliseconds(of id: UUID) -> Int? {
+        openedAt[id].map { Int(($0.duration(to: .now)) / .milliseconds(1)) }
+    }
 
     /// HTTPS 主機沒有主機通道。
     var liveChannels: [UUID: any HostChannel] { [:] }
@@ -629,6 +647,10 @@ final class HTTPSHostAdapter: HostAdapter {
         let record = environment.recordHostIdentity
         let hostID = configuration.id
         // 已記下的身分每次握手都驗;還沒記下的(舊版存的主機)在第一次看到時記下。
+        // 診斷:relay 的連線已在建立時帶 context(中繼傳輸也要用同一個);HTTPS 在這裡接上。
+        if case .https = configuration.connection {
+            (connection as? HTTPSHostConnection)?.attachDiagnostics(environment.eventContext(configuration.id.uuidString, .https))
+        }
         (connection as? HTTPSHostConnection)?.identityPinning.configure(
             pin: configuration.needsReconfirmation ? nil : configuration.hostIdentityPin,
             onRemember: { fingerprint in Task { @MainActor in record(fingerprint, hostID) } })
@@ -636,6 +658,7 @@ final class HTTPSHostAdapter: HostAdapter {
         // 關鍵請求的耗時(#689):出口建立連線時讀,與 SSH 連線相同。
         (connection as? HTTPSHostConnection)?.attachTimings(environment.operationTimings())
         connections[configuration.id] = connection
+        openedAt[configuration.id] = .now
         return connection
     }
 
@@ -673,7 +696,10 @@ final class HTTPSHostAdapter: HostAdapter {
     @discardableResult
     func drop(_ id: UUID) -> Task<Void, Never>? {
         guard let connection = connections.removeValue(forKey: id) else { return nil }
-        return Task { await connection.disconnect() }
+        openedAt[id] = nil
+        return Task {
+            if let https = connection as? HTTPSHostConnection { await https.retire() } else { await connection.disconnect() }
+        }
     }
 
     func disconnectors() -> [@Sendable () async -> Void] {

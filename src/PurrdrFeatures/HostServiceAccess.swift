@@ -88,12 +88,15 @@ public struct RelayRuntime: Sendable {
     public var onNotEnabled: (@Sendable () -> Void)?
     /// 後台 `POST /v1/relay/host-ticket` 的完整網址(依環境);啟用已存主機的中繼模式時交給主機服務(#1045)。沒給就不能啟用。
     public var hostTicketURL: URL?
+    /// 中繼模式的診斷出口(#1211):連線、握手、接回、憑證、啟用各階段;`nil` 時不記。
+    public var diagnostics: DiagnosticEvents?
 
     public init(
         session: MemberSession, deviceID: @escaping @Sendable () throws -> PushDeviceID,
         connecting: any RelayWireConnecting = URLSessionRelayWireConnecting(),
-        onNotEnabled: (@Sendable () -> Void)? = nil, hostTicketURL: URL? = nil
+        onNotEnabled: (@Sendable () -> Void)? = nil, hostTicketURL: URL? = nil, diagnostics: DiagnosticEvents? = nil
     ) {
+        self.diagnostics = diagnostics
         self.hostTicketURL = hostTicketURL
         self.session = session
         self.deviceID = deviceID
@@ -105,25 +108,31 @@ public struct RelayRuntime: Sendable {
     public func connectionFactory(appVersion: String?) -> @MainActor (RelayAddress, @escaping @Sendable () throws -> String?) -> any HostConnection {
         let runtime = self
         return { address, token in
-            let tickets = DeferredRelayTickets(runtime: runtime, keyHash: address.keyHash)
+            // 診斷以配對雜湊當主機識別(只換成匿名序號,不寫進記錄)。
+            let context = runtime.diagnostics.map { RelayConnectionLog.context($0, host: address.keyHash) }
+            let tickets = DeferredRelayTickets(runtime: runtime, keyHash: address.keyHash, diagnostics: context)
             return HTTPSHostConnection(
                 transport: RelayHostServiceTransport(
-                    hostPublicKey: address.hostPublicKeyData, tickets: tickets, connecting: runtime.connecting),
-                deviceToken: { try token() }, appVersion: appVersion)
+                    hostPublicKey: address.hostPublicKeyData, tickets: tickets, connecting: runtime.connecting, diagnostics: context),
+                deviceToken: { try token() }, appVersion: appVersion, relayDiagnostics: context)
         }
     }
 }
 
 extension RelayRuntime {
     /// 啟用已存的 HTTPS 主機的中繼模式(#1045):經那條既有連線請主機服務登錄,後台註冊雜湊。
-    public func enroll(on connection: HTTPSHostConnection, name: String?) async throws -> RelayAddress {
+    /// - Parameter diagnostics: 啟用各階段與領憑證的診斷(#1211)。
+    public func enroll(
+        on connection: HTTPSHostConnection, name: String?, diagnostics: RelayDiagnosticsContext? = nil
+    ) async throws -> RelayAddress {
         let runtime = self
-        let enrollment = RelayEnrollment(host: HostServiceRelayInstaller(connection: connection), backend: session)
+        let enrollment = RelayEnrollment(host: HostServiceRelayInstaller(connection: connection), backend: session, diagnostics: diagnostics)
         return try await enrollment.enroll(name: name) { keyHash in
             // 中繼服務網址由後台隨憑證下發:雜湊註冊後才領得到。
             guard let hostTicket = runtime.hostTicketURL else { throw RelayEndpointError.notProvisioned }
             let grant = try await MemberRelayTickets(
-                session: runtime.session, keyHash: keyHash, deviceID: runtime.deviceID(), onNotEnabled: runtime.onNotEnabled
+                session: runtime.session, keyHash: keyHash, deviceID: runtime.deviceID(), onNotEnabled: runtime.onNotEnabled,
+                diagnostics: diagnostics
             ).ticket()
             // 後台還沒下發中繼網址就是還沒開通:先擋下,不把配對裝到主機上。
             guard grant.relayURL != nil else { throw RelayEndpointError.notProvisioned }
@@ -132,15 +141,19 @@ extension RelayRuntime {
     }
 
     /// 刪掉沒存成的啟用:後台撤銷那組雜湊(主機上的設定留著,下次啟用會換掉)。
-    public func discard(_ address: RelayAddress) async {
-        await RelayEnrollment(host: NoRelayHost(), backend: session).revoke(address)
+    public func discard(_ address: RelayAddress, diagnostics: RelayDiagnosticsContext? = nil) async {
+        await RelayEnrollment(host: NoRelayHost(), backend: session, diagnostics: diagnostics).revoke(address, purpose: "discard")
     }
 
     /// 純中繼配對的連線端(#1045):領憑證用會員工作階段與這支裝置的 id,連線用同一個中繼連線器。
     public func pairingClient() -> RelayPairingClient {
         let runtime = self
         return RelayPairingClient(
-            tickets: { keyHash in DeferredRelayTickets(runtime: runtime, keyHash: keyHash) }, connecting: connecting)
+            tickets: { keyHash in
+                DeferredRelayTickets(
+                    runtime: runtime, keyHash: keyHash,
+                    diagnostics: runtime.diagnostics.map { RelayConnectionLog.context($0, host: keyHash) })
+            }, connecting: connecting)
     }
 }
 
@@ -177,10 +190,12 @@ public final class RelayNotEnabledReporter: Sendable {
 private struct DeferredRelayTickets: RelayTicketProviding {
     let runtime: RelayRuntime
     let keyHash: String
+    var diagnostics: RelayDiagnosticsContext?
 
     func ticket() async throws -> RelayTicketGrant {
         try await MemberRelayTickets(
-            session: runtime.session, keyHash: keyHash, deviceID: runtime.deviceID(), onNotEnabled: runtime.onNotEnabled
+            session: runtime.session, keyHash: keyHash, deviceID: runtime.deviceID(), onNotEnabled: runtime.onNotEnabled,
+            diagnostics: diagnostics
         ).ticket()
     }
 }

@@ -126,3 +126,197 @@ struct HostStateCharacterizationTests {
         #expect(model.rows.first?.hostServiceUpdate == nil)
     }
 }
+
+@MainActor
+@Suite("切換連線方式(#1211):舊線永久關閉、新線主動探測")
+struct ConnectionSwitchTests {
+    @Test("儲存新的連線設定:舊連線立即關閉,新連線立刻有期限地探測、結果寫入 connectionProbes(不等輪詢)")
+    func switchClosesOldAndProbesNew() async throws {
+        let old = FakeHostConnection()
+        await old.setHostServiceVersion("0.9.0")
+        let replacement = FakeHostConnection()
+        await replacement.setHostServiceVersion("0.9.0")
+        let connections = HostServiceConnections()
+        connections.connections = [old, replacement]
+        let paired = HostStateCharacterizationTests.paired
+        let model = HostStateCharacterizationTests.model(hosts: [paired], tokens: [paired.id: "token"], connections: connections)
+        await model.checkHostServiceVersions()
+        #expect(await old.disconnectCount == 0)
+
+        var moved = paired
+        moved.connection = .https(HostServiceAddress("new.tail1234.ts.net")!)
+        model.didSave(moved)
+
+        try await waitUntil { await MainActor.run { model.connectionProbes[paired.id] != nil } }
+        #expect(await old.disconnectCount >= 1)
+        guard case .connected? = model.connectionProbes[paired.id] else {
+            Issue.record("探測應成功: \(String(describing: model.connectionProbes[paired.id]))")
+            return
+        }
+        #expect(connections.addresses.count == 2)
+    }
+
+    @Test("新連線連不上:探測結果是失敗並附白話原因,不自動換回舊連線")
+    func failedProbeReportsReasonWithoutFallback() async throws {
+        let old = FakeHostConnection()
+        await old.setHostServiceVersion("0.9.0")
+        let broken = FakeHostConnection()
+        await broken.setHostServiceVersionFailure(HostServiceError.unreachable)
+        let connections = HostServiceConnections()
+        connections.connections = [old, broken]
+        let paired = HostStateCharacterizationTests.paired
+        let model = HostStateCharacterizationTests.model(hosts: [paired], tokens: [paired.id: "token"], connections: connections)
+        await model.checkHostServiceVersions()
+
+        var moved = paired
+        moved.connection = .https(HostServiceAddress("new.tail1234.ts.net")!)
+        model.didSave(moved)
+
+        try await waitUntil { await MainActor.run { model.connectionProbes[paired.id] != nil } }
+        guard case .failed(let displayed)? = model.connectionProbes[paired.id] else {
+            Issue.record("探測應失敗")
+            return
+        }
+        #expect(!displayed.text.isEmpty)
+        #expect(connections.addresses.count == 2, "失敗後不自動換回舊連線(沒有再建連線)")
+    }
+}
+
+/// 連線方式互相切換(#1211):各組合都要關掉舊連線(不再重撥)、主動探測新連線,探測失敗也不換回舊的。
+@MainActor
+@Suite("切換連線方式:各組合")
+struct ConnectionSwitchMatrixTests {
+    enum Kind: String, CaseIterable, Sendable { case https, ssh, relay }
+
+    /// 依連線方式發連線(依序取用預先備好的),記錄每種各建了幾條。
+    @MainActor final class Factory {
+        var queued: [Kind: [FakeHostConnection]] = [:]
+        private(set) var built: [Kind: Int] = [:]
+        func next(_ kind: Kind) -> any HostConnection {
+            built[kind, default: 0] += 1
+            return queued[kind]?.isEmpty == false ? queued[kind]!.removeFirst() : FakeHostConnection()
+        }
+        func access(tokens: InMemoryDeviceTokenStore) -> HostServiceAccess {
+            HostServiceAccess(
+                tokens: tokens, deviceName: "iPhone",
+                makeConnection: { _, _ in self.next(.https) },
+                makeBridgeConnection: { _, _ in self.next(.ssh) },
+                makeRelayConnection: { _, _ in self.next(.relay) })
+        }
+    }
+
+    static func connection(_ kind: Kind) -> HostConfiguration.Connection {
+        switch kind {
+        case .https: HostStateCharacterizationTests.paired.connection
+        case .ssh: HostManagementTests.linux.connection
+        case .relay: HostEditorRelayTests.relayHost().connection
+        }
+    }
+
+    static func ready(version: String? = "0.9.0", failing: (any Error)? = nil) async -> FakeHostConnection {
+        let connection = FakeHostConnection()
+        await connection.setHostServiceVersion(version)
+        await connection.setHostServiceVersionFailure(failing)
+        return connection
+    }
+
+    nonisolated static let pairs: [(Kind, Kind)] = [(.relay, .https), (.https, .relay), (.ssh, .relay), (.https, .ssh)]
+
+    static func makeModel(from: Kind, factory: Factory) -> (HostsModel, HostConfiguration, MemoryHostStore) {
+        var host = HostStateCharacterizationTests.paired
+        host.connection = connection(from)
+        let store = MemoryHostStore()
+        store.hosts = [host]
+        let model = HostsModel(
+            store: store, demoChannel: InertHostChannel(), hostService: factory.access(tokens: InMemoryDeviceTokenStore(tokens: [host.id: "token"])),
+            hostServiceUpdates: HostServiceUpdates(releases: FixedHostServiceReleases(nil), store: InMemoryHostServiceUpdateStore()),
+            makeChannel: ChannelFactory().make)
+        model.load()
+        return (model, host, store)
+    }
+
+    @Test("切換:舊連線被關閉且之後不再有請求(不重撥)、新連線被探測成功", arguments: pairs)
+    func switchRetiresOldAndProbesNew(from: Kind, to: Kind) async throws {
+        let old = await Self.ready()
+        let replacement = await Self.ready()
+        let factory = Factory()
+        factory.queued[from] = [old]
+        factory.queued[to] = [replacement]
+        let (model, host, store) = Self.makeModel(from: from, factory: factory)
+        let sink = RecordingDiagnosticSink()
+        let events = DiagnosticEvents(sink: sink, isEnabled: { true }, console: { _ in }, clock: { Date(timeIntervalSince1970: 1_800_000_000) })
+        model.diagnosticEvents = events
+        #expect(model.hostStatusConnection(for: host.id) != nil, "先建立舊連線")
+        #expect(factory.built[from] == 1)
+        #expect(await old.disconnectCount == 0)
+        let requestsBefore = await old.requests.count
+
+        var moved = host
+        moved.connection = Self.connection(to)
+        store.hosts = [moved]
+        model.didSave(moved)
+
+        try await waitUntil { await MainActor.run { model.connectionProbes[host.id] != nil } }
+        guard case .connected? = model.connectionProbes[host.id] else {
+            Issue.record("\(from)→\(to) 探測應成功: \(String(describing: model.connectionProbes[host.id]))")
+            return
+        }
+        #expect(await old.disconnectCount >= 1, "舊連線已關閉")
+        #expect(await old.requests.count == requestsBefore, "舊連線之後沒有再被使用")
+        #expect(factory.built[from] == 1, "沒有為舊方式再建連線(不重撥)")
+        #expect(factory.built[to] == 1, "新方式只建一條並被探測")
+
+        // 事件:帶新連線的傳輸代碼、舊連線存活毫秒;只有固定代碼與數字,沒有主機名稱、位址、權杖或錯誤文字。
+        await events.flush()
+        let records = sink.entries.compactMap { if case .event(let record) = $0 { record } else { nil } }
+        let code = Self.transportCode(to)
+        let switched = try #require(records.first { $0.code == "connection_switched" })
+        #expect(switched.fields["transport"] == code && switched.fields["to"] == code && switched.fields["from"] == Self.transportCode(from))
+        #expect((switched.fields["old_alive_ms"] ?? -1) >= 0)
+        #expect(records.contains { $0.code == "probe_started" } && records.contains { $0.code == "probe_ok" })
+        for record in records {
+            #expect(record.category == "relay")
+            for field in [record.code, record.stage, record.reason].compactMap({ $0 }) {
+                #expect(field.range(of: "^[A-Za-z0-9_.-]+$", options: .regularExpression) != nil, "非固定代碼: \(field)")
+            }
+            let text = "\(record)"
+            for word in ["a.tail1234", "100.64.0.9", "ops", "token", String(repeating: "ab", count: 32), String(repeating: "cd", count: 32)] {
+                #expect(!text.contains(word), "事件含敏感字串: \(word)")
+            }
+        }
+    }
+
+    static func transportCode(_ kind: Kind) -> Int {
+        switch kind {
+        case .https: 1
+        case .ssh: 2
+        case .relay: 3
+        }
+    }
+
+    @Test("切換後新連線連不上:探測失敗附原因、舊連線維持關閉、沒有自動換回舊方式", arguments: pairs)
+    func failedProbeDoesNotSwitchBack(from: Kind, to: Kind) async throws {
+        let old = await Self.ready()
+        let broken = await Self.ready(failing: HostServiceError.unreachable)
+        let factory = Factory()
+        factory.queued[from] = [old]
+        factory.queued[to] = [broken]
+        let (model, host, store) = Self.makeModel(from: from, factory: factory)
+        _ = model.hostStatusConnection(for: host.id)
+
+        var moved = host
+        moved.connection = Self.connection(to)
+        store.hosts = [moved]
+        model.didSave(moved)
+
+        try await waitUntil { await MainActor.run { model.connectionProbes[host.id] != nil } }
+        guard case .failed(let displayed)? = model.connectionProbes[host.id] else {
+            Issue.record("\(from)→\(to) 探測應失敗")
+            return
+        }
+        #expect(!displayed.text.isEmpty)
+        #expect(await old.disconnectCount >= 1)
+        #expect(factory.built[from] == 1, "失敗後不換回舊方式")
+        #expect(model.hosts.first { $0.id == host.id }?.connection == moved.connection)
+    }
+}

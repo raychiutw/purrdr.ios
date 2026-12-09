@@ -3,6 +3,9 @@ name: TestFlight（beta build）
 # beta build(連 stage 後台;#910、ADR-0026):合併進 master 就自動 archive 並上傳 TestFlight,不看版本號有沒有變。
 # 環境與後台網址以 scripts/app-environment.sh beta-settings 覆寫 build 設定(PURRDR_APP_ENVIRONMENT=beta、PURRDR_BACKEND_URL=Actions 變數 PURRDR_STAGE_BACKEND_URL)。
 # 上架用的正式 build 只走手動的 testflight-production.yml;beta build 不建立 GitHub Release(避免與正式版 tag 衝突)。
+# 版本號(#1207):每次 beta 都遞增,TestFlight 一眼看出有更新。建置時由 scripts/beta-version.sh 算出
+# (最近正式版 tag 的 x.y.z,修訂號加上 tag 之後合併的次數),以 xcodebuild 命令列的 MARKETING_VERSION 覆寫;
+# 專案檔的 MARKETING_VERSION 不動(正式版本號、CHANGELOG 檢查與正式 build 不受影響)。
 # build 號用 GITHUB_RUN_ID(與正式 build 共用同一個單調遞增的號碼,同版本也不會撞號)。
 # 上傳做法參照 raychiutw/my-money.ios 與 raychiutw/vocaby 的 TestFlight workflow。
 #
@@ -83,7 +86,11 @@ jobs:
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
     steps:
+      # beta 版本號要數「最近正式版 tag 之後的 commit 數」(scripts/beta-version.sh):要完整歷史與 tag。
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 0
+          fetch-tags: true
 
       - name: 工具鏈版本
         run: xcodebuild -version
@@ -102,7 +109,7 @@ jobs:
       # 註冊 App ID、建立描述檔，用 Apple 雲端管理的 Distribution 憑證簽章(固定的一張，不隨 runner 重建)。
       # archive 也自動簽章的話，每次都會在全新的 runner 上建一張 Apple Development 憑證，累積到帳號上限就失敗
       # (my-money.ios 2026-10-02 踩過;這把 key 若跟其他專案共用更快)。
-      # 版本號沿用專案的 MARKETING_VERSION(每次發佈前要遞增),build 號用 GITHUB_RUN_ID。
+      # 版本號是建置時算出的 beta 版本號(MARKETING_VERSION 命令列覆寫,見上),build 號用 GITHUB_RUN_ID。
       # -skipPackagePluginValidation:SwiftTerm 1.19 的 build-tool plugin 在命令列無法手動信任(同 ci.yml)。
       - name: Archive 並上傳到 TestFlight
         run: |
@@ -122,6 +129,10 @@ jobs:
           # beta 的環境與後台網址(PURRDR_APP_ENVIRONMENT、PURRDR_BACKEND_URL),一個設定一個參數。
           read -ra beta_settings <<< "$(scripts/app-environment.sh beta-settings)"
 
+          # beta 的版本號(#1207):算不出來(沒有 tag)就停,不用專案檔的版本號上傳。
+          beta_version="$(scripts/beta-version.sh HEAD)"
+          echo "beta 版本號:$beta_version(build 號 $GITHUB_RUN_ID)"
+
           xcodebuild archive \
             -project src/App/Purrdr.xcodeproj \
             -scheme Purrdr \
@@ -136,6 +147,7 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
             CURRENT_PROJECT_VERSION="$GITHUB_RUN_ID" \
+            MARKETING_VERSION="$beta_version" \
             "${beta_settings[@]}"
 
           # beta 的守門(#910):archive 的環境值必須是 beta,否則這個 build 會連到 production 卻被當成 beta 發出去。
@@ -144,6 +156,15 @@ jobs:
             echo "::error::archive 的 PurrdrAppEnvironment 是「$built_environment」,beta build 必須是 beta"
             exit 1
           fi
+
+          # beta 版本號的守門(#1207):app 與每個 extension 的版本都必須是算出來的值(不一致會被 App Store Connect 擋下)。
+          for plist in "$archive_path"/Products/Applications/*.app/Info.plist "$archive_path"/Products/Applications/*.app/PlugIns/*.appex/Info.plist; do
+            built_version="$(plutil -extract CFBundleShortVersionString raw -o - "$plist")"
+            if [ "$built_version" != "$beta_version" ]; then
+              echo "::error::$plist 的版本是「$built_version」,beta build 必須是 $beta_version"
+              exit 1
+            fi
+          done
 
           # entitlements 是簽章時才寫進執行檔的：不簽章的 archive 沒有推播與 Sign in with Apple 的 entitlement,
           # 匯出重簽也不會補(my-money.ios #346)。先用 ad-hoc 簽章寫進去，匯出時再換成正式簽章。
