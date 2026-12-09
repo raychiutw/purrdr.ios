@@ -82,3 +82,28 @@ struct DiagnosticLogFileTests {
         #expect(afterClear == nil)
     }
 }
+
+@Suite("診斷記錄:分享暫存檔名")
+struct DiagnosticLogExportNameTests {
+    /// 2026-12-09 07:24:30 UTC
+    static let date = Date(timeIntervalSince1970: 1_796_801_070)
+
+    @Test("格式:時間(UTC、標 Z)加版本")
+    func format() {
+        #expect(DiagnosticLogFile.exportFileName(at: Self.date, appVersion: "0.59.1") == "purrdr-diagnostic-log-20261209-0724Z-0.59.1.jsonl")
+    }
+
+    @Test("版本缺省或清完是空的:省略該段")
+    func missingVersion() {
+        #expect(DiagnosticLogFile.exportFileName(at: Self.date, appVersion: nil) == "purrdr-diagnostic-log-20261209-0724Z.jsonl")
+        #expect(DiagnosticLogFile.exportFileName(at: Self.date, appVersion: "") == "purrdr-diagnostic-log-20261209-0724Z.jsonl")
+    }
+
+    @Test("全部 ASCII、無空白;版本裡的怪字元被濾掉")
+    func asciiOnly() {
+        let name = DiagnosticLogFile.exportFileName(at: Self.date, appVersion: "1.0 Ray's/主機\n")
+        #expect(name.allSatisfy { $0.isASCII && !$0.isWhitespace && $0 != "/" })
+        #expect(name == "purrdr-diagnostic-log-20261209-0724Z-1.0Rays.jsonl")
+    }
+}
+
