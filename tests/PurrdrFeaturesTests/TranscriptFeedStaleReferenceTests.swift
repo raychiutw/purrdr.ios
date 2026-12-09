@@ -74,8 +74,8 @@ struct TranscriptFeedStaleReferenceTests {
         await channel.dropConnection()
         // 串流結束後下一次讀取以舊路徑重新開啟 → 主機拒絕。
         let failed = await feed.read(target)
-        guard case .failed(let error) = failed, case TranscriptReadError.invalidReference = error else {
-            Issue.record("第一次要回報 invalidReference,實際 \(failed)")
+        guard case .failed(let error) = failed, case TranscriptReferenceFailure.notLocated = error else {
+            Issue.record("第一次要回報 notLocated(固定代碼),實際 \(failed)")
             return
         }
 
