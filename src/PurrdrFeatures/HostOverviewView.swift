@@ -275,6 +275,12 @@ struct HostStatusRow: View {
                                 .foregroundStyle(.secondaryText)
                         }
                     }
+                    if let line = overview.transportLine {
+                        Text(verbatim: line)
+                            .font(.footnote) // help:exempt 連線方式,非說明
+                            .foregroundStyle(.secondaryText)
+                            .accessibilityIdentifier("hosts.status.transport")
+                    }
                     action
                     offlineDiagnosis
                 }
@@ -398,6 +404,25 @@ extension HostOverview.Status {
 }
 
 extension HostOverview {
+    /// 狀態卡的「連線方式」一行(#1200):白話的方式名稱加目前狀態。
+    /// 來源是這台主機的設定:app 沒有備援連線(`alternateConnections` 只記錄),建立連線一律照設定的方式,所以設定值就是實際走的方式。
+    /// 範例主機與還沒能連線的狀態(未配對、待重新確認、herdr 太舊)沒有這一行。
+    package var transportLine: String? {
+        guard let connection else { return nil }
+        let name: String
+        switch connection {
+        case .tailscaleSSH, .https: name = String(localized: "Tailscale")
+        case .openSSH: name = String(localized: "SSH")
+        case .relay: name = String(localized: "Relay Mode")
+        }
+        switch status {
+        case .online, .readOnly: return String(localized: "Connected through \(name)")
+        case .connecting: return String(localized: "Connecting through \(name)…")
+        case .offline: return String(localized: "Set to connect through \(name)")
+        case .demo, .needsPairing, .needsReconfirmation, .herdrTooOld: return nil
+        }
+    }
+
     /// 「Tailscale SSH · herdr 0.9.6」「HTTPS · buildbox.tail1234.ts.net · herdr 0.9.6」。
     /// herdr 版本逐台顯示在這裡(設定 tab 不再顯示,#419);HTTPS 主機也要顯示。
     package var connectionSummary: String {

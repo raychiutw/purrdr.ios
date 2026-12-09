@@ -24076,6 +24076,50 @@
           }
         }
       }
+    },
+    "Tailscale" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tailscale"
+          }
+        }
+      }
+    },
+    "Connected through %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已透過 %@ 連線"
+          }
+        }
+      }
+    },
+    "Connecting through %@…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在透過 %@ 連線…"
+          }
+        }
+      }
+    },
+    "Set to connect through %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定為透過 %@ 連線"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

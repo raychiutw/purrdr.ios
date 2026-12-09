@@ -213,6 +213,9 @@ final class AddHostGuideUITests: XCTestCase {
 
         step("編輯頁啟用中繼模式") {
             app.openHostDetail("Studio")
+            // 狀態卡的連線方式一行(#1200):啟用前是 Tailscale。
+            XCTAssertTrue(app.staticTexts["hosts.status.transport"].waitUntilExists(timeout: 15), "狀態卡沒有連線方式一行")
+            XCTAssertTrue(app.staticTexts["hosts.status.transport"].label.contains("Tailscale"), "啟用前應顯示 Tailscale:\(app.staticTexts["hosts.status.transport"].label)")
             app.overviewRow("hosts.connection").tap()
             XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilExists(timeout: 5))
             // 會員資料是啟動後才讀到:開通後才列出「中繼模式」。
@@ -231,6 +234,9 @@ final class AddHostGuideUITests: XCTestCase {
             finish.tap()
             // 已存下並回到主機頁;再開這台主機的連線設定,看到它已經是中繼模式。
             app.openHostDetail("Studio")
+            let transport = app.staticTexts["hosts.status.transport"]
+            XCTAssertTrue(transport.waitUntilExists(timeout: 15), "啟用後狀態卡沒有連線方式一行")
+            XCTAssertTrue(transport.label.contains("Relay Mode"), "啟用後應顯示中繼模式:\(transport.label)")
             app.overviewRow("hosts.connection").tap()
             XCTAssertTrue(app.descendants(matching: .any)["hostEditor.relay.current"].firstMatch.waitUntilExists(timeout: 15), "啟用後這台主機沒有變成中繼模式\n\(app.debugDescription)")
             app.goBackOnePage()
