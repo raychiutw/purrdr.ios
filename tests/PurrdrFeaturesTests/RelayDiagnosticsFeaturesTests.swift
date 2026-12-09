@@ -50,7 +50,11 @@ struct RelayDiagnosticsFeaturesTests {
 
     struct Failure: Error {}
 
-    @MainActor final class SeenBox { var items: [HostUpdates.Diagnostic] = [] }
+    final class SeenBox: Sendable {
+        private let stored = Mutex<[HostUpdates.Diagnostic]>([])
+        var items: [HostUpdates.Diagnostic] { stored.withLock { $0 } }
+        func append(_ item: HostUpdates.Diagnostic) { stored.withLock { $0.append(item) } }
+    }
 
     final class Knobs: @unchecked Sendable {
         var enrollError: (any Error)?
@@ -150,7 +154,7 @@ struct RelayDiagnosticsFeaturesTests {
         let sleeper = RecordingSleeper(fires: { _ in true })
         let updates = HostUpdates(client: HerdrClient(connection: connection), sleep: sleeper.sleep)
         let box = SeenBox()
-        updates.diagnosticsObserver = { box.items.append($0) }
+        updates.diagnosticsObserver = { box.append($0) }
 
         // 連線中很久(計時立刻到):卡住事件。
         try await waitUntil { box.items.contains { if case .connectingStuck = $0 { true } else { false } } }
