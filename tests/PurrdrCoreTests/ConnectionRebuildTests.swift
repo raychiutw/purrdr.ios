@@ -98,7 +98,7 @@ struct ConnectionRebuildTests {
         _ = await firstDial.value
         try await Task.sleep(for: .milliseconds(200))
 
-        #expect(info.hostServiceVersion != nil)
+        #expect(!info.hostServiceVersion.isEmpty)
         #expect(relay.log.replacedKicks == 0)
         #expect(relay.log.connections == 1)
         await connection.disconnect()
@@ -151,7 +151,7 @@ struct ConnectionRebuildTests {
         await sleeper.stopFiring()
         clock.advance(.seconds(6))
         let info = try await connection.hostServiceInfo()
-        #expect(info.hostServiceVersion != nil)
+        #expect(!info.hostServiceVersion.isEmpty)
         #expect(recorder.first("welcome_ok") != nil)
         await connection.disconnect()
     }
@@ -194,7 +194,7 @@ struct ConnectionRebuildTests {
         service.update { $0.mutesHello = false }
         await sleeper.stopFiring()
         let info = try await connection.hostServiceInfo()
-        #expect(info.hostServiceVersion != nil)
+        #expect(!info.hostServiceVersion.isEmpty)
         #expect(recorder.first("connected")?.fields["live"] == 1)
         await connection.disconnect()
         try await waitUntil { recorder.first("closed") != nil }
