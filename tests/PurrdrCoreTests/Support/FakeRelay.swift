@@ -76,6 +76,9 @@ final class FakeRelay: RelayTicketProviding, RelayWireConnecting, Sendable {
     /// 主機進房:對所有連線送 `peer up`(中繼在主機進房時的行為)。
     func hostComesOnline() { for wire in wires { wire.deliver(.control(Self.peerUp)) } }
 
+    /// 同一支裝置的新連線取代舊連線(#1211):中繼以關閉碼 4000(replaced)關掉先前那一條。
+    func replaceConnection(at index: Int) { wires[index].deliver(.closed(code: 4000)) }
+
     static let peerUp = #"{"type":"peer","state":"up"}"#
     static let peerDown = #"{"type":"peer","state":"down"}"#
     /// 假主機交給服務處理的 app 訊息(已去重、依序)。

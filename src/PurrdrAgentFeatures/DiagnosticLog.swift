@@ -167,6 +167,8 @@ public enum DiagnosticLogEncoder {
             if let value = record.host { object["host"] = value }
             if let value = record.dial { object["dial"] = value }
             if let value = record.value { object["value"] = value }
+            if let value = record.stage { object["stage"] = value }
+            if !record.fields.isEmpty { object["fields"] = record.fields }
         case .meta(let system, let date):
             object["kind"] = "meta"
             object["t"] = time(date)

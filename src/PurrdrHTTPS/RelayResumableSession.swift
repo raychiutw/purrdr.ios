@@ -20,8 +20,16 @@ package struct RelayEstablishedLink: Sendable {
     package var resumed: Bool
     /// 主機回報它連續收到 app 第幾號;app 從這個序號之後補送。
     package var peerLastReceived: UInt64
+    /// 診斷用(#1211):這條連線的序號與協商完成的時間;沒開診斷時是 `nil`。
+    package var wireSeq: Int?
+    package var openedAt: ContinuousClock.Instant?
 
-    package init(wire: any RelayWireSession, channel: any RelayFrameChannel, resumed: Bool, peerLastReceived: UInt64) {
+    package init(
+        wire: any RelayWireSession, channel: any RelayFrameChannel, resumed: Bool, peerLastReceived: UInt64,
+        wireSeq: Int? = nil, openedAt: ContinuousClock.Instant? = nil
+    ) {
+        self.wireSeq = wireSeq
+        self.openedAt = openedAt
         self.wire = wire
         self.channel = channel
         self.resumed = resumed
@@ -41,6 +49,10 @@ package actor RelayResumableSession: WebSocketSession {
         var wire: any RelayWireSession
         var channel: any RelayFrameChannel
         var generation: Int
+        var wireSeq: Int?
+        var openedAt: ContinuousClock.Instant?
+        /// 診斷:這條連線的 `closed` 事件記過了(只記一次)。
+        var closeNoted = false
     }
 
     private let sessionID: String
@@ -51,6 +63,9 @@ package actor RelayResumableSession: WebSocketSession {
     private let pongTimeoutDuration: Duration
     private let plaintextError: @Sendable (Data) -> (any Error)?
     private let reestablish: @Sendable (RelayResumeRequest) async throws -> RelayEstablishedLink
+    private let diagnostics: RelayDiagnosticsContext?
+    /// 診斷:重連進行中(此時 `close()` 不會取消飛行中的重連,記 `close_during_reconnect`)。
+    private var reconnecting = false
 
     private var link: Active?
     private var generation = 0
@@ -70,6 +85,7 @@ package actor RelayResumableSession: WebSocketSession {
         sleep: @escaping Sleep = Sleeping.task,
         deadlineSleep: @escaping Sleep = Sleeping.task,
         pongTimeout: Duration = RelayResumableSession.pongTimeout,
+        diagnostics: RelayDiagnosticsContext? = nil,
         plaintextError: @escaping @Sendable (Data) -> (any Error)? = { _ in nil },
         reestablish: @escaping @Sendable (RelayResumeRequest) async throws -> RelayEstablishedLink
     ) {
@@ -79,12 +95,13 @@ package actor RelayResumableSession: WebSocketSession {
         self.sleep = sleep
         self.deadlineSleep = deadlineSleep
         self.pongTimeoutDuration = pongTimeout
+        self.diagnostics = diagnostics
         self.plaintextError = plaintextError
         self.reestablish = reestablish
         buffer = RelaySendBuffer(settings: settings)
         received = RelayReceiveState(now: now())
         generation = 1
-        link = Active(wire: first.wire, channel: first.channel, generation: 1)
+        link = Active(wire: first.wire, channel: first.channel, generation: 1, wireSeq: first.wireSeq, openedAt: first.openedAt)
     }
 
     // MARK: - WebSocketSession
@@ -108,7 +125,7 @@ package actor RelayResumableSession: WebSocketSession {
             let message: RelayWireMessage
             do { message = try await active.wire.receive() } catch {
                 if error is CancellationError { throw error }
-                await linkFailed(active.generation)
+                await linkFailed(active.generation, reason: "receive_failed")
                 continue
             }
             // 送出那一邊已經發現這條線壞了(並關掉它):收到的任何東西都不算數。
@@ -116,15 +133,16 @@ package actor RelayResumableSession: WebSocketSession {
             switch message {
             case .closed(let code):
                 if Self.isRecycle(code) {
-                    await linkFailed(active.generation)
+                    await linkFailed(active.generation, reason: "recycle", code: code)
                 } else {
                     // 額度用完(4429)等中繼的明確結束:不重連。
+                    noteClosed(generation: active.generation, reason: code == 4000 ? "replaced" : "peer_closed", code: code)
                     closed = true
                     return .closed(code: code)
                 }
             case .control(let text):
                 // 主機離線(`peer down`):這條線等不到東西,重連(主機回來後 1–8 秒內接得回)。
-                if RelayControlNotice(parsing: text) == .peerDown { await linkFailed(active.generation) }
+                if RelayControlNotice(parsing: text) == .peerDown { await linkFailed(active.generation, reason: "peer_down") }
             case .binary(let data):
                 if let delivered = try await handle(data, on: active.generation) { return delivered }
             }
@@ -143,14 +161,20 @@ package actor RelayResumableSession: WebSocketSession {
             try await HostCommandDeadline.run(pongTimeoutDuration, sleep: deadlineSleep) { try await wire.sendPing() }
         } catch {
             if error is CancellationError { throw error }
-            await linkFailed(active.generation)
+            emit("ping_timeout", wire: active.wireSeq)
+            await linkFailed(active.generation, reason: "ping_timeout")
         }
     }
 
     package func close() async {
         guard !closed else { return }
         closed = true
-        guard let active = link else { return }
+        guard let active = link else {
+            // 重連進行中:飛行中的重連不會被取消,完成協商後才發現已關閉(`orphaned_after_close`)。
+            if reconnecting { emit("close_during_reconnect") }
+            return
+        }
+        noteClosed(generation: active.generation, reason: "app_close")
         link = nil
         outbox.removeAll()
         var channel = active.channel
@@ -169,10 +193,10 @@ package actor RelayResumableSession: WebSocketSession {
             // 解不開:可能是主機的明文錯誤(`relay_overloaded`),或通道壞了。
             if let failure = plaintextError(data) {
                 closed = true
-                await dropLink()
+                await dropLink(reason: "host_error")
                 throw failure
             }
-            await linkFailed(generation)
+            await linkFailed(generation, reason: "decrypt_failed")
             return nil
         }
         switch frame {
@@ -187,7 +211,7 @@ package actor RelayResumableSession: WebSocketSession {
                 if received.ackDue(at: now()) { enqueueAck() }
                 await drain()
             case .gap:
-                await linkFailed(generation)
+                await linkFailed(generation, reason: "sequence_gap")
             }
         case .ack(let through):
             buffer.acknowledge(through: through)
@@ -196,11 +220,11 @@ package actor RelayResumableSession: WebSocketSession {
             await drain()
         case .close(let code, _):
             closed = true
-            await dropLink()
+            await dropLink(reason: "peer_close_frame", code: Int(code))
             return .closed(code: Int(code))
         case .text:
             // 協商接回之後主機只送有序號的文字;收到沒序號的是對方違反協定。
-            await linkFailed(generation)
+            await linkFailed(generation, reason: "protocol_violation")
         case .pong, .auth, .resumeRequest, .resumeReply, .none:
             break
         }
@@ -233,13 +257,13 @@ package actor RelayResumableSession: WebSocketSession {
             let frame = outbox.removeFirst()
             let sealed: [Data]
             do { sealed = try sealFrame(frame) } catch {
-                await linkFailed(active.generation)
+                await linkFailed(active.generation, reason: "seal_failed")
                 return
             }
             do {
                 for ciphertext in sealed { try await active.wire.send(ciphertext) }
             } catch {
-                await linkFailed(active.generation)
+                await linkFailed(active.generation, reason: "send_failed")
                 return
             }
         }
@@ -254,13 +278,15 @@ package actor RelayResumableSession: WebSocketSession {
     }
 
     /// 這條線壞了:關掉它、丟掉還沒送的框(重連後從重送緩衝依序號整批補送)。
-    private func linkFailed(_ failed: Int) async {
+    private func linkFailed(_ failed: Int, reason: String, code: Int? = nil) async {
         guard link?.generation == failed else { return }
-        await dropLink()
+        emit("link_failed", reason: reason, wire: link?.wireSeq, fields: code.map { ["code": $0] } ?? [:])
+        await dropLink(reason: reason, code: code)
     }
 
-    private func dropLink() async {
+    private func dropLink(reason: String, code: Int? = nil) async {
         guard let active = link else { return }
+        noteClosed(generation: active.generation, reason: reason, code: code)
         link = nil
         outbox.removeAll()
         await active.wire.close()
@@ -283,33 +309,47 @@ package actor RelayResumableSession: WebSocketSession {
 
     /// 重連並接回;補不回來或逾時丟 `connectionLost`(上層重新連線、重新同步)。
     private func reconnect() async throws {
+        reconnecting = true
+        defer { reconnecting = false }
         let deadline = now().advanced(by: settings.retention)
         var attempt = 0
         while !closed {
             let request = RelayResumeRequest(sessionID: sessionID, lastReceivedSeq: received.lastReceived)
             let established: RelayEstablishedLink
+            let attemptStart = diagnostics?.now
+            emit("resume_attempt", fields: ["attempt": attempt + 1])
             do {
                 established = try await reestablish(request)
             } catch {
+                let elapsed = attemptStart.flatMap { start in diagnostics?.milliseconds(since: start) }
+                emit(
+                    "resume_failed", reason: RelayDiagnosticsContext.reason(of: error), value: elapsed,
+                    fields: ["attempt": attempt + 1, "fatal": Self.isFatal(error) ? 1 : 0])
                 if Self.isFatal(error) {
                     closed = true
                     throw error
                 }
                 attempt += 1
                 if attempt >= Self.maximumReconnectAttempts || now() >= deadline {
+                    emit("reconnect_exhausted", reason: attempt >= Self.maximumReconnectAttempts ? "attempts" : "deadline", fields: ["attempt": attempt])
                     closed = true
                     throw HostServiceError.connectionLost
                 }
-                try await sleep(Self.backoff(afterAttempt: attempt))
+                let wait = Self.backoff(afterAttempt: attempt)
+                emit("reconnect_backoff", value: Int(wait.components.seconds * 1000 + wait.components.attoseconds / 1_000_000_000_000_000), fields: ["attempt": attempt])
+                try await sleep(wait)
                 continue
             }
             received.acknowledged(at: now())
             if closed {
+                // 重連進行中被關閉:協商完成才發現,這條連線是殘留的(會把新連線以 4000 踢掉)。
+                emit("orphaned_after_close", wire: established.wireSeq, value: attemptStart.flatMap { start in diagnostics?.milliseconds(since: start) })
+                noteClosed(of: established, reason: "orphaned_after_close")
                 await established.wire.close()
                 return
             }
             // 接不回來(主機不認得、緩衝補不回來)不是重試能解決的:丟 connectionLost 讓上層重新同步。
-            try await install(established)
+            try await install(established, attempt: attempt + 1, attemptStart: attemptStart)
             return
         }
     }
@@ -319,18 +359,55 @@ package actor RelayResumableSession: WebSocketSession {
     }
 
     /// 接回:主機認得就依它回報的序號補送;不認得、補不回來都放棄這條 session。
-    private func install(_ established: RelayEstablishedLink) async throws {
-        guard established.resumed,
-              let replay = buffer.replay(after: established.peerLastReceived, at: now())
-        else {
+    private func install(_ established: RelayEstablishedLink, attempt: Int, attemptStart: ContinuousClock.Instant?) async throws {
+        let replay = established.resumed ? buffer.replay(after: established.peerLastReceived, at: now()) : nil
+        guard established.resumed, let replay else {
+            // 主機不認得這個 session(要重新同步),或重送緩衝補不回來。
+            emit(
+                "resume_failed", reason: established.resumed ? "buffer_gap" : "host_unknown_session", wire: established.wireSeq,
+                fields: ["attempt": attempt, "fatal": 1])
+            noteClosed(of: established, reason: "not_resumed")
             closed = true
             await established.wire.close()
             throw HostServiceError.connectionLost
         }
+        emit(
+            "resume_ok", wire: established.wireSeq, value: attemptStart.flatMap { start in diagnostics?.milliseconds(since: start) },
+            fields: ["attempt": attempt, "replayed": replay.count])
         buffer.acknowledge(through: established.peerLastReceived)
         generation += 1
-        link = Active(wire: established.wire, channel: established.channel, generation: generation)
+        link = Active(
+            wire: established.wire, channel: established.channel, generation: generation, wireSeq: established.wireSeq,
+            openedAt: established.openedAt)
         outbox = replay.map { RelayFrame.sequencedText(seq: $0.seq, text: $0.text) }
         await drain()
+    }
+
+    // MARK: - 診斷(#1211):只記固定代碼與數字,不改任何流程
+
+    private func emit(_ code: String, reason: String? = nil, wire: Int? = nil, value: Int? = nil, fields: [String: Int] = [:]) {
+        diagnostics?.emit(RelayDiagnosticEvent(code, reason: reason, wire: wire, value: value, fields: fields))
+    }
+
+    /// 連線結束:記 `closed`(關閉碼、存活毫秒、結束後的存活數);關閉碼 4000 另記 `replaced`。每條連線只記一次。
+    private func noteClosed(generation: Int, reason: String, code: Int? = nil) {
+        guard let diagnostics, let active = link, active.generation == generation, !active.closeNoted, let wire = active.wireSeq else { return }
+        link?.closeNoted = true
+        recordClosed(wire: wire, openedAt: active.openedAt, reason: reason, code: code, diagnostics: diagnostics)
+    }
+
+    /// 還沒裝進 `link` 的連線(重連完成後才發現不用了)結束。
+    private func noteClosed(of established: RelayEstablishedLink, reason: String) {
+        guard let diagnostics, let wire = established.wireSeq else { return }
+        recordClosed(wire: wire, openedAt: established.openedAt, reason: reason, code: nil, diagnostics: diagnostics)
+    }
+
+    private func recordClosed(wire: Int, openedAt: ContinuousClock.Instant?, reason: String, code: Int?, diagnostics: RelayDiagnosticsContext) {
+        let alive = openedAt.map { diagnostics.milliseconds(since: $0) }
+        let live = diagnostics.wireClosed()
+        var fields = ["live": live]
+        if let code { fields["code"] = code }
+        emit("closed", reason: reason, wire: wire, value: alive, fields: fields)
+        if code == 4000 { emit("replaced", wire: wire, value: alive, fields: ["live": live]) }
     }
 }

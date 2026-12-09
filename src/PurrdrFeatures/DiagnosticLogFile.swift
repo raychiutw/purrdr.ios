@@ -96,9 +96,23 @@ public final class DiagnosticLogFile: DiagnosticLogStoring, @unchecked Sendable 
         try? mutableURL.setResourceValues(excluded)
     }
 
+    /// 分享用暫存檔名(磁碟上的正本 `hitch-log.jsonl` 不改名):`purrdr-diagnostic-log-<yyyyMMdd-HHmm>Z[-<版本>].jsonl`。
+    /// 時間是 UTC(檔名以 `Z` 標明);版本只留英數、`.`、`-`,拿不到或清完是空的就省略該段;全部 ASCII,不含主機或使用者資訊。
+    public static func exportFileName(at date: Date, appVersion: String?) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC") ?? .gmt
+        let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+        let stamp = String(
+            format: "%04d%02d%02d-%02d%02dZ", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0, parts.hour ?? 0, parts.minute ?? 0)
+        let allowed = Set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.-")
+        let version = String((appVersion ?? "").filter { allowed.contains($0) })
+        return "purrdr-diagnostic-log-\(stamp)" + (version.isEmpty ? "" : "-\(version)") + ".jsonl"
+    }
+
     private func makeExport(meta: DiagnosticEntry?) -> URL? {
         guard let body = try? Data(contentsOf: url), !body.isEmpty else { return nil }
-        let temporary = FileManager.default.temporaryDirectory.appendingPathComponent("purrdr-hitch-log.jsonl")
+        let temporary = FileManager.default.temporaryDirectory.appendingPathComponent(
+            Self.exportFileName(at: Date(), appVersion: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String))
         var data = Data()
         if let meta { data.append(Data((DiagnosticLogEncoder.line(meta) + "\n").utf8)) }
         data.append(body)

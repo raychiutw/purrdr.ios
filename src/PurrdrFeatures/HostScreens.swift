@@ -108,27 +108,33 @@ public struct HostScreens {
             connection = hosts.hostService.connection(for: host, address: address) as? HTTPSHostConnection
         }
         let paired = connection
+        // 啟用流程的診斷(#1211):以主機 id 換匿名序號。
+        let diagnostics = runtime.diagnostics.map { RelayConnectionLog.context($0, host: host.id.uuidString) }
         return RelayActivationModel(
             host: host, availability: paired == nil ? .needsRelayPairing : .canActivate,
             isAvailable: { hosts.relayAvailability() },
             isReadOnly: { (try? await paired?.isReadOnlyDevice()) ?? false },
             enroll: { name in
                 guard let paired else { throw HostServiceError.notPaired }
-                return try await runtime.enroll(on: paired, name: name)
+                return try await runtime.enroll(on: paired, name: name, diagnostics: diagnostics)
             },
             verify: { address in
                 // 沿用連線測試同款的輕量讀取:經中繼讀一次 Agent 列表,用完就斷線。
                 let connection = hosts.hostService.connection(for: host, relay: address)
+                diagnostics?.emit(RelayDiagnosticEvent("verify_connection_opened"))
                 do {
                     _ = try await HerdrClient(connection: connection).snapshot()
                     await connection.disconnect()
+                    diagnostics?.emit(RelayDiagnosticEvent("verify_connection_closed", reason: "ok"))
                 } catch {
                     await connection.disconnect()
+                    diagnostics?.emit(RelayDiagnosticEvent("verify_connection_closed", reason: RelayDiagnosticsContext.reason(of: error)))
                     throw error
                 }
             },
             save: { updated in try hosts.store.save(updated) },
-            discard: { address in await runtime.discard(address) })
+            discard: { address in await runtime.discard(address, diagnostics: diagnostics) },
+            diagnostics: diagnostics)
     }
 
     /// UI 測試的假中繼(#1098):有裝置權杖的 HTTPS 主機可以啟用,啟用不碰主機與後台,存下來的主機連線方式換成中繼。
