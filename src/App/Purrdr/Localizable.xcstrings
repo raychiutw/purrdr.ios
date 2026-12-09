@@ -1,57 +1,46 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "Chats in Live Activity" : {
+    "Someone sent a link to add a host. Adding that host will lose what you’ve entered. If you keep adding, the link won’t be kept. Tap it again when you need it." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "即時動態裡的聊天"
+            "value" : "有連結想新增主機。新增那台主機會丟掉目前填的內容；選繼續新增則不會保留這個連結，需要時請再點一次連結。"
           }
         }
       }
     },
-    "Choose a chat to replace with “%@”." : {
+    "Discard and Add That Host" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "選一個聊天，換成「%@」。"
+            "value" : "放棄並新增那台主機"
           }
         }
       }
     },
-    "It now shows only the chats you choose, up to 3. Press and hold a chat, then tap “Show in Live Activity”." : {
+    "Discard the Host You’re Adding?" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "現在只會顯示你選的聊天，最多 3 個。長按一個聊天，再點「在即時動態顯示」。"
+            "value" : "要放棄正在新增的主機嗎？"
           }
         }
       }
     },
-    "Live Activity Has Changed" : {
+    "Keep Adding" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "即時動態有變"
-          }
-        }
-      }
-    },
-    "Live Activity Is Full" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "即時動態已滿 3 個"
+            "value" : "繼續新增"
           }
         }
       }
@@ -67,28 +56,6 @@
         }
       }
     },
-    "No chats chosen yet. In the Chats tab, press and hold a chat, then tap “Show in Live Activity”." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "還沒選聊天。到「聊天」分頁，長按一個聊天，再點「在即時動態顯示」。"
-          }
-        }
-      }
-    },
-    "Purrdr is picking chats for you right now. Your choices will be used after the next update." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "目前由 Purrdr 幫你挑聊天。更新後會改用你選的。"
-          }
-        }
-      }
-    },
     "Recent Activity" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -96,28 +63,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最近活動"
-          }
-        }
-      }
-    },
-    "Remove from Live Activity" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "從即時動態移除"
-          }
-        }
-      }
-    },
-    "Show in Live Activity" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "在即時動態顯示"
           }
         }
       }
@@ -173,39 +118,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機現在改用中繼模式連線。"
-          }
-        }
-      }
-    },
-    "Turn on notifications for this host first" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請先開啟這台主機的通知"
-          }
-        }
-      }
-    },
-    "Turn on notifications for this host to show it." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "開啟這台主機的通知後才會顯示。"
-          }
-        }
-      }
-    },
-    "Up to 3 chats. %lld of 3 chosen." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最多 3 個聊天。已選 %lld 個。"
           }
         }
       }
@@ -24422,6 +24334,138 @@
         }
       },
       "comment" : "「長時間工作完成」推播內文(後台 APNs payload 的 loc-key,%@ 是 Agent 種類)"
+    },
+    "Chats in Live Activity" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "即時動態裡的聊天"
+          }
+        }
+      }
+    },
+    "Choose a chat to replace with “%@”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選一個聊天，換成「%@」。"
+          }
+        }
+      }
+    },
+    "It now shows only the chats you choose, up to 3. Press and hold a chat, then tap “Show in Live Activity”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在只會顯示你選的聊天，最多 3 個。長按一個聊天，再點「在即時動態顯示」。"
+          }
+        }
+      }
+    },
+    "Live Activity Has Changed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "即時動態有變"
+          }
+        }
+      }
+    },
+    "Live Activity Is Full" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "即時動態已滿 3 個"
+          }
+        }
+      }
+    },
+    "No chats chosen yet. In the Chats tab, press and hold a chat, then tap “Show in Live Activity”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還沒選聊天。到「聊天」分頁，長按一個聊天，再點「在即時動態顯示」。"
+          }
+        }
+      }
+    },
+    "Purrdr is picking chats for you right now. Your choices will be used after the next update." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前由 Purrdr 幫你挑聊天。更新後會改用你選的。"
+          }
+        }
+      }
+    },
+    "Remove from Live Activity" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從即時動態移除"
+          }
+        }
+      }
+    },
+    "Show in Live Activity" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在即時動態顯示"
+          }
+        }
+      }
+    },
+    "Turn on notifications for this host first" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先開啟這台主機的通知"
+          }
+        }
+      }
+    },
+    "Turn on notifications for this host to show it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟這台主機的通知後才會顯示。"
+          }
+        }
+      }
+    },
+    "Up to 3 chats. %lld of 3 chosen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最多 3 個聊天。已選 %lld 個。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

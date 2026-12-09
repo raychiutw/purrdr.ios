@@ -5,6 +5,14 @@ import PurrdrCore
 
 /// 設定 tab 內 push 的畫面(ADR-0025):單一路徑模型;「返回」的唯一真相是 NavigationStack 的 path,不另養父路由或標題(#1145)。
 enum SettingsRoute: Hashable {
+    /// 新增主機引導的各種入口(引導頁本身,不含其他設定頁)。
+    var isHostGuide: Bool {
+        switch self {
+        case .addHost, .importGuide, .pairGuide: true
+        default: false
+        }
+    }
+
     /// 主機詳細頁(標題是主機名稱);在設定瀏覽主機不改選取中主機。
     case host(HostSelection)
     /// 新增主機引導(#341)。
@@ -166,6 +174,38 @@ final class SettingsFlow {
         didSet {
             if let depth = signInReturnDepth, path.count <= depth { signInReturnDepth = nil }
         }
+    }
+
+    /// 目前畫面上的新增主機引導(由引導畫面登記;弱參照,畫面離開後自然失效)。
+    weak var activeGuide: AddHostGuideModel?
+    /// 引導進行中收到外部連結、等使用者決定是否放棄引導時,連結要換成的路徑(F10、#1163)。
+    var pendingExternalEntry: [SettingsRoute]?
+
+    /// 路徑停在新增主機引導(含匯入、配對引導)而且使用者已填了東西。
+    var isGuideInProgress: Bool {
+        guard let last = path.last, last.isHostGuide else { return false }
+        return activeGuide?.hasProgress == true
+    }
+
+    /// 外部連結(`purrdr://pair`、`purrdr://host`)要開引導:引導進行中先問,沒進度就照原行為換路徑。
+    func openExternalImport(_ route: [SettingsRoute]) {
+        if isGuideInProgress {
+            pendingExternalEntry = route
+        } else {
+            path = route
+        }
+    }
+
+    /// 使用者選放棄目前引導、開連結。
+    func acceptExternalEntry() {
+        guard let route = pendingExternalEntry else { return }
+        pendingExternalEntry = nil
+        path = route
+    }
+
+    /// 使用者選繼續目前引導:連結丟掉。
+    func keepGuideAgainstExternalEntry() {
+        pendingExternalEntry = nil
     }
 
     /// 要求登入時原頁以上(含)的層數;登入完成時退回這麼多層。`nil` 是沒有登入要求。

@@ -12,6 +12,8 @@ struct AddHostGuideScreen: View {
     let hostPush: (UUID) -> HostPush?
     /// 最後一頁的開關還沒配對時點「Pair This Host First」:開這台主機的配對引導。
     let onPair: (UUID) -> Void
+    /// 登記目前的引導,外部連結進來時判斷有沒有進度(F10、#1163)。
+    var onModel: (AddHostGuideModel) -> Void = { _ in }
 
     init(
         make: () -> AddHostGuideModel, onSaved: @escaping (HostConfiguration) -> Void,
@@ -25,8 +27,16 @@ struct AddHostGuideScreen: View {
         self.onSaved = onSaved
     }
 
+    /// 引導出現時登記給設定流程(外部連結進來時判斷有沒有進度)。
+    func registered(in flow: SettingsFlow) -> Self {
+        var copy = self
+        copy.onModel = { [weak flow] in flow?.activeGuide = $0 }
+        return copy
+    }
+
     var body: some View {
         AddHostGuideView(model: model, onSaved: onSaved, onAdded: onAdded, hostPush: hostPush, onPair: onPair)
+            .onAppear { onModel(model) }
             // 第一頁離開畫面(系統返回鈕或左緣滑回)就是取消整個引導;疊上第二頁時第一頁只是被蓋住,不取消。
             .onDisappear { if model.pages.count == 1 { model.cancel() } }
     }
