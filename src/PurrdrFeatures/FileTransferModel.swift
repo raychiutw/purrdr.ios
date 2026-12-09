@@ -56,6 +56,7 @@ public final class FileTransferModel {
     private let reportError: @MainActor (DisplayedError) -> Void
     private let reportRenamed: @MainActor (String) -> Void
     private let didUpload: @MainActor () async -> Void
+    private let addFolderCommand: @MainActor () async -> String?
     private var pending: Pending?
     private var task: Task<Void, Never>?
 
@@ -65,12 +66,15 @@ public final class FileTransferModel {
     ///   - reportError: 失敗與拒絕的說明(檔案頁的提示列)。
     ///   - reportRenamed: 同名自動改名後的檔名。
     ///   - didUpload: 上傳完成後(檔案頁重新整理清單)。
+    ///   - addFolderCommand: 主機拒絕這個資料夾(不在允許的資料夾內)時,要顯示的「加入資料夾」指令範例(`files.roots` 的 `add_command_example`);拿不到就只說明不能存。
     public init(
         folders: HostFolders, downloader: HostFilesDownloader?, route: HostFileTransferPolicy.Route,
         hostMaximum: @escaping @MainActor () -> Int? = { nil },
         reportError: @escaping @MainActor (DisplayedError) -> Void, reportRenamed: @escaping @MainActor (String) -> Void,
-        didUpload: @escaping @MainActor () async -> Void
+        didUpload: @escaping @MainActor () async -> Void,
+        addFolderCommand: @escaping @MainActor () async -> String? = { nil }
     ) {
+        self.addFolderCommand = addFolderCommand
         self.folders = folders
         self.downloader = downloader
         self.route = route
@@ -186,9 +190,22 @@ public final class FileTransferModel {
             }
         } catch is CancellationError {
             // 使用者取消:不提示。
+        } catch HostFolderError.notAllowed {
+            // 上傳限制在允許的資料夾內(預設家目錄):白話說明加上一行可拷貝的指令。
+            let error = HostFolderError.notAllowed
+            if let command = await addFolderCommand() {
+                reportError(DisplayedError(Self.notAllowedText(command: command), error: error))
+            } else {
+                reportError(DisplayedError(Self.message(for: error), error: error))
+            }
         } catch {
             reportError(DisplayedError(Self.message(for: error), error: error))
         }
+    }
+
+    /// 資料夾不在允許範圍內:一步一句的動作,指令範例原樣附上。
+    static func notAllowedText(command: String) -> String {
+        String(localized: "Purrdr can’t save files in this folder yet. To allow it, open a terminal on the host and paste this command. Put your folder where the example folder is: \(command)")
     }
 
     private func update(done: Int, total: Int) {

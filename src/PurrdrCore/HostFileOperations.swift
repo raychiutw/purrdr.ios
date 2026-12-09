@@ -58,7 +58,7 @@ public struct HostFileBatchOutcome: Sendable, Equatable {
 
     public init(results: [HostFilesItemResult]) {
         succeeded = results.filter(\.ok)
-        failures = results.filter { !$0.ok }.map { Failure(path: $0.path, errorCode: $0.errorCode) }
+        failures = results.filter { !$0.ok }.map { Failure(path: $0.path, errorCode: $0.errorCode?.rawValue) }
     }
 
     public var isCompleteSuccess: Bool { failures.isEmpty }
