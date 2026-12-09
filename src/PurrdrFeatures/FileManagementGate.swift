@@ -3,7 +3,7 @@ import Observation
 import PurrdrCore
 
 /// 檔案 tab 的閘門(#1134、spec #1131 故事 4、26、27):看主機服務有沒有宣告主機檔案管理,不看有沒有 SSH。
-/// SSH 橋接、HTTPS、中繼三種連線一致。開關(每台主機一個、預設關、要同意)在 #1136,這裡只留狀態接點 `isSwitchedOn`。
+/// SSH 橋接、HTTPS、中繼三種連線一致。開關(每台主機一個、預設關、要同意)是 `FileManagementSwitchModel`(`FileManagementSwitch.swift`),由 `HostMember` 以 `isSwitchedOn` 接進來。
 @MainActor
 @Observable
 public final class FileManagementGate {
@@ -27,7 +27,7 @@ public final class FileManagementGate {
 
     /// - Parameters:
     ///   - reader: 主機服務連線;沒有(還沒確認的主機、沒有傳輸的組合)時視為舊主機。
-    ///   - isSwitchedOn: 這台主機的檔案管理開關(#1136 接上;預設視為開著)。
+    ///   - isSwitchedOn: 這台主機的檔案管理開關(正式組合由 `HostMember` 接上 `FileManagementSwitchModel`;預設視為開著,只給不管開關的測試用)。
     public init(reader: (any FileManagementCapabilityReading)?, isSwitchedOn: @escaping @MainActor () -> Bool = { true }) {
         self.reader = reader
         self.isSwitchedOn = isSwitchedOn

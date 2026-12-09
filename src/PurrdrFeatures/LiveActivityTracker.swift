@@ -96,7 +96,9 @@ public final class LiveActivityTracker {
         }
     }
 
-    private func currentAgents() -> [LiveActivityAgent] {
+    /// 讀目前要顯示的 Agent。**有副作用**:使用者選了清單時會先修剪選擇(`pruneSelection`)並通知後台清單變了(`activityListChanged`),
+    /// 所以名字帶 `refresh`;放在 `withObservationTracking` 裡跑,讓 `merged` 與選擇的任何變動都再觸發一輪。
+    private func refreshAndReadAgents() -> [LiveActivityAgent] {
         let pairings = pairings()
         let all = Self.agents(rows: merged.agentRows, hostName: { [merged] in merged.hostLabel(of: $0)?.name }, pairings: pairings)
         // 沒接選擇(舊測試與舊組合)或舊後台(沒有清單介面)時維持自動挑選。
@@ -127,7 +129,7 @@ public final class LiveActivityTracker {
         let (changes, signal) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
         var iterator = changes.makeAsyncIterator()
         while !Task.isCancelled {
-            let agents = withObservationTracking { currentAgents() } onChange: { signal.yield() }
+            let agents = withObservationTracking { refreshAndReadAgents() } onChange: { signal.yield() }
             await model.update(agents)
             let timer = model.nextEvaluation.map { date in
                 Task {
