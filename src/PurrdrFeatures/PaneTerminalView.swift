@@ -1057,7 +1057,7 @@ struct TerminalScreen: UIViewRepresentable {
             MainActor.assumeIsolated { clipboardRequests.receive(content) }
         }
 
-        nonisolated func setTerminalNavigationTitle(source: TerminalView, title: String) {}
+        nonisolated func setTerminalTitle(source: TerminalView, title: String) {}
         nonisolated func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}
         nonisolated func scrolled(source: TerminalView, position: Double) {
             MainActor.assumeIsolated {
