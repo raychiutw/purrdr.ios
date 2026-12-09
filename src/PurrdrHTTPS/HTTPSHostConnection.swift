@@ -534,6 +534,9 @@ public actor HTTPSHostConnection: HostConnection {
         // 較新的主機服務才有的碼:保留主機的原文，不丟掉。0.58.0 協定新增、app 還沒對應操作的碼(裝置核准)
         // 照同步前讀成 `unrecognized` 的方式處理;待核准有專屬錯誤。
         case .devicePendingApproval: HostServiceError.devicePendingApproval
+        // 檔案管理(files.*,purrdr.host#304)的錯誤碼:app 還沒有對應操作,收到就是看不懂。
+        case .filesOutOfScope, .filesNotFound, .filesAlreadyExists, .filesVersionMismatch, .filesTooLarge, .filesNotUtf8,
+            .filesPermissionDenied, .filesNotFile, .filesNotDirectory, .filesUnsupported: HostServiceError.unexpectedResponse
         case .unrecognized, .deviceApprovalClosed, .deviceApprovalCodeMismatch: HerdrError.herdr(code: message.herdrCode ?? "unrecognized", message: message.message)
         }
     }
