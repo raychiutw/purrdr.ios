@@ -9,6 +9,7 @@ import Testing
 struct AlertUsageTests {
     /// 每個檔案允許的 `.alert(` 數量(都是需要決定、擋住流程或要輸入文字的);沒列的檔案不允許有 alert。
     static let alertAllowance: [String: Int] = [
+        "ExternalEntryAlert.swift": 1,  // 新增主機引導進行中收到外部連結:要不要放棄引導(連結觸發、沒有按鈕可錨定,#1163)
         "PlusView.swift": 1,  // 要先登入、購買失敗等需確認的訂閱結果
         "HostEditorView.swift": 2,  // 主機身分變了、更新 herdr
         "PaneTerminalView.swift": 1,  // 終端機要寫入剪貼簿的同意

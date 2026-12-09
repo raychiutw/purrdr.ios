@@ -66,6 +66,7 @@ struct SettingsTab: View {
             if plusTracker.hasPlusChanged(from: previous, to: current) { flow.plusActivated() }
         }
         .onChange(of: hosts.hosts.map(\.id)) { _, ids in flow.pruneMissingHosts(existing: Set(ids)) }
+        .externalEntryAlert(flow: flow)
         .onAppear(perform: openPendingImport)
         .onChange(of: importURL) { openPendingImport() }
         .onAppear(perform: openPendingHostService)
@@ -160,12 +161,14 @@ struct SettingsTab: View {
                 } onAdded: { hosts.didSave($0) } hostPush: { id in
                     hosts.hostPushes.first { $0.host == .host(id) }
                 } onPair: { flow.openPairing(of: $0) }
+                .registered(in: flow)
             case .importGuide(let url):
                 AddHostGuideScreen(make: { (try? hosts.screens.makeImportGuide(url)) ?? hosts.screens.makeAddHostGuide() }) { _ in
                     finish()
                 } onAdded: { hosts.didSave($0) } hostPush: { id in
                     hosts.hostPushes.first { $0.host == .host(id) }
                 } onPair: { flow.openPairing(of: $0) }
+                .registered(in: flow)
             case .relayImport(let url):
                 RelayImportScreen(
                     decision: hosts.screens.relayImportDecision(for: url), make: hosts.screens.makeRelayPairing,
@@ -183,6 +186,7 @@ struct SettingsTab: View {
                 } onAdded: { hosts.didSave($0) } hostPush: { id in
                     hosts.hostPushes.first { $0.host == .host(id) }
                 } onPair: { flow.openPairing(of: $0) }
+                .registered(in: flow)
             case .connectionSettings:
                 // 連線設定:連線方式、位址、登入、配對碼與測試連線;名稱與圖示在詳細頁改。
                 HostEditorView(
@@ -400,11 +404,11 @@ struct SettingsTab: View {
         if RelayImportDecision.isRelayLink(url) {
             Task {
                 await member.restoreIfUnknown()
-                flow.path = [.relayImport(url)]
+                flow.openExternalImport([.relayImport(url)])
             }
             return
         }
-        flow.path = [(try? hosts.screens.makeImportGuide(url)) != nil ? .importGuide(url) : .importFailed]
+        flow.openExternalImport([(try? hosts.screens.makeImportGuide(url)) != nil ? .importGuide(url) : .importFailed])
     }
 
     private func openPendingAdd() {
