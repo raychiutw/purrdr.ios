@@ -31,6 +31,31 @@ struct PushRouteEventTests {
         #expect(model.open(route, pairings: pairings) == .chat(ChatRoute(host: .host(HostsModelTests.studio.id), paneID: "w1:p1")))
     }
 
+    @Test("點推播開聊天(#1229):開到另一台主機的聊天,選取中主機與目前主機都不變")
+    func chatNotificationKeepsCurrentHost() {
+        let other = HostConfiguration(
+            name: "Build", endpoint: SSHEndpoint(host: "build-box", username: "demo"),
+            herdr: HerdrInstallation(session: "work"), operatingSystem: .macOS, hostKeyPin: HostsModelTests.pin)
+        let store = MemoryHostStore()
+        store.hosts = [HostsModelTests.studio, other]
+        let pairings = InMemoryPushPairingStore()
+        pairings.setKeyHash("other-hash", forHost: other.id.uuidString)
+        let model = HostsModel(store: store, demoChannel: InertHostChannel(), makeChannel: ChannelFactory().make)
+        model.load()
+        model.agentList.currentHost = .host(HostsModelTests.studio.id)
+        let selectionBefore = model.selection
+        let navigation = TopNavigationModel()
+        let route = PushRoute(userInfo: ["pairing": "other-hash", "pane": "w1:p1"])!
+
+        let destination = model.open(route, pairings: pairings)
+        navigation.openPushDestination(destination)
+
+        #expect(destination == .chat(ChatRoute(host: .host(other.id), paneID: "w1:p1")))
+        #expect(navigation.selectedChat == ChatRoute(host: .host(other.id), paneID: "w1:p1"))
+        #expect(model.agentList.currentHost == .host(HostsModelTests.studio.id), "目前主機不因點推播而改變")
+        #expect(model.selection == selectionBefore, "選取中主機不因點推播而改變")
+    }
+
     @Test("預約送出被暫停:根層 status=queue_paused 帶 pane,開聊天")
     func queuePausedOpensChat() {
         let (model, pairings) = makeModel()

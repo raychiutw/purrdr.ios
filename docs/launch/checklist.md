@@ -125,6 +125,19 @@ app 端行為(升級時,#414):
 | 3D.6 | 看有沒有 ITMS-91053(2.5)、真機驗通知分組(1.20) | 使用者 | ✅ 2026-12-01 商店版實機驗證完成 |
 | 3D.7 | **使用者同意後**提交審查 | 使用者 | ✅ |
 
+## 3E. 推播欄位統一的真機驗證(#1229、ADR-0032;purrdr.server#91、PR #93)
+
+後台(stage 已部署、production 未部署)與 purrdr.host 的新欄位要先到位,本 repo 只能在單元測試驗規則;顯示結果的項目只有真機看得到。後台沒帶新欄位時(舊後台、`agent` 缺)要維持現行顯示。
+
+| # | 步驟 | 驗證方式 | 誰做 | 狀態 |
+|---|---|---|---|---|
+| 3E.1 | 「需要你」「完成」推播(後台帶新欄位):標題是 Tab 名稱,副標題是「主機 · Workspace」(主機超過 8 個字縮成 7 字加「…」),內文是「Claude 需要你。」之類(Agent 短名,不是小寫的 claude) | 真機收一則通知,對照聊天列的第二行縮寫是否一致 | 主 session | ⬜ |
+| 3E.2 | 內文的 Agent 短名由 Notification Service Extension 換掉:確認系統在 NSE 收到的 `body` 已是 loc-key 解析後的文字(內含小寫 claude);若 NSE 讀到的 `body` 是空的,短名不會被換,要改做法 | 真機;同時看 Console 裡 NSE 沒有逾時 | 主 session | ⬜ |
+| 3E.3 | 開啟「通知顯示內容」後:內文是預覽,標題與副標題不變 | 真機 | 主 session | ⬜ |
+| 3E.4 | 舊配對(後台不知道主機名稱,副標題只有 Workspace):NSE 用本機對應表補成「主機 · Workspace」 | 真機,用沒同步過名稱的舊配對 | 主 session | ⬜ |
+| 3E.5 | 後台沒帶新欄位(舊 loc-key「有 Agent 需要你。」):顯示照舊 | 對 production 後台(尚未部署新版)收一則 | 主 session | ⬜ |
+| 3E.6 | 點推播開到那個聊天,聊天列表上的「目前主機」篩選不變(開到另一台主機的聊天時也一樣) | 真機 | 主 session | ⬜ |
+
 ## 3A. 主機服務發行(#198)
 
 主機服務與它的 Release workflow 已搬到公開 repo `raychiutw/purrdr.host`(`host-service-release.yml`,GitHub environment `release`);以下步驟都在那個 repo 做。目前 macOS 執行檔只以 Developer ID 簽章、**不公證**(environment `release` 沒有 App Store Connect API key 時只簽章)。

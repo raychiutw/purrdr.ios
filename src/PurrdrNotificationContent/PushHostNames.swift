@@ -23,9 +23,12 @@ public enum PushNotificationEnrichment {
     public static func enriched(
         title: String, subtitle: String, userInfo: [AnyHashable: Any], hostNames: [String: String]
     ) -> Content {
-        guard subtitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-              let pairing = userInfo["pairing"] as? String, let name = hostNames[pairing]?.trimmingCharacters(in: .whitespacesAndNewlines),
-            !name.isEmpty
+        let name = (userInfo["pairing"] as? String).flatMap { hostNames[$0] }?.trimmingCharacters(in: .whitespacesAndNewlines)
+        // 新欄位版面(#1229):副標題「主機 · Workspace」,主機縮成 8 字;後台不知道主機名稱時補上。
+        if let unified = PushChatFields.subtitle(current: subtitle, userInfo: userInfo, hostName: name) {
+            return Content(title: title, subtitle: unified)
+        }
+        guard subtitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let name, !name.isEmpty
         else { return Content(title: title, subtitle: subtitle) }
         return Content(title: title, subtitle: name)
     }
