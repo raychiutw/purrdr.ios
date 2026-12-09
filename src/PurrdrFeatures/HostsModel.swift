@@ -857,14 +857,14 @@ public final class HostsModel {
                 }
                 self.connectionProbes[id] = .connected
                 events.record(.relay(
-                    host: label, code: "probe_ok", stage: nil, reason: nil, wire: nil, value: (clock.now - start).milliseconds,
+                    host: label, code: "probe_ok", stage: nil, reason: nil, wire: nil, value: Int((clock.now - start) / .milliseconds(1)),
                     fields: ["transport": to]))
             } catch {
                 let reason = RelayDiagnosticsContext.reason(of: error)
                 let displayed = DisplayedError(error: error, connection: host.connection.method, authentication: nil)
                 self.connectionProbes[id] = .failed(displayed)
                 events.record(.relay(
-                    host: label, code: "probe_failed", stage: nil, reason: reason, wire: nil, value: (clock.now - start).milliseconds,
+                    host: label, code: "probe_failed", stage: nil, reason: reason, wire: nil, value: Int((clock.now - start) / .milliseconds(1)),
                     fields: ["transport": to]))
             }
             self.agentList.retryNow()
