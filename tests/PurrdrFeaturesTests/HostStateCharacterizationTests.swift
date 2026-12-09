@@ -220,7 +220,7 @@ struct ConnectionSwitchMatrixTests {
         return connection
     }
 
-    static let pairs: [(Kind, Kind)] = [(.relay, .https), (.https, .relay), (.ssh, .relay), (.https, .ssh)]
+    nonisolated static let pairs: [(Kind, Kind)] = [(.relay, .https), (.https, .relay), (.ssh, .relay), (.https, .ssh)]
 
     static func makeModel(from: Kind, factory: Factory) -> (HostsModel, HostConfiguration) {
         var host = HostStateCharacterizationTests.paired
