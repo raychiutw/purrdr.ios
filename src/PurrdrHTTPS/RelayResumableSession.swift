@@ -47,7 +47,7 @@ package actor RelayResumableSession: WebSocketSession {
     /// 主機沉默期限(#1211):加密通道上超過這麼久沒收到主機的任何一個框(含主機服務自己的心跳 ping)就判定這條線壞了、走接回。
     /// 與主機服務的規則一致:它每 15 秒在同一條通道 ping、45 秒沒收到任何東西就斷線(purrdr.host `connection.rs`)。
     /// app 對中繼的 ping 只到中繼服務(中繼自己回 pong),測不到主機,所以要靠這個。
-    package static let hostSilenceTimeout: Duration = .seconds(45)
+    package static let hostSilenceTimeout: Duration = RelayHostServiceTransport.defaultHostSilenceTimeout
     /// 關閉時送 close 框的期限:半開的連線上送出可能永遠不返回,不能讓 `close()` 跟著卡住(#1211)。
     package static let closeFrameTimeout: Duration = .seconds(2)
 

@@ -43,6 +43,8 @@ public protocol RelayWireConnecting: Sendable {
 public struct RelayHostServiceTransport: HostServiceTransport {
     /// 握手(含領憑證與連線)的預設期限;用中繼連線測試的期限以它為底(#1116),不另寫數字。
     public static let defaultHandshakeTimeout: Duration = .seconds(30)
+    /// 主機沉默期限(#1211):見 `RelayResumableSession.hostSilenceTimeout`。
+    public static let defaultHostSilenceTimeout: Duration = .seconds(45)
 
     private let hostPublicKey: Data
     private let tickets: any RelayTicketProviding
@@ -69,7 +71,7 @@ public struct RelayHostServiceTransport: HostServiceTransport {
         handshakeTimeout: Duration = RelayHostServiceTransport.defaultHandshakeTimeout, replay: RelayReplaySettings = RelayReplaySettings(),
         now: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }, sleep: @escaping Sleep = Sleeping.task,
         deadlineSleep: @escaping Sleep = Sleeping.task, afterComplete: @escaping @Sendable () async -> Void = RelayHostServiceTransport.noAfterComplete,
-        diagnostics: RelayDiagnosticsContext? = nil, hostSilenceTimeout: Duration = RelayResumableSession.hostSilenceTimeout
+        diagnostics: RelayDiagnosticsContext? = nil, hostSilenceTimeout: Duration = RelayHostServiceTransport.defaultHostSilenceTimeout
     ) {
         self.hostSilenceTimeout = hostSilenceTimeout
         self.diagnostics = diagnostics
