@@ -50,8 +50,8 @@ public final class FakeHostTextEditing: HostTextEditing, @unchecked Sendable {
         try lock.withLock {
             _readCalls.append(path)
             if let readFailure { throw readFailure }
-            guard let file = files[path] else { throw HostFilesError.notFound }
-            guard file.data.count <= HostTextLimits.maximumBytes else { throw HostFilesError.tooLarge }
+            guard let file = files[path] else { throw HostFileManagementError.notFound }
+            guard file.data.count <= HostTextLimits.maximumBytes else { throw HostFileManagementError.tooLarge }
             guard let text = String(data: file.data, encoding: .utf8) else { throw HostTextError.notUTF8 }
             return HostTextFile(path: path, text: text, version: Self.version(file.revision), size: file.data.count)
         }
@@ -62,13 +62,13 @@ public final class FakeHostTextEditing: HostTextEditing, @unchecked Sendable {
             _writeCalls.append(WriteCall(path: path, text: text, expectedVersion: expectedVersion))
             if let writeFailure { throw writeFailure }
             let data = Data(text.utf8)
-            guard data.count <= HostTextLimits.maximumBytes else { throw HostFilesError.tooLarge }
+            guard data.count <= HostTextLimits.maximumBytes else { throw HostFileManagementError.tooLarge }
             guard let expectedVersion else {
                 guard files[path] == nil else { throw HostTextError.alreadyExists }
                 files[path] = File(data: data, revision: 1)
                 return .written(version: Self.version(1), size: data.count)
             }
-            guard let file = files[path] else { throw HostFilesError.notFound }
+            guard let file = files[path] else { throw HostFileManagementError.notFound }
             guard Self.version(file.revision) == expectedVersion else {
                 return .versionMismatch(currentVersion: Self.version(file.revision), size: file.data.count)
             }

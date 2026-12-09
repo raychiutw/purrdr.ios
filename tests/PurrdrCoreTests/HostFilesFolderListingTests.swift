@@ -50,9 +50,9 @@ struct HostFilesFolderListingTests {
     @Test("範圍外與沒有根目錄都是 outOfScope")
     func outOfScope() async {
         let files = FakeHostFileManagement(folders: ["/Users/demo": []])
-        await #expect(throws: HostFilesError.outOfScope) { _ = try await HostFilesFolderListing(files: files).list("/etc") }
+        await #expect(throws: HostFileManagementError.outOfScope) { _ = try await HostFilesFolderListing(files: files).list("/etc") }
 
         let none = FakeHostFileManagement(roots: [])
-        await #expect(throws: HostFilesError.outOfScope) { _ = try await HostFilesFolderListing(files: none).list(nil) }
+        await #expect(throws: HostFileManagementError.outOfScope) { _ = try await HostFilesFolderListing(files: none).list(nil) }
     }
 }

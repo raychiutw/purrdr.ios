@@ -27,7 +27,7 @@ public enum HostTextWriteOutcome: Sendable, Equatable {
     case versionMismatch(currentVersion: String, size: Int)
 }
 
-/// 文字檔編輯特有的錯誤碼(其餘 `files_*` 是 `HostFilesError`)。
+/// 文字檔編輯特有的錯誤碼(其餘 `files_*` 是 `HostFileManagementError`)。
 public enum HostTextError: Error, Equatable, Sendable {
     /// `files_not_utf8`:不是合法的 UTF-8,只能下載。
     case notUTF8
@@ -37,7 +37,7 @@ public enum HostTextError: Error, Equatable, Sendable {
 
 /// 主機檔案管理的文字檔編輯。實作是主機服務連線(`HTTPSHostConnection`,SSH 橋接與 HTTPS 共用)。
 public protocol HostTextEditing: Sendable {
-    /// 讀 UTF-8 文字檔(1 MiB 以內)。超過上限丟 `HostFilesError.tooLarge`,不是 UTF-8 丟 `HostTextError.notUTF8`。
+    /// 讀 UTF-8 文字檔(1 MiB 以內)。超過上限丟 `HostFileManagementError.tooLarge`,不是 UTF-8 丟 `HostTextError.notUTF8`。
     func filesTextRead(path: String) async throws -> HostTextFile
     /// 寫文字檔。`expectedVersion` 有值:目前版本相同才寫;沒有:新增檔案,已存在丟 `HostTextError.alreadyExists`。
     func filesTextWrite(path: String, text: String, expectedVersion: String?) async throws -> HostTextWriteOutcome

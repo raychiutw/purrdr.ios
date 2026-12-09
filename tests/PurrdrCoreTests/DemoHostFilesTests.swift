@@ -30,8 +30,8 @@ struct DemoHostFilesTests {
         #expect(page.entries.contains { $0.name == "ledger" && $0.isDirectory })
         #expect(page.entries.contains { !$0.isDirectory && $0.size != nil })
         #expect(page.entries.allSatisfy { $0.modifiedAt != nil })
-        await #expect(throws: HostFilesError.outOfScope) { _ = try await connection.filesList(path: "/Users", cursor: nil, limit: nil) }
-        await #expect(throws: HostFilesError.notFound) { _ = try await connection.filesList(path: "/Users/demo/nope", cursor: nil, limit: nil) }
+        await #expect(throws: HostFileManagementError.outOfScope) { _ = try await connection.filesList(path: "/Users", cursor: nil, limit: nil) }
+        await #expect(throws: HostFileManagementError.notFound) { _ = try await connection.filesList(path: "/Users/demo/nope", cursor: nil, limit: nil) }
     }
 
     @Test("分頁:limit 比項目數小就給 next_cursor,接著取完")
@@ -59,10 +59,10 @@ struct DemoHostFilesTests {
         #expect(!chunk.bytes.isEmpty)
         #expect(chunk.endOfFile)
         #expect(chunk.size == chunk.bytes.count)
-        await #expect(throws: HostFilesError.notFile) {
+        await #expect(throws: HostFileManagementError.notFile) {
             _ = try await connection.filesDownload(path: "/Users/demo/ledger", offset: 0, length: 10, version: nil)
         }
-        await #expect(throws: HostFilesError.outOfScope) {
+        await #expect(throws: HostFileManagementError.outOfScope) {
             _ = try await connection.filesDownload(path: "/etc/hosts", offset: 0, length: 10, version: nil)
         }
     }

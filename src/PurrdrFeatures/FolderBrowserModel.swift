@@ -257,7 +257,7 @@ public final class FolderBrowserModel {
         } catch {
             guard self.generation == generation else { return }
             if let target { path = target }
-            if case HostFilesError.outOfScope = error {
+            if case HostFileManagementError.outOfScope = error {
                 phase = .outOfScope
             } else {
                 phase = .failed(DisplayedError(Self.message(for: error), error: error))
@@ -387,19 +387,19 @@ public final class FolderBrowserModel {
 
     static func message(for error: any Error) -> String {
         switch error {
-        case HostFilesError.notFound:
+        case HostFileManagementError.notFound:
             String(localized: "This folder isn’t on the host anymore.")
-        case HostFilesError.notDirectory:
+        case HostFileManagementError.notDirectory:
             String(localized: "This isn’t a folder.")
-        case HostFilesError.notFile:
+        case HostFileManagementError.notFile:
             String(localized: "This isn’t a file.")
-        case HostFilesError.permissionDenied:
+        case HostFileManagementError.permissionDenied:
             String(localized: "The host doesn’t let Purrdr open this.")
-        case HostFilesError.tooLarge:
+        case HostFileManagementError.tooLarge:
             String(localized: "This file is too large to preview.")
-        case HostFilesError.versionMismatch:
+        case HostFileManagementError.versionMismatch:
             String(localized: "The file changed while it was loading. Try again.")
-        case HostFilesError.outOfScope:
+        case HostFileManagementError.outOfScope:
             String(localized: "This folder isn’t one Purrdr can manage.")
         case HostFolderError.cannotOpen(let detail):
             detail.isEmpty

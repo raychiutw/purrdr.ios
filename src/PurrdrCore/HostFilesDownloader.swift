@@ -5,7 +5,7 @@ import Foundation
 /// 快取位置 `<路徑雜湊>/<版本雜湊>/<主機上的檔名>`(保留副檔名給 QuickLook);同路徑同版本已經下載過就直接用,新版本下載後刪掉舊版本。
 /// 先寫暫存檔、收滿才改名;取消或失敗刪掉暫存檔。下載到一半檔案被改(`versionMismatch`)重新下載一次,再不行就丟錯。
 public actor HostFilesDownloader {
-    /// 預覽的大小上限(與主機取檔的點擊上限相同);超過丟 `HostFilesError.tooLarge`,不下載。
+    /// 預覽的大小上限(與主機取檔的點擊上限相同);超過丟 `HostFileManagementError.tooLarge`,不下載。
     public static let defaultMaximumBytes = HostFileFetchLimits.maximumSize
 
     private let files: any HostFileManaging
@@ -31,7 +31,7 @@ public actor HostFilesDownloader {
     public func download(_ path: String, progress: @Sendable (_ received: Int, _ total: Int) -> Void = { _, _ in }) async throws -> URL {
         do {
             return try await attempt(path, progress: progress)
-        } catch HostFilesError.versionMismatch {
+        } catch HostFileManagementError.versionMismatch {
             return try await attempt(path, progress: progress)
         }
     }
@@ -40,7 +40,7 @@ public actor HostFilesDownloader {
         try Task.checkCancellation()
         // 第一塊同時帶回版本與大小:先看上限與快取,再繼續讀。
         let first = try await files.filesDownload(path: path, offset: 0, length: chunkBytes, version: nil)
-        guard first.size <= maximumBytes else { throw HostFilesError.tooLarge }
+        guard first.size <= maximumBytes else { throw HostFileManagementError.tooLarge }
         let file = location(of: path, version: first.version)
         if FileManager.default.fileExists(atPath: file.path) { return file }
 
@@ -48,7 +48,7 @@ public actor HostFilesDownloader {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let partial = folder.appending(path: ".partial-\(UUID().uuidString)")
         guard FileManager.default.createFile(atPath: partial.path, contents: nil) else {
-            throw HostFilesError.other(code: "cache_unwritable", message: "can't create cache file")
+            throw HostFileManagementError.other(code: "cache_unwritable", message: "can't create cache file")
         }
         var isComplete = false
         defer {
@@ -73,10 +73,10 @@ public actor HostFilesDownloader {
             progress(received, total)
             if chunk.endOfFile || received >= total { break }
             // 主機沒有再給內容卻還沒到檔尾:避免無窮迴圈。
-            guard !chunk.bytes.isEmpty else { throw HostFilesError.other(code: "download_stalled", message: "host file ended early") }
+            guard !chunk.bytes.isEmpty else { throw HostFileManagementError.other(code: "download_stalled", message: "host file ended early") }
             chunk = try await files.filesDownload(
                 path: path, offset: received, length: min(chunkBytes, total - received), version: first.version)
-            guard chunk.version == first.version else { throw HostFilesError.versionMismatch }
+            guard chunk.version == first.version else { throw HostFileManagementError.versionMismatch }
         }
         try handle.close()
         try FileManager.default.moveItem(at: partial, to: file)

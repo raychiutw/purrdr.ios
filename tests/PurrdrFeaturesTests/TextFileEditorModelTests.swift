@@ -209,7 +209,7 @@ struct TextFileEditorModelTests {
     @Test("讀取失敗:顯示錯誤,可以再試")
     func readFailureRetry() async {
         let editor = FakeHostTextEditing(files: [Self.path: "hello"])
-        editor.failReads(with: HostFilesError.permissionDenied)
+        editor.failReads(with: HostFileManagementError.permissionDenied)
         let model = Self.model(editor)
 
         await model.load()
@@ -225,7 +225,7 @@ struct TextFileEditorModelTests {
         let editor = FakeHostTextEditing(files: [Self.path: "hello"])
         let model = Self.model(editor)
         await model.load()
-        editor.failWrites(with: HostFilesError.permissionDenied)
+        editor.failWrites(with: HostFileManagementError.permissionDenied)
         model.text = "edited"
 
         await model.save()

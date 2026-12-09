@@ -26,9 +26,9 @@ extension HTTPSHostConnection: HostTextEditing {
     ) async throws -> Reply {
         do {
             return try await filesRequest(type, fields)
-        } catch HostFilesError.other(let code, _) where code == "files_not_utf8" {
+        } catch HostFileManagementError.other(let code, _) where code == "files_not_utf8" {
             throw HostTextError.notUTF8
-        } catch HostFilesError.other(let code, _) where code == "files_already_exists" {
+        } catch HostFileManagementError.other(let code, _) where code == "files_already_exists" {
             throw HostTextError.alreadyExists
         }
     }

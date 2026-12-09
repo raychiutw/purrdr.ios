@@ -246,7 +246,7 @@ struct FolderBrowserFilesTests {
     @Test("預覽失敗(例如超過大小):提示說明、不開預覽")
     func previewFailureShowsNotice() async throws {
         let files = Self.files(contents: ["\(Self.home)/notes.txt": Data("x".utf8)])
-        files.queueDownloadFailures([HostFilesError.tooLarge])
+        files.queueDownloadFailures([HostFileManagementError.tooLarge])
         let model = Self.model(files)
         await model.load()
 

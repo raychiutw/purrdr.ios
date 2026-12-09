@@ -128,7 +128,7 @@ public struct HostFilesDownloadChunk: Sendable, Equatable {
 }
 
 /// 主機檔案管理的錯誤(主機回的 `files_*` 錯誤碼)。
-public enum HostFilesError: Error, Equatable, Sendable {
+public enum HostFileManagementError: Error, Equatable, Sendable {
     /// `files_out_of_scope`:路徑不在任何允許的根目錄內。
     case outOfScope
     /// `files_not_found`:不存在,或在排除清單(對外刻意同碼)。

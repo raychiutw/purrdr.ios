@@ -234,7 +234,7 @@ public final class FileTransferModel {
         switch error {
         case HostFolderError.tooLarge:
             String(localized: "This file is too large to send.")
-        case HostFilesError.tooLarge:
+        case HostFileManagementError.tooLarge:
             String(localized: "This file is too large to download.")
         case HostFolderError.cannotOpen:
             String(localized: "Couldn’t read this file.")

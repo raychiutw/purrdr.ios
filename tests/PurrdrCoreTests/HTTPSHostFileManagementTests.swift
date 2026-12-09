@@ -103,9 +103,9 @@ struct HTTPSHostFileManagementTests {
         #expect(sent[1]["version"] as? String == "v1")
     }
 
-    @Test("files_* 錯誤碼對應到 HostFilesError;不認得的 files_* 保留原碼")
+    @Test("files_* 錯誤碼對應到 HostFileManagementError;不認得的 files_* 保留原碼")
     func errorCodes() async throws {
-        let codes: [(String, HostFilesError)] = [
+        let codes: [(String, HostFileManagementError)] = [
             ("files_out_of_scope", .outOfScope), ("files_not_found", .notFound), ("files_not_directory", .notDirectory),
             ("files_not_file", .notFile), ("files_version_mismatch", .versionMismatch), ("files_too_large", .tooLarge),
             ("files_permission_denied", .permissionDenied), ("files_unsupported", .unsupported),
@@ -142,7 +142,7 @@ struct HTTPSHostFileManagementTests {
         defer { Task { await service.stop() } }
         let connection = Self.connection(service)
 
-        await #expect(throws: HostFilesError.notFound) { _ = try await connection.filesList(path: "/gone", cursor: nil, limit: nil) }
+        await #expect(throws: HostFileManagementError.notFound) { _ = try await connection.filesList(path: "/gone", cursor: nil, limit: nil) }
         let page = try await connection.filesList(path: "/Users/demo", cursor: nil, limit: nil)
 
         #expect(page.entries.isEmpty)
@@ -227,7 +227,7 @@ struct HTTPSHostTextEditingTests {
         let connection = Self.connection(service)
 
         await #expect(throws: HostTextError.notUTF8) { try await connection.filesTextRead(path: "/Users/demo/a.bin") }
-        await #expect(throws: HostFilesError.tooLarge) { try await connection.filesTextRead(path: "/Users/demo/big.txt") }
+        await #expect(throws: HostFileManagementError.tooLarge) { try await connection.filesTextRead(path: "/Users/demo/big.txt") }
         await #expect(throws: HostTextError.alreadyExists) {
             try await connection.filesTextWrite(path: "/Users/demo/a.txt", text: "x", expectedVersion: nil)
         }
