@@ -1,4 +1,4 @@
-# ADR-0028:聊天列表以 Tab 為單位、即時動態由使用者選
+# ADR-0032:聊天列表以 Tab 為單位、即時動態由使用者選
 
 日期:2026-12-09
 狀態:已決定,尚未實作(版面稿與細節見 `docs/research/chat-list-unified-hosts-t3code.md`;預計 0.59.0,走 spec 與票)。
@@ -26,7 +26,8 @@
 
 - 5 個 UI 測試檔(Multi Host、iPad Layout、Daily Smoke、Spaces、Accessibility Audit)共 14 處引用 `spaces.section.` 要改;列的識別碼 `spaces.tab.<主機>/<tab id>` 維持不變。
 - 即時動態行為變更:升級後一筆都沒選就沒有卡片,第一次進聊天列表顯示可關閉的說明;CHANGELOG 要白話寫明。
-- purrdr.server 要新增「設定即時動態清單」的介面,並讓即時動態的 content-state 與推播 `loc-args` 多帶 Workspace、Tab 與 Agent 名稱;兩件都要先在 purrdr.server 開票並確認排得進。
+- 列表上不再顯示 session 標題與預覽行(列嚴格兩行,右欄是狀態、時間與用量環);預覽與最後一則訊息要進聊天才看得到。
+- purrdr.server 新增「設定即時動態清單」介面,並讓即時動態 content-state 與推播 `loc-args` 多帶 Workspace、Tab 與 Agent 名稱(purrdr.server#91、#92,PR #93,已合併;purrdr.host 需另外送新欄位)。
 - GLOSSARY 已同步:Agent 列表、Spaces(列為避免)、已釘選、目前主機、聊天排序(新)、即時動態。
 - 設定頁「即時動態」改成列出目前選的 3 筆並可移除。
 - Workspace 在列表上只是列的副標,不再是分組單位;herdr 的三層結構定義不變。
