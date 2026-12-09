@@ -23,6 +23,17 @@
         }
       }
     },
+    "It’s saved. To change the name, tap Done, then open Name on the host page." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已經存好了。要改名稱,請先點「完成」,再到主機頁開啟「名稱」。"
+          }
+        }
+      }
+    },
     "This host now connects through Relay Mode." : {
       "extractionState" : "manual",
       "localizations" : {

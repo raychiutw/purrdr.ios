@@ -51,6 +51,7 @@ struct HostEditorView: View {
             if showsIdentity {
                 Section {
                     field("Name", text: $model.name, prompt: "Studio Mac", identifier: "name", focus: .name)
+                        .disabled(model.isIdentityLocked)
                 } header: {
                     Text("Host")
                         .foregroundStyle(.secondaryText)
@@ -58,6 +59,7 @@ struct HostEditorView: View {
 
                 Section {
                     HostIconGrid(selection: $model.icon)
+                        .disabled(model.isIdentityLocked)
                 } header: {
                     Text("Icon")
                         .foregroundStyle(.secondaryText)
@@ -196,6 +198,7 @@ struct HostEditorView: View {
             }
             .pickerStyle(.inline)
             .labelsHidden()
+            .disabled(model.isIdentityLocked)
         } header: {
             Text("Connection")
                 .foregroundStyle(.secondaryText)

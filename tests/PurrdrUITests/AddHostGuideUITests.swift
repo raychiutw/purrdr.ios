@@ -229,6 +229,10 @@ final class AddHostGuideUITests: XCTestCase {
             XCTAssertTrue(app.descendants(matching: .any)["hostEditor.relay.done"].firstMatch.waitUntilExists(timeout: 30), "啟用成功後沒有停在原頁顯示完成\n\(app.debugDescription)")
             XCTAssertFalse(app.buttons["hostEditor.relay.activate"].exists, "完成後啟用鈕還在")
             XCTAssertTrue(app.navigationBars["Connection Settings"].exists, "完成後不該自動離開編輯頁")
+            // 主機已存下,名稱欄鎖住(#1205):改了不會套用,不能讓人以為會存。
+            let nameField = app.textFields["hostEditor.name"]
+            XCTAssertTrue(app.scrollIntoView(nameField, search: .up, limit: 6, timeout: 5), "找不到名稱欄")
+            XCTAssertFalse(nameField.isEnabled, "完成後名稱欄還能編輯")
             let finish = app.buttons["hostEditor.relay.finish"]
             XCTAssertTrue(app.scrollIntoView(finish, search: .down, limit: 6, timeout: 5), "完成後沒有「Done」按鈕")
             finish.tap()

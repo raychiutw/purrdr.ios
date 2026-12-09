@@ -47,6 +47,7 @@ struct RelayActivationSection: View {
                 Label("Relay Mode is on", systemImage: "checkmark.circle.fill")
                     .font(.headline)
                 Text("This host now connects through Relay Mode.")
+                Text("It’s saved. To change the name, tap Done, then open Name on the host page.")
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("hostEditor.relay.done")
