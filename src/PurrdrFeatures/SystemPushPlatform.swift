@@ -67,6 +67,25 @@ public final class SystemPushPlatform: PushPlatform {
     static let stuckBody = String(localized: "An agent may be stuck.", comment: "「可能卡住」推播內文(後台 APNs payload 的 loc-key)")
     static let reminderBody = String(
         localized: "An agent is still waiting for you.", comment: "「仍在等你」推播內文(後台 APNs payload 的 loc-key)")
+    /// 推播欄位統一(#1229、purrdr.server#91):`loc-args` 第一個是原始 Agent 種類(claude),系統代入 `%@`;
+    /// Notification Service Extension 再把內文裡的種類換成短名(Claude)。舊後台仍送上面不帶參數的 `loc-key`。
+    static func blockedBody(agent: String) -> String {
+        String(localized: "\(agent) needs you.", comment: "推播內文(後台 APNs payload 的 loc-key,%@ 是 Agent 種類)")
+    }
+    static func doneBody(agent: String) -> String {
+        String(localized: "\(agent) finished.", comment: "「完成」推播內文(後台 APNs payload 的 loc-key,%@ 是 Agent 種類)")
+    }
+    static func stuckBody(agent: String) -> String {
+        String(localized: "\(agent) may be stuck.", comment: "「可能卡住」推播內文(後台 APNs payload 的 loc-key,%@ 是 Agent 種類)")
+    }
+    static func reminderBody(agent: String) -> String {
+        String(
+            localized: "\(agent) is still waiting for you.", comment: "「仍在等你」推播內文(後台 APNs payload 的 loc-key,%@ 是 Agent 種類)")
+    }
+    static func longWorkDoneBody(agent: String) -> String {
+        String(
+            localized: "\(agent) finished a long task.", comment: "「長時間工作完成」推播內文(後台 APNs payload 的 loc-key,%@ 是 Agent 種類)")
+    }
     /// 主機服務事件：標題是 `title-loc-key`,「已更新」以 `loc-args` 帶入版本。
     static let hostServiceTitle = String(localized: "Host service", comment: "主機服務推播標題(後台 APNs payload 的 title-loc-key)")
     static let hostServiceUpdateAvailableBody = String(

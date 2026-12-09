@@ -24230,6 +24230,66 @@
           }
         }
       }
+    },
+    "%@ needs you." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 需要你。"
+          }
+        }
+      },
+      "comment" : "推播內文(後台 APNs payload 的 loc-key,%@ 是 Agent 種類)"
+    },
+    "%@ finished." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 完成了。"
+          }
+        }
+      },
+      "comment" : "「完成」推播內文(後台 APNs payload 的 loc-key,%@ 是 Agent 種類)"
+    },
+    "%@ may be stuck." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 可能卡住了。"
+          }
+        }
+      },
+      "comment" : "「可能卡住」推播內文(後台 APNs payload 的 loc-key,%@ 是 Agent 種類)"
+    },
+    "%@ is still waiting for you." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 仍在等你。"
+          }
+        }
+      },
+      "comment" : "「仍在等你」推播內文(後台 APNs payload 的 loc-key,%@ 是 Agent 種類)"
+    },
+    "%@ finished a long task." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 完成了一項長時間的工作。"
+          }
+        }
+      },
+      "comment" : "「長時間工作完成」推播內文(後台 APNs payload 的 loc-key,%@ 是 Agent 種類)"
     }
   },
   "version" : "1.1"
