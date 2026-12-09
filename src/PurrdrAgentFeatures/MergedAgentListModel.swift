@@ -497,6 +497,21 @@ public final class MergedAgentListModel {
         retryNow()
     }
 
+    /// 前景重撥遇到卡住的「連線中」(#1211):連線中超過 `HostUpdates.stuckThreshold` 的主機丟掉卡住的連線重新開始。
+    /// - Returns: 強制重建的主機數。
+    @discardableResult
+    public func rebuildStuckConnections(now: Date = Date()) -> Int {
+        var count = 0
+        for source in sources where source.list.phase == .loading {
+            let waited = now.timeIntervalSince(source.list.updates.connectingSince)
+            if waited > Double(HostUpdates.stuckThreshold.components.seconds) {
+                source.list.retry()
+                count += 1
+            }
+        }
+        return count
+    }
+
     /// 「再試一次」:讀不到的主機各自重試並改回連線中(取消 Tailscale 重新驗證而停著的，重新開始即時更新);
     /// 還在連的主機丟掉卡住的連線重新開始(#221)。
     public func retry() {

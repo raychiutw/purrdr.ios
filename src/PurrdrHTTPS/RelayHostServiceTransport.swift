@@ -54,6 +54,7 @@ public struct RelayHostServiceTransport: HostServiceTransport {
     private let deadlineSleep: Sleep
     private let afterComplete: @Sendable () async -> Void
     private let diagnostics: RelayDiagnosticsContext?
+    private let hostSilenceTimeout: Duration
 
     /// `afterComplete` 的預設:什麼都不做(具名常數,不用 closure 字面值當預設,#703)。
     public static let noAfterComplete: @Sendable () async -> Void = { @Sendable in }
@@ -68,8 +69,9 @@ public struct RelayHostServiceTransport: HostServiceTransport {
         handshakeTimeout: Duration = RelayHostServiceTransport.defaultHandshakeTimeout, replay: RelayReplaySettings = RelayReplaySettings(),
         now: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }, sleep: @escaping Sleep = Sleeping.task,
         deadlineSleep: @escaping Sleep = Sleeping.task, afterComplete: @escaping @Sendable () async -> Void = RelayHostServiceTransport.noAfterComplete,
-        diagnostics: RelayDiagnosticsContext? = nil
+        diagnostics: RelayDiagnosticsContext? = nil, hostSilenceTimeout: Duration = RelayResumableSession.hostSilenceTimeout
     ) {
+        self.hostSilenceTimeout = hostSilenceTimeout
         self.diagnostics = diagnostics
         self.afterComplete = afterComplete
         self.deadlineSleep = deadlineSleep
@@ -90,7 +92,7 @@ public struct RelayHostServiceTransport: HostServiceTransport {
         // 之後被中繼服務回收時,以同一個 session id 重連、接回(#982):上層看到的仍是同一條連線。
         return RelayResumableSession(
             first: first, sessionID: sessionID, settings: replay, now: now, sleep: sleep, deadlineSleep: deadlineSleep,
-            diagnostics: diagnostics,
+            hostSilenceTimeout: hostSilenceTimeout, diagnostics: diagnostics,
             plaintextError: { data in RelayHandshake.plaintextError(in: data).map { Self.hostServiceError(for: $0) } },
             reestablish: { request in try await self.establish(bearerToken: bearerToken, request: request) })
     }
@@ -110,6 +112,8 @@ public struct RelayHostServiceTransport: HostServiceTransport {
         do {
             return try await HostCommandDeadline.run(handshakeTimeout, sleep: deadlineSleep) { () async throws -> RelayEstablishedLink in
                 let grant = try await tickets.ticket()
+                // 已被取消(`close()`、斷線重撥):不再連進房間,否則會以同一個 dev 把新連線以 4000 踢掉(#1211)。
+                try Task.checkCancellation()
                 guard let relayURL = grant.relayURL else { throw RelayEndpointError.notProvisioned }
                 trace?.enter("connect")
                 let wire = try await connecting.connect(to: relayURL, ticket: grant.ticket)

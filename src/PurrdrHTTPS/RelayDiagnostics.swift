@@ -33,6 +33,13 @@ public struct RelayDiagnosticEvent: Sendable, Equatable {
 /// 接收中繼診斷事件。可能從任何執行緒呼叫,實作不可阻塞。
 public typealias RelayDiagnostics = @Sendable (RelayDiagnosticEvent) -> Void
 
+/// 診斷事件的傳輸代碼(事件 `fields["transport"]` 的值,固定):1 = HTTPS(Tailscale)、2 = SSH(經主機服務橋接)、3 = 中繼。
+public enum RelayTransportKind: Int, Sendable {
+    case https = 1
+    case ssh = 2
+    case relay = 3
+}
+
 /// 一台中繼主機連線共用的診斷狀態:連線序號、同時存活的連線數與計時。
 public final class RelayDiagnosticsContext: Sendable {
     private struct State {
@@ -44,13 +51,23 @@ public final class RelayDiagnosticsContext: Sendable {
     private let sink: RelayDiagnostics
     private let state = Mutex(State())
     private let clock: @Sendable () -> ContinuousClock.Instant
+    public let transport: RelayTransportKind
 
-    public init(_ sink: @escaping RelayDiagnostics, clock: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }) {
+    public init(
+        _ sink: @escaping RelayDiagnostics, transport: RelayTransportKind = .relay,
+        clock: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }
+    ) {
         self.sink = sink
+        self.transport = transport
         self.clock = clock
     }
 
-    public func emit(_ event: RelayDiagnosticEvent) { sink(event) }
+    /// 每筆事件都帶固定欄位 `transport`(三種傳輸的共用層事件靠它區分)。
+    public func emit(_ event: RelayDiagnosticEvent) {
+        var event = event
+        if event.fields["transport"] == nil { event.fields["transport"] = transport.rawValue }
+        sink(event)
+    }
 
     public var now: ContinuousClock.Instant { clock() }
 

@@ -1,5 +1,6 @@
 import Foundation
 import PurrdrCore
+import Synchronization
 
 /// 一條到主機服務的 WSS 連線：送出的請求帶請求識別碼，回應依識別碼交回呼叫端(可同時有多個請求);
 /// 帶串流識別碼的推送都經同一張登記表(`streams`):事件與 Pane 終端機依序交給呼叫端的串流，
@@ -34,6 +35,9 @@ actor HostServiceSession {
     private var shellObservers: [UUID: Messages.Continuation] = [:]
     private var nextRequestNumber = 0
     private var nextStreamNumber = 0
+    /// 對端以關閉碼 4000 結束(被同一支裝置的另一條連線取代,#1211);在通知結束原因之前設好。
+    private let replaced = Mutex(false)
+    nonisolated var wasReplaced: Bool { replaced.withLock { $0 } }
     private var reader: Task<Void, Never>?
     private var writer: Task<Void, Never>?
     /// 待送的訊息(請求與串流上的輸入),由同一個寫入者依呼叫順序送出(例如關掉串流不會比開串流先到主機)。
@@ -291,6 +295,8 @@ actor HostServiceSession {
         await socket.close()
     }
 
+    static let replacedCloseCode = 4000
+
     /// 一個暫存串流最多積壓的推送數;超過就丟掉整個串流(呼叫端重新開始)。
     static let maximumPendingStreamMessages = 256
 
@@ -411,6 +417,7 @@ actor HostServiceSession {
             }
             switch message {
             case .closed(let code):
+                if code == Self.replacedCloseCode { replaced.withLock { $0 = true } }
                 let unauthorized = code == Self.unauthorizedCloseCode
                 end(
                     with: unauthorized ? HostServiceError.deviceTokenInvalid : HostServiceError.connectionLost,

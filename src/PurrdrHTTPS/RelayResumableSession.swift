@@ -44,6 +44,12 @@ package actor RelayResumableSession: WebSocketSession {
     /// 心跳送出 ping 後等 pong 的上限:比聊天畫面的快速心跳逾時(5 秒)短,半開的連線由這裡先發現並重連,
     /// 不必等上層把整條連線當成斷線。
     package static let pongTimeout: Duration = .seconds(4)
+    /// 主機沉默期限(#1211):加密通道上超過這麼久沒收到主機的任何一個框(含主機服務自己的心跳 ping)就判定這條線壞了、走接回。
+    /// 與主機服務的規則一致:它每 15 秒在同一條通道 ping、45 秒沒收到任何東西就斷線(purrdr.host `connection.rs`)。
+    /// app 對中繼的 ping 只到中繼服務(中繼自己回 pong),測不到主機,所以要靠這個。
+    package static let hostSilenceTimeout: Duration = .seconds(45)
+    /// 關閉時送 close 框的期限:半開的連線上送出可能永遠不返回,不能讓 `close()` 跟著卡住(#1211)。
+    package static let closeFrameTimeout: Duration = .seconds(2)
 
     private struct Active {
         var wire: any RelayWireSession
@@ -61,11 +67,16 @@ package actor RelayResumableSession: WebSocketSession {
     private let sleep: Sleep
     private let deadlineSleep: Sleep
     private let pongTimeoutDuration: Duration
+    private let hostSilenceDuration: Duration
     private let plaintextError: @Sendable (Data) -> (any Error)?
     private let reestablish: @Sendable (RelayResumeRequest) async throws -> RelayEstablishedLink
     private let diagnostics: RelayDiagnosticsContext?
     /// 診斷:重連進行中(此時 `close()` 不會取消飛行中的重連,記 `close_during_reconnect`)。
     private var reconnecting = false
+    /// 重連進行中的 establish(`close()` 要取消它,不等協商完;#1211)。
+    private var establishTask: Task<RelayEstablishedLink, any Error>?
+    /// 最近一次收到主機任何框(解密成功)的時間。
+    private var lastHostFrameAt: ContinuousClock.Instant
 
     private var link: Active?
     private var generation = 0
@@ -85,6 +96,7 @@ package actor RelayResumableSession: WebSocketSession {
         sleep: @escaping Sleep = Sleeping.task,
         deadlineSleep: @escaping Sleep = Sleeping.task,
         pongTimeout: Duration = RelayResumableSession.pongTimeout,
+        hostSilenceTimeout: Duration = RelayResumableSession.hostSilenceTimeout,
         diagnostics: RelayDiagnosticsContext? = nil,
         plaintextError: @escaping @Sendable (Data) -> (any Error)? = { _ in nil },
         reestablish: @escaping @Sendable (RelayResumeRequest) async throws -> RelayEstablishedLink
@@ -95,6 +107,8 @@ package actor RelayResumableSession: WebSocketSession {
         self.sleep = sleep
         self.deadlineSleep = deadlineSleep
         self.pongTimeoutDuration = pongTimeout
+        self.hostSilenceDuration = hostSilenceTimeout
+        lastHostFrameAt = now()
         self.diagnostics = diagnostics
         self.plaintextError = plaintextError
         self.reestablish = reestablish
@@ -153,6 +167,13 @@ package actor RelayResumableSession: WebSocketSession {
     /// 關掉它並重連、補送。斷線重連期間不當成失敗(重連自己有期限)。
     package func sendPing() async throws {
         guard let active = link else { return }
+        // 中繼自己會回 pong,測不到主機:主機太久沒有任何框就當這條線壞了,走接回(接不回來由上層重建)。
+        let silent = now() - lastHostFrameAt
+        if silent > hostSilenceDuration {
+            emit("host_silent", wire: active.wireSeq, value: Self.milliseconds(silent))
+            await linkFailed(active.generation, reason: "host_silent")
+            return
+        }
         // 順便補送還沒確認的 ack,對方才能丟掉緩衝。
         if received.hasUnacknowledged { enqueueAck() }
         await drain()
@@ -170,8 +191,9 @@ package actor RelayResumableSession: WebSocketSession {
         guard !closed else { return }
         closed = true
         guard let active = link else {
-            // 重連進行中:飛行中的重連不會被取消,完成協商後才發現已關閉(`orphaned_after_close`)。
+            // 重連進行中:取消飛行中的 establish(它會關掉已開的 wire,不會再以同一個 dev 連進房間把新連線踢掉,#1211)。
             if reconnecting { emit("close_during_reconnect") }
+            establishTask?.cancel()
             return
         }
         noteClosed(generation: active.generation, reason: "app_close")
@@ -179,7 +201,11 @@ package actor RelayResumableSession: WebSocketSession {
         outbox.removeAll()
         var channel = active.channel
         if let sealed = try? channel.seal(.close(code: 1000, reason: "")) {
-            for ciphertext in sealed { try? await active.wire.send(ciphertext) }
+            let wire = active.wire
+            // 半開的連線上 send 可能不返回:有期限,到了就直接關線。
+            try? await HostCommandDeadline.run(Self.closeFrameTimeout, sleep: deadlineSleep) {
+                for ciphertext in sealed { try await wire.send(ciphertext) }
+            }
         }
         await active.wire.close()
     }
@@ -199,6 +225,7 @@ package actor RelayResumableSession: WebSocketSession {
             await linkFailed(generation, reason: "decrypt_failed")
             return nil
         }
+        lastHostFrameAt = now()
         switch frame {
         case .sequencedText(let seq, let text):
             switch received.arrive(seq) {
@@ -319,8 +346,14 @@ package actor RelayResumableSession: WebSocketSession {
             let attemptStart = diagnostics?.now
             emit("resume_attempt", fields: ["attempt": attempt + 1])
             do {
-                established = try await reestablish(request)
+                let reestablish = self.reestablish
+                let task = Task { try await reestablish(request) }
+                establishTask = task
+                defer { establishTask = nil }
+                established = try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
             } catch {
+                // 被 `close()` 取消:不是失敗,結束(不記失敗、不重試)。
+                if closed { return }
                 let elapsed = attemptStart.flatMap { start in diagnostics?.milliseconds(since: start) }
                 emit(
                     "resume_failed", reason: RelayDiagnosticsContext.reason(of: error), value: elapsed,
@@ -376,6 +409,7 @@ package actor RelayResumableSession: WebSocketSession {
             fields: ["attempt": attempt, "replayed": replay.count])
         buffer.acknowledge(through: established.peerLastReceived)
         generation += 1
+        lastHostFrameAt = now()
         link = Active(
             wire: established.wire, channel: established.channel, generation: generation, wireSeq: established.wireSeq,
             openedAt: established.openedAt)
@@ -384,6 +418,10 @@ package actor RelayResumableSession: WebSocketSession {
     }
 
     // MARK: - 診斷(#1211):只記固定代碼與數字,不改任何流程
+
+    private static func milliseconds(_ duration: Duration) -> Int {
+        Int(duration.components.seconds * 1000 + duration.components.attoseconds / 1_000_000_000_000_000)
+    }
 
     private func emit(_ code: String, reason: String? = nil, wire: Int? = nil, value: Int? = nil, fields: [String: Int] = [:]) {
         diagnostics?.emit(RelayDiagnosticEvent(code, reason: reason, wire: wire, value: value, fields: fields))

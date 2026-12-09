@@ -24,6 +24,8 @@ final class FakeRelay: RelayTicketProviding, RelayWireConnecting, Sendable {
         case silent
         /// 主機還沒進房:中繼在連線時先送 `peer down`(連線保持),之後由 `hostComesOnline()` 送 `peer up`。
         case hostAbsent
+        /// 握手與接回都完成,但主機服務不回任何東西(連上後沒有 welcome;中繼層持續正常,#1211)。
+        case muteService
     }
 
     struct Log: Sendable, Equatable {
@@ -39,6 +41,8 @@ final class FakeRelay: RelayTicketProviding, RelayWireConnecting, Sendable {
         var helloSeen: String?
         /// 主機收到的接回請求(依連線順序);重連時 session id 相同(#982)。
         var resumeRequests: [RelayResumeRequest] = []
+        /// 同一支裝置的新連線以 4000 取代(踢掉)舊連線的次數(`replacesPreviousConnection` 開啟時)。
+        var replacedKicks = 0
     }
 
     let hostStaticSecret: Data
@@ -53,8 +57,16 @@ final class FakeRelay: RelayTicketProviding, RelayWireConnecting, Sendable {
     /// 後台下發的中繼網址;`nil` 模擬舊後台或後台尚未開通中繼網址(回應沒有 `relayUrl`)。
     let relayURL: URL?
     private let state = Mutex(State())
+    private let pingers = Mutex<[@Sendable () -> Void]>([])
+
+    /// 模擬真中繼:同一個 dev 只允許一條 app 連線,新連線連入就以 4000 取代(踢掉)還活著的舊連線(#1211)。預設關閉。
+    func setReplacesPreviousConnection(_ on: Bool) { state.withLock { $0.replacesPrevious = on } }
+    /// 所有已握手的連線,主機各送一個加密通道的 ping(主機服務自己的心跳,每 15 秒一次)。
+    func hostSendsPing() { for ping in pingers.withLock({ $0 }) { ping() } }
+    func registerPinger(_ pinger: @escaping @Sendable () -> Void) { pingers.withLock { $0.append(pinger) } }
 
     struct State {
+        var replacesPrevious = false
         var behaviors: [Behavior] = []
         var log = Log()
         var ticketFailure: (any Error)?
@@ -156,6 +168,13 @@ final class FakeRelay: RelayTicketProviding, RelayWireConnecting, Sendable {
             $0.log.connectedURLs.append(url)
             return $0.behaviors.isEmpty ? .normal : $0.behaviors.removeFirst()
         }
+        if state.withLock({ $0.replacesPrevious }) {
+            for old in wires where !old.isClosed {
+                old.deliver(.closed(code: 4000))
+                old.markReplaced()
+                state.withLock { $0.log.replacedKicks += 1 }
+            }
+        }
         let wire = FakeRelayWire(onClose: { [self] in self.state.withLock { $0.log.closedByApp += 1 } })
         wireList.withLock { $0.append(wire) }
         // 真的中繼在 app 連上時一定先送一則 `peer` 通知(主機在線是 up、缺席是 down),連線都保持。
@@ -180,6 +199,9 @@ final class FakeRelayWire: RelayWireSession, Sendable {
 
     /// app 送出過幾則二進位資料。
     var sentCount: Int { sentFrames.withLock { $0 } }
+    var isClosed: Bool { closed.withLock { $0 } }
+    /// 被中繼以 4000 取代後視同已斷(不再被算成存活)。
+    func markReplaced() { closed.withLock { $0 = true } }
 
     init(onClose: @escaping @Sendable () -> Void) {
         (toHost, toHostContinuation) = AsyncStream<Data>.makeStream()
@@ -297,6 +319,7 @@ final class FakeRelayHost: Sendable {
         let box = ChannelBox(channel)
         send(.resumeReply(.accepted(resumed: negotiated.resumed, lastReceivedSeq: negotiated.lastReceived)), box)
         for item in negotiated.replay { send(.sequencedText(seq: item.seq, text: item.text), box) }
+        relay.registerPinger { [self] in send(.ping, box) }
         await bridge(token: token, sessionID: request.sessionID, iterator: &iterator, box: box)
     }
 
@@ -318,7 +341,7 @@ final class FakeRelayHost: Sendable {
         token: String, sessionID: String, iterator: inout AsyncStream<Data>.AsyncIterator, box: ChannelBox
     ) async {
         var upstream: (any WebSocketSession)?
-        if let service {
+        if let service, behavior != .muteService {
             upstream = try? await URLSessionHostServiceTransport().connect(to: service.address.webSocketURL, bearerToken: token)
             if upstream == nil { return }
         }

@@ -90,6 +90,8 @@ final class FakeHostService: Sendable {
         var subscribeReply: SubscribeReply = .accept
         /// `false` 時不回 pong(模擬卡住的連線)。
         var answersPings = true
+        /// `true` 時不回 `hello`(模擬連上後主機服務沒有 welcome,#1211)。
+        var mutesHello = false
         /// 這個配對碼換得 `pairedToken`。
         var pairingCode = "K7QM-2XPA"
         var expiredPairingCode = "OLD0-CODE"
@@ -407,6 +409,7 @@ final class FakeHostService: Sendable {
         let requestID = message["request_id"] as? String
         switch type {
         case "hello":
+            if settings.mutesHello { return [] }
             let version = message["protocol_version"] as? Int ?? 0
             guard settings.supportedProtocolVersions.contains(version) else {
                 return [.text(Self.json([

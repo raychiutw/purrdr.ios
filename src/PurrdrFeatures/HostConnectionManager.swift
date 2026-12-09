@@ -100,7 +100,14 @@ final class HostConnectionManager {
         // 診斷(#133、#550):實機量測回前景的重連走哪條路。
         diagnostics.error(ForegroundReconnectPolicy.logLine(backgroundSeconds: backgroundSeconds, decision: decision))
         diagnosticEvents.record(.foregroundDecision(backgroundSeconds: Int(backgroundSeconds), redial: decision == .redial))
-        guard decision == .redial else { return }
+        guard decision == .redial else {
+            // 沿用現有連線,但有主機一直卡在「連線中」就強制拆掉重建,不重用卡住的連線。
+            let rebuilt = agentList.rebuildStuckConnections(now: date)
+            if rebuilt > 0 {
+                diagnosticEvents.record(.relay(host: nil, code: "redial_forced", stage: nil, reason: "stuck", wire: nil, value: rebuilt, fields: [:]))
+            }
+            return
+        }
         let disconnectors = ssh.disconnectors() + https.disconnectors()
         let prewarmers = ssh.prewarmers() + https.prewarmers()
         for disconnect in disconnectors { await disconnect() }
