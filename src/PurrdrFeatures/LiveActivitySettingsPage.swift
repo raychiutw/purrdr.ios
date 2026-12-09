@@ -1,3 +1,4 @@
+import PurrdrAgentFeatures
 import SwiftUI
 
 /// 設定「即時動態」頁(#987):狀態一句話,加「重新顯示」;系統設定沒開時一步一句說明去哪裡打開。
@@ -11,6 +12,9 @@ struct LiveActivitySettingsPage: View {
     var body: some View {
         List {
             Group {
+                if let selection = model.selection {
+                    chosenSection(selection)
+                }
                 Section {
                     statusRow
                     Button("Show Again", systemImage: "arrow.clockwise") {
@@ -44,6 +48,43 @@ struct LiveActivitySettingsPage: View {
         }
     }
 
+    /// 使用者選的聊天(最多 3 筆,ADR-0032):列出、可移除、上限提示。
+    @ViewBuilder
+    private func chosenSection(_ selection: LiveActivitySelection) -> some View {
+        Section {
+            if selection.choices.isEmpty {
+                Text("No chats chosen yet. In the Chats tab, press and hold a chat, then tap “Show in Live Activity”.")
+                    .foregroundStyle(.secondaryText)
+                    .accessibilityIdentifier("settings.liveActivity.empty")
+            }
+            ForEach(Array(selection.choices.enumerated()), id: \.element) { index, choice in
+                HStack {
+                    Text(verbatim: choice.title)
+                        .accessibilityIdentifier("settings.liveActivity.choice.\(index)")
+                    Spacer()
+                    Button("Remove", role: .destructive) { selection.remove(choice) }
+                        .destructiveListAction()
+                        .buttonStyle(.borderless)
+                        .accessibilityIdentifier("settings.liveActivity.remove.\(index)")
+                }
+                .swipeActions(edge: .trailing) {
+                    Button("Remove", role: .destructive) { selection.remove(choice) }
+                }
+            }
+        } header: {
+            Text("Chats in Live Activity")
+        } footer: {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Up to 3 chats. \(selection.choices.count) of 3 chosen.")
+                    .accessibilityIdentifier("settings.liveActivity.limit")
+                if selection.usesAutomaticPicking {
+                    Text("Purrdr is picking chats for you right now. Your choices will be used after the next update.")
+                        .accessibilityIdentifier("settings.liveActivity.automatic")
+                }
+            }
+        }
+    }
+
     private var statusRow: some View {
         LabeledContent("Status") { statusText }
             .accessibilityElement(children: .combine)
@@ -69,6 +110,29 @@ extension LiveActivityStatus {
         switch self {
         case .systemDisabled, .signedOut: false
         case .showing, .closed, .noContent, .failed: true
+        }
+    }
+}
+
+/// 聊天列表最上面的一次性說明(#1228、ADR-0032):即時動態改成只顯示自己選的聊天。選過一筆或按「知道了」後不再出現。
+struct LiveActivityHintSection: View {
+    let selection: LiveActivitySelection
+
+    var body: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 8) {
+                Label("Live Activity Has Changed", systemImage: "rectangle.badge.plus")
+                    .font(.headline)
+                Text("It now shows only the chats you choose, up to 3. Press and hold a chat, then tap “Show in Live Activity”.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondaryText)
+                Button("Got It") { selection.acknowledgeHint() }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("liveActivity.hint.dismiss")
+            }
+            .padding(.vertical, 4)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("liveActivity.hint")
         }
     }
 }

@@ -100,6 +100,8 @@ public final class LiveActivityModel {
     @ObservationIgnored private let widgets: any WidgetReloading
     @ObservationIgnored private let now: () -> Int
     @ObservationIgnored private let activityTokenChanged: @MainActor (String?) -> Void
+    /// 使用者選的聊天(ADR-0032、#1228);`nil` 表示沒接(維持自動挑選)。
+    public let selection: LiveActivitySelection?
     /// 設定裡「即時動態」列的狀態(#987);`refreshStatus()` 重算。
     public private(set) var status: LiveActivityStatus = .noContent
     /// 每個 Agent 目前狀態第一次被看到的時間(Unix 秒);狀態一變重新計時,過期從這裡算。
@@ -115,8 +117,10 @@ public final class LiveActivityModel {
     public init(
         controller: any LiveActivityControlling, snapshot: any LiveActivitySnapshotSharing, widgets: any WidgetReloading,
         now: @escaping () -> Int = { Int(Date().timeIntervalSince1970) },
+        selection: LiveActivitySelection? = nil,
         activityTokenChanged: @escaping @MainActor (String?) -> Void
     ) {
+        self.selection = selection
         self.controller = controller
         self.snapshot = snapshot
         self.widgets = widgets

@@ -1,6 +1,61 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Chats in Live Activity" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "即時動態裡的聊天"
+          }
+        }
+      }
+    },
+    "Choose a chat to replace with “%@”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選一個聊天,換成「%@」。"
+          }
+        }
+      }
+    },
+    "It now shows only the chats you choose, up to 3. Press and hold a chat, then tap “Show in Live Activity”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在只會顯示你選的聊天,最多 3 個。長按一個聊天,再點「在即時動態顯示」。"
+          }
+        }
+      }
+    },
+    "Live Activity Has Changed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "即時動態有變"
+          }
+        }
+      }
+    },
+    "Live Activity Is Full" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "即時動態已滿 3 個"
+          }
+        }
+      }
+    },
     "Needs You First" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12,6 +67,28 @@
         }
       }
     },
+    "No chats chosen yet. In the Chats tab, press and hold a chat, then tap “Show in Live Activity”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還沒選聊天。到「聊天」分頁,長按一個聊天,再點「在即時動態顯示」。"
+          }
+        }
+      }
+    },
+    "Purrdr is picking chats for you right now. Your choices will be used after the next update." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前由 Purrdr 幫你挑聊天。更新後會改用你選的。"
+          }
+        }
+      }
+    },
     "Recent Activity" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19,6 +96,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最近活動"
+          }
+        }
+      }
+    },
+    "Remove from Live Activity" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "從即時動態移除"
+          }
+        }
+      }
+    },
+    "Show in Live Activity" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在即時動態顯示"
           }
         }
       }
@@ -74,6 +173,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這台主機現在改用中繼模式連線。"
+          }
+        }
+      }
+    },
+    "Up to 3 chats. %lld of 3 chosen." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最多 3 個聊天。已選 %lld 個。"
           }
         }
       }

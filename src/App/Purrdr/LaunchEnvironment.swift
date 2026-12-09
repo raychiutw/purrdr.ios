@@ -46,6 +46,8 @@ struct LaunchEnvironment {
         var controller: any LiveActivityControlling
         var snapshot: any LiveActivitySnapshotSharing
         var widgets: any WidgetReloading
+        /// 使用者選的即時動態聊天的存放處(#1228):正式存 UserDefaults,UI 測試在記憶體(且視為已看過說明提示,免得擋住列表)。
+        var choices: any LiveActivityChoiceStoring
     }
 
     var disablesAnimations: Bool

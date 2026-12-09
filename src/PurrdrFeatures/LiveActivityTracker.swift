@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import PurrdrAgentFeatures
 import PurrdrCore
+import PurrdrNotificationContent
 
 /// 跟著合併的 Agent 列表更新即時動態與小工具(#763)。
 ///
@@ -15,11 +16,75 @@ public final class LiveActivityTracker {
     public var activityModel: LiveActivityModel { model }
     /// 主機 id → 推播配對雜湊(沒開通知的主機沒有)。
     private let pairings: @MainActor () -> [String: String]
+    /// 目前還存在的主機 id(`HostSelection.storedValue`;含 Demo 模式的範例主機);已刪除的主機,選擇自動移除。`nil` 不修剪主機。
+    /// 回 `nil`(主機清單還沒讀完)時不依主機修剪,免得冷啟動時清掉所有選擇。
+    private let knownHosts: (@MainActor () -> Set<String>?)?
+    /// 使用者選的清單有變(或回到前景重算)時,整份交給推播服務送後台(只含有推播配對的主機,ADR-0032);`nil` 不送。
+    private let activityListChanged: (@MainActor ([PushActivityListItem]) -> Void)?
 
-    public init(merged: MergedAgentListModel, model: LiveActivityModel, pairings: @escaping @MainActor () -> [String: String]) {
+    public init(
+        merged: MergedAgentListModel, model: LiveActivityModel, pairings: @escaping @MainActor () -> [String: String],
+        knownHosts: (@MainActor () -> Set<String>?)? = nil, activityListChanged: (@MainActor ([PushActivityListItem]) -> Void)? = nil
+    ) {
         self.merged = merged
         self.model = model
         self.pairings = pairings
+        self.knownHosts = knownHosts
+        self.activityListChanged = activityListChanged
+    }
+
+    /// 一個選擇對到的聊天:代表 Agent(Tab 裡第一個)與它的推播配對。
+    package struct Resolved: Equatable {
+        var hostID: String
+        /// 推播配對雜湊;主機沒開通知時是 `local:<主機 id>`(後台不認得,不送清單)。
+        var pairing: String
+        var paneID: String
+        var hasBackendPairing: Bool
+    }
+
+    /// 把使用者的選擇對回現有的 Tab(依選擇順序):找不到 Tab、Tab 沒有 Agent、Demo 主機的略過。
+    package static func resolve(choices: [LiveActivityChoice], tabs: [SpacesTab], pairings: [String: String]) -> [Resolved] {
+        choices.compactMap { choice in
+            guard let tab = tabs.first(where: { $0.host.storedValue == choice.host && $0.key == choice.tab }),
+                  let agent = tab.agent, case .host(let id) = tab.host else { return nil }
+            let hostID = id.uuidString
+            let pairing = pairings[hostID]
+            return Resolved(
+                hostID: hostID, pairing: pairing ?? LiveActivityRules.localPairing(hostID: hostID), paneID: agent.paneID,
+                hasBackendPairing: pairing != nil)
+        }
+    }
+
+    /// 只留使用者選的 Agent(沒選任何聊天就沒有卡片);自動挑選(舊後台)時全留。
+    package static func filter(_ agents: [LiveActivityAgent], to resolved: [Resolved]) -> [LiveActivityAgent] {
+        let wanted = Set(resolved.map { "\($0.pairing)/\($0.paneID)" })
+        return agents.filter { wanted.contains("\($0.pairing)/\($0.paneID)") }
+    }
+
+    /// 送給後台的清單:只有開了通知(有推播配對)的主機;最多 3 筆、去重。
+    package static func wireItems(from resolved: [Resolved]) -> [PushActivityListItem] {
+        var items: [PushActivityListItem] = []
+        for entry in resolved where entry.hasBackendPairing {
+            let item = PushActivityListItem(pairing: entry.pairing, agentId: entry.paneID)
+            if !items.contains(item) { items.append(item) }
+        }
+        return Array(items.prefix(LiveActivitySelection.limit))
+    }
+
+    /// 聊天關閉、主機刪除的自動移除(沒有快照的主機不動,免得暫時連不上就清掉選擇)。
+    private func pruneSelection() {
+        guard let selection = model.selection else { return }
+        let tabs = merged.allTabs
+        var liveTabs: [String: Set<String>] = [:]
+        for host in Set(tabs.map(\.host.storedValue)) {
+            liveTabs[host] = Set(tabs.filter { $0.host.storedValue == host }.map(\.key))
+        }
+        // 有快照但一個 Tab 都沒有的主機(全部關光了)也要算「有快照」:以投影的主機清單為準。
+        for option in merged.hostFilterOptions where liveTabs[option.id.storedValue] == nil && merged.snapshot(for: option.id) != nil {
+            liveTabs[option.id.storedValue] = []
+        }
+        let known = knownHosts?() ?? Set(selection.choices.map(\.host))
+        selection.prune(knownHosts: known, liveTabs: liveTabs)
     }
 
     /// 列轉成即時動態用的 Agent:只取種類、狀態、主機與使用者取的 Workspace、Tab 名稱(沒有對話標題、預覽)。Demo 主機的列略過。
@@ -33,7 +98,14 @@ public final class LiveActivityTracker {
     }
 
     private func currentAgents() -> [LiveActivityAgent] {
-        Self.agents(rows: merged.agentRows, hostName: { [merged] in merged.hostLabel(of: $0)?.name }, pairings: pairings())
+        let pairings = pairings()
+        let all = Self.agents(rows: merged.agentRows, hostName: { [merged] in merged.hostLabel(of: $0)?.name }, pairings: pairings)
+        // 沒接選擇(舊測試與舊組合)或舊後台(沒有清單介面)時維持自動挑選。
+        guard let selection = model.selection, !selection.usesAutomaticPicking else { return all }
+        pruneSelection()
+        let resolved = Self.resolve(choices: selection.choices, tabs: merged.allTabs, pairings: pairings)
+        activityListChanged?(Self.wireItems(from: resolved))
+        return Self.filter(all, to: resolved)
     }
 
     private var task: Task<Void, Never>?

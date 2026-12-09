@@ -299,6 +299,8 @@ public final class MergedAgentListModel {
     private struct Projection {
         var spaces: [SpacesSection]
         var pinned: [SpacesTab]
+        /// 所有主機的所有 Tab(不受目前主機與搜尋影響):即時動態的選擇要對得到聊天。
+        var all: [SpacesTab]
         /// 已釘選以外的聊天,依聊天排序排好(#1225);需要你的聊天只在這裡,不另成段落。
         var rows: [SpacesTab]
         /// 最新轉變成需要你的那一列的 Tab id(「剛剛」標記);沒有時 `nil`。
@@ -352,7 +354,7 @@ public final class MergedAgentListModel {
         let justNowTabID = key.justNow.flatMap { route in
             (rows + pinned).first { $0.host == route.host && $0.blockedPaneIDs.contains(route.paneID) }?.id
         }
-        let value = Projection(spaces: spaces, pinned: pinned, rows: rows, justNowTabID: justNowTabID, away: away)
+        let value = Projection(spaces: spaces, pinned: pinned, all: base.flatMap(\.tabs), rows: rows, justNowTabID: justNowTabID, away: away)
         projectionCache = (key, value)
         return value
     }
@@ -363,6 +365,12 @@ public final class MergedAgentListModel {
     /// 已釘選組(#1226、ADR-0032):列表最上面,不受目前主機篩選影響,依釘選順序(新釘的在最後);沒有釘選時是空的。
     /// 這些 Tab 同時還在 `spacesSections` 裡(畫面列出時略過 `pinnedAt` 有值的)。
     public var pinnedTabs: [SpacesTab] { projection.pinned }
+
+    /// 所有主機的所有 Tab(不受目前主機、搜尋與排序影響;Demo 模式只有範例主機):即時動態把選擇對回聊天用(#1228)。
+    public var allTabs: [SpacesTab] { projection.all }
+
+    /// 使用者選進即時動態的聊天(#1228、ADR-0032);app 組裝時換成存本機的實作,預設只在記憶體。
+    public var liveActivity = LiveActivitySelection()
 
     /// 已釘選組以外的聊天,依聊天排序(#1225)排好的單一列表:套用目前主機與搜尋,但別台主機需要你的聊天仍在(不受主機篩選)。
     public var chatRows: [SpacesTab] { projection.rows }

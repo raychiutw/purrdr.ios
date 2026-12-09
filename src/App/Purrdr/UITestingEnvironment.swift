@@ -95,7 +95,8 @@ enum UITestingEnvironment {
             seedTraffic: seedTraffic,
             // 只在記憶體計數、不叫出系統的評分對話框(會擋住後面的操作)。
             liveActivity: LaunchEnvironment.LiveActivityParts(
-                controller: NoLiveActivityController(areActivitiesEnabled: !configuration.disablesLiveActivity), snapshot: InMemoryLiveActivitySnapshot(), widgets: NoWidgetReloader()),
+                controller: NoLiveActivityController(areActivitiesEnabled: !configuration.disablesLiveActivity), snapshot: InMemoryLiveActivitySnapshot(), widgets: NoWidgetReloader(),
+                choices: InMemoryLiveActivityChoiceStore(LiveActivityChoices(hintAcknowledged: true))),
             reviewPrompt: ReviewPrompt(store: InMemoryReviewPromptStore(), appVersion: version) {},
             // 送出可撤回(#300):預設關閉(其他測試送出不等倒數);`-uiTestingUndoSend` 開 10 秒倒數。
             undoSendSeconds: undoSendSeconds,

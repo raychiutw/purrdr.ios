@@ -18,8 +18,13 @@ struct SpacesSectionsContent: View {
     var canNewChatInWorkspace: ((HostSelection) -> Bool)?
     @Environment(\.pushesChatsByPath) private var pushesByPath
     @Environment(\.usesSidebarSelection) private var usesSelection
+    /// 滿 3 筆時要加入第 4 筆:等使用者挑一筆換掉(#1228)。
+    @State private var replacingLiveActivity: SpacesTab?
 
     var body: some View {
+        if model.liveActivity.showsHint {
+            LiveActivityHintSection(selection: model.liveActivity)
+        }
         if !pinned.isEmpty {
             pinnedSection
         }
@@ -31,6 +36,28 @@ struct SpacesSectionsContent: View {
                 actionableRow(tab, justNow: tab.id == model.justNowTabID)
             }
         }
+        .confirmationDialog(
+            "Live Activity Is Full", isPresented: Binding(get: { replacingLiveActivity != nil }, set: { if !$0 { replacingLiveActivity = nil } }),
+            titleVisibility: .visible, presenting: replacingLiveActivity
+        ) { tab in
+            // 同步呼叫(不經 Task):對話框在按鈕動作之後才收掉狀態(#1002)。
+            ForEach(model.liveActivity.choices, id: \.self) { old in
+                Button(old.title) { model.liveActivity.replace(old, with: Self.liveActivityChoice(for: tab)) }
+            }
+        } message: { tab in
+            Text("Choose a chat to replace with “\(tab.title)”.")
+        }
+    }
+
+    static func liveActivityChoice(for tab: SpacesTab) -> LiveActivityChoice {
+        LiveActivityChoice(host: tab.host.storedValue, tab: tab.key, title: tab.title)
+    }
+
+    /// 長按選單的「即時動態」項目:只有有 Agent 聊天的 Tab 才有(終端機沒有狀態可顯示)。
+    private func liveActivityAction(_ tab: SpacesTab) -> LiveActivityTabAction? {
+        guard tab.agent != nil else { return nil }
+        return LiveActivityTabAction(
+            selection: model.liveActivity, choice: Self.liveActivityChoice(for: tab), requestReplace: { replacingLiveActivity = tab })
     }
 
     /// 一列加上長按選單與左滑動作(釘選與一般列共用)。
@@ -47,7 +74,8 @@ struct SpacesSectionsContent: View {
                 chats: TabChatActions(actions: model.actions(for: host), sessionIDs: tab.chatSessionIDs),
                 openInNewWindow: newWindowAction(tab, host: host),
                 actions: model.actions(for: host),
-                newChatHere: newChatHere(host: host, workspaceID: workspaceID), includesWorkspaceActions: true)
+                newChatHere: newChatHere(host: host, workspaceID: workspaceID), includesWorkspaceActions: true,
+                liveActivity: liveActivityAction(tab))
             .accessibilityIdentifier("spaces.tab.\(tab.id)")
     }
 

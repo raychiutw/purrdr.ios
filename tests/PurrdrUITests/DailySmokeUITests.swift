@@ -71,6 +71,28 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.element("pinned.header").waitUntilGone(timeout: 10), "長按取消後已釘選組還在")
             XCTAssertTrue(app.reveal(ledger), "取消釘選後列不見了")
         }
+        step("即時動態:長按選聊天、設定頁列出並移除、再回來選單變回「顯示」(#1228)") {
+            XCTAssertFalse(app.element("liveActivity.hint").exists, "UI 測試視為已看過說明提示,不該擋在列表最上面")
+            XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")))
+            app.element("spaces.tab.demo/w1:t1").press(forDuration: 1.0)
+            let show = app.buttons["Show in Live Activity"].firstMatch
+            XCTAssertTrue(show.waitUntilExists(timeout: 10), "長按選單沒有「Show in Live Activity」")
+            show.tap()
+            app.openSettingsPage("liveActivity")
+            XCTAssertTrue(app.element("settings.liveActivity.choice.0").waitUntilExists(timeout: 10), "設定頁沒有列出選的聊天")
+            XCTAssertTrue(app.element("settings.liveActivity.limit").label.contains("1 of 3"), "上限提示沒有「1 of 3」:\(app.element("settings.liveActivity.limit").label)")
+            app.buttons["settings.liveActivity.remove.0"].firstMatch.tap()
+            XCTAssertTrue(app.element("settings.liveActivity.choice.0").waitUntilGone(timeout: 10), "移除後還在列表")
+            XCTAssertTrue(app.element("settings.liveActivity.empty").waitUntilExists(timeout: 10), "沒有選任何聊天時沒有說明")
+            app.buttons["BackButton"].firstMatch.tap()
+            app.openTab(.chats)
+            XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w1:t1")), "回到聊天 tab 後列不見了")
+            app.element("spaces.tab.demo/w1:t1").press(forDuration: 1.0)
+            XCTAssertTrue(app.buttons["Show in Live Activity"].firstMatch.waitUntilExists(timeout: 10), "移除後選單沒有變回「Show in Live Activity」")
+            // 關掉選單。
+            app.tap()
+            XCTAssertTrue(app.reveal(ledger), "關掉選單後列不見了")
+        }
         step("搜尋篩選列表") {
             let search = app.revealChatSearch()
             XCTAssertTrue(search.waitUntilExists(timeout: 5), "沒有搜尋欄")
