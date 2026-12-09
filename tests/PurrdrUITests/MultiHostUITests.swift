@@ -22,6 +22,8 @@ final class MultiHostUITests: XCTestCase {
         let demoRow = app.element("spaces.tab.demo/w2:t1")
         XCTAssertTrue(demoRow.waitUntilExists(timeout: 15))
         XCTAssertTrue(app.scrollIntoView(row, search: .down, timeout: 15), "另一台主機同一個 pane 沒有自己的列")
+        // 兩行式的列較矮,列可能剛好落在底部的 tab bar 玻璃下:先捲到可點的位置再點(#1224)。
+        XCTAssertTrue(app.reveal(row), "列沒有捲到可點的位置")
         row.tap()
         XCTAssertTrue(app.conversationBar.waitUntilExists(timeout: 10))
         // 聊天頂端沒有標題(#739):以「需要你」的 Bash 核准卡(#762)確認開到的是那個聊天。
