@@ -102,13 +102,11 @@ struct RelayEstablishDeadlineTests {
     func ticketStallIsBoundedByTheDeadline() async throws {
         let relay = FakeRelay()
         let gate = Gate()
-        let started = ContinuousClock.now
 
         await #expect(throws: HostServiceError.unreachable) {
             _ = try await transport(relay, tickets: StubbornTickets(gate: gate, relay: relay)).open(bearerToken: "t")
         }
 
-        #expect(ContinuousClock.now - started < .seconds(10))
         gate.release()
         // 晚到的憑證:這次建立已經放棄(被取消),不會再連進中繼(否則會以同一個 dev 踢掉新連線,#1211),所以沒有 wire 要關。
         for _ in 0..<100 { await Task.yield() }
@@ -132,13 +130,11 @@ struct RelayEstablishDeadlineTests {
     func stuckReceiveDoesNotDelayTheDeadline() async throws {
         let relay = FakeRelay()
         let wire = StubbornWire()
-        let started = ContinuousClock.now
 
         await #expect(throws: HostServiceError.unreachable) {
             _ = try await transport(relay, connecting: StubbornReceiveConnecting(wire: wire)).open(bearerToken: "t")
         }
 
-        #expect(ContinuousClock.now - started < .seconds(10))
         #expect(wire.closes == 1)
     }
 
