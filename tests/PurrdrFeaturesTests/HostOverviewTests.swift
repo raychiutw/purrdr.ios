@@ -1,7 +1,7 @@
 import Foundation
 import PurrdrAgentFeatures
 import PurrdrCore
-import PurrdrFeatures
+@testable import PurrdrFeatures
 import PurrdrTestSupport
 import Testing
 
@@ -281,5 +281,29 @@ struct HostOverviewTests {
         await model.agentList.load()
         #expect(model.overview?.status == .herdrTooOld(version: "0.9.3"))
         #expect(model.overview?.showsUsage == false)
+    }
+}
+
+
+@Suite("主機狀態卡的連線方式一行(#1200)")
+struct HostTransportLineTests {
+    private func overview(_ connection: HostConfiguration.ConnectionMethod?, _ status: HostOverview.Status) -> HostOverview {
+        HostOverview(
+            host: .host(UUID()), name: "Studio Mac", icon: .default, status: status, connection: connection, herdrVersion: nil,
+            address: nil, showsUsage: false, showsHostService: false, showsLoginShell: false, canShare: false,
+            hasHostSettings: true, isSaved: true)
+    }
+
+    @Test("連線方式 × 狀態")
+    func table() {
+        #expect(overview(.relay, .online).transportLine == "Connected through Relay Mode")
+        #expect(overview(.relay, .readOnly).transportLine == "Connected through Relay Mode")
+        #expect(overview(.https, .online).transportLine == "Connected through Tailscale")
+        #expect(overview(.tailscaleSSH, .online).transportLine == "Connected through Tailscale")
+        #expect(overview(.https, .connecting).transportLine == "Connecting through Tailscale…")
+        #expect(overview(.relay, .offline(message: "x", lastConnected: nil)).transportLine == "Set to connect through Relay Mode")
+        #expect(overview(.openSSH, .online).transportLine == "Connected through SSH")
+        #expect(overview(.relay, .needsPairing).transportLine == nil)
+        #expect(overview(nil, .demo).transportLine == nil)
     }
 }
