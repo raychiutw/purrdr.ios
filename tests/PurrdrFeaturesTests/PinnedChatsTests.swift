@@ -112,4 +112,28 @@ struct PinnedChatsTests {
         #expect(!ChatRowContent(tab: other).isPinned)
         #expect(!ChatRowView.accessibilityText(other).contains("Pinned"))
     }
+
+    @Test("被釘選的聊天關閉(從快照消失)後自動離開釘選組")
+    func removedWhenChatDisappears() async {
+        let clock = MarkerClock(Fixture.t0)
+        let studio = await Fixture.host(Fixture.studio, clock: clock)
+        let model = Fixture.merged([studio])
+        await model.load()
+        studio.source.actions.togglePin(sessionID: Fixture.sessionA)
+        studio.source.actions.togglePin(sessionID: Fixture.sessionB)
+        let snapshot = try! #require(studio.source.list.snapshot)
+
+        func pinnedPanes(_ snapshot: HostSnapshot) -> [String] {
+            var source = AgentListProjection.Source(host: Fixture.studio, label: nil, snapshot: snapshot, previews: [:])
+            source.preferences = studio.source.actions.preferences
+            let tabs = AgentListProjection.allSpacesSections(sources: [source], visible: []).flatMap(\.tabs)
+            return AgentListProjection.pinnedTabs(from: tabs).compactMap { $0.agent?.paneID }
+        }
+        #expect(pinnedPanes(snapshot) == ["w1:pA", "w1:pB"])
+
+        var closed = snapshot
+        closed.agents.removeAll { $0.paneID == "w1:pB" }
+        closed.panes.removeAll { $0.id == "w1:pB" }
+        #expect(pinnedPanes(closed) == ["w1:pA"])
+    }
 }
