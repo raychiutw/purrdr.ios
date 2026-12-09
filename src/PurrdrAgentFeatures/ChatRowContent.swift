@@ -31,8 +31,11 @@ public struct ChatRowContent: Equatable, Sendable {
     public var statusText: String?
     /// 用量環的 context 百分比。
     public var contextPercent: Int?
+    /// 已釘選(#1226):標題後顯示釘選圖示,VoiceOver 念「已釘選」。
+    public var isPinned = false
 
     public init(tab: SpacesTab) {
+        isPinned = tab.pinnedAt != nil
         switch tab.avatar {
         case .agent(let kind, let status):
             avatar = .agent(kind: kind)

@@ -39,6 +39,23 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(ledger.label.contains("Done"), "列沒有狀態文字:\(ledger.label)")
             XCTAssertTrue(ledger.label.contains("On Demo, ledger"), "列的朗讀句沒有主機與 workspace:\(ledger.label)")
         }
+        step("釘選:長按釘選、左滑取消(#1226)") {
+            XCTAssertFalse(app.element("pinned.header").exists, "沒有釘選時不該有已釘選組")
+            ledger.press(forDuration: 1.0)
+            let pin = app.buttons["Pin"].firstMatch
+            XCTAssertTrue(pin.waitUntilExists(timeout: 10), "長按選單沒有「Pin」")
+            pin.tap()
+            XCTAssertTrue(app.element("pinned.header").waitUntilExists(timeout: 10), "釘選後沒有已釘選組")
+            XCTAssertTrue(UITestWait.until(timeout: 10) { ledger.label.contains("Pinned") }, "釘選後列的朗讀句沒有「Pinned」:\(ledger.label)")
+            XCTAssertTrue(ledger.exists, "釘選後列不見了")
+            // 左滑(往右撥)取消釘選。
+            ledger.swipeRight()
+            let unpin = app.buttons["Unpin"].firstMatch
+            XCTAssertTrue(unpin.waitUntilExists(timeout: 10), "左滑沒有「Unpin」")
+            unpin.tap()
+            XCTAssertTrue(app.element("pinned.header").waitUntilGone(timeout: 10), "取消釘選後已釘選組還在")
+            XCTAssertTrue(app.reveal(ledger), "取消釘選後列不見了")
+        }
         step("搜尋篩選列表") {
             let search = app.revealChatSearch()
             XCTAssertTrue(search.waitUntilExists(timeout: 5), "沒有搜尋欄")
