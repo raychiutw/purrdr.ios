@@ -46,15 +46,17 @@ public struct ChatRowContent: Equatable, Sendable {
         let second = first == tab.contentTitle ? nil : tab.contentTitle
         var lines: [Line] = [.title(first)]
         if let hostName = tab.hostName, let workspace = tab.workspace {
+            // 單一列表(#1224、ADR-0028):兩行式——Tab 名稱與位置。session 標題、預覽與「離開期間」標籤不在列上(預覽在聊天內看)。
             let agent: AgentID? = if case .agent(let kind, _) = tab.avatar { AgentID(herdrName: kind) } else { nil }
             lines.append(.location(ChatRowLabels.location(hostName: hostName, workspace: workspace, agent: agent)))
-        }
-        let badge = tab.agent.flatMap { $0.isAway ? Self.awayBadgeText(turns: $0.awayTurns) : nil }
-        if badge != nil || second != nil {
-            lines.append(.detail(awayBadge: badge, sessionTitle: second))
-        }
-        if let agent = tab.agent, let text = Self.previewText(agent.preview) {
-            lines.append(.preview(text))
+        } else {
+            let badge = tab.agent.flatMap { $0.isAway ? Self.awayBadgeText(turns: $0.awayTurns) : nil }
+            if badge != nil || second != nil {
+                lines.append(.detail(awayBadge: badge, sessionTitle: second))
+            }
+            if let agent = tab.agent, let text = Self.previewText(agent.preview) {
+                lines.append(.preview(text))
+            }
         }
         self.lines = lines
         time = tab.agent?.time

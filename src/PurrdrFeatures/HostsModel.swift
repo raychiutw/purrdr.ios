@@ -527,7 +527,7 @@ public final class HostsModel {
     /// 沒有任何主機可看(沒有已存主機、也還沒進入範例主機):檔案 tab 顯示空狀態。
     public var hasNoHostToShow: Bool { hosts.isEmpty && !isDemoMode }
 
-    /// 這台主機能不能在既有 Workspace 新增聊天(Workspace 標題選單的「在此新增聊天」)。
+    /// 這台主機能不能在既有 Workspace 新增聊天(列長按選單的「在此新增聊天」)。
     /// 也是新增聊天能不能選既有 Workspace 的條件。HTTPS 主機要主機服務 0.15.0 起(`tab.create`);
     /// 已知版本不足時不提供,還不知道版本(還沒連上)時先提供,送出時版本不足會說明要更新主機服務。
     public func supportsNewChatInWorkspace(_ host: HostSelection) -> Bool {

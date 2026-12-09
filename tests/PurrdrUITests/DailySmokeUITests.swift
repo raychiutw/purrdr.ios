@@ -37,7 +37,7 @@ final class DailySmokeUITests: XCTestCase {
         step("列表看到 Demo 的 Agent") {
             XCTAssertTrue(app.reveal(ledger), "沒有看到 Demo 主機的 Agent")
             XCTAssertTrue(ledger.label.contains("Done"), "列沒有狀態文字:\(ledger.label)")
-            XCTAssertTrue(ledger.label.contains("ledger"), "列沒有標示 workspace:\(ledger.label)")
+            XCTAssertTrue(ledger.label.contains("On Demo, ledger"), "列的朗讀句沒有主機與 workspace:\(ledger.label)")
         }
         step("搜尋篩選列表") {
             let search = app.revealChatSearch()

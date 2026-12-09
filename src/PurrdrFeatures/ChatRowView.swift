@@ -139,9 +139,9 @@ struct ChatRowView: View {
     static func accessibilityText(_ tab: SpacesTab, justNow: Bool = false) -> String {
         let first = tab.tabName ?? tab.contentTitle
         var parts: [String?] = [first, first == tab.contentTitle ? nil : tab.contentTitle]
-        // 單一列表(#1224):一列一句,主機與 Workspace 也念出來(沒有段落標題可跳了)。
+        // 單一列表(#1224):一列一句,念完整主機名(縮寫只給畫面)與 Workspace;沒有段落標題,所以沒有 VoiceOver 標題轉子。
         if let hostName = tab.hostName, let workspace = tab.workspace {
-            parts.append(String(localized: "On \(ChatRowLabels.hostName(hostName)), \(workspace)"))
+            parts.append(String(localized: "On \(hostName), \(workspace)"))
         }
         switch tab.avatar {
         case .agent(let kind, let status):
@@ -169,13 +169,16 @@ struct ChatRowView: View {
 extension ChatRowContent {
     /// 骨架畫面(#496)的佔位列內容:假資料撐出同樣的三行與右欄,`.skeleton` 畫成灰塊。
     static func placeholder(_ index: Int) -> ChatRowContent {
-        ChatRowContent(tab: SpacesTab(
+        var tab = SpacesTab(
             host: .demo, key: "placeholder-\(index)", title: "Agent name placeholder",
             target: .pane(ChatRoute(host: .demo, paneID: "placeholder-\(index)")), avatar: .agent(kind: AgentID.claude.canonicalName, status: .idle),
             tabName: "Tab name",
             agent: AgentRow(
                 paneID: "placeholder-\(index)", title: "Agent name placeholder", subtitle: "",
                 preview: .message("The latest message from this agent", fromYou: false), time: .now, status: .idle,
-                progress: AgentProgress(contextPercent: 50))))
+                progress: AgentProgress(contextPercent: 50)))
+        tab.hostName = "Host name"
+        tab.workspace = "Workspace"
+        return ChatRowContent(tab: tab)
     }
 }

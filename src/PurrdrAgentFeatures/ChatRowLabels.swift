@@ -25,6 +25,6 @@ public enum ChatRowLabels {
     public static func location(hostName: String, workspace: String, agent: AgentID?) -> String {
         var parts = [Self.hostName(hostName), workspace]
         if let agent { parts.append(agentName(agent)) }
-        return parts.joined(separator: " · ")
+        return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 }

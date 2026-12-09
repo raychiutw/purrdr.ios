@@ -6443,17 +6443,6 @@
         }
       }
     },
-    "Double-tap and hold to show Workspace actions" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按兩下並按住,顯示 Workspace 動作"
-          }
-        }
-      }
-    },
     "On %@, %@" : {
       "extractionState" : "manual",
       "localizations" : {

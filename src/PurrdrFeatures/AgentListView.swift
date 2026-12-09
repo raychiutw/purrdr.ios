@@ -8,7 +8,7 @@ import UIKit
 /// 聊天 tab 頂列的動作(#499):由 `TopNavigationView` 提供,列表本身不知道有哪些 sheet。
 package struct ChatTopBarActions {
     var newChat: () -> Void
-    /// Workspace 標題選單的「在此新增聊天」(#537):參數是主機與 Workspace id。
+    /// 列長按選單的「在此新增聊天」(#537):參數是主機與 Workspace id。
     var newChatInWorkspace: (HostSelection, String) -> Void
     /// 這台主機有沒有「在此新增聊天」(HTTPS 主機服務還沒有 tab.create)。
     var canNewChatInWorkspace: (HostSelection) -> Bool

@@ -200,7 +200,7 @@ extension HostMember {
             current: { roster.enabledAgents(on: selection) })
     }
 
-    /// 這台主機能不能在既有 Workspace 新增聊天(Workspace 標題選單的「在此新增聊天」,也是新增聊天能不能選既有 Workspace 的條件)。
+    /// 這台主機能不能在既有 Workspace 新增聊天(列長按選單的「在此新增聊天」,也是新增聊天能不能選既有 Workspace 的條件)。
     /// HTTPS 主機要主機服務 0.15.0 起(`tab.create`);還不知道版本(還沒連上)時先提供,送出時版本不足會說明要更新主機服務。
     var supportsNewChatInWorkspace: Bool {
         guard traits.usesHostService, case .host = host else { return true }

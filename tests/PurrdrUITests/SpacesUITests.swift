@@ -12,11 +12,27 @@ final class SpacesUITests: XCTestCase {
         XCTContext.runActivity(named: name) { _ in body() }
     }
 
+    /// 單一列表(#1224):AX5 字級下兩行式的列不截斷——列比預設字級高(折行而不是截成一行),朗讀句仍有完整主機與 Workspace。
+    @MainActor
+    func testRowGrowsInsteadOfTruncatingAtAX5() {
+        let normal = XCUIApplication.launchUITesting()
+        let normalRow = normal.element("spaces.tab.demo/w1:t1")
+        XCTAssertTrue(normalRow.waitUntilExists(timeout: 15))
+        let normalHeight = normalRow.frame.height
+        normal.terminate()
+
+        let big = XCUIApplication.launchUITesting(contentSize: "UICTContentSizeCategoryAccessibilityXXXL")
+        let bigRow = big.element("spaces.tab.demo/w1:t1")
+        XCTAssertTrue(bigRow.waitUntilExists(timeout: 15))
+        XCTAssertTrue(bigRow.label.contains("On Demo, ledger"), bigRow.label)
+        XCTAssertGreaterThan(bigRow.frame.height, normalHeight * 1.5, "AX5 的列沒有隨字級變高,可能被截斷")
+    }
+
     /// Spaces 的整串操作(同一次啟動,原本 6 個測試合併;各段之間回到列表):
     /// 1. 多 pane 的 Tab 版面圖:長按選「Show Layout」、連續三次第一下點返回就返回、左緣滑動返回、點終端機方塊開 Pane 終端機;
-    /// 2. 長按 Tab 改名、長按 Workspace 標題的選單:New Worktree 錯誤與改 Workspace 名稱(#456);
+    /// 2. 長按 Tab 改名、長按列的 Workspace 選單:New Worktree 錯誤與改 Workspace 名稱(#456);
     /// 3. 閃退回歸(0.52.1):關掉同時在「需要你」段落的 Tab,而同一個 Workspace 還有別的 Tab;
-    /// 4. 關閉是破壞性動作:Workspace 標題「Close Workspace…」與長按選單、左滑關閉 Tab 都先確認(#534);Demo 每個 Workspace 只有一個 Tab,
+    /// 4. 關閉是破壞性動作:列長按選單的「Close Workspace…」、左滑關閉 Tab 都先確認(#534);Demo 每個 Workspace 只有一個 Tab,
     ///    確認文字是「連 Workspace 一起關」(第 3 段後 weather-app 剩第二個 Tab,關它就是只剩一個 Tab 的情況)。
     @MainActor
     func testSpacesLayoutRenameWorktreeClosingNeedsYouTabAndCloseFromMenuAndSwipe() {

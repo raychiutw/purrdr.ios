@@ -13,7 +13,7 @@ struct ListActionColorUsageTests {
     static let styledMarkers = [
         "listAction()", "filledProminentButtonStyle()", "*InlineButton(",
         ".buttonStyle(.bordered)", ".buttonStyle(.borderedProminent)", ".buttonStyle(.glass)",
-        ".buttonStyle(.glassProminent)", ".buttonStyle(.pressable*", ".buttonStyle(ComposerCircleButtonStyle", ".buttonStyle(HeaderPressStyle",
+        ".buttonStyle(.glassProminent)", ".buttonStyle(.pressable*", ".buttonStyle(ComposerCircleButtonStyle",
         ".buttonStyle(NeutralDisabledSendButtonStyle", ".buttonStyle(TerminalKeyButtonStyle",
     ]
 
