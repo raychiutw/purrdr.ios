@@ -172,7 +172,7 @@ struct ChatRowView: View {
                 agent.progress?.contextPercent.map { String(localized: "Context \($0)%") },
             ]
         }
-        if justNow { parts.append(NeedsYouSection.justNowText) }
+        if justNow { parts.append(JustNowLabel.text) }
         return parts.compactMap { $0 }.joined(separator: ", ")
     }
 }

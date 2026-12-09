@@ -355,7 +355,7 @@ public struct AgentListView: View {
     private func listRows(_ sections: [SpacesSection]) -> some View {
         let failures = model.failures
         SpacesSectionsContent(
-            needsYou: model.needsYouSection, pinned: model.pinnedTabs, sections: sections, model: model, presentation: presentation, openInNewWindow: openInNewWindow,
+            pinned: model.pinnedTabs, model: model, presentation: presentation, openInNewWindow: openInNewWindow,
             newChatInWorkspace: topBarActions.newChatInWorkspace, canNewChatInWorkspace: topBarActions.canNewChatInWorkspace)
         if let filtered = model.currentHost.flatMap({ model.hostLabel(of: $0) }),
            model.query.trimmingCharacters(in: .whitespaces).isEmpty,

@@ -45,6 +45,39 @@
         }
       }
     },
+    "Needs You First" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要你優先"
+          }
+        }
+      }
+    },
+    "Recent Activity" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近活動"
+          }
+        }
+      }
+    },
+    "Sort Chats" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "聊天排序"
+          }
+        }
+      }
+    },
     "Notification Privacy" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -651,17 +684,6 @@
         }
       }
     },
-    "%lld chats need you" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld 個聊天需要你"
-          }
-        }
-      }
-    },
     "%lld comments" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1124,17 +1146,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 個 agent 工作中"
-          }
-        }
-      }
-    },
-    "1 chat needs you" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "1 個聊天需要你"
           }
         }
       }

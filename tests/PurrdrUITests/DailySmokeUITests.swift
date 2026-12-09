@@ -100,6 +100,22 @@ final class DailySmokeUITests: XCTestCase {
             // 聊天只有 Spaces(#501):沒有 Agents／Spaces 切換。
             XCTAssertFalse(app.buttons["agentList.mode"].exists, "聊天不該有檢視切換鈕")
         }
+        step("聊天排序:需要你優先(預設)與最近活動") {
+            let weather = app.element("spaces.tab.demo/w2:t1")
+            let notes = app.element("spaces.tab.demo/w3:t1")
+            XCTAssertTrue(app.reveal(weather) && app.reveal(notes) && app.reveal(ledger), "列表沒有三個 Demo 聊天")
+            // notes 會在一段時間後才變成需要你:先等它的狀態,斷言才不依賴時機。
+            XCTAssertTrue(UITestWait.until(timeout: 15) { notes.label.contains("Needs You") }, "notes 沒有變成需要你:\(notes.label)")
+            // 預設:需要你的(weather-app、notes〔時間為空〕)在完成(ledger)前面。
+            XCTAssertLessThan(weather.frame.minY, ledger.frame.minY, "預設排序:需要你的聊天沒有在完成前面")
+            XCTAssertLessThan(notes.frame.minY, ledger.frame.minY, "預設排序:需要你的聊天沒有在完成前面")
+            app.buttons["toolbar.currentHost"].firstMatch.tap()
+            let recent = app.buttons["Recent Activity"].firstMatch
+            XCTAssertTrue(recent.waitUntilExists(timeout: 5), "電腦圖示選單沒有聊天排序")
+            recent.tap()
+            // 最近活動:最近有訊息的 ledger 排到需要你的前面(不再依狀態)。
+            XCTAssertTrue(UITestWait.until(timeout: 5) { ledger.exists && notes.exists && ledger.frame.minY < notes.frame.minY }, "最近活動排序沒有照最近訊息排")
+        }
         step("打開聊天並送出") {
             XCTAssertTrue(app.reveal(ledger))
             ledger.tap()
@@ -243,16 +259,17 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.conversationBar.waitUntilExists(timeout: 10), "點橫幅後沒有開出 notes 聊天")
             XCTAssertTrue(app.element("needsYou.banner").waitUntilGone(timeout: 5), "已經在那個聊天,橫幅該消失")
         }
-        step("返回後列表最上面有「需要你」段落") {
+        step("返回後需要你的聊天排在列表前面,沒有獨立的「需要你」段落(#1225)") {
             back(app)
-            let section = app.element("needsYou.section")
-            XCTAssertTrue(section.waitUntilExists(timeout: 10), "返回後列表沒有「需要你」段落")
-            XCTAssertTrue(section.wait(for: NSPredicate(format: "label CONTAINS '2 chats need you'"), timeout: 10), "段落沒有列出 weather-app 與 notes:\(section.label)")
-            XCTAssertTrue(app.element("needsYou.tab.demo/w3:t1").waitUntilExists(timeout: 5), "段落裡沒有 notes")
+            let notes = app.element("spaces.tab.demo/w3:t1")
+            XCTAssertTrue(app.reveal(notes), "返回後列表沒有 notes")
+            XCTAssertTrue(notes.label.contains("Needs You"), "notes 沒有需要你的狀態:\(notes.label)")
+            XCTAssertTrue(notes.label.contains("Just now"), "最新轉變成需要你的 notes 沒有「剛剛」標記:\(notes.label)")
+            XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "spaces.tab.demo/w2:t1").count, 1, "weather-app 在列表中只該出現一次")
         }
         // 接在最後(會改 weather-app 的狀態):從「需要你」段落打開 weather-app,subagent 卡、回答 Bash 權限。
-        step("從需要你段落開 weather-app:subagent 卡展開") {
-            app.element("needsYou.tab.demo/w2:t1").tapWhenReady()
+        step("從列表開 weather-app:subagent 卡展開") {
+            app.element("spaces.tab.demo/w2:t1").tapWhenReady()
             XCTAssertTrue(app.staticTexts["Check how the widget refreshes"].waitUntilExists(timeout: 10), "沒有 subagent 卡")
             let subagentCard = app.element("conversation.subagent").firstMatch
             XCTAssertTrue(subagentCard.waitUntilExistsAndSettled(timeout: 5), "沒有 subagent 卡片")
