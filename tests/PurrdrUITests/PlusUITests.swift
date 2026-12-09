@@ -115,7 +115,7 @@ final class PlusUITests: XCTestCase {
         let app = XCUIApplication.launchUITesting(flags: [.uiTestingPlusMember, .seedHost])
         openPlus(in: app)
 
-        XCTAssertTrue(app.buttons["plus.manage"].waitUntilExists(timeout: 15), "沒有管理訂閱 \(app.debugDescription)")
+        XCTAssertTrue(app.buttons["plus.manage"].waitUntilExists(timeout: 15), "沒有管理訂閱")
         XCTAssertTrue(app.staticTexts["plus.summary"].exists)
         for feature in ["notifications", "hostSync", "devices"] {
             let row = app.descendants(matching: .any)["plus.feature.\(feature)"].firstMatch
