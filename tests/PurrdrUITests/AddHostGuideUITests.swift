@@ -196,6 +196,14 @@ final class AddHostGuideUITests: XCTestCase {
             app.buttons["guide.option.ssh"].tapWhenReady()
             app.buttons["guide.option.tailscale"].tapWhenReady()
             XCTAssertTrue(app.buttons["guide.next"].waitUntilExists(timeout: 5))
+            // #1204:面板高度貼合內容、不是固定 360(預設字級只有一顆按鈕,遠小於 360);AX5 放不下時在面板內捲動,按鈕仍點得到。
+            let panelHeight = app.descendants(matching: .any)["guide.panel"].firstMatch.frame.height
+            if size == nil {
+                XCTAssertLessThan(panelHeight, 250, "預設字級的面板要貼合內容")
+            } else {
+                XCTAssertLessThanOrEqual(panelHeight, 360 + 28 + 1, "AX5 的面板高度上限 360(含內距)")
+                XCTAssertTrue(app.buttons["guide.next"].isHittable, "AX5 下 guide.next 要點得到(可捲到)")
+            }
             try audit(app, "新增主機引導(開啟 SSH)", contentSize: size)
             app.buttons["guide.next"].tap()
             XCTAssertTrue(app.textFields["guide.field.address"].waitUntilExists(timeout: 5))
