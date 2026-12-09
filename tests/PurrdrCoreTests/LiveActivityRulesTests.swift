@@ -3,7 +3,7 @@ import PurrdrCore
 import PurrdrNotificationContent
 import Testing
 
-/// 即時動態與小工具的內容規則(#763、purrdr.server#54 的 app 端對應):一張、最多 5 列、「需要你」優先、
+/// 即時動態與小工具的內容規則(#763、purrdr.server#54 的 app 端對應):一張、最多 3 列、「需要你」優先、
 /// 過期規則、不含對話內容與標題、點開的目標。
 @Suite("即時動態規則")
 struct LiveActivityRulesTests {
@@ -14,7 +14,7 @@ struct LiveActivityRulesTests {
             id: id, agent: "claude", state: state, host: "書房", pairing: "k1", approvalId: approval, updatedAt: now - age)
     }
 
-    @Test("超過 5 列:需要你優先,其次執行中、完成;同狀態新的在前;多的計入 hidden,needsYou 含被省略的")
+    @Test("超過 3 列:需要你優先,其次執行中、完成;同狀態新的在前;多的計入 hidden,needsYou 含被省略的")
     func ordersAndLimitsToFiveRows() {
         let rows = [
             Self.row("d1", .done, age: 10), Self.row("r1", .running, age: 50), Self.row("w1", .waiting, age: 300),
@@ -22,8 +22,8 @@ struct LiveActivityRulesTests {
             Self.row("w3", .waiting, age: 200),
         ]
         let content = LiveActivityRules.compose(rows, now: Self.now)
-        #expect(content.rows.map(\.id) == ["w2", "w3", "w1", "r2", "r1"])
-        #expect(content.hidden == 2)
+        #expect(content.rows.map(\.id) == ["w2", "w3", "w1"])
+        #expect(content.hidden == 4)
         #expect(content.needsYou == 3)
     }
 
@@ -31,8 +31,8 @@ struct LiveActivityRulesTests {
     func needsYouCountsHiddenWaitingRows() {
         let rows = (0..<7).map { Self.row("w\($0)", .waiting, age: $0) }
         let content = LiveActivityRules.compose(rows, now: Self.now)
-        #expect(content.rows.count == 5)
-        #expect(content.hidden == 2)
+        #expect(content.rows.count == 3)
+        #expect(content.hidden == 4)
         #expect(content.needsYou == 7)
     }
 
@@ -52,7 +52,7 @@ struct LiveActivityRulesTests {
         #expect(LiveActivityRules.isExpired(Self.row("d", .done, age: 15 * 60), now: Self.now))
     }
 
-    @Test("過期的列不佔 5 列名額,也不算 hidden 與 needsYou")
+    @Test("過期的列不佔 3 列名額,也不算 hidden 與 needsYou")
     func expiredRowsDoNotTakeSlots() {
         var rows = (0..<5).map { Self.row("d\($0)", .done, age: 20 * 60) }
         rows.append(Self.row("r1", .running))

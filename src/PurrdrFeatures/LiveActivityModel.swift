@@ -44,7 +44,7 @@ public protocol WidgetReloading: AnyObject {
     func reload()
 }
 
-/// 即時動態與小工具的一個 Agent:**只有狀態**,沒有標題、workspace、預覽或任何對話內容(spec 故事 64)。
+/// 即時動態與小工具的一個 Agent:種類、狀態、主機名稱與使用者取的 Workspace、Tab 名稱(ADR-0032);沒有對話標題、預覽或任何對話內容(spec 故事 64)。
 public struct LiveActivityAgent: Equatable, Sendable {
     public var paneID: String
     public var kind: String
@@ -52,21 +52,29 @@ public struct LiveActivityAgent: Equatable, Sendable {
     public var hostName: String?
     /// 推播配對雜湊;主機沒開通知時是 `local:<主機 id>`。
     public var pairing: String
+    /// 使用者取的 Workspace 與 Tab 名稱;沒有是 `nil`。
+    public var workspace: String?
+    public var tab: String?
 
-    public init(paneID: String, kind: String, status: AgentStatus, hostName: String?, pairing: String) {
+    public init(
+        paneID: String, kind: String, status: AgentStatus, hostName: String?, pairing: String, workspace: String? = nil, tab: String? = nil
+    ) {
         self.paneID = paneID
         self.kind = kind
         self.status = status
         self.hostName = hostName
         self.pairing = pairing
+        self.workspace = workspace
+        self.tab = tab
     }
 
-    /// 從 Agent 列轉出;只取種類、狀態與主機。Demo 主機不顯示(回 `nil`)。
+    /// 從 Agent 列轉出;只取種類、狀態、主機與 Workspace、Tab 名稱。Demo 主機不顯示(回 `nil`)。
     public init?(row: AgentRow, hostName: String?, pairing: String?) {
         guard case .host(let id) = row.host else { return nil }
         self.init(
             paneID: row.paneID, kind: AgentID(herdrName: row.kind).canonicalName, status: row.status, hostName: hostName,
-            pairing: pairing ?? LiveActivityRules.localPairing(hostID: id.uuidString))
+            pairing: pairing ?? LiveActivityRules.localPairing(hostID: id.uuidString),
+            workspace: row.workspace.isEmpty ? nil : row.workspace, tab: row.tabName.isEmpty ? nil : row.tabName)
     }
 
     var state: LiveActivityRowState? {
@@ -81,7 +89,7 @@ public struct LiveActivityAgent: Equatable, Sendable {
 
 /// 即時動態與小工具的 model(#763):Agent 狀態進,一張內容出。
 ///
-/// - 一張、最多 5 列、需要你優先、過期規則都在 `LiveActivityRules`(與後台相同)。
+/// - 一張、最多 3 列、需要你優先、過期規則都在 `LiveActivityRules`(與後台相同)。
 /// - 本機只在 app 開著時看得到列表;app 在背景時由後台推播更新同一張(活動權杖經 `activityTokenChanged` 交給推播對帳)。
 /// - 登出:結束、清掉小工具內容、權杖交回 `nil`。
 @MainActor
@@ -135,7 +143,7 @@ public final class LiveActivityModel {
             if since[key]?.state != state { since[key] = (state, time) }
             rows.append(LiveActivityRow(
                 id: agent.paneID, agent: agent.kind, state: state, host: agent.hostName, pairing: agent.pairing, approvalId: nil,
-                updatedAt: since[key]?.at ?? time))
+                updatedAt: since[key]?.at ?? time, workspace: agent.workspace, tab: agent.tab))
         }
         since = since.filter { seen.contains($0.key) }
         let content = LiveActivityRules.compose(rows, now: time)

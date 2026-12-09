@@ -22,7 +22,7 @@ public final class LiveActivityTracker {
         self.pairings = pairings
     }
 
-    /// 列轉成即時動態用的 Agent:只取種類、狀態與主機(沒有標題、workspace、預覽)。Demo 主機的列略過。
+    /// 列轉成即時動態用的 Agent:只取種類、狀態、主機與使用者取的 Workspace、Tab 名稱(沒有對話標題、預覽)。Demo 主機的列略過。
     package static func agents(
         rows: [AgentRow], hostName: (HostSelection) -> String?, pairings: [String: String]
     ) -> [LiveActivityAgent] {
