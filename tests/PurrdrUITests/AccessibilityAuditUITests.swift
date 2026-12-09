@@ -18,7 +18,7 @@ final class AccessibilityAuditUITests: XCTestCase {
     func testAgentListSpaces() throws {
         for size in [nil, Self.ax5] {
             let app = XCUIApplication.launchAuditing(contentSize: size)
-            XCTAssertTrue(app.slowlyReveal(app.element("spaces.section.demo/w3")))
+            XCTAssertTrue(app.slowlyReveal(app.element("spaces.tab.demo/w3:t1")))
             try audit(app, "Agent 列表(Spaces)", contentSize: size)
             app.terminate()
         }
@@ -40,8 +40,8 @@ final class AccessibilityAuditUITests: XCTestCase {
     func testLayout() throws {
         for size in [nil, Self.ax5] {
             let app = XCUIApplication.launchAuditing(contentSize: size)
-            // w3 的 Tab 列在長列表下方(lazy):先露出它的段落標題,再點 Tab 列(同 SpacesUITests)。
-            XCTAssertTrue(app.reveal(app.element("spaces.section.demo/w3")))
+            // w3 的 Tab 列在長列表下方(lazy):先露出它,再點(同 SpacesUITests)。
+            XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w3:t1")))
             let tab = app.element("spaces.tab.demo/w3:t1")
             XCTAssertTrue(tab.waitUntilExists(timeout: 5))
             tab.tap()

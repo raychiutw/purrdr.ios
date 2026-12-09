@@ -22,6 +22,8 @@ final class MultiHostUITests: XCTestCase {
         let demoRow = app.element("spaces.tab.demo/w2:t1")
         XCTAssertTrue(demoRow.waitUntilExists(timeout: 15))
         XCTAssertTrue(app.scrollIntoView(row, search: .down, timeout: 15), "另一台主機同一個 pane 沒有自己的列")
+        // 兩行式的列較矮,列可能剛好落在底部的 tab bar 玻璃下:先捲到可點的位置再點(#1224)。
+        XCTAssertTrue(app.reveal(row), "列沒有捲到可點的位置")
         row.tap()
         XCTAssertTrue(app.conversationBar.waitUntilExists(timeout: 10))
         // 聊天頂端沒有標題(#739):以「需要你」的 Bash 核准卡(#762)確認開到的是那個聊天。
@@ -29,7 +31,7 @@ final class MultiHostUITests: XCTestCase {
         app.navigationBars.buttons.element(boundBy: 0).tap()
 
         XCTAssertTrue(app.scrollIntoView(row, search: .both, timeout: 15), "連不上的主機擋住了其他台的列")
-        XCTAssertTrue(app.element("spaces.section.\(Self.studio)/w2").label.contains("Studio Mac"), "段落標題沒有標示主機名")
+        XCTAssertTrue(row.label.contains("On Studio Mac, "), "列的朗讀句沒有完整主機名:\(row.label)")
         let error = app.element("agentList.error.\(Self.buildBox)")
         XCTAssertTrue(app.scrollIntoView(error, search: .down, timeout: 15), "沒有「主機名：原因」")
         XCTAssertTrue(error.label.hasPrefix("Build Box: "), error.label)

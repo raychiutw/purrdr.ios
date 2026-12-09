@@ -2,10 +2,10 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 
-/// Spaces(#275,原型 purrdr-screens 定案版;#501 起是聊天 tab 唯一的呈現):每個「主機圖示 主機 · workspace」一段，段內每個 Tab 一列(名稱與 ›)。
+/// 聊天列表(#275、#501;#1224 起是單一列表,ADR-0032):所有主機的 Tab 排成一份列表,一列一個 Tab,主機與 Workspace 在列的第二行。
 ///
 /// 點 Tab:只有一個 pane 直接開(以 `ChatRoute` 導覽，Agent 開對話、其他開 Pane 終端機，iPad 是對話欄選取);
-/// 多個 pane 開那個 Tab 的版面圖選 Pane。長按是 workspace 的動作(版面圖、重新命名、新 worktree、關閉)。
+/// 多個 pane 開那個 Tab 的版面圖選 Pane。長按選單含在此新增聊天、重新命名、關閉(Tab 與 Workspace)、版面圖、新 worktree。
 struct SpacesSectionsContent: View {
     /// 列表最上面的「需要你」段落(#531);沒有時 `nil`。
     var needsYou: NeedsYouSection?
@@ -24,25 +24,20 @@ struct SpacesSectionsContent: View {
         if let needsYou {
             needsYouSection(needsYou)
         }
-        ForEach(sections) { section in
-            Section {
-                ForEach(section.tabs) { tab in
-                    tabRow(tab, host: section.host)
-                        .workspaceActionsMenu(
-                            workspaceTarget(section),
-                            tab: TabTarget(tabID: tab.key, snapshot: model.snapshot(for: section.host), workspaceLabel: section.workspace),
-                            host: section.host, snapshot: model.snapshot(for: section.host), presentation: presentation,
-                            chats: TabChatActions(actions: model.actions(for: section.host), sessionIDs: tab.chatSessionIDs),
-                            openInNewWindow: newWindowAction(tab, host: section.host),
-                            actions: model.actions(for: section.host))
-                        .accessibilityIdentifier("spaces.tab.\(tab.id)")
-                }
-            } header: {
-                SpacesSectionHeader(section: section)
-                    .workspaceHeaderMenu(
-                        workspaceTarget(section), host: section.host, snapshot: model.snapshot(for: section.host),
-                        isReadOnly: model.actions(for: section.host)?.isReadOnly ?? false, presentation: presentation,
-                        newChatHere: newChatHere(section), actions: model.actions(for: section.host))
+        // 單一列表(#1224、ADR-0032):沒有 Workspace 或主機的段落標題,一筆聊天就是一個 Tab;
+        // 原本標題上的「在此新增聊天、重新命名、關閉」在列的長按選單。
+        Section {
+            ForEach(sections.flatMap { section in section.tabs.map { (section, $0) } }, id: \.1.id) { section, tab in
+                tabRow(tab, host: section.host)
+                    .workspaceActionsMenu(
+                        workspaceTarget(section),
+                        tab: TabTarget(tabID: tab.key, snapshot: model.snapshot(for: section.host), workspaceLabel: section.workspace),
+                        host: section.host, snapshot: model.snapshot(for: section.host), presentation: presentation,
+                        chats: TabChatActions(actions: model.actions(for: section.host), sessionIDs: tab.chatSessionIDs),
+                        openInNewWindow: newWindowAction(tab, host: section.host),
+                        actions: model.actions(for: section.host),
+                        newChatHere: newChatHere(section), includesWorkspaceActions: true)
+                    .accessibilityIdentifier("spaces.tab.\(tab.id)")
             }
         }
     }
@@ -131,31 +126,6 @@ private struct NeedsYouSectionHeader: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier("needsYou.section")
-    }
-}
-
-/// 段落標題：主機圖示與「主機 · workspace」(標為 header,VoiceOver 可以在 workspace 之間跳)。
-private struct SpacesSectionHeader: View {
-    let section: SpacesSection
-
-    var body: some View {
-        HStack(spacing: 6) {
-            HostIconBadge(section.hostIcon, diameter: 20)
-            Text(verbatim: "\(section.hostName) · \(section.workspace)")
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        // 固定的次要文字色(系統 section header 的灰色對比不到 4.5:1,audit「nearly passed」);不轉大寫。
-        .font(.subheadline)
-        // 段落標題是分組用的次要文字:放大到 accessibility1 為止(與頭像同上限),AX5 不會折成好幾行。
-        .dynamicTypeSize(...AgentStatusAvatar.largestTypeSize)
-        .foregroundStyle(Color.secondaryText)
-        .textCase(nil)
-        // 整列寬都能長按(標題的長按選單,#456)。
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
-        .accessibilityIdentifier("spaces.section.\(section.id)")
     }
 }
 

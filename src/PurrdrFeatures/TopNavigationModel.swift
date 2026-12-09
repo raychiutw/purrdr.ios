@@ -338,7 +338,7 @@ public final class TopNavigationModel {
         isNewChatOpen = true
     }
 
-    /// Workspace 標題選單的「在此新增聊天」:推入新增聊天,預選那台主機與 Workspace。
+    /// 列長按選單的「在此新增聊天」:推入新增聊天,預選那台主機與 Workspace。
     public func startNewChat(inWorkspace workspaceID: String, on host: HostSelection) {
         openNewChat()
         newChatPreselection = NewChatPreselection(host: host, workspaceID: workspaceID)

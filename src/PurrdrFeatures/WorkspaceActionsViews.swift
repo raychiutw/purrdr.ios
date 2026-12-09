@@ -21,6 +21,8 @@ final class WorkspacePresentation {
         var workspaceID: String
         var label: String
         var sessionIDs: [String]
+        /// 從哪一列的選單發出(單一列表,#1224:同一個 Workspace 有很多列,確認對話框只錨定在發出請求的那一列);沒有列(`anchorTabID` 為 `nil`)時對所有列都不顯示。
+        var anchorTabID: String?
     }
 
     var sheet: Sheet?
@@ -119,19 +121,26 @@ extension View {
     /// 接著版面圖，其餘同列的 workspace 動作。
     ///
     /// Tab 可能有多個 Agent:釘選與靜音作用在底下所有 Agent 的聊天(`sessionIDs`,沒有 session 時不顯示)。
-    /// 改名改的是這個 Tab;Workspace 名稱在段落標題的長按選單(`workspaceHeaderMenu`,#456)。`tab` 為 nil(沒有 Tab 的 pane)時沒有改名項目。
+    /// 改名改的是這個 Tab;Workspace 的改名、關閉等在同一個選單(單一列表沒有段落標題,#1224)。`tab` 為 nil(沒有 Tab 的 pane)時沒有改名項目。
     func workspaceActionsMenu(
         _ target: WorkspaceTarget, tab: TabTarget?, host: HostSelection, snapshot: HostSnapshot?, presentation: WorkspacePresentation,
-        chats: TabChatActions? = nil, openInNewWindow: (() -> Void)? = nil, actions: WorkspaceActionsModel? = nil
+        chats: TabChatActions? = nil, openInNewWindow: (() -> Void)? = nil, actions: WorkspaceActionsModel? = nil,
+        newChatHere: (() -> Void)? = nil, includesWorkspaceActions: Bool = false
     ) -> some View {
         modifier(CloseTabDialog(presentation: presentation, tab: tab, actions: actions))
+        .modifier(CloseWorkspaceDialog(presentation: presentation, target: target, anchorTabID: tab?.tabID, actions: actions))
         .contextMenu {
-            let buttons = WorkspaceButtons(target: target, host: host, snapshot: snapshot, presentation: presentation)
-            let level = WorkspaceMenuLevel.tab(hasNewWindow: openInNewWindow != nil, hasChats: chats != nil, hasTab: tab != nil)
+            let isReadOnly = actions?.isReadOnly ?? false
+            let buttons = WorkspaceButtons(
+                target: target, host: host, snapshot: snapshot, presentation: presentation, isReadOnly: isReadOnly, anchorTabID: tab?.tabID)
+            let level = WorkspaceMenuLevel.tab(
+                hasNewWindow: openInNewWindow != nil, hasChats: chats != nil, hasTab: tab != nil,
+                canStartChat: newChatHere != nil, includesWorkspaceActions: includesWorkspaceActions)
             // 項目由 `WorkspaceMenuLevel` 一處決定(#536);「版面圖」前的分隔線只在前面有新視窗或釘選靜音時出現。
             ForEach(level.entries, id: \.self) { entry in
                 if entry == .showLayout, openInNewWindow != nil || chats != nil { Divider() }
-                buttons.view(for: entry, tab: tab, chats: chats, openInNewWindow: openInNewWindow)
+                if entry == .renameWorkspace { Divider() }
+                buttons.view(for: entry, tab: tab, chats: chats, openInNewWindow: openInNewWindow, newChatHere: newChatHere)
             }
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -140,29 +149,6 @@ extension View {
                     .closeTab(tab, inSwipe: true)
             }
         }
-    }
-
-    /// Spaces 檢視段落標題的長按選單(#456):List 的段落標題掛不上 `contextMenu`，
-    /// 所以標題本身是 `Menu`(輕點不做事、長按出選單):重新命名 Workspace…、版面圖、新 worktree、關閉。
-    /// VoiceOver 另有「重新命名 Workspace…」自訂動作。唯讀裝置的改動項目停用。
-    func workspaceHeaderMenu(
-        _ target: WorkspaceTarget, host: HostSelection, snapshot: HostSnapshot?, isReadOnly: Bool, presentation: WorkspacePresentation,
-        newChatHere: (() -> Void)? = nil, actions: WorkspaceActionsModel? = nil
-    ) -> some View {
-        let buttons = WorkspaceButtons(target: target, host: host, snapshot: snapshot, presentation: presentation, isReadOnly: isReadOnly)
-        return Menu {
-            ForEach(WorkspaceMenuLevel.workspace(canStartChat: newChatHere != nil).entries, id: \.self) { entry in
-                if entry == .closeWorkspace { Divider() }
-                buttons.view(for: entry, tab: nil, chats: nil, openInNewWindow: nil, newChatHere: newChatHere)
-            }
-            if isReadOnly { Text(WorkspaceActionsModel.readOnlyMessage) }
-        } label: {
-            self
-        } primaryAction: {}
-        .modifier(CloseWorkspaceDialog(presentation: presentation, target: target, actions: actions))
-        .buttonStyle(HeaderPressStyle())
-        .accessibilityHint(Text("Double-tap and hold to show Workspace actions"))
-        .accessibilityAction(named: Text("Rename Workspace…")) { if !isReadOnly { buttons.askWorkspaceName() } }
     }
 
     /// 呈現 workspace 操作的 sheet、確認與錯誤。`actions` 依主機取得該主機的操作;
@@ -188,6 +174,8 @@ private struct WorkspaceButtons {
     let presentation: WorkspacePresentation
     /// 唯讀裝置：改到主機的操作(改名、建立 worktree、關閉)停用。
     var isReadOnly = false
+    /// 單一列表(#1224):發出「關閉 Workspace」的那一列(確認對話框錨定用)。
+    var anchorTabID: String?
 
     /// 依選單項目(`WorkspaceMenuEntry`)給對應的按鈕。
     @ViewBuilder
@@ -284,7 +272,8 @@ private struct WorkspaceButtons {
     func close(title: LocalizedStringKey, role: ButtonRole?) -> some View {
         Button(title, systemImage: "xmark.circle", role: role) {
             presentation.host = host
-            presentation.closeRequest = .init(workspaceID: target.workspaceID, label: target.label, sessionIDs: target.sessionIDs)
+            presentation.closeRequest = .init(
+                workspaceID: target.workspaceID, label: target.label, sessionIDs: target.sessionIDs, anchorTabID: anchorTabID)
         }
         .disabled(isReadOnly)
     }
@@ -303,44 +292,6 @@ private struct WorkspaceButtons {
             presentation.sheet = .worktree(workspaceID: target.workspaceID, label: target.label)
         }
         .disabled(isReadOnly)
-    }
-}
-
-/// Workspace 標題長按的觸覺時機(#547):觸覺要在選單出現時才給,不是按下就給。
-/// 選單一出現,系統就接手觸控、按壓結束;所以按壓持續超過長按門檻才結束,就當作選單出現了(短按放開不算)。
-enum WorkspaceHeaderHaptic {
-    /// 系統長按叫出選單的大約時間,略取小一點以免漏掉。
-    static let menuAppearDelay: TimeInterval = 0.35
-
-    static func menuAppeared(afterPressLasting duration: TimeInterval) -> Bool {
-        duration >= menuAppearDelay
-    }
-}
-
-/// Workspace 段落標題(`Menu`)的按下反饋(#536):按住時淡灰底高亮;選單出現時輕觸覺(#547)。
-private struct HeaderPressStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        HeaderPressBody(configuration: configuration)
-    }
-}
-
-private struct HeaderPressBody: View {
-    let configuration: ButtonStyleConfiguration
-    @State private var pressStart: Date?
-    @State private var menuAppearances = 0
-
-    var body: some View {
-        configuration.label
-            .background(configuration.isPressed ? Color.primary.opacity(0.12) : Color.clear)
-            .onChange(of: configuration.isPressed) { _, pressed in
-                if pressed {
-                    pressStart = Date()
-                } else if let start = pressStart {
-                    pressStart = nil
-                    if WorkspaceHeaderHaptic.menuAppeared(afterPressLasting: Date().timeIntervalSince(start)) { menuAppearances += 1 }
-                }
-            }
-            .sensoryFeedback(.impact(weight: .light), trigger: menuAppearances)
     }
 }
 
@@ -553,19 +504,25 @@ struct NewWorktreeSheet: View {
     }
 }
 
-/// 關閉 Workspace 的確認(#625):掛在觸發的段落標題上,錨定在標題;只有發出請求的那個 Workspace 的標題顯示。
+/// 關閉 Workspace 的確認(#625、#1224):掛在觸發的那一列上,錨定在那一列;同一個 Workspace 的其他列不顯示。
 private struct CloseWorkspaceDialog: ViewModifier {
     @Bindable var presentation: WorkspacePresentation
     let target: WorkspaceTarget
+    /// 這個修飾符掛在哪一列(`nil` 表示沒有列);請求的 `anchorTabID` 相同才顯示。
+    let anchorTabID: String?
     let actions: WorkspaceActionsModel?
 
+    private func matches(_ request: WorkspacePresentation.CloseRequest?) -> Bool {
+        request?.workspaceID == target.workspaceID && request?.anchorTabID == anchorTabID
+    }
+
     func body(content: Content) -> some View {
-        // confirmationDialog:anchor 由段落標題的長按選單觸發,對話框錨定在那個標題
+        // confirmationDialog:anchor 由列的長按選單觸發,對話框錨定在那一列
         content.confirmationDialog(
             Text("Close “\(presentation.closeRequest?.label ?? "")”?"),
             isPresented: Binding(
-                get: { presentation.closeRequest?.workspaceID == target.workspaceID },
-                set: { if !$0, presentation.closeRequest?.workspaceID == target.workspaceID { presentation.closeRequest = nil } }),
+                get: { matches(presentation.closeRequest) },
+                set: { if !$0, matches(presentation.closeRequest) { presentation.closeRequest = nil } }),
             titleVisibility: .visible, presenting: presentation.closeRequest
         ) { request in
             Button("Close Workspace", role: .destructive) {
