@@ -11,10 +11,10 @@ extension View {
                 get: { flow.pendingExternalEntry != nil },
                 set: { if !$0 { flow.keepGuideAgainstExternalEntry() } })
         ) {
-            Button("Discard and Open Link", role: .destructive) { flow.acceptExternalEntry() }
+            Button("Discard and Add That Host", role: .destructive) { flow.acceptExternalEntry() }
             Button("Keep Adding", role: .cancel) { flow.keepGuideAgainstExternalEntry() }
         } message: {
-            Text("A link wants to add a host. What you’ve entered so far will be lost.")
+            Text("Someone sent a link to add a host. Adding that host will lose what you’ve entered. If you keep adding, the link won’t be kept. Tap it again when you need it.")
         }
     }
 }

@@ -1,24 +1,24 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "A link wants to add a host. What you’ve entered so far will be lost." : {
+    "Someone sent a link to add a host. Adding that host will lose what you’ve entered. If you keep adding, the link won’t be kept. Tap it again when you need it." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "有連結想新增主機。目前填的內容會消失。"
+            "value" : "有連結想新增主機。新增那台主機會丟掉目前填的內容；選繼續新增則不會保留這個連結，需要時請再點一次連結。"
           }
         }
       }
     },
-    "Discard and Open Link" : {
+    "Discard and Add That Host" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "放棄並開啟連結"
+            "value" : "放棄並新增那台主機"
           }
         }
       }

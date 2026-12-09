@@ -296,6 +296,48 @@ final class AddHostGuideUITests: XCTestCase {
         }
     }
 
+    /// 引導進行中收到 `purrdr://pair` 連結(F10、#1163、ADR-0029 第三節):已填位址時先問,選「繼續新增」保留已填內容,
+    /// 再收到一次選「放棄並新增那台主機」才換成匯入頁。走真實接線(`openPendingImport` → `SettingsFlow` → 引導畫面登記)。
+    @MainActor
+    func testExternalLinkDuringGuideAsksBeforeDiscarding() {
+        let app = XCUIApplication.launchUITesting(flags: [])
+        let link = URL(string: "purrdr://pair?address=https%3A%2F%2Fstudio.tail1234.ts.net&code=K7QM-2XPA")!
+        openGuide(app)
+        app.buttons["guide.option.macOS"].tapWhenReady()
+        app.buttons["guide.option.ssh"].tapWhenReady()
+        app.buttons["guide.option.tailscale"].tapWhenReady()
+        app.buttons["guide.next"].tapWhenReady()
+        let address = app.textFields["guide.field.address"]
+        XCTAssertTrue(address.waitUntilExists(timeout: 5))
+        address.tap()
+        address.typeEnglish("my-mac")
+
+        openLinkInBackground(app, link)
+        let alert = app.alerts["Discard the Host You’re Adding?"]
+        XCTAssertTrue(alert.waitUntilExists(timeout: 10), "引導進行中收到連結沒有先問\n\(app.debugDescription)")
+        XCTAssertTrue(alert.staticTexts.matching(NSPredicate(format: "label CONTAINS 'won’t be kept'")).firstMatch.exists, "沒有說明連結不會保留")
+        alert.buttons["Keep Adding"].tap()
+        XCTAssertTrue(alert.waitUntilGone(timeout: 5))
+        XCTAssertEqual(app.textFields["guide.field.address"].value as? String, "my-mac", "選繼續新增後已填內容不見了")
+        XCTAssertFalse(app.staticTexts["guide.target"].exists, "選繼續新增卻換成了匯入頁")
+
+        openLinkInBackground(app, link)
+        XCTAssertTrue(alert.waitUntilExists(timeout: 10), "第二次收到連結沒有再問")
+        alert.buttons["Discard and Add That Host"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["guide.target"].waitUntilExists(timeout: 10), "選放棄後沒有進入匯入頁\n\(app.debugDescription)")
+        XCTAssertFalse(app.textFields["guide.field.address"].exists)
+    }
+
+    /// 以系統開連結(不重新啟動 app,畫面狀態保留);`XCUIApplication.open` 會重啟 app、丟掉進行中的引導。
+    @MainActor
+    private func openLinkInBackground(_ app: XCUIApplication, _ url: URL) {
+        XCUIDevice.shared.system.open(url)
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let confirm = springboard.alerts.buttons["Open"]
+        if confirm.waitForExistence(timeout: 5) { confirm.tap() }
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "app 沒有回到前景")
+    }
+
     @MainActor
     private func step(_ name: String, _ body: () -> Void) {
         XCTContext.runActivity(named: name) { _ in body() }
