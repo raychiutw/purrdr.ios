@@ -72,7 +72,9 @@ final class DailySmokeUITests: XCTestCase {
             let weather = app.element("spaces.tab.demo/w2:t1")
             let notes = app.element("spaces.tab.demo/w3:t1")
             XCTAssertTrue(app.reveal(weather) && app.reveal(notes) && app.reveal(ledger), "列表沒有三個 Demo 聊天")
-            // 預設:需要你的(weather-app、notes〔3 秒後變需要你,時間為空〕)在完成(ledger)前面。
+            // notes 會在一段時間後才變成需要你:先等它的狀態,斷言才不依賴時機。
+            XCTAssertTrue(UITestWait.until(timeout: 15) { notes.label.contains("Needs You") }, "notes 沒有變成需要你:\(notes.label)")
+            // 預設:需要你的(weather-app、notes〔時間為空〕)在完成(ledger)前面。
             XCTAssertLessThan(weather.frame.minY, ledger.frame.minY, "預設排序:需要你的聊天沒有在完成前面")
             XCTAssertLessThan(notes.frame.minY, ledger.frame.minY, "預設排序:需要你的聊天沒有在完成前面")
             app.buttons["toolbar.currentHost"].firstMatch.tap()

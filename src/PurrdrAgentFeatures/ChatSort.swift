@@ -46,6 +46,15 @@ public enum ChatStatusOrder {
         }
     }
 
+    /// 「需要你優先」的單一比較器(聊天列表與即時動態 #1227 共用):狀態級別小的在前,同級內最近活動在前。
+    /// 回傳 `lhs` 是否應排在 `rhs` 前面;級別與時間都相同時為 `nil`(由呼叫端維持原順序)。輸入只要級別與時間,不綁 Tab。
+    public static func isOrderedBefore(
+        _ lhs: (tier: Int, time: AgentRow.Time?), _ rhs: (tier: Int, time: AgentRow.Time?)
+    ) -> Bool? {
+        if lhs.tier != rhs.tier { return lhs.tier < rhs.tier }
+        return isMoreRecent(lhs.time, than: rhs.time)
+    }
+
     /// 最近活動:`now`(工作中)最前,其次日期新到舊,沒有時間的最後。回傳 `lhs` 是否應排在 `rhs` 前面;兩者相等時為 `nil`。
     public static func isMoreRecent(_ lhs: AgentRow.Time?, than rhs: AgentRow.Time?) -> Bool? {
         func key(_ time: AgentRow.Time?) -> Date {
@@ -67,9 +76,8 @@ public enum ChatSort {
             let (a, b) = (lhs.element, rhs.element)
             switch order {
             case .needsYouFirst:
-                let (ta, tb) = (ChatStatusOrder.tier(of: a), ChatStatusOrder.tier(of: b))
-                if ta != tb { return ta < tb }
-                if let recent = ChatStatusOrder.isMoreRecent(a.agent?.time, than: b.agent?.time) { return recent }
+                if let before = ChatStatusOrder.isOrderedBefore(
+                    (ChatStatusOrder.tier(of: a), a.agent?.time), (ChatStatusOrder.tier(of: b), b.agent?.time)) { return before }
             case .recent:
                 if let recent = ChatStatusOrder.isMoreRecent(a.agent?.time, than: b.agent?.time) { return recent }
             case .host:
