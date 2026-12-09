@@ -36,6 +36,7 @@ struct SpacesSectionsContent: View {
                 actionableRow(tab, justNow: tab.id == model.justNowTabID)
             }
         }
+        // confirmationDialog:anchor 從列的長按選單觸發,沒有單一的按鈕可掛,掛在列表區塊(iOS 26 是置中的 popover)
         .confirmationDialog(
             "Live Activity Is Full", isPresented: Binding(get: { replacingLiveActivity != nil }, set: { if !$0 { replacingLiveActivity = nil } }),
             titleVisibility: .visible, presenting: replacingLiveActivity
@@ -44,6 +45,7 @@ struct SpacesSectionsContent: View {
             ForEach(model.liveActivity.choices, id: \.self) { old in
                 Button(old.title) { model.liveActivity.replace(old, with: Self.liveActivityChoice(for: tab)) }
             }
+            Button("Cancel", role: .cancel) {}
         } message: { tab in
             Text("Choose a chat to replace with “\(tab.title)”.")
         }

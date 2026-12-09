@@ -68,12 +68,13 @@ struct LiveActivitySettingsPage: View {
                         .accessibilityIdentifier("settings.liveActivity.remove.\(index)")
                 }
                 .swipeActions(edge: .trailing) {
-                    Button("Remove", role: .destructive) { selection.remove(choice) }
+                    Button("Remove") { selection.remove(choice) }
+                        .tint(.red)
                 }
             }
         } header: {
             Text("Chats in Live Activity")
-        } footer: {
+        } footer: { // help:exempt 驗收要求的上限提示(#1228);自動挑選時的一句狀態
             VStack(alignment: .leading, spacing: 4) {
                 Text("Up to 3 chats. \(selection.choices.count) of 3 chosen.")
                     .accessibilityIdentifier("settings.liveActivity.limit")
@@ -127,7 +128,7 @@ struct LiveActivityHintSection: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondaryText)
                 Button("Got It") { selection.acknowledgeHint() }
-                    .buttonStyle(.bordered)
+                    .secondaryInlineButton()
                     .accessibilityIdentifier("liveActivity.hint.dismiss")
             }
             .padding(.vertical, 4)

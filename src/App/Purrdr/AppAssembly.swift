@@ -103,7 +103,8 @@ enum AppAssembly {
             merged: hosts.agentList, model: liveActivity, pairings: { push.store.pairings },
             knownHosts: {
                 guard hosts.isLoaded else { return nil }
-                return Set(hosts.hosts.map { HostSelection.host($0.id).storedValue } + (hosts.isDemoMode ? [HostSelection.demo.storedValue] : []))
+                // 已存的主機,加上列表正在列的主機(Demo 模式的範例主機不是已存主機;Demo 中真實主機被收起來,但還在已存清單裡)。
+                return Set(hosts.hosts.map { HostSelection.host($0.id).storedValue } + hosts.agentList.hostFilterOptions.map(\.id.storedValue))
             },
             activityListChanged: { push.setActivityList($0) })
         localState.attach(push: push, hostSync: hostSync, pushModels: { hosts.hostPushes.map(\.model) }, liveActivity: liveActivity)
