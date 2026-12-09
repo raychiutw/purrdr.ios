@@ -14,9 +14,9 @@ final class ShellCommandUITests: XCTestCase {
 
     /// 打 `!` 開頭時輸入列上方有提示;送出後出現終端機風格的區塊，長按可複製輸出或指令。
     /// 接著機密偵測(#302):送出像含有密鑰的訊息時底部升起說明 sheet(類別與行號，不顯示內容),
-    /// 「返回編輯」放回輸入框,「仍要送出」照常送出;最後「⋯」→ 做完再送(#626):不能用的原因寫在開關下方，不跳 alert。
+    /// 「返回編輯」放回輸入框,「仍要送出」照常送出;最後接變更頁評論(做完再送的入口已從「⋯」選單移除,#1193)。
     @MainActor
-    func testShellBlockSecretCheckSendWhenDoneReasonThenChangesComment() {
+    func testShellBlockSecretCheckThenChangesComment() {
         let app = XCUIApplication.launchUITesting()
         let row = app.element("spaces.tab.demo/w1:t1")
         XCTAssertTrue(app.reveal(row), "沒有看到 Demo 主機的 Agent")
@@ -82,19 +82,6 @@ final class ShellCommandUITests: XCTestCase {
         let sent = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", message)).firstMatch
         XCTAssertTrue(sent.waitUntilExists(timeout: 10), "仍要送出後應送出這則訊息")
         XCTAssertNotEqual(text.value as? String, message, "送出後輸入框應清空")
-
-        // 做完再送:SSH(Demo)主機沒有主機服務,原因寫在開關下方。
-        app.conversationMoreItem("menu.sendWhenDone").tap()
-        let toggle = app.element("status.sendWhenDone")
-        XCTAssertTrue(toggle.waitUntilExists(timeout: 10), "做完再送 sheet 沒有開關")
-        let reason = app.element("status.sendWhenDone.reason")
-        XCTAssertTrue(reason.waitUntilExists(timeout: 10), "沒有寫在開關下方的原因")
-        XCTAssertTrue(reason.label.contains("host service"), reason.label)
-        toggle.tap()
-        XCTAssertFalse(app.alerts.firstMatch.waitUntilExists(timeout: 2), "點停用的開關不該跳 alert")
-        XCTAssertNotEqual(toggle.value as? String, "On", "停用的開關不該開啟")
-        app.buttons["sheet.close"].tap()
-        XCTAssertTrue(toggle.waitUntilGone(timeout: 5), "做完再送 sheet 沒有關閉")
 
         // 變更頁(#310;原 ChangesUITests):git 變更清單 → 單檔 diff,在行上寫評論後送給 Agent。
         app.conversationMoreItem("changes.open").tap()

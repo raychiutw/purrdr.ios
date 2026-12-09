@@ -389,14 +389,14 @@ extension XCUIApplication {
         navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
     }
 
-    /// 打開對話右上角的「更多」選單並回傳其中的項目(`changes.open`、`layout.show`,#381;終端機在頂列,用 `openConversationTerminal`,#844)。
+    /// 打開對話右上角的「更多」選單並回傳其中的項目(`changes.open`,#381;做完再送與顯示版面已移除,#1193;終端機在頂列,用 `openConversationTerminal`,#844)。
     @MainActor
     func conversationMoreItem(_ identifier: String, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         // 系統選單分段後不帶項目的 identifier,以標題(英文)找。
         let titles = [
             "menu.usage": "Usage & Context", "menu.permissionMode": "Permission Mode", "menu.model": "Model & Effort",
-            "menu.sendWhenDone": "Send When Done", "menu.todos": "Todos", "menu.backgroundAgents": "Background Agents",
-            "changes.open": "Git Changes", "layout.show": "Show Layout",
+            "menu.todos": "Todos", "menu.backgroundAgents": "Background Agents",
+            "changes.open": "Git Changes",
         ]
         let item = buttons.matching(NSPredicate(format: "identifier == %@ OR label BEGINSWITH %@", identifier, (titles[identifier] ?? identifier) + ",")).firstMatch
         // 選單內容在打開當下就定了:項目依聊天讀到的狀態(Agent 種類、模型)出現,還沒讀到就收起來重開。

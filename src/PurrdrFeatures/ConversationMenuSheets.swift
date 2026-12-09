@@ -2,12 +2,12 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 
-/// 「⋯」選單點開的 sheet(#515):權限模式、做完再送、待辦、背景子 Agent。用量用 `ConversationUsageSheet`,模型與思考深度用 `ModelSheet`(同輸入框的模型膠囊)。
+/// 「⋯」選單點開的 sheet(#515):權限模式、待辦、背景子 Agent。用量用 `ConversationUsageSheet`,模型與思考深度用 `ModelSheet`(同輸入框的模型膠囊)。
 ///
 /// 每個 sheet 的**內容**是可單獨嵌入的 view(`…ContentView`,不含 NavigationStack、關閉鈕與 toolbar);
 /// sheet(`ConversationMenuSheet`)只是容器,聊天面板(#617)放同一批內容。
 enum ConversationMenuSheetKind: String, Identifiable {
-    case permissionMode, sendWhenDone, todos, backgroundAgents
+    case permissionMode, todos, backgroundAgents
     var id: String { rawValue }
 }
 
@@ -32,39 +32,6 @@ struct PermissionModeSections: View {
             PermissionModeSection(model: model, onSwitched: onSwitched)
         } else if let policy = model.approvalPolicy {
             ApprovalPolicySection(policy: policy)
-        }
-    }
-}
-
-/// 做完再送內容:開關與說明。
-struct SendWhenDoneContentView: View {
-    let model: ConversationModel
-
-    var body: some View {
-        List { SendWhenDoneSections(model: model) }
-            .appSheetList()
-    }
-}
-
-/// 做完再送的 List 內容(不含 List 本身):做完再送 sheet 用。
-struct SendWhenDoneSections: View {
-    let model: ConversationModel
-
-    var body: some View {
-        if let sendWhenDone = model.sendWhenDone {
-            Section {
-                SendWhenDoneToggle(model: sendWhenDone)
-            } footer: {
-                if let reason = sendWhenDone.availability.unavailabilityReason {
-                    // 不能用的原因直接寫在開關下方,不跳 alert(#626)。
-                    Text(reason)
-                        .accessibilityIdentifier("status.sendWhenDone.reason")
-                } else if model.isReadOnly {
-                    Text("This device is paired read-only, so it can’t queue messages.")
-                } else {
-                    Text("Queues your message and sends it when the agent is done.")
-                }
-            }
         }
     }
 }
@@ -140,7 +107,7 @@ struct ConversationMenuSheet: View {
                     DelegationDestination(route: route, conversation: model)
                 }
         }
-        .appSheet(detents: kind == .permissionMode || kind == .sendWhenDone ? [.medium, .large] : [.large])
+        .appSheet(detents: kind == .permissionMode ? [.medium, .large] : [.large])
         .accessibilityIdentifier("menu.sheet.\(kind.rawValue)")
     }
 
@@ -149,8 +116,6 @@ struct ConversationMenuSheet: View {
         switch kind {
         case .permissionMode:
             PermissionModeContentView(model: model) { dismiss() }
-        case .sendWhenDone:
-            SendWhenDoneContentView(model: model)
         case .todos:
             let progress = model.statusSummary.sheet.progress
             TodosContentView(progress: progress)
@@ -164,7 +129,6 @@ struct ConversationMenuSheet: View {
     private var title: LocalizedStringKey {
         switch kind {
         case .permissionMode: "Permission Mode"
-        case .sendWhenDone: "Send When Done"
         case .todos: "Todos"
         case .backgroundAgents: "Background Agents"
         }
@@ -174,7 +138,7 @@ struct ConversationMenuSheet: View {
 extension ConversationModel {
     /// 「⋯」選單的輸入(#515):把聊天狀態換成純值,項目與副標的規則在 `ConversationMoreMenuPlan`。
     func moreMenuInput(
-        usageSummary: UsageSummary?, canShowLayout: Bool
+        usageSummary: UsageSummary?
     ) -> ConversationMoreMenuPlan.Input {
         var input = ConversationMoreMenuPlan.Input()
         input.usageSummary = usageSummary
@@ -190,11 +154,6 @@ extension ConversationModel {
             input.modelSubtitle = modelSummary
         }
         let sheet = statusSummary.sheet
-        if sheet.hasSendWhenDone, let sendWhenDone {
-            input.hasSendWhenDone = true
-            input.queuedCount = sendWhenDone.items.count
-            input.sendWhenDoneIsOn = sendWhenDone.isEnabled
-        }
         input.todoDone = sheet.progress.todoDone
         input.todoTotal = sheet.progress.todoTotal
         if let pane = sheet.backgroundAgents, !pane.rows.isEmpty {
@@ -202,7 +161,6 @@ extension ConversationModel {
             input.runningBackgroundAgents = pane.rows.filter { $0.state == .running }.count
         }
         input.isReadOnlyDevice = isReadOnly
-        input.canShowLayout = canShowLayout
         input.gitSubtitle = gitSubtitle
         input.gitIsEnabled = gitMenu.isEnabled && canOpenChanges
         return input

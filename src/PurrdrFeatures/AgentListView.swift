@@ -1,6 +1,9 @@
 import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
+#if canImport(UIKit)
+import UIKit
+#endif
 
 /// 聊天 tab 頂列的動作(#499):由 `TopNavigationView` 提供,列表本身不知道有哪些 sheet。
 package struct ChatTopBarActions {
@@ -406,8 +409,10 @@ public struct AgentListView: View {
 
 /// 持有對話 model 的容器:navigationDestination 的內容可能被重建，model 只在第一次建立。
 ///
-/// `window` 有值時(split view 的對話欄)，終端機推入與否也記在視窗的導覽狀態(Command-Shift-T 也能打開);
-/// `route` 是這個聊天(用來比對視窗要開的終端機)。
+/// 聊天與這個 Pane 的終端機是**同一頁的兩種模式**(#1193):切換只換內容、不推導覽層,所以左上返回一律回聊天列表;
+/// 對話 model 與聊天畫面在終端機模式時仍留著(只是隱藏),切回來閱讀位置與草稿都在。
+/// `window` 有值時(split view 的對話欄)，終端機模式也記在視窗的導覽狀態(Command-Shift-T 也能切到終端機);
+/// `route` 是這個聊天(用來比對視窗要開的終端機)。`initialMode` 是上次用的模式,`modeChanged` 在切換時通知呼叫端記下。
 struct ConversationScreen: View {
     @State private var model: ConversationModel
     /// 同一台主機上某個 Pane 的終端機 model(pane id、標題)。
@@ -417,12 +422,6 @@ struct ConversationScreen: View {
     @State private var terminal: PaneTerminalModel?
     /// 推入中的變更頁(#310)。
     @State private var changes: ChangesModel?
-    /// 更多選單的「顯示版面」(#381):讀聊天所在主機的 snapshot(開啟當下，不即時更新);沒有時不顯示這一項。
-    let layoutSnapshot: (@MainActor () -> HostSnapshot?)?
-    /// 版面圖選了 Pane 之後的動作(開那個 Pane)。
-    let openLayoutTarget: (@MainActor (PaneOpenTarget) -> Void)?
-    @State private var showsLayout = false
-    @State private var pendingLayoutTarget: PaneOpenTarget?
     /// 用量環與面板(#513、#617):這個聊天的 Agent 在這台主機的方案用量(沒有來源時是 `nil`)。
     @Environment(\.usageSections) private var usageContext
     @Environment(\.usageHost) private var usageHost
@@ -430,35 +429,49 @@ struct ConversationScreen: View {
     @State private var usageSection: UsageSectionModel?
     @State private var showsUsage = false
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    /// 「⋯」選單開的 sheet(#515):權限模式、做完再送、待辦、背景子 Agent;模型與思考深度另用 `isChoosingModel`(同輸入框的模型膠囊)。
+    /// 「⋯」選單開的 sheet(#515):權限模式、待辦、背景子 Agent;模型與思考深度另用 `isChoosingModel`(同輸入框的模型膠囊)。
     @State private var menuSheet: ConversationMenuSheetKind?
     @State private var isChoosingModel = false
+
+    /// 切換模式時通知呼叫端(記住每個聊天上次的模式,#1193)。
+    let modeChanged: (@MainActor (ChatPaneMode) -> Void)?
 
     init(
         model: @autoclosure () -> ConversationModel, makeTerminal: (@MainActor (String, String) -> PaneTerminalModel)?,
         window: TopNavigationModel? = nil, route: ChatRoute? = nil,
-        layoutSnapshot: (@MainActor () -> HostSnapshot?)? = nil, openLayoutTarget: (@MainActor (PaneOpenTarget) -> Void)? = nil
+        initialMode: ChatPaneMode = .chat, modeChanged: (@MainActor (ChatPaneMode) -> Void)? = nil
     ) {
-        self.layoutSnapshot = layoutSnapshot
-        self.openLayoutTarget = openLayoutTarget
-        _model = State(wrappedValue: model())
+        let conversation = model()
+        _model = State(wrappedValue: conversation)
         self.makeTerminal = makeTerminal
         self.window = window
         self.route = route
+        self.modeChanged = modeChanged
+        // 上次停在終端機就直接以終端機模式開啟(不先閃一下聊天)。
+        if initialMode == .terminal, let makeTerminal {
+            _terminal = State(initialValue: makeTerminal(conversation.paneID, Self.terminalTitle(of: conversation)))
+        }
+    }
+
+    private static func terminalTitle(of model: ConversationModel) -> String {
+        model.title.isEmpty ? model.paneID : model.title
     }
 
     var body: some View {
-        ConversationView(model: model)
+        modes
             .toolbar {
-                // 右上角一顆玻璃膠囊 [用量環｜終端機｜⋯](#513、#844,同一個 ToolbarItemGroup 由系統合成):「⋯」是 Git 變更、顯示版面(#381)。
-                ToolbarItemGroup(placement: .primaryAction) {
-                    // 進入聊天準備超過約 0.4 秒才出現(#940);此時用量環讓出轉圈、顯示空軌道(#1123),頂列同一時間只有一個轉圈。
-                    if model.showsOpenProgress {
-                        ProgressView().accessibilityIdentifier("conversation.openProgress")
+                // 右上角一顆玻璃膠囊 [用量環｜終端機｜⋯](#513、#844,同一個 ToolbarItemGroup 由系統合成):「⋯」是權限模式、模型、Git 變更等。
+                // 終端機模式的頂列由終端機畫面自己放(只有「聊天」與字級,#1193)。
+                if terminal == nil {
+                    ToolbarItemGroup(placement: .primaryAction) {
+                        // 進入聊天準備超過約 0.4 秒才出現(#940);此時用量環讓出轉圈、顯示空軌道(#1123),頂列同一時間只有一個轉圈。
+                        if model.showsOpenProgress {
+                            ProgressView().accessibilityIdentifier("conversation.openProgress")
+                        }
+                        usageRing
+                        terminalButton
+                        moreMenu
                     }
-                    usageRing
-                    terminalButton
-                    moreMenu
                 }
             }
             .task(id: UsageLifecycleKey(active: scenePhase == .active, agentKind: model.agentKind)) { startUsage() }
@@ -478,24 +491,6 @@ struct ConversationScreen: View {
                 menuSheet = .backgroundAgents
             }
             .task(id: model.canOpenChanges) { await model.refreshGitMenu() }
-            // 顯示版面是下一頁(#619):從聊天再往下一層,左上「<」回聊天。
-            .navigationDestination(isPresented: $showsLayout) {
-                if let workspaceID = model.workspaceID, let snapshot = layoutSnapshot?() {
-                    let label = snapshot.workspaces.first { $0.id == workspaceID }?.label ?? workspaceID
-                    SpacesLayoutPage(
-                        workspaceLabel: label, layout: SpacesLayout(snapshot: snapshot, workspaceID: workspaceID),
-                        onChoose: { pendingLayoutTarget = $0 })
-                }
-            }
-            .onChange(of: showsLayout) { _, shown in
-                // 返回聊天之後才開選到的 Pane(不能在返回的同一刻 push)。
-                guard !shown, let target = pendingLayoutTarget else { return }
-                pendingLayoutTarget = nil
-                Task {
-                    try? await Task.sleep(for: .milliseconds(400))
-                    openLayoutTarget?(target)
-                }
-            }
             .navigationDestination(isPresented: Binding(get: { changes != nil }, set: { if !$0 { changes = nil } })) {
                 if let changes {
                     ChangesView(model: changes) { message in
@@ -508,24 +503,30 @@ struct ConversationScreen: View {
             .onChange(of: window?.openedTerminal, initial: true) { _, opened in
                 if let route, opened == route, terminal == nil { openTerminal() }
             }
-            #if canImport(UIKit)
-            .navigationDestination(isPresented: Binding(
-                get: { terminal != nil },
-                set: { if !$0 { closeTerminal() } }
-            )) {
-                if let terminal {
-                    PaneTerminalView(
-                        model: terminal, agent: model, openChat: { closeTerminal() },
-                        onUseSuggestion: { closeTerminal() })  // 建議填進輸入框後切回聊天
-                }
-            }
-            #endif
     }
 
-    /// 關閉終端機畫面(返回或切回聊天):清掉 model 與視窗記的「已開終端機」。
+    /// 聊天與終端機兩種模式(#1193):聊天畫面一直留著(終端機模式時隱藏、不接觸控與 VoiceOver),保住閱讀位置與草稿。
+    @ViewBuilder
+    private var modes: some View {
+        ZStack {
+            ConversationView(model: model)
+                .opacity(terminal == nil ? 1 : 0)
+                .allowsHitTesting(terminal == nil)
+                .accessibilityHidden(terminal != nil)
+            #if canImport(UIKit)
+            if let terminal {
+                PaneTerminalView(model: terminal, openChat: { closeTerminal() })
+            }
+            #endif
+        }
+    }
+
+    /// 切回聊天模式(頂列「聊天」鈕):清掉終端機 model 與視窗記的終端機模式。
     private func closeTerminal() {
+        guard terminal != nil else { return }
         terminal = nil
         if let route, window?.openedTerminal == route { window?.openedTerminal = nil }
+        modeChanged?(.chat)
     }
 
     private struct UsageLifecycleKey: Hashable {
@@ -549,7 +550,7 @@ struct ConversationScreen: View {
 
     private var moreMenu: some View {
         ConversationMoreMenu(
-            model: model, usageSummary: usageSummary, canShowLayout: layoutSnapshot != nil, select: selectMenuItem)
+            model: model, usageSummary: usageSummary, select: selectMenuItem)
     }
 
     /// 聊天面板的開關(#617):compact 是 sheet、regular 是 popover,只有符合目前 size class 的那個開。
@@ -598,18 +599,25 @@ struct ConversationScreen: View {
         case .model:
             isChoosingModel = true
             Task { await model.beginChoosingModel() }
-        case .sendWhenDone: menuSheet = .sendWhenDone
         case .todos: menuSheet = .todos
         case .backgroundAgents: menuSheet = .backgroundAgents
         case .gitChanges: changes = model.makeChanges()
-        case .layout: showsLayout = true
         }
     }
 
+    /// 切到終端機模式(頂列「終端機」鈕與 Command-Shift-T)。
     private func openTerminal() {
         guard let makeTerminal, terminal == nil else { return }
-        terminal = makeTerminal(model.paneID, model.title.isEmpty ? model.paneID : model.title)
+        endEditing()  // 聊天輸入框的鍵盤先收起,終端機要點了才升起鍵盤(#918)。
+        terminal = makeTerminal(model.paneID, Self.terminalTitle(of: model))
         if let window, let route, window.openedTerminal != route { window.openedTerminal = route }
+        modeChanged?(.terminal)
+    }
+
+    private func endEditing() {
+        #if canImport(UIKit)
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        #endif
     }
 }
 

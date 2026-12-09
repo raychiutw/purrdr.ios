@@ -190,7 +190,19 @@ public final class HostsModel {
     private let hostConsent: any HostWriteConsentStore
     private let agentIntegrationConsent: any AgentIntegrationConsentStoring
     private let fileManagementSettings: any FileManagementSettingsStoring
+    /// 每個聊天上次用的模式(聊天或終端機,#1193)。
+    private let chatModes: any ChatModeStoring
     private var questionDraftsDirectory: URL?
+
+    /// 這個聊天上次用的模式(#1193);沒有記錄是聊天。
+    func chatMode(for route: ChatRoute) -> ChatPaneMode {
+        chatModes.mode(hostKey: route.host.storedValue, paneID: route.paneID)
+    }
+
+    /// 切換模式時即時記下(#1193)。
+    func setChatMode(_ mode: ChatPaneMode, for route: ChatRoute) {
+        chatModes.setMode(mode, hostKey: route.host.storedValue, paneID: route.paneID)
+    }
 
     /// 一台主機的提問草稿資料夾:每台主機各自一個(`pruneDrafts` 只認自己看板上的請求)。
     nonisolated static func questionDraftsFolder(_ root: URL, host id: UUID) -> URL {
@@ -246,6 +258,7 @@ public final class HostsModel {
         offlineQueues: any OfflineQueueStore = InMemoryOfflineQueueStore(),
         agentIntegrationConsent: any AgentIntegrationConsentStoring = InMemoryAgentIntegrationConsent(),
         fileManagementSettings: any FileManagementSettingsStoring = InMemoryFileManagementSettings(),
+        chatModes: any ChatModeStoring = InMemoryChatModes(),
         questionDraftsDirectory: URL? = nil,
         diagnostics: DiagnosticLog = .system(category: "hosts"),
         publicModelCatalog: (any PublicModelCatalogFetching)? = nil, sleep: @escaping Sleep = Sleeping.task,
@@ -285,6 +298,7 @@ public final class HostsModel {
         self.hostConsent = hostConsent
         self.agentIntegrationConsent = agentIntegrationConsent
         self.fileManagementSettings = fileManagementSettings
+        self.chatModes = chatModes
         self.pushService = pushService
         pushDevices = pushService.map(PushDevicesModel.init(service:))
         pushUsage = pushService.map(PushUsageModel.init(service:))
@@ -902,6 +916,7 @@ public final class HostsModel {
         hostConsent.revokeAll(host: id.uuidString)
         agentIntegrationConsent.forget(hostKey: HostSelection.host(id).storedValue)
         fileManagementSettings.forget(hostKey: HostSelection.host(id).storedValue)
+        chatModes.forget(hostKey: HostSelection.host(id).storedValue)
         if let questionDraftsDirectory { try? FileManager.default.removeItem(at: Self.questionDraftsFolder(questionDraftsDirectory, host: id)) }
         // 刪除主機也清掉它的離線佇列(#301)。
         offlineQueues.discard(.host(id))
