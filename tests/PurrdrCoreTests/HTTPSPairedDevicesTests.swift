@@ -33,6 +33,32 @@ struct HTTPSPairedDevicesTests {
         ])
     }
 
+    @Test("connected_transports:缺欄位是 nil、空陣列是沒連線、多值照主機給的順序、不認得的值保留原字串(#1221)")
+    func decodesConnectedTransports() async throws {
+        func devices(_ json: String) async throws -> [PairedDeviceRecord] {
+            let service = try await Self.start(["devices.list": [json]])
+            defer { Task { await service.stop() } }
+            return try await Self.connection(service).pairedDevices()
+        }
+        // 舊主機:缺欄位
+        #expect(try await devices(Self.listReply).map(\.connectedTransports) == [nil, nil])
+        // 單值與空陣列、多值(取自 host 的範例檔形狀)
+        let single = #"{"type":"devices.list.result","devices":[{"device_id":"a","name":"A","read_only":false,"paired_at":"2026-11-01T08:30:00Z","current":true,"connected_transports":["relay"]},{"device_id":"b","name":"B","read_only":false,"paired_at":"2026-11-01T08:30:00Z","current":false,"connected_transports":[]}]}"#
+        #expect(try await devices(single).map(\.connectedTransports) == [[.relay], []])
+        let multiple = #"{"type":"devices.list.result","devices":[{"device_id":"a","name":"A","read_only":false,"paired_at":"2026-11-01T08:30:00Z","current":true,"connected_transports":["https","relay","ssh"]}]}"#
+        #expect(try await devices(multiple).map(\.connectedTransports) == [[.https, .relay, .ssh]])
+        let unknown = #"{"type":"devices.list.result","devices":[{"device_id":"a","name":"A","read_only":false,"paired_at":"2026-11-01T08:30:00Z","current":true,"connected_transports":["quic","ssh"]}]}"#
+        #expect(try await devices(unknown).map(\.connectedTransports) == [[.unknown("quic"), .ssh]])
+    }
+
+    @Test("ConnectedTransport 由 wire 字串轉出:認得 https／ssh／relay,其餘保留原字串")
+    func connectedTransportFromWire() {
+        #expect(ConnectedTransport("https") == .https)
+        #expect(ConnectedTransport("ssh") == .ssh)
+        #expect(ConnectedTransport("relay") == .relay)
+        #expect(ConnectedTransport("quic") == .unknown("quic"))
+    }
+
     @Test("撤銷送出 devices.revoke 與那支裝置的 id")
     func revokeSendsDeviceID() async throws {
         let service = try await Self.start([

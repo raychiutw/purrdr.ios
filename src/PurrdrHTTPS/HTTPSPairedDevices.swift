@@ -12,7 +12,8 @@ extension HTTPSHostConnection: PairedDevicesManaging {
         return try result.devices.map { device in
             guard let pairedAt = try? Date(device.pairedAt, strategy: .iso8601) else { throw HostServiceError.unexpectedResponse }
             return PairedDeviceRecord(
-                id: device.deviceId, name: device.name, isReadOnly: device.readOnly, pairedAt: pairedAt, isCurrentDevice: device.current)
+                id: device.deviceId, name: device.name, isReadOnly: device.readOnly, pairedAt: pairedAt, isCurrentDevice: device.current,
+                connectedTransports: device.connectedTransports?.map(ConnectedTransport.init))
         }
     }
 
