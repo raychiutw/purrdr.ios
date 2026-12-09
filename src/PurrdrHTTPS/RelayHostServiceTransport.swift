@@ -81,7 +81,9 @@ public struct RelayHostServiceTransport: HostServiceTransport {
 
     public func open(bearerToken: String) async throws -> any WebSocketSession {
         let sessionID = RelaySessionID.random()
-        let first = try await establish(bearerToken: bearerToken, request: RelayResumeRequest(sessionID: sessionID, lastReceivedSeq: 0))
+        // 第一次連線:主機還沒進房(`peer down`)時留在這條連線等 `peer up`(#1197);之後的重連照舊,主機不在線就失敗、交給重連迴圈。
+        let first = try await establish(
+            bearerToken: bearerToken, request: RelayResumeRequest(sessionID: sessionID, lastReceivedSeq: 0), waitsForHost: true)
         // 之後被中繼服務回收時,以同一個 session id 重連、接回(#982):上層看到的仍是同一條連線。
         return RelayResumableSession(
             first: first, sessionID: sessionID, settings: replay, now: now, sleep: sleep, deadlineSleep: deadlineSleep,
@@ -91,7 +93,9 @@ public struct RelayHostServiceTransport: HostServiceTransport {
 
     /// 領憑證、連中繼服務、握手、送裝置權杖與接回請求、等接回回覆。整段(含領憑證與連線)受握手逾時限制;
     /// 到期立刻返回並關閉 wire,不等卡住的 receive 配合取消(`HostCommandDeadline.run`,#1068)。
-    private func establish(bearerToken: String, request: RelayResumeRequest) async throws -> RelayEstablishedLink {
+    private func establish(
+        bearerToken: String, request: RelayResumeRequest, waitsForHost: Bool = false
+    ) async throws -> RelayEstablishedLink {
         let attempt = RelayEstablishAttempt()
         let tickets = self.tickets
         let connecting = self.connecting
@@ -106,7 +110,8 @@ public struct RelayHostServiceTransport: HostServiceTransport {
                     await wire.close()
                     throw CancellationError()
                 }
-                let link = try await Self.negotiate(over: wire, hostPublicKey: hostPublicKey, token: bearerToken, request: request)
+                let link = try await Self.negotiate(
+                    over: wire, hostPublicKey: hostPublicKey, token: bearerToken, request: request, waitsForHost: waitsForHost)
                 guard attempt.complete() else {
                     await wire.close()
                     throw CancellationError()
@@ -138,7 +143,10 @@ public struct RelayHostServiceTransport: HostServiceTransport {
     }
 
     /// 明文協商三步加 Noise 兩則,回加密通道。
-    private static func handshake(over wire: any RelayWireSession, hostPublicKey: Data) async throws -> RelaySecureChannel {
+    private static func handshake(
+        over wire: any RelayWireSession, hostPublicKey: Data, waitsForHost: Bool
+    ) async throws -> RelaySecureChannel {
+        try await waitForHost(on: wire, patient: waitsForHost)
         var handshake = try RelayHandshake()
         try await wire.send(Data(handshake.hello.utf8))
         let reply = try await nextBinary(from: wire)
@@ -151,11 +159,31 @@ public struct RelayHostServiceTransport: HostServiceTransport {
         return try handshake.finish(message2: message2)
     }
 
+    /// 送 hello 之前先確認主機在線(#1197)。中繼在 app 連上時一定先送一則 `peer` 通知,連線保持;
+    /// 主機缺席(`peer down`)時 app 送的二進位訊息會被中繼丟棄、不補送,所以 `peer down` 期間不能送 hello,
+    /// 要等主機進房時的 `peer up`。`patient` 為 false(重連)時 `peer down` 直接當連不上。
+    /// 等待沒有自己的期限:受 `establish` 的握手逾時約束(到期丟 `unreachable` 並關線),取消時也立刻結束。
+    /// 其他通知(`dropped` 等)略過:這時還沒送過任何資料。
+    private static func waitForHost(on wire: any RelayWireSession, patient: Bool) async throws {
+        while true {
+            switch try await wire.receive() {
+            case .control(let text):
+                switch RelayControlNotice(parsing: text) {
+                case .peerUp: return
+                case .peerDown: if !patient { throw HostServiceError.unreachable }
+                case .dropped, .unknown: break
+                }
+            case .binary: break
+            case .closed(let code): throw RelayConnectionError.closed(code: code)
+            }
+        }
+    }
+
     /// 握手之後:第一個加密訊息是裝置權杖(purrdr.host#ADR-0027),緊接著接回請求,再等主機的接回回覆(purrdr.host#ADR-0029)。
     private static func negotiate(
-        over wire: any RelayWireSession, hostPublicKey: Data, token: String, request: RelayResumeRequest
+        over wire: any RelayWireSession, hostPublicKey: Data, token: String, request: RelayResumeRequest, waitsForHost: Bool
     ) async throws -> RelayEstablishedLink {
-        var channel = try await handshake(over: wire, hostPublicKey: hostPublicKey)
+        var channel = try await handshake(over: wire, hostPublicKey: hostPublicKey, waitsForHost: waitsForHost)
         for frame in [RelayFrame.auth(token), .resumeRequest(request)] {
             for ciphertext in try channel.seal(frame) { try await wire.send(ciphertext) }
         }

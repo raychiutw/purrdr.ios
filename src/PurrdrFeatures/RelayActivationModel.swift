@@ -220,6 +220,7 @@ public final class RelayActivationModel {
         }
         // 連線測試通過才存(#979):先經這個中繼位址實際連一次,連不上就撤掉剛登記的配對、原本的連線設定不動。
         // 連線測試有自己的期限(#1116):卡住不能讓使用者一直停在處理中,逾時當作連不上。
+        // 主機剛登記完還要一下子才連上中繼:傳輸層在握手階段留在連線裡等主機上線(#1197),這裡不重試。
         let verify = self.verify
         do {
             try await HostCommandDeadline.run(verifyDeadline, sleep: sleep) { try await verify(address) }
