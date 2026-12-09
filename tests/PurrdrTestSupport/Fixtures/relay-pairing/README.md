@@ -17,7 +17,7 @@ purrdr://pair?address=https%3A%2F%2Fstudio.example.ts.net&code=K7QM-2XPA&relay_k
 - `relay_key_hash`(選填):中繼配對金鑰(64 位小寫 hex,解碼成 32 bytes)的 SHA-256,小寫 hex,64 字元。與 `relay.status` 回的 `key_hash` 同一個值,也是後台 `relay_pairings.key_hash`;app 用它向後台領中繼憑證、找到主機的房間。
 - `host_fingerprint`(選填):主機 Noise 靜態公鑰(32 bytes 原始位元組,不是 hex 字串)的 SHA-256,小寫 hex,64 字元。app 在握手前釘住它。**QR 沒有公鑰,公鑰取自協商第 2 步**(主機的明文回覆 `{"v":1,"suite":…,"kem_ciphertext":…,"host_public_key":"<64 位小寫 hex>"}`,見 `fixtures/relay-handshake/`):app 先驗 SHA-256(`host_public_key` 解成 32 bytes) 等於這個指紋,**在送出 Noise 第一則之前**;不符就中止、不送任何 Noise 訊息,也不可改用別處拿到的公鑰(ADR-0030、ADR-0027)。
 - 兩個欄位**一起出現或一起省略**;值都是 hex,不需要百分比編碼;接在既有的 `address`、`code` 之後。
-- 主機沒有啟用中繼(沒有中繼配對)時,連結與 QR 與加這兩個欄位之前**逐字相同**(`links.relay_disabled`)。主機若啟用了中繼但讀不出身分金鑰,也退回這個形式。
+- 主機沒有啟用中繼(沒有中繼配對金鑰)時,連結與 QR 與加這兩個欄位之前**逐字相同**(`links.relay_disabled`)。主機若啟用了中繼但讀不出身分金鑰,也退回這個形式。
 - 舊 app 只取 `address` 與 `code`,忽略其他欄位,照常以 HTTPS／SSH 配對。新 app 沒看到這兩個欄位時不能走純中繼配對(手動輸入的短碼同理)。
 - `inputs` 是範例輸入(金鑰、Noise 公鑰、位址、配對碼),`links` 是算出的連結。
 
@@ -33,7 +33,7 @@ purrdr://pair?address=https%3A%2F%2Fstudio.example.ts.net&code=K7QM-2XPA&relay_k
 
 - `pairing_code`:配對碼,大小寫與連字號不拘(同 `POST /v1/pair`)。
 - `device_name`:顯示在主機裝置列表的名稱。
-- `device_approval`:必填的布林;true 表示 app 認得待核准流程。中繼路徑永遠不自動核准(ADR-0030)。
+- `device_approval`:必填的布林(缺欄位或型別不對解碼失敗,回 `invalid_message`);true 表示 app 認得待核准流程。**目前主機不依它分支**:不論 true 或 false,中繼路徑一律走待核准、永遠不自動核准(ADR-0030);欄位留著是為了格式契約與日後擴充,app 照實送 true 即可。
 - 這條連線上,配對請求取代種類 5 的裝置權杖。
 
 ### 種類 12:配對狀態(主機 → app)
@@ -50,7 +50,8 @@ purrdr://pair?address=https%3A%2F%2Fstudio.example.ts.net&code=K7QM-2XPA&relay_k
 
 - `invalid_pairing_code`:配對碼不對、過期或已用過。
 - `rate_limited`:猜測太頻繁,帶 `retry_after_ms`(還要等幾毫秒)。
-- `no_approved_device`:主機上沒有已核准的裝置,中繼配對被拒,先在主機上用 `purrdr` 配對第一台。
+- `no_approved_device`:主機上沒有已核准的裝置,純中繼配對被拒,先在主機上用 `purrdr` 配對第一台。
+- `no_approver_available`:主機上有已核准的裝置,但都是唯讀(沒人能核准新裝置),純中繼配對在兌換前被拒,不消耗配對碼、不計猜錯;請在主機上產生非唯讀的配對碼、或改用 SSH 配對。(0.24.0 起;舊 app 不認得時當成配對失敗)
 - `unsupported_version`:請求的 `v` 主機不認得。
 - `invalid_message`:請求格式錯誤(缺欄位、型別不對、不是 JSON)或在配對狀態下送了別的訊息。
 - `pairing_unavailable`:主機端暫時無法處理(例如儲存失敗、房間名額已滿)。
@@ -75,9 +76,13 @@ purrdr://pair?address=https%3A%2F%2Fstudio.example.ts.net&code=K7QM-2XPA&relay_k
 ```sh
 cd host-service
 # 檢查(CI 與平常):檔案與實作不一致就失敗
-cargo test -p purrdr-host-service --test relay_pairing_vectors
+cargo test -p purrdr-host-service --test main relay_pairing_vectors::
 # 重新產生(規格或實作有意改動後)
-PURRDR_REGENERATE_VECTORS=1 cargo test -p purrdr-host-service --test relay_pairing_vectors
+PURRDR_REGENERATE_VECTORS=1 cargo test -p purrdr-host-service --test main relay_pairing_vectors::
 ```
 
 主機端的連結輸出(含「未啟用中繼時逐字不變」與舊 app 相容)由 `host-service/service/tests/relay_pairing_invitation.rs` 驗證。格式與限流的實作在 `host-service/service/src/relay/pairing_wire.rs`(只有格式與純計算,連線處理是後續的票)。
+
+---
+
+來源:purrdr.host `fixtures/relay-pairing/` 於 commit c3e36eb(purrdr.host#312),如實拷貝,唯一差異是範例位址裡的 tailnet 代號 `example-tailnet` 改成 `example`(`TestDataAnonymityTests` 不允許 tailnet 樣式的名稱);`scripts/sync-purrdr-host.sh` 不管這個資料夾,更新時重新拷貝並套同一個取代、不要手改其他內容。

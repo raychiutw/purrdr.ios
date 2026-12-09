@@ -213,6 +213,7 @@ struct RelayPairingModelTests {
             (.failed(.invalidPairingCode, retryAfterMs: nil), .wrongCode),
             (.failed(.rateLimited, retryAfterMs: 3000), .tooManyAttempts(retryAfterSeconds: 3)),
             (.failed(.noApprovedDevice, retryAfterMs: nil), .noApprovedDevice),
+            (.failed(.noApproverAvailable, retryAfterMs: nil), .noApproverAvailable),
             (.failed(.unsupportedVersion, retryAfterMs: nil), .hostCannotPairViaRelay),
             (.failed(.invalidMessage, retryAfterMs: nil), .somethingWentWrong),
             (.failed(.pairingUnavailable, retryAfterMs: nil), .pairingUnavailable),
