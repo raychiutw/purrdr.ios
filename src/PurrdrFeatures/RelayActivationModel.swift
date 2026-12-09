@@ -220,6 +220,7 @@ public final class RelayActivationModel {
         }
         // 連線測試通過才存(#979):先經這個中繼位址實際連一次,連不上就撤掉剛登記的配對、原本的連線設定不動。
         // 連線測試有自己的期限(#1116):卡住不能讓使用者一直停在處理中,逾時當作連不上。
+        // 主機剛登記完還要一下子才連上中繼:傳輸層在握手階段留在連線裡等主機上線(#1197),這裡不重試。
         let verify = self.verify
         do {
             try await HostCommandDeadline.run(verifyDeadline, sleep: sleep) { try await verify(address) }
@@ -246,6 +247,12 @@ public final class RelayActivationModel {
         }
         activatedHost = updated
         phase = .done
+    }
+
+    /// 使用者在完成畫面按「完成」(#1198):交出已存下的主機,由編輯頁回到主機頁;還沒完成就沒有。
+    /// 已經在 `activate` 存下了,所以系統返回鍵不需要再儲存,效果與按「完成」相同。
+    public func finish() -> HostConfiguration? {
+        phase == .done ? activatedHost : nil
     }
 
     /// 撤銷剛登記的配對,在不繼承取消的獨立 Task 裡做完才返回。

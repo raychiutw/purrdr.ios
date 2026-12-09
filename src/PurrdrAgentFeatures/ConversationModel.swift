@@ -51,6 +51,8 @@ public final class ConversationModel {
         case offline
         /// 讀取失敗，稍後重試。
         case readFailed
+        /// 使用者下拉重新載入後仍讀不到(已重新定位、重新讀過;#1201):說明還是連不上,稍後再試。
+        case refreshFailed
         /// 符合這個 session 的對話紀錄不只一個:不猜(行為規格 §4.3、§4.5)。
         case ambiguous
         /// 對話紀錄被壓縮了(Codex 會壓縮 7 天未動的 rollout,行為規格 §4.2):目前讀不了，但不是不存在。
@@ -1415,7 +1417,7 @@ public final class ConversationModel {
         switch event {
         case .delta(let delta): apply(delta)
         case .readFailed(let error): showReadFailure(error)
-        case .recovered: if banner == .readFailed { banner = nil }
+        case .recovered: if banner == .readFailed || banner == .refreshFailed { banner = nil }
         }
     }
 
@@ -1487,11 +1489,13 @@ public final class ConversationModel {
             // 保留畫面上的內容，下次輪詢重試;永不退回從 byte 0 追蹤。原因只記種類(橫幅不說原因，診斷靠這筆)。
             // 重試期間同一個原因只記一次(每 2 秒一輪，不洗掉診斷檔)。
             let cause = ErrorDescriptor(error)
-            if banner != .readFailed || cause != lastReadFailure {
+            let alreadyShowing = banner == .readFailed || banner == .refreshFailed
+            if !alreadyShowing || cause != lastReadFailure {
                 diagnosticEvents?.record(.conversationRead(error: "\(cause.category).\(cause.code)"))
             }
             lastReadFailure = cause
-            banner = .readFailed
+            // 下拉重新載入後的失敗說明留著,不被下一輪輪詢換回「重試中」。
+            if banner != .refreshFailed { banner = .readFailed }
             if items.isEmpty { phase = .ready }
         }
     }
@@ -2631,6 +2635,8 @@ public final class ConversationModel {
         unbind(keepingDisplay: true)
         banner = nil
         await poll()
+        // 清掉快取、重新定位後還是讀不到:給使用者看得到的回饋,不是一樣的「重試中」(#1201)。
+        if banner == .readFailed { banner = .refreshFailed }
     }
 
     // MARK: - 工作中指示(F5.11)

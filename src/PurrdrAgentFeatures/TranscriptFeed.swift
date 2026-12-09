@@ -274,6 +274,8 @@ package final class TranscriptFeed {
     private func releaseFileIfGone(_ error: any Error) {
         switch error {
         case TranscriptReadError.absent, TranscriptReadError.ambiguous, TranscriptReadError.compressed: file = nil
+        // 主機不認得手上的路徑(連線重建後主機端忘了定位,#1201):放掉,下一次讀取重新定位;卡在同一個壞參考會永遠讀不到。
+        case is TranscriptReferenceFailure: file = nil
         default: break
         }
     }
@@ -331,9 +333,11 @@ package final class TranscriptFeed {
     /// 斷線或串流結束後的下一次讀取以記憶體裡的游標重新開啟,主機游標失效時回 `reset` 快照整份換上。
     private func readViaChannel(_ target: TranscriptTarget, channel: any ConversationChannel, savesCache: Bool) async -> ReadResult {
         let generation = generation
+        var attemptedPath: String?
         do {
             if channelFollow == nil || file == nil {
                 let path = try await channelPath(for: target)
+                attemptedPath = path
                 guard isCurrent(generation) else { return .superseded }
                 let limits = readLimits()
                 let cursor = channelCursor
@@ -357,9 +361,10 @@ package final class TranscriptFeed {
             }
         } catch {
             guard isCurrent(generation) else { return .superseded }
-            releaseFileIfGone(error)
+            let failure = TranscriptReferenceFailure.classify(error, attemptedPath: attemptedPath)
+            releaseFileIfGone(failure)
             if savesCache { await saveCacheIfBound(to: target) }
-            return .failed(error)
+            return .failed(failure)
         }
         guard isCurrent(generation) else { return .superseded }
         if savesCache { await saveCacheIfBound(to: target) }
@@ -749,5 +754,23 @@ struct ChatOpenTimings: Sendable {
 
     func note(_ name: String, milliseconds: Int = 0) {
         sink?(OperationTiming(name: "chatOpen.\(name)", milliseconds: milliseconds, at: Date()))
+    }
+}
+
+
+/// 讀對話時 `TranscriptReadError.invalidReference` 的原因(#1201):診斷只記這個固定代碼,不記路徑或內容。
+/// 同一個 `invalidReference` 可能是 app 自己擋下不安全的值,也可能是主機說「這條連線沒定位過這個路徑」。
+public enum TranscriptReferenceFailure: Error, Equatable {
+    /// 定位用的 session 識別或資料夾不安全(app 端檢查,沒送請求)。
+    case targetNotSafe
+    /// 路徑不是安全的絕對 `.jsonl` 路徑(app 端檢查,沒送請求)。
+    case pathNotSafe
+    /// 主機不認得這個路徑:它不是這條連線定位過的(連線重建後主機端忘了)。放掉路徑重新定位即可。
+    case notLocated
+
+    static func classify(_ error: any Error, attemptedPath: String?) -> any Error {
+        guard case TranscriptReadError.invalidReference = error else { return error }
+        guard let attemptedPath else { return TranscriptReferenceFailure.targetNotSafe }
+        return TranscriptReader.isValidPath(attemptedPath) ? TranscriptReferenceFailure.notLocated : TranscriptReferenceFailure.pathNotSafe
     }
 }

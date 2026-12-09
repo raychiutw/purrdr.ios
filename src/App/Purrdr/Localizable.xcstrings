@@ -23,6 +23,17 @@
         }
       }
     },
+    "This host now connects through Relay Mode." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機現在改用中繼模式連線。"
+          }
+        }
+      }
+    },
     "With message preview on, Finished and Needs You notifications show the start of the agent’s last reply." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15977,6 +15988,17 @@
         }
       }
     },
+    "Still can’t reach this chat. Try again in a moment." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還是連不上這個聊天，請稍後再試。"
+          }
+        }
+      }
+    },
     "Stop" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24018,6 +24040,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個檔案太大，無法下載。"
+          }
+        }
+      }
+    },
+    "Tailscale" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tailscale"
+          }
+        }
+      }
+    },
+    "Connected through %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已透過 %@ 連線"
+          }
+        }
+      }
+    },
+    "Connecting through %@…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在透過 %@ 連線…"
+          }
+        }
+      }
+    },
+    "Set to connect through %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定為透過 %@ 連線"
           }
         }
       }
