@@ -21,21 +21,35 @@ public final class InMemoryFileManagementSettings: FileManagementSettingsStoring
         var on: Set<String> = []
         var consented: Set<String> = []
         var deferred: Set<String> = []
+        var explicitlyOff: Set<String> = []
     }
 
     private let state: Mutex<State>
+    private let defaultsOn: Bool
 
-    public init(on: Set<String> = [], consented: Set<String> = [], deferred: Set<String> = []) {
+    /// - Parameter defaultsOn: 沒明確關過的主機都視為開著(UI 測試用:檔案 tab 的流程測試不必每次先走同意;正式預設關)。
+    public init(on: Set<String> = [], consented: Set<String> = [], deferred: Set<String> = [], defaultsOn: Bool = false) {
         state = Mutex(State(on: on, consented: consented, deferred: deferred))
+        self.defaultsOn = defaultsOn
     }
 
-    public func isOn(hostKey: String) -> Bool { state.withLock { $0.on.contains(hostKey) } }
+    public func isOn(hostKey: String) -> Bool {
+        state.withLock { $0.on.contains(hostKey) || (defaultsOn && !$0.explicitlyOff.contains(hostKey)) }
+    }
     public func hasConsent(hostKey: String) -> Bool { state.withLock { $0.consented.contains(hostKey) } }
     public func isDeferred(hostKey: String) -> Bool { state.withLock { $0.deferred.contains(hostKey) } }
     public func recordConsent(hostKey: String) { state.withLock { _ = $0.consented.insert(hostKey) } }
 
     public func setOn(_ on: Bool, hostKey: String) {
-        state.withLock { if on { _ = $0.on.insert(hostKey) } else { $0.on.remove(hostKey) } }
+        state.withLock {
+            if on {
+                _ = $0.on.insert(hostKey)
+                $0.explicitlyOff.remove(hostKey)
+            } else {
+                $0.on.remove(hostKey)
+                $0.explicitlyOff.insert(hostKey)
+            }
+        }
     }
 
     public func setDeferred(_ deferred: Bool, hostKey: String) {
