@@ -230,7 +230,8 @@ final class AddHostGuideUITests: XCTestCase {
             XCTAssertFalse(app.buttons["hostEditor.relay.activate"].exists, "完成後啟用鈕還在")
             XCTAssertTrue(app.navigationBars["Connection Settings"].exists, "完成後不該自動離開編輯頁")
             // 主機已存下,名稱欄鎖住(#1205):改了不會套用,不能讓人以為會存。
-            let nameField = app.textFields["hostEditor.name"]
+            // 停用的輸入欄在 accessibility tree 的型別可能不是 textField,用任意型別找。
+            let nameField = app.descendants(matching: .any)["hostEditor.name"].firstMatch
             XCTAssertTrue(app.scrollIntoView(nameField, search: .up, limit: 6, timeout: 5), "找不到名稱欄")
             XCTAssertFalse(nameField.isEnabled, "完成後名稱欄還能編輯")
             let finish = app.buttons["hostEditor.relay.finish"]
