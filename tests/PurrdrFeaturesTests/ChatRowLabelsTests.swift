@@ -5,7 +5,7 @@ import Testing
 
 @testable import PurrdrFeatures
 
-/// 單一列表(#1224、ADR-0028):聊天列上主機與 Agent 的縮寫規則集中在 `ChatRowLabels`。
+/// 單一列表(#1224、ADR-0032):聊天列上主機與 Agent 的縮寫規則集中在 `ChatRowLabels`。
 @Suite("聊天列縮寫規則")
 struct ChatRowLabelsTests {
     @Test("主機名稱最多 8 個字:短的照原樣,長的截斷並以刪節號結尾")

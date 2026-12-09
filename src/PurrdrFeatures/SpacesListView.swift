@@ -2,7 +2,7 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 
-/// 聊天列表(#275、#501;#1224 起是單一列表,ADR-0028):所有主機的 Tab 排成一份列表,一列一個 Tab,主機與 Workspace 在列的第二行。
+/// 聊天列表(#275、#501;#1224 起是單一列表,ADR-0032):所有主機的 Tab 排成一份列表,一列一個 Tab,主機與 Workspace 在列的第二行。
 ///
 /// 點 Tab:只有一個 pane 直接開(以 `ChatRoute` 導覽，Agent 開對話、其他開 Pane 終端機，iPad 是對話欄選取);
 /// 多個 pane 開那個 Tab 的版面圖選 Pane。長按選單含在此新增聊天、重新命名、關閉(Tab 與 Workspace)、版面圖、新 worktree。
@@ -24,7 +24,7 @@ struct SpacesSectionsContent: View {
         if let needsYou {
             needsYouSection(needsYou)
         }
-        // 單一列表(#1224、ADR-0028):沒有 Workspace 或主機的段落標題,一筆聊天就是一個 Tab;
+        // 單一列表(#1224、ADR-0032):沒有 Workspace 或主機的段落標題,一筆聊天就是一個 Tab;
         // 原本標題上的「在此新增聊天、重新命名、關閉」在列的長按選單。
         Section {
             ForEach(sections.flatMap { section in section.tabs.map { (section, $0) } }, id: \.1.id) { section, tab in

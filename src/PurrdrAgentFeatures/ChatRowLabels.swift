@@ -1,7 +1,7 @@
 import Foundation
 import PurrdrCore
 
-/// 聊天列上主機與 Agent 的縮寫規則(#1224、ADR-0028):單一列表的第二行「主機 · Workspace · Agent 短名」都從這裡來,
+/// 聊天列上主機與 Agent 的縮寫規則(#1224、ADR-0032):單一列表的第二行「主機 · Workspace · Agent 短名」都從這裡來,
 /// 日後即時動態與推播共用同一組規則,縮寫只寫在這一處。
 public enum ChatRowLabels {
     /// 主機名稱的字數上限(含刪節號)。

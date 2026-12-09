@@ -46,7 +46,7 @@ public struct ChatRowContent: Equatable, Sendable {
         let second = first == tab.contentTitle ? nil : tab.contentTitle
         var lines: [Line] = [.title(first)]
         if let hostName = tab.hostName, let workspace = tab.workspace {
-            // 單一列表(#1224、ADR-0028):兩行式——Tab 名稱與位置。session 標題、預覽與「離開期間」標籤不在列上(預覽在聊天內看)。
+            // 單一列表(#1224、ADR-0032):兩行式——Tab 名稱與位置。session 標題、預覽與「離開期間」標籤不在列上(預覽在聊天內看)。
             let agent: AgentID? = if case .agent(let kind, _) = tab.avatar { AgentID(herdrName: kind) } else { nil }
             lines.append(.location(ChatRowLabels.location(hostName: hostName, workspace: workspace, agent: agent)))
         } else {
