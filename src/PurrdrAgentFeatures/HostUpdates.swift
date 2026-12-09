@@ -317,6 +317,9 @@ public final class HostUpdates {
         switch phase {
         case .failed:
             phase = .loading
+            // 拆掉再建(#1211):失敗時連線可能還「開著」(半死),不重用它。
+            let client = client
+            Task { await client.disconnect() }
         case .loading:
             connectingSince = now()
             isRestarting = true

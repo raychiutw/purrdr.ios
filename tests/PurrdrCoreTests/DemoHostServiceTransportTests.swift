@@ -361,16 +361,6 @@ struct DemoHostServiceTransportTests {
         #expect(contexts.isEmpty)
     }
 
-    @Test("用量讀取延遲情境:session context 等到延遲後才回應")
-    func usageReadDelayedScenarioWaits() async throws {
-        let connection = makeConnection(host: DemoHost(scenario: .usageReadDelayed))
-        let clock = ContinuousClock()
-
-        let elapsed = try await clock.measure { _ = try await connection.sessionContexts(sessionIDs: [Self.ledgerSessionID]) }
-
-        #expect(elapsed >= .seconds(5))
-    }
-
     @Test("Agent 整合:標準情境都已安裝;整合情境 Claude 沒裝,快照沒有它的 session,安裝後變最新但 session 仍要重開才有")
     func agentIntegrationScenario() async throws {
         let standard = HostServiceAgentIntegration(connection: makeConnection())

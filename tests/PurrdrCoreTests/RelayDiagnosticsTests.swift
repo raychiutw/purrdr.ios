@@ -117,27 +117,31 @@ struct RelayDiagnosticsTests {
         await session.close()
     }
 
-    @Test("重連進行中 close():記 close_during_reconnect;重連完成協商才發現已關閉,記 orphaned_after_close 並關掉那條連線(存活 0)")
-    func closeDuringReconnectLeavesAnOrphan() async throws {
-        let relay = FakeRelay()
-        let gate = RelayEstablishDeadlineTests.Gate()
-        let recorder = Recorder()
-        let tickets = StallAfterFirstTickets(relay: relay, gate: gate)
-        let session = try await transport(relay, tickets: tickets, context: recorder.context()).open(bearerToken: "t")
-        let reader = Task { _ = try? await session.receive() }
+    @Test("重連進行中 close():記 close_during_reconnect 並取消飛行中的重連;放行卡住的領憑證後不會再連進房間(#1211);重複 100 次,每次放行緊接在 close 之後")
+    func closeDuringReconnectCancelsTheEstablish() async throws {
+        for round in 0..<100 {
+            let relay = FakeRelay()
+            let gate = RelayEstablishDeadlineTests.Gate()
+            let recorder = Recorder()
+            let tickets = StallAfterFirstTickets(relay: relay, gate: gate)
+            let session = try await transport(relay, tickets: tickets, context: recorder.context()).open(bearerToken: "t")
+            let reader = Task { _ = try? await session.receive() }
 
-        relay.wires[0].deliver(.closed(code: 1006))
-        try await waitUntil { recorder.first("resume_attempt") != nil }
-        await session.close()
-        #expect(recorder.first("close_during_reconnect") != nil)
+            relay.wires[0].deliver(.closed(code: 1006))
+            try await waitUntil { recorder.first("resume_attempt") != nil }
+            await session.close()
+            #expect(recorder.first("close_during_reconnect") != nil)
 
-        gate.release()
-        try await waitUntil { recorder.first("orphaned_after_close") != nil }
-        let orphan = try #require(recorder.first("orphaned_after_close"))
-        #expect(orphan.value != nil)
-        try await waitUntil { recorder.all("closed").contains { $0.reason == "orphaned_after_close" } }
-        #expect(recorder.all("closed").last?.fields["live"] == 0)
-        reader.cancel()
+            // 放行緊接在 close 之後:取消必須是同步生效的,不能等背景任務才傳到(否則領到憑證的重連會趁空檔連進房間)。
+            gate.release()
+            // 飛行中的 establish 結束的明確訊號:它的收尾一定記 dial_failed(取消)。
+            try await waitUntil { recorder.first("dial_failed") != nil }
+            let connections = relay.log.connections
+            #expect(connections == 1, "第 \(round) 輪:連線數 \(connections),事件 \(recorder.codes)")
+            #expect(recorder.first("orphaned_after_close") == nil)
+            #expect(recorder.all("closed").last?.fields["live"] == 0)
+            reader.cancel()
+        }
     }
 
     @Test("握手卡住逾時:dial_failed 帶階段與 deadline、另記 handshake_timeout")

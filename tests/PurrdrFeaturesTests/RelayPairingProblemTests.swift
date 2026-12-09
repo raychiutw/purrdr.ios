@@ -9,7 +9,7 @@ import Testing
 struct RelayPairingProblemTests {
     /// 主機 `failed` 狀態的全部原因。
     static let failures: [RelayPairingFailure] = [
-        .invalidPairingCode, .rateLimited, .noApprovedDevice, .unsupportedVersion, .invalidMessage, .pairingUnavailable,
+        .invalidPairingCode, .rateLimited, .noApprovedDevice, .noApproverAvailable, .unsupportedVersion, .invalidMessage, .pairingUnavailable,
     ]
 
     @Test("主機的每種失敗原因對應到一則不同的說明")
@@ -24,6 +24,7 @@ struct RelayPairingProblemTests {
         }
         #expect(RelayPairingProblem(failure: .invalidPairingCode, retryAfterMs: nil) == .wrongCode)
         #expect(RelayPairingProblem(failure: .noApprovedDevice, retryAfterMs: nil) == .noApprovedDevice)
+        #expect(RelayPairingProblem(failure: .noApproverAvailable, retryAfterMs: nil) == .noApproverAvailable)
         #expect(RelayPairingProblem(failure: .unsupportedVersion, retryAfterMs: nil) == .hostCannotPairViaRelay)
         #expect(RelayPairingProblem(failure: .pairingUnavailable, retryAfterMs: nil) == .pairingUnavailable)
     }
@@ -68,7 +69,7 @@ struct RelayPairingProblemTests {
     @Test("每則說明都有標題與步驟,標題彼此不同(使用者分得出是哪件事)")
     func everyProblemHasDistinctCopy() {
         let all: [RelayPairingProblem] = [
-            .wrongCode, .tooManyAttempts(retryAfterSeconds: nil), .noApprovedDevice, .expired, .denied, .pairingUnavailable,
+            .wrongCode, .tooManyAttempts(retryAfterSeconds: nil), .noApprovedDevice, .noApproverAvailable, .expired, .denied, .pairingUnavailable,
             .deviceLimit, .quotaExhausted, .hostOffline, .hostBusy, .connectionLost, .notEnabled, .signInRequired, .notReady, .appTooOld,
             .pairingInvalid, .manualCodeNeedsQR, .qrLacksRelay, .hostCannotPairViaRelay, .wrongHost, .approvalIncomplete,
             .saveFailed, .somethingWentWrong,

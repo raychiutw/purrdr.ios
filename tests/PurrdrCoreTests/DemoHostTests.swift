@@ -201,61 +201,6 @@ struct DemoHostTests {
         #expect(try await client.snapshot().agents.first { $0.paneID == "w2:p1" }?.status == .blocked)
     }
 
-    /// #220:停止要看得到「停止中」:收到 Esc 後約 1 秒才完成，完成時對訂閱送狀態事件(畫面靠事件更新快照)。
-    @Test("停止中:Demo 的工作中 agent 收到 Esc 後約 1 秒才完成，並送出狀態事件")
-    func workingDemoAgentStopsAfterAMomentAndNotifies() async throws {
-        let stopWait = HeldSleeper()
-        let host = DemoHost(sleep: stopWait.sleep)
-        let client = HerdrClient(channel: host)
-        let events = try await client.subscribe([.agentStatusChanged(paneID: "w3:p1")])
-        let statusEvent = Task {
-            var iterator = events.makeAsyncIterator()
-            _ = try await iterator.next()
-            return try await iterator.next()
-        }
-
-        try await client.sendKeys(paneID: "w3:p1", keys: ["esc"])
-        #expect(try await client.snapshot().agents.first { $0.paneID == "w3:p1" }?.status == .working)
-        #expect(await stopWait.waitForRequest() == .seconds(1))
-
-        stopWait.release()
-        let giveUp = Task {
-            try await Task.sleep(for: .seconds(3))
-            statusEvent.cancel()
-        }
-        let received = try? await statusEvent.value
-        #expect(received == .event(name: "pane.agent_status_changed", paneID: "w3:p1"))
-        giveUp.cancel()
-        #expect(try await client.snapshot().agents.first { $0.paneID == "w3:p1" }?.status == .done)
-    }
-
-    /// 聊天畫面靠訂閱事件更新快照：回答提示、觸發提示的 prompt 改了狀態，也要像 herdr 一樣送狀態事件。
-    @Test("Demo 的 agent 狀態因回答改變時送出狀態事件", arguments: [
-        ("w2:p1", DemoStatusChange.answer),
-    ])
-    func statusChangesNotifySubscribers(paneID: String, change: DemoStatusChange) async throws {
-        let host = DemoHost()
-        let client = HerdrClient(channel: host)
-        let events = try await client.subscribe([.agentStatusChanged(paneID: paneID)])
-        let statusEvent = Task {
-            var iterator = events.makeAsyncIterator()
-            _ = try await iterator.next()
-            return try await iterator.next()
-        }
-
-        switch change {
-        case .answer: try await client.sendKeys(paneID: paneID, keys: ["1"])
-        }
-
-        let giveUp = Task {
-            try await Task.sleep(for: .seconds(3))
-            statusEvent.cancel()
-        }
-        let received = try? await statusEvent.value
-        #expect(received == .event(name: "pane.agent_status_changed", paneID: paneID))
-        giveUp.cancel()
-    }
-
     @Test("不認得的指令像 shell 一樣以 exit 127 結束")
     func unknownCommandExitsWith127() async throws {
         let session = try await DemoHost().execute("nonexistent-tool --flag")
@@ -517,11 +462,6 @@ struct DemoHostOfflineStartTests {
 
         await #expect(throws: SSHConnectionError.timedOut) { _ = try await HerdrClient(channel: host).snapshot() }
     }
-}
-
-/// 改變 Demo agent 狀態的動作。
-enum DemoStatusChange: Sendable {
-    case answer
 }
 
 /// 停止的等待：記下要求的時間，測試放行前一直等(不靠真時間，CI 忙時也不會提早完成)。

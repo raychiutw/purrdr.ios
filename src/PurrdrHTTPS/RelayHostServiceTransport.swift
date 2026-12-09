@@ -43,6 +43,8 @@ public protocol RelayWireConnecting: Sendable {
 public struct RelayHostServiceTransport: HostServiceTransport {
     /// 握手(含領憑證與連線)的預設期限;用中繼連線測試的期限以它為底(#1116),不另寫數字。
     public static let defaultHandshakeTimeout: Duration = .seconds(30)
+    /// 主機沉默期限(#1211):見 `RelayResumableSession.hostSilenceTimeout`。
+    public static let defaultHostSilenceTimeout: Duration = .seconds(45)
 
     private let hostPublicKey: Data
     private let tickets: any RelayTicketProviding
@@ -54,6 +56,7 @@ public struct RelayHostServiceTransport: HostServiceTransport {
     private let deadlineSleep: Sleep
     private let afterComplete: @Sendable () async -> Void
     private let diagnostics: RelayDiagnosticsContext?
+    private let hostSilenceTimeout: Duration
 
     /// `afterComplete` 的預設:什麼都不做(具名常數,不用 closure 字面值當預設,#703)。
     public static let noAfterComplete: @Sendable () async -> Void = { @Sendable in }
@@ -68,8 +71,9 @@ public struct RelayHostServiceTransport: HostServiceTransport {
         handshakeTimeout: Duration = RelayHostServiceTransport.defaultHandshakeTimeout, replay: RelayReplaySettings = RelayReplaySettings(),
         now: @escaping @Sendable () -> ContinuousClock.Instant = { ContinuousClock.now }, sleep: @escaping Sleep = Sleeping.task,
         deadlineSleep: @escaping Sleep = Sleeping.task, afterComplete: @escaping @Sendable () async -> Void = RelayHostServiceTransport.noAfterComplete,
-        diagnostics: RelayDiagnosticsContext? = nil
+        diagnostics: RelayDiagnosticsContext? = nil, hostSilenceTimeout: Duration = RelayHostServiceTransport.defaultHostSilenceTimeout
     ) {
+        self.hostSilenceTimeout = hostSilenceTimeout
         self.diagnostics = diagnostics
         self.afterComplete = afterComplete
         self.deadlineSleep = deadlineSleep
@@ -90,7 +94,7 @@ public struct RelayHostServiceTransport: HostServiceTransport {
         // 之後被中繼服務回收時,以同一個 session id 重連、接回(#982):上層看到的仍是同一條連線。
         return RelayResumableSession(
             first: first, sessionID: sessionID, settings: replay, now: now, sleep: sleep, deadlineSleep: deadlineSleep,
-            diagnostics: diagnostics,
+            hostSilenceTimeout: hostSilenceTimeout, diagnostics: diagnostics,
             plaintextError: { data in RelayHandshake.plaintextError(in: data).map { Self.hostServiceError(for: $0) } },
             reestablish: { request in try await self.establish(bearerToken: bearerToken, request: request) })
     }
@@ -108,29 +112,38 @@ public struct RelayHostServiceTransport: HostServiceTransport {
         let hostPublicKey = self.hostPublicKey
         let afterComplete = self.afterComplete
         do {
-            return try await HostCommandDeadline.run(handshakeTimeout, sleep: deadlineSleep) { () async throws -> RelayEstablishedLink in
-                let grant = try await tickets.ticket()
-                guard let relayURL = grant.relayURL else { throw RelayEndpointError.notProvisioned }
-                trace?.enter("connect")
-                let wire = try await connecting.connect(to: relayURL, ticket: grant.ticket)
-                trace?.emit("wire_opened", stage: "connect", value: trace?.elapsedMilliseconds)
-                guard attempt.attach(wire) else {
-                    await wire.close()
-                    throw CancellationError()
+            // 取消要「同步」記到 attempt:`HostCommandDeadline.run` 是在背景任務裡才取消內層操作,放行卡住的領憑證若搶在那之前,
+            // 內層的 `Task.checkCancellation()` 看不到取消、會連進房間把新連線以 4000 踢掉(#1211)。
+            return try await withTaskCancellationHandler {
+                try await HostCommandDeadline.run(handshakeTimeout, sleep: deadlineSleep) { () async throws -> RelayEstablishedLink in
+                    let grant = try await tickets.ticket()
+                    // 已被取消(`close()`、斷線重撥):不再連進房間。
+                    try Task.checkCancellation()
+                    if attempt.isAbandoned { throw CancellationError() }
+                    guard let relayURL = grant.relayURL else { throw RelayEndpointError.notProvisioned }
+                    trace?.enter("connect")
+                    let wire = try await connecting.connect(to: relayURL, ticket: grant.ticket)
+                    trace?.emit("wire_opened", stage: "connect", value: trace?.elapsedMilliseconds)
+                    guard attempt.attach(wire) else {
+                        await wire.close()
+                        throw CancellationError()
+                    }
+                    let link = try await Self.negotiate(
+                        over: wire, hostPublicKey: hostPublicKey, token: bearerToken, request: request, waitsForHost: waitsForHost, trace: trace)
+                    guard attempt.complete() else {
+                        await wire.close()
+                        throw CancellationError()
+                    }
+                    await afterComplete()
+                    if let trace {
+                        let live = trace.context.wireConnected()
+                        trace.emit(
+                            "connected", value: trace.elapsedMilliseconds, fields: ["resumed": link.resumed ? 1 : 0, "live": live])
+                    }
+                    return link
                 }
-                let link = try await Self.negotiate(
-                    over: wire, hostPublicKey: hostPublicKey, token: bearerToken, request: request, waitsForHost: waitsForHost, trace: trace)
-                guard attempt.complete() else {
-                    await wire.close()
-                    throw CancellationError()
-                }
-                await afterComplete()
-                if let trace {
-                    let live = trace.context.wireConnected()
-                    trace.emit(
-                        "connected", value: trace.elapsedMilliseconds, fields: ["resumed": link.resumed ? 1 : 0, "live": live])
-                }
-                return link
+            } onCancel: {
+                attempt.markCancelled()
             }
         } catch {
             // 握手失敗、逾時、取消、relay_device_limit、relay_overloaded 都要主動關閉,中繼才會釋放名額。
@@ -290,6 +303,14 @@ package final class RelayEstablishAttempt: Sendable {
     /// 協商完成、要把連線交出去;已經放棄就回 false。
     package func complete() -> Bool {
         state.withLock { !$0.abandoned }
+    }
+
+    /// 已被放棄或取消。
+    package var isAbandoned: Bool { state.withLock { $0.abandoned } }
+
+    /// 外層取消:同步標記放棄(不關 wire;連上的 wire 仍由 `abandon()` 交回關閉)。
+    package func markCancelled() {
+        state.withLock { $0.abandoned = true }
     }
 
     /// 目前連上、還沒被放棄的 wire。

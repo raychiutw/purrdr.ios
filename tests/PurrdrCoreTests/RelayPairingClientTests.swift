@@ -82,7 +82,8 @@ struct RelayPairingClientTests {
     @Test("被拒絕、過期、失敗:各自是結束狀態")
     func terminalStatuses() async throws {
         let cases: [RelayPairingStatus] = [
-            .denied, .expired, .failed(.noApprovedDevice, retryAfterMs: nil), .failed(.rateLimited, retryAfterMs: 500),
+            .denied, .expired, .failed(.noApprovedDevice, retryAfterMs: nil), .failed(.noApproverAvailable, retryAfterMs: nil),
+            .failed(.rateLimited, retryAfterMs: 500),
         ]
         for terminal in cases {
             let relay = FakePairingRelay(script: .statuses([terminal]))

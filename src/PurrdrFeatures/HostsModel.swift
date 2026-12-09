@@ -295,7 +295,10 @@ public final class HostsModel {
             traffic: HostTrafficWiring(meter: { [weak self] in self?.trafficMeter }), diagnostics: diagnostics,
             recordOperatingSystem: { [weak self] operatingSystem, id in self?.recordOperatingSystem(operatingSystem, for: id) },
             consent: hostConsent, operationTimings: { [weak self] in self?.operationTimings },
-            recordHostIdentity: { [weak self] fingerprint, id in self?.recordHostIdentity(fingerprint, for: id) })
+            recordHostIdentity: { [weak self] fingerprint, id in self?.recordHostIdentity(fingerprint, for: id) },
+            eventContext: { [weak self] host, transport in
+                self.map { RelayConnectionLog.context($0.diagnosticEvents, host: host, transport: transport) }
+            })
         connections = HostConnectionManager(
             environment: environment, demoChannel: demoChannel, demoFiles: demoFiles, demoConsent: demoConsent, agentList: agentList,
             pushService: pushService, diagnostics: diagnostics, demoHostService: demoHostService)
@@ -774,13 +777,17 @@ public final class HostsModel {
         // Demo 模式中新增自己的主機:結束 Demo 模式,新主機才看得到(Demo 中真實主機一律隱藏,#741)。
         if isDemoMode { exitDemoMode() }
         let isNewHost = !hosts.contains { $0.id == host.id }
-        recordRelaySave(of: host, previous: hosts.first { $0.id == host.id })
+        let previousHost = hosts.first { $0.id == host.id }
+        recordRelaySave(of: host, previous: previousHost)
         changeRecorder?.hostSaved(host.id)
         hosts = (try? sortedHosts()) ?? hosts
         refreshPairing()
-        dropChannel(of: host.id)
+        let oldAlive = connections.aliveMilliseconds(of: host.id)
+        let closing = connections.drop(host.id).compactMap { $0 }
+        let closed: Task<Void, Never>? = closing.isEmpty ? nil : Task { for task in closing { await task.value } }
         members[.host(host.id)] = nil
         if selectingHost { select(.host(host.id)) }
+        probeAfterSwitch(of: host, from: previousHost, closed: closed, oldAliveMilliseconds: oldAlive)
         // 新增主機:偵測有哪些 Agent 並預先打開(#477);改設定的既有主機沒設定過才補初始化。
         Task { await initializeAgentSettings(for: host.id, isNewHost: isNewHost) }
         // 存好就讀主機 ID、同一台電腦就問要不要合併(#780):引導推在設定的堆疊裡(#848),清單不會在存檔後重新出現。
@@ -789,10 +796,9 @@ public final class HostsModel {
 
     /// 診斷(#1211):中繼主機的連線狀態轉換、連線中超過 15 秒、被吞掉的失敗(只記固定代碼與毫秒)。
     private func attachRelayDiagnostics(to member: HostMember, host: HostSelection) {
-        guard case .host(let id) = host, let configuration = hosts.first(where: { $0.id == id }),
-              case .relay(let address) = configuration.connection
-        else { return }
-        let label = address.keyHash
+        guard case .host(let id) = host, let configuration = hosts.first(where: { $0.id == id }) else { return }
+        let label = Self.diagnosticLabel(of: configuration)
+        let transport = Self.transportCode(of: configuration).rawValue
         member.list.updates.diagnosticsObserver = { [weak self] event in
             guard let self else { return }
             let code: String
@@ -803,7 +809,66 @@ public final class HostsModel {
             case .connectingStuck(let elapsed): (code, value) = ("connecting_stuck", elapsed)
             case .failureSwallowed(let why): (code, reason) = ("failure_swallowed", why)
             }
-            diagnosticEvents.record(.relay(host: label, code: code, stage: nil, reason: reason, wire: nil, value: value, fields: [:]))
+            diagnosticEvents.record(.relay(host: label, code: code, stage: nil, reason: reason, wire: nil, value: value, fields: ["transport": transport]))
+        }
+    }
+
+    /// 診斷用的傳輸代碼(固定):中繼、HTTPS、SSH。
+    static func transportCode(of configuration: HostConfiguration) -> RelayTransportKind {
+        switch configuration.connection {
+        case .relay: .relay
+        case .https: .https
+        case .tailscaleSSH, .openSSH: .ssh
+        }
+    }
+
+    /// 中繼主機以配對雜湊、其他以主機 id 當識別(只換成匿名序號,不寫進記錄)。
+    static func diagnosticLabel(of configuration: HostConfiguration) -> String {
+        if case .relay(let address) = configuration.connection { return address.keyHash }
+        return configuration.id.uuidString
+    }
+
+    /// 切換連線方式後主動探測新連線的期限(#1211):不等下一次輪詢。
+    public static let switchProbeDeadline: Duration = .seconds(20)
+
+    /// 最近一次切換連線方式後的探測結果(主機 id → 結果);失敗附白話原因。不自動換回舊連線。
+    public private(set) var connectionProbes: [UUID: ConnectionProbeResult] = [:]
+
+    /// 儲存的連線方式改了:記 `connection_switched`、立刻對新連線做一次有期限的探測(`probe_*`),結果寫入 `connectionProbes`,
+    /// 並讓列表立刻重連(不等退避)。舊連線已由 `dropChannel` 永久關閉。
+    private func probeAfterSwitch(of host: HostConfiguration, from previous: HostConfiguration?, closed: Task<Void, Never>?, oldAliveMilliseconds: Int?) {
+        guard let previous, previous.connection != host.connection else { return }
+        let id = host.id
+        let label = Self.diagnosticLabel(of: host)
+        let to = Self.transportCode(of: host).rawValue
+        let from = Self.transportCode(of: previous).rawValue
+        let events = diagnosticEvents
+        Task { @MainActor [weak self] in
+            await closed?.value
+            events.record(.relay(
+                host: label, code: "connection_switched", stage: nil, reason: nil, wire: nil, value: nil,
+                fields: ["from": from, "to": to, "old_closed": 1, "old_alive_ms": oldAliveMilliseconds ?? -1, "transport": to]))
+            guard let self, let connection = self.hostStatusConnection(for: id) else { return }
+            events.record(.relay(host: label, code: "probe_started", stage: nil, reason: nil, wire: nil, value: nil, fields: ["transport": to]))
+            let clock = ContinuousClock()
+            let start = clock.now
+            do {
+                _ = try await HostCommandDeadline.run(Self.switchProbeDeadline, includesOpening: true, sleep: Sleeping.task) {
+                    try await connection.hostServiceVersion()
+                }
+                self.connectionProbes[id] = .connected
+                events.record(.relay(
+                    host: label, code: "probe_ok", stage: nil, reason: nil, wire: nil, value: Int((clock.now - start) / .milliseconds(1)),
+                    fields: ["transport": to]))
+            } catch {
+                let reason = RelayDiagnosticsContext.reason(of: error)
+                let displayed = DisplayedError(error: error, connection: host.connection.method, authentication: nil)
+                self.connectionProbes[id] = .failed(displayed)
+                events.record(.relay(
+                    host: label, code: "probe_failed", stage: nil, reason: reason, wire: nil, value: Int((clock.now - start) / .milliseconds(1)),
+                    fields: ["transport": to]))
+            }
+            self.agentList.retryNow()
         }
     }
 
@@ -1625,4 +1690,12 @@ public struct HostOverview: Equatable, Sendable {
 /// 偵測主機上的 Agent 失敗(HTTPS 主機讀不到 herdr 快照)。
 enum HostAgentDetectionError: Error {
     case unavailable
+}
+
+
+/// 切換連線方式後主動探測新連線的結果(#1211)。
+public enum ConnectionProbeResult: Sendable {
+    case connected
+    /// 連不上:附白話原因(`HostErrorText`)。不自動換回舊連線。
+    case failed(DisplayedError)
 }

@@ -519,6 +519,7 @@ extension ConversationModel.Banner {
         case .offline: "Offline — showing the last loaded conversation."
         case .unreadable: "Couldn’t open this chat’s record on the host."
         case .readFailed: "Couldn’t update the conversation. Retrying…"
+        case .refreshFailed: "Still can’t reach this chat. Try again in a moment."
         case .ambiguous: "More than one saved chat matches this one, so none is shown."
         case .compressed: "Codex shortened this chat, so it can’t be shown here. Open the chat on the host to see it."
         case .tooLarge: "This chat is too long to show here. Open it on the host to see it."
@@ -529,7 +530,7 @@ extension ConversationModel.Banner {
         switch self {
         case .offline: "wifi.slash"
         case .unreadable: "lock"
-        case .readFailed: "arrow.clockwise"
+        case .readFailed, .refreshFailed: "arrow.clockwise"
         case .ambiguous: "questionmark.folder"
         case .compressed: "archivebox"
         case .tooLarge: "doc.text.magnifyingglass"

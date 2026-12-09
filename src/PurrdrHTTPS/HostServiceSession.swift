@@ -1,5 +1,6 @@
 import Foundation
 import PurrdrCore
+import Synchronization
 
 /// 一條到主機服務的 WSS 連線：送出的請求帶請求識別碼，回應依識別碼交回呼叫端(可同時有多個請求);
 /// 帶串流識別碼的推送都經同一張登記表(`streams`):事件與 Pane 終端機依序交給呼叫端的串流，
@@ -34,6 +35,9 @@ actor HostServiceSession {
     private var shellObservers: [UUID: Messages.Continuation] = [:]
     private var nextRequestNumber = 0
     private var nextStreamNumber = 0
+    /// 對端以關閉碼 4000 結束(被同一支裝置的另一條連線取代,#1211);在通知結束原因之前設好。
+    private let replaced = Mutex(false)
+    nonisolated var wasReplaced: Bool { replaced.withLock { $0 } }
     private var reader: Task<Void, Never>?
     private var writer: Task<Void, Never>?
     /// 待送的訊息(請求與串流上的輸入),由同一個寫入者依呼叫順序送出(例如關掉串流不會比開串流先到主機)。
@@ -291,6 +295,8 @@ actor HostServiceSession {
         await socket.close()
     }
 
+    static let replacedCloseCode = 4000
+
     /// 一個暫存串流最多積壓的推送數;超過就丟掉整個串流(呼叫端重新開始)。
     static let maximumPendingStreamMessages = 256
 
@@ -411,6 +417,7 @@ actor HostServiceSession {
             }
             switch message {
             case .closed(let code):
+                if code == Self.replacedCloseCode { replaced.withLock { $0 = true } }
                 let unauthorized = code == Self.unauthorizedCloseCode
                 end(
                     with: unauthorized ? HostServiceError.deviceTokenInvalid : HostServiceError.connectionLost,
@@ -562,6 +569,9 @@ extension HostServiceProtocol.ServerMessage {
         case .conversationLive(let message): message.streamId
         // relay 尚未啟用,#979 之後才用:同步 purrdr.host fefbe959 連帶進來的 relay.* 型別,這裡只維持 switch 完整(回應、沒有串流),不開啟任何行為。
         case .relayStatusResult, .relayInstallResult, .relayRemoveResult,
+            // 檔案管理(files.*)結果沒有串流。
+            .filesRootsResult, .filesListResult, .filesDownloadResult, .filesDeleteResult, .filesRenameResult,
+            .filesMkdirResult, .filesMoveResult, .filesCopyResult, .filesTextReadResult, .filesTextWriteResult,
             .antigravityHooksStatusResult, .antigravityHooksInstallResult, .antigravityHooksRemoveResult,
             .welcome, .agentsListResult, .paneSendKeysResult, .transcriptLocateResult, .transcriptWindowResult, .transcriptFollowResult,
             .transcriptWorkflowRunResult,
@@ -688,6 +698,17 @@ extension HostServiceProtocol.ServerMessage {
         case .folderUploadChunkResult(let message): message.requestId
         case .paneReportPresenceResult(let message): message.requestId
         case .devicesListResult(let message): message.requestId
+        // 檔案管理(files.*,purrdr.host#304)的結果:app 還沒有對應畫面,只在這裡補請求識別碼讓協定同步後編得過。
+        case .filesRootsResult(let message): message.requestId
+        case .filesListResult(let message): message.requestId
+        case .filesDownloadResult(let message): message.requestId
+        case .filesDeleteResult(let message): message.requestId
+        case .filesRenameResult(let message): message.requestId
+        case .filesMkdirResult(let message): message.requestId
+        case .filesMoveResult(let message): message.requestId
+        case .filesCopyResult(let message): message.requestId
+        case .filesTextReadResult(let message): message.requestId
+        case .filesTextWriteResult(let message): message.requestId
         case .devicesRevokeResult(let message): message.requestId
         case .deviceRevokeSelfResult(let message): message.requestId
         case .hostServiceStatusResult(let message): message.requestId
