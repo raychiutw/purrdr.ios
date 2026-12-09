@@ -150,4 +150,66 @@ struct RelayTransportTests {
         await #expect(throws: HostServiceError.unreachable) { _ = try await transport(relay).open(bearerToken: "t") }
         #expect(relay.log.connections == 0)
     }
+
+    // MARK: - 握手階段等主機上線(#1197)
+
+    @Test("握手時主機不在線(peer down):不送 hello、留在同一條連線;peer up 後才握手成功,只開一條連線、只領一次憑證")
+    func waitsForPeerUpBeforeSendingHello() async throws {
+        let relay = FakeRelay()
+        relay.enqueue(.hostAbsent)
+        let opening = Task { try await transport(relay).open(bearerToken: "t") }
+        try await waitUntil { relay.log.connections == 1 }
+        // 給握手機會(錯誤地)送出 hello;peer down 期間一則都不該送。
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(relay.wires[0].sentCount == 0)
+
+        relay.hostComesOnline()
+        let session = try await opening.value
+        #expect(relay.log.connections == 1)
+        #expect(relay.log.ticketsIssued == 1)
+        #expect(relay.log.closedByApp == 0)
+        await session.close()
+    }
+
+    @Test("一直沒有 peer up:到握手期限丟 unreachable,關閉 wire,期間從未送 hello")
+    func neverComingOnlineEndsAsUnreachable() async throws {
+        let relay = FakeRelay()
+        relay.enqueue(.hostAbsent)
+        let gate = RelayEstablishDeadlineTests.Gate()
+        let transport = RelayHostServiceTransport(
+            hostPublicKey: relay.hostPublicKey, tickets: relay, connecting: relay, handshakeTimeout: .seconds(30),
+            deadlineSleep: { _ in await gate.wait() })
+        let opening = Task { try await transport.open(bearerToken: "t") }
+        try await waitUntil { relay.log.connections == 1 }
+
+        gate.release()
+
+        await #expect(throws: HostServiceError.unreachable) { _ = try await opening.value }
+        #expect(relay.wires[0].sentCount == 0)
+        #expect(relay.log.closedByApp == 1)
+        #expect(relay.log.ticketsIssued == 1)
+    }
+
+    @Test("等 peer up 的期間取消:立刻結束並關閉 wire")
+    func cancellationWhileWaitingForPeerUpClosesTheWire() async throws {
+        let relay = FakeRelay()
+        relay.enqueue(.hostAbsent)
+        let opening = Task { try await transport(relay, timeout: .seconds(3600)).open(bearerToken: "t") }
+        try await waitUntil { relay.log.connections == 1 }
+
+        opening.cancel()
+
+        await #expect(throws: CancellationError.self) { _ = try await opening.value }
+        try await waitUntil { relay.log.closedByApp == 1 }
+        #expect(relay.wires[0].sentCount == 0)
+    }
+
+    @Test("握手時主機已在線(一開始就 peer up):行為不變,一次握手完成")
+    func hostAlreadyOnlineHandshakesImmediately() async throws {
+        let relay = FakeRelay()
+        let session = try await transport(relay).open(bearerToken: "t")
+        #expect(relay.log.connections == 1)
+        #expect(relay.log.ticketsIssued == 1)
+        await session.close()
+    }
 }

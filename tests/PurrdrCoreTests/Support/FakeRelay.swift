@@ -22,6 +22,8 @@ final class FakeRelay: RelayTicketProviding, RelayWireConnecting, Sendable {
         case overloadedAfterAuth
         /// 主機收到第一個握手訊息後什麼都不回(握手逾時)。
         case silent
+        /// 主機還沒進房:中繼在連線時先送 `peer down`(連線保持),之後由 `hostComesOnline()` 送 `peer up`。
+        case hostAbsent
     }
 
     struct Log: Sendable, Equatable {
@@ -70,6 +72,12 @@ final class FakeRelay: RelayTicketProviding, RelayWireConnecting, Sendable {
     var log: Log { state.withLock { $0.log } }
     /// 每條連線的 app 端線(測試用它模擬中繼回收連線:`deliver(.closed(code: 1006))`)。
     var wires: [FakeRelayWire] { wireList.withLock { $0 } }
+
+    /// 主機進房:對所有連線送 `peer up`(中繼在主機進房時的行為)。
+    func hostComesOnline() { for wire in wires { wire.deliver(.control(Self.peerUp)) } }
+
+    static let peerUp = #"{"type":"peer","state":"up"}"#
+    static let peerDown = #"{"type":"peer","state":"down"}"#
     /// 假主機交給服務處理的 app 訊息(已去重、依序)。
     var hostDelivered: [String] { hostSessions.withLock { $0.values.first?.delivered ?? [] } }
     /// 假主機收到的有序號框的序號(含重送的)。
@@ -147,6 +155,8 @@ final class FakeRelay: RelayTicketProviding, RelayWireConnecting, Sendable {
         }
         let wire = FakeRelayWire(onClose: { [self] in self.state.withLock { $0.log.closedByApp += 1 } })
         wireList.withLock { $0.append(wire) }
+        // 真的中繼在 app 連上時一定先送一則 `peer` 通知(主機在線是 up、缺席是 down),連線都保持。
+        wire.deliver(.control(behavior == .hostAbsent ? Self.peerDown : Self.peerUp))
         let host = FakeRelayHost(
             staticSecret: hostStaticSecret, behavior: behavior, service: service, wire: wire, relay: self,
             record: { [self] update in self.state.withLock { update(&$0.log) } })
@@ -163,6 +173,10 @@ final class FakeRelayWire: RelayWireSession, Sendable {
     private let fromHost: AsyncStream<RelayWireMessage>.Continuation
     private let onClose: @Sendable () -> Void
     private let closed = Mutex(false)
+    private let sentFrames = Mutex(0)
+
+    /// app 送出過幾則二進位資料。
+    var sentCount: Int { sentFrames.withLock { $0 } }
 
     init(onClose: @escaping @Sendable () -> Void) {
         (toHost, toHostContinuation) = AsyncStream<Data>.makeStream()
@@ -174,6 +188,7 @@ final class FakeRelayWire: RelayWireSession, Sendable {
 
     func send(_ data: Data) async throws {
         if closed.withLock({ $0 }) { throw HostServiceError.connectionLost }
+        sentFrames.withLock { $0 += 1 }
         toHostContinuation.yield(data)
     }
 
