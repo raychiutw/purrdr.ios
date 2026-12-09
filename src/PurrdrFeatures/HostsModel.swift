@@ -782,11 +782,12 @@ public final class HostsModel {
         changeRecorder?.hostSaved(host.id)
         hosts = (try? sortedHosts()) ?? hosts
         refreshPairing()
+        let oldAlive = connections.aliveMilliseconds(of: host.id)
         let closing = connections.drop(host.id).compactMap { $0 }
         let closed: Task<Void, Never>? = closing.isEmpty ? nil : Task { for task in closing { await task.value } }
         members[.host(host.id)] = nil
         if selectingHost { select(.host(host.id)) }
-        probeAfterSwitch(of: host, from: previousHost, closed: closed)
+        probeAfterSwitch(of: host, from: previousHost, closed: closed, oldAliveMilliseconds: oldAlive)
         // 新增主機:偵測有哪些 Agent 並預先打開(#477);改設定的既有主機沒設定過才補初始化。
         Task { await initializeAgentSettings(for: host.id, isNewHost: isNewHost) }
         // 存好就讀主機 ID、同一台電腦就問要不要合併(#780):引導推在設定的堆疊裡(#848),清單不會在存檔後重新出現。
@@ -835,7 +836,7 @@ public final class HostsModel {
 
     /// 儲存的連線方式改了:記 `connection_switched`、立刻對新連線做一次有期限的探測(`probe_*`),結果寫入 `connectionProbes`,
     /// 並讓列表立刻重連(不等退避)。舊連線已由 `dropChannel` 永久關閉。
-    private func probeAfterSwitch(of host: HostConfiguration, from previous: HostConfiguration?, closed: Task<Void, Never>?) {
+    private func probeAfterSwitch(of host: HostConfiguration, from previous: HostConfiguration?, closed: Task<Void, Never>?, oldAliveMilliseconds: Int?) {
         guard let previous, previous.connection != host.connection else { return }
         let id = host.id
         let label = Self.diagnosticLabel(of: host)
@@ -846,7 +847,7 @@ public final class HostsModel {
             await closed?.value
             events.record(.relay(
                 host: label, code: "connection_switched", stage: nil, reason: nil, wire: nil, value: nil,
-                fields: ["from": from, "to": to, "old_closed": 1, "transport": to]))
+                fields: ["from": from, "to": to, "old_closed": 1, "old_alive_ms": oldAliveMilliseconds ?? -1, "transport": to]))
             guard let self, let connection = self.hostStatusConnection(for: id) else { return }
             events.record(.relay(host: label, code: "probe_started", stage: nil, reason: nil, wire: nil, value: nil, fields: ["transport": to]))
             let clock = ContinuousClock()

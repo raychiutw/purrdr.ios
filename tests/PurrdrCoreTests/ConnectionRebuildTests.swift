@@ -19,6 +19,20 @@ struct ConnectionRebuildTests {
         func all(_ code: String) -> [RelayDiagnosticEvent] { events.filter { $0.code == code } }
     }
 
+    /// 敏感字串掃描(沿用 `RelayDiagnosticsFeaturesTests.activationEventsAreClean` 的做法):事件只有固定代碼與數字——
+    /// 代碼、階段、原因必須是小寫英數底線(擋掉錯誤文字),整份事件文字不含主機名稱、位址、權杖、憑證或雜湊。
+    static func assertClean(_ events: [RelayDiagnosticEvent], forbidden: [String], sourceLocation: SourceLocation = #_sourceLocation) {
+        for event in events {
+            for field in [event.code, event.stage, event.reason].compactMap({ $0 }) {
+                #expect(field.range(of: "^[a-z0-9_]+$", options: .regularExpression) != nil, "非固定代碼: \(field)", sourceLocation: sourceLocation)
+            }
+        }
+        let text = events.map { "\($0.code) \($0.stage ?? "") \($0.reason ?? "") \($0.fields)" }.joined(separator: "\n")
+        for word in forbidden + ["token-ok", "127.0.0.1", "localhost", "Bearer", "BEGIN CERTIFICATE"] {
+            #expect(!text.contains(word), "事件含敏感字串: \(word)", sourceLocation: sourceLocation)
+        }
+    }
+
     /// 可手動推進的時鐘。
     final class Clock: Sendable {
         private let origin = ContinuousClock.now
@@ -160,6 +174,7 @@ struct ConnectionRebuildTests {
         #expect(!info.hostServiceVersion.isEmpty)
         #expect(recorder.first("welcome_ok") != nil)
         await connection.disconnect()
+        Self.assertClean(recorder.events, forbidden: [relay.hostPublicKey.map { String(format: "%02x", $0) }.joined()])
     }
 
     @Test("HTTPS 與 SSH 橋接:連上後沒有 welcome → 同樣 welcome_timeout 與重建;事件帶 transport", arguments: [RelayTransportKind.https, .ssh])
@@ -207,6 +222,7 @@ struct ConnectionRebuildTests {
         #expect(recorder.first("closed")?.fields["live"] == 0)
         await channel?.disconnect()
         sshServer?.stop()
+        Self.assertClean(recorder.events, forbidden: [service.address.hostName])
     }
 
     // MARK: - C:主機沉默(中繼持續回 pong)
@@ -238,6 +254,7 @@ struct ConnectionRebuildTests {
         #expect(recorder.all("connected").last?.fields["live"] == 1)
         reader.cancel()
         await session.close()
+        Self.assertClean(recorder.events, forbidden: [relay.hostPublicKey.map { String(format: "%02x", $0) }.joined()])
     }
 
     // MARK: - D:被 4000 取代
@@ -265,5 +282,6 @@ struct ConnectionRebuildTests {
         _ = try await connection.hostServiceInfo()
         #expect(relay.log.connections == 2)
         await connection.disconnect()
+        Self.assertClean(recorder.events, forbidden: [service.address.hostName])
     }
 }

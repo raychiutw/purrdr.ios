@@ -313,8 +313,14 @@ final class SSHHostAdapter: HostAdapter {
     private var channels: [UUID: any HostChannel] = [:]
     /// 列表、事件與主機狀態用的主機服務連線(經 SSH 橋接),每台主機一條,隨通道一起丟掉。
     private var hostServiceConnections: [UUID: any HostConnection] = [:]
+    private var openedAt: [UUID: ContinuousClock.Instant] = [:]
 
     init(environment: HostAdapterEnvironment) { self.environment = environment }
+
+    /// 這台主機目前的主機服務連線建立多久了(毫秒);沒有連線是 `nil`。
+    func aliveMilliseconds(of id: UUID) -> Int? {
+        openedAt[id].map { Int(($0.duration(to: .now)) / .milliseconds(1)) }
+    }
 
     var liveChannels: [UUID: any HostChannel] { channels }
     var traits: HostAdapterTraits { .ssh }
@@ -369,6 +375,7 @@ final class SSHHostAdapter: HostAdapter {
         if let makeBridgeConnection = environment.hostService.makeBridgeConnection {
             let replaced = makeBridgeConnection(host, channel)
             hostServiceConnections[host.id] = replaced
+            openedAt[host.id] = .now
             return replaced
         }
         let execute: SSHBridgeHostServiceTransport.Execute = { try await channel.execute($0) }
@@ -382,6 +389,7 @@ final class SSHHostAdapter: HostAdapter {
         environment.traffic.wire(connection, hostID: host.id)
         connection.attachTimings(environment.operationTimings())
         hostServiceConnections[host.id] = connection
+        openedAt[host.id] = .now
         return connection
     }
 
@@ -411,6 +419,7 @@ final class SSHHostAdapter: HostAdapter {
     func drop(_ id: UUID) -> Task<Void, Never>? {
         guard let channel = channels.removeValue(forKey: id) else { return nil }
         let hostService = hostServiceConnections.removeValue(forKey: id)
+        openedAt[id] = nil
         return Task {
             if let https = hostService as? HTTPSHostConnection { await https.retire() } else { await hostService?.disconnect() }
             await channel.disconnect()
@@ -606,8 +615,14 @@ final class SSHHostAdapter: HostAdapter {
 final class HTTPSHostAdapter: HostAdapter {
     private let environment: HostAdapterEnvironment
     private var connections: [UUID: any HostConnection] = [:]
+    private var openedAt: [UUID: ContinuousClock.Instant] = [:]
 
     init(environment: HostAdapterEnvironment) { self.environment = environment }
+
+    /// 這台主機目前的連線建立多久了(毫秒);沒有連線是 `nil`。切換連線方式時記進診斷(`old_alive_ms`)。
+    func aliveMilliseconds(of id: UUID) -> Int? {
+        openedAt[id].map { Int(($0.duration(to: .now)) / .milliseconds(1)) }
+    }
 
     /// HTTPS 主機沒有主機通道。
     var liveChannels: [UUID: any HostChannel] { [:] }
@@ -641,6 +656,7 @@ final class HTTPSHostAdapter: HostAdapter {
         // 關鍵請求的耗時(#689):出口建立連線時讀,與 SSH 連線相同。
         (connection as? HTTPSHostConnection)?.attachTimings(environment.operationTimings())
         connections[configuration.id] = connection
+        openedAt[configuration.id] = .now
         return connection
     }
 
@@ -678,6 +694,7 @@ final class HTTPSHostAdapter: HostAdapter {
     @discardableResult
     func drop(_ id: UUID) -> Task<Void, Never>? {
         guard let connection = connections.removeValue(forKey: id) else { return nil }
+        openedAt[id] = nil
         return Task {
             if let https = connection as? HTTPSHostConnection { await https.retire() } else { await connection.disconnect() }
         }

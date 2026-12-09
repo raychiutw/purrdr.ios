@@ -45,6 +45,11 @@ final class HostConnectionManager {
         }
     }
 
+    /// 這台主機目前的連線建立多久了(毫秒,診斷用);還沒有連線是 `nil`。
+    func aliveMilliseconds(of id: UUID) -> Int? {
+        ssh.aliveMilliseconds(of: id) ?? https.aliveMilliseconds(of: id)
+    }
+
     /// 關閉這台主機的連線(各 adapter 各自處理自己的)。
     @discardableResult
     func drop(_ id: UUID) -> [Task<Void, Never>?] {

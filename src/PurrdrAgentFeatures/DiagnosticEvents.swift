@@ -70,6 +70,7 @@ public enum DiagnosticEvent: Sendable, Equatable {
     case terminalReplay(code: String)
     /// 中繼模式的事件(#1211):`code`、`stage`、`reason` 都是固定代碼,`wire` 是連線序號,`value` 是毫秒或次數,`fields` 是其他數字。
     /// `host` 只用來換成匿名序號(位址雜湊;Console 標 private),不寫進診斷檔。
+    /// 三種傳輸共用層的事件也走這裡,`fields["transport"]` 是傳輸代碼:1 = HTTPS、2 = SSH(經主機服務橋接)、3 = 中繼(`RelayTransportKind`)。
     case relay(host: String?, code: String, stage: String?, reason: String?, wire: Int?, value: Int?, fields: [String: Int])
 
     /// Console 的 category(Console.app 以 subsystem `com.raychiu.purrdr` 篩選)。
