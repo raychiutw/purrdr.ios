@@ -6,7 +6,7 @@ import Testing
 
 /// 純中繼配對對拍(#1044、purrdr.host ADR-0030):以 purrdr.host 的 `fixtures/relay-pairing/vectors.json`
 /// 逐案比對 QR 連結解析、種類 11／12 的明文位元組與格式錯誤的處理。向量是主機端手寫的規格,不是從實作算出來的。
-/// 向量檔暫時是 PR #264(`integration/relay-pairing-host`)的複本,待 purrdr.host 合併後改為同步來源。
+/// 向量檔拷貝自 purrdr.host c3e36eb(見 Fixtures/relay-pairing/README.md)。
 @Suite("純中繼配對:對拍 purrdr.host 的測試向量")
 struct RelayPairingVectorTests {
     private let root: [String: Any]
@@ -96,7 +96,7 @@ struct RelayPairingVectorTests {
     @Test("配對狀態:每個案例解碼得到預期內容,再編碼回同樣的位元組")
     func statusesDecodeAndEncode() throws {
         let cases = messages("pairing_status")
-        #expect(cases.count >= 10)
+        #expect(cases.count >= 11)
         for entry in cases {
             let name = try #require(entry["name"] as? String)
             let plaintext = Self.bytes(hex: try #require(entry["plaintext"] as? String))
@@ -117,6 +117,7 @@ struct RelayPairingVectorTests {
         case "failed_invalid_pairing_code": .failed(.invalidPairingCode, retryAfterMs: nil)
         case "failed_rate_limited": .failed(.rateLimited, retryAfterMs: 500)
         case "failed_no_approved_device": .failed(.noApprovedDevice, retryAfterMs: nil)
+        case "failed_no_approver_available": .failed(.noApproverAvailable, retryAfterMs: nil)
         case "failed_unsupported_version": .failed(.unsupportedVersion, retryAfterMs: nil)
         case "failed_invalid_message": .failed(.invalidMessage, retryAfterMs: nil)
         case "failed_pairing_unavailable": .failed(.pairingUnavailable, retryAfterMs: nil)
