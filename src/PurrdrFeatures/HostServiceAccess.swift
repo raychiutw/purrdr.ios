@@ -24,6 +24,8 @@ public struct HostServiceAccess {
     public let relayRuntime: RelayRuntime?
     /// UI 測試的假中繼(#1098):中繼配對與啟用走 `RelayUITestingFakes`,不連網路;正式 app 恆為 `false`。
     package let usesRelayFakes: Bool
+    /// 刪除中繼主機時沒撤銷成功的後台配對(#1216);預設只放記憶體,app 組合根給存本機的。
+    public let pendingRelayRevocations: PendingRelayRevocations
     /// app 版本:握手(`hello.app_version`)帶給主機服務,SSH 橋接與 HTTPS 一樣;沒帶的連線只收到舊版認得的錯誤碼(#783)。
     public let appVersion: String?
 
@@ -36,8 +38,10 @@ public struct HostServiceAccess {
         makeBridgeConnection: (@MainActor (HostConfiguration, any HostChannel) -> any HostConnection)? = nil,
         makeRelayConnection: (@MainActor (RelayAddress, @escaping @Sendable () throws -> String?) -> any HostConnection)? = nil,
         relayPairingClient: RelayPairingClient? = nil, relayRuntime: RelayRuntime? = nil,
-        appVersion: String? = nil, usesRelayFakes: Bool = false
+        appVersion: String? = nil, usesRelayFakes: Bool = false,
+        pendingRelayRevocations: PendingRelayRevocations = PendingRelayRevocations()
     ) {
+        self.pendingRelayRevocations = pendingRelayRevocations
         self.usesRelayFakes = usesRelayFakes
         self.relayRuntime = relayRuntime
         self.relayPairingClient = relayPairingClient
@@ -257,7 +261,8 @@ extension HostServiceAccess {
                 address: address, deviceToken: token, appVersion: appVersion,
                 diagnostics: diagnostics.map { HTTPSConnectionLog.events($0, host: address.hostName) })
         }, makeRelayConnection: relay?.connectionFactory(appVersion: appVersion),
-            relayPairingClient: relay?.pairingClient(), relayRuntime: relay, appVersion: appVersion)
+            relayPairingClient: relay?.pairingClient(), relayRuntime: relay, appVersion: appVersion,
+            pendingRelayRevocations: PendingRelayRevocations(defaults: .standard))
     }
 
     /// UI 測試：不連網路、權杖只在記憶體。配對碼 `K7QM-2XPA` 換得權杖、`R3AD-0NLY` 換得唯讀權杖、`OLD0-CODE` 過期、其他不對;

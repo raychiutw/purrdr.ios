@@ -312,7 +312,8 @@ public final class HostsModel {
             traffic: HostTrafficWiring(meter: { [weak self] in self?.trafficMeter }), diagnostics: diagnostics,
             recordOperatingSystem: { [weak self] operatingSystem, id in self?.recordOperatingSystem(operatingSystem, for: id) },
             consent: hostConsent, operationTimings: { [weak self] in self?.operationTimings },
-            recordHostIdentity: { [weak self] fingerprint, id in self?.recordHostIdentity(fingerprint, for: id) })
+            recordHostIdentity: { [weak self] fingerprint, id in self?.recordHostIdentity(fingerprint, for: id) },
+            relayRemovalReport: { [weak self] id, outcome in self?.recordRelayRemoval(outcome, for: id) })
         connections = HostConnectionManager(
             environment: environment, demoChannel: demoChannel, demoFiles: demoFiles, demoConsent: demoConsent, agentList: agentList,
             pushService: pushService, diagnostics: diagnostics, demoHostService: demoHostService)
@@ -754,6 +755,7 @@ public final class HostsModel {
             hosts = loaded
             refreshPairing()
             loadError = nil
+            retryPendingRelayRevocations()
         case .failure(let error):
             loadError = DisplayedError(
                 String(localized: "Couldn’t read saved hosts on this device. \(error.localizedDescription)"), error: error)
@@ -1448,6 +1450,24 @@ public final class HostsModel {
         } catch {
             diagnostics.error("Couldn’t save the detected operating system (\(operatingSystem.rawValue)) for host \(id): \(error)")
         }
+    }
+
+    /// 刪除中繼主機後後台配對撤銷的結果(#1216),依發生順序;只在這次執行期間記著(診斷事件的 `revoked` 用這組固定代碼)。
+    package private(set) var relayRemovalOutcomes: [(host: UUID, outcome: RelayRemovalOutcome)] = []
+
+    package func recordRelayRemoval(_ outcome: RelayRemovalOutcome, for id: UUID) {
+        relayRemovalOutcomes.append((id, outcome))
+        // 只記主機 id 與固定代碼,不記名稱、位址或配對雜湊。
+        diagnostics.error("Relay pairing revoke on removing host \(id): \(outcome.rawValue)")
+    }
+
+    /// 重送上次刪除中繼主機時沒撤銷成功的後台配對(#1216);沒有待撤銷的、沒有後台工作階段時什麼都不做。
+    private func retryPendingRelayRevocations() {
+        let pending = hostService.pendingRelayRevocations
+        guard !pending.keyHashes.isEmpty, let runtime = hostService.relayRuntime else { return }
+        let cleanup = RelayRemovalCleanup(
+            revoke: { try await runtime.session.revoke(keyHash: $0) }, pending: pending, report: { _ in })
+        Task { await cleanup.retryPending() }
     }
 
     /// 存下第一次連上時看到的主機身分(purrdr.ios#903)。已記下就不覆蓋(換身分要使用者移除再重新配對);
