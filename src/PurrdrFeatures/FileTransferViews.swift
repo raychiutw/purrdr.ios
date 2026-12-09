@@ -15,7 +15,7 @@ extension View {
         if model.canDownload(entry) {
             swipeActions(edge: .leading) {
                 Button("Download and Share", systemImage: "square.and.arrow.down") { model.startDownload(entry) }
-                    .tint(.prominentFill)
+                    .tint(ProminentFillStyle())
                     .disabled(model.transfer.isBusy)
                     .accessibilityIdentifier("files.download.\(entry.name)")
             }
