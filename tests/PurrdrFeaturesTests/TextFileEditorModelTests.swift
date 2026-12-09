@@ -253,4 +253,15 @@ struct TextFileEditorModelTests {
         writable.edit(path: "/other", size: 1, download: {}, onSaved: {})
         #expect(writable.editing?.id == first?.id)
     }
+
+    @Test("協調器:編輯上限優先用主機回報的,沒讀到才退回常數")
+    func coordinatorUsesHostReportedLimit() {
+        let editor = FakeHostTextEditing()
+        var reported: Int?
+        let coordinator = TextEditingCoordinator(editor: editor, isReadOnly: { false }, hostTextMaximumBytes: { reported })
+
+        #expect(coordinator.maximumBytes == HostTextLimits.maximumBytes)
+        reported = 2048
+        #expect(coordinator.maximumBytes == 2048)
+    }
 }

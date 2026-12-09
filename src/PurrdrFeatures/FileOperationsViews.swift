@@ -170,7 +170,7 @@ private struct FileRowOperations: ViewModifier {
             .accessibilityAddTraits(selecting && selected ? .isSelected : [])
             .accessibilityActions {
                 if selecting {
-                    Button(selected ? LocalizedStringKey("Deselect") : LocalizedStringKey("Select")) { operations.toggle(entry.name) }
+                    Button(selected ? LocalizedStringKey("Deselect") : LocalizedStringKey("Select")) { operations.toggle(entry.name) } // listAction:exempt VoiceOver 自訂動作,不是畫面上的清單動作列
                 }
             }
             .contextMenu {
