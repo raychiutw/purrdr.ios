@@ -132,9 +132,11 @@ final class SettingsUITests: XCTestCase {
         XCTAssertTrue(app.chatListReady.waitUntilExists(timeout: 10), "沒有看到列表")
         app.openSettingsPage("chatAndInput")
         XCTAssertTrue(app.navigationBars["聊天與輸入"].waitUntilExists(timeout: 5), "聊天與輸入頁標題不是繁體中文")
-        let usageDisplay = app.staticTexts["用量顯示"]
-        app.scrollIntoView(usageDisplay, search: .down)
-        XCTAssertTrue(usageDisplay.waitUntilExists(timeout: 5), "聊天與輸入沒有「用量顯示」")
+        // 「用量顯示」已搬到所有主機用量頁(#1147);聊天與輸入頁現在是鍵盤與觸覺、送出可撤回。
+        let undoSend = app.descendants(matching: .any)["settings.undoSend"].firstMatch
+        app.scrollIntoView(undoSend, search: .down)
+        XCTAssertTrue(undoSend.waitUntilExists(timeout: 5), "聊天與輸入沒有 settings.undoSend")
+        XCTAssertTrue(undoSend.label.contains("送出可撤回"), "送出可撤回沒有翻成繁體中文:\(undoSend.label)")
         app.openSettingsPage("support")
         let rate = app.buttons["為 Purrdr 評分"]
         app.scrollIntoView(rate, search: .down)
