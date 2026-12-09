@@ -52,4 +52,50 @@ struct ConversationReadFailureDiagnosticsTests {
         #expect(record == DiagnosticEventRecord(
             at: Date(timeIntervalSince1970: 0), category: "conversation", code: "read_failed", reason: "HostCommandError.deadlineExceeded"))
     }
+
+    private static func model(
+        _ connection: FakeHostConnection, _ channel: ConversationChannelSource.Channel, events: DiagnosticEvents
+    ) -> ConversationModel {
+        ConversationModel(
+            client: HerdrClient(connection: connection), transcripts: ConversationChannelSource.reader(channel),
+            paneID: ConversationChannelSource.paneID, knownSessionID: ConversationChannelSource.sessionID,
+            cache: InMemoryConversationCache(), clock: TestClock().clock, links: .init(diagnosticEvents: events))
+    }
+
+    @Test("invalidReference:診斷記固定代碼說明是哪個檢查(主機不認得路徑),不記路徑")
+    func invalidReferenceRecordsFixedCheckCode() async throws {
+        let connection = FakeHostConnection()
+        await connection.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson"))
+        let channel = ConversationChannelSource.channel(connection)
+        await channel.setOpenError(TranscriptReadError.invalidReference)
+        let recorded = Mutex<[DiagnosticEvent]>([])
+        let events = DiagnosticEvents(sink: nil, isEnabled: { false }, console: { event in recorded.withLock { $0.append(event) } })
+        let model = Self.model(connection, channel, events: events)
+
+        await model.poll()
+        await events.flush()
+
+        #expect(recorded.withLock { $0 } == [.conversationRead(error: "TranscriptReferenceFailure.notLocated")])
+    }
+
+    @Test("下拉重新載入後仍讀不到:橫幅換成「還是連不上,稍後再試」,不是同一句重試中")
+    func reloadThatStillFailsShowsRefreshFailed() async throws {
+        let connection = FakeHostConnection()
+        await connection.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson"))
+        let channel = ConversationChannelSource.channel(connection)
+        await channel.setOpenError(HostServiceError.connectionLost)
+        let events = DiagnosticEvents(sink: nil, isEnabled: { false }, console: { _ in })
+        let model = Self.model(connection, channel, events: events)
+        await model.poll()
+        #expect(model.banner == .readFailed)
+
+        await connection.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson"))
+        await model.reload()
+        #expect(model.banner == .refreshFailed)
+
+        await channel.setOpenError(nil)
+        await connection.expect(.snapshot, wire: Fixtures.data("session.snapshot.ndjson"))
+        await model.reload()
+        #expect(model.banner == nil)
+    }
 }
