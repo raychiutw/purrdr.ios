@@ -39,7 +39,7 @@ struct TranscriptFeedStaleReferenceTests {
             let (updates, newContinuation) = AsyncThrowingStream<HostServiceProtocol.ConversationUpdate, any Error>.makeStream()
             continuation = newContinuation
             return ConversationStream(
-                streamID: "s", page: Page(reset: true, messages: [TranscriptFeedChannelTests.json("a")], cursor: "c1"), updates: updates)
+                streamID: "s", page: Page(reset: true, messages: [TranscriptFeedChannelTests.json("a")], cursor: "c1"), ended: nil, updates: updates)
         }
 
         func closeConversation(streamID: String) async {}
@@ -73,7 +73,6 @@ struct TranscriptFeedStaleReferenceTests {
 
         await channel.dropConnection()
         // 串流結束後下一次讀取以舊路徑重新開啟 → 主機拒絕。
-        try await waitUntil { await MainActor.run { true } }
         let failed = await feed.read(target)
         guard case .failed(let error) = failed, case TranscriptReadError.invalidReference = error else {
             Issue.record("第一次要回報 invalidReference,實際 \(failed)")
