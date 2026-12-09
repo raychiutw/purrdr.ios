@@ -49,6 +49,13 @@ struct PairedDevicesRows: View {
             Text(detail(device))
                 .font(.subheadline)
                 .foregroundStyle(.secondaryText)
+            // 舊主機不知道連線狀況時不顯示(不說「未連線」)。
+            if let connection = PairedDeviceConnection.text(for: device.connectedTransports) {
+                Text(connection)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondaryText)
+                    .accessibilityIdentifier("pairedDevices.connection.\(device.id)")
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .trailing) {
@@ -99,4 +106,24 @@ struct PairedDevicesRows: View {
         return parts.joined(separator: " · ")
     }
 
+}
+
+/// 已配對裝置列「目前連線」那一行的文字(#1221)。`https` 不說成 Tailscale:舊版 SSH 橋接連到新主機也會被主機標成 https。
+package enum PairedDeviceConnection {
+    /// `nil`(舊主機不知道)回 `nil`、不顯示;空陣列說目前沒有連線;多條全部列出。
+    package static func text(for transports: [ConnectedTransport]?) -> String? {
+        guard let transports else { return nil }
+        guard !transports.isEmpty else { return String(localized: "Not connected right now") }
+        let names = transports.map(name).joined(separator: ", ")
+        return String(localized: "Connected now: \(names)")
+    }
+
+    private static func name(_ transport: ConnectedTransport) -> String {
+        switch transport {
+        case .https: String(localized: "HTTPS")
+        case .ssh: String(localized: "SSH")
+        case .relay: String(localized: "Relay")
+        case .unknown(let raw): raw
+        }
+    }
 }

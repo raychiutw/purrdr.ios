@@ -1,5 +1,23 @@
 import Foundation
 
+/// 一支已配對裝置目前連到主機的傳輸(主機服務 `connected_transports`,#1221)。
+/// `https` 不一定是 Tailscale:舊版 SSH 橋接連到新主機時主機分不出來,也會標成 `https`。認不得的值保留原字串。
+public enum ConnectedTransport: Sendable, Equatable, Hashable {
+    case https
+    case ssh
+    case relay
+    case unknown(String)
+
+    public init(_ wire: String) {
+        switch wire {
+        case "https": self = .https
+        case "ssh": self = .ssh
+        case "relay": self = .relay
+        default: self = .unknown(wire)
+        }
+    }
+}
+
 /// 一支和這台主機完成連線配對的裝置(#291;不是推播配對的通知裝置)。
 public struct PairedDeviceRecord: Sendable, Equatable, Identifiable {
     /// 主機服務給的裝置識別碼。
@@ -11,8 +29,14 @@ public struct PairedDeviceRecord: Sendable, Equatable, Identifiable {
     public let pairedAt: Date
     /// 是發出請求的這支裝置。
     public let isCurrentDevice: Bool
+    /// 目前連線的傳輸(照主機給的順序)。`nil` 是舊主機不知道;空陣列是目前沒有連線。
+    public let connectedTransports: [ConnectedTransport]?
 
-    public init(id: String, name: String, isReadOnly: Bool, pairedAt: Date, isCurrentDevice: Bool) {
+    public init(
+        id: String, name: String, isReadOnly: Bool, pairedAt: Date, isCurrentDevice: Bool,
+        connectedTransports: [ConnectedTransport]? = nil
+    ) {
+        self.connectedTransports = connectedTransports
         self.id = id
         self.name = name
         self.isReadOnly = isReadOnly
