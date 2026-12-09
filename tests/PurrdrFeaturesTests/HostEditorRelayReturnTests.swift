@@ -91,7 +91,8 @@ struct HostEditorRelayReturnTests {
 
         #expect(model.previousConnectionMethods.isEmpty)
         model.connectionMethod = .https
-        #expect(model.address.isEmpty)
+        // 只有中繼主機才用先前連線預填:位址維持編輯器原本的(SSH 的 mac),不是備份裡的 x.ts.net。
+        #expect(model.address == "mac")
     }
 
     @Test("改回 HTTPS 測試通過並儲存:連線方式換回、同種類的備份清掉、裝置權杖保留不撤銷")
