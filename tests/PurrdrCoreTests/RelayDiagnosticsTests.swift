@@ -117,8 +117,8 @@ struct RelayDiagnosticsTests {
         await session.close()
     }
 
-    @Test("重連進行中 close():記 close_during_reconnect;重連完成協商才發現已關閉,記 orphaned_after_close 並關掉那條連線(存活 0)")
-    func closeDuringReconnectLeavesAnOrphan() async throws {
+    @Test("重連進行中 close():記 close_during_reconnect 並取消飛行中的重連;放行卡住的領憑證後不會再連進房間(#1211)")
+    func closeDuringReconnectCancelsTheEstablish() async throws {
         let relay = FakeRelay()
         let gate = RelayEstablishDeadlineTests.Gate()
         let recorder = Recorder()
@@ -132,10 +132,9 @@ struct RelayDiagnosticsTests {
         #expect(recorder.first("close_during_reconnect") != nil)
 
         gate.release()
-        try await waitUntil { recorder.first("orphaned_after_close") != nil }
-        let orphan = try #require(recorder.first("orphaned_after_close"))
-        #expect(orphan.value != nil)
-        try await waitUntil { recorder.all("closed").contains { $0.reason == "orphaned_after_close" } }
+        for _ in 0..<100 { await Task.yield() }
+        #expect(recorder.first("orphaned_after_close") == nil)
+        #expect(relay.log.connections == 1)
         #expect(recorder.all("closed").last?.fields["live"] == 0)
         reader.cancel()
     }

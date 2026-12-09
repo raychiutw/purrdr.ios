@@ -192,4 +192,57 @@ struct AgentListLoadingTests {
         #expect(model.hostStatuses(at: clock.now).map(\.state) == [.connecting])
         #expect(model.failures.isEmpty)
     }
+
+    // MARK: - 前景重撥的卡住重建、再試一次(#1211)
+
+    @Test("前景重撥:連線中超過 15 秒就丟掉卡住的連線、重新讀一次(回報重建台數);未滿 15 秒沿用不動")
+    func foregroundRebuildsOnlyWhenStuck() async throws {
+        let clock = Clock()
+        let stuck = await Self.hangingFake()
+        let fresh = await Self.hangingFake()
+        let model = MergedAgentListModel()
+        model.update(sources: [
+            Self.source(Self.lab, name: "Lab", connection: stuck, clock: clock),
+            Self.source(Self.studio, name: "Studio", connection: fresh, clock: clock),
+        ], selected: Self.lab)
+        let loading = Task { await model.load() }
+        defer { loading.cancel() }
+        try await waitUntil { await stuck.heldCount == 1 }
+        try await waitUntil { await fresh.heldCount == 1 }
+
+        clock.advance(seconds: 10)
+        #expect(model.rebuildStuckConnections(now: clock.now) == 0, "未滿 15 秒不重建")
+        #expect(await stuck.disconnectCount == 0)
+
+        clock.advance(seconds: 6)
+        #expect(model.rebuildStuckConnections(now: clock.now) == 2, "超過 15 秒的主機都重建")
+        try await waitUntil { await stuck.disconnectCount == 1 }
+        try await waitUntil { await fresh.disconnectCount == 1 }
+        #expect(model.hostStatuses(at: clock.now).map(\.state) == [.connecting, .connecting], "重建後從頭計時")
+
+        clock.advance(seconds: 5)
+        #expect(model.rebuildStuckConnections(now: clock.now) == 0, "剛重建的連線不再被拆")
+        #expect(await stuck.disconnectCount == 1)
+    }
+
+    @Test("讀不到(失敗狀態)按再試一次:先拆掉半死的連線再重建,狀態回到連線中並再讀一次")
+    func tryAgainInFailedStateTearsDownThenRebuilds() async throws {
+        let clock = Clock()
+        let connection = FakeHostConnection()
+        await connection.stub(.snapshot, failure: HostServiceError.unreachable)
+        let model = MergedAgentListModel()
+        model.update(sources: [Self.source(Self.lab, name: "Lab", connection: connection, clock: clock)], selected: Self.lab)
+        await model.load()
+        #expect(model.failures.map(\.host) == [Self.lab])
+        #expect(await connection.disconnectCount == 0)
+
+        await connection.expect(.snapshot, wire: Self.snapshot)
+        model.retry()
+
+        try await waitUntil { await connection.disconnectCount == 1 }
+        #expect(model.failures.isEmpty)
+        #expect(model.hostStatuses(at: clock.now).map(\.state) == [.connecting])
+        await model.load()
+        #expect(model.sections.flatMap(\.rows).count == 3, "拆掉後重新讀到資料(新的一次連線)")
+    }
 }
