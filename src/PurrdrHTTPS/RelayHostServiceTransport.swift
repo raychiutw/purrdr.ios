@@ -112,31 +112,38 @@ public struct RelayHostServiceTransport: HostServiceTransport {
         let hostPublicKey = self.hostPublicKey
         let afterComplete = self.afterComplete
         do {
-            return try await HostCommandDeadline.run(handshakeTimeout, sleep: deadlineSleep) { () async throws -> RelayEstablishedLink in
-                let grant = try await tickets.ticket()
-                // 已被取消(`close()`、斷線重撥):不再連進房間,否則會以同一個 dev 把新連線以 4000 踢掉(#1211)。
-                try Task.checkCancellation()
-                guard let relayURL = grant.relayURL else { throw RelayEndpointError.notProvisioned }
-                trace?.enter("connect")
-                let wire = try await connecting.connect(to: relayURL, ticket: grant.ticket)
-                trace?.emit("wire_opened", stage: "connect", value: trace?.elapsedMilliseconds)
-                guard attempt.attach(wire) else {
-                    await wire.close()
-                    throw CancellationError()
+            // 取消要「同步」記到 attempt:`HostCommandDeadline.run` 是在背景任務裡才取消內層操作,放行卡住的領憑證若搶在那之前,
+            // 內層的 `Task.checkCancellation()` 看不到取消、會連進房間把新連線以 4000 踢掉(#1211)。
+            return try await withTaskCancellationHandler {
+                try await HostCommandDeadline.run(handshakeTimeout, sleep: deadlineSleep) { () async throws -> RelayEstablishedLink in
+                    let grant = try await tickets.ticket()
+                    // 已被取消(`close()`、斷線重撥):不再連進房間。
+                    try Task.checkCancellation()
+                    if attempt.isAbandoned { throw CancellationError() }
+                    guard let relayURL = grant.relayURL else { throw RelayEndpointError.notProvisioned }
+                    trace?.enter("connect")
+                    let wire = try await connecting.connect(to: relayURL, ticket: grant.ticket)
+                    trace?.emit("wire_opened", stage: "connect", value: trace?.elapsedMilliseconds)
+                    guard attempt.attach(wire) else {
+                        await wire.close()
+                        throw CancellationError()
+                    }
+                    let link = try await Self.negotiate(
+                        over: wire, hostPublicKey: hostPublicKey, token: bearerToken, request: request, waitsForHost: waitsForHost, trace: trace)
+                    guard attempt.complete() else {
+                        await wire.close()
+                        throw CancellationError()
+                    }
+                    await afterComplete()
+                    if let trace {
+                        let live = trace.context.wireConnected()
+                        trace.emit(
+                            "connected", value: trace.elapsedMilliseconds, fields: ["resumed": link.resumed ? 1 : 0, "live": live])
+                    }
+                    return link
                 }
-                let link = try await Self.negotiate(
-                    over: wire, hostPublicKey: hostPublicKey, token: bearerToken, request: request, waitsForHost: waitsForHost, trace: trace)
-                guard attempt.complete() else {
-                    await wire.close()
-                    throw CancellationError()
-                }
-                await afterComplete()
-                if let trace {
-                    let live = trace.context.wireConnected()
-                    trace.emit(
-                        "connected", value: trace.elapsedMilliseconds, fields: ["resumed": link.resumed ? 1 : 0, "live": live])
-                }
-                return link
+            } onCancel: {
+                attempt.markCancelled()
             }
         } catch {
             // 握手失敗、逾時、取消、relay_device_limit、relay_overloaded 都要主動關閉,中繼才會釋放名額。
@@ -296,6 +303,14 @@ package final class RelayEstablishAttempt: Sendable {
     /// 協商完成、要把連線交出去;已經放棄就回 false。
     package func complete() -> Bool {
         state.withLock { !$0.abandoned }
+    }
+
+    /// 已被放棄或取消。
+    package var isAbandoned: Bool { state.withLock { $0.abandoned } }
+
+    /// 外層取消:同步標記放棄(不關 wire;連上的 wire 仍由 `abandon()` 交回關閉)。
+    package func markCancelled() {
+        state.withLock { $0.abandoned = true }
     }
 
     /// 目前連上、還沒被放棄的 wire。
