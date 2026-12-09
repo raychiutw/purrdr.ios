@@ -911,7 +911,7 @@ struct AddHostGuideView: View {
         _ title: LocalizedStringKey, id: String, enabled: Bool, action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            Text(title)
+            Text(title).fixedSize(horizontal: false, vertical: true)
         }
         .primaryInlineButton()
         .disabled(!enabled)
