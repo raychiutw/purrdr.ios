@@ -47,31 +47,36 @@ public enum PushChatFields {
         return raw
     }
 
-    /// 內文:系統以原始 Agent 種類代入 `%@`(「claude needs you.」),把它換成短名。
-    /// 不是新版面、Agent 沒有短名(縮寫與原文相同)、內文空白或沒有出現原文時回 `nil`(不動)。
-    public static func agentBody(current: String, userInfo: [AnyHashable: Any]) -> String? {
-        guard let raw = agentArgument(userInfo), !current.isEmpty else { return nil }
-        let short = agentShortName(raw: raw)
-        guard short != raw, let range = current.range(of: raw) else { return nil }
-        return current.replacingCharacters(in: range, with: short)
+    /// `loc-key` → 內文(英文、繁體中文,與字串表一致);`%@` 是 Agent 短名。NSE 取不到 app 的字串表,所以固定一份對照。
+    private static let bodies: [String: (en: String, zh: String)] = [
+        "%@ needs you.": ("%@ needs you.", "%@ 需要你。"),
+        "%@ finished.": ("%@ finished.", "%@ 完成了。"),
+        "%@ may be stuck.": ("%@ may be stuck.", "%@ 可能卡住了。"),
+        "%@ is still waiting for you.": ("%@ is still waiting for you.", "%@ 仍在等你。"),
+        "%@ finished a long task.": ("%@ finished a long task.", "%@ 完成了一項長時間的工作。"),
+    ]
+
+    /// 內文:只用 `aps.alert` 的 `loc-key` 與 `loc-args` 組出(Agent 換成短名),**不依賴 `body`**
+    /// (server 不送 body、NSE 收到的 body 內容也未驗證)。不是新版面、`loc-key` 不認得就回 `nil`(不動)。
+    /// 預覽開啟時由 `PushNotificationEnrichment.previewBody` 在這之後照舊取代內文。
+    public static func agentBody(userInfo: [AnyHashable: Any], languages: [String] = Locale.preferredLanguages) -> String? {
+        guard let raw = agentArgument(userInfo), let key = alert(userInfo)?["loc-key"] as? String, let template = bodies[key] else { return nil }
+        let isChinese = languages.first?.lowercased().hasPrefix("zh") == true
+        return (isChinese ? template.zh : template.en).replacingOccurrences(of: "%@", with: agentShortName(raw: raw))
     }
 
     /// 副標題分隔字串。
     static let separator = " · "
 
-    /// 新版面的副標題整理:後台給「主機 · Workspace」時把主機縮成 8 字;後台不知道主機名稱(只有 Workspace)就用本機對應表補成「主機 · Workspace」。
+    /// 新版面的副標題整理(只看結構,不比對本機主機名稱——使用者改過名稱也不會誤補):
+    /// 後台給「主機 · Workspace」時把第一段(主機)縮成 8 字,其餘原樣(Workspace 含分隔字串也安全)。
+    /// 單段(缺 Tab 時只有主機,或後台沒有主機名稱時只有 Workspace,結構上分不出來)一律不動。
     /// 不是新版面、副標題空白(交給舊規則補主機名稱)時回 `nil`。
-    static func subtitle(current: String, userInfo: [AnyHashable: Any], hostName fullName: String?) -> String? {
+    static func subtitle(current: String, userInfo: [AnyHashable: Any]) -> String? {
         guard agentArgument(userInfo) != nil else { return nil }
         let trimmed = current.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
-        if let split = trimmed.range(of: separator) {
-            let host = String(trimmed[..<split.lowerBound])
-            return hostName(host) + String(trimmed[split.lowerBound...])
-        }
-        guard let fullName, !fullName.isEmpty else { return trimmed }
-        // 只有主機名稱(沒有 Tab 時標題已是 Workspace):縮寫,不重複補。
-        if trimmed == fullName || trimmed == hostName(fullName) { return hostName(fullName) }
-        return hostName(fullName) + separator + trimmed
+        guard let split = trimmed.range(of: separator) else { return trimmed }
+        return hostName(String(trimmed[..<split.lowerBound])) + String(trimmed[split.lowerBound...])
     }
 }

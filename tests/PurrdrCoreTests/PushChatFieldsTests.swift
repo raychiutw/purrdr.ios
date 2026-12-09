@@ -34,36 +34,51 @@ struct PushChatFieldsTests {
         }
     }
 
-    // MARK: 內文:Agent 短名
+    // MARK: 內文:由 loc-key 與 loc-args 自行組出,不依賴 body
 
-    @Test("新版內文:系統用原始 Agent 種類代入 %@,NSE 換成短名")
-    func bodyUsesShortAgentName() {
+    @Test("內文只靠 loc-key 與 loc-args 組出(server 不送 body):英文與繁中")
+    func bodyComposedFromLocKey() {
         let info = userInfo(locArgs: ["claude"])
-        #expect(PushChatFields.agentBody(current: "claude needs you.", userInfo: info) == "Claude needs you.")
+        #expect(PushChatFields.agentBody(userInfo: info, languages: ["en-US"]) == "Claude needs you.")
+        #expect(PushChatFields.agentBody(userInfo: info, languages: ["zh-Hant-TW"]) == "Claude 需要你。")
+        #expect(PushChatFields.agentBody(userInfo: userInfo(locKey: "%@ finished a long task.", locArgs: ["codex"]), languages: ["en"]) == "Codex finished a long task.")
+        for key in PushChatFields.agentLocKeys {
+            #expect(PushChatFields.agentBody(userInfo: userInfo(locKey: key, locArgs: ["claude"]), languages: ["en"]) != nil, "\(key)")
+            #expect(PushChatFields.agentBody(userInfo: userInfo(locKey: key, locArgs: ["claude"]), languages: ["zh-Hant"]) != nil, "\(key)")
+        }
     }
 
-    @Test("內文不需要改:沒有 loc-args、沒有舊式 loc-key、未知 Agent、內文空白、已經是短名")
+    @Test("body 為空、body 是舊 loc-key 解析文字、body 是預覽:組字結果都不受 body 影響")
+    func bodyIndependentOfBody() {
+        for body in [nil, "", "An agent needs you.", "claude needs you.", "Fixed the login bug"] {
+            let info = userInfo(body: body)
+            #expect(PushChatFields.agentBody(userInfo: info, languages: ["en"]) == "Claude needs you.", "body=\(body ?? "nil")")
+        }
+    }
+
+    @Test("內文不需要改:沒有 loc-args、舊式 loc-key、loc-key 不認得、預約暫停(loc-args 是 Tab)、空的 Agent")
     func bodyUntouched() {
-        #expect(PushChatFields.agentBody(current: "An agent needs you.", userInfo: userInfo(locKey: "An agent needs you.", locArgs: nil)) == nil)
-        // 預約送出暫停的 loc-args 是 Tab 名稱,不是 Agent
-        #expect(PushChatFields.agentBody(current: "Queue paused in claude.", userInfo: userInfo(locKey: "Queue paused in %@.", locArgs: ["claude"])) == nil)
-        #expect(PushChatFields.agentBody(current: "some-new-agent needs you.", userInfo: userInfo(locArgs: ["some-new-agent"])) == nil)
-        #expect(PushChatFields.agentBody(current: "", userInfo: userInfo()) == nil)
-        #expect(PushChatFields.agentBody(current: "Claude needs you.", userInfo: userInfo()) == nil)
+        #expect(PushChatFields.agentBody(userInfo: userInfo(locKey: "An agent needs you.", locArgs: nil), languages: ["en"]) == nil)
+        #expect(PushChatFields.agentBody(userInfo: userInfo(locKey: "Queue paused in %@.", locArgs: ["claude"]), languages: ["en"]) == nil)
+        #expect(PushChatFields.agentBody(userInfo: userInfo(locKey: "Something new %@", locArgs: ["claude"]), languages: ["en"]) == nil)
+        #expect(PushChatFields.agentBody(userInfo: userInfo(locArgs: [""]), languages: ["en"]) == nil)
+        #expect(PushChatFields.agentBody(userInfo: userInfo(locArgs: nil), languages: ["en"]) == nil)
     }
 
-    @Test("預覽開啟:預覽規則維持(取代內文);關閉時內文由短名規則處理")
-    func previewKeepsBody() {
-        let info = userInfo(body: "Fixed the login bug")
-        #expect(PushNotificationEnrichment.previewBody(current: "Claude needs you.", userInfo: info) == "Fixed the login bug")
+    @Test("不認得的 Agent:用原文組出")
+    func unknownAgentUsesRaw() {
+        #expect(PushChatFields.agentBody(userInfo: userInfo(locArgs: ["some-new-agent"]), languages: ["en"]) == "some-new-agent needs you.")
+    }
+
+    @Test("預覽開啟:預覽規則維持(取代內文);關閉時沒有 body 不動")
+    func previewKeepsRule() {
+        #expect(PushNotificationEnrichment.previewBody(current: "Claude needs you.", userInfo: userInfo(body: "Fixed the login bug")) == "Fixed the login bug")
         #expect(PushNotificationEnrichment.previewBody(current: "Claude needs you.", userInfo: userInfo()) == nil)
-        // 短名規則只看 loc-args,不被 body 影響
-        #expect(PushChatFields.agentBody(current: "claude needs you.", userInfo: info) == "Claude needs you.")
     }
 
-    // MARK: 副標題:主機 · Workspace
+    // MARK: 副標題:主機 · Workspace(結構判斷,不比對本機主機名稱)
 
-    @Test("後台副標題已有「主機 · Workspace」:主機名稱縮成 8 字")
+    @Test("後台副標題「主機 · Workspace」:主機縮成 8 字")
     func subtitleAbbreviatesHost() {
         let result = PushNotificationEnrichment.enriched(
             title: "CSV 匯出", subtitle: "Studio Mac · ledger", userInfo: userInfo(), hostNames: ["h1": "Studio Mac"])
@@ -71,18 +86,27 @@ struct PushChatFieldsTests {
         #expect(result.subtitle == "Studio… · ledger")
     }
 
-    @Test("後台不知道主機名稱(副標題只有 Workspace):用本機對應表補成「主機 · Workspace」")
-    func subtitleFallbackPrefixesHost() {
-        let result = PushNotificationEnrichment.enriched(
-            title: "CSV 匯出", subtitle: "ledger", userInfo: userInfo(), hostNames: ["h1": "Mac mini"])
-        #expect(result.subtitle == "Mac mini · ledger")
+    @Test("使用者改過主機名稱(本機名稱與後台不同):不誤補成「新名 · 舊名」")
+    func renamedHostNotDoubled() {
+        let single = PushNotificationEnrichment.enriched(title: "ledger", subtitle: "OldName", userInfo: userInfo(), hostNames: ["h1": "New Name"])
+        #expect(single.subtitle == "OldName")
+        let full = PushNotificationEnrichment.enriched(title: "Tab", subtitle: "OldName · ledger", userInfo: userInfo(), hostNames: ["h1": "New Name"])
+        #expect(full.subtitle == "OldName · ledger")
     }
 
-    @Test("沒有 Tab(標題是 Workspace)時副標題只有主機名稱:相同就不重複補")
-    func subtitleHostOnlyNotDuplicated() {
+    @Test("Workspace 名稱含「 · 」:只在第一個分隔縮寫主機,其餘原樣")
+    func workspaceContainingSeparator() {
         let result = PushNotificationEnrichment.enriched(
-            title: "ledger", subtitle: "Mac mini", userInfo: userInfo(), hostNames: ["h1": "Mac mini"])
-        #expect(result.subtitle == "Mac mini")
+            title: "Tab", subtitle: "Studio Mac · app · v2", userInfo: userInfo(), hostNames: ["h1": "Studio Mac"])
+        #expect(result.subtitle == "Studio… · app · v2")
+    }
+
+    @Test("缺 Tab(標題是 Workspace、副標題只有主機名稱)或後台沒有主機(只有 Workspace):單段一律不動、不補")
+    func singleSegmentUntouched() {
+        let noTab = PushNotificationEnrichment.enriched(title: "ledger", subtitle: "Mac mini", userInfo: userInfo(), hostNames: ["h1": "Mac mini"])
+        #expect(noTab.subtitle == "Mac mini")
+        let noHost = PushNotificationEnrichment.enriched(title: "Tab", subtitle: "a-long-workspace", userInfo: userInfo(), hostNames: ["h1": "Mac mini"])
+        #expect(noHost.subtitle == "a-long-workspace")
     }
 
     @Test("副標題空白:照舊由本機對應表補主機名稱")
@@ -98,11 +122,5 @@ struct PushChatFieldsTests {
             title: "ledger · Tab", subtitle: "Studio Mac", userInfo: info, hostNames: ["h1": "Other"])
         #expect(result.title == "ledger · Tab")
         #expect(result.subtitle == "Studio Mac")
-    }
-
-    @Test("新版副標題但對應表查不到:原樣")
-    func noMapEntry() {
-        let result = PushNotificationEnrichment.enriched(title: "t", subtitle: "ledger", userInfo: userInfo(), hostNames: [:])
-        #expect(result.subtitle == "ledger")
     }
 }

@@ -132,9 +132,9 @@ app 端行為(升級時,#414):
 | # | 步驟 | 驗證方式 | 誰做 | 狀態 |
 |---|---|---|---|---|
 | 3E.1 | 「需要你」「完成」推播(後台帶新欄位):標題是 Tab 名稱,副標題是「主機 · Workspace」(主機超過 8 個字縮成 7 字加「…」),內文是「Claude 需要你。」之類(Agent 短名,不是小寫的 claude) | 真機收一則通知,對照聊天列的第二行縮寫是否一致 | 主 session | ⬜ |
-| 3E.2 | 內文的 Agent 短名由 Notification Service Extension 換掉:確認系統在 NSE 收到的 `body` 已是 loc-key 解析後的文字(內含小寫 claude);若 NSE 讀到的 `body` 是空的,短名不會被換,要改做法 | 真機;同時看 Console 裡 NSE 沒有逾時 | 主 session | ⬜ |
+| 3E.2 | 內文由 Notification Service Extension 依 `loc-key` 與 `loc-args` 自行組出(不依賴系統給的 `body`):確認顯示「Claude 需要你。」而非小寫 claude;繁中與英文系統語言各看一次,同時看 Console 裡 NSE 沒有逾時 | 真機 | 主 session | ⬜ |
 | 3E.3 | 開啟「通知顯示內容」後:內文是預覽,標題與副標題不變 | 真機 | 主 session | ⬜ |
-| 3E.4 | 舊配對(後台不知道主機名稱,副標題只有 Workspace):NSE 用本機對應表補成「主機 · Workspace」 | 真機,用沒同步過名稱的舊配對 | 主 session | ⬜ |
+| 3E.4 | 改過主機名稱後的推播:副標題沿用後台記的名稱(縮寫),不會變成「新名 · 舊名」;單段副標題(缺 Tab 或後台沒有主機名稱)原樣顯示,不由本機補 | 真機,改名後觸發一則通知 | 主 session | ⬜ |
 | 3E.5 | 後台沒帶新欄位(舊 loc-key「有 Agent 需要你。」):顯示照舊 | 對 production 後台(尚未部署新版)收一則 | 主 session | ⬜ |
 | 3E.6 | 點推播開到那個聊天,聊天列表上的「目前主機」篩選不變(開到另一台主機的聊天時也一樣) | 真機 | 主 session | ⬜ |
 

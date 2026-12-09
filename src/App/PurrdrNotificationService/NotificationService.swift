@@ -19,8 +19,8 @@ final class NotificationService: UNNotificationServiceExtension {
             hostNames: UserDefaultsPushHostNames().load())
         mutable.title = enriched.title
         mutable.subtitle = enriched.subtitle
-        // #1229:內文的 Agent 種類(claude)換成短名(Claude)。
-        if let body = PushChatFields.agentBody(current: mutable.body, userInfo: request.content.userInfo) {
+        // #1229:內文由 loc-key 與 loc-args 自行組出(Agent 短名),不依賴系統給的 body。
+        if let body = PushChatFields.agentBody(userInfo: request.content.userInfo) {
             mutable.body = body
         }
         // #961:後台帶了預覽(使用者在該主機開了「通知帶內容」)就把內文換成預覽。
