@@ -136,4 +136,46 @@ struct PinnedChatsTests {
         closed.panes.removeAll { $0.id == "w1:pB" }
         #expect(pinnedPanes(closed) == ["w1:pA"])
     }
+
+    @Test("釘選且需要你的聊天只出現在已釘選組,不在「需要你」組")
+    func pinnedBlockedChatAppearsOnlyInPinnedGroup() async {
+        let clock = MarkerClock(Fixture.t0)
+        let studio = await Fixture.host(Fixture.studio, clock: clock, snapshots: [{
+            SnapshotEdit.agent("w1:p6", in: &$0) { $0["agent_status"] = "blocked" }
+        }])
+        let model = Fixture.merged([studio])
+        await model.load()
+        model.needsYou.apply(.init(hosts: [.init(host: Fixture.studio, blocked: [.init(paneID: "w1:p6", isMuted: false)])], current: []))
+        #expect(model.needsYouSection?.rows.compactMap(\.tab.agent?.paneID) == ["w1:p6"], "未釘選時應在需要你組(確認測試不是恆真)")
+        studio.source.actions.togglePin(sessionID: Fixture.sessionP6)
+
+        #expect(model.needsYouSection == nil)
+        #expect(Self.panes(model) == ["\(Fixture.studio.storedValue)/w1:p6"])
+    }
+
+    @Test("多聊天 Tab:部分已釘不算已釘選,補釘其餘後以最晚的釘選時間為準;沒有聊天的 Tab 不能釘")
+    func multiChatTabPinRules() {
+        let t = Fixture.t0
+        var preferences = ChatPreferences()
+        preferences.pinned = ["a": t, "b": t.addingTimeInterval(5)]
+        #expect(AgentListProjection.pinnedAt(of: ["a", "b", "c"], in: preferences) == nil, "有聊天沒釘就不算")
+        #expect(AgentListProjection.pinnedAt(of: ["a", "b"], in: preferences) == t.addingTimeInterval(5), "取最晚")
+        #expect(AgentListProjection.pinnedAt(of: [], in: preferences) == nil, "沒有 session 的 Tab 不能釘")
+    }
+
+    @Test("多聊天 Tab 的動作:部分已釘再按 Pin 補釘其餘(已釘的保留時間),全釘後再按取消全部")
+    func multiChatTabToggle() async {
+        let clock = MarkerClock(Fixture.t0)
+        let studio = await Fixture.host(Fixture.studio, clock: clock)
+        let actions = studio.source.actions
+        actions.togglePin(sessionID: "a")
+        clock.now = Fixture.t0.addingTimeInterval(10)
+        #expect(!actions.arePinned(sessionIDs: ["a", "b"]))
+        actions.togglePin(sessionIDs: ["a", "b"])
+        #expect(actions.arePinned(sessionIDs: ["a", "b"]))
+        #expect(actions.preferences.pinned["a"] == Fixture.t0, "已釘的保留原時間")
+        #expect(actions.preferences.pinned["b"] == Fixture.t0.addingTimeInterval(10))
+        actions.togglePin(sessionIDs: ["a", "b"])
+        #expect(actions.preferences.pinned.isEmpty)
+    }
 }

@@ -324,7 +324,9 @@ public final class MergedAgentListModel {
         basePassCount += 1
         let base = AgentListProjection.allSpacesSections(sources: all, visible: key.visible)
         let spaces = AgentListProjection.filter(currentHost.map { host in base.filter { $0.host == host } } ?? base, query: query)
+        // 已釘選的 Tab 只出現在已釘選組(GLOSSARY:不受其他規則影響),不重複列進「需要你」。
         let needsYouTabs = (currentHost == nil ? spaces : AgentListProjection.filter(base, query: query)).flatMap(\.tabs)
+            .filter { $0.pinnedAt == nil }
         let away = filtered.flatMap { source in
             (source.snapshot?.agents ?? []).filter { ChatUnread.State(agent: $0, source: source, visible: key.visible).isAway }
                 .map { ChatRoute(host: source.host, paneID: $0.paneID) }

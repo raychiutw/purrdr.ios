@@ -150,7 +150,6 @@ extension View {
                 Button(pinned ? "Unpin" : "Pin", systemImage: pinned ? "pin.slash" : "pin") {
                     chats.actions.togglePin(sessionIDs: chats.sessionIDs)
                 }
-                .tint(.orange)
                 .accessibilityIdentifier("swipe.pin")
             }
         }

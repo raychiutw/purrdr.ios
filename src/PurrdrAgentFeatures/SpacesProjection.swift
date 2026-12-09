@@ -96,7 +96,8 @@ public struct SpacesTab: Identifiable, Equatable, Sendable {
 
     public init(
         host: HostSelection, key: String, title: String, target: Target, avatar: Avatar = .terminal, tabName: String? = nil,
-        searchTerms: [String] = [], contentTitle: String? = nil, agent: AgentRow? = nil, chatSessionIDs: [String] = [], pinnedAt: Date? = nil, blockedPaneIDs: [String] = [], shellActivity: ShellActivity? = nil
+        searchTerms: [String] = [], contentTitle: String? = nil, agent: AgentRow? = nil, chatSessionIDs: [String] = [],
+        pinnedAt: Date? = nil, blockedPaneIDs: [String] = [], shellActivity: ShellActivity? = nil
     ) {
         self.pinnedAt = pinnedAt
         self.shellActivity = shellActivity
