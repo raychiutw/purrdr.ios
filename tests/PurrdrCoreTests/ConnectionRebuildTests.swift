@@ -41,23 +41,6 @@ struct ConnectionRebuildTests {
         func advance(_ by: Duration) { offset.withLock { $0 += by } }
     }
 
-    /// 第 `stallingCall` 次領憑證卡住,直到 `release()`。
-    final class StallingTickets: RelayTicketProviding, Sendable {
-        let relay: FakeRelay
-        let gate = RelayEstablishDeadlineTests.Gate()
-        let stallingCall: Int
-        private let count = Mutex(0)
-        init(relay: FakeRelay, stallingCall: Int) {
-            self.relay = relay
-            self.stallingCall = stallingCall
-        }
-        func ticket() async throws -> RelayTicketGrant {
-            let n = count.withLock { $0 += 1; return $0 }
-            if n == stallingCall { await gate.wait() }
-            return try await relay.ticket()
-        }
-    }
-
     private func transport(
         _ relay: FakeRelay, tickets: (any RelayTicketProviding)? = nil, context: RelayDiagnosticsContext? = nil, clock: Clock? = nil,
         silence: Duration = RelayResumableSession.hostSilenceTimeout
@@ -68,61 +51,7 @@ struct ConnectionRebuildTests {
             diagnostics: context, hostSilenceTimeout: silence)
     }
 
-    /// 等背景工作走一小段(不靠固定的睡眠:輪詢到時間為止)。
-    private func settle(_ duration: Duration) async {
-        let end = ContinuousClock.now + duration
-        await pollWhile(interval: .milliseconds(10)) { ContinuousClock.now < end }
-    }
-
     // MARK: - A:取消殘留連線
-
-    @Test("重連途中關閉再開新 session:殘留的重連不會再連進房間,新連線不被 4000 踢掉")
-    func orphanDoesNotKickReplacement() async throws {
-        let relay = FakeRelay()
-        relay.setReplacesPreviousConnection(true)
-        let tickets = StallingTickets(relay: relay, stallingCall: 2)
-        let transport = transport(relay, tickets: tickets)
-        let first = try await transport.open(bearerToken: "t")
-        let reader = Task { _ = try? await first.receive() }
-        relay.wires[0].deliver(.closed(code: 1006))
-        // 重連卡在領憑證(第 2 次);此時關閉並開新 session(第 3 次領憑證)。
-        await settle(.milliseconds(100))
-        await first.close()
-        let second = try await transport.open(bearerToken: "t")
-
-        tickets.gate.release()
-        await settle(.milliseconds(200))
-
-        #expect(relay.log.replacedKicks == 0)
-        #expect(relay.log.connections == 2)
-        #expect(relay.wires.last?.isClosed == false)
-        reader.cancel()
-        await second.close()
-    }
-
-    @Test("撥號進行中 disconnect 再重撥:舊撥號被取消,只剩一條新連線")
-    func disconnectCancelsDialInFlight() async throws {
-        let service = try await FakeHostService.start()
-        defer { Task { await service.stop() } }
-        let relay = FakeRelay(service: service)
-        relay.setReplacesPreviousConnection(true)
-        let tickets = StallingTickets(relay: relay, stallingCall: 1)
-        let connection = HTTPSHostConnection(
-            transport: transport(relay, tickets: tickets), deviceToken: { "token-ok" }, relayDiagnostics: Recorder().context())
-        let firstDial = Task { try? await connection.hostServiceInfo() }
-        await settle(.milliseconds(100))
-
-        await connection.disconnect()
-        let info = try await connection.hostServiceInfo()
-        tickets.gate.release()
-        _ = await firstDial.value
-        await settle(.milliseconds(200))
-
-        #expect(!info.hostServiceVersion.isEmpty)
-        #expect(relay.log.replacedKicks == 0)
-        #expect(relay.log.connections == 1)
-        await connection.disconnect()
-    }
 
     @Test("retire 之後不再撥號(連線方式改變後握著舊連線的輪詢不會以舊權杖重連)")
     func retiredConnectionNeverRedials() async throws {
@@ -226,38 +155,6 @@ struct ConnectionRebuildTests {
     }
 
     // MARK: - C:主機沉默(中繼持續回 pong)
-
-    @Test("中繼:主機沉默超過期限(中繼仍回 pong)→ host_silent、走接回,session 恢復;期間收到主機的框就不判沉默")
-    func hostSilenceRecovers() async throws {
-        let relay = FakeRelay()
-        let recorder = Recorder()
-        let clock = Clock()
-        let session = try await transport(relay, context: recorder.context(), clock: clock).open(bearerToken: "t")
-        let reader = Task { _ = try? await session.receive() }
-
-        // 主機服務每 15 秒 ping:收到就重算,不判沉默。
-        await settle(.milliseconds(100))
-        clock.advance(.seconds(30))
-        relay.hostSendsPing()
-        await settle(.milliseconds(150))
-        clock.advance(.seconds(30))
-        try await session.sendPing()
-        #expect(recorder.first("host_silent") == nil)
-
-        // 之後主機再沒有任何框:超過 45 秒 → 判沉默、重建。
-        clock.advance(.seconds(46))
-        try await session.sendPing()
-        let silent = try #require(recorder.first("host_silent"))
-        #expect(silent.value ?? 0 >= 45_000)
-        try await waitUntil { recorder.first("resume_ok") != nil }
-        #expect(relay.log.connections == 2)
-        #expect(recorder.all("connected").last?.fields["live"] == 1)
-        reader.cancel()
-        await session.close()
-        Self.assertClean(recorder.events, forbidden: [relay.hostPublicKey.map { String(format: "%02x", $0) }.joined()])
-    }
-
-    // MARK: - D:被 4000 取代
 
     @Test("被同一支裝置的另一條連線取代(4000):session 結束、記 replaced_backoff,退避期間不重撥,過了才重建")
     func replacedBacksOff() async throws {

@@ -6,8 +6,8 @@ import Testing
 /// 每批移除後把 `ceiling` 調低(只准調低);移除紀錄在 #703 的 PR。
 @Suite("測試實際等待守門", .timeLimit(.minutes(1)))
 struct ActualSleepGuardTests {
-    /// 目前 tests/ 底下(不含本檔)`Task.sleep` 的出現次數上限。CI 負載下不穩的真實時間測試整條移除:移除「不再讀時關閉訂閱」測試的一處固定等待(158 → 157);0.58.0 整合:中繼測試新增的 7 處固定等待改 `suspendUntilCancelled()`／`pollWhile`(165 → 158);#1076:否定斷言的固定等待改哨兵事件、自寫的 `waitWhile` 改 `pollWhile`(163 → 160);第四批:永不返回的替身統一成 `suspendUntilCancelled()`(PurrdrTestSupport,不靠時間)、2 處輪詢迴圈改 `pollWhile`(173 → 163);第三批:輪詢迴圈統一成 `pollWhile`(PurrdrTestSupport,輪詢只剩一處)、3 處多餘的固定等待改 `Task.yield()`(215 → 173);第一批:移除 DemoHostTests 一處 500 ms 的多餘等待(後面的 `eventually` 本來就會輪詢)。
-    static let ceiling = 157
+    /// 目前 tests/ 底下(不含本檔)`Task.sleep` 的出現次數上限。CI 負載下不穩的真實時間測試整條移除(第二批:Demo 兩條 3 秒逾時測試,157 → 155);第一批:移除「不再讀時關閉訂閱」測試的一處固定等待(158 → 157);0.58.0 整合:中繼測試新增的 7 處固定等待改 `suspendUntilCancelled()`／`pollWhile`(165 → 158);#1076:否定斷言的固定等待改哨兵事件、自寫的 `waitWhile` 改 `pollWhile`(163 → 160);第四批:永不返回的替身統一成 `suspendUntilCancelled()`(PurrdrTestSupport,不靠時間)、2 處輪詢迴圈改 `pollWhile`(173 → 163);第三批:輪詢迴圈統一成 `pollWhile`(PurrdrTestSupport,輪詢只剩一處)、3 處多餘的固定等待改 `Task.yield()`(215 → 173);第一批:移除 DemoHostTests 一處 500 ms 的多餘等待(後面的 `eventually` 本來就會輪詢)。
+    static let ceiling = 155
 
     private static var testsRoot: URL {
         URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()

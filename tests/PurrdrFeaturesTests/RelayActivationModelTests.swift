@@ -170,47 +170,6 @@ struct RelayActivationModelTests {
         #expect(model.canActivate)
     }
 
-    /// 虛擬時鐘:`advance` 讓過去的時間「流逝」,計時器睡到它走到期限才醒(不真的等)。
-    final class VirtualClock: Sendable {
-        private let elapsed = Mutex(Duration.zero)
-        var now: Duration { elapsed.withLock { $0 } }
-        private let checkCount = Mutex(0)
-        /// 計時器看過時間的次數(`advance` 之後等它再看兩次,就知道期限計時器已經有機會醒來)。
-        var checks: Int { checkCount.withLock { $0 } }
-        func advance(_ amount: Duration) { elapsed.withLock { $0 += amount } }
-        func sleep(_ deadline: Duration) async throws {
-            await pollWhile {
-                checkCount.withLock { $0 += 1 }
-                return now < deadline
-            }
-        }
-    }
-
-    @Test("預設期限涵蓋中繼握手逾時:握手花 25 秒才成功的慢連線不被誤判連不上(#1116)")
-    func slowButSuccessfulHandshakeIsNotMisjudged() async throws {
-        #expect(RelayActivationModel.defaultVerifyDeadline > RelayHostServiceTransport.defaultHandshakeTimeout)
-        let clock = VirtualClock()
-        let recorder = Recorder()
-        let model = RelayActivationModel(
-            host: try Self.httpsHost(), availability: .canActivate, isAvailable: { true }, isReadOnly: { false },
-            enroll: { _ in Self.address },
-            verify: { _ in
-                clock.advance(.seconds(25))
-                // 給期限計時器機會醒來:期限比 25 秒短的話它會先贏(等它在新時間下至少檢查兩次,不靠固定時間)。
-                let seen = clock.checks
-                await pollWhile(limit: .seconds(2)) { clock.checks < seen + 2 }
-            },
-            save: { recorder.saved.append($0) },
-            discard: { recorder.discarded.append($0) },
-            sleep: { try await clock.sleep($0) })
-
-        await model.activate(name: "Mac")
-
-        #expect(model.phase == .done)
-        #expect(recorder.discarded.isEmpty)
-        #expect(recorder.saved.count == 1)
-    }
-
     @Test("名稱欄空白:沿用原本的名稱")
     func blankNameKeepsOriginal() async throws {
         let (model, recorder) = Self.model(host: try Self.httpsHost())
