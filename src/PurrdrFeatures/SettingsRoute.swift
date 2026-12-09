@@ -280,3 +280,27 @@ struct HostDeletionRequest: Equatable {
     var id: UUID
     var name: String
 }
+
+
+/// 「hasPlus 由 false 變 true 時,要不要把 Plus 頁收回」的判斷(從 `SettingsTab` 的 onChange 抽出,可單測)。
+/// 只有這支裝置做過購買或恢復購買才收回:冷啟動時 Plus 狀態非同步讀回也是 false 變 true,
+/// 那不是剛開通,不能收掉 `purrdr://plus` 剛開的 Plus 頁(訂閱管理入口在那裡,App Store 3.1.2)。
+struct PlusActivationTracker: Equatable {
+    private(set) var workSeen = false
+
+    /// `plus?.isWorking` 改變。開始做事就記下;做完(含失敗、取消)仍沒有 Plus 就重設,
+    /// 免得之後讀回訂閱被當成剛開通。
+    mutating func workChanged(isWorking: Bool, hasPlus: Bool) {
+        if isWorking {
+            workSeen = true
+        } else if !hasPlus {
+            workSeen = false
+        }
+    }
+
+    /// `hasPlus` 改變。回傳是否該收回 Plus 頁;不論結果都重設。
+    mutating func hasPlusChanged(from previous: Bool, to current: Bool) -> Bool {
+        defer { workSeen = false }
+        return !previous && current && workSeen
+    }
+}

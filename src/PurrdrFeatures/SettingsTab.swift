@@ -38,7 +38,7 @@ struct SettingsTab: View {
     @State private var actionError: DisplayedError?
     /// 這支裝置剛做過購買或恢復購買。冷啟動時 Plus 狀態讀回來也是 hasPlus 由 false 變 true,
     /// 但那不是剛開通,不能把 `purrdr://plus` 剛開的 Plus 頁收掉(訂閱管理入口在那裡,App Store 3.1.2)。
-    @State private var plusWorkSeen = false
+    @State private var plusTracker = PlusActivationTracker()
 
     /// 新增主機引導完成、刪除主機後回到根頁;連線設定與配對完成改退回上一層(`flow.finishCurrentPage()`)。
     private func finish() {
@@ -60,11 +60,10 @@ struct SettingsTab: View {
         .onChange(of: flow.isOnAccount) { _, isOnAccount in if !isOnAccount { entry.reset() } }
         .onChange(of: isEntryFinished) { _, finished in if finished { flow.signInFinished() } }
         .onChange(of: plus?.isWorking == true) { _, working in
-            if working { plusWorkSeen = true } else if !hasPlus { plusWorkSeen = false }
+            plusTracker.workChanged(isWorking: working, hasPlus: hasPlus)
         }
         .onChange(of: hasPlus) { previous, current in
-            if !previous, current, plusWorkSeen { flow.plusActivated() }
-            plusWorkSeen = false
+            if plusTracker.hasPlusChanged(from: previous, to: current) { flow.plusActivated() }
         }
         .onChange(of: hosts.hosts.map(\.id)) { _, ids in flow.pruneMissingHosts(existing: Set(ids)) }
         .onAppear(perform: openPendingImport)

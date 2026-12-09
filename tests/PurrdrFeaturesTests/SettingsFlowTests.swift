@@ -301,4 +301,75 @@ struct SettingsFlowTests {
         flow.path = [.host(.host(Self.studioID))]
         #expect(!flow.isOnAccount)
     }
+
+    /// 舊行為(冷啟動 hasPlus 由 false 變 true 就收)會讓前兩條紅:沒做過購買卻收回。
+    private func settle(_ tracker: inout PlusActivationTracker, path: [SettingsRoute], from: Bool, to: Bool) -> [SettingsRoute] {
+        let flow = SettingsFlow()
+        flow.path = path
+        if tracker.hasPlusChanged(from: from, to: to) { flow.plusActivated() }
+        return flow.path
+    }
+
+    @Test("冷啟動深層連結:沒做過購買,hasPlus 讀回 false 變 true,不收回剛開的 Plus 頁")
+    func coldStartRestoreKeepsPlusPage() {
+        var tracker = PlusActivationTracker()
+        #expect(settle(&tracker, path: [.account, .plus], from: false, to: true) == [.account, .plus])
+    }
+
+    @Test("沒做過購買時 isWorking 一直是 false:讀回訂閱仍不收回")
+    func idleWorkChangeDoesNotArm() {
+        var tracker = PlusActivationTracker()
+        tracker.workChanged(isWorking: false, hasPlus: false)
+        #expect(settle(&tracker, path: [.account, .plus], from: false, to: true) == [.account, .plus])
+    }
+
+    @Test("購買流程後:isWorking 看過,hasPlus 轉真,收回 Plus 頁")
+    func purchaseThenActivationPops() {
+        var tracker = PlusActivationTracker()
+        tracker.workChanged(isWorking: true, hasPlus: false)
+        tracker.workChanged(isWorking: true, hasPlus: false)
+        #expect(settle(&tracker, path: [.account, .plus], from: false, to: true) == [.account])
+    }
+
+    @Test("恢復購買與購買相同:isWorking 看過後 hasPlus 轉真就收回")
+    func restoreThenActivationPops() {
+        var tracker = PlusActivationTracker()
+        tracker.workChanged(isWorking: true, hasPlus: false)
+        tracker.workChanged(isWorking: false, hasPlus: true)
+        #expect(tracker.workSeen)
+        #expect(settle(&tracker, path: [.account, .plus], from: false, to: true) == [.account])
+    }
+
+    @Test("做完事 hasPlus 仍 false(購買失敗、取消、恢復不到):重設,之後讀回訂閱不收回")
+    func failedWorkResetsSeen() {
+        var tracker = PlusActivationTracker()
+        tracker.workChanged(isWorking: true, hasPlus: false)
+        tracker.workChanged(isWorking: false, hasPlus: false)
+        #expect(settle(&tracker, path: [.account, .plus], from: false, to: true) == [.account, .plus])
+    }
+
+    @Test("path 不在 Plus 頁時不動(即使做過購買)")
+    func notOnPlusPageStays() {
+        var tracker = PlusActivationTracker()
+        tracker.workChanged(isWorking: true, hasPlus: false)
+        #expect(settle(&tracker, path: [.account, .pushDevices], from: false, to: true) == [.account, .pushDevices])
+    }
+
+    @Test("hasPlus 沒變、或由 true 變 false:不收回,且重設")
+    func unchangedOrLostDoesNotPop() {
+        var tracker = PlusActivationTracker()
+        tracker.workChanged(isWorking: true, hasPlus: true)
+        #expect(settle(&tracker, path: [.account, .plus], from: true, to: true) == [.account, .plus])
+        tracker.workChanged(isWorking: true, hasPlus: true)
+        #expect(settle(&tracker, path: [.account, .plus], from: true, to: false) == [.account, .plus])
+        #expect(tracker.workSeen == false)
+    }
+
+    @Test("收回後重設:下一次 false 變 true(例如之後又讀回)不再收")
+    func resetsAfterActivation() {
+        var tracker = PlusActivationTracker()
+        tracker.workChanged(isWorking: true, hasPlus: false)
+        _ = settle(&tracker, path: [.account, .plus], from: false, to: true)
+        #expect(settle(&tracker, path: [.account, .plus], from: false, to: true) == [.account, .plus])
+    }
 }
