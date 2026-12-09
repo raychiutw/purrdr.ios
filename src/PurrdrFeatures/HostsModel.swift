@@ -774,6 +774,7 @@ public final class HostsModel {
         // Demo 模式中新增自己的主機:結束 Demo 模式,新主機才看得到(Demo 中真實主機一律隱藏,#741)。
         if isDemoMode { exitDemoMode() }
         let isNewHost = !hosts.contains { $0.id == host.id }
+        recordRelaySave(of: host, previous: hosts.first { $0.id == host.id })
         changeRecorder?.hostSaved(host.id)
         hosts = (try? sortedHosts()) ?? hosts
         refreshPairing()
@@ -784,6 +785,43 @@ public final class HostsModel {
         Task { await initializeAgentSettings(for: host.id, isNewHost: isNewHost) }
         // 存好就讀主機 ID、同一台電腦就問要不要合併(#780):引導推在設定的堆疊裡(#848),清單不會在存檔後重新出現。
         Task { await refreshHostServiceIDs() }
+    }
+
+    /// 診斷(#1211):中繼主機的連線狀態轉換、連線中超過 15 秒、被吞掉的失敗(只記固定代碼與毫秒)。
+    private func attachRelayDiagnostics(to member: HostMember, host: HostSelection) {
+        guard case .host(let id) = host, let configuration = hosts.first(where: { $0.id == id }),
+              case .relay(let address) = configuration.connection
+        else { return }
+        let label = address.keyHash
+        member.list.updates.diagnosticsObserver = { [weak self] event in
+            guard let self else { return }
+            let code: String
+            var reason: String?
+            var value: Int?
+            switch event {
+            case .phase(let to, let after): (code, reason, value) = ("host_status", to, after)
+            case .connectingStuck(let elapsed): (code, value) = ("connecting_stuck", elapsed)
+            case .failureSwallowed(let why): (code, reason) = ("failure_swallowed", why)
+            }
+            diagnosticEvents.record(.relay(host: label, code: code, stage: nil, reason: reason, wire: nil, value: value, fields: [:]))
+        }
+    }
+
+    /// 診斷(#1211):儲存主機時,連線方式變成中繼、或離開中繼(切到別的連線方式)各記一筆;只記連線方式,不記位址。
+    private func recordRelaySave(of host: HostConfiguration, previous: HostConfiguration?) {
+        let isRelay = host.connectionMethod == .relay
+        let wasRelay = previous?.connectionMethod == .relay
+        if isRelay {
+            recordRelay("host_saved", host: host, reason: previous == nil ? "new" : (wasRelay ? "edited" : "switched_to_relay"))
+        } else if wasRelay, let previous {
+            recordRelay("left_relay", host: previous, reason: "method_changed")
+        }
+    }
+
+    private func recordRelay(_ code: String, host: HostConfiguration, reason: String? = nil, fields: [String: Int] = [:]) {
+        var label = host.id.uuidString
+        if case .relay(let address) = host.connection { label = address.keyHash }
+        diagnosticEvents.record(.relay(host: label, code: code, stage: nil, reason: reason, wire: nil, value: nil, fields: fields))
     }
 
     // MARK: - 主機的 Agent 設定(#477)
@@ -882,6 +920,10 @@ public final class HostsModel {
     /// - Parameter cleansUpHost: `false` 時不動主機上的東西(不撤銷推播配對、不還原裝置金鑰):合併時被併入的主機，主機上的設定還在用。
     private func remove(_ id: UUID, cleansUpHost: Bool = true) async throws {
         let removed = hosts.first { $0.id == id }
+        // 診斷(#1211):刪中繼主機時沒有任何後台撤銷(`revoked` 0),配對雜湊留在後台直到使用者在帳號頁關閉。
+        if let removed, removed.connectionMethod == .relay {
+            recordRelay("host_removed", host: removed, fields: ["revoked": 0, "cleans_up": cleansUpHost ? 1 : 0])
+        }
         // 刪配對要再連一次主機：祕密刪掉前先讀出來，給刪配對用的連線。
         let secret = try? credentials.secrets.secret(for: id)
         let deviceToken = try? hostService.tokens.deviceToken(for: id)
@@ -1375,6 +1417,7 @@ public final class HostsModel {
         // 主機更新來源讀到的 Agent 列表交給離線佇列(#301):重連後的第一份就補送。
         let queue = offlineQueue(for: host)
         member.list.updates.onSnapshot = { [weak queue] snapshot in queue?.receive(snapshot) }
+        attachRelayDiagnostics(to: member, host: host)
         return member
     }
 

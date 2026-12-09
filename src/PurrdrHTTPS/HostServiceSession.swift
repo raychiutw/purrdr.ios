@@ -13,6 +13,11 @@ actor HostServiceSession {
     let deviceToken: String
     private let socket: any WebSocketSession
     private var pending: [String: CheckedContinuation<HostServiceProtocol.ServerMessage, any Error>] = [:]
+    /// 診斷(#1211,只有中繼連線開):等待中的請求種類(固定的協定訊息案例名)、連線建立與最近收到資料的時間。
+    private var tracksRequests = false
+    private var pendingKinds: [String: (number: Int, kind: String)] = [:]
+    private let openedAt = ContinuousClock.now
+    private var lastInboundAt: ContinuousClock.Instant?
     /// 等待回應的開串流請求被放棄時要送的關閉訊息(請求識別碼 → 訊息):請求可能已到主機、主機已開了串流。
     private var closingOnAbandon: [String: String] = [:]
     /// 等待回應中、帶送出識別碼的請求收到 `request.accepted`(主機已收下,#892)時要通知誰(請求識別碼 → 通知)。
@@ -216,7 +221,12 @@ actor HostServiceSession {
         }
         nextRequestNumber += 1
         let requestID = "r\(nextRequestNumber)"
-        let text = try Self.encode(make(requestID))
+        let message = make(requestID)
+        let text = try Self.encode(message)
+        if tracksRequests {
+            if pendingKinds.count > 64 { pendingKinds = pendingKinds.filter { pending[$0.key] != nil } }
+            pendingKinds[requestID] = (nextRequestNumber, Self.kind(of: message))
+        }
         let closing = try close.map { try Self.encode($0(requestID)) }
         if let stream { streams[requestID] = .delivering(stream) }
         let reply: HostServiceProtocol.ServerMessage = try await withTaskCancellationHandler {
@@ -250,6 +260,24 @@ actor HostServiceSession {
         } onCancel: {
             Task { await self.stopWaiting(waiterID) }
         }
+    }
+
+    /// 開始記錄等待中的請求與最近收到資料的時間(診斷用,不改任何行為)。
+    func enableRequestDiagnostics() { tracksRequests = true }
+
+    /// 請求逾時時的診斷快照:最早送出、還在等的請求種類、距上次收到資料與距連線建立的毫秒、等待中的請求數。
+    func timeoutSnapshot() -> (kind: String?, sinceInboundMs: Int?, sinceOpenMs: Int, pending: Int) {
+        let now = ContinuousClock.now
+        func milliseconds(_ duration: Duration) -> Int {
+            Int(duration.components.seconds * 1000 + duration.components.attoseconds / 1_000_000_000_000_000)
+        }
+        let oldest = pendingKinds.filter { pending[$0.key] != nil }.values.min { $0.number < $1.number }
+        return (oldest?.kind, lastInboundAt.map { milliseconds(now - $0) }, milliseconds(now - openedAt), pending.count)
+    }
+
+    /// 協定訊息的種類代碼:列舉案例名(固定、不含內容)。
+    private static func kind(of message: HostServiceProtocol.ClientMessage) -> String {
+        Mirror(reflecting: message).children.first?.label ?? "unknown"
     }
 
     /// 連線結束時通知一次(握手完成後才接上;已經結束就立刻通知)。
@@ -388,6 +416,7 @@ actor HostServiceSession {
                     with: unauthorized ? HostServiceError.deviceTokenInvalid : HostServiceError.connectionLost,
                     reason: unauthorized ? .tokenRejected : .closedByPeer)
             case .text(let text):
+                if tracksRequests { lastInboundAt = ContinuousClock.now }
                 deliver(text)
             }
         }

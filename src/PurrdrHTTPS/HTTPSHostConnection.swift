@@ -29,6 +29,10 @@ public actor HTTPSHostConnection: HostConnection {
     private var rejection: RejectedToken?
     /// 連線診斷(#689):撥號、握手、結束原因與壽命。
     private let diagnostics: HTTPSConnectionDiagnostics?
+    /// 中繼模式的診斷(#1211):請求逾時、重建 session;只有中繼連線給。
+    private let relayDiagnostics: RelayDiagnosticsContext?
+    private let lastEndCode = Mutex<String?>(nil)
+    private var hasOpenedBefore = false
     /// 耗時記錄的出口(建立後才接上也算)。
     let timingSink = TimingSinkHolder()
     private var dialCount = 0
@@ -69,9 +73,11 @@ public actor HTTPSHostConnection: HostConnection {
     public init(
         transport: any HostServiceTransport, deviceToken: @escaping @Sendable () async throws -> String?, appVersion: String? = nil,
         heartbeat: HostServiceHeartbeat = .standard, quickHeartbeat: HostServiceHeartbeat = .quick, sleep: @escaping Sleep = Sleeping.task,
-        traffic: TrafficRecording? = nil, diagnostics: HTTPSConnectionDiagnostics? = nil
+        traffic: TrafficRecording? = nil, diagnostics: HTTPSConnectionDiagnostics? = nil,
+        relayDiagnostics: RelayDiagnosticsContext? = nil
     ) {
         self.diagnostics = diagnostics
+        self.relayDiagnostics = relayDiagnostics
         trafficSink = TrafficSink(traffic)
         self.deviceToken = deviceToken
         self.transport = MeteredHostServiceTransport(base: transport, sink: trafficSink)
@@ -380,11 +386,25 @@ public actor HTTPSHostConnection: HostConnection {
             let opened = try await dialAndHandshake(deviceToken: token)
             let connectedAt = clock.now
             diagnostics?(.connected(dial: dial))
-            if let diagnostics {
+            let relay = relayDiagnostics
+            if diagnostics != nil || relay != nil {
+                let lastEndCode = lastEndCode
                 await opened.observeEnd { reason in
-                    diagnostics(.dropped(dial: dial, reason: reason, lifetime: clock.now - connectedAt))
+                    diagnostics?(.dropped(dial: dial, reason: reason, lifetime: clock.now - connectedAt))
+                    if let relay {
+                        lastEndCode.withLock { $0 = reason.relayDiagnosticCode }
+                        let parts = (clock.now - connectedAt).components
+                        relay.emit(RelayDiagnosticEvent(
+                            "session_ended", reason: reason.relayDiagnosticCode, value: Int(parts.seconds * 1000 + parts.attoseconds / 1_000_000_000_000_000),
+                            fields: ["dial": dial]))
+                    }
                 }
             }
+            if let relay, hasOpenedBefore {
+                // 上一條 session 結束後換了一條全新的(不是接回):聊天用游標、列表重新同步。
+                relay.emit(RelayDiagnosticEvent("session_rebuilt", reason: lastEndCode.withLock { $0 } ?? "unknown", fields: ["dial": dial]))
+            }
+            hasOpenedBefore = true
             return opened
         } catch {
             diagnostics?(.dialFailed(dial: dial, error: HTTPSConnectionEvent.kind(of: error), elapsed: clock.now - start))
@@ -395,6 +415,7 @@ public actor HTTPSHostConnection: HostConnection {
     private func dialAndHandshake(deviceToken token: String) async throws -> HostServiceSession {
         let socket = try await transport.open(bearerToken: token)
         let opened = HostServiceSession(socket: socket, deviceToken: token, heartbeat: currentHeartbeat, sleep: sleep)
+        if relayDiagnostics != nil { await opened.enableRequestDiagnostics() }
         await opened.start()
         let appVersion = appVersion
         let challenge = HostIdentityVerifier.makeChallenge()
@@ -548,6 +569,13 @@ public actor HTTPSHostConnection: HostConnection {
                 if case .finished(.success(let value)) = race { return .success(value) }
             }
             return .failure(Task.isCancelled ? CancellationError() : HerdrError.deadlineExceeded)
+        }
+        if let relayDiagnostics, case .failure(let error) = outcome, case HerdrError.deadlineExceeded = error, let session {
+            // 請求逾時(只記):請求種類、距上次收到資料與距連線建立多久。
+            let snapshot = await session.timeoutSnapshot()
+            var fields = ["since_open_ms": snapshot.sinceOpenMs, "pending": snapshot.pending, "deadline_ms": Int(deadline.components.seconds * 1000)]
+            if let idle = snapshot.sinceInboundMs { fields["since_frame_ms"] = idle }
+            relayDiagnostics.emit(RelayDiagnosticEvent("request_timeout", reason: snapshot.kind ?? "unknown", value: snapshot.sinceInboundMs, fields: fields))
         }
         return try outcome.get()
     }
