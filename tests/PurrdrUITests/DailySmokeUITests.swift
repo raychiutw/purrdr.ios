@@ -310,9 +310,13 @@ final class DailySmokeUITests: XCTestCase {
         step("四個 tab 是聊天、檔案、流量、設定,沒有主機 tab;帳號頁在設定 tab 裡,返回回到設定根頁(#852)") {
             XCTAssertTrue(app.tabBars.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Settings")).firstMatch.exists, "沒有設定 tab")
             XCTAssertFalse(app.tabBars.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Hosts")).firstMatch.exists, "不該再有主機 tab")
-            app.openSettingsPage("chatAndInput")
-            let used = app.buttons["Used"].firstMatch
-            XCTAssertTrue(app.scrollIntoView(used, search: .down) || used.exists, "聊天與輸入沒有用量顯示的「已用」(#389)")
+            // 用量顯示(已用／剩餘)只在「所有主機用量」頁(ADR-0028)。
+            app.openSettingsTab()
+            let allUsage = app.buttons["hosts.allUsage"].firstMatch
+            XCTAssertTrue(app.scrollIntoView(allUsage, search: .down) || allUsage.exists, "設定根頁沒有所有主機用量(#389)")
+            allUsage.tap()
+            XCTAssertTrue(app.element("crossHostUsage.display").waitUntilExists(timeout: 10), "所有主機用量沒有用量顯示的「已用／剩餘」(#389)")
+            back(app)
             app.openSettingsTab()
             // 根頁往下捲過(上一步把列捲到「結束 Demo」膠囊上方),帳號卡在畫面外時是 lazy,先捲回最上面。
             let accountCard = app.buttons["settings.accountCard"].firstMatch
@@ -590,8 +594,13 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilExists(timeout: 5), "沒有開出連線設定")
             XCTAssertFalse(app.textFields["hostEditor.name"].exists, "連線設定不該有名稱欄")
             // #1145:儲存後退回上一層(那台主機的詳細頁),不是設定根頁。
+            // 存檔前要先測試連線(沒改任何東西時儲存是停用的)。
+            let test = app.buttons["hostEditor.test"]
+            XCTAssertTrue(app.scrollIntoView(test, search: .down, limit: 8, timeout: 5), "連線設定沒有測試連線")
+            test.tap()
             let save = app.buttons["hostEditor.save"]
             XCTAssertTrue(save.waitUntilExists(timeout: 5), "連線設定右上沒有儲存")
+            XCTAssertTrue(UITestWait.until(timeout: 20) { save.isEnabled }, "測試連線後儲存仍是停用")
             save.tap()
             XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilGone(timeout: 5), "儲存後沒有離開連線設定")
             XCTAssertTrue(connection.waitUntilExists(timeout: 5), "儲存後沒有回到主機詳細頁")
