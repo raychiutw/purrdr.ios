@@ -353,15 +353,23 @@ final class DailySmokeUITests: XCTestCase {
             app.openTab(.files)
             // 檔案管理沒開(預設):第一次進檔案 tab 自動跳出同意畫面(#1251);按「之後再說」後改顯示開啟鈕,
             // 按鈕再開同一份同意畫面,同意後留在檔案 tab 並載入檔案。
-            XCTAssertTrue(app.buttons["fileManagement.consent.later"].firstMatch.waitUntilExists(timeout: 10), "第一次進檔案 tab 沒有自動跳出同意畫面")
-            XCTAssertTrue(app.descendants(matching: .any)["fileManagement.consent.summary"].exists, "同意畫面沒有說明")
-            app.buttons["fileManagement.consent.later"].firstMatch.tap()
-            XCTAssertTrue(app.buttons["fileManagement.consent.later"].firstMatch.waitUntilGone(timeout: 10), "「之後再說」後同意畫面沒收起來")
+            // 同意畫面是半高 sheet,按鈕在下面(列表是 lazy):往上拉成全高才找得到。
+            let summary = app.descendants(matching: .any)["fileManagement.consent.summary"].firstMatch
+            XCTAssertTrue(summary.waitUntilExists(timeout: 10), "第一次進檔案 tab 沒有自動跳出同意畫面")
+            let later = app.buttons["fileManagement.consent.later"].firstMatch
+            summary.swipeUp()
+            XCTAssertTrue(later.waitUntilExists(timeout: 10), "同意畫面沒有「之後再說」")
+            later.tap()
+            XCTAssertTrue(later.waitUntilGone(timeout: 10), "「之後再說」後同意畫面沒收起來")
             let enable = app.buttons["files.switchedOff.enable"].firstMatch
             XCTAssertTrue(enable.waitUntilExists(timeout: 10), "「之後再說」後沒有開啟檔案管理的按鈕")
             enable.tap()
-            XCTAssertTrue(app.buttons["fileManagement.consent.agree"].firstMatch.waitUntilExists(timeout: 10), "按下開啟沒有跳出同意畫面")
-            app.buttons["fileManagement.consent.agree"].firstMatch.tap()
+            let summaryAgain = app.descendants(matching: .any)["fileManagement.consent.summary"].firstMatch
+            XCTAssertTrue(summaryAgain.waitUntilExists(timeout: 10), "按下開啟沒有跳出同意畫面")
+            summaryAgain.swipeUp()
+            let agree = app.buttons["fileManagement.consent.agree"].firstMatch
+            XCTAssertTrue(agree.waitUntilExists(timeout: 10), "同意畫面沒有「同意並開啟」")
+            agree.tap()
             XCTAssertTrue(app.buttons["files.upload"].firstMatch.waitUntilExists(timeout: 10), "同意後檔案 tab 沒有上傳")
             XCTAssertFalse(app.buttons["toolbar.account"].firstMatch.exists, "檔案 tab 不放帳號鈕(#852)")
             XCTAssertFalse(app.buttons["toolbar.newChat"].exists, "檔案 tab 不該有新增聊天")

@@ -152,6 +152,7 @@ private struct FileManagementGateView<Available: View>: View {
             case .switchedOff:
                 ContentUnavailableView {
                     Label("File Management Isn’t On Yet", systemImage: "folder")
+                        .accessibilityIdentifier("files.switchedOff")
                 } description: {
                     Text("Turn it on to see the files on this host.")
                 } actions: {
@@ -159,16 +160,7 @@ private struct FileManagementGateView<Available: View>: View {
                         .primaryInlineButton()
                         .accessibilityIdentifier("files.switchedOff.enable")
                 }
-                .accessibilityIdentifier("files.switchedOff")
                 .topBarPage(unavailableContent())
-                .sheet(
-                    isPresented: Binding(get: { switchModel.isAskingConsent }, set: { if !$0 { switchModel.cancelConsent() } })
-                ) {
-                    FileManagementConsentSheet(model: switchModel)
-                }
-                // 第一次進來(沒同意、沒「之後再說」)自動問一次;規則在 model(#1251)。檢查中不會到這裡,所以不會閃出同意畫面。
-                .onAppear { switchModel.autoRequestConsentIfNeeded() }
-                .onDisappear { switchModel.resetAutoPrompt() }
             case .offline:
                 TabUnavailableView(
                     title: "Can’t Reach This Host", systemImage: "wifi.slash",
@@ -176,6 +168,16 @@ private struct FileManagementGateView<Available: View>: View {
                     .topBarPage(unavailableContent())
             }
         }
+        .sheet(
+            isPresented: Binding(get: { switchModel.isAskingConsent }, set: { if !$0 { switchModel.cancelConsent() } })
+        ) {
+            FileManagementConsentSheet(model: switchModel)
+        }
+        // 進入「開關沒開」時,第一次(沒同意、沒「之後再說」)自動問一次;規則在 model(#1251)。檢查中不會是這個狀態,所以不會閃出同意畫面。
+        .onChange(of: gate.state, initial: true) { _, state in
+            if state == .switchedOff { switchModel.autoRequestConsentIfNeeded() }
+        }
+        .onDisappear { switchModel.resetAutoPrompt() }
         .task { await gate.refresh() }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { Task { await gate.refresh() } }
