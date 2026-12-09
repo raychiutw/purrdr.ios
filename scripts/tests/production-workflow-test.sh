@@ -26,6 +26,13 @@ mutate "build 號不是 run id" 's/CURRENT_PROJECT_VERSION="\$GITHUB_RUN_ID"/CUR
 mutate "拿掉發版前檢查" '/production-preflight\.sh/d'
 mutate "拿掉建立 Release" 's/gh release create/echo skip/'
 
+# 「CI 已通過」要以 PR head 查(#1177):ci.yml 只在 pull_request 觸發、記的是 PR head,用合併 commit 的 SHA 永遠查不到。
+# 這裡的 mutation 是把 workflow 改回舊寫法(或拿掉其中一個要件),守門都要轉紅。
+mutate "CI 查詢改回用合併 commit 的 SHA" 's/head_sha=\$head/head_sha=$SHA/g'
+mutate "CI 查詢沒限定 pull_request 事件" 's/&event=pull_request//g'
+mutate "不取合併 commit 的第二個 parent" 's/parents\[1\]\.sha/parents[0].sha/'
+mutate "CI 未通過時不再重跑(拿掉退路)" "s/needs\.check\.outputs\.tested != 'true'/false/"
+
 # 掃描排到匯出之後也要擋:刪掉原本的那行,再把掃描接到檔尾。
 grep -v 'scripts/scan-archive-for-stage.sh "\$archive_path"' "$wf" > "$work/late.yml"
 printf '%s\n' '          scripts/scan-archive-for-stage.sh "$archive_path"' >> "$work/late.yml"

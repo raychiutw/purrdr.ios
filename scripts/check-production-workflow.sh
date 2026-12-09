@@ -22,6 +22,11 @@ need "build 號用 GITHUB_RUN_ID" 'CURRENT_PROJECT_VERSION="\$GITHUB_RUN_ID"'
 need "只在 master 上傳" "github\.ref == 'refs/heads/master'"
 need "上傳等 TestFlight 可測試" 'wait-for-testflight\.rb'
 need "建立 GitHub Release" 'gh release create'
+# CI 已通過要以 PR head 查(#1177):ci.yml 只在 pull_request 觸發,記的 head_sha 是 PR head,不是合併 commit。
+need "取合併 commit 的第二個 parent(PR head)" 'parents\[1\]\.sha'
+need "查 pull_request 事件的 ci.yml 成功 run" 'head_sha=\$head&event=pull_request&status=success'
+forbid "用合併 commit 的 SHA 查 CI" 'head_sha=\$SHA'
+need "CI 未通過時仍跑 CI 的退路" "needs\\.check\\.outputs\\.tested != 'true'"
 
 # 掃描必須在匯出與上傳之前。
 scan_line="$(grep -nE '^ +scripts/scan-archive-for-stage\.sh ' "$file" | head -1 | cut -d: -f1 || true)"

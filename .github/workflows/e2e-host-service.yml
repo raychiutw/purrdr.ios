@@ -3,7 +3,9 @@ name: E2E 主機服務
 # 端到端(#777):app 的連線程式碼對真的主機服務執行檔跑，背後是假 herdr(scripts/e2e/fake-herdr.py)。
 # 版本策略見 docs/e2e-real-host-service.md:PR 對固定版本(必過)，每日與手動對主機端主線(只回報，不擋 PR)。
 on:
+  # 只對往 master 的 PR 跑(與 ci.yml 一致);往整合分支的 ticket PR 不跑,整合分支往 master 的 PR 才跑(purrdr.host#305)。
   pull_request:
+    branches: [master]
   workflow_dispatch:
   schedule:
     - cron: "17 21 * * *"
