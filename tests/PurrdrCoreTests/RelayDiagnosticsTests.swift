@@ -178,7 +178,7 @@ struct RelayDiagnosticsTests {
         _ = try await connection.hostServiceInfo()
 
         await #expect(throws: HerdrError.deadlineExceeded) {
-            try await connection.withDeadline(.milliseconds(50)) { try await Task.sleep(for: .seconds(30)) }
+            try await connection.withDeadline(.milliseconds(50)) { try await suspendUntilCancelled() }
         }
 
         let event = try #require(recorder.first("request_timeout"))

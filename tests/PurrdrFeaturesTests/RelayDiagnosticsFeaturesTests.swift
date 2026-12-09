@@ -63,7 +63,7 @@ struct RelayDiagnosticsFeaturesTests {
         var verifyHangs = false
     }
 
-    private func makeModel(_ knobs: Knobs, recorder: Recorder, available: Bool = true) throws -> RelayActivationModel {
+    private func makeModel(_ knobs: Knobs, recorder: Recorder, available: Bool = true, deadline: Duration = .seconds(30)) throws -> RelayActivationModel {
         RelayActivationModel(
             host: HostConfiguration(name: "Mac", hostService: try #require(HostServiceAddress("mac.tail1234.ts.net"))),
             availability: .canActivate, isAvailable: { available }, isReadOnly: { false },
@@ -72,11 +72,11 @@ struct RelayDiagnosticsFeaturesTests {
                 return Self.address
             },
             verify: { _ in
-                if knobs.verifyHangs { try await Task.sleep(for: .seconds(30)) }
+                if knobs.verifyHangs { try await suspendUntilCancelled() }
                 if let error = knobs.verifyError { throw error }
             },
             save: { _ in if let error = knobs.saveError { throw error } },
-            discard: { _ in }, verifyDeadline: .milliseconds(100), diagnostics: recorder.context())
+            discard: { _ in }, verifyDeadline: deadline, diagnostics: recorder.context())
     }
 
     @Test("啟用成功:依序記開始、登錄、連線測試、儲存、完成(毫秒)")
@@ -122,7 +122,7 @@ struct RelayDiagnosticsFeaturesTests {
         let timedOut = Recorder()
         let hanging = Knobs()
         hanging.verifyHangs = true
-        try await makeModel(hanging, recorder: timedOut).activate(name: "Mac")
+        try await makeModel(hanging, recorder: timedOut, deadline: .milliseconds(100)).activate(name: "Mac")
         #expect(timedOut.first("verify_failed")?.reason == "deadline")
     }
 
