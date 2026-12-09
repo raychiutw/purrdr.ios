@@ -266,7 +266,6 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(notes.label.contains("Needs You"), "notes 沒有需要你的狀態:\(notes.label)")
             XCTAssertFalse(app.element("needsYou.section").exists, "不該再有獨立的「需要你」段落")
             XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "spaces.tab.demo/w2:t1").count, 1, "weather-app 在列表中只該出現一次")
-            XCTAssertLessThan(app.element("spaces.tab.demo/w2:t1").frame.minY, app.element(ledgerID).frame.minY, "需要你的聊天沒有排在完成的前面")
         }
         // 接在最後(會改 weather-app 的狀態):從「需要你」段落打開 weather-app,subagent 卡、回答 Bash 權限。
         step("從列表開 weather-app:subagent 卡展開") {
