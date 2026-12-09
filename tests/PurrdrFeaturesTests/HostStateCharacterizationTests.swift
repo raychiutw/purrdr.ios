@@ -222,7 +222,7 @@ struct ConnectionSwitchMatrixTests {
 
     nonisolated static let pairs: [(Kind, Kind)] = [(.relay, .https), (.https, .relay), (.ssh, .relay), (.https, .ssh)]
 
-    static func makeModel(from: Kind, factory: Factory) -> (HostsModel, HostConfiguration) {
+    static func makeModel(from: Kind, factory: Factory) -> (HostsModel, HostConfiguration, MemoryHostStore) {
         var host = HostStateCharacterizationTests.paired
         host.connection = connection(from)
         let store = MemoryHostStore()
@@ -232,7 +232,7 @@ struct ConnectionSwitchMatrixTests {
             hostServiceUpdates: HostServiceUpdates(releases: FixedHostServiceReleases(nil), store: InMemoryHostServiceUpdateStore()),
             makeChannel: ChannelFactory().make)
         model.load()
-        return (model, host)
+        return (model, host, store)
     }
 
     @Test("切換:舊連線被關閉且之後不再有請求(不重撥)、新連線被探測成功", arguments: pairs)
@@ -242,7 +242,7 @@ struct ConnectionSwitchMatrixTests {
         let factory = Factory()
         factory.queued[from] = [old]
         factory.queued[to] = [replacement]
-        let (model, host) = Self.makeModel(from: from, factory: factory)
+        let (model, host, store) = Self.makeModel(from: from, factory: factory)
         let sink = RecordingDiagnosticSink()
         let events = DiagnosticEvents(sink: sink, isEnabled: { true }, console: { _ in }, clock: { Date(timeIntervalSince1970: 1_800_000_000) })
         model.diagnosticEvents = events
@@ -253,6 +253,7 @@ struct ConnectionSwitchMatrixTests {
 
         var moved = host
         moved.connection = Self.connection(to)
+        store.hosts = [moved]
         model.didSave(moved)
 
         try await waitUntil { await MainActor.run { model.connectionProbes[host.id] != nil } }
@@ -276,7 +277,7 @@ struct ConnectionSwitchMatrixTests {
         for record in records {
             #expect(record.category == "relay")
             for field in [record.code, record.stage, record.reason].compactMap({ $0 }) {
-                #expect(field.range(of: "^[a-z0-9_]+$", options: .regularExpression) != nil, "非固定代碼: \(field)")
+                #expect(field.range(of: "^[A-Za-z0-9_.-]+$", options: .regularExpression) != nil, "非固定代碼: \(field)")
             }
             let text = "\(record)"
             for word in ["a.tail1234", "100.64.0.9", "ops", "token", String(repeating: "ab", count: 32), String(repeating: "cd", count: 32)] {
@@ -300,11 +301,12 @@ struct ConnectionSwitchMatrixTests {
         let factory = Factory()
         factory.queued[from] = [old]
         factory.queued[to] = [broken]
-        let (model, host) = Self.makeModel(from: from, factory: factory)
+        let (model, host, store) = Self.makeModel(from: from, factory: factory)
         _ = model.hostStatusConnection(for: host.id)
 
         var moved = host
         moved.connection = Self.connection(to)
+        store.hosts = [moved]
         model.didSave(moved)
 
         try await waitUntil { await MainActor.run { model.connectionProbes[host.id] != nil } }

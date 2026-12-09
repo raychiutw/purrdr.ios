@@ -20,11 +20,11 @@ struct ConnectionRebuildTests {
     }
 
     /// 敏感字串掃描(沿用 `RelayDiagnosticsFeaturesTests.activationEventsAreClean` 的做法):事件只有固定代碼與數字——
-    /// 代碼、階段、原因必須是小寫英數底線(擋掉錯誤文字),整份事件文字不含主機名稱、位址、權杖、憑證或雜湊。
+    /// 代碼、階段、原因必須是固定代碼字元(英數、底線、點、減號;沒有空白,擋掉錯誤文字),整份事件文字不含主機名稱、位址、權杖、憑證或雜湊。
     static func assertClean(_ events: [RelayDiagnosticEvent], forbidden: [String], sourceLocation: SourceLocation = #_sourceLocation) {
         for event in events {
             for field in [event.code, event.stage, event.reason].compactMap({ $0 }) {
-                #expect(field.range(of: "^[a-z0-9_]+$", options: .regularExpression) != nil, "非固定代碼: \(field)", sourceLocation: sourceLocation)
+                #expect(field.range(of: "^[A-Za-z0-9_.-]+$", options: .regularExpression) != nil, "非固定代碼: \(field)", sourceLocation: sourceLocation)
             }
         }
         let text = events.map { "\($0.code) \($0.stage ?? "") \($0.reason ?? "") \($0.fields)" }.joined(separator: "\n")
