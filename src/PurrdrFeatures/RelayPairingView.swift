@@ -23,7 +23,6 @@ struct RelayPairingView: View {
             .padding(.top, 24)
             .frame(maxWidth: .infinity)
         }
-        .appScrollTopEdge()
         .safeAreaInset(edge: .bottom) { actions }
         .navigationTitle("Pair with Relay Mode")
         #if os(iOS)

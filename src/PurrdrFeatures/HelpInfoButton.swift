@@ -44,7 +44,6 @@ struct HelpSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding()
             }
-            .appScrollTopEdge()
             .navigationTitle(Text(topic.title))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

@@ -69,7 +69,6 @@ struct RelayImportBlockedView: View {
             .padding(.top, 24)
             .frame(maxWidth: .infinity)
         }
-        .appScrollTopEdge()
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 10) {
                 if problem == .signInRequired {
