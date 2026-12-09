@@ -149,3 +149,10 @@ extension HTTPSDropReason {
         }
     }
 }
+
+/// 上一條 session 結束原因的固定代碼(重建 session 時記進 `session_rebuilt`)。
+final class LastEndCode: Sendable {
+    private let stored = Mutex<String?>(nil)
+    var value: String? { stored.withLock { $0 } }
+    func set(_ code: String) { stored.withLock { $0 = code } }
+}

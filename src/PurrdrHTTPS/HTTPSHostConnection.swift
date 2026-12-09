@@ -31,7 +31,7 @@ public actor HTTPSHostConnection: HostConnection {
     private let diagnostics: HTTPSConnectionDiagnostics?
     /// 中繼模式的診斷(#1211):請求逾時、重建 session;只有中繼連線給。
     private let relayDiagnostics: RelayDiagnosticsContext?
-    private let lastEndCode = Mutex<String?>(nil)
+    private let lastEndCode = LastEndCode()
     private var hasOpenedBefore = false
     /// 耗時記錄的出口(建立後才接上也算)。
     let timingSink = TimingSinkHolder()
@@ -393,7 +393,7 @@ public actor HTTPSHostConnection: HostConnection {
                 await opened.observeEnd { reason in
                     diagnostics?(.dropped(dial: dial, reason: reason, lifetime: clock.now - connectedAt))
                     if let relay {
-                        lastEndCode.withLock { $0 = reason.relayDiagnosticCode }
+                        lastEndCode.set(reason.relayDiagnosticCode)
                         let parts = (clock.now - connectedAt).components
                         relay.emit(RelayDiagnosticEvent(
                             "session_ended", reason: reason.relayDiagnosticCode, value: Int(parts.seconds * 1000 + parts.attoseconds / 1_000_000_000_000_000),
@@ -403,7 +403,7 @@ public actor HTTPSHostConnection: HostConnection {
             }
             if let relay, hasOpenedBefore {
                 // 上一條 session 結束後換了一條全新的(不是接回):聊天用游標、列表重新同步。
-                relay.emit(RelayDiagnosticEvent("session_rebuilt", reason: lastEndCode.withLock { $0 } ?? "unknown", fields: ["dial": dial]))
+                relay.emit(RelayDiagnosticEvent("session_rebuilt", reason: lastEndCode.value ?? "unknown", fields: ["dial": dial]))
             }
             hasOpenedBefore = true
             return opened
