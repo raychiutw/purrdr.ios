@@ -151,6 +151,11 @@ public final class MemberModel {
     public static let foregroundRefreshInterval: TimeInterval = 60
 
     /// 回前景時重讀會員資料(#1194):後台側的變更(開通中繼等)不必登出再登入。
+    /// 整體 scenePhase 改變時呼叫(#1194):只有轉成 active 才重讀,背景與 inactive 不推進(#492)。
+    public func foregroundChanged(isActive: Bool) async {
+        if isActive { await refreshIfStale() }
+    }
+
     /// 只在已登入、距上次讀取(啟動讀取或上次重讀)超過 `foregroundRefreshInterval` 時才讀。
     /// 靜默:連不上、逾時、5xx 都保留登入與快照,不標 `isConnectionLimited`、不提示;只有登入失效(401 `invalid_refresh_token`)才登出。
     public func refreshIfStale() async {
@@ -171,8 +176,8 @@ public final class MemberModel {
         } catch {
             return
         }
-        // 讀的期間使用者可能已登出或換人。
-        guard case .signedIn = phase else { return }
+        // 讀的期間使用者可能已登出或換了另一位會員登入:不是同一位就丟棄這份快照。
+        guard case .signedIn(let latest) = phase, latest.id == current.id else { return }
         guard let member else {
             phase = .signedOut
             isConnectionLimited = false
