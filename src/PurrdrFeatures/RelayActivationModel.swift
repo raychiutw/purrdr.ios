@@ -112,6 +112,24 @@ public enum RelayActivationProblem: Equatable, Sendable {
     }
 }
 
+/// 連線測試遇到「主機還沒連上中繼」時的重試規則(#1195):主機服務在 `relay.install` 回應後還要約 1～2 秒才連上中繼,
+/// app 太早連進去(實測連入後約 300ms 就收到「主機不在線」),這是暫時的,所以在有上限的時間內間隔重試。
+/// 確定性的失敗(裝置已滿、額度用完、沒開通、配對失效、握手失敗、要更新)重試也不會好,第一次就停。
+struct RelayVerifyRetryPolicy: Equatable, Sendable {
+    /// 兩次嘗試之間的間隔。
+    var interval: Duration = .milliseconds(1500)
+    /// 等待時間的總上限(不含每次嘗試本身的時間;整體仍受連線測試期限約束)。
+    var totalWait: Duration = .seconds(20)
+
+    /// 只有「主機不在線」值得再試(中繼的 peerDown／dropped 在傳輸層都變成它)。
+    static func isRetryable(_ error: any Error) -> Bool {
+        (error as? HostServiceError) == .unreachable
+    }
+
+    /// 已經等了 `waited` 之後還要不要再等一個間隔。
+    func allowsAnotherWait(after waited: Duration) -> Bool { waited + interval <= totalWait }
+}
+
 /// 已存主機改用中繼模式(#1045):選了 → 一頁白話說明 → 一個主要按鈕 → 進度 → 完成。
 ///
 /// 只有已用 HTTPS 配對過、這支裝置有裝置權杖的主機能直接啟用:經那條既有連線請主機服務登錄中繼,
@@ -149,6 +167,8 @@ public final class RelayActivationModel {
     @ObservationIgnored private let discard: @MainActor (_ address: RelayAddress) async -> Void
     @ObservationIgnored private let verifyDeadline: Duration
     @ObservationIgnored private let sleep: Sleep
+    @ObservationIgnored private let retryPolicy = RelayVerifyRetryPolicy()
+    @ObservationIgnored private let retrySleep: Sleep
 
     /// - Parameters:
     ///   - verifyDeadline: 連線測試的期限(#1116);到了視為連不上。
@@ -164,8 +184,10 @@ public final class RelayActivationModel {
         verify: @escaping @MainActor (_ address: RelayAddress) async throws -> Void,
         save: @escaping @MainActor (_ host: HostConfiguration) throws -> Void,
         discard: @escaping @MainActor (_ address: RelayAddress) async -> Void,
-        verifyDeadline: Duration = RelayActivationModel.defaultVerifyDeadline, sleep: @escaping Sleep = Sleeping.task
+        verifyDeadline: Duration = RelayActivationModel.defaultVerifyDeadline, sleep: @escaping Sleep = Sleeping.task,
+        retrySleep: @escaping Sleep = Sleeping.task
     ) {
+        self.retrySleep = retrySleep
         self.verifyDeadline = verifyDeadline
         self.sleep = sleep
         self.host = host
@@ -220,9 +242,21 @@ public final class RelayActivationModel {
         }
         // 連線測試通過才存(#979):先經這個中繼位址實際連一次,連不上就撤掉剛登記的配對、原本的連線設定不動。
         // 連線測試有自己的期限(#1116):卡住不能讓使用者一直停在處理中,逾時當作連不上。
+        // 主機剛登記完還要一下子才連上中繼(#1195):「主機不在線」在上限內間隔重試,其他失敗第一次就停。
         let verify = self.verify
+        let policy = retryPolicy
+        let retrySleep = self.retrySleep
         do {
-            try await HostCommandDeadline.run(verifyDeadline, sleep: sleep) { try await verify(address) }
+            try await HostCommandDeadline.run(verifyDeadline, sleep: sleep) {
+                var waited = Duration.zero
+                while true {
+                    do { return try await verify(address) } catch {
+                        guard RelayVerifyRetryPolicy.isRetryable(error), policy.allowsAnotherWait(after: waited) else { throw error }
+                        try await retrySleep(policy.interval)
+                        waited += policy.interval
+                    }
+                }
+            }
         } catch {
             // 撤銷不能跟著取消(#1116):已取消的 Task 裡底層請求會立刻被取消、後台配對殘留,所以放到不繼承取消的獨立 Task。
             await revoke(address)

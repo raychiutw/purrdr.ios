@@ -39,7 +39,7 @@ struct RelayActivationModelTests {
 
     static func model(
         host: HostConfiguration, availability: RelayActivationModel.Availability = .canActivate, available: Bool = true,
-        recorder: Recorder = Recorder()
+        recorder: Recorder = Recorder(), retrySleep: @escaping Sleep = { _ in }
     ) -> (model: RelayActivationModel, recorder: Recorder) {
         let model = RelayActivationModel(
             host: host, availability: availability, isAvailable: { available }, isReadOnly: { recorder.readOnly },
@@ -58,7 +58,7 @@ struct RelayActivationModelTests {
                 if let error = recorder.saveError { throw error }
                 recorder.saved.append(updated)
             },
-            discard: { address in recorder.discarded.append(address) })
+            discard: { address in recorder.discarded.append(address) }, retrySleep: retrySleep)
         return (model, recorder)
     }
 
@@ -148,6 +148,118 @@ struct RelayActivationModelTests {
         #expect(discardSawCancellation.value == false)
         #expect(recorder.saved.isEmpty)
         #expect(model.phase == .explaining)
+    }
+
+    /// 記錄重試間隔的計時器。
+    final class RetrySleeps: Sendable {
+        private let values = Mutex<[Duration]>([])
+        var all: [Duration] { values.withLock { $0 } }
+        func sleep(_ d: Duration) async throws { values.withLock { $0.append(d) } }
+    }
+
+    /// 實測時序(中繼 Worker 日誌):app 連入後約 300ms 內收到「主機不在線」,之後約 1 秒主機才連上中繼;
+    /// 舊行為在第一次失敗就撤銷配對。以下第 1、2 次嘗試模擬這段空窗,第 3 次主機已上線。
+    @Test("主機還沒連上中繼(app 連入後約 300ms 收到主機不在線、約 1 秒後主機才上線):間隔重試,第 N 次成功就啟用(#1195)")
+    func retriesUntilHostComesOnline() async throws {
+        let recorder = Recorder()
+        let sleeps = RetrySleeps()
+        let attempts = Box(0)
+        let model = RelayActivationModel(
+            host: try Self.httpsHost(), availability: .canActivate, isAvailable: { true }, isReadOnly: { false },
+            enroll: { _ in Self.address },
+            verify: { _ in
+                attempts.value += 1
+                if attempts.value < 3 { throw HostServiceError.unreachable }
+            },
+            save: { recorder.saved.append($0) },
+            discard: { recorder.discarded.append($0) }, retrySleep: { try await sleeps.sleep($0) })
+
+        await model.activate(name: "Mac")
+
+        #expect(model.phase == .done)
+        #expect(attempts.value == 3)
+        #expect(sleeps.all == [.milliseconds(1500), .milliseconds(1500)])
+        #expect(recorder.discarded.isEmpty)
+        #expect(recorder.saved.count == 1)
+    }
+
+    @Test("一直不上線:等到總上限(20 秒)就停,撤銷配對、relayUnreachable(#1195)")
+    func givesUpAfterTotalWait() async throws {
+        let recorder = Recorder()
+        recorder.verifyError = HostServiceError.unreachable
+        let sleeps = RetrySleeps()
+        let (model, _) = Self.model(host: try Self.httpsHost(), recorder: recorder, retrySleep: { try await sleeps.sleep($0) })
+
+        await model.activate(name: "Mac")
+
+        #expect(model.phase == .problem(.relayUnreachable))
+        #expect(recorder.discarded == [Self.address])
+        #expect(recorder.saved.isEmpty)
+        let total = sleeps.all.reduce(Duration.zero, +)
+        #expect(total <= .seconds(20))
+        #expect(total > .seconds(18))
+        #expect(recorder.verified.count == sleeps.all.count + 1)
+    }
+
+    @Test("確定性失敗第一次就停、不重試(#1195)")
+    func deterministicFailuresDoNotRetry() async throws {
+        let errors: [any Error] = [
+            RelayConnectionError.deviceLimit, RelayConnectionError.quotaExhausted, RelayConnectionError.notEnabled,
+            RelayConnectionError.pairingInvalid, RelayConnectionError.handshakeFailed, RelayConnectionError.unsupportedResumeVersion,
+            HostServiceError.connectionLost,
+        ]
+        for error in errors {
+            let recorder = Recorder()
+            recorder.verifyError = error
+            let sleeps = RetrySleeps()
+            let (model, _) = Self.model(host: try Self.httpsHost(), recorder: recorder, retrySleep: { try await sleeps.sleep($0) })
+            await model.activate(name: "Mac")
+            #expect(model.phase == .problem(.relayUnreachable), "\(error)")
+            #expect(recorder.verified.count == 1, "\(error)")
+            #expect(sleeps.all.isEmpty, "\(error)")
+            #expect(recorder.discarded == [Self.address], "\(error)")
+        }
+    }
+
+    @Test("重試等待中被取消:立即停止,撤銷在不繼承取消的 Task 做完(#1195)")
+    func cancelWhileWaitingToRetry() async throws {
+        let recorder = Recorder()
+        let waiting = Box(false)
+        let discardSawCancellation = Box<Bool?>(nil)
+        let model = RelayActivationModel(
+            host: try Self.httpsHost(), availability: .canActivate, isAvailable: { true }, isReadOnly: { false },
+            enroll: { _ in Self.address },
+            verify: { _ in throw HostServiceError.unreachable },
+            save: { recorder.saved.append($0) },
+            discard: { address in
+                discardSawCancellation.value = Task.isCancelled
+                recorder.discarded.append(address)
+            },
+            retrySleep: { _ in
+                waiting.value = true
+                try await suspendUntilCancelled()
+            })
+
+        let running = Task { await model.activate(name: "Mac") }
+        await pollWhile { !waiting.value }
+        running.cancel()
+        await running.value
+
+        #expect(model.phase == .explaining)
+        #expect(recorder.discarded == [Self.address])
+        #expect(discardSawCancellation.value == false)
+        #expect(recorder.saved.isEmpty)
+    }
+
+    @Test("重試規則:只有 unreachable 可重試;總等待不超過上限")
+    func retryPolicyRules() {
+        #expect(RelayVerifyRetryPolicy.isRetryable(HostServiceError.unreachable))
+        #expect(!RelayVerifyRetryPolicy.isRetryable(HostServiceError.connectionLost))
+        #expect(!RelayVerifyRetryPolicy.isRetryable(RelayConnectionError.deviceLimit))
+        #expect(!RelayVerifyRetryPolicy.isRetryable(CancellationError()))
+        let policy = RelayVerifyRetryPolicy()
+        #expect(policy.allowsAnotherWait(after: .zero))
+        #expect(!policy.allowsAnotherWait(after: .seconds(19)))
     }
 
     @Test("連線測試卡住:有自己的逾時,視為連不上:撤掉配對、不存、可重試(#1116)")
