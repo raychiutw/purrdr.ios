@@ -508,8 +508,18 @@ extension XCUIApplication {
     @MainActor
     var terminalHeader: String {
         // 有標題選單(#920,Agent 狀態與停止、建議)時標題是按鈕,所以一併取。
-        let bar = navigationBars.firstMatch
-        return (bar.staticTexts.allElementsBoundByIndex + bar.buttons.allElementsBoundByIndex).map(\.label).joined(separator: " | ")
+        // 一次取整棵導覽列快照再走訪:`allElementsBoundByIndex` 先數個數、再逐個查,導覽列元素在兩次查詢之間變動
+        // (系統邊緣效果、標題在 StaticText 與 Button 之間切換)時會報 "No matches found for Element at index N"。
+        guard let snapshot = try? navigationBars.firstMatch.snapshot() else { return "" }
+        var labels: [String] = []
+        func collect(_ node: XCUIElementSnapshot) {
+            if node.elementType == .staticText || node.elementType == .button, !node.label.isEmpty {
+                labels.append(node.label)
+            }
+            node.children.forEach(collect)
+        }
+        snapshot.children.forEach(collect)
+        return labels.joined(separator: " | ")
     }
 
     /// 等終端機的標題或狀態含指定文字。
