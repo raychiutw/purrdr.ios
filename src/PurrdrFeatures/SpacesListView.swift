@@ -42,7 +42,7 @@ struct SpacesSectionsContent: View {
             titleVisibility: .visible, presenting: replacingLiveActivity
         ) { tab in
             // 同步呼叫(不經 Task):對話框在按鈕動作之後才收掉狀態(#1002)。
-            ForEach(model.liveActivity.choices, id: \.self) { old in
+            ForEach(model.liveActivity.activeChoices, id: \.self) { old in
                 Button(old.title) { model.liveActivity.replace(old, with: Self.liveActivityChoice(for: tab)) }
             }
             Button("Cancel", role: .cancel) {}

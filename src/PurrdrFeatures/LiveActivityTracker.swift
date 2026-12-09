@@ -72,19 +72,18 @@ public final class LiveActivityTracker {
     }
 
     /// 聊天關閉、主機刪除的自動移除(沒有快照的主機不動,免得暫時連不上就清掉選擇)。
-    private func pruneSelection() {
+    package func pruneSelection() {
         guard let selection = model.selection else { return }
         let tabs = merged.allTabs
         var liveTabs: [String: Set<String>] = [:]
         for host in Set(tabs.map(\.host.storedValue)) {
             liveTabs[host] = Set(tabs.filter { $0.host.storedValue == host }.map(\.key))
         }
-        // 有快照但一個 Tab 都沒有的主機(全部關光了)也要算「有快照」:以投影的主機清單為準。
-        for option in merged.hostFilterOptions where liveTabs[option.id.storedValue] == nil && merged.snapshot(for: option.id) != nil {
-            liveTabs[option.id.storedValue] = []
-        }
+        // 一個 Tab 都沒有的快照不算數:主機剛重啟或重連時快照可能暫時是空的,不能因此清掉所有選擇
+        // (最後一個聊天關掉後,留下的選擇不顯示任何東西,主機再有聊天時才修剪)。
         let known = knownHosts?() ?? Set(selection.choices.map(\.host))
         selection.prune(knownHosts: known, liveTabs: liveTabs)
+        selection.refreshTitles(Dictionary(tabs.map { ("\($0.host.storedValue)/\($0.key)", $0.title) }, uniquingKeysWith: { first, _ in first }))
     }
 
     /// 列轉成即時動態用的 Agent:只取種類、狀態、主機與使用者取的 Workspace、Tab 名稱(沒有對話標題、預覽)。Demo 主機的列略過。
@@ -103,8 +102,10 @@ public final class LiveActivityTracker {
         // 沒接選擇(舊測試與舊組合)或舊後台(沒有清單介面)時維持自動挑選。
         guard let selection = model.selection, !selection.usesAutomaticPicking else { return all }
         pruneSelection()
-        let resolved = Self.resolve(choices: selection.choices, tabs: merged.allTabs, pairings: pairings)
-        activityListChanged?(Self.wireItems(from: resolved))
+        // 沒開通知的主機後台不認得,選了也不顯示(不佔名額),所以不納入。
+        let resolved = Self.resolve(choices: selection.activeChoices, tabs: merged.allTabs, pairings: pairings)
+        // 登出後不再送清單(後台已清掉這支裝置的權杖與清單)。
+        if !model.isShutDown { activityListChanged?(Self.wireItems(from: resolved)) }
         return Self.filter(all, to: resolved)
     }
 

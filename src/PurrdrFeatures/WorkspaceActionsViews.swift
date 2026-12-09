@@ -97,6 +97,8 @@ struct LiveActivityTabAction {
     let requestReplace: () -> Void
 
     var isChosen: Bool { selection.contains(host: choice.host, tab: choice.tab) }
+    /// 這台主機還沒開啟通知:後台無法更新它的卡片,選不進即時動態。
+    var needsNotifications: Bool { !isChosen && !selection.isHostEligible(choice.host) }
 
     func toggle() {
         if isChosen {
@@ -237,11 +239,17 @@ private struct WorkspaceButtons {
             }
         case .liveActivity:
             if let liveActivity {
-                Button(
-                    liveActivity.isChosen ? "Remove from Live Activity" : "Show in Live Activity",
-                    systemImage: liveActivity.isChosen ? "rectangle.badge.minus" : "rectangle.badge.plus",
-                    action: liveActivity.toggle)
-                    .accessibilityIdentifier("menu.liveActivity")
+                if liveActivity.needsNotifications {
+                    Button("Turn on notifications for this host first", systemImage: "bell.badge") {}
+                        .disabled(true)
+                        .accessibilityIdentifier("menu.liveActivity.needsNotifications")
+                } else {
+                    Button(
+                        liveActivity.isChosen ? "Remove from Live Activity" : "Show in Live Activity",
+                        systemImage: liveActivity.isChosen ? "rectangle.badge.minus" : "rectangle.badge.plus",
+                        action: liveActivity.toggle)
+                        .accessibilityIdentifier("menu.liveActivity")
+                }
             }
         case .showLayout: showLayout()
         case .renameTab: if let tab { renameTab(tab, showsCurrent: false) }

@@ -110,6 +110,56 @@ struct LiveActivitySelectionTests {
         #expect(!other.showsHint)
     }
 
+    @Test("沒開通知的主機選不進來,也不佔 3 筆名額")
+    func ineligibleHostIsRejectedAndDoesNotCount() {
+        let selection = LiveActivitySelection()
+        selection.isHostEligible = { $0 != "nohook" }
+        #expect(selection.add(Self.choice("a", host: "nohook")) == .needsNotifications)
+        #expect(selection.choices.isEmpty)
+        for tab in ["a", "b", "c"] { selection.add(Self.choice(tab)) }
+        #expect(selection.isFull)
+        #expect(selection.add(Self.choice("d", host: "nohook")) == .needsNotifications)
+        #expect(!selection.replace(Self.choice("a"), with: Self.choice("d", host: "nohook")))
+        #expect(selection.choices.map(\.tab) == ["a", "b", "c"])
+    }
+
+    @Test("已選的聊天後來所在主機關掉通知:留在清單(可移除),但不佔名額")
+    func choiceThatBecomesIneligibleStopsCounting() {
+        let selection = LiveActivitySelection()
+        var off = Set<String>()
+        selection.isHostEligible = { !off.contains($0) }
+        for tab in ["a", "b", "c"] { selection.add(Self.choice(tab, host: tab == "a" ? "h9" : "h1")) }
+        #expect(selection.isFull)
+        off = ["h9"]
+        #expect(selection.choices.count == 3)
+        #expect(selection.activeChoices.map(\.tab) == ["b", "c"])
+        #expect(!selection.isFull)
+        #expect(selection.add(Self.choice("d")) == .added)
+    }
+
+    @Test("Tab 改名:更新存的標題;查不到的維持原標題")
+    func refreshTitlesFollowsRename() {
+        let selection = LiveActivitySelection()
+        selection.add(Self.choice("a"))
+        selection.add(Self.choice("b"))
+        selection.refreshTitles(["h1/a": "新名字"])
+        #expect(selection.choices.map(\.title) == ["新名字", "Tab b"])
+    }
+
+    @Test("說明提示只給升級的使用者:全新安裝第一次讀取就視為看過,且之後重開仍不出現")
+    func hintOnlyForExistingUsers() throws {
+        let fresh = try #require(UserDefaults(suiteName: "LiveActivityHint.fresh.\(UUID().uuidString)"))
+        #expect(!LiveActivitySelection(store: UserDefaultsLiveActivityChoiceStore(defaults: fresh, isExistingUser: false)).showsHint)
+        // 下次啟動時歡迎頁的旗標已存在(isExistingUser 變 true),但第一次讀取已存下結果。
+        #expect(!LiveActivitySelection(store: UserDefaultsLiveActivityChoiceStore(defaults: fresh, isExistingUser: true)).showsHint)
+
+        let upgraded = try #require(UserDefaults(suiteName: "LiveActivityHint.upgrade.\(UUID().uuidString)"))
+        let selection = LiveActivitySelection(store: UserDefaultsLiveActivityChoiceStore(defaults: upgraded, isExistingUser: true))
+        #expect(selection.showsHint)
+        selection.acknowledgeHint()
+        #expect(!LiveActivitySelection(store: UserDefaultsLiveActivityChoiceStore(defaults: upgraded, isExistingUser: true)).showsHint)
+    }
+
     @Test("UserDefaults 存放處:來回編碼")
     func userDefaultsRoundTrip() throws {
         let defaults = try #require(UserDefaults(suiteName: "LiveActivitySelectionTests.\(UUID().uuidString)"))
@@ -195,6 +245,70 @@ struct LiveActivityTrackerSelectionTests {
     }
 
     /// 整合:追蹤器跑起來,選一個聊天,送後台的清單與本機卡片都只含它;關閉聊天後選擇自動移除並重送(空清單)。
+    @Test("主機還沒有任何 Tab(快照空或還沒讀到):不清掉選擇")
+    func emptyTabsDoNotPruneChoices() async {
+        let merged = MergedAgentListModel()
+        let selection = LiveActivitySelection()
+        selection.add(LiveActivityChoice(host: Self.hostID, tab: "w1:t1", title: "x"))
+        merged.liveActivity = selection
+        let model = LiveActivityModel(
+            controller: FakeLiveActivityController(), snapshot: InMemoryLiveActivitySnapshot(), widgets: FakeWidgetReloader(),
+            selection: selection, activityTokenChanged: { _ in })
+        let tracker = LiveActivityTracker(merged: merged, model: model, pairings: { [:] }, knownHosts: { [Self.hostID] })
+        tracker.pruneSelection()
+        #expect(selection.choices.count == 1)
+    }
+
+    @Test("登出後不再送清單;重新登入後恢復")
+    func noListAfterSignOut() async throws {
+        let (merged, tabs) = await Self.loaded()
+        let tab = try #require(tabs.first { $0.agent != nil })
+        let selection = LiveActivitySelection()
+        merged.liveActivity = selection
+        let model = LiveActivityModel(
+            controller: FakeLiveActivityController(), snapshot: InMemoryLiveActivitySnapshot(), widgets: FakeWidgetReloader(), now: { 1_800_000_000 },
+            selection: selection, activityTokenChanged: { _ in })
+        var sent: [[PushActivityListItem]] = []
+        let tracker = LiveActivityTracker(
+            merged: merged, model: model, pairings: { [Self.hostID: Self.hash] }, knownHosts: { [Self.hostID] }, activityListChanged: { sent.append($0) })
+        tracker.drive(isActive: true)
+        await LiveActivityTrackerTests.settle()
+        await model.shutdown()
+        sent.removeAll()
+        selection.add(LiveActivityChoice(host: Self.hostID, tab: tab.key, title: tab.title))
+        await LiveActivityTrackerTests.settle()
+        #expect(sent.isEmpty, "登出後不該再送清單:\(sent)")
+        model.resume()
+        selection.remove(selection.choices[0])
+        await LiveActivityTrackerTests.settle()
+        tracker.drive(isActive: false)
+        #expect(sent.last == [])
+    }
+
+    @Test("全部選在沒開通知的主機:不顯示卡片、送空清單,選擇仍在清單(設定頁會說明)")
+    func allChoicesOnIneligibleHosts() async throws {
+        let (merged, tabs) = await Self.loaded()
+        let tab = try #require(tabs.first { $0.agent != nil })
+        let selection = LiveActivitySelection()
+        selection.add(LiveActivityChoice(host: Self.hostID, tab: tab.key, title: tab.title))
+        selection.isHostEligible = { _ in false }
+        merged.liveActivity = selection
+        let controller = FakeLiveActivityController()
+        let model = LiveActivityModel(
+            controller: controller, snapshot: InMemoryLiveActivitySnapshot(), widgets: FakeWidgetReloader(), now: { 1_800_000_000 },
+            selection: selection, activityTokenChanged: { _ in })
+        var sent: [[PushActivityListItem]] = []
+        let tracker = LiveActivityTracker(
+            merged: merged, model: model, pairings: { [:] }, knownHosts: { [Self.hostID] }, activityListChanged: { sent.append($0) })
+        tracker.drive(isActive: true)
+        await LiveActivityTrackerTests.settle()
+        tracker.drive(isActive: false)
+        #expect(sent.last == [])
+        #expect(controller.applied.isEmpty)
+        #expect(selection.choices.count == 1)
+        #expect(selection.activeChoices.isEmpty)
+    }
+
     @Test("整合:選了才有卡片、清單送後台;空選擇送空清單;舊後台退回自動挑選")
     func trackerEndToEnd() async throws {
         let (merged, tabs) = await Self.loaded()

@@ -59,8 +59,16 @@ struct LiveActivitySettingsPage: View {
             }
             ForEach(Array(selection.choices.enumerated()), id: \.element) { index, choice in
                 HStack {
-                    Text(verbatim: choice.title)
-                        .accessibilityIdentifier("settings.liveActivity.choice.\(index)")
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: choice.title)
+                            .accessibilityIdentifier("settings.liveActivity.choice.\(index)")
+                        if !selection.isHostEligible(choice.host) {
+                            Text("Turn on notifications for this host to show it.")
+                                .font(.footnote) // help:exempt 這一筆目前不會顯示的原因
+                                .foregroundStyle(.secondaryText)
+                                .accessibilityIdentifier("settings.liveActivity.needsNotifications.\(index)")
+                        }
+                    }
                     Spacer()
                     Button("Remove", role: .destructive) { selection.remove(choice) }
                         .destructiveListAction()
@@ -76,7 +84,7 @@ struct LiveActivitySettingsPage: View {
             Text("Chats in Live Activity")
         } footer: { // help:exempt 驗收要求的上限提示(#1228);自動挑選時的一句狀態
             VStack(alignment: .leading, spacing: 4) {
-                Text("Up to 3 chats. \(selection.choices.count) of 3 chosen.")
+                Text("Up to 3 chats. \(selection.activeChoices.count) of 3 chosen.")
                     .accessibilityIdentifier("settings.liveActivity.limit")
                 if selection.usesAutomaticPicking {
                     Text("Purrdr is picking chats for you right now. Your choices will be used after the next update.")

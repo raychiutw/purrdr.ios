@@ -108,7 +108,8 @@ public final class LiveActivityModel {
     @ObservationIgnored private var since: [String: (state: LiveActivityRowState, at: Int)] = [:]
     @ObservationIgnored private var lastContent: LiveActivityContentState?
     @ObservationIgnored private var isActivityRunning = false
-    @ObservationIgnored private var isShutDown = false
+    /// 已登出(`shutdown()` 之後到 `resume()` 之前)。
+    public private(set) var isShutDown = false
     /// 使用者按「重新顯示」沒開成:說明留到下一次成功或再按(不被後續的重算悄悄蓋回「已關閉」)。
     @ObservationIgnored private var redisplayFailed = false
     /// 顯示中最早到期的時間:app 據此排程重新評估,不靠輪詢。

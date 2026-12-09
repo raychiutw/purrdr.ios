@@ -177,6 +177,28 @@
         }
       }
     },
+    "Turn on notifications for this host first" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先開啟這台主機的通知"
+          }
+        }
+      }
+    },
+    "Turn on notifications for this host to show it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟這台主機的通知後才會顯示。"
+          }
+        }
+      }
+    },
     "Up to 3 chats. %lld of 3 chosen." : {
       "extractionState" : "manual",
       "localizations" : {
