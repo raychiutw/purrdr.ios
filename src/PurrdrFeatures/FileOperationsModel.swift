@@ -173,7 +173,7 @@ public final class FileOperationsModel {
     }
 
     private func previewDelete(_ names: [String]) async {
-        guard let paths = hostPaths(for: names) else { return }
+        guard let paths = self.paths(for: names) else { return }
         isWorking = true
         defer { isWorking = false }
         do {
@@ -185,7 +185,7 @@ public final class FileOperationsModel {
     }
 
     private func delete(_ names: [String]) async {
-        guard let paths = hostPaths(for: names) else { return }
+        guard let paths = self.paths(for: names) else { return }
         await batch(action: .deleted) { try await operations.filesDelete(paths: paths, dryRun: false) }
     }
 
@@ -204,7 +204,7 @@ public final class FileOperationsModel {
     }
 
     public func commitRename() async {
-        guard let renaming, !isWorking, renameProblem == nil, let path = hostPaths(for: [renaming.name])?.first else { return }
+        guard let renaming, !isWorking, renameProblem == nil, let path = self.paths(for: [renaming.name])?.first else { return }
         let newName = HostFileName.cleaned(renaming.draft)
         self.renaming = nil
         isWorking = true
@@ -273,7 +273,7 @@ public final class FileOperationsModel {
 
     public func confirmTransfer() async {
         guard let transfer, let destination = transfer.picker.path, transferProblem == nil, !isWorking,
-            let paths = hostPaths(for: transfer.names)
+            let paths = self.paths(for: transfer.names)
         else { return }
         self.transfer = nil
         let kind = transfer.kind
@@ -344,7 +344,7 @@ public final class FileOperationsModel {
     /// 逐項失敗的原因(主機的 `files_*` 錯誤碼)。
     static func message(forItemCode code: String?) -> String {
         switch code ?? "" {
-        case HostFilesError.alreadyExistsCode: String(localized: "Something with this name is already in the destination.")
+        case HostFileManagementError.alreadyExistsCode: String(localized: "Something with this name is already in the destination.")
         case "files_not_found": String(localized: "It isn’t on the host anymore.")
         case "files_out_of_scope": String(localized: "Purrdr can’t manage this location.")
         case "files_permission_denied": String(localized: "The host doesn’t let Purrdr change this.")
@@ -355,7 +355,7 @@ public final class FileOperationsModel {
 
     /// 整個動作失敗的說明。
     static func message(for error: any Error) -> String {
-        if let failure = error as? HostFilesError, failure.isAlreadyExists {
+        if let failure = error as? HostFileManagementError, failure.isAlreadyExists {
             return String(localized: "Something with this name is already there.")
         }
         if case HostServiceError.readOnlyDevice = error {

@@ -23,6 +23,8 @@ public final class TextFileEditorModel: Identifiable {
     /// 版本衝突:`currentVersion` 是主機上現在的版本。
     public struct Conflict: Equatable, Sendable {
         public var currentVersion: String
+
+        public init(currentVersion: String) { self.currentVersion = currentVersion }
     }
 
     public nonisolated let id = UUID()
@@ -105,7 +107,7 @@ public final class TextFileEditorModel: Identifiable {
         } catch {
             guard self.generation == generation else { return }
             switch error {
-            case HostFilesError.tooLarge: phase = .tooLarge
+            case HostFileManagementError.tooLarge: phase = .tooLarge
             case HostTextError.notUTF8: phase = .notUTF8
             default: phase = .failed(DisplayedError(Self.message(for: error), error: error))
             }
@@ -118,7 +120,7 @@ public final class TextFileEditorModel: Identifiable {
     public func save() async {
         guard canSave, let version else { return }
         guard text.utf8.count <= maximumBytes else {
-            notice = DisplayedError(Self.message(for: HostFilesError.tooLarge), error: HostFilesError.tooLarge)
+            notice = DisplayedError(Self.message(for: HostFileManagementError.tooLarge), error: HostFileManagementError.tooLarge)
             return
         }
         isSaving = true
@@ -170,7 +172,7 @@ public final class TextFileEditorModel: Identifiable {
             return
         }
         guard text.utf8.count <= maximumBytes else {
-            notice = DisplayedError(Self.message(for: HostFilesError.tooLarge), error: HostFilesError.tooLarge)
+            notice = DisplayedError(Self.message(for: HostFileManagementError.tooLarge), error: HostFileManagementError.tooLarge)
             return
         }
         isSaving = true
@@ -211,17 +213,17 @@ public final class TextFileEditorModel: Identifiable {
 
     static func message(for error: any Error) -> String {
         switch error {
-        case HostFilesError.tooLarge:
+        case HostFileManagementError.tooLarge:
             String(localized: "The text is over 1 MB, which is more than Purrdr can save here.")
         case HostTextError.notUTF8:
             String(localized: "This file isn’t plain text, so it can only be downloaded.")
         case HostTextError.alreadyExists:
             String(localized: "Choose a different name. A file with this name is already there.")
-        case HostFilesError.notFound:
+        case HostFileManagementError.notFound:
             String(localized: "This file isn’t on the host anymore.")
-        case HostFilesError.permissionDenied:
+        case HostFileManagementError.permissionDenied:
             String(localized: "The host doesn’t let Purrdr change this file.")
-        case HostFilesError.outOfScope:
+        case HostFileManagementError.outOfScope:
             String(localized: "This file isn’t in a folder Purrdr can manage.")
         default:
             FolderBrowserModel.message(for: error)

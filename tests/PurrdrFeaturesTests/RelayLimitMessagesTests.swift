@@ -18,7 +18,7 @@ struct RelayLimitMessagesTests {
         let text = HostErrorText.message(for: RelayConnectionError.quotaExhausted, connection: .relay)
         #expect(text.contains("paused for today"))
         #expect(text.contains("0:00 UTC"))
-        #expect(text.contains("host’s settings"))
+        #expect(text.contains("Settings > Hosts"))
         #expect(HostErrorText.message(for: RelayConnectionError.closed(code: 4429), connection: .relay) == text)
     }
 
@@ -26,14 +26,14 @@ struct RelayLimitMessagesTests {
     func deviceLimitText() {
         let text = HostErrorText.message(for: RelayConnectionError.deviceLimit, connection: .relay)
         #expect(text.contains("3 devices"))
-        #expect(text.contains("host’s settings"))
+        #expect(text.contains("Settings > Hosts"))
     }
 
     @Test("沒開通:說明已不再開通、改用別的方式連線")
     func notEnabledText() {
         let text = HostErrorText.message(for: RelayConnectionError.notEnabled, connection: .relay)
         #expect(text.contains("isn’t turned on"))
-        #expect(text.contains("host’s settings"))
+        #expect(text.contains("Settings > Hosts"))
     }
 
     @Test("已存中繼主機的身分對不上(握手失敗):說身分和之前記住的不一樣,下一步是移除再重新加入,不提供略過")
@@ -134,7 +134,7 @@ struct RelayLimitMessagesTests {
         let errors: [RelayConnectionError] = [.quotaExhausted, .deviceLimit, .notEnabled]
         for error in errors {
             let diagnosis = ConnectionDiagnosis(method: .relay, error: error)
-            #expect(diagnosis.steps.contains { $0.text.contains("host’s settings") }, "\(error)")
+            #expect(diagnosis.steps.contains { $0.text.contains("Settings > Hosts") }, "\(error)")
             #expect(!diagnosis.steps.contains { $0.text.contains("instead") })
         }
     }

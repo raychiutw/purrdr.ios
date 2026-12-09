@@ -36,7 +36,7 @@ public enum HostFileName {
     public static func cleaned(_ name: String) -> String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 }
 
-extension HostFilesError {
+extension HostFileManagementError {
     /// `files_already_exists`:目的地已有同名項目(重新命名、新增資料夾、移動、複製)。
     public static let alreadyExistsCode = "files_already_exists"
 

@@ -99,7 +99,7 @@ struct RevealInFilesSourceTests {
     @Test("讀不到根目錄:不顯示,下次 prepare 再試")
     func rootsFailureRetries() async {
         let fake = FakeHostFileManagement()
-        fake.failRoots(with: HostFilesError.outOfScope)
+        fake.failRoots(with: HostFileManagementError.outOfScope)
         let source = RevealInFilesSource(gate: Self.gate(features: ["file_management"]), reader: fake)
         await source.prepare()
         #expect(source.roots == nil)

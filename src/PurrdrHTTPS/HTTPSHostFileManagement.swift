@@ -61,16 +61,16 @@ extension HTTPSHostConnection: HostFileManaging {
         }
     }
 
-    /// 主機的錯誤碼換成 app 的錯誤:`files_*` 是 `HostFilesError`;唯讀裝置與權杖被拒沿用 `HostServiceError`;
+    /// 主機的錯誤碼換成 app 的錯誤:`files_*` 是 `HostFileManagementError`;唯讀裝置與權杖被拒沿用 `HostServiceError`;
     /// 更舊的主機服務不認得 `files.*`,回 `invalid_message`,換成需要更新(不當成路徑錯誤)。
     static func filesError(code: String, message: String) -> any Error {
-        if let failure = HostFilesError(code: code, message: message) { return failure }
+        if let failure = HostFileManagementError(code: code, message: message) { return failure }
         switch code {
         case "read_only_device": return HostServiceError.readOnlyDevice
         case "device_token_invalid": return HostServiceError.deviceTokenInvalid
         case "device_token_revoked": return HostServiceError.deviceTokenRevoked
         case "invalid_message": return HostServiceError.unsupported("files")
-        default: return HostFilesError.other(code: code, message: message)
+        default: return HostFileManagementError.other(code: code, message: message)
         }
     }
 

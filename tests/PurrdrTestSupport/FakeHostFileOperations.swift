@@ -56,13 +56,13 @@ public final class FakeHostFileOperations: HostFileOperating, @unchecked Sendabl
 
     public func filesRename(path: String, newName: String) async throws -> String {
         try record(.rename(path: path, newName: newName))
-        if let code = lock.withLock({ failures[path] }) { throw HostFilesError(code: code, message: "")! }
+        if let code = lock.withLock({ failures[path] }) { throw HostFileManagementError(code: code, message: "")! }
         return (path.split(separator: "/").dropLast().map(String.init).reduce("") { $0 + "/" + $1 }) + "/" + newName
     }
 
     public func filesMkdir(path: String) async throws -> String {
         try record(.mkdir(path: path))
-        if let code = lock.withLock({ failures[path] }) { throw HostFilesError(code: code, message: "")! }
+        if let code = lock.withLock({ failures[path] }) { throw HostFileManagementError(code: code, message: "")! }
         return path
     }
 

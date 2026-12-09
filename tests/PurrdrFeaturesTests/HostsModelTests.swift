@@ -166,7 +166,7 @@ struct HostsModelTests {
 
         #expect(shell.title == "Studio")
         #expect(files.hostName == "Studio")
-        #expect(files.path == "/Users/demo")
+        // 清單走 `files.*`(#1137),記憶體主機服務不回應原始的 `files.*`,所以這裡不斷言起點路徑;起點由 `HostFilesFolderListingTests` 守。
         #expect(await real.unmetExpectations.isEmpty)
     }
 
@@ -196,8 +196,8 @@ struct HostsModelTests {
             makeChannel: ChannelFactory(real).make)
         model.load()
 
-        let files = model.member(for: model.selection).folderBrowser()
-        await files.load()
+        // 清單走 `files.*`(#1137):直接站在家目錄這一層上傳,上傳本身仍經 `folder.upload.*`。
+        let files = model.member(for: model.selection).folderBrowser().child(at: "/Users/demo")
         await files.upload(log, named: "build.log")
 
         #expect(transfer.encoding == .gzip)

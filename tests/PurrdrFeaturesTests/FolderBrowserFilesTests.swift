@@ -178,7 +178,7 @@ struct FolderBrowserFilesTests {
 
         await model.load()
 
-        guard case .failed(let failure) = model.phase else { return Issue.record("應該是 failed") }
+        guard case .failed(let failure) = model.phase else { Issue.record("應該是 failed"); return }
         #expect(failure.text == "This folder isn’t on the host anymore.")
     }
 
@@ -201,13 +201,13 @@ struct FolderBrowserFilesTests {
         #expect(model.allowedFolders == nil)
 
         await model.loadAllowedFolders()
-        guard case .loaded(let roots) = model.allowedFolders else { return Issue.record("應該讀到根目錄") }
+        guard case .loaded(let roots) = model.allowedFolders else { Issue.record("應該讀到根目錄"); return }
         #expect(roots.roots == [HostFilesRoot(path: Self.home, isDefault: true)])
         #expect(roots.addCommandExample == "purrdr file-roots add /path/to/folder")
 
         files.failRoots(with: HostServiceError.connectionLost)
         await model.loadAllowedFolders()
-        guard case .failed = model.allowedFolders else { return Issue.record("應該是 failed") }
+        guard case .failed = model.allowedFolders else { Issue.record("應該是 failed"); return }
     }
 
     @Test("沒有主機服務連線的組合:不顯示允許的根目錄、檔案不能預覽")
@@ -246,7 +246,7 @@ struct FolderBrowserFilesTests {
     @Test("預覽失敗(例如超過大小):提示說明、不開預覽")
     func previewFailureShowsNotice() async throws {
         let files = Self.files(contents: ["\(Self.home)/notes.txt": Data("x".utf8)])
-        files.queueDownloadFailures([HostFilesError.tooLarge])
+        files.queueDownloadFailures([HostFileManagementError.tooLarge])
         let model = Self.model(files)
         await model.load()
 

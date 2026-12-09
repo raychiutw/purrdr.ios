@@ -162,7 +162,7 @@ struct UsageContentView: View {
             note(Text("\(entry.agent.planUsageShortName) hasn’t reported plan usage yet."), identifier: "usage.sheet.noData")
         case .needsEnable:
             note(
-                Text("To see \(entry.agent.planUsageShortName)’s plan usage, turn on usage display for \(hostName)."), identifier: "usage.sheet.needsEnable")
+                Text("To see \(entry.agent.planUsageShortName)’s plan usage, turn on usage reading for \(hostName)."), identifier: "usage.sheet.needsEnable")
         case .failed(let failure):
             note(Text(verbatim: failure.text), identifier: "usage.sheet.failed")
         }

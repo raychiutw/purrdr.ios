@@ -3,7 +3,7 @@ import Foundation
 /// 檔案頁的資料夾清單經主機檔案管理(`files.list`,#1137):取代 `directory.list`(`HostServiceFolderListing`)。
 /// 沒指定路徑時列預設根目錄(沒有預設就列第一個允許的根目錄;一個都沒有時 `outOfScope`);
 /// 分頁以游標接續(`FolderListing.nextCursor`),主機給的順序原樣保留(排序在畫面 model)。
-/// 路徑在允許範圍外丟 `HostFilesError.outOfScope`,畫面據此顯示允許的根目錄。
+/// 路徑在允許範圍外丟 `HostFileManagementError.outOfScope`,畫面據此顯示允許的根目錄。
 public struct HostFilesFolderListing: HostFolderListing {
     private let files: any HostFileManaging
     private let timeZone: TimeZone
@@ -26,7 +26,7 @@ public struct HostFilesFolderListing: HostFolderListing {
             target = path
         } else {
             let roots = try await files.filesRoots().roots
-            guard let start = roots.first(where: \.isDefault) ?? roots.first else { throw HostFilesError.outOfScope }
+            guard let start = roots.first(where: \.isDefault) ?? roots.first else { throw HostFileManagementError.outOfScope }
             target = start.path
         }
         let page = try await files.filesList(path: target, cursor: cursor, limit: pageSize)

@@ -8,9 +8,8 @@ struct HelpInfoButtonUsageTests {
     func usesInfoCircle() throws {
         let button = try SourceScan.file("HelpInfoButton.swift")
         #expect(button.contains(#""info.circle""#))
-        for file in SourceScan.files(.features) {
-            #expect(!file.contains(#""exclamationmark.circle*""#), "\(file.name):說明入口用 info.circle")
-        }
+        // 只管說明鈕本身:其他畫面的狀態圖示(需要你、未完成)合理使用 exclamationmark.circle。
+        #expect(!button.contains(#""exclamationmark.circle*""#), "說明入口用 info.circle")
     }
 
     @Test("說明頁單一路徑:不在 sheet 內再推頁,右上 ✓ 用共用的 ModalConfirmToolbar(完成)")

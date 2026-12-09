@@ -94,7 +94,7 @@ public final class FileDestinationPickerModel {
             phase = .folders(names.sorted { $0.localizedStandardCompare($1) == .orderedAscending })
         } catch {
             guard self.generation == generation else { return }
-            if fallbackToRoots, case HostFilesError.outOfScope = error {
+            if fallbackToRoots, case HostFileManagementError.outOfScope = error {
                 await loadRoots()
                 return
             }

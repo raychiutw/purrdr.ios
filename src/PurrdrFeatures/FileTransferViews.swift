@@ -15,7 +15,7 @@ extension View {
         if model.canDownload(entry) {
             swipeActions(edge: .leading) {
                 Button("Download and Share", systemImage: "square.and.arrow.down") { model.startDownload(entry) }
-                    .tint(.accentColor)
+                    .tint(ProminentFillStyle())
                     .disabled(model.transfer.isBusy)
                     .accessibilityIdentifier("files.download.\(entry.name)")
             }
@@ -35,6 +35,7 @@ private struct FileTransferModifier: ViewModifier {
                     FileTransferBar(active: active) { transfer.cancel() }
                 }
             }
+            // confirmationDialog:anchor 由背景的上傳或下載流程觸發(沒有可掛的按鈕),掛在整頁
             .confirmationDialog(
                 Text("Use Relay Quota?"),
                 isPresented: Binding(
@@ -124,7 +125,7 @@ private struct FileShareSheet: View {
                 ShareLink(item: file) {
                     Label("Share", systemImage: "square.and.arrow.up")
                 }
-                .buttonStyle(.borderedProminent)
+                .primaryInlineButton()
                 .accessibilityIdentifier("files.share")
             }
             .padding()
@@ -134,6 +135,6 @@ private struct FileShareSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium])
+        .appSheet(detents: [.medium])
     }
 }

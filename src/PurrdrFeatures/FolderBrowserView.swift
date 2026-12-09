@@ -378,7 +378,7 @@ struct FolderEntryRow<Route: Hashable>: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.pressableRow())
             .accessibilityIdentifier("\(identifierPrefix)\(entry.name)")
         } else {
             FolderEntryLabel(entry: entry)

@@ -209,7 +209,7 @@ struct TextFileEditorModelTests {
     @Test("讀取失敗:顯示錯誤,可以再試")
     func readFailureRetry() async {
         let editor = FakeHostTextEditing(files: [Self.path: "hello"])
-        editor.failReads(with: HostFilesError.permissionDenied)
+        editor.failReads(with: HostFileManagementError.permissionDenied)
         let model = Self.model(editor)
 
         await model.load()
@@ -225,7 +225,7 @@ struct TextFileEditorModelTests {
         let editor = FakeHostTextEditing(files: [Self.path: "hello"])
         let model = Self.model(editor)
         await model.load()
-        editor.failWrites(with: HostFilesError.permissionDenied)
+        editor.failWrites(with: HostFileManagementError.permissionDenied)
         model.text = "edited"
 
         await model.save()
@@ -257,11 +257,12 @@ struct TextFileEditorModelTests {
     @Test("協調器:編輯上限優先用主機回報的,沒讀到才退回常數")
     func coordinatorUsesHostReportedLimit() {
         let editor = FakeHostTextEditing()
-        var reported: Int?
-        let coordinator = TextEditingCoordinator(editor: editor, isReadOnly: { false }, hostTextMaximumBytes: { reported })
+        final class Reported: @unchecked Sendable { var value: Int? }
+        let reported = Reported()
+        let coordinator = TextEditingCoordinator(editor: editor, isReadOnly: { false }, hostTextMaximumBytes: { reported.value })
 
         #expect(coordinator.maximumBytes == HostTextLimits.maximumBytes)
-        reported = 2048
+        reported.value = 2048
         #expect(coordinator.maximumBytes == 2048)
     }
 }

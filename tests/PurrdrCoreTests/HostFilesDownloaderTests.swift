@@ -76,12 +76,12 @@ struct HostFilesDownloaderTests {
         let downloader = HostFilesDownloader(files: files, directory: directory, chunkBytes: 1000)
 
         // 第一塊就丟 versionMismatch(替身依序失敗):下載器重來一次後成功。
-        files.queueDownloadFailures([HostFilesError.versionMismatch])
+        files.queueDownloadFailures([HostFileManagementError.versionMismatch])
         let url = try await downloader.download(Self.path)
         #expect(try Data(contentsOf: url) == body)
 
-        files.queueDownloadFailures([HostFilesError.versionMismatch, HostFilesError.versionMismatch])
-        await #expect(throws: HostFilesError.versionMismatch) { _ = try await downloader.download("/Users/demo/other.bin") }
+        files.queueDownloadFailures([HostFileManagementError.versionMismatch, HostFileManagementError.versionMismatch])
+        await #expect(throws: HostFileManagementError.versionMismatch) { _ = try await downloader.download("/Users/demo/other.bin") }
         #expect(Self.leftovers(in: directory).isEmpty)
     }
 
@@ -92,7 +92,7 @@ struct HostFilesDownloaderTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let downloader = HostFilesDownloader(files: files, directory: directory, chunkBytes: 1000, maximumBytes: 4000)
 
-        await #expect(throws: HostFilesError.tooLarge) { _ = try await downloader.download(Self.path) }
+        await #expect(throws: HostFileManagementError.tooLarge) { _ = try await downloader.download(Self.path) }
 
         #expect(files.downloadCalls.count == 1)
         #expect(!FileManager.default.fileExists(atPath: directory.path) || Self.leftovers(in: directory).isEmpty)
@@ -117,8 +117,8 @@ struct HostFilesDownloaderTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let downloader = HostFilesDownloader(files: files, directory: directory)
 
-        await #expect(throws: HostFilesError.outOfScope) { _ = try await downloader.download("/etc/passwd") }
-        await #expect(throws: HostFilesError.notFound) { _ = try await downloader.download("/Users/demo/missing.txt") }
+        await #expect(throws: HostFileManagementError.outOfScope) { _ = try await downloader.download("/etc/passwd") }
+        await #expect(throws: HostFileManagementError.notFound) { _ = try await downloader.download("/Users/demo/missing.txt") }
     }
 
     /// 記下進度回報。

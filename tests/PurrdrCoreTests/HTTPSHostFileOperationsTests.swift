@@ -102,7 +102,7 @@ struct HTTPSHostFileOperationsTests {
         }
     }
 
-    @Test("同名一律拒絕:files_already_exists 是 HostFilesError 的 alreadyExists")
+    @Test("同名一律拒絕:files_already_exists 是 HostFileManagementError 的 alreadyExists")
     func alreadyExists() async throws {
         let service = try await Self.start([
             "files.rename": [#"{"type":"error","code":"files_already_exists","message":"exists"}"#],
@@ -112,7 +112,7 @@ struct HTTPSHostFileOperationsTests {
         do {
             _ = try await Self.connection(service).filesRename(path: "/Users/demo/a.txt", newName: "b.txt")
             Issue.record("應該丟錯")
-        } catch let error as HostFilesError {
+        } catch let error as HostFileManagementError {
             #expect(error.isAlreadyExists)
         }
     }

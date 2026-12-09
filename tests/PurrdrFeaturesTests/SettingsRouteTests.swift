@@ -1,4 +1,5 @@
 import Foundation
+import PurrdrAgentFeatures
 import PurrdrCore
 @testable import PurrdrFeatures
 import Testing
@@ -61,6 +62,7 @@ struct SettingsRouteTests {
         #expect(Set(declared) == Set(Self.samples.keys), "SettingsRoute 的路由與測試樣本不一致")
     }
 
+    @MainActor
     @Test("返回的唯一真相是 path:每條路徑逐層 removeLast 都會走回設定根頁(#1145)")
     func backWalksPathToRoot() {
         let host = HostSelection.host(Self.hostID)

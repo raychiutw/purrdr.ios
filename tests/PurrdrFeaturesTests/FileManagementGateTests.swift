@@ -45,7 +45,7 @@ struct FileManagementGateTests {
 
     @Test("連不上主機:離線,不是舊主機")
     func offline() async {
-        let gate = FileManagementGate(reader: InMemoryHostService.unreachable().connection())
+        let gate = FileManagementGate(reader: Self.downConnection())
         await gate.refresh()
         #expect(gate.state == .offline)
     }
@@ -60,18 +60,18 @@ struct FileManagementGateTests {
         await oldAndOff.refresh()
         #expect(oldAndOff.state == .needsNewerHostService(installedVersion: InMemoryHostService.currentHostServiceVersion))
 
-        let offlineAndOff = FileManagementGate(reader: InMemoryHostService.unreachable().connection(), isSwitchedOn: { false })
+        let offlineAndOff = FileManagementGate(reader: Self.downConnection(), isSwitchedOn: { false })
         await offlineAndOff.refresh()
         #expect(offlineAndOff.state == .offline)
     }
 
     @Test("開關之後打開:重新判斷就可用,不必重新連線")
     func switchTurnedOnLater() async {
-        var on = false
-        let gate = Self.gate(features: Self.advertising, isSwitchedOn: { on })
+        let on = SwitchBox()
+        let gate = Self.gate(features: Self.advertising, isSwitchedOn: { on.isOn })
         await gate.refresh()
         #expect(gate.state == .switchedOff)
-        on = true
+        on.isOn = true
         await gate.refresh()
         #expect(gate.state == .available)
     }
@@ -92,6 +92,17 @@ struct FileManagementGateTests {
         service.result = .success(.available)
         await gate.refresh()
         #expect(gate.state == .available)
+    }
+
+    /// 握手就連不上的主機(`unreachable()` 只讓請求失敗,握手照常成功,不是離線)。
+    static func downConnection() -> any FileManagementCapabilityReading {
+        let service = InMemoryHostService()
+        service.setOpenFailure(HostServiceError.unreachable)
+        return service.connection()
+    }
+
+    final class SwitchBox: @unchecked Sendable {
+        var isOn = false
     }
 
     final class FlakyReader: FileManagementCapabilityReading, @unchecked Sendable {

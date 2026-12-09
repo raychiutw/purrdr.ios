@@ -13,7 +13,11 @@ struct FilesUnsupportedCopyTests {
         let text: String = try String(contentsOf: url, encoding: .utf8)
         #expect(!text.contains("Files need an SSH connection"))
         #expect(text.contains("\"\(Self.title)\""))
-        #expect(text.contains("\"\(Self.message)\""))
+        // 說明與指令集中在 `HostServiceUpdateHint`(#1150),畫面從那裡取字。
+        let hint: String = try String(
+            contentsOf: SourceScan.Target.features.folder.deletingLastPathComponent().appending(path: "PurrdrAgentFeatures/HostServiceUpdateHint.swift"),
+            encoding: .utf8)
+        #expect(hint.contains("\"\(Self.message)\""))
     }
 
     @Test("新文字在 catalog 有繁體中文,舊文字已移除")

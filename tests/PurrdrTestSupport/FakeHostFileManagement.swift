@@ -61,8 +61,8 @@ public final class FakeHostFileManagement: HostFileManaging, @unchecked Sendable
     public func filesList(path: String, cursor: String?, limit: Int?) async throws -> HostFilesPage {
         try lock.withLock {
             _listCalls.append(ListCall(path: path, cursor: cursor, limit: limit))
-            guard isInsideRoot(path) else { throw HostFilesError.outOfScope }
-            guard let entries = folders[path] else { throw HostFilesError.notFound }
+            guard isInsideRoot(path) else { throw HostFileManagementError.outOfScope }
+            guard let entries = folders[path] else { throw HostFileManagementError.notFound }
             let size = min(limit ?? _pageSize, _pageSize)
             let start = cursor.flatMap(Int.init) ?? 0
             let page = Array(entries.dropFirst(start).prefix(size))
@@ -74,9 +74,9 @@ public final class FakeHostFileManagement: HostFileManaging, @unchecked Sendable
         try lock.withLock {
             _downloadCalls.append(DownloadCall(path: path, offset: offset, length: length, version: version))
             if !downloadFailures.isEmpty { throw downloadFailures.removeFirst() }
-            guard isInsideRoot(path) else { throw HostFilesError.outOfScope }
-            guard let data = contents[path] else { throw HostFilesError.notFound }
-            if let version, version != _version { throw HostFilesError.versionMismatch }
+            guard isInsideRoot(path) else { throw HostFileManagementError.outOfScope }
+            guard let data = contents[path] else { throw HostFileManagementError.notFound }
+            if let version, version != _version { throw HostFileManagementError.versionMismatch }
             let end = min(offset + length, data.count)
             let bytes = offset < data.count ? data.subdata(in: offset..<end) : Data()
             return HostFilesDownloadChunk(path: path, offset: offset, bytes: bytes, size: data.count, version: _version, endOfFile: end >= data.count)
