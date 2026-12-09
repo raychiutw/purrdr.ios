@@ -22,13 +22,26 @@ struct UsageRingStateTests {
         #expect(UsageRingState.make(summary: nil, isContextLoading: false, isPlanLoading: false) == .empty)
     }
 
-    @Test("進入聊天進度指示在轉時(#1123):用量環不轉、顯示空軌道;進度指示消失後用量仍在讀才轉")
-    func yieldsToOpenProgress() {
-        #expect(UsageRingState.make(summary: nil, isContextLoading: true, isPlanLoading: true, showsOpenProgress: true) == .empty)
-        #expect(UsageRingState.make(summary: Self.summary, isContextLoading: true, isPlanLoading: false, showsOpenProgress: true) == .empty)
-        #expect(UsageRingState.make(summary: nil, isContextLoading: true, isPlanLoading: true, showsOpenProgress: false) == .loading)
-        // 讀完的值不受影響。
-        #expect(UsageRingState.make(summary: Self.summary, isContextLoading: false, isPlanLoading: false, showsOpenProgress: true) == .value(Self.summary))
+    @Test("進入聊天準備或用量讀取任一為真:同一格就是一個轉圈(.loading),沒有空軌道特例(#1252)")
+    func anyLoadingIsSingleSpinner() {
+        for open in [true, false] { for context in [true, false] { for plan in [true, false] {
+            for summary in [nil, Self.summary] {
+                let state = UsageRingState.make(
+                    summary: summary, isContextLoading: context, isPlanLoading: plan, showsOpenProgress: open)
+                if open || context || plan {
+                    #expect(state == .loading, "open=\(open) context=\(context) plan=\(plan)")
+                } else {
+                    #expect(state == (summary.map(UsageRingState.value) ?? .empty))
+                }
+            }
+        } } }
+    }
+
+    @Test("頂列不再額外塞進度項目,也沒有 conversation.openProgress")
+    func noExtraToolbarProgressItem() throws {
+        let list = try SourceScan.file("AgentListView.swift")
+        #expect(!list.contains("if model.showsOpenProgress"))
+        #expect(!list.contains("conversation.openProgress"))
     }
 
     @Test("載入用系統 ProgressView,不自畫動畫")
