@@ -1,5 +1,16 @@
 import Foundation
 
+/// 即時動態清單的一個項目(ADR-0032):推播配對雜湊加 Agent 的 pane id,與後台 `live-activity-list` 的 `{pairing, agentId}` 一一對應。
+public struct PushActivityListItem: Sendable, Equatable, Codable {
+    public var pairing: String
+    public var agentId: String
+
+    public init(pairing: String, agentId: String) {
+        self.pairing = pairing
+        self.agentId = agentId
+    }
+}
+
 /// 期望留在後台的一組推播配對(主機端的配對檔已寫好)。
 public struct PushDesiredPairing: Sendable, Equatable {
     public var keyHash: String
@@ -23,12 +34,18 @@ public struct PushDesiredState: Sendable, Equatable {
     public var revocations: [String]
     /// 即時動態的活動權杖(hex);沒有活動時是 `nil`。
     public var activityToken: String?
+    /// 使用者選的即時動態清單(最多 3 筆;空陣列 = 不顯示卡片);`nil` 表示不管(還沒有清單、舊後台不支援、登出)。
+    public var activityList: [PushActivityListItem]?
 
-    public init(deviceToken: String?, pairings: [PushDesiredPairing] = [], revocations: [String] = [], activityToken: String? = nil) {
+    public init(
+        deviceToken: String?, pairings: [PushDesiredPairing] = [], revocations: [String] = [], activityToken: String? = nil,
+        activityList: [PushActivityListItem]? = nil
+    ) {
         self.deviceToken = deviceToken
         self.pairings = pairings
         self.revocations = revocations
         self.activityToken = activityToken
+        self.activityList = activityList
     }
 }
 
@@ -39,13 +56,17 @@ public struct PushObservedState: Sendable, Equatable {
     /// 配對雜湊 → 後台記的名稱與圖示;沒有紀錄視為不知道,會補傳。
     public var backendProfiles: [String: PushHostProfile]
     public var registeredActivityToken: String?
+    /// 後台已記下的即時動態清單(送成功才記;啟動時不知道所以是 `nil`,第一輪一定會送)。
+    public var registeredActivityList: [PushActivityListItem]?
 
     public init(
-        registeredTokens: [String: String] = [:], backendProfiles: [String: PushHostProfile] = [:], registeredActivityToken: String? = nil
+        registeredTokens: [String: String] = [:], backendProfiles: [String: PushHostProfile] = [:], registeredActivityToken: String? = nil,
+        registeredActivityList: [PushActivityListItem]? = nil
     ) {
         self.registeredTokens = registeredTokens
         self.backendProfiles = backendProfiles
         self.registeredActivityToken = registeredActivityToken
+        self.registeredActivityList = registeredActivityList
     }
 }
 
@@ -57,6 +78,8 @@ public enum PushRequest: Sendable, Equatable {
     case registerActivityToken(String)
     /// 活動權杖沒有了(結束即時動態、登出),後台還記著:移除。
     case removeActivityToken
+    /// 整份取代這支裝置的即時動態清單(空陣列 = 不顯示卡片)。
+    case setActivityList([PushActivityListItem])
 }
 
 /// 一輪對帳的結果。
@@ -92,6 +115,10 @@ public enum PushReconciler {
             requests.append(.registerActivityToken(activityToken))
         } else if desired.activityToken == nil, observed.registeredActivityToken != nil {
             requests.append(.removeActivityToken)
+        }
+        // 清單最後送:後台移除活動權杖時會連這支裝置的清單一起清掉(`removeActivityToken` 成功後本機視為未送過,下一輪補回)。
+        if let list = desired.activityList, observed.registeredActivityList != list {
+            requests.append(.setActivityList(list))
         }
         return requests
     }
@@ -133,6 +160,9 @@ extension PushObservedState {
             next.registeredActivityToken = token
         case .removeActivityToken:
             next.registeredActivityToken = nil
+            next.registeredActivityList = nil
+        case .setActivityList(let list):
+            next.registeredActivityList = list
         }
         return next
     }

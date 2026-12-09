@@ -88,6 +88,27 @@ struct WorkspaceTarget {
     }
 }
 
+/// Tab 列長按選單的「即時動態」項目(#1228、ADR-0032):已選就移除;沒選且還沒滿 3 筆就加入;滿了交給畫面請使用者挑一筆換掉。
+@MainActor
+struct LiveActivityTabAction {
+    let selection: LiveActivitySelection
+    let choice: LiveActivityChoice
+    /// 已滿 3 筆時呼叫(畫面開「換掉哪一筆」的選擇)。
+    let requestReplace: () -> Void
+
+    var isChosen: Bool { selection.contains(host: choice.host, tab: choice.tab) }
+    /// 這台主機還沒開啟通知:後台無法更新它的卡片,選不進即時動態。
+    var needsNotifications: Bool { !isChosen && !selection.isHostEligible(choice.host) }
+
+    func toggle() {
+        if isChosen {
+            selection.remove(choice)
+        } else if selection.add(choice) == .full {
+            requestReplace()
+        }
+    }
+}
+
 /// Tab 列長按選單的釘選與靜音:這個 Tab 底下所有 Agent 的 session 與該主機的操作 model。
 struct TabChatActions {
     var actions: WorkspaceActionsModel
@@ -125,7 +146,7 @@ extension View {
     func workspaceActionsMenu(
         _ target: WorkspaceTarget, tab: TabTarget?, host: HostSelection, snapshot: HostSnapshot?, presentation: WorkspacePresentation,
         chats: TabChatActions? = nil, openInNewWindow: (() -> Void)? = nil, actions: WorkspaceActionsModel? = nil,
-        newChatHere: (() -> Void)? = nil, includesWorkspaceActions: Bool = false
+        newChatHere: (() -> Void)? = nil, includesWorkspaceActions: Bool = false, liveActivity: LiveActivityTabAction? = nil
     ) -> some View {
         modifier(CloseTabDialog(presentation: presentation, tab: tab, actions: actions))
         .modifier(CloseWorkspaceDialog(presentation: presentation, target: target, anchorTabID: tab?.tabID, actions: actions))
@@ -135,12 +156,13 @@ extension View {
                 target: target, host: host, snapshot: snapshot, presentation: presentation, isReadOnly: isReadOnly, anchorTabID: tab?.tabID)
             let level = WorkspaceMenuLevel.tab(
                 hasNewWindow: openInNewWindow != nil, hasChats: chats != nil, hasTab: tab != nil,
-                canStartChat: newChatHere != nil, includesWorkspaceActions: includesWorkspaceActions)
+                canStartChat: newChatHere != nil, includesWorkspaceActions: includesWorkspaceActions, hasLiveActivity: liveActivity != nil)
             // 項目由 `WorkspaceMenuLevel` 一處決定(#536);「版面圖」前的分隔線只在前面有新視窗或釘選靜音時出現。
             ForEach(level.entries, id: \.self) { entry in
                 if entry == .showLayout, openInNewWindow != nil || chats != nil { Divider() }
                 if entry == .renameWorkspace { Divider() }
-                buttons.view(for: entry, tab: tab, chats: chats, openInNewWindow: openInNewWindow, newChatHere: newChatHere)
+                buttons.view(
+                    for: entry, tab: tab, chats: chats, openInNewWindow: openInNewWindow, newChatHere: newChatHere, liveActivity: liveActivity)
             }
         }
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
@@ -191,7 +213,7 @@ private struct WorkspaceButtons {
     @ViewBuilder
     func view(
         for entry: WorkspaceMenuEntry, tab: TabTarget?, chats: TabChatActions?, openInNewWindow: (() -> Void)?,
-        newChatHere: (() -> Void)? = nil
+        newChatHere: (() -> Void)? = nil, liveActivity: LiveActivityTabAction? = nil
     ) -> some View {
         switch entry {
         case .openInNewWindow:
@@ -214,6 +236,20 @@ private struct WorkspaceButtons {
                     chats.actions.toggleMute(sessionIDs: chats.sessionIDs)
                 }
                 .accessibilityIdentifier("menu.mute")
+            }
+        case .liveActivity:
+            if let liveActivity {
+                if liveActivity.needsNotifications {
+                    Button("Turn on notifications for this host first", systemImage: "bell.badge") {}
+                        .disabled(true)
+                        .accessibilityIdentifier("menu.liveActivity.needsNotifications")
+                } else {
+                    Button(
+                        liveActivity.isChosen ? "Remove from Live Activity" : "Show in Live Activity",
+                        systemImage: liveActivity.isChosen ? "rectangle.badge.minus" : "rectangle.badge.plus",
+                        action: liveActivity.toggle)
+                        .accessibilityIdentifier("menu.liveActivity")
+                }
             }
         case .showLayout: showLayout()
         case .renameTab: if let tab { renameTab(tab, showsCurrent: false) }

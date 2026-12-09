@@ -138,7 +138,7 @@ enum ProductionEnvironment {
             // 成功送出幾次 prompt 後請求評分(#34)。
             liveActivity: LaunchEnvironment.LiveActivityParts(
                 controller: SystemLiveActivityController(diagnostics: diagnosticEvents), snapshot: UserDefaultsLiveActivitySnapshot(),
-                widgets: SystemWidgetReloader()),
+                widgets: SystemWidgetReloader(), choices: UserDefaultsLiveActivityChoiceStore(isExistingUser: UserDefaults.standard.object(forKey: "welcomeSeen") != nil)),
             reviewPrompt: ReviewPrompt(store: UserDefaultsReviewPromptStore(), appVersion: version) {
                 let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
                 guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first else { return }

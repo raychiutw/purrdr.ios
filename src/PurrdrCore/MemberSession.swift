@@ -262,6 +262,17 @@ public actor MemberSession {
             method: "DELETE", path: "/v1/members/me/live-activity-token", query: [URLQueryItem(name: "deviceId", value: deviceID.backendValue)]))
     }
 
+    /// 設定這支裝置要顯示的即時動態清單(`PUT /v1/members/me/live-activity-list`,purrdr.server#92、ADR-0032):整份取代,最多 3 筆,
+    /// 空陣列 = 這支裝置不顯示卡片。從沒送過清單的裝置後台維持自動挑選;後台沒有這個介面(舊版)是 404 且不是 `device_not_found`／`pairing_not_found`。
+    public func setLiveActivityList(deviceID: PushDeviceID, items: [PushActivityListItem]) async throws {
+        struct Body: Encodable {
+            var deviceId: String
+            var items: [PushActivityListItem]
+        }
+        let body = try JSONEncoder().encode(Body(deviceId: deviceID.backendValue, items: items))
+        _ = try await authorized(BackendRequest(method: "PUT", path: "/v1/members/me/live-activity-list", body: body))
+    }
+
     /// 撤銷推播配對(只撤銷自己的;不存在也算成功)。
     public func revokePushPairing(keyHash: String) async throws {
         _ = try await authorized(BackendRequest(method: "DELETE", path: "/v1/members/me/push-pairings/\(keyHash)"))

@@ -91,11 +91,27 @@ enum AppAssembly {
         let plus = plusModels.plus
         let hostSync = plusModels.hostSync
         // 即時動態與小工具(#763):活動權杖交給推播對帳;只有登入的會員才啟用(登出由 `localState` 結束並清空)。
+        // 使用者自己選最多 3 筆聊天(#1228、ADR-0032):選擇存本機、聊天列表的長按選單與設定頁共用同一份。
+        let liveActivitySelection = LiveActivitySelection(store: environment.liveActivity.choices)
+        hosts.agentList.liveActivity = liveActivitySelection
+        // 後台只認得有推播配對(開了通知)的已存主機;範例主機(Demo 與示範主機)不是已存主機,不受限。
+        liveActivitySelection.isHostEligible = { host in
+            guard let id = UUID(uuidString: host), hosts.hosts.contains(where: { $0.id == id }) else { return true }
+            return push.store.pairings[host] != nil
+        }
+        // 舊版後台沒有清單介面:退回自動挑選,不報錯。
+        push.onActivityListSupportChange = { liveActivitySelection.usesAutomaticPicking = !$0 }
         let liveActivity = LiveActivityModel(
             controller: environment.liveActivity.controller, snapshot: environment.liveActivity.snapshot,
-            widgets: environment.liveActivity.widgets, activityTokenChanged: { push.setActivityToken($0) })
+            widgets: environment.liveActivity.widgets, selection: liveActivitySelection, activityTokenChanged: { push.setActivityToken($0) })
         let liveActivityTracker = LiveActivityTracker(
-            merged: hosts.agentList, model: liveActivity, pairings: { push.store.pairings })
+            merged: hosts.agentList, model: liveActivity, pairings: { push.store.pairings },
+            knownHosts: {
+                guard hosts.isLoaded else { return nil }
+                // 已存的主機,加上列表正在列的主機(Demo 模式的範例主機不是已存主機;Demo 中真實主機被收起來,但還在已存清單裡)。
+                return Set(hosts.hosts.map { HostSelection.host($0.id).storedValue } + hosts.agentList.hostFilterOptions.map(\.id.storedValue))
+            },
+            activityListChanged: { push.setActivityList($0) })
         localState.attach(push: push, hostSync: hostSync, pushModels: { hosts.hostPushes.map(\.model) }, liveActivity: liveActivity)
         var hitchMetrics: HitchMetricKitSubscriber?
         if environment.subscribesToMetricKit {

@@ -336,6 +336,24 @@ public final class PushService {
     private var activityToken: String?
     /// 後台已記下的活動權杖(註冊成功才記)。
     private var registeredActivityToken: String?
+    /// 使用者選的即時動態清單(ADR-0032、#1228):由追蹤器依聊天選擇算出,只含有推播配對的主機;`nil` 是還沒給、舊後台不支援或登出。
+    private var activityList: [PushActivityListItem]?
+    /// 後台已記下的清單(送成功才記;重新啟動後不知道,所以每次啟動第一輪一定重送,聊天在關閉期間消失的也一併補上)。
+    private var registeredActivityList: [PushActivityListItem]?
+    /// 後台是否有即時動態清單介面:`false`(舊後台)時 app 退回自動挑選;不知道(還沒送過)視為有。只在本次執行內記。
+    public private(set) var supportsActivityList: Bool?
+    /// 後台支援與否改變時通知(舊後台 → 退回自動挑選)。
+    public var onActivityListSupportChange: (@MainActor (Bool) -> Void)?
+
+    /// 即時動態的選擇有變(或回到前景重新算出來)時呼叫:整份清單送給後台,和配對同一輪對帳。同一份清單不重送;不支援的後台不送。
+    /// - Returns: 對帳的 task(沒有要送時是 `nil`);呼叫端不必等它,測試用來對齊。
+    @discardableResult
+    public func setActivityList(_ items: [PushActivityListItem]?) -> Task<Void, Never>? {
+        guard supportsActivityList != false, items != activityList else { return nil }
+        activityList = items
+        guard items != nil else { return nil }
+        return Task { await reconcile(scope: .activityTokenOnly) }
+    }
 
     /// 即時動態的活動權杖有變(拿到新的、活動結束)時呼叫:和配對同一輪對帳送給後台。登入前或離線時下一輪自然補上。
     public func setActivityToken(_ token: String?) {
@@ -348,6 +366,8 @@ public final class PushService {
     /// 經對帳的單一進行輪送出:進行中的那輪(可能正在註冊這個權杖)做完才移除,另一輪也不會重送移除。
     public func removeActivityToken() async {
         activityToken = nil
+        activityList = nil
+        registeredActivityList = nil
         await reconcile(scope: .activityTokenOnly)
     }
     /// 啟動的補傳做過了:之後的改名與換圖示才即時同步(之前的由啟動一併處理,免得每次都重送一遍)。
@@ -514,8 +534,8 @@ public final class PushService {
     private func runReconcileRound(scope: ReconcileScope) async -> Bool {
         if scope == .activityTokenOnly {
             let result = await PushReconciler.run(
-                desired: PushDesiredState(deviceToken: nil, activityToken: activityToken),
-                observed: PushObservedState(registeredActivityToken: registeredActivityToken)
+                desired: PushDesiredState(deviceToken: nil, activityToken: activityToken, activityList: activityList),
+                observed: PushObservedState(registeredActivityToken: registeredActivityToken, registeredActivityList: registeredActivityList)
             ) { request in
                 try await self.send(request)
             }
@@ -536,13 +556,24 @@ public final class PushService {
             }
         }
         let desired = PushDesiredState(
-            deviceToken: deviceTokenHex, pairings: pairings, revocations: pendingRevocations.keyHashes, activityToken: activityToken)
+            deviceToken: deviceTokenHex, pairings: pairings, revocations: pendingRevocations.keyHashes, activityToken: activityToken,
+            activityList: activityList)
         let observed = PushObservedState(
-            registeredTokens: store.registeredTokens, backendProfiles: knownProfiles, registeredActivityToken: registeredActivityToken)
+            registeredTokens: store.registeredTokens, backendProfiles: knownProfiles, registeredActivityToken: registeredActivityToken,
+            registeredActivityList: registeredActivityList)
         let result = await PushReconciler.run(desired: desired, observed: observed) { request in
             try await self.send(request)
         }
         return !result.signedOut
+    }
+
+    /// 後台對清單回 404 時,這兩個是「介面在、但裝置或配對不存在」(可重試),其餘的 404 才是舊後台沒有這個介面。
+    static let knownListNotFoundCodes: Set<String> = ["device_not_found", "pairing_not_found"]
+
+    private func noteActivityListSupport(_ supported: Bool) {
+        guard supportsActivityList != supported else { return }
+        supportsActivityList = supported
+        onActivityListSupportChange?(supported)
     }
 
     /// 送出一個請求,成功才記下結果。
@@ -569,6 +600,19 @@ public final class PushService {
             let identity = try device()
             try await session.removeLiveActivityToken(deviceID: identity.id)
             registeredActivityToken = nil
+            // 後台移除權杖時連這支裝置的清單一起清掉,回到自動挑選:下一輪要補送。
+            registeredActivityList = nil
+        case .setActivityList(let items):
+            let identity = try device()
+            do {
+                try await session.setLiveActivityList(deviceID: identity.id, items: items)
+                registeredActivityList = items
+                noteActivityListSupport(true)
+            } catch BackendError.backend(let status, let code, _) where status == 404 && !Self.knownListNotFoundCodes.contains(code) {
+                // 舊後台沒有這個介面:不報錯給使用者,app 退回自動挑選,本次執行不再嘗試。
+                registeredActivityList = items
+                noteActivityListSupport(false)
+            }
         }
     }
 
