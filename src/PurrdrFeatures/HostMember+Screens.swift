@@ -42,11 +42,13 @@ extension HostMember {
         let model = FolderBrowserModel(
             listing: files.map { HostFilesFolderListing(files: $0) } ?? capabilities.folderListing.value ?? UnavailableFolderListing(),
             folders: folders, hostName: environment.roster.name(of: host), skeletonRowCounts: environment.skeletonRowCounts,
-            files: files, downloader: files.map { HostFilesDownloader(files: $0, directory: filesBrowseDirectory) },
+            files: files, downloader: files.map { HostFilesDownloader(files: $0, directory: filesBrowseDirectory, usesHostChunkLimit: true) },
             operations: files, isReadOnly: { [state] in state.readOnly.isReadOnly },
             transferSetup: FileTransferSetup(
                 downloader: files.map {
-                    HostFilesDownloader(files: $0, directory: filesBrowseDirectory, maximumBytes: HostFileTransferPolicy.absoluteMaximum)
+                    HostFilesDownloader(
+                        files: $0, directory: filesBrowseDirectory, maximumBytes: HostFileTransferPolicy.absoluteMaximum,
+                        usesHostChunkLimit: true)
                 },
                 route: transferRoute))
         // 文字檔編輯(#1140):唯讀裝置不提供。

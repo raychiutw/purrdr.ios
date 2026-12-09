@@ -4,7 +4,7 @@ import PurrdrHTTPS
 import Testing
 
 /// 主機檔案管理的唯讀操作(#1137、purrdr.host#304):`files.roots`、`files.list`、`files.download` 經主機服務連線。
-/// 協定型別還沒 vendor 同步,這裡驗證暫用的原始 JSON 路徑:送出的欄位、回應的解讀、`files_*` 錯誤碼對應。
+/// 這裡驗證經 codegen 協定型別送出的欄位、回應的解讀、`files_*` 錯誤碼對應。
 @Suite("HTTPS 主機檔案管理")
 struct HTTPSHostFileManagementTests {
     private static func start(_ replies: [String: [String]]) async throws -> FakeHostService {
@@ -103,13 +103,13 @@ struct HTTPSHostFileManagementTests {
         #expect(sent[1]["version"] as? String == "v1")
     }
 
-    @Test("files_* 錯誤碼對應到 HostFileManagementError;不認得的 files_* 保留原碼")
+    @Test("files_* 錯誤碼對應到 HostFileManagementError;不認得的碼對應 .other")
     func errorCodes() async throws {
         let codes: [(String, HostFileManagementError)] = [
             ("files_out_of_scope", .outOfScope), ("files_not_found", .notFound), ("files_not_directory", .notDirectory),
             ("files_not_file", .notFile), ("files_version_mismatch", .versionMismatch), ("files_too_large", .tooLarge),
             ("files_permission_denied", .permissionDenied), ("files_unsupported", .unsupported),
-            ("files_future_code", .other(code: "files_future_code", message: "boom")),
+            ("files_future_code", .other(code: "unrecognized", message: "boom")),
         ]
         for (code, expected) in codes {
             let service = try await Self.start(["files.list": [#"{"type":"error","code":"\#(code)","message":"boom"}"#]])

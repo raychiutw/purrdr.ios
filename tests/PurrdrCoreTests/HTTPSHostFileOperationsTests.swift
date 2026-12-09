@@ -4,7 +4,7 @@ import PurrdrHTTPS
 import Testing
 
 /// 主機檔案管理的寫入類操作(#1141、purrdr.host#304):`files.delete`／`rename`／`mkdir`／`move`／`copy` 經主機服務連線。
-/// 協定型別還沒 vendor 同步,這裡驗證暫用的原始 JSON 路徑:送出的欄位、逐項結果的解讀、同名拒絕與唯讀裝置的錯誤。
+/// 這裡驗證經 codegen 協定型別送出的欄位、逐項結果的解讀、同名拒絕與唯讀裝置的錯誤。
 @Suite("HTTPS 主機檔案管理:寫入類操作")
 struct HTTPSHostFileOperationsTests {
     private static func start(_ replies: [String: [String]]) async throws -> FakeHostService {
@@ -46,7 +46,7 @@ struct HTTPSHostFileOperationsTests {
         let sent = try #require(service.messages(ofType: "files.delete").first)
         #expect(sent["dry_run"] == nil)
         #expect(results.map(\.ok) == [true, false])
-        #expect(results[1].errorCode == "files_permission_denied")
+        #expect(results[1].errorCode == .filesPermissionDenied)
         let outcome = HostFileBatchOutcome(results: results)
         #expect(!outcome.isCompleteSuccess)
         #expect(outcome.failures.map(\.path) == ["/Users/demo/b.txt"])

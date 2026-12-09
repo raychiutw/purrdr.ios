@@ -115,7 +115,7 @@ struct FileOperationsModelTests {
         let outcome = try #require(ops.outcome)
         #expect(outcome.succeeded == 1)
         #expect(outcome.failures.map(\.name) == ["notes.txt"])
-        #expect(outcome.failures.first?.message == "The host doesn’t let Purrdr change this.")
+        #expect(outcome.failures.first?.message == "Purrdr isn’t allowed to change this, so nothing was changed.")
         #expect(ops.selection == ["notes.txt"])
         #expect(ops.isSelecting)
     }

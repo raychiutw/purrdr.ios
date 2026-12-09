@@ -347,7 +347,7 @@ public final class FileOperationsModel {
         case HostFileManagementError.alreadyExistsCode: String(localized: "Something with this name is already in the destination.")
         case "files_not_found": String(localized: "It isn’t on the host anymore.")
         case "files_out_of_scope": String(localized: "Purrdr can’t manage this location.")
-        case "files_permission_denied": String(localized: "The host doesn’t let Purrdr change this.")
+        case "files_permission_denied": String(localized: "Purrdr isn’t allowed to change this, so nothing was changed.")
         case "files_too_large": String(localized: "This is too large.")
         default: String(localized: "The host couldn’t finish this.")
         }
@@ -357,6 +357,9 @@ public final class FileOperationsModel {
     static func message(for error: any Error) -> String {
         if let failure = error as? HostFileManagementError, failure.isAlreadyExists {
             return String(localized: "Something with this name is already there.")
+        }
+        if case HostFileManagementError.permissionDenied = error {
+            return String(localized: "Purrdr isn’t allowed to change this, so nothing was changed.")
         }
         if case HostServiceError.readOnlyDevice = error {
             return String(localized: "This device is paired read-only, so it can’t change files on this host.")

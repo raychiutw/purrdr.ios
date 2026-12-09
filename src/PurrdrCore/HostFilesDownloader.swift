@@ -10,16 +10,20 @@ public actor HostFilesDownloader {
 
     private let files: any HostFileManaging
     private let directory: URL
-    private let chunkBytes: Int
+    private var chunkBytes: Int
     private let maximumBytes: Int
+    private let usesHostChunkLimit: Bool
+    private var hasReadHostLimits = false
 
     /// - Parameters:
     ///   - directory: 這台主機的快取資料夾(app 用 Caches 底下,系統可清除、不進備份)。
     ///   - chunkBytes: 每次要求的 bytes(主機會再以自己的上限截短)。
+    ///   - usesHostChunkLimit: 為 true 時第一次下載前讀一次 `files.roots`,每塊改用主機回報的 `limits.downloadChunkBytes`(讀不到就沿用 `chunkBytes`)。
     public init(
         files: any HostFileManaging, directory: URL, chunkBytes: Int = HostFileFetchLimits.chunkSize,
-        maximumBytes: Int = HostFilesDownloader.defaultMaximumBytes
+        maximumBytes: Int = HostFilesDownloader.defaultMaximumBytes, usesHostChunkLimit: Bool = false
     ) {
+        self.usesHostChunkLimit = usesHostChunkLimit
         self.files = files
         self.directory = directory
         self.chunkBytes = chunkBytes
@@ -38,6 +42,7 @@ public actor HostFilesDownloader {
 
     private func attempt(_ path: String, progress: @Sendable (Int, Int) -> Void) async throws -> URL {
         try Task.checkCancellation()
+        await adoptHostChunkLimit()
         // 第一塊同時帶回版本與大小:先看上限與快取,再繼續讀。
         let first = try await files.filesDownload(path: path, offset: 0, length: chunkBytes, version: nil)
         guard first.size <= maximumBytes else { throw HostFileManagementError.tooLarge }
@@ -83,6 +88,13 @@ public actor HostFilesDownloader {
         isComplete = true
         removeOtherVersions(of: path, keeping: folder)
         return file
+    }
+
+    /// 下載分塊大小以主機回報的上限為準(app 不寫死);只讀一次,讀不到沿用預設。
+    private func adoptHostChunkLimit() async {
+        guard usesHostChunkLimit, !hasReadHostLimits else { return }
+        hasReadHostLimits = true
+        if let limit = try? await files.filesRoots().limits.downloadChunkBytes, limit > 0 { chunkBytes = limit }
     }
 
     private func location(of path: String, version: String) -> URL {

@@ -39,7 +39,7 @@ public final class FakeHostFileOperations: HostFileOperating, @unchecked Sendabl
     private func items(_ paths: [String], destination: String? = nil, dryRun: Bool = false) -> [HostFilesItemResult] {
         lock.withLock {
             paths.map { path in
-                if let code = failures[path] { return HostFilesItemResult(path: path, ok: false, errorCode: code) }
+                if let code = failures[path] { return HostFilesItemResult(path: path, ok: false, errorCode: HostServiceProtocol.ErrorCode(rawValue: code)) }
                 let name = path.split(separator: "/").last.map(String.init) ?? path
                 let count = counts[path]
                 return HostFilesItemResult(

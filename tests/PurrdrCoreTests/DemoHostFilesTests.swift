@@ -66,4 +66,50 @@ struct DemoHostFilesTests {
             _ = try await connection.filesDownload(path: "/etc/hosts", offset: 0, length: 10, version: nil)
         }
     }
+
+    @Test("Demo 的寫入類操作:新增資料夾、改名、複製、移動、刪除(含 dry_run 計數與同名拒絕)")
+    func mutations() async throws {
+        let connection = Self.connection()
+
+        let made = try await connection.filesMkdir(path: "/Users/demo/new")
+        #expect(made == "/Users/demo/new")
+        await #expect(throws: HostFileManagementError.other(code: "files_already_exists", message: "files_already_exists")) {
+            _ = try await connection.filesMkdir(path: "/Users/demo/new")
+        }
+        let renamed = try await connection.filesRename(path: "/Users/demo/new", newName: "renamed")
+        #expect(renamed == "/Users/demo/renamed")
+
+        let copied = try await connection.filesCopy(paths: ["/Users/demo/README.md"], destinationDirectory: "/Users/demo/renamed")
+        #expect(copied.first?.ok == true)
+        #expect(copied.first?.destinationPath == "/Users/demo/renamed/README.md")
+        let moved = try await connection.filesMove(paths: ["/Users/demo/renamed"], destinationDirectory: "/Users/demo/notes")
+        #expect(moved.first?.destinationPath == "/Users/demo/notes/renamed")
+
+        let preview = try await connection.filesDelete(paths: ["/Users/demo/notes"], dryRun: true)
+        #expect(preview.first?.files == 2)
+        #expect(preview.first?.directories == 1)
+        let deleted = try await connection.filesDelete(paths: ["/Users/demo/notes", "/Users/demo/nope"], dryRun: false)
+        #expect(deleted.map(\.ok) == [true, false])
+        #expect(deleted[1].errorCode == .filesNotFound)
+        let page = try await connection.filesList(path: "/Users/demo", cursor: nil, limit: nil)
+        #expect(!page.entries.contains { $0.name == "notes" })
+    }
+
+    @Test("Demo 的文字編輯:讀、帶版本寫入、舊版本回 versionMismatch、新增已存在的檔案被拒")
+    func textEditing() async throws {
+        let connection = Self.connection()
+
+        let file = try await connection.filesTextRead(path: "/Users/demo/README.md")
+        let written = try await connection.filesTextWrite(path: "/Users/demo/README.md", text: "edited\n", expectedVersion: file.version)
+        guard case .written(let version, let size) = written else { Issue.record("應該寫入"); return }
+        #expect(size == 7)
+        let stale = try await connection.filesTextWrite(path: "/Users/demo/README.md", text: "again", expectedVersion: file.version)
+        #expect(stale == .versionMismatch(currentVersion: version, size: 7))
+        await #expect(throws: HostTextError.alreadyExists) {
+            _ = try await connection.filesTextWrite(path: "/Users/demo/README.md", text: "x", expectedVersion: nil)
+        }
+        let created = try await connection.filesTextWrite(path: "/Users/demo/fresh.txt", text: "hi", expectedVersion: nil)
+        guard case .written(_, let createdSize) = created else { Issue.record("應該新增"); return }
+        #expect(createdSize == 2)
+    }
 }

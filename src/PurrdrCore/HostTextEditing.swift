@@ -1,7 +1,7 @@
 import Foundation
 
 // 主機檔案管理的文字檔編輯(spec #1131 故事 17~19、#1140):`files.text.read`／`files.text.write`。
-// 獨立一個檔案與一個 protocol,不動 `HostFileManaging`(其他票也在加動作);協定型別 vendor 同步後可換成 codegen 的型別。
+// 獨立一個檔案與一個 protocol,不動 `HostFileManaging`(其他票也在加動作);線上訊息是 codegen 的 `FilesTextRead`／`FilesTextWrite`(`HTTPSHostTextEditing`)。`version` 是內容的 SHA-256,與 `files.download` 的版本(大小-修改時間奈秒)都是不透明字串,只比對相等、不可互比。
 
 /// 讀回來的文字檔。`version` 是不透明字串,只比對相等。
 public struct HostTextFile: Sendable, Equatable {
@@ -44,6 +44,6 @@ public protocol HostTextEditing: Sendable {
 }
 
 public enum HostTextLimits {
-    /// 編輯上限(`files.roots` 的 `limits.text_maximum_bytes`,1 MiB)。
+    /// 還沒讀到 `files.roots` 時的預設編輯上限(實際以主機回報的 `limits.text_maximum_bytes` 為準,1 MiB)。
     public static let maximumBytes = 1_048_576
 }

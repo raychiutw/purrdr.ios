@@ -12587,6 +12587,17 @@
         }
       }
     },
+    "Purrdr can’t save files in this folder yet. To allow it, open a terminal on the host and paste this command. Put your folder where the example folder is: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 還不能把檔案存到這個資料夾。要允許它，請在主機上開啟終端機，貼上這行指令，並把範例資料夾換成你的資料夾：%@"
+          }
+        }
+      }
+    },
     "Purrdr can’t show this chat yet. Allow Purrdr to set up %@ on the host." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -23340,13 +23351,13 @@
         }
       }
     },
-    "The host doesn’t let Purrdr change this." : {
+    "Purrdr isn’t allowed to change this, so nothing was changed." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "主機不允許 Purrdr 更動它。"
+            "value" : "Purrdr 不能更動這個項目，所以什麼都沒有改。"
           }
         }
       }

@@ -349,7 +349,13 @@ public final class FolderBrowserModel {
             },
             reportError: { [weak self] in self?.notice = $0 },
             reportRenamed: { [weak self] in self?.renamedUpload = $0 },
-            didUpload: { [weak self] in await self?.load() })
+            didUpload: { [weak self] in await self?.load() },
+            addFolderCommand: { [weak self] in
+                guard let self else { return nil }
+                if self.allowedFolders == nil { await self.loadAllowedFolders() }
+                guard case .loaded(let roots)? = self.allowedFolders else { return nil }
+                return roots.addCommandExample
+            })
         cachedTransfer = model
         return model
     }
