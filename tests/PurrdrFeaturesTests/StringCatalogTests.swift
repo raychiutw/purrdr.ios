@@ -232,7 +232,6 @@ struct StringCatalogTests {
         "Purrdr reads this host’s colors and adds a small note file, signed in as %@. It never changes your settings. Turning this off removes the file.",
         "Purrdr reads this host’s colors and adds a small note file. It never changes your settings. Turning this off removes the file.",
         "Queued message %lld: %@",
-        "Queues your message and sends it when the agent is done.",
         "Remove %@?",
         "Remove the host service?",
         "Removed from this device, but the host couldn’t be reached, so the host service is still on it.",
