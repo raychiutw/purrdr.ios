@@ -141,14 +141,14 @@ struct ConnectionSwitchTests {
         let paired = HostStateCharacterizationTests.paired
         let model = HostStateCharacterizationTests.model(hosts: [paired], tokens: [paired.id: "token"], connections: connections)
         await model.checkHostServiceVersions()
-        #expect(old.disconnectCount == 0)
+        #expect(await old.disconnectCount == 0)
 
         var moved = paired
         moved.connection = .https(HostServiceAddress("new.tail1234.ts.net")!)
         model.didSave(moved)
 
-        try await waitUntil { model.connectionProbes[paired.id] != nil }
-        #expect(old.disconnectCount >= 1)
+        try await waitUntil { await MainActor.run { model.connectionProbes[paired.id] != nil } }
+        #expect(await old.disconnectCount >= 1)
         guard case .connected? = model.connectionProbes[paired.id] else {
             Issue.record("探測應成功: \(String(describing: model.connectionProbes[paired.id]))")
             return
@@ -172,7 +172,7 @@ struct ConnectionSwitchTests {
         moved.connection = .https(HostServiceAddress("new.tail1234.ts.net")!)
         model.didSave(moved)
 
-        try await waitUntil { model.connectionProbes[paired.id] != nil }
+        try await waitUntil { await MainActor.run { model.connectionProbes[paired.id] != nil } }
         guard case .failed(let displayed)? = model.connectionProbes[paired.id] else {
             Issue.record("探測應失敗")
             return
