@@ -499,20 +499,20 @@ struct ConversationScreen: View {
             }
     }
 
-    /// 聊天與終端機兩種模式(#1193):聊天畫面一直留著(終端機模式時隱藏、不接觸控與 VoiceOver),保住閱讀位置與草稿。
+    /// 聊天與終端機兩種模式(#1193):同一頁換內容。對話 model(`model`,含草稿與已載入的訊息)留在這個畫面的 `@State`,
+    /// 不隨模式重建;終端機模式時聊天畫面移出階層(輸入列是 `safeAreaBar`,隱藏手段蓋不住它,會與終端機的按鍵列重疊、
+    /// 也會留在 VoiceOver 與畫面樹裡),切回聊天時重新建立並以已載入的內容開啟。
     @ViewBuilder
     private var modes: some View {
-        ZStack {
+        #if canImport(UIKit)
+        if let terminal {
+            PaneTerminalView(model: terminal, openChat: { closeTerminal() })
+        } else {
             ConversationView(model: model)
-                .opacity(terminal == nil ? 1 : 0)
-                .allowsHitTesting(terminal == nil)
-                .accessibilityHidden(terminal != nil)
-            #if canImport(UIKit)
-            if let terminal {
-                PaneTerminalView(model: terminal, openChat: { closeTerminal() })
-            }
-            #endif
         }
+        #else
+        ConversationView(model: model)
+        #endif
     }
 
     /// 切回聊天模式(頂列「聊天」鈕):清掉終端機 model 與視窗記的終端機模式。
