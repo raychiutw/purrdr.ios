@@ -232,7 +232,8 @@ final class AddHostGuideUITests: XCTestCase {
             // 主機已存下,名稱欄鎖住(#1205):改了不會套用,不能讓人以為會存。
             // 停用的輸入欄在 accessibility tree 的型別可能不是 textField,用任意型別找。
             let nameField = app.descendants(matching: .any)["hostEditor.name"].firstMatch
-            XCTAssertTrue(app.scrollIntoView(nameField, search: .up, limit: 6, timeout: 5), "找不到名稱欄")
+            for _ in 0..<6 where !nameField.exists { app.swipeDown() }
+            XCTAssertTrue(nameField.waitUntilExists(timeout: 5), "找不到名稱欄\n\(app.debugDescription)")
             XCTAssertFalse(nameField.isEnabled, "完成後名稱欄還能編輯")
             let finish = app.buttons["hostEditor.relay.finish"]
             XCTAssertTrue(app.scrollIntoView(finish, search: .down, limit: 6, timeout: 5), "完成後沒有「Done」按鈕")
