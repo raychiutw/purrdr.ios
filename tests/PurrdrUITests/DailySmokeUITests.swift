@@ -39,6 +39,38 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(ledger.label.contains("Done"), "列沒有狀態文字:\(ledger.label)")
             XCTAssertTrue(ledger.label.contains("On Demo, ledger"), "列的朗讀句沒有主機與 workspace:\(ledger.label)")
         }
+        step("釘選:長按釘選、左滑取消、左滑釘選、長按取消(#1226)") {
+            XCTAssertFalse(app.element("pinned.header").exists, "沒有釘選時不該有已釘選組")
+            // 每次都重新查詢列(釘選後列移到已釘選組,舊的查詢結果可能指到舊位置)。
+            func row() -> XCUIElement { app.element("spaces.tab.demo/w1:t1") }
+            XCTAssertTrue(app.reveal(row()))
+            row().press(forDuration: 1.0)
+            let pin = app.buttons["Pin"].firstMatch
+            XCTAssertTrue(pin.waitUntilExists(timeout: 10), "長按選單沒有「Pin」")
+            pin.tap()
+            XCTAssertTrue(app.element("pinned.header").waitUntilExists(timeout: 10), "釘選後沒有已釘選組")
+            XCTAssertTrue(UITestWait.until(timeout: 10) { row().label.contains("Pinned") }, "釘選後列的朗讀句沒有「Pinned」:\(row().label)")
+            // 左滑(往右撥)取消釘選。
+            row().swipeRight()
+            let unpin = app.buttons["Unpin"].firstMatch
+            XCTAssertTrue(unpin.waitUntilExists(timeout: 10), "左滑沒有「Unpin」")
+            unpin.tap()
+            XCTAssertTrue(app.element("pinned.header").waitUntilGone(timeout: 10), "取消釘選後已釘選組還在")
+            // 左滑釘選。
+            XCTAssertTrue(app.reveal(row()), "取消釘選後列不見了")
+            row().swipeRight()
+            let swipePin = app.buttons["Pin"].firstMatch
+            XCTAssertTrue(swipePin.waitUntilExists(timeout: 10), "左滑沒有「Pin」")
+            swipePin.tap()
+            XCTAssertTrue(app.element("pinned.header").waitUntilExists(timeout: 10), "左滑釘選後沒有已釘選組")
+            // 長按取消,回到沒有釘選。
+            row().press(forDuration: 1.0)
+            let menuUnpin = app.buttons["Unpin"].firstMatch
+            XCTAssertTrue(menuUnpin.waitUntilExists(timeout: 10), "長按選單沒有「Unpin」")
+            menuUnpin.tap()
+            XCTAssertTrue(app.element("pinned.header").waitUntilGone(timeout: 10), "長按取消後已釘選組還在")
+            XCTAssertTrue(app.reveal(ledger), "取消釘選後列不見了")
+        }
         step("搜尋篩選列表") {
             let search = app.revealChatSearch()
             XCTAssertTrue(search.waitUntilExists(timeout: 5), "沒有搜尋欄")

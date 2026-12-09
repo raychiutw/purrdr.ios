@@ -289,6 +289,7 @@ public final class MergedAgentListModel {
     /// 一次投影的結果(#583):Spaces 段落、需要你段落與「離開期間」的列共用。
     private struct Projection {
         var spaces: [SpacesSection]
+        var pinned: [SpacesTab]
         var needsYou: NeedsYouSection?
         var away: [ChatRoute]
     }
@@ -323,13 +324,17 @@ public final class MergedAgentListModel {
         basePassCount += 1
         let base = AgentListProjection.allSpacesSections(sources: all, visible: key.visible)
         let spaces = AgentListProjection.filter(currentHost.map { host in base.filter { $0.host == host } } ?? base, query: query)
+        // 已釘選的 Tab 只出現在已釘選組(GLOSSARY:不受其他規則影響),不重複列進「需要你」。
         let needsYouTabs = (currentHost == nil ? spaces : AgentListProjection.filter(base, query: query)).flatMap(\.tabs)
+            .filter { $0.pinnedAt == nil }
         let away = filtered.flatMap { source in
             (source.snapshot?.agents ?? []).filter { ChatUnread.State(agent: $0, source: source, visible: key.visible).isAway }
                 .map { ChatRoute(host: source.host, paneID: $0.paneID) }
         }
+        // 已釘選組不受主機篩選影響(ADR-0032),只套用搜尋;在排序(之後的聊天排序)之前就從全部 Tab 切出來。
+        let pinned = AgentListProjection.pinnedTabs(from: AgentListProjection.filter(base, query: query).flatMap(\.tabs))
         let value = Projection(
-            spaces: spaces, needsYou: AgentListProjection.needsYouSection(tabs: needsYouTabs, order: key.order, justNow: key.justNow),
+            spaces: spaces, pinned: pinned, needsYou: AgentListProjection.needsYouSection(tabs: needsYouTabs, order: key.order, justNow: key.justNow),
             away: away)
         projectionCache = (key, value)
         return value
@@ -337,6 +342,10 @@ public final class MergedAgentListModel {
 
     /// Spaces(#275、#501 起聊天唯一的呈現):每個「主機 · workspace」一段，段內每個 Tab 一列;套用目前主機與搜尋(主機、workspace、Tab 名稱,#391)。
     public var spacesSections: [SpacesSection] { projection.spaces }
+
+    /// 已釘選組(#1226、ADR-0032):列表最上面,不受目前主機篩選影響,依釘選順序(新釘的在最後);沒有釘選時是空的。
+    /// 這些 Tab 同時還在 `spacesSections` 裡(畫面列出時略過 `pinnedAt` 有值的)。
+    public var pinnedTabs: [SpacesTab] { projection.pinned }
 
     /// 列表最上面的「需要你」段落(#531):所有主機(不受主機篩選)需要你的聊天、套用搜尋;
     /// 排序與「剛剛」來自 `needsYou`(沒有人驅動它時照列表順序、沒有「剛剛」)。沒有時 `nil`。

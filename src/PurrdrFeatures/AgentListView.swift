@@ -157,7 +157,7 @@ public struct AgentListView: View {
     /// 搜尋了但沒有任何符合(顯示「找不到」,連線錯誤區塊先收起,免得疊在說明上)。
     private func searchHasNoMatch(_ sections: [SpacesSection]) -> Bool {
         guard !model.query.trimmingCharacters(in: .whitespaces).isEmpty else { return false }
-        return sections.isEmpty
+        return sections.isEmpty && model.pinnedTabs.isEmpty
     }
 
     private var needsConnectingTicks: Bool { ConnectingClock.needsTicks(for: model.hostStatuses(at: now)) }
@@ -355,7 +355,7 @@ public struct AgentListView: View {
     private func listRows(_ sections: [SpacesSection]) -> some View {
         let failures = model.failures
         SpacesSectionsContent(
-            needsYou: model.needsYouSection, sections: sections, model: model, presentation: presentation, openInNewWindow: openInNewWindow,
+            needsYou: model.needsYouSection, pinned: model.pinnedTabs, sections: sections, model: model, presentation: presentation, openInNewWindow: openInNewWindow,
             newChatInWorkspace: topBarActions.newChatInWorkspace, canNewChatInWorkspace: topBarActions.canNewChatInWorkspace)
         if let filtered = model.currentHost.flatMap({ model.hostLabel(of: $0) }),
            model.query.trimmingCharacters(in: .whitespaces).isEmpty,
