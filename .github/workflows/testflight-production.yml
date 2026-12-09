@@ -43,7 +43,7 @@ jobs:
           scripts/production-preflight.sh
           echo "version=$(scripts/marketing-version.sh HEAD)" >> "$GITHUB_OUTPUT"
 
-  # 這個 commit 沒跑過成功的 CI 才在這裡跑一輪(手動觸發常常在已經測過的 master 上)。
+  # 這個 commit 的 PR(head)沒跑過成功的 CI 才在這裡跑一輪(手動觸發常常在已經測過的 master 上)。
   check:
     name: 確認這個 commit 的 CI 已通過
     needs: preflight
@@ -62,10 +62,18 @@ jobs:
           SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          runs="$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&status=success" --jq '.total_count')"
+          # merge commit 的第二個 parent 是 PR 的 head;ci.yml 只在 pull_request 觸發，記的 head_sha 就是它，
+          # 所以不能用合併 commit 的 SHA 查(永遠查不到，每次都白跑一輪 CI，#1177)。
+          # 已知限制(與 testflight-beta.yml 相同)：只確認 PR head 的 CI 通過，沒測過「合併後」的組合；
+          # 兩個 PR 接連合併時，後合併的那個沒測過與前一個合在一起的結果。
+          # 退路：查不到成功的 CI(沒有第二個 parent、CI 沒跑過或失敗)就 tested=false，下面的 test job 照舊重跑 CI。
+          head="$(gh api "repos/$REPO/commits/$SHA" --jq '.parents[1].sha // ""')"
           tested=false
-          if [ "$runs" -gt 0 ]; then tested=true; fi
-          echo "CI 已通過:$tested"
+          if [ -n "$head" ]; then
+            runs="$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$head&event=pull_request&status=success" --jq '.total_count')"
+            if [ "$runs" -gt 0 ]; then tested=true; fi
+          fi
+          echo "PR head:${head:-(不是 merge commit)},CI 已通過:$tested"
           echo "tested=$tested" >> "$GITHUB_OUTPUT"
 
   test:
