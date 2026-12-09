@@ -85,4 +85,4 @@ PURRDR_REGENERATE_VECTORS=1 cargo test -p purrdr-host-service --test main relay_
 
 ---
 
-來源:purrdr.host `fixtures/relay-pairing/` 於 commit c3e36eb(purrdr.host#312),如實拷貝,唯一差異是範例位址 `studio.example-tailnet.ts.net` 改成 `studio.example.ts.net`(`TestDataAnonymityTests` 不允許 tailnet 樣式的名稱);`scripts/sync-purrdr-host.sh` 不管這個資料夾,更新時重新拷貝並套同一個取代、不要手改其他內容。
+來源:purrdr.host `fixtures/relay-pairing/` 於 commit c3e36eb(purrdr.host#312),如實拷貝,唯一差異是範例位址裡的 tailnet 代號 `example-tailnet` 改成 `example`(`TestDataAnonymityTests` 不允許 tailnet 樣式的名稱);`scripts/sync-purrdr-host.sh` 不管這個資料夾,更新時重新拷貝並套同一個取代、不要手改其他內容。
