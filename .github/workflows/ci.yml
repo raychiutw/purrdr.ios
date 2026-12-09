@@ -55,6 +55,10 @@ jobs:
         run: |
           echo "xcode=$(xcodebuild -version | tr '\n' ' ' | tr -c 'A-Za-z0-9.\n' '_')" >> "$GITHUB_OUTPUT"
           echo "swift=$(swift --version 2>&1 | head -1 | tr -c 'A-Za-z0-9.\n' '_')" >> "$GITHUB_OUTPUT"
+          # swift test 會把 Metal 編譯器的絕對路徑寫進 .build,路徑含每台 runner 隨機的掛載後綴
+          # (…MetalToolchain-v27.1.266.1.<隨機>)。快取換到另一台 runner 還原時舊路徑不存在,SwiftTerm 的 Shaders.metal 就編譯失敗
+          # (同一個 PR 推第二次 commit 時發生)。所以把掛載路徑放進 key:路徑不同就不命中舊快取,寧可慢也不要壞。
+          echo "metal=$(xcodebuild -showComponent MetalToolchain | sed -n 's/^Toolchain Search Path: //p' | tr -c 'A-Za-z0-9.\n' '_')" >> "$GITHUB_OUTPUT"
 
       - name: 還原 SwiftPM 建置快取
         id: spm-cache-package
@@ -62,9 +66,9 @@ jobs:
         with:
           path: |
             .build
-          key: spm-${{ runner.os }}-${{ runner.arch }}-package-${{ steps.toolchain-package.outputs.xcode }}-${{ steps.toolchain-package.outputs.swift }}-${{ hashFiles('Package.swift', '**/Package.resolved') }}
+          key: spm-${{ runner.os }}-${{ runner.arch }}-package-${{ steps.toolchain-package.outputs.xcode }}-${{ steps.toolchain-package.outputs.swift }}-${{ steps.toolchain-package.outputs.metal }}-${{ hashFiles('Package.swift', '**/Package.resolved') }}
           restore-keys: |
-            spm-${{ runner.os }}-${{ runner.arch }}-package-${{ steps.toolchain-package.outputs.xcode }}-${{ steps.toolchain-package.outputs.swift }}-
+            spm-${{ runner.os }}-${{ runner.arch }}-package-${{ steps.toolchain-package.outputs.xcode }}-${{ steps.toolchain-package.outputs.swift }}-${{ steps.toolchain-package.outputs.metal }}-
 
       # warning 當 error 寫在 Package.swift(只對 macOS 套用)。
       - name: swift test
