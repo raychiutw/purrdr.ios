@@ -8,6 +8,12 @@ public final class FakeHostTextEditing: HostTextEditing, @unchecked Sendable {
         public var path: String
         public var text: String
         public var expectedVersion: String?
+
+        public init(path: String, text: String, expectedVersion: String?) {
+            self.path = path
+            self.text = text
+            self.expectedVersion = expectedVersion
+        }
     }
 
     private struct File {

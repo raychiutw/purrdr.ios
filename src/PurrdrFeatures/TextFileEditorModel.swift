@@ -23,6 +23,8 @@ public final class TextFileEditorModel: Identifiable {
     /// 版本衝突:`currentVersion` 是主機上現在的版本。
     public struct Conflict: Equatable, Sendable {
         public var currentVersion: String
+
+        public init(currentVersion: String) { self.currentVersion = currentVersion }
     }
 
     public nonisolated let id = UUID()
