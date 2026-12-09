@@ -50,6 +50,8 @@ struct RelayDiagnosticsFeaturesTests {
 
     struct Failure: Error {}
 
+    @MainActor final class SeenBox { var items: [HostUpdates.Diagnostic] = [] }
+
     final class Knobs: @unchecked Sendable {
         var enrollError: (any Error)?
         var verifyError: (any Error)?
@@ -147,21 +149,21 @@ struct RelayDiagnosticsFeaturesTests {
         let connection = FakeHostConnection()
         let sleeper = RecordingSleeper(fires: { _ in true })
         let updates = HostUpdates(client: HerdrClient(connection: connection), sleep: sleeper.sleep)
-        var seen: [HostUpdates.Diagnostic] = []
-        updates.diagnosticsObserver = { seen.append($0) }
+        let box = SeenBox()
+        updates.diagnosticsObserver = { box.items.append($0) }
 
         // 連線中很久(計時立刻到):卡住事件。
-        try await waitUntil { seen.contains { if case .connectingStuck = $0 { true } else { false } } }
+        try await waitUntil { box.items.contains { if case .connectingStuck = $0 { true } else { false } } }
 
         // 再試一次(連線中):接下來那次失敗被吞掉。
         updates.retry()
         await connection.stub(.snapshot, failure: HostServiceError.unreachable)
         await updates.load()
-        #expect(seen.contains { if case .failureSwallowed = $0 { true } else { false } })
+        #expect(box.items.contains { if case .failureSwallowed = $0 { true } else { false } })
 
         // 之後的失敗是真的失敗:狀態轉成 failed。
         await connection.stub(.snapshot, failure: HostServiceError.unreachable)
         await updates.load()
-        #expect(seen.contains { if case .phase(let to, _) = $0 { to == "failed" } else { false } })
+        #expect(box.items.contains { if case .phase(let to, _) = $0 { to == "failed" } else { false } })
     }
 }
