@@ -160,7 +160,7 @@ struct RelayTransportTests {
         let opening = Task { try await transport(relay).open(bearerToken: "t") }
         try await waitUntil { relay.log.connections == 1 }
         // 給握手機會(錯誤地)送出 hello;peer down 期間一則都不該送。
-        try await Task.sleep(for: .milliseconds(100))
+        for _ in 0..<200 { await Task.yield() }
         #expect(relay.wires[0].sentCount == 0)
 
         relay.hostComesOnline()
