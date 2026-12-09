@@ -93,7 +93,14 @@ struct HostOverviewView: View {
     private func sectionView(_ section: HostHomeSection) -> some View {
         switch section {
         case .status:
-            HostStatusRow(overview: overview, retry: retry, pair: pair, update: { if let hostID { openRoute(.connectionSettings(hostID)) } })
+            if HostAccountRequirement.relayHostNeedsSignIn(connection: overview.connection, phase: member.phase) {
+                // 中繼主機沒登入(#1208 B):說明需要登入,給「登入」與「改用其他連線方式」兩條路。
+                RelaySignedOutStatusRow(
+                    name: overview.name, signIn: openAccount,
+                    switchConnection: { if let hostID { openRoute(.connectionSettings(hostID)) } })
+            } else {
+                HostStatusRow(overview: overview, retry: retry, pair: pair, update: { if let hostID { openRoute(.connectionSettings(hostID)) } })
+            }
         case .usage:
             if let usage {
                 HostUsageSection(model: usage.planUsage(overview.host, nil), refresh: usageRefresh)
@@ -364,6 +371,35 @@ struct HostStatusRow: View {
             }
         case .demo, .connecting, .online, .readOnly:
             EmptyView()
+        }
+    }
+}
+
+/// 中繼主機在會員沒登入時的狀態(#1208 B):一句說明加兩個動作,一步一句,不寫技術名詞。
+/// 「改用其他連線方式」不需要先登入:開連線設定,選回 Tailscale 或 SSH(先前的設定會預填)。
+struct RelaySignedOutStatusRow: View {
+    let name: String
+    let signIn: () -> Void
+    let switchConnection: () -> Void
+
+    var body: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("Relay Mode needs you signed in", systemImage: ErrorLabel.symbolName)
+                    .font(.headline)
+                Text("Sign in to your account to connect to \(name) through Relay Mode.")
+                    .font(.footnote) // help:exempt 主機狀態,非說明
+                    .foregroundStyle(.secondaryText)
+                Button("Sign In", action: signIn)
+                    .primaryInlineButton()
+                    .accessibilityIdentifier("hosts.relay.signIn")
+                Button("Use Another Way to Connect", action: switchConnection)
+                    .secondaryInlineButton()
+                    .accessibilityIdentifier("hosts.relay.switchConnection")
+            }
+            .padding(.vertical, 4)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("hosts.status")
         }
     }
 }

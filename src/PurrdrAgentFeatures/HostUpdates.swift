@@ -378,7 +378,7 @@ public final class HostUpdates {
         case HerdrError.herdr(_, let message):
             // 未知碼保留 herdr 原文(行為規格 §3.8)。
             phase = .failed(message)
-        case is SSHConnectionError, is HostServiceError, is RelayConnectionError:
+        case is SSHConnectionError, is HostServiceError, is RelayConnectionError, BackendError.signedOut:
             phase = .failed(HostErrorText.message(for: error))
         default:
             phase = .failed(String(localized: "Couldn’t read this host’s status."))

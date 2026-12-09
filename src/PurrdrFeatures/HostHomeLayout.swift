@@ -9,14 +9,21 @@ enum HostHomeSection: Equatable {
 /// 帳號層級的功能:沒登入帳號時,主機首頁在對應的列顯示「需要登入帳號」。
 enum HostAccountFeature: Equatable {
     case notifications
+    /// 中繼模式每次連線都要會員身分(#1208)。
+    case relayMode
 }
 
 enum HostAccountRequirement {
     /// 只有明確沒登入才要求;還在確認登入狀態(`.unknown`)時不先擋,避免啟動瞬間閃出提示。
     static func needsSignIn(_ feature: HostAccountFeature, phase: MemberModel.Phase) -> Bool {
         switch feature {
-        case .notifications: phase == .signedOut
+        case .notifications, .relayMode: phase == .signedOut
         }
+    }
+
+    /// 已存的中繼主機在會員沒登入時:狀態要說明「需要登入帳號」並給出路(#1208);其他連線方式不受影響。
+    static func relayHostNeedsSignIn(connection: HostConfiguration.ConnectionMethod?, phase: MemberModel.Phase) -> Bool {
+        connection == .relay && needsSignIn(.relayMode, phase: phase)
     }
 }
 
