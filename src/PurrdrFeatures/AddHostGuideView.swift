@@ -722,15 +722,19 @@ struct AddHostGuideView: View {
         }
     }
 
+    @State private var panelContentHeight: CGFloat = 360
+
     private var glassPanel: some View {
         GlassEffectContainer {
             // 大字級時選項比螢幕高:放得下就照原樣,放不下改成面板內捲動。
-            ViewThatFits(in: .vertical) {
-                panelStack
-                ScrollView { panelStack }
-                    .scrollBounceBehavior(.basedOnSize)
-                    .frame(maxHeight: 360)
-            }
+            // 不用 ViewThatFits:Xcode 27 的 Dynamic Type 稽核對它挑中的子樹會誤報(#1204)。
+            // 量內容高度,放得下就剛好,放不下上限 360 並在面板內捲動。
+            ScrollView { panelStack }
+                .scrollBounceBehavior(.basedOnSize)
+                .frame(height: min(panelContentHeight, 360))
+                .onScrollGeometryChange(for: CGFloat.self) { $0.contentSize.height } action: { _, height in
+                    panelContentHeight = height
+                }
             .padding(14)
             .frame(maxWidth: 560)
             .glassEffect(.regular, in: .rect(cornerRadius: 32))
