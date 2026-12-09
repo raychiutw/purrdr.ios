@@ -29,6 +29,8 @@ public struct HostsStores {
     public var agentIntegrationConsent: any AgentIntegrationConsentStoring
     /// 各主機的檔案管理開關與同意(#1136)。
     public var fileManagementSettings: any FileManagementSettingsStoring
+    /// 各聊天上次用的模式(聊天或終端機,#1193)。
+    public var chatModes: any ChatModeStoring
     /// 提問草稿的根資料夾(每台主機一個子資料夾);`nil` 不存。
     public var questionDraftsDirectory: URL?
 
@@ -39,7 +41,7 @@ public struct HostsStores {
         skeletonRowCounts: any SkeletonRowCountStore, offlineQueues: any OfflineQueueStore,
         hostConsent: any HostWriteConsentStore, demoConsent: any HostWriteConsentStore,
         agentIntegrationConsent: any AgentIntegrationConsentStoring, fileManagementSettings: any FileManagementSettingsStoring,
-        questionDraftsDirectory: URL? = nil
+        chatModes: any ChatModeStoring = InMemoryChatModes(), questionDraftsDirectory: URL? = nil
     ) {
         self.hosts = hosts
         self.selection = selection
@@ -56,6 +58,7 @@ public struct HostsStores {
         self.demoConsent = demoConsent
         self.agentIntegrationConsent = agentIntegrationConsent
         self.fileManagementSettings = fileManagementSettings
+        self.chatModes = chatModes
         self.questionDraftsDirectory = questionDraftsDirectory
     }
 }
@@ -156,7 +159,7 @@ extension HostsModel {
             hostServiceUpdates: connectivity.hostServiceUpdates, push: services.push, tailscaleCheck: connectivity.tailscaleCheck,
             attachmentStore: services.attachmentStore, skeletonRowCounts: stores.skeletonRowCounts,
             offlineQueues: stores.offlineQueues, agentIntegrationConsent: stores.agentIntegrationConsent,
-            fileManagementSettings: stores.fileManagementSettings, questionDraftsDirectory: stores.questionDraftsDirectory,
+            fileManagementSettings: stores.fileManagementSettings, chatModes: stores.chatModes, questionDraftsDirectory: stores.questionDraftsDirectory,
             diagnostics: services.diagnostics,
             publicModelCatalog: services.publicModelCatalog, sleep: services.sleep, relayAvailability: relayAvailability,
             makeChannel: connectivity.makeChannel)

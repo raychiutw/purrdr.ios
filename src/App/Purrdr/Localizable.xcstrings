@@ -890,17 +890,6 @@
         }
       }
     },
-    "%lld queued" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "排了 %lld 則"
-          }
-        }
-      }
-    },
     "%lld running" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13172,17 +13161,6 @@
         }
       }
     },
-    "Queues your message and sends it when the agent is done." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "把訊息排入佇列,等 Agent 做完再送出。"
-          }
-        }
-      }
-    },
     "Quit and remove the Tailscale app first if it’s installed on that Mac." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19694,17 +19672,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這個訂閱透過 Google Play 計費，請在 Google Play 管理。"
-          }
-        }
-      }
-    },
-    "This tab’s pane layout" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這個 Tab 的 Pane 配置"
           }
         }
       }

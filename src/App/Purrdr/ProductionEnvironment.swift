@@ -90,6 +90,8 @@ enum ProductionEnvironment {
                         agentIntegrationConsent: UserDefaultsAgentIntegrationConsent(),
                         // 檔案管理的開關與同意:每台主機一份,存在這支裝置(#1136)。
                         fileManagementSettings: UserDefaultsFileManagementSettings(),
+                        // 每個聊天上次用的模式(聊天或終端機):存在這支裝置(#1193)。
+                        chatModes: UserDefaultsChatModes(),
                         // 提問草稿(ADR-0020):app 重開還在,每台主機一個資料夾。
                         questionDraftsDirectory: URL.applicationSupportDirectory.appending(path: "QuestionDrafts", directoryHint: .isDirectory)),
                     demo: HostsDemo(

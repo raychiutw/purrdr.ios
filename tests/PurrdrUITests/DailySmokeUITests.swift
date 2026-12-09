@@ -181,12 +181,21 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(summary.waitUntilExists(timeout: 10), "沒有變更清單")
             back(app)
         }
-        step("終端機") {
+        step("終端機:同頁的兩種模式,返回回列表,重開記住上次模式(#1193)") {
             app.openConversationTerminal()
             XCTAssertTrue(app.descendants(matching: .any)["terminal.screen"].firstMatch.waitUntilExists(timeout: 10), "沒有打開終端機")
+            // 頂列沒有標題與副標題,右上只有「聊天」與字級;聊天頂列的終端機鈕念「Terminal」。
+            XCTAssertFalse(app.terminalHeader.contains("Tidy up the CSV export"), "終端機頂列不該有標題:\(app.terminalHeader)")
+            XCTAssertTrue(app.buttons["terminal.fontSize"].firstMatch.exists, "終端機頂列沒有字級鈕")
+            XCTAssertFalse(app.buttons["terminal.close"].firstMatch.exists, "從聊天進來的終端機不該有關閉鈕")
+            // 終端機模式按返回直接回聊天列表(不是回聊天)。
+            back(app)
+            XCTAssertTrue(app.reveal(ledger), "終端機模式按返回沒有回到聊天列表")
+            // 重新點開同一個聊天:顯示上次的模式(終端機)。
+            ledger.tap()
+            XCTAssertTrue(app.descendants(matching: .any)["terminal.screen"].firstMatch.waitUntilExists(timeout: 10), "重開聊天沒有顯示上次的終端機模式")
             // 互切(#919):終端機頂列的聊天鈕回到該 Agent 的對話,聊天頂列的終端機鈕念「Terminal」。
-            // 標題成為選單後頂列變擠(#920),聊天鈕可能收進「More」溢出選單,所以走 tapToolbarItem。
-            XCTAssertTrue(app.waitForTerminalHeader(containing: "Done", timeout: 10), app.terminalHeader)
+            // AX 字級時聊天鈕可能收進「More」溢出選單,所以走 tapToolbarItem。
             app.tapToolbarItem("chat.open", overflowLabel: "Chat")
             XCTAssertTrue(app.conversationBar.waitUntilExists(timeout: 10), "點聊天鈕後沒有回到對話")
             let toTerminal = app.buttons["terminal.open"].firstMatch
