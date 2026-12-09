@@ -189,7 +189,7 @@ struct ConnectionSwitchMatrixTests {
     enum Kind: String, CaseIterable, Sendable { case https, ssh, relay }
 
     /// 依連線方式發連線(依序取用預先備好的),記錄每種各建了幾條。
-    final class Factory {
+    @MainActor final class Factory {
         var queued: [Kind: [FakeHostConnection]] = [:]
         private(set) var built: [Kind: Int] = [:]
         func next(_ kind: Kind) -> any HostConnection {
