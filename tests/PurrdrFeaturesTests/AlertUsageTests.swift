@@ -21,6 +21,8 @@ struct AlertUsageTests {
         "WorkspaceActionsViews.swift": 2,  // 重新命名(輸入文字)、關閉失敗
         "CodexLauncherSection.swift": 1,  // Codex 啟動器同意
         "DemoModeViews.swift": 1,  // 開啟與結束 Demo 模式的確認(開啟會收起真實主機,#741)
+        "FileOperationsViews.swift": 1,  // 永久刪除的確認(沒有垃圾桶;選單、滑動與多選三個入口共用同一個兩段確認,資料夾先列數量)
+        "TextEditorView.swift": 1,  // 另存新檔的檔名(輸入文字)
         "TopNavigationView.swift": 3,  // 結束 Demo 模式的確認(退出膠囊,#741)、同一台主機要不要合併(要使用者決定,#780)、刪除主機後公鑰還留在主機上(主機已刪,沒有頁面可放說明;附拷貝清除指令,#869)
     ]
 

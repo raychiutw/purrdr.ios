@@ -31,7 +31,9 @@ struct HostFileManagementCapabilityTests {
 
     @Test("連不上主機:丟錯,不當成舊主機")
     func unreachable() async {
-        let connection = InMemoryHostService.unreachable().connection()
+        let service = InMemoryHostService()
+        service.setOpenFailure(HostServiceError.unreachable)
+        let connection = service.connection()
         await #expect(throws: (any Error).self) { _ = try await connection.fileManagementCapability() }
     }
 }

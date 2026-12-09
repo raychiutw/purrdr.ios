@@ -36,9 +36,9 @@ struct UsageSingleSourceTests {
     @Test("「用量顯示」只指已用／剩餘;同意讀取叫「開啟用量讀取」")
     func vocabularySplit() throws {
         let section = try SourceScan.file("HostUsageSection.swift")
-        #expect(section.contains("Turn On Usage Reading"))
-        #expect(!section.contains("Turn On Usage Display"))
-        #expect(!section.contains("turn on usage display"))
+        #expect(section.contains(#""Turn On Usage Reading""#))
+        #expect(!section.contains(#""Turn On Usage Display""#))
+        #expect(!section.contains(#""*turn on usage display*""#))
     }
 
     @Test("週期名稱只有一組:頂列環與圓環卡相同")
@@ -58,6 +58,6 @@ struct UsageSingleSourceTests {
     @Test("所有主機用量頁的空狀態給下一步")
     func emptyStateHasNextStep() throws {
         let view = try SourceScan.file("CrossHostUsageView.swift")
-        #expect(view.contains("Turn on usage reading"))
+        #expect(view.contains(#""*turn on usage reading*""#))
     }
 }

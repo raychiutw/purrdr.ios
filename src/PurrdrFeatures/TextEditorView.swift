@@ -76,9 +76,11 @@ struct TextEditorView: View {
         }
         .interactiveDismissDisabled(model.hasUnsavedChanges)
         .task { await model.load() }
+        // confirmationDialog:anchor 由工具列的「Close」觸發(工具列按鈕不能掛對話框),且與「Reload」共用同一個 sheet
         .confirmationDialog("Discard your changes?", isPresented: $showsDiscardConfirmation, titleVisibility: .visible) {
             Button("Discard Changes", role: .destructive) { onClose() }
         }
+        // confirmationDialog:anchor 由頁內衝突橫幅的「Reload」觸發,橫幅在 switch 分支內,對話框掛在整個編輯器上才不隨分支消失
         .confirmationDialog("Reload and discard your changes?", isPresented: $showsReloadConfirmation, titleVisibility: .visible) {
             Button("Reload", role: .destructive) { Task { await model.reloadAfterConflict() } }
         } message: {
@@ -86,6 +88,7 @@ struct TextEditorView: View {
         }
         .alert("Save as a New File", isPresented: $showsSaveAs) {
             TextField("File name", text: $saveAsName)
+                .inputFieldTint()
             Button("Save") { Task { await model.saveAs(name: saveAsName) } }
             Button("Cancel", role: .cancel) {}
         }
@@ -121,7 +124,8 @@ struct TextEditorView: View {
             VStack(spacing: 0) {
                 banners
                 TextEditor(text: $model.text)
-                    .font(.system(.body, design: .monospaced))
+                    .font(.purrdr(.codeBlock))
+                    .inputFieldTint()
                     .disabled(!model.canEdit)
                     #if os(iOS)
                     .textInputAutocapitalization(.never)

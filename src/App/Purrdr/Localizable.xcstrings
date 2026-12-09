@@ -10183,7 +10183,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "還沒有方案用量。請先到設定裡的主機頁開啟用量讀取,再往下拉查詢。"
+            "value" : "還沒有方案用量。請先到設定裡的主機頁開啟用量讀取，再往下拉查詢。"
           }
         }
       }
@@ -19891,7 +19891,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要看到 %@ 的用量,需要在 %@ 上開啟用量讀取。"
+            "value" : "要看到 %@ 的用量，需要在 %@ 上開啟用量讀取。"
           }
         }
       }
@@ -22895,7 +22895,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "開啟後,就能在這支裝置上查看並管理這台主機的檔案。"
+            "value" : "開啟後，就能在這支裝置上查看並管理這台主機的檔案。"
           }
         }
       }
@@ -22939,7 +22939,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這支裝置只能查看,所以只能瀏覽與下載。"
+            "value" : "這支裝置只能查看，所以只能瀏覽與下載。"
           }
         }
       }
@@ -23390,7 +23390,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這支裝置配對成唯讀,不能更動這台主機上的檔案。"
+            "value" : "這支裝置配對成唯讀，不能更動這台主機上的檔案。"
           }
         }
       }
@@ -23423,7 +23423,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這支裝置配對成唯讀,只能瀏覽與下載這台主機上的檔案。"
+            "value" : "這支裝置配對成唯讀，只能瀏覽與下載這台主機上的檔案。"
           }
         }
       }
@@ -23544,7 +23544,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld 項完成,%lld 項沒能完成:"
+            "value" : "%lld 項完成，%lld 項沒能完成："
           }
         }
       }
@@ -23577,7 +23577,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要永久刪除「%@」嗎?"
+            "value" : "要永久刪除「%@」嗎？"
           }
         }
       }
@@ -23588,7 +23588,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要永久刪除 %lld 項嗎?"
+            "value" : "要永久刪除 %lld 項嗎？"
           }
         }
       }
@@ -23599,7 +23599,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要刪除裡面的全部內容嗎?"
+            "value" : "要刪除裡面的全部內容嗎？"
           }
         }
       }
@@ -23610,7 +23610,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要永久刪除嗎?"
+            "value" : "要永久刪除嗎？"
           }
         }
       }
@@ -23621,7 +23621,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這會永久刪除 %lld 個檔案與 %lld 個資料夾,無法復原。"
+            "value" : "這會永久刪除 %lld 個檔案與 %lld 個資料夾，無法復原。"
           }
         }
       }
@@ -23632,7 +23632,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "無法復原,主機上沒有垃圾桶可以救回。"
+            "value" : "無法復原，主機上沒有垃圾桶可以救回。"
           }
         }
       }
@@ -23709,7 +23709,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要捨棄你的修改嗎?"
+            "value" : "要捨棄你的修改嗎？"
           }
         }
       }
@@ -23720,7 +23720,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要重新載入並捨棄你的修改嗎?"
+            "value" : "要重新載入並捨棄你的修改嗎？"
           }
         }
       }
@@ -23775,7 +23775,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這支裝置只能查看檔案,不能修改。"
+            "value" : "這支裝置只能查看檔案，不能修改。"
           }
         }
       }
@@ -23786,7 +23786,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "你編輯的時候,主機上的這個檔案被改過了。你的修改還沒有儲存。"
+            "value" : "你編輯的時候，主機上的這個檔案被改過了。你的修改還沒有儲存。"
           }
         }
       }
@@ -23808,7 +23808,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這個檔案超過 1 MB,只能下載。"
+            "value" : "這個檔案超過 1 MB，只能下載。"
           }
         }
       }
@@ -23819,7 +23819,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "這個檔案不是純文字,只能下載。"
+            "value" : "這個檔案不是純文字，只能下載。"
           }
         }
       }
@@ -23863,7 +23863,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請換一個名稱,已經有同名的檔案了。"
+            "value" : "請換一個名稱，已經有同名的檔案了。"
           }
         }
       }

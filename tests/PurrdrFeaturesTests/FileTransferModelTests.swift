@@ -306,7 +306,7 @@ struct FileTransferModelTests {
 
         model.startDownload(try #require(model.visibleEntries.first))
         #expect(model.transfer.active?.direction == .download)
-        for _ in 0..<200 where files.downloads < 2 { try await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<200_000 where files.downloads < 2 { await Task.yield() }
         #expect(files.downloads >= 2, "第一塊已收到、第二塊停住")
 
         model.transfer.cancel()

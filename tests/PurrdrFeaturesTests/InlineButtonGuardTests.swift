@@ -113,6 +113,8 @@ struct InlineButtonGuardTests {
         "AgentIntegrationViews.swift": (3, "失敗重試、讀不到狀態的重試與設定是 switch 的不同分支"),
         "AgentListView.swift": (3, "沒有主機、離線、載入失敗是 switch 的不同分支"),
         "ChangesView.swift": (2, "載入失敗的重試與送出審查意見是不同狀態"),
+        "FolderBrowserView.swift": (2, "資料夾載入失敗的重試與不在允許範圍的「顯示允許的資料夾」是 switch 的不同分支"),
+        "TextEditorView.swift": (2, "載入失敗的重試與只能下載的「下載」是 switch 的不同分支"),
         "HostOverviewView.swift": (3, "主機狀態 switch 的不同分支,一次只會出現一顆"),
         "NewChatView.swift": (2, "開始新聊天與資料夾載入失敗的重試是不同狀態"),
         "RelayImportScreen.swift": (2, "登入與改用 HTTPS 或 SSH 是不同原因的互斥分支,一次只有一顆主要按鈕"),

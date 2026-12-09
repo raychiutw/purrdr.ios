@@ -153,10 +153,10 @@ private struct FileRowOperations: ViewModifier {
         let selecting = operations.isSelecting
         let selected = operations.isSelected(entry.name)
         content
-            .safeAreaInset(edge: .leading, spacing: 8) {
-                if selecting {
-                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(selected ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+            .safeAreaInset(edge: .trailing, spacing: 8) {
+                if selecting && selected {
+                    Image(systemName: "checkmark")
+                        .foregroundStyle(.tint)
                         .accessibilityHidden(true)
                 }
             }
@@ -196,7 +196,8 @@ private struct FileRowOperations: ViewModifier {
             }
             .swipeActions(edge: .trailing) {
                 if !selecting && operations.canAct {
-                    Button("Delete…", systemImage: "trash", role: .destructive) { operations.requestDelete([entry.name]) }
+                    Button("Delete…", systemImage: "trash") { operations.requestDelete([entry.name]) }
+                        .tint(.red)
                     Button("Rename", systemImage: "pencil") { operations.beginRename(entry.name) }
                         .tint(.gray)
                 }
@@ -272,6 +273,7 @@ private struct RenameSheet: View {
                 Section {
                     TextField("Name", text: draft)
                         .focused($focused)
+                        .inputFieldTint()
                         .autocorrectionDisabled()
                         #if os(iOS)
                         .textInputAutocapitalization(.never)
@@ -299,7 +301,7 @@ private struct RenameSheet: View {
             }
             .onAppear { focused = true }
         }
-        .presentationDetents([.medium])
+        .appSheet(detents: [.medium])
     }
 
     private var draft: Binding<String> {
@@ -320,6 +322,7 @@ private struct NewFolderSheet: View {
                 Section {
                     TextField("Folder Name", text: $operations.folderName)
                         .focused($focused)
+                        .inputFieldTint()
                         .autocorrectionDisabled()
                         #if os(iOS)
                         .textInputAutocapitalization(.never)
@@ -348,7 +351,7 @@ private struct NewFolderSheet: View {
             }
             .onAppear { focused = true }
         }
-        .presentationDetents([.medium])
+        .appSheet(detents: [.medium])
     }
 
     private func save() { Task { await operations.commitCreateFolder() } }

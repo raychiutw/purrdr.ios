@@ -45,7 +45,7 @@ struct CrossHostUsageView: View {
                 Text("Used").tag(PlanUsageModel.Display.used)
                 Text("Remaining").tag(PlanUsageModel.Display.remaining)
             }
-            .pickerStyle(.segmented)
+            .pickerStyle(.inline)
             .accessibilityIdentifier("crossHostUsage.display")
         }
     }
