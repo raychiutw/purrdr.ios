@@ -37,7 +37,7 @@ final class DailySmokeUITests: XCTestCase {
         step("列表看到 Demo 的 Agent") {
             XCTAssertTrue(app.reveal(ledger), "沒有看到 Demo 主機的 Agent")
             XCTAssertTrue(ledger.label.contains("Done"), "列沒有狀態文字:\(ledger.label)")
-            XCTAssertTrue(app.element("spaces.section.demo/w1").exists, "沒有 workspace 段落標題")
+            XCTAssertTrue(ledger.label.contains("ledger"), "列沒有標示 workspace:\(ledger.label)")
         }
         step("搜尋篩選列表") {
             let search = app.revealChatSearch()
@@ -51,19 +51,19 @@ final class DailySmokeUITests: XCTestCase {
             app.cancelSearchIfActive()
         }
         step("Spaces:搜尋 workspace、沒有檢視切換") {
-            XCTAssertTrue(app.reveal(app.element("spaces.section.demo/w3")), "Spaces 沒有 workspace 段落")
+            XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w3:t1")), "Spaces 沒有 notes 的列")
             let search = app.revealChatSearch()
             XCTAssertTrue(search.waitUntilExists(timeout: 5), "Spaces 檢視沒有搜尋欄")
             search.tap()
             search.typeEnglishAndConfirm("weather", expecting: "weather")
-            XCTAssertTrue(app.element("spaces.section.demo/w2").waitUntilExists(timeout: 5), "搜尋 workspace 名稱找不到 weather-app")
-            XCTAssertTrue(app.element("spaces.section.demo/w3").waitUntilGone(timeout: 5), "不符合的 workspace 仍在")
+            XCTAssertTrue(app.element("spaces.tab.demo/w2:t1").waitUntilExists(timeout: 5), "搜尋 workspace 名稱找不到 weather-app")
+            XCTAssertTrue(app.element("spaces.tab.demo/w3:t1").waitUntilGone(timeout: 5), "不符合的 workspace 仍在")
             search.typeEnglishAndConfirm("zzz", expecting: "weatherzzz")
             XCTAssertTrue(app.element("agentList.noMatches").waitUntilExists(timeout: 5), "Spaces 搜尋不到時沒有說明")
             let clear = app.buttons["Clear text"].firstMatch
             XCTAssertTrue(clear.waitUntilExists(timeout: 5), "搜尋欄沒有清除鈕")
             clear.tap()
-            XCTAssertTrue(app.element("spaces.section.demo/w3").waitUntilExists(timeout: 5), "清掉搜尋後 Spaces 沒有回來")
+            XCTAssertTrue(app.element("spaces.tab.demo/w3:t1").waitUntilExists(timeout: 5), "清掉搜尋後 Spaces 沒有回來")
             app.cancelSearchIfActive()
             // 聊天只有 Spaces(#501):沒有 Agents／Spaces 切換。
             XCTAssertFalse(app.buttons["agentList.mode"].exists, "聊天不該有檢視切換鈕")

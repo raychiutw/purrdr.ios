@@ -6454,6 +6454,17 @@
         }
       }
     },
+    "On %@, %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 %1$@,%2$@"
+          }
+        }
+      }
+    },
     "Double-tap to change." : {
       "extractionState" : "manual",
       "localizations" : {

@@ -31,9 +31,9 @@ final class SpacesUITests: XCTestCase {
             for title in ["Show Layout", "Rename Tab…", "Close Tab…"] {
                 XCTAssertTrue(app.buttons[title].waitUntilExists(timeout: 5), "長按選單沒有「\(title)」")
             }
-            // Workspace 層級的動作只在段落標題(#536)。
+            // Workspace 層級的動作也在列的長按選單(單一列表沒有段落標題,#1224)。
             for title in ["New Worktree…", "Close Workspace…"] {
-                XCTAssertFalse(app.buttons[title].exists, "Tab 長按選單不該有「\(title)」")
+                XCTAssertTrue(app.buttons[title].exists, "Tab 長按選單沒有「\(title)」")
             }
             // 直接點選單的「Show Layout」(同時驗了這個項目,不靠點座標收選單)。
             app.buttons["Show Layout"].tap()
@@ -78,7 +78,7 @@ final class SpacesUITests: XCTestCase {
 
             tab.press(forDuration: 1.2)
             XCTAssertTrue(app.buttons["menu.renameTab"].waitUntilExists(timeout: 5), "Tab 列沒有跳出選單")
-            XCTAssertFalse(app.buttons["menu.renameWorkspace"].exists, "Tab 列的選單不該改 Workspace")
+            XCTAssertTrue(app.buttons["menu.renameWorkspace"].exists, "單一列表:Tab 列的選單要帶 Workspace 動作(#1224)")
             app.buttons["menu.renameTab"].tap()
             let tabAlert = app.alerts["Rename Tab"]
             XCTAssertTrue(tabAlert.waitUntilExists(timeout: 5))
@@ -86,15 +86,15 @@ final class SpacesUITests: XCTestCase {
             tabAlert.textFields.firstMatch.typeEnglish(XCUIKeyboardKey.delete.rawValue + "tests")
             tabAlert.buttons["Rename"].tap()
             XCTAssertTrue(tabAlert.waitUntilGone(timeout: 5))
-            // 這個 Tab 只有一個 Agent,列標題由內容決定;Workspace 標題沒變。
-            XCTAssertTrue(app.element("spaces.section.demo/w1").label.contains("ledger"))
+            // 這個 Tab 只有一個 Agent,列標題由內容決定;Workspace 沒變(列的朗讀句有 workspace)。
+            XCTAssertTrue(app.element("spaces.tab.demo/w1:t1").label.contains("ledger"))
 
-            let header = app.element("spaces.section.demo/w1")
+            let header = app.element("spaces.tab.demo/w1:t1")
             header.press(forDuration: 1.2)
             // 長按標題出現系統選單(不是直接開提示框)，再選「重新命名 Workspace…」才開。
-            XCTAssertTrue(app.buttons["menu.renameWorkspace"].waitUntilExists(timeout: 5), "標題長按沒有出現選單:\(app.debugDescription)")
+            XCTAssertTrue(app.buttons["menu.renameWorkspace"].waitUntilExists(timeout: 5), "列長按沒有出現選單:\(app.debugDescription)")
             for title in ["Show Layout", "New Worktree…", "Close Workspace…"] {
-                XCTAssertTrue(app.buttons[title].waitUntilExists(timeout: 5), "標題長按選單沒有「\(title)」")
+                XCTAssertTrue(app.buttons[title].waitUntilExists(timeout: 5), "列長按選單沒有「\(title)」")
             }
             XCTAssertFalse(app.alerts["Rename Workspace"].exists, "選單還沒選就開了提示框")
 
@@ -111,7 +111,7 @@ final class SpacesUITests: XCTestCase {
             XCTAssertTrue(branch.waitUntilGone(timeout: 5), "關閉後 worktree 表單還在")
 
             header.press(forDuration: 1.2)
-            XCTAssertTrue(app.buttons["menu.renameWorkspace"].waitUntilExists(timeout: 5), "標題再次長按沒有出現選單")
+            XCTAssertTrue(app.buttons["menu.renameWorkspace"].waitUntilExists(timeout: 5), "列再次長按沒有出現選單")
             app.buttons["menu.renameWorkspace"].tap()
             let workspaceAlert = app.alerts["Rename Workspace"]
             XCTAssertTrue(workspaceAlert.waitUntilExists(timeout: 5))
@@ -119,7 +119,7 @@ final class SpacesUITests: XCTestCase {
             workspaceAlert.buttons["Rename"].tap()
             XCTAssertTrue(workspaceAlert.waitUntilGone(timeout: 5))
             let renamed = NSPredicate(format: "label CONTAINS %@", "Budget")
-            XCTAssertTrue(app.element("spaces.section.demo/w1").wait(for: renamed, timeout: 5), "Workspace 標題沒有更新")
+            XCTAssertTrue(app.element("spaces.tab.demo/w1:t1").wait(for: renamed, timeout: 5), "列上的 Workspace 沒有更新")
         }
 
         step("關掉需要你的 Tab 不閃退") {
@@ -160,9 +160,8 @@ final class SpacesUITests: XCTestCase {
         step("關閉 Workspace 與 Tab") {
             let notes = app.element("spaces.tab.demo/w3:t1")
             XCTAssertTrue(app.reveal(notes))
-            // Workspace 的關閉只在段落標題的長按選單(#536)。
-            let notesHeader = app.element("spaces.section.demo/w3")
-            XCTAssertTrue(app.reveal(notesHeader))
+            // Workspace 的關閉在列的長按選單(單一列表,#1224)。
+            let notesHeader = notes
             notesHeader.press(forDuration: 1.2)
             app.buttons["Close Workspace…"].firstMatch.tap()
             let closeWorkspace = app.buttons["Close Workspace"]

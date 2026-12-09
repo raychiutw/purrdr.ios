@@ -77,7 +77,7 @@ final class IPadLayoutUITests: XCTestCase {
     @MainActor
     func testListColumnHasOnlySpaces() {
         let app = launchInLandscape()
-        let card = app.element("spaces.section.demo/w3")
+        let card = app.element("spaces.tab.demo/w3:t1")
         XCTAssertTrue(app.reveal(card), "沒有看到 Spaces")
 
         XCTAssertTrue(app.chatListReady.waitUntilExists(timeout: 5), "列表欄沒有頂列")
@@ -126,7 +126,7 @@ final class IPadLayoutUITests: XCTestCase {
             // (中線剛好在 scroll edge effect 外，排除規則判斷不到)，audit 量到被模糊的那一塊。AX5 只等列出現、
             // 不捲動，稽核的是列表最上面(含大標題)的樣子。
             // AX5 的列表每列很高,w2 的列在第一個畫面外(LazyVStack 沒排出來,不存在於無障礙樹):等第一個工作區的段落標題。
-            let listAnchor = size == nil ? row : app.element("spaces.section.demo/w1")
+            let listAnchor = size == nil ? row : app.element("spaces.tab.demo/w1:t1")
             XCTAssertTrue(size == nil ? app.reveal(row) : listAnchor.waitUntilExists(timeout: 15), "沒有看到 Agent 列表")
             if size == nil {
                 row.tap()

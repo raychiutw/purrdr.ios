@@ -29,7 +29,7 @@ final class MultiHostUITests: XCTestCase {
         app.navigationBars.buttons.element(boundBy: 0).tap()
 
         XCTAssertTrue(app.scrollIntoView(row, search: .both, timeout: 15), "連不上的主機擋住了其他台的列")
-        XCTAssertTrue(app.element("spaces.section.\(Self.studio)/w2").label.contains("Studio Mac"), "段落標題沒有標示主機名")
+        XCTAssertTrue(row.label.contains("Studio"), "列沒有標示主機名:\(row.label)")
         let error = app.element("agentList.error.\(Self.buildBox)")
         XCTAssertTrue(app.scrollIntoView(error, search: .down, timeout: 15), "沒有「主機名：原因」")
         XCTAssertTrue(error.label.hasPrefix("Build Box: "), error.label)
