@@ -7,11 +7,8 @@ import SwiftUI
 /// 點 Tab:只有一個 pane 直接開(以 `ChatRoute` 導覽，Agent 開對話、其他開 Pane 終端機，iPad 是對話欄選取);
 /// 多個 pane 開那個 Tab 的版面圖選 Pane。長按選單含在此新增聊天、重新命名、關閉(Tab 與 Workspace)、版面圖、新 worktree。
 struct SpacesSectionsContent: View {
-    /// 列表最上面的「需要你」段落(#531);沒有時 `nil`。
-    var needsYou: NeedsYouSection?
     /// 最上面的「已釘選」組(#1226):沒有釘選時是空的、整組不畫。
     var pinned: [SpacesTab] = []
-    let sections: [SpacesSection]
     let model: MergedAgentListModel
     let presentation: WorkspacePresentation
     /// 把 Tab 開在新視窗(支援多視窗時才有)。
@@ -26,26 +23,23 @@ struct SpacesSectionsContent: View {
         if !pinned.isEmpty {
             pinnedSection
         }
-        if let needsYou {
-            needsYouSection(needsYou)
-        }
         // 單一列表(#1224、ADR-0032):沒有 Workspace 或主機的段落標題,一筆聊天就是一個 Tab;
         // 原本標題上的「在此新增聊天、重新命名、關閉」在列的長按選單。
         // 已釘選的列在最上面的「已釘選」組,這裡不重複列。
         Section {
-            ForEach(sections.flatMap { section in section.tabs.filter { $0.pinnedAt == nil } }) { tab in
-                actionableRow(tab)
+            ForEach(model.chatRows) { tab in
+                actionableRow(tab, justNow: tab.id == model.justNowTabID)
             }
         }
     }
 
     /// 一列加上長按選單與左滑動作(釘選與一般列共用)。
     /// Workspace 資訊取自 Tab 自己(投影時填入),所以不受主機篩選影響。
-    private func actionableRow(_ tab: SpacesTab) -> some View {
+    private func actionableRow(_ tab: SpacesTab, justNow: Bool = false) -> some View {
         let host = tab.host
         let workspaceID = tab.workspaceID ?? ""
         let workspace = tab.workspace ?? workspaceID
-        return tabRow(tab, host: host)
+        return tabRow(tab, host: host, justNow: justNow)
             .workspaceActionsMenu(
                 WorkspaceTarget(workspaceID: workspaceID, label: workspace, snapshot: model.snapshot(for: host)),
                 tab: TabTarget(tabID: tab.key, snapshot: model.snapshot(for: host), workspaceLabel: workspace),
@@ -61,7 +55,7 @@ struct SpacesSectionsContent: View {
     private var pinnedSection: some View {
         Section {
             ForEach(pinned) { tab in
-                actionableRow(tab)
+                actionableRow(tab, justNow: tab.id == model.justNowTabID)
             }
         } header: {
             Text("Pinned")
@@ -69,18 +63,6 @@ struct SpacesSectionsContent: View {
         }
     }
 
-
-    /// 最上面的「需要你」段落(#531):點了開那個聊天(顏色只上在標題的符號,不上整列底色,DESIGN.md);最新轉變的一列尾端標「剛剛」。這些列同時留在原本的段落。
-    private func needsYouSection(_ needsYou: NeedsYouSection) -> some View {
-        Section {
-            ForEach(needsYou.rows) { row in
-                tabRow(row.tab, host: row.tab.host, justNow: row.isJustNow)
-                    .accessibilityIdentifier("needsYou.tab.\(row.tab.id)")
-            }
-        } header: {
-            NeedsYouSectionHeader(count: needsYou.rows.count)
-        }
-    }
 
     /// 這台主機支援時,標題選單的「在此新增聊天」動作。
     private func newChatHere(host: HostSelection, workspaceID: String) -> (() -> Void)? {
@@ -94,7 +76,7 @@ struct SpacesSectionsContent: View {
     }
 
     private func chatRow(_ tab: SpacesTab, justNow: Bool) -> some View {
-        ChatRowView(content: ChatRowContent(tab: tab), justNowText: justNow ? NeedsYouSection.justNowText : nil)
+        ChatRowView(content: ChatRowContent(tab: tab), justNowText: justNow ? JustNowLabel.text : nil)
     }
 
     @ViewBuilder
@@ -129,27 +111,6 @@ struct SpacesSectionsContent: View {
             .accessibilityLabel(Text(verbatim: ChatRowView.accessibilityText(tab, justNow: justNow)))
             .accessibilityHint(Text("Shows this tab’s layout."))
         }
-    }
-}
-
-/// 「需要你」段落標題(#531):橙色 `!` 符號與「N 個聊天需要你」(標為 header,VoiceOver 念得到)。
-private struct NeedsYouSectionHeader: View {
-    let count: Int
-
-    var body: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "exclamationmark.circle.fill").foregroundStyle(Color.orange).accessibilityHidden(true)
-            Text(verbatim: NeedsYouSection.title(count: count))
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .font(.subheadline.weight(.semibold))
-        .dynamicTypeSize(...AgentStatusAvatar.largestTypeSize)
-        .foregroundStyle(Color.secondaryText)
-        .textCase(nil)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
-        .accessibilityIdentifier("needsYou.section")
     }
 }
 

@@ -13,6 +13,8 @@ public struct HostsStores {
     public var hosts: any HostStore
     public var selection: any HostSelectionStore
     public var currentHost: any CurrentHostStore
+    /// 聊天排序(#1225)。
+    public var chatSort: any ChatSortStore
     public var planUsageSelection: any PlanUsageSelectionStore
     public var usageDisplay: UsageDisplaySetting
     public var hostPicker: any HostPickerStore
@@ -35,7 +37,7 @@ public struct HostsStores {
     public var questionDraftsDirectory: URL?
 
     public init(
-        hosts: any HostStore, selection: any HostSelectionStore, currentHost: any CurrentHostStore,
+        hosts: any HostStore, selection: any HostSelectionStore, currentHost: any CurrentHostStore, chatSort: any ChatSortStore,
         planUsageSelection: any PlanUsageSelectionStore, usageDisplay: UsageDisplaySetting, hostPicker: any HostPickerStore,
         chatPreferences: any HostChatPreferencesStore, hostIcons: any HostIconStore, conversationCache: any ConversationCache,
         skeletonRowCounts: any SkeletonRowCountStore, offlineQueues: any OfflineQueueStore,
@@ -46,6 +48,7 @@ public struct HostsStores {
         self.hosts = hosts
         self.selection = selection
         self.currentHost = currentHost
+        self.chatSort = chatSort
         self.planUsageSelection = planUsageSelection
         self.usageDisplay = usageDisplay
         self.hostPicker = hostPicker
@@ -153,7 +156,7 @@ extension HostsModel {
             demoCompanions: dependencies.demo.companions, demoReset: dependencies.demo.reset, demoHostService: dependencies.demo.hostService,
             conversationCache: stores.conversationCache,
             preferences: stores.chatPreferences, hostIcons: stores.hostIcons, selectionStore: stores.selection,
-            currentHost: stores.currentHost, planUsageSelection: stores.planUsageSelection, usageDisplay: stores.usageDisplay,
+            currentHost: stores.currentHost, chatSort: stores.chatSort, planUsageSelection: stores.planUsageSelection, usageDisplay: stores.usageDisplay,
             hostPicker: stores.hostPicker, demoConsent: stores.demoConsent, hostConsent: stores.hostConsent,
             credentials: connectivity.credentials, hostService: connectivity.hostService,
             hostServiceUpdates: connectivity.hostServiceUpdates, push: services.push, tailscaleCheck: connectivity.tailscaleCheck,

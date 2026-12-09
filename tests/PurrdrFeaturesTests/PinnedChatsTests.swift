@@ -137,7 +137,7 @@ struct PinnedChatsTests {
         #expect(pinnedPanes(closed) == ["w1:pA"])
     }
 
-    @Test("釘選且需要你的聊天只出現在已釘選組,不在「需要你」組")
+    @Test("釘選且需要你的聊天只出現在已釘選組,不在排序列表")
     func pinnedBlockedChatAppearsOnlyInPinnedGroup() async {
         let clock = MarkerClock(Fixture.t0)
         let studio = await Fixture.host(Fixture.studio, clock: clock, snapshots: [{
@@ -146,10 +146,10 @@ struct PinnedChatsTests {
         let model = Fixture.merged([studio])
         await model.load()
         model.needsYou.apply(.init(hosts: [.init(host: Fixture.studio, blocked: [.init(paneID: "w1:p6", isMuted: false)])], current: []))
-        #expect(model.needsYouSection?.rows.compactMap(\.tab.agent?.paneID) == ["w1:p6"], "未釘選時應在需要你組(確認測試不是恆真)")
+        #expect(model.chatRows.first?.agent?.paneID == "w1:p6", "未釘選時需要你的排在列表最前(確認測試不是恆真)")
         studio.source.actions.togglePin(sessionID: Fixture.sessionP6)
 
-        #expect(model.needsYouSection == nil)
+        #expect(!model.chatRows.contains { $0.agent?.paneID == "w1:p6" }, "釘選後不在排序列表")
         #expect(Self.panes(model) == ["\(Fixture.studio.storedValue)/w1:p6"])
     }
 

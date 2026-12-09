@@ -47,23 +47,19 @@ final class TopNavigationUITests: XCTestCase {
 
         app.navigationBars.buttons.element(boundBy: 0).tap()
 
-        // 聊天列表最上面的「需要你」段落(#531、spec #528;原 NeedsYouSectionUITests)。
+        // 需要你的聊天依「需要你優先」排在列表前面(#1225;不再有獨立段落)。
         do {
-            let header = app.element("needsYou.section")
-            XCTAssertTrue(app.scrollIntoView(header, search: .up, timeout: 15), "沒有「需要你」段落")
-            XCTAssertTrue(header.label.contains("1 chat needs you"), "標題沒有數量:\(header.label)")
-            let row = app.element("needsYou.tab.demo/w2:t1")
-            XCTAssertTrue(row.waitUntilExists(timeout: 5), "段落裡沒有需要你的列")
+            let row = app.element("spaces.tab.demo/w2:t1")
+            XCTAssertTrue(app.reveal(row), "列表沒有需要你的列")
             XCTAssertTrue(row.label.contains("Needs You"), "列沒有狀態文字:\(row.label)")
-            XCTAssertTrue(app.element("spaces.tab.demo/w2:t1").exists, "原本的段落少了這一列")
 
             row.tap()
-            XCTAssertTrue(app.conversationBar.waitUntilExists(timeout: 10), "點段落裡的列沒有開聊天")
+            XCTAssertTrue(app.conversationBar.waitUntilExists(timeout: 10), "點需要你的列沒有開聊天")
             // 聊天頂端沒有標題(#739):以「需要你」的 Bash 核准卡(#762)確認開到的是 weather-app。
             XCTAssertTrue(app.element("approval.card").waitUntilExists(timeout: 10), "開到別的聊天")
         }
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(app.reveal(app.element(ledgerID)), "從「需要你」段落開聊天再返回後沒有回到列表")
+        XCTAssertTrue(app.reveal(app.element(ledgerID)), "從需要你的列開聊天再返回後沒有回到列表")
 
         let tabs: [(name: String, open: () -> Void, title: String, control: String)] = [
             ("聊天", { app.openTab(.chats) }, "Chats", "toolbar.newChat"),

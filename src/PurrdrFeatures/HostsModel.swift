@@ -148,6 +148,7 @@ public final class HostsModel {
     private let offlineQueues: HostOfflineQueues
     private let selectionStore: any HostSelectionStore
     private let currentHostStore: any CurrentHostStore
+    private let chatSortStore: any ChatSortStore
     /// 用量區上次選的 Agent(用量區固定是那台主機)。
     let planUsageSelection: any PlanUsageSelectionStore
     /// 所有主機用量最後讀到的值(連不上時顯示上次的值)。
@@ -245,6 +246,7 @@ public final class HostsModel {
         hostIcons: any HostIconStore = InMemoryHostIconStore(),
         selectionStore: any HostSelectionStore = InMemoryHostSelectionStore(),
         currentHost currentHostStore: any CurrentHostStore = InMemoryCurrentHostStore(),
+        chatSort chatSortStore: any ChatSortStore = InMemoryChatSortStore(),
         planUsageSelection: any PlanUsageSelectionStore = InMemoryPlanUsageSelectionStore(),
         usageDisplay: UsageDisplaySetting = UsageDisplaySetting(),
         hostPicker hostPickerStore: any HostPickerStore = InMemoryHostPickerStore(),
@@ -274,6 +276,7 @@ public final class HostsModel {
         agentList = MergedAgentListModel(skeletonRowCounts: skeletonRowCounts)
         self.selectionStore = selectionStore
         self.currentHostStore = currentHostStore
+        self.chatSortStore = chatSortStore
         self.planUsageSelection = planUsageSelection
         self.usageDisplay = usageDisplay
         self.hostPickerStore = hostPickerStore
@@ -342,6 +345,8 @@ public final class HostsModel {
         rebuildMembers()
         agentList.selectHost = { [weak self] host in self?.select(host) }
         // Demo 模式中的目前主機不存:結束後要還原成進入前的(#741)。
+        agentList.chatSort = chatSortStore.load()
+        agentList.chatSortDidChange = { order in chatSortStore.save(order) }
         agentList.currentHostDidChange = { [weak self] host in
             guard let self, !isDemoMode else { return }
             currentHostStore.save(host)

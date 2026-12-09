@@ -506,6 +506,15 @@ struct CurrentHostMenu: View {
             Text("Hosts")
         }
         .accessibilityIdentifier("currentHost.picker")
+        Picker(selection: $list.chatSort) {
+            ForEach(ChatSortOrder.allCases) { order in
+                Text(order.title).tag(order)
+            }
+        } label: {
+            Text("Sort Chats")
+        }
+        .pickerStyle(.inline)
+        .accessibilityIdentifier("chatSort.picker")
         if let addHost {
             Divider()
             Button("Add Host…", systemImage: "plus", action: addHost)

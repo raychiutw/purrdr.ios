@@ -16,7 +16,7 @@ struct ProjectionCacheTests {
         let before = list.projectionCount
 
         _ = list.spacesSections
-        _ = list.needsYouSection
+        _ = list.chatRows
         _ = list.awayRoutes
         _ = list.spacesSections
 
@@ -36,14 +36,18 @@ struct ProjectionCacheTests {
         list.query = "zzz"
         _ = list.spacesSections
         #expect(list.projectionCount == base + 1, "搜尋變了要重算")
-        _ = list.needsYouSection
+        _ = list.chatRows
         #expect(list.projectionCount == base + 1)
 
         list.query = ""
-        NeedsYouSectionTests.drive(model, ["w1:pA", "w1:pB"])
-        _ = list.needsYouSection
-        #expect(list.projectionCount == base + 2, "需要你順序變了要重算")
-        #expect(list.needsYouSection?.rows.isEmpty == false)
+        _ = list.chatRows
+        #expect(list.projectionCount == base + 2)
+        list.chatSort = .name
+        _ = list.chatRows
+        #expect(list.projectionCount == base + 3, "聊天排序變了要重算")
+        NeedsYouSectionTests.order(model, ["w1:pA", "w1:pB"])
+        _ = list.justNowTabID
+        #expect(list.projectionCount == base + 4, "最新轉變的需要你變了要重算")
     }
 
     @Test("有主機篩選時,一次重算只算一次基礎投影(#583)")
@@ -55,7 +59,7 @@ struct ProjectionCacheTests {
         let before = list.basePassCount
 
         _ = list.spacesSections
-        _ = list.needsYouSection
+        _ = list.chatRows
         _ = list.awayRoutes
 
         #expect(list.basePassCount - before == 1)
@@ -74,12 +78,11 @@ struct ProjectionCacheTests {
         #expect(a == b, "同一側的不同 now 不該讓快取失效")
     }
 
-    @Test("需要你段落與 Spaces 段落的內容正確")
+    @Test("聊天列與 Spaces 段落的內容正確")
     func resultsAreCorrect() async {
         let model = await NeedsYouSectionTests.model()
-        NeedsYouSectionTests.drive(model, ["w1:pA", "w1:pB"])
         let list = model.agentList
-        #expect(list.needsYouSection?.rows.count == 2)
+        #expect(list.chatRows.count == list.spacesSections.flatMap(\.tabs).count)
         #expect(list.spacesSections.flatMap(\.tabs).contains { !$0.blockedPaneIDs.isEmpty })
     }
 }
