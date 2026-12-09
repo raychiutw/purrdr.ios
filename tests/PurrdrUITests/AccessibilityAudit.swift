@@ -228,6 +228,17 @@ enum AccessibilityAuditExclusions {
             return element.frame.height >= 50
         },
         Rule(
+            types: .dynamicType,
+            reason: "AX5 段落裡已實際放大的頁內主要按鈕(新增主機引導底部面板的 `guide.next`):Xcode 27.0 的 audit 把整顆系統膠囊按鈕"
+                + "當成一個元素(element type 是 button、不是 staticText)回報「部分不支援」,與上一條同一種誤報;證據:同一顆按鈕"
+                + "預設字級高 78pt(單行)、AX5 單行 121pt、「I’ve Turned It On」折成多行 183pt,確實隨字級放大且完整換行。"
+                + "預設字級單行的高度不到 100pt,所以以 ≥ 100pt 判定已放大"
+        ) { issue, context in
+            guard context.isAccessibilitySize, context.screen.hasPrefix("新增主機引導"),
+                  let element = issue.element, element.elementType == .button else { return false }
+            return element.frame.height >= 100
+        },
+        Rule(
             types: .contrast,
             reason: "底部玻璃層正上方 scroll edge effect 漸層帶裡的文字(工作中的「Writing…」與經過時間等):audit 取樣到漸層，"
                 + "但元素截圖實際量到的文字對背景 ≥ 4.5:1(截圖量測見 `measuredTextContrast`,量不到或不足一律算失敗)"

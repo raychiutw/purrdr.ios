@@ -825,7 +825,7 @@ struct AddHostGuideView: View {
                 }
             }
         case .enable:
-            primary("Next", id: "guide.next", enabled: model.canAdvance) { model.advance() }
+            primary("I’ve Turned It On", id: "guide.next", enabled: model.canAdvance) { model.advance() }
         case .location:
             option("home", "Only at home", detail: "On the same Wi-Fi as that host", symbol: "house") { model.choose(.home) }
             option(
@@ -911,7 +911,7 @@ struct AddHostGuideView: View {
         _ title: LocalizedStringKey, id: String, enabled: Bool, action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            Text(title).fixedSize(horizontal: false, vertical: true)
+            Text(title)
         }
         .primaryInlineButton()
         .disabled(!enabled)
