@@ -159,10 +159,16 @@ public final class FileManagementSwitchModel {
     }
 
     /// 檔案 tab 進入「開關沒開」時呼叫:符合 `shouldAutoRequestConsent` 才跳出同意畫面,並記下本次已問過。
-    public func autoRequestConsentIfNeeded() {
-        guard shouldAutoRequestConsent else { return }
+    /// 檔案 tab 沒被選中(TabView 會讓去過的 tab 留在階層,隱藏時也可能重建閘門)時不問、也不用掉本次機會;變成選中後再呼叫一次。
+    public func autoRequestConsentIfNeeded(filesTabIsSelected: Bool = true) {
+        guard filesTabIsSelected, shouldAutoRequestConsent else { return }
         autoPromptSpent = true
         setOn(true)
+    }
+
+    /// 同意畫面該不該由檔案 tab 的閘門呈現:只在檔案 tab 被選中時。設定頁撥開關的同意由設定頁呈現,兩處不會同時彈。
+    public func presentsConsentInFilesGate(filesTabIsSelected: Bool) -> Bool {
+        filesTabIsSelected && isAskingConsent
     }
 
     /// 離開檔案 tab 時呼叫:下次再進來(而且仍符合規則)才會再自動問一次。

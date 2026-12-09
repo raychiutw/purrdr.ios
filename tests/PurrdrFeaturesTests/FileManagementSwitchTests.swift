@@ -206,4 +206,25 @@ struct FileManagementSwitchTests {
         b.autoRequestConsentIfNeeded()
         #expect(b.isAskingConsent)
     }
+
+    // MARK: Files tab 沒被選中時不自動彈、不呈現(#1254 審查)
+
+    @Test("Files tab 沒被選中:不自動要求同意,也不用掉本次機會;變成選中後補判斷才問")
+    func hiddenFilesTabDoesNotAutoRequest() {
+        let model = Self.model()
+        model.autoRequestConsentIfNeeded(filesTabIsSelected: false)
+        #expect(!model.isAskingConsent)
+        #expect(model.shouldAutoRequestConsent)
+        model.autoRequestConsentIfNeeded(filesTabIsSelected: true)
+        #expect(model.isAskingConsent)
+    }
+
+    @Test("同意畫面只在 Files tab 選中時由閘門呈現;設定頁撥開關的同意不會同時在隱藏的 Files tab 呈現")
+    func gatePresentsConsentOnlyWhenSelected() {
+        let model = Self.model()
+        model.setOn(true)  // 從設定頁撥開關
+        #expect(model.isAskingConsent)
+        #expect(!model.presentsConsentInFilesGate(filesTabIsSelected: false))
+        #expect(model.presentsConsentInFilesGate(filesTabIsSelected: true))
+    }
 }
