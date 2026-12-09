@@ -37,12 +37,14 @@ public final class HostServiceStatusModel {
         case unconfirmed(to: String)
         case failed(DisplayedError)
 
-        /// 結束狀態的回饋已經過時:主機現在有比它所指的版本更新的版本(`failed` 沒有版本,有新版就算)。
-        func isStale(latest: String) -> Bool {
+        /// 結束狀態的回饋已經過時(只在主機有可更新的版本時才問):
+        /// - 成功、已是最新:所指的是已安裝版本,最新版不同就過時。
+        /// - 已退回、無法確認:所指的是更新目標,可能仍是最新版,所以不由 model 清掉,畫面在結果列旁並列更新按鈕(#1231)。
+        /// - 失敗:沒有版本,有新版就清掉(含 `setChannel` 內的重讀)。
+        func isStale(latest: String?) -> Bool {
             switch self {
-            case .idle, .starting, .waitingForRestart: false
+            case .idle, .starting, .waitingForRestart, .rolledBack, .unconfirmed: false
             case .succeeded(let version), .upToDate(let version): version != latest
-            case .rolledBack(let version, _), .unconfirmed(let version): version != latest
             case .failed: true
             }
         }
@@ -128,7 +130,7 @@ public final class HostServiceStatusModel {
     /// 換回更新按鈕(#1231);進行中的階段不動。
     public func refresh() async {
         await reload()
-        if let latest = Self.newerVersion(in: content), update.isStale(latest: latest) {
+        if case .loaded(let status) = content, status.updateAvailable, update.isStale(latest: status.latestVersion) {
             update = .idle
         }
     }
@@ -227,11 +229,6 @@ public final class HostServiceStatusModel {
             }
         }
         return .unconfirmed(to: target)
-    }
-
-    private static func newerVersion(in content: Content) -> String? {
-        guard case .loaded(let status) = content, status.updateAvailable else { return nil }
-        return status.latestVersion
     }
 
     private static func content(for error: any Error) -> Content {

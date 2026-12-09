@@ -149,6 +149,95 @@ struct HostServiceStatusModelTests {
         #expect(model.canUpdate)
     }
 
+    @Test("已退回後重新整理,主機仍有同一個更新目標:結果列保留,更新仍可按(畫面並列按鈕,#1231)")
+    func rolledBackStaysButStillOffersUpdate() async throws {
+        let service = try await Self.start()
+        defer { Task { await service.stop() } }
+        let model = Self.model(service) { attempt in
+            if attempt == 1 { service.update { $0.hostServiceStatusReply = Self.rolledBack } }
+        }
+        await model.refresh()
+        await model.updateNow()
+        #expect(model.update == .rolledBack(version: "0.19.1", runningVersion: "0.19.0"))
+
+        await model.refresh()
+
+        #expect(model.update == .rolledBack(version: "0.19.1", runningVersion: "0.19.0"))
+        #expect(model.canUpdate)
+    }
+
+    @Test("無法確認後重新整理,主機仍是舊版且有更新:結果列保留,更新仍可按(#1231)")
+    func unconfirmedStaysButStillOffersUpdate() async throws {
+        let service = try await Self.start()
+        defer { Task { await service.stop() } }
+        let model = Self.model(service)
+        await model.refresh()
+        await model.updateNow()
+
+        await model.refresh()
+
+        #expect(model.update == .unconfirmed(to: "0.19.1"))
+        #expect(model.canUpdate)
+    }
+
+    @Test("失敗後任何一次重新整理只要有更新就清掉失敗,回到按鈕(含 setChannel 內的重讀,#1231)")
+    func failedClearsOnRefreshWhenUpdateAvailable() async throws {
+        let service = try await Self.start()
+        defer { Task { await service.stop() } }
+        let model = Self.model(service)
+        await model.refresh()
+        service.update { $0.hostServiceErrorCode = "update_failed" }
+        await model.updateNow()
+        guard case .failed = model.update else { Issue.record("應失敗"); return }
+        #expect(model.canUpdate)
+
+        service.update { $0.hostServiceErrorCode = nil }
+        await model.refresh()
+
+        #expect(model.update == .idle)
+        #expect(model.canUpdate)
+    }
+
+    @Test("已是最新的回饋:最新版相同時保留、出現更新的版本才清掉(#1231)")
+    func upToDateComparesVersions() async throws {
+        let service = try await Self.start()
+        defer { Task { await service.stop() } }
+        let model = Self.model(service)
+        await model.refresh()
+        service.update {
+            $0.hostServiceUpdateReply = #"{"type":"host_service.update.result","outcome":"up_to_date","from_version":"0.19.0","to_version":"0.19.0"}"#
+        }
+        await model.updateNow()
+        #expect(model.update == .upToDate(version: "0.19.0"))
+
+        // 最新版仍是 0.19.1(≠ 0.19.0)有更新 → 清掉。
+        await model.refresh()
+        #expect(model.update == .idle)
+    }
+
+    @Test("更新進行中(等待重啟)重新整理不會把進度清掉(#1231)")
+    func refreshDoesNotClearWaitingForRestart() async throws {
+        let service = try await Self.start()
+        defer { Task { await service.stop() } }
+        let connection = HTTPSHostConnection(address: service.address, deviceToken: { "token-ok" })
+        let box = ModelBox()
+        let observed = PhaseLog()
+        let model = HostServiceStatusModel(
+            connection: connection,
+            sleep: { _ in
+                await box.model?.refresh()
+                observed.record(await box.model?.update)
+                throw CancellationError()
+            },
+            restartPollInterval: .seconds(3), restartLimit: .seconds(9))
+        box.model = model
+        await model.refresh()
+
+        await model.updateNow()
+
+        #expect(observed.values == [.waitingForRestart(to: "0.19.1")])
+    }
+
     @Test("立即更新後新版起不來：重新連線仍是舊版、狀態出現這次的退回，顯示已退回")
     func updateRolledBack() async throws {
         let service = try await Self.start()
@@ -288,4 +377,17 @@ private final class SleepCounter: Sendable {
             return $0
         }
     }
+}
+
+@MainActor
+private final class ModelBox { var model: HostServiceStatusModel? }
+
+private final class PhaseLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var items: [HostServiceStatusModel.UpdatePhase] = []
+    func record(_ phase: HostServiceStatusModel.UpdatePhase?) {
+        guard let phase else { return }
+        lock.lock(); items.append(phase); lock.unlock()
+    }
+    var values: [HostServiceStatusModel.UpdatePhase] { lock.lock(); defer { lock.unlock() }; return items }
 }
