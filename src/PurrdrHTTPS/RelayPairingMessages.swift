@@ -72,6 +72,8 @@ public enum RelayPairingFailure: String, Equatable, Sendable {
     case rateLimited = "rate_limited"
     /// 主機上沒有已核准的裝置:先在主機上用 `purrdr` 配對第一台。
     case noApprovedDevice = "no_approved_device"
+    /// 主機上有已核准的裝置,但都是唯讀(沒人能核准新裝置;purrdr.host#312):在主機產生非唯讀的配對碼,或改用 SSH 配對。
+    case noApproverAvailable = "no_approver_available"
     case unsupportedVersion = "unsupported_version"
     case invalidMessage = "invalid_message"
     case pairingUnavailable = "pairing_unavailable"
