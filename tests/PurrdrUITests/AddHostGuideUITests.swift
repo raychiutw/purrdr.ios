@@ -200,6 +200,7 @@ final class AddHostGuideUITests: XCTestCase {
             let panelHeight = app.descendants(matching: .any)["guide.panel"].firstMatch.frame.height
             if size == nil {
                 XCTAssertLessThan(panelHeight, 250, "預設字級的面板要貼合內容")
+                XCTAssertGreaterThan(app.buttons["guide.next"].frame.width, 300, "面板內的主要按鈕要撐滿面板寬度(不是縮成膠囊)")
             } else {
                 XCTAssertLessThanOrEqual(panelHeight, 360 + 28 + 1, "AX5 的面板高度上限 360(含內距)")
                 XCTAssertTrue(app.buttons["guide.next"].isHittable, "AX5 下 guide.next 要點得到(可捲到)")
