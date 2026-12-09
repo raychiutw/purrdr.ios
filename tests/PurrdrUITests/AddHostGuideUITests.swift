@@ -222,7 +222,14 @@ final class AddHostGuideUITests: XCTestCase {
             let activate = app.buttons["hostEditor.relay.activate"]
             XCTAssertTrue(app.scrollIntoView(activate, search: .down, limit: 6, timeout: 5), "選了中繼模式沒有出現啟用按鈕")
             activate.tap()
-            // 啟用完成就存下並回到設定根頁;再開這台主機的連線設定,看到它已經是中繼模式。
+            // 啟用完成後停在編輯頁(#1198):看得到完成狀態,按「Done」才回主機頁。
+            XCTAssertTrue(app.descendants(matching: .any)["hostEditor.relay.done"].firstMatch.waitUntilExists(timeout: 30), "啟用成功後沒有停在原頁顯示完成\n\(app.debugDescription)")
+            XCTAssertFalse(app.buttons["hostEditor.relay.activate"].exists, "完成後啟用鈕還在")
+            XCTAssertTrue(app.navigationBars["Connection Settings"].exists, "完成後不該自動離開編輯頁")
+            let finish = app.buttons["hostEditor.relay.finish"]
+            XCTAssertTrue(app.scrollIntoView(finish, search: .down, limit: 6, timeout: 5), "完成後沒有「Done」按鈕")
+            finish.tap()
+            // 已存下並回到主機頁;再開這台主機的連線設定,看到它已經是中繼模式。
             app.openHostDetail("Studio")
             app.overviewRow("hosts.connection").tap()
             XCTAssertTrue(app.descendants(matching: .any)["hostEditor.relay.current"].firstMatch.waitUntilExists(timeout: 15), "啟用後這台主機沒有變成中繼模式\n\(app.debugDescription)")

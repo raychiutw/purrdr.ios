@@ -249,6 +249,12 @@ public final class RelayActivationModel {
         phase = .done
     }
 
+    /// 使用者在完成畫面按「完成」(#1198):交出已存下的主機,由編輯頁回到主機頁;還沒完成就沒有。
+    /// 已經在 `activate` 存下了,所以系統返回鍵不需要再儲存,效果與按「完成」相同。
+    public func finish() -> HostConfiguration? {
+        phase == .done ? activatedHost : nil
+    }
+
     /// 撤銷剛登記的配對,在不繼承取消的獨立 Task 裡做完才返回。
     private func revoke(_ address: RelayAddress) async {
         let discard = self.discard
