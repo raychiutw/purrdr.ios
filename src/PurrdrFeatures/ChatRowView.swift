@@ -58,11 +58,21 @@ struct ChatRowView: View {
         switch line {
         case .title(let text):
             // 按鈕列的 label 會被 tint 染成主色;`.primary` 在按鈕裡解析成 tint,要用 `Color.primary`。
-            Text(verbatim: text)
-                .font(.headline)
-                .foregroundStyle(Color.primary)
-                .lineLimit(lineLimit)
-                .fixedSize(horizontal: false, vertical: isStacked)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(verbatim: text)
+                    .font(.headline)
+                    .foregroundStyle(Color.primary)
+                    .lineLimit(lineLimit)
+                    .fixedSize(horizontal: false, vertical: isStacked)
+                if content.isPinned {
+                    // 釘選圖示(#1226):只是視覺標示,VoiceOver 由列的句子念「Pinned」。
+                    Image(systemName: "pin.fill")
+                        .font(.caption)
+                        .foregroundStyle(Color.secondaryText)
+                        .accessibilityHidden(true)
+                        .accessibilityIdentifier("chatRow.pinned")
+                }
+            }
         case .location(let text):
             // 單一列表(#1224)第二行:主機 · Workspace · Agent 短名;一般字級一行,AX 字級折行不截斷。
             Text(verbatim: text)
@@ -139,6 +149,7 @@ struct ChatRowView: View {
     static func accessibilityText(_ tab: SpacesTab, justNow: Bool = false) -> String {
         let first = tab.tabName ?? tab.contentTitle
         var parts: [String?] = [first, first == tab.contentTitle ? nil : tab.contentTitle]
+        if tab.pinnedAt != nil { parts.append(String(localized: "Pinned")) }
         // 單一列表(#1224):一列一句,念完整主機名(縮寫只給畫面)與 Workspace;沒有段落標題,所以沒有 VoiceOver 標題轉子。
         if let hostName = tab.hostName, let workspace = tab.workspace {
             parts.append(String(localized: "On \(hostName), \(workspace)"))

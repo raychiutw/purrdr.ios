@@ -143,6 +143,16 @@ extension View {
                 buttons.view(for: entry, tab: tab, chats: chats, openInNewWindow: openInNewWindow, newChatHere: newChatHere)
             }
         }
+        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+            // 左滑釘選與取消(#1226);沒有聊天(只有終端機)的 Tab 不能釘。
+            if let chats, !chats.sessionIDs.isEmpty {
+                let pinned = chats.actions.arePinned(sessionIDs: chats.sessionIDs)
+                Button(pinned ? "Unpin" : "Pin", systemImage: pinned ? "pin.slash" : "pin") {
+                    chats.actions.togglePin(sessionIDs: chats.sessionIDs)
+                }
+                .accessibilityIdentifier("swipe.pin")
+            }
+        }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             if let tab {
                 WorkspaceButtons(target: target, host: host, snapshot: snapshot, presentation: presentation)

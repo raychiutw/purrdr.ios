@@ -5,11 +5,11 @@ import PurrdrFeatures
 import PurrdrTestSupport
 import Testing
 
-/// 聊天列表最上面的「需要你」段落與「剛剛」(#531):內容、排序(新的在前)、搜尋、沒有時不顯示、仍留在原本段落。
+/// 需要你的聊天(#531、#1225):沒有獨立段落,只在單一列表依「需要你優先」排序出現;「剛剛」標記指向最新轉變的那一列。
 ///
 /// 錄製的 snapshot:`w1:p6`(tab t6)idle,`w1:pA`(tA)、`w1:pB`(tB)working;改動：pA、pB 改成需要你。
 @MainActor
-@Suite("聊天列表的需要你段落")
+@Suite("聊天列表的需要你")
 struct NeedsYouSectionTests {
     static func model(blocked: [String] = ["w1:pA", "w1:pB"]) async -> HostsModel {
         await SpacesViewTests.model { response in
@@ -34,112 +34,74 @@ struct NeedsYouSectionTests {
             hosts: [.init(host: .demo, blocked: panes.map { .init(paneID: $0, isMuted: muted.contains($0)) })], current: current))
     }
 
-    @Test("靜音的聊天不列進段落")
-    func mutedChatsAreExcluded() async throws {
+    static func keys(_ model: HostsModel) -> [String] { model.agentList.chatRows.map(\.key) }
+
+    @Test("需要你的聊天只在單一列表裡,排在沒有需要你的前面(沒有獨立段落)")
+    func blockedChatsLeadTheSingleList() async {
         let model = await Self.model()
-        Self.drive(model, ["w1:pA", "w1:pB"], muted: ["w1:pA"])
+        let keys = Self.keys(model)
 
-        let section = try #require(model.agentList.needsYouSection)
-
-        #expect(section.rows.map(\.tab.key) == ["w1:tB"])
+        #expect(keys.filter { $0 == "w1:tA" || $0 == "w1:tB" }.count == 2, "每個需要你的聊天只出現一次")
+        #expect(Set(keys.prefix(2)) == ["w1:tA", "w1:tB"], "需要你的在前:\(keys)")
+        #expect(keys.contains("w1:t6"))
     }
 
-    @Test("目前開著的聊天(iPad 寬視窗)不列進段落;只剩它時整段不顯示")
-    func currentChatIsExcluded() async throws {
-        let model = await Self.model()
-        Self.drive(model, ["w1:pA", "w1:pB"], current: [ChatRoute(host: .demo, paneID: "w1:pA")])
-        #expect(model.agentList.needsYouSection?.rows.map(\.tab.key) == ["w1:tB"])
-
-        Self.drive(model, ["w1:pA"], current: [ChatRoute(host: .demo, paneID: "w1:pA")])
-        #expect(model.agentList.needsYouSection == nil)
-    }
-
-    @Test("內容:需要你的聊天各一列(Tab 列)")
-    func listsBlockedChats() async throws {
-        let model = await Self.model()
-        Self.drive(model, ["w1:pA", "w1:pB"])
-
-        let section = try #require(model.agentList.needsYouSection)
-
-        #expect(section.rows.count == 2)
-        #expect(Set(section.rows.map(\.tab.key)) == ["w1:tA", "w1:tB"])
-    }
-
-    @Test("沒有需要你的聊天時整段不顯示")
-    func hiddenWhenNoneBlocked() async {
+    @Test("沒有需要你的聊天時,列表仍照排序列出(進行中在前)")
+    func noneBlocked() async {
         let model = await Self.model(blocked: [])
 
-        #expect(model.agentList.needsYouSection == nil)
+        #expect(Self.keys(model).count == model.agentList.spacesSections.flatMap(\.tabs).count)
+        #expect(Set(Self.keys(model).prefix(2)) == ["w1:tA", "w1:tB"], "進行中的在閒置前面")
     }
 
-    @Test("排序:新變成需要你的在前")
-    func newestFirst() async throws {
+    @Test("搜尋與主機篩選套用在單一列表")
+    func searchAndHostFilterApply() async throws {
+        let model = await Self.model()
+        let target = try #require(model.agentList.chatRows.first { $0.key == "w1:tB" })
+
+        model.agentList.query = try #require(target.searchTerms.first)
+        #expect(Self.keys(model) == ["w1:tB"])
+
+        model.agentList.query = "查無此聊天 zzz"
+        #expect(Self.keys(model).isEmpty)
+
+        model.agentList.query = ""
+        model.agentList.currentHost = .host(UUID())
+        #expect(model.agentList.chatRows.isEmpty, "別台主機沒有列")
+    }
+
+    @Test("「剛剛」:指向最新轉變成需要你的那一列")
+    func justNowIsLatestTransition() async {
         let model = await Self.model()
         Self.order(model, ["w1:pA", "w1:pB"])
 
-        let section = try #require(model.agentList.needsYouSection)
-
-        #expect(section.rows.map(\.tab.key) == ["w1:tB", "w1:tA"])
-    }
-
-    @Test("「剛剛」:只有最新轉變成需要你的那一列")
-    func justNowIsLatestTransition() async throws {
-        let model = await Self.model()
-        Self.order(model, ["w1:pA", "w1:pB"])
-
-        let section = try #require(model.agentList.needsYouSection)
-
-        #expect(section.rows.map(\.isJustNow) == [true, false])
+        #expect(model.agentList.justNowTabID == "\(HostSelection.demo.storedValue)/w1:tB")
     }
 
     @Test("「剛剛」:一開始就需要你的(不是看著它轉變的)沒有標記")
-    func noJustNowWithoutTransition() async throws {
+    func noJustNowWithoutTransition() async {
         let model = await Self.model()
         model.agentList.needsYou.apply(.init(
             hosts: [.init(host: .demo, blocked: [.init(paneID: "w1:pA", isMuted: false), .init(paneID: "w1:pB", isMuted: false)])],
             current: []))
 
-        let section = try #require(model.agentList.needsYouSection)
-
-        #expect(section.rows.allSatisfy { !$0.isJustNow })
+        #expect(model.agentList.justNowTabID == nil)
     }
 
-    @Test("這些列仍留在原本的「主機 · Workspace」段落")
-    func rowsStayInWorkspaceSections() async throws {
+    @Test("聊天排序改變列表順序(需要你優先 → 名稱)")
+    func chatSortChangesRows() async {
         let model = await Self.model()
-        Self.drive(model, ["w1:pA", "w1:pB"])
+        let first = Self.keys(model)
+        model.agentList.chatSort = .name
 
-        _ = try #require(model.agentList.needsYouSection)
-
-        let keys = model.agentList.spacesSections.flatMap(\.tabs).map(\.key)
-        #expect(keys.contains("w1:tA") && keys.contains("w1:tB"))
+        #expect(Self.keys(model).count == first.count)
+        #expect(model.agentList.chatRows.map { $0.tabName ?? $0.contentTitle } == model.agentList.chatRows.map { $0.tabName ?? $0.contentTitle }.sorted {
+            $0.compare($1, options: [.caseInsensitive, .diacriticInsensitive, .numeric]) == .orderedAscending
+        })
     }
 
-    @Test("搜尋時這段也套用搜尋;都不符合就不顯示")
-    func searchAppliesToSection() async throws {
-        let model = await Self.model()
-        Self.drive(model, ["w1:pA", "w1:pB"])
-        let target = try #require(model.agentList.needsYouSection?.rows.first { $0.tab.key == "w1:tB" }?.tab)
-
-        model.agentList.query = try #require(target.searchTerms.first)
-        #expect(model.agentList.needsYouSection?.rows.map(\.tab.key) == ["w1:tB"])
-
-        model.agentList.query = "查無此聊天 zzz"
-        #expect(model.agentList.needsYouSection == nil)
-    }
-
-    @Test("不受主機篩選影響:所有主機需要你的都列")
-    func ignoresHostFilter() async throws {
-        let model = await Self.model()
-        Self.drive(model, ["w1:pA", "w1:pB"])
-        model.agentList.currentHost = .host(UUID())
-
-        #expect(model.agentList.needsYouSection?.rows.count == 2)
-    }
-
-    @Test("標題帶數量;「剛剛」有固定文字(畫面與 VoiceOver 共用)")
+    @Test("「剛剛」有固定文字(畫面與 VoiceOver 共用)")
     func texts() {
-        #expect(NeedsYouSection.title(count: 2).contains("2"))
         #expect(NeedsYouSection.justNowText == String(localized: "Just now"))
     }
 }

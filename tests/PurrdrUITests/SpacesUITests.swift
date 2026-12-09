@@ -156,7 +156,6 @@ final class SpacesUITests: XCTestCase {
             app.navigationBars.buttons.element(boundBy: 0).tap()
 
             XCTAssertTrue(app.reveal(app.element("spaces.tab.demo/w2:t2")), "沒有第二個 Tab")
-            XCTAssertTrue(app.descendants(matching: .any)["needsYou.section"].firstMatch.waitUntilExists(timeout: 10), "沒有需要你段落")
             let first = app.element("spaces.tab.demo/w2:t1")
             XCTAssertTrue(app.reveal(first))
             first.swipeLeft()

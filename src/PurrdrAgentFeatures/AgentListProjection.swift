@@ -24,6 +24,22 @@ package enum AgentListProjection {
         /// 離開期間的輪數(pane id → 輪數;已算出才有，#308)。
         package var awayTurns: [String: Int] = [:]
 
+        package init(
+            host: HostSelection, label: HostLabel? = nil, name: String = "", icon: HostIcon = .default, snapshot: HostSnapshot?,
+            previews: [String: MessagePreview], preferences: ChatPreferences = ChatPreferences(), now: Date = Date(),
+            awayTurns: [String: Int] = [:]
+        ) {
+            self.host = host
+            self.label = label
+            self.name = name
+            self.icon = icon
+            self.snapshot = snapshot
+            self.previews = previews
+            self.preferences = preferences
+            self.now = now
+            self.awayTurns = awayTurns
+        }
+
         /// 已跨過離開期間門檻的開啟紀錄數(`now` 唯一會影響投影的地方)。
         package var awayCrossedCount: Int {
             preferences.opened.values.reduce(0) { $0 + (now.timeIntervalSince($1) >= AwaySummary.threshold ? 1 : 0) }

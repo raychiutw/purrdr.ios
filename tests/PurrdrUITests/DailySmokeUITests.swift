@@ -39,6 +39,38 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(ledger.label.contains("Done"), "列沒有狀態文字:\(ledger.label)")
             XCTAssertTrue(ledger.label.contains("On Demo, ledger"), "列的朗讀句沒有主機與 workspace:\(ledger.label)")
         }
+        step("釘選:長按釘選、左滑取消、左滑釘選、長按取消(#1226)") {
+            XCTAssertFalse(app.element("pinned.header").exists, "沒有釘選時不該有已釘選組")
+            // 每次都重新查詢列(釘選後列移到已釘選組,舊的查詢結果可能指到舊位置)。
+            func row() -> XCUIElement { app.element("spaces.tab.demo/w1:t1") }
+            XCTAssertTrue(app.reveal(row()))
+            row().press(forDuration: 1.0)
+            let pin = app.buttons["Pin"].firstMatch
+            XCTAssertTrue(pin.waitUntilExists(timeout: 10), "長按選單沒有「Pin」")
+            pin.tap()
+            XCTAssertTrue(app.element("pinned.header").waitUntilExists(timeout: 10), "釘選後沒有已釘選組")
+            XCTAssertTrue(UITestWait.until(timeout: 10) { row().label.contains("Pinned") }, "釘選後列的朗讀句沒有「Pinned」:\(row().label)")
+            // 左滑(往右撥)取消釘選。
+            row().swipeRight()
+            let unpin = app.buttons["Unpin"].firstMatch
+            XCTAssertTrue(unpin.waitUntilExists(timeout: 10), "左滑沒有「Unpin」")
+            unpin.tap()
+            XCTAssertTrue(app.element("pinned.header").waitUntilGone(timeout: 10), "取消釘選後已釘選組還在")
+            // 左滑釘選。
+            XCTAssertTrue(app.reveal(row()), "取消釘選後列不見了")
+            row().swipeRight()
+            let swipePin = app.buttons["Pin"].firstMatch
+            XCTAssertTrue(swipePin.waitUntilExists(timeout: 10), "左滑沒有「Pin」")
+            swipePin.tap()
+            XCTAssertTrue(app.element("pinned.header").waitUntilExists(timeout: 10), "左滑釘選後沒有已釘選組")
+            // 長按取消,回到沒有釘選。
+            row().press(forDuration: 1.0)
+            let menuUnpin = app.buttons["Unpin"].firstMatch
+            XCTAssertTrue(menuUnpin.waitUntilExists(timeout: 10), "長按選單沒有「Unpin」")
+            menuUnpin.tap()
+            XCTAssertTrue(app.element("pinned.header").waitUntilGone(timeout: 10), "長按取消後已釘選組還在")
+            XCTAssertTrue(app.reveal(ledger), "取消釘選後列不見了")
+        }
         step("搜尋篩選列表") {
             let search = app.revealChatSearch()
             XCTAssertTrue(search.waitUntilExists(timeout: 5), "沒有搜尋欄")
@@ -227,16 +259,18 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.conversationBar.waitUntilExists(timeout: 10), "點橫幅後沒有開出 notes 聊天")
             XCTAssertTrue(app.element("needsYou.banner").waitUntilGone(timeout: 5), "已經在那個聊天,橫幅該消失")
         }
-        step("返回後列表最上面有「需要你」段落") {
+        step("返回後需要你的聊天排在列表前面,沒有獨立的「需要你」段落(#1225)") {
             back(app)
-            let section = app.element("needsYou.section")
-            XCTAssertTrue(section.waitUntilExists(timeout: 10), "返回後列表沒有「需要你」段落")
-            XCTAssertTrue(section.wait(for: NSPredicate(format: "label CONTAINS '2 chats need you'"), timeout: 10), "段落沒有列出 weather-app 與 notes:\(section.label)")
-            XCTAssertTrue(app.element("needsYou.tab.demo/w3:t1").waitUntilExists(timeout: 5), "段落裡沒有 notes")
+            let notes = app.element("spaces.tab.demo/w3:t1")
+            XCTAssertTrue(app.reveal(notes), "返回後列表沒有 notes")
+            XCTAssertTrue(notes.label.contains("Needs You"), "notes 沒有需要你的狀態:\(notes.label)")
+            XCTAssertFalse(app.element("needsYou.section").exists, "不該再有獨立的「需要你」段落")
+            XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "spaces.tab.demo/w2:t1").count, 1, "weather-app 在列表中只該出現一次")
+            XCTAssertLessThan(app.element("spaces.tab.demo/w2:t1").frame.minY, app.element(ledgerID).frame.minY, "需要你的聊天沒有排在完成的前面")
         }
         // 接在最後(會改 weather-app 的狀態):從「需要你」段落打開 weather-app,subagent 卡、回答 Bash 權限。
-        step("從需要你段落開 weather-app:subagent 卡展開") {
-            app.element("needsYou.tab.demo/w2:t1").tapWhenReady()
+        step("從列表開 weather-app:subagent 卡展開") {
+            app.element("spaces.tab.demo/w2:t1").tapWhenReady()
             XCTAssertTrue(app.staticTexts["Check how the widget refreshes"].waitUntilExists(timeout: 10), "沒有 subagent 卡")
             let subagentCard = app.element("conversation.subagent").firstMatch
             XCTAssertTrue(subagentCard.waitUntilExistsAndSettled(timeout: 5), "沒有 subagent 卡片")

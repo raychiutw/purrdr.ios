@@ -725,13 +725,15 @@ struct AddHostGuideView: View {
     private var glassPanel: some View {
         GlassEffectContainer {
             // 大字級時選項比螢幕高:放得下就照原樣,放不下改成面板內捲動。
-            ViewThatFits(in: .vertical) {
-                panelStack
-                ScrollView { panelStack }
-                    .scrollBounceBehavior(.basedOnSize)
-                    .frame(maxHeight: 360)
-            }
-            .padding(14)
+            // 不用 ViewThatFits(#1204):Xcode 27.0 的 Dynamic Type 稽核對它挑中的子樹會誤報 guide.next「字級部分不支援」。
+            // 已排除是字級被固定:按鈕實際有放大(78pt、121pt、折行 183pt),且只拿掉 ViewThatFits 稽核就轉綠。
+            // 不量測、不回寫狀態:fixedSize 取 ScrollView 的內容理想高度,frame(maxHeight:) 先把它限在 360,
+            // 所以首幀就貼合內容,放不下才在面板內捲動。
+            ScrollView { panelStack }
+                .scrollBounceBehavior(.basedOnSize)
+                .frame(maxHeight: 360)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(14)
             .frame(maxWidth: 560)
             .glassEffect(.regular, in: .rect(cornerRadius: 32))
             .accessibilityElement(children: .contain)

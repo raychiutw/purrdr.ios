@@ -298,7 +298,11 @@ public final class MergedAgentListModel {
     /// 一次投影的結果(#583):Spaces 段落、需要你段落與「離開期間」的列共用。
     private struct Projection {
         var spaces: [SpacesSection]
-        var needsYou: NeedsYouSection?
+        var pinned: [SpacesTab]
+        /// 已釘選以外的聊天,依聊天排序排好(#1225);需要你的聊天只在這裡,不另成段落。
+        var rows: [SpacesTab]
+        /// 最新轉變成需要你的那一列的 Tab id(「剛剛」標記);沒有時 `nil`。
+        var justNowTabID: String?
         var away: [ChatRoute]
     }
 
@@ -308,7 +312,7 @@ public final class MergedAgentListModel {
         var currentHost: HostSelection?
         var query: String
         var visible: Set<ChatRoute>
-        var order: [ChatRoute]
+        var chatSort: ChatSortOrder
         var justNow: ChatRoute?
     }
 
@@ -324,22 +328,26 @@ public final class MergedAgentListModel {
         let all = projectionSources
         let key = ProjectionKey(
             sources: all, selected: selected, currentHost: currentHost, query: query, visible: visibleChats,
-            order: needsYou.others.map(\.route), justNow: needsYou.latest?.route)
+            chatSort: chatSort, justNow: needsYou.latest?.route)
         if let cache = projectionCache, cache.key == key { return cache.value }
         projectionCount += 1
         let filtered = currentHost.map { host in all.filter { $0.host == host } } ?? all
-        // 基礎投影只算一次:Spaces(依主機篩選)與「需要你」(所有主機)各自在它上面過濾(#583)。
+        // 基礎投影只算一次:Spaces(依主機篩選)與已釘選組(不受主機篩選)各自在它上面過濾(#583)。
         basePassCount += 1
         let base = AgentListProjection.allSpacesSections(sources: all, visible: key.visible)
         let spaces = AgentListProjection.filter(currentHost.map { host in base.filter { $0.host == host } } ?? base, query: query)
-        let needsYouTabs = (currentHost == nil ? spaces : AgentListProjection.filter(base, query: query)).flatMap(\.tabs)
         let away = filtered.flatMap { source in
             (source.snapshot?.agents ?? []).filter { ChatUnread.State(agent: $0, source: source, visible: key.visible).isAway }
                 .map { ChatRoute(host: source.host, paneID: $0.paneID) }
         }
-        let value = Projection(
-            spaces: spaces, needsYou: AgentListProjection.needsYouSection(tabs: needsYouTabs, order: key.order, justNow: key.justNow),
-            away: away)
+        // 已釘選組不受主機篩選影響(ADR-0032),只套用搜尋;在排序(之後的聊天排序)之前就從全部 Tab 切出來。
+        let pinned = AgentListProjection.pinnedTabs(from: AgentListProjection.filter(base, query: query).flatMap(\.tabs))
+        // 已釘選的 Tab 只出現在已釘選組;其餘依聊天排序排成單一列表(「需要你優先」是順序、不是段落)。
+        let rows = ChatSort.ordered(spaces.flatMap(\.tabs).filter { $0.pinnedAt == nil }, by: chatSort)
+        let justNowTabID = key.justNow.flatMap { route in
+            rows.first { $0.host == route.host && $0.blockedPaneIDs.contains(route.paneID) }?.id
+        }
+        let value = Projection(spaces: spaces, pinned: pinned, rows: rows, justNowTabID: justNowTabID, away: away)
         projectionCache = (key, value)
         return value
     }
@@ -347,9 +355,15 @@ public final class MergedAgentListModel {
     /// Spaces(#275、#501 起聊天唯一的呈現):每個「主機 · workspace」一段，段內每個 Tab 一列;套用目前主機與搜尋(主機、workspace、Tab 名稱,#391)。
     public var spacesSections: [SpacesSection] { projection.spaces }
 
-    /// 列表最上面的「需要你」段落(#531):所有主機(不受主機篩選)需要你的聊天、套用搜尋;
-    /// 排序與「剛剛」來自 `needsYou`(沒有人驅動它時照列表順序、沒有「剛剛」)。沒有時 `nil`。
-    public var needsYouSection: NeedsYouSection? { projection.needsYou }
+    /// 已釘選組(#1226、ADR-0032):列表最上面,不受目前主機篩選影響,依釘選順序(新釘的在最後);沒有釘選時是空的。
+    /// 這些 Tab 同時還在 `spacesSections` 裡(畫面列出時略過 `pinnedAt` 有值的)。
+    public var pinnedTabs: [SpacesTab] { projection.pinned }
+
+    /// 已釘選組以外的聊天,依聊天排序(#1225)排好的單一列表(套用目前主機與搜尋)。
+    public var chatRows: [SpacesTab] { projection.rows }
+
+    /// 最新轉變成需要你的那一列(`needsYou.latest`)的 Tab id,畫面標「剛剛」;沒有時 `nil`。
+    public var justNowTabID: String? { projection.justNowTabID }
 
     /// 有「離開期間」徽章的聊天(套用目前主機);變動時才重算輪數(#308)。
     public var awayRoutes: [ChatRoute] { projection.away }
