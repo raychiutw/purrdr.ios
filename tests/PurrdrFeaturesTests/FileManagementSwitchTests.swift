@@ -139,4 +139,71 @@ struct FileManagementSwitchTests {
         await gate.refresh()
         #expect(gate.state == .available)
     }
+
+    // MARK: 檔案 tab 發現開關沒開時自動要求同意(#1251)
+
+    @Test("第一次進來(沒同意、沒「之後再說」):自動要求同意,同意畫面跳出,開關仍關著")
+    func autoRequestsConsentOnFirstVisit() {
+        let model = Self.model()
+        #expect(model.shouldAutoRequestConsent)
+        model.autoRequestConsentIfNeeded()
+        #expect(model.isAskingConsent)
+        #expect(!model.isOn)
+    }
+
+    @Test("取消後本次不再自動彈出;重新進入檔案 tab(resetAutoPrompt)才會再問,且不改任何紀錄")
+    func cancelSuppressesAutoPromptForThisVisit() {
+        let model = Self.model()
+        model.autoRequestConsentIfNeeded()
+        model.cancelConsent()
+        #expect(!model.shouldAutoRequestConsent)
+        model.autoRequestConsentIfNeeded()
+        #expect(!model.isAskingConsent)
+        #expect(!model.hasConsent && !model.isDeferred)
+        model.resetAutoPrompt()
+        #expect(model.shouldAutoRequestConsent)
+    }
+
+    @Test("「之後再說」被記住:本次與往後都不自動彈出(重新進入也不會)")
+    func deferredNeverAutoPrompts() {
+        let model = Self.model()
+        model.autoRequestConsentIfNeeded()
+        model.deferForLater()
+        model.resetAutoPrompt()
+        #expect(!model.shouldAutoRequestConsent)
+        model.autoRequestConsentIfNeeded()
+        #expect(!model.isAskingConsent)
+    }
+
+    @Test("已同意過、之後在設定關掉:不自動彈;按「開啟」直接打開、不問同意")
+    func consentedThenOffOpensDirectly() {
+        let model = Self.model()
+        model.setOn(true)
+        model.confirmConsent()
+        model.setOn(false)
+        #expect(!model.shouldAutoRequestConsent)
+        model.autoRequestConsentIfNeeded()
+        #expect(!model.isAskingConsent)
+        model.setOn(true)
+        #expect(!model.isAskingConsent)
+        #expect(model.isOn)
+    }
+
+    @Test("已經開著不自動彈")
+    func alreadyOnDoesNotPrompt() {
+        let model = Self.model(InMemoryFileManagementSettings(on: ["host-a"]))
+        #expect(!model.shouldAutoRequestConsent)
+    }
+
+    @Test("各主機獨立:A 同意不讓 B 跳過同意,B 照樣自動彈出")
+    func autoPromptIsPerHost() {
+        let store = InMemoryFileManagementSettings()
+        let a = FileManagementSwitchModel(store: store, hostKey: "a")
+        let b = FileManagementSwitchModel(store: store, hostKey: "b")
+        a.autoRequestConsentIfNeeded()
+        a.confirmConsent()
+        #expect(b.shouldAutoRequestConsent)
+        b.autoRequestConsentIfNeeded()
+        #expect(b.isAskingConsent)
+    }
 }

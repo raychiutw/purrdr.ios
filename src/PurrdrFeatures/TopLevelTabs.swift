@@ -79,6 +79,7 @@ struct FilesTab: View {
             } else {
                 FileManagementGateView(
                     gate: hosts.selectedFileManagementGate,
+                    switchModel: hosts.selectedFileManagementSwitch,
                     unavailableContent: { unavailableContent(picker: hosts.screens.selectedHostPicker()) },
                     available: { FilesScreen(hosts: hosts, picker: hosts.screens.selectedHostPicker(), actions: actions, path: $folderPath) })
                     .id(hosts.selection)
@@ -122,6 +123,8 @@ struct TrafficTab: View {
 /// 進來與回到前景都重新判斷;文字白話、只給可拷貝的指令。
 private struct FileManagementGateView<Available: View>: View {
     let gate: FileManagementGate
+    /// 同一台主機的開關與同意(設定頁共用,#1251)。
+    let switchModel: FileManagementSwitchModel
     let unavailableContent: () -> TopBarContent
     let available: () -> Available
     @Environment(\.scenePhase) private var scenePhase
@@ -147,10 +150,25 @@ private struct FileManagementGateView<Available: View>: View {
                 .accessibilityIdentifier("files.unsupported")
                 .topBarPage(unavailableContent())
             case .switchedOff:
-                TabUnavailableView(
-                    title: "File Management Is Off", systemImage: "folder",
-                    message: "Turn on File Management for this host in Settings.", identifier: "files.switchedOff")
-                    .topBarPage(unavailableContent())
+                ContentUnavailableView {
+                    Label("File Management Isn’t On Yet", systemImage: "folder")
+                } description: {
+                    Text("Turn it on to see the files on this host.")
+                } actions: {
+                    Button("Turn On File Management") { switchModel.setOn(true) }
+                        .primaryInlineButton()
+                        .accessibilityIdentifier("files.switchedOff.enable")
+                }
+                .accessibilityIdentifier("files.switchedOff")
+                .topBarPage(unavailableContent())
+                .sheet(
+                    isPresented: Binding(get: { switchModel.isAskingConsent }, set: { if !$0 { switchModel.cancelConsent() } })
+                ) {
+                    FileManagementConsentSheet(model: switchModel)
+                }
+                // 第一次進來(沒同意、沒「之後再說」)自動問一次;規則在 model(#1251)。檢查中不會到這裡,所以不會閃出同意畫面。
+                .onAppear { switchModel.autoRequestConsentIfNeeded() }
+                .onDisappear { switchModel.resetAutoPrompt() }
             case .offline:
                 TabUnavailableView(
                     title: "Can’t Reach This Host", systemImage: "wifi.slash",

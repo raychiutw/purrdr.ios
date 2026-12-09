@@ -328,7 +328,7 @@ final class DailySmokeUITests: XCTestCase {
     @MainActor
     func testTabsAndSignedOutAccount() {
         // `-uiTestingNoMember`:沒登入,Apple／Google 按鈕直接登入假後台;登入頁查無會員(404 member_not_found),加入頁照舊新建(#453)。
-        let app = XCUIApplication.launchUITesting(flags: [.uiTestingNoMember, .demoDeviceApproval])
+        let app = XCUIApplication.launchUITesting(flags: [.uiTestingNoMember, .demoDeviceApproval, .uiTestingFileManagementOff])
 
         // 新裝置核准(#904):開 app 就有一支新裝置在等。輸入 6 位數:先錯一次(說明不符)、再輸入新裝置畫面上的數字允許。
         step("新裝置核准:輸入數字、錯一次、允許") {
@@ -351,7 +351,18 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.buttons["toolbar.newChat"].firstMatch.waitUntilExists(timeout: 10), "聊天 tab 沒有新增聊天")
             XCTAssertFalse(app.buttons["toolbar.more"].exists, "不該再有「⋯」選單")
             app.openTab(.files)
-            XCTAssertTrue(app.buttons["files.upload"].firstMatch.waitUntilExists(timeout: 10), "檔案 tab 沒有上傳")
+            // 檔案管理沒開(預設):第一次進檔案 tab 自動跳出同意畫面(#1251);按「之後再說」後改顯示開啟鈕,
+            // 按鈕再開同一份同意畫面,同意後留在檔案 tab 並載入檔案。
+            XCTAssertTrue(app.buttons["fileManagement.consent.later"].firstMatch.waitUntilExists(timeout: 10), "第一次進檔案 tab 沒有自動跳出同意畫面")
+            XCTAssertTrue(app.descendants(matching: .any)["fileManagement.consent.summary"].exists, "同意畫面沒有說明")
+            app.buttons["fileManagement.consent.later"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["fileManagement.consent.later"].firstMatch.waitUntilGone(timeout: 10), "「之後再說」後同意畫面沒收起來")
+            let enable = app.buttons["files.switchedOff.enable"].firstMatch
+            XCTAssertTrue(enable.waitUntilExists(timeout: 10), "「之後再說」後沒有開啟檔案管理的按鈕")
+            enable.tap()
+            XCTAssertTrue(app.buttons["fileManagement.consent.agree"].firstMatch.waitUntilExists(timeout: 10), "按下開啟沒有跳出同意畫面")
+            app.buttons["fileManagement.consent.agree"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["files.upload"].firstMatch.waitUntilExists(timeout: 10), "同意後檔案 tab 沒有上傳")
             XCTAssertFalse(app.buttons["toolbar.account"].firstMatch.exists, "檔案 tab 不放帳號鈕(#852)")
             XCTAssertFalse(app.buttons["toolbar.newChat"].exists, "檔案 tab 不該有新增聊天")
             // 資料夾是 push(#620):進一層、tab bar 還在、左上「<」回第一層。

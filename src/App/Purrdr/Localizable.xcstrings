@@ -7477,28 +7477,6 @@
         }
       }
     },
-    "File Management Is Off" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "檔案管理還沒開啟"
-          }
-        }
-      }
-    },
-    "Turn on File Management for this host in Settings." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "請到「設定」分頁，開啟這台主機的檔案管理。"
-          }
-        }
-      }
-    },
     "Check that the host is on, then try again." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22940,6 +22918,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "檔案管理"
+          }
+        }
+      }
+    },
+    "File Management Isn’t On Yet" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "檔案管理還沒開啟"
+          }
+        }
+      }
+    },
+    "Turn it on to see the files on this host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟後，就能看到這台主機上的檔案。"
           }
         }
       }

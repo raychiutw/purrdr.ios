@@ -136,7 +136,7 @@ enum UITestingEnvironment {
                 hostConsent: InMemoryHostWriteConsentStore(), demoConsent: InMemoryHostWriteConsentStore(),
                 agentIntegrationConsent: InMemoryAgentIntegrationConsent(),
                 // 檔案管理開關預設關(ADR-0031);UI 測試的檔案流程預設視為已開啟。
-                fileManagementSettings: InMemoryFileManagementSettings(defaultsOn: true),
+                fileManagementSettings: InMemoryFileManagementSettings(defaultsOn: !configuration.fileManagementStartsOff),
                 // 每次啟動都從「沒有記錄(聊天)」開始(#1193)。
                 chatModes: InMemoryChatModes()),
             demo: HostsDemo(

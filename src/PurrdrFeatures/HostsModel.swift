@@ -415,6 +415,9 @@ public final class HostsModel {
     /// 選取中主機的檔案管理閘門(#1134):檔案 tab 看它決定顯示檔案、需要更新主機服務、開關沒開或無法連線。
     var selectedFileManagementGate: FileManagementGate { member(for: selection).fileManagementGate }
 
+    /// 選取中主機的檔案管理開關與同意(#1251):檔案 tab 在開關沒開時直接問,與設定頁共用同一份。
+    var selectedFileManagementSwitch: FileManagementSwitchModel { member(for: selection).fileManagementSwitch }
+
     /// 選取中主機的總覽(沒有主機可看時是 `nil`)。
     public var overview: HostOverview? { overview(for: selection) }
 
