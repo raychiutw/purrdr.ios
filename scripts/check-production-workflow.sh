@@ -18,6 +18,8 @@ forbid "push／pull_request／schedule 自動觸發" '^  (push|pull_request|sche
 forbid "覆寫成 beta 或 stage 的建置設定" 'PURRDR_(APP_ENVIRONMENT|BACKEND_URL)|beta-settings'
 need "archive 後掃描不含 stage 網址" 'scripts/scan-archive-for-stage\.sh "\$archive_path"'
 need "發版前檢查" 'scripts/production-preflight\.sh'
+need "preflight 的 checkout 取完整歷史與 tag(比對 beta 版本號,#1207)" 'fetch-depth: 0'
+need "preflight 的 checkout 取 tag" 'fetch-tags: true'
 need "build 號用 GITHUB_RUN_ID" 'CURRENT_PROJECT_VERSION="\$GITHUB_RUN_ID"'
 need "只在 master 上傳" "github\.ref == 'refs/heads/master'"
 need "上傳等 TestFlight 可測試" 'wait-for-testflight\.rb'

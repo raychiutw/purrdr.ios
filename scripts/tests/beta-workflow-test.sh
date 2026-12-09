@@ -33,6 +33,16 @@ mutate "拿掉 dSYM 保留" 's/actions\/upload-artifact/actions\/noop/'
 mutate "只在 master 上傳的條件拿掉" "s/github\.ref == 'refs\/heads\/master'/true/"
 mutate "混進正式 build 的 stage 掃描" 's/CODE_SIGNING_ALLOWED=NO/CODE_SIGNING_ALLOWED=NO scripts\/scan-archive-for-stage.sh/'
 
+mutate "拿掉 beta 版本號計算" 's/scripts\/beta-version\.sh HEAD/echo 1.0.0/'
+mutate "拿掉 MARKETING_VERSION 覆寫" '/MARKETING_VERSION="\$beta_version"/d'
+mutate "MARKETING_VERSION 寫死" 's/MARKETING_VERSION="\$beta_version"/MARKETING_VERSION=0.58.0/'
+mutate "checkout 沒取完整歷史" '/fetch-depth: 0/d'
+mutate "checkout 沒取 tag" '/fetch-tags: true/d'
+mutate "拿掉 archive 後的版本核對" 's/CFBundleShortVersionString/CFBundleVersion/'
+mutate "拿掉版本不符的失敗訊息" 's/必須是 \$beta_version/必須是 x/'
+mutate "改寫專案檔版本號" '$a\
+          sed -i "" s/0.58.0/0.58.7/ src\/App\/Purrdr.xcodeproj\/project.pbxproj'
+
 # 舊的 testflight.yml 不能留著(它會在版號變動時出 production 設定的 build)。
 expect_fail "舊的 testflight.yml 已移除" test -e .github/workflows/testflight.yml
 
