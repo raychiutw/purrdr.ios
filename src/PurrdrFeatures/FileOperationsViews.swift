@@ -435,7 +435,7 @@ extension FolderBrowserModel {
     func editAction(for entry: FolderEntry) -> (@MainActor () -> Void)? {
         guard let coordinator = textEditing, coordinator.offersEdit(entry), let path = filePath(for: entry) else { return nil }
         return { [self] in
-            coordinator.edit(path: path, size: entry.size, download: { startDownload(entry) }, onSaved: { await load() })
+            coordinator.edit(path: path, size: entry.size, download: { self.startDownload(entry) }, onSaved: { await self.load() })
         }
     }
 }

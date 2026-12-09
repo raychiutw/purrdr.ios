@@ -173,7 +173,7 @@ public final class FileOperationsModel {
     }
 
     private func previewDelete(_ names: [String]) async {
-        guard let paths = hostPaths(for: names) else { return }
+        guard let paths = self.paths(for: names) else { return }
         isWorking = true
         defer { isWorking = false }
         do {
@@ -185,7 +185,7 @@ public final class FileOperationsModel {
     }
 
     private func delete(_ names: [String]) async {
-        guard let paths = hostPaths(for: names) else { return }
+        guard let paths = self.paths(for: names) else { return }
         await batch(action: .deleted) { try await operations.filesDelete(paths: paths, dryRun: false) }
     }
 
@@ -204,7 +204,7 @@ public final class FileOperationsModel {
     }
 
     public func commitRename() async {
-        guard let renaming, !isWorking, renameProblem == nil, let path = hostPaths(for: [renaming.name])?.first else { return }
+        guard let renaming, !isWorking, renameProblem == nil, let path = self.paths(for: [renaming.name])?.first else { return }
         let newName = HostFileName.cleaned(renaming.draft)
         self.renaming = nil
         isWorking = true
@@ -273,7 +273,7 @@ public final class FileOperationsModel {
 
     public func confirmTransfer() async {
         guard let transfer, let destination = transfer.picker.path, transferProblem == nil, !isWorking,
-            let paths = hostPaths(for: transfer.names)
+            let paths = self.paths(for: transfer.names)
         else { return }
         self.transfer = nil
         let kind = transfer.kind
