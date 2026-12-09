@@ -63,6 +63,14 @@ struct ChatRowView: View {
                 .foregroundStyle(Color.primary)
                 .lineLimit(lineLimit)
                 .fixedSize(horizontal: false, vertical: isStacked)
+        case .location(let text):
+            // 單一列表(#1224)第二行:主機 · Workspace · Agent 短名;一般字級一行,AX 字級折行不截斷。
+            Text(verbatim: text)
+                .font(.subheadline)
+                .foregroundStyle(Color.secondaryText)
+                .lineLimit(lineLimit)
+                .fixedSize(horizontal: false, vertical: isStacked)
+                .accessibilityIdentifier("chatRow.location")
         case .detail(let badge, let sessionTitle):
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 if let badge {
@@ -96,7 +104,7 @@ struct ChatRowView: View {
     /// 右欄:時間,下方是用量環與百分比(對 VoiceOver 隱藏,念在列的句子裡)。
     @ViewBuilder
     private var trailingColumn: some View {
-        if content.time != nil || content.contextPercent != nil || justNowText != nil {
+        if content.time != nil || content.contextPercent != nil || justNowText != nil || content.statusText != nil {
             let layout = isStacked ? AnyLayout(HStackLayout(spacing: 10)) : AnyLayout(VStackLayout(alignment: .trailing, spacing: 8))
             layout {
                 if let justNowText {
@@ -106,6 +114,13 @@ struct ChatRowView: View {
                         .padding(.horizontal, 8)
                         .background(Color.orange.opacity(0.3), in: Capsule())
                         .accessibilityIdentifier("chatRow.justNow")
+                }
+                if let statusText = content.statusText {
+                    Text(verbatim: statusText)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color.secondaryText)
+                        .lineLimit(lineLimit)
+                        .accessibilityIdentifier("chatRow.status")
                 }
                 if let time = content.time {
                     Text(time.text())
@@ -124,6 +139,10 @@ struct ChatRowView: View {
     static func accessibilityText(_ tab: SpacesTab, justNow: Bool = false) -> String {
         let first = tab.tabName ?? tab.contentTitle
         var parts: [String?] = [first, first == tab.contentTitle ? nil : tab.contentTitle]
+        // 單一列表(#1224):一列一句,主機與 Workspace 也念出來(沒有段落標題可跳了)。
+        if let hostName = tab.hostName, let workspace = tab.workspace {
+            parts.append(String(localized: "On \(ChatRowLabels.hostName(hostName)), \(workspace)"))
+        }
         switch tab.avatar {
         case .agent(let kind, let status):
             parts += [AgentID(herdrName: kind).displayName, String(localized: status.title)]

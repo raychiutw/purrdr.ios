@@ -64,6 +64,10 @@ public struct SpacesTab: Identifiable, Equatable, Sendable {
     public var blockedPaneIDs: [String]
     /// 只有終端機的列:Pane 裡指令的工作中／閒置(#1011);有 Agent、主機沒提供時為 `nil`。
     public var shellActivity: ShellActivity?
+    /// 單一列表(#1224)第二行用:所在主機的名稱與 Workspace(投影時填入;沒填就不畫位置行)。
+    public var hostName: String?
+    public var workspaceID: String?
+    public var workspace: String?
 
     public var id: String { "\(host.storedValue)/\(key)" }
 
@@ -175,8 +179,15 @@ extension AgentListProjection {
                 guard !tabs.isEmpty else { return nil }
                 let agent = agentsByWorkspace[workspaceID]?.first
                 let label = labels[workspaceID].flatMap { $0 } ?? agent.map(AgentRowText.workspaceName) ?? workspaceID
+                let located = tabs.map { tab -> SpacesTab in
+                    var tab = tab
+                    tab.hostName = source.name
+                    tab.workspaceID = workspaceID
+                    tab.workspace = label
+                    return tab
+                }
                 return SpacesSection(
-                    host: source.host, hostName: source.name, hostIcon: source.icon, workspaceID: workspaceID, workspace: label, tabs: tabs)
+                    host: source.host, hostName: source.name, hostIcon: source.icon, workspaceID: workspaceID, workspace: label, tabs: located)
             }
         }
     }

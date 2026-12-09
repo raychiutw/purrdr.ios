@@ -21,6 +21,8 @@ final class WorkspacePresentation {
         var workspaceID: String
         var label: String
         var sessionIDs: [String]
+        /// 從哪一列的選單發出(單一列表,#1224:同一個 Workspace 有很多列,確認對話框只錨定在發出請求的那一列);段落標題發出的是 `nil`。
+        var anchorTabID: String?
     }
 
     var sheet: Sheet?
@@ -122,16 +124,23 @@ extension View {
     /// 改名改的是這個 Tab;Workspace 名稱在段落標題的長按選單(`workspaceHeaderMenu`,#456)。`tab` 為 nil(沒有 Tab 的 pane)時沒有改名項目。
     func workspaceActionsMenu(
         _ target: WorkspaceTarget, tab: TabTarget?, host: HostSelection, snapshot: HostSnapshot?, presentation: WorkspacePresentation,
-        chats: TabChatActions? = nil, openInNewWindow: (() -> Void)? = nil, actions: WorkspaceActionsModel? = nil
+        chats: TabChatActions? = nil, openInNewWindow: (() -> Void)? = nil, actions: WorkspaceActionsModel? = nil,
+        newChatHere: (() -> Void)? = nil, includesWorkspaceActions: Bool = false
     ) -> some View {
         modifier(CloseTabDialog(presentation: presentation, tab: tab, actions: actions))
+        .modifier(CloseWorkspaceDialog(presentation: presentation, target: target, anchorTabID: tab?.tabID, actions: actions))
         .contextMenu {
-            let buttons = WorkspaceButtons(target: target, host: host, snapshot: snapshot, presentation: presentation)
-            let level = WorkspaceMenuLevel.tab(hasNewWindow: openInNewWindow != nil, hasChats: chats != nil, hasTab: tab != nil)
+            let isReadOnly = actions?.isReadOnly ?? false
+            let buttons = WorkspaceButtons(
+                target: target, host: host, snapshot: snapshot, presentation: presentation, isReadOnly: isReadOnly, anchorTabID: tab?.tabID)
+            let level = WorkspaceMenuLevel.tab(
+                hasNewWindow: openInNewWindow != nil, hasChats: chats != nil, hasTab: tab != nil,
+                canStartChat: newChatHere != nil, includesWorkspaceActions: includesWorkspaceActions)
             // 項目由 `WorkspaceMenuLevel` 一處決定(#536);「版面圖」前的分隔線只在前面有新視窗或釘選靜音時出現。
             ForEach(level.entries, id: \.self) { entry in
                 if entry == .showLayout, openInNewWindow != nil || chats != nil { Divider() }
-                buttons.view(for: entry, tab: tab, chats: chats, openInNewWindow: openInNewWindow)
+                if entry == .renameWorkspace { Divider() }
+                buttons.view(for: entry, tab: tab, chats: chats, openInNewWindow: openInNewWindow, newChatHere: newChatHere)
             }
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
@@ -159,7 +168,7 @@ extension View {
         } label: {
             self
         } primaryAction: {}
-        .modifier(CloseWorkspaceDialog(presentation: presentation, target: target, actions: actions))
+        .modifier(CloseWorkspaceDialog(presentation: presentation, target: target, anchorTabID: nil, actions: actions))
         .buttonStyle(HeaderPressStyle())
         .accessibilityHint(Text("Double-tap and hold to show Workspace actions"))
         .accessibilityAction(named: Text("Rename Workspace…")) { if !isReadOnly { buttons.askWorkspaceName() } }
@@ -188,6 +197,8 @@ private struct WorkspaceButtons {
     let presentation: WorkspacePresentation
     /// 唯讀裝置：改到主機的操作(改名、建立 worktree、關閉)停用。
     var isReadOnly = false
+    /// 單一列表(#1224):發出「關閉 Workspace」的那一列(確認對話框錨定用)。
+    var anchorTabID: String?
 
     /// 依選單項目(`WorkspaceMenuEntry`)給對應的按鈕。
     @ViewBuilder
@@ -284,7 +295,8 @@ private struct WorkspaceButtons {
     func close(title: LocalizedStringKey, role: ButtonRole?) -> some View {
         Button(title, systemImage: "xmark.circle", role: role) {
             presentation.host = host
-            presentation.closeRequest = .init(workspaceID: target.workspaceID, label: target.label, sessionIDs: target.sessionIDs)
+            presentation.closeRequest = .init(
+                workspaceID: target.workspaceID, label: target.label, sessionIDs: target.sessionIDs, anchorTabID: anchorTabID)
         }
         .disabled(isReadOnly)
     }
@@ -557,15 +569,21 @@ struct NewWorktreeSheet: View {
 private struct CloseWorkspaceDialog: ViewModifier {
     @Bindable var presentation: WorkspacePresentation
     let target: WorkspaceTarget
+    /// 這個修飾符掛在哪一列(段落標題是 `nil`);請求的 `anchorTabID` 相同才顯示。
+    let anchorTabID: String?
     let actions: WorkspaceActionsModel?
+
+    private func matches(_ request: WorkspacePresentation.CloseRequest?) -> Bool {
+        request?.workspaceID == target.workspaceID && request?.anchorTabID == anchorTabID
+    }
 
     func body(content: Content) -> some View {
         // confirmationDialog:anchor 由段落標題的長按選單觸發,對話框錨定在那個標題
         content.confirmationDialog(
             Text("Close “\(presentation.closeRequest?.label ?? "")”?"),
             isPresented: Binding(
-                get: { presentation.closeRequest?.workspaceID == target.workspaceID },
-                set: { if !$0, presentation.closeRequest?.workspaceID == target.workspaceID { presentation.closeRequest = nil } }),
+                get: { matches(presentation.closeRequest) },
+                set: { if !$0, matches(presentation.closeRequest) { presentation.closeRequest = nil } }),
             titleVisibility: .visible, presenting: presentation.closeRequest
         ) { request in
             Button("Close Workspace", role: .destructive) {
