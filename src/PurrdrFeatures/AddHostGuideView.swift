@@ -825,7 +825,7 @@ struct AddHostGuideView: View {
                 }
             }
         case .enable:
-            primary("I’ve Turned It On", id: "guide.next", enabled: model.canAdvance) { model.advance() }
+            primary("Next", id: "guide.next", enabled: model.canAdvance) { model.advance() }
         case .location:
             option("home", "Only at home", detail: "On the same Wi-Fi as that host", symbol: "house") { model.choose(.home) }
             option(
