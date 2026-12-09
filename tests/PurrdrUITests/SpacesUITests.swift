@@ -17,13 +17,14 @@ final class SpacesUITests: XCTestCase {
     func testRowGrowsInsteadOfTruncatingAtAX5() {
         let normal = XCUIApplication.launchUITesting()
         let normalRow = normal.element("spaces.tab.demo/w1:t1")
-        XCTAssertTrue(normalRow.waitUntilExists(timeout: 15))
+        XCTAssertTrue(normal.reveal(normalRow))
         let normalHeight = normalRow.frame.height
         normal.terminate()
 
         let big = XCUIApplication.launchUITesting(contentSize: "UICTContentSizeCategoryAccessibilityXXXL")
         let bigRow = big.element("spaces.tab.demo/w1:t1")
-        XCTAssertTrue(bigRow.waitUntilExists(timeout: 15))
+        // AX5 的列很高、列表是 lazy,列可能在畫面外:用 reveal 捲到它(AccessibilityXXXL 就是 AX5)。
+        XCTAssertTrue(big.reveal(bigRow), "AX5 找不到列:\(big.debugDescription)")
         XCTAssertTrue(bigRow.label.contains("On Demo, ledger"), bigRow.label)
         XCTAssertGreaterThan(bigRow.frame.height, normalHeight * 1.5, "AX5 的列沒有隨字級變高,可能被截斷")
     }
