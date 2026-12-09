@@ -229,6 +229,11 @@ final class AddHostGuideUITests: XCTestCase {
             XCTAssertTrue(app.descendants(matching: .any)["hostEditor.relay.done"].firstMatch.waitUntilExists(timeout: 30), "啟用成功後沒有停在原頁顯示完成\n\(app.debugDescription)")
             XCTAssertFalse(app.buttons["hostEditor.relay.activate"].exists, "完成後啟用鈕還在")
             XCTAssertTrue(app.navigationBars["Connection Settings"].exists, "完成後不該自動離開編輯頁")
+            // 主機已存下(#1205):連線設定頁沒有名稱與圖示欄(改名在「名稱」子頁),連線方式選項鎖住,不讓人以為改了會套用。
+            XCTAssertFalse(app.descendants(matching: .any)["hostEditor.name"].firstMatch.exists, "連線設定頁不該有名稱欄")
+            let otherMethod = app.descendants(matching: .any)["hostEditor.method.https"].firstMatch
+            XCTAssertTrue(app.scrollIntoView(otherMethod, search: .up, limit: 6, timeout: 5) || otherMethod.exists, "找不到連線方式選項")
+            XCTAssertFalse(otherMethod.isEnabled, "完成後連線方式選項還能改")
             let finish = app.buttons["hostEditor.relay.finish"]
             XCTAssertTrue(app.scrollIntoView(finish, search: .down, limit: 6, timeout: 5), "完成後沒有「Done」按鈕")
             finish.tap()

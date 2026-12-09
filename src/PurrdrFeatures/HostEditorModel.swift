@@ -137,6 +137,9 @@ public final class HostEditorModel {
         isEditing && connectionMethod == .relay && existing?.connectionMethod != .relay
     }
 
+    /// 中繼啟用完成後(#1205):主機已在連線測試通過時存下,畫面上的名稱、圖示與連線方式再改不會套用,所以鎖住、不誤導。
+    public var isIdentityLocked: Bool { isChoosingRelayActivation && relayActivation?.phase == .done }
+
     /// 已存的中繼主機:連線沒有可編輯的欄位,只能改名稱與圖示。
     private var isEditingRelayHost: Bool { existing?.connectionMethod == .relay && connectionMethod == .relay }
 
