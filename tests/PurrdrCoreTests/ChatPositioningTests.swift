@@ -194,6 +194,17 @@ struct ChatPositioningTests {
         #expect(pinned.nextTarget(distanceFromBottom: 0) == nil)
     }
 
+    @Test("維持位置之後不再貼頂:同一輪的貼頂待辦被維持位置取代,不會把畫面拉去頂端")
+    func keepVisibleSupersedesTopEdgePin() {
+        var positioning = Self.openedAtBottom()
+        positioning.receive(.userScrolled(distanceFromBottom: 400))
+        positioning.receive(.topInsetChanged(wasAtTopEdge: true))
+        positioning.receive(.timeline(Self.update(.agentReply)))
+        positioning.receive(.contentApplied(anchorRowID: "r7", hasContent: true))
+        #expect(positioning.nextTarget(distanceFromBottom: 400) == .keepVisible(rowID: "r7"))
+        #expect(positioning.nextTarget(distanceFromBottom: 400) == nil)
+    }
+
     @Test("拖曳中延後頂端對齊")
     func topEdgePinDefersWhileDragging() {
         var positioning = Self.openedAtBottom()
