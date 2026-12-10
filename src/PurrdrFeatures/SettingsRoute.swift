@@ -25,9 +25,6 @@ enum SettingsRoute: Hashable {
     case importFailed
     /// 連線設定:連線方式、位址、登入、配對碼、測試連線。
     case connectionMethods(UUID)
-    case hostServiceUpdate(UUID)
-    /// 主機服務沒裝、太舊或連不上時:檢查、同意、代裝或更新(#778,ADR-0018)。
-    case hostServiceInstall(UUID)
     /// 所有主機用量頁(#794、ADR-0023):直接在設定底下。
     case allUsage
     /// 帳號頁(#852):只有已登入版;沒登入時登入／加入是 sheet(`SettingsFlow.isSignInPresented`,#1263)。直接在設定底下。
@@ -42,16 +39,12 @@ enum SettingsRoute: Hashable {
     case notifications(HostSelection)
     /// Agent 子頁(#854、#1265):這台主機的每種 Agent,就地展開常用、用量讀取、進階(沒有第 4 層詳細頁)。
     case agents(HostSelection)
-    /// 主機服務子頁(#855):版本、自動更新、怎麼更新、已配對裝置。
+    /// 主機服務子頁(#855、P12):版本、自動更新、怎麼更新(就地展開)、已配對裝置(就地列出);安裝／更新是 sheet,沒有更深一層。
     case hostService(UUID)
-    /// 已配對裝置清單頁(#855,主機服務底下)。
-    case pairedDevices(UUID)
     /// 主機名稱編輯頁(#855)。
     case hostName(UUID)
     /// 外觀子頁(#855):主機圖示、主題色。
     case appearance(UUID)
-    /// 進階子頁(#855):Codex 啟動器、還原筆記。
-    case advanced(UUID)
     /// 一般設定:即時動態的狀態與「重新顯示」(#987)。
     case liveActivity
     /// 一般設定:Return 送出、觸覺、送出可撤回、用量顯示(#853)。
@@ -68,8 +61,8 @@ enum SettingsRoute: Hashable {
         switch self {
         case .host(.host(let id)), .notifications(.host(let id)), .agents(.host(let id)),
             .connectionMethods(let id),
-            .hostServiceUpdate(let id), .hostServiceInstall(let id), .hostService(let id), .pairedDevices(let id),
-            .hostName(let id), .appearance(let id), .advanced(let id):
+            .hostService(let id),
+            .hostName(let id), .appearance(let id):
             id
         case .host(.demo), .notifications(.demo), .agents(.demo), .addHost, .importGuide, .relayImport, .importFailed,
             .allUsage, .account, .plus, .pushDevices, .signInAndDevices,
@@ -139,6 +132,37 @@ final class SettingsFlow {
     /// 登入／加入的 sheet 開著(#1263、ADR-0030):任務型流程不佔設定堆疊,做完或關閉都回到原頁,path 不動。
     var isSignInPresented = false
 
+    /// 安裝／更新主機服務的 sheet 開著的那台主機(P12、#1264、ADR-0030):任務型流程不佔設定堆疊,做完或關閉都回原頁,path 不動。
+    var hostServiceInstallHost: UUID?
+
+    /// 開安裝／更新主機服務的 sheet(主機服務頁的按鈕、舊主機第一次自動詢問共用)。
+    /// `canInstall` 為假(這台主機沒有安裝器)時不開,免得開出空白 sheet。
+    func presentHostServiceInstall(of id: UUID, canInstall: Bool) {
+        guard canInstall else { return }
+        hostServiceInstallHost = id
+    }
+
+    /// 要在主機服務頁展開「怎麼更新」的那台主機:只有舊主機自動詢問帶過來的那一次(使用者收合後離開再回來不重展開)。
+    private(set) var updateInstructionsHost: UUID?
+
+    /// 舊主機自動詢問的分流:有安裝器(SSH)開安裝 sheet、path 不動;HTTPS 主機到主機服務頁並展開「怎麼更新」。
+    func openUpgradePrompt(_ destination: HostHomeLayout.UpgradePromptDestination, hostID: UUID) {
+        switch destination {
+        case .install:
+            presentHostServiceInstall(of: hostID, canInstall: true)
+        case .updateInstructions:
+            updateInstructionsHost = hostID
+            path.append(.hostService(hostID))
+        }
+    }
+
+    /// 主機服務頁出現時問一次:要不要展開「怎麼更新」(用掉就清掉)。
+    func consumeUpdateInstructionsExpansion(for id: UUID) -> Bool {
+        guard updateInstructionsHost == id else { return false }
+        updateInstructionsHost = nil
+        return true
+    }
+
     /// 全螢幕開著的登入 Shell(#1266):不在 path 上,所以 tab bar 不用特別隱藏;`nil` 是沒開。
     var loginShell: HostSelection?
 
@@ -158,6 +182,9 @@ final class SettingsFlow {
         loginShell = nil
         sharingHost = nil
         pairingHost = nil
+        // 安裝主機服務與登入也是 sheet(P12、P10):不收的話會蓋在外部連結帶來的新畫面上。
+        hostServiceInstallHost = nil
+        isSignInPresented = false
     }
 
     /// 目前畫面上的新增主機引導(由引導畫面登記;弱參照,畫面離開後自然失效)。

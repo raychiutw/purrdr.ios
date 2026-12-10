@@ -29,8 +29,6 @@ struct SettingsRouteDepthTests {
             ("relayImport", [.relayImport(SettingsRouteTests.importURL)]),
             ("importFailed", [.importFailed]),
             ("connectionMethods", [.host(h), .connectionMethods(id)]),
-            ("hostServiceUpdate", [.host(h), .hostService(id), .hostServiceUpdate(id)]),
-            ("hostServiceInstall", [.host(h), .hostService(id), .hostServiceInstall(id)]),
             ("allUsage", [.allUsage]),
             ("agents.fromUsage", [.allUsage, .agents(h)]),
             ("account", [.account]),
@@ -40,10 +38,8 @@ struct SettingsRouteDepthTests {
             ("notifications", [.host(h), .notifications(h)]),
             ("agents", [.host(h), .agents(h)]),
             ("hostService", [.host(h), .hostService(id)]),
-            ("pairedDevices", [.host(h), .hostService(id), .pairedDevices(id)]),
             ("hostName", [.host(h), .hostName(id)]),
             ("appearance", [.host(h), .appearance(id)]),
-            ("advanced", [.host(h), .advanced(id)]),
             ("liveActivity", [.liveActivity]),
             ("chatAndInput", [.chatAndInput]),
             ("demoMode", [.demoMode]),
@@ -55,12 +51,7 @@ struct SettingsRouteDepthTests {
     /// 待遷移允許清單:現況超過 3 層的路由 → 由哪張後續票移除。移除時整列刪掉;清單只減不增。
     /// P18(#1266)已完成:通知只剩主機頁入口、外觀與 App 鎖就地化、登入方式與裝置併頁、登入 Shell 全螢幕(不在路徑上)、
     /// 分享與配對引導改 sheet(不在路徑上)。它們本來就沒有超過 3 層的路由,所以沒有項目要從這份清單移除。
-    static let pendingMigration: [String: String] = [
-        // P12(#1264):主機服務頁重整(更新說明、安裝改 sheet,已配對裝置併進主機服務頁)。
-        "hostServiceUpdate": "P12",
-        "hostServiceInstall": "P12",
-        "pairedDevices": "P12",
-    ]
+    static let pendingMigration: [String: String] = [:]
 
     /// 直接驅動 `SettingsFlow` 得到的路徑(append 型入口):從主機通知子頁要求登入(開 sheet、路徑不動,#1263),
     /// 與 `purrdr://plus`(已登入 [帳號, Plus])。

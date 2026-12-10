@@ -37,7 +37,7 @@
 
 **修訂**上面「解除層數上限」一條,並補上「每層保留 tab bar」的現況(登入 Shell 例外已取消);其餘(四個 tab、按鈕規則、在設定看主機不改選取中主機、path 是返回唯一真相)不變。
 
-- **設定最多 3 層(設定根頁 = 第 1 層)**:取代「解除層數上限」。同一件事只有一個入口(用量、通知、Agent 設定各自收斂,見 ADR-0020 補遺、ADR-0028 補遺、ADR-0030 補遺)。守門:`SettingsRouteDepthTests` 列舉所有可到達的路由、斷言深度 ≤ 3;現況超過的路由登記在「待遷移允許清單」(標註由 P11〔#1265〕/P12〔#1264〕移除;P10〔#1263〕已完成:登入／加入改 sheet),新增路由超過 3 層就紅。
+- **設定最多 3 層(設定根頁 = 第 1 層)**:取代「解除層數上限」。同一件事只有一個入口(用量、通知、Agent 設定各自收斂,見 ADR-0020 補遺、ADR-0028 補遺、ADR-0030 補遺)。守門:`SettingsRouteDepthTests` 列舉所有可到達的路由、斷言深度 ≤ 3;尚未遷移的路由登記在「待遷移允許清單」(P10〔#1263〕登入／加入改 sheet、P12〔#1264〕主機服務頁整理、P11〔#1265〕Agent 頁就地展開都已完成,清單目前是空的),新增路由超過 3 層就紅。
 - **任務型流程用 sheet,不是往右 push**:登入／加入會員、安裝或更新主機服務、編輯或新增連線方式、分享、配對引導。它們是「做完回到原頁」的任務(HIG〈Sheets〉),sheet 內不再 push 階層;取代原「需要登入時同堆疊推入帳號頁」(帳號頁本身仍是第 2 層的頁,登入改 sheet)。
 - **登入 Shell 是全螢幕**(P18,#1266):主機頁「登入 Shell」列開 `fullScreenCover`(`SettingsFlow.loginShell`,不在 `path` 上;全螢幕內自有 `NavigationStack`,左上「Close」關閉),關閉回到進來的那頁。設定的路由沒有任何一個隱藏 tab bar(`SettingsRoute` 不再有 `HidesTabBarOnPush`、設定堆疊不呼叫 `tabBarHidden`);聊天 tab 的對話與 Pane 終端機隱藏 tab bar 的規則不變,見 DESIGN。
 - **單一控制項的頁就地化**(P18,#1266):根頁的外觀是獨立區段的就地勾選列(自動／淺色／深色,維持 #313 的攤開勾選列、不用選單,`AppearanceInlineRow`)、App 鎖是就地開關(`AppLockInlineRow`),不再各佔一個子頁;「一般」仍推頁的只有即時動態、聊天與輸入、Demo 模式(內容不止一個控制項)。**通知只從主機頁進**:一般 > 通知已移除,主機頁「通知」列尾顯示開／關／需要登入(`HostNotificationsStatus`)。**登入方式與已登入裝置併成一頁**「登入與裝置」(`SettingsRoute.signInAndDevices`,帳號頁底下)。
@@ -45,3 +45,11 @@
 - 進度:本補遺是決定;各頁實際搬動由 P9–P19(#1262–#1272)各票完成,完成前程式與 DESIGN 的細節仍以現況為準,深度守門的允許清單是尚未遷移的清單。分享與配對引導改 sheet 已在 P18(#1266)完成:`SettingsFlow.sharingHost`／`pairingHost` 驅動兩個 sheet(`SettingsTab.hostTaskSheets`),不在 path 上、`SettingsRoute.share`／`pairGuide` 已刪;sheet 內的配對步驟在自己的 `NavigationStack`,左上「關閉」;結束或關閉回原頁(path 不動),只有從新增主機引導(推入頁)開配對時才把 path 換成那台主機詳細頁。**外部導覽**(深層連結、推播、離開設定 tab)進來時先 `SettingsFlow.closeModals()` 收起登入 Shell、分享與配對 sheet,再導覽;引導進行中的外部連結照舊先問(同意後才收起)。新增主機引導(`addHost`、`importGuide`)本身仍是推入頁,未改 sheet。
 
 **確認元件規則(2026-12-10,#1262)**:要使用者同意寫入主機設定 → 統一的「寫入主機設定」同意 sheet;需要決定或擋住流程 → alert(刪除會員因不可逆保留 alert);點按鈕觸發的破壞性確認(登出、移除主機、關閉)→ confirmationDialog。見 DESIGN「確認元件」與 ADR-0020 補遺。
+
+## 補遺(2026-12-10,票 #1264):主機服務頁
+
+- 主機詳細頁的「主機服務」列推入主機服務頁(第 3 層),它底下沒有更深的路由:`.hostServiceUpdate`、`.hostServiceInstall`、`.pairedDevices` 已刪除。
+- 「怎麼更新」是頁內 `DisclosureGroup`(太舊自動詢問時預設展開),已配對裝置在頁內獨立區塊就地列出(別支裝置可撤銷,確認用 confirmationDialog),安裝或更新主機服務是 sheet(`SettingsFlow.hostServiceInstallHost`,path 不動,做完或關閉回主機服務頁)。
+- 更新提示只有一個元件:`HostServiceUpdateView` 以共用的 `HostServiceCommandRows` 畫指令,與新增聊天、變更頁等「要更新才能用」的地方同一種說法。
+- 還原筆記搬到主機服務頁的「維護」區(收在展開裡,唯讀裝置停用並說明);進階頁因此沒有內容,連同路由與首頁的「進階」列一併刪除(Codex 啟動器早在 Agent 頁,#1265)。
+- 「怎麼更新」預設收起,只有舊主機自動詢問帶來的那一次展開(`SettingsFlow.consumeUpdateInstructionsExpansion`),使用者收合後離開再回來不重展開。

@@ -20,8 +20,6 @@ struct SettingsRouteTests {
             "relayImport": .relayImport(importURL),
             "importFailed": .importFailed,
             "connectionMethods": .connectionMethods(id),
-            "hostServiceUpdate": .hostServiceUpdate(id),
-            "hostServiceInstall": .hostServiceInstall(id),
             "allUsage": .allUsage,
             "account": .account,
             "plus": .plus,
@@ -30,10 +28,8 @@ struct SettingsRouteTests {
             "notifications": .notifications(.host(id)),
             "agents": .agents(.host(id)),
             "hostService": .hostService(id),
-            "pairedDevices": .pairedDevices(id),
             "hostName": .hostName(id),
             "appearance": .appearance(id),
-            "advanced": .advanced(id),
             "liveActivity": .liveActivity,
             "chatAndInput": .chatAndInput,
             "demoMode": .demoMode,
@@ -59,7 +55,7 @@ struct SettingsRouteTests {
         let host = HostSelection.host(Self.hostID)
         let paths: [[SettingsRoute]] = [
             [.host(host), .agents(host)],
-            [.host(host), .hostService(Self.hostID), .pairedDevices(Self.hostID)],
+            [.host(host), .hostService(Self.hostID)],
             [.account, .pushDevices],
         ]
         for path in paths {
@@ -83,9 +79,61 @@ struct SettingsRouteTests {
         }
     }
 
-    @Test("已配對裝置頁屬於那台主機")
-    func pairedDevicesCarriesHost() {
-        #expect(SettingsRoute.pairedDevices(Self.hostID).hostID == Self.hostID)
+    @Test("主機服務頁屬於那台主機;安裝、更新說明、已配對裝置不是路由(P12:sheet 與就地展開)")
+    func hostServicePageCarriesHost() {
+        #expect(SettingsRoute.hostService(Self.hostID).hostID == Self.hostID)
+    }
+
+    @MainActor
+    @Test("安裝主機服務是 sheet:開啟不動 path,關閉回原頁(P12、#1264)")
+    func hostServiceInstallIsASheet() {
+        let flow = SettingsFlow()
+        flow.path = [.host(.host(Self.hostID)), .hostService(Self.hostID)]
+        flow.presentHostServiceInstall(of: Self.hostID, canInstall: true)
+        #expect(flow.hostServiceInstallHost == Self.hostID)
+        #expect(flow.path == [.host(.host(Self.hostID)), .hostService(Self.hostID)])
+        flow.hostServiceInstallHost = nil
+        #expect(flow.path.count == 2)
+    }
+
+    @MainActor
+    @Test("沒有安裝器就不開安裝 sheet(不留空白 sheet)")
+    func noInstallerNoSheet() {
+        let flow = SettingsFlow()
+        flow.presentHostServiceInstall(of: Self.hostID, canInstall: false)
+        #expect(flow.hostServiceInstallHost == nil)
+    }
+
+    @MainActor
+    @Test("舊主機自動詢問分流:SSH 開 sheet、path 不動;HTTPS 到主機服務頁並只展開一次「怎麼更新」")
+    func upgradePromptRouting() {
+        let ssh = SettingsFlow()
+        ssh.path = [.host(.host(Self.hostID))]
+        ssh.openUpgradePrompt(.install, hostID: Self.hostID)
+        #expect(ssh.hostServiceInstallHost == Self.hostID)
+        #expect(ssh.path == [.host(.host(Self.hostID))])
+        #expect(!ssh.consumeUpdateInstructionsExpansion(for: Self.hostID))
+
+        let https = SettingsFlow()
+        https.path = [.host(.host(Self.hostID))]
+        https.openUpgradePrompt(.updateInstructions, hostID: Self.hostID)
+        #expect(https.hostServiceInstallHost == nil)
+        #expect(https.path == [.host(.host(Self.hostID)), .hostService(Self.hostID)])
+        #expect(https.consumeUpdateInstructionsExpansion(for: Self.hostID), "第一次進頁展開")
+        #expect(!https.consumeUpdateInstructionsExpansion(for: Self.hostID), "再回來不重展開")
+    }
+
+    @MainActor
+    @Test("外部導覽收掉所有 sheet:安裝主機服務與登入也收(P12、P10)")
+    func closeModalsClosesEverySheet() {
+        let flow = SettingsFlow()
+        flow.hostServiceInstallHost = Self.hostID
+        flow.isSignInPresented = true
+        flow.sharingHost = Self.hostID
+        flow.closeModals()
+        #expect(flow.hostServiceInstallHost == nil)
+        #expect(!flow.isSignInPresented)
+        #expect(flow.sharingHost == nil)
     }
 
     @Test("帳號相關路由不帶主機(在設定瀏覽主機不受影響)")

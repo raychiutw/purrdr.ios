@@ -22,13 +22,19 @@ struct HostServiceRow: View {
     }
 }
 
-/// 主機服務子頁(#855):版本、自動更新、怎麼更新 ›、已配對裝置 ›(下一層清單頁)。
+/// 主機服務子頁(#855、P12):版本、自動更新、怎麼更新(就地展開)、已配對裝置(就地列出)。
+/// 安裝或更新是 sheet(`SettingsFlow.hostServiceInstallHost`),沒有比這頁更深的一層。
 struct HostServicePage: View {
     let hosts: HostsModel
     let hostID: UUID
     let models: HostStatusModels
+    let flow: SettingsFlow
+    let settings: HostSettings?
+    let isReadOnly: Bool
 
     @State private var removal: HostServiceRemovalModel?
+    /// 「怎麼更新」展開與否:預設收起;只有舊主機自動詢問帶來的那一次展開(`SettingsFlow.consumeUpdateInstructionsExpansion`)。
+    @State private var showsUpdateInstructions = false
 
     var body: some View {
         List {
@@ -36,6 +42,17 @@ struct HostServicePage: View {
                 if let service = models.hostService {
                     HostServiceSection(model: service, workingAgents: hosts.workingAgentCount(on: hostID), repair: repairAction, removal: removal) {
                         extraRows(service)
+                    }
+                }
+                if let notes = settings?.youShouldKnow, HostHomeLayout.showsMaintenance(hasNotesModel: true, isGranted: notes.isGranted) {
+                    maintenance(notes)
+                }
+                if let devices = models.pairedDevices {
+                    Section {
+                        PairedDevicesRows(model: devices)
+                    } header: {
+                        Text("Paired Devices")
+                            .foregroundStyle(.secondaryText)
                     }
                 }
             }
@@ -48,7 +65,35 @@ struct HostServicePage: View {
             }
             await models.pairedDevices?.load()
         }
+        // 安裝或更新的 sheet 關閉後重讀版本(裝好了就看得到新版本)。
+        .onChange(of: flow.hostServiceInstallHost) { old, new in
+            guard old == hostID, new == nil else { return }
+            Task { await models.hostService?.refresh() }
+        }
+        // 舊主機自動詢問帶來的那一次才展開「怎麼更新」;使用者收合後離開再回來不重展開。
+        .onAppear { if flow.consumeUpdateInstructionsExpansion(for: hostID) { showsUpdateInstructions = true } }
         .accessibilityIdentifier("hosts.hostService.page")
+    }
+
+    /// 維護區(P12):還原筆記收在展開裡;會寫入主機,唯讀裝置停用並說明。
+    private func maintenance(_ notes: YouShouldKnowModel) -> some View {
+        Section {
+            DisclosureGroup {
+                YouShouldKnowRows(model: notes, isReadOnly: isReadOnly)
+                if isReadOnly {
+                    Text("Read-only devices can’t change this")
+                        .font(.footnote) // help:exempt 唯讀裝置的停用原因
+                        .foregroundStyle(.secondaryText)
+                        .accessibilityIdentifier("hosts.readOnly")
+                }
+            } label: {
+                Label("More Options", systemImage: "wrench.and.screwdriver")
+            }
+            .accessibilityIdentifier("hosts.maintenance")
+        } header: {
+            Text("Maintenance")
+                .foregroundStyle(.secondaryText)
+        }
     }
 
     /// 權杖被撤銷後的「重新連線」:只有 SSH 主機給(HTTPS 主機的重新配對在連線設定)。
@@ -59,53 +104,32 @@ struct HostServicePage: View {
 
     @ViewBuilder
     private func extraRows(_ service: HostServiceStatusModel) -> some View {
-        // 有新版時:說明怎麼在主機上更新(#198)。
-        if let row = hosts.rows.first(where: { $0.id == hostID }), row.hostServiceUpdate != nil, row.hostServiceUpdateCommands != nil {
-            NavigationLink(value: SettingsRoute.hostServiceUpdate(hostID)) {
+        // 有新版時:在頁內展開說明怎麼在主機上更新(#198)。
+        if let row = hosts.rows.first(where: { $0.id == hostID }), let version = row.hostServiceUpdate, let commands = row.hostServiceUpdateCommands {
+            DisclosureGroup(isExpanded: $showsUpdateInstructions) {
+                HostServiceUpdateView(hostName: row.title, version: version, commands: commands) {
+                    hosts.dismissHostServiceUpdate(for: hostID)
+                    showsUpdateInstructions = false
+                }
+            } label: {
+                // 識別碼只放標籤:放在 DisclosureGroup 上會蓋掉展開內容裡各元素自己的識別碼。
                 Label("How to Update the Host Service", systemImage: "arrow.up.circle")
+                    .accessibilityIdentifier("hosts.update.\(hostID.uuidString)")
             }
-            .accessibilityIdentifier("hosts.update.\(hostID.uuidString)")
         }
-        // 沒裝、太舊或連不上時:同一個檢查、同意、安裝流程(#778)。
+        // 沒裝、太舊或連不上時:同一個檢查、同意、安裝流程(#778),在 sheet 裡做完回到這頁。
         if HostHomeLayout.offersHostServiceInstall(
             content: service.content,
             hasInstaller: hosts.hosts.first(where: { $0.id == hostID }).flatMap({ hosts.hostServiceInstaller(for: $0) }) != nil)
         {
-            NavigationLink(value: SettingsRoute.hostServiceInstall(hostID)) {
+            Button {
+                flow.presentHostServiceInstall(of: hostID, canInstall: true)
+            } label: {
                 Label("Install or Update the Host Service", systemImage: "arrow.down.circle")
             }
+            .listAction()
             .accessibilityIdentifier("hosts.install.\(hostID.uuidString)")
         }
-        if let devices = models.pairedDevices {
-            NavigationLink(value: SettingsRoute.pairedDevices(hostID)) {
-                HostRowLabel(title: "Paired Devices", detail: countText(devices))
-            }
-            .accessibilityIdentifier("hosts.pairedDevices")
-        }
-    }
-
-    private func countText(_ devices: PairedDevicesModel) -> Text? {
-        if case .loaded(let records) = devices.state { return Text("\(records.count)") }
-        return nil
-    }
-}
-
-/// 已配對裝置清單頁(#855,主機服務底下的下一層):滑動或長按撤銷別支裝置(先確認)。
-struct PairedDevicesPage: View {
-    let model: PairedDevicesModel
-
-    var body: some View {
-        List {
-            Group {
-                Section {
-                    PairedDevicesRows(model: model)
-                }
-            }
-            .listRowBackground(AppSurface.groupedRow)
-        }
-        .appGroupedList()
-        .task { await model.load() }
-        .accessibilityIdentifier("hosts.pairedDevices.page")
     }
 }
 
@@ -197,32 +221,5 @@ struct HostAppearancePage: View {
         }
         .appGroupedList()
         .accessibilityIdentifier("hosts.appearance.page")
-    }
-}
-
-/// 進階子頁(#855):還原筆記(Codex 啟動器在 Agent 頁 Codex 的進階,#1265);唯讀裝置停用並說明。
-struct HostAdvancedPage: View {
-    let settings: HostSettings?
-    let isReadOnly: Bool
-
-    var body: some View {
-        List {
-            Group {
-                Section {
-                    if let notes = settings?.youShouldKnow { YouShouldKnowRows(model: notes, isReadOnly: isReadOnly) }
-                }
-                if isReadOnly {
-                    Section {
-                        Text("Read-only devices can’t change this")
-                            .font(.footnote) // help:exempt 唯讀裝置的停用原因
-                            .foregroundStyle(.secondaryText)
-                            .accessibilityIdentifier("hosts.readOnly")
-                    }
-                }
-            }
-            .listRowBackground(AppSurface.groupedRow)
-        }
-        .appGroupedList()
-        .accessibilityIdentifier("hosts.advanced.page")
     }
 }

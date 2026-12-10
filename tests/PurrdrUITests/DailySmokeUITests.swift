@@ -760,6 +760,16 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(connection.waitUntilExists(timeout: 5), "儲存後沒有回到主機詳細頁")
             XCTAssertTrue(app.scrollIntoView(app.buttons["hosts.delete"], search: .down, limit: 14, timeout: 5), "首頁最底沒有移除主機")
         }
+        step("主機服務頁(P12、#1264):第 3 層,版本在頁內,沒有已配對裝置或更新說明的第 4 層") {
+            let service = app.element("hosts.hostService")
+            XCTAssertTrue(app.scrollIntoView(service, search: .up, limit: 14, timeout: 5), "主機頁沒有主機服務列")
+            service.tap()
+            XCTAssertTrue(app.element("hosts.hostService.page").waitUntilExists(timeout: 10), "沒有開出主機服務頁")
+            XCTAssertTrue(app.scrollIntoView(app.element("hostStatus.hostService.version"), search: .down, limit: 12, timeout: 10), "主機服務頁沒有版本")
+            XCTAssertFalse(app.element("hosts.pairedDevices.page").exists, "已配對裝置不該再是獨立的一頁")
+            app.goBackOnePage()
+            XCTAssertTrue(app.element("hosts.hostService").waitUntilExists(timeout: 5), "返回後沒有回到主機頁")
+        }
         step("數據用量摘要") {
             app.openTab(.traffic)
             XCTAssertTrue(app.element("dataUsage.page").waitUntilExists(timeout: 10), "沒有數據用量頁")

@@ -682,17 +682,6 @@
         }
       }
     },
-    "%lld" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld"
-          }
-        }
-      }
-    },
     "%lld Attachments" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20886,17 +20875,6 @@
         }
       }
     },
-    "Update Host Service" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更新主機服務"
-          }
-        }
-      }
-    },
     "Update Notes on This Host?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24918,17 +24896,6 @@
         }
       }
     },
-    "Switched to %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已改用 %@"
-          }
-        }
-      }
-    },
     "Switch Back to %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24991,6 +24958,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "中繼模式目前無法使用（今天的額度或裝置數已滿），所以先跳過。"
+          }
+        }
+      }
+    },
+    "Maintenance" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "維護"
+          }
+        }
+      }
+    },
+    "More Options" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多選項"
           }
         }
       }

@@ -77,6 +77,10 @@ struct SettingsTab: View {
         .accountEntryAlerts(model: member, entry: $alertsEntry, isActive: flow.isOnAccount && !flow.isSignInPresented)
         // 登入、加入是 sheet(任務型流程,#1263):做完或關閉都回原頁,不在設定堆疊上多推層。
         .sheet(isPresented: $flow.isSignInPresented) { SignInSheet(model: member, plus: plus) }
+        // 安裝、更新主機服務也是 sheet(P12、#1264):做完或關閉都回主機服務頁。
+        .sheet(isPresented: Binding(get: { flow.hostServiceInstallHost != nil }, set: { if !$0 { flow.hostServiceInstallHost = nil } })) {
+            if let id = flow.hostServiceInstallHost { hostServiceInstallSheet(id) }
+        }
         .onChange(of: member.phase) { _, phase in if phase == .signedOut { flow.accountSignedOut() } }
         .onChange(of: plus?.isWorking == true) { _, working in
             plusTracker.workChanged(isWorking: working, hasPlus: hasPlus)
@@ -153,6 +157,37 @@ struct SettingsTab: View {
         }
     }
 
+    // MARK: - 安裝／更新主機服務 sheet
+
+    @ViewBuilder
+    private func hostServiceInstallSheet(_ id: UUID) -> some View {
+        if let installer = hosts.hosts.first(where: { $0.id == id }).flatMap({ hosts.hostServiceInstaller(for: $0) }) {
+            NavigationStack {
+                HostServiceInstallScreen(
+                    installer: installer, workingAgentCount: { @MainActor in hosts.workingAgentCount(on: id) }
+                ) {
+                    flow.hostServiceInstallHost = nil
+                }
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Close") { flow.hostServiceInstallHost = nil }
+                            .accessibilityIdentifier("hostServiceInstall.close")
+                    }
+                }
+            }
+        } else {
+            // 沒有安裝器:不留空白 sheet,說明並給關閉。
+            NavigationStack {
+                SettingsPageUnavailable()
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Close") { flow.hostServiceInstallHost = nil }
+                        }
+                    }
+            }
+        }
+    }
+
     // MARK: - 導覽目的地
 
     private func destination(_ route: SettingsRoute) -> some View {
@@ -191,27 +226,6 @@ struct SettingsTab: View {
                 .appPageContentWidth()
                 .navigationTitle("Connection Methods")
                 .hidesCollapsedTitle()
-            case .hostServiceUpdate(let id):
-                if let row = hosts.rows.first(where: { $0.id == id }), let version = row.hostServiceUpdate,
-                    let commands = row.hostServiceUpdateCommands
-                {
-                    HostServiceUpdateView(hostName: row.title, version: version, commands: commands) {
-                        hosts.dismissHostServiceUpdate(for: id)
-                        flow.path.removeLast()
-                    }
-                    .appPageContentWidth()
-                } else {
-                    SettingsPageUnavailable()
-                }
-            case .hostServiceInstall(let id):
-                if let installer = hosts.hosts.first(where: { $0.id == id }).flatMap({ hosts.hostServiceInstaller(for: $0) }) {
-                    HostServiceInstallScreen(
-                        installer: installer, workingAgentCount: { @MainActor in hosts.workingAgentCount(on: id) }
-                    ) { flow.path.removeLast() }
-                        .appPageContentWidth()
-                } else {
-                    SettingsPageUnavailable()
-                }
             case .allUsage:
                 CrossHostUsageView(
                     model: hosts.screens.crossHostUsage(), display: hosts.usageDisplay,
@@ -257,16 +271,11 @@ struct SettingsTab: View {
                 }
             case .hostService(let id):
                 if let models = statusCache.models(for: id, hosts: hosts) {
-                    HostServicePage(hosts: hosts, hostID: id, models: models)
+                    HostServicePage(
+                        hosts: hosts, hostID: id, models: models, flow: flow,
+                        settings: hosts.member(for: .host(id)).settings(),
+                        isReadOnly: hosts.overview(for: .host(id))?.status == .readOnly)
                         .navigationTitle("Host Service")
-                        .hidesCollapsedTitle()
-                } else {
-                    SettingsPageUnavailable()
-                }
-            case .pairedDevices(let id):
-                if let devices = statusCache.models(for: id, hosts: hosts)?.pairedDevices {
-                    PairedDevicesPage(model: devices)
-                        .navigationTitle("Paired Devices")
                         .hidesCollapsedTitle()
                 } else {
                     SettingsPageUnavailable()
@@ -288,17 +297,9 @@ struct SettingsTab: View {
                     let settings = hosts.member(for: .host(id)).settings()
                     HostAppearancePage(
                         hosts: hosts, hostID: id, settings: settings,
-                        canChangeHostSettings: HostHomeLayout.showsAdvanced(overview, settings: settings),
+                        canChangeHostSettings: HostHomeLayout.canChangeHostSettings(overview, settings: settings),
                         isReadOnly: overview.status == .readOnly)
                         .navigationTitle("Host Appearance")
-                        .hidesCollapsedTitle()
-                } else {
-                    SettingsPageUnavailable()
-                }
-            case .advanced(let id):
-                if let overview = hosts.overview(for: .host(id)) {
-                    HostAdvancedPage(settings: hosts.member(for: .host(id)).settings(), isReadOnly: overview.status == .readOnly)
-                        .navigationTitle("Advanced")
                         .hidesCollapsedTitle()
                 } else {
                     SettingsPageUnavailable()
