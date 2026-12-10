@@ -115,6 +115,7 @@ struct SignInSheet: View {
         }
     }
 
+    /// (onChange 只看變化:已登入時才開的 sheet 初始值就是 true、不會自動關;目前入口都是沒登入才開。)
     /// 已登入且流程走完(登入完成、加入的完成頁離開);加入中途(開通 Plus、通知)留在 sheet。
     private var isFinished: Bool {
         model.phase.isSignedIn && entry.shownScreen(phase: model.phase, hasPlus: plus != nil) == nil

@@ -269,7 +269,8 @@ final class SettingsFlow {
 
     /// 在帳號頁開通 Purrdr Plus 後:收起 Purrdr Plus 頁回帳號頁(開帳號頁時讀回訂閱不算剛開通)。
     func plusActivated() {
-        guard path.last == .plus else { return }
+        // 登入 sheet 內開通 Plus 由 sheet 自己走完,不收底下的 Plus 頁。
+        guard !isSignInPresented, path.last == .plus else { return }
         path.removeLast()
     }
 

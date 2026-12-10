@@ -270,6 +270,27 @@ struct SettingsFlowTests {
         #expect(flow.path == [.account, .pushDevices])
     }
 
+    @Test("登入 sheet 開著時開通 Plus:不收底下的 Plus 頁")
+    func plusActivatedIgnoredWhileSignInSheetOpen() {
+        let flow = SettingsFlow()
+        flow.path = [.account, .plus]
+        flow.requestSignIn()
+
+        flow.plusActivated()
+
+        #expect(flow.path == [.account, .plus])
+    }
+
+    @Test("新增主機引導的「先配對」:換成 [主機詳細頁, 配對引導]")
+    func openPairingReplacesPath() {
+        let flow = SettingsFlow()
+        flow.path = [.host(.host(Self.studioID)), .notifications(.host(Self.studioID))]
+
+        flow.openPairing(of: Self.studioID)
+
+        #expect(flow.path == [.host(.host(Self.studioID)), .pairGuide(Self.studioID)])
+    }
+
     @Test("帳號頁在路徑上才算:用來決定離開帳號頁時重設沒登入流程")
     func showsAccountReflectsPath() {
         let flow = SettingsFlow()
