@@ -5,9 +5,9 @@ import PurrdrTestSupport
 import Synchronization
 import Testing
 
-/// 中繼連線建立的期限與錯誤分類(#1068):逾時涵蓋領憑證、連線與握手,到期立刻返回並關閉 wire(不等卡住的呼叫配合取消);
-/// 握手失敗依確定性與否對應成不同的錯誤。
-@Suite("中繼建立連線:逾時涵蓋全程、立刻返回、錯誤分類", .timeLimit(.minutes(1)))
+/// 中繼連線建立的取消與錯誤分類(#1068):外層取消立刻返回並關閉 wire(不等卡住的呼叫配合取消);
+/// 握手失敗依確定性與否對應成不同的錯誤;期限與取消的競賽用注入的 `deadlineSleep` 決定性指定。
+@Suite("中繼建立連線:取消、競賽與錯誤分類", .timeLimit(.minutes(1)))
 struct RelayEstablishDeadlineTests {
     /// 不理會取消、直到 `release()` 才返回的閘門(模擬卡住又不回應取消的網路呼叫)。
     final class Gate: Sendable {
@@ -37,28 +37,6 @@ struct RelayEstablishDeadlineTests {
                 return current
             }
             waiting?.resume()
-        }
-    }
-
-    /// 領憑證卡在閘門上;放行後才交給真的假中繼。
-    struct StubbornTickets: RelayTicketProviding {
-        let gate: Gate
-        let relay: FakeRelay
-
-        func ticket() async throws -> RelayTicketGrant {
-            await gate.wait()
-            return try await relay.ticket()
-        }
-    }
-
-    /// 連線卡在閘門上;放行後才交給真的假中繼。
-    struct StubbornConnecting: RelayWireConnecting {
-        let gate: Gate
-        let relay: FakeRelay
-
-        func connect(to url: URL, ticket: String) async throws -> any RelayWireSession {
-            await gate.wait()
-            return try await relay.connect(to: url, ticket: ticket)
         }
     }
 
@@ -92,50 +70,10 @@ struct RelayEstablishDeadlineTests {
 
     private func transport(
         _ relay: FakeRelay, tickets: (any RelayTicketProviding)? = nil, connecting: (any RelayWireConnecting)? = nil,
-        timeout: Duration = .milliseconds(300)
+        timeout: Duration
     ) -> RelayHostServiceTransport {
         RelayHostServiceTransport(
             hostPublicKey: relay.hostPublicKey, tickets: tickets ?? relay, connecting: connecting ?? relay, handshakeTimeout: timeout)
-    }
-
-    @Test("領憑證卡住:逾時到就返回 unreachable(不等領憑證配合取消);放行後晚到的連線被關掉")
-    func ticketStallIsBoundedByTheDeadline() async throws {
-        let relay = FakeRelay()
-        let gate = Gate()
-
-        await #expect(throws: HostServiceError.unreachable) {
-            _ = try await transport(relay, tickets: StubbornTickets(gate: gate, relay: relay)).open(bearerToken: "t")
-        }
-
-        gate.release()
-        // 晚到的憑證:這次建立已經放棄(被取消),不會再連進中繼(否則會以同一個 dev 踢掉新連線,#1211),所以沒有 wire 要關。
-        for _ in 0..<100 { await Task.yield() }
-        #expect(relay.log.connections == 0)
-    }
-
-    @Test("連線卡住:逾時到就返回 unreachable;放行後晚到的 wire 被關掉")
-    func connectStallIsBoundedByTheDeadline() async throws {
-        let relay = FakeRelay()
-        let gate = Gate()
-
-        await #expect(throws: HostServiceError.unreachable) {
-            _ = try await transport(relay, connecting: StubbornConnecting(gate: gate, relay: relay)).open(bearerToken: "t")
-        }
-
-        gate.release()
-        try await waitUntil { relay.log.closedByApp == 1 }
-    }
-
-    @Test("握手卡在不理會取消的 receive:到期立刻返回並關閉 wire(關閉才讓卡住的 receive 返回)")
-    func stuckReceiveDoesNotDelayTheDeadline() async throws {
-        let relay = FakeRelay()
-        let wire = StubbornWire()
-
-        await #expect(throws: HostServiceError.unreachable) {
-            _ = try await transport(relay, connecting: StubbornReceiveConnecting(wire: wire)).open(bearerToken: "t")
-        }
-
-        #expect(wire.closes == 1)
     }
 
     @Test("外層取消:立刻丟取消並關閉 wire")

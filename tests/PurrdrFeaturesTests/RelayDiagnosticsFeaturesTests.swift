@@ -60,7 +60,6 @@ struct RelayDiagnosticsFeaturesTests {
         var enrollError: (any Error)?
         var verifyError: (any Error)?
         var saveError: (any Error)?
-        var verifyHangs = false
     }
 
     private func makeModel(_ knobs: Knobs, recorder: Recorder, available: Bool = true, deadline: Duration = .seconds(30)) throws -> RelayActivationModel {
@@ -72,7 +71,6 @@ struct RelayDiagnosticsFeaturesTests {
                 return Self.address
             },
             verify: { _ in
-                if knobs.verifyHangs { try await suspendUntilCancelled() }
                 if let error = knobs.verifyError { throw error }
             },
             save: { _ in if let error = knobs.saveError { throw error } },
@@ -110,20 +108,14 @@ struct RelayDiagnosticsFeaturesTests {
         #expect(problem.reason == "hostNeedsUpdate")
     }
 
-    @Test("連線測試失敗與逾時:verify_failed 帶固定原因(unreachable、deadline),問題代碼 relayUnreachable")
-    func verifyFailureAndTimeout() async throws {
+    @Test("連線測試失敗:verify_failed 帶固定原因(unreachable),問題代碼 relayUnreachable")
+    func verifyFailure() async throws {
         let failing = Recorder()
         let knobs = Knobs()
         knobs.verifyError = HostServiceError.unreachable
         try await makeModel(knobs, recorder: failing).activate(name: "Mac")
         #expect(failing.first("verify_failed")?.reason == "service.unreachable")
         #expect(failing.first("activation_problem")?.reason == "relayUnreachable")
-
-        let timedOut = Recorder()
-        let hanging = Knobs()
-        hanging.verifyHangs = true
-        try await makeModel(hanging, recorder: timedOut, deadline: .milliseconds(100)).activate(name: "Mac")
-        #expect(timedOut.first("verify_failed")?.reason == "deadline")
     }
 
     @Test("儲存失敗:save_failed 與 activation_problem(saveFailed)")

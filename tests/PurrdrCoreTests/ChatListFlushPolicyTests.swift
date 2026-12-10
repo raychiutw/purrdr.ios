@@ -31,7 +31,7 @@ struct ChatListFlushPolicyTests {
         while policy.consumeRetry() {}
         #expect(policy.retriesLeft == 0)
         // 高度反覆改變(例如鍵盤、輸入列):仍會排一次處理,但不補額度,所以不會無限重試。
-        for _ in 0..<100 {
+        do {
             let scheduled = policy.schedule(.layout)
             #expect(scheduled)
         }

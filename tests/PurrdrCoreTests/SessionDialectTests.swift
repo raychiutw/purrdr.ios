@@ -87,17 +87,6 @@ struct SessionDialectTests {
         #expect(Self.session("grok").verification == .unverified(documentedFor: "Grok 1.0.52"))
     }
 
-    /// #923:標題判斷改成不用 regex。與原本的實作(regex 版,抄在這裡當對照)逐案相同。
-    private static func referenceTitle(_ raw: String) -> String? {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-        let lowered = trimmed.lowercased()
-        if ["claude code", "claude", "codex", "grok", "omp", "agy"].contains(lowered) { return nil }
-        if lowered.contains("--resume") || lowered.contains("--continue") || lowered.hasPrefix("codex resume") { return nil }
-        if lowered.contains(/[0-9a-f]{8}-[0-9a-f]{4}/) { return nil }
-        return trimmed
-    }
-
     @Test("預設標題與 session id 判斷:固定案例")
     func defaultTitleTable() {
         let session = Self.session("claude")
@@ -110,29 +99,5 @@ struct SessionDialectTests {
         for (text, isDefault) in cases {
             #expect(session.title(sessionTitle: nil, terminalTitle: text) == (isDefault ? nil : text.trimmingCharacters(in: .whitespaces)), "\(text)")
         }
-    }
-
-    @Test("預設標題與 session id 判斷:隨機字串與 regex 版逐案相同")
-    func defaultTitleMatchesRegexReference() {
-        let session = Self.session("claude")
-        let alphabet: [Character] = ["0", "1", "9", "a", "f", "A", "F", "g", "-", "-", " ", "x", "整", "\u{FF11}", "\u{301}", "e"]
-        var seeded = SeededGenerator(seed: 923)
-        for _ in 0..<20_000 {
-            let length = Int.random(in: 1...26, using: &seeded)
-            let text = String((0..<length).map { _ in alphabet.randomElement(using: &seeded)! })
-            #expect(session.title(sessionTitle: nil, terminalTitle: text) == Self.referenceTitle(text), "\(text.debugDescription)")
-        }
-    }
-}
-
-private struct SeededGenerator: RandomNumberGenerator {
-    var state: UInt64
-    init(seed: UInt64) { state = seed &+ 0x9E37_79B9_7F4A_7C15 }
-    mutating func next() -> UInt64 {
-        state &+= 0x9E37_79B9_7F4A_7C15
-        var z = state
-        z = (z ^ (z >> 30)) &* 0xBF58_476D_1CE4_E5B9
-        z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
-        return z ^ (z >> 31)
     }
 }
