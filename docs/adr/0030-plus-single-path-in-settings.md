@@ -36,3 +36,11 @@
 - Purrdr Plus 頁仍是帳號頁推入的頁(設定根頁 > 帳號 > Plus,第 3 層)、`purrdr://plus` 仍換成只有 Plus 頁的路徑;**加入會員流程不再把 Plus 當成流程裡的 push 頁**:登入／加入是 sheet(ADR-0025 補遺),開通 Plus 是 sheet 內的一步,做完回到原頁(P10,#1263)。
 - 通知裝置仍只留帳號頁入口;**一般 > 通知(總覽)移除,通知只從主機頁進**(主機頁的「通知」列尾顯示開／關),帳號頁維持「通知裝置」與今日上限。原本「一般 > 通知改成說明文字」的決定因此變成整頁移除。
 - 登入方式與已登入裝置併成一頁(P18,#1266),仍在帳號底下。
+
+## 補遺(2026-12-10,票 #1263):登入／加入是單一 sheet
+
+- 登入與加入會員(含 sheet 內的開通 Plus、通知、完成各步)統一為一個 sheet(`SignInSheet`),設定各入口(帳號卡、主機通知頁、主機同步、中繼匯入)與付費牆的「登入以訂閱」共用;步驟在 sheet 自己的堆疊裡導航,不佔設定堆疊。`SettingsRoute.accountEntry` 與 `requestSignIn` 的「append 帳號頁再退回」邏輯刪除,`SettingsFlow.requestSignIn()` 只開 sheet(`isSignInPresented`),path 不動,登入完成或關閉都停在原頁。
+- 帳號頁只有已登入版;沒登入時帳號卡開 sheet,登出時帳號頁自路徑拿掉(`accountSignedOut`)。
+- `purrdr://plus` 已登入時路徑是 [帳號, Plus],返回依序是帳號、設定根頁(取代「只有 Plus 頁」);沒登入沒有帳號頁,只有 [Plus]。
+- 通知頁的配對引導改 `openPairing`(換路徑成 [主機詳細頁, 配對引導]),不再是第 4 層。
+- 守門:`SettingsFlowTests`、`SettingsRouteDepthTests`(P10 待遷移項已移除)。
