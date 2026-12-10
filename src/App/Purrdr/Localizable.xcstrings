@@ -1492,6 +1492,28 @@
         }
       }
     },
+    "A small Codex launcher" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一個小型 Codex 啟動器"
+          }
+        }
+      }
+    },
+    "A small Purrdr note, so this can be undone later" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一則 Purrdr 的小備註，之後才能還原"
+          }
+        }
+      }
+    },
     "A small app that lets your phone talk to your agents." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4154,6 +4176,17 @@
         }
       }
     },
+    "Codex chats will show up correctly in Purrdr, with phone approval." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex 的聊天會在 Purrdr 正確顯示，也能在手機上核准。"
+          }
+        }
+      }
+    },
     "Codex couldn’t get plan usage: %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4238,6 +4271,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這些數字是 Codex 回報的，屬於這台主機上 Codex 登入的 ChatGPT 方案。"
+          }
+        }
+      }
+    },
+    "Codex’s settings file" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codex 的設定檔"
           }
         }
       }
@@ -8384,13 +8428,13 @@
         }
       }
     },
-    "Install Codex Launcher?" : {
+    "Install Codex Launcher" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要安裝 Codex 啟動器嗎?"
+            "value" : "安裝 Codex 啟動器"
           }
         }
       }
@@ -9491,28 +9535,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "兩邊都有有效訂閱的會員無法合併,請先取消其中一個。"
-          }
-        }
-      }
-    },
-    "Merge" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "合併"
-          }
-        }
-      }
-    },
-    "Merge into one host?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要合併成同一台主機嗎？"
           }
         }
       }
@@ -11123,13 +11145,13 @@
         }
       }
     },
-    "Once on, every command Antigravity wants to run asks your phone first, even ones it would run on its own. While it waits for you, the host shows no question. If Antigravity’s own safety check still wants a command confirmed, it asks again on the host after you allow it." : {
+    "Once on, every command Antigravity wants to run asks your phone first, even ones it would run on its own." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "開啟後，Antigravity 要執行的每個指令都會先問手機，連它原本會自己執行的也一樣。等你回答時，主機上不會看到提問。如果 Antigravity 自己的安全檢查還是要你確認，你允許後它會再在主機上問一次。"
+            "value" : "開啟後，Antigravity 要執行的每個指令都會先問你的手機，連它原本會自己執行的也一樣。"
           }
         }
       }
@@ -12400,17 +12422,6 @@
         }
       }
     },
-    "This lets Claude Code on this host send its questions and approvals to your phone. Purrdr only adds its own item. Your other settings stay the same." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "這會讓這台主機上的 Claude Code 把提問與核准傳到手機。Purrdr 只會新增自己的項目，不會改你的其他設定。"
-          }
-        }
-      }
-    },
     "Purrdr Is Locked" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12928,6 +12939,17 @@
         }
       }
     },
+    "Purrdr only adds its own items. Your other settings stay the same." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 只會加入自己的項目，你的其他設定不會變動。"
+          }
+        }
+      }
+    },
     "Purrdr reads this host’s colors and adds a small note file, signed in as %@. It never changes your settings. Turning this off removes the file." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12983,24 +13005,13 @@
         }
       }
     },
-    "Purrdr will add a small Codex launcher on this host. It changes nothing else. You can turn it off here at any time." : {
+    "Purrdr will add a small Codex launcher on this host so each Codex chat shows up correctly." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Purrdr 會在這台主機加入一個小型 Codex 啟動器，不會更動其他東西。你隨時可以在這裡關閉。"
-          }
-        }
-      }
-    },
-    "Purrdr will change two files on this host: Codex’s settings file, and a small Purrdr note so this can be undone later. It adds one item and keeps your other settings." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Purrdr 會修改這台主機上的兩個檔案：Codex 的設定檔，以及一份 Purrdr 的小紀錄（之後才能還原）。只會加一項，你原本的設定都會保留。"
+            "value" : "Purrdr 會在這台主機加一個小型 Codex 啟動器，讓每個 Codex 聊天正確顯示。"
           }
         }
       }
@@ -19302,6 +19313,17 @@
         }
       }
     },
+    "This lets Claude Code on this host send its questions and approvals to your phone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這會讓這台主機上的 Claude Code 把提問和核准傳到你的手機。"
+          }
+        }
+      }
+    },
     "This line downloads the host service, makes the purrdr command available in new terminal windows, turns on HTTPS through Tailscale Serve, and turns on automatic updates. It doesn’t need administrator rights or sudo." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20336,13 +20358,13 @@
         }
       }
     },
-    "Turn On Codex Title Setting?" : {
+    "Turn On Codex Title Setting" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要開啟 Codex 標題設定嗎？"
+            "value" : "開啟 Codex 標題設定"
           }
         }
       }
@@ -20380,13 +20402,13 @@
         }
       }
     },
-    "Turn On Phone Approval?" : {
+    "Turn On Phone Approval" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要開啟手機核准嗎？"
+            "value" : "開啟手機核准"
           }
         }
       }
@@ -20402,13 +20424,13 @@
         }
       }
     },
-    "Turn On Phone Replies for Claude Code?" : {
+    "Turn On Phone Replies for Claude Code" : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要為 Claude Code 開啟手機回答嗎？"
+            "value" : "開啟 Claude Code 的手機回覆"
           }
         }
       }
@@ -21766,6 +21788,17 @@
         }
       }
     },
+    "While it waits for you, the host shows no question. If Antigravity’s own safety check still wants a command confirmed, it asks again on the host after you allow it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等你回答時，主機上看不到提問。若 Antigravity 自己的安全檢查仍要確認某個指令，你允許後它會在主機上再問一次。"
+          }
+        }
+      }
+    },
     "While you were away · %@ · worked %lld min" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22836,17 +22869,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "年"
-          }
-        }
-      }
-    },
-    "“%@” and “%@” look like the same host. Merge them into one host? Purrdr keeps the connection settings of “%@”." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「%@」和「%@」看起來是同一台主機。要合併成一台嗎？連線設定會沿用「%@」的。"
           }
         }
       }
@@ -24485,6 +24507,83 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "目前連線：%@"
+          }
+        }
+      }
+    },
+    "Add Connection" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加為連線方式"
+          }
+        }
+      }
+    },
+    "Add as another connection?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要加成另一種連線方式嗎？"
+          }
+        }
+      }
+    },
+    "This may not be the same host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這可能不是同一台主機"
+          }
+        }
+      }
+    },
+    "“%@” didn’t match “%@”, so it was kept as a separate host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%1$@」跟「%2$@」對不上，所以保留成另一台主機。"
+          }
+        }
+      }
+    },
+    "“%@” looks like the same host as “%@”, but Purrdr can’t confirm it. Only add it if you’re sure it’s the same host. Both ways of connecting are kept." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%1$@」看起來和「%2$@」是同一台主機，但 Purrdr 沒辦法確認。確定是同一台再加入。兩種連線方式都會保留。"
+          }
+        }
+      }
+    },
+    "“%@” looks like the same host as “%@”. Add it as another way to connect to “%@”? Both ways of connecting are kept." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%1$@」看起來和「%2$@」是同一台主機。要加成「%3$@」的另一種連線方式嗎？兩種連線方式都會保留。"
+          }
+        }
+      }
+    },
+    "Couldn’t add this connection. Nothing was changed. Try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法加入這個連線方式，什麼都沒有改動。請再試一次。"
           }
         }
       }

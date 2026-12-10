@@ -44,19 +44,16 @@ final class CodexPaneTitleUITests: XCTestCase {
 
         step("取消:什麼都不改") {
             turnOn.tap()
-            XCTAssertTrue(app.buttons["hostStatus.codexTitle.confirmInstall"].firstMatch.waitUntilExists(timeout: 10), "開啟前沒有確認")
-            XCTAssertTrue(
-                app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "two files")).firstMatch.exists, "確認畫面沒有說明會改哪些檔案")
-            // 對話框在這裡是浮出式(沒有 Cancel 鈕),點旁邊就是取消。
-            let cancel = app.buttons["Cancel"].firstMatch
-            if cancel.exists { cancel.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.03, dy: 0.5)).tap() }
-            XCTAssertTrue(app.element("hostStatus.codexTitle.confirmInstall").waitUntilGone(timeout: 5), "取消後確認還在")
+            XCTAssertTrue(app.buttons["hostStatus.codexTitle.consent.agree"].firstMatch.waitUntilExists(timeout: 10), "開啟前沒有確認")
+            XCTAssertTrue(app.element("hostStatus.codexTitle.consent.files").exists, "確認畫面沒有列出會改哪些檔案")
+            app.buttons["hostStatus.codexTitle.consent.cancel"].firstMatch.tap()
+            XCTAssertTrue(app.element("hostStatus.codexTitle.consent.agree").waitUntilGone(timeout: 5), "取消後確認還在")
             XCTAssertTrue(stateLabel(app).hasSuffix("Off"), "取消後不該已開啟:\(stateLabel(app))")
         }
 
         step("同意:開啟(對話框按下去真的會送出,#1002),提示要重開 Codex,出現還原") {
             turnOn.tap()
-            let confirm = app.buttons["hostStatus.codexTitle.confirmInstall"].firstMatch
+            let confirm = app.buttons["hostStatus.codexTitle.consent.agree"].firstMatch
             XCTAssertTrue(confirm.waitUntilExists(timeout: 10), "再開啟時沒有再問一次")
             confirm.tap()
             let restore = app.buttons["hostStatus.codexTitle.restore"]
@@ -70,7 +67,7 @@ final class CodexPaneTitleUITests: XCTestCase {
             app.buttons["hostStatus.codexTitle.restore"].tap()
             XCTAssertTrue(turnOn.waitUntilExists(timeout: 10), "還原後沒有回到可開啟")
             XCTAssertTrue(stateLabel(app).hasSuffix("Off"), "還原後應是沒開:\(stateLabel(app))")
-            XCTAssertFalse(app.buttons["hostStatus.codexTitle.confirmInstall"].exists, "還原不該再問")
+            XCTAssertFalse(app.buttons["hostStatus.codexTitle.consent.agree"].exists, "還原不該再問")
         }
     }
 
@@ -107,7 +104,7 @@ final class CodexPaneTitleUITests: XCTestCase {
         XCTAssertTrue(app.scrollIntoView(turnOn, search: .down, limit: 10, timeout: 10), "AX5 找不到開啟鈕")
         XCTAssertFalse(turnOn.label.isEmpty, "開啟鈕沒有 accessibility label")
         turnOn.tap()
-        let confirm = app.buttons["hostStatus.codexTitle.confirmInstall"].firstMatch
+        let confirm = app.buttons["hostStatus.codexTitle.consent.agree"].firstMatch
         XCTAssertTrue(confirm.waitUntilExists(timeout: 10), "AX5 開啟前沒有確認")
         XCTAssertFalse(confirm.label.isEmpty, "確認鈕沒有 accessibility label")
         confirm.tap()

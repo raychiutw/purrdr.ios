@@ -64,26 +64,17 @@ struct AntigravityHooksSection: View {
         )
         .disabled(!model.canTurnOff && !model.canInstall)
         .accessibilityIdentifier("hostStatus.antigravityHook.toggle")
-        // confirmationDialog:anchor 觸發的是這個開關(Toggle),開啟與關閉共用同一個,內容依目前要確認的動作換
+        // confirmationDialog:anchor 觸發的是這個開關(Toggle)
         .confirmationDialog(
-            model.isConfirmingInstall ? Text("Turn On Phone Approval?") : Text("Turn Off Phone Approval?"),
-            isPresented: Binding(get: { model.confirmation != nil }, set: { if !$0 { model.cancelConfirmation() } }),
+            Text("Turn Off Phone Approval?"),
+            isPresented: Binding(get: { model.confirmation == .turnOff }, set: { if !$0 { model.cancelConfirmation() } }),
             titleVisibility: .visible
         ) {
-            if model.isConfirmingInstall {
-                Button("Turn On") { model.acceptInstall() }
-                    .accessibilityIdentifier("hostStatus.antigravityHook.confirmInstall")
-            } else {
-                Button("Turn Off", role: .destructive) { model.acceptTurnOff() }
-                    .accessibilityIdentifier("hostStatus.antigravityHook.confirm")
-            }
+            Button("Turn Off", role: .destructive) { model.acceptTurnOff() }
+                .accessibilityIdentifier("hostStatus.antigravityHook.confirm")
             Button("Cancel", role: .cancel) { model.cancelConfirmation() }
         } message: {
-            if model.isConfirmingInstall {
-                Text("Once on, every command Antigravity wants to run asks your phone first, even ones it would run on its own. While it waits for you, the host shows no question. If Antigravity’s own safety check still wants a command confirmed, it asks again on the host after you allow it.")
-            } else {
-                Text("Antigravity goes back to asking on the host. Your own Antigravity settings aren’t changed.")
-            }
+            Text("Antigravity goes back to asking on the host. Your own Antigravity settings aren’t changed.")
         }
     }
 

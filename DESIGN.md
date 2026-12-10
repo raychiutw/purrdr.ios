@@ -276,6 +276,18 @@ Purrdr 的 UI 與 UX 規範。依據是 Apple HIG(研究與逐畫面檢核清單
 - **守門**:`SettingsHelpCopyGuardTests` 掃設定頁,不得新增 `footer:` 或 `.font(.footnote／.caption)` 灰色說明;例外在該行寫 `// help:exempt <原因>`;基準已由 #1154 清空(`baseline` 為空):留下的狀態與錯誤文字、停用原因、(b)(c) 都在該行寫 `// help:exempt <原因>`;說明主題目前有用量、通知隱私、主機同步、分享主機、中繼模式、通知裝置(`HelpTopic`)。
 - 範圍外:聊天、檔案、流量 tab 的說明文字。
 
+## 確認元件(#1262、spec #1260、ADR-0020 2026-12-10 補遺)
+
+| 情境 | 元件 | 例 |
+|---|---|---|
+| 要在使用者主機上**寫入設定**,需要使用者同意 | 統一的「寫入主機設定」同意 sheet(`WriteHostConsentSheet`):摘要、**會改的檔案**、(必知後果)、同意與取消 | Agent 整合、Claude Code hook、Antigravity 手機核准、Codex 標題設定、Codex 啟動器 |
+| 其他需要使用者**決定**、擋住流程或要輸入文字 | `.alert`(數量由 `AlertUsageTests` 登記) | 刪除會員(後果最嚴重、不可逆,例外保留 alert)、重新命名 |
+| **點按鈕觸發的破壞性**確認 | `confirmationDialog`(錨定在觸發的按鈕;選項帶圖示) | 登出、移除主機、關閉 hook |
+
+- 寫入主機設定的同意**每次都問、不記住**;唯一例外是 Agent 整合(每台主機同意一次、有「之後再說」,ADR-0020 補遺),同一個 sheet 多一顆「之後再說」。
+- 同意與確認按鈕**同步**呼叫 model 的 `accept…()`(#1002),不包進 `Task`;`ConfirmationDialogTaskTests` 與 `WriteHostConsentTests` 守門。
+- 內容(`WriteHostConsent`)是純值:新增要寫主機的功能時加一個工廠並列出會改的檔案,不另做確認畫面。
+
 ## 通用規則
 
 - 文字一律用 text style,支援到 AX5 不截斷(例外：鍵盤出現時讓位成一行的 You should know 註記與建議提示詞，見上方「鍵盤出現時的讓位」;另有 Spaces 的段落標題(上限 accessibility1)與頂列搜尋欄內容(上限 xxxLarge,高度本來就有 1.45 倍上限)封頂放大,避免放大鏡圖示比膠囊大、標題折成好幾行);觸控目標 ≥ 44×44 pt。

@@ -224,6 +224,7 @@ struct HostAdvancedPage: View {
             .listRowBackground(AppSurface.groupedRow)
         }
         .appGroupedList()
+        .codexLauncherConsent(settings?.codexLauncher)
         .accessibilityIdentifier("hosts.advanced.page")
     }
 }
