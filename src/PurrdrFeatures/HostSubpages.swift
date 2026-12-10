@@ -133,28 +133,37 @@ struct HostServicePage: View {
     }
 }
 
-/// 主機名稱編輯頁(#855):單一欄位,返回或按 return 儲存。
-struct HostNamePage: View {
+/// 名稱與外觀頁(#855、#1272):名稱欄位、主機圖示、主機主題色放在同一頁;名稱返回或按 return 儲存。
+struct HostNameAndAppearancePage: View {
     let hosts: HostsModel
     let hostID: UUID
+    let settings: HostSettings?
+    let canChangeHostSettings: Bool
+    let isReadOnly: Bool
     /// 按 return 儲存成功後回到主機頁。
     let close: () -> Void
     /// 離開頁面時名稱沒存成(附原因),由主機頁顯示。
     let onRejected: (String) -> Void
     let onSaved: () -> Void
     @State private var model: HostNameEditModel
-    @FocusState private var focused: Bool
 
     init(
-        hosts: HostsModel, hostID: UUID, name: String, close: @escaping () -> Void,
-        onRejected: @escaping (String) -> Void = { _ in }, onSaved: @escaping () -> Void = {}
+        hosts: HostsModel, hostID: UUID, name: String, settings: HostSettings?, canChangeHostSettings: Bool, isReadOnly: Bool,
+        close: @escaping () -> Void, onRejected: @escaping (String) -> Void = { _ in }, onSaved: @escaping () -> Void = {}
     ) {
         self.hosts = hosts
         self.hostID = hostID
+        self.settings = settings
+        self.canChangeHostSettings = canChangeHostSettings
+        self.isReadOnly = isReadOnly
         self.close = close
         self.onRejected = onRejected
         self.onSaved = onSaved
         _model = State(initialValue: HostNameEditModel(name: name))
+    }
+
+    private var iconBinding: Binding<HostIcon> {
+        Binding(get: { hosts.icon(for: hostID) }, set: { hosts.setIcon($0, for: hostID) })
     }
 
     var body: some View {
@@ -165,7 +174,6 @@ struct HostNamePage: View {
                         .inputFieldTint()
                         .hostNameInput()
                         .submitLabel(.done)
-                        .focused($focused)
                         .onSubmit { if save() { close() } }
                         .accessibilityIdentifier("hosts.name")
                 } footer: { // help:exempt 名稱驗證錯誤,非說明
@@ -174,40 +182,6 @@ struct HostNamePage: View {
                             .accessibilityIdentifier("hosts.name.problem")
                     }
                 }
-            }
-            .listRowBackground(AppSurface.groupedRow)
-        }
-        .appGroupedList()
-        .onAppear { focused = true }
-        .onDisappear {
-            if !save(), let problem = model.problem { onRejected(problem) }
-        }
-        .accessibilityIdentifier("hosts.name.page")
-    }
-
-    @discardableResult
-    private func save() -> Bool {
-        let saved = model.commit { try hosts.rename(hostID, to: $0) }
-        if saved { onSaved() }
-        return saved
-    }
-}
-
-/// 外觀子頁(#855):主機圖示與主機主題色。
-struct HostAppearancePage: View {
-    let hosts: HostsModel
-    let hostID: UUID
-    let settings: HostSettings?
-    let canChangeHostSettings: Bool
-    let isReadOnly: Bool
-
-    private var iconBinding: Binding<HostIcon> {
-        Binding(get: { hosts.icon(for: hostID) }, set: { hosts.setIcon($0, for: hostID) })
-    }
-
-    var body: some View {
-        List {
-            Group {
                 Section {
                     HostIconGrid(selection: iconBinding)
                 }
@@ -220,6 +194,16 @@ struct HostAppearancePage: View {
             .listRowBackground(AppSurface.groupedRow)
         }
         .appGroupedList()
-        .accessibilityIdentifier("hosts.appearance.page")
+        .onDisappear {
+            if !save(), let problem = model.problem { onRejected(problem) }
+        }
+        .accessibilityIdentifier("hosts.nameAndAppearance.page")
+    }
+
+    @discardableResult
+    private func save() -> Bool {
+        let saved = model.commit { try hosts.rename(hostID, to: $0) }
+        if saved { onSaved() }
+        return saved
     }
 }

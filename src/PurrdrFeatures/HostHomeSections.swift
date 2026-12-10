@@ -251,9 +251,9 @@ struct HostNotificationsSection: View {
     }
 }
 
-// MARK: - 主機(名稱、連線設定、外觀、進階)
+// MARK: - 主機(名稱與外觀、連線設定)
 
-/// 主機區(#855、P12):三列都推入子頁——名稱(單欄位編輯頁)、連線方式、外觀(圖示、主題色)。
+/// 主機區(#855、P12、#1272):兩列都推入子頁——名稱與外觀(名稱、圖示、主題色)、連線方式。
 /// 會在主機上寫東西的項目在唯讀裝置的子頁停用並說明。
 struct HostIdentitySection: View {
     let overview: HostOverview
@@ -261,18 +261,14 @@ struct HostIdentitySection: View {
 
     var body: some View {
         Section {
-            NavigationLink(value: SettingsRoute.hostName(hostID)) {
-                HostRowLabel(title: "Name", detail: Text(verbatim: overview.name))
+            NavigationLink(value: SettingsRoute.nameAndAppearance(hostID)) {
+                HostRowLabel(title: "Name & Appearance", detail: Text(verbatim: overview.name))
             }
-            .accessibilityIdentifier("hosts.nameRow")
+            .accessibilityIdentifier("hosts.nameAndAppearance")
             NavigationLink(value: SettingsRoute.connectionMethods(hostID)) {
                 HostRowLabel(title: "Connection Methods", detail: Text(verbatim: overview.connectionMethodTitle))
             }
             .accessibilityIdentifier("hosts.connection")
-            NavigationLink(value: SettingsRoute.appearance(hostID)) {
-                HostRowLabel(title: "Host Appearance")
-            }
-            .accessibilityIdentifier("hosts.appearance")
         } header: {
             Text("Host")
                 .foregroundStyle(.secondaryText)

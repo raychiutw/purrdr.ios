@@ -20,7 +20,7 @@ struct SettingsNamingTests {
         return seen
     }
 
-    @Test("設定 tab 的每一頁標題彼此不同:主機層級的通知與外觀加「主機」前綴,不與一般設定同名(D3)")
+    @Test("設定 tab 的每一頁標題彼此不同:主機層級的通知加「主機」前綴、名稱與外觀頁不叫「外觀」,不與一般設定同名(D3)")
     func settingsPageTitlesAreUnique() throws {
         var all: [String] = []
         for file in ["SettingsTab.swift", "GeneralSettingsPages.swift", "PushDevicesSection.swift", "PlusView.swift"] {
@@ -30,7 +30,7 @@ struct SettingsNamingTests {
         #expect(duplicates.isEmpty, "同名標題:\(duplicates)")
         // 通知只在主機頁、外觀是根頁的就地區段(#1266):設定的頁標題只剩主機層級的兩個。
         #expect(all.contains("Host Notifications") && !all.contains("Notifications"))
-        #expect(all.contains("Host Appearance") && !all.contains("Appearance"))
+        #expect(all.contains("Name & Appearance") && !all.contains("Appearance"))
     }
 
     @Test("頁內的列不與頁標題同名:支援頁裡是「Contact Support」")
@@ -40,7 +40,7 @@ struct SettingsNamingTests {
         #expect(text.contains(#"Button("Contact Support""#))
         let host = try Self.raw("HostAgentPages.swift") + (try Self.raw("HostHomeSections.swift"))
         #expect(host.contains(#"HostRowLabel(title: "Host Notifications""#))
-        #expect(host.contains(#"HostRowLabel(title: "Host Appearance")"#))
+        #expect(host.contains(#"HostRowLabel(title: "Name & Appearance""#))
     }
 
     @Test("通知裝置只有帳號頁一個入口:一般通知與 Plus 頁都沒有(D1)")

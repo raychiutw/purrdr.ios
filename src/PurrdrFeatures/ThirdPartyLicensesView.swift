@@ -4,6 +4,8 @@ import SwiftUI
 /// 設定「關於」的「第三方授權」頁(#802):清單與授權全文由 `ThirdPartyLicenseCatalog` 從 bundle 讀出,和 NOTICE 同一份來源。
 struct ThirdPartyLicensesView: View {
     private let loaded: Result<[ThirdPartyLicenseEntry], ThirdPartyManifestError>
+    /// 授權全文開在 sheet 裡(設定最多 3 層,#1272),不再往下推一層。
+    @State private var presented: ThirdPartyLicenseEntry?
 
     init() {
         loaded = Self.loadFromBundle()
@@ -28,11 +30,12 @@ struct ThirdPartyLicensesView: View {
             switch loaded {
             case .success(let entries):
                 ForEach(entries) { entry in
-                    NavigationLink {
-                        ThirdPartyLicenseDetailView(entry: entry)
+                    Button {
+                        presented = entry
                     } label: {
                         LabeledContent(entry.package.name, value: entry.package.license)
                     }
+                    .listAction()
                     .accessibilityIdentifier("licenses.row.\(entry.package.id)")
                 }
             case .failure:
@@ -47,6 +50,12 @@ struct ThirdPartyLicensesView: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .accessibilityIdentifier("licenses.list")
+        .sheet(item: $presented) { entry in
+            NavigationStack {
+                ThirdPartyLicenseDetailView(entry: entry)
+                    .toolbar { SheetCloseToolbar(identifier: "licenses.detail.done") }
+            }
+        }
     }
 }
 
