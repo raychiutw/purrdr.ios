@@ -36,7 +36,7 @@ final class HostMenuUITests: XCTestCase {
             ("分享", app.buttons["hosts.share"]),
             ("主機服務", app.element("hosts.hostService")),
             ("名稱", app.element("hosts.nameRow")),
-            ("連線設定", app.buttons["hosts.connection"]),
+            ("連線方式", app.buttons["hosts.connection"]),
             ("外觀", app.element("hosts.appearance")),
             ("進階", app.element("hosts.advanced")),
             ("移除主機", app.buttons["hosts.delete"]),
@@ -231,20 +231,20 @@ final class HostMenuUITests: XCTestCase {
             app.goBackOnePage()
         }
 
-        step("連線設定:第 2 階,沒有名稱與圖示,只有連線的東西") {
+        step("連線方式頁(第 3 階)與連線設定 sheet:沒有名稱與圖示,只有連線的東西") {
             let connection = app.buttons["hosts.connection"]
-            XCTAssertTrue(app.scrollIntoView(connection, search: .up, limit: 12, timeout: 5), "首頁沒有連線設定")
-            connection.tap()
-            XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilExists(timeout: 5), "沒有開出連線設定頁")
+            XCTAssertTrue(app.scrollIntoView(connection, search: .up, limit: 12, timeout: 5), "首頁沒有連線方式")
+            app.openConnectionSettings()
             for raw in ["tailscaleSSH", "openSSH", "https"] {
                 XCTAssertTrue(app.descendants(matching: .any)["hostEditor.method.\(raw)"].firstMatch.exists, "沒有連線方式 \(raw)")
             }
             XCTAssertFalse(app.textFields["hostEditor.name"].exists, "連線設定不該有名稱欄")
             XCTAssertFalse(app.buttons["hostEditor.icon.board"].exists, "連線設定不該有圖示")
             XCTAssertTrue(app.buttons["hostEditor.save"].exists, "連線設定右上是儲存")
-            app.navigationBars.buttons.element(boundBy: 0).tap()
-            // 回到主機頁:捲動位置停在連線設定那一列(最上面的連線狀態不在畫面上,lazy 清單查不到)。
-            XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilGone(timeout: 5), "沒有離開連線設定")
+            app.buttons["hostEditor.close"].tap()
+            XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilGone(timeout: 5), "沒有關掉連線設定 sheet")
+            app.goBackOnePage()
+            // 回到主機頁:捲動位置停在連線方式那一列(最上面的連線狀態不在畫面上,lazy 清單查不到)。
             XCTAssertTrue(connection.waitUntilExists(timeout: 5), "沒有回到主機頁")
         }
 

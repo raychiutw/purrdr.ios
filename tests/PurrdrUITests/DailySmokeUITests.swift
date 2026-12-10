@@ -680,7 +680,7 @@ final class DailySmokeUITests: XCTestCase {
             // Demo 主機偵測得到 Antigravity,所以選擇裡還有 Claude Code 與它;關掉的 Codex 不在選擇裡。
             XCTAssertTrue(app.buttons["Codex"].waitUntilGone(timeout: 5), "關掉 Codex 後 Agent 選擇還列著它")
         }
-        step("主機頁(#855):外觀是子頁、連線設定是第 2 階、移除主機只有最底一個入口") {
+        step("主機頁(#855):外觀是子頁、連線方式是第 3 階、移除主機只有最底一個入口") {
             let appearance = app.element("hosts.appearance")
             XCTAssertTrue(app.scrollIntoView(appearance, search: .down, limit: 12, timeout: 5), "主機頁沒有外觀")
             appearance.tap()
@@ -689,9 +689,15 @@ final class DailySmokeUITests: XCTestCase {
             let connection = app.buttons["hosts.connection"]
             XCTAssertTrue(app.scrollIntoView(connection, search: .up, limit: 8, timeout: 5), "首頁沒有連線設定")
             connection.tap()
-            XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilExists(timeout: 5), "沒有開出連線設定")
+            // 連線方式頁(設定第 3 層,#1269):清單、新增入口;只有一組時沒有自動備援開關。
+            XCTAssertTrue(app.navigationBars["Connection Methods"].waitUntilExists(timeout: 5), "沒有開出連線方式頁")
+            XCTAssertTrue(app.buttons["connections.add"].exists, "連線方式頁沒有「新增連線方式」")
+            XCTAssertFalse(app.switches["connections.failover"].exists, "只有一組連線方式時不該有自動備援開關")
+            let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'connections.row.'"))
+            XCTAssertEqual(rows.count, 1, "種子主機應該只有一組連線方式")
+            rows.firstMatch.tap()
+            XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilExists(timeout: 5), "沒有開出連線設定 sheet")
             XCTAssertFalse(app.textFields["hostEditor.name"].exists, "連線設定不該有名稱欄")
-            // #1145:儲存後退回上一層(那台主機的詳細頁),不是設定根頁。
             // 存檔前要先測試連線(沒改任何東西時儲存是停用的)。
             let test = app.buttons["hostEditor.test"]
             XCTAssertTrue(app.scrollIntoView(test, search: .down, limit: 8, timeout: 5), "連線設定沒有測試連線")
@@ -700,7 +706,40 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(save.waitUntilExists(timeout: 5), "連線設定右上沒有儲存")
             XCTAssertTrue(UITestWait.until(timeout: 20) { save.isEnabled }, "測試連線後儲存仍是停用")
             save.tap()
-            XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilGone(timeout: 5), "儲存後沒有離開連線設定")
+            // 儲存後 sheet 收起、回到連線方式頁,再返回那台主機的詳細頁。
+            XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilGone(timeout: 5), "儲存後沒有關掉連線設定")
+            XCTAssertTrue(app.navigationBars["Connection Methods"].waitUntilExists(timeout: 5), "儲存後沒有回到連線方式頁")
+            // 新增第 2 組(Tailscale SSH):在 sheet 內測試連線、存檔;出現一次性的自動備援提問,開啟後有開關。
+            app.buttons["connections.add"].tap()
+            XCTAssertTrue(app.navigationBars["Add Connection Method"].waitUntilExists(timeout: 5), "沒有開出新增連線方式 sheet")
+            app.descendants(matching: .any)["hostEditor.method.tailscaleSSH"].firstMatch.tapWhenReady()
+            let address = app.textFields["hostEditor.address"]
+            XCTAssertTrue(app.scrollIntoView(address, search: .down, timeout: 5), "新增連線方式沒有位址欄")
+            XCTAssertTrue(app.focusTextField(address), "位址欄沒有取得焦點")
+            address.typeEnglish("backup-mac")
+            let account = app.textFields["hostEditor.username"]
+            XCTAssertTrue(app.focusTextField(account), "帳號欄沒有取得焦點")
+            account.typeEnglish("demo")
+            let keyboardDone = app.buttons["hostEditor.keyboardDone"]
+            if keyboardDone.exists { keyboardDone.tap() }
+            let addTest = app.buttons["hostEditor.test"]
+            XCTAssertTrue(app.scrollIntoView(addTest, search: .down, limit: 8, timeout: 5), "新增連線方式沒有測試連線")
+            addTest.tap()
+            XCTAssertTrue(UITestWait.until(timeout: 20) { save.isEnabled }, "新增連線方式測試後儲存仍是停用")
+            save.tap()
+            XCTAssertTrue(app.navigationBars["Add Connection Method"].waitUntilGone(timeout: 5), "儲存後沒有關掉新增 sheet")
+            XCTAssertEqual(rows.count, 2, "新增後應該有兩組連線方式")
+            app.buttons["connections.failoverPrompt.on"].tapWhenReady()
+            let failover = app.switches["connections.failover"]
+            XCTAssertTrue(app.scrollIntoView(failover, search: .down, limit: 6, timeout: 5), "有兩組連線方式卻沒有自動備援開關")
+            XCTAssertEqual(failover.value as? String, "1", "按「開啟自動備援」後開關沒有打開")
+            // 刪除第 2 組:先確認;只剩一組時開關消失。
+            rows.element(boundBy: 1).swipeLeft()
+            app.buttons["Remove"].firstMatch.tapWhenReady()
+            app.buttons["Remove"].firstMatch.tapWhenReady()
+            XCTAssertTrue(UITestWait.until(timeout: 5) { rows.count == 1 }, "刪除後沒有剩一組連線方式")
+            XCTAssertTrue(failover.waitUntilGone(timeout: 5), "只剩一組時自動備援開關還在")
+            app.goBackOnePage()
             XCTAssertTrue(connection.waitUntilExists(timeout: 5), "儲存後沒有回到主機詳細頁")
             XCTAssertTrue(app.scrollIntoView(app.buttons["hosts.delete"], search: .down, limit: 14, timeout: 5), "首頁最底沒有移除主機")
         }

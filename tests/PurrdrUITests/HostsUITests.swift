@@ -20,24 +20,24 @@ final class HostsUITests: XCTestCase {
     /// 沒改動時直接返回;改了位址時先出現放棄確認,確認後回到主機首頁。
     @MainActor
     private func cancelEditingWithKeyboardUp(_ app: XCUIApplication, edits: Bool, label: String) {
-        let connection = app.overviewRow("hosts.connection")
-        XCTAssertTrue(connection.waitUntilExists(timeout: 5))
-        connection.tap()
+        XCTAssertTrue(app.overviewRow("hosts.connection").waitUntilExists(timeout: 5))
+        app.openConnectionSettings()
         let address = app.textFields["hostEditor.address"]
         XCTAssertTrue(app.scrollIntoView(address, search: .down, timeout: 5), "連線設定沒有位址欄")
         XCTAssertTrue(app.focusTextField(address), "位址欄沒有取得焦點")
         XCTAssertTrue(app.waitForKeyboard(), "沒有叫出鍵盤")
         if edits { address.typeEnglish("2") }
 
-        // 左上是系統返回鈕(#622);沒有另外的 Cancel。
+        // 連線設定是 sheet(#1269):左上是關閉鈕,沒有另外的 Cancel。
         XCTAssertFalse(app.navigationBars.buttons["Cancel"].exists, "連線設定不該有 Cancel")
         if edits {
-            // 有未存修改時左緣滑回也不能直接離開(要先確認)。
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.002, dy: 0.5))
-                .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)))
-            XCTAssertTrue(app.textFields["hostEditor.address"].waitUntilExists(timeout: 3), "有未存修改時左緣滑回直接離開了連線設定")
+            // 有未存修改時下滑也不能直接關掉(要先確認)。
+            let sheet = app.navigationBars["Connection Settings"]
+            sheet.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+            XCTAssertTrue(app.textFields["hostEditor.address"].waitUntilExists(timeout: 3), "有未存修改時下滑直接關掉了連線設定")
         }
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["hostEditor.close"].tap()
 
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 3), "返回後 app 不在前景(閃退) \(label) edits=\(edits)")
         if edits {
@@ -46,6 +46,8 @@ final class HostsUITests: XCTestCase {
             XCTAssertTrue(UITestWait.until(timeout: 5) { discard.exists || discardZh.exists }, "沒有放棄確認")
             (discard.exists ? discard : discardZh).tap()
         }
+        XCTAssertTrue(app.navigationBars["Connection Methods"].waitUntilExists(timeout: 5), "沒有回到連線方式頁")
+        app.goBackOnePage()
         XCTAssertTrue(app.overviewRow("hosts.connection").waitUntilExists(timeout: 5), "沒有回到主機首頁")
         XCTAssertEqual(app.state, .runningForeground)
         // 頁面收起時鍵盤還在往下收:等它收完再做下一件事(否則下一次找元素時鍵盤正好消失,查詢會失敗)。
@@ -152,16 +154,17 @@ final class HostsUITests: XCTestCase {
         openHosts(app)
 
         step("開連線設定") {
-            app.overviewRow("hosts.connection").tap()
-            XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilExists(timeout: 5))
+            app.openConnectionSettings()
             // 連線方式是系統的勾選清單(`.inline` Picker),三種方式都在,目前這台是選中的(#622)。
             for raw in ["tailscaleSSH", "openSSH", "https"] {
                 XCTAssertTrue(app.descendants(matching: .any)["hostEditor.method.\(raw)"].firstMatch.exists, "沒有連線方式 \(raw)")
             }
             XCTAssertFalse(app.textFields["hostEditor.name"].exists, "連線設定不該有名稱欄(名稱在首頁)")
-            XCTAssertFalse(app.navigationBars.buttons["Cancel"].exists, "連線設定左上是系統返回鈕,沒有 Cancel")
+            XCTAssertFalse(app.navigationBars.buttons["Cancel"].exists, "連線設定左上是關閉鈕,沒有 Cancel")
             XCTAssertTrue(app.buttons["hostEditor.save"].exists, "連線設定右上是儲存")
-            app.navigationBars.buttons.element(boundBy: 0).tap()
+            app.buttons["hostEditor.close"].tap()
+            XCTAssertTrue(app.navigationBars["Connection Methods"].waitUntilExists(timeout: 5), "關掉 sheet 後沒有回到連線方式頁")
+            app.goBackOnePage()
         }
 
         step("取消編輯:沒改動與改了位址") {
@@ -324,8 +327,7 @@ final class HostsUITests: XCTestCase {
     func testUnreachableHostShowsConnectionDiagnosis() {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost, .seedUnreachableHost])
         app.openHostDetail("Build Box")
-        app.overviewRow("hosts.connection").tap()
-        XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilExists(timeout: 5))
+        app.openConnectionSettings()
 
         let test = app.buttons["Test Connection"].firstMatch
         app.scrollIntoView(test, timeout: 5)

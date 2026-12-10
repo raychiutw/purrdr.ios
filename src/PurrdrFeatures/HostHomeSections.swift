@@ -267,8 +267,8 @@ struct HostIdentitySection: View {
                 HostRowLabel(title: "Name", detail: Text(verbatim: overview.name))
             }
             .accessibilityIdentifier("hosts.nameRow")
-            NavigationLink(value: SettingsRoute.connectionSettings(hostID)) {
-                HostRowLabel(title: "Connection Settings", detail: Text(verbatim: overview.connectionMethodTitle))
+            NavigationLink(value: SettingsRoute.connectionMethods(hostID)) {
+                HostRowLabel(title: "Connection Methods", detail: Text(verbatim: overview.connectionMethodTitle))
             }
             .accessibilityIdentifier("hosts.connection")
             NavigationLink(value: SettingsRoute.appearance(hostID)) {

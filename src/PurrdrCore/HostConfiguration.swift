@@ -124,6 +124,9 @@ public struct HostConfiguration: Sendable, Hashable, Identifiable {
     public private(set) var currentConnectionID: ConnectionID
     /// 自動備援開關(預設關;引擎在 P15):只存這支裝置。
     public var automaticFailover: Bool
+    /// 使用者同意「自動備援可以換到中繼」(ADR-0033:中繼會用每日額度與裝置名額,所以要明確同意;預設關,只存這支裝置、不同步)。
+    /// 只記同意狀態;備援引擎(P15)才讀它。
+    public var allowsRelayFailover = false
     /// 目前使用那一組的連線設定。讀寫都只動那一組(識別不變),所以既有呼叫端照舊把它當單一連線用;
     /// 舊欄位(`connection` 巢狀物件與攤平欄位)寫出的也是它。
     public var connection: Connection {
@@ -212,7 +215,7 @@ extension HostConfiguration: Codable {
     fileprivate enum CodingKeys: String, CodingKey {
         case id, name, operatingSystem, connection, enabledAgents, needsReconfirmation
         case hostServiceID, alternateConnections, keepSeparate, hostIdentityPin
-        case connections, currentConnectionID, automaticFailover
+        case connections, currentConnectionID, automaticFailover, allowsRelayFailover
         case endpoint, connectionMethod, authentication, herdr, hostKeyPin, hostService
     }
 
@@ -232,6 +235,7 @@ extension HostConfiguration: Codable {
         hostIdentityPin = try container.decodeIfPresent(HostKeyFingerprint.self, forKey: .hostIdentityPin)
         alternateConnections = try Self.decodeAlternates(from: container)
         automaticFailover = try container.decodeIfPresent(Bool.self, forKey: .automaticFailover) ?? false
+        allowsRelayFailover = try container.decodeIfPresent(Bool.self, forKey: .allowsRelayFailover) ?? false
         if container.contains(.connections) {
             // 新格式:有序 connections 為準(舊欄位只是寫給舊版 app 讀的,內容是目前使用那一組)。
             var list = try container.nestedUnkeyedContainer(forKey: .connections)
@@ -299,7 +303,7 @@ extension HostConfiguration: Codable {
         try container.encodeIfPresent(hostIdentityPin, forKey: .hostIdentityPin)
         try encodeAlternates(into: &container)
         var nested = container.nestedContainer(keyedBy: ConnectionKeys.self, forKey: .connection)
-        try Self.encodeFields(of: connection, into: &nested)
+        try Self.encodeFields(of: legacyCompatibleConnection, into: &nested)
         try encodeLegacyFields(into: &container)
         // 只有一組、識別又是舊式時不多寫新欄位,與舊格式一致;否則寫出有序 connections 與目前使用。
         if connections.count > 1 || currentConnectionID != .legacy(for: id) {
@@ -312,6 +316,14 @@ extension HostConfiguration: Codable {
             try container.encode(currentConnectionID, forKey: .currentConnectionID)
         }
         if automaticFailover { try container.encode(true, forKey: .automaticFailover) }
+        if allowsRelayFailover { try container.encode(true, forKey: .allowsRelayFailover) }
+    }
+
+    /// 舊欄位(`connection` 與攤平欄位)描述的那一組。舊版 app 讀裝置權杖用主機 id(= 舊式識別那組的鍵),
+    /// 所以只要舊式那組還在就寫它:目前使用換到別組時,舊版 app 也不會把舊式組的權杖送到別組的位址(#1269、ADR-0034 實作紀錄)。
+    /// 舊式那組已刪除(它的權杖鍵也清掉了)就寫目前使用那組:舊版 app 讀不到權杖,只會顯示未配對。
+    fileprivate var legacyCompatibleConnection: Connection {
+        connections.first { $0.id == .legacy(for: id) }?.connection ?? connection
     }
 
     fileprivate static func encodeFields(of connection: Connection, into nested: inout KeyedEncodingContainer<ConnectionKeys>) throws {
@@ -328,6 +340,7 @@ extension HostConfiguration: Codable {
 
     /// 0.36 的攤平欄位(舊版 app 的 `endpoint`、`herdr` 是必填):HTTPS 的端點是主機服務的主機名稱與埠。
     private func encodeLegacyFields(into container: inout KeyedEncodingContainer<CodingKeys>) throws {
+        let connection = legacyCompatibleConnection
         try container.encodeIfPresent(connection.ssh?.endpoint ?? connection.hostService?.legacyEndpoint, forKey: .endpoint)
         try container.encode(connection.method, forKey: .connectionMethod)
         try container.encodeIfPresent(connection.authentication, forKey: .authentication)
@@ -403,6 +416,14 @@ extension HostConfiguration {
     public func addingConnection(_ connection: Connection, id: ConnectionID = ConnectionID(UUID())) -> HostConfiguration {
         var host = self
         host.connections.append(HostConnectionEntry(id: id, connection: connection))
+        return host
+    }
+
+    /// 取代某一組的連線設定(識別、順序與其他組不變);沒有這個識別就不動。
+    public func replacingConnection(_ id: ConnectionID, with connection: Connection) -> HostConfiguration {
+        guard let index = connections.firstIndex(where: { $0.id == id }) else { return self }
+        var host = self
+        host.connections[index].connection = connection
         return host
     }
 

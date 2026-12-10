@@ -29,6 +29,13 @@ public enum HostConnectionPhase: Equatable {
     public var isAwaitingApproval: Bool { if case .awaitingApproval = self { true } else { false } }
 }
 
+/// 編輯器作用在已存主機的哪一組連線方式(#1269):編輯某一組、或新增一組(附在最後、不改目前使用)。
+/// 沒有目標時編輯的是目前使用那一組。
+public enum HostConnectionTarget: Equatable, Sendable {
+    case edit(ConnectionID)
+    case add(ConnectionID)
+}
+
 /// HTTPS 主機的連線測試結果。
 public struct HostServiceCheck: Equatable, Sendable {
     public var herdrVersion: String
@@ -123,6 +130,8 @@ package final class HostConnectionFlow {
 
     @ObservationIgnored private let store: any HostStore
     @ObservationIgnored private let existing: HostConfiguration?
+    /// 作用的連線方式(沒有 = 目前使用那組);權杖、釘選與儲存都以它為準。
+    @ObservationIgnored private let target: HostConnectionTarget?
     @ObservationIgnored private let credentials: HostCredentials
     @ObservationIgnored private let hostService: HostServiceAccess
     /// 連線測試的期限計時用(測試注入)。
@@ -152,16 +161,34 @@ package final class HostConnectionFlow {
     package init(
         store: any HostStore, existing: HostConfiguration? = nil, credentials: HostCredentials = HostCredentials(),
         hostService: HostServiceAccess = HostServiceAccess(),
+        target: HostConnectionTarget? = nil,
         makeChannel: @escaping @MainActor (SSHEndpoint, HostKeyFingerprint?, @escaping SSHCredentialProvider) -> any HostChannel,
         sleep: @escaping Sleep = Sleeping.task
     ) {
         self.sleep = sleep
         self.store = store
         self.existing = existing
+        self.target = target
         self.credentials = credentials
         self.hostService = hostService
         self.makeChannel = makeChannel
         hostID = existing?.id ?? UUID()
+    }
+
+    /// 這次流程作用的連線方式識別:權杖存放的鍵。新主機是舊式識別(由主機 id 推出)。
+    package var entryID: ConnectionID {
+        switch target {
+        case .edit(let id)?, .add(let id)?: id
+        case nil: existing?.currentConnectionID ?? .legacy(for: hostID)
+        }
+    }
+
+    private var isAdding: Bool { if case .add? = target { true } else { false } }
+
+    /// 已存的、這次要編輯的那組連線(新增或新主機沒有)。
+    private var existingEntry: HostConnectionEntry? {
+        guard !isAdding else { return nil }
+        return existing?.connections.first { $0.id == entryID }
     }
 
     // MARK: - 狀態
@@ -284,8 +311,10 @@ package final class HostConnectionFlow {
 
     /// 這個位址要比對的已記下身分:已存的主機、位址沒變、不用重新確認才有;換了位址或新主機是第一次配對。
     private func identityPin(for address: HostServiceAddress) -> HostKeyFingerprint? {
-        guard let existing, !existing.needsReconfirmation,
-              existing.hostService == address || existing.previousConnection(.https)?.hostService == address else { return nil }
+        guard let existing, !existing.needsReconfirmation else { return nil }
+        // 新增一組連線方式:同一台主機的另一個位址,身分要對得上已記下的指紋(不符一律擋下,ADR-0034)。
+        if isAdding { return existing.hostIdentityPin }
+        guard existingEntry?.connection.hostService == address || existing.previousConnection(.https)?.hostService == address else { return nil }
         return existing.hostIdentityPin
     }
 
@@ -315,9 +344,19 @@ package final class HostConnectionFlow {
     }
 
     /// 測試用的權杖：這次的配對碼換得的，或已存主機的。換了位址或配對碼重新配對時，前一次拿到的權杖請主機撤銷。
+    /// 存著的權杖能不能用在這個位址:同一個位址,或從中繼改回先前備份的那個 HTTPS 位址(同一台主機)。
+    private func reusesToken(of connection: HostConfiguration.Connection, at address: HostServiceAddress) -> Bool {
+        if connection.hostService == address { return true }
+        if case .relay = connection, let existing { return existing.previousConnection(.https)?.hostService == address }
+        return false
+    }
+
     private func deviceToken(address: HostServiceAddress, pairingCode: String?) async throws -> TestToken {
         guard let code = pairingCode else {
-            guard let existing, !existing.needsReconfirmation, let token = try hostService.tokens.deviceToken(for: existing) else { throw HostServiceError.notPaired }
+            // 只有位址沒變的那一組才沿用它存著的權杖:改了位址就必須重新配對,舊權杖不能送到新位址。
+            guard let existing, !existing.needsReconfirmation, let entry = existingEntry, reusesToken(of: entry.connection, at: address),
+                let token = try hostService.tokens.deviceToken(for: existing.id, connection: entry.id)
+            else { throw HostServiceError.notPaired }
             return TestToken(deviceToken: token, readOnly: nil)
         }
         if let pairing, pairing.address == address, pairing.code == code {
@@ -428,12 +467,32 @@ package final class HostConnectionFlow {
         return true
     }
 
-    /// 編輯已存的主機時保留只存在這支裝置的設定(Agent 設定,#477);編輯畫面沒有這些欄位。
-    private func kept(_ host: HostConfiguration) -> HostConfiguration {
-        var host = host
-        host.enabledAgents = existing?.enabledAgents
-        // 先前連線(#1208)只記錄、不備援:編輯時保留;換成這種連線方式了,同種類的那一筆已經用上,清掉避免堆疊。
-        host.alternateConnections = (existing?.alternateConnections ?? []).filter { $0.method != host.connection.method }
+    /// 組出要存的主機。已存的主機從它自己出發(保留其他組連線方式、順序、目前使用、備援設定、主機 ID 與只存在這支裝置的設定),
+    /// 只換這次作用的那一組;新增一組附在最後、不改目前使用。新主機就是單一連線。
+    private func composed(name: String, connection: HostConfiguration.Connection, operatingSystem: HostOperatingSystem?, identityPin: HostKeyFingerprint?) -> HostConfiguration {
+        guard let existing else {
+            var host = HostConfiguration(id: hostID, name: name, connection: connection, operatingSystem: operatingSystem)
+            host.hostIdentityPin = identityPin
+            return host
+        }
+        var host = existing
+        host.needsReconfirmation = false
+        if let operatingSystem { host.operatingSystem = operatingSystem }
+        // 先前連線(#1208)只記錄:換成這種連線方式了,同種類的那一筆已經用上,清掉避免堆疊。
+        host.alternateConnections = existing.alternateConnections.filter { $0.method != connection.method }
+        if isAdding {
+            host = host.addingConnection(connection, id: entryID)
+            host.hostIdentityPin = existing.hostIdentityPin ?? identityPin
+        } else {
+            host.name = name
+            host = host.replacingConnection(entryID, with: connection)
+            if let identityPin { host.hostIdentityPin = identityPin }
+            // 作用的那組換了位址:不再是同一台主機的證據,主機 ID 與身分釘選都作廢(重新配對時重新記下)。
+            if let previous = existingEntry?.connection, previous.hostService != connection.hostService || previous.ssh?.endpoint.host != connection.ssh?.endpoint.host {
+                if entryID == existing.currentConnectionID { host.hostServiceID = nil }
+                if identityPin == nil, connection.hostService != nil { host.hostIdentityPin = nil }
+            }
+        }
         return host
     }
 
@@ -442,15 +501,15 @@ package final class HostConnectionFlow {
     /// 祕密先寫(寫不進 Keychain 就什麼都不存),再存主機設定;不再需要的祕密刪掉。
     package func save(_ draft: HostConnectionDraft?) -> HostConfiguration? {
         guard canSave(draft), let tested else { return nil }
-        let id = hostID
         if case .https(let address, let pairingCode) = tested.draft.connection {
-            var host = kept(HostConfiguration(id: id, name: tested.draft.name, hostService: address))
             // 測試連線沒回報身分(連線沒有釘選機制)時保留已存且仍有效的 pin;有回報才更新。
-            host.hostIdentityPin = testedIdentity ?? identityPin(for: address)
+            let host = composed(
+                name: tested.draft.name, connection: .https(address), operatingSystem: nil,
+                identityPin: testedIdentity ?? identityPin(for: address))
             return saveHostService(host, pairingCode: pairingCode)
         }
         guard case .ssh(let ssh) = tested.draft.connection else { return nil }
-        let host = kept(HostConfiguration(id: id, name: tested.draft.name, connection: ssh.connection, operatingSystem: tested.operatingSystem))
+        let host = composed(name: tested.draft.name, connection: ssh.connection, operatingSystem: tested.operatingSystem, identityPin: nil)
         let wroteSecret: Bool
         do {
             if let secret = ssh.secret {
@@ -480,9 +539,10 @@ package final class HostConnectionFlow {
     /// HTTPS 主機：新配對的權杖先寫(寫不進 Keychain 就什麼都不存),再存主機設定;SSH 的祕密不再需要，刪掉。
     private func saveHostService(_ host: HostConfiguration, pairingCode: String?) -> HostConfiguration? {
         let newToken = pairingCode == nil ? nil : pairing?.device.deviceToken
-        let previousToken = try? hostService.tokens.deviceToken(for: host)
+        let slot = entryID
+        let previousToken = try? hostService.tokens.deviceToken(for: host.id, connection: slot)
         do {
-            if let newToken { try hostService.tokens.setDeviceToken(newToken, for: host) }
+            if let newToken { try hostService.tokens.setDeviceToken(newToken, for: host.id, connection: slot) }
             // 先前的 OpenSSH 連線還記著(#1208)時,它的密碼或私鑰留著,改回去才不必重新輸入。
             if existing != nil, existing?.previousConnection(.openSSH) == nil { try credentials.secrets.setSecret(nil, for: host.id) }
         } catch {
@@ -492,13 +552,13 @@ package final class HostConnectionFlow {
         do {
             try store.save(host)
         } catch {
-            if newToken != nil { try? hostService.tokens.setDeviceToken(previousToken, for: host) }
+            if newToken != nil { try? hostService.tokens.setDeviceToken(previousToken, for: host.id, connection: slot) }
             fail(String(localized: "Couldn’t save this host on this device."), error: error)
             return nil
         }
         if newToken != nil { pairing?.isSaved = true }
         // 重新配對換了權杖：舊的請主機撤銷。
-        if let newToken, let previousToken, previousToken != newToken, let existing, !existing.needsReconfirmation, let previousAddress = existing.hostService {
+        if let newToken, let previousToken, previousToken != newToken, let existing, !existing.needsReconfirmation, let previousAddress = existingEntry?.connection.hostService {
             hostService.revokeWithoutWaiting(previousToken, at: previousAddress)
         }
         return host
@@ -521,7 +581,7 @@ package final class HostConnectionFlow {
         if let accepted, Self.sameMachine(accepted.endpoint, endpoint) { return accepted.fingerprint }
         if let existing, !existing.needsReconfirmation {
             // 已存的連線,或改用中繼前記下的先前連線(#1208)。
-            let saved = [existing.ssh] + existing.alternateConnections.map(\.ssh)
+            let saved = existing.connections.map(\.connection.ssh) + existing.alternateConnections.map(\.ssh)
             if let match = saved.compactMap({ $0 }).first(where: { Self.sameMachine($0.endpoint, endpoint) }) { return match.hostKeyPin }
         }
         return nil

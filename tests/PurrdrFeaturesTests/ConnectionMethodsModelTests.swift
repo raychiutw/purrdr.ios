@@ -1,0 +1,305 @@
+import Foundation
+import PurrdrAgentFeatures
+import PurrdrCore
+import PurrdrFeatures
+import PurrdrHTTPS
+import PurrdrTestSupport
+import Testing
+
+/// 連線方式頁的 model 規則(#1269):排序、目前使用、自動備援開關與同意、刪除與權杖撤銷、新增與改位址的權杖處理。
+@MainActor
+@Suite("連線方式頁(HostsModel)")
+struct ConnectionMethodsModelTests {
+    static let sshConnection = HostConfiguration.Connection.openSSH(
+        .init(endpoint: SSHEndpoint(host: "studio-mac", username: "ray")), authentication: .password)
+    static let address = HostServiceAddress("studio.tail1234.ts.net")!
+    static let otherAddress = HostServiceAddress("studio-2.tail1234.ts.net")!
+    static let relayConnection = HostConfiguration.Connection.relay(
+        RelayAddress(keyHash: String(repeating: "a", count: 64), hostPublicKey: String(repeating: "b", count: 64))!)
+
+    let store = MemoryHostStore()
+    let tokens = InMemoryDeviceTokenStore()
+    let revoked = RevocationLog()
+
+    @MainActor
+    final class RevocationLog {
+        var calls: [(connection: HostConfiguration.Connection, token: String)] = []
+    }
+
+    func makeModel(_ host: HostConfiguration) -> HostsModel {
+        store.hosts = [host]
+        let model = HostsModel(
+            store: store, demoChannel: InertHostChannel(), hostIcons: InMemoryHostIconStore(),
+            credentials: HostCredentials(secrets: EphemeralHostSecretStore()),
+            hostService: HostServiceAccess(tokens: tokens), makeChannel: ChannelFactory().make)
+        model.connectionTokenRevoker = { [revoked] host, token in revoked.calls.append((host.connection, token)) }
+        model.load()
+        return model
+    }
+
+    /// SSH(舊式識別)加 HTTPS 加中繼三組;目前使用是第一組。
+    func threeConnections() -> HostConfiguration {
+        HostConfiguration(name: "Studio", connection: Self.sshConnection)
+            .addingConnection(.https(Self.address)).addingConnection(Self.relayConnection)
+    }
+
+    @Test("連線方式列:順序、目前使用與位址")
+    func rows() {
+        let host = threeConnections()
+        let model = makeModel(host)
+
+        let rows = model.connectionRows(of: host.id)
+
+        #expect(rows.map(\.method) == [.openSSH, .https, .relay])
+        #expect(rows.map(\.isCurrent) == [true, false, false])
+        #expect(rows[1].detail.contains("studio.tail1234.ts.net"))
+    }
+
+    @Test("拖拉排序:新的順序存下來,目前使用不變")
+    func reorderPersists() throws {
+        let host = threeConnections()
+        let model = makeModel(host)
+        let ids = host.connections.map(\.id)
+
+        try model.reorderConnections(of: host.id, to: [ids[2], ids[0], ids[1]])
+
+        #expect(store.hosts[0].connections.map(\.id) == [ids[2], ids[0], ids[1]])
+        #expect(store.hosts[0].currentConnectionID == ids[0])
+        #expect(model.connectionRows(of: host.id).map(\.method) == [.relay, .openSSH, .https])
+    }
+
+    @Test("不是現有識別的排列:不動")
+    func reorderRejectsForeignIDs() throws {
+        let host = threeConnections()
+        let model = makeModel(host)
+        let ids = host.connections.map(\.id)
+
+        try model.reorderConnections(of: host.id, to: [ids[0], ids[1]])
+
+        #expect(store.hosts[0].connections.map(\.id) == ids)
+    }
+
+    @Test("指定目前使用:存下來;其他組設定保留;重複選同一組不動")
+    func selectCurrent() throws {
+        let host = threeConnections()
+        let model = makeModel(host)
+        let https = host.connections[1].id
+
+        try model.selectConnection(https, of: host.id)
+
+        #expect(store.hosts[0].currentConnectionID == https)
+        #expect(store.hosts[0].connections == host.connections)
+        #expect(model.connectionRows(of: host.id).map(\.isCurrent) == [false, true, false])
+    }
+
+    @Test("自動備援:只有 2 組以上才開得起來,預設關;存下來")
+    func failoverNeedsTwoConnections() throws {
+        let single = HostConfiguration(name: "Studio", connection: Self.sshConnection)
+        let model = makeModel(single)
+        try model.setAutomaticFailover(true, of: single.id)
+        #expect(!store.hosts[0].automaticFailover)
+
+        let host = threeConnections()
+        let multi = makeModel(host)
+        #expect(!store.hosts[0].automaticFailover)
+        try multi.setAutomaticFailover(true, of: host.id)
+        #expect(store.hosts[0].automaticFailover)
+        try multi.setAutomaticFailover(false, of: host.id)
+        #expect(!store.hosts[0].automaticFailover)
+    }
+
+    @Test("備援到中繼的同意:要有中繼那一組才能同意;刪掉中繼後同意清除")
+    func relayConsentRequiresRelayEntry() throws {
+        let noRelay = HostConfiguration(name: "Studio", connection: Self.sshConnection).addingConnection(.https(Self.address))
+        let model = makeModel(noRelay)
+        try model.setRelayFailoverConsent(true, of: noRelay.id)
+        #expect(!store.hosts[0].allowsRelayFailover)
+
+        let host = threeConnections()
+        let multi = makeModel(host)
+        try multi.setAutomaticFailover(true, of: host.id)
+        try multi.setRelayFailoverConsent(true, of: host.id)
+        #expect(store.hosts[0].allowsRelayFailover)
+        let relayID = host.connections[2].id
+        try multi.removeConnection(relayID, of: host.id)
+        #expect(!store.hosts[0].allowsRelayFailover)
+    }
+
+    @Test("刪一組:設定與權杖清掉,並請主機撤銷那一組的權杖;其他組的權杖不動")
+    func removeRevokesThatEntryOnly() throws {
+        let host = threeConnections()
+        let https = host.connections[1].id
+        try tokens.setDeviceToken("token-ssh", for: host.id, connection: host.connections[0].id)
+        try tokens.setDeviceToken("token-https", for: host.id, connection: https)
+        let model = makeModel(host)
+
+        let removed = try model.removeConnection(https, of: host.id)
+
+        #expect(removed)
+        #expect(store.hosts[0].connections.map(\.connection.method) == [.openSSH, .relay])
+        #expect(try tokens.deviceToken(for: host.id, connection: https) == nil)
+        #expect(try tokens.deviceToken(for: host.id, connection: host.connections[0].id) == "token-ssh")
+        #expect(revoked.calls.map(\.token) == ["token-https"])
+        #expect(revoked.calls.first?.connection == .https(Self.address))
+    }
+
+    @Test("刪掉非目前使用的 SSH 組與中繼組:也請主機撤銷(不是只刪本機)")
+    func removeRevokesSSHAndRelayEntries() throws {
+        let host = HostConfiguration(name: "Studio", connection: .https(Self.address))
+            .addingConnection(Self.sshConnection).addingConnection(Self.relayConnection)
+        let sshID = host.connections[1].id
+        let relayID = host.connections[2].id
+        try tokens.setDeviceToken("token-bridge", for: host.id, connection: sshID)
+        try tokens.setDeviceToken("token-relay", for: host.id, connection: relayID)
+        let model = makeModel(host)
+
+        try model.removeConnection(sshID, of: host.id)
+        try model.removeConnection(relayID, of: host.id)
+
+        #expect(revoked.calls.map(\.token) == ["token-bridge", "token-relay"])
+        #expect(revoked.calls[0].connection == Self.sshConnection)
+        #expect(revoked.calls[1].connection == Self.relayConnection)
+        #expect(try tokens.deviceToken(for: host.id, connection: sshID) == nil)
+    }
+
+    @Test("刪除整台主機:非目前使用的 HTTPS、SSH 橋接與中繼組的權杖都請主機撤銷")
+    func deletingHostRevokesEveryNonCurrentEntry() async throws {
+        let host = HostConfiguration(name: "Studio", connection: .https(Self.address))
+            .addingConnection(Self.sshConnection).addingConnection(Self.relayConnection)
+        try tokens.setDeviceToken("token-bridge", for: host.id, connection: host.connections[1].id)
+        try tokens.setDeviceToken("token-relay", for: host.id, connection: host.connections[2].id)
+        let model = makeModel(host)
+
+        _ = try await model.delete(host.id)
+
+        #expect(revoked.calls.map(\.token) == ["token-bridge", "token-relay"])
+        #expect(try tokens.deviceToken(for: host.id, connection: host.connections[1].id) == nil)
+    }
+
+    @Test("沒有權杖的那組(例如純 SSH 登入)刪除時不撤銷任何東西")
+    func removeWithoutTokenRevokesNothing() throws {
+        let host = threeConnections()
+        let model = makeModel(host)
+
+        try model.removeConnection(host.connections[1].id, of: host.id)
+
+        #expect(revoked.calls.isEmpty)
+    }
+
+    @Test("最後一組不能刪")
+    func cannotRemoveLast() throws {
+        let host = HostConfiguration(name: "Studio", connection: Self.sshConnection)
+        let model = makeModel(host)
+
+        #expect(try !model.removeConnection(host.currentConnectionID, of: host.id))
+        #expect(store.hosts[0].connections.count == 1)
+    }
+
+    @Test("刪掉目前使用那組:改用第一組;剩 1 組時自動備援關閉")
+    func removingCurrentFallsBackAndTurnsFailoverOff() throws {
+        let host = HostConfiguration(name: "Studio", connection: Self.sshConnection).addingConnection(.https(Self.address))
+        let model = makeModel(host)
+        try model.setAutomaticFailover(true, of: host.id)
+        try model.selectConnection(host.connections[1].id, of: host.id)
+
+        try model.removeConnection(host.connections[1].id, of: host.id)
+
+        #expect(store.hosts[0].currentConnectionID == host.connections[0].id)
+        #expect(!store.hosts[0].automaticFailover)
+    }
+
+    @Test("刪掉舊式那組:舊式權杖鍵清空(舊版 app 讀不到別組的權杖)")
+    func removingLegacyEntryClearsLegacyTokenSlot() throws {
+        let host = HostConfiguration(name: "Studio", connection: .https(Self.address)).addingConnection(.https(Self.otherAddress))
+        try tokens.setDeviceToken("token-legacy", for: host.id)
+        let model = makeModel(host)
+
+        try model.removeConnection(.legacy(for: host.id), of: host.id)
+
+        #expect(try tokens.deviceToken(for: host.id) == nil)
+        #expect(revoked.calls.map(\.token) == ["token-legacy"])
+    }
+
+    // MARK: - 編輯與新增
+
+    @Test("改位址:一定要重新配對,舊權杖不能送到新位址")
+    func changingAddressRequiresPairing() async throws {
+        let host = HostConfiguration(name: "Studio", hostService: Self.address)
+        try tokens.setDeviceToken("token-old", for: host.id)
+        let editor = HostEditorModel(
+            store: store, editing: host, hostService: HostServiceAccess(tokens: tokens), makeChannel: ChannelFactory().make)
+        #expect(!editor.needsPairingCode)
+
+        editor.address = "studio-2.tail1234.ts.net"
+
+        #expect(editor.needsPairingCode)
+        #expect(!editor.canTest, "沒填配對碼不能測試,更不會拿舊權杖去連新位址")
+    }
+
+    @Test("位址沒變、只改名稱:仍沿用存著的權杖,不用配對碼")
+    func sameAddressKeepsToken() throws {
+        let host = HostConfiguration(name: "Studio", hostService: Self.address)
+        try tokens.setDeviceToken("token-old", for: host.id)
+        let editor = HostEditorModel(
+            store: store, editing: host, hostService: HostServiceAccess(tokens: tokens), makeChannel: ChannelFactory().make)
+
+        editor.name = "Studio Mac"
+
+        #expect(!editor.needsPairingCode)
+    }
+
+    @Test("流程層也擋:沒有配對碼、位址和已存的不同,不用存著的權杖測試")
+    func flowRefusesStoredTokenAtNewAddress() async throws {
+        let host = HostConfiguration(name: "Studio", hostService: Self.address)
+        try tokens.setDeviceToken("token-old", for: host.id)
+        let flow = HostConnectionFlow(
+            store: store, existing: host, credentials: HostCredentials(), hostService: HostServiceAccess(tokens: tokens),
+            makeChannel: ChannelFactory().make)
+
+        await flow.test(HostConnectionDraft(name: "Studio", connection: .https(Self.otherAddress, pairingCode: nil)))
+
+        guard case .failed = flow.phase else { Issue.record("不該用舊權杖連新位址:\(flow.phase)"); return }
+    }
+
+    @Test("新增一組連線方式:附在最後、不改目前使用與其他組;權杖存在新組自己的鍵")
+    func addingEntryKeepsOthers() async throws {
+        let host = HostConfiguration(name: "Studio", hostService: Self.address)
+        try tokens.setDeviceToken("token-https", for: host.id)
+        store.hosts = [host]
+        let newID = ConnectionID(UUID())
+        let factory = ChannelFactory(await HostEditorModelTests.healthyHost())
+        let flow = HostConnectionFlow(
+            store: store, existing: host, credentials: HostCredentials(), hostService: HostServiceAccess(tokens: tokens),
+            target: .add(newID), makeChannel: factory.make)
+        let endpoint = SSHEndpoint(host: "studio-mac", port: 22, username: "ray")
+        let tested = HostConnectionDraft(
+            name: "Studio",
+            connection: .ssh(SSHConnectionDraft(
+                settings: .init(endpoint: endpoint, herdr: HerdrInstallation(), hostKeyPin: HostEditorModelTests.fingerprint))))
+        await flow.test(tested)
+        let saved = try #require(flow.save(tested))
+
+        #expect(saved.id == host.id)
+        #expect(saved.connections.count == 2)
+        #expect(saved.connections[0] == host.connections[0])
+        #expect(saved.connections[1].id == newID)
+        #expect(saved.connections[1].connection.method == .tailscaleSSH)
+        #expect(saved.currentConnectionID == host.currentConnectionID)
+        #expect(store.hosts == [saved])
+        #expect(try tokens.deviceToken(for: host.id) == "token-https")
+    }
+
+    @Test("編輯多組中的一組:只換那一組,其他組、順序與目前使用不變")
+    func editingOneEntryKeepsOthers() async throws {
+        let host = HostConfiguration(name: "Studio", connection: Self.sshConnection).addingConnection(.https(Self.address))
+        let httpsID = host.connections[1].id
+        store.hosts = [host]
+        let editor = HostEditorModel(
+            store: store, editing: host, hostService: HostServiceAccess(tokens: tokens), connectionTarget: .edit(httpsID),
+            makeChannel: ChannelFactory().make)
+
+        #expect(editor.connectionMethod == .https)
+        #expect(editor.address == "studio.tail1234.ts.net")
+        #expect(!editor.selectableMethods.contains(.relay))
+    }
+}

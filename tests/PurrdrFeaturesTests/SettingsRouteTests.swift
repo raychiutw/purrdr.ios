@@ -20,7 +20,7 @@ struct SettingsRouteTests {
             "relayImport": .relayImport(importURL),
             "importFailed": .importFailed,
             "pairGuide": .pairGuide(id),
-            "connectionSettings": .connectionSettings(id),
+            "connectionMethods": .connectionMethods(id),
             "share": .share(id),
             "hostServiceUpdate": .hostServiceUpdate(id),
             "hostServiceInstall": .hostServiceInstall(id),
@@ -117,7 +117,7 @@ struct SettingsRouteTests {
     @Test("路由帶的主機 id")
     func hostIDs() {
         #expect(SettingsRoute.host(.host(Self.hostID)).hostID == Self.hostID)
-        #expect(SettingsRoute.connectionSettings(Self.hostID).hostID == Self.hostID)
+        #expect(SettingsRoute.connectionMethods(Self.hostID).hostID == Self.hostID)
         #expect(SettingsRoute.loginShell(.host(Self.hostID)).hostID == Self.hostID)
         #expect(SettingsRoute.notifications(.host(Self.hostID)).hostID == Self.hostID)
         #expect(SettingsRoute.agent(.host(Self.hostID), .codex).hostID == Self.hostID)

@@ -11,8 +11,7 @@ final class HostTrustUITests: XCTestCase {
     func testTrustPromptHasCloseAndConfirmAndWorks() throws {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost, .uiTestingHostKeyPrompt])
         app.openHostDetail()
-        app.overviewRow("hosts.connection").tap()
-        XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilExists(timeout: 5))
+        app.openConnectionSettings()
 
         // 改成自己的 sshd + 密碼登入(Tailscale SSH 的身分由 tailnet 確認,不會問)。
         let openSSH = app.descendants(matching: .any)["hostEditor.method.openSSH"].firstMatch

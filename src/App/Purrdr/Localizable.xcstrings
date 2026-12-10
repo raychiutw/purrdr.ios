@@ -24587,6 +24587,160 @@
           }
         }
       }
+    },
+    "Add Connection Method" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增連線方式"
+          }
+        }
+      }
+    },
+    "Add Connection Method…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增連線方式⋯"
+          }
+        }
+      }
+    },
+    "Allow Relay Mode as a Backup" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允許用中繼模式備援"
+          }
+        }
+      }
+    },
+    "Automatic Failover" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動備援"
+          }
+        }
+      }
+    },
+    "Connection Methods" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "連線方式"
+          }
+        }
+      }
+    },
+    "Discard your changes to this connection?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要捨棄對這組連線的修改嗎？"
+          }
+        }
+      }
+    },
+    "Purrdr uses the one marked In Use. Drag to set the order. Swipe right on a row to use it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrdr 會用標示「使用中」的那一組。拖拉可以調整順序，在某一列向右滑就改用它。"
+          }
+        }
+      }
+    },
+    "Relay Mode counts toward your daily message limit. Purrdr only switches to it if you allow it here. You can still choose it yourself at any time." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼模式會用掉每日的訊息額度。只有你在這裡允許，Purrdr 才會改用它；你隨時都可以自己選它。"
+          }
+        }
+      }
+    },
+    "Remove this connection method?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要移除這組連線方式嗎？"
+          }
+        }
+      }
+    },
+    "Turn On Automatic Failover" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟自動備援"
+          }
+        }
+      }
+    },
+    "Use This One" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "改用這組"
+          }
+        }
+      }
+    },
+    "When on, Purrdr tries your connection methods in order, starting from the top, each time it has to reconnect. It never switches while a connection is working. This setting stays on this device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟後，每次需要重新連線時，Purrdr 會從最上面開始依序試你的連線方式。連線正常時不會切換。這個設定只留在這支裝置上。"
+          }
+        }
+      }
+    },
+    "You can add it again later." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "之後可以再新增。"
+          }
+        }
+      }
+    },
+    "You now have more than one way to connect. If Purrdr can’t reach this host, should it try the next one for you?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你現在有不只一種連線方式。如果 Purrdr 連不上這台主機，要幫你試下一種嗎？"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

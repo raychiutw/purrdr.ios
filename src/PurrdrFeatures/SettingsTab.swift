@@ -187,20 +187,16 @@ struct SettingsTab: View {
                     hosts.hostPushes.first { $0.host == .host(id) }
                 } onPair: { flow.openPairing(of: $0) }
                 .registered(in: flow)
-            case .connectionSettings:
-                // 連線設定:連線方式、位址、登入、配對碼與測試連線;名稱與圖示在詳細頁改。
-                HostEditorView(
-                    model: hosts.screens.makeEditor(editing: route.hostID.flatMap { id in hosts.hosts.first { $0.id == id } }),
-                    showsIdentity: false
-                ) { host in
-                    // 編輯已存主機不改選取中主機(在設定瀏覽的不一定是選取中那台)。
-                    hosts.didSave(host, selectingHost: route.hostID == nil)
-                    statusCache.invalidate(host.id)
-                    flow.finishCurrentPage()
-                } onIconSaved: {
-                    flow.finishCurrentPage()
-                }
+            case .connectionMethods(let id):
+                // 連線方式(#1269):清單、排序、目前使用、自動備援;新增與編輯單組連線在 sheet。
+                ConnectionMethodsPage(
+                    hosts: hosts, hostID: id,
+                    onSaved: { statusCache.invalidate($0.id) },
+                    onFailure: { actionError = DisplayedError(error: $0) }
+                )
                 .appPageContentWidth()
+                .navigationTitle("Connection Methods")
+                .hidesCollapsedTitle()
             case .hostServiceUpdate(let id):
                 if let row = hosts.rows.first(where: { $0.id == id }), let version = row.hostServiceUpdate,
                     let commands = row.hostServiceUpdateCommands
