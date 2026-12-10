@@ -28,19 +28,15 @@ struct SettingsRouteDepthTests {
             ("importGuide", [.importGuide(SettingsRouteTests.importURL)]),
             ("relayImport", [.relayImport(SettingsRouteTests.importURL)]),
             ("importFailed", [.importFailed]),
-            ("pairGuide", [.host(h), .pairGuide(id)]),
             ("connectionMethods", [.host(h), .connectionMethods(id)]),
-            ("share", [.host(h), .share(id)]),
             ("hostServiceUpdate", [.host(h), .hostService(id), .hostServiceUpdate(id)]),
             ("hostServiceInstall", [.host(h), .hostService(id), .hostServiceInstall(id)]),
-            ("loginShell", [.host(h), .loginShell(h)]),
             ("allUsage", [.allUsage]),
             ("agents.fromUsage", [.allUsage, .agents(h)]),
             ("account", [.account]),
             ("plus", [.account, .plus]),
             ("pushDevices", [.account, .pushDevices]),
-            ("signInMethods", [.account, .signInMethods]),
-            ("signInDevices", [.account, .signInDevices]),
+            ("signInAndDevices", [.account, .signInAndDevices]),
             ("notifications", [.host(h), .notifications(h)]),
             ("agents", [.host(h), .agents(h)]),
             ("hostService", [.host(h), .hostService(id)]),
@@ -48,11 +44,8 @@ struct SettingsRouteDepthTests {
             ("hostName", [.host(h), .hostName(id)]),
             ("appearance", [.host(h), .appearance(id)]),
             ("advanced", [.host(h), .advanced(id)]),
-            ("generalNotifications", [.generalNotifications]),
             ("liveActivity", [.liveActivity]),
-            ("generalAppearance", [.generalAppearance]),
             ("chatAndInput", [.chatAndInput]),
-            ("appLock", [.appLock]),
             ("demoMode", [.demoMode]),
             ("support", [.support]),
             ("about", [.about]),
@@ -60,9 +53,8 @@ struct SettingsRouteDepthTests {
     }
 
     /// 待遷移允許清單:現況超過 3 層的路由 → 由哪張後續票移除。移除時整列刪掉;清單只減不增。
-    /// P18(通知收斂)目前沒有超過 3 層的路由,只是移除重複入口;若它之後改了路徑也在這裡登記。
-    /// 另:`SettingsRouteTests.onlyLoginShellHidesTabBar`(斷言只有登入 Shell 隱藏 tab bar)隨「登入 Shell 全螢幕」改,歸 **P18(#1266)**,
-    /// 與登入方式／已登入裝置併頁同一張票;它不影響深度,所以不在這份清單。
+    /// P18(#1266)已完成:通知只剩主機頁入口、外觀與 App 鎖就地化、登入方式與裝置併頁、登入 Shell 全螢幕(不在路徑上)、
+    /// 分享與配對引導改 sheet(不在路徑上)。它們本來就沒有超過 3 層的路由,所以沒有項目要從這份清單移除。
     static let pendingMigration: [String: String] = [
         // P12(#1264):主機服務頁重整(更新說明、安裝改 sheet,已配對裝置併進主機服務頁)。
         "hostServiceUpdate": "P12",
@@ -82,11 +74,11 @@ struct SettingsRouteDepthTests {
         plus.openPlus(signedOut: false)
         let pairing = SettingsFlow()
         pairing.path = [.host(h), .notifications(h)]
-        pairing.openPairing(of: id)
+        pairing.openPairing(of: id)  // sheet:路徑不動
         return [
             ("notifications.viaRequestSignIn", signIn.path),
             ("plus.viaOpenPlus", plus.path),
-            ("pairGuide.viaNotifications", pairing.path),
+            ("notifications.viaOpenPairing", pairing.path),
         ]
     }
 

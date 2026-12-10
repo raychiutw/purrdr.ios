@@ -2724,17 +2724,6 @@
         }
       }
     },
-    "App Lock" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "App 鎖"
-          }
-        }
-      }
-    },
     "App Lock isn’t available on this device." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15676,6 +15665,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用 Apple 註冊"
+          }
+        }
+      }
+    },
+    "Sign-In and Devices" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登入與裝置"
           }
         }
       }

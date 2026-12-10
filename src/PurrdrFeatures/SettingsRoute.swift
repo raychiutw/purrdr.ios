@@ -8,7 +8,7 @@ enum SettingsRoute: Hashable {
     /// 新增主機引導的各種入口(引導頁本身,不含其他設定頁)。
     var isHostGuide: Bool {
         switch self {
-        case .addHost, .importGuide, .pairGuide: true
+        case .addHost, .importGuide: true
         default: false
         }
     }
@@ -23,16 +23,11 @@ enum SettingsRoute: Hashable {
     case relayImport(URL)
     /// 匯入的連結不是 Purrdr 主機，或是新版 app 做的。
     case importFailed
-    /// 配對引導:同步來還沒配對的主機直接到配對。
-    case pairGuide(UUID)
     /// 連線設定:連線方式、位址、登入、配對碼、測試連線。
     case connectionMethods(UUID)
-    case share(UUID)
     case hostServiceUpdate(UUID)
     /// 主機服務沒裝、太舊或連不上時:檢查、同意、代裝或更新(#778,ADR-0018)。
     case hostServiceInstall(UUID)
-    /// 工具區的登入 Shell(預設選這台主機)。
-    case loginShell(HostSelection)
     /// 所有主機用量頁(#794、ADR-0023):直接在設定底下。
     case allUsage
     /// 帳號頁(#852):只有已登入版;沒登入時登入／加入是 sheet(`SettingsFlow.isSignInPresented`,#1263)。直接在設定底下。
@@ -41,10 +36,8 @@ enum SettingsRoute: Hashable {
     case plus
     /// 通知裝置頁(帳號頁的一列)。
     case pushDevices
-    /// 登入方式頁(帳號頁的一列)。
-    case signInMethods
-    /// 已登入裝置頁(帳號頁的一列)。
-    case signInDevices
+    /// 登入與裝置頁(帳號頁的一列,#1266):登入方式與已登入裝置併成一頁。
+    case signInAndDevices
     /// 主機通知子頁(#854):開關、通知種類、測試通知。
     case notifications(HostSelection)
     /// Agent 子頁(#854、#1265):這台主機的每種 Agent,就地展開常用、用量讀取、進階(沒有第 4 層詳細頁)。
@@ -59,16 +52,10 @@ enum SettingsRoute: Hashable {
     case appearance(UUID)
     /// 進階子頁(#855):Codex 啟動器、還原筆記。
     case advanced(UUID)
-    /// 一般設定:所有主機的通知總覽與通知裝置捷徑(#853)。
-    case generalNotifications
     /// 一般設定:即時動態的狀態與「重新顯示」(#987)。
     case liveActivity
-    /// 一般設定:App 外觀(#853)。
-    case generalAppearance
     /// 一般設定:Return 送出、觸覺、送出可撤回、用量顯示(#853)。
     case chatAndInput
-    /// 一般設定:App 鎖(#853)。
-    case appLock
     /// 一般設定:Demo 模式(#853)。
     case demoMode
     /// 支援:歡迎頁、評分、聯絡、診斷(#853)。
@@ -79,14 +66,14 @@ enum SettingsRoute: Hashable {
     /// 路由所屬的主機 id(範例主機與沒有主機的頁面是 `nil`)。
     var hostID: UUID? {
         switch self {
-        case .host(.host(let id)), .loginShell(.host(let id)), .notifications(.host(let id)), .agents(.host(let id)),
-            .pairGuide(let id), .connectionMethods(let id), .share(let id),
+        case .host(.host(let id)), .notifications(.host(let id)), .agents(.host(let id)),
+            .connectionMethods(let id),
             .hostServiceUpdate(let id), .hostServiceInstall(let id), .hostService(let id), .pairedDevices(let id),
             .hostName(let id), .appearance(let id), .advanced(let id):
             id
-        case .host(.demo), .loginShell(.demo), .notifications(.demo), .agents(.demo), .addHost, .importGuide, .relayImport, .importFailed,
-            .allUsage, .account, .plus, .pushDevices, .signInMethods, .signInDevices,
-            .generalNotifications, .liveActivity, .generalAppearance, .chatAndInput, .appLock, .demoMode, .support, .about:
+        case .host(.demo), .notifications(.demo), .agents(.demo), .addHost, .importGuide, .relayImport, .importFailed,
+            .allUsage, .account, .plus, .pushDevices, .signInAndDevices,
+            .liveActivity, .chatAndInput, .demoMode, .support, .about:
             nil
         }
     }
@@ -94,69 +81,52 @@ enum SettingsRoute: Hashable {
     /// 路由所屬的主機(範例主機也算);沒有主機的頁面是 `nil`。
     var hostSelection: HostSelection? {
         switch self {
-        case .host(let selection), .loginShell(let selection), .notifications(let selection), .agents(let selection):
+        case .host(let selection), .notifications(let selection), .agents(let selection):
             return selection
         default: return hostID.map { HostSelection.host($0) }
         }
     }
 }
 
-/// 設定根頁「一般」區的分類(#853):通知、外觀、聊天與輸入、App 鎖、Demo 模式,每類點進去是一頁短頁。
+/// 設定根頁「一般」區要點進去的分類(#853、#1266):即時動態、聊天與輸入、Demo 模式各一頁短頁。
+/// 通知只從主機頁進;外觀與 App 鎖是根頁的就地控制項,不是分類。
 enum GeneralSettingsCategory: Equatable, CaseIterable {
-    case notifications, liveActivity, appearance, chatAndInput, appLock, demoMode
+    case liveActivity, chatAndInput, demoMode
 
-    /// 這個版本有的分類,順序固定;即時動態、App 鎖與 Demo 入口沒有 model 時不列(不留空白頁)。
-    static func categories(hasLiveActivity: Bool, hasAppLock: Bool, hasDemo: Bool) -> [GeneralSettingsCategory] {
+    /// 這個版本有的分類,順序固定;即時動態與 Demo 入口沒有 model 時不列(不留空白頁)。
+    static func categories(hasLiveActivity: Bool, hasDemo: Bool) -> [GeneralSettingsCategory] {
         allCases.filter { category in
             switch category {
             case .liveActivity: hasLiveActivity
-            case .appLock: hasAppLock
             case .demoMode: hasDemo
-            case .notifications, .appearance, .chatAndInput: true
+            case .chatAndInput: true
             }
         }
     }
 
     var route: SettingsRoute {
         switch self {
-        case .notifications: .generalNotifications
         case .liveActivity: .liveActivity
-        case .appearance: .generalAppearance
         case .chatAndInput: .chatAndInput
-        case .appLock: .appLock
         case .demoMode: .demoMode
         }
     }
 
     var systemImage: String {
         switch self {
-        case .notifications: "bell"
         case .liveActivity: "platter.filled.bottom.iphone"
-        case .appearance: "circle.lefthalf.filled"
         case .chatAndInput: "keyboard"
-        case .appLock: "lock"
         case .demoMode: "play.circle"
         }
     }
 
-    /// UI 測試識別碼;和子頁內的列(`settings.appearance` 等)分開。
+    /// UI 測試識別碼;和子頁內的列(`settings.liveActivity.status` 等)分開。
     var identifier: String {
         switch self {
-        case .notifications: "settings.nav.notifications"
         case .liveActivity: "settings.nav.liveActivity"
-        case .appearance: "settings.nav.appearance"
         case .chatAndInput: "settings.nav.chatAndInput"
-        case .appLock: "settings.nav.appLock"
         case .demoMode: "settings.nav.demoMode"
         }
-    }
-}
-
-extension SettingsRoute: HidesTabBarOnPush {
-    /// 只有登入 Shell 隱藏;其餘頁保留 tab bar。
-    var hidesTabBar: Bool {
-        if case .loginShell = self { return true }
-        return false
     }
 }
 
@@ -169,6 +139,27 @@ final class SettingsFlow {
     /// 登入／加入的 sheet 開著(#1263、ADR-0030):任務型流程不佔設定堆疊,做完或關閉都回到原頁,path 不動。
     var isSignInPresented = false
 
+    /// 全螢幕開著的登入 Shell(#1266):不在 path 上,所以 tab bar 不用特別隱藏;`nil` 是沒開。
+    var loginShell: HostSelection?
+
+    func openLoginShell(_ host: HostSelection) { loginShell = host }
+
+    func closeLoginShell() { loginShell = nil }
+
+    /// 分享的 sheet 開著(#1266、ADR-0025 補遺):任務型流程不佔設定堆疊,關閉就回到原頁,path 不動;值是主機 id。
+    var sharingHost: UUID?
+    /// 配對引導的 sheet 開著(同上;sheet 內的步驟在它自己的堆疊裡);值是主機 id。
+    var pairingHost: UUID?
+
+    func openShare(of id: UUID) { sharingHost = id }
+
+    /// 外部導覽(深層連結、推播)要去別處時,先收起全螢幕的登入 Shell 與分享、配對的 sheet(否則它們蓋在新畫面上,使用者看不到導覽結果)。
+    func closeModals() {
+        loginShell = nil
+        sharingHost = nil
+        pairingHost = nil
+    }
+
     /// 目前畫面上的新增主機引導(由引導畫面登記;弱參照,畫面離開後自然失效)。
     weak var activeGuide: AddHostGuideModel?
     /// 引導進行中收到外部連結、等使用者決定是否放棄引導時,連結要換成的路徑(F10、#1163)。
@@ -176,7 +167,7 @@ final class SettingsFlow {
 
     /// 路徑停在新增主機引導(含匯入、配對引導)而且使用者已填了東西。
     var isGuideInProgress: Bool {
-        guard let last = path.last, last.isHostGuide else { return false }
+        guard pairingHost != nil || path.last?.isHostGuide == true else { return false }
         return activeGuide?.hasProgress == true
     }
 
@@ -185,6 +176,7 @@ final class SettingsFlow {
         if isGuideInProgress {
             pendingExternalEntry = route
         } else {
+            closeModals()
             path = route
         }
     }
@@ -193,6 +185,7 @@ final class SettingsFlow {
     func acceptExternalEntry() {
         guard let route = pendingExternalEntry else { return }
         pendingExternalEntry = nil
+        closeModals()
         path = route
     }
 
@@ -221,9 +214,11 @@ final class SettingsFlow {
         path = [.host(.host(id)), .agents(.host(id))]
     }
 
-    /// 引導最後一頁的「Pair This Host First」:換成那台主機的配對引導。
+    /// 配對引導(主機頁的「Enter Pairing Code」、通知頁與引導最後一頁的「Pair This Host First」):開 sheet(#1266),
+    /// 結束或關閉都回到原頁。從新增主機引導(推入頁)開時,把路徑換成那台主機的詳細頁,不讓引導留在底下。
     func openPairing(of id: UUID) {
-        path = [.host(.host(id)), .pairGuide(id)]
+        if path.last?.isHostGuide == true { path = [.host(.host(id))] }
+        pairingHost = id
     }
 
     // MARK: - 帳號(#852)
@@ -253,6 +248,9 @@ final class SettingsFlow {
     /// 主機被移除(例如另一台裝置同步刪掉)時,把那台主機的子頁連同之後的畫面一起退回(#1145)。
     /// 範例主機與沒有主機的頁不受影響。
     func pruneMissingHosts(existing: Set<UUID>) {
+        if case .host(let id) = loginShell, !existing.contains(id) { loginShell = nil }
+        if let id = sharingHost, !existing.contains(id) { sharingHost = nil }
+        if let id = pairingHost, !existing.contains(id) { pairingHost = nil }
         guard let index = path.firstIndex(where: { route in route.hostID.map { !existing.contains($0) } ?? false }) else { return }
         path = Array(path.prefix(index))
     }

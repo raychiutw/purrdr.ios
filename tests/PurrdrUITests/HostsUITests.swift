@@ -198,13 +198,15 @@ final class HostsUITests: XCTestCase {
             XCTAssertTrue(app.navigationBars["Office Mac"].waitUntilExists(timeout: 10), "詳細頁的標題沒有換成新名稱")
         }
 
-        // 分享:在同一個 NavigationStack push,顯示 QR code 與分享連結。
+        // 分享:任務型流程開 sheet(#1266),顯示 QR code 與分享連結;關閉後回到主機詳細頁。
         step("分享") {
             app.overviewRow("hosts.share").tap()
             // `.accessibilityElement()` 讓 QR code 以 Other(而非 Image)出現在 accessibility tree。
             XCTAssertTrue(app.descendants(matching: .any)["hostShare.qr"].firstMatch.waitUntilExists(timeout: 5))
             XCTAssertTrue(app.buttons["hostShare.link"].exists)
-            app.navigationBars.buttons.element(boundBy: 0).tap()
+            XCTAssertFalse(app.buttons["hosts.share"].isHittable, "分享應是 sheet,蓋住主機詳細頁")
+            app.buttons["hostShare.close"].tap()
+            XCTAssertTrue(app.descendants(matching: .any)["hostShare.qr"].waitUntilGone(timeout: 5), "關閉後 sheet 還在")
             XCTAssertTrue(app.overviewRow("hosts.share").waitUntilExists(timeout: 5))
         }
 

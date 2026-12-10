@@ -12,7 +12,7 @@ final class AccountUITests: XCTestCase {
     /// 顯示會員 email 與登入方式;刪除會員(#322)按鈕寫「Delete Member」不帶刪節號、按下仍先跳確認(取消);
     /// 登出(#412)先說明會停止這支裝置的通知、確認後才登出(取消);帳號頁沒有主機同步與通知的列或開關(#742);
     /// Plus 卡主按鈕開通,點了推入付費牆;
-    /// 最後(合併後登入方式多了 Google,所以放最後)返回帳號頁、推入「登入方式」(#410),新增 Google 發現已屬另一個會員:
+    /// 最後(合併後登入方式多了 Google,所以放最後)返回帳號頁、推入「登入與裝置」(#410),新增 Google 發現已屬另一個會員:
     /// 出合併確認頁、兩邊摘要都在,確認後合併、回到登入方式有兩種。
     @MainActor
     func testMemberDeleteSignOutActivationFromPaywallAndLinkMerge() {
@@ -64,9 +64,9 @@ final class AccountUITests: XCTestCase {
         action.tap()
         XCTAssertTrue(app.element("plus.benefits").waitUntilExists(timeout: 10), "沒有推入付費牆")
 
-        // 登入方式與合併(#410):從付費牆返回帳號頁,推入「登入方式」。
+        // 登入方式與合併(#410):從付費牆返回帳號頁,推入「登入與裝置」。
         app.buttons["BackButton"].firstMatch.tap()
-        let methods = app.element("member.signInMethods")
+        let methods = app.element("member.signInAndDevices")
         XCTAssertTrue(app.scrollSheet("sheet.account", to: methods, search: .down, timeout: 10), "帳號頁沒有登入方式")
         methods.tap()
         XCTAssertTrue(app.element("member.identity.apple").waitUntilExists(timeout: 10), "沒有開出登入方式")
