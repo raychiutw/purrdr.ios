@@ -31,10 +31,11 @@ struct AccountInSettingsUsageTests {
     func accountLivesInSettingsStack() throws {
         let tab = try SourceScan.file("SettingsTab.swift")
         #expect(tab.contains(#"accessibilityIdentifier("settings.accountCard")"#))
-        for route in ["case .account:", "case .plus:", "case .pushDevices:", "case .signInMethods:", "case .signInDevices:", "case .accountEntry("] {
+        for route in ["case .account:", "case .plus:", "case .pushDevices:", "case .signInMethods:", "case .signInDevices:"] {
             #expect(tab.contains(route), "設定的導覽目的地少了 \(route)")
         }
-        #expect(tab.contains("NavigationLink(value: SettingsRoute.account)"), "帳號卡點了在同一個堆疊推入帳號頁")
+        #expect(tab.contains("NavigationLink(value: SettingsRoute.account)"), "已登入的帳號卡點了在同一個堆疊推入帳號頁")
+        #expect(!tab.contains("accountEntry"), "登入、加入是 sheet(#1263),設定堆疊沒有沒登入流程的頁")
     }
 
     @Test("帳號頁的子頁用路由推入(單一路徑模型),不在帳號頁裡另開 NavigationLink 目的地")

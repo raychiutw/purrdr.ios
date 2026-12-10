@@ -10,7 +10,7 @@ extension EnvironmentValues {
 // MARK: - 選擇、登入、註冊(加入的第 1 步)
 
 /// 沒登入時帳號頁的導覽(#408、#623):根是選擇頁,登入、加入與加入的各步驟都往右推入(`NavigationStack` 的 destination),
-/// 左上是系統返回「<」。付費牆的「登入以訂閱」用它(自己的 sheet 堆疊);設定 tab 的帳號頁在設定的堆疊裡,見 `AccountEntryPage`。
+/// 左上是系統返回「<」。登入／加入的 sheet(`SignInSheet`,#1263)用它:設定各入口與付費牆共用,頁面堆疊只在 sheet 內,不佔設定堆疊。
 ///
 /// 頁面堆疊由 `AccountEntryFlow` 推導(`path`):流程往前走(登入結果、略過、前進)就推入,
 /// 系統返回(點「<」或左緣滑回)再經 `apply(path:)` 回寫成流程狀態,所以流程狀態永遠是唯一的來源。
@@ -54,7 +54,7 @@ struct AccountEntryStack<Root: View>: View {
     }
 }
 
-/// 沒登入流程推入的一頁(登入、加入、加入的各步驟):付費牆的登入 sheet 與設定 tab 的帳號頁共用。
+/// 沒登入流程推入的一頁(登入、加入、加入的各步驟):在登入 sheet 的堆疊裡。
 struct AccountEntryPage: View {
     let model: MemberModel
     @Binding var entry: AccountEntryFlow
@@ -153,7 +153,7 @@ private extension View {
 }
 
 /// 選擇頁:Purrdr 圖示、說明與「登入」「加入會員」兩列。
-/// 兩列推入的值由 `value` 決定:付費牆的登入 sheet 直接推流程頁,設定 tab 推 `SettingsRoute.accountEntry`(#852)。
+/// 兩列推入的值由 `value` 決定(sheet 內直接推流程頁)。
 struct ChoosePage<Value: Hashable>: View {
     let value: (AccountEntryFlow.Page) -> Value
 
