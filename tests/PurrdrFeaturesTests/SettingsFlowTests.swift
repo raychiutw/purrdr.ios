@@ -192,12 +192,12 @@ struct SettingsFlowTests {
     @Test("沒登入點帳號卡:開登入 sheet,路徑不動(帳號頁只有已登入版)")
     func signedOutAccountOpensSheet() {
         let flow = SettingsFlow()
-        flow.path = [.generalNotifications]
+        flow.path = [.liveActivity]
 
         flow.openAccount(signedOut: true)
 
         #expect(flow.isSignInPresented)
-        #expect(flow.path == [.generalNotifications])
+        #expect(flow.path == [.liveActivity])
     }
 
     @Test("需要登入(主機頁的通知、主機同步):開 sheet、不推第 4 層;登入完成關 sheet 後仍在原頁")
@@ -227,7 +227,7 @@ struct SettingsFlowTests {
     @Test("purrdr://plus:已登入是 [帳號, Plus],返回依序是帳號、設定根頁(ADR-0030)")
     func openPlusWhenSignedInStacksAccountThenPlus() {
         let flow = SettingsFlow()
-        flow.path = [.generalNotifications]
+        flow.path = [.liveActivity]
 
         flow.openPlus(signedOut: false)
 
