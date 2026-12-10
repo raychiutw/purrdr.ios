@@ -140,6 +140,15 @@ app 端行為(升級時,#414):
 | 3E.5 | 後台沒帶新欄位(舊 loc-key「有 Agent 需要你。」):顯示照舊 | 對 production 後台(尚未部署新版)收一則 | 主 session | ⬜ |
 | 3E.6 | 點推播開到那個聊天,聊天列表上的「目前主機」篩選不變(開到另一台主機的聊天時也一樣) | 真機 | 主 session | ⬜ |
 
+## 3F. 自動備援的合併前人工驗證(#1271、ADR-0033)
+
+備援引擎的規則在單元測試驗過,下面兩項要真主機或真後台才看得到,合併進 0.59.0 整合分支前各跑一次。
+
+| # | 步驟 | 驗證方式 | 誰做 | 狀態 |
+|---|---|---|---|---|
+| 3F.1 | SSH 橋接上主機服務出示的 `host_identity` 簽章,與 HTTPS 驗到的是同一個指紋(備援開著時 SSH 橋接也驗並記下身分) | 真主機:一台主機存 SSH 加 HTTPS 兩組、開自動備援;先連第一組(SSH)一次,確認主機設定記下了身分;再讓第一組連不上、換到 HTTPS,確認沒有誤報身分不符 | 主 session | ⬜ |
+| 3F.2 | 中繼備援的額度行為:額度用完或裝置已滿時當下跳下一組、狀態卡說明、`retryDelay` 到了才再列入 | 真後台:一台主機存 SSH、中繼兩組並同意備援到中繼;用盡當日額度後讓 SSH 連不上,確認不會一直嘗試中繼、狀態卡有說明 | 主 session | ⬜ |
+
 ## 3A. 主機服務發行(#198)
 
 主機服務與它的 Release workflow 已搬到公開 repo `raychiutw/purrdr.host`(`host-service-release.yml`,GitHub environment `release`);以下步驟都在那個 repo 做。目前 macOS 執行檔只以 Developer ID 簽章、**不公證**(environment `release` 沒有 App Store Connect API key 時只簽章)。

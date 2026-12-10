@@ -298,9 +298,11 @@ extension HostServiceAccess {
     public static func uiTesting(
         base: any HostConnection = FailingHostConnection(error: HostServiceError.unsupported("ui-testing")),
         hostServiceVersion: String = FixedHostServiceReleases.uiTestingLatestVersion, pairedHosts: [UUID] = [],
+        pairedConnections: [(UUID, ConnectionID)] = [], unreachableBridgeHosts: Set<UUID> = [],
         directory: (any DirectoryBrowsing)? = nil, relayFakes: Bool = false
     ) -> HostServiceAccess {
         let tokens = InMemoryDeviceTokenStore(tokens: Dictionary(pairedHosts.map { ($0, UITestingHostServiceConnection.token) }, uniquingKeysWith: { first, _ in first }))
+        for (host, connection) in pairedConnections { try? tokens.setDeviceToken(UITestingHostServiceConnection.token, for: host, connection: connection) }
         let pairing = HostServicePairing(http: UITestingHostServiceHTTP())
         // 拆成獨立的具名變數:放在三元運算式裡,Xcode 27 的 iOS 編譯器會當掉(failed to produce diagnostic);
         // 編譯器修好後可還原成三元寫法。
@@ -320,7 +322,9 @@ extension HostServiceAccess {
                     hostService: UITestingHostServiceState(installedVersion: hostServiceVersion))
             },
             // SSH 主機經橋接的主機服務也是同一個替身(#783:推播外掛安裝、資料夾、slash 都只走主機服務)。
-            makeBridgeConnection: { _, _ in
+            makeBridgeConnection: { host, _ in
+                // `-demoFailover`:第一組(SSH 橋接)一律連不上,演出自動備援。
+                if unreachableBridgeHosts.contains(host.id) { return FailingHostConnection(error: HostServiceError.unreachable) }
                 var connection = UITestingHostServiceConnection(
                     base: base, deviceToken: { UITestingHostServiceConnection.token },
                     directory: directory,

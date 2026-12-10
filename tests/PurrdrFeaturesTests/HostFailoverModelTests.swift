@@ -261,7 +261,6 @@ struct HostFailoverModelTests {
         let host = host()
         let (model, _) = makeModel(host)
         try model.selectConnection(host.connections[1].id, of: host.id)
-        _ = model.member(for: .host(host.id))
         try model.setAutomaticFailover(false, of: host.id)
         _ = model.member(for: .host(host.id))
         try model.selectConnection(host.connections[0].id, of: host.id)

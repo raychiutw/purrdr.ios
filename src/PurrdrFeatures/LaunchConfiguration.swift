@@ -94,6 +94,8 @@ public struct LaunchConfiguration: Equatable, Sendable {
         public static let unpairedHTTPS = SeededHosts(rawValue: 1 << 2)
         /// `-seedPairedHTTPSHost`
         public static let pairedHTTPS = SeededHosts(rawValue: 1 << 3)
+        /// `-demoFailover`(#1271):兩組連線方式的主機,第一組(SSH)一律連不上、第二組(HTTPS)正常,自動備援開著。
+        public static let failoverBox = SeededHosts(rawValue: 1 << 4)
     }
 
     public enum PairingScan: Equatable, Sendable { case camera, simulated, cameraDenied }
@@ -162,6 +164,7 @@ public struct LaunchConfiguration: Equatable, Sendable {
         if has(.seedUnreachableHost) { seeded.insert(.buildBox) }
         if has(.seedUnpairedHTTPSHost) { seeded.insert(.unpairedHTTPS) }
         if has(.seedPairedHTTPSHost) { seeded.insert(.pairedHTTPS) }
+        if has(.demoFailover) { seeded.insert(.failoverBox) }
         seededHosts = seeded
 
         // 優先順序與先前 `makeMemberSession`／`uiTestingMemberBackend` 的判斷順序相同。
