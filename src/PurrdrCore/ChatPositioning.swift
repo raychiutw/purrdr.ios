@@ -220,17 +220,21 @@ public struct ChatPositioning: Sendable, Equatable {
             return .bottom(animated: animated)
         case .reading(let anchor):
             if let rowID = pendingKeepRowID {
+                // 維持位置已包含「離可見頂端多遠」,貼頂的待辦不能在它之後再把畫面拉去頂端。
                 pendingKeepRowID = nil
                 pendingOlderLoaded = false
                 pendingRefreshed = false
+                pendingTopEdgePin = false
                 return .keepVisible(rowID: rowID)
             }
             if pendingOlderLoaded, isContentCurrent {
                 pendingOlderLoaded = false
+                pendingTopEdgePin = false
                 if let rowID = firstVisibleRowID ?? anchor { return .keepVisible(rowID: rowID) }
             }
             if pendingRefreshed, isContentCurrent {
                 pendingRefreshed = false
+                pendingTopEdgePin = false
                 if let rowID = firstVisibleRowID ?? anchor { return .keepVisible(rowID: rowID) }
             }
             if pendingTopEdgePin {

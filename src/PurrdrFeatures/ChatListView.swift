@@ -674,7 +674,13 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         }
     }
 
+    /// 測試用:這個控制器執行過的定位目標(類別與離底距離,最多 200 筆)。
+    private(set) var targetLogForTesting: [String] = []
+
     private func perform(_ target: ChatPositioning.Target) {
+        if targetLogForTesting.count < 200 {
+            targetLogForTesting.append("\(target) intent=\(positioning.intent.kind) gap=\(Int(bottomOffsetGap)) y=\(Int(collectionView.contentOffset.y))")
+        }
         switch target {
         case .bottom, .row:
             // 程式化捲動(貼底、跳到最新、搜尋命中):釘住的閱讀錨作廢(#923)。

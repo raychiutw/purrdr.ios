@@ -284,6 +284,7 @@ struct ChatSelfSizingTests {
             }
         }
         print("SIZING olderSeries \(series) olderRow=\(olderSeries) rowsAfter=\(rig.scroll.numberOfItems(inSection: 0))")
+        print("SIZING olderTargets start=\(startFraction) \(rig.controller.targetLogForTesting)")
         let after = try #require(rig.controller.screenY(ofRow: before.id), "錨點列在補讀後消失")
         let drift = after - before.screenY
         print("SIZING olderDrift start=\(startFraction) anchor=\(before.id) before=\(Int(before.screenY)) after=\(Int(after)) drift=\(Int(drift)) older=\(rig.mounted.model.older) \(result)")
