@@ -67,6 +67,20 @@ struct ConnectionFailoverEngineTests {
         #expect(engine.active == a)
     }
 
+    @Test("已試幾組:連上以來換過幾次路加一,最多是設定的組數,連上歸零")
+    func triedSinceConnectedCounts() {
+        var engine = makeEngine()
+        #expect(engine.triedSinceConnected == 1)
+        _ = engine.noteFailure(.stuck, identityPinned: true, now: now)
+        #expect(engine.triedSinceConnected == 2)
+        _ = engine.noteFailure(.stuck, identityPinned: true, now: now)
+        _ = engine.noteFailure(.stuck, identityPinned: true, now: now)
+        _ = engine.noteFailure(.stuck, identityPinned: true, now: now)
+        #expect(engine.triedSinceConnected == 3, "繞回來也不超過組數")
+        engine.noteConnected()
+        #expect(engine.triedSinceConnected == 1)
+    }
+
     @Test("連線中超過 15 秒(stuck)立刻換,不必等 2 次")
     func stuckSwitchesImmediately() {
         var engine = makeEngine()

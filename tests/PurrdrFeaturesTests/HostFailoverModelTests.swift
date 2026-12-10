@@ -259,6 +259,79 @@ struct HostFailoverModelTests {
         #expect(status?.isManualChoice == true)
     }
 
+    @Test("清單列標示:備援中與已改用 X 分開,連不上時失敗優先(#1270)")
+    func listRowBadgeSeparatesFailoverFromManualChoice() throws {
+        let host = host()
+        let (model, _) = makeModel(host)
+        _ = model.member(for: .host(host.id))
+        #expect(model.overview(for: .host(host.id))?.connectionMarker == nil)
+
+        send(.connectingStuck, to: host, in: model)
+        let failedOver = try #require(model.overview(for: .host(host.id)))
+        #expect(failedOver.connectionMarker == .failedOver)
+
+        // 同一組連線:狀態是連得上時,標示是備援中;換成連不上,失敗優先於備援標示。
+        var online = failedOver
+        online.status = .online
+        #expect(online.connectionBadge?.symbol == "arrow.triangle.2.circlepath")
+        var offline = failedOver
+        offline.status = .offline(message: "x", lastConnected: nil)
+        #expect(offline.connectionBadge?.symbol == "exclamationmark.triangle")
+
+        // 使用者自己指定:已改用 X,不是備援中。
+        let (manualModel, _) = makeModel(host)
+        try manualModel.selectConnection(host.connections[1].id, of: host.id)
+        let manual = try #require(manualModel.overview(for: .host(host.id)))
+        #expect(manual.connectionMarker == .switched)
+    }
+
+    @Test("清單列標示:兩組身分都不符、全部不可用時,連不上附已試 2 種(#1270)")
+    func listRowBadgeCountsTriedWhenBothBlocked() throws {
+        let host = host()
+        let (model, _) = makeModel(host)
+        send(.failed(HostServiceError.hostIdentityChanged(presented: Self.otherPin, pinned: Self.pin)), to: host, in: model)
+        send(.failed(HostServiceError.hostIdentityChanged(presented: Self.otherPin, pinned: Self.pin)), to: host, in: model)
+        #expect(model.failoverStatus(of: host.id)?.noneAvailable == true)
+        var overview = try #require(model.overview(for: .host(host.id)))
+        #expect(overview.triedConnectionCount == 2)
+        overview.status = .offline(message: "x", lastConnected: nil)
+        #expect(overview.connectionBadge?.text == "Tried 2 connection methods")
+        #expect(overview.connectionBadge?.symbol == "exclamationmark.triangle")
+    }
+
+    @Test("清單列標示:多組都單純連不上(沒有被擋下的組)也帶已試幾種")
+    func listRowBadgeCountsTriedWhenSimplyUnreachable() throws {
+        let host = host()
+        let (model, _) = makeModel(host)
+        send(.connectingStuck, to: host, in: model)   // SSH → HTTPS
+        send(.connectingStuck, to: host, in: model)   // HTTPS → 繞回 SSH
+        let status = model.failoverStatus(of: host.id)
+        #expect(status?.noneAvailable == false)
+        #expect(status?.triedCount == 2)
+        var overview = try #require(model.overview(for: .host(host.id)))
+        overview.status = .offline(message: "x", lastConnected: nil)
+        #expect(overview.connectionBadge?.text == "Tried 2 connection methods")
+    }
+
+    @Test("清單列標示:中繼額度用完與沒配對的組被跳過,仍算已試過的組數")
+    func listRowBadgeWithRelayLimitAndNeedsPairing() throws {
+        let relayHost = host(relayConsent: true, withRelay: true)
+        let (relayModel, _) = makeModel(relayHost)
+        send(.connectingStuck, to: relayHost, in: relayModel)
+        send(.connectingStuck, to: relayHost, in: relayModel)   // 到中繼
+        send(.failed(RelayConnectionError.quotaExhausted), to: relayHost, in: relayModel)   // 中繼被跳過,回第一組
+        let relayStatus = relayModel.failoverStatus(of: relayHost.id)
+        #expect(relayStatus?.skipped[relayHost.connections[2].id] == .relayLimit)
+        #expect(relayStatus?.triedCount == 3)
+
+        let unpaired = host()
+        let (pairModel, _) = makeModel(unpaired, paired: false)
+        send(.connectingStuck, to: unpaired, in: pairModel)
+        let pairStatus = pairModel.failoverStatus(of: unpaired.id)
+        #expect(pairStatus?.skipped[unpaired.connections[1].id] == .needsPairing)
+        #expect(pairStatus?.triedCount == 1, "沒配對的組從沒試過,不算")
+    }
+
     @Test("手動指定的起點不會殘留:備援關掉再重開,從當時存的目前使用開始")
     func manualStartDoesNotLinger() throws {
         let host = host()

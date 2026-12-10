@@ -502,7 +502,8 @@ public final class HostsModel {
             showsHostService: pairedHostService,
             showsLoginShell: Self.showsLoginShell(configuration, isReady: isReady, state: id.map { state(for: $0) }),
             canShare: configuration != nil, hasHostSettings: configuration != nil && isReady,
-            isSaved: configuration != nil, failoverNote: isReady ? configuration.flatMap(failoverNote(for:)) : nil)
+            isSaved: configuration != nil, failoverNote: isReady ? configuration.flatMap(failoverNote(for:)) : nil,
+            triedConnectionCount: configuration.flatMap { failoverStatus(of: $0.id)?.triedCount })
     }
 
     /// 狀態卡的備援說明(#1271);沒開自動備援、沒有任何可說的就 `nil`。
@@ -2083,6 +2084,8 @@ public struct HostOverview: Equatable, Sendable {
     public var isSaved: Bool
     /// 自動備援的說明(備援中、已改用某組、被跳過的連線方式);沒開自動備援或沒有可說的是 `nil`(#1271)。
     public var failoverNote: FailoverNote?
+    /// 連不上時已試過幾種連線方式(備援引擎從上次連上以來換過幾組;沒開自動備援是 `nil`,只有一組不顯示次數)。
+    package var triedConnectionCount: Int?
 
     /// 狀態卡上關於自動備援的說明。名稱是白話的連線方式名稱(Tailscale、SSH、Relay Mode)。
     public struct FailoverNote: Equatable, Sendable {
@@ -2100,6 +2103,20 @@ public struct HostOverview: Equatable, Sendable {
         public var notices: [String]
         /// 切回按鈕只在備援中出現。
         public var canSwitchBack: Bool { kind == .failedOver }
+    }
+
+    /// 備援中或已改用 X 的附註(#1270):來自備援引擎的說明(`failoverNote.kind`),兩者分開。
+    package var connectionMarker: ConnectionBadge.Marker? {
+        switch failoverNote?.kind {
+        case .failedOver: .failedOver
+        case .manual: .switched
+        case nil: nil
+        }
+    }
+
+    /// 主機清單列的連線方式標示(圖示、文字、VoiceOver)。
+    package var connectionBadge: ConnectionBadge? {
+        ConnectionBadge(method: connection, status: status, marker: connectionMarker, triedCount: triedConnectionCount)
     }
 
     /// 狀態卡要不要畫骨架(#496):只有「第一次連線、還沒讀到任何內容」才畫;重連時(已有 herdr 版本)保留最後已知的內容。
