@@ -637,6 +637,18 @@ private struct SettingsHostRow: View {
                         .font(.footnote) // help:exempt 主機狀態文字,非說明
                         .foregroundStyle(.secondaryText)
                 }
+                if let badge = overview.connectionBadge {
+                    // 圖示加文字,不只靠顏色;文字可折行(AX 字級不截斷);VoiceOver 念完整句子,圖示隱藏。
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Image(systemName: badge.symbol)
+                            .accessibilityHidden(true)
+                        Text(verbatim: badge.text)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityLabel(badge.voiceOver)
+                    }
+                    .font(.footnote) // help:exempt 連線方式,非說明
+                    .foregroundStyle(.secondaryText)
+                }
             }
         }
         .accessibilityElement(children: .combine)

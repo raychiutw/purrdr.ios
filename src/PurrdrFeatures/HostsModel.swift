@@ -1874,6 +1874,15 @@ public struct HostOverview: Equatable, Sendable {
     public var hasHostSettings: Bool
     /// 已存的主機(可編輯、移除);範例主機不是。
     public var isSaved: Bool
+    /// 備援中或已改用 X 的附註(#1270)。由備援引擎的狀態注入(`HostFailoverStatus`),沒有引擎時為 `nil`。
+    package var connectionMarker: ConnectionBadge.Marker?
+    /// 連不上時已試過幾種連線方式(備援引擎提供)。
+    package var triedConnectionCount: Int?
+
+    /// 主機清單列的連線方式標示(圖示、文字、VoiceOver)。
+    package var connectionBadge: ConnectionBadge? {
+        ConnectionBadge(method: connection, status: status, marker: connectionMarker, triedCount: triedConnectionCount)
+    }
 
     /// 狀態卡要不要畫骨架(#496):只有「第一次連線、還沒讀到任何內容」才畫;重連時(已有 herdr 版本)保留最後已知的內容。
     public var showsSkeleton: Bool { status == .connecting && herdrVersion == nil }

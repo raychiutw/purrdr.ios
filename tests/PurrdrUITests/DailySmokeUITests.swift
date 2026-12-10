@@ -630,6 +630,13 @@ final class DailySmokeUITests: XCTestCase {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost, .seedUnreachableHost, .seedDataUsage])
         step("主機 tab 總頁:狀態、用量區、這台主機的入口(#392)") {
             // 兩台主機同時存在時選取中的不一定是 Studio Mac(連不上的 Build Box 沒有用量):在設定明確點 Studio Mac(不改選取中主機)。
+            // 主機清單列顯示目前連線方式(#1270):圖示加文字,VoiceOver 念完整句子;連不上的那台標「Can’t connect」。
+            app.openSettingsTab()
+            let studioRow = app.settingsHostRow("Studio Mac")
+            XCTAssertTrue(studioRow.waitUntilExists(timeout: 10))
+            XCTAssertTrue(studioRow.waitForLabel(containing: "Connected through", timeout: 10), "Studio Mac 列沒有連線方式:\(studioRow.label)")
+            let buildBoxRow = app.settingsHostRow("Build Box")
+            XCTAssertTrue(buildBoxRow.waitForLabel(containing: "Can’t connect", timeout: 15), "Build Box 列沒有連不上的標示:\(buildBoxRow.label)")
             app.openHostDetail("Studio Mac")
             XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 10), "沒有連線狀態")
             // 用量(#743、#1267):主機首頁沒有用量區與圓環卡,用量只有設定根頁的「用量」頁。
