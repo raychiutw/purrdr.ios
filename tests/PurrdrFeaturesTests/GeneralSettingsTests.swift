@@ -2,38 +2,25 @@ import Foundation
 import Testing
 @testable import PurrdrFeatures
 
-/// 設定根頁的一般設定分類(#853、ADR-0025):通知、外觀、聊天與輸入、App 鎖、Demo 模式各一頁短頁,支援與關於在最下面。
+/// 設定根頁的一般設定分類(#853、ADR-0025、#1266):即時動態、聊天與輸入、Demo 模式各一頁短頁,外觀與 App 鎖就地,支援與關於在最下面。
 @Suite("一般設定分類", .timeLimit(.minutes(1)))
 struct GeneralSettingsTests {
-    @Test("分類順序固定:通知、即時動態、外觀、聊天與輸入、App 鎖、Demo 模式")
+    @Test("分類順序固定:即時動態、聊天與輸入、Demo 模式(通知只在主機頁,外觀與 App 鎖是根頁就地控制項,#1266)")
     func categoryOrder() {
-        #expect(
-            GeneralSettingsCategory.categories(hasLiveActivity: true, hasAppLock: true, hasDemo: true)
-                == [.notifications, .liveActivity, .appearance, .chatAndInput, .appLock, .demoMode])
+        #expect(GeneralSettingsCategory.categories(hasLiveActivity: true, hasDemo: true) == [.liveActivity, .chatAndInput, .demoMode])
     }
 
-    @Test("沒有 App 鎖或 Demo 入口的版本不列那一類")
+    @Test("沒有 Demo 入口或即時動態 model 的版本不列那一類,不留空白頁")
     func optionalCategoriesHidden() {
-        #expect(GeneralSettingsCategory.categories(hasLiveActivity: true, hasAppLock: false, hasDemo: true) == [.notifications, .liveActivity, .appearance, .chatAndInput, .demoMode])
-        #expect(GeneralSettingsCategory.categories(hasLiveActivity: true, hasAppLock: true, hasDemo: false) == [.notifications, .liveActivity, .appearance, .chatAndInput, .appLock])
-        #expect(GeneralSettingsCategory.categories(hasLiveActivity: true, hasAppLock: false, hasDemo: false) == [.notifications, .liveActivity, .appearance, .chatAndInput])
-    }
-
-    @Test("沒有即時動態 model(預覽、測試)時不列即時動態,不留空白頁")
-    func liveActivityHiddenWithoutModel() {
-        #expect(
-            GeneralSettingsCategory.categories(hasLiveActivity: false, hasAppLock: true, hasDemo: true)
-                == [.notifications, .appearance, .chatAndInput, .appLock, .demoMode])
+        #expect(GeneralSettingsCategory.categories(hasLiveActivity: true, hasDemo: false) == [.liveActivity, .chatAndInput])
+        #expect(GeneralSettingsCategory.categories(hasLiveActivity: false, hasDemo: true) == [.chatAndInput, .demoMode])
     }
 
     @Test("每一類推入對應的路由")
     func routes() {
         let expected: [(GeneralSettingsCategory, SettingsRoute)] = [
-            (.notifications, .generalNotifications),
             (.liveActivity, .liveActivity),
-            (.appearance, .generalAppearance),
             (.chatAndInput, .chatAndInput),
-            (.appLock, .appLock),
             (.demoMode, .demoMode),
         ]
         for (category, route) in expected {
@@ -43,7 +30,7 @@ struct GeneralSettingsTests {
 
     @Test("列的識別碼各自獨立,不和子頁內的列撞名")
     func identifiersAreUnique() {
-        let all = GeneralSettingsCategory.categories(hasLiveActivity: true, hasAppLock: true, hasDemo: true)
+        let all = GeneralSettingsCategory.categories(hasLiveActivity: true, hasDemo: true)
         let identifiers = all.map(\.identifier) + ["settings.nav.support", "settings.nav.about"]
         #expect(Set(identifiers).count == identifiers.count)
         #expect(all.allSatisfy { $0.identifier.hasPrefix("settings.nav.") })
@@ -78,21 +65,11 @@ struct GeneralSettingsSplitUsageTests {
     func destinationsRegistered() throws {
         let tab = try SourceScan.file("SettingsTab.swift")
         for route in [
-            "case .generalNotifications:", "case .liveActivity:", "case .generalAppearance:", "case .chatAndInput:", "case .appLock:", "case .demoMode:",
+            "case .liveActivity:", "case .chatAndInput:", "case .demoMode:",
             "case .support:", "case .about:",
         ] {
             #expect(tab.contains(route), "設定的導覽目的地少了 \(route)")
         }
-    }
-
-    @Test("通知頁:每台主機一列推入那台主機的通知子頁,通知裝置只有說明文字、沒有捷徑(D1,ADR-0030)")
-    func notificationsOverview() throws {
-        let page = try SourceScan.file("GeneralSettingsPages.swift")
-        #expect(page.contains("SettingsRoute.notifications("))
-        #expect(!page.contains("openPushDevices"))
-        #expect(!page.contains("SettingsRoute.pushDevices"))
-        #expect(!(try SourceScan.file("SettingsRoute.swift")).contains("func openPushDevices()"))
-        #expect(page.contains("HostHomeLayout.listsInNotifications"), "與主機詳細頁同一個判斷(W5)")
     }
 
     @Test("設定值仍綁同一個 SettingsModel(偏好的 UserDefaults 不變)")

@@ -33,14 +33,12 @@ struct SettingsRouteDepthTests {
             ("share", [.host(h), .share(id)]),
             ("hostServiceUpdate", [.host(h), .hostService(id), .hostServiceUpdate(id)]),
             ("hostServiceInstall", [.host(h), .hostService(id), .hostServiceInstall(id)]),
-            ("loginShell", [.host(h), .loginShell(h)]),
             ("allUsage", [.allUsage]),
             ("agents.fromUsage", [.allUsage, .agents(h)]),
             ("account", [.account]),
             ("plus", [.account, .plus]),
             ("pushDevices", [.account, .pushDevices]),
-            ("signInMethods", [.account, .signInMethods]),
-            ("signInDevices", [.account, .signInDevices]),
+            ("signInAndDevices", [.account, .signInAndDevices]),
             ("accountEntry.signIn", [.account, .accountEntry(.signIn)]),
             ("accountEntry.join", [.account, .accountEntry(.join)]),
             ("accountEntry.joinStep.activatePlus", [.account, .accountEntry(.join), .accountEntry(.joinStep(.activatePlus))]),
@@ -62,11 +60,8 @@ struct SettingsRouteDepthTests {
             ("hostName", [.host(h), .hostName(id)]),
             ("appearance", [.host(h), .appearance(id)]),
             ("advanced", [.host(h), .advanced(id)]),
-            ("generalNotifications", [.generalNotifications]),
             ("liveActivity", [.liveActivity]),
-            ("generalAppearance", [.generalAppearance]),
             ("chatAndInput", [.chatAndInput]),
-            ("appLock", [.appLock]),
             ("demoMode", [.demoMode]),
             ("support", [.support]),
             ("about", [.about]),
@@ -74,9 +69,8 @@ struct SettingsRouteDepthTests {
     }
 
     /// 待遷移允許清單:現況超過 3 層的路由 → 由哪張後續票移除。移除時整列刪掉;清單只減不增。
-    /// P18(通知收斂)目前沒有超過 3 層的路由,只是移除重複入口;若它之後改了路徑也在這裡登記。
-    /// 另:`SettingsRouteTests.onlyLoginShellHidesTabBar`(斷言只有登入 Shell 隱藏 tab bar)隨「登入 Shell 全螢幕」改,歸 **P18(#1266)**,
-    /// 與登入方式／已登入裝置併頁同一張票;它不影響深度,所以不在這份清單。
+    /// P18(#1266)已完成:通知只剩主機頁入口、外觀與 App 鎖就地化、登入方式與裝置併頁、登入 Shell 全螢幕(不在路徑上),
+    /// 它本來就沒有超過 3 層的路由,所以沒有項目要從這份清單移除。
     static let pendingMigration: [String: String] = [
         // P10(#1263):登入／加入改 sheet,加入流程各步驟不再是 push;requestSignIn 的 append 型入口也一併消失。
         "account.viaRequestSignIn": "P10",

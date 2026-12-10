@@ -3,7 +3,7 @@ import PurrdrCore
 import PurrdrHTTPS
 import SwiftUI
 
-/// 設定 tab(#851、#852、#853、ADR-0025):根頁依序是帳號卡、主機清單(每台一列,含狀態)、「所有主機用量」、一般設定(通知、外觀、聊天與輸入、App 鎖、Demo 模式)與支援、關於。
+/// 設定 tab(#851、#852、#853、#1266、ADR-0025):根頁依序是帳號卡、主機清單(每台一列,含狀態)、「用量」、一般設定(外觀與 App 鎖就地控制,即時動態、聊天與輸入、Demo 模式推頁;通知只在主機頁)與支援、關於。
 ///
 /// 頂列只有大標題「設定」與右上「＋」(新增主機),沒有電腦圖示選單與頭像。點帳號卡推入帳號頁、點主機推入它的詳細頁(第 2 層,標題是主機名稱);
 /// 在設定瀏覽主機不改選取中主機與目前主機。新增主機引導、帳號頁與子頁在同一個 `NavigationStack` 內 push,不疊 sheet。
@@ -54,7 +54,7 @@ struct SettingsTab: View {
                 .topBarPage(topBarContent)
                 .navigationDestination(for: SettingsRoute.self) { destination($0) }
         }
-        .tabBarHidden(for: flow.path)
+        .loginShellCover(flow: flow, hosts: hosts)
         // 帳號的對話框(查無會員、帳號通知)掛在堆疊外層:掛在會被推入頁蓋住的頁面上就不會出現。
         .accountEntryAlerts(model: member, entry: $entry, isActive: flow.isOnAccount)
         .onChange(of: shownEntryPath) { _, pages in flow.showEntryPages(pages) }
@@ -229,8 +229,6 @@ struct SettingsTab: View {
                 } else {
                     SettingsPageUnavailable()
                 }
-            case .loginShell(let selection):
-                LoginShellTool(hosts: hosts, host: selection)
             case .allUsage:
                 CrossHostUsageView(
                     model: hosts.screens.crossHostUsage(), display: hosts.usageDisplay,
@@ -250,14 +248,12 @@ struct SettingsTab: View {
                 } else {
                     SettingsPageUnavailable()
                 }
-            case .signInMethods:
+            case .signInAndDevices:
                 if case .signedIn(let signedInMember) = member.phase {
-                    SignInMethodsView(model: member, member: signedInMember)
+                    SignInAndDevicesView(model: member, member: signedInMember)
                 } else {
                     SettingsPageUnavailable()
                 }
-            case .signInDevices:
-                SignInDevicesView(model: member.signInDevices)
             case .accountEntry(let page):
                 AccountEntryPage(model: member, entry: $entry, plus: plus, page: page) {
                     entry.reset()
@@ -329,24 +325,14 @@ struct SettingsTab: View {
                 } else {
                     SettingsPageUnavailable()
                 }
-            case .generalNotifications:
-                GeneralNotificationsPage(hosts: hosts, member: member)
             case .liveActivity:
                 if let model = settings.liveActivity {
                     LiveActivitySettingsPage(model: model, settings: settings.model)
                 } else {
                     SettingsPageUnavailable()
                 }
-            case .generalAppearance:
-                AppearanceSettingsPage(model: settings.model)
             case .chatAndInput:
                 ChatAndInputSettingsPage(model: settings.model)
-            case .appLock:
-                if let appLock = settings.appLock {
-                    AppLockSettingsPage(lock: appLock)
-                } else {
-                    SettingsPageUnavailable()
-                }
             case .demoMode:
                 if let demo = settings.demo {
                     DemoModeSettingsPage(demo: demo)
@@ -464,7 +450,7 @@ private struct SettingsRootView: View {
 
     private var generalCategories: [GeneralSettingsCategory] {
         GeneralSettingsCategory.categories(
-            hasLiveActivity: settings.liveActivity != nil, hasAppLock: settings.appLock != nil, hasDemo: settings.demo != nil)
+            hasLiveActivity: settings.liveActivity != nil, hasDemo: settings.demo != nil)
     }
 
     var body: some View {
@@ -507,7 +493,11 @@ private struct SettingsRootView: View {
                     }
                     .accessibilityIdentifier("hosts.allUsage")
                 }
+                AppearanceInlineRow(model: settings.model)
                 Section {
+                    if let appLock = settings.appLock {
+                        AppLockInlineRow(lock: appLock)
+                    }
                     ForEach(generalCategories, id: \.self) { category in
                         NavigationLink(value: category.route) {
                             GeneralCategoryLabel(category: category)
@@ -557,11 +547,8 @@ private struct GeneralCategoryLabel: View {
 
     var body: some View {
         switch category {
-        case .notifications: Label("Notifications", systemImage: category.systemImage)
         case .liveActivity: Label("Live Activity", systemImage: category.systemImage)
-        case .appearance: Label("Appearance", systemImage: category.systemImage)
         case .chatAndInput: Label("Chat and Input", systemImage: category.systemImage)
-        case .appLock: Label("App Lock", systemImage: category.systemImage)
         case .demoMode: Label("Demo Mode", systemImage: category.systemImage)
         }
     }
@@ -702,5 +689,29 @@ struct SettingsPageUnavailable: View {
             "This Page Isn’t Available", systemImage: "questionmark.folder",
             description: Text("The host may have been removed. Go back to continue."))
             .accessibilityIdentifier("settings.pageUnavailable")
+    }
+}
+
+extension View {
+    /// 登入 Shell 全螢幕(#1266):不在 path 上,不用為它隱藏 tab bar。macOS 沒有全螢幕 cover,原樣不動(只有 `swift test` 會編到)。
+    @ViewBuilder
+    fileprivate func loginShellCover(flow: SettingsFlow, hosts: HostsModel) -> some View {
+        #if os(iOS)
+        fullScreenCover(isPresented: Binding(get: { flow.loginShell != nil }, set: { if !$0 { flow.closeLoginShell() } })) {
+            if let selection = flow.loginShell {
+                NavigationStack {
+                    LoginShellTool(hosts: hosts, host: selection)
+                        .toolbar {
+                            ToolbarItem(placement: .topBarLeading) {
+                                Button("Close", systemImage: "xmark") { flow.closeLoginShell() }
+                                    .accessibilityIdentifier("loginShell.close")
+                            }
+                        }
+                }
+            }
+        }
+        #else
+        self
+        #endif
     }
 }

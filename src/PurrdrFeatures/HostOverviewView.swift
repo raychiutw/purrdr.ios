@@ -97,8 +97,11 @@ struct HostOverviewView: View {
                 HostStatusRow(overview: overview, retry: retry, pair: pair, update: { if let hostID { openRoute(.connectionMethods(hostID)) } })
             }
         case .notifications:
-            if HostAccountRequirement.needsSignIn(.notifications, phase: member.phase) || pushState != nil {
-                HostNotificationsRow(host: overview.host)
+            let needsSignIn = HostAccountRequirement.needsSignIn(.notifications, phase: member.phase)
+            if needsSignIn || pushState != nil {
+                HostNotificationsRow(
+                    host: overview.host,
+                    status: .resolve(isOn: pushState.map { $0.model.state == .on }, needsSignIn: needsSignIn))
             }
         case .agents:
             if let model = statusCache.agentSettings(for: overview.host, hosts: hosts) {
@@ -142,9 +145,11 @@ struct HostOverviewView: View {
                         .accessibilityAddTraits(.isStaticText)
                         .accessibilityIdentifier("hosts.tool.loginShell.readOnly")
                 } else {
-                    NavigationLink(value: SettingsRoute.loginShell(overview.host)) {
+                    // 全螢幕開啟,不是 push(#1266)。
+                    Button { flow.openLoginShell(overview.host) } label: {
                         HostRowLabel(title: "Login Shell")
                     }
+                    .listAction()
                     .accessibilityIdentifier("hosts.tool.loginShell")
                 }
             }

@@ -101,7 +101,7 @@ struct SettingsFlowTests {
     @Test("purrdr://plus:換成只有 Purrdr Plus 頁的路徑,返回回設定根頁(ADR-0030)")
     func openPlusReplacesPath() {
         let flow = SettingsFlow()
-        flow.path = [.generalNotifications]
+        flow.path = [.liveActivity]
 
         flow.openPlus()
 

@@ -80,12 +80,13 @@ final class HostToolsUITests: XCTestCase {
         app.buttons["Build Box"].firstMatch.tap()
 
         XCTAssertTrue(app.waitForTerminalHeader(containing: "Build Box", timeout: 10), "沒有換到 Build Box:\(app.terminalHeader)")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        // 登入 Shell 是全螢幕(#1266):用左上「Close」關閉。
+        app.buttons["loginShell.close"].firstMatch.tap()
 
         openMenuItem("menu.loginShell", in: app)
         XCTAssertTrue(app.buttons["loginShell.host"].firstMatch.waitUntilExists(timeout: 10))
         XCTAssertTrue(app.buttons["loginShell.host"].firstMatch.label.contains("Studio Mac"), "從哪台主機的詳細頁進來就開在哪台")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["loginShell.close"].firstMatch.tap()
         XCTAssertTrue(app.tabBars.firstMatch.waitUntilExists(timeout: 5), "離開登入 Shell 後 tab bar 沒有回來")
 
         // 檔案 tab 跟著選取中主機(Studio Mac),不沿用登入 Shell 的選擇。

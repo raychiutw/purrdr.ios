@@ -2,14 +2,34 @@ import PurrdrAgentFeatures
 import PurrdrCore
 import SwiftUI
 
-/// 主機頁上的「通知」導覽列(#854):進通知子頁,列上不放開關。
+/// 主機頁通知列尾的狀態(#1266):通知只從主機頁進,列尾直接看得到開或關。
+enum HostNotificationsStatus: Equatable {
+    case signInRequired, on, off
+
+    /// 沒登入帳號是需要登入;開著是開;其餘(關、還沒讀到)是關。
+    static func resolve(isOn: Bool?, needsSignIn: Bool) -> HostNotificationsStatus {
+        if needsSignIn { return .signInRequired }
+        return isOn == true ? .on : .off
+    }
+
+    var text: Text {
+        switch self {
+        case .signInRequired: Text("Sign-In Required")
+        case .on: Text("On")
+        case .off: Text("Off")
+        }
+    }
+}
+
+/// 主機頁上的「通知」導覽列(#854、#1266):進通知子頁,列尾顯示開或關。
 struct HostNotificationsRow: View {
     let host: HostSelection
+    let status: HostNotificationsStatus
 
     var body: some View {
         Section {
             NavigationLink(value: SettingsRoute.notifications(host)) {
-                HostRowLabel(title: "Host Notifications")
+                HostRowLabel(title: "Host Notifications", detail: status.text)
             }
             .accessibilityIdentifier("hosts.notifications")
         }

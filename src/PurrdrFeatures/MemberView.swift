@@ -326,20 +326,12 @@ struct AccountView: View {
 
             if let member = signedInMember {
                 Section {
-                    NavigationLink(value: SettingsRoute.signInMethods) {
-                        LabeledContent("Sign-In Methods") {
+                    NavigationLink(value: SettingsRoute.signInAndDevices) {
+                        LabeledContent("Sign-In and Devices") {
                             Text(verbatim: member.identities.map(\.method.shortName).formatted(.list(type: .and)))
                         }
                     }
-                    .accessibilityIdentifier("member.signInMethods")
-                    NavigationLink(value: SettingsRoute.signInDevices) {
-                        LabeledContent("Signed-In Devices") {
-                            if let count = model.signInDevices.devices?.count {
-                                Text("\(count) devices")
-                            }
-                        }
-                    }
-                    .accessibilityIdentifier("member.signInDevices")
+                    .accessibilityIdentifier("member.signInAndDevices")
                 }
                 Section {
                     Button("Sign Out", role: .destructive) { confirmingSignOut = true }
@@ -489,12 +481,38 @@ extension MemberSubscription.Store {
     }
 }
 
-/// 登入中的裝置(#409):每支裝置一列,可撤銷其他裝置(= 把它登出,要先確認是本人)。
-struct SignInDevicesView: View {
-    @Bindable var model: SignInDevicesModel
+/// 登入與裝置頁(#409、#410、#1266):登入方式(新增、移除、合併)與登入中的裝置(可撤銷其他裝置)併成一頁。
+struct SignInAndDevicesView: View {
+    @Bindable var model: MemberModel
+    let member: Member
 
     var body: some View {
         List {
+            SignInMethodsSections(model: model, member: member)
+            SignInDevicesSections(model: model.signInDevices)
+        }
+        .appGroupedList()
+        .disabled(model.isWorking)
+        .accessibilityIdentifier("account.signInAndDevices")
+        .navigationTitle("Sign-In and Devices")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .task { await model.signInDevices.load() }
+        .sheet(isPresented: Binding(get: { model.pendingMerge != nil }, set: { if !$0 { model.cancelMerge() } })) {
+            if let proposal = model.pendingMerge {
+                MergeConfirmView(model: model, summary: proposal.summary)
+            }
+        }
+    }
+}
+
+/// 登入中的裝置區段:每支裝置一列,可撤銷其他裝置(= 把它登出,要先確認是本人)。
+private struct SignInDevicesSections: View {
+    @Bindable var model: SignInDevicesModel
+
+    var body: some View {
+        Group {
             if let problem = model.problem {
                 Section {
                     ErrorLabel(problem.text, area: "MemberView", error: problem.descriptor)
@@ -520,15 +538,11 @@ struct SignInDevicesView: View {
                     // 整頁第一次載入:骨架(#626)。
                     RowsSkeleton(identifier: "account.signInDevices.loading")
                 }
+            } header: {
+                Text("Signed-In Devices")
+                    .foregroundStyle(.secondaryText)
             }
         }
-        .appGroupedList()
-        .accessibilityIdentifier("account.signInDevices")
-        .navigationTitle("Signed-In Devices")
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
-        .task { await model.load() }
     }
 }
 
@@ -671,15 +685,15 @@ struct AccountAvatar: View {
     }
 }
 
-/// 登入方式(#410、設計稿第 28 組):已綁定的方式與移除(至少保留一種)、新增另一種;
+/// 登入方式區段(#410、設計稿第 28 組):已綁定的方式與移除(至少保留一種)、新增另一種;
 /// 新增、移除、合併都要先確認身分。新增時發現已屬另一個會員,出合併確認頁(兩邊摘要)。
-struct SignInMethodsView: View {
+private struct SignInMethodsSections: View {
     @Bindable var model: MemberModel
     let member: Member
     @State private var removing: SignInMethod?
 
     var body: some View {
-        List {
+        Group {
             Section {
                 ForEach(member.identities, id: \.method) { identity in
                     LabeledContent {
@@ -722,6 +736,9 @@ struct SignInMethodsView: View {
                         }
                     }
                 }
+            } header: {
+                Text("Sign-In Methods")
+                    .foregroundStyle(.secondaryText)
             }
 
             let unlinked = SignInMethod.allCases.filter { member.identity($0) == nil }
@@ -733,17 +750,6 @@ struct SignInMethodsView: View {
                     Text("Add Sign-In Method")
                         .foregroundStyle(.secondaryText)
                 }
-            }
-        }
-        .appGroupedList()
-        .disabled(model.isWorking)
-        .navigationTitle("Sign-In Methods")
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
-        .sheet(isPresented: Binding(get: { model.pendingMerge != nil }, set: { if !$0 { model.cancelMerge() } })) {
-            if let proposal = model.pendingMerge {
-                MergeConfirmView(model: model, summary: proposal.summary)
             }
         }
     }

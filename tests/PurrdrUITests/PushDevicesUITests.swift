@@ -23,7 +23,7 @@ final class PushDevicesUITests: XCTestCase {
         app.openAccountSheet()
 
         // 登入中的裝置左滑登出。
-        let signInDevices = app.buttons["member.signInDevices"]
+        let signInDevices = app.buttons["member.signInAndDevices"]
         XCTAssertTrue(app.scrollSheet("sheet.account", to: signInDevices, search: .down, timeout: 10), "帳號頁沒有登入中的裝置")
         signInDevices.tap()
         let sessionIPad = app.element("account.signInDevice.ui-session-ipad")
@@ -40,7 +40,7 @@ final class PushDevicesUITests: XCTestCase {
         signOutConfirm.tap()
         XCTAssertTrue(sessionIPad.waitUntilGone(timeout: 10), "登出後裝置還在清單")
         app.buttons["BackButton"].firstMatch.tap()
-        XCTAssertTrue(app.element("account.signInDevices").waitUntilGone(timeout: 5), "返回後登入中的裝置子頁還在")
+        XCTAssertTrue(app.element("account.signInAndDevices").waitUntilGone(timeout: 5), "返回後登入中的裝置子頁還在")
 
         // 通知裝置:列出、改名。
         openPushDevices(app)

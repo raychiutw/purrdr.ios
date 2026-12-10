@@ -19,10 +19,9 @@ struct TabBarOnPushTests {
         #expect([ChatsDestination.layout(SpacesLayoutRoute(host: .demo, workspaceID: "w1", title: "ledger")), .chat(Self.route)].hidesTabBar)
     }
 
-    @Test("設定 tab:只有登入 Shell 隱藏")
-    func settingsPath() {
-        #expect([SettingsRoute.loginShell(.demo)].hidesTabBar)
-        #expect(![SettingsRoute.share(UUID()), .addHost, .connectionMethods(UUID()), .host(.demo)].hidesTabBar)
+    @Test("設定 tab:沒有路由隱藏 tab bar,登入 Shell 是全螢幕呈現(#1266)")
+    func settingsPath() throws {
+        #expect(!(try SourceScan.file("SettingsRoute.swift")).contains("HidesTabBarOnPush"))
     }
 
     static let featuresFolder = URL(filePath: #filePath)
