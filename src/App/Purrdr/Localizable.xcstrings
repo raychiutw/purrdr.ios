@@ -24807,6 +24807,94 @@
           }
         }
       }
+    },
+    "Using backup: %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "備援中：改用 %@"
+          }
+        }
+      }
+    },
+    "%@ couldn’t connect, so Purrdr switched. It stays on this one until you switch back or the connection drops." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 連不上，所以 Purrdr 改用了別的連線方式。在你切回或連線中斷之前，會一直用這一種。"
+          }
+        }
+      }
+    },
+    "Switched to %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已改用 %@"
+          }
+        }
+      }
+    },
+    "Switch Back to %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切回 %@"
+          }
+        }
+      }
+    },
+    "%@ may not be the same host, so Purrdr won’t use it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 可能不是同一台主機，所以 Purrdr 不會使用它。"
+          }
+        }
+      }
+    },
+    "Connect once through your first connection method so Purrdr can check this host before it switches." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請先用第一種連線方式連上一次，讓 Purrdr 確認這台主機後，才會自動換連線方式。"
+          }
+        }
+      }
+    },
+    "None of your connection methods can be used right now." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前沒有能用的連線方式。"
+          }
+        }
+      }
+    },
+    "Relay Mode can’t be used right now (today’s limit or the device limit is reached), so Purrdr skipped it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中繼模式目前無法使用（今天的額度或裝置數已滿），所以先跳過。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
