@@ -32,8 +32,10 @@ public struct ChatRowContent: Equatable, Sendable {
     /// 狀態文字的色調(#1255)。
     public enum StatusTone: Equatable, Sendable { case needsYou, working, neutral }
     public var statusTone: StatusTone = .neutral
-    /// 右欄顯示狀態文字(需要你、工作中;沒有時間時其餘狀態也顯示)而不是時間(#1255)。
-    public var showsStatusText: Bool { statusText != nil && (statusTone != .neutral || time == nil) }
+    /// 右欄顯示狀態文字(Agent 的列一律顯示,#1255;完成、閒置也標,實心空心圓點只是旁證)。
+    public var showsStatusText: Bool { statusText != nil }
+    /// 右欄顯示時間:需要你、工作中是「狀態文字取代時間」;完成、閒置是「狀態文字 · 時間」;終端機只有時間。
+    public var showsTime: Bool { time != nil && statusTone == .neutral }
     /// 已釘選(#1226):標題後顯示釘選圖示,VoiceOver 念「已釘選」。
     public var isPinned = false
 

@@ -106,11 +106,12 @@ struct ChatRowView: View {
         ChatRowLocationView(location: location, isStacked: isStacked)
     }
 
-    /// 右欄:「剛剛」標記;需要你、工作中是上色的狀態文字,其餘狀態是時間(次要色)。
+    /// 右欄:「剛剛」標記;需要你、工作中是上色的狀態文字(取代時間);完成、閒置是次要色的「狀態文字 · 時間」。
+    /// 窄寬時時間先被截、狀態文字不截;輔助使用字級下整欄在 Tab 名稱下方,狀態文字後面接時間。
     @ViewBuilder
     private var trailingColumn: some View {
-        if content.time != nil || justNowText != nil || content.showsStatusText {
-            HStack(spacing: 8) {
+        if content.showsTime || justNowText != nil || content.showsStatusText {
+            HStack(spacing: 4) {
                 if let justNowText {
                     Text(verbatim: justNowText)
                         .font(.footnote.weight(.semibold))
@@ -124,11 +125,23 @@ struct ChatRowView: View {
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(statusStyle)
                         .lineLimit(lineLimit)
+                        .fixedSize(horizontal: !isStacked, vertical: false)
+                        .layoutPriority(1)
                         .accessibilityIdentifier("chatRow.status")
-                } else if let time = content.time {
+                }
+                if content.showsTime, let time = content.time {
+                    if content.showsStatusText {
+                        Text(verbatim: "·")
+                            .font(.footnote)
+                            .foregroundStyle(Color.secondaryText)
+                            .accessibilityHidden(true)
+                    }
                     Text(time.text())
                         .font(.footnote)
                         .foregroundStyle(Color.secondaryText)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .accessibilityIdentifier("chatRow.time")
                 }
             }
         }

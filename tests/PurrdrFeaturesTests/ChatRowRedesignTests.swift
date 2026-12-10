@@ -83,20 +83,45 @@ struct ChatRowRedesignTests {
         #expect(content.lines.count == 2)
     }
 
-    @Test("右欄:需要你與工作中顯示狀態文字,其餘狀態顯示時間;狀態色調對應")
+    @Test("右欄:需要你與工作中是狀態文字取代時間;完成與閒置是「狀態文字 · 時間」(狀態文字次要色)")
     func trailingByStatus() {
-        let needs = ChatRowContent(tab: tab(status: .blocked))
-        #expect(needs.statusTone == .needsYou)
-        #expect(needs.showsStatusText)
-        let working = ChatRowContent(tab: tab(status: .working))
-        #expect(working.statusTone == .working)
-        #expect(working.showsStatusText)
+        for (status, tone) in [(AgentStatus.blocked, ChatRowContent.StatusTone.needsYou), (.working, .working)] {
+            let content = ChatRowContent(tab: tab(status: status))
+            #expect(content.statusTone == tone)
+            #expect(content.showsStatusText, "\(status)")
+            #expect(!content.showsTime, "\(status) 的狀態文字取代時間")
+        }
         for status in [AgentStatus.done, .idle, .unknown] {
             let content = ChatRowContent(tab: tab(status: status))
             #expect(content.statusTone == .neutral, "\(status)")
-            #expect(!content.showsStatusText, "\(status) 應顯示時間")
+            #expect(content.showsStatusText, "\(status) 也顯示狀態文字")
+            #expect(content.showsTime, "\(status) 時間照舊")
             #expect(content.time != nil)
         }
+    }
+
+    @Test("完成與閒置的狀態文字用「完成」「閒置」,沒有時間時只有狀態文字")
+    func doneIdleStatusWords() {
+        #expect(ChatRowContent(tab: tab(status: .done)).statusText == String(localized: AgentStatus.done.title))
+        #expect(ChatRowContent(tab: tab(status: .idle)).statusText == String(localized: AgentStatus.idle.title))
+        var noTime = ChatRowContent(tab: tab(status: .done))
+        noTime.time = nil
+        #expect(noTime.showsStatusText)
+        #expect(!noTime.showsTime)
+    }
+
+    @Test("右欄版面(原始碼守門):狀態文字不被截(fixedSize、較高 priority),時間一行、尾端先被截")
+    func trailingColumnLayoutIsLocked() throws {
+        let row = try SourceScan.file("ChatRowView.swift")
+        let status = try #require(row.matches("Text(verbatim: statusText)").first)
+        let statusChain = row.all.modifierChain(after: status)
+        #expect(statusChain.contains(".fixedSize(horizontal: !isStacked, vertical: false)"))
+        #expect(statusChain.contains(".layoutPriority(1)"))
+        let time = try #require(row.matches("Text(time.text())").first)
+        let timeChain = row.all.modifierChain(after: time)
+        #expect(timeChain.contains(".lineLimit(1)"))
+        #expect(timeChain.contains(".truncationMode(.tail)"))
+        #expect(!timeChain.contains("fixedSize"))
     }
 
     @Test("VoiceOver 句子仍念出 Agent 名稱、完整主機與 Workspace、狀態")
