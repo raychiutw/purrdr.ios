@@ -505,9 +505,10 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         dataSource.apply(snapshot, animatingDifferences: false)
         collectionView.layoutIfNeeded()
         positioning.receive(.contentApplied(anchorRowID: anchor?.rowID, hasContent: !newContent.ids.isEmpty))
+        // 先定位再量測、判斷要不要補讀舊頁:第一次套用還停在頂端時量測會誤以為在讀最舊的內容而一路補讀。
+        positionNow()
         reportMeasurement()
         checkOlderPage()
-        positionNow()
     }
 
     /// 目前的 snapshot 依序套用有序增量(#765):順序沒變的列原地保留,只刪、插、重畫有變的列。
