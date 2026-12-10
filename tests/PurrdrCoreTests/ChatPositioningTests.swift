@@ -205,6 +205,79 @@ struct ChatPositioningTests {
         #expect(positioning.nextTarget(distanceFromBottom: 400) == nil)
     }
 
+    // MARK: - 維持位置的單一機制(釘住,直到使用者碰列表、程式化捲動、回到貼最新或錨過期)
+
+    /// 閱讀中套用過一次內容、已維持過一次位置的定位。
+    static func holdingRow7() -> ChatPositioning {
+        var positioning = Self.openedAtBottom()
+        positioning.receive(.userScrolled(distanceFromBottom: 400))
+        positioning.receive(.timeline(Self.update(.olderLoaded, ["r1"])))
+        positioning.receive(.contentApplied(anchorRowID: "r7", hasContent: true))
+        _ = positioning.nextTarget(distanceFromBottom: 400)
+        return positioning
+    }
+
+    @Test("釘住期間,內容尺寸或列高改變(量測)後再維持同一列,直到收斂(量測沒變就不再輸出)")
+    func holdKeepsRestoringWhileHeightsSettle() {
+        var positioning = Self.holdingRow7()
+        #expect(positioning.nextTarget(distanceFromBottom: 400) == nil)
+        positioning.receive(.measured(distanceFromBottom: 700))
+        #expect(positioning.nextTarget(distanceFromBottom: 700) == .keepVisible(rowID: "r7"))
+        #expect(positioning.nextTarget(distanceFromBottom: 700) == nil)
+        positioning.receive(.measured(distanceFromBottom: 900))
+        #expect(positioning.nextTarget(distanceFromBottom: 900) == .keepVisible(rowID: "r7"))
+    }
+
+    @Test("內容還沒套用(時間軸有變更、批次未到)時不維持位置,套用後才處理")
+    func holdWaitsForContentToApply() {
+        var positioning = Self.holdingRow7()
+        positioning.receive(.timeline(Self.update(.olderLoaded, ["r0"])))
+        positioning.receive(.measured(distanceFromBottom: 800))
+        #expect(positioning.nextTarget(distanceFromBottom: 800) == nil)
+        positioning.receive(.contentApplied(anchorRowID: "r7", hasContent: true))
+        #expect(positioning.nextTarget(distanceFromBottom: 800) == .keepVisible(rowID: "r7"))
+    }
+
+    @Test("下一次套用給的錨取代釘住的列(執行端決定錨有沒有沿用)")
+    func laterApplyReplacesHeldRow() {
+        var positioning = Self.holdingRow7()
+        positioning.receive(.timeline(Self.update(.agentReply)))
+        positioning.receive(.contentApplied(anchorRowID: "r9", hasContent: true))
+        #expect(positioning.nextTarget(distanceFromBottom: 400) == .keepVisible(rowID: "r9"))
+    }
+
+    @Test("使用者碰列表、錨過期、跳到最新、回到底部附近:釘住放開,量測不再觸發維持")
+    func holdReleases() {
+        var drag = Self.holdingRow7()
+        drag.receive(.userBeganDragging)
+        drag.receive(.userEndedDragging(distanceFromBottom: 500))
+        drag.receive(.measured(distanceFromBottom: 600))
+        #expect(drag.nextTarget(distanceFromBottom: 600) == nil)
+
+        var expired = Self.holdingRow7()
+        expired.receive(.anchorExpired)
+        expired.receive(.measured(distanceFromBottom: 600))
+        #expect(expired.nextTarget(distanceFromBottom: 600) == nil)
+
+        var jump = Self.holdingRow7()
+        jump.receive(.jumpToLatest)
+        #expect(jump.nextTarget(distanceFromBottom: 600) == .bottom(animated: true))
+        jump.receive(.measured(distanceFromBottom: 0))
+        #expect(jump.nextTarget(distanceFromBottom: 0) == nil)
+
+        var back = Self.holdingRow7()
+        back.receive(.userScrolled(distanceFromBottom: 10))
+        back.receive(.measured(distanceFromBottom: 10))
+        #expect(back.nextTarget(distanceFromBottom: 10) == .bottom(animated: false))
+    }
+
+    @Test("釘住中上方 inset 改變:維持錨點取代貼頂,不把畫面拉回頂端")
+    func holdSupersedesTopEdgePin() {
+        var positioning = Self.holdingRow7()
+        positioning.receive(.topInsetChanged(wasAtTopEdge: true))
+        #expect(positioning.nextTarget(distanceFromBottom: 400) == nil)
+    }
+
     @Test("拖曳中延後頂端對齊")
     func topEdgePinDefersWhileDragging() {
         var positioning = Self.openedAtBottom()

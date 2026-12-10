@@ -671,14 +671,10 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
             let before = collectionView.contentOffset.y
             guard let target = positioning.nextTarget(distanceFromBottom: bottomOffsetGap) else { return }
             perform(target)
-            if case .bottom = target {
-                // 位移沒動、也沒開動畫:排版不會再變,結束。
-                if collectionView.contentOffset.y == before, !isScrollAnimating { return }
-            } else {
-                // 一次性的目標(維持位置、貼頂、搜尋命中):列高在之後才量準,下一輪再問一次(而不是同一輪連續執行)。
-                schedulePositioning()
-                return
-            }
+            // 位移沒動、也沒開動畫:排版不會再變,結束。維持位置的目標不連續執行:列高在之後才量準,
+            // 內容尺寸改變時(`contentSizeChanged`)定位會再被要求維持一次。
+            guard case .bottom = target else { return }
+            if collectionView.contentOffset.y == before, !isScrollAnimating { return }
         }
     }
 

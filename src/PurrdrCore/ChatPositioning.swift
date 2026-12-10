@@ -109,13 +109,13 @@ public struct ChatPositioning: Sendable, Equatable {
     private var firstVisibleRowID: String?
     private var pendingAnimatedBottom = false
     private var pendingRevealRowID: String?
-    private var pendingKeepRowID: String?
-    /// 剛維持過位置的那一列:列高在之後才量準,第二次維持(補讀、重新整理)仍以它為準(第一次還原後畫面上第一列可能已不是它)。
-    private var lastKeptRowID: String?
-    /// 維持位置的對象有變動要再維持一次(列高量準、內容高度變了)。
-    private var maintainDirty = false
-    private var pendingOlderLoaded = false
-    private var pendingRefreshed = false
+    /// **維持位置的單一機制**:閱讀中內容套用(補讀舊頁、重新整理、Agent 回覆)後,釘住畫面上的那一列。
+    /// 釘住期間,內容套用與量測(內容尺寸、列高改變)都讓位置「待維持」,執行端詢問時輸出 `.keepVisible`;
+    /// 內容還沒套用(`isContentCurrent` 為 false)時不處理。釘住在使用者碰列表、程式化捲動、回到貼最新或執行端回報錨過期時放開。
+    private var holdRowID: String?
+    private var holdNeedsKeep = false
+    /// 補讀或重新整理的內容套用時,執行端沒給錨就退回畫面上第一列。
+    private var pendingFallbackHold = false
     private var pendingTopEdgePin = false
 
     public init() {}
@@ -159,19 +159,23 @@ public struct ChatPositioning: Sendable, Equatable {
             case .userSent:
                 setPinned()
                 cause = .userSent
-            case .olderLoaded: pendingOlderLoaded = true
-            case .refreshed: pendingRefreshed = true
+            case .olderLoaded, .refreshed: pendingFallbackHold = true
             case .agentReply: break
             }
         case .contentApplied(let anchorRowID, let hasContent):
             self.hasContent = hasContent
             isContentCurrent = true
-            pendingKeepRowID = anchorRowID
+            if case .reading = intent, let rowID = anchorRowID ?? (pendingFallbackHold ? firstVisibleRowID : nil) {
+                holdRowID = rowID
+                holdNeedsKeep = true
+            } else if !isReading {
+                releaseHold()
+            }
+            pendingFallbackHold = false
         case .userBeganDragging:
             isDragging = true
             pendingTopEdgePin = false
-            lastKeptRowID = nil
-            maintainDirty = false
+            releaseHold()
         case .userEndedDragging(let distance):
             isDragging = false
             cause = applyUserScroll(distance)
@@ -179,7 +183,7 @@ public struct ChatPositioning: Sendable, Equatable {
             cause = applyUserScroll(distance)
         case .measured(let distance):
             distanceFromBottom = distance
-            if lastKeptRowID != nil { maintainDirty = true }
+            if holdRowID != nil { holdNeedsKeep = true }
             // 開啟中量到已經在最底:開完了(之後視同貼最新)。
             if intent == .opening, hasContent, abs(distance) <= Self.settleTolerance {
                 intent = .pinnedToLatest
@@ -187,8 +191,7 @@ public struct ChatPositioning: Sendable, Equatable {
             }
         case .viewportChanged: break
         case .anchorExpired:
-            lastKeptRowID = nil
-            maintainDirty = false
+            releaseHold()
         case .keyboardAnimation(let isRunning): isKeyboardAnimating = isRunning
         case .menu(let isOpen): isMenuOpen = isOpen
         case .scrollAnimation(let isRunning): isScrollAnimating = isRunning
@@ -230,27 +233,12 @@ public struct ChatPositioning: Sendable, Equatable {
             // 動畫的那一次一定輸出;其餘只在離底太遠時輸出,到了就是收斂。
             guard animated || abs(measured) > Self.settleTolerance else { return nil }
             return .bottom(animated: animated)
-        case .reading(let anchor):
-            if let rowID = pendingKeepRowID {
-                // 維持位置已包含「離可見頂端多遠」,貼頂的待辦不能在它之後再把畫面拉去頂端。
-                // 往上補讀與重新整理的待辦留著:列高在這之後才量準,下一次詢問(執行端下一輪)再維持一次位置。
-                pendingKeepRowID = nil
+        case .reading:
+            if let rowID = holdRowID {
+                // 釘住中:位置由維持錨點決定(它已包含離可見頂端多遠),貼頂不能在它之後把畫面拉去頂端。
                 pendingTopEdgePin = false
-                lastKeptRowID = rowID
-                return .keepVisible(rowID: rowID)
-            }
-            if pendingOlderLoaded, isContentCurrent {
-                pendingOlderLoaded = false
-                pendingTopEdgePin = false
-                if let rowID = lastKeptRowID ?? firstVisibleRowID ?? anchor { return .keepVisible(rowID: rowID) }
-            }
-            if pendingRefreshed, isContentCurrent {
-                pendingRefreshed = false
-                pendingTopEdgePin = false
-                if let rowID = lastKeptRowID ?? firstVisibleRowID ?? anchor { return .keepVisible(rowID: rowID) }
-            }
-            if maintainDirty, let rowID = lastKeptRowID {
-                maintainDirty = false
+                guard holdNeedsKeep, isContentCurrent else { return nil }
+                holdNeedsKeep = false
                 return .keepVisible(rowID: rowID)
             }
             if pendingTopEdgePin {
@@ -263,8 +251,19 @@ public struct ChatPositioning: Sendable, Equatable {
 
     // MARK: - 內部
 
+    private var isReading: Bool {
+        if case .reading = intent { return true }
+        return false
+    }
+
+    private mutating func releaseHold() {
+        holdRowID = nil
+        holdNeedsKeep = false
+    }
+
     private mutating func setPinned() {
         if case .reading = intent { intent = .pinnedToLatest }
+        releaseHold()
     }
 
     /// 使用者手勢造成的位移:離底夠近就是貼最新,否則在閱讀。**唯一由量測改變意圖的地方,而且只在使用者手勢中。**
@@ -273,6 +272,7 @@ public struct ChatPositioning: Sendable, Equatable {
         let wasPinned = isPinnedToLatest
         if distance <= Self.nearBottomThreshold {
             intent = .pinnedToLatest
+            releaseHold()
         } else {
             intent = .reading(anchorRowID: firstVisibleRowID)
         }
@@ -280,12 +280,9 @@ public struct ChatPositioning: Sendable, Equatable {
     }
 
     private mutating func clearOneShots() {
-        lastKeptRowID = nil
-        maintainDirty = false
+        releaseHold()
         pendingAnimatedBottom = false
-        pendingKeepRowID = nil
-        pendingOlderLoaded = false
-        pendingRefreshed = false
+        pendingFallbackHold = false
         pendingTopEdgePin = false
     }
 }
