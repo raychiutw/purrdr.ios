@@ -81,7 +81,8 @@ struct HostOverviewView: View {
             let destination = upgradePromptDestination(for: hostID)
         else { return }
         hosts.markHostServiceUpgradePrompted(hostID)
-        openRoute(destination == .install ? .hostServiceInstall(hostID) : .hostServiceUpdate(hostID))
+        // 沒有安裝器的(HTTPS)主機到主機服務頁,「怎麼更新」會自動展開;SSH 主機直接開安裝 sheet(P12)。
+        if destination == .install { flow.presentHostServiceInstall(of: hostID) } else { openRoute(.hostService(hostID)) }
     }
 
     @ViewBuilder

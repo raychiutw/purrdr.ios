@@ -682,17 +682,6 @@
         }
       }
     },
-    "%lld" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld"
-          }
-        }
-      }
-    },
     "%lld Attachments" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20886,17 +20875,6 @@
         }
       }
     },
-    "Update Host Service" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更新主機服務"
-          }
-        }
-      }
-    },
     "Update Notes on This Host?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24914,17 +24892,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 連不上，所以 Purrdr 改用了別的連線方式。在你切回或連線中斷之前，會一直用這一種。"
-          }
-        }
-      }
-    },
-    "Switched to %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已改用 %@"
           }
         }
       }

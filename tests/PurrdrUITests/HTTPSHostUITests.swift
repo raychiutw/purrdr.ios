@@ -125,6 +125,7 @@ final class HTTPSHostUITests: XCTestCase {
             _ = updates.firstMatch.waitUntilExists(timeout: 10)
             XCTAssertTrue(app.scrollIntoView(updates.firstMatch, timeout: 5), "主機 tab 沒有更新提示")
             let before = updates.count
+            // 「怎麼更新」就地展開(P12):點開後指令出現在同一頁,不推新頁。
             updates.firstMatch.tap()
 
             let posix = app.staticTexts["hostServiceUpdate.command.posix"]

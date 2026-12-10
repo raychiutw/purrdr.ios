@@ -28,9 +28,6 @@ enum SettingsRoute: Hashable {
     /// 連線設定:連線方式、位址、登入、配對碼、測試連線。
     case connectionMethods(UUID)
     case share(UUID)
-    case hostServiceUpdate(UUID)
-    /// 主機服務沒裝、太舊或連不上時:檢查、同意、代裝或更新(#778,ADR-0018)。
-    case hostServiceInstall(UUID)
     /// 工具區的登入 Shell(預設選這台主機)。
     case loginShell(HostSelection)
     /// 所有主機用量頁(#794、ADR-0023):直接在設定底下。
@@ -49,10 +46,8 @@ enum SettingsRoute: Hashable {
     case notifications(HostSelection)
     /// Agent 子頁(#854、#1265):這台主機的每種 Agent,就地展開常用、用量讀取、進階(沒有第 4 層詳細頁)。
     case agents(HostSelection)
-    /// 主機服務子頁(#855):版本、自動更新、怎麼更新、已配對裝置。
+    /// 主機服務子頁(#855、P12):版本、自動更新、怎麼更新(就地展開)、已配對裝置(就地列出);安裝／更新是 sheet,沒有更深一層。
     case hostService(UUID)
-    /// 已配對裝置清單頁(#855,主機服務底下)。
-    case pairedDevices(UUID)
     /// 主機名稱編輯頁(#855)。
     case hostName(UUID)
     /// 外觀子頁(#855):主機圖示、主題色。
@@ -81,7 +76,7 @@ enum SettingsRoute: Hashable {
         switch self {
         case .host(.host(let id)), .loginShell(.host(let id)), .notifications(.host(let id)), .agents(.host(let id)),
             .pairGuide(let id), .connectionMethods(let id), .share(let id),
-            .hostServiceUpdate(let id), .hostServiceInstall(let id), .hostService(let id), .pairedDevices(let id),
+            .hostService(let id),
             .hostName(let id), .appearance(let id), .advanced(let id):
             id
         case .host(.demo), .loginShell(.demo), .notifications(.demo), .agents(.demo), .addHost, .importGuide, .relayImport, .importFailed,
@@ -168,6 +163,14 @@ final class SettingsFlow {
 
     /// 登入／加入的 sheet 開著(#1263、ADR-0030):任務型流程不佔設定堆疊,做完或關閉都回到原頁,path 不動。
     var isSignInPresented = false
+
+    /// 安裝／更新主機服務的 sheet 開著的那台主機(P12、#1264、ADR-0030):任務型流程不佔設定堆疊,做完或關閉都回原頁,path 不動。
+    var hostServiceInstallHost: UUID?
+
+    /// 開安裝／更新主機服務的 sheet(主機服務頁的按鈕、舊主機第一次自動詢問共用)。
+    func presentHostServiceInstall(of id: UUID) {
+        hostServiceInstallHost = id
+    }
 
     /// 目前畫面上的新增主機引導(由引導畫面登記;弱參照,畫面離開後自然失效)。
     weak var activeGuide: AddHostGuideModel?

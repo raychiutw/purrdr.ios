@@ -158,7 +158,7 @@ final class HostMenuUITests: XCTestCase {
         }
     }
 
-    /// 舊的 SSH 主機(舊版 app 升級上來、主機服務太舊):第一次開主機頁自動帶到安裝畫面,返回後不再自動問,
+    /// 舊的 SSH 主機(舊版 app 升級上來、主機服務太舊):第一次開主機頁自動開安裝 sheet,關閉後不再自動問,
     /// 主機服務頁仍有「安裝或更新主機服務」入口(#778、#779)。
     @MainActor
     func testOutdatedSSHHostIsOfferedHostServiceInstallOnce() {
@@ -169,16 +169,16 @@ final class HostMenuUITests: XCTestCase {
         app.scrollIntoView(row, timeout: 5)
         row.tap()
 
-        step("第一次:自動帶到安裝畫面") {
+        step("第一次:自動開安裝 sheet,關閉後回到主機頁") {
             let screen = app.element("hostServiceInstall.done")
             let agree = app.buttons["hostServiceInstall.agree"]
-            XCTAssertTrue(UITestWait.until(timeout: 20) { screen.exists || agree.exists }, "舊主機沒有自動帶到安裝畫面")
-            app.navigationBars.buttons.element(boundBy: 0).tap()
-            XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 10), "返回後沒有回到主機頁")
+            XCTAssertTrue(UITestWait.until(timeout: 20) { screen.exists || agree.exists }, "舊主機沒有自動開安裝 sheet")
+            app.buttons["hostServiceInstall.close"].tapWhenReady()
+            XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 10), "關閉後沒有回到主機頁")
         }
 
-        step("返回後不再自動問,但主機服務頁還有安裝入口") {
-            XCTAssertFalse(app.element("hostServiceInstall.done").exists, "返回後又自動開了安裝畫面")
+        step("關閉後不再自動問,但主機服務頁還有安裝入口") {
+            XCTAssertFalse(app.element("hostServiceInstall.done").exists, "關閉後又自動開了安裝 sheet")
             let service = app.element("hosts.hostService")
             XCTAssertTrue(app.scrollIntoView(service, search: .down, limit: 12, timeout: 5), "主機頁沒有主機服務列")
             service.tap()

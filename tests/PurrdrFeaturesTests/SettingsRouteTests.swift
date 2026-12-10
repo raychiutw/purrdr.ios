@@ -22,8 +22,6 @@ struct SettingsRouteTests {
             "pairGuide": .pairGuide(id),
             "connectionMethods": .connectionMethods(id),
             "share": .share(id),
-            "hostServiceUpdate": .hostServiceUpdate(id),
-            "hostServiceInstall": .hostServiceInstall(id),
             "loginShell": .loginShell(.host(id)),
             "allUsage": .allUsage,
             "account": .account,
@@ -34,7 +32,6 @@ struct SettingsRouteTests {
             "notifications": .notifications(.host(id)),
             "agents": .agents(.host(id)),
             "hostService": .hostService(id),
-            "pairedDevices": .pairedDevices(id),
             "hostName": .hostName(id),
             "appearance": .appearance(id),
             "advanced": .advanced(id),
@@ -66,7 +63,7 @@ struct SettingsRouteTests {
         let host = HostSelection.host(Self.hostID)
         let paths: [[SettingsRoute]] = [
             [.host(host), .agents(host)],
-            [.host(host), .hostService(Self.hostID), .pairedDevices(Self.hostID)],
+            [.host(host), .hostService(Self.hostID)],
             [.account, .pushDevices],
         ]
         for path in paths {
@@ -90,9 +87,21 @@ struct SettingsRouteTests {
         }
     }
 
-    @Test("已配對裝置頁屬於那台主機")
-    func pairedDevicesCarriesHost() {
-        #expect(SettingsRoute.pairedDevices(Self.hostID).hostID == Self.hostID)
+    @Test("主機服務頁屬於那台主機;安裝、更新說明、已配對裝置不是路由(P12:sheet 與就地展開)")
+    func hostServicePageCarriesHost() {
+        #expect(SettingsRoute.hostService(Self.hostID).hostID == Self.hostID)
+    }
+
+    @MainActor
+    @Test("安裝主機服務是 sheet:開啟不動 path,關閉回原頁(P12、#1264)")
+    func hostServiceInstallIsASheet() {
+        let flow = SettingsFlow()
+        flow.path = [.host(.host(Self.hostID)), .hostService(Self.hostID)]
+        flow.presentHostServiceInstall(of: Self.hostID)
+        #expect(flow.hostServiceInstallHost == Self.hostID)
+        #expect(flow.path == [.host(.host(Self.hostID)), .hostService(Self.hostID)])
+        flow.hostServiceInstallHost = nil
+        #expect(flow.path.count == 2)
     }
 
     @Test("帳號相關路由不帶主機(在設定瀏覽主機不受影響)")

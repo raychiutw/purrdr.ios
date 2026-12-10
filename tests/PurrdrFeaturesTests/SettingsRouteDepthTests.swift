@@ -31,8 +31,6 @@ struct SettingsRouteDepthTests {
             ("pairGuide", [.host(h), .pairGuide(id)]),
             ("connectionMethods", [.host(h), .connectionMethods(id)]),
             ("share", [.host(h), .share(id)]),
-            ("hostServiceUpdate", [.host(h), .hostService(id), .hostServiceUpdate(id)]),
-            ("hostServiceInstall", [.host(h), .hostService(id), .hostServiceInstall(id)]),
             ("loginShell", [.host(h), .loginShell(h)]),
             ("allUsage", [.allUsage]),
             ("agents.fromUsage", [.allUsage, .agents(h)]),
@@ -44,7 +42,6 @@ struct SettingsRouteDepthTests {
             ("notifications", [.host(h), .notifications(h)]),
             ("agents", [.host(h), .agents(h)]),
             ("hostService", [.host(h), .hostService(id)]),
-            ("pairedDevices", [.host(h), .hostService(id), .pairedDevices(id)]),
             ("hostName", [.host(h), .hostName(id)]),
             ("appearance", [.host(h), .appearance(id)]),
             ("advanced", [.host(h), .advanced(id)]),
@@ -63,12 +60,7 @@ struct SettingsRouteDepthTests {
     /// P18(通知收斂)目前沒有超過 3 層的路由,只是移除重複入口;若它之後改了路徑也在這裡登記。
     /// 另:`SettingsRouteTests.onlyLoginShellHidesTabBar`(斷言只有登入 Shell 隱藏 tab bar)隨「登入 Shell 全螢幕」改,歸 **P18(#1266)**,
     /// 與登入方式／已登入裝置併頁同一張票;它不影響深度,所以不在這份清單。
-    static let pendingMigration: [String: String] = [
-        // P12(#1264):主機服務頁重整(更新說明、安裝改 sheet,已配對裝置併進主機服務頁)。
-        "hostServiceUpdate": "P12",
-        "hostServiceInstall": "P12",
-        "pairedDevices": "P12",
-    ]
+    static let pendingMigration: [String: String] = [:]
 
     /// 直接驅動 `SettingsFlow` 得到的路徑(append 型入口):從主機通知子頁要求登入(開 sheet、路徑不動,#1263),
     /// 與 `purrdr://plus`(已登入 [帳號, Plus])。

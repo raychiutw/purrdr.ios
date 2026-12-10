@@ -22,13 +22,17 @@ struct HostServiceRow: View {
     }
 }
 
-/// 主機服務子頁(#855):版本、自動更新、怎麼更新 ›、已配對裝置 ›(下一層清單頁)。
+/// 主機服務子頁(#855、P12):版本、自動更新、怎麼更新(就地展開)、已配對裝置(就地列出)。
+/// 安裝或更新是 sheet(`SettingsFlow.hostServiceInstallHost`),沒有比這頁更深的一層。
 struct HostServicePage: View {
     let hosts: HostsModel
     let hostID: UUID
     let models: HostStatusModels
+    let flow: SettingsFlow
 
     @State private var removal: HostServiceRemovalModel?
+    /// 「怎麼更新」展開與否:太舊(自動詢問)時預設展開。
+    @State private var showsUpdateInstructions = false
 
     var body: some View {
         List {
@@ -37,6 +41,15 @@ struct HostServicePage: View {
                     HostServiceSection(model: service, workingAgents: hosts.workingAgentCount(on: hostID), repair: repairAction, removal: removal) {
                         extraRows(service)
                     }
+                }
+                if let devices = models.pairedDevices {
+                    Section {
+                        PairedDevicesRows(model: devices)
+                    } header: {
+                        Text("Paired Devices")
+                            .foregroundStyle(.secondaryText)
+                    }
+                    .accessibilityIdentifier("hosts.pairedDevices")
                 }
             }
             .listRowBackground(AppSurface.groupedRow)
@@ -47,6 +60,11 @@ struct HostServicePage: View {
                 removal = HostServiceRemovalModel(installer: installer)
             }
             await models.pairedDevices?.load()
+        }
+        // 安裝或更新的 sheet 關閉後重讀版本(裝好了就看得到新版本)。
+        .onChange(of: flow.hostServiceInstallHost) { old, new in
+            guard old == hostID, new == nil else { return }
+            Task { await models.hostService?.refresh() }
         }
         .accessibilityIdentifier("hosts.hostService.page")
     }
@@ -59,53 +77,32 @@ struct HostServicePage: View {
 
     @ViewBuilder
     private func extraRows(_ service: HostServiceStatusModel) -> some View {
-        // 有新版時:說明怎麼在主機上更新(#198)。
-        if let row = hosts.rows.first(where: { $0.id == hostID }), row.hostServiceUpdate != nil, row.hostServiceUpdateCommands != nil {
-            NavigationLink(value: SettingsRoute.hostServiceUpdate(hostID)) {
+        // 有新版時:在頁內展開說明怎麼在主機上更新(#198)。
+        if let row = hosts.rows.first(where: { $0.id == hostID }), let version = row.hostServiceUpdate, let commands = row.hostServiceUpdateCommands {
+            DisclosureGroup(isExpanded: $showsUpdateInstructions) {
+                HostServiceUpdateView(hostName: row.title, version: version, commands: commands) {
+                    hosts.dismissHostServiceUpdate(for: hostID)
+                    showsUpdateInstructions = false
+                }
+            } label: {
                 Label("How to Update the Host Service", systemImage: "arrow.up.circle")
             }
             .accessibilityIdentifier("hosts.update.\(hostID.uuidString)")
+            .onAppear { if HostHomeLayout.needsHostServiceUpgrade(content: service.content) { showsUpdateInstructions = true } }
         }
-        // 沒裝、太舊或連不上時:同一個檢查、同意、安裝流程(#778)。
+        // 沒裝、太舊或連不上時:同一個檢查、同意、安裝流程(#778),在 sheet 裡做完回到這頁。
         if HostHomeLayout.offersHostServiceInstall(
             content: service.content,
             hasInstaller: hosts.hosts.first(where: { $0.id == hostID }).flatMap({ hosts.hostServiceInstaller(for: $0) }) != nil)
         {
-            NavigationLink(value: SettingsRoute.hostServiceInstall(hostID)) {
+            Button {
+                flow.presentHostServiceInstall(of: hostID)
+            } label: {
                 Label("Install or Update the Host Service", systemImage: "arrow.down.circle")
             }
+            .listAction()
             .accessibilityIdentifier("hosts.install.\(hostID.uuidString)")
         }
-        if let devices = models.pairedDevices {
-            NavigationLink(value: SettingsRoute.pairedDevices(hostID)) {
-                HostRowLabel(title: "Paired Devices", detail: countText(devices))
-            }
-            .accessibilityIdentifier("hosts.pairedDevices")
-        }
-    }
-
-    private func countText(_ devices: PairedDevicesModel) -> Text? {
-        if case .loaded(let records) = devices.state { return Text("\(records.count)") }
-        return nil
-    }
-}
-
-/// 已配對裝置清單頁(#855,主機服務底下的下一層):滑動或長按撤銷別支裝置(先確認)。
-struct PairedDevicesPage: View {
-    let model: PairedDevicesModel
-
-    var body: some View {
-        List {
-            Group {
-                Section {
-                    PairedDevicesRows(model: model)
-                }
-            }
-            .listRowBackground(AppSurface.groupedRow)
-        }
-        .appGroupedList()
-        .task { await model.load() }
-        .accessibilityIdentifier("hosts.pairedDevices.page")
     }
 }
 
