@@ -91,7 +91,7 @@ struct ConnectionMethodsPage: View {
         .swipeActions(edge: .leading) {
             if !row.isCurrent {
                 Button("Use This One", systemImage: "checkmark.circle") { use(row) }
-                    .tint(.blue)
+                    .tint(ProminentFillStyle())
             }
         }
         .swipeActions(edge: .trailing) {

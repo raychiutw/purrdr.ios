@@ -19,20 +19,26 @@ struct ConnectionMethodsModelTests {
 
     let store = MemoryHostStore()
     let tokens = InMemoryDeviceTokenStore()
+    let secrets = EphemeralHostSecretStore()
     let revoked = RevocationLog()
 
     @MainActor
     final class RevocationLog {
         var calls: [(connection: HostConfiguration.Connection, token: String)] = []
+        /// 撤銷的結果(nil = 沒有結果可看)。
+        var result: Bool?
     }
 
     func makeModel(_ host: HostConfiguration) -> HostsModel {
         store.hosts = [host]
         let model = HostsModel(
             store: store, demoChannel: InertHostChannel(), hostIcons: InMemoryHostIconStore(),
-            credentials: HostCredentials(secrets: EphemeralHostSecretStore()),
+            credentials: HostCredentials(secrets: secrets),
             hostService: HostServiceAccess(tokens: tokens), makeChannel: ChannelFactory().make)
-        model.connectionTokenRevoker = { [revoked] host, token in revoked.calls.append((host.connection, token)) }
+        model.connectionTokenRevoker = { [revoked] host, token in
+            revoked.calls.append((host.connection, token))
+            return revoked.result.map { value in Task { value } }
+        }
         model.load()
         return model
     }
@@ -248,17 +254,23 @@ struct ConnectionMethodsModelTests {
         #expect(!editor.needsPairingCode)
     }
 
-    @Test("流程層也擋:沒有配對碼、位址和已存的不同,不用存著的權杖測試")
+    @Test("流程層也擋:沒有配對碼、位址和已存的不同,不用存著的權杖測試(沒有任何連線嘗試)")
     func flowRefusesStoredTokenAtNewAddress() async throws {
         let host = HostConfiguration(name: "Studio", hostService: Self.address)
         try tokens.setDeviceToken("token-old", for: host.id)
+        let service = await InMemoryHostService.serving(recordedSnapshots: [Fixtures.data("session.snapshot.ndjson")])
+        let dialed = DialCounter()
+        let access = HostServiceAccess(tokens: tokens, pairing: HostServicePairing(http: NoNetworkHTTP()), deviceName: "iPhone") { _, _ in
+            dialed.count += 1
+            return service.connection()
+        }
         let flow = HostConnectionFlow(
-            store: store, existing: host, credentials: HostCredentials(), hostService: HostServiceAccess(tokens: tokens),
-            makeChannel: ChannelFactory().make)
+            store: store, existing: host, credentials: HostCredentials(), hostService: access, makeChannel: ChannelFactory().make)
 
         await flow.test(HostConnectionDraft(name: "Studio", connection: .https(Self.otherAddress, pairingCode: nil)))
 
         guard case .failed = flow.phase else { Issue.record("不該用舊權杖連新位址:\(flow.phase)"); return }
+        #expect(dialed.count == 0, "改了位址卻拿舊權杖去連線")
     }
 
     @Test("新增一組連線方式:附在最後、不改目前使用與其他組;權杖存在新組自己的鍵")

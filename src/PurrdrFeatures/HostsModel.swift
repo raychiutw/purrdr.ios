@@ -1037,7 +1037,7 @@ public final class HostsModel {
         if let removed {
             for entry in removed.connections where entry.id != removed.currentConnectionID {
                 guard let token = try? hostService.tokens.deviceToken(for: id, connection: entry.id) else { continue }
-                if cleansUpHost { otherTokens.append((removed.selectingConnection(entry.id), token)) }
+                if cleansUpHost, !removed.needsReconfirmation { otherTokens.append((removed.selectingConnection(entry.id), token)) }
             }
         }
         // 祕密刪不掉就不刪主機(避免留下找不到主人的祕密);主機設定先於權杖刪:刪不掉時主機還在,權杖也要還在。
@@ -1048,9 +1048,7 @@ public final class HostsModel {
             try? hostService.tokens.setDeviceToken(nil, for: id, connection: entry.id)
         }
         for other in otherTokens {
-            if let connectionTokenRevoker { connectionTokenRevoker(other.entry, other.token) } else {
-                adapter(for: other.entry).revokeDeviceToken(of: other.entry, secret: secret, deviceToken: other.token)
-            }
+            _ = connectionTokenRevoker?(other.entry, other.token) ?? adapter(for: other.entry).revokeDeviceToken(of: other.entry, secret: secret, deviceToken: other.token)
         }
         // 還沒重新確認的主機不再連線:不對它(可能是被改掉的位址)送出密碼、私鑰或權杖(#572);其餘由該連線方式的 adapter 收尾。
         if cleansUpHost, let removed, !removed.needsReconfirmation {
@@ -1646,7 +1644,7 @@ public final class HostsModel {
     // MARK: - 連線方式頁(#1269、ADR-0033、ADR-0034)
 
     /// 測試用:攔下「刪除連線方式時要撤銷的權杖」(給的是那一組當成目前使用的單組設定與權杖);沒設定就交給 adapter。
-    package var connectionTokenRevoker: (@MainActor (HostConfiguration, String) -> Void)?
+    package var connectionTokenRevoker: (@MainActor (HostConfiguration, String) -> Task<Bool, Never>?)?
 
     /// 一台主機的連線方式列(順序即優先序)。
     public func connectionRows(of id: UUID) -> [HostConnectionRow] {
@@ -1679,6 +1677,8 @@ public final class HostsModel {
     public func setAutomaticFailover(_ enabled: Bool, of id: UUID) throws {
         guard var host = hosts.first(where: { $0.id == id }) else { return }
         host.automaticFailover = enabled && host.connections.count >= 2
+        // 關閉自動備援時一併收回中繼同意,之後重開不會直接恢復舊同意。
+        if !host.automaticFailover { host.allowsRelayFailover = false }
         guard host != hosts.first(where: { $0.id == id }) else { return }
         try commitLocalConnectionChange(host)
     }
@@ -1697,15 +1697,22 @@ public final class HostsModel {
     public func removeConnection(_ connection: ConnectionID, of id: UUID) throws -> Bool {
         guard let host = hosts.first(where: { $0.id == id }), var updated = host.removingConnection(connection) else { return false }
         if updated.connections.count < 2 { updated.automaticFailover = false }
+        if !updated.automaticFailover { updated.allowsRelayFailover = false }
         if !updated.connections.contains(where: { $0.connection.method == .relay }) { updated.allowsRelayFailover = false }
         let removed = host.selectingConnection(connection)
         let token = try? hostService.tokens.deviceToken(for: id, connection: connection)
         let secret = try? credentials.secrets.secret(for: id)
         try store.save(updated)
         try? hostService.tokens.setDeviceToken(nil, for: id, connection: connection)
-        if let token {
-            if let connectionTokenRevoker { connectionTokenRevoker(removed, token) } else {
-                adapter(for: removed).revokeDeviceToken(of: removed, secret: secret, deviceToken: token)
+        // 最後一組 OpenSSH 被刪:共用的密碼或私鑰不再有人用,一併清掉(先前連線備份還記著 OpenSSH 時留著,改回去才不必重新輸入)。
+        if !updated.connections.contains(where: { $0.connection.method == .openSSH }), updated.previousConnection(.openSSH) == nil {
+            try? credentials.secrets.setSecret(nil, for: id)
+        }
+        // 還沒重新確認的主機(同步來的位址可能被改過)不連線撤銷:不對它送出祕密或權杖,只刪本機權杖(#572)。
+        if let token, !host.needsReconfirmation {
+            let task = connectionTokenRevoker?(removed, token) ?? adapter(for: removed).revokeDeviceToken(of: removed, secret: secret, deviceToken: token)
+            if let task {
+                Task { if await task.value == false { possibleOrphanDevices.insert(id) } }
             }
         }
         if host.currentConnectionID == connection {

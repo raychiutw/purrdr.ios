@@ -24741,6 +24741,17 @@
           }
         }
       }
+    },
+    "This host already has a connection method with this address." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這台主機已經有位址相同的連線方式。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
