@@ -29,7 +29,6 @@ struct SettingsRouteTests {
             "plus": .plus,
             "pushDevices": .pushDevices,
             "signInAndDevices": .signInAndDevices,
-            "accountEntry": .accountEntry(.signIn),
             "notifications": .notifications(.host(id)),
             "agents": .agents(.host(id)),
             "hostService": .hostService(id),
@@ -93,7 +92,7 @@ struct SettingsRouteTests {
 
     @Test("帳號相關路由不帶主機(在設定瀏覽主機不受影響)")
     func accountRoutesCarryNoHost() {
-        for route in [SettingsRoute.account, .plus, .pushDevices, .signInAndDevices, .accountEntry(.join)] {
+        for route in [SettingsRoute.account, .plus, .pushDevices, .signInAndDevices] {
             #expect(route.hostID == nil)
             #expect(route.hostSelection == nil)
         }

@@ -34,8 +34,8 @@ struct SettingsTab: View {
     let settings: GeneralSettings
 
     @State private var flow = SettingsFlow()
-    /// 沒登入流程(選擇、登入、加入)的狀態;離開帳號頁就重設。
-    @State private var entry = AccountEntryFlow()
+    /// 只給帳號頁的通知對話框用(登入／加入流程在 sheet 自己的狀態裡,#1263)。
+    @State private var alertsEntry = AccountEntryFlow()
     @State private var statusCache = HostStatusCache()
     @State private var actionError: DisplayedError?
     /// 這支裝置剛做過購買或恢復購買。冷啟動時 Plus 狀態讀回來也是 hasPlus 由 false 變 true,
@@ -55,12 +55,11 @@ struct SettingsTab: View {
                 .navigationDestination(for: SettingsRoute.self) { destination($0) }
         }
         .loginShellCover(flow: flow, hosts: hosts)
-        // 帳號的對話框(查無會員、帳號通知)掛在堆疊外層:掛在會被推入頁蓋住的頁面上就不會出現。
-        .accountEntryAlerts(model: member, entry: $entry, isActive: flow.isOnAccount)
-        .onChange(of: shownEntryPath) { _, pages in flow.showEntryPages(pages) }
-        .onChange(of: flow.entryPagesOnPath) { _, pages in applyEntryPagesFromStack(pages) }
-        .onChange(of: flow.isOnAccount) { _, isOnAccount in if !isOnAccount { entry.reset() } }
-        .onChange(of: isEntryFinished) { _, finished in if finished { flow.signInFinished() } }
+        // 帳號的對話框(帳號通知)掛在堆疊外層:掛在會被推入頁蓋住的頁面上就不會出現;登入 sheet 開著時由 sheet 自己處理。
+        .accountEntryAlerts(model: member, entry: $alertsEntry, isActive: flow.isOnAccount && !flow.isSignInPresented)
+        // 登入、加入是 sheet(任務型流程,#1263):做完或關閉都回原頁,不在設定堆疊上多推層。
+        .sheet(isPresented: $flow.isSignInPresented) { SignInSheet(model: member, plus: plus) }
+        .onChange(of: member.phase) { _, phase in if phase == .signedOut { flow.accountSignedOut() } }
         .onChange(of: plus?.isWorking == true) { _, working in
             plusTracker.workChanged(isWorking: working, hasPlus: hasPlus)
         }
@@ -93,23 +92,6 @@ struct SettingsTab: View {
         AccountState(authentication: member.phase.isSignedIn ? .signedIn : .signedOut, plus: plus?.plusStatus ?? .none).hasPlus
     }
 
-    /// 流程狀態推導出的沒登入流程頁(流程狀態是唯一的來源,堆疊跟著它)。
-    private var shownEntryPath: [AccountEntryFlow.Page] {
-        entry.shownScreen(phase: member.phase, hasPlus: plus != nil) == nil ? [] : entry.path
-    }
-
-    /// 登入或加入走完(已登入、流程回到帳號頁):要求登入的入口據此退回原頁。
-    private var isEntryFinished: Bool {
-        member.phase.isSignedIn && entry.shownScreen(phase: member.phase, hasPlus: plus != nil) == nil
-    }
-
-    /// 堆疊 → 流程:選擇頁點列推入、系統返回;第 2 步起不能返回的頁被拉回流程狀態。
-    private func applyEntryPagesFromStack(_ pages: [AccountEntryFlow.Page]) {
-        guard pages != shownEntryPath else { return }
-        entry.apply(path: pages)
-        if flow.entryPagesOnPath != shownEntryPath { flow.showEntryPages(shownEntryPath) }
-    }
-
     /// 設定 tab 的 Purrdr Plus 頁(`purrdr://plus` 也開這頁,ADR-0030):功能列只是說明。
     private var plusFeatures: PlusFeatureLinks {
         PlusFeatureLinks(
@@ -121,7 +103,8 @@ struct SettingsTab: View {
     private var accountPage: some View {
         MemberContent(
             model: member, plus: plus, pushes: hosts.hostPushes, pushDevices: hosts.pushDevices, hosts: hosts,
-            hostSync: hostSync, isPlusOpen: flow.path.last == .plus, openPlus: { flow.path.append(.plus) }, entry: $entry)
+            hostSync: hostSync, isPlusOpen: flow.path.last == .plus, openPlus: { flow.path.append(.plus) },
+            signIn: { flow.requestSignIn() })
             .appPageContentWidth()
             // 通知區塊依主機服務版本判斷 HTTPS 主機能不能開。
             .task { await hosts.checkHostServiceVersions() }
@@ -254,15 +237,10 @@ struct SettingsTab: View {
                 } else {
                     SettingsPageUnavailable()
                 }
-            case .accountEntry(let page):
-                AccountEntryPage(model: member, entry: $entry, plus: plus, page: page) {
-                    entry.reset()
-                    flow.closeEntry()
-                }
             case .notifications(let selection):
                 HostNotificationsPage(
                     hosts: hosts, host: selection, member: member, openAccount: { flow.requestSignIn() },
-                    pair: { flow.path.append(.pairGuide($0)) })
+                    pair: { flow.openPairing(of: $0) })
                     .navigationTitle("Host Notifications")
                     .hidesCollapsedTitle()
             case .agents(let selection):
@@ -415,13 +393,13 @@ struct SettingsTab: View {
     private func openPendingAccount() {
         guard openAccountPage else { return }
         openAccountPage = false
-        flow.openAccount()
+        flow.openAccount(signedOut: member.phase == .signedOut)
     }
 
     private func openPendingPlus() {
         guard openPlusPage else { return }
         openPlusPage = false
-        flow.openPlus()
+        flow.openPlus(signedOut: member.phase == .signedOut)
     }
 
     private func openPendingHostService() {
@@ -464,7 +442,7 @@ private struct SettingsRootView: View {
                     }
                 }
                 Section {
-                    AccountCardRow(member: member, hasPlus: hasPlus)
+                    AccountCardRow(member: member, hasPlus: hasPlus, flow: flow)
                 }
                 Section {
                     if hosts.settingsHostSelections.isEmpty {
@@ -558,6 +536,7 @@ private struct GeneralCategoryLabel: View {
 private struct AccountCardRow: View {
     let member: MemberModel
     let hasPlus: Bool
+    let flow: SettingsFlow
 
     private var card: AccountCardState {
         AccountCardState(phase: member.phase, isWorking: member.isWorking, hasPlus: hasPlus)
@@ -569,23 +548,35 @@ private struct AccountCardRow: View {
     }
 
     var body: some View {
-        NavigationLink(value: SettingsRoute.account) {
-            HStack(spacing: 12) {
-                AccountAvatar(member: signedInMember)
-                    .font(.title3)
-                    .frame(width: 44, height: 44)
-                VStack(alignment: .leading, spacing: 2) {
-                    title
-                        .fontWeight(.semibold)
-                    subtitle
-                        .font(.footnote) // help:exempt 帳號列副標(身分資料),非說明
-                        .foregroundStyle(.secondaryText)
-                }
-            }
-            .accessibilityElement(children: .combine)
+        // 沒登入:登入／加入是 sheet(#1263),不是推入帳號頁。
+        if member.phase == .signedOut {
+            Button { flow.requestSignIn() } label: { label } // listAction:exempt 帳號卡本身的列樣式
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("settings.accountCard")
+                .task { if member.phase == .unknown { await member.restore() } }
+        } else {
+            NavigationLink(value: SettingsRoute.account) { label }
+                .accessibilityIdentifier("settings.accountCard")
+                .task { if member.phase == .unknown { await member.restore() } }
         }
-        .accessibilityIdentifier("settings.accountCard")
-        .task { if member.phase == .unknown { await member.restore() } }
+    }
+
+    private var label: some View {
+        HStack(spacing: 12) {
+            AccountAvatar(member: signedInMember)
+                .font(.title3)
+                .frame(width: 44, height: 44)
+            VStack(alignment: .leading, spacing: 2) {
+                title
+                    .fontWeight(.semibold)
+                subtitle
+                    .font(.footnote) // help:exempt 帳號列副標(身分資料),非說明
+                    .foregroundStyle(.secondaryText)
+            }
+            Spacer(minLength: 0)
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder

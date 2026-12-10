@@ -17,7 +17,21 @@ public final class HostUpdates {
             if phase == .loading, oldValue != .loading { connectingSince = now() }
             if phase != .loading { isQuietReconnect = false }
             if case .failed = phase {} else { failureDescriptor = nil }
-            if diagnosticsObserver != nil, oldValue != phase { notePhaseChange() }
+            if diagnosticsObserver != nil || failoverObserver != nil, oldValue != phase { notePhaseChange() }
+        }
+    }
+
+    /// 給備援引擎(#1271)的訊號:連上、讀取失敗(帶錯誤,由呼叫端分類)、連線中超過 `stuckThreshold`。
+    public enum FailoverSignal: Sendable {
+        case connected
+        case failed(any Error)
+        case connectingStuck
+    }
+
+    @ObservationIgnored public var failoverObserver: (@MainActor (FailoverSignal) -> Void)? {
+        didSet {
+            phaseChangedAt = ContinuousClock.now
+            if phase == .loading { armStuckTimer() }
         }
     }
 
@@ -70,6 +84,7 @@ public final class HostUpdates {
             try? await sleep(Self.stuckThreshold)
             guard !Task.isCancelled, let self, self.phase == .loading else { return }
             self.diagnosticsObserver?(.connectingStuck(elapsedMilliseconds: self.milliseconds(ContinuousClock.now - since)))
+            self.failoverObserver?(.connectingStuck)
         }
     }
 
@@ -362,6 +377,7 @@ public final class HostUpdates {
         isRestarting = false
         lastFailure = nil
         if phase != .loaded { phase = .loaded }
+        failoverObserver?(.connected)
         lastLoadedAt = now()
         for id in paneWatchers.keys { paneWatchers[id]?.publish(from: fresh) }
         for reader in snapshotReaders.values { reader.yield(namedPanes) }
@@ -441,6 +457,8 @@ public final class HostUpdates {
         default:
             phase = .failed(String(localized: "Couldn’t read this host’s status."))
         }
+        // 同一個訊息連續失敗時 phase 不變,所以直接送訊號(備援引擎要數連續幾次,#1271)。
+        failoverObserver?(.failed(error))
     }
 }
 
