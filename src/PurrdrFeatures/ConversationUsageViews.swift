@@ -64,6 +64,8 @@ struct UsageContentView: View {
     let display: PlanUsageModel.Display
 
     @Environment(\.openAllUsage) private var openAllUsage
+    @Environment(\.openAgentSettings) private var openAgentSettings
+    @Environment(\.usageHost) private var usageHost
     @Environment(\.dismiss) private var dismiss
 
     private var hostName: String { section?.hostName ?? "" }
@@ -161,8 +163,21 @@ struct UsageContentView: View {
         case .noData:
             note(Text("\(entry.agent.planUsageShortName) hasn’t reported plan usage yet."), identifier: "usage.sheet.noData")
         case .needsEnable:
-            note(
-                Text("To see \(entry.agent.planUsageShortName)’s plan usage, turn on usage reading for \(hostName)."), identifier: "usage.sheet.needsEnable")
+            VStack(alignment: .leading, spacing: 8) {
+                note(
+                    Text("To see \(entry.agent.planUsageShortName)’s plan usage, turn on usage reading for \(hostName)."),
+                    identifier: "usage.sheet.needsEnable")
+                if let openAgentSettings, case .host(let id)? = usageHost {
+                    Button {
+                        dismiss()
+                        openAgentSettings(id)
+                    } label: {
+                        Text("Turn On Usage Reading").fontWeight(.semibold)
+                    }
+                    .listAction()
+                    .accessibilityIdentifier("usage.sheet.openAgents")
+                }
+            }
         case .failed(let failure):
             note(Text(verbatim: failure.text), identifier: "usage.sheet.failed")
         }

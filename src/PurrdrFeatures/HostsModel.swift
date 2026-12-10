@@ -409,11 +409,12 @@ public final class HostsModel {
     /// 選取中主機的「You should know」註記(設定頁撤掉修改用，#23)。每台主機各自一份，寫回的同意以主機為單位記住。
     public var youShouldKnow: YouShouldKnowModel { member(for: selection).youShouldKnow }
 
-    /// 有任何一台主機的任何 Agent 有方案用量來源(Demo 一律有範例):所有主機用量的入口只在這時出現。
-    var hasAnyPlanUsageSource: Bool {
-        isDemoMode || hostOptions { _ in true }.contains { option in
-            AgentHostCapabilities.planUsageAgents.contains { hasListedPlanUsageSource(option.id, $0) }
-        }
+    /// 這台主機有沒有「用量讀取開關可開、而且還沒開」(#1267):啟用了有開關的 Agent(目前只有 Antigravity)、
+    /// 它的用量來源要先同意修改主機設定、而且還沒同意。用量頁空狀態只為這樣的主機給入口。
+    func canTurnOnUsageReading(on host: HostSelection) -> Bool {
+        guard case .host = host, enabledAgents(on: host).contains(.agy) else { return false }
+        guard let write = planUsageSource(host, .agy)?.hostWrite else { return false }
+        return !write.isGranted()
     }
 
     /// 這台主機啟用這種 Agent 的用量顯示、而且有來源。
@@ -485,10 +486,6 @@ public final class HostsModel {
         let isReady = status != .needsPairing && status != .needsReconfirmation
         // SSH 主機也經橋接用主機服務(ADR-0018):已存且已確認的主機都有「主機服務」區(沒裝時提供安裝入口,A1)。
         let pairedHostService = configuration != nil && isReady
-        let hasUsageSource: Bool = switch status {
-        case .demo, .needsPairing, .needsReconfirmation, .herdrTooOld: false
-        case .connecting, .online, .readOnly, .offline: true
-        }
         var offlineDiagnosis: ConnectionDiagnosis?
         if case .offline = status, let error = list?.failureError {
             offlineDiagnosis = ConnectionDiagnosis(method: method, host: configuration?.ssh?.endpoint.host, error: error)
@@ -496,7 +493,7 @@ public final class HostsModel {
         return HostOverview(
             offlineDiagnosis: offlineDiagnosis, host: selected, name: name(of: selected), icon: icon(of: selected), status: status, connection: method,
             herdrVersion: herdrVersion, address: configuration.flatMap { usesHostService ? adapter(for: $0).addressDescription(of: $0) : nil },
-            showsUsage: hasUsageSource, showsHostService: pairedHostService,
+            showsHostService: pairedHostService,
             showsLoginShell: Self.showsLoginShell(configuration, isReady: isReady, state: id.map { state(for: $0) }),
             canShare: configuration != nil, hasHostSettings: configuration != nil && isReady,
             isSaved: configuration != nil)
@@ -1869,7 +1866,6 @@ public struct HostOverview: Equatable, Sendable {
     public var herdrVersion: String?
     /// HTTPS 主機的主機服務位址。
     public var address: String?
-    public var showsUsage: Bool
     /// 已存且已確認的主機(HTTPS 與 SSH 橋接):主機服務版本、更新與已配對裝置。
     public var showsHostService: Bool
     public var showsLoginShell: Bool

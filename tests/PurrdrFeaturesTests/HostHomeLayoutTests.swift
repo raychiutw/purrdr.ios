@@ -13,7 +13,7 @@ struct HostHomeLayoutTests {
     ) -> HostOverview {
         HostOverview(
             host: .host(UUID()), name: "Studio Mac", icon: .default, status: status, connection: connection, herdrVersion: "0.9.6",
-            address: nil, showsUsage: true, showsHostService: showsHostService, showsLoginShell: showsLoginShell, canShare: canShare,
+            address: nil, showsHostService: showsHostService, showsLoginShell: showsLoginShell, canShare: canShare,
             hasHostSettings: hasHostSettings, isSaved: isSaved)
     }
 
@@ -21,13 +21,13 @@ struct HostHomeLayoutTests {
     func sshHostOrder() {
         #expect(
             HostHomeLayout.sections(for: Self.overview())
-                == [.status, .usage, .notifications, .agents, .tools, .host, .remove])
+                == [.status, .notifications, .agents, .tools, .host, .remove])
     }
 
     @Test("已配對的 HTTPS 主機多一個主機服務區,在工具與主機之間;沒有登入 Shell")
     func httpsHostOrder() {
         let https = Self.overview(connection: .https, showsHostService: true, showsLoginShell: false)
-        #expect(HostHomeLayout.sections(for: https) == [.status, .usage, .notifications, .agents, .tools, .hostService, .host, .remove])
+        #expect(HostHomeLayout.sections(for: https) == [.status, .notifications, .agents, .tools, .hostService, .host, .remove])
     }
 
     @Test("沒有登入 Shell 也不能分享時整個工具區不出現")
@@ -61,10 +61,10 @@ struct HostHomeLayoutTests {
         #expect(sections.contains(.remove))
     }
 
-    @Test("範例主機(Demo 模式的退出在別處,#741):只有狀態、用量與登入 Shell")
+    @Test("範例主機(Demo 模式的退出在別處,#741):只有狀態與登入 Shell")
     func demoHost() {
         let demo = Self.overview(status: .demo, connection: nil, canShare: false, isSaved: false)
-        #expect(HostHomeLayout.sections(for: demo) == [.status, .usage, .tools])
+        #expect(HostHomeLayout.sections(for: demo) == [.status, .tools])
     }
 
     @Test("通知:只有明確沒登入才要求登入帳號(讀取中、已登入都不要求);主機同步已搬到帳號頁(#853)")

@@ -3659,17 +3659,6 @@
         }
       }
     },
-    "Checking %@…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在查詢 %@…"
-          }
-        }
-      }
-    },
     "Checking This Host…" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3688,17 +3677,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在檢查金鑰…"
-          }
-        }
-      }
-    },
-    "Checking the host…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "正在檢查主機…"
           }
         }
       }
@@ -10217,17 +10195,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "沒有記錄輸出"
-          }
-        }
-      }
-    },
-    "No plan usage yet. Turn on usage reading from a host’s page in Settings, then pull down to check again." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "還沒有方案用量。請先到設定裡的主機頁開啟用量讀取，再往下拉查詢。"
           }
         }
       }
@@ -24804,6 +24771,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用量讀取"
+          }
+        }
+      }
+    },
+    "Add a Host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新增主機"
+          }
+        }
+      }
+    },
+    "No plan usage yet. Choose a host below to turn on usage reading." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還沒有用量。請在下方選一台主機，開啟用量讀取。"
+          }
+        }
+      }
+    },
+    "No plan usage yet. Claude Code and Codex are read automatically once a host is connected." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還沒有用量。連上主機後，會自動讀取 Claude Code 與 Codex 的用量。"
           }
         }
       }

@@ -35,6 +35,7 @@ struct SettingsRouteDepthTests {
             ("hostServiceInstall", [.host(h), .hostService(id), .hostServiceInstall(id)]),
             ("loginShell", [.host(h), .loginShell(h)]),
             ("allUsage", [.allUsage]),
+            ("agents.fromUsage", [.allUsage, .agents(h)]),
             ("account", [.account]),
             ("plus", [.account, .plus]),
             ("pushDevices", [.account, .pushDevices]),

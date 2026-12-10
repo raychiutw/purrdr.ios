@@ -362,6 +362,19 @@ struct TopNavigationModelTests {
         #expect(model.pendingAllUsage)
     }
 
+    @Test("聊天用量面板的「開啟用量讀取」(#1267):切到設定 tab,帶著要開 Agent 頁的主機")
+    func openAgentSettingsFromChat() {
+        let model = TopNavigationModel()
+        model.tab = .chats
+        model.sheet = .welcome
+        let id = UUID()
+        model.openAgentSettings(of: id)
+        #expect(model.tab == .settings)
+        #expect(model.pendingAgentSettings == id)
+        #expect(model.pendingAllUsage == false)
+        #expect(model.sheet == nil)
+    }
+
     @Test("點主機服務通知走主機服務子頁(#668、#1146)")
     func hostServiceNotificationViaDestination() {
         let model = TopNavigationModel()

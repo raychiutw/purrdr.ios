@@ -105,30 +105,16 @@ final class HostsUITests: XCTestCase {
         let app = XCUIApplication.launchUITesting(flags: [.seedHost])
         openHosts(app)
 
-        // 方案用量(#177、#743、#793):Claude 經主機服務的 API 直接是兩張圓環卡、不必同意;
-        // 要改主機設定的是 Antigravity:在主機首頁的用量區同意 → 圓環卡 → 關閉還原,全程不離開主機首頁。
+        // 方案用量(#177、#743、#793、#1267):用量只有設定根頁的一個「用量」頁;主機首頁沒有用量區。
+        // Claude 經主機服務的 API 直接是兩張圓環卡、不必同意;要改主機設定的是 Antigravity:開關只在 Agent 展開內。
         step("方案用量") {
             XCTAssertFalse(app.buttons["claudeUsage.show"].exists, "Agent 列表還有方案用量")
             XCTAssertFalse(app.element("planUsage.host").exists, "不該有單獨的用量頁")
-            // 已存主機的通道是 Demo 主機,用範例資料。Agent 選擇在用量區:預設 Claude Code。
-            let fiveHour = app.element("usage.card.claudeCode.fiveHour")
-            XCTAssertTrue(app.scrollIntoView(fiveHour, search: .down, limit: 10, timeout: 10), "沒有 Claude Code 5 小時圓環卡")
-            XCTAssertFalse(app.element("usage.openAgents.claudeCode").exists, "Claude 用量走 API,用量區不該導去開啟用量讀取(#793)")
-            XCTAssertFalse(app.element("planUsage.display").exists, "用量區還有顯示方式選項")
-            XCTAssertTrue(fiveHour.label.contains("38% used"), "5 小時預設不是已用比例(#420):\(fiveHour.label)")
-            XCTAssertTrue(fiveHour.label.contains("Resets"), "5 小時沒有重置時間:\(fiveHour.label)")
-            let week = app.element("usage.card.claudeCode.week")
-            XCTAssertTrue(week.waitUntilExists(timeout: 5), "沒有 7 天圓環卡")
-            XCTAssertTrue(week.label.contains("61% used"), "每週預設不是已用比例(#420):\(week.label)")
+            XCTAssertFalse(app.element("usage.agent").exists, "主機首頁不該有用量區(#1267)")
+            XCTAssertFalse(app.element("usage.card.claudeCode.fiveHour").exists, "主機首頁不該有用量圓環卡(#1267)")
 
-            // Antigravity 要先同意改主機設定。
-            app.buttons["Antigravity"].firstMatch.tap()
-            // 用量讀取的開關只在 Agent 設定的展開內(#1265):主機首頁只導向 Agent 頁。
-            let link = app.buttons["usage.openAgents.antigravity"]
-            XCTAssertTrue(app.scrollIntoView(link, search: .both, limit: 10, timeout: 10), "Antigravity 用量區沒有導向 Agent 頁的入口")
-            link.tap()
-            XCTAssertTrue(app.element("hosts.agents.page").waitUntilExists(timeout: 10), "沒有導到 Agent 頁")
-            app.expandHostAgent("agy")
+            // Antigravity 要先同意改主機設定:開關只在 Agent 展開內(#1265)。
+            app.openHostAgent("agy")
             let toggle = app.switches["hosts.agents.agy.usage.toggle"]
             XCTAssertTrue(app.scrollIntoView(toggle, search: .down, limit: 8, timeout: 10), "Agent 展開內沒有用量讀取開關")
             toggle.tapSwitchControl()
@@ -138,18 +124,19 @@ final class HostsUITests: XCTestCase {
             XCTAssertTrue(message.contains("Antigravity"), "沒說明會改什麼:\(message)")
             agree.tap()
             toggle.expectValue("1")
-            app.goBackOnePage()
 
+            // 結果在用量頁(已存主機的通道是 Demo 主機,用範例資料)。
+            app.goBackOnePage()
+            app.goBackOnePage()
+            app.openUsagePage()
+            let fiveHour = app.element("usage.card.claudeCode.fiveHour")
+            XCTAssertTrue(app.scrollIntoView(fiveHour, search: .down, limit: 10, timeout: 10), "用量頁沒有 Claude Code 5 小時圓環卡")
+            XCTAssertTrue(fiveHour.label.contains("38% used"), "5 小時預設不是已用比例(#420):\(fiveHour.label)")
+            let week = app.element("usage.card.claudeCode.week")
+            XCTAssertTrue(week.waitUntilExists(timeout: 5), "沒有 7 天圓環卡")
+            XCTAssertTrue(week.label.contains("61% used"), "每週預設不是已用比例(#420):\(week.label)")
             let agy = app.element("usage.card.antigravity.gemini.fiveHour")
-            XCTAssertTrue(app.scrollIntoView(agy, search: .both, limit: 10, timeout: 10), "同意後沒有 Antigravity 圓環卡")
-
-            // 關閉並還原:回 Agent 展開把用量讀取關掉。
-            app.openHostAgent("agy")
-            let toggleAgain = app.switches["hosts.agents.agy.usage.toggle"]
-            XCTAssertTrue(app.scrollIntoView(toggleAgain, search: .down, limit: 8, timeout: 10), "回到 Agent 展開沒有用量讀取開關")
-            XCTAssertTrue(toggleAgain.setSwitch(to: "0"), "用量讀取沒有關掉")
-            app.goBackOnePage()
-            XCTAssertTrue(app.scrollIntoView(app.buttons["usage.openAgents.antigravity"], search: .both, limit: 10, timeout: 10), "關閉後沒有回到請使用者開啟")
+            XCTAssertTrue(app.scrollIntoView(agy, search: .both, limit: 10, timeout: 10), "同意後用量頁沒有 Antigravity 圓環卡")
         }
     }
 

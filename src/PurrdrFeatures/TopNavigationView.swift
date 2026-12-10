@@ -69,10 +69,14 @@ public struct TopNavigationView: View {
         self.notifications = notifications
     }
 
-    /// 聊天面板的「所有主機用量」入口;沒有任何用量來源時沒有。
-    private var openAllUsageAction: OpenAllUsageAction? {
-        guard hosts.hasAnyPlanUsageSource else { return nil }
-        return OpenAllUsageAction { [navigation] in navigation.openAllUsage() }
+    /// 聊天面板的「用量」入口(一律有:沒有用量時頁內導向 Agent 設定,#1267)。
+    private var openAllUsageAction: OpenAllUsageAction {
+        OpenAllUsageAction { [navigation] in navigation.openAllUsage() }
+    }
+
+    /// 聊天面板的「開啟用量讀取」:開那台主機的 Agent 頁。
+    private var openAgentSettingsAction: OpenAgentSettingsAction {
+        OpenAgentSettingsAction { [navigation] in navigation.openAgentSettings(of: $0) }
     }
 
     /// 聊天檔案卡片的「在檔案中顯示」(#1142):資料來源是各主機成員的,動作是切到檔案 tab 並開到那個資料夾。
@@ -87,6 +91,7 @@ public struct TopNavigationView: View {
         tabs
             .environment(\.usageSections, UsageSectionContext(hosts: hosts))
             .environment(\.openAllUsage, openAllUsageAction)
+            .environment(\.openAgentSettings, openAgentSettingsAction)
             .environment(\.revealInFiles, revealInFilesContext)
             // 對話頂部的跨聊天「需要你」橫幅(#530):點了把目前的聊天換成那個聊天。
             .registersAsMainWindow()
@@ -317,6 +322,7 @@ private struct RootTabs<Chats: View>: View {
                 SettingsTab(
                     hosts: hosts, member: member, plus: plus, hostSync: hostSync, importURL: $navigation.pendingHostImport,
                     hostServiceID: $navigation.pendingHostService, addHost: $navigation.pendingAddHost, openAllUsage: $navigation.pendingAllUsage,
+                    openAgentsHostID: $navigation.pendingAgentSettings,
                     openHostID: $navigation.pendingSettingsHost, openAccountPage: $navigation.pendingAccount,
                     openPlusPage: $navigation.pendingPlus,
                     settings: generalSettings)
