@@ -23,11 +23,15 @@ final class PushDevicesUITests: XCTestCase {
         app.openAccountSheet()
 
         // 登入中的裝置左滑登出。
-        let signInDevices = app.buttons["member.signInAndDevices"]
+        let signInDevices = app.element("member.signInAndDevices")
         XCTAssertTrue(app.scrollSheet("sheet.account", to: signInDevices, search: .down, timeout: 10), "帳號頁沒有登入中的裝置")
+        // 列在底部時可能落在 tab bar 邊緣:再往上捲一次讓它離開邊緣再點。
+        app.element("sheet.account").swipeUp()
+        XCTAssertTrue(signInDevices.waitUntilHittable(timeout: 5), "登入與裝置列點不到")
         signInDevices.tap()
+        XCTAssertTrue(app.element("account.signInAndDevices").waitUntilExists(timeout: 10), "沒有推入登入與裝置頁")
         let sessionIPad = app.element("account.signInDevice.ui-session-ipad")
-        XCTAssertTrue(sessionIPad.waitUntilExists(timeout: 10), "清單沒有另一支裝置")
+        XCTAssertTrue(app.reveal(sessionIPad), "清單沒有另一支裝置")  // 裝置在「登入方式」之下,列表是 lazy,要捲動才出現
         app.element("account.signInDevice.ui-session-this").swipeLeft()
         XCTAssertFalse(app.buttons["account.signInDevice.swipeSignOut.ui-session-this"].waitUntilExists(timeout: 1), "目前這支左滑不該有登出")
         sessionIPad.swipeLeft()
