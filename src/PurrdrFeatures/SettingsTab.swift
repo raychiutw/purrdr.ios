@@ -3,6 +3,13 @@ import PurrdrCore
 import PurrdrHTTPS
 import SwiftUI
 
+private struct StatusRunKey: Equatable {
+    let active: Bool
+    let selected: Bool
+    /// 與聊天同一個 key(`MergedAgentListModel.runKey`):連線方式改變、進出 Demo 模式換掉 list 時才會重來。
+    let lists: [ObjectIdentifier]
+}
+
 /// 設定 tab(#851、#852、#853、#1266、ADR-0025):根頁依序是帳號卡、主機清單(每台一列,含狀態)、「用量」、一般設定(外觀與 App 鎖就地控制,即時動態、聊天與輸入、Demo 模式推頁;通知只在主機頁)與支援、關於。
 ///
 /// 頂列只有大標題「設定」與右上「＋」(新增主機),沒有電腦圖示選單與頭像。點帳號卡推入帳號頁、點主機推入它的詳細頁(第 2 層,標題是主機名稱);
@@ -35,6 +42,7 @@ struct SettingsTab: View {
     /// 設定 tab 是不是目前選中的 tab;離開 tab(例如推播導向聊天)時收起全螢幕與 sheet,避免它們蓋在別的 tab 上。
     var isSelected = true
 
+    @Environment(\.scenePhase) private var scenePhase
     @State private var flow = SettingsFlow()
     /// 只給帳號頁的通知對話框用(登入／加入流程在 sheet 自己的狀態裡,#1263)。
     @State private var alertsEntry = AccountEntryFlow()
@@ -57,6 +65,12 @@ struct SettingsTab: View {
                 .navigationDestination(for: SettingsRoute.self) { destination($0) }
         }
         .onChange(of: isSelected) { _, selected in if !selected { flow.closeModals() } }
+        // 主機狀態跟聊天列表同一份更新來源(每台主機的 `HostUpdates`):聊天 tab 的即時更新在 tab 切走時會停,
+        // 設定顯示期間(前景且選中)自己掛上去,列與詳細頁的狀態才會隨斷線、恢復、備援變動。
+        .task(id: StatusRunKey(active: scenePhase == .active, selected: isSelected, lists: hosts.agentList.runKey)) {
+            guard scenePhase == .active, isSelected else { return }
+            await hosts.runHostStatus()
+        }
         .loginShellCover(flow: flow, hosts: hosts)
         .hostTaskSheets(flow: flow, hosts: hosts)
         // 帳號的對話框(帳號通知)掛在堆疊外層:掛在會被推入頁蓋住的頁面上就不會出現;登入 sheet 開著時由 sheet 自己處理。

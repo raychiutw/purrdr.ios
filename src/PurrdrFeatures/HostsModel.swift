@@ -442,6 +442,13 @@ public final class HostsModel {
     /// 選取中主機的總覽(沒有主機可看時是 `nil`)。
     public var overview: HostOverview? { overview(for: selection) }
 
+    /// 設定 tab 顯示期間讓每台主機的狀態跟著動:掛上每台主機與聊天列表共用的更新來源
+    /// (`AgentListModel.liveUpdates` 以 `SharedRun` 共用,同一台只跑一份、不另外輪詢),直到所在的 task 被取消。
+    /// 呼叫端只在前景且設定 tab 選中時呼叫。
+    public func runHostStatus() async {
+        await agentList.run()
+    }
+
     /// 設定根頁的主機清單(#851):Demo 模式只有範例主機,否則是已存的主機(依名稱排序)。
     public var settingsHostSelections: [HostSelection] {
         isDemoMode ? [.demo] : hosts.map { .host($0.id) }
