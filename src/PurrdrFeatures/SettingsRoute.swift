@@ -26,7 +26,7 @@ enum SettingsRoute: Hashable {
     /// 配對引導:同步來還沒配對的主機直接到配對。
     case pairGuide(UUID)
     /// 連線設定:連線方式、位址、登入、配對碼、測試連線。
-    case connectionSettings(UUID)
+    case connectionMethods(UUID)
     case share(UUID)
     case hostServiceUpdate(UUID)
     /// 主機服務沒裝、太舊或連不上時:檢查、同意、代裝或更新(#778,ADR-0018)。
@@ -82,7 +82,7 @@ enum SettingsRoute: Hashable {
     var hostID: UUID? {
         switch self {
         case .host(.host(let id)), .loginShell(.host(let id)), .notifications(.host(let id)), .agents(.host(let id)),
-            .pairGuide(let id), .connectionSettings(let id), .share(let id),
+            .pairGuide(let id), .connectionMethods(let id), .share(let id),
             .hostServiceUpdate(let id), .hostServiceInstall(let id), .hostService(let id), .pairedDevices(let id),
             .hostName(let id), .appearance(let id), .advanced(let id):
             id

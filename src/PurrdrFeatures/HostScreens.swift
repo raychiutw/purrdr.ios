@@ -71,16 +71,26 @@ public struct HostScreens {
     }
 
     /// 新增主機(`editing` 為 `nil`)或編輯既有主機的畫面 model。`method`:新增時預選的連線方式。
-    public func makeEditor(editing: HostConfiguration? = nil, method: HostConfiguration.ConnectionMethod? = nil) -> HostEditorModel {
+    public func makeEditor(
+        editing: HostConfiguration? = nil, method: HostConfiguration.ConnectionMethod? = nil, connectionTarget: HostConnectionTarget? = nil
+    ) -> HostEditorModel {
         let hosts = hosts
         let editor = HostEditorModel(
             store: hosts.store, editing: editing, credentials: hosts.credentials, hostService: hosts.hostService,
             icon: editing.map { hosts.icon(for: $0.id) } ?? .default, saveIcon: { [weak hosts] in hosts?.setIcon($0, for: $1) },
-            renameHost: { [weak hosts] id, name in try hosts?.rename(id, to: name) }, makeChannel: hosts.makeChannel)
+            renameHost: { [weak hosts] id, name in try hosts?.rename(id, to: name) }, connectionTarget: connectionTarget,
+            makeChannel: hosts.makeChannel)
         if editing == nil, let method { editor.connectionMethod = method }
         // 已存主機可改用中繼模式(#1045:有啟用動作);新增主機走引導的「用中繼配對」。
         editor.relayAvailable = hosts.relayAvailability()
-        editor.relayActivation = editing.flatMap { makeRelayActivation(for: $0) }
+        // 連線方式頁的 sheet(#1269):中繼的啟用是取代「目前使用」那組,所以只有編輯目前使用那組時才有(新增與編輯其他組沒有,P15 起再開放新增)。
+        let targetsCurrent: Bool
+        switch connectionTarget {
+        case nil: targetsCurrent = true
+        case .edit(let id)?: targetsCurrent = id == editing?.currentConnectionID
+        case .add?: targetsCurrent = false
+        }
+        editor.relayActivation = targetsCurrent ? editing.flatMap { makeRelayActivation(for: $0) } : nil
         editor.attachTraffic(hosts.trafficProvider)
         return editor
     }

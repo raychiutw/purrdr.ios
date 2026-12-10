@@ -55,9 +55,13 @@ public struct HostServiceAccess {
     }
 
     /// 不等待地請主機服務撤銷這個權杖(失敗也不影響：主機離線時可在主機上撤銷)。
-    func revokeWithoutWaiting(_ deviceToken: String, at address: HostServiceAddress, traffic: TrafficRecording? = nil) {
+    /// 回傳的 Task 結果是有沒有撤銷成功(呼叫端要標記殘留時才看)。
+    @discardableResult
+    func revokeWithoutWaiting(_ deviceToken: String, at address: HostServiceAddress, traffic: TrafficRecording? = nil) -> Task<Bool, Never> {
         let pairing = pairing
-        Task { try? await pairing.revoke(address: address, deviceToken: deviceToken, traffic: traffic) }
+        return Task {
+            do { try await pairing.revoke(address: address, deviceToken: deviceToken, traffic: traffic); return true } catch { return false }
+        }
     }
 
     /// 已存的 HTTPS 主機的連線。

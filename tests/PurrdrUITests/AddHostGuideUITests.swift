@@ -225,8 +225,7 @@ final class AddHostGuideUITests: XCTestCase {
             // 狀態卡的連線方式一行(#1200):啟用前是 Tailscale。
             XCTAssertTrue(app.staticTexts["hosts.status.transport"].waitUntilExists(timeout: 15), "狀態卡沒有連線方式一行")
             XCTAssertTrue(app.staticTexts["hosts.status.transport"].label.contains("Tailscale"), "啟用前應顯示 Tailscale:\(app.staticTexts["hosts.status.transport"].label)")
-            app.overviewRow("hosts.connection").tap()
-            XCTAssertTrue(app.navigationBars["Connection Settings"].waitUntilExists(timeout: 5))
+            app.openConnectionSettings()
             // 會員資料是啟動後才讀到:開通後才列出「中繼模式」。
             let method = app.descendants(matching: .any)["hostEditor.method.relay"].firstMatch
             XCTAssertTrue(method.waitUntilExists(timeout: 15), "開通中繼模式的會員沒有看到「中繼模式」\n\(app.debugDescription)")
@@ -246,12 +245,15 @@ final class AddHostGuideUITests: XCTestCase {
             let finish = app.buttons["hostEditor.relay.finish"]
             XCTAssertTrue(app.scrollIntoView(finish, search: .down, limit: 6, timeout: 5), "完成後沒有「Done」按鈕")
             finish.tap()
-            // 已存下並回到主機頁;再開這台主機的連線設定,看到它已經是中繼模式。
+            // 已存下:sheet 收起、回到連線方式頁,再返回主機頁(#1269)。
+            XCTAssertTrue(app.navigationBars["Connection Methods"].waitUntilExists(timeout: 10), "完成後沒有回到連線方式頁")
+            app.goBackOnePage()
+            // 回到主機頁;再開這台主機的連線設定,看到它已經是中繼模式。
             app.openHostDetail("Studio")
             let transport = app.staticTexts["hosts.status.transport"]
             XCTAssertTrue(transport.waitUntilExists(timeout: 15), "啟用後狀態卡沒有連線方式一行")
             XCTAssertTrue(transport.label.contains("Relay Mode"), "啟用後應顯示中繼模式:\(transport.label)")
-            app.overviewRow("hosts.connection").tap()
+            app.openConnectionSettings()
             XCTAssertTrue(app.descendants(matching: .any)["hostEditor.relay.current"].firstMatch.waitUntilExists(timeout: 15), "啟用後這台主機沒有變成中繼模式\n\(app.debugDescription)")
             // 先前的連線設定還在(#1208):有「先前使用」提示;選回 HTTPS 位址已預填,不必重新輸入。
             XCTAssertTrue(app.descendants(matching: .any)["hostEditor.previousConnection"].firstMatch.waitUntilExists(timeout: 5), "中繼主機沒有先前使用的提示")
@@ -261,7 +263,6 @@ final class AddHostGuideUITests: XCTestCase {
             let address = app.textFields["hostEditor.address"]
             XCTAssertTrue(app.scrollIntoView(address, search: .down, limit: 6, timeout: 5) || address.exists, "選回 HTTPS 沒有出現位址欄")
             XCTAssertFalse((address.value as? String ?? "").isEmpty, "選回 HTTPS 位址沒有預填")
-            app.goBackOnePage()
         }
     }
 

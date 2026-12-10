@@ -29,7 +29,7 @@ struct SettingsRouteDepthTests {
             ("relayImport", [.relayImport(SettingsRouteTests.importURL)]),
             ("importFailed", [.importFailed]),
             ("pairGuide", [.host(h), .pairGuide(id)]),
-            ("connectionSettings", [.host(h), .connectionSettings(id)]),
+            ("connectionMethods", [.host(h), .connectionMethods(id)]),
             ("share", [.host(h), .share(id)]),
             ("hostServiceUpdate", [.host(h), .hostService(id), .hostServiceUpdate(id)]),
             ("hostServiceInstall", [.host(h), .hostService(id), .hostServiceInstall(id)]),
