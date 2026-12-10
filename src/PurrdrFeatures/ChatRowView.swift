@@ -105,21 +105,41 @@ struct ChatRowView: View {
     /// 第二行「主機 · Workspace」:主機粗體、主要色、不折行且完整保留;Workspace 次要色,一般字級尾端省略(先被截),
     /// 輔助使用字級可折行。
     private func locationView(_ location: ChatRowLocation) -> some View {
+        // 放得下就一行「主機 · Workspace」(Workspace 先被截);輔助使用字級放不下時改成主機一行、Workspace 在下面可折行。
+        ViewThatFits(in: .horizontal) {
+            locationLine(location)
+            if isStacked {
+                VStack(alignment: .leading, spacing: 0) {
+                    hostText(location)
+                    Text(verbatim: location.workspace)
+                        .font(.footnote)
+                        .foregroundStyle(Color.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .accessibilityIdentifier("chatRow.location")
+    }
+
+    private func hostText(_ location: ChatRowLocation) -> some View {
+        Text(verbatim: location.host)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Color.primary)
+            .lineLimit(ChatRowLocation.hostWrapsLines ? nil : 1)
+            .fixedSize(horizontal: true, vertical: false)
+            .layoutPriority(ChatRowLocation.hostLayoutPriority)
+    }
+
+    private func locationLine(_ location: ChatRowLocation) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
-            Text(verbatim: location.host)
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(Color.primary)
-                .lineLimit(ChatRowLocation.hostWrapsLines ? nil : 1)
-                .fixedSize(horizontal: true, vertical: false)
-                .layoutPriority(ChatRowLocation.hostLayoutPriority)
+            hostText(location)
             Text(verbatim: " · " + location.workspace)
                 .font(.footnote)
                 .foregroundStyle(Color.secondaryText)
-                .lineLimit(lineLimit)
+                .lineLimit(1)
                 .truncationMode(.tail)
                 .layoutPriority(ChatRowLocation.workspaceLayoutPriority)
         }
-        .accessibilityIdentifier("chatRow.location")
     }
 
     /// 右欄:「剛剛」標記;需要你、工作中是上色的狀態文字,其餘狀態是時間(次要色)。

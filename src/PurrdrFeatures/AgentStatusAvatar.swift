@@ -137,7 +137,8 @@ struct AvatarBox: View {
     }
 
     var body: some View {
-        RoundedRectangle(cornerRadius: size.radius).fill(fill).frame(width: side, height: side)
+        // 聊天列的頭像是圓形(#1255):半徑跟著放大後的邊長,不用固定值,大字級仍是正圓。
+        RoundedRectangle(cornerRadius: size == .row ? side / 2 : size.radius).fill(fill).frame(width: side, height: side)
     }
 }
 
