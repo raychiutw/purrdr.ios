@@ -17,6 +17,8 @@ public struct HostFailoverStatus: Equatable, Sendable {
     public var waitsForIdentity: Bool
     /// 所有連線方式都不可用。
     public var noneAvailable: Bool
+    /// 剛換路後建立新連線前要先等多久(全部連不上時越來越久)。
+    public var switchDelay: Duration
 }
 
 /// 一台主機的備援引擎加上畫面要的附註(只在記憶體,不存檔、不同步)。
@@ -31,15 +33,23 @@ final class HostFailover {
         var paths: [Path]
         var current: ConnectionID
         var allowsRelay: Bool
+        /// 已記下的主機身分:第一次記下(nil → 有值)不算改變;換成別的(重新確認、重新配對)才要重建引擎,清掉被擋下的組。
+        var pin: HostKeyFingerprint?
 
         init(_ host: HostConfiguration) {
             paths = host.connections.map { Path(id: $0.id, method: $0.connection.method) }
             current = host.currentConnectionID
             allowsRelay = host.allowsRelayFailover
+            pin = host.hostIdentityPin
+        }
+
+        /// 引擎要不要重建。
+        func needsRebuild(for new: Signature) -> Bool {
+            paths != new.paths || current != new.current || allowsRelay != new.allowsRelay || (pin != nil && pin != new.pin)
         }
     }
 
-    let signature: Signature
+    var signature: Signature
     var engine: ConnectionFailoverEngine
     /// 換路時加一:舊連線晚到的訊號用它辨識、丟掉。
     var generation = 0
@@ -48,13 +58,21 @@ final class HostFailover {
     var waitsForIdentity = false
     var noneAvailable = false
 
-    init(host: HostConfiguration, startingAt: ConnectionID?, now: Date) {
+    init(host: HostConfiguration, startingAt: ConnectionID?, unpaired: Set<ConnectionID>, now: Date) {
         signature = Signature(host)
         engine = ConnectionFailoverEngine(
             paths: host.connections.map { .init(id: $0.id, isRelay: $0.connection.method == .relay) },
             enabled: true, allowsRelay: host.allowsRelayFailover, configuredCurrent: host.currentConnectionID, now: now,
-            startingAt: startingAt)
+            startingAt: startingAt, unpairedPaths: unpaired)
+    }
+
+    /// 使用者手動指定目前使用:同一組設定、從指定的那組開始的新引擎。
+    func rebuiltEngine(for host: HostConfiguration, startingAt: ConnectionID) -> ConnectionFailoverEngine {
         switchedAutomatically = false
+        return ConnectionFailoverEngine(
+            paths: host.connections.map { .init(id: $0.id, isRelay: $0.connection.method == .relay) },
+            enabled: true, allowsRelay: host.allowsRelayFailover, configuredCurrent: host.currentConnectionID, now: Date(),
+            startingAt: startingAt)
     }
 
     var status: HostFailoverStatus {
@@ -62,7 +80,7 @@ final class HostFailover {
         return HostFailoverStatus(
             activeID: engine.active, preferredID: preferred, isFailedOver: engine.isFailedOver && switchedAutomatically,
             isManualChoice: engine.active != preferred && !switchedAutomatically, skipped: engine.skipped,
-            waitsForIdentity: waitsForIdentity, noneAvailable: noneAvailable)
+            waitsForIdentity: waitsForIdentity, noneAvailable: noneAvailable, switchDelay: engine.switchDelay)
     }
 }
 
@@ -75,7 +93,9 @@ enum FailoverClassifier {
             switch error {
             // 主機身分和已記下的不一樣:可能不是同一台主機,擋下這組(中繼的 Noise 公鑰不符則握手直接失敗、連不上)。
             case .hostIdentityChanged, .hostIdentityMissing, .hostIdentityInvalid: return .identityMismatch
-            case .notPaired, .deviceTokenInvalid, .deviceTokenRevoked, .devicePendingApproval, .pairingCodeInvalid, .pairingCodeExpired,
+            // 這組沒配對或權杖失效:換過去(或留在這)只會卡在要配對,所以當作這組不可用、跳下一組。
+            case .notPaired, .deviceTokenInvalid, .deviceTokenRevoked: return .needsPairing
+            case .devicePendingApproval, .pairingCodeInvalid, .pairingCodeExpired,
                 .protocolVersionUnsupported, .hostServiceUpdateRequired, .herdrUnavailable, .herdrCapabilityMissing, .readOnlyDevice,
                 .unsupported, .paneChanged, .queueFull, .queueItemUnknown, .agentArgumentNotAllowed, .bypassPermissionsDisabled:
                 return nil

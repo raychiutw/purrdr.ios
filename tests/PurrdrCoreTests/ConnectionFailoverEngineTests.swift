@@ -206,6 +206,78 @@ struct ConnectionFailoverEngineTests {
         #expect(engine.active == a)
     }
 
+    // MARK: 連上過之後(不因單次失敗回切)
+
+    @Test("連上過之後單次失敗不回切、不換路;連續 2 次失敗才當作連線掉了,從優先序第一組重來")
+    func connectedThenSingleFailureDoesNotRewind() {
+        var engine = makeEngine()
+        _ = engine.noteFailure(.stuck, identityPinned: true, now: now)   // a -> b
+        engine.noteConnected()
+        #expect(engine.noteFailure(.connectFailed, identityPinned: true, now: now) == .stay)
+        #expect(engine.active == b)
+        #expect(engine.noteFailure(.connectFailed, identityPinned: true, now: now) == .switched(to: a, from: b))
+    }
+
+    @Test("連上過之後卡住(stuck)也是重新建立:回到第一組")
+    func connectedThenStuckRewinds() {
+        var engine = makeEngine()
+        _ = engine.noteFailure(.stuck, identityPinned: true, now: now)
+        engine.noteConnected()
+        #expect(engine.noteFailure(.stuck, identityPinned: true, now: now) == .switched(to: a, from: b))
+    }
+
+    // MARK: 全部連不上時的節流
+
+    @Test("第一輪每組各試一次不等;繞回來之後等 5 秒起倍增、上限 60 秒;連上歸零")
+    func switchDelayGrowsWhenEverythingFails() {
+        var engine = ConnectionFailoverEngine(
+            paths: [.init(id: a, isRelay: false), .init(id: b, isRelay: false)], enabled: true, allowsRelay: false, configuredCurrent: a, now: now)
+        var delays: [Duration] = []
+        for _ in 0..<7 {
+            _ = engine.noteFailure(.stuck, identityPinned: true, now: now)
+            delays.append(engine.switchDelay)
+        }
+        #expect(delays == [.zero, .seconds(5), .seconds(10), .seconds(20), .seconds(40), .seconds(60), .seconds(60)])
+        engine.noteConnected()
+        #expect(engine.switchDelay == .zero)
+    }
+
+    @Test("兩組都連不上:換路次數隨時間受限(每次換路前要等 switchDelay,總等待遞增)")
+    func totalWaitIsBoundedWhenEverythingFails() {
+        var engine = ConnectionFailoverEngine(
+            paths: [.init(id: a, isRelay: false), .init(id: b, isRelay: false)], enabled: true, allowsRelay: false, configuredCurrent: a, now: now)
+        var elapsed: Duration = .zero
+        var switches = 0
+        // 假時鐘:每次換路先等 switchDelay;10 分鐘內最多換幾次。
+        while elapsed < .seconds(600) {
+            _ = engine.noteFailure(.stuck, identityPinned: true, now: now)
+            switches += 1
+            elapsed += engine.switchDelay
+            if engine.switchDelay == .zero { elapsed += .seconds(15) }   // 沒等的那幾次,各自卡住 15 秒才換
+        }
+        #expect(switches <= 20, "10 分鐘內換了 \(switches) 次")
+    }
+
+    // MARK: 沒配對的組
+
+    @Test("沒有權杖(未配對)的組不會被換過去")
+    func unpairedPathsAreSkipped() {
+        var engine = ConnectionFailoverEngine(
+            paths: paths(), enabled: true, allowsRelay: false, configuredCurrent: a, now: now, unpairedPaths: [b])
+        #expect(engine.skipped[b] == .needsPairing)
+        #expect(engine.noteFailure(.stuck, identityPinned: true, now: now) == .switched(to: c, from: a))
+    }
+
+    @Test("連線時發現這組要配對:標成不可用並立刻換,不再回來")
+    func needsPairingFailureSkipsImmediately() {
+        var engine = makeEngine()
+        #expect(engine.noteFailure(.needsPairing, identityPinned: true, now: now) == .switched(to: b, from: a))
+        #expect(engine.skipped[a] == .needsPairing)
+        _ = engine.noteFailure(.stuck, identityPinned: true, now: now)
+        _ = engine.noteFailure(.stuck, identityPinned: true, now: now)
+        #expect(engine.active != a)
+    }
+
     // MARK: 手動切回
 
     @Test("切回:從優先序第一組重來")

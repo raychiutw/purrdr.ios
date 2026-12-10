@@ -35,11 +35,14 @@ public struct ConnectionFailoverEngine: Sendable, Equatable {
         case identityMismatch
         /// 中繼額度用完或裝置已滿:到 `retryAfter` 之前不可用。
         case relayLimit(retryAfter: Date)
+        /// 這組在這支裝置還沒配對(沒有裝置權杖):換過去只會卡在要配對,所以跳過。
+        case needsPairing
     }
 
     public enum SkipReason: Sendable, Equatable {
         case identityMismatch
         case relayLimit
+        case needsPairing
     }
 
     public enum Decision: Sendable, Equatable {
@@ -60,14 +63,19 @@ public struct ConnectionFailoverEngine: Sendable, Equatable {
     private var blocked: Set<ConnectionID> = []
     private var unavailableUntil: [ConnectionID: Date] = [:]
     private var wasConnected = false
+    private var unpaired: Set<ConnectionID>
+    /// 從上次連上以來換了幾次路(連上歸零):全部連不上時用來讓換路越來越慢,不要兩組輪流狂撥。
+    private var consecutiveSwitches = 0
 
     /// - Parameters:
     ///   - configuredCurrent: 使用者指定的「目前使用」:關閉備援(或只有一組)時就是用它;開啟時只在完全沒有可用組時退回它。
     ///   - startingAt: 不從優先序第一組開始、改從這組開始(連線中途改設定、使用者手動指定目前使用時,不打斷正在用的那條);不在 `paths` 裡就忽略。
     public init(
-        paths: [Path], enabled: Bool, allowsRelay: Bool, configuredCurrent: ConnectionID, now: Date, startingAt: ConnectionID? = nil
+        paths: [Path], enabled: Bool, allowsRelay: Bool, configuredCurrent: ConnectionID, now: Date, startingAt: ConnectionID? = nil,
+        unpairedPaths: Set<ConnectionID> = []
     ) {
         self.paths = paths
+        unpaired = unpairedPaths
         self.enabled = enabled && paths.count >= 2
         self.allowsRelay = allowsRelay
         active = configuredCurrent
@@ -85,6 +93,7 @@ public struct ConnectionFailoverEngine: Sendable, Equatable {
         var result: [ConnectionID: SkipReason] = [:]
         for id in unavailableUntil.keys { result[id] = .relayLimit }
         for id in blocked { result[id] = .identityMismatch }
+        for id in unpaired { result[id] = .needsPairing }
         return result
     }
 
@@ -101,6 +110,16 @@ public struct ConnectionFailoverEngine: Sendable, Equatable {
     public mutating func noteConnected() {
         failures[active] = 0
         wasConnected = true
+        consecutiveSwitches = 0
+    }
+
+    /// 剛換路後,建立新連線前要先等多久:第一輪(每個可用的組各試一次)不等,繞回來之後從 5 秒起倍增、上限 60 秒。
+    /// 沒有它,全部連不上時兩組會輪流無節流地撥號(新連線的退避從頭算,中繼那組還耗額度)。
+    public var switchDelay: Duration {
+        let round = max(paths.count, 1)   // 設定的組數(不隨被擋下的組變動)
+        let extra = consecutiveSwitches - round
+        guard extra >= 0 else { return .zero }
+        return .seconds(min(5 << min(extra, 4), 60))
     }
 
     /// 連上過的連線掉了、要重新建立:從優先序第一組重來。沒連上過(失敗中)的不算,免得一直被重置回第一組。
@@ -117,6 +136,7 @@ public struct ConnectionFailoverEngine: Sendable, Equatable {
     public mutating func switchBack(now: Date) -> Decision {
         failures = [:]
         wasConnected = false
+        consecutiveSwitches = 0
         guard enabled, let first = firstEligible(now: now), first != active else { return .stay }
         return move(to: first)
     }
@@ -127,8 +147,11 @@ public struct ConnectionFailoverEngine: Sendable, Equatable {
         case .connectFailed:
             failures[active, default: 0] += 1
             guard failures[active, default: 0] >= Self.failureThreshold else { return .stay }
+            if let rewound = rewindIfWasConnected(now: now) { return rewound }
         case .stuck:
-            break
+            if let rewound = rewindIfWasConnected(now: now) { return rewound }
+        case .needsPairing:
+            unpaired.insert(active)
         case .identityMismatch:
             blocked.insert(active)
         case .relayLimit(let retryAfter):
@@ -145,7 +168,17 @@ public struct ConnectionFailoverEngine: Sendable, Equatable {
         return move(to: target)
     }
 
+    /// 連上過的連線現在確定連不上了(連續失敗達門檻或卡住):這是重新建立連線,從優先序第一組重來。
+    private mutating func rewindIfWasConnected(now: Date) -> Decision? {
+        guard wasConnected else { return nil }
+        wasConnected = false
+        failures = [:]
+        guard let first = firstEligible(now: now), first != active else { return nil }
+        return move(to: first)
+    }
+
     private mutating func move(to target: ConnectionID) -> Decision {
+        consecutiveSwitches += 1
         let from = active
         failures[from] = 0
         failures[target] = 0
@@ -156,7 +189,7 @@ public struct ConnectionFailoverEngine: Sendable, Equatable {
     private func path(_ id: ConnectionID) -> Path { paths.first { $0.id == id } ?? Path(id: id, isRelay: false) }
 
     private func isEligible(_ path: Path, now: Date) -> Bool {
-        if blocked.contains(path.id) { return false }
+        if blocked.contains(path.id) || unpaired.contains(path.id) { return false }
         if path.isRelay && !allowsRelay { return false }
         if let until = unavailableUntil[path.id], until > now { return false }
         return true

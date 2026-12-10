@@ -521,10 +521,12 @@ public final class HostsModel {
                 notices.append(String(localized: "Relay Mode can’t be used right now (today’s limit or the device limit is reached), so Purrdr skipped it."))
             case .identityMismatch:
                 notices.append(String(localized: "\(name(id)) may not be the same host, so Purrdr won’t use it."))
+            case .needsPairing:
+                notices.append(String(localized: "\(name(id)) isn’t set up on this device yet, so Purrdr skipped it."))
             }
         }
         if status.waitsForIdentity {
-            notices.append(String(localized: "Connect once through your first connection method so Purrdr can check this host before it switches."))
+            notices.append(String(localized: "Reconnect through your first connection method once so Purrdr can check this host before it switches."))
         }
         if status.noneAvailable { notices.append(String(localized: "None of your connection methods can be used right now.")) }
         let kind: HostOverview.FailoverNote.Kind? = status.isFailedOver ? .failedOver : (status.isManualChoice ? .manual : nil)
@@ -565,7 +567,7 @@ public final class HostsModel {
         // 設定 tab 出現時(列表多半已讀到快照),補上還沒設定過的主機的 Agent 設定(#477)。
         for host in hosts where host.enabledAgents == nil { await initializeAgentSettings(for: host.id, isNewHost: false) }
         let targetHost: HostConfiguration?
-        if case .host(let targetID) = target ?? selection { targetHost = hosts.first { $0.id == targetID } } else { targetHost = nil }
+        if case .host(let targetID) = target ?? selection { targetHost = hosts.first { $0.id == targetID }.map(effectiveConfiguration) } else { targetHost = nil }
         guard let host = targetHost, canConnect(host),
             let connection = hostStatusConnection(for: host.id)
         else { return }
@@ -644,7 +646,9 @@ public final class HostsModel {
     }
 
     public var rows: [HostRow] {
-        hosts.map { host in
+        hosts.map { stored in
+            // 備援中時看實際在用的那組(副標、更新指令);存下的設定不變。
+            let host = effectiveConfiguration(stored)
             let update = hostServiceUpdate(for: host.id)
             let subtitle = adapter(for: host).addressDescription(of: host)
             return HostRow(
@@ -1782,11 +1786,29 @@ public final class HostsModel {
     private func failover(for stored: HostConfiguration) -> HostFailover? {
         guard stored.automaticFailover, stored.connections.count >= 2 else {
             failovers[stored.id] = nil
+            failoverStartOverrides[stored.id] = nil
             return nil
         }
-        if let existing = failovers[stored.id], existing.signature == HostFailover.Signature(stored) { return existing }
-        let created = HostFailover(host: stored, startingAt: failoverStartOverrides.removeValue(forKey: stored.id), now: Date())
+        let signature = HostFailover.Signature(stored)
+        var startingAt = failoverStartOverrides.removeValue(forKey: stored.id)
+        if let existing = failovers[stored.id] {
+            if !existing.signature.needsRebuild(for: signature) {
+                existing.signature = signature
+                if let startingAt { existing.engine = existing.rebuiltEngine(for: stored, startingAt: startingAt) }
+                return existing
+            }
+            // 設定變了(重新確認、換了身分):重建並清掉被擋下的組,但不打斷正在用的那條。
+            startingAt = startingAt ?? existing.engine.active
+        }
+        // 沒有權杖的 HTTPS 與中繼組不能當換路的目標(SSH 組由橋接自動配對,不受影響)。
+        let tokens = hostService.tokens
+        let unpaired = Set(
+            stored.connections.filter { entry in
+                entry.connection.method.usesHostService && ((try? tokens.deviceToken(for: stored.id, connection: entry.id)) ?? nil) == nil
+            }.map(\.id))
+        let created = HostFailover(host: stored, startingAt: startingAt, unpaired: unpaired, now: Date())
         failovers[stored.id] = created
+        if let member = members[.host(stored.id)] { attachFailover(to: member, host: .host(stored.id), failover: created) }
         return created
     }
 
@@ -1798,6 +1820,11 @@ public final class HostsModel {
 
     private func attachFailover(to member: HostMember, host: HostSelection) {
         guard case .host(let id) = host, let stored = hosts.first(where: { $0.id == id }), let failover = failover(for: stored) else { return }
+        attachFailover(to: member, host: host, failover: failover)
+    }
+
+    private func attachFailover(to member: HostMember, host: HostSelection, failover: HostFailover) {
+        guard case .host(let id) = host else { return }
         let generation = failover.generation
         member.list.updates.failoverObserver = { [weak self, weak failover] signal in
             guard let self, let failover, failover.generation == generation else { return }
@@ -1825,19 +1852,14 @@ public final class HostsModel {
             decision = failover.engine.noteFailure(.stuck, identityPinned: pinned, now: now)
         case .failed(let error):
             guard let failure = FailoverClassifier.failure(of: error, now: now) else { return }
-            // 連上過的連線掉了:這是重新建立連線,先從優先序第一組重來。
-            let lost = failover.engine.noteConnectionLost(now: now)
-            if case .switched = lost {
-                reason = "connection_lost"
-                decision = lost
-            } else {
-                switch failure {
-                case .identityMismatch: reason = "identity_mismatch"
-                case .relayLimit: reason = "relay_limit"
-                default: break
-                }
-                decision = failover.engine.noteFailure(failure, identityPinned: pinned, now: now)
+            switch failure {
+            case .identityMismatch: reason = "identity_mismatch"
+            case .relayLimit: reason = "relay_limit"
+            case .needsPairing: reason = "needs_pairing"
+            default: break
             }
+            // 連上過的連線:單次失敗不算掉線(引擎要連續 2 次才當作重新建立、回到第一組)。
+            decision = failover.engine.noteFailure(failure, identityPinned: pinned, now: now)
         }
         applyFailover(decision, hostID: hostID, failover: failover, reason: reason)
         failoverRevision += 1
@@ -1865,11 +1887,29 @@ public final class HostsModel {
                     "transport": Self.transportCode(of: target).rawValue,
                 ]))
             // 舊連線關閉、換成新那組重建(退避與計次都屬於各自的連線,所以換路後從頭開始)。
-            connections.drop(hostID)
-            members[.host(hostID)] = nil
-            rebuildMembers()
-            agentList.retryNow()
+            // 全部連不上時,繞回來的換路要先等 `switchDelay`(5 秒起倍增、上限 60 秒):新連線的退避從頭算,不節流兩組會輪流狂撥(中繼還耗額度)。
+            // 等待期間舊成員的訊號因 generation 已變而被丟掉。
+            let delay = failover.engine.switchDelay
+            let generation = failover.generation
+            if delay > .zero {
+                let sleep = sleep
+                Task { @MainActor [weak self, weak failover] in
+                    try? await sleep(delay)
+                    guard let self, let failover, failover.generation == generation, self.failovers[hostID] === failover else { return }
+                    self.rebuildForFailover(hostID)
+                }
+            } else {
+                rebuildForFailover(hostID)
+            }
         }
+    }
+
+    private func rebuildForFailover(_ hostID: UUID) {
+        connections.drop(hostID)
+        members[.host(hostID)] = nil
+        rebuildMembers()
+        agentList.retryNow()
+        failoverRevision += 1
     }
 
     /// 只改這支裝置的連線方式設定(順序、備援開關):存起來、更新清單,不重連。
