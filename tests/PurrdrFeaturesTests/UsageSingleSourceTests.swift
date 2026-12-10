@@ -25,12 +25,13 @@ struct UsageSingleSourceTests {
         #expect(view.contains("display.display = $0"))
     }
 
-    @Test("聊天列表的 Context 小環跟「已用／剩餘」")
-    func contextMeterFollowsDisplay() throws {
-        let meter = try SourceScan.file("AgentProgressViews.swift")
-        #expect(meter.contains("display: PlanUsageModel.Display"))
+    @Test("聊天列上沒有用量環與百分比(#1255);用量只在聊天頂端的環與面板")
+    func chatRowHasNoContextMeter() throws {
         let row = try SourceScan.file("ChatRowView.swift")
-        #expect(row.contains("ContextMeter(percent: percent, display:"))
+        #expect(!row.contains("ContextMeter"))
+        #expect(!row.contains("contextPercent"))
+        let progress = try SourceScan.file("AgentProgressViews.swift")
+        #expect(!progress.contains("struct ContextMeter"))
     }
 
     @Test("「用量顯示」只指已用／剩餘;同意讀取叫「開啟用量讀取」")

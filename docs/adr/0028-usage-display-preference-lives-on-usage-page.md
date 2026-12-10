@@ -20,7 +20,7 @@
 - **詞彙分兩詞**(GLOSSARY「方案用量」更新):
   - **開啟用量讀取**:使用者同意 Purrdr 在主機上安裝讀取方案用量所需的設定(原「開啟用量顯示」)。
   - **用量顯示**:只指「已用／剩餘」這個顯示偏好。
-- **Context 小環跟偏好**:聊天列表的 `ContextMeter` 讀同一份 `UsageDisplaySetting`,與面板、頂列環一致。
+- **Context 小環跟偏好**:聊天列表的 `ContextMeter` 讀同一份 `UsageDisplaySetting`,與面板、頂列環一致。(已被 ADR-0032 後續決定取代:#1255 起聊天列沒有 Context 小環,`ContextMeter` 已刪除,面板與頂列環仍跟偏好。)
 - **週期名稱一組**:頂列環與 VoiceOver 沿用圓環卡的 `PlanUsage.Period.Kind.name`(「5 Hours」「Weekly」,繁中「5 小時」「每週」),不再另有 Current Session、Weekly Limit。
 - **今日推播上限只在帳號頁**(帳號層級資料不掛在每台主機):放在帳號頁「通知裝置」區,主機通知區拿掉。「每日上限」推播的落點本來就是帳號頁(`PushDestination.accountNotifications`),所以點了就看到數字。
 - **空狀態給下一步**:所有主機用量頁沒有資料時寫明「先到主機頁開啟用量讀取」。
