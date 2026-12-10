@@ -414,7 +414,8 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         collectionView.contentInset = target
         collectionView.verticalScrollIndicatorInsets = target
         layout.invalidateLayout()
-        positioning.receive(.topInsetChanged(wasAtTopEdge: wasAtTopEdge))
+        // 有釘住的閱讀錨(往上補讀、重新整理中):位置由「維持錨點」決定,貼頂會在它還原之後把畫面拉回頂端。
+        positioning.receive(.topInsetChanged(wasAtTopEdge: wasAtTopEdge && anchorPin.anchor == nil))
         if wasMeasured, target.bottom != current.bottom {
             positioning.receive(.viewportChanged)
         }
