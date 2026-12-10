@@ -78,28 +78,25 @@ struct ClaudeHooksSection: View {
 }
 
 extension View {
-    /// 開啟或關閉 hook 前的確認對話框(主機設定頁與聊天卡片共用同一套文字與流程)。
-    /// confirmationDialog:anchor 觸發的是掛上它的那個畫面元素,開啟與關閉共用同一個,內容依目前要確認的動作換。
+    /// 開啟 hook 的同意(統一的「寫入主機設定」sheet,每次都問、不記住)與關閉 hook 的確認對話框(主機設定頁與聊天卡片共用)。
+    /// 關閉是點按鈕觸發的破壞性確認 → confirmationDialog;開啟要使用者同意 → 同意 sheet(#1262)。
+    /// confirmationDialog:anchor 觸發的是掛上它的那個畫面元素。
     func claudeHooksConfirmation(_ model: ClaudeHooksSettingsModel) -> some View {
-        confirmationDialog(
-            model.isConfirmingInstall ? Text("Turn On Phone Replies for Claude Code?") : Text("Turn Off the Claude Code Hook?"),
-            isPresented: Binding(get: { model.confirmation != nil }, set: { if !$0 { model.cancelConfirmation() } }),
+        writeHostConsent(
+            .claudeHook, isPresented: model.isConfirmingInstall, idPrefix: "hostStatus.claudeHook.consent",
+            agree: { model.acceptInstall() }, cancel: { model.cancelConfirmation() }
+        )
+        // confirmationDialog:anchor 掛在呼叫端的開關或按鈕上(modifier 套在觸發元素)
+        .confirmationDialog(
+            Text("Turn Off the Claude Code Hook?"),
+            isPresented: Binding(get: { model.confirmation == .turnOff }, set: { if !$0 { model.cancelConfirmation() } }),
             titleVisibility: .visible
         ) {
-            if model.isConfirmingInstall {
-                Button("Turn On") { model.acceptInstall() }
-                    .accessibilityIdentifier("hostStatus.claudeHook.confirmInstall")
-            } else {
-                Button("Turn Off Hook", role: .destructive) { model.acceptTurnOff() }
-                    .accessibilityIdentifier("hostStatus.claudeHook.confirm")
-            }
+            Button("Turn Off Hook", role: .destructive) { model.acceptTurnOff() }
+                .accessibilityIdentifier("hostStatus.claudeHook.confirm")
             Button("Cancel", role: .cancel) { model.cancelConfirmation() }
         } message: {
-            if model.isConfirmingInstall {
-                Text("This lets Claude Code on this host send its questions and approvals to your phone. Purrdr only adds its own item. Your other settings stay the same.")
-            } else {
-                Text("Purrdr stops getting live replies and approval requests from Claude Code. Your own Claude Code settings aren’t changed.")
-            }
+            Text("Purrdr stops getting live replies and approval requests from Claude Code. Your own Claude Code settings aren’t changed.")
         }
     }
 }

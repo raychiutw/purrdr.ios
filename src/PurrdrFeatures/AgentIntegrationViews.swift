@@ -110,53 +110,18 @@ struct AgentIntegrationManualCommand: View {
     }
 }
 
-/// 每台主機同意一次的畫面:列出會改的檔案(照主機端實測),同意前不寫主機。
+/// Agent 整合的同意畫面:用統一的「寫入主機設定」sheet(#1262);**每台主機同意一次**、有「之後再說」(ADR-0020 補遺,與各種 hook 每次都問不同)。
+/// 列出會改的檔案(照主機端實測),同意前不寫主機。
 struct AgentIntegrationConsentSheet: View {
     let model: AgentIntegrationModel
     let agent: AgentID
 
     var body: some View {
-        NavigationStack {
-            List {
-                Section {
-                    Text("Purrdr will set up \(Self.name(of: agent)) on this host so its chats show up here.")
-                        .accessibilityIdentifier("agentIntegration.consent.summary")
-                }
-                Section("What changes on the host") {
-                    ForEach(AgentIntegrationCatalog.touchedFiles(for: agent), id: \.path) { file in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: file.path)
-                                .font(.purrdr(.command))
-                            Text(file.isNew ? "A new file" : "One line is added. Everything else stays.")
-                                .font(.footnote) // help:exempt 同意內容:會在主機上改動的檔案
-                                .foregroundStyle(.secondaryText)
-                        }
-                        .accessibilityElement(children: .combine)
-                    }
-                    .accessibilityIdentifier("agentIntegration.consent.files")
-                }
-                Section {
-                    Button("Agree and Set Up") { Task { await model.confirmConsent() } }
-                        .listAction()
-                        .accessibilityIdentifier("agentIntegration.consent.agree")
-                    Button("Not Now") { model.deferForLater() }
-                        .listAction()
-                        .accessibilityIdentifier("agentIntegration.consent.later")
-                }
-            }
-            .appGroupedList()
-            .navigationTitle("Set Up \(Self.name(of: agent))")
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { model.cancelConsent() }
-                        .accessibilityIdentifier("agentIntegration.consent.cancel")
-                }
-            }
-        }
-        .appSheet(detents: [.medium, .large])
+        WriteHostConsentSheet(
+            consent: .agentIntegration(agent), idPrefix: "agentIntegration.consent",
+            agree: { Task { await model.confirmConsent() } },  // 同意 sheet 的 binding 看 pendingConsent,confirmConsent 開頭才清掉,Task 不會晚於收起
+            cancel: { model.cancelConsent() },
+            later: { model.deferForLater() })
     }
 
     static func name(of agent: AgentID) -> String {

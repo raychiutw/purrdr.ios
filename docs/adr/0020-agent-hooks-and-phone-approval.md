@@ -111,3 +111,12 @@ Codex 的共用 app-server daemon 讓主機服務能收到 Codex 的核准與提
 
 - **Agent 詳細頁(第 4 層)併進 Agent 頁**:每種 Agent 一列(啟用開關加一句狀態,「Needs Setup」仍標在列上),**展開才看設定**,展開內依序「常用、用量讀取、進階」;整合、Claude Code hook、Antigravity 手機核准、Codex 標題設定與 Codex 啟動器同在「進階」,各自的同意仍分開。
 - 「讀取用量」開關只在這裡(ADR-0028 補遺),不在主機頁與用量頁。
+
+## 補遺(2026-12-10):統一的「寫入主機設定」同意 sheet(spec #1260、票 #1262)
+
+- **五處同意畫面形式一致**:Agent 整合、Claude Code hook(設定頁與聊天卡片)、Antigravity 手機核准、Codex 標題設定、Codex 啟動器,一律用同一個 sheet(`WriteHostConsentSheet`,內容 `WriteHostConsent`):摘要、**列出會改的檔案**、必知後果、同意與取消。取代 hook 與 Codex 標題設定的 confirmationDialog、Codex 啟動器的 alert。
+- **記憶規則不變**:hook、Antigravity、Codex 標題與啟動器**每次都問、不記住**;Agent 整合**每台主機同意一次**並有「之後再說」(sheet 多一顆)。票文「每次都問、不記住」與 Agent 整合現有規則衝突時,**採本 ADR 條文**(整合維持每台主機一次)。
+- **修訂 Claude hook「不需要檔案清單」的理由(上方 #989 第 (2) 點)**:統一元件要求列出會改的檔案,Claude hook 現在也列 `~/.claude/settings.json`;「每次都問、不記住」不變。
+- **關閉仍是 confirmationDialog**(點按鈕觸發的破壞性確認,DESIGN「確認元件」)。
+- 同意按鈕同步呼叫 `accept…()`(#1002)。Codex 啟動器新增 `acceptInstall()`(同步離開確認狀態再開 Task)。
+- 檔案路徑照主機端實測;**Antigravity 的 `~/.gemini/config/hooks.json` 與 Codex 啟動器、Codex 標題設定的備註檔未經主機端逐項核對**,待 purrdr.host 回報實際路徑後校正。
