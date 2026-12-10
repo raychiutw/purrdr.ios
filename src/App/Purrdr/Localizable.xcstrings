@@ -24863,13 +24863,24 @@
         }
       }
     },
-    "Connect once through your first connection method so Purrdr can check this host before it switches." : {
+    "Reconnect through your first connection method once so Purrdr can check this host before it switches." : {
       "extractionState" : "manual",
       "localizations" : {
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "請先用第一種連線方式連上一次，讓 Purrdr 確認這台主機後，才會自動換連線方式。"
+            "value" : "請用第一種連線方式重新連線一次，讓 Purrdr 確認這台主機後，才會自動換連線方式。"
+          }
+        }
+      }
+    },
+    "%@ isn’t set up on this device yet, so Purrdr skipped it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這支裝置還沒設定好「%@」，所以 Purrdr 跳過它。"
           }
         }
       }
