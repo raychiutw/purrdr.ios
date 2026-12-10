@@ -251,6 +251,8 @@ struct TerminalParityTests {
         shells.push(.replay(TerminalReplay(columns: 80, rows: 24, bytes: Data("x".utf8))), to: "sh1")
         // 重播後穩定計時(30 秒)被排上並到點。
         await LoginShellModelTests.eventually { await sleeper.requested.contains { $0 >= .seconds(30) } }
+        // 計時被請求不等於歸零已套用(sleep 返回後還要回到 main actor):等效果本身,不靠排程碰運氣。
+        await LoginShellModelTests.eventually { model.reattachFailures == 0 }
         shells.push(.detached(reason: "too_slow"), to: "sh1")
         await LoginShellModelTests.eventually { shells.read { $0.attaches.count } == 2 }
         let delays = await sleeper.requested.filter { $0 >= .seconds(1) && $0 < .seconds(30) }
