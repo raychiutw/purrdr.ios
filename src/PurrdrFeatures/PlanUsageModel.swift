@@ -42,15 +42,11 @@ public struct PlanUsageHostWrite: Sendable {
     public var install: @Sendable () async throws -> Void
     /// 還原並撤銷同意。
     public var restore: @Sendable () async throws -> Void
-    /// 主機上已裝的包裝是不是舊版(最近一次讀取時看到的,不碰主機);`nil` 時不檢查(#388)。
-    public var isOutdated: (@Sendable () async -> Bool)?
 
     public init(
         isGranted: @escaping @Sendable () -> Bool, inspect: @escaping @Sendable () async throws -> String,
-        install: @escaping @Sendable () async throws -> Void, restore: @escaping @Sendable () async throws -> Void,
-        isOutdated: (@Sendable () async -> Bool)? = nil
+        install: @escaping @Sendable () async throws -> Void, restore: @escaping @Sendable () async throws -> Void
     ) {
-        self.isOutdated = isOutdated
         self.isGranted = isGranted
         self.inspect = inspect
         self.install = install
@@ -349,30 +345,23 @@ public final class PlanUsageModel {
         }
     }
 
-    /// 主機上已裝的 Claude 用量包裝是舊版(例如舊的 Windows 版會在原 status line 的輸入前多一個 BOM):提示重新安裝。
-    /// 不會靜默覆寫:要經 `requestWrapperUpdate()` → 使用者確認 → `confirm()`,與第一次安裝同一個同意流程(#388)。
-    public private(set) var wrapperUpdateAvailable = false
-
-    /// 使用者要更新舊的包裝:同意前的檢查,再請使用者確認(安裝可重複執行,只換掉腳本)。
-    public func requestWrapperUpdate() async {
-        guard wrapperUpdateAvailable, canTurnOff, let hostWrite = source(host, agent)?.hostWrite else { return }
-        message = nil
-        query?.cancel()
-        query = nil
-        let previous = state
-        state = .checking
-        await whileSelected(hostWrite.inspect) { user in
-            state = .confirming(user: user)
-        } failure: { error in
-            state = previous
-            message = Self.describe(error, agent: agent)
-        }
+    /// 同意 sheet 的同意鈕:**同步**離開確認狀態、再開 Task 安裝(#1002;與 `CodexLauncherModel.acceptInstall()` 同一慣例)。
+    /// sheet 收起時的 `cancelConsent()` 看到的已是 `.installing`,不會把狀態改回去。
+    @discardableResult
+    public func acceptConsent() -> Task<Void, Never>? {
+        guard case .confirming = state, let hostWrite = source(host, agent)?.hostWrite else { return nil }
+        state = .installing
+        return Task { await runInstall(hostWrite) }
     }
 
     /// 使用者確認：安裝(重新讀取設定，以最新內容為準)並記住同意，再查一次。
     public func confirm() async {
         guard case .confirming = state, let hostWrite = source(host, agent)?.hostWrite else { return }
         state = .installing
+        await runInstall(hostWrite)
+    }
+
+    private func runInstall(_ hostWrite: PlanUsageHostWrite) async {
         await whileSelected(hostWrite.install) {
             state = .loading
             await refresh()
@@ -392,8 +381,7 @@ public final class PlanUsageModel {
         state = .turningOff
         await whileSelected(hostWrite.restore) {
             message = nil
-            wrapperUpdateAvailable = false
-            state = .needsConsent
+                state = .needsConsent
         } failure: { error in
             state = previous
             message = Self.describe(error, agent: agent)
@@ -465,7 +453,6 @@ public final class PlanUsageModel {
     private func restart() {
         stop()
         message = nil
-        wrapperUpdateAvailable = false
         guard !agents.isEmpty else {
             state = .noAgentEnabled
             return
@@ -532,7 +519,6 @@ public final class PlanUsageModel {
             case .success(nil): state = .noData
             case .failure(let error): state = .failed(PlanUsageFailure(error, agent: agent))
             }
-            if case .success = outcome { wrapperUpdateAvailable = await source.hostWrite?.isOutdated?() ?? false }
         }
     }
 }

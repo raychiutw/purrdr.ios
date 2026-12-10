@@ -268,7 +268,7 @@ final class HostMenuUITests: XCTestCase {
         // Claude 經主機服務的 API 直接是圓環卡(#793),不必開啟用量顯示。
         let claude = app.element("usage.card.claudeCode.fiveHour")
         XCTAssertTrue(app.scrollIntoView(claude, search: .down, limit: 10, timeout: 10), "用量區沒有 Claude Code 圓環卡")
-        XCTAssertFalse(app.buttons["usage.enable.claudeCode"].exists, "Claude 用量走 API,不該要求開啟用量顯示(#793)")
+        XCTAssertFalse(app.element("usage.openAgents.claudeCode").exists, "Claude 用量走 API,用量區不該導去開啟用量讀取(#793)")
         XCTAssertFalse(app.buttons["usage.capture.claudeCode"].exists, "首頁還有單獨用量頁的入口")
         XCTAssertFalse(app.buttons["hosts.settings.usageCapture"].exists, "舊的用量擷取入口還在")
 

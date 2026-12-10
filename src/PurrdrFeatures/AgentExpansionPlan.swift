@@ -26,15 +26,22 @@ struct AgentExpansionPlan: Equatable {
 
     /// 展開內由上到下的組別。
     var groups: [Group] {
-        var result: [Group] = [.common]
+        var result: [Group] = []
+        if !common.isEmpty || needsEnable { result.append(.common) }
         if usageReading != .none { result.append(.usageReading) }
         if !advanced.isEmpty { result.append(.advanced) }
         return result
     }
 
-    static func make(agent: AgentID, isEnabled: Bool, showsIntegration: Bool, isReadOnly: Bool) -> AgentExpansionPlan {
+    /// 展開裡沒有任何內容(列上的狀態已說完):整個展開列不顯示。
+    var isEmpty: Bool { groups.isEmpty && !readOnlyNote }
+
+    /// `detectionMissing`:偵測結果是「沒找到」才在常用列出(列上的狀態已說「在主機上找到」,不重複)。
+    static func make(
+        agent: AgentID, isEnabled: Bool, detectionMissing: Bool = false, showsIntegration: Bool, isReadOnly: Bool
+    ) -> AgentExpansionPlan {
         var plan = AgentExpansionPlan()
-        plan.common = [.detection]
+        if detectionMissing { plan.common = [.detection] }
         // 沒啟用:不顯示會寫主機的設定項目,先請使用者開啟。
         guard isEnabled else {
             plan.needsEnable = true

@@ -628,7 +628,7 @@ final class DailySmokeUITests: XCTestCase {
             // 用量(#743):用量區直接是圓環卡,沒有單獨的用量頁;多個 Agent 時在用量區切換,預設 Claude Code。
             // Claude 經主機服務的 API 讀(#793、ADR-0023),不必先開啟用量顯示、也不改主機設定。
             XCTAssertTrue(app.element("usage.card.claudeCode.fiveHour").waitUntilExists(timeout: 10), "主機 tab 的用量區沒有 Claude Code 圓環卡(#793)")
-            XCTAssertFalse(app.buttons["usage.enable.claudeCode"].exists, "Claude 用量走 API,不該再要求開啟用量顯示(#793)")
+            XCTAssertFalse(app.element("usage.openAgents.claudeCode").exists, "Claude 用量走 API,用量區不該導去開啟用量讀取(#793)")
             XCTAssertFalse(app.buttons["usage.capture.claudeCode"].exists, "首頁還有單獨用量頁的入口(#743)")
             XCTAssertTrue(app.element("usage.agent").exists, "有多個 Agent 時用量區沒有 Agent 選擇")
             app.buttons["Codex"].firstMatch.tap()

@@ -314,11 +314,13 @@ extension XCUIApplication {
     func expandHostAgent(_ canonicalName: String, expandAdvanced: Bool = true, file: StaticString = #filePath, line: UInt = #line) {
         let row = element("hosts.agents.row.\(canonicalName)")
         XCTAssertTrue(scrollIntoView(row, search: .both, limit: 10, timeout: 10), "Agent 頁沒有 \(canonicalName)", file: file, line: line)
-        let common = element("hosts.agents.\(canonicalName).group.common")
-        if !common.waitUntilExists(timeout: 2) {
-            row.tap()
-            XCTAssertTrue(scrollIntoView(common, search: .both, limit: 8, timeout: 10), "沒有展開 \(canonicalName)", file: file, line: line)
-        }
+        // 展開內一定有「用量讀取」組(Claude、Codex、Antigravity 都有)。
+        let content = element("hosts.agents.\(canonicalName).group.usage")
+        // 先看展開狀態(系統 DisclosureGroup 的 value:expanded／collapsed)再決定點不點,不靠等待逾時。
+        let state = (row.value as? String)?.lowercased() ?? ""
+        let isExpanded = state.contains("collapsed") ? false : state.contains("expanded") ? true : content.exists
+        if !isExpanded { row.tap() }
+        XCTAssertTrue(scrollIntoView(content, search: .both, limit: 8, timeout: 10), "沒有展開 \(canonicalName)", file: file, line: line)
         if expandAdvanced {
             let advanced = element("hosts.agents.\(canonicalName).advanced")
             if scrollIntoView(advanced, search: .down, limit: 8, timeout: 3) { advanced.tap() }

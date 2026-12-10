@@ -468,6 +468,17 @@
         }
       }
     },
+    "%@ Settings" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 設定"
+          }
+        }
+      }
+    },
     "%@ tokens" : {
       "extractionState" : "manual",
       "localizations" : {

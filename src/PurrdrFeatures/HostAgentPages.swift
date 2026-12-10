@@ -81,11 +81,16 @@ struct HostAgentsPage: View {
                 ForEach(model.rows) { row in
                     Section {
                         header(row)
-                        DisclosureGroup(isExpanded: expansion(for: row)) {
-                            expandedContent(row)
-                        } label: {
-                            Text("Settings")
-                                .accessibilityIdentifier("hosts.agents.row.\(row.agent.canonicalName)")
+                        if !plan(for: row).isEmpty {
+                            DisclosureGroup(isExpanded: expansion(for: row)) {
+                                expandedContent(row)
+                            } label: {
+                                // 帶 Agent 名,VoiceOver 才分得出是哪一種 Agent 的展開。
+                                Text("\(row.name) Settings")
+                                    .accessibilityIdentifier("hosts.agents.row.\(row.agent.canonicalName)")
+                                    // 展開狀態寫成 value:UI 測試靠它決定要不要點(系統沒有公開)。
+                                    .accessibilityValue(Text(verbatim: expansion(for: row).wrappedValue ? "expanded" : "collapsed"))
+                            }
                         }
                     }
                 }
@@ -101,9 +106,7 @@ struct HostAgentsPage: View {
             if antigravityUsage == nil, model.rows.contains(where: { $0.agent == .agy }) {
                 antigravityUsage = usageSections?.planUsage(host, .agy)
             }
-            antigravityUsage?.appeared()
         }
-        .onDisappear { antigravityUsage?.disappeared() }
         // Agent 整合的同意畫面(#828):每台主機同意一次;對話框掛在觸發安裝的這一頁。
         .agentIntegrationConsent(integration)
         // 寫入主機設定的同意 sheet 掛在整頁,不掛在 List 的列上(#1262);
@@ -184,7 +187,7 @@ struct HostAgentsPage: View {
 
     private func plan(for row: HostAgentSettingsModel.Row) -> AgentExpansionPlan {
         .make(
-            agent: row.agent, isEnabled: row.isEnabled,
+            agent: row.agent, isEnabled: row.isEnabled, detectionMissing: row.detection == .notDetected,
             showsIntegration: integration.map { showsIntegration(row, $0) } ?? false, isReadOnly: isReadOnly)
     }
 
@@ -323,7 +326,7 @@ private struct AgentHookConsents: ViewModifier {
             case .antigravityUsage:
                 WriteHostConsentSheet(
                     consent: .antigravityUsage, idPrefix: "hosts.agents.agy.usage.consent",
-                    agree: { Task { await usage?.confirm() } }, cancel: { usage?.cancelConsent() })
+                    agree: { usage?.acceptConsent() }, cancel: { usage?.cancelConsent() })
             }
         }
     }

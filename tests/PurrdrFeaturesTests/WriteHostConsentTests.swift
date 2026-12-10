@@ -104,18 +104,18 @@ struct WriteHostConsentTests {
         }
     }
 
-    /// 違規:`writeHostConsent(…)` 括號內把 `accept…()` 包進 `Task`(括號內的引數閉包,`blocks(after:)` 只認尾隨閉包,所以自己走 token)。
+    /// 違規:`writeHostConsent(…)` 括號內把動作包進 `Task`(不論呼叫什麼)(括號內的引數閉包,`blocks(after:)` 只認尾隨閉包,所以自己走 token)。
     static func taskWrappedAccepts(in file: SourceFile) -> [SourceMatch] {
         var found: [SourceMatch] = []
         for match in mountNames.flatMap({ file.matches($0) }) {
             let t = file.tokens
             let open = match.range.upperBound
             guard open < t.count, t[open].text == "(", let close = SourceScanner.closer(of: open, in: t) else { continue }
+            // 括號內(agree、cancel)任何 `Task { … }` 都違規:不只 `accept…()`,`Task { await model.confirm() }` 一樣會落空。
+            // 例外:Agent 整合的 `confirmConsent()`——它的 sheet binding 看 pendingConsent、開頭才清掉,Task 不會晚於收起。
             for i in open ..< close where t[i].kind == .identifier && t[i].text == "Task" {
-                for j in i ..< close
-                where t[j].kind == .identifier && t[j].text.hasPrefix("accept") && j > 0 && t[j - 1].text == "." {
-                    found.append(SourceMatch(file: file.name, line: t[j].line, range: j ..< j + 1))
-                }
+                if t[i ..< close].contains(where: { $0.kind == .identifier && $0.text == "confirmConsent" }) { continue }
+                found.append(SourceMatch(file: file.name, line: t[i].line, range: i ..< i + 1))
             }
         }
         return found

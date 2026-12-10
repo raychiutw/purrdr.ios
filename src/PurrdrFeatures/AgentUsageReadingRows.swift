@@ -40,6 +40,9 @@ struct AgentUsageReadingRows: View {
         }
         .disabled(isDisabled || !canChange(model))
         .accessibilityIdentifier("hosts.agents.\(key).usage.toggle")
+        // 只在這一列顯示(Agent 啟用且展開)時才查用量,離開就停;進頁面不會替沒展開的 Agent 查。
+        .onAppear { model.appeared() }
+        .onDisappear { model.disappeared() }
         if let message = model.message {
             ErrorLabel(message.text, area: "AgentUsageReading", error: message.descriptor)
                 .font(.footnote) // help:exempt 錯誤訊息,非說明
