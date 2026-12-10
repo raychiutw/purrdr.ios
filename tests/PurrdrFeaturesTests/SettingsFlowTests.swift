@@ -47,6 +47,19 @@ struct SettingsFlowTests {
         #expect(flow.path == [.host(.host(Self.studioID))], "返回回到主機詳細頁,不是設定根頁")
     }
 
+    @Test("從用量頁或聊天用量面板開某台主機的 Agent 頁(#1267):[主機詳細頁, Agent],返回回主機頁,深度 3")
+    func openingAgentsReplacesPathWithHostThenAgents() {
+        let flow = SettingsFlow()
+        flow.path = [.allUsage]
+
+        flow.openAgents(of: Self.studioID)
+
+        #expect(flow.path == [.host(.host(Self.studioID)), .agents(.host(Self.studioID))])
+        #expect(flow.path.count + 1 <= 3)
+        flow.finishCurrentPage()
+        #expect(flow.path == [.host(.host(Self.studioID))])
+    }
+
     @Test("新增主機引導最後一頁點「Pair This Host First」:換成那台主機的配對引導")
     func pairingFromGuideReplacesPath() {
         let flow = SettingsFlow()

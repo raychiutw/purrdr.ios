@@ -414,6 +414,13 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.scrollIntoView(allUsage, search: .down) || allUsage.exists, "設定根頁沒有所有主機用量(#389)")
             allUsage.tap()
             XCTAssertTrue(app.element("crossHostUsage.display").waitUntilExists(timeout: 10), "所有主機用量沒有用量顯示的「已用／剩餘」(#389)")
+            // 「!」說明鈕(#1153):頁頂點開單一路徑說明頁,按「完成」關閉、回到原處。
+            let help = app.buttons["help.usageReading"]
+            XCTAssertTrue(help.waitUntilExists(timeout: 5), "用量頁沒有「!」說明鈕")
+            help.tap()
+            XCTAssertTrue(app.element("help.sheet.usageReading").waitUntilExists(timeout: 5), "點「!」沒有開出說明頁")
+            app.buttons["help.done"].tap()
+            XCTAssertTrue(app.element("help.sheet.usageReading").waitUntilGone(timeout: 5), "按「完成」說明頁沒有關閉")
             back(app)
             app.openSettingsTab()
             // 根頁往下捲過(上一步把列捲到「結束 Demo」膠囊上方),帳號卡在畫面外時是 lazy,先捲回最上面。
@@ -625,24 +632,10 @@ final class DailySmokeUITests: XCTestCase {
             // 兩台主機同時存在時選取中的不一定是 Studio Mac(連不上的 Build Box 沒有用量):在設定明確點 Studio Mac(不改選取中主機)。
             app.openHostDetail("Studio Mac")
             XCTAssertTrue(app.element("hosts.status").waitUntilExists(timeout: 10), "沒有連線狀態")
-            // 用量(#743):用量區直接是圓環卡,沒有單獨的用量頁;多個 Agent 時在用量區切換,預設 Claude Code。
-            // Claude 經主機服務的 API 讀(#793、ADR-0023),不必先開啟用量顯示、也不改主機設定。
-            XCTAssertTrue(app.element("usage.card.claudeCode.fiveHour").waitUntilExists(timeout: 10), "主機 tab 的用量區沒有 Claude Code 圓環卡(#793)")
-            XCTAssertFalse(app.element("usage.openAgents.claudeCode").exists, "Claude 用量走 API,用量區不該導去開啟用量讀取(#793)")
+            // 用量(#743、#1267):主機首頁沒有用量區與圓環卡,用量只有設定根頁的「用量」頁。
+            XCTAssertFalse(app.element("usage.card.claudeCode.fiveHour").exists, "主機首頁不該有用量圓環卡(#1267)")
+            XCTAssertFalse(app.element("usage.agent").exists, "主機首頁不該有用量區的 Agent 選擇")
             XCTAssertFalse(app.buttons["usage.capture.claudeCode"].exists, "首頁還有單獨用量頁的入口(#743)")
-            XCTAssertTrue(app.element("usage.agent").exists, "有多個 Agent 時用量區沒有 Agent 選擇")
-            app.buttons["Codex"].firstMatch.tap()
-            let codexCard = app.element("usage.card.codex.fiveHour")
-            XCTAssertTrue(app.scrollIntoView(codexCard, search: .both, limit: 10, timeout: 10), "主機 tab 的用量區沒有 Codex 5 小時圓環卡")
-            XCTAssertTrue(codexCard.label.contains("Resets"), "圓環卡沒有重置時間:\(codexCard.label)")
-            // 「!」說明鈕(#1153,未在本機執行):用量區標題尾端點開單一路徑說明頁,按「完成」關閉、回到原處。
-            let help = app.buttons["help.usageReading"]
-            XCTAssertTrue(app.scrollIntoView(help, search: .up, limit: 10, timeout: 5), "用量區沒有「!」說明鈕")
-            help.tap()
-            XCTAssertTrue(app.element("help.sheet.usageReading").waitUntilExists(timeout: 5), "點「!」沒有開出說明頁")
-            app.buttons["help.done"].tap()
-            XCTAssertTrue(app.element("help.sheet.usageReading").waitUntilGone(timeout: 5), "按「完成」說明頁沒有關閉")
-            XCTAssertTrue(help.waitUntilExists(timeout: 5), "關掉說明頁後沒有回到用量區")
             // 沒有 Plus 也能用通知(#675):不再鎖定;沒登入帳號時通知區是「需要登入帳號」(#742)。
             XCTAssertFalse(app.buttons["hosts.tool.notifications.locked"].exists, "通知不再需要 Plus,不該鎖定")
             app.openHostNotifications()
@@ -675,11 +668,14 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.scrollIntoView(codex, search: .up, limit: 12, timeout: 10), "回不到 Codex 開關")
             XCTAssertTrue(codex.waitUntilExistsAndSettled(timeout: 5), "Codex 開關沒有穩定")
             XCTAssertTrue(codex.setSwitch(to: "0"), "Codex 開關沒有關掉")
+            // 結果看用量頁(#1267):回到設定根頁,關掉的 Codex 不在,Claude 還在。
             app.goBackOnePage()
-            XCTAssertTrue(app.scrollIntoView(app.element("usage.card.claudeCode.fiveHour"), search: .up, limit: 12, timeout: 5), "Claude 用量被一起關掉了")
-            XCTAssertFalse(app.element("usage.card.codex.fiveHour").waitUntilExists(timeout: 2), "關掉 Codex 後用量區還列著它")
-            // Demo 主機偵測得到 Antigravity,所以選擇裡還有 Claude Code 與它;關掉的 Codex 不在選擇裡。
-            XCTAssertTrue(app.buttons["Codex"].waitUntilGone(timeout: 5), "關掉 Codex 後 Agent 選擇還列著它")
+            app.goBackOnePage()
+            app.openUsagePage()
+            XCTAssertTrue(app.scrollIntoView(app.element("usage.card.claudeCode.fiveHour"), search: .up, limit: 12, timeout: 10), "Claude 用量被一起關掉了")
+            XCTAssertFalse(app.element("usage.card.codex.fiveHour").waitUntilExists(timeout: 2), "關掉 Codex 後用量頁還列著它")
+            app.goBackOnePage()
+            app.openHostDetail("Studio Mac")
         }
         step("主機頁(#855):外觀是子頁、連線方式是第 3 階、移除主機只有最底一個入口") {
             let appearance = app.element("hosts.appearance")

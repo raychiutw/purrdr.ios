@@ -290,6 +290,16 @@ extension XCUIApplication {
         XCTAssertTrue(element("hosts.status").waitUntilExists(timeout: 10), "沒有開出主機詳細頁", file: file, line: line)
     }
 
+    /// 設定根頁 → 「用量」列,推入用量頁(#1267:全 app 唯一的用量頁,所有主機合併)。
+    @MainActor
+    func openUsagePage(file: StaticString = #filePath, line: UInt = #line) {
+        openSettingsTab(file: file, line: line)
+        let row = buttons["hosts.allUsage"].firstMatch
+        XCTAssertTrue(scrollIntoView(row, search: .down) || row.exists, "設定根頁沒有用量入口", file: file, line: line)
+        row.tap()
+        XCTAssertTrue(element("crossHostUsage.display").waitUntilExists(timeout: 10), "沒有開出用量頁", file: file, line: line)
+    }
+
     /// 主機詳細頁 → 「通知」列,推入通知子頁(#854)。
     @MainActor
     func openHostNotifications(file: StaticString = #filePath, line: UInt = #line) {

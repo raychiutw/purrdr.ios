@@ -22,6 +22,8 @@ struct SettingsTab: View {
     @Binding var addHost: Bool
     /// 要直接開所有主機用量頁(點了方案用量通知或聊天面板的入口);開啟後清掉。
     @Binding var openAllUsage: Bool
+    /// 要直接開某台主機的 Agent 頁(聊天用量面板的「開啟用量讀取」,#1267);開啟後清掉。
+    @Binding var openAgentsHostID: UUID?
     /// 要直接開某台主機的詳細頁(`purrdr://settings/host/<id>`);開啟後清掉。
     @Binding var openHostID: UUID?
     /// 要直接開帳號頁(點了每日上限通知);開啟後清掉。
@@ -75,6 +77,8 @@ struct SettingsTab: View {
         .onChange(of: addHost) { openPendingAdd() }
         .onAppear(perform: openPendingAllUsage)
         .onChange(of: openAllUsage) { openPendingAllUsage() }
+        .onAppear(perform: openPendingAgents)
+        .onChange(of: openAgentsHostID) { openPendingAgents() }
         .onAppear(perform: openPendingHost)
         .onChange(of: openHostID) { openPendingHost() }
         .onAppear(perform: openPendingAccount)
@@ -228,7 +232,10 @@ struct SettingsTab: View {
             case .loginShell(let selection):
                 LoginShellTool(hosts: hosts, host: selection)
             case .allUsage:
-                CrossHostUsageView(model: hosts.screens.crossHostUsage(), display: hosts.usageDisplay)
+                CrossHostUsageView(
+                    model: hosts.screens.crossHostUsage(), display: hosts.usageDisplay,
+                    guide: UsageSetupGuide.guide(
+                        hosts: hosts.settingsHostSelections.map { ($0, hosts.overview(for: $0)?.name ?? "", hosts.canTurnOnUsageReading(on: $0)) }))
             case .account:
                 accountPage
             case .plus:
@@ -412,6 +419,13 @@ struct SettingsTab: View {
         flow.path = [.allUsage]
     }
 
+    private func openPendingAgents() {
+        guard let id = openAgentsHostID else { return }
+        openAgentsHostID = nil
+        guard hosts.canOpenInSettings(id) else { return }
+        flow.openAgents(of: id)
+    }
+
     private func openPendingAccount() {
         guard openAccountPage else { return }
         openAccountPage = false
@@ -447,8 +461,6 @@ private struct SettingsRootView: View {
     let flow: SettingsFlow
     let actionError: DisplayedError?
     let settings: GeneralSettings
-
-    @Environment(\.usageSections) private var usage
 
     private var generalCategories: [GeneralSettingsCategory] {
         GeneralSettingsCategory.categories(
@@ -489,13 +501,11 @@ private struct SettingsRootView: View {
                     Text("Hosts")
                         .foregroundStyle(.secondaryText)
                 }
-                if usage != nil, hosts.hasAnyPlanUsageSource {
-                    Section {
-                        NavigationLink(value: SettingsRoute.allUsage) {
-                            HostRowLabel(title: "Usage on All Hosts")
-                        }
-                        .accessibilityIdentifier("hosts.allUsage")
+                Section {
+                    NavigationLink(value: SettingsRoute.allUsage) {
+                        Label("Usage", systemImage: "gauge.with.dots.needle.50percent")
                     }
+                    .accessibilityIdentifier("hosts.allUsage")
                 }
                 Section {
                     ForEach(generalCategories, id: \.self) { category in

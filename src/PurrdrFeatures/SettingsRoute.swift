@@ -223,6 +223,11 @@ final class SettingsFlow {
         path = [.host(.host(id)), .hostService(id)]
     }
 
+    /// 從用量頁空狀態或聊天用量面板開某台主機的 Agent 頁(#1267、ADR-0029):換成 [主機詳細頁, Agent],返回回到主機頁,深度 3。
+    func openAgents(of id: UUID) {
+        path = [.host(.host(id)), .agents(.host(id))]
+    }
+
     /// 引導最後一頁的「Pair This Host First」:換成那台主機的配對引導。
     func openPairing(of id: UUID) {
         path = [.host(.host(id)), .pairGuide(id)]
