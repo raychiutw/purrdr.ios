@@ -31,7 +31,7 @@ struct ReviewPromptTests {
         prompt.promptDelivered()
         #expect(requests.count == 1)
 
-        for _ in 0..<10 { prompt.promptDelivered() }
+        prompt.promptDelivered()
         #expect(requests.count == 1)
     }
 

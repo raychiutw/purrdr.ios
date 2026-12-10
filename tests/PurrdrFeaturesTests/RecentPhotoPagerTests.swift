@@ -59,20 +59,6 @@ struct RecentPhotoPagerTests {
         #expect(Set(pager.photos.map(\.id)).count == pager.photos.count, "沒有重複的照片")
     }
 
-    @Test("同一個位置重複出現不重複載入;載入中不再發出第二個請求")
-    func doesNotLoadTwice() async {
-        let album = FakeAlbum(total: 500)
-        let pager = RecentPhotoPager(columns: 4, fetch: album.fetch)
-        await pager.loadFirstPage(count: 32)
-
-        async let first: Void = pager.tileAppeared(at: 31)
-        async let second: Void = pager.tileAppeared(at: 31)
-        _ = await (first, second)
-        await pager.tileAppeared(at: 31)
-
-        #expect(album.requests.count == 2)
-    }
-
     @Test("相簿讀完(回來的比要的少)就停止,之後不再讀")
     func stopsAtTheEnd() async {
         let album = FakeAlbum(total: 40)

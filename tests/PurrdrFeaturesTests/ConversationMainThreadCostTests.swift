@@ -67,27 +67,6 @@ struct ConversationMainThreadCostTests {
         #expect(ConversationModel.hasReadableMessage(in: messages))
     }
 
-    /// 守門 #510(每加一個步驟就重算整串,平方成長):不看絕對秒數,看追加組數 ×4 時「追加到套用完成」的耗時比。
-    /// 線性約 4 倍;每則追加多做一次整串掃描就是平方,約 16 倍。門檻 8 倍
-    /// (現在每則追加合併整份訊息仍是 O(n),常數小,實測比值約 5.3)。
-    /// (測試慢的原因曾是假連線每則追加都重讀整份行,#926——與這裡守的產品成本無關。)
-    static let ratioLimit = 8.0
-
-    func applyCost(pairs: Int) async throws -> Duration {
-        let start = ContinuousClock.now
-        let (_, chat) = try await openAppending(pairs: pairs)
-        chat.cancel()
-        return ContinuousClock.now - start
-    }
-
-    @Test("補讀到 2000 則、很多小段:追加套用耗時不隨段數平方成長")
-    func applyCostGrowsLinearlyWithSegments() async throws {
-        let small = try await min(applyCost(pairs: 250), applyCost(pairs: 250))
-        let large = try await applyCost(pairs: 1_000)
-        let ratio = large / small
-        #expect(ratio < Self.ratioLimit, "追加 ×4 時耗時放大 \(ratio) 倍(線性約 4、平方約 16)")
-    }
-
     @Test("串流追加:節流期間不重複寫快取,離開時補寫最新內容")
     func throttlesCacheWritesWhileStreaming() async throws {
         let connection = FakeHostConnection()

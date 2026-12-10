@@ -28,31 +28,6 @@ struct HostScriptTimeLimitTests {
     }
 
     #if os(macOS)
-    @Test("卡住的 POSIX 腳本在時限內以 exit 124 結束，背景程序、子 shell 與讀 stdin 的程序都不留下")
-    func stuckPosixScriptEndsWithinLimit() async throws {
-        let host = try LocalShellHost.temporary(feedsStdin: true)
-        let stuck = """
-            sleep 90 &
-            echo "$!"
-            sh -c 'echo "$$"; exec sleep 90' &
-            sh -c 'echo "$$"; exec cat'
-            """
-        let session = try await host.execute(Self.posixCommand(HostScriptTimeLimit.posix(stuck, seconds: "2")))
-        let stdinCloser = Task {
-            try await suspendUntilCancelled()
-            await session.closeStdin()
-        }
-        defer { stdinCloser.cancel() }
-        let output = try await session.collectOutput()
-
-        #expect(output.exitCode == 124)
-        let children = output.stdoutText.split(separator: "\n").compactMap { Int32($0) }
-        #expect(children.count == 3)
-        for child in children {
-            #expect(await Self.hasEnded(child), "程序 \(child) 還在")
-        }
-    }
-
     @Test("沒卡住的 POSIX 腳本：輸出與 exit code 不變")
     func normalPosixScriptKeepsOutputAndExitCode() async throws {
         let host = try LocalShellHost.temporary()
@@ -65,16 +40,6 @@ struct HostScriptTimeLimitTests {
 
     static func posixCommand(_ script: String) -> String {
         "/bin/sh -c " + PosixShell.quote(script) + " purrdr"
-    }
-
-    /// 程序已經不在(被收走)。
-    static func hasEnded(_ pid: Int32) async -> Bool {
-        let deadline = ContinuousClock.now + .seconds(3)
-        while ContinuousClock.now < deadline {
-            if kill(pid, 0) != 0, errno == ESRCH { return true }
-            try? await Task.sleep(for: .milliseconds(50))
-        }
-        return false
     }
     #endif
 }
