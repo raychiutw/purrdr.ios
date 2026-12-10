@@ -1316,7 +1316,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "一則 Purrdr 的小備註,之後才能還原"
+            "value" : "一則 Purrdr 的小備註，之後才能還原"
           }
         }
       }
@@ -4121,7 +4121,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Codex 的聊天會在 Purrdr 正確顯示,也能在手機上核准。"
+            "value" : "Codex 的聊天會在 Purrdr 正確顯示，也能在手機上核准。"
           }
         }
       }
@@ -11673,7 +11673,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "開啟後,Antigravity 要執行的每個指令都會先問你的手機,連它原本會自己執行的也一樣。"
+            "value" : "開啟後，Antigravity 要執行的每個指令都會先問你的手機，連它原本會自己執行的也一樣。"
           }
         }
       }
@@ -13676,7 +13676,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Purrdr 會在這台主機加一個小型 Codex 啟動器,讓每個 Codex 聊天正確顯示。"
+            "value" : "Purrdr 會在這台主機加一個小型 Codex 啟動器，讓每個 Codex 聊天正確顯示。"
           }
         }
       }
@@ -23361,7 +23361,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "等你回答時,主機上看不到提問。若 Antigravity 自己的安全檢查仍要確認某個指令,你允許後它會在主機上再問一次。"
+            "value" : "等你回答時，主機上看不到提問。若 Antigravity 自己的安全檢查仍要確認某個指令，你允許後它會在主機上再問一次。"
           }
         }
       }
