@@ -709,6 +709,9 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         case .keepVisible(let rowID):
             if let anchor = anchorPin.restorable(rowID: rowID, at: ProcessInfo.processInfo.systemUptime, holdsPin: isOlderPageLoading) {
                 restore(anchor)
+            } else {
+                // 釘住的錨過期或不是這一列:不再維持位置。
+                positioning.receive(.anchorExpired)
             }
         }
     }
