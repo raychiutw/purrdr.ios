@@ -33,15 +33,29 @@ struct ChatRowRedesignTests {
         #expect(ChatRowLabels.hostNameLimit == 8)
     }
 
-    @Test("Workspace 先截、主機完整保留且不折行")
-    func workspaceTruncatesFirst() {
-        #expect(ChatRowLocation.hostLayoutPriority > ChatRowLocation.workspaceLayoutPriority)
-        #expect(ChatRowLocation.hostWrapsLines == false)
+    @Test("主機極長才省略;12 字以內與 Workspace 原樣")
+    func hostAndWorkspaceText() {
         let location = ChatRowLocation(hostName: "ray-mac-mini", workspace: "purrdr.ios-fulltest")
         #expect(location.host == "ray-mac-mini")
         #expect(location.workspace == "purrdr.ios-fulltest")
-        // 極長主機才省略
         #expect(ChatRowLocation(hostName: "a-very-long-host-name", workspace: "w").host == "a-very-long…")
+    }
+
+    @Test("第二行版面(原始碼守門):主機 fixedSize 加較高 layoutPriority,Workspace 一行、尾端省略、較低 priority")
+    func locationLineLayoutIsLocked() throws {
+        let row = try SourceScan.file("ChatRowView.swift")
+        // 主機:不折行(lineLimit 依 hostWrapsLines)、水平 fixedSize、較高 priority。
+        #expect(ChatRowLocation.hostLayoutPriority > ChatRowLocation.workspaceLayoutPriority)
+        #expect(!ChatRowLocation.hostWrapsLines)
+        #expect(row.contains(".fixedSize(horizontal: true, vertical: false)"), "主機文字要水平 fixedSize,窄寬度才不被壓縮")
+        #expect(row.contains(".layoutPriority(ChatRowLocation.hostLayoutPriority)"))
+        // Workspace:緊接在 `Text(verbatim: " · " + location.workspace)` 後的修飾鏈。
+        let hit = try #require(row.matches(#"Text(verbatim: " · " + location.workspace)"#).first)
+        let chain = row.all.modifierChain(after: hit)
+        #expect(chain.contains(".lineLimit(1)"))
+        #expect(chain.contains(".truncationMode(.tail)"))
+        #expect(chain.contains(".layoutPriority(ChatRowLocation.workspaceLayoutPriority)"))
+        #expect(!chain.contains("fixedSize"), "Workspace 不能 fixedSize,否則不會先被截")
     }
 
     // MARK: 行組成

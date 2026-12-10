@@ -226,7 +226,7 @@ extension AccessibleColors {
 
 extension AccessibleColors {
     /// 聊天列「需要你」狀態文字(#1255、設計稿 A2;修訂 DESIGN.md「系統橙不承載文字」):深橙(「工作中」直接用主色 token),
-    /// 一般 ≥ 4.5:1(淺色白底約 6.1:1、深色黑底約 11:1)、增加對比 ≥ 7:1(`ChatRowRedesignTests`)。
+    /// 一般 ≥ 4.5:1(淺色白底 6.3:1、深色黑底 11.9:1)、增加對比 ≥ 7:1(`ChatRowRedesignTests`)。
     static let statusNeedsYou = ContrastPalette(
         light: ThemeColor(red: 0x9A, green: 0x4A, blue: 0x00),
         dark: ThemeColor(red: 0xFF, green: 0xB3, blue: 0x5C),

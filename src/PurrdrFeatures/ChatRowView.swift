@@ -102,44 +102,8 @@ struct ChatRowView: View {
         }
     }
 
-    /// 第二行「主機 · Workspace」:主機粗體、主要色、不折行且完整保留;Workspace 次要色,一般字級尾端省略(先被截),
-    /// 輔助使用字級可折行。
     private func locationView(_ location: ChatRowLocation) -> some View {
-        // 放得下就一行「主機 · Workspace」(Workspace 先被截);輔助使用字級放不下時改成主機一行、Workspace 在下面可折行。
-        ViewThatFits(in: .horizontal) {
-            locationLine(location)
-            if isStacked {
-                VStack(alignment: .leading, spacing: 0) {
-                    hostText(location)
-                    Text(verbatim: location.workspace)
-                        .font(.footnote)
-                        .foregroundStyle(Color.secondaryText)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-        }
-        .accessibilityIdentifier("chatRow.location")
-    }
-
-    private func hostText(_ location: ChatRowLocation) -> some View {
-        Text(verbatim: location.host)
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(Color.primary)
-            .lineLimit(ChatRowLocation.hostWrapsLines ? nil : 1)
-            .fixedSize(horizontal: true, vertical: false)
-            .layoutPriority(ChatRowLocation.hostLayoutPriority)
-    }
-
-    private func locationLine(_ location: ChatRowLocation) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 0) {
-            hostText(location)
-            Text(verbatim: " · " + location.workspace)
-                .font(.footnote)
-                .foregroundStyle(Color.secondaryText)
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .layoutPriority(ChatRowLocation.workspaceLayoutPriority)
-        }
+        ChatRowLocationView(location: location, isStacked: isStacked)
     }
 
     /// 右欄:「剛剛」標記;需要你、工作中是上色的狀態文字,其餘狀態是時間(次要色)。
@@ -222,5 +186,75 @@ extension ChatRowContent {
         tab.hostName = "Host name"
         tab.workspace = "Workspace"
         return ChatRowContent(tab: tab)
+    }
+}
+
+/// 聊天列第二行「主機 · Workspace」(#1255):主機粗體、主要色、不折行且完整保留;Workspace 次要色,空間不夠先被截。
+/// 一行放得下就一行;輔助使用字級放不下時改成主機一行、Workspace 在下面可折行(主機超過列寬才尾端省略,不裁切)。
+struct ChatRowLocationView: View {
+    /// 量測的部位(測試用,`probe` 回報各部位的實際寬度)。
+    enum Part { case host, workspace }
+
+    let location: ChatRowLocation
+    let isStacked: Bool
+    /// 測試接點:有值時回報主機與 Workspace 文字的實際寬度(正式程式不設,不量測)。
+    var probe: (@MainActor (Part, CGFloat) -> Void)?
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            locationLine
+            if isStacked {
+                VStack(alignment: .leading, spacing: 0) {
+                    hostText(truncatable: true)
+                    Text(verbatim: location.workspace)
+                        .font(.footnote)
+                        .foregroundStyle(Color.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .measured(.workspace, probe)
+                }
+            }
+        }
+        .accessibilityIdentifier("chatRow.location")
+    }
+
+    /// 主機文字:一行不折行;一般版面 `fixedSize` 保住完整寬度,只有堆疊版面(列寬可能放不下)才允許尾端省略。
+    @ViewBuilder
+    private func hostText(truncatable: Bool) -> some View {
+        let text = Text(verbatim: location.host)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(Color.primary)
+            .lineLimit(ChatRowLocation.hostWrapsLines ? nil : 1)
+        if truncatable {
+            text.truncationMode(.tail).measured(.host, probe)
+        } else {
+            text.fixedSize(horizontal: true, vertical: false)
+                .layoutPriority(ChatRowLocation.hostLayoutPriority)
+                .measured(.host, probe)
+        }
+    }
+
+    private var locationLine: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            hostText(truncatable: false)
+            Text(verbatim: " · " + location.workspace)
+                .font(.footnote)
+                .foregroundStyle(Color.secondaryText)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .layoutPriority(ChatRowLocation.workspaceLayoutPriority)
+                .measured(.workspace, probe)
+        }
+    }
+}
+
+private extension View {
+    /// 有 `probe` 才量寬度回報(正式程式沒有)。
+    @ViewBuilder
+    func measured(_ part: ChatRowLocationView.Part, _ probe: (@MainActor (ChatRowLocationView.Part, CGFloat) -> Void)?) -> some View {
+        if let probe {
+            onGeometryChange(for: CGFloat.self, of: { $0.size.width }) { probe(part, $0) }
+        } else {
+            self
+        }
     }
 }
