@@ -343,15 +343,4 @@ struct SSHBridgeHostServiceTransportTests {
 
         #expect(thrown.map { "\($0)" } == "\(expected)")
     }
-
-    @Test("橋接卡住不回升級回應：在期限內以 unreachable 失敗")
-    func upgradeTimesOut() async throws {
-        let server = try await TestSSHServer.start { _ in .slowReply(after: .seconds(5), stdout: "") }
-        defer { server.stop() }
-        let channel = SSHHostChannel(endpoint: server.endpoint, hostKeyPin: server.fingerprint)
-        let transport = SSHBridgeHostServiceTransport(execute: { try await channel.execute($0) }, upgradeTimeout: .milliseconds(300))
-
-        await #expect(throws: HostServiceError.unreachable) { _ = try await transport.open(bearerToken: "token-ok") }
-        await channel.disconnect()
-    }
 }

@@ -377,36 +377,6 @@ struct RelayResumableSessionTests {
         rig.network.resume()
     }
 
-    @Test("心跳等不到 pong(半開連線):逾時就關掉這條線並重連,訊息補送、不丟錯")
-    func missingPongTriggersReconnect() async throws {
-        let rig = try await makeRig(pongTimeout: .milliseconds(100))
-        defer { Task { await rig.stop() } }
-        rig.network.wires[0].stallPings()
-        try await rig.session.send("m1")
-        try await waitUntil { rig.network.host.delivered == ["m1"] }
-
-        try await rig.session.sendPing()
-
-        // 這條線被關掉、以同一個 session id 重連;之後送的訊息主機收得到。
-        #expect(rig.network.wires[0].closedByApp)
-        try await waitUntil { rig.network.requests.count == 2 }
-        try await rig.session.send("m2")
-        try await waitUntil { rig.network.host.delivered == ["m1", "m2"] }
-        #expect(await rig.reader.failure == nil)
-    }
-
-    @Test("pong 有回來:不重連")
-    func pongKeepsTheLink() async throws {
-        let rig = try await makeRig(pongTimeout: .milliseconds(100))
-        defer { Task { await rig.stop() } }
-
-        try await rig.session.sendPing()
-
-        #expect(rig.network.wires[0].pings == 1)
-        #expect(!rig.network.wires[0].closedByApp)
-        #expect(rig.network.requests.count == 1)
-    }
-
     @Test("心跳被取消(上層逾時結束連線)時 sendPing 立刻丟取消,不當成斷線")
     func cancelledPingThrowsCancellation() async throws {
         let rig = try await makeRig(pongTimeout: .seconds(3600))

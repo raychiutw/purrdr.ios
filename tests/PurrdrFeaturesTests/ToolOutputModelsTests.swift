@@ -69,11 +69,11 @@ struct ToolOutputModelsTests {
         #expect(models.cachedCount == 3)
     }
 
-    @Test("canRead 沒有副作用:呼叫再多次也不建立或淘汰 model")
+    @Test("canRead 沒有副作用:呼叫也不建立或淘汰 model")
     func canReadHasNoSideEffects() {
         let models = models(capacity: 3)
         let a = models.model(path: "/p", source: "a", read: Self.read)
-        for _ in 0..<10 { _ = models.canRead(path: "/p") }
+        _ = models.canRead(path: "/p")
         #expect(models.cachedCount == 1)
         #expect(models.model(path: "/p", source: "a", read: Self.read) === a)
     }

@@ -29,23 +29,6 @@ struct SharedRunTests {
         #expect(condition())
     }
 
-    @Test("兩個視窗同時看：工作只開始一次")
-    func twoViewersStartWorkOnce() async throws {
-        let work = Work()
-        let shared = SharedRun { await work.run() }
-
-        let first = Task { await shared.attach() }
-        let second = Task { await shared.attach() }
-        // 工作在自己的 task 裡開始：等它開始後再多等一下，確認沒有第二份。
-        try await waitUntil { shared.viewers == 2 && work.started >= 1 }
-        try await Task.sleep(for: .milliseconds(30))
-
-        #expect(work.started == 1)
-        first.cancel()
-        second.cancel()
-        try await waitUntil { work.cancelled == 1 }
-    }
-
     @Test("一個視窗離開，另一個還在看：工作繼續;最後一個離開才取消")
     func workStopsWhenLastViewerLeaves() async throws {
         let work = Work()

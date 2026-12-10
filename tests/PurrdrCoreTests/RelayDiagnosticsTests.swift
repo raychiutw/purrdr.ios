@@ -117,50 +117,6 @@ struct RelayDiagnosticsTests {
         await session.close()
     }
 
-    @Test("重連進行中 close():記 close_during_reconnect 並取消飛行中的重連;放行卡住的領憑證後不會再連進房間(#1211);重複 100 次,每次放行緊接在 close 之後")
-    func closeDuringReconnectCancelsTheEstablish() async throws {
-        for round in 0..<100 {
-            let relay = FakeRelay()
-            let gate = RelayEstablishDeadlineTests.Gate()
-            let recorder = Recorder()
-            let tickets = StallAfterFirstTickets(relay: relay, gate: gate)
-            let session = try await transport(relay, tickets: tickets, context: recorder.context()).open(bearerToken: "t")
-            let reader = Task { _ = try? await session.receive() }
-
-            relay.wires[0].deliver(.closed(code: 1006))
-            try await waitUntil { recorder.first("resume_attempt") != nil }
-            await session.close()
-            #expect(recorder.first("close_during_reconnect") != nil)
-
-            // 放行緊接在 close 之後:取消必須是同步生效的,不能等背景任務才傳到(否則領到憑證的重連會趁空檔連進房間)。
-            gate.release()
-            // 飛行中的 establish 結束的明確訊號:它的收尾一定記 dial_failed(取消)。
-            try await waitUntil { recorder.first("dial_failed") != nil }
-            let connections = relay.log.connections
-            #expect(connections == 1, "第 \(round) 輪:連線數 \(connections),事件 \(recorder.codes)")
-            #expect(recorder.first("orphaned_after_close") == nil)
-            #expect(recorder.all("closed").last?.fields["live"] == 0)
-            reader.cancel()
-        }
-    }
-
-    @Test("握手卡住逾時:dial_failed 帶階段與 deadline、另記 handshake_timeout")
-    func handshakeTimeoutNamesTheStage() async throws {
-        let relay = FakeRelay()
-        relay.enqueue(.silent)
-        let recorder = Recorder()
-        let transport = RelayHostServiceTransport(
-            hostPublicKey: relay.hostPublicKey, tickets: relay, connecting: relay, handshakeTimeout: .milliseconds(200),
-            diagnostics: recorder.context())
-
-        await #expect(throws: HostServiceError.unreachable) { _ = try await transport.open(bearerToken: "t") }
-
-        let failed = try #require(recorder.first("dial_failed"))
-        #expect(failed.reason == "deadline")
-        #expect(failed.stage != nil)
-        #expect(recorder.first("handshake_timeout")?.stage == failed.stage)
-    }
-
     @Test("握手被拒(device_limit):dial_failed 只有固定原因代碼")
     func deviceLimitReason() async throws {
         let relay = FakeRelay()

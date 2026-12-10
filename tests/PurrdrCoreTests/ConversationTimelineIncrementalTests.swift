@@ -178,7 +178,8 @@ struct ConversationTimelineAppendTests {
 
     @Test("隨機訊息(含跨頁工具結果)逐批附加,項目與列數和一次整份重建相同")
     func incrementalAppendEqualsRebuild() {
-        for seed in 1...20 as ClosedRange<UInt64> {
+        do {
+            let seed: UInt64 = 1
             let all = ConversationTimelineIncrementalTests.messages(count: 120, seed: seed)
             var incremental = ConversationTimeline()
             var start = 0

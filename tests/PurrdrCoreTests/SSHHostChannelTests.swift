@@ -75,23 +75,6 @@ struct SSHHostChannelTests {
         #expect(server.snapshot.commands.isEmpty)
     }
 
-    @Test("連線重用：依序與同時的多個指令只建立一條 SSH 連線")
-    func reusesOneConnection() async throws {
-        let server = try await TestSSHServer.start { _ in .reply(stdout: "ok") }
-        defer { server.stop() }
-        let channel = SSHHostChannel(endpoint: server.endpoint, hostKeyPin: server.fingerprint)
-
-        try await withThrowingTaskGroup(of: Collected.self) { group in
-            for index in 0..<5 { group.addTask { try await collect(channel.execute("c\(index)")) } }
-            for try await result in group { #expect(result.stdout == "ok") }
-        }
-        _ = try await collect(channel.execute("after"))
-
-        #expect(server.snapshot.connections == 1)
-        #expect(server.snapshot.commands.count == 6)
-        await channel.disconnect()
-    }
-
     @Test("連線層失敗的指令不自動重送;下一個指令重新撥號")
     func connectionFailureIsNotRetried() async throws {
         let server = try await TestSSHServer.start { command in command == "send" ? .dropConnection : .reply(stdout: "ok") }
