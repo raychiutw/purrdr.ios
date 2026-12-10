@@ -33,7 +33,7 @@ struct ChatOpeningPositionTests {
         var scroll: UICollectionView?
         let deadline = ContinuousClock.now + .seconds(10)
         while ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(5))
+            try await chatListPause(.milliseconds(5))
             if scroll == nil { scroll = ConversationLayoutTests.findCollectionView(mounted.window) }
             if let list = scroll, list.numberOfItems(inSection: 0) > 0 { break }
         }
@@ -51,7 +51,7 @@ struct ChatOpeningPositionTests {
         var last = (scroll.contentSize.height, scroll.contentOffset.y)
         let deadline = ContinuousClock.now + .seconds(maxSeconds)
         while stable < 12, ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(50))
+            try await chatListPause(.milliseconds(50))
             window.layoutIfNeeded()
             let now = (scroll.contentSize.height, scroll.contentOffset.y)
             stable = now == last ? stable + 1 : 0
