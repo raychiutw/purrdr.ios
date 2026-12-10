@@ -299,7 +299,7 @@ extension XCUIApplication {
         XCTAssertTrue(element("hosts.notifications.page").waitUntilExists(timeout: 10), "沒有開出通知子頁", file: file, line: line)
     }
 
-    /// 主機詳細頁 → 「Agent」列,停在 Agent 列表頁(每種 Agent 的啟用開關 `hosts.agents.<名稱>` 在這一頁,#1148)。
+    /// 主機詳細頁 → 「Agent」列,停在 Agent 列表頁(每種 Agent 一列、啟用開關 `hosts.agents.<名稱>` 在列上,就地展開,#1148、#1265)。
     @MainActor
     func openHostAgentsList(file: StaticString = #filePath, line: UInt = #line) {
         let agents = element("hosts.agents")
@@ -308,20 +308,28 @@ extension XCUIApplication {
         XCTAssertTrue(element("hosts.agents.page").waitUntilExists(timeout: 10), "沒有開出 Agent 列表", file: file, line: line)
     }
 
-    /// 主機詳細頁 → 「Agent」列 → 某種 Agent(`canonicalName`,例如 `codex`),推入第 4 層 Agent 詳細頁(#854)。
-    /// 整合與 Hook 在詳細頁預設收起的「Advanced」(#1148);`expandAdvanced` 為真時把它展開(沒展開才點)。
+    /// 在 Agent 頁就地展開某種 Agent(`canonicalName`,例如 `codex`,#1265:沒有第 4 層詳細頁)。
+    /// 常用、用量讀取在展開裡;`expandAdvanced` 為真時把「進階」也展開(那一種 Agent 有進階才會點)。
+    @MainActor
+    func expandHostAgent(_ canonicalName: String, expandAdvanced: Bool = true, file: StaticString = #filePath, line: UInt = #line) {
+        let row = element("hosts.agents.row.\(canonicalName)")
+        XCTAssertTrue(scrollIntoView(row, search: .both, limit: 10, timeout: 10), "Agent 頁沒有 \(canonicalName)", file: file, line: line)
+        let common = element("hosts.agents.\(canonicalName).group.common")
+        if !common.waitUntilExists(timeout: 2) {
+            row.tap()
+            XCTAssertTrue(scrollIntoView(common, search: .both, limit: 8, timeout: 10), "沒有展開 \(canonicalName)", file: file, line: line)
+        }
+        if expandAdvanced {
+            let advanced = element("hosts.agents.\(canonicalName).advanced")
+            if scrollIntoView(advanced, search: .down, limit: 8, timeout: 3) { advanced.tap() }
+        }
+    }
+
+    /// 主機詳細頁 → 「Agent」列 → 就地展開某種 Agent。
     @MainActor
     func openHostAgent(_ canonicalName: String, expandAdvanced: Bool = true, file: StaticString = #filePath, line: UInt = #line) {
         openHostAgentsList(file: file, line: line)
-        let row = element("hosts.agents.row.\(canonicalName)")
-        XCTAssertTrue(row.waitUntilExists(timeout: 10), "Agent 列表沒有 \(canonicalName)", file: file, line: line)
-        row.tap()
-        XCTAssertTrue(element("hosts.agents.detail").waitUntilExists(timeout: 10), "沒有開出 Agent 詳細頁", file: file, line: line)
-        if expandAdvanced {
-            let advanced = buttons["hosts.agents.advanced"]
-            XCTAssertTrue(advanced.waitUntilExists(timeout: 5), "Agent 詳細頁沒有 Advanced", file: file, line: line)
-            if (advanced.value as? String) == "Collapsed" { advanced.tap() }
-        }
+        expandHostAgent(canonicalName, expandAdvanced: expandAdvanced, file: file, line: line)
     }
 
     /// 返回上一頁(導覽列左上的返回鈕)。
