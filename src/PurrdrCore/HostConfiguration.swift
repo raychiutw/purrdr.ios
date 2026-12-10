@@ -1,6 +1,37 @@
 import Foundation
 
-/// 一台已存的主機(GLOSSARY「主機」):怎麼連(連線方式與它自己的欄位)、主機的作業系統。
+/// 一組連線方式的穩定識別(ADR-0034、#1268):新增連線方式時產生,不用位址當 id,改位址不換 id。
+/// 裝置權杖以「主機 × 連線方式」為鍵,就是用它。
+public struct ConnectionID: Sendable, Hashable, Codable {
+    public let rawValue: UUID
+
+    public init(_ rawValue: UUID) { self.rawValue = rawValue }
+
+    /// 舊資料(只有一組連線)的識別:由主機 id 推出,每次讀都一樣,所以 0.59 以前以主機 id 存的權杖鍵不必搬。
+    public static func legacy(for host: UUID) -> ConnectionID { ConnectionID(host) }
+
+    public init(from decoder: any Decoder) throws {
+        rawValue = try decoder.singleValueContainer().decode(UUID.self)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
+    }
+}
+
+/// 有序 connections 的一項:識別加上連線方式的設定。
+public struct HostConnectionEntry: Sendable, Hashable, Identifiable {
+    public var id: ConnectionID
+    public var connection: HostConfiguration.Connection
+
+    public init(id: ConnectionID, connection: HostConfiguration.Connection) {
+        self.id = id
+        self.connection = connection
+    }
+}
+
+/// 一台已存的主機(GLOSSARY「主機」):怎麼連(有序的連線方式與它們自己的欄位)、主機的作業系統。
 public struct HostConfiguration: Sendable, Hashable, Identifiable {
     /// GLOSSARY「連線方式」的種類(畫面選項、主機同步與分享連結的 wire 值)。
     public enum ConnectionMethod: String, Sendable, Hashable, Codable {
@@ -87,7 +118,21 @@ public struct HostConfiguration: Sendable, Hashable, Identifiable {
 
     public var id: UUID
     public var name: String
-    public var connection: Connection
+    /// 這台主機存的連線方式,**順序就是優先序**(ADR-0033、0034);至少一組。備援設定與順序只存這支裝置、不同步、不進分享連結。
+    public private(set) var connections: [HostConnectionEntry]
+    /// 「目前使用」的那一組(一定在 `connections` 裡)。
+    public private(set) var currentConnectionID: ConnectionID
+    /// 自動備援開關(預設關;引擎在 P15):只存這支裝置。
+    public var automaticFailover: Bool
+    /// 目前使用那一組的連線設定。讀寫都只動那一組(識別不變),所以既有呼叫端照舊把它當單一連線用;
+    /// 舊欄位(`connection` 巢狀物件與攤平欄位)寫出的也是它。
+    public var connection: Connection {
+        get { connections.first { $0.id == currentConnectionID }?.connection ?? connections[0].connection }
+        set {
+            guard let index = connections.firstIndex(where: { $0.id == currentConnectionID }) else { return }
+            connections[index].connection = newValue
+        }
+    }
     /// 連線測試偵測到的作業系統。
     public var operatingSystem: HostOperatingSystem?
     /// 這台主機啟用的 Agent(#477,`HostAgentSettings`):只有啟用的才查用量、才出現在新增聊天。
@@ -118,7 +163,10 @@ public struct HostConfiguration: Sendable, Hashable, Identifiable {
         self.hostIdentityPin = hostIdentityPin
         self.id = id
         self.name = name
-        self.connection = connection
+        let entry = HostConnectionEntry(id: .legacy(for: id), connection: connection)
+        self.connections = [entry]
+        self.currentConnectionID = entry.id
+        self.automaticFailover = false
         self.operatingSystem = operatingSystem
         self.enabledAgents = enabledAgents
         self.needsReconfirmation = needsReconfirmation
@@ -164,11 +212,12 @@ extension HostConfiguration: Codable {
     fileprivate enum CodingKeys: String, CodingKey {
         case id, name, operatingSystem, connection, enabledAgents, needsReconfirmation
         case hostServiceID, alternateConnections, keepSeparate, hostIdentityPin
+        case connections, currentConnectionID, automaticFailover
         case endpoint, connectionMethod, authentication, herdr, hostKeyPin, hostService
     }
 
     fileprivate enum ConnectionKeys: String, CodingKey {
-        case method, endpoint, herdr, hostKeyPin, authentication, hostService, relay
+        case method, endpoint, herdr, hostKeyPin, authentication, hostService, relay, id
     }
 
     public init(from decoder: any Decoder) throws {
@@ -182,15 +231,41 @@ extension HostConfiguration: Codable {
         keepSeparate = try container.decodeIfPresent(Bool.self, forKey: .keepSeparate) ?? false
         hostIdentityPin = try container.decodeIfPresent(HostKeyFingerprint.self, forKey: .hostIdentityPin)
         alternateConnections = try Self.decodeAlternates(from: container)
-        if container.contains(.connection) {
-            let nested = try container.nestedContainer(keyedBy: ConnectionKeys.self, forKey: .connection)
-            connection = try Self.connection(
-                method: nested.decode(ConnectionMethod.self, forKey: .method), fields: nested, defaultAuthentication: nil)
+        automaticFailover = try container.decodeIfPresent(Bool.self, forKey: .automaticFailover) ?? false
+        if container.contains(.connections) {
+            // 新格式:有序 connections 為準(舊欄位只是寫給舊版 app 讀的,內容是目前使用那一組)。
+            var list = try container.nestedUnkeyedContainer(forKey: .connections)
+            var entries: [HostConnectionEntry] = []
+            while !list.isAtEnd {
+                let nested = try list.nestedContainer(keyedBy: ConnectionKeys.self)
+                entries.append(
+                    HostConnectionEntry(
+                        id: try nested.decode(ConnectionID.self, forKey: .id),
+                        connection: try Self.connection(
+                            method: nested.decode(ConnectionMethod.self, forKey: .method), fields: nested, defaultAuthentication: nil)))
+            }
+            guard !entries.isEmpty else {
+                throw DecodingError.dataCorruptedError(forKey: .connections, in: container, debugDescription: "connections 是空的")
+            }
+            connections = entries
+            let current = try container.decodeIfPresent(ConnectionID.self, forKey: .currentConnectionID)
+            currentConnectionID = entries.contains { $0.id == current } ? current! : entries[0].id
         } else {
-            // 舊格式的欄位名稱與新格式相同，只是攤平在最外層;OpenSSH 可能沒有登入方式(當時預設這支裝置的金鑰)。
-            connection = try Self.connection(
-                method: container.decode(ConnectionMethod.self, forKey: .connectionMethod),
-                fields: decoder.container(keyedBy: ConnectionKeys.self), defaultAuthentication: .deviceKey)
+            let single: Connection
+            if container.contains(.connection) {
+                let nested = try container.nestedContainer(keyedBy: ConnectionKeys.self, forKey: .connection)
+                single = try Self.connection(
+                    method: nested.decode(ConnectionMethod.self, forKey: .method), fields: nested, defaultAuthentication: nil)
+            } else {
+                // 舊格式的欄位名稱與新格式相同，只是攤平在最外層;OpenSSH 可能沒有登入方式(當時預設這支裝置的金鑰)。
+                single = try Self.connection(
+                    method: container.decode(ConnectionMethod.self, forKey: .connectionMethod),
+                    fields: decoder.container(keyedBy: ConnectionKeys.self), defaultAuthentication: .deviceKey)
+            }
+            // 舊資料遷移成一組:識別由主機 id 推出,每次讀都一樣(權杖的鍵因此不變)。
+            let entry = HostConnectionEntry(id: .legacy(for: id), connection: single)
+            connections = [entry]
+            currentConnectionID = entry.id
         }
     }
 
@@ -224,6 +299,22 @@ extension HostConfiguration: Codable {
         try container.encodeIfPresent(hostIdentityPin, forKey: .hostIdentityPin)
         try encodeAlternates(into: &container)
         var nested = container.nestedContainer(keyedBy: ConnectionKeys.self, forKey: .connection)
+        try Self.encodeFields(of: connection, into: &nested)
+        try encodeLegacyFields(into: &container)
+        // 只有一組、識別又是舊式時不多寫新欄位,與舊格式一致;否則寫出有序 connections 與目前使用。
+        if connections.count > 1 || currentConnectionID != .legacy(for: id) {
+            var list = container.nestedUnkeyedContainer(forKey: .connections)
+            for entry in connections {
+                var item = list.nestedContainer(keyedBy: ConnectionKeys.self)
+                try item.encode(entry.id, forKey: .id)
+                try Self.encodeFields(of: entry.connection, into: &item)
+            }
+            try container.encode(currentConnectionID, forKey: .currentConnectionID)
+        }
+        if automaticFailover { try container.encode(true, forKey: .automaticFailover) }
+    }
+
+    fileprivate static func encodeFields(of connection: Connection, into nested: inout KeyedEncodingContainer<ConnectionKeys>) throws {
         try nested.encode(connection.method, forKey: .method)
         if let settings = connection.ssh {
             try nested.encode(settings.endpoint, forKey: .endpoint)
@@ -233,7 +324,6 @@ extension HostConfiguration: Codable {
         try nested.encodeIfPresent(connection.authentication, forKey: .authentication)
         try nested.encodeIfPresent(connection.hostService, forKey: .hostService)
         try nested.encodeIfPresent(connection.relay, forKey: .relay)
-        try encodeLegacyFields(into: &container)
     }
 
     /// 0.36 的攤平欄位(舊版 app 的 `endpoint`、`herdr` 是必填):HTTPS 的端點是主機服務的主機名稱與埠。
@@ -256,15 +346,7 @@ extension HostConfiguration {
         var list = container.nestedUnkeyedContainer(forKey: .alternateConnections)
         for alternate in alternateConnections {
             var nested = list.nestedContainer(keyedBy: ConnectionKeys.self)
-            try nested.encode(alternate.method, forKey: .method)
-            if let settings = alternate.ssh {
-                try nested.encode(settings.endpoint, forKey: .endpoint)
-                try nested.encode(settings.herdr, forKey: .herdr)
-                try nested.encodeIfPresent(settings.hostKeyPin, forKey: .hostKeyPin)
-            }
-            try nested.encodeIfPresent(alternate.authentication, forKey: .authentication)
-            try nested.encodeIfPresent(alternate.hostService, forKey: .hostService)
-            try nested.encodeIfPresent(alternate.relay, forKey: .relay)
+            try Self.encodeFields(of: alternate, into: &nested)
         }
     }
 
@@ -314,35 +396,111 @@ extension HostConfiguration {
     public var previousConnectionMethods: [ConnectionMethod] { alternateConnections.map(\.method) }
 }
 
-/// 同一台主機用兩種連線方式各加一次(ADR-0018「主機 ID」):由主機 ID 認出，使用者確認後才合併，不自動合併。
+// MARK: - 有序連線方式的操作
+
+extension HostConfiguration {
+    /// 加一組連線方式(附在最後,不改目前使用)。
+    public func addingConnection(_ connection: Connection, id: ConnectionID = ConnectionID(UUID())) -> HostConfiguration {
+        var host = self
+        host.connections.append(HostConnectionEntry(id: id, connection: connection))
+        return host
+    }
+
+    /// 指定「目前使用」的那一組;沒有這個識別就不動。其他組的設定都保留(#1208)。
+    public func selectingConnection(_ id: ConnectionID) -> HostConfiguration {
+        guard connections.contains(where: { $0.id == id }) else { return self }
+        var host = self
+        host.currentConnectionID = id
+        return host
+    }
+
+    /// 依給的識別順序重排(順序即優先序);必須剛好是現有識別的一個排列,否則 `nil`。目前使用不因排序改變。
+    public func reorderingConnections(_ ids: [ConnectionID]) -> HostConfiguration? {
+        guard ids.count == connections.count, Set(ids) == Set(connections.map(\.id)) else { return nil }
+        var host = self
+        host.connections = ids.compactMap { id in connections.first { $0.id == id } }
+        return host
+    }
+
+    /// 刪一組;最後一組不能刪(`nil`)。刪掉目前使用那組時改為第一組。
+    public func removingConnection(_ id: ConnectionID) -> HostConfiguration? {
+        guard connections.count > 1, connections.contains(where: { $0.id == id }) else { return nil }
+        var host = self
+        host.connections.removeAll { $0.id == id }
+        if host.currentConnectionID == id { host.currentConnectionID = host.connections[0].id }
+        return host
+    }
+}
+
+/// 同一台主機再加入一次(ADR-0034「加為連線方式」):由主機 ID 認出,使用者確認後把新的連線方式加進既有主機,不自動加、不丟棄任何一組。
 public enum HostMerge {
-    /// 合併的結果。`retiredID` 是併入後不再單獨存在的主機;呼叫端要把它的祕密與裝置權杖搬到 `host.id` 再刪除它。
+    /// 加入的結果。`retiredID` 是加入後不再單獨存在的那筆主機設定;呼叫端要把它的祕密、裝置權杖搬到 `host`(權杖搬到 `addedConnectionID` 那組)再刪除它。
     public struct Result: Sendable, Equatable {
         public var host: HostConfiguration
         public var retiredID: UUID
+        /// 被加進來的那組連線方式在 `host.connections` 裡的識別(由被加那筆的舊式識別承接,權杖鍵因此唯一)。
+        public var addedConnectionID: ConnectionID
+        /// 被加那筆的每組連線識別 → 在 `host` 裡的識別(權杖要依它從舊鍵複製到新鍵)。
+        public var connectionIDMap: [ConnectionID: ConnectionID]
     }
 
-    /// 新加的主機該問使用者要不要併入的既有主機;沒有就 `nil`。
+    /// 身分驗證的結果(主機 ID 只用來辨識、不是憑證,不能只憑它就信任新組)。
+    public enum Identity: Sendable, Equatable {
+        /// 可比對的釘選都一致。
+        case matched
+        /// 兩邊都有同種釘選卻不同:可能不是同一台主機,一律擋下。
+        case mismatch
+        /// 沒有可比對的釘選(新組是第一次看到、舊版主機服務不出示身分,或兩邊釘選是不同種金鑰):要使用者明確確認。
+        case unverifiable
+    }
+
+    /// 比對既有主機與新加主機的主機身分釘選:同種才比(主機服務身分指紋對指紋、中繼的 Noise 公鑰對公鑰);
+    /// SSH host key 是另一把金鑰(Tailscale SSH 與 OpenSSH 各有自己的),不拿來比。
+    public static func identity(existing: HostConfiguration, added: HostConfiguration) -> Identity {
+        var compared = false
+        if let kept = existing.hostIdentityPin, let new = added.hostIdentityPin {
+            if kept != new { return .mismatch }
+            compared = true
+        }
+        let keptKeys = Set(existing.connections.compactMap { $0.connection.relay?.hostPublicKey })
+        let newKeys = Set(added.connections.compactMap { $0.connection.relay?.hostPublicKey })
+        if !keptKeys.isEmpty, !newKeys.isEmpty {
+            if keptKeys.isDisjoint(with: newKeys) { return .mismatch }
+            compared = true
+        }
+        return compared ? .matched : .unverifiable
+    }
+
+    /// 新加的主機該問使用者要不要加成另一種連線方式的既有主機;沒有就 `nil`。
     /// 主機 ID 相同、既有主機還沒有這種連線方式、雙方都沒選過「不合併」才算。
     public static func candidate(for added: HostConfiguration, among hosts: [HostConfiguration]) -> HostConfiguration? {
         guard let hostServiceID = added.hostServiceID, !added.keepSeparate else { return nil }
         return hosts.first {
             $0.id != added.id && $0.hostServiceID == hostServiceID && !$0.keepSeparate
-                && $0.connectionMethod != added.connectionMethod
+                && !$0.connections.contains { $0.connection.method == added.connectionMethod }
         }
     }
 
-    /// 把 `added` 併進 `existing`:保留既有主機的 id、名稱、Agent 設定與連線方式(連線方式由使用者主動設定;只有既有的是中繼主機時,把併入的連線記成先前連線);
-    /// 既有主機沒有主機身分釘選時沿用 `added` 的(#903),不丟掉已記下的身分。
-    public static func merged(_ existing: HostConfiguration, with added: HostConfiguration) -> Result {
+    /// 把 `added` 的連線方式加進 `existing`:保留既有主機的 id、名稱、Agent 設定、目前使用與身分釘選;被加的連線附在最後。
+    /// `hostIdentityPin` 是主機層級欄位(主機服務身分是整台主機的):既有主機沒有釘選時沿用被加那筆的,有就以既有的為準
+    /// (兩邊都有且不同的情形已由 `identity` 擋下)。身分驗證由呼叫端先做(`identity`)。
+    public static func adding(_ added: HostConfiguration, to existing: HostConfiguration) -> Result {
         var host = existing
         host.hostIdentityPin = existing.hostIdentityPin ?? added.hostIdentityPin
         host.hostServiceID = existing.hostServiceID ?? added.hostServiceID
-        // 既有的是中繼主機:併入的連線設定記成先前連線,之後改回其他連線方式可以預填(#1208);只記錄、不備援。
-        if existing.connectionMethod == .relay, added.connectionMethod != .relay {
-            host = host.recordingPrevious(added.connection)
+        let addedID = ConnectionID.legacy(for: added.id)
+        var idMap: [ConnectionID: ConnectionID] = [:]
+        for entry in added.connections {
+            if let same = host.connections.first(where: { $0.connection == entry.connection }) {
+                idMap[entry.id] = same.id
+                continue
+            }
+            // 第一組沿用被加那筆的舊式識別(它的權杖原本就在那把鍵下),其餘組換新識別。
+            let id = entry.id == addedID ? addedID : ConnectionID(UUID())
+            host = host.addingConnection(entry.connection, id: id)
+            idMap[entry.id] = id
         }
-        return Result(host: host, retiredID: added.id)
+        return Result(host: host, retiredID: added.id, addedConnectionID: addedID, connectionIDMap: idMap)
     }
 
     /// 使用者選擇不合併(例如複製的虛擬機):另存為獨立主機，之後不再問。

@@ -75,26 +75,31 @@ public struct SSHHostServicePairing: Sendable {
 /// 權杖被拒(撤銷)後不自動重換:撤銷是使用者的決定，重新配對由上層明確觸發。
 public actor SSHHostServiceDeviceToken {
     private let host: UUID
+    private let connection: ConnectionID
     private let store: any DeviceTokenStore
     private let pairing: SSHHostServicePairing
     private let deviceName: String
     private var pairingInFlight: Task<String, any Error>?
 
-    public init(host: UUID, store: any DeviceTokenStore, pairing: SSHHostServicePairing, deviceName: String) {
+    /// - Parameter connection: 這把權杖屬於哪一組連線方式(預設是主機的舊式識別,也就是只有一組連線的舊資料)。
+    public init(
+        host: UUID, connection: ConnectionID? = nil, store: any DeviceTokenStore, pairing: SSHHostServicePairing, deviceName: String
+    ) {
         self.host = host
+        self.connection = connection ?? .legacy(for: host)
         self.store = store
         self.pairing = pairing
         self.deviceName = deviceName
     }
 
     public func token() async throws -> String {
-        if let stored = try store.deviceToken(for: host) { return stored }
+        if let stored = try store.deviceToken(for: host, connection: connection) { return stored }
         if let pairingInFlight { return try await pairingInFlight.value }
         let pairing = Task { [pairing, deviceName] in try await pairing.pair(deviceName: deviceName).deviceToken }
         pairingInFlight = pairing
         defer { pairingInFlight = nil }
         let token = try await pairing.value
-        try store.setDeviceToken(token, for: host)
+        try store.setDeviceToken(token, for: host, connection: connection)
         return token
     }
 }

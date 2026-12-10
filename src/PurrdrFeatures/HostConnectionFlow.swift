@@ -317,7 +317,7 @@ package final class HostConnectionFlow {
     /// 測試用的權杖：這次的配對碼換得的，或已存主機的。換了位址或配對碼重新配對時，前一次拿到的權杖請主機撤銷。
     private func deviceToken(address: HostServiceAddress, pairingCode: String?) async throws -> TestToken {
         guard let code = pairingCode else {
-            guard let existing, !existing.needsReconfirmation, let token = try hostService.tokens.deviceToken(for: existing.id) else { throw HostServiceError.notPaired }
+            guard let existing, !existing.needsReconfirmation, let token = try hostService.tokens.deviceToken(for: existing) else { throw HostServiceError.notPaired }
             return TestToken(deviceToken: token, readOnly: nil)
         }
         if let pairing, pairing.address == address, pairing.code == code {
@@ -480,9 +480,9 @@ package final class HostConnectionFlow {
     /// HTTPS 主機：新配對的權杖先寫(寫不進 Keychain 就什麼都不存),再存主機設定;SSH 的祕密不再需要，刪掉。
     private func saveHostService(_ host: HostConfiguration, pairingCode: String?) -> HostConfiguration? {
         let newToken = pairingCode == nil ? nil : pairing?.device.deviceToken
-        let previousToken = try? hostService.tokens.deviceToken(for: host.id)
+        let previousToken = try? hostService.tokens.deviceToken(for: host)
         do {
-            if let newToken { try hostService.tokens.setDeviceToken(newToken, for: host.id) }
+            if let newToken { try hostService.tokens.setDeviceToken(newToken, for: host) }
             // 先前的 OpenSSH 連線還記著(#1208)時,它的密碼或私鑰留著,改回去才不必重新輸入。
             if existing != nil, existing?.previousConnection(.openSSH) == nil { try credentials.secrets.setSecret(nil, for: host.id) }
         } catch {
@@ -492,7 +492,7 @@ package final class HostConnectionFlow {
         do {
             try store.save(host)
         } catch {
-            if newToken != nil { try? hostService.tokens.setDeviceToken(previousToken, for: host.id) }
+            if newToken != nil { try? hostService.tokens.setDeviceToken(previousToken, for: host) }
             fail(String(localized: "Couldn’t save this host on this device."), error: error)
             return nil
         }

@@ -104,7 +104,7 @@ public struct HostScreens {
         guard let runtime = hosts.hostService.relayRuntime else { return nil }
         let hosts = hosts
         var connection: HTTPSHostConnection?
-        if let address = host.hostService, (try? hosts.hostService.tokens.deviceToken(for: host.id)) != nil {
+        if let address = host.hostService, (try? hosts.hostService.tokens.deviceToken(for: host)) != nil {
             connection = hosts.hostService.connection(for: host, address: address) as? HTTPSHostConnection
         }
         let paired = connection
@@ -140,7 +140,7 @@ public struct HostScreens {
     /// UI 測試的假中繼(#1098):有裝置權杖的 HTTPS 主機可以啟用,啟用不碰主機與後台,存下來的主機連線方式換成中繼。
     private func makeFakeRelayActivation(for host: HostConfiguration) -> RelayActivationModel {
         let hosts = hosts
-        let hasToken = host.hostService != nil && (try? hosts.hostService.tokens.deviceToken(for: host.id)) != nil
+        let hasToken = host.hostService != nil && (try? hosts.hostService.tokens.deviceToken(for: host)) != nil
         return RelayActivationModel(
             host: host, availability: hasToken ? .canActivate : .needsRelayPairing,
             isAvailable: { hosts.relayAvailability() },
@@ -173,12 +173,12 @@ public struct HostScreens {
             isAvailable: { hosts.relayAvailability() }, deviceName: hosts.hostService.deviceName, pair: pair,
             saveHost: { host, token in
                 let tokens = hosts.hostService.tokens
-                try tokens.setDeviceToken(token, for: host.id)
+                try tokens.setDeviceToken(token, for: host)
                 do {
                     try hosts.store.save(host)
                 } catch {
                     // 主機沒存成:不要留下沒有主機的權杖。
-                    try? tokens.setDeviceToken(nil, for: host.id)
+                    try? tokens.setDeviceToken(nil, for: host)
                     throw error
                 }
             })

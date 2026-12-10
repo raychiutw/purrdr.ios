@@ -210,27 +210,81 @@ public enum DeviceApproval: Sendable, Equatable {
     }
 }
 
-/// 存放每台 HTTPS 主機的裝置權杖。iOS 是 Keychain(`PurrdrFeatures.KeychainDeviceTokenStore`,僅此裝置、解鎖後、不同步)。
+/// 存放裝置權杖,鍵是「主機 × 連線方式」(ADR-0034、#1268):每組 HTTPS／SSH 橋接／中繼連線各自配對、各自一把,
+/// 撤銷也各自撤銷。iOS 是 Keychain(`PurrdrFeatures.KeychainDeviceTokenStore`,僅此裝置、解鎖後、不同步)。
 public protocol DeviceTokenStore: Sendable {
-    func deviceToken(for host: UUID) throws -> String?
+    func deviceToken(for host: UUID, connection: ConnectionID) throws -> String?
     /// `nil` 表示刪除。
-    func setDeviceToken(_ token: String?, for host: UUID) throws
+    func setDeviceToken(_ token: String?, for host: UUID, connection: ConnectionID) throws
+}
+
+extension DeviceTokenStore {
+    /// 只給主機 id 的舊接點:對應到舊式識別(`ConnectionID.legacy`)那一組,也就是 0.59 以前存的鍵。
+    public func deviceToken(for host: UUID) throws -> String? {
+        try deviceToken(for: host, connection: .legacy(for: host))
+    }
+
+    public func setDeviceToken(_ token: String?, for host: UUID) throws {
+        try setDeviceToken(token, for: host, connection: .legacy(for: host))
+    }
+
+    /// 這台主機「目前使用」那組連線方式的權杖。
+    public func deviceToken(for host: HostConfiguration) throws -> String? {
+        try deviceToken(for: host.id, connection: host.currentConnectionID)
+    }
+
+    public func setDeviceToken(_ token: String?, for host: HostConfiguration) throws {
+        try setDeviceToken(token, for: host.id, connection: host.currentConnectionID)
+    }
+
+    /// 把權杖複製到新鍵:寫入後讀回確認一樣;來源沒有權杖什麼都不做;目的地已有權杖不蓋掉。回傳是否真的複製了。
+    @discardableResult
+    public func copyDeviceToken(from source: (host: UUID, connection: ConnectionID), to target: (host: UUID, connection: ConnectionID)) throws -> Bool {
+        guard let token = try deviceToken(for: source.host, connection: source.connection) else { return false }
+        if try deviceToken(for: target.host, connection: target.connection) != nil { return false }
+        try setDeviceToken(token, for: target.host, connection: target.connection)
+        guard try deviceToken(for: target.host, connection: target.connection) == token else { throw DeviceTokenMoveError.verificationFailed }
+        return true
+    }
+
+    /// 把權杖搬到新鍵:先複製(寫新鍵、讀回確認),才刪舊鍵。任何一步失敗都不刪來源(寧可兩邊都有也不丟);
+    /// 來源沒有權杖什麼都不做;目的地已有權杖不蓋掉、也不刪來源。
+    public func moveDeviceToken(from source: (host: UUID, connection: ConnectionID), to target: (host: UUID, connection: ConnectionID)) throws {
+        guard try copyDeviceToken(from: source, to: target) else { return }
+        try setDeviceToken(nil, for: source.host, connection: source.connection)
+    }
+}
+
+/// 權杖搬移的錯誤:寫入後讀不回同樣的值(來源保留)。
+public enum DeviceTokenMoveError: Error, Equatable, Sendable {
+    case verificationFailed
 }
 
 /// 只存在記憶體的裝置權杖：測試與 UI 測試模式(不碰 Keychain)使用。
 public final class InMemoryDeviceTokenStore: DeviceTokenStore {
-    private let tokens: Mutex<[UUID: String]>
+    private struct Key: Hashable {
+        var host: UUID
+        var connection: ConnectionID
+    }
 
+    private let tokens: Mutex<[Key: String]>
+
+    /// - Parameter tokens: 舊式識別(每台主機第一組)的權杖,方便測試只給主機 id。
     public init(tokens: [UUID: String] = [:]) {
-        self.tokens = Mutex(tokens)
+        self.tokens = Mutex(Dictionary(uniqueKeysWithValues: tokens.map { (Key(host: $0.key, connection: .legacy(for: $0.key)), $0.value) }))
     }
 
-    public func deviceToken(for host: UUID) throws -> String? {
-        tokens.withLock { $0[host] }
+    public func deviceToken(for host: UUID, connection: ConnectionID) throws -> String? {
+        tokens.withLock { $0[Key(host: host, connection: connection)] }
     }
 
-    public func setDeviceToken(_ token: String?, for host: UUID) throws {
-        tokens.withLock { $0[host] = token }
+    /// 這台主機目前有權杖的連線識別(測試檢查沒有留下孤兒鍵用)。
+    public func storedConnections(for host: UUID) -> [ConnectionID] {
+        tokens.withLock { $0.keys.filter { $0.host == host }.map(\.connection) }
+    }
+
+    public func setDeviceToken(_ token: String?, for host: UUID, connection: ConnectionID) throws {
+        tokens.withLock { $0[Key(host: host, connection: connection)] = token }
     }
 }
 
