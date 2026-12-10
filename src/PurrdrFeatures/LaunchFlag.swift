@@ -17,6 +17,7 @@ public enum LaunchFlag: String, CaseIterable, Sendable {
     case demoGoesOffline = "-demoGoesOffline"
     case demoLargeOutputOnPrompt = "-demoLargeOutputOnPrompt"
     case demoLongToolOutput = "-demoLongToolOutput"
+    case demoFailover = "-demoFailover"
     case demoNeedsYouLater = "-demoNeedsYouLater"
     case demoNeedsYouWithStatusBanner = "-demoNeedsYouWithStatusBanner"
     case demoOutdatedHostService = "-demoOutdatedHostService"

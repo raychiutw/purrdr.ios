@@ -327,14 +327,14 @@ final class HostMenuUITests: XCTestCase {
             XCTAssertFalse(app.switches["hosts.sync"].exists, "主機首頁不該有主機同步開關")
         }
 
-        step("點登入在同一個堆疊推入帳號頁,返回回到通知子頁") {
+        step("點登入開登入 sheet(不推設定堆疊),關閉後回到通知子頁") {
             app.openHostNotifications()
             let signIn = app.buttons["hosts.notifications.signIn"]
             XCTAssertTrue(app.scrollIntoView(signIn, search: .down, limit: 12, timeout: 5), "通知子頁沒有登入鈕")
             signIn.tap()
-            XCTAssertTrue(app.element("account.signedOut").waitUntilExists(timeout: 10), "沒有開出帳號登入頁")
-            app.navigationBars.buttons.element(boundBy: 0).tap()
-            XCTAssertTrue(app.buttons["hosts.notifications.signIn"].waitUntilExists(timeout: 5), "返回後沒有回到通知子頁")
+            XCTAssertTrue(app.element("account.signedOut").waitUntilExists(timeout: 10), "沒有開出登入 sheet")
+            app.buttons["member.signIn.cancel"].tap()
+            XCTAssertTrue(app.buttons["hosts.notifications.signIn"].waitUntilExists(timeout: 5), "關閉 sheet 後沒有回到通知子頁")
         }
     }
 

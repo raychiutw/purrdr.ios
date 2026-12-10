@@ -83,7 +83,7 @@ public struct PlusView: View {
             await model.refresh()
         }
         .sheet(isPresented: $signingIn) {
-            SignInSheet(model: member)
+            SignInSheet(model: member, plus: model)
         }
         #if os(iOS)
         .offerCodeRedemption(isPresented: $redeeming) { _ in

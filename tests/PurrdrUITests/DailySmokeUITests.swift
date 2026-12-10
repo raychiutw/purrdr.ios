@@ -456,14 +456,14 @@ final class DailySmokeUITests: XCTestCase {
             app.navigationBars.buttons.element(boundBy: 0).tap()
             XCTAssertTrue(app.tabBars.firstMatch.waitUntilExists(timeout: 5), "返回後 tab bar 沒有回來")
         }
-        step("未登入的帳號頁先選登入或加入會員") {
+        step("未登入點帳號卡開登入 sheet,先選登入或加入會員") {
             app.openAccount()
             XCTAssertTrue(app.element("account.signedOut").waitUntilExists(timeout: 10), "沒登入沒有顯示選擇頁")
             XCTAssertTrue(app.buttons["account.entry.signIn"].exists, "沒有「登入」")
             XCTAssertTrue(app.buttons["account.entry.join"].exists, "沒有「加入會員」")
             XCTAssertFalse(app.buttons["member.signIn.apple"].exists, "選擇前不該先看到 Apple 登入鈕")
-            // 帳號頁在設定 tab 的堆疊裡(#852):保留 tab bar,左上是系統返回。
-            XCTAssertTrue(app.tabBars.firstMatch.isHittable, "帳號頁在設定 tab 裡,tab bar 應該還在")
+            // 登入、加入是單一 sheet(#1263):左上是關閉,不是設定堆疊的返回。
+            XCTAssertTrue(app.buttons["member.signIn.cancel"].exists, "登入 sheet 沒有左上關閉")
         }
         step("列尾 > 推入登入頁,系統返回第一下就回到選擇頁") {
             app.buttons["account.entry.signIn"].tap()
@@ -490,7 +490,7 @@ final class DailySmokeUITests: XCTestCase {
             XCTAssertTrue(app.element("account.join.paywall").waitUntilExists(timeout: 10), "建立會員後沒有進開通 Plus")
             XCTAssertEqual(app.staticTexts["member.entry.step"].label, "Step 2 of 3")
             XCTAssertFalse(app.buttons["BackButton"].firstMatch.isHittable, "第 2 步起左上不是返回")
-            XCTAssertTrue(app.buttons["member.signIn.cancel"].exists, "第 2 步起左上應是關閉(離開加入流程回到帳號頁)")
+            XCTAssertTrue(app.buttons["member.signIn.cancel"].exists, "第 2 步起左上應是關閉(關掉 sheet)")
             app.buttons["account.join.secondary"].tap()
 
             // 通知不需要 Plus(#675):略過 Plus 後通知頁照常可用,不鎖定、不再要求開通 Plus。
@@ -506,7 +506,9 @@ final class DailySmokeUITests: XCTestCase {
 
             XCTAssertTrue(app.element("account.join.doneCreated").waitUntilExists(timeout: 5), "略過 Plus 的完成頁不是「會員已建立」")
             app.buttons["account.join.primary"].tap()
-            XCTAssertTrue(app.element("sheet.account").waitUntilExists(timeout: 10), "開始使用後沒有回到帳號頁")
+            // 加入完成:sheet 關閉、回到開啟它的設定根頁(不在設定堆疊推帳號頁)。
+            XCTAssertTrue(app.element("account.join.doneCreated").waitUntilGone(timeout: 10), "開始使用後 sheet 沒有關閉")
+            XCTAssertTrue(app.buttons["settings.accountCard"].firstMatch.waitUntilExists(timeout: 10), "開始使用後沒有回到設定根頁")
         }
         step("返回設定根頁,帳號卡還在") {
             app.closeAccountSheet()
