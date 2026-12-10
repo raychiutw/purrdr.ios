@@ -133,6 +133,9 @@ struct HostFailoverModelTests {
         send(.failed(HostServiceError.hostIdentityChanged(presented: Self.otherPin, pinned: Self.pin)), to: host, in: model)
         let status = model.failoverStatus(of: host.id)
         #expect(status?.noneAvailable == true)
+        let notices = model.overview(for: .host(host.id))?.failoverNote?.notices.joined(separator: "\n") ?? ""
+        #expect(notices.contains("None of your connection methods can be used right now."), "兩組都被擋時狀態卡要說明:\(notices)")
+        #expect(notices.contains("may not be the same host"), "要說明是主機身分不符:\(notices)")
         #expect(status?.activeID == host.connections[1].id, "被擋下的第一組不會因為繞一圈又被選回")
     }
 
