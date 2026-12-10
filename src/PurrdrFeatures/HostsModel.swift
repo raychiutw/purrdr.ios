@@ -1764,7 +1764,8 @@ public final class HostsModel {
                 Task { if await task.value == false { possibleOrphanDevices.insert(id) } }
             }
         }
-        if host.currentConnectionID == connection {
+        // 備援引擎正在用的那條被刪(不是存下的「目前使用」):它的權杖已清,不能繼續連著,同樣要重建連線。
+        if host.currentConnectionID == connection || failovers[id]?.engine.active == connection {
             didSave(updated, selectingHost: false)
         } else {
             replaceHost(updated)
@@ -1804,22 +1805,27 @@ public final class HostsModel {
         if let existing = failovers[stored.id] {
             if !existing.signature.needsRebuild(for: signature) {
                 existing.signature = signature
-                if let startingAt { existing.engine = existing.rebuiltEngine(for: stored, startingAt: startingAt) }
+                if let startingAt {
+                    existing.engine = existing.rebuiltEngine(for: stored, startingAt: startingAt, unpaired: unpairedConnections(of: stored))
+                }
                 return existing
             }
             // 設定變了(重新確認、換了身分):重建並清掉被擋下的組,但不打斷正在用的那條。
             startingAt = startingAt ?? existing.engine.active
         }
-        // 沒有權杖的 HTTPS 與中繼組不能當換路的目標(SSH 組由橋接自動配對,不受影響)。
-        let tokens = hostService.tokens
-        let unpaired = Set(
-            stored.connections.filter { entry in
-                entry.connection.method.usesHostService && ((try? tokens.deviceToken(for: stored.id, connection: entry.id)) ?? nil) == nil
-            }.map(\.id))
-        let created = HostFailover(host: stored, startingAt: startingAt, unpaired: unpaired, now: Date())
+        let created = HostFailover(host: stored, startingAt: startingAt, unpaired: unpairedConnections(of: stored), now: Date())
         failovers[stored.id] = created
         if let member = members[.host(stored.id)] { attachFailover(to: member, host: .host(stored.id), failover: created) }
         return created
+    }
+
+    /// 沒有權杖的 HTTPS 與中繼組不能當換路的目標(SSH 組由橋接自動配對,不受影響)。
+    private func unpairedConnections(of stored: HostConfiguration) -> Set<ConnectionID> {
+        let tokens = hostService.tokens
+        return Set(
+            stored.connections.filter { entry in
+                entry.connection.method.usesHostService && ((try? tokens.deviceToken(for: stored.id, connection: entry.id)) ?? nil) == nil
+            }.map(\.id))
     }
 
     /// 實際用來連線的設定:備援開著時是引擎選的那組當成「目前使用」,否則就是存下的設定。只改記憶體裡的副本,不存檔、不同步。
@@ -1857,6 +1863,12 @@ public final class HostsModel {
                 failoverRevision += 1
             }
             return
+        case .lost(let error):
+            // 連上之後掉線 = 重新建立連線:依優先序從第一組重新開始試(只有真的連不上的錯誤才算;身分不符、要配對等由 failed 處理)。
+            // 沒有已記下的主機身分時不主動換路(同 `noteFailure`)。
+            guard pinned, case .connectFailed? = FailoverClassifier.failure(of: error, now: now) else { return }
+            reason = "connection_lost"
+            decision = failover.engine.noteConnectionLost(now: now)
         case .connectingStuck:
             reason = "stuck"
             decision = failover.engine.noteFailure(.stuck, identityPinned: pinned, now: now)

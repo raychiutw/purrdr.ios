@@ -185,6 +185,68 @@ struct HostFailoverModelTests {
         #expect(model.failoverStatus(of: host.id)?.isFailedOver == false)
     }
 
+    @Test("備援換到第二組後它掉線、重新連上:依優先序從第一組重新試(不停在第二組)")
+    func lostConnectionRestartsFromFirstPath() {
+        let host = host()
+        let (model, _) = makeModel(host)
+        send(.connectingStuck, to: host, in: model)   // SSH → HTTPS
+        send(.connected, to: host, in: model)
+        #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[1].id)
+
+        send(.lost(HostServiceError.unreachable), to: host, in: model)
+
+        let status = model.failoverStatus(of: host.id)
+        #expect(status?.activeID == host.connections[0].id, "掉線後重新建立連線,從優先序第一組開始")
+        #expect(status?.isFailedOver == false)
+    }
+
+    @Test("在第一組連上後掉線:不換路;單次掉線不連環換路,再失敗才照門檻換")
+    func lostOnFirstPathDoesNotChainSwitches() {
+        let host = host()
+        let (model, _) = makeModel(host)
+        send(.connected, to: host, in: model)
+        send(.lost(HostServiceError.unreachable), to: host, in: model)
+        send(.failed(HostServiceError.unreachable), to: host, in: model)
+        #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[0].id)
+        send(.connected, to: host, in: model)
+        #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[0].id)
+    }
+
+    @Test("掉線回到第一組時仍遵守規則:第一組身分被擋就不回去;沒有已記下的身分不主動換路")
+    func lostRespectsBlockedAndUnpinned() {
+        let host = host()
+        let (model, _) = makeModel(host)
+        send(.failed(HostServiceError.hostIdentityChanged(presented: Self.otherPin, pinned: Self.pin)), to: host, in: model)   // 第一組被擋、換到第二組
+        send(.connected, to: host, in: model)
+        send(.lost(HostServiceError.unreachable), to: host, in: model)
+        #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[1].id, "被擋下的第一組不會因為掉線又被選回")
+
+        let unpinned = self.host(pinned: false)
+        let (second, _) = makeModel(unpinned)
+        _ = second.member(for: .host(unpinned.id))
+        send(.connected, to: unpinned, in: second)
+        send(.lost(HostServiceError.unreachable), to: unpinned, in: second)
+        #expect(second.failoverStatus(of: unpinned.id)?.activeID == unpinned.connections[0].id)
+    }
+
+    @Test("刪掉備援引擎正在用的那條(不是存下的目前使用):連線重建,不繼續連著已清掉權杖的那條")
+    func removingTheActiveFailoverPathRebuildsTheConnection() throws {
+        let host = host(withRelay: true)
+        let (model, _) = makeModel(host)
+        model.connectionTokenRevoker = { _, _ in nil }
+        let before = model.member(for: .host(host.id))
+        send(.connectingStuck, to: host, in: model)   // SSH → HTTPS
+        let afterSwitch = model.member(for: .host(host.id))
+        #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[1].id)
+        #expect(afterSwitch !== before)
+
+        try model.removeConnection(host.connections[1].id, of: host.id)
+
+        let rebuilt = model.member(for: .host(host.id))
+        #expect(rebuilt !== afterSwitch, "還連著剛被刪掉的那條連線")
+        #expect(model.failoverStatus(of: host.id)?.activeID == host.connections[0].id)
+    }
+
     @Test("沒有權杖(未配對)的 HTTPS 組不會被換過去;狀態卡說明")
     func unpairedPathIsSkipped() {
         let host = host()

@@ -160,7 +160,7 @@ extension View {
     func youShouldKnowConsent(_ model: YouShouldKnowModel) -> some View {
         alert("Update Notes on This Host?", isPresented: Binding(get: { model.pendingConsent != nil }, set: { _ in })) {
             Button("Cancel", role: .cancel) { model.cancelConsent() }
-            Button("Allow") { Task { await model.confirmConsent() } }
+            Button("Allow") { model.acceptConsent() }
                 .accessibilityIdentifier("youShouldKnow.allow")
         } message: {
             Text("To mark notes, Purrdr updates Claude Code’s notes on this host. You can undo Purrdr’s changes in Settings.")

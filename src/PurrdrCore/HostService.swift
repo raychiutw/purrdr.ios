@@ -239,21 +239,17 @@ extension DeviceTokenStore {
 
     /// 把權杖複製到新鍵:寫入後讀回確認一樣;來源沒有權杖什麼都不做;目的地已有權杖不蓋掉。回傳是否真的複製了。
     @discardableResult
-    public func copyDeviceToken(from source: (host: UUID, connection: ConnectionID), to target: (host: UUID, connection: ConnectionID)) throws -> Bool {
+    public func copyDeviceToken(from source: DeviceTokenLocation, to target: DeviceTokenLocation) throws -> Bool {
         guard let token = try deviceToken(for: source.host, connection: source.connection) else { return false }
         if try deviceToken(for: target.host, connection: target.connection) != nil { return false }
         try setDeviceToken(token, for: target.host, connection: target.connection)
         guard try deviceToken(for: target.host, connection: target.connection) == token else { throw DeviceTokenMoveError.verificationFailed }
         return true
     }
-
-    /// 把權杖搬到新鍵:先複製(寫新鍵、讀回確認),才刪舊鍵。任何一步失敗都不刪來源(寧可兩邊都有也不丟);
-    /// 來源沒有權杖什麼都不做;目的地已有權杖不蓋掉、也不刪來源。
-    public func moveDeviceToken(from source: (host: UUID, connection: ConnectionID), to target: (host: UUID, connection: ConnectionID)) throws {
-        guard try copyDeviceToken(from: source, to: target) else { return }
-        try setDeviceToken(nil, for: source.host, connection: source.connection)
-    }
 }
+
+/// 裝置權杖的存放位置:主機 × 連線方式。
+public typealias DeviceTokenLocation = (host: UUID, connection: ConnectionID)
 
 /// 權杖搬移的錯誤:寫入後讀不回同樣的值(來源保留)。
 public enum DeviceTokenMoveError: Error, Equatable, Sendable {
