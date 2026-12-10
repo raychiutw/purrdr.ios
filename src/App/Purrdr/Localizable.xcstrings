@@ -9495,28 +9495,6 @@
         }
       }
     },
-    "Merge" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "合併"
-          }
-        }
-      }
-    },
-    "Merge into one host?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要合併成同一台主機嗎？"
-          }
-        }
-      }
-    },
     "Message" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -22840,17 +22818,6 @@
         }
       }
     },
-    "“%@” and “%@” look like the same host. Merge them into one host? Purrdr keeps the connection settings of “%@”." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「%@」和「%@」看起來是同一台主機。要合併成一台嗎？連線設定會沿用「%@」的。"
-          }
-        }
-      }
-    },
     "“%@” wants to use %@." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -24485,6 +24452,72 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "目前連線：%@"
+          }
+        }
+      }
+    },
+    "Add Connection" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "加為連線方式"
+          }
+        }
+      }
+    },
+    "Add as another connection?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要加成另一種連線方式嗎？"
+          }
+        }
+      }
+    },
+    "This may not be the same host" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "這可能不是同一台主機"
+          }
+        }
+      }
+    },
+    "“%@” didn’t match “%@”, so it was kept as a separate host." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%1$@」跟「%2$@」對不上，所以保留成另一台主機。"
+          }
+        }
+      }
+    },
+    "“%@” looks like the same host as “%@”, but Purrdr can’t confirm it. Only add it if you’re sure it’s the same host. Both ways of connecting are kept." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%1$@」看起來和「%2$@」是同一台主機，但 Purrdr 沒辦法確認。確定是同一台再加入。兩種連線方式都會保留。"
+          }
+        }
+      }
+    },
+    "“%@” looks like the same host as “%@”. Add it as another way to connect to “%@”? Both ways of connecting are kept." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%1$@」看起來和「%2$@」是同一台主機。要加成「%3$@」的另一種連線方式嗎？兩種連線方式都會保留。"
           }
         }
       }

@@ -29,3 +29,12 @@
 
 - 破壞性資料遷移只有 Keychain 的權杖鍵;`KeychainHostStore` 讀新舊格式都要通過測試,舊版 app 讀新資料仍須得到目前使用那一組。
 - GLOSSARY「連線方式」「目前使用」「優先序」「自動備援」「備援中」「加為連線方式」;AGENTS.md「主機 ID 與合併」(本票已加現況／目標標註)、「HTTPS 主機與裝置權杖」(本票已在權杖處標註現況／目標;P13〔#1268〕實作時整段改寫)。
+
+## 實作紀錄(P13〔#1268〕,2026-12-10)
+
+實作時查證出與上文不一致的地方,以這節為準:
+
+- **中繼的權杖不是另存 Keychain**:HTTPS、SSH 橋接與中繼三種連線都用同一個 `DeviceTokenStore`(Keychain service `com.raychiu.purrdr.device-token`、account 是主機 id,`HostServiceAccess.connection(for:address:)`／`connection(for:relay:)` 與 `SSHHostServiceDeviceToken` 都讀同一把),所以現況是「一台主機一把、換連線方式沿用」(例如 HTTPS 啟用中繼後,中繼連線用的就是原本那把 HTTPS 的主機服務權杖)。SSH 橋接的權杖由 `ssh-pair` 另換、與 HTTPS 的不同,但存在同一個鍵。
+- **遷移面比 ADR 預想的小**:舊式識別由主機 id 推出(`ConnectionID.legacy(for:)`),Keychain 裡舊式識別那組的 account 維持主機 id,所以**既有使用者的權杖完全不用搬**(沒有 one-way 遷移、舊版 app 照讀)。真正的搬移只發生在「加為連線方式」:被加那筆的權杖從 `(被加主機 id, 舊式識別)` 複製到 `(留下主機 id, 該組識別)`,讀回確認後才存主機、再隨刪除被加那筆清掉舊鍵。
+- **`hostIdentityPin` 仍是主機層級**:ADR 寫「釘選屬於各組」,但 HTTPS／SSH 橋接的主機服務身分是整台主機的,現況只有一個欄位;身分驗證只比「同種」釘選(身分指紋對指紋、中繼 Noise 公鑰對公鑰),SSH host key 與主機服務身分是不同金鑰、不互比(Tailscale SSH 與 OpenSSH 各有自己的 host key,硬比會誤擋)。新加那筆的釘選不帶過來。
+- **換連線方式仍沿用同一把權杖**(`switchingConnection`、同步套用都是改目前使用那組的設定、識別不變),因為中繼啟用要用同一把 HTTPS 權杖;「各連線方式各自配對」落在新增連線方式(`addingConnection`)的路徑,UI 在 P14。
