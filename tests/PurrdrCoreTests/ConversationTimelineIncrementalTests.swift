@@ -176,7 +176,7 @@ struct ConversationTimelineAppendTests {
         #expect(timeline.rows.count == 1_000)
     }
 
-    @Test("隨機訊息(含跨頁工具結果)逐批附加,項目與列數和一次整份重建相同")
+    @Test("固定 seed 的訊息(含跨頁工具結果)逐批附加,項目與列數和一次整份重建相同")
     func incrementalAppendEqualsRebuild() {
         do {
             let seed: UInt64 = 1

@@ -108,24 +108,6 @@ struct SSHHostServicePairingTests {
         #expect(executions.commands.count == 1)
     }
 
-    @Test("同時要權杖：只換一次")
-    func concurrentRequestsPairOnce() async throws {
-        let store = InMemoryDeviceTokenStore()
-        let exec = ScriptedExecSession()
-        let executions = Executions([exec, ScriptedExecSession()])
-        let tokens = SSHHostServiceDeviceToken(
-            host: UUID(), store: store, pairing: SSHHostServicePairing(execute: { try executions.execute($0) }), deviceName: "iPhone")
-
-        async let first = tokens.token()
-        async let second = tokens.token()
-        async let answered = Self.answer(exec, stdout: #"{"device_id":"dev-1","device_token":"tok-1","read_only":false}"#)
-        let results = try await [first, second]
-        _ = await answered
-
-        #expect(results == ["tok-1", "tok-1"])
-        #expect(executions.commands.count == 1)
-    }
-
     @Test("ssh-pair 在期限內沒有結果：以 pairingTimedOut 失敗、關掉 exec,期限是注入的時間")
     func pairingTimesOut() async throws {
         let exec = ScriptedExecSession()

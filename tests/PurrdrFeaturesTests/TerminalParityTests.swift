@@ -240,6 +240,24 @@ struct TerminalParityTests {
         #expect(shells.read { $0.attaches.count } == limit + 1)
     }
 
+    @Test("接回後穩定連線超過門檻:退避次數從頭算")
+    func backoffResetsAfterStableConnection() async {
+        let shells = FakeLoginShells()
+        let sleeper = RecordingSleeper(fires: { $0 >= .seconds(1) })  // 穩定計時也立刻到
+        let (model, _) = await Self.connected(shells, sleeper: sleeper)
+
+        shells.push(.detached(reason: "too_slow"), to: "sh1")
+        await LoginShellModelTests.eventually { shells.read { $0.attaches.count } == 1 && model.status == .connected }
+        shells.push(.replay(TerminalReplay(columns: 80, rows: 24, bytes: Data("x".utf8))), to: "sh1")
+        // 重播後穩定計時(30 秒)被排上並到點。
+        await LoginShellModelTests.eventually { await sleeper.requested.contains { $0 >= .seconds(30) } }
+        shells.push(.detached(reason: "too_slow"), to: "sh1")
+        await LoginShellModelTests.eventually { shells.read { $0.attaches.count } == 2 }
+        let delays = await sleeper.requested.filter { $0 >= .seconds(1) && $0 < .seconds(30) }
+
+        #expect(delays == [.seconds(1), .seconds(1)], "穩定過後退避從頭算")
+    }
+
     @Test("接回一直沒成功:退避 1、2、4…秒,最多重試 5 次,之後停下等使用者手動重新連線")
     func backoffGrowsThenGivesUp() {
         #expect(LoginShellReattachPolicy.delay(afterFailures: 0) == .seconds(1))
