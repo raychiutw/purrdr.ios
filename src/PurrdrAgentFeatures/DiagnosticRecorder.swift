@@ -220,6 +220,13 @@ public final class DiagnosticRecorder {
         sink.append([.error(ErrorRecord(category: descriptor.category, code: descriptor.code, area: area, at: wallClock()))])
     }
 
+    /// 聊天列表的定位意圖改變(#1281):「跟隨最新」與「閱讀中」之間的轉變與原因。
+    /// 只有類別(`from`／`to` 是意圖名稱、`cause` 是固定的原因代碼),沒有訊息、列內容或位置數字;記錄開著才寫(不經緩衝)。
+    public func positioningChanged(from: String, to: String, cause: String) {
+        guard isEnabled else { return }
+        sink.append([.event(DiagnosticEventRecord(at: wallClock(), category: "positioning", code: cause, reason: "\(from)>\(to)"))])
+    }
+
     /// 錯誤從畫面上消失(之後同一個實例再顯示要重新記)。
     public func errorHidden(instance: UUID) {
         errorTracker.hidden(instance: instance)

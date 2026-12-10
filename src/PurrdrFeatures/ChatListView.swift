@@ -560,14 +560,14 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     /// 「跳到最新」鈕。下拉重新整理後不跳:由決策者依 `.refreshed` 維持原位。
     func jumpToLatest() {
         decider.receive(.jumpToLatest(lastRowID: content.ids.last ?? ""))
-        reportFollowing()
+        reportFollowing(cause: "jumpToLatest")
         scheduleFlush(after: 0)
     }
 
     /// 搜尋命中:捲到那一列,並停止跟隨最新。
     func reveal(rowID: String) {
         decider.receive(.revealRow(id: rowID))
-        reportFollowing()
+        reportFollowing(cause: "revealRow")
         scheduleFlush(after: 0)
     }
 
@@ -857,8 +857,11 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         #endif
     }
 
-    private func reportFollowing() {
+    /// `cause` 是造成這次轉變的事件類別(診斷記錄用,只記類別)。
+    private func reportFollowing(cause: String = "flush") {
         guard decider.isFollowingLatest != lastReportedFollowing else { return }
+        hitchRecorder?.positioningChanged(
+            from: lastReportedFollowing ? "following" : "reading", to: decider.isFollowingLatest ? "following" : "reading", cause: cause)
         lastReportedFollowing = decider.isFollowingLatest
         layout.isFollowingLatest = decider.isFollowingLatest
         model?.isFollowingLatest = decider.isFollowingLatest
@@ -897,6 +900,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         sampleDragDrift()
         if isUserDriven {
             decider.receive(.userScrolled(distanceFromBottom: distanceFromBottom))
+            reportFollowing(cause: "userScrolled")
         } else {
             decider.receive(.layoutMeasured(distanceFromBottom: distanceFromBottom))
             // 跟隨最新卻被排版留在離底很遠的位置(A1):排一次處理補貼底部。
@@ -916,7 +920,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
         guard !decelerate else { return }
         decider.receive(.userEndedDragging(distanceFromBottom: distanceFromBottom))
         applyPendingContentIfSafe()
-        reportFollowing()
+        reportFollowing(cause: "userEnded")
         reportMeasurement()
         scheduleFlush(after: 0.05)
     }
@@ -924,7 +928,7 @@ final class ChatListViewController: UIViewController, UICollectionViewDelegateFl
     func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) {
         decider.receive(.userEndedDragging(distanceFromBottom: distanceFromBottom))
         applyPendingContentIfSafe()
-        reportFollowing()
+        reportFollowing(cause: "userEnded")
         reportMeasurement()
         scheduleFlush(after: 0.05)
     }

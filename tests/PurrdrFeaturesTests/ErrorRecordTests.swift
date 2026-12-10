@@ -72,6 +72,21 @@ struct ErrorRecordTests {
             timestamp: Date(timeIntervalSince1970: 1), name: "N", reasonHash: "R", environment: .unknown))
         #expect(off.sink.entries.count == 1)
     }
+
+    @Test("聊天列表定位意圖轉變(#1281)只記類別與原因,開關關閉不記")
+    func positioningTransitionRecordedOnlyWhenEnabled() {
+        let on = HitchHarness(enabled: true)
+        on.recorder.positioningChanged(from: "following", to: "reading", cause: "userScrolled")
+        #expect(on.sink.entries == [.event(DiagnosticEventRecord(
+            at: Date(timeIntervalSince1970: 1_800_000_000), category: "positioning", code: "userScrolled", reason: "following>reading"))])
+        let line = on.sink.entries.map(DiagnosticLogEncoder.line)[0]
+        #expect(line.contains(#""category":"positioning""#))
+        #expect(line.contains(#""reason":"following>reading""#))
+
+        let off = HitchHarness(enabled: false)
+        off.recorder.positioningChanged(from: "reading", to: "following", cause: "jumpToLatest")
+        #expect(off.sink.entries.isEmpty)
+    }
 }
 
 /// 畫面 model 保留的錯誤值(#637):顯示文字與記錄用的類別、錯誤碼出自同一個值。
