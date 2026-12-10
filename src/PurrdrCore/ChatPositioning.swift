@@ -80,6 +80,12 @@ public struct ChatPositioning: Sendable, Equatable {
         public var from: Intent
         public var to: Intent
         public var cause: Cause
+
+        public init(from: Intent, to: Intent, cause: Cause) {
+            self.from = from
+            self.to = to
+            self.cause = cause
+        }
     }
 
     /// 距底部在這個距離內算「在底部」。
